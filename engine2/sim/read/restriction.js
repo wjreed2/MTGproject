@@ -173,6 +173,8 @@ const LOCKS = [
   // counts the creatures attacking its controller), "No more than two creatures can attack each combat" (Caverns of Despair:
   // every player). Table#attackCapWhy (the person) / Table#capAttackers (the AI).
   [/(?:^|\n|\. )no more than (two|three|four|five|\d+) creatures can attack (you )?each combat\.?(?:$|\n)/i, m => ({ kind: 'attack_cap', n: NUM[m[1].toLowerCase()] || +m[1], atYou: !!m[2], all: !m[2] })],
+  // T326: "No more than one creature can attack you each combat." (Judoon Enforcers): the cap of one at you
+  [/(?:^|\n|\. )no more than one creature can attack you each combat\.?(?:$|\n)/i, () => ({ kind: 'attack_cap', n: 1, atYou: true, all: false })],
   // T33: Mirri, Weatherlight Duelist, "As long as Mirri is tapped, no more than one creature can attack you each combat" (the cap
   // above, only while the permanent is tapped: Table#locksOn)
   [/(?:^|\n)as long as [^,.\n]+ is tapped, no more than (one|two|three|four|five|\d+) creatures? can attack you each combat\.?(?:$|\n)/i, m => ({ kind: 'attack_cap', n: NUM[m[1].toLowerCase()] || +m[1], atYou: true, all: false, tapped: true })],

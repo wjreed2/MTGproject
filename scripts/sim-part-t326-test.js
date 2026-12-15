@@ -3918,5 +3918,22 @@ row('in main 1: one of the caster\'s creatures and op\'s Hill Giant change hands
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Judoon Enforcers: no more than one creature can attack you each combat');
+row("op's Hill Giant and Gray Ogre: both at the Enforcers' controller refused, one allowed, both at op2 allowed; the AI sends one", () => {
+  const H = mk({ me: ['Judoon Enforcers'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'), T = H.t;
+  H.put('me:Judoon Enforcers'); const atts = [H.put('op:Hill Giant'), H.put('op:Gray Ogre')];
+  for (const x of T.games) x.dirty(); T.crossDirty = true;
+  const at = y => op.opps.find(p => p.game === y), plan = (list, y) => new Map(list.map(o => [o, at(y)]));
+  const why = T.attackCapWhy(op, plan(atts, g));
+  check("two at the Enforcers' controller: refused, with the card's name", !!why && /Judoon Enforcers/.test(why), why);
+  check('one at them: allowed', !T.attackCapWhy(op, plan(atts.slice(0, 1), g)));
+  check('two at op2: allowed', !T.attackCapWhy(op, plan(atts, op2)));
+  op.attackPlan = plan(atts, g); op.walkerPlan = new Map();
+  const kept = T.capAttackers(op, atts), atMe = kept.filter(o => op.attackPlan.get(o) && op.attackPlan.get(o).game === g);
+  check('AI: at most one attacks the Enforcers\' controller', atMe.length <= 1, atMe.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
