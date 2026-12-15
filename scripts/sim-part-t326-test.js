@@ -944,5 +944,20 @@ for (const ai of [true, false]) row(`cast: 4 counters on each of mine, none on o
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Road of Return: choose one: return target permanent card from your graveyard to your hand; or put your commander into your hand from the command zone; entwine {2}");
+for (const ai of [true, false]) row(`entwined: Gray Ogre from my graveyard and my commander (Grizzly Bears) from the command zone to my hand, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Road of Return', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), rr = H.find('me:Road of Return'); if (rr.zone !== 'hand') g.move(rr, 'hand');
+  const og = H.put('me:Gray Ogre', 'graveyard'), cmd = g.you.command.find(o => o.isCommander);
+  check('my commander is in the command zone', !!cmd && cmd.zone === 'command', cmd && cmd.zone);
+  if (!ai) H.ans.targets = 'Gray Ogre';
+  for (const m of ['G', 'G', 'C', 'C', 'C', 'C']) g.you.pool.push(m);
+  const info = g.castable(rr, 'hand');
+  check('castable', !!info);
+  if (info) { info.entwine = true; g.cast(rr, info); H.settle(); }
+  check('Gray Ogre and the commander in my hand', og.zone === 'hand' && cmd.zone === 'hand' && g.you.hand.includes(cmd), [og.zone, cmd.zone, H.log(/Road|commander|return/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

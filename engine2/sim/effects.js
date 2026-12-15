@@ -10450,6 +10450,16 @@ function gyReturn(g, e, ctx) {
       ctx.blinked = rd.delay ? null : back.filter(o => o.zone === 'battlefield');
       return true;
     }
+    case 'commander_hand': {
+      // T326: "Put your commander into your hand from the command zone" (Road of Return): one of yours there (two partners: you choose)
+      if (ctx.announcing) return false;
+      const cs = g.you.command.filter(o => o && o.isCommander && o.zone === 'command' && (o.owner || g) === g);
+      if (!cs.length) { g.note('    no commander in the command zone'); return false; }
+      const pick = cs.length > 1 ? ((g.pilot.chooseCards(g, cs, 1, 'hand') || []).find(o => cs.includes(o)) || cs[0]) : cs[0];
+      g.move(pick, 'hand'); g.note(`    puts ${pick.def.name} into ${g.name}'s hand from the command zone`);
+      ctx.last = [pick];
+      return pick.zone === 'hand';
+    }
     case 'shuffle_gy': {
       // "Target player shuffles their graveyard into their library" (Elixir, Primal Command)
       if (ctx.announcing) return false;

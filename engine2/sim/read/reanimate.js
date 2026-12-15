@@ -338,6 +338,8 @@ function grammar(rd, w) {
     if (r && !/^(?:tapped|under|at the|with|attached|instead)\b/.test(r[3])) rest = r[3] + (r[4] || '') + ' ' + (r[1] === 'onto the battlefield' ? 'to the battlefield' : r[1]) + r[2]; }
   // "shuffle your graveyard into your library"
   if (/^(?:your|their) graveyards? into (?:your|their) library$/.test(rest)) { rd.obj = 'whole_gy'; rd.toWords = 'shuffle'; return null; }
+  // T326: "put your commander into your hand from the command zone" (Road of Return): a commander of yours in the command zone
+  if (/^your commander into your hand from the command zone$/.test(rest)) { rd.obj = 'commander'; rd.toWords = 'hand'; return null; }
   // T326: "… the creature card in your graveyard with the greatest power" (Desecrator Hag): the greatest, read as rd.greatest
   rest = rest.replace(/ in your graveyard with the greatest (power|toughness|mana value)(?= to your hand$)/, (_, k) => { rd.greatest = k === 'mana value' ? 'mv' : k; return ' in your graveyard'; });
   // split "<object> [from <zone>] <dest> <mods>"
@@ -513,6 +515,7 @@ function classify(e, rd, w, at, def, a) {
   if (rd.obj === 'top') { rd.form = 'top'; return; }
   if (rd.obj === 'chosen') { if (f.types || f.sub || e.target && e.target.n_targets) { rd.form = 'pick'; rd.targeted = true; rd.n = (e.target && e.target.n_targets) || null; } else rd.form = 'chosen'; return; }
   if (rd.obj === 'whole_gy') { rd.form = 'shuffle_gy'; rd.to = 'shuffle'; rd.who = rd.who || 'you'; return; }
+  if (rd.obj === 'commander') { rd.form = 'commander_hand'; rd.to = 'hand'; rd.gy = false; return; }   // T326 (effects.js gyReturn)
   if (rd.oppChoose) { rd.form = 'opp_choose'; rd.control = 'you'; return; }
   if (!rd.chooseOpp && rd.who === 'that_player' && /\bchoose an opponent\. return [^."]*, then that player returns\b/.test(at || '')) rd.chooseOpp = true;   // (Infernal Offering)
   if (rd.chooseOpp && rd.who === 'that_player') { rd.form = 'opp_own'; rd.from = 'own'; return; }
