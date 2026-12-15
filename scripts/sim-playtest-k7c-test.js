@@ -202,7 +202,7 @@ console.log('Squad: the anthem and ETB cards (Ultramarines Honour Guard, Powder 
   castFromHand(me, 'Zephyrim');
   check('Zephyrim ×2: flying, vigilance', named(me, 'Zephyrim').length === 2 && named(me, 'Zephyrim').every(o => me.hasKw(o, 'flying') && me.hasKw(o, 'vigilance')), named(me, 'Zephyrim').length);
   for (const n of ['Ultramarines Honour Guard', 'Powder Ganger', 'Sicarian Infiltrator']) check(n + ': no audit gap', !skipsOf(me, n).length, skipsOf(me, n));
-  check('Zephyrim stays flagged: its miracle is not played here (not verified)', skipsOf(me, 'Zephyrim').some(r => /not yet verified/.test(r)), skipsOf(me, 'Zephyrim'));
+  check('Zephyrim: no audit gap (T326: its miracle is played in scripts/sim-part-t326-test.js)', !skipsOf(me, 'Zephyrim').length, skipsOf(me, 'Zephyrim'));
 }
 
 console.log('Offspring (702.175): paid → a 1/1 token copy; not paid → none');
