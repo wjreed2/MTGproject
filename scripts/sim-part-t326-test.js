@@ -648,5 +648,15 @@ for (const ai of [true, false]) row(`Gray Ogre and Centaur Courser died this tur
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Ivorytusk Fortress: untap each creature you control with a +1/+1 counter on it during each other player's untap step");
+for (const ai of [true, false]) row(`op's turn: Gray Ogre (a counter) untaps, Hill Giant (none) stays tapped, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Ivorytusk Fortress', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  H.put('me:Ivorytusk Fortress'); const og = H.put('me:Gray Ogre', 'battlefield', { withCounters: { '+1/+1': 1 } }), hg = H.put('me:Hill Giant');
+  og.tapped = true; hg.tapped = true; H.G('me').dirty();
+  H.turn('op', {});
+  check('Gray Ogre untapped, Hill Giant still tapped', !og.tapped && hg.tapped, [og.tapped, hg.tapped, H.log(/Ivorytusk|untap/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
