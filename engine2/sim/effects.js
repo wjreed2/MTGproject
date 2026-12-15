@@ -528,7 +528,8 @@ function chosen(g, e, ctx, compute0) {
     // Hexproof from <colour> (702.11d): a permanent it protects is no legal choice for this spell or ability. Chosen again with
     // every such permanent hidden as hexproof for the choice (Game#hasKw reads _hexHide), so the chooser picks a legal one.
     // (P44d: and a permanent whose printed "can't be the target of …" stops this one: cardTgtBlocks)
-    const tb = x => hexFromBlocks(g, x, ctx.src) || cardTgtBlocks(g, x, ctx.src);
+    // (T116: and protection from the spell's or source's quality, 702.16b: the hand-made candidate lists of several ops left it out)
+    const tb = x => hexFromBlocks(g, x, ctx.src) || cardTgtBlocks(g, x, ctx.src) || (!!x && x.zone === 'battlefield' && !!ctx.src && !!ctx.src.def && require('./table').protectedFrom(x.home || g, x, ctx.src));
     if (p && p.length && ctx.src && p.some(x => x && !x.kind && tb(x))) {
       const hide = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(tb);
       for (const x of hide) x._hexHide = true;
@@ -572,18 +573,19 @@ function copyTargets(g, item, cctx, effs, newT, spread, isCounter) {
   cctx.picked = new Map(ic.picked || []); cctx.announced = new Set(ic.announced || []);
   if (ic.tpPick) cctx.tpPick = new Map(ic.tpPick);
   if (ic.anyPick) cctx.anyPick = new Map(ic.anyPick);
+  if (ic.tpFollow) cctx.tpFollow = new Map(ic.tpFollow);   // T116: "then that player …" follows the copy's own target player (Sign in Blood's lose life)
   if (ic.pickMoves) cctx.pickMoves = new Map(ic.pickMoves);
   // T26: a copy another player controls (Chain of Smog's target copying it, Hive Mind) keeps the same target players, seen
   // from its new controller: the player picks are relative to the seat ({ self } / { opp })
   if (item.g && item.g !== g && g.table) {
     const seen = p => { if (!p || typeof p !== 'object' || p.obj) return p; const who = p.self ? item.g : p.opp && p.opp.game; if (!who) return p; return Object.assign({}, p, who === g ? { self: true, opp: undefined } : { self: undefined, opp: g.opps.find(q => q.game === who) || p.opp }); };
-    for (const m of [cctx.tpPick, cctx.anyPick]) if (m) for (const [k, p] of m) m.set(k, seen(p));
+    for (const m of [cctx.tpPick, cctx.anyPick, cctx.tpFollow]) if (m) for (const [k, p] of m) m.set(k, seen(p));
     if (ic.tpLast) cctx.tpLast = seen(ic.tpLast);
   } else if (ic.tpLast) cctx.tpLast = ic.tpLast;
   if (newT === 'keep' || !g.table) return;
   const change = newT === 'forced' || !g.pilot.chooseNewTargets || g.pilot.chooseNewTargets(g, item, cctx.src, cctx);
   if (!change) return;
-  const fresh = Object.assign({}, cctx, { picked: new Map(), announced: new Set(), tpPick: null, tpLast: undefined, anyPick: null, pickMoves: null, aim: null, told: null });
+  const fresh = Object.assign({}, cctx, { picked: new Map(), announced: new Set(), tpPick: null, tpLast: undefined, tpFollow: null, anyPick: null, pickMoves: null, aim: null, told: null });
   // a copy of a counterspell: the spell it counters is chosen again (AI: one not yet aimed at first)
   if (isCounter && ic.aim && ic.aim.kind === 'spell') {
     const T = g.table, cands = T.stack.filter(it => it.kind === 'spell' && it !== item && it.obj && it.obj.zone === 'stack' && it.obj !== cctx.src);
@@ -598,6 +600,7 @@ function copyTargets(g, item, cctx, effs, newT, spread, isCounter) {
   for (const k of fresh.announced) cctx.announced.add(k);
   for (const [k, p] of fresh.tpPick || []) if (p) (cctx.tpPick = cctx.tpPick || new Map()).set(k, p);
   for (const [k, p] of fresh.anyPick || []) if (p) (cctx.anyPick = cctx.anyPick || new Map()).set(k, p);
+  for (const [k, p] of fresh.tpFollow || []) if (p) (cctx.tpFollow = cctx.tpFollow || new Map()).set(k, p);
   if (fresh.aim) cctx.aim = fresh.aim;
 }
 /**
@@ -718,7 +721,7 @@ function copyGains(g, t, gains) {
 function thatCopyWorth(h, it) {
   if (!it || !it.obj || !h.table) return null;
   const effs = (it.obj.def.statics || []).flatMap(r => r.a.effects || []);
-  const fresh = { src: it.obj, spell: true, picked: new Map(), announced: new Set(), tpPick: null, anyPick: null };
+  const fresh = { src: it.obj, spell: true, picked: new Map(), announced: new Set(), tpPick: null, tpFollow: null, anyPick: null };
   const sp0 = h.spreadTargets; h.spreadTargets = new Set(it.ctx ? h.aimedBy(it.ctx) : []);   // (as copyTargets will choose them)
   try { announce(h, effs, fresh); } catch (err) { return null; } finally { h.spreadTargets = sp0; }
   const objs = [...fresh.picked.values()].flat().filter(Boolean), pls = [...(fresh.tpPick || new Map()).values()].filter(Boolean);
@@ -6359,7 +6362,7 @@ const OPS = {
         const yes = h.isHuman ? !!(h.pilot.chooseMay && h.pilot.chooseMay(h, ctx, 'copy ' + (it.obj ? it.obj.def.name : 'that spell'))) : !!f;
         if (!yes) { h.note(`    ${h.name} does not copy ${it.obj ? it.obj.def.name : 'that spell'}`); continue; }
         ctx.tempted++;
-        if (f) copyStackSpell(h, Object.assign({}, it, { g: h, ctx: Object.assign({}, it.ctx, { picked: f.picked, announced: f.announced, tpPick: f.tpPick, anyPick: f.anyPick, tpLast: undefined }) }), 1, null, { newTargets: 'keep' });
+        if (f) copyStackSpell(h, Object.assign({}, it, { g: h, ctx: Object.assign({}, it.ctx, { picked: f.picked, announced: f.announced, tpPick: f.tpPick, tpFollow: f.tpFollow || null, anyPick: f.anyPick, tpLast: undefined }) }), 1, null, { newTargets: 'keep' });
         else copyStackSpell(h, it, 1, null, { newTargets: 'may' });
       }
       return true;
@@ -6379,7 +6382,11 @@ const OPS = {
     let cp = g;
     if (rd.copier === 'caster') { cp = items[0] && items[0].g; if (!cp || cp.eliminated) return false; }   // T178: the player who cast it (Bonus Round)
     if (rd.copier === 'that') {
-      const tp = (ctx.tpPick && [...ctx.tpPick.values()].filter(Boolean).pop()) || ctx.tpLast;   // (a copy's: its own target player)
+      // (T137: this effect's own "that player" first, as run() pinned it (tpPick of this effect, or the tpFollow announce gave it):
+      // the last player pick of the context can be a stale one a copy inherited from the spell it copies, so a copy of Chain of
+      // Smog aimed at another player was copied again by the ORIGINAL target, 707.10c / 707.10d: the copy's own targets)
+      const own = (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e));
+      const tp = own || (ctx.tpPick && [...ctx.tpPick.values()].filter(Boolean).pop()) || ctx.tpLast;   // (a copy's: its own target player)
       cp = rd.thatIs === 'removed_controller' ? ctx.thatController || null : rd.thatIs === 'target_player' ? (tp && tp.self ? g : tp && tp.opp && tp.opp.game ? tp.opp.game : null) : null;
       if (!cp) { g.skip(cardName(ctx), 'copy: no player for "that player" (' + String(rd.words).slice(0, 60) + ')'); return false; }
       if (cp.eliminated) return false;
@@ -6408,7 +6415,9 @@ const OPS = {
     for (const it of items) {
       if (it.kind === 'ability') { any = copyStackAbility(g, it, n, rd.newTargets) || any; continue; }
       const copiers = rd.copier === 'each_other' && T ? T.games.filter(h => h !== it.g && !h.eliminated) : [cp];
-      if (aiAims) { const f = aiAims[items.indexOf(it)]; any = copyStackSpell(cp, Object.assign({}, it, { g: cp, ctx: Object.assign({}, it.ctx, { picked: f.picked, announced: f.announced, tpPick: f.tpPick, anyPick: f.anyPick, tpLast: undefined }) }), n, null, { newTargets: 'keep', except: rd.except, gains: rd.gains || e._cpGains }) || any; continue; }
+      // (T137: the AI copier's own "that player" too (tpFollow), not the one the spell it copies followed: since T116 a copy
+      // keeps tpFollow, so the stale one made the ORIGINAL target copy Chain of Smog again, 707.10c)
+      if (aiAims) { const f = aiAims[items.indexOf(it)]; any = copyStackSpell(cp, Object.assign({}, it, { g: cp, ctx: Object.assign({}, it.ctx, { picked: f.picked, announced: f.announced, tpPick: f.tpPick, tpFollow: f.tpFollow || null, anyPick: f.anyPick, tpLast: undefined }) }), n, null, { newTargets: 'keep', except: rd.except, gains: rd.gains || e._cpGains }) || any; continue; }
       for (const h of copiers) any = copyStackSpell(h, it, n, null, { newTargets: rd.newTargets, except: rd.except, aims, gains: rd.gains || e._cpGains }) || any;
     }
     return any;

@@ -221,7 +221,7 @@ function walkAbility(effs, text, a, def, where) {
 
 // The kinds of thing "target …" names in the words: "any target", "target creature or planeswalker", "target player" …
 function aimKindsOf(w) {
-  if (/\bany (?:other )?targets?\b|\bany number of targets\b|\b(?:one|two|three|four|\d+|x|n),? (?:or (?:two|three|four|\d+) )?(?:other )?targets\b|\bup to (?:one|two|three|four|five|x|\d+) (?:other )?targets\b|\beach of (?:up to )?(?:one|two|three|x|\d+) (?:other )?targets\b|\beach of (?:them|those targets)\b|\b(?:another|other) targets?\b(?! (?:creatures?|players?|opponents?|planeswalkers?|battles?|permanents?)\b)|\btargets\b(?! (?:creatures?|players?|opponents?|planeswalkers?|permanents?))/.test(w))
+  if (/\bany (?:other )?targets?\b|\bany number of targets\b|\b(?:one|two|three|four|\d+|x|n),? (?:or (?:two|three|four|\d+) )?(?:other )?targets\b|\bup to (?:one|two|three|four|five|x|\d+) (?:other )?targets\b|\beach of (?:up to )?(?:one|two|three|x|\d+) (?:other )?targets\b|\beach of (?:them|those targets)\b|\b(?:another|other) targets?\b(?! (?:attacking |blocking |tapped |untapped |legendary |token |nontoken |artifact |non[a-z-]+ |red |white |blue |black |green )*(?:creatures?|players?|opponents?|planeswalkers?|permanents?|battles?)\b)|\btargets\b(?! (?:creatures?|players?|opponents?|planeswalkers?|permanents?))/.test(w))
     return { player: 'all', creature: true, planeswalker: true, battle: true };
   const m = /\btargets? ((?:(?:attacking or blocking |attacking |blocking |or |tapped |tapped, |attacking, |blocking, |untapped |nonartifact |nonblack |nonwhite |non-[a-z]+ |non[a-z]+ |legendary |red |white |blue |black |green |artifact |token |nontoken |face-down |other )*)(?:creatures?|players?|opponents?|planeswalkers?|battles?|permanents?)(?:,? (?:or|and\/or) (?:creatures?|players?|opponents?|planeswalkers?|battles?)|, (?:creatures?|players?|opponents?|planeswalkers?|battles?))*)/.exec(w);
   if (!m) return null;
@@ -497,7 +497,9 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   else if (/\bdivided as you choose\b/.test(W)) rd.divided = 'choose';
 
   // who is dealt it
-  let toW = W.replace(/^.*?\bdamage\b/, ' ');
+  // T116: "…4 damage to any target and 2 damage to you" (Psionic Blast): the second amount and whom it is dealt to are the next
+  // effect's; this one's recipient ends before it
+  let toW = W.replace(/^.*?\bdamage\b/, ' ').replace(/\s+and (?:\d+|x) damage\b.*$/, '');
   // T148: "…deals 3 damage to that creature and 3 damage to that creature's controller" (Assembled Alphas) filed as two effects:
   // the first one's own words end at "that creature"; the second half (its own effect) is not this one's recipient
   if (/\bdamage to (?:that creature|it)\.?$/.test(own) && /^\s*to (?:that creature|it) and (?:\d+|x) damage to /.test(toW)) toW = toW.replace(/ and (?:\d+|x) damage to .*$/, '');

@@ -330,6 +330,7 @@ const TESTS = [
   "sim-part-t315-test.js",
   "sim-part-t121-test.js",
   "sim-part-t100-test.js",
+  "sim-part-t116-test.js",   // T116 targeting + stack audit
   "sim-part-reveal-test.js",   // P45 reveal + look_at
   "sim-part-mill-test.js scripts/fixtures/parts/mill.json",   // P46 mill, scry, surveil
   "sim-part-proliferate-test.js scripts/fixtures/parts/proliferate.json",

@@ -6545,7 +6545,10 @@ class Game {
       if (f.zone && f.zone !== 'battlefield') continue;
       const pool = own ? this.bf : theirs ? this.foreignBf() : this.bf.concat(this.foreignBf());
       const ok = pool.some(o => { if (o2 && o2.notSelf && o === obj) return false; const h = o.home || this;      // notSelf: "another target …"
-        if (h.hasKw(o, 'shroud') || (h !== this && ((h.hasKw(o, 'hexproof') && !(this.table && this.table.hexOk(this, o))) || h.hasKw(o, 'protection')))) return false; try { return F.matches(this, any, o, obj); } catch (_) { return false; } });
+        // T116: protection from the spell's / source's quality stops it, its controller's own too (702.16b); one whose quality is not known: opponents'
+        const TB = require('./table'), pq = obj && obj.def ? TB.protTexts(h, o).length > 0 : false;
+        if (pq && TB.protectedFrom(h, o, obj)) return false;
+        if (h.hasKw(o, 'shroud') || (h !== this && ((h.hasKw(o, 'hexproof') && !(this.table && this.table.hexOk(this, o))) || (h.hasKw(o, 'protection') && !pq)))) return false; try { return F.matches(this, any, o, obj); } catch (_) { return false; } });
       if (!ok) return false;
     }
     return true;

@@ -85,12 +85,17 @@ function requiredTargets(def) {
   }
   return out;
 }
-/** Could this permanent be the target of a spell the person casts? (Hexproof and protection only stop opponents.) */
-function targetable(g, o) {
+/**
+ * Could this permanent be the target of a spell the person casts (or of an ability of `src`)? Hexproof only stops opponents;
+ * protection from a quality stops every spell and ability source with it, the person's own too (702.16b, T116). A
+ * protection whose quality is not known keeps the old rule (no opponent's).
+ */
+function targetable(g, o, src) {
   if (!o || o.zone !== 'battlefield') return false;
-  const h = o.home || g;
+  const h = o.home || g, TB = require('../sim/table');
   if (h.hasKw(o, 'shroud')) return false;
-  return h === g || !((h.hasKw(o, 'hexproof') && !(g.table && g.table.hexOk(g, o))) || h.hasKw(o, 'protection'));   // P54k: Table#hexOk (Nowhere to Run)
+  if (src && src.def && TB.protectedFrom(h, o, src)) return false;
+  return h === g || !((h.hasKw(o, 'hexproof') && !(g.table && g.table.hexOk(g, o))) || (h.hasKw(o, 'protection') && !(src && src.def && TB.protTexts(h, o).length)));   // P54k: Table#hexOk (Nowhere to Run)
 }
 /** The reason `def` can't be cast now for want of a legal target, or null. */
 /** The lands of yours a land Aura may enchant ("Enchant Forest" needs a Forest). */
@@ -133,7 +138,7 @@ function noTargetReason(g, def, obj) {
     const f = e.target.object, theirs = f.controller === 'opp' || /\b(an opponent controls|you don'?t control)\b/i.test(String(e.text || '')), mine = f.controller === 'you';
     const pool = theirs ? g.foreignBf() : mine ? g.bf : all;
     const any = Object.assign({}, f, { controller: null });
-    const ok = pool.some(o => targetable(g, o) && quietly(g, () => { try { return F.matches(g, any, o, obj); } catch (_) { return false; } }));
+    const ok = pool.some(o => targetable(g, o, obj) && quietly(g, () => { try { return F.matches(g, any, o, obj); } catch (_) { return false; } }));
     if (!ok) return `${def.name}: there is no legal target for it (${String(e.text || e.op).replace(/\.$/, '').slice(0, 60)})`;
   }
   return null;
@@ -441,7 +446,7 @@ function abilityNoTarget(g, obj, rec) {
     const theirs = f.controller === 'opp' || /\b(an opponent controls|you don'?t control)\b/i.test(t), mine = f.controller === 'you';
     const pool = theirs ? g.foreignBf() : mine ? g.bf : g.bf.concat(g.foreignBf());
     const any = Object.assign({}, f, { controller: null });
-    if (!pool.some(o => targetable(g, o) && quietly(g, () => { try { return F.matches(g, any, o, obj); } catch (_) { return true; } }))) return `${obj.def.name}: there is no legal target for its ability (${t.replace(/\.$/, '').slice(0, 60)})`;
+    if (!pool.some(o => targetable(g, o, obj) && quietly(g, () => { try { return F.matches(g, any, o, obj); } catch (_) { return true; } }))) return `${obj.def.name}: there is no legal target for its ability (${t.replace(/\.$/, '').slice(0, 60)})`;
   }
   return null;
 }
