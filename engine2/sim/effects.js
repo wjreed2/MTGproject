@@ -1220,6 +1220,14 @@ function chosenPlayer(g, e, ctx, ai) {
 // hexproof can be chosen and the spell never fizzles for it. The IR files it as target_opponent.
 const CHOOSE_OPP = /\bchoose an opponent\b/i;
 const ctxText = ctx => (ctx && (ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def && ctx.src.def.text))) || '';
+/** T344: the quality of "protection from the chosen player" ('seat:<name>', read by table.protHits), or rd.prot's words; undefined (a gap recorded) with no player chosen. */
+function protChosenQ(g, rd, ctx) {
+  if (!rd.protChosenPlayer) return String(rd.prot || '').replace(/^from /, '');
+  const cp = ctx.src && ctx.src.chosenPlayer, pg = cp && (cp.game || cp);
+  if (!pg || !pg.name) { skip(g, ctx, 'protection from the chosen player: no player was chosen'); return undefined; }
+  return 'seat:' + pg.name;
+}
+const protWords = q => (/^seat:/.test(q) ? 'from ' + q.slice(5) : 'from ' + q);
 function chosenOppEffect(e, ctx) { const t = ctxText(ctx); return !!(e && e.target && e.target.who === 'target_opponent' && CHOOSE_OPP.test(t) && !TP_TEXT.test(t)); }
 function chooseOppNow(g, e, ctx) {
   const opps = g.livingOpps();
@@ -4304,6 +4312,16 @@ const OPS = {
       g.you.protected = true; g.note('    you have protection from everything until your next turn');
       return true;
     }
+    // T344: "You … gain protection from the chosen player until end of turn" (Guardian Archon; 702.16k): the player, this turn
+    // (Game#playerProtFrom); "the chosen player" is the one its source chose (obj.chosenPlayer)
+    if (rd.form === 'player_prot_turn') {
+      if (ctx.announcing) return false;
+      if (!g.table) { skip(g, ctx, 'player protection away from a table: not modelled'); return false; }
+      const q = protChosenQ(g, rd, ctx); if (q === undefined) return false;
+      const key = g.table.turnId(); g.youProtTurn = (g.youProtTurn || []).filter(x => x.key === key).concat({ key, q });
+      g.note(`    ${g.name} has protection ${protWords(q)} until end of turn`);
+      return true;
+    }
     // "You gain hexproof until end of turn" (Surge of Salvation; 702.11b): the player, not a permanent.
     if (rd.form === 'player_hexproof') {
       if (ctx.announcing) return false;
@@ -4440,6 +4458,8 @@ const OPS = {
     if (rd.form === 'protection') {
       // 702.16: the quality, read where damage, blocking, targeting and attachment are decided (table.protectedFrom).
       let prot = rd.prot;
+      // T344: "… gain protection from the chosen player until end of turn" (Guardian Archon): the player its source chose (702.16k)
+      if (rd.protChosenPlayer) { const q = protChosenQ(g, rd, ctx); if (q === undefined) return false; prot = 'from ' + q; }
       // "protection from each of that creature's colors" (Éowyn: the creature her trigger exiled), "… that spell's colors"
       // (Opal Titan: the spell that triggered it): its colours as this resolves; colourless gives nothing
       if (rd.protRef) {
@@ -7698,6 +7718,22 @@ const OPS = {
       g.note(`    ${cardName(ctx)}: chooses ${pick.name} (${top} life)`);
       return true;
     }
+    // T344: "When this creature enters, secretly choose an opponent." (Stalking Leonin): chosen as the trigger resolves (not a target),
+    // kept on the permanent for its other abilities (obj.chosenPlayer, as Game#_entered keeps "As this enters, choose …"); a secret
+    // choice is not shown until a "Reveal the player you chose" cost shows it (obj.secret). The permanent gone or a new object
+    // (400.7): the choice is made but nothing keeps it.
+    if (rd.form === 'player' && rd.keep) {
+      if (ctx.announcing) return false;
+      const src = ctx.src, seats = (rd.kind === 'player' ? [g] : []).concat(g.livingOpps());
+      if (!seats.length) { g.note('    no opponent to choose'); return false; }
+      const p = g.pilot.chooseDamagedPlayer ? g.pilot.chooseDamagedPlayer(g, seats, src || { def: { name: cardName(ctx) } }, { kind: rd.kind, secret: !!rd.secret }) || seats[0] : seats[0];
+      const pick = p === g ? g : p, who = pick === g ? g.name : pick.game ? pick.game.name : 'an opponent';
+      const here = src && src.zone === 'battlefield' && (() => { const ev = ctx.evt, at = ev && ev.obj === src ? (ev.objEntry != null ? ev.objEntry : ev.entries) : null; return at == null || at === (src.bfEntries || 0); })();
+      if (here) { src.chosenPlayer = pick; if (rd.secret) src.secret = Object.assign(src.secret || {}, { chosenPlayer: true }); else if (src.secret) src.secret.chosenPlayer = false; }
+      ctx.chosenPlayer = pick;
+      g.note(rd.secret ? `    ${cardName(ctx)}: ${g.name} secretly chooses ${rd.kind === 'player' ? 'a player' : 'an opponent'}` : `    ${cardName(ctx)}: chooses ${who}`);
+      return true;
+    }
     if (rd.form === 'player') return true;           // "choose an opponent / target player": the later effects read it (chosenOppEffect, chosenPlayer)
     if (rd.form === 'named') return true;            // the Sieges: Game#_entered (def._named)
     if (rd.form !== 'value') return skip(g, ctx, 'choice not modelled: ' + (e.text || ctx.abilityText || '').slice(0, 60));
@@ -7715,7 +7751,9 @@ const OPS = {
       if (ctx.typeChosen) return true;
       ctx.typeChosen = true;
       keep('chosenType', g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, src, rd) : null);
-      if (ctx.chosenType) g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenType}`);
+      // T344: "Then secretly choose Human, Merfolk, or Goblin." (A Killer Among Us): hidden until "Reveal the creature type you chose"
+      if (ctx.chosenType && rd.secret) { if (src && src.chosenType === ctx.chosenType) src.secret = Object.assign(src.secret || {}, { chosenType: true }); g.note(`    ${cardName(ctx)}: ${g.name} secretly chooses a creature type`); }
+      else if (ctx.chosenType) g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenType}`);
       return !!ctx.chosenType;
     }
     if (rd.kind === 'card_name') {
@@ -12928,6 +12966,13 @@ function runList0(g, list, ctx) {
       g.note(`    the next time ${g.name} would draw a card this turn: ${String(e.text || e.op).replace(/^the next time you would draw a card this turn, /i, '')}`);
       ctx.prevDid = true; any = true;
       continue;
+    }
+    // T344: a resolution "if" read/filter.js ifTail split off the target's words (Stalking Leonin: "… if it's controlled by the
+    // chosen player"): checked as the effect resolves (608.2c); false, this effect does nothing
+    if (e.rdIf && !ctx.announcing) {
+      const r = F.condition(g, e.rdIf, ctx);
+      if (r == null) { g.skip(cardName(ctx), 'condition: ' + e.rdIf.text); ctx.prevDid = false; continue; }
+      if (!r) { g.note(`    ${cardName(ctx)}: does nothing (not ${String(e.rdIf.text).replace(/^if /i, '')})`); ctx.prevDid = false; continue; }
     }
     if (e.condition && RB.read(e.condition).k === 'turn_when') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }

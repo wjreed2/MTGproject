@@ -34,6 +34,11 @@ const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 
 const lc = s => String(s || '').toLowerCase();
 const HARM = new Set(['damage', 'destroy', 'exile', 'bounce', 'tuck', 'sacrifice_forced', 'tap', 'restriction', 'pump_minus']);
 
+/** T344: a self "enters" trigger whose choice of a player the card's OTHER abilities read ("the chosen player", "the player you chose"). */
+function keepsPlayer(a, def) {
+  if (!a || a.kind !== 'triggered' || !a.trigger || a.trigger.event !== 'etb' || !(a.trigger.subject && a.trigger.subject.or_self)) return false;
+  return ((def && def.abilities) || []).some(b => b && b !== a && /\b(?:the chosen (?:player|opponent)|the player you chose)\b/i.test(String(b.text || '')));
+}
 /** One choice phrase ("a color other than blue", "a nonland card name"): { kind, ... } or null. */
 function phrase(p) {
   p = lc(p).trim().replace(/\.$/, '').replace(/^(?:you )?(?:secretly )?/, '');
@@ -97,6 +102,9 @@ function enterChoices(def) {
     if (r && (r.kind === 'opponent' || r.kind === 'player')) { const cm = /\benters with an? ([+-]1\/[+-]1|[a-z]+) counters? on it for each creature (?:that player|the chosen (?:player|opponent)) controls\b/.exec(lc(def.text)); if (cm) r.prefer = cm[1] === '-1/-1' ? 'fewest_creatures' : 'most_creatures'; }
     if (r && r.kind === 'parity') r.own = /\bwith mana value of the chosen quality ha(?:s|ve)\b/.test(lc(def.text));   // P48c: a benefit to that quality (Ashling's Prerogative's haste): our own creatures' parity; else the opponents'
     if (r && r.kind === 'creature_type' && /\benters with an? [a-z+\/1-]+ counters? on it for each creature you control of the chosen type\b/.test(lc(def.text))) r.count = 'battlefield';
+    // T344: "secretly choose an opponent" (Guardian Archon, Emissary of Grudges): the same choice, kept hidden from the other
+    // players until a "Reveal the player you chose" cost shows it (Game#_entered obj.secret; read/activated.js reveal_choice)
+    if (r && /\bsecretly choose\b/.test(l)) r.secret = true;
     out.push(r || { unread: l });
   }
   def.rdChoose = out.length ? out : null;
@@ -232,9 +240,12 @@ function readWords(w, e, a, def) {
   }
   if (/\bthe ring tempts you\b/.test(t + ' ' + at) && /ring-bearer|ring tempts you/.test(t)) return { form: 'ring' };
   // "Choose a color. …" / "you may choose a color" / "Choose a creature type other than Wall." (resolution)
-  { const s = /^(?:then )?(?:you may )?choose (.+)$/.exec(t); const r = s ? phrase(s[1]) : null;
-    if (r && (r.kind === 'opponent' || r.kind === 'player')) return { form: 'player', kind: r.kind };
-    if (r && r.kind !== 'basic_land_type') return Object.assign({ form: 'value' }, r); }
+  { const s = /^(?:then )?(?:you may )?(secretly )?choose (.+)$/.exec(t); const r = s ? phrase(s[2]) : null;
+    // T344: "When this creature enters, secretly choose an opponent." (Stalking Leonin): the permanent keeps the player for its
+    // other abilities ("the chosen player", "Reveal the player you chose"), chosen as the trigger resolves (608.2d, not a target)
+    if (r && (r.kind === 'opponent' || r.kind === 'player') && keepsPlayer(a, def)) return { form: 'player', kind: r.kind, keep: true, secret: !!(s && s[1]) };
+    if (r && (r.kind === 'opponent' || r.kind === 'player')) return s && s[1] ? { unread: t } : { form: 'player', kind: r.kind };
+    if (r && r.kind !== 'basic_land_type') return Object.assign({ form: 'value' }, r, s && s[1] ? { secret: true } : {}); }
   if ((m = /^(?:you may )?choose (target opponent|target player)$/.exec(t))) return { form: 'player', kind: m[1] === 'target player' ? 'player' : 'opponent', target: true };
   // T41: "Whenever a player casts …, choose another target player." (The Lord of Pain): a target player other than the event's
   // player (the caster); only where the trigger's event names one

@@ -1455,6 +1455,7 @@ class Game {
     // P48: "As this enters, choose a color / a creature type / a card name / a number / a card type" (614.12; read/choose.js
     // def.rdChoose): made as it enters, kept on this object while it stays (a new object chooses again, 400.7).
     obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenParity = null;
+    obj.secret = null;   // T344: which of its choices are still secret (choose.js secret; read/activated.js reveal_choice shows one)
     for (const c of RCH.enterChoices(obj.def)) {
       if (c.unread) { this.skip(obj.def.name, 'choice as it enters not read: ' + String(c.unread).slice(0, 80)); continue; }
       if (c.kind === 'card_type') { obj.chosenCardType = this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, c.opts || CARD_TYPES, null, { own: !!c.own }) : 'creature'; this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); }
@@ -1472,7 +1473,9 @@ class Game {
       const opps = this.livingOpps(), seats = (obj.def.choosePlayer === 'any' ? [this] : []).concat(opps);
       const p = seats.length && this.pilot.chooseDamagedPlayer ? this.pilot.chooseDamagedPlayer(this, seats, obj, RCH.enterChoices(obj.def).find(c => c.kind === 'opponent' || c.kind === 'player')) : opps[0];   // P48c: its purpose (c.prefer)
       obj.chosenPlayer = p === this ? this : p || null;
-      if (obj.chosenPlayer) this.note(`    ${obj.def.name}: chooses ${p === this ? this.name : p.game ? p.game.name : 'an opponent'}`);
+      const sec = RCH.enterChoices(obj.def).some(c => (c.kind === 'opponent' || c.kind === 'player') && c.secret);
+      if (obj.chosenPlayer && sec) { obj.secret = Object.assign(obj.secret || {}, { chosenPlayer: true }); this.note(`    ${obj.def.name}: ${this.name} secretly chooses ${obj.def.choosePlayer === 'any' ? 'a player' : 'an opponent'}`); }   // T344: who is not shown until revealed
+      else if (obj.chosenPlayer) this.note(`    ${obj.def.name}: chooses ${p === this ? this.name : p.game ? p.game.name : 'an opponent'}`);
     }
     if (obj.def.entersPrepared) obj.prepared = true;
     // "You may have this enter as a copy of a creature you control": it is that card while it stays.
@@ -2456,6 +2459,8 @@ class Game {
   playerProtFrom(src) {
     if (!src || !src.def) return false;
     const TB = require('./table');
+    // T344: "You … gain protection from <quality> until end of turn" (Guardian Archon; effects.js player_prot_turn)
+    if (this.youProtTurn && this.table) for (const x of this.youProtTurn) if (x.key === this.table.turnId() && TB.protHits(this, String(x.q).toLowerCase(), src, TB.colourNow ? TB.colourNow(src) : (src.def.colors || []), { home: this })) return true;
     for (const o of this.bf) for (const rec of o.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
       if (e.op !== 'grant_keyword' && e.op !== 'grant_ability') continue;
       const rd = e.op === 'grant_ability' ? (GA.of(e, rec.a, o.def).st || {}) : RD_GK.read(e, rec.a, o.def);   // T18: Absolute Virtue (grant_ability st player_prot)
@@ -7814,6 +7819,8 @@ class Game {
         if (!gys.length) return null;
         X({ gyExileSingle: { n: p.n, kind: p.kind, gys } }); break;
       }
+      // T344: "Reveal the player you chose" (Stalking Leonin): this permanent's choice; none made, no activation
+      case 'reveal_choice': { const v = obj[p.key]; if (v == null || (p.key === 'chosenPlayer' && v !== this && !(v.game || v.you))) return null; X({ revealChoice: p.key }); break; }
       // T324: "Put a creature card exiled with this permanent into its owner's graveyard" (Shelob): a card this permanent exiled
       case 'exiled_to_gy': {
         const cands = (this.table ? this.table.games : [this]).flatMap(h => h.you.exile.filter(o => o.zone === 'exile' && o.exiledWith === obj && !o.viaExiledWith && gyKindOk(p.kind, o)));
@@ -8221,6 +8228,11 @@ class Game {
       if (!from || picks.length !== sp.n) picks = best ? best.cands.slice(0, sp.n) : [];
       if (picks.length === sp.n) { this.note(`    exiles ${picks.map(o => o.def.name).join(', ')} from a graveyard`); for (const o of picks) (games.find(h => h.you.graveyard.includes(o)) || this).move(o, 'exile'); costExiled = picks; }
       else this.skip(obj.def.name, 'cost not paid: no graveyard with ' + sp.n + ' such cards');
+    }
+    if (ex && ex.revealChoice) {   // T344: the choice is shown to every player (a secret one is secret no longer)
+      const k = ex.revealChoice, v = obj[k], CW = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+      if (obj.secret) obj.secret[k] = false;
+      this.note(`    ${obj.def.name}: reveals ${k === 'chosenPlayer' ? (v === this ? this.name : v.game ? v.game.name : v.name) : k === 'chosenColor' ? CW[v] || v : v} (its secret choice)`);
     }
     if (ex && ex.exiledToGy) {   // T324: a card exiled with this permanent goes to its owner's graveyard
       const games = this.table ? this.table.games : [this];

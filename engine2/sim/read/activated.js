@@ -104,6 +104,10 @@ function costPart(p, selfName) {
   // T54: processors (Void Attendant, Oracle of Dust, Cryptic Cruiser): "Put a card an opponent owns from exile into that player's
   // graveyard": any card in an opponent's exile goes to its owner's graveyard as the cost is paid (the controller picks)
   if (/^put a card an opponent owns from exile into that player's graveyard$/.test(s)) return { k: 'process_opp' };
+  // T344: "Reveal the player you chose" / "Reveal the creature type you chose" (Stalking Leonin, Guardian Archon, A Killer Among
+  // Us): the choice this permanent made (obj.chosenPlayer / chosenType / chosenNumber) is shown to every player; with no such
+  // choice the cost can't be paid (Game#activatable). No longer secret once shown (obj.secret).
+  if ((m = /^reveal the (player|opponent|creature type|number|card name|colou?r) you chose$/.exec(s))) return { k: 'reveal_choice', key: { player: 'chosenPlayer', opponent: 'chosenPlayer', 'creature type': 'chosenType', number: 'chosenNumber', 'card name': 'chosenName', color: 'chosenColor', colour: 'chosenColor' }[m[1]] };
   // T54: "Reveal X white cards from your hand" (the Martyrs of Coldsnap): X cards of that colour from hand shown as the cost is
   // paid (602.2b, X chosen then; 0 allowed), the effect reads X (ctx.x)
   if ((m = /^reveal x (white|blue|black|red|green) cards from your hand$/.exec(s))) return { k: 'reveal_x', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] };
