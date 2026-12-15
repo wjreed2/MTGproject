@@ -3205,8 +3205,8 @@ for (const pick of [['{2}{B}'], ['{W}', '{2}{B}']]) {
 for (const c of require('./fixtures/parts/t326-cards.json').cards) if (c.name === 'Crypt Rats' && !ALL.has(c.name)) ALL.set(c.name, c);
 {
   let TT = null, offered = null;
-  scenario(deckOf(['Crypt Rats', 'Swamp', 'Swamp', 'Mountain', 'Mountain', 'Mountain'], 'Swamp'), deckOf(['Hill Giant'], 'Island'),
-    { 0: { battlefield: ['Crypt Rats', 'Swamp', 'Swamp', 'Mountain', 'Mountain', 'Mountain'] }, 1: { battlefield: ['Hill Giant'] }, after(T) { TT = T; } },
+  scenario(deckOf(['Crypt Rats', 'Swamp', 'Swamp', 'Mountain', 'Mountain', 'Mountain'], 'Swamp'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Crypt Rats', 'Swamp', 'Swamp', 'Mountain', 'Mountain', 'Mountain'] }, after(T) { TT = T; } },
     { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; offered = ctx.legal.find(a => a.card && a.card.name === 'Crypt Rats' && a.type === 'activate'); return offered ? { type: 'activate', id: offered.id, x: 1 } : null; } }, { maxTurns: 1 });
   const me = TT.games[0], tapped = n => me.bf.filter(o => o.def.name === n && o.tapped).length;
   check("Crypt Rats (the person's): X offered up to 2 (black only); X = 1 taps one Swamp and no Mountain; 1 damage to each player",
