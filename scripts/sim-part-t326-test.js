@@ -5351,5 +5351,25 @@ row('Ride Down on the Serra Angel blocking Hill Giant: it dies; Hill Giant gains
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Mastermind's Acquisition: the search mode (none outside the game in Commander): Sol Ring to hand", () => {
+  const H = mk({ me: ["Mastermind's Acquisition", 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  H.settle(); const g = H.G('me');
+  H.cast("me:Mastermind's Acquisition", { pool: ['B', 'B', 'C', 'C'] }); H.settle();
+  check('mode 1', H.log(/choosing mode 1 of 2/).length === 1, H.log(/mode/, 2));
+  check('Sol Ring in hand', g.you.hand.some(o => o.def.name === 'Sol Ring'), g.you.hand.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+for (const died of [true, false]) row('Caravan Vigil ' + (died ? 'after a creature died this turn: the basic land onto the battlefield (morbid)' : 'with no creature dead: the basic land into my hand'), () => {
+  const H = mk({ me: ['Caravan Vigil', 'Murder'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  H.put('op:Serra Angel'); H.settle(); const g = H.G('me');
+  if (died) { H.cast('me:Murder', { aim: 'op:Serra Angel', pool: ['B', 'B', 'C'] }); H.settle(); }
+  H.cast('me:Caravan Vigil', { pool: ['G'] }); H.settle();
+  const onBf = g.bf.filter(o => o.def.isLand), inHand = g.you.hand.filter(o => o.def.isLand);
+  check(died ? 'a land on the battlefield, untapped' : 'a land in hand', died ? onBf.length === 1 && !onBf[0].tapped && !inHand.length : inHand.length === 1 && !onBf.length, [onBf.map(o => o.def.name), inHand.map(o => o.def.name)]);
+  check('one search', H.log(/searches library: 1 card/).length === 1, H.log(/search/, 2));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

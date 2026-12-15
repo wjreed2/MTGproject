@@ -13,6 +13,7 @@
 //                       read by the handler of every search, never run on its own
 //            'by'       another part does it (`by`: 'manifest' / 'cloak')
 //            'part'     the words were read with the search sentence before it (done there)
+//            'outside'  "put a card you own from outside the game into your hand": none in a Commander game (T326)
 //   whose    whose library: 'you' | 'aim' (the target player / opponent chosen as it went on the stack) | 'each' (each
 //            player, their own) | 'opps' (each opponent, their own) | 'controller' (its controller / owner: of the permanent
 //            the ability acted on) | 'aims' (each of rd.tpN target players, their own) | 'that' (that player: the one the event or the earlier part is about)
@@ -456,9 +457,27 @@ function read(e, a, def, done) {
     const k = sib.indexOf(e), prev = k > 0 ? sib[k - 1] : null;
     if (prev && prev.op === 'search_library' && !prev.text && prev.rd && !prev.rd.unread && prev.rd.find && prev.rd.find.each && prev.rd.find.each.length === 2) { rd.form = 'part'; return rd; }
   }
+  // (T326: "Morbid — You may put that card onto the battlefield instead of putting it into your hand if a creature died this
+  // turn." (Caravan Vigil): a may-instead branch (read/branch.js) whose only step (no words) is this: the same search as the one
+  // before, its card onto the battlefield; the branch runs it in place of that search when the condition holds and it says yes
+  if (i < 0 && !own) {
+    let br = null; const fb = xs => { for (const x of xs || []) if (x && !br) { if (x.op === 'branch' && (x.sub || []).length === 1 && x.sub[0] === e) br = x; else fb(x.sub); } };
+    fb(a && a.effects);
+    const bt = br && strip(clean(br.text || '', def)).replace(/^[a-z]+ — /, '');
+    const p0 = br && (a.effects || []).find(x => x && x !== e && x.op === 'search_library' && x.text);
+    const r0 = p0 && read(p0, a, def);
+    if (bt && r0 && !r0.unread && r0.form === 'search' && r0.to === 'hand' && r0.n === 1 && /^you may put that card onto the battlefield instead of putting it into your hand if [^.]+$/.test(bt) && br.condition && require('./branch').isRead(br.condition)) {
+      for (const k of Object.keys(r0)) if (k !== 'key' && k !== 'form') rd[k] = r0[k];
+      rd.to = 'battlefield'; rd.tapped = false;
+      return rd;
+    }
+  }
   if (i < 0 && !own) return Object.assign(rd, { unread: 'no words' });
   let s = i >= 0 ? strip(ss[i]) : own;
   if (/^if you search your library this way, shuffle$/.test(s) || /^if you search your library this way, shuffle$/.test(own)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
+  // (T326: "Put a card you own from outside the game into your hand" (Mastermind's Acquisition's other mode): a Commander game has
+  // no cards outside the game (no sideboard: read/draw.js lesson), so there is never one to get
+  if (/^put an? (?:[a-z]+ )?card you own from outside the game into your hand$/.test(own || s)) { rd.form = 'outside'; return rd; }
   // (T326: "… each player may search their library for a card … Then each player who searched their library this way shuffles."
   // (Noble Benefactor): the shuffle is each search's own (rd.shuffle on the search before: the searchers shuffle, no one else)
   if (/^then each player who searched (?:a|their) library this way shuffles$/.test(s) && (a && a.effects || []).some(x => x && x !== e && x.op === 'search_library' && /\beach player may search\b/.test(strip(clean(x.text || '', def))))) { rd.form = 'part'; return rd; }
@@ -498,7 +517,7 @@ function read(e, a, def, done) {
     // hand, then shuffle." (Aang's Journey): the sentences after the replacing search go on about this search's cards too
     let skipK = -1;
     if (i >= 0 && j + 1 < ss.length && /^if [^,]+, instead search\b/.test(ss[j]) && /^(?:then |put |puts |reveal )/.test(ss[j + 1])) { skipK = j; j++; }
-    while (i >= 0 && j < ss.length && !(j > i + 1 && /^(?:then )?shuffle$/.test(strip(ss[j - 1] || ''))) && (/^(?:then |put |puts |reveal |exile |that player shuffles|shuffle)/.test(ss[j]) || (/^otherwise, puts? (?:it|that card) into your hand$/.test(strip(ss[j])) && / if (?:it|that card)(?:'s| is) an? [a-z]+ card$/.test(strip(ss[j - 1] || ''))) || (/^otherwise, puts? (?:it|that card) on top of your library$/.test(strip(ss[j])) && / into your hand if you control an? [a-z]+$/.test(strip(ss[j - 1] || '')))) && !/\bsearch/.test(ss[j]) && !/^then repeat this process\b/.test(ss[j]) && !/^puts? target\b/.test(ss[j]) && !/^puts? .*\bfrom (?:your|their|a player's) (?:hand|graveyard)\b/.test(ss[j])) { s += ', ' + strip(ss[j]); j++; }
+    while (i >= 0 && j < ss.length && !(j > i + 1 && /^(?:then )?shuffle$/.test(strip(ss[j - 1] || ''))) && (/^(?:then |put |puts |reveal |exile |that player shuffles|shuffle)/.test(ss[j]) || (/^otherwise, puts? (?:it|that card) into your hand$/.test(strip(ss[j])) && / if (?:it|that card)(?:'s| is) an? [a-z]+ card$/.test(strip(ss[j - 1] || ''))) || (/^otherwise, puts? (?:it|that card) on top of your library$/.test(strip(ss[j])) && / into your hand if you control an? [a-z]+$/.test(strip(ss[j - 1] || '')))) && !/\bsearch/.test(ss[j]) && !/\bfrom outside the game\b/.test(ss[j]) && !/^then repeat this process\b/.test(ss[j]) && !/^puts? target\b/.test(ss[j]) && !/^puts? .*\bfrom (?:your|their|a player's) (?:hand|graveyard)\b/.test(ss[j])) { s += ', ' + strip(ss[j]); j++; }
     if (done && i >= 0) for (let k = i; k < j; k++) if (k !== skipK) done.add(k);
     if (/^if you search your library this way, shuffle$/.test(s)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
     const all = []; const flat = xs => { for (const x of xs || []) if (x) { all.push(x); flat(x.sub); if (x.then) flat([].concat(x.then)); if (x.else) flat([].concat(x.else)); } }; flat(a && a.effects);

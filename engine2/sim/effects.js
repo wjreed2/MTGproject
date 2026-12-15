@@ -5576,7 +5576,8 @@ const OPS = {
   search_library(g, e, ctx) {
     const rd = e.rd || RSL.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'search: ' + rd.unread);
-    if (rd.form === 'part') return !ctx.announcing && !!ctx.searchDid;     // read and done with the search sentence before it
+    if (rd.form === 'part') return !ctx.announcing && !!ctx.searchDid;
+    if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to put into hand'); return false; }   // (T326: read/search_library.js)     // read and done with the search sentence before it
     if (rd.whose === 'aims' && ctx.announcing) { announceTargetPlayers(g, e, ctx, { count: { n: rd.tpN } }); return false; }
     // T138: "a card with the same name as target [nontoken] creature" (Pack Hunt, Mask of the Mimic, Bifurcate): the creature is
     // targeted as the spell is cast (any player's; the searcher prefers one whose name is in its library) and rechecked now
