@@ -4640,6 +4640,15 @@ const OPS = {
     const by = { by: g };
     // Counter replacements and "enters with an additional counter" change other counter events (Game#putCounters).
     if (rd.form === 'modify' || rd.form === 'enters_extra' || rd.form === 'by') return false;   // (T326 'by': infect / wither, the keyword's)
+    // "This turn, / Until your next turn, each creature you control enters with an additional +1/+1 counter on it" (Combine
+    // Guildmage, Arlinn): an effect that lasts (611.2a), read by Game#entersExtras
+    if (rd.form === 'enters_temp') {
+      if (ctx.announcing) return false;
+      const key = g.table ? g.table.turnId() : g.turnKey;
+      g.entersTemp = (g.entersTemp || []).filter(t => (t.seq != null ? t.seq === (g.turnSeq || 0) : t.key === key)).concat(Object.assign({ src: ctx.src, x: rd.extra }, rd.dur === 'next_turn' ? { seq: g.turnSeq || 0 } : { key }));
+      g.note(`    ${rd.dur === 'next_turn' ? 'until ' + g.name + "'s next turn" : 'this turn'}, each ${(rd.extra.types[0] || 'permanent')} ${g.name} controls enters with an additional ${rd.extra.n > 1 ? rd.extra.n + ' ' : ''}${rd.kind} counter`);
+      return true;
+    }
     // T181: "when you next cast a <type> spell this turn, that creature enters with N additional counters" (read/put_counter.js
     // next_cast): set up now; Game#cast marks the next such spell of this player this turn (obj.castCounters)
     if (rd.form === 'next_cast') { if (ctx.announcing) return false;

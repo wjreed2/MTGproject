@@ -215,6 +215,14 @@ function read(e, a, def, where, ptext, prev) {
   let obj = (e.target && e.target.object) || null;
   const formula = lc(e.n && e.n.formula);
   where = where || (a && a.kind === 'replacement' ? 'replacement' : '');
+  // "This turn, each creature you control enters with an additional +1/+1 counter on it" (Combine Guildmage) / "+1: Until your next
+  // turn, …, and each creature you control enters with an additional +1/+1 counter on it" (Arlinn, the Pack's Hope): an effect
+  // that lasts (611.2a), not counters now: Game#entersExtras reads g.entersTemp (effects.js put_counter 'enters_temp')
+  if (where !== 'replacement' && where !== 'static' && a && a.kind !== 'static' && a.kind !== 'replacement' && /\benters? with (?:an?|one|two|three) additional\b/.test(t)) {
+    const dur = /^this turn, /.test(t) ? 'turn' : /^until your next turn, /.test(aw.replace(/^[+\u2212-]?\d+: /, '')) ? 'next_turn' : null;
+    const x = dur ? extraOf(text.replace(/^(?:then |and )/i, '').replace(/^this turn, /i, '')) : null;
+    if (x && !x.unread && !x.zone && !x.lostLife && !x.per && !x.equal && !x.perKind && x.n !== 'x') { rd.form = 'enters_temp'; rd.extra = x; rd.dur = dur; rd.kind = x.kind; return rd; }
+  }
   // T262: "Tap one or two target creatures an opponent controls. Put a stun counter on each of them." (Succumb to the Cold): the
   // data gave the counter its own target, so a second, different pick was made. "Each of them" / "those creatures" are the
   // previous effect's targets (608.2b: only those still legal), no target of its own.

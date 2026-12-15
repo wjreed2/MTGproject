@@ -1571,5 +1571,35 @@ for (const ai of [true, false]) row(`Lightning Bolt (1) then Forest, Hill Giant 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Arlinn, the Pack's Hope: +1: until your next turn, creature spells as though they had flash, and each creature you control enters with an additional +1/+1 counter");
+for (const ai of [true, false]) row(`+1, then Grizzly Bears on an opponent's turn: a +1/+1 counter; on my next turn the effect is over, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ["Arlinn, the Pack's Hope // Arlinn, the Moon's Fury", 'Grizzly Bears', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), ar = H.put("me:Arlinn, the Pack's Hope // Arlinn, the Moon's Fury"); H.settle();
+  H.t.active = g; g.activateLoyalty(ar, ar.def.loyaltyAbilities[0]); H.settle();
+  H.turn('op', { main1: () => { H.cast('me:Grizzly Bears', { pool: ['G', 'G'], keepTurn: true }); H.settle(); } });
+  const b = g.bf.find(x => x.def.name === 'Grizzly Bears'), ogre = H.find('me:Gray Ogre');
+  check('Bears entered with a +1/+1 counter', !!b && (b.counters || {})['+1/+1'] === 1, [b && b.counters, H.log(/Arlinn|additional|Bears/i, 6)]);
+  let later = null; H.turn('op2', {}); H.turn('me', { main1: () => { later = g.entersExtras(ogre).length; } });
+  check('over on my next turn', later === 0, later);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Combine Guildmage: {1}{G}, {T}: this turn, each creature you control enters with an additional +1/+1 counter");
+for (const ai of [true, false]) row(`activated, then Grizzly Bears: a +1/+1 counter; the next turn none, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Combine Guildmage', 'Grizzly Bears', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), cg = H.put('me:Combine Guildmage'); H.settle();
+  const rec = (cg.def.activated || []).find(r => /additional/i.test((r.a && r.a.text) || r.text || ''));
+  H.t.active = g; for (const m of ['G', 'G']) g.you.pool.push(m);
+  const info = rec && g.activatable(cg, rec); check('activatable', !!info);
+  if (info) { g.activate(cg, rec, info); H.settle(); }
+  H.cast('me:Grizzly Bears', { pool: ['G', 'G'] }); H.settle();
+  const b = g.bf.find(x => x.def.name === 'Grizzly Bears'), ogre = H.find('me:Gray Ogre');
+  check('Bears entered with a +1/+1 counter', !!b && (b.counters || {})['+1/+1'] === 1, [b && b.counters, H.log(/Guildmage|additional|Bears/i, 6)]);
+  let later = null; H.turn('op', { main1: () => { later = g.entersExtras(ogre).length; } });
+  check('over next turn', later === 0, later);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

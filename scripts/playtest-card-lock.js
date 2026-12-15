@@ -779,7 +779,7 @@ function whoAmountGap(e, a, q, rda) {
 // (T326: a draw read as "put all cards revealed this way / the rest into your hand" (read/draw.js to_hand rest: Treasure Hunt)
 // or "put an artifact card revealed this way into your hand" (oneOf: Glint Raker): effects.js takes every revealed card still in
 // the library, or one of that type, never filter.quantity; rows in sim-part-t326-test.js)
-const Q_OP_OWN = { discard: new Set(['rest']), gain_life: new Set(['exchange']), put_counter: new Set(['same_counters']) };   // (T326 put_counter 'same_counters': effects.js copies the event's counter bundle or the source's own counters, never filter.quantity; rows in sim-part-put_counter)   // (gain_life 'exchange': effects.js lifeOp exchanges the two totals, 119.5)
+const Q_OP_OWN = { discard: new Set(['rest']), gain_life: new Set(['exchange']), put_counter: new Set(['same_counters', 'enters_temp']) };   // (T326 put_counter 'enters_temp': read/put_counter.js extraOf, n from the words, never filter.quantity; Game#entersExtras, rows in sim-part-t326 (Arlinn, Combine Guildmage))   // (T326 put_counter 'same_counters': effects.js copies the event's counter bundle or the source's own counters, never filter.quantity; rows in sim-part-put_counter)   // (gain_life 'exchange': effects.js lifeOp exchanges the two totals, 119.5)
 function qtyGaps(def) {
   const out = [];
   if (!def || !(def.abilities || []).length) return out;

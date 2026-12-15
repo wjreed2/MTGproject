@@ -2235,10 +2235,12 @@ class Game {
   }
   /** "Each other creature you control … enters with an additional <kind> counter" (rd.extra) that applies to `obj` entering. */
   entersExtras(obj) {
-    const out = [];
-    for (const { obj: src, x } of this.rules().entersExtra) {
+    const out = [], now = this.table ? this.table.turnId() : this.turnKey;
+    // (the lasting effects of Combine Guildmage / Arlinn's +1: g.entersTemp, effects.js put_counter 'enters_temp')
+    const temp = (this.entersTemp || []).filter(t => (t.seq != null ? t.seq === (this.turnSeq || 0) : t.key === now)).map(t => ({ obj: t.src || obj, x: t.x, temp: true }));
+    for (const { obj: src, x, temp: tmp } of this.rules().entersExtra.concat(temp)) {
       if (src === obj && x.other) continue;
-      if (src.neutered) continue;
+      if (!tmp && src.neutered) continue;
       if (x.types.length && !x.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))) && !(x.sub && x.sub.some(s => F.hasSub(this, obj, s)))) continue;
       if (!x.types.length && x.sub && !x.sub.some(s => F.hasSub(this, obj, s))) continue;
       if (x.types.length && x.sub && !x.sub.some(s => F.hasSub(this, obj, s)) && !(x.types.length && x.sub.every(s => s === 'vehicle'))) continue;
