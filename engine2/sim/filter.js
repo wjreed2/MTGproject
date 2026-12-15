@@ -19,7 +19,7 @@ const diedAll = g => (g.table ? g.table.games.reduce((k, x) => k + (x.eliminated
 const lc = s => String(s || '').toLowerCase();
 const RB = require('./read/branch');   // P7: a condition's words, read once (cond.rd)
 
-const NEUTRAL = /\b(a|an|the|target|targets|card|cards|spell|spells|permanent|permanents|creature|creatures|you control|you own|your|up to (one|two|three|four|five|x|\d+)|one|two|three|another|each|all|any|number of|of|that|this|it|its|on the battlefield|from your graveyard|from a graveyard|in your graveyard|from your hand|in your library|land|lands|artifact|artifacts|enchantment|enchantments|token|tokens|player|players|planeswalker|planeswalkers|or|and|with|other|you cast|and\/or|each|among)\b/g;
+const NEUTRAL = /\b(a|an|the|target|targets|card|cards|spell|spells|permanent|permanents|creature|creatures|you control|you own|your|up to (one|two|three|four|five|x|\d+)|one|two|three|another|each|all|any|number of|of|that|this|it|its|on the battlefield|from your graveyard|from a graveyard|in a graveyard|in graveyards|in your graveyard|from your hand|in your library|land|lands|artifact|artifacts|enchantment|enchantments|token|tokens|player|players|planeswalker|planeswalkers|or|and|with|other|you cast|and\/or|each|among)\b/g;
 
 const SUPERTYPES = new Set(['basic', 'legendary', 'snow', 'world']);
 const KW_SUB = new Set(['flying', 'shadow', 'trample', 'haste', 'reach', 'vigilance', 'defender', 'lifelink', 'deathtouch', 'menace', 'first strike', 'double strike', 'infect', 'wither', 'toxic', 'horsemanship', 'flanking', 'fear', 'intimidate', 'skulk', 'hexproof', 'indestructible', 'flash', 'exalted', 'persist', 'undying']);
@@ -1209,6 +1209,7 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'manifestedWay') return ctx && ctx.manifestedWay != null ? ctx.manifestedWay : 0;   // T180
     if (r.count === 'enteredTurn') return g.turnLog('perm').filter(x => (!r.nontoken || !(x.obj && x.obj.isToken)) && r.types.some(t => x.def.types.has(t))).length;
     if (r.count === 'oppsDealt') { const rs = (ctx && ctx.evt && ctx.evt.records) || []; const seen = new Set(); for (const x of rs) { const pl = x.to ? null : x.pl; const h = pl && (pl.game || pl); if (h && h !== g) seen.add(h); } return seen.size; }
+    if (r.count === 'oppsCtlLast') { const L = ((ctx && ctx.last) || []).filter(o => o && o.zone === 'battlefield'); return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => L.some(o => h.bf.includes(o))).length; }   // T326 (Sudden Salvation)
     if (r.count === 'oppsMoreHand') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hand.length > g.you.hand.length).length;   // T326 (Consuming Tide)
     if (r.count === 'oppsLessLife') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.life < g.you.life).length;   // T222
     if (r.count === 'oppsMoreHand') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hand.length > g.you.hand.length).length;

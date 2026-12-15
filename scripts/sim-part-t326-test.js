@@ -1394,5 +1394,19 @@ for (const ai of [true, false]) row(`op ends with more cards in hand than me, op
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Sudden Salvation: return up to three permanent cards put into graveyards from the battlefield this turn; draw for each opponent who controls one of them");
+for (const ai of [true, false]) row(`op's Hill Giant and my Memnite died: both back tapped, I draw one (only op), ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Sudden Salvation', 'Memnite'], op: ['Hill Giant'], op2: ['Ornithopter'] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), mm = H.put('me:Memnite'), hg = H.put('op:Hill Giant'); H.put('op2:Ornithopter'); H.settle();
+  o.destroy(hg); g.destroy(mm); H.settle();
+  if (!ai) H.ans.targets = ['Hill Giant', 'Memnite'];
+  const nh = () => g.you.hand.filter(x => x.def.name !== 'Sudden Salvation').length, h0 = nh();
+  H.cast('me:Sudden Salvation', { keepTurn: true, pool: ['W', 'W', 'C', 'C'] });
+  const hgB = o.bf.find(x => x.def.name === 'Hill Giant'), mmB = g.bf.find(x => x.def.name === 'Memnite');
+  check('both back under their owners, tapped', !!hgB && !!mmB && hgB.tapped && mmB.tapped, [!!hgB, !!mmB, H.log(/Salvation|return|battlefield/i, 8)]);
+  check('I drew exactly one', nh() === h0 + 1, [h0, nh(), H.log(/draw/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
