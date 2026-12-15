@@ -286,6 +286,12 @@ function classify(e, rd, w0, at, def, a, own) {
     if (me && !f.mv_cmp && !/equal to/.test(lc(f.text))) { const AM = require('./amount').read({ kind: 'variable', formula: me[1] });
       if (!AM || AM.unread) return unread(w);
       rd.mvEq = me[1]; w = w.slice(0, me.index); } }
+  // T326: "destroy up to one target creature with mana value less than or equal to the number of counters among permanents you
+  // control" (Dimension X Pizzasaur): any count read/amount.js reads, counted as the targets are chosen and as it resolves
+  { const ml = / with mana value less than or equal to (the (?:total )?number of [a-z0-9+\/ -]+)$/.exec(w);
+    if (ml && !f.mv_cmp && !rd.mvMax && !/less than or equal/.test(lc(f.text))) { const AM = require('./amount').read({ kind: 'variable', formula: ml[1] });
+      if (!AM || AM.unread) return unread(w);
+      rd.mvLe = ml[1]; w = w.slice(0, ml.index); } }
   // T53: "destroy up to X target nonblack creatures, where X is the number of verse counters on this enchantment" (Vile Requiem,
   // Rumbling Crescendo, Serra's Liturgy): the number of targets is the data's amount (e.n kind 'x' with that formula), counted by
   // read/amount.js (P35) as the ability is put on the stack; the words go once the amount reads them

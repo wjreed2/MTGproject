@@ -1441,7 +1441,7 @@ function payWhen(e, a) {
 const reflexAct = e => { if (!e || e.op !== 'branch' || !e.condition || !Array.isArray(e.sub) || e.sub.length < 2) return null;
   const m = /^you may (.+?)\. when you do,?$/i.exec(norm(e.condition.text)); if (!m || /\bpay\b|\bor\b/.test(m[1])) return null;
   const v = REFLEX_VERB[e.sub[0] && e.sub[0].op]; return v && v.test(m[1]) && !e.sub[0].condition ? m[1] : null; };
-const isReflexive = cond => { const rd = read(cond); return !!rd && rd.k === 'did' && rd.when && !rd.neg && ['you', 'they', 'that'].includes(rd.who) && /^when (?:you do|they do|that player does)$/.test(norm(cond.text)); };
+const isReflexive = cond => { const rd = read(cond); return !!rd && rd.k === 'did' && rd.when && !rd.neg && ['you', 'they', 'that'].includes(rd.who) && /^when (?:you do|they do|that player does)(?:$|, )/.test(norm(cond.text)); };   // (T326: the data may keep the whole sentence, "When you do, destroy …" (Dimension X Pizzasaur))
 
 /**
  * A branch's own words name what its effects act on when the data gave them none: "If …, put a +1/+1 counter on each of

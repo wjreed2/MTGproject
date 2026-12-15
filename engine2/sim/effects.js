@@ -9415,6 +9415,8 @@ function removal(g, e, ctx, act) {
   }
   // P13b: "… with mana value equal to the number of charge counters on this artifact" (Ratchet Bomb, read/destroy.js mvEq)
   if (xr && xr.mvEq) { const k = F.quantity(g, { kind: 'variable', formula: xr.mvEq }, ctx, null); f = Object.assign({}, f, { pred: (gg, o) => k != null && (o.def.mv || 0) === k }); }
+  // T326: "… with mana value less than or equal to <a count>" (Dimension X Pizzasaur, read/destroy.js mvLe)
+  if (xr && xr.mvLe) { const k = F.quantity(g, { kind: 'variable', formula: xr.mvLe }, ctx, null); f = Object.assign({}, f, { pred: (gg, o) => k != null && (o.def.mv || 0) <= k }); }
   const T = g.table, theirsOnly = f.controller === 'opp' || (xr ? !!xr.theirs : /opponent|you don'?t control/i.test(f.text || ''));
   if (theirsOnly && !T) return false;
   const anyone = Object.assign({}, f, { controller: null });

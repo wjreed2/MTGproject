@@ -1843,5 +1843,20 @@ for (const ai of [true, false]) row(`+2 on op: op's Hill Giant and Ornithopter a
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Dimension X Pizzasaur: enters, two +1/+1 counters on target creature; when you do, destroy up to one target creature with mana value <= the number of counters among permanents you control");
+for (const ai of [true, false]) row(`2 counters already + 2 more = 4: op's Hill Giant (MV 4) may be destroyed, Craw Wurm (MV 6) may not, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Dimension X Pizzasaur', 'Ornithopter'], op: ['Hill Giant', 'Craw Wurm'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); const orn = H.put('me:Ornithopter'); orn.counters = { '+1/+1': 2 }; const hg = H.put('op:Hill Giant'), cw = H.put('op:Craw Wurm'); H.settle();
+  if (!ai) H.ans.targets = { seq: ['Ornithopter', 'Hill Giant'] };
+  else { g.pilot.chooseTargets = undefined; }
+  H.cast('me:Dimension X Pizzasaur', { aim: ai ? null : null });
+  check('4 counters among my permanents', g.bf.reduce((k, x) => k + ((x.counters || {})['+1/+1'] || 0), 0) === 4, [orn.counters, H.log(/Pizzasaur|counter/i, 6)]);
+  check('destroy target chosen after the counters (reflexive)', H.log(/triggers \(delayed\)/, 6).length === 1, H.log(/Pizzasaur/, 6));
+  check('Craw Wurm not destroyed', cw.zone === 'battlefield', [cw.zone, H.log(/destroy/i, 4)]);
+  check('Hill Giant destroyed', hg.zone === 'graveyard', [hg.zone, H.log(/destroy|Pizzasaur/i, 6), H.asked.filter(a => /target/.test(a))]);
+  if (!ai) check('Craw Wurm not offered', !H.asked.some(a => /destroy/i.test(a) && /Craw Wurm/.test(a)), H.asked);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
