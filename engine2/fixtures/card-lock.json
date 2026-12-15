@@ -246,11 +246,7 @@
   },
   "edhrec-kaalia-cheat": {
    "hash": "81ea10e417ee2719107f4303378eb3c1137efa84",
-   "problems": {
-    "Angelic Arbiter": [
-     "the engine can't yet do: Each opponent who cast a spell this turn can't attack with creatures."
-    ]
-   }
+   "problems": {}
   },
   "edhrec-kinnan-mana": {
    "hash": "de08e7d792ae93aada22a2dec3b9c0908e04dc8f",
@@ -639,8 +635,7 @@
      "the engine can't yet do: 0: Roll a six-sided die.",
      "the engine can't yet do: 3 — [−1], then return a card with mana value 2 or less from your graveyard to your hand.",
      "the engine can't yet do: 4 or 5 — Comet deals damage equal to the number of loyalty counters on him to a creature or player, then [−2].",
-     "the engine can't yet do: 6 — [+1], and you may activate Comet's loyalty ability two more times this turn.",
-     "the engine can't yet do: They gain haste until end of turn."
+     "the engine can't yet do: 6 — [+1], and you may activate Comet's loyalty ability two more times this turn."
     ],
     "Contraband Livestock": [
      "the deck check never saw this work: 1—9 | Its controller creates a 4/4 green Ox creature token.",
@@ -1118,8 +1113,7 @@
     ],
     "Tovolar's Huntmaster": [
      "the deck check never saw this work: Whenever this creature enters or attacks, create two 2/2 green Wolf creature tokens.",
-     "the deck check never saw this work: {2}{G}{G}: Another target Wolf or Werewolf you control fights target creature you don't control.",
-     "the engine can't yet do: Daybound (If a player casts no spells during their own turn, it becomes night next turn.)"
+     "the deck check never saw this work: {2}{G}{G}: Another target Wolf or Werewolf you control fights target creature you don't control."
     ],
     "Ulrich of the Krallenhorde": [
      "the deck check never saw this work: At the beginning of each upkeep, if a player cast two or more spells last turn, transform Ulrich.",
@@ -1132,8 +1126,7 @@
      "the engine can't yet do: It becomes night."
     ],
     "Volatile Arsonist": [
-     "the deck check never saw this work: Whenever this creature attacks, it deals 2 damage to each of up to one target creature, up to one target player, and/or up to one target planeswalker.",
-     "the engine can't yet do: Daybound (If a player casts no spells during their own turn, it becomes night next turn.)"
+     "the deck check never saw this work: Whenever this creature attacks, it deals 2 damage to each of up to one target creature, up to one target player, and/or up to one target planeswalker."
     ]
    }
   },
@@ -1689,10 +1682,6 @@
     "Ravenous Gigantotherium": [
      "the deck check never saw this work: Each of those creatures deals damage equal to its power to this creature.",
      "the deck check never saw this work: When this creature enters, it deals X damage divided as you choose among up to X target creatures, where X is its power."
-    ],
-    "Strength of the Tajuru": [
-     "the deck check never saw this work: Choose target creature, then choose another target creature for each time this spell was kicked.",
-     "the engine can't yet do: Choose target creature, then choose another target creature for each time this spell was kicked."
     ]
    }
   },
@@ -2687,7 +2676,6 @@
      "the deck check never saw this work: Untap it."
     ],
     "Sokenzan, Crucible of Defiance": [
-     "the deck check never saw this work: Channel — {3}{R}, Discard this card: Create two 1/1 colorless Spirit creature tokens.",
      "the engine can't yet do: They gain haste until end of turn."
     ],
     "Twinflame": [
