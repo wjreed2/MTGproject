@@ -4324,6 +4324,13 @@ const OPS = {
       for (const p of g.livingOpps()) { const h = p.game; if (h && !h.eliminated && RVOTE.votedWith(V, g, h, rd.voted === 'same') && OPS.create_token(h, e, Object.assign(Object.create(ctx), { votedMaker: h }))) made++; }
       return made > 0;
     }
+    if (rd.who === 'fewest_creatures' && !ctx.fewestMaker) {   // T326 (read/create_token.js, Gor Muldrak): each player tied for the fewest creatures, counted once before any is made
+      if (ctx.announcing) return false;
+      const hs = [g].concat(g.livingOpps().map(p => p.game)).filter(h => h && !h.eliminated), cnt = h => h.bf.filter(o => h.isCreature(o)).length;
+      const ns = hs.map(cnt), lo = Math.min(...ns); let made = 0;
+      hs.forEach((h, i) => { if (ns[i] === lo && OPS.create_token(h, e, Object.assign(Object.create(ctx), { fewestMaker: h }))) made++; });
+      return made > 0;
+    }
     if (rd.who === 'damaged') {   // T326 (read/create_token.js): "that player creates …" after combat damage to a player: on that player's battlefield
       const p = ctx.evt && ctx.evt.opp, h = p && !p.dead && (p.game || null);
       if (!h || h.eliminated) return false;
@@ -4334,7 +4341,7 @@ const OPS = {
       if (!h || h.eliminated) return false;
       if (h !== g) return OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' }, rd: Object.assign({}, rd, { who: null, key: rd.key + '|enchanted' }) }), ctx);
     }
-    const sd = rd.who === 'exiled_owner' || rd.perOpp || rd.youMake || ((rd.who === 'chosen_player' || rd.who === 'chosen_opp') && ctx.chosenMaker === g) || (rd.who === 'voted' && ctx.votedMaker === g) ? 'you' : side(e, ctx, 'you');
+    const sd = rd.who === 'exiled_owner' || rd.perOpp || rd.youMake || ((rd.who === 'chosen_player' || rd.who === 'chosen_opp') && ctx.chosenMaker === g) || (rd.who === 'voted' && ctx.votedMaker === g) || (rd.who === 'fewest_creatures' && ctx.fewestMaker === g) ? 'you' : side(e, ctx, 'you');
     // T184: X summed over the strive opponents still legal
     let n = rd.tpStrive ? (() => { const ps = ((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => p.opp && !p.opp.dead && p.opp.game && !p.opp.game.eliminated && playerLegal(g, p, ctx.src)); if (!ps.length) return null;
         let k = 0; for (const p of ps) { const v = F.quantity(g, rd.n, Object.assign(Object.create(ctx), { tpNow: p }), 0); if (v == null) return null; k += v; } return k; })()

@@ -5602,5 +5602,14 @@ row("Zuko, Seeking Honor attacks: firebending adds {R} once; 2 combat damage, th
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const tie of [false, true]) row(`Gor Muldrak: each player with the fewest creatures gets a 4/3 Salamander (${tie ? 'op and op2 tied at one' : 'op2 alone with none'})`, () => {
+  const H = mk({ me: ['Gor Muldrak, Amphinologist', 'Gray Ogre'], op: ['Gray Ogre'], op2: ['Hill Giant'] }, { ai: true, cards });
+  H.put('me:Gor Muldrak, Amphinologist'); H.put('me:Gray Ogre'); H.put('op:Gray Ogre'); if (tie) H.put('op2:Hill Giant'); H.settle();
+  H.turn('me', {});
+  const tk = s => H.G(s).bf.filter(o => o.isToken && /Salamander/.test(o.def.name)).length;
+  check('tokens me/op/op2 = 0/' + (tie ? '1/1' : '0/1'), tk('me') === 0 && tk('op') === (tie ? 1 : 0) && tk('op2') === 1, [tk('me'), tk('op'), tk('op2')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
