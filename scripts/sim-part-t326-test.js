@@ -5530,5 +5530,18 @@ row("Knowledge Exploitation at op: finds the Lightning Bolt in op's library, cas
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Take for a Ride: flash only after a crime this turn (Shock at my Gray Ogre is none, Shock at op is one; gone next turn)", () => {
+  const H = mk({ me: ['Take for a Ride', 'Shock', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre'); const t = H.put('me:Take for a Ride', 'hand'); H.settle();
+  check('no flash at first', !g.flashOk(t.def, t), !!g.flashOk(t.def, t));
+  H.cast('me:Shock', { pool: ['R'], aim: 'me:Gray Ogre' }); H.settle();
+  check('no flash after Shock at my Gray Ogre (it died)', !g.flashOk(t.def, t) && g.you.graveyard.some(o => o.def.name === 'Gray Ogre'), [!!g.flashOk(t.def, t), g.you.graveyard.map(o => o.def.name)]);
+  H.cast('me:Shock', { pool: ['R'], aim: 'player:op' }); H.settle();
+  check('flash after Shock at op', !!g.flashOk(t.def, t), [!!g.flashOk(t.def, t), H.G('op').you.life]);
+  H.turn('op', {}); H.settle();
+  check('no flash on the next turn', !g.flashOk(t.def, t), !!g.flashOk(t.def, t));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

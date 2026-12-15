@@ -280,8 +280,8 @@ function read(e, a, def) {
       if (!cond) { const m = /as though it had flash if ([^.(]+)/i.exec(at) || /has flash as long as ([^.(]+)/i.exec(at) || /^as long as ([^,]+), you may cast this spell/i.exec(at); if (m) cond = 'if ' + m[1].trim(); }
       if (cond && !/^(?:as long as|if)\s/i.test(cond.trim())) cond = null;                 // (the data sometimes repeats the sentence as its "condition")
       rd.form = 'self_flash'; rd.cond = cond ? cond.trim().replace(/^(?:as long as|if)\s+/i, 'if ').replace(/[.,]\s*$/, '').toLowerCase() : null; rd.sacLate = /any time a sorcery couldn.?t have been cast/.test((def && def.text ? String(def.text) : at).toLowerCase());
-      // conditions that turn on things the game does not track: a crime, a cost paid as it is cast, teamwork, being attacked
-      if (rd.cond && /committed a crime|\bif you pay\b|teamwork|is attacking you/.test(rd.cond)) rd.unread = 'granted flash: its condition is not tracked: ' + rd.cond;
+      // conditions that turn on things the game does not track (a crime is tracked: Game crimeKey, filter turn crime): a cost paid as it is cast, teamwork, being attacked
+      if (rd.cond && /\bif you pay\b|teamwork|is attacking you/.test(rd.cond)) rd.unread = 'granted flash: its condition is not tracked: ' + rd.cond;
       return (e.rd = rd);
     }
     // "The next sorcery spell you cast this turn can be cast as though it had flash" (Quicken, Savage Summoning, Scout's
