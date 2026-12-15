@@ -545,6 +545,7 @@ function staticOf(e, a) {
   // "This creature can't be blocked by creatures with power N or less": Table#canBlock reads the printed line (def.rdr.blockedPowerLe).
   if (/^this creature can'?t be blocked by creatures with power \d+ or less\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
   if (!k && kwsFor(e, a)) return { kind: 'kw_restriction' };   // P54j as_unblocked with no kind
+  if (k === 'other' && /^counters remain on [^.]+ as it moves to any zone other than a player'?s hand or library\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };   // T326 Skullbriar: rdr keepCounters (Game#move)
   if (!k || k === 'other') {
     if (!k && manaPersists(e, at)) return Object.assign({ kind: 'mana_persists' }, manaPersists(e, at));
     if (k === 'other' && kwsFor(e, a)) return { kind: 'kw_restriction' };         // "can block an additional creature" (Game#continuous)
@@ -1220,6 +1221,8 @@ function printed(def) {
     pwTwice: /(?:^|\n|\. )you may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once\./i.test(text),
     // Flickering Ward: "This effect doesn't remove this Aura" (table.js protTexts, 704.5m).
     keepsAura: /this effect doesn'?t remove/i.test(text),
+    // T326 Skullbriar: "Counters remain on ~ as it moves to any zone other than a player's hand or library." (Game#move)
+    keepCounters: new RegExp("(?:^|\\n)counters remain on (?:this creature|" + name + "|" + name.split(',')[0] + ") as it moves to any zone other than a player'?s hand or library", 'i').test(text),
     // Spelunking: "Lands you control enter untapped" (Game#rules landsUntapped).
     landsUntapped: /(?:^|\n|\. )lands you control enter untapped/i.test(text),
     // Questing Beast: "Combat damage that would be dealt by creatures you control can't be prevented." (table.js preventsCombat)

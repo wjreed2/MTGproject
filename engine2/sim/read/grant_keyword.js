@@ -13,6 +13,7 @@
 //             'player_shroud'      "You have shroud" (a static of the player's: Game#playerShroud)
 //             'player_hexproof_static' "You have hexproof" (Leyline of Sanctity: Game#playerHexproof)
 //             'player_infect_static' "all damage is dealt to you as though its source had infect" (Phyrexian Unlife)
+//             'all_wither_static'    "all damage is dealt as though its source had wither" (Everlasting Torment; any player's)
 //             'prepared'           "this creature becomes prepared"
 //             'protection'         protection from a quality: `prot` (the words after "protection", e.g. 'from black and
 //                                  from green') or `protChoose` 'colour' (the colour chosen as it resolves)
@@ -130,6 +131,12 @@ function read(e, a, def) {
   // permanent is has it (read/change_type.js marks this effect `inShape`; layers.js applies it)
   if (!raw && e.inShape) { rd.form = 'read_elsewhere'; rd.where = 'layers.js'; return (e.rd = rd); }
   if (!raw) { rd.unread = 'no keyword: ' + (text || at || '(no words)'); return (e.rd = rd); }
+  // T326 (Cairn Wanderer): "As long as a creature card with flying is in a graveyard, this creature has flying. The same is true for
+  // fear, …, landwalk, …, protection, …": each keyword its own effect, its condition the graveyards' (Game#gyMirror: landwalk and
+  // protection are each instance a card there has)
+  { const gm = kind === 'static' && /^as long as a creature card with ([a-z ]+?) is in a graveyard, this creature has \1\. the same is true for ([a-z ,]+?)\.$/i.exec(String(at || '').trim());
+    if (gm) { const list = [gm[1]].concat(gm[2].split(/,\s*(?:and\s+)?|\s+and\s+/)).map(s => s.trim().toLowerCase()).filter(Boolean);
+      if (list.includes(String(rd.kw || '').toLowerCase())) { rd.form = 'gy_mirror'; rd.mirror = String(rd.kw).toLowerCase(); rd.condRead = true; return (e.rd = rd); } } }
   // T326: "choose any number of creatures with different powers. Those creatures gain double strike until end of turn." (Sigarda's
   // Vanguard): chosen as it resolves (not targeted), no two with the same power (effects.js grant_keyword pick_distinct)
   if (/^choose any number of creatures with different powers\. those creatures gain [a-z ]+ until end of turn\.?$/i.test(text) && f && /^creatures with different powers$/i.test(String(f.text || '').trim())) { rd.form = 'pick_distinct'; rd.distinct = 'power'; rd.ownQual = true; return (e.rd = rd); }
@@ -195,6 +202,7 @@ function read(e, a, def) {
   if (rd.kw === 'protection' && /from everything/i.test(param || text) && (/\byou gain\b/i.test(text) || (!text && who === 'you' && !f))) { rd.form = 'player_protection'; return (e.rd = rd); }
   // T294: "[As long as …,] all damage is dealt to you as though its source had infect." (Phyrexian Unlife): damage to this player
   // is poison counters (120.3b; Game#damageYou / #damageOpp through Game#playerStatic, which checks the condition)
+  if (rd.kw === 'wither' && !param && kind === 'static' && /^all damage is dealt as though its source had wither\.?$/i.test(String(at || '').replace(/\s*\([^)]*\)/g, '').trim())) { rd.form = 'all_wither_static'; rd.ownQual = true; return (e.rd = rd); }   // T326 (Everlasting Torment): every source's damage to a creature is -1/-1 counters (Game#damageAsWither)
   if (rd.kw === 'infect' && !param && who === 'you' && !f && kind === 'static' && /^(?:as long as [^,]+, )?all damage is dealt to you as though its source had infect\.?$/i.test(String(at || '').trim())) { rd.form = 'player_infect_static'; return (e.rd = rd); }
   if ((rd.kw === 'hexproof' || rd.kw === 'shroud') && !param && who === 'you' && !f) {
     const words = text || at;

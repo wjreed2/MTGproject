@@ -1630,6 +1630,10 @@ for (const name of FACE_KW) {
       if (!it.startsWith(name)) continue;
       const m = new RegExp('^' + name + ' ((?:\\{[^}x]+\\})+)$').exec(it);
       if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), kind: name, n: 1 };
+      // T326 (Fathom Seer: "Morph—Return two Islands you control to their owner's hand"): a cost of parts other than mana (cards.js
+      // parseOptCost; Game#faceUpOptions / #payFaceUp pay them), no {X}
+      const mw = new RegExp('^' + name + '\\s*[—–-]\\s*(.+?)\\.?$').exec(it), pc = mw && !/\{x\}/i.test(mw[1]) ? require('../cards').parseOptCost(mw[1]) : null;
+      if (pc && pc.parts.length && !pc.mana.x) return { param: null, restriction: null, cost: pc.mana.raw ? String(pc.mana.raw).toUpperCase() : '{0}', parts: pc.parts, kind: name, n: 1 };
       return { unread: l };
     }
     // no printed line names it (a granted stub, or a card built from data only): the data's plain-mana parameter
@@ -1680,7 +1684,7 @@ for (const name of Object.keys(MANIFEST_KW)) {
 /** The P47 keywords whose unread wording the effect or the cast itself reports (Game#audit does not record them twice). */
 module.exports.FACE_KW = new Set(FACE_KW.concat(['transform', 'daybound', 'nightbound'], Object.keys(MANIFEST_KW)));
 /** Morph / megamorph / disguise of `def`: { kind, cost: '{2}{U}' } read above, or null. */
-module.exports.faceUpKw = function faceUpKw(def) { for (const k of FACE_KW) { const r = def && def.keywords && def.keywords.has(k) ? kw(def, k) : null; if (r) return { kind: k, cost: r.cost }; } return null; };
+module.exports.faceUpKw = function faceUpKw(def) { for (const k of FACE_KW) { const r = def && def.keywords && def.keywords.has(k) ? kw(def, k) : null; if (r) return Object.assign({ kind: k, cost: r.cost }, r.parts && r.parts.length ? { parts: r.parts } : {}); } return null; };
 /**
  * P47: "Manifest dread" (701.62) as the card data files it: the reminder spelled out as look_at / reveal / mill steps, a
  * look_at it leaves unread, a create_token, or nothing at all beside "then attach this Equipment to that creature". When the

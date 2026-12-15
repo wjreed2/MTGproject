@@ -2928,6 +2928,18 @@ const OPS = {
     const rd = RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'replace' || rd.form === 'hideaway' || rd.form === 'stack_instead') return false;   // read and done elsewhere
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'exile: ' + rd.unread); }
+    // T326 (read/exile.js 'colour_keep', Selective Obliteration): starting with this player, each player chooses a colour (the
+    // choices are made in turn order, 101.4); then every permanent that has a colour other than the one its controller chose goes
+    if (rd.form === 'colour_keep') {
+      if (ctx.announcing) return false;
+      const T = g.table, seats = T ? T.orderFrom(g) : [g], chose = new Map(), word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+      for (const h of seats) { const c = h.pilot.chooseColor(h, ctx.src, Object.assign({}, ctx, { keepOwn: true })) || 'W'; chose.set(h, c); g.note(`    ${h.name} chooses ${word[c] || c}`); }
+      const gone = [];
+      for (const h of seats) for (const o of h.bf.slice()) { if (o.phasedOut) continue; const cs = (h.chars(o).colors || o.def.colors || []).filter(c => /^[WUBRG]$/.test(c)); if (cs.length && cs.some(c => c !== chose.get(h))) gone.push([h, o]); }
+      for (const [h, o] of gone) if (o.zone === 'battlefield') h.move(o, 'exile');
+      if (gone.length) g.note(`    exiled: ${gone.map(([, o]) => o.def.name).join(', ')}`);
+      return gone.length > 0;
+    }
     // T326 (read/exile.js 'gy_each_type', Grime Gorger): up to one card of each card type from a graveyard: the cards chosen must
     // each stand for a card type none of the others stands for (an artifact creature is one of either). The AI takes as many as
     // a matching allows; the person chooses, and a pick past what the types allow is dropped
@@ -4615,7 +4627,7 @@ const OPS = {
       g.note(rd.next ? `    ${g.name} may cast the next ${rd.spellType ? rd.spellType + ' ' : ''}spell this turn as though it had flash` : `    ${g.name} may cast ${rd.spellType ? rd.spellType + ' ' : ''}spells this turn as though they had flash`);
       return true;
     }
-    if (rd.form === 'player_shroud' || rd.form === 'player_hexproof_static' || rd.form === 'player_infect_static' || rd.form === 'card_grant' || rd.form === 'read_elsewhere') return false;   // a static of the player's (Game#playerStatic)
+    if (rd.form === 'player_shroud' || rd.form === 'player_hexproof_static' || rd.form === 'player_infect_static' || rd.form === 'all_wither_static' || rd.form === 'card_grant' || rd.form === 'read_elsewhere') return false;   // a static of the player's (Game#playerStatic)
     if (rd.form === 'prepared' && !rd.target) return prepareSelf(g, ctx);
     // Who: what this ability just made ("That token gains haste"), the creature the pump before it targeted, or the
     // effect's own target / subject (ownTargets).
@@ -8706,8 +8718,9 @@ function shapeOp(g, e, ctx, rdOver) {
   }
   if (sp.pt) { const p = lock(sp.pt.p), t = lock(sp.pt.t); if (Number.isNaN(p) || Number.isNaN(t)) return skip(g, ctx, e.op + ': amount not read: ' + JSON.stringify(sp.pt)); one = Object.assign({}, one, { pt: { p, t } }); }
   const d = rd.dur;
-  const until = d.k === 'eot' ? 'eot' : d.k === 'next_turn' ? 'next_turn' : d.k === 'while_src' ? { k: 'while_src', src, entry: (src && src.bfEntries) || 0, home: (src && src.home) || g } : d.k === 'while_counter' ? { k: 'while_counter', kind: d.kind } : 'perm';
-  if (until.k === 'while_src' && !(src && src.zone === 'battlefield')) return false;                    // 611.2b: the source already left
+  const until = d.k === 'eot' ? 'eot' : d.k === 'next_turn' ? 'next_turn' : d.k === 'while_src' ? { k: 'while_src', src, entry: (src && src.bfEntries) || 0, home: (src && src.home) || g } : d.k === 'while_counter' ? { k: 'while_counter', kind: d.kind } : d.k === 'while_tapped' ? { k: 'while_tapped', src, entry: (src && src.bfEntries) || 0 } : 'perm';
+  if (until.k === 'while_src' && !(src && src.zone === 'battlefield')) return false;
+  if (until.k === 'while_tapped' && !(src && src.zone === 'battlefield' && src.tapped)) return false;   // 611.2b: it untapped (or left) before this resolved                    // 611.2b: the source already left
   for (const o of objs) {
     LAY.add(g, o, one, until, src);
     (o.home || g).dirty();
@@ -12083,6 +12096,18 @@ function lifeOp(g, e, ctx) {
       // T139: "If you lost life this way, draw that many cards" (Mister Negative): the life this player lost in the exchange
       ctx.amount = Math.max(0, a - g.you.life);
       return true;
+    }
+    case 'redistribute': {
+      // T326 "Redistribute any number of players' life totals" (Reverse the Sands): any number of players, each gets one of
+      // those totals; each gains or loses the difference (119.5), as far as it can (119.7-119.8)
+      const seats = [g].concat(g.livingOpps());
+      const rows = seats.map(s => ({ me: s === g, seat: s === g ? g.seat : s.game.seat, name: s === g ? g.name : s.game.name, life: lifeOf(g, s), up: lifeCan(g, s, true), down: lifeCan(g, s, false) }));
+      const want = (g.pilot.chooseRedistribute ? g.pilot.chooseRedistribute(g, rows, (ctx.src && ctx.src.def.name) || 'Redistribute') : rows.map(r => r.life)) || [];
+      const was = rows.map(r => r.life); let any = false;
+      seats.forEach((s, k) => { const v = want[k]; if (Number.isFinite(v) && v !== was[k]) { setLife(g, s, v); any = true; } });
+      if (any) g.note('    redistribute life totals: ' + seats.map((s, k) => rows[k].name + ' ' + was[k] + ' → ' + lifeOf(g, s)).join(', '));
+      ctx.amount = Math.max(0, was[0] - g.you.life);
+      return any;
     }
     case 'exchange_stat': {
       // "Exchange your life total with this creature's toughness" (Tree of Redemption); "target opponent's life total with

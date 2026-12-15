@@ -503,8 +503,10 @@ function parseOptCost(raw) {
     }
     // splice costs (702.47): "Return a blue creature you control to its owner's hand", "Exile four cards from your
     // graveyard", "An opponent gains 5 life", "Tap an untapped white creature you control"
-    if ((m = /^return (a|an|one|two) (?:(white|blue|black|red|green) )?(creature|artifact|land|permanent)s? you control to its owner'?s hand$/i.exec(p))) {
-      const what = { types: [lc(m[3])], controller: 'you' }; if (m[2]) what.colors = [COLOUR_LETTER[lc(m[2])]];
+    // (T326 Fathom Seer's morph: "Return two Islands you control to their owner's hand": a basic land type, "their owner's")
+    if ((m = /^return (a|an|one|two|three) (?:(white|blue|black|red|green) )?(creature|artifact|land|permanent|plains|island|swamp|mountain|forest)s? you control to (?:its|their) owner'?s'? hands?$/i.exec(p))) {
+      const BASIC = { plains: 'Plains', island: 'Island', swamp: 'Swamp', mountain: 'Mountain', forest: 'Forest' }, bw = BASIC[lc(m[3])];
+      const what = bw ? { sub: [bw], controller: 'you' } : { types: [lc(m[3])], controller: 'you' }; if (m[2]) what.colors = [COLOUR_LETTER[lc(m[2])]];
       out.parts.push({ kind: 'return', n: NUMW[lc(m[1])], what }); continue;
     }
     if ((m = /^exile (a|one|two|three|four|five|six) cards? from your graveyard$/i.exec(p))) { out.parts.push({ kind: 'exile_gy', n: NUMW[lc(m[1])] }); continue; }

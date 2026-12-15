@@ -100,7 +100,9 @@ row('Fortune Teller', () => {
 console.log('Lock detectors: filter words read nowhere');
 row('detectors', () => {
   const H = mk({ me: ['Endless Detour', "King Solomon's Frogs", 'Selective Obliteration', 'Lightning Bolt', 'Garna, the Bloodflame', 'Let the Galaxy Burn'], op: [], op2: [] }, { ai: true, cards });
-  for (const n of ['Endless Detour', 'Selective Obliteration']) { const u = L.useGaps(H.def(n)); check(n + ': words:filter', u.some(x => x.part === 'words:filter'), u); }
+  for (const n of ['Endless Detour']) { const u = L.useGaps(H.def(n)); check(n + ': words:filter', u.some(x => x.part === 'words:filter'), u); }
+  // T326: Selective Obliteration is read whole now (read/exile.js 'colour_keep', rows in sim-part-t326): no filter gap
+  { const u = L.useGaps(H.def('Selective Obliteration')); check('Selective Obliteration: no words:filter (read whole: T326)', !u.some(x => x.part === 'words:filter'), u); }
   { const u = L.useGaps(H.def("King Solomon's Frogs")); check("King Solomon's Frogs: read whole by read/exile.js eachOpp (T326)", !u.some(x => x.part === 'words:filter'), u); }
   for (const n of ['Lightning Bolt', 'Garna, the Bloodflame', 'Let the Galaxy Burn']) { const u = L.useGaps(H.def(n)); check(n + ': no filter gap', !u.some(x => x.part === 'words:filter'), u); }
 });
