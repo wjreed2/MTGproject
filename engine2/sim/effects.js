@@ -1652,7 +1652,10 @@ function ownTargets(g, e, ctx, opts) {
   { const tp = f && f.all && !f.among && !ctx.announcing && (who === 'target_opponent' || who === 'target_player') && ctx.tpPick && ctx.tpPick.get(e);
     if (tp) { const h = tp.self ? g : tp.opp && !tp.opp.dead && tp.opp.game; if (!h) return [];
       return h.bf.filter(o => o.zone === 'battlefield' && (!creatureOnly || h.isCreature(o)) && F.matches(h, Object.assign({}, f, { controller: null }), o, ctx.src, ctx.evt && ctx.evt.obj)); } }
-  if (f && (f.all || everyOne)) return untargeted(pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj)));
+  // (T326: "Creatures that were blocked by that creature this combat gain trample" (Ride Down): with no event, "that creature"
+  // is the one the step before targeted (or acted on, or removed: a destroyed blocker's last known information))
+  const thatRef = (ctx.evt && ctx.evt.obj) || (f && /\bthat creature\b/i.test(f.text || '') ? (ctx.aimed && ctx.aimed[0]) || (ctx.last && ctx.last[0]) || (ctx.removed && ctx.removed.def ? ctx.removed : null) || (ctx.died && ctx.died[0]) || undefined : undefined);
+  if (f && (f.all || everyOne)) return untargeted(pool().filter(o => F.matches(g, f, o, ctx.src, thatRef)));
   // "Target creature gets +3/+2 and gains trample" where the data gave the keyword grant no target and no words (Aloe
   // Alchemist): the creature the pump before it targeted, not the source.
   const bare = !f || (f.or_self && !f.types && !f.sub && !f.text);

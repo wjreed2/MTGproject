@@ -360,6 +360,9 @@ function interpretText(text) {
     eat(/\bnon-?outlaws?\b/g, (g, o) => !isO(o));
     eat(/(?<!-)\boutlaws?\b/g, (g, o) => isO(o)); }
   eat(/\bthat attacked this turn\b/g, (g, o) => o.attackedKey === g.turnKey);
+  // (T326: "Creatures that were blocked by that creature this combat gain trample" (Ride Down): the attackers that creature
+  // blocked (table.js blockingAtts, kept as it left: its last known information)
+  eat(/\b(?:that|which) (?:were|was) blocked by (?:that creature|it) this combat\b/g, (g, o, src, ref) => { const r = ref; if (!r) return false; const atts = r.blockingAtts || (r.lki && r.lki.blockingAtts) || []; return atts.includes(o); });
   eat(/\bother attacking\b/g, (g, o, src, ref) => !!o.attacking && o !== (ref || src));
   // "attacking you or a planeswalker you control" (Soul Snare): an attacker whose controller sent it at this player.
   // T40: "each other creature that's attacking one of your opponents" (Martial Impetus): attacking a player who is your opponent

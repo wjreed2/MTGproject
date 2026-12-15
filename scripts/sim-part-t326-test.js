@@ -5339,5 +5339,17 @@ row('Noble Benefactor dies: each player searches their library for a card, into 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Ride Down on the Serra Angel blocking Hill Giant: it dies; Hill Giant gains trample, the unblocked Gray Ogre does not', () => {
+  const H = mk({ me: ['Ride Down', 'Hill Giant', 'Gray Ogre'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const a = H.put('me:Hill Giant'), b = H.put('me:Gray Ogre'), s = H.put('op:Serra Angel'); H.settle(); const g = H.G('me');
+  for (const x of [a, b]) { x.attacking = true; x.tapped = true; }
+  s.blocking = g.turnKey; s.blockingAtts = [a]; g.combat = g.table.active.combat = {};   // as Table#declareBlocks records them
+  H.cast('me:Ride Down', { aim: 'op:Serra Angel', pool: ['R', 'W'] }); H.settle();
+  check('Serra Angel destroyed', H.bf('op').length === 0, H.bf('op'));
+  check('Hill Giant has trample', H.kws('me:Hill Giant').includes('trample'), H.kws('me:Hill Giant'));
+  check('Gray Ogre does not', !H.kws('me:Gray Ogre').includes('trample'), H.kws('me:Gray Ogre'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
