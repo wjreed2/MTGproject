@@ -1216,5 +1216,16 @@ for (const ai of [true, false]) row(`Hill Giant with Animal Friend, Holy Strengt
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Enigma Thief: enters, for each opponent, return up to one target nonland permanent that player controls to its owner's hand");
+for (const ai of [true, false]) row(`op's Hill Giant and op2's Mind Stone go back; op2's Forest and my Gray Ogre stay, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Enigma Thief', 'Gray Ogre'], op: ['Hill Giant'], op2: ['Mind Stone', 'Forest'] }, { ai, cards });
+  const og = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant'), ms = H.put('op2:Mind Stone'), fo = H.put('op2:Forest');
+  if (!ai) H.ans.targets = { seq: ['Hill Giant', 'Mind Stone'] };
+  H.cast('me:Enigma Thief', { keepTurn: true, pool: ['U', 'U', 'C', 'C', 'C', 'C', 'C'] });
+  check('Hill Giant and Mind Stone in their owners\' hands', hg.zone === 'hand' && ms.zone === 'hand', [hg.zone, ms.zone, H.log(/Enigma|return|hand/i, 8), H.asked]);
+  check('Forest and Gray Ogre stay', fo.zone === 'battlefield' && og.zone === 'battlefield', [fo.zone, og.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

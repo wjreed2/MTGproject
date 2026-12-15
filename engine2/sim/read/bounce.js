@@ -58,6 +58,10 @@ function classify(e, rd, w0, at, a, def) {
   if (/^if that spell is countered this way\b/.test(cond) || / instead of into (?:that player'?s|its owner'?s|their|his or her) graveyard$/.test(w)) return set('countered');   // a countered spell's "instead" destination (runList)
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '');
+  // T326: the sub of a "for each opponent, return up to one target … that player controls …" repeat (read/repeat_for_each.js per_opp,
+  // Enigma Thief): the data gave it no words, so the ability's clause is read here; in play each opponent's copy has the words after
+  // "for each opponent," and a target among that player's permanents (effects.js perOppSubs)
+  if (/^for each opponent, (?=return up to one target [a-z ]+? that player controls to its owner'?s hand$)/.test(w) && a && (a.effects || []).some(x => x && x.op === 'repeat_for_each' && (x.sub || []).includes(e) && /^for each opponent,/i.test(String(x.text || '').trim()))) w = w.replace(/^for each opponent, /, '');
   // T226: "exile that card instead of putting it into your graveyard as it resolves. If you do, return it to your hand at the
   // beginning of the next end step" (Feather): the exile's 'stack_instead' does both (effects.js runList: featherBack, skipNext)
   if (/^(?:if you do, )?return it to your hand at the beginning of the next end step$/.test(w) && /\bexile that card instead of putting it into your graveyard as it resolves\. if you do, return it to your hand at the beginning of the next end step\b/.test(at)) return set('by', { by: 'exile' });
