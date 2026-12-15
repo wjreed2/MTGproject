@@ -1724,9 +1724,6 @@
      "the engine can't yet do: This creature becomes a copy of that card until end of turn.",
      "the engine can't yet do: Whenever this creature attacks or blocks, target opponent reveals cards from the top of their library until they reveal a creature card."
     ],
-    "Predatory Impetus": [
-     "the deck check never saw this work: Enchanted creature gets +3/+3, must be blocked if able, and is goaded."
-    ],
     "Rashmi, Eternities Crafter": [
      "the deck check never saw this work: You may cast it without paying its mana cost if it's a spell with lesser mana value.",
      "the engine can't yet do: You may cast it without paying its mana cost if it's a spell with lesser mana value."
@@ -1991,10 +1988,6 @@
      "the engine can't yet do: If each opponent chose snitch, Prisoner's Dilemma deals 8 damage to each of them.",
      "the engine can't yet do: Otherwise, Prisoner's Dilemma deals 12 damage to each opponent who chose silence."
     ],
-    "Redemption Arc": [
-     "the deck check never saw this work: Enchanted creature has indestructible and is goaded.",
-     "the deck check never saw this work: {1}{W}: Exile enchanted creature."
-    ],
     "Soul Snare": [
      "the deck check never saw this work: {W}, Sacrifice this enchantment: Exile target creature that's attacking you or a planeswalker you control."
     ],
@@ -2169,8 +2162,7 @@
      "the deck check never saw this work: Endless Swarm — Whenever a land you control enters, you may pay {2}{G}."
     ],
     "Lictor": [
-     "the deck check never saw this work: Pheromone Trail — When this creature enters, if a creature entered the battlefield under an opponent's control this turn, create a 3/3 green Tyranid Warrior creature token with trample.",
-     "the engine can't yet do: Pheromone Trail — When this creature enters, if a creature entered the battlefield under an opponent's control this turn, create a 3/3 green Tyranid Warrior creature token with trample."
+     "the deck check never saw this work: Pheromone Trail — When this creature enters, if a creature entered the battlefield under an opponent's control this turn, create a 3/3 green Tyranid Warrior creature token with trample."
     ],
     "Magus Lucea Kane": [
      "the deck check never saw this work: You may choose new targets for the copy.",
