@@ -5391,7 +5391,11 @@ const OPS = {
       let to = rd.to === 'split' ? rd.split.to : rd.to;
       if (rd.to === 'byCtl') to = who.bf.some(o => !o.phasedOut && (F.hasSub(who, o, rd.byCtl.sub) || o.def.types.has(rd.byCtl.sub))) ? 'hand' : 'top';   // T226 (Loyal Inventor)
       const must = RSL.quality(rd.find) || rd.upTo ? 0 : Math.min(n, cands.length);
-      const ask = (cs, k, m) => (k > 0 && cs.length ? who.pilot.chooseSearch(who, cs, Math.min(k, cs.length), { to, must: m, src: ctx.src, reveal: !!rd.reveal, lib: lib === who ? null : lib }) : []);
+      // T344 (Opposition Agent: read/gain_control.js searchAgent): while a player searches their own library, another player who
+      // controls an Agent controls them (722.1): that player makes the search's choices, and each card found is exiled to them
+      const agent = lib === who && T ? T.games.find(A => A && A !== who && !A.eliminated && !A.over && A.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && !o.neutered && (o.home || A) === A && RGC.searchAgent(o.def))) || null : null;
+      const chooser = agent || who;
+      const ask = (cs, k, m) => (k > 0 && cs.length ? chooser.pilot.chooseSearch(chooser, cs, Math.min(k, cs.length), { to: agent ? 'exile' : to, must: m, src: ctx.src, reveal: !!rd.reveal, lib: lib === chooser ? null : lib, agentFor: agent ? who : null }) : []);
       let picks;
       if (rd.find.shareLandType && n > 1) {
         // "up to two basic land cards that share a land type" (Myriad Landscape): the first, then only cards sharing a basic land type with it
@@ -5408,8 +5412,12 @@ const OPS = {
       if (rd.find.totalMv != null) { let sum = 0; picks = picks.filter(o => (sum + (o.def.mv || 0) <= rd.find.totalMv) && ((sum += o.def.mv || 0), true)); }
       if (picks.length < must && !rd.find.each) for (const o of cands) if (picks.length < must && !picks.includes(o)) picks.push(o);
       if (rd.find.diffNames) { const seen = new Set(); picks = picks.filter(o => !seen.has(o.def.name) && seen.add(o.def.name)); }
-      if (picks.length) g.note(`    ${who.name} searches${lib !== who ? ' ' + lib.name + "'s" : ''} library: ${picks.length + ' card' + (picks.length > 1 ? 's' : '') + (rd.reveal ? ' (revealed)' : '')}`);
-      else g.note(`    ${who.name} searches${lib !== who ? ' ' + lib.name + "'s" : ''} library and finds nothing`);
+      if (agent) {   // (T344) the cards found go to the Agent's controller's exile as the searcher's cards, playable by it (any colour)
+        g.note(`    ${agent.name} controls ${who.name}'s search (Opposition Agent): ${picks.length ? picks.length + ' card' + (picks.length > 1 ? 's' : '') + ' found, exiled' : 'finds nothing'}`);
+        for (const o of picks) { const n2 = agent.borrow(lib, o, 'quiet'); if (n2) { grant(agent, n2, { dur: 'exiled', anyMana: true, verb: 'play' }, ctx); agent.note(`    ${agent.name} may play ${o.def.name} (${lib.name}'s) for as long as it remains exiled`); } }
+        picks = [];
+      } else if (picks.length) g.note(`    ${who.name} searches${lib !== who ? ' ' + lib.name + "'s" : ''} library: ${picks.length + ' card' + (picks.length > 1 ? 's' : '') + (rd.reveal ? ' (revealed)' : '')}`);
+      else if (!agent) g.note(`    ${who.name} searches${lib !== who ? ' ' + lib.name + "'s" : ''} library and finds nothing`);
       // where they go
       const put = (o, where, tapped) => {
         if (where === 'hand') { if (rd.toWhose === 'you' && lib !== g) { g.skip(cardName(ctx), "search: into your hand from another player's library"); return; } lib.move(o, 'hand'); }

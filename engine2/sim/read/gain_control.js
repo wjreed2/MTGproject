@@ -70,6 +70,8 @@ function readWords0(s0, at, def) {
   // T344: "For each player who chose fame, gain control of a creature that player controls until end of turn" (Seize the
   // Spotlight): inside a choice round's branch (read/vote.js chose_each) "that player" is the player the loop is at (g.thatOpp)
   const chose = /^for each (?:player|opponent) who chose [a-z' -]+, (?=gain control of an? (?:creature|permanent) that player controls\b)/.test(s); s = s.replace(/^for each (?:player|opponent) who chose [a-z' -]+, (?=gain control of an? )/, '');
+  // T344 (Opposition Agent): the rule of the whole card (searchAgent; effects.js search_library)
+  if (/^you control your opponents while they'?re searching their libraries$/.test(s) && searchAgent(def)) return { form: 'by', by: 'search_agent' };
   // T344 (Tevesh Szat, Doom of Fools −10): "Gain control of all commanders": every commander on the battlefield (903.3), for good
   if (/^gain control of all commanders$/.test(s)) return { form: 'all_commanders', dur: 'perm', untap: false, haste: false };
   // T344 (Expropriate): "For each money vote, choose a permanent owned by the voter and gain control of it": the vote's voter
@@ -292,4 +294,13 @@ function of(e, ctx) {
   return read(e, ctx && ctx.rec && ctx.rec.a ? ctx.rec.a : ctx && ctx.abilityText ? { text: ctx.abilityText } : null, ctx && ctx.src && ctx.src.def, null) || { unread: '(no reading)' };
 }
 
-module.exports = { read, parse, readWords, readAbility, of };
+/**
+ * T344 (Opposition Agent): "You control your opponents while they're searching their libraries. While an opponent is searching their
+ * library, they exile each card they find. You may play those cards for as long as they remain exiled, and you may spend mana as
+ * though it were mana of any color to cast them." Read as one rule: effects.js search_library has this permanent's controller make
+ * an opponent's choices while that opponent searches their own library (722.1), the cards found exiled to them, playable with mana
+ * of any colour (Game#borrow, grant). Its three lines are this rule's (read here, read/exile.js, read/play_from_zone.js).
+ */
+const AGENT = /\byou control your opponents while they'?re searching their libraries\.\s*while an opponent is searching their library, they exile each card they find\. you may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any colou?r to cast them\b/;
+function searchAgent(def) { if (!def) return false; if (def._searchAgent === undefined) { const t = lc(def.text || '').replace(/\s+/g, ' '); try { Object.defineProperty(def, '_searchAgent', { value: AGENT.test(t), enumerable: false, configurable: true, writable: true }); } catch (_) { return AGENT.test(t); } } return def._searchAgent; }
+module.exports = { read, parse, readWords, readAbility, of, searchAgent };

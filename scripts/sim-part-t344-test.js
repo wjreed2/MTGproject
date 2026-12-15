@@ -450,5 +450,42 @@ for (const [sac, n] of [['Grizzly Bears', 3], ['Memnite', 2]]) row(`Tevesh +1 (p
   check('Tevesh +1: no gaps', H.skips().length === 0, H.skips());
 });
 
+// ── Controlling another player's search: Opposition Agent ─────────────────────────────────────────────────────────────────
+console.log('Opposition Agent: "You control your opponents while they\'re searching their libraries … they exile each card they find. You may play those cards … spend mana as though it were mana of any color" (read/gain_control.js searchAgent; effects.js search_library, Game#borrow, grant)');
+row('Opposition Agent (yours): op casts Demonic Tutor: you choose from op\'s library; Llanowar Elves exiled to you; you cast it with red (WHO: op gets nothing, op2 untouched)', () => {
+  const H = mk({ me: ['Opposition Agent'], op: ['Demonic Tutor', 'Llanowar Elves', 'Hill Giant'], op2: ['Memnite'] }, { cards });
+  H.put('me:Opposition Agent'); H.ans.search = ['Llanowar Elves'];
+  H.cast('op:Demonic Tutor');
+  check('Agent: the person chose the card from op\'s library (into exile)', H.asked.some(q => /^search: Demonic Tutor: search op's library: choose 1 card to put into exile \[/.test(q)), H.asked);
+  const g = H.G('me'), x = g.you.exile.find(o => o.def.name === 'Llanowar Elves');
+  check('Agent: Llanowar Elves exiled for you (op\'s card); op\'s hand got nothing', !!x && g.ownerSeat(x) === H.G('op') && !H.G('op').you.hand.some(c => c.def.name === 'Llanowar Elves'), [H.z('me', 'exile'), H.G('op').you.hand.map(c => c.def.name)]);
+  check('Agent: you may play it, mana of any colour', !!x && g.exilePlayable(x) && x.anyMana === true, x && [g.exilePlayable(x), x.anyMana]);
+  check('Agent: op2 has no such permission (nothing in its exile)', !H.z('op2', 'exile').length, H.z('op2', 'exile'));
+  H.t.active = g; g.phase = 'main1'; g.you.pool.push('R');
+  const info = x && g.castable(x, 'exile'); if (info) { g.cast(x, info); H.settle(); }
+  const el = g.bf.find(o => o.def.name === 'Llanowar Elves');
+  check('Agent: cast with {R}: Llanowar Elves on your battlefield, still op\'s card', !!el && g.ownerSeat(el) === H.G('op'), [H.bf('me')]);
+  check('Agent: no gaps', H.skips().length === 0, H.skips());
+});
+row('Opposition Agent (AI op\'s): you cast Rampant Growth: op chooses, the land is exiled to op; you get no land (WHO: op may play it, op2 may not)', () => {
+  const H = mk({ me: ['Rampant Growth'], op: ['Opposition Agent'], op2: ['Memnite'] }, { cards });
+  H.put('op:Opposition Agent');
+  const bf0 = H.bf('me').length;
+  H.cast('me:Rampant Growth', { keepTurn: true });
+  check('Agent (AI): the person was not asked to choose (op controls the search)', !H.asked.some(q => /^search:/.test(q)), H.asked);
+  const o = H.G('op'), x = o.you.exile.find(c => c.def.isLand);
+  check('Agent (AI): a basic land of yours exiled for op, playable by op', !!x && o.ownerSeat(x) === H.G('me') && o.exilePlayable(x), [H.z('op', 'exile')]);
+  check('Agent (AI): no land entered your battlefield', H.bf('me').length === bf0, H.bf('me'));
+  check('Agent (AI): op2 nothing', !H.z('op2', 'exile').length, H.z('op2', 'exile'));
+  check('Agent (AI): no gaps', H.skips().length === 0, H.skips());
+});
+row('Opposition Agent: its controller\'s own search is untouched (Demonic Tutor to your hand)', () => {
+  const H = mk({ me: ['Opposition Agent', 'Demonic Tutor', 'Llanowar Elves'], op: ['Hill Giant'], op2: ['Memnite'] }, { cards });
+  H.put('me:Opposition Agent'); H.ans.search = ['Llanowar Elves'];
+  H.cast('me:Demonic Tutor', { keepTurn: true });
+  check('Agent (own search): Llanowar Elves in your hand, nothing exiled', H.G('me').you.hand.some(c => c.def.name === 'Llanowar Elves') && !H.z('me', 'exile').length, [H.G('me').you.hand.map(c => c.def.name), H.z('me', 'exile')]);
+  check('Agent (own search): no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
