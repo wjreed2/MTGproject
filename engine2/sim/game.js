@@ -3519,7 +3519,7 @@ class Game {
           if (event !== 'leaves_gy') continue;
           if (rdGl.unread) { if (evt.controller !== 'opp') this.skip(src.def.frontName || src.def.name, 'leaves-graveyard trigger not read: ' + rdGl.unread); continue; }
           if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
-          if (rec.gy && src.zone !== 'graveyard') continue;   // a graveyard ability (Erebos's Titan) works there only
+          if (rec.gy && !rec.gyBoth && src.zone !== 'graveyard') continue;   // a graveyard ability (Erebos's Titan) works there only (T326 gyBoth: Quakebringer, both)
           if (!TGYL.fits(this, rdGl, evt, src)) continue;
           if (rdGl.some) { src.used = src.used || {}; if (src.used['gl' + rec.idx] === evt.gyBatch) continue; src.used['gl' + rec.idx] = evt.gyBatch; }
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
@@ -3681,7 +3681,7 @@ class Game {
         if (event !== 'attack' && event !== 'deal_combat_damage' && ONE_OR_MORE.test(String(rec.a.text || '').replace(/^[^—]*— /, '')) && !BATCH_REFERS.test(String(rec.a.text || '').replace(/^[^,]*,/, '')) && this.queue.some(q => q.src === src && q.rec === rec)) continue;
         }
         // An ability that works from the graveyard ("return this card from your graveyard…") does not work anywhere else.
-        if (rec.gy && src.zone !== 'graveyard') continue;
+        if (rec.gy && !(rec.gyBoth && src.zone === 'battlefield') && src.zone !== 'graveyard') continue;   // (T326 gyBoth: Quakebringer)
         if (rec.ex ? src.zone !== 'exile' : (src.zone === 'exile' && src !== extra && src.def.hasExTrigger)) continue;   // T178: only its exile triggers work there (Senu); a card that just left for exile still hears its own leaving
         if (rec.once) { if (rec.fired) continue; rec.fired = true; }     // T16: "when you next … this turn": it triggers only once (603.7c)
         this.queue.push({ src, rec, evt });
@@ -4356,7 +4356,7 @@ class Game {
       for (const rec of src.def.triggers) {
         const ev = rec.a.trigger && rec.a.trigger.event;
         if (!isDmg(ev) || rec.keyword || aliasOf(rec) || !this.active(src, rec)) continue;   // an alias (Risona: combat_damage_to_you) is heard by _emit
-        if (rec.gy ? src.zone !== 'graveyard' : src.zone !== 'battlefield' && !src.emblem) continue;   // (an emblem: the command zone, P24)
+        if (rec.gy ? src.zone !== 'graveyard' && !(rec.gyBoth && src.zone === 'battlefield') : src.zone !== 'battlefield' && !src.emblem) continue;   // (T326 gyBoth: Quakebringer)   // (an emblem: the command zone, P24)
         { const sp0 = DE.spec(rec, src.def); if (sp0 && sp0.later) continue; }   // "… this turn": only as armed (Game#armLater)
         for (const evt of DE.instances(this, src, rec, b)) {
           evt.event = ev;

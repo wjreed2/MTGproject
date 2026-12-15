@@ -171,7 +171,11 @@ const READ = [
   // where it is now (Nether Shadow, Ichorid, Loathsome Troll)
   [/^(?:if|as long as) (?!(?:a|an|no|one|that|another|each|target|any)\b)(?:this card|this creature|[a-z0-9 ,'-]+?) is in your graveyard(?: with (\w+) or more (creature )?cards above it)?$/, m => ({ k: 'self_in_gy', above: m[1] ? num(m[1]) : null, aboveKind: m[2] ? 'creature' : null })],
   // ---- did / didn't
-  [/^if this card is the only creature card in your graveyard$/, () => ({ k: 'self_in_gy', onlyCreature: true })],   // Nether Spirit
+  [/^if this card is the only creature card in your graveyard$/, () => ({ k: 'self_in_gy', onlyCreature: true })],
+  // T326: "This ability triggers only if Quakebringer is on the battlefield or if Quakebringer is in your graveyard and you control
+  // a Giant." (Quakebringer): on the battlefield, or in your graveyard while you control a permanent of that subtype (cards.js
+  // marks the trigger as heard from the graveyard too)
+  [/^this ability triggers only if (?:this creature|~|[a-z0-9 ,'-]+?) is on the battlefield or if (?:it|this card|~|[a-z0-9 ,'-]+?) is in your graveyard and you control an? ([a-z]+)\.?$/, m => ({ k: 'bf_or_gy_ctl', sub: m[1] })],   // Nether Spirit
   [/^if this card is (?:exiled|in exile)$/, () => ({ k: 'self_in_exile' })],   // T178: the ability's own card, in exile (Senu: a trigger that works from exile, cards.js rec.ex)
   [/^(if|when) (you do|a player does|they do|that player does|an opponent does)\b/, m => ({ k: 'did', when: m[1] === 'when', who: m[2].split(' ')[0] })],
   // K5: "If the player does / doesn't / can't" (Apathy, Web of Inertia, Woebringer Demon): the player the step before named

@@ -4771,5 +4771,20 @@ row("on op: Mind Stone's draw ability and Lonely Sandbar's cycling banned; its m
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Quakebringer: "At the beginning of your upkeep, Quakebringer deals 2 damage to each opponent. This ability triggers only if Quakebringer is on the battlefield or if Quakebringer is in your graveyard and you control a Giant."');
+for (const [where, giant, want] of [['bf', false, 2], ['gy', false, 0], ['gy', true, 2]]) {
+  row(`${where === 'bf' ? 'on the battlefield' : 'in my graveyard'}${giant ? ', Hill Giant (a Giant) on mine' : ''}: each opponent takes ${want}`, () => {
+    const H = mk({ me: ['Quakebringer', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const q = H.find('me:Quakebringer');
+    if (where === 'bf') H.put('me:Quakebringer'); else g.move(q, 'graveyard');
+    if (giant) H.put('me:Hill Giant'); H.settle();
+    const l = [H.G('op').you.life, H.G('op2').you.life];
+    H.turn('me', {});
+    const d = [l[0] - H.G('op').you.life, l[1] - H.G('op2').you.life];
+    check(`each opponent ${want}`, d[0] === want && d[1] === want, [d, H.log(/Quake/i, 3)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

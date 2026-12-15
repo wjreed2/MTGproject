@@ -2141,6 +2141,12 @@ function evalRd(g, rd, ctx, src) {
     case 'crewed_by': { const h = src && (src.home || g); if (!src || !h) return undefined; return src.crewersKey === h.turnKey && (src.crewersTurn || []).some(o => !rd.sub || hasSub(h, o, rd.sub)); }   // T228 (Adrestia)
     case 'spent_lt_mv': { const o = evo; if (!o || o.manaSpent == null) return undefined; return o.manaSpent < (o.def.mv || 0); }
     case 'self_in_exile': return !!src && src.zone === 'exile';   // T178 (Senu)
+    case 'bf_or_gy_ctl': {   // T326 (Quakebringer): on the battlefield, or in its owner's graveyard while they control a <sub>
+      if (!src) return false;
+      if (src.zone === 'battlefield') return true;
+      const h = src.home || g;
+      return src.zone === 'graveyard' && h.you.graveyard.includes(src) && h.bf.some(o => !o.phasedOut && hasSub(h, o, rd.sub));
+    }
     case 'self_in_gy': {
       // the card itself, in its owner's graveyard; "with N or more creature cards above it": put there after it (the top is the end)
       const gy = (src && (src.home || g).you && (src.home || g).you.graveyard) || g.you.graveyard;
