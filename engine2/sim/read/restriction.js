@@ -93,6 +93,11 @@ const LOCKS = [
   // binds an opponent, during its own turn, once it has attacked this lock's controller or that player's planeswalker (Game#attackedByTurn counts both; 508.1:
   // attacks are declared only in the attacking player's turn). Table#cantCastWhy reads the attack record (Game#attackedByTurn).
   [/(?:^|\n|\. )each opponent who attacked you or a planeswalker you control this turn can'?t cast spells\.?(?:$|\n)/i, () => ({ kind: 'no_cast_attacked_you' })],
+  // T326 (Angelic Arbiter): "Each opponent who attacked with a creature this turn can't cast spells." (an opponent who attacked
+  // anyone: Game#attackedThisTurn, only the active player's; Table#cantCastWhy) and "Each opponent who cast a spell this turn
+  // can't attack with creatures." (Game#castsThisTurn, this table turn's casts; Game#lockAttackWhy)
+  [/(?:^|\n|\. )each opponent who attacked with a creature this turn can'?t cast spells\.?(?:$|\n)/i, () => ({ kind: 'no_cast_attacked' })],
+  [/(?:^|\n|\. )each opponent who cast a spell this turn can'?t attack with creatures\.?(?:$|\n)/i, () => ({ kind: 'no_attack_cast' })],
   [/(?:^|\n|\. )players can cast spells( and activate abilities)? only during their own turns\.?(?:$|\n)/i, m => ({ kind: 'own_turn', all: true, acts: !!m[1] || undefined })],
   // T150: "Players can't cast spells from graveyards or activate abilities of cards in graveyards." (Ashes of the Abhorrent): the
   // zone lock (cast_from) plus activations of cards in that zone (Table#zoneActBanWhy).

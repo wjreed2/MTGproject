@@ -2679,5 +2679,33 @@ for (const ctr of [0, 1]) for (const ai of [true, false]) row(`power ${2 + ctr}:
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Angelic Arbiter: each opponent who cast a spell this turn can't attack with creatures; each opponent who attacked with a creature this turn can't cast spells");
+row("op casts Hill Giant in its first main phase: its Gray Ogre can't attack", () => {
+  const H = mk({ me: ['Angelic Arbiter'], op: ['Gray Ogre', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Angelic Arbiter'); H.put('op:Gray Ogre'); H.settle();
+  const l1 = g.you.life, l2 = H.G('op2').you.life;
+  H.turn('op', { main1: () => H.cast('op:Hill Giant', { keepTurn: true }), attack: [['op:Gray Ogre', 'op2']] });
+  check('no one is attacked; the reason logged', g.you.life === l1 && H.G('op2').you.life === l2 && H.log(/Angelic Arbiter: you cast a spell this turn/, 1).length === 1, [g.you.life, H.G('op2').you.life, H.log(/attack/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op attacks op2 with Gray Ogre: it can't cast spells that turn; the next turn it can", () => {
+  const H = mk({ me: ['Angelic Arbiter'], op: ['Gray Ogre', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Angelic Arbiter'); H.put('op:Gray Ogre'); H.settle();
+  let why = null;
+  H.turn('op', { attack: [['op:Gray Ogre', 'op2']] , main2: () => { why = H.t.cantCastWhy(op, H.put('op:Lightning Bolt', 'hand')); } });
+  check('the attack happened', H.G('op2').you.life === 38, H.G('op2').you.life);
+  check("after it attacked: can't cast", /Angelic Arbiter: you attacked with a creature this turn/.test(why || ''), why);
+  let why2 = 'unset';
+  H.turn('op', { main1: () => { why2 = H.t.cantCastWhy(op, H.put('op:Lightning Bolt', 'hand')); } });
+  check('a new turn, before attacking: it may cast', !why2, why2);
+});
+row("Angelic Arbiter: its controller is not bound: I cast a spell and still attack", () => {
+  const H = mk({ me: ['Angelic Arbiter', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Angelic Arbiter'); H.put('me:Gray Ogre'); H.settle();
+  const l = H.G('op').you.life;
+  H.turn('me', { main1: () => H.cast('me:Hill Giant', { keepTurn: true }), attack: [['me:Gray Ogre', 'op']] });
+  check('Gray Ogre hit op', H.G('op').you.life === l - 2, [H.G('op').you.life, H.log(/attack/i, 2)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
