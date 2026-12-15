@@ -174,6 +174,26 @@ function nextGainsRefile(abilities) {
     return hit ? Object.assign({}, a, { effects }) : a;
   });
 }
+/**
+ * T326: a granted triggered ability whose first effect carries the ability's own head as its "condition" (Ral, Izzet Viceroy's
+ * emblem: "Whenever you cast an instant or sorcery spell, this emblem deals 4 damage to any target and you draw two cards."
+ * filed with the damage under condition "Whenever you cast an instant or sorcery spell"). The head is the trigger's
+ * (read/trigger_cast_spell.js reads it from the ability's text); asked again as a condition it is never answered and the
+ * effect was skipped. That copy of the head is removed; any other condition stays.
+ */
+function grantHeadCond(a) {
+  if (!a || !Array.isArray(a.effects)) return null;
+  let hit = false;
+  const effects = a.effects.map(e => {
+    if (!e || e.op !== 'grant_ability' || !e.granted || e.granted.kind !== 'triggered' || !Array.isArray(e.sub) || !e.sub.length) return e;
+    const head = s => String(s || '').toLowerCase().trim().replace(/^"|"$/g, '');
+    const t = head(e.text), x = e.sub[0], c = x && x.condition && head(x.condition.text).replace(/[.,]$/, '');
+    if (!c || !/^(?:whenever|when|at) /.test(c) || !t.startsWith(c + ',')) return e;
+    hit = true; const x2 = Object.assign({}, x); delete x2.condition;
+    return Object.assign({}, e, { sub: [x2].concat(e.sub.slice(1)) });
+  });
+  return hit ? Object.assign({}, a, { effects }) : null;
+}
 function hoistIfYouDont(abilities) {
   const fix = (list, whole) => {
     let out = null;
@@ -289,7 +309,7 @@ function buildDef(entry) {
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
     def.abilities = require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(splitSpentRider(face.abilities || [])))));   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
-    def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a);   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
+    def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a);   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];

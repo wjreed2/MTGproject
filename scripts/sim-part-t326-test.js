@@ -5557,5 +5557,27 @@ for (const ai of [true, false]) row(`Brain in a Jar (${ai ? 'AI' : 'person'}): c
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Ral, Izzet Viceroy: the emblem deals 4 and draws 2 on Shock (its head is not asked again as a condition), not on Gray Ogre", () => {
+  const H = mk({ me: ['Ral, Izzet Viceroy', 'Shock', 'Gray Ogre', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const r = H.put('me:Ral, Izzet Viceroy'); for (let i = 0; i < 6; i++) H.put('me:Island', 'library'); H.settle();
+  r.counters.loyalty = 9;
+  H.activate('me:Ral, Izzet Viceroy', 2, { loyalty: true }); H.settle();
+  check('an emblem', (g.emblems || []).length === 1, (g.emblems || []).length);
+  H.put('me:Shock', 'hand'); H.cast('me:Shock', { pool: ['R'] }); H.settle();
+  const lost = ['op', 'op2'].reduce((k, s) => k + (40 - H.G(s).you.life), 0) + (40 - g.you.life);
+  check('6 damage in all (Shock 2, emblem 4), two cards drawn', lost === 6 && g.you.hand.length === 2, [lost, g.you.hand.map(o => o.def.name)]);
+  H.put('me:Gray Ogre', 'hand'); H.cast('me:Gray Ogre', { pool: ['C', 'C', 'R'] }); H.settle();
+  check('Gray Ogre: no trigger', H.log(/Emblem \(Ral, Izzet Viceroy\) triggers/).length === 1, H.log(/triggers/, 3));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Ral, Izzet Viceroy -3: damage equal to instants and sorceries I own in exile and graveyard (2 + 1 = 3 kills Hill Giant)", () => {
+  const H = mk({ me: ['Ral, Izzet Viceroy', 'Shock', 'Divination', 'Gray Ogre', 'Lightning Bolt'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Ral, Izzet Viceroy'); H.put('me:Shock', 'graveyard'); H.put('me:Divination', 'graveyard'); H.put('me:Gray Ogre', 'graveyard'); H.put('me:Lightning Bolt', 'exile');
+  const hg = H.put('op:Hill Giant'); H.settle();
+  H.activate('me:Ral, Izzet Viceroy', 1, { loyalty: true, aim: 'op:Hill Giant' }); H.settle();
+  check('Hill Giant (3/3) died', hg.zone === 'graveyard', [hg.zone, g.you.exile.length, g.you.graveyard.length, hg.damage, H.log(/damage/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
