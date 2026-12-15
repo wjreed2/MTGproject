@@ -4850,5 +4850,22 @@ row("op targeted: I and my Narset have protection from op's Hill Giant, not op2'
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Tom Bombadil: "Whenever the final chapter ability of a Saga you control resolves, reveal cards from the top of your library until you reveal a Saga card. Put that card onto the battlefield … This ability triggers only once each turn."');
+row('two History of Benalia reach chapter III in one turn: Tom triggers once, the third History is put onto the battlefield; Narci (no limit) drains twice', () => {
+  const H = mk({ me: ['Tom Bombadil', 'History of Benalia x3'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Tom Bombadil'); H.settle();
+  const hs = g.you.library.filter(o => o.def.name === 'History of Benalia');
+  for (const h of hs.slice(0, 2)) { g.move(h, 'battlefield'); h.counters = { lore: 2 }; }
+  H.settle(); H.turn('me', {}); H.settle();
+  check('one trigger', H.log(/Tom Bombadil triggers/, 50).length === 1, H.log(/Tom|chapter/i, 12));
+  check('the first two sacrificed, the third on the battlefield', hs[0].zone === 'graveyard' && hs[1].zone === 'graveyard' && hs[2].zone === 'battlefield', hs.map(h => h.zone));
+  check('no gaps', H.skips().length === 0, H.skips());
+  const N = mk({ me: ['Narci, Fable Singer', 'History of Benalia x2'], op: [], op2: [] }, { ai: true, cards });
+  const n = N.G('me'); N.put('me:Narci, Fable Singer'); N.settle();
+  for (const h of n.you.library.filter(o => o.def.name === 'History of Benalia')) { n.move(h, 'battlefield'); h.counters = { lore: 2 }; }
+  N.settle(); const l = N.G('op').you.life; N.turn('me', {}); N.settle();
+  check('Narci: op loses 3 twice', l - N.G('op').you.life === 6, l - N.G('op').you.life);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
