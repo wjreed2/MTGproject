@@ -676,6 +676,16 @@ function shareHostAll(def) {
     if (f && !f.controller && !f.all && /^shares? a (?:colou?r|creature type) with (?:equipped|enchanted) creature$/.test(String(f.text || '')) && /^creatures that share\b/i.test(String(a.text || '').trim())) a.applies_to = Object.assign({}, f, { all: true });
   }
 }
+// T326: "As long as equipped creature is a Human or an Angel, it has vigilance" (Bladed Bracers) filed with the condition's words
+// as the target's too ("equipped creature is a Human or an Angel"): the target is the subject; the condition (read/branch.js
+// 'is', host) is what asks the rest
+function condCopiedTarget(def) {
+  for (const a of def.abilities || []) for (const e of (a && a.kind === 'static' && a.effects) || []) {
+    const f = e && e.target && e.target.object, c = e && e.condition && String(e.condition.text || '').trim();
+    const m = f && c && /^((?:equipped|enchanted) creature) is /i.exec(String(f.text || ''));
+    if (m && c.toLowerCase() === ('as long as ' + f.text).toLowerCase()) e.target = Object.assign({}, e.target, { object: Object.assign({}, f, { text: m[1].toLowerCase() }) });
+  }
+}
 // T194: "Attacking tokens you control have flying." (Starry-Eyed Skyrider) filed with the whole subject as the grant's condition
 // ("attacking tokens you control", which filter.condition cannot answer): the condition is the object's state "Attacking", as
 // Elderfang Venom's data has it (Game#_chars asks it of each object; the subject's other words are the static's filter)
@@ -694,6 +704,7 @@ function castOptions(def, entry) {
   mayHaveYouDrawBranch(def);
   payWhenBranch(def);
   shareHostAll(def);
+  condCopiedTarget(def);
   for (const a of def.abilities || []) if (a && Array.isArray(a.effects)) a.effects = splitCtlDamage(a.effects);
   // T187: "As an additional cost to cast this spell, you may sacrifice one or more creatures. When you do, copy this spell for each
   // creature sacrificed this way." (Plumb the Forbidden): the copies are the cost line's own (read/cost.js sac_any copyEach,

@@ -5281,5 +5281,13 @@ row("Experimental Frenzy: I can't play lands or cast spells from my hand (Gray O
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const [host, vig] of [['Elite Vanguard', true], ['Savannah Lions', false]]) row('Bladed Bracers on ' + host + ': +1/+1, and vigilance ' + (vig ? 'too (a Human)' : 'not (a Cat)'), () => {
+  const H = mk({ me: ['Bladed Bracers', host], op: [], op2: [] }, { ai: true, cards });
+  const b = H.put('me:Bladed Bracers'), h = H.put('me:' + host); b.attachedTo = h; H.G('me').dirty(); H.settle();
+  check('3/2', H.pt('me:' + host) === '3/2', H.pt('me:' + host));
+  check(vig ? 'vigilance' : 'no vigilance', H.kws('me:' + host).includes('vigilance') === vig, H.kws('me:' + host));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
