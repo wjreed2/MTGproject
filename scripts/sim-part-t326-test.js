@@ -4294,5 +4294,27 @@ row("on op's Hill Giant: it can't block your Gray Ogre, it can block op2's Gray 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Leaf-Crowned Elder (kinship): at upkeep, a top card sharing a creature type (Treefolk / Shaman) may be revealed and played free');
+for (const ai of [true, false]) {
+  const who = ai ? 'AI' : 'person';
+  row(`Timber Protector (Treefolk) on top: cast free; Hill Giant on top: not, ${who}`, () => {
+    for (const [c, cast] of [['Timber Protector', true], ['Hill Giant', false]]) {
+      const H = mk({ me: ['Leaf-Crowned Elder', 'Timber Protector', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+      H.put('me:Leaf-Crowned Elder'); top(H, 'me:' + c);
+      if (!ai) { H.ans.may = true; H.ans.may_cast = true; }
+      H.turn('me', {});
+      check(`${who}: ${c} ${cast ? 'cast free' : 'not cast'}`, H.bf('me').includes(c) === cast && (!cast || H.log(new RegExp('cast ' + c + ' without paying its mana cost')).length === 1), [H.bf('me'), H.log(/Elder|cast/i, 6)]);
+      check(`${who}: ${c}: no gaps`, H.skips().length === 0, H.skips());
+    }
+  });
+}
+row('person declines to reveal: Timber Protector stays on top', () => {
+  const H = mk({ me: ['Leaf-Crowned Elder', 'Timber Protector'], op: [], op2: [] }, { cards });
+  H.put('me:Leaf-Crowned Elder'); top(H, 'me:Timber Protector');
+  H.ans.may = { seq: [true, false] }; H.ans.may_cast = true;
+  H.turn('me', {});
+  check('not cast', !H.bf('me').includes('Timber Protector'), [H.bf('me'), H.asked]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

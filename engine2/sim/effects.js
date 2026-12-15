@@ -11529,6 +11529,7 @@ function castNow(g, e, ctx, rd, ff) {
       // T301: the top card revealed (Djinn of Wishes): a spell cast free; a land played only on your own turn with a land play left
       const o = g.you.library[0];
       if (!o) return false;
+      if (rd.ifDid && !ctx.prevDid) return false;   // T326 (Leaf-Crowned Elder: "If you do" after the reveal)
       if (!o.def.isLand) return castFreeNow(g, [o], 1) > 0;
       if ((g.table && g.table.active !== g) || g.you.landsPlayed >= g.landPlays()) return false;
       if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'play ' + o.def.name)) return false;

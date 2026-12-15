@@ -247,6 +247,10 @@ function classify(e, rd, w, at, def, a) {
   // T301: "Reveal the top card of your library. You may play that card without paying its mana cost. If you don't, exile it."
   // (Djinn of Wishes): that card, now: a spell cast free, a land played with a land play left on your own turn (305.1)
   if (from === 'library' && /^you may play (?:that card|it) without paying its mana cost$/.test(w) && /(?:^|[.:] )reveal the top card of your library\. you may play (?:that card|it) without paying its mana cost\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'top_play'; rd.max = 1; rd.free = true; return; }
+  // T326: kinship (Leaf-Crowned Elder: "you may look at the top card of your library. If it shares a creature type with this
+  // creature, you may reveal it. If you do, you may play that card without paying its mana cost"): the same top card, now (the
+  // branch's shares_ctype condition and the reveal's "if you do" gate it)
+  if (from === 'library' && /^you may play (?:that card|it) without paying its mana cost$/.test(w) && /\blook at the top card of your library\. if it shares a creature type with (?:this creature|~), you may reveal it\. if you do, you may play (?:that card|it) without paying its mana cost\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'top_play'; rd.max = 1; rd.free = true; rd.ifDid = true; return; }   // (ifDid: only if it was revealed, ctx.prevDid)
   // P15e: "When this creature dies, you may cast it from your graveyard as an Adventure until the end of your next turn"
   // (Mosswood Dreadknight, Hildibrand Manderville): the card itself, its Adventure half only, until then (Game#castFromOptions)
   if (from === 'graveyard' && def && def.layout === 'adventure' && a && a.kind === 'triggered' && /^you may cast it from your graveyard as an adventure until the end of your next turn$/.test(w)) { rd.form = 'gy_self_adventure'; rd.dur = 'next_turn'; return; }
