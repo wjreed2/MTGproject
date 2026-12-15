@@ -3875,5 +3875,25 @@ for (const x of [3, 10]) row(`X=${x}: Shock at op and Divination cast from the g
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Fealty to the Realm: enchant creature; when it enters, you become the monarch; the monarch controls enchanted creature');
+row("on op's Hill Giant: the caster becomes the monarch and takes it; op2 takes the crown and the Giant with it; the Aura gone, op gets it back", () => {
+  const H = mk({ me: ['Fealty to the Realm'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'), hg = H.put('op:Hill Giant');
+  const fe = H.cast('me:Fealty to the Realm', { aim: hg });
+  const ctl = () => [g, op, op2].find(h => h.bf.some(o => o.def.name === 'Hill Giant'));
+  check('attached to Hill Giant; the caster is the monarch and controls it', fe && fe.attachedTo && fe.attachedTo.def.name === 'Hill Giant' && g.you.monarch && ctl() === g, [fe && fe.attachedTo && fe.attachedTo.def.name, g.you.monarch, ctl() && ctl().name]);
+  op2.becomeMonarch(); H.settle();
+  check('op2 the monarch: op2 controls Hill Giant', op2.you.monarch && !g.you.monarch && ctl() === op2, ctl() && ctl().name);
+  g.move(fe, 'graveyard'); H.settle();
+  check('the Aura gone: back to op', ctl() === op, ctl() && ctl().name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Mind Control ("You control enchanted creature"): takes the Giant, no gap recorded', () => {
+  const H = mk({ me: ['Mind Control'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'); H.cast('me:Mind Control', { aim: hg });
+  check('the caster controls Hill Giant', H.G('me').bf.some(o => o.def.name === 'Hill Giant'), H.G('me').bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
