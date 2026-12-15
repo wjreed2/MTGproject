@@ -2286,6 +2286,7 @@ function evalRd(g, rd, ctx, src) {
       return last ? (rd.neg ? !has(last) : has(last)) : undefined;
     }
     case 'pt': {
+      if (rd.parity) { if (!src || src.zone !== 'battlefield') return undefined; const v = (src.home || g).chars(src)[rd.stat]; return (Math.abs(v) % 2 === 0) === (rd.parity === 'even'); }   // T326: "as long as Kianne's power is even / odd"
       if (rd.who === 'it' && rd.was) { const o = itOf(g, ctx, src); if (!o) return undefined; const v = o.zone === 'battlefield' ? (o.home || g).chars(o)[rd.stat] : rd.stat === 'power' ? o.lastPower : o.lastToughness; return v == null ? undefined : CMP[rd.cmp](v, rd.n); }   // P33c: as it last existed (608.2h)
       if (rd.who === 'it') { const o = itOf(g, ctx, src); return o ? CMP[rd.cmp](g.chars(o)[rd.stat], rd.n) : undefined; }   // P33: "if its power is 2" (Savage Swipe: the target)
       // "its" on a creature is its own; on a non-creature (Tribute to the World Tree) it is the creature the trigger is about

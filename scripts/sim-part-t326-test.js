@@ -397,5 +397,18 @@ for (const [x, ai] of [[2, true], [0, false]]) row(`X=${x}: ${x + 1}${x === 2 ? 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Kianne, Corrupted Memory: power even, noncreature spells as though they had flash; power odd, creature spells");
+row('the permission follows the parity of its power', () => {
+  const H = mk({ me: ['Kianne, Corrupted Memory', 'Divination', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const k = H.put('me:Kianne, Corrupted Memory'), g = H.G('me');
+  const div = H.put('me:Divination', 'hand'), og = H.put('me:Gray Ogre', 'hand');
+  const p0 = g.chars(k).power, even = p0 % 2 === 0;
+  check(`power ${p0}: Divination ${even ? 'has' : 'lacks'} flash, Gray Ogre ${even ? 'lacks' : 'has'} it`, !!g.flashOk(div.def, div) === even && !!g.flashOk(og.def, og) === !even, [p0, !!g.flashOk(div.def, div), !!g.flashOk(og.def, og)]);
+  g.putCounters(k, { '+1/+1': 1 });
+  const p1 = g.chars(k).power;
+  check(`power ${p1}: the other way round`, !!g.flashOk(div.def, div) === !even && !!g.flashOk(og.def, og) === even, [p1, !!g.flashOk(div.def, div), !!g.flashOk(og.def, og)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

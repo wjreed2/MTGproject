@@ -404,7 +404,7 @@ function staticOf(a, e, def) {
   // "You may cast [artifact / Aura and Equipment / historic / colorless] spells as though they had flash" (Leyline of
   // Anticipation, Sigarda's Aid, Raff Capashen), "Any player may cast Sliver spells …" (Quick Sliver), "The first creature
   // spell you cast each turn … can be cast as though it had flash" (Radagast): a cast permission (Game#flashOk)
-  { const cf = castFlashOf(lc(a.text)) || (!/\b(as long as|if|during)\b/.test(lc(a.text)) && castFlashOf(lc(e.text))); if (cf) return cf; }   // (Kianne's "as long as its power is even": not read)
+  { const cf = castFlashOf(lc(a.text)) || ((!/\b(as long as|if|during)\b/.test(lc(a.text)) || (e.condition && require('./branch').isRead(e.condition))) && castFlashOf(lc(e.text))); if (cf) return cf; }   // (T326 Kianne: under a condition the condition reader reads, Game#flashOk asks it)
   // T121: Aluren's flash, one permission with its free cast (read/restriction.js lock 'aluren', Game#spellCost): a cast permission
   // for creature spells up to that mana value, any player, only while that table rule holds and only for a spell cast that way
   { const al = /^any player may cast creature spells with mana value (\d+) or less without paying their mana costs and as though they had flash\.?$/.exec(lc(a.text).trim());
