@@ -2976,6 +2976,8 @@ function makePilot(options) {
     chooseManaAmount(g, src, color, max) { return max; },
     /** "You may pay {X}. When you do, …" (Rose Room Treasurer): how much X (0 = decline). The AI pays all it can. */
     choosePayX(g, src, max, why) { return max; },
+    /** T140: "You may pay {1}{W} any number of times" (Intrepid Adversary): how many times. The AI pays all it can. */
+    choosePayTimes(g, src, cost, max) { return max; },
     /** Restless Vinestalk: whose creature gets base P/T p/t this turn — the opponents' biggest it shrinks, else nothing. */
     /** "Transform any number of …" (Tovolar): which of them turn — all of them. */
     chooseTransforms(g, cands, src) { return cands.slice(); },

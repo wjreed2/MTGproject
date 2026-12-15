@@ -180,7 +180,7 @@ function useGaps(def) {
   // D1c narrowing (P33d): a reading about the step just before it in the same ability ("If you discarded a nonland card" after a
   // connive's discard, "if a <kind> card was milled this way") is answered only from that step's result (effects.js ctx.discarded /
   // ctx.milled), never on a probe table; and a leveler's "LEVEL N+" / "LEVEL N-M" band is the level up keyword's (711), not a condition
-  const STEP_KINDS = new Set(['discarded', 'milled', 'sac_was', 'sac_pt', 'last_chosen', 'no_suspend']);   // (T128 no_suspend: the card the exile before it took, Kang Prime, The Eleventh Doctor)   // (T5 sac_pt: its power / toughness, Witch's Oven)   // (P33h sac_was: the permanent sacrificed to pay the cost)
+  const STEP_KINDS = new Set(['discarded', 'milled', 'sac_was', 'sac_pt', 'last_chosen', 'no_suspend', 'sac_stat_q']);   // (T140 sac_stat_q: "if its power is less than or equal to the sacrificed creature's power", Desperate Plea)   // (T128 no_suspend: the card the exile before it took, Kang Prime, The Eleventh Doctor)   // (T5 sac_pt: its power / toughness, Witch's Oven)   // (P33h sac_was: the permanent sacrificed to pay the cost)
   // P33g: "if this is the first / second / third time this ability has resolved this turn" (branch.js WORDS 182 / 183) is the
   // resolution's own count (ctx.resolveCount: Game#_resolveTrigger for triggers, Game#_ability for activated abilities)
   const resolveOnly = (c, a) => { if (a.kind !== 'triggered' && a.kind !== 'activated') return false; let w; try { w = RB.words(c); } catch (_) { return false; } return !!(w[182] || w[183]); };
@@ -228,10 +228,13 @@ function useGaps(def) {
     const wayLater = (c, prev) => { if (!prev || !c || !c.text || !/\bthis way\b/i.test(c.text) || /^\s*unless\b/i.test(c.text) || !RB.isRead(c)) return false;
       let r; try { r = RB.read(c); } catch (_) { return false; } return !!r && (r.k === 'way' || r.k === 'died_way'); };
     // (T300 Ruinous Path: the data's spelled-out awaken clause is stripped by cards.js and run by the keyword's record, def.awakenDef)
+    // T140: "When you pay this cost one or more times" on an effect (not a branch) of an ability that says "you may pay <cost> any
+    // number of times": effects.js run pays it and queues the rest (Intrepid / Tainted Adversary)
+    const paidTimes = (e, ab) => !!(e.condition && /^when you pay this cost one or more times[.,]?$/i.test(String(e.condition.text || '').trim()) && /\byou may pay (?:\{[^}]+\})+ any number of times\b/i.test(String(ab.text || '')));
     const walk = effs => { let prev = null; for (const e of effs || []) { if (!e || !e.op) continue;
       const c = e.condition, wl = wayLater(c, prev); prev = e;
       if (spellStatic(a) && !e.rd) unreadBy(e, a, def);   // (D1e: a part reader's rd.form 'by': another part's code does it, condition and all: Anger of the Gods)
-      if (e.op !== 'branch' && !e.rdBy && !(e.rd && e.rd.form === 'by') && !(spellStatic(a) && COST_OPS.has(e.op)) && !(c && c.text && kwCost(c.text)) && !(def.awakenN && require('../engine2/sim/cards').awakenClause(e)) && c && c.text && !stationCond(c) && !wl && !stepOnly(c, a) && !levelBand(c) && unlessAsked(e, c) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
+      if (e.op !== 'branch' && !paidTimes(e, a) && !e.rdBy && !(e.rd && e.rd.form === 'by') && !(spellStatic(a) && COST_OPS.has(e.op)) && !(c && c.text && kwCost(c.text)) && !(def.awakenN && require('../engine2/sim/cards').awakenClause(e)) && c && c.text && !stationCond(c) && !wl && !stepOnly(c, a) && !levelBand(c) && unlessAsked(e, c) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
       for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
       if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
     walk(a.effects);

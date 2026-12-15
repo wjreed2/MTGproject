@@ -449,6 +449,8 @@ const kwactWhen = (ka, ctx) => !!(ka.when || new RegExp('\\b' + ka.words + '\\. 
 const reflexLeaf = e => !!(e && e.op !== 'branch' && (e.rdReflex || (e.condition && (RB.isReflexive(e.condition) || !!RB.reflexPay(e.condition)))));   // (rdReflex: RB.reflexSplit, no condition in the data)
 /** RF3: "you may pay {2}. When you do" (RB.reflexPay) as an effect's or a branch's condition. */
 const reflexPayOf = e => RB.reflexPayEff(e);
+// T140: the reflexive condition of "you may pay <cost> any number of times" (Intrepid / Tainted Adversary; effects.js run pays it)
+const PAID_TIMES = /^when you pay this cost one or more times[.,]?$/i;
 function carryOf(ctx) { const c = {}; for (const k of Object.keys(ctx || {})) if (!NOT_CARRIED.has(k)) c[k] = ctx[k]; const r = ctx && (ctx.reflexOf || ctx.triggerRec || ctx.rec); if (r) c.reflexOf = r; return c; }   // (T240 reflexOf: the ability that made a delayed or reflexive trigger: its "this ability")
 const PICK_ZONE = new WeakMap();     // a card chosen in a graveyard (or another zone): legal while it is still there
 // 400.7: an object that changes zones is a new object. A target remembers how many zone changes it had been through when it
@@ -12069,6 +12071,20 @@ function runList0(g, list, ctx) {
       (g.atMain = g.atMain || []).push({ key: g.turnKey, f: g.delayed(() => { for (const u of units) g.you.pool.push(u); g.dirty(); g.note(`    ${cardName(ctx)}: add ${units.map(u => '{' + u + '}').join('')}`); }, ctx.src || null, 'At the beginning of your next main phase') });
       g.note(`    at the beginning of your next main phase: ${units.length} mana`);
       ctx.prevDid = true; any = true; continue;
+    }
+    // T140: "You may pay {1}{W} any number of times. When you pay this cost one or more times, put that many valor counters on
+    // this creature" (Intrepid Adversary, Tainted Adversary): the times chosen and paid as the ability resolves (the AI pays all
+    // it can, the person is asked), then the reflexive trigger (603.12) with the rest of the ability, "that many" = the times paid.
+    if (e.op !== 'branch' && e.condition && PAID_TIMES.test(String(e.condition.text || '').trim()) && !ctx.announcing && list.indexOf(e) >= 0) {
+      const pm = /\byou may pay ((?:\{[^}]+\})+) any number of times\b/i.exec(String(ctx.abilityText || '') + ' ' + String(e.text || ''));
+      if (!pm) { skip(g, ctx, 'condition: ' + e.condition.text); ctx.prevDid = false; break; }
+      let max = 0; while (max < 20 && g.planPay(parseCost(pm[1].repeat(max + 1)))) max++;
+      const k = max && g.pilot.choosePayTimes ? Math.max(0, Math.min(max, g.pilot.choosePayTimes(g, ctx.src, pm[1], max) | 0)) : 0;
+      if (!k) { ctx.prevDid = false; break; }
+      { const c = parseCost(pm[1].repeat(k)), pl = g.planPay(c); g.pay(g.livePlan ? g.livePlan(c, pl) : pl); g.note(`    pays ${pm[1]} × ${k}`); }
+      const effs = list.slice(list.indexOf(e)).map(x => { if (!(x.condition && PAID_TIMES.test(String(x.condition.text || '').trim()))) return x; const c = Object.assign({}, x, { condition: null, may: null, rd: x.rd ? Object.assign({}, x.rd, { may: null }) : x.rd }); COV.alias(c, x); return c; });
+      g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you pay this cost one or more times`, { effects: effs, carry: Object.assign(carryOf(ctx), { amount: k, reflexRun: true }), evt: ctx.evt });
+      ctx.prevDid = true; any = true; break;
     }
     // Leyline Tyrant: "you may pay any amount of {R}. When you do, it deals that much damage to any target."
     { const pa = e.condition && RB.flow(e.condition, 9);

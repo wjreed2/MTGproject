@@ -459,6 +459,12 @@ const READ = [
   [/^(?:if|as long as) a permanent (?:you controlled )?left the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'left_yours' })],
   // P53c converge: "if its mana value / power is less than or equal to the number of colors of mana spent to cast this spell"
   // (Prismatic Ending, Exert Influence): the one target against the spell's colours spent (filter.js evalRd spent_cmp)
+  // T140: the object's power / toughness / mana value against a count or another object's stat: "if its mana value is less than
+  // or equal to the number of Allies you control" (Agadeem Occultist), "if its power is less than or equal to the number of
+  // Soldiers on the battlefield" (Unified Strike), "if its mana value is equal to 1 plus the number of soul counters on this
+  // enchantment" (Obscura Ascendancy), "if its power is less than or equal to the sacrificed creature's power" (Desperate Plea).
+  // The amount is read by filter.quantity in play (filter.js evalRd stat_q: an amount it cannot read is null -> unread).
+  [/^if (its|that creature'?s|that card'?s) (power|toughness|mana value) is (less than or equal to|greater than or equal to|less than|greater than|equal to) (?!the number of colou?rs of mana spent)((?:\w+ plus )?the number of .+|the sacrificed creature'?s (?:power|toughness))$/, m => ({ k: /^the sacrificed/.test(m[4]) ? 'sac_stat_q' : 'stat_q', who: /^that creature/.test(m[1]) ? 'that' : 'it', stat: m[2] === 'mana value' ? 'mv' : m[2], cmp: { 'less than or equal to': '<=', 'greater than or equal to': '>=', 'less than': '<', 'greater than': '>', 'equal to': '=' }[m[3]], of: m[4] })],
   [/^if its (mana value|power) is less than or equal to the number of colou?rs of mana spent to cast this spell$/, m => ({ k: 'spent_cmp', stat: m[1] === 'power' ? 'power' : 'mv' })],
   // P53c void: "if / unless / as long as a nonland permanent left the battlefield this turn or a spell was warped this turn"
   // (any player's: Game#move table.leftNonland; a warp cast: Game#cast table.warped)
@@ -887,6 +893,10 @@ const READ_TAIL = [
   // power or toughness than Hulkling", "if its power is greater than this creature's power or its toughness is greater than
   // this creature's toughness" (Sharp-Eyed Rookie)
   [/^if that creature'?s power is greater than this creature'?s$/, () => ({ k: 'pt_vs', stats: ['power'] })],
+  // T140: the same against this creature named by its own name, either way: "if its power is less than Shelinda's power"
+  // (Shelinda, Yevon Acolyte), "if that creature's power is greater than Yorvo's power" (Yorvo), "if it has greater power than
+  // Ensign Kim" (Ensign Harry Kim): the object the ability is about against the source (filter.js pt_self)
+  [/^if (?:(?:its|that creature'?s) power is (greater|less) than ([a-z][a-z'-]*(?: [a-z][a-z'-]*)?)'?s power|it has (greater|less) power than ([a-z][a-z'-]*(?: [a-z][a-z'-]*)?))$/, (m, t, raw) => { const who = m[2] || m[4]; return (who === 'this creature' || nameWord(who.split(' ')[0], raw)) && !/^(it|that|this|a|an|each|target|another|the)\b/.test(who === 'this creature' ? 'x' : who) ? { k: 'pt_self', cmp: (m[1] || m[3]) === 'greater' ? '>' : '<' } : null; }],
   [/^if (?:that creature|it) has greater power or toughness than (?:this creature|[a-z][a-z' ,-]*)$/, () => ({ k: 'pt_vs', stats: ['power', 'toughness'] })],
   [/^if no other creature has greater power$/, () => ({ k: 'top_power' })],   // Getaway Glamer (the target)
   [/^if that creature has greater power than this creature$/, () => ({ k: 'pt_vs', stats: ['power'] })],   // T6: Conformer Shuriken (that creature: the tap's target)

@@ -1884,6 +1884,17 @@ function evalRd(g, rd, ctx, src) {
     case 'class_level': return !!src && (src.level || 1) >= rd.n;   // T215 (Bard Class)
     case 'with_level': { if (!src || (src.level || 1) < rd.n) return false; if (!rd.cond) Object.defineProperty(rd, 'cond', { value: { text: rd.text }, enumerable: false }); return condition(g, rd.cond, ctx); }   // T23 (read/branch.js)
     case 'inner': { if (!rd.cond) Object.defineProperty(rd, 'cond', { value: { text: rd.text }, enumerable: false }); return condition(g, rd.cond, ctx); }   // P33b: "Activate only if …"
+    case 'sac_stat_q':
+    case 'stat_q': {   // T140 (read/branch.js): the object's stat against a count read by quantity, or the sacrificed creature's stat
+      const o = rd.who === 'that' ? ((ctx && ctx.picked && itOf(g, ctx, null)) || (ctx && ctx.evt && ctx.evt.obj) || itOf(g, ctx, src)) : itOf(g, ctx, src); if (!o || !o.def) return undefined;
+      const statOf = (x, live) => rd.stat === 'mv' ? (x.def.mv || 0) : live ? (x.home || g).chars(x)[rd.stat] : rd.stat === 'power' ? x.lastPower : x.lastToughness;
+      const v = statOf(o, o.zone === 'battlefield' || !o.def.isCreature || o.lastPower == null || rd.stat === 'mv');
+      let q;
+      const sm = /^the sacrificed creature'?s (power|toughness)$/.exec(rd.of);
+      if (sm) { const s = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor)) || (src && src.sacrificedFor) || null; if (!s || !s.def) return undefined; q = s.zone === 'battlefield' ? (s.home || g).chars(s)[sm[1]] : sm[1] === 'power' ? s.lastPower : s.lastToughness; }
+      else q = quantity(g, { kind: 'variable', formula: rd.of }, ctx, null);   // (amount.js reads '1 plus …' itself)
+      return v == null || q == null ? undefined : CMP[rd.cmp](v, q);
+    }
     case 'spent_cmp': {   // P53c converge: the single target's mana value / power <= the colours of mana spent to cast this spell
       const sp = ctx && ctx.src; if (!sp || !Array.isArray(sp.spentAs)) return undefined;
       const os = ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : [];
@@ -2304,6 +2315,7 @@ function evalRd(g, rd, ctx, src) {
     case 'library': return g.you.library.length >= rd.n;
     case 'on_bf': return !!src && src.zone === 'battlefield';
     case 'pt_vs': { const o = itOf(g, ctx, src); if (!o || !src) return undefined; if (o === src) return false; const a = o.zone === 'battlefield' ? (o.home || g).chars(o) : { power: o.lastPower, toughness: o.lastToughness }, b = (src.home || g).chars(src); return rd.stats.some(s => a[s] > b[s]); }
+    case 'pt_self': { const o = itOf(g, ctx, src); if (!o || !src) return undefined; if (o === src) return false; const a = o.zone === 'battlefield' ? (o.home || g).chars(o).power : o.lastPower, b = (src.home || g).chars(src).power; return a == null ? undefined : CMP[rd.cmp](a, b); }   // T140 (read/branch.js)
     case 'pt_is': { const o = itOf(g, ctx, src); if (!o) return undefined; const c = (o.home || g).chars(o); return c.power === rd.p && c.toughness === rd.t; }
     // ---- P33 (the P7 tail)
     case 'mv': {

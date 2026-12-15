@@ -10375,6 +10375,9 @@ function restatedCond(rec) {
   { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'state_trigger' && ST.read(rec, { name: '' }) && ST.condRead(rec)) return (rec._restated = true); }
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim().toLowerCase().replace(/[.,]$/, '');
   const head = String(rec.a.text || '').trim().toLowerCase().replace(/^(?:whenever|when) /, '');
+  // T140: "Whenever you scry" filed as the condition of a scry_or_surveil trigger whose head read/scry.js trigger reads whole
+  // (Flamespeaker Adept, Knowledge and Power, Nimrodel Watcher): the condition is the head again, Game#_emit decides from it.
+  { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'scry_or_surveil') { const r = require('./read/scry').trigger(rec); if (r && !r.unread && /^whenever you (?:scry|surveil|scry or surveil)$/.test(t) && String(rec.a.text || '').trim().toLowerCase().startsWith(t + ',')) return (rec._restated = true); } }
   // "exploits a nontoken / non-Human creature", "explores a land / nonland card": read by Game#_emit from the event.
   { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'explores') { const rd = TEXPR.read(rec, rec.def || { name: '' }); if (!rd.unread && rd.cond && rd.cond === t) return (rec._restated = true); } }   // POOLB: read/trigger_explores.js
   { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'exploits') { const rd = TEXPL.read(rec, rec.def || { name: '' }); if (!rd.unread && rd.cond && rd.cond === t) return (rec._restated = true); } }   // K5: read/trigger_exploits.js (Skull Skaab, Henry Wu)

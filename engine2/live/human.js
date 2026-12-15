@@ -1235,6 +1235,11 @@ function makeHumanPilot(D) {
       if (!max) return 0;
       return D.askNumber({ what: 'pay_x', card: src, text: `${src ? src.def.name + ': y' : 'Y'}ou may pay {X} (up to ${max}; 0 for none). If you do, ${why || 'it happens'} (X = what you pay).`, min: 0, max, dflt: ai.choosePayX ? ai.choosePayX(g, src, max, why) : 0 });
     },
+    /** T140: "You may pay {1}{W} any number of times" (Intrepid Adversary): how many times. */
+    choosePayTimes(g, src, cost, max) {
+      if (!max) return 0;
+      return D.askNumber({ what: 'pay_times', card: src, text: `${src ? src.def.name + ': p' : 'P'}ay ${cost} how many times? (up to ${max}; 0 for none)`, min: 0, max, dflt: ai.choosePayTimes ? ai.choosePayTimes(g, src, cost, max) : 0 });
+    },
     /** Restless Vinestalk: up to n creatures that have base power and toughness p/t this turn. */
     /** "Transform any number of …": which of them turn. */
     chooseTransforms(g, cands, src) {
