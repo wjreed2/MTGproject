@@ -8706,8 +8706,9 @@ function shapeOp(g, e, ctx, rdOver) {
   }
   if (sp.pt) { const p = lock(sp.pt.p), t = lock(sp.pt.t); if (Number.isNaN(p) || Number.isNaN(t)) return skip(g, ctx, e.op + ': amount not read: ' + JSON.stringify(sp.pt)); one = Object.assign({}, one, { pt: { p, t } }); }
   const d = rd.dur;
-  const until = d.k === 'eot' ? 'eot' : d.k === 'next_turn' ? 'next_turn' : d.k === 'while_src' ? { k: 'while_src', src, entry: (src && src.bfEntries) || 0, home: (src && src.home) || g } : d.k === 'while_counter' ? { k: 'while_counter', kind: d.kind } : 'perm';
-  if (until.k === 'while_src' && !(src && src.zone === 'battlefield')) return false;                    // 611.2b: the source already left
+  const until = d.k === 'eot' ? 'eot' : d.k === 'next_turn' ? 'next_turn' : d.k === 'while_src' ? { k: 'while_src', src, entry: (src && src.bfEntries) || 0, home: (src && src.home) || g } : d.k === 'while_counter' ? { k: 'while_counter', kind: d.kind } : d.k === 'while_tapped' ? { k: 'while_tapped', src, entry: (src && src.bfEntries) || 0 } : 'perm';
+  if (until.k === 'while_src' && !(src && src.zone === 'battlefield')) return false;
+  if (until.k === 'while_tapped' && !(src && src.zone === 'battlefield' && src.tapped)) return false;   // 611.2b: it untapped (or left) before this resolved                    // 611.2b: the source already left
   for (const o of objs) {
     LAY.add(g, o, one, until, src);
     (o.home || g).dirty();

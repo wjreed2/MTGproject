@@ -3160,5 +3160,23 @@ row("cast on one of op's creatures: I control it, +2/+2; op2's Gray Ogre can't b
   check('no gaps (the control Aura audit note aside: t109)', H.skips().filter(x => !/static gain_control/.test(x)).length === 0, H.skips());
 });
 
+console.log("Immovable Rod: {3}{W}, {T}: for as long as this artifact remains tapped, another target permanent loses all abilities and can't attack or block");
+row("on op's Serra Angel: no flying or vigilance, can't attack or block; the Rod untaps: all back", () => {
+  const H = mk({ me: ['Immovable Rod', 'Gray Ogre'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'), op = H.G('op');
+  const rod = H.put('me:Immovable Rod'), sa = H.put('op:Serra Angel'), go = H.put('me:Gray Ogre'); sa.sick = false; H.settle();
+  const r = H.activate('me:Immovable Rod', 0, { pool: 'WCCC', aim: 'op:Serra Angel' });
+  check('activated', r === true, r);
+  check('the Rod is tapped', !!rod.tapped);
+  check('Serra Angel has no flying, no vigilance', !op.hasKw(sa, 'flying') && !op.hasKw(sa, 'vigilance'));
+  check("it can't attack", !!op.cantAttackWhy(sa), op.cantAttackWhy(sa));
+  check("it can't block", !H.t.canBlock(op, sa, me, go));
+  rod.tapped = false; me.dirty(); op.dirty(); me.controlEnds && me.controlEnds(); op.controlEnds && op.controlEnds();
+  check('the Rod untapped: flying and vigilance back', op.hasKw(sa, 'flying') && op.hasKw(sa, 'vigilance'));
+  check('it can attack again', !op.cantAttackWhy(sa), op.cantAttackWhy(sa));
+  check('it can block again', !!H.t.canBlock(op, sa, me, go));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
