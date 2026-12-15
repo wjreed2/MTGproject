@@ -9092,7 +9092,10 @@ function exileBy(g, e, ctx, rd) {
         }
       }
       if (hits.length > 1) { ctx.untilHits = hits; ctx.last = hits.concat(ctx.last.filter(o => !hits.includes(o))); }   // T56: "those permanent cards" first
-      else if (ctx.untilHit && ctx.last.includes(ctx.untilHit)) ctx.last = [ctx.untilHit].concat(ctx.last.filter(o => o !== ctx.untilHit));   // T40: "it" after an exile-until is the card it stopped on (filter.js itOf: ctx.last[0])
+      else if (ctx.untilHit && ctx.last.includes(ctx.untilHit)) ctx.last = [ctx.untilHit].concat(ctx.last.filter(o => o !== ctx.untilHit));
+      // T326: "exile it and the top six cards of your library in a face-down pile" (Triumph of Saint Katherine, read/exile.js
+      // withSelf): the card itself too, from the graveyard its dies trigger saw it put into (still there)
+      if (rd.withSelf && ctx.src && ctx.src.zone === 'graveyard' && g.you.graveyard.includes(ctx.src)) { const c = ctx.src; exileCard(g, c, rd); if (c.zone === 'exile') { ctx.last.unshift(c); (ctx.exiled = ctx.exiled || []).push(c); } }   // T40: "it" after an exile-until is the card it stopped on (filter.js itOf: ctx.last[0])
       if (ctx.last.length) g.note(`    exile ${ctx.last.slice(0, 5).map(o => (rd.faceDown ? 'a card face down' : o.def.name + (o.stolen ? ' (' + o.stolen.from.name + ')' : ''))).join(', ')}${ctx.last.length > 5 ? '…' : ''}`);
       return ctx.last.length > 0;
     }

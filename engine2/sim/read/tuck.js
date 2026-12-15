@@ -66,6 +66,9 @@ function classify(e, rd, w0, at, a, def) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // T326: "… exile it and the top six cards of your library in a face-down pile. If you do, shuffle that pile and put it back on
+  // top of your library." (Triumph of Saint Katherine): the cards that exile took, in a random order, on top
+  if (/^(?:if you do, )?shuffle that pile and put it back on top of your library$/.test(w) && /\bin a face-down pile\. if you do, shuffle that pile and put it back on top of your library\b/.test(lc(at))) return set('exiled', { pos: 'top', order: 'random' });
   // T226 (Planar Atlas): "then put that card on top of your library" after read/reveal.js 'pick_show'
   if (/^(?:then )?put that card on top of your library$/.test(w) && /\breveal up to one [a-z]+ card from among them, then put that card on top of your library\b/.test(String(at).toLowerCase())) return set('pick_top');
   // T190: "Then shuffle and put the last cards you looked at this way on top in any order." (Lim-Dûl's Vault): the cards the look

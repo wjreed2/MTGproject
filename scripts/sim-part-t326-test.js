@@ -1458,5 +1458,17 @@ for (const ai of [true, false]) row(`chapter I takes op's Hill Giant; IV: guilty
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Triumph of Saint Katherine: put into your graveyard from the battlefield: exile it and your top six face down, then shuffle that pile back on top");
+for (const ai of [true, false]) row(`it dies: it and the six are the top seven of my library, nothing left in exile, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Triumph of Saint Katherine'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), tk = H.put('me:Triumph of Saint Katherine'); H.settle();
+  const six = g.you.library.slice(0, 6), n0 = g.you.library.length;
+  g.destroy(tk); H.settle();
+  const top7 = g.you.library.slice(0, 7);
+  check('Katherine and the six are the top seven', g.you.library.length === n0 + 1 && top7.includes(tk) && six.every(x => top7.includes(x)), [tk.zone, g.you.library.length, n0, H.log(/Katherine|exile|library/i, 6)]);
+  check('nothing left in exile', !g.you.exile.length, g.you.exile.map(x => x.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

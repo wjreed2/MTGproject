@@ -356,6 +356,9 @@ function classify(e, rd, w, at, def, a) {
     // T56: the condition the data filed is the until clause itself (Codie): read here, not a gate
     if (untilType && e.condition && /^until\b/i.test(String(e.condition.text || '').trim()) && w.endsWith(lc(e.condition.text).trim().replace(/\.$/, ''))) rd.condRead = true;
     if (untilType) return set('library', { all, bottom, whose, untilNonland: false, untilType, look, pick: look ? 1 : null });
+    // T326: "When this creature is put into your graveyard from the battlefield, exile it and the top six cards of your library in a
+    // face-down pile" (Triumph of Saint Katherine): the card too (effects.js rd.withSelf)
+    if (/^exile it and the top (?:\w+) cards of your library\b/.test(w) && a && a.trigger && /^(?:dies|to_graveyard|put_into_graveyard)$/.test(String(a.trigger.event || ''))) rd.withSelf = true;
     const out = set('library', Object.assign({ all, bottom, whose, untilNonland: /\buntil (?:you|they) exile a nonland card\b/.test(w) || /until they exile a nonland card/i.test(String((e.n && e.n.formula) || '')), look, pick: look ? 1 : null }, um ? { untilMv: +um[1] } : {}));
     // T56 (silent-fault detector): words that exile or reveal "until <something>" with no until reading, or "the top X cards" with
     // no amount, would exile ONE card whatever it is and say nothing: a gap instead (the lock counts the card words:exile)
