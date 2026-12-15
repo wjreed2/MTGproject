@@ -12502,7 +12502,8 @@ function turnWhen(g, e, ctx, rd) {
   // T265: "… whenever any of those creatures …": the creatures the ability chose before this effect (its targets), each still the
   // same object (400.7); none left: no trigger
   let bound = null;
-  if (rd.those) { bound = []; if (ctx.picked) for (const [k, xs] of ctx.picked) if (k !== e) for (const o of [].concat(xs || [])) if (o && o.def && o.zone === 'battlefield' && !bound.includes(o)) bound.push(o);
+  if (rd.self) { const o = ctx.src; if (!o || o.zone !== 'battlefield') { g.note('    it has left the battlefield: no delayed trigger'); return false; } bound = [o]; }   // T326 (Human Torch)
+  else if (rd.those) { bound = []; if (ctx.picked) for (const [k, xs] of ctx.picked) if (k !== e) for (const o of [].concat(xs || [])) if (o && o.def && o.zone === 'battlefield' && !bound.includes(o)) bound.push(o);
     if (!bound.length) { g.note('    none of those creatures: no delayed trigger'); return false; } }
   const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: rd.until || 'eot', bound,
     trigger: { a: { kind: 'triggered', trigger: { event: rd.event, subject: { or_self: true }, controller_scope: /\byou\b/i.test(rd.head) ? 'you' : 'any' }, effects: [eff], text } } }, null);   // ("whenever a creature attacks / dies": anyone's)
@@ -12515,6 +12516,7 @@ function turnWhen(g, e, ctx, rd) {
   const nmOf = d => { const nm = String((d && d.name) || '').toLowerCase(); return nm ? [nm, nm.split(',')[0].trim()] : []; };
   if (ctx.src && !ctx.src.emblem && ctx.src.def && (/\bthis (?:creature|artifact|enchantment|permanent|land|vehicle|planeswalker)\b/i.test(said)
     || nmOf(ctx.src.def).some(x => x.length > 2 && new RegExp('\\b' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(said)))) rec.maker = ctx.src;
+  if (rd.self && ctx.src && !ctx.src.emblem) rec.maker = ctx.src;   // (T326: "he deals …": the creature it is about)
   return true;
 }
 /**

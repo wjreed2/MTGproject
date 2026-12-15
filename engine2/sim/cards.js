@@ -200,6 +200,25 @@ function hoistIfYouDont(abilities) {
  * is the delayed head with its duration (read/branch.js turn_when; effects.js turnWhen makes it), its effects the grant's own;
  * only where read/branch.js reads that head. New objects: the card data is shared by every build. Null: unchanged.
  */
+// T326: "Whenever Human Torch attacks, you may pay {R}{G}{W}{U}. If you do, until end of turn, whenever he deals combat damage
+// to an opponent, he deals that much damage to each other opponent.": the data keeps the delayed trigger's head inside the
+// paid branch's condition. Split: the payment's branch ("you may pay … If you do"), holding the delayed trigger's
+// ("Until end of turn, whenever …", read/branch.js turn_when), holding the effects.
+function delayedInBranch(a) {
+  if (!a || !Array.isArray(a.effects)) return null;
+  let ch = false;
+  const effects = a.effects.map(e => {
+    if (!e || e.op !== 'branch' || !e.condition || !Array.isArray(e.sub) || !e.sub.length) return e;
+    const m = /^(you may pay (?:\{[^}]+\})+\. if you do), (until (?:end of turn|your next turn), whenever [^,]+), [^,]+\.?$/i.exec(String(e.condition.text || '').trim());
+    if (!m) return e;
+    const inner = { text: m[2].charAt(0).toUpperCase() + m[2].slice(1) };
+    let r = null; try { r = require('./read/branch').read(Object.assign({}, inner)); } catch (_) { r = null; }
+    if (!r || r.k !== 'turn_when') return e;
+    ch = true;
+    return Object.assign({}, e, { condition: Object.assign({}, e.condition, { text: String(e.condition.text).slice(0, m[1].length) }), sub: [{ op: 'branch', condition: inner, sub: e.sub, text: String(e.condition.text).trim().slice(m[1].length + 2) }] });
+  });
+  return ch ? Object.assign({}, a, { effects }) : null;
+}
 function delayedGrant(a) {
   if (!a || !Array.isArray(a.effects) || !a.effects.some(e => e && e.op === 'grant_ability')) return null;
   const RB = require('./read/branch'), at = lc(a.text || '');
@@ -270,7 +289,7 @@ function buildDef(entry) {
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
     def.abilities = require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(splitSpentRider(face.abilities || [])))));   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
-    def.abilities = def.abilities.map(a => delayedGrant(a) || a);   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
+    def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a);   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];

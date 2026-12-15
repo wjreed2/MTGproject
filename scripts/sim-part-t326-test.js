@@ -1408,5 +1408,26 @@ for (const ai of [true, false]) row(`op's Hill Giant and my Memnite died: both b
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Human Torch: attacks, you may pay {R}{G}{W}{U}; if you do, until end of turn whenever he deals combat damage to an opponent, he deals that much to each other opponent");
+for (const ai of [true, false]) row(`pays, hits op unblocked: op2 takes the same, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Human Torch', 'Mountain', 'Forest', 'Plains', 'Island'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'), ht = H.put('me:Human Torch'); for (const n of ['Mountain', 'Forest', 'Plains', 'Island']) H.put('me:' + n); H.settle();
+  H.ans.may = true; H.ans.may_pay = true;
+  const l1 = o.you.life, l2 = o2.you.life, p = g.chars(ht).power;
+  H.turn('me', { attack: [['me:Human Torch', 'op']] });
+  check('op took his power', l1 - o.you.life === p, [p, l1, o.you.life, H.log(/Torch|damage|pay/i, 10)]);
+  check('op2 took the same', l2 - o2.you.life === p, [l2, o2.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('person declines to pay: op2 takes nothing', () => {
+  const H = mk({ me: ['Human Torch', 'Mountain', 'Forest', 'Plains', 'Island'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), o2 = H.G('op2'); H.put('me:Human Torch'); for (const n of ['Mountain', 'Forest', 'Plains', 'Island']) H.put('me:' + n); H.settle();
+  H.ans.may = false; H.ans.may_pay = false;
+  const l2 = o2.you.life;
+  H.turn('me', { attack: [['me:Human Torch', 'op']] });
+  check('op2 unhurt', o2.you.life === l2, [l2, o2.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

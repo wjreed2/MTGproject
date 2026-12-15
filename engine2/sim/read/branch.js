@@ -66,6 +66,9 @@ function turnWhen(once, h, raw) {
   // T265: "Until your next turn, whenever any of those creatures deals combat damage to a player, draw a card" (Kang Dynasty):
   // the creatures the effect before it chose (effects.js turnWhen binds them: rec.bound); only their damage
   if (!once && /^(?:any of those creatures deals|either of those creatures deals) combat damage to a player$/.test(h)) return { k: 'turn_when', event: 'deal_combat_damage', head: 'Whenever a creature deals combat damage to a player', once: false, those: true };
+  // T326: "If you do, until end of turn, whenever he deals combat damage to an opponent, he deals that much damage to each other
+  // opponent" (Human Torch): the creature that made it, bound like "those creatures" (effects.js turnWhen rd.self: rec.bound, maker)
+  { const sm = !once && /^(?:it|he|she|this creature) deals combat damage to (an opponent|a player)$/.exec(h); if (sm) return { k: 'turn_when', event: 'deal_combat_damage', head: 'Whenever a creature deals combat damage to ' + sm[1], once: false, those: true, self: true, lead: true }; }
   if (/\b(?:that|target|it|its|this|those|chosen|the)\b/.test(once ? h.replace(/ with \{x\} in its mana cost$/, '') : h)) return null;
   let event = null;
   // T259: "When you next cast <a spell with qualifiers> this turn" (Dual Strike, Gadwick's First Duel, a Saga chapter's or a

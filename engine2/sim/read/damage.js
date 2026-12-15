@@ -109,8 +109,8 @@ function clauses(text) {
     let b = before.split(/(?<!\bno)\.|[;:•\n|]|\bthen\b|\bif you do,|\bwhen you do,|\binstead\b,?/i).pop();
     // T269: a delayed trigger's own words ("III — Until end of turn, whenever a Salamander deals combat damage to a player, it deals
     // that much damage …": The Sea Devils; cards.js delayedGrant): the subject is after its head
-    if (/\buntil (?:end of turn|your next turn), whenever (?:a|an|one or more) [^,]*$/i.test(b)) continue;   // (the head's own "deals combat damage": no effect)
-    b = b.replace(/^(?:[^,—]*— )?\s*until (?:end of turn|your next turn), whenever (?:a|an|one or more) [^,]*, (?=\S+\s*$)/i, '');
+    if (/\buntil (?:end of turn|your next turn), whenever (?:(?:a|an|one or more) [^,]*|he|she|it|this creature)\s*$/i.test(b)) continue;   // (T326: a pronoun head, "whenever he deals combat damage": Human Torch)   // (the head's own "deals combat damage": no effect)
+    b = b.replace(/^(?:[^,—]*— )?\s*until (?:end of turn|your next turn), whenever (?:(?:a|an|one or more) [^,]*|(?:he|she|it|this creature) [^,]*), (?=\S+\s*$)/i, '');
     const end = after.search(/[.;•\n]/);
     const rest = end < 0 ? '' : t.slice(m.index + end + 1, m.index + end + 160), nx = /^\s*([^.;•\n]*)/.exec(rest);
     out.push({ subj: lc(b), words: lc(end < 0 ? after : after.slice(0, end)), at: m.index, next: lc(nx ? nx[1] : '') });
@@ -500,6 +500,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     // ability counted; else what the part before it did (Valakut Exploration: "put them into their owner's graveyard, then …")
     // (T322: right after a remove_counter step, "that much" is the number of counters it removed: Ashling the Pilgrim)
     rd.amount = 'that_much'; rd.muchFrom = e._first ? 'evt' : e._afterRm ? 'removed' : 'last';
+    // T326: a delayed trigger's own "that much" ("until end of turn, whenever he deals combat damage to an opponent, he deals that
+    // much damage to …": Human Torch): the event's damage, not what its maker carried
+    if (rd.muchFrom === 'last' && /\buntil (?:end of turn|your next turn), whenever (?:he|she|it|this creature) deals (?:combat )?damage to [^,]+, (?:he|she|it|this creature) deals that much damage\b/.test(lc(a && a.text))) rd.muchFrom = 'evt';
   } else if (/^equal to the sacrificed (?:creature|artifact|permanent)'s (power|toughness)$/.test(nf)) { rd.amount = 'sac'; rd.stat = RegExp.$1; }
   else if (/^(?:equal to )?(?:that creature|that permanent|the creature|that land creature)'s (power|toughness)$/.test(nf)) {
     // "…deals damage equal to that creature's power" (Terror of the Peaks): the creature the event is about; after a target
