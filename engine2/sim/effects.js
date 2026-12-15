@@ -6558,11 +6558,7 @@ const OPS = {
       // a choice made as it resolves (608.2d) whose option named a target: the target was chosen as it was put on the
       // stack; the option is chosen now, aimed at that same target
       const was = picks[0];
-      // T323: "tap or untap target …" (Elder Druid): the AI picks by the target's state (pilot.chooseTapOrUntap), not blind
-      // (it untapped an untapped creature); the person is asked as before
-      const tu = !g.isHuman && g.pilot.chooseTapOrUntap && e.modes.options.length === 2 && e.modes.options.map(o => [].concat(o).map(x => x && x.op).join()).join('|');
-      const tgt = tu ? ([].concat(e.modes.options[was]).map(x => ctx.picked && ctx.picked.get(x)).find(v => v && v.length) || [])[0] : null;
-      const now = tgt && (tu === 'tap|untap' || tu === 'untap|tap') && tgt.def ? (tu.split('|').indexOf(g.pilot.chooseTapOrUntap(g, tgt, ctx)) >= 0 ? tu.split('|').indexOf(g.pilot.chooseTapOrUntap(g, tgt, ctx)) : was) : (pickModes(g, e, ctx) || [])[0];
+      const now = (pickModes(g, e, ctx) || [])[0];
       if (now != null && now !== was) {
         const from = e.modes.options[was].find(x => ctx.picked && ctx.picked.has(x)), to = e.modes.options[now].find(x => x && x.target && x.target.n_targets);
         if (from && to) { ctx.picked.set(to, ctx.picked.get(from)); ctx.announced.add(to); }

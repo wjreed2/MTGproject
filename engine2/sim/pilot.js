@@ -2197,6 +2197,12 @@ function makePilot(options) {
       // Spree: the modes were chosen, and paid for, as the spell was cast.
       if ((rd.cost === 'spree' || rd.cost === 'tiered') && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks;
       const legal = M.legal || (M.options || []).map((_, i) => i);
+      // T323: "tap or untap target …" chosen as it resolves (Elder Druid): by the target's state (chooseTapOrUntap), never
+      // untapping an untapped permanent
+      { const ops = (M.options || []).map(o => [].concat(o).map(x => x && x.op).join());
+        if (ops.length === 2 && ops.includes('tap') && ops.includes('untap') && ctx && ctx.picked) {
+          const tgt = (M.options || []).flatMap(o => [].concat(o)).map(x => ctx.picked.get(x)).find(v => v && v.length);
+          if (tgt && tgt[0] && tgt[0].def) { const i = ops.indexOf(this.chooseTapOrUntap(g, tgt[0], ctx)); if (i >= 0 && legal.includes(i)) return [i]; } } }
       // Transmutation Font: its tutor needs tokens with different names: make one it does not have yet.
       if (rd.diffNames && rd.form === 'choice') {
         const have = new Set(g.bf.filter(o => o.isToken).map(o => o.def.name.toLowerCase()));

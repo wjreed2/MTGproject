@@ -5933,8 +5933,14 @@ class Game {
       if (r && obj.def && !obj.def.isPermanent && !obj.def.isLand && !this.modesStartable(obj.def.statics.flatMap(x => (x.a && x.a.effects) || []), obj, obj.def.text, true)) return null;
       // An instant or sorcery with a target it must choose can be cast only while a legal one is there (601.2c: "destroy
       // target tapped creature" with nothing tapped is not cast). Overload has no targets (702.96b).
-      if (r && obj.def && !obj.def.isPermanent && !obj.def.isLand && r.mode !== 'overload' && mode !== 'overload' && !obj.isCopy
-        && !this.targetsAvailable(obj.def.statics.flatMap(x => (x.a && x.a.effects) || []), obj)) return null;
+      // Narrowed to the plain shape: a top-level targeted effect whose target is one permanent on the battlefield, its words
+      // naming no X, spell, ability, player, graveyard or "or" (those have their own checks or are chosen with X/modes).
+      if (r && obj.def && !obj.def.isPermanent && !obj.def.isLand && r.mode !== 'overload' && mode !== 'overload' && !obj.isCopy && !obj.def.fuseDef && !obj.def.backDef) {
+        const plain = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op !== 'modal' && e.op !== 'branch' && !e.condition && e.target && e.target.n_targets && !e.target.up_to && e.target.object
+          && !e.target.object.zone && !e.target.object.all && /^(?:any|opp|you)?$/.test(String(e.target.who || '')) && (e.target.object.types || []).length && e.target.object.types.every(t => /^(?:creature|artifact|enchantment|land|planeswalker|permanent)$/.test(t))
+          && /\btarget\b/i.test(String(e.text || '')) && !/\bX\b|\bspells?\b|\babilit|\bplayer|\bopponent\b|\bgraveyard|\bor\b|\bany target\b/i.test(String(e.text || '') + ' ' + String(e.target.object.text || '')));
+        if (plain.length && !this.targetsAvailable(plain, obj)) return null;
+      }
       return r;
     } finally { this._inCastable = false; this._reserve = null; }
   }

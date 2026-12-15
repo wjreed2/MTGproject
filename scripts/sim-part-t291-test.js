@@ -135,13 +135,18 @@ row('Gangrenous Goliath with two Clerics', () => {
   check('two Clerics cannot pay', !H.G('me').graveyardActivatable(gg, gg.def.gyAbilities[0]));
 });
 
-console.log('Livio: "Its controller may exile it with an aegis counter on it": the target\'s controller chooses, the exile op would force it (T288 reads the counter, not the choice): a gap');
+console.log('Livio: "Its controller may exile it with an aegis counter on it": the target\'s controller chooses, the exile op would force it (T323: rd.ctlMay)');
 row('Livio', () => {
   const H = mk({ me: ['Livio, Oathsworn Sentinel', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
   const RE = require('../engine2/sim/read/exile');
   const d = H.def('Livio, Oathsworn Sentinel'), a = d.abilities.find(x => (x.effects || []).some(e => e.op === 'exile')), e = a.effects.find(x => x.op === 'exile');
   const rd = RE.read(e, a, d);
-  check('unread, with the words', rd && /^exiled with a counter: /.test(rd.unread || ''), rd && rd.unread);
+  // (T323: read now: rd.ctlMay, the target's controller chooses; played in scripts/sim-part-t323-test.js)
+  check('read as the controller\'s choice (rd.ctlMay), with the aegis counter', rd && !rd.unread && rd.ctlMay === true && rd.withCtr === 'aegis', rd);
+  H.put('me:Livio, Oathsworn Sentinel'); H.put('me:Hill Giant');
+  H.activate('me:Livio, Oathsworn Sentinel', 0, { pool: ['W', 'W'], aim: 'me:Hill Giant' });
+  const hg = H.G('me').you.exile.find(o => o.def.name === 'Hill Giant');
+  check('its own creature: exiled with an aegis counter, no gap', !!hg && (hg.counters || {}).aegis === 1 && H.skips().length === 0, [H.z('me', 'exile'), H.skips()]);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
