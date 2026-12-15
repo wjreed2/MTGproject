@@ -680,6 +680,15 @@ function formOf(a, e, def) {
       return null;
     } }
   if (kw === 'flashback' && obj && obj.zone === 'graveyard' && /equal to its mana cost/i.test(text + ' ' + (e.keyword_param || '') + ' ' + at)) return { form: 'flashback', targeted: /\btarget\b/i.test(text) };
+  // T326: "Target legendary creature card in your graveyard gains escape until end of turn. The escape cost is equal to its mana
+  // cost plus exile three other cards from your graveyard." (Confession Dial, Desdemona): the card chosen gets escape this turn
+  // (obj.escGrant, Game#escapeGrant); "that's an artifact or that has mana value N or less" (Desdemona) read here (orArtMv). The
+  // cost sentence the data files apart is this grant's ('cost_part')
+  { const EN = { one: 1, two: 2, three: 3, four: 4, five: 5 }, cm = /\bthe escape cost is equal to its mana cost plus exile (one|two|three|four|five) other cards? from your graveyard\b/i.exec(at);
+    if (kw === 'escape' && cm && obj && obj.zone === 'graveyard' && /\btarget [a-z ]*cards? in your graveyard\b[^.]*\bgains escape until end of turn\b/i.test(text)) {
+      const ot = lc(obj.text || '').trim(), q = /^that'?s an artifact or that has mana value (\d+) or less$/.exec(ot);
+      if (!ot || q || /^(?:legendary )?(?:creature )?cards?$/.test(ot)) return { form: 'escape_target', targeted: true, n: EN[lc(cm[1])], orArtMv: q ? +q[1] : null, legendary: /^legendary\b/.test(ot) }; }
+    if (kw === 'escape' && cm && !obj && /^the escape cost is equal to its mana cost plus exile (?:one|two|three|four|five) other cards? from your graveyard\.?$/i.test(text.trim()) && /\bgains escape until end of turn\b/i.test(at)) return { form: 'cost_part' }; }
   // T326: "target instant or sorcery card in your graveyard gains flashback {2}{R}{G} until end of turn" (The Fugitive Doctor):
   // its flashback cost is the one written (obj.fbGrantCost, Game#spellCost)
   { const fm = kw === 'flashback' && obj && obj.zone === 'graveyard' && /\btarget [a-z ]*cards? in your graveyard gains flashback ((?:\{[0-9wubrgc]\})+) until end of turn\b/i.exec(text + ' ' + at);

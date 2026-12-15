@@ -428,5 +428,31 @@ for (const ai of [true, false]) row(`Divination gains flashback {2}{R}{G} (not i
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Confession Dial / Desdemona: target creature card in your graveyard gains escape until end of turn (its mana cost plus exile N other cards)');
+for (const ai of [true, false]) row(`Confession Dial: a legendary creature card escapes, exiling three others, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Confession Dial', 'Kianne, Corrupted Memory', 'Gray Ogre', 'Hill Giant', 'Divination', 'Think Twice'], op: [], op2: [] }, { ai, cards });
+  const dial = H.put('me:Confession Dial'), g = H.G('me');
+  const ki = H.put('me:Kianne, Corrupted Memory', 'graveyard'); for (const n of ['Gray Ogre', 'Hill Giant', 'Divination', 'Think Twice']) H.put('me:' + n, 'graveyard');
+  if (!ai) H.ans.targets = 'Kianne, Corrupted Memory';
+  H.activate('me:Confession Dial', 0, { keepTurn: true });
+  check('Kianne has escape this turn', !!g.escapeGrant(ki), [ki.escGrant, H.log(/escape|Dial/i, 5)]);
+  check('Gray Ogre (not legendary) has none', !g.escapeGrant(H.find('me:Gray Ogre', ['graveyard'])));
+  if (!ai) H.ans.cards = ['Gray Ogre', 'Hill Giant', 'Divination'];
+  const r = H.cast('me:Kianne, Corrupted Memory', { from: 'graveyard', mode: 'escape', keepTurn: true });
+  check('Kianne cast by escape onto the battlefield', !!r && H.bf('me').some(n => /^Kianne/.test(n)), [H.bf('me'), H.log(/Kianne|escape/i, 6)]);
+  check('three other cards exiled from the graveyard', g.you.exile.length === 3 && g.you.graveyard.length === 1, [H.z('me', 'exile'), H.z('me', 'graveyard')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Desdemona: attacks; an artifact creature card or one with mana value 3 or less gains escape", () => {
+  const H = mk({ me: ["Desdemona, Freedom's Edge", 'Gray Ogre', 'Hill Giant', 'Divination', 'Think Twice'], op: [], op2: [] }, { ai: true, cards });
+  H.put("me:Desdemona, Freedom's Edge"); const g = H.G('me');
+  const og = H.put('me:Gray Ogre', 'graveyard'), hg = H.put('me:Hill Giant', 'graveyard'); H.put('me:Divination', 'graveyard'); H.put('me:Think Twice', 'graveyard');
+  H.turn('me', { attack: [["me:Desdemona, Freedom's Edge", 'op']], main2: () => {
+    check('Gray Ogre (mana value 3) has escape; Hill Giant (4) has none', !!g.escapeGrant(og) && !g.escapeGrant(hg), [og.escGrant, hg.escGrant, H.log(/escape|Desdemona/i, 5)]);
+    check('the escape cost exiles two other cards', (g.escapeGrant(og) || {}).n === 2);
+  } });
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

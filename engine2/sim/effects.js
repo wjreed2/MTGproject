@@ -915,7 +915,7 @@ function announce(g, list, ctx) {
         { const dk = e.op === 'draw' && e.rd ? (e.rd.diff && e.rd.diff.tgt ? e.rd.diff : e.rd.chooserPick || null) : null;
           if (dk && !(ctx.tpPick && ctx.tpPick.has(dk))) { if (!dk.target) Object.defineProperty(dk, 'target', { value: { who: 'target_' + dk.tgt }, enumerable: false }); chosenPlayer(g, dk, ctx, () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; }); } }
         if (e.rdEb) { ctx.announced.add(e); earthbendTarget(g, e, ctx); continue; }   // K4: earthbend's target land, chosen now (701.66a)
-        const fbGrant = e.op === 'grant_ability' && (r => r.form === 'flashback' && isTargeted(e) || r.form === 'draw_watch' || (r.form === 'emblem' && !!e.target && e.target.who === 'target_player') || ((r.form === 'trigger' || r.form === 'activated') && r.targeted))(GA.of(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def));   // P24: a granted ability's own target is chosen now     // Snapcaster Mage   // Tamiyo's +1
+        const fbGrant = e.op === 'grant_ability' && (r => r.form === 'flashback' && isTargeted(e) || r.form === 'escape_target' || r.form === 'draw_watch' || (r.form === 'emblem' && !!e.target && e.target.who === 'target_player') || ((r.form === 'trigger' || r.form === 'activated') && r.targeted))(GA.of(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def));   // P24: a granted ability's own target is chosen now     // Snapcaster Mage   // Tamiyo's +1
         // "That creature gains haste" after a clause that returned it (Goryo's Vengeance): no target of its own (it reads ctx.last / ctx.aimed on resolution)
         if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || (e.op === 'transform_flip' && isTargeted(e) && RD_TF.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || e.text || '' }, ctx.src && (ctx.src.frontDef || ctx.src.def)).form === 'ct') || fbGrant || drawAnnounces(e) || (e.op === 'reveal' && e.rd && e.rd.form === 'duel') || (e.op === 'play_from_zone' && (r => r.form === 'gy_choose_cast' || (r.form === 'gy_target' && !r.chooseOnly) || (r.form === 'cast_now' && r.targeted && (r.pool === 'gy' || r.pool === 'opp_gy')))(RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)))) && !isThose(e) && !isBolster(e) && !((isAnaphor(e) || !String(e.text || '').trim()) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {   // (T242: a sub-effect the data gives no text of its own: Marcus's "put a +1/+1 counter on it")
           ctx.announced.add(e);
@@ -5518,6 +5518,16 @@ const OPS = {
     switch (rd.form) {
       case 'in_shape': return ctx.announcing ? false : !!(ctx.shapeDid && ctx.shapeDid.size);   // T190: part of a change_type shape (layers.js)
       case 'by': return false;                                        // a copy's own words (Choreographed Sparks: copyStackSpell)
+      case 'cost_part': return false;                                 // T326: the escape cost sentence of the grant before it (Desdemona)
+      case 'escape_target': {   // T326: "target … card in your graveyard gains escape until end of turn" (Confession Dial, Desdemona)
+        const fit = o => o.def.isCreature && (!rd.legendary || !!o.def.isLegendary) && (rd.orArtMv == null || o.def.types.has('artifact') || (o.def.mv || 0) <= rd.orArtMv) && !(o.def.alternative || []).some(a => a.name === 'escape');
+        const cands = g.you.graveyard.filter(o => o !== ctx.src && fit(o));
+        const [o] = chosen(g, e, ctx, () => { if (!cands.length) return []; const x = g.pilot.chooseFlashbackGrant ? g.pilot.chooseFlashbackGrant(g, cands, ctx.src, 'escape') : cands[0]; return x && cands.includes(x) ? [x] : []; });
+        if (ctx.announcing || !o || o.zone !== 'graveyard') return false;
+        o.escGrant = { until: g.table ? g.table.turnId() : g.turnKey, mana: null, n: rd.n };
+        g.note(`    ${o.def.name} gains escape until end of turn (its mana cost and exile ${rd.n} other cards)`);
+        return true;
+      }
       case 'no_sac': {   // T326 (Stilt-Man): "It gains 'This permanent can't be sacrificed' until the end of your next turn"
         if (ctx.announcing) return false;
         const list = ((ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || {}).effects || [], i = list.findIndex(x => x === e || (x && x.op === e.op && x.text === e.text));
