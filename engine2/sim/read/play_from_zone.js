@@ -928,6 +928,12 @@ function read(e, a, def, nested) {
     rd.free = true; if (/\. you may play\b/.test(at)) rd.verb = 'play';
     const ce = /^choose an exiled card an opponent owns with an? ([a-z]+) counter on it$/.exec(own);
     if (ce) rd.chooseExiled = { owner: 'opp', counter: ce[1] }; else { rd.form = 'unread'; rd.unread = 'choose which exiled card: ' + own; } }
+  // "You may play that card … for as long as Intet remains on the battlefield" (Intet, the Dreamer): the permission ends when this
+  // permanent leaves (rd.whileSrc: effects.js grant o.playWhile, Game#exilePlayable); the data's condition is those words
+  if (rd.form === 'permit' && rd.dur === 'exiled' && def) { const nm = lc(String(def.name || '').split(' // ')[0]).trim(), sh = nm.split(',')[0].trim();
+    const self = '(?:this [a-z]+|~' + [nm, sh].filter(x => x.length >= 3).map(x => '|' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('') + ')';
+    const RX = new RegExp('for as long as (?:you control ' + self + '|' + self + ' remains on the battlefield)$');
+    if (RX.test(own)) { rd.whileSrc = true; if (e.condition && RX.test(lc(e.condition.text).trim().replace(/\.$/, ''))) rd.condRead = true; } }
   // a permanent's static ability never resolves: only a standing permission (rd.st) or another part's reading does anything
   if (isStatic && def && def.isPermanent && !['static', 'by', 'none'].includes(rd.form)) { rd.unread = 'standing permission: ' + (own || at).slice(0, 140); rd.form = 'unread'; }
   return rd;

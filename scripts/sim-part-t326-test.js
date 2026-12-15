@@ -523,5 +523,22 @@ for (const ai of [true, false]) row(`both halves; the opponent's creature comes 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Intet, the Dreamer: combat damage to a player, you may pay {2}{U}: exile the top card face down; play it free for as long as Intet remains on the battlefield");
+for (const ai of [true, false]) row(`the exiled card is playable while Intet stays, not after it leaves, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Intet, the Dreamer', 'Gray Ogre', 'Island', 'Island', 'Island', 'Forest'], op: [], op2: [] }, { ai, cards });
+  const it = H.put('me:Intet, the Dreamer'), g = H.G('me');
+  for (let i = 0; i < 3; i++) H.put('me:Island');
+  const og = H.find('me:Gray Ogre'); if (og.zone !== 'library') g.move(og, 'library');
+  g.you.library.splice(g.you.library.indexOf(og), 1); g.you.library.unshift(og);
+  const fo = H.find('me:Forest'); if (fo.zone !== 'library') g.move(fo, 'library'); g.you.library.splice(g.you.library.indexOf(fo), 1); g.you.library.unshift(fo);   // (drawn in the draw step)
+  if (!ai) { H.ans.may = true; H.ans.may_pay = true; }
+  let during = null;
+  H.turn('me', { attack: [['me:Intet, the Dreamer', 'op']], main2: () => { during = og.zone === 'exile' && g.exilePlayable(og); } });
+  check('Gray Ogre exiled face down and playable while Intet stays', during === true, [og.zone, og.exiledFaceDown, og.playableUntil, H.log(/Intet|exile|pay/i, 8), H.asked]);
+  g.move(it, 'graveyard'); H.settle();
+  check('not playable after Intet leaves', og.zone === 'exile' && !g.exilePlayable(og), [og.zone, og.playWhile && og.playWhile.src.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
