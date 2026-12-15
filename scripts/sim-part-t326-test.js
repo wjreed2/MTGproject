@@ -3961,5 +3961,24 @@ for (const ill of [true, false]) row(ill ? 'after it, Travel Through Caradhras: 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Calix, Destiny's Hand: −3: exile target creature or enchantment you don't control until target enchantment you control leaves the battlefield");
+row("op's Hill Giant is exiled, held by the caster's Glorious Anthem; it returns when the Anthem leaves", () => {
+  const H = mk({ me: ["Calix, Destiny's Hand", 'Glorious Anthem'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), an = H.put('me:Glorious Anthem'); H.put("me:Calix, Destiny's Hand"); const hg = H.put('op:Hill Giant');
+  const r = H.activate("me:Calix, Destiny's Hand", 1, { loyalty: true });
+  check('activated', r === true, r);
+  check('the Giant is in exile', hg.zone === 'exile', hg.zone);
+  check('the Anthem holds it', !!an.exileUntil && an.exileUntil.some(x => x.o === hg));
+  g.move(an, 'graveyard'); H.settle();
+  check('the Anthem left: the Giant is back on op\'s battlefield', op.bf.some(o => o.def.name === 'Hill Giant'), op.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no enchantment of the caster\'s (no second target): the Giant is not exiled', () => {
+  const H = mk({ me: ["Calix, Destiny's Hand"], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); H.put("me:Calix, Destiny's Hand"); const hg = H.put('op:Hill Giant');
+  const r = H.activate("me:Calix, Destiny's Hand", 1, { loyalty: true });
+  check('the Giant stays', hg.zone === 'battlefield' && op.bf.includes(hg), hg.zone);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

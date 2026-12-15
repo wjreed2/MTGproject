@@ -3007,6 +3007,19 @@ const OPS = {
       if (others.length) g.note(`    every other ${nm} is exiled too: ${others.length}`);
       return did || others.length > 0;
     }
+    // T326 (read/exile.js 'target_leaves', Calix, Destiny's Hand): a second target, a <holder> you control, holds the exiled
+    // card: back when it leaves (Game#move's exileUntil). It is chosen as the ability is put on the stack (no holder: no
+    // activation); gone or no longer legal by resolution, nothing is exiled (610.3c)
+    let holder = null;
+    if (rd.until === 'target_leaves') {
+      const hk = e._holderKey || Object.defineProperty(e, '_holderKey', { value: { op: 'exile_holder', target: { who: 'you', object: { types: [rd.holder], controller: 'you' }, n_targets: 1 } }, enumerable: false })._holderKey;
+      const fits = o => o.zone === 'battlefield' && !o.phasedOut && !g.isForeign(o) && F.matches(g, hk.target.object, o, ctx.src) && legalTarget(g, o, ctx);
+      const pickH = () => { const c = g.bf.filter(fits); if (!c.length) return []; const ai = c.slice().sort((a, b) => (g.isCreature(a) ? 1 : 0) - (g.isCreature(b) ? 1 : 0) || (b.def.mv || 0) - (a.def.mv || 0));
+        return [].concat((g.isHuman && g.pilot.chooseOwnTargets ? g.pilot.chooseOwnTargets(g, c, 1, { op: 'exile_holder', src: ctx.src }) : null) || ai).filter(o => c.includes(o)).slice(0, 1); };
+      if (ctx.announcing) { if (!g.bf.some(fits)) return false; const ok = exileBy(g, e, ctx, rd); return chosen(g, hk, ctx, pickH).length > 0 && ok; }
+      holder = ((ctx.picked && ctx.announced && ctx.picked.get(hk)) || pickH())[0] || null;
+      if (!holder || !fits(holder)) { g.note(`    no ${rd.holder} to hold it: nothing is exiled`); return false; }
+    }
     if (!rd.until || ctx.announcing) return exileBy(g, e, ctx, rd);
     // "… until this <permanent> leaves the battlefield" (610.3): back under its owner's control (a card from a hand, to that
     // hand) when the source leaves; at once if it has already left.
@@ -3014,7 +3027,7 @@ const OPS = {
     const did = exileBy(g, e, ctx, rd);
     const taken = [];
     games.forEach((h, i) => { for (const o of h.you.exile) if (!before[i].has(o) && o !== ctx.src) taken.push({ o, h, to: rd.form === 'hand' ? 'hand' : null }); });
-    const src = ctx.src;
+    const src = holder || ctx.src;
     if (rd.until === 'monarch_opp') { if (taken.length && g.table) (g.table.monarchReturns = g.table.monarchReturns || []).push({ by: g, taken, src: src && src.def.name }); return did; }
     if (taken.length && src && src.zone === 'battlefield') src.exileUntil = (src.exileUntil || []).concat(taken);
     else for (const { o, h, to } of taken) h.move(o, to || (o.def.isPermanent ? 'battlefield' : 'hand'));

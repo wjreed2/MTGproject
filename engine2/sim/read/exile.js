@@ -151,6 +151,10 @@ function classify(e, rd, w, at, def, a) {
   // T123 (724): "exile target creature an opponent controls until an opponent becomes the monarch" (Palace Jailer): back when
   // any opponent of the exiling player becomes the monarch (Game#becomeMonarch, table.monarchReturns)
   if (!rd.until && [wn, cn].some(x => /\buntil an opponent becomes the monarch$/.test(x))) { rd.until = 'monarch_opp'; if (/^until an opponent becomes the monarch$/.test(cn)) rd.condRead = true; }
+  // T326: "exile target creature or enchantment you don't control until target enchantment you control leaves the battlefield"
+  // (Calix, Destiny's Hand): a second target that holds the exiled card (610.3): `holder` its kind (one card type, you control)
+  { const hm = [wn, cn].map(x => /\buntil target (artifact|creature|enchantment|land|planeswalker|permanent) you control leaves the battlefield$/.exec(x)).find(Boolean);
+    if (!rd.until && hm) { rd.until = 'target_leaves'; rd.holder = hm[1]; if (/^until target [a-z]+ you control leaves the battlefield$/.test(cn)) rd.condRead = true; } }
   rd.marks = !!facts.marks;
   rd.link = facts.link || null;
   rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b(?! and control)/.test(w);   // (T181: 'you own and control' is the filter's, filter.js)
