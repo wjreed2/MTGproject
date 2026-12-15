@@ -5536,7 +5536,16 @@ const OPS = {
     ctx.last = []; let did = false, searchers = 0;
     for (const lib of libs) {
       const who = rd.searcher === 'you' ? g : lib;
-      if (T && T.locked(who, 'no_search')) { g.note(`    ${who.name} can't search (${T.locked(who, 'no_search')[0].o.def.name})`); continue; }
+      // T326 (Leonin Arbiter, payIgnore): a lock that player may pay to ignore until end of turn (116.2c), paid as the search
+      // begins (a simplification of "any time they have priority"; the AI pays when it can, the person is asked)
+      { const lk = T && (T.locked(who, 'no_search') || []).filter(x => !(x.l.payIgnore && (who.searchIgnore || {})[x.o.id] === T.turnId()));
+        for (const x of lk || []) if (x.l.payIgnore && !ctx.announcing) {
+          const c = parseCost('{' + x.l.payIgnore + '}'), pl = who.planPay(c);
+          if (pl && (!who.pilot.chooseMayPay || who.pilot.chooseMayPay(who, Object.assign({}, ctx, { src: x.o }), { mana: '{' + x.l.payIgnore + '}', life: 0 }))) {
+            who.pay(who.livePlan ? who.livePlan(c, pl) : pl); (who.searchIgnore = who.searchIgnore || {})[x.o.id] = T.turnId(); g.note(`    ${who.name} pays {${x.l.payIgnore}} to ignore ${x.o.def.name} this turn`);
+          } }
+        const still = lk && lk.filter(x => !(x.l.payIgnore && (who.searchIgnore || {})[x.o.id] === T.turnId()));
+        if (still && still.length) { g.note(`    ${who.name} can't search (${still[0].o.def.name})`); continue; } }
       const env = { mv: null, selfName: ctx.src ? (ctx.src.frontDef || ctx.src.def).name : '', notNames: null, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) };
       if (rd.find && rd.find.mv) {
         const m = rd.find.mv;

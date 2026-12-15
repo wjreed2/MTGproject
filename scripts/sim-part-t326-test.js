@@ -2707,5 +2707,26 @@ row("Angelic Arbiter: its controller is not bound: I cast a spell and still atta
   check('Gray Ogre hit op', H.G('op').you.life === l - 2, [H.G('op').you.life, H.log(/attack/i, 2)]);
 });
 
+console.log("Leonin Arbiter: players can't search libraries. Any player may pay {2} for that player to ignore this effect until end of turn");
+for (const [ai, pool, pay] of [[true, ['G', 'C'], null], [true, ['G', 'C', 'C', 'C'], null], [false, ['G', 'C', 'C', 'C'], true], [false, ['G', 'C', 'C', 'C'], false]]) row(`op's Arbiter, I cast Rampant Growth with ${pool.length} mana${ai ? '' : pay ? ', I pay' : ', I decline'}: ${pool.length < 4 || pay === false ? 'no search' : 'pays {2}, searches; a second Rampant Growth that turn needs no {2}'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Rampant Growth', 'Rampant Growth'], op: ['Leonin Arbiter'], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('op:Leonin Arbiter'); H.settle();
+  if (!ai) H.ans.may_pay = pay;
+  const lands = () => g.bf.filter(o => o.def.isLand).length;
+  H.cast('me:Rampant Growth', { pool, keepTurn: true });
+  const paid = pool.length === 4 && pay !== false;
+  check(paid ? 'a land found' : 'no land, the reason logged', paid ? lands() === 1 : lands() === 0 && H.log(/can't search \(Leonin Arbiter\)/, 1).length === 1, [lands(), H.log(/search|pays/i, 3)]);
+  if (!ai) check('the person was asked', H.asked.some(a => /may_pay: Leonin Arbiter/.test(a)), H.asked);
+  if (paid) { H.cast('me:Rampant Growth', { pool: ['G', 'C'], keepTurn: true }); check('the second search, with only its own mana', lands() === 2, [lands(), H.log(/search|pays/i, 3)]); }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Leonin Arbiter: paid this turn, the next turn the lock is back", () => {
+  const H = mk({ me: ['Rampant Growth', 'Rampant Growth'], op: ['Leonin Arbiter'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Leonin Arbiter'); H.settle();
+  H.turn('me', { main1: () => H.cast('me:Rampant Growth', { pool: ['G', 'C', 'C', 'C'], keepTurn: true }) });
+  H.turn('me', { main1: () => H.cast('me:Rampant Growth', { pool: ['G', 'C'], keepTurn: true }) });
+  check("turn two, {2} not paid: can't search", H.log(/can't search \(Leonin Arbiter\)/, 1).length === 1, H.log(/search|pays/i, 4));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
