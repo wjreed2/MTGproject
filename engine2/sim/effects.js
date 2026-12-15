@@ -4333,6 +4333,15 @@ const OPS = {
       for (const o of cs) g.plot(o, ctx.src && ctx.src.def.name);
       return cs.length > 0;
     }
+    if (rd.form === 'js_target') {   // T326: "target … card in your graveyard gains jump-start until end of turn" (Filigree Racer)
+      const f = Object.assign({}, (e.target && e.target.object) || {}, { zone: null, controller: null, all: false });
+      const cands = g.you.graveyard.filter(o => o !== ctx.src && !g.gyKw(o, 'jump-start') && F.matches(g, f, o, ctx.src));
+      const [o] = chosen(g, e, ctx, () => { if (!cands.length) return []; const x = g.pilot.chooseFlashbackGrant ? g.pilot.chooseFlashbackGrant(g, cands, ctx.src, 'jump-start') : cands[0]; return x && cands.includes(x) ? [x] : []; });
+      if (ctx.announcing || !o || o.zone !== 'graveyard') return false;
+      o.gyKwGrant = { kw: 'jump-start', key: g.table ? g.table.turnId() : g.turnKey };
+      g.note(`    ${o.def.name} gains jump-start until end of turn`);
+      return true;
+    }
     if (rd.form === 'fb_turn') {
       if (ctx.announcing) return false;
       // the cards there as it resolves (611.2c), each castable this turn as Snapcaster's target is (obj.fbGrant)

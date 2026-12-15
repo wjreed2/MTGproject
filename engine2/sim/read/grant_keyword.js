@@ -335,6 +335,9 @@ function read(e, a, def) {
     if (/\beach [a-z ]*cards? in your graveyard gains? flashback until end of turn\b/.test(la)) { rd.form = 'fb_turn'; return (e.rd = rd); }
     rd.unread = 'granted flashback: ' + la.slice(0, 120); return (e.rd = rd);
   }
+  // T326: "target instant or sorcery card in your graveyard gains jump-start until end of turn" (Filigree Racer; 702.133a):
+  // 'js_target', the card chosen castable from the graveyard this turn by jump-start (obj.gyKwGrant, Game#gyKw)
+  if (rd.kw === 'jump-start' && (kind !== 'static' || (def && !def.isPermanent)) && /\btarget [a-z ]*cards? in your graveyard gains jump-start until end of turn\b/.test(String(at || '').toLowerCase())) { rd.form = 'js_target'; return (e.rd = rd); }
   // "You may exile a nonland card from among them. If you do, it becomes plotted" (Make Your Own Luck): 'plotted', the card
   // just exiled (Game#plot). Lilah's "exile that spell instead of putting it into your graveyard as it resolves" and
   // Fblthp's "the top card of your library has plot" are not read.

@@ -1308,7 +1308,7 @@ class Game {
     }
     if (from === 'battlefield') obj.exileIfDies = null;
     if (from === 'battlefield') { obj.monstrous = false; obj.renowned = false; obj.bargained = false; obj.hidden = null; }   // …nor can it play what the old one hid (hideaway, 400.7)                         // a new object is not monstrous (701.37c)
-    if (from === 'graveyard') obj.fbGrant = null;
+    if (from === 'graveyard') { obj.fbGrant = null; obj.gyKwGrant = null; }
     if (wasCreature && to === 'exile' && this.table) this.table.noteExiled(this);
     // An earthbent land that dies or is exiled comes back tapped, a plain land again.
     const quake = from === 'battlefield' && obj.earthbent && !obj.isToken && (to === 'graveyard' || to === 'exile') ? (obj.earthbent === true ? this : obj.earthbent) : null;
@@ -2301,6 +2301,8 @@ class Game {
   gyKw(obj, kw) {
     if (!obj || obj.zone !== 'graveyard' || !this.you.graveyard.includes(obj)) return null;
     const own = RKW.kw(obj.def, kw); if (own) return own;
+    // T326: one an effect gave this card until end of turn ("… gains jump-start until end of turn", Filigree Racer)
+    if (obj.gyKwGrant && obj.gyKwGrant.kw === kw && obj.gyKwGrant.key === (this.table ? this.table.turnId() : this.turnKey)) return { granted: true };
     const d = obj.def;
     for (const k of this.rules().gyKws || []) {
       if (k.kw !== kw || (k.src && k.src.neutered)) continue;
@@ -6331,7 +6333,7 @@ class Game {
     let delve = 0, convoke = [];
     // retrace (702.81a, K6): from the graveyard only, a card with read retrace (read/keyword.js), discarding a land card as well
     if (mode === 'retrace' && (obj.zone !== 'graveyard' || !this.gyKw(obj, 'retrace') || !this.you.hand.some(o => o.def.isLand))) return null;
-    if (mode === 'jumpstart' && (!RKW.kw(d, 'jump-start') || !this.you.hand.some(o => o !== obj))) return null;   // jump-start (702.133a, read/keyword.js): discard a card as well
+    if (mode === 'jumpstart' && (obj.zone !== 'graveyard' || !this.gyKw(obj, 'jump-start') || !this.you.hand.some(o => o !== obj))) return null;   // (its own or granted: Game#gyKw)   // jump-start (702.133a, read/keyword.js): discard a card as well
     if (mode === 'mayhem' && !this.mayhemOk(obj)) return null;   // K6b: mayhem (702.191a)
     if (mode === 'gyextra' && !this.gyExtraOk(obj)) return null;   // T108: "cast this card from your graveyard by <costs> in addition …"
     // P51b: printed delve / improvise / convoke pay as the keyword says; a line read/keyword.js leaves unread is about what

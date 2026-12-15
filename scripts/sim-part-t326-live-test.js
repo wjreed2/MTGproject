@@ -98,5 +98,20 @@ for (const yes of [true, false]) {
   check('without Zinnia: no offspring question', !asks.some(p => p.what === 'offspring'), asks.map(p => p.what));
 }
 
+console.log("Jump-start (702.133a) for the person: offered from the graveyard, a card discarded, the spell exiled after (Chemister's Insight)");
+{
+  const asks = [], acts = [];
+  const { T } = scenario(deckOf(["Chemister's Insight", 'Gray Ogre'], 'Island'), [opp(), opp()],
+    { 0: { battlefield: ['Island', 'Island', 'Island', 'Island'], graveyard: ["Chemister's Insight"], hand: ['Gray Ogre'] }, 1: {}, 2: {} },
+    { turn: (ctx, A) => { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.done) return null; A.done = true;
+        acts.push(...(ctx.actions || ctx.legal || []).filter(a => a.card && a.card.name === "Chemister's Insight").map(a => a.label + '|' + a.mode));
+        return { type: 'cast', card: { name: "Chemister's Insight" }, mode: 'jumpstart' }; },
+      ask(p) { asks.push(p); if (p.what === 'discard') return { cards: ['Gray Ogre'] }; return null; } }, { maxTurns: 1 });
+  const g0 = T.games[0];
+  check('jump-start is offered as an action', acts.some(l => /jump-start/.test(l)), acts);
+  check('cast: Gray Ogre discarded, Insight exiled, two cards drawn', g0.you.graveyard.some(o => o.def.name === 'Gray Ogre') && g0.you.exile.some(o => o.def.name === "Chemister's Insight") && g0.you.hand.length >= 2,
+    { gy: g0.you.graveyard.map(o => o.def.name), ex: g0.you.exile.map(o => o.def.name), hand: g0.you.hand.length, asks: asks.map(p => p.what) });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

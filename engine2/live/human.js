@@ -1010,9 +1010,9 @@ function makeHumanPilot(D) {
       const upTo = !!(opts && opts.optional);
       return D.choose({ what: 'targets', purpose: 'exile', text: `${src ? src.def.name + ': w' : 'W'}hich card${n === 1 ? '' : 's'} in a graveyard to exile${upTo ? ' (up to ' + n + ')' : ''}?`, cands, min: upTo ? 0 : n, max: n, dflt, source: src });
     },
-    chooseFlashbackGrant(g, cands, src) {
-      const dflt = ai.chooseFlashbackGrant(g, cands, src);
-      return D.choose({ what: 'targets', purpose: 'flashback', text: `${src ? src.def.name + ': w' : 'W'}hich card in your graveyard gains flashback until end of turn?`, cands, min: 1, max: 1, dflt: [dflt], source: src })[0] || dflt;
+    chooseFlashbackGrant(g, cands, src, kw) {
+      const dflt = ai.chooseFlashbackGrant(g, cands, src), k = kw || 'flashback';
+      return D.choose({ what: 'targets', purpose: k, text: `${src ? src.def.name + ': w' : 'W'}hich card in your graveyard gains ${k} until end of turn?`, cands, min: 1, max: 1, dflt: [dflt], source: src })[0] || dflt;
     },
     /** Redirect Lightning, Deflecting Swat: which spell, and its new target. */
     /** As Redirect Lightning / Deflecting Swat is cast: which spell or ability it targets (the new target is asked as it resolves). */

@@ -278,5 +278,34 @@ row("Zinnia: a noncreature spell has no offspring", () => {
   check('Think Twice has no offspring cost', !H.G('me').optSpec(H.put('me:Think Twice', 'hand'), 'offspring'));
 });
 
+console.log('Filigree Racer: whenever it attacks, you may pay {E}{E}; when you do, target instant or sorcery card in your graveyard gains jump-start until end of turn');
+for (const ai of [true, false]) row(`Lightning Bolt gains jump-start and is cast from the graveyard, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Filigree Racer', 'Lightning Bolt', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const racer = H.put('me:Filigree Racer'); const bolt = H.put('me:Lightning Bolt', 'graveyard'); H.put('me:Mountain');
+  const g = H.G('me'); g.you.pcounters = Object.assign({}, g.you.pcounters, { energy: 4 });
+  if (!ai) { H.ans.may = true; H.ans.may_pay = true; H.ans.targets = 'Lightning Bolt'; }
+  check('before: Bolt has no jump-start', !g.gyKw(bolt, 'jump-start'));
+  let granted = null, cast = null;
+  H.turn('me', { main1: () => { racer.crewedKey = g.turnKey; }, attack: [['me:Filigree Racer', 'op']], main2: () => {
+    granted = !!g.gyKw(bolt, 'jump-start');
+    H.put('me:Hill Giant', 'hand');
+    if (!ai) H.ans.discard = 'Hill Giant';
+    cast = H.cast('me:Lightning Bolt', { from: 'graveyard', mode: 'jumpstart', keepTurn: true, pool: ['R'], aim: 'op' });
+  } });
+  check('two energy paid', (g.you.pcounters.energy || 0) === 2, [g.you.pcounters, H.log(/Racer|energy|jump/i, 8)]);
+  check('Bolt gained jump-start this turn', granted === true, H.log(/jump/i, 5));
+  check('cast by jump-start from the graveyard', !!cast, H.log(/Bolt|jump/i, 6));
+  check('a card discarded (Hill Giant) and Bolt exiled after', H.z('me', 'graveyard').includes('Hill Giant') && H.z('me', 'exile').includes('Lightning Bolt'), [H.z('me', 'graveyard'), H.z('me', 'exile')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Filigree Racer: the grant ends with the turn', () => {
+  const H = mk({ me: ['Filigree Racer', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const racer = H.put('me:Filigree Racer'); const bolt = H.put('me:Lightning Bolt', 'graveyard');
+  const g = H.G('me'); g.you.pcounters = Object.assign({}, g.you.pcounters, { energy: 4 });
+  H.turn('me', { main1: () => { racer.crewedKey = g.turnKey; }, attack: [['me:Filigree Racer', 'op']] });
+  H.turn('op', {});
+  check('next turn: no jump-start', !g.gyKw(bolt, 'jump-start'));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

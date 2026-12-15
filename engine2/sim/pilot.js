@@ -1057,7 +1057,7 @@ function makePilot(options) {
     for (const o of g.you.graveyard) {
       if (o.def.isLand) continue;
       const retrace = g.gyKw ? !!g.gyKw(o, 'retrace') : !!require('./read/keyword').kw(o.def, 'retrace');   // its own or granted (Game#gyKw)
-      const mode = retrace ? 'retrace' : require('./read/keyword').kw(o.def, 'jump-start') ? 'jumpstart' : g.mayhemOk && g.mayhemOk(o) ? 'mayhem' : null;   // K6b: mayhem
+      const mode = retrace ? 'retrace' : (g.gyKw ? g.gyKw(o, 'jump-start') : require('./read/keyword').kw(o.def, 'jump-start')) ? 'jumpstart' : g.mayhemOk && g.mayhemOk(o) ? 'mayhem' : null;   // K6b: mayhem
       if (!mode) continue;
       if (mode === 'retrace' && !g.you.hand.some(x => x.def.isLand && keepValue(g, x) <= 4)) continue;    // only a land the hand can spare
       if (mode === 'jumpstart' && !g.you.hand.some(x => keepValue(g, x) <= 3)) continue;
