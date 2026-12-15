@@ -4233,5 +4233,36 @@ row('only Gray Ogre (2) out: 2 damage; the Hill Giant lives', () => {
   check('lives', a.zone === 'battlefield', a.zone);
 });
 
+console.log("Graceful Reprieve / Saffi Eriksdotter: a delayed trigger on the effect's own target (dies this turn / is put into YOUR graveyard this turn) returns it");
+row("Graceful Reprieve on op's Hill Giant: it dies, it returns under op's control", () => {
+  const H = mk({ me: ['Graceful Reprieve'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'); H.cast('me:Graceful Reprieve', { aim: hg }); H.G('op').move(hg, 'graveyard'); H.settle();
+  check('back under op', hg.zone === 'battlefield' && H.bf('op').includes('Hill Giant') && !H.bf('me').includes('Hill Giant'), [hg.zone, H.bf('op'), H.bf('me')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Saffi on your Hill Giant: it dies, it returns; on op\'s: it goes to op\'s graveyard, nothing returns', () => {
+  for (const [side, back] of [['me', true], ['op', false]]) {
+    const H = mk({ me: ['Saffi Eriksdotter', 'Hill Giant'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    H.put('me:Saffi Eriksdotter'); const hg = H.put(side + ':Hill Giant');
+    H.activate('me:Saffi Eriksdotter', 0, { aim: hg }); H.G(side).move(hg, 'graveyard'); H.settle();
+    check(side + ': ' + (back ? 'returned' : 'stays in the graveyard'), back ? hg.zone === 'battlefield' && H.bf('me').includes('Hill Giant') : hg.zone === 'graveyard', [hg.zone, H.bf('me'), H.log(/Saffi|Giant/i, 6)]);
+    check(side + ': no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Melira, Sylvok Outcast: you can't get poison counters (its controller only; other counters still)");
+row("op's Bloated Contaminator (toxic 1, proliferate) hits you: no poison; hits op2: poisoned", () => {
+  for (const [tgt, want] of [['me', 0], ['op2', 2]]) {
+    const H = mk({ me: ['Melira, Sylvok Outcast'], op: ['Bloated Contaminator'], op2: [] }, { ai: true, cards });
+    H.put('me:Melira, Sylvok Outcast'); H.put('op:Bloated Contaminator').sick = false;
+    H.turn('op', { attack: [['op:Bloated Contaminator', tgt]] });
+    check(tgt + ': ' + want + ' poison', H.G(tgt).you.poison === want, [H.G(tgt).you.poison, H.log(/poison|Contaminator/i, 6)]);
+    check(tgt + ': no gaps', H.skips().length === 0, H.skips());
+  }
+  const H = mk({ me: ['Melira, Sylvok Outcast'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Melira, Sylvok Outcast'); const g = H.G('me');
+  check('given poison directly: none; energy: yes', g.givePlayerCounter('poison', 2) === 0 && !g.you.poison && g.givePlayerCounter('energy', 2) === 2, g.you.poison);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

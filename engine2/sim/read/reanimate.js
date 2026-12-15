@@ -421,7 +421,11 @@ function classify(e, rd, w, at, def, a) {
     else if (pm && e.target.n_targets && (f.types || []).length === 1 && pm[1].endsWith((f.types[0]) + ' card') && (!/up to one other/.test(pm[1]) || (e.target.up_to && f.other))) w = 'return ' + pm[1] + ' from your graveyard to the battlefield' + (pm[2] || ''); }
   // T300 (Adarkar Valkyrie): the data's condition "When target creature [other than this creature] dies this turn" with "return that
   // card to the battlefield" as the words: the same delayed trigger as RB.flow 27 on the effect's own target (effects.js announce and runList read rd.whenDies)
-  if (!rd.whenDies && e.condition && /^when target creature(?: other than (?:this creature|~))? dies this turn$/i.test(String(e.condition.text || '').trim()) && /^return (?:it|that card) to the battlefield\b/.test(w) && e.target && e.target.n_targets && e.target.object) { rd.whenDies = true; rd.condRead = true; }
+  // (T326: the words may keep the condition before them, Graceful Reprieve; "is put into your graveyard this turn" (Saffi
+  // Eriksdotter) is its death while you own it, rd.whenDiesOwn: effects.js checks the dead card's owner)
+  { const wc = e.condition && /^when target creature is put into your graveyard this turn$/i.test(String(e.condition.text || '').trim());
+    if (!rd.whenDies && wc && /^(?:when target creature is put into your graveyard this turn, )?return (?:it|that card) to the battlefield\b/.test(w) && e.target && e.target.n_targets && e.target.object) { rd.whenDies = true; rd.whenDiesOwn = true; rd.condRead = true; } }
+  if (!rd.whenDies && e.condition && /^when target creature(?: other than (?:this creature|~))? dies this turn$/i.test(String(e.condition.text || '').trim()) && /^(?:when target creature(?: other than (?:this creature|~))? dies this turn, )?return (?:it|that card) to the battlefield\b/.test(w) && e.target && e.target.n_targets && e.target.object) { rd.whenDies = true; rd.condRead = true; }
   // T326: "each player chooses a creature type and returns any number of cards of that type from their graveyard to their hand"
   // (Grave Sifter): each player, in turn order from you, their own type and their own cards (effects.js gyReturn 'each_type_hand')
   if (/^each player chooses a creature type and returns any number of cards of that type from their graveyard to their hand$/.test(w)) { Object.assign(rd, { form: 'each_type_hand', who: 'each_player', from: 'own', to: 'hand' }); return; }

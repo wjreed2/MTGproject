@@ -13787,6 +13787,7 @@ function runList0(g, list, ctx) {
       const src = ctx.src, carry = carryOf(ctx), text = String(e.text || ctx.abilityText || '').trim();
       const fn = dead => {
         if (g.eliminated || g.over || !src) return;
+        if (e.rd && e.rd.whenDiesOwn && (dead.zone !== 'graveyard' || g.ownerOf(dead) !== g)) return;   // T326 (Saffi Eriksdotter): "put into YOUR graveyard"
         g.queueDelayed(src, text, { effects: later, carry: Object.assign({}, carry, { last: [dead] }), evt: { obj: dead, opp: dead.home && dead.home !== g && g.opps ? g.opps.find(p => p.game === dead.home) : null } });
       };
       if (!that) fn(gone);                                       // it already died as this resolved (Searing Blood's 2 damage)

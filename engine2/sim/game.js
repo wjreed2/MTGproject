@@ -2192,11 +2192,11 @@ class Game {
    * to a player (Winding Constrictor's "if you would get", Vorinclex's "on a permanent or player"). by: the Game putting them.
    */
   /** T18: why this player can't get counters ("Players can't get counters": Solemnity, lock no_player_counters), or null. */
-  playerCounterBan() { const l = this.table && this.table.locked(this, 'no_player_counters'); return l ? `${l[0].o.def.name}: ${l[0].l.words}` : null; }
+  playerCounterBan(kind) { const l0 = this.table && this.table.locked(this, 'no_player_counters'), l = l0 && l0.filter(x => !x.l.ckind || x.l.ckind === kind); return l && l.length ? `${l[0].o.def.name}: ${l[0].l.words}` : null; }   // (T326 ckind: Melira's poison only)
   givePlayerCounter(kind, n, opts) {
     opts = opts || {};
     if (!(n > 0) || this.eliminated) return 0;
-    { const w = this.playerCounterBan(); if (w) { this.note(`    ${this.name} gets no ${kind} counter (${w})`); return 0; } }
+    { const w = this.playerCounterBan(kind); if (w) { this.note(`    ${this.name} gets no ${kind} counter (${w})`); return 0; } }
     n = this.applyCounterMods({ player: this }, kind, n, this.counterMods({ player: this }, kind, opts.by || this, opts));
     if (!(n > 0)) return 0;
     if (kind === 'poison') this.you.poison = (this.you.poison || 0) + n;
@@ -2625,7 +2625,7 @@ class Game {
     // The hit itself is said before what it causes (life lost, lifelink, the player going out): the live table's op order.
     if (info && info.combat && n > 0 && this.onCombatHit) this.onCombatHit(opp, n, info);
     let lost = n;
-    if (info && info.infect) { if (!(opp.game && opp.game.playerCounterBan())) { opp.poison += n; this.emit('player_counter', { player: opp.game, kind: 'poison', amount: n, by: this, controller: 'you' }); } }   // (T175: the infect source's controller puts them: All Will Be One)
+    if (info && info.infect) { if (!(opp.game && opp.game.playerCounterBan('poison'))) { opp.poison += n; this.emit('player_counter', { player: opp.game, kind: 'poison', amount: n, by: this, controller: 'you' }); } }   // (T175: the infect source's controller puts them: All Will Be One)
     else {
       lost = opp.game ? (info && info.damage && opp.game.dmgNoLoss() ? 0 : opp.game.lossFor(n)) : this.goldfishLoss(n);   // (T215: Archon of Coronation)
       if (lost > 0) { opp.life -= lost; this.oppLossTurn += lost; opp.lostTurn = (opp.lostKey === this.turnKey ? opp.lostTurn : 0) + lost; opp.lostKey = this.turnKey; }
@@ -4267,7 +4267,7 @@ class Game {
     hurt(this.you, this.dmgKey(), n);
     if (src) src.dealtKey = this.dmgKey();
     const kw = this.srcKw(src);
-    if (kw.has('infect') || this.damageAsInfect()) { if (this.playerCounterBan()) return n; this.you.poison = (this.you.poison || 0) + n; this.dirty(); this.note(`    ${this.name} gets ${n} poison counter${n > 1 ? 's' : ''}`); const sc = (src && src.home) || this; sc.emit('player_counter', { player: this, kind: 'poison', amount: n, by: sc, controller: 'you' }); }
+    if (kw.has('infect') || this.damageAsInfect()) { if (this.playerCounterBan('poison')) return n; this.you.poison = (this.you.poison || 0) + n; this.dirty(); this.note(`    ${this.name} gets ${n} poison counter${n > 1 ? 's' : ''}`); const sc = (src && src.home) || this; sc.emit('player_counter', { player: this, kind: 'poison', amount: n, by: sc, controller: 'you' }); }
     else if (!this.dmgNoLoss()) this.loseLife(n);   // (T215: Archon of Coronation)
     if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).linkGain(src, n, info && info.step);
     return n;
@@ -10296,7 +10296,7 @@ class Game {
             if (dc && opp.game) { this.note(`    ${o.def.name}: instead of ${n0} combat damage, ${n0} ${dc.kind} counters and ${opp.game.name} mills ${n0}`); this.addCounter(o, dc.kind, n0); if (dc.mill) opp.game.mill(n0); continue; } }
           const n = this.damageOpp(opp, n0, { combat: true, damage: true, src: o, commander: o.isCommander, step });
           if (!(n > 0)) continue;
-          if (toxic && !opp.dead && !(opp.game && opp.game.playerCounterBan())) { opp.poison += parseInt(toxic, 10) || 1; this.emit('player_counter', { player: opp.game, kind: 'poison', amount: parseInt(toxic, 10) || 1, by: this, controller: 'you' }); this.checkOpp(opp); }
+          if (toxic && !opp.dead && !(opp.game && opp.game.playerCounterBan('poison'))) { opp.poison += parseInt(toxic, 10) || 1; this.emit('player_counter', { player: opp.game, kind: 'poison', amount: parseInt(toxic, 10) || 1, by: this, controller: 'you' }); this.checkOpp(opp); }
           hits.push([o, n, opp]);
           // Freerunning (702.173a): a player was dealt combat damage this turn by an Assassin creature or a commander we control.
           if (F.hasSub(this, o, 'assassin') || o.isCommander || (o.stolen && o.stolen.card && o.stolen.card.isCommander)) this.freerunKey = this.turnKey;
@@ -10741,7 +10741,7 @@ const COMEBACK_REC = { a: { kind: 'triggered', trigger: { event: 'dies', control
 const BUSHIDO_REC = { a: { kind: 'triggered', trigger: { event: 'block', controller_scope: 'you' }, effects: [], text: 'Bushido' }, idx: 'bushido', keyword: true,
   run: (g, ctx) => { const o = ctx.src, n = ctx.evt.n; if (!o || o.zone !== 'battlefield' || (o.home || g) !== g) return; g.addMod(o, { p: n, t: n, until: 'eot' }); g.note(`    bushido ${n}: ${o.def.name} gets +${n}/+${n}`); } };
 const POISONOUS_REC = { a: { kind: 'triggered', trigger: { event: 'deal_combat_damage', controller_scope: 'you' }, effects: [], text: 'Poisonous' }, idx: 'poisonous', keyword: true,
-  run: (g, ctx) => { const p = ctx.evt.opp, n = ctx.evt.n; if (!p || p.dead || !(n > 0) || (p.game && p.game.playerCounterBan())) return; p.poison = (p.poison || 0) + n; g.note(`    poisonous ${n}: ${p.game ? p.game.name : 'the opponent'} gets ${n} poison counter${n > 1 ? 's' : ''}`); g.checkOpp(p); } };
+  run: (g, ctx) => { const p = ctx.evt.opp, n = ctx.evt.n; if (!p || p.dead || !(n > 0) || (p.game && p.game.playerCounterBan('poison'))) return; p.poison = (p.poison || 0) + n; g.note(`    poisonous ${n}: ${p.game ? p.game.name : 'the opponent'} gets ${n} poison counter${n > 1 ? 's' : ''}`); g.checkOpp(p); } };
 const RAMPAGE_REC = { a: { kind: 'triggered', trigger: { event: 'becomes_blocked', controller_scope: 'you' }, effects: [], text: 'Rampage' }, idx: 'rampage', keyword: true,
   run: (g, ctx) => {
     const o = ctx.src, n = ctx.evt.n; if (!o || o.zone !== 'battlefield' || (o.home || g) !== g) return;

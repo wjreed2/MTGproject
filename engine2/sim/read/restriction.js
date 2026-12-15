@@ -225,6 +225,8 @@ const LOCKS = [
   // T18 (122.1, 122.6): "Players can't get counters." (Solemnity: every player's): Game#givePlayerCounter and the direct poison
   // paths (infect, toxic, poisonous) ask Game#playerCounterBan.
   [/(?:^|\n|\. )players can'?t get counters\./i, m => ({ kind: 'no_player_counters', all: true, words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
+  // T326: "You can't get poison counters." (Melira, Sylvok Outcast): its controller only, poison only (Game#playerCounterBan(kind))
+  [/(?:^|\n|\. )you can'?t get poison counters\./i, m => ({ kind: 'no_player_counters', you: true, ckind: 'poison', words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
   // T32 (606.3): "Players can't activate planeswalkers' loyalty abilities." (The Immortal Sun: every player's, its controller's
   // too). Game#loyaltyOptions asks Table#cantActivateWhy; legal.js offers none.
   [/(?:^|\n|\. )players can'?t activate (?:planeswalkers'? )?loyalty abilities(?: of planeswalkers)?\./i, m => ({ kind: 'no_loyalty', all: true, words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
