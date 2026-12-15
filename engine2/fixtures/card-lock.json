@@ -25,9 +25,6 @@
   "edhrec-animpakal-gnomes": {
    "hash": "764df30a19c50fbe5250bae4d74c256b44c0bd88",
    "problems": {
-    "Anim Pakal, Thousandth Moon": [
-     "the engine can't yet do: Whenever you attack with one or more non-Gnome creatures, put a +1/+1 counter on Anim Pakal, then create X 1/1 colorless Gnome artifact creature tokens that are tapped and attacking, where X is the number of +1/+1 counters on Anim Pakal."
-    ],
     "Belladonna Took": [
      "the deck check never saw this work: If it's the second time, draw a card.",
      "the deck check never saw this work: If it's the third time, put a +1/+1 counter on each creature you control."
