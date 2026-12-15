@@ -736,5 +736,34 @@ for (const ai of [true, false]) row(`unblocked 5/5: op loses no life, mills 5; S
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Sanctuary Blade: as it becomes attached to a creature, choose a color; equipped creature gets +2/+0 and protection from the last chosen color");
+for (const ai of [true, false]) row(`equip Gray Ogre: 4/2, protection from the chosen colour (red for the person); re-equip Hill Giant: a new choice, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Sanctuary Blade', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const sb = H.put('me:Sanctuary Blade'), og = H.put('me:Gray Ogre'), hg = H.put('me:Hill Giant'), g = H.G('me');
+  if (!ai) H.ans.word = { seq: ['red', 'blue'] };
+  H.activate('me:Sanctuary Blade', 0, { keepTurn: true, pool: ['C', 'C', 'C'], aim: og }); H.settle();
+  const c1 = g.chars(og), col1 = sb.chosenColor, W = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+  check('on Gray Ogre: 4/2, a colour chosen (red for the person), protection from it', sb.attachedTo === og && c1.power === 4 && /^[WUBRG]$/.test(col1 || '') && (ai || col1 === 'R') && (c1.prot || []).includes('from ' + W[col1]), [sb.attachedTo && sb.attachedTo.def.name, c1.power, col1, c1.prot, H.log(/Sanctuary|choose|equip/i, 6), H.asked]);
+  H.activate('me:Sanctuary Blade', 0, { keepTurn: true, pool: ['C', 'C', 'C'], aim: hg }); H.settle();
+  const c2 = g.chars(hg), c3 = g.chars(og);
+  check('moved to Hill Giant: chosen again (blue for the person); Gray Ogre back to 2/2 without protection', sb.attachedTo === hg && c2.power === 5 && (ai || sb.chosenColor === 'U') && (c2.prot || []).includes('from ' + W[sb.chosenColor]) && c3.power === 2 && !(c3.prot || []).length, [c2.power, sb.chosenColor, c2.prot, c3.power, c3.prot]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Aethermage's Touch: reveal the top four; a creature onto the battlefield; it gains \"at the beginning of your end step, return this creature to its owner's hand\"; the rest on the bottom");
+for (const ai of [true, false]) row(`Hill Giant put; back to my hand at my end step; three to the bottom, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ["Aethermage's Touch", 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), at = H.find("me:Aethermage's Touch"); if (at.zone !== 'hand') g.move(at, 'hand');
+  if (!ai) { H.ans.may = true; H.ans.cards = 'Hill Giant'; }
+  let hg = null, n0 = 0, bottom = [];
+  H.turn('me', { main1: () => {
+    hg = H.find('me:Hill Giant', ['library']); top(H, 'me:Hill Giant'); n0 = g.you.library.length; const four = g.you.library.slice(1, 4);
+    H.cast("me:Aethermage's Touch", { keepTurn: true, pool: ['W', 'U', 'C', 'C'] });
+    bottom = four; check('Hill Giant on the battlefield; the other three on the bottom', hg.zone === 'battlefield' && g.you.library.length === n0 - 1 && four.every(x => g.you.library.slice(-3).includes(x)), [hg.zone, n0, g.you.library.length, H.log(/Aethermage|Hill Giant|reveal|bottom/i, 8), H.asked]);
+  } });
+  check('at my end step Hill Giant returned to my hand', hg.zone === 'hand', [hg.zone, H.log(/Hill Giant|return|end step/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

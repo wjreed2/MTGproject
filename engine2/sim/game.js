@@ -2728,6 +2728,9 @@ class Game {
       if (o.attSeen === now) continue;
       o.attSeen = now;
       if (!now || !now.def || now.zone !== 'battlefield' || !(o.def.isAura || o.def.isEquipment)) continue;
+      // T326: "As this Equipment becomes attached to a creature, choose a color" (Sanctuary Blade; read/replacement.js attachChoose):
+      // its controller chooses now; "the last chosen color" is this one (o.chosenColor, the static's protection reads it)
+      if (o.def.rdReps && o.def.rdReps.attachChoose === 'colour' && !o.neutered && this.isCreature(now) && this.pilot.chooseColor) { const c = this.pilot.chooseColor(this, o, { choice: 'protection' }); if (c) { o.chosenColor = c; this.note(`    ${o.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[c] || c}`); this.dirty(); } }
       const hg = now.home || this; hg.emit('becomes_attached', { obj: now, att: o, attBy: this, controller: 'you' });   // on the host's controller (its own triggers hear it as theirs)
     }
   }

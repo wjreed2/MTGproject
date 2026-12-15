@@ -68,6 +68,9 @@ function interpretText(text) {
     // them (not a permanent of another player's it has gained control of: Game marks those o.stolen); "you own" alone stays neutral
     // T237: "… controlled by different players" is a rule about the target set, not each object (effects.js diffCtl): every one passes here
     eat(/\bcontrolled by different players\b/g, () => true);
+    // T326: "a creature card from among them" (Aethermage's Touch): the pool the effect chooses from (the revealed / looked-at
+    // cards: effects.js play_from_zone pool 'revealed'), not a qualifier of each card
+    eat(/\bfrom among (?:them|those cards)$/g, () => true);
     eat(/\byou (?:both )?own and control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) === me && !o.stolen; });
     // T194: "creatures enchanted player controls" (Curse of Death's Hold, Overwhelming Splendor): controlled by the player the
     // source Aura enchants (Game obj.enchantsPlayer, 303.4); an Aura enchanting no player matches nothing
