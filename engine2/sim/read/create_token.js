@@ -139,6 +139,10 @@ function leaveOf(e, aw, effs) {
   // "… exile those tokens unless you have the city's blessing" (Tilonalli's Summoner): checked when it would happen
   const rest = aw.slice(aw.indexOf(lm[0]) + lm[0].length);
   const unless = /^,? unless you have the city'?s blessing\b/.test(rest) ? 'blessing' : /^,? unless\b/.test(rest) ? 'other' : null;
+  // "At the beginning of the next end step, sacrifice that token unless you pay an amount of {E} equal to its mana value"
+  // (Satya): a later effect of the ability carries that as its own condition, and the flow does it (effects.js run, flow 21)
+  if (unless === 'other' && /^,? unless you pay an amount of \{e\} equal to its mana value\b/.test(rest)
+      && (effs || []).slice((effs || []).indexOf(e) + 1).some(x => x && x.condition && /unless you pay an amount of \{e\} equal to its mana value/i.test(JSON.stringify(x.condition)))) return null;
   if (unless === 'other') return { unread: 'leaves unless: ' + rest.slice(0, 60) };
   const later = (effs || []).slice((effs || []).indexOf(e) + 1).some(x => x && x.op === 'exile' && /^exile (?:that token|those tokens|the tokens?|it|them|that creature) at the beginning of the next end step/.test(lc(x.text)));
   return later ? null : { act: lm[1] || lm[4], when: /combat/.test(lm[2] || lm[3]) ? 'combat' : 'end', unless };

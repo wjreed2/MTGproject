@@ -1500,5 +1500,30 @@ for (const ai of [true, false]) row(`power 3: op's Hill Giant (3) may be chosen,
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Satya, Aetherflux Genius: attacks, create a tapped and attacking token copy of up to one other target nontoken creature you control; you get EE; at the next end step sacrifice that token unless you pay {E} equal to its mana value");
+for (const ai of [true, false]) row(`copy of Hill Giant attacks (op takes 3+3), 2 energy can't pay 4: token sacrificed at end step, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Satya, Aetherflux Genius', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Satya, Aetherflux Genius'); const hg = H.put('me:Hill Giant'); H.settle();
+  H.aim(g, hg); if (!ai) H.ans.targets = 'Hill Giant';
+  const l0 = o.you.life; let mid = null;
+  H.turn('me', { attack: [['me:Satya, Aetherflux Genius', 'op']], main2: () => { mid = g.bf.filter(x => x.isToken && x.def.name === 'Hill Giant').length; } });
+  H.aim(g, null);
+  check('op took 6 (Satya 3, the copy 3)', l0 - o.you.life === 6, [l0, o.you.life, H.log(/Satya|copy|Hill Giant|token/i, 10)]);
+  check('the token was there after combat', mid === 1, [mid]);
+  check('token sacrificed at end step; 2 energy left', !g.bf.some(x => x.isToken) && ((g.you.pcounters || {}).energy || 0) === 2, [g.bf.map(x => x.def.name), g.you.pcounters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const ai of [true, false]) row(`copy of Gray Ogre (mana value 3) with 3 energy: paid, token kept, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Satya, Aetherflux Genius', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Satya, Aetherflux Genius'); const go = H.put('me:Gray Ogre'); H.settle();
+  g.you.pcounters = Object.assign(g.you.pcounters || {}, { energy: 3 });
+  H.aim(g, go); if (!ai) { H.ans.targets = 'Gray Ogre'; H.ans.pay_energy = true; }
+  H.turn('me', { attack: [['me:Satya, Aetherflux Genius', 'op']] });
+  H.aim(g, null);
+  check('token kept, 2 energy left (3+2-3)', g.bf.some(x => x.isToken && x.def.name === 'Gray Ogre') && g.you.pcounters.energy === 2, [g.bf.map(x => x.def.name), g.you.pcounters, H.log(/energy|Satya|sacrific/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
