@@ -663,6 +663,11 @@ function makeHumanPilot(D) {
         text: `${obj ? obj.def.name + ': ' : ''}which opponent do you promise the gift (${(obj && obj.def.giftWords) || 'a gift'}) to?` }, a => { const k = a && [].concat(a.choose || [])[0]; return opps.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || dflt; });
     },
     /** A cost "Tap an untapped white creature you control" (splice): which. */
+    /** T342 (Game#spentRiderOptions): activate this mana ability first and spend its mana on the spell / ability (its trigger)? */
+    chooseSpendRider(g, opts, on, kind, cost) {
+      for (const o of opts) if (D.yesno({ what: 'spend_rider', card: o.obj, text: `${o.obj.def.name}: activate "${o.alt.abilText}" first and spend that mana ${kind === 'cast' ? 'on ' + on.def.name : 'on this ability'}?`, dflt: false })) return o;
+      return null;
+    },
     chooseTapCost(g, cands, n, obj, label) {
       if (forced(cands, n)) return cands.slice(0, n);
       return D.choose({ what: 'tap', text: `${label}: tap ${n === 1 ? 'which creature' : n + ' creatures'}?`, cands, min: n, max: n, dflt: cands.slice(0, n), source: obj });

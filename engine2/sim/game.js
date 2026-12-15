@@ -5451,7 +5451,7 @@ class Game {
         if (units.length <= input + inputPips.length && rm.rider && !rm.grant) continue;
         if (rm.unreadRider) this.skip(d.name, 'mana ability: ' + rm.unreadRider);
         if (rm.noGeneric) units = units.map(u => (u.includes(M.NO_GENERIC) ? u : u + M.NO_GENERIC));   // T40 (read/add_mana.js rd.noGeneric)
-        const opt0 = { units, filter: units.length <= input + inputPips.length, sac: !!sac, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, grant: rm.grant || null, extra: extra || null, noTap: !!extra && !cost.tap, freeze: !!rm.freeze, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null, vary: vv ? rec : null, varyWhat: vv ? vv.what : null, tapOthers: (vv && vv.tapOthers) || null };   // (T342 tapOthers)
+        const opt0 = { abilText: rec.a.text || null, units, filter: units.length <= input + inputPips.length, sac: !!sac, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, grant: rm.grant || null, extra: extra || null, noTap: !!extra && !cost.tap, freeze: !!rm.freeze, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null, vary: vv ? rec : null, varyWhat: vv ? vv.what : null, tapOthers: (vv && vv.tapOthers) || null };   // (T342 tapOthers)
         // T157: "Sacrifice this artifact: Add {R}" with no {T} and nothing else to pay (the Ramos artifacts): its own source beside the tap (below)
         if (sac && !cost.tap && !mc && !extra && !cost.life && !cost.discard && !cost.other && !cost.remove_counter && !cost.untap_symbol && !opt0.riders && !opt0.filter) opt0.sacOnly = true;
         if (doublePool) opt0.doublePool = true;   // T342
@@ -5509,7 +5509,7 @@ class Game {
           if (base && pick.units.filter(u => u === base).length > 1) { const all = pick.units.slice(); linked = { colours: base, build: c => all.map(u => (u === base ? c : u)) }; pick = Object.assign({}, pick, { units: linked.build(base[0]) }); }
         }
         const entry = { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, pain: pick.painOpts ? pick.life : pick.pain || 0, hurts: pick.hurts || null, painOpts: pick.painOpts || null, freeColours: pick.freeColours || '', oneShot: !!pick.sac, extra: pick.extra || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
-          bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze) || !!pick.freeze, mult: mult > 1 && !pick.input && !pick.sac && !pick.noTap ? mult : 1, linked, riders: pick.riders || null, only: pick.only || null, grant: pick.grant || null, doublePool: !!pick.doublePool };   // T342: doublePool; T122: the restriction / rider its mana carries (mana.js tagUnit)
+          bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze) || !!pick.freeze, mult: mult > 1 && !pick.input && !pick.sac && !pick.noTap ? mult : 1, linked, riders: pick.riders || null, only: pick.only || null, grant: pick.grant || null, doublePool: !!pick.doublePool, abilText: pick.abilText || null };   // T342: doublePool; T122: the restriction / rider its mana carries (mana.js tagUnit)
         // (P9c) The permanent's other mana abilities, one per tap like this one (605.1a: each is its own ability): offered as
         // alternatives (`alts`) the payment planner tries when the first does not pay (Game#_planPay, legal.js payPlan), each
         // with its own costs (life, a counter, a sacrifice: oneShot) and riders. The person names one by its colour
@@ -5719,7 +5719,9 @@ class Game {
     let life = 0; const hurt = [], riders = [];
     // T157: a sacrifice source split off a permanent that is also tapped in this payment ('<id>:sac') is used after that tap
     const order = plan.tap.filter(id => !(byId.get(id) || {}).after).concat(plan.tap.filter(id => (byId.get(id) || {}).after));
-    this._payObjs = new Set(order.map(id => (byId.get(id) || {}).obj).filter(Boolean));   // T342: the sources this payment uses (a "tap X untapped tokens" cost leaves them)
+    this._payObjs = new Set(order.map(id => (byId.get(id) || {}).obj).filter(Boolean));
+    // T342: which mana ability of which permanent made the mana spent (a trigger split from one of them: trigger.spentFrom)
+    plan.paidAbil = order.map(id => byId.get(id)).filter(s => s && s.obj).map(s => ({ obj: s.obj, text: s.abilText || null })).concat((plan._float || []).filter(f => f && f.obj).map(f => ({ obj: f.obj, text: f.text || null })));   // T342: the sources this payment uses (a "tap X untapped tokens" cost leaves them)
     for (const id of order) { const s = byId.get(id); if (!s) continue; life += (s.life || 0) - (s.pain || 0); if (s.hurts) hurt.push({ e: s.hurts, src: s.obj });
       if (s.painOpts) {
         // what the one unit it made paid: generic (or a colour a painless ability makes) takes no damage
@@ -6878,6 +6880,8 @@ class Game {
       const targets = pre.picked.get(exileEffect) || [];
       if (targets.length !== n || new Set(targets).size !== n) return false;
     }
+    // T342: a mana ability whose mana sets off a trigger as it is spent (Sunken Palace), activated first if the pilot wants it
+    if (info.mode !== 'free' && info.plan && info.cost && !obj.castCopy) info = this.spentRiderFirst(obj, info, 'cast', obj);
     const spent = info.cost.generic + info.cost.pips.length;
     // Which permanents' mana paid for it ("when that mana is spent to cast…", "if mana from a Treasure was spent").
     { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean);
@@ -6916,6 +6920,7 @@ class Game {
       else if (part.kind === 'tap' && o.zone === 'battlefield') { o.tapped = true; this.dirty(); if (this.tappedNow) this.tappedNow([o]); this.note(`tap ${o.def.name} instead of paying a mana cost`); }
     }
     this.pay(info.plan);
+    obj.paidAbil = info.plan.paidAbil || [];   // T342 (read/trigger_cast_spell.js spentText)
     if (info.cost.life) this.loseLife(info.cost.life, { pay: true });
     // Harmonize (702.180b): the creature chosen is tapped as the total cost is paid. Harmonize and flashback (702.34a): if
     // that cost was paid, the card is exiled instead of going anywhere else any time it would leave the stack (Game#move).
@@ -8165,6 +8170,7 @@ class Game {
     const nk = 'n' + rec.idx + ':' + this.turnKey; obj.used[nk] = (obj.used[nk] || 0) + 1;
     const spent = info.cost.generic + info.cost.pips.length;
     this.note(`activate ${obj.def.name}: ${(a.text || '').slice(0, 90)}`);
+    if (info.plan && info.cost) info = this.spentRiderFirst(obj, info, 'activate', { abilityOf: obj, rec });   // T342
     this.pay(info.plan);
     this.turnMana += spent;
     // T76: "Note the type of mana spent to pay this activation cost" (Jeweled Amulet; read/add_mana.js notesMana): the type of the
@@ -8399,7 +8405,7 @@ class Game {
       this.flush();
       return;
     }
-    this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a);   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
+    this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a, info.plan && info.plan.paidAbil);   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
     const avoidNow = ex && ex.abTax && !ex.abTax.paid ? ex.abTax.fits : null;   // T188 (Kopala): not paid, those may not be targeted
     if (avoidNow) obj.abTargetAvoid = avoidNow;
     try {
@@ -8884,10 +8890,70 @@ class Game {
     }
     return fodder;
   }
-  /** P31f: an ability was activated (read/trigger_activates_ability.js): its source, its kind, a mana ability, {T} in its cost. */
-  actEvent(obj, kind, a) {
+  /** P31f: an ability was activated (read/trigger_activates_ability.js): its source, its kind, a mana ability, {T} in its cost;
+   *  T342: paidAbil, the mana abilities whose mana paid for it (Game#pay plan.paidAbil). */
+  actEvent(obj, kind, a, paidAbil) {
     const effs = (a && a.effects) || [];
-    this.emit('activates_ability', { obj, kind: kind || null, mana: effs.length > 0 && effs.every(e => e.op === 'add_mana'), tap: !!(a && a.cost && a.cost.tap), controller: 'you' });
+    this.emit('activates_ability', { obj, kind: kind || null, mana: effs.length > 0 && effs.every(e => e.op === 'add_mana'), tap: !!(a && a.cost && a.cost.tap), controller: 'you', paidAbil: paidAbil || [] });
+  }
+  /**
+   * T342: a mana ability whose mana sets off a trigger as it is spent ("{1}{U}, {T}, Exile seven cards from your graveyard: Add
+   * {U}. When you spend this mana to cast a spell or activate an ability, copy that spell or ability", Sunken Palace: cards.js
+   * splitSpentRider files the triggers with trigger.spentFrom). It makes less than it costs, so Game#sources offers it only as a
+   * filter and the planner never picks it for its trigger: before a spell (kind 'cast') or an ability ('activate') is paid for,
+   * the pilot may activate it first (605.3a: a mana ability may be activated before paying, 601.2g / 602.2b); its mana floats
+   * with its ability's name (floatSrc) and the payment spends the floating mana first (mana.js planOnce). The person is asked
+   * (human.js chooseSpendRider). Options: those whose own costs and then the payment can both be paid.
+   */
+  spentRiderOptions(on, cost, kind) {
+    if (!cost || cost.generic + cost.pips.length === 0) return [];
+    const ev = kind === 'cast' ? 'cast_spell' : 'activates_ability', out = [], srcs = this.sources();
+    const readOk = r => { try { return ev === 'cast_spell' ? !require('./read/trigger_cast_spell').read(r).unread : !P31F.activates_ability.read(r).unread; } catch (_) { return false; } };
+    for (const s of srcs) {
+      const recs = ((s.obj.def && s.obj.def.triggers) || []).filter(r => r.a && r.a.trigger && r.a.trigger.event === ev && r.a.trigger.spentFrom && readOk(r));
+      if (!recs.length) continue;
+      for (const alt of [s].concat(s.alts || [])) {
+        if (!alt || !alt.abilText || !(alt.units || []).length || !recs.some(r => r.a.trigger.spentFrom === alt.abilText)) continue;
+        const others = srcs.filter(x => x.obj !== s.obj);
+        const inPlan = planPayment({ generic: alt.input || 0, pips: (alt.inputPips || []).slice() }, this.you.pool, others);
+        if (!inPlan || !planPayment(cost, inPlan.poolAfter.concat(alt.units), others.filter(x => !inPlan.tap.includes(x.id)))) continue;
+        out.push({ obj: s.obj, alt, kind });
+      }
+    }
+    return out;
+  }
+  /** T342: activate the mana ability of a spentRiderOptions option: its costs, then its mana floating (Game#spentRiderOptions). */
+  activateSpentRider(r) {
+    const { obj, alt } = r;
+    if (!obj || obj.zone !== 'battlefield' || obj.tapped) return false;
+    const ic = { generic: alt.input || 0, pips: (alt.inputPips || []).slice() };
+    obj.tapped = true; this.dirty();   // {T} (so no payment of its own cost taps it for mana)
+    const pl = ic.generic + ic.pips.length ? (this.livePlan ? this.livePlan(ic, null, null) : this.planPay(ic)) : null;
+    if (ic.generic + ic.pips.length && !pl) { obj.tapped = false; this.dirty(); return false; }
+    this.note(`activate ${obj.def.name}: ${alt.abilText}`);
+    if (pl) this.pay(pl);
+    if (alt.life) this.loseLife(alt.life, { pay: true });
+    if (alt.extra) alt.extra();
+    this.tappedNow(obj); this.manaTapped(alt);
+    const units = alt.units.map(u => M.tagUnit(u, M.srcRec(alt)));
+    this.you.pool = this.you.pool.concat(units);
+    this.you.floatSrc = (this.you.floatSrc || []).concat(units.map(u => ({ u, obj, text: alt.abilText })));
+    if (alt.riders) this.manaRiders([alt]);
+    this.dirty();
+    return true;
+  }
+  /** T342: before paying `info` (a spell's or an ability's), the pilot's pick of spentRiderOptions, activated; the plan made again. */
+  spentRiderFirst(on, info, kind, spendOn) {
+    if (!this.pilot.chooseSpendRider) return info;
+    const opts = this.spentRiderOptions(on, info.cost, kind);
+    if (!opts.length) return info;
+    const pick = this.pilot.chooseSpendRider(this, opts, on, kind, info.cost);
+    if (!pick || !opts.includes(pick)) return info;
+    const before = info.plan;
+    if (!this.activateSpentRider(pick)) return info;
+    const np = this.livePlan ? this.livePlan(info.cost, null, spendOn) : this.planPay(info.cost, spendOn);
+    if (!np) { this.skip(pick.obj.def.name, 'spent-mana ability activated, then no payment found (' + kind + ')'); return Object.assign({}, info, { plan: before }); }
+    return Object.assign({}, info, { plan: np });
   }
   activateLoyalty(obj, rec, opts) {
     this.exercise(obj.def);

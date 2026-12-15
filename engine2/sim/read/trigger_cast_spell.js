@@ -340,6 +340,7 @@ function read(rec, def) {
   if (tr.rdCopyWatch) rd = { copyWatch: true, adj: {} };
   else rd = readHead(rec.a.text, def);
   if (!rd.unread) rd.condRead = condRestated(rd, tr.condition, headOf(rec.a.text, def));
+  if (rd.paidBySrc && tr.spentFrom) rd.spentText = tr.spentFrom;   // T342: that one of its mana abilities (cards.js splitSpentRider)
   Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
   Object.defineProperty(tr, 'rdCast', { value: rd, enumerable: false, configurable: true, writable: true });
   return rd;
@@ -447,7 +448,7 @@ function fits(g, rd, evt, src, F) {
     if (!(evt.copy && rd.copyAny) && !nthOk(caster, rd, evt, src, F)) return false;
   }
   if (rd.expend && !(mine && evt.expend && evt.expend[0] < rd.expend && evt.expend[1] >= rd.expend)) return false;   // expend N: this spell spent the Nth mana
-  if (rd.paidBySrc && !(o.paidWith || []).includes(src)) return false;      // its own mana paid for the spell
+  if (rd.paidBySrc && !(rd.spentText ? (o.paidAbil || []).some(p => p.obj === src && p.text === rd.spentText) : (o.paidWith || []).includes(src))) return false;      // its own mana paid for the spell (T342: that ability's)
   if (rd.commanderSpell && !(o.isCommander && !evt.copy)) return false;     // T319: the spell is your commander
   if (rd.srcAttacking && !(src && src.zone === 'battlefield' && src.attacking)) return false;   // T23
   if (rd.mvVsPower) { if (!src || src.zone !== 'battlefield') return false; const p = (src.home || g).chars(src).power, mv = o.def.mv || 0; if (rd.mvVsPower === '<' ? !(mv < p) : !(mv > p)) return false; }   // T23

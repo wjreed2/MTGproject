@@ -325,5 +325,76 @@ console.log('Solar Array: "{T}: Add one mana of any color. When you next cast an
   check('the person taps Solar Array for {G} by hand, then casts Mind Stone with it and an Island: two colours spent, two charge counters', r == null && ok && ((ms.counters || {}).charge || 0) === 2, [r, ok, ms.counters]);
 }
 
+console.log('Sunken Palace: "{1}{U}, {T}, Exile seven cards from your graveyard: Add {U}. When you spend this mana to cast a spell or activate an ability, copy that spell or ability. You may choose new targets for the copy."');
+const filler = (g, n) => { for (const o of g.you.library.filter(o => !o.def.isLand && o.def.name !== 'Wind Drake' && o.def.name !== 'Gemstone Array').slice(0, n)) g.move(o, 'graveyard'); for (const o of g.you.library.filter(o => o.def.isLand).slice(0, Math.max(0, n - g.you.graveyard.length))) g.move(o, 'graveyard'); return g.you.graveyard.length; };
+const palace = (g, put) => { const o = put(g, 'Sunken Palace'); o.tapped = false; g.dirty(); return o; };
+const SPD = ['Sunken Palace', 'Wind Drake', 'Gemstone Array', 'Opt', 'Hill Giant', 'Raging Goblin', 'Walking Corpse', 'Ornithopter', 'Lightning Bolt', 'Shatter', 'Grizzly Bears'];
+{
+  const { g, put } = pod([SPD, SPD, ['Hill Giant']]);
+  const me = g[0];
+  const d = me.deckRef.unique.find(x => x.name === 'Sunken Palace');
+  const trs = (d.triggers || []).filter(r => r.a.trigger && r.a.trigger.spentFrom);
+  check('reading: the rider is two triggers (cast a spell; activate an ability), each naming the {1}{U} ability; that ability\'s cost keeps "Exile seven cards from your graveyard"', trs.length === 2 && trs.map(r => r.a.trigger.event).sort().join() === 'activates_ability,cast_spell' && d.manaAbilities.some(r => r.a.cost && r.a.cost.other === 'Exile seven cards from your graveyard'), trs.map(r => r.a.trigger.event));
+  { const ug = require('./playtest-card-lock').useGaps(d).map(x => x.part); check('  the lock records no words:condition for it', !ug.includes('words:condition'), ug); }
+  const sp = palace(me, put); lands(me, 'Island', 5); const ngy = filler(me, 8);
+  const osp = palace(g[1], put); lands(g[1], 'Island', 2); filler(g[1], 8);
+  const wd = put(me, 'Wind Drake', 'hand');
+  const ok = mode(me, wd, 'hand');
+  check('the AI casts Wind Drake ({2}{U}) activating Sunken Palace first: seven cards exiled, the Drake and a token copy on the battlefield', ok && ngy === 8 && me.you.graveyard.length === 1 && me.you.exile.length === 7 && me.bf.filter(o => o.def.name === 'Wind Drake').length === 2 && me.bf.some(o => o.def.name === 'Wind Drake' && o.isToken), [ok, ngy, me.you.graveyard.length, me.bf.filter(o => o.def.name === 'Wind Drake').map(o => !!o.isToken)]);
+  check('  four Islands tapped (two for the Palace\'s {1}{U}, two with its {U} for the Drake)', me.bf.filter(o => o.def.name === 'Island' && o.tapped).length === 4 && sp.tapped);
+  check('  the opponent\'s Sunken Palace and graveyard untouched', !osp.tapped && g[1].you.graveyard.length === 8, [osp.tapped, g[1].you.graveyard.length]);
+}
+{
+  const { g, put } = pod([SPD, ...others]);
+  const me = g[0];
+  const sp = palace(me, put); filler(me, 8);
+  const op = put(me, 'Opt', 'hand'); const h0 = me.you.hand.length;
+  const ok = mode(me, op, 'hand');
+  check('Opt paid with the Palace\'s own {T}: Add {U} (the AI takes no copy of a 1-mana spell): no copy, the graveyard kept', ok && sp.tapped && me.you.exile.length === 0 && !me.log.some(x => /copy Opt/.test(x.text)), [ok, me.you.exile.length]);
+}
+{
+  const { g, put } = pod([SPD, ...others], { spend_rider: true });
+  const me = g[0];
+  palace(me, put); lands(me, 'Island', 5); filler(me, 8);
+  const wd = put(me, 'Wind Drake', 'hand');
+  const ok = mode(me, wd, 'hand');
+  check('the person is asked, says yes: Wind Drake is copied', ok && me.asked.includes('spend_rider') && me.bf.filter(o => o.def.name === 'Wind Drake').length === 2, [ok, me.asked]);
+}
+{
+  const { g, put } = pod([SPD, ...others], { spend_rider: false });
+  const me = g[0];
+  palace(me, put); lands(me, 'Island', 5); filler(me, 8);
+  const wd = put(me, 'Wind Drake', 'hand');
+  const ok = mode(me, wd, 'hand');
+  check('the person says no: one Wind Drake, nothing exiled', ok && me.asked.includes('spend_rider') && me.bf.filter(o => o.def.name === 'Wind Drake').length === 1 && me.you.exile.length === 0, [ok, me.asked, me.you.exile.length]);
+}
+{
+  const { g, put } = pod([SPD, ...others], {});
+  const me = g[0];
+  const sp = palace(me, put); lands(me, 'Island', 2); filler(me, 8);
+  const r = L.tapForMana(me, sp, 'U', 0);
+  const wd = put(me, 'Wind Drake', 'hand');
+  const ok = mode(me, wd, 'hand');
+  check('the person taps the Palace by hand for its plain {U} and spends it on Wind Drake: that mana sets off nothing (no copy)', r == null && ok && me.bf.filter(o => o.def.name === 'Wind Drake').length === 1 && !me.log.some(x => /copy Wind Drake/.test(x.text)), [r, ok, me.bf.filter(o => o.def.name === 'Wind Drake').length]);
+}
+{
+  const { g, put } = pod([SPD, ...others], { spend_rider: true });
+  const me = g[0];
+  palace(me, put); lands(me, 'Island', 4); filler(me, 8);
+  const ga = put(me, 'Gemstone Array'); const rec = ga.def.activated.find(x => /charge counter on/.test(x.a.text || ''));
+  const info = me.activatable(ga, rec);
+  if (info) { me.activate(ga, rec, info); me.flush(); settle(g[0].table); }
+  check('the person activates Gemstone Array\'s {2} ability with the Palace\'s mana (asked, yes): the ability is copied, two charge counters', !!info && me.asked.includes('spend_rider') && ((ga.counters || {}).charge || 0) === 2, [!!info, me.asked, ga.counters]);
+}
+{
+  const { g, put } = pod([SPD, ...others]);
+  const me = g[0];
+  const sp = palace(me, put); lands(me, 'Island', 4); filler(me, 8);
+  const ga = put(me, 'Gemstone Array'); const rec = ga.def.activated.find(x => /charge counter on/.test(x.a.text || ''));
+  const info = me.activatable(ga, rec);
+  if (info) { me.activate(ga, rec, info); me.flush(); settle(g[0].table); }
+  check('the AI pays the same {2} ability without the Palace\'s copy (an ability costing under 3): one counter, nothing exiled', !!info && ((ga.counters || {}).charge || 0) === 1 && me.you.exile.length === 0, [!!info, ga.counters, me.you.exile.length]);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

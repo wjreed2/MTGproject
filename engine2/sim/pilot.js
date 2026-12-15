@@ -2593,6 +2593,16 @@ function makePilot(options) {
      * "Copy target [creature / instant or sorcery] spell [you control]" (Double Major, Reverberate): our own newest spell that
      * is not itself a copier or a copy, else another player's (a copy of their spell is ours, with targets of our choosing).
      */
+    /**
+     * T342 (Game#spentRiderOptions): activate a mana ability first whose mana, spent on this, sets off a trigger (Sunken Palace's
+     * copy). The AI takes it for a spell of mana value 3 or more that is not legendary (a token copy of a legendary permanent goes
+     * to the graveyard, 704.5j), and for an ability whose mana cost is 3 or more; else not.
+     */
+    chooseSpendRider(g, opts, on, kind, cost) {
+      if (kind === 'cast') { const d = on && on.def; if (!d || (d.mv || 0) < 3 || d.isLegendary) return null; }
+      else if (!cost || cost.generic + cost.pips.length < 3) return null;
+      return opts[0] || null;
+    },
     chooseCopySpell(g, items) {
       const copier = it => (it.effs || []).some(z => z.op === 'copy_spell');
       const rank = it => (it.g === g ? 0 : 2) + (copier(it) ? 4 : 0) + (it.copy ? 1 : 0);
