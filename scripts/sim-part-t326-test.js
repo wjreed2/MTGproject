@@ -4968,5 +4968,23 @@ for (const ai of [true, false]) {
   });
 }
 
+console.log('Self-Destruct: "Target creature you control deals X damage to any other target and X damage to itself, where X is its power."');
+row("my Serra Angel (4/4) at op's Hill Giant: 4 to the Giant, 4 to itself; both die", () => {
+  const H = mk({ me: ['Self-Destruct', 'Serra Angel'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Serra Angel'); H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Self-Destruct', { aim: 'op:Hill Giant' }); H.settle();
+  check('4 to the Giant and 4 to Serra Angel', H.log(/Serra Angel deals 4 damage to op's Hill Giant/, 5).length === 1 && H.log(/Serra Angel deals 4 damage to Serra Angel/, 5).length === 1, H.log(/damage/, 5));
+  check('both gone', !H.bf('me').length && !H.bf('op').length, [H.bf('me'), H.bf('op')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('my Gray Ogre at op: op loses 2, the Ogre takes 2 (not the spell, not op)', () => {
+  const H = mk({ me: ['Self-Destruct', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const o = H.G('op'); H.put('me:Gray Ogre'); H.settle(); const l = o.you.life;
+  H.cast('me:Self-Destruct', { aim: 'player:' + o.seat }); H.settle();
+  check('op lost 2', l - o.you.life === 2, [l - o.you.life, H.log(/damage/, 4)]);
+  check('Gray Ogre dealt 2 to itself', H.log(/Gray Ogre deals 2 damage to Gray Ogre/, 5).length === 1, H.log(/damage/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

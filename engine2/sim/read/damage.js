@@ -203,6 +203,11 @@ function walkAbility(effs, text, a, def, where) {
     Object.defineProperty(e, '_first', { value: !!h && h[2] === 0 && h[1] === top, configurable: true, enumerable: false });
     Object.defineProperty(e, '_afterRm', { value: !!h && h[2] > 0 && !!h[1][h[2] - 1] && h[1][h[2] - 1].op === 'remove_counter', configurable: true, enumerable: false });   // T322
     const rd = read(e, a, def, where, c || null, lc(bodyText), prev, head(text, where));
+    // "Target creature you control deals X damage to any other target and X damage to itself" (Self-Destruct): the second half,
+    // with no clause of its own, was read before (no `prev`): "itself" is the creature that dealt the first half (from 'prev')
+    if (rd && rd.form === 'deal' && !c && rd.to === 'self' && rd.from === 'self' && prev && prev.rd && /^(?:aim_own|aim)$/.test(prev.rd.from) && /^and (?:\d+|x) damage to itself\b/.test(lc(e.text))) {
+      rd.from = 'prev'; rd.ownQual = true; if (rd.unread === 'qualifier: itself') delete rd.unread;
+    }
     // T324: "Sacrifice a creature. ~ deals damage equal to that creature's power to any target." (Grab the Reins): the step just
     // before it in its own list is the sacrifice, so "that creature" is the one sacrificed (as it last existed, 608.2h)
     if (rd && rd.amount === 'stat' && rd.statOf === 'evt' && h && h[2] > 0 && h[1][h[2] - 1] && h[1][h[2] - 1].op === 'sacrifice_forced') rd.statOf = 'sac';
@@ -568,7 +573,7 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   if (randOpp && /\bto that player or a planeswalker that player controls\.?$/.test(toW)) rd.orWalker = true;
   // "…If this spell was kicked, it deals 4 damage instead" (Burst Lightning): the same targets as the damage it replaces
   if ((/^\s*instead\b/.test(toW) || /^\s*(?:divided as you choose )?among (?:them|those (?:permanents|creatures|targets)(?: and\/or players)?) instead$/.test(toW) || /^\s*to that (?:permanent|creature|planeswalker|target) instead$/.test(toW) || /^instead\b/.test(own) && /^\s*to that (?:permanent or player|player or permanent|creature or player|target)\b/.test(toW)) && prev && prev.rd && prev.rd.form === 'deal' && prev.rd.to === 'aim') { rd.to = 'same'; return rd; }   // Urza's Rage: "instead it deals 10 damage to that permanent or player"
-  if (o.or_self || /\bto itself\b/.test(W)) {
+  if (o.or_self || /\bto itself\b/.test(toW)) {   // (its own recipient: Self-Destruct's "to any other target and X damage to itself" is two)
     rd.to = 'self';
     if (/^target creature\b/.test(cl ? cl.subj : own)) rd.from = 'aim';
   } else if (/^\s*to each ([a-z ,]+?) target (player|opponent) controls$/.test(toW)) {
