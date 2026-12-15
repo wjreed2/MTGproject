@@ -1035,14 +1035,15 @@ function castWayBranch(effs) {
 // that reading's (rdBy). Only a permission in the same list whose own reading can carry it: a cast-now / graveyard form that
 // already set exileAfter from the ability's words, a standing graveyard permission with st.exileAfter, or a permit to cast the
 // cards just exiled (effects.js grant: o.playExileAfter, kept to that object).
-const WAY_GY = /^if an? (?:[a-z]+(?: or [a-z]+)* )?spell cast this way would be put into your graveyard$/;   // (T326: "an instant or sorcery spell", Scholar of the Lost Trove: rd.exileKinds)
+const WAY_GY = /^if an? (?:[a-z]+(?: or [a-z]+)* )?spell cast this way would be put into (?:your|a) graveyard$/;   // (T326: "a graveyard", Diluvian Primordial: a card from an opponent's graveyard)   // (T326: "an instant or sorcery spell", Scholar of the Lost Trove: rd.exileKinds)
 function wayExileRider(effs) {
   const list = (effs || []).filter(x => x && typeof x === 'object');
   for (const x of list) {
     if (!x.condition || !WAY_GY.test(lc(x.condition.text).trim().replace(/[.,]$/, ''))) continue;
     const body = x.op === 'exile' ? [x] : x.op === 'branch' ? [].concat(x.sub || []) : [];
     if (body.length !== 1 || body[0].op !== 'exile' || !/(?:^|, )exile it instead\.?"?$/.test(lc(x.text || (x.rd && x.rd.words) || '').trim())) continue;
-    const p = list.find(y => y !== x && y.op === 'play_from_zone' && y.rd && ((y.rd.st && y.rd.st.kind === 'cast_from' && y.rd.st.zone === 'graveyard' && y.rd.st.exileAfter) || (y.rd.exileAfter && ['cast_now', 'gy_target', 'gy_one_turn'].includes(y.rd.form)) || (y.rd.form === 'permit' && y.rd.verb === 'cast' && !y.rd.owner)));
+    const p = list.concat(list.filter(y => y.op === 'repeat_for_each').flatMap(y => [].concat(y.sub || []))).find(y => y !== x && y.op === 'play_from_zone' && y.rd &&   // (T326: the permission inside "for each opponent, …", Diluvian Primordial)
+      ((y.rd.st && y.rd.st.kind === 'cast_from' && y.rd.st.zone === 'graveyard' && y.rd.st.exileAfter) || (y.rd.exileAfter && ['cast_now', 'gy_target', 'gy_one_turn'].includes(y.rd.form)) || (y.rd.form === 'permit' && y.rd.verb === 'cast' && !y.rd.owner)));
     if (!p) continue;
     if (p.rd.form === 'permit') p.rd.exileAfter = true;
     try { Object.defineProperty(x, 'rdBy', { value: 'play_from_zone', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }

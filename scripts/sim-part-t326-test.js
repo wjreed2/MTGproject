@@ -4802,5 +4802,21 @@ for (const [sp, at, pool, want] of [['Shock', 'giant', '{R}', [2, 2]], ['Shock',
   });
 }
 
+console.log('Diluvian Primordial: "When this creature enters, for each opponent, you may cast up to one target instant or sorcery card from that player\'s graveyard without paying its mana cost. If a spell cast this way would be put into a graveyard, exile it instead."');
+for (const may of [true, false]) {
+  row(may ? "Divination in op's graveyard, Opt in op2's: both cast free (3 cards), both exiled after; my own Divination stays" : 'declined [hole: a declined card stayed in exile]: nothing cast, both cards back in their graveyards', () => {
+    const H = mk({ me: ['Diluvian Primordial', 'Divination'], op: ['Divination'], op2: ['Opt'] }, { ai: may, cards });   // (declined: a person, asked may_cast)
+    const g = H.G('me'); const d1 = H.find('op:Divination'), o2 = H.find('op2:Opt'), mine = H.find('me:Divination');
+    H.G('op').move(d1, 'graveyard'); H.G('op2').move(o2, 'graveyard'); g.move(mine, 'graveyard');
+    const hand0 = g.you.hand.length; H.ans.may = may; H.ans.may_cast = may;
+    H.put('me:Diluvian Primordial'); H.settle();
+    const want = may ? [3, 'exile', 'exile'] : [0, 'graveyard', 'graveyard'];
+    const got = [g.you.hand.length - hand0, d1.zone, o2.zone];
+    check(`hand +${want[0]}, ${want[1]}, ${want[2]}`, JSON.stringify(got) === JSON.stringify(want), [got, H.log(/Diluvian|cast/i, 5)]);
+    check('my own Divination stays in my graveyard', mine.zone === 'graveyard');
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

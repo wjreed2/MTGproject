@@ -266,6 +266,12 @@ function readWords(s, e, a, kind, def) {
   if (/^for each opponent, (?:you may )?put up to one target (?:creature|artifact|permanent|enchantment) cards? from that player's graveyard onto the battlefield under your control$/.test(s)
     && sub.length === 1 && sub0.op === 'reanimate' && sub0.target && sub0.target.up_to && sub0.target.object && sub0.target.object.zone === 'graveyard')
     return { form: 'per_opp', subText: s.replace(/^for each opponent, /, '') };
+  // T326: "For each opponent, you may cast up to one target instant or sorcery card from that player's graveyard without paying its
+  // mana cost" (Diluvian Primordial): the same one target in each opponent's graveyard, cast free (play_from_zone cast_now
+  // pool opp_gy; "If a spell cast this way would be put into a graveyard, exile it instead": its exileAfter)
+  if (/^for each opponent, you may cast up to one target instant or sorcery card from that player's graveyard without paying its mana cost$/.test(s)
+    && sub.length === 1 && sub0.op === 'play_from_zone' && sub0.target && sub0.target.up_to && sub0.target.object && sub0.target.object.zone === 'graveyard')
+    return { form: 'per_opp', subText: s.replace(/^for each opponent, /, '') };
   // T222: "Corrupted — For each opponent who has three or more poison counters as you cast this spell, put up to one target creature
   // card from that player's graveyard onto the battlefield under your control" (Geth's Summons): the same per opponent, only the
   // opponents with that many poison counters as it was cast (rd.poisonMin: effects.js perOppSubs, fixed on announcement)

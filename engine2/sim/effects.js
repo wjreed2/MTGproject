@@ -11461,6 +11461,15 @@ function altPayCast(g, rd, o) {
   else { pc.energy -= n; g.note(`    pay ${n} energy`); }
   g.cast(o, info); return true;
 }
+/** T326: a card another player's graveyard lent to be cast (Game#borrow) and not cast (declined, or not castable): the stand-in
+ *  leaves this player's exile and the card goes back to its owner's graveyard (it had been moved to their exile quietly). */
+function unborrow(g, p) {
+  if (!p || !p.stolen || p.zone !== 'exile') return;
+  const c = p.stolen.card, h = p.stolen.from;
+  const i = g.you.exile.indexOf(p); if (i >= 0) g.you.exile.splice(i, 1); p.zone = 'gone';
+  if (h && c && c.zone === 'exile' && h.you.exile.includes(c)) { h._remove(c); c.zone = 'graveyard'; h.you.graveyard.push(c); h.dirty(); }
+  g.dirty();
+}
 function castNow(g, e, ctx, rd, ff) {
   // "you may cast target instant card from your graveyard …" (Torrential Gearhulk, Dreadhorde Arcanist, Memory Plunder): the
   // card is the target, chosen as the spell or ability goes on the stack (601.2c / 603.3d) and still there on resolution
@@ -11483,9 +11492,9 @@ function castNow(g, e, ctx, rd, ff) {
     if (!p) return false;
     p.anyMana = rd.anyMana;
     g.note(`    ${o.def.name} from ${h.name}'s graveyard`);
-    if (rd.free) return castFreeNow(g, [p], 1, { exileAfter: rd.exileAfter, force: true }) > 0;
+    if (rd.free) { const n = castFreeNow(g, [p], 1, { exileAfter: rd.exileAfter, force: true }); if (!(n > 0)) unborrow(g, p); return n > 0; }   // (T326: declined, the card goes back)
     const info = g.castable(p, 'hand');
-    if (!info) { g.move(p, 'graveyard'); return false; }
+    if (!info) { unborrow(g, p); return false; }
     if (rd.exileAfter) info.exileAfter = true;
     g.cast(p, info);
     return true;
@@ -11622,9 +11631,9 @@ function castNow(g, e, ctx, rd, ff) {
       if (!p) return false;
       p.anyMana = rd.anyMana;
       g.note(`    ${pickC.def.name} from ${pickH.name}'s graveyard`);
-      if (rd.free) return castFreeNow(g, [p], 1, { exileAfter: rd.exileAfter }) > 0;
+      if (rd.free) { const n = castFreeNow(g, [p], 1, { exileAfter: rd.exileAfter }); if (!(n > 0)) unborrow(g, p); return n > 0; }   // (T326: declined, the card goes back)
       const info = g.castable(p, 'hand');
-      if (!info) { g.move(p, 'graveyard'); return false; }
+      if (!info) { unborrow(g, p); return false; }
       if (rd.exileAfter) info.exileAfter = true;
       g.cast(p, info);
       return true;
