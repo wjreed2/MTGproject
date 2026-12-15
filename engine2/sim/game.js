@@ -3317,6 +3317,10 @@ class Game {
         const tr = rec.a.trigger;
         if (!this.active(src, rec)) continue;
         if (tr.event === 'block' || tr.event === 'becomes_blocked') continue;     // Game#dispatchBlocks (block-events.js)
+        // T326: "Whenever the final chapter ability of a Saga you control resolves" (Narci): the event saga_final (Game#_ability,
+        // ctx.sagaFinal), heard by that reading only; a Saga's own chapter abilities never hear it
+        { const fin = tr.event === 'saga_chapter' && !!require('./read/trigger_saga_chapter').read(rec).final;
+          if (event === 'saga_final' || fin) { if (event === 'saga_final' && fin && onBf && evt.controller === 'you' && evt.obj) this.queue.push({ src, rec, evt }); continue; } }
         // P12: an enters trigger decides from its reading only (read/trigger_etb.js): who, what, how many, from where, when.
         const rdE = tr.event === 'etb' && !rec.keyword ? TE.read(rec, src.def) : null;
         if (rdE) {
@@ -3963,6 +3967,7 @@ class Game {
       // count (a trigger's is set in _resolveTrigger); per object (400.7: a new object after a zone change) and per ability
       if (ctx.activated && src && ctx.resolveCount == null && Array.isArray(effs)) { const k = (this.table ? this.table.turnId() : this.turnKey) + ':' + (src.moves || 0); src.resN = src.resN || new Map(); const r = src.resN.get(effs); const n = r && r.k === k ? r.n + 1 : 1; src.resN.set(effs, { k, n }); ctx.resolveCount = n; }
       effects.run(this, effs, ctx); this.sba();
+      if (ctx.sagaFinal) this.emit('saga_final', { obj: src, controller: 'you' });   // T326 (Narci): the Saga's final chapter ability resolved
     } });
   }
 
@@ -8965,7 +8970,7 @@ class Game {
   _lore(obj) {
     if (obj.zone !== 'battlefield' || this.over) return;
     const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
-    const chapters = obj.def.triggers.filter(r => r.a.trigger.event === 'saga_chapter').map(r => ({ r, at: chapterNums(r) }));
+    const chapters = obj.def.triggers.filter(r => r.a.trigger.event === 'saga_chapter' && !require('./read/trigger_saga_chapter').read(r).final).map(r => ({ r, at: chapterNums(r) }));   // (T326: Narci's "final chapter … resolves" is no chapter)
     if (!chapters.length) return;
     for (const c of chapters) if (!c.at.length) this.skip(obj.def.name, 'saga chapter not read: ' + String(c.r.a.text || '').slice(0, 80));   // P53
     const cs = obj.counters = obj.counters || {};
@@ -8973,7 +8978,7 @@ class Game {
     const last = Math.max(...chapters.flatMap(c => c.at));
     for (const c of chapters) if (c.at.includes(n)) {
       this.note(`${obj.def.name} — chapter ${ROMAN[n]}`);
-      this._ability(obj, obj.def.name, c.r.a.effects, { src: obj, abilityText: c.r.a.text || '', sagaChapter: obj });
+      this._ability(obj, obj.def.name, c.r.a.effects, { src: obj, abilityText: c.r.a.text || '', sagaChapter: obj, sagaFinal: n === last || undefined });
     }
     this.flush();
     // Sacrificed once the last chapter has left the stack (here: by the end of the turn at the latest).

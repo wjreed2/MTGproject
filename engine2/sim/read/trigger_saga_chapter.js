@@ -24,7 +24,10 @@ function read(rec) {
   m = LINE.exec(String(a.text || ''));
   const l = m ? nums(m[1]) : [];
   // the data splits "I, II — …" into one record per chapter (The Mending of Dominaria): the record's own numbers, all printed
-  if (c.length && l.length && !c.every(n => l.includes(n))) rd = { unread: 'chapter numbers differ: ' + ck + ' / ' + String(a.text).slice(0, 60) };
+  // T326: "Whenever the final chapter ability of a Saga you control resolves" (Narci, Fable Singer): not a chapter of its own
+  // (no numbers); Game#_ability emits saga_final as a Saga's last chapter ability resolves, and only this reading hears it
+  if (/^whenever the final chapter ability of a saga you control resolves\b/i.test(String(a.text || ''))) rd = { chapters: [], final: 'you' };
+  else if (c.length && l.length && !c.every(n => l.includes(n))) rd = { unread: 'chapter numbers differ: ' + ck + ' / ' + String(a.text).slice(0, 60) };
   else if (c.length || l.length) rd = { chapters: c.length ? c : l };
   else rd = { unread: (ck || String(a.text || '') || '(no words)').slice(0, 100) };
   try { Object.defineProperty(rd, '_k', { value: ck + '|' + (a.text || ''), enumerable: false }); tr.rdSaga = rd; } catch (_) { /* frozen */ }

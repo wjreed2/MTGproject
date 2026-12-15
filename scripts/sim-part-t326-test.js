@@ -4710,5 +4710,18 @@ row('Gollum hits op, Child of Night (lifelink) hits op2: I gain 2; at end step o
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Narci, Fable Singer: "Whenever the final chapter ability of a Saga you control resolves, each opponent loses X life and you gain X life, where X is that Saga\'s mana value."');
+row('History of Benalia (mana value 3): chapter I nothing; chapter III resolves: each opponent loses 3, I gain 3 (the Saga already sacrificed)', () => {
+  const H = mk({ me: ['Narci, Fable Singer', 'History of Benalia'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Narci, Fable Singer'); H.settle();
+  const L = () => [g.you.life, H.G('op').you.life, H.G('op2').you.life];
+  const l0 = L(); const hb = H.put('me:History of Benalia'); H.settle();
+  const l1 = L(); check('chapter I: no drain', l1.every((x, i) => x === l0[i]), l1.map((x, i) => x - l0[i]));
+  hb.counters.lore = 2; H.turn('me', {}); H.settle();
+  const d = L().map((x, i) => x - l1[i]);
+  check('chapter III: +3 / -3 / -3, Saga gone', d[0] === 3 && d[1] === -3 && d[2] === -3 && hb.zone === 'graveyard', [d, hb.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
