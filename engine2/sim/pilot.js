@@ -2082,6 +2082,15 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => score(b) - score(a))[0] || null;
     },
     chooseLifeGiftOpp(g, opps) { return opps.slice().sort((a, b) => b.game.you.life - a.game.you.life)[0] || null; },
+    /** T326 "Redistribute any number of players' life totals" (Reverse the Sands): rows [{ me, life, up, down }] → the new life of
+     *  each row (the same order). The AI trades its own total for the highest one an opponent has, when that is higher. */
+    chooseRedistribute(g, rows) {
+      const out = rows.map(r => r.life), i = rows.findIndex(r => r.me), me = rows[i];
+      if (!me || !me.up) return out;
+      let j = -1; rows.forEach((r, k) => { if (!r.me && r.down && r.life > me.life && (j < 0 || r.life > rows[j].life)) j = k; });
+      if (j >= 0) { out[i] = rows[j].life; out[j] = me.life; }
+      return out;
+    },
     /** Gift (702.174a): which opponent gets it — the one with the least life (the least able to turn it against us). */
     /** "Choose an opponent. You and that player each draw three cards." (Intellectual Offering): what that player gets helps them,
      *  so the one with the least life (the least able to turn it against us). */
@@ -2417,6 +2426,8 @@ function makePilot(options) {
       return [...n].sort((a, b) => b[1] - a[1])[0][0];
     },
     chooseColor(g, obj, ctx) {
+      // T326 (Selective Obliteration): the colour that keeps the most of its own (nonland, by mana value) of what is only that colour
+      if (ctx && ctx.keepOwn) { const n = { W: 0, U: 0, B: 0, R: 0, G: 0 }; for (const o of g.bf) { const cs = (g.chars(o).colors || o.def.colors || []).filter(c => /^[WUBRG]$/.test(c)); if (cs.length === 1) n[cs[0]] += 1 + (o.def.mv || 0); } return Object.keys(n).sort((a, b) => n[b] - n[a] || g.identity.includes(b) - g.identity.includes(a))[0]; }
       const not = ctx && ctx.choice && ctx.choice.not;   // P48: "a color other than blue" (read/choose.js)
       if (not) { const c = this.chooseColor(g, obj, Object.assign({}, ctx, { choice: null })); if (c !== not) return c; const n = { W: 0, U: 0, B: 0, R: 0, G: 0 }; for (const o of g.you.library.concat(g.you.hand, g.bf)) for (const k of o.def.colors || []) n[k]++; return 'WUBRG'.split('').filter(k => k !== not).sort((a, b) => n[b] - n[a] || g.identity.includes(b) - g.identity.includes(a))[0]; }
       // P48: a choice whose effect harms what has the colour (Sudden Demise: read/choose.js rd.harm): the opponents' most common colour

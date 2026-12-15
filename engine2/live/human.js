@@ -621,6 +621,23 @@ function makeHumanPilot(D) {
         text: `${src ? src.def.name + ': ' : ''}${o.def.name} is attacking. Choose another player or permanent for it to attack, or none to leave it` }, a => { const k = a && [].concat(a.choose || [])[0]; return k == null ? null : opts.find(x => key(x) === k || (!x.w && String(k) === String(x.p.game.seat))) || null; });
     },
     /** A splice cost "An opponent gains 5 life" (Roar of Jukai): which opponent. */
+    /** T326 Reverse the Sands: which players, then which of their totals each one gets (one each). */
+    chooseRedistribute(g, rows, label) {
+      const dflt = ai.chooseRedistribute(g, rows), keyOf = k => 'player:' + rows[k].seat;
+      const picked = D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 0, max: rows.length, options: rows.map((r, k) => ({ key: keyOf(k), kind: 'player', seat: r.seat, name: r.name, life: r.life })),
+        default: { choose: rows.map((r, k) => k).filter(k => dflt[k] !== rows[k].life).map(keyOf) }, text: `${label}: redistribute the life totals of which players?` },
+        a => { const ks = [].concat((a && a.choose) || []); return rows.map((r, k) => k).filter(k => ks.includes(keyOf(k)) || ks.map(String).includes(String(rows[k].seat))); });
+      const out = rows.map(r => r.life); if (picked.length < 2) return out;
+      const pool = picked.map(k => rows[k].life);
+      for (const k of picked.slice(0, -1)) {
+        const opts = [...new Set(pool)], d0 = pool.includes(dflt[k]) ? dflt[k] : pool[0];
+        const i = D.pickOne({ what: 'life_total', text: `${label}: which life total does ${rows[k].name} get?`, options: opts.map(x => x + ' life'), dflt: Math.max(0, opts.indexOf(d0)) });
+        const v = opts[i] != null ? opts[i] : d0;
+        out[k] = v; pool.splice(pool.indexOf(v), 1);
+      }
+      out[picked[picked.length - 1]] = pool[0];
+      return out;
+    },
     chooseLifeGiftOpp(g, opps, n, label) {
       if (opps.length <= 1) return opps[0] || null;
       const dflt = ai.chooseLifeGiftOpp(g, opps) || opps[0];

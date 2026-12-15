@@ -162,7 +162,7 @@ const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 
 const KW_COUNTED = new Set(['myriad', 'mentor', 'rampage', 'annihilator', 'afterlife', 'hideaway', 'dethrone', 'training', 'enlist', 'for mirrodin!']);   // K3: kwInstances counts their printed instances from read/keyword.js (K8: rampage … for mirrodin!)
 const KW_NUM_READ = new Set(['rampage', 'annihilator', 'afterlife', 'hideaway']);   // K8: kwParams takes their printed number from read/keyword.js rd.param
 const KW_TRIG = new Set(['annihilator', 'extort', 'evolve', 'melee', 'dethrone', 'vanishing', 'renown', 'frenzy', 'prowess', 'provoke']);   // (T133: granted provoke, Hunter Sliver)
-const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'card_suspend' || rd.form === 'spell_next' || rd.form === 'spell_turn' || rd.form === 'fb_turn' || rd.form === 'fb_target' || rd.form === 'plotted' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
+const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'card_suspend' || rd.form === 'spell_next' || rd.form === 'spell_turn' || rd.form === 'fb_turn' || rd.form === 'fb_target' || rd.form === 'plotted' || rd.form === 'cast_flash' || rd.form === 'flash_turn' || rd.form === 'all_wither_static');   // (T326: Game#damageAsWither)
 const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
 function grantStatic(ch, rd, src) {
   if (!rd || offPermanent(rd)) return;
@@ -526,6 +526,7 @@ class Game {
       const { src, e } = ce;
       if (ce.self ? src !== obj : !F.matches(this, ce.filter, obj, src, null, { basePT: true })) continue;
       ctx.obj = obj;
+      if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'gy_mirror') { if (!(blk && (src.ts || 0) < blk.ts)) this.gyMirror(ch, e.rd.mirror, src); continue; }   // T326 (Cairn Wanderer): its condition is the graveyards'
       if (e.condition) { ctx.src = ce.holder ? obj : src; const cr = ce.holder ? F.condition(this, e.condition, { src: obj, obj }) : this._staticCond(c, e.condition, ctx); if (cr == null && e.op === 'grant_keyword') this.skip(src.def.frontName || src.def.name, 'grant_keyword: condition not read: ' + (e.condition.text || '(no words)')); if (cr !== true) continue; }
       ctx.src = src;
       if (COV.COV.on) COV.staticHit(src, ce.rec, this);
@@ -741,6 +742,7 @@ class Game {
         if (e.op === 'transform_flip' && (RKW.kw(d, 'daybound') || RKW.kw(d, 'nightbound')) && /^if a player casts (?:no spells|at least two spells) during their own turn, it becomes (?:night|day) next turn\.?$/i.test(String(e.text || '').trim())) continue;
         // T344 (Opposition Agent): its three lines are one rule effects.js search_library plays (read/gain_control.js searchAgent)
         if (['gain_control', 'exile', 'play_from_zone', 'cost_reduction'].includes(e.op) && require('./read/gain_control').searchAgent(d) && e.rd && (e.rd.by === 'search_agent' || e.rd.by === 'play_from_zone' || e.rd.scope === 'by')) continue;
+        if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'gy_mirror') continue;   // T326: Game#gyMirror (Cairn Wanderer)
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
         if (e.op === 'prevent_damage') { const pr = PD.read(e, rec.a, d); if (pr.unread) this.skip(d.name, 'damage prevention not read: ' + String(pr.unread).slice(0, 80)); continue; }   // prevent.js applies the fields
@@ -1369,9 +1371,11 @@ class Game {
       if (obj.mods) for (const m of obj.mods) if (m.undo) m.undo();          // a colour change ends with the permanent (400.7)
       obj.leftHost = obj.attachedTo || null; obj.raisedBy = null;                                   // last known: what this Aura enchanted ("that creature's controller sacrifices it", Animate Dead)
       obj.lastAttacking = !!obj.attacking; obj.lastBlocking = !!obj.blocking;   // T96 last known: "draw a card if it was attacking" (Zurgo Stormrender)
-      obj.attachedTo = null; obj.tapped = false; obj.damage = 0; obj.deathtouched = false; obj.mods = null; obj.counters = null; obj.attacking = false; obj.sick = false; obj.used = null; obj.suspected = false;
+      const keepC = obj.counters && to !== 'hand' && to !== 'library' && !obj.neutered && !obj.blank && !obj.faceDown && RS.rdr(obj.def).keepCounters ? Object.assign({}, obj.counters) : null;   // T326 Skullbriar (its ability, so not when it lost it)
+      obj.attachedTo = null; obj.tapped = false; obj.damage = 0; obj.deathtouched = false; obj.mods = null; obj.counters = keepC; obj.attacking = false; obj.sick = false; obj.used = null; obj.suspected = false;
       if (this.combat) { const i = this.combat.attackers.indexOf(obj); if (i >= 0) this.combat.attackers.splice(i, 1); }
     }
+    if ((to === 'hand' || to === 'library') && obj.counters && RS.rdr(obj.def).keepCounters) obj.counters = null;   // T326 Skullbriar: not to a hand or a library (from any zone)
     // A face-down permanent (or spell) is revealed as it goes anywhere else; what saw it leave saw a 2/2 with no abilities.
     let fdLeft = null;
     if (obj.faceDown && to !== 'battlefield' && to !== 'stack') { if (from === 'battlefield') fdLeft = obj.def; obj.def = obj.faceDown.def; obj.faceDown = null; }
@@ -2514,6 +2518,27 @@ class Game {
       if (!e || src.neutered || src.blank || !this.active(src, rec)) continue;
       if (e.condition && F.condition(this, e.condition, { src }) !== true) continue;
       if (COV.COV.on) COV.staticHit(src, rec, this);
+      return true;
+    }
+    return false;
+  }
+  /** T326 (Cairn Wanderer; read/grant_keyword.js 'gy_mirror'): `kw` while a creature card in any graveyard has it; landwalk and
+   *  protection: every landwalk / protection quality such a card has (702.14c, 702.16). */
+  gyMirror(ch, kw, src) {
+    const cards = []; for (const h of this.table ? this.table.games : [this]) for (const c of h.you.graveyard) if (c.def && c.def.isCreature) cards.push(c);
+    const has = (d, k) => !!(d.keywords && d.keywords.has(k)) && !(d.rdKw && d.rdKw[k] && d.rdKw[k].notPrinted);
+    if (kw === 'landwalk') { for (const c of cards) for (const k of (c.def.keywords ? c.def.keywords.keys() : [])) if (/walk$/.test(k) && has(c.def, k)) ch.keywords.add(k); return; }
+    if (kw === 'protection') { for (const c of cards) { const qs = has(c.def, 'protection') ? RKW.protFrom(c.def) : null; for (const q of qs || []) { ch.keywords.add('protection'); (ch.prot = ch.prot || []).push('from ' + q); (ch.protSrc = ch.protSrc || [])[ch.prot.length - 1] = src; } } return; }
+    if (cards.some(c => has(c.def, kw))) ch.keywords.add(kw);
+  }
+  /** T326: "All damage is dealt as though its source had wither" (Everlasting Torment; read/grant_keyword.js 'all_wither_static'):
+   *  a static of any player's permanent (Game#damageCreature, Table#duel). */
+  damageAsWither() {
+    for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const src of h.bf) for (const rec of src.def.statics || []) {
+      if (src.neutered || src.blank || src.phasedOut || !/as though its source had wither/i.test(rec.a.text || '')) continue;   // (a cheap test first: every damage asks)
+      const e = (rec.a.effects || []).find(x => x.op === 'grant_keyword' && RD_GK.read(x, rec.a, src.def).form === 'all_wither_static');
+      if (!e || !h.active(src, rec)) continue;
+      if (COV.COV.on) COV.staticHit(src, rec, h);
       return true;
     }
     return false;
@@ -4166,7 +4191,7 @@ class Game {
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
     const kw = this.srcKw(src);
-    this.markDamage(o, n, { counters: kw.has('infect') || kw.has('wither'), deathtouch: kw.has('deathtouch'), by: (src && src.home) || this });
+    this.markDamage(o, n, { counters: kw.has('infect') || kw.has('wither') || this.damageAsWither(), deathtouch: kw.has('deathtouch'), by: (src && src.home) || this });
     // Lifelink (702.15b): damage dealt by the source makes its controller gain that much life, whatever it is dealt to.
     if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).linkGain(src, n, info && info.step);
     return n;
@@ -9689,8 +9714,8 @@ class Game {
     for (const o of this.bf) {
       if (!o.faceDown) continue;
       const u = this.faceUpCost(o);
-      const plan = u && this.planPay(u.cost, { faceUpOf: o, kind: u.kind });   // T157: mana spendable only to turn it face up
-      if (plan) out.push({ obj: o, kind: u.kind, cost: u.cost, plan });
+      const plan = u && (!u.parts || this.optPartsOk(u, o)) && this.planPay(u.cost, { faceUpOf: o, kind: u.kind });   // T157: mana spendable only to turn it face up (T326: and its other parts payable)
+      if (plan) out.push(Object.assign({ obj: o, kind: u.kind, cost: u.cost, plan }, u.parts ? { parts: u.parts } : {}));
     }
     return out;
   }
@@ -9730,7 +9755,9 @@ class Game {
   payFaceUp(opt) {
     if (!opt.obj.faceDown || opt.obj.zone !== 'battlefield') return false;
     this.note(`turn ${opt.obj.faceDown.def.name} face up for ${opt.cost.generic + opt.cost.pips.length} (${opt.kind})`);
+    if (opt.parts && !this.optPartsOk(opt, opt.obj)) return false;
     this.pay(opt.plan); this.turnMana += opt.cost.generic + opt.cost.pips.length;
+    if (opt.parts) this.payOptParts(opt, opt.obj, 1, opt.kind);   // T326: the morph cost's other parts (Fathom Seer)
     this.turnFaceUp(opt.obj, opt.kind);
     this.flush();
     return true;
@@ -10846,7 +10873,7 @@ function morphOf(def) {
   if (!def || def._morph !== undefined) return def ? def._morph : null;
   // P47: the cost is read/keyword.js's (rdKw.morph / megamorph / disguise); an unread cost is never offered
   const r = RKW.faceUpKw(def);
-  return (def._morph = r ? { kind: r.kind, cost: parseCost(r.cost) } : null);
+  return (def._morph = r ? Object.assign({ kind: r.kind, cost: parseCost(r.cost) }, r.parts ? { parts: r.parts } : {}) : null);
 }
 // "As this creature is turned face up, …" (Hooded Hydra's five counters).
 function faceUpReplacement(rec) { return RR.read(rec, null).form === 'face_up'; }

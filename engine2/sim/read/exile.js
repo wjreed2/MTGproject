@@ -130,6 +130,9 @@ function classify(e, rd, w, at, def, a) {
   // the exile is "exile it"; the life gain is the gain_life effect right after it in the same ability
   { const m = /^((?:you may )?exile (?:it|that card)) and you gain (?:\d+|x) life$/.exec(w), L = m && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
     if (m && !lc(e.text) && nx && nx.op === 'gain_life') w = m[1]; }
+  // T326 (Selective Obliteration): "Each player chooses a color. Then exile each permanent unless it's colorless or it's only the
+  // color its controller chose." (effects.js: each player's choice, then the permanents that are some other colour)
+  if (/^each player chooses a colou?r\. then exile each permanent unless it'?s colou?rless or it'?s only the colou?r its controller chose$/.test(w)) { rd.form = 'colour_keep'; rd.ownQual = true; return; }
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
   // T167: "exile target player's graveyard" filed with no zone (Grey Host Reinforcements): the whole graveyard, not a permanent
   const from = e.zone_from || f.zone || (/^exile (?:target (?:player|opponent)|that player|each opponent)'?s? graveyards?$/.test(w) ? 'graveyard' : null);

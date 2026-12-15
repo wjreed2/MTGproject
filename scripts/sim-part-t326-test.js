@@ -3178,5 +3178,132 @@ row("on op's Serra Angel: no flying or vigilance, can't attack or block; the Rod
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Reverse the Sands: redistribute any number of players' life totals");
+row('AI at 10 (op 30, op2 20): it trades for the 30; op2 is left alone', () => {
+  const H = mk({ me: ['Reverse the Sands'], op: [], op2: [] }, { ai: true, cards });
+  const [me, op, op2] = ['me', 'op', 'op2'].map(H.G); me.you.life = 10; op.you.life = 30; op2.you.life = 20;
+  H.cast('me:Reverse the Sands', { pool: 'WWCCCCCC' });
+  check('me 30, op 10, op2 20', me.you.life === 30 && op.you.life === 10 && op2.you.life === 20, [me.you.life, op.you.life, op2.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('AI already the highest (40 vs 30 / 20): no change', () => {
+  const H = mk({ me: ['Reverse the Sands'], op: [], op2: [] }, { ai: true, cards });
+  const [me, op, op2] = ['me', 'op', 'op2'].map(H.G); me.you.life = 40; op.you.life = 30; op2.you.life = 20;
+  H.cast('me:Reverse the Sands', { pool: 'WWCCCCCC' });
+  check('40 / 30 / 20', me.you.life === 40 && op.you.life === 30 && op2.you.life === 20, [me.you.life, op.you.life, op2.you.life]);
+});
+row('the person picks all three and hands out the totals: me 20, op 10, op2 30', () => {
+  const H = mk({ me: ['Reverse the Sands'], op: [], op2: [] }, { ai: false, cards });
+  const [me, op, op2] = ['me', 'op', 'op2'].map(H.G); me.you.life = 10; op.you.life = 30; op2.you.life = 20;
+  H.ans.targets = ['player:' + me.seat, 'player:' + op.seat, 'player:' + op2.seat];
+  H.ans.life_total = { seq: ['20 life', '10 life'] };
+  H.cast('me:Reverse the Sands', { pool: 'WWCCCCCC' });
+  check('asked which players', H.asked.some(x => /redistribute the life totals of which players/.test(x)), H.asked);
+  check('me 20, op 10, op2 30', me.you.life === 20 && op.you.life === 10 && op2.you.life === 30, [me.you.life, op.you.life, op2.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Fathom Seer: Morph—Return two Islands you control to their owner's hand; when turned face up, draw two cards");
+row('face down with two Islands: turning it up returns both Islands and draws two; with one Island it cannot be turned up', () => {
+  const H = mk({ me: ['Fathom Seer', 'Island x2', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const fs = g.you.library.find(o => o.def.name === 'Fathom Seer') || g.you.hand.find(o => o.def.name === 'Fathom Seer');
+  g.putFaceDown(fs, 'morph'); g.move(fs, 'battlefield'); fs.sick = false;
+  const isl = g.you.library.filter(o => o.def.name === 'Island').concat(g.you.hand.filter(o => o.def.name === 'Island')).slice(0, 2);
+  g.move(isl[0], 'battlefield'); g.dirty(); H.settle();
+  check('one Island: no face-up option', !g.faceUpOptions().some(x => x.obj === fs), g.faceUpOptions().map(x => x.kind));
+  g.move(isl[1], 'battlefield'); g.dirty(); H.settle();
+  const opt = g.faceUpOptions().find(x => x.obj === fs);
+  check('two Islands: it can be turned up', !!opt);
+  if (!opt) return;
+  const hand0 = g.you.hand.length;
+  g.payFaceUp(opt); H.settle();
+  check('face up', !fs.faceDown && fs.def.name === 'Fathom Seer');
+  check('both Islands back in hand', isl.every(o => o.zone === 'hand'), isl.map(o => o.zone));
+  check('drew two (hand +2 Islands +2 cards)', g.you.hand.length === hand0 + 4, g.you.hand.length - hand0);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Everlasting Torment: players can\'t gain life; damage can\'t be prevented; all damage is dealt as though its source had wither');
+row("Lightning Bolt on op's Craw Wurm and Grizzly Bears blocked by Gray Ogre: -1/-1 counters, not marked damage", () => {
+  const H = mk({ me: ['Everlasting Torment', 'Lightning Bolt', 'Grizzly Bears'], op: ['Craw Wurm', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'), op = H.G('op');
+  const et = H.put('me:Everlasting Torment'), cw = H.put('op:Craw Wurm'), go = H.put('op:Gray Ogre'), gb = H.put('me:Grizzly Bears'); gb.sick = false; H.settle();
+  check('nobody has wither as a keyword', ![cw, go, gb, et].some(o => (o.home || me).hasKw(o, 'wither')));
+  H.cast('me:Lightning Bolt', { pool: 'R', aim: 'op:Craw Wurm' });
+  check('Craw Wurm (6/4) has three -1/-1 counters, no marked damage', ((cw.counters || {})['-1/-1'] || 0) === 3 && !cw.damage, [cw.counters, cw.damage]);
+  check('it is a 3/1 now', op.chars(cw).power === 3 && op.chars(cw).toughness === 1, op.chars(cw).power + '/' + op.chars(cw).toughness);
+  H.t.duel(me, gb, { dg: op, blockers: [go] }, true); H.settle();
+  check('Grizzly Bears blocked by Gray Ogre: both got -1/-1 counters (combat too)', (gb.zone !== 'battlefield' || ((gb.counters || {})['-1/-1'] || 0) > 0) && (go.zone !== 'battlefield' || ((go.counters || {})['-1/-1'] || 0) > 0), [gb.zone, gb.counters, go.zone, go.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('players cannot gain life with it out', () => {
+  const H = mk({ me: ['Everlasting Torment', 'Healing Salve'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('me:Everlasting Torment'); H.settle(); me.you.life = 30;
+  me.gainLife(5);
+  check('still 30', me.you.life === 30, me.you.life);
+});
+
+console.log("Selective Obliteration: each player chooses a color; exile each permanent unless it's colorless or only the color its controller chose");
+row('AI seats: me keeps red (Hill Giant over Llanowar Elves), op keeps white (Serra Angel over Gray Ogre); Ornithopter and lands stay', () => {
+  const H = mk({ me: ['Selective Obliteration', 'Llanowar Elves', 'Hill Giant'], op: ['Gray Ogre', 'Serra Angel', 'Ornithopter'], op2: [] }, { ai: true, cards });
+  const gb = H.put('me:Llanowar Elves'), hg = H.put('me:Hill Giant'), go = H.put('op:Gray Ogre'), sa = H.put('op:Serra Angel'), orn = H.put('op:Ornithopter'), f = H.put('me:Forest'); H.settle();
+  H.cast('me:Selective Obliteration', { pool: 'WWCCCC' });
+  check('Llanowar Elves exiled, Hill Giant stays', gb.zone === 'exile' && hg.zone === 'battlefield', [gb.zone, hg.zone]);
+  check('Gray Ogre exiled, Serra Angel stays', go.zone === 'exile' && sa.zone === 'battlefield', [go.zone, sa.zone]);
+  check('Ornithopter (colorless) and the Forest stay', orn.zone === 'battlefield' && f.zone === 'battlefield', [orn.zone, f.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('the person chooses green: Llanowar Elves stays, Hill Giant goes', () => {
+  const H = mk({ me: ['Selective Obliteration', 'Llanowar Elves', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: false, cards });
+  const gb = H.put('me:Llanowar Elves'), hg = H.put('me:Hill Giant'), go = H.put('op:Gray Ogre'); H.settle();
+  H.ans.word = 'green';
+  H.cast('me:Selective Obliteration', { pool: 'WWCCCC' });
+  check('asked for a colour', H.asked.some(x => /choose a colou?r/.test(x)), H.asked);
+  check('Llanowar Elves stays, Hill Giant exiled', gb.zone === 'battlefield' && hg.zone === 'exile', [gb.zone, hg.zone]);
+  check("op's Gray Ogre stays (op chose red)", go.zone === 'battlefield', go.zone);
+});
+
+console.log('Cairn Wanderer: as long as a creature card with flying is in a graveyard, it has flying; the same for fear, first strike, …, landwalk, lifelink, protection, …');
+row("Serra Angel in op2's graveyard, Bog Wraith and White Knight in mine: flying, vigilance, swampwalk, first strike, protection from black; nothing else", () => {
+  const H = mk({ me: ['Cairn Wanderer', 'Bog Wraith', 'White Knight'], op: [], op2: ['Serra Angel'] }, { ai: true, cards });
+  const g = H.G('me'), o2 = H.G('op2');
+  const cw = H.put('me:Cairn Wanderer'); H.settle();
+  check('empty graveyards: no flying', !g.hasKw(cw, 'flying'));
+  const toGy = (h, n) => { const c = h.you.library.find(o => o.def.name === n) || h.you.hand.find(o => o.def.name === n); h.move(c, 'graveyard'); };
+  toGy(o2, 'Serra Angel'); toGy(g, 'Bog Wraith'); toGy(g, 'White Knight'); g.dirty(); o2.dirty(); H.settle();
+  check('flying and vigilance (Serra Angel, an opponent\'s graveyard)', g.hasKw(cw, 'flying') && g.hasKw(cw, 'vigilance'));
+  check('swampwalk (Bog Wraith)', g.hasKw(cw, 'swampwalk'));
+  check('first strike (White Knight)', g.hasKw(cw, 'first strike'));
+  const pt = require('../engine2/sim/table').protTexts(g, cw);
+  check('protection from black (White Knight)', pt.some(x => /protection from black/i.test(x)), pt);
+  check('no trample, no lifelink', !g.hasKw(cw, 'trample') && !g.hasKw(cw, 'lifelink'));
+  const ang = o2.you.graveyard.find(o => o.def.name === 'Serra Angel'); o2.move(ang, 'exile'); g.dirty(); o2.dirty(); H.settle();
+  check('Serra Angel exiled: flying gone', !g.hasKw(cw, 'flying'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Skullbriar, the Walking Grave: counters remain on it as it moves to any zone other than a player's hand or library");
+row('three +1/+1 counters: dies (graveyard: still 3), returns to the battlefield (a 4/4 with 3), then to hand: none', () => {
+  const H = mk({ me: ['Skullbriar, the Walking Grave'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sb = H.put('me:Skullbriar, the Walking Grave'); g.addCounter(sb, '+1/+1', 3); H.settle();
+  check('a 4/4 with three counters', g.chars(sb).power === 4, g.chars(sb).power);
+  g.move(sb, 'graveyard'); H.settle();
+  check('in the graveyard, still three +1/+1 counters', sb.zone === 'graveyard' && ((sb.counters || {})['+1/+1'] || 0) === 3, [sb.zone, sb.counters]);
+  g.move(sb, 'battlefield'); H.settle();
+  check('back on the battlefield: a 4/4', sb.zone === 'battlefield' && g.chars(sb).power === 4 && g.chars(sb).toughness === 4, g.chars(sb).power + '/' + g.chars(sb).toughness);
+  g.move(sb, 'exile'); H.settle();
+  check('exiled: still three', ((sb.counters || {})['+1/+1'] || 0) === 3, sb.counters);
+  g.move(sb, 'hand'); H.settle();
+  check('to hand: no counters', !sb.counters || !((sb.counters || {})['+1/+1']), sb.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a normal creature (Hill Giant) loses its counters as it dies', () => {
+  const H = mk({ me: ['Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); g.addCounter(hg, '+1/+1', 2); H.settle();
+  g.move(hg, 'graveyard');
+  check('no counters in the graveyard', !hg.counters, hg.counters);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

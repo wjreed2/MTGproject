@@ -225,6 +225,7 @@ function gainWords(e, a, def, rd, w, f, at) {
   // "Exchange your life total with this creature's toughness" (Tree of Redemption), "… with Evra's power"
   if ((m = /\bexchange (your|target opponent's) life total with (?:this creature|~|[a-z ,'-]+?)'s (toughness|power)\b/.exec(w + ' ' + f + ' ' + lc(at)))) { rd.form = 'exchange_stat'; rd.who = m[1] === 'your' ? 'you' : 'aim'; rd.stat = m[2]; return rd; }
   if (/\bexchange (?:your )?life totals? with (?:target opponent|target player|that player)\b/.test(w + ' ' + f)) { rd.form = 'exchange'; rd.who = 'you'; rd.with = 'aim'; if (/^you may\b/.test(w)) rd.may = true; return rd; }
+  if (/^redistribute any number of players'? life totals\.?$/.test(w.trim())) { rd.form = 'redistribute'; return rd; }   // T326 (Reverse the Sands): each chosen player gets one of their totals (effects.js; the pilots' chooseRedistribute)
   if (/\bexchange life totals\b|\blife totals?\b.*\bredistribute\b|\bredistribute\b/.test(w + ' ' + f)) { rd.form = 'exchange'; rd.unread = 'two target players exchange life totals: ' + (w || f).slice(0, 50); return rd; }
   // "Double target player's life total" (Beacon of Immortality), "double its controller's life total" (Celestial Mantle)
   if ((m = /\bdouble (your|target player's|its controller's|that player's) life total\b/.exec(w + ' ' + f))) { rd.form = 'double'; rd.who = { your: 'you', "target player's": 'aim', "its controller's": 'controller', "that player's": 'that' }[m[1]]; return rd; }

@@ -1364,7 +1364,8 @@ class Table {
     const strikesFirst = k => k.has('first strike') || k.has('double strike');
     // Wither and infect: damage to a creature is -1/-1 counters (120.3d), which lower power and toughness for the
     // regular damage step after first strike; `wc` counts them, `dmg` is marked damage.
-    const asCounters = k => k.has('infect') || k.has('wither');
+    const allW = ag.damageAsWither ? ag.damageAsWither() : false;   // T326: Everlasting Torment
+    const asCounters = k => allW || k.has('infect') || k.has('wither');
     const a = { p: Math.max(0, ag.combatPower(att)), t: A.toughness, dmg: att.damage, wc: 0, dt: false, dead: false, dealt: 0 };
     const bs = block.blockers.filter(b => b.zone === 'battlefield').map(b => { const B = dg.chars(b); return { b, p: this.blockShare(dg, b, att, Math.max(0, dg.combatPower(b)), apply), t: B.toughness, k: B.keywords, dmg: b.damage, wc: 0, dt: false, dead: false, dealt: 0, safe: preventsCombat(this, ag, att, dg, b) }; });
     let through = 0;
