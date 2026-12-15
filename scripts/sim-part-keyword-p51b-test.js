@@ -75,7 +75,10 @@ const tapped = (g, n) => g.bf.filter(o => o.def.name === n && o.tapped).length;
   // 'convoked' count; played three seats in sim-part-t213-test.js)
   { const r = rd('Ancient Imperiosaur', 'convoke');
     check('read: Ancient Imperiosaur — convoke read, its enters-with amount counts the creatures that convoked it', !!r && !r.unread, r); }
-  for (const [n, k] of [['Zephyr Singer', 'convoke'], ['Soulflayer', 'delve']])
+  // (T326: Zephyr Singer's "put a flying counter on each creature that convoked it" is read: cards.js gives the data's
+  // "that convoked it" object its "all"; played in sim-part-t326-test.js)
+  { const r = rd('Zephyr Singer', 'convoke'); check('read: Zephyr Singer — convoke read, its counter goes on each creature that convoked it', !!r && !r.unread, r); }
+  for (const [n, k] of [['Soulflayer', 'delve']])
     check(`read: ${n} — its line about what paid is not played: ${k} unread (a tail; the card is never verified)`, !!rd(n, k).unread, rd(n, k));
   check('read: "Affinity for widgets" (no such subtype) is unread', RKW.affinityOf('widgets') === null && RKW.affinityOf('green artifacts') === null);
 }

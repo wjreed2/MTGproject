@@ -760,7 +760,8 @@ function castOptions(def, entry) {
   // not one target (the data files no "all" for it).
   for (const k of ['activated', 'triggers', 'statics']) for (const r of def[k] || []) (function walk(es) { for (const e of es || []) {
     const f = e.target && e.target.object;
-    if (f && !f.all && !e.target.n_targets && /^attacking your opponents\b/i.test(String(f.text || '')) && !/\btarget\b/i.test(String(e.text || ''))) e.target = Object.assign({}, e.target, { object: Object.assign({}, f, { all: true }) });
+    // (T326: "put a flying counter on each creature that convoked it" (Zephyr Singer): the data's object reads "that convoked it", no "all")
+    if (f && !f.all && !e.target.n_targets && (/^attacking your opponents\b/i.test(String(f.text || '')) || (/^(?:each creature )?that convoked (?:it|this spell)$/i.test(String(f.text || '')) && /\beach creature that convoked (?:it|this spell)\b/i.test(String(e.text || (r.a && r.a.text) || '')))) && !/\btarget\b/i.test(String(e.text || ''))) e.target = Object.assign({}, e.target, { object: Object.assign({}, f, { all: true }) });
     walk(e.sub); if (e.modes && e.modes.options) for (const o of e.modes.options) walk(o);
   } })((r.a && r.a.effects) || []);
   // "Choose one. If you control a commander as you cast this spell, you may choose both instead." (Jeska's Will): the data

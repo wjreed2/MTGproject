@@ -3423,5 +3423,22 @@ row('a short choice (one Snake, then nothing) is filled up to exactly 4: two +1/
   check('two counters on Hill Giant', ((hg.counters || {})['+1/+1'] || 0) === 2, hg.counters);
 });
 
+console.log('Zephyr Singer: Convoke; when it enters, put a flying counter on each creature that convoked it');
+row('{U}{U} paid, Hill Giant and Gray Ogre convoke the {2}: each gets a flying counter (and flies); Llanowar Elves does not', () => {
+  const H = mk({ me: ['Zephyr Singer', 'Hill Giant', 'Llanowar Elves', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const a = H.put('me:Hill Giant'), b = H.put('me:Llanowar Elves'), c = H.put('me:Gray Ogre');
+  for (const o of g.bf.filter(o => o.def.isLand)) g.move(o, 'library');
+  a.sick = true; c.sick = true;   // (the AI convokes with creatures that could not attack anyway)
+  H.cast('me:Zephyr Singer', { pool: 'UU' });
+  const z = g.bf.find(o => o.def.name === 'Zephyr Singer');
+  check('Zephyr Singer resolved', !!z);
+  check('Hill Giant and Gray Ogre tapped for convoke', a.tapped && c.tapped, [a.tapped, c.tapped]);
+  check('a flying counter on each', ((a.counters || {}).flying || 0) === 1 && ((c.counters || {}).flying || 0) === 1, [a.counters, c.counters]);
+  check('they have flying', g.hasKw(a, 'flying') && g.hasKw(c, 'flying'));
+  check('Llanowar Elves: no counter', !((b.counters || {}).flying), b.counters);
+  check('Zephyr Singer itself: no counter', !((z && z.counters || {}).flying));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
