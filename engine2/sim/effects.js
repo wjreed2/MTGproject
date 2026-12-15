@@ -6638,6 +6638,7 @@ const OPS = {
   extra_turn(g, e, ctx) {
     const rd = e.rd || RXT.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'extra turn: ' + String(rd.unread).slice(0, 80)); }
+    if (rd.whenDid && !ctx.announcing && ctx.prevDid === false) return false;   // T326 (Regenerations Restored): "When you do": the step before did not
     // T42: "After that turn, that player takes an extra turn" (Emrakul): after the turn the gain_control before it controls
     if (rd.form === 'after_control') {
       if (ctx.announcing) return false;

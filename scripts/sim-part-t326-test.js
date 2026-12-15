@@ -3734,5 +3734,23 @@ row('op2 declines to draw: two cards drawn, 10 damage', () => {
   check('10 damage in all', (l0[0] - op.you.life) + (l0[1] - op2.you.life) === 10, [l0[0] - op.you.life, l0[1] - op2.you.life]);
 });
 
+console.log('Regenerations Restored: Vanishing 12; whenever time counters are removed: scry 1, gain 1 life; then if none are left, exile it, and when you do, take an extra turn');
+for (const left of [1, 3]) row(left === 1 ? 'the last time counter comes off: +1 life, exiled, an extra turn follows' : 'three counters, one comes off: +1 life, stays, no extra turn', () => {
+  const H = mk({ me: ['Regenerations Restored', 'Forest', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const rr = H.put('me:Regenerations Restored'); rr.counters.time = left; H.settle();
+  const L = g.you.library; for (const n of ['Island', 'Forest']) { const f = L.find(o => o.def.name === n) || g.you.hand.find(o => o.def.name === n); if (f.zone !== 'library') g.move(f, 'library'); L.splice(L.indexOf(f), 1); L.unshift(f); }
+  const l0 = g.you.life;
+  H.turn('me', { main2: () => {} });
+  check('+1 life', g.you.life - l0 === 1, g.you.life - l0);
+  if (left === 1) {
+    check('exiled', rr.zone === 'exile', rr.zone);
+    check('an extra turn taken', H.log(/\(extra turn\)/, 10).length === 1, H.log(/Turn/, 10));
+  } else {
+    check('stays with two counters', rr.zone === 'battlefield' && rr.counters.time === 2, [rr.zone, rr.counters]);
+    check('no extra turn', H.log(/extra turn/, 10).length === 0, H.log(/extra/, 10));
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

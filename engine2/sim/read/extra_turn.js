@@ -61,7 +61,11 @@ function read(e, a, def) {
   // vote_each loops the votes)
   { const V = /^for each [a-z][a-z' -]* vote, /.test(s) && a ? require('./vote').of(a.text) : null, m = V && !V.unread && !V.round && /^for each ([a-z][a-z' -]*?) vote, /.exec(s);
     if (m && V.opts && V.opts.includes(m[1])) s = s.slice(m[0].length); }
+  // T326: "Then if this enchantment has no time counters on it, exile it. When you do, take an extra turn after this one." (Regenerations
+  // Restored): the reflexive turn only when the step before it did (effects.js extra_turn rd.whenDid: ctx.prevDid)
+  let whenDid = false; s = s.replace(/^when you do, (?=(?:you )?take an extra turn\b)/, () => { whenDid = true; return ''; });
   const rd = (s && readWords(s, e)) || { unread: s || lc(a && a.text) || '(no words)' };
+  if (whenDid && !rd.unread) rd.whenDid = true;
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;
