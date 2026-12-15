@@ -324,6 +324,9 @@ function grammar(rd, w) {
   s = s.replace(/^(you may )?return to your hand (all [a-z ]+? cards) that were put into your graveyard from the battlefield this turn$/, (_, may, o) => (may || '') + 'return ' + o + ' from your graveyard to your hand');
   // the subject: "each player returns …", "that player returns …", "you return …"
   s = s.replace(/^(each player|that player|target player|each opponent|you) (?=(?:may )?(?:returns?|puts?|shuffles?)\b)/, (_, w) => { rd.who = w === 'you' ? 'you' : w.replace(' ', '_'); return ''; });
+  // T326: "you may pay {X}. When you do, return target creature card with mana value X …" (Isareth the Awakener): the payment
+  // is the choice, X the card's mana value (effects.js reanimate rd.payX: the card first, then {X} paid or the return skipped)
+  s = s.replace(/^you may pay \{x\}\. when you do,? (?=return target [a-z ]*?cards? with mana value x\b(?! or))/, () => { rd.payX = true; return ''; });
   s = s.replace(/^(?:if you do|when you do|if you can'?t|otherwise),? /, '');
   // T226: "Choose another target artifact creature you control. When that creature dies this turn, return it to the battlefield
   // tapped under your control." (Cryptek): the delayed trigger is runList's (RB.flow 27, effects.js whenDies); "it" is the dead creature
@@ -493,6 +496,25 @@ function classify(e, rd, w, at, def, a) {
     if (okAmt) { rd.xAmt = { kind: 'variable', formula: xm[1] }; if (capLost) tObj.text = (tObj.text ? tObj.text + ' ' : '') + 'mana value X or less'; }
   }
   if (!why && !rd.xAmt && rd.xWords && /\bmana value x\b/.test(lc(rd.what || '') + ' ' + lc(e.target && e.target.object && e.target.object.text || '')) && /\bwhere x is\b/.test(w) && !/\{x\}/i.test(String((a && a.cost && a.cost.mana) || ''))) { rd.form = 'unread'; rd.unread = 'mana value X where X is an amount (not a paid X): ' + w.slice(0, 120); return; }
+  // T326 (Isareth the Awakener, Tameshi, Ruthless Technomancer, Rydia, Ascend from Avernus): a cap the data dropped off the target
+  // while the sentence's object holds it, with no "where X is": a paid X caps what filter.js reads ("mana value X [or less]",
+  // "power / toughness X or less"), put back on the target; any other such words with nothing on the target to hold them: unread
+  if (!why && !rd.xAmt && !rd.xWords && !rd.totalMv && tObj) {
+    const q = /\bwith ((?:mana value|power|toughness) .+?)(?= from\b| in\b| to (?:the|your|its|their|an?)\b|$)/.exec(lc(rd.what || ''));
+    // "with mana value less than or equal to Carmen's power" (Carmen, Cruel Skymarcher): X is the source's power (rd.xAmt, as T8's;
+    // set on every reading: the words put on the target stay on the data, read again by the next game's deck)
+    const self = def && def.name ? lc(def.name).split(',')[0] : null;
+    const sp = q && /^mana value less than or equal to (.+?)'s power$/.exec(q[1]);
+    if (sp && (sp[1] === 'this creature' || sp[1] === '~' || (self && (sp[1] === self || sp[1] === lc(def.name))))) {
+      rd.xAmt = { kind: 'variable', formula: "this creature's power" };
+      if (!/\bmana value x or less\b/.test(lc(tObj.text || ''))) tObj.text = (tObj.text ? tObj.text + ' ' : '') + 'with mana value X or less';
+    }
+    const held = /\b(?:mana value|power|toughness)\b/.test(lc(tObj.text || '')) || !!tObj.mv_cmp || !!tObj.power_cmp || !!tObj.toughness_cmp;
+    if (q && !held) {
+      if (/^(?:mana value x(?: or less)?|(?:power|toughness) x or less)$/.test(q[1])) tObj.text = (tObj.text ? tObj.text + ' ' : '') + 'with ' + q[1].replace(/\bx\b/, 'X');   // (X as the words have it: Game#activatable's graveyard check leaves a cost's X to the cost)
+      else { rd.form = 'unread'; rd.unread = 'qualifier: with ' + q[1]; return; }
+    }
+  }
   if (!why && rd.condWords && !e.condition && !(PARENT.get(e) && PARENT.get(e).condition) && !(a && (a.condition || (a.trigger && a.trigger.condition)))) rd.form = 'unread', rd.unread = 'a condition the data does not hold: ' + rd.condWords;
   if (rd.form === 'unread') return;
   if (why) {

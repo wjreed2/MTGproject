@@ -2623,5 +2623,61 @@ row('Mocking Doppelganger: the copy gone, nothing is goaded any more', () => {
   check('no longer goaded', op.bf.every(o => !op.mustAttackNow(o)), op.bf.map(o => o.def.name));
 });
 
+console.log('Isareth the Awakener: whenever it attacks, you may pay {X}. When you do, return target creature card with mana value X from your graveyard to the battlefield with a corpse counter on it; if it would leave, exile it instead');
+row('AI, four lands, Gray Ogre (3) the only card: pays X=3, not 4; the Ogre returns with a corpse counter; destroyed, it is exiled', () => {
+  const H = mk({ me: ['Isareth the Awakener', 'Gray Ogre', 'Forest', 'Forest', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Isareth the Awakener'); H.put('me:Gray Ogre', 'graveyard'); for (let i = 0; i < 4; i++) H.put('me:Forest'); H.settle();
+  H.turn('me', { attack: [['me:Isareth the Awakener', 'op']] });
+  const og = g.bf.find(o => o.def.name === 'Gray Ogre');
+  check('X=3, one Forest left untapped', H.log(/pays \{X\} = 3/, 1).length === 1 && g.bf.filter(o => o.def.name === 'Forest' && !o.tapped).length === 1, [H.log(/pays/i, 2), g.bf.map(o => o.def.name + (o.tapped ? '(t)' : ''))]);
+  check('Gray Ogre back with a corpse counter', !!og && og.counters && og.counters.corpse === 1, g.bf.map(o => o.def.name + JSON.stringify(o.counters || {})));
+  if (og) { g.move(og, 'graveyard'); H.settle(); }
+  check('it left: exiled, not in the graveyard', g.you.exile.some(o => o.def.name === 'Gray Ogre') && !g.you.graveyard.some(o => o.def.name === 'Gray Ogre'), [g.you.exile.map(o => o.def.name), g.you.graveyard.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('AI, Hill Giant (4) only, three lands: no X has a target: pays nothing', () => {
+  const H = mk({ me: ['Isareth the Awakener', 'Hill Giant', 'Forest', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Isareth the Awakener'); H.put('me:Hill Giant', 'graveyard'); for (let i = 0; i < 3; i++) H.put('me:Forest'); H.settle();
+  H.turn('me', { attack: [['me:Isareth the Awakener', 'op']] });
+  check('nothing paid, the Giant stays', H.log(/pays/i, 1).length === 0 && g.you.graveyard.some(o => o.def.name === 'Hill Giant') && g.bf.filter(o => o.def.name === 'Forest' && !o.tapped).length === 3, [H.log(/pays|return/i, 3), g.bf.map(o => o.def.name + (o.tapped ? '(t)' : ''))]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const x of [3, 0]) row(`person, Gray Ogre (3) and Hill Giant (4): I pay X=${x}: ${x ? 'only the Ogre is offered and returns' : 'nothing returns'}`, () => {
+  const H = mk({ me: ['Isareth the Awakener', 'Gray Ogre', 'Hill Giant', 'Forest', 'Forest', 'Forest', 'Forest'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Isareth the Awakener'); H.put('me:Gray Ogre', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); for (let i = 0; i < 4; i++) H.put('me:Forest'); H.settle();
+  H.ans.pay_x = x; H.ans.cards = ['Hill Giant'];
+  H.turn('me', { attack: [['me:Isareth the Awakener', 'op']] });
+  if (x) check('Gray Ogre returned, Hill Giant (4) not', g.bf.some(o => o.def.name === 'Gray Ogre') && g.you.graveyard.some(o => o.def.name === 'Hill Giant'), [g.bf.map(o => o.def.name), H.asked]);
+  else check('nothing returned, no mana spent', g.you.graveyard.length === 2 && g.bf.filter(o => o.def.name === 'Forest' && !o.tapped).length === 4, [g.you.graveyard.map(o => o.def.name), H.log(/pays|return/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Tameshi, Reality Architect: {X}{W}, return a land you control: return target artifact or enchantment card with mana value X or less from your graveyard to the battlefield (the data dropped the cap off the target)");
+row('X=1: Sol Ring returns; Gilded Lotus (5) alone in the graveyard: it cannot be activated for X=1', () => {
+  const H = mk({ me: ['Tameshi, Reality Architect', 'Sol Ring', 'Gilded Lotus', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Tameshi, Reality Architect'); H.put('me:Plains'); const gl = H.put('me:Gilded Lotus', 'graveyard'); H.settle();
+  check('Lotus only: no activation for X=1', H.activate('me:Tameshi, Reality Architect', 0, { pool: ['W', 'C'], x: 1, keepTurn: true }) === null && gl.zone === 'graveyard', [gl.zone, H.log(/return/i, 2)]);
+  const sr = H.put('me:Sol Ring', 'graveyard');
+  H.activate('me:Tameshi, Reality Architect', 0, { pool: ['W', 'C'], x: 1, keepTurn: true });
+  check('Sol Ring returns, the Lotus stays', sr.zone === 'graveyard' ? false : g.bf.some(o => o.def.name === 'Sol Ring') && g.you.graveyard.some(o => o.def.name === 'Gilded Lotus'), [g.bf.map(o => o.def.name), g.you.graveyard.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Carmen, Cruel Skymarcher: whenever Carmen attacks, return up to one target permanent card with mana value less than or equal to Carmen's power from your graveyard to the battlefield");
+for (const ctr of [0, 1]) for (const ai of [true, false]) row(`power ${2 + ctr}: Sol Ring (1), Gray Ogre (3), Gilded Lotus (5) in the graveyard: ${ctr ? (ai ? 'the AI returns one of mana value 3 or less' : 'I return Gray Ogre') : (ai ? 'only Sol Ring fits' : 'Gray Ogre is not offered')}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Carmen, Cruel Skymarcher', 'Sol Ring', 'Gray Ogre', 'Gilded Lotus'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const c = H.put('me:Carmen, Cruel Skymarcher'); H.put('me:Sol Ring', 'graveyard'); H.put('me:Gray Ogre', 'graveyard'); H.put('me:Gilded Lotus', 'graveyard'); H.settle();
+  if (ctr) g.addCounter(c, '+1/+1', 1, { by: g });
+  if (!ai) H.ans.cards = ['Gray Ogre'];
+  H.turn('me', { attack: [['me:Carmen, Cruel Skymarcher', 'op']] });
+  const back = g.bf.filter(o => ['Sol Ring', 'Gray Ogre', 'Gilded Lotus'].includes(o.def.name)).map(o => o.def.name);
+  check('the Lotus (5) stays', g.you.graveyard.some(o => o.def.name === 'Gilded Lotus'), back);
+  if (!ctr && ai) check('Sol Ring returns', back.join() === 'Sol Ring', back);
+  if (!ctr && !ai) check('Gray Ogre (3) not returned', !back.includes('Gray Ogre'), back);
+  if (ctr && ai) check('one returns, mana value 3 or less', back.length === 1 && back[0] !== 'Gilded Lotus', back);
+  if (ctr && !ai) check('Gray Ogre returns', back.join() === 'Gray Ogre', back);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

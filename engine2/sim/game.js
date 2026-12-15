@@ -8077,7 +8077,9 @@ class Game {
       { // T15: an X chosen by the cost (energy, a discarded card's mana value) is the X the targets are checked with
         const px = extra && (extra.discardMvX ? extra.discardMvX.st.x : extra.energyX ? extra.energyX.dflt : null), was = this._runX;
         if (px != null) this._runX = px;
-        try { if (!this.targetsAvailable(a.effects, obj)) return null; } finally { this._runX = was; } }
+        // T326: an {X} in the mana cost is not chosen yet: any card that X could be (Tameshi's "mana value X or less", filter.js _xOpen)
+        const xo = this._xOpen; if (px == null && /\{x\}/i.test(String(c.mana || ''))) this._xOpen = this.available({ abilityOf: obj, rec });
+        try { if (!this.targetsAvailable(a.effects, obj)) return null; } finally { this._runX = was; this._xOpen = xo; } }
       if ((a.effects || []).some(e => e.op === 'counter_spell') && !(this.table && this.table.stack.some(it => it.kind === 'spell' && it.obj !== obj))) return null;
     }
     // "Activate only if you have no cards in hand" / "…if you created a token this turn" (the condition reader, read/branch.js).

@@ -13106,7 +13106,17 @@ function runList0(g, list, ctx) {
         if (did) { pc.energy = have - rp.energy; g.note(`    pays ${rp.energy} energy`); }
       } else if (rp && rp.x) {   // "you may pay {X}. When you do" (Electro): X chosen now, the reflexive trigger's X
         let max = 0; while (max < 60 && g.planPay(parseCost('{' + (max + 1) + '}'))) max++;
-        const k = max && g.pilot.choosePayX ? Math.max(0, Math.min(max, g.pilot.choosePayX(g, ctx.src, max, String(e.text || '').slice(0, 80)) | 0)) : 0;
+        let k = max && g.pilot.choosePayX ? Math.max(0, Math.min(max, g.pilot.choosePayX(g, ctx.src, max, String(e.text || '').replace(/^you may pay \{x\}\.\s*when you do,\s*/i, '').slice(0, 100)) | 0)) : 0;   // (the reason: what happens, not the payment again)
+        // T326: the reflexive trigger's target needs that X ("return target creature card with mana value X", Isareth the Awakener):
+        // the AI pays the largest X with a legal target, none at all when no X has one (the person chooses X themselves)
+        if (k > 0 && !g.isHuman) {
+          const effsX = (leaf ? list.slice(list.indexOf(e)) : e.sub).map(x => (x === e && leaf ? Object.assign({}, x, { condition: null }) : x));
+          if (effsX.some(x => x && x.target && /\bmana value x\b/i.test(String((x.target.object && x.target.object.text) || '')))) {
+            const was = g._runX; let j = k;
+            try { for (; j > 0; j--) { g._runX = j; if (g.targetsAvailable(effsX, ctx.src)) break; } } finally { g._runX = was; }
+            k = j;
+          }
+        }
         did = k > 0;
         if (did) { const c = parseCost('{' + k + '}'), pl = g.planPay(c); g.pay(g.livePlan ? g.livePlan(c, pl) : pl); g.note(`    pays {X} = ${k}`); ctx.x = k; }
       } else if (rp) {
