@@ -90,6 +90,9 @@ function readWords(s, e, a, kind, def) {
   if (/^for each opponent, create a tapped token that'?s a copy of [^.]+? attacking that (?:opponent|player)$/.test(s) && sub.length === 1 && sub0.op === 'create_token') {
     const ct = require('./create_token').read(sub0, a, def);
     if (ct && !ct.unread && ct.copy && ct.copy.eachOpp === 'attacking') return { form: 'once' }; }
+  // T326 (Protection Racket): "repeat the following process for each opponent in turn order. Reveal the top card of your library. That
+  // player may pay life equal to that card's mana value. If they do, exile that card. Otherwise, put it into your hand."
+  if (/^repeat the following process for each opponent in turn order\. reveal the top card of your library\. that player may pay life equal to that card'?s mana value\. if they do, exile that card\. otherwise, put it into your hand$/.test(s) && sub.length && sub0.op === 'reveal') return { form: 'opp_pay_reveal' };
   // T326 (The Caves of Androzani II, III): "For each non-Saga permanent, choose a counter on it. You may put an additional counter of
   // that kind on that permanent." (the data's sub one put_counter of those words): each permanent with a counter, every player's
   if (/^for each non-saga permanent, choose a counter on it\. you may put an additional counter of that kind on that permanent$/.test(s) && sub.length === 1 && sub0.op === 'put_counter') return { form: 'perm_kind_more', notSub: 'saga' };

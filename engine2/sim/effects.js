@@ -7264,6 +7264,24 @@ const OPS = {
       do { ctx.last = null; did = run(g, e.sub, ctx) || did; k++; } while (k < 300 && !g.eliminated && g.pilot.chooseRepeat && g.pilot.chooseRepeat(g, ctx, 'any number of times'));
       return did;
     }
+    if (rd.form === 'opp_pay_reveal') {
+      // Protection Racket: for each opponent in turn order, the top card is revealed; that opponent may pay life equal to its mana
+      // value (119.4: only with that much life) to exile it, else it goes to this player's hand. The opponent's own pilot decides
+      // (a person is asked; the AI pays for a card worth denying while it stays above 10 life).
+      if (ctx.announcing) return false;
+      let did = false;
+      for (const p of g.livingOpps()) {
+        const h = p.game, top = g.you.library[0];
+        if (!top || !h || h.eliminated) break;
+        g.note(`    reveals ${top.def.name}`); g.revealed([top], 'library');
+        const mv = top.def.mv || 0, can = h.you.life >= mv;
+        const pay = can && (h.isHuman ? !!(h.pilot.chooseMay && h.pilot.chooseMay(h, { src: ctx.src }, `pay ${mv} life to exile ${g.name}'s ${top.def.name}`)) : (mv === 0 || (!top.def.isLand && h.you.life - mv > 10 && mv >= 3)));
+        if (pay) { if (mv) h.loseLife(mv); g.note(`    ${h.name} pays ${mv} life: ${top.def.name} is exiled`); g.move(top, 'exile'); }
+        else { g.note(`    ${h.name} doesn't pay: ${top.def.name} into ${g.name}'s hand`); g.move(top, 'hand'); }
+        did = true;
+      }
+      return did;
+    }
     if (rd.form === 'perm_kind_more') {
       // The Caves of Androzani: every non-Saga permanent on the table with a counter: its counter kind chosen (one kind there: that
       // one), then may one more of it. The person is asked both; the AI adds a good kind to its own and a bad kind to an opponent's.

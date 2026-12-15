@@ -2377,12 +2377,12 @@ for (const [extra, ok] of [[2, true], [1, false]]) for (const ai of ok ? [true, 
   const H = mk({ me: ['Isolated Watchtower', 'Forest', 'Plains'], op: ['Forest', 'Island', 'Swamp', 'Mountain'], op2: [] }, { ai, cards });
   const g = H.G('me'), iw = H.put('me:Isolated Watchtower'); H.put('me:Plains');
   for (const n of ['Forest', 'Island', 'Swamp', 'Mountain'].slice(0, 2 + extra)) H.put('op:' + n);
-  const fo = H.find('me:Forest'); g.move(fo, 'library'); g.you.library.splice(g.you.library.indexOf(fo), 1); g.you.library.push(fo); H.settle();
+  const fo = H.find('me:Forest'); g.move(fo, 'library'); g.you.library.splice(g.you.library.indexOf(fo), 1); g.you.library.unshift(fo); H.settle();
   if (!ai) { H.ans.may = true; H.ans.library = { seq: [[]] }; H.ans.cards = { seq: [[]] }; }
   const r = H.activate('me:Isolated Watchtower', 0, { pool: ['C', 'C'], keepTurn: true });
   if (!ok) { check("can't activate", r == null && iw.tapped !== true, [r, iw.tapped]); return; }
   const f2 = g.bf.find(o => o.def.name === 'Forest');
-  check('activated: Forest onto the battlefield tapped', !!f2 && f2.tapped === true && f2 !== fo, [r, f2 && f2.tapped, H.log(/scry|reveal|Forest/i, 6)]);
+  check('activated: Forest onto the battlefield tapped', !!f2 && f2.tapped === true && fo.zone !== 'library', [r, f2 && f2.tapped, H.log(/scry|reveal|Forest/i, 6)]);
   if (!ai) check('asked whether to reveal', H.asked.some(a => /^may: .*reveal the top card/.test(String(a))), H.asked);
   check('no gaps', H.skips().length === 0, H.skips());
 });
@@ -2391,13 +2391,24 @@ row("Isolated Watchtower: I decline to reveal: the Forest stays on top, person",
   const H = mk({ me: ['Isolated Watchtower', 'Forest', 'Plains'], op: ['Forest', 'Island', 'Swamp', 'Mountain'], op2: [] }, { ai: false, cards });
   const g = H.G('me'); H.put('me:Isolated Watchtower'); H.put('me:Plains');
   for (const n of ['Forest', 'Island', 'Swamp', 'Mountain']) H.put('op:' + n);
-  const fo = H.find('me:Forest'); g.move(fo, 'library'); g.you.library.splice(g.you.library.indexOf(fo), 1); g.you.library.push(fo); H.settle();
-  const top = () => g.you.library[g.you.library.length - 1];
+  const fo = H.find('me:Forest'); g.move(fo, 'library'); g.you.library.splice(g.you.library.indexOf(fo), 1); g.you.library.unshift(fo); H.settle();
+  const top = () => g.you.library[0];
   const t0 = top(); H.ans.may = false;
   H.activate('me:Isolated Watchtower', 0, { pool: ['C', 'C'], keepTurn: true });
-  check('nothing put onto the battlefield; the same card on top', !g.bf.some(o => o.def.name === 'Forest') && top() === t0, [H.log(/scry|reveal|Forest/i, 6)]);
+  check('nothing put onto the battlefield; the Forest still on top', !g.bf.some(o => o.def.name === 'Forest') && top() === t0 && t0 === fo, [H.log(/scry|reveal|Forest/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row("Isolated Watchtower: Command Tower (not basic) on top, kept there by the scry and revealed: it stays in the library, person", () => {
+  const H = mk({ me: ['Isolated Watchtower', 'Command Tower', 'Plains'], op: ['Forest', 'Island', 'Swamp', 'Mountain'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Isolated Watchtower'); H.put('me:Plains');
+  for (const n of ['Forest', 'Island', 'Swamp', 'Mountain']) H.put('op:' + n);
+  const ct = H.find('me:Command Tower'); g.move(ct, 'library'); g.you.library.splice(g.you.library.indexOf(ct), 1); g.you.library.unshift(ct); H.settle();
+  H.ans.scry = []; H.ans.may = true;
+  H.activate('me:Isolated Watchtower', 0, { pool: ['C', 'C'], keepTurn: true });
+  check('Command Tower still on top of the library, nothing entered', g.you.library[0] === ct && !g.bf.some(o => o.def.name === 'Command Tower'), [ct.zone, g.you.library.indexOf(ct), H.log(/scry|reveal|put onto/i, 6), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log("Faerie Slumber Party: return all creatures to their owners' hands; for each opponent who controlled a creature returned this way, you create two 1/1 flying Faeries that can block only fliers");
 for (const [who, n] of [[['op', 'op2'], 4], [['op'], 2], [[], 0]]) for (const ai of [true, false]) row(`creatures: mine${who.map(s => ', ' + s + "'s").join('')}: ${n} Faeries, ${ai ? 'AI' : 'person'}`, () => {
   const H = mk({ me: ['Faerie Slumber Party', 'Centaur Courser'], op: ['Gray Ogre', 'Ornithopter'], op2: ['Hill Giant'] }, { ai, cards });
@@ -2452,6 +2463,21 @@ for (const ai of [true, false]) row(`my Hill Giant (+1/+1), op's Gray Ogre (+1/+
   if (ai) check("Gray Ogre: two stun counters, still one +1/+1", go.counters.stun === 2 && go.counters['+1/+1'] === 1, go.counters);
   else check('Gray Ogre unchanged', go.counters.stun === 1 && go.counters['+1/+1'] === 1, [go.counters, H.asked]);
   check('the Saga has no extra lore counter beyond two', cv.counters.lore === 2, cv.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Protection Racket: at the beginning of your upkeep, for each opponent in turn order: reveal the top card; that player may pay life equal to its mana value to exile it, else it goes to your hand");
+for (const low of [false, true]) row(`top Hill Giant then Forest; op at ${low ? '3 life (can\'t pay 4)' : 'full life'}: ${low ? 'Hill Giant into my hand' : 'op pays 4, Hill Giant exiled'}; op2 lets the Forest into my hand`, () => {
+  const H = mk({ me: ['Protection Racket', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); H.put('me:Protection Racket');
+  const hgi = H.find('me:Hill Giant'), fo = H.find('me:Forest');
+  for (const c of [fo, hgi]) { g.move(c, 'library'); const L = g.you.library; L.splice(L.indexOf(c), 1); L.unshift(c); }
+  if (low) op.you.life = 3; const l0 = op.you.life, l2 = op2.you.life; H.settle();
+  H.turn('me', {});
+  const hg = g.you.exile.concat(g.you.hand).find(o => o.def.name === 'Hill Giant');
+  if (low) check('Hill Giant into my hand, op still at 3', !!hg && hg.zone === 'hand' && op.you.life === 3, [hg && hg.zone, op.you.life, H.log(/reveal|pays|doesn/i, 6)]);
+  else check('op paid 4 life, Hill Giant exiled', !!hg && hg.zone === 'exile' && op.you.life === l0 - 4, [hg && hg.zone, op.you.life, H.log(/reveal|pays|doesn/i, 6)]);
+  check('Forest into my hand, op2 paid nothing', g.you.hand.some(o => o.def.name === 'Forest') && op2.you.life === l2, [H.log(/reveal|pays|doesn/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
