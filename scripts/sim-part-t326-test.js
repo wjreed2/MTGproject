@@ -1689,5 +1689,24 @@ for (const ai of [true, false]) row(`enters: a Bird each; Ornithopter (artifact 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Sevinne, the Chronoclasm: whenever you cast your first instant or sorcery spell from your graveyard each turn, copy that spell");
+for (const ai of [true, false]) row(`Think Twice from hand: no copy; flashback Think Twice: copied (two cards); a second flashback that turn: no copy, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Sevinne, the Chronoclasm', 'Think Twice', 'Think Twice', 'Think Twice'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Sevinne, the Chronoclasm'); H.settle();
+  const copies = () => H.log(/Sevinne, the Chronoclasm triggers/, 50).length;
+  H.put('me:Think Twice', 'hand'); let h0 = g.you.hand.length;
+  H.cast('me:Think Twice', { pool: ['U', 'C'] }); H.settle();
+  check('from hand: one card, no trigger', g.you.hand.length === h0 && copies() === 0, [h0, g.you.hand.length, copies()]);
+  H.put('me:Think Twice', 'graveyard'); h0 = g.you.hand.length;
+  const tt = g.you.graveyard.filter(x => x.def.name === 'Think Twice');
+  H.cast('me:Think Twice', { pool: ['U', 'C', 'C'], from: 'graveyard' }); H.settle();
+  check('first from the graveyard: copied, two cards', g.you.hand.length === h0 + 2 && copies() === 1, [h0, g.you.hand.length, copies(), H.log(/Sevinne|Think Twice|cop/i, 8)]);
+  h0 = g.you.hand.length;
+  H.cast('me:Think Twice', { pool: ['U', 'C', 'C'], from: 'graveyard' }); H.settle();
+  check('second from the graveyard: one card, no trigger', g.you.hand.length === h0 + 1 && copies() === 1, [h0, g.you.hand.length, copies(), H.log(/Sevinne|Think Twice|cop/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

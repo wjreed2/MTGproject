@@ -156,10 +156,11 @@ function readSpellWords(s0) {
 // "their first noncreature spell each turn", "your second spell each turn", "your first spell during each opponent's turn"
 function readNth(s) {
   let m;
-  if ((m = /^(?:your|their) (first|second|third|fourth|fifth) (.*?)\s*(?:spells?)? (?:each turn|in a turn)$/.exec(s))) {
+  if ((m = /^(?:your|their) (first|second|third|fourth|fifth) (.*?)\s*(?:spells?)?( from your graveyard)? (?:each turn|in a turn)$/.exec(s))) {
     const f = readSpellWords((m[2] || '').trim() || 'spell');
     if (f.unread) return { unread: s };
-    return { nth: { n: ORD[m[1]], f } };
+    // "your first instant or sorcery spell from your graveyard each turn" (Sevinne): only spells cast from there are counted
+    return { nth: Object.assign({ n: ORD[m[1]], f }, m[3] ? { from: 'graveyard' } : {}) };
   }
   // "a spell other than your first spell each turn", "a spell other than the first spell they cast each turn"
   if ((m = /^(.+?) other than (?:your|their|the) first (?:([a-z ]+?) )?spell (?:they cast |that player casts )?each turn$/.exec(s))) {
@@ -302,6 +303,7 @@ function readHead(text, def) {
   { const tm = /^(.*?spells?|.*?card|an? [a-z ]+?) ((?:that targets|with a single target|with \w+ or more targets).*)$/.exec(s); if (tm) { const tg = readTargets(tm[2]); if (!tg) return { unread: head.slice(0, 120) }; rd.targets = tg; s = tm[1]; } }
   const nt = readNth(s);
   if (nt && nt.unread) return { unread: head.slice(0, 120) };
+  if (nt && nt.nth && nt.nth.from) rd.from = nt.nth.from;
   if (nt) { rd.nth = nt.nth; const f = nt.spell || { alts: [{ noun: 'spell', all: [] }], adj: {} }; rd.alts = f.alts; Object.assign(rd.adj, f.adj); }
   else {
     const f = readSpellWords(s);
@@ -424,7 +426,7 @@ function nthOk(G, rd, evt, src, F) {
   const L0 = Array.isArray(evt.castLog) ? evt.castLog : [], now = L0.length ? L0[L0.length - 1].turn : undefined;
   const log = now === undefined ? L0 : L0.filter(e => e.turn === undefined || e.turn === now);
   if (!log.length) return false;
-  const fit = e => (e.def ? spellFits(G, nth.f, { def: e.def, kicked: e.kicked, castX: e.castX, stolen: e.stolen }, src, F) : true);
+  const fit = e => (!nth.from || e.from === nth.from) && (e.def ? spellFits(G, nth.f, { def: e.def, kicked: e.kicked, castX: e.castX, stolen: e.stolen }, src, F) : true);
   const k = log.filter(fit).length;           // the last entry is this spell (Game#cast pushes it before the event)
   return nth.not ? k !== nth.n || !fit(log[log.length - 1]) : fit(log[log.length - 1]) && k === nth.n;
 }

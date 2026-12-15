@@ -112,7 +112,16 @@ function classify(e, rd, w0, a, def) {
   w = w.replace(/["”]+$/, '').trim();
   if (def && def.name) { const nm = lc(def.name.split(' // ')[0]); if (nm.length > 3) w = w.split(nm).join('this spell'); }
   // the piece "You may choose new targets for the copies." on its own (Increasing Vengeance): read with the copies beside it
-  if (/^(?:you may|each of those players may) choose (?:a )?new targets? for (?:the|that|their) cop(?:y|ies)$/.test(w)) return set('noop', { newTargets: 'may' });
+  if (/^(?:you may|each of those players may) choose (?:a )?new targets? for (?:the|that|their) cop(?:y|ies)$/.test(w)) {
+    // "Whenever you cast …, copy that spell. You may choose new targets for the copy." with the copy itself missing from the data
+    // (Sevinne, the Chronoclasm: only this piece was filed): this piece is the copy (before: nothing was copied)
+    if (a && a.trigger && a.trigger.event === 'cast_spell' && /, copy that spell\. you may choose new targets for the copy\.?$/.test(at) && !((a.effects || []).some(x => x && x !== e && x.op === 'copy_spell'))) {
+      classify(e, rd, 'copy that spell', a, def);
+      if (rd.form === 'copy' && rd.newTargets !== 'may') rd.newTargets = 'may';
+      return rd;
+    }
+    return set('noop', { newTargets: 'may' });
+  }
   if (/^copy it for each time you paid its replicate cost\b/.test(w)) return set('by', { by: 'replicate' });
   // T178: "Until end of turn, whenever a player casts an instant or sorcery spell, that player copies it and may choose new targets
   // for the copy" (Bonus Round; 603.7c): a delayed trigger for the rest of the turn (form 'turn_watch', `kinds`), each copy made
