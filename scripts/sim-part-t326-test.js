@@ -3563,5 +3563,20 @@ row('person pays and picks its own Lightning Bolt and Island: to the bottom of i
   check('asked for the cards', H.asked.some(q => /from a single graveyard/.test(q)), H.asked);
 });
 
+console.log("Foray of Orcs: Amass Orcs 2. When you do, it deals X damage to target creature an opponent controls, X the amassed Army's power");
+row('no Army: a 0/0 Orc Army with two counters; 2 damage to Hill Giant. Cast again: the Army is 4/4, 4 damage kills Craw Wurm', () => {
+  const H = mk({ me: ['Foray of Orcs'], op: ['Hill Giant', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('op:Hill Giant'), cw = H.put('op:Craw Wurm');
+  H.cast('me:Foray of Orcs', { pool: 'RCCC', aim: 'op:Hill Giant' });
+  const army = g.bf.find(o => o.def.subLc && o.def.subLc.includes('army'));
+  check('an Orc Army 2/2', !!army && g.chars(army).power === 2 && g.chars(army).toughness === 2 && army.def.subLc.includes('orc'), army && g.chars(army));
+  check('2 damage to Hill Giant', hg.damage === 2, hg.damage);
+  const fo = g.you.graveyard.find(o => o.def.name === 'Foray of Orcs'); g.move(fo, 'hand');
+  H.cast('me:Foray of Orcs', { pool: 'RCCC', aim: 'op:Craw Wurm' });
+  check('the same Army, now 4/4', g.bf.filter(o => o.def.subLc && o.def.subLc.includes('army')).length === 1 && g.chars(army).power === 4, g.chars(army));
+  check('Craw Wurm (6/4) dies to 4', cw.zone === 'graveyard', [cw.zone, cw.damage]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

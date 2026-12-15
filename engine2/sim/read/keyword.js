@@ -1285,6 +1285,9 @@ function tokenForms(name, s, def) {
   if (name === 'investigate' && /\binvestigates?\b(?: (?:once|twice|three times|x times|that many times|for each\b[^.]*))?/.test(s)) out.push('make');
   if (name === 'amass' && /\bamass(?:es)? (?:[a-z]+ )?(?:\d+|x)\b/.test(s)) out.push('make');
   if (name === 'incubate' && /\bincubates? (?:\d+|x)\b/.test(s)) out.push('make');
+  // T326: "When you do, … deals X damage …, where X is the amassed Army's power" (Foray of Orcs): the Army the amass before it put
+  // counters on (amount.js 'amassed', effects.js ctx.amassed), not a token of its own
+  if (name === 'amass' && /\bwhere x is the amassed army'?s power\b/.test(s)) out.push('amassed');
   if (new RegExp('\\bsacrific(?:e|es|ed|ing) ' + NUMWORD + '?\\s?(?:untapped |tapped )?(?:[a-z]+ )?' + N + '\\b').test(s)) out.push('sacrifice');
   if (new RegExp('\\b(?:for each|number of|the number of) (?:[a-z]+ )?' + N + '\\b').test(s)) out.push('count');
   if (new RegExp('\\bif you control (?:\\w+ or more|at least \\w+) ' + N + '\\b').test(s)) out.push('count');
