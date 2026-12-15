@@ -2212,5 +2212,20 @@ row(`op has nothing face up in exile: nothing happens, no life, AI`, () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Grime Gorger: attacks: exile up to one card of each card type from defending player's graveyard; a +1/+1 counter for each card exiled this way");
+for (const ai of [true, false]) row(`${ai ? 'AI: four (a creature, an artifact, an instant, a land)' : 'person picks Memnite, Hill Giant, Sol Ring: only two fit the types'}; that many counters, ${ai ? 'AI' : 'person'}`, () => {
+  const names = ['Hill Giant', 'Memnite', 'Sol Ring', 'Lightning Bolt', 'Forest', 'Shock'];
+  const H = mk({ me: ['Grime Gorger'], op: names, op2: ['Craw Wurm'] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), gg = H.put('me:Grime Gorger'); const gy = names.map(n => H.put('op:' + n, 'graveyard')); const cw = H.put('op2:Craw Wurm', 'graveyard'); gg.sick = false; H.settle();
+  if (!ai) H.ans.cards = ['Memnite', 'Hill Giant', 'Sol Ring'];
+  H.turn('me', { attack: [['me:Grime Gorger', 'op']] });
+  const ex = gy.filter(x => x.zone === 'exile').map(x => x.def.name);
+  if (ai) check('four exiled: Hill Giant or Memnite, Sol Ring or Memnite, one instant, Forest', ex.length === 4 && ex.includes('Forest') && ex.filter(n => /Bolt|Shock/.test(n)).length === 1, [ex]);
+  else check('Memnite and Hill Giant exiled, Sol Ring stays', ex.length === 2 && ex.includes('Memnite') && ex.includes('Hill Giant'), [ex]);
+  check(`${ai ? 4 : 2} +1/+1 counters`, ((gg.counters || {})['+1/+1'] || 0) === (ai ? 4 : 2), [gg.counters]);
+  check("op2's graveyard untouched", cw.zone === 'graveyard', [cw.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

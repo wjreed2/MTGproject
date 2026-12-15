@@ -2916,6 +2916,29 @@ const OPS = {
     const rd = RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'replace' || rd.form === 'hideaway' || rd.form === 'stack_instead') return false;   // read and done elsewhere
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'exile: ' + rd.unread); }
+    // T326 (read/exile.js 'gy_each_type', Grime Gorger): up to one card of each card type from a graveyard: the cards chosen must
+    // each stand for a card type none of the others stands for (an artifact creature is one of either). The AI takes as many as
+    // a matching allows; the person chooses, and a pick past what the types allow is dropped
+    if (rd.form === 'gy_each_type') {
+      if (ctx.announcing) return false;
+      const d = rd.whose === 'you' ? g : F.defendingGame(g, ctx.src, ctx.evt && ctx.evt.obj);
+      if (!d || d === 'many' || d.eliminated) return false;
+      const TY = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
+      const tys = o => TY.filter(t => o.def.types.has(t) || (t === 'kindred' && o.def.types.has('tribal')));
+      const match = list => {   // the most of list that get a card type each (augmenting paths), in list order
+        const owner = new Map();
+        const tryIt = (o, seen) => { for (const t of tys(o)) { if (seen.has(t)) continue; seen.add(t); const was = owner.get(t); if (!was || tryIt(was, seen)) { owner.set(t, o); return true; } } return false; };
+        for (const o of list) tryIt(o, new Set());
+        return list.filter(o => [...owner.values()].includes(o));
+      };
+      const gy = d.you.graveyard.filter(o => tys(o).length);
+      if (!gy.length) return false;
+      let picks;
+      if (g.isHuman && g.pilot.chooseUpTo) picks = match([].concat(g.pilot.chooseUpTo(g, gy, Math.min(gy.length, TY.length), null) || []).filter(o => gy.includes(o)));
+      else picks = match(gy.slice().sort((a, b) => tys(a).length - tys(b).length || (b.def.mv || 0) - (a.def.mv || 0)));
+      for (const o of picks) { d.move(o, 'exile'); if (o.zone === 'exile') { (ctx.exiled = ctx.exiled || []).push(o); g.note(`    exiles ${d === g ? '' : d.name + "'s "}${o.def.name} from the graveyard`); } }
+      return picks.length > 0;
+    }
     // T326 (read/exile.js 'linked_to_gy', Foreboding Steamboat): a card exiled with this permanent to its owner's graveyard
     if (rd.form === 'linked_to_gy') {
       if (ctx.announcing) return false;

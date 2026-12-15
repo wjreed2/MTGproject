@@ -255,6 +255,10 @@ function classify(e, rd, w, at, def, a) {
     const m = /\blook at the top (\w+) cards? of (your|target opponent's|target player's|that player's|each opponent's) library\b/.exec(at);
     return set('library', { whose: m[2] === 'your' ? 'you' : /each/.test(m[2]) ? 'each_opponent' : /target/.test(m[2]) ? 'target' : 'that', look: num(m[1]) || 1, pick: 1, untilNonland: false });
   }
+  // T326 (Grime Gorger): "exile up to one card of each card type from defending player's graveyard": a set of that graveyard's
+  // cards, each counted for a card type no other one is (205.2a; effects.js exile 'gy_each_type')
+  { const m = /^exile up to one card of each card type from (defending player's|your) graveyard$/.exec(w);
+    if (m) return set('gy_each_type', { whose: m[1] === 'your' ? 'you' : 'defending' }); }
   // a whole kind of card from a graveyard
   { const m = /^exile all ([a-z ,]+ )?cards from (target player's|target opponent's|that player's|your|each opponent's|all) graveyards?$/.exec(w);
     if (m) return set('graveyard', { whose: /^target/.test(m[2]) ? 'target' : m[2] === "that player's" ? 'that' : m[2] === 'your' ? 'you' : m[2] === 'all' ? 'each_player' : 'each_opponent', whole: true }); }
