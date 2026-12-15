@@ -7450,6 +7450,13 @@ class Game {
         if (obj.zone === 'battlefield') { this.addMod(obj, { kw: 'haste', [info.mode]: true }); obj.sick = false; if (!dash) obj.blitzMoves = mv; }
         this.endStep.push(this.delayed(() => { if (obj.zone !== 'battlefield' || (obj.moves || 0) !== mv) return; if (dash) { this.note(`${d.name} returns to hand (dash)`); this.move(obj, 'hand'); } else this.sacrifice(obj); }, obj, dash ? 'Dash — return it to its owner\'s hand at the beginning of the next end step' : 'Blitz — sacrifice it at the beginning of the next end step'));
       }
+      // T326 (Strago and Relm, effects.js cast_now castGains): a spell cast this way that gained haste and "At the beginning of the end
+      // step, sacrifice this creature" keeps both as the permanent it becomes (the object that left the stack, one zone change on)
+      if (obj.castGains) { const gn = obj.castGains; obj.castGains = null;
+        if (obj.zone === 'battlefield' && (obj.moves || 0) === gn.mv + 1) {
+          if (gn.haste) { this.addMod(obj, { kw: 'haste' }); this.note(`    ${d.name} has haste`); }
+          if (gn.sacEnd) { const mv = obj.moves || 0; ((this.table && this.table.active) || this).endStep.push(this.delayed(() => { if (obj.zone === 'battlefield' && (obj.moves || 0) === mv && !obj.neutered) (obj.home || this).sacrifice(obj); }, obj, 'At the beginning of the end step, sacrifice this creature')); }
+        } }
       if (d.isAura) this._auraLand(obj, ctx);
     } else {
       // Storm: once more for each spell cast before it this turn.

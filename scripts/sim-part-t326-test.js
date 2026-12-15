@@ -1956,5 +1956,21 @@ row(`Phoenix exiled from the graveyard first: the trigger has no target (603.3d)
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Strago and Relm: {2}{R},{T}: target opponent exiles until an instant, sorcery or creature card; you may cast it free; a creature spell cast this way gains haste and \"At the beginning of the end step, sacrifice this creature.\"");
+for (const ai of [true, false]) row(`op's Forest then Hill Giant exiled; I cast Hill Giant: it attacks with haste (op 40 -> 37), sacrificed at the end step; Strago gains nothing, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Strago and Relm'], op: ['Hill Giant', 'Forest'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); const s = H.put('me:Strago and Relm'); s.sick = false; H.settle();
+  top(H, 'op:Hill Giant'); top(H, 'op:Forest');
+  if (!ai) { H.ans.targets = 'op'; H.ans.target_player = 'op'; }
+  let hg = null, hasteNow = false;
+  H.turn('me', { main1: () => { H.activate('me:Strago and Relm', 0, { pool: ['R', 'C', 'C'], keepTurn: true, aim: 'player:op' }); H.settle(); hg = g.bf.find(x => x.def.name === 'Hill Giant'); hasteNow = !!hg && g.hasKw(hg, 'haste'); }, attack: [['me:Hill Giant', 'op']] });
+  check('Hill Giant cast under my control', !!hg, [H.log(/Strago|Hill Giant|exile/i, 8), H.asked]);
+  check('it has haste', hasteNow);
+  check('Strago did not gain haste', !g.hasKw(s, 'haste') || !s.mods || !s.mods.some(m => m.kw === 'haste'));
+  check('it attacked: op at 37', o.you.life === 37, [o.you.life, H.log(/attack|Hill Giant/i, 6)]);
+  check('sacrificed at the end step', !!hg && hg.zone !== 'battlefield', hg && hg.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

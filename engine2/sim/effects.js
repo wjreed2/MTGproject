@@ -4387,7 +4387,7 @@ const OPS = {
     if (rd.unread) { if (!ctx.announcing) skip(g, ctx, 'grant_keyword: ' + rd.unread); return false; }
     // a keyword that is part of what a permanent becomes ("becomes a 3/3 creature with haste", read/change_type.js): that change gave it
     if (e.inShape) return ctx.announcing ? false : !!(ctx.shapeDid && ctx.shapeDid.size);
-    if (rd.by === 'copy_spell') return false;                         // "The copy gains haste" (Choreographed Sparks): copyStackSpell
+    if (rd.by === 'copy_spell' || rd.by === 'play_from_zone') return false;   // "The copy gains haste" (Choreographed Sparks): copyStackSpell; T326 the spell cast this way (Strago and Relm): Game#resolve castGains
     if (rd.form === 'spell_gains') return spellGains(g, ctx, rd.kw, rd.n, rd.both);   // T24: Taigam's "that spell gains rebound"
     const kw = rd.kw, until = rd.until;
     if (rd.form === 'goad') return OPS.goad(g, e, ctx);
@@ -6313,7 +6313,14 @@ const OPS = {
         return false;
       }
       case 'static': return false;                   // a standing permission: rules.js classifyStatic / Game#castFromOptions
-      case 'cast_now': { const did = castNow(g, e, ctx, rd, ff); if (!ctx.announcing) ctx.castWayDid = !!did; return did; }   // (T301: read/branch.js k 'cast_way')
+      case 'cast_now': {
+        const was = g._castWayRec; if (!ctx.announcing) g._castWayRec = [];
+        let did; try { did = castNow(g, e, ctx, rd, ff); } finally { if (!ctx.announcing) { ctx.castWayObjs = g._castWayRec || []; g._castWayRec = was; } }
+        if (!ctx.announcing) ctx.castWayDid = !!did;
+        // T326 (Strago and Relm, read/play_from_zone.js castWayBranch rd.gains): the spell cast keeps them as the permanent it becomes (Game#resolve)
+        if (!ctx.announcing && rd.gains) for (const o of ctx.castWayObjs) if (o.zone === 'stack' && (!rd.gains.type || o.def.types.has(rd.gains.type))) o.castGains = Object.assign({}, rd.gains, { mv: o.moves || 0 });
+        return did;
+      }   // (T301: read/branch.js k 'cast_way')
       case 'exiled_with': {
         // "Until end of turn, you may cast a creature spell from among cards exiled with this artifact" (Serpent's Soul-Jar)
         if (ctx.announcing) return false;
@@ -11014,6 +11021,7 @@ function castFreeNow(g, cands, max, opts) {
     o.castFree = true;
     g.cast(o, info); n++;
     if (opts && opts.record) opts.record.push(o);   // T23: the spells cast this way (ctx.castWay)
+    if (Array.isArray(g._castWayRec)) g._castWayRec.push(o);   // T326: the spells a cast-now cast (ctx.castWayObjs)
   }
   return n;
 }

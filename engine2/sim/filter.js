@@ -2105,7 +2105,7 @@ function evalRd(g, rd, ctx, src) {
       if (rd.above == null) return true;
       return gy.slice(i + 1).filter(o => !rd.aboveKind || o.def.isCreature).length >= rd.above;
     }
-    case 'cast_way': return !!(ctx && ctx.castWayDid);   // T301: "If you cast a spell this way" after a cast-now (read/play_from_zone.js castWayBranch)
+    case 'cast_way': return !!(ctx && ctx.castWayDid) && (!rd.type || (ctx.castWayObjs || []).some(o => o.def.types.has(rd.type)));   // (T326: "a creature spell": ctx.castWayObjs)   // T301: "If you cast a spell this way" after a cast-now (read/play_from_zone.js castWayBranch)
     case 'did': return rd.neg ? !(ctx && ctx.prevDid) : !!(ctx && ctx.prevDid);
     case 'that_gy_empty': { const o = ((ctx && ctx.last) || [])[0]; if (!o || o.zone !== 'exile') return null; const T = g.table, h = (T ? T.games : [g]).find(x => x.you.exile.includes(o)); return h ? h.you.graveyard.length === 0 : null; }   // T326 (read/branch.js, Nezumi Graverobber)
     case 'cant_sac': return !(ctx && ((ctx.sacrificedAll && ctx.sacrificedAll.length) || ctx.sacrificed));   // T326 (read/branch.js, Xathrid Demon)

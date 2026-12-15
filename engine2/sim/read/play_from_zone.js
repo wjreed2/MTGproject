@@ -964,7 +964,7 @@ function walk(effs, a, def, nested) {
 // T301: "You may cast target … card … from your graveyard. … If you cast a spell this way, put a +1/+1 counter on ~" (Helmut Zemo):
 // a branch right after a cast-now that holds that condition is "if the cast before it happened" (k 'cast_way': filter.js
 // condition reads ctx.castWayDid, set by the cast-now). Before, the condition was text that answered false: the counter never came.
-const CAST_WAY = /^if you cast a spell this way$/;
+const CAST_WAY = /^if you cast an? (?:(creature|instant|sorcery|artifact|enchantment|planeswalker) )?spell this way$/;
 function castWayBranch(effs) {
   const list = (effs || []).filter(x => x && typeof x === 'object');
   for (let i = 1; i < list.length; i++) {
@@ -972,8 +972,21 @@ function castWayBranch(effs) {
     if (x.op !== 'branch' || !x.condition || !CAST_WAY.test(lc(x.condition.text).trim().replace(/[.,]$/, ''))) continue;
     const prev = list.slice(0, i).reverse().find(y => !(y.op === 'exile' && y.rd && y.rd.form === 'replace'));   // (the exile-instead rider sits between)
     if (!prev || prev.op !== 'play_from_zone' || !prev.rd || prev.rd.form !== 'cast_now') continue;
-    const rd = { k: 'cast_way', instead: false };
+    const ty = CAST_WAY.exec(lc(x.condition.text).trim().replace(/[.,]$/, ''))[1] || null;
+    const rd = Object.assign({ k: 'cast_way', instead: false }, ty ? { type: ty } : {});
     try { Object.defineProperty(rd, '_key', { value: String(x.condition.text), enumerable: false }); x.condition.rd = rd; } catch (_) { /* frozen */ }
+    // T326: "If you cast a creature spell this way, it gains haste and 'At the beginning of the end step, sacrifice this creature.'"
+    // (Strago and Relm): the spell cast keeps both as the permanent it becomes (prev.rd.gains: effects.js cast_now marks the spell,
+    // Game#resolve applies them, as a copy's gains, copy_spell.js); the two grants in the branch are the cast-now's words
+    { const sub = (x.sub || []).filter(y => y && typeof y === 'object');
+      const kw = sub.find(y => y.op === 'grant_keyword' && /^haste$/i.test(String(y.keyword || '')) && !y.duration && y.target && y.target.object && /^that (?:creature )?spell$/i.test(String(y.target.object.text || '')));
+      const tr = sub.find(y => y.op === 'grant_ability' && y.granted && y.granted.kind === 'triggered' && y.granted.event === 'end_step' && /^at the beginning of the end step, sacrifice this creature\.?$/i.test(String(y.text || '').trim()));
+      if (sub.length && sub.every(y => y === kw || y === tr) && (ty === 'creature' || !ty)) {
+        prev.rd.gains = { haste: !!kw, sacEnd: !!tr, type: ty || null };
+        const by = (y, v) => Object.defineProperty(y, 'rd', { value: v, enumerable: false, writable: true, configurable: true });
+        if (kw) by(kw, { kw: 'haste', until: null, form: 'read_elsewhere', where: 'play_from_zone', by: 'play_from_zone' });
+        if (tr) by(tr, { key: 'by:play_from_zone', standing: false, st: null, form: 'by', by: 'play_from_zone', unread: null });
+      } }
   }
 }
 // T194: "If a spell cast this way would be put into your graveyard, exile it instead" filed as its own effect (an exile, or a
