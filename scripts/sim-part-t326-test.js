@@ -325,5 +325,21 @@ for (const ai of [true, false]) row(`cast from hand, ${ai ? 'AI' : 'person'}`, (
   check('no gaps after', H.skips().length === 0, H.skips());
 });
 
+console.log("Price of Knowledge: at the beginning of each opponent's upkeep, damage to that player equal to the number of cards in that player's hand");
+row('each opponent is dealt their own hand size, the controller none', () => {
+  const H = mk({ me: ['Price of Knowledge', 'Gray Ogre', 'Hill Giant'], op: ['Gray Ogre', 'Hill Giant', 'Think Twice'], op2: ['Gray Ogre'] }, { cards });
+  H.put('me:Price of Knowledge');
+  const hand = s => H.G(s).you.hand, set = (s, n) => { const g = H.G(s); while (g.you.hand.length > n) { const o = g.you.hand.pop(); o.zone = 'library'; g.you.library.push(o); } while (g.you.hand.length < n && g.you.library.length) { const o = g.you.library.shift(); o.zone = 'hand'; g.you.hand.push(o); } };
+  const l = s => H.G(s).you.life, l0 = { me: l('me'), op: l('op'), op2: l('op2') };
+  set('op', 3); H.turn('op', { main1: () => {} });   // (upkeep before the draw: 3 cards)
+  check('op dealt 3 in their upkeep', l('op') === l0.op - 3, [l('op'), H.log(/Price of Knowledge|damage/i, 6)]);
+  set('op2', 5); H.turn('op2', {});
+  check('op2 dealt 5 in their upkeep', l('op2') === l0.op2 - 5, [l('op2'), H.log(/Price of Knowledge|damage/i, 6)]);
+  check('op not dealt again in op2\'s upkeep', l('op') === l0.op - 3);
+  H.turn('me', {});
+  check('the controller is not dealt damage in their own upkeep', l('me') === l0.me, l('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
