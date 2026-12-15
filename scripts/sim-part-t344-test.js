@@ -341,5 +341,47 @@ row('Expropriate: the caster\'s own money vote: a permanent you own already your
   check('Expropriate (own vote): no gaps', H.skips().length === 0, H.skips());
 });
 
+// ── Secret bids: Wheel of Misfortune ─────────────────────────────────────────────────────────────────────────────────────
+console.log('Wheel of Misfortune: "Each player secretly chooses a number 0 or greater, then all players reveal those numbers" (read/reveal.js bid, effects.js bidOp, pilot.chooseBid / human.js); damage equal to the highest number to each player who chose it (filter.js quantity, read/damage.js bid_high); "each player who didn\'t choose the lowest number discards their hand, then draws seven" (read/repeat_for_each.js bid_seats)');
+const wheel = (caster, bids) => {
+  const seats = { me: ['Grizzly Bears', 'Hill Giant'], op: ['Hill Giant', 'Memnite'], op2: ['Memnite', 'Shock'] }; seats[caster] = ['Wheel of Misfortune'].concat(seats[caster]);
+  const H = mk(seats, { cards });
+  for (const [k, v] of Object.entries(bids)) if (k === 'me') H.ans.secret_number = v; else H.G(k).pilot.chooseBid = () => v;
+  H.put('me:Hill Giant', 'hand'); H.put('op:Memnite', 'hand'); H.put('op2:Shock', 'hand');
+  H.cast(caster + ':Wheel of Misfortune', caster === 'me' ? { keepTurn: true } : {});
+  return H;
+};
+row('Wheel of Misfortune (you cast): you 3, op 0, op2 3 (WHO: you and op2 take 3 and wheel; op keeps its hand and life)', () => {
+  const H = wheel('me', { me: 3, op: 0, op2: 3 });
+  check('Wheel: the person is asked for a secret number', H.asked.some(q => /^secret_number: Wheel of Misfortune: secretly choose a number 0 or greater/.test(q)), H.asked);
+  check('Wheel: revealed together', said(H, /the numbers are revealed: me 3, op 0, op2 3 \(highest 3, lowest 0\)/), H.log(/revealed/));
+  check('Wheel: you 37, op2 37, op 40', H.G('me').you.life === 37 && H.G('op2').you.life === 37 && H.G('op').you.life === 40, H.life());
+  check('Wheel: you and op2 discarded their hands (Hill Giant, Shock) and hold seven', H.z('me', 'graveyard').includes('Hill Giant') && H.z('op2', 'graveyard').includes('Shock') && H.G('me').you.hand.length === 7 && H.G('op2').you.hand.length === 7, [H.z('me', 'graveyard'), H.z('op2', 'graveyard'), H.G('me').you.hand.length, H.G('op2').you.hand.length]);
+  check('Wheel: op (lowest) kept Memnite in hand, drew nothing', H.G('op').you.hand.length === 1 && H.G('op').you.hand[0].def.name === 'Memnite' && !H.z('op', 'graveyard').length, [H.G('op').you.hand.map(c => c.def.name), H.z('op', 'graveyard')]);
+  check('Wheel: no gaps', H.skips().length === 0, H.skips());
+});
+row('Wheel of Misfortune (AI op casts): you 0, op 2, op2 5 (WHO: op2 takes 5; op and op2 wheel; you keep your hand)', () => {
+  const H = wheel('op', { me: 0, op: 2, op2: 5 });
+  check('Wheel (AI): the person is asked', H.asked.some(q => /^secret_number: Wheel of Misfortune/.test(q)), H.asked);
+  check('Wheel (AI): op2 35; you 40; op 40', H.G('op2').you.life === 35 && H.G('me').you.life === 40 && H.G('op').you.life === 40, H.life());
+  check('Wheel (AI): op and op2 hold seven; you keep Hill Giant', H.G('op').you.hand.length === 7 && H.G('op2').you.hand.length === 7 && H.G('me').you.hand.length === 1, [H.G('me').you.hand.length, H.G('op').you.hand.length, H.G('op2').you.hand.length]);
+  check('Wheel (AI): no gaps', H.skips().length === 0, H.skips());
+});
+row('Wheel of Misfortune: everyone 0: no damage, no one wheels', () => {
+  const H = wheel('me', { me: 0, op: 0, op2: 0 });
+  check('Wheel (all 0): life and hands unchanged', H.G('me').you.life === 40 && H.G('op').you.life === 40 && H.G('op2').you.life === 40 && H.G('me').you.hand.length === 1 && H.G('op').you.hand.length === 1 && H.G('op2').you.hand.length === 1, [H.life()]);
+  check('Wheel (all 0): no gaps', H.skips().length === 0, H.skips());
+});
+row('Wheel of Misfortune: AI pilots bid (the AI\'s own choice) and the rules still hold', () => {
+  const H = mk({ me: ['Grizzly Bears'], op: ['Wheel of Misfortune', 'Hill Giant'], op2: ['Memnite'] }, { cards, ai: true });
+  H.cast('op:Wheel of Misfortune');
+  const rv = H.log(/revealed/).join(' '), b = {}; for (const k of ['me', 'op', 'op2']) { const x = new RegExp('[:,] ' + k + ' (\\d+)').exec(rv); if (x) b[k] = +x[1]; }
+  const m = Object.keys(b).length === 3;
+  check('Wheel (AI bids): revealed', m, rv);
+  if (m) { const hi = Math.max(b.me, b.op, b.op2);
+    check('Wheel (AI bids): each highest bidder lost that much, the others nothing', ['me', 'op', 'op2'].every(k => H.G(k).you.life === 40 - (b[k] === hi ? hi : 0)), [b, H.life()]); }
+  check('Wheel (AI bids): no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

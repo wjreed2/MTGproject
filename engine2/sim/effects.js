@@ -1861,7 +1861,7 @@ function drawSeats(g, e, ctx, rd) {
       if (pick !== undefined) return fromPick(pick);
       if (rd.who === 'target_player' && (!g.table || aiSelf(e, ctx))) return [g];
       return one(g.targetOpp());
-    case 'each_player': return all();
+    case 'each_player': return ctx.onlySeats ? all().filter(s => ctx.onlySeats.includes(seatGame(g, s))) : all();   // (T344 onlySeats: Wheel of Misfortune's bid_seats)
     case 'each_other': if (rd.otherThan === 'that') { const t = thatSeat(g, e, ctx, rd); return t ? all().filter(s => s !== t) : []; } return apnap(g, g.livingOpps());
     case 'each_opponent': return apnap(g, g.livingOpps());
     case 'that': return one(thatSeat(g, e, ctx, rd));
@@ -2213,7 +2213,7 @@ function discardSeats(g, e, ctx, rd) {
   const ofPick = p => (p ? (p.self ? [g] : p.opp && !p.opp.dead && p.opp.game ? [p.opp.game] : []) : null);
   switch (rd.who) {
     case 'you': return [g];
-    case 'each_player': return order(living());
+    case 'each_player': return order(living()).filter(h => !ctx.onlySeats || ctx.onlySeats.includes(h));   // (T344 onlySeats: Wheel of Misfortune's bid_seats)
     case 'each_opponent': return order(g.livingOpps().map(p => p.game));
     case 'target_players': return order(((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null)));   // T75: chosen on announcement, rechecked now
     case 'couldnt': return order((ctx.couldntWho || []).filter(h => rd.couldntOpps ? h !== g : true));
@@ -5459,7 +5459,7 @@ const OPS = {
     if (rd.whose === 'opps' || rd.whose === 'each') ctx.searchers = ctx.tempted = searchers;
     return did;
   },
-  reveal(g, e, ctx) { return peek(g, e, ctx); },
+  reveal(g, e, ctx) { const rd = RRV.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || '' }, ctx.src && ctx.src.def); if (rd && rd.form === 'bid') return bidOp(g, ctx); return peek(g, e, ctx); },
   look_at(g, e, ctx) { return peek(g, e, ctx); },
   scry(g, e, ctx) { return scryLike(g, e, ctx, 'library'); },
   surveil(g, e, ctx) { return scryLike(g, e, ctx, 'graveyard'); },
@@ -6918,6 +6918,13 @@ const OPS = {
     }
     // the data gave the sub no words: it is the repeat's sentence ("put a +1/+1 counter on each …"), read by its own reader
     if (rd.form === 'vote_wrap') return run(g, e.sub || [], ctx);   // T344 (read/repeat_for_each.js: Expropriate)
+    if (rd.form === 'bid_seats') {   // T344 (Wheel of Misfortune): "each player" in these steps is the players who did not bid lowest
+      if (ctx.announcing) return false;
+      const B = ctx.bids; if (!B) return skip(g, ctx, 'repeat_for_each: no numbers revealed');
+      const only = [...B.by].filter(([h, n]) => !h.eliminated && n !== B[rd.not]).map(([h]) => h);
+      if (!only.length) { g.note('    every player chose the ' + (rd.not === 'low' ? 'lowest' : 'highest') + ' number'); return false; }
+      return run(g, e.sub || [], Object.assign(Object.create(ctx), { onlySeats: only }));
+    }
     if (rd.form === 'once') {
       const list = e._once || Object.defineProperty(e, '_once', { value: (e.sub || []).map(x => { const c = Object.assign({}, x, { text: x.text || e.text }, x.target && x.target.object ? { target: Object.assign({}, x.target, { object: Object.assign({}, x.target.object, { all: true }) }) } : {}); COV.alias(c, x); return c; }), enumerable: false })._once;
       return run(g, list, ctx);
@@ -10664,7 +10671,23 @@ function randomPick(g, cands, n) { const pool = cands.slice(), out = []; while (
 // ── play_from_zone (P15): the handler's pieces; every wording was read by read/play_from_zone.js (e.rd) ──
 const RPZ = require('./read/play_from_zone');
 const RSL = require('./read/search_library');   // P17: search wordings read once (e.rd)
-const RRV = require('./read/reveal');   // P45: reveal / look_at wordings read once (e.rd)
+const RRV = require('./read/reveal');
+/**
+ * T344: "Each player secretly chooses a number 0 or greater, then all players reveal those numbers simultaneously and determine the
+ * highest and lowest numbers" (Wheel of Misfortune; read/reveal.js bid): every player chooses without seeing another's (the
+ * person is asked: pilot.chooseBid), then all are shown. ctx.bids = { by: Map(game -> n), high, low } for the steps after it.
+ */
+function bidOp(g, ctx) {
+  if (ctx.announcing) return false;
+  const T = g.table, games = T ? T.games : [g], a = Math.max(0, games.indexOf((T && T.active) || g));
+  const order = games.slice(a).concat(games.slice(0, a)).filter(h => h && !h.eliminated && !h.over);
+  const by = new Map();
+  for (const h of order) { let n = h.pilot.chooseBid ? h.pilot.chooseBid(h, ctx.src) : 0; n = Math.max(0, Math.floor(+n || 0)); by.set(h, n); }
+  const ns = [...by.values()], high = Math.max(...ns), low = Math.min(...ns);
+  g.note(`    the numbers are revealed: ${order.map(h => h.name + ' ' + by.get(h)).join(', ')} (highest ${high}, lowest ${low})`);
+  ctx.bids = { by, high, low };
+  return true;
+}   // P45: reveal / look_at wordings read once (e.rd)
 const DUR_WORDS = { turn: 'this turn', next_turn: 'until the end of your next turn', exiled: 'for as long as it remains exiled', next_end_step: 'until your next end step', next_upkeep: 'until your next upkeep' };
 /** A permission to play `o` from exile (Game#exilePlayable reads it): how long, with what mana, and what ends it. */
 function grant(g, o, rd, ctx, grp) {
@@ -12060,6 +12083,7 @@ function dealDamage(g, e, ctx) {
       if (ea.players === 'all' || ea.players === 'opps' || ea.players === 'others') for (const p of g.livingOpps()) to.push({ pick: { opp: p } });
       if (ea.players === 'opps_but_evt') { const ex = ctx.evt && (ctx.evt.opp || (ctx.evt.victim && g.opps.find(p => p.game === ctx.evt.victim))); for (const p of g.livingOpps()) if (p !== ex) to.push({ pick: { opp: p } }); }   // Kediss: "each other opponent"
       // T16: "each opponent who discarded their hand this way" (Snort): the discard before it recorded who (ctx.discardedBy)
+      if (ea.players === 'bid_high') { const B = ctx.bids; if (!B) return skip(g, ctx, 'damage: the highest number: no numbers revealed'); for (const [h, n] of B.by) if (n === B.high && !h.eliminated) to.push({ pick: h === g ? { self: true } : { opp: g.opps.find(p => p.game === h) } }); }   // T344
       if (ea.players === 'opps_chose') { const by = ctx.votes && ctx.votes.byVoter; if (!by) return skip(g, ctx, 'damage: who chose ' + ea.opt + ': no choices made'); for (const p of g.livingOpps()) if (by.some(x => x.voter === p.game && x.vote === ea.opt)) to.push({ pick: { opp: p } }); }   // T344
       if (ea.players === 'opps_discarded') { if (!ctx.discardedBy) return skip(g, ctx, 'damage: who discarded this way: nothing recorded'); for (const p of g.livingOpps()) if ((ctx.discardedBy.get(p.game) || []).length) to.push({ pick: { opp: p } }); }
       break;

@@ -2969,6 +2969,9 @@ function makePilot(options) {
       else for (const h of g.table ? g.livingOpps().map(p => p.game) : []) for (const o of h.bf) if (!o.def.isLand && (!(c && c.blockers) || h.isCreature(o))) add(o);
       return n.odd > n.even ? 'odd' : 'even';
     },
+    /** T344: "Each player secretly chooses a number 0 or greater" (Wheel of Misfortune): the highest bidders take that much damage,
+     *  everyone above the lowest wheels their hand. A thin hand wants the new seven (1, rarely the highest); otherwise 0. */
+    chooseBid(g, src) { return g.you.hand.length <= 2 && g.you.life > 6 ? 1 : 0; },
     chooseNumber(g, src, lo, hi) {
       const all = g.bf.concat(g.table ? g.foreignBf() : []).filter(o => (o.home || g).isCreature(o) && !(o.home || g).hasKw(o, 'indestructible'));
       let best = hi, bestV = -Infinity;

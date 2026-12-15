@@ -568,6 +568,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     const q = m[1].slice(0, tm.index).trim();
     rd.to = 'each'; rd.each = { perms: { types: tm[1] === 'permanent' ? [] : [tm[1]], all: true, text: q || undefined }, players: null, ofAim: m[2] === 'opponent' ? 'opps' : 'all' };
   } else if (rd.from === 'each_src' && /^\s*to its (?:controller|owner)$/.test(toW)) { rd.to = 'player'; rd.player = 'src_ctl'; }   // Rakdos Charm: each to its own controller
+  // T344 (Wheel of Misfortune): "deals damage equal to the highest number to each player who chose that number": the highest
+  // bidders of the secret bid just revealed (effects.js bidOp), the caster too
+  else if (/\bto each player who chose that number$/.test(toW.trim()) && /\bdeterm\w* the highest and lowest numbers\b/.test(at)) { rd.to = 'each'; rd.each = { perms: null, players: 'bid_high' }; rd.ownQual = true; }
   else if (who === 'you' || /^ ?(?:to )?you$|\bdamage to you\b/.test(toW) && !/\byou and\b|\bto you or\b/.test(toW)) rd.to = 'you';
   // (T47, Viseling / Iron Maiden: "at the beginning of each opponent's upkeep, … deals X damage to that player" is the event's
   // player, not each opponent, whatever the data's who says; as Sulfuric Vortex below)

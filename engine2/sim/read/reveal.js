@@ -67,6 +67,8 @@ function read(e, a, def, cl) {
   const words = clean(VERB[e.op].test(own) || !cl || (own && /\bthe rest\b/.test(own)) ? own : cl, def).replace(/\.$/, '');
   const rd = { key, own, words, form: null, pub: e.op === 'reveal' };
   e.rd = rd;
+  // T344 (Wheel of Misfortune): a secret bid, each player a number 0 or more, revealed together (effects.js bidOp: ctx.bids)
+  if (e.op === 'reveal' && /^each player secretly chooses a number (?:0|zero) or greater, then all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way$/.test(words)) { rd.form = 'bid'; return rd; }
   // T20: "Destroy target creature. Its controller manifests dread." (Unwanted Remake), "counter target spell. Its controller
   // manifests dread." (Fear of Impostors): the data's look_at holds the keyword action (701.62); the controller of the object
   // the step before removed (ctx.thatController) manifests dread

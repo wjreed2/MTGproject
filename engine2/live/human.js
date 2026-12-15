@@ -1225,6 +1225,9 @@ function makeHumanPilot(D) {
       const i = D.pickOne({ card: src, text: `${src.def.name}: choose odd or even`, options: ['Odd', 'Even'], dflt: opts.indexOf(dflt) });
       return opts[i] || dflt;
     },
+    chooseBid(g, src) {   // T344: "Each player secretly chooses a number 0 or greater" (Wheel of Misfortune)
+      return D.askNumber({ what: 'secret_number', card: src, text: `${src.def.name}: secretly choose a number 0 or greater (the others choose without seeing it)`, min: 0, max: 999, dflt: ai.chooseBid(g, src) });
+    },
     chooseNumber(g, src, lo, hi) {
       return D.askNumber({ what: 'chosen_number', card: src, text: `${src.def.name}: choose a number between ${lo} and ${hi}`, min: lo, max: hi, dflt: ai.chooseNumber(g, src, lo, hi) });
     },
