@@ -244,22 +244,22 @@ function readSentence(s0, rest) {
 
   // ── redirection (614.9) ──
   if ((m = /^all (combat |noncombat )?damage that would be dealt to (.+?)(?: by (.+?))? is dealt to (.+?) instead$/.exec(s))) {
-    out.combat = comb(m[1]); out.redirect = readRedirect(m[4]);
+    out.combat = comb(m[1]); out.redirect = readRedirect(m[4]); if (/ you control$/.test(m[4])) out.redirectYou = true;
     if (!out.redirect || !setTo(m[2]) || !setFrom(m[3] || '')) return fail();
     return noTail() ? out : null;
   }
   if ((m = /^the next (\w+) damage that would be dealt to (.+?) is dealt to (.+?) instead$/.exec(s))) {
-    out.pool = true; out.amount = num(m[1]) != null ? num(m[1]) : m[1] === 'x' ? 'x' : undefined; out.redirect = readRedirect(m[3]);
+    out.pool = true; out.amount = num(m[1]) != null ? num(m[1]) : m[1] === 'x' ? 'x' : undefined; out.redirect = readRedirect(m[3]); if (/ you control$/.test(m[3])) out.redirectYou = true;
     if (out.amount === undefined || !out.redirect || !setTo(m[2])) return fail();
     return noTail() ? out : null;
   }
   if ((m = /^the next time (.+?) would deal (combat |noncombat )?damage(?: to (.+?))?, (?:that damage is dealt to|it deals that damage to|that source deals that damage to) (.+?) instead$/.exec(s))) {
-    out.once = true; out.combat = comb(m[2]); out.redirect = readRedirect(m[4]);
+    out.once = true; out.combat = comb(m[2]); out.redirect = readRedirect(m[4]); if (/ you control$/.test(m[4])) out.redirectYou = true;
     if (!out.redirect || !setFrom(m[1]) || !setTo(m[3] || '')) return fail();
     return noTail() ? out : null;
   }
   if ((m = /^if (.+?) would deal (combat |noncombat )?damage to (.+?), (?:it|that source|that spell) deals that damage to (.+?) instead$/.exec(s))) {
-    out.combat = comb(m[2]); out.redirect = readRedirect(m[4]);
+    out.combat = comb(m[2]); out.redirect = readRedirect(m[4]); if (/ you control$/.test(m[4])) out.redirectYou = true;
     if (!out.redirect || !setFrom(m[1]) || !setTo(m[3])) return fail();
     return noTail() ? out : null;
   }

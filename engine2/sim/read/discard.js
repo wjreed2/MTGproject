@@ -80,6 +80,7 @@ function fits(o, f, x) {
   if (!f) return true;
   const d = o.def, has = t => (t === 'permanent' ? !!d.isPermanent : t === 'legendary' ? !!(d.supertypes && d.supertypes.has('legendary')) : t === 'historic' ? !!((d.supertypes && d.supertypes.has('legendary')) || d.types.has('artifact') || (d.subLc || []).includes('saga')) : d.types.has(t));
   if (f.types && !f.types.some(has)) return false;
+  if (f.name != null && d.name !== f.name) return false;   // T163: a chosen name, resolved by effects.js discardNow
   if (f.notBasic && d.supertypes && d.supertypes.has('basic')) return false;
   if (f.basic && !(d.supertypes && d.supertypes.has('basic'))) return false;
   if (f.subs && !f.subs.some(sb => (d.subLc || []).includes(sb))) return false;
@@ -251,7 +252,10 @@ function classify(e, rd, w0, at, def, a) {
     } }
   // "that player discards that card" alone (the choosing was its own clause the data split off)
   if (/^(?:that|the) player discards (?:that card|those cards)$/.test(w)) {
-    const pv = /\b(?:you )?(may )?choose (up to )?(an|a|one|two|three|\d+|x) ?([a-z ,-]*?) ?cards?(?: with mana value (\d+) or less)? from (?:it|their hand)\b/.exec(at);
+    const pv = /\b(?:you )?(may )?choose (up to )?(an|a|one|two|three|\d+|x) ?([a-z ,-]*?) ?cards?( of that colou?r)?(?: with mana value (\d+) or less)? from (?:it|their hand)\b/.exec(at);
+    // T163: "Choose a color. … you choose a card of that color from it" (Addle): the colour chosen as it resolves (effects.js discardNow)
+    if (pv && pv[5] && !/\bchoose a colou?r\b/.test(at)) return unread(w);
+    const chC = !!(pv && pv[5]); if (pv) pv.splice(5, 1);
     // "that player reveals X cards from their hand and you choose one of them. That player discards that card." (Hollow Specter)
     { const hv = /\breveals (x|a|one|two|three|a number of) cards? from their hand and you choose one of them\b/.exec(at);
       if (!pv && hv) return set('n', { who: /\btarget opponent reveals\b/.test(at) ? 'target_opponent' : /\btarget player reveals\b/.test(at) ? 'target_player' : 'that_player', n: 1, caster: true, revealN: hv[1] === 'x' || hv[1] === 'a number of' ? null : num(hv[1]) }); }
@@ -260,6 +264,7 @@ function classify(e, rd, w0, at, def, a) {
       return set('n', { who: /\blook at target opponent'?s hand\b|\btarget opponent reveals\b/.test(at) ? 'target_opponent' : /\btarget player reveals\b|\blook at target player'?s hand\b/.test(at) ? 'target_player' : 'that_player', n: null, caster: true, cf: Object.keys(cfx).length ? cfx : null }); }
     const cf = cardKind(pv[4] || ''); if (cf == null) return unread(w);
     if (pv[5]) cf.mvMax = +pv[5];
+    if (chC) cf.chosenColour = true;
     const who = /\btarget opponent reveals\b/.test(at) ? 'target_opponent' : /\btarget player reveals\b/.test(at) ? 'target_player' : /\beach opponent reveals\b/.test(at) ? 'each_opponent' : 'that_player';
     return set('n', { who, n: num(pv[3]), caster: true, cf: Object.keys(cf).length ? cf : null, may: !!pv[1], upTo: !!pv[2] });
   }
@@ -344,6 +349,13 @@ function classify(e, rd, w0, at, def, a) {
   if (/^their hands$/.test(rest) && who === 'target_players') return set('hand', { who });   // T219: "any number of target opponents each discard their hands" (Wheel and Deal)
   if (/^(?:their|your|his or her) hand$|^all (?:the )?cards (?:in|from) (?:their|your) hand$|^all cards in (?:their|your) hand$/.test(rest)) return set('hand', { who });
   if ((m = /^half (?:the )?cards in (?:their|your) hand(?:, rounded (up|down))?$/.exec(rest))) return set('n', { who, n: null, half: m[1] || (/\bround (up|down) each time\b/.exec(at || '') || [])[1] || 'down' });
+  // T163: "Choose a color. … discards all cards of that color" (Persecute, Crosis), "Choose a nonland card name. … discards all
+  // cards with that name" (Cabal Therapy): chosen as it resolves (effects.js discardNow), only when the ability says what is chosen
+  if ((m = /^all cards (of that colou?r|with that name)$/.exec(rest))) {
+    if (/colou?r$/.test(m[1])) { if (!/\bchoose a colou?r\b/.test(at)) return unread(w); return set('all_kind', { who, f: { chosenColour: true } }); }
+    const nm = /\bchoose a (nonland )?card name\b/.exec(at); if (!nm) return unread(w);
+    return set('all_kind', { who, f: nm[1] ? { chosenName: true, nonland: true } : { chosenName: true } });
+  }
   if ((m = /^all ([a-z ,-]+?) cards?(?: in (?:their|your) hand)?$/.exec(rest))) {
     const f = cardKind(m[1]); if (f == null || !Object.keys(f).length) return unread(w);
     return set('all_kind', { who, f });

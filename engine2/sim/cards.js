@@ -351,6 +351,13 @@ function buildDef(entry) {
   require('./read/draw').parse(def);            // P4: every draw wording, read once (e.rd)
   require('./read/restriction').parse(def);     // P8: every restriction wording ("can't", "only"), read once (e.rd, def.rdr)
   require('./read/damage').parse(def);          // P6: every damage wording, read once (e.rd)
+  // T163: an instant's or sorcery's "The next time a source of your choice would deal damage this turn, … instead" (Reflect
+  // Damage) is filed as a replacement record, never run as the spell resolves: a turn shield (read/damage.js form 'shield') is
+  // the spell's own effect
+  if (!def.isPermanent && def.replacements) {
+    const sh = def.replacements.filter(r => (r.a.effects || []).length && r.a.effects.every(e => e && e.op === 'damage' && e.rd && e.rd.form === 'shield' && e.rd.pv));
+    if (sh.length) { def.replacements = def.replacements.filter(r => !sh.includes(r)); def.statics.push(...sh); }
+  }
   require('./read/exile').parse(def);           // P10: every exile wording, read once (e.rd)
   require('./read/copy_spell').parse(def);      // whose spell a "copy target … spell" may copy (e.rd.whose); the rest is P21's
   require('./read/destroy').parse(def);         // P13: every destroy wording, read once (e.rd)

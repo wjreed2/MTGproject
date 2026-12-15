@@ -2230,7 +2230,22 @@ function discardNow(g, e, ctx, rd) {
   const all = [], by = new Map(); let couldnt = 0; const couldntWho = [];
   const T = g.table, rng = (T && T.rng) || g.rng || Math.random;
   const xNow = ctx.x != null ? ctx.x : F.quantity(g, { kind: 'x' }, ctx, null);
-  const fitsF = f => o => RDI.fits(o, f, xNow);
+  // T163: "of that color" / "with that name" (read/discard.js chosenColour / chosenName): the choice the ability made before
+  // (ctx.chosenColor / chosenName, Addle's choose step), else made now by its controller, once, before any card is seen
+  const chosenF = (f, h) => {
+    if (!f || !(f.chosenColour || f.chosenName)) return f;
+    const out = Object.assign({}, f); delete out.chosenColour; delete out.chosenName;
+    if (f.chosenColour) {
+      if (!/^[WUBRG]$/.test(ctx.chosenColor || '')) { const c = g.pilot.chooseColor ? g.pilot.chooseColor(g, ctx.src, Object.assign({}, ctx, { choice: { kind: 'color', harm: true } })) : null; ctx.chosenColor = /^[WUBRG]$/.test(c || '') ? c : 'B'; g.note(`    ${cardName(ctx)}: chooses ${COLOUR_WORD[ctx.chosenColor]}`); }
+      out.colour = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' }[ctx.chosenColor];
+    }
+    if (f.chosenName) {
+      if (!ctx.chosenName) { ctx.chosenName = (g.pilot.chooseCardName ? g.pilot.chooseCardName(g, ctx.src, { kind: 'card_name', nonland: !!f.nonland, against: true }, Object.assign({}, ctx, { nameFrom: h })) : null) || '(no name)'; g.note(`    ${cardName(ctx)}: chooses the name ${ctx.chosenName}`); }
+      out.name = ctx.chosenName;
+    }
+    return out;
+  };
+  const fitsF = f => o => RDI.fits(o, chosenF(f, seats[0] || g), xNow);
   const fewest = rd.keep === 'fewest' ? Math.min(...seats.filter(h => h && !h.eliminated).map(h => h.you.hand.length)) : null;   // the Balance family: counted before anyone discards
   for (const h of seats) {
     if (!h || h.eliminated) continue;
@@ -7240,7 +7255,7 @@ const OPS = {
     else if (f.self) sh.fromObj = ctx.src;
     // ── where redirected damage goes ──
     if (rd.redirect === 'target') {
-      const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(x => (x.home || g).isCreature(x) && legalTarget(g, x, ctx)), own = all.filter(x => (x.home || g) === g); return g.isHuman ? g.pilot.chooseCreatures(g, all, 1, 'damage', ctx).slice(0, 1) : own.sort((x, y) => g.chars(y).toughness - g.chars(x).toughness).slice(0, 1); });
+      const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(x => (x.home || g).isCreature(x) && legalTarget(g, x, ctx) && (!rd.redirectYou || (x.home || g) === g)), own = all.filter(x => (x.home || g) === g); return g.isHuman ? g.pilot.chooseCreatures(g, all, 1, 'damage', ctx).slice(0, 1) : own.sort((x, y) => g.chars(y).toughness - g.chars(x).toughness).slice(0, 1); });
       if (!ctx.announcing) { if (!o) return false; sh.redirectObj = o; }
     } else if (rd.redirect === 'chosen') { if (!ctx.announcing) { sh.redirectObj = that(); if (!sh.redirectObj) return false; } }
     if (ctx.announcing) return false;
@@ -11690,11 +11705,19 @@ function dealOne(g, src, p, n, rd, ctx) {
   { const pre = exPre(h, o); return dealt(o, exPost(pre, g.damagePermanent(o, k, src, info), ctx, g, src)); }
 }
 
+const PV_OF = new WeakMap();
 function dealDamage(g, e, ctx) {
   const rd = dmgRead(e, ctx);
   if (rd.form === 'excess') return !!ctx.dmgDid;   // dealt by the damage effect before it (what it did is what this did)
   if (rd.form === 'part') return !!ctx.dmgDid;
   if (rd.form === 'by') return false;   // T218: another part plays these words (Game#combatPower)
+  if (rd.form === 'shield_of') return !ctx.announcing;   // T163: the redirect half of a shield the prevent_damage effect beside it makes
+  if (rd.form === 'shield' && rd.pv) {
+    // T163 (read/damage.js): a redirection shield the data filed as a damage replacement only (Reflect Damage, General's Regalia)
+    let pe = PV_OF.get(e);
+    if (!pe) PV_OF.set(e, pe = { op: 'prevent_damage', text: e.text, target: e.target, n: e.n, rd: rd.pv });
+    return OPS.prevent_damage(g, pe, ctx);
+  }
   if (rd.unread) return skip(g, ctx, 'damage not read: ' + rd.unread);
   if (rd.form === 'replace') {
     // a spell's or ability's "If a source you control would deal damage this turn, it deals double that damage instead"

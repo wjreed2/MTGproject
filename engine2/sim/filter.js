@@ -1551,6 +1551,18 @@ function quantity0(g, n, ctx, dflt) {
   if (/^for each time (it|this spell|this creature|this artifact) was kicked$/.test(f.trim())) return (src && src.kicked) || 0;
   // Rumbling Aftershocks: "…equal to the number of times that spell was kicked" — the spell the trigger is about.
   if (/^(?:equal to )?the number of times that spell was kicked$/.test(f.trim())) { const sp = ctx && ctx.evt && ctx.evt.obj; return sp ? (sp.kicked || 0) : null; }
+  // T163: "…equal to twice the number of times it was kicked" (Deathforge Shaman): the source's own kick count
+  if (/^(?:equal to )?the number of times (?:it|this spell|this creature|this artifact) was kicked$/.test(f.trim())) return (src && src.kicked) || 0;
+  // T163: "…twice the number of Goblins it devoured" (Voracious Dragon): what it devoured as it entered (702.82b, Game obj.devoured)
+  { const dv = /^(?:equal to )?the number of ([a-z]+?)s? (?:it|this creature) devoured$/.exec(f.trim());
+    if (dv && src) { const k = dv[1]; return (src.devoured || []).filter(o => k === 'creature' || k === 'permanent' || (o.def.subLc || []).includes(k) || (o.def.types && o.def.types.has(k))).length; } }
+  // T163: "…X is twice the number of cards in all graveyards with the same name as that spell" (Dwarven Shrine): the spell the
+  // trigger is about, counted in every seat's graveyard
+  if (/^(?:equal to )?the number of cards in all graveyards with the same name as that spell$/.test(f.trim())) {
+    const sp = ctx && ctx.evt && ctx.evt.obj; if (!sp || !sp.def) return null;
+    const gs = g.table && g.table.games ? g.table.games : [g];
+    return gs.reduce((n, h) => n + h.you.graveyard.filter(o => o.def.name === sp.def.name).length, 0);
+  }
   let cm = /^(?:a card |1 |one )?for each ([a-z0-9+\/-]+) counter on (?:it|this [a-z]+|~|[a-z' ,]+)$/.exec(f.trim());
   if (cm && src) return ((src.zone !== 'battlefield' && src.lastCounters ? src.lastCounters : src.counters) || {})[cm[1]] || 0;   // left the battlefield (Hooded Hydra's dies trigger): as it last existed (608.2h)
   cm = /^twice x$/.exec(f.trim());

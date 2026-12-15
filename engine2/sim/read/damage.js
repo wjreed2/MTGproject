@@ -446,6 +446,20 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   // Lumberknot): Game#combatPower plays it (read/restriction.js byToughness / byToughnessGt)
   if (/\bassigns combat damage equal to its toughness rather than its power\b/.test(own + ' ' + at) && /^(?:each creature you control(?: with toughness greater than its power)?|each creature) assigns\b/.test(at)) { rd.form = 'by'; rd.by = 'combat'; return rd; }
 
+  // T163: "The next time a source of your choice would deal damage [to …] this turn, that damage is dealt to … instead"
+  // (614.9): a redirection shield of the turn. With a prevent_damage effect of the same ability that read it (Shaman en-Kor,
+  // Jade Monolith), that effect plays it and this is its other half; with none (Reflect Damage, General's Regalia), this
+  // effect plays the reader's shield (effects.js dealDamage -> prevent_damage).
+if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (a.kind === 'activated' || a.kind === 'triggered' || (def && def.isPermanent === false))) {
+    const PD = require('./prevent_damage'), sh = PD.readLine(a.text || '', def);
+    if (sh && sh.redirect && (sh.once || sh.pool) && sh.dur === 'turn') {
+      const sib = [];
+      (function walk(l) { for (const x of l || []) { if (!x) continue; if (x.op === 'prevent_damage') sib.push(x); walk(x.sub); walk(x.then); walk(x.else); } })(a.effects);
+      const pv = sib.map(x => PD.read(x, a, def)).find(r => r && r.form === 'shield' && r.redirect === sh.redirect);
+      if (pv) { rd.form = 'shield_of'; return rd; }
+      if (!sib.length) { rd.form = 'shield'; Object.defineProperty(rd, 'pv', { value: Object.assign(sh, { form: 'shield' }), enumerable: false, configurable: true, writable: true }); return rd; }
+    }
+  }
   // a replacement ("would deal … instead", "double all damage")
   if (where === 'replacement' || /\bwould deal\b[^.]*\binstead\b|^double all damage\b|\bdeals? (?:double|triple|twice|three times) (?:that|the) damage\b/.test(at + ' ' + own)) {
     if (/\bexcess damage\b/.test(own + ' ' + ((e.n && lc(e.n.formula)) || ''))) { rd.form = 'excess'; return rd; }
@@ -575,6 +589,10 @@ function read(e, a, def, where, cl, bw, prev, hd) {
     // "Choose target creature or planeswalker. … deals that much damage to that permanent" (Galvanic Discharge): its own target
     const kinds = aimKindsOf('target ' + (/^choose target ([a-z ]+?)(?:\.| you control| an opponent controls|$)/.exec(bw || own) || [, 'creature'])[1]) || { creature: true };
     rd.to = 'aim'; rd.aim = { player: null, creature: !!kinds.creature, planeswalker: !!kinds.planeswalker, battle: !!kinds.battle, n: 1, min: 1 };
+    // the data's object narrows it as for any target ("Choose target attacking or blocking creature", Practiced Tactics)
+    const f = Object.assign({}, o); delete f.types; delete f.text; const ot = lc(o.text || '').trim();
+    if (ot && !/^(?:player or planeswalker|creature or planeswalker|creature or player|opponent or planeswalker|any target)$/.test(ot)) f.text = ot;
+    if (Object.keys(f).length) rd.aim.filter = f;
   } else if (/^\s*to enchanted creature\b/.test(toW)) { rd.to = 'it'; rd.it = 'host'; }   // Tilonalli's Crown, Fatal Attraction
   else if (/\bto (?:it|that creature|that permanent|the creature|that planeswalker|that land|that artifact|that token|the token|this creature|them|those creatures)\b/.test(toW) && !/\btargets?\b/.test(toW)) {
     rd.to = 'it';
