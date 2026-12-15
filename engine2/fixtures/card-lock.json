@@ -867,10 +867,6 @@
      "the deck check never saw this work: I — Exile target artifact, enchantment, or tapped creature an opponent controls.",
      "the deck check never saw this work: II, III — Until your next turn, creatures can't attack you unless their controller pays {2} for each of those creatures."
     ],
-    "Tales of Master Seshiro": [
-     "the deck check never saw this work: I, II — Put a +1/+1 counter on target creature or Vehicle you control.",
-     "the deck check never saw this work: It gains vigilance until end of turn."
-    ],
     "The Fall of Lord Konda": [
      "the deck check never saw this work: II — Each player gains control of all permanents they own.",
      "the deck check never saw this work: When this creature dies, draw a card."
@@ -1054,7 +1050,6 @@
    "problems": {
     "Arlinn Kord": [
      "the deck check never saw this work: +1: Creatures you control get +1/+1 and gain trample until end of turn.",
-     "the deck check never saw this work: +1: Until end of turn, up to one target creature gets +2/+2 and gains vigilance and haste.",
      "the deck check never saw this work: −6: You get an emblem with \"Creatures you control have haste and '{T}: This creature deals damage equal to its power to any target.'\""
     ],
     "Arlinn, the Pack's Hope": [
@@ -1235,7 +1230,6 @@
    "hash": "7e60a216ace2beb7454e3dfbb09e733a8d5a7218",
    "problems": {
     "Ajani Steadfast": [
-     "the deck check never saw this work: +1: Until end of turn, up to one target creature gets +1/+1 and gains first strike, vigilance, and lifelink.",
      "the deck check never saw this work: −7: You get an emblem with \"If a source would deal damage to you or a planeswalker you control, prevent all but 1 of that damage.\""
     ],
     "Chandra, Awakened Inferno": [
@@ -1330,12 +1324,6 @@
    "problems": {
     "Emrakul, the Promised End": [
      "the engine can't yet do: This spell costs {1} less to cast for each card type among cards in your graveyard."
-    ],
-    "Geode Golem": [
-     "the deck check never saw this work: Whenever this creature deals combat damage to a player, you may cast your commander from the command zone without paying its mana cost."
-    ],
-    "Mage-Ring Network": [
-     "the engine can't yet do: {T}: Add {C}. {1}, {T}: Put a storage counter on this land. {T}, Remove any number of storage counters from this land: Add {C} for each storage counter removed this way."
     ],
     "Oblivion Sower": [
      "the deck check never saw this work: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control."
@@ -1508,10 +1496,7 @@
      "the deck check never saw this work: If it would leave the battlefield, exile it instead of putting it anywhere else."
     ],
     "Path of the Schemer": [
-     "the deck check never saw this work: If chaos gets more votes or the vote is tied, chaos ensues.",
-     "the deck check never saw this work: If planeswalk gets more votes, planeswalk.",
-     "the deck check never saw this work: Will of the Planeswalkers — Starting with you, each player votes for planeswalk or chaos.",
-     "the engine can't yet do: Will of the Planeswalkers — Starting with you, each player votes for planeswalk or chaos."
+     "the deck check never saw this work: If chaos gets more votes or the vote is tied, chaos ensues."
     ],
     "Scrap Trawler": [
      "the deck check never saw this work: Whenever this creature dies or another artifact you control is put into a graveyard from the battlefield, return to your hand target artifact card in your graveyard with lesser mana value."
@@ -1771,8 +1756,7 @@
      "the engine can't yet do: Morph {4}{R}{R} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)"
     ],
     "Boltbender": [
-     "the deck check never saw this work: When this creature is turned face up, you may choose new targets for any number of other spells and/or abilities.",
-     "the engine can't yet do: When this creature is turned face up, you may choose new targets for any number of other spells and/or abilities."
+     "the deck check never saw this work: When this creature is turned face up, you may choose new targets for any number of other spells and/or abilities."
     ],
     "Deathmist Raptor": [
      "the deck check never saw this work: Whenever a permanent you control is turned face up, you may return this card from your graveyard to the battlefield face up or face down."
@@ -2163,7 +2147,6 @@
     ],
     "Vanish into Memory": [
      "the deck check never saw this work: If you do, discard cards equal to that creature's toughness.",
-     "the deck check never saw this work: You draw cards equal to that creature's power.",
      "the engine can't yet do: If you do, discard cards equal to that creature's toughness."
     ]
    }
@@ -2544,10 +2527,6 @@
     "Star Athlete": [
      "the deck check never saw this work: If they don't, this creature deals 5 damage to that player.",
      "the deck check never saw this work: Whenever this creature attacks, choose up to one target nonland permanent."
-    ],
-    "Vulshok Battlemaster": [
-     "the deck check never saw this work: When this creature enters, attach all Equipment on the battlefield to it.",
-     "the engine can't yet do: When this creature enters, attach all Equipment on the battlefield to it."
     ],
     "Wild Magic Surge": [
      "the deck check never saw this work: They put that card onto the battlefield and the rest on the bottom of their library in a random order."
