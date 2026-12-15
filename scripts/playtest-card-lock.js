@@ -776,6 +776,8 @@ function whoAmountGap(e, a, q, rda) {
 // T139: a part form whose handler counts by itself for that op only (effects.js discard 'rest': the hand less the cards kept, rd.keep)
 // (T139: an effect another reader does, e.rdBy, is never run by its own handler: effects.js runList skips it, as partsOne's T23;
 // Truce's gain_life is the draw's rd.shortfall)
+// (T326: a draw read as "put all cards revealed this way / the rest into your hand" (read/draw.js to_hand rest: Treasure Hunt):
+// effects.js takes every revealed card still in the library, never filter.quantity; rows in sim-part-t326-test.js)
 const Q_OP_OWN = { discard: new Set(['rest']), gain_life: new Set(['exchange']), put_counter: new Set(['same_counters']) };   // (T326 put_counter 'same_counters': effects.js copies the event's counter bundle or the source's own counters, never filter.quantity; rows in sim-part-put_counter)   // (gain_life 'exchange': effects.js lifeOp exchanges the two totals, 119.5)
 function qtyGaps(def) {
   const out = [];
@@ -814,7 +816,7 @@ function qtyGaps(def) {
       // (T6: a move's taking half, "move a counter of each kind not on ~ / one or more counters from …": the put_counter after it
       // read how many (read/put_counter.js move_to sets e.rdMove.amount on this one; effects.js moves them; no amount, no rdMove)
       const moveRead = e.op === 'remove_counter' && e.rd && e.rd.form === 'move' && e.rdMove && e.rdMove.amount;
-      if (Q_OPS.has(e.op) && rda && !q.unread && e.rd && !e.rd.unread && !e.rdBy && !moveRead && !Q_OWN.some(k => e.rd[k] != null && e.rd[k] !== false) && !Q_FORMS.has(e.rd.form) && !(Q_OP_OWN[e.op] && Q_OP_OWN[e.op].has(e.rd.form)) && (!Q_OP_FORMS[e.op] || Q_OP_FORMS[e.op].has(e.rd.form))) { if (rda.unread) hit(q, a, e.op + ' amount: ' + (q.formula || (q.of && q.of.text) || q.kind));
+      if (Q_OPS.has(e.op) && rda && !q.unread && e.rd && !e.rd.unread && !e.rdBy && !moveRead && !Q_OWN.some(k => e.rd[k] != null && e.rd[k] !== false) && !Q_FORMS.has(e.rd.form) && !(Q_OP_OWN[e.op] && Q_OP_OWN[e.op].has(e.rd.form)) && !(e.op === 'draw' && e.rd.form === 'to_hand' && e.rd.rest === true) && (!Q_OP_FORMS[e.op] || Q_OP_FORMS[e.op].has(e.rd.form))) { if (rda.unread) hit(q, a, e.op + ' amount: ' + (q.formula || (q.of && q.of.text) || q.kind));
         // a count's filter words that name no subtype (filter.matches records "filter: …" only once an object passes the rest)
         const ft = q.kind === 'count' && q.of && q.of.text; let t = null;
         if (ft && String(ft).toLowerCase() !== String(def.name).toLowerCase()) { try { t = q.of.rdq || F.interpretText(ft); } catch (_) { t = null; }

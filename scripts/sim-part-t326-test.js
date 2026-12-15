@@ -1050,5 +1050,16 @@ for (const ai of [true, false]) row(`my own Rampant Growth: I put Hill Giant on 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Treasure Hunt: reveal cards from the top of your library until you reveal a nonland card, then put all cards revealed this way into your hand");
+for (const ai of [true, false]) row(`Forest, Island, then Gray Ogre: all three to my hand; Hill Giant stays on top, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Treasure Hunt', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), th = H.find('me:Treasure Hunt'); if (th.zone !== 'hand') g.move(th, 'hand');
+  top(H, 'me:Hill Giant'); top(H, 'me:Gray Ogre'); top(H, 'me:Island'); top(H, 'me:Forest');
+  const [f, i, og, hg] = g.you.library.slice(0, 4), lib0 = g.you.library.length, h0 = g.you.hand.length;
+  H.cast('me:Treasure Hunt', { keepTurn: true, pool: ['U', 'C'] });
+  check('Forest, Island and Gray Ogre in my hand; Hill Giant now on top', [f, i, og].every(o => o.zone === 'hand') && g.you.library[0] === hg && g.you.library.length === lib0 - 3 && g.you.hand.length === h0 - 1 + 3, [[f, i, og].map(o => o.def.name + ':' + o.zone), g.you.library[0] && g.you.library[0].def.name, H.log(/Treasure|reveal|hand/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
