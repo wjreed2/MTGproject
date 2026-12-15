@@ -5432,5 +5432,17 @@ row('Thawing Glaciers: fetch a basic land tapped; it is still there in the end s
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const disc of [false, true]) row('Hollow One after cycling Lonely Sandbar' + (disc ? ' and discarding Sol Ring: costs {1}, cast from one mana' : ' only: costs {3}, not from one mana'), () => {
+  const H = mk({ me: ['Hollow One', 'Sol Ring', 'Lonely Sandbar'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.settle();
+  const take = n => { const o = g.you.library.find(x => x.def.name === n); g.move(o, 'hand'); return o; };
+  const ls = take('Lonely Sandbar'), c0 = { generic: 0, pips: [] }; g.cycle(ls, c0, g.planPay(c0)); H.settle();   // (a free cycle: the count is what matters)
+  if (disc) g.discard(take('Sol Ring'));
+  H.settle(); H.cast('me:Hollow One', { pool: ['C'] }); H.settle();
+  check('Lonely Sandbar cycled', ls.zone === 'graveyard', ls.zone);
+  check(disc ? 'Hollow One cast' : 'Hollow One not cast', g.bf.some(o => o.def.name === 'Hollow One') === disc, g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
