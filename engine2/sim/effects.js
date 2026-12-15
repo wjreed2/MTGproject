@@ -3528,6 +3528,7 @@ const OPS = {
     // Both at once (701.14b): wither, infect, deathtouch and lifelink of each are read by Game#damageCreature.
     // (T16: the excess damage the other creature is dealt, 120.4a: "If the creature the opponent controls is dealt excess damage
     // this way", The Last Agni Kai: ctx.excessDealt, as a damage step records it)
+    if (rd.dieExile) o.exileIfDies = T.turnId();   // T128 (read/fight.js): "If that creature would die this turn, exile it instead"
     const pre = exPre(o.home || g, o);
     if (rd.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey;   // T300 (read/fight.js): "If that creature would die this turn, exile it instead" (Mawloc)
     exPost(pre, (mine.home || g).damageCreature(o, fwd, mine), ctx, g, mine);
@@ -9154,6 +9155,7 @@ function peek(g, e, ctx) {
     case 'hand': {
       for (const h of seats) { show(h, h.you.hand.slice(), 'hand'); g.note(`    ${h === g ? '' : h.name + "'s "}hand ${rd.pub ? 'revealed' : 'looked at'}: ${h.you.hand.length} card${h.you.hand.length === 1 ? '' : 's'}`); }
       if (seats.length) ctx.revealedWay = seats.flatMap(h => h.you.hand.slice());   // T211: "… revealed this way" (Atemsis)
+      if (!ctx.announcing) ctx.revealedHand = seats.flatMap(h => h.you.hand.slice());   // T128: "If a card with the chosen name is revealed this way" (filter.js named_way)
       return seats.length > 0;
     }
     case 'gy_random': {   // T103 (read/reveal.js): one card of that graveyard at random; what follows names it
@@ -11621,7 +11623,7 @@ function dmgPlayerRef(g, e, rd, ctx) {
 // Bottle-Cap Blast)
 function exPre(h, o) { return h.isCreature(o) ? { cr: true, left: Math.max(0, h.chars(o).toughness - (o.damage || 0)) } : o.def.isPlaneswalker ? { cr: false, left: Math.max(0, (o.counters || {}).loyalty || 0) } : null; }
 function exPost(pre, d, ctx, g, src) {
-  if (pre && d > 0 && ctx) { const need = pre.cr && pre.left > 0 && src && g.srcKw && g.srcKw(src).has('deathtouch') ? 1 : pre.left; if (d > need) ctx.excessDealt = (ctx.excessDealt || 0) + (d - need); }
+  if (pre && d > 0 && ctx) { const need = pre.cr && pre.left > 0 && src && g.srcKw && g.srcKw(src).has('deathtouch') ? 1 : pre.left; if (d > need) { ctx.excessDealt = (ctx.excessDealt || 0) + (d - need); if (pre.cr) ctx.excessCr = (ctx.excessCr || 0) + (d - need); } }   // (T128 excessCr: to a creature)
   return d;
 }
 function dealOne(g, src, p, n, rd, ctx) {
@@ -11755,7 +11757,7 @@ function dealDamage(g, e, ctx) {
   const perPlayer = rd.handOf === 'pl' || e.n && (/\bthey control\b|\bthat player\b|\btheir hand\b|\bthey exiled\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || '')) || !!(e.n.rda && e.n.rda.perPlayer && e.n.rda.t47));   // (T79: a wordless count read from the effect's words, read/amount.js parse: Mjölnir)
   ctx.dmgFrom = srcs;
   let total = 0, any = false;
-  ctx.damaged = []; ctx.dealtTo = []; ctx.excessDealt = 0; ctx.dealtCapN = 0;
+  ctx.damaged = []; ctx.dealtTo = []; ctx.excessDealt = 0; ctx.dealtCapN = 0; ctx.excessCr = 0;
   g.dmgBatch(() => {
     for (const src of srcs) {
       const base = perPlayer ? null : dmgAmount(g, e, rd, ctx, src);

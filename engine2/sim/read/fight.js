@@ -126,10 +126,9 @@ function parse(def) {
     const L = listOf(a.effects, []);
     for (const e of L) if (e.op === 'fight') {
       const rd = read(e, a, def);
-      // T300 (Mawloc): "… fights up to one target creature …. If that creature would die this turn, exile it instead": the other
-      // creature is exiled if it would die this turn (effects.js fight: o.exileIfDies, as read/damage.js dieExile); the branch is this
-      { const nx = L[L.indexOf(e) + 1];
-        if (rd && !rd.unread && rd.form !== 'by' && nx && nx.op === 'branch' && nx.condition && /^if that creature would die this turn,?$/i.test(String(nx.condition.text || '').trim()) && Array.isArray(nx.sub) && nx.sub.length === 1 && nx.sub[0] && nx.sub[0].op === 'exile' && /^exile it instead\.?$/i.test(String(nx.sub[0].text || '').trim())) { rd.dieExile = true; nx.rdBy = 'fight'; } }
+      // T128: "… fights up to one target creature an opponent controls. If that creature would die this turn, exile it instead."
+      // (Mawloc): the fight marks its target (o.exileIfDies), as a damage spell does (read/damage.js dieExile)
+      if (rd && !rd.unread && Array.isArray(a.effects)) { const RD = require('./damage'), nx = RD.dieExileNext(a.effects, a.effects.indexOf(e)); if (RD.isDieExile(nx)) { rd.dieExile = true; nx.rdBy = 'fight'; } }
       // T86: the effects before a "those creatures" fight act on the creature you control that the fight names as its own
       // target (one target, chosen once: effects.js runList follows e.fightOwn to the fight's own pick)
       if (rd && rd.those) { const stamp = x => { if (!x || x === e) return; if (x.op === 'branch') (x.sub || []).forEach(stamp); Object.defineProperty(x, 'fightOwn', { value: e, enumerable: false, writable: true, configurable: true }); };

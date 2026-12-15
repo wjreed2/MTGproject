@@ -57,6 +57,26 @@ const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, s
 const norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 const lc = s => norm(s).toLowerCase();
 const DIE_EXILE = /^if (?:(?:that|the) creature(?: or planeswalker)?|it) would die this turn,?(?: exile it instead\.?)?$|^if an? (?:creature|permanent|creature or planeswalker) dealt damage this way would die this turn,?(?: exile it instead\.?)?$/;   // (T5: "a permanent", Spikefield Hazard, Chandra, Awakened Inferno: a creature or planeswalker, the ones that die)   // P33f: Anger of the Gods, Pillar of Flame
+
+// The effect after list[i] that may be its "If that creature would die this turn, exile it instead". Looked past: "That creature
+// loses indestructible until end of turn" / "it can't be regenerated this turn" (Smite the Deathless, Burn from Within,
+// Disintegrate) and (T128) effects that name no creature, so "that creature" still means the one before them: mana (Narset's
+// Rebuke), a draw / life / scry, an exile of a noncreature permanent ("up to one target Equipment attached to that creature",
+// Fiery Annihilation). Returns the effect (read or not: the caller tests DIE_EXILE).
+const NO_CREATURE_OPS = new Set(['add_mana', 'draw', 'gain_life', 'scry', 'surveil']);
+function dieExileNext(list, i) {
+  for (let j = i + 1; j < list.length; j++) {
+    const x = list[j]; if (!x) return null;
+    if (x.op === 'restriction' && !(x.condition && /\bkicked\b/i.test(x.condition.text || ''))) continue;
+    if (x.condition) return x;
+    if (NO_CREATURE_OPS.has(x.op) && !(x.target && x.target.object)) continue;
+    const ty = x.op === 'exile' && x.target && x.target.object && x.target.object.types;
+    if (ty && ty.length && !ty.some(t => t === 'creature' || t === 'permanent')) continue;
+    return x;
+  }
+  return null;
+}
+const isDieExile = nx => !!nx && !!nx.condition && DIE_EXILE.test(lc(nx.condition.text)) && (nx.op === 'exile' || (nx.op === 'branch' && Array.isArray(nx.sub) && nx.sub.length === 1 && !!nx.sub[0] && nx.sub[0].op === 'exile'));
 const numOf = w => (w == null ? null : NUM[w] != null ? NUM[w] : /^\d+$/.test(w) ? +w : w === 'x' ? 'x' : null);
 
 // The ability's effect words: without its trigger head, activation cost or ability word.
@@ -201,10 +221,7 @@ function walkAbility(effs, text, a, def, where) {
         if (plural && rd.amount == null && /\bdeal damage equal to their (power|toughness)\b/.test(lc(e.text))) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
       } else if (plural && !rd.unread) rd.unread = 'source: ' + c.subj;
     }
-    let nx = h && h[1][h[2] + 1];
-    // "That creature loses indestructible until end of turn" / "it can't be regenerated this turn" between the damage and
-    // "If that creature would die this turn, exile it instead" (Smite the Deathless, Burn from Within, Disintegrate): look past them
-    for (let j = h ? h[2] + 1 : 0; h && nx && nx.op === 'restriction' && !(nx.condition && /\bkicked\b/i.test(nx.condition.text || '')); j++) nx = h[1][j + 1];
+    const nx = h && dieExileNext(h[1], h[2]);
     if (rd && rd.form === 'deal' && nx && nx.op === 'exile' && nx.condition && DIE_EXILE.test(lc(nx.condition.text))) { rd.dieExile = true; nx.rdBy = 'damage'; }
     else if (rd && rd.form === 'deal' && nx && nx.op === 'branch' && nx.condition && Array.isArray(nx.sub) && nx.sub.length === 1 && nx.sub[0] && nx.sub[0].op === 'exile' && DIE_EXILE.test(lc(nx.condition.text))) { rd.dieExile = true; nx.rdBy = 'damage'; }   // the same as a branch holding the exile (Pillar of Flame)
     // "Any opponent may have it deal 4 damage to them. If a player does, sacrifice this creature." (Vexing Devil): the branch
@@ -596,4 +613,4 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   return rd;
 }
 
-module.exports = { DIE_EXILE, parse, read, clauses, body, sourceOf, playerRef, aimKindsOf, countOf };
+module.exports = { DIE_EXILE, dieExileNext, isDieExile, parse, read, clauses, body, sourceOf, playerRef, aimKindsOf, countOf };

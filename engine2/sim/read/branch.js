@@ -503,6 +503,14 @@ const READ = [
   [/^if a creature card in your graveyard has (flying|first strike|double strike|deathtouch|haste|hexproof|indestructible|lifelink|menace|reach|trample|vigilance|defender)$/, m => ({ k: 'gy_kw', kw: m[1] })],
   // "If a land card is discarded this way" (Lord Windgrace): the discard just before it, as "if you discarded a land card"
   [/^if an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card is discarded this way$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],
+  // T128: "If that creature was green or white" (Gloomlance), "If that creature was blue or black" (Gloomwidow's Feast): the
+  // colour of the creature the effect before it was about, as it last existed (filter.js evalRd 'is'). WORDS 10 held these as
+  // read while its evaluator compared the words with subtypes / card types only (false for a colour: a silent wrong answer)
+  [/^if (?:that creature|it) (?:is|was) ((?:white|blue|black|red|green)(?:(?:,| or|, or) (?:white|blue|black|red|green))*)$/, m => ({ k: 'is', who: 'it', alts: m[1].split(/,? or |, /).map(w => [w.trim()]), neg: false })],
+  // T128: "If a card with the chosen name was milled this way" (Foreshadow, Predict, Lammastide Weave), "… is revealed this way"
+  // (Isperia the Inscrutable): the cards the step before took (effects.js ctx.milled / ctx.revealed) against the name the
+  // choose step just named (ctx.chosenName); no name chosen: no card has it
+  [/^if a card with the chosen name (?:is|was) (milled|revealed) this way$/, m => ({ k: 'named_way', rec: m[1] })],
   [/^if there are (\w+) or more cards in exile$/, m => (num(m[1]) == null ? null : { k: 'exile_count', n: num(m[1]) })],  // P33g: "if a creature you control has first strike" (Odric, Lunarch Marshal; Concerted Effort; WORDS 108 holds it); protection / landwalk name
   // a family and stay unread. Odric's "The same is true for flying" is NOT read here: the same words on Animus of Predation,
   // Cairn Wanderer and Soulflayer mean another condition (the cards exiled with it / in graveyards), so the words alone can't say
@@ -730,7 +738,9 @@ const READ_TAIL = [
   // the object's state: "If that creature has flying" (Cut Propulsion), "If that creature has toxic", "If it's tapped"
   // (Shackle Slinger), "If it's blocking", "If it's equipped" (Awaken the Sleeper), "as long as it's attacking", "If it's
   // suspected" (Agrus Kos), "if this creature is suspected" (Frantic Scapegoat), "As long as equipped creature is attacking"
-  [/^if (that creature|it) has (flying|toxic|trample|deathtouch|lifelink|haste|vigilance|reach|menace|first strike|double strike|indestructible|hexproof)$/, m => ({ k: 'has_kw', who: 'it', kw: m[2] })],
+  // T128: "If it doesn't have suspend, it gains suspend" (Kang Prime, The Eleventh Doctor), "If it doesn't have rampage" (Rapid Fire)
+  [/^if (?:that creature|it) doesn'?t have (suspend|rampage|flying|first strike|trample|haste|vigilance|reach|deathtouch|lifelink|menace|indestructible)$/, m => ({ k: 'has_kw', who: 'it', kw: m[1], neg: true })],
+  [/^if (that creature|it) has (flying|infect|wither|toxic|trample|deathtouch|lifelink|haste|vigilance|reach|menace|first strike|double strike|indestructible|hexproof)$/, m => ({ k: 'has_kw', who: 'it', kw: m[2] })],
   // T220: "If that creature is attacking" (Battlefield Improvisation): the object the effect before it handled ('it')
   [/^(?:if|as long as) (it'?s|it is|this creature is|equipped creature is|that creature is|[a-z]+ is) (tapped|blocking|attacking|equipped|enchanted|suspected)$/, (m, t, raw) => {
     const s = m[1]; if (/^[a-z]+ is$/.test(s) && !/^(it|this|equipped)\b/.test(s) && !nameWord(s.split(' ')[0], raw)) return null;   // "if Rayne is enchanted": the card's own name
@@ -824,6 +834,9 @@ const READ_TAIL = [
   // T5: "If excess damage was dealt to a permanent this way, create that many …" (Bottle-Cap Blast): the damage step before
   // recorded it (effects.js dealOne: ctx.excessDealt); "that many" is that excess
   [/^if (no|one or more) counters were removed this way$/, m => ({ k: 'ctr_removed_way', none: m[1] === 'no' })],   // T300 (Bounty of the Luxa): the remove step before (effects.js remove_counter ctx.removedCounters)
+  // T128: "If excess damage was dealt this way" (Orbital Plunge), "… to that creature / to a creature this way" (Torch the Witness,
+  // Vikya, Scorching Stalwart: a planeswalker's excess does not count)
+  [/^if excess damage was dealt to (?:that|a) creature this way$/, () => ({ k: 'excess_way', cr: true })],
   [/^if excess damage was dealt(?: to a permanent)? this way$/, () => ({ k: 'excess_way' })],   // (T300: Orbital Plunge, one creature dealt damage: "to a permanent" left out)
   // T16: "if three or more mana from creatures was spent to cast it" (Inga and Esika): the units the spell was paid with, by
   // what made each (Game#settleSpent obj.spentKinds)
@@ -842,6 +855,9 @@ const READ_TAIL = [
   [/^if it'?s a card of the chosen (?:creature )?type$/, () => ({ k: 'last_chosen' })],
   // T5: "If the player is your opponent and has four or more cards in hand" (Fevered Visions: each player's end step)
   [/^if the player is your opponent and has (\w+) or more cards in hand$/, m => (num(m[1]) == null ? null : { k: 'that_opp_hand', n: num(m[1]) })],
+  // T128: "Then if that player has more cards in hand than you" (Pulse of the Dross): on a spell, the player it targets
+  // (filter.js that_pl reads effects.js ctx.tpLast when no event names one)
+  [/^(?:then )?if that player has more (cards in hand|life) than you$/, m => ({ k: 'that_pl', who: 'that', stat: STAT[m[1]], more: 'you' })],
   [/^if (that|defending) player has more (cards in hand|life) than each other player$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: 'each' })],   // (not "than you": on a spell (Pulse of the Dross) "that player" is its target, which that_pl does not read)
   [/^if (that|defending) player controls (an?|no) ([a-z]+)$/, (m, t, raw) => { const w = m[2] === 'no' ? m[3].replace(/s$/, '') : m[3]; return KNOWN.has(w) || nameWord(w, raw) || nameWord(w + 's', raw) ? { k: 'that_pl', who: m[1], has: w, neg: m[2] === 'no' } : null; }],
   [/^if (that|defending) player (is the monarch|is poisoned)$/, m => ({ k: 'that_pl', who: m[1], is: /monarch/.test(m[2]) ? 'monarch' : 'poisoned' })],

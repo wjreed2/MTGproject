@@ -2200,6 +2200,11 @@ function evalRd(g, rd, ctx, src) {
       if (!ctx.coin) flipCoins(rd.who === 'that' && ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp.game : g, ctx, src);      // (T211 who 'that': the player the event is about flips) one flip (or "flip until you lose") per resolution; Krark's Thumb makes a win 3 in 4
       return rd.win ? !ctx.coin.lost && (rd.n == null || ctx.coin.w >= rd.n) : ctx.coin.lost;
     }
+    case 'named_way': {   // T128 (read/branch.js): a card with the chosen name among the cards the step before milled / revealed
+      const list = ctx && (ctx[rd.rec] || (rd.rec === 'revealed' ? ctx.revealedHand : null)); if (!list) return undefined;
+      const nm = (ctx && ctx.chosenName) || (src && src.chosenName) || null;
+      return !!nm && [].concat(list).some(o => o && o.def && o.def.name === nm);
+    }
     case 'milled': {      // P46: the cards the mill just before took (effects.js millOp ctx.milled)
       if (!(ctx && ctx.milled)) return undefined;
       if (rd.named) { const nm = ctx.chosenName || (src && src.chosenName); return nm ? ctx.milled.some(o => o && o.def && o.def.name === nm) : undefined; }   // T300 (Predict)
@@ -2247,7 +2252,7 @@ function evalRd(g, rd, ctx, src) {
     // ---- P33c: the trigger's player, every player, the battlefield, this creature against that one
     case 'ctr_removed_way': { const n = ctx && ctx.removedCounters; if (n == null) return undefined; return rd.none ? n === 0 : n > 0; }   // T300 (read/branch.js)
     case 'excess_way': {   // T5 (Bottle-Cap Blast): excess damage the step before dealt; "that many" reads it (ctx.amount)
-      const x = (ctx && ctx.excessDealt) || 0;
+      const x = (ctx && (rd.cr ? ctx.excessCr : ctx.excessDealt)) || 0;   // (T128 rd.cr: "to a creature / that creature")
       if (x > 0 && ctx) ctx.amount = x;
       return x > 0;
     }
@@ -2259,7 +2264,9 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'that_pl': {
       const ev = (ctx && ctx.evt) || {};
-      const p = rd.who === 'defending' ? ((src && g.attackPlan && g.attackPlan.get(src)) || ev.opp || ev.defender) : (ev.opp || ev.player);
+      // (T128: on a spell or ability no event names a player: "that player" is the player it targets, effects.js ctx.tpLast)
+      const tp = rd.who === 'that' && ctx && ctx.tpLast ? (ctx.tpLast.self ? g : ctx.tpLast.opp) : null;
+      const p = rd.who === 'defending' ? ((src && g.attackPlan && g.attackPlan.get(src)) || ev.opp || ev.defender) : (ev.opp || ev.player || tp);
       const h = p ? (p.game || (p.you ? p : null)) : (rd.spells0 && myTurn(g) ? g : null);   // (P33d Impatience: "each player's end step" on your own turn is about you)
       if (!h) return false;                                  // no player the trigger is about: nothing to be true of
       if (rd.is === 'monarch') return !!h.you.monarch;
