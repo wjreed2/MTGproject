@@ -2241,5 +2241,21 @@ for (const ai of [true, false]) row(`the Assassin attacks op's Jace Beleren (loy
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Moira Brown, Guide Author: enters: a Wasteland Survival Guide (Equipment token, equip {1}: +1/+1 for each quest counter among permanents you control); you attack: a quest counter on target nonland permanent you control");
+for (const ai of [true, false]) row(`the Guide on Hill Giant; one attack, one quest counter (${ai ? 'AI' : 'person: on Moira'}): Hill Giant is 4/4`, () => {
+  const H = mk({ me: ['Moira Brown, Guide Author', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), hg = H.put('me:Hill Giant'); hg.sick = false; H.settle();
+  H.cast('me:Moira Brown, Guide Author', { pool: ['W', 'R', 'C'] });
+  const gd = g.bf.find(x => x.def.name === 'Wasteland Survival Guide');
+  check('the Guide token is made', !!gd);
+  if (!ai) H.ans.targets = { seq: ['Hill Giant', 'Moira Brown, Guide Author'] };
+  let mid = null;
+  H.turn('me', { main1: () => { H.aim(g, hg); H.activate('me:Wasteland Survival Guide', 0, { pool: ['C'], keepTurn: true }); H.aim(g, null); }, attack: [['me:Hill Giant', 'op']],
+    main2: () => { mid = { on: gd && gd.attachedTo === hg, p: g.chars(hg).power, t: g.chars(hg).toughness, q: g.bf.reduce((k, o) => k + ((o.counters || {}).quest || 0), 0), moira: ((g.bf.find(o => /Moira/.test(o.def.name)) || {}).counters || {}).quest || 0 }; } });
+  check('Hill Giant equipped, one quest counter, 4/4', mid && mid.on && mid.q === 1 && mid.p === 4 && mid.t === 4, [mid]);
+  if (!ai) check('the counter is on Moira', mid && mid.moira === 1, [mid]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1695,6 +1695,10 @@ function tokenAbilities(text) {
     out.push({ kind: 'static', applies_to: at, layer: { layer: 6 }, text: m[0].trim(), equipGrants: kws.map(k => k.toLowerCase()), effects: kws.map(k => ({ op: 'grant_keyword', keyword: k[0].toUpperCase() + k.slice(1), target: { who: 'you', object: { text: 'equipped creature' } }, duration: 'while_condition' })) });
     return { kind: 'static', applies_to: at, layer: { layer: 7, sublayer: 'c' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'while_condition' }] };
   });
+  // T326: an Equipment token's "Equipped creature gets +1/+1 for each quest counter among permanents you control" (Moira Brown's
+  // Wasteland Survival Guide): a card's own shape (Conqueror's Flail: a layer 7c pump whose amount read/amount.js counts)
+  take(/equipped creature gets \+(\d+)\/\+(\d+) for each ([a-z0-9+\/ -]+? among permanents you control)\.?(?=\s|$)/i, m => ({ kind: 'static', applies_to: { text: 'equipped creature' }, layer: { layer: 7, sublayer: 'c' },
+    effects: [{ op: 'pump', n: { kind: 'variable', formula: 'for each ' + m[3] }, text: 'Equipped creature gets +' + m[1] + '/+' + m[2] + ' for each ' + m[3] + '.' }], text: 'Equipped creature gets +' + m[1] + '/+' + m[2] + ' for each ' + m[3] + '.' }));
   take(/^(indestructible|hexproof|shroud)\.(?=\s)/i, () => null);   // T199: the Equipment token's own keyword (def.keywords)
   // T132: "Creatures you control attack each combat if able." (Goblin Spymaster's and Pursued Whale's tokens): a static on every
   // creature its controller controls, as a card's own (Goblin Rabblemaster); read/restriction.js kwsFor gives must_attack
