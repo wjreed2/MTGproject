@@ -11509,11 +11509,17 @@ function castFreeNow(g, cands, max, opts) {
     // still cast itself and exiled after: the same outcome.)
     if (opts && opts.copy && o.def.isPermanent) { if (g.castCopyOf(o, opts.copy)) { n++; if (opts.record) opts.record.push(o); } continue; }
     if (g.pilot.mayCast ? !g.pilot.mayCast(g, o, 'free') : (!(opts && opts.force) && g.pilot.priority(g, o) <= 0)) continue;
-    const info = g.castable(o, 'free');
+    // T326 (lock hole, Talent of the Telepath: "Target opponent reveals the top seven cards of their library. You may cast an
+    // instant or sorcery spell from among them"): a card in another player's library is cast through a stand-in (Game#borrow),
+    // so it goes to its owner's graveyard after (before: it was cast as yours and went to your graveyard)
+    const home = o.zone === 'library' && g.table ? g.table.games.find(h => h !== g && !h.eliminated && h.you.library.includes(o)) : null;
+    const c = home ? g.borrow(home, o, 'quiet') : o;
+    if (!c) continue;
+    const info = g.castable(c, 'free');
     if (!info) continue;
     if (opts && opts.exileAfter) info.exileAfter = true;
-    o.castFree = true;
-    g.cast(o, info); n++;
+    c.castFree = true;
+    g.cast(c, info); n++;
     if (opts && opts.record) opts.record.push(o);   // T23: the spells cast this way (ctx.castWay)
     if (Array.isArray(g._castWayRec)) g._castWayRec.push(o);   // T326: the spells a cast-now cast (ctx.castWayObjs)
   }
@@ -11660,7 +11666,8 @@ function castNow(g, e, ctx, rd, ff) {
       const pw = rd.pwCap && ctx.src ? g.chars(ctx.src).power : null;
       const cap = rd.mvCap ? mvCapOf(rd, ctx, g) : null;
       if (rd.mvCap && cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')');
-      return castFreeNow(g, seen.filter(o => !o.def.isLand && (rd.mvCap === 'evt_mv' || F.matches(g, ff, o, ctx.src)) && (pw == null || o.def.mv <= pw) && (cap == null || (rd.mvEq ? (o.def.mv || 0) === cap : o.def.mv <= cap))), rd.max) > 0;   // (T174 mvEq: the same mana value)
+      const max = rd.moreIf && F.condition(g, { text: rd.moreIf }, ctx) === true ? rd.moreN : rd.max;   // T326 (Talent of the Telepath's spell mastery)
+      return castFreeNow(g, seen.filter(o => !o.def.isLand && (rd.mvCap === 'evt_mv' || F.matches(g, ff, o, ctx.src)) && (pw == null || o.def.mv <= pw) && (cap == null || (rd.mvEq ? (o.def.mv || 0) === cap : o.def.mv <= cap))), max) > 0;   // (T174 mvEq: the same mana value)
     }
     case 'last': {
       let cands = (ctx.last || []).filter(o => o && (o.zone === 'exile' || o.zone === 'library'));
@@ -13551,7 +13558,7 @@ function runList0(g, list, ctx) {
     // ("…you may choose both instead" only widens the choice of the modes before it: moreModes, not a replacement.)
     // (damage dealt as one clause split in two effects, "…to each creature without flying" + "and each player" (Breath of
     // Darigaaz): the first deals all of it, so the "instead" after the second replaces the first too)
-    { const nx = ctx.next && ctx.next.rd && ctx.next.rd.form === 'part' && e.rd && e.rd.form === 'deal' ? list[list.indexOf(e) + 2] || null : ctx.next; if (nx && nx.condition && !moreModesOf(nx) && RB.insteadOf(nx) && !RB.isOtherwise(nx.condition) && F.condition(g, nx.condition, ctx) === true) {
+    { const nx = ctx.next && ctx.next.rd && ctx.next.rd.form === 'part' && e.rd && e.rd.form === 'deal' ? list[list.indexOf(e) + 2] || null : ctx.next; if (nx && nx.condition && !nx.rdBy && !moreModesOf(nx) && RB.insteadOf(nx) && !RB.isOtherwise(nx.condition) && F.condition(g, nx.condition, ctx) === true) {
         // "Target creature gets +2/+2. If …, that creature gets +4/+4 instead" (Might of Old Krosa): the replacement, with no
         // target of its own, acts on what this one chose.
         const picks = ctx.picked && ctx.picked.get(e), one = nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0] : nx;

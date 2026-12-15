@@ -439,8 +439,18 @@ function classify(e, rd, w, at, def, a) {
   // the cast spell's mana value (rd.mvEq; the data's condition restates it)
   if (from === 'library' && rd.free && /^you may cast (?:that card|it) without paying its mana cost if the two spells have the same mana value$/.test(w) && /\breveal the top card of your library\b/.test(at) && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'cast_spell') {
     rd.form = 'cast_now'; rd.pool = 'seen'; rd.max = 1; rd.mvCap = 'evt_mv'; rd.mvEq = true; if (e.condition && /^if the two spells have the same mana value$/.test(lc(e.condition.text))) rd.condRead = true; return; }
+  // T326 (Talent of the Telepath's spell mastery: "If there are two or more instant and/or sorcery cards in your graveyard, you may
+  // cast up to two instant and/or sorcery spells from among the revealed cards instead of one"): read with the cast it widens
+  // (rd.moreIf / moreN on that one); this sentence and its branch are claimed (rdBy: the "instead" is not a replacement of the
+  // step just before it)
+  if (from === 'library' && rd.free && /^you may cast up to two instant and\/or sorcery spells from among the revealed cards instead of one$/.test(w) && a) {
+    const br = (a.effects || []).find(x => x && x.op === 'branch' && (x.sub || []).includes(e));
+    if (br && br.condition && /^if there are two or more instant and\/or sorcery cards in your graveyard$/i.test(String(br.condition.text || '').trim())) {
+      try { Object.defineProperty(br, 'rdBy', { value: 'play_from_zone', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+      rd.form = 'by'; return; } }
   if (from === 'library' && rd.free && /from among them/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'seen'; rd.max = /\bany number of\b/.test(w) ? Infinity : 1;
+    if (/^you may cast an instant or sorcery spell from among them without paying its mana cost$/.test(w) && /\bspell mastery — if there are two or more instant and\/or sorcery cards in your graveyard, you may cast up to two instant and\/or sorcery spells from among the revealed cards instead of one\b/.test(lc(def && def.text || ''))) { rd.moreIf = 'if there are two or more instant and/or sorcery cards in your graveyard'; rd.moreN = 2; }
     rd.pwCap = /mana value less than or equal to [^.]*?'s power/.test(at);
     if (!rd.pwCap) { const am = mvAmt(/^you may cast (?:an?|one) spell from among them with mana value less than or equal to (.+?) without paying its mana cost$/.exec(w), def); if (am) { rd.mvCap = 'amt'; rd.mvAmt = am; } }   // T214 (Cosmic Cube)
     if (/mana value x or less|mana value (?:less than or equal to|equal to) (?:the|that|x)/.test(w) && !rd.pwCap && !rd.mvCap) { rd.form = 'unread'; rd.unread = 'cast from among them, mana value cap: ' + w; }

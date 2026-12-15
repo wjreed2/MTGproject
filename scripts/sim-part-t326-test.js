@@ -5764,5 +5764,18 @@ row("Brazen Cannonade: raid exiles the top card after combat; playable through m
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const mastery of [false, true]) row(`Talent of the Telepath ${mastery ? 'with spell mastery: casts Bolt and Shock' : 'without spell mastery: casts one'} from op's top seven; the cast cards and the rest go to op's graveyard`, () => {
+  const H = mk({ me: ['Talent of the Telepath', 'Shock', 'Divination'], op: ['Lightning Bolt', 'Shock', 'Gray Ogre', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); if (mastery) { H.put('me:Shock', 'graveyard'); H.put('me:Divination', 'graveyard'); }
+  for (const n of ['Lightning Bolt', 'Shock', 'Gray Ogre']) { const o = H.put('op:' + n, 'library'); const L = og.you.library; L.splice(L.indexOf(o), 1); L.unshift(o); }
+  H.settle(); const L0 = og.you.library.length;
+  H.cast('me:Talent of the Telepath', { pool: ['U', 'U', 'C', 'C'], aim: 'player:op' }); H.settle();
+  const casts = H.log(/cast (?:Lightning Bolt|Shock) without paying its mana cost/).length;
+  check((mastery ? 'two' : 'one') + ' cast free', casts === (mastery ? 2 : 1), H.log(/without paying/, 3));
+  check("seven cards left op's library, all in op's graveyard", og.you.library.length === L0 - 7 && og.you.graveyard.length === 7, [L0 - og.you.library.length, og.you.graveyard.map(o => o.def.name)]);
+  check('none of op\'s cards in my graveyard', !g.you.graveyard.some(o => o.def.name === 'Lightning Bolt' || o.def.name === 'Gray Ogre') && g.you.graveyard.filter(o => o.def.name === 'Shock').length === (mastery ? 1 : 0), g.you.graveyard.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
