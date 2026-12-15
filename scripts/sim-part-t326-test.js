@@ -2441,5 +2441,19 @@ for (const ai of [true, false]) row(`Hill Giant has +1/+1, Gray Ogre shield and 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("The Caves of Androzani II: for each non-Saga permanent, choose a counter on it; you may put an additional counter of that kind on it");
+for (const ai of [true, false]) row(`my Hill Giant (+1/+1), op's Gray Ogre (+1/+1 and stun): ${ai ? 'Hill Giant +1/+1, Gray Ogre another stun' : 'I choose +1/+1 on Gray Ogre and decline it; Hill Giant +1/+1'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['The Caves of Androzani', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai, cards });
+  const g = H.G('me'), cv = H.put('me:The Caves of Androzani'), hg = H.put('me:Hill Giant'), go = H.put('op:Gray Ogre');
+  hg.counters = { '+1/+1': 1 }; go.counters = { '+1/+1': 1, stun: 1 }; cv.counters = { lore: 1 }; g.dirty(); H.G('op').dirty(); H.settle();
+  if (!ai) { H.ans.word = { seq: ['a +1/+1 counter'] }; H.ans.may = { seq: [true, false] }; }
+  g.putCounters(cv, { lore: 1 }, g); H.settle();
+  check('Hill Giant has two +1/+1 counters', hg.counters['+1/+1'] === 2, [hg.counters, H.log(/counter|Caves/i, 6)]);
+  if (ai) check("Gray Ogre: two stun counters, still one +1/+1", go.counters.stun === 2 && go.counters['+1/+1'] === 1, go.counters);
+  else check('Gray Ogre unchanged', go.counters.stun === 1 && go.counters['+1/+1'] === 1, [go.counters, H.asked]);
+  check('the Saga has no extra lore counter beyond two', cv.counters.lore === 2, cv.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

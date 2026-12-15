@@ -90,6 +90,9 @@ function readWords(s, e, a, kind, def) {
   if (/^for each opponent, create a tapped token that'?s a copy of [^.]+? attacking that (?:opponent|player)$/.test(s) && sub.length === 1 && sub0.op === 'create_token') {
     const ct = require('./create_token').read(sub0, a, def);
     if (ct && !ct.unread && ct.copy && ct.copy.eachOpp === 'attacking') return { form: 'once' }; }
+  // T326 (The Caves of Androzani II, III): "For each non-Saga permanent, choose a counter on it. You may put an additional counter of
+  // that kind on that permanent." (the data's sub one put_counter of those words): each permanent with a counter, every player's
+  if (/^for each non-saga permanent, choose a counter on it\. you may put an additional counter of that kind on that permanent$/.test(s) && sub.length === 1 && sub0.op === 'put_counter') return { form: 'perm_kind_more', notSub: 'saga' };
   // T326 (Bribe Taker): "for each kind of counter on permanents you control, you may put your choice of a +1/+1 counter or a counter
   // of that kind on this creature" (the data's sub a choice of two put_counters): each kind as it resolves, may, then which one
   if (/^for each kind of counter on permanents you control, you may put your choice of a \+1\/\+1 counter or a counter of that kind on (?:this creature|~)$/.test(s.split(lc(def && def.name || '\u0000')).join('~')) && sub.length === 1 && sub0.op === 'modal') return { form: 'kind_choice' };

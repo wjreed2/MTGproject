@@ -7264,6 +7264,24 @@ const OPS = {
       do { ctx.last = null; did = run(g, e.sub, ctx) || did; k++; } while (k < 300 && !g.eliminated && g.pilot.chooseRepeat && g.pilot.chooseRepeat(g, ctx, 'any number of times'));
       return did;
     }
+    if (rd.form === 'perm_kind_more') {
+      // The Caves of Androzani: every non-Saga permanent on the table with a counter: its counter kind chosen (one kind there: that
+      // one), then may one more of it. The person is asked both; the AI adds a good kind to its own and a bad kind to an opponent's.
+      if (ctx.announcing) return false;
+      const BAD = new Set(['-1/-1', 'stun', 'time', 'bounty', 'doom', 'ice']);
+      const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut));
+      let did = false;
+      for (const o of all) {
+        const h = o.home || g, ks = Object.keys(o.counters || {}).filter(k => (o.counters[k] || 0) > 0);
+        if (!ks.length || F.hasSub(h, o, rd.notSub)) continue;
+        const k0 = ks.length > 1 && g.pilot.chooseCounterKind ? g.pilot.chooseCounterKind(g, o, ks, 'another') : ks[0], k = ks.includes(k0) ? k0 : ks[0];
+        const mine = !g.isForeign(o);
+        const yes = g.isHuman ? (g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, `put another ${k} counter on ${(mine ? '' : h.name + "'s ")}${o.def.name}`) : true) : (mine ? !BAD.has(k) : BAD.has(k));
+        if (!yes || o.zone !== 'battlefield') continue;
+        h.putCounters(o, { [k]: 1 }, g); did = true;
+      }
+      return did;
+    }
     if (rd.form === 'kind_choice') {
       // Bribe Taker: the kinds of counter on its controller's permanents as it resolves; for each, may put a +1/+1 counter or one of
       // that kind on the source (the person is asked both; the AI takes each, its counter kind rule choosing)
