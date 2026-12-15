@@ -1348,5 +1348,22 @@ row('one Vampire (itself): only one artifact', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Canal Dredger: its draft rules do nothing in a game; {T}: put target card from your graveyard on the bottom of your library");
+for (const ai of [true, false]) row(`tap: Hill Giant from my graveyard to the bottom of my library, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Canal Dredger', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), cd = H.put('me:Canal Dredger'), hg = H.put('me:Hill Giant', 'graveyard'); H.settle();
+  const rec = (cd.def.activated || []).find(r => /bottom of your library/i.test((r.a && r.a.text) || r.text || ''));
+  check('Canal Dredger has the ability', !!rec);
+  if (!ai) H.ans.targets = 'Hill Giant';
+  H.aim(g, hg); H.t.active = g;
+  const info = rec && g.activatable(cd, rec);
+  check('activatable', !!info);
+  if (info) { g.activate(cd, rec, info); H.settle(); }
+  H.aim(g, null);
+  const lib = g.you.library;
+  check('Hill Giant at the bottom of my library', hg.zone === 'library' && lib[lib.length - 1] === hg, [hg.zone, H.log(/Dredger|library/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

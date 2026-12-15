@@ -881,6 +881,9 @@ function read(e, a, def, where) {
   // cards named Tempest Hawk", partner variants, "Choose a Background"): no part in a game (CR 903.3 / 702.124; the deck is taken
   // as built), as the card-level 'other' entries (DECK_RULE).
   if (!rd.form && rd.k === 'other' && DECK_EFF.test(deckWords(e.text || at, def))) { rd.form = 'by'; rd.by = 'deck'; }
+  // T326: a draft rule ("Draft this card face up", "Each player passes the last card from each booster pack to a player who
+  // drafted a card named Canal Dredger"): it works only during a draft (CR 905), so nothing in a game
+  if (!rd.form && rd.k === 'other' && DRAFT_EFF.test(deckWords(e.text || at, def))) { rd.form = 'by'; rd.by = 'draft'; rd.kws = null; rd.st = null; }
   // P54k: "<you / your opponents / players> can't win the game [this turn]" filed beside the ability's cant_lose effect (Platinum
   // Angel, Angel's Grace, Abyssal Persecutor, Everybody Lives!): read/cant_lose.js reads the whole sentence (rd.noWin, Table#cantWin);
   // read here only when that effect is read and stops the same win. A granted one (Cloudsteel Kirin) stays unread there and here.
@@ -1668,6 +1671,7 @@ function fitsSpec(spec, g, o, vg, vs, by) {
 // (rd.blk / att / atk / must / mblk / tgt: Table#cardRules reads them whatever the kind). The rest is unread.
 const DECK_RULE = /^(?:~ can be your commander|a deck can have (?:any number of|up to \w+) cards named ~|partner(?:—| - |-)[a-z &',]+|partner with [^.]+|choose a background|friends forever|doctor's companion)$/;
 const DECK_EFF = /^(?:(?:~ )?can be your commander(?: alongside another commander that has partner(?:—| - |-)[a-z &',]+)?|a deck can have any number of cards named ~|partner(?:—| - |-)[a-z &',]+: can be one of two commanders (?:if both have this ability|with another [a-z &',]+ commander)|choose a background)$/;
+const DRAFT_EFF = /^(?:draft (?:~|this card) face up|(?:each player )?passes the last card from each booster pack to a player who drafted a card named ~)$/;
 function deckWords(text, def) { const w = lc(text).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''); const n = def && lc(def.name); return n ? w.split(n).join('~').split(lc(String(def.name).split(',')[0])).join('~') : w.replace(/^[a-z][a-z' ,-]*? (?=can be your commander$)/, '~ ').replace(/cards named [a-z][a-z' ,-]*$/, 'cards named ~'); }
 function otherCard(r, def) {
   const text = String(r.text || '');
