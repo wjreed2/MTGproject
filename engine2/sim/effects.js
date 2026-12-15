@@ -662,6 +662,10 @@ function copyStackSpell(g, item, n, why, opts) {
   if ((g._copyN += n) > 300) { if (g._copyN - n <= 300) { g.note('    (spell copies: 300 this turn — the chain stops)'); g.skip('(kernel)', 'spell copy chain stopped at 300 a turn'); } return false; }
   const addT = opts.except && opts.except.addType;   // T214: "except the copy is an artifact in addition to its other types" (707.9b)
   if (addT) d = Object.assign(Object.create(d), { types: new Set([...d.types, addT]) });
+  // T321: "except the copy is a 1/1 Spirit in addition to its other types" (Donal): base P/T and a subtype on the copy (707.9b)
+  const bec = opts.except && opts.except.becomes;
+  const becDef = cd => Object.assign(Object.create(cd), { basePower: bec.power, baseToughness: bec.toughness, hasPT: true, ptUnknown: false, subtypes: (cd.subtypes || []).concat(bec.sub), subLc: (cd.subLc || []).concat(bec.sub.toLowerCase()) });
+  if (bec) d = becDef(d);
   const tokenDef = opts.tokenDef || (addT ? cd => Object.assign(Object.create(cd), { types: new Set([...cd.types, addT]) }) : null) || (opts.except && opts.except.notLegendary ? cd => (cd.isLegendary ? Object.assign(Object.create(cd), { isLegendary: false, supertypes: new Set([...(cd.supertypes || [])].filter(x => x !== 'legendary')) }) : cd) : null);
   g.note(`    copy ${d.name} ×${n}${why ? ' (' + why + ')' : ''}`);
   const spread = new Set(item.ctx ? g.aimedBy(item.ctx) : []);
@@ -753,7 +757,7 @@ function srcTypeFits(it, t) {
   if (/^non/.test(t)) return !ty(t.slice(3));
   return ty(t);
 }
-function cpFits(rd, it, g) {
+function cpFits(rd, it, g, src) {
   if (!it) return false;
   if (it.kind === 'spell') {
     if (!rd.spells || !it.obj || !it.obj.def) return false;
@@ -767,6 +771,7 @@ function cpFits(rd, it, g) {
     if (it.trigger ? !ab.triggered : !ab.activated) return false;
     if (ab.from && !ab.from.some(t => srcTypeFits(it, t))) return false;
     if (ab.loyalty && !(it.ctx && it.ctx.loyalty)) return false;   // T214: a loyalty ability (Game#activateLoyalty marks ctx.loyalty)
+    if (ab.legendOther && (!it.src.def.isLegendary || it.src.isCommander || (src && it.src === src))) return false;   // T321 (The Peregrine Dynamo)
   } else return false;
   if (rd.ctl === 'you' && it.g !== g) return false;
   return true;
@@ -1254,7 +1259,7 @@ function copySpellAim(d) {
   return null;
 }
 /** Is there something on the stack (not `obj` itself) a copy effect's target may be (copySpellAim's reading)? */
-function copyAimOnStack(g, ca, obj) { return !!(g.table && g.table.stack.some(it => it.obj !== obj && (it.kind !== 'spell' || (it.obj && it.obj.zone === 'stack')) && cpFits(ca.rd, it, g))); }
+function copyAimOnStack(g, ca, obj) { return !!(g.table && g.table.stack.some(it => it.obj !== obj && (it.kind !== 'spell' || (it.obj && it.obj.zone === 'stack')) && cpFits(ca.rd, it, g, obj))); }
 function isTargeted(e) {
   if (e && e.op === 'regenerate' && e.rd && e.rd.who) return e.rd.who === 'target';   // read/regenerate.js
   if (e && e.op === 'prevent_damage' && e.rd && e.rd.form === 'shield') return e.rd.to.k === 'target' || e.rd.to.k === 'divided' || !!(e.rd.from && e.rd.from.target) || e.rd.redirect === 'target';   // read/prevent_damage.js
@@ -6313,8 +6318,8 @@ const OPS = {
       if (ctx.announcing || !ctx.src) return false;
       // of 'exiled_with': the card exiled with this permanent; of 'last': one the earlier clause exiled, each cast once
       const done = ctx.castCopied || (ctx.castCopied = new Set());
-      const ex = rd.of === 'carried' ? (ctx.carried ? (ctx.exiled || []).filter(o => o && o.zone === 'exile') : []) : rd.of === 'last' ? (ctx.last || []).filter(o => o && o.zone === 'exile' && !done.has(o)) : (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || ctx.src.imprinted === o);
-      if (rd.all) { let any = false; for (const c of ex) { if (g.over) break; done.add(c); any = g.castCopyOf(c, ctx.src.def.name) || any; } if (!ex.length) g.note('    no exiled card: nothing to copy'); return any; }   // T26 (Arcane Bombardment): each one, each copy cast or not
+      const ex = rd.of === 'exiled' ? (ctx.exiled || []).filter(o => o && o.zone === 'exile' && !done.has(o)) : rd.of === 'carried' ? (ctx.carried ? (ctx.exiled || []).filter(o => o && o.zone === 'exile') : []) : rd.of === 'last' ? (ctx.last || []).filter(o => o && o.zone === 'exile' && !done.has(o)) : (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || ctx.src.imprinted === o);
+      if (rd.all) { let any = false; for (const c of ex) { if (g.over) break; done.add(c); any = g.castCopyOf(c, ctx.src.def.name, { must: !!rd.must }) || any; } if (!ex.length) g.note('    no exiled card: nothing to copy'); return any; }   // T26 (Arcane Bombardment): each one, each copy cast or not
       const card = ex.length > 1 ? (g.pilot.chooseCards(g, ex, 1, 'copy') || [])[0] || ex[0] : ex[0];
       if (!card) { g.note('    no exiled card: nothing to copy'); return false; }
       done.add(card);
@@ -6351,9 +6356,20 @@ const OPS = {
       g.note('    the next ' + kind.replace(/^an? /, '') + ' cast this turn is copied');
       return true;
     }
+    // T321: "copy the next loyalty ability you activate this turn when you activate it" (Jaya's Phoenix, form 'next_loyalty'): a
+    // delayed trigger for the rest of the turn, used once (603.7c), heard on its controller's loyalty activations
+    if (rd.form === 'next_loyalty') {
+      if (ctx.announcing) return false;
+      const text = 'Whenever you activate a loyalty ability, copy that ability. You may choose new targets for the copy.';
+      const eff = { op: 'copy_spell', target: { who: 'you' }, text: 'Copy that ability. You may choose new targets for the copy.' };
+      const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot', trigger: { a: { kind: 'triggered', trigger: { event: 'activates_ability', subject: { text: 'loyalty ability' }, controller_scope: 'you' }, effects: [eff], text } } }, null);
+      em.obj.def.triggers[0].once = true;
+      g.note('    the next loyalty ability activated this turn is copied');
+      return true;
+    }
     const T = g.table;
     if (!T && rd.src === 'target') return false;
-    const fits = it => it && it.ctx !== ctx && it.obj !== ctx.src && T.stack.includes(it) && cpFits(rd, it, g);
+    const fits = it => it && it.ctx !== ctx && it.obj !== ctx.src && T.stack.includes(it) && cpFits(rd, it, g, ctx.src);
     let items = [];
     if (rd.src === 'target') {
       // chosen as it goes on the stack (601.2c); a copy of a spell may be copied too (the AI prefers the spell itself, and
@@ -6440,6 +6456,7 @@ const OPS = {
     if (rd.n.k === 'fixed') n = rd.n.n;
     else if (rd.n.k === 'commander') n = g.you.commanderCasts || 0;
     else if (rd.n.k === 'tempted') n = 1 + (ctx.tempted || 0);   // T66
+    else if (rd.n.k === 'counter_kinds') n = new Set(cp.bf.flatMap(o => Object.keys(o.counters || {}).filter(k => o.counters[k] > 0))).size;   // T321 (Storm of Forms)
     else if (rd.n.k === 'storm_before') n = Math.max(0, (g.you.instSorcSpellsThisTurn || 1) - 1);
     else if (rd.n.k === 'per_creature') {
       // one copy for each other creature you control the spell could target, each copy aimed at a different one (T225: the
@@ -6448,6 +6465,8 @@ const OPS = {
       aims = cp.bf.filter(o => o !== ctx.src && cp.isCreature(o) && legalTarget(cp, o, Object.assign({}, it.ctx || {}, { pickMoves: null }))).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
       n = aims.length;
     } else n = rd.n.of === 'x' ? Math.max(0, ctx.x || 0) : F.quantity(g, e.n, ctx, 1);
+    // T321: "The copy targets that token" (Frontline Heroism, rd.aimLast): the token the step before made is the copy's target
+    if (rd.aimLast) { const tok = (ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield'); if (tok.length !== 1) { g.skip(cardName(ctx), 'copy: no token for "the copy targets that token"'); return false; } aims = [tok[0]]; n = 1; }
     if (!n) return false;
     let any = false;
     for (const it of items) {
