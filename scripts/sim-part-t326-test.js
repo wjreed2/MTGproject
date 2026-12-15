@@ -2351,5 +2351,26 @@ for (const ai of [true, false]) row(`${ai ? 'three mana: three targets' : 'two m
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Jasmine Boreal of the Seven: creatures you control with no abilities can't be blocked by creatures with abilities");
+row("my Grizzly Bears: op's Ornithopter (flying) can't block it, op's Gray Ogre can; my Ornithopter is blockable by Ornithopter; without Jasmine Ornithopter blocks Bears", () => {
+  const H = mk({ me: ['Jasmine Boreal of the Seven', 'Grizzly Bears', 'Ornithopter'], op: ['Ornithopter', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'), op = H.G('op');
+  const jb = H.put('me:Jasmine Boreal of the Seven'), gb = H.put('me:Grizzly Bears'), mo = H.put('me:Ornithopter'), oo = H.put('op:Ornithopter'), og = H.put('op:Gray Ogre'); H.settle();
+  check("Ornithopter can't block Grizzly Bears", !H.t.canBlock(op, oo, me, gb));
+  check('Gray Ogre can block Grizzly Bears', !!H.t.canBlock(op, og, me, gb));
+  check('Ornithopter can block my Ornithopter (it has an ability)', !!H.t.canBlock(op, oo, me, mo));
+  check("Jasmine (it has abilities) isn't covered: Ornithopter can block it", !!H.t.canBlock(op, oo, me, jb));
+  me.move(jb, 'graveyard'); H.settle();
+  check('Jasmine gone: Ornithopter can block Grizzly Bears', !!H.t.canBlock(op, oo, me, gb));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("attack with Grizzly Bears into op's Ornithopter and Gray Ogre: Ornithopter doesn't block", () => {
+  const H = mk({ me: ['Jasmine Boreal of the Seven', 'Grizzly Bears'], op: ['Ornithopter', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  H.put('me:Jasmine Boreal of the Seven'); const gb = H.put('me:Grizzly Bears'); const oo = H.put('op:Ornithopter'), og = H.put('op:Gray Ogre'); H.settle();
+  H.turn('me', { attack: [['me:Grizzly Bears', 'op']] });
+  check('Ornithopter did not block', !oo.blocking && !H.log(/Ornithopter blocks/i, 20).length, H.log(/block/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

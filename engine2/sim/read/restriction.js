@@ -505,6 +505,7 @@ function blockerSpec(w) {
     let m;
     if ((m = /^creatures with (flying|defender|haste|reach|horsemanship|shadow)$/.exec(x))) out.push('kw=' + m[1]);
     else if (x === 'creature tokens') out.push('token');
+    else if (x === 'creatures with abilities') out.push('abil');   // T326 (Jasmine Boreal of the Seven): Table#canBlock F.hasAbilities
     else if (x === 'creatures the monarch controls') out.push('monarch');
     else if ((m = /^(legendary|snow) creatures$/.exec(x))) out.push('sup=' + m[1]);
     else if ((m = /^(white|blue|black|red|green) creatures$/.exec(x))) out.push('col=' + COLW[m[1]]);
@@ -516,7 +517,7 @@ function blockerSpec(w) {
 }
 const CW = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
 /** A spec in words for the person: "Slivers", "black creatures", "artifact creatures or red creatures". */
-function blimWords(spec) { return String(spec).split('/').map(at => { const [k, v] = at.split('='); return k === 'sub' ? v[0].toUpperCase() + v.slice(1) + 's' : k === 'kw' ? 'creatures with ' + v : k === 'col' ? CW[String(v).toUpperCase()] + ' creatures' : k === 'sup' ? v + ' creatures' : k === 'type' ? v + ' creatures' : k === 'token' ? 'creature tokens' : k === 'monarch' ? 'creatures the monarch controls' : at; }).join(' or '); }
+function blimWords(spec) { return String(spec).split('/').map(at => { const [k, v] = at.split('='); return k === 'sub' ? v[0].toUpperCase() + v.slice(1) + 's' : k === 'kw' ? 'creatures with ' + v : k === 'col' ? CW[String(v).toUpperCase()] + ' creatures' : k === 'sup' ? v + ' creatures' : k === 'type' ? v + ' creatures' : k === 'token' ? 'creature tokens' : k === 'monarch' ? 'creatures the monarch controls' : k === 'abil' ? 'creatures with abilities' : at; }).join(' or '); }
 /** Does a blocker fit a blim:only / blim:no spec? `is` answers each atom: is(kind, value). */
 function blimFits(spec, is) { return String(spec).split('/').some(at => { const [k, v] = at.split('='); return !!is(k, v); }); }
 /** The rule a 'blim:' pseudo-keyword carries: { rule, n }. */

@@ -153,6 +153,7 @@ function interpretText(text) {
   eat(/\b(?:a player )?casts? their second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);   // Lotho: the spell is its caster's second this turn
   // Radagast, Volo: "that doesn't share a creature type with a creature you control [or a creature card in your graveyard]".
   eat(/\b(?:that )?doesn'?t share a creature type with a creature you control(?: or a creature card in your graveyard)?\b/g, (g, o) => !sharesType(g, o, /graveyard/.test(key)));
+  eat(/\bwith no abilities\b/g, (g, o) => !hasAbilities(g, o));   // T326 (Jasmine Boreal of the Seven)
   eat(/\bwith the same name as that creature\b/g, (g, o, src) => !!src && o.def.name === src.def.name);   // Mirror Box: src is the creature pumped
   // T278: "target creature with the same name as this creature" (the quoted ability of a clone's exception, Evil Twin, Callidus
   // Assassin): the source's name as it is now, which is the copied name (707.2)
@@ -542,6 +543,16 @@ function defendingGame(g, src, ref) {
   if (!c) return null;
   const games = new Set((c.declared || c.attackers || []).map(x => rec(x)).filter(Boolean));
   return games.size === 1 ? [...games][0] : games.size ? 'many' : null;
+}
+/** T326 (Jasmine Boreal of the Seven, 113.1): the permanent has an ability now: a printed one its current characteristics keep
+ * (an object that lost all its abilities has a plain def, layers.js defFor; an Aura's blank, o.neutered), a keyword it has, or
+ * one granted to it. */
+function hasAbilities(g, o) {
+  if (!o || !o.def || o.neutered) return false;
+  const d = o.def;
+  if ((d.abilities || []).some(Boolean) || (d.keywords && d.keywords.size)) return true;
+  const h = o.home || g; if (o.zone === 'battlefield' && h.chars && h.chars(o).keywords.size) return true;
+  return (o.gained || []).length > 0;
 }
 function kwOf(g, o, k, ref) {
   const h = o.home && o.home.chars ? o.home : g;
@@ -3080,4 +3091,4 @@ function countable(q) {
   });
   try { const v = quantity(any(), q, { src: any(), obj: any() }, null); return v != null; } catch (_) { return true; }
 }
-module.exports = { ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub, offBfTypes };
+module.exports = { hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub, offBfTypes };
