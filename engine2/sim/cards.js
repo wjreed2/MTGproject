@@ -1599,6 +1599,17 @@ function keywordTriggers(def) {
           else for (let i = 0; i < n; i++) require('./filter').flipCoins(g, {}, s);
           return;
         }
+        if (rc.act === 'opp_token') {   // T326 (Varchild's War-Riders): each payment, an opponent of your choice creates the token
+          const tk = rc.token, say = `${tk.pt} ${tk.name}`;
+          const yes = g.livingOpps().length && (P ? P.chooseUnless(g, ctx1, { words: `have an opponent create a ${say} creature token, ${n} time${n > 1 ? 's' : ''}`, text: '' }) : n <= 3);
+          if (!yes) return unpaid();
+          for (let i = 0; i < n; i++) {
+            const live = g.livingOpps(); if (!live.length) break;
+            const p = (g.pilot.choosePlayerFor ? g.pilot.choosePlayerFor(g, live, `creates a ${say} token`, ctx1) : null) || live[0];
+            const h = p.game || p; h.createToken(tokenDef(tk)); g.note(`    ${h.name || 'an opponent'} creates a ${say} token (cumulative upkeep)`);
+          }
+          return;
+        }
         if (rc.act === 'opp_life') {
           const opps = g.livingOpps();
           const yes = opps.length && (P ? P.chooseUnless(g, ctx1, { words: `have an opponent gain ${rc.num} life, ${n} time${n > 1 ? 's' : ''}`, text: '' }) : n * rc.num <= 4);

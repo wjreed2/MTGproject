@@ -3494,5 +3494,40 @@ row('no land on the battlefield: not castable by escape', () => {
   check('not castable', !g.castable(lh, 'escape'));
 });
 
+console.log("Varchild's War-Riders: Cumulative upkeep—Have an opponent create a 1/1 red Survivor creature token");
+const riders = ai => {
+  const H = mk({ me: ["Varchild's War-Riders", 'Forest', 'Island'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const vw = H.put("me:Varchild's War-Riders");
+  const top = n => { const L = g.you.library; let c = L.find(o => o.def.name === n) || g.you.hand.find(o => o.def.name === n); if (c.zone !== 'library') g.move(c, 'library'); L.splice(L.indexOf(c), 1); L.unshift(c); };
+  const toks = s => H.G(s).bf.filter(o => o.isToken && o.def.name === 'Survivor');
+  return { H, g, vw, top, toks };
+};
+row('AI, two upkeeps: age 1 then 2; three red 1/1 Survivors made by opponents in all, the Riders kept', () => {
+  const { H, g, vw, top, toks } = riders(true);
+  top('Forest'); H.turn('me', { main2: () => {} });
+  check('age 1, one Survivor', (vw.counters || {}).age === 1 && toks('op').length + toks('op2').length === 1, [vw.counters, toks('op').length, toks('op2').length]);
+  const s0 = toks('op')[0] || toks('op2')[0];
+  check('a red 1/1 Survivor creature', !!s0 && (s0.def.colors || []).join('') === 'R' && s0.home.chars(s0).power === 1 && s0.home.chars(s0).toughness === 1 && s0.home.isCreature(s0), s0 && s0.def);
+  top('Island'); H.turn('me', { main2: () => {} });
+  check('age 2, three Survivors in all', (vw.counters || {}).age === 2 && toks('op').length + toks('op2').length === 3, [vw.counters, toks('op').length, toks('op2').length]);
+  check('none for its controller', toks('me').length === 0);
+  check('the Riders kept', vw.zone === 'battlefield', vw.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('person pays, picks op2: op2 gets the Survivor', () => {
+  const { H, vw, top, toks } = riders(false);
+  H.ans.unless = true; H.ans.targets = ['player:2'];   // (op2's seat)
+  top('Forest'); H.turn('me', { main2: () => {} });
+  check('op2 has the Survivor, op none', toks('op2').length === 1 && toks('op').length === 0, [toks('op').length, toks('op2').length, H.asked]);
+  check('kept', vw.zone === 'battlefield', vw.zone);
+});
+row('person declines: the Riders are sacrificed, no token', () => {
+  const { H, vw, top, toks } = riders(false);
+  H.ans.unless = false;
+  top('Forest'); H.turn('me', { main2: () => {} });
+  check('sacrificed', vw.zone === 'graveyard', vw.zone);
+  check('no Survivor', toks('op').length + toks('op2').length === 0);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

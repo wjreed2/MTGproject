@@ -2199,6 +2199,9 @@ SPECIAL['cumulative upkeep'] = (def, lines) => {
     if ((m = /^sacrifice an? (creature|land|artifact|enchantment|permanent)$/i.exec(pay))) return { param: null, restriction: null, cost: null, act: 'sac', kind: m[1].toLowerCase(), n: 1 };
     if (/^discard a card$/i.test(pay)) return { param: null, restriction: null, cost: null, act: 'discard', n: 1 };
     if ((m = /^an opponent gains (\d+) life$/i.exec(pay))) return { param: null, restriction: null, cost: null, act: 'opp_life', num: +m[1], n: 1 };
+    // T326: "Have an opponent create a 1/1 red Survivor creature token" (Varchild's War-Riders): 'opp_token', an opponent of your
+    // choice creates it, each payment
+    if ((m = /^have an opponent create an? (\d+)\/(\d+) (white|blue|black|red|green|colorless) ([a-z]+) creature token$/i.exec(pay))) { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: null }[m[3].toLowerCase()], nm = m[4][0].toUpperCase() + m[4].slice(1).toLowerCase(); return { param: null, restriction: null, cost: null, act: 'opp_token', token: { name: nm, types: 'Creature — ' + nm, pt: m[1] + '/' + m[2], colors: C ? [C] : [] }, n: 1 }; }
     if (/^put a -1\/-1 counter on (?:this creature|this permanent|it)$/i.test(pay)) return { param: null, restriction: null, cost: null, act: 'self_m1', n: 1 };
     // T194: 'draw' (Psychic Vortex), 'add' (Braid of Fire: one fixed mana symbol, into its controller's pool), 'exile_top'
     // (Thought Lash: the top card of your library, exiled), 'coin' (Karplusan Minotaur: a coin flipped, filter.js flipCoins)
