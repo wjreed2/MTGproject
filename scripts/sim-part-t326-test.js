@@ -2501,5 +2501,17 @@ row("The Wedding of River Song: op's suspended Divination loses a time counter a
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Candlekeep Inspiration: until end of turn, creatures you control have base power and toughness X/X, X = cards you own in exile and graveyard that are instants, sorceries and/or have an Adventure");
+for (const ai of [true, false]) row(`graveyard: Lightning Bolt, Divination, Hill Giant; exile: Bonecrusher Giant: X = 3 (Candlekeep itself in the graveyard after: not counted as it resolves), ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Candlekeep Inspiration', 'Lightning Bolt', 'Divination', 'Hill Giant', 'Bonecrusher Giant // Stomp', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), go = H.put('me:Gray Ogre');
+  for (const n of ['Lightning Bolt', 'Divination', 'Hill Giant']) H.put('me:' + n, 'graveyard');
+  H.put('me:Bonecrusher Giant // Stomp', 'exile'); H.settle();
+  H.cast('me:Candlekeep Inspiration', { pool: ['U', 'C', 'C', 'C', 'C'], keepTurn: true });
+  const c = g.chars(go);
+  check('Gray Ogre is 3/3', c.power === 3 && c.toughness === 3, [c.power, c.toughness, H.log(/Candlekeep|base|X/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

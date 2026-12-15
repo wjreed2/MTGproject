@@ -988,6 +988,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'evtDmg') { const ev = ctx && ctx.evt; return ev && ev.amount != null ? ev.amount : null; }   // T211 (Anowon)
   if (r.what === 'speed') return g.speed || 0;
   if (r.what === 't274') return amount274(g, r, ctx);
+  if (r.what === 'ownExGy' && r.kinds) return g.you.graveyard.concat(g.you.exile.filter(o => !o.stolen)).filter(o => { const d = o.frontDef || o.def; return r.kinds.some(k => d.types.has(k)) || (r.adventure && (o.def.layout === 'adventure' || d.layout === 'adventure')); }).length;   // T326 (Candlekeep Inspiration)
   if (r.what === 'ownExGy' && r.foretold) return g.you.exile.filter(o => !o.stolen && !!o.foretold).length;   // T326 (Niko Defies Destiny)
   if (r.what === 'ownExGy') return g.you.graveyard.concat(g.you.exile.filter(o => !o.stolen)).filter(o => { const d = o.frontDef || o.def; if (r.type) return d.types.has(r.type); return (r.sub && (d.subLc || []).includes(r.sub)) || (r.name && String(d.name).toLowerCase() === r.name); }).length;   // T212
   if (r.what === 'lastIn') return ((ctx && ctx.last) || []).filter(o => o && o.zone === r.zone).length;   // T212 (Elixir)

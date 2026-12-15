@@ -212,6 +212,9 @@ function family(s) {
   // "… that are Oozes or are named Slime Against Humanity"): your graveyard and your own exiled cards (a borrowed card is not yours)
   if ((m = /^(?:\{1\} )?for each (creature )?card you own in exile and in your graveyard$/.exec(s))) return { what: 'ownExGy', type: m[1] ? 'creature' : null, t22: true };
   if ((m = /^the total number of cards you own in exile and in your graveyard that are ([a-z]+?)s? or are named (.+)$/.exec(s))) return { what: 'ownExGy', sub: m[1], name: m[2], t22: true };
+  // T326 (Candlekeep Inspiration): "the number of cards you own in exile and in your graveyard that are instant cards, are sorcery
+  // cards, and/or have an Adventure": each card fitting any of them, once
+  if ((m = /^(?:x is )?the number of cards you own in exile and in your graveyard that (are (?:instant|sorcery|creature|artifact|enchantment|land) cards(?:, (?:and\/or |or )?are (?:instant|sorcery|creature|artifact|enchantment|land) cards)*)(?:,? and\/or have an adventure)?$/.exec(s))) return { what: 'ownExGy', kinds: m[1].match(/(instant|sorcery|creature|artifact|enchantment|land)/g), adventure: /have an adventure$/.test(s), t22: true };
   // T326: "for each foretold card you own in exile" (Niko Defies Destiny): your exile's cards foretold (Game#foretell obj.foretold)
   if (/^for each foretold card you own in exile$/.test(s)) return { what: 'ownExGy', foretold: true, t22: true };
   // T222: the turn's cast log (Game#cast castLog: from, turn, seq): "the number of spells you've cast from anywhere other than your
