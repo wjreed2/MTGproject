@@ -206,6 +206,8 @@ function family(s) {
   // T326: "damage equal to the total mana value of the discarded cards" (Nahiri's Wrath: the cards its additional cost discarded,
   // obj.discardedFor; or the discard before it, ctx.discarded)
   if (/^(?:the )?total mana value of (?:the discarded cards|the cards discarded this way|cards discarded this way)$/.test(s)) return { what: 'discSumMv', t22: true };
+  // T326 (Curse of Surveillance): "the number of Curses attached to that player": the player the source Aura enchants (filter.js)
+  if (/^(?:the number of )?curses attached to (?:that|enchanted) player$/.test(s)) return { what: 'cursesOnEnch', t22: true };
   // T326 (Niv-Mizzet, Guildpact): "the number of different color pairs among permanents you control that are exactly two colors"
   if (/^(?:the number of )?different colou?r pairs among permanents you control that are exactly two colou?rs$/.test(s)) return { what: 'colourPairs', t22: true };
   // T212: "all creature cards revealed this way" (Garruk, Caller of Beasts: put all of them into your hand): the revealed cards of

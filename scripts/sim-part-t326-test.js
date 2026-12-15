@@ -4528,5 +4528,23 @@ for (const ai of [true, false]) {
   });
 }
 
+console.log("Curse of Surveillance: at enchanted player's upkeep, target players other than that player each draw cards equal to the number of Curses attached to that player");
+for (const ai of [true, false]) {
+  const who = ai ? 'AI' : 'person';
+  row(`two Curses on op (Surveillance, Opulence): at op's upkeep I draw 2, op draws none from it, ${who}`, () => {
+    const H = mk({ me: ['Curse of Surveillance', 'Curse of Opulence'], op: [], op2: [] }, { ai, cards });
+    const g = H.G('me');
+    H.cast('me:Curse of Surveillance', { aim: 'player:op', pool: ['U', 'C', 'C', 'C', 'C'] });
+    H.cast('me:Curse of Opulence', { aim: 'player:op', pool: ['R'] });
+    if (!ai) H.ans.targets = 'player:' + g.seat;
+    check(`${who}: both enchant op`, g.bf.filter(o => o.enchantsPlayer === H.G('op')).length === 2, g.bf.map(o => o.def.name + ':' + (o.enchantsPlayer && o.enchantsPlayer.name)));
+    const h0 = g.you.hand.length;
+    H.turn('op', {});
+    check(`${who}: I drew 2`, g.you.hand.length - h0 === 2, [g.you.hand.length - h0, H.log(/Surveillance|draws/, 6), H.asked.slice(-3)]);
+    check(`${who}: op not among them`, !H.log(/op draws 2/).length, H.log(/draws/, 6));
+    check(`${who}: no gaps`, H.skips().length === 0, H.skips());
+  });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
