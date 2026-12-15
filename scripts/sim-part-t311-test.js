@@ -89,7 +89,7 @@ row('Fortune Teller', () => {
   const H = mk({ me: ["Fortune Teller's Talent", 'Opt', 'Brainstorm'], op: [], op2: [] }, { ai: true, cards });
   const g = H.G('me'), f = { text: 'cast from anywhere other than your hand' };
   const o = g.you.library.find(c => c.def.name === 'Opt'), b = g.you.library.find(c => c.def.name === 'Brainstorm');
-  o.castFrom = 'library'; b.castFrom = 'hand';
+  o.castFrom = 'library'; b.castFrom = 'hand'; o.zone = 'stack'; b.zone = 'stack';   // (T326: spells cast: on the stack; a card not yet cast is asked from the zone it is in, filter.js castZone)
   let sk = 0; const s0 = g.skip; g.skip = () => { sk++; };
   const src = g.you.library.find(c => c.def.name === "Fortune Teller's Talent");
   const a = F.matches(g, f, o, src), c = F.matches(g, f, b, src); g.skip = s0;

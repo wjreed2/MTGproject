@@ -178,13 +178,15 @@ row('Unlicensed Disintegration, no artifact', () => {
 console.log('Lock detectors: gaps found only while playing');
 row('detectors', () => {
   // (T319: the storage lands' "Remove X storage counters: Add X mana" is now a source of its own, Game#manaVary, with no gap; the
-  // detector stays proven on a cost Game#sources still leaves out: Lion's Eye Diamond's "Discard your hand")
-  const H = mk({ me: ['Molten Slagheap', 'Dreadship Reef', 'Izzet Signet', 'Gilded Goose', 'Coat of Arms', "Lion's Eye Diamond"], op: [], op2: [] }, { ai: true, cards });
-  { const u = L.useGaps(H.def("Lion's Eye Diamond")); check("Lion's Eye Diamond: words:add_mana (Discard your hand)", u.some(x => x.part === 'words:add_mana' && /extra cost/.test(x.reason)), u); }
+  // detector stays proven on a cost Game#sources still leaves out: Jetfire's "Remove one or more +1/+1 counters from among
+  // artifacts you control"; T326: Lion's Eye Diamond's "Discard your hand" is now a source, Game#manaExtra discard_hand)
+  const JF = 'Jetfire, Ingenious Scientist // Jetfire, Air Guardian';
+  const H = mk({ me: ['Molten Slagheap', 'Dreadship Reef', 'Izzet Signet', 'Gilded Goose', 'Coat of Arms', JF], op: [], op2: [] }, { ai: true, cards });
+  { const u = L.useGaps(H.def(JF)); check("Jetfire: words:add_mana (remove counters from among artifacts)", u.some(x => x.part === 'words:add_mana' && /extra cost/.test(x.reason)), u); }
   for (const n of ['Molten Slagheap', 'Dreadship Reef', 'Izzet Signet', 'Gilded Goose', 'Coat of Arms']) { const u = L.useGaps(H.def(n)); check(n + ': no use gap', !u.length, u); }
-  const H2 = mk({ me: ["Lion's Eye Diamond"], op: [], op2: [] }, { ai: true, cards });
-  H2.put("me:Lion's Eye Diamond"); H2.G('me').sources();
-  check("Lion's Eye Diamond: play records the same gap", H2.skips().some(x => /mana ability with an extra cost/.test(x)), H2.skips());
+  const H2 = mk({ me: [JF], op: [], op2: [] }, { ai: true, cards });
+  H2.put('me:' + JF).sick = false; H2.G('me').sources();
+  check("Jetfire: play records the same gap", H2.skips().some(x => /mana ability with an extra cost/.test(x)), H2.skips());
   const H3 = mk({ me: ['Molten Slagheap'], op: [], op2: [] }, { ai: true, cards });
   const ms = H3.put('me:Molten Slagheap'); ms.counters = { storage: 2 };
   const src = H3.G('me').sources().filter(x => x.obj === ms);
