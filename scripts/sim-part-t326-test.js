@@ -2178,5 +2178,16 @@ for (const two of [false, true]) for (const ai of [true, false]) row(`${two ? 't
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Rose Tyler: +1/+1 for each time counter on it; attacks: a time counter for each suspended card you own and each other permanent you control with a time counter");
+for (const ai of [true, false]) row(`suspended Rift Bolt and a Memnite with a time counter: two time counters, Rose is 4/5 after combat; ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Rose Tyler', 'Memnite', 'Rift Bolt'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), r = H.put('me:Rose Tyler'), mm = H.put('me:Memnite'), rb = H.put('me:Rift Bolt', 'exile'); H.settle();
+  g.addCounter(mm, 'time', 1); rb.counters = { time: 2 }; r.sick = false; H.settle();
+  let mid = null;
+  H.turn('me', { attack: [['me:Rose Tyler', 'op']], main2: () => { mid = { t: (r.counters || {}).time, p: g.chars(r).power, x: g.chars(r).toughness }; } });
+  check('two time counters on Rose, 4/5', mid && mid.t === 2 && mid.p === r.def.basePower + 2 && mid.x === r.def.baseToughness + 2, [mid, r.def.basePower]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -277,6 +277,9 @@ function family(s) {
   if ((m = /^the greatest mana value among (?:(instant and sorcery|instant|sorcery|creature|artifact|enchantment) )?spells you'?ve cast this turn$/.exec(s))) return { what: 'castMaxMv', types: m[1] ? m[1].split(' and ') : null };
   // T6: '2ˣ' (Mathemagics): two to the power of X as paid
   if (/^2(?:ˣ|\^x)$/.test(s)) return { what: 'pow2' };
+  // T326: "for each suspended card you own and each other permanent you control with a time counter on it" (Rose Tyler): your
+  // suspended cards in exile (702.62b, Game#suspendedNow) and your other permanents with a time counter (filter.js ownAmount)
+  if (/^(?:for each )?suspended cards? you own and each (other )?permanent you control with a time counter on it$/.test(s)) return { what: 'suspTime', other: /\beach other permanent\b/.test(s) };
   // T99: 'the greatest mana value among cards in exile' (Ulamog, the Defiler): every player's exile, the largest (0 with none)
   if (/^the greatest mana value among cards in exile$/.test(s)) return { what: 'exileMaxMv' };
   // T194: 'the greatest mana value of a commander you / they own on the battlefield or in the command zone' (Visions of Dominance,
@@ -882,6 +885,7 @@ const OWN = [
   r => r.what === 'count' && (r.count === 'oppMax' || (r.count === 'step' && r.step === 'drawn') || r.count === 'attackingThem'),   // T6
   r => r.what === 'pow2',   // T6
   r => r.what === 'exileMaxMv',   // T99
+  r => r.what === 'suspTime',   // T326 (Rose Tyler)
   r => r.what === 'speed' || r.what === 'kicked',   // T139
   r => (r.what === 'count' && (r.count === 'pp' || r.count === 'named' || r.count === 'distinct')) || r.what === 'colours' || (r.what === 'sum' && !r.unread),   // T47 (filter.js ownAmount)
   r => !!r.t22,   // T22 (filter.js ownAmount)
