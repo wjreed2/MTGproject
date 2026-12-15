@@ -593,6 +593,11 @@ function readReduction(e, a, def) {
     const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects);
     if (pz.some(x => x.rd && x.rd.costLess && !x.rd.unread)) return { scope: 'by', by: 'play_from_zone' };
   }
+  // T326: "That spell has undaunted." beside the play_from_zone permission of the same ability that reads it (Durnan: rd.undaunted)
+  if (/^that spell has undaunted\.?$/i.test(trim(text))) {
+    const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects);
+    if (pz.some(x => x.rd && x.rd.undaunted && !x.rd.unread)) return { scope: 'by', by: 'play_from_zone' };
+  }
   if (a.kind === 'activated' || a.kind === 'mana') return /this ability costs/i.test(both) || !text ? { scope: 'ability', by: 'activated' } : { unread: 'reduction in an activated ability: ' + (text || at).slice(0, 160) };
   if (a.kind !== 'static') return { unread: 'reduction made by a ' + (a.kind || 'one-shot') + ' ability: ' + (text || at).slice(0, 160) };
   // Omniscience: spells from your hand for nothing (Game#spellCost); Darksteel Monolith's {0} once each turn (Game#monolithPick);

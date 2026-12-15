@@ -9323,6 +9323,22 @@ function exileBy(g, e, ctx, rd) {
       if (rd.plot && item.obj.zone === 'exile') (item.obj.home || h).plot(item.obj, ctx.src && ctx.src.def.name);   // T190: "It becomes plotted." (Aven Interrupter)
       return true;
     }
+    case 'among': {   // T326 (read/exile.js 'among', Durnan): one of the cards just looked at that fits the filter, chosen
+      if (ctx.announcing) return false;
+      const looked = (ctx.revealed || []).filter(o => o.zone === 'library' && g.you.library.includes(o));
+      const ff = Object.assign({}, f || {}, { zone: null, controller: null, all: null, text: rd.ffText || null });
+      // ("with mana value X or less", rd.xLook: the X of the look before it, Keldon Flamesage's power)
+      const xw = g._runX; if (rd.xLook) { const X = F.quantity(g, rd.xLook, ctx, null); if (X == null) return skip(g, ctx, 'exile from among them: the X of the look'); g._runX = X; }
+      let cands; try { cands = looked.filter(o => F.matches(g, ff, o, ctx.src)); } finally { g._runX = xw; }
+      const k = Math.min(rd.n || 1, cands.length);
+      let picks = k ? (g.pilot.chooseSearch(g, cands, k, { to: 'exile', must: rd.pickMay ? 0 : k, src: ctx.src, looked: true }) || []) : [];
+      picks = [...new Set(picks)].filter(o => cands.includes(o)).slice(0, k);
+      if (!rd.pickMay) for (const o of cands) if (picks.length < k && !picks.includes(o)) picks.push(o);
+      ctx.last = [];
+      for (const o of picks) { exileCard(g, o, rd); if (o.zone === 'exile') { ctx.last.push(o); (ctx.exiled = ctx.exiled || []).push(o); } }
+      if (ctx.last.length) g.note(`    exile ${ctx.last.map(o => o.def.name).join(', ')} from among them`);
+      return ctx.last.length > 0;
+    }
     case 'library': {
       if (ctx.announcing) return false;
       let ps = exilePlayers(g, e, ctx, rd.whose === 'that' || rd.whose === 'target' ? 'that' : rd.whose);
@@ -11222,6 +11238,7 @@ function grant(g, o, rd, ctx, grp) {
   o.playGroup = grp || null;
   if (rd.anyMana) o.anyMana = true;
   o.playFree = !!rd.free;
+  o.playUndaunted = !!rd.undaunted;                             // T326: "That spell has undaunted" (Durnan; Game#spellCost)
   o.playLess = rd.costLess || 0;                                 // T248: "Spells you cast this way cost {2} less" (Urianger Augurelt)
   if (rd.payLife) o.playLife = o.def.isLand ? false : true;      // T301: "pay life equal to that spell's mana value rather than pay its mana cost" (Xander's Pact)
   o.playExileAfter = !!rd.exileAfter;                          // T194: "If a spell cast this way would be put into your graveyard, exile it instead" (Game#cast)

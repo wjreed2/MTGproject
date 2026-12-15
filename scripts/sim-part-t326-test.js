@@ -2751,5 +2751,66 @@ row('Altar of the Pantheon: an opponent\'s Altar does not raise my devotion', ()
   check('op2 loses 2', l - H.G('op2').you.life === 2, l - H.G('op2').you.life);
 });
 
+// "exile a <kind> card from among them" after a look at the top of the library (read/exile.js 'among'): before, the top card of the
+// library was exiled whatever it was (Durnan exiled a Forest)
+const stackTop = (H, g, names) => { const objs = names.map(n => { const o = H.put('me:' + n, 'library'); g.you.library.splice(g.you.library.indexOf(o), 1); return o; }); g.you.library.splice(1, 0, ...objs); return objs; };
+console.log("Durnan of the Yawning Portal: whenever it attacks, look at the top four; you may exile a creature card from among them; the rest to the bottom; you may cast it while it is exiled, and that spell has undaunted");
+for (const ai of [true, false]) row(`Forest, Hill Giant, Forest, Lightning Bolt on top: Hill Giant exiled (not the Forest), the rest to the bottom; cast for {1}{R} (two opponents), ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Durnan of the Yawning Portal', 'Hill Giant', 'Lightning Bolt', 'Forest', 'Forest'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Durnan of the Yawning Portal'); H.settle();
+  const [f1, hg, f2, lb] = stackTop(H, g, ['Forest', 'Hill Giant', 'Forest', 'Lightning Bolt']);
+  if (!ai) H.ans.cards = ['Hill Giant'];
+  let info = null;
+  H.turn('me', { attack: [['me:Durnan of the Yawning Portal', 'op']], main2: () => { g.you.pool.push('R', 'C'); info = g.castable(hg, 'exile'); if (info) g.cast(hg, info); H.settle(); } });
+  check('Hill Giant exiled then cast for two mana', !!info && hg.zone === 'battlefield', [hg.zone, H.log(/exile|cast/i, 4)]);
+  const L = g.you.library;
+  check('the other three at the bottom', [f1, f2, lb].every(o => o.zone === 'library' && L.indexOf(o) >= L.length - 3), [f1, f2, lb].map(o => L.indexOf(o) - L.length));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Durnan: no creature among the four: nothing exiled, all four to the bottom', () => {
+  const H = mk({ me: ['Durnan of the Yawning Portal', 'Lightning Bolt', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Durnan of the Yawning Portal'); H.settle();
+  stackTop(H, g, ['Forest', 'Lightning Bolt', 'Forest', 'Forest']);
+  H.turn('me', { attack: [['me:Durnan of the Yawning Portal', 'op']] });
+  check('exile empty', g.you.exile.length === 0, g.you.exile.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Durnan, person: declines the exile: Hill Giant goes to the bottom with the rest', () => {
+  const H = mk({ me: ['Durnan of the Yawning Portal', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Durnan of the Yawning Portal'); H.settle();
+  const [, hg] = stackTop(H, g, ['Forest', 'Hill Giant', 'Forest', 'Forest']);
+  H.ans.cards = []; H.ans.may = false;
+  H.turn('me', { attack: [['me:Durnan of the Yawning Portal', 'op']] });
+  check('Hill Giant in the bottom four', hg.zone === 'library' && g.you.library.indexOf(hg) >= g.you.library.length - 4, [hg.zone, g.you.library.indexOf(hg) - g.you.library.length, H.asked]);
+});
+console.log('Djeru and Hazoret: whenever it attacks, look at the top six; you may exile a legendary creature card from among them');
+row('Gray Ogre, Isareth (legendary), Hill Giant, Lightning Bolt …: Isareth exiled, nothing else', () => {
+  const H = mk({ me: ['Djeru and Hazoret', 'Gray Ogre', 'Isareth the Awakener', 'Hill Giant', 'Lightning Bolt', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Djeru and Hazoret'); H.settle();
+  stackTop(H, g, ['Gray Ogre', 'Isareth the Awakener', 'Hill Giant', 'Lightning Bolt', 'Forest', 'Forest']);
+  H.turn('me', { attack: [['me:Djeru and Hazoret', 'op']] });
+  check('only Isareth exiled', g.you.exile.map(o => o.def.name).join() === 'Isareth the Awakener', g.you.exile.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Keldon Flamesage: whenever it attacks, look at the top X (its power); you may exile an instant or sorcery card with mana value X or less from among them; cast it free");
+row('power 2: Hill Giant, Lightning Bolt on top: the Bolt (mana value 1) exiled and cast, the Giant (4) not', () => {
+  const H = mk({ me: ['Keldon Flamesage', 'Hill Giant', 'Lightning Bolt', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Keldon Flamesage'); H.settle();
+  const [, lb] = stackTop(H, g, ['Hill Giant', 'Lightning Bolt', 'Forest']);
+  H.turn('me', { attack: [['me:Keldon Flamesage', 'op']] });
+  check('Lightning Bolt cast (in the graveyard), Hill Giant not exiled', lb.zone === 'graveyard' && !g.you.exile.some(o => o.def.name === 'Hill Giant'), [lb.zone, H.log(/exile|cast/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('The Key to the Vault: whenever equipped creature deals combat damage to a player, look at that many cards from the top; you may exile a nonland card from among them; cast it free');
+row('Gray Ogre equipped hits for 2: Forest, Lightning Bolt seen: the Bolt exiled and cast, the Forest to the bottom', () => {
+  const H = mk({ me: ['The Key to the Vault', 'Gray Ogre', 'Lightning Bolt', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const og = H.put('me:Gray Ogre'); const key = H.put('me:The Key to the Vault'); key.attachedTo = og; H.settle();
+  const [fo, lb] = stackTop(H, g, ['Forest', 'Lightning Bolt']);
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  check('Lightning Bolt cast from exile', lb.zone === 'graveyard' && H.log(/cast Lightning Bolt/, 1).length === 1, [lb.zone, H.log(/exile|cast|look/i, 4)]);
+  check('the Forest not exiled', fo.zone === 'library', fo.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

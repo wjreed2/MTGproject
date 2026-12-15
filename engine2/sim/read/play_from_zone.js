@@ -167,6 +167,9 @@ function classify(e, rd, w, at, def, a) {
   // free sentence is the condition's branch, so this one is paid
   if (rd.free && e.text && !FREE.test(w) && /(?:^|\.\s+)otherwise, you may (?:play|cast) /.test(lc(at)) && /(?:^|\.\s+)if (?!you do\b|you cast\b)[^.]*, you may (?:play|cast) [^.]*\bwithout paying\b/.test(lc(at))) rd.free = false;
   rd.anyMana = ANY_MANA.test(at);
+  // T326 (Durnan of the Yawning Portal): "… you may cast it. That spell has undaunted." the permission's rider: the spell cast
+  // this way costs {1} less for each opponent (702.125a; effects.js grant o.playUndaunted, Game#spellCost)
+  if (/\byou may cast (?:it|that card)\b[^.]*\.\s*that spell has undaunted\b/.test(lc(at))) rd.undaunted = true;
   rd.verb = /\bplay\b/.test(w) ? 'play' : 'cast';
   rd.targeted = /\btarget\b/.test(w);                         // "cast target instant card from your graveyard": chosen as it goes on the stack
   const nm = def && def.name ? lc(def.name).split(' // ')[0] : null;

@@ -326,6 +326,27 @@ function classify(e, rd, w, at, def, a) {
   { const L = a ? listOf(a.effects, []) : [], i = L.indexOf(e), pv = i > 0 ? L.slice(0, i).reverse().find(x => x.op !== 'branch') : null;
     const m = /^exile that card(?: with (?:a|an|one|two|three|four|five|six|\d+) [a-z]+ counters? on it)?( and put the rest on the bottom of your library in a random order)?$/.exec(w);
     if (m && pv && pv.op === 'reveal' && /\buntil you reveal\b/.test(lc(pv.text)) && !/\buntil you reveal (?:two|three|four|five|x|\d+) /.test(lc(pv.text))) return set('reveal_hit', { restBottom: !!m[1] }); }
+  // T326 (Durnan of the Yawning Portal, Djeru and Hazoret, The Key to the Vault, Keldon Flamesage): "look at the top four cards of
+  // your library. You may exile a creature card from among them": one of the cards the look before it saw (effects.js
+  // ctx.revealed) that fits the target's filter, chosen (none with "may" / "up to"); the rest stay for the next clause. "with
+  // mana value X or less" is the look's own X (rd.xLook: Keldon's "the top X cards …, where X is this creature's power").
+  // Before, the 'library' form below exiled the top card of the library whatever it was. Any other "… from among them" left
+  // to that form is unread (the lock counts the card words:exile)
+  { const L = a ? listOf(a.effects, []) : [], i = L.indexOf(e), pv = i > 0 ? L.slice(0, i).reverse().find(x => x.op !== 'branch') : null;
+    const m = /^(you may )?exile (a|an|one|up to one|up to two|two) ([a-z ]+?) cards?(?: with mana value x or less)? from among them$/.exec(w);
+    const ot = lc((e.target && e.target.object && e.target.object.text) || '').trim();
+    const xLook = /\bwith mana value x or less\b/.test(w);
+    const pvTop = pv && (pv.op === 'look_at' || pv.op === 'reveal') && /\b(?:the top (?:\w+ )?cards?|(?:\w+ |that many )?cards? from the top) of your library\b/.test(lc(pv.text));
+    // (the target's own words, when the filter reads them whole once "a …" and "… from among them" are off: rd.ffText)
+    const ffText = ot.replace(/^(?:a|an|one) /, '').replace(/ from among them$/, '').trim();
+    const ffOk = !ot || (xLook && /^with mana value x or less$/.test(ot)) || (!xLook && !require('./filter').qualifierUnread(Object.assign({}, e.target.object, { text: ffText, zone: null })));
+    if (m && pvTop && e.target && e.target.object && ffOk && (!xLook || (pv.n && pv.n.kind !== 'fixed'))) {
+      const n = /two/.test(m[2]) ? 2 : 1;
+      const out = set('among', { n, pickMay: !!m[1] || /up to/.test(m[2]), whose: 'you', ffText: xLook ? ot : ffText || null });   // (rd.may stays the may-gate's own record)
+      if (xLook) Object.defineProperty(out, 'xLook', { value: pv.n, enumerable: false, configurable: true });
+      return out;
+    }
+    if (/\bfrom among them$/.test(w) && !/^exile the top\b/.test(w)) { rd.unread = 'exile from among the cards looked at: ' + w; return set('unread'); } }
   // the top of a library
   if (from === 'library' || /\b(?:the )?top (?:\w+ )?(?:cards?|half) of (?:your|their|his or her|its owner's|that player's|target player's|target opponent's|each player's|each opponent's|an opponent's) library\b|\bcards from the top of (?:your|their|each player's) library\b/.test(w)) {
     let whose = who === 'each_player' || /\beach player'?s library\b|^each player exiles\b/.test(w) ? 'each_player'
