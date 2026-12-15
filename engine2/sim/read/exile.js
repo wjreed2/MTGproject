@@ -110,7 +110,9 @@ function read(e, a, def, cl) {
   const own = lc(e.text).replace(/\.$/, '');
   const at = lc(a && a.text);
   const key = own + '|' + at.length + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_from || '') + '|' + String((e.condition && e.condition.text) || '').length;
-  if (e.rd && (e.rd.key === key || (e.rd.form && (!own || e.rd.words === own)))) return e.rd;   // a copy of a read effect keeps its reading
+  // (T326: not an unread reading of an effect with no words of its own: a granted ability's effects are read again with the
+  // quoted words, read/grant_ability.js readGranted; Blue Mage's Cane)
+  if (e.rd && (e.rd.key === key || (e.rd.form && (!own ? e.rd.form !== 'unread' : e.rd.words === own)))) return e.rd;   // a copy of a read effect keeps its reading
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {   // read lazily: the ability's other exiles decide the clause
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
@@ -377,6 +379,7 @@ function classify(e, rd, w, at, def, a) {
       : who === 'each_opponent' || /\beach opponent'?s graveyard\b/.test(w) ? 'each_opponent'
       : who === 'target_player' || who === 'target_opponent' || /\btarget (?:player|opponent)'?s graveyard\b/.test(w) ? 'target'
       : /\bthat player'?s graveyard\b/.test(w) ? 'that'
+      : /\bdefending player'?s graveyard\b/.test(w) ? 'defending'          // T326 (Blue Mage's Cane): filter.js defendingGame (effects.js exilePlayers0)
       : f.controller === 'opp' || /\ban opponent'?s graveyard\b/.test(w) ? 'opp'
       : /\bfrom a graveyard\b/.test(w) ? 'any' : 'you';                       // "a card from a graveyard": any player's, yours too
     // T240: "you may exile a creature card from among the cards milled this way" (Shadow Kin, after "each player mills three
@@ -398,6 +401,13 @@ function classify(e, rd, w, at, def, a) {
     // qualifier is the rest ("nonland card"), read here (rd.qual: the handler matches with these words, rd.ownQual)
     if (random && /\bat random$/.test(lc(f.text))) {
       const qt = lc(f.text).replace(/\s*\bat random$/, '').trim(), q = qt ? require('./filter').qualifierUnread(Object.assign({}, f, { text: qt })) : null;
+      if (q) { rd.unread = 'qualifier: ' + q; return set('unread'); }
+      rd.qual = qt || null; rd.ownQual = true;
+    }
+    // T326: "target instant or sorcery card from defending player's graveyard" (Blue Mage's Cane): the filter's words end with
+    // the graveyard this reading names (whose); the qualifier is the rest (rd.qual, as "at random" above)
+    if (!rd.ownQual && whose === 'defending' && /\s*\bfrom defending player'?s graveyard$/.test(lc(f.text))) {
+      const qt = lc(f.text).replace(/\s*\bfrom defending player'?s graveyard$/, '').replace(/^(?:an? |one )?(?:card|cards)$/, '').trim(), q = qt ? require('./filter').qualifierUnread(Object.assign({}, f, { text: qt })) : null;
       if (q) { rd.unread = 'qualifier: ' + q; return set('unread'); }
       rd.qual = qt || null; rd.ownQual = true;
     }

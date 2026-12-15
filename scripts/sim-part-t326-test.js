@@ -765,5 +765,33 @@ for (const ai of [true, false]) row(`Hill Giant put; back to my hand at my end s
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Blue Mage's Cane: equipped creature has \"whenever this creature attacks, exile up to one target instant or sorcery card from defending player's graveyard; if you do, copy it; you may cast the copy for {3}\"");
+for (const ai of [true, false]) row(`Gray Ogre attacks op: Divination exiled from op's graveyard (not op2's Opt), the copy cast for {3}, I draw 2, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ["Blue Mage's Cane", 'Gray Ogre'], op: ['Divination'], op2: ['Divination'] }, { ai, cards });
+  const cane = H.put("me:Blue Mage's Cane"), og = H.put('me:Gray Ogre'), g = H.G('me');
+  const dv = H.put('op:Divination', 'graveyard'), dv2 = H.put('op2:Divination', 'graveyard');
+  for (const l of ['Island', 'Plains', 'Swamp']) H.put('me:' + l);
+  cane.attachedTo = og; g.dirty(); H.settle();
+  if (!ai) { H.ans.may = true; H.ans.may_cast = true; H.ans.may_pay = true; }
+  let h0 = 0;
+  H.turn('me', { main1: () => { h0 = g.you.hand.length; }, attack: [['me:Gray Ogre', 'op']] });
+  check("op's Divination exiled; op2's not", dv.zone === 'exile' && dv2.zone === 'graveyard', [dv.zone, dv2.zone, H.log(/Blue Mage|Divination|exile|copy/i, 10), H.asked]);
+  check('the copy cast for {3}: I drew 2 (and 3 lands tapped)', g.you.hand.length >= h0 + 2 && g.bf.filter(o => o.def.isLand && o.tapped).length === 3, [h0, g.you.hand.length, g.bf.filter(o => o.def.isLand && o.tapped).length, H.log(/Divination|draw|cast/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Rysorian Badger: attacks and isn't blocked: you may exile up to two target creature cards from defending player's graveyard; 1 life each; it assigns no combat damage");
+for (const ai of [true, false]) row(`unblocked at op: Gray Ogre and Hill Giant exiled from op's graveyard (not op2's), I gain 2, op takes no damage, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Rysorian Badger'], op: ['Gray Ogre', 'Hill Giant', 'Divination'], op2: ['Gray Ogre'] }, { ai, cards });
+  H.put('me:Rysorian Badger'); const g = H.G('me'), o = H.G('op');
+  const og = H.put('op:Gray Ogre', 'graveyard'), hg = H.put('op:Hill Giant', 'graveyard'), dv = H.put('op:Divination', 'graveyard'), og2 = H.put('op2:Gray Ogre', 'graveyard');
+  if (!ai) { H.ans.may = true; H.ans.targets = ['Gray Ogre', 'Hill Giant']; }
+  const l0 = g.you.life, ol0 = o.you.life;
+  H.turn('me', { attack: [['me:Rysorian Badger', 'op']] });
+  check("op's two creature cards exiled; Divination and op2's Gray Ogre stay", og.zone === 'exile' && hg.zone === 'exile' && dv.zone === 'graveyard' && og2.zone === 'graveyard', [og.zone, hg.zone, dv.zone, og2.zone, H.log(/Badger|exile/i, 8), H.asked]);
+  check('I gained 2; op took no combat damage', g.you.life === l0 + 2 && o.you.life === ol0, [l0, g.you.life, ol0, o.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

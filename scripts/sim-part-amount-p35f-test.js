@@ -5,7 +5,7 @@
 //   'cards exiled this way'   (an OPS.exile wrapper records ctx.exiledWay: every card that exile put into an exile zone)
 // and "N for each card exiled this way" (the per-card number). A replacement's "revealed / exiled this way" stays unread (the
 // reveal is another replacement with no shared record: Arsenal Thresher). Detectors in read/exile.js: "up to one card of
-// each card type" and "defending player's graveyard" read as your own are gaps.
+// each card type" and "defending player's graveyard" read as your own are gaps (T326: it is read as the defending player's).
 // Table scripts/fixtures/parts/amount-p35f.json (cards p35f-cards.json), runner scripts/sim-part-p26-run.js.
 const { runTable } = require('./sim-part-p26-run');
 const AMT = require('../engine2/sim/read/amount');
@@ -40,7 +40,7 @@ F('For each creature card exiled this way', { count: 'step', step: 'exiled' });
 // detectors in read/exile.js
 const X = (name, k, want) => { const c = cards.find(x => x.row.name === name); const a = c.ir.faces[0].abilities[k]; const r = RDX.read(a.effects[0], a, { name, text: c.row.oracle_text }); ck(`${name}: exile ${want ? 'is unread' : 'reads'} (${r.form})`, want ? !!r.unread : !r.unread, r); };
 X('Grime Gorger', 0, true);
-X('Rysorian Badger', 0, true);
+X('Rysorian Badger', 0, false);   // T326: "defending player's graveyard" is read now (whose 'defending'; played in sim-part-t326-test.js)
 { const c = cards.find(x => x.row.name === 'Midnight Ritual'), a = c.ir.faces[0].abilities[0]; const r = RDX.read(a.effects[0], a, { name: c.row.name, text: c.row.oracle_text }); ck('Midnight Ritual: "exile X target creature cards" is X targets (nX)', r.form === 'gy_target' && r.nX === true, r); }
 console.log(`\n${p} reading checks passed, ${f} failed`);
 process.exit(failed || f ? 1 : 0);

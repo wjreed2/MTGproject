@@ -8697,6 +8697,9 @@ function exilePlayers0(g, e, ctx, whose) {
   if (whose === 'you') return [g];
   if (whose === 'each_player') return [g].concat(living.map(p => p.game));
   if (whose === 'each_opponent') return living.map(p => p.game);
+  // T326: "from defending player's graveyard" (Blue Mage's Cane): the player the source (or the creature it is on) attacks
+  // (filter.js defendingGame); none outside combat or with several defending players (not chosen)
+  if (whose === 'defending') { const d = F.defendingGame(g, ctx.src, ctx.evt && ctx.evt.obj); return d && d !== 'many' && d.you ? [d] : []; }
   if (whose === 'random_player') {   // T202 (read/exile.js): any player, you too, at random (the game's rng), once per resolution
     if (!ctx.randomPlayer) { const all = [g].concat(living.map(p => p.game)); ctx.randomPlayer = randomPick(g, all, 1)[0]; if (ctx.randomPlayer) g.note(`    ${cardName(ctx)}: chooses ${ctx.randomPlayer.name} at random`); }
     return ctx.randomPlayer ? [ctx.randomPlayer] : [];
@@ -8964,6 +8967,7 @@ function exileBy(g, e, ctx, rd) {
         if (ctx.exiledEach) ctx.exiledEach.push({ h, cards: take.filter(c => c.zone === 'exile').map(c => ({ c, moves: c.moves || 0 })) });
         if (take.length) g.note(`    exile ${take.length === 1 ? take[0].def.name : take.length + ' cards'} from ${h.name}'s graveyard`);
       };
+      if (!hs.length && rd.whose === 'defending') return false;
       if (!hs.length && g.table && !every) {
         const from = g.livingOpps().map(p => p.game).concat(rd.whose === 'any' ? [g] : []);
         const pool = [].concat(...from.map(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, null))));
