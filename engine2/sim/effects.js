@@ -9336,6 +9336,28 @@ function removal(g, e, ctx, act) {
       if (!g.table) return skip(g, ctx, 'unless its controller pays: no table');
       if (g.table.payTax(g, { game: og }, n, { kind: 'other', src: ctx.src, effect: e, obj: o, by: g })) return false;
       return act0(o, h); }; }
+  // T326 (Capricious Efreet, read/destroy.js rand_of): one target permanent you control and up to N an opponent controls; as it
+  // resolves, one of those still legal is destroyed at random
+  if (xr && xr.form === 'rand_of') {
+    const rf = xr.randOf;
+    const okN = (o, nl) => o.zone === 'battlefield' && !o.phasedOut && !(nl && o.def.types.has('land'));
+    const picks = chosen(g, e, ctx, () => {
+      const mine = g.bf.filter(o => okN(o, rf.mineNonland) && !g.hasKw(o, 'shroud'));
+      if (!mine.length) return [];                                         // 603.3d: the one required target can't be chosen
+      const own = g.isHuman ? g.pilot.chooseOwnTargets(g, mine, 1, { op: 'destroy', src: ctx.src }) : g.pilot.chooseSacrifice(g, mine, 1, ctx.src);
+      const theirs = g.table ? g.foreignBf().filter(o => okN(o, rf.theirsNonland) && !hexBars(g, o) && !(o.home || g).hasKw(o, 'shroud')) : [];
+      const opp = theirs.length ? g.pilot.chooseEnemyTargets(g, theirs, rf.n, 'destroy', null, false, true) || [] : [];
+      return [].concat(own || []).filter(o => mine.includes(o)).slice(0, 1).concat(opp.filter(o => theirs.includes(o)).slice(0, rf.n));
+    });
+    if (ctx.announcing) return picks.length > 0;
+    const live = picks.filter(o => o.zone === 'battlefield');
+    if (!live.length) return false;
+    const o = randomPick(g, live, 1)[0];
+    g.note(`    at random, of ${live.map(x => x.def.name).join(', ')}: destroy ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`);
+    ctx.removed = o; act(o, g.isForeign(o) ? o.home : undefined);
+    if (g.table) g.table.settle();
+    return true;
+  }
   // "Destroy that land" with no object in the data (Price of Glory): the trigger's event object, still on the battlefield.
   if (!f && ctx.trigger && ctx.evt && ctx.evt.obj && (xr ? !!xr.anaphor : /^(?:destroy|exile|return) that (land|creature|artifact|enchantment|permanent)\b/i.test(String(e.text || '').trim()))) {
     if (ctx.announcing) return false;

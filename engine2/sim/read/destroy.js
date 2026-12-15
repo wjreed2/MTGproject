@@ -131,6 +131,10 @@ function classify(e, rd, w0, at, def, a, own) {
   if (/^(?:then )?destroy that permanent$/.test(w) && /\ba permanent'?s ability is countered this way,? destroy that permanent\b/.test(at)) return set('countered', { targets: false, anaphor: 'that' });
   rd.thatPlayer = /\bthat player destroys\b/.test(w);
   rd.anyNumber = /\bany number of (?:other )?target\b/.test(w);
+  // T326: "choose target nonland permanent you control and up to two target nonland permanents you don't control. Destroy one of
+  // them at random." (Capricious Efreet): the targets, then one of those still legal at random (effects.js destroy rand_of)
+  { const m = /^choose target (nonland )?permanent you control and up to (\w+) target (nonland )?permanents you don'?t control; one of them at random$/.exec(lc(f.text || '').trim());
+    if (m && w === 'destroy one of them at random' && num(m[2])) return set('rand_of', { targets: true, randOf: { mineNonland: !!m[1], n: num(m[2]), theirsNonland: !!m[3] } }); }
   // T326: "Choose any number of target creatures with equal toughness. Destroy the chosen creatures." (V.A.T.S.): every target
   // has the same toughness (rd.sameTough, effects.js destroy)
   if (/^choose any number of target creatures with equal toughness\. destroy the chosen creatures$/.test(w)) { rd.anyNumber = true; rd.sameTough = true; if (/^with equal toughness$/.test(lc(f.text || '').trim())) rd.dropText = true; w = 'destroy any number of target creatures'; }

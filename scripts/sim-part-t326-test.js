@@ -1876,5 +1876,19 @@ row(`person picks Hill Giant and Craw Wurm (toughness 3 and 4): only creatures o
   check('exactly one destroyed', [hg, cw].filter(x => x.zone === 'graveyard').length === 1, [hg.zone, cw.zone, H.log(/destroy|equal/i, 6)]);
 });
 
+console.log("Capricious Efreet: upkeep, choose target nonland permanent you control and up to two target nonland permanents you don't control; destroy one of them at random");
+for (const ai of [true, false]) row(`targets Ornithopter (mine), Hill Giant and Craw Wurm (op's); exactly one of the three destroyed; no land offered, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Capricious Efreet', 'Ornithopter'], op: ['Hill Giant', 'Craw Wurm', 'Forest'], op2: [] }, { ai, cards });
+  const g = H.G('me'); const ef = H.put('me:Capricious Efreet'), orn = H.put('me:Ornithopter'), hg = H.put('op:Hill Giant'), cw = H.put('op:Craw Wurm'), fo = H.put('op:Forest'); H.settle();
+  if (!ai) H.ans.targets = { seq: [['Ornithopter'], ['Hill Giant', 'Craw Wurm']] };
+  H.turn('me', {});
+  const gone = [ef, orn, hg, cw].filter(x => x.zone !== 'battlefield');
+  check('exactly one destroyed', gone.length === 1, [gone.map(x => x.def.name), H.log(/random|destroy|Efreet/i, 6)]);
+  check('one of the three targets', gone.length === 1 && [orn, hg, cw].includes(gone[0]), gone.map(x => x.def.name));
+  check('the Forest stays', fo.zone === 'battlefield', fo.zone);
+  if (!ai) check('no land offered', !H.asked.some(a => /^targets/.test(a) && /Forest/.test(a)), H.asked);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
