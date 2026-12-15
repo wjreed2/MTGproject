@@ -1287,5 +1287,16 @@ for (const [who, ai] of [['me', true], ['me', false], ['Muscle Sliver', false], 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Nettling Nuisance: Faeries you control deal combat damage to a player: that player creates a 4/2 Pirate that can't block; the token is goaded for the rest of the game");
+for (const ai of [true, false]) row(`it hits op: op gets a Pirate goaded by me for good; op2 gets nothing, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Nettling Nuisance'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); H.put('me:Nettling Nuisance');
+  H.turn('me', { attack: [['me:Nettling Nuisance', 'op']] });
+  const pir = o.bf.filter(x => x.def.name === 'Pirate'), p2 = o2.bf.filter(x => x.def.name === 'Pirate');
+  check('op has one Pirate 4/2, goaded by me for the rest of the game', pir.length === 1 && o.chars(pir[0]).power === 4 && !!pir[0].goad && pir[0].goad.by === g && pir[0].goad.forever, [pir.length, pir[0] && pir[0].goad && [pir[0].goad.by && pir[0].goad.by.name, pir[0].goad.forever], H.log(/Nettling|Pirate|goad/i, 8)]);
+  check('op2 has none; I have none', !p2.length && !g.bf.some(x => x.def.name === 'Pirate'), [p2.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

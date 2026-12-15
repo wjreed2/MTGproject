@@ -4104,6 +4104,11 @@ const OPS = {
       for (const p of g.livingOpps()) { const h = p.game; if (h && !h.eliminated && RVOTE.votedWith(V, g, h, rd.voted === 'same') && OPS.create_token(h, e, Object.assign(Object.create(ctx), { votedMaker: h }))) made++; }
       return made > 0;
     }
+    if (rd.who === 'damaged') {   // T326 (read/create_token.js): "that player creates …" after combat damage to a player: on that player's battlefield
+      const p = ctx.evt && ctx.evt.opp, h = p && !p.dead && (p.game || null);
+      if (!h || h.eliminated) return false;
+      return OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' }, rd: Object.assign({}, rd, { who: null, key: rd.key + '|damaged' }) }), ctx);
+    }
     if (rd.who === 'enchanted') {   // "enchanted opponent creates …" (Overencumbered): on that player's battlefield
       const ep = ctx.src && ctx.src.enchantsPlayer, h = ep && (ep.game || ep);
       if (!h || h.eliminated) return false;

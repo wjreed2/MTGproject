@@ -918,14 +918,13 @@
   },
   {
    "card": "Nettling Nuisance",
-   "variation": "tail: unread",
+   "variation": "T326: read: 'the token is goaded for the rest of the game' (the Pirate the damaged player made; played in scripts/sim-part-t326-test.js)",
    "text": "",
    "steps": [
     {
      "put": "me:Nettling Nuisance"
     }
-   ],
-   "unreadOk": true
+   ]
   }
  ]
 }

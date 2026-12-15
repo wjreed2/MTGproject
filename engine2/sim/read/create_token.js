@@ -411,6 +411,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   // target_opponent is the chosen opponent too, only when the ability's words say "Choose an opponent." right before it and no "target"
   else if (/^you and that player each create\b/.test(t) && (e.target && e.target.who) === 'target_opponent' && !!prev && prev.op === 'create_token' && lc(norm(prev.text)) === lc(text) && JSON.stringify(prev.token || null) === JSON.stringify(tok) && /(?:^|\. )choose an opponent\. you and that player each create\b/.test(aw) && !/\btarget\b/.test(aw)) rd.who = 'chosen_opp';
   // "enchanted opponent creates a Clue token, a Food token, and a Junk token" (Overencumbered): the player this Aura enchants
+  // T326: "Whenever … deal combat damage to a player, that player creates …" (Nettling Nuisance): the player dealt the damage (the
+  // event's opp), not you (the data files it as target_player)
+  else if ((t ? /^that player creates\b/.test(t) : /^when(?:ever)? [^,]+, that player creates\b/.test(aw)) && (e.target && e.target.who) === 'target_player' && a && a.trigger && /^(?:deal_combat_damage|deals_damage)$/.test(a.trigger.event || '') && !/\btarget\b/.test(aw)) rd.who = 'damaged';
   else if (/^enchanted (?:opponent|player) creates\b/.test(t) || /^enchanted (?:opponent|player)$/.test(String((e.target && e.target.object && e.target.object.text) || '').toLowerCase())) rd.who = 'enchanted';
   // ── how many: "X, the number of …" (the data keeps the X in front): the amount itself ──
   { const f = norm(e.n && e.n.formula); const m = /^x,? (?:where x is )?(the number of .+|the amount of .+|equal to .+)$/i.exec(f); if (e.n && e.n.kind === 'variable' && m) rd.n = { kind: 'variable', formula: m[1] }; }

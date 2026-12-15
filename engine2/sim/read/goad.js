@@ -79,6 +79,9 @@ function read(e, a, def, clause) {
   // a granted ability ('Sliver creatures you control have "When this creature enters, goad target creature …"'): its own
   // words, read as the ability the grant gives (its trigger head cut)
   { const q = /^[^"]* (?:have|has|gain|gains) "([^"]+)"\.?$/.exec(s); if (q) { const inner = sentences(q[1]).map(x => x.replace(/\.$/, '')).filter(x => GOAD.test(x)); if (inner.length === 1) s = inner[0]; } }
+  // T326: a sentence that ends in a quoted one ('… creates a 4/2 Pirate token with "This token can't block." The token is goaded
+  // for the rest of the game', Nettling Nuisance): the split clauses missed the end at '." ': the goad's own sentence after it
+  if (/\.["”]\s+/.test(s)) { const ps = s.split(/(?<=\.["”])\s+/).slice(1).filter(x => GOAD.test(x)); if (ps.length === 1 && !/["“”]/.test(ps[0])) s = ps[0].replace(/\.$/, ''); }
   if (nm) s = s.split(nm).join('~'); if (short && short.length > 3) s = s.split(short).join('~');
   const monX = !!(a && /^when (?:this creature|~) becomes monstrous, /i.test(String(a.text || '').replace(nm ? new RegExp(nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi') : /$^/, '~')) && /\bmonstrosity x\b/i.test(String(def && def.text || '')));
   const key = s + '|' + ((def && def.name) || '') + (monX ? '|monX' : '');
