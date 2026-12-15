@@ -10453,7 +10453,7 @@ function gyReturn(g, e, ctx) {
   else if (rd.form === 'this_way') pool = (ctx.wentToGy || []).filter(o => o.zone === 'graveyard' && (!rd.yours || g.you.graveyard.includes(o)));
   else pool = [].concat(...seats.map(h => h.you.graveyard));
   if (rd.milled) { const ev = ctx.evt && ctx.evt.batch && ctx.evt.batch.events; pool = pool.filter(o => (ctx.milled || (ev ? ev.map(x => x.obj) : [])).includes(o)); }   // (P46: in a "whenever one or more cards are put into your graveyard from your library" trigger, the cards of that event)
-  const ff = Object.assign({}, f, { text: rd.form === 'this_way' || rd.form === 'aura' || rd.perSeat ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });
+  const ff = Object.assign({}, f, { text: rd.form === 'this_way' || rd.form === 'aura' || rd.perSeat || rd.greatest ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });
   const cands = pool.filter(o => o !== ctx.src && (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(o.home || holderOf(g, o) || g, ff, o, ctx.src, ctx.evt && ctx.evt.obj));
   let n = rd.n != null ? rd.n : (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
   // T96: "Return X target … cards" (Back in Town): the data's n_targets 1 is not the count, X is (0 returns none)
@@ -10471,6 +10471,11 @@ function gyReturn(g, e, ctx) {
       const ranked = g.pilot.chooseCards(g, cands.slice(), cands.length, where); const out = []; let left = tm == null ? Infinity : tm;
       for (const o of ranked) if (out.length < n && o.def.mv <= left) { out.push(o); left -= o.def.mv; }
       return out;
+    }
+    if (rd.greatest) {   // T326 (Desecrator Hag): only the greatest; among tied cards the controller chooses (the person is asked)
+      const v = o => rd.greatest === 'mv' ? o.def.mv || 0 : rd.greatest === 'power' ? o.def.basePower || 0 : o.def.baseToughness || 0;
+      const top = Math.max(-Infinity, ...cands.map(v)), tied = cands.filter(o => v(o) === top);
+      return tied.length > 1 ? g.pilot.chooseCards(g, tied.slice(), 1, where).filter(o => tied.includes(o)).slice(0, 1) : tied;
     }
     if (rd.differentMv || rd.differentNames) {
       const out = [], seen = new Set();

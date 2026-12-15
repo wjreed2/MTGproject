@@ -165,5 +165,24 @@ row('Kurbis: no other creature with a +1/+1 counter: no legal target', () => {
   check('not activatable (Gray Ogre has no counter; Kurbis is not "another")', r === null, [r, k.counters]);
 });
 
+console.log('Desecrator Hag: return to your hand the creature card in your graveyard with the greatest power (a tie: you choose)');
+for (const ai of [true, false]) row(`Hag (${ai ? 'AI' : 'person'}): the greatest power`, () => {
+  const H = mk({ me: ['Desecrator Hag', 'Hill Giant', 'Gray Ogre'], op: ['Centaur Courser'], op2: [] }, { ai, cards });
+  H.put('me:Hill Giant', 'graveyard'); H.put('me:Gray Ogre', 'graveyard'); H.put('op:Centaur Courser', 'graveyard');
+  H.put('me:Desecrator Hag');
+  check('Hill Giant (3) to hand', H.z('me', 'hand').includes('Hill Giant'), [H.z('me', 'hand'), H.z('me', 'graveyard')]);
+  check('Gray Ogre stays', H.z('me', 'graveyard').includes('Gray Ogre'));
+  check('not from an opponent\'s graveyard', H.z('op', 'graveyard').includes('Centaur Courser'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Hag: tied for greatest, the person chooses', () => {
+  const H = mk({ me: ['Desecrator Hag', 'Hill Giant', 'Centaur Courser', 'Gray Ogre'], op: [], op2: [] }, { cards });
+  H.put('me:Hill Giant', 'graveyard'); H.put('me:Centaur Courser', 'graveyard'); H.put('me:Gray Ogre', 'graveyard');
+  H.ans.cards = 'Centaur Courser';
+  H.put('me:Desecrator Hag');
+  check('Centaur Courser (the choice) to hand', H.z('me', 'hand').includes('Centaur Courser') && !H.z('me', 'hand').includes('Hill Giant'), [H.z('me', 'hand'), H.asked]);
+  check('Gray Ogre was not offered', H.asked.length > 0 && !H.asked.some(q => /Gray Ogre/.test(q)), H.asked);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
