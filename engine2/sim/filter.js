@@ -978,7 +978,8 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'players' && /^(?:opponent|player)$/.test(r.noun || '') && !r.base) return /player/.test(r.noun) ? (g.table ? 1 + g.livingOpps().length : 1) : (g.table ? g.livingOpps().length : g.opps.filter(o => !o.dead).length);
   if (r.what === 'votes') { const V = ctx && ctx.votes; return V ? (V.counts[r.opt] || 0) : null; }   // T69: the ability's own vote (effects.js runVote)   // P35b: 700.8
   // P35b: "for each creature destroyed this way": what the step before it really removed (ctx.removedAll), of that noun
-  if (r.what === 'count' && r.count === 'step' && r.step === 'removed') { if (!ctx || !ctx.removedAll) return null; return ctx.removedAll.filter(o => r.noun === 'permanent' || (r.noun === 'nonland permanent' ? !o.def.isLand : r.noun === 'creature' ? (o.def.isCreature || (o.lki && o.lki.types && o.lki.types.includes && o.lki.types.includes('creature'))) : o.def.types.has(r.noun))).length; }
+  // (T326: "for each creature sacrificed this way" after a forced sacrifice, Gluttonous Hellkite: what it took, ctx.sacrificedAll)
+  if (r.what === 'count' && r.count === 'step' && r.step === 'removed') { const pool = ctx && (ctx.removedAll || (r.verb === 'sacrificed' ? ctx.sacrificedAll : null)); if (!pool) return null; return pool.filter(o => r.noun === 'permanent' || (r.noun === 'nonland permanent' ? !o.def.isLand : r.noun === 'creature' ? (o.def.isCreature || (o.lki && o.lki.types && o.lki.types.includes && o.lki.types.includes('creature'))) : o.def.types.has(r.noun))).length; }
   if (r.what === 'fixed' && (r.upTo || r.energy || r.counterWords || r.typeWords)) return r.value;   // (T76 typeWords: Jeweled Amulet's type filed as the amount)
     // (T47 counterWords: 'a +1/+1 counter')
   if (r.what === 'count' && r.count === 'turn') return turnTally(g, r, ctx);   // P35d

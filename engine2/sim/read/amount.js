@@ -78,6 +78,8 @@ function unwrap(s) {
     if ((m = /^an additional \{[wubrgc]\} (for each (?:[a-z+/0-9-]+ )?counters? removed this way)$/.exec(s))) { f.plus += 1; s = m[1]; continue; }
     // T263: "three mana of the chosen color for each artifact sacrificed this way" (Radiant Lotus): N per thing counted
     if ((m = /^(two|three|four|five|\d+) mana(?: of [a-z ]+?)? (for each [a-z]+ (?:sacrificed|destroyed|exiled) this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
+    // T326: "two +1/+1 counters on it for each creature sacrificed this way" (Gluttonous Hellkite; the data keeps "two for each …")
+    if ((m = /^(two|three|four|five|\d+) (for each [a-z]+ (?:sacrificed|destroyed|exiled) this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // T139: "Add {W}, then add an additional {W} for each charge counter removed this way" (the Mana Batteries): the data files
     // one add_mana of {W} with this amount, so it makes the first {W} plus one per thing counted
     if ((m = /^an additional \{[wubrgc]\} (for each .+)$/.exec(s))) { f.plus += 1; s = m[1]; continue; }

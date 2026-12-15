@@ -231,6 +231,10 @@ function read(e, a, def, where, ptext, prev) {
       || ((x => x && !require('./trigger_cast_spell').readSpellWords(x[1]).unread ? x : null)(/^when you next cast an? ([a-z]+ (?:creature|artifact|enchantment)) spell this turn, (?:that creature|that permanent|it) enters with (an|a|one|two|three|four|five) additional (\+1\/\+1|[a-z]+) counters? on it$/.exec(t)));
     if (m) { rd.form = 'next_cast'; rd.spellType = m[1]; rd.n = NW[m[2]]; rd.kind = m[3]; if (/ /.test(m[1])) { rd.spellType = m[1].split(' ')[1]; rd.spellWords = m[1]; }
       if (e.condition && lc(String(e.condition.text || '').trim()).replace(/[.,]$/, '') === 'when you next cast ' + (/^[aeiou]/.test(m[1]) ? 'an ' : 'a ') + m[1] + ' spell this turn') rd.condRead = true; return rd; } }   // (the data's condition: the head restated)
+  // T326: "When you cast this spell, each player sacrifices X creatures. This creature enters with two +1/+1 counters on it for
+  // each creature sacrificed this way." (Gluttonous Hellkite): its own cast trigger; the spell on the stack enters with them
+  // (effects.js put_counter 'cast_self': obj.castCounters, Game#_entered)
+  if (kind && a && a.trigger && a.trigger.event === 'cast_spell' && /^when you cast this spell\b/.test(aw) && /^this creature enters with (?:an?|one|two|three|four|five|\d+|x) (?:additional )?(?:\+1\/\+1|[a-z]+) counters? on it\b/.test(t1)) { rd.form = 'cast_self'; return rd; }
   // T39: "return it to the battlefield with one fewer <kind> counter on it" (Nine-Lives Familiar): the data's counter step after
   // the return; the return puts them on as it enters (read/reanimate.js rd.fewer; effects.js withCountersOf: the number it had
   // as it last left the battlefield, minus one)

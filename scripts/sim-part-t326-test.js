@@ -341,5 +341,22 @@ row('each opponent is dealt their own hand size, the controller none', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Gluttonous Hellkite: when you cast it, each player sacrifices X creatures; it enters with two +1/+1 counters for each one');
+for (const ai of [true, false]) row(`X=2: 3 creatures sacrificed (me 2, op 1, op2 none) → 6 counters, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Gluttonous Hellkite', 'Gray Ogre', 'Hill Giant'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  H.put('me:Gray Ogre'); H.put('me:Hill Giant'); H.put('op:Hill Giant');
+  if (!ai) H.ans.sacrifice = ['Gray Ogre', 'Hill Giant'];
+  const hk = H.cast('me:Gluttonous Hellkite', { x: 2 });
+  check('my two creatures and op\'s one sacrificed', !H.bf('me').some(n => /^(Gray Ogre|Hill Giant)/.test(n)) && !H.bf('op').some(n => /^Hill Giant/.test(n)), [H.bf('me'), H.bf('op'), H.log(/sacrific|Hellkite/i, 8)]);
+  check('Hellkite on the battlefield with six +1/+1 counters (9/9)', hk && hk.zone === 'battlefield' && ((hk.counters || {})['+1/+1'] || 0) === 6 && H.G('me').chars(hk).power === 9, [hk && hk.zone, hk && hk.counters, H.log(/Hellkite|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Gluttonous Hellkite: X=0, nothing sacrificed, no counters', () => {
+  const H = mk({ me: ['Gluttonous Hellkite', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Gray Ogre');
+  const hk = H.cast('me:Gluttonous Hellkite', { x: 0 });
+  check('Gray Ogre stays; Hellkite 3/3 with no counters', H.bf('me').some(n => /^Gray Ogre/.test(n)) && hk.zone === 'battlefield' && !((hk.counters || {})['+1/+1']), [H.bf('me'), hk.counters]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
