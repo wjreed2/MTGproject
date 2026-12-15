@@ -169,6 +169,9 @@ function read(e, a, def) {
   // T344 (Seize the Spotlight: "gain control of a creature that player controls … Untap those creatures and they gain haste until
   // end of turn", the grant filed with no words): "they" are those creatures, what the step before acted on (ctx.last)
   if (!text && raw && /^[a-z ]+$/.test(raw) && new RegExp('\\buntap those creatures and they gain (?:[a-z ]+(?:, | and ))*' + raw + '\\b', 'i').test(at)) rd.lastRef = true;
+  // "Create five 2/2 red Rebel creature tokens. They gain haste until end of turn." (Goldwardens' Gambit, the grant filed with no
+  // words and a token object): "they" are the tokens just made (ctx.last; was: nothing gained haste, silently)
+  if (!text && raw && /^[a-z ]+$/.test(raw) && (!f || f.token) && new RegExp('\\bcreate\\b[^.]*\\btokens?\\b[^.]*\\.\\s*they gain (?:[a-z ]+(?:, | and ))*' + raw + '\\b', 'i').test(at)) rd.lastRef = true;
   // (T133: the data's words being only this keyword's piece of the clause, "gains first strike" / "and trample" (Rowan's Talent's
   // granted +1), are no subject of their own: the same clause)
   const kwPiece = !!text && /^(?:and )?(?:gains? )?[a-z ]+$/i.test(text.trim()) && !/\b(?:it|its|that|this|those|target|creatures?|each|all|you|they)\b/i.test(text) && lc0(text).replace(/^(?:and )?(?:gains? )?/, '').replace(/ until end of turn\.?$/, '').trim() === String(rd.kw || '').toLowerCase();

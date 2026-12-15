@@ -6317,6 +6317,17 @@ const OPS = {
         const pick = (g.pilot.chooseWearers(g, c, 1, { src: ctx.src, min: 1, host }) || []).find(o => c.includes(o));
         return pick ? put(pick, host) : false;
       }
+      if (ctx.eqTaken) {
+        // once per token (repeat_for_each 'each_token'): its controller chooses which Equipment, or none (the person is asked);
+        // one already put on another of those tokens stays there
+        if (!host) return false;
+        const c = eqs.filter(o => !ctx.eqTaken.has(o) && !g.isForeign(o) && fits(o, host)).sort((a, b) => (a.attachedTo ? 1 : 0) - (b.attachedTo ? 1 : 0));
+        if (!c.length) return false;
+        const pick = (g.pilot.chooseWearers(g, c, 1, { src: ctx.src, min: 0, host }) || []).find(o => c.includes(o));
+        if (!pick) return false;
+        ctx.eqTaken.add(pick);
+        return put(pick, host);
+      }
       const w = eqs.filter(o => !o.attachedTo)[0] || eqs[0];
       if (!host || !w || !fits(w, host)) return false;
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
@@ -7249,6 +7260,16 @@ const OPS = {
       if (ctx.announcing) return false;
       let did = false, k = 0;
       do { ctx.last = null; did = run(g, e.sub, ctx) || did; k++; } while (k < 300 && !g.eliminated && g.pilot.chooseRepeat && g.pilot.chooseRepeat(g, ctx, 'any number of times'));
+      return did;
+    }
+    if (rd.form === 'each_token') {
+      // Goldwardens' Gambit: once per token just made (still on the battlefield), that token being "it"; ctx.eqTaken keeps an
+      // Equipment put on one of those tokens from moving to the next
+      if (ctx.announcing) return false;
+      const toks = (ctx.last || []).filter(o => o && o.isToken && o.zone === 'battlefield');
+      let did = false; const l0 = ctx.last, t0 = ctx.eqTaken;
+      ctx.eqTaken = new Set();
+      try { for (const o of toks) { ctx.last = [o]; did = run(g, e.sub || [], ctx) || did; } } finally { ctx.last = l0; ctx.eqTaken = t0; }
       return did;
     }
     if (rd.form === 'each_exiled') {

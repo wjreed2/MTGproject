@@ -2312,5 +2312,19 @@ for (const ai of [true, false]) row(`me 1, op 2, op2 1 nonbasic lands: all destr
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Goldwardens' Gambit: five 2/2 Rebels with haste; for each of those tokens, you may attach an Equipment you control to it");
+for (const ai of [true, false]) row(`Bonesplitter (on Grizzly Bears) and Short Sword: ${ai ? 'both go onto two different Rebels' : 'I put Short Sword on the first Rebel, decline the rest'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ["Goldwardens' Gambit", 'Bonesplitter', 'Short Sword', 'Grizzly Bears'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), bs = H.put('me:Bonesplitter'), ss = H.put('me:Short Sword'), gb = H.put('me:Grizzly Bears');
+  bs.attachedTo = gb; g.dirty(); H.settle();
+  if (!ai) H.ans.targets = { seq: [['Short Sword'], [], [], [], []] };
+  H.cast("me:Goldwardens' Gambit", { pool: ['R', 'R', 'C', 'C', 'C', 'C', 'C', 'C'], keepTurn: true });
+  const reb = g.bf.filter(o => o.isToken && /Rebel/.test(o.def.name));
+  check('five Rebels with haste', reb.length === 5 && reb.every(o => g.hasKw(o, 'haste')), [reb.length, reb.map(o => g.hasKw(o, 'haste')), H.log(/haste|gain/i, 4)]);
+  if (ai) check('Short Sword and Bonesplitter on two different Rebels', reb.includes(ss.attachedTo) && reb.includes(bs.attachedTo) && ss.attachedTo !== bs.attachedTo, [ss.attachedTo && ss.attachedTo.def.name, bs.attachedTo && bs.attachedTo.def.name, H.log(/attach|Short|Bonesplit/i, 6)]);
+  else check('Short Sword on a Rebel, Bonesplitter stays on Grizzly Bears', reb.includes(ss.attachedTo) && bs.attachedTo === gb, [ss.attachedTo && ss.attachedTo.def.name, bs.attachedTo && bs.attachedTo.def.name, H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
