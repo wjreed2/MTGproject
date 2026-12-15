@@ -240,5 +240,22 @@ row('The Twelfth Doctor: a spell cast from hand has no demonstrate', () => {
   check('one Gray Ogre, no copy', H.G('me').bf.filter(o => o.def.name === 'Gray Ogre').length === 1, H.bf('me'));
 });
 
+console.log('Molten Disaster: if this spell was kicked, it has split second');
+for (const kicked of [true, false]) row(kicked ? 'kicked: split second while on the stack' : 'not kicked: no split second', () => {
+  const H = mk({ me: ['Molten Disaster'], op: ['Lightning Bolt', 'Gray Ogre'], op2: [] }, { cards });
+  const ogre = H.put('op:Gray Ogre'); const bolt = H.put('op:Lightning Bolt', 'hand');
+  const life0 = H.G('op').you.life;
+  H.t.running = true;   // (held on the stack, as sim-playtest-km1-test.js holds Sudden Shock)
+  H.cast('me:Molten Disaster', { x: 2, kicked, hold: true, pool: ['R', 'R', 'R', 'R'] });
+  const ss = H.t.splitSecond();
+  check(kicked ? 'split second on the stack' : 'no split second', kicked ? !!(ss && ss.obj.def.name === 'Molten Disaster') : !ss, ss && ss.obj.def.name);
+  H.G('op').you.pool.push('R');
+  check(kicked ? 'op cannot cast Lightning Bolt in response' : 'op may cast Lightning Bolt', !!H.G('op').castable(bolt, 'hand') === !kicked);
+  H.G('op').you.pool.length = 0;
+  H.t.running = false; H.settle();
+  check('2 damage to the Ogre (dies) and each player', H.z('op', 'graveyard').includes('Gray Ogre') && H.G('op').you.life === life0 - 2, [H.bf('op'), H.G('op').you.life, H.log(/Molten|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

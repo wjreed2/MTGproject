@@ -564,6 +564,10 @@ function read(e, a, def) {
     // Infinite): read with that permission (read/play_from_zone.js st.flashRider, Game#flashOk); nothing on a permanent
     if (rd.kw === 'flash' && kind === 'static' && /\bfrom the top of your library\. if you cast a spell this way, you may cast it as though it had flash\.?$/.test(wl)) {
       rd.form = 'read_elsewhere'; rd.where = 'play_from_zone flashRider'; return (e.rd = rd); } }
+  // T326: "If this spell was kicked, it has split second." (Molten Disaster; 702.61a): the spell's own split second while it is on
+  // the stack, when it was kicked (Table#splitSecond: obj.kicked)
+  if (rd.kw === 'split second' && kind === 'static' && def && !def.isPermanent && /^if this spell was kicked, it has split second\.?$/i.test(String(at || '').replace(/\s*\([^)]*\)/g, '').trim())) {
+    rd.form = 'spell_self'; rd.when = 'kicked'; rd.condRead = true; return (e.rd = rd); }
   // "enter as a copy of …, except it has changeling" (Omni-Changeling): the copy's exception (read/copy_permanent.js except.kw;
   // effects.js exceptDef makes the copy every creature type, 702.73a)
   if (rd.kw === 'changeling' && /\bas a copy of\b[^.]*,? except it has changeling\.?$/i.test(at.trim())) {

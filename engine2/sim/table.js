@@ -536,6 +536,8 @@ class Table {
     for (let i = this.stack.length - 1; i >= 0; i--) {
       const it = this.stack[i];
       if (it.kind === 'spell' && it.obj && it.obj.def && RKW.kw(it.obj.def, 'split second')) return it;   // K5: read/keyword.js (an unread wording is a gap, never a guess)
+      // T326: "If this spell was kicked, it has split second" (read/grant_keyword.js form 'spell_self')
+      if (it.kind === 'spell' && it.obj && it.obj.def && it.obj.kicked > 0 && (it.obj.def.statics || []).some(r => ((r.a && r.a.effects) || []).some(e => e.op === 'grant_keyword' && e.rd && e.rd.form === 'spell_self' && e.rd.kw === 'split second' && e.rd.when === 'kicked'))) return it;
     }
     return null;
   }
