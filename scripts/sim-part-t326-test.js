@@ -4698,5 +4698,17 @@ for (const [spell, at, want] of [['Giant Growth', 'hg', 'Hill Giant'], ['Giant G
   });
 }
 
+console.log('Gollum, Obsessed Stalker: "At the beginning of your end step, each opponent dealt combat damage this game by a creature named Gollum, Obsessed Stalker loses life equal to the amount of life you gained this turn."');
+row('Gollum hits op, Child of Night (lifelink) hits op2: I gain 2; at end step op loses 2 more, op2 nothing more', () => {
+  const H = mk({ me: ['Gollum, Obsessed Stalker', 'Child of Night'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const go = H.put('me:Gollum, Obsessed Stalker'), ch = H.put('me:Child of Night'); go.sick = false; ch.sick = false; H.settle();
+  const l1 = H.G('op').you.life, l2 = H.G('op2').you.life, me0 = g.you.life;
+  H.turn('me', { attack: [['me:Gollum, Obsessed Stalker', 'op'], ['me:Child of Night', 'op2']] });
+  check('I gained 2', g.you.life - me0 === 2, g.you.life - me0);
+  check('op: 1 combat + 2', l1 - H.G('op').you.life === 1 + 2, l1 - H.G('op').you.life);
+  check('op2: 2 combat only', l2 - H.G('op2').you.life === 2, l2 - H.G('op2').you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

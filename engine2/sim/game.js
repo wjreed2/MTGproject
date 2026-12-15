@@ -10324,6 +10324,9 @@ class Game {
           if (!(n > 0)) continue;
           if (toxic && !opp.dead && !(opp.game && opp.game.playerCounterBan('poison'))) { opp.poison += parseInt(toxic, 10) || 1; this.emit('player_counter', { player: opp.game, kind: 'poison', amount: parseInt(toxic, 10) || 1, by: this, controller: 'you' }); this.checkOpp(opp); }
           hits.push([o, n, opp]);
+          // T326: the names of creatures that dealt this player combat damage this game ("each opponent dealt combat damage this game
+          // by a creature named …", Gollum: read/lose_life.js oppIf hitByName)
+          if (opp.game) (opp.game.you.combatHitNames = opp.game.you.combatHitNames || new Set()).add(String(o.def.name || '').toLowerCase());
           // Freerunning (702.173a): a player was dealt combat damage this turn by an Assassin creature or a commander we control.
           if (F.hasSub(this, o, 'assassin') || o.isCommander || (o.stolen && o.stolen.card && o.stolen.card.isCommander)) this.freerunKey = this.turnKey;
         }

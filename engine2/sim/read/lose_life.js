@@ -111,6 +111,9 @@ function read(e, a, def, where) {
     else if ((m = /\beach opponent who doesn'?t control an? ([a-z]+)\b/.exec(w)) && !/\b(?:card|permanent)$/.test(m[1])) rd.oppIf = { notControls: m[1] };
     // T344: "each opponent who voted for a choice you didn't vote for loses 2 life" (Grudge Keeper, after a vote: read/vote.js)
     else if (/\beach opponent who voted for a choice you (?:didn'?t vote|voted) for loses\b/.test(w)) rd.oppIf = { voted: require('./vote').votedWords(w) };
+    // T326: "each opponent dealt combat damage this game by a creature named Gollum, Obsessed Stalker loses …" (Gollum): who was
+    // hit by a creature with that name (Game combat damage records you.combatHitNames)
+    else if ((m = /\beach opponent dealt combat damage this game by a creature named (~|[a-z0-9][a-z0-9 ,'-]*?) loses\b/.exec(w))) rd.oppIf = { hitByName: m[1] === '~' ? lc((def && def.name) || '') : m[1] };
     if (rd.oppIf) { rd.condRead = true; return rd; }   // the effect's own condition is this one (lifeOp judges it per player)
   }
   // "each opponent who doesn't loses 2 life", "the attacking player loses 1 life", "high bidder", "they each"
