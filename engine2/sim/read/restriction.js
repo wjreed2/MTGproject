@@ -915,6 +915,14 @@ function read(e, a, def, where) {
   if ((!r || (r.form === 'lose_kw' && r.unread)) && !rd.st && rd.k === 'loses_abilities') { const ls = require('./change_type').loseShape(e, a, def); if (ls) { delete rd.unread; rd.form = 'shape'; Object.defineProperty(rd, 'shape', { value: ls, enumerable: false, writable: true }); } }
   // What the engine honours: a static by its classification (or the printed rules a permanent reads, def.rdr), anything else
   // by its resolution form. The rest is unread: the handler records a gap.
+  // "Gain control of all creatures target opponent controls until end of turn. … You can't attack that player this turn. You can't
+  // sacrifice those creatures this turn." (Call for Aid): a ban on attacking that player (Game#defenderFor / cantAttackWhy,
+  // g.attackBanTurn) and on sacrificing the creatures taken (Game#sacProtected, o.sacSafe)
+  if (!rd.form && /\bgain control of all creatures target opponent controls until end of turn\b/i.test(at)) {
+    const w = lc(e.text).trim().replace(/\.$/, '');
+    if (w === "you can't attack that player this turn") { delete rd.unread; rd.form = 'no_attack_that'; }
+    else if (w === "you can't sacrifice those creatures this turn") { delete rd.unread; rd.form = 'no_sac_those'; }
+  }
   const isStatic = where === 'static' || (where !== 'triggered' && where !== 'activated' && where !== 'spell' && where !== 'replacement' && where !== 'mana' && (e.duration === 'while_condition'));
   if (where === 'static' && !rd.unread) {
     if (!rd.st && !rd.form && !readByPrinted(e, a, def)) rd.unread = (e.text || at).slice(0, 140) || '(no words)';

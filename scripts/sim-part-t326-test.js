@@ -1759,5 +1759,23 @@ for (const ai of [true, false]) row(`my turn: no draw step; one of the top three
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Call for Aid: gain control of all creatures target opponent controls until end of turn, untap them, haste; you can't attack that player this turn; you can't sacrifice those creatures this turn");
+for (const ai of [true, false]) row(`take op's Hill Giant and Craw Wurm: they attack op2, never op; can't be sacrificed; back to op after the turn, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Call for Aid'], op: ['Hill Giant', 'Craw Wurm'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); const hg = H.put('op:Hill Giant'), cw = H.put('op:Craw Wurm'); H.settle();
+  if (!ai) H.ans.targets = 'op';
+  H.t.active = g; g.thatOpp = null;
+  H.turn('me', { main1: () => { H.cast('me:Call for Aid', { pool: ['R', 'R', 'R', 'R', 'C'], aim: 'op', keepTurn: true }); H.settle();
+    const mine = g.bf.filter(x => x.def.name === 'Hill Giant' || x.def.name === 'Craw Wurm');
+    check('both taken', mine.length === 2, [g.bf.map(x => x.def.name), H.log(/Call for Aid|control/i, 6)]);
+    check("can't attack op", mine.every(x => !g.mayAttackAt(x, g.opps.find(p => p.game === o)) && g.mayAttackAt(x, g.opps.find(p => p.game === o2))));
+    check("can't be sacrificed", mine.every(x => g.sacProtected(x)));
+  } });
+  check('back under op after the turn', ['Hill Giant', 'Craw Wurm'].every(n => o.bf.some(x => x.def.name === n)), o.bf.map(x => x.def.name));
+  check('op not attacked by its own creatures', o.you.life === 40, o.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

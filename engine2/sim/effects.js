@@ -7194,6 +7194,20 @@ const OPS = {
     // The wording was read once (engine2/sim/read/restriction.js): rd.form says what this one does.
     const rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
     // "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): read/prevent_damage.js readUnprev, prevent.js
+    // Call for Aid (read/restriction.js): "You can't attack that player this turn" / "You can't sacrifice those creatures this turn"
+    if (rd.form === 'no_attack_that') {
+      if (ctx.announcing) return false;
+      const p = g.thatOpp, h = p && (p.game || p); if (!h) return false;
+      g.attackBanTurn = { key: g.turnKey, games: ((g.attackBanTurn && g.attackBanTurn.key === g.turnKey && g.attackBanTurn.games) || []).concat(h) };
+      g.note(`    ${g.name} can't attack ${h.name} this turn`); return true;
+    }
+    if (rd.form === 'no_sac_those') {
+      if (ctx.announcing) return false;
+      const objs = (ctx.last || []).filter(o => o && o.zone === 'battlefield' && (o.home || g) === g), key = g.turnKey;
+      for (const o of objs) { o.sacSafe = () => g.turnKey === key; o.sacSafeEntry = o.bfEntries || 0; }
+      if (objs.length) g.note(`    ${objs.length} of them can't be sacrificed this turn`);
+      return objs.length > 0;
+    }
     if (rd.form === 'unprev') { if (ctx.announcing) return false; PV.unprevForTurn(g); g.note("    damage can't be prevented this turn"); return true; }
     if (rd.form === 'by' && (rd.by === 'damage' || rd.by === 'reanimate')) return false;   // another part plays these words (read/damage.js noPrevent; T24: read/reanimate.js leaveExile)
     // P23b: "… loses all abilities" (Merfolk Trickster, Abigale): a layer-6 change by timestamp (read/change_type.js loseShape,

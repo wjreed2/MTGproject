@@ -297,7 +297,13 @@ function parse(def) {
 
 function of(e, ctx) {
   if (e.rd && e.rd.key != null) return e.rd;
-  return read(e, ctx && ctx.rec && ctx.rec.a ? ctx.rec.a : ctx && ctx.abilityText ? { text: ctx.abilityText } : null, ctx && ctx.src && ctx.src.def, null) || { unread: '(no reading)' };
+  // a spell's effect with no words of its own, run without its ability's text (Call for Aid): its ability on the card, found by
+  // the effect's place in it (the object's def is a copy of the card's: the reading made as it loaded is not on this effect)
+  let a = ctx && ctx.rec && ctx.rec.a ? ctx.rec.a : ctx && ctx.abilityText ? { text: ctx.abilityText } : null;
+  let orig = null;
+  if (!a && !e.text && ctx && ctx.spell && ctx.src && ctx.src.def) for (const rec of ctx.src.def.statics || []) { const effs = (rec.a && rec.a.effects) || []; orig = effs.includes(e) ? e : effs.find(x => x && x.op === 'gain_control' && !x.text && JSON.stringify(x) === JSON.stringify(e)) || null; if (orig) { a = rec.a; break; } }
+  if (a && orig) { const c = assign(a, 'gain_control', VERB).get(orig); if (c) return read(e, a, ctx.src.def, c.clause || c.own) || { unread: '(no reading)' }; }
+  return read(e, a, ctx && ctx.src && ctx.src.def, null) || { unread: '(no reading)' };
 }
 
 /**

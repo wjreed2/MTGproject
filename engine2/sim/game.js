@@ -4709,6 +4709,7 @@ class Game {
   }
   /** May `o` attack player `p`? A vow (Promise of Loyalty) bars the player who made it while the counter stays. */
   mayAttackAt(o, p, w) {
+    { const ban = this.attackBansOf(o); if (ban && p && ban.includes(p.game || p)) return false; }   // Chaos Dragon, Call for Aid
     // Weathered Sentinels: with defender, only a player who attacked this player during their last turn.
     if (p && this.hasKw(o, 'defender') && !this._rdFlag('defAttack') && RS.rdr(o.def).defAttackers && !this.attackedMeLast(p)) return false;
     const v = o.vowAgainst;
@@ -4811,15 +4812,20 @@ class Game {
     return out;
   }
   /** Why `o` can't attack now, in plain words (the person's attack prompt), or null. */
+  /** The players `o` can't attack this turn: its own ban (Chaos Dragon, o.attackBan) and its controller's (Call for Aid, g.attackBanTurn), or null. */
+  attackBansOf(o) {
+    const a = o.attackBan && o.attackBan.key === this.turnKey ? o.attackBan.games : [], b = this.attackBanTurn && this.attackBanTurn.key === this.turnKey ? this.attackBanTurn.games : [];
+    return a.length || b.length ? a.concat(b) : null;
+  }
   /** The opponent an attacker attacks: the pilot's pick, unless that player is one it can't attack this combat (Chaos Dragon, o.attackBan). */
   defenderFor(o, dmg) {
-    const d = this.pilot.chooseDefender(this, o, dmg), ban = o.attackBan && o.attackBan.key === this.turnKey ? o.attackBan.games : null;
+    const d = this.pilot.chooseDefender(this, o, dmg), ban = this.attackBansOf(o);
     if (!ban || !d || !ban.includes(d.game || d)) return d;
     return this.livingOpps().find(x => !ban.includes(x.game || x)) || d;
   }
   cantAttackWhy(o) {
     if (!this.isCreature(o)) return 'not a creature';
-    if (o.attackBan && o.attackBan.key === this.turnKey && this.livingOpps().every(x => o.attackBan.games.includes(x.game || x))) return "it can't attack those players this combat";
+    { const ban = this.attackBansOf(o); if (ban && this.livingOpps().every(x => ban.includes(x.game || x))) return "it can't attack those players this combat"; }
     if (o.tapped) return 'tapped';
     if (o.sick && !this.hasKw(o, 'haste')) return 'summoning sick';
     if (this.hasKw(o, 'defender') && !this.defenderMayAttack(o)) return 'it has defender';
