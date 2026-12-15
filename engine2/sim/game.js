@@ -10000,6 +10000,10 @@ class Game {
         for (const [n0, step] of parts) {
           if (!(n0 > 0) || opp.dead) continue;
           // infect, lifelink: Game#damageOpp reads them from the source; toxic only if damage was dealt (702.164c)
+          // T326: "If ~ would deal combat damage to a player, instead put that many +1/+1 counters on ~ and that player mills that
+          // many cards" (Szadek; read/replacement.js def.rdReps.dmgToCounters, 614.1a): no damage is dealt (no lifelink, no trigger)
+          { const dc = !o.neutered && o.def.rdReps && o.def.rdReps.dmgToCounters;
+            if (dc && opp.game) { this.note(`    ${o.def.name}: instead of ${n0} combat damage, ${n0} ${dc.kind} counters and ${opp.game.name} mills ${n0}`); this.addCounter(o, dc.kind, n0); if (dc.mill) opp.game.mill(n0); continue; } }
           const n = this.damageOpp(opp, n0, { combat: true, damage: true, src: o, commander: o.isCommander, step });
           if (!(n > 0)) continue;
           if (toxic && !opp.dead && !(opp.game && opp.game.playerCounterBan())) { opp.poison += parseInt(toxic, 10) || 1; this.emit('player_counter', { player: opp.game, kind: 'poison', amount: parseInt(toxic, 10) || 1, by: this, controller: 'you' }); this.checkOpp(opp); }

@@ -726,5 +726,15 @@ for (const ai of [true, false]) row(`the last card exiled: flips; with a card le
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Szadek, Lord of Secrets: if it would deal combat damage to a player, instead that many +1/+1 counters on it and that player mills that many");
+for (const ai of [true, false]) row(`unblocked 5/5: op loses no life, mills 5; Szadek gets 5 counters, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Szadek, Lord of Secrets'], op: ['Forest', 'Island', 'Plains', 'Swamp', 'Mountain', 'Gray Ogre', 'Hill Giant'], op2: [] }, { ai, cards });
+  const sz = H.put('me:Szadek, Lord of Secrets'), o = H.G('op'), l0 = o.you.life, gy0 = o.you.graveyard.length;
+  H.turn('me', { attack: [['me:Szadek, Lord of Secrets', 'op']] });
+  check('op lost no life and milled 5', o.you.life === l0 && o.you.graveyard.length === gy0 + 5, [l0, o.you.life, gy0, o.you.graveyard.length, H.log(/Szadek|mill|damage/i, 6)]);
+  check('Szadek has 5 +1/+1 counters', ((sz.counters || {})['+1/+1'] || 0) === 5, sz.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
