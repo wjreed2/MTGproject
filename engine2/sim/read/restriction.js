@@ -885,6 +885,12 @@ function read(e, a, def, where) {
   // T326: a draft rule ("Draft this card face up", "Each player passes the last card from each booster pack to a player who
   // drafted a card named Canal Dredger"): it works only during a draft (CR 905), so nothing in a game
   if (!rd.form && rd.k === 'other' && DRAFT_EFF.test(deckWords(e.text || at, def))) { rd.form = 'by'; rd.by = 'draft'; rd.kws = null; rd.st = null; }
+  // T326: an activated ability's own "Activate only if <condition>." filed as a wordless cant_activate effect in that ability
+  // (Isolated Watchtower: "… Activate only if an opponent controls at least two more lands than you."): read/activated.js timing
+  // reads it onto the ability (rd.t.conds, each condition the lock's words:condition; Game#activatable honours them)
+  if (!rd.form && rd.k === 'cant_activate' && !String(e.text || '').trim() && a && a.kind === 'activated' && def && /\bactivate only if\b/i.test(at)) {
+    const ra = require('./activated').read(a, def);
+    if (ra && !ra.unread && ra.t && ra.t.conds.length && a.effects.filter(x => x && x.op === 'restriction').length === 1) { rd.form = 'by'; rd.by = 'activated'; rd.kws = null; rd.st = null; } }
   // P54k: "<you / your opponents / players> can't win the game [this turn]" filed beside the ability's cant_lose effect (Platinum
   // Angel, Angel's Grace, Abyssal Persecutor, Everybody Lives!): read/cant_lose.js reads the whole sentence (rd.noWin, Table#cantWin);
   // read here only when that effect is read and stops the same win. A granted one (Cloudsteel Kirin) stays unread there and here.

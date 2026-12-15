@@ -2372,5 +2372,31 @@ row("attack with Grizzly Bears into op's Ornithopter and Gray Ogre: Ornithopter 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Isolated Watchtower: {2}, {T}: Scry 1, then you may reveal the top card; a basic land revealed goes onto the battlefield tapped. Activate only if an opponent controls at least two more lands than you.");
+for (const [extra, ok] of [[2, true], [1, false]]) for (const ai of ok ? [true, false] : [true]) row(`op has ${extra} more land${extra > 1 ? 's' : ''} than me: ${ok ? 'activates; Forest on top goes onto the battlefield tapped' : "can't activate"}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Isolated Watchtower', 'Forest', 'Plains'], op: ['Forest', 'Island', 'Swamp', 'Mountain'], op2: [] }, { ai, cards });
+  const g = H.G('me'), iw = H.put('me:Isolated Watchtower'); H.put('me:Plains');
+  for (const n of ['Forest', 'Island', 'Swamp', 'Mountain'].slice(0, 2 + extra)) H.put('op:' + n);
+  const fo = H.find('me:Forest'); g.move(fo, 'library'); g.you.library.splice(g.you.library.indexOf(fo), 1); g.you.library.push(fo); H.settle();
+  if (!ai) { H.ans.may = true; H.ans.library = { seq: [[]] }; H.ans.cards = { seq: [[]] }; }
+  const r = H.activate('me:Isolated Watchtower', 0, { pool: ['C', 'C'], keepTurn: true });
+  if (!ok) { check("can't activate", r == null && iw.tapped !== true, [r, iw.tapped]); return; }
+  const f2 = g.bf.find(o => o.def.name === 'Forest');
+  check('activated: Forest onto the battlefield tapped', !!f2 && f2.tapped === true && f2 !== fo, [r, f2 && f2.tapped, H.log(/scry|reveal|Forest/i, 6)]);
+  if (!ai) check('asked whether to reveal', H.asked.some(a => /^may: .*reveal the top card/.test(String(a))), H.asked);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Isolated Watchtower: I decline to reveal: the Forest stays on top, person", () => {
+  const H = mk({ me: ['Isolated Watchtower', 'Forest', 'Plains'], op: ['Forest', 'Island', 'Swamp', 'Mountain'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Isolated Watchtower'); H.put('me:Plains');
+  for (const n of ['Forest', 'Island', 'Swamp', 'Mountain']) H.put('op:' + n);
+  const fo = H.find('me:Forest'); g.move(fo, 'library'); g.you.library.splice(g.you.library.indexOf(fo), 1); g.you.library.push(fo); H.settle();
+  const top = () => g.you.library[g.you.library.length - 1];
+  const t0 = top(); H.ans.may = false;
+  H.activate('me:Isolated Watchtower', 0, { pool: ['C', 'C'], keepTurn: true });
+  check('nothing put onto the battlefield; the same card on top', !g.bf.some(o => o.def.name === 'Forest') && top() === t0, [H.log(/scry|reveal|Forest/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

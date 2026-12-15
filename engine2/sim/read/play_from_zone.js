@@ -342,6 +342,10 @@ function classify(e, rd, w, at, def, a) {
   if (from === 'library' && to === 'hand' && (!w || /^put (?:it|that card) into your hand$/.test(w)) && /\bif you don'?t put (?:the|that) card onto the battlefield, put it into your hand\b/.test(at)) { rd.form = 'put'; rd.pool = 'revealed_hand'; return; }
   if (from === 'library' && to === 'battlefield') {
     rd.form = 'put'; rd.pool = 'revealed'; rd.tapped = /\bonto the battlefield tapped\b/.test(w);
+    // T326 (Isolated Watchtower: "If a basic land card is revealed this way, put it onto the battlefield tapped", the data's words
+    // being only its object, "basic land card, put onto the battlefield tapped"): the kind is the object's words before the comma
+    { const ft = /^((?:basic |nonbasic )?(?:land|creature|artifact|enchantment|permanent) card), put onto the battlefield( tapped)?$/.exec(lc(f.text || '').trim());
+      if (!w && ft && new RegExp('\\bput it onto the battlefield' + (ft[2] ? ' tapped' : '') + '\\b').test(at)) { rd.fText = ft[1]; rd.tapped = !!ft[2]; } }
     rd.hits = /^put (?:those cards|them) onto the battlefield\b/.test(w);
     if (/^(?:then )?put any number of (?:those|them|the revealed)\b/.test(w)) rd.anyNum = true;   // T217: "Put any number of those permanent cards onto the battlefield" (Aurora Awakener): chosen, not all
     rd.shuffleRest = rd.hits && /, then shuffle the rest of the revealed cards into your library$/.test(w) || undefined;   // T97 (Kindred Summons)
