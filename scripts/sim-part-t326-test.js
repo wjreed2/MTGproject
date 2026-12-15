@@ -2559,5 +2559,19 @@ for (const ai of [true, false]) row(`two creatures: two Soldiers, the spell exil
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Tovolar's Huntmaster // Tovolar's Packleader: daybound; at night, {2}{G}{G}: another target Wolf or Werewolf you control fights target creature you don't control");
+for (const ai of [true, false]) row(`a turn with no spells makes it night and it transforms; the Packleader is not offered as the fighter: a Wolf token fights Gray Ogre, both die, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ["Tovolar's Huntmaster // Tovolar's Packleader"], op: ['Gray Ogre'], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put("me:Tovolar's Huntmaster // Tovolar's Packleader"); H.put('op:Gray Ogre'); H.settle();
+  check('two Wolf tokens, day', g.bf.filter(o => o.def.name === 'Wolf').length === 2 && H.t.dayNight === 'day', [g.bf.map(o => o.def.name), H.t.dayNight]);
+  H.turn('op', {});
+  check('night: it is the Packleader', H.t.dayNight === 'night' && g.bf.some(o => o.def.name === "Tovolar's Packleader"), [H.t.dayNight, g.bf.map(o => o.def.name)]);
+  if (!ai) H.ans.targets = { seq: [['Wolf'], ['Gray Ogre']] };
+  H.activate("me:Tovolar's Packleader", 0, { pool: ['G', 'G', 'C', 'C'], keepTurn: true });
+  check('one Wolf left, Gray Ogre dead, the Packleader unhurt', g.bf.filter(o => o.def.name === 'Wolf').length === 1 && !H.G('op').bf.some(o => o.def.name === 'Gray Ogre') && g.bf.find(o => o.def.name === "Tovolar's Packleader").damage === 0, [g.bf.map(o => o.def.name + ':' + o.damage), H.log(/fight/i, 3)]);
+  if (!ai) check('fighter choice is the two Wolves only', H.asked.some(a => /fight \[Wolf, Wolf\]/.test(a)), H.asked);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
