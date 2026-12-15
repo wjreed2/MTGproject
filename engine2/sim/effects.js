@@ -2052,6 +2052,7 @@ function drawOp(g, e, ctx) {
     if (k > 0 || n > 0) { drew += k || n; ctx.drewWho.push(h); drewBy.set(s, k || n); }
   }
   ctx.amount = drew; ctx.drawnWay = drew;   // T6: 'for each card drawn this way' (filter.js quantity)
+  ctx.drawnWayAll = (ctx.drawnWayAll || 0) + drew;   // T326: every draw of the resolution so far (repeat_for_each 'drawn_way', Explosion of Riches)
   // T224: "draw a card and reveal it. ... where X is that card's mana value" (Pact Weapon): the card drawn is "that card" for the
   // steps after it (filter.js quantity0 reads ctx.last[0]); before, the trigger's creature was read
   if (ctx.drawnCards && ctx.drawnCards.length && /^draw (?:a|one) card and reveal it\b/i.test(String(e.text || '').trim())) ctx.last = ctx.drawnCards.slice();
@@ -7252,6 +7253,12 @@ const OPS = {
       const ev = ctx.evt || {}, objs = ((ev.tkBatch && ev.tkBatch.objs) || (ev.obj ? [ev.obj] : [])).filter(o => o && o.isToken && (o.home || g) !== g);
       let did = false;
       for (const o of objs) { const c = Object.create(ctx); c.evt = Object.assign({}, ev, { obj: o }); did = run(g, e.sub, c) || did; }
+      return did;
+    }
+    if (rd.form === 'drawn_way') {   // T326 (Explosion of Riches): once for each card drawn this way, each time afresh
+      if (ctx.announcing) return false;
+      let did = false;
+      for (let i = 0; i < Math.min(ctx.drawnWayAll || 0, 20); i++) { const c = Object.create(ctx); c.randomOpp = null; did = run(g, e.sub, c) || did; }
       return did;
     }
     if (rd.form === 'connive_all') {                                              // T6: the connive does every convoking creature (Lethal Scheme)

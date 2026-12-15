@@ -3715,5 +3715,24 @@ row('three creature cards and a Bolt in the graveyard: a 3/3; a fourth creature 
   H.turn('op', {}); check('next turn: not a creature', !g.isCreature(sv));
 });
 
+console.log('Explosion of Riches: draw a card, then each other player may draw a card; whenever a card is drawn this way, 5 damage to target opponent chosen at random from among your opponents');
+row('all three draw: three times 5 damage, each to a random opponent (15 in all), none to the caster', () => {
+  const H = mk({ me: ['Explosion of Riches'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'), l0 = [g.you.life, op.you.life, op2.you.life];
+  H.cast('me:Explosion of Riches', { pool: 'RCCCCC' });
+  const d = [g.you.life, op.you.life, op2.you.life].map((x, i) => l0[i] - x);
+  check('15 damage to opponents, in fives', d[0] === 0 && d[1] + d[2] === 15 && d[1] % 5 === 0, d);
+  check('three random picks', H.log(/chooses op2? at random/, 10).length === 3, H.log(/at random/, 10));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('op2 declines to draw: two cards drawn, 10 damage', () => {
+  const H = mk({ me: ['Explosion of Riches'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'), l0 = [op.you.life, op2.you.life], h2 = op2.you.hand.length;
+  op2.pilot.declineDraw = () => true;
+  H.cast('me:Explosion of Riches', { pool: 'RCCCCC' });
+  check('op2 drew nothing', op2.you.hand.length === h2, op2.you.hand.length - h2);
+  check('10 damage in all', (l0[0] - op.you.life) + (l0[1] - op2.you.life) === 10, [l0[0] - op.you.life, l0[1] - op2.you.life]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

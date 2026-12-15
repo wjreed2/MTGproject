@@ -558,7 +558,10 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // "that player" is the opponent chosen at random as it resolves (not a target, not the event's player); rd.orWalker: the
   // controller may deal it to one of that player's planeswalkers instead (effects.js dmgPlayerRef 'random_opp')
   const ref0 = playerRef(' ' + toW, hd), randOpp = ref0 === 'evt' && /\bchoose an opponent at random\b/.test(own + ' ' + W) && !/\btarget\b/.test(own + ' ' + W);
-  const ref = randOpp ? 'random_opp' : ref0;
+  // T326: "deals 5 damage to target opponent chosen at random from among your opponents" (Explosion of Riches): one living opponent
+  // picked by the game's rng as it resolves (effects.js dmgPlayerRef 'random_opp'; a repeat asks afresh each time)
+  const randTgt = /^\s*to target opponent chosen at random from among your opponents\.?$/.test(toW);
+  const ref = randOpp || randTgt ? 'random_opp' : ref0;
   if (randOpp && /\bto that player or a planeswalker that player controls\.?$/.test(toW)) rd.orWalker = true;
   // "…If this spell was kicked, it deals 4 damage instead" (Burst Lightning): the same targets as the damage it replaces
   if ((/^\s*instead\b/.test(toW) || /^\s*(?:divided as you choose )?among (?:them|those (?:permanents|creatures|targets)(?: and\/or players)?) instead$/.test(toW) || /^\s*to that (?:permanent|creature|planeswalker|target) instead$/.test(toW) || /^instead\b/.test(own) && /^\s*to that (?:permanent or player|player or permanent|creature or player|target)\b/.test(toW)) && prev && prev.rd && prev.rd.form === 'deal' && prev.rd.to === 'aim') { rd.to = 'same'; return rd; }   // Urza's Rage: "instead it deals 10 damage to that permanent or player"
@@ -600,6 +603,7 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     rd.to = 'each'; rd.each = { perms: Object.assign({}, o), players: null, other: !!o.other || /\beach other\b/.test(toW) };
     if (/\band each player\b/.test(toW) && who !== 'each_player') rd.each.players = 'all';
     else if (/\band each opponent\b/.test(toW)) rd.each.players = 'opps';
+  } else if (randTgt) { rd.to = 'player'; rd.player = 'random_opp';   // T326 (Explosion of Riches)
   } else if (ref && !/\btarget\b/.test(toW.replace(/\bthat [a-z]+'?s controller\b/, ''))) {
     rd.to = 'player'; rd.player = ref;
     // T83: "to that player and each creature that player controls" (Cerebral Eruption): the creatures are part of the words, not read

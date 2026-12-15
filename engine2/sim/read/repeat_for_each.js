@@ -309,6 +309,9 @@ function readWords(s, e, a, kind, def) {
   // T175: "For each creature your opponents control, create a 4/4 … token. Each of those tokens fights a different one of those
   // creatures." (Ezuri's Predation): the creatures counted as it resolves, one token each, then token i fights creature i
   if (/^each of those tokens fights a different one of those creatures$/.test(s) && sub.length === 2 && sub0.op === 'create_token' && sub[1].op === 'fight' && e.n && e.n.of && e.n.of.controller === 'opp' && (e.n.of.types || []).join() === 'creature') return { form: 'token_fight_each' };
+  // T326: "Whenever a card is drawn this way, ~ deals 5 damage to target opponent chosen at random from among your opponents"
+  // (Explosion of Riches): the sub once for each card the draws before it drew (effects.js ctx.drawnWayAll)
+  if (/^whenever a card is drawn this way, /.test(s) && sub.length === 1 && sub0.op === 'damage') return { form: 'drawn_way' };
   if (/^each creature that convoked this spell connives$/.test(s) && sub.length === 2 && sub0.op === 'draw' && sub[1].op === 'discard') return { form: 'connive_all' };
   if ((e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim())) || /^for each opponent who (?:does|do|searches a library this way), /.test(s)) return { form: 'tempted' };
   if (e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && sub.length === 1 && sub0.op === 'pump' && sub0.pump) return { form: 'shares_type' };
