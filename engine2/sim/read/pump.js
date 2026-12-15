@@ -173,7 +173,11 @@ function readOne(e, abilityText) {
     const pm = /^(?:that creature's|its) (power|toughness)$/i.exec(f); if (rd.amount && pm) rd.perTarget = pm[1].toLowerCase(); }
   // K8 (Prismabasher): "up to X target creatures …, where X is <an amount>": the number of targets is that amount, which no
   // targeting code counts (one target was chosen): unread
-  if (/\bup to x (?:other )?target\b/i.test(words) && /\bwhere x is\b/i.test(words) && !(e.target && e.target.n_targets)) { rd.unread = words; return rd; }
+  // T326 (Endurance Bobblehead): "up to X target creatures you control get +1/+0, where X is the number of <subtype>s you control"
+  // with the data's count of them in e.n and a fixed bonus: X is how many targets (effects.js ownTargets, counted as it is
+  // activated), not the bonus
+  if (/\bup to x (?:other )?target\b/i.test(words) && /\bwhere x is the number of [a-z]+s? you control$/i.test(words.trim()) && !(e.target && e.target.n_targets) && !rd.amount && e.n && e.n.kind === 'count' && e.n.of && e.n.of.controller === 'you' && (e.n.of.sub || []).length === 1 && !e.n.of.text) rd.nX = true;
+  else if (/\bup to x (?:other )?target\b/i.test(words) && /\bwhere x is\b/i.test(words) && !(e.target && e.target.n_targets)) { rd.unread = words; return rd; }
   // T11: "<it> and that creature each get +2/+0" (two subjects, one of them the creature an earlier effect chose): the data holds
   // one subject, the handler pumps only that one: unread, never half the words
   // T195: the subject "<this card's name> / ~ / this creature and that creature" is read (effects.js selfAndThat: the source and

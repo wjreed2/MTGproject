@@ -2164,5 +2164,19 @@ row(`person declines: I keep Memnite and lose 4`, () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Endurance Bobblehead: {3},{T}: up to X target creatures you control get +1/+0 and gain indestructible until end of turn, X the number of Bobbleheads you control");
+for (const two of [false, true]) for (const ai of [true, false]) row(`${two ? 'two Bobbleheads: two' : 'one Bobblehead: one'} creature${two ? 's' : ''} +1/+0 and indestructible, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Endurance Bobblehead', 'Agility Bobblehead', 'Hill Giant', 'Gray Ogre', 'Memnite'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Endurance Bobblehead'); if (two) H.put('me:Agility Bobblehead');
+  const cs = ['Hill Giant', 'Gray Ogre', 'Memnite'].map(n => H.put('me:' + n)); H.settle();
+  if (!ai) H.ans.targets = two ? ['Gray Ogre', 'Memnite'] : ['Memnite'];
+  let st = null;
+  H.turn('me', { main1: () => { H.activate('me:Endurance Bobblehead', 0, { pool: ['C', 'C', 'C'] }); st = cs.map(o => ({ n: o.def.name, up: g.chars(o).power > o.def.basePower, ind: g.hasKw(o, 'indestructible') })); } });
+  const hit = st ? st.filter(x => x.up && x.ind).map(x => x.n) : [];
+  check(`exactly ${two ? 2 : 1} pumped and indestructible`, hit.length === (two ? 2 : 1) && st.every(x => x.up === x.ind), [st]);
+  if (!ai) check('the ones I chose', JSON.stringify(hit) === JSON.stringify(two ? ['Gray Ogre', 'Memnite'] : ['Memnite']), [hit]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

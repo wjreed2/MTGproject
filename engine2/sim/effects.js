@@ -1707,7 +1707,9 @@ function ownTargets(g, e, ctx, opts) {
     if (!cands.length) return [];
     // T262: "one or two target creatures you control each get +1/+0" with no count in the data (Terrific Team-Up): the words' most
     const tc = !(e.target && e.target.n_targets) && isTargeted(e) ? require('./read/target_count').range(e.text) : null;
-    const n = (e.target && e.target.n_targets) || (tc && tc.max) || 1;
+    const nX = e.op === 'pump' && e.rd && e.rd.nX ? Math.max(0, F.quantity(g, e.n, ctx, 0) || 0) : null;   // T326 (read/pump.js nX): "up to X target …"
+    if (nX === 0) return [];
+    const n = nX || (e.target && e.target.n_targets) || (tc && tc.max) || 1;
     // Cast in response to help one particular permanent.
     if (ctx.want && n === 1 && cands.includes(ctx.want)) return (ctx.aimed = [ctx.want]);
     // T266: the fewest the words allow (601.2c): "up to N target" none, "one or two target" one; else the chooser's own rule
