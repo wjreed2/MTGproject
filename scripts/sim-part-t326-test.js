@@ -307,5 +307,23 @@ row('Filigree Racer: the grant ends with the turn', () => {
   check('next turn: no jump-start', !g.gyKw(bolt, 'jump-start'));
 });
 
+console.log('Rory Williams: Partner with Amy Pond (its own keyword line); cast from hand: exiled with three time counters, gains suspend, investigate');
+for (const ai of [true, false]) row(`cast from hand, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Rory Williams', 'Amy Pond'], op: [], op2: [] }, { ai, cards });
+  const r = H.cast('me:Rory Williams');
+  check('Rory exiled with three time counters', r && r.zone === 'exile' && ((r.counters || {}).time || 0) === 3, [r && r.zone, r && r.counters, H.log(/Rory|suspend|exile/i, 6)]);
+  check('a Clue', H.G('me').bf.some(o => o.isToken && /Clue/.test(o.def.name)), H.bf('me'));
+  check('Rory is not on the battlefield', !H.bf('me').includes('Rory Williams'));
+  check('no gaps', H.skips().length === 0, H.skips());
+  // off suspend (the last time counter removed in the upkeep): cast from exile, so no exile trigger; it enters and its partner
+  // with trigger lets the target player (its controller) search Amy Pond into the hand
+  r.counters.time = 1;
+  if (!ai) { H.ans.may_cast = true; H.ans.may = true; H.ans.target_player = 'me'; }
+  H.turn('me', {});
+  check('off suspend: Rory on the battlefield', H.bf('me').some(n => /^Rory Williams/.test(n)), [r.zone, H.log(/Rory|suspend|Amy/i, 8)]);
+  check('partner with: Amy Pond searched into the hand', H.z('me', 'hand').includes('Amy Pond'), [H.z('me', 'hand'), H.log(/Amy|partner/i, 6)]);
+  check('no gaps after', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

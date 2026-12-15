@@ -8742,7 +8742,8 @@ function exileBy(g, e, ctx, rd) {
       T.stack.splice(T.stack.indexOf(item), 1);
       const h = item.g || g;
       h.move(item.obj, 'exile', { commanderExile: true }); ctx.last = [item.obj]; (ctx.exiled = ctx.exiled || []).push(item.obj);
-      g.note(`    exile ${h === g ? '' : h.name + "'s "}${item.obj.def.name} from the stack`);
+      if (rd.time > 0 && item.obj.zone === 'exile') { item.obj.counters = Object.assign({}, item.obj.counters); item.obj.counters.time = (item.obj.counters.time || 0) + rd.time; }   // (as Game#resolve's selfExileTime: counters on a card in exile)   // (T326 Rory Williams: "… with three time counters on it")
+      g.note(`    exile ${h === g ? '' : h.name + "'s "}${item.obj.def.name} from the stack${rd.time > 0 ? ' with ' + rd.time + ' time counters' : ''}`);
       return item.obj.zone === 'exile';
     }
     case 'spell': {
@@ -11597,7 +11598,7 @@ function dmgSources(g, e, rd, ctx) {
         // the AI: its strongest (its own) / the biggest of theirs (an opponent's creature dealing damage to itself)
         if (g.pilot.chooseAnyTarget || g.isHuman) return g.pilot.chooseCreatures(g, cs, n, 'bite', ctx).slice(0, n);
         // T326: it deals the damage to its own controller (Enchanter's Bane, rd.player aim_ctl): an opponent's, the costliest first
-        if (rd.to === 'player' && rd.player === 'aim_ctl') { const th = cs.filter(o => (o.home || g) !== g).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)); return (th.length ? th : cs).slice(0, n); }
+        if (rd.to === 'player' && rd.player === 'aim_ctl' && rd.from === 'aim') { const th = cs.filter(o => (o.home || g) !== g).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)); return (th.length ? th : cs).slice(0, n); }
         return cs.slice(0, n);
       });
       if (ctx.announcing) { if (ctx.picked.has(key)) ctx.announced.add(key); return ctx.picked.get(key) || []; }
@@ -11959,7 +11960,7 @@ function dealDamage(g, e, ctx) {
     }
     case 'you': to = [{ pick: { self: true } }]; break;
     case 'player': if (rd.player === 'src_ctl' && rd.from === 'each_src') { to = [{ perSrc: true }]; break; }
-      if (rd.player === 'aim_ctl') { to = srcs.filter(o => o.zone === 'battlefield').map(o => ({ pick: pickOf(g, o.home || g) })).filter(x => x.pick && !(x.pick.opp && x.pick.opp.dead)); break; }   /* T326: the controller of the target dealing it (Enchanter's Bane) */ { const p = dmgPlayerRef(g, e, rd, ctx);
+      if (rd.player === 'aim_ctl' && rd.from === 'aim') { to = srcs.filter(o => o.zone === 'battlefield').map(o => ({ pick: pickOf(g, o.home || g) })).filter(x => x.pick && !(x.pick.opp && x.pick.opp.dead)); break; }   /* T326: the controller of the target dealing it (Enchanter's Bane) */ { const p = dmgPlayerRef(g, e, rd, ctx);
       // rf1: the event's player has left the game (800.4a): "them" is no one, nothing is dealt (no gap: the words are read)
       if (!p && (rd.player === 'evt' || rd.player === 'defending') && ctx.evt && ctx.evt.opp && ctx.evt.opp.dead) { if (!ctx.announcing) g.note('    the player it names has left the game'); return false; }
       if (!p) return skip(g, ctx, 'damage: no player for "' + rd.player + '" here'); to = [{ pick: p }]; break; }
