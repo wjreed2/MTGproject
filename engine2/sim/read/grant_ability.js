@@ -122,7 +122,10 @@ function structured(a, e, f, def) {
   const cond = e.condition || null;                                   // "As long as you control six or more lands, lands you control have …": Game#rules checks it
   if (gr.kind === 'static') {
     if (!sub.length || (e.condition && sub.some(x => x.condition))) return null;
-    if (!sub.every(x => x.op === 'pump' && x.pump || x.op === 'grant_keyword' && x.keyword || restrictionKeywords(x, a))) return null;
+    // (T326, Criminal Past: 'Commander creatures you own have "This creature gets +X/+0, where X is the number of creature cards
+    // in your graveyard."': a pump of its own whose amount is a count read/amount.js reads, the holder's: Game#_chars)
+    const amtPump = x => x.op === 'pump' && !x.pump && x.n && x.n.kind === 'count' && inward(x) && (() => { let r = null; try { r = require('./amount').read(x.n); } catch (_) { r = null; } return !!(r && r.what && r.what !== 'special' && !r.unread); })();
+    if (!sub.every(x => x.op === 'pump' && x.pump || amtPump(x) || x.op === 'grant_keyword' && x.keyword || restrictionKeywords(x, a))) return null;
     if (sub.every(inward)) return { kind: 'grant_static' };
     // the permanent that has it is the source of a static about others (Inspiring Leader, Rune of Might on an Equipment)
     if (sub.every(outward) && !sub.some(x => x.condition) && (!e.condition || /^as long as enchanted permanent is an equipment$/.test(lc(e.condition.text).trim()))) return { kind: 'grant_static', outward: true, attached };

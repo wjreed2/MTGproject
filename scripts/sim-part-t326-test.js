@@ -4648,5 +4648,17 @@ row('flips win, lose, win: two Goblins tapped and attacking; all lost: none', ()
   }
 });
 
+console.log('Criminal Past: commander creatures you own have menace and "This creature gets +X/+0, where X is the number of creature cards in your graveyard."');
+row('my commander: menace, +0/+0 with an empty graveyard, +2/+0 with two Gray Ogres there; Hill Giant (no commander) unchanged; op\'s graveyard does not count', () => {
+  const H = mk({ me: ['Criminal Past', 'Hill Giant', 'Gray Ogre x2'], op: ['Gray Ogre x3'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Criminal Past'); const cmd = g.you.command[0]; g.move(cmd, 'battlefield'); const hg = H.put('me:Hill Giant'); H.settle();
+  for (const o of H.G('op').you.library.filter(o => o.def.name === 'Gray Ogre')) H.G('op').move(o, 'graveyard');
+  g.dirty();
+  check('empty graveyard: 2/2 with menace', g.chars(cmd).power === 2 && g.chars(cmd).toughness === 2 && g.hasKw(cmd, 'menace'), [g.chars(cmd).power, g.hasKw(cmd, 'menace')]);
+  for (const o of g.you.library.filter(o => o.def.name === 'Gray Ogre')) g.move(o, 'graveyard'); g.dirty();
+  check('two creature cards: 4/2; Hill Giant 3', g.chars(cmd).power === 4 && g.chars(cmd).toughness === 2 && g.chars(hg).power === 3 && !g.hasKw(hg, 'menace'), [g.chars(cmd).power, g.chars(hg).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
