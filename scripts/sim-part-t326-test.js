@@ -5308,5 +5308,15 @@ row('Soulgorger Orgg: entering at 40 I go to 1 (lose 39); I gain 5 (6); it dies:
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Myr Incubator: the 3 artifact cards in my library are exiled, then 3 1/1 Myr', () => {
+  const H = mk({ me: ['Myr Incubator', 'Mind Stone', 'Sol Ring', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Myr Incubator'); for (let i = 0; i < 6; i++) H.put('me:Swamp'); H.settle();
+  const g = H.G('me'); H.activate('me:Myr Incubator', 0); H.settle();
+  const myr = g.bf.filter(o => o.def.name === 'Myr');
+  check('3 exiled', g.you.exile.length === 3, g.you.exile.map(o => o.def.name));
+  check('3 Myr, each 1/1', myr.length === 3 && myr.every(o => o.def.basePower === 1 && o.def.baseToughness === 1), myr.length);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

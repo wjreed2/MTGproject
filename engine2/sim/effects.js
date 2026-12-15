@@ -5802,6 +5802,7 @@ const OPS = {
       lib.flush && lib !== g && lib.flush();
     }
     if (rd.whose === 'opps' || rd.whose === 'each') ctx.searchers = ctx.tempted = searchers;
+    thatManyNext(ctx, ctx.last.length);   // (T326: "search … exile them, then create that many …" (Myr Incubator): the cards found)
     return did;
   },
   reveal(g, e, ctx) { if (e.rd && e.rd.form === 'bid') return bidOp(g, ctx); return peek(g, e, ctx); },   // (T344: read at load with its ability, read/reveal.js bid)

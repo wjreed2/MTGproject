@@ -501,6 +501,8 @@ function read(e, a, def, done) {
     const all = []; const flat = xs => { for (const x of xs || []) if (x) { all.push(x); flat(x.sub); if (x.then) flat([].concat(x.then)); if (x.else) flat([].concat(x.else)); } }; flat(a && a.effects);
     rd._sibPre = all.filter(x => x && x !== e && !['search_library', 'reveal', 'look_at'].includes(x.op)).map(x => strip(clean(x.text, def))).filter(t => t.length > 3);
     rd._sib = all.filter(x => x && x !== e && x.op !== 'search_library').map(x => strip(clean(x.text, def)).replace(/^then /, '')).filter(t => t.length > 3);
+    // (T326: another op's words that end in this search's own "Then shuffle." (Myr Incubator's create_token): its words before it too)
+    rd._sib = rd._sib.concat(rd._sib.map(t => t.replace(/[.,]?\s*then shuffles?(?: (?:your|their) library)?\.?$/, '')).filter((t, i) => t.length > 3 && t !== rd._sib[i]));
     // a draw step the data holds without words ("That player shuffles, then draws a card for each card exiled from their hand
     // this way": The End): the draw op's
     if (all.some(x => x.op === 'draw' && !x.text && x.n && /\bexiled from their hand\b/.test(x.n.formula || ''))) rd._sib.push('then draws a card for each card exiled from their hand this way');
