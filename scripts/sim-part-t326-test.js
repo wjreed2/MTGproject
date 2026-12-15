@@ -5498,5 +5498,16 @@ for (const yes of [true, false]) row('Spark of Creativity exiles Craw Wurm, at H
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const same of [true, false]) row('Harness the Storm: I cast Lightning Bolt from hand with ' + (same ? 'Bolt and Shock' : 'only Shock') + ' in my graveyard: ' + (same ? 'the Bolt is cast from the graveyard too (6 damage)' : 'nothing more (3 damage)'), () => {
+  const H = mk({ me: ['Harness the Storm', 'Lightning Bolt', 'Lightning Bolt', 'Shock'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Harness the Storm'); H.put('me:Mountain'); H.put('me:Mountain'); H.settle(); const g = H.G('me');
+  const L = g.you.library; if (same) g.move(L.find(o => o.def.name === 'Lightning Bolt'), 'graveyard'); g.move(L.find(o => o.def.name === 'Shock'), 'graveyard');
+  H.settle();
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'op' }); H.settle();
+  check('op at ' + (same ? 34 : 37), H.G('op').you.life === (same ? 34 : 37), H.G('op').you.life);
+  check('Shock still in the graveyard', g.you.graveyard.some(o => o.def.name === 'Shock'), g.you.graveyard.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

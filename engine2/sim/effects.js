@@ -11551,7 +11551,9 @@ function castNow(g, e, ctx, rd, ff) {
     const pw = () => (rd.pwCap && ctx.src ? g.chars(ctx.src).power : null);
     const cands = () => {
       const zs = rd.pool === 'gy' ? [g] : (g.table ? g.livingOpps().map(p => p.game) : []);
-      return zs.flatMap(h => h.you.graveyard.filter(o => o !== ctx.src && !o.def.isLand && F.matches(h, ff, o, ctx.src) && (!rd.permOnly || o.def.isPermanent) && (pw() == null || o.def.mv <= pw())));
+      const nm = rd.sameNameEvt ? (ctx.evt && ctx.evt.obj && ctx.evt.obj.def && ctx.evt.obj.def.name) || null : null;   // T326 (Harness the Storm)
+      if (rd.sameNameEvt && !nm) return [];
+      return zs.flatMap(h => h.you.graveyard.filter(o => o !== ctx.src && !o.def.isLand && F.matches(h, ff, o, ctx.src) && (!rd.permOnly || o.def.isPermanent) && (pw() == null || o.def.mv <= pw()) && (!nm || o.def.name === nm)));
     };
     const pick = chosen(g, e, ctx, () => {
       const c = cands();

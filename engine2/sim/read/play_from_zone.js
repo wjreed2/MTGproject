@@ -570,6 +570,11 @@ function classify(e, rd, w, at, def, a) {
   if (from === 'graveyard' && !rd.free && /^you may (play|cast) (?:that card|it|those cards|them) this turn$/.test(w)) { rd.form = 'gy_permit'; rd.verb = /^you may play/.test(w) ? 'play' : 'cast'; rd.dur = 'turn'; return; }
   // "You may cast target instant or sorcery card with mana value 3 or less from your graveyard. If that spell would be put into
   // a graveyard, exile it instead." (Chandra, Acolyte of Flame): cast now, during resolution, paying its cost
+  // T326: "Whenever you cast an instant or sorcery spell from your hand, you may cast target card with the same name as that spell
+  // from your graveyard" (Harness the Storm): the same, the target named as the spell the trigger is about (sameNameEvt)
+  if (from === 'graveyard' && !rd.free && a && a.kind === 'triggered' && /^you may cast target card with the same name as that spell from your graveyard$/.test(w)) {
+    rd.form = 'cast_now'; rd.pool = 'gy'; rd.max = 1; rd.sameNameEvt = true; rd.exileAfter = /exile it instead|exile that card instead/.test(at); return;
+  }
   if (from === 'graveyard' && !rd.free && /^you may cast target [a-z ]*card(?: with mana value \d+ or less)? from your graveyard$/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'gy'; rd.max = 1; rd.exileAfter = /exile it instead|exile that card instead/.test(at); return;
   }
