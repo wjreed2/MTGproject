@@ -3012,5 +3012,29 @@ row("Sproutback Trudge (its trigger's \"…, you may cast this creature from you
   check('castSelfFrom unset', !d.castSelfFrom && !d.castSelfExtra, [d.castSelfFrom, d.castSelfExtra]);
 });
 
+console.log('Boreas Charger: leaves the battlefield: choose an opponent with more lands; search for that many Plains (the difference), one onto the battlefield tapped, the rest into your hand');
+row('me 2 lands, op 5, op2 3: three Plains found; one enters tapped, two to hand', () => {
+  const H = mk({ me: ['Boreas Charger', 'Forest'], op: ['Forest'], op2: ['Forest'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  for (const x of g.bf.filter(o => o.def.isLand).slice()) g.move(x, 'library');
+  for (const [h, n] of [[g, 2], [og, 5], [o2, 3]]) for (let i = 0; i < n; i++) { const l = h.you.library.find(o => o.def.name === 'Forest'); if (l) h.move(l, 'battlefield'); }
+  const bc = H.put('me:Boreas Charger'); H.settle();
+  const plainsBf0 = g.bf.filter(o => o.def.name === 'Plains').length, hand0 = g.you.hand.filter(o => o.def.name === 'Plains').length;
+  check('lands: me 2, op 5', g.bf.filter(o => o.def.isLand).length === 2 && og.bf.filter(o => o.def.isLand).length === 5, [g.bf.filter(o => o.def.isLand).length, og.bf.filter(o => o.def.isLand).length]);
+  g.move(bc, 'graveyard'); H.settle();
+  const pb = g.bf.filter(o => o.def.name === 'Plains');
+  check('one Plains onto the battlefield tapped', pb.length - plainsBf0 === 1 && pb.every(o => o.tapped), [pb.length, pb.map(o => o.tapped)]);
+  check('two Plains into the hand', g.you.hand.filter(o => o.def.name === 'Plains').length - hand0 === 2, [g.you.hand.map(o => o.def.name), H.log(/Plains|search|Boreas/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no opponent with more lands: nothing found', () => {
+  const H = mk({ me: ['Boreas Charger', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (let i = 0; i < 3; i++) { const l = g.you.library.find(o => o.def.name === 'Forest'); if (l) g.move(l, 'battlefield'); }
+  const bc = H.put('me:Boreas Charger'); H.settle(); const h0 = g.you.hand.length;
+  g.move(bc, 'graveyard'); H.settle();
+  check('no card to hand', g.you.hand.length === h0, g.you.hand.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

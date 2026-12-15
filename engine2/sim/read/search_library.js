@@ -226,10 +226,12 @@ function searchWords(s, rd, e) {
   rest = rest.replace(/^(for (?:a|an|one) [a-z ,'-]*?)cards? or (?:an? )?(?=(?:[a-z'-]+ ){0,3}cards?\b)/, '$1or ');
   // "up to two basic land cards and/or Gate cards" (Circuitous Route, Map the Frontier): either kind, any mix
   rest = rest.replace(/^(for (?:up to )?(?:two|three) [a-z ]*?)cards and\/or ([a-z]+) cards\b/, '$1or $2 cards');
+  if (rd.landGap) rest = rest.replace(/^for a number of ([a-z]+) cards equal to the difference\b/, 'for x $1 cards');
   const f = FIND_RE.exec(rest);
   if (!f) { rd.unread = 'search for: ' + rest.slice(0, 60); return rd; }
   rd.upTo = !!f[1] || f[2] === 'any number of';
   rd.n = f[2] === 'any number of' || f[2] === 'all' ? 'all' : f[2] === 'that many' ? 'data' : numOf(f[2]);
+  if (rd.landGap) { rd.n = 'amt'; rd.nAmt = { kind: 'variable', formula: 'the difference between the number of lands the chosen opponent controls and the number of lands you control' }; }   // T326 (Boreas Charger)
   const desc = descOf(f[3] || '');
   if (!desc) { rd.unread = 'search for: ' + (f[3] || '') + ' card'; return rd; }
   const find = desc.any ? {} : { alts: desc.alts };
@@ -403,7 +405,7 @@ function restOf(t, rd) {
 function read(e, a, def, done) {
   // cleave's bracketed words (702.148): cleave is never cast here (read/cost.js NOT_RUN), so the spell is read with them
   const unbr = t => (t == null ? t : String(t).replace(/[[\]]/g, ''));
-  const own = strip(clean(unbr(e.text), def));
+  let own = strip(clean(unbr(e.text), def));
   let at = clean(unbr(a && a.text), def);
   // A keyword that is a search (702.29 typecycling, 702.53 transmute): its reminder text is the search.
   { const kc = /^(basic land|[a-z]+)cycling\b/.exec(at), tm = /^transmute\b/.test(at);
@@ -422,6 +424,9 @@ function read(e, a, def, done) {
   }
   const rd = { key, form: 'search' };
   const ss = sentences(at);
+  // T326: "choose an opponent who controls more lands than you. Search your library for a number of Plains cards equal to the
+  // difference" (Boreas Charger): the count is that land difference (read/amount.js 'land_gap': the most an opponent leads by)
+  { const lg = /^choose an opponent who controls more lands than you\. (?=search your library for a number of [a-z]+ cards equal to the difference\b)/.exec(own); if (lg) { own = own.slice(lg[0].length); rd.landGap = true; } }
   // Aven Mindcensor: a replacement of every search an opponent makes (701.23f)
   { const mm = /\bif an opponent would search a library, that player searches the top (\w+) cards of that library instead\b/.exec(at);
     if (mm) { rd.form = 'replace'; rd.top = numOf(mm[1]); rd.scope = 'opps'; if (rd.top == null) rd.unread = 'searches the top: ' + mm[1]; return rd; } }

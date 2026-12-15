@@ -527,6 +527,7 @@ function readOf(n) {
   if (n.kind === 'x' && core(words) === 'x') return { what: 'x', from: 'paid', words };
   if (!words) return n.kind === 'x' ? { what: 'x', from: 'paid' } : { what: 'special', unread: '(no words)' };
   const s = core(words);
+  if (/^the difference between the number of lands the chosen opponent controls and the number of lands you control$/.test(s)) return { what: 'land_gap' };   // T326 (Boreas Charger: read/search_library.js landGap)
   // T47: '<count> plus <count>' (Ajani, Strength of the Pride; Hobbit's Sting; War Report): the sum; read only when each part is
   // read by a family of its own (the older branches read 'the number of creatures you control' out of the whole and dropped
   // the rest: a silent wrong number); otherwise unread

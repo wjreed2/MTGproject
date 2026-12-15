@@ -1031,6 +1031,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'devoured') { const o = src || (ctx && ctx.obj); if (!o) return null; return (o.devoured || []).filter(x => r.kind === 'permanent' || (x.def && x.def.types && x.def.types.has(r.kind))).length; }   // T255 (Skullmulcher: Game#_entered obj.devoured, the permanents as they were sacrificed)
   if (r.what === 'count' && r.count === 'convoked') { const o = src || (ctx && ctx.obj); return o && Array.isArray(o.convokedWith) ? o.convokedWith.length : (o ? 0 : null); }   // T213 (Ancient Imperiosaur)
   if (r.what === 'speed') return g.speed || 0;   // T139: 'your speed' (Momentum Breaker)
+  if (r.what === 'land_gap') { const lands = h => (h.landCount ? h.landCount() : h.bf.filter(x => x.def.isLand).length), mine = lands(g); return Math.max(0, ...(g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).map(h => lands(h) - mine)); }   // T326 (Boreas Charger): the opponent chosen is the one who leads by the most
   if (r.what === 'kicked') return (src && src.kicked) || 0;   // T139: 'for each time <its name> was kicked' (Spell Contortion)
   // T139: the base of a wrapped player count ('1 life for each player': Benediction of Moons): the players still in the game
   if (r.what === 'count' && r.count === 'players' && /^(?:opponent|player)$/.test(r.noun || '') && !r.base) return /player/.test(r.noun) ? (g.table ? 1 + g.livingOpps().length : 1) : (g.table ? g.livingOpps().length : g.opps.filter(o => !o.dead).length);
