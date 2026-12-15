@@ -617,7 +617,7 @@ function read(e, a, def) {
     const re = rd.kw === 'rebound' ? /(?:^|: )when you next cast an? (instant or sorcery|instant|sorcery) spell( from your hand)? this turn, it gains rebound\.?$/ : /(?:^|: |\. )when you next cast an? (artifact|creature|enchantment|planeswalker|instant|sorcery|instant or sorcery) spell( from your hand)? this turn, (?:it|that spell) gains sunburst\.?$/;
     const nm = re.exec(cl(text)) || re.exec(cl(at));
     if (nm && !e.condition) { rd.form = 'next_gains'; rd.types = nm[1].split(' or '); rd.from = nm[2] ? 'hand' : null; return (e.rd = rd); } }
-  if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
+  if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|lure_one_by:[a-z]+$|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }
   // the card's own "Bushido 2" / "Rampage 3" line, filed as a grant to itself: the printed keyword (def.keywords, Game#kwParams)

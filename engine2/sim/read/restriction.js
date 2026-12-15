@@ -449,7 +449,9 @@ function permitKw(t) { t = lc(t).trim(); return PERMIT_DEF.test(t) ? 'defender_o
 const LURE_SUBJ = '(?:target creature|enchanted creature|equipped creature|this creature|it|~)';
 const LURE_ALL = new RegExp('(?:^|[.\\n]\\s*|: |— |, and |\\band )all creatures able to block ' + LURE_SUBJ + '(?: this turn)? do so(?:[.,;"]|$)');
 const LURE_ONE = new RegExp('(?:^|[.\\n]\\s*|: |— |, and |\\band |, )(?:' + LURE_SUBJ + ' )?must be blocked(?: each combat)?(?: this turn)? if able(?:[.,;"]|$)');
-function lureKw(t) { t = lc(t).trim(); if (!t) return null; return LURE_ALL.test(t) ? ['lure_all'] : LURE_ONE.test(t) ? ['lure_one'] : null; }
+// T326: "<it> must be blocked by a <Subtype> if able" (Ace's Baseball Bat): lure_one_by:<subtype>, one blocker of that subtype
+const LURE_BY = new RegExp('(?:^|[.\\n]\\s*|: |— |, and |\\band |, )(?:' + LURE_SUBJ + ' )?must be blocked by an? ([a-z]+)(?: this turn)? if able(?:[.,;"]|$)');
+function lureKw(t) { t = lc(t).trim(); if (!t) return null; if (LURE_ALL.test(t)) return ['lure_all']; if (LURE_ONE.test(t)) return ['lure_one']; const b = LURE_BY.exec(t), sb = b && subOf(b[1]); return sb ? ['lure_one_by:' + sb] : null; }
 const DETAIN = /\bdetain\b/;
 const ACT_BAN = /(?:^|[.,;] |\band )(?:its|their|enchanted (?:creature|permanent|artifact)'s) activated abilities can'?t be activated( this turn| until your next turn)?( unless they'?re mana abilities)?(?:[.,;"]|$)/;
 function actBanKw(e, a) {

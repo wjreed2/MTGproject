@@ -1258,6 +1258,8 @@ class Table {
       const m = (a.mods || []).find(y => y.kw === kw && y.src), on = this.games.map(h => h.bf.find(o => o !== a && o.attachedTo === a && !o.neutered)).find(Boolean);
       out.push({ x: { lure }, text: `${m ? m.src : on ? on.def.name : a.def.name}: ${lure === 'all' ? 'all creatures able to block it do so' : 'it must be blocked if able'}` });
     }
+    // T326: "must be blocked by a <Subtype> if able" (Ace's Baseball Bat): one blocker of that subtype (read/restriction.js lureKw)
+    if (ag) for (const k of ag.chars(a).keywords) if (typeof k === 'string' && k.startsWith('lure_one_by:')) { const sb = k.slice(12), m = (a.mods || []).find(y => y.kw === k && y.src), on = this.games.map(h => h.bf.find(o => o !== a && o.attachedTo === a && !o.neutered)).find(Boolean); out.push({ x: { lure: 'one', spec: { any: [{ sub: sb }] } }, text: `${m ? m.src : on ? on.def.name : a.def.name}: it must be blocked by a ${sb} if able` }); }
     return out;
   }
   /** Why blocker b (dg's) can't block attacker a (ag's) by the cards' own printed blocking rules: the rule's words, or ''. */

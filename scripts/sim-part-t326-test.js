@@ -2886,5 +2886,28 @@ row('Saw It Coming x2 in hand: the first foretells for {0}, the second for {2}',
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Ace's Baseball Bat: as long as equipped creature is attacking, it has first strike and must be blocked by a Dalek if able");
+row('Gray Ogre (5/2 first strike) attacks; op has an untapped Dalek Drone and Hill Giant: the Dalek blocks it', () => {
+  const H = mk({ me: ["Ace's Baseball Bat", 'Gray Ogre', 'Forest'], op: ['Dalek Drone', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og0 = H.G('op');
+  const dd = H.put('op:Dalek Drone'); H.settle(); dd.sick = false; H.put('op:Hill Giant');
+  const og = H.put('me:Gray Ogre'); og.sick = false; const bat = H.put("me:Ace's Baseball Bat"); bat.attachedTo = og; g.dirty(); H.settle();
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  check('the Dalek blocked (and died to first strike)', H.log(/must be blocked/i, 1).length === 1 && dd.zone === 'graveyard', [H.log(/block|attack|Ogre|Dalek/i, 12), dd.zone, og.zone, [...g.chars(og).keywords]]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no Dalek: Hill Giant is not made to block', () => {
+  const H = mk({ me: ["Ace's Baseball Bat", 'Gray Ogre', 'Forest'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Hill Giant');
+  const og = H.put('me:Gray Ogre'); og.sick = false; const bat = H.put("me:Ace's Baseball Bat"); bat.attachedTo = og; g.dirty(); H.settle();
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  check('no forced block', H.log(/must be blocked/i, 1).length === 0, H.log(/block/i, 4));
+});
+row('not attacking: the Bat gives no lure (the creature has no lure_one_by keyword)', () => {
+  const H = mk({ me: ["Ace's Baseball Bat", 'Gray Ogre', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const og = H.put('me:Gray Ogre'); const bat = H.put("me:Ace's Baseball Bat"); bat.attachedTo = og; g.dirty(); H.settle();
+  check('no lure keyword at rest', ![...g.chars(og).keywords].some(k => String(k).startsWith('lure_one_by:')), [...g.chars(og).keywords]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
