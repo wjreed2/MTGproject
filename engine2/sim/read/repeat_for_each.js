@@ -139,6 +139,9 @@ function readWords(s, e, a, kind, def) {
   // run as read/attach.js form 'made_to_yours' for each (701.3: an Aura only where it could enchant, an Equipment a creature)
   if ((m = /^for each (aura|equipment|aura and equipment|equipment and aura) you control, (you may )?attach it to a creature you control$/.exec(s)) && (!sub.length || (sub.length === 1 && sub0.op === 'attach' && /^(?:you may )?attach it to a creature you control\.?$/i.test(String(sub0.text || '').trim()))))
     return { form: 'attach_each', kinds: m[1].split(' and '), may: !!m[2] };
+  // T326: "Look at the top five cards of your library. For each card, put that card into your graveyard unless you pay 2 life."
+  // (Moonlight Bargain): each card looked at (ctx.revealed) still in the library; its controller pays or it goes to the graveyard
+  if ((m = /^for each card, put that card into your graveyard unless you pay (\d+) life$/.exec(s)) && sub.length === 1 && (sub0.op === 'branch' || (sub0.op === 'lose_life' && sub0.condition && /^unless you pay \d+ life$/i.test(String(sub0.condition.text || '').trim())))) return { form: 'looked_pay_life', life: +m[1] };
   // T23 (Kefka, Dancing Mad): "Then each player who owns a spell you cast this way loses life equal to its mana value": the
   // spells the free cast before it cast (effects.js castFreeNow records ctx.castWay: each with its owner), one loss per spell
   if (/^(?:then )?each player who owns a spell you cast this way loses life equal to its mana value$/.test(s) && !sub.some(x => x.op !== 'lose_life')) return { form: 'cast_way_loss' };

@@ -362,8 +362,9 @@ function makeHumanPilot(D) {
       if (n >= cands.length) return cands.slice();
       return D.choose({ what: 'drawn_back', text: `${src && src.def ? src.def.name + ': c' : 'C'}hoose ${n} card${n === 1 ? '' : 's'} in your hand drawn this turn (for each: pay life or put it on top of your library)`, cands, min: n, max: n, dflt: ai.chooseDrawnBack(g, cands, n, src), private: true });
     },
-    choosePayLifeKeep(g, o, life, src) {   // T115: pay the life to keep it, or put it on top of the library
-      return D.yesno({ what: 'pay_life_keep', card: o, text: `${src && src.def ? src.def.name + ': p' : 'P'}ay ${life} life to keep ${o.def.name}? (no: it goes on top of your library)`, dflt: ai.choosePayLifeKeep(g, o, life, src), yesWord: 'Pay ' + life + ' life', noWord: 'Top of library' });
+    choosePayLifeKeep(g, o, life, src, opts) {   // T115: pay the life to keep it, or put it on top of the library
+      const gy = opts && opts.no === 'graveyard';   // T326 (Moonlight Bargain): the card goes to the graveyard instead
+      return D.yesno({ what: 'pay_life_keep', card: o, text: `${src && src.def ? src.def.name + ': p' : 'P'}ay ${life} life to keep ${o.def.name}? (no: it goes ${gy ? 'into your graveyard' : 'on top of your library'})`, dflt: ai.choosePayLifeKeep(g, o, life, src), yesWord: 'Pay ' + life + ' life', noWord: gy ? 'Graveyard' : 'Top of library' });
     },
     chooseUpTo(g, cands, n, to) {
       if (n <= 0 || !cands.length) return [];

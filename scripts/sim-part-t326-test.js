@@ -1906,5 +1906,31 @@ for (const ai of [true, false]) row(`X=1 for me, then X=1 for op, each at op's H
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Moonlight Bargain: look at the top five; for each, into your graveyard unless you pay 2 life; the rest into your hand");
+for (const ai of [true, false]) row(`five cards on top: ${'pay'} for some, the others to the graveyard; the kept ones to hand; the sixth stays, ${ai ? 'AI (40 life: pays for all)' : 'person (pays for 3)'}`, () => {
+  const five = ['Hill Giant', 'Craw Wurm', 'Ornithopter', 'Forest', 'Plains'];
+  const H = mk({ me: ['Moonlight Bargain', 'Island'].concat(five), op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); top(H, 'me:Island'); for (const n of five.slice().reverse()) top(H, 'me:' + n);
+  if (!ai) H.ans.pay_life_keep = { seq: [true, false, true, false, true] };
+  H.cast('me:Moonlight Bargain');
+  const inHand = five.filter(n => g.you.hand.some(x => x.def.name === n)), inGy = five.filter(n => g.you.graveyard.some(x => x.def.name === n));
+  if (ai) check('AI pays for all five: all to hand, 30 life', inHand.length === 5 && g.you.life === 30, [inHand, inGy, g.you.life, H.log(/pays|graveyard/i, 8)]);
+  else {
+    check('three kept in hand, two in the graveyard', inHand.length === 3 && inGy.length === 2, [inHand, inGy, H.log(/pays|graveyard/i, 8)]);
+    check('34 life', g.you.life === 34, g.you.life);
+    check('asked about graveyard', H.asked.some(a => /^pay_life_keep/.test(a) && /graveyard/.test(a)), H.asked);
+  }
+  check('Island (sixth) still on top', g.you.library[0] && g.you.library[0].def.name === 'Island', g.you.library.slice(0, 2).map(x => x.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row(`at 3 life the AI can pay once at most (119.4): never below 0; the rest to the graveyard`, () => {
+  const five = ['Hill Giant', 'Craw Wurm', 'Ornithopter', 'Forest', 'Plains'];
+  const H = mk({ me: ['Moonlight Bargain'].concat(five), op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); for (const n of five.slice().reverse()) top(H, 'me:' + n); g.you.life = 3;
+  H.ans.pay_life_keep = true;
+  H.cast('me:Moonlight Bargain');
+  check('paid once: 1 life, one card kept, four in the graveyard', g.you.life === 1 && five.filter(n => g.you.graveyard.some(x => x.def.name === n)).length === 4, [g.you.life, g.you.graveyard.map(x => x.def.name)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

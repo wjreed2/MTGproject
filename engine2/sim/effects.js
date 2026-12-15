@@ -7024,6 +7024,19 @@ const OPS = {
       for (const w of ws) { if (w.zone !== 'battlefield' || g.isForeign(w)) continue; const c = Object.create(ctx); c.last = [w]; c.mayYesFor = null; did = OPS.attach(g, step, c) || did; }
       return did;
     }
+    // T326 (Moonlight Bargain, read/repeat_for_each.js looked_pay_life): each card looked at, still in the library: pay the life
+    // (119.4: only with at least that much life) or it goes to the graveyard
+    if (rd.form === 'looked_pay_life') {
+      if (ctx.announcing) return false;
+      const cs = (ctx.revealed || []).filter(o => o.zone === 'library' && g.you.library.includes(o));
+      for (const o of cs) {
+        const pay = g.you.life >= rd.life && !!(g.pilot.choosePayLifeKeep && g.pilot.choosePayLifeKeep(g, o, rd.life, ctx.src, { no: 'graveyard' }));
+        if (pay) { g.note(`    pays ${rd.life} life to keep a card`); g.loseLife(rd.life, { pay: true }); }
+        else { g.move(o, 'graveyard'); g.note(`    ${o.def.name} goes to the graveyard`); }
+      }
+      g.dirty();
+      return cs.length > 0;
+    }
     if (rd.form === 'cast_way_loss') {                                            // T23: Kefka, Dancing Mad
       if (ctx.announcing) return false;
       if (!ctx.castWay) return skip(g, ctx, 'repeat_for_each: no spells cast this way were recorded');
