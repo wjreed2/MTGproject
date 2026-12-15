@@ -1334,6 +1334,10 @@ function ownAmount(g, r, ctx) {
   }
   // T6: 'for each card drawn this way': what the draw before it drew (effects.js drawOp ctx.drawnWay); no draw ran: none
   if (r.what === 'count' && r.count === 'step' && r.step === 'drawn') return ctx && ctx.drawnWay != null ? ctx.drawnWay : 0;
+  // T326 (Glamdring: "cost {X} less, where X is equipped creature's power"): the source's host as it is (as it last existed if
+  // it has left, 608.2h); an Equipment / Aura attached to nothing: 0
+  if (r.what === 'stat' && r.of === 'host' && (r.stat === 'power' || r.stat === 'toughness')) { const o0 = (ctx && ctx.staticSrc) || src; if (!o0) return null; const o = o0.attachedTo; if (!o || !o.def) return 0;
+    if (o.zone !== 'battlefield') return Math.max(0, (r.stat === 'power' ? o.lastPower : o.lastToughness) || 0); return Math.max(0, ((o.home || g).chars(o)[r.stat]) || 0); }
   if (r.what === 'count' && r.count === 'counters' && (r.of === 'self' || r.of === 'host')) { const o0 = (ctx && ctx.staticSrc) || src, o = r.of === 'host' ? o0 && o0.attachedTo : o0;   // T76: 'host': the permanent the source is attached to
   if (!o) return null; const cs = o.zone !== 'battlefield' && o.lastCounters ? o.lastCounters : o.counters; return r.kind ? ((cs || {})[r.kind] || 0) : Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }   // as it last existed (608.2h)
   // "Elenda's power": the source itself, as it last existed on the battlefield once it has left (608.2h, 113.7a)

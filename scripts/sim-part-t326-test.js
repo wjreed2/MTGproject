@@ -5629,5 +5629,15 @@ row("Azor, the Lawbringer enters: each opponent can't cast instants or sorceries
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Glamdring: instants and sorceries cost {X} less, X the equipped creature's power (Knowledge Exploitation: 5 generic, 2 on a Hill Giant; Gray Ogre not)", () => {
+  const H = mk({ me: ['Glamdring, Foe-hammer // Gleam of Death', 'Hill Giant', 'Knowledge Exploitation', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const gl = H.put('me:Glamdring, Foe-hammer // Gleam of Death'); const hg = H.put('me:Hill Giant'); H.settle();
+  const k = H.put('me:Knowledge Exploitation', 'hand'), o = H.put('me:Gray Ogre', 'hand');
+  check('unattached: 5 generic', g.spellCost(k).generic === 5, g.spellCost(k));
+  gl.attachedTo = hg; H.settle();
+  check('on Hill Giant (power 3): 2 generic; Gray Ogre still 2', g.spellCost(k).generic === 2 && g.spellCost(o).generic === 2, [g.spellCost(k).generic, g.spellCost(o).generic]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

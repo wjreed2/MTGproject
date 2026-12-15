@@ -916,6 +916,7 @@ const OWN = [
   r => r.what === 'count' && r.count === 'devoured',   // T255 (filter.js ownAmount)
   r => r.what === 'count' && r.count === 'convoked',   // T213 (Ancient Imperiosaur: filter.js, Game#cast obj.convokedWith)
   r => r.what === 'count' && (r.count === 'spells' || (r.count === 'counters' && (r.of === 'self' || r.of === 'host'))),
+  r => r.what === 'stat' && r.of === 'host' && (r.stat === 'power' || r.stat === 'toughness'),   // T326 (Glamdring: filter.js quantity, the source's attachedTo)
   r => r.what === 'count' && r.count === 'turn',   // P35d
   r => r.what === 'count' && r.count === 'step' && !!r.kindF,   // P35e
   r => r.what === 'stat' && (r.of === 'discarded' || r.of === 'sacrificed'),   // P35e
