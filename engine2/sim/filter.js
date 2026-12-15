@@ -225,7 +225,11 @@ function interpretText(text) {
   eat(/\b(?:(?:if it |that )?has|with) mutate\b/g, (g, o) => o.def.keywords.has('mutate') || o.def.alternative.some(x => x.name === 'mutate') || !!(o.merged && o.merged.length));
   eat(/\byour first instant spell each turn\b/g, (g, o) => o.def.types.has('instant') && g._instKey === g.turnKey && g._instN === 1);   // Kalamax
   eat(/\battached to (it|this creature|this permanent)\b/g, (g, o, src) => !!src && o.attachedTo === src);
-  eat(/\b(?:(?<!\byou )cast )?from anywhere other than (their|your) hand\b/g, (g, o) => !!o.castFrom && o.castFrom !== 'hand');   // Ghostly Pilferer (T311: "cast from anywhere …", Fortune Teller's Talent)
+  // T326 (lock hole, Savvy Trader): a card not yet cast is asked as the spell it would be (Game#spellCost): from the zone it is
+  // in now; its castFrom is its last cast's, or none (the cut of "spells you cast from anywhere other than your hand" never held)
+  const castZone = o => (/^(?:hand|graveyard|exile|library|command)$/.test(o.zone || '') ? o.zone : o.castFrom);
+  eat(/\b(?:(?<!\byou )cast )?from anywhere other than (their|your) hand\b/g, (g, o) => !!castZone(o) && castZone(o) !== 'hand');   // Ghostly Pilferer (T311: "cast from anywhere …", Fortune Teller's Talent)
+  eat(/\bcast from (?:your|their|a) graveyard\b/g, (g, o) => castZone(o) === 'graveyard');   // T326 (Patrician Geist: "spells you cast from your graveyard")
   eat(/\b(destroyed|exiled|sacrificed) this way\b/g, null);
   eat(/\bother than [a-z' ,-]+$/g, (g, o, src) => o !== src);
   // T326: "Equipment named Sword of Kaldra, Shield of Kaldra, and Helm of Kaldra" (Shield of Kaldra): any one of the names listed
@@ -268,7 +272,7 @@ function interpretText(text) {
   eat(/\bnon-?commanders?\b/g, (g, o) => !o.isCommander);   // T217: "each noncommander creature" (Subjugate the Hobbits; 903.3)
   eat(/\bthat entered (the battlefield )?this turn\b/g, (g, o) => o.enteredTurn === g.turn);
   eat(/\b(a card )?played from exile\b/g, (g, o) => o.castFrom === 'exile' || o.zone === 'exile');           // Prosper (lands: the play_from_exile event)
-  eat(/\bfrom anywhere other than (their|your) hand\b/g, (g, o) => !!o.castFrom && o.castFrom !== 'hand');   // Ghostly Pilferer
+  eat(/\bfrom anywhere other than (their|your) hand\b/g, (g, o) => !!castZone(o) && castZone(o) !== 'hand');   // Ghostly Pilferer
   eat(/\b(has|with) an adventure\b/g, (g, o) => o.def.layout === 'adventure');
   eat(/\bthat share a land type\b/g, null);
   // "creatures attacking your opponents and/or planeswalkers they control" (Roar of Resistance): any player's attacker whose
@@ -1017,6 +1021,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'cmdCasts') { const p = !r.you && ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : g; if (!h) return null; return (r.xPlus ? (ctx && ctx.x != null ? ctx.x : 0) : 0) + (h.you.commanderCasts || 0); }   // T222
   if (r.what === 'spentSelf') { const o = ctx && ctx.src; return o && o.def ? (o.wasCast ? o.manaSpent || 0 : 0) : undefined; }   // T326 (Kurbis)
   if (r.what === 'spentThat') { const o = ctx && ctx.evt && ctx.evt.obj; return o && o.def ? (o.manaSpent || 0) : undefined; }   // T212 (Manaform Hellkite; no cast event: the older reading, Mana Sculpt's countered spell)
+  if (r.what === 'colourPairs') { const ps = new Set(); for (const o of g.bf) { const cs = [...new Set(g.chars(o).colors || o.def.colors || [])]; if (cs.length === 2) ps.add(cs.sort().join('')); } return ps.size; }   // T326 (Niv-Mizzet, Guildpact)
   if (r.what === 'discSumMv') { const L = (ctx && ctx.discarded && ctx.discarded.length ? ctx.discarded : src && src.discardedFor) || []; return L.reduce((k, o) => k + ((o && o.def && o.def.mv) || 0), 0); }   // T326 (Nahiri's Wrath)
   if (r.what === 'discMaxMv') { const L = ctx && ctx.discarded; return L ? L.reduce((k, o) => Math.max(k, (o.def && o.def.mv) || 0), 0) : 0; }   // T212 (Ill-Timed Explosion)
   if (r.what === 'count' && r.count === 'notAttacked') {   // T212 (Kratos): that player's creatures with no attack this turn

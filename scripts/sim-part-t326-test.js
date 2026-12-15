@@ -4380,5 +4380,97 @@ row('no flooded land: Divination full; a creature spell first: Divination still 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Brilliant Ultimatum: an opponent separates the five exiled cards into two piles; you play lands and cast spells free from one pile only (lock hole: all five were cast)');
+for (const ai of [true, false]) {
+  const who = ai ? 'AI' : 'person';
+  row(`op splits Hill Giant + Forest | Gray Ogre + Llanowar Elves + Divination: only the chosen pile is played, ${who}`, () => {
+    const H = mk({ me: ['Brilliant Ultimatum', 'Hill Giant', 'Llanowar Elves', 'Gray Ogre', 'Divination'], op: [], op2: [] }, { ai, cards });
+    const g = H.G('me'); for (const n of ['Hill Giant', 'Gray Ogre', 'Llanowar Elves', 'Divination', 'Forest']) top(H, 'me:' + n);
+    H.G('op').pilot.chooseSeparatePiles = (h, cs) => cs.filter(o => ['Hill Giant', 'Forest'].includes(o.def.name));
+    if (!ai) { H.ans.pile = 0; H.ans.may = true; H.ans.may_cast = true; }
+    else g.pilot.choosePile = (gg, a, b) => (a.some(o => o.def.name === 'Hill Giant') ? 0 : 1);
+    H.cast('me:Brilliant Ultimatum'); H.settle();
+    check(`${who}: Hill Giant cast free, Forest played`, H.bf('me').includes('Hill Giant') && H.bf('me').includes('Forest') && H.log(/cast Hill Giant without paying its mana cost/).length === 1, [H.bf('me'), H.log(/separat|cast|play/i, 8)]);
+    check(`${who}: the other pile stays in exile`, ['Gray Ogre', 'Llanowar Elves', 'Divination'].every(n => g.you.exile.some(o => o.def.name === n)), [g.you.exile.map(o => o.def.name), H.bf('me')]);
+    check(`${who}: no gaps`, H.skips().length === 0, H.skips());
+  });
+}
+row('AI chooses the better pile itself (Hill Giant + Gray Ogre over Llanowar Elves)', () => {
+  const H = mk({ me: ['Brilliant Ultimatum', 'Hill Giant', 'Llanowar Elves', 'Gray Ogre', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (const n of ['Hill Giant', 'Gray Ogre', 'Llanowar Elves', 'Divination', 'Forest']) top(H, 'me:' + n);
+  H.G('op').pilot.chooseSeparatePiles = (h, cs) => cs.filter(o => o.def.name === 'Llanowar Elves');
+  H.cast('me:Brilliant Ultimatum'); H.settle();
+  check('Elves not cast; Giant and Ogre cast', !H.bf('me').includes('Llanowar Elves') && H.bf('me').includes('Hill Giant') && H.bf('me').includes('Gray Ogre'), [H.bf('me'), H.log(/separat|cast/i, 8)]);
+});
+
+console.log('Reenact the Crime: exile a nonland card put into a graveyard this turn, copy it, cast the copy free');
+row("op's Divination went to op's graveyard this turn: I cast a copy free and draw two; the card stays exiled", () => {
+  const H = mk({ me: ['Reenact the Crime'], op: ['Divination'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const dv = H.find('op:Divination'); H.G('op').move(dv, 'graveyard'); H.settle();
+  const hand0 = g.you.hand.length;
+  H.cast('me:Reenact the Crime', { aim: dv }); H.settle();
+  check('Divination exiled', dv.zone === 'exile', dv.zone);
+  check('copy cast free: I drew two', g.you.hand.length - hand0 === 2 && H.log(/cast Divination without paying its mana cost/).length === 1, [g.you.hand.length - hand0, H.log(/Divination|Reenact/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Patrician Geist: spells you cast from your graveyard cost {1} less; Savvy Trader: from anywhere other than your hand (lock hole: the cut never held, castFrom was the last cast\'s)');
+row('Geist: Think Twice by flashback ({2}{U}) is cast with two Islands; from the hand it costs its full {1}{U}', () => {
+  const H = mk({ me: ['Patrician Geist', 'Think Twice', 'Island x3'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Patrician Geist'); H.put('me:Island'); H.put('me:Island');
+  const tt = g.you.library.find(x => x.def.name === 'Think Twice'); g.move(tt, 'hand'); g.dirty();
+  const ch = g.spellCost(tt, 'hand'); check('from hand: {1}{U}', ch.generic === 1 && ch.pips.join() === 'U', ch);
+  g.move(tt, 'graveyard'); g.dirty();
+  const info = g.castable(tt, 'flashback');
+  check('flashback: {1}{U}', !!info && info.cost.generic === 1 && info.cost.pips.join() === 'U', info && info.cost);
+  const h0 = g.you.hand.length; g.cast(tt, info); H.settle();
+  check('cast with two Islands: drew one, exiled', g.you.hand.length - h0 === 1 && tt.zone === 'exile', [g.you.hand.length - h0, tt.zone, H.log(/Think/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Savvy Trader: Gray Ogre in the graveyard costs {1}{R} to cast from there; Hill Giant in hand full {3}{R}', () => {
+  const H = mk({ me: ['Savvy Trader', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Savvy Trader');
+  const hg = g.you.library.find(x => x.def.name === 'Hill Giant'); g.move(hg, 'hand');
+  const go = g.you.library.find(x => x.def.name === 'Gray Ogre'); g.move(go, 'graveyard'); g.dirty();
+  check('hand: {3}{R}', g.spellCost(hg, 'hand').generic === 3, g.spellCost(hg, 'hand'));
+  check('graveyard: {1}{R}', g.spellCost(go, 'graveyard').generic === 1, g.spellCost(go, 'graveyard'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Accumulate Wisdom: look at the top three, one to hand, the rest on the bottom; all three to hand instead with three or more Lessons in your graveyard');
+for (const ai of [true, false]) {
+  const who = ai ? 'AI' : 'person';
+  row(`no Lessons: one card to hand, two to the bottom; three Lessons: all three to hand, ${who}`, () => {
+    for (const lessons of [0, 3]) {
+      const H = mk({ me: ['Accumulate Wisdom', 'Hill Giant', 'Gray Ogre', 'Llanowar Elves', 'Earthbending Lesson x3'], op: [], op2: [] }, { ai, cards });
+      const g = H.G('me');
+      for (let i = 0; i < lessons; i++) g.move(g.you.library.find(o => o.def.name === 'Earthbending Lesson' && o.zone === 'library'), 'graveyard');
+      const three = ['Hill Giant', 'Gray Ogre', 'Llanowar Elves'].map(n => top(H, 'me:' + n));
+      if (!ai) { H.ans.cards = ['Hill Giant']; }
+      H.cast('me:Accumulate Wisdom', { pool: ['U', 'C'] }); H.settle();
+      const inHand = three.filter(o => o.zone === 'hand').map(o => o.def.name);
+      if (lessons) check(`${who}: 3 Lessons: all three in hand`, inHand.length === 3, [inHand, H.log(/Wisdom|hand|bottom/i, 6)]);
+      else check(`${who}: no Lessons: one in hand, two at the bottom`, inHand.length === 1 && three.filter(o => o.zone === 'library').every(o => g.you.library.indexOf(o) >= g.you.library.length - 2), [inHand, three.map(o => o.zone + ':' + g.you.library.indexOf(o)), g.you.library.length]);
+      check(`${who}: ${lessons} Lessons: no gaps`, H.skips().length === 0, H.skips());
+    }
+  });
+}
+
+console.log('Niv-Mizzet, Guildpact: combat damage to a player: X damage to any target, target player draws X, you gain X; X = different colour pairs among your two-coloured permanents');
+row('Watchwolf x2 (GW) + Wee Dragonauts (UR): X = 2 (the five-colour Niv-Mizzet is no pair): 2 damage, I draw 2, gain 2', () => {
+  const H = mk({ me: ['Niv-Mizzet, Guildpact', 'Watchwolf x2', 'Wee Dragonauts'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const nm = H.put('me:Niv-Mizzet, Guildpact'); H.put('me:Watchwolf'); H.put('me:Watchwolf'); H.put('me:Wee Dragonauts');
+  const F = require('../engine2/sim/filter');
+  check('X = 2', F.quantity(g, { kind: 'variable', formula: 'the number of different color pairs among permanents you control that are exactly two colors' }, { src: nm }, null) === 2);
+  const life = g.you.life, op2 = H.G('op2').you.life, hand = g.you.hand.length;
+  nm.sick = false;
+  H.turn('me', { attack: [['me:Niv-Mizzet, Guildpact', 'op']] });
+  const drew = g.you.hand.length - hand;
+  check('gained 2', g.you.life - life === 2, [g.you.life - life, H.log(/Niv|draws|gain|damage/i, 10)]);
+  check('op takes 6 combat + 2 (X damage): 32', H.G('op').you.life === 32, [H.G('op').you.life, H.G('op2').you.life]);
+  check('I (target player) draw 2 on top of the draw step: 3', drew === 3, drew);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

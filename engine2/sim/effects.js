@@ -2114,7 +2114,8 @@ function drawToHand(g, e, ctx, rd) {
     picked = h.isHuman ? (h.pilot.chooseCards(h, cands, k, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${k === 1 ? 'the card' : k + ' cards'} ${g.name} puts into their hand`) || []).filter(o => cands.includes(o)).slice(0, k) : [];
     for (const o of worst) if (picked.length < k && !picked.includes(o)) picked.push(o);
     g.note(`    ${h.name} chooses ${picked.map(o => o.def.name).join(', ') || 'nothing'}`);
-  } else picked = g.pilot.chooseCards(g, cands, k, 'hand');
+  } else if (rd.rest && !(e.n && e.n.kind === 'count')) picked = cands.slice();   // T326: "the rest" / "each of those cards": every one, no choice (Accumulate Wisdom)
+  else picked = g.pilot.chooseCards(g, cands, k, 'hand');
   for (const o of picked) g.move(o, 'hand');
   ctx.last = picked; ctx.toHandWay = picked.filter(o => o.zone === 'hand');   // (T222: "for each card you put into your hand this way")
   ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
@@ -11553,6 +11554,22 @@ function castNow(g, e, ctx, rd, ff) {
       // "An opponent chooses a nonland card exiled this way. You may cast … the other cards": they take the best one away.
       if (rd.one) cands = cands.slice(0, 1);   // T53: "that card": the one card (after an exile-until, the card it stopped on: ctx.last[0])
       if (rd.oppChooses) { const worst = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv)[0]; cands = cands.filter(o => o !== worst); }
+      // T326 (Brilliant Ultimatum): an opponent you choose separates the cards into two piles (pilot.chooseSeparatePiles: the AI
+      // split that leaves you least; a person is asked), you choose the pile to play from (pilot.choosePile); a land of it is
+      // played with a land play left, on your turn (305.2)
+      if (rd.oppPiles) {
+        const os = g.table ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+        if (!os.length) return skip(g, ctx, 'piles: an opponent separates them, and there is none');
+        const h = ((os.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, os, 'separates the cards into two piles') : os[0]) || os[0]).game;
+        let pa = h.pilot.chooseSeparatePiles ? h.pilot.chooseSeparatePiles(h, cands, g, ctx.src) : null;
+        if (!Array.isArray(pa)) pa = [];
+        pa = cands.filter(o => pa.includes(o)); const pb = cands.filter(o => !pa.includes(o));
+        const kp = g.pilot.choosePile ? g.pilot.choosePile(g, pa, pb, ctx.src) : 0;
+        cands = kp === 1 ? pb : pa;
+        g.note(`    ${h.name} separates: ${pa.map(o => o.def.name).join(', ') || 'nothing'} | ${pb.map(o => o.def.name).join(', ') || 'nothing'}; ${g.name} plays from ${cands.map(o => o.def.name).join(', ') || 'nothing'}`);
+        const land = cands.find(o => o.def.isLand && o.zone === 'exile' && !(o.home && o.home !== g));
+        if (land && (!g.table || g.table.active === g) && g.you.landsPlayed < g.landPlays() && (!g.pilot.chooseMay || g.pilot.chooseMay(g, ctx, 'play ' + land.def.name))) g.playLand(land);
+      }
       // P15d: "with mana value X or less" (Villainous Wealth's X, Kotis's damage)
       if (rd.mvCap) { const cap = mvCapOf(rd, ctx, g); if (cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')'); cands = cands.filter(o => o.def.mv <= cap); }
       // (T23: each spell cast this way, with its owner: "each player who owns a spell you cast this way", Kefka, Dancing Mad)

@@ -600,6 +600,9 @@ function classify(e, rd, w, at, def, a) {
       // at most X, read on resolution (effects.js: no X known is a gap); 99 dropped the X
       if (e.n && e.n.kind === 'x' && /\bup to x\b/.test(w)) rd.max = 'x';
       rd.oppChooses = /an opponent chooses a nonland card exiled this way/.test(at);
+      // T326 (Brilliant Ultimatum): "An opponent separates those cards into two piles. You may play lands and cast spells from
+      // one of those piles": only the pile you choose (effects.js castNow 'last' oppPiles); a land of it with a land play left
+      rd.oppPiles = /\ban opponent separates those cards into two piles\. you may play lands and cast spells from one of those piles\b/.test(at) || undefined;
       rd.copyAfter = /\bcast (the|that) cop(y|ies)\b/.test(at);
       rd.dur = durOf(w, '', e);   // "Until end of turn, you may cast that card without paying" (Urza): a free permission
       if (rd.dur) { rd.form = 'permit'; rd.free = true;
