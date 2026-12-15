@@ -407,6 +407,13 @@ function classify(e, rd, w0, at, a, def) {
     if (!d || d.any || / and |,/.test(m[1]) || !L.slice(0, i).some(x => x.op === 'choose' && x.rd && x.rd.kind === 'creature_type' && !x.rd.unread)) return unread(w);
     return set('until', { whose: 'you', find: { alts: d.alts }, want: 'words', wantWords: m[2], chosenType: true, pub: true });
   }
+  // "Council's dilemma — … each player votes for wild or free. Reveal cards … until you reveal a creature card for each wild vote"
+  // (Selvala's Stampede): the vote is the ability's (read/vote.js; effects.js runVote ctx.votes), the count its tally
+  if ((m = /^(?:[a-z' ]+ — )?starting with you, each player votes for [a-z' -]+ or [a-z' -]+\. reveal cards from the top of your library until you reveal an? ([a-z ]+?) card for each ([a-z][a-z' -]*? vote)$/.exec(w)) && require('./vote').of(a && a.text)) {
+    const d = RSL.descOf(m[1]);
+    if (!d || d.any || / and |,/.test(m[1])) return unread(w);
+    return set('until', { whose: 'you', find: { alts: d.alts }, want: 'words', wantWords: 'for each ' + m[2], pub: true });
+  }
   // "until you reveal a number of Zombie creature cards equal to the number of Zombies sacrificed this way" (Empty the
   // Laboratory): the number is the amount's words (`wantWords`, worked out by filter.js quantity)
   if ((m = /^reveal cards from the top of your library until you reveal a number of ([a-z ]+?) cards? equal to (.+)$/.exec(w))) {

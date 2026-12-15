@@ -3783,5 +3783,35 @@ for (const mines of [2, 0]) row(mines ? 'two Mines of Moria votes, one Redhorn P
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Selvala's Stampede: council's dilemma, wild or free; reveal until a creature card for each wild vote, those onto the battlefield; a permanent card from hand onto the battlefield for each free vote");
+row('two wild votes, one free: the first two creature cards revealed come in, the rest shuffled; one permanent from hand', () => {
+  const H = mk({ me: ["Selvala's Stampede", 'Hill Giant', 'Gray Ogre', 'Serra Angel', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const votes = { me: 'wild', op: 'wild', op2: 'free' };
+  for (const s of ['me', 'op', 'op2']) H.G(s).pilot.chooseVote = (h, src, v) => votes[s];
+  const lib = g.you.library, take = n => { const o = H.find('me:' + n, ['library']); lib.splice(lib.indexOf(o), 1); return o; };
+  const order = ['Forest', 'Hill Giant', 'Plains', 'Gray Ogre', 'Serra Angel'].map(take); lib.unshift(...order);
+  const elves = H.put('me:Llanowar Elves', 'hand');
+  H.cast("me:Selvala's Stampede");
+  const on = n => g.bf.some(o => o.def.name === n);
+  check('Hill Giant and Gray Ogre entered', on('Hill Giant') && on('Gray Ogre'), g.bf.map(o => o.def.name));
+  check('Serra Angel did not (only two wild votes)', !on('Serra Angel') && lib.includes(order[4]), order[4].zone);
+  check('the Forest and Plains went back into the library', lib.includes(order[0]) && lib.includes(order[2]), [order[0].zone, order[2].zone]);
+  check('Llanowar Elves put in from hand (one free vote)', on('Llanowar Elves'), elves.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('three free votes: no creature revealed, up to three permanents from hand', () => {
+  const H = mk({ me: ["Selvala's Stampede", 'Hill Giant', 'Gray Ogre', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const s of ['me', 'op', 'op2']) H.G(s).pilot.chooseVote = () => 'free';
+  for (const n of ["Selvala's Stampede", 'Hill Giant', 'Gray Ogre', 'Llanowar Elves']) H.put('me:' + n, 'hand');
+  const l0 = g.you.library.length;
+  H.cast("me:Selvala's Stampede");
+  const on = n => g.bf.some(o => o.def.name === n);
+  check('all three from hand entered', on('Hill Giant') && on('Gray Ogre') && on('Llanowar Elves'), g.bf.map(o => o.def.name));
+  check('nothing revealed into play from the library', g.you.library.length === l0, g.you.library.length - l0);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
