@@ -11210,6 +11210,18 @@ function gyReturn(g, e, ctx) {
       const free = cands.filter(o => !taken.has(o));
       if (taken.size && free.length >= k) cs = free;
     }
+    // T326: the return gated on the target's own stat ("if its mana value is less than or equal to their total power", Vulpine
+    // Harvester; "… the number of Allies you control", Agadeem Occultist): the AI aims at cards that meet it when there are enough
+    if (!g.isHuman && rd.targeted && e.condition && e.condition.text) {
+      let cr = null; try { cr = require('./read/branch').read(e.condition); } catch (_) { cr = null; }
+      if (cr && cr.k === 'stat_q' && cr.who === 'it' && /^(?:mv|power|toughness)$/.test(cr.stat)) {
+        const q = F.quantity(g, { kind: 'variable', formula: cr.of }, ctx, null);
+        const CM = { '<=': (a, b) => a <= b, '>=': (a, b) => a >= b, '<': (a, b) => a < b, '>': (a, b) => a > b, '=': (a, b) => a === b };
+        const sv = o => cr.stat === 'mv' ? (o.def.mv || 0) : cr.stat === 'power' ? (o.def.power != null ? +o.def.power : null) : (o.def.toughness != null ? +o.def.toughness : null);
+        const ok = q == null ? cs : cs.filter(o => { const v = sv(o); return v != null && !isNaN(v) && CM[cr.cmp](v, q); });
+        if (ok.length >= Math.min(k, 1) && ok.length) cs = ok;
+      }
+    }
     const up = rd.upTo || rd.any ? (ch.pilot.chooseUpTo || ch.pilot.chooseCards).call(ch.pilot, ch, cs, k, where) : ch.pilot.chooseCards(ch, cs, k, where);
     // T245 rd.min ("one, two, or three target ..."): at least that many when there are (read/reanimate.js)
     if (rd.min && (up || []).length < Math.min(rd.min, cs.length)) return (up || []).concat(ch.pilot.chooseCards(ch, cs.filter(o => !(up || []).includes(o)), Math.min(rd.min, cs.length) - (up || []).length, where));

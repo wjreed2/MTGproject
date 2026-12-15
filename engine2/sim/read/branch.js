@@ -476,6 +476,9 @@ const READ = [
   // enchantment" (Obscura Ascendancy), "if its power is less than or equal to the sacrificed creature's power" (Desperate Plea).
   // The amount is read by filter.quantity in play (filter.js evalRd stat_q: an amount it cannot read is null -> unread).
   [/^if (its|that creature'?s|that card'?s) (power|toughness|mana value) is (less than or equal to|greater than or equal to|less than|greater than|equal to) (?!the number of colou?rs of mana spent)((?:\w+ plus )?the number of .+|the sacrificed creature'?s (?:power|toughness))$/, m => ({ k: /^the sacrificed/.test(m[4]) ? 'sac_stat_q' : 'stat_q', who: /^that creature/.test(m[1]) ? 'that' : 'it', stat: m[2] === 'mana value' ? 'mv' : m[2], cmp: { 'less than or equal to': '<=', 'greater than or equal to': '>=', 'less than': '<', 'greater than': '>', 'equal to': '=' }[m[3]], of: m[4] })],
+  // T326: "return target artifact card … if its mana value is less than or equal to their total power" (Vulpine Harvester: "whenever
+  // one or more Phyrexians you control attack"): the total power of the attacking creatures the trigger is about (amount.js atkSubjPower)
+  [/^if its mana value is less than or equal to their total power$/, () => ({ k: 'stat_q', who: 'it', stat: 'mv', cmp: '<=', of: 'their total power' })],
   [/^if its (mana value|power) is less than or equal to the number of colou?rs of mana spent to cast this spell$/, m => ({ k: 'spent_cmp', stat: m[1] === 'power' ? 'power' : 'mv' })],
   // P53c void: "if / unless / as long as a nonland permanent left the battlefield this turn or a spell was warped this turn"
   // (any player's: Game#move table.leftNonland; a warp cast: Game#cast table.warped)

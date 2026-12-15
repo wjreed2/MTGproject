@@ -3630,5 +3630,36 @@ row('unblocked hit: renowned (+1/+1 counter), Bonesplitter searched to hand; a s
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Vulpine Harvester: whenever one or more Phyrexians you control attack, return target artifact card from your graveyard to the battlefield if its mana value is less than or equal to their total power');
+const vulpine = (gy, rager) => {
+  const H = mk({ me: ['Vulpine Harvester', 'Phyrexian Obliterator', 'Phyrexian Rager', 'Bonesplitter', 'Wurmcoil Engine', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const vh = H.put('me:Vulpine Harvester'); vh.sick = false;
+  const pr = rager ? H.put('me:' + rager) : null; if (pr) pr.sick = false;
+  const cs = gy.map(n => H.put('me:' + n, 'graveyard'));
+  const L = g.you.library, f = L.find(o => o.def.name === 'Forest') || g.you.hand.find(o => o.def.name === 'Forest'); if (f.zone !== 'library') g.move(f, 'library'); L.splice(L.indexOf(f), 1); L.unshift(f);
+  H.turn('me', { attack: [['me:Vulpine Harvester', 'op']].concat(pr ? [['me:' + rager, 'op']] : []), main2: () => {} });
+  return { H, g, cs };
+};
+row('Vulpine (3 power) alone, Bonesplitter (1) and Wurmcoil Engine (6) in the graveyard: the AI aims at Bonesplitter, it returns', () => {
+  const { H, cs: [bs, wc] } = vulpine(['Bonesplitter', 'Wurmcoil Engine'], false);
+  check('Bonesplitter returned', bs.zone === 'battlefield', bs.zone);
+  check('Wurmcoil Engine stays', wc.zone === 'graveyard', wc.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Vulpine alone, only Wurmcoil Engine (6 > 3): targeted, not returned', () => {
+  const { H, cs: [wc] } = vulpine(['Wurmcoil Engine'], false);
+  check('Wurmcoil Engine stays', wc.zone === 'graveyard', wc.zone);
+  check('it was the target', H.log(/targeting Wurmcoil Engine/, 5).length === 1, H.log(/targeting/, 5));
+});
+row('Vulpine and Phyrexian Rager (2/2) attack: 3 + 2 = 5 < 6, Wurmcoil Engine stays', () => {
+  const { cs: [wc] } = vulpine(['Wurmcoil Engine'], 'Phyrexian Rager');
+  check('Wurmcoil Engine stays', wc.zone === 'graveyard', wc.zone);
+});
+row('Vulpine and Phyrexian Obliterator (5/5) attack: 3 + 5 = 8, Wurmcoil Engine (6) returns', () => {
+  const { H, cs: [wc] } = vulpine(['Wurmcoil Engine'], 'Phyrexian Obliterator');
+  check('Wurmcoil Engine returned', wc.zone === 'battlefield', wc.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

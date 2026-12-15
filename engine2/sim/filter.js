@@ -1024,6 +1024,13 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'hostCtlTapped') {   // T212 (Observed Stasis): tapped creatures the enchanted creature's controller controls
     const host = ctx && ctx.src && ctx.src.attachedTo; if (!host || host.zone !== 'battlefield') return null; const h = host.home || g; return h.bf.filter(o => o.tapped && h.isCreature(o)).length; }
   if (r.what === 'pctr') return (r.whose === 'you' ? [g] : (g.table ? g.table.games.filter(h => !h.eliminated) : [g])).reduce((k, h) => k + playerCounters(h, r.kind), 0);   // T212   // T212 (read/amount.js)
+  if (r.what === 'atkSubjPower') {   // T326 (Vulpine Harvester): the attacking creatures its attack trigger is about, total power
+    // (the trigger resolving; else the source's own one attack trigger with a subject)
+    const tr0 = ctx && ctx.rec && ctx.rec.a && ctx.rec.a.trigger, ats = !tr0 && src && src.def ? (src.def.triggers || []).map(r => r && r.a && r.a.trigger).filter(t => t && t.event === 'attack' && t.subject) : [];
+    const tr = tr0 || (ats.length === 1 ? ats[0] : null), subj = tr && tr.event === 'attack' && tr.subject;
+    if (!subj) return null; const h = (src && src.home) || g;
+    return h.bf.filter(o => o.attacking && o.zone === 'battlefield' && h.isCreature(o) && matches(h, subj, o, src)).reduce((k, o) => k + Math.max(0, h.chars(o).power), 0);
+  }
   if (r.what === 'count' && r.count === 'attackingSub') return (g.table ? g.table.games : [g]).reduce((k, h) => k + h.bf.filter(o => o.attacking && h.isCreature(o) && hasSub(h, o, r.sub)).length, 0);   // T212 (Varina)
   if (r.what === 'scryN') { const ev = ctx && ctx.evt; return ev && ev.kind === 'scry' && ev.n != null ? ev.n : null; }   // T93: the cards the triggering scry looked at
   if (r.what === 'count' && r.count === 'spells') return g.you.spellsThisTurn || 0;
