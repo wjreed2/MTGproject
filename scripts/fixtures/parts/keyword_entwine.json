@@ -517,7 +517,7 @@
   },
   {
    "card": "Road of Return",
-   "variation": "Entwine {2} paid: both modes chosen; the first returns a permanent card to the hand (the commander mode is return_from_gy's tail: a gap is recorded, see TAILS)",
+   "variation": "Entwine {2} paid: both modes chosen; the first returns a permanent card to the hand (T326: the commander mode is read now, read/reanimate.js commander_hand; no commander in the command zone here: no gap)",
    "text": "Entwine",
    "seats": 2,
    "steps": [
@@ -538,7 +538,7 @@
      }
     },
     {
-     "skipped": true
+     "skipped": false
     }
    ]
   },
