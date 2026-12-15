@@ -57,6 +57,10 @@ function read(e, a, def) {
   if (nm) s = s.split(nm).join('~');
   const key = s + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
+  // T344 (Expropriate): "For each time vote, take an extra turn after this one": one turn each time its branch runs (read/vote.js
+  // vote_each loops the votes)
+  { const V = /^for each [a-z][a-z' -]* vote, /.test(s) && a ? require('./vote').of(a.text) : null, m = V && !V.unread && !V.round && /^for each ([a-z][a-z' -]*?) vote, /.exec(s);
+    if (m && V.opts && V.opts.includes(m[1])) s = s.slice(m[0].length); }
   const rd = (s && readWords(s, e)) || { unread: s || lc(a && a.text) || '(no words)' };
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });

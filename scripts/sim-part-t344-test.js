@@ -308,5 +308,38 @@ row('Prisoner\'s Dilemma (AI op casts): the person secretly chooses snitch, op2 
   check('PD (AI): no gaps', H.skips().length === 0, H.skips());
 });
 
+// ── Expropriate: per-vote branches ───────────────────────────────────────────────────────────────────────────────────────
+console.log('Expropriate: "Council\'s dilemma — Starting with you, each player votes for time or money" (read/repeat_for_each.js vote_wrap); "For each time vote, take an extra turn" (read/branch.js vote_each, read/extra_turn.js); "For each money vote, choose a permanent owned by the voter and gain control of it" (read/gain_control.js pick_voter)');
+row('Expropriate (you cast): you time, op money, op2 money (WHO: you get 1 extra turn and take one of op\'s and one of op2\'s permanents)', () => {
+  const H = voteTable({ me: ['Expropriate'], op: ['Hill Giant', 'Memnite'], op2: ['Raging Goblin'] }, { me: 'time', op: 'money', op2: 'money' });
+  H.put('op:Hill Giant'); H.put('op:Memnite'); H.put('op2:Raging Goblin');
+  H.ans.targets = 'Memnite';
+  const g = H.G('me'), x0 = g.you.extraTurns || 0;
+  H.cast('me:Expropriate', { keepTurn: true });
+  check('Expropriate: the person voted (time or money)', H.asked.some(q => /Expropriate: vote for time or money \{Time \| Money\}/.test(q)) && said(H, /me votes for time/), H.asked);
+  check('Expropriate: one extra turn for you; none for op or op2', (g.you.extraTurns || 0) === x0 + 1 && !(H.G('op').you.extraTurns > 0) && !(H.G('op2').you.extraTurns > 0), [g.you.extraTurns, H.G('op').you.extraTurns, H.G('op2').you.extraTurns]);
+  check('Expropriate: you chose op\'s Memnite (asked among op\'s permanents) and took op2\'s Raging Goblin', H.asked.some(q => /choose .* to gain control of \[Hill Giant, Memnite\]/.test(q)) && H.bf('me').includes('Memnite') && H.bf('me').includes('Raging Goblin'), [H.asked, H.bf('me')]);
+  check('Expropriate: op keeps Hill Giant; op2 has nothing', H.bf('op').join() === 'Hill Giant' && !H.bf('op2').length, [H.bf('op'), H.bf('op2')]);
+  check('Expropriate: exiled, not in the graveyard', H.z('me', 'exile').includes('Expropriate') && !H.z('me', 'graveyard').includes('Expropriate'), [H.z('me', 'exile'), H.z('me', 'graveyard')]);
+  check('Expropriate: no gaps', H.skips().length === 0, H.skips());
+});
+row('Expropriate (AI op casts): op time, you money, op2 time (WHO: op gets 2 extra turns and one of your permanents; op2 keeps its)', () => {
+  const H = voteTable({ me: ['Hill Giant'], op: ['Expropriate'], op2: ['Raging Goblin'] }, { op: 'time', me: 'money', op2: 'time' });
+  H.put('me:Hill Giant'); H.put('op2:Raging Goblin');
+  const o = H.G('op'), x0 = o.you.extraTurns || 0;
+  H.cast('op:Expropriate');
+  check('Expropriate (AI): the person voted money', said(H, /me votes for money/), H.log(/votes/));
+  check('Expropriate (AI): op has 2 extra turns; you and op2 none', (o.you.extraTurns || 0) === x0 + 2 && !(H.G('me').you.extraTurns > 0) && !(H.G('op2').you.extraTurns > 0), [o.you.extraTurns, H.G('me').you.extraTurns]);
+  check('Expropriate (AI): op controls your Hill Giant; op2 keeps Raging Goblin', H.bf('op').includes('Hill Giant') && !H.bf('me').includes('Hill Giant') && H.bf('op2').includes('Raging Goblin'), [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('Expropriate (AI): no gaps', H.skips().length === 0, H.skips());
+});
+row('Expropriate: the caster\'s own money vote: a permanent you own already yours stays; op\'s money vote: one of op\'s', () => {
+  const H = voteTable({ me: ['Expropriate', 'Grizzly Bears'], op: ['Hill Giant'], op2: ['Raging Goblin'] }, { me: 'money', op: 'money', op2: 'time' });
+  H.put('me:Grizzly Bears'); H.put('op:Hill Giant'); H.put('op2:Raging Goblin');
+  H.cast('me:Expropriate', { keepTurn: true });
+  check('Expropriate (own vote): Grizzly Bears still yours; Hill Giant taken; op2 keeps Raging Goblin; 1 extra turn', H.bf('me').includes('Grizzly Bears') && H.bf('me').includes('Hill Giant') && H.bf('op2').includes('Raging Goblin') && H.G('me').you.extraTurns === 1, [H.bf('me'), H.bf('op'), H.bf('op2'), H.G('me').you.extraTurns]);
+  check('Expropriate (own vote): no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

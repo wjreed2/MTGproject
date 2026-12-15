@@ -70,6 +70,11 @@ function readWords0(s0, at, def) {
   // T344: "For each player who chose fame, gain control of a creature that player controls until end of turn" (Seize the
   // Spotlight): inside a choice round's branch (read/vote.js chose_each) "that player" is the player the loop is at (g.thatOpp)
   const chose = /^for each (?:player|opponent) who chose [a-z' -]+, (?=gain control of an? (?:creature|permanent) that player controls\b)/.test(s); s = s.replace(/^for each (?:player|opponent) who chose [a-z' -]+, (?=gain control of an? )/, '');
+  // T344 (Expropriate): "For each money vote, choose a permanent owned by the voter and gain control of it": the vote's voter
+  // (read/vote.js vote_each, ctx.voter), the permanent chosen as it resolves by this ability's controller; for good
+  { const V = /^for each [a-z][a-z' -]* vote, choose an? (?:creature|permanent) owned by the voter and gain control of it$/.test(s) && at ? require('./vote').of(at) : null;
+    const vm = V && !V.unread && !V.round && /^for each ([a-z][a-z' -]*?) vote, choose an? (creature|permanent) owned by the voter and gain control of it$/.exec(s);
+    if (vm && V.opts && V.opts.includes(vm[1])) return { form: 'pick_voter', noun: vm[2], dur: 'perm', untap: false, haste: false }; }
   // (a spell's whole text: the data may file its sentences as separate abilities)
   const spell = def && def.types && (def.types.has('instant') || def.types.has('sorcery'));
   const ab = ' ' + lc(at) + ' ' + (spell ? lc(def.text) : '') + ' ';

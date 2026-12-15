@@ -3869,6 +3869,19 @@ const OPS = {
         const n = take(g, o); if (n) { ctx.last = (ctx.last || []).filter(x => x && x.zone === 'battlefield' && (x.home || g) === g).concat([n]); T.settle(); }
         return !!n;
       }
+      case 'pick_voter': {
+        // T344 (Expropriate): a permanent the voter (ctx.voter: OPS.branch vote_each) owns, wherever it is on the battlefield, chosen
+        // as it resolves by this ability's controller (not a target); one already yours stays as it is
+        if (ctx.announcing) return false;
+        const vo = ctx.voter; if (!vo) return skip(g, ctx, 'gain control of a permanent owned by the voter: no voter');
+        const games = T ? T.games : [g], cs = [];
+        for (const X of games) if (X && !X.eliminated) for (const o of X.bf) if (o.zone === 'battlefield' && !o.phasedOut && X.ownerSeat(o) === vo && (rd.noun !== 'creature' || X.isCreature(o))) cs.push(o);
+        if (!cs.length) { g.note(`    ${vo.name} owns no ${rd.noun} on the battlefield`); return false; }
+        const o = (g.pilot.chooseCreatures ? g.pilot.chooseCreatures(g, cs, 1, 'gain_control', ctx) || [] : []).find(x => cs.includes(x)) || cs.filter(x => (x.home || g) !== g).sort((a, b) => ((b.def.cmc || 0) - (a.def.cmc || 0)))[0] || cs[0];
+        if ((o.home || g) === g && g.bf.includes(o)) { g.note(`    ${o.def.name}: already yours`); ctx.last = [o]; return true; }
+        const n = take(g, o); if (n) { ctx.last = [n]; T && T.settle(); }
+        return !!n;
+      }
       case 'random': {
         // one of every creature on the battlefield, chosen at random (yours too); not a target
         if (ctx.announcing) return false;
@@ -6727,7 +6740,7 @@ const OPS = {
   branch(g, e, ctx) {
     // T344: "For each player who chose fame, …" (Seize the Spotlight; read/vote.js parse): once per player who chose it in this
     // ability's choice round (ctx.votes, effects.js voteAt), in the order they chose, "that player" bound to them (g.thatOpp)
-    if (e.rd && e.rd.form === 'chose_each') {
+    if (e.rd && (e.rd.form === 'chose_each' || e.rd.form === 'vote_each')) {   // (vote_each: "For each time vote" (Expropriate), once per vote, ctx.voter)
       if (ctx.announcing) return false;
       const V = ctx.votes; if (!V || !V.byVoter) return skip(g, ctx, 'no choices were made: ' + (e.condition && e.condition.text));
       const who = V.byVoter.filter(x => x.vote === e.rd.opt).map(x => x.voter).filter(h => h && !h.eliminated);
@@ -6735,7 +6748,7 @@ const OPS = {
       // (run() binds g.thatOpp afresh per effect from thatOppOf: the chooser rides in a child ctx as modeChooser, as the modal
       // "each player chooses" loop above does)
       try { for (const h of who) { const p = h === g ? null : g.opps.find(x => x.game === h) || null;
-        const c2 = Object.assign(Object.create(ctx), { modeChooser: p, tpLast: p ? { opp: p } : { self: true } });
+        const c2 = Object.assign(Object.create(ctx), { modeChooser: p, tpLast: p ? { opp: p } : { self: true }, voter: h });
         g.thatOpp = p; c2.parentText = e.text || ctx.parentText; did = run(g, e.sub || [], c2) || did; } } finally { g.thatOpp = tw; }
       return did;
     }
@@ -6904,6 +6917,7 @@ const OPS = {
       return run(g, e.sub, ctx);
     }
     // the data gave the sub no words: it is the repeat's sentence ("put a +1/+1 counter on each …"), read by its own reader
+    if (rd.form === 'vote_wrap') return run(g, e.sub || [], ctx);   // T344 (read/repeat_for_each.js: Expropriate)
     if (rd.form === 'once') {
       const list = e._once || Object.defineProperty(e, '_once', { value: (e.sub || []).map(x => { const c = Object.assign({}, x, { text: x.text || e.text }, x.target && x.target.object ? { target: Object.assign({}, x.target, { object: Object.assign({}, x.target.object, { all: true }) }) } : {}); COV.alias(c, x); return c; }), enumerable: false })._once;
       return run(g, list, ctx);
