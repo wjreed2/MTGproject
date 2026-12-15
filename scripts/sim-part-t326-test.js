@@ -2934,5 +2934,33 @@ row('no Projektor: Fathom Seer turned face up draws two', () => {
   check('two cards drawn', g.you.hand.length - h0 === 2, g.you.hand.length - h0);
 });
 
+console.log('Nissa, Worldsoul Speaker: you may pay eight {E} rather than pay the mana cost for permanent spells you cast');
+row('8 energy, no mana: Craw Wurm cast for 8 energy (energy 0); Lightning Bolt not offered', () => {
+  const H = mk({ me: ['Nissa, Worldsoul Speaker', 'Craw Wurm', 'Lightning Bolt', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Nissa, Worldsoul Speaker'); for (const l of g.bf) if (l.def.isLand) l.tapped = true;
+  g.you.pcounters = Object.assign(g.you.pcounters || {}, { energy: 8 }); H.settle();
+  const cw = g.you.library.find(o => o.def.name === 'Craw Wurm'), lb = g.you.library.find(o => o.def.name === 'Lightning Bolt'); g.move(cw, 'hand'); g.move(lb, 'hand'); g.dirty();
+  check('Lightning Bolt (not a permanent) has no energy cost', g.grantedAlts(lb).length === 0);
+  const info = g.castable(cw, 'granted');
+  check('Craw Wurm castable by energy', !!info);
+  if (info) { g.cast(cw, info); H.settle(); }
+  check('Craw Wurm on the battlefield, energy 0', cw.zone === 'battlefield' && g.you.pcounters.energy === 0, [cw.zone, g.you.pcounters.energy]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('7 energy: no energy cost offered', () => {
+  const H = mk({ me: ['Nissa, Worldsoul Speaker', 'Craw Wurm', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Nissa, Worldsoul Speaker'); g.you.pcounters = Object.assign(g.you.pcounters || {}, { energy: 7 }); H.settle();
+  const cw = g.you.library.find(o => o.def.name === 'Craw Wurm'); g.move(cw, 'hand'); g.dirty();
+  check('none', g.grantedAlts(cw).length === 0);
+});
+row('AI with 8 energy and no mana casts Craw Wurm in its main phase (pilot handCast)', () => {
+  const H = mk({ me: ['Nissa, Worldsoul Speaker', 'Craw Wurm', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Nissa, Worldsoul Speaker'); for (const l of g.bf) if (l.def.isLand) l.tapped = true;
+  g.you.pcounters = Object.assign(g.you.pcounters || {}, { energy: 8 }); H.settle();
+  const cw = g.you.library.find(o => o.def.name === 'Craw Wurm'); g.move(cw, 'hand'); g.dirty();
+  const pick = require(process.cwd() + '/engine2/sim/pilot.js').handCast;
+  const i = pick(g, cw); check('handCast picks the energy cost', i && i.mode === 'granted', i && i.mode);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

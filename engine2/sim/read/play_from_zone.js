@@ -184,6 +184,7 @@ function classify(e, rd, w, at, def, a) {
     w = sent[0].replace(/,? and you may spend mana as though[^.]*$/, '').trim(); rd.words = w; rd.anyMana = true;
   }
   if (e.rdBy) { rd.form = 'by'; rd.by = e.rdBy; return; }       // another reader's effect does this clause (read/draw.js, read/exile.js)
+  if (require('./cost').energyAlt(at)) { rd.form = 'by'; rd.by = 'granted_cost'; return; }   // T326 (Nissa, Worldsoul Speaker): an alternative cost of energy, Game#grantedAlts
   // T301: "When this creature dies, put each permanent card exiled with it onto the battlefield under the control of that card's
   // owner." (Trove Warden): every linked card of that kind, each under its owner's control (rd.each, rd.ownerCtl)
   { const m = /^(?:then )?(?:return|put) (?:each|all) (permanent|creature|artifact|enchantment|land) cards? exiled with (?:it|this (?:artifact|creature|enchantment|permanent)|~) (?:on)?to the battlefield under (?:the control of that card'?s owner|its owner'?s control|their owners'? control)$/.exec(w);

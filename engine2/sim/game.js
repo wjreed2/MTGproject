@@ -736,6 +736,7 @@ class Game {
         if (e.op === 'cost_reduction' && RC.read(e, rec.a, d).by === 'monolith') continue;   // T105: its "once each turn" is Game#monolithKey's
         if (e.op === 'cost_reduction' && RC.read(e, rec.a, d).scope === 'affinity' && RKW.kw(d, 'affinity')) continue;   // T100: the keyword's own record (read/keyword.js affinity, Game#castable)
         if (R.classifyStatic(rec, e)) continue;
+        if (e.op === 'play_from_zone' && RC.energyAlt(rec.a.text)) continue;   // T326 (Nissa, Worldsoul Speaker): Game#grantedAlts plays it
         // T326 (Tovolar's Huntmaster): the day / night reminder filed as a static transform_flip is Table#dayNightStep's (702.145)
         if (e.op === 'transform_flip' && (RKW.kw(d, 'daybound') || RKW.kw(d, 'nightbound')) && /^if a player casts (?:no spells|at least two spells) during their own turn, it becomes (?:night|day) next turn\.?$/i.test(String(e.text || '').trim())) continue;
         // T344 (Opposition Agent): its three lines are one rule effects.js search_library plays (read/gain_control.js searchAgent)
@@ -3981,6 +3982,10 @@ class Game {
     const out = [];
     for (const o of this.bf) for (const r of o.def.statics || []) {
       for (const e of (r.a && r.a.effects) || []) {
+        // T326: "You may pay eight {E} rather than pay the mana cost for permanent spells you cast" (Nissa, Worldsoul Speaker)
+        if (e && e.op === 'play_from_zone') { const ea = RC.energyAlt(r.a && r.a.text); if (!ea || !this.active(o, r) || (ea.perm && !d.isPermanent) || ((this.you.pcounters || {}).energy || 0) < ea.energy) continue;
+          const cost = Object.assign(parseCost(''), { energy: ea.energy, raw: ea.energy + ' energy' }); if (obj.zone === 'command') { const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts; cost.generic += 2 * n; }
+          out.push({ src: o, cost, once: false }); continue; }
         if (!e || e.op !== 'cost_reduction') continue;
         const rk = RC.read(e, r.a, o.def);
         if (!rk || rk.by !== 'granted' || !this.active(o, r)) continue;
@@ -6876,6 +6881,7 @@ class Game {
       this.note(`    ${obj.def.name} from ${h.name}'s graveyard`); obj = p; foreignGy = true;
     }
     const castFrom = foreignGy ? 'graveyard' : obj.zone;   // hand, graveyard, library, exile, command — "whenever you cast a spell from your graveyard" cares
+    if (info.mode === 'granted' && info.grant && info.grant.cost.energy) { const pc = this.you.pcounters = this.you.pcounters || {}; pc.energy = Math.max(0, (pc.energy || 0) - info.grant.cost.energy); }   // T326 (Nissa, Worldsoul Speaker)
     if (info.mode === 'granted' && info.grant) { if (info.grant.once) info.grant.src.grantKey = this.turnKey; this.note(`    ${info.grant.src.def.name}: ${obj.def.name} cast for ${info.grant.cost.life ? info.grant.cost.life + ' life' : info.grant.cost.raw || 'its other cost'} rather than its mana cost`); }
     const realName = obj.def.name;
     if (info.mode === 'facedown') this.putFaceDown(obj, info.morph);

@@ -71,7 +71,8 @@ function handCast(g, o) {
   // the mana cost can't be paid, or when it is the cheaper (mana) / the life leaves a margin
   const gr = o && o.zone === 'hand' && g.grantedAlts && g.grantedAlts(o).length ? g.castable(o, 'granted') : null;
   if (gr) { const life = gr.cost.life || 0, safe = !life || g.you.life - life > 10;
-    if (safe && (!paid || (life ? (o.def.mv || 0) >= 3 : gr.cost.generic + gr.cost.pips.length < paid.cost.generic + paid.cost.pips.length))) return gr; }
+    if (gr.cost.energy) { if (!paid || (o.def.mv || 0) >= 4) return gr; }   // T326 (Nissa, Worldsoul Speaker): energy for the dear ones, or when the mana can't pay
+    else if (safe && (!paid || (life ? (o.def.mv || 0) >= 3 : gr.cost.generic + gr.cost.pips.length < paid.cost.generic + paid.cost.pips.length))) return gr; }
   return paid || pitchCast(g, o);
 }
 /**
