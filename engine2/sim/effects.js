@@ -7343,6 +7343,16 @@ const OPS = {
     }
     // Trench Behemoth: "Landfall — target creature an opponent controls attacks during its controller's next combat phase if able."
     // Chosen as the trigger goes on the stack; from then on it must attack in the first combat phase its controller begins (Game#forceGoaded).
+    // T326 Gideon Jura +2: during the target opponent's next turn, their creatures attack this planeswalker if able (Game#walkerReqNow)
+    if (rd.form === 'attack_walker_next' && g.table) {
+      const tp = chosenPlayer(g, e, ctx);
+      if (ctx.announcing) return !!(tp && tp.opp);
+      const h = tp && tp.opp && !tp.opp.dead ? tp.opp.game : null;
+      if (!h || h === g || !ctx.src) return false;
+      h.walkerReq = (h.walkerReq || []).filter(x => x.walker.zone === 'battlefield').concat({ walker: ctx.src, ctl: g, seq: (h.turnSeq || 0) + 1 });
+      g.note(`    during ${h.name}'s next turn, ${h.name}'s creatures attack ${ctx.src.def.name} if able`);
+      return true;
+    }
     if (rd.form === 'attack_next_combat' && g.table) {
       const f = (e.target && e.target.object) || {};
       const [o] = chosen(g, e, ctx, () => {

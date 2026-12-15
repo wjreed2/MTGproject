@@ -907,6 +907,11 @@ function read(e, a, def, where) {
     else if (/^permanents your opponents control can'?t be turned face up during your turn$/.test(w)) { rd.form = 'faceup_ban'; rd.faceUp = { opps: true, yourTurn: true }; }
     else rd.unread = 'face-up ban: ' + w;
   }
+  // T326 (508.1d): "During target opponent's next turn, creatures that player controls attack <this planeswalker> if able" (Gideon
+  // Jura +2): every creature of theirs that can attack it does, in each combat of their next turn (Game#walkerReqNow, forceGoaded)
+  { const nm = lc(String((def && def.name) || '').split(' // ')[0]);
+    const wm = /^during target opponent'?s next turn, creatures that player controls attack (.+?) if able\.?$/i.exec(lc(e.text || '').trim());
+    if (!rd.form && rd.k === 'must_attack' && wm && (wm[1] === nm || wm[1] === 'this planeswalker') && def && def.isPlaneswalker && e.target && e.target.who === 'target_opponent') { rd.form = 'attack_walker_next'; delete rd.unread; } }
   const r = !rd.form && (onResolution(e, at, ot) || onceOf(e, a, at, String(e.text || at), def));
   if (r) { Object.assign(rd, r); if (where === 'static' && (rd.st || readByPrinted(e, a, def))) delete rd.unread; }   // a static is read by its class, not by a resolution form
   // T288 (detector): "each creature attacks each combat if able and attacks a player other than you if able" (Maximum Carnage)

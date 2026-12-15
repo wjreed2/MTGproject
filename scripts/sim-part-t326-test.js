@@ -1824,5 +1824,24 @@ for (const ai of [true, false]) row(`bestowed on Hill Giant (a 4/4): it attacks 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Gideon Jura +2: during target opponent's next turn, creatures that player controls attack Gideon Jura if able");
+for (const ai of [true, false]) row(`+2 on op: op's Hill Giant and Ornithopter attack Gideon (8 - 3 = 5), not me; op's turn after that, no requirement; op2 untouched, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Gideon Jura'], op: ['Hill Giant', 'Ornithopter'], op2: ['Craw Wurm'] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); const gd = H.put('me:Gideon Jura'); H.put('op:Hill Giant'); H.put('op:Ornithopter'); H.put('op2:Craw Wurm'); H.settle();
+  for (const h of [o, o2]) for (const x of h.bf) x.sick = false;
+  if (!ai) H.ans.targets = 'op';
+  H.activate('me:Gideon Jura', 0, { loyalty: true, aim: 'op' });
+  check('+2: 8 loyalty', gd.counters.loyalty === 8, gd.counters.loyalty);
+  H.turn('op2', {});
+  check("op2's creatures not forced", !o2.bf.some(x => x.attackedKey === o2.turnKey), H.log(/attack/i, 4));
+  H.turn('op', {});
+  check('both attacked Gideon', gd.counters.loyalty === 5, [gd.counters.loyalty, H.log(/Gideon|attack/i, 8)]);
+  check('me took no damage', g.you.life === 40, g.you.life);
+  for (const x of o.bf) x.tapped = false;
+  H.turn('op', {});
+  check("op's next turn: none forced", gd.counters.loyalty === 5 && !o.bf.some(x => x.attackedKey === o.turnKey), [gd.counters.loyalty, H.log(/attack/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
