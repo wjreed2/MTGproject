@@ -576,5 +576,21 @@ for (const ai of [true, false]) row(`at 2 life, a Lightning Bolt leaves me at 1;
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Peri Brown: the first historic spell you cast each turn has convoke");
+for (const ai of [true, false]) row(`Sol Ring convoked by a creature; Grizzly Bears (not historic) and a second historic spell are not, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Peri Brown', 'Gray Ogre', 'Hill Giant', 'Sol Ring', 'Bonesplitter', 'Grizzly Bears'], op: [], op2: [] }, { ai, cards });
+  const pb = H.put('me:Peri Brown'); const og = H.put('me:Gray Ogre'), hg = H.put('me:Hill Giant'); const g = H.G('me'); g.phase = 'main2';
+  const inHand = n => { const o = H.find('me:' + n); if (o.zone !== 'hand') g.move(o, 'hand'); return o; };
+  const sr = inHand('Sol Ring'), bs = inHand('Bonesplitter'), gb = inHand('Grizzly Bears');
+  check('Grizzly Bears (not historic): no convoke', !g.castable(gb, 'hand'));
+  const info = g.castable(sr, 'hand');
+  check('Sol Ring castable with no mana (convoke)', !!info);
+  if (info) { g.cast(sr, info); H.settle(); }
+  check('Sol Ring resolved, a creature tapped for it', sr.zone === 'battlefield' && [pb, og, hg].filter(o => o.tapped).length === 1, [sr.zone, pb.tapped, og.tapped, hg.tapped, H.log(/Sol Ring|convoke/i, 4)]);
+  sr.tapped = true; g.dirty();
+  check('Bonesplitter (the second historic spell): no convoke', !g.castable(bs, 'hand'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

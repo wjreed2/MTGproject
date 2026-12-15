@@ -4467,6 +4467,7 @@ class Game {
     if (sp.colors && !sp.colors.some(c => (d.colors || []).includes(c))) return false;   // T133: "each red or green … spell" (Wort)
     if (sp.legendary && !(d.supertypes && d.supertypes.has('legendary'))) return false;
     if (sp.nonLegendary && d.supertypes && d.supertypes.has('legendary')) return false;
+    if (sp.historic && !(d.types.has('artifact') || (d.supertypes && d.supertypes.has('legendary')) || (d.subLc || []).includes('saga'))) return false;   // T326: historic (700.6, Peri Brown)
     // T133: "the first instant or sorcery spell you cast each turn": no other spell of that kind cast before it this turn
     if (sp.firstKind) { const base = Object.assign({}, sp, { firstKind: false }); if ((this.you.castLog || []).some(c => c.obj !== obj && c.def && this.spellFits({ def: c.def, zone: c.from }, base, c.from))) return false; }
     if (sp.mvMin != null && !((d.mv || 0) >= sp.mvMin)) return false;
