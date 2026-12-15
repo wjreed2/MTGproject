@@ -745,7 +745,6 @@ class Game {
         // T344 (Opposition Agent): its three lines are one rule effects.js search_library plays (read/gain_control.js searchAgent)
         if (['gain_control', 'exile', 'play_from_zone', 'cost_reduction'].includes(e.op) && require('./read/gain_control').searchAgent(d) && e.rd && (e.rd.by === 'search_agent' || e.rd.by === 'play_from_zone' || e.rd.scope === 'by')) continue;
         if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'gy_mirror') continue;   // T326: Game#gyMirror (Cairn Wanderer)
-        if (e.op === 'gain_control' && e.rd && e.rd.form === 'aura' && !e.rd.unread && d.rdSteal) continue;   // T326: Game#controlEnds (def.rdSteal: Mind Control, Fealty to the Realm)
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
         if (e.op === 'prevent_damage') { const pr = PD.read(e, rec.a, d); if (pr.unread) this.skip(d.name, 'damage prevention not read: ' + String(pr.unread).slice(0, 80)); continue; }   // prevent.js applies the fields
