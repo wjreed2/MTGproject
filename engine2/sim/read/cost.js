@@ -318,6 +318,9 @@ function freeCondRead(a) {
 }
 function readAlt(a, def) {
   const t = trim(a.text || ''), lt = lc(t), name = a.name;
+  // T326: a keyword's alternative cost with no cost and no words whose keyword the card's text never names (Decree of Savagery:
+  // the data's "cleave" on a card with none): nothing to cast it by; no mode offers it (live/legal.js ALT_LISTED, Game#castable)
+  if (name && /^[a-z]+$/.test(name) && !a.cost && !t && def && def.text && !new RegExp('\\b' + name + '\\b', 'i').test(def.text)) return { kind: 'not_on_card' };
   // T214: "Rather than pay {2} for each previous time you've cast this spell from the command zone this game, pay 2 life that many
   // times." (Liesa, Shroud of Dusk): the commander tax paid in life (903.8; Game#spellCost via taxLife)
   { const tl = /^rather than pay \{2\} for each previous time you'?ve cast this spell from the command zone this game, pay (\d+) life that many times\.?$/i.exec(t.replace(/’/g, "'"));

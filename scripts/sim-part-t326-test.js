@@ -925,5 +925,24 @@ for (const [n, ok] of [[2, true], [1, false]]) row(`op had ${n} creature${n > 1 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Decree of Savagery: four +1/+1 counters on each creature you control; cycling {4}{G}{G}; when you cycle it, you may put four +1/+1 counters on target creature (the data's stray \"cleave\" alternative is not on the card)");
+for (const ai of [true, false]) row(`cast: 4 counters on each of mine, none on op's; cycled: 4 on Gray Ogre and a card drawn, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Decree of Savagery x2', 'Gray Ogre', 'Hill Giant'], op: ['Centaur Courser'], op2: [] }, { ai, cards });
+  const g = H.G('me'), og = H.put('me:Gray Ogre'), hg = H.put('me:Hill Giant'), cc = H.put('op:Centaur Courser');
+  const [d1, d2] = g.you.library.concat(g.you.hand).filter(o => o.def.name === 'Decree of Savagery'); for (const d of [d1, d2]) if (d.zone !== 'hand') g.move(d, 'hand');
+  H.cast('me:Decree of Savagery', { keepTurn: true, pool: ['G', 'G', 'G', 'C', 'C', 'C', 'C', 'C', 'C'] });
+  const c = o => ((o.counters || {})['+1/+1'] || 0);
+  check("4 on Gray Ogre and Hill Giant; none on op's Centaur Courser", c(og) === 4 && c(hg) === 4 && c(cc) === 0, [c(og), c(hg), c(cc)]);
+  const cyc = [d1, d2].find(o => o.zone === 'hand'), rec = cyc && cyc.def.handAbilities.find(r => r.cycInst);
+  for (const m of ['G', 'G', 'C', 'C', 'C', 'C']) g.you.pool.push(m);
+  const info = rec && g.handActivatable(cyc, rec);
+  check('cycling activatable', !!info);
+  if (!ai) { H.ans.may = true; H.ans.targets = 'Gray Ogre'; }
+  const h0 = g.you.hand.length;
+  if (info) { g.activateFromHand(cyc, rec, info); H.settle(); }
+  check('cycled: drew a card; 4 more counters on one of my creatures (Gray Ogre for the person)', g.you.hand.length === h0 && cyc.zone === 'graveyard' && c(og) + c(hg) === 12 && (ai || c(og) === 8) && c(cc) === 0, [h0, g.you.hand.length, cyc.zone, c(og), c(hg), c(cc), H.log(/Decree|cycle|counter/i, 8), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
