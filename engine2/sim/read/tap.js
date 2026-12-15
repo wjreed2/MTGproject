@@ -125,6 +125,9 @@ function classify(e, rd, w0, at, a, def) {
       if (a && a.kind === 'activated' && !/\btarget\b/.test(pre.slice(pre.indexOf(':') + 1)) && /^(?:it)$/.test(m[1])) return set('self');
       return set(/\btarget\b/.test(at.split(m[0].slice(0, 8))[0] || '') ? 'aimed' : 'event', { plural: /them|those/.test(m[1]) });
     } }
+  // T326: "Tap each creature dealt damage this way." (Aurelia's Fury): the creatures the damage before it in the same ability
+  // really hit (effects.js ctx.dealtTo), as restriction.js's dealtWay; not a filter
+  if (f.all && /^dealt damage this way$/.test(lc(f.text).trim()) && (f.types || []).join() === 'creature' && a && Array.isArray(a.effects) && a.effects.slice(0, Math.max(0, a.effects.indexOf(e))).some(p => p && p.op === 'damage')) return set('dealt_way');
   { const q = /\b(?:defending player|that player|enchanted|equipped|attacking|blocking) /.test(lc(f.text)) && !/\bwith|without|that\b/.test(lc(f.text)) ? null : qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
   // every permanent of a kind
   if (f.all || /^(?:you may )?tap all\b|^(?:you may )?tap each\b/.test(w)) {

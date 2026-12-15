@@ -5036,5 +5036,26 @@ row("op's own Detention Sphere can't be its target (not named Detention Sphere);
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Aurelia\'s Fury: "deals X damage divided as you choose among any number of targets. Tap each creature dealt damage this way. Players dealt damage this way can\'t cast noncreature spells this turn."');
+row('person, X=2 at op\'s Serra Angel: it is tapped; op (not dealt damage) may still cast Divination', () => {
+  const H = mk({ me: ["Aurelia's Fury"], op: ['Serra Angel', 'Divination'], op2: [] }, { ai: false, cards });
+  const sa = H.put('op:Serra Angel'); H.settle(); H.ans.damage_targets = ['Serra Angel'];
+  H.cast("me:Aurelia's Fury", { x: 2 }); H.settle(); const T = H.G('me').table;
+  check('Serra Angel tapped, 2 damage', sa.zone === 'battlefield' && sa.tapped && sa.damage === 2, [sa.zone, sa.tapped, sa.damage]);
+  check('op not banned', !T.cantCastWhy(H.G('op'), H.find('op:Divination', ['library', 'hand'])));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('AI, X=3 with no creatures: op is dealt damage; op can\'t cast Divination this turn but can cast Gray Ogre; op2 and I can cast Divination; gone next turn', () => {
+  const H = mk({ me: ["Aurelia's Fury", 'Divination'], op: ['Divination', 'Gray Ogre'], op2: ['Divination'] }, { ai: true, cards });
+  H.settle(); const T = H.G('me').table, o = H.G('op');
+  H.cast("me:Aurelia's Fury", { x: 3 }); H.settle();
+  const why = (h, s) => T.cantCastWhy(h, H.find(s, ['library', 'hand']));
+  check('op took the damage', H.log(/op can't cast noncreature spells this turn/, 5).length === 1, H.log(/damage|can't cast/i, 5));
+  check('op: Divination banned, Gray Ogre not', !!why(o, 'op:Divination') && !why(o, 'op:Gray Ogre'), [why(o, 'op:Divination'), why(o, 'op:Gray Ogre')]);
+  check('op2 and me free', !why(H.G('op2'), 'op2:Divination') && !why(H.G('me'), 'me:Divination'));
+  H.turn('op', {}); check('next turn: op free', !why(o, 'op:Divination'), why(o, 'op:Divination'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -814,7 +814,14 @@ function onceOf(e, a, at, t, def) {
     // T215: "You can cast only one more spell this turn" (Irencrag Feat): a cap on the caster's casts for the rest of the turn
     case 'max_one_spell': { const m = /^you can cast only (one|two|three) more spells? this turn\.?$/.exec(lc(t || '').trim()); return m && (!e.target || !e.target.who || e.target.who === 'you') ? { form: 'cast_cap', more: NUM[m[1]] } : null; }
     case 'cant_be_countered': return { form: 'uncounterable', thatSpell: /\b(it|that spell|the spell)\b/i.test(t) };
-    case 'cant_cast': return { form: 'cast_ban' };
+    case 'cant_cast': {
+      // T326: "Players dealt damage this way can't cast noncreature spells this turn." (Aurelia's Fury): the players this ability's
+      // damage hit (effects.js ctx.dealtTo), noncreature spells only; the data files both in the object's words
+      const ot = lc(e.target && e.target.object && e.target.object.text || '').trim();
+      const dw = /^(non[a-z]+) spells; players dealt damage this way$/.exec(ot);
+      if (dw && /\bplayers dealt damage this way can'?t cast (non[a-z]+) spells this turn\b/.test(lc(at))) return { form: 'cast_ban', dealtWay: true, types: [dw[1]] };
+      return { form: 'cast_ban' };
+    }
     case 'mana_persists': return { form: 'mana_persists', colors: ((at.match(/\{[WUBRG]\}/g) || []).map(x => x[1])) };
     case 'spend_only': return { form: 'spend_only' };
     case 'loses_abilities': { const l = loseKws(t, LOSE_RE); return l ? { form: 'lose_kw', loseKw: l } : { form: 'lose_kw', unread: t }; }

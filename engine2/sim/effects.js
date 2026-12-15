@@ -8577,7 +8577,15 @@ function restrictOnce(g, e, ctx, rd) {
     case 'cast_ban': {
       if (ctx.announcing || !g.table) return false;
       const T = g.table, f = (e.target && e.target.object) || {}, who = e.target && e.target.who;
-      const types = (f.types || []).map(t => String(t).toLowerCase()).filter(t => t !== 'spell' && t !== 'card');
+      const types = rd.types || (f.types || []).map(t => String(t).toLowerCase()).filter(t => t !== 'spell' && t !== 'card');
+      // T326 (Aurelia's Fury): only the players this ability's damage was dealt to (ctx.dealtTo); none hit, no ban
+      if (rd.dealtWay) {
+        const seats = [...new Set((ctx.dealtTo || []).map(x => (x && x.you ? x : x && x.game)).filter(x => x && x.you))];
+        if (!seats.length) return false;
+        (T.castBans || (T.castBans = [])).push({ types, by: g, round: T.round, seats: new Set(seats.map(x => x.seat)), turn: T.turnId(), src: cardName(ctx) });
+        g.note(`    ${seats.map(x => x.name).join(', ')} can't cast ${types.join(' or ')} spells this turn`);
+        return true;
+      }
       const ban = { types, by: g, round: T.round, opps: who !== 'each_player' && who !== 'you', only: who === 'you' ? g : who === 'target_opponent' || who === 'target_player' ? (playerPickOf(g, e, ctx) || null) : null, src: cardName(ctx) };
       if (e.duration === 'until_your_next_turn') { ban.round = T.round - 1; ban.ends = 'start'; }   // ends as your next turn begins (T80: Table#_beginTurn, whatever the seat order)
       else if (!e.duration || e.duration === 'eot') ban.turn = T.turnId();
@@ -9148,6 +9156,7 @@ function tapPicks(g, e, ctx, rd, verb) {
       const o = ctx.evt && ctx.evt.obj; return onBf(o) && (ctx.evt.objEntry == null || (o.bfEntries || 0) === ctx.evt.objEntry) ? [o] : []; }
     case 'aimed': if (ctx.announcing) return null; return ((ctx.aimed && ctx.aimed.length) ? ctx.aimed : g.aimedBy(ctx)).filter(o => onBf(o) && legalTarget(g, o, ctx));   // (K8b: a spell's earlier target, Code of Constraint: ctx.picked when nothing set ctx.aimed)
     case 'made': if (ctx.announcing) return null; return (ctx.last || []).filter(onBf);
+    case 'dealt_way': if (ctx.announcing) return null; return [...new Set((ctx.dealtTo || []).filter(o => o && o.def && onBf(o) && (o.home || g).isCreature(o)))];   // T326 (Aurelia's Fury)
     case 'those': {
       if (ctx.announcing) return null;
       if (rd.of === 'removed_attackers') return (ctx.removedAttackers || []).filter(onBf);
