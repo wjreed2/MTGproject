@@ -7472,6 +7472,12 @@ const OPS = {
     const rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
     // "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): read/prevent_damage.js readUnprev, prevent.js
     // Call for Aid (read/restriction.js): "You can't attack that player this turn" / "You can't sacrifice those creatures this turn"
+    if (rd.form === 'block_tax_turn') {   // T326 (War Cadence, read/restriction.js): {X} to block with each creature, the rest of this turn
+      if (ctx.announcing) return false;
+      const T = g.table, n = Math.max(0, ctx.x || 0); if (!T || !n) return !!T;
+      T.blockTaxTurn = (T.blockTaxTurn || []).filter(t => t.turn === T.turnId()).concat({ n, src: ctx.src, turn: T.turnId() });
+      g.note(`    this turn, creatures can't block unless their controller pays {${n}} for each blocking creature`); return true;
+    }
     if (rd.form === 'no_attack_that') {
       if (ctx.announcing) return false;
       const p = g.thatOpp, h = p && (p.game || p); if (!h) return false;

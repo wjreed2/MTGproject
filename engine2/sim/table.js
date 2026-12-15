@@ -702,6 +702,8 @@ class Table {
   blockTaxOf(dg) {
     let n = 0; const srcs = [];
     for (const s of this.games) { if (s === dg || s.eliminated) continue; for (const o of s.bf) { if (o.neutered || o.faceDown || !o.attacking) continue; for (const l of locksOf(o.def)) if (l.kind === 'block_tax' && l.attacking) { n += l.n; srcs.push(o); } } }
+    // T326 (War Cadence): "This turn, creatures can't block unless their controller pays {X} for each blocking creature", every player's
+    for (const t of this.blockTaxTurn || []) if (t.turn === this.turnId()) { n += t.n; if (t.src) srcs.push(t.src); }
     return { n, srcs };
   }
   blockTax(dg) { return this.blockTaxOf(dg).n; }

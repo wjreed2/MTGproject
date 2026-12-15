@@ -3661,5 +3661,21 @@ row('Vulpine and Phyrexian Obliterator (5/5) attack: 3 + 5 = 8, Wurmcoil Engine 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("War Cadence: {X}{R}: This turn, creatures can't block unless their controller pays {X} for each blocking creature they control");
+for (const act of [true, false]) row(act ? 'activated for X=2 in main 1: op (no mana) can\'t pay, Gray Ogre doesn\'t block, op takes 3; gone next turn' : 'not activated: Gray Ogre blocks Hill Giant', () => {
+  const H = mk({ me: ['War Cadence', 'Hill Giant', 'Forest'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:War Cadence'); const hg = H.put('me:Hill Giant'); hg.sick = false; const go = H.put('op:Gray Ogre');
+  for (const o of op.bf.filter(o => o.def.isLand)) op.move(o, 'library');
+  const L = g.you.library, f = L.find(o => o.def.name === 'Forest') || g.you.hand.find(o => o.def.name === 'Forest'); if (f.zone !== 'library') g.move(f, 'library'); L.splice(L.indexOf(f), 1); L.unshift(f);
+  const life0 = op.you.life; let tax = null;
+  H.turn('me', { main1: () => { if (act) { const r = H.activate('me:War Cadence', 0, { pool: ['R', 'C', 'C'], x: 2, keepTurn: true }); tax = [r, H.t.blockTax(op), H.t.blockTax(g)]; } }, attack: [['me:Hill Giant', 'op']], main2: () => {} }, { op: { blocks: { 'op:Gray Ogre': 'me:Hill Giant' } } });
+  if (act) {
+    check('activated; {2} to block for every player this turn', tax && tax[0] === true && tax[1] === 2 && tax[2] === 2, tax);
+    check('Gray Ogre did not block: op took 3', op.you.life - life0 === -3 && go.zone === 'battlefield', [op.you.life - life0, go.zone]);
+    H.turn('op', {}); check('next turn: no tax', H.t.blockTax(g) === 0 && H.t.blockTax(op) === 0);
+    check('no gaps', H.skips().length === 0, H.skips());
+  } else check('blocked: no damage to op, Gray Ogre died', op.you.life === life0 && go.zone === 'graveyard', [op.you.life - life0, go.zone]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

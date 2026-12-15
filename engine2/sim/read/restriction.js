@@ -947,6 +947,11 @@ function read(e, a, def, where) {
   // "Gain control of all creatures target opponent controls until end of turn. … You can't attack that player this turn. You can't
   // sacrifice those creatures this turn." (Call for Aid): a ban on attacking that player (Game#defenderFor / cantAttackWhy,
   // g.attackBanTurn) and on sacrificing the creatures taken (Game#sacProtected, o.sacSafe)
+  // T326: "{X}{R}: This turn, creatures can't block unless their controller pays {X} for each blocking creature they control" (War
+  // Cadence): a cost to block for the rest of the turn (509.1d), every player's creatures, X as activated (Table#blockTaxOf turnTax)
+  if (where !== 'static' && /(?:^|: )this turn, creatures can'?t block unless their controller pays \{x\} for each blocking creature they control\.?$/.test(lc(at).trim())) {
+    delete rd.unread; rd.form = 'block_tax_turn'; rd.kws = null; rd.st = null; rd.condRead = true;
+  }
   if (!rd.form && /\bgain control of all creatures target opponent controls until end of turn\b/i.test(at)) {
     const w = lc(e.text).trim().replace(/\.$/, '');
     if (w === "you can't attack that player this turn") { delete rd.unread; rd.form = 'no_attack_that'; }
