@@ -426,6 +426,20 @@ function read(e, a, def, where, ptext, prev, effs) {
       if (words.length > 1 && have.every(w => words.includes(w)) && words.some(w => !have.includes(w))) rd.token = Object.assign({}, tok, { types: head + ' — ' + words.map(cap).join(' ') });
     }
   }
+  // T132: the printed keywords of "<...> creature token with flying[, haste, and ...]" the data's token text lost (Triskelavus:
+  // "a 1/1 colorless Triskelavite artifact creature token with flying. It has "Sacrifice this token: ..."" was filed with only the
+  // quoted ability): the token has them (111.4)
+  if (!rd.unread && tok && (tok.pt || /creature/i.test(String(tok.types || ''))) && !rd.copy) {
+    const TK = require('../cards').TOKEN_KEYWORDS || [];
+    const sen = String(t || own || '').split(/(?<=\.)\s+/).find(x => /\btokens? with\b/.test(x)) || '';
+    const m = /\bcreature tokens? with ([a-z ,]+?)(?=\.|$|,? and ["“]|,? and (?:it|they) |"|“)/.exec(sen);
+    if (m) {
+      const items = m[1].split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.trim()).filter(Boolean);
+      const cur = lc((rd.token || tok).abilities_text || '');
+      const miss = items.every(x => TK.includes(x)) ? items.filter(x => !new RegExp('\\b' + x + '\\b').test(cur)) : [];
+      if (miss.length) { const base = rd.token || tok; rd.token = Object.assign({}, base, { abilities_text: miss.map(x => x[0].toUpperCase() + x.slice(1)).join(', ') + (base.abilities_text ? '. ' + base.abilities_text : '') }); }
+    }
+  }
   return rd;
 }
 

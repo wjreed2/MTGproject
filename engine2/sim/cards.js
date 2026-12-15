@@ -1615,6 +1615,16 @@ function tokenAbilities(text) {
     return { kind: 'static', applies_to: at, layer: { layer: 7, sublayer: 'c' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'while_condition' }] };
   });
   take(/^(indestructible|hexproof|shroud)\.(?=\s)/i, () => null);   // T199: the Equipment token's own keyword (def.keywords)
+  // T132: "Creatures you control attack each combat if able." (Goblin Spymaster's and Pursued Whale's tokens): a static on every
+  // creature its controller controls, as a card's own (Goblin Rabblemaster); read/restriction.js kwsFor gives must_attack
+  take(/creatures you control attack each combat if able\.?/i, m => { const obj = { types: ['creature'], controller: 'you', all: true };
+    return { kind: 'static', applies_to: obj, effects: [{ op: 'restriction', restriction_kind: 'must_attack', target: { who: 'you', object: obj }, duration: 'while_condition', text: 'Creatures you control attack each combat if able.' }], text: 'Creatures you control attack each combat if able.' }; });
+  // T132: "At the beginning of your upkeep, this token deals N damage to you." (Relic Robber's Goblin Construct): its controller's upkeep
+  take(/at the beginning of your upkeep, this (?:token|creature) deals (\d+) damage to you\.?/i, m => ({ kind: 'triggered', trigger: { event: 'upkeep', controller_scope: 'you' }, effects: [{ op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'you' }, text: 'this token deals ' + m[1] + ' damage to you' }] }));
+  // T132: "When this token dies, put a loyalty counter on each <Planeswalker type> you control." (Garruk, Cursed Huntsman's Wolves)
+  take(/[Ww]hen this (?:token|creature) dies, put a loyalty counter on each ([A-Z][a-z]+) you control\.?/, m => { const obj = { types: ['planeswalker'], sub: [m[1]], controller: 'you', all: true };
+    return { kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'put_counter', counter_kind: 'loyalty', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: obj }, text: 'put a loyalty counter on each ' + m[1] + ' you control' }] }; });
+  take(new RegExp('^(?:' + TOKEN_KEYWORDS.join('|') + ')\\.(?=\\s|$)', 'i'), () => null);   // T132: a keyword sentence first ("Indestructible. Equipped creature ..."): def.keywords has it
   take(/(?:enchanted|equipped) creature gets ([+-]\d+)\/([+-]\d+)(?:\.|;)/i, m => ({ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'permanent' }] }));
   // T220: "This token gets +2/+2 as long as an artifact entered the battlefield under your control this turn." (The Prydwen's
   // Knights): the static a card's "This creature gets +N/+N as long as <state>" is (read/pump.js reads the state from its words)
@@ -1677,6 +1687,25 @@ function kwRest(text, def) {
   t = t.replace(/^(?:[\s.,;]|and\b)+/i, '').replace(/(?:[\s,;]|\band)+$/i, '').replace(/([.;,])(?:\s*[.;,])+/g, '$1').trim();
   return /^[\s.,;"“”]*$/.test(t) ? '' : t;
 }
+const SUBTYPES_LC = new Set(require('./subtypes.json'));
+const TOKEN_SELF_RULE = "(can'?t block or be blocked by [^.\"”]+|attacks each combat if able|can'?t be blocked by more than [^.\"”]+|can'?t be blocked except by [^.\"”]+)";
+function tokenSelfRules(text, name) {
+  if (!text) return null;
+  const R = require('./read/restriction'), esc = x => String(x || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const subj = '(?:this token' + (name ? '|' + esc(name) : '') + ')';
+  const re = new RegExp('["“]?\\b' + subj + ' ' + TOKEN_SELF_RULE + '\\.?["”]?', 'gi');
+  const rules = []; let rest = String(text);
+  rest = rest.replace(re, (all, body) => {
+    const sent = 'This creature ' + body.trim() + '.';
+    const kinds = /^can'?t block or be blocked by/i.test(body) ? ['cant_block', 'cant_be_blocked'] : ['other'];
+    const rs = kinds.map(kind => ({ kind, text: sent }));
+    if (rs.some(r => { const rd = R.cardRead(Object.assign({}, r), { name: name || 'Token' }); return !rd || rd.unread; })) return all;
+    rules.push(...rs); return ' ';
+  });
+  if (!rules.length) return null;
+  rest = rest.replace(/\s+/g, ' ').replace(/(?:[\s,;]|\band\b)+$/i, '').replace(/^[\s,;.]+/, '').trim();
+  return { rules, rest };
+}
 // T181: a token's own name in its text means the token itself (201.5: "When Smaug dies, …" on There and Back Again's Dragon)
 function selfName(text, name) {
   const n = String(name || '').trim();
@@ -1723,14 +1752,21 @@ function tokenDef(spec) {
   // T247: devour N (702.82a) as one of a creature token's keyword items ("Flying, devour 2.", Dragon Broodmother's Dragons): Game#_entered
   // runs it from the keyword (read/keyword.js devour reads the item)
   { const dv = /(?:^|[,;]\s*|\band\s+)devour (\d+)\.?\s*(?=[,;]|$)/i.exec(String(spec.abilities_text || '').replace(/\([^)]*\)/g, '').trim()); if (dv && m) def.keywords.set('devour', dv[1]); }
+  // T132: attack / block rules on the token itself ("This token can't block or be blocked by non-Spirit creatures.", "The Void
+  // attacks each combat if able.", "The Tiger God can't be blocked by more than one creature."): card rules on def.restrictions,
+  // read by read/restriction.js cardRead like a card's own (Game#cardAttackWhy, Table#canBlock); a sentence it cannot read
+  // stays in the token's words (unbuilt: the play skip and the lock's words:create_token).
+  { const rs = tokenSelfRules(spec.abilities_text, spec.name); if (rs) { def.restrictions.push(...rs.rules); spec = Object.assign({}, spec, { abilities_text: rs.rest }); } }
   let tokAbs = spec.abilities_text ? tokenAbilities(spec.abilities_text) : [];
   // One triggered or activated ability in the granted-ability grammar ("Whenever you cast a noncreature spell,
   // this token deals 1 damage to each opponent."): compiled from its text.
   if (!tokAbs && spec.abilities_text && !/\n/.test(spec.abilities_text.trim())) {
     const kwFree = selfName(String(spec.abilities_text).replace(/\([^)]*\)/g, '').trim(), spec.name);
     const cg = require('./rules').compileGranted(kwFree);
-    if (cg && cg.trigger) tokAbs = [{ kind: 'triggered', trigger: Object.assign({}, cg.trigger, cg.holder ? {} : { subject: { or_self: true } }), effects: cg.effects, text: kwFree }];
-    else if (cg && cg.cost) tokAbs = [{ kind: 'activated', cost: cg.cost, effects: cg.effects, text: kwFree }];
+    // (the ability's own words: the quoted part when keywords come before it, "Flying, trample, and "Whenever ...""; T132)
+    const abText = (/["“]([^"”]+)["”]/.exec(kwFree) || [])[1] || kwFree;
+    if (cg && cg.trigger) tokAbs = [{ kind: 'triggered', trigger: Object.assign({}, cg.trigger, cg.holder ? {} : { subject: { or_self: true } }), effects: cg.effects, text: abText }];
+    else if (cg && cg.cost) tokAbs = [{ kind: 'activated', cost: cg.cost, effects: cg.effects, text: abText }];
   }
   // T88: keywords with other words: the words without the keyword items are built the same way, or are the token's
   // unbuilt text (Game#audit skips it as the token is made; the card lock's tokenTextGaps)
@@ -1784,4 +1820,4 @@ function tokenDef(spec) {
   return def;
 }
 
-module.exports = { awakenClause, everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };
+module.exports = { TOKEN_KEYWORDS, awakenClause, everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };

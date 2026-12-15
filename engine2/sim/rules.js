@@ -67,12 +67,13 @@ function compileEffect(c) {
     return { op: 'reanimate', zone_from: 'graveyard', zone_to: 'battlefield', target: { who: 'you', object: Object.assign(TY.includes(w) ? { types: [w] } : { sub: [w.charAt(0).toUpperCase() + w.slice(1)] }, { zone: 'graveyard', controller: 'you' }), n_targets: 1 }, text: c.charAt(0).toUpperCase() + c.slice(1) + '.' };
   }
   if ((m = /^(?:it|this creature) deals (\d+) damage to you$/.exec(c))) return { op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'you' }, text: c + '.' };   // T304 (Relic Robber's Goblin: the card data's shape, Juzám Djinn)
+  if ((m = /^target creature gets -(\d+)\/-(\d+) until end of turn$/.exec(c))) return { op: 'pump', pump: { p: -m[1], t: -m[2] }, duration: 'eot', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, text: c };   // T132
   if ((m = /^(?:it|this creature) deals (\d+) damage to each opponent$/.exec(c))) return { op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' }, text: c };
   if ((m = /^you gain (\d+) life$/.exec(c))) return { op: 'gain_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'you' }, text: c };
   if (/^untap (?:it|this creature|this permanent)$/.test(c)) return { op: 'untap', target: SELF, text: c };
   if (/^proliferate$/.test(c)) return { op: 'proliferate', text: c };
   if ((m = /^(scry|surveil) (\d+)$/.exec(c))) return { op: m[1], n: { kind: 'fixed', value: +m[2] }, text: c };
-  if ((m = /^destroy target (permanent|creature|artifact|enchantment|nonland permanent)$/.exec(c)))
+  if ((m = /^destroy target (permanent|creature|artifact|enchantment|land|nonland permanent)$/.exec(c)))   // (T132: land, Galactus)
     return { op: 'destroy', target: { who: 'any', object: { types: [m[1] === 'nonland permanent' ? 'permanent' : m[1]], nonland: m[1] === 'nonland permanent' || undefined }, n_targets: 1 }, text: c };
   return null;
 }
@@ -90,7 +91,7 @@ function grantedText(t) {
 }
 /** Compile a granted ability: { trigger, effects, check?, holder? } | { cost, effects } | null. */
 function compileGranted(raw) {
-  let t = grantedText(raw).replace(/\bthis token\b/g, 'this creature');
+  let t = grantedText(raw).replace(/\bthis token\b/g, 'this creature').replace(/^[a-z][a-z' -]* — (?=when|whenever|at )/, '');   // (T132: an ability word, "Landfall — ")
   let once = false;
   t = t.replace(/\s*this ability triggers only once each turn\.?$/, () => { once = true; return ''; }).trim();
   let m = /^when(?:ever)? (?:this creature|this permanent|it) (attacks alone|attacks|dies|deals combat damage to a player(?: or planeswalker)?|deals damage to (?:a player|an opponent)|enters|becomes tapped)\b,? (.+)$/.exec(t);
@@ -142,14 +143,6 @@ function compileGranted(raw) {
     if (m[1] === 'gain life') return { holder: true, trigger: { event: 'lifegain', controller_scope: 'you', once_each_turn: once }, effects };
     const check = (g, ctx) => { const sp = ctx.evt && ctx.evt.obj, me = ctx.src; return !!(sp && me && sp !== me && (sp.def.subLc || []).some(x => (me.def.subLc || []).includes(x))); };
     return { holder: true, trigger: { event: 'cast_spell', controller_scope: 'you', once_each_turn: once }, effects, check };
-  }
-  // T142: "Whenever a land you control enters, ..." (landfall; read/trigger_landfall.js reads the text) and "Whenever you draw a
-  // card, ..." (read/trigger_draw.js): events about the player, so the holder triggers.
-  m = /^whenever (a land you control enters|you draw a card),? (.+)$/.exec(t);
-  if (m) {
-    const effects = compileEffects(m[2]);
-    if (!effects) return null;
-    return { holder: true, trigger: { event: /^a land/.test(m[1]) ? 'landfall' : 'draw', controller_scope: 'you', once_each_turn: once }, effects };
   }
   // T304: a cost that sacrifices the token itself ("{1}, Sacrifice this token: …", "Sacrifice this token: …"; 602.1a)
   m = /^((?:\{[^}]+\}, )*)sacrifice this creature: (.+)$/.exec(t);

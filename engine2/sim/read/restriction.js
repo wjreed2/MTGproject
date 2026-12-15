@@ -1109,8 +1109,10 @@ function printed(def) {
     // attCard and Table#cardBlockWhy; these words-only flags are for cards without such an entry ("can't block unless …"
     // was read as never blocking: Goblin Goon, Felhide Brawler).
     // (K5: reminder text is not the card's rule: unleash's "(… It can't block as long as it has a +1/+1 counter on it.)" is Table#canBlock's)
-    cantBlockSelf: !hasK('cant_block') && /can'?t block\b/i.test(text.replace(/\([^)]*\)/g, '').replace(SELF_STATE_TAX_G, '')) && !/can'?t block (creatures|more)/i.test(text),
-    unblockableSelf: !hasK('cant_be_blocked') && !def.levelUp && /can'?t be blocked\.?(\n|$)/i.test(text),          // a leveler's is a level-gated keyword (k7e.js)
+    // (T132: words in quotation marks are an ability the card GIVES, a token's or a creature's: Baboon Spirit, Relic Robber and
+    // Pursued Whale make tokens "can't block" and could not block themselves)
+    cantBlockSelf: !hasK('cant_block') && /can'?t block\b/i.test(unquoted(text).replace(/\([^)]*\)/g, '').replace(SELF_STATE_TAX_G, '')) && !/can'?t block (creatures|more)/i.test(unquoted(text)),
+    unblockableSelf: !hasK('cant_be_blocked') && !def.levelUp && /can'?t be blocked\.?(\n|$)/i.test(unquoted(text)),          // a leveler's is a level-gated keyword (k7e.js)
     blockedPowerLe: pw && !hasK('cant_be_blocked') ? +pw[1] : null,
     // T49: "Enchanted creature can block only creatures with flying." (Stratus Walk, Air Bladder): the host (Table#canBlock)
     blockOnlyFliersEnch: /(?:^|\n)enchanted creature can block only creatures with flying\.?(?:\n|$)/i.test(face) || undefined,
@@ -1212,10 +1214,11 @@ function printed(def) {
 // r.rd = { key, k, unread?, … } per entry. The lock (scripts/playtest-card-lock.js partsOf) gives a card whose entry is unread
 // the part words:restriction:<kind>. Kinds not read here yet are unread as a whole ('kind not read').
 const esc = s => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const unquoted = t => String(t || '').replace(/"[^"\n]*"|“[^”\n]*”/g, ' ');
 function selfWords(text, def) {
   let t = lc(text).trim();
   const full = lc(String((def && def.name) || '').split(' // ')[0]), short = full.split(',')[0];
-  if (full) t = t.replace(new RegExp('(?<!non-)\\b' + esc(full) + '\\b', 'g'), '~');   // (T194: "non-Spirit" on a token named Spirit is the subtype, never ~)
+  if (full) t = t.replace(new RegExp('(?<!non-?)\\b' + esc(full) + '\\b', 'g'), '~');   // (T132: "non-Spirit" on a token named Spirit is the type)
   if (short && short !== full) t = t.replace(new RegExp('^' + esc(short) + '\\b'), '~');
   return t;
 }
@@ -1394,6 +1397,7 @@ function lockCard(r, def) {
 // read/branch.js, decided by filter.condition for the card's controller) | defCtl: { n, type, untapped, snow } (defending
 // player controls …) | more: 'creature' | 'land' (you control more of them than the attacking player) | enchanted | equipped
 // | powerLe: N (its own power) }.
+const SUBS_ALL = new Set(require('../subtypes.json'));
 const QUAL_WORD = [
   [/^creatures with power (\w+) or (greater|less)$/, m => ({ power: [m[2] === 'greater' ? '>=' : '<=', numW(m[1])] })],
   [/^creatures with toughness (\w+) or greater$/, m => ({ toughness: ['>=', numW(m[1])] })],
