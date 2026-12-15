@@ -4986,5 +4986,33 @@ row('my Gray Ogre at op: op loses 2, the Ogre takes 2 (not the spell, not op)', 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('"…you may pay {1}. When you do, attach …" filed as one effect with the payment in its words (cards.js payWhenBranch): the reflexive trigger');
+for (const [ai, yes, land, want] of [[true, null, 1, 'Weapons Vendor'], [true, null, 0, null], [false, true, 1, 'Gray Ogre'], [false, false, 1, null]]) {
+  row(`Weapons Vendor, ${ai ? 'AI' : 'person'}${ai ? '' : yes ? ' pays, picks Gray Ogre' : ' declines'}, ${land} land: Bonesplitter on ${want || 'nothing'}`, () => {
+    const H = mk({ me: ['Weapons Vendor', 'Bonesplitter', 'Gray Ogre', 'Mountain'], op: [], op2: [] }, { ai, cards });
+    const g = H.G('me'); H.put('me:Weapons Vendor'); const b = H.put('me:Bonesplitter'); H.put('me:Gray Ogre'); if (land) H.put('me:Mountain'); H.settle();
+    if (!ai) { H.ans.may_pay = yes; H.ans.targets = 'Gray Ogre'; }
+    H.turn('me', {});
+    check('Bonesplitter on ' + (want || 'nothing'), (b.attachedTo ? b.attachedTo.def.name : null) === want, [b.attachedTo && b.attachedTo.def.name, H.log(/pay|attach/i, 4)]);
+    check(want ? 'the land paid {1}' : 'no land tapped', g.bf.filter(o => o.def.isLand && o.tapped).length === (want ? 1 : 0), H.bf('me'));
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+row('Weapons Vendor with no Equipment: no payment asked', () => {
+  const H = mk({ me: ['Weapons Vendor', 'Mountain'], op: [], op2: [] }, { ai: false, cards });
+  H.put('me:Weapons Vendor'); H.put('me:Mountain'); H.settle(); H.ans.may_pay = true; H.turn('me', {});
+  check('not asked', !H.asked.some(q => /pay \{1\}/.test(q)), H.asked);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const [atk, land, want] of [[['Elvish Warrior'], 1, 'Elvish Warrior'], [['Elvish Warrior'], 0, null], [['Elvish Warrior', 'Gray Ogre'], 1, null], [['Gray Ogre'], 1, null]]) {
+  row(`Ancestral Katana: ${atk.join(' and ')} attack${atk.length > 1 ? '' : 's'}, ${land} land: the Katana on ${want || 'nothing'}`, () => {
+    const H = mk({ me: ['Ancestral Katana', 'Elvish Warrior', 'Gray Ogre', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+    const k = H.put('me:Ancestral Katana'); for (const n of ['Elvish Warrior', 'Gray Ogre']) H.put('me:' + n).sick = false; if (land) H.put('me:Mountain'); H.settle();
+    H.turn('me', { attack: atk.map(n => ['me:' + n, 'op']) });
+    check('Katana on ' + (want || 'nothing'), (k.attachedTo ? k.attachedTo.def.name : null) === want, [k.attachedTo && k.attachedTo.def.name, H.log(/Katana|pay|attach/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

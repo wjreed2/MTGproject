@@ -640,6 +640,19 @@ function mayHaveYouDrawBranch(def) {
     });
   }
 }
+// T326: "…you may pay {1}. When you do, attach target Equipment you control to target creature you control." (Weapons Vendor)
+// filed as the one effect with the payment in its own words: the reflexive trigger (603.12) other cards' data files as a
+// branch whose condition is the payment (read/branch.js reflexPay; effects.js plays it): made that branch
+function payWhenBranch(def) {
+  for (const a of def.abilities || []) {
+    if (!a || !Array.isArray(a.effects)) continue;
+    a.effects = a.effects.map(e => {
+      const m = e && e.op && e.op !== 'branch' && !e.condition && /^you may pay ((?:\{[^}]+\})+)\. when you do, (.+)$/i.exec(String(e.text || '').trim());
+      if (!m || /\{x\}/i.test(m[1])) return e;
+      return { op: 'branch', condition: { text: 'you may pay ' + m[1] + '. When you do' }, sub: [Object.assign({}, e, { text: m[2].charAt(0).toUpperCase() + m[2].slice(1) })], text: e.text };
+    });
+  }
+}
 // T194: "Attacking tokens you control have flying." (Starry-Eyed Skyrider) filed with the whole subject as the grant's condition
 // ("attacking tokens you control", which filter.condition cannot answer): the condition is the object's state "Attacking", as
 // Elderfang Venom's data has it (Game#_chars asks it of each object; the subject's other words are the static's filter)
@@ -656,6 +669,7 @@ function castOptions(def, entry) {
   attackingSubjectCond(def);
   enterChoiceBranch(def);
   mayHaveYouDrawBranch(def);
+  payWhenBranch(def);
   // T187: "As an additional cost to cast this spell, you may sacrifice one or more creatures. When you do, copy this spell for each
   // creature sacrificed this way." (Plumb the Forbidden): the copies are the cost line's own (read/cost.js sac_any copyEach,
   // Game#cast), so the reflexive branch the data files among the spell's effects is dropped, never run as it resolves
