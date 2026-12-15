@@ -640,7 +640,12 @@ function read(e, a, def) {
   // Equip [cost] granted to Equipment (Astor "Equipment you control have equip {1}"): rd.n = the cost, kept in kwParam;
   // Game#grantedAbilities builds the ability. Making other things Equipment first (Blood / Clue tokens, The Irencrag) is not read.
   if (rd.kw === 'equip') {
-    if (/\bequipment in addition to\b|\bbecome an? (?:legendary )?equipment\b/i.test(at)) { rd.unread = 'equip granted to what becomes Equipment: not read'; return (e.rd = rd); }
+    // T326: "Blood tokens you control are Equipment in addition to their other types and have … equip {2}" (Arterial Alchemy): a
+    // static whose change_type adds the subtype to the same group (layers.js: def.isEquipment), so Game#grantedAbilities sees it
+    const becomes = /\bequipment in addition to\b|\bbecome an? (?:legendary )?equipment\b/i.test(at);
+    const addsEq = becomes && a && a.kind === 'static' && /^[a-z ,-]+ you control are equipment in addition to their other types and have "[^"]+" and equip \{\d+\}\.?$/i.test(at.trim())
+      && (a.effects || []).some(x => x && x.op === 'change_type');
+    if (becomes && !addsEq) { rd.unread = 'equip granted to what becomes Equipment: not read'; return (e.rd = rd); }
     const c = /^((?:\{[^}]+\})+)$/.exec(String(param || '').replace(/\s+/g, '')) || /\bequip\s*((?:\{[^}]+\})+)/i.exec(at);
     if (!c) { rd.unread = 'equip cost not read: ' + (param || at); return (e.rd = rd); }
     rd.n = c[1].toUpperCase();

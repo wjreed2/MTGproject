@@ -3825,5 +3825,40 @@ for (const on of [true, false]) row(on ? "with Toxicrene out, an opponent's Isla
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Arterial Alchemy: create a Blood token for each opponent; Blood tokens you control are Equipment and have "Equipped creature gets +2/+0" and equip {2}');
+row('two Blood tokens; one equips Gray Ogre for {2}: 4/2; the Blood still draws', () => {
+  const H = mk({ me: ['Arterial Alchemy', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.put('me:Gray Ogre');
+  H.cast('me:Arterial Alchemy');
+  const bl = g.bf.filter(o => o.def.name === 'Blood');
+  check('two Blood tokens, each an Equipment', bl.length === 2 && bl.every(o => o.def.isEquipment), bl.map(o => o.def.isEquipment));
+  const rec = bl[0] && g.grantedAbilities(bl[0]).find(r => r.a && r.a.effects && r.a.effects.some(x => x.op === 'attach'));
+  check('the Blood has equip', !!rec);
+  H.aim(g, og); H.t.active = g; g.you.pool.push('C', 'C');
+  const info = rec && g.activatable(bl[0], rec);
+  check('equip {2} activatable', !!info);
+  if (info) { g.activate(bl[0], rec, info); g.you.pool.length = 0; H.settle(); }
+  H.aim(g, null);
+  check('attached to Gray Ogre, which is 4/2', bl[0].attachedTo === og && g.chars(og).power === 4, [bl[0].attachedTo && bl[0].attachedTo.def.name, g.chars(og).power]);
+  check('the Blood keeps its own ability', (bl[0].def.activated || []).some(r => /draw a card/i.test((r.a && r.a.text) || '')), (bl[0].def.activated || []).map(r => r.a && r.a.text));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Dan Lewis: noncreature, non-Equipment artifacts you control are Equipment and have "Equipped creature gets +1/+0" and equip {1}');
+row('Mind Stone becomes an Equipment, equips Gray Ogre for {1}: 3/2; Ornithopter (a creature) does not; Mind Stone still taps for mana', () => {
+  const H = mk({ me: ['Dan Lewis', 'Gray Ogre', 'Mind Stone', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Dan Lewis'); const og = H.put('me:Gray Ogre'), ms = H.put('me:Mind Stone'), orn = H.put('me:Ornithopter');
+  check('Mind Stone is an Equipment, Ornithopter is not', ms.def.isEquipment && !orn.def.isEquipment, [ms.def.isEquipment, orn.def.isEquipment]);
+  const rec = g.grantedAbilities(ms).find(r => r.a && r.a.effects && r.a.effects.some(x => x.op === 'attach'));
+  check('Mind Stone has equip; Ornithopter has none', !!rec && !g.grantedAbilities(orn).some(r => r.a && r.a.effects && r.a.effects.some(x => x.op === 'attach')));
+  H.aim(g, og); H.t.active = g; g.you.pool.push('C');
+  const info = rec && g.activatable(ms, rec);
+  check('equip {1} activatable', !!info);
+  if (info) { g.activate(ms, rec, info); g.you.pool.length = 0; H.settle(); }
+  H.aim(g, null);
+  check('Mind Stone on Gray Ogre, which is 3/2', ms.attachedTo === og && g.chars(og).power === 3, [ms.attachedTo && ms.attachedTo.def.name, g.chars(og).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

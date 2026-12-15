@@ -388,7 +388,9 @@ class Game {
           // you own have "Creature tokens you control get +2/+2."', Rune of Might's 'it has "Equipped creature gets +1/+1
           // and has trample."') works from each permanent that has it (GA rd.st.outward).
           const st = GA.of(e, a, src.def).st;
-          const holders = st.outward ? (st.attached ? (src.attachedTo && this.bf.includes(src.attachedTo) && F.matches(this, Object.assign({}, filter, { text: null }), src.attachedTo, src) ? [src.attachedTo] : []) : this.bf.filter(o => F.matches(this, filter, o, src))) : null;
+          // 613.6: what this ability's own type change made a member stays one (Dan Lewis's "non-Equipment artifacts" made Equipment)
+          const lockedBy = o => !!(o.shape && (o.shape.effs || []).some(c => c.src === src && c.ent && c.ent.rec && rec && c.ent.rec.idx === rec.idx));
+          const holders = st.outward ? (st.attached ? (src.attachedTo && this.bf.includes(src.attachedTo) && F.matches(this, Object.assign({}, filter, { text: null }), src.attachedTo, src) ? [src.attachedTo] : []) : this.bf.filter(o => F.matches(this, filter, o, src) || lockedBy(o))) : null;
           for (const x of e.sub || []) {
             const xs = R.restrictionKeywords(x, a) ? R.restrictionKeywords(x, a).map(kw => ({ op: 'grant_keyword', keyword: kw, condition: x.condition })) : [x];
             for (const y of xs) {
@@ -1029,8 +1031,11 @@ class Game {
   /** Abilities other permanents grant to this one ("Creatures you control have '{T}: …'"). */
   grantedAbilities(obj) {
     const out = [];
+    // 613.6: an ability's effects apply to the set its first layer fixed: what one of its type changes made a member stays one
+    // ('Noncreature, non-Equipment artifacts you control are Equipment … and have … equip {1}': Dan Lewis's artifacts keep the equip)
+    const locked = k => !!(obj.shape && (obj.shape.effs || []).some(c => c.src === k.src && c.ent && c.ent.rec && 'g' + k.src.id + ':' + c.ent.rec.idx === k.idx));
     for (const k of this.grants('grantActivated')) {
-      if (k.attached ? k.src.attachedTo !== obj : !F.matches(k.g || this, k.filter, obj, k.src)) continue;
+      if (k.attached ? k.src.attachedTo !== obj : !(F.matches(k.g || this, k.filter, obj, k.src) || locked(k))) continue;
       if (this.lostSince(obj, k.src.ts)) continue;                            // given before it lost all abilities (blank.js)
       out.push({ a: k.a || { cost: k.cost, effects: k.effects, text: k.text }, idx: k.idx, granted: true, granter: k.src });   // granter: the permanent that gives it (a cost that sacrifices or unattaches it)   // k.a: the granted ability as read (read/grant_ability.js); its cost and timing are read/activated.js's
     }
