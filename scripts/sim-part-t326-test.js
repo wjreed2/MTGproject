@@ -2909,5 +2909,30 @@ row('not attacking: the Bat gives no lure (the creature has no lure_one_by keywo
   check('no lure keyword at rest', ![...g.chars(og).keywords].some(k => String(k).startsWith('lure_one_by:')), [...g.chars(og).keywords]);
 });
 
+console.log('Krang, the All-Powerful: a player drawing a card that causes a trigger of a permanent you control: it triggers an additional time');
+row('you draw two: the second-card trigger happens twice (2 counters); an opponent draws two: 2 more', () => {
+  const H = mk({ me: ['Krang, the All-Powerful', 'Forest'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); const k = H.put('me:Krang, the All-Powerful'); H.settle();
+  g.you.drawnThisTurn = 0; g.draw(2); H.settle();
+  check('two counters after you draw your second card', H.ctr('me:Krang, the All-Powerful') === 2, [H.ctr('me:Krang, the All-Powerful'), H.log(/Krang/, 4)]);
+  og.you.drawnThisTurn = 0; og.draw(2); H.settle();
+  check('four counters after an opponent draws their second', H.ctr('me:Krang, the All-Powerful') === 4, [H.ctr('me:Krang, the All-Powerful'), H.log(/Krang/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Panoptic Projektor: turning a face-down permanent face up that causes a trigger of a permanent you control: it triggers an additional time');
+row('Fathom Seer turned face up: "when turned face up, draw two" happens twice (four cards)', () => {
+  const H = mk({ me: ['Panoptic Projektor', 'Fathom Seer', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Panoptic Projektor'); const fs = H.put('me:Fathom Seer'); g.putFaceDown(fs, 'morph'); H.settle();
+  const h0 = g.you.hand.length; g.turnFaceUp(fs, 'morph'); H.settle();
+  check('four cards drawn', g.you.hand.length - h0 === 4, [g.you.hand.length - h0, H.log(/Fathom|draw/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no Projektor: Fathom Seer turned face up draws two', () => {
+  const H = mk({ me: ['Fathom Seer', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const fs = H.put('me:Fathom Seer'); g.putFaceDown(fs, 'morph'); H.settle();
+  const h0 = g.you.hand.length; g.turnFaceUp(fs, 'morph'); H.settle();
+  check('two cards drawn', g.you.hand.length - h0 === 2, g.you.hand.length - h0);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

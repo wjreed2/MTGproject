@@ -1121,15 +1121,15 @@
   },
   {
    "card": "Krang, the All-Powerful",
-   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "variation": "T326: read, filed as event_trigger_extra (played in scripts/sim-part-t326-test.js)",
    "steps": [
     {
      "expect": {
-      "words:extra_trigger": "wpart:Krang, the All-Powerful:extra_trigger:has"
+      "no words": "wpart:Krang, the All-Powerful:extra_trigger:not",
+      "event_trigger_extra": "xt:Krang, the All-Powerful:event_trigger_extra"
      }
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "The Valeyard",
@@ -1157,15 +1157,15 @@
   },
   {
    "card": "Panoptic Projektor",
-   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "variation": "T326: read, filed as event_trigger_extra (played in scripts/sim-part-t326-test.js)",
    "steps": [
     {
      "expect": {
-      "words:extra_trigger": "wpart:Panoptic Projektor:extra_trigger:has"
+      "no words": "wpart:Panoptic Projektor:extra_trigger:not",
+      "event_trigger_extra": "xt:Panoptic Projektor:event_trigger_extra"
      }
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Bifur, Melodic Rider",

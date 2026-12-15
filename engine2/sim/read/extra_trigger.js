@@ -6,6 +6,7 @@
 //                                                    Hama Pashar's room abilities (read/venture.js def.rdRoomTwice, dungeons.js)
 //   { kind: 'attack_trigger_extra', whose }         "a creature [you control] attacking causes …" (Isshin 'any', Wulfgar 'you')
 //   { kind: 'cdmg_trigger_extra', whose }           "a creature you control dealing combat damage to a player causes …" (Felix)
+//   { kind: 'event_trigger_extra', event }          T326: a player drawing (Krang), turning a face-down permanent face up (Panoptic)
 //   { kind: 'spell_trigger_extra', types }          Veyran (read/trigger_cast_spell.js extraOf)
 //   { kind: 'src_trigger_extra', attached, f, another, whose }
 //                                                    "If a triggered ability of <a permanent> triggers" (Harmonic Prodigy, Delney,
@@ -63,6 +64,11 @@ function readWords(a, e, def) {
   // trigger, …" (Felix Five-Boots): Game#emit doubles your permanents' deal_combat_damage triggers (and poisonous) for a hit player
   m = CDMG_RE.exec(t);
   if (m) return { st: { kind: 'cdmg_trigger_extra', whose: m[1] ? 'you' : 'any' } };
+  // T326: "If a player drawing a card causes a triggered ability of a permanent you control to trigger, …" (Krang, the
+  // All-Powerful): Game#emit doubles your permanents' draw triggers; "If turning a face-down permanent face up causes …"
+  // (Panoptic Projektor): their turned_face_up triggers
+  if (/^if a player drawing a card causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/.test(t)) return { st: { kind: 'event_trigger_extra', event: 'draw' } };
+  if (/^if turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/.test(t)) return { st: { kind: 'event_trigger_extra', event: 'turned_face_up' } };
   { const x = require('./trigger_cast_spell').extraOf(t); if (x && /^if you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/.test(t)) return { st: x }; }
   // T103: "As long as Cloud is equipped, if a triggered ability of …": the condition is read by read/branch.js (its printed
   // words, case kept for the name check); Game#rules checks k.condition. A condition it cannot read stays unread.
