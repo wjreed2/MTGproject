@@ -5444,5 +5444,14 @@ for (const disc of [false, true]) row('Hollow One after cycling Lonely Sandbar' 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const atk of [true, false]) row('Search Party Captain in main 2 ' + (atk ? 'after attacking with Hill Giant and Gray Ogre (the Ogre since destroyed): costs {1}{W}' : 'with no attack: not castable from {W}{C}'), () => {
+  const H = mk({ me: ['Search Party Captain', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const a = H.put('me:Hill Giant'), b = H.put('me:Gray Ogre'); for (const x of [a, b]) x.sick = false; H.settle(); const g = H.G('me');
+  H.turn('me', Object.assign({ main2: () => { if (atk) { g.destroy(b); H.settle(); } H.cast('me:Search Party Captain', { pool: ['W', 'C'] }); } }, atk ? { attack: [['me:Hill Giant', 'op'], ['me:Gray Ogre', 'op']] } : {}));
+  if (atk) check('Gray Ogre gone', b.zone === 'graveyard', b.zone);
+  check(atk ? 'Captain cast' : 'Captain not cast', g.bf.some(o => o.def.name === 'Search Party Captain') === atk, g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

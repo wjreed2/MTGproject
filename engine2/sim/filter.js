@@ -1409,6 +1409,7 @@ function turnTally(g, r, ctx) {
     if (r.tally === 'drawn') return h.you.drawnThisTurn || 0;
     if (r.tally === 'gained') return h.lifeGainTurn || 0;   // T107
     if (r.tally === 'discarded') return h.turnLog('discarded').length;   // P35e
+    if (r.tally === 'attackedWith') return h.turnLog('attackedWith').length;   // T326 (Search Party Captain)
     if (r.tally === 'spells') { const n = r.kind === 'creature' ? (h.you.creatureSpellsThisTurn || 0) : r.kind === 'instant and sorcery' ? (h.you.instSorcSpellsThisTurn || 0) : r.kind === 'noncreature' ? (h.you.spellsThisTurn || 0) - (h.you.creatureSpellsThisTurn || 0) : (h.you.spellsThisTurn || 0); return n; }
     if (r.tally === 'died' && !r.sub) return h.diedThisTurn || 0;
     if (r.tally === 'sac') return h.turnLog('sac').filter(x => nounOk(r.noun, x)).length;   // T110
@@ -1490,6 +1491,9 @@ function quantity0(g, n, ctx, dflt) {
     // T133: "+1/+0 for each experience counter you have" (Minthara) filed as a count whose only words are the player's counters
     // (F.matches had no reading: a gap and 0): the player's own counters, as the "for each" wording above reads them
     { const pc = Object.keys(of).length === 1 && /^(experience|energy) counters? you have$/.exec(String(of.text || '').trim()); if (pc) return ((g.you.pcounters || {})[pc[1]]) || 0; }
+    // T326: "{1} less to cast for each creature you attacked with this turn" (Search Party Captain), filed as a count of your
+    // creatures with those words: each creature declared as an attacker this turn, once, still here or not (Game turnLog)
+    if (/^creatures? you(?:'ve)? attacked with this turn$/i.test(String(of.text || '').trim()) && (!of.controller || of.controller === 'you')) return g.turnLog('attackedWith').length;
     // T344: "X, where X is the number of opponents who voted for a choice you didn't vote for" (Erestor of the Council): in the vote
     // just finished (its votes_finished event, or this ability's own vote); no vote: not known
     { const RV = require('./read/vote'), vw = Object.keys(of).length === 1 && /^opponents who voted for a choice you (?:didn'?t vote|voted) for$/i.test(String(of.text || '').trim()) && RV.votedWords(of.text);
