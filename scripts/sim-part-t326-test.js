@@ -130,5 +130,40 @@ row('Bane on an enchantment the person controls: take the 3', () => {
   check('dealt 3 (its mana value)', H.G('me').you.life === l0 - 3, [l0, H.G('me').you.life, H.asked]);
 });
 
+console.log('Hooded Horror: can\'t be blocked as long as defending player controls the most creatures or is tied for the most');
+for (const [label, mine, theirs, other, want] of [
+  ['defender has the most (2 vs 1)', [], ['Hill Giant', 'Gray Ogre'], [], false],
+  ['defender tied for the most (2 vs 2)', ['Gray Ogre'], ['Hill Giant', 'Gray Ogre'], [], false],
+  ['another player has more than the defender', [], ['Hill Giant'], ['Hill Giant', 'Gray Ogre'], true],
+  ['the attacker has more than the defender', ['Gray Ogre', 'Hill Giant'], ['Hill Giant'], [], true],
+]) row('Horror: ' + label, () => {
+  const H = mk({ me: ['Hooded Horror'].concat(mine), op: theirs, op2: other }, { ai: true, cards });
+  H.put('me:Hooded Horror'); for (const n of mine) H.put('me:' + n); for (const n of theirs) H.put('op:' + n); for (const n of other) H.put('op2:' + n);
+  const hh = H.ref('me:Hooded Horror').o, b = H.ref('op:Hill Giant').o;
+  const ok = !!H.t.canBlock(H.G('op'), b, H.G('me'), hh);
+  check(label + ': ' + (want ? 'can' : 'can\'t') + ' be blocked', ok === want, ok);
+});
+
+console.log('Kurbis, Harvest Celebrant: remove a +1/+1 counter: prevent all damage to another target creature with a +1/+1 counter on it');
+for (const ai of [false, true]) row(`Kurbis (${ai ? 'AI' : 'person'})`, () => {
+  const H = mk({ me: ['Kurbis, Harvest Celebrant', 'Hill Giant', 'Gray Ogre'], op: ['Lightning Bolt'], op2: [] }, { ai, cards });
+  const hg = H.put('me:Hill Giant'); H.put('me:Gray Ogre'); hg.counters = { '+1/+1': 1 }; H.G('me').dirty();
+  const k = H.cast('me:Kurbis, Harvest Celebrant', { x: 1, pool: ['G', 'G', 'G'] });   // {X}{G}{G}, X=1: 3 mana spent
+  check('Kurbis entered with 3 counters (mana spent)', k && k.zone === 'battlefield' && (k.counters || {})['+1/+1'] === 3, [k && k.zone, k && k.counters]);
+  k.sick = false;
+  const r = H.activate('me:Kurbis, Harvest Celebrant', 0, { aim: 'me:Hill Giant' });
+  check('activated', r === true, [r, H.skips()]);
+  check('a counter removed from Kurbis', k.counters['+1/+1'] === 2, k.counters);
+  H.cast('op:Lightning Bolt', { aim: 'me:Hill Giant', keepTurn: true });   // (an instant on the same turn)
+  check('Hill Giant took no damage', hg.zone === 'battlefield' && !(hg.damage > 0), [hg.zone, hg.damage, H.log(null, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Kurbis: no other creature with a +1/+1 counter: no legal target', () => {
+  const H = mk({ me: ['Kurbis, Harvest Celebrant', 'Gray Ogre'], op: [], op2: [] }, { cards });
+  H.put('me:Gray Ogre'); const k = H.cast('me:Kurbis, Harvest Celebrant', { x: 1, pool: ['G', 'G', 'G'] }); k.sick = false;
+  const r = H.activate('me:Kurbis, Harvest Celebrant', 0, { aim: 'me:Gray Ogre' });
+  check('not activatable (Gray Ogre has no counter; Kurbis is not "another")', r === null, [r, k.counters]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

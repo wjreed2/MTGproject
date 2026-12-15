@@ -8185,6 +8185,7 @@ function pvRead(e, ctx) {
 }
 const pvAdj = (h, o, adj) => (adj || []).every(a => (a.length === 1 ? require('./table').colourNow(o).includes(a)
   : a.startsWith('subs:') ? a.slice(5).split('|').some(sb => F.hasSub(h, o, sb))   // T143 (read/prevent_damage.js tgtWords)
+  : a.startsWith('ctr:') ? ((o.counters || {})[a.slice(4)] || 0) > 0   // T326 (read/prevent_damage.js tgtWords: with a <kind> counter on it)
   : a.startsWith('pow>=') ? h.chars(o).power >= +a.slice(5) : a.startsWith('kw:') ? h.chars(o).keywords.has(a.slice(3))
   : a === 'attacking' ? !!o.attacking : a === 'blocking' ? !!o.blocking : a === 'in_combat' ? !!(o.attacking || o.blocking) : a === 'tapped' ? !!o.tapped : a === 'untapped' ? !o.tapped
   : a === 'legendary' ? !!o.def.isLegendary : a === 'multicolored' ? require('./table').colourNow(o).length > 1

@@ -957,6 +957,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'oppsHurtTurn') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hurtKey === g.dmgKey() && (h.you.hurtN || 0) > 0).length;   // T304
   if (r.what === 'cmdCasts' && r.it) { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.isCommander) return null; return g.commander2 ? o.cmdCasts || 0 : g.you.commanderCasts || 0; }   // T319 (Study Hall)
   if (r.what === 'cmdCasts') { const p = !r.you && ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : g; if (!h) return null; return (r.xPlus ? (ctx && ctx.x != null ? ctx.x : 0) : 0) + (h.you.commanderCasts || 0); }   // T222
+  if (r.what === 'spentSelf') { const o = ctx && ctx.src; return o && o.def ? (o.wasCast ? o.manaSpent || 0 : 0) : undefined; }   // T326 (Kurbis)
   if (r.what === 'spentThat') { const o = ctx && ctx.evt && ctx.evt.obj; return o && o.def ? (o.manaSpent || 0) : undefined; }   // T212 (Manaform Hellkite; no cast event: the older reading, Mana Sculpt's countered spell)
   if (r.what === 'discMaxMv') { const L = ctx && ctx.discarded; return L ? L.reduce((k, o) => Math.max(k, (o.def && o.def.mv) || 0), 0) : 0; }   // T212 (Ill-Timed Explosion)
   if (r.what === 'count' && r.count === 'notAttacked') {   // T212 (Kratos): that player's creatures with no attack this turn

@@ -1435,6 +1435,7 @@ function condOf(w, on) {
   if ((m = /^defending player controls an? (white|blue|black|red|green) permanent$/.exec(w))) return { on, defCtl: { n: 1, colour: COLW[m[1]] } };
   if (/^defending player controls a creature with flying$/.test(w)) return { on, defCtl: { n: 1, type: 'creature', kw: 'flying' } };
   if ((m = /^defending player controls an untapped creature with power (\w+) or (greater|less)$/.exec(w)) && !Number.isNaN(numW(m[1]))) return { on, defCtl: { n: 1, type: 'creature', untapped: true, power: [m[2] === 'greater' ? '>=' : '<=', numW(m[1])] } };
+  if ((m = /^defending player controls the most (creatures|lands) or is tied for the most$/.exec(w))) return { on, defMost: m[1].replace(/s$/, '') };   // T326 (Hooded Horror): among all players (Table#ruleOn)
   if (/^defending player is poisoned$/.test(w)) return { on, defIs: { poisoned: true } };
   if (/^defending player is the monarch$/.test(w)) return { on, defIs: { monarch: true } };
   if ((m = /^defending player has (\w+) or more cards in their graveyard$/.exec(w)) && !Number.isNaN(numW(m[1]))) return { on, defIs: { gy: numW(m[1]) } };

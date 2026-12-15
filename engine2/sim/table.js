@@ -1217,6 +1217,7 @@ class Table {
     }
     else if (c.defIs) { const d = c.defIs; v = !!vg && (d.poisoned ? (vg.you.poison || 0) > 0 : d.monarch ? !!vg.you.monarch : d.gy != null ? vg.you.graveyard.length >= d.gy : false); }   // P44d
     else if (c.onBf) { const d = c.onBf; v = this.games.reduce((n, h) => n + h.bf.filter(p => (!d.other || p !== o) && (!d.sub || F.hasSub(h, p, d.sub)) && (!d.type || (d.type === 'creature' ? h.isCreature(p) : p.def.types.has(d.type)))).length, 0) >= d.n; }
+    else if (c.defMost) { const n = h => h.bf.filter(p => !p.phasedOut && (c.defMost === 'creature' ? h.isCreature(p) : h.isLandObj ? h.isLandObj(p) : p.def.types.has(c.defMost))).length; v = !!vg && n(vg) >= Math.max(0, ...this.games.filter(h => !h.eliminated).map(n)); }   // T326: the most, or tied for it
     else if (c.oppHurt) v = og.oppDamagedThisTurn();
     else if (c.fought) v = o.foughtTurn === this.turnId();                         // it attacked or blocked this turn (Lurker)
     else if (c.more) { const n = h => h.bf.filter(p => c.more === 'creature' ? h.isCreature(p) : p.def.types.has(c.more)).length; v = !!vg && n(og) > n(vg); }
