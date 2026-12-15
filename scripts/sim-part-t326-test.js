@@ -1616,5 +1616,22 @@ for (const ai of [true, false]) row(`Spectral Sailor dies: a Spirit; Millicent d
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Mathas, Fiend Seeker: your end step, a bounty counter on target creature an opponent controls; for as long as it has one, it has \"When this creature dies, each opponent draws a card and gains 2 life\"");
+for (const ai of [true, false]) for (const keep of [true, false]) row(`bounty on op's Hill Giant, ${keep ? 'it dies with the counter: me and op2 draw and gain 2' : 'counter removed first: nothing when it dies'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Mathas, Fiend Seeker'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); H.put('me:Mathas, Fiend Seeker'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.aim(g, hg); if (!ai) H.ans.targets = 'Hill Giant';
+  H.turn('me', {}); H.aim(g, null);
+  check('Hill Giant has a bounty counter', ((hg.counters || {}).bounty || 0) === 1, [hg.counters, H.log(/Mathas|bounty/i, 5)]);
+  if (!keep) { hg.counters.bounty = 0; delete hg.counters.bounty; }
+  const s0 = [g.you.hand.length, g.you.life, o2.you.hand.length, o2.you.life, o.you.hand.length, o.you.life];
+  o.destroy(hg); H.settle();
+  const s1 = [g.you.hand.length, g.you.life, o2.you.hand.length, o2.you.life, o.you.hand.length, o.you.life];
+  const want = keep ? [s0[0] + 1, s0[1] + 2, s0[2] + 1, s0[3] + 2, s0[4], s0[5]] : s0;
+  check(keep ? 'me and op2 each drew one and gained 2; op nothing' : 'nothing happened', JSON.stringify(s1) === JSON.stringify(want), [s0, s1, H.log(/Hill Giant|draws|gains/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

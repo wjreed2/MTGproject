@@ -777,6 +777,10 @@ function formOf(a, e, def) {
   if (gr && gr.kind === 'triggered' && gr.event && sub.length) {
     const qt = lc(quoted(text));
     // about the permanent that has it; or about its controller's own step, on the permanent the effect before it handled
+    // "For as long as that creature has a bounty counter on it, it has 'When this creature dies, …'" (Mathas, Fiend Seeker): the
+    // grant lasts while the counter stays (611.2b); Game#_emit checks it (the dying creature's last known counters)
+    { const wc = hostIs === 'that' && e.condition && /^for as long as that creature has an? ([a-z]+) counter on it\.?$/i.exec(String(e.condition.text || '').trim());
+      if (wc && OBJECT_EVENTS[gr.event] && aboutHolder(qt, def)) return { form: 'trigger', event: gr.event, until: 'permanent', hostIs, targeted, whileCtr: wc[1].toLowerCase(), condRead: true }; }
     if (OBJECT_EVENTS[gr.event] && aboutHolder(qt, def)) return { form: 'trigger', event: gr.event, until: held, hostIs, targeted };
     if ((gr.event === 'end_step' || gr.event === 'upkeep') && hostIs === 'that' && /^at the beginning of your (end step|upkeep), /.test(qt)) return { form: 'trigger', event: gr.event, until: held, hostIs, targeted, step: true };
     // T282: "… it becomes a 2/4 Wizard creature with 'Whenever you cast an instant or sorcery spell, this creature gets +1/+0 …'"

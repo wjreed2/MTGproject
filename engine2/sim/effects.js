@@ -5857,7 +5857,7 @@ const OPS = {
         const rec = { a: { kind: 'triggered', trigger: rd.step || rd.cast ? { event: rd.event, controller_scope: 'you' } : { event: rd.event, subject: { or_self: true } }, effects: subs, text: text }, idx: 'gained:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.event, granted: true };
         if (subs !== e.sub) for (const x of subs) if (x && x.op === 'exile') try { require('./read/exile').read(x, rec.a, hosts[0] && hosts[0].def); } catch (_) { /* read at run */ }
         for (const o of hosts) {
-          spellHold(g, o, o => { (o.gained = o.gained || []).push(Object.assign({ event: rd.event, rec, until, entry: o.bfEntries || 0, by: g, ts: BLANK_STAMP(g) }, rd.cast ? { cast: true } : {})); (o.home || g).dirty(); });   // (T282 cast: Game#_emit, the holder as the head's source; T292 spellHold)
+          spellHold(g, o, o => { (o.gained = o.gained || []).push(Object.assign({ event: rd.event, rec, until, entry: o.bfEntries || 0, by: g, ts: BLANK_STAMP(g) }, rd.cast ? { cast: true } : {}, rd.whileCtr ? { whileCtr: rd.whileCtr } : {})); (o.home || g).dirty(); });   // (T282 cast: Game#_emit, the holder as the head's source; T292 spellHold)
           g.note(`    ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name} gains "${text.slice(0, 70)}${text.length > 70 ? '…' : ''}"${until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
         }
         return true;
@@ -14056,6 +14056,9 @@ function grantHosts(g, e, ctx, rd) {
   // T260: a targeted grant with no object of its own after an earlier targeted step ("Goad target creature. Whenever that creature
   // attacks …", Maeve): that step's target, or nothing when it chose none (never the source)
   if (!hosts && !ctx.announcing && rd.hostIs === 'target' && !(e.target && e.target.object && (e.target.n_targets || e.target.object.types || e.target.object.text))) { const pa = priorAim(e, ctx); if (pa) hosts = pa.filter(o => o.zone === 'battlefield'); }
+  // "Put a bounty counter on target creature an opponent controls. For as long as that creature has …, it has '…'" (Mathas):
+  // "that creature" is the earlier step's target (the counter step leaves no ctx.last)
+  if (!hosts && !ctx.announcing && rd.hostIs === 'that' && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) { const pa = priorAim(e, ctx); if (pa && pa.length) hosts = pa.filter(o => o.zone === 'battlefield'); }
   // an object that is not a creature ("target artifact you control gains …", Quicksmith Rebel): that kind of permanent
   if (!hosts) { const ty = ((e.target && e.target.object && e.target.object.types) || []).map(x => String(x).toLowerCase()); hosts = ownTargets(g, e, ctx, { anyController: true, creatures: !(ty.length && !ty.includes('creature')) }); }
   return hosts || [];

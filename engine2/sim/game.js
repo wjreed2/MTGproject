@@ -3690,7 +3690,8 @@ class Game {
     if (evt.obj && evt.obj.gained && evt.obj.gained.length && (evt.obj.home || this) === this) {
       const now = this.table ? this.table.turnId() : this.turnKey;
       evt.obj.gained = evt.obj.gained.filter(k => k.until == null || k.until === now || (k.until.by && (k.until.by.turnSeq || 0) === k.until.seq));
-      for (const k of evt.obj.gained) if (k.event === event && k.entry === (evt.obj.bfEntries || 0) && !(k.ts && this.lostSince(evt.obj, k.ts))) this.queue.push({ src: evt.obj, rec: k.rec, evt });
+      const ctrs = evt.obj.zone === 'battlefield' ? evt.obj.counters : evt.obj.lastCounters;   // (Mathas: "for as long as it has a bounty counter on it", as it last existed)
+      for (const k of evt.obj.gained) if (k.event === event && k.entry === (evt.obj.bfEntries || 0) && !(k.ts && this.lostSince(evt.obj, k.ts)) && !(k.whileCtr && !((ctrs || {})[k.whileCtr] > 0))) this.queue.push({ src: evt.obj, rec: k.rec, evt });
     }
     // …and one about its controller's step ('That permanent gains "At the beginning of your end step, sacrifice this
     // permanent."', Terminal Velocity): each permanent of this player's that carries one.
