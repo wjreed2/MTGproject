@@ -2113,6 +2113,18 @@ function drawPiles(g, e, ctx, rd) {
     const k = g.pilot.choosePile ? g.pilot.choosePile(g, pa, pb, ctx.src) : 0;
     picked = k === 1 ? pb : pa;
     g.note(`    ${h.name} separates: ${pa.map(o => o.def.name).join(', ') || 'nothing'} | ${pb.map(o => o.def.name).join(', ') || 'nothing'}; ${g.name} takes ${picked.map(o => o.def.name).join(', ') || 'nothing'}`);
+  } else if (rd.shape === 'opp_picks') {
+    // T326 (Steam Augury): you separate them (pilot.chooseSeparatePiles; the person is asked), then an opponent you choose picks
+    // the pile for your hand: an AI opponent the pile worth less to you, a person opponent is asked
+    const os = g.table ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+    if (!os.length) return skip(g, ctx, 'piles: an opponent chooses, and there is none');
+    const h = ((os.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, os, 'chooses the pile for your hand') : os[0]) || os[0]).game;
+    let pa = g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cands, g, ctx.src) : null;
+    if (!Array.isArray(pa)) pa = [];
+    pa = cands.filter(o => pa.includes(o)); const pb = cands.filter(o => !pa.includes(o));
+    const k = h.isHuman && h.pilot.choosePile ? h.pilot.choosePile(h, pa, pb, ctx.src, 'other_hand', g) : (pileValue(g, pb) < pileValue(g, pa) ? 1 : 0);
+    picked = k === 1 ? pb : pa;
+    g.note(`    ${g.name} separates: ${pa.map(o => o.def.name).join(', ') || 'nothing'} | ${pb.map(o => o.def.name).join(', ') || 'nothing'}; ${h.name} gives ${g.name} ${picked.map(o => o.def.name).join(', ') || 'nothing'}`);
   } else picked = factOrFiction(g, cands);
   for (const o of picked) g.move(o, 'hand');
   ctx.last = picked; ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');

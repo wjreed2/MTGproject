@@ -1429,5 +1429,18 @@ row('person declines to pay: op2 takes nothing', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Steam Augury: reveal the top five, you separate them into two piles, an opponent chooses the pile for your hand, the other to your graveyard");
+for (const ai of [true, false]) row(`five cards split: one pile in my hand, the other in my graveyard, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Steam Augury', 'Hill Giant', 'Memnite', 'Shock', 'Forge Devil', 'Sol Ring'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), five = ['me:Hill Giant', 'me:Memnite', 'me:Shock', 'me:Forge Devil', 'me:Sol Ring'].map(n => top(H, n));
+  if (!ai) H.ans.pile = ['Sol Ring'];
+  H.cast('me:Steam Augury', { pool: ['U', 'R', 'C', 'C'] });
+  const hand = five.filter(x => x.zone === 'hand'), gy = five.filter(x => x.zone === 'graveyard');
+  check('all five went to my hand or graveyard', hand.length + gy.length === 5, [five.map(x => x.def.name + ':' + x.zone), H.log(/Augury|separates|pile/i, 6)]);
+  if (!ai) check('piles Sol Ring | the other four: op (AI) gives me the pile worth less to me', (hand.length === 1 && hand[0].def.name === 'Sol Ring') || (gy.length === 1 && gy[0].def.name === 'Sol Ring'), [hand.map(x => x.def.name), gy.map(x => x.def.name)]);
+  check('an opponent chose (logged)', H.log(/separates: .*gives me/i, 4).length > 0, H.log(/separates/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

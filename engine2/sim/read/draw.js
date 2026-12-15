@@ -284,6 +284,9 @@ function read(e, a, def, where, cl, bw, effs) {
     // (Fact or Fiction): effects.js drawPiles asks the separating opponent and you (rd.shape 'fof'); other pile wordings keep
     // the old one-sided split and stay flagged by the reading check
     if (/\ban opponent separates (?:those cards|them|the revealed cards) into two piles\. put one pile into your hand and the other into your graveyard\b/.test(lc(at))) rd.shape = 'fof';
+    // T326: "… separate them into two piles. An opponent chooses one of those piles. Put that pile into your hand and the other
+    // into your graveyard" (Steam Augury): you separate, an opponent picks the pile for your hand (rd.shape 'opp_picks')
+    if (/\bseparate them into two piles\. an opponent chooses one of those piles\. put that pile into your hand and the other into your graveyard\b/.test(lc(at))) rd.shape = 'opp_picks';
     return rd; }
   // T19: a wordless draw after "look at the top card of your library. If it's a <kind> card, you may reveal it and put it into
   // your hand" (Sarinth Steelseeker): that card, put into the hand, not drawn

@@ -97,6 +97,7 @@ function clean(t, def) {
 }
 
 const VASTLANDS = /\beach player looks at the top five cards of their library and may reveal a land card and\/or an instant or sorcery card from among them\. each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order\b/;
+const SA_PILES = /\breveal the top (?:[a-z]+|\d+) cards of your library and separate them into two piles\. an opponent chooses one of those piles\. put that pile into your hand and the other into your graveyard\b/;
 function classify(e, rd, w0, at, a, def) {
   let w = w0, m0;
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
@@ -106,6 +107,10 @@ function classify(e, rd, w0, at, a, def) {
   if (!w && /^transmute\b/.test(lc(at)) && listOf(a && a.effects, []).some(x => x !== e && x.op === 'search_library')) { const k = require('./keyword').kw(def, 'transmute'); if (k && !k.unread) return set('by', { by: 'search' }); }
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:then|and|if you do),? /, '').replace(/^then /, '');
+  // T326: "Reveal the top five cards of your library and separate them into two piles. An opponent chooses one of those piles. Put
+  // that pile into your hand and the other into your graveyard." (Steam Augury): the separation is the draw's (read/draw.js shape
+  // 'opp_picks', effects.js drawPiles); this reveals
+  if (SA_PILES.test(lc(at)) && / and separate them into two piles$/.test(w)) w = w.replace(/ and separate them into two piles$/, '');
   // T175: "Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card
   // from among them. Each player puts the cards they revealed this way into their hand and the rest on the bottom of their
   // library in a random order." (Explore the Vastlands): the reveal does all of it for each player (effects.js peek
