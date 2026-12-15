@@ -80,6 +80,9 @@ function delayedHeadLost(a) {
     for (const x of [e.condition && e.condition.text, e.text, e.target && e.target.object && e.target.object.text, e.granted && e.granted.text, typeof e.ability === 'string' ? e.ability : null]) if (x) held.push(lc(x));
     for (const k of ['sub', 'then', 'else']) if (e[k]) walk(e[k]); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk(o); } };
   walk(a.effects);
+  // T326: an effect read/grant_keyword.js reads as the delayed "when you next cast … this turn, it gains <kw>" (form next_gains:
+  // Narset Transcendent's −2) holds that head itself (effects.js sets up the delayed cast trigger)
+  for (const e of a.effects || []) if (e && e.op === 'grant_keyword') { let r = null; try { r = require('./grant_keyword').read(e, a, null); } catch (_) { r = null; } if (r && r.form === 'next_gains') return null; }
   if (a.trigger && a.trigger.condition && a.trigger.condition.text) held.push(lc(a.trigger.condition.text));
   const all = held.join(' | ');
   for (const m of at.matchAll(DELAYED)) {

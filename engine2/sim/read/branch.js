@@ -267,7 +267,9 @@ const READ = [
   // "If it's a land card" (Coiling Oracle), "if it was a creature card", "if that card is a nonland card": the card this
   // ability just handled (or revealed). ("If it's a land" with no "card" is a permanent's type: still the text path.)
   [/^if (it'?s|it was|that card is|it is) an? (non)?(creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent)( card)?$/, m => (!m[4] && m[1] !== 'it was' ? null : { k: 'card_type', type: m[3], neg: !!m[2] })],
-  [/^if (?:it'?s|it was|that card is|it is) an? ([a-z]+) card$/, m => ({ k: 'card_type', sub: m[1] })],   // Oathkeeper, Takeno's Daisho: "if it's a Samurai card" (a subtype; the card types above)
+  [/^if (?:it'?s|it was|that card is|it is) an? ([a-z]+) card$/, m => ({ k: 'card_type', sub: m[1] })],
+  // T326: "If it's a noncreature, nonland card" (Narset Transcendent): neither card type
+  [/^if (?:it'?s|that card is|it is) a non(creature|planeswalker|land|artifact|enchantment|instant|sorcery), non(creature|planeswalker|land|artifact|enchantment|instant|sorcery) card$/, m => ({ k: 'and', parts: [{ k: 'card_type', type: m[1], neg: true }, { k: 'card_type', type: m[2], neg: true }] })],   // Oathkeeper, Takeno's Daisho: "if it's a Samurai card" (a subtype; the card types above)
   [/^if it had (?:a counter|counters|one or more counters) on it$/, () => ({ k: 'lki_ctr' })],   // Leader's Talent: as it last existed
   [/^level (\d+); (if .+)$/, (m, t, raw) => { const r = readText(String(raw).replace(/^level \d+;\s*/i, '')); return r.k === 'text' ? null : { k: 'and', parts: [{ k: 'class_lvl', n: +m[1] }, r] }; }],   // a Class level's trigger, its level filed with the condition (Leader's Talent)
   // T287: the data's other order, "<if …>; Class level N" (Hunter's Talent level 3): the same Class level filed with the condition

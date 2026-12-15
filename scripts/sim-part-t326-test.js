@@ -4723,5 +4723,27 @@ row('History of Benalia (mana value 3): chapter I nothing; chapter III resolves:
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Narset Transcendent: +1 "If it\'s a noncreature, nonland card, you may reveal it and put it into your hand"; \u22122 the next instant or sorcery from your hand gains rebound');
+for (const [top, want] of [['Opt', 'hand'], ['Hill Giant', 'library'], ['Forest', 'library']]) {
+  row(`+1 with ${top} on top: ${want}`, () => {
+    const H = mk({ me: ['Narset Transcendent', 'Opt', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const n = H.put('me:Narset Transcendent'); n.counters = { loyalty: 6 }; H.settle();
+    const c = g.you.library.find(o => o.def.name === top); g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(c);
+    H.ans.may = true; g.activateLoyalty(n, n.def.loyaltyAbilities[0]); H.settle();
+    check(`${top} in ${want}`, c.zone === want, [c.zone, H.log(/Narset|look/i, 3)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+row('\u22122 then two Opts from hand: the first gains rebound (exiled), the second goes to the graveyard', () => {
+  const H = mk({ me: ['Narset Transcendent', 'Opt x2'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const n = H.put('me:Narset Transcendent'); n.counters = { loyalty: 6 }; H.settle();
+  g.activateLoyalty(n, n.def.loyaltyAbilities[1]); H.settle();
+  const opts = g.you.library.filter(o => o.def.name === 'Opt'); for (const o of opts) g.move(o, 'hand');
+  H.cast('me:Opt', { pool: '{U}' }); H.settle(); H.cast('me:Opt', { pool: '{U}' }); H.settle();
+  const z = opts.map(o => o.zone).sort();
+  check('one exiled (rebound), one in the graveyard', z[0] === 'exile' && z[1] === 'graveyard', [z, H.log(/rebound|Opt/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
