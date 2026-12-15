@@ -893,7 +893,7 @@ function read(e, a, def, where) {
   // T129: a self "can't be the target of ..." static that addCondRules made the card-level entry of (effects.js cardTgtBlocks)
   if (!rd.form && def && where === 'static' && rd.k === 'cant_be_targeted' && !e.condition && (def.restrictions || []).some(r => r.kind === 'cant_be_targeted' && lc(r.text).trim() === lc(at).trim() && (x => x && !x.unread && x.tgt)(cardRead(r, def)))) { rd.form = 'by'; rd.by = 'card_rule'; rd.kws = null; }
   // T326: Seeker of Slaanesh's "each opponent must attack with at least one creature" static: the card-level entry (rd.mustOne) holds it
-  if (!rd.form && def && where === 'static' && rd.k === 'must_attack' && !e.condition && (def.restrictions || []).some(r => r.kind === 'must_attack' && lc(r.text).trim() === lc(at).trim() && (x => x && !x.unread && x.mustOne)(cardRead(r, def)))) { rd.form = 'by'; rd.by = 'card_rule'; rd.kws = null; }
+  if (!rd.form && def && where === 'static' && (rd.k === 'must_attack' || rd.k === 'must_be_blocked') && !e.condition && (def.restrictions || []).some(r => r.kind === (rd.k === 'must_be_blocked' ? 'must_block' : rd.k) && lc(r.text).trim() === lc(at).trim() && (x => x && !x.unread && (x.mustOne || (x.mblk && x.mblk.orEnchanted)))(cardRead(r, def)))) { rd.form = 'by'; rd.by = 'card_rule'; rd.kws = null; }
   // T221: "From the Future — You can't cast ~ during your first, second, or third turns of the game" (Spider-Man 2099): the data keeps
   // the card's cast_only_if / cast_timing entry also as a static cant_cast; the entry (read, its timing) is what Game#castTimingWhy holds
   { const strip = w => lc(w).replace(/^[a-z' -]+ — /, '').trim().replace(/\.$/, '');
@@ -1613,6 +1613,9 @@ function mblkCard(r, def) {
   const t = cleanBlk(r, def); let m;
   if (/^all creatures block each combat if able$/.test(t)) return { form: 'all', mblk: { who: 'all' } };
   if (/^all creatures able to block (?:this creature|~|it) do so$/.test(t)) return { form: 'lure', mblk: { lure: 'all' } };
+  // Bestow (702.103): "All creatures able to block this creature or enchanted creature do so" (Noble Quarry): the creature it is,
+  // or, as an Aura, the creature it enchants (Table#lures)
+  if (/^all creatures able to block (?:this creature|~) or enchanted creature do so$/.test(t)) return { form: 'lure_bestow', mblk: { lure: 'all', orEnchanted: true } };
   if ((m = /^all (creatures with (?:flying|reach)) able to block (?:this creature|~|it) do so$/.exec(t))) { const s = specOf(m[1]); return s ? { form: 'lure_spec', mblk: { lure: 'all', spec: s } } : { unread: r.text }; }
   if (!new RegExp('^' + SUBJ + ' ').test(t)) return { unread: r.text };
   const body = t.replace(new RegExp('^' + SUBJ + ' '), '');
@@ -1967,13 +1970,15 @@ function addCondRules(def) {
     const r = { kind: 'cant_be_targeted', text: a.text }; const rd = cardRead(r, def);
     if (rd && !rd.unread && rd.tgt) { def.restrictions = (def.restrictions || []).concat(r); a.effects[0].rdBy = 'card_rule'; }
   }
-  // T326: "Each opponent must attack with at least one creature each combat if able" (Seeker of Slaanesh) filed only as a static
-  // must_attack effect: the card-level entry mustCard reads (rd.mustOne, Game#forceGoaded)
+  // T326: a rule filed only as a static effect, read as the card-level entry it is: "Each opponent must attack with at least one
+  // creature each combat if able" (Seeker of Slaanesh, mustCard rd.mustOne, Game#forceGoaded); "All creatures able to block this
+  // creature or enchanted creature do so" (Noble Quarry, mblkCard rd.mblk.orEnchanted, Table#lures)
   for (const a of def.abilities || []) {
-    if (!a || a.kind !== 'static' || (a.effects || []).length !== 1 || !a.effects[0] || a.effects[0].op !== 'restriction' || a.effects[0].restriction_kind !== 'must_attack' || a.effects[0].condition) continue;
+    const k = a && a.kind === 'static' && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'restriction' && !a.effects[0].condition && a.effects[0].restriction_kind;
+    if (k !== 'must_attack' && k !== 'must_be_blocked') continue;
     if ((def.restrictions || []).some(r => lc(r.text).trim() === lc(a.text).trim())) continue;
-    const r = { kind: 'must_attack', text: a.text }; const rd = cardRead(r, def);
-    if (rd && !rd.unread && rd.mustOne) def.restrictions = (def.restrictions || []).concat(r);
+    const r = { kind: k === 'must_be_blocked' ? 'must_block' : k, text: a.text }; const rd = cardRead(r, def);
+    if (rd && !rd.unread && (rd.mustOne || (rd.mblk && rd.mblk.orEnchanted))) def.restrictions = (def.restrictions || []).concat(r);
   }
   for (const a of def.abilities || []) {
     if (a && a.kind === 'static' && ALL_DEF.test(selfName(def, a.text)) && (a.effects || []).some(x => x && x.op === 'restriction' && x.restriction_kind === 'cant_be_blocked') && !(def.restrictions || []).some(r => lc(r.text).trim() === lc(a.text).trim())) {

@@ -1801,5 +1801,28 @@ for (const ai of [true, false]) row(`me's own Seeker binds only opponents: me de
   check('none attacked', !g.bf.some(x => x.attackedKey === g.turnKey), g.bf.filter(x => x.attackedKey === g.turnKey).map(x => x.def.name));
 });
 
+console.log("Noble Quarry: bestow; all creatures able to block this creature or enchanted creature do so; enchanted creature gets +1/+1");
+for (const ai of [true, false]) row(`Quarry attacks op: op's Ornithopter and Hill Giant both block it, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Noble Quarry'], op: ['Ornithopter', 'Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); const q = H.put('me:Noble Quarry'); H.put('op:Ornithopter'); H.put('op:Hill Giant'); H.settle(); q.sick = false;
+  H.turn('me', { attack: [['me:Noble Quarry', 'op']] });
+  check('both must block', H.log(/must block Noble Quarry/, 6).length === 2, H.log(/block|Quarry/i, 8));
+  check('Quarry died to the blockers', q.zone !== 'battlefield', q.zone);
+  check('op took no damage', o.you.life === 40, o.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const ai of [true, false]) row(`bestowed on Hill Giant (a 4/4): it attacks op, op's Ornithopter and Craw Wurm both block it, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Noble Quarry', 'Hill Giant'], op: ['Ornithopter', 'Craw Wurm'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('me:Hill Giant'); H.put('op:Ornithopter'); H.put('op:Craw Wurm'); H.settle(); hg.sick = false;
+  g.pilot.chooseAuraHost = () => hg; if (!ai) H.ans.aura_host = 'Hill Giant';
+  const q = H.cast('me:Noble Quarry', { mode: 'bestow', aim: 'me:Hill Giant' });
+  check('bestowed on Hill Giant', q && q.attachedTo === hg && !g.isCreature(q), [q && q.zone, q && q.attachedTo && q.attachedTo.def.name]);
+  check('Hill Giant a 4/4', g.chars(hg).power === 4 && g.chars(hg).toughness === 4, [g.chars(hg).power, g.chars(hg).toughness]);
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('both must block Hill Giant', H.log(/must block Hill Giant/, 8).length === 2, H.log(/block|Giant/i, 8));
+  check('op took no damage', o.you.life === 40, o.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

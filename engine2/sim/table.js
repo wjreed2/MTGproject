@@ -1249,6 +1249,8 @@ class Table {
     if (!a || !a.def || a.neutered) return [];
     const out = [];
     for (const r of a.def.restrictions || []) { const rd = RS.cardRead(r, a.def); if (rd && !rd.unread && rd.mblk && rd.mblk.lure) out.push({ x: rd.mblk, text: String(r.text || '').replace(/\.$/, '') }); }
+    // T326 bestow (Noble Quarry): "this creature or enchanted creature": the Aura's rule binds the creature it enchants
+    for (const h of this.games) for (const o of h.bf) if (o !== a && o.attachedTo === a && !o.neutered) for (const r of o.def.restrictions || []) { const rd = RS.cardRead(r, o.def); if (rd && !rd.unread && rd.mblk && rd.mblk.orEnchanted) out.push({ x: rd.mblk, text: `${o.def.name}: ${String(r.text || '').replace(/\.$/, '')}` }); }
     // P54c: a lure granted or given by an effect (pseudo-keywords lure_all / lure_one, read/restriction.js lureKw)
     const ag = a.home || this.games.find(h => h.bf.includes(a));
     if (ag) for (const [kw, lure] of [['lure_all', 'all'], ['lure_one', 'one']]) if (ag.hasKw(a, kw) && !out.some(o => o.x.lure === lure && !o.x.spec)) {
