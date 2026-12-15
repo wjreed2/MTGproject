@@ -129,6 +129,8 @@ function read(e, words) {
   rd.instead = /\binstead\b/.test(w) && !/\bit produces\b/.test(w);              // "…add three mana of that type instead"
   if (/this mana lasts until end of combat/.test(w)) rd.lasts = 'combat';
   else if (/until end of turn, you don'?t lose this mana/.test(w)) rd.lasts = 'turn';
+  // T326 (Zuko, Seeking Honor's firebending): the data's condition "until end of combat" only restates how long the mana lasts
+  if (rd.lasts === 'combat' && e && e.condition && /^until end of combat\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
   if (rd.colours === 'same_as_before') rd.unread = 'mana of that type (no add before it)';
   if (rd.colours === 'unread') rd.unread = (String((e && e.mana) || '') + ' ' + String((e && e.text) || words || '')).trim().slice(0, 160) || 'add_mana';
   return rd;

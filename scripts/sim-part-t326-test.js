@@ -5593,5 +5593,14 @@ for (const ai of [true, false]) row(`Shanna, Purifying Blade (${ai ? 'AI' : 'per
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Zuko, Seeking Honor attacks: firebending adds {R} once; 2 combat damage, then a +1/+1 counter (3/3)", () => {
+  const H = mk({ me: ['Zuko, Seeking Honor'], op: [], op2: [] }, { ai: true, cards });
+  const z = H.put('me:Zuko, Seeking Honor'); z.sick = false; z.summonSick = false; H.settle();
+  H.turn('me', { attack: [['me:Zuko, Seeking Honor', 'op']] });
+  check('one firebending add', H.log(/firebending 1: add \{R\}/).length === 1, H.log(/firebending|add/i, 4));
+  check('op at 38, Zuko 3/3', H.G('op').you.life === 38 && H.pt('me:Zuko, Seeking Honor') === '3/3', [H.G('op').you.life, H.pt('me:Zuko, Seeking Honor')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
