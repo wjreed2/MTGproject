@@ -203,6 +203,10 @@ function classify(e, rd, w, at, def, a) {
   // T218: "exile it and you create a <token>" (Curse of Clinging Webs) with no words of its own: the token is the next effect's
   { const m2 = / and (?:you )?create an? [^.]*\btoken\b[^.]*$/.exec(w), L = m2 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
     if (m2 && nx && nx.op === 'create_token') w = w.slice(0, m2.index); }
+  // T313: "exile it and return target creature card from your graveyard to the battlefield" (Body Snatcher) with no words of its own:
+  // the return is the next effect's (read/reanimate.js); this is "exile it"
+  { const m3 = / and return [^.]*$/.exec(w), L = m3 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
+    if (m3 && nx && (nx.op === 'reanimate' || nx.op === 'return_from_gy') && /^exile (?:it|this creature) and return\b/.test(w)) w = w.slice(0, m3.index); }
   if (/^(?:you may )?exile (?:it|that card|that creature)(?: from (?:your|its owner'?s|their) graveyard)?$/.test(w) && from !== 'library' && from !== 'hand' && from !== 'stack') {
     if (f.or_self) return set('it', { it: 'self', alsoBattlefield: true });
     // T189: a trigger about this permanent alone ("When this permanent is put into a graveyard from the battlefield, exile it"):
