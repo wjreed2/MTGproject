@@ -1077,5 +1077,20 @@ for (const ai of [true, false]) row(`with Bonesplitter (mv 1): a 3/3 hits op for
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Messenger Jays: council's dilemma — each player votes feather or quill; a +1/+1 counter per feather vote, draw a card per quill vote; for each card drawn this way, discard a card");
+for (const ai of [true, false]) row(`counters = feather votes; I draw and then discard as many as quill votes, ${ai ? 'AI' : 'person (votes quill)'}`, () => {
+  const H = mk({ me: ['Messenger Jays', 'Gray Ogre', 'Hill Giant', 'Centaur Courser'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), mj = H.find('me:Messenger Jays'); if (mj.zone !== 'hand') g.move(mj, 'hand');
+  if (!ai) H.ans.word = 'Quill';
+  const h0 = g.you.hand.length, lib0 = g.you.library.length, gy0 = g.you.graveyard.length;
+  H.cast('me:Messenger Jays', { keepTurn: true, pool: ['U', 'C', 'C', 'C', 'C'] });
+  const votes = H.log(/vote|feather|quill/i, 12).join(' | ');
+  const ctr = (mj.counters || {})['+1/+1'] || 0, drew = lib0 - g.you.library.length, disc = g.you.graveyard.length - gy0;
+  check('three votes: counters + cards drawn = 3', ctr + drew === 3, [ctr, drew, votes]);
+  check('as many discarded as drawn; hand back to its size less the Jays', disc === drew && g.you.hand.length === h0 - 1, [drew, disc, h0, g.you.hand.length]);
+  if (!ai) check('the person voted quill: at least one card drawn', drew >= 1, [drew, votes, H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
