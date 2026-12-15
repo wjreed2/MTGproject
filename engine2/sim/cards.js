@@ -668,6 +668,14 @@ function splitCtlDamage(list) {
   });
   return out;
 }
+// T326: "Creatures that share a color with equipped creature get +1/+1" (Konda's Banner) filed with no controller and no `all`:
+// no controller is named, so every player's creatures (as "All creatures"; game.js everyones)
+function shareHostAll(def) {
+  for (const a of def.abilities || []) {
+    const f = a && a.kind === 'static' && a.applies_to;
+    if (f && !f.controller && !f.all && /^shares? a (?:colou?r|creature type) with (?:equipped|enchanted) creature$/.test(String(f.text || '')) && /^creatures that share\b/i.test(String(a.text || '').trim())) a.applies_to = Object.assign({}, f, { all: true });
+  }
+}
 // T194: "Attacking tokens you control have flying." (Starry-Eyed Skyrider) filed with the whole subject as the grant's condition
 // ("attacking tokens you control", which filter.condition cannot answer): the condition is the object's state "Attacking", as
 // Elderfang Venom's data has it (Game#_chars asks it of each object; the subject's other words are the static's filter)
@@ -685,6 +693,7 @@ function castOptions(def, entry) {
   enterChoiceBranch(def);
   mayHaveYouDrawBranch(def);
   payWhenBranch(def);
+  shareHostAll(def);
   for (const a of def.abilities || []) if (a && Array.isArray(a.effects)) a.effects = splitCtlDamage(a.effects);
   // T187: "As an additional cost to cast this spell, you may sacrifice one or more creatures. When you do, copy this spell for each
   // creature sacrificed this way." (Plumb the Forbidden): the copies are the cost line's own (read/cost.js sac_any copyEach,

@@ -87,6 +87,13 @@ function interpretText(text) {
       if (hm) { const k = hm[1]; eat(/(?:\bthat (?:has|have)|^\s*has) (?:a|an|one or more) [a-z0-9+\/-]+ counters? on (?:it|them)\b/g, (g, o) => k === 'counter' ? !!o.counters && Object.values(o.counters).some(v => v > 0) : ((o.counters || {})[k] || 0) > 0); } }
     // P13c: "all other creatures that share a color with it" (Spreading Plague): with the event's object (603.10a: as it last was)
     eat(/\bthat shares? a colou?r with (?:it|that creature)\b/g, (g, o, src, ref) => { const r = ref || src; if (!r || o === r) return false; const rc = (r.def.colors || []); return (o.def.colors || []).some(c => rc.includes(c)); });
+    // "Creatures that share a color / a creature type with equipped creature" (Konda's Banner): the source's host, as it is now
+    // (itself too: it shares its own colours and types). A changeling has every creature type (702.73a).
+    eat(/(?:\bthat )?\bshares? a colou?r with (?:equipped|enchanted) creature\b/g, (g, o, src) => { const h = src && src.attachedTo; if (!h || h.zone !== 'battlefield') return false;
+      const cs = c => ((c.home || g).chars(c).colors || c.def.colors || []); const hc = cs(h); return cs(o).some(c => hc.includes(c)); });
+    eat(/(?:\bthat )?\bshares? a creature type with (?:equipped|enchanted) creature\b/g, (g, o, src) => { const h = src && src.attachedTo; if (!h || h.zone !== 'battlefield') return false;
+      const chg = c => !!c.def.changeling || (c.home || g).hasKw(c, 'changeling'), ts = c => subsOf(c.home || g, c);
+      const a = ts(h), b = ts(o); if (chg(h)) return chg(o) || b.length > 0; if (chg(o)) return a.length > 0; return b.some(t => a.includes(t)); });
     // "with no counters on it / them" (Heartless Act, Damning Verdict): no counter of any kind (122)
     eat(/\bwith no counters on (?:it|them)\b/g, (g, o) => !o.counters || !Object.values(o.counters).some(v => v > 0));
     // "with total power and toughness 5 or less" (Cut Down): its power plus its toughness, now

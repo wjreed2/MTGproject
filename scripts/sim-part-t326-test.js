@@ -5181,5 +5181,17 @@ row("Cemetery Illuminator exiles op's Gray Ogre from its graveyard: a creature o
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Konda's Banner on Isamaru (white Dog): +1/+1 to every creature sharing a colour (op's White Knight too) and again for sharing a creature type (a changeling); Gray Ogre none; equip never targets the nonlegendary Hill Giant", () => {
+  const names = ["Konda's Banner", 'Isamaru, Hound of Konda', 'Savannah Lions', 'Changeling Outcast', 'Gray Ogre', 'Hill Giant'];
+  const H = mk({ me: names, op: ['White Knight'], op2: [] }, { ai: true, cards });
+  for (const n of names) H.put('me:' + n).sick = false; H.put('op:White Knight'); H.settle();
+  H.activate("me:Konda's Banner", 0, { aim: 'me:Hill Giant', pool: ['C', 'C'] }); H.settle();
+  const b = H.G('me').bf.find(o => o.def.name === "Konda's Banner");
+  check('equipped to Isamaru (the only legendary creature)', b.attachedTo && /Isamaru/.test(b.attachedTo.def.name), b.attachedTo && b.attachedTo.def.name);
+  const pt = ['me:Isamaru, Hound of Konda', 'me:Savannah Lions', 'me:Changeling Outcast', 'me:Gray Ogre', 'me:Hill Giant', 'op:White Knight'].map(x => H.pt(x)).join(' ');
+  check('P/T: Isamaru 4/4, Lions 3/2, Changeling 2/2, Ogre 2/2, Giant 3/3, White Knight 3/3', pt === '4/4 3/2 2/2 2/2 3/3 3/3', pt);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
