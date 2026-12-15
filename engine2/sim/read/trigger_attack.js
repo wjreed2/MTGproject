@@ -97,6 +97,7 @@ const AT = [
   [/^a planeswalker$/, 'pw'], [/^the monarch$/, 'monarch'], [/^the player with the most life or tied for (?:the )?most life$/, 'mostLife'],
   [/^enchanted player$/, 'enchanted'], [/^one of your opponents$/, 'yourOpp'], [/^one of your opponents or a planeswalker (?:they control|an opponent controls)$/, 'yourOpp'],
   [/^you or one or more planeswalkers you control$/, 'youOrPw'],
+  [/^one or more planeswalkers you control$/, 'pwYou'],   // T326 (Mila, Crafty Companion): a planeswalker of yours, not you
   [/^one or more players$/, 'player'], [/^the player who has the initiative$/, 'initiative'],
   [/^one or more of your opponents$/, 'yourOpp'], [/^another one of your opponents$/, 'yourOpp'],   // K5 (Jolene, Karazikar)
 ];
@@ -256,6 +257,7 @@ function atFits(g, rd, ag, o, D, src) {
   switch (rd.at) {
     case 'you': return D === g && !pw;
     case 'youOrPw': return D === g;
+    case 'pwYou': return D === g && pw;
     case 'player': return !pw;
     case 'pw': return pw;
     case 'monarch': return !pw && !!D.you.monarch;
@@ -346,6 +348,7 @@ function fits(g, rd, evt, src, F, event) {
     if (rd.at === 'enchanted') { if (D !== src.enchantsPlayer) return false; }
     else if (rd.at === 'you') { if (D !== g || !atD.some(x => !pwOf(ag, x))) return false; }
     else if (rd.at === 'youOrPw') { if (D !== g) return false; }
+    else if (rd.at === 'pwYou') { if (D !== g || !atD.some(x => pwOf(ag, x))) return false; }
     else if (rd.at === 'player') { if (!atD.some(x => !pwOf(ag, x))) return false; }
     else if (rd.at === 'yourOpp') { if (D === g) return false; }
     else if (rd.at === 'initiative') { if (!(g.table && g.table.initiative === D) || !atD.some(x => !pwOf(ag, x))) return false; }

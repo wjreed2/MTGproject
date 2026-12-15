@@ -49,7 +49,7 @@ function mk(decks, opts) {
     if (humanMe && g === t.games[0]) continue;
     const P = g.pilot;
     P.mainPhase = gg => { const s = H.scripts[seatOf(gg)]; const f = s && (gg.phase === 'main1' ? s.main1 : s.main2); if (f) f(); };
-    P.chooseAttackers = gg => { const s = H.scripts[seatOf(gg)]; if (!s || !s.attack || s._atk) return []; s._atk = true; const pairs = s.attack.map(([a, d]) => [ref(a).o, gg.opps.find(p => p.game === G(d))]); gg.attackPlan = new Map(pairs); return pairs.map(x => x[0]); };
+    P.chooseAttackers = gg => { const s = H.scripts[seatOf(gg)]; if (!s || !s.attack || s._atk) return []; s._atk = true; const pairs = s.attack.map(([a, d]) => [ref(a).o, gg.opps.find(p => p.game === G(split1(d)[0]))]); gg.attackPlan = new Map(pairs); const ws = s.attack.filter(([, d]) => split1(d)[1]).map(([a, d]) => [ref(a).o, ref(d).o]); gg.walkerPlan = new Map(ws); return pairs.map(x => x[0]); };   // (T326: 'me:<planeswalker>' attacks that planeswalker)
     P.chooseDefender = (gg, a) => gg.attackPlan && gg.attackPlan.get(a);
     P.chooseBlocks = (gg, attackers) => { const m = new Map(); for (const s of Object.values(H.scripts)) for (const [b, a] of Object.entries((s && s.blocks) || {})) { const B = ref(b), A = ref(a); if (B.g === gg && B.o && A.o) m.set(A.o, (m.get(A.o) || []).concat(B.o)); } return m; };
     P.respond = (gg, v) => { const f = H.resp[seatOf(gg)]; return f ? f(gg, v) : null; };

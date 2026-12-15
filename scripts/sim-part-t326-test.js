@@ -1708,5 +1708,22 @@ for (const ai of [true, false]) row(`Think Twice from hand: no copy; flashback T
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Mila, Crafty Companion: whenever an opponent attacks one or more planeswalkers you control, put a loyalty counter on each planeswalker you control");
+for (const ai of [true, false]) row(`op attacks my Ajani Goldmane: Ajani +1 loyalty; op attacks me: nothing, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Mila, Crafty Companion // Lukka, Wayward Bonder', 'Ajani Goldmane'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Mila, Crafty Companion // Lukka, Wayward Bonder'); const aj = H.put('me:Ajani Goldmane'); H.put('op:Hill Giant'); H.settle();
+  for (const t of H.t.games) t.pilot.chooseBlocks = () => new Map();
+  const l0 = (aj.counters || {}).loyalty || 0;
+  H.turn('op', { attack: [['op:Hill Giant', 'me:Ajani Goldmane']] });
+  const l1 = (aj.counters || {}).loyalty || 0;
+  check('Ajani got a loyalty counter before damage (4+1-3 = 2) or survived with it', H.log(/Mila, Crafty Companion.*triggers/, 20).length === 1, [l0, l1, aj.zone, H.log(/Mila|Ajani|loyalty/i, 8)]);
+  check('Ajani alive at 2 loyalty', aj.zone === 'battlefield' && l1 === l0 + 1 - 3, [l0, l1, aj.zone]);
+  H.turn('op2', {}); H.turn('me', {});
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('attacking me: no second trigger', H.log(/Mila, Crafty Companion.*triggers/, 40).length === 1, H.log(/Mila/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
