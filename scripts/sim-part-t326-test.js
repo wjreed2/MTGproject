@@ -2812,5 +2812,21 @@ row('Gray Ogre equipped hits for 2: Forest, Lightning Bolt seen: the Bolt exiled
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Salvation Colossus: Unearth—Pay eight {E} (no mana)');
+row('8 energy: unearth offered, pays all 8, returns with haste, exiled at the end step', () => {
+  const H = mk({ me: ['Salvation Colossus', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sc = H.put('me:Salvation Colossus'); g.move(sc, 'graveyard'); g.you.pcounters = Object.assign(g.you.pcounters || {}, { energy: 8 }); g.dirty(); H.settle();
+  let opt = null;
+  H.turn('me', { main1: () => { opt = g.graveyardKeywordOptions().find(o => o.obj === sc && o.kind === 'unearth'); if (opt) g.useGraveyardKeyword(opt); H.settle(); check('on the battlefield after unearth, energy 0', sc.zone === 'battlefield' && g.you.pcounters.energy === 0, [sc.zone, g.you.pcounters.energy]); } });
+  check('unearth was offered', !!opt);
+  check('exiled at the end step', sc.zone === 'exile', sc.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('7 energy: no unearth offered', () => {
+  const H = mk({ me: ['Salvation Colossus', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sc = H.put('me:Salvation Colossus'); g.move(sc, 'graveyard'); g.you.pcounters = Object.assign(g.you.pcounters || {}, { energy: 7 }); g.dirty(); H.settle();
+  check('no unearth option', !g.graveyardKeywordOptions().some(o => o.obj === sc && o.kind === 'unearth'));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -9338,7 +9338,8 @@ class Game {
     for (const obj of this.you.graveyard) for (const kind of ['unearth', 'encore', 'eternalize', 'embalm']) {
       if (this.table && this.table.zoneActBanWhy(this, obj)) break;   // T150: activated abilities of cards in graveyards (lock actsFrom)
       let p = obj.def.keywords.get(kind);
-      if (kind === 'unearth' && obj.def.keywords.has('unearth')) { const ur = RKW.kw(obj.def, 'unearth'); p = ur ? ur.cost : null; }   // P50: its printed cost, read/keyword.js (unread: never)
+      let energy = 0;
+      if (kind === 'unearth' && obj.def.keywords.has('unearth')) { const ur = RKW.kw(obj.def, 'unearth'); p = ur ? ur.cost : null; if (ur && ur.energy) { energy = ur.energy; if (((this.you.pcounters || {}).energy || 0) < energy) continue; } }   // (T326: "Pay eight {E}", Salvation Colossus)   // P50: its printed cost, read/keyword.js (unread: never)
       let parts = null;
       if (kind === 'eternalize' && obj.def.keywords.has('eternalize')) { const er = RKW.kw(obj.def, 'eternalize'); p = er ? er.cost : null; parts = er ? er.parts : null; if (parts && parts.length && !this.optPartsOk({ parts }, obj)) continue; }   // K6: read/keyword.js (unread: never)
       if ((kind === 'encore' || kind === 'embalm') && obj.def.keywords.has(kind)) { const kc = RKW.k2Cost(obj.def, kind); if (kc) p = kc.mana; }   // K2: its printed cost, read/keyword.js (unread: the data's; the lock keeps the card out)
@@ -9347,13 +9348,14 @@ class Game {
       if (!p && kind === 'encore' && grantEnc.length && obj.def.isCreature) { p = encFor(obj.def); if (p && typeof p === 'object') { pc = p; p = '{'; } }   // (its mana cost, already parsed)
       if (!p || !(obj.def.isCreature || (kind === 'unearth' && obj.def.isPermanent)) || !/\{/.test(p)) continue;   // (T133: unearth returns any permanent card, 702.84a)
       const cost = pc || parseCost(p), plan = cost.x ? null : this.planPay(cost);
-      if (plan) out.push(Object.assign({ obj, kind, cost, plan }, parts && parts.length ? { parts } : {}));
+      if (plan) out.push(Object.assign({ obj, kind, cost, plan }, parts && parts.length ? { parts } : {}, energy ? { energy } : {}));
     }
     return out;
   }
   useGraveyardKeyword(o) {
     const obj = o.obj, d = obj.def;
     if (obj.zone !== 'graveyard') return false;
+    if (o.energy) { const pc = this.you.pcounters = this.you.pcounters || {}; if ((pc.energy || 0) < o.energy) return false; pc.energy -= o.energy; this.note(`    pays ${o.energy} energy`); this.dirty(); }   // T326 (Salvation Colossus)
     this.pay(o.plan); this.turnMana += o.cost.generic + o.cost.pips.length;
     this.actEvent(obj, o.kind, null);   // P31f: unearth / encore / eternalize / embalm are activated abilities (702.84a, 702.128a, 702.141a)
     if (o.kind === 'unearth') {

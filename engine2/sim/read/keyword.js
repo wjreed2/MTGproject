@@ -1571,7 +1571,11 @@ SPECIAL.blight = (def, lines) => {
   return { param: null, restriction: null, cost: null, n: Math.max(1, n) };
 };
 SPECIAL.madness = (def, lines) => kwCost(def, lines, 'madness', { parts: true, x: true });
-SPECIAL.unearth = (def, lines) => kwCost(def, lines, 'unearth');
+// T326 (Salvation Colossus): "Unearth—Pay eight {E}." an energy cost (107.14), paid from its controller's energy (Game#useGraveyardKeyword)
+SPECIAL.unearth = (def, lines) => { const r = kwCost(def, lines, 'unearth'); if (!r.unread) return r;
+  const m = /^unearth\s*[—–-]\s*pay (one|two|three|four|five|six|seven|eight|nine|ten|\d+) \{e\}\.?$/i.exec(String(r.unread).trim());
+  const W = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }, n = m ? (W[m[1].toLowerCase()] || +m[1]) : 0;
+  return n ? { param: null, restriction: null, cost: '{0}', energy: n, parts: [], n: 1, line: r.unread } : r; };
 SPECIAL.foretell = (def, lines) => {
   const own = lines.filter(l => /^foretell\b/i.test(l));
   return own.length ? kwCost(def, own, 'foretell') : kwCost(def, lines, 'foretell');
