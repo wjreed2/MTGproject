@@ -736,6 +736,8 @@ class Game {
         if (e.op === 'cost_reduction' && RC.read(e, rec.a, d).by === 'monolith') continue;   // T105: its "once each turn" is Game#monolithKey's
         if (e.op === 'cost_reduction' && RC.read(e, rec.a, d).scope === 'affinity' && RKW.kw(d, 'affinity')) continue;   // T100: the keyword's own record (read/keyword.js affinity, Game#castable)
         if (R.classifyStatic(rec, e)) continue;
+        // T344 (Opposition Agent): its three lines are one rule effects.js search_library plays (read/gain_control.js searchAgent)
+        if (['gain_control', 'exile', 'play_from_zone', 'cost_reduction'].includes(e.op) && require('./read/gain_control').searchAgent(d) && e.rd && (e.rd.by === 'search_agent' || e.rd.by === 'play_from_zone' || e.rd.scope === 'by')) continue;
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
         if (e.op === 'prevent_damage') { const pr = PD.read(e, rec.a, d); if (pr.unread) this.skip(d.name, 'damage prevention not read: ' + String(pr.unread).slice(0, 80)); continue; }   // prevent.js applies the fields
@@ -1201,7 +1203,7 @@ class Game {
     if (obj.escaped && to !== 'stack' && to !== 'battlefield') obj.escaped = false;   // a new object: it no longer "escaped"
     if (from === 'graveyard' && to !== 'graveyard') { const ow = [this].concat(this.table ? this.table.games : []).find(h => h.you.graveyard.includes(obj)); if (ow) ow.turnLog('leftGy').push({ def: obj.def }); obj.leftGyOf = ow || null; }   // P33b: "if a card left your graveyard this turn"
     if (from === 'graveyard' && to !== 'graveyard') { obj.gyCastUntil = 0; obj.gyAdvUntil = 0; }                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
-    if (from === 'exile' && to !== 'exile') { obj.warpedAt = null; obj.exiledWith = null; obj.playableUntil = 0; obj.playMore = 0; obj.playLess = 0; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
+    if (from === 'exile' && to !== 'exile') { obj.warpedAt = null; obj.exiledWith = null; obj.foretold = null; obj.playableUntil = 0; obj.playMore = 0; obj.playLess = 0; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     // A finality counter (122.1h): "If this permanent would be put into a graveyard from the battlefield, exile it instead."
     if (from === 'battlefield' && to === 'graveyard' && obj.counters && obj.counters.finality > 0) { this.note(`    ${obj.def.name} is exiled instead (finality counter)`); to = 'exile'; }
@@ -1320,7 +1322,7 @@ class Game {
     }
     if (from === 'battlefield') obj.exileIfDies = null;
     if (from === 'battlefield') { obj.monstrous = false; obj.renowned = false; obj.bargained = false; obj.hidden = null; }   // …nor can it play what the old one hid (hideaway, 400.7)                         // a new object is not monstrous (701.37c)
-    if (from === 'graveyard') { obj.fbGrant = null; obj.gyKwGrant = null; }
+    if (from === 'graveyard') { obj.fbGrant = null; obj.fbGrantCost = null; obj.gyKwGrant = null; }
     if (wasCreature && to === 'exile' && this.table) this.table.noteExiled(this);
     // An earthbent land that dies or is exiled comes back tapped, a plain land again.
     const quake = from === 'battlefield' && obj.earthbent && !obj.isToken && (to === 'graveyard' || to === 'exile') ? (obj.earthbent === true ? this : obj.earthbent) : null;
@@ -2740,6 +2742,9 @@ class Game {
       if (o.attSeen === now) continue;
       o.attSeen = now;
       if (!now || !now.def || now.zone !== 'battlefield' || !(o.def.isAura || o.def.isEquipment)) continue;
+      // T326: "As this Equipment becomes attached to a creature, choose a color" (Sanctuary Blade; read/replacement.js attachChoose):
+      // its controller chooses now; "the last chosen color" is this one (o.chosenColor, the static's protection reads it)
+      if (o.def.rdReps && o.def.rdReps.attachChoose === 'colour' && !o.neutered && this.isCreature(now) && this.pilot.chooseColor) { const c = this.pilot.chooseColor(this, o, { choice: 'protection' }); if (c) { o.chosenColor = c; this.note(`    ${o.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[c] || c}`); this.dirty(); } }
       const hg = now.home || this; hg.emit('becomes_attached', { obj: now, att: o, attBy: this, controller: 'you' });   // on the host's controller (its own triggers hear it as theirs)
     }
   }
@@ -4239,6 +4244,9 @@ class Game {
     if (combat && src && !to && pl && src.def && src.def.isLegendary) (pl.game || pl).legCdmgKey = this.table ? this.table.turnId() : this.turnKey;
     // P13b: "a creature that dealt damage to you this turn" (Spear of Heliod): any damage to a player, this turn
     if (src && !to && pl) { const k = this.table ? this.table.turnId() : this.turnKey; if (!src.dmgTo || src.dmgTo.key !== k) src.dmgTo = { key: k, to: new Set() }; src.dmgTo.to.add(pl); }
+    // T326: "the greatest amount of damage dealt by a source to a permanent or player this turn" (Impact Resonance; read/amount.js
+    // maxDmgTurn): each record is one source's damage to one recipient at one time, never added up across the turn
+    { const k = this.table ? this.table.turnId() : this.turnKey; if (!T.maxDmg || T.maxDmg.key !== k) T.maxDmg = { key: k, n: 0 }; if (amount > T.maxDmg.n) T.maxDmg.n = amount; }
     if (T.dmgOpen) T.dmgOpen.push(r); else this.dispatchDamage([r]);
   }
   /** T66: which event a life loss belongs to (603.2c, "whenever one or more opponents lose life" triggers once per event): the
@@ -4481,6 +4489,7 @@ class Game {
     if (sp.colors && !sp.colors.some(c => (d.colors || []).includes(c))) return false;   // T133: "each red or green … spell" (Wort)
     if (sp.legendary && !(d.supertypes && d.supertypes.has('legendary'))) return false;
     if (sp.nonLegendary && d.supertypes && d.supertypes.has('legendary')) return false;
+    if (sp.historic && !(d.types.has('artifact') || (d.supertypes && d.supertypes.has('legendary')) || (d.subLc || []).includes('saga'))) return false;   // T326: historic (700.6, Peri Brown)
     // T133: "the first instant or sorcery spell you cast each turn": no other spell of that kind cast before it this turn
     if (sp.firstKind) { const base = Object.assign({}, sp, { firstKind: false }); if ((this.you.castLog || []).some(c => c.obj !== obj && c.def && this.spellFits({ def: c.def, zone: c.from }, base, c.from))) return false; }
     if (sp.mvMin != null && !((d.mv || 0) >= sp.mvMin)) return false;
@@ -5814,7 +5823,7 @@ class Game {
   spellCost(obj, mode) {
     const d = obj.def;
     let base = d.cost;
-    if (mode === 'flashback' || mode === 'escape' || ALT_MODES.has(mode)) { const alt = d.alternative.find(a => a.name === mode), eg = !alt && mode === 'escape' ? this.escapeGrant(obj) : null; base = !alt && mode === 'flashback' && this.hasFlashback(obj) ? d.cost : eg ? (eg.mana ? parseCost(eg.mana) : d.cost) : parseCost(alt && alt.cost);
+    if (mode === 'flashback' || mode === 'escape' || ALT_MODES.has(mode)) { const alt = d.alternative.find(a => a.name === mode), eg = !alt && mode === 'escape' ? this.escapeGrant(obj) : null; base = !alt && mode === 'flashback' && this.hasFlashback(obj) ? (obj.fbGrantCost && obj.fbGrant === (this.table ? this.table.turnId() : this.turnKey) ? parseCost(obj.fbGrantCost) : d.cost) : eg ? (eg.mana ? parseCost(eg.mana) : d.cost) : parseCost(alt && alt.cost);
       // P50: a printed flashback / madness / foretell cost is read/keyword.js's (mana; the other parts: Game#castable / #cast); unread: never cast this way
       if (alt && K2_ALT.has(mode)) { const kc = RKW.k2Cost(d, mode); if (kc) base = parseCost(kc.mana); }
       if (alt && P50_ALT.has(mode) && d.keywords.has(mode)) { const ac = RKW.altCost(d, mode); if (ac) base = parseCost(ac.mana);
@@ -10096,6 +10105,10 @@ class Game {
         for (const [n0, step] of parts) {
           if (!(n0 > 0) || opp.dead) continue;
           // infect, lifelink: Game#damageOpp reads them from the source; toxic only if damage was dealt (702.164c)
+          // T326: "If ~ would deal combat damage to a player, instead put that many +1/+1 counters on ~ and that player mills that
+          // many cards" (Szadek; read/replacement.js def.rdReps.dmgToCounters, 614.1a): no damage is dealt (no lifelink, no trigger)
+          { const dc = !o.neutered && o.def.rdReps && o.def.rdReps.dmgToCounters;
+            if (dc && opp.game) { this.note(`    ${o.def.name}: instead of ${n0} combat damage, ${n0} ${dc.kind} counters and ${opp.game.name} mills ${n0}`); this.addCounter(o, dc.kind, n0); if (dc.mill) opp.game.mill(n0); continue; } }
           const n = this.damageOpp(opp, n0, { combat: true, damage: true, src: o, commander: o.isCommander, step });
           if (!(n > 0)) continue;
           if (toxic && !opp.dead && !(opp.game && opp.game.playerCounterBan())) { opp.poison += parseInt(toxic, 10) || 1; this.emit('player_counter', { player: opp.game, kind: 'poison', amount: parseInt(toxic, 10) || 1, by: this, controller: 'you' }); this.checkOpp(opp); }

@@ -200,6 +200,9 @@ function read(e, a, def, where, ptext, prev) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = e.rd = { key, form: 'put', kind: null };
   const t0 = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
+  // T326: infect / wither's own reminder (Blight Mamba: the data filed "Infect" as a replacement with its two counters): the keyword
+  // is the engine's (Game damage: -1/-1 and poison counters, 702.90 / 702.80), not these effects
+  if (a && a.kind === 'replacement' && /^(infect|wither)\.?$/.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has(lc(at).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''))) { rd.form = 'by'; rd.by = 'keyword:' + lc(at).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''); return rd; }
   // T227: "put two +1/+1 counters on it at the beginning of the next end step" (Protean Hydra) with no condition of the data's to
   // delay it: a delayed trigger (603.7) made as this resolves, rd.later 'end' | 'yourEnd' (effects.js put_counter later())
   const lm = !e.condition && / at the beginning of (the|your) next end step$/.exec(t0);
@@ -208,6 +211,7 @@ function read(e, a, def, where, ptext, prev) {
   const aw = lc(at);
   const kind = rd.kind = kindOf(e, t || aw) || null;
   const who = (e.target && e.target.who) || null;
+  if (e.n && /^the number of colors it is$/i.test(String((e.n.of && e.n.of.text) || e.n.formula || '').trim())) rd.perObj = true;   // T326: each target's own (Jared Carthalion)
   let obj = (e.target && e.target.object) || null;
   const formula = lc(e.n && e.n.formula);
   where = where || (a && a.kind === 'replacement' ? 'replacement' : '');
@@ -231,6 +235,10 @@ function read(e, a, def, where, ptext, prev) {
       || ((x => x && !require('./trigger_cast_spell').readSpellWords(x[1]).unread ? x : null)(/^when you next cast an? ([a-z]+ (?:creature|artifact|enchantment)) spell this turn, (?:that creature|that permanent|it) enters with (an|a|one|two|three|four|five) additional (\+1\/\+1|[a-z]+) counters? on it$/.exec(t)));
     if (m) { rd.form = 'next_cast'; rd.spellType = m[1]; rd.n = NW[m[2]]; rd.kind = m[3]; if (/ /.test(m[1])) { rd.spellType = m[1].split(' ')[1]; rd.spellWords = m[1]; }
       if (e.condition && lc(String(e.condition.text || '').trim()).replace(/[.,]$/, '') === 'when you next cast ' + (/^[aeiou]/.test(m[1]) ? 'an ' : 'a ') + m[1] + ' spell this turn') rd.condRead = true; return rd; } }   // (the data's condition: the head restated)
+  // T326: "When you cast this spell, each player sacrifices X creatures. This creature enters with two +1/+1 counters on it for
+  // each creature sacrificed this way." (Gluttonous Hellkite): its own cast trigger; the spell on the stack enters with them
+  // (effects.js put_counter 'cast_self': obj.castCounters, Game#_entered)
+  if (kind && a && a.trigger && a.trigger.event === 'cast_spell' && /^when you cast this spell\b/.test(aw) && /^this creature enters with (?:an?|one|two|three|four|five|\d+|x) (?:additional )?(?:\+1\/\+1|[a-z]+) counters? on it\b/.test(t1)) { rd.form = 'cast_self'; return rd; }
   // T39: "return it to the battlefield with one fewer <kind> counter on it" (Nine-Lives Familiar): the data's counter step after
   // the return; the return puts them on as it enters (read/reanimate.js rd.fewer; effects.js withCountersOf: the number it had
   // as it last left the battlefield, minus one)
@@ -238,6 +246,9 @@ function read(e, a, def, where, ptext, prev) {
   // T97: "exile it with a hit counter on it" (Mari, the Killing Quill): the data's counter step after the exile, no target: the
   // card that exile just exiled (effects.js exIt, ctx.last)
   if (prev && prev.op === 'exile' && !text && kind && !obj && new RegExp('\\bexile (?:it|that card|that creature) with an? ' + kind.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + ' counter on it\\b').test(aw)) rd.inExile = true;
+  // T326: "Put four time counters on each of those cards that has suspend" (Ecstatic Beauty): of the cards just exiled, only those
+  // with suspend (Game#hasSuspend; the data's condition is that qualifier: effects.js rd.hasSuspend)
+  if (kind === 'time' && /^put (?:a|one|two|three|four|five|six|\d+) time counters? on each of those cards that has suspend$/.test(t) && e.condition && /^each of those cards that has suspend$/.test(lc(String(e.condition.text || '').trim()))) { rd.hasSuspend = true; rd.condRead = true; }
   // K8b: "… on each creature target player controls" runs as Contagion Engine's (effects.js wideCounterTargets: target.object
   // all, the player chosen as it goes on the stack). Where the data gives the player but no object (Requisition Raid) the
   // object is the sentence's; any other shape of it is unread (it would put nothing anywhere)

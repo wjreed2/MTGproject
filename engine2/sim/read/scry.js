@@ -20,6 +20,10 @@ function readWords(w, op, e, a) {
   const verb = op === 'scry' ? 'scr(?:y|ies)' : 'surveils?';
   // the one clause that scries / surveils ("draw a card, then scry 2"; "you gain 2 life and scry 2"; "if you do, scry 2" under
   // its branch): read/mill.js clauseOf
+  // T344: "you and each opponent who voted for a choice you voted for may scry 2" (Model of Unity, after a vote: read/vote.js),
+  // the whole sentence (the clause split below would cut it at "and")
+  { const vm = new RegExp('^you and each opponent who voted for a choice you (?:didn\'?t vote|voted) for (may )?' + verb + ' (\\d+|one|two|three|four|five)$').exec(String(w || '').trim().replace(/\.$/, ''));
+    if (vm) return { form: op, who: 'you_and_voted', voted: require('./vote').votedWords(w), n: 'data', may: !!vm[1] }; }
   let s = require('./mill').clauseOf(w, new RegExp('\\b' + verb + '\\b'), e, a);
   if (s == null) return null;
   s = s.replace(/,$/, '');
@@ -62,6 +66,11 @@ function read(e, a, def) {
     const lr = require('./reveal').read(le, a, def);
     if (lr && lr.form === 'top' && lr.back === 'any' && !lr.unread) { r = { form: 'look', who: 'you' }; Object.defineProperty(rd, 'lookE', { value: le, enumerable: false, writable: true, configurable: true }); }
   }
+  // T326: "you may look at the top X cards of your library … If you do, put one of those cards on top of your library and the
+  // rest on the bottom of your library in any order" (Cream of the Crop): of the cards that look saw (ctx.revealed), one chosen
+  // stays on top, the others go to the bottom (no scry, 701.22); effects.js scryLike 'keep_one'
+  if (!r && op === 'scry' && /^put one of (?:those cards|them) on top of your library and the rest on the bottom of your library in any order$/.test(words)
+    && a && /\blook at the top (?:\w+) cards of your library\b/.test(lc(a.text))) r = { form: 'keep_one', who: 'you' };
   Object.assign(rd, r || { form: 'unread', unread: words || '(no words)' });
   return rd;
 }

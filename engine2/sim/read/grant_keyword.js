@@ -322,8 +322,9 @@ function read(e, a, def) {
     // "Multicolored spells you cast have convoke" (Fallaji Wayfarer), "Legendary creature spells you cast have convoke" (We Ride at Dawn)
     const m2 = !m && /^(multicolou?red|legendary creature) spells you cast have (convoke|improvise)\b/i.exec(at.replace(/\s*\(.*$/, ''));
     // T133: "The first nonartifact spell you cast each turn has improvise" (The Fifteenth Doctor): spell.firstKind (Game#spellFits)
-    const m3 = !m && !m2 && /^the first (non)?(creature|artifact|enchantment|instant|sorcery|instant or sorcery)? ?spell you cast each turn has (convoke|improvise|delve)\.?$/i.exec(at.replace(/\s*\(.*$/, '').trim());
-    if (m3 && m3[3].toLowerCase() === rd.kw) { const ty = m3[2] ? m3[2].toLowerCase().replace(' or ', ' and ') : null; rd.form = 'spell_kw'; rd.spell = { type: m3[1] ? null : ty, non: m3[1] ? ty : null, from: null, firstKind: true }; return (e.rd = rd); }
+    // (T326: "The first historic spell you cast each turn has convoke", Peri Brown: historic, 700.6: artifact, legendary or Saga)
+    const m3 = !m && !m2 && /^the first (non)?(creature|artifact|enchantment|instant|sorcery|instant or sorcery|historic)? ?spell you cast each turn has (convoke|improvise|delve)\.?$/i.exec(at.replace(/\s*\(.*$/, '').trim());
+    if (m3 && m3[3].toLowerCase() === rd.kw && !(m3[1] && /historic/i.test(m3[2] || ''))) { const ty = m3[2] ? m3[2].toLowerCase().replace(' or ', ' and ') : null; rd.form = 'spell_kw'; rd.spell = ty === 'historic' ? { type: null, non: null, from: null, historic: true, firstKind: true } : { type: m3[1] ? null : ty, non: m3[1] ? ty : null, from: null, firstKind: true }; return (e.rd = rd); }
     if (m2) { rd.form = 'spell_kw'; rd.spell = /^multi/i.test(m2[1]) ? { type: null, non: null, from: null, multi: true } : { type: 'creature', non: null, from: null, legendary: true }; return (e.rd = rd); }
     if (!m) { rd.unread = 'spells granted ' + rd.kw + ': ' + at; return (e.rd = rd); }
     rd.form = 'spell_kw'; const ty = m[2] ? m[2].toLowerCase() : null; rd.spell = { type: m[1] ? null : ty, non: m[1] ? ty : null, from: m[3] ? m[3].toLowerCase().replace(/^your /, '') : null };

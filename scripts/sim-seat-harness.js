@@ -27,7 +27,9 @@ function mk(decks, opts) {
     choose: q => { const v = pick(q, null); if (HS.aimObj && q.cands.includes(HS.aimObj)) return [HS.aimObj]; if (v == null) return [].concat(q.dflt || []); return q.cands.filter(c => [].concat(v).some(x => x === (c.def ? c.def.name : c))); },
     chooseTargetPlayer: (g, ctx, e) => { const v = pick({ what: 'target_player' }, null); if (typeof v === 'string') return playerOf(g, v); return HS.aimPlayer || { opp: g.opps[0] }; },   // t26: ans.target_player 'seat' (or { seq: [...] })
     chooseAnyTarget: (g, ctx, w) => { pick({ what: 'any_target', text: JSON.stringify(w && w.aim) }, null); if (HS.aimObj) return { obj: HS.aimObj }; return HS.aimPlayer || null; },
-    chooseDamageTargets: (g, ctx, spec) => { pick({ what: 'damage_targets', text: JSON.stringify(spec, (k, v) => (v && v.def ? v.def.name : v && v.you ? 'G' : v)).slice(0, 200) }, null); return null; },
+    chooseDamageTargets: (g, ctx, spec) => { const v = pick({ what: 'damage_targets', text: JSON.stringify(spec, (k, v) => (v && v.def ? v.def.name : v && v.you ? 'G' : v)).slice(0, 200) }, null);
+      // T326: ans.damage_targets ['Hill Giant', …]: those candidates by card name (none answered: null, as before)
+      if (v == null) return null; const want = [].concat(v); return (spec.cands || []).filter(c => c && c.obj && c.obj.def && want.includes(c.obj.def.name)); },
     chooseStack: list => { HS.asked.push('stack: [' + list.map(x => nm(x.it && (x.it.obj || x.it.src))) + ']'); const f = HS.stackPick; return f ? f(list) : list[list.length - 1] || null; },
     priority: (g, v) => (HS.resp.me ? HS.resp.me(g, v) : null),
     mainPhase: g => { const sc = HS.scripts.me; const f = sc && (g.phase === 'main1' ? sc.main1 : sc.main2); if (f) f(); },

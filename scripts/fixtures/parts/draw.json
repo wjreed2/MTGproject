@@ -4106,7 +4106,7 @@
     },
     {
      "count": {
-      "op:Hill Giant": 0,
+      "op:Hill Giant": 1,
       "me:hand": "+0",
       "op:hand": "+2",
       "op2:hand": "+0"

@@ -2979,6 +2979,9 @@ function makePilot(options) {
       else for (const h of g.table ? g.livingOpps().map(p => p.game) : []) for (const o of h.bf) if (!o.def.isLand && (!(c && c.blockers) || h.isCreature(o))) add(o);
       return n.odd > n.even ? 'odd' : 'even';
     },
+    /** T344: "Each player secretly chooses a number 0 or greater" (Wheel of Misfortune): the highest bidders take that much damage,
+     *  everyone above the lowest wheels their hand. A thin hand wants the new seven (1, rarely the highest); otherwise 0. */
+    chooseBid(g, src) { return g.you.hand.length <= 2 && g.you.life > 6 ? 1 : 0; },
     chooseNumber(g, src, lo, hi) {
       const all = g.bf.concat(g.table ? g.foreignBf() : []).filter(o => (o.home || g).isCreature(o) && !(o.home || g).hasKw(o, 'indestructible'));
       let best = hi, bestV = -Infinity;
@@ -3257,7 +3260,10 @@ function makePilot(options) {
      *  cards that serve forG least: its worst N when they go to its hand, its best N when they go elsewhere (graveyard). */
     chooseForOther(g, cards, n, forG, to, src) { const ranked = forG.pilot.chooseCards(forG, cards.slice(), cards.length, 'hand') || cards.slice(); return to === 'hand' ? ranked.slice(-n) : ranked.slice(0, n); },
     /** T19: which pile goes to the hand: 0 or 1, the more valuable. */
-    choosePile(g, a, b, src, purpose) { const E = require('./effects'); const more = E.pileValue(g, b) > E.pileValue(g, a) ? 1 : 0; return purpose === 'sacrifice' ? 1 - more : more; },   // T40: 'sacrifice': the pile worth less
+    choosePile(g, a, b, src, purpose) { const E = require('./effects');
+      // T344 'hand_facedown' (Sauron's Ransom): pile a is face down: worth its count at the face-up pile's average card (unseen)
+      if (purpose === 'hand_facedown') { const per = b.length ? E.pileValue(g, b) / b.length : 1; return E.pileValue(g, b) >= a.length * per && b.length >= a.length ? 1 : 0; }
+      const more = E.pileValue(g, b) > E.pileValue(g, a) ? 1 : 0; return purpose === 'sacrifice' ? 1 - more : more; },   // T40: 'sacrifice': the pile worth less
     chooseCounterHome(g, cs, n, kind, src) { return cs.length ? this.chooseKeep(g, cs) : null; },
     /** "Draw up to N cards": how many (0..max). As many as it can without running its library too low. */
     // "…pay any amount of {E}. It deals that much damage to that permanent" (Galvanic Discharge): enough to kill it, else all

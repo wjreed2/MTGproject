@@ -346,12 +346,7 @@
     "Prisoner's Dilemma": [
      "the deck check never saw this work: Each opponent secretly chooses silence or snitch, then the choices are revealed.",
      "the deck check never saw this work: If each opponent chose silence, Prisoner's Dilemma deals 4 damage to each of them.",
-     "the deck check never saw this work: If each opponent chose snitch, Prisoner's Dilemma deals 8 damage to each of them.",
-     "the deck check never saw this work: Otherwise, Prisoner's Dilemma deals 12 damage to each opponent who chose silence.",
-     "the engine can't yet do: Each opponent secretly chooses silence or snitch, then the choices are revealed.",
-     "the engine can't yet do: If each opponent chose silence, Prisoner's Dilemma deals 4 damage to each of them.",
-     "the engine can't yet do: If each opponent chose snitch, Prisoner's Dilemma deals 8 damage to each of them.",
-     "the engine can't yet do: Otherwise, Prisoner's Dilemma deals 12 damage to each opponent who chose silence."
+     "the deck check never saw this work: Otherwise, Prisoner's Dilemma deals 12 damage to each opponent who chose silence."
     ],
     "Return the Favor": [
      "the deck check never saw this work: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
@@ -370,11 +365,7 @@
     ],
     "Wheel of Misfortune": [
      "the deck check never saw this work: Each player secretly chooses a number 0 or greater, then all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way.",
-     "the deck check never saw this work: Each player who didn't choose the lowest number discards their hand, then draws seven cards.",
-     "the deck check never saw this work: Wheel of Misfortune deals damage equal to the highest number to each player who chose that number.",
-     "the engine can't yet do: Each player secretly chooses a number 0 or greater, then all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way.",
-     "the engine can't yet do: Each player who didn't choose the lowest number discards their hand, then draws seven cards.",
-     "the engine can't yet do: Wheel of Misfortune deals damage equal to the highest number to each player who chose that number."
+     "the deck check never saw this work: Each player who didn't choose the lowest number discards their hand, then draws seven cards."
     ],
     "Wild Magic Surge": [
      "the deck check never saw this work: They put that card onto the battlefield and the rest on the bottom of their library in a random order."
@@ -906,9 +897,7 @@
      "the engine can't yet do: At the beginning of the next end step, exile that token unless Sauron is your Ring-bearer."
     ],
     "Sauron's Ransom": [
-     "the deck check never saw this work: Put one pile into your hand and the other into your graveyard.",
-     "the engine can't yet do: Put one pile into your hand and the other into your graveyard.",
-     "the engine can't yet do: They look at the top four cards of your library and separate them into a face-down pile and a face-up pile."
+     "the deck check never saw this work: Put one pile into your hand and the other into your graveyard."
     ],
     "Summons of Saruman": [
      "the deck check never saw this work: You may cast an instant or sorcery spell with mana value X or less from among them without paying its mana cost.",
@@ -1533,8 +1522,7 @@
      "the deck check never saw this work: • Legion — Whenever a creature you control dies, put two +1/+1 counters on target creature you control."
     ],
     "Desdemona, Freedom's Edge": [
-     "the deck check never saw this work: Whenever Desdemona attacks, target creature card in your graveyard that's an artifact or that has mana value 3 or less gains escape until end of turn.",
-     "the engine can't yet do: Whenever Desdemona attacks, target creature card in your graveyard that's an artifact or that has mana value 3 or less gains escape until end of turn."
+     "the deck check never saw this work: The escape cost is equal to its mana cost plus exile two other cards from your graveyard."
     ],
     "ED-E, Lonesome Eyebot": [
      "the deck check never saw this work: ED-E My Love — Whenever you attack, if the number of attacking creatures is greater than the number of quest counters on ED-E, put a quest counter on it.",
@@ -1592,10 +1580,6 @@
     ],
     "Goblin Welder": [
      "the deck check never saw this work: {T}: Choose target artifact a player controls and target artifact card in that player's graveyard."
-    ],
-    "Impact Resonance": [
-     "the deck check never saw this work: Impact Resonance deals X damage divided as you choose among any number of target creatures, where X is the greatest amount of damage dealt by a source to a permanent or player this turn.",
-     "the engine can't yet do: Impact Resonance deals X damage divided as you choose among any number of target creatures, where X is the greatest amount of damage dealt by a source to a permanent or player this turn."
     ],
     "Loreseeker's Stone": [
      "the deck check never saw this work: This ability costs {1} more to activate for each card in your hand."
@@ -1969,12 +1953,7 @@
     "Prisoner's Dilemma": [
      "the deck check never saw this work: Each opponent secretly chooses silence or snitch, then the choices are revealed.",
      "the deck check never saw this work: If each opponent chose silence, Prisoner's Dilemma deals 4 damage to each of them.",
-     "the deck check never saw this work: If each opponent chose snitch, Prisoner's Dilemma deals 8 damage to each of them.",
-     "the deck check never saw this work: Otherwise, Prisoner's Dilemma deals 12 damage to each opponent who chose silence.",
-     "the engine can't yet do: Each opponent secretly chooses silence or snitch, then the choices are revealed.",
-     "the engine can't yet do: If each opponent chose silence, Prisoner's Dilemma deals 4 damage to each of them.",
-     "the engine can't yet do: If each opponent chose snitch, Prisoner's Dilemma deals 8 damage to each of them.",
-     "the engine can't yet do: Otherwise, Prisoner's Dilemma deals 12 damage to each opponent who chose silence."
+     "the deck check never saw this work: Otherwise, Prisoner's Dilemma deals 12 damage to each opponent who chose silence."
     ],
     "Soul Snare": [
      "the deck check never saw this work: {W}, Sacrifice this enchantment: Exile target creature that's attacking you or a planeswalker you control."
@@ -2013,7 +1992,6 @@
     "Niko Defies Destiny": [
      "the deck check never saw this work: I — You gain 2 life for each foretold card you own in exile.",
      "the deck check never saw this work: III — Return target card with foretell from your graveyard to your hand.",
-     "the engine can't yet do: I — You gain 2 life for each foretold card you own in exile.",
      "the engine can't yet do: III — Return target card with foretell from your graveyard to your hand."
     ],
     "Ranar the Ever-Watchful": [

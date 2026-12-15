@@ -404,7 +404,7 @@ function staticOf(a, e, def) {
   // "You may cast [artifact / Aura and Equipment / historic / colorless] spells as though they had flash" (Leyline of
   // Anticipation, Sigarda's Aid, Raff Capashen), "Any player may cast Sliver spells …" (Quick Sliver), "The first creature
   // spell you cast each turn … can be cast as though it had flash" (Radagast): a cast permission (Game#flashOk)
-  { const cf = castFlashOf(lc(a.text)) || (!/\b(as long as|if|during)\b/.test(lc(a.text)) && castFlashOf(lc(e.text))); if (cf) return cf; }   // (Kianne's "as long as its power is even": not read)
+  { const cf = castFlashOf(lc(a.text)) || ((!/\b(as long as|if|during)\b/.test(lc(a.text)) || (e.condition && require('./branch').isRead(e.condition))) && castFlashOf(lc(e.text))); if (cf) return cf; }   // (T326 Kianne: under a condition the condition reader reads, Game#flashOk asks it)
   // T121: Aluren's flash, one permission with its free cast (read/restriction.js lock 'aluren', Game#spellCost): a cast permission
   // for creature spells up to that mana value, any player, only while that table rule holds and only for a spell cast that way
   { const al = /^any player may cast creature spells with mana value (\d+) or less without paying their mana costs and as though they had flash\.?$/.exec(lc(a.text).trim());
@@ -680,6 +680,19 @@ function formOf(a, e, def) {
       return null;
     } }
   if (kw === 'flashback' && obj && obj.zone === 'graveyard' && /equal to its mana cost/i.test(text + ' ' + (e.keyword_param || '') + ' ' + at)) return { form: 'flashback', targeted: /\btarget\b/i.test(text) };
+  // T326: "Target legendary creature card in your graveyard gains escape until end of turn. The escape cost is equal to its mana
+  // cost plus exile three other cards from your graveyard." (Confession Dial, Desdemona): the card chosen gets escape this turn
+  // (obj.escGrant, Game#escapeGrant); "that's an artifact or that has mana value N or less" (Desdemona) read here (orArtMv). The
+  // cost sentence the data files apart is this grant's ('cost_part')
+  { const EN = { one: 1, two: 2, three: 3, four: 4, five: 5 }, cm = /\bthe escape cost is equal to its mana cost plus exile (one|two|three|four|five) other cards? from your graveyard\b/i.exec(at);
+    if (kw === 'escape' && cm && obj && obj.zone === 'graveyard' && /\btarget [a-z ]*cards? in your graveyard\b[^.]*\bgains escape until end of turn\b/i.test(text)) {
+      const ot = lc(obj.text || '').trim(), q = /^that'?s an artifact or that has mana value (\d+) or less$/.exec(ot);
+      if (!ot || q || /^(?:legendary )?(?:creature )?cards?$/.test(ot)) return { form: 'escape_target', targeted: true, n: EN[lc(cm[1])], orArtMv: q ? +q[1] : null, legendary: /^legendary\b/.test(ot) }; }
+    if (kw === 'escape' && cm && !obj && /^the escape cost is equal to its mana cost plus exile (?:one|two|three|four|five) other cards? from your graveyard\.?$/i.test(text.trim()) && /\bgains escape until end of turn\b/i.test(at)) return { form: 'cost_part' }; }
+  // T326: "target instant or sorcery card in your graveyard gains flashback {2}{R}{G} until end of turn" (The Fugitive Doctor):
+  // its flashback cost is the one written (obj.fbGrantCost, Game#spellCost)
+  { const fm = kw === 'flashback' && obj && obj.zone === 'graveyard' && /\btarget [a-z ]*cards? in your graveyard gains flashback ((?:\{[0-9wubrgc]\})+) until end of turn\b/i.exec(text + ' ' + at);
+    if (fm) return { form: 'flashback', targeted: true, cost: fm[1].toUpperCase() }; }
   if (kw === 'goad' || /\b(are|is) goaded\b/i.test(text)) return { form: 'goaded', forGood: /rest of the game|permanent/i.test(text + ' ' + (e.duration || '')), parked: true };
   if (/^(then )?suspect (up to one )?(target creature|it|that creature)\b/i.test(text.trim())) return { form: 'suspect', targeted: /\btarget\b/i.test(text) };
   if (/^(then )?goad all suspected creatures\.?$/i.test(text.trim())) return { form: 'goad_suspected' };

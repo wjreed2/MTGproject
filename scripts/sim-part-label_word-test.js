@@ -38,7 +38,7 @@ console.log('reader: which words are labels, and whether the lines under them ar
     ['Commissar Severina Raine', 'leading from the front', 'read', 'an attack trigger'],
     ['Commissar Severina Raine', 'summary execution', 'read', 'an activated ability'],
     ["Council's Judgment", 'will of the council', 'read', 'an object vote (701.38, T69 read/vote.js: the play is in sim-part-vote-test.js)'],
-    ['Expropriate', "council's dilemma", 'unread', 'voting: "the voter" is not read (T69)'],
+    ['Expropriate', "council's dilemma", 'read', 'a choice vote; "owned by the voter" and "for each time / money vote" read (T344: the play is in sim-part-vote-test.js)'],
     ["Selvala's Stampede", "council's dilemma", 'read', 'a choice vote (T69); its reveal is not'],
     ['Captain Mar-Vell, Space-Born', 'cosmic awareness', 'unread', 'the condition "an opponent has cast a spell this turn" is not read'],
     ['Gyruda, Doom of Depths', 'companion', 'not a label', 'companion has rules (702.139)'],

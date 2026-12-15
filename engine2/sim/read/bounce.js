@@ -34,7 +34,9 @@ function read(e, a, def, cl) {
   const own = lc(e.text).replace(/\.$/, '');
   const f = (e.target && e.target.object) || {};
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (f.text || '') + '|' + (e.zone_from || '') + '|' + lc(e.condition && e.condition.text);
-  if (e.rd && (e.rd.key === key || (e.rd.form && (!own || e.rd.own === own)))) return e.rd;
+  // (T326: an unread reading of an effect with no words of its own is not kept for another ability's words: a granted
+  // ability's effects are read again with the quoted words, read/grant_ability.js readGranted; Aethermage's Touch)
+  if (e.rd && (e.rd.key === key || (e.rd.form && (!own ? e.rd.form !== 'unread' : e.rd.own === own)))) return e.rd;
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }   // P45b: read/reveal.js read these words as the reveal's
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
@@ -132,6 +134,9 @@ function classify(e, rd, w0, at, a, def) {
   // T40: "exile cards from the top of your library until you exile a nonland card. You may cast it … If you don't, put that
   // card into your hand" (Breaching Dragonstorm): the card that exile stopped on (ctx.untilHit), if it is still in exile
   if (e.zone_from === 'exile' && /^(?:if you don'?t,? )?put (?:that card|it) into your hand$/.test(w) && /\bexile cards from the top of your library until you exile a nonland card\b(?! with| that)/.test(at)) return set('until_hit');
+  // "exile the top four cards of your library. You may cast any number of spells from among them … Put the rest into your
+  // hand." (Glorious Purpose): the cards that exile took, those still in exile (effects.js 'exiled'; a card cast has left)
+  if (e.zone_from === 'exile' && /^put the rest into your hand$/.test(w) && /\bexile the top (?:[a-z]+|\d+) cards of your library\b[^.]*\.\s*you may cast [^.]*\bfrom among them\b/.test(at)) return set('exiled');
   // picks from cards just looked at / revealed / exiled ("put one of them into your hand")
   if (e.zone_from === 'library' || e.zone_from === 'graveyard' || (e.zone_from === 'exile' && !/\bexiled with\b/.test(w))) {
     if (/\bthe rest\b|\bthe other\b/.test(w) && !/\binto your hand\b/.test(w)) return unread(w);
@@ -209,6 +214,9 @@ function classify(e, rd, w0, at, a, def) {
   const anaphor = /^(?:then )?(?:you may )?return (?:that creature|that land|that artifact|that enchantment|that permanent|that token)\b/.test(w) ? 'that'
     : /^(?:then )?(?:you may )?return (?:it|them)\b/.test(w) ? 'it' : null;
   { const q = qualifierUnread(rd.sharesType ? Object.assign({}, f, { text: lc(f.text).replace(/^that shares a (?:permanent|card) type with it$/, '') || undefined }) : f); if (q) return unread('qualifier: ' + q); }
+  // T326: "{U}{B}, Pay 1 life: Return Wydwen to its owner's hand." (Wydwen, the Biting Gale): this permanent by its own name
+  { const m = /^(?:then )?(?:you may )?return ([a-z][a-z' -]*?) to its owner'?s hand$/.exec(w), nm = lc(def && def.name);
+    if (m && nm && def.isPermanent && !(e.target && e.target.n_targets) && (m[1] === nm || m[1] === nm.split(',')[0].trim() || m[1] === nm.split(' // ')[0])) return set('permanent', { anaphor: null, self: true }); }
   if (f.types || f.or_self || f.all || f.sub || f.controller || f.text || who === 'any' || anaphor
       || /^(?:then )?(?:you may )?return (?:target|another target|other target|up to|all|each|any number|two target|three target|x target|this|enchanted|equipped|a |an )\b/.test(w))
     return set('permanent', { anaphor, self: !!(f.or_self && !f.types && !f.sub) });

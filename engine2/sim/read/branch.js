@@ -175,6 +175,12 @@ const READ = [
   [/^if the player does$/, () => ({ k: 'did', when: false, who: 'that' })],
   [/^if (they|that player|he or she|the player) (?:don'?t|doesn'?t)\b/, m => ({ k: 'did', neg: true, who: m[1] === 'the player' ? 'that' : m[1] })],
   [/^if you can'?t$/, () => ({ k: 'did', neg: true, who: 'you', cant: true })],
+  // T326: "If you can't sacrifice a creature, tap this creature and you lose 7 life" (Xathrid Demon): the sacrifice earlier in the
+  // ability took nothing (ctx.sacrificedAll), whatever the steps between did
+  [/^if you can'?t sacrifice an? ([a-z]+)$/, m => ({ k: 'cant_sac', noun: m[1] })],
+  // T326: "Exile target card from an opponent's graveyard. If no cards are in that graveyard, flip this creature." (Nezumi
+  // Graverobber): the graveyard the card just exiled came from (its owner's), now empty
+  [/^if no cards are in that graveyard$/, () => ({ k: 'that_gy_empty' })],
   [/^if (?:they|that player|the player) can'?t$/, () => ({ k: 'did', neg: true, who: 'that', cant: true })],
   // a die's result as changed (Deck of Many Things: "If the result is 0 or less"); Chaos Dragon's "if one or more opponents had the highest result"
   [/^if the result is (\d+) or (less|greater|more)$/, m => ({ k: 'die_result', n: +m[1], op: m[2] === 'less' ? '<=' : '>=' })],
@@ -273,6 +279,8 @@ const READ = [
   [/^if its power was different from its base power$/, () => ({ k: 'lki_pow_diff' })],   // Jason Bright: as it last existed
   // "if its power is 3 or greater" (Tribute to the World Tree), "if that creature's toughness is 2 or less", "if it has power 4 or greater"
   [/^(?:if|as long as) (its|this creature'?s|that creature'?s) (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt', who: m[1] === 'its' ? 'its' : /^this/.test(m[1]) ? 'this' : 'that', stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
+  // T326: "As long as Kianne's power is even" (Kianne, Corrupted Memory): this creature, by its name or "this creature's"
+  [/^(?:if|as long as) (this creature|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?)'s (power|toughness) is (even|odd)$/, (m, t, raw) => ((m[1] !== 'this creature' && (/^(it|that|this|a|an|each|target|another)\b/.test(m[1]) || !nameWord(m[1].split(' ')[0], raw))) ? null : { k: 'pt', who: 'this', stat: m[2], parity: m[3] })],
   // T5: "if Cloud has power 7 or greater" (Cloud, Ex-SOLDIER): this creature, by its name (capitalised in the printed words)
   [/^if (this creature|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?) has power (\w+) or (greater|less)$/, (m, t, raw) => (num(m[2]) == null || (m[1] !== 'this creature' && (/^(it|that|this|a|an|each|target|another)\b/.test(m[1]) || !nameWord(m[1].split(' ')[0], raw))) ? null : { k: 'pt', who: 'this', stat: 'power', cmp: m[3] === 'greater' ? '>=' : '<=', n: num(m[2]) })],
   // T5: "If the sacrificed creature's toughness was 4 or greater" (Witch's Oven): the creature sacrificed to pay the cost, as it last existed
@@ -858,6 +866,12 @@ const READ_TAIL = [
   // T344: "For each player who chose fame" (Seize the Spotlight): the branch op runs once per such player (read/vote.js parse); as
   // a gate it holds (filter.js evalRd), the loop is the branch's
   [/^for each (?:player|opponent) who chose ([a-z][a-z' -]*?)$/, m => ({ k: 'chose_each', opt: m[1] })],
+  // T344 (Tevesh Szat, Doom of Fools +1): "draw another card if the sacrificed permanent was a commander" (filter.js sac_commander)
+  [/^if the sacrificed permanent was a commander$/, () => ({ k: 'sac_commander' })],
+  // T344 (Expropriate): "For each time vote": the branch op runs once per such vote of the ability's vote (read/vote.js parse)
+  [/^for each ([a-z][a-z' -]*?) vote$/, m => ({ k: 'vote_each', opt: m[1] })],
+  // T344 (Prisoner's Dilemma): every player of this ability's choice round chose it (filter.js evalRd chose_all: ctx.votes)
+  [/^if each (?:player|opponent) chose ([a-z][a-z' -]*?)$/, m => ({ k: 'chose_all', opt: m[1] })],
   // T344: "if it's controlled by the chosen player" (Stalking Leonin, Emissary of Grudges): the object the effect is about (its
   // one target) is controlled by the player its source chose (obj.chosenPlayer), checked as it resolves (608.2c)
   [/^if it'?s controlled by the chosen (?:player|opponent)$/, () => ({ k: 'it_chosen_ctl' })],

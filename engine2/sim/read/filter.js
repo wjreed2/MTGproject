@@ -142,7 +142,7 @@ function mark(def) {
     const f = e.target && e.target.object;
     if (!e.rd && f && f.text && VIA_MATCH.has(e.op) && unreadQualifier(f, def)) { try { const R = require('./' + e.op); if (R.read) R.read(e, ab, def); } catch (_) { /* no reader */ } }
     // a reader that read the subject itself (grant_keyword's spell form: "instant and sorcery spells you cast from your hand"; rd.ownQual: P25b gain_control's exchanges) keeps it
-    if (e.rd && typeof e.rd === 'object' && !e.rd.unread && !e.rd.spell && !e.rd.ownQual && f && f.text && VIA_MATCH.has(e.op)) { const q = unreadQualifier(f, def); if (q) e.rd.unread = 'qualifier: ' + q; }
+    if (e.rd && typeof e.rd === 'object' && !e.rd.unread && e.rd.form !== 'by' && !e.rd.spell && !e.rd.ownQual && f && f.text && VIA_MATCH.has(e.op)) { const q = unreadQualifier(f, def); if (q) e.rd.unread = 'qualifier: ' + q; }
     for (const k of ['sub', 'then', 'else']) if (e[k]) walkM([].concat(e[k]));
     if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walkM([].concat(o));
   } };

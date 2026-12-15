@@ -568,6 +568,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     const q = m[1].slice(0, tm.index).trim();
     rd.to = 'each'; rd.each = { perms: { types: tm[1] === 'permanent' ? [] : [tm[1]], all: true, text: q || undefined }, players: null, ofAim: m[2] === 'opponent' ? 'opps' : 'all' };
   } else if (rd.from === 'each_src' && /^\s*to its (?:controller|owner)$/.test(toW)) { rd.to = 'player'; rd.player = 'src_ctl'; }   // Rakdos Charm: each to its own controller
+  // T344 (Wheel of Misfortune): "deals damage equal to the highest number to each player who chose that number": the highest
+  // bidders of the secret bid just revealed (effects.js bidOp), the caster too
+  else if (/\bto each player who chose that number$/.test(toW.trim()) && /\bdeterm\w* the highest and lowest numbers\b/.test(at)) { rd.to = 'each'; rd.each = { perms: null, players: 'bid_high' }; rd.ownQual = true; }
   else if (who === 'you' || /^ ?(?:to )?you$|\bdamage to you\b/.test(toW) && !/\byou and\b|\bto you or\b/.test(toW)) rd.to = 'you';
   // (T47, Viseling / Iron Maiden: "at the beginning of each opponent's upkeep, … deals X damage to that player" is the event's
   // player, not each opponent, whatever the data's who says; as Sulfuric Vortex below)
@@ -576,6 +579,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     if (/\beach other opponent\b|\beach opponent other than (?:that player|that opponent|the defending player)\b/.test(toW)) { rd.to = 'each'; rd.each = { perms: null, players: 'opps_but_evt' }; }
     else if (/\beach opponent other than\b/.test(toW)) { rd.unread = 'each other opponent'; return rd; }
     else if (/\beach opponent who discarded their hand this way$/.test(toW.trim()) && !o.all) { rd.to = 'each'; rd.each = { perms: null, players: 'opps_discarded' }; if (e.condition && /^who discarded their hand this way$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }   // T16 (Snort)
+    // T344: "deals 12 damage to each opponent who chose silence" (Prisoner's Dilemma, after its choice round: read/vote.js)
+    else if (/\beach opponent who chose ([a-z][a-z' -]*?)$/.test(toW.trim()) && !o.all) { rd.to = 'each'; rd.each = { perms: null, players: 'opps_chose', opt: /\beach opponent who chose ([a-z][a-z' -]*?)$/.exec(toW.trim())[1] }; if (o.text && /^who chose [a-z][a-z' -]*$/i.test(String(o.text).trim())) rd.ownQual = true; }   // (the data's object words are this player qualifier)
     else rd.to = 'each', rd.each = { perms: o.all ? Object.assign({}, o, { all: undefined }) : null, players: 'opps' };
     // the object of the effect is the source ("Target creature you control deals damage … to each other creature and each opponent")
     const em = !o.all && rd.each.players === 'opps' && /\bto each (other )?(creature|planeswalker|permanent)\b/.exec(toW);
@@ -649,6 +654,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // "…If the creature you control has trample, excess damage is dealt to that creature's controller instead"
   if (/\bexcess damage is dealt to (?:that creature'?s|its) controller instead\b/.test(bw)) { rd.excess = 'controller'; if (/\bif the creature you control has trample\b/.test(bw)) rd.excessIf = 'trample'; }
   if (rd.from === 'aim_own' && rd.fromAim && o.controller === 'you' && rd.to === 'aim' && !rd.aim) delete rd.fromAim.filter;
+  // T326 (a silent misreading found, Shellshock): "For each opponent, choose up to one target creature that player controls. ~ deals
+  // X damage to each of those creatures": the creatures chosen per opponent, not each opponent; no per-opponent damage targets yet
+  if (!rd.unread && rd.to === 'each' && rd.each && !rd.each.perms && /^for each opponent, choose up to one target [a-z ]+ that player controls\.[^.]*\bdeals [^.]*\bdamage to each of those\b/.test(at)) { rd.unread = 'per-opponent targets: ' + at.slice(0, 120); return rd; }
   // T326: "target enchantment deals damage … to its controller" (Enchanter's Bane): "its" is the target dealing it, so the player is
   // that permanent's controller (the dealing loop: aim_ctl), not the trigger's event's
   if (rd.from === 'aim' && rd.to === 'player' && rd.player === 'evt_ctl' && /^target [a-z ]+ deals [^.]*?damage [^.]*?\bto its controller\b/.test(own)) rd.player = 'aim_ctl';

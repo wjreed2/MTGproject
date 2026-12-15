@@ -237,6 +237,13 @@ function one(rec, def) {
   // riders (choose an opponent, attach, become a copy) stay unread.
   if (/^as ~ transforms into ~, you get an emblem with "[^"]+"$/.test(t) && effs.length && effs.every(e => { if (!e || e.op !== 'grant_ability') return false; let r = null; try { r = require('./grant_ability').read(e, a, def); } catch (_) { r = null; } return !!r && r.form === 'emblem' && !r.unread; }))
     return { form: 'as_transform', cls: { kind: 'read_elsewhere' } };
+  // T326: "As this Equipment becomes attached to a creature, choose a color. Equipped creature gets +2/+0 and has protection from
+  // the last chosen color." (Sanctuary Blade): the choice is made as it becomes attached (Game#attachCheck o.chosenColor); the
+  // sentences after it are a static ability (parse moves the record to def.statics; read/grant_keyword.js protChoose)
+  if (/^as (?:this equipment|~) becomes attached to a creature, choose a colou?r\b/i.test(t) && effs.length && effs.every(e => e && (e.op === 'pump' || (e.op === 'grant_keyword' && e.rd && e.rd.protChoose === 'colour')))) return { form: 'attach_choose', attachChoose: 'colour', cls: { kind: 'read_elsewhere' } };
+  // T326: "If ~ would deal combat damage to a player, instead put that many +1/+1 counters on ~ and that player mills that many
+  // cards" (Szadek, Lord of Secrets): Game's combat damage step (def.rdReps.dmgToCounters); its put_counter and mill are this one's
+  if (/^if ~ would deal combat damage to a player, instead put that many \+1\/\+1 counters on ~ and that player mills that many cards$/i.test(t)) return { form: 'dmg_to_counters', dmgToCounters: { kind: '+1/+1', mill: true }, cls: { kind: 'read_elsewhere' } };
   // damage prevented or redirected: the prevention reader's (def.rdPrev)
   if (PD.VERB.test(t) && /\bdamage\b/.test(t)) {
     const pe = effs.find(x => x.op === 'prevent_damage');
@@ -403,6 +410,8 @@ function parse(def) {
       for (const e of rec.a.effects || []) if (e && e.op === 'gain_control') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
     }
     else if (rd.form === 'rad_gain') out.radGain = true;   // T221 (Game#radStep)
+    else if (rd.form === 'attach_choose') { out.attachChoose = rd.attachChoose; (out.toStatics = out.toStatics || []).push(rec); }   // T326 (Sanctuary Blade)
+    else if (rd.form === 'dmg_to_counters') { out.dmgToCounters = rd.dmgToCounters; for (const e of rec.a.effects || []) if (e && (e.op === 'put_counter' || e.op === 'mill')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Szadek)
     else if (rd.form === 'lose_instead') { out.loseInstead = { exileSelf: true, life: 1 }; for (const e of rec.a.effects || []) if (e && (e.op === 'exile' || e.op === 'cant_lose')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }
     else if (rd.form === 'scry_plus') { out.scryPlus = (out.scryPlus || 0) + rd.scryPlus; for (const e of rec.a.effects || []) if (e && e.op === 'scry') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }
     else if (rd.form === 'enter_sac') {   // T215: the sacrifice the data filed under it is this replacement's (Game#move)
@@ -432,7 +441,8 @@ function parse(def) {
       try { Object.defineProperty(e, 'rdBy', { value: 'replacement', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
     }
   }
-  def.rdReps = out.enterUnderOpp || out.loseInstead || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
+  if (out.toStatics) { for (const rec of out.toStatics) { def.replacements.splice(def.replacements.indexOf(rec), 1); (def.statics = def.statics || []).push(rec); } delete out.toStatics; }
+  def.rdReps = out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
   return def;
 }
 /** The unread replacement abilities of a card (the lock: words:replacement). */

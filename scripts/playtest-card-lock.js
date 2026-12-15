@@ -761,6 +761,9 @@ function whoAmountGap(e, a, q, rda) {
   if (hk === q) return null;
   if (q.of && /\btarget (?:player|opponent)\b/i.test(String(q.of.text || '')) && /^target_(?:player|opponent)$/.test((e.target && e.target.who) || '')) return null;   // the effect's own target player, counted by its words (Clone Legion: effects.js ctx.tpNow)
   if (q.target || rda.perPlayer || rda.t47 || ['tpHurt', 'tpPerms', 'pp', 'oppMax', 'players', 'turn'].includes(rda.count)) return null;
+  // T326: damage "equal to the number of cards in that player's hand" read by its part (read/damage.js amount 'hand', handOf
+  // 'pl': effects.js dmgAmount counts the hand of the player it is dealt to, Price of Knowledge), not the sum
+  if (e.op === 'damage' && e.rd && e.rd.amount === 'hand' && e.rd.handOf === 'pl') return null;
   const own = String(e.text || '').trim();
   const t = (own || ((a.effects || []).filter(x => x && x.n).length === 1 ? String(a.text || '') : '')).toLowerCase().replace(/\([^)]*\)/g, '');
   const m = /\b(?:equal to|for each|where x is)\b([^.]*)/.exec(t); if (!m) return null;

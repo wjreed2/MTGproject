@@ -78,6 +78,8 @@ function unwrap(s) {
     if ((m = /^an additional \{[wubrgc]\} (for each (?:[a-z+/0-9-]+ )?counters? removed this way)$/.exec(s))) { f.plus += 1; s = m[1]; continue; }
     // T263: "three mana of the chosen color for each artifact sacrificed this way" (Radiant Lotus): N per thing counted
     if ((m = /^(two|three|four|five|\d+) mana(?: of [a-z ]+?)? (for each [a-z]+ (?:sacrificed|destroyed|exiled) this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
+    // T326: "two +1/+1 counters on it for each creature sacrificed this way" (Gluttonous Hellkite; the data keeps "two for each …")
+    if ((m = /^(two|three|four|five|\d+) (for each [a-z]+ (?:sacrificed|destroyed|exiled) this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // T139: "Add {W}, then add an additional {W} for each charge counter removed this way" (the Mana Batteries): the data files
     // one add_mana of {W} with this amount, so it makes the first {W} plus one per thing counted
     if ((m = /^an additional \{[wubrgc]\} (for each .+)$/.exec(s))) { f.plus += 1; s = m[1]; continue; }
@@ -210,6 +212,8 @@ function family(s) {
   // "… that are Oozes or are named Slime Against Humanity"): your graveyard and your own exiled cards (a borrowed card is not yours)
   if ((m = /^(?:\{1\} )?for each (creature )?card you own in exile and in your graveyard$/.exec(s))) return { what: 'ownExGy', type: m[1] ? 'creature' : null, t22: true };
   if ((m = /^the total number of cards you own in exile and in your graveyard that are ([a-z]+?)s? or are named (.+)$/.exec(s))) return { what: 'ownExGy', sub: m[1], name: m[2], t22: true };
+  // T326: "for each foretold card you own in exile" (Niko Defies Destiny): your exile's cards foretold (Game#foretell obj.foretold)
+  if (/^for each foretold card you own in exile$/.test(s)) return { what: 'ownExGy', foretold: true, t22: true };
   // T222: the turn's cast log (Game#cast castLog: from, turn, seq): "the number of spells you've cast from anywhere other than your
   // hand this turn" (Impending Flux, Surge of Brilliance: paradox), "the number of instant and sorcery spells cast before that spell
   // this turn" (Sentinel Tower: every player's, before the cast event's spell), "X plus an additional card for each time they've cast a
@@ -266,6 +270,9 @@ function family(s) {
   if ((m = /^the greatest number of ([a-z -]+?) an opponent controls$/.exec(s))) return { what: 'count', count: 'oppMax', noun: m[1] };
   // T6: 'the total mana value of other spells you've cast this turn' (Call Forth the Tempest): the turn's cast log (Game#cast castLog mv)
   if ((m = /^the total mana value of (other )?spells you'?ve cast this turn$/.exec(s))) return { what: 'castMv', other: !!m[1] };
+  // T326: "the greatest mana value among instant and sorcery spells you've cast this turn" (Rootha, Mastering the Moment): the turn's
+  // cast log, the largest of those kinds (0 with none)
+  if ((m = /^the greatest mana value among (?:(instant and sorcery|instant|sorcery|creature|artifact|enchantment) )?spells you'?ve cast this turn$/.exec(s))) return { what: 'castMaxMv', types: m[1] ? m[1].split(' and ') : null };
   // T6: '2ˣ' (Mathemagics): two to the power of X as paid
   if (/^2(?:ˣ|\^x)$/.test(s)) return { what: 'pow2' };
   // T99: 'the greatest mana value among cards in exile' (Ulamog, the Defiler): every player's exile, the largest (0 with none)
@@ -289,6 +296,15 @@ function family(s) {
   // ability just rolled (effects.js runList rolls them from the words, ctx.dice)
   if (/^for each different result$/.test(s)) return { what: 'diceDistinct' };
   if (/^the highest life total among all players$/.test(s)) return { what: 'lifeMax' };
+  // T326: "put a number of +1/+1 counters on it equal to the number of colors it is" (Jared Carthalion): each target's own colors
+  // (filter.quantity ctx.obj; effects.js put_counter counts it per target, read/put_counter.js perObj)
+  if (/^the number of colors it is$/.test(s)) return { what: 'colorsIt' };
+  // T326: "create a Mutagen token for each creature dealt damage this way" (Shellshock): the creatures this ability's damage was
+  // dealt to (effects.js ctx.dealtTo), each once, also those that died of it
+  if (/^for each creature dealt damage this way$/.test(s)) return { what: 'dealtWay', noun: 'creature' };
+  // T326: "the greatest amount of damage dealt by a source to a permanent or player this turn" (Impact Resonance): the largest one
+  // record of damage this turn (Game#damage records: Table maxDmg)
+  if (/^the greatest amount of damage dealt by a source to a permanent or player this turn$/.test(s)) return { what: 'maxDmgTurn' };
   if (/^the highest life total among (?:your )?opponents$/.test(s)) return { what: 'lifeMax', opp: true };   // T216: Malignus (living opponents only)
   // ("other attacking creatures": T22's reading below, other than the source)
   if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness) among ()attacking creatures$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: 'attacking creatures', attacking: true };
@@ -410,6 +426,7 @@ function readOf(n) {
     const om = n.kind === 'variable' && /^the number of (?:your )?opponents (?:with|who have) (one|two|three|four|five|six|seven|\d+) or more cards in (?:their )?hand$/i.exec(String(n.formula || '').trim());
     if (om) return { what: 'count', count: 'oppsHand', min: num(om[1].toLowerCase()), words: n.formula };
     if (cm) return { what: 'count', count: 'chosenCards', zone: cm[2].toLowerCase(), cardType: cm[1] ? cm[1].toLowerCase() : null, words: n.formula }; }
+  if (n.kind === 'count' && /^the number of colors it is$/i.test(String((n.of && n.of.text) || '').trim())) return { what: 'colorsIt', words: n.of.text, t22: true };   // T326 (Jared Carthalion; t22: read by its fields, filter.js ownAmount)
   if (n.kind === 'count') {
     const of = n.of || {};
     { const fc = of.text && family(core(of.text)); if (fc && fc.what === 'count' && fc.count === 'counters' && fc.of === 'self') return Object.assign(fc, { words: of.text }); }   // "ribbon counters on this creature" filed as a count
@@ -846,8 +863,10 @@ const OWN = [
   r => (r.what === 'count' && (r.count === 'pp' || r.count === 'named' || r.count === 'distinct')) || r.what === 'colours' || (r.what === 'sum' && !r.unread),   // T47 (filter.js ownAmount)
   r => !!r.t22,   // T22 (filter.js ownAmount)
   r => r.what === 'dmgTurn' || r.what === 'diceDistinct',   // T220 (filter.js ownAmount)
+  r => r.what === 'maxDmgTurn' || r.what === 'colorsIt' || r.what === 'dealtWay',   // T326 (filter.js ownAmount)
   r => r.what === 'lifeMax' || (r.what === 'count' && (r.count === 'libSize' || r.count === 'attackingYou')) || (r.what === 'among' && r.attacking),   // T21
   r => r.what === 'castMv',   // T6
+  r => r.what === 'castMaxMv',   // T326
   r => r.what === 'wayAmt',   // T198 (filter.js ownAmount)
   r => r.what === 'count' && r.count === 'snowSpent' && !!r.t26,   // T198: the snow mana spent on the spell (filter.js obj.spentSnow)
   r => r.what === 'endeavor',

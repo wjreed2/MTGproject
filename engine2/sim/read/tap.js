@@ -100,7 +100,9 @@ function classify(e, rd, w0, at, a, def) {
       if (n == null) return unread(w);
       const kind = m[2].replace(/s$/, '').replace(/ies$/, 'y');
       const filt = { creature: { types: ['creature'] }, artifact: { types: ['artifact'] }, land: { types: ['land'] }, 'artifacts and/or creature': { types: ['artifact', 'creature'] }, 'artifact and/or creature': { types: ['artifact', 'creature'] } }[kind]
-        || (/^[a-z]+$/.test(kind) ? { sub: [kind[0].toUpperCase() + kind.slice(1)] } : null);
+        || (/^[a-z]+$/.test(kind) ? { sub: [kind[0].toUpperCase() + kind.slice(1)] } : null)
+        // T326: "any number of untapped Vampire creatures you control" (Urge to Feed): a creature subtype and the type
+        || ((x => x ? { types: ['creature'], sub: [x[1][0].toUpperCase() + x[1].slice(1)] } : null)(/^([a-z]+) creature$/.exec(kind)));
       if (!filt) return unread(w);
       return set('own_choice', { n, kind: filt, may: /^you may\b/.test(w) || rd.may });
     } }

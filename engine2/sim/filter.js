@@ -68,6 +68,9 @@ function interpretText(text) {
     // them (not a permanent of another player's it has gained control of: Game marks those o.stolen); "you own" alone stays neutral
     // T237: "… controlled by different players" is a rule about the target set, not each object (effects.js diffCtl): every one passes here
     eat(/\bcontrolled by different players\b/g, () => true);
+    // T326: "a creature card from among them" (Aethermage's Touch): the pool the effect chooses from (the revealed / looked-at
+    // cards: effects.js play_from_zone pool 'revealed'), not a qualifier of each card
+    eat(/\bfrom among (?:them|those cards)$/g, () => true);
     eat(/\byou (?:both )?own and control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) === me && !o.stolen; });
     // T194: "creatures enchanted player controls" (Curse of Death's Hold, Overwhelming Splendor): controlled by the player the
     // source Aura enchants (Game obj.enchantsPlayer, 303.4); an Aura enchanting no player matches nothing
@@ -196,7 +199,7 @@ function interpretText(text) {
   // 506.5: a creature attacks alone if it is the only creature declared as an attacker.
   eat(/\battacks alone\b/g, (g, o) => { const h = o.home || g, c = h.combat; return !!c && !!o.attacking && (c.declared || c.attackers).length === 1 && (c.declared || c.attackers)[0] === o; });
   // Cards put into a graveyard from the battlefield this turn (Game#move records it).
-  eat(/\b(?:(?:that|which) )?(?:was |were )?put there from the battlefield this turn\b/g, (g, o) => o.zone === 'graveyard' && o.gyFromBf === (g.table ? g.table.turnId() : g.turnKey));
+  eat(/\b(?:(?:that|which) )?(?:was |were )?put (?:there|into (?:your|their|a) graveyard) from the battlefield this turn\b/g, (g, o) => o.zone === 'graveyard' && o.gyFromBf === (g.table ? g.table.turnId() : g.turnKey));
   // Bolster (701.39): the creature with the least toughness among the creatures you control (ties: all of them qualify, the effect picks one).
   eat(/\b(?:an? )?(?:creature )?(?:with )?(?:the )?(?:least|lowest) toughness among creatures you control(?: \(chosen, not targeted\))?/g, (g, o) => { const t = g.chars(o).toughness; return g.bf.every(x => !g.isCreature(x) || g.chars(x).toughness >= t); });
   // "Whenever you cast a kicked spell": it was cast with its kicker paid (Game#cast records the times on obj.kicked).
@@ -409,7 +412,7 @@ function interpretText(text) {
   eat(/\bdeals? combat damage to a player\b/g, null);
   // "exile target creature an opponent controls with greater power" (Éowyn, Fearless Knight): greater than the source's, now
   eat(/\bwith greater power\b/g, (g, o, src) => !!src && (o.home || g).chars(o).power > (src.home || g).chars(src).power);
-  eat(/\bwith lesser power\b/g, (g, o, src) => !!src && (o.home || g).chars(o).power < (src.home || g).chars(src).power);
+  eat(/\bwith lesser power\b(?! than\b)/g, (g, o, src) => !!src && (o.home || g).chars(o).power < (src.home || g).chars(src).power);
   // a grant's subject repeated as its filter ("You and permanents you control gain hexproof from …": Veil of Summer): the player half is read with the grant
   eat(/^you and permanents you control$/g, null);
   // Grishnákh, Brash Instigator: "…with power less than or equal to the amassed Army's power" (the Army its controller has; before Yasova's
@@ -942,6 +945,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'evtDmg') { const ev = ctx && ctx.evt; return ev && ev.amount != null ? ev.amount : null; }   // T211 (Anowon)
   if (r.what === 'speed') return g.speed || 0;
   if (r.what === 't274') return amount274(g, r, ctx);
+  if (r.what === 'ownExGy' && r.foretold) return g.you.exile.filter(o => !o.stolen && !!o.foretold).length;   // T326 (Niko Defies Destiny)
   if (r.what === 'ownExGy') return g.you.graveyard.concat(g.you.exile.filter(o => !o.stolen)).filter(o => { const d = o.frontDef || o.def; if (r.type) return d.types.has(r.type); return (r.sub && (d.subLc || []).includes(r.sub)) || (r.name && String(d.name).toLowerCase() === r.name); }).length;   // T212
   if (r.what === 'lastIn') return ((ctx && ctx.last) || []).filter(o => o && o.zone === r.zone).length;   // T212 (Elixir)
   if (r.what === 'spellShare' || r.what === 'spellSameName') {   // T222: the spell a cost reduction is for (Game#spellCost ctx.spell)
@@ -979,7 +983,8 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'players' && /^(?:opponent|player)$/.test(r.noun || '') && !r.base) return /player/.test(r.noun) ? (g.table ? 1 + g.livingOpps().length : 1) : (g.table ? g.livingOpps().length : g.opps.filter(o => !o.dead).length);
   if (r.what === 'votes') { const V = ctx && ctx.votes; return V ? (V.counts[r.opt] || 0) : null; }   // T69: the ability's own vote (effects.js runVote)   // P35b: 700.8
   // P35b: "for each creature destroyed this way": what the step before it really removed (ctx.removedAll), of that noun
-  if (r.what === 'count' && r.count === 'step' && r.step === 'removed') { if (!ctx || !ctx.removedAll) return null; return ctx.removedAll.filter(o => r.noun === 'permanent' || (r.noun === 'nonland permanent' ? !o.def.isLand : r.noun === 'creature' ? (o.def.isCreature || (o.lki && o.lki.types && o.lki.types.includes && o.lki.types.includes('creature'))) : o.def.types.has(r.noun))).length; }
+  // (T326: "for each creature sacrificed this way" after a forced sacrifice, Gluttonous Hellkite: what it took, ctx.sacrificedAll)
+  if (r.what === 'count' && r.count === 'step' && r.step === 'removed') { const pool = ctx && (ctx.removedAll || (r.verb === 'sacrificed' ? ctx.sacrificedAll : null)); if (!pool) return null; return pool.filter(o => r.noun === 'permanent' || (r.noun === 'nonland permanent' ? !o.def.isLand : r.noun === 'creature' ? (o.def.isCreature || (o.lki && o.lki.types && o.lki.types.includes && o.lki.types.includes('creature'))) : o.def.types.has(r.noun))).length; }
   if (r.what === 'fixed' && (r.upTo || r.energy || r.counterWords || r.typeWords)) return r.value;   // (T76 typeWords: Jeweled Amulet's type filed as the amount)
     // (T47 counterWords: 'a +1/+1 counter')
   if (r.what === 'count' && r.count === 'turn') return turnTally(g, r, ctx);   // P35d
@@ -1005,6 +1010,8 @@ function ownAmount(g, r, ctx) {
   // P35e: 'the discarded card's mana value', 'the sacrificed artifact's mana value' (as it last existed, 608.2h)
   if (r.what === 'stat' && (r.of === 'discarded' || r.of === 'sacrificed')) {
     const o = r.of === 'discarded' ? (ctx && ctx.discarded && ctx.discarded[ctx.discarded.length - 1]) || (ctx && ctx.evt && ctx.evt.event === 'discard' && ctx.evt.obj) : ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor));
+    // T326: the sacrifice before it took nothing (effects.js ctx.sacrificedAll []): no sacrificed creature, 0 (Xathrid Demon)
+    if (!o && r.of === 'sacrificed' && ctx && Array.isArray(ctx.sacrificedAll) && !ctx.sacrificedAll.length) return 0;
     if (!o) return null;
     if (r.stat === 'mv') return o.def.mv || 0;
     if (r.stat === 'power') return o.lastPower != null ? o.lastPower : o.def.basePower || 0;
@@ -1067,6 +1074,7 @@ function ownAmount(g, r, ctx) {
     return Math.max(0, (t.home || g).chars(t).power - (src.home || g).chars(src).power);
   }
   // T6: the total mana value of the spells you cast this turn (Game#cast castLog), "other": not this spell itself
+  if (r.what === 'castMaxMv') return (g.you.castLog || []).filter(c => !r.types || (c.def && r.types.some(t => c.def.types.has(t)))).reduce((k, c) => Math.max(k, c.mv || 0), 0);   // T326 (Rootha)
   if (r.what === 'castMv') return (g.you.castLog || []).filter(c => !(r.other && src && c.obj === src)).reduce((k, c) => k + (c.mv || 0), 0);
   // T6: the cards the ability exiled still in exile (Dragonhawk's delayed damage: what was played from there is gone), N each
   if (r.what === 'stillExiled') return ((ctx && ctx.exiled) || []).filter(o => o && o.zone === 'exile').length * r.per;
@@ -1201,6 +1209,9 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'diceDistinct') return ctx && ctx.dice ? new Set(ctx.dice).size : null;   // T220 (Circuits Act)
   if (r.what === 'dmgTurn') { const o = ctx && ctx.src; if (!o) return null; const h = o.home || g; return o.dmgAmtKey === (h.dmgKey ? h.dmgKey() : g.dmgKey()) ? o.dmgAmt || 0 : 0; }   // T220 (Tangled Colony)
   if (r.what === 'lifeMax' && r.opp) { const os = g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []; return os.length ? Math.max(...os.map(h => h.you.life)) : 0; }   // T216
+  if (r.what === 'dealtWay') return new Set(((ctx && ctx.dealtTo) || []).filter(x => x && x.def && (x.def.isCreature || (x.lki && x.lki.types && x.lki.types.includes && x.lki.types.includes('creature'))))).size;   // T326 (Shellshock)
+  if (r.what === 'colorsIt') { const o = ctx && ctx.obj; return o && o.def ? new Set(((o.home || g).chars(o).colors || o.def.colors || [])).size : 0; }   // T326 (Jared Carthalion)
+  if (r.what === 'maxDmgTurn') { const T = g.table || g, k = g.table ? g.table.turnId() : g.turnKey; return T.maxDmg && T.maxDmg.key === k ? T.maxDmg.n : 0; }   // T326 (Impact Resonance)
   if (r.what === 'lifeMax') return Math.max(...(g.table ? g.table.games.filter(h => !h.eliminated) : [g]).map(h => h.you.life));
   if (r.what === 'among' && r.attacking) {
     const vals = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.attacking && h.isCreature(o)).map(o => Math.max(0, h.chars(o)[r.stat])));
@@ -1478,6 +1489,8 @@ function quantity0(g, n, ctx, dflt) {
   // "+1/+1 for each +1/+1 counter on this Aura" (Nyxborn Hydra): the static's own source, an Aura or permanent.
   // "…for each corpse counter on this artifact" (Crowded Crypt, sacrificed as the cost): the last known counters (608.2h).
   { const fc = /^(?:[+-]\d+\/[+-]\d+ )?for each ([a-z+/0-9-]+) counter on this (aura|permanent|artifact|creature|enchantment|land|vehicle|equipment)$/.exec(f.trim()); if (fc && src) { const on = (ctx && ctx.staticSrc) || src; const cs = on.zone === 'battlefield' ? on.counters : (on.counters || on.lastCounters); return ((cs || {})[fc[1]]) || 0; } }
+  // T344 (Wheel of Misfortune): "damage equal to the highest number": of the secret bid just revealed (effects.js bidOp)
+  { const bm = /^the (highest|lowest) number$/.exec(f.trim()); if (bm) { const B = ctx && ctx.bids; return B ? B[bm[1] === 'highest' ? 'high' : 'low'] : null; } }
   if (/cards? in your hand/.test(f)) return g.you.hand.length;
   { const hm = /^half the number of ([a-z]+?)s? you control, rounded (down|up)$/.exec(f.trim()); if (hm) { const w = hm[1], k = g.bf.filter(o => o.def.subLc.includes(w) || (w === 'creature' && g.isCreature(o)) || o.def.types.has(w)).length; return hm[2] === 'down' ? Math.floor(k / 2) : Math.ceil(k / 2); } }
   if (/^(?:draw a card )?for each opponent who controls fewer creatures than you$/.test(f.trim())) { const mine = g.bf.filter(o => g.isCreature(o)).length; return g.table ? g.livingOpps().filter(p => p.game && p.game.bf.filter(o => p.game.isCreature(o)).length < mine).length : 0; }
@@ -1919,7 +1932,9 @@ function evalRd(g, rd, ctx, src) {
     case 'it_targets_you': { const o = itStack(g, ctx, src); if (!o) return false; const ts = stackTargets(o); return ts.some(x => x === g || (x && x.game === g) || (x && x.self && (o.g || g) === g) || (x && x.def && x.zone === 'battlefield' && (x.home || g) === g)); }
     // T344 (A Killer Among Us): the target has the creature type its source chose (a changeling: every type)
     case 'it_chosen_type': { const o = itOf(g, ctx, src), t = src && src.chosenType; if (!o || o === src || !t) return false; return hasSub(o.home || g, o, t) || !!(o.def.keywords && o.def.keywords.has('changeling')); }
-    case 'chose_each': return true;   // T344: effects.js branch loops it per player who chose (ctx.votes)
+    case 'chose_each': case 'vote_each': return true;
+    case 'sac_commander': { const o = ctx && (ctx.sacrificed || (ctx.sacrificedAll || [])[0]); return !!(o && (o.isCommander || (o.stolen && o.stolen.card && o.stolen.card.isCommander))); }   // T344 (Tevesh Szat: none sacrificed: false)   // T344: effects.js branch loops it per player who chose (ctx.votes)
+    case 'chose_all': { const by = ctx && ctx.votes && ctx.votes.byVoter; return !!(by && by.length && by.every(x => x.vote === rd.opt)); }   // T344 (no round: false)
     case 'chosen_didnt_attack': { const p = ctx && ctx.chosenOpp; if (!p || !p.game) return undefined; return !g.attackedMeLast(p); }   // T16 (Faramir)
     case 'spent_from': {   // T16 (read/branch.js): the spell, the event's (a cast trigger) or this one
       const sp = (ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.spentKinds) ? ctx.evt.obj : ctx && ctx.src; if (!sp || !Array.isArray(sp.spentKinds)) return undefined;
@@ -2052,6 +2067,8 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'cast_way': return !!(ctx && ctx.castWayDid);   // T301: "If you cast a spell this way" after a cast-now (read/play_from_zone.js castWayBranch)
     case 'did': return rd.neg ? !(ctx && ctx.prevDid) : !!(ctx && ctx.prevDid);
+    case 'that_gy_empty': { const o = ((ctx && ctx.last) || [])[0]; if (!o || o.zone !== 'exile') return null; const T = g.table, h = (T ? T.games : [g]).find(x => x.you.exile.includes(o)); return h ? h.you.graveyard.length === 0 : null; }   // T326 (read/branch.js, Nezumi Graverobber)
+    case 'cant_sac': return !(ctx && ((ctx.sacrificedAll && ctx.sacrificedAll.length) || ctx.sacrificed));   // T326 (read/branch.js, Xathrid Demon)
     case 'otherwise': return !(ctx && ctx.prevDid);
     // P33h: "that player may pay {4}. If the player does" (effects.js runList asks the paying seat and records ctx.otherPaid);
     // "that player may pay {2}. If the player doesn't" (oppTax decided it before this is asked: reached only when not paid)
@@ -2296,6 +2313,7 @@ function evalRd(g, rd, ctx, src) {
       return last ? (rd.neg ? !has(last) : has(last)) : undefined;
     }
     case 'pt': {
+      if (rd.parity) { if (!src || src.zone !== 'battlefield') return undefined; const v = (src.home || g).chars(src)[rd.stat]; return (Math.abs(v) % 2 === 0) === (rd.parity === 'even'); }   // T326: "as long as Kianne's power is even / odd"
       if (rd.who === 'it' && rd.was) { const o = itOf(g, ctx, src); if (!o) return undefined; const v = o.zone === 'battlefield' ? (o.home || g).chars(o)[rd.stat] : rd.stat === 'power' ? o.lastPower : o.lastToughness; return v == null ? undefined : CMP[rd.cmp](v, rd.n); }   // P33c: as it last existed (608.2h)
       if (rd.who === 'it') { const o = itOf(g, ctx, src); return o ? CMP[rd.cmp](g.chars(o)[rd.stat], rd.n) : undefined; }   // P33: "if its power is 2" (Savage Swipe: the target)
       // "its" on a creature is its own; on a non-creature (Tribute to the World Tree) it is the creature the trigger is about

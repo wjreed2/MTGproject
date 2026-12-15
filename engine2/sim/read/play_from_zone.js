@@ -878,6 +878,12 @@ function read(e, a, def, nested) {
   // the emblem is read and played by grant_ability (read/grant_ability.js EMBLEMS_READ, Game#spellCost)
   // (the emblem's static is handed to this reader as the ability: its whole sentence is Omniscience's, read/cost.js 'omni')
   if (/^(?:you may cast spells from your hand )?without paying their mana costs$/.test(own) && /^you may cast spells from your hand without paying their mana costs\.?$/.test(at)) { rd.form = 'by'; rd.by = 'cost_reduction'; return rd; }
+  // T344 (Opposition Agent): "You may play those cards for as long as they remain exiled, and you may spend mana as though it were
+  // mana of any color to cast them": the cards its search rule exiled (read/gain_control.js searchAgent; effects.js grant)
+  if (/^you may play those cards for as long as they remain exiled,?$/.test(own) && require('./gain_control').searchAgent(def)) { rd.form = 'by'; rd.by = 'search_agent'; rd.anyMana = true; return rd; }
+  // T344 (Tevesh Szat, Doom of Fools −10): "Put all commanders from the command zone onto the battlefield under your control":
+  // every player's commanders in the command zone (903.6), each onto your battlefield as its owner's card (effects.js)
+  if (e.zone_from === 'command' && /(?:^|\. )put all commanders from the command zone onto the battlefield under your control\.?$/.test(own || at)) { rd.form = 'commanders_in'; return rd; }
   const isStatic = a && a.kind === 'static' && !nested;
   // T28: "You may cast creature spells from your graveyard using their sneak abilities" (Ninja Teen, level 3; the sneak itself is
   // granted by the sentence before it, cards.js def.gySneak): the graveyard sneak cast is Game#ninjutsuOptions' (702.190a, cast
@@ -928,6 +934,12 @@ function read(e, a, def, nested) {
     rd.free = true; if (/\. you may play\b/.test(at)) rd.verb = 'play';
     const ce = /^choose an exiled card an opponent owns with an? ([a-z]+) counter on it$/.exec(own);
     if (ce) rd.chooseExiled = { owner: 'opp', counter: ce[1] }; else { rd.form = 'unread'; rd.unread = 'choose which exiled card: ' + own; } }
+  // "You may play that card … for as long as Intet remains on the battlefield" (Intet, the Dreamer): the permission ends when this
+  // permanent leaves (rd.whileSrc: effects.js grant o.playWhile, Game#exilePlayable); the data's condition is those words
+  if (rd.form === 'permit' && rd.dur === 'exiled' && def) { const nm = lc(String(def.name || '').split(' // ')[0]).trim(), sh = nm.split(',')[0].trim();
+    const self = '(?:this [a-z]+|~' + [nm, sh].filter(x => x.length >= 3).map(x => '|' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('') + ')';
+    const RX = new RegExp('for as long as (?:you control ' + self + '|' + self + ' remains on the battlefield)$');
+    if (RX.test(own)) { rd.whileSrc = true; if (e.condition && RX.test(lc(e.condition.text).trim().replace(/\.$/, ''))) rd.condRead = true; } }
   // a permanent's static ability never resolves: only a standing permission (rd.st) or another part's reading does anything
   if (isStatic && def && def.isPermanent && !['static', 'by', 'none'].includes(rd.form)) { rd.unread = 'standing permission: ' + (own || at).slice(0, 140); rd.form = 'unread'; }
   return rd;
