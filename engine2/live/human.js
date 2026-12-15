@@ -1209,7 +1209,7 @@ function makeHumanPilot(D) {
       const dflt = ai.chooseVote(g, src, v), name = src ? src.def.name + ': ' : '';
       if (v.kind === 'object') return D.choose({ what: 'vote', card: src, text: `${name}vote for a permanent`, cands: v.cands, min: 1, max: 1, dflt: [dflt].filter(Boolean) })[0] || dflt;
       const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-      const i = D.pickOne({ card: src, text: `${name}${v.round ? 'choose' : 'vote for'} ${v.opts.join(' or ')}`, options: v.opts.map(cap), dflt: v.opts.indexOf(dflt) });
+      const i = D.pickOne({ card: src, text: `${name}${v.secret ? 'secretly ' : ''}${v.round ? 'choose' : 'vote for'} ${v.opts.join(' or ')}`, options: v.opts.map(cap), dflt: v.opts.indexOf(dflt) });
       return v.opts[i] || dflt;
     },
     chooseVoteExtra(g, obj) {   // T69: "While voting, you may vote an additional time" (701.38d)

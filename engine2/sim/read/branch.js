@@ -858,6 +858,8 @@ const READ_TAIL = [
   // T344: "For each player who chose fame" (Seize the Spotlight): the branch op runs once per such player (read/vote.js parse); as
   // a gate it holds (filter.js evalRd), the loop is the branch's
   [/^for each (?:player|opponent) who chose ([a-z][a-z' -]*?)$/, m => ({ k: 'chose_each', opt: m[1] })],
+  // T344 (Prisoner's Dilemma): every player of this ability's choice round chose it (filter.js evalRd chose_all: ctx.votes)
+  [/^if each (?:player|opponent) chose ([a-z][a-z' -]*?)$/, m => ({ k: 'chose_all', opt: m[1] })],
   // T344: "if it's controlled by the chosen player" (Stalking Leonin, Emissary of Grudges): the object the effect is about (its
   // one target) is controlled by the player its source chose (obj.chosenPlayer), checked as it resolves (608.2c)
   [/^if it'?s controlled by the chosen (?:player|opponent)$/, () => ({ k: 'it_chosen_ctl' })],

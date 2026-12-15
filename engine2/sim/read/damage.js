@@ -576,6 +576,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     if (/\beach other opponent\b|\beach opponent other than (?:that player|that opponent|the defending player)\b/.test(toW)) { rd.to = 'each'; rd.each = { perms: null, players: 'opps_but_evt' }; }
     else if (/\beach opponent other than\b/.test(toW)) { rd.unread = 'each other opponent'; return rd; }
     else if (/\beach opponent who discarded their hand this way$/.test(toW.trim()) && !o.all) { rd.to = 'each'; rd.each = { perms: null, players: 'opps_discarded' }; if (e.condition && /^who discarded their hand this way$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }   // T16 (Snort)
+    // T344: "deals 12 damage to each opponent who chose silence" (Prisoner's Dilemma, after its choice round: read/vote.js)
+    else if (/\beach opponent who chose ([a-z][a-z' -]*?)$/.test(toW.trim()) && !o.all) { rd.to = 'each'; rd.each = { perms: null, players: 'opps_chose', opt: /\beach opponent who chose ([a-z][a-z' -]*?)$/.exec(toW.trim())[1] }; if (o.text && /^who chose [a-z][a-z' -]*$/i.test(String(o.text).trim())) rd.ownQual = true; }   // (the data's object words are this player qualifier)
     else rd.to = 'each', rd.each = { perms: o.all ? Object.assign({}, o, { all: undefined }) : null, players: 'opps' };
     // the object of the effect is the source ("Target creature you control deals damage … to each other creature and each opponent")
     const em = !o.all && rd.each.players === 'opps' && /\bto each (other )?(creature|planeswalker|permanent)\b/.exec(toW);

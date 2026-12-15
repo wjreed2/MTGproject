@@ -6739,6 +6739,14 @@ const OPS = {
         g.thatOpp = p; c2.parentText = e.text || ctx.parentText; did = run(g, e.sub || [], c2) || did; } } finally { g.thatOpp = tw; }
       return did;
     }
+    // T344 (read/vote.js chose_else): "Otherwise" after "If each opponent chose A, … If each opponent chose B, …": none of them held
+    if (e.rd && e.rd.form === 'chose_else') {
+      if (ctx.announcing) return false;
+      const by = (ctx.votes && ctx.votes.byVoter) || [];
+      if (!ctx.votes) return skip(g, ctx, 'no choices were made: otherwise');
+      if (by.length && e.rd.all.some(o => by.every(x => x.vote === o))) return false;
+      ctx.parentText = e.text || ctx.parentText; return run(g, e.sub || [], ctx);
+    }
     // "If it's night, it becomes day. Otherwise, it becomes night." (The Celestus): the branch is the change itself.
     const dn = !(e.sub || []).length && /^(?:then )?it becomes (day|night)\b/i.exec(String(e.text || '').trim());
     if (dn) { if (!g.table) return false; g.table.setDayNight(dn[1].toLowerCase()); return true; }
@@ -12038,6 +12046,7 @@ function dealDamage(g, e, ctx) {
       if (ea.players === 'all' || ea.players === 'opps' || ea.players === 'others') for (const p of g.livingOpps()) to.push({ pick: { opp: p } });
       if (ea.players === 'opps_but_evt') { const ex = ctx.evt && (ctx.evt.opp || (ctx.evt.victim && g.opps.find(p => p.game === ctx.evt.victim))); for (const p of g.livingOpps()) if (p !== ex) to.push({ pick: { opp: p } }); }   // Kediss: "each other opponent"
       // T16: "each opponent who discarded their hand this way" (Snort): the discard before it recorded who (ctx.discardedBy)
+      if (ea.players === 'opps_chose') { const by = ctx.votes && ctx.votes.byVoter; if (!by) return skip(g, ctx, 'damage: who chose ' + ea.opt + ': no choices made'); for (const p of g.livingOpps()) if (by.some(x => x.voter === p.game && x.vote === ea.opt)) to.push({ pick: { opp: p } }); }   // T344
       if (ea.players === 'opps_discarded') { if (!ctx.discardedBy) return skip(g, ctx, 'damage: who discarded this way: nothing recorded'); for (const p of g.livingOpps()) if ((ctx.discardedBy.get(p.game) || []).length) to.push({ pick: { opp: p } }); }
       break;
     }
@@ -12158,8 +12167,10 @@ function voteAt(g, ctx) {
     const all = [...new Set(games.filter(h => h && !h.eliminated).flatMap(h => h.bf))];
     cands = all.filter(o => (o.home || g) !== g && (!V.f.nonland || !o.def.isLand) && (V.f.types[0] !== 'creature' || (o.home || g).isCreature(o)));
   }
-  const V2 = { kind: V.kind, opts: V.opts, cands, caster: g, src: ctx.src, text, round: !!V.round };
+  const V2 = { kind: V.kind, opts: V.opts, cands, caster: g, src: ctx.src, text, round: !!V.round, secret: !!V.secret };
   const counts = {}, per = new Map(), byVoter = [];
+  // T344: a secret vote or choice ("secretly chooses …, then the choices are revealed"): no one sees another's until all are made
+  const hidden = [], say = s => (V.secret ? hidden.push(s) : g.note(s));
   for (const o of V.opts || []) counts[o] = 0;
   for (const h of order) {
     let n = 1;
@@ -12168,15 +12179,16 @@ function voteAt(g, ctx) {
       if (V.kind === 'choice') {
         let c = h.pilot.chooseVote ? h.pilot.chooseVote(h, ctx.src, V2) : V.opts[0];
         if (!V.opts.includes(c)) c = V.opts[0];
-        counts[c]++; byVoter.push({ voter: h, vote: c }); g.note(`    ${h.name} ${V.round ? 'chooses' : 'votes for'} ${c}`);
+        counts[c]++; byVoter.push({ voter: h, vote: c }); say(`    ${h.name} ${V.round ? 'chooses' : 'votes for'} ${c}`);
       } else {
         if (!cands.length) break;
         let c = h.pilot.chooseVote ? h.pilot.chooseVote(h, ctx.src, V2) : cands[0];
         if (!cands.includes(c)) c = cands[0];
-        per.set(c, (per.get(c) || 0) + 1); byVoter.push({ voter: h, vote: c }); g.note(`    ${h.name} votes for ${c.def.name}`);
+        per.set(c, (per.get(c) || 0) + 1); byVoter.push({ voter: h, vote: c }); say(`    ${h.name} votes for ${c.def.name}`);
       }
     }
   }
+  if (hidden.length) { g.note(`    the ${V.round ? 'choices' : 'votes'} are revealed:`); for (const s of hidden) g.note(s); }
   const best = Math.max(0, ...per.values());
   ctx.votes = { counts, top: best ? [...per].filter(([, v]) => v === best).map(([o]) => o) : [], byVoter };
   // T344: "Whenever players finish voting" (701.38: Erestor of the Council, Model of Unity, Grudge Keeper; cards.js votes_finished):

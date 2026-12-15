@@ -277,5 +277,36 @@ row('Model of Unity under op2 (AI); op casts Tyrant\'s Choice: op torture, you d
   check('Model (op2): no gaps', H.skips().length === 0, H.skips());
 });
 
+// ── Secret choice round: Prisoner's Dilemma ─────────────────────────────────────────────────────────────────────────────
+console.log('Prisoner\'s Dilemma: "Each opponent secretly chooses silence or snitch, then the choices are revealed" (read/vote.js secret round, effects.js voteAt); "If each opponent chose X" (read/branch.js chose_all); "Otherwise" = neither (chose_else); "each opponent who chose silence" (read/damage.js opps_chose)');
+const dilemma = (caster, votes) => {
+  const seats = { me: ['Grizzly Bears'], op: ['Hill Giant'], op2: ['Memnite'] }; seats[caster] = ["Prisoner's Dilemma"];
+  const H = voteTable(seats, votes);
+  H.cast(caster + ":Prisoner's Dilemma", caster === 'me' ? { keepTurn: true } : {});
+  return H;
+};
+row('Prisoner\'s Dilemma (you cast): op silence, op2 silence: 4 to each of them, not 4 + 12 (WHO: op, op2 -4; you 0)', () => {
+  const H = dilemma('me', { op: 'silence', op2: 'silence' });
+  check('PD: revealed together after both chose', H.log(/the choices are revealed|chooses/).join('|').indexOf('revealed') < H.log(/the choices are revealed|chooses/).join('|').indexOf('op chooses'), H.log(/revealed|chooses/));
+  check('PD: op 36, op2 36, you 40', H.G('op').you.life === 36 && H.G('op2').you.life === 36 && H.G('me').you.life === 40, H.life());
+  check('PD: no gaps', H.skips().length === 0, H.skips());
+});
+row('Prisoner\'s Dilemma (you cast): op snitch, op2 snitch: 8 to each of them (WHO: op, op2 -8)', () => {
+  const H = dilemma('me', { op: 'snitch', op2: 'snitch' });
+  check('PD: op 32, op2 32, you 40', H.G('op').you.life === 32 && H.G('op2').you.life === 32 && H.G('me').you.life === 40, H.life());
+  check('PD: no gaps', H.skips().length === 0, H.skips());
+});
+row('Prisoner\'s Dilemma (you cast): op silence, op2 snitch: 12 to op only (WHO: op -12, op2 0)', () => {
+  const H = dilemma('me', { op: 'silence', op2: 'snitch' });
+  check('PD: op 28, op2 40, you 40', H.G('op').you.life === 28 && H.G('op2').you.life === 40 && H.G('me').you.life === 40, H.life());
+  check('PD: no gaps', H.skips().length === 0, H.skips());
+});
+row('Prisoner\'s Dilemma (AI op casts): the person secretly chooses snitch, op2 silence: 12 to op2 only (WHO: op2 -12, you 0, op 0)', () => {
+  const H = dilemma('op', { me: 'snitch', op2: 'silence' });
+  check('PD (AI): the person is asked to choose secretly', H.asked.some(q => /Prisoner's Dilemma: secretly choose silence or snitch \{Silence \| Snitch\}/.test(q)), H.asked);
+  check('PD (AI): op2 28, you 40, op 40', H.G('op2').you.life === 28 && H.G('me').you.life === 40 && H.G('op').you.life === 40, H.life());
+  check('PD (AI): no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
