@@ -3886,9 +3886,13 @@ row("on op's Hill Giant: the caster becomes the monarch and takes it; op2 takes 
   check('op2 the monarch: op2 controls Hill Giant', op2.you.monarch && !g.you.monarch && ctl() === op2, ctl() && ctl().name);
   g.move(fe, 'graveyard'); H.settle();
   check('the Aura gone: back to op', ctl() === op, ctl() && ctl().name);
-  // (Game#audit still logs "static gain_control" for every "… controls enchanted creature" Aura, Mind Control too, though
-  // Game#controlEnds plays it: an audit question left to its owner; any other gap fails here)
-  check('no other gaps', H.skips().filter(x => !/static gain_control: The monarch controls enchanted creature/.test(x)).length === 0, H.skips());
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Mind Control ("You control enchanted creature"): takes the Giant, no gap recorded', () => {
+  const H = mk({ me: ['Mind Control'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'); H.cast('me:Mind Control', { aim: hg });
+  check('the caster controls Hill Giant', H.G('me').bf.some(o => o.def.name === 'Hill Giant'), H.G('me').bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
 });
 
 console.log('Day of the Moon: Saga, I, II, III — choose a creature card name, then goad all creatures with a name chosen for this enchantment');
