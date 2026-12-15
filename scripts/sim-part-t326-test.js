@@ -592,5 +592,19 @@ for (const ai of [true, false]) row(`Sol Ring convoked by a creature; Grizzly Be
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Holy Avenger: whenever equipped creature deals combat damage, you may put an Aura card from your hand onto the battlefield attached to it");
+for (const ai of [true, false]) row(`Grizzly Bears (double strike) hits: Rancor from the hand onto the Bears, not Hill Giant, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Holy Avenger', 'Grizzly Bears', 'Hill Giant', 'Rancor'], op: [], op2: [] }, { ai, cards });
+  const av = H.put('me:Holy Avenger'), gb = H.put('me:Grizzly Bears'), hg = H.put('me:Hill Giant'), g = H.G('me');
+  av.attachedTo = gb; g.dirty();
+  const rc = H.find('me:Rancor'); if (rc.zone !== 'hand') g.move(rc, 'hand');
+  if (!ai) { H.ans.may = true; H.ans.cards = 'Rancor'; }
+  const o = H.G('op'), l0 = o.you.life;
+  H.turn('me', { attack: [['me:Grizzly Bears', 'op']] });
+  check('Rancor on Grizzly Bears', rc.zone === 'battlefield' && rc.attachedTo === gb, [rc.zone, rc.attachedTo && rc.attachedTo.def.name, H.log(/Holy|Rancor|attach/i, 8), H.asked]);
+  check('op dealt 2 (first strike) then 4 (Rancor)', o.you.life === l0 - 6, [l0, o.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -142,6 +142,9 @@ function readWords(s, def, a) {
   }
   // "… onto the battlefield attached to this creature / to ~": the card with the ability wears what was put
   if (/(?:^|\b)attached to (?:this creature|~)$/.test(s) && def && !self) return { form: 'self_host', wearer: 'made', may };
+  // T326: "Whenever equipped creature deals combat damage, you may put an Aura card from your hand onto the battlefield attached
+  // to it" (Holy Avenger): "it" is the creature this Equipment / Aura is attached to (ctx.src.attachedTo, effects.js hostWorn)
+  if (/(?:^|\b)attached to it$/.test(s) && def && isWearable(def) && a && /^whenever (?:equipped|enchanted) creature\b/.test(lc(a.text)) && /\bonto the battlefield attached to it\b/.test(lc(a.text))) return { form: 'self_host', wearer: 'made', may, hostWorn: true };
   return null;
 }
 

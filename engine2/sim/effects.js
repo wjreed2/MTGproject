@@ -5984,7 +5984,7 @@ const OPS = {
     }
     if (rd.form === 'self_host') {
       // "… onto the battlefield attached to this creature / to ~": the card with the ability wears it
-      const w = (ctx.last || []).find(wearable) || (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null), h = ctx.src;
+      const w = (ctx.last || []).find(wearable) || (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null), h = rd.hostWorn ? ctx.src && ctx.src.attachedTo : ctx.src;   // (T326 hostWorn: what the source is attached to, Holy Avenger)
       if (!w || !h || h.zone !== 'battlefield' || !fits(w, h)) return false;
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${h.def.name}`)) return false;
       return put(w, h);
