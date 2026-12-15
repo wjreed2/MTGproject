@@ -5520,5 +5520,15 @@ row('Flourishing Bloom-Kin turned face up: one Forest onto the battlefield tappe
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Knowledge Exploitation at op: finds the Lightning Bolt in op's library, casts it free (3 damage), it goes to op's graveyard", () => {
+  const H = mk({ me: ['Knowledge Exploitation'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  H.settle(); const og = H.G('op');
+  H.cast('me:Knowledge Exploitation', { aim: 'op', pool: ['U', 'U', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('Bolt cast free', H.log(/cast Lightning Bolt without paying its mana cost/).length === 1, H.log(/cast/, 3));
+  check("in op's graveyard", og.you.graveyard.some(o => o.def.name === 'Lightning Bolt'), og.you.graveyard.map(o => o.def.name));
+  check('3 damage dealt', ['me', 'op', 'op2'].reduce((k, s) => k + (40 - H.G(s).you.life), 0) === 3, ['me', 'op', 'op2'].map(s => H.G(s).you.life));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

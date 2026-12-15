@@ -11650,7 +11650,7 @@ function castNow(g, e, ctx, rd, ff) {
       let cands = (ctx.last || []).filter(o => o && (o.zone === 'exile' || o.zone === 'library'));
       if (!cands.length) return false;
       // another player's card ("that player exiles cards from the top of their library …": Bismuth Mindrender): cast through a stand-in
-      cands = cands.map(o => (o.home && o.home !== g && o.zone === 'exile' ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
+      cands = cands.map(o => (o.home && o.home !== g && (o.zone === 'exile' || o.zone === 'library') ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);   // (T326: a card found in another player's library, Knowledge Exploitation)
       if (!rd.free) { const o = cands.find(x => !x.def.isLand); return !!(o && castPaidNow(g, o, rd, ctx)); }
       if (rd.altPay) return altPayCast(g, rd, cands.find(x => !x.def.isLand));
       // "An opponent chooses a nonland card exiled this way. You may cast … the other cards": they take the best one away.

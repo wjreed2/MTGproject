@@ -598,6 +598,9 @@ function classify(e, rd, w, at, def, a) {
     { const xk = /\bif an? ([a-z]+(?: or [a-z]+)*) spell cast this way would be put into (?:a|your) graveyard, exile it instead\b/.exec(at); if (rd.exileAfter && xk) rd.exileKinds = xk[1].split(' or '); }
     return;
   }
+  // T326: "Search target opponent's library for an instant or sorcery card. You may cast that card without paying its mana cost.
+  // Then that player shuffles." (Knowledge Exploitation): the card the search found, left in that library (ctx.last), cast now
+  if (from === 'library' && rd.free && /^you may cast that card without paying its mana cost$/.test(w) && /\bsearch target (?:opponent|player)'s library for an? [a-z ]+ card\. you may cast that card without paying its mana cost\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.one = true; return; }
   // ── the cards just exiled (or revealed, or copied) ──
   if (from === 'exile' || from === 'library' && /\b(?:that card|it|them|those cards)\b/.test(w) && !rd.free) {
     // "Copy it. You may cast the copy [without paying its mana cost]" (Flawless Forgery, Mizzix's Mastery, Isochron Scepter):
