@@ -4834,5 +4834,21 @@ for (const tie of [false, true]) {
   });
 }
 
+console.log('Eon Frolicker: "target opponent takes an extra turn after this one. Until your next turn, you and planeswalkers you control gain protection from that player."');
+row("op targeted: I and my Narset have protection from op's Hill Giant, not op2's; still during op's turn; gone on my next turn", () => {
+  const TB = require('../engine2/sim/table');
+  const H = mk({ me: ['Eon Frolicker', 'Narset Transcendent'], op: ['Hill Giant'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const nt = H.put('me:Narset Transcendent'); const a = H.put('op:Hill Giant'), b = H.put('op2:Hill Giant'); H.settle();
+  const chk = () => JSON.stringify([g.playerProtFrom(a), g.playerProtFrom(b), TB.protectedFrom(g, nt, a), TB.protectedFrom(g, nt, b)].map(x => !!x));
+  check('none before', chk() === '[false,false,false,false]', chk());
+  H.ans.targets = 'player:' + o.seat; H.cast('me:Eon Frolicker', { pool: '{4}{U}{U}' }); H.settle();
+  check('from op only, me and Narset', chk() === '[true,false,true,false]', [chk(), H.log(/Frolicker|extra|protection/i, 4)]);
+  check('op gets an extra turn', H.log(/op takes an extra turn/).length === 1);
+  H.turn('op', {}); check("still on op's turn", chk() === '[true,false,true,false]', chk());
+  H.turn('me', {}); check('gone on my next turn', chk() === '[false,false,false,false]', chk());
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

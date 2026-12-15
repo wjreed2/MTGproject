@@ -232,6 +232,12 @@ function read(e, a, def) {
   if (rd.kw === 'protection' && who === 'you' && !f && e.condition && /^for each opponent who does$/i.test(String(e.condition.text || '').trim()) && /\bfor each opponent who does, you gain protection from that player until your next turn\b/i.test(lc0(String(at || text || '')))) {
     rd.form = 'player_prot_vowed'; rd.until = 'next_turn'; rd.condRead = true; return (e.rd = rd);
   }
+  // T326 (Eon Frolicker): "Until your next turn, you and planeswalkers you control gain protection from that player": the player an
+  // effect before it named (effects.js thatOppOf); you (Game#playerProtFrom youProtPlayers) and each planeswalker you control as it
+  // resolves (a mod: protection 'from seat:<name>', until your next turn)
+  if (rd.kw === 'protection' && (e.text ? /^until your next turn, you and planeswalkers you control gain protection from that player\.?$/.test(lc0(e.text).trim()) : /(?:^|\. )until your next turn, you and planeswalkers you control gain protection from that player\.?(?: \(|$)/.test(lc0(at)))) {
+    rd.form = 'player_prot_that'; rd.until = 'next_turn'; rd.pw = true; return (e.rd = rd);
+  }
   if (rd.kw === 'protection') {
     rd.form = 'protection';
     // the quality: the parameter, else the effect's own words, else the ability's sentence (Sword of Feast and Famine's

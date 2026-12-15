@@ -4596,6 +4596,19 @@ const OPS = {
       if (hs.length) g.note(`    ${g.name} has protection from ${hs.map(h => h.name).join(', ')} until their next turn`);
       return hs.length > 0;
     }
+    // T326 (Eon Frolicker): you and your planeswalkers, protection from the player an effect before named, until your next turn
+    if (rd.form === 'player_prot_that') {
+      if (ctx.announcing) return false;
+      if (!g.table) { skip(g, ctx, 'player protection away from a table: not modelled'); return false; }
+      const p = thatOppOf(g, ctx), h = p && p.game;
+      if (!h || h === g) { skip(g, ctx, 'protection from that player: no player named'); return false; }
+      const seq = g.turnSeq || 0;
+      g.youProtPlayers = (g.youProtPlayers || []).filter(x => x.seq === seq).concat([{ h, seq }]);
+      const pws = rd.pw ? g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && g.chars(o).types && g.chars(o).types.has ? g.chars(o).types.has('planeswalker') : o.def.types.has('planeswalker')) : [];
+      for (const o of pws) g.addMod(o, { kw: 'protection', prot: 'from seat:' + h.name, until: 'next_turn', by: g });
+      g.note(`    ${[g.name].concat(pws.map(o => o.def.name)).join(', ')}: protection from ${h.name} until ${g.name}'s next turn`);
+      return true;
+    }
     // "You gain hexproof until end of turn" (Surge of Salvation; 702.11b): the player, not a permanent.
     if (rd.form === 'player_hexproof') {
       if (ctx.announcing) return false;
