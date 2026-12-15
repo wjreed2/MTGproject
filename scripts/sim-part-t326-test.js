@@ -184,5 +184,22 @@ row('Hag: tied for greatest, the person chooses', () => {
   check('Gray Ogre was not offered', H.asked.length > 0 && !H.asked.some(q => /Gray Ogre/.test(q)), H.asked);
 });
 
+console.log('Stilt-Man, Towering Terror: gain control of target noncreature, nonland permanent; it can\'t be sacrificed until the end of your next turn');
+for (const ai of [true, false]) row(`Stilt-Man (${ai ? 'AI' : 'person'})`, () => {
+  const H = mk({ me: ['Stilt-Man, Towering Terror'], op: ['Sol Ring'], op2: [] }, { ai, cards });
+  H.put('me:Stilt-Man, Towering Terror'); H.put('op:Sol Ring');
+  if (!ai) H.aim(H.G('me'), 'op:Sol Ring');
+  H.turn('me', { attack: [['me:Stilt-Man, Towering Terror', 'op']] });
+  const me = H.G('me'); let ring2 = H.ref('me:Sol Ring').o;
+  check('I control Sol Ring', !!ring2, [H.bf('me'), H.log(/Stilt|Sol Ring|control/i, 6)]);
+  check('it can\'t be sacrificed now', !!ring2 && me.sacProtected(ring2) === true, H.log(/Sol Ring/, 4));
+  H.turn('op', {}); H.turn('op2', {});
+  ring2 = H.ref('me:Sol Ring').o; check('still protected on the opponents\' turns', !!ring2 && me.sacProtected(ring2) === true, H.bf('me'));
+  H.turn('me', {});
+  H.turn('op', {});
+  ring2 = H.ref('me:Sol Ring').o; check('after my next turn: control is back and the ring is no longer protected', !ring2 && !!H.ref('op:Sol Ring').o && !H.G('op').sacProtected(H.ref('op:Sol Ring').o), [H.bf('me'), H.bf('op')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
