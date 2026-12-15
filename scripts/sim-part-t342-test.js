@@ -255,5 +255,75 @@ console.log('Doubling Cube: "{3}, {T}: Double the amount of each type of unspent
   check('the effect itself (as the card pass plays it): {U}{C} becomes {U}{C}{U}{C}', me.you.pool.map(String).sort().join('') === 'CCUU', me.you.pool.map(String));
 }
 
+const { tokenDef } = require('../engine2/sim/cards');
+const tok = (g, td) => g.createToken(tokenDef(td), { tapped: false });
+const SQ = { name: 'Squirrel', types: 'Creature — Squirrel', pt: '1/1', colors: ['G'] }, CLUE = { name: 'Clue', types: 'Artifact — Clue' }, TREAS = { name: 'Treasure', types: 'Artifact — Treasure' };
+console.log('Hazel of the Rootbloom: "{T}, Pay 2 life, Tap X untapped tokens you control: Add X mana in any combination of colors."');
+{
+  const { g, put } = pod([['Hazel of the Rootbloom', 'Hill Giant'], ['Hazel of the Rootbloom'], ['Hill Giant']]);
+  const me = g[0];
+  put(me, 'Hazel of the Rootbloom'); lands(me, 'Mountain', 1);
+  const ts = [tok(me, TREAS), tok(me, CLUE), tok(me, CLUE), tok(me, SQ)]; me.dirty();
+  const ohz = put(g[1], 'Hazel of the Rootbloom'); const ot = tok(g[1], CLUE); g[1].dirty();
+  const hg = put(me, 'Hill Giant', 'hand'); const life = me.you.life;
+  const okH = mode(me, hg, 'hand'), sac = ts[0].zone !== 'battlefield', nt = ts.filter(o => o.zone === 'battlefield' && o.tapped).length;
+  check('the AI casts Hill Giant ({3}{R}) with a Mountain, Hazel (2 life) and its tokens: the X tokens tapped plus a sacrificed Treasure make the three generic', okH && hg.zone === 'battlefield' && me.you.life === life - 2 && nt + (sac ? 1 : 0) === 3 && nt >= 1, [hg.zone, ts.map(o => o.def.name + (o.tapped ? '*' : '') + (o.zone !== 'battlefield' ? '(gone)' : '')), life - me.you.life]);
+  check('  a Treasure sacrificed for its own mana was not also tapped for Hazel\'s cost', !sac || nt === 2, ts.map(o => o.def.name + (o.tapped ? '*' : '')));
+  check('  the opponent\'s Hazel and token untouched', !ohz.tapped && !ot.tapped);
+}
+{
+  const { g, put } = pod([['Hazel of the Rootbloom', 'Hill Giant'], ...others]);
+  const me = g[0];
+  put(me, 'Hazel of the Rootbloom'); const ts = [tok(me, CLUE), tok(me, CLUE)]; me.dirty();
+  const hg = put(me, 'Hill Giant', 'hand');
+  check('X is at most the untapped tokens: two tokens make 2, Hill Giant ({3}{R}) is not cast', me.castable(hg, 'hand') === null && ts.every(o => !o.tapped));
+}
+{
+  const { g, put } = pod([['Hazel of the Rootbloom', 'Hill Giant'], ...others], { tap: ['Squirrel', 'Squirrel'] });
+  const me = g[0];
+  put(me, 'Hazel of the Rootbloom');
+  const ts = [tok(me, CLUE), tok(me, SQ), tok(me, SQ), tok(me, CLUE)]; me.dirty();
+  const plan = L.payPlan(me, require('../engine2/sim/mana').parseCost('{1}{G}'), null);
+  check('the person pays {1}{G} with Hazel: one source, X = 2', !!plan && plan.tap.length === 1, plan && plan.tap);
+  if (plan) me.pay(plan);
+  check('  the person is asked which tokens to tap and taps the two Squirrels they named', me.asked.includes('tap') && ts.filter(o => o.tapped).map(o => o.def.name).join() === 'Squirrel,Squirrel', [me.asked, ts.map(o => o.def.name + (o.tapped ? '*' : ''))]);
+}
+
+console.log('Solar Array: "{T}: Add one mana of any color. When you next cast an artifact spell this turn, that spell gains sunburst."');
+{
+  const { g, put } = pod([['Solar Array', 'Iron Myr', 'Hill Giant', 'Mind Stone'], ['Solar Array', 'Mind Stone'], ['Hill Giant']]);
+  const me = g[0], RKW = require('../engine2/sim/read/keyword');
+  put(me, 'Solar Array'); lands(me, 'Forest', 1);
+  const im = put(me, 'Iron Myr', 'hand');
+  const ok = mode(me, im, 'hand'); settle(g[0].table);
+  const k = RKW.coloursSpent(im);
+  check('Iron Myr ({2}, an artifact creature) paid with Solar Array and a Forest enters with a +1/+1 counter for each colour spent', ok && im.zone === 'battlefield' && k >= 1 && ((im.counters || {})['+1/+1'] || 0) === k, [ok, im.zone, k, im.counters]);
+  const ms = put(me, 'Mind Stone', 'hand'); lands(me, 'Island', 2);
+  mode(me, ms, 'hand'); settle(g[0].table);
+  check('  only the next artifact spell: Mind Stone cast after it (two Islands) gets no charge counter', ms.zone === 'battlefield' && !((ms.counters || {}).charge), ms.counters);
+  const oms = put(g[1], 'Mind Stone', 'hand'); lands(g[1], 'Island', 2);
+  mode(g[1], oms, 'hand'); settle(g[0].table);
+  check('  the opponent\'s Mind Stone (their own mana) gets none either', oms.zone === 'battlefield' && !((oms.counters || {}).charge), oms.counters);
+}
+{
+  const { g, put } = pod([['Solar Array', 'Hill Giant', 'Mind Stone'], ...others]);
+  const me = g[0];
+  put(me, 'Solar Array'); lands(me, 'Mountain', 3);
+  const hg = put(me, 'Hill Giant', 'hand');
+  const ok = mode(me, hg, 'hand'); settle(g[0].table);
+  const ms = put(me, 'Mind Stone', 'hand'); lands(me, 'Island', 2);
+  mode(me, ms, 'hand'); settle(g[0].table);
+  check('a creature spell cast with its mana first (Hill Giant) does not use it up: the next artifact spell, Mind Stone, gains sunburst', ok && ms.zone === 'battlefield' && ((ms.counters || {}).charge || 0) >= 1, [ok, ms.counters]);
+}
+{
+  const { g, put } = pod([['Solar Array', 'Mind Stone'], ...others], {});
+  const me = g[0];
+  const sa = put(me, 'Solar Array'); lands(me, 'Island', 1);
+  const r = L.tapForMana(me, sa, 'G');
+  const ms = put(me, 'Mind Stone', 'hand');
+  const ok = mode(me, ms, 'hand'); settle(g[0].table);
+  check('the person taps Solar Array for {G} by hand, then casts Mind Stone with it and an Island: two colours spent, two charge counters', r == null && ok && ((ms.counters || {}).charge || 0) === 2, [r, ok, ms.counters]);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

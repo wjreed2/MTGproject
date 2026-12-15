@@ -2944,7 +2944,7 @@ function makePilot(options) {
         return notCaster.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0];
       }
       const t = String(v.text || '').toLowerCase(), esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const score = o => { let sc = 0; for (const sen of t.split(/(?<=\.)\s+/)) if (new RegExp('\\b(?:' + esc(o) + ') (?:vote|gets more votes)').test(sen)) {
+      const score = o => { let sc = 0; for (const sen of t.split(/(?<=\.)\s+/)) if (new RegExp('\\b(?:' + esc(o) + ') (?:vote|gets more votes)|\\bwho chose (?:' + esc(o) + ')\\b').test(sen)) {   // (T344: a choice round)
         if (/\b(?:destroy|sacrifices?|loses?|discards?|damage|extra turn|gain control|exile)\b/.test(sen)) sc += 3;
         if (/\bdraws?\b/.test(sen)) sc += 2;
         if (/\b(?:treasures?|tokens?|counters?|life|investigate|search)\b/.test(sen)) sc += 1; }

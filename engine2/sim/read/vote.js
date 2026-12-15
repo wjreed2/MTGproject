@@ -16,6 +16,10 @@
 // controls.
 const lc = s => String(s == null ? '' : s).toLowerCase();
 const VOTE = /(?:^|[.:—,]\s*)(?:(starting with you), )?each (player|opponent) (secretly )?votes for (.+?)(, then those votes are revealed)?\.(?=\s|$)/;
+// T344: "Each opponent chooses fame or fortune." (Seize the Spotlight): a round of choices, not a vote (701.38c): each chooser,
+// in turn order starting with the active player (101.4), picks one of the named words; the same tally (round: true). Read uses:
+// "For each player who chose <opt>, …" (read/branch.js chose_each: the branch runs once per such player, "that player" bound).
+const CHOICE = /(?:^|[.:—,]\s*)each (player|opponent) (secretly )?chooses ([a-z][a-z' -]*?(?:, [a-z][a-z' -]*?)*,? or [a-z][a-z' -]*?)(, then (?:the|those) choices are revealed)?\.(?=\s|$)/;
 const cache = new Map();
 
 function optsOf(w) {
@@ -52,8 +56,32 @@ function of(text) {
       // every "gets more votes" must have its other arm ("or the vote is tied") for a two-way vote; otherwise a tie does nothing (fine)
     }
   }
+  if (!m) {
+    const c = CHOICE.exec(t), opts = c ? optsOf(c[3].trim()) : null;
+    if (c) {
+      out = { kind: opts ? 'choice' : null, opts, voters: c[1] === 'player' ? 'each_player' : 'each_opponent', secret: !!c[2], round: true, unread: null };
+      if (!opts) out.unread = 'choosing ' + c[3];
+      else if (c[2]) out.unread = 'secret choices: ' + c[3];
+      else {
+        const O = '(?:' + opts.map(esc).join('|') + ')';
+        const rest = t.replace(c[0], ' ').replace(new RegExp('\\bfor each (?:player|opponent) who chose ' + O + '\\b', 'g'), ' ');
+        const left = /\b(?:chose|chooses|choice|choices)\b[^.]*/.exec(rest);
+        if (left) out.unread = 'choices: ' + left[0].slice(0, 80);
+      }
+    }
+  }
   cache.set(t, out);
   return out;
+}
+/** T344: a branch "For each player who chose <opt>, …" of a read choice round is read (e.rd chose_each): the branch op loops it. */
+function parse(def) {
+  for (const k of ['activated', 'triggers', 'statics', 'replacements']) for (const r of (def && def[k]) || []) {
+    const a = r && (r.a || r); if (!a || !a.effects) continue;
+    const V = of(a.text); if (!V || !V.round || V.unread) continue;
+    for (const e of a.effects) { if (!e || e.op !== 'branch' || !e.condition) continue;
+      const m = /^for each (?:player|opponent) who chose ([a-z][a-z' -]*?)\.?$/.exec(lc(e.condition.text).trim());
+      if (m && V.opts.includes(m[1])) try { Object.defineProperty(e, 'rd', { value: { key: 'chose_each|' + m[1], form: 'chose_each', opt: m[1] }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
+  }
 }
 /** Additional votes a permanent gives its controller while voting (701.38d): { n, may } or null. */
 function extraOf(def) {
@@ -62,4 +90,15 @@ function extraOf(def) {
   if (/\bwhile voting, you get an additional vote\b/.test(t)) return { n: 1, may: false };
   return null;
 }
-module.exports = { of, extraOf, VOTE };
+/**
+ * T344: "each opponent who voted for a choice you voted for" / "… a choice you didn't vote for" (Erestor of the Council, Model of
+ * Unity, Grudge Keeper): does the player `them` have a vote that `you` also cast (same) / a vote `you` did not cast (diff), in a
+ * finished vote's byVoter (effects.js voteAt). A player with several votes can be both (701.38d).
+ */
+function votedWith(votes, you, them, same) {
+  const by = (votes && votes.byVoter) || [], mine = by.filter(x => x.voter === you).map(x => x.vote), theirs = by.filter(x => x.voter === them).map(x => x.vote);
+  return same ? theirs.some(v => mine.includes(v)) : theirs.some(v => !mine.includes(v));
+}
+/** The words "(opponents|opponent) who voted for a choice you (didn't )?vote(d)? for": 'same' | 'diff' | null. */
+function votedWords(s) { const m = /\bopponents? who voted for a choice you (didn'?t vote|voted) for\b/.exec(String(s || '').toLowerCase()); return m ? (m[1] === 'voted' ? 'same' : 'diff') : null; }
+module.exports = { of, extraOf, parse, VOTE, CHOICE, votedWith, votedWords };

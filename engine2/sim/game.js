@@ -1172,6 +1172,18 @@ class Game {
       const h = this.table.games.find(x => x !== this && (x.you[from] || []).includes(obj));
       if (h) { const p = this.borrow(h, obj, 'quiet'); return p ? this.move(p, to, opts) : false; }
     }
+    // T344: "Xantcha enters under the control of an opponent of your choice" (read/replacement.js enterUnderOpp): the player putting
+    // it onto the battlefield chooses one of their opponents as it would enter (the person is asked: chooseNamedOpp); it enters on
+    // that player's battlefield as its owner's card (Game#borrow's stand-in, which goes home to its owner's zones when it leaves)
+    if (to === 'battlefield' && from !== 'battlefield' && this.table && obj.def && obj.def.rdReps && obj.def.rdReps.enterUnderOpp && !obj.stolen && !opts.underOpp) {
+      const opps = this.livingOpps().filter(p => p.game && !p.game.eliminated);
+      if (opps.length) {
+        const p = (this.pilot.chooseNamedOpp ? this.pilot.chooseNamedOpp(this, opps, obj.def.name + ' enters under the control of') : null) || opps[0], h = opps.includes(p) ? p.game : opps[0].game;
+        this.note(`    ${obj.def.name} enters under ${h.name}'s control (${this.name}'s choice)`);
+        const n = h.borrow(this, obj, 'quiet'); if (!n) return false;
+        return h.move(n, 'battlefield', Object.assign({}, opts, { underOpp: true }));
+      }
+    }
     if (obj.discardKey) obj.discardKey = null;   // K6b: a new object (400.7); Game#discard stamps it again
     if (to === 'exile' && from === 'battlefield' && this.table && this.trigTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be exiled (a triggered ability you control)`); return false; }   // T36 (The Master, Multiplied)
     if (obj.uncounterable && from === 'stack' && to !== 'stack') obj.uncounterable = false;   // T23: a spell's "can't be countered" ends with the spell (400.7)
@@ -4973,6 +4985,25 @@ class Game {
         extra: () => { const m = Math.min(k, (obj.counters || {})[kind] || 0); if (m) { obj.counters[kind] -= m; this.dirty(); this.note(`    ${obj.def.name}: removes ${m} ${kind} counter${m === 1 ? '' : 's'} for mana`); } if (m < k) this.skip(obj.def.name, 'mana ability: fewer ' + kind + ' counters than X'); } });
       return out;
     }
+    // T342: "{T}, Pay 2 life, Tap X untapped tokens you control: Add X mana in any combination of colors" (Hazel of the Rootbloom):
+    // X is chosen as the cost is paid (107.3, 601.2f): one option per X from 1 to the untapped tokens there; which tokens are tapped
+    // is the controller's choice as the cost is paid (pilot / human chooseTapCost). Tapping them is not a {T} cost (302.6: a token
+    // that came under your control this turn may be tapped for it).
+    if (!rd.counter && parts.length === 1 && parts[0].k === 'tap_others' && parts[0].x && need.has('x_paid')) {
+      const p = parts[0], cands0 = () => this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && !o.tapped && (o.home || this) === this && o !== obj && RA.fits(this, F, p.f, o));
+      const have = Math.min(MAX_MANA_PER_SOURCE, cands0().length), out = [];
+      if (!have) return false;
+      // (tapOthers: a permanent this payment taps or sacrifices as a mana source of its own is not one of them: mana.js planPayment
+      //  checks enough are left; Game#pay names the sources it uses in _payObjs)
+      const all0 = cands0();
+      for (let k = 1; k <= have; k++) out.push({ ctx: { x: k }, tapOthers: { k, objs: all0 }, what: 'X = ' + k + ' (tap ' + k + ' untapped ' + (p.f && p.f.token ? 'token' : 'permanent') + (k === 1 ? '' : 's') + ')',
+        extra: () => { const cs = cands0().filter(o => !(this._payObjs && this._payObjs.has(o))); const worth = o => (o.def.manaAbilities.length ? 4 : 0) + (this.isCreature(o) ? 2 + Math.max(0, this.chars(o).power || 0) / 10 : 0);   // (the AI: tokens that make no mana and are no creature first)
+          const picks = cs.length > k && this.pilot.chooseTapCost ? (this.pilot.chooseTapCost(this, cs, k, obj, obj.def.name) || []).filter(o => cs.includes(o)).slice(0, k) : cs.slice().sort((a, b) => worth(a) - worth(b)).slice(0, k);
+          for (const o of picks) o.tapped = true; this.dirty();
+          this.note(`    ${obj.def.name}: taps ${picks.map(o => o.def.name).join(', ') || 'nothing'} for mana (X = ${k})`);
+          if (picks.length < k) this.skip(obj.def.name, 'mana ability: fewer than X untapped tokens to tap'); } });
+      return out;
+    }
     if (!rd.counter && parts.length === 1 && parts[0].k === 'exile_own' && parts[0].n === 1 && need.has('exiledWay')) {
       const p = parts[0], cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || this) === this && RA.fits(this, F, p.f, o) && (!p.another || o !== obj) && (this.isHuman || (o !== obj && !o.isCommander)));
       if (!cands.length) return false;
@@ -5427,7 +5458,7 @@ class Game {
         if (units.length <= input + inputPips.length && rm.rider && !rm.grant) continue;
         if (rm.unreadRider) this.skip(d.name, 'mana ability: ' + rm.unreadRider);
         if (rm.noGeneric) units = units.map(u => (u.includes(M.NO_GENERIC) ? u : u + M.NO_GENERIC));   // T40 (read/add_mana.js rd.noGeneric)
-        const opt0 = { units, filter: units.length <= input + inputPips.length, sac: !!sac, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, grant: rm.grant || null, extra: extra || null, noTap: !!extra && !cost.tap, freeze: !!rm.freeze, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null, vary: vv ? rec : null, varyWhat: vv ? vv.what : null };
+        const opt0 = { units, filter: units.length <= input + inputPips.length, sac: !!sac, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, grant: rm.grant || null, extra: extra || null, noTap: !!extra && !cost.tap, freeze: !!rm.freeze, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null, vary: vv ? rec : null, varyWhat: vv ? vv.what : null, tapOthers: (vv && vv.tapOthers) || null };   // (T342 tapOthers)
         // T157: "Sacrifice this artifact: Add {R}" with no {T} and nothing else to pay (the Ramos artifacts): its own source beside the tap (below)
         if (sac && !cost.tap && !mc && !extra && !cost.life && !cost.discard && !cost.other && !cost.remove_counter && !cost.untap_symbol && !opt0.riders && !opt0.filter) opt0.sacOnly = true;
         if (doublePool) opt0.doublePool = true;   // T342
@@ -5492,6 +5523,7 @@ class Game {
         // (legal.js tapForMana) or by its ability.
         if (!noAlts) { const alts = every.filter(o => (raw ? o !== raw : o.filter)).map(o => choose([o], true)).filter(Boolean); if (alts.length) entry.alts = alts; }
         if (pick.varyWhat) entry.varyWhat = pick.varyWhat;   // T263: the choice its cost makes (legal.js names it)
+        if (pick.tapOthers) entry.tapOthers = pick.tapOthers;   // T342: the permanents its cost taps (mana.js planPayment)
         { const vs = every.filter(o => o.vary); if (vs.length > 1) entry.varyMax = Math.max(...vs.map(o => o.units.length - (o.input || 0) - (o.inputPips || []).length)); }   // T263 (Game#available)
         return entry;
       };
@@ -5694,6 +5726,7 @@ class Game {
     let life = 0; const hurt = [], riders = [];
     // T157: a sacrifice source split off a permanent that is also tapped in this payment ('<id>:sac') is used after that tap
     const order = plan.tap.filter(id => !(byId.get(id) || {}).after).concat(plan.tap.filter(id => (byId.get(id) || {}).after));
+    this._payObjs = new Set(order.map(id => (byId.get(id) || {}).obj).filter(Boolean));   // T342: the sources this payment uses (a "tap X untapped tokens" cost leaves them)
     for (const id of order) { const s = byId.get(id); if (!s) continue; life += (s.life || 0) - (s.pain || 0); if (s.hurts) hurt.push({ e: s.hurts, src: s.obj });
       if (s.painOpts) {
         // what the one unit it made paid: generic (or a colour a painless ability makes) takes no damage
@@ -5701,6 +5734,7 @@ class Game {
         const pays = cs => pip == null || [...String(pip)].some(c => cs.includes(c));
         if (!(s.freeColours && pays(s.freeColours))) { const o = s.painOpts.find(x => pays(x.colours)) || s.painOpts[0]; hurt.push({ e: o.hurts, src: s.obj }); }
       } if (s.extra) s.extra(); if (s.riders) riders.push(s); if (s.oneShot && !s.handCard) this.sacrifice(s.obj); else if (s.handCard) { /* exiled from hand by its extra */ } else if (!s.noTap) { s.obj.tapped = true; this.tappedNow(s.obj); this.manaTapped(s); } }
+    this._payObjs = null;
     if (life) this.loseLife(life, { pay: true });
     // "This land deals 1 damage to you" (painlands, Ancient Tomb, the Talismans): damage, dealt as the mana ability resolves (605.3)
     for (const h of hurt) effects.run(this, h.e, { src: h.src, abilityText: '' });
@@ -10572,7 +10606,7 @@ const KERNEL_EVENTS = new Set(['becomes_attached', 'counter_removed', 'outlast',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'energy', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_command', 'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked', 'becomes_monarch', 'coin_flip', 'last_time_counter', 'commits_crime']);   // T204: Game#becameTargets emits commits_crime (P31e); it was missing here, so every crime trigger read 'never happens in play'
+  'votes_finished', 'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked', 'becomes_monarch', 'coin_flip', 'last_time_counter', 'commits_crime']);   // T204: Game#becameTargets emits commits_crime (P31e); it was missing here, so every crime trigger read 'never happens in play'
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();

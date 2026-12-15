@@ -137,6 +137,18 @@ function splitSpentRider(abilities) {
   }
   return out;
 }
+// T342: "{T}: Add one mana of any color. When you next cast an artifact spell this turn, that spell gains sunburst." (Solar
+// Array): the data files the rider as grant_ability with the keyword; it is a keyword the next such spell gains (603.7 delayed
+// trigger), read by read/grant_keyword.js next_gains: given that op here, on new ability / effect objects (the data is shared)
+const NEXT_GAINS_KW = /^when you next cast an? [a-z ]+? spell(?: from your hand)? this turn, (?:it|that spell) gains [a-z]+\.?$/i;
+function nextGainsRefile(abilities) {
+  return (abilities || []).map(a => {
+    if (!a || a.kind !== 'mana' || !(a.effects || []).some(e => e && e.op === 'add_mana')) return a;
+    let hit = false;
+    const effects = a.effects.map(e => { if (e && e.op === 'grant_ability' && e.keyword && !e.condition && !(e.sub || []).length && NEXT_GAINS_KW.test(String(e.text || '').trim())) { hit = true; return Object.assign({}, e, { op: 'grant_keyword' }); } return e; });
+    return hit ? Object.assign({}, a, { effects }) : a;
+  });
+}
 function hoistIfYouDont(abilities) {
   const fix = (list, whole) => {
     let out = null;
@@ -231,7 +243,7 @@ function buildDef(entry) {
       }
     }
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
-    def.abilities = require('./read/branch').joinWhenYouDo(hoistIfYouDont(splitSpentRider(face.abilities || [])));   // (T126: a "When you do" filed as its own trigger)
+    def.abilities = require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(splitSpentRider(face.abilities || []))));   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
     def.abilities = def.abilities.map(a => delayedGrant(a) || a);   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
@@ -344,6 +356,7 @@ function buildDef(entry) {
   require('./read/keyword').soulbondStatics(def);   // K5: the soulbond pair's statics get the pair as their subject (before the readers)
   require('./read/keyword').actions(def);      // K3: bolster / support written onto their put_counter from the printed sentence (before the effect readers)
   require('./read/filter').parse(def);          // P34: every target filter's free-text qualifiers, read once (f.rdq)
+  require('./read/vote').parse(def);            // T344: "For each player who chose <opt>" branches of a choice round (e.rd chose_each)
   require('./read/branch').parse(def);          // P7: every condition's words, read once (cond.rd); a branch's "those creatures" (before the readers of its effects)
   require('./read/grant_keyword').parse(def);   // P1: every grant_keyword wording, read once (e.rd)
   require('./read/put_counter').parse(def);     // P3: every put_counter wording, read once (e.rd)
@@ -955,6 +968,10 @@ function finishDef(def) {
     // T149: "Whenever one or more <type> cards leave your graveyard ..." filed as ltb (Thran Vigil, Dredger's Insight): a card
     // leaving a graveyard is the leaves_graveyard event (read/trigger_leaves_graveyard.js), not a permanent leaving the battlefield
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'ltb' && /^whenever (?:one or more|an?) [a-z/ ]*cards? leaves? (?:your|an opponent's) graveyard\b/i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'leaves_graveyard', subject: null });
+    // T344: "Whenever players finish voting, …" (701.38; Erestor of the Council, Model of Unity, Grudge Keeper) filed with no trigger:
+    // the votes_finished event every seat hears when a vote ends (effects.js voteAt)
+    // (Grudge Keeper, Model of Unity: filed as gains_ability_word_bonus)
+    if (a.kind === 'triggered' && (!a.trigger || a.trigger.event === 'gains_ability_word_bonus') && /^whenever players finish voting, /i.test(String(a.text || '').trim())) a.trigger = { event: 'votes_finished', controller_scope: 'any', condition: null };
     // T29: "Whenever you activate an ability, if it isn't a mana ability, …" / "Whenever an ability of equipped creature is
     // activated, …" filed as a static (Rings of Brighthearth, Illusionist's Bracers, Battlemage's Bracers): an activates_ability
     // trigger (read/trigger_activates_ability.js), not a static (a static never does it; it only recorded a gap when tried)
