@@ -4438,6 +4438,18 @@ class Game {
     }
     return out;
   }
+  /** T326: the optional cost `kind` the spell `obj` has: its own (def.opt) or one a static gives it ("Creature spells you cast
+   *  gain offspring {2} as you cast them", Zinnia: read/grant_keyword.js form 'spell_kw' with `cost`), or null. */
+  optSpec(obj, kind) {
+    const d = obj.def; if (d.opt && d.opt[kind]) return d.opt[kind];
+    for (const src of this.bf) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue;
+      const rd = RD_GK.read(e, rec.a, src.def);
+      if (rd.form !== 'spell_kw' || rd.kw !== kind || !rd.cost || src.neutered || src.blank || !this.active(src, rec) || !this.spellFits(obj, rd.spell)) continue;
+      return rd.optCost || (rd.optCost = require('./cards').parseOptCost(rd.cost));
+    }
+    return null;
+  }
   /** Does the spell `obj` (cast from `from`) fit a spell grant's `spell` ({ type, non, sub, commander, mvMin, from, first })? */
   spellFits(obj, sp, from) {
     const d = obj.def, ty = t => t.split(' and ').some(x => d.types.has(x) || (x === 'legendary' && d.supertypes && d.supertypes.has('legendary'))), z = from || obj.zone;
@@ -6188,6 +6200,9 @@ class Game {
         if (squad) { for (let i = 0; i < squad; i++) addCost(cost, sq.mana); squadCost = sq.mana; }
       }
     }
+    // T326: an offspring cost a static gives it (Game#optSpec; its own is d.opt's, above)
+    if (mode !== 'free' && !offspring && !(d.opt && d.opt.offspring)) { const os = this.optSpec(obj, 'offspring');
+      if (os && spareNow() >= optMv(os) && this.optPartsOk(os, obj) && this.pilot.wantsOptional && this.pilot.wantsOptional(this, obj, 'offspring', os, 1)) { addCost(cost, os.mana); offspring = os.mana; } }
     // Bargain (702.166): an optional additional cost, also when cast without paying its mana cost; "costs {N} less if it's
     // bargained" taken off here. The AI: pilot.wantsOptional('bargain'); the person: driver castIntent.
     // The permanent to sacrifice is chosen now and kept out of the mana plan (a Treasure is not both).
@@ -6872,7 +6887,7 @@ class Game {
     obj.escalated = info.escalate || 0;
     if (info.escalate && d.opt && d.opt.escalate) this.payOptParts(d.opt.escalate, obj, info.escalate, `${d.name} (escalate)`);
     if (info.replicate) { const rp = this.replicateSpec(obj); if (rp) this.payOptParts(rp, obj, info.replicate, `${d.name} (replicate)`); }
-    if (info.offspring && d.opt && d.opt.offspring) this.payOptParts(d.opt.offspring, obj, 1, `${d.name} (offspring)`);
+    { const os = info.offspring && this.optSpec(obj, 'offspring'); if (os) this.payOptParts(os, obj, 1, `${d.name} (offspring)`); }
     if (info.squad && d.opt && d.opt.squad) this.payOptParts(d.opt.squad, obj, info.squad, `${d.name} (squad)`);
     for (const o of obj.splicedWith || []) { this.note(`    reveals ${o.def.name} from hand and splices it onto ${d.name} (${o.def.splice.cost.text}); it stays in hand`); this.payOptParts(o.def.splice.cost, obj, 1, `${o.def.name} (splice)`); }
     // Casualty (702.153a): the creature is sacrificed as a cost (its power checked now: power N or greater).
@@ -6976,7 +6991,7 @@ class Game {
     if (info.mode === 'command' || (COMMAND_MODES.has(info.mode) && castFrom === 'command')) { this.you.commanderCasts++; obj.cmdCasts = (obj.cmdCasts || 0) + 1; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
     // T183: Opal Palace's mana paid for your commander (read/add_mana.js grant 'cmd_counters'): it enters with that many more counters
     if (obj.cmdCounterMana) { const cm = obj.cmdCounterMana; obj.cmdCounterMana = null; const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts; if (n > 0) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : null); c[cm.counter] = (c[cm.counter] || 0) + n; obj.castCounters = { key: this.turnKey, c, src: cm.src }; } }
-    obj.kicked = info.kicks || 0; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.offspringPaid = !!(d.opt && d.opt.offspring && info.offspring); obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0; if (castFrom === 'exile') obj.exileCasts = (obj.exileCasts || 0) + 1;   // ("until this card is cast from exile": effects.js mana_target)
+    obj.kicked = info.kicks || 0; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.offspringPaid = !!(info.offspring && this.optSpec(obj, 'offspring')); obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0; if (castFrom === 'exile') obj.exileCasts = (obj.exileCasts || 0) + 1;   // ("until this card is cast from exile": effects.js mana_target)
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
     // effect coverage: "Kicker {G} (You may pay an additional {G} as you cast this spell.)" — that line is done here, when the kicker is paid
     if (COV.COV.on && info.kicks > 0) for (const rec of d.statics) if (/^kicker\b/i.test(String(rec.a.text || '').trim())) for (const e of rec.a.effects || []) if (e.op === 'cost_increase') COV.paid(e, this);

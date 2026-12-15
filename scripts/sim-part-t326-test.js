@@ -257,5 +257,26 @@ for (const kicked of [true, false]) row(kicked ? 'kicked: split second while on 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Zinnia, Valley's Voice: creature spells you cast gain offspring {2} as you cast them");
+row('AI with spare mana pays offspring: Gray Ogre and a 1/1 token copy', () => {
+  const H = mk({ me: ["Zinnia, Valley's Voice", 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  H.put("me:Zinnia, Valley's Voice"); for (let i = 0; i < 5; i++) H.put('me:Mountain');
+  H.cast('me:Gray Ogre', { noMana: true });
+  const og = H.G('me').bf.filter(o => o.def.name === 'Gray Ogre'), tok = og.find(o => o.isToken);
+  check('two Gray Ogres, one a token', og.length === 2 && !!tok, [H.bf('me'), H.log(/offspring|Ogre/i, 6)]);
+  check('the token is 1/1', tok && H.G('me').chars(tok).power === 1 && H.G('me').chars(tok).toughness === 1);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('without Zinnia: no offspring', () => {
+  const H = mk({ me: ['Gray Ogre'], op: [], op2: [] }, { cards });
+  H.cast('me:Gray Ogre', { pool: ['R', 'R', 'R', 'R', 'R'] });
+  check('one Gray Ogre', H.G('me').bf.filter(o => o.def.name === 'Gray Ogre').length === 1, H.bf('me'));
+});
+row("Zinnia: a noncreature spell has no offspring", () => {
+  const H = mk({ me: ["Zinnia, Valley's Voice", 'Think Twice'], op: [], op2: [] }, { cards });
+  H.put("me:Zinnia, Valley's Voice");
+  check('Think Twice has no offspring cost', !H.G('me').optSpec(H.put('me:Think Twice', 'hand'), 'offspring'));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

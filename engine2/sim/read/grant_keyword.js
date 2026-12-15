@@ -564,6 +564,10 @@ function read(e, a, def) {
     // Infinite): read with that permission (read/play_from_zone.js st.flashRider, Game#flashOk); nothing on a permanent
     if (rd.kw === 'flash' && kind === 'static' && /\bfrom the top of your library\. if you cast a spell this way, you may cast it as though it had flash\.?$/.test(wl)) {
       rd.form = 'read_elsewhere'; rd.where = 'play_from_zone flashRider'; return (e.rd = rd); } }
+  // T326: "Creature spells you cast gain offspring {2} as you cast them." (Zinnia, Valley's Voice; 702.175a): an optional
+  // additional cost those spells have (form 'spell_kw' with `cost`: Game#optSpec, paid as Game#castable / the live driver ask)
+  if (rd.kw === 'offspring' && kind === 'static') { const m = /^(?:([a-z]+) )?spells you cast gain offspring ((?:\{[0-9wubrgc]\})+) as you cast them\.?$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim());
+    if (m && (!m[1] || /^(creature|artifact|enchantment)$/.test(m[1]))) { rd.form = 'spell_kw'; rd.spell = { type: m[1] || null, non: null, from: null }; rd.cost = m[2].toUpperCase(); return (e.rd = rd); } }
   // T326: "If this spell was kicked, it has split second." (Molten Disaster; 702.61a): the spell's own split second while it is on
   // the stack, when it was kicked (Table#splitSecond: obj.kicked)
   if (rd.kw === 'split second' && kind === 'static' && def && !def.isPermanent && /^if this spell was kicked, it has split second\.?$/i.test(String(at || '').replace(/\s*\([^)]*\)/g, '').trim())) {
