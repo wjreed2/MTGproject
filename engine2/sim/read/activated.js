@@ -385,6 +385,10 @@ function readWith(a, line, selfName) {
   // sentence after its colon, timing() below reads it from the line (rd.t, conds), so it is no cost to pay
   if (/^activate (?:this ability )?only\b[^.]*\.?$/i.test(other)) { const ln = String(line || a.text || ''), at = ln.indexOf(':');
     if (at >= 0 && ln.slice(at).toLowerCase().includes(other.toLowerCase().replace(/\.$/, ''))) other = ''; }
+  // "Spend only black mana on X" (Crypt Rats; 107.3 / T155 as a spell's, read/restriction.js x_colour): filed as a cost, it is
+  // how the {X} is paid (Game#activationCost pays X with that colour's pips; the live driver lowers those for a smaller X)
+  { const xm = /^spend only (white|blue|black|red|green) mana on x\.?$/i.exec(other);
+    if (xm && /\{x\}/i.test(String(c.mana || ''))) { rd.xColour = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[xm[1].toLowerCase()]; other = ''; } }
   const nm = String(selfName || '').toLowerCase(), first = nm.split(',')[0].trim();
   if (other) {
     rd.elsewhere = elsewhereOf(a, other);

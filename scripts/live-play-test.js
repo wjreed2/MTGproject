@@ -3200,6 +3200,20 @@ for (const pick of [['{2}{B}'], ['{W}', '{2}{B}']]) {
     { q, life: me.you.life, op: op.bf.map(o => o.def.name) });
 }
 
+// "Spend only black mana on X" on an activated {X} (Crypt Rats, read/activated.js rd.xColour): the person's X is at most the
+// black they have (2 Swamps, not the 3 Mountains too), and X = 1 taps one Swamp, no Mountain
+for (const c of require('./fixtures/parts/t326-cards.json').cards) if (c.name === 'Crypt Rats' && !ALL.has(c.name)) ALL.set(c.name, c);
+{
+  let TT = null, offered = null;
+  scenario(deckOf(['Crypt Rats', 'Swamp', 'Swamp', 'Mountain', 'Mountain', 'Mountain'], 'Swamp'), deckOf(['Hill Giant'], 'Island'),
+    { 0: { battlefield: ['Crypt Rats', 'Swamp', 'Swamp', 'Mountain', 'Mountain', 'Mountain'] }, 1: { battlefield: ['Hill Giant'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; offered = ctx.legal.find(a => a.card && a.card.name === 'Crypt Rats' && a.type === 'activate'); return offered ? { type: 'activate', id: offered.id, x: 1 } : null; } }, { maxTurns: 1 });
+  const me = TT.games[0], tapped = n => me.bf.filter(o => o.def.name === n && o.tapped).length;
+  check("Crypt Rats (the person's): X offered up to 2 (black only); X = 1 taps one Swamp and no Mountain; 1 damage to each player",
+    !!offered && offered.x && offered.x.max === 2 && tapped('Swamp') === 1 && tapped('Mountain') === 0 && me.you.life === 39 && TT.games[1].you.life === 39,
+    { x: offered && offered.x, sw: tapped('Swamp'), mt: tapped('Mountain'), life: TT.games.map(g => g.you.life) });
+}
+
 // Talrand house deck: a person sets X and chooses exactly X creatures from across the table.
 for (const c of require('./fixtures/playtest-cards-talrand.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
 {

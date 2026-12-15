@@ -8291,7 +8291,15 @@ class Game {
       if (extra && extra.gyMvX) { const fit = extra.gyMvX.mvs.filter(k => k <= x); if (!fit.length) return null; x = fit[0]; extra.gyMvX.st.x = x; }   // T324: {X} and an exiled card of mana value X (Osgir)
       if (extra && extra.lifeX) x = this.lifeFrozen() ? 0 : Math.min(x, this.isHuman ? this.you.life : this.you.life - 10);   // T15: "Pay X life" (119.4)
       // (T27: X may be 0 (107.3; Steel Hellkite's X=0 takes the tokens): the person's seat may choose it; the AI never activates for nothing)
+      // "Spend only black mana on X" (read/activated.js rd.xColour, Crypt Rats): X is paid with that colour's pips, as much X as they pay
+      if (rd.xColour) {
+        const lo = gyX && !this.pilot.chooseGyX ? 0 : this.isHuman ? 0 : 1, pays = k => !!this._planLinked(Object.assign(cloneCost(cost), { pips: cost.pips.concat(Array(k * cost.x).fill(rd.xColour)) }), this.sourcesFor({ abilityOf: obj, rec }).filter(s => !(c.tap && s.obj === obj)), { abilityOf: obj, rec });
+        while (x >= lo && !pays(x)) x--;
+        if (x < lo) return null;
+        cost.pips = cost.pips.concat(Array(x * cost.x).fill(rd.xColour));
+      } else {
       if (x < (gyX && !this.pilot.chooseGyX ? 0 : this.isHuman ? 0 : 1)) return null; cost.generic += x * cost.x;
+      }
     }
     else if (gyX) { x = gyX.cands.length; if (this.pilot.chooseGyX) { x = this.pilot.chooseGyX(this, obj, a, x, gyX); if (!(x >= 1)) return null; } }
     // (P11b) "Tap X untapped …": with an {X} in the mana cost too (Necron Overlord) the same X, no more than there are to tap

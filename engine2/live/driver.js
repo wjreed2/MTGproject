@@ -862,7 +862,10 @@ function makeDriver(c, port, hs) {
             const lo = action.x.min != null ? action.x.min : 1;
             const want = ev.x != null ? Math.max(lo, Math.min(max, ev.x | 0)) : D.askNumber({ what: 'x', card: obj, text: `${obj.def.name}: choose X (${lo}–${max})${info.extra && info.extra.gyExile ? ', the number of cards exiled from your graveyard' : ''}`, min: lo, max, dflt: max });
             const xc = parseCost(c.mana).x || 0;
-            info.cost = cloneCost(info.cost); info.cost.generic -= (max - want) * xc; info.x = want;
+            info.cost = cloneCost(info.cost); info.x = want;
+            // ("Spend only black mana on X": X is that colour's pips, read/activated.js rd.xColour)
+            if (rd.xColour) { let k = (max - want) * xc; info.cost.pips = info.cost.pips.slice().reverse().filter(p => !(p === rd.xColour && k > 0 && k-- > 0)).reverse(); }
+            else info.cost.generic -= (max - want) * xc;
             // (P11b) "Tap X untapped artifacts you control": X of them, the person picks which below
             if (info.extra && info.extra.tapX) { const all = info.extra.tapX.all; info.tapOther = want ? all.slice(0, want) : null; info.tapCands = want ? { n: want, cands: all } : null; }
             if (info.rc && rd.counter && rd.counter.x) info.rc = rd.counter.from ? g.counterPay(obj, rd.counter, want) || info.rc : { kind: info.rc.kind, n: want };   // "Remove X ki counters": X is what is removed
