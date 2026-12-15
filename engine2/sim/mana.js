@@ -94,6 +94,9 @@ function planPayment(cost, pool, sources, poolOk) {
       if (need + needPips.length > 0 && pool.length + usedSrc.filter(s => !s.input).reduce((n, s) => n + s.units.length, 0) < 1) return null;
       // T342: a source that doubles the pool (Doubling Cube, Game#sources doublePool) made its units from the pool as it is: its
       // input is paid first by mana from other sources tapped for this payment (generic units they paid), so that pool stays whole
+      // T342: a cost "Tap X untapped tokens you control" (Hazel, Game#manaVary tapOthers): X of them that this payment does not
+      // also use as mana sources of their own (a tapped Treasure is not tapped again for its mana)
+      if (usedSrc.some(s => s.tapOthers && s.tapOthers.objs.filter(o => !usedSrc.some(u => u.obj === o)).length < s.tapOthers.k)) return null;
       const dps = usedSrc.filter(s => s.doublePool);
       if (dps.length && (r.spentUnits || []).filter(x => x.pip === null && x.src != null && !dps.some(s => s.id === x.src)).length < need + needPips.length) return null;
       return r;

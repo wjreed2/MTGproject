@@ -595,7 +595,12 @@ function read(e, a, def) {
   // T244: "When you next cast an instant or sorcery spell [from your hand] this turn, it gains rebound." (Narset Transcendent;
   // 603.7 delayed trigger, 702.88): a delayed cast trigger set up now (effects.js form 'next_gains', Game#emit delayedCast);
   // when it resolves the spell gains the keyword (spellGains)
-  if (rd.kw === 'rebound' && kind !== 'static') { const nm = /(?:^|: )when you next cast an? (instant or sorcery|instant|sorcery) spell( from your hand)? this turn, it gains rebound\.?$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim());
+  // (T342: "When you next cast an artifact spell this turn, that spell gains sunburst." (Solar Array's mana rider, cards.js
+  //  nextGainsRefile): sunburst too (Game#_entered counts the instance: spellGains n 1), any one card type, read on the effect's
+  //  own words when they are the whole sentence)
+  if ((rd.kw === 'rebound' || rd.kw === 'sunburst') && kind !== 'static') { const cl = x => String(x || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+    const re = rd.kw === 'rebound' ? /(?:^|: )when you next cast an? (instant or sorcery|instant|sorcery) spell( from your hand)? this turn, it gains rebound\.?$/ : /(?:^|: |\. )when you next cast an? (artifact|creature|enchantment|planeswalker|instant|sorcery|instant or sorcery) spell( from your hand)? this turn, (?:it|that spell) gains sunburst\.?$/;
+    const nm = re.exec(cl(text)) || re.exec(cl(at));
     if (nm && !e.condition) { rd.form = 'next_gains'; rd.types = nm[1].split(' or '); rd.from = nm[2] ? 'hand' : null; return (e.rd = rd); } }
   if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land

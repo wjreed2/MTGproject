@@ -560,6 +560,9 @@ function extras(a, rd) {
       branches.push({ e, instead: /\binstead\b/.test(sent) || /\binstead\b/.test(lc(e.text)) });
       continue;
     }
+    // T342: "When you next cast an artifact spell this turn, that spell gains sunburst." (Solar Array): a delayed cast trigger set up
+    // as the mana is made (read/grant_keyword.js next_gains; effects.js pushes it onto g.delayedCast)
+    if (e.op === 'grant_keyword' && !e.condition) { let gr = null; try { gr = require('./grant_keyword').read(e, a, null); } catch (_) { gr = null; } if (gr && !gr.unread && gr.form === 'next_gains') { riders.push(e); continue; } }
     if (rd.rider) continue;                                  // "when you spend this mana": read by branch.js W(72)/W(73), not a rider
     if (e.op === 'branch' && condOk(e.condition) && (e.sub || []).length && e.sub.every(plain)) { riders.push(e); continue; }
     if (plain(e)) { riders.push(e); continue; }
