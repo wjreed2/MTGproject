@@ -59,5 +59,76 @@ for (const ai of [true, false]) row(`cycled, ${ai ? 'AI' : 'person'} picks the l
   check('Edge of Autumn in the graveyard', H.z('me', 'graveyard').includes('Edge of Autumn'));
 });
 
+console.log('Demanding Dragon / Enchanter\'s Bane: damage unless that player sacrifices a creature of their choice / it');
+const dragon = (punished, ai, ans) => {
+  // the Dragon's controller is the other seat; the punished seat is its only living opponent (op2 is out of the game)
+  const H = mk({ me: ['Demanding Dragon', 'Hill Giant'], op: ['Demanding Dragon', 'Hill Giant'], op2: [] }, { ai, cards });
+  const owner = punished === 'me' ? 'op' : 'me';
+  H.G('op2').eliminated = true; H.G('op2').you.life = 0;
+  for (const g of H.t.games) for (const p of g.opps || []) if (p.game === H.G('op2')) p.dead = true;
+  if (ans !== undefined) H.ans.punish = ans;
+  H.put(punished + ':Hill Giant');
+  const life0 = H.G(punished).you.life;
+  H.put(owner + ':Demanding Dragon');
+  return { H, life0 };
+};
+for (const ai of [true, false]) row(`Dragon: punished AI seat (op), ${ai ? 'AI' : 'person'} controls the Dragon`, () => {
+  const { H, life0 } = dragon('op', ai);
+  const lost = life0 - H.G('op').you.life, sac = H.z('op', 'graveyard').includes('Hill Giant');
+  check('op either sacrificed Hill Giant or was dealt 5 (not both, not neither)', (sac && lost === 0) || (!sac && lost === 5), [lost, sac, H.log(/Dragon|sacrific|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Dragon: the person sacrifices Hill Giant instead', () => {
+  const { H, life0 } = dragon('me', false, 'Sacrifice a creature');
+  check('asked', H.asked.some(q => /^punish/.test(q) || /punish/.test(q)), H.asked);
+  check('Hill Giant sacrificed', H.z('me', 'graveyard').includes('Hill Giant'), [H.z('me', 'graveyard'), H.asked]);
+  check('no damage', H.G('me').you.life === life0, H.G('me').you.life);
+});
+row('Dragon: the person takes the 5', () => {
+  const { H, life0 } = dragon('me', false, 'Be dealt 5 damage');
+  check('Hill Giant kept', H.bf('me').some(n => /^Hill Giant/.test(n)), H.bf('me'));
+  check('dealt 5', H.G('me').you.life === life0 - 5, [life0, H.G('me').you.life, H.asked]);
+});
+row('Dragon: no creature to sacrifice: dealt 5, not asked', () => {
+  const H = mk({ me: ['Hill Giant'], op: ['Demanding Dragon'], op2: [] }, { cards });
+  H.G('op2').eliminated = true; for (const g of H.t.games) for (const p of g.opps || []) if (p.game === H.G('op2')) p.dead = true;
+  const life0 = H.G('me').you.life; H.put('op:Demanding Dragon');
+  check('dealt 5', H.G('me').you.life === life0 - 5, [life0, H.G('me').you.life]);
+  check('not asked to choose', !H.asked.some(q => /punish/.test(q)), H.asked);
+});
+const bane = (ai, ans) => {
+  const H = mk({ me: ['Enchanter\'s Bane'], op: ['Glorious Anthem'], op2: ['Glorious Anthem'] }, { ai, cards });
+  H.put('me:Enchanter\'s Bane'); H.put('op:Glorious Anthem'); H.put('op2:Glorious Anthem');
+  if (ans !== undefined) H.ans.punish = ans;
+  return H;
+};
+for (const ai of [true, false]) row(`Bane: end step, target enchantment's controller (${ai ? 'AI' : 'person'} controls the Bane)`, () => {
+  const H = bane(ai); H.aim(H.G('me'), 'op:Glorious Anthem');
+  const l0 = H.G('me').you.life, l1 = H.G('op').you.life, l2 = H.G('op2').you.life;
+  H.turn('me', {});
+  const lost = l1 - H.G('op').you.life, gone = !H.bf('op').some(n => /^Glorious Anthem/.test(n)), any = H.log(/Bane|Anthem/i, 8);
+  const aimed = gone || lost > 0 ? 'op' : (l2 - H.G('op2').you.life > 0 || !H.bf('op2').some(n => /^Glorious Anthem/.test(n))) ? 'op2' : null;
+  check('one Anthem\'s controller: sacrificed it or was dealt 3', aimed !== null, any);
+  if (aimed === 'op') check('op: exactly one of the two', (gone && lost === 0) || (!gone && lost === 3), [gone, lost, any]);
+  check('the Bane\'s controller untouched (its controller is the Anthem\'s, not the trigger\'s)', H.G('me').you.life === l0 && H.bf('me').some(n => /^Enchanter's Bane/.test(n)), [l0, H.G('me').you.life, any]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Bane on an enchantment the person controls: sacrifice it', () => {
+  const H = mk({ me: ['Glorious Anthem'], op: ['Enchanter\'s Bane'], op2: [] }, { cards });
+  H.G('op2').eliminated = true; for (const g of H.t.games) for (const p of g.opps || []) if (p.game === H.G('op2')) p.dead = true;
+  H.put('me:Glorious Anthem'); H.put('op:Enchanter\'s Bane'); H.ans.punish = 'Sacrifice Glorious Anthem';
+  const l0 = H.G('me').you.life; H.turn('op', {});
+  check('Anthem sacrificed', H.z('me', 'graveyard').includes('Glorious Anthem'), [H.z('me', 'graveyard'), H.asked]);
+  check('no damage', H.G('me').you.life === l0, [l0, H.G('me').you.life]);
+});
+row('Bane on an enchantment the person controls: take the 3', () => {
+  const H = mk({ me: ['Glorious Anthem'], op: ['Enchanter\'s Bane'], op2: [] }, { cards });
+  H.G('op2').eliminated = true; for (const g of H.t.games) for (const p of g.opps || []) if (p.game === H.G('op2')) p.dead = true;
+  H.put('me:Glorious Anthem'); H.put('op:Enchanter\'s Bane'); H.ans.punish = 'Be dealt 3 damage';
+  const l0 = H.G('me').you.life; H.turn('op', {});
+  check('Anthem kept', H.bf('me').some(n => /^Glorious Anthem/.test(n)), H.bf('me'));
+  check('dealt 3 (its mana value)', H.G('me').you.life === l0 - 3, [l0, H.G('me').you.life, H.asked]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

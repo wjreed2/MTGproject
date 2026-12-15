@@ -810,8 +810,9 @@ function makeHumanPilot(D) {
     // T15: "loses N life unless they discard a card" (Painful Quandary, Court of Ambition): the person whose life it is chooses
     /** T27: "loses N life unless they sacrifice a nonland permanent of their choice or discard a card" (Table#punishInstead). */
     choosePunish(g, ways, w, dflt) {
-      const say = k => k === 'life' ? `Lose ${w.life} life` : k === 'sacrifice' ? `Sacrifice ${w.other ? 'another' : 'a'} ${w.sac}` : `Discard ${w.discard === 1 ? 'a card' : w.discard + ' cards'}`;
-      const i = D.pickOne({ card: w.src, what: 'punish', text: `${w.src ? w.src.def.name + ': ' : ''}lose ${w.life} life, or a way out?`, options: ways.map(say), dflt: Math.max(0, ways.indexOf(dflt)) });
+      const hit = w.dmg ? `be dealt ${w.life} damage` : `lose ${w.life} life`;   // (T326: a damage punisher, read/damage.js unlessEither dmg)
+      const say = k => k === 'life' ? hit[0].toUpperCase() + hit.slice(1) : k === 'sacrifice' ? `Sacrifice ${w.it ? w.sac : (w.other ? 'another ' : 'a ') + w.sac}` : `Discard ${w.discard === 1 ? 'a card' : w.discard + ' cards'}`;
+      const i = D.pickOne({ card: w.src, what: 'punish', text: `${w.src ? w.src.def.name + ': ' : ''}${hit}, or a way out?`, options: ways.map(say), dflt: Math.max(0, ways.indexOf(dflt)) });
       return ways[i] || dflt;
     },
     chooseUnlessAct(g, act, info) { const sp = info && info.spell ? info.spell.def.name : 'your spell'; return D.yesno({ what: 'unless_act', card: info && info.src, text: `${info && info.src ? info.src.def.name + ': ' : ''}${act.act === 'discard' ? 'discard ' + (act.n === 1 ? 'a card' : act.n + ' cards') : act.act === 'discard_hand' ? 'discard your hand' : 'exile all cards from your graveyard'} so ${sp} is not countered?`, dflt: true, yesWord: act.act === 'discard' || act.act === 'discard_hand' ? 'Discard' : 'Exile', noWord: 'Let it be countered' }); },

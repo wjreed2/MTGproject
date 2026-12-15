@@ -11573,6 +11573,8 @@ function dmgSources(g, e, rd, ctx) {
         if (!cs.length) return [];
         // the AI: its strongest (its own) / the biggest of theirs (an opponent's creature dealing damage to itself)
         if (g.pilot.chooseAnyTarget || g.isHuman) return g.pilot.chooseCreatures(g, cs, n, 'bite', ctx).slice(0, n);
+        // T326: it deals the damage to its own controller (Enchanter's Bane, rd.player aim_ctl): an opponent's, the costliest first
+        if (rd.to === 'player' && rd.player === 'aim_ctl') { const th = cs.filter(o => (o.home || g) !== g).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)); return (th.length ? th : cs).slice(0, n); }
         return cs.slice(0, n);
       });
       if (ctx.announcing) { if (ctx.picked.has(key)) ctx.announced.add(key); return ctx.picked.get(key) || []; }
@@ -11622,6 +11624,7 @@ function dmgAmount(g, e, rd, ctx, src, pl) {
     if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[rd.stat]);
     return Math.max(0, o.lkiPT ? o.lkiPT[rd.stat] : rd.stat === 'power' ? o.def.basePower || 0 : o.def.baseToughness || 0);
   }
+  if (rd.amount === 'mv') return src && src.def ? Math.max(0, src.def.mv || 0) : null;   // T326 (Enchanter's Bane): the source permanent's mana value
   if (rd.amount === 'power' || (!e.n && src)) return src ? Math.max(0, (src.home || g).chars(src).power) : null;
   const c2 = Object.create(ctx);
   if (src && src !== ctx.src) c2.src = src;
@@ -11932,7 +11935,8 @@ function dealDamage(g, e, ctx) {
       break;
     }
     case 'you': to = [{ pick: { self: true } }]; break;
-    case 'player': if (rd.player === 'src_ctl' && rd.from === 'each_src') { to = [{ perSrc: true }]; break; } { const p = dmgPlayerRef(g, e, rd, ctx);
+    case 'player': if (rd.player === 'src_ctl' && rd.from === 'each_src') { to = [{ perSrc: true }]; break; }
+      if (rd.player === 'aim_ctl') { to = srcs.filter(o => o.zone === 'battlefield').map(o => ({ pick: pickOf(g, o.home || g) })).filter(x => x.pick && !(x.pick.opp && x.pick.opp.dead)); break; }   /* T326: the controller of the target dealing it (Enchanter's Bane) */ { const p = dmgPlayerRef(g, e, rd, ctx);
       // rf1: the event's player has left the game (800.4a): "them" is no one, nothing is dealt (no gap: the words are read)
       if (!p && (rd.player === 'evt' || rd.player === 'defending') && ctx.evt && ctx.evt.opp && ctx.evt.opp.dead) { if (!ctx.announcing) g.note('    the player it names has left the game'); return false; }
       if (!p) return skip(g, ctx, 'damage: no player for "' + rd.player + '" here'); to = [{ pick: p }]; break; }
@@ -11957,6 +11961,14 @@ function dealDamage(g, e, ctx) {
     }
     ctx.volunteered = null; ctx.prevDid = false;          // "If no one does, …"
     return false;
+  }
+  // T326: "… unless that player sacrifices a creature of their choice / it" (read/damage.js unlessEither dmg): each player it would
+  // be dealt to may take that way out instead (Table#punishInstead: the person is asked); "it" is the source dealing the damage
+  if (rd.unlessEither && rd.unlessEither.dmg && T && !ctx.announcing) {
+    const n0 = dmgAmount(g, e, rd, ctx, srcs[0]);
+    const p = rd.unlessEither.sac.what === 'it' ? { sac: { n: 1, what: 'permanent', other: false, only: srcs[0] }, discard: 0, dmg: true } : rd.unlessEither;
+    to = to.filter(x => { const h = x.pick && (x.pick.self ? g : x.pick.opp && !x.pick.opp.dead && x.pick.opp.game); return !(h && n0 > 0 && T.punishInstead(g, h, n0, p, ctx)); });
+    if (!to.length) { ctx.prevDid = false; return false; }
   }
   if (!to.length) return false;
   // the amounts: once per source; per player when the amount counts "they" ("…equal to the number of creatures they control")

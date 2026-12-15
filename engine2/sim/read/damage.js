@@ -140,6 +140,11 @@ function parse(def) {
     const [o0, o1] = m ? e.modes.options : [];
     if (m && o0.length === 1 && o0[0].op === 'damage' && o1.length === 1 && o1[0].op === 'damage') { e.rdUnless = { n: +m[1] }; o1[0].rd = { key: 'unless|' + m[0], form: 'part', of: 'unless' }; o1[0].rdBy = 'damage'; }
   } }
+  // T326: the sacrifice the data files beside a damage's "unless that player sacrifices …" is that damage's way out (read() unlessEither)
+  for (const k of Object.keys(W)) for (const r of def[k] || []) { const a = r && (r.a || r); if (!a || !a.effects) continue;
+    const all = []; const walk = es => { for (const x of es || []) { if (!x) continue; all.push(x); if (x.sub) walk([].concat(x.sub)); } }; walk(a.effects);
+    if (!all.some(x => x.op === 'damage' && x.rd && x.rd.unlessEither && x.rd.unlessEither.dmg)) continue;
+    for (const x of all) if (x.op === 'sacrifice_forced' && /^unless that player sacrifices (?:a creature of their choice|it)\.?$/.test(lc(x.text || '').trim())) { try { Object.defineProperty(x, 'rdBy', { value: 'damage', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } } }
   // "As this creature enters, choose a player / an opponent" (Stuffy Doll, Sawhorn Nemesis, The Lord of Pain, Saskia): the player
   // its damage goes to ("the chosen player"); Game#_entered asks for it (pilot.chooseDamagedPlayer)
   { const m = /\bas (?:this|~|[a-z ,'-]+?) enters(?: the battlefield)?, choose (a player|an opponent)\b/.exec(lc(def.text || '')); if (m) def.choosePlayer = m[1] === 'a player' ? 'any' : 'opp'; }
@@ -523,6 +528,7 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // "…equal to the number of cards in that player's hand" (Vicious Shadows): the hand of the player it is dealt to
   else if (/^(?:equal to )?the number of cards in (that player's|their|your) hand$/.test(nf)) { rd.amount = 'hand'; rd.handOf = RegExp.$1 === 'your' ? 'you' : 'pl'; }
   else if (/^(?:equal to )?its (power|toughness)$/.test(nf)) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
+  else if (/^(?:equal to )?its mana value$/.test(nf) && rd.from === 'aim') rd.amount = 'mv';   // T326: the target permanent dealing it (Enchanter's Bane): its mana value (202.3)
   // P35b: "…each deal damage equal to their power" (Allies at Last, Tandem Takedown): each dealing creature its own power
   else if (/^(?:equal to )?their (power|toughness)$/.test(nf) && (rd.from === 'aim_own' || rd.from === 'aim')) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
   // T170: "each <permanent> deals N damage": N from each source; a count in the data (the total) is not each one's amount (Missy)
@@ -643,6 +649,16 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // "…If the creature you control has trample, excess damage is dealt to that creature's controller instead"
   if (/\bexcess damage is dealt to (?:that creature'?s|its) controller instead\b/.test(bw)) { rd.excess = 'controller'; if (/\bif the creature you control has trample\b/.test(bw)) rd.excessIf = 'trample'; }
   if (rd.from === 'aim_own' && rd.fromAim && o.controller === 'you' && rd.to === 'aim' && !rd.aim) delete rd.fromAim.filter;
+  // T326: "target enchantment deals damage … to its controller" (Enchanter's Bane): "its" is the target dealing it, so the player is
+  // that permanent's controller (the dealing loop: aim_ctl), not the trigger's event's
+  if (rd.from === 'aim' && rd.to === 'player' && rd.player === 'evt_ctl' && /^target [a-z ]+ deals [^.]*?damage [^.]*?\bto its controller\b/.test(own)) rd.player = 'aim_ctl';
+  // T326: "… deals 5 damage to target opponent unless that player sacrifices a creature of their choice" (Demanding Dragon), "…
+  // target enchantment deals damage equal to its mana value to its controller unless that player sacrifices it" (Enchanter's
+  // Bane): the damaged player's way out, theirs to choose (Table#punishInstead); the data's own sacrifice effect for the same
+  // words is this one's (parse: rdBy 'damage')
+  { const pu = /\bdamage [^.]*?\bto (?:target opponent|target player|its controller|that player)\b[^.]*? unless that player sacrifices (a creature of their choice|it)\.?$/.exec(at.replace(/\.\s*$/, ''));
+    if (pu && !rd.unread && ((rd.to === 'aim' && rd.aim && !rd.aim.creature && !rd.aim.planeswalker && !rd.aim.battle) || (rd.to === 'player' && rd.player === 'aim_ctl')))
+      rd.unlessEither = { sac: { n: 1, what: pu[1] === 'it' ? 'it' : 'creature', other: false }, discard: 0, dmg: true }; }
   return rd;
 }
 
