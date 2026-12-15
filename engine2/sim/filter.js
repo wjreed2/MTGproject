@@ -221,6 +221,9 @@ function interpretText(text) {
   eat(/\b(?:(?<!\byou )cast )?from anywhere other than (their|your) hand\b/g, (g, o) => !!o.castFrom && o.castFrom !== 'hand');   // Ghostly Pilferer (T311: "cast from anywhere …", Fortune Teller's Talent)
   eat(/\b(destroyed|exiled|sacrificed) this way\b/g, null);
   eat(/\bother than [a-z' ,-]+$/g, (g, o, src) => o !== src);
+  // T326: "Equipment named Sword of Kaldra, Shield of Kaldra, and Helm of Kaldra" (Shield of Kaldra): any one of the names listed
+  { const nl = /^\s*named ((?:[a-z' -]+, )+(?:and|or) [a-z' -]+|[a-z' -]+ (?:and|or) [a-z' -]+)\s*$/.exec(rest);
+    if (nl) { const names = nl[1].split(/, (?:and |or )?| (?:and|or) /).map(x => x.trim()).filter(Boolean); if (names.length >= 2) { preds.push((g, o) => names.includes(lc(o.def.name)) || names.includes(lc(o.def.name).split(' // ')[0])); rest = ' '; } } }
   { const nm = /\bnot named ([a-z' -]+?)(?= that\b|$)/.exec(rest); if (nm) { const name = nm[1].trim(); preds.push((g, o) => lc(o.def.name).split(',')[0] !== name && lc(o.def.name) !== name); rest = rest.replace(nm[0], ' '); } }
   eat(/\bthat (each )?have different names\b/g, null);
   eat(/\bthat (doesn'?t|don'?t) have the same name as another (permanent|creature) you control\b/g, (g, o) => !g.bf.some(x => x !== o && x.def.name === o.def.name));

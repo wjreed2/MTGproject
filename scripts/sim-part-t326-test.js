@@ -1002,5 +1002,16 @@ for (const ai of [true, false]) for (const colorless of [true, false]) row(`Gray
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Shield of Kaldra: Equipment named Sword of Kaldra, Shield of Kaldra, and Helm of Kaldra have indestructible; equipped creature has indestructible");
+for (const ai of [true, false]) row(`the three Kaldra pieces indestructible, Bonesplitter not; equipped Gray Ogre indestructible, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Shield of Kaldra', 'Sword of Kaldra', 'Helm of Kaldra', 'Bonesplitter', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), sh = H.put('me:Shield of Kaldra'), sw = H.put('me:Sword of Kaldra'), hm = H.put('me:Helm of Kaldra'), bs = H.put('me:Bonesplitter'), og = H.put('me:Gray Ogre');
+  sh.attachedTo = og; g.dirty(); H.settle();
+  const ind = o => g.chars(o).keywords.has('indestructible');
+  check('Sword, Shield and Helm of Kaldra indestructible; Bonesplitter not', ind(sw) && ind(sh) && ind(hm) && !ind(bs), [ind(sw), ind(sh), ind(hm), ind(bs)]);
+  check('Gray Ogre (equipped) indestructible', ind(og), [...g.chars(og).keywords]);
+  check('no gaps', H.skips().filter(x => /Shield of Kaldra/.test(x)).length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
