@@ -1812,6 +1812,7 @@ function kwLine(r, def) {
   if (!kws.length) return null;
   const w = lc(r && r.text).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, '');
   if (kws.includes(w)) return w;
+  if (kws.includes('aftermath') && /^cast this spell only from your graveyard(?:\. then exile it)?$/.test(w)) return 'aftermath';   // T319: its reminder (702.127a; Farm // Market)
   if (/^champion an? [a-z]+$/.test(w) && kws.includes('champion')) { const rc = require('./keyword').kw1(def, 'champion'); const q = rc && rc.param && rc.param.subs && rc.param.subs.length === 1 && Object.keys(rc.param).length === 1 ? lc(rc.param.subs[0]) : null; if (q && w === 'champion ' + (/^[aeiou]/.test(q) ? 'an ' : 'a ') + q) return 'champion'; }
   if (/^strive — this spell costs (?:\{[^}]+\})+ more to cast for each target beyond the first$/.test(w) && kws.includes('strive')) { const c = require('./ability_word').striveOf(def); if (c && w.includes(lc(c) + ' more')) return 'strive'; }
   return null;

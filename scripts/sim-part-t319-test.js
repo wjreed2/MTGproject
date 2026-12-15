@@ -11,6 +11,12 @@
 //               commanders, rd.commanderSpell); read/scry.js: the trigger's head and its "where X is …" tail left in the clause;
 //               read/amount.js: "the number of times it's been cast from the command zone this game" (that commander's casts)
 //               (before: words:condition, words:scry; nothing scried)
+//   ability tax read/activated.js moreOf: "This ability costs {1} more to activate for each card in your hand" (Loreseeker's Stone;
+//               Game#activatable adds it; read/cost.js reads the data's cost_increase effect as the ability's own; the reading check no
+//               longer flags it) (before: words:cost_increase, FLAGGED:effect_type; the tax was never charged)
+//   aftermath   read/cost.js + read/restriction.js kwLine: the reminder "Cast this spell only from your graveyard. Then exile it." filed
+//               as an alternative cost or a cast restriction on the aftermath half is the keyword's own (Heaven // Earth, Struggle //
+//               Survive, Farm // Market) (before: words:cost:alternative, words:restriction:cast_timing)
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
 const cards = require(path.join(__dirname, 'fixtures/parts/t319-cards.json')).cards;
@@ -111,5 +117,61 @@ row('Study Hall on the person\'s seat: the scry is the person\'s to make', { me:
   c('the person was asked to scry 1', H.asked.some(q => /scry/i.test(JSON.stringify(q))), H.asked.map(q => JSON.stringify(q).slice(0, 120)));
   c('one scry', scries(H, 'me') === 1, H.log(/scr/));
 }, { ai: false });
+
+console.log("Loreseeker's Stone: this ability costs {1} more to activate for each card in your hand");
+for (const s of S) {
+  row(`Loreseeker's Stone on ${s}: two cards in hand make it {5}; four mana is not enough, five draws three`, { me: ["Loreseeker's Stone", 'Hill Giant', 'Raging Goblin'], op: ["Loreseeker's Stone", 'Hill Giant', 'Raging Goblin'], op2: ["Loreseeker's Stone", 'Hill Giant', 'Raging Goblin'] }, (H, c) => {
+    const g = H.G(s); for (const x of S) H.put(x + ":Loreseeker's Stone");
+    g.you.hand.length = 0; H.put(s + ':Hill Giant', 'hand'); H.put(s + ':Raging Goblin', 'hand');
+    const hands = Object.fromEntries(S.map(x => [x, H.G(x).you.hand.length]));
+    c('{4} is not enough', H.activate(s + ":Loreseeker's Stone", 0, { pool: ['C', 'C', 'C', 'C'] }) === null);
+    c('{5} activates', H.activate(s + ":Loreseeker's Stone", 0, { pool: ['C', 'C', 'C', 'C', 'C'] }) === true);
+    c('drew three', g.you.hand.length === 5, H.z(s, 'hand'));
+    for (const x of others(s)) c(x + ' drew nothing', H.G(x).you.hand.length === hands[x], H.z(x, 'hand'));
+  });
+}
+row("Loreseeker's Stone with an empty hand: {3}", { me: ["Loreseeker's Stone"], op: [], op2: [] }, (H, c) => {
+  H.put("me:Loreseeker's Stone"); H.G('me').you.hand.length = 0;
+  c('{3} activates', H.activate("me:Loreseeker's Stone", 0, { pool: ['C', 'C', 'C'] }) === true);
+  c('drew three', H.G('me').you.hand.length === 3, H.z('me', 'hand'));
+});
+
+console.log('aftermath reminder filed as an alternative cost / a cast restriction: the half only from the graveyard, then exiled');
+for (const s of S) {
+  row(`Struggle // Survive on ${s}: Survive not from the hand; from the graveyard every player shuffles their graveyard in, Survive exiled`, { me: ['Struggle // Survive', 'Hill Giant'], op: ['Struggle // Survive', 'Hill Giant'], op2: ['Struggle // Survive', 'Hill Giant'] }, (H, c) => {
+    const g = H.G(s), ob = H.put(s + ':Struggle // Survive', 'hand');
+    for (const m of 'GGGG') g.you.pool.push(m);
+    c('Survive not castable from the hand', !g.castable(ob, 'back')); g.you.pool.length = 0;
+    g.move(ob, 'graveyard'); for (const x of S) H.put(x + ':Hill Giant', 'graveyard');
+    const libs = Object.fromEntries(S.map(x => [x, H.G(x).you.library.length]));
+    for (const m of 'GGGG') g.you.pool.push(m);
+    const info = g.castable(ob, 'back'); c('Survive castable from the graveyard', !!info);
+    if (!info) return;
+    g.cast(ob, info); g.you.pool.length = 0; H.settle();
+    c('Struggle // Survive exiled', ob.zone === 'exile', ob.zone);
+    for (const x of S) c(x + ' graveyard shuffled into the library', H.G(x).you.graveyard.length === 0 && H.G(x).you.library.length === libs[x] + 1, [H.z(x, 'graveyard'), H.G(x).you.library.length - libs[x]]);
+  });
+}
+row('Farm // Market: Market from the graveyard draws two, discards two, then is exiled', { me: ['Farm // Market'], op: [], op2: [] }, (H, c) => {
+  const g = H.G('me'), ob = H.put('me:Farm // Market', 'graveyard');
+  const lib = g.you.library.length;
+  for (const m of 'UUUU') g.you.pool.push(m);
+  const info = g.castable(ob, 'back'); c('Market castable from the graveyard', !!info); if (!info) return;
+  g.cast(ob, info); g.you.pool.length = 0; H.settle();
+  c('drew two', g.you.library.length === lib - 2, lib - g.you.library.length);
+  c('two discarded', g.you.graveyard.length === 2, H.z('me', 'graveyard'));
+  c('Farm // Market exiled', ob.zone === 'exile', ob.zone);
+});
+row('Heaven // Earth: Earth from the graveyard deals X to each creature without flying only, then is exiled', { me: ['Heaven // Earth', 'Hill Giant'], op: ['Serra Angel', 'Raging Goblin'], op2: ['Hill Giant'] }, (H, c) => {
+  const g = H.G('me'), ob = H.put('me:Heaven // Earth', 'graveyard');
+  H.put('me:Hill Giant'); H.put('op:Serra Angel'); H.put('op:Raging Goblin'); H.put('op2:Hill Giant');
+  for (const m of 'RRCCC') g.you.pool.push(m);
+  const info = g.castable(ob, 'back'); c('Earth castable from the graveyard', !!info); if (!info) return;
+  info.x = 3; g.cast(ob, info); g.you.pool.length = 0; H.settle();
+  c('my Hill Giant died', !H.ref('me:Hill Giant').o, H.bf('me'));
+  c("op's Raging Goblin died, Serra Angel lives", !H.ref('op:Raging Goblin').o && !!H.ref('op:Serra Angel').o, H.bf('op'));
+  c("op2's Hill Giant died", !H.ref('op2:Hill Giant').o, H.bf('op2'));
+  c('Heaven // Earth exiled', ob.zone === 'exile', ob.zone);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

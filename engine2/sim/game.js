@@ -7950,6 +7950,9 @@ class Game {
         cost.generic = Math.max(0, cost.generic - rd.cut.n * this.colorCount(best));
       } else cost.generic = Math.max(0, cost.generic - this.abilityCutOf(obj, rd.cut));
     }
+    // T319: "This ability costs {1} more to activate for each card in your hand" (Loreseeker's Stone; read/activated.js moreOf):
+    // the hand as the cost is figured (601.2f via 602.2b)
+    if (rd.more && rd.more.hand) cost.generic += rd.more.n * this.you.hand.length;
     // "Equip abilities you activate that target this creature cost {2} less" (read/cost.js equip_target): the cost follows the
     // creature chosen as the target, as with Dragonfire Blade above (Game#equipHostCost). The AI's host: the cheapest to equip
     // (ties: the pilot's order); the person picks at a live table (driver activateIntent, with equipBase).
