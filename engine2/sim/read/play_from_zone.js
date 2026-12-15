@@ -357,6 +357,11 @@ function classify(e, rd, w, at, def, a) {
     // being only its object, "basic land card, put onto the battlefield tapped"): the kind is the object's words before the comma
     { const ft = /^((?:basic |nonbasic )?(?:land|creature|artifact|enchantment|permanent) card), put onto the battlefield( tapped)?$/.exec(lc(f.text || '').trim());
       if (!w && ft && new RegExp('\\bput it onto the battlefield' + (ft[2] ? ' tapped' : '') + '\\b').test(at)) { rd.fText = ft[1]; rd.tapped = !!ft[2]; } }
+    // T326: "Put up to two noncreature artifact cards with total mana value less than or equal to the sacrificed artifact's mana value
+    // from among them onto the battlefield" (Smelting Vat): up to N of the kind, their mana values summed within the sacrificed
+    // permanent's (the activation's cost: ctx.sacrificed / src.sacrificedFor); the cap is the data's condition (read here)
+    { const tm = /^put up to (one|two|three) ((?:non[a-z]+ )?(?:artifact|creature|enchantment|land|permanent)) cards with total mana value less than or equal to the sacrificed (?:artifact|creature|permanent)'?s mana value from among them onto the battlefield( tapped)?$/.exec(w);
+      if (tm) { rd.fText = tm[2] + ' card'; rd.upToN = { one: 1, two: 2, three: 3 }[tm[1]]; rd.totalMvCap = 'sacrificed'; rd.tapped = !!tm[3]; rd.condRead = true; return; } }
     rd.hits = /^put (?:those cards|them) onto the battlefield\b/.test(w);
     if (/^(?:then )?put any number of (?:those|them|the revealed)\b/.test(w)) rd.anyNum = true;   // T217: "Put any number of those permanent cards onto the battlefield" (Aurora Awakener): chosen, not all
     rd.shuffleRest = rd.hits && /, then shuffle the rest of the revealed cards into your library$/.test(w) || undefined;   // T97 (Kindred Summons)

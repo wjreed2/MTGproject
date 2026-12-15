@@ -11742,6 +11742,24 @@ function putOf(g, e, ctx, rd, f) {
     if (rd.that && ctx.revealHits && ctx.revealHit !== undefined) { const o = ctx.revealHit; ctx.revealHit = null; if (!o || o.zone !== 'library' || !o.def.isPermanent) return false; g.move(o, 'battlefield', { tapped }); g.note(`    put onto the battlefield: ${o.def.name}`); ctx.revealed = ctx.revealed.filter(x => x.zone === 'library'); return o.zone === 'battlefield'; }
     const fx = e.n && e.n.kind === 'count' ? Object.assign({}, e.n.of, { zone: null, controller: null }) : rd.fText ? Object.assign({}, f, { text: rd.fText }) : f;   // (T326 rd.fText: Isolated Watchtower)
     let picks = ctx.revealed.filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, fx, o, ctx.src));
+    // T326 (Smelting Vat, read/play_from_zone.js rd.totalMvCap): up to rd.upToN of them, mana values summed within the sacrificed
+    // permanent's; the AI takes the most mana value it can, the person picks (a pick over the cap: the AI's instead)
+    if (rd.totalMvCap === 'sacrificed') {
+      if (ctx.announcing) return false;
+      const sac = [].concat(ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || [])[0];
+      const cap = sac && sac.def ? (sac.def.mv || 0) : null;
+      if (cap == null) { g.note(`    ${cardName(ctx)}: no sacrificed permanent to cap the mana value`); return false; }
+      const fits = set => set.length <= rd.upToN && set.reduce((k, o) => k + (o.def.mv || 0), 0) <= cap;
+      let best = [], bv = -1;
+      const walk = (i, set) => { if (!fits(set)) return; const v = set.reduce((k, o) => k + (o.def.mv || 0), 0) * 10 + set.length; if (v > bv) { bv = v; best = set.slice(); } for (let j = i; j < picks.length; j++) walk(j + 1, set.concat(picks[j])); };
+      walk(0, []);
+      let ps = best;
+      if (g.isHuman && picks.length && g.pilot.chooseUpTo) { const h = (g.pilot.chooseUpTo(g, picks, Math.min(rd.upToN, picks.length), 'battlefield') || []).filter(o => picks.includes(o)); if (fits(h)) ps = h; }
+      for (const o of ps) g.move(o, 'battlefield', { tapped });
+      ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
+      if (ps.length) g.note(`    put onto the battlefield (total mana value ${ps.reduce((k, o) => k + (o.def.mv || 0), 0)} of ${cap}): ${ps.map(o => o.def.name).join(', ')}`);
+      return ps.length > 0;
+    }
     // "You may reveal a creature card … from among them and put it onto the battlefield" (Loot): one of them, chosen.
     if (picks.length > 1 && rd.oneAmong) picks = g.pilot.chooseCards(g, picks, 1, 'battlefield');
     if (picks.length && rd.anyNum) picks = ((g.pilot.chooseUpTo || g.pilot.chooseCards).call(g.pilot, g, picks, picks.length, 'battlefield') || []).filter(o => picks.includes(o));   // T217: any number of them (Aurora Awakener)

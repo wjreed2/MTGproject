@@ -3677,5 +3677,28 @@ for (const act of [true, false]) row(act ? 'activated for X=2 in main 1: op (no 
   } else check('blocked: no damage to op, Gray Ogre died', op.you.life === life0 && go.zone === 'graveyard', [op.you.life - life0, go.zone]);
 });
 
+console.log("Smelting Vat: {1}, {T}, Sacrifice another artifact: reveal the top eight; put up to two noncreature artifact cards with total mana value <= the sacrificed artifact's from among them onto the battlefield, the rest on the bottom");
+const vat = ai => {
+  const H = mk({ me: ['Smelting Vat', 'Mind Stone', 'Sol Ring', 'Bonesplitter', 'Darksteel Relic', 'Ornithopter', 'Wurmcoil Engine'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Smelting Vat'); const ms = H.put('me:Mind Stone');
+  const L = g.you.library; const top = n => { let c = L.find(o => o.def.name === n) || g.you.hand.find(o => o.def.name === n); if (c.zone !== 'library') g.move(c, 'library'); L.splice(L.indexOf(c), 1); L.unshift(c); return c; };
+  const [wc, orn, dr, bs, sr] = ['Wurmcoil Engine', 'Ornithopter', 'Darksteel Relic', 'Bonesplitter', 'Sol Ring'].map(top);
+  return { H, g, ms, wc, orn, dr, bs, sr };
+};
+row('AI sacrifices Mind Stone (2): Sol Ring + Bonesplitter (1 + 1); Darksteel Relic, Ornithopter (a creature), Wurmcoil to the bottom', () => {
+  const { H, g, ms, wc, orn, dr, bs, sr } = vat(true);
+  H.activate('me:Smelting Vat', 0, { pool: ['C'] });
+  check('Mind Stone sacrificed', ms.zone === 'graveyard', ms.zone);
+  check('Sol Ring and Bonesplitter on the battlefield', sr.zone === 'battlefield' && bs.zone === 'battlefield', [sr.zone, bs.zone]);
+  check('the other revealed cards at the bottom', [dr, orn, wc].every(o => o.zone === 'library' && g.you.library.indexOf(o) >= g.you.library.length - 6), [dr, orn, wc].map(o => g.you.library.indexOf(o) + '/' + g.you.library.length));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('person picks Darksteel Relic and Sol Ring (0 + 1): those enter', () => {
+  const { H, dr, sr, bs } = vat(false);
+  H.ans.sacrifice = ['Mind Stone']; H.ans.cards = ['Darksteel Relic', 'Sol Ring'];
+  H.activate('me:Smelting Vat', 0, { pool: ['C'] });
+  check('Darksteel Relic and Sol Ring entered, Bonesplitter not', dr.zone === 'battlefield' && sr.zone === 'battlefield' && bs.zone === 'library', [dr.zone, sr.zone, bs.zone, H.asked]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
