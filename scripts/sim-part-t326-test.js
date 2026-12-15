@@ -5706,5 +5706,16 @@ row("Diligent Farmhand: sacrificed, a basic land onto the battlefield tapped; in
     check('no gaps (Muscle Burst)', H.skips().length === 0, H.skips()); }
 });
 
+for (const tgt of ["Smuggler's Copter", 'Sol Ring']) row(`Tune Up returns ${tgt}: ${tgt === 'Sol Ring' ? 'not a Vehicle, stays a noncreature artifact' : 'a Vehicle, an artifact creature (3/3) for good'}`, () => {
+  const H = mk({ me: ['Tune Up', "Smuggler's Copter", 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const c = H.put('me:' + tgt, 'graveyard'); H.settle();
+  H.cast('me:Tune Up', { pool: ['W', 'C', 'C', 'C'], aim: c }); H.settle();
+  const veh = tgt !== 'Sol Ring';
+  check('on the battlefield, ' + (veh ? 'a 3/3 creature' : 'not a creature'), c.zone === 'battlefield' && g.isCreature(c) === veh && (!veh || H.pt('me:' + tgt) === '3/3'), [c.zone, g.isCreature(c), H.pt('me:' + tgt)]);
+  H.turn('op', {}); H.turn('op2', {});
+  check('still so two turns later', g.isCreature(c) === veh, g.isCreature(c));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

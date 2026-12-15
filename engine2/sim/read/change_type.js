@@ -406,6 +406,9 @@ function readAbility(a, def) {
       let c = sents[idx];
       // "If it isn't a Vehicle, it has …": only a permanent that is not one gets the change (checked as it resolves)
       const unl = /^if (?:it|the token) isn't an? ([a-z]+), /i.exec(c); if (unl) c = c.slice(unl[0].length);   // (T181: 'the token' just created, Ultron)
+      // T326 (Tune Up: "If it's a Vehicle, it becomes an artifact creature."): the data's branch holds "If it's a Vehicle" (read/branch.js
+      // card_type sub); the change is the rest
+      { const isA = /^if it'?s an? ([a-z]+), (?=it )/i.exec(c); if (isA && e.condition == null && sibs.some(x => x.op === 'branch' && x.condition && lc(x.condition.text).trim() === lc(isA[0]).replace(/, $/, '').trim() && (x.sub || []).includes(e))) c = c.slice(isA[0].length); }
       if (sents[idx + 1] && /^(it|that|they)('s|'re| is| are) still\b/i.test(sents[idx + 1])) c = c.replace(/[.]+$/, '') + ', ' + sents[idx + 1];
       if (used.has(idx)) { const first = used.get(idx); if (first.rd && first.rd.form === 'shape') { put(e, Object.assign({ form: 'part', of: first, _t: T }, first.rd.condRead && e.condition && first.condition && lc(e.condition.text) === lc(first.condition.text) ? { condRead: true } : {})); done = true; break; } continue; }
       const offBf = /\s+and land cards you own that aren'?t on the battlefield\b/i.exec(c); if (offBf) c = c.replace(offBf[0], '');
