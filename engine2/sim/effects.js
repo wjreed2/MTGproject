@@ -11588,7 +11588,7 @@ function castNow(g, e, ctx, rd, ff) {
         return castFreeNow(g, g.you.hand.filter(o => o !== sp && !o.def.isLand && (o.def.mv || 0) < mv0 && CT.some(t => o.def.types.has(t) && sp.def.types.has(t)) && F.matches(g, ff0, o, ctx.src)), 1) > 0;
       }
       if (rd.mvCap && cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')');
-      return castFreeNow(g, g.you.hand.filter(o => (!rd.nc || !o.def.isCreature) && (cap == null || o.def.mv <= cap) && F.matches(g, ff, o, ctx.src)), rd.max || 1) > 0; }
+      return castFreeNow(g, g.you.hand.filter(o => (!rd.nc || !o.def.isCreature) && (cap == null || (rd.mvEq ? (o.def.mv || 0) === cap : o.def.mv <= cap)) && F.matches(g, ff, o, ctx.src)), rd.max || 1) > 0; }   // T326 rd.mvEq (Brain in a Jar): exactly the amount
     case 'zones_free': {
       // T214 (Kaya the Inexorable's emblem): one card of the kind from your hand, your graveyard or your own exile, free
       const fit = o => o !== ctx.src && !o.def.isLand && (rd.kind === 'legendary' ? !!o.def.isLegendary : o.def.types.has(rd.kind)) && !o.stolen && !(o.home && o.home !== g);

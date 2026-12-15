@@ -5543,5 +5543,19 @@ row("Take for a Ride: flash only after a crime this turn (Shock at my Gray Ogre 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const ai of [true, false]) row(`Brain in a Jar (${ai ? 'AI' : 'person'}): charge 1 casts Shock free, charge 2 casts nothing, charge 3 casts Divination, never Gray Ogre`, () => {
+  const H = mk({ me: ['Brain in a Jar', 'Shock', 'Divination', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const b = H.put('me:Brain in a Jar'); for (const n of ['Shock', 'Divination', 'Gray Ogre']) H.put('me:' + n, 'hand'); H.settle();
+  if (!ai) { H.ans.may = true; H.ans.may_cast = true; }
+  const names = () => g.you.hand.map(o => o.def.name);
+  H.activate('me:Brain in a Jar', 0, { pool: ['C'] }); H.settle();
+  check('charge 1: Shock cast free', b.counters.charge === 1 && H.log(/cast Shock without paying its mana cost/).length === 1 && !names().includes('Shock'), [b.counters, names(), H.log(/cast/, 3)]);
+  b.tapped = false; H.activate('me:Brain in a Jar', 0, { pool: ['C'] }); H.settle();
+  check('charge 2: nothing cast', b.counters.charge === 2 && names().includes('Divination') && names().includes('Gray Ogre'), [b.counters, names(), H.log(/cast/, 3)]);
+  b.tapped = false; H.activate('me:Brain in a Jar', 0, { pool: ['C'] }); H.settle();
+  check('charge 3: Divination cast free, Gray Ogre stays', b.counters.charge === 3 && H.log(/cast Divination without paying its mana cost/).length === 1 && names().includes('Gray Ogre'), [b.counters, names(), H.log(/cast/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

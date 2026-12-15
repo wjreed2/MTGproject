@@ -409,6 +409,10 @@ function classify(e, rd, w, at, def, a) {
     // the data's condition that only restates the cap ("a spell with mana value X or less") is read here
     if (rd.mvCap && e.condition && /^an? [a-z ]*?spell with mana value (?:x or less|less than or equal to that damage)$/.test(lc(e.condition.text))) rd.condRead = true;
     if (!rd.mvCap) { const am = mvAmt(/^(?:then )?you may cast an? [a-z ]*?spell (?:from your hand )?with mana value less than or equal to (.+?) (?:from your hand )?without paying its mana cost$/.exec(w), def); if (am) { rd.mvCap = 'amt'; rd.mvAmt = am; } }   // T214 (Lady Octopus)
+    // T326: "then you may cast an instant or sorcery spell with mana value equal to the number of charge counters on this
+    // artifact from your hand without paying its mana cost" (Brain in a Jar): exactly that amount (`mvEq`); the data's
+    // condition only restates it
+    if (!rd.mvCap) { const am = mvAmt(/^(?:then )?you may cast an? [a-z ]*?spell with mana value equal to (.+?) from your hand without paying its mana cost$/.exec(w), def); if (am) { rd.mvCap = 'amt'; rd.mvAmt = am; rd.mvEq = true; const ct = e.condition ? lc(e.condition.text).trim() : ''; if (/^mana value equal to /.test(ct) && w.includes(ct)) rd.condRead = true; } }
     // T301: "... with mana value X or less from your hand without paying its mana cost, where X is <amount>" (Epistolary Librarian)
     if (!rd.mvCap) { const am = mvAmt(/^(?:then )?you may cast an? [a-z ]*?spell (?:from your hand )?with mana value x or less (?:from your hand )?without paying its mana cost, where x is (.+)$/.exec(w), def); if (am) { rd.mvCap = 'amt'; rd.mvAmt = am; } }
     // T249 (Press the Enemy: "Return target spell or nonland permanent … to its owner's hand. You may cast an instant or sorcery
