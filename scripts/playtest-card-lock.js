@@ -861,11 +861,14 @@ function stepCtx(g, def, a) {
   // this way", Song of Blood)
   const gyBear = Object.assign({}, bear, { id: -4, zone: 'graveyard' });
   const castEv = a.kind === 'triggered' && a.trigger && /^cast/.test(String(a.trigger.event || ''));
+  // (T325: an attack event carries the attacked player, Game emit('attack', { obj, opp }): Killmonger "+1/+0 for each artifact
+  // defending player controls" counts that player's)
+  const atkOpp = a.kind === 'triggered' && a.trigger && a.trigger.event === 'attack' && g.opps ? g.opps[0] : undefined;
   const evObj = castEv ? Object.assign({}, bear, { id: -3, zone: 'stack', spentAs: ['G'] }) : src;
   // (T279: a cost that chooses X as it is paid, "Exile X artifact cards from your graveyard" (Winter, Cursed Rider): Game#activate
   // sets ctx.xChosen, as for the other X costs)
   const xCost = a.kind === 'activated' && a.cost && /\b(?:exile X [^,]*\bfrom your graveyard|sacrifice X)\b/i.test(String(a.cost.other || ''));
-  return { src, x: 1, xChosen: xCost || undefined, amount: 1, evt: { amount: 1, obj: evObj }, activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '',
+  return { src, x: 1, xChosen: xCost || undefined, amount: 1, evt: { amount: 1, obj: evObj, opp: atkOpp }, activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '',
     obj: bear, last: [bear], sacrificed: bear, sacrificedAll: [bear], died: [bear], discarded: [bear], milled: [gyBear], exiled: [bear], revealed: [bear], removedAll: [bear], picked: [bear],
     dice: [3], dieResult: 3, coin: { w: 1, lost: 0 }, removedCounters: 1, resolveCount: 1, tempted: 1, counteredN: 1, excessDealt: 1, itsPower: 2, amassed: 1,
     tappedWay: [bear], revealedWay: [bear], exiledWay: [bear], drawnWay: [bear], enteredWay: [bear], toHandWay: [bear], returnedWay: anyOwn ? [bear] : undefined, energyPaid: /\bpay any amount of \{E\}/i.test(a.text || '') ? 1 : undefined, toGyWay: [bear], putWay: [bear], handWay: [bear], manifestedWay: [bear],
