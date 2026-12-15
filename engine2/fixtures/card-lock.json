@@ -2028,10 +2028,6 @@
      "the engine can't yet do: Roll two d10 and choose one result.",
      "the engine can't yet do: Then each opponent loses X life and you gain X life, where X is the other result."
     ],
-    "Immovable Rod": [
-     "the deck check never saw this work: {3}{W}, {T}: For as long as this artifact remains tapped, another target permanent loses all abilities and can't attack or block.",
-     "the engine can't yet do: {3}{W}, {T}: For as long as this artifact remains tapped, another target permanent loses all abilities and can't attack or block."
-    ],
     "Nihiloor": [
      "the deck check never saw this work: When Nihiloor enters, for each opponent, tap up to one untapped creature you control.",
      "the deck check never saw this work: When you do, gain control of target creature that player controls with power less than or equal to the tapped creature's power for as long as you control Nihiloor.",
@@ -2201,10 +2197,6 @@
     ],
     "Oblivion Sower": [
      "the deck check never saw this work: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control."
-    ],
-    "Selective Obliteration": [
-     "the deck check never saw this work: Each player chooses a color.",
-     "the engine can't yet do: Then exile each permanent unless it's colorless or it's only the color its controller chose."
     ],
     "Ulamog's Nullifier": [
      "the deck check never saw this work: If you do, counter target spell.",
