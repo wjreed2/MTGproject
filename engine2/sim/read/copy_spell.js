@@ -215,7 +215,7 @@ function classify(e, rd, w0, a, def) {
   { let m;
     if ((m = / (twice|three times|four times|five times|x times|(\d+) times)$/.exec(w))) { rd.n = m[1] === 'x times' ? { k: 'count', of: 'x' } : { k: 'fixed', n: TIMES[m[1]] || +m[2] }; w = w.slice(0, m.index); }
     else if ((m = / for each time you'?ve cast your commander from the command zone this game$/.exec(w))) { rd.n = { k: 'commander' }; w = w.slice(0, m.index); }
-    else if ((m = / for each other instant (?:and|or) sorcery spells? you'?ve cast before it this turn$/.exec(w))) { rd.n = { k: 'storm_before' }; w = w.slice(0, m.index); }
+    else if ((m = / for each other instant (?:and|or) sorcery spells? you'?ve cast (?:before it )?this turn$/.exec(w))) { rd.n = { k: 'storm_before' }; w = w.slice(0, m.index); }
     else if ((m = / for each other creature you control that the spell could target\. each copy targets a different one of them$/.exec(w)) || (m = / for each other creature you control that the spell could target$/.exec(w))) { rd.n = { k: 'per_creature' }; rd.newTargets = 'forced'; w = w.slice(0, m.index); }
     // T321: "copy it for each kind of counter among permanents you control" (Storm of Forms): one copy per distinct counter kind
     // on the copier's permanents (122.1), counted as it resolves

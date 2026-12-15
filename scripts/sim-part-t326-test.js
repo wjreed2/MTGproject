@@ -5193,5 +5193,15 @@ row("Konda's Banner on Isamaru (white Dog): +1/+1 to every creature sharing a co
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const [pre, n] of [[[], 1], [['Gray Ogre'], 1], [['Opt', 'Divination'], 3]]) row('Show of Confidence after ' + (pre.join(' and ') || 'nothing') + ': ' + n + ' +1/+1 counter(s) (a copy for each other instant and sorcery spell cast this turn; a creature spell is none)', () => {
+  const H = mk({ me: ['Show of Confidence', 'Hill Giant'].concat(pre), op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Hill Giant'); H.settle();
+  for (const p of pre) { H.cast('me:' + p); H.settle(); }
+  H.cast('me:Show of Confidence', { aim: 'me:Hill Giant' }); H.settle();
+  check(n + ' counter(s) on Hill Giant', H.ctr('me:Hill Giant') === n, [H.ctr('me:Hill Giant'), H.log(/cop/i, 3)]);
+  check('vigilance', H.kws('me:Hill Giant').includes('vigilance'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
