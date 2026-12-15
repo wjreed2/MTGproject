@@ -479,6 +479,30 @@ const READ = [
   [/^(?:activate only )?if (?:a card|(\w+) or more cards) left your graveyard this turn$/, m => (m[1] && num(m[1]) == null ? null : { k: 'turn', what: 'left_gy', n: m[1] ? num(m[1]) : 1 })],
   // T167: "If a graveyard has twenty or more cards in it" (Visions of Beyond): any player's graveyard, not the caster's (the data's metric)
   [/^if a graveyard has (\w+) or more cards in it$/, m => (num(m[1]) == null ? null : { k: 'any_gy', n: num(m[1]) })],
+  // T117: more wordings the WORDS 108 catch-all ("if a …") held as read while filter.js answered null (a gap in play):
+  // "if a permanent you controlled left the battlefield this turn" (Lulu, Loyal Hollyphant; Vrock; Minthara), "if a creature
+  // left the battlefield under your control this turn" / "if a creature you controlled left …" (Tale of Momo: Game#move turnLog('left'))
+  [/^(?:if|as long as) a permanent you controlled left the battlefield this turn$/, () => ({ k: 'turn', what: 'left_yours' })],
+  [/^(?:if|as long as) an? (creature|artifact|enchantment|land) (?:you controlled left the battlefield|left the battlefield under your control) this turn$/, m => ({ k: 'turn', what: 'left_yours', kind: m[1] })],
+  // "if a graveyard has twenty or more cards in it" (Visions of Beyond, Jace, the Perfected Mind), "if a library has twenty or
+  // fewer cards in it" (Shelldock Isle): any player's (zone_any, as "as long as a library has …")
+  [/^(?:activate only )?if a (graveyard|library) has (\w+) or (more|fewer) cards in it$/, m => (num(m[2]) == null ? null : { k: 'zone_any', zone: m[1], cmp: m[3] === 'fewer' ? '<=' : '>=', n: num(m[2]) })],
+  // "if a player controls no creatures" (Sothera, the Supervoid): any living player, you included
+  [/^if a player controls no (creatures|lands|artifacts|enchantments)$/, m => ({ k: 'any_none', what: m[1].slice(0, -1) })],
+  // the opponents' turn memory: "if a creature died under an opponent's control this turn" (Sidequest: Hunt the Mark), "if a
+  // creature entered the battlefield under an opponent's control this turn" (Lictor), "if a player other than you lost life
+  // this turn" (Ludevic, Necro-Alchemist: every other player is an opponent at this table)
+  [/^if a creature died under an opponent'?s control this turn$/, () => ({ k: 'turn', what: 'died_opp' })],
+  [/^if an? (creature|artifact|enchantment|land|planeswalker|permanent) entered the battlefield under an opponent'?s control this turn$/, m => ({ k: 'turn', what: 'entered_opp', kind: m[1] })],
+  [/^if a player other than you lost life this turn$/, () => ({ k: 'turn', what: 'opp_lost', n: 1 })],
+  // "if a creature card left your graveyard this turn" (Syrix, Carrier of the Flame): leftGy of that card type
+  [/^if an? (creature|artifact|enchantment|land|instant|sorcery) card left your graveyard this turn$/, m => ({ k: 'turn', what: 'left_gy', n: 1, kind: m[1] })],
+  // "if a land you controlled was put into a graveyard from the battlefield this turn" (The Lady of Otaria): gyBf of this seat
+  [/^if an? (artifact|creature|enchantment|land|planeswalker) you controlled was put into a graveyard from the battlefield this turn$/, m => ({ k: 'turn', what: 'gy_bf', kinds: [m[1]] })],
+  // "if a creature card in your graveyard has flying" (Bleeding Effect): one keyword per sentence
+  [/^if a creature card in your graveyard has (flying|first strike|double strike|deathtouch|haste|hexproof|indestructible|lifelink|menace|reach|trample|vigilance|defender)$/, m => ({ k: 'gy_kw', kw: m[1] })],
+  // "If a land card is discarded this way" (Lord Windgrace): the discard just before it, as "if you discarded a land card"
+  [/^if an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card is discarded this way$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],
   [/^if there are (\w+) or more cards in exile$/, m => (num(m[1]) == null ? null : { k: 'exile_count', n: num(m[1]) })],  // P33g: "if a creature you control has first strike" (Odric, Lunarch Marshal; Concerted Effort; WORDS 108 holds it); protection / landwalk name
   // a family and stay unread. Odric's "The same is true for flying" is NOT read here: the same words on Animus of Predation,
   // Cairn Wanderer and Soulflayer mean another condition (the cards exiled with it / in graveyards), so the words alone can't say

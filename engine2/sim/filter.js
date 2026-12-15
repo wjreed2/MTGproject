@@ -2100,7 +2100,8 @@ function evalRd(g, rd, ctx, src) {
         case 'host_attacked': { const o = src && src.attachedTo; if (!o) return undefined; const did = o.attackedKey === (o.home || g).turnKey; return rd.neg ? !did : did; }
         case 'died': { const r = (rd.mine ? g.turnLog('died').length : diedAll(g)) >= rd.n; return rd.neg ? !r : r; }               // any player's creatures (P33c: 'no creatures died')
         case 'left_any': { const T = g.table, now = T ? T.turnId() : g.turnKey, did = (T ? T.leftAny : g.leftAny) === now; return rd.neg ? !did : did; }
-        case 'left_yours': return g.leftKey === g.turnKey;    // P53 revolt (Game#move)
+        case 'left_yours': if (rd.kind) return g.turnLog('left').some(x => (rd.kind === 'creature' ? x.creature : x.def.types.has(rd.kind)));   // T117: of one kind (Game#move turnLog('left'))
+          return g.leftKey === g.turnKey;    // P53 revolt (Game#move)
         case 'void': { const T = g.table, now = T ? T.turnId() : g.turnKey; const did = T ? (T.leftNonland === now || T.warped === now) : (g.leftNonland === now || g.warped === now); return rd.neg ? !did : did; }   // P53c
         case 'gained': { const r = (g.lifeGainTurn || 0) >= rd.n; return rd.neg ? !r : r; }   // (P33d: "if you didn't gain life this turn")
         case 'opp_lost':                                      // from any source (Game#markLoss); with no table, what this seat dealt
@@ -2123,6 +2124,9 @@ function evalRd(g, rd, ctx, src) {
           const nm = lc(src.def.name); if (!/^(this creature|~)$/.test(rd.who) && rd.who !== nm && rd.who !== nm.split(',')[0]) return undefined;
           return o.hurtKey === g.dmgKey() && (o.hurtBy || []).some(h => h.src === src && h.entry === (src.bfEntries || 0)); }
         case 'died_yours': return g.diedKey === g.dmgKey() ? true : (g.diedThisTurn || 0) > 0;
+        // T117: the opponents' own turn memory (Game#move: turnLog of the seat that controlled it)
+        case 'died_opp': return !!g.table && g.livingOpps().some(p => p.game && p.game.turnLog('died').length > 0);
+        case 'entered_opp': return !!g.table && g.livingOpps().some(p => p.game && p.game.turnLog('perm').some(x => rd.kind === 'permanent' || (rd.kind === 'creature' ? !!(x.def.isCreature || x.def.types.has('creature')) : x.def.types.has(rd.kind))));
         case 'land_played': { const did = (g.you.landsPlayed || 0) > 0 && (!g.table || g.table.active === g); return rd.neg ? !did : did; }
         case 'drawn': return (g.you.drawnThisTurn || 0) >= rd.n;
         case 'first_tap': { const o = itOf(g, ctx, src); if (!o) return undefined; const k = g.table ? g.table.turnId() : g.turnKey; return o.tapT === k && o.tapN === 1; }   // T223
@@ -2132,7 +2136,7 @@ function evalRd(g, rd, ctx, src) {
         case 'you_discarded': return g.table ? g.table.discardKey === g.table.turnId() && g.table.discarders.has(g.seat) : g.discardKey === g.turnKey;
         case 'died_yours_mod': return g.turnLog('died').some(x => !!x.mod);   // T300 (Intermediate Chirography)
         case 'died_yours_non': return g.turnLog('died').some(x => !(x.def.subLc || []).includes(rd.sub) && !(x.def.keywords && x.def.keywords.has('changeling')));   // P33b (Cult Conscript): your creatures that died this turn
-        case 'left_gy': return g.turnLog('leftGy').length >= rd.n;   // P33b (Essence Anchor): cards that left your graveyard this turn
+        case 'left_gy': return g.turnLog('leftGy').filter(x => !rd.kind || (x.def.types && x.def.types.has(rd.kind))).length >= rd.n;   // P33b (Essence Anchor): cards that left your graveyard this turn
         case 'spells': return (g.you.spellsThisTurn || 0) >= rd.n;   // P33b (Xerex Strobe-Knight)
         case 'entered': {   // P33b: permanents that entered under your control this turn (Game#move turnLog('perm'))
           const fits = d => rd.kinds.some(w => (w === 'permanent' ? true : w === 'nonland permanent' ? !d.types.has('land') : w === 'creature' ? !!(d.isCreature || d.types.has('creature')) : d.types.has(w) || (d.subLc || []).includes(w) || (d.subLc || []).includes(w.replace(/s$/, ''))));
@@ -2332,6 +2336,8 @@ function evalRd(g, rd, ctx, src) {
     case 'own_exile': return g.you.exile.length > 0;
     case 'mv_q': { const o = itOf(g, ctx, src); if (!o || !o.def || o === src) return undefined; const k = quantity(g, { kind: 'variable', formula: rd.formula }, ctx, null); if (k == null) return undefined; return CMP[rd.cmp](o.def.mv || 0, k); }   // T242 (Solstice Revelations, Bre of Clan Stoutarm)
     case 'self_zone': { const nm = lc(src && src.def && src.def.name); if (!src || !(nm === rd.name || nm.split(',')[0] === rd.name)) return undefined; return rd.zones.includes(src.zone) && (rd.zones.includes('battlefield') && src.zone === 'battlefield' ? (src.home || g) === g : true); }
+    case 'any_none': return (g.table ? g.table.games.filter(h => !h.over && !h.dead && !h.eliminated) : [g]).some(h => !h.bf.some(o => !o.phasedOut && (rd.what === 'creature' ? h.isCreature(o) : o.def.types.has(rd.what))));   // T117 (Sothera)
+    case 'gy_kw': return g.you.graveyard.some(o => o.def.isCreature && o.def.keywords && o.def.keywords.has(rd.kw));   // T117 (Bleeding Effect): the card's own printed keyword
     case 'any_hand_empty': return (g.table ? g.table.games.filter(h => !h.over && !h.dead) : [g]).some(h => h.you.hand.length === 0);
     case 'any_gy': return (g.table ? g.table.games : [g]).some(h => h.you.graveyard.length >= rd.n);   // T167: any player's graveyard
     case 'exile_count': return (g.table ? g.table.games : [g]).reduce((k, h) => k + h.you.exile.length, 0) >= rd.n;
@@ -2451,7 +2457,7 @@ function condition(g, cond, ctx) {
   const mm = /^([a-z0-9_+\/]+)(>=|<=|==|=|>|<)(\d+)$/.exec(metric);
   // (T27: the data's metric counts the caster's own; a reading that names another player ("if its controller has three or
   // more poison counters", Bring the Ending) is evaluated from its words)
-  if (mm && !(RB.read(cond) && (RB.read(cond).k === 'poison' || RB.read(cond).k === 'that_pl' || RB.read(cond).k === 'any_gy'))) {   // (T79: the metric counts the caster's own hand / life; 'that player has …' is another player's (Davriel, Misers' Cage))
+  if (mm && !(RB.read(cond) && (RB.read(cond).k === 'poison' || RB.read(cond).k === 'that_pl' || RB.read(cond).k === 'any_gy' || RB.read(cond).k === 'zone_any'))) {   // (T117 zone_any: "if a graveyard has twenty or more cards in it" is any player's)   // (T79: the metric counts the caster's own hand / life; 'that player has …' is another player's (Davriel, Misers' Cage))
     const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   { const rd = RB.read(cond); if (rd && rd.k !== 'text') { const r = evalRd(g, rd, ctx, src); if (r !== undefined) return r; } }
   // The rest of the wordings: read/branch.js matched each of its WORDS patterns once (RB.words); W(i) is pattern i's match.

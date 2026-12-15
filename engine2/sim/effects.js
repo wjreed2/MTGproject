@@ -2631,6 +2631,9 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'bounce: ' + rd.unread); }
     if (rd.form === 'by') return false;                                     // another part's code does it (Hellkite Courser: play_from_zone)
+    // T117: an instant / sorcery returning itself ("return Psychic Miasma to its owner's hand"): the resolving spell goes to its
+    // owner's hand instead of the graveyard as it finishes resolving (608.2n: Game#_resolveSpell ctx.selfHand)
+    if (rd.form === 'permanent' && rd.self && ctx.spell && ctx.src && ctx.src.zone === 'stack' && !ctx.src.def.isPermanent) { if (ctx.announcing) return false; ctx.selfHand = true; return true; }
     // T38: "Target opponent / Each opponent chooses a <kind> they control (with the greatest mana value …) and returns it"
     // (Teferi, Temporal Pilgrim; Summon: Valefor): the player is the target (chosen on announcement); each such player chooses
     // one of their own as it resolves (the person is asked), in turn order (101.4), then all of them return together
@@ -11974,7 +11977,7 @@ function runList0(g, list, ctx) {
   if (ctx.trigger && !ctx.announcing && list && list.length && WINTER.test(ctx.abilityText || '') && list[0].op === 'exile') return winterReturn(g);
   let any = false;
   if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);
-  const wantThose = (list || []).some(function has(x) { return isThose(x) || (x && x.sub && x.sub.some(has)); });
+  const wantThose = (list || []).some(function has(x) { return isThose(x) || (x && x.op === 'untap' && x.rd && x.rd.form === 'those' && x.rd.of === 'last') || (x && x.sub && x.sub.some(has)); });   // (T117: read/untap.js "then untap them" after an "each" effect: Lulu, Loyal Hollyphant)
   for (let e of list || []) {
     const covFr = COV.COV.on ? COV.enter(g, e, ctx) : null;     // effect coverage (card pass, off by default): engine2/sim/coverage.js
     try {
