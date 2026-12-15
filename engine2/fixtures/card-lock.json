@@ -2085,9 +2085,6 @@
     ],
     "The Red Terror": [
      "the deck check never saw this work: Advanced Species — Whenever a red source you control deals damage to one or more permanents and/or players, put a +1/+1 counter on The Red Terror."
-    ],
-    "Toxicrene": [
-     "the engine can't yet do: Hypertoxic Miasma — All lands have \"{T}: Add one mana of any color\" and lose all other abilities."
     ]
    }
   },
@@ -2238,10 +2235,6 @@
   "precon-yuma-deserts": {
    "hash": "4e7ff5b2d5373c64990264b3b323389328def7f6",
    "problems": {
-    "Cataclysmic Prospecting": [
-     "the deck check never saw this work: For each mana from a Desert spent to cast this spell, create a tapped Treasure token.",
-     "the engine can't yet do: For each mana from a Desert spent to cast this spell, create a tapped Treasure token."
-    ],
     "Crawling Sensation": [
      "the deck check never saw this work: Whenever one or more land cards are put into your graveyard from anywhere for the first time each turn, create a 1/1 green Insect creature token."
     ],
