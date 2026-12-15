@@ -546,6 +546,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   else if (/^(?:x,? where x is )?the amassed army's (power|toughness)$/.test(nf)) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'amassed'; }
   // "…equal to the number of cards in that player's hand" (Vicious Shadows): the hand of the player it is dealt to
   else if (/^(?:equal to )?the number of cards in (that player's|their|your) hand$/.test(nf)) { rd.amount = 'hand'; rd.handOf = RegExp.$1 === 'your' ? 'you' : 'pl'; }
+  // T326: "deals damage to each player equal to 3 minus the number of cards they discarded this way" (Mind Bomb): each player's
+  // own, from the discard step before it (effects.js ctx.discardedBy), never below 0
+  else if (/^(?:equal to )?(\d+) minus the number of cards they discarded this way$/.test(nf)) { rd.amount = 'minus_disc'; rd.minusOf = +RegExp.$1; }
   else if (/^(?:equal to )?its (power|toughness)$/.test(nf)) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
   else if (/^(?:equal to )?its mana value$/.test(nf) && rd.from === 'aim') rd.amount = 'mv';   // T326: the target permanent dealing it (Enchanter's Bane): its mana value (202.3)
   // P35b: "…each deal damage equal to their power" (Allies at Last, Tandem Takedown): each dealing creature its own power

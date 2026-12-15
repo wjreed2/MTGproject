@@ -12617,7 +12617,8 @@ function dmgAmount(g, e, rd, ctx, src, pl) {
     if (k) { pc.energy = have - k; g.note(`    pays ${k} energy`); g.dirty(); }
     return (ctx.energyPaid = k);
   }
-  if (rd.amount === 'hand') { const h = rd.handOf === 'you' ? g : pl ? gameOf(g, pl) : null; if (h && h.you) return h.you.hand.length; }   // (no game for that player: the formula, below)
+  if (rd.amount === 'hand') { const h = rd.handOf === 'you' ? g : pl ? gameOf(g, pl) : null; if (h && h.you) return h.you.hand.length; }
+  if (rd.amount === 'minus_disc') { const h = pl ? gameOf(g, pl) : null; if (!h || !ctx.discardedBy) return null; return Math.max(0, rd.minusOf - (ctx.discardedBy.get(h) || []).length); }   // T326 (Mind Bomb)   // (no game for that player: the formula, below)
   if (rd.amount === 'twice' || rd.amount === 'count') { const c3 = Object.create(ctx); if (src && src !== ctx.src) c3.src = src; if (pl !== undefined) c3.tpNow = pl; const v = F.quantity(g, { kind: 'count', of: rd.count }, c3, null); return v == null ? null : (rd.amount === 'twice' ? 2 : 1) * v; }
   if (rd.amount === 'stat') {
     // its power (the source's), that creature's (the event's object, or the target before it): as it last existed (608.2h)
@@ -12994,7 +12995,7 @@ function dealDamage(g, e, ctx) {
   }
   if (!to.length) return false;
   // the amounts: once per source; per player when the amount counts "they" ("…equal to the number of creatures they control")
-  const perPlayer = rd.handOf === 'pl' || e.n && (/\bthey control\b|\bthat player\b|\btheir hand\b|\bthey exiled\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || '')) || !!(e.n.rda && e.n.rda.perPlayer && e.n.rda.t47));   // (T79: a wordless count read from the effect's words, read/amount.js parse: Mjölnir)
+  const perPlayer = rd.handOf === 'pl' || rd.amount === 'minus_disc' || e.n && (/\bthey control\b|\bthat player\b|\btheir hand\b|\bthey exiled\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || '')) || !!(e.n.rda && e.n.rda.perPlayer && e.n.rda.t47));   // (T79: a wordless count read from the effect's words, read/amount.js parse: Mjölnir)
   ctx.dmgFrom = srcs;
   let total = 0, any = false;
   ctx.damaged = []; ctx.dealtTo = []; ctx.excessDealt = 0; ctx.dealtCapN = 0; ctx.excessCr = 0;

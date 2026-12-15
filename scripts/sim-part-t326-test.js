@@ -5462,5 +5462,17 @@ row('Luminescent Rain with Llanowar Elves, Elvish Mystic and Hill Giant: the AI 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const stub of [false, true]) row('Mind Bomb: ' + (stub ? 'I discard three (0 damage), op discards two (1), op2 has no hand (3)' : 'no one discards: 3 damage to each player'), () => {
+  const H = mk({ me: ['Mind Bomb', 'Sol Ring', 'Mind Stone', 'Ornithopter'], op: ['Hill Giant', 'Gray Ogre', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  for (const [h, ns] of [[g, ['Sol Ring', 'Mind Stone', 'Ornithopter']], [og, ['Hill Giant', 'Gray Ogre', 'Craw Wurm']]]) for (const n of ns) h.move(h.you.library.find(x => x.def.name === n), 'hand');
+  if (stub) { og.pilot.chooseDiscardUpTo = h => h.you.hand.slice(0, 2); g.pilot.chooseDiscardUpTo = h => h.you.hand.slice(0, 3); }
+  else for (const h of [g, og]) h.pilot.chooseDiscardUpTo = () => [];
+  H.settle(); H.cast('me:Mind Bomb', { pool: ['U', 'C', 'C', 'C'] }); H.settle();
+  const want = stub ? [40, 39, 37] : [37, 37, 37];
+  check('life ' + want.join('/'), [g, og, o2].every((h, i) => h.you.life === want[i]), [g, og, o2].map(h => h.you.life));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
