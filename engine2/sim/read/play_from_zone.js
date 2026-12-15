@@ -699,6 +699,10 @@ function classify(e, rd, w, at, def, a) {
 function topQualified(t, at) {
   const s = String(t || '').replace(/\.$/, '').replace(/^you may look at the top card of your library any time, and /, '');
   if (/^(?:you may )?play lands from the top of your library$/.test(s)) return { kind: 'lands_from_top' };
+  // "Once each turn, you may cast a spell from the top of your library if it shares a card type with a card exiled with this
+  // creature" (Cemetery Illuminator): st.sharesExiled (rules.js objTest: the cards exiled with the source, 607.2a)
+  const SH = / if it shares a card type with a card exiled with (?:this creature|this permanent|~)$/;
+  if (SH.test(s)) { const st0 = topQualified(s.replace(SH, ''), at); return st0 && !st0.unread && st0.kind === 'cast_from' && !st0.lands ? Object.assign(st0, { sharesExiled: true }) : st0 && st0.unread ? st0 : null; }
   const m = /^(once each turn, )?you may (play (historic |snow )?lands and )?cast (?:an? )?([a-z, /]*?)\s*spells?((?: with [a-z0-9 ]+?| of the chosen type)?) from the top of your library$/.exec(s);
   if (!m) return null;
   // T8: "If you cast a creature spell this way, it gains haste until end of turn" (Thundermane Dragon): st.hasteEot (Game#castFromOptions)

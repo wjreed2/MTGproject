@@ -5136,5 +5136,50 @@ for (const thr of [false, true]) row("Kamahl's Sledge at op's Serra Angel, " + (
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Crypt Rats with 2 Swamps and 3 Mountains: "Spend only black mana on X", so X = 2 (both Swamps, no Mountain): 2 damage to each creature and each player', () => {
+  const H = mk({ me: ['Crypt Rats', 'Swamp', 'Swamp', 'Mountain', 'Mountain', 'Mountain'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Crypt Rats'); for (const l of ['Swamp', 'Swamp', 'Mountain', 'Mountain', 'Mountain']) H.put('me:' + l); H.put('op:Hill Giant'); H.settle();
+  H.activate('me:Crypt Rats', 0); H.settle();
+  check('X = 2', H.life() === 'me=38 op=38 op2=38' && H.log(/2 damage to op's Hill Giant/).length === 1, [H.life(), H.log(/damage/, 4)]);
+  check('paid with the Swamps only', JSON.stringify(H.bf('me')) === JSON.stringify(['Swamp(T)', 'Swamp(T)', 'Mountain', 'Mountain', 'Mountain']), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Crypt Rats with Mountains only: no black, so no X; it is not activated', () => {
+  const H = mk({ me: ['Crypt Rats', 'Mountain', 'Mountain', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const cr = H.put('me:Crypt Rats'); for (let i = 0; i < 3; i++) H.put('me:Mountain'); H.settle();
+  check('not activatable', !H.G('me').activatable(cr, H.G('me').activatedOf ? H.G('me').activatedOf(cr)[0] : cr.def.activated[0]));
+});
+
+row("Tomik: op (Crucible of Worlds, a Forest in its graveyard) may play no land from its graveyard; I (Tomik's controller, Crucible too) still may; without Tomik op may", () => {
+  for (const tomik of [true, false]) {
+    const H = mk({ me: ['Tomik, Distinguished Advokist', 'Crucible of Worlds', 'Forest'], op: ['Crucible of Worlds', 'Forest'], op2: [] }, { ai: true, cards });
+    if (tomik) H.put('me:Tomik, Distinguished Advokist');
+    H.put('me:Crucible of Worlds'); H.put('op:Crucible of Worlds');
+    for (const s of ['me', 'op']) { const g = H.G(s), o = g.you.library.find(x => x.def.name === 'Forest'); g.you.library.splice(g.you.library.indexOf(o), 1); o.zone = 'graveyard'; g.you.graveyard.push(o); }
+    H.settle();
+    check((tomik ? 'Tomik' : 'no Tomik') + ': op ' + (tomik ? 'none' : 'its Forest'), H.G('op').gyLands().length === (tomik ? 0 : 1), H.G('op').gyLands().map(o => o.def.name));
+    check((tomik ? 'Tomik' : 'no Tomik') + ': me my Forest', H.G('me').gyLands().length === 1);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+row("Cemetery Illuminator exiles op's Gray Ogre from its graveyard: a creature on top of my library may be cast, once a turn; a Divination may not", () => {
+  const H = mk({ me: ['Cemetery Illuminator', 'Hill Giant', 'Gray Ogre', 'Divination', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const og = H.G('op'), gr = og.you.library.find(x => x.def.name === 'Gray Ogre'); og.you.library.splice(og.you.library.indexOf(gr), 1); gr.zone = 'graveyard'; og.you.graveyard.push(gr);
+  const g = H.G('me'); for (let i = 0; i < 6; i++) H.put('me:Mountain');
+  const toTop = n => { const t = g.you.library.find(x => x.def.name === n); g.you.library.splice(g.you.library.indexOf(t), 1); g.you.library.unshift(t); };
+  toTop('Divination');
+  H.cast('me:Cemetery Illuminator', { pool: ['C', 'C', 'U', 'U'] }); H.settle();
+  check('the Ogre is exiled with it', og.you.exile.some(o => o.def.name === 'Gray Ogre' && o.exiledWith && o.exiledWith.def.name === 'Cemetery Illuminator'), og.you.exile.map(o => o.def.name));
+  check('Divination on top: not offered', g.castFromOptions().length === 0, g.castFromOptions().map(c => c.obj.def.name));
+  toTop('Gray Ogre'); toTop('Hill Giant');
+  const o = g.castFromOptions();
+  check('Hill Giant on top: offered', o.length === 1 && o[0].obj.def.name === 'Hill Giant', o.map(c => c.obj.def.name));
+  o[0].mark(); g.cast(o[0].obj, o[0].info); H.settle();
+  check('Hill Giant cast from the top', H.bf('me').includes('Hill Giant'), H.bf('me'));
+  check('once each turn: the Gray Ogre now on top is not offered', g.you.library[0].def.name === 'Gray Ogre' && g.castFromOptions().length === 0);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

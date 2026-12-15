@@ -7797,6 +7797,7 @@ class Game {
     return r.landsFromTop || (r.topLandTests || []).some(f => f(top.def)) || (r.topLandWhen || []).some(k => (!k.landTest || k.landTest(top.def)) && F.condition(this, k.when, { src: k.src }) === true) ? top : null;   // T20: "as long as …" (st.when)
   }
   gyLands() {
+    if (this.table && this.table.locked(this, 'no_gy_land')) return [];   // Tomik: "Your opponents can't play land cards from graveyards"
     const r = this.rules(), out = new Set();
     if (r.landsFromGraveyard && (r.gyLandFree || this.gyLandKey !== this.turnKey)) for (const o of this.you.graveyard) if (o.def.isLand) out.add(o);
     for (const k of r.gyLandPerms || []) {

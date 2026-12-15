@@ -253,6 +253,8 @@ const LOCKS = [
   // Game#landBanWhy (no land play; the person is refused with the card's name).
   [/(?:^|\n|\. )players can'?t play lands\.?(?:$|\n)/i, () => ({ kind: 'no_land', all: true })],
   [/(?:^|\n|\. )you can'?t play lands\.?(?:$|\n)/i, () => ({ kind: 'no_land', you: true })],
+  // "Your opponents can't play land cards from graveyards." (Tomik, Distinguished Advokist): Game#gyLands offers none
+  [/(?:^|\n|\. )your opponents can'?t play land cards from graveyards\.?(?:$|\n)/i, () => ({ kind: 'no_gy_land' })],
   // T326 (Leonin Arbiter): "… Any player may pay {2} for that player to ignore this effect until end of turn." (a special action,
   // 116.2c; paid here as the search would begin: effects.js search_library, Game#searchIgnored)
   [/(?:^|\n|\. )players can'?t search libraries\.\s+any player may pay \{(\d+)\} for that player to ignore this effect until end of turn\.?(?:$|\n)/i, m => ({ kind: 'no_search', all: true, payIgnore: +m[1] })],

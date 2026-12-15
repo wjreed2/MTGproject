@@ -284,7 +284,12 @@ function classifyStatic(rec, e) {
     const mvOk = d => (st.mvMax == null || (d.mv || 0) <= st.mvMax) && (!st.mvCmp || cmp(d.mv || 0, st.mvCmp)) && (!st.powCmp || (d.basePower != null && cmp(d.basePower, st.powCmp))) && (!st.kws || st.kws.some(k => d.keywords && d.keywords.has(k)))
       && (!st.also || d.types.has(st.also)) && (st.ptMax == null || (d.basePower != null && d.basePower <= st.ptMax) || (d.baseToughness != null && d.baseToughness <= st.ptMax));   // T130: "an artifact creature spell" (both), "with power or toughness N or less" (Leonardo)
     // P15b: "of the chosen type" (Realmwalker): the source's chosen creature type (a changeling is every type)
-    const objTest = st.milled === 'mill' ? (o, g) => o.milledKey === g.turnKey : st.milled === 'nonbf' ? (o, g) => o.gyNonBfKey === g.turnKey : st.milled ? (o, g) => o.fromLibKey === g.turnKey : st.landSub ? o => o.def.subLc.includes(st.landSub) : st.chosen ? (o, g, src) => { const t = src && src.chosenType; return !!t && (o.def.subLc.includes(String(t).toLowerCase()) || !!o.def.changeling); } : null;
+    const objTest0 = st.milled === 'mill' ? (o, g) => o.milledKey === g.turnKey : st.milled === 'nonbf' ? (o, g) => o.gyNonBfKey === g.turnKey : st.milled ? (o, g) => o.fromLibKey === g.turnKey : st.landSub ? o => o.def.subLc.includes(st.landSub) : st.chosen ? (o, g, src) => { const t = src && src.chosenType; return !!t && (o.def.subLc.includes(String(t).toLowerCase()) || !!o.def.changeling); } : null;
+    // (Cemetery Illuminator: it shares a card type with a card exiled with the source, st.sharesExiled)
+    const CT = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
+    const objTest = !st.sharesExiled ? objTest0 : (o, g, src) => { if (objTest0 && !objTest0(o, g, src)) return false; if (!src) return false;
+      const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(c => c.exiledWith === src);
+      return ex.some(c => CT.some(t => c.def.types.has(t) && o.def.types.has(t))); };
     const landTest = st.landWords ? d => st.landWords.every(w => w === 'historic' ? hist(d) : w === 'snow' ? !!(d.supertypes && d.supertypes.has('snow')) : d.subLc.includes(w)) : null;
     return Object.assign({}, st, { test: d => (!words || words.length > 0) && typeTest(d) && mvOk(d), objTest, landTest }, gainRec ? { gainRec } : {});
   }
