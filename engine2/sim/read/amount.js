@@ -453,6 +453,9 @@ function readOf(n) {
     const om = n.kind === 'variable' && /^the number of (?:your )?opponents (?:with|who have) (one|two|three|four|five|six|seven|\d+) or more cards in (?:their )?hand$/i.exec(String(n.formula || '').trim());
     if (om) return { what: 'count', count: 'oppsHand', min: num(om[1].toLowerCase()), words: n.formula };
     if (cm) return { what: 'count', count: 'chosenCards', zone: cm[2].toLowerCase(), cardType: cm[1] ? cm[1].toLowerCase() : null, words: n.formula }; }
+  // T326 (Beacon Bolt): "the total number of instant and sorcery cards you own in exile and in your graveyard" (filter.js ownExGy)
+  { const ex = /^(?:the total number of |the number of )?((?:instant|sorcery|creature|artifact|enchantment|land)(?: and (?:instant|sorcery|creature|artifact|enchantment|land))*) cards you own in exile and in your graveyard$/i.exec(String((n.kind === 'count' ? n.of && n.of.text : n.formula) || '').trim());
+    if (ex) return { what: 'ownExGy', kinds: ex[1].toLowerCase().split(' and '), words: ex[0], t22: true }; }
   if (n.kind === 'count' && /^the number of colors it is$/i.test(String((n.of && n.of.text) || '').trim())) return { what: 'colorsIt', words: n.of.text, t22: true };   // T326 (Jared Carthalion; t22: read by its fields, filter.js ownAmount)
   if (n.kind === 'count') {
     const of = n.of || {};

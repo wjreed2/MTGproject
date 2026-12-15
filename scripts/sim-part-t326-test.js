@@ -4606,5 +4606,19 @@ row("a 20: op's Hill Giant entering later (op2's turn) enters tapped, my Gray Og
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Beacon Bolt: damage to target creature equal to the instant and sorcery cards you own in exile and in your graveyard');
+row('Opt + Lightning Bolt in my graveyard, Divination in my exile, Gray Ogre (creature) in my graveyard: 3 damage kills op\'s Hill Giant; with 2 it lives', () => {
+  for (const [exiled, dies] of [[true, true], [false, false]]) {
+    const H = mk({ me: ['Beacon Bolt', 'Opt', 'Lightning Bolt', 'Divination', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    for (const n of ['Opt', 'Lightning Bolt', 'Gray Ogre']) g.move(H.find('me:' + n), 'graveyard');
+    if (exiled) g.move(H.find('me:Divination'), 'exile');
+    const hg = H.put('op:Hill Giant'); g.dirty();
+    H.cast('me:Beacon Bolt', { aim: hg, pool: ['U', 'R', 'C'] }); H.settle();
+    check(`${exiled ? 3 : 2} damage: Hill Giant ${dies ? 'dies' : 'lives'}`, (hg.zone === 'graveyard') === dies && (dies || hg.damage === 2), [hg.zone, hg.damage, H.log(/Beacon|damage/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
