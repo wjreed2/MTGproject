@@ -5318,5 +5318,26 @@ row('Myr Incubator: the 3 artifact cards in my library are exiled, then 3 1/1 My
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const [lands, scry] of [[['Plains', 'Island'], true], [['Plains'], false]]) row('Path to the Festival with ' + lands.join(' and ') + ': the Forest enters tapped; ' + (scry ? 'scry 1 (three basic land types)' : 'no scry (two types)'), () => {
+  const H = mk({ me: ['Path to the Festival', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  for (const l of lands) H.put('me:' + l); H.settle(); const g = H.G('me');
+  H.cast('me:Path to the Festival', { pool: ['G', 'C', 'C'] }); H.settle();
+  const f = g.bf.find(o => o.def.name === 'Forest');
+  check('Forest in, tapped', !!f && f.tapped, g.bf.map(o => o.def.name));
+  check(scry ? 'scry 1' : 'no scry', (H.log(/scry 1/).length === 1) === scry, H.log(/scry/, 2));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Noble Benefactor dies: each player searches their library for a card, into their hand', () => {
+  const H = mk({ me: ['Noble Benefactor', 'Murder', 'Sol Ring'], op: ['Mind Stone'], op2: ['Ornithopter'] }, { ai: true, cards });
+  H.put('me:Noble Benefactor'); H.settle();
+  const before = ['me', 'op', 'op2'].map(s => H.G(s).you.hand.length);
+  H.cast('me:Murder', { aim: 'me:Noble Benefactor', pool: ['B', 'B', 'C'] }); H.settle();
+  const after = ['me', 'op', 'op2'].map(s => H.G(s).you.hand.length);
+  check('each seat +1 card', after.every((n, i) => n === before[i] + 1), [before, after]);
+  check('three searches', H.log(/searches library: 1 card/).length === 3, H.log(/search/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

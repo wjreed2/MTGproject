@@ -459,6 +459,9 @@ function read(e, a, def, done) {
   if (i < 0 && !own) return Object.assign(rd, { unread: 'no words' });
   let s = i >= 0 ? strip(ss[i]) : own;
   if (/^if you search your library this way, shuffle$/.test(s) || /^if you search your library this way, shuffle$/.test(own)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
+  // (T326: "… each player may search their library for a card … Then each player who searched their library this way shuffles."
+  // (Noble Benefactor): the shuffle is each search's own (rd.shuffle on the search before: the searchers shuffle, no one else)
+  if (/^then each player who searched (?:a|their) library this way shuffles$/.test(s) && (a && a.effects || []).some(x => x && x !== e && x.op === 'search_library' && /\beach player may search\b/.test(strip(clean(x.text || '', def))))) { rd.form = 'part'; return rd; }
   // "Then repeat this process for instant cards with mana value 2" (Firemind's Foresight): the first search again, with that mana value
   { const rp = /^then repeat this process for (?:an? )?[a-z ]+? cards? with mana values? (\d+)(\. then shuffle)?$/.exec(own || '');
     const h = rp && ss.find(x => /^search your library for .*\bmana value \d+\b/.test(strip(x)));
@@ -503,6 +506,9 @@ function read(e, a, def, done) {
     rd._sib = all.filter(x => x && x !== e && x.op !== 'search_library').map(x => strip(clean(x.text, def)).replace(/^then /, '')).filter(t => t.length > 3);
     // (T326: another op's words that end in this search's own "Then shuffle." (Myr Incubator's create_token): its words before it too)
     rd._sib = rd._sib.concat(rd._sib.map(t => t.replace(/[.,]?\s*then shuffles?(?: (?:your|their) library)?\.?$/, '')).filter((t, i) => t.length > 3 && t !== rd._sib[i]));
+    // (T326: "Then if there are three or more basic land types among lands you control, scry 1." (Path to the Festival): a
+    // branch the data holds without words: its condition's, and with the steps under it that hold none either)
+    for (const x of all) if (x.op === 'branch' && !x.text && x.condition && x.condition.text) { const c = strip(clean(x.condition.text, def)); for (const y of x.sub || []) if (!y.text && y.op === 'scry' && y.n && y.n.kind === 'fixed') rd._sib.push(c + ', scry ' + y.n.value); rd._sib.push(c); }
     // a draw step the data holds without words ("That player shuffles, then draws a card for each card exiled from their hand
     // this way": The End): the draw op's
     if (all.some(x => x.op === 'draw' && !x.text && x.n && /\bexiled from their hand\b/.test(x.n.formula || ''))) rd._sib.push('then draws a card for each card exiled from their hand this way');
@@ -537,7 +543,7 @@ function read(e, a, def, done) {
     // the found cards stayed in the library, silently)
     if (!rd.unread && rd.to == null && /\. reveal those cards, put them into your hand,? then shuffle\.?$/.test(at)) { rd.to = 'hand'; rd.reveal = true; rd.toWhose = 'owner'; rd.shuffle = true; }
     // "Then each player who searched a library this way shuffles" (Tempt with Discovery): each search there is followed by its shuffle
-    if (!rd.unread && /\beach player who searched a library this way shuffles\b/.test(at)) rd.shuffle = true;
+    if (!rd.unread && /\beach player who searched (?:a|their) library this way shuffles\b/.test(at)) rd.shuffle = true;
     // T20: the found card stays in the library for the "if" sentences after it, and the ability ends "Then shuffle." (Scholar of
     // New Horizons): the shuffle is this search's (the later steps take the found card itself, wherever it is in the library)
     if (!rd.unread && rd.to == null && !rd.shuffle && /\. then shuffle\.?$/.test(at) && (at.match(/\bsearch\b/g) || []).length === 1) rd.shuffle = true;
