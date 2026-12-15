@@ -4952,5 +4952,21 @@ for (const [pool, want] of [['GUCCC', null], ['GUBCC', 'Gray Ogre']]) {
   });
 }
 
+console.log('Make an Example: "Each opponent separates the creatures they control into two piles. For each opponent, you choose one of their piles. Each opponent sacrifices the creatures in their chosen pile."');
+for (const ai of [true, false]) {
+  row(`${ai ? 'AI' : 'person'}: op splits Serra Angel | Hill Giant, Gray Ogre; ${ai ? 'the AI takes the bigger pile' : 'the person picks the Serra Angel pile, and op2\'s empty pile'}`, () => {
+    const H = mk({ me: ['Make an Example'], op: ['Serra Angel', 'Hill Giant', 'Gray Ogre'], op2: ['Hill Giant'] }, { ai, cards });
+    for (const n of ['op:Serra Angel', 'op:Hill Giant', 'op:Gray Ogre', 'op2:Hill Giant']) H.put(n); H.settle();
+    if (!ai) H.ans.pile = 0;
+    H.cast('me:Make an Example'); H.settle();
+    const left = H.bf('op').join();
+    check('op keeps ' + (ai ? 'Serra Angel' : 'Hill Giant, Gray Ogre'), ai ? left === 'Serra Angel' : /Hill Giant/.test(left) && /Gray Ogre/.test(left) && !/Serra/.test(left), [left, H.log(/separates/, 3)]);
+    // (the person's "Pile 1" for op2 is its empty pile: op2 keeps its Hill Giant)
+    check(ai ? 'op2 has no creature' : 'op2 keeps Hill Giant', H.bf('op2').length === (ai ? 0 : 1), H.bf('op2'));
+    if (!ai) check('asked once per opponent', H.asked.filter(q => /which pile does op2? sacrifice/.test(q)).length === 2, H.asked);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

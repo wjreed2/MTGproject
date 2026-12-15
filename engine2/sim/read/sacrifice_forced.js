@@ -158,6 +158,11 @@ function classify(e, rd, w0, at, def, a) {
   // their choice" (Liliana of the Veil): you separate, the target player chooses the pile they sacrifice (effects.js 'piles')
   { const m = /^separate all permanents target (player|opponent) controls into two piles\. that player sacrifices all permanents in the pile of their choice$/.exec(w);
     if (m) return set('piles', { who: 'target_' + m[1] }); }
+  // "Each opponent separates the creatures they control into two piles. For each opponent, you choose one of their piles. Each
+  // opponent sacrifices the creatures in their chosen pile." (Make an Example): each opponent separates their own, you choose
+  // the pile they sacrifice (effects.js 'piles' oppSplit)
+  if (/^each opponent separates the creatures they control into two piles\. for each opponent, you choose one of their piles\. each opponent sacrifices the creatures in their chosen pile$/.test(w))
+    return set('piles', { who: 'each_opp', oppSplit: true, types: ['creature'] });
   // T99: the data's copy of a printed "Ward—Sacrifice two permanents." line (a ward_like record): ward.js pays that cost from the
   // printed keyword (def.ward), as read/counter_spell.js does for the counter half
   if (a && a.kind === 'ward_like' && /^ward—sacrifice\b/.test(at.trim()) && require('./ward').printedLines(String(def && def.text || '')).length) return set('by', { by: 'ward' });

@@ -3392,6 +3392,29 @@ const OPS = {
     }
     // T40: piles (Liliana of the Veil): the target player is chosen on announcement; you separate all their permanents into two
     // piles (pilot.chooseSeparatePiles, the person asked), they choose the pile they sacrifice (pilot.choosePile 'sacrifice')
+    if (rd && rd.form === 'piles' && rd.oppSplit) {
+      // Make an Example: each opponent, in turn order, separates the creatures they control (pilot.chooseSeparatePiles: theirs);
+      // you choose the pile each sacrifices (pilot.choosePile 'they_sacrifice'); all are sacrificed together (101.4)
+      if (ctx.announcing) return false;
+      const T = g.table, order = T ? T.games.slice(T.games.indexOf(T.active)).concat(T.games.slice(0, T.games.indexOf(T.active))) : [];
+      const plans = [];
+      for (const h of order.filter(x => x !== g && !x.eliminated && !x.over)) {
+        const cands = h.bf.filter(o => h.isCreature(o));
+        let pa = h.pilot.chooseSeparatePiles ? h.pilot.chooseSeparatePiles(h, cands, h, ctx.src) : null;
+        if (!Array.isArray(pa)) pa = [];
+        pa = cands.filter(o => pa.includes(o)); const pb = cands.filter(o => !pa.includes(o));
+        const k = g.pilot.choosePile ? g.pilot.choosePile(g, pa, pb, ctx.src, 'they_sacrifice', h) : 0;
+        const lose = k === 1 ? pb : pa;
+        g.note(`    ${h.name} separates their creatures: ${pa.map(o => o.def.name).join(', ') || 'nothing'} | ${pb.map(o => o.def.name).join(', ') || 'nothing'}; ${g.name} chooses: ${h.name} sacrifices ${lose.map(o => o.def.name).join(', ') || 'nothing'}`);
+        plans.push([h, lose]);
+      }
+      const LB = T || g, own = !LB.lookBack; if (own) LB.lookBack = [];
+      const gone = [];
+      try { for (const [h, lose] of plans) for (const o of lose) if (o.zone === 'battlefield' && !h.sacProtected(o, g) && h.sacrifice(o)) gone.push(o); } finally { if (own) LB.lookBack = null; }
+      if (T) T.settle(); else g.sba();
+      ctx.amount = gone.length; ctx.sacrificedAll = gone.slice();
+      return gone.length > 0;
+    }
     if (rd && rd.form === 'piles') {
       const p = chosenPlayer(g, e, ctx);
       if (ctx.announcing) return false;
