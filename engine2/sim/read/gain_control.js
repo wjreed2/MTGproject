@@ -38,16 +38,23 @@ const DUR = [
   [new RegExp(' for as long as ' + SRC + ' remains on the battlefield$'), 'source_bf'],
   // a condition on the permanent taken: "for as long as that creature is enchanted" (Rootwater Matriarch)
   [/ for as long as that creature is enchanted$/, 'tgt_enchanted'],
+  // T320: "for as long as it has a shield counter on it" (Shield Broker): while the permanent taken has a counter of that kind
+  [/ for as long as (?:it|that creature|that permanent) has an? ([a-z][a-z0-9+/-]*) counter on it$/, 'tgt_counter'],
 ];
 const PERM = '(?:creature|artifact|enchantment|land|planeswalker|permanent|nonland permanent|artifact or creature|noncreature artifact|creature or planeswalker|creature or vehicle)';
 
 function durOf(s) {
-  for (const [re, d] of DUR) if (re.test(s)) return { s: s.replace(re, '').replace(/^(?=target|up to|x |any number)/, 'gain control of '), dur: d };
+  for (const [re, d] of DUR) { const m = re.exec(s); if (m) return Object.assign({ s: s.replace(re, '').replace(/^(?=target|up to|x |any number)/, 'gain control of '), dur: d }, d === 'tgt_counter' ? { ctr: m[1] } : {}); }
   if (/\b(?:for as long as|until|during)\b/.test(s)) return null;
   return { s, dur: 'perm' };
 }
 
 function readWords(s0, at, def) {
+  const rd = readWords0(s0, at, def);
+  if (rd && rd.dur === 'tgt_counter' && !rd.ctr) { const m = / for as long as (?:it|that creature|that permanent) has an? ([a-z][a-z0-9+/-]*) counter on it\.?$/.exec(lc(s0)); if (m) rd.ctr = m[1]; else return null; }
+  return rd;
+}
+function readWords0(s0, at, def) {
   let m;
   let s = s0.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().replace(/[.;]$/, '').trim();
   s = s.replace(/^(?:\{[^}]+\})+: /, '');                 // an activated ability's mana cost, filed in the clause
@@ -107,6 +114,13 @@ function readWords(s0, at, def) {
     }
     if ((m = new RegExp("^that (creature|source)'s controller gains control of " + SELF + '$').exec(s))) return { form: 'give', to: m[1] === 'source' ? 'evt_src_ctl' : 'evt_obj_ctl', of: 'self', dur: 'perm' };
   }
+  // T320: "target opponent chosen at random gains control of this enchantment" (Witch Hunt): one living opponent picked by the
+  // game's rng as it resolves; "If you do, its controller gains control of this enchantment" after "exile target …" (Act of
+  // Authority): the exiled permanent's controller as it was exiled (ctx.removedCtls)
+  { const SELF = "(?:this (?:creature|artifact|permanent|land|enchantment)|~)";
+    if (new RegExp('^target opponent chosen at random gains control of ' + SELF + '$').test(s)) return { form: 'give', to: 'random_opp', of: 'self', dur: 'perm' };
+    if (new RegExp('^its controller gains control of ' + SELF + '$').test(s) && /\bexile target [^.]*\. if you do, its controller gains control of /.test(lc(at))) return { form: 'give', to: 'removed_ctl', of: 'self', dur: 'perm' };
+  }
   // P25b: "target opponent gains control of target creature" (Wrong Turn: anyone's creature)
   // T217: "Target player other than this artifact's owner gains control of it" (Crown of Doom): any player but its owner (you
   // too, when you control it and don't own it), chosen as it goes on the stack
@@ -140,6 +154,10 @@ function readWords(s0, at, def) {
   // "until end of turn, gain control of …"
   const d = durOf(s); if (!d) return null;
   s = d.s;
+  // T320: "you gain control of target creature" (Grab the Reins, Shield Broker): the same as "gain control of"; "… and it gains
+  // haste" is rd.haste (read from the ability above)
+  s = s.replace(/^you gain control of (?=target |that |it$)/, 'gain control of ');
+  if (haste) s = s.replace(/,? and (?:it|that creature) gains haste$/, '');
   // untap target creature and gain control of it
   s = s.replace(/^untap target ([a-z ]+?) and gain control of it$/, 'gain control of target $1');
   s = s.replace(/^gain control of target ([a-z ]+?)(?:,| and) untap (?:it|that creature)(?:, and it gains haste| and it gains haste)?$/, 'gain control of target $1');
