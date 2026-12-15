@@ -2097,6 +2097,8 @@ function makePilot(options) {
       const mine = perms.filter(o => (o.home || g) === g && g.isCreature(o)).sort((a, b) => (+(!a.tapped && !a.sick) - +(!b.tapped && !b.sick)) || (g.chars(a).power - g.chars(b).power)).reverse();
       return mine[0] || (seats.includes(g) ? g : perms.find(o => (o.home || g) === g) || seats[0] || perms[0] || null);
     },
+    /** T326 (Liberated Livestock): an Aura card to put onto its own creature: none that shuts it down, hurts it or goads it. */
+    chooseOwnAura(g, cands, host) { return cands.find(o => o.def && !shutsDown(o.def) && !hurtsHost(o.def) && !o.def.goadsHost) || null; },
     chooseWearers(g, cands, n, info) { const c = cands.filter(o => (o.home || g) === g);
       // T103 anyNumber (chosen as it resolves, onto info.host): onto its own creature, every Equipment and every Aura that is
       // not on an opponent's permanent (a Pacifism it controls stays where it is); onto anything else, nothing.

@@ -4273,6 +4273,7 @@ const OPS = {
     if (ctx.copyMade && tok && tok.name === 'Copy Token') return false;      // the copy was already made by the effect that chose what to copy
     ctx.last = [];
     const made = makeTokens(g, def, n, rd, ctx, n);
+    if (!ctx.announcing) (ctx.madeAll = ctx.madeAll || []).push(...(ctx.last || []).filter(o => o && o.isToken));   // T326: every token this ability made (Liberated Livestock)
     if (rd.leave && made > 0) { const gone = ctx.last.map(o => ({ o, at: o.bfEntries || 0 })); later(g, ctx, rd.leave.when, () => { if (rd.leave.unless === 'blessing' && g.you.blessing) return; for (const { o, at } of gone) if (o.zone === 'battlefield' && (o.bfEntries || 0) === at) { if (rd.leave.act === 'sacrifice') (o.home || g).sacrifice(o); else (o.home || g).move(o, 'exile'); } }); }
     return made > 0;
   },
@@ -6318,6 +6319,24 @@ const OPS = {
       if (rd.may && ctx.mayYesFor !== e && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to a creature you control`)) return false;
       const host = (g.pilot.chooseCreatures(g, cands, 1, 'attach', ctx) || []).find(o => cands.includes(o)) || cands[0];
       return put(w, host);
+    }
+    if (rd.form === 'aura_each_made') {
+      // Liberated Livestock: for each token the ability made, may put an Aura card from hand and/or graveyard onto the battlefield
+      // attached to it (one that could enchant it); the person is asked each time, the AI takes the first Aura that fits
+      if (ctx.announcing) return false;
+      let did = false;
+      for (const t of (ctx.madeAll || []).filter(o => o.zone === 'battlefield')) {
+        const cands = g.you.hand.concat(g.you.graveyard).filter(o => o.def.isAura && g.enchantOk(o, t, { untargeted: true }) === true);
+        if (!cands.length) continue;
+        if (g.isHuman ? g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `put an Aura card onto the battlefield attached to ${t.def.name}`) : !(g.pilot.chooseOwnAura ? g.pilot.chooseOwnAura(g, cands, t) : cands[0])) continue;
+        const o = g.isHuman ? ((g.pilot.chooseCards(g, cands, 1, 'battlefield') || []).filter(x => cands.includes(x)))[0] : g.pilot.chooseOwnAura ? g.pilot.chooseOwnAura(g, cands, t) : cands[0];
+        if (!o) continue;
+        g.move(o, 'battlefield');
+        if (o.zone !== 'battlefield') continue;
+        g._auraLand(o, { auraPick: { host: t } }); g.dirty();
+        g.note(`    put ${o.def.name} onto the battlefield attached to ${t.def.name}`); did = true;
+      }
+      return did;
     }
     if (rd.form === 'eq_to_host') {
       // "you may attach an Equipment you control to it": the creature the ability just made or named; the Equipment is this

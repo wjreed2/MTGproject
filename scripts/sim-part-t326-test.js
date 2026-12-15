@@ -2533,5 +2533,18 @@ row("Biomantic Mastery: the person answers op twice: the second is not op (115.3
   check('drew 3', g.you.hand.length - h0 === 3, [g.you.hand.length - h0, H.log(/draw/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Liberated Livestock: when it dies, create a Cat, a Bird and an Ox; for each of those tokens, you may put an Aura card from your hand and/or graveyard onto the battlefield attached to it");
+for (const ai of [true, false]) row(`Rancor in hand, Pacifism in graveyard: ${ai ? 'Rancor onto a token, Pacifism stays' : 'I put Pacifism on the Cat, decline the Bird, Rancor on the Ox'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Liberated Livestock', 'Rancor', 'Pacifism'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), ll = H.put('me:Liberated Livestock'), rc = H.put('me:Rancor', 'hand'), pc = H.put('me:Pacifism', 'graveyard'); H.settle();
+  if (!ai) { H.ans.may = { seq: [true, false, true] }; H.ans.cards = { seq: ['Pacifism', 'Rancor'] }; }
+  g.move(ll, 'graveyard'); H.settle();
+  const tok = n => g.bf.find(o => o.def.name === n);
+  check('Cat, Bird and Ox made', !!tok('Cat') && !!tok('Bird') && !!tok('Ox'), g.bf.map(o => o.def.name));
+  if (ai) check('Rancor on a token, Pacifism still in the graveyard', rc.zone === 'battlefield' && !!rc.attachedTo && rc.attachedTo.isToken && pc.zone === 'graveyard', [rc.zone, rc.attachedTo && rc.attachedTo.def.name, pc.zone, H.log(/attached|Aura/i, 5)]);
+  else check('Pacifism on the Cat, Rancor on the Ox', pc.attachedTo === tok('Cat') && rc.attachedTo === tok('Ox'), [pc.attachedTo && pc.attachedTo.def.name, rc.attachedTo && rc.attachedTo.def.name, H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
