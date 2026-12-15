@@ -238,6 +238,8 @@ function classify(e, rd, w0, at, a, def) {
   if (e.zone_from === 'exile' || /\bexiled\b/.test(w)) {
     if (/^(?:put|shuffle) (?:the exiled cards?|all cards exiled with (?:this|~)[a-z ]*?)(?: (?:on the bottom of|into) (?:your|its owner'?s|their owners?'?) librar(?:y|ies))?(?: in a random order)?$/.test(w)
       || /^(?:put|shuffle) (?:the exiled cards?|all cards exiled with [a-z ~]+?) (?:on the bottom|into)/.test(w)) return set('exiled');
+    // T326: "the owner of each card exiled with this Saga puts that card on the bottom of their library" (Trial of a Time Lord)
+    if (/^the owner of each card exiled with (?:this [a-z]+|~) puts that card on the bottom of their library$/.test(w)) return set('exiled');
     return unread(w);
   }
   // T2: a spell on the stack. "Choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice

@@ -1442,5 +1442,21 @@ for (const ai of [true, false]) row(`five cards split: one pile in my hand, the 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Trial of a Time Lord: I-III exile an opponent's nontoken creature until it leaves; IV vote, guilty: each owner puts those cards on the bottom of their library");
+for (const ai of [true, false]) row(`chapter I takes op's Hill Giant; IV: guilty wins, it goes to the bottom of op's library, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Trial of a Time Lord'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), hg = H.put('op:Hill Giant'); H.settle();
+  if (!ai) H.ans.word = 'Guilty';
+  H.cast('me:Trial of a Time Lord', { pool: ['W', 'W', 'C'] });
+  check('Hill Giant exiled by chapter I', hg.zone === 'exile', [hg.zone]);
+  const s = g.bf.find(x => x.def.name === 'Trial of a Time Lord');
+  for (let i = 0; i < 3; i++) { g.addCounter(s, 'lore', 1); H.settle(); }
+  const v = H.log(/votes for/i, 6), guilty = v.filter(x => /guilty/.test(x)).length, innocent = v.filter(x => /innocent/.test(x)).length;
+  if (guilty > innocent) check('guilty: Hill Giant on the bottom of op\'s library', hg.zone === 'library' && o.you.library[o.you.library.length - 1] === hg, [hg.zone, v]);
+  else check('not guilty: Hill Giant back when the Saga leaves', o.bf.some(x => x.def.name === 'Hill Giant'), [hg.zone, v]);
+  check('the Saga is gone', !g.bf.some(x => x.def.name === 'Trial of a Time Lord'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
