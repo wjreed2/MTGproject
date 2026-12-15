@@ -5042,6 +5042,15 @@ const OPS = {
     return true;
   },
   add_mana(g, e, ctx) {
+    // T318: "At the beginning of each player's … , that player adds {C} for each artifact they control" (Blinkmoth Urn, 106.4 /
+    // 109.5): the player the trigger is about (its event's opponent, else the controller) adds it and counts their own
+    let thatPl = null;
+    if (ctx && ctx.evt && !ctx.tpNow && g.table && /\bthat player adds\b/i.test(String(e.text || ''))) {
+      thatPl = ctx.evt.opp ? (ctx.evt.opp.dead ? null : ctx.evt.opp.game) : g;
+      if (!thatPl) return false;
+      if (thatPl !== g) ctx = Object.assign(Object.create(ctx), { tpNow: { opp: ctx.evt.opp } });
+      else ctx = Object.assign(Object.create(ctx), { tpNow: { self: true } });
+    }
     const n = RM.kindOf(e, ctx && ctx.ability && ctx.ability.text) === 'each_among' ? 1 : F.quantity(g, e.n, ctx, RM.count(e, ctx && ctx.ability && ctx.ability.text));
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'mana amount: ' + ((e.n && e.n.formula) || e.text || ''));
     // A runaway doubling (landfall mana feeding more landfall) can ask for millions; no game needs more than this.
@@ -5063,7 +5072,8 @@ const OPS = {
     { const rec = poolRec(g, e, ctx); if (rec) for (let i = 0; i < units.length; i++) units[i] = tagUnit(units[i], rec); if (rec && rec.only && ctx) ctx.manaOnly = true; }
     // T263: "Target player adds three mana …" (Radiant Lotus: not a mana ability, it targets, 605.1a): the player chosen as it went on
     // the stack (ctx.tpPick), still a legal target, gets it; before, it went to the controller's pool whoever was targeted
-    let to = g;
+    let to = thatPl || g;
+    if (to !== g) { g.note(`    ${to.name} adds ${units.map(u => '{' + String(u) + '}').join('')}`); to.dirty(); }
     // (only when the words say that player adds it: "for each card in target opponent's hand" (Rousing Refrain) only counts theirs)
     const addsWords = String((ctx && (ctx.abilityText || (ctx.ability && ctx.ability.text))) || e.text || (ctx && ctx.src && ctx.src.def && ctx.src.def.text) || '');
     if (playerWho(e) && g.table && /\btarget (?:player|opponent) adds\b/i.test(addsWords)) {
