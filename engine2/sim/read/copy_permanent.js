@@ -309,6 +309,9 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (exSibs) { if (!rd.copy.except || !(rd.copy.except.abilities || []).length) return unread('token copy, exception: ' + sh.text);
       for (const x of exSibs) { Object.defineProperty(x, 'rdBy', { value: 'copy_permanent', enumerable: false, writable: true, configurable: true });
         Object.defineProperty(x, 'rd', { value: { form: 'by', by: 'copy_permanent', key: 'copy-except' }, enumerable: false, writable: true, configurable: true }); } }
+    // T326: "if it targets one or more other permanents you control, create a token that's a copy of one of those permanents"
+    // (Orvar, the All-Form): one of the cast spell's targets you control (effects.js, filter.js spellOwnTargets), not a new target
+    if (/\bcopy of one of those permanents$/.test(t) && /\bif it targets one or more other permanents you control\b/.test(lc((a && a.text) || ''))) rd.copy = Object.assign({}, rd.copy, { of: 'spell_yours' });
     // a die result "1—14 | Create … a copy of that creature" (Delina): the creature the roll's ability targeted
     if (rd.copy.of === 'chosen' && /^\d+—\d+ \|/.test(t)) rd.rollTarget = true;
     // "Choose target enchantment you control …. Create a token that's a copy of it" (Yenna): "it" is that target

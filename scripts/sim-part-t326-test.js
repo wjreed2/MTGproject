@@ -4686,5 +4686,17 @@ row('on op\'s Serra Angel: 1/1, defender, no flying or vigilance; on Prodigal So
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Orvar, the All-Form: "Whenever you cast an instant or sorcery spell, if it targets one or more other permanents you control, create a token that\'s a copy of one of those permanents."');
+for (const [spell, at, want] of [['Giant Growth', 'hg', 'Hill Giant'], ['Giant Growth', 'orvar', null], ['Shock', 'opc', null]]) {
+  row(`${spell} at ${at}: ${want ? 'a token copy of ' + want : 'no copy (not another permanent you control)'}`, () => {
+    const H = mk({ me: ['Orvar, the All-Form', 'Hill Giant', 'Giant Growth', 'Shock'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const orvar = H.put('me:Orvar, the All-Form'), hg = H.put('me:Hill Giant'), opc = H.put('op:Gray Ogre'); H.settle();
+    H.cast('me:' + spell, { aim: { hg, orvar, opc }[at], pool: '{G}{R}' }); H.settle();
+    const toks = g.bf.filter(o => o.isToken).map(o => o.def.name);
+    check(want ? 'copy of ' + want : 'no token', want ? toks.length === 1 && toks[0] === want : !toks.length, [toks, H.log(/Orvar|copy/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

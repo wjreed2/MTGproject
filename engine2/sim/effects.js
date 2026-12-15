@@ -10508,6 +10508,7 @@ function tokenCopies(g, e, rd, ctx) {
         const no = o => !!c.not && (o.def.types.has(c.not) || F.hasSub(g, o, c.not));
         const cs = g.bf.filter(o => o.isToken && !no(o));
         return cs.length > 1 ? (g.pilot.chooseCards(g, cs, 1, 'copy', 'Choose a token to copy') || []).filter(o => cs.includes(o))[0] || cs[0] : cs[0] || null; })()
+      : c.of === 'spell_yours' ? (() => { const cs = F.spellOwnTargets(g, ctx, ctx.src); return cs.length > 1 ? (g.pilot.chooseCards(g, cs, 1, 'copy', 'Choose a permanent to copy') || []).filter(o => cs.includes(o))[0] || cs[0] : cs[0] || null; })()   // T326 (Orvar)
       : c.of === 'those' ? ctx.copyOrig || (ctx.picked && (ctx.picked.get(e) || [])[0]) || null : null;
   }
   if (!orig) { g.note('    nothing to copy'); return false; }

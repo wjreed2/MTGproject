@@ -2583,6 +2583,14 @@ function itStack(g, ctx, src) {
   if (ctx && ctx.picked) { const os = [...new Set([...ctx.picked.values()].flat().filter(o => o && (o.def || (o.g && (o.obj || o.src)))))]; if (os.length === 1) return os[0]; }
   const o = itOf(g, ctx, src); return o === src ? null : o;
 }
+/** T326: the permanents you control other than `src` that the cast spell (the trigger's event object) targets, as it was
+ *  announced (Orvar, the All-Form: "if it targets one or more other permanents you control … a copy of one of those permanents"). */
+function spellOwnTargets(g, ctx, src) {
+  const sp = ctx && ctx.evt && ctx.evt.obj; if (!sp) return [];
+  const it = (g.casting && g.casting.obj === sp && g.casting) || (g.table ? g.table.stack : []).find(x => x.obj === sp);
+  if (!it) return [];
+  return [...new Set(stackTargets(it))].filter(o => o && o.def && o !== src && o.zone === 'battlefield' && (o.home || g) === g);
+}
 /** T344: what a stack item targets: its players (seats or { self } / { opp } entries) and objects, as it was announced. */
 function stackTargets(it) {
   const out = [], ctx = it && it.ctx;
@@ -2652,6 +2660,9 @@ function condition(g, cond, ctx) {
   if (mm && !(RB.read(cond) && (RB.read(cond).k === 'poison' || RB.read(cond).k === 'that_pl' || RB.read(cond).k === 'any_gy' || RB.read(cond).k === 'zone_any'))) {   // (T117 zone_any: "if a graveyard has twenty or more cards in it" is any player's)   // (T79: the metric counts the caster's own hand / life; 'that player has …' is another player's (Davriel, Misers' Cage))
     const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   { const rd = RB.read(cond); if (rd && rd.k !== 'text') { const r = evalRd(g, rd, ctx, src); if (r !== undefined) return r; } }
+  // T326: "Whenever you cast an instant or sorcery spell, if it targets one or more other permanents you control" (Orvar, the
+  // All-Form): the cast spell's targets, other permanents you control (spellOwnTargets)
+  if (/^if it targets one or more other permanents you control$/.test(lc(String(cond.text || '').trim()).replace(/\.$/, ''))) return spellOwnTargets(g, ctx, src).length > 0;
   // T326 (Urborg Scavengers): "… as long as a card exiled with it has <keyword>": any player's exile, a card this permanent exiled
   // (obj.exiledWith) whose card has that keyword
   { const xk = /^as long as a card exiled with (?:it|this creature|~) has ([a-z ]+)$/.exec(lc(String(cond.text || '').trim()).replace(/\.$/, ''));
@@ -3137,4 +3148,4 @@ function countable(q) {
   });
   try { const v = quantity(any(), q, { src: any(), obj: any() }, null); return v != null; } catch (_) { return true; }
 }
-module.exports = { hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub, offBfTypes };
+module.exports = { spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub, offBfTypes };
