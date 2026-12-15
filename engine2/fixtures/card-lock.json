@@ -76,10 +76,6 @@
   "edhrec-giada-angels": {
    "hash": "6ad06fc7171d686a864a77eb51d0ea56c1148fdb",
    "problems": {
-    "Angel of Destiny": [
-     "the deck check never saw this work: At the beginning of your end step, if you have at least 15 life more than your starting life total, each player this creature attacked this turn loses the game.",
-     "the engine can't yet do: At the beginning of your end step, if you have at least 15 life more than your starting life total, each player this creature attacked this turn loses the game."
-    ],
     "Battle Angels of Tyr": [
      "the deck check never saw this work: Then you create a Treasure token if that player controls more lands than each other player.",
      "the deck check never saw this work: Then you gain 3 life if that player has more life than each other player.",
@@ -1849,12 +1845,6 @@
     ],
     "Jazal Goldmane": [
      "the deck check never saw this work: {3}{W}{W}: Attacking creatures you control get +X/+X until end of turn, where X is the number of attacking creatures."
-    ],
-    "Magus of the Balance": [
-     "the deck check never saw this work: Players discard cards and sacrifice creatures the same way.",
-     "the deck check never saw this work: {4}{W}, {T}, Sacrifice this creature: Each player chooses a number of lands they control equal to the number of lands controlled by the player who controls the fewest, then sacrifices the rest.",
-     "the engine can't yet do: Players discard cards and sacrifice creatures the same way.",
-     "the engine can't yet do: {4}{W}, {T}, Sacrifice this creature: Each player chooses a number of lands they control equal to the number of lands controlled by the player who controls the fewest, then sacrifices the rest."
     ],
     "Order of Whiteclay": [
      "the deck check never saw this work: {1}{W}{W}, {Q}: Return target creature card with mana value 3 or less from your graveyard to the battlefield."
