@@ -565,5 +565,16 @@ for (const ai of [true, false]) row(`Hill Giant (3) enters: one of the top three
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Fortune Thief: damage that would reduce your life total to less than 1 reduces it to 1 instead");
+for (const ai of [true, false]) row(`at 2 life, a Lightning Bolt leaves me at 1; again at 1, still 1, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Fortune Thief'], op: ['Lightning Bolt', 'Shock'], op2: [] }, { ai, cards });
+  H.put('me:Fortune Thief'); const g = H.G('me'); g.you.life = 2;
+  H.cast('op:Lightning Bolt', { aim: 'player:me' });
+  check('life 1 after the Bolt', g.you.life === 1 && !g.eliminated, [g.you.life, H.log(/Fortune|Bolt|life/i, 5)]);
+  H.cast('op:Shock', { aim: 'player:me' });
+  check('still 1 after Shock', g.you.life === 1 && !g.eliminated, g.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
