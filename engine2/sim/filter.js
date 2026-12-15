@@ -67,7 +67,10 @@ function interpretText(text) {
     // T181: "nonland permanents you own and control" (Yorion, Sky Nomad): controlled by the source's controller AND owned by
     // them (not a permanent of another player's it has gained control of: Game marks those o.stolen); "you own" alone stays neutral
     // T237: "… controlled by different players" is a rule about the target set, not each object (effects.js diffCtl): every one passes here
-    eat(/\b(?:controlled by different players|(?:with )?different controllers)\b/g, () => true);   // (T326: "with different controllers", Cloud's Limit Break)
+    eat(/\b(?:controlled by different players|(?:with )?different controllers)\b/g, () => true);
+    // T326: "target planeswalker that was activated this turn or tapped creature" (Cut Short): a planeswalker whose loyalty ability
+    // was activated this turn (Game#activateLoyalty obj.used.pw, its controller's loyKey), or a tapped creature
+    eat(/^planeswalkers? that (?:was|were) activated this turn or tapped creatures?$/, (g, o) => { const h = o.home || g; return o.def.isPlaneswalker && o.zone === 'battlefield' ? !!(o.used && o.used.pw && o.used.pw === h.loyKey()) : !!o.tapped && h.isCreature(o); });   // (T326: "with different controllers", Cloud's Limit Break)
     // T326: "a creature card from among them" (Aethermage's Touch): the pool the effect chooses from (the revealed / looked-at
     // cards: effects.js play_from_zone pool 'revealed'), not a qualifier of each card
     eat(/\bfrom among (?:them|those cards)$/g, () => true);

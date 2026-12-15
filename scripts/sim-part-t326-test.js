@@ -890,5 +890,23 @@ for (const ai of [true, false]) row(`enters with 2, doubles to 4; with 17 (power
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Cut Short: destroy target planeswalker that was activated this turn or tapped creature");
+for (const ai of [true, false]) row(`op activated Jace Beleren this turn: Jace and op's tapped Hill Giant are legal; op2's unactivated Jace and an untapped Gray Ogre are not; Jace destroyed, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Cut Short'], op: ['Jace Beleren', 'Hill Giant', 'Gray Ogre'], op2: ['Jace Beleren'] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), cs = H.find('me:Cut Short'); if (cs.zone !== 'hand') g.move(cs, 'hand');
+  const jb = H.put('op:Jace Beleren', 'battlefield', { withCounters: true }), hg = H.put('op:Hill Giant'), og = H.put('op:Gray Ogre'), jb2 = H.put('op2:Jace Beleren', 'battlefield', { withCounters: true });
+  if (!((jb.counters || {}).loyalty)) jb.counters = Object.assign({}, jb.counters, { loyalty: 3 }); if (!((jb2.counters || {}).loyalty)) jb2.counters = Object.assign({}, jb2.counters, { loyalty: 3 });
+  hg.tapped = true;
+  H.t.active = o; H.activate('op:Jace Beleren', 0, { loyalty: true, keepTurn: true });
+  check('op activated Jace Beleren (+2)', jb.counters.loyalty === 5, [jb.counters, H.log(/Jace/i, 4)]);
+  const F = require('../engine2/sim/filter'), f = cs.def.abilities.flatMap(a => a.effects || []).find(e => e.op === 'destroy').target.object;
+  const legal = x => F.matches(x.home || g, f, x, cs);
+  check('legal: activated Jace, tapped Hill Giant; not: op2\'s Jace, untapped Gray Ogre', legal(jb) && legal(hg) && !legal(jb2) && !legal(og), [legal(jb), legal(hg), legal(jb2), legal(og)]);
+  if (!ai) H.ans.targets = 'Jace Beleren';
+  H.cast('me:Cut Short', { keepTurn: true, aim: jb });
+  check("op's Jace Beleren destroyed", jb.zone === 'graveyard' && jb2.zone === 'battlefield', [jb.zone, jb2.zone, H.log(/Cut Short|destroy/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
