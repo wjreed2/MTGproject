@@ -179,6 +179,12 @@ function readAdd(ac, t, def) {
   // what 'additional' reads "if this spell's additional cost was paid" / "if evidence was collected")
   { const ok = /^(?:as an additional cost to cast this spell, )?you may (blight|collect evidence) (\d+)\.?$/i.exec(t.trim());
     if (ok) return { kind: 'opt_kw', act: ok[1].toLowerCase() === 'blight' ? 'blight' : 'evidence', n: +ok[2] }; }
+  // T326: "As an additional cost to cast this spell, you may exile a creature card from your graveyard." (Redemptor Dreadnought):
+  // done as it is cast if its controller chooses (Game#cast, 601.2h); the card is linked to this one (607.2a, exiledWith), so
+  // "if a card is exiled with it" / "the power of the exiled card" read it
+  // (an ability word before it, "Fallen Warrior —", is only a name: 207.2c)
+  { const xg = /^(?:[a-z' ]+ [\u2014\u2013-] )?(?:as an additional cost to cast this spell, )?you may exile an? (?:(creature|artifact|enchantment|land|instant|sorcery|planeswalker) )?card from your graveyard\.?$/i.exec(t.trim());
+    if (xg) return { kind: 'opt_kw', act: 'exile_gy', type: xg[1] ? xg[1].toLowerCase() : null, n: 1 }; }
   if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
   if (ac.alt && ac.kind === 'pay_mana') return { kind: 'pay_mana' };                            // T27: the mana way of an "or" line (Game#castable plans it)
   const p = plainAdd(ac, t, def);

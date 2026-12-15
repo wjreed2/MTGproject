@@ -3997,5 +3997,28 @@ row("op's Hill Giant and op2's Gray Ogre exiled as it enters; X=4: the Giant to 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Redemptor Dreadnought: as an additional cost, you may exile a creature card from your graveyard; attacking with a card exiled with it: +X/+X, X its power');
+row("Hill Giant (power 3) in the graveyard: exiled as it is cast, linked; it attacks: +3/+3 that turn", () => {
+  const H = mk({ me: ['Redemptor Dreadnought', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), hg = H.put('me:Hill Giant', 'graveyard');
+  H.cast('me:Redemptor Dreadnought');
+  const rd = g.bf.find(o => o.def.name === 'Redemptor Dreadnought');
+  check('cast', !!rd);
+  check('the Giant is exiled with it', hg.zone === 'exile' && hg.exiledWith === rd, hg.zone);
+  const base = g.chars(rd).power, op = H.G('op'), life = op.you.life;
+  H.turn('me', { attack: [['me:Redemptor Dreadnought', 'op']] });
+  check('attacking: +3/+3 (op, unblocked, loses its power + 3)', life - op.you.life === base + 3, [base, life, op.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('an empty graveyard: cast with nothing exiled; it attacks: no bonus', () => {
+  const H = mk({ me: ['Redemptor Dreadnought'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.cast('me:Redemptor Dreadnought');
+  const rd = g.bf.find(o => o.def.name === 'Redemptor Dreadnought');
+  check('cast', !!rd);
+  const base = g.chars(rd).power, op = H.G('op'), life = op.you.life;
+  H.turn('me', { attack: [['me:Redemptor Dreadnought', 'op']] });
+  check('no +X/+X: op loses only its power', life - op.you.life === base, [base, life, op.you.life]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -666,6 +666,11 @@ function castOptions(def, entry) {
   { const OPT_KW = /^as an additional cost to cast this spell, you may (?:blight|collect evidence) \d+\.?$/i;
     if ((def.additional || []).some(ac => OPT_KW.test(String(ac.text || '').trim())))
       for (const a of def.abilities || []) if (a && a.kind === 'static' && Array.isArray(a.effects)) a.effects = a.effects.filter(e => !(e && OPT_KW.test(String(e.text || '').trim()))); }
+  // T326: the same for "you may exile a <kind> card from your graveyard" (Redemptor Dreadnought: an ability word before it):
+  // paid as it is cast (read/cost.js opt_kw 'exile_gy'), the data's static copy dropped
+  { const OPT_XG = /^(?:[a-z' ]+ [\u2014\u2013-] )?as an additional cost to cast this spell, you may exile an? (?:(?:creature|artifact|enchantment|land|instant|sorcery|planeswalker) )?card from your graveyard\.?$/i;
+    if ((def.additional || []).some(ac => OPT_XG.test(String(ac.text || '').trim())))
+      def.statics = def.statics.filter(r => !OPT_XG.test(String((r.a && r.a.text) || '').trim())); }
   altKeywordOptions(def);
   // K2: the data's copy of a read escape / blitz cost part filed as an additional cost of every cast ("Exile four other cards
   // from your graveyard." on Chainweb Aracnir): it is the keyword's own (Game#castable 'escape' pays it), never a cost of the

@@ -2133,6 +2133,8 @@ function makePilot(options) {
       // creature token with power 1 or less); never a card. chooseSacrifice then takes the cheapest (tokens first).
       if (kind === 'bargain') return F.select(g, { bargain: true }, obj).some(o => o !== obj && o.isToken && !o.isCommander && (!g.isCreature(o) || g.chars(o).power <= 1)) ? 1 : 0;
       // T246: an optional blight / collect evidence cost: blight only onto a creature of ours that survives it; evidence when the graveyard holds enough
+      // T326: exile a card from the graveyard (Redemptor Dreadnought): when there is one (its line reads it: the pump is the card's power)
+      if (kind === 'opt_kw' && spec.act === 'exile_gy') return g.you.graveyard.some(o => !spec.type || o.def.types.has(spec.type)) ? 1 : 0;
       if (kind === 'opt_kw') return spec.act === 'blight' ? (g.bf.some(o => o.zone === 'battlefield' && g.isCreature(o) && !o.isCommander && g.chars(o).toughness - (o.damage || 0) > spec.n) ? 1 : 0) : 1;
       if (kind === 'splice') {
         if (!card) return 0;

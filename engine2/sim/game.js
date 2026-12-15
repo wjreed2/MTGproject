@@ -7135,6 +7135,12 @@ class Game {
       // T246: an optional keyword-action cost (read/cost.js 'opt_kw'): done now if the controller wants and can (601.2b/h)
       if (ard.kind === 'opt_kw') {
         const KA = require('./kwaction'), want = this.pilot.wantsOptional ? this.pilot.wantsOptional(this, obj, 'opt_kw', ard, 1) : 0;
+        if (ard.act === 'exile_gy') {   // T326 (Redemptor Dreadnought): one card from the graveyard, linked to this spell (607.2a)
+          const cands = this.you.graveyard.filter(o => !ard.type || o.def.types.has(ard.type));
+          const pick = want && cands.length ? ((this.pilot.chooseExileFromGraveyard ? this.pilot.chooseExileFromGraveyard(this, cands, 1) : null) || []).find(o => cands.includes(o)) || null : null;
+          if (pick) { this.move(pick, 'exile'); if (pick.zone === 'exile') { pick.exiledWith = obj; obj.addPaid = true; this.note(`    ${d.name}: exiles ${pick.def.name} from the graveyard as its additional cost`); } }
+          continue;
+        }
         if (ard.act === 'blight') { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o)); if (want && cands.length) { this.payBlight(obj, { n: ard.n, cands }); obj.addPaid = true; } }
         else if (want && KA.can(this, { act: 'evidence', n: ard.n }, obj) && KA.perform(this, { act: 'evidence', n: ard.n }, obj)) obj.addPaid = true;
         continue;
