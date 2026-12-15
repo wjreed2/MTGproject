@@ -579,13 +579,16 @@ function manaCostGaps(def) {
     let cost = rec.a.cost || {};
     if (!cost.tap && /^\{T\}(?::|,)/.test(String(rec.a.text || '').trim())) cost = Object.assign({}, cost, { tap: true });
     let mc = null; try { mc = cost.mana ? parseCost(cost.mana) : null; } catch (_) { mc = null; }
-    let extra = null;
+    let extra = null, varied = false;
     if (cost.other || cost.remove_counter) {
       let g = null; try { g = useGame(); } catch (_) { g = null; }
       if (!g) continue;
       const obj = { def, zone: 'battlefield', id: -1, counters: {}, owner: g, controller: g, home: g };
       const sv = g.skip; g.skip = function () {};
-      try { extra = g.manaExtra(obj, cost, rec); } catch (_) { extra = null; } finally { g.skip = sv; }
+      // (T319: a cost whose choice sets the amount, Game#manaVary: "Remove X storage counters …: Add X mana" is a source of its own)
+      let vary = null; try { vary = g.manaVary(obj, cost, rec); } catch (_) { vary = null; }
+      if (vary === null) { try { extra = g.manaExtra(obj, cost, rec); } catch (_) { extra = null; } } else { extra = true; varied = true; }
+      g.skip = sv;
       if (extra === null || extra === undefined) { out.push({ part: 'words:add_mana', reason: 'mana ability with an extra cost (unused): ' + String(rec.a.text || '').slice(0, 80) }); continue; }
     }
     let once = false; try { once = !!RA.read(rec.a, def).t.onceTurn; } catch (_) { once = false; }
@@ -594,7 +597,7 @@ function manaCostGaps(def) {
     const plain = mc && !mc.x && !mc.life && !cost.discard && !cost.sacrifice && !cost.life && !cost.other && !cost.remove_counter;
     const manaOnly = plain && !cost.tap && !cost.untap_symbol && mc.mv > 0 && !onceNoTap;
     const untapQ = plain && !cost.tap && cost.untap_symbol;
-    if ((cost.discard && !discardOne) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ)) out.push({ part: 'words:add_mana', reason: 'mana ability with an extra cost (unused): ' + String(rec.a.text || '').slice(0, 80) });
+    if ((cost.discard && !discardOne) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ && !varied)) out.push({ part: 'words:add_mana', reason: 'mana ability with an extra cost (unused): ' + String(rec.a.text || '').slice(0, 80) });
   }
   return out;
 }

@@ -4934,6 +4934,16 @@ class Game {
         extra: () => { const m = Math.min(k, (obj.counters || {})[kind] || 0); if (m) { obj.counters[kind] -= m; this.dirty(); this.note(`    ${obj.def.name}: removes ${m} ${kind} counter${m === 1 ? '' : 's'} for mana`); } } });
       return out;
     }
+    // T319: "{1}, Remove X storage counters from this land: Add X mana in any combination of {B} and/or {R}" (the storage lands),
+    // "{T}, Remove X +1/+1 counters from this creature: Add X mana of any one color" (Haruspex): X is the number of counters the cost
+    // removes (107.3: the controller chooses X as the cost is paid), one option per X from 1 to the counters there
+    if (rd.counter && rd.counter.x && !rd.counter.any && !rd.counter.from && !rd.counter.energy && !parts.length && need.has('x_paid') && rd.counter.kind) {
+      const kind = rd.counter.kind, have = Math.min(MAX_MANA_PER_SOURCE, ((obj.counters || {})[kind] || 0)), out = [];
+      if (!have) return false;
+      for (let k = 1; k <= have; k++) out.push({ ctx: { x: k, removedCounters: k }, what: 'X = ' + k + ' (' + k + ' ' + kind + ' counter' + (k === 1 ? '' : 's') + ')',
+        extra: () => { const m = Math.min(k, (obj.counters || {})[kind] || 0); if (m) { obj.counters[kind] -= m; this.dirty(); this.note(`    ${obj.def.name}: removes ${m} ${kind} counter${m === 1 ? '' : 's'} for mana`); } if (m < k) this.skip(obj.def.name, 'mana ability: fewer ' + kind + ' counters than X'); } });
+      return out;
+    }
     if (!rd.counter && parts.length === 1 && parts[0].k === 'exile_own' && parts[0].n === 1 && need.has('exiledWay')) {
       const p = parts[0], cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || this) === this && RA.fits(this, F, p.f, o) && (!p.another || o !== obj) && (this.isHuman || (o !== obj && !o.isCommander)));
       if (!cands.length) return false;
@@ -5275,7 +5285,7 @@ class Game {
           if (!obj.tapped || (this.isCreature(obj) && obj.sick && !this.hasKw(obj, 'haste') && !this._hasteActs())) continue;
           extra = () => { obj.tapped = false; this.dirty(); this.untappedNow([obj]); this.note(`    ${d.name}: untaps ({Q}) for mana`); };
         }
-        if ((cost.discard && !discardOne) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
+        if ((cost.discard && !discardOne) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ && !vary)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
         const input = mc ? mc.generic : 0, inputPips = mc ? mc.pips : [];
         if (cost.life && (this.you.life <= 12 + cost.life || (this.table && this.table.costBanWhy(this, 'life', true)))) continue;
         let sac = cost.sacrifice;
@@ -9909,7 +9919,7 @@ class Game {
 function manaNeeds(a) {
   const out = new Set(), RAM = require('./read/amount');
   for (const e of (a && a.effects) || []) { if (!e || e.op !== 'add_mana' || !e.n || typeof e.n !== 'object') continue; let r = null; try { r = RAM.read(e.n); } catch (_) { r = null; }
-    if (!r || r.unread) continue; if (r.what === 'stat' && (r.of === 'sacrificed' || r.of === 'exiledWay')) out.add(r.of); if (r.what === 'carry' && r.step === 'counters_removed') out.add('counters_removed'); }
+    if (!r || r.unread) continue; if (r.what === 'stat' && (r.of === 'sacrificed' || r.of === 'exiledWay')) out.add(r.of); if (r.what === 'carry' && r.step === 'counters_removed') out.add('counters_removed'); if (r.what === 'x' && r.from === 'paid') out.add('x_paid'); }
   return out;
 }
 function spendOnly(sp, src) {

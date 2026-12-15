@@ -24,7 +24,7 @@
 //                    creature's controller" (Unlicensed Disintegration): a spell has no event object, the player is the
 //                    controller of what the step before destroyed (before: 'damage: no player' gap, nobody took damage)
 //   detectors        scripts/playtest-card-lock.js manaCostGaps: a mana ability Game#sources leaves out ('mana ability with an
-//                    extra cost (unused)': Molten Slagheap's "Remove X storage counters") was a gap found only while playing:
+//                    extra cost (unused)': Lion's Eye Diamond's "Discard your hand"; Molten Slagheap's until T319) was a gap found only while playing:
 //                    words:add_mana
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -177,12 +177,18 @@ row('Unlicensed Disintegration, no artifact', () => {
 
 console.log('Lock detectors: gaps found only while playing');
 row('detectors', () => {
-  const H = mk({ me: ['Molten Slagheap', 'Dreadship Reef', 'Izzet Signet', 'Gilded Goose', 'Coat of Arms'], op: [], op2: [] }, { ai: true, cards });
-  for (const n of ['Molten Slagheap', 'Dreadship Reef']) { const u = L.useGaps(H.def(n)); check(n + ': words:add_mana (Remove X storage counters)', u.some(x => x.part === 'words:add_mana' && /extra cost/.test(x.reason)), u); }
-  for (const n of ['Izzet Signet', 'Gilded Goose', 'Coat of Arms']) { const u = L.useGaps(H.def(n)); check(n + ': no use gap', !u.length, u); }
-  const H2 = mk({ me: ['Molten Slagheap'], op: [], op2: [] }, { ai: true, cards });
-  H2.put('me:Molten Slagheap'); H2.G('me').sources();
-  check('Molten Slagheap: play records the same gap', H2.skips().some(x => /mana ability with an extra cost/.test(x)), H2.skips());
+  // (T319: the storage lands' "Remove X storage counters: Add X mana" is now a source of its own, Game#manaVary, with no gap; the
+  // detector stays proven on a cost Game#sources still leaves out: Lion's Eye Diamond's "Discard your hand")
+  const H = mk({ me: ['Molten Slagheap', 'Dreadship Reef', 'Izzet Signet', 'Gilded Goose', 'Coat of Arms', "Lion's Eye Diamond"], op: [], op2: [] }, { ai: true, cards });
+  { const u = L.useGaps(H.def("Lion's Eye Diamond")); check("Lion's Eye Diamond: words:add_mana (Discard your hand)", u.some(x => x.part === 'words:add_mana' && /extra cost/.test(x.reason)), u); }
+  for (const n of ['Molten Slagheap', 'Dreadship Reef', 'Izzet Signet', 'Gilded Goose', 'Coat of Arms']) { const u = L.useGaps(H.def(n)); check(n + ': no use gap', !u.length, u); }
+  const H2 = mk({ me: ["Lion's Eye Diamond"], op: [], op2: [] }, { ai: true, cards });
+  H2.put("me:Lion's Eye Diamond"); H2.G('me').sources();
+  check("Lion's Eye Diamond: play records the same gap", H2.skips().some(x => /mana ability with an extra cost/.test(x)), H2.skips());
+  const H3 = mk({ me: ['Molten Slagheap'], op: [], op2: [] }, { ai: true, cards });
+  const ms = H3.put('me:Molten Slagheap'); ms.counters = { storage: 2 };
+  const src = H3.G('me').sources().filter(x => x.obj === ms);
+  check('Molten Slagheap: a source for its X, no gap', src.length >= 1 && !H3.skips().length, [src.map(x => x.units), H3.skips()]);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

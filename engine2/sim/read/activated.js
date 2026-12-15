@@ -407,7 +407,15 @@ function readWith(a, line, selfName) {
     if (rd.zone === 'hand' && rd.elsewhere === 'hand') rd.elsewhere = null;
     if (rd.zone === 'graveyard' && rd.elsewhere === 'graveyard') rd.elsewhere = null;
     if (rd.zone !== 'battlefield') rd.parts = rd.parts.filter(p => p.k !== 'none' && p.k !== 'hand_exile' && p.k !== 'hand_reveal'); }
-  if (c.remove_counter && !rd.counter) { rd.counter = counterCost(c.remove_counter, selfName); if (rd.counter.unread) bad.push(rd.counter.unread); }
+  // T319: the data files the counter kind alone ("storage") where the printed cost says how many ("{1}, Remove X storage counters
+  // from this land:", Fungal Reaches): the printed cost's own words, when they name that kind, are the counter cost
+  let rcSpec = c.remove_counter;
+  if (rcSpec && /^(?:\+1\/\+1|-1\/-1|[a-z]+)$/i.test(String(rcSpec).trim())) {
+    const head = String(line || a.text || '').replace(/^[^—:]{1,40} — /, '').split(':')[0].toLowerCase(), kd = String(rcSpec).trim().toLowerCase();
+    const wm = /(?:^|,\s*)remove ((?:x|any number of|all|an?|one|two|three|four|five|six|seven|eight|nine|ten) (\S+) counters? from (?:it|this [a-z]+|~))(?=,|$)/.exec(head);
+    if (wm && wm[2] === kd) rcSpec = wm[1];
+  }
+  if (c.remove_counter && !rd.counter) { rd.counter = counterCost(rcSpec, selfName); if (rd.counter.unread) bad.push(rd.counter.unread); }
   // "Sacrifice three artifact tokens with different names" (Transmutation Font) is in the sacrifice's own text.
   { const dn = c.sacrifice && /^(two|three|four|five) (artifact |creature )?tokens with different names$/i.exec(String(c.sacrifice.text || '').trim());
     if (dn) rd.parts.push({ k: 'sac_distinct', n: num(dn[1]), type: dn[2] ? dn[2].trim().toLowerCase() : null });
