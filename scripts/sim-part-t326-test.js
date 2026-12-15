@@ -1365,5 +1365,20 @@ for (const ai of [true, false]) row(`tap: Hill Giant from my graveyard to the bo
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Ray of Command: untap target creature an opponent controls, gain control of it until end of turn, haste; when you lose control of it, tap it");
+for (const ai of [true, false]) row(`op's tapped Hill Giant: mine and untapped this turn, back to op tapped at end of turn, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Ray of Command'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), hg = H.put('op:Hill Giant'); hg.tapped = true; H.settle();
+  if (!ai) H.ans.targets = 'Hill Giant';
+  let mine = null, untapped = null;
+  H.aim(g, hg);
+  H.turn('me', { main1: () => { H.cast('me:Ray of Command', { keepTurn: true, pool: ['U', 'C', 'C', 'C'] }); mine = g.bf.find(x => x.def.name === 'Hill Giant'); untapped = mine && !mine.tapped; } });
+  H.aim(g, null);
+  check('mine and untapped after the spell', !!mine && untapped, [!!mine, untapped, H.log(/Ray|control|Hill Giant/i, 8)]);
+  const back = o.bf.find(x => x.def.name === 'Hill Giant');
+  check('back under op, tapped', !!back && back.tapped && !g.bf.some(x => x.def.name === 'Hill Giant'), [!!back, back && back.tapped, H.log(/control|tapped/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -3673,7 +3673,7 @@ const OPS = {
     if (!ctx.announcing && SRC_DUR[rd.dur] && !whileOf()()) { g.note(`    ${src ? src.def.name : 'the source'}: the duration has already ended, nothing happens`); return false; }   // 611.2b
     const take = (h, o) => {
       const w = whileOf(); let n = null;
-      n = h.takeControl(o, { temp: rd.dur === 'eot', while: w ? () => w(n) : null, untap: !!rd.untap, haste: !!rd.haste });
+      n = h.takeControl(o, { temp: rd.dur === 'eot', while: w ? () => w(n) : null, untap: !!rd.untap, haste: !!rd.haste, tapOnLose: !!rd.tapOnLose });
       // the same permanent under its new controller (takeControl's stand-in): the spell's other targets that named it name it
       // still (Twisted Fealty's Role token, 400.7 does not apply: a change of control is not a zone change)
       if (n && ctx.picked) for (const [k, v] of ctx.picked) if (Array.isArray(v) && v.includes(o)) ctx.picked.set(k, v.map(x => (x === o ? n : x)));

@@ -227,6 +227,7 @@ function readTarget(s, dur, perOpp) {
   return { form: 'target', dur, whose: perOpp ? 'each_opp' : whose, n, upTo: /^up to|^any/.test(cnt), noun: types.length ? types.join(' or ') : 'permanent', types, ftext: phrase, other: !!m[2] };
 }
 
+const LOSE_TAP = /\bwhen you lose control of (?:the|that) creature, tap it\b/;
 function read(e, a, def, clause) {
   if (!e || e.op !== 'gain_control') return null;
   const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();
@@ -242,8 +243,10 @@ function read(e, a, def, clause) {
   if (!rd && e.text && clause != null) { const own = sub(lc(e.text)); if (own !== s) rd = readWords(own, sub(at), def); }
   // "Untap target creature and gain control of it" (Threaten): the data files the target on the gain_control itself
   if (rd && rd.form === 'it' && e.target && e.target.n_targets && /\buntap target ([a-z ]+?) and gain control of it\b/.test(at)) {
-    const nn = /\buntap target ([a-z ]+?) and gain control of it\b/.exec(at)[1];
-    rd = Object.assign({}, rd, { form: 'target', whose: 'any', n: 1, upTo: false, noun: nn, other: false });
+    let nn = /\buntap target ([a-z ]+?) and gain control of it\b/.exec(at)[1], whose = 'any';
+    // (T326: "untap target creature an opponent controls and gain control of it" (Ray of Command): whose, not part of the noun)
+    const wm = / (an opponent controls|you don'?t control)$/.exec(nn); if (wm) { nn = nn.slice(0, wm.index); whose = 'opp'; }
+    rd = Object.assign({}, rd, { form: 'target', whose, n: 1, upTo: false, noun: nn, other: false });
   }
   // the duration the data copied into the effect's condition ("for as long as this creature remains on the battlefield"):
   // read here, so the generic condition gate leaves it alone
@@ -258,6 +261,9 @@ function read(e, a, def, clause) {
   // T244: an emblem's (Dack Fayden) "Whenever you cast a spell that targets one or more permanents, gain control of those
   // permanents": the permanents the cast spell targets, for good (effects.js 'spell_targets'); only that whole trigger
   if (!rd && /(?:^|")whenever you cast a spell that targets one or more permanents, gain control of those permanents\.?"?$/.test(at || s)) rd = { form: 'spell_targets', dur: 'perm' };
+  // T326: "… gain control of it until end of turn … When you lose control of the creature, tap it." (Ray of Command): a delayed
+  // trigger of the control effect (Game#takeControl tapOnLose)
+  if (rd && !rd.unread && rd.dur === 'eot' && LOSE_TAP.test(sub(at))) rd = Object.assign({}, rd, { tapOnLose: true });
   rd = rd || { unread: s || at || '(no words)' };
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });

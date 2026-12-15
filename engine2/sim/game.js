@@ -8731,6 +8731,8 @@ class Game {
       else for (const hh of this.table ? this.table.games : [this]) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; hh.dirty(); }
       if (this.table) this.table.crossDirty = true;
     };
+    // T326: "When you lose control of the creature, tap it" (Ray of Command, read/gain_control.js tapOnLose): as it goes back
+    if (opts.tapOnLose) { const back0 = n.stolen.back; n.stolen.back = () => { const held = n.zone === 'battlefield' && !!n.stolen; back0(); if (held && !n.stolen && o.zone === 'battlefield' && !o.tapped) { o.tapped = true; h.dirty(); this.note(`    ${o.def.name} is tapped as ${this.name} loses control of it`); } }; }
     if (opts.temp) ((this.table && this.table.active) || this).endStep.push(() => { if (n.stolen) { n.damage = 0; n.stolen.back(); } });   // the end of this turn, whoever's it is
     return n;
   }

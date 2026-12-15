@@ -62,6 +62,9 @@ function classify(e, rd, w0, at, a, def) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   // read elsewhere: "enters tapped" (a replacement Game#_entersTapped reads, 614.1c) and a bare "tapped" the data split off
+  // T326: "When you lose control of the creature, tap it" beside "gain control of … until end of turn" (Ray of Command): the
+  // control effect's (read/gain_control.js tapOnLose)
+  if (/^when you lose control of (?:the|that) creature, tap it$/.test(w) && a && (a.effects || []).some(x => x && x.op === 'gain_control' && (require('./gain_control').read(x, a, def) || {}).tapOnLose)) return set('by', { by: 'gain_control', condRead: true });
   if (/\benters? (?:the battlefield )?tapped\b|^tapped$|\benters? (?:the battlefield )?(?:tapped and )?attacking\b/.test(w) || (a && a.kind === 'replacement' && /\btapped\b/.test(w))) return set('by', { by: 'enters_tapped' });
   if (!w && /\benters? (?:the battlefield )?tapped\b/.test(at)) return set('by', { by: 'enters_tapped' });
   if (!w) return unread('(no words)');
