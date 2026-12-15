@@ -71,6 +71,8 @@ function readWords(s, e) {
   if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters?$').exec(s)) && e.target && e.target.object && e.target.object.or_self) return { form: 'kind', from: 'self', kind: m[2], n: num(m[1]) };
   // a named kind
   if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from ' + SELF + '$').exec(s))) return { form: 'kind', from: /^(?:it|him|her)$/.test(s.split(' from ').pop()) ? 'it' : 'self', kind: m[2], n: m[1] === 'x' ? 'x' : num(m[1]) };
+  // T326: "remove all but one +1/+1 counter from it" (Lily Bowen, Raging Grandma): all of that kind but one (rd.keep)
+  if ((m = new RegExp('^remove all but one ' + KIND + ' counter from ' + SELF + '$').exec(s))) return { form: 'kind', from: /^(?:it|him|her)$/.test(s.split(' from ').pop()) ? 'it' : 'self', kind: m[1], n: 'all', keep: 1 };
   if ((m = new RegExp('^remove all ' + KIND + ' counters from ' + SELF + '$').exec(s))) return { form: 'kind', from: /^(?:it|him|her)$/.test(s.split(' from ').pop()) ? 'it' : 'self', kind: m[1], n: 'all' };
   if ((m = /^remove (?:all of them|them all|them|those counters|all of those counters)(?: from (?:it|~))?$/.exec(s)) && e.counter_kind) return { form: 'kind', from: 'self', kind: lc(e.counter_kind), n: 'all' };
   if ((m = new RegExp('^remove that many ' + KIND + ' counters from ' + SELF + '$').exec(s))) return { form: 'kind', from: 'self', kind: m[1], n: 'that' };
@@ -116,7 +118,7 @@ function read(e, a, def) {
     if (words && !readWords(words, e)) { const ss = PD.sentencesOf(e.text || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, '').replace(TAIL, '').trim()).filter(x => readWords(x, e)); if (ss.length === 1) words = ss[0]; }
     if (!words) {
       // no words of its own: the ability's one "remove" sentence (several: the effect's place among this op's effects)
-      const ss = PD.sentencesOf((a && a.text) || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => shortNorm(x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, ''), def).replace(TAIL, '').trim()).flatMap(orHalves);
+      const ss = PD.sentencesOf((a && a.text) || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => shortNorm(x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, '').replace(/^otherwise, /, ''), def).replace(TAIL, '').trim()).flatMap(orHalves);
       const mine = ss.filter(x => /^(?:then )?(?:you may )?(?:remove\b|pay [^.]*\{e\})|loses all\b.*counters/.test(x));
       const all = listOf((a && a.effects) || [e], []).filter(x => x.op === 'remove_counter' && !x.text);
       words = mine[Math.min(Math.max(0, all.indexOf(e)), mine.length - 1)] || '';

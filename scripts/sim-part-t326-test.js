@@ -874,5 +874,21 @@ for (const ai of [true, false]) row(`Gray Ogre attacks unblocked: shield counter
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Lily Bowen, Raging Grandma: upkeep, double its +1/+1 counters if its power is 16 or less; otherwise remove all but one and gain 1 life for each removed");
+for (const ai of [true, false]) row(`enters with 2, doubles to 4; with 17 (power 17): down to 1, I gain 16, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Lily Bowen, Raging Grandma'], op: [], op2: [] }, { ai, cards });
+  const lb = H.put('me:Lily Bowen, Raging Grandma'), g = H.G('me');
+  check('entered with two +1/+1 counters', ((lb.counters || {})['+1/+1'] || 0) === 2, lb.counters);
+  H.turn('me', {});
+  check('upkeep: doubled to 4', ((lb.counters || {})['+1/+1'] || 0) === 4, [lb.counters, H.log(/Lily|counter/i, 6)]);
+  H.turn('op', {}); H.turn('op2', {});
+  g.addCounter(lb, '+1/+1', 13); g.dirty();
+  const l0 = g.you.life;
+  check('17 counters: power 17 (a 0/0)', g.chars(lb).power === 17, g.chars(lb).power);
+  H.turn('me', {});
+  check('upkeep: all but one removed; I gained 16', ((lb.counters || {})['+1/+1'] || 0) === 1 && g.you.life === l0 + 16, [lb.counters, l0, g.you.life, H.log(/Lily|counter|life/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

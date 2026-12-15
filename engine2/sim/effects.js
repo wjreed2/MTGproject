@@ -5075,7 +5075,7 @@ const OPS = {
       const h = o.home || g;
       if (rd.form === 'kind') {
         const among = rd.from === 'among' || rd.from === 'among_own';
-        const have = (o.counters || {})[kind] || 0; const m = Math.min(among ? ctx.amongLeft : n, have);
+        const have = (o.counters || {})[kind] || 0; const m = Math.min(among ? ctx.amongLeft : n, have - (rd.keep || 0));   // (T326: "all but one", rd.keep)
         if (among) ctx.amongLeft -= Math.max(0, m);
         if (m > 0) { h.addCounter(o, kind, -m); did = true; ctx.removedCounters += m; g.note(`    removes ${m} ${kind} counter${m > 1 ? 's' : ''} from ${o.def.name}`); }
         continue;
