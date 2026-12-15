@@ -179,5 +179,45 @@ row('Xantcha (AI seat op casts): it enters under one of op\'s opponents; dies: g
   check('Xantcha (AI): no gaps', H.skips().length === 0, H.skips());
 });
 
+// ── Seize the Spotlight: a choice round, then once per player who chose ───────────────────────────────────────────────
+console.log('Seize the Spotlight: "Each opponent chooses fame or fortune" (read/vote.js choice round, effects.js voteAt); "For each player who chose fame/fortune" (read/branch.js chose_each, OPS.branch)');
+row('Seize the Spotlight (person casts; op fame, op2 fortune): you take op\'s chosen creature untapped with haste; you draw 1 and make 1 Treasure (WHO: op loses a creature, op2 gives nothing)', () => {
+  const H = mk({ me: ['Seize the Spotlight', 'Grizzly Bears'], op: ['Hill Giant', 'Memnite'], op2: ['Raging Goblin'] }, { cards });
+  H.G('op').pilot.chooseVote = () => 'fame'; H.G('op2').pilot.chooseVote = () => 'fortune';
+  const hg = H.put('op:Hill Giant'); H.put('op:Memnite'); H.put('op2:Raging Goblin'); hg.tapped = true;
+  H.ans.targets = 'Hill Giant';
+  const g = H.G('me'), hand0 = g.you.hand.length;
+  H.cast('me:Seize the Spotlight', { keepTurn: true });
+  check('Seize: the caster is not asked to choose (each opponent chooses)', !H.asked.some(q => /choose fame or fortune/.test(q)), H.asked);
+  check('Seize: op chose fame, op2 fortune, in turn order', said(H, /op chooses fame/) && said(H, /op2 chooses fortune/), H.log(/chooses/));
+  check('Seize: you control op\'s Hill Giant; op keeps Memnite; op2 keeps Raging Goblin', H.bf('me').includes('Hill Giant') && H.bf('op').join() === 'Memnite' && H.bf('op2').join() === 'Raging Goblin', [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  const mine = H.ref('me:Hill Giant').o;
+  check('Seize: Hill Giant untapped with haste', mine && !mine.tapped && H.kws('me:Hill Giant').includes('haste'), [mine && mine.tapped, H.kws('me:Hill Giant')]);
+  check('Seize: one fortune: you drew 1 and made 1 Treasure', g.you.hand.length === hand0 + 1 && H.bf('me').filter(n => n === 'Treasure').length === 1, [hand0, g.you.hand.length, H.bf('me')]);
+  check('Seize: no gaps', H.skips().length === 0, H.skips());
+});
+row('Seize the Spotlight (AI op casts; person chooses fame, op2 fortune): op takes your creature until end of turn; it comes back', () => {
+  const H = mk({ me: ['Hill Giant'], op: ['Seize the Spotlight', 'Grizzly Bears'], op2: ['Memnite'] }, { cards });
+  H.put('me:Hill Giant'); H.put('op2:Memnite'); H.ans.word = 'Fame';
+  H.G('op2').pilot.chooseVote = () => 'fortune';
+  const o = H.G('op'), hand0 = o.you.hand.length;
+  H.cast('op:Seize the Spotlight');
+  check('Seize (AI): the person is asked fame or fortune', H.asked.some(q => /Seize the Spotlight: choose fame or fortune \{Fame \| Fortune\}/.test(q)), H.asked);
+  check('Seize (AI): op2 chose before you (turn order from op)', H.log(/chooses/).findIndex(l => /op2 chooses/.test(l)) < H.log(/chooses/).findIndex(l => /me chooses fame/.test(l)), H.log(/chooses/));
+  check('Seize (AI): op controls your Hill Giant with haste; op2 keeps Memnite', H.bf('op').includes('Hill Giant') && !H.bf('me').length && H.bf('op2').join() === 'Memnite' && H.kws('op:Hill Giant').includes('haste'), [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('Seize (AI): op drew 1, made 1 Treasure (op2\'s fortune); you got nothing', o.you.hand.length === hand0 + 1, [hand0, o.you.hand.length]);
+  check('Seize (AI): one Treasure for op, none for you or op2', H.bf('op').filter(n => n === 'Treasure').length === 1 && !H.bf('me').includes('Treasure') && !H.bf('op2').includes('Treasure'), [H.bf('op'), H.bf('me'), H.bf('op2')]);
+  check('Seize (AI): no gaps', H.skips().length === 0, H.skips());
+  H.turn('op', {});
+  check('Seize (AI): after op\'s turn ends, Hill Giant is yours again', H.bf('me').includes('Hill Giant') && !H.bf('op').includes('Hill Giant'), [H.bf('me'), H.bf('op')]);
+});
+row('Seize the Spotlight: the chooser of fame controls no creature: nothing taken, no gap', () => {
+  const H = mk({ me: ['Seize the Spotlight', 'Grizzly Bears'], op: ['Hill Giant'], op2: ['Memnite'] }, { cards });
+  H.G('op').pilot.chooseVote = () => 'fame'; H.G('op2').pilot.chooseVote = () => 'fame'; H.put('op2:Memnite');
+  H.cast('me:Seize the Spotlight', { keepTurn: true });
+  check('Seize (none): only op2\'s Memnite taken', H.bf('me').join() === 'Memnite' && !H.bf('op2').length, [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('Seize (none): no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

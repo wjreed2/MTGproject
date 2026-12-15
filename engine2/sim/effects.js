@@ -3856,6 +3856,17 @@ const OPS = {
         ctx.last = out; if (out.length) T.settle();
         return out.length > 0;
       }
+      case 'pick_that': {
+        // T344 (Seize the Spotlight): a creature the bound player (g.thatOpp: read/vote.js chose_each) controls, chosen as it
+        // resolves by this ability's controller (not a target: hexproof does not stop it); that player has none: nothing
+        if (ctx.announcing) return false;
+        const h = g.thatOpp && g.thatOpp.game; if (!h) return skip(g, ctx, 'gain control of a creature that player controls: no player');
+        const cs = h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (rd.noun !== 'creature' || h.isCreature(o)));
+        if (!cs.length) { g.note(`    ${h.name} controls no ${rd.noun}`); return false; }
+        const o = (g.pilot.chooseCreatures ? g.pilot.chooseCreatures(g, cs, 1, 'gain_control', ctx) || [] : []).find(x => cs.includes(x)) || cs.slice().sort((a, b) => h.chars(b).power - h.chars(a).power)[0];
+        const n = take(g, o); if (n) { ctx.last = (ctx.last || []).filter(x => x && x.zone === 'battlefield' && (x.home || g) === g).concat([n]); T.settle(); }
+        return !!n;
+      }
       case 'random': {
         // one of every creature on the battlefield, chosen at random (yours too); not a target
         if (ctx.announcing) return false;
@@ -6678,6 +6689,20 @@ const OPS = {
     return did;
   },
   branch(g, e, ctx) {
+    // T344: "For each player who chose fame, …" (Seize the Spotlight; read/vote.js parse): once per player who chose it in this
+    // ability's choice round (ctx.votes, effects.js voteAt), in the order they chose, "that player" bound to them (g.thatOpp)
+    if (e.rd && e.rd.form === 'chose_each') {
+      if (ctx.announcing) return false;
+      const V = ctx.votes; if (!V || !V.byVoter) return skip(g, ctx, 'no choices were made: ' + (e.condition && e.condition.text));
+      const who = V.byVoter.filter(x => x.vote === e.rd.opt).map(x => x.voter).filter(h => h && !h.eliminated);
+      let did = false; const tw = g.thatOpp;
+      // (run() binds g.thatOpp afresh per effect from thatOppOf: the chooser rides in a child ctx as modeChooser, as the modal
+      // "each player chooses" loop above does)
+      try { for (const h of who) { const p = h === g ? null : g.opps.find(x => x.game === h) || null;
+        const c2 = Object.assign(Object.create(ctx), { modeChooser: p, tpLast: p ? { opp: p } : { self: true } });
+        g.thatOpp = p; c2.parentText = e.text || ctx.parentText; did = run(g, e.sub || [], c2) || did; } } finally { g.thatOpp = tw; }
+      return did;
+    }
     // "If it's night, it becomes day. Otherwise, it becomes night." (The Celestus): the branch is the change itself.
     const dn = !(e.sub || []).length && /^(?:then )?it becomes (day|night)\b/i.exec(String(e.text || '').trim());
     if (dn) { if (!g.table) return false; g.table.setDayNight(dn[1].toLowerCase()); return true; }
@@ -12066,28 +12091,28 @@ const RVOTE = require('./read/vote');
 function voteAt(g, ctx) {
   if (ctx.announcing || ctx.votes !== undefined) return;
   const text = String(ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def && ctx.src.def.text) || '');
-  if (!/\bvotes for\b/i.test(text)) return;
+  if (!/\bvotes for\b|\bchooses [a-z][a-z' -]* or\b/i.test(text)) return;   // (T344: a choice round, read/vote.js CHOICE)
   const V = RVOTE.of(text);
   if (!V) return;
   if (V.unread) { ctx.votes = null; skip(g, ctx, 'vote not read: ' + V.unread); return; }
-  const games = g.table ? g.table.games : [g], i = Math.max(0, games.indexOf(g));
+  const games = g.table ? g.table.games : [g], i = Math.max(0, games.indexOf(V.round && g.table && g.table.active && !g.table.active.eliminated ? g.table.active : g));   // (T344: choices start with the active player, 101.4; votes with the caster, 701.38a)
   const order = games.slice(i).concat(games.slice(0, i)).filter(h => h && !h.eliminated && !h.over && (V.voters === 'each_player' || h !== g));
   let cands = null;
   if (V.kind === 'object') {
     const all = [...new Set(games.filter(h => h && !h.eliminated).flatMap(h => h.bf))];
     cands = all.filter(o => (o.home || g) !== g && (!V.f.nonland || !o.def.isLand) && (V.f.types[0] !== 'creature' || (o.home || g).isCreature(o)));
   }
-  const V2 = { kind: V.kind, opts: V.opts, cands, caster: g, src: ctx.src, text };
+  const V2 = { kind: V.kind, opts: V.opts, cands, caster: g, src: ctx.src, text, round: !!V.round };
   const counts = {}, per = new Map(), byVoter = [];
   for (const o of V.opts || []) counts[o] = 0;
   for (const h of order) {
     let n = 1;
-    for (const o of h.bf) { const x = RVOTE.extraOf(o.def); if (x && (!x.may || !h.pilot.chooseVoteExtra || h.pilot.chooseVoteExtra(h, o, V2) !== false)) n += x.n; }
+    if (!V.round) for (const o of h.bf) { const x = RVOTE.extraOf(o.def); if (x && (!x.may || !h.pilot.chooseVoteExtra || h.pilot.chooseVoteExtra(h, o, V2) !== false)) n += x.n; }
     for (let k = 0; k < n; k++) {
       if (V.kind === 'choice') {
         let c = h.pilot.chooseVote ? h.pilot.chooseVote(h, ctx.src, V2) : V.opts[0];
         if (!V.opts.includes(c)) c = V.opts[0];
-        counts[c]++; byVoter.push({ voter: h, vote: c }); g.note(`    ${h.name} votes for ${c}`);
+        counts[c]++; byVoter.push({ voter: h, vote: c }); g.note(`    ${h.name} ${V.round ? 'chooses' : 'votes for'} ${c}`);
       } else {
         if (!cands.length) break;
         let c = h.pilot.chooseVote ? h.pilot.chooseVote(h, ctx.src, V2) : cands[0];

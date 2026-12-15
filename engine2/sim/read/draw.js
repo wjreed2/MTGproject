@@ -245,7 +245,7 @@ function read(e, a, def, where, cl, bw, effs) {
   }
   // tails parked with other parts: the draw is read, but it can never happen until they exist
   if (/\bif the \{[^}]+\}(?:\{[^}]+\})* cost was paid\b/.test(bw) && /\brather than pay this spell'?s mana cost\b/.test(lc(def && def.text)) && (def.alternative || []).some(x => /rather than pay/i.test(x.text || '') && require('./cost').alternative(x, def).unread)) { rd.unread = 'alternative cost not modelled (casting): ' + bw.slice(0, 60); return rd; }
-  if (/\beach opponent chooses\b/.test(lc(a && a.text)) && /\bfor each player who chose\b/.test(lc(a && a.text))) { rd.unread = 'modes chosen by each opponent (modal): ' + lc(a.text).slice(0, 60); return rd; }
+  if (/\beach opponent chooses\b/.test(lc(a && a.text)) && /\bfor each player who chose\b/.test(lc(a && a.text)) && !((a.effects || []).some(x => x && x.op === 'branch' && (x.sub || []).includes(e) && /^for each (?:player|opponent) who chose\b/i.test(String((x.condition && x.condition.text) || ''))) && (V => V && V.round && !V.unread)(require('./vote').of(a && a.text)))) {   /* (T344: read when the draw sits in a "for each player who chose X" branch and read/vote.js reads the choice round: the branch loops it) */ rd.unread = 'modes chosen by each opponent (modal): ' + lc(a.text).slice(0, 60); return rd; }
 
   // ── keyword actions ──
   const kwWords = [t, bw].join(' | ');

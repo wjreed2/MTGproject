@@ -1913,6 +1913,7 @@ function evalRd(g, rd, ctx, src) {
     case 'it_targets_you': { const o = itStack(g, ctx, src); if (!o) return false; const ts = stackTargets(o); return ts.some(x => x === g || (x && x.game === g) || (x && x.self && (o.g || g) === g) || (x && x.def && x.zone === 'battlefield' && (x.home || g) === g)); }
     // T344 (A Killer Among Us): the target has the creature type its source chose (a changeling: every type)
     case 'it_chosen_type': { const o = itOf(g, ctx, src), t = src && src.chosenType; if (!o || o === src || !t) return false; return hasSub(o.home || g, o, t) || !!(o.def.keywords && o.def.keywords.has('changeling')); }
+    case 'chose_each': return true;   // T344: effects.js branch loops it per player who chose (ctx.votes)
     case 'chosen_didnt_attack': { const p = ctx && ctx.chosenOpp; if (!p || !p.game) return undefined; return !g.attackedMeLast(p); }   // T16 (Faramir)
     case 'spent_from': {   // T16 (read/branch.js): the spell, the event's (a cast trigger) or this one
       const sp = (ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.spentKinds) ? ctx.evt.obj : ctx && ctx.src; if (!sp || !Array.isArray(sp.spentKinds)) return undefined;

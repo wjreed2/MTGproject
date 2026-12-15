@@ -94,6 +94,9 @@ function classify(e, rd, w0, at, a, def) {
   { const m = /\buntap (?:up to )?(\w+) (?:other )?(?:target )?/.exec(w); rd.n = (e.target && e.target.n_targets) || (m ? num(m[1]) : null) || null; }
   // "Untap all creatures and gain control of them until end of turn" (Insurrection): the control is the gain_control effect
   // that follows; this one is the untap
+  // T344: "Untap those creatures and they gain haste until end of turn" (Seize the Spotlight): the grant is the data's own
+  // grant_keyword beside it (same objects: read/grant_keyword.js lastRef)
+  { const gk = / and they gain ([a-z]+(?: and [a-z]+)?) until end of turn$/.exec(w); if (gk && a && gk[1].split(' and ').every(k => (a.effects || []).concat(...(a.effects || []).map(x => (x && x.sub) || [])).some(x => x && x !== e && x.op === 'grant_keyword' && String(x.keyword || '').toLowerCase() === k))) w = w.slice(0, gk.index); }
   if (/ and gain control of (?:them|it) until end of turn$/.test(w) && a && (a.effects || []).some(x => x !== e && x.op === 'gain_control')) w = w.replace(/ and gain control of (?:them|it) until end of turn$/, '');
   // "untap up to X lands, where X is the greatest power among those creatures" (Shriekwood Devourer): X is the effect's own
   // number (e.n, F.quantity), `xQty`
