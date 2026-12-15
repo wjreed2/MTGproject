@@ -1057,7 +1057,7 @@ function makePilot(options) {
     for (const o of g.you.graveyard) {
       if (o.def.isLand) continue;
       const retrace = g.gyKw ? !!g.gyKw(o, 'retrace') : !!require('./read/keyword').kw(o.def, 'retrace');   // its own or granted (Game#gyKw)
-      const mode = retrace ? 'retrace' : require('./read/keyword').kw(o.def, 'jump-start') ? 'jumpstart' : g.mayhemOk && g.mayhemOk(o) ? 'mayhem' : null;   // K6b: mayhem
+      const mode = retrace ? 'retrace' : (g.gyKw ? g.gyKw(o, 'jump-start') : require('./read/keyword').kw(o.def, 'jump-start')) ? 'jumpstart' : g.mayhemOk && g.mayhemOk(o) ? 'mayhem' : null;   // K6b: mayhem
       if (!mode) continue;
       if (mode === 'retrace' && !g.you.hand.some(x => x.def.isLand && keepValue(g, x) <= 4)) continue;    // only a land the hand can spare
       if (mode === 'jumpstart' && !g.you.hand.some(x => keepValue(g, x) <= 3)) continue;
@@ -2944,7 +2944,7 @@ function makePilot(options) {
         return notCaster.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0];
       }
       const t = String(v.text || '').toLowerCase(), esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const score = o => { let sc = 0; for (const sen of t.split(/(?<=\.)\s+/)) if (new RegExp('\\b(?:' + esc(o) + ') (?:vote|gets more votes)').test(sen)) {
+      const score = o => { let sc = 0; for (const sen of t.split(/(?<=\.)\s+/)) if (new RegExp('\\b(?:' + esc(o) + ') (?:vote|gets more votes)|\\bwho chose (?:' + esc(o) + ')\\b').test(sen)) {   // (T344: a choice round)
         if (/\b(?:destroy|sacrifices?|loses?|discards?|damage|extra turn|gain control|exile)\b/.test(sen)) sc += 3;
         if (/\bdraws?\b/.test(sen)) sc += 2;
         if (/\b(?:treasures?|tokens?|counters?|life|investigate|search)\b/.test(sen)) sc += 1; }

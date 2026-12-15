@@ -278,7 +278,9 @@ function curseRider(a) {
 }
 const RREP = require(path.join(ROOT, 'engine2', 'sim', 'read', 'replacement'));
 function wholeRead(a) {
-  try { if (a.kind === 'replacement') { const rd = RREP.read({ a: JSON.parse(JSON.stringify(a)) }, null); return !!rd && rd.form === 'draw' && rd.draw && rd.draw.effect === 'share'; } } catch (_) { return false; }
+  // T344 (14 Dec): "Xantcha enters under the control of an opponent of your choice": read/replacement.js enter_under_opp (Game#move:
+  // the opponent is chosen as it would enter, the person asked; no target). Proven: scripts/sim-part-t344-test.js (three seats).
+  try { if (a.kind === 'replacement') { const rd = RREP.read({ a: JSON.parse(JSON.stringify(a)) }, null); return !!rd && ((rd.form === 'draw' && rd.draw && rd.draw.effect === 'share') || rd.form === 'enter_under_opp'); } } catch (_) { return false; }
   try { const b = JSON.parse(JSON.stringify(a)), x = (b.effects || [])[0];
     if (!x || x.op !== 'sacrifice_forced') return false; const rd = RSF.read(x, b, {}); return !!rd && rd.form === 'braids'; } catch (_) { return false; }
 }

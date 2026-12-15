@@ -348,6 +348,7 @@
      "the deck check never saw this work: If each opponent chose silence, Prisoner's Dilemma deals 4 damage to each of them.",
      "the deck check never saw this work: If each opponent chose snitch, Prisoner's Dilemma deals 8 damage to each of them.",
      "the deck check never saw this work: Otherwise, Prisoner's Dilemma deals 12 damage to each opponent who chose silence.",
+     "the engine can't yet do: Each opponent secretly chooses silence or snitch, then the choices are revealed.",
      "the engine can't yet do: If each opponent chose silence, Prisoner's Dilemma deals 4 damage to each of them.",
      "the engine can't yet do: If each opponent chose snitch, Prisoner's Dilemma deals 8 damage to each of them.",
      "the engine can't yet do: Otherwise, Prisoner's Dilemma deals 12 damage to each opponent who chose silence."
@@ -470,9 +471,6 @@
     ],
     "Nelly Borca, Impulsive Accuser": [
      "the deck check never saw this work: Whenever Nelly Borca attacks, suspect target creature."
-    ],
-    "Xantcha, Sleeper Agent": [
-     "the engine can't yet do: Xantcha enters under the control of an opponent of your choice."
     ]
    }
   },
@@ -1973,6 +1971,7 @@
      "the deck check never saw this work: If each opponent chose silence, Prisoner's Dilemma deals 4 damage to each of them.",
      "the deck check never saw this work: If each opponent chose snitch, Prisoner's Dilemma deals 8 damage to each of them.",
      "the deck check never saw this work: Otherwise, Prisoner's Dilemma deals 12 damage to each opponent who chose silence.",
+     "the engine can't yet do: Each opponent secretly chooses silence or snitch, then the choices are revealed.",
      "the engine can't yet do: If each opponent chose silence, Prisoner's Dilemma deals 4 damage to each of them.",
      "the engine can't yet do: If each opponent chose snitch, Prisoner's Dilemma deals 8 damage to each of them.",
      "the engine can't yet do: Otherwise, Prisoner's Dilemma deals 12 damage to each opponent who chose silence."
@@ -1981,10 +1980,7 @@
      "the deck check never saw this work: {W}, Sacrifice this enchantment: Exile target creature that's attacking you or a planeswalker you control."
     ],
     "Stalking Leonin": [
-     "the deck check never saw this work: Reveal the player you chose: Exile target creature that's attacking you if it's controlled by the chosen player.",
-     "the deck check never saw this work: When this creature enters, secretly choose an opponent.",
-     "the engine can't yet do: Reveal the player you chose: Exile target creature that's attacking you if it's controlled by the chosen player.",
-     "the engine can't yet do: When this creature enters, secretly choose an opponent."
+     "the deck check never saw this work: Reveal the player you chose: Exile target creature that's attacking you if it's controlled by the chosen player."
     ],
     "Tome of Legends": [
      "the deck check never saw this work: Whenever your commander enters or attacks, put a page counter on this artifact."
@@ -2017,10 +2013,8 @@
     "Niko Defies Destiny": [
      "the deck check never saw this work: I — You gain 2 life for each foretold card you own in exile.",
      "the deck check never saw this work: III — Return target card with foretell from your graveyard to your hand.",
-     "the deck check never saw this work: Spend this mana only to foretell cards or cast spells that have foretell.",
      "the engine can't yet do: I — You gain 2 life for each foretold card you own in exile.",
-     "the engine can't yet do: III — Return target card with foretell from your graveyard to your hand.",
-     "the engine can't yet do: Spend this mana only to foretell cards or cast spells that have foretell."
+     "the engine can't yet do: III — Return target card with foretell from your graveyard to your hand."
     ],
     "Ranar the Ever-Watchful": [
      "the engine can't yet do: Whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield, create a 1/1 white Spirit creature token with flying."
@@ -2050,8 +2044,7 @@
      "the deck check never saw this work: When you cast this spell, copy it for each time you've cast your commander from the command zone this game."
     ],
     "Enchanter's Bane": [
-     "the deck check never saw this work: At the beginning of your end step, target enchantment deals damage equal to its mana value to its controller unless that player sacrifices it.",
-     "the engine can't yet do: At the beginning of your end step, target enchantment deals damage equal to its mana value to its controller unless that player sacrifices it."
+     "the deck check never saw this work: At the beginning of your end step, target enchantment deals damage equal to its mana value to its controller unless that player sacrifices it."
     ],
     "Forge of Heroes": [
      "the deck check never saw this work: Put a +1/+1 counter on it if it's a creature and a loyalty counter on it if it's a planeswalker."
@@ -2683,8 +2676,7 @@
      "the engine can't yet do: Whenever one or more Treefolk you control attack, add twice that much {G}."
     ],
     "Kurbis, Harvest Celebrant": [
-     "the deck check never saw this work: Remove a +1/+1 counter from Kurbis: Prevent all damage that would be dealt this turn to another target creature with a +1/+1 counter on it.",
-     "the engine can't yet do: Kurbis enters with a number of +1/+1 counters on it equal to the amount of mana spent to cast it."
+     "the deck check never saw this work: Remove a +1/+1 counter from Kurbis: Prevent all damage that would be dealt this turn to another target creature with a +1/+1 counter on it."
     ],
     "Merry, Warden of Isengard": [
      "the engine can't yet do: Partner with Pippin, Warden of Isengard (When this creature enters, target player may put Pippin into their hand from their library, then shuffle.) Whenever one or more artifacts you control enter, create a 1/1 white Soldier creature token with lifelink. This ability triggers only once each turn."

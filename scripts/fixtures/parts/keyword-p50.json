@@ -1678,6 +1678,80 @@
    "expect": []
   },
   {
+   "kw": "cycling",
+   "card": "Edge of Autumn",
+   "label": "cycling\u2014sacrifice a land: a land sacrificed, no mana paid, a card drawn",
+   "scene": {
+    "hand": [
+     "Edge of Autumn"
+    ],
+    "lib": [
+     "Divination"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cycle",
+     "card": "Edge of Autumn"
+    }
+   ],
+   "expect": [
+    "g.bf.filter(l => l.def.isLand).length === 19",
+    "g.you.graveyard.filter(o => o.def.isLand).length === 1",
+    "c('Divination').zone === 'hand'",
+    "c('Edge of Autumn').zone === 'graveyard'",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 0"
+   ]
+  },
+  {
+   "kw": "cycling",
+   "card": "Edge of Autumn",
+   "label": "\u2026not with no land to sacrifice (a creature is not a land)",
+   "scene": {
+    "hand": [
+     "Edge of Autumn"
+    ],
+    "bf": [
+     "Grizzly Bears"
+    ],
+    "lands": {
+     "Forest": 0,
+     "Mountain": 0,
+     "Island": 0,
+     "Swamp": 0,
+     "Plains": 0
+    }
+   },
+   "steps": [
+    {
+     "act": "activatable",
+     "card": "Edge of Autumn",
+     "zone": "hand",
+     "want": false
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "cycling",
+   "card": "Edge of Autumn",
+   "label": "the person's seat: offered as a choice from the hand",
+   "scene": {
+    "hand": [
+     "Edge of Autumn"
+    ]
+   },
+   "steps": [
+    {
+     "act": "legal",
+     "card": "Edge of Autumn",
+     "mode": "cycling",
+     "want": true
+    }
+   ],
+   "expect": []
+  },
+  {
    "kw": "flashback",
    "card": "Visions of Glory",
    "label": "flashback {8}{W}{W}, {X} less for the greatest mana value of my commander (Craterhoof Behemoth, 8, in the command zone)",
@@ -1738,7 +1812,7 @@
   [
    "Edge of Autumn",
    "cycling",
-   false
+   true
   ],
   [
    "Rite of Replication",

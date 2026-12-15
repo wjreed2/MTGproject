@@ -503,11 +503,12 @@ function makeDriver(c, port, hs) {
       // Offspring (702.175a) and squad (702.157a), K7c: additional costs — asked also when it is cast without paying its mana
       // cost (601.2f). Offspring yes/no; squad how many times. Their parts other than mana are paid in Game#cast.
       let optO = false, optS = 0;
-      if (def.opt && (def.opt.offspring || def.opt.squad)) {
+      const osp = g.optSpec({ def, zone: obj.zone, isCommander: obj.isCommander }, 'offspring');   // (T326: its own or a static's, Zinnia)
+      if (osp || (def.opt && def.opt.squad)) {
         const withK = (sp, k) => { const c = cloneCost(cost); for (let i = 0; i < k; i++) { c.generic += sp.mana.generic; c.pips.push(...sp.mana.pips); } return L.payPlan(g, c, obj) && g.optPartsOk(sp, obj, k) ? c : null; };
-        const os = def.opt.offspring, co = os && withK(os, 1);
+        const os = osp, co = os && withK(os, 1);
         if (co) { optO = ev.offspring != null ? !!ev.offspring : D.yesno({ what: 'offspring', card: obj, text: `${def.name}: also pay its offspring cost (${os.text})? When it enters, you create a 1/1 token copy of it. Total: ${L.costText(co)}`, dflt: false }); if (optO) { cost.generic = co.generic; cost.pips = co.pips; } }
-        const sq = def.opt.squad;
+        const sq = def.opt && def.opt.squad;
         if (sq) {
           let max = 0; while (max < 20 && withK(sq, max + 1)) max++;
           if (max) {

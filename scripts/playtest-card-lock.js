@@ -773,7 +773,7 @@ function whoAmountGap(e, a, q, rda) {
 // T139: a part form whose handler counts by itself for that op only (effects.js discard 'rest': the hand less the cards kept, rd.keep)
 // (T139: an effect another reader does, e.rdBy, is never run by its own handler: effects.js runList skips it, as partsOne's T23;
 // Truce's gain_life is the draw's rd.shortfall)
-const Q_OP_OWN = { discard: new Set(['rest']), gain_life: new Set(['exchange']) };   // (gain_life 'exchange': effects.js lifeOp exchanges the two totals, 119.5)
+const Q_OP_OWN = { discard: new Set(['rest']), gain_life: new Set(['exchange']), put_counter: new Set(['same_counters']) };   // (T326 put_counter 'same_counters': effects.js copies the event's counter bundle or the source's own counters, never filter.quantity; rows in sim-part-put_counter)   // (gain_life 'exchange': effects.js lifeOp exchanges the two totals, 119.5)
 function qtyGaps(def) {
   const out = [];
   if (!def || !(def.abilities || []).length) return out;

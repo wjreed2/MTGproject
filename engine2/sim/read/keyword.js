@@ -1431,8 +1431,10 @@ function cyclingOf(def, lines) {
       const kind = m ? cycKind(m[1]) : undefined;
       if (!m || kind === undefined) { bad = bad || item; continue; }
       const mana = manaWords(m[2]), life = /^pay (\d+) life$/i.exec(m[2].trim());
-      if (!mana && !life) { bad = bad || item; continue; }
-      inst.push({ line: item.trim().replace(/\.$/, ''), kind, cost: mana ? { mana } : { life: +life[1] } });
+      // T326: "Cycling—Sacrifice a land." (Edge of Autumn): a sacrifice in place of mana, read as read/cost.js's gerund cost parts
+      const sac = !mana && !life && /^sacrifice (?:a|an) [a-z ]+$/i.test(m[2].trim()) ? require('./cost').gyExtraParts(m[2].trim().replace(/^sacrifice/i, 'sacrificing'), def.name) : null;
+      if (!mana && !life && !(sac && !sac.unread && sac.every(p => p.k === 'sac'))) { bad = bad || item; continue; }
+      inst.push({ line: item.trim().replace(/\.$/, ''), kind, cost: mana ? { mana } : life ? { life: +life[1] } : { parts: sac } });
     }
   }
   let r;
@@ -1467,8 +1469,8 @@ function cyclingRecords(def) {
     const eff = it.kind
       ? { op: 'search_library', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: Object.assign(it.kind.types ? { types: it.kind.types.slice() } : {}, it.kind.sub ? { sub: [it.kind.sub] } : {}, { text: it.kind.words + ' card' }) }, zone_from: 'library', zone_to: 'hand', text: `Search your library for ${art} ${it.kind.words} card, reveal it, put it into your hand, then shuffle.` }
       : { op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' };
-    const cost = Object.assign({ discard: 1 }, it.cost.mana ? { mana: it.cost.mana } : {}, it.cost.life ? { other: 'Pay ' + it.cost.life + ' life' } : {});
-    def.handAbilities.push({ a: { kind: 'activated', cost, activation_limit: 'any_time', effects: [eff], text: it.line + (it.cost.life ? '.' : '') }, idx: 'cyc' + i, cycInst: it });
+    const cost = Object.assign({ discard: 1 }, it.cost.mana ? { mana: it.cost.mana } : {}, it.cost.life ? { other: 'Pay ' + it.cost.life + ' life' } : {});   // (T326: a sacrifice part is paid by Game#activateFromHand from cycInst, as the life is)
+    def.handAbilities.push({ a: { kind: 'activated', cost, activation_limit: 'any_time', effects: [eff], text: it.line + (it.cost.life || it.cost.parts ? '.' : '') }, idx: 'cyc' + i, cycInst: it });
   });
 }
 

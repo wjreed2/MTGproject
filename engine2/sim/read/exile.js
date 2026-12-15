@@ -241,6 +241,10 @@ function classify(e, rd, w, at, def, a) {
   // T178: "copy it, then exile the spell you cast [with four time counters on it]" (Taigam, Master Opportunist): the cast
   // trigger's own spell, from the stack (form 'evt_spell'); the counters are the data's put_counter after this effect
   if (/^(?:then )?exile the spell you cast$/.test(w) && a && a.trigger && a.trigger.event === 'cast_spell') return set('evt_spell');
+  // T326: "When you cast this spell from anywhere other than exile, exile it with three time counters on it. It gains suspend."
+  // (Rory Williams): its own cast trigger exiles the spell from the stack with that many time counters (evt_spell, rd.time)
+  { const tm = a && a.trigger && a.trigger.event === 'cast_spell' && /^when you cast this spell\b/.test(lc(a.text || '').replace(/^[^—]*—\s*/, '')) && /^exile it with (an?|one|two|three|four|five|six|\d+) time counters? on it$/.exec(w);
+    if (tm && num(tm[1] === 'an' ? 'a' : tm[1]) > 0) return set('evt_spell', { time: num(tm[1] === 'an' ? 'a' : tm[1]) }); }
   // T196: "Exile Inspiring Refrain / Venture Forth with three time counters on it" (an instant or sorcery with suspend): this
   // spell goes to exile as it resolves (not to the graveyard) with that many time counters (rd.time; game.js puts them on as
   // it moves). The data's put_counter after it is this one's (rdBy): before, it put the counters on the cards just exiled

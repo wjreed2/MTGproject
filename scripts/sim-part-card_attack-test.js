@@ -59,7 +59,12 @@ function scene(r) {
     S.move(ob, 'battlefield'); S.flush(); ob.sick = false; ob.tapped = false; return ob;
   };
   const objs = [{}, {}, {}];
-  (r.me || []).forEach(n => { objs[0][n] = put(g, nm(n)); });
+  // T344: a card that "enters under the control of an opponent of your choice" (Xantcha, Sleeper Agent; Game#move) is put onto the
+  // battlefield by its owner, who chooses this seat: it is then ours to attack with and the owner's card, as the row says
+  const underOpp = n => r.owner && r.owner[0] === n && !!(defOf(n).rdReps || {}).enterUnderOpp;
+  (r.me || []).forEach(n => { if (!underOpp(n)) { objs[0][n] = put(g, nm(n)); return; }
+    const S = G[{ op: 1, op2: 2 }[r.owner[1]]]; S.pilot.chooseNamedOpp = (_, ps) => ps.find(p => p.game === g);
+    put(S, nm(n)); const o = g.bf.find(x => same(x, n)); if (o) { o.sick = false; o.tapped = false; } objs[0][n] = o; });
   (r.op || []).forEach(n => { objs[1][n] = put(h, nm(n)); });
   if (r.op2) r.op2.forEach(n => { objs[2][n] = put(G[2], nm(n)); });
   const find = n => objs[0][n] || objs[1][n] || objs[2][n] || G.map(S => S.bf.find(o => same(o, n))).find(Boolean);
@@ -77,7 +82,7 @@ function scene(r) {
   for (const n of r.lastTurn || []) find(n).attackSeqs = [g.turnSeq - 1];
   for (const [n, w] of r.attackedNow || []) find(n).attackedAt = { turn: t.turnId(), seats: [seatOf(w).seat] };
   if (r.extra) g.extraTurnNow = true;
-  if (r.owner) { const o = find(r.owner[0]); o.stolen = { from: seatOf(r.owner[1]), card: o }; }
+  if (r.owner) { const o = find(r.owner[0]); if (!o.stolen) o.stolen = { from: seatOf(r.owner[1]), card: o }; }
   if (r.goad) find(r.goad[0]).goad = { by: seatOf(r.goad[1]), forever: true };
   for (const S of G) S.dirty();
   return { t, g, h, G, find, seatOf };

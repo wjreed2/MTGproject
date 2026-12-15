@@ -422,7 +422,8 @@ class Table {
     if (!og || og.eliminated || !p) return false;
     // ("another nonland permanent", Torment of Venom: other than this and than the creature it targeted)
     const src = ctx && ctx.src, kind = String((p.sac && p.sac.what) || 'permanent');
-    const cands = p.sac ? og.bf.filter(o => !o.phasedOut && !(p.sac.other && (o === src || (ctx && ctx.picked && [...ctx.picked.values()].flat().includes(o)))) && (kind === 'permanent' ? true : kind === 'nonland permanent' ? !(o.def.isLand || (og.isLandObj && og.isLandObj(o))) : kind === 'creature' ? og.isCreature(o) : o.def.types.has(kind))) : [];
+    let cands = p.sac ? og.bf.filter(o => !o.phasedOut && !(p.sac.other && (o === src || (ctx && ctx.picked && [...ctx.picked.values()].flat().includes(o)))) && (kind === 'permanent' ? true : kind === 'nonland permanent' ? !(o.def.isLand || (og.isLandObj && og.isLandObj(o))) : kind === 'creature' ? og.isCreature(o) : o.def.types.has(kind))) : [];
+    if (p.sac && p.sac.only) cands = cands.filter(o => o === p.sac.only);   // T326: "unless that player sacrifices it" (that permanent only)
     const ways = ['life'];
     if (cands.length >= ((p.sac && p.sac.n) || 1)) ways.push('sacrifice');
     if (p.discard && og.you.hand.length >= p.discard) ways.push('discard');
@@ -432,13 +433,13 @@ class Table {
     const spare = cands.filter(o => !o.isCommander && (o.isToken || (o.def.mv <= 2 && (!og.isCreature(o) || og.chars(o).power <= 1))));
     const disc = ways.includes('discard') && !!this.policy.discardInstead(null, { hand: og.you.hand.length, life: og.you.life }, p.discard, life);
     const dflt = ways.includes('sacrifice') && spare.length ? 'sacrifice' : disc ? 'discard' : og.you.life <= life ? ways[ways.length - 1] : 'life';
-    const pick = og.pilot.choosePunish ? og.pilot.choosePunish(og, ways, { life, sac: kind, other: !!(p.sac && p.sac.other), discard: p.discard, src }, dflt) : dflt;
+    const pick = og.pilot.choosePunish ? og.pilot.choosePunish(og, ways, { life, sac: p.sac && p.sac.only ? p.sac.only.def.name : kind, it: !!(p.sac && p.sac.only), dmg: !!p.dmg, other: !!(p.sac && p.sac.other), discard: p.discard, src }, dflt) : dflt;
     if (pick === 'sacrifice') {
       const n = (p.sac && p.sac.n) || 1, picks = og.pilot.chooseSacrifice(og, (spare.length >= n && !og.isHuman ? spare : cands), n).filter(o => cands.includes(o)).slice(0, n);
       if (picks.length < n) return false;
       for (const o of picks) og.sacrifice(o);
       og.flush();
-      viewer.note(`    ${og.name} sacrifices ${picks.map(o => o.def.name).join(', ')} instead of losing ${life} life`);
+      viewer.note(`    ${og.name} sacrifices ${picks.map(o => o.def.name).join(', ')} instead of ${p.dmg ? 'being dealt ' + life + ' damage' : 'losing ' + life + ' life'}`);
       return true;
     }
     if (pick === 'discard') {
@@ -535,6 +536,8 @@ class Table {
     for (let i = this.stack.length - 1; i >= 0; i--) {
       const it = this.stack[i];
       if (it.kind === 'spell' && it.obj && it.obj.def && RKW.kw(it.obj.def, 'split second')) return it;   // K5: read/keyword.js (an unread wording is a gap, never a guess)
+      // T326: "If this spell was kicked, it has split second" (read/grant_keyword.js form 'spell_self')
+      if (it.kind === 'spell' && it.obj && it.obj.def && it.obj.kicked > 0 && (it.obj.def.statics || []).some(r => ((r.a && r.a.effects) || []).some(e => e.op === 'grant_keyword' && e.rd && e.rd.form === 'spell_self' && e.rd.kw === 'split second' && e.rd.when === 'kicked'))) return it;
     }
     return null;
   }
@@ -1216,6 +1219,7 @@ class Table {
     }
     else if (c.defIs) { const d = c.defIs; v = !!vg && (d.poisoned ? (vg.you.poison || 0) > 0 : d.monarch ? !!vg.you.monarch : d.gy != null ? vg.you.graveyard.length >= d.gy : false); }   // P44d
     else if (c.onBf) { const d = c.onBf; v = this.games.reduce((n, h) => n + h.bf.filter(p => (!d.other || p !== o) && (!d.sub || F.hasSub(h, p, d.sub)) && (!d.type || (d.type === 'creature' ? h.isCreature(p) : p.def.types.has(d.type)))).length, 0) >= d.n; }
+    else if (c.defMost) { const n = h => h.bf.filter(p => !p.phasedOut && (c.defMost === 'creature' ? h.isCreature(p) : h.isLandObj ? h.isLandObj(p) : p.def.types.has(c.defMost))).length; v = !!vg && n(vg) >= Math.max(0, ...this.games.filter(h => !h.eliminated).map(n)); }   // T326: the most, or tied for it
     else if (c.oppHurt) v = og.oppDamagedThisTurn();
     else if (c.fought) v = o.foughtTurn === this.turnId();                         // it attacked or blocked this turn (Lurker)
     else if (c.more) { const n = h => h.bf.filter(p => c.more === 'creature' ? h.isCreature(p) : p.def.types.has(c.more)).length; v = !!vg && n(og) > n(vg); }

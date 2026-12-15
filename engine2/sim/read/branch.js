@@ -855,6 +855,9 @@ const READ_TAIL = [
   // T16: "you draw a card if they didn't attack you that turn" (Faramir): the opponent chosen before (ctx.chosenOpp), in the
   // turn whose end step it is (Game#attackedMeLast)
   [/^if they didn'?t attack you that turn$/, () => ({ k: 'chosen_didnt_attack' })],
+  // T344: "For each player who chose fame" (Seize the Spotlight): the branch op runs once per such player (read/vote.js parse); as
+  // a gate it holds (filter.js evalRd), the loop is the branch's
+  [/^for each (?:player|opponent) who chose ([a-z][a-z' -]*?)$/, m => ({ k: 'chose_each', opt: m[1] })],
   // T344: "if it's controlled by the chosen player" (Stalking Leonin, Emissary of Grudges): the object the effect is about (its
   // one target) is controlled by the player its source chose (obj.chosenPlayer), checked as it resolves (608.2c)
   [/^if it'?s controlled by the chosen (?:player|opponent)$/, () => ({ k: 'it_chosen_ctl' })],

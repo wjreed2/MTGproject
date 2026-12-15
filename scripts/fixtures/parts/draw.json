@@ -997,23 +997,33 @@
   {
    "card": "Pendant of Prosperity",
    "variation": "you, then the permanent's owner",
+   "seats": 3,
    "steps": [
     {
+     "why": "T344: it enters under the control of an opponent of its owner's choice (me chooses op), so op is \"you\" and me its owner",
+     "pilot": {
+      "me": {
+       "namedOpp": "op"
+      }
+     },
      "put": "me:Pendant of Prosperity"
     },
     {
      "mark": [
-      "me:hand"
+      "me:hand",
+      "op:hand"
      ]
     },
     {
-     "activate": "me:Pendant of Prosperity",
+     "activate": "op:Pendant of Prosperity",
      "k": 0,
      "pool": 2
     },
     {
      "draws": {
-      "me": 2
+      "op": 1,
+      "me": 1,
+      "op2": 0
      }
     }
    ],

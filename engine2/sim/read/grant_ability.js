@@ -582,6 +582,9 @@ function formOf(a, e, def) {
   // T180: the Treasure mana ability a "becomes a Treasure artifact with "…" and loses all other card types and abilities"
   // sentence gives (Vraska, Betrayal's Sting): read and given by change_type (sp.treasure, layers.js tokenMana)
   if (/^\{t\}, sacrifice this (?:artifact|token): add one mana of any color\.?$/i.test(quoted(text).trim()) && ((a && a.effects) || []).some(x => x && x !== e && x.op === 'change_type' && x.rd && x.rd.sp && x.rd.sp.treasure)) return { form: 'by', by: 'change_type' };
+  // T326: "gain control of target … until the end of your next turn. It gains "This permanent can't be sacrificed" until the end
+  // of your next turn." (Stilt-Man): the permanent the effect before it took, can't be sacrificed for that long (Game#sacProtected)
+  if (/^this permanent can'?t be sacrificed\.?$/i.test(quoted(text).trim()) && obj && /^it$/i.test(String(obj.text || '').trim()) && /\bit gains "this permanent can'?t be sacrificed" until the end of your next turn\b/i.test(at)) return { form: 'no_sac', dur: 'your_next' };
   if (DRAW_WATCH.test(text.trim()) && obj) return { form: 'draw_watch', n: (e.target && e.target.n_targets) || 2 };
   // T37: a trigger's "until your next turn, if a source would deal damage to that player or a permanent that player controls, it
   // deals double that damage instead" (Lightning, Army of One's stagger): a damage replacement held by this player until their

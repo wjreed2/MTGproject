@@ -191,6 +191,8 @@ function family(s) {
   if ((m = /^the (?:total )?number of ([a-z]+) counters among (?:all )?players$/.exec(s))) return { what: 'pctr', kind: m[1], whose: 'all', t22: true };
   // T212: "the amount of mana spent to cast that spell" (Manaform Hellkite: the cast event's spell, Game#cast obj.manaSpent)
   if (/^the amount of mana spent to cast that spell$/.test(s)) return { what: 'spentThat', t22: true };
+  // T326: "enters with … counters on it equal to the amount of mana spent to cast it" (Kurbis): its own payment, 0 when it was not cast (601.2h)
+  if (/^the amount of mana spent to cast (?:it|~|this creature)$/.test(s)) return { what: 'spentSelf', t22: true };
   // T212: "the greatest mana value among cards discarded this way" (Ill-Timed Explosion: the discard before it, ctx.discarded)
   if (/^the greatest mana value among cards discarded this way$/.test(s)) return { what: 'discMaxMv', t22: true };
   // T212: "all creature cards revealed this way" (Garruk, Caller of Beasts: put all of them into your hand): the revealed cards of

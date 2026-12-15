@@ -700,7 +700,7 @@ function copyStackSpell(g, item, n, why, opts) {
     // "Whenever you copy an instant spell, …" (Kalamax; read/copy_spell.js rdCopyWatch): a trigger for each copy
     for (const o of g.bf.slice()) for (const rec of o.def.triggers || []) {
       const w = rec.a && rec.a.trigger && rec.a.trigger.rdCopyWatch;
-      if (!w || o.neutered || o.phasedOut || (w.instant && !d.types.has('instant')) || (!w.instant && d.isPermanent)) continue;
+      if (!w || o.neutered || o.phasedOut || (w.instant && !d.types.has('instant')) || (!w.instant && !w.spell && d.isPermanent)) continue;   // ("a spell": a permanent spell's copy too, 707.10)
       g.queue.push({ src: o, rec, evt: { obj: shadow, copy: true, copyWatch: true, controller: 'you' } });
     }
   }
@@ -3856,6 +3856,17 @@ const OPS = {
         ctx.last = out; if (out.length) T.settle();
         return out.length > 0;
       }
+      case 'pick_that': {
+        // T344 (Seize the Spotlight): a creature the bound player (g.thatOpp: read/vote.js chose_each) controls, chosen as it
+        // resolves by this ability's controller (not a target: hexproof does not stop it); that player has none: nothing
+        if (ctx.announcing) return false;
+        const h = g.thatOpp && g.thatOpp.game; if (!h) return skip(g, ctx, 'gain control of a creature that player controls: no player');
+        const cs = h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (rd.noun !== 'creature' || h.isCreature(o)));
+        if (!cs.length) { g.note(`    ${h.name} controls no ${rd.noun}`); return false; }
+        const o = (g.pilot.chooseCreatures ? g.pilot.chooseCreatures(g, cs, 1, 'gain_control', ctx) || [] : []).find(x => cs.includes(x)) || cs.slice().sort((a, b) => h.chars(b).power - h.chars(a).power)[0];
+        const n = take(g, o); if (n) { ctx.last = (ctx.last || []).filter(x => x && x.zone === 'battlefield' && (x.home || g) === g).concat([n]); T.settle(); }
+        return !!n;
+      }
       case 'random': {
         // one of every creature on the battlefield, chosen at random (yours too); not a target
         if (ctx.announcing) return false;
@@ -4050,12 +4061,19 @@ const OPS = {
       if (!ctls.length) g.skip(cardName(ctx), 'create_token: no removed object for "its controller creates"');
       return made > 0;
     }
+    if (rd.who === 'voted' && !ctx.votedMaker) {   // T344 (read/create_token.js): each opponent who voted with / against you in the vote just finished
+      if (ctx.announcing) return false;
+      const V = (ctx.evt && ctx.evt.votes) || ctx.votes; if (!V) return skip(g, ctx, 'create_token: no vote to judge "each opponent who voted …" by');
+      let made = 0;
+      for (const p of g.livingOpps()) { const h = p.game; if (h && !h.eliminated && RVOTE.votedWith(V, g, h, rd.voted === 'same') && OPS.create_token(h, e, Object.assign(Object.create(ctx), { votedMaker: h }))) made++; }
+      return made > 0;
+    }
     if (rd.who === 'enchanted') {   // "enchanted opponent creates …" (Overencumbered): on that player's battlefield
       const ep = ctx.src && ctx.src.enchantsPlayer, h = ep && (ep.game || ep);
       if (!h || h.eliminated) return false;
       if (h !== g) return OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' }, rd: Object.assign({}, rd, { who: null, key: rd.key + '|enchanted' }) }), ctx);
     }
-    const sd = rd.who === 'exiled_owner' || rd.perOpp || rd.youMake || ((rd.who === 'chosen_player' || rd.who === 'chosen_opp') && ctx.chosenMaker === g) ? 'you' : side(e, ctx, 'you');
+    const sd = rd.who === 'exiled_owner' || rd.perOpp || rd.youMake || ((rd.who === 'chosen_player' || rd.who === 'chosen_opp') && ctx.chosenMaker === g) || (rd.who === 'voted' && ctx.votedMaker === g) ? 'you' : side(e, ctx, 'you');
     // T184: X summed over the strive opponents still legal
     let n = rd.tpStrive ? (() => { const ps = ((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => p.opp && !p.opp.dead && p.opp.game && !p.opp.game.eliminated && playerLegal(g, p, ctx.src)); if (!ps.length) return null;
         let k = 0; for (const p of ps) { const v = F.quantity(g, rd.n, Object.assign(Object.create(ctx), { tpNow: p }), 0); if (v == null) return null; k += v; } return k; })()
@@ -4350,6 +4368,15 @@ const OPS = {
       const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile' && !o.def.isLand);
       for (const o of cs) g.plot(o, ctx.src && ctx.src.def.name);
       return cs.length > 0;
+    }
+    if (rd.form === 'js_target') {   // T326: "target … card in your graveyard gains jump-start until end of turn" (Filigree Racer)
+      const f = Object.assign({}, (e.target && e.target.object) || {}, { zone: null, controller: null, all: false });
+      const cands = g.you.graveyard.filter(o => o !== ctx.src && !g.gyKw(o, 'jump-start') && F.matches(g, f, o, ctx.src));
+      const [o] = chosen(g, e, ctx, () => { if (!cands.length) return []; const x = g.pilot.chooseFlashbackGrant ? g.pilot.chooseFlashbackGrant(g, cands, ctx.src, 'jump-start') : cands[0]; return x && cands.includes(x) ? [x] : []; });
+      if (ctx.announcing || !o || o.zone !== 'graveyard') return false;
+      o.gyKwGrant = { kw: 'jump-start', key: g.table ? g.table.turnId() : g.turnKey };
+      g.note(`    ${o.def.name} gains jump-start until end of turn`);
+      return true;
     }
     if (rd.form === 'fb_turn') {
       if (ctx.announcing) return false;
@@ -5532,6 +5559,14 @@ const OPS = {
     switch (rd.form) {
       case 'in_shape': return ctx.announcing ? false : !!(ctx.shapeDid && ctx.shapeDid.size);   // T190: part of a change_type shape (layers.js)
       case 'by': return false;                                        // a copy's own words (Choreographed Sparks: copyStackSpell)
+      case 'no_sac': {   // T326 (Stilt-Man): "It gains 'This permanent can't be sacrificed' until the end of your next turn"
+        if (ctx.announcing) return false;
+        const list = ((ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || {}).effects || [], i = list.findIndex(x => x === e || (x && x.op === e.op && x.text === e.text));
+        const prev = i > 0 ? list[i - 1] : null, objs = [...new Set((prev && prev.op === 'gain_control' && ctx.last && ctx.last.length ? ctx.last : null) || (prev && ctx.picked && ctx.picked.get(prev)) || ctx.last || [])].filter(o => o && o.def && o.zone === 'battlefield');   // (a permanent the effect before it took: the one now under our control)
+        const T = g.table, start = T ? T.turnId() : null; let seen = false;
+        for (const o of objs) { o.sacSafe = () => { if (!T) return true; if (T.active === g && T.turnId() !== start) seen = true; return !(seen && T.active !== g); }; o.sacSafeEntry = o.bfEntries || 0; g.note(`    ${o.def.name} can't be sacrificed until the end of ${g.name}'s next turn`); }
+        return objs.length > 0;
+      }
       case 'spell_gains': return spellGains(g, ctx, rd.kw, rd.n);     // T24: Ojer Pakpatiq's "it gains rebound"
       case 'card_suspend': {                                          // T171: Delay's "it gains suspend" (read/grant_ability.js)
         if (ctx.announcing) return false;
@@ -6688,6 +6723,20 @@ const OPS = {
     return did;
   },
   branch(g, e, ctx) {
+    // T344: "For each player who chose fame, …" (Seize the Spotlight; read/vote.js parse): once per player who chose it in this
+    // ability's choice round (ctx.votes, effects.js voteAt), in the order they chose, "that player" bound to them (g.thatOpp)
+    if (e.rd && e.rd.form === 'chose_each') {
+      if (ctx.announcing) return false;
+      const V = ctx.votes; if (!V || !V.byVoter) return skip(g, ctx, 'no choices were made: ' + (e.condition && e.condition.text));
+      const who = V.byVoter.filter(x => x.vote === e.rd.opt).map(x => x.voter).filter(h => h && !h.eliminated);
+      let did = false; const tw = g.thatOpp;
+      // (run() binds g.thatOpp afresh per effect from thatOppOf: the chooser rides in a child ctx as modeChooser, as the modal
+      // "each player chooses" loop above does)
+      try { for (const h of who) { const p = h === g ? null : g.opps.find(x => x.game === h) || null;
+        const c2 = Object.assign(Object.create(ctx), { modeChooser: p, tpLast: p ? { opp: p } : { self: true } });
+        g.thatOpp = p; c2.parentText = e.text || ctx.parentText; did = run(g, e.sub || [], c2) || did; } } finally { g.thatOpp = tw; }
+      return did;
+    }
     // "If it's night, it becomes day. Otherwise, it becomes night." (The Celestus): the branch is the change itself.
     const dn = !(e.sub || []).length && /^(?:then )?it becomes (day|night)\b/i.exec(String(e.text || '').trim());
     if (dn) { if (!g.table) return false; g.table.setDayNight(dn[1].toLowerCase()); return true; }
@@ -8233,6 +8282,7 @@ function pvRead(e, ctx) {
 }
 const pvAdj = (h, o, adj) => (adj || []).every(a => (a.length === 1 ? require('./table').colourNow(o).includes(a)
   : a.startsWith('subs:') ? a.slice(5).split('|').some(sb => F.hasSub(h, o, sb))   // T143 (read/prevent_damage.js tgtWords)
+  : a.startsWith('ctr:') ? ((o.counters || {})[a.slice(4)] || 0) > 0   // T326 (read/prevent_damage.js tgtWords: with a <kind> counter on it)
   : a.startsWith('pow>=') ? h.chars(o).power >= +a.slice(5) : a.startsWith('kw:') ? h.chars(o).keywords.has(a.slice(3))
   : a === 'attacking' ? !!o.attacking : a === 'blocking' ? !!o.blocking : a === 'in_combat' ? !!(o.attacking || o.blocking) : a === 'tapped' ? !!o.tapped : a === 'untapped' ? !o.tapped
   : a === 'legendary' ? !!o.def.isLegendary : a === 'multicolored' ? require('./table').colourNow(o).length > 1
@@ -8772,7 +8822,8 @@ function exileBy(g, e, ctx, rd) {
       T.stack.splice(T.stack.indexOf(item), 1);
       const h = item.g || g;
       h.move(item.obj, 'exile', { commanderExile: true }); ctx.last = [item.obj]; (ctx.exiled = ctx.exiled || []).push(item.obj);
-      g.note(`    exile ${h === g ? '' : h.name + "'s "}${item.obj.def.name} from the stack`);
+      if (rd.time > 0 && item.obj.zone === 'exile') { item.obj.counters = Object.assign({}, item.obj.counters); item.obj.counters.time = (item.obj.counters.time || 0) + rd.time; }   // (as Game#resolve's selfExileTime: counters on a card in exile)   // (T326 Rory Williams: "… with three time counters on it")
+      g.note(`    exile ${h === g ? '' : h.name + "'s "}${item.obj.def.name} from the stack${rd.time > 0 ? ' with ' + rd.time + ' time counters' : ''}`);
       return item.obj.zone === 'exile';
     }
     case 'spell': {
@@ -10500,7 +10551,7 @@ function gyReturn(g, e, ctx) {
   else if (rd.form === 'this_way') pool = (ctx.wentToGy || []).filter(o => o.zone === 'graveyard' && (!rd.yours || g.you.graveyard.includes(o)));
   else pool = [].concat(...seats.map(h => h.you.graveyard));
   if (rd.milled) { const ev = ctx.evt && ctx.evt.batch && ctx.evt.batch.events; pool = pool.filter(o => (ctx.milled || (ev ? ev.map(x => x.obj) : [])).includes(o)); }   // (P46: in a "whenever one or more cards are put into your graveyard from your library" trigger, the cards of that event)
-  const ff = Object.assign({}, f, { text: rd.form === 'this_way' || rd.form === 'aura' || rd.perSeat ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });
+  const ff = Object.assign({}, f, { text: rd.form === 'this_way' || rd.form === 'aura' || rd.perSeat || rd.greatest ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });
   const cands = pool.filter(o => o !== ctx.src && (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(o.home || holderOf(g, o) || g, ff, o, ctx.src, ctx.evt && ctx.evt.obj));
   let n = rd.n != null ? rd.n : (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
   // T96: "Return X target … cards" (Back in Town): the data's n_targets 1 is not the count, X is (0 returns none)
@@ -10518,6 +10569,11 @@ function gyReturn(g, e, ctx) {
       const ranked = g.pilot.chooseCards(g, cands.slice(), cands.length, where); const out = []; let left = tm == null ? Infinity : tm;
       for (const o of ranked) if (out.length < n && o.def.mv <= left) { out.push(o); left -= o.def.mv; }
       return out;
+    }
+    if (rd.greatest) {   // T326 (Desecrator Hag): only the greatest; among tied cards the controller chooses (the person is asked)
+      const v = o => rd.greatest === 'mv' ? o.def.mv || 0 : rd.greatest === 'power' ? o.def.basePower || 0 : o.def.baseToughness || 0;
+      const top = Math.max(-Infinity, ...cands.map(v)), tied = cands.filter(o => v(o) === top);
+      return tied.length > 1 ? g.pilot.chooseCards(g, tied.slice(), 1, where).filter(o => tied.includes(o)).slice(0, 1) : tied;
     }
     if (rd.differentMv || rd.differentNames) {
       const out = [], seen = new Set();
@@ -11269,6 +11325,7 @@ function oppIfOk(g, s, c, ctx) {
   }
   if (c.didntSac) { if (!ctx.sacrificedBy || !h) return null; return !(ctx.sacrificedBy.get(h) || []).length; }   // T185 (Fandaniel)
   if (c.poisonMin != null) return ((s === g ? g.you.poison : s.poison) || 0) >= c.poisonMin;
+  if (c.voted) { const V = (ctx.evt && ctx.evt.votes) || ctx.votes; if (!V || !h) return null; return RVOTE.votedWith(V, g, h, c.voted === 'same'); }   // T344 (Grudge Keeper)
   if (c.notControls) { if (!h) return null; const w = c.notControls; return !h.bf.some(o => !o.phasedOut && (F.hasSub(h, o, w) || o.def.types.has(w))); }
   return null;
 }
@@ -11621,6 +11678,8 @@ function dmgSources(g, e, rd, ctx) {
         if (!cs.length) return [];
         // the AI: its strongest (its own) / the biggest of theirs (an opponent's creature dealing damage to itself)
         if (g.pilot.chooseAnyTarget || g.isHuman) return g.pilot.chooseCreatures(g, cs, n, 'bite', ctx).slice(0, n);
+        // T326: it deals the damage to its own controller (Enchanter's Bane, rd.player aim_ctl): an opponent's, the costliest first
+        if (rd.to === 'player' && rd.player === 'aim_ctl' && rd.from === 'aim') { const th = cs.filter(o => (o.home || g) !== g).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)); return (th.length ? th : cs).slice(0, n); }
         return cs.slice(0, n);
       });
       if (ctx.announcing) { if (ctx.picked.has(key)) ctx.announced.add(key); return ctx.picked.get(key) || []; }
@@ -11670,6 +11729,7 @@ function dmgAmount(g, e, rd, ctx, src, pl) {
     if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[rd.stat]);
     return Math.max(0, o.lkiPT ? o.lkiPT[rd.stat] : rd.stat === 'power' ? o.def.basePower || 0 : o.def.baseToughness || 0);
   }
+  if (rd.amount === 'mv') return src && src.def ? Math.max(0, src.def.mv || 0) : null;   // T326 (Enchanter's Bane): the source permanent's mana value
   if (rd.amount === 'power' || (!e.n && src)) return src ? Math.max(0, (src.home || g).chars(src).power) : null;
   const c2 = Object.create(ctx);
   if (src && src !== ctx.src) c2.src = src;
@@ -11980,7 +12040,8 @@ function dealDamage(g, e, ctx) {
       break;
     }
     case 'you': to = [{ pick: { self: true } }]; break;
-    case 'player': if (rd.player === 'src_ctl' && rd.from === 'each_src') { to = [{ perSrc: true }]; break; } { const p = dmgPlayerRef(g, e, rd, ctx);
+    case 'player': if (rd.player === 'src_ctl' && rd.from === 'each_src') { to = [{ perSrc: true }]; break; }
+      if (rd.player === 'aim_ctl' && rd.from === 'aim') { to = srcs.filter(o => o.zone === 'battlefield').map(o => ({ pick: pickOf(g, o.home || g) })).filter(x => x.pick && !(x.pick.opp && x.pick.opp.dead)); break; }   /* T326: the controller of the target dealing it (Enchanter's Bane) */ { const p = dmgPlayerRef(g, e, rd, ctx);
       // rf1: the event's player has left the game (800.4a): "them" is no one, nothing is dealt (no gap: the words are read)
       if (!p && (rd.player === 'evt' || rd.player === 'defending') && ctx.evt && ctx.evt.opp && ctx.evt.opp.dead) { if (!ctx.announcing) g.note('    the player it names has left the game'); return false; }
       if (!p) return skip(g, ctx, 'damage: no player for "' + rd.player + '" here'); to = [{ pick: p }]; break; }
@@ -12005,6 +12066,14 @@ function dealDamage(g, e, ctx) {
     }
     ctx.volunteered = null; ctx.prevDid = false;          // "If no one does, …"
     return false;
+  }
+  // T326: "… unless that player sacrifices a creature of their choice / it" (read/damage.js unlessEither dmg): each player it would
+  // be dealt to may take that way out instead (Table#punishInstead: the person is asked); "it" is the source dealing the damage
+  if (rd.unlessEither && rd.unlessEither.dmg && T && !ctx.announcing) {
+    const n0 = dmgAmount(g, e, rd, ctx, srcs[0]);
+    const p = rd.unlessEither.sac.what === 'it' ? { sac: { n: 1, what: 'permanent', other: false, only: srcs[0] }, discard: 0, dmg: true } : rd.unlessEither;
+    to = to.filter(x => { const h = x.pick && (x.pick.self ? g : x.pick.opp && !x.pick.opp.dead && x.pick.opp.game); return !(h && n0 > 0 && T.punishInstead(g, h, n0, p, ctx)); });
+    if (!to.length) { ctx.prevDid = false; return false; }
   }
   if (!to.length) return false;
   // the amounts: once per source; per player when the amount counts "they" ("…equal to the number of creatures they control")
@@ -12076,28 +12145,28 @@ const RVOTE = require('./read/vote');
 function voteAt(g, ctx) {
   if (ctx.announcing || ctx.votes !== undefined) return;
   const text = String(ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def && ctx.src.def.text) || '');
-  if (!/\bvotes for\b/i.test(text)) return;
+  if (!/\bvotes for\b|\bchooses [a-z][a-z' -]* or\b/i.test(text)) return;   // (T344: a choice round, read/vote.js CHOICE)
   const V = RVOTE.of(text);
   if (!V) return;
   if (V.unread) { ctx.votes = null; skip(g, ctx, 'vote not read: ' + V.unread); return; }
-  const games = g.table ? g.table.games : [g], i = Math.max(0, games.indexOf(g));
+  const games = g.table ? g.table.games : [g], i = Math.max(0, games.indexOf(V.round && g.table && g.table.active && !g.table.active.eliminated ? g.table.active : g));   // (T344: choices start with the active player, 101.4; votes with the caster, 701.38a)
   const order = games.slice(i).concat(games.slice(0, i)).filter(h => h && !h.eliminated && !h.over && (V.voters === 'each_player' || h !== g));
   let cands = null;
   if (V.kind === 'object') {
     const all = [...new Set(games.filter(h => h && !h.eliminated).flatMap(h => h.bf))];
     cands = all.filter(o => (o.home || g) !== g && (!V.f.nonland || !o.def.isLand) && (V.f.types[0] !== 'creature' || (o.home || g).isCreature(o)));
   }
-  const V2 = { kind: V.kind, opts: V.opts, cands, caster: g, src: ctx.src, text };
+  const V2 = { kind: V.kind, opts: V.opts, cands, caster: g, src: ctx.src, text, round: !!V.round };
   const counts = {}, per = new Map(), byVoter = [];
   for (const o of V.opts || []) counts[o] = 0;
   for (const h of order) {
     let n = 1;
-    for (const o of h.bf) { const x = RVOTE.extraOf(o.def); if (x && (!x.may || !h.pilot.chooseVoteExtra || h.pilot.chooseVoteExtra(h, o, V2) !== false)) n += x.n; }
+    if (!V.round) for (const o of h.bf) { const x = RVOTE.extraOf(o.def); if (x && (!x.may || !h.pilot.chooseVoteExtra || h.pilot.chooseVoteExtra(h, o, V2) !== false)) n += x.n; }
     for (let k = 0; k < n; k++) {
       if (V.kind === 'choice') {
         let c = h.pilot.chooseVote ? h.pilot.chooseVote(h, ctx.src, V2) : V.opts[0];
         if (!V.opts.includes(c)) c = V.opts[0];
-        counts[c]++; byVoter.push({ voter: h, vote: c }); g.note(`    ${h.name} votes for ${c}`);
+        counts[c]++; byVoter.push({ voter: h, vote: c }); g.note(`    ${h.name} ${V.round ? 'chooses' : 'votes for'} ${c}`);
       } else {
         if (!cands.length) break;
         let c = h.pilot.chooseVote ? h.pilot.chooseVote(h, ctx.src, V2) : cands[0];
@@ -12108,6 +12177,9 @@ function voteAt(g, ctx) {
   }
   const best = Math.max(0, ...per.values());
   ctx.votes = { counts, top: best ? [...per].filter(([, v]) => v === best).map(([o]) => o) : [], byVoter };
+  // T344: "Whenever players finish voting" (701.38: Erestor of the Council, Model of Unity, Grudge Keeper; cards.js votes_finished):
+  // every seat hears it once the vote is done, with who voted for what (a choice round, "each opponent chooses", is no vote)
+  if (!V.round && byVoter.length && g.table) for (const h of g.table.games) if (h && !h.eliminated && !h.over) h.emit('votes_finished', { controller: 'you', votes: ctx.votes });
 }
 function run(g, list, ctx) {
   voteAt(g, ctx);

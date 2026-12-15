@@ -958,6 +958,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'oppsHurtTurn') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hurtKey === g.dmgKey() && (h.you.hurtN || 0) > 0).length;   // T304
   if (r.what === 'cmdCasts' && r.it) { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.isCommander) return null; return g.commander2 ? o.cmdCasts || 0 : g.you.commanderCasts || 0; }   // T319 (Study Hall)
   if (r.what === 'cmdCasts') { const p = !r.you && ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : g; if (!h) return null; return (r.xPlus ? (ctx && ctx.x != null ? ctx.x : 0) : 0) + (h.you.commanderCasts || 0); }   // T222
+  if (r.what === 'spentSelf') { const o = ctx && ctx.src; return o && o.def ? (o.wasCast ? o.manaSpent || 0 : 0) : undefined; }   // T326 (Kurbis)
   if (r.what === 'spentThat') { const o = ctx && ctx.evt && ctx.evt.obj; return o && o.def ? (o.manaSpent || 0) : undefined; }   // T212 (Manaform Hellkite; no cast event: the older reading, Mana Sculpt's countered spell)
   if (r.what === 'discMaxMv') { const L = ctx && ctx.discarded; return L ? L.reduce((k, o) => Math.max(k, (o.def && o.def.mv) || 0), 0) : 0; }   // T212 (Ill-Timed Explosion)
   if (r.what === 'count' && r.count === 'notAttacked') {   // T212 (Kratos): that player's creatures with no attack this turn
@@ -1378,6 +1379,10 @@ function quantity0(g, n, ctx, dflt) {
     // T133: "+1/+0 for each experience counter you have" (Minthara) filed as a count whose only words are the player's counters
     // (F.matches had no reading: a gap and 0): the player's own counters, as the "for each" wording above reads them
     { const pc = Object.keys(of).length === 1 && /^(experience|energy) counters? you have$/.exec(String(of.text || '').trim()); if (pc) return ((g.you.pcounters || {})[pc[1]]) || 0; }
+    // T344: "X, where X is the number of opponents who voted for a choice you didn't vote for" (Erestor of the Council): in the vote
+    // just finished (its votes_finished event, or this ability's own vote); no vote: not known
+    { const RV = require('./read/vote'), vw = Object.keys(of).length === 1 && /^opponents who voted for a choice you (?:didn'?t vote|voted) for$/i.test(String(of.text || '').trim()) && RV.votedWords(of.text);
+      if (vw) { const V = ctx && ((ctx.evt && ctx.evt.votes) || ctx.votes); if (!V) return null; return (g.livingOpps ? g.livingOpps() : []).filter(p => p.game && RV.votedWith(V, g, p.game, vw === 'same')).length; } }
     // "…for each card in target opponent's hand" (Jeska's Will): the hand of the player chosen as its target (effects
     // handCountKey); none chosen, or no longer a legal target, counts nothing.
     // T6: "the damage dealt to target opponent this turn" (Knollspine Dragon): that player's (Game#damageOpp hurtN), chosen as a target
@@ -1914,6 +1919,7 @@ function evalRd(g, rd, ctx, src) {
     case 'it_targets_you': { const o = itStack(g, ctx, src); if (!o) return false; const ts = stackTargets(o); return ts.some(x => x === g || (x && x.game === g) || (x && x.self && (o.g || g) === g) || (x && x.def && x.zone === 'battlefield' && (x.home || g) === g)); }
     // T344 (A Killer Among Us): the target has the creature type its source chose (a changeling: every type)
     case 'it_chosen_type': { const o = itOf(g, ctx, src), t = src && src.chosenType; if (!o || o === src || !t) return false; return hasSub(o.home || g, o, t) || !!(o.def.keywords && o.def.keywords.has('changeling')); }
+    case 'chose_each': return true;   // T344: effects.js branch loops it per player who chose (ctx.votes)
     case 'chosen_didnt_attack': { const p = ctx && ctx.chosenOpp; if (!p || !p.game) return undefined; return !g.attackedMeLast(p); }   // T16 (Faramir)
     case 'spent_from': {   // T16 (read/branch.js): the spell, the event's (a cast trigger) or this one
       const sp = (ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.spentKinds) ? ctx.evt.obj : ctx && ctx.src; if (!sp || !Array.isArray(sp.spentKinds)) return undefined;

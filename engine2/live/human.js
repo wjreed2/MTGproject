@@ -810,8 +810,9 @@ function makeHumanPilot(D) {
     // T15: "loses N life unless they discard a card" (Painful Quandary, Court of Ambition): the person whose life it is chooses
     /** T27: "loses N life unless they sacrifice a nonland permanent of their choice or discard a card" (Table#punishInstead). */
     choosePunish(g, ways, w, dflt) {
-      const say = k => k === 'life' ? `Lose ${w.life} life` : k === 'sacrifice' ? `Sacrifice ${w.other ? 'another' : 'a'} ${w.sac}` : `Discard ${w.discard === 1 ? 'a card' : w.discard + ' cards'}`;
-      const i = D.pickOne({ card: w.src, what: 'punish', text: `${w.src ? w.src.def.name + ': ' : ''}lose ${w.life} life, or a way out?`, options: ways.map(say), dflt: Math.max(0, ways.indexOf(dflt)) });
+      const hit = w.dmg ? `be dealt ${w.life} damage` : `lose ${w.life} life`;   // (T326: a damage punisher, read/damage.js unlessEither dmg)
+      const say = k => k === 'life' ? hit[0].toUpperCase() + hit.slice(1) : k === 'sacrifice' ? `Sacrifice ${w.it ? w.sac : (w.other ? 'another ' : 'a ') + w.sac}` : `Discard ${w.discard === 1 ? 'a card' : w.discard + ' cards'}`;
+      const i = D.pickOne({ card: w.src, what: 'punish', text: `${w.src ? w.src.def.name + ': ' : ''}${hit}, or a way out?`, options: ways.map(say), dflt: Math.max(0, ways.indexOf(dflt)) });
       return ways[i] || dflt;
     },
     chooseUnlessAct(g, act, info) { const sp = info && info.spell ? info.spell.def.name : 'your spell'; return D.yesno({ what: 'unless_act', card: info && info.src, text: `${info && info.src ? info.src.def.name + ': ' : ''}${act.act === 'discard' ? 'discard ' + (act.n === 1 ? 'a card' : act.n + ' cards') : act.act === 'discard_hand' ? 'discard your hand' : 'exile all cards from your graveyard'} so ${sp} is not countered?`, dflt: true, yesWord: act.act === 'discard' || act.act === 'discard_hand' ? 'Discard' : 'Exile', noWord: 'Let it be countered' }); },
@@ -1009,9 +1010,9 @@ function makeHumanPilot(D) {
       const upTo = !!(opts && opts.optional);
       return D.choose({ what: 'targets', purpose: 'exile', text: `${src ? src.def.name + ': w' : 'W'}hich card${n === 1 ? '' : 's'} in a graveyard to exile${upTo ? ' (up to ' + n + ')' : ''}?`, cands, min: upTo ? 0 : n, max: n, dflt, source: src });
     },
-    chooseFlashbackGrant(g, cands, src) {
-      const dflt = ai.chooseFlashbackGrant(g, cands, src);
-      return D.choose({ what: 'targets', purpose: 'flashback', text: `${src ? src.def.name + ': w' : 'W'}hich card in your graveyard gains flashback until end of turn?`, cands, min: 1, max: 1, dflt: [dflt], source: src })[0] || dflt;
+    chooseFlashbackGrant(g, cands, src, kw) {
+      const dflt = ai.chooseFlashbackGrant(g, cands, src), k = kw || 'flashback';
+      return D.choose({ what: 'targets', purpose: k, text: `${src ? src.def.name + ': w' : 'W'}hich card in your graveyard gains ${k} until end of turn?`, cands, min: 1, max: 1, dflt: [dflt], source: src })[0] || dflt;
     },
     /** Redirect Lightning, Deflecting Swat: which spell, and its new target. */
     /** As Redirect Lightning / Deflecting Swat is cast: which spell or ability it targets (the new target is asked as it resolves). */
@@ -1208,7 +1209,7 @@ function makeHumanPilot(D) {
       const dflt = ai.chooseVote(g, src, v), name = src ? src.def.name + ': ' : '';
       if (v.kind === 'object') return D.choose({ what: 'vote', card: src, text: `${name}vote for a permanent`, cands: v.cands, min: 1, max: 1, dflt: [dflt].filter(Boolean) })[0] || dflt;
       const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-      const i = D.pickOne({ card: src, text: `${name}vote for ${v.opts.join(' or ')}`, options: v.opts.map(cap), dflt: v.opts.indexOf(dflt) });
+      const i = D.pickOne({ card: src, text: `${name}${v.round ? 'choose' : 'vote for'} ${v.opts.join(' or ')}`, options: v.opts.map(cap), dflt: v.opts.indexOf(dflt) });
       return v.opts[i] || dflt;
     },
     chooseVoteExtra(g, obj) {   // T69: "While voting, you may vote an additional time" (701.38d)

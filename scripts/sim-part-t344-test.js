@@ -146,5 +146,117 @@ row('A Killer Among Us: a token that is not attacking can\'t be the target', () 
   check('Killer: no attacking token: not activatable, or nothing happens', r === null || !((mf.counters || {})['+1/+1'] > 0), [r, mf.counters]);
 });
 
+// ── Using other players' cards ─────────────────────────────────────────────────────────────────────────────────────────
+console.log('Xantcha, Sleeper Agent: "enters under the control of an opponent of your choice" (read/replacement.js enter_under_opp, Game#move); must attack, not its owner; any player may activate (read/any_activate.js)');
+row('Xantcha (person casts): asked which opponent; enters under op2\'s control as your card (WHO: op2 controls, op does not)', () => {
+  const H = mk({ me: ['Xantcha, Sleeper Agent'], op: [], op2: [] }, { cards });
+  H.ans.targets = 'player:' + H.G('op2').seat;
+  H.cast('me:Xantcha, Sleeper Agent');
+  check('Xantcha: the person was asked for an opponent (op or op2, never themselves)', H.asked.some(q => /Xantcha, Sleeper Agent enters under the control of: choose an opponent \[?\{?op \| op2/.test(q)), H.asked);
+  const X = H.ref('op2:Xantcha, Sleeper Agent').o;
+  check('Xantcha: on op2\'s battlefield, not yours nor op\'s', !!X && !H.bf('me').length && !H.bf('op').length, [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('Xantcha: still your card (its owner)', !!X && X.stolen && X.stolen.from === H.G('me'), X && X.stolen && X.stolen.from && X.stolen.from.name);
+  check('Xantcha: no gaps', H.skips().length === 0, H.skips());
+  // must attack each combat, never its owner: op2's turn, it attacks op
+  X.sick = false; const me0 = H.G('me').you.life, op0 = H.G('op').you.life;
+  H.turn('op2', {});
+  check('Xantcha: attacked on op2\'s turn, the player who is not its owner (op lost 5)', H.G('op').you.life === op0 - 5 && H.G('me').you.life === me0, H.life());
+  // any player may activate: you (its owner) pay {3}: op2 (its controller) loses 2, you draw
+  const g = H.G('me'), rec = X.def.activated[0]; H.t.active = g; g.phase = 'main1'; g.you.pool.push('C', 'C', 'C');
+  const hand0 = g.you.hand.length, op20 = H.G('op2').you.life, me1 = g.you.life;
+  const info = g.activatable(X, rec);
+  check('Xantcha: activatable by you', !!info);
+  if (info) { g.activate(X, rec, info); H.settle(); }
+  check('Xantcha: its controller op2 lost 2; you drew 1 and lost nothing', H.G('op2').you.life === op20 - 2 && g.you.hand.length === hand0 + 1 && g.you.life === me1, [H.life(), hand0, g.you.hand.length]);
+});
+row('Xantcha (AI seat op casts): it enters under one of op\'s opponents; dies: goes to op\'s graveyard (its owner)', () => {
+  const H = mk({ me: [], op: ['Xantcha, Sleeper Agent'], op2: [] }, { cards, ai: true });
+  H.cast('op:Xantcha, Sleeper Agent');
+  const where = ['me', 'op', 'op2'].find(s => H.bf(s).includes('Xantcha, Sleeper Agent'));
+  check('Xantcha (AI): under an opponent of op', where === 'me' || where === 'op2', where);
+  const X = H.ref(where + ':Xantcha, Sleeper Agent').o; H.G(where).move(X, 'graveyard'); H.settle();
+  check('Xantcha (AI): dies into its owner\'s (op\'s) graveyard', H.z('op', 'graveyard').includes('Xantcha, Sleeper Agent'), [H.z('op', 'graveyard'), H.z(where, 'graveyard')]);
+  check('Xantcha (AI): no gaps', H.skips().length === 0, H.skips());
+});
+
+// ── Seize the Spotlight: a choice round, then once per player who chose ───────────────────────────────────────────────
+console.log('Seize the Spotlight: "Each opponent chooses fame or fortune" (read/vote.js choice round, effects.js voteAt); "For each player who chose fame/fortune" (read/branch.js chose_each, OPS.branch)');
+row('Seize the Spotlight (person casts; op fame, op2 fortune): you take op\'s chosen creature untapped with haste; you draw 1 and make 1 Treasure (WHO: op loses a creature, op2 gives nothing)', () => {
+  const H = mk({ me: ['Seize the Spotlight', 'Grizzly Bears'], op: ['Hill Giant', 'Memnite'], op2: ['Raging Goblin'] }, { cards });
+  H.G('op').pilot.chooseVote = () => 'fame'; H.G('op2').pilot.chooseVote = () => 'fortune';
+  const hg = H.put('op:Hill Giant'); H.put('op:Memnite'); H.put('op2:Raging Goblin'); hg.tapped = true;
+  H.ans.targets = 'Hill Giant';
+  const g = H.G('me'), hand0 = g.you.hand.length;
+  H.cast('me:Seize the Spotlight', { keepTurn: true });
+  check('Seize: the caster is not asked to choose (each opponent chooses)', !H.asked.some(q => /choose fame or fortune/.test(q)), H.asked);
+  check('Seize: op chose fame, op2 fortune, in turn order', said(H, /op chooses fame/) && said(H, /op2 chooses fortune/), H.log(/chooses/));
+  check('Seize: you control op\'s Hill Giant; op keeps Memnite; op2 keeps Raging Goblin', H.bf('me').includes('Hill Giant') && H.bf('op').join() === 'Memnite' && H.bf('op2').join() === 'Raging Goblin', [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  const mine = H.ref('me:Hill Giant').o;
+  check('Seize: Hill Giant untapped with haste', mine && !mine.tapped && H.kws('me:Hill Giant').includes('haste'), [mine && mine.tapped, H.kws('me:Hill Giant')]);
+  check('Seize: one fortune: you drew 1 and made 1 Treasure', g.you.hand.length === hand0 + 1 && H.bf('me').filter(n => n === 'Treasure').length === 1, [hand0, g.you.hand.length, H.bf('me')]);
+  check('Seize: no gaps', H.skips().length === 0, H.skips());
+});
+row('Seize the Spotlight (AI op casts; person chooses fame, op2 fortune): op takes your creature until end of turn; it comes back', () => {
+  const H = mk({ me: ['Hill Giant'], op: ['Seize the Spotlight', 'Grizzly Bears'], op2: ['Memnite'] }, { cards });
+  H.put('me:Hill Giant'); H.put('op2:Memnite'); H.ans.word = 'Fame';
+  H.G('op2').pilot.chooseVote = () => 'fortune';
+  const o = H.G('op'), hand0 = o.you.hand.length;
+  H.cast('op:Seize the Spotlight');
+  check('Seize (AI): the person is asked fame or fortune', H.asked.some(q => /Seize the Spotlight: choose fame or fortune \{Fame \| Fortune\}/.test(q)), H.asked);
+  check('Seize (AI): op2 chose before you (turn order from op)', H.log(/chooses/).findIndex(l => /op2 chooses/.test(l)) < H.log(/chooses/).findIndex(l => /me chooses fame/.test(l)), H.log(/chooses/));
+  check('Seize (AI): op controls your Hill Giant with haste; op2 keeps Memnite', H.bf('op').includes('Hill Giant') && !H.bf('me').length && H.bf('op2').join() === 'Memnite' && H.kws('op:Hill Giant').includes('haste'), [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('Seize (AI): op drew 1, made 1 Treasure (op2\'s fortune); you got nothing', o.you.hand.length === hand0 + 1, [hand0, o.you.hand.length]);
+  check('Seize (AI): one Treasure for op, none for you or op2', H.bf('op').filter(n => n === 'Treasure').length === 1 && !H.bf('me').includes('Treasure') && !H.bf('op2').includes('Treasure'), [H.bf('op'), H.bf('me'), H.bf('op2')]);
+  check('Seize (AI): no gaps', H.skips().length === 0, H.skips());
+  H.turn('op', {});
+  check('Seize (AI): after op\'s turn ends, Hill Giant is yours again', H.bf('me').includes('Hill Giant') && !H.bf('op').includes('Hill Giant'), [H.bf('me'), H.bf('op')]);
+});
+row('Seize the Spotlight: the chooser of fame controls no creature: nothing taken, no gap', () => {
+  const H = mk({ me: ['Seize the Spotlight', 'Grizzly Bears'], op: ['Hill Giant'], op2: ['Memnite'] }, { cards });
+  H.G('op').pilot.chooseVote = () => 'fame'; H.G('op2').pilot.chooseVote = () => 'fame'; H.put('op2:Memnite');
+  H.cast('me:Seize the Spotlight', { keepTurn: true });
+  check('Seize (none): only op2\'s Memnite taken', H.bf('me').join() === 'Memnite' && !H.bf('op2').length, [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('Seize (none): no gaps', H.skips().length === 0, H.skips());
+});
+
+// ── "Whenever players finish voting" ─────────────────────────────────────────────────────────────────────────────────────
+console.log('Erestor of the Council, Grudge Keeper: "Whenever players finish voting" (cards.js votes_finished, effects.js voteAt); "each opponent who voted for a choice you (didn\'t) vote(d) for" (read/vote.js votedWith: read/create_token.js, read/lose_life.js oppIf, filter.js quantity)');
+const voteTable = (seats, votes) => {
+  const H = mk(seats, { cards });
+  for (const [s, v] of Object.entries(votes)) if (s !== 'me') H.G(s).pilot.chooseVote = () => v;
+  if (votes.me) H.ans.word = votes.me[0].toUpperCase() + votes.me.slice(1);
+  return H;
+};
+row('Erestor (yours) + Grudge Keeper (op\'s); you cast Tyrant\'s Choice: you death, op death, op2 torture (WHO: op gets the Treasure, op2 loses 2, you scry 1 and draw)', () => {
+  const H = voteTable({ me: ["Tyrant's Choice", 'Erestor of the Council', 'Grizzly Bears', 'Forest', 'Forest', 'Forest'], op: ['Grudge Keeper', 'Hill Giant'], op2: ['Memnite'] }, { me: 'death', op: 'death', op2: 'torture' });
+  H.put('me:Erestor of the Council'); H.put('op:Grudge Keeper'); H.put('op2:Memnite');
+  const g = H.G('me'), hand0 = g.you.hand.length;
+  H.cast("me:Tyrant's Choice", { keepTurn: true });
+  check('Erestor: the person voted (asked death or torture)', H.asked.some(q => /Tyrant's Choice: vote for death or torture \{Death \| Torture\}/.test(q)) && said(H, /me votes for death/), H.asked);
+  check('Erestor and Grudge Keeper both triggered on the vote ending (Grudge Keeper was then sacrificed: it still resolves)', said(H, /Erestor of the Council triggers \(votes_finished\)/) && said(H, /Grudge Keeper triggers \(votes_finished\)/), H.log(/triggers/));
+  check('Erestor: op (voted death with you) made a Treasure; you and op2 made none', H.bf('op').includes('Treasure') && !H.bf('me').includes('Treasure') && !H.bf('op2').includes('Treasure'), [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('Erestor: scry 1 (op2 voted torture, which you did not)', said(H, /scry 1\b/) && !said(H, /scry 2\b/), H.log(/scry/));
+  check('Erestor: you drew a card', g.you.hand.length === hand0 + 1, [hand0, g.you.hand.length]);
+  check('Grudge Keeper: op2 (voted torture; op voted death) lost 2; you (death, as op) lost none', H.G('op2').you.life === 38 && g.you.life === 40 && H.G('op').you.life === 40, H.life());
+  check('Erestor: no gaps', H.skips().length === 0, H.skips());
+});
+row('Erestor under op2; AI op casts Tyrant\'s Choice: op torture, you torture, op2 death (WHO: op and you voted against op2: op2 scries 2, no Treasure)', () => {
+  const H = voteTable({ me: ['Grizzly Bears'], op: ["Tyrant's Choice", 'Hill Giant'], op2: ['Erestor of the Council', 'Forest', 'Forest', 'Forest'] }, { me: 'torture', op: 'torture', op2: 'death' });
+  H.put('op2:Erestor of the Council');
+  const h = H.G('op2'), hand0 = h.you.hand.length;
+  H.cast("op:Tyrant's Choice");
+  check('Erestor (op2): triggered', said(H, /Erestor of the Council triggers \(votes_finished\)/), H.log(/triggers/));
+  check('Erestor (op2): no Treasure anywhere (no opponent voted death)', !['me', 'op', 'op2'].some(s => H.bf(s).includes('Treasure')), [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('Erestor (op2): op2 scried 2 and drew 1', said(H, /scry 2\b/) && h.you.hand.length === hand0 + 1, [H.log(/scry/), hand0, h.you.hand.length]);
+  check('Erestor (op2): no gaps', H.skips().length === 0, H.skips());
+});
+row('Erestor: a choice round ("each opponent chooses", Seize the Spotlight) is not a vote: no trigger', () => {
+  const H = voteTable({ me: ['Seize the Spotlight', 'Erestor of the Council'], op: ['Hill Giant'], op2: ['Memnite'] }, { op: 'fortune', op2: 'fortune' });
+  H.put('me:Erestor of the Council');
+  H.cast('me:Seize the Spotlight', { keepTurn: true });
+  check('Seize: two fortunes made two Treasures', H.bf('me').filter(n => n === 'Treasure').length === 2, H.bf('me'));
+  check('Erestor: did not trigger', !said(H, /Erestor of the Council triggers/), H.log(/triggers/));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

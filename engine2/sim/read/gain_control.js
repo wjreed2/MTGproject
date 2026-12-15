@@ -67,6 +67,9 @@ function readWords0(s0, at, def) {
   const may = /^you may /.test(s); s = s.replace(/^you may /, '');
   // P25b: "for each opponent, gain control of up to one target creature that player controls": a target per opponent
   const perOpp = /^for each opponent, (?=gain control of (?:up to one )?target [a-z ,-]+ that player controls\b)/.test(s); s = s.replace(/^for each opponent, (?=gain control)/, '');
+  // T344: "For each player who chose fame, gain control of a creature that player controls until end of turn" (Seize the
+  // Spotlight): inside a choice round's branch (read/vote.js chose_each) "that player" is the player the loop is at (g.thatOpp)
+  const chose = /^for each (?:player|opponent) who chose [a-z' -]+, (?=gain control of an? (?:creature|permanent) that player controls\b)/.test(s); s = s.replace(/^for each (?:player|opponent) who chose [a-z' -]+, (?=gain control of an? )/, '');
   // (a spell's whole text: the data may file its sentences as separate abilities)
   const spell = def && def.types && (def.types.has('instant') || def.types.has('sorcery'));
   const ab = ' ' + lc(at) + ' ' + (spell ? lc(def.text) : '') + ' ';
@@ -76,6 +79,8 @@ function readWords0(s0, at, def) {
   // target opponent during that player's next turn" (Emrakul, the Promised End), "you control target opponent during their
   // next turn" (The Dominion Bracelet's granted ability): that player's next turn is made by your decisions (Table#controlNextTurn)
   if ((m = /^(?:you )?(?:gain )?control (?:of )?(target player|target opponent) during (?:that player's|their) next turn$/.exec(s))) return { form: 'turn', who: m[1] === 'target player' ? 'target_player' : 'target_opponent', dur: 'turn' };
+  // T344: the one creature of that player's the controller chooses as it resolves (no target)
+  if (chose && (m = /^gain control of an? (creature|permanent) that player controls( until end of turn)?$/.exec(s))) return { form: 'pick_that', noun: m[1], dur: m[2] ? 'eot' : 'perm', untap, haste };
   // "Choose a creature at random. You gain control of that creature until end of turn." (The Nipton Lottery): no target
   if ((m = /^choose a (creature|permanent) at random\. you gain control of that (?:creature|permanent)( until end of turn)?$/.exec(s))) return { form: 'random', noun: m[1], dur: m[2] ? 'eot' : 'perm', untap, haste };
   // T26: "then put a creature card from among them onto the battlefield under your control" (Lord of the Void), "then you may

@@ -340,6 +340,9 @@ function one(rec, def) {
   if ((m = /^if a (nontoken )?creature would enter(?: the battlefield)? and it wasn'?t cast, exile it instead$/.exec(t)) && def && def.isPermanent !== false) return { form: 'enter_exile', enterExile: { nontoken: !!m[1] }, cls: { kind: 'read_elsewhere' } };
   // "Gates you control enter untapped" (Gond Gate): lands of that subtype (Game#rules landsUntappedSubs)
   if ((m = /^([a-z]+?)s you control enter untapped$/.exec(t)) && m[1] !== 'land' && SUBS_OK(m[1])) return { form: 'lands_untapped', cls: { kind: 'lands_untapped', subs: [m[1]] } };
+  // T344: "Xantcha enters under the control of an opponent of your choice." (614.12-like: how it enters): Game#move puts it onto
+  // the battlefield of the opponent its controller-to-be chooses (rdReps.enterUnderOpp), as its owner's card (Game#borrow)
+  if (/^(?:~|this (?:creature|permanent|artifact|enchantment)|[a-z][a-z0-9,' -]*?) enters(?: the battlefield)? under the control of an opponent of your choice$/.test(t) && (!def || def.isPermanent !== false)) return { form: 'enter_under_opp', cls: { kind: 'read_elsewhere' } };
   // T215: "If you would lose the game, instead exile ~ and your life total becomes 1" (The Golden Throne): Table#eliminate (rdReps.loseInstead)
   if (/^(?:[a-z' -]+ — )?if you would lose the game, instead exile ~ and your life total becomes 1$/.test(t) && def && def.isPermanent !== false) return { form: 'lose_instead', cls: { kind: 'read_elsewhere' } };
   // T215: "If you would scry a number of cards, scry that many cards plus one instead" (Kenessos): effects.js scryLike (rdReps.scryPlus)
@@ -395,6 +398,10 @@ function parse(def) {
       for (const e of rec.a.effects || []) if (e && e.op === 'exile') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
     }
     else if (rd.form === 'opening_hand') out.openingHand = rd.openingHand;
+    else if (rd.form === 'enter_under_opp') {   // T344 (Game#move): the data's gain_control under it is this replacement's
+      out.enterUnderOpp = true;
+      for (const e of rec.a.effects || []) if (e && e.op === 'gain_control') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
+    }
     else if (rd.form === 'rad_gain') out.radGain = true;   // T221 (Game#radStep)
     else if (rd.form === 'lose_instead') { out.loseInstead = { exileSelf: true, life: 1 }; for (const e of rec.a.effects || []) if (e && (e.op === 'exile' || e.op === 'cant_lose')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }
     else if (rd.form === 'scry_plus') { out.scryPlus = (out.scryPlus || 0) + rd.scryPlus; for (const e of rec.a.effects || []) if (e && e.op === 'scry') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }
@@ -425,7 +432,7 @@ function parse(def) {
       try { Object.defineProperty(e, 'rdBy', { value: 'replacement', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
     }
   }
-  def.rdReps = out.loseInstead || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
+  def.rdReps = out.enterUnderOpp || out.loseInstead || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
   return def;
 }
 /** The unread replacement abilities of a card (the lock: words:replacement). */
