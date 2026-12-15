@@ -700,7 +700,7 @@ function copyStackSpell(g, item, n, why, opts) {
     // "Whenever you copy an instant spell, …" (Kalamax; read/copy_spell.js rdCopyWatch): a trigger for each copy
     for (const o of g.bf.slice()) for (const rec of o.def.triggers || []) {
       const w = rec.a && rec.a.trigger && rec.a.trigger.rdCopyWatch;
-      if (!w || o.neutered || o.phasedOut || (w.instant && !d.types.has('instant')) || (!w.instant && d.isPermanent)) continue;
+      if (!w || o.neutered || o.phasedOut || (w.instant && !d.types.has('instant')) || (!w.instant && !w.spell && d.isPermanent)) continue;   // ("a spell": a permanent spell's copy too, 707.10)
       g.queue.push({ src: o, rec, evt: { obj: shadow, copy: true, copyWatch: true, controller: 'you' } });
     }
   }
@@ -4369,6 +4369,15 @@ const OPS = {
       for (const o of cs) g.plot(o, ctx.src && ctx.src.def.name);
       return cs.length > 0;
     }
+    if (rd.form === 'js_target') {   // T326: "target … card in your graveyard gains jump-start until end of turn" (Filigree Racer)
+      const f = Object.assign({}, (e.target && e.target.object) || {}, { zone: null, controller: null, all: false });
+      const cands = g.you.graveyard.filter(o => o !== ctx.src && !g.gyKw(o, 'jump-start') && F.matches(g, f, o, ctx.src));
+      const [o] = chosen(g, e, ctx, () => { if (!cands.length) return []; const x = g.pilot.chooseFlashbackGrant ? g.pilot.chooseFlashbackGrant(g, cands, ctx.src, 'jump-start') : cands[0]; return x && cands.includes(x) ? [x] : []; });
+      if (ctx.announcing || !o || o.zone !== 'graveyard') return false;
+      o.gyKwGrant = { kw: 'jump-start', key: g.table ? g.table.turnId() : g.turnKey };
+      g.note(`    ${o.def.name} gains jump-start until end of turn`);
+      return true;
+    }
     if (rd.form === 'fb_turn') {
       if (ctx.announcing) return false;
       // the cards there as it resolves (611.2c), each castable this turn as Snapcaster's target is (obj.fbGrant)
@@ -5150,6 +5159,16 @@ const OPS = {
     return true;
   },
   add_mana(g, e, ctx) {
+    // T342: "Double the amount of each type of unspent mana you have" (Doubling Cube; read/add_mana.js 'double_pool'): one more of
+    // each unit in the pool, of its type and with no restriction (701.10f; 106.6: a restriction is not part of the type)
+    if (e.rd && e.rd.colours === 'double_pool') {
+      if (ctx && ctx.announcing) return false;
+      const more = g.you.pool.map(x => String(x).split(require('./mana').NO_GENERIC).join('')).filter(Boolean);
+      for (const u of more) g.you.pool.push(u);
+      g.note(`    doubles the unspent mana: adds ${more.map(u => '{' + u + '}').join('') || 'nothing'}`);
+      g.dirty();
+      return more.length > 0;
+    }
     // T318: "At the beginning of each player's … , that player adds {C} for each artifact they control" (Blinkmoth Urn, 106.4 /
     // 109.5): the player the trigger is about (its event's opponent, else the controller) adds it and counts their own
     let thatPl = null;
@@ -5540,6 +5559,14 @@ const OPS = {
     switch (rd.form) {
       case 'in_shape': return ctx.announcing ? false : !!(ctx.shapeDid && ctx.shapeDid.size);   // T190: part of a change_type shape (layers.js)
       case 'by': return false;                                        // a copy's own words (Choreographed Sparks: copyStackSpell)
+      case 'no_sac': {   // T326 (Stilt-Man): "It gains 'This permanent can't be sacrificed' until the end of your next turn"
+        if (ctx.announcing) return false;
+        const list = ((ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || {}).effects || [], i = list.findIndex(x => x === e || (x && x.op === e.op && x.text === e.text));
+        const prev = i > 0 ? list[i - 1] : null, objs = [...new Set((prev && prev.op === 'gain_control' && ctx.last && ctx.last.length ? ctx.last : null) || (prev && ctx.picked && ctx.picked.get(prev)) || ctx.last || [])].filter(o => o && o.def && o.zone === 'battlefield');   // (a permanent the effect before it took: the one now under our control)
+        const T = g.table, start = T ? T.turnId() : null; let seen = false;
+        for (const o of objs) { o.sacSafe = () => { if (!T) return true; if (T.active === g && T.turnId() !== start) seen = true; return !(seen && T.active !== g); }; o.sacSafeEntry = o.bfEntries || 0; g.note(`    ${o.def.name} can't be sacrificed until the end of ${g.name}'s next turn`); }
+        return objs.length > 0;
+      }
       case 'spell_gains': return spellGains(g, ctx, rd.kw, rd.n);     // T24: Ojer Pakpatiq's "it gains rebound"
       case 'card_suspend': {                                          // T171: Delay's "it gains suspend" (read/grant_ability.js)
         if (ctx.announcing) return false;
@@ -8255,6 +8282,7 @@ function pvRead(e, ctx) {
 }
 const pvAdj = (h, o, adj) => (adj || []).every(a => (a.length === 1 ? require('./table').colourNow(o).includes(a)
   : a.startsWith('subs:') ? a.slice(5).split('|').some(sb => F.hasSub(h, o, sb))   // T143 (read/prevent_damage.js tgtWords)
+  : a.startsWith('ctr:') ? ((o.counters || {})[a.slice(4)] || 0) > 0   // T326 (read/prevent_damage.js tgtWords: with a <kind> counter on it)
   : a.startsWith('pow>=') ? h.chars(o).power >= +a.slice(5) : a.startsWith('kw:') ? h.chars(o).keywords.has(a.slice(3))
   : a === 'attacking' ? !!o.attacking : a === 'blocking' ? !!o.blocking : a === 'in_combat' ? !!(o.attacking || o.blocking) : a === 'tapped' ? !!o.tapped : a === 'untapped' ? !o.tapped
   : a === 'legendary' ? !!o.def.isLegendary : a === 'multicolored' ? require('./table').colourNow(o).length > 1
@@ -8794,7 +8822,8 @@ function exileBy(g, e, ctx, rd) {
       T.stack.splice(T.stack.indexOf(item), 1);
       const h = item.g || g;
       h.move(item.obj, 'exile', { commanderExile: true }); ctx.last = [item.obj]; (ctx.exiled = ctx.exiled || []).push(item.obj);
-      g.note(`    exile ${h === g ? '' : h.name + "'s "}${item.obj.def.name} from the stack`);
+      if (rd.time > 0 && item.obj.zone === 'exile') { item.obj.counters = Object.assign({}, item.obj.counters); item.obj.counters.time = (item.obj.counters.time || 0) + rd.time; }   // (as Game#resolve's selfExileTime: counters on a card in exile)   // (T326 Rory Williams: "… with three time counters on it")
+      g.note(`    exile ${h === g ? '' : h.name + "'s "}${item.obj.def.name} from the stack${rd.time > 0 ? ' with ' + rd.time + ' time counters' : ''}`);
       return item.obj.zone === 'exile';
     }
     case 'spell': {
@@ -10522,7 +10551,7 @@ function gyReturn(g, e, ctx) {
   else if (rd.form === 'this_way') pool = (ctx.wentToGy || []).filter(o => o.zone === 'graveyard' && (!rd.yours || g.you.graveyard.includes(o)));
   else pool = [].concat(...seats.map(h => h.you.graveyard));
   if (rd.milled) { const ev = ctx.evt && ctx.evt.batch && ctx.evt.batch.events; pool = pool.filter(o => (ctx.milled || (ev ? ev.map(x => x.obj) : [])).includes(o)); }   // (P46: in a "whenever one or more cards are put into your graveyard from your library" trigger, the cards of that event)
-  const ff = Object.assign({}, f, { text: rd.form === 'this_way' || rd.form === 'aura' || rd.perSeat ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });
+  const ff = Object.assign({}, f, { text: rd.form === 'this_way' || rd.form === 'aura' || rd.perSeat || rd.greatest ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });
   const cands = pool.filter(o => o !== ctx.src && (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(o.home || holderOf(g, o) || g, ff, o, ctx.src, ctx.evt && ctx.evt.obj));
   let n = rd.n != null ? rd.n : (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
   // T96: "Return X target … cards" (Back in Town): the data's n_targets 1 is not the count, X is (0 returns none)
@@ -10540,6 +10569,11 @@ function gyReturn(g, e, ctx) {
       const ranked = g.pilot.chooseCards(g, cands.slice(), cands.length, where); const out = []; let left = tm == null ? Infinity : tm;
       for (const o of ranked) if (out.length < n && o.def.mv <= left) { out.push(o); left -= o.def.mv; }
       return out;
+    }
+    if (rd.greatest) {   // T326 (Desecrator Hag): only the greatest; among tied cards the controller chooses (the person is asked)
+      const v = o => rd.greatest === 'mv' ? o.def.mv || 0 : rd.greatest === 'power' ? o.def.basePower || 0 : o.def.baseToughness || 0;
+      const top = Math.max(-Infinity, ...cands.map(v)), tied = cands.filter(o => v(o) === top);
+      return tied.length > 1 ? g.pilot.chooseCards(g, tied.slice(), 1, where).filter(o => tied.includes(o)).slice(0, 1) : tied;
     }
     if (rd.differentMv || rd.differentNames) {
       const out = [], seen = new Set();
@@ -11644,6 +11678,8 @@ function dmgSources(g, e, rd, ctx) {
         if (!cs.length) return [];
         // the AI: its strongest (its own) / the biggest of theirs (an opponent's creature dealing damage to itself)
         if (g.pilot.chooseAnyTarget || g.isHuman) return g.pilot.chooseCreatures(g, cs, n, 'bite', ctx).slice(0, n);
+        // T326: it deals the damage to its own controller (Enchanter's Bane, rd.player aim_ctl): an opponent's, the costliest first
+        if (rd.to === 'player' && rd.player === 'aim_ctl' && rd.from === 'aim') { const th = cs.filter(o => (o.home || g) !== g).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)); return (th.length ? th : cs).slice(0, n); }
         return cs.slice(0, n);
       });
       if (ctx.announcing) { if (ctx.picked.has(key)) ctx.announced.add(key); return ctx.picked.get(key) || []; }
@@ -11693,6 +11729,7 @@ function dmgAmount(g, e, rd, ctx, src, pl) {
     if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[rd.stat]);
     return Math.max(0, o.lkiPT ? o.lkiPT[rd.stat] : rd.stat === 'power' ? o.def.basePower || 0 : o.def.baseToughness || 0);
   }
+  if (rd.amount === 'mv') return src && src.def ? Math.max(0, src.def.mv || 0) : null;   // T326 (Enchanter's Bane): the source permanent's mana value
   if (rd.amount === 'power' || (!e.n && src)) return src ? Math.max(0, (src.home || g).chars(src).power) : null;
   const c2 = Object.create(ctx);
   if (src && src !== ctx.src) c2.src = src;
@@ -12003,7 +12040,8 @@ function dealDamage(g, e, ctx) {
       break;
     }
     case 'you': to = [{ pick: { self: true } }]; break;
-    case 'player': if (rd.player === 'src_ctl' && rd.from === 'each_src') { to = [{ perSrc: true }]; break; } { const p = dmgPlayerRef(g, e, rd, ctx);
+    case 'player': if (rd.player === 'src_ctl' && rd.from === 'each_src') { to = [{ perSrc: true }]; break; }
+      if (rd.player === 'aim_ctl' && rd.from === 'aim') { to = srcs.filter(o => o.zone === 'battlefield').map(o => ({ pick: pickOf(g, o.home || g) })).filter(x => x.pick && !(x.pick.opp && x.pick.opp.dead)); break; }   /* T326: the controller of the target dealing it (Enchanter's Bane) */ { const p = dmgPlayerRef(g, e, rd, ctx);
       // rf1: the event's player has left the game (800.4a): "them" is no one, nothing is dealt (no gap: the words are read)
       if (!p && (rd.player === 'evt' || rd.player === 'defending') && ctx.evt && ctx.evt.opp && ctx.evt.opp.dead) { if (!ctx.announcing) g.note('    the player it names has left the game'); return false; }
       if (!p) return skip(g, ctx, 'damage: no player for "' + rd.player + '" here'); to = [{ pick: p }]; break; }
@@ -12028,6 +12066,14 @@ function dealDamage(g, e, ctx) {
     }
     ctx.volunteered = null; ctx.prevDid = false;          // "If no one does, …"
     return false;
+  }
+  // T326: "… unless that player sacrifices a creature of their choice / it" (read/damage.js unlessEither dmg): each player it would
+  // be dealt to may take that way out instead (Table#punishInstead: the person is asked); "it" is the source dealing the damage
+  if (rd.unlessEither && rd.unlessEither.dmg && T && !ctx.announcing) {
+    const n0 = dmgAmount(g, e, rd, ctx, srcs[0]);
+    const p = rd.unlessEither.sac.what === 'it' ? { sac: { n: 1, what: 'permanent', other: false, only: srcs[0] }, discard: 0, dmg: true } : rd.unlessEither;
+    to = to.filter(x => { const h = x.pick && (x.pick.self ? g : x.pick.opp && !x.pick.opp.dead && x.pick.opp.game); return !(h && n0 > 0 && T.punishInstead(g, h, n0, p, ctx)); });
+    if (!to.length) { ctx.prevDid = false; return false; }
   }
   if (!to.length) return false;
   // the amounts: once per source; per player when the amount counts "they" ("…equal to the number of creatures they control")

@@ -345,6 +345,9 @@ function read(e, a, def) {
     if (/\beach [a-z ]*cards? in your graveyard gains? flashback until end of turn\b/.test(la)) { rd.form = 'fb_turn'; return (e.rd = rd); }
     rd.unread = 'granted flashback: ' + la.slice(0, 120); return (e.rd = rd);
   }
+  // T326: "target instant or sorcery card in your graveyard gains jump-start until end of turn" (Filigree Racer; 702.133a):
+  // 'js_target', the card chosen castable from the graveyard this turn by jump-start (obj.gyKwGrant, Game#gyKw)
+  if (rd.kw === 'jump-start' && (kind !== 'static' || (def && !def.isPermanent)) && /\btarget [a-z ]*cards? in your graveyard gains jump-start until end of turn\b/.test(String(at || '').toLowerCase())) { rd.form = 'js_target'; return (e.rd = rd); }
   // "You may exile a nonland card from among them. If you do, it becomes plotted" (Make Your Own Luck): 'plotted', the card
   // just exiled (Game#plot). Lilah's "exile that spell instead of putting it into your graveyard as it resolves" and
   // Fblthp's "the top card of your library has plot" are not read.
@@ -453,7 +456,7 @@ function read(e, a, def) {
     const m = /^(?:(instant|sorcery|instant and sorcery) )?spells you (?:cast|control) have rebound\.?$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim());
     if (m) { rd.form = 'spell_kw'; rd.spell = { type: m[1] || null, non: null, sub: null, commander: false, mvMin: null, from: null }; return (e.rd = rd); }
   }
-  if (rd.kw === 'cascade' || rd.kw === 'storm' || (rd.kw === 'rebound' && kind === 'static') || (rd.kw === 'improvise' && kind !== 'static') || (rd.kw === 'convoke' && kind !== 'static')) {   // P1b: "{T}: The next spell you cast this turn has convoke" (Wand of the Worldsoul)
+  if (rd.kw === 'cascade' || rd.kw === 'storm' || rd.kw === 'demonstrate' || (rd.kw === 'rebound' && kind === 'static') || (rd.kw === 'improvise' && kind !== 'static') || (rd.kw === 'convoke' && kind !== 'static')) {   // P1b: "{T}: The next spell you cast this turn has convoke" (Wand of the Worldsoul)
     const K = rd.kw;
     const la = String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
     const zone = z => z ? z.replace(/^your /, '') : null;
@@ -476,10 +479,12 @@ function read(e, a, def) {
       if (e.condition && /^(?:the first spell you cast each turn )?that mana from a treasure was spent to cast$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
       return (e.rd = rd);
     }
-    if (kind === 'static' && (m = /^the first spell you cast(?: from (exile|your hand|your graveyard))? each turn has ([a-z]+)\.?$/.exec(la)) && m[2] === K) {
-      rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: zone(m[1]), first: true };
+    // T326: "The first spell you cast from anywhere other than your hand each turn has demonstrate" (The Twelfth Doctor): notFrom
+    if (kind === 'static' && (m = /^the first spell you cast(?: from (exile|your hand|your graveyard|anywhere other than your hand))? each turn has ([a-z]+)\.?$/.exec(la)) && m[2] === K) {
+      const other = m[1] === 'anywhere other than your hand';
+      rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: other ? null : zone(m[1]), notFrom: other ? 'hand' : null, first: true };
       // T23 (Wild-Magic Sorcerer): the data's condition "the first spell you cast from exile each turn" is this same reading (Game#spellKwCount)
-      if (e.condition && /^the first spell you cast(?: from (?:exile|your hand|your graveyard))? each turn$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+      if (e.condition && /^the first spell you cast(?: from (?:exile|your hand|your graveyard|anywhere other than your hand))? each turn$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
       return (e.rd = rd);
     }
     // T133: "the next instant spell and the next sorcery spell you cast this turn each have cascade" (Smoldering Stagecoach): one
@@ -519,6 +524,8 @@ function read(e, a, def) {
   // printed keyword (read/keyword.js), not a second instance (two flanking triggers)
   if (['flanking', 'persist', 'undying', 'evolve', 'modular', 'bloodthirst'].includes(rd.kw) && ((f && f.or_self) || (!f && a && a.applies_to && a.applies_to.or_self)) && def && def.keywords && def.keywords.has(rd.kw)
     && (require('./keyword').keywordItems(at.trim().replace(/\s*\([^)]*\)/g, '')) || []).some(it => it === rd.kw || it.startsWith(rd.kw + ' '))) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
+  // T326: the card's own "Partner with Amy Pond" line filed as a grant (Rory Williams): the printed keyword (read/keyword.js)
+  if (rd.kw === 'partner with' && def && def.keywords && def.keywords.has('partner with') && /^partner with [^.\n]+$/i.test(String(at || '').trim().replace(/\s*\([^)]*\)/g, ''))) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
   // the card's own "Trample over planeswalkers" line filed as a grant to itself (Thrasta): the printed keyword
   if (rd.kw === 'trample over planeswalkers' && /^trample over planeswalkers\b/i.test(at.trim()) && f && f.or_self) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
   // T24: "Whenever you cast an instant or sorcery spell from your hand, [if …,] that spell gains rebound" (Taigam, Ojutai Master;
@@ -572,6 +579,14 @@ function read(e, a, def) {
     // Infinite): read with that permission (read/play_from_zone.js st.flashRider, Game#flashOk); nothing on a permanent
     if (rd.kw === 'flash' && kind === 'static' && /\bfrom the top of your library\. if you cast a spell this way, you may cast it as though it had flash\.?$/.test(wl)) {
       rd.form = 'read_elsewhere'; rd.where = 'play_from_zone flashRider'; return (e.rd = rd); } }
+  // T326: "Creature spells you cast gain offspring {2} as you cast them." (Zinnia, Valley's Voice; 702.175a): an optional
+  // additional cost those spells have (form 'spell_kw' with `cost`: Game#optSpec, paid as Game#castable / the live driver ask)
+  if (rd.kw === 'offspring' && kind === 'static') { const m = /^(?:([a-z]+) )?spells you cast gain offspring ((?:\{[0-9wubrgc]\})+) as you cast them\.?$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim());
+    if (m && (!m[1] || /^(creature|artifact|enchantment)$/.test(m[1]))) { rd.form = 'spell_kw'; rd.spell = { type: m[1] || null, non: null, from: null }; rd.cost = m[2].toUpperCase(); return (e.rd = rd); } }
+  // T326: "If this spell was kicked, it has split second." (Molten Disaster; 702.61a): the spell's own split second while it is on
+  // the stack, when it was kicked (Table#splitSecond: obj.kicked)
+  if (rd.kw === 'split second' && kind === 'static' && def && !def.isPermanent && /^if this spell was kicked, it has split second\.?$/i.test(String(at || '').replace(/\s*\([^)]*\)/g, '').trim())) {
+    rd.form = 'spell_self'; rd.when = 'kicked'; rd.condRead = true; return (e.rd = rd); }
   // "enter as a copy of …, except it has changeling" (Omni-Changeling): the copy's exception (read/copy_permanent.js except.kw;
   // effects.js exceptDef makes the copy every creature type, 702.73a)
   if (rd.kw === 'changeling' && /\bas a copy of\b[^.]*,? except it has changeling\.?$/i.test(at.trim())) {

@@ -53,6 +53,7 @@ function tgtWords(words) {
   let w = String(words), extra = [], m;
   if ((m = / with power (\d+|one|two|three|four|five|six|seven) or greater$/.exec(w))) { extra.push('pow>=' + (NUMW[m[1]] || +m[1])); w = w.slice(0, m.index); }
   else if ((m = / with (flying|trample|first strike|shadow|reach|defender)$/.exec(w))) { extra.push('kw:' + m[1]); w = w.slice(0, m.index); }
+  else if ((m = / with an? ([+-]\d+\/[+-]\d+|[a-z]+) counter on it$/.exec(w))) { extra.push('ctr:' + m[1]); w = w.slice(0, m.index); }   // T326 (Kurbis): "another target creature with a +1/+1 counter on it"
   const t = w.replace('attacking or blocking', 'in_combat').split(' '), noun = t.pop(), adj = [];
   for (let i = 0; i < t.length; i++) {
     const a = t[i];

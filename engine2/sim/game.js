@@ -1320,7 +1320,7 @@ class Game {
     }
     if (from === 'battlefield') obj.exileIfDies = null;
     if (from === 'battlefield') { obj.monstrous = false; obj.renowned = false; obj.bargained = false; obj.hidden = null; }   // …nor can it play what the old one hid (hideaway, 400.7)                         // a new object is not monstrous (701.37c)
-    if (from === 'graveyard') obj.fbGrant = null;
+    if (from === 'graveyard') { obj.fbGrant = null; obj.gyKwGrant = null; }
     if (wasCreature && to === 'exile' && this.table) this.table.noteExiled(this);
     // An earthbent land that dies or is exiled comes back tapped, a plain land again.
     const quake = from === 'battlefield' && obj.earthbent && !obj.isToken && (to === 'graveyard' || to === 'exile') ? (obj.earthbent === true ? this : obj.earthbent) : null;
@@ -1991,6 +1991,7 @@ class Game {
    * sacrificed"; "Spells and abilities your opponents control can't cause you to sacrifice permanents", Sigarda.) */
   sacProtected(obj, by) {
     if (obj.def.rdSac && obj.def.rdSac.self) return true;
+    if (obj.sacSafe && (obj.bfEntries || 0) === (obj.sacSafeEntry || 0) && obj.sacSafe()) return true;   // T326: a granted "can't be sacrificed" for a while (Stilt-Man)
     if (this.trigTokenSafe(obj)) return true;   // T36: a triggered ability we control is resolving (The Master, Multiplied)
     for (const h of (this.table ? this.table.games : [this])) if (h.bf.some(e => e.attachedTo === obj && e.def.rdSac && e.def.rdSac.equipped && !e.phased && !e.neutered)) return true;   // T33: Assault Suit
     if (by && by !== this) for (const o of this.bf) if (o.def.rdSac && o.def.rdSac.fromOpps && !o.phased) return true;
@@ -2315,6 +2316,8 @@ class Game {
   gyKw(obj, kw) {
     if (!obj || obj.zone !== 'graveyard' || !this.you.graveyard.includes(obj)) return null;
     const own = RKW.kw(obj.def, kw); if (own) return own;
+    // T326: one an effect gave this card until end of turn ("… gains jump-start until end of turn", Filigree Racer)
+    if (obj.gyKwGrant && obj.gyKwGrant.kw === kw && obj.gyKwGrant.key === (this.table ? this.table.turnId() : this.turnKey)) return { granted: true };
     const d = obj.def;
     for (const k of this.rules().gyKws || []) {
       if (k.kw !== kw || (k.src && k.src.neutered)) continue;
@@ -4454,11 +4457,23 @@ class Game {
     }
     return out;
   }
+  /** T326: the optional cost `kind` the spell `obj` has: its own (def.opt) or one a static gives it ("Creature spells you cast
+   *  gain offspring {2} as you cast them", Zinnia: read/grant_keyword.js form 'spell_kw' with `cost`), or null. */
+  optSpec(obj, kind) {
+    const d = obj.def; if (d.opt && d.opt[kind]) return d.opt[kind];
+    for (const src of this.bf) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue;
+      const rd = RD_GK.read(e, rec.a, src.def);
+      if (rd.form !== 'spell_kw' || rd.kw !== kind || !rd.cost || src.neutered || src.blank || !this.active(src, rec) || !this.spellFits(obj, rd.spell)) continue;
+      return rd.optCost || (rd.optCost = require('./cards').parseOptCost(rd.cost));
+    }
+    return null;
+  }
   /** Does the spell `obj` (cast from `from`) fit a spell grant's `spell` ({ type, non, sub, commander, mvMin, from, first })? */
   spellFits(obj, sp, from) {
     const d = obj.def, ty = t => t.split(' and ').some(x => d.types.has(x) || (x === 'legendary' && d.supertypes && d.supertypes.has('legendary'))), z = from || obj.zone;
     if (sp.all && !sp.all.every(t => d.types.has(t))) return false;
-    if ((sp.type && !ty(sp.type)) || (sp.non && ty(sp.non)) || (sp.from && z !== sp.from)) return false;
+    if ((sp.type && !ty(sp.type)) || (sp.non && ty(sp.non)) || (sp.from && z !== sp.from) || (sp.notFrom && z === sp.notFrom)) return false;
     if (sp.sub && !(d.subLc || []).includes(sp.sub)) return false;
     if (sp.commander && !obj.isCommander) return false;
     if (sp.multi && !((d.colors || []).length > 1)) return false;
@@ -4473,7 +4488,7 @@ class Game {
     // mana (obj.paidWith, Game#cast) and no earlier spell this turn was
     if (sp.treasureFirst) { const tr = o => !!(o && (o.paidWith || []).some(s => s && s.def && (s.def.subLc || []).includes('treasure'))); if (!tr(obj) || (this.you.castLog || []).some(c => c.obj && c.obj !== obj && tr(c.obj))) return false; }
     // "the first spell you cast [from exile] each turn": this one (already counted in this turn's casts) is the first
-    if (sp.first && (this.you.castLog || []).filter(c => !sp.from || c.from === sp.from).length !== 1) return false;
+    if (sp.first && (this.you.castLog || []).filter(c => (!sp.from || c.from === sp.from) && (!sp.notFrom || c.from !== sp.notFrom)).length !== 1) return false;
     return true;
   }
   /** The spell grants an ability gave for this turn ("the next spell you cast this turn has cascade": g.spellNext, used up by
@@ -5213,7 +5228,9 @@ class Game {
     const c = this._refresh();
     const mb = this.manaBonuses();
     // An ability that reads another player's lands (Exotic Orchard: rd.whose 'opp') is read again when any seat's board changes.
-    let sig = mb.sig + (this.table && this.bf.some(o => o.def.manaReadsOpp) ? '|' + this.table.epoch : '') + this.you.hand.filter(o => o.def.handMana && o.def.handMana.length).map(o => '|h' + o.id).join('') + (this.bf.some(o => revealsHand(o.def)) ? '|H' + this.you.hand.map(o => o.id).join(',') : '');
+    // T342: an ability that doubles the pool (read/add_mana.js 'double_pool') is rebuilt when the pool changes
+    const doublesPool = d => { if (!Object.prototype.hasOwnProperty.call(d, '_dbp')) Object.defineProperty(d, '_dbp', { value: (d.manaAbilities || []).some(r => r && r.a && (r.a.effects || []).some(e => e && e.rd && e.rd.colours === 'double_pool')), enumerable: false, configurable: true }); return d._dbp; };
+    let sig = (this.bf.some(o => doublesPool(o.def)) ? '|P' + this.you.pool.map(String).join(',') : '') + mb.sig + (this.table && this.bf.some(o => o.def.manaReadsOpp) ? '|' + this.table.epoch : '') + this.you.hand.filter(o => o.def.handMana && o.def.handMana.length).map(o => '|h' + o.id).join('') + (this.bf.some(o => revealsHand(o.def)) ? '|H' + this.you.hand.map(o => o.id).join(',') : '');
     // T238: land mana replacements from any player's permanent (Table#locksOn land_mana)
     const landMana = this.table ? this.table.locksOn(this).filter(x => x.l.kind === 'land_mana').map(x => x.l) : [];
     if (landMana.length || (c.sourcesSig && /\|lm/.test(c.sourcesSig))) sig += '|lm' + landMana.map(l => l.unit + l.min + (l.amount ? 'a' : '')).join(',');
@@ -5337,7 +5354,7 @@ class Game {
         for (const vv of vary || [null]) {
         if (vv) extra = vv.extra;
         let units = [];
-        let ok = true, only = rm.only ? spendOnly(rm.only, obj) : null, pain = 0, oneCol = false, perColour = null; const hurts = []; let modeAlts = null;
+        let ok = true, only = rm.only ? spendOnly(rm.only, obj) : null, pain = 0, doublePool = false, oneCol = false, perColour = null; const hurts = []; let modeAlts = null;
         if (rm.only && rm.only.unread) this.skip(d.name, 'spend restriction not read: ' + rm.only.unread);
         for (let e of rec.a.effects) {
           // "{T}: Add {G} or {W}" written as a choice of modes: one mana of either.
@@ -5387,6 +5404,10 @@ class Game {
           // revealHand): the mana for every matching card in hand; they are revealed as the mana is made
           if (rm.revealHand) { const shown = RM.revealHandCards(rm.revealHand, this.you.hand); if (!shown.length) { ok = false; break; } for (const _ of shown) units = units.concat(rm.revealHand.units);
             const names = shown.map(o => o.def.name).join(', '); extra = () => this.note(`    ${d.name}: reveals ${names}`); continue; }
+          // T342: "Double the amount of each type of unspent mana you have" (Doubling Cube; 701.10f): one more of each unit in
+          // the pool, of the same type and with no restriction (106.6: a restriction is not part of the type). Its input is paid
+          // by other sources (mana.js planPayment doublePool), so the pool it doubles is the pool as it is now.
+          if (e.rd && e.rd.colours === 'double_pool') { const pu = this.you.pool.map(x => String(x).split(M.NO_GENERIC).join('')).filter(Boolean); if (!pu.length) { ok = false; break; } units = units.concat(pu); doublePool = true; continue; }
           let n = RM.kindOf(e, rec.a.text) === 'each_among' ? 1 : F.quantity(this, e.n, ctx, RM.count(e, rec.a.text));     // "for each colour among …": the colours are the count
           if (n > MAX_MANA_PER_SOURCE) { n = MAX_MANA_PER_SOURCE; this.skip(d.name, 'mana from one source capped at ' + MAX_MANA_PER_SOURCE); }                  // more than any turn can spend
           if (n == null || !Number.isFinite(n)) { this.skip(d.name, 'mana amount: ' + ((e.n && e.n.formula) || e.text || '')); ok = false; break; }
@@ -5414,6 +5435,7 @@ class Game {
         const opt0 = { units, filter: units.length <= input + inputPips.length, sac: !!sac, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, grant: rm.grant || null, extra: extra || null, noTap: !!extra && !cost.tap, freeze: !!rm.freeze, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null, vary: vv ? rec : null, varyWhat: vv ? vv.what : null };
         // T157: "Sacrifice this artifact: Add {R}" with no {T} and nothing else to pay (the Ramos artifacts): its own source beside the tap (below)
         if (sac && !cost.tap && !mc && !extra && !cost.life && !cost.discard && !cost.other && !cost.remove_counter && !cost.untap_symbol && !opt0.riders && !opt0.filter) opt0.sacOnly = true;
+        if (doublePool) opt0.doublePool = true;   // T342
         options.push(opt0);
         if (modeAlts) for (const u of modeAlts.rest) options.push(Object.assign({}, opt0, { units: units.slice(0, modeAlts.at).concat(u, units.slice(modeAlts.at + modeAlts.k)) }));
         if (sac) oneShot = true;
@@ -5468,7 +5490,7 @@ class Game {
           if (base && pick.units.filter(u => u === base).length > 1) { const all = pick.units.slice(); linked = { colours: base, build: c => all.map(u => (u === base ? c : u)) }; pick = Object.assign({}, pick, { units: linked.build(base[0]) }); }
         }
         const entry = { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, pain: pick.painOpts ? pick.life : pick.pain || 0, hurts: pick.hurts || null, painOpts: pick.painOpts || null, freeColours: pick.freeColours || '', oneShot: !!pick.sac, extra: pick.extra || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
-          bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze) || !!pick.freeze, mult: mult > 1 && !pick.input && !pick.sac && !pick.noTap ? mult : 1, linked, riders: pick.riders || null, only: pick.only || null, grant: pick.grant || null };   // T122: the restriction / rider its mana carries (mana.js tagUnit)
+          bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze) || !!pick.freeze, mult: mult > 1 && !pick.input && !pick.sac && !pick.noTap ? mult : 1, linked, riders: pick.riders || null, only: pick.only || null, grant: pick.grant || null, doublePool: !!pick.doublePool };   // T342: doublePool; T122: the restriction / rider its mana carries (mana.js tagUnit)
         // (P9c) The permanent's other mana abilities, one per tap like this one (605.1a: each is its own ability): offered as
         // alternatives (`alts`) the payment planner tries when the first does not pay (Game#_planPay, legal.js payPlan), each
         // with its own costs (life, a counter, a sacrifice: oneShot) and riders. The person names one by its colour
@@ -5949,6 +5971,11 @@ class Game {
     });
   }
   castable(obj, mode) {
+    // T342: the way it is cast, for spending restrictions that name it ("pay a disturb cost", "foretell a card": spendOnly)
+    const pm = obj ? obj.planMode : undefined; if (obj) obj.planMode = mode || null;
+    try { return this._castableM(obj, mode); } finally { if (obj) obj.planMode = pm; }
+  }
+  _castableM(obj, mode) {
     if (this._inCastable) return this._castable(obj, mode);
     this._inCastable = true;
     try {
@@ -6026,7 +6053,7 @@ class Game {
     if (mode === 'foretell_exile') {
       if (obj.zone !== 'hand' || !obj.def.alternative.some(a => a.name === 'foretell') || (obj.def.keywords.has('foretell') && !RKW.kw(obj.def, 'foretell')) || (this.table && this.table.active !== this)) return null;
       const cost = parseCost(this.foretellKey !== this.turnKey && this.bf.some(o => /the first card you foretell each turn costs \{0\} to foretell/i.test(o.def.text || '')) ? '{0}' : '{2}');
-      const plan = this.planPay(cost);
+      const plan = this.planPay(cost, obj);   // T342: mana spendable only to foretell (obj.planMode 'foretell_exile': spendOnly)
       return plan ? { cost, plan, x: 0, mode, delve: 0, convoke: [], kicks: 0, spree: null, buyback: false } : null;
     }
     // Plot (702.170a): a special action of the card's owner from hand, as a sorcery (own turn, main phase, empty stack):
@@ -6204,6 +6231,9 @@ class Game {
         if (squad) { for (let i = 0; i < squad; i++) addCost(cost, sq.mana); squadCost = sq.mana; }
       }
     }
+    // T326: an offspring cost a static gives it (Game#optSpec; its own is d.opt's, above)
+    if (mode !== 'free' && !offspring && !(d.opt && d.opt.offspring)) { const os = this.optSpec(obj, 'offspring');
+      if (os && spareNow() >= optMv(os) && this.optPartsOk(os, obj) && this.pilot.wantsOptional && this.pilot.wantsOptional(this, obj, 'offspring', os, 1)) { addCost(cost, os.mana); offspring = os.mana; } }
     // Bargain (702.166): an optional additional cost, also when cast without paying its mana cost; "costs {N} less if it's
     // bargained" taken off here. The AI: pilot.wantsOptional('bargain'); the person: driver castIntent.
     // The permanent to sacrifice is chosen now and kept out of the mana plan (a Treasure is not both).
@@ -6332,7 +6362,7 @@ class Game {
     let delve = 0, convoke = [];
     // retrace (702.81a, K6): from the graveyard only, a card with read retrace (read/keyword.js), discarding a land card as well
     if (mode === 'retrace' && (obj.zone !== 'graveyard' || !this.gyKw(obj, 'retrace') || !this.you.hand.some(o => o.def.isLand))) return null;
-    if (mode === 'jumpstart' && (!RKW.kw(d, 'jump-start') || !this.you.hand.some(o => o !== obj))) return null;   // jump-start (702.133a, read/keyword.js): discard a card as well
+    if (mode === 'jumpstart' && (obj.zone !== 'graveyard' || !this.gyKw(obj, 'jump-start') || !this.you.hand.some(o => o !== obj))) return null;   // (its own or granted: Game#gyKw)   // jump-start (702.133a, read/keyword.js): discard a card as well
     if (mode === 'mayhem' && !this.mayhemOk(obj)) return null;   // K6b: mayhem (702.191a)
     if (mode === 'gyextra' && !this.gyExtraOk(obj)) return null;   // T108: "cast this card from your graveyard by <costs> in addition …"
     // P51b: printed delve / improvise / convoke pay as the keyword says; a line read/keyword.js leaves unread is about what
@@ -6888,7 +6918,7 @@ class Game {
     obj.escalated = info.escalate || 0;
     if (info.escalate && d.opt && d.opt.escalate) this.payOptParts(d.opt.escalate, obj, info.escalate, `${d.name} (escalate)`);
     if (info.replicate) { const rp = this.replicateSpec(obj); if (rp) this.payOptParts(rp, obj, info.replicate, `${d.name} (replicate)`); }
-    if (info.offspring && d.opt && d.opt.offspring) this.payOptParts(d.opt.offspring, obj, 1, `${d.name} (offspring)`);
+    { const os = info.offspring && this.optSpec(obj, 'offspring'); if (os) this.payOptParts(os, obj, 1, `${d.name} (offspring)`); }
     if (info.squad && d.opt && d.opt.squad) this.payOptParts(d.opt.squad, obj, info.squad, `${d.name} (squad)`);
     for (const o of obj.splicedWith || []) { this.note(`    reveals ${o.def.name} from hand and splices it onto ${d.name} (${o.def.splice.cost.text}); it stays in hand`); this.payOptParts(o.def.splice.cost, obj, 1, `${o.def.name} (splice)`); }
     // Casualty (702.153a): the creature is sacrificed as a cost (its power checked now: power N or greater).
@@ -6992,7 +7022,7 @@ class Game {
     if (info.mode === 'command' || (COMMAND_MODES.has(info.mode) && castFrom === 'command')) { this.you.commanderCasts++; obj.cmdCasts = (obj.cmdCasts || 0) + 1; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
     // T183: Opal Palace's mana paid for your commander (read/add_mana.js grant 'cmd_counters'): it enters with that many more counters
     if (obj.cmdCounterMana) { const cm = obj.cmdCounterMana; obj.cmdCounterMana = null; const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts; if (n > 0) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : null); c[cm.counter] = (c[cm.counter] || 0) + n; obj.castCounters = { key: this.turnKey, c, src: cm.src }; } }
-    obj.kicked = info.kicks || 0; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.offspringPaid = !!(d.opt && d.opt.offspring && info.offspring); obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0; if (castFrom === 'exile') obj.exileCasts = (obj.exileCasts || 0) + 1;   // ("until this card is cast from exile": effects.js mana_target)
+    obj.kicked = info.kicks || 0; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.offspringPaid = !!(info.offspring && this.optSpec(obj, 'offspring')); obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0; if (castFrom === 'exile') obj.exileCasts = (obj.exileCasts || 0) + 1;   // ("until this card is cast from exile": effects.js mana_target)
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
     // effect coverage: "Kicker {G} (You may pay an additional {G} as you cast this spell.)" — that line is done here, when the kicker is paid
     if (COV.COV.on && info.kicks > 0) for (const rec of d.statics) if (/^kicker\b/i.test(String(rec.a.text || '').trim())) for (const e of rec.a.effects || []) if (e.op === 'cost_increase') COV.paid(e, this);
@@ -7122,7 +7152,8 @@ class Game {
       // Demonstrate (702.144a, POOLA): "When you cast this spell, you may copy it. If you do, choose an opponent to also copy
       // it." A trigger above the spell; the controller decides (pilot.chooseMay; the person is asked) and names the opponent
       // (pilot.chooseDemonstrateOpp), who gets a copy of their own (copies are not cast; each may have new targets).
-      if (!info.copy && RKW.kw(d, 'demonstrate')) this.queueDelayed(obj, `Demonstrate — you may copy ${d.name}; an opponent also copies it`, { run: () => {
+      // T326: each instance triggers, a static's too ("Creature spells you cast have demonstrate", Silverquill Lecturer)
+      if (!info.copy) for (let i = 0, k = (RKW.kw(d, 'demonstrate') ? 1 : 0) + this.spellKwCount(obj, 'demonstrate', castFrom); i < k; i++) this.queueDelayed(obj, `Demonstrate — you may copy ${d.name}; an opponent also copies it`, { run: () => {
         if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: obj }, `demonstrate: copy ${d.name} (an opponent you choose also copies it)`)) { this.note(`    demonstrate: ${this.name} does not copy ${d.name}`); return; }
         effects.copyStackSpell(this, item, 1, 'demonstrate');
         const opps = (this.opps || []).filter(p => !p.dead && p.game && !p.game.eliminated);
@@ -9001,6 +9032,8 @@ class Game {
     if (!this.targetsAvailable(rec.a.effects || [], obj, { words: rec.a.text || '' })) return null;   // K6: no legal target, can't be activated (602.2b, 601.2c: bloodrush with no attacking creature)
     // P50: "Cycling—Pay 2 life" (Street Wraith): the life is paid with the rest of the cost (119.4: no more than you have)
     if (rec.cycInst && rec.cycInst.cost.life && (this.you.life < rec.cycInst.cost.life || this.lifeFrozen())) return null;
+    // T326: "Cycling—Sacrifice a land" (Edge of Autumn): something to sacrifice (read/cost.js gerund parts, paid by payGyExtra)
+    if (rec.cycInst && rec.cycInst.cost.parts && !rec.cycInst.cost.parts.every(p => p.k === 'sac' && this.gyExtraSacCands(p, obj).length >= p.n)) return null;
     const cost = parseCost((rec.a.cost || {}).mana);
     if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the hand is not paid'); return null; }
     // Channel: "This ability costs {1} less to activate for each legendary creature you control" (Sokenzan, Eiganjo…): rd.cut.
@@ -9020,6 +9053,7 @@ class Game {
     this.note(`${rdh.handStay ? 'activate' : rdh.handExile ? 'exile' : 'discard'} ${obj.def.name}${rdh.handStay ? ' from hand' : ''} for its ability: ${(rec.a.text || '').slice(0, 70)}`);
     this.pay(info.plan); this.turnMana += info.cost.generic + info.cost.pips.length;
     if (rec.cycInst && rec.cycInst.cost.life) this.loseLife(rec.cycInst.cost.life, { pay: true });   // P50
+    if (rec.cycInst && rec.cycInst.cost.parts) this.payGyExtra(obj, rec.cycInst.cost.parts);   // T326: the sacrifice (602.2b: paid with the cost)
     // (P11b) "Exile this card from your hand" (Glamorous Outlaw): exiled, not discarded (no discard event)
     // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): it stays in hand; the effect moves it
     if (rdh.handReveal) this.note(`    reveals ${obj.def.name} from hand`);   // T15: forecast (702.57a): revealed, kept in hand
@@ -10022,6 +10056,8 @@ function manaNeeds(a) {
     if (!r || r.unread) continue; if (r.what === 'stat' && (r.of === 'sacrificed' || r.of === 'exiledWay')) out.add(r.of); if (r.what === 'carry' && r.step === 'counters_removed') out.add('counters_removed'); if (r.what === 'x' && r.from === 'paid') out.add('x_paid'); }
   return out;
 }
+/** T342: a card with no abilities (113.1; a keyword is an ability): no ability records and no keywords. */
+const noAbilities = d => !!d && !(d.abilities || []).some(Boolean) && !(d.keywords && d.keywords.size);
 function spendOnly(sp, src) {
   if (!sp || typeof sp !== 'object') return () => false;
   const fits = (g, d, n, perm) => {
@@ -10029,16 +10065,26 @@ function spendOnly(sp, src) {
     if (n.from && !perm) { const z = n.__o && n.__o.zone; if (n.from === 'not_hand' ? z === 'hand' : z !== n.from) return false; }
     if (n.notOwn && n.__o && (n.__o.owner ? n.__o.owner === g : !n.__o.stolen && !n.__o.borrowed)) return false;
     if (n.xCost && !(d.cost && d.cost.x)) return false;
-    if (n.kw && !d.keywords.has(n.kw)) return false;
+    // (T342: flashback / foretell also as the card's alternative cost record; flashback granted to it this turn: Game#hasFlashback)
+    if (n.kw && !d.keywords.has(n.kw) && !((n.kw === 'flashback' || n.kw === 'foretell') && ((d.alternative || []).some(a => a && a.name === n.kw) || (n.kw === 'flashback' && n.__o && g.hasFlashback && g.hasFlashback(n.__o))))) return false;
+    // T342: the way it is cast as the payment is planned (Game#castable / driver: obj.planMode): "pay a disturb cost" (702.146a)
+    if (n.disturb && !(n.__o && n.__o.planMode === 'disturb')) return false;
+    // T342: "pay a cost that contains {C}" (Cultivator Drone): the spell's mana cost has {C}
+    if (n.cCost && !(d.cost && (d.cost.pips || []).some(p => p === 'C'))) return false;
+    // T342: "your commander" (Queen's Diamond; 903.3: a commander you own)
+    if (n.commander) return !!(n.__o && n.__o.isCommander && (!n.__o.owner || n.__o.owner === g));
+    // T342: "with no abilities" (Jasmine Boreal; 113.1: keywords are abilities too)
+    if (n.noAbil && !noAbilities(d)) return false;
     if (n.noX && d.cost && d.cost.x) return false;   // T241 (Titans' Nest)
     if (n.colored && !(d.colors || []).some(c => /[WUBRG]/.test(c))) return false;
     if (n.faceDown) return !!(n.__o && n.__o.planFaceDown);   // T157: a face-down spell is a 2/2 creature with nothing else (708.2)
     if (n.kicked && !(n.__o && (n.__o.planKicks != null ? n.__o.planKicks : n.__o.kicked) > 0)) return false;   // T157: kicked as this payment is planned (Game#castable)
-    if (n.any && !n.xCost && !n.kw && !n.colored && !n.chosen && !n.legendary && !n.colorless && !n.multi && !n.mono && !n.types.length && !n.subs.length && !n.notTypes.length) return true;
+    if (n.any && n.nColours == null && !n.xCost && !n.kw && !n.colored && !n.chosen && !n.legendary && !n.colorless && !n.multi && !n.mono && !n.types.length && !n.subs.length && !n.notTypes.length) return true;
     const cols = (d.colors || []).filter(c => /[WUBRG]/.test(c));
     if (n.colorless && cols.length) return false;
     if (n.multi && cols.length < 2) return false;
     if (n.mono && cols.length !== 1) return false;
+    if (n.nColours != null && cols.length !== n.nColours) return false;   // T342: "with exactly three colors" (105.2)
     if (n.ofColour && !(src && src.chosenColor && cols.length === 1 && cols[0] === src.chosenColor)) return false;
     if (n.legendary && !d.isLegendary) return false;
     if (n.notTypes.some(w => d.types.has(w))) return false;
@@ -10054,11 +10100,14 @@ function spendOnly(sp, src) {
     // T157: turning a face-down permanent face up / unlocking a door (special actions: Game#faceUpOptions, #unlockOptions)
     if (o && o.faceUpOf) return (sp.faceUp || []).some(f => !f.kinds || f.kinds.includes(o.kind));
     if (o && o.unlockOf) return !!sp.unlock;
+    // T342: foretelling (a special action, 702.143a: no spell is cast) and a cumulative upkeep payment (702.24a)
+    if (o && o.planMode === 'foretell_exile') return !!sp.foretell;
+    if (o && o.upkeepOf) return !!(sp.upkeep && sp.upkeep === o.kind);
     if (o && o.abilityOf) {
       const a = o.abilityOf, r = o.rec;
       // T8: "activate an equip ability" (Freya Crescent), "costs that contain {X}" (Elementalist's Palette): the ability itself
       // decides, so a payment that does not name it ({ abilityOf } alone) is not one of them
-      return sp.ability.some(n => n.levelUp ? !!(r && r.levelUp) : n.equip ? !!(r && r.a && RA.read(r.a, a.def).equip) : n.xAbility ? !!(r && r.a && /\{x\}/i.test(String((r.a.cost && r.a.cost.mana) || '')))
+      return sp.ability.some(n => n.powerup ? !!(r && r.a && RA.read(r.a, a.def).powerup) : n.cCost ? !!(r && r.a && /\{c\}/i.test(String((r.a.cost && r.a.cost.mana) || ''))) : n.levelUp ? !!(r && r.levelUp) : n.equip ? !!(r && r.a && RA.read(r.a, a.def).equip) : n.xAbility ? !!(r && r.a && /\{x\}/i.test(String((r.a.cost && r.a.cost.mana) || '')))
         : n.any && !n.chosen && !n.colorless && !n.types.length && !n.subs.length ? true : fits(g, a.def, n, a.zone === 'battlefield' ? a : null));
     }
     if (!o || !o.def) return false;

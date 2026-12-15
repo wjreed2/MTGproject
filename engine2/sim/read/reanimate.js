@@ -204,6 +204,9 @@ function objectOf(rd, o) {
   if (/^(?:one|two) of (?:them|those cards)(?: with mana value \d+ or less)?$/.test(o)) { rd.obj = 'pick'; rd.n = num(o.split(' ')[0]); rd.milled = true; return fil(rd, o.replace(/^\w+ of (?:them|those cards) ?/, '')); }
   if (/^(?:the exiled card|the exiled cards|the exiled permanent|that exiled card|each card exiled with (?:it|this [a-z]+)|all cards exiled with (?:it|this [a-z]+)|the card exiled with (?:it|this [a-z]+)|each other card exiled with this [a-z]+|all (?:other )?cards exiled with [a-z ,'-]+)$/.test(o)) { rd.obj = 'exiled'; return true; }
   if (/^the top creature card of your graveyard$/.test(o)) { rd.obj = 'top'; return true; }
+  // T326: "the creature card in your graveyard with the greatest power" (Desecrator Hag; the sentence split took the "with the
+  // greatest" words off: rd.greatest; a tie is the controller's choice, the card's next sentence): one of the greatest
+  if (rd.greatest && (m = /^the (creature) card$/.exec(o))) { rd.obj = 'pick'; rd.n = 1; return fil(rd, m[1] + ' card'); }
   if (/^the (?:last )?chosen cards?$/.test(o)) { rd.obj = 'chosen'; return true; }
   if ((m = /^another (target )?(.+)$/.exec(o))) { rd.obj = 'pick'; rd.n = 1; rd.other = true; if (m[1]) rd.targeted = true; return fil(rd, m[2]); }
   if (/^enchanted creature card$/.test(o)) { rd.obj = 'aura'; return true; }
@@ -329,6 +332,8 @@ function grammar(rd, w) {
     if (r && !/^(?:tapped|under|at the|with|attached|instead)\b/.test(r[3])) rest = r[3] + (r[4] || '') + ' ' + (r[1] === 'onto the battlefield' ? 'to the battlefield' : r[1]) + r[2]; }
   // "shuffle your graveyard into your library"
   if (/^(?:your|their) graveyards? into (?:your|their) library$/.test(rest)) { rd.obj = 'whole_gy'; rd.toWords = 'shuffle'; return null; }
+  // T326: "… the creature card in your graveyard with the greatest power" (Desecrator Hag): the greatest, read as rd.greatest
+  rest = rest.replace(/ in your graveyard with the greatest (power|toughness|mana value)(?= to your hand$)/, (_, k) => { rd.greatest = k === 'mana value' ? 'mv' : k; return ' in your graveyard'; });
   // split "<object> [from <zone>] <dest> <mods>"
   const z = /\s(from|in|exiled with) (?:your|a|all|an opponent'?s|target opponent'?s|that player'?s|target player'?s|each player'?s|their|graveyards|any)[a-z' ]*?(?:graveyards?|exile)(?=\s|$)/.exec(rest);
   let dIdx = -1, dKind = null, dLen = 0;

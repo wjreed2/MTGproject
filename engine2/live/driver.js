@@ -503,11 +503,12 @@ function makeDriver(c, port, hs) {
       // Offspring (702.175a) and squad (702.157a), K7c: additional costs — asked also when it is cast without paying its mana
       // cost (601.2f). Offspring yes/no; squad how many times. Their parts other than mana are paid in Game#cast.
       let optO = false, optS = 0;
-      if (def.opt && (def.opt.offspring || def.opt.squad)) {
+      const osp = g.optSpec({ def, zone: obj.zone, isCommander: obj.isCommander }, 'offspring');   // (T326: its own or a static's, Zinnia)
+      if (osp || (def.opt && def.opt.squad)) {
         const withK = (sp, k) => { const c = cloneCost(cost); for (let i = 0; i < k; i++) { c.generic += sp.mana.generic; c.pips.push(...sp.mana.pips); } return L.payPlan(g, c, obj) && g.optPartsOk(sp, obj, k) ? c : null; };
-        const os = def.opt.offspring, co = os && withK(os, 1);
+        const os = osp, co = os && withK(os, 1);
         if (co) { optO = ev.offspring != null ? !!ev.offspring : D.yesno({ what: 'offspring', card: obj, text: `${def.name}: also pay its offspring cost (${os.text})? When it enters, you create a 1/1 token copy of it. Total: ${L.costText(co)}`, dflt: false }); if (optO) { cost.generic = co.generic; cost.pips = co.pips; } }
-        const sq = def.opt.squad;
+        const sq = def.opt && def.opt.squad;
         if (sq) {
           let max = 0; while (max < 20 && withK(sq, max + 1)) max++;
           if (max) {
@@ -692,10 +693,11 @@ function makeDriver(c, port, hs) {
       }
       const tappedForCost = new Set(payImp.concat(payConv));
       const exclude = sac || bargainPick || harmonizeTap || tappedForCost.size ? s => s.obj !== sac && s.obj !== bargainPick && s.obj !== harmonizeTap && !tappedForCost.has(s.obj) : null;
-      if ((cost.phy || []).length) { const c2 = D.askPhy(g, ev, obj, cost, exclude); if (!c2) return null; Object.assign(cost, c2); }
+      const pm0 = obj.planMode; obj.planMode = a.mode || null;   // T342: the way it is cast, for spending restrictions that name it (Game spendOnly: disturb, foretelling)
+      if ((cost.phy || []).length) { const c2 = D.askPhy(g, ev, obj, cost, exclude); if (!c2) { obj.planMode = pm0; return null; } Object.assign(cost, c2); }
       obj.planFaceDown = a.mode === 'facedown';   // T157: face-down-spell-only mana (Game spendOnly n.faceDown)
       const plan = D.planFrom(g, ev, cost, obj, exclude);
-      obj.planFaceDown = false;
+      obj.planFaceDown = false; obj.planMode = pm0;
       if (!plan) { D.refuse(`${def.name}: ${ev.tap ? 'the sources you named do not pay ' + L.costText(cost) : 'needs ' + L.costText(cost) + ' and that cannot be paid'}`, ev); return null; }
       const info = Object.assign({}, base, { cost, plan, x });
       delete info.sac; delete info.liveMode;

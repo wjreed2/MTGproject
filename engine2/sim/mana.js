@@ -92,6 +92,10 @@ function planPayment(cost, pool, sources, poolOk) {
     if (need <= extra && needPips.length <= extraPips.length) {
       // An input cannot be paid with the source's own mana: something else must start the chain.
       if (need + needPips.length > 0 && pool.length + usedSrc.filter(s => !s.input).reduce((n, s) => n + s.units.length, 0) < 1) return null;
+      // T342: a source that doubles the pool (Doubling Cube, Game#sources doublePool) made its units from the pool as it is: its
+      // input is paid first by mana from other sources tapped for this payment (generic units they paid), so that pool stays whole
+      const dps = usedSrc.filter(s => s.doublePool);
+      if (dps.length && (r.spentUnits || []).filter(x => x.pip === null && x.src != null && !dps.some(s => s.id === x.src)).length < need + needPips.length) return null;
       return r;
     }
     extra = Math.max(extra, need); if (needPips.length > extraPips.length) extraPips = needPips;
