@@ -90,7 +90,7 @@ function classify(e, rd, w0, at, a, def) {
   // Electrozoa, Apocalypse Demon): the effect's condition is that "unless" and effects.js run pays it (UNLESS_COST / unlessPick,
   // the controller's choice) before the tap; the tap itself is the words before it
   { const B = require('./branch'), cond = lc(e.condition && e.condition.text).replace(/\.$/, ''), um = / unless you [^,]+$/.exec(w);
-    if (um && cond && cond === um[0].trim() && (B.UNLESS_COST.test(cond) || B.unlessPick(cond))) { w = w.slice(0, um.index).replace(/^at the beginning of [^,]+, /, ''); rd.unlessRun = true; } }
+    if (um && cond && cond === um[0].trim() && (B.UNLESS_COST.test(cond) || (B.unlessPick(cond) && !B.unlessPick(cond).powerSum))) { w = w.slice(0, um.index).replace(/^at the beginning of [^,]+, /, ''); rd.unlessRun = true; } }
   // T224: "At the beginning of each player's upkeep, that player taps an untapped artifact, creature, or land they control for each
   // fade counter on this artifact" (Tangle Wire): the active player's choice, one per counter on the source (all they have when fewer)
   { const m = /^that player taps an untapped ((?:artifact|creature|land)(?:, (?:artifact|creature|land))*,? or (?:artifact|creature|land)|artifact|creature|land) they control for each ([a-z]+) counter on this (?:artifact|creature|enchantment|permanent)$/.exec(w);

@@ -1677,6 +1677,9 @@ function unlessPick(text) {
     const k = kind(m[3]), n = NUM(m[1]); if (!k || !n) return null;
     return Object.assign({ act: 'sacrifice', n, other: m[1] === 'another', untapped: !!m[2] }, k);
   }
+  // (T326: "sacrifice it unless you sacrifice any number of creatures with total power 12 or greater" (Phyrexian Dreadnought):
+  // any number of them, together power N or more (powerSum; at least one))
+  if ((m = /^unless you sacrifice any number of creatures with total power (\d+) or greater$/.exec(t))) return { act: 'sacrifice', n: 1, type: 'creature', other: false, untapped: false, powerSum: +m[1] };
   if ((m = /^unless you return (a|an|another) (untapped )?(non-([a-z]+) )?([a-z]+) you control to its owner'?s hand$/.exec(t))) {
     const k = kind(m[5]); if (!k) return null;
     if (m[4] && !require('./filter').isSub(m[4])) return null;

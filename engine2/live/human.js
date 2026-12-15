@@ -882,6 +882,13 @@ function makeHumanPilot(D) {
       }
       if (w.pick) {   // "unless you sacrifice two lands / return a land … / discard a land card / exile a card from your graveyard" (read/branch.js unlessPick)
         const verb = { sacrifice: 'sacrifice', return: 'return to hand', discard: 'discard', exile_gy: 'exile from your graveyard' }[w.pick.act];
+        // T326 (w.pick.powerSum, Phyrexian Dreadnought): any number, total power N or more
+        if (w.pick.powerSum) {
+          const pw = o => Math.max(0, g.chars(o).power || 0), sum = xs => xs.reduce((k, o) => k + pw(o), 0);
+          if (sum(w.cands) < w.pick.powerSum || !D.yesno({ what: 'unless', card: ctx && ctx.src, text: `${name}: ${w.text.replace(/^unless you /i, '')}? (otherwise it happens)`, dflt: false })) return null;
+          const picks = D.choose({ what: 'sacrifice', text: `Choose creatures with total power ${w.pick.powerSum} or greater to sacrifice`, cands: w.cands, min: 1, max: w.cands.length, dflt: [], suggest: false }) || [];
+          return sum(picks) >= w.pick.powerSum ? picks : null;
+        }
         if (w.cands.length < w.pick.n || !D.yesno({ what: 'unless', card: ctx && ctx.src, text: `${name}: ${w.text.replace(/^unless you /i, '')}? (otherwise it happens)`, dflt: true })) return null;
         const dflt = w.pick.act === 'sacrifice' || w.pick.act === 'return' ? ai.chooseSacrifice(g, w.cands, w.pick.n, ctx && ctx.src) : w.cands.slice(0, w.pick.n);
         const picks = D.choose({ what: w.pick.act === 'exile_gy' ? 'exile' : w.pick.act, text: `Choose ${w.pick.n === 1 ? 'one' : w.pick.n} to ${verb}`, cands: w.cands, min: w.pick.n, max: w.pick.n, dflt, suggest: false }) || [];

@@ -159,7 +159,7 @@ function classify(e, rd, w0, a) {
   // pays to stop it; the data's condition holds those words and effects.js runList pays it (read/branch.js unlessPick) before the
   // counter. The trigger's words run into the clause when the data gave the effect the whole sentence ("whenever you cast …, ")
   { const um = / (unless you [a-z ]+)$/.exec(w), ct = lc(e.condition && e.condition.text).trim().replace(/[.,]$/, '');
-    if (um && um[1] === ct && require('./branch').unlessPick(ct)) { rd.unlessYou = ct; w = w.slice(0, um.index).replace(/^(?:whenever|when) [^,]+, (?=counter )/, ''); } }
+    if (um && um[1] === ct && require('./branch').unlessPick(ct) && !require('./branch').unlessPick(ct).powerSum) { rd.unlessYou = ct; w = w.slice(0, um.index).replace(/^(?:whenever|when) [^,]+, (?=counter )/, ''); } }
   rd.n = 1; rd.upTo = false; rd.ctl = null;
   // "Exile any number of target spells" (Mindbreak Trap): not a counter (701.6)
   if (/^exile any number of target spells$/.test(w)) return set('target', { notCounter: true, dest: 'exile', n: 'any', upTo: true, spells: [spellAlt('')], abilities: null });

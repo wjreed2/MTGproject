@@ -5371,5 +5371,27 @@ for (const died of [true, false]) row('Caravan Vigil ' + (died ? 'after a creatu
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const [setup, stays] of [['no other creature', false], ['Craw Wurm, Hill Giant, Serra Angel (cards: mana value 15)', false], ['Craw Wurm, Hill Giant, Serra Angel as tokens (power 13)', true]]) row('Phyrexian Dreadnought enters with ' + setup + ': ' + (stays ? 'the three are sacrificed, it stays' : 'it is sacrificed'), () => {
+  const H = mk({ me: ['Phyrexian Dreadnought', 'Craw Wurm', 'Hill Giant', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  if (setup !== 'no other creature') for (const n of ['Craw Wurm', 'Hill Giant', 'Serra Angel']) { const o = H.put('me:' + n); if (stays) o.isToken = true; }
+  H.settle();
+  H.cast('me:Phyrexian Dreadnought', { pool: ['C'] }); H.settle();
+  const names = g.bf.filter(o => g.isCreature(o)).map(o => o.def.name);
+  check(stays ? 'only the Dreadnought' : 'Dreadnought gone, the rest stay', stays ? names.join() === 'Phyrexian Dreadnought' : !names.includes('Phyrexian Dreadnought') && names.length === (setup === 'no other creature' ? 0 : 3), names);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+for (const [pick, stays] of [[['Hill Giant'], false], [['Craw Wurm', 'Hill Giant', 'Serra Angel'], true]]) row('Phyrexian Dreadnought, the person answers ' + pick.join(' + ') + ': ' + (stays ? 'power 13, they go and it stays' : 'power 3 is not enough: it is sacrificed, Hill Giant stays'), () => {
+  const H = mk({ me: ['Phyrexian Dreadnought', 'Craw Wurm', 'Hill Giant', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (const n of ['Craw Wurm', 'Hill Giant', 'Serra Angel']) H.put('me:' + n); H.settle();
+  let asked = null; g.pilot.chooseUnless = (h, ctx, w) => { asked = w; return w.cands.filter(o => pick.includes(o.def.name)); };
+  H.cast('me:Phyrexian Dreadnought', { pool: ['C'] }); H.settle();
+  const names = g.bf.filter(o => g.isCreature(o)).map(o => o.def.name);
+  check('asked with total power 12', !!asked && asked.pick && asked.pick.powerSum === 12 && asked.cands.length === 3, asked && asked.pick);
+  check(stays ? 'only the Dreadnought' : 'Dreadnought gone, the three stay', stays ? names.join() === 'Phyrexian Dreadnought' : !names.includes('Phyrexian Dreadnought') && names.length === 3, names);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

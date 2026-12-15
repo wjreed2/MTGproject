@@ -13790,7 +13790,20 @@ function runList0(g, list, ctx) {
           : up.act === 'exile_gy' ? (up.top ? (gy.length && fits(gy[gy.length - 1]) ? [gy[gy.length - 1]] : []) : gy.filter(fits))
           : g.bf.filter(o => o.zone === 'battlefield' && o !== ctx.src && fits(o));   // (never the permanent that asks: "another" or not)
         let picks = null;
-        if (cands.length >= up.n) {
+        // T326 (up.powerSum, Phyrexian Dreadnought): any number of them with total power N or more; the AI gives up the fewest
+        // and smallest it can, and only when the nontoken creatures among them total less than mana value 6
+        const pw = o => Math.max(0, g.chars(o).power || 0), sum = xs => xs.reduce((k, o) => k + pw(o), 0);
+        if (up.powerSum && sum(cands) < up.powerSum) picks = null;
+        else if (up.powerSum) {
+          if (g.pilot.chooseUnless) picks = g.pilot.chooseUnless(g, ctx, { pick: up, cands, text: e.condition.text }) || null;
+          else { const big = cands.slice().sort((x, y) => pw(y) - pw(x)), take = []; for (const o of big) { if (sum(take) >= up.powerSum) break; take.push(o); }
+            for (const o of take.slice().sort((x, y) => pw(x) - pw(y))) if (sum(take.filter(x => x !== o)) >= up.powerSum) take.splice(take.indexOf(o), 1);
+            const mvGone = take.filter(o => !o.isToken).reduce((k, o) => k + (o.def.mv || 0), 0);
+            picks = sum(take) >= up.powerSum && mvGone < 6 ? take : null; }
+          if (picks && !(picks.every(o => cands.includes(o)) && sum(picks) >= up.powerSum)) picks = null;
+          if (picks) { for (const o of picks) { g.note(`    sacrifices ${o.def.name}`); g.sacrifice(o); } g.dirty(); ctx.prevDid = false; continue; }
+        }
+        else if (cands.length >= up.n) {
           if (g.pilot.chooseUnless) picks = g.pilot.chooseUnless(g, ctx, { pick: up, cands, text: e.condition.text }) || null;
           else picks = up.act === 'sacrifice' || up.act === 'return' ? g.pilot.chooseSacrifice(g, cands, up.n, ctx.src) : cands.slice().sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0)).slice(0, up.n);
         }
