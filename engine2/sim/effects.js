@@ -12169,6 +12169,8 @@ function lifeAmount(g, e, ctx, rd, s) {
   if (rd.amount === 'half' || rd.amount === 'third') { const v = lifeOf(g, s) / (rd.amount === 'half' ? 2 : 3); return Math.max(0, rd.up ? Math.ceil(v) : Math.floor(v)); }
   if (rd.amount === 'life') return Math.max(0, lifeOf(g, s));
   if (rd.amount === 'lost_way') return ctx.lifeLost || 0;
+  if (rd.amount === 'all_but') return Math.max(0, lifeOf(g, s) - rd.allBut);   // T326: "lose all but 1 life"
+  if (rd.amount === 'lost_entered') return (ctx.src && ctx.src.lostEntered) || 0;   // T326: Soulgorger Orgg's leaves trigger
   if (rd.amount === 'last_n') return (ctx.last || []).length;   // T215: "you lose that much life" after a return (Asmodeus)
   if (rd.cap === 'victim') return ctx.dealtCapN || 0;   // T162: Drain Life: the damage dealt, each recipient's part capped (dealOne)
   // "…equal to the number of creatures they controlled that were destroyed this way" (Deadly Tempest): each player's own count
@@ -12250,6 +12252,8 @@ function lifeOp(g, e, ctx) {
         const k = seatLose(g, s, n); lost += k; if (n > 0) any = true;
       }
       ctx.amount = lost; ctx.lifeLost = lost;                          // "that much" / "the life lost this way" after it: what was really lost
+      // (T326: the life an enters trigger of the source took from its controller: "the life you lost when it entered", Soulgorger Orgg)
+      if (ctx.trigger && ctx.src && ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.trigger && ctx.triggerRec.a.trigger.event === 'etb' && rd.who === 'you') ctx.src.lostEntered = lost;
       return any;
     }
     case 'drain': {

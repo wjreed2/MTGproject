@@ -5298,5 +5298,15 @@ for (const [draws, dmg] of [[1, 3], [2, 5]]) row('Galvanize at Serra Angel after
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Soulgorger Orgg: entering at 40 I go to 1 (lose 39); I gain 5 (6); it dies: I gain the 39 back (45)', () => {
+  const H = mk({ me: ['Soulgorger Orgg', 'Murder'], op: [], op2: [] }, { ai: true, cards }); H.settle();
+  H.cast('me:Soulgorger Orgg', { pool: ['R', 'R', 'C', 'C', 'C'] }); H.settle();
+  check('1 life after it enters', H.G('me').you.life === 1, H.life());
+  H.G('me').gainLife(5);
+  H.cast('me:Murder', { aim: 'me:Soulgorger Orgg', pool: ['B', 'B', 'C'] }); H.settle();
+  check('45 after it leaves', H.G('me').you.life === 45, H.life());
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

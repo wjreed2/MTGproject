@@ -137,6 +137,10 @@ function partOfLife(w, at) {
   // "you gain life equal to the life lost this way" (Blood Tribute, Blood Tithe): what the loss before it really took
   // (the data may drop the article: "life lost this way", Blood Tithe)
   if (/^(?:life )?(?:equal to )?(?:the )?(?:total )?life lost this way$/.test(w)) return { amount: 'lost_way' };
+  // T326 (Soulgorger Orgg): "you lose all but 1 life" (the affected player's life down to N), and "you gain life equal to the
+  // life you lost when it entered" (what its own enters trigger took: effects.js lifeOp records it on the source, src.lostEntered)
+  { const ab = /^all but (\d+)(?: life)?$/.exec(w); if (ab) return { amount: 'all_but', allBut: +ab[1] }; }
+  if (/^(?:life )?(?:equal to )?the life you lost when (?:it|this creature) entered(?: the battlefield)?$/.test(w)) return { amount: 'lost_entered' };
   return null;
 }
 
