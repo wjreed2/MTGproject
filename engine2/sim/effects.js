@@ -3615,6 +3615,7 @@ const OPS = {
     const whileOf = () => {
       if (SRC_DUR[rd.dur]) { const ws = SRC_DUR[rd.dur].map(k => F.whileFn(g, k, src)); return () => ws.every(w => w()); }
       if (rd.dur === 'tgt_enchanted') return n => !!n && (T ? T.games : [g]).some(h => h.bf.some(x => x.attachedTo === n && x.def.isAura));
+      if (rd.dur === 'tgt_counter') return n => !!n && !!n.counters && n.counters[rd.ctr] > 0;   // T320: "for as long as it has a shield counter on it
       if (rd.dur === 'your_next') {
         // "until the end of your next turn": holds through the controller's next turn, ends when another turn begins
         const start = T.turnId(); let seen = false;
@@ -3701,6 +3702,12 @@ const OPS = {
         else if (rd.to === 'that') { const p = thatSeat(g, e, ctx, {}); to = p === g ? g : p && !p.dead ? p.game : null; }   // P25b: the player the ability names (the event's)
         else if (rd.to === 'evt_obj_ctl' || rd.to === 'evt_src_ctl') to = givePlayerOfEvt(g, ctx, rd);   // P25c
         else if (GIVE_RULE.has(rd.to)) to = givePlayerByRule(g, rd, o);   // P25c
+        else if (rd.to === 'random_opp') {   // T320: "target opponent chosen at random" (the game's rng; only opponents it may target)
+          const opps = g.livingOpps().filter(p => playerLegal(g, { opp: p }, src));
+          const p = randomPick(g, opps, 1)[0]; to = p && !p.dead ? p.game : null;
+          if (to) g.note(`    ${cardName(ctx)}: chooses ${to.name} at random`);
+        }
+        else if (rd.to === 'removed_ctl') { const cs = ctx.removedCtls || []; to = cs.length ? cs[cs.length - 1] : null; }   // T320: the exiled permanent's controller
         else if (rd.to === 'chosen_opp' && g.table) {   // t14: "an opponent gains control of it": the controller chooses the opponent as it resolves (not a target, 115.1)
           const opps = g.livingOpps();
           const p = opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, `${cardName(ctx)}: gains control of ${o.def.name}`) || opps[0] : opps[0];
@@ -3845,7 +3852,10 @@ const OPS = {
         // object — never a new choice (Willbreaker)
         if (ctx.announcing) return false;
         const evo = rd.of === 'enchanted' ? (src && src.zone === 'battlefield' && src.attachedTo && src.attachedTo.zone === 'battlefield' && !src.attachedTo.kind ? src.attachedTo : null) : ctx.evt && ctx.evt.obj && ctx.evt.obj !== src ? ctx.evt.obj : null;
-        const last = (ctx.last || []).filter(o => o && o.zone === 'battlefield');
+        let last = (ctx.last || []).filter(o => o && o.zone === 'battlefield');
+        // T320: "put a shield counter on target creature … You gain control of that creature" (Shield Broker): a step that sets no
+        // ctx.last; "that creature" is the one target the ability chose (still legal on resolution)
+        if (!last.length && !ctx.last && ctx.picked) { const ps = [...ctx.picked.values()].flat().filter(o => o && o.def && !o.kind); if (ps.length === 1 && legalTarget(g, ps[0], ctx)) last = ps; }
         const objs = rd.of === 'enchanted' ? (evo ? [evo] : []) : rd.of === 'that' ? (evo ? [evo] : last.slice(0, 1)) : (last.length ? last : evo ? [evo] : []);
         if (rd.may && g.pilot.chooseMay && objs.length && !g.pilot.chooseMay(g, ctx, 'Gain control of ' + objs[0].def.name)) return false;
         ctx.last = [];
