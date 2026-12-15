@@ -3087,5 +3087,35 @@ row('high life but the Angel did not attack: nobody loses', () => {
   check('nobody lost', !og.eliminated && !o2.eliminated);
 });
 
+console.log("Zara, Renegade Recruiter: attacks: look at defending player's hand; you may put a creature card from it onto the battlefield under your control tapped and attacking; it returns to its owner's hand at the next end step");
+row("AI: op holds Hill Giant, me holds Gray Ogre: op's Hill Giant attacks for me (op takes 3 + 4), back in op's hand after the end step; my Gray Ogre stays in hand", () => {
+  const H = mk({ me: ['Zara, Renegade Recruiter', 'Gray Ogre', 'Forest'], op: ['Hill Giant', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); const z = H.put('me:Zara, Renegade Recruiter'); z.sick = false;
+  const myOgre = g.you.library.find(o => o.def.name === 'Gray Ogre'); g.move(myOgre, 'hand');
+  const hgc = og.you.library.find(o => o.def.name === 'Hill Giant'); og.move(hgc, 'hand'); H.settle();
+  const life0 = og.you.life;
+  H.turn('me', { attack: [['me:Zara, Renegade Recruiter', 'op']] });
+  check('op took 7 (Zara 3, Hill Giant 4)', life0 - og.you.life === 7, life0 - og.you.life);
+  check("Hill Giant back in op's hand; my Gray Ogre still in my hand", hgc.zone === 'hand' && og.you.hand.includes(hgc) && myOgre.zone === 'hand' && g.you.hand.includes(myOgre), [hgc.zone, myOgre.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's hand has no creature: nothing is put", () => {
+  const H = mk({ me: ['Zara, Renegade Recruiter', 'Gray Ogre', 'Forest'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); const z = H.put('me:Zara, Renegade Recruiter'); z.sick = false;
+  const myOgre = g.you.library.find(o => o.def.name === 'Gray Ogre'); g.move(myOgre, 'hand');
+  const lb = og.you.library.find(o => o.def.name === 'Lightning Bolt'); og.move(lb, 'hand'); H.settle();
+  H.turn('me', { attack: [['me:Zara, Renegade Recruiter', 'op']] });
+  check('my Gray Ogre still in hand, nothing else entered', myOgre.zone === 'hand' && g.bf.filter(o => o.def.isCreature).length === 1, [myOgre.zone, g.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("person: declines (may: no): op's Hill Giant stays in op's hand", () => {
+  const H = mk({ me: ['Zara, Renegade Recruiter', 'Forest'], op: ['Hill Giant'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), og = H.G('op'); const z = H.put('me:Zara, Renegade Recruiter'); z.sick = false;
+  const hgc = og.you.library.find(o => o.def.name === 'Hill Giant'); og.move(hgc, 'hand'); H.settle();
+  H.ans.may = false;
+  H.turn('me', { attack: [['me:Zara, Renegade Recruiter', 'op']] });
+  check("Hill Giant in op's hand, never on my battlefield", hgc.zone === 'hand' && !g.bf.some(o => o.def.name === 'Hill Giant'), [hgc.zone, H.asked]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

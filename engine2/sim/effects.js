@@ -11629,6 +11629,19 @@ function putOf(g, e, ctx, rd, f) {
     if (rd.kinds) ctx.last = pick.zone === 'battlefield' ? [pick] : [];
     return true;
   }
+  if (rd.pool === 'defending_hand') {   // T326 (Zara, Renegade Recruiter): a creature card from the attacked player's hand, under your control
+    const p = ctx.evt && ctx.evt.opp, h = p && !p.dead ? (p.game || p) : null;
+    if (!h || h === g || !h.you) return false;
+    const cands = h.you.hand.filter(o => o.def.isCreature);
+    if (!cands.length) { g.note(`    no creature card in ${h.name}'s hand`); return false; }
+    const pick = ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, 1, 'battlefield') : g.pilot.chooseCards(g, cands, 1, 'battlefield')) || []).find(o => cands.includes(o));
+    if (!pick) return false;
+    g.note(`    put ${pick.def.name} from ${h.name}'s hand onto the battlefield under ${g.name}'s control`);
+    const q = putBack(g, pick, h, { to: 'battlefield', tapped: true, control: 'you' }, ctx);
+    if (q && rd.attacking && g.combat && q.zone === 'battlefield' && g.isCreature(q)) attackAs(g, q, null, ctx);
+    ctx.last = q && q.zone === 'battlefield' ? [q] : []; ctx.revived = ctx.last.slice();   // ("Return that creature to its owner's hand at the beginning of the next end step": read/bounce.js of 'revived')
+    return ctx.last.length > 0;
+  }
   if (rd.pool === 'hand') {
     const cands = g.you.hand.filter(o => o.def.isPermanent && F.matches(g, f, o, ctx.src) && !(o.def.isLegendary && g.bf.some(b => b.def.name === o.def.name)));
     // "Put up to two creature cards from your hand onto the battlefield" (Tooth and Nail): that many, at once.

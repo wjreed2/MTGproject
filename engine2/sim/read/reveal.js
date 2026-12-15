@@ -218,8 +218,11 @@ function classify(e, rd, w0, at, a, def) {
       return set('hand', { whose: WHOSE[ml[1]], pub: false, rider: nx.op });
     } }
   // a whole hand
-  if ((m = new RegExp('^(?:have )?(?:' + SUBJ_RE + ' )?(reveals?|looks? at) (?:their|his or her|your) hand$').exec(w)) || (m = /^(?:()(look at) )(target player's|target opponent's|that player's|an opponent's|each opponent's|its controller's) hand$/.exec(w))) {
+  if ((m = new RegExp('^(?:have )?(?:' + SUBJ_RE + ' )?(reveals?|looks? at) (?:their|his or her|your) hand$').exec(w)) || (m = /^(?:()(look at) )(target player's|target opponent's|that player's|an opponent's|each opponent's|its controller's|defending player's) hand$/.exec(w))) {
     const whose = m[3] ? WHOSE[m[3]] : m[1] ? SUBJ[m[1]] : 'you';
+    // T326: "Whenever Zara attacks, look at defending player's hand" (Zara, Renegade Recruiter): the attack's player (effects.js
+    // drawSeats 'that': ctx.evt.opp); outside an attack trigger there is no defending player to name
+    if (whose === 'defending' && a && a.trigger && a.trigger.event === 'attack') return set('hand', { whose, pub: /reveal/.test(m[2]) });
     if (!whose || whose === 'defending') return unread(w);
     return set('hand', { whose: whose === 'opp' ? 'aim' : whose, pub: /reveal/.test(m[2]) });
   }
