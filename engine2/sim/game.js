@@ -4906,8 +4906,17 @@ class Game {
     const must = () => mustAll;   // Bident of Thassa: this player's creatures attack this turn if able (effects restriction)
     // Trench Behemoth's landfall: "attacks during its controller's next combat phase if able" — the first combat phase begun after it was chosen.
     const nextCombat = o => o.mustAttackAfter != null && this.combatsBegun > o.mustAttackAfter;
-    const goaded = this.bf.filter(o => (this.mustAttackNow(o) || must(o) || nextCombat(o)) && this.isCreature(o) && !o.tapped
-      && (!o.sick || this.hasKw(o, 'haste')) && (!this.hasKw(o, 'defender') || this.defenderMayAttack(o)) && !o.pacified && !this.hasKw(o, 'cant_attack') && !this.cardAttackWhy(o) && !(this.table && this.cantAttackWhy(o)));   // P54h: a lock on every player beats the requirement (101.2)
+    const able = o => this.isCreature(o) && !o.tapped
+      && (!o.sick || this.hasKw(o, 'haste')) && (!this.hasKw(o, 'defender') || this.defenderMayAttack(o)) && !o.pacified && !this.hasKw(o, 'cant_attack') && !this.cardAttackWhy(o) && !(this.table && this.cantAttackWhy(o));   // P54h: a lock on every player beats the requirement (101.2)
+    const goaded = this.bf.filter(o => (this.mustAttackNow(o) || must(o) || nextCombat(o)) && able(o));
+    // 508.1d: "Each opponent must attack with at least one creature each combat if able" (Seeker of Slaanesh, rd.mustOne): with
+    // nothing declared or required, one creature that can attack does; which one is this player's choice.
+    if (!attackers.length && !goaded.length) {
+      const by = this.livingOpps().map(p => p.game).filter(Boolean).flatMap(h => h.bf.filter(s => !s.neutered && (s.def.restrictions || []).some(r => { const rd = RS.cardRead(r, s.def); return rd && !rd.unread && rd.mustOne; })))[0];
+      const cands = by ? this.bf.filter(o => able(o) && this.livingOpps().some(p => this.mayAttackAt(o, p))) : [];
+      const o = cands.length && (cands.length === 1 ? cands[0] : this.pilot.chooseForcedAttacker ? this.pilot.chooseForcedAttacker(this, cands, by) : cands[0]);
+      if (o && cands.includes(o)) { goaded.push(o); this.note(`    ${by.def.name}: ${this.name} must attack with at least one creature`); }
+    }
     // Ekundu Cyclops: "If a creature you control attacks, this creature also attacks if able" (P44d, rd.must.ifOther).
     if (attackers.length) for (const o of this.bf) if (!goaded.includes(o) && !attackers.includes(o) && this.cardMust(o).some(x => x.ifOther) && !this.cantAttackWhy(o)) goaded.push(o);
     // Encore: each token copy attacks the opponent it was made for, if able.

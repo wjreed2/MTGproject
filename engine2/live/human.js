@@ -589,6 +589,11 @@ function makeHumanPilot(D) {
       const r = D.choose({ what: 'targets', purpose: 'must_attack', text: text || 'Choose a creature an opponent controls: it attacks during its controller\'s next combat phase if able', cands, min: 1, max: 1, dflt: [ai.chooseMustAttackTarget(g, cands)], source: g.liveSrc });
       return (r && r[0]) || ai.chooseMustAttackTarget(g, cands);
     },
+    /** "Each opponent must attack with at least one creature each combat if able" (Seeker of Slaanesh): which creature attacks. */
+    chooseForcedAttacker(g, cands, src) {
+      const d = ai.chooseForcedAttacker(g, cands, src);
+      return D.choose({ what: 'forced_attacker', text: `${src ? src.def.name + ': y' : 'Y'}ou must attack with at least one creature this combat if able. Which creature attacks?`, cands, min: 1, max: 1, dflt: [d], source: src })[0] || d;
+    },
     /** A creature that must attack (Trench Behemoth's landfall): whom it attacks is its controller's choice. */
     chooseForcedDefender(g, o, cands, dflt) {
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, source: D.ref(o), options: cands.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + dflt.game.seat] },

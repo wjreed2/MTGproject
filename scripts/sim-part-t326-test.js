@@ -1777,5 +1777,29 @@ for (const ai of [true, false]) row(`take op's Hill Giant and Craw Wurm: they at
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Seeker of Slaanesh: each opponent must attack with at least one creature each combat if able");
+for (const ai of [true, false]) row(`op's Seeker: me declares no attack, one of Ornithopter / Hill Giant attacks anyway; with Seeker gone, nothing does, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Ornithopter', 'Hill Giant'], op: ['Seeker of Slaanesh'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Ornithopter'); H.put('me:Hill Giant'); const sk = H.put('op:Seeker of Slaanesh'); H.settle();
+  for (const x of g.bf) x.sick = false;
+  if (!ai) { H.ans.forced_attacker = 'Hill Giant'; H.ans.targets = 'op2'; }
+  H.turn('me', {});
+  const att = g.bf.filter(x => x.attackedKey === g.turnKey).map(x => x.def.name);
+  check('exactly one attacked', att.length === 1, [att, H.log(/Seeker|must attack|attack/i, 6)]);
+  if (!ai) check("the person's pick attacked", att[0] === 'Hill Giant', att);
+  if (!ai) check('asked which', H.asked.some(a => /^forced_attacker/.test(a)), H.asked);
+  H.G('op').bf.splice(H.G('op').bf.indexOf(sk), 1); sk.zone = 'graveyard';
+  H.turn('op', {}); for (const x of g.bf) { x.tapped = false; x.sick = false; }
+  H.turn('me', {});
+  check('no Seeker: no forced attack', !g.bf.some(x => x.attackedKey === g.turnKey), g.bf.filter(x => x.attackedKey === g.turnKey).map(x => x.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const ai of [true, false]) row(`me's own Seeker binds only opponents: me declares no attack and none is forced, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Seeker of Slaanesh', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Seeker of Slaanesh'); H.put('me:Hill Giant'); H.settle(); for (const x of g.bf) x.sick = false;
+  H.turn('me', {});
+  check('none attacked', !g.bf.some(x => x.attackedKey === g.turnKey), g.bf.filter(x => x.attackedKey === g.turnKey).map(x => x.def.name));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

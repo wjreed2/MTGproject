@@ -1822,6 +1822,8 @@ function makePilot(options) {
       const killable = o => { const h = o.home || g, ch = h.chars(o); return mine.some(m => g.chars(m).power >= ch.toughness - (o.damage || 0) && !h.hasKw(o, 'first strike') && !h.hasKw(o, 'trample') && !h.hasKw(o, 'flying')); };
       return cands.slice().sort((a, b) => (killable(b) ? 1 : 0) - (killable(a) ? 1 : 0) || threat(g, b) - threat(g, a))[0];
     },
+    /** "Each opponent must attack with at least one creature each combat if able" (Seeker of Slaanesh): the creature we would sacrifice first. */
+    chooseForcedAttacker(g, cands, src) { return this.chooseSacrifice(g, cands, 1, src)[0] || cands[0]; },
     /** "…unless a player has this creature deal N damage to them" (Barbarian Bully): the AI never takes it (a pump is not worth life). */
     chooseUnlessDamage(g, ctx, w) { return false; },
     /** "Return three creatures you control to their owner's hand" (Dust Elemental): the ones a sacrifice would give up first. */
