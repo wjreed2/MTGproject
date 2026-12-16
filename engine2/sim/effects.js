@@ -8324,6 +8324,21 @@ const OPS = {
       ctx.chosenLandType = String(t).toLowerCase(); g.note(`    chooses ${t}`);
       return true;
     }
+    // T326 (read/choose.js own_pick: Heroic Sacrifice, Ascent of the Worthy): one creature you control (a target when the words say
+    // so), for the damage redirect after it (ctx.last / ctx.aimed). The AI takes the one best able to take it: indestructible, then
+    // the greatest toughness.
+    if (rd.form === 'own_pick') {
+      const cands = () => g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && (!rd.targeted || legalTarget(g, o, ctx)));
+      const val = o => (g.hasKw(o, 'indestructible') ? 1000 : 0) + (g.chars(o).toughness || 0);
+      const pickOne = () => { const c = cands().sort((x, y) => val(y) - val(x)); if (!c.length) return []; return ((g.isHuman && g.pilot.chooseCreatures ? g.pilot.chooseCreatures(g, c, 1, 'redirect', ctx) : null) || c).filter(o => c.includes(o)).slice(0, 1); };   // (the person chooses; the AI the first)
+      let o = null;
+      if (rd.targeted) { const p = chosen(g, e, ctx, pickOne); if (ctx.announcing) return false; o = (p || [])[0] || null; if (o && (o.zone !== 'battlefield' || !legalTarget(g, o, ctx))) o = null; }
+      else { if (ctx.announcing) return false; o = pickOne()[0] || null; }
+      if (!o) return false;
+      ctx.last = [o]; ctx.aimed = [o];
+      g.note(`    chooses ${o.def.name}`);
+      return true;
+    }
     // Hydroelectric Specimen: "you may change the target of target instant or sorcery spell with a single target to this creature".
     if (rd.form === 'to_self') {
       if (!g.table || !ctx.src || ctx.src.zone !== 'battlefield') return false;

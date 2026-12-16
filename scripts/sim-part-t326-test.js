@@ -8142,5 +8142,36 @@ row('each player gets a Banana; mine pays {G} for Llanowar Elves and I gain 2', 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Heroic Sacrifice: \"Choose target creature you control. Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead (if it's still on the battlefield). When that creature dies this turn, put its counters on up to one target creature you control and draw a card.\"");
+row('Hill Giant chosen: Lava Spike at me and Searing Spear at my Bears hit the Giant; it dies and I draw', () => {
+  const H = mk({ me: ['Heroic Sacrifice', 'Hill Giant', 'Grizzly Bears'], op: ['Searing Spear', 'Lava Spike'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); const gb = H.put('me:Grizzly Bears'); H.put('me:Heroic Sacrifice', 'hand'); H.settle(); H.t.active = g;
+  H.cast('me:Heroic Sacrifice', { pool: 'W1', aim: 'me:Hill Giant' }); H.settle();
+  check('Hill Giant chosen', H.log(/chooses Hill Giant/, 4).length === 1, H.log(/Heroic|chooses/, 4));
+  const l0 = g.you.life, h0 = g.you.hand.length;
+  H.put('op:Lava Spike', 'hand'); H.cast('op:Lava Spike', { pool: 'R', aim: 'player:me', keepTurn: true }); H.settle();   // (op casts during my turn: the shield lasts this turn)
+  check('my life unchanged, the Giant took the 3 (and died)', g.you.life === l0 && hg.zone !== 'battlefield' && H.log(/3 damage to me is dealt to Hill Giant instead/, 4).length === 1, [l0 - g.you.life, hg.zone, H.log(/Spike|damage/, 4)]);
+  const H2 = mk({ me: ['Heroic Sacrifice', 'Hill Giant', 'Grizzly Bears'], op: ['Searing Spear'], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me'); const hg2 = H2.put('me:Hill Giant'); const gb2 = H2.put('me:Grizzly Bears'); H2.put('me:Heroic Sacrifice', 'hand'); H2.settle(); H2.t.active = g2;
+  H2.cast('me:Heroic Sacrifice', { pool: 'W1', aim: 'me:Hill Giant' }); H2.settle();
+  const h2 = g2.you.hand.length;
+  H2.put('op:Searing Spear', 'hand'); H2.cast('op:Searing Spear', { pool: 'R1', aim: 'me:Grizzly Bears', keepTurn: true }); H2.settle();
+  check('Searing Spear at the Bears is dealt to the Giant instead', H2.log(/3 damage to Grizzly Bears is dealt to Hill Giant instead/, 6).length === 1 && gb2.zone === 'battlefield' && !gb2.damage, H2.log(/Spear|damage/, 6));
+  check('the Giant died and I drew a card', hg2.zone !== 'battlefield' && g2.you.hand.length === h2 + 1, [hg2.zone, g2.you.hand.length - h2]);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, [H.skips(), H2.skips()]);
+});
+
+console.log('Ascent of the Worthy: "I, II — Choose a creature you control. Until your next turn, all damage that would be dealt to creatures you control is dealt to that creature instead."');
+row('chapter I: the AI chooses Hill Giant (toughest); on op\'s turn Searing Spear at my Bears hits the Giant', () => {
+  const H = mk({ me: ['Ascent of the Worthy', 'Hill Giant', 'Grizzly Bears'], op: ['Searing Spear'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); const gb = H.put('me:Grizzly Bears'); H.put('me:Ascent of the Worthy', 'hand'); H.settle(); H.t.active = g;
+  H.cast('me:Ascent of the Worthy', { pool: 'WB1111' }); H.settle();
+  check('chooses Hill Giant', H.log(/chooses Hill Giant/, 4).length === 1, H.log(/Ascent|chooses/, 4));
+  H.turn('op', {});
+  H.put('op:Searing Spear', 'hand'); H.cast('op:Searing Spear', { pool: 'R1', aim: 'me:Grizzly Bears' }); H.settle();
+  check('still on op\'s turn: dealt to the Giant instead', H.log(/3 damage to Grizzly Bears is dealt to Hill Giant instead/, 4).length === 1 && gb.zone === 'battlefield' && !gb.damage && hg.zone !== 'battlefield', [gb.zone, hg.zone, H.log(/Spear|damage/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
