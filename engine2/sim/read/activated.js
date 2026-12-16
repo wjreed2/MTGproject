@@ -14,6 +14,7 @@
  *              exile_self                             "Exile this artifact"
  *              sac_self                               "Sacrifice this creature" (also a.cost.sacrifice)
  *              sac_x { kind }                         "Sacrifice X artifacts"
+ *              sac_mv_x                               "Sacrifice a creature with mana value X" (X = its mana value; Sidisi)
  *              sac_distinct { n, type }               "Sacrifice three artifact tokens with different names" (in cost.sacrifice.text)
  *              discard_hand | discard_random | discard_kind { n, f }
  *              gy_exile { n, x, kind, self }          "Exile two cards from your graveyard", "Exile X cards …", "… and this creature"
@@ -469,6 +470,8 @@ function readWith(a, line, selfName) {
     // T263: "Sacrifice one or more artifacts" (Radiant Lotus): any number from 1 (602.2b: chosen as it is paid), this one too when it is
     // of that kind; sac_x with oneOrMore (Game#activate passes them as ctx.removedAll: "for each artifact sacrificed this way")
     else if (c.sacrifice && /^one or more (artifact|creature|land|enchantment|permanent)s$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) rd.parts.push({ k: 'sac_x', kind: /^one or more ([a-z]+)s$/i.exec(String(c.sacrifice.text).trim())[1].toLowerCase(), oneOrMore: true });
+    // "Sacrifice a creature you control with mana value X other than Sidisi" (Sidisi, Regent of the Mire): one permanent, X its mana value
+    else if (c.sacrifice && /^with mana value x(?: other than [a-z0-9 ,'-]+)?$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct|mv_x)$/.test(p.k))) rd.parts.push({ k: 'sac_mv_x' });
     // FIX5 (D17): a count or several permanents in the sacrifice's own words ("two other creatures": Priest of Forgotten Gods;
     // "a Swamp and a Forest": Jarad; "this creature and another green creature": Magus of the Order; "a red creature, a green
     // creature, and a white creature": Behemoth's Herald): one sac_n part per piece, each paid with a different permanent
