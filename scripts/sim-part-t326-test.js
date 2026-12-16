@@ -8513,5 +8513,23 @@ for (const [pool, ok] of [[['U', 'U', 'C', 'C', 'C'], true], [['U', 'U', 'C', 'C
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Mega Flare: for each opponent, choose up to one target creature that player controls. Mega Flare deals damage equal to the greatest power among creatures you control to each of the chosen creatures");
+row('Serra Angel (4) and Hill Giant (3) yours: 4 damage to a creature of each opponent (op Gray Ogre, op2 Craw Wurm 6/4 both die); no Dragon unkicked; opponents untouched', () => {
+  const H = mk({ me: ['Mega Flare', 'Serra Angel', 'Hill Giant'], op: ['Gray Ogre'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  H.put('me:Serra Angel'); H.put('me:Hill Giant'); const go = H.put('op:Gray Ogre'), cw = H.put('op2:Craw Wurm');
+  const lo = [H.G('op').you.life, H.G('op2').you.life];
+  H.cast('me:Mega Flare', { pool: ['R', 'C', 'C'] }); H.settle();
+  check('both creatures died', go.zone === 'graveyard' && cw.zone === 'graveyard', [go.zone, cw.zone, H.log(/Flare|damage|dies/i, 6)]);
+  check('no player damage, no Dragon', H.G('op').you.life === lo[0] && H.G('op2').you.life === lo[1] && !H.G('me').bf.some(o => o.def.name === 'Dragon'), [H.G('op').you.life, H.G('op2').you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only one opponent has a creature: that one is hit, nothing else', () => {
+  const H = mk({ me: ['Mega Flare', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant'), go = H.put('op:Gray Ogre');
+  H.cast('me:Mega Flare', { pool: ['R', 'C', 'C'] }); H.settle();
+  check('Gray Ogre died (3 damage)', go.zone === 'graveyard', [go.zone, H.log(/Flare|damage/i, 6)]);
+  check('Hill Giant untouched', hg.zone === 'battlefield' && !(hg.damage > 0), H.log(/Flare|damage/i, 6));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
