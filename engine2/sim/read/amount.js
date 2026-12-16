@@ -374,7 +374,10 @@ function family(s) {
   if (/^for each card type among those cards$/.test(s)) return { what: 'count', count: 'batchTypes', t22: true };   // T222: a 'one or more cards put into your graveyard from your library' trigger's batch (Polluted Cistern: Game#move _gyBatch)
   if (/^any number of (?:them|those cards)$/.test(s)) return { what: 'count', count: 'lookedLeft', t22: true };   // T222: "you may put any number of them into your hand" (Search for Blex): up to all the cards looked at still in the library (drawToHand: the chooser may take fewer)
   if (/^for each card you put into your hand this way$/.test(s)) return { what: 'count', count: 'toHandWay', t22: true };   // T222: the put into your hand before it (effects.js drawToHand ctx.toHandWay; Search for Blex)
-  if (/^for each card returned to your hand this way$/.test(s)) return { what: 'count', count: 'handWay', t22: true };   // T203: the bounce before it (ctx.handWay; Paradoxical Outcome)
+  if (/^for each card returned to your hand this way$/.test(s)) return { what: 'count', count: 'handWay', t22: true };
+  // T326 (Wanderwine Farewell: "… for each permanent returned to its owner's hand this way"): the permanents the bounce before it
+  // moved from the battlefield to a hand, anyone's (effects.js bounce ctx.bouncedWay; a token counts, it went there before it ceased to exist)
+  if (/^for each (?:nonland )?permanent returned to (?:its owner's|their owners') hands? this way$/.test(s)) return { what: 'count', count: 'bouncedWay', t22: true };   // T203: the bounce before it (ctx.handWay; Paradoxical Outcome)
   if (/^for each card manifested this way$/.test(s)) return { what: 'count', count: 'manifestedWay', t22: true };   // T180: the manifest before it (ctx.manifestedWay; Kozilek, the Broken Reality)
   // T22: 'the greatest power among creature cards put into your graveyard this way' (Discerning Taste): the cards the step
   // before really put there (effects.js toGraveyards ctx.milled), as they are in the graveyard

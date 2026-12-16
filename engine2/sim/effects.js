@@ -14857,8 +14857,11 @@ for (const op of require('./read/branch').DUR_OPS) { const f0 = OPS[op]; OPS[op]
 // player's hand (ctx.handWay; read/amount.js count 'handWay'), whichever bounce path ran
 { const b0 = OPS.bounce; OPS.bounce = function (g, e, ctx) {
   if (ctx.announcing) return b0.call(this, g, e, ctx);
-  const before = new Set(g.you.hand); const r = b0.call(this, g, e, ctx);
+  const before = new Set(g.you.hand); const T = g.table ? g.table.games : [g]; const onBf = T.flatMap(h => h.bf.filter(o => o.zone === 'battlefield'));
+  const r = b0.call(this, g, e, ctx);
   ctx.handWay = (ctx.handWay || []).concat(g.you.hand.filter(o => !before.has(o)));
+  // T326: every permanent it moved from the battlefield to a hand, anyone's (a token too: count 'bouncedWay')
+  ctx.bouncedWay = (ctx.bouncedWay || []).concat(onBf.filter(o => o.zone === 'hand' || (o.isToken && o.zone !== 'battlefield')));
   return r;
 }; }
 { const f0 = OPS.create_token; OPS.create_token = function (g, e, ctx) {

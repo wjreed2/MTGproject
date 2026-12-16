@@ -7605,5 +7605,24 @@ row("a colored creature (Serra Angel) entering: nothing", () => {
   check('2/1', g.chars(em).power === 2, [g.chars(em).power]);
 });
 
+console.log("Wanderwine Farewell: return one or two target nonland permanents to their owners' hands; then if you control a Merfolk, create a 1/1 Merfolk token for each permanent returned to its owner's hand this way");
+row("with a Merfolk (Lord of Atlantis): two of op's creatures go back, two Merfolk tokens", () => {
+  const H = mk({ me: ['Wanderwine Farewell', 'Lord of Atlantis'], op: ['Serra Angel', 'Shivan Dragon'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Lord of Atlantis', 'battlefield'); const sa = H.put('op:Serra Angel', 'battlefield'), sd = H.put('op:Shivan Dragon', 'battlefield'); H.settle();
+  H.cast('me:Wanderwine Farewell', { pool: 'UU11111' }); H.settle();
+  const toks = g.bf.filter(o => o.isToken && /Merfolk/.test(o.def.name));
+  check('both back in a hand', sa.zone !== 'battlefield' && sd.zone !== 'battlefield', [sa.zone, sd.zone, H.log(/Farewell|return/i, 6)]);
+  check('two Merfolk tokens', toks.length === 2, [toks.length, H.log(/Merfolk/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no Merfolk: the creature goes back, no token', () => {
+  const H = mk({ me: ['Wanderwine Farewell'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sa = H.put('op:Serra Angel', 'battlefield'); H.settle();
+  H.cast('me:Wanderwine Farewell', { pool: 'UU11111' }); H.settle();
+  check('back', sa.zone !== 'battlefield', [sa.zone]);
+  check('no token', !g.bf.some(o => o.isToken), g.bf.filter(o => o.isToken).map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

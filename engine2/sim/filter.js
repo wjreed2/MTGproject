@@ -1326,6 +1326,7 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'lookedLeft') return ctx && ctx.revealed ? ctx.revealed.filter(o => o.zone === 'library').length : null;   // T222
     if (r.count === 'toHandWay') return ctx && ctx.toHandWay ? ctx.toHandWay.length : 0;   // T222
     if (r.count === 'handWay') return ctx && ctx.handWay ? ctx.handWay.length : 0;   // T203
+    if (r.count === 'bouncedWay') return ctx && ctx.bouncedWay ? ctx.bouncedWay.length : 0;   // T326 (effects.js bounce)
     if (r.count === 'manifestedWay') return ctx && ctx.manifestedWay != null ? ctx.manifestedWay : 0;   // T180
     if (r.count === 'enteredTurn') return g.turnLog('perm').filter(x => (!r.nontoken || !(x.obj && x.obj.isToken)) && r.types.some(t => x.def.types.has(t))).length;
     if (r.count === 'discardedPlayers') return (g.table ? g.table.games : [g]).filter(h => !h.eliminated && h.turnLog('discarded').length > 0).length;   // T326 (Azula, Ruthless Firebender)
