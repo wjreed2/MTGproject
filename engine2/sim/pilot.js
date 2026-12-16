@@ -3474,6 +3474,13 @@ function makePilot(options) {
         const info = handCast(g, o);
         if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
       }
+      // T326 cleave (Wash Away): the words in square brackets removed, a counter that lands where its printed words do not
+      if (!best) for (const o of g.you.hand) {
+        const cd = require('./cards').cleaveDef(o.def), ce = cd && counterEffect(cd);
+        if (!ce || ce.op !== 'counter_spell' || !effects.counterLands(ce, item, g)) continue;
+        const info = g.castable(o, 'cleave');
+        if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
+      }
       return best;
     },
     /** Answer removal aimed at `target` (or a sweeper, target null) with a protection spell? */

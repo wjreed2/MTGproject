@@ -199,7 +199,7 @@ const MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend'
 /** Keyword lines the data files as an alternative cost: each keyword's own part runs them. */
 const KW_LINE = /^(beam me up|basic landcycling|[a-z]+cycling|cycling|megamorph|morph|disguise|commander ninjutsu|ninjutsu|rebound|retrace|warp|prowl|mayhem|sneak|plot|unearth|encore|embalm|eternalize|scavenge|transmute|channel|forecast|reinforce|bloodrush|level up|craft|backup|blitz|dash|aftermath|escape|harmonize|freerunning|impending|station|web-slinging|exhaust|transfigure|outlast|fortify|equip|reconfigure|bestow|cleave|surge|spectacle|foretell|madness|jump-start|overload|suspend|prototype|disturb|awaken|emerge|evoke|flashback|miracle|mutate|entwine|casualty|paradigm)\b/i;   // (T195: paradigm's reminder filed as an alternative cost, Echocasting Symposium: Game#castParadigm)
 /** Ways to cast still not run by the kernel: their lines are unread. */
-const NOT_RUN = new Set(['cleave', 'mayhem', 'sneak', 'transfigure', 'station']);
+const NOT_RUN = new Set([/* (T326: cleave runs: Game#cast mode 'cleave', cards.js cleaveDef) */ 'mayhem', 'sneak', 'transfigure', 'station']);
 const COLOUR_WORD = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 const NUM_WORD = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
 const LAND_SUB = /^(plains|islands?|swamps?|mountains?|forests?)$/i;

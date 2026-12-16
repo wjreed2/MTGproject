@@ -342,8 +342,8 @@ function bonusHead(t) {
     if (/^(?:a )?permanent$/.test(w)) return Object.assign(out, { what: 'permanent' });
     if (/^(?:a )?nonland permanent$/.test(w)) return Object.assign(out, { what: 'nonland' });
     if (/^(?:a )?creature$/.test(w)) return Object.assign(out, { what: 'creature' });
-    // ("an artifact token", Roxanne: a Treasure is tapped AND sacrificed for its mana, and Game#sources adds no bonus to a
-    //  sacrificing ability: left unread until that is played)
+    // T326: "an artifact token" (Roxanne): a Treasure tapped and sacrificed for its mana is tapped for mana (Game#sources sacSelf)
+    if (/^(?:an? )?artifact token$/.test(w)) return Object.assign(out, { what: 'artifact_token' });
     return null;
   };
   let m;
