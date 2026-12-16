@@ -336,6 +336,9 @@ function grammar(rd, w) {
   // T326: "you may pay {X}. When you do, return target creature card with mana value X …" (Isareth the Awakener): the payment
   // is the choice, X the card's mana value (effects.js reanimate rd.payX: the card first, then {X} paid or the return skipped)
   s = s.replace(/^you may pay \{x\}\. when you do,? (?=return target [a-z ]*?cards? with mana value x\b(?! or))/, () => { rd.payX = true; return ''; });
+  // T326: "You may choose a creature card in your graveyard. If you do, return it to the battlefield …" (Cauldron's Gift): the
+  // card is chosen as it resolves, not targeted: one return of a card from your graveyard
+  s = s.replace(/^you may choose (an? [a-z ]+? card) in your graveyard\. if you do, return it (to the battlefield\b.*)$/, 'you may return $1 from your graveyard $2');
   s = s.replace(/^(?:if you do|when you do|if you can'?t|otherwise),? /, '');
   // T226: "Choose another target artifact creature you control. When that creature dies this turn, return it to the battlefield
   // tapped under your control." (Cryptek): the delayed trigger is runList's (RB.flow 27, effects.js whenDies); "it" is the dead creature

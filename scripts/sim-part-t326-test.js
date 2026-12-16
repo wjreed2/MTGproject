@@ -8709,5 +8709,17 @@ row('X=2: Watchwolf and Elvish Warrior to hand (one Watchwolf only; not Hill Gia
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Cauldron's Gift: adamant — if at least three black mana was spent, mill four cards. You may choose a creature card in your graveyard. If you do, return it to the battlefield with an additional +1/+1 counter on it");
+for (const [pool, mill] of [[['B', 'C', 'C', 'C', 'C'], 0], [['B', 'B', 'B', 'C', 'C'], 4]]) row(`paid {${pool.join('}{')}}: Craw Wurm back from the graveyard with a +1/+1 counter; ${mill} milled`, () => {
+  const H = mk({ me: ["Cauldron's Gift", 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cw = H.find('me:Craw Wurm');
+  g.move(cw, 'graveyard'); H.settle();
+  const gift = H.find("me:Cauldron's Gift"); const l0 = g.you.library.length - (gift.zone === 'library' ? 1 : 0);   // the Gift itself is cast from where the harness keeps it
+  H.cast("me:Cauldron's Gift", { pool }); H.settle();
+  check('Craw Wurm on the battlefield with one +1/+1 counter', cw.zone === 'battlefield' && (cw.counters['+1/+1'] || 0) === 1, [cw.zone, cw.counters, H.log(/Gift|return|Craw/i, 6)]);
+  check(`${mill} milled`, l0 - g.you.library.length === mill, [l0, g.you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
