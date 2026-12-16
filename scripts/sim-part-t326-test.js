@@ -7662,5 +7662,21 @@ row("op has Serra Angel (4) and Shivan Dragon (5), op2 a Craw Wurm: op's two die
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Gilt-Leaf Winnower: when this creature enters, you may destroy target non-Elf creature whose power and toughness aren't equal");
+row("op has Serra Angel (4/4), Craw Wurm (6/4) and Elvish Archers (2/1, an Elf): the Wurm is destroyed", () => {
+  const H = mk({ me: ['Gilt-Leaf Winnower'], op: ['Serra Angel', 'Craw Wurm', 'Elvish Archers'], op2: [] }, { ai: true, cards });
+  const sa = H.put('op:Serra Angel', 'battlefield'), cw = H.put('op:Craw Wurm', 'battlefield'), ea = H.put('op:Elvish Archers', 'battlefield'); H.settle();
+  H.put('me:Gilt-Leaf Winnower', 'battlefield'); H.settle();
+  check('Craw Wurm destroyed; the Angel and the Elf stay', cw.zone === 'graveyard' && sa.zone === 'battlefield' && ea.zone === 'battlefield', [cw.zone, sa.zone, ea.zone, H.log(/Winnower|destroy/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only Serra Angel (4/4) and Elvish Archers: nothing destroyed', () => {
+  const H = mk({ me: ['Gilt-Leaf Winnower'], op: ['Serra Angel', 'Elvish Archers'], op2: [] }, { ai: true, cards });
+  const sa = H.put('op:Serra Angel', 'battlefield'), ea = H.put('op:Elvish Archers', 'battlefield'); H.settle();
+  H.put('me:Gilt-Leaf Winnower', 'battlefield'); H.settle();
+  check('both stay', sa.zone === 'battlefield' && ea.zone === 'battlefield', [sa.zone, ea.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
