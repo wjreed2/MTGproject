@@ -6812,5 +6812,17 @@ row('graveyard Sol Ring (1), Memnite (creature), Mind Stone (2): Sol Ring return
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Spider-Man, To the Rescue: when he enters, you may tap him; when you do, another target nonattacking creature you control gains indestructible until end of turn');
+row("person, yes: my Gray Ogre attacking, Memnite not: Memnite gains indestructible, Gray Ogre doesn't; Spider-Man tapped", () => {
+  const H = mk({ me: ['Spider-Man, To the Rescue', 'Gray Ogre', 'Memnite'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const go = H.put('me:Gray Ogre'), mm = H.put('me:Memnite'); H.settle();
+  go.attacking = true;
+  H.ans.may = true;
+  const sm = H.put('me:Spider-Man, To the Rescue'); H.settle();
+  check('Spider-Man tapped; Memnite indestructible; Gray Ogre not', sm.tapped && g.hasKw(mm, 'indestructible') && !g.hasKw(go, 'indestructible'), [sm.tapped, g.hasKw(mm, 'indestructible'), g.hasKw(go, 'indestructible'), H.log(/Spider|indestructible|tap/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
