@@ -8734,5 +8734,28 @@ for (const lands of [2, 0]) row(`Shock kills the opponent's Gray Ogre; ${lands ?
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Enslaved Horror: when this creature enters, each other player may return a creature card from their graveyard to the battlefield');
+row("cast it: op's Gray Ogre and op2's Craw Wurm return under their owners' control; my Hill Giant and op's Sol Ring stay", () => {
+  const H = mk({ me: ['Enslaved Horror', 'Hill Giant'], op: ['Gray Ogre', 'Sol Ring'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Hill Giant', 'graveyard'); H.put('op:Gray Ogre', 'graveyard'); H.put('op:Sol Ring', 'graveyard'); H.put('op2:Craw Wurm', 'graveyard'); H.settle();
+  H.cast('me:Enslaved Horror', { pool: ['B', 'C', 'C', 'C'] }); H.settle();
+  const on = (seat, n) => H.G(seat).bf.some(o => o.def.name === n);
+  check("Gray Ogre on op's side, Craw Wurm on op2's", on('op', 'Gray Ogre') && on('op2', 'Craw Wurm'), [H.log(/Horror|return/i, 6)]);
+  check('Hill Giant and Sol Ring stay in the graveyards', !on('me', 'Hill Giant') && !on('op', 'Sol Ring') && !on('me', 'Gray Ogre'), [H.log(/Horror|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Visions of Dread: target opponent puts a creature card of their choice from their graveyard onto the battlefield under your control');
+row("target op: op's Gray Ogre (their only creature card; Sol Ring is not one) comes under my control; op2's Craw Wurm stays", () => {
+  const H = mk({ me: ['Visions of Dread'], op: ['Gray Ogre', 'Sol Ring'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('op:Gray Ogre', 'graveyard'); H.put('op:Sol Ring', 'graveyard'); H.put('op2:Craw Wurm', 'graveyard'); H.settle();
+  H.cast('me:Visions of Dread', { pool: ['B', 'B', 'C', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  check('Gray Ogre mine', g.bf.some(o => o.def.name === 'Gray Ogre'), [g.bf.map(o => o.def.name), H.log(/Visions|return|choose/i, 6)]);
+  check('Sol Ring and Craw Wurm stay', !g.bf.some(o => /Sol Ring|Craw Wurm/.test(o.def.name)) && !H.G('op2').bf.some(o => o.def.name === 'Craw Wurm'), [g.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

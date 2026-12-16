@@ -11250,10 +11250,12 @@ function gyReturn(g, e, ctx) {
       const got = [];
       // T226 (Drana): only the defending player chooses, one nonlegendary creature card
       if (rd.oppChoose === 'defending') { pinDefending(g, ctx); for (let i = left.length - 1; i >= 0; i--) if (rd.nonLegendary && left[i].def.isLegendary) left.splice(i, 1); }
-      const choosers = rd.oppChoose === 'defending' ? (ctx.defending ? [{ game: ctx.defending }] : []) : g.table ? g.livingOpps() : [];
+      // T326 (Visions of Dread): the target opponent (chosen as it went on the stack) chooses one from their own graveyard
+      const tpo = rd.oppChoose === 'target' ? (ctx.tpNow && ctx.tpNow.opp && !ctx.tpNow.opp.dead ? ctx.tpNow.opp : null) : null;
+      const choosers = rd.oppChoose === 'defending' ? (ctx.defending ? [{ game: ctx.defending }] : []) : rd.oppChoose === 'target' ? [tpo].filter(Boolean) : g.table ? g.livingOpps() : [];
       // T313 (Dredge the Mire): each opponent chooses one from THEIR OWN graveyard; it comes under your control
-      if (rd.oppChoose === 'own') {
-        const ff = Object.assign({}, f || {}, { zone: null, controller: null }), took = [];
+      if (rd.oppChoose === 'own' || rd.oppChoose === 'target') {
+        const ff = Object.assign({}, f || {}, { zone: null, controller: null }, rd.oppType && !(f && f.types && f.types.length) ? { types: [rd.oppType] } : {}), took = [];
         for (const p of choosers) {
           const h = p.game, cs = h.you.graveyard.filter(o => !o.isToken && F.matches(h, ff, o, ctx.src));
           if (!cs.length) continue;
@@ -11510,7 +11512,7 @@ function gyReturn(g, e, ctx) {
     const seats0 = [g].concat(g.table ? g.livingOpps().map(p => p.game) : []).filter(h => rd.who !== 'each_opponent' || h !== g);
     const picked = [];
     for (const h of seats0) {
-      const cs = h.you.graveyard.filter(o => (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(h, Object.assign({}, f, { types: f.types && f.types.length ? f.types : rd.to === 'battlefield' ? ['permanent'] : undefined }), o, ctx.src));
+      const cs = h.you.graveyard.filter(o => (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(h, Object.assign({}, f, { types: f.types && f.types.length ? f.types : rd.to === 'battlefield' ? ['permanent'] : undefined }, f.controller === 'opp' ? { controller: null } : {}), o, ctx.src));   // (T326 Enslaved Horror: the data's "opp" is whose graveyard, each chooser's own)
       const k = rd.all ? cs.length : Math.min(rd.n || 1, cs.length);
       const ps = rd.all ? cs : (h.pilot.chooseCards(h, cs, k, where) || []).filter(o => cs.includes(o)).slice(0, k);
       for (const o of ps) picked.push({ h, o });
