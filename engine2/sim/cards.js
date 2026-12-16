@@ -1945,6 +1945,13 @@ function tokenAbilities(text) {
     effects: [{ op: 'sacrifice_forced', target: { who: 'you', object: { or_self: true } } },
       { op: 'reanimate', zone_from: 'graveyard', zone_to: 'battlefield', target: { who: 'you', object: { named: m[1], zone: 'graveyard' }, n_targets: 1 }, text: 'return target card named ' + m[1] + ' from your graveyard to the battlefield' },
       { op: 'grant_keyword', keyword: 'Haste', duration: 'eot', text: 'It gains haste until end of turn.' }] }));
+  // T326: "At the beginning of your upkeep, sacrifice another creature. If you can't, this token deals 6 damage to you." (Rite of
+  // Belzenlok's Demon): Lord of the Pit's own shape (a forced sacrifice of another creature, "if you can't" the damage)
+  take(/at the beginning of your upkeep, sacrifice another creature\. if you can'?t, this (?:token|creature) deals (\d+) damage to you\.?/i, m => ({ kind: 'triggered',
+    trigger: { event: 'upkeep', subject: { or_self: true }, controller_scope: 'you', condition: null, once_each_turn: false },
+    effects: [{ op: 'sacrifice_forced', target: { who: 'you', object: { types: ['creature'], other: true } }, text: 'sacrifice another creature' },
+      { op: 'branch', condition: { text: "If you can't" }, sub: [{ op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'you' } }] }],
+    text: "At the beginning of your upkeep, sacrifice another creature. If you can't, this token deals " + m[1] + ' damage to you.' }));
   // T326: "Whenever this token deals damage to a planeswalker, destroy that planeswalker." (Vraska, Swarm's Eminence's Assassin):
   // the card data's own shape (Hooded Blightfang's: read/trigger_damage.js reads the recipient from the words)
   take(/whenever this (?:token|creature) deals damage to a planeswalker, destroy that planeswalker\.?/i, m => ({ kind: 'triggered', trigger: { event: 'deals_damage', subject: { or_self: true }, controller_scope: 'you' },

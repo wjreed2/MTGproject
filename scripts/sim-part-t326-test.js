@@ -8341,5 +8341,22 @@ for (const [gy, pool, want] of [[['Grizzly Bears'], 'BCC', 'Grizzly Bears'], [['
   });
 }
 
+console.log("Rite of Belzenlok: III — a 6/6 Demon token with flying, trample, and \"At the beginning of your upkeep, sacrifice another creature. If you can't, this token deals 6 damage to you.\"");
+for (const others of [true, false]) row(`my upkeep with the Demon ${others ? 'and Cleric tokens: one Cleric sacrificed, no damage' : 'alone: 6 damage to me'}`, () => {
+  const H = mk({ me: ['Rite of Belzenlok'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), s = H.put('me:Rite of Belzenlok', 'battlefield'); H.settle();
+  while (!g.bf.some(o => o.def.name === 'Demon') && g.bf.includes(s) && ((s.counters || {}).lore || 0) < 3) { g.addCounter(s, 'lore', 1); H.settle(); }
+  const dm = g.bf.find(o => o.def.name === 'Demon'); check('a Demon token', !!dm, g.bf.map(o => o.def.name));
+  if (!dm) return;
+  check('the Demon is 6/6 with flying and trample', g.chars(dm).power === 6 && g.hasKw(dm, 'flying') && g.hasKw(dm, 'trample'), [g.chars(dm).power, g.hasKw(dm, 'flying'), g.hasKw(dm, 'trample')]);
+  if (!others) for (const o of g.bf.filter(o => o.def.name === 'Cleric')) g.move(o, 'graveyard');
+  H.settle();
+  const n0 = g.bf.filter(o => o.def.name === 'Cleric').length, l0 = g.you.life;
+  H.turn('me', {});
+  const n1 = g.bf.filter(o => o.def.name === 'Cleric').length;
+  check(others ? 'one Cleric fewer, no damage, the Demon stays' : '6 damage to me, the Demon stays', (others ? n0 >= 1 && n1 === n0 - 1 && g.you.life === l0 : g.you.life === l0 - 6) && dm.zone === 'battlefield', [n0, n1, l0, g.you.life, H.log(/Demon|sacrifice|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
