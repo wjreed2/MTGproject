@@ -138,6 +138,8 @@ function makePilot(options) {
       else if (ex('sweep3') && g.table && sweepShape(def)) p.sweeper = true;                // All Is Dust, a mass -X/-X
       // An edict ("each opponent sacrifices a creature"), however the data nests it: cast at what the opponents would lose.
       else if (ex('edict') && isEdict(def)) { p.needsOpposingTarget = true; v = 0; }
+      // "Target creature gets -5/-5 until end of turn" (Dismember): removal, not a pump of our own.
+      else if (ex('shrink') && shrinkSpell(def)) { p.needsOpposingTarget = true; v = 0; }
       // A spell that must target something only an opponent could own has no legal target.
       else if (phantomList) { p.needsOpposingTarget = true; v = 0; }
       p.draws = def.statics.some(rec => (rec.a.effects || []).some(e => e.op === 'draw' || e.op === 'mill'));
@@ -244,6 +246,12 @@ function makePilot(options) {
       const asKw = e => { const k = e.op === 'restriction' ? RULES.restrictionKeywords(e, { text: d.text }) : null; return k && PROTECT_KW.test(k[0]) ? Object.assign({}, e, { op: 'grant_keyword', keyword: k[0] }) : e; };
       const es = spellEffects(d).map(asKw).filter(e => e.op === 'grant_keyword' && PROTECT_KW.test(e.keyword || '') && e.target && e.target.object && e.target.object.controller === 'you');
       if (es.length) out = { mass: es.every(e => e.target.object.all), kws: new Set(es.map(e => String(e.keyword).toLowerCase())), types: (es[0].target.object.types || []).map(t => String(t).toLowerCase()) };
+      // "Target creature gains 'When this creature dies, return it to the battlefield …'" (Undying Malice, Not Dead After All):
+      // it still dies, and comes back — an answer to destroy and damage, kept as 'returns'.
+      else if (ex('undying')) {
+        const ret = spellEffects(d).filter(e => e.op === 'grant_ability' && e.target && e.target.object && e.target.object.controller !== 'opp' && /when this creature dies, return it to the battlefield/i.test(e.text || ''));
+        if (ret.length) out = { mass: ret.every(e => e.target.object.all), kws: new Set(['returns']), types: (ret[0].target.object.types || []).map(t => String(t).toLowerCase()) };
+      }
     }
     return (d._prot = out);
   }
@@ -348,13 +356,13 @@ function makePilot(options) {
   /** Cheap instant-speed spot removal: worth holding for an attack or the end of an opponent's turn. */
   function holdRemoval(g, d) {
     if (!g.table || !isInstant(d) || d.isPermanent || d.mv > 3) return false;
-    if (d._holdR === undefined) d._holdR = spellEffects(d).some(e => REMOVES.has(e.op) && effects.isPhantom(e));
+    if (d._holdR === undefined) d._holdR = spellEffects(d).some(e => (REMOVES.has(e.op) && effects.isPhantom(e)) || (ex('shrink') && shrinkOf(e) > 0));
     return d._holdR && !!profile(g, d).needsOpposingTarget;
   }
   /** Could this removal spell be pointed at that permanent? */
   function canHit(g, d, o) {
     if (o.zone !== 'battlefield' || g.hasKw(o, 'hexproof') || g.hasKw(o, 'shroud')) return false;
-    return spellEffects(d).some(e => REMOVES.has(e.op) && effects.isPhantom(e) && !(e.op === 'destroy' && g.hasKw(o, 'indestructible'))
+    return spellEffects(d).some(e => ((REMOVES.has(e.op) && effects.isPhantom(e) && !(e.op === 'destroy' && g.hasKw(o, 'indestructible'))) || (ex('shrink') && shrinkOf(e) > 0 && shrinkKills(g, e, o)))
       && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, null));
   }
   function removalFor(g, target) {
@@ -373,7 +381,7 @@ function makePilot(options) {
     let out = null;
     if (isInstant(d) && !d.isPermanent) {
       const es = spellEffects(d);
-      if (!es.some(e => effects.isPhantom(e) || e.op === 'damage' || e.op === 'counter_spell')) {
+      if (!es.some(e => effects.isPhantom(e) || e.op === 'damage' || e.op === 'counter_spell' || (ex('shrink') && shrinkOf(e) > 0))) {
         let p = 0, t = 0, single = false; const kws = [];
         for (const e of es) {
           const f = e.target && e.target.object;
@@ -443,14 +451,18 @@ function makePilot(options) {
   // A player under "whenever enchanted player is attacked" (Curse of Opulence): attacking them pays.
   const cursedAttacked = (g, p) => !!(g.table && g.table.curses) && g.table.games.some(x => !x.eliminated && x.bf.some(o => o.enchantsPlayer === p.game && /enchanted player is attacked/i.test(o.def.text || '')));
   const boardPower = game => !game ? 0 : game.bf.reduce((n, o) => n + (game.isCreature(o) ? Math.max(0, game.combatPower(o)) : 0), 0);
+  /** "Target creature gets -N/-N until end of turn" (Dismember): N, for a spell aimed at one creature not limited to ours; else 0. */
+  const shrinkOf = e => (e && e.op === 'pump' && e.pump && !e.n && e.pump.t < 0 && e.pump.p <= 0 && e.target && e.target.object && !e.target.object.all && e.target.object.controller !== 'you' && !e.target.object.or_self ? -e.pump.t : 0);
+  const shrinkSpell = d => { const es = spellEffects(d); return !d.isPermanent && es.length > 0 && es.every(e => shrinkOf(e) > 0); };
+  const shrinkKills = (g, e, o) => { const h = o.home || g, c = h.chars(o); return c.toughness - (o.damage || 0) <= shrinkOf(e); };
   const sweepShape = d => spellEffects(d).some(x => (/^(destroy|exile|sacrifice_forced)$/.test(x.op) || (x.op === 'pump' && ((x.pump && x.pump.t <= -2 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))))) && x.target && x.target.object && x.target.object.all
-    && x.target.object.controller !== 'you' && x.target.object.controller !== 'opp' && (x.target.object.types || []).some(t => /creature|permanent/i.test(t)));
+    && x.target.object.controller !== 'you' && (x.target.object.controller !== 'opp' || ex('wrath1')) && (x.target.object.types || []).some(t => /creature|permanent/i.test(t)));
   // Power a sweeper removes from our board and from the opponents', reading its filter and (for damage) its size.
   function sweepToll(g, d) {
     // A spell's own effects, or (Massacre Wurm) what a permanent does as it enters.
     const effs = d.isPermanent ? d.triggers.filter(r => r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !(r.a.trigger.subject.types || []).length).flatMap(r => r.a.effects || []) : spellEffects(d);
     const shrink = x => x.op === 'pump' && ((x.pump && x.pump.t < 0 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || '')));
-    const e = effs.find(x => (/^(destroy|exile|damage|bounce|tuck|sacrifice_forced)$/.test(x.op) || shrink(x)) && x.target && x.target.object && x.target.object.all && x.target.object.controller !== 'you' && (!x.target.object.types || !x.target.object.types.length || x.target.object.types.some(t => /creature|permanent/i.test(t))) && (d.isPermanent || x.target.object.controller !== 'opp'));
+    const e = effs.find(x => (/^(destroy|exile|damage|bounce|tuck|sacrifice_forced)$/.test(x.op) || shrink(x)) && x.target && x.target.object && x.target.object.all && x.target.object.controller !== 'you' && (!x.target.object.types || !x.target.object.types.length || x.target.object.types.some(t => /creature|permanent/i.test(t))) && (d.isPermanent || x.target.object.controller !== 'opp' || ex('wrath1')));
     if (!e) return null;
     const oneSided = e.target.object.controller === 'opp';
     const f = Object.assign({}, e.target.object, { all: null, controller: null, zone: null });
@@ -478,12 +490,16 @@ function makePilot(options) {
       // An edict: each opponent gives up the creature they value least, so it is worth the sum of those.
       const who = e.target && e.target.who;
       if (ex('edict') && e.op === 'sacrifice_forced' && (who === 'each_opponent' || who === 'target_opponent' || who === 'target_player' || who === 'each_player')) {
-        const f = Object.assign({ types: ['creature'] }, e.target.object, { controller: null });
-        const per = g.livingOpps().map(p => { const cs = p.game.bf.filter(o => F.matches(p.game, f, o, null)); return cs.length ? Math.min(...cs.map(o => threat(g, o))) + 2 : 0; });
+        // "… with the greatest mana value among creatures and planeswalkers they control" (Flare of Malice): their best one goes, not
+        // their least (the words are the choice, not a filter: read as one, they matched nothing and the edict was worth 0).
+        const sup = ex('edictmax') && /\bwith the (?:greatest|highest) (?:mana value|power)\b/i.test((e.target.object && e.target.object.text) || '');
+        const f = Object.assign({ types: ['creature'] }, e.target.object, { controller: null }, sup ? { text: null } : {});
+        const per = g.livingOpps().map(p => { const cs = p.game.bf.filter(o => F.matches(p.game, f, o, null)); return cs.length ? (sup ? Math.max(...cs.map(o => threat(g, o))) : Math.min(...cs.map(o => threat(g, o)))) + 2 : 0; });
         const mine = who === 'each_player' ? g.bf.filter(o => F.matches(g, f, o, null)).length : 0;
         best = Math.max(best, who === 'each_opponent' || who === 'each_player' ? (mine ? 0 : per.reduce((a, b) => a + b, 0)) : Math.max(0, ...per));
         continue;
       }
+      if (ex('shrink') && shrinkOf(e) > 0) { for (const o of g.foreignBf()) if (g.isCreature(o) && shrinkKills(g, e, o) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, null)) best = Math.max(best, threat(g, o)); continue; }
       if (!effects.isPhantom(e) || e.op === 'counter_spell' || e.op === 'tap') continue;
       if (e.op === 'fight' && !g.bf.some(o => g.isCreature(o))) continue;
       const f = Object.assign({}, e.target && e.target.object, { controller: null });
@@ -692,12 +708,35 @@ function makePilot(options) {
   // `cast` shifts how eagerly a card that is worth casting gets cast; `activate: false` leaves its abilities alone.
   const CARDS = P.cards || null;
   const lesson = obj => (CARDS && CARDS[obj.def.name]) || null;
+  /**
+   * How many of the plan's missing pieces a spell would put straight from the library into the graveyard ("Search your library
+   * for up to three creature cards, put them into your graveyard": Buried Alive; Entomb): the pieces still in the library that
+   * its search can find, up to the number it takes. 0 for anything else.
+   */
+  function binsPieces(g, d, st) {
+    if (d.isPermanent || !st || st.ready || !g.you) return 0;
+    const RSL = require('./read/search_library');
+    let best = 0;
+    for (const e of spellEffects(d)) {
+      if (e.op !== 'search_library') continue;
+      const rd = e.rd || RSL.read(e, null, d);
+      if (!rd || rd.to !== 'graveyard' || (rd.whose && rd.whose !== 'owner' && rd.whose !== 'you')) continue;
+      const n = Number.isFinite(+rd.n) && +rd.n > 0 ? +rd.n : 1;
+      const lib = g.you.library;
+      const k = st.missing.filter(m => m.zone !== 'hand' && m.zone !== 'battlefield' && m.any.some(x => lib.some(o => o.def.name === x.name) && (!rd.find || rd.find.any || RSL.fits(rd.find, x)))).length;
+      best = Math.max(best, Math.min(n, k));
+    }
+    return best;
+  }
   function priority(g, obj) {
     if (comboPlan(g)) {
       const st = comboState(g);
       // Hold it until the pieces are in the graveyard — unless it is itself how they get there (a loot trigger: Thranduil's
       // "whenever another legendary Elf enters, draw two, then discard"), with something to set it off.
       if (isHost(g, obj.def)) return hostPriority(g, obj, st);
+      // A spell that puts missing pieces straight into the graveyard is the plan's best card: ahead of ramp and bodies
+      // (judged on Thranduil: Buried Alive at 78 lost to every 4-drop creature and sat in hand for turns).
+      if (ex('gytutor')) { const nb = binsPieces(g, obj.def, st); if (nb > 0) return 90 + 3 * nb; }
       // It belongs in the graveyard: kept out of play — unless it can put itself there once cast (Devoted Druid's -1/-1
       // untaps; a creature with a sacrifice outlet in play), the one way a piece stuck in hand gets binned without a discard.
       if (st.missing.length && comboWanted(g, obj.def) && g.you.hand.includes(obj)) return ex('selfbin') && selfBins(g, obj.def) ? Math.max(1, priority0(g, obj)) + 20 : 0;
@@ -867,6 +906,28 @@ function makePilot(options) {
     return pr - Math.max(0, d.mv - (lands + 2)) * 6;            // cards we cannot cast soon are worth less
   }
 
+  /** The colours a land (or mana permanent) can make. */
+  function landColours(o) {
+    const d = o.def, raw = d.intrinsicMana.concat(d.manaAbilities.map(r => JSON.stringify(r.a.effects || []))).join(' ');
+    // A land with no mana ability of its own that searches for one (fetch lands, Evolving Wilds) finds what is needed.
+    if (d.isLand && !d.intrinsicMana.length && !d.manaAbilities.length) return /search your library/i.test(d.text || '') ? new Set('WUBRG') : new Set();
+    if (/any|chosen|commander/i.test(raw)) return new Set('WUBRG');
+    return new Set((raw.match(/\b[WUBRG]\b|"mana":"[WUBRGC{}]+"/g) || []).join('').replace(/[^WUBRG]/g, ''));
+  }
+  /**
+   * A land searched for (Elven Passage, a fetch land, Cultivate): how many cards we want to cast (and the commander) it would
+   * newly give a colour to, counting the sources in play and the lands already in hand as had. Judged on Thranduil: Elven
+   * Passage fetched a Swamp with two Swamps in hand and three green cards waiting, and the game never saw green.
+   */
+  function colourFixes(g) {
+    const have = new Set();
+    for (const o of g.bf) if (o.def.isLand || o.def.manaAbilities.length) for (const c of landColours(o)) have.add(c);
+    for (const o of g.you.hand) if (o.def.isLand) for (const c of landColours(o)) have.add(c);
+    const wanted = g.you.hand.filter(o => !o.def.isLand && o.def.cost && priority(g, o) > 0).map(o => o.def.cost);
+    if (g.commander && g.commander.zone === 'command' && g.commander.def.cost) wanted.push(g.commander.def.cost);
+    const payable = (cost, cols) => (cost.pips || []).every(p => p === 'C' || /[^WUBRG]/.test(p) || [...p].some(c => cols.has(c)));
+    return o => { const cols = new Set([...have, ...landColours(o)]); let n = 0; for (const w of wanted) if (payable(w, cols) && !payable(w, have)) n++; return n; };
+  }
   function playLand(g) {
     if (g.you.landsPlayed >= g.landPlays()) return false;
     if (g.you.library.length <= 30 && landsInPlay(g) >= 4 && wouldDeck(g, 0)) return false;   // a landfall engine would draw the library out
@@ -894,13 +955,7 @@ function makePilot(options) {
       || /onto the battlefield tapped|enters tapped\.?$/i.test(o.def.isLand && !o.def.manaAbilities.length && !o.def.intrinsicMana.length ? (o.def.text || '') : '');
     // Ask the rules whether it would enter tapped right now (a check land with its land out, a Temple, a tri-land).
     const tapped = o => (ex('land') && o.def.isLand ? g._entersTapped(o, true) : tapped0(o));
-    const colourSet = o => {
-      const d = o.def, raw = d.intrinsicMana.concat(d.manaAbilities.map(r => JSON.stringify(r.a.effects || []))).join(' ');
-      // A land with no mana ability of its own that searches for one (fetch lands, Evolving Wilds) finds what is needed.
-      if (d.isLand && !d.intrinsicMana.length && !d.manaAbilities.length) return /search your library/i.test(d.text || '') ? new Set('WUBRG') : new Set();
-      if (/any|chosen|commander/i.test(raw)) return new Set('WUBRG');
-      return new Set((raw.match(/\b[WUBRG]\b|"mana":"[WUBRGC{}]+"/g) || []).join('').replace(/[^WUBRG]/g, ''));
-    };
+    const colourSet = landColours;
     const have = new Set();
     for (const o of g.bf) if (o.def.isLand || o.def.manaAbilities.length) for (const c of colourSet(o)) have.add(c);
     const wanted = g.you.hand.filter(o => !o.def.isLand && priority(g, o) > 0).map(o => ({ cost: o.def.cost, pr: priority(g, o) }));
@@ -1854,7 +1909,8 @@ function makePilot(options) {
     choosePayLifeKeep(g, o, life) { return g.you.life - life >= 20; },
     chooseCards(g, cands, n, to) {
       const want = o => !comboPlan(g) ? (to !== 'graveyard' ? pairWant(g, o.def) : 0) : comboWanted(g, o.def) ? 1000 + comboWant(g, o.def) : (to !== 'graveyard' && isHost(g, o.def) && o.zone !== 'battlefield' && !g.bf.some(x => isHost(g, x.def))) ? 900 : (to !== 'graveyard' && comboWant(g, o.def) > 0) ? 600 + comboWant(g, o.def) : 0;
-      const score = o => want(o) + (o.def.isLand ? (to === 'battlefield' ? 75 : keepValue(g, o)) : keepValue(g, o) + (to === 'battlefield' ? o.def.mv * 3 : 0));
+      const fix = ex('fetchcol') && (to === 'battlefield' || to === 'hand') && cands.length > 1 && cands.every(o => o.def.isLand) ? colourFixes(g) : null;   // a land search only: a tutor's best card is not a land for colour
+      const score = o => want(o) + (o.def.isLand ? (to === 'battlefield' ? 75 : keepValue(g, o)) + (fix ? 20 * fix(o) : 0) : keepValue(g, o) + (to === 'battlefield' ? o.def.mv * 3 : 0));
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
     },
     chooseCreatures(g, cands, n, purpose, ctx, op) {
@@ -3427,7 +3483,7 @@ function makePilot(options) {
         const pr = protection(o.def);
         if (!pr || (target ? pr.mass && false : !pr.mass)) continue;
         if (target && !pr.mass && pr.types.length && !pr.types.some(t => t === 'permanent' || target.def.types.has(t))) continue;
-        const stops = op === 'destroy' || op === 'damage' ? (pr.kws.has('indestructible') || pr.kws.has('hexproof') || pr.kws.has('shroud') || pr.kws.has('protection')) : (pr.kws.has('hexproof') || pr.kws.has('shroud') || pr.kws.has('protection'));
+        const stops = op === 'destroy' || op === 'damage' ? (pr.kws.has('indestructible') || pr.kws.has('hexproof') || pr.kws.has('shroud') || pr.kws.has('protection') || pr.kws.has('returns')) : (pr.kws.has('hexproof') || pr.kws.has('shroud') || pr.kws.has('protection'));
         if (!stops || (!target && !pr.kws.has('indestructible') && op === 'destroy')) continue;
         const info = handCast(g, o);
         if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
@@ -3666,6 +3722,29 @@ function makePilot(options) {
         if (!o.def.isPermanent || !require('./read/keyword').hasFlash(o.def) || priority(g, o) <= 0) continue;
         const info = handCast(g, o);
         if (info) return { obj: o, info };
+      }
+      if (w.next && ex('spareprot')) { const sp = this.spareGuard(g); if (sp) return sp; }
+      return null;
+    },
+    /**
+     * The turn before ours, with mana that untaps anyway: a spare protection or pump instant whose effect lasts — a +1/+1
+     * counter (Snakeskin Veil, Biosynthic Burst), a Role token (Royal Treatment), life (Tamiyo's Safekeeping) — on our best
+     * creature. Spare: another protection card stays in hand, or the hand is big enough that cards go at cleanup. Judged on
+     * Helga: her protection spells were cast only against targeted removal, sat in hand all game and were discarded to hand size.
+     */
+    spareGuard(g) {
+      const guards = g.you.hand.filter(o => !o.def.isLand && !o.def.isPermanent && (protection(o.def) || trickOf(o.def)));
+      const full = g.you.hand.length >= 7;
+      if (!(guards.length >= 2 || (full && guards.length))) return null;
+      const lasting = d => spellEffects(d).some(e => ((e.op === 'put_counter' && (e.counter_kind || '+1/+1') === '+1/+1') || e.op === 'create_token' || e.op === 'gain_life' || e.op === 'draw'));
+      const mine = g.bf.filter(x => g.isCreature(x) && !x.phasedOut && !g.hasKw(x, 'shroud')).sort((a, b) => threat(g, b) - threat(g, a));
+      if (!mine.length) return null;
+      for (const o of guards.filter(x => lasting(x.def)).sort((a, b) => a.def.mv - b.def.mv)) {
+        const pr = protection(o.def);
+        const t = mine.find(x => !pr || pr.mass || !pr.types.length || pr.types.some(ty => ty === 'permanent' || x.def.types.has(ty)));
+        if (!t) continue;
+        const info = handCast(g, o);
+        if (info) return { obj: o, info, target: t };
       }
       return null;
     },

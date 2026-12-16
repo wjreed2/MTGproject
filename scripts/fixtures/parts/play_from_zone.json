@@ -5962,7 +5962,7 @@
     {
      "top": [
       "me:Lightning Bolt",
-      "me:Plains"
+      "me:Forest"
      ]
     },
     {
@@ -5976,7 +5976,7 @@
     {
      "where": {
       "me:Hill Giant": "battlefield",
-      "me:Plains": "battlefield",
+      "me:Forest": "battlefield",
       "me:Lightning Bolt": "library",
       "op:Serra Angel": "battlefield"
      }
@@ -6012,7 +6012,7 @@
     },
     {
      "top": [
-      "op:Plains"
+      "op:Forest"
      ]
     },
     {
@@ -6026,7 +6026,7 @@
     {
      "where": {
       "me:Hill Giant": "battlefield",
-      "op:Plains": "battlefield"
+      "op:Forest": "battlefield"
      }
     },
     {

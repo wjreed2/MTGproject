@@ -1570,3 +1570,48 @@ owner asked to leave it out; its findings are not used), with Vren, Tergrid, Mar
 ### Measured
 
 - Kernel checks 590 → 609. `npm test`, smoke and integration tests pass.
+
+## Fifteenth round — cards the AI never casts, and a Thranduil judge round (2026-12-16)
+
+The playtest dashboard counts, per owner deck, how often a card is cast once it is in hand. Cards cast in under ~10% of
+the games that drew them were traced: every main phase they sat in hand (could the mana pay, the pilot's priority), every
+response window, and how each left the hand. Most were the pilot's valuation, not the rules. Each fix has an
+`expert-<key>` switch and was measured in 400 games against random threes of the eleven house decks the playtest
+server seats (seeds 1–4, 25 pods each, seat 0 switched, the same pods both arms; one standard error is about 1.5 points
+at 10%, 2.1 at 25%, 2.5 at 50%).
+
+| key | what was wrong | deck | wins, off → on |
+|---|---|---|---|
+| `gytutor` | Buried Alive / Entomb priority 78, under every 4-drop creature (84–85): held for turns while the plan waited on the pieces they fetch | Thranduil | 39 → 41 |
+| `spareprot` | protection instants were cast only against targeted removal; the rest sat in hand and went to hand size. Now, at the end of the turn before ours, a spare one whose effect lasts (+1/+1 counter, Role token, life) goes on our best creature; one is kept unless the hand is full | Helga | 92 → 96 |
+| `edictmax` | "sacrifices … with the greatest mana value among …" read the choice as a filter: it matched nothing, so the edict was worth 0 (Flare of Malice never cast) | Vren | |
+| `shrink` | "Target creature gets -5/-5" read as a combat trick of ours (Dismember held for combat, never cast) | Vren | |
+| `wrath1` | a one-sided sweeper was left out of the sweeper logic and nothing else picked it up (In Garruk's Wake never cast) | Vren | |
+| `undying` | "When this creature dies, return it" was no answer to removal (Undying Malice, Not Dead After All) | Vren | |
+| (four together) | | Vren | 200 → 204 |
+| `fetchcol` | a land searched for was the first that fit (all lands scored 75): Elven Passage fetched a third Swamp with green cards waiting | Thranduil | 40 → 41 |
+
+All are inside noise on these decks, and none loses; they are kept as correct play. The engine resolved every one of
+these cards right (Flare of Malice takes the greatest mana value; Dismember kills the creature it is aimed at).
+
+Measured and dropped (no effect): casting a combo piece held in hand with spare mana once no discard outlet is left
+(38 → 38), and a priority bonus for legendary Elves while Thranduil is out (his loot trigger digs; 39 → 39).
+
+### Thranduil judge round (18 games read inline, seeds 5 and 9)
+
+- Won games went off as planned (round 9, the four pieces binned by Entomb, Buried Alive and the loot trigger).
+- Misplays: Buried Alive held behind creatures (game 1: three turns; game 2: never cast, Thranduil held "until the
+  pieces are in" with the card that bins them in hand) → `gytutor`; Elven Passage fetching the wrong colour → `fetchcol`.
+- Not misplays: Lathril, Immaculate Magistrate and Imperious Perfect "stuck in hand" are held on purpose (wanted in
+  the graveyard); Intruder Alarm waits for the go-off turn.
+- What limits the deck is speed, not play: in 200 traced losses Thranduil is out at round 8.3 with three or four
+  pieces still in the library; the combo plan still beats fair play (41 vs 35 wins without it).
+
+### Not fixed
+
+- Helga's Shore Up / Biosynthic Burst untapping Helga for a second tap of her X mana.
+- Zero Point Ballad (an X sweeper) and Blasphemous Edict (each player sacrifices thirteen): left to the sweeper rule.
+- Sephiroth's Exsanguinate and Hero's Downfall: cast late by choice (creatures first, a larger X).
+
+Tests: `scripts/sim-pilot-strategy-test.js` (fixtures in `scripts/fixtures/parts/pilot-strategy-cards.json`), each rule
+on and switched off.
