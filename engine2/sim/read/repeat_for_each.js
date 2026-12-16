@@ -108,7 +108,9 @@ function readWords(s, e, a, kind, def) {
   // form 'incubate', its X from these words) the data's count of times; the data's second sub only restates the incubate's
   // counters (claimed: rdBy)
   if (/^incubate (?:x|\d+) (?:twice|three times)(?:, where x is [^.]+)?$/.test(s) && e.n && e.n.kind === 'fixed' && sub.length === 2 && sub0.op === 'create_token' && /^incubator$/i.test(String((sub0.token || {}).name || ''))
-    && sub[1].op === 'put_counter' && /^x \+1\/\+1 counters, where x is /i.test(String(sub[1].text || ''))) {
+    && sub[1].op === 'put_counter' && (/^x \+1\/\+1 counters, where x is /i.test(String(sub[1].text || ''))
+      // (T326, Glissa, Herald of Predation: "Incubate 2 twice.": the incubate's own N counters, no words)
+      || (!sub[1].text && sub[1].counter_kind === '+1/+1' && sub[1].n && sub[1].n.kind === 'fixed' && /^incubate (\d+) /.test(s) && sub[1].n.value === +/^incubate (\d+) /.exec(s)[1]))) {
     try { Object.defineProperty(sub[1], 'rdBy', { value: 'create_token', enumerable: false, configurable: true, writable: true }); } catch (_) {}
     return { form: 'count' }; }
   // T29 (Another Round): "Then repeat this process X more times." after the steps it repeats: those steps of the ability (the

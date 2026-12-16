@@ -6523,5 +6523,16 @@ row('three lands (Plains, Swamp, Island): not castable in my main phase, castabl
   check("op's turn: no", oppEnd === false, oppEnd);
 });
 
+console.log('Glissa, Herald of Predation: at the beginning of combat on your turn, choose one: incubate 2 twice; transform all Incubators; Phyrexians gain first strike and deathtouch');
+row('person: incubate 2 twice: two Incubator tokens with two +1/+1 counters each (not four, not one)', () => {
+  const H = mk({ me: ['Glissa, Herald of Predation'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Glissa, Herald of Predation'); H.settle();
+  H.ans.modes = [0];
+  H.turn('me', {});
+  const inc = g.bf.filter(o => /Incubator/.test(o.def.name));
+  check('two Incubators, 2 counters each', inc.length === 2 && inc.every(o => (o.counters || {})['+1/+1'] === 2), [inc.map(o => [o.def.name, o.counters]), H.log(/Glissa|incubat/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
