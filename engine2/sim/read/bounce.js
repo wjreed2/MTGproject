@@ -67,7 +67,8 @@ function classify(e, rd, w0, at, a, def) {
   // beginning of the next end step" (Feather): the exile's 'stack_instead' does both (effects.js runList: featherBack, skipNext)
   // T326: "Return target exiled card with flashback you own to your hand." (Runic Repetition): a card in exile, targeted (effects.js
   // bounce exile_target: kw, a card you own, face up)
-  { const m = /^return target exiled card(?: with ([a-z]+))? you own to your hand$/.exec(w);
+  // (T326: "Return target card with flashback you own from exile to your hand." (Rootcoil Creeper): the same, worded the other way)
+  { const m = /^return target exiled card(?: with ([a-z]+))? you own to your hand$/.exec(w) || /^return target card(?: with ([a-z]+))? you own from exile to your hand$/.exec(w);
     if (m && e.zone_from === 'exile') return set('exile_target', { kw: m[1] || null, targets: true }); }
   if (/^(?:if you do, )?return it to your hand at the beginning of the next end step$/.test(w) && /\bexile that card instead of putting it into your graveyard as it resolves\. if you do, return it to your hand at the beginning of the next end step\b/.test(at)) return set('by', { by: 'exile' });
   // T217: a mode of "choose odd or even" (read/modal.js): the mode's filter holds the quality (filter.js reads it)

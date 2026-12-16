@@ -6198,5 +6198,17 @@ row('Axis of Mortality (AI): my upkeep, me 12 and op 30: exchange; with me the h
   }
 });
 
+console.log('Rootcoil Creeper: {G}{U}, {T}, exile it: return target card with flashback you own from exile to your hand');
+for (const ai of [true, false]) row(`Think Twice (flashback) and Hill Giant in my exile, op's Think Twice in op's: mine comes back, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Rootcoil Creeper', 'Think Twice', 'Hill Giant'], op: ['Think Twice'], op2: [] }, { ai, cards });
+  const rc = H.put('me:Rootcoil Creeper', 'battlefield'); rc.sick = false;
+  const tt = H.put('me:Think Twice', 'exile'), hg = H.put('me:Hill Giant', 'exile'), ot = H.put('op:Think Twice', 'exile'); H.settle();
+  if (!ai) H.ans.hand = ['Think Twice'];
+  H.activate('me:Rootcoil Creeper', 0, { pool: ['G', 'U'] });
+  check('my Think Twice in hand', tt.zone === 'hand', [tt.zone, H.log(/Rootcoil|exile|return/i, 4), H.asked]);
+  check("Hill Giant and op's Think Twice stay; the Creeper exiled", hg.zone === 'exile' && ot.zone === 'exile' && rc.zone === 'exile', [hg.zone, ot.zone, rc.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
