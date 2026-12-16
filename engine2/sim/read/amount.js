@@ -43,6 +43,8 @@ function core(w) {
       // T267: a pump's own size filed into its amount ('+1/+1 for each experience counter you have', Kelsien; '+1/+0 for each oil
       // counter on it', Exuberant Fuseling; '-1/-1 for each card in your opponents' hands'): read/pump.js keeps the size, the count follows
       .replace(/^[+-]\d+\/[+-]\d+ (?:until end of turn )?(?=for each )/, '')
+      // T326: the data's 'experience counters you have' with its "for each" cut off (Azula, Ruthless Firebender)
+      .replace(/^(experience|energy|rad|poison|ticket) counters you have$/, 'for each $1 counter you have')
       // T326: the recipient folded into the amount ('2 damage to target tapped creature for each card you've drawn this turn',
       // Niko Aris): the damage effect reads its target from its own words; the amount is the rest
       .replace(/^(\d+) damage to (?:any target|target [a-z ,'-]+?) (?=for each )/, '$1 damage ');
@@ -538,6 +540,9 @@ function readOf(n) {
     // T22: "a Treasure token for each opponent dealt damage" (Malcolm: "whenever one or more Pirates you control deal damage to
     // your opponents"): the opponents the trigger's damage reached (damage-events.js evt.records)
     if (/^opponents? dealt damage$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsDealt', words: of.text, t22: true };
+    // T326: "you get an experience counter for each player who discarded a card this turn" (Azula, Ruthless Firebender): each
+    // player, you too, with a discard this turn (Game#turnLog 'discarded'; filter.js quantity)
+    if (/^(?:each )?players? who discarded a card this turn$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'discardedPlayers', words: of.text, t22: true };
     // T326: "draw cards equal to the number of opponents who were dealt combat damage this turn" (Moonshae Pixie): each opponent's
     // combat damage taken this turn (Game#noteDealt you.cmbKey / cmbN; filter.js quantity)
     if (/^(?:who were )?dealt combat damage this turn$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsCmbTurn', words: of.text, t22: true };

@@ -6151,5 +6151,23 @@ row('top six: Snow-Covered Forest, Icehide Troll, Hill Giant, Forest, Gray Ogre,
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Azula, Ruthless Firebender: attacks: you may discard; then an experience counter for each player who discarded a card this turn; {2}{B}: +1/+1 per experience counter and menace');
+for (const ai of [true, false]) row(`op discarded this turn; Azula attacks (${ai ? 'AI declines the discard: 1 counter' : 'the person discards: 2 counters'})`, () => {
+  const H = mk({ me: ['Azula, Ruthless Firebender', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai, cards });
+  const g = H.G('me'), op = H.G('op'), az = H.put('me:Azula, Ruthless Firebender', 'battlefield'); az.sick = false; H.put('me:Hill Giant', 'hand');
+  if (!ai) { H.ans.may = true; H.ans.may_discard = true; }
+  H.turn('me', { main1: () => { op.turnLog('discarded').push({ def: {} }); }, attack: [['me:Azula, Ruthless Firebender', 'op']] });
+  const want = ai ? 1 : 2;
+  check(`${want} experience`, ((g.you.pcounters || {}).experience || 0) === want, g.you.pcounters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('{2}{B} with two experience counters: Azula 5/5 with menace until end of turn', () => {
+  const H = mk({ me: ['Azula, Ruthless Firebender'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), az = H.put('me:Azula, Ruthless Firebender', 'battlefield'); g.you.pcounters = { experience: 2 };
+  H.activate('me:Azula, Ruthless Firebender', 0, { pool: ['B', 'C', 'C'] });
+  check('5/5 menace', g.chars(az).power === 5 && g.chars(az).toughness === 5 && g.chars(az).keywords.has('menace'), [g.chars(az).power, g.chars(az).toughness, [...g.chars(az).keywords]]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
