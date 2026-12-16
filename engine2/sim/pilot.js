@@ -582,6 +582,8 @@ function makePilot(options) {
   const isHost = (g, d) => { const p = comboPlan(g); return !!p && (d === p.host || d.name === p.host.name); };
   /** A card the plan wants in the graveyard that is not there yet. */
   const comboWanted = (g, d) => { const st = comboState(g); return !!st && st.missing.some(m => m.zone !== 'hand' && m.zone !== 'battlefield' && m.any.some(x => x.name === d.name)) && !comboHeld(g, d); };
+  /** Is a loop that ends in an attack (combo.js 'engine' / 'alarmwide') at most one piece away? */
+  const attackLoopNear = g => COMBO.detectExtras(g.deckRef).some(p => (p.kind === 'engine' || p.kind === 'alarmwide') && ex(p.kind) && p.host.name === (comboPlan(g) || {}).host?.name && COMBO.extraState(g, p).missing.length <= 1);
   /** A piece a plan wants on the battlefield (Flourishing Defenses for the 'flourish' plan): cast it. */
   const comboOnBf = (g, d) => { const st = comboState(g); return !!st && !st.ready && st.missing.some(m => m.zone === 'battlefield' && m.any.some(x => x.name === d.name)); };
   /** How much a wanted piece is worth fetching: the missing roles it fills, more for a role only it fills. */
@@ -705,7 +707,7 @@ function makePilot(options) {
       if (ex('spread') && !pref) {
         const blockers = p => p.game.bf.filter(b => p.game.isCreature(b) && p.game.blockReady(b) && T.canBlock(p.game, b, g, a)).length;
         const lethalOn = p => out.filter(x => plan.get(x) === p && Math.max(0, g.combatPower(x)) >= p.life).length;
-        const covered = p => lethalOn(p) > blockers(p);
+        const covered = p => lethalOn(p) > blockers(p) || out.some(x => plan.get(x) === p && g.hasKw(x, 'trample') && Math.max(0, g.combatPower(x)) >= p.life + p.game.bf.filter(b => p.game.isCreature(b) && p.game.blockReady(b)).reduce((t, b) => t + Math.max(0, p.game.chars(b).toughness), 0));
         plan.set(a, ok.sort((x, y) => (covered(x) - covered(y)) || (blockers(x) - blockers(y)) || (x.life - y.life))[0]);
       } else plan.set(a, ok.sort((x, y) => x.life - y.life)[0]);
       out.push(a);
@@ -753,6 +755,9 @@ function makePilot(options) {
       if (st.missing.length && comboWanted(g, obj.def) && g.you.hand.includes(obj)) return ex('selfbin') && selfBins(g, obj.def) ? Math.max(1, priority0(g, obj)) + 20 : 0;
       if (comboHeld(g, obj.def) && !st.ready) return 0;   // Intruder Alarm locks our own creatures too: cast it as the loop starts
       if (comboOnBf(g, obj.def) && g.you.hand.includes(obj)) { const v = priority0(g, obj); if (v > 0) return Math.max(v, 80); }
+      // A loop that ends in an attack (engine / alarmwide) within a piece of going: trample for our creatures (Chronicle of
+      // Victory) is what makes the pumped attackers lethal through chump blockers — cast it ahead of bodies (ex('trample')).
+      if (ex('trample') && g.you.hand.includes(obj) && COMBO.grantsTrample(obj.def) && !g.bf.some(o => COMBO.grantsTrample(o.def)) && attackLoopNear(g)) { const v = priority0(g, obj); if (v > 0) return Math.max(v, 91); }
     }
     // Mox Diamond: only with a land to spare (one is still wanted for this turn's land drop).
     if (/if this [a-z]+ would enter(?: the battlefield)?, you may discard a land card instead/i.test(obj.def.text || '') && g.you.hand.filter(o => o.def.isLand).length < (g.you.landsPlayed > 0 ? 1 : 2)) return 0;

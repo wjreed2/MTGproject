@@ -496,8 +496,10 @@ function teamPumpRec(r) {
   const c = (r.a && r.a.cost) || {}, effs = (r.a && r.a.effects) || [];
   return !c.tap && !c.sacrifice && !c.other && c.mana && effs.length === 1 && effs[0].op === 'pump' && effs[0].target && effs[0].target.object && effs[0].target.object.all;
 }
-/** Every creature card with a tap ability a finisher uses, a team pump, a blighter or a sacrifice-draw. */
-const finisherCards = (all, tribe) => all.filter(d => blightRec(d, tribe) || sacDrawRec(d) || (d.activated || []).some(r => (r.a.cost || {}).tap && /^(counters|pump)$/.test(kitRole(r, tribe, false) || '') || teamPumpRec(r)));
+/** A permanent that gives our creatures trample (Chronicle of Victory: the chosen type): a lethal attacker can't be chumped. */
+const grantsTrample = d => !!d && !d.isCreature && (d.statics || []).some(r => (r.a.effects || []).some(e => e.op === 'grant_keyword' && /^trample$/i.test(e.keyword || '') && !(e.target && e.target.object && e.target.object.controller === 'opp')));
+/** Every creature card with a tap ability a finisher uses, a team pump, a blighter, a sacrifice-draw or a trample anthem. */
+const finisherCards = (all, tribe) => all.filter(d => blightRec(d, tribe) || sacDrawRec(d) || grantsTrample(d) || (d.activated || []).some(r => (r.a.cost || {}).tap && /^(counters|pump)$/.test(kitRole(r, tribe, false) || '') || teamPumpRec(r)));
 
 function detectExtras(deck) {
   if (deck._comboX) return deck._comboX;
@@ -578,8 +580,12 @@ function wideLethal(g, kit, untapAll) {
   const att = attackersOf(g, untapAll);
   const maxLife = Math.max(...opps.map(p => p.life));
   const lethal = canPump ? att : att.filter(o => g.combatPower(o) >= maxLife);
-  const need = opps.reduce((k, p) => k + 1 + (wipe ? 0 : p.game.bf.filter(b => p.game.isCreature(b) && p.game.blockReady(b)).length), 0);
-  return lethal.length >= need;
+  // a lethal attacker with trample kills its player through any blockers (pumped past their toughness: pumpAttackers);
+  // without it, a player needs one more lethal attacker than they have blockers
+  let tr = lethal.filter(o => g.hasKw(o, 'trample')).length, rest = lethal.length - tr;
+  const blk = opps.map(p => wipe ? 0 : p.game.bf.filter(b => p.game.isCreature(b) && p.game.blockReady(b)).length).sort((a, b) => b - a);
+  for (const b of blk) { if (tr > 0) { tr--; continue; } if (rest >= b + 1) { rest -= b + 1; continue; } return false; }
+  return true;
 }
 /** Run one ability's effects as a step of the shortcut loop (its costs paid by the loop). */
 function runFx(g, obj, rec, label, targetObj) {
@@ -652,17 +658,21 @@ function pumpAttackers(g, kit) {
   if (kit.mode === 'host' && kit.untap && kit.host && kit.host.zone === 'battlefield' && kit.host.tapped) runFx(g, kit.host, kit.untap, kit.untap.from || kit.host.def.name);
   const live = g.livingOpps ? g.livingOpps() : [];
   if (live.length && !g.over) {
-    const target = Math.max(...live.map(p => p.life));
+    const life = Math.max(...live.map(p => p.life));
+    // a trampler must also get through every creature that can block it (their toughness, all of them at worst)
+    const wall = live.reduce((k, p) => Math.max(k, p.game.bf.filter(b => p.game.isCreature(b) && p.game.blockReady(b)).reduce((t, b) => t + Math.max(0, p.game.chars(b).toughness), 0)), 0);
     const att = attackersOf(g, false);
+    const targetOf = o => life + (g.hasKw(o, 'trample') ? wall : 0);
+    const target = life;
     for (const o of att) {
-      const need = target - g.combatPower(o);
+      const need = targetOf(o) - g.combatPower(o);
       if (need <= 0) continue;
       if (kit.counters) { g.putCounters(o, { '+1/+1': need }); done.pumped++; continue; }
-      if (kit.pump) { for (let i = 0; i < 40 && g.combatPower(o) < target; i++) { const p = g.combatPower(o); runFx(g, kit.pump.obj, kit.pump.rec, labelOf(kit.pump), o); if (g.combatPower(o) <= p) break; } if (g.combatPower(o) >= target) done.pumped++; continue; }
+      if (kit.pump) { for (let i = 0; i < 40 && g.combatPower(o) < targetOf(o); i++) { const p = g.combatPower(o); runFx(g, kit.pump.obj, kit.pump.rec, labelOf(kit.pump), o); if (g.combatPower(o) <= p) break; } if (g.combatPower(o) >= target) done.pumped++; continue; }
     }
     if (!kit.counters && !kit.pump && kit.teamPumps.length && kit.infMana) {
       const tp = kit.teamPumps[0];
-      for (let i = 0; i < 8 && att.some(o => g.combatPower(o) < target); i++) runFx(g, tp.obj, tp.rec, tp.rec.from || tp.obj.def.name);
+      for (let i = 0; i < 8 && att.some(o => g.combatPower(o) < targetOf(o)); i++) runFx(g, tp.obj, tp.rec, tp.rec.from || tp.obj.def.name);
       done.pumped = att.filter(o => g.combatPower(o) >= target).length;
     }
     if (done.pumped) g.note(`    combo: ${done.pumped} attacker${done.pumped > 1 ? 's' : ''} made lethal (${kit.counters ? '+1/+1 counters from ' + labelOf(kit.counters) : kit.pump ? labelOf(kit.pump) + ' again and again' : kit.teamPumps[0].obj.def.name + ' with the loop\'s mana'})`);
@@ -782,4 +792,4 @@ function goOffExtra(g, plan) {
 }
 
 module.exports = { detectCombos, playsCombo, planState, goOff, modelAbility, solve, isAlarm, detectPairs, pairState, goOffAltar,
-  detectExtras, extraState, goOffExtra, loopKit, finishLoop, pumpAttackers, wideLethal, counterTokenRec, blightRec, sacDrawRec };
+  detectExtras, extraState, goOffExtra, loopKit, finishLoop, pumpAttackers, grantsTrample, wideLethal, counterTokenRec, blightRec, sacDrawRec };
