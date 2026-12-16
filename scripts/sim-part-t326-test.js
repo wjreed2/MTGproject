@@ -9030,5 +9030,27 @@ row("my own Memnite is not goaded by my Baeloth", () => {
   check('not goaded', !g.mustAttackNow(mn));
 });
 
+console.log("Desert: {T}: 1 damage to target attacking creature; activate only during the end of combat step");
+row("op's Llanowar Elves attacks me unblocked: in the end of combat step my Desert kills it (after its damage)", () => {
+  const H = mk({ me: ['Desert'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op');
+  const d = H.put('me:Desert'); const el = H.put('op:Llanowar Elves'); el.sick = false; H.settle();
+  H.resp.me = (gg, v) => (v.step === 'end_combat' && !v.top ? gg.pilot.endCombatAct(gg, v.active) : null);   // (the harness scripts respond: the AI's end of combat choice)
+  const rec = d.def.activated[0];
+  check('not in my main phase', !g.activatable(d, rec), [g.actTimingWhy && g.actTimingWhy(d, rec, require('../engine2/sim/read/activated').read(rec.a, d.def))]);
+  const life0 = g.you.life;
+  H.turn('op', { attack: [['op:Llanowar Elves', 'me']] });
+  check('the Elves hit me first', g.you.life === life0 - 1, [life0, g.you.life]);
+  check('then died to Desert', el.zone === 'graveyard', [el.zone, H.log(/Desert|Elves/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's Hill Giant (3 toughness) attacks: Desert stays untapped", () => {
+  const H = mk({ me: ['Desert'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const d = H.put('me:Desert'); const hg = H.put('op:Hill Giant'); hg.sick = false; H.settle();
+  H.resp.me = (gg, v) => (v.step === 'end_combat' && !v.top ? gg.pilot.endCombatAct(gg, v.active) : null);   // (the harness scripts respond: the AI's end of combat choice)
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('Hill Giant alive, Desert untapped', hg.zone === 'battlefield' && !d.tapped, [hg.zone, d.tapped]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -7905,6 +7905,7 @@ class Game {
     if (t.oppTurn && mine) return `${name}'s ability can be activated only during an opponent's turn`;
     if (t.step === 'upkeep' && T && !(T.step === 'upkeep' && (t.stepOf === 'any' || (t.stepOf === 'you') === mine))) return `${name}'s ability can be activated only during ${t.stepOf === 'you' ? 'your' : t.stepOf === 'opp' ? "an opponent's" : 'an'} upkeep`;
     if (t.step === 'declare_blockers' && T && !(inCombat && T.step === 'blockers')) return `${name}'s ability can be activated only during the declare blockers step`;
+    if (t.step === 'end_combat' && T && !(inCombat && T.step === 'end_combat')) return `${name}'s ability can be activated only during the end of combat step`;   // T326 (Desert)
     if (t.step === 'declare_attackers' && T && !(inCombat && T.step === 'attackers')) return `${name}'s ability can be activated only during the declare attackers step`;
     if (t.combat && T && !inCombat) return `${name}'s ability can be activated only during combat`;
     if (t.notCombat && T && inCombat) return `${name}'s ability can't be activated during combat`;   // T326 (Djinn of Infinite Deceits)
@@ -10463,6 +10464,11 @@ class Game {
     }
     // Decayed: sacrificed at end of combat once it has attacked.
     for (const h of (this.table ? this.table.games : [this])) for (const o of h.bf) if (o.noCombatDmgEoc) { o.noCombatDmg = null; o.noCombatDmgEoc = false; }   // T97: "assigns no combat damage this combat" ends with the combat (511.3)
+    // T326: the end of combat step's priority (511.1): an ability "activate only during the end of combat step" (Desert) is
+    // activated here, the attackers still attacking (pilot.respond: step 'end_combat')
+    if (this.table && this.combat && !this.over && this.table.games.some(h => h !== this && !h.eliminated && h.bf.some(o => (o.def.activated || []).some(r => r.a && RA.read(r.a, o.def).t.step === 'end_combat')))) {
+      this.table.step = 'end_combat'; this.flush();
+    }
     { const fought = (this.table ? this.table.games : [this]).flatMap(h => h.bf.filter(o => o.attacking || (o.blocking && o.blocking === this.turnKey))); this.emit('end_combat', { controller: 'you', fought }); this.flush(); }   // P31f: "at end of combat" (511.1; read/trigger_turn_ends.js)
     for (const o of this.bf.slice()) if (o.attacking && this.hasKw(o, 'decayed')) { this.note(`    ${o.def.name} is sacrificed (decayed)`); this.sacrifice(o); }
     for (const o of this.bf) o.attacking = false;
