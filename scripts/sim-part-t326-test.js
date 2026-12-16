@@ -7281,5 +7281,21 @@ row('copying my Lazav, Dimir Mastermind: the land is a 3/3 Lazav, not legendary,
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Oko, the Trickster 0: until end of turn, Oko becomes a copy of target creature you control; prevent all damage that would be dealt to him this turn");
+row("0 on my Serra Angel: Oko is a 4/4 flying Serra Angel this turn; a Lightning Bolt at him this turn deals no damage; a planeswalker named Oko again next turn", () => {
+  const H = mk({ me: ['Oko, the Trickster', 'Serra Angel', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ok = H.put('me:Oko, the Trickster'); ok.counters.loyalty = 4; H.put('me:Serra Angel', 'battlefield'); H.settle();
+  const ki = (ok.def.loyaltyAbilities || ok.def.activated).findIndex(r => /becomes a copy/i.test(r.a.text || ''));
+  H.activate('me:Oko, the Trickster', ki, { loyalty: true, aim: 'me:Serra Angel', keepTurn: true }); H.settle();
+  const c = g.chars(ok);
+  check('a 4/4 flying Serra Angel', ok.def.name === 'Serra Angel' && c.power === 4 && c.keywords.has('flying') && g.isCreature(ok), [ok.def.name, c.power, H.log(/Oko|copy/i, 6)]);
+  { const sa = g.bf.find(o => o !== ok && o.def.name === 'Serra Angel'); g.move(sa, 'hand'); }   // (only Oko answers to the name now)
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'me:Serra Angel' }); H.settle();
+  check('the Bolt was aimed at Oko and prevented: no damage, still on the battlefield', ok.zone === 'battlefield' && !(ok.damage > 0) && /damage to Serra Angel is prevented/.test(H.log(/prevented/, 3).join(' ')), [ok.zone, ok.damage, H.log(/Bolt|prevent|damage/i, 6)]);
+  H.turn('op', {});
+  check('Oko again, a planeswalker with his loyalty', ok.zone === 'battlefield' && ok.def.name === 'Oko, the Trickster' && ok.def.types.has('planeswalker') && ok.counters.loyalty === 4, [ok.def.name, ok.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

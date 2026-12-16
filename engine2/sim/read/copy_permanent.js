@@ -196,7 +196,7 @@ function read(e, a, def, where, ptext, prev, effs) {
   // + ", except it has flying", Vesuvan Drifter): the ability's own sentence, to its end)
   { const ex = t && /\bbecomes? a copy of\b/.test(t) && aw.indexOf(t + ', except ') >= 0 ? aw.slice(aw.indexOf(t)).split(/\.(?:\s|$)/)[0] : null;
     const tx = ex && !/\bexcept\b[^.]*\bbecomes? a copy of\b/.test(ex.slice(t.length)) ? ex : t;
-    const bw = becomeOf(tx && /\bbecomes? a copy of\b/.test(tx) ? tx : (/\bbecomes? a copy of\b/.test(aw) && !/\bbecomes? a copy of\b[^.]*\bbecomes? a copy of\b/.test(aw) ? aw : t), def, e, prev, text + '\n' + at);
+    const bw = becomeOf(tx && /\bbecomes? a copy of\b/.test(tx) ? tx : (/\bbecomes? a copy of\b/.test(aw) && !/\bbecomes? a copy of\b[^.]*\bbecomes? a copy of\b/.test(aw) ? oneSentence(aw) : t), def, e, prev, text + '\n' + at);
     if (bw) { if (bw.unread) return unread(bw.unread); Object.assign(rd, bw);
       // a "you may have ~ become …" branch around this one effect (Sarkhan): runList asks no branch with one step, so the copy asks
       if (!rd.may && ptext && /^you may have\b/i.test(norm(ptext)) && lc(ptext).includes(t.slice(0, 30))) rd.may = true;
@@ -354,6 +354,13 @@ function read(e, a, def, where, ptext, prev, effs) {
 }
 
 /** T11: "<self> becomes a copy of <what> [until end of turn][, except …]" → become fields, { unread }, or null (not this shape). */
+/** T326: the one sentence of an ability's words that says "becomes a copy of", when the ability goes on after it ("0: Until end of
+ *  turn, Oko becomes a copy of target creature you control. Prevent all damage …": the prevention is its own effect). */
+function oneSentence(aw) {
+  const ss = String(aw).split(/\.\s+(?=[a-z0-9{+−-])/).map(x => x.replace(/\.$/, ''));
+  const hit = ss.filter(x => /\bbecomes? a copy of\b/.test(x));
+  return hit.length === 1 && ss.length > 1 ? hit[0] : aw;
+}
 function becomeOf(s0, def, e, prev, src) {
   let s = String(s0 || '');
   const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();
