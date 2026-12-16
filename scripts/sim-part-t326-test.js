@@ -8636,5 +8636,26 @@ for (const [mode, want] of [[0, 'lands'], [1, 'creatures']]) row(`mode ${mode}: 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Corrosive Ooze: whenever this creature blocks or becomes blocked by an equipped creature, destroy all Equipment attached to that creature at end of combat");
+row('op\'s Hill Giant with Bonesplitter attacks, the Ooze blocks: Bonesplitter destroyed at end of combat', () => {
+  const H = mk({ me: ['Corrosive Ooze'], op: ['Hill Giant', 'Bonesplitter'], op2: [] }, { ai: true, cards });
+  H.put('me:Corrosive Ooze'); const hg = H.put('op:Hill Giant'), bs = H.put('op:Bonesplitter'); bs.attachedTo = hg; H.G('op').dirty();
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Corrosive Ooze': 'op:Hill Giant' } } });
+  check('Bonesplitter in the graveyard, Hill Giant still there', bs.zone === 'graveyard' && hg.zone === 'battlefield', [bs.zone, hg.zone, H.log(/Ooze|Bonesplitter|block|destroy/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('the Ooze attacks, op blocks with the equipped Hill Giant: Bonesplitter destroyed at end of combat', () => {
+  const H = mk({ me: ['Corrosive Ooze'], op: ['Hill Giant', 'Bonesplitter'], op2: [] }, { ai: true, cards });
+  H.put('me:Corrosive Ooze'); const hg = H.put('op:Hill Giant'), bs = H.put('op:Bonesplitter'); bs.attachedTo = hg; H.G('op').dirty();
+  H.turn('me', { attack: [['me:Corrosive Ooze', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Corrosive Ooze' } } });
+  check('Bonesplitter in the graveyard', bs.zone === 'graveyard', [bs.zone, H.log(/Ooze|Bonesplitter|block|destroy/i, 8)]);
+});
+row('an unequipped Hill Giant blocked: nothing destroyed', () => {
+  const H = mk({ me: ['Corrosive Ooze'], op: ['Hill Giant', 'Bonesplitter'], op2: [] }, { ai: true, cards });
+  H.put('me:Corrosive Ooze'); const hg = H.put('op:Hill Giant'), bs = H.put('op:Bonesplitter');
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Corrosive Ooze': 'op:Hill Giant' } } });
+  check('Bonesplitter stays', bs.zone === 'battlefield', [bs.zone, H.log(/Ooze|Bonesplitter|destroy/i, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

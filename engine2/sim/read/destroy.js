@@ -346,6 +346,10 @@ function classify(e, rd, w0, at, def, a, own) {
   // beginning of the next end step"; the timing in the words or filed as the effect's condition
   // T11: "At the beginning of the next end step, destroy that creature if it attacked this turn." (Berserk): the target, later,
   // only if it attacked this turn (checked as the delayed trigger resolves)
+  // T326: "Whenever this creature blocks or becomes blocked by an equipped creature, destroy all Equipment attached to that
+  // creature at end of combat." (Corrosive Ooze): the other creature of the block pair (block-events.js evt.other), its Equipment
+  // as the delayed trigger resolves (603.7; effects.js later 'other_equipment')
+  if (/^destroy all equipment attached to that creature at end of combat$/.test(w) && f.all && (f.sub || []).some(x => /^equipment$/i.test(x)) && a && a.trigger && /^(?:block|becomes_blocked)$/.test(a.trigger.event)) return set('later', { when: 'combat', of: 'other_equipment' });
   // T326: "When this creature dies, destroy all permanents at the beginning of the next end step." (Bearer of the Heavens): a
   // delayed trigger (603.7) that destroys every permanent on the battlefield as it resolves (effects.js later 'all')
   if (/^destroy all permanents at the beginning of the next end step$/.test(w) && f.all && !(f.types || []).length && !f.controller && !f.text) return set('later', { when: 'end', of: 'all' });
