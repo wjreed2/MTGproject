@@ -174,6 +174,9 @@ function readClause(c0, quotes, e, a, def, whole) {
   // T82: "As long as this creature is on the battlefield, it's a land in addition to its other types" (Awakened Skyclave): a
   // permanent's static works only on the battlefield (611.3b): the condition always holds and "it" is the permanent itself
   if (a && a.kind === 'static' && def && def.isPermanent) c = c.replace(/^as long as (?:this (?:creature|permanent|artifact|enchantment|land)|~) is on the battlefield, it is\b/, 'this permanent is');
+  // (T326: "put a deathtouch counter on it and it becomes a Phyrexian Human Cleric …" (Evolved Sleeper): the counter is the
+  // put_counter effect beside this one; the change is the rest)
+  { const pk = /^put an? [a-z0-9+\/-]+ counter on (?:it|~|this creature) and (?=(?:it|he|she) )/.exec(c); if (pk && a && (a.effects || []).some(function has(x) { return x && (x.op === 'put_counter' || (x.sub || []).some(has)); })) c = c.slice(pk[0].length); }
   // "It's still a land." / ", that's still a land" / "(it's) not a creature"
   c = c.replace(/[,.]? ?(?:it|that|they|he|she) (?:is|are) still (?:an? )?([a-z]+)s?\b\.?/g, () => { still = true; return ''; }).trim();
   let whereX = null;
@@ -199,10 +202,15 @@ function readClause(c0, quotes, e, a, def, whole) {
   const sm = /^(.+?) (?=(?:gets?|has|have|is|are|becomes?|loses?|gains?|can't|isn't|aren't|enters?)\b)/.exec(c);
   if (!sm) return null;
   const subj = sm[1]; let rest = c.slice(sm[0].length);
-  const scope = scopeOf(subj, e || {}, a, def);
+  let scope = scopeOf(subj, e || {}, a, def);
   if (!scope) return null;
+  // (T326: "If this creature is a Scout, it becomes a Kithkin Soldier …" (Figure of Fable): "it" is the creature the condition
+  // names, the source itself; with no step before it, "it" found nothing and the level did nothing)
+  if (scope.k === 'it' && /^(?:it|he|she)$/.test(subj.trim()) && /(?:^|: )if (?:this (?:creature|permanent|artifact|land)|~) (?:is|has|was) [^,]+, (?:put [^,]+ and )?(?:it|he|she) (?:becomes?|is|has|gets)\b/i.test(lc(c0).replace(/[.]+$/, '').replace(new RegExp(nm ? nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '\u0000', 'g'), '~')) && !(e && e.target && e.target.n_targets)) scope = { k: 'self' };
   // what the sentence does besides: pumps, keyword and ability grants, "can't …" are other effects of the same ability
   let m, touched = false, addition = false;
+  // (the name first: "… creature with haste named Vitu-Ghazi" (Awakening of Vitu-Ghazi), not a keyword's words)
+  if ((m = /\bnamed ([^,.]+)$/.exec(rest))) { sp.named = c0.slice(c0.toLowerCase().lastIndexOf('named ') + 6).replace(/[.]+$/, '').replace(/,\s*it'?s still an? [a-z]+$/i, '').trim(); rest = rest.replace(m[0], ' '); }
   if (/\bin addition to (?:its|their|his|her) other (?:colors and |creature |land |card )?types\b/.test(rest)) addition = true;
   const colAdd = /\bin addition to (?:its|their|his|her) other colors\b/.test(rest);
   // loses all abilities (613.1f), with the types that go with them
@@ -226,9 +234,14 @@ function readClause(c0, quotes, e, a, def, whole) {
   if ((m = /\b(?:is|are|becomes?) all colors\b/.exec(rest))) { sp.colors = { set: ['W', 'U', 'B', 'R', 'G'] }; touched = true; rest = rest.replace(m[0], ' '); }
   // base power and toughness (613.4b)
   const ptv = x => (x === 'x' ? 'x' : +x);
-  if ((m = /\b(?:with|has|have|and) base power and (?:base )?toughness (\d+|x)\/(\d+|x)\b/.exec(rest)) || (m = /^(?:has|have) base power and (?:base )?toughness (\d+|x)\/(\d+|x)\b/.exec(rest))) { sp.pt = { p: ptv(m[1]), t: ptv(m[2]) }; touched = true; rest = rest.replace(m[0], ' '); }
-  else if ((m = /\b(?:with|has|have|and) (?:base )?power and (?:base )?toughness each equal to (its mana value|the number of [^,.]+?)(?= until| in addition|,| and (?:has|have|gains?|loses?|is|it)\b|$)/.exec(rest))) { sp.pt = { p: { q: m[1] }, t: { q: m[1] } }; touched = true; rest = rest.replace(m[0], ' '); }
-  else if ((m = /^(?:has|have) base power and toughness equal to this creature's power and toughness(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "this creature's power" }, t: { q: "this creature's toughness" } }; touched = true; rest = rest.replace(m[0], ' '); }
+  if ((m = /\b(?:with|has|have|and) base power and (?:base )?toughness (\d+|x)\/(\d+|x)\b/.exec(rest)) || (m = /^(?:has|have) base power and (?:base )?toughness (\d+|x)\/(\d+|x)\b/.exec(rest))) { sp.pt = { p: ptv(m[1]), t: ptv(m[2]) }; touched = true;
+    // (T326: "… Avatar with base power and toughness 7/8 and protection from …" (Figure of Fable): the keywords after it are still
+    // the "with" list)
+    rest = /^with /.test(m[0]) && /^\s*and (?!it\b|has\b|have\b|is\b|loses?\b|gains?\b)/.test(rest.slice(rest.indexOf(m[0]) + m[0].length)) ? rest.replace(m[0] + ' and ', ' with ') : rest.replace(m[0], ' '); }
+  else if ((m = /\b(?:with|has|have|and) (?:base )?power and (?:base )?toughness each equal to (its mana value|the number of [^,.]+?|x plus \d+)(?= until| in addition|,| and (?:has|have|gains?|loses?|is|it)\b|$)/.exec(rest))) { sp.pt = { p: { q: m[1] }, t: { q: m[1] } }; touched = true; rest = rest.replace(m[0], ' '); }
+  // (T326: "… a Treefolk creature with haste and base power and toughness equal to this creature's power and toughness" (Woodcaller
+  // Automaton): the source's size as it resolves (608.2h))
+  else if ((m = /(?:^(?:has|have)|\b(?:with|and)) base power and toughness equal to (?:this creature|~)'s power and toughness(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "this creature's power" }, t: { q: "this creature's toughness" } }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /^(?:has|have) base (power|toughness) equal to (the number of [^,.]+?|that creature's (?:power|toughness))(?= until|,|$)/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: { q: m[2] }, t: null } : { p: null, t: { q: m[2] } }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /\b(?:has|have) base (power|toughness) (\d+)\b/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: +m[2], t: null } : { p: null, t: +m[2] }; touched = true; rest = rest.replace(m[0], ' '); }
   // the description after "becomes" / "is" / "are"
@@ -283,12 +296,11 @@ function readClause(c0, quotes, e, a, def, whole) {
   const wm = /\bwith (.+)$/.exec(rest);
   if (wm) {
     const ks = wm[1].split(/, and |, | and /).map(x => x.trim()).filter(Boolean), kws = [];
-    for (const k of ks) { if (KWS.includes(k)) kws.push(k); else if (/^q\d+$/.test(k)) sp.quoted = (sp.quoted || []).concat(quotes[+k.slice(1)]); else if (/^ward \{[^}]+\}$/.test(k)) sp.kwsOther = (sp.kwsOther || []).concat('ward'); else if (/^protection from [a-z]+$/.test(k)) sp.kwsOther = (sp.kwsOther || []).concat('protection'); else { kws.length = 0; sp.kwUnread = k; break; } }
+    for (const k of ks) { if (KWS.includes(k)) kws.push(k); else if (/^q\d+$/.test(k)) sp.quoted = (sp.quoted || []).concat(quotes[+k.slice(1)]); else if (/^ward \{[^}]+\}$/.test(k)) sp.kwsOther = (sp.kwsOther || []).concat('ward'); else if (/^protection from (?:[a-z]+|each of your opponents)$/.test(k)) sp.kwsOther = (sp.kwsOther || []).concat('protection'); else { kws.length = 0; sp.kwUnread = k; break; } }
     if (kws.length) sp.kws = kws;
     rest = rest.replace(wm[0], ' ');
   }
   { const qm = /\bq(\d+)\b/.exec(rest); if (qm && /\b(?:has|have|gains?|with)\b[^.]*\bq\d+/.test(rest)) sp.quoted = (sp.quoted || []).concat(quotes[+qm[1]]); }
-  if ((m = /\bnamed ([^,.]+)$/.exec(rest))) { sp.named = c0.slice(c0.toLowerCase().indexOf('named ') + 6).replace(/[.]+$/, '').trim(); rest = rest.replace(m[0], ' '); }
   // a mana ability in quotes on a permanent that lost its others: '"{T}: Add {C}."'
   if (sp.quoted && sp.loseAbilities) { const q = sp.quoted.filter(x => !/^\{t\}: add \{c\}\.?$/i.test(x.trim())); if (q.length < sp.quoted.length) sp.mana = ['C']; sp.quoted = q.length ? q : null; }
   // 'All lands have "{T}: Add one mana of any color" and lose all other abilities' (Toxicrene): the land taps for one of the five
@@ -434,7 +446,10 @@ function readAbility(a, def) {
       // an odd word in what the sentence DOES is not ours; in whom it is about (the filter, the card data's) or in "where X is …" it is
       { const lcC = lc(c).replace(/q\d+/g, ' ').replace(a && a.kind === 'triggered' ? /^when(?:ever)? [^,]+, (?=target |each |all |it |~ |this )/ : /^\u0000/, '').replace(/^[a-z' ]{3,30} — /, '').replace(e.condition ? /^as long as [^,]+, / : /^\u0000/, '').replace(/, where x is [^.]+/, ' ').replace(/power and (?:base )?toughness each equal to its mana value/, 'power and toughness each equal to that').replace(/power and (?:base )?toughness each equal to the number of cards (?:exiled|milled|revealed|discarded) this way/, 'power and toughness each equal to that').replace(/ named [^,.]+\.?$/, ' '), vm = / (?:becomes?|is|are|has|have|loses?|gains?)\b/.exec(lcC.replace(/ that (?:isn't|aren't|is not|are not) an? [a-z]+/, ''));
         const pred = vm && /\b(target|each|all|creatures|lands|permanents|artifacts)\b/.test(lcC.slice(0, vm.index)) ? lcC.slice(lcC.indexOf(vm[0])) : lcC;
-        if (ODD.test(pred)) { firstWords = firstWords || c; continue; } }
+        // (T326: "becomes a legendary 0/0 Elemental creature with haste named Vitu-Ghazi" (Awakening of Vitu-Ghazi): the name a
+        // creature it becomes has, which readClause reads (sp.named; layers.js names it))
+        const predN = /\bbecomes? an? [a-z0-9/ ]*\bcreature\b[^.]*? named [a-z][a-z' -]*(?=[,.]|$)/.test(pred) ? pred.replace(/ named [a-z][a-z' -]*(?=[,.]|$)/, '') : pred;
+        if (ODD.test(predN)) { firstWords = firstWords || c; continue; } }
       let r = null;
       try { r = readClause(c, quotes, pickData(e, list), a, def, sents.length === 1 ? a.text : (/^until /i.test(sents[idx]) ? sents[idx] : "")); } catch (err) { if (process.env.RD_DEBUG) console.error(err); r = null; }
       if (!r) { firstWords = firstWords || c; continue; }
@@ -463,7 +478,8 @@ function readAbility(a, def) {
       // "becomes that type / color": the choice the ability's own choose step made (a colour of mana added is not one)
       if (r.scope.filter && /aren'?t on the battlefield/i.test(String(r.scope.filter.text || '')) && (r.sp.chosen || r.sp.chosenC)) { firstWords = firstWords || c; used.delete(idx); continue; }   // the cards elsewhere too (Conspiracy, Arcane Adaptation): not read
       // "Vehicle creatures you control": a crewed Vehicle is a creature by Game#crew (crewedKey), not by a type change layers.js sees
-      if (r.scope.filter && (r.scope.filter.sub || []).some(x => /^vehicle$/i.test(x)) && (r.scope.filter.types || []).includes('creature')) { firstWords = firstWords || c; used.delete(idx); continue; }
+      // (T326: not "target creature or Vehicle" (Suit Up): filter.js reads that "or" (RF3), a Vehicle that is no creature included)
+      if (r.scope.filter && (r.scope.filter.sub || []).some(x => /^vehicle$/i.test(x)) && (r.scope.filter.types || []).includes('creature') && !/\b(?:creature|artifact)s? or vehicles?\b/i.test(String(r.scope.filter.text || ''))) { firstWords = firstWords || c; used.delete(idx); continue; }
       if ((r.sp.chosen === 'that' || r.sp.chosenC === 'that') && !sibs.some(x => x.op === 'choose')) { firstWords = firstWords || c; used.delete(idx); continue; }
       // P23c: "As long as enchanted permanent is a Vehicle, it's a creature …" (Siege Modification): in a static, the "it" of a
       // condition about the host is the host (the condition is the effect's own, evaluated by layers.js as it applies)

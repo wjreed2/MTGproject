@@ -7468,5 +7468,126 @@ row("with op's Sol Ring the only artifact: a 4/4 legendary Human Villain artifac
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Suit Up: until end of turn, target creature or Vehicle becomes an artifact creature with base power and toughness 4/5; draw a card");
+row("on my uncrewed Smuggler's Copter: a 4/5 artifact creature this turn (no crew), a card drawn; not a creature after the turn", () => {
+  const H = mk({ me: ['Suit Up', "Smuggler's Copter"], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), sc = H.put("me:Smuggler's Copter", 'battlefield'); H.settle();
+  const su = g.you.hand.concat(g.you.library).find(o => o.def.name === 'Suit Up'), cards0 = g.you.hand.concat(g.you.library).length;
+  H.cast('me:Suit Up', { pool: ['U', 'C', 'C'], aim: "me:Smuggler's Copter" }); H.settle();
+  const c = g.chars(sc);
+  check('a 4/5 creature now', g.isCreature(sc) && c.power === 4 && c.toughness === 5, [g.isCreature(sc), c.power, c.toughness, H.log(/Suit|Copter/i, 5)]);
+  check('a card drawn (Suit Up gone to the graveyard, one card from the library to the hand)', su.zone === 'graveyard' && g.you.hand.length === 1 && g.you.hand.concat(g.you.library).length === cards0 - 1, [su.zone, g.you.hand.length]);
+  H.turn('op', {});
+  check('not a creature after the turn', !g.isCreature(sc), [g.isCreature(sc)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('on my Gray Ogre: a 4/5 artifact creature until end of turn', () => {
+  const H = mk({ me: ['Suit Up', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.put('me:Gray Ogre', 'battlefield'); H.settle();
+  H.cast('me:Suit Up', { pool: ['U', 'C', 'C'], aim: 'me:Gray Ogre' }); H.settle();
+  const c = g.chars(go);
+  const F = require('../engine2/sim/filter'), art = () => F.matches(g, { types: ['artifact'] }, go, null);
+  check('4/5 and an artifact', c.power === 4 && c.toughness === 5 && art(), [c.power, c.toughness, art()]);
+  H.turn('op', {});
+  check('2/2 and no artifact after the turn', g.chars(go).power === 2 && !art(), [g.chars(go).power, art()]);
+});
+
+console.log("Fractalize: until end of turn, target creature becomes a green and blue Fractal with base power and toughness each equal to X plus 1");
+row("X = 3 on my Serra Angel: a 4/4 green and blue Fractal (no Angel), still flying; itself after the turn", () => {
+  const H = mk({ me: ['Fractalize', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), sa = H.put('me:Serra Angel', 'battlefield'); H.settle();
+  H.cast('me:Fractalize', { x: 3, pool: ['U', 'C', 'C', 'C'], aim: 'me:Serra Angel' }); H.settle();
+  const c = g.chars(sa), F = require('../engine2/sim/filter'), subs = F.subsOf(g, sa), col = require('../engine2/sim/table').colourNow(sa);
+  check('4/4, a Fractal and no Angel, green and blue, flying kept', c.power === 4 && c.toughness === 4 && subs.includes('fractal') && !subs.includes('angel') && col.includes('G') && col.includes('U') && !col.includes('W') && c.keywords.has('flying'), [c.power, c.toughness, subs, col, H.log(/Fractal/i, 4)]);
+  H.turn('op', {});
+  check('a 4/4 white Angel again', g.chars(sa).power === 4 && F.subsOf(g, sa).includes('angel') && require('../engine2/sim/table').colourNow(sa).includes('W'), [F.subsOf(g, sa)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Awakening of Vitu-Ghazi: nine +1/+1 counters on target land you control; it becomes a legendary 0/0 Elemental creature with haste named Vitu-Ghazi; it's still a land");
+row('on my Forest: a 9/9 legendary Elemental creature land named Vitu-Ghazi with haste, for good', () => {
+  const H = mk({ me: ['Awakening of Vitu-Ghazi', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), fo = g.bf.find(o => o.def.name === 'Forest') || H.put('me:Forest', 'battlefield'); H.settle();
+  H.cast('me:Awakening of Vitu-Ghazi', { pool: ['G', 'G', 'C', 'C', 'C', 'C'], aim: fo }); H.settle();
+  const look = () => { const c = g.chars(fo); return { name: fo.def.name, p: c.power, t: c.toughness, cr: g.isCreature(fo), land: fo.def.types.has('land'), leg: !!fo.def.isLegendary, haste: c.keywords.has('haste'), subs: require('../engine2/sim/filter').subsOf(g, fo) }; };
+  const a = look();
+  check('Vitu-Ghazi: 9/9 legendary Elemental creature land with haste', a.name === 'Vitu-Ghazi' && a.p === 9 && a.t === 9 && a.cr && a.land && a.leg && a.haste && a.subs.includes('elemental') && a.subs.includes('forest'), [a, H.log(/Awakening|Vitu|counter/i, 5)]);
+  H.turn('op', {}); H.turn('me', {});
+  const b = look();
+  check('still Vitu-Ghazi, a hasty 9/9 creature, two turns later', b.name === 'Vitu-Ghazi' && b.cr && b.p === 9 && b.haste, b);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Woodcaller Automaton: when it enters, if you cast it, untap target land you control; it becomes a Treefolk creature with haste and base power and toughness equal to this creature's, still a land");
+row('cast as a 3/3 prototype: my tapped Forest untaps and is a 3/3 Treefolk creature land with haste, for good', () => {
+  const H = mk({ me: ['Woodcaller Automaton', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), fo = g.bf.find(o => o.def.name === 'Forest') || H.put('me:Forest', 'battlefield'); fo.tapped = true; H.settle();
+  const wa = H.cast('me:Woodcaller Automaton', { mode: 'prototype', pool: ['G', 'G', 'C', 'C'], aim: fo }); H.settle();
+  const land = g.bf.find(o => o !== wa && o.def.types.has('land') && g.isCreature(o));
+  const c = land && g.chars(land);
+  check('the Automaton is a 3/3', wa && g.chars(wa).power === 3, [wa && g.chars(wa).power]);
+  check('a land is a 3/3 Treefolk creature with haste, untapped', !!land && c.power === 3 && c.toughness === 3 && c.keywords.has('haste') && require('../engine2/sim/filter').subsOf(g, land).includes('treefolk') && !land.tapped, [land && land.def.name, c && [c.power, c.toughness], H.log(/Woodcaller|untap|Treefolk|becomes/i, 6)]);
+  H.turn('op', {});
+  check('still a creature next turn', !!land && g.isCreature(land) && g.chars(land).power === 3, [land && g.isCreature(land)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Figure of Fable (level II did nothing before: its \"it\" found no creature): Scout 2/3; if a Scout, Soldier 4/5; if a Soldier, Avatar 7/8 with protection from each of your opponents");
+row('levels I, II, III in turn: 2/3 Scout, 4/5 Soldier, 7/8 Avatar protected from opponents', () => {
+  const H = mk({ me: ['Figure of Fable'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ff = H.put('me:Figure of Fable', 'battlefield'); H.settle();
+  const F = require('../engine2/sim/filter'), look = () => [g.chars(ff).power, g.chars(ff).toughness, F.subsOf(g, ff).join(' ')].join(' ');
+  const ix = re => ff.def.activated.findIndex(r => re.test(r.a.text || ''));
+  H.activate('me:Figure of Fable', ix(/Kithkin Scout/), { pool: ['G'], keepTurn: true }); H.settle();
+  check('I: 2/3 Kithkin Scout', look() === '2 3 kithkin scout', look());
+  H.activate('me:Figure of Fable', ix(/is a Scout/), { pool: ['G', 'G', 'C'], keepTurn: true }); H.settle();
+  check('II: 4/5 Kithkin Soldier', look() === '4 5 kithkin soldier', [look(), H.log(/Figure/i, 3)]);
+  H.activate('me:Figure of Fable', ix(/is a Soldier/), { pool: ['G', 'G', 'G', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('III: 7/8 Kithkin Avatar', look() === '7 8 kithkin avatar', look());
+  const TB = require('../engine2/sim/table'), bolt = H.G('op').you.hand.concat(H.G('op').you.library).find(o => o.def.name === 'Lightning Bolt');
+  check("III: protection from op (op's Bolt can't target it)", TB.protectedFrom(g, ff, bolt) === true, [TB.protectedFrom(g, ff, bolt)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('II on a Figure that is not a Scout: nothing', () => {
+  const H = mk({ me: ['Figure of Fable'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ff = H.put('me:Figure of Fable', 'battlefield'); H.settle();
+  const p0 = g.chars(ff).power;
+  H.activate('me:Figure of Fable', ff.def.activated.findIndex(r => /is a Scout/.test(r.a.text || '')), { pool: ['G', 'G', 'C'], keepTurn: true }); H.settle();
+  check('unchanged', g.chars(ff).power === p0 && !require('../engine2/sim/filter').subsOf(g, ff).includes('soldier'), [g.chars(ff).power]);
+});
+
+console.log("Evolved Sleeper: Human Cleric 2/2; if a Cleric, a deathtouch counter and Phyrexian Human Cleric 3/3; if a Phyrexian, a +1/+1 counter, draw a card, lose 1 life");
+row('levels I, II, III: 2/2 Cleric, 3/3 Phyrexian with deathtouch, then 4/4 and a card for 1 life', () => {
+  const H = mk({ me: ['Evolved Sleeper'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), es = H.put('me:Evolved Sleeper', 'battlefield'); H.settle();
+  const F = require('../engine2/sim/filter'), ix = re => es.def.activated.findIndex(r => re.test(r.a.text || ''));
+  H.activate('me:Evolved Sleeper', ix(/becomes a Human Cleric/), { pool: ['B'], keepTurn: true }); H.settle();
+  check('I: 2/2 Human Cleric', g.chars(es).power === 2 && F.subsOf(g, es).includes('cleric'), [g.chars(es).power, F.subsOf(g, es)]);
+  H.activate('me:Evolved Sleeper', ix(/is a Cleric/), { pool: ['B', 'C'], keepTurn: true }); H.settle();
+  check('II: 3/3 Phyrexian Human Cleric with a deathtouch counter (deathtouch)', g.chars(es).power === 3 && F.subsOf(g, es).includes('phyrexian') && (es.counters || {}).deathtouch === 1 && g.chars(es).keywords.has('deathtouch'), [g.chars(es).power, F.subsOf(g, es), es.counters]);
+  const life = g.you.life, hand = g.you.hand.length;
+  H.activate('me:Evolved Sleeper', ix(/is a Phyrexian/), { pool: ['B', 'B', 'C'], keepTurn: true }); H.settle();
+  check('III: 4/4, a card drawn, 1 life lost', g.chars(es).power === 4 && g.you.hand.length === hand + 1 && g.you.life === life - 1, [g.chars(es).power, g.you.hand.length - hand, life - g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Ascendant Spirit: {S}{S} Spirit Warrior 2/3; if a Warrior, a flying counter and Spirit Warrior Angel 4/4; if an Angel, two +1/+1 counters and \"whenever this creature deals combat damage to a player, draw a card\"");
+row('three levels with nine snow Forests, then an attack draws a card', () => {
+  const H = mk({ me: ['Ascendant Spirit', ...Array(9).fill('Snow-Covered Forest')], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), as = H.put('me:Ascendant Spirit', 'battlefield'); for (let i = 0; i < 9; i++) H.put('me:Snow-Covered Forest', 'battlefield'); H.settle();
+  const F = require('../engine2/sim/filter'), ix = re => as.def.activated.findIndex(r => re.test(r.a.text || ''));
+  H.activate('me:Ascendant Spirit', ix(/becomes a Spirit Warrior with/), { keepTurn: true }); H.settle();
+  check('I: 2/3 Spirit Warrior', g.chars(as).power === 2 && g.chars(as).toughness === 3 && F.subsOf(g, as).includes('warrior'), [g.chars(as).power, F.subsOf(g, as)]);
+  H.activate('me:Ascendant Spirit', ix(/is a Warrior/), { keepTurn: true }); H.settle();
+  check('II: 4/4 Spirit Warrior Angel with a flying counter (flying)', g.chars(as).power === 4 && F.subsOf(g, as).includes('angel') && (as.counters || {}).flying === 1 && g.chars(as).keywords.has('flying'), [g.chars(as).power, F.subsOf(g, as), as.counters]);
+  H.activate('me:Ascendant Spirit', ix(/is an Angel/), { keepTurn: true }); H.settle();
+  check('III: 6/6 with two +1/+1 counters', g.chars(as).power === 6 && (as.counters || {})['+1/+1'] === 2, [g.chars(as).power, as.counters]);
+  as.sick = false;
+  const h0 = g.you.hand.length;
+  H.turn('me', { attack: [['me:Ascendant Spirit', 'op']] });
+  check('its combat damage to op draws a card (one more than the turn\'s draw)', g.you.hand.length - h0 >= 2, [g.you.hand.length - h0, H.log(/Ascendant|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
