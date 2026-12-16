@@ -1338,7 +1338,7 @@ const FLOW = [
   [/^whenever (a player|you) taps? an? (forest|plains|island|swamp|mountain|land) for mana(?:, (?:that player|you) adds? an additional \{[wubrgc]\})?$/i, true],   // 8 (effects.js)   (T5: the data's condition can hold the whole sentence: Bubbling Muck)
   [/^you may pay any amount of \{([wubrgc])\}\. when you do$/i, true],   // 9 (effects.js)
   [/^otherwise$/i, true],   // 10 (effects.js)
-  [/^at the beginning of each combat this turn$/i, true],   // 11 (effects.js)
+  [/^at the beginning of (?:each combat|the next combat phase) this turn$/i, true],   // 11 (effects.js; T326: "the next combat phase" once, Feral Encounter)
   [/^until (this|~)[a-z ]* leaves the battlefield$/i, true],   // 12 (effects.js)
   [/^you may sacrifice (this \w+|it)\b/i, true],   // 13 (effects.js)
   [/^any opponent may sacrifice (?:a|an) ([a-z ]+?) of their choice[;.,]? ?if (?:a player|one|they|an opponent) does$/i, true],   // 14 (effects.js)

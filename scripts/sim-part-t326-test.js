@@ -8803,5 +8803,28 @@ row("its host dies before the end step: Holy Strength would go to the graveyard,
   check('Holy Strength in exile, not the graveyard', !!host && g.you.exile.some(o => o.def.name === 'Holy Strength') && !g.you.graveyard.some(o => o.def.name === 'Holy Strength'), [!!host, g.you.exile.map(o => o.def.name), g.you.graveyard.map(o => o.def.name)]);
 });
 
+console.log("Feral Encounter: … At the beginning of the next combat phase this turn, target creature you control deals damage equal to its power to up to one target creature you don't control");
+for (const when of ['main1', 'main2']) row(`cast in ${when}: ${when === 'main1' ? "at combat, my Craw Wurm deals 6 to op's Hill Giant" : 'no combat after it this turn: nothing; and not at the next turn\'s combat'}`, () => {
+  const H = mk({ me: ['Feral Encounter', 'Craw Wurm'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Craw Wurm'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.turn('me', { [when]: () => { H.cast('me:Feral Encounter', { pool: ['G', 'G'] }); H.settle(); } });
+  if (when === 'main1') check('Hill Giant died', hg.zone === 'graveyard', [hg.zone, H.log(/Feral|damage|combat/i, 6)]);
+  else {
+    check('Hill Giant alive', hg.zone === 'battlefield', [hg.zone, H.log(/Feral|damage/i, 6)]);
+    H.turn('op'); H.turn('op2'); H.turn('me');
+    check('still alive after my next combat', hg.zone === 'battlefield' && !H.log(/next combat phase this turn/i, 3).length, [hg.zone, H.log(/Feral|next combat/i, 4)]);
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no creature of mine: still castable (the delayed trigger targets, not the spell); nothing dealt', () => {
+  const H = mk({ me: ['Feral Encounter'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'); H.settle();
+  const fe = H.find('me:Feral Encounter');
+  H.turn('me', { main1: () => { H.cast('me:Feral Encounter', { pool: ['G', 'G'] }); H.settle(); } });
+  check('cast (in the graveyard); Hill Giant alive', fe.zone === 'graveyard' && hg.zone === 'battlefield', [fe.zone, hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

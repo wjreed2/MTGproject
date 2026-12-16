@@ -13866,7 +13866,7 @@ function runList0(g, list, ctx) {
     // Full Throttle: "At the beginning of each combat this turn, untap all creatures that attacked this turn." — run at each
     // combat's start this turn (Game#combatPhase), not now.
     if (e.condition && !!RB.flow(e.condition, 11)) {
-      if (!ctx.announcing) { const k = g.turnKey; g.eachCombat = (g.eachCombat || []).filter(x => x.turn === k).concat({ turn: k, e: (() => { const c = Object.assign({}, e, { condition: null }); COV.alias(c, e); return c; })(), ctx: { src: ctx.src, spell: ctx.spell } }); }
+      if (!ctx.announcing) { const k = g.turnKey; g.eachCombat = (g.eachCombat || []).filter(x => x.turn === k).concat({ turn: k, e: (() => { const c = Object.assign({}, e, { condition: null }); COV.alias(c, e); return c; })(), ctx: { src: ctx.src, spell: ctx.spell }, once: /\bnext combat phase\b/i.test(String(e.condition.text || '')) || undefined }); }
       ctx.prevDid = true; any = true; continue;
     }
     // Clash: read by read/reveal.js (form 'clash', its other sentences claimed: rdBy); OPS.reveal runs Game#clash once.

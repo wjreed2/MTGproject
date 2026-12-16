@@ -10251,7 +10251,8 @@ class Game {
     this.emit('begin_combat'); this.flush();
     // Full Throttle: "At the beginning of each combat this turn, untap all creatures that attacked this turn" — a delayed
     // triggered ability (603.7): it goes on the stack at the beginning of each combat this turn.
-    for (const x of (this.eachCombat || []).filter(x => x.turn === this.turnKey)) { this.queueDelayed(x.ctx.src, `${x.ctx.src ? x.ctx.src.def.name + ' — a' : 'A'}t the beginning of each combat this turn, ${String(x.e.text || '').replace(/^at the beginning of each combat this turn,\s*/i, '')}`, { effects: [x.e], carry: Object.assign({}, x.ctx) }); this.flush(); }
+    // (T326 Feral Encounter: "At the beginning of the next combat phase this turn": once, then gone)
+    for (const x of (this.eachCombat || []).filter(x => x.turn === this.turnKey)) { if (x.once) this.eachCombat = this.eachCombat.filter(y => y !== x); this.queueDelayed(x.ctx.src, `${x.ctx.src ? x.ctx.src.def.name + ' — a' : 'A'}t the beginning of ${x.once ? 'the next combat phase' : 'each combat'} this turn, ${String(x.e.text || '').replace(/^at the beginning of (?:each combat|the next combat phase) this turn,\s*/i, '')}`, { effects: [x.e], carry: Object.assign({}, x.ctx) }); this.flush(); }
     if (this.over) { this.combat = null; return; }
     if (this.pilot.crew) this.pilot.crew(this);
     let attackers = this.pilot.chooseAttackers(this).filter(o => o && o.zone === 'battlefield');   // (T272: a scripted pilot may name a creature that has died)
