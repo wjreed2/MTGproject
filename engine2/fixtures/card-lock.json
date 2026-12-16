@@ -188,8 +188,7 @@
      "the deck check never saw this work: Whenever an opponent casts a spell, if this card is suspended, remove a time counter from it."
     ],
     "Fury Charm": [
-     "the deck check never saw this work: • Remove two time counters from target permanent or suspended card.",
-     "the engine can't yet do: • Remove two time counters from target permanent or suspended card."
+     "the deck check never saw this work: • Remove two time counters from target permanent or suspended card."
     ],
     "Inspiring Refrain": [
      "the deck check never saw this work: Exile Inspiring Refrain with three time counters on it."
@@ -210,8 +209,9 @@
      "the deck check never saw this work: Add {R} for each card in target opponent's hand."
     ],
     "Shivan Sand-Mage": [
-     "the deck check never saw this work: • Remove two time counters from target permanent or suspended card.",
-     "the engine can't yet do: • Remove two time counters from target permanent or suspended card."
+     "the deck check never saw this work: When this creature enters, choose one —",
+     "the deck check never saw this work: • Put two time counters on target permanent with a time counter on it or suspended card.",
+     "the deck check never saw this work: • Remove two time counters from target permanent or suspended card."
     ],
     "Sphinx of the Second Sun": [
      "the engine can't yet do: At the beginning of each of your postcombat main phases, there is an additional beginning phase after this phase."
@@ -220,16 +220,11 @@
      "the deck check never saw this work: Into the TARDIS — Whenever The Ninth Doctor becomes untapped during your untap step, you get an additional upkeep step after this step."
     ],
     "Timebender": [
-     "the deck check never saw this work: When this creature is turned face up, choose one —",
-     "the deck check never saw this work: • Put two time counters on target permanent with a time counter on it or suspended card.",
-     "the deck check never saw this work: • Remove two time counters from target permanent or suspended card.",
-     "the engine can't yet do: • Put two time counters on target permanent with a time counter on it or suspended card.",
-     "the engine can't yet do: • Remove two time counters from target permanent or suspended card."
+     "the deck check never saw this work: • Put two time counters on target permanent with a time counter on it or suspended card."
     ],
     "Timecrafting": [
      "the deck check never saw this work: • Put X time counters on target permanent with a time counter on it or suspended card.",
      "the deck check never saw this work: • Remove X time counters from target permanent or suspended card.",
-     "the engine can't yet do: • Put X time counters on target permanent with a time counter on it or suspended card.",
      "the engine can't yet do: • Remove X time counters from target permanent or suspended card."
     ],
     "Wibbly-wobbly, Timey-wimey": [
@@ -589,8 +584,8 @@
     ],
     "Berserker's Frenzy": [
      "the deck check never saw this work: 15—20 | You choose which creatures block this turn and how those creatures block.",
-     "the deck check never saw this work: 1—14 | Choose any number of creatures.",
      "the deck check never saw this work: Roll two d20 and ignore the lower roll.",
+     "the deck check never saw this work: They block this turn if able.",
      "the engine can't yet do: 1—14 | Choose any number of creatures.",
      "the engine can't yet do: They block this turn if able."
     ],
@@ -711,7 +706,6 @@
      "the deck check never saw this work: {T}, Remove 100 charge counters from this artifact: Search your library for an artifact card, put that card onto the battlefield, then shuffle."
     ],
     "Wyll's Reversal": [
-     "the deck check never saw this work: 15+ | You may choose new targets for that spell or ability.",
      "the deck check never saw this work: 1—14 | You may choose new targets for that spell or ability.",
      "the deck check never saw this work: Choose target spell or ability with one or more targets.",
      "the deck check never saw this work: Roll a d20 and add the greatest power among creatures you control.",
@@ -768,11 +762,6 @@
   "edhrec-prosper-exile": {
    "hash": "1fcd0e1cb60cbdb4b02a27954870efb1c58445e9",
    "problems": {
-    "Bonehoard Dracosaur": [
-     "the deck check never saw this work: At the beginning of your upkeep, exile the top two cards of your library.",
-     "the deck check never saw this work: If you exiled a land card this way, create a 3/1 red Dinosaur creature token.",
-     "the deck check never saw this work: If you exiled a nonland card this way, create a Treasure token."
-    ],
     "Delayed Blast Fireball": [
      "the deck check never saw this work: Delayed Blast Fireball deals 2 damage to each opponent and each creature they control.",
      "the deck check never saw this work: If this spell was cast from exile, it deals 5 damage to each opponent and each creature they control instead."
@@ -1328,11 +1317,6 @@
   "obeka-upkeep": {
    "hash": "91e104e72d247dd5171d4d051501140f373cc3df",
    "problems": {
-    "Bonehoard Dracosaur": [
-     "the deck check never saw this work: At the beginning of your upkeep, exile the top two cards of your library.",
-     "the deck check never saw this work: If you exiled a land card this way, create a 3/1 red Dinosaur creature token.",
-     "the deck check never saw this work: If you exiled a nonland card this way, create a Treasure token."
-    ],
     "Court of Cunning": [
      "the deck check never saw this work: At the beginning of your upkeep, any number of target players each mill two cards."
     ],
@@ -1460,8 +1444,7 @@
    "hash": "09e31a193bb7c4145bcf07b123635fc5061af12c",
    "problems": {
     "Communal Brewing": [
-     "the deck check never saw this work: When this enchantment enters, any number of target opponents each draw a card.",
-     "the deck check never saw this work: Whenever you cast a creature spell, that creature enters with X additional +1/+1 counters on it, where X is the number of ingredient counters on this enchantment."
+     "the deck check never saw this work: When this enchantment enters, any number of target opponents each draw a card."
     ],
     "Hoofprints of the Stag": [
      "the deck check never saw this work: {2}{W}, Remove four hoofprint counters from this enchantment: Create a 4/4 white Elemental creature token with flying."
@@ -1952,9 +1935,6 @@
     ],
     "Enchanter's Bane": [
      "the deck check never saw this work: At the beginning of your end step, target enchantment deals damage equal to its mana value to its controller unless that player sacrifices it."
-    ],
-    "Forge of Heroes": [
-     "the deck check never saw this work: Put a +1/+1 counter on it if it's a creature and a loyalty counter on it if it's a planeswalker."
     ],
     "Loyal Apprentice": [
      "the deck check never saw this work: Lieutenant — At the beginning of combat on your turn, if you control your commander, create a 1/1 colorless Thopter artifact creature token with flying."
@@ -2473,9 +2453,6 @@
     "Campsite Cuisine": [
      "the deck check never saw this work: When you do, up to X target attacking creatures each get +3/+3 and gain trample and indestructible until end of turn.",
      "the deck check never saw this work: Whenever you attack, you may sacrifice X Foods."
-    ],
-    "Hundred-Handed One": [
-     "the engine can't yet do: As long as this creature is monstrous, it has reach and can block an additional ninety-nine creatures each combat."
     ],
     "Life Goes On": [
      "the deck check never saw this work: You gain 4 life."

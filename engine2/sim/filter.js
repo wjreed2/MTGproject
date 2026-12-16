@@ -455,6 +455,8 @@ function interpretText(text) {
   // (X still to be paid — effects announce, "you may pay {X}. If you do, … with mana value X": g._xOpen, any card X could be)
   // "with mana value X or less" / "with mana value X": X of the spell or ability resolving (or the kicker X its source was cast with).
   eat(/\b(?:with )?(power|toughness) x or less\b(?!,? where)/g, (g, o, src) => { const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : src && src.paidX != null ? src.paidX : null); if (x == null) return false; const w = /toughness x or less/.test(key) ? 'toughness' : 'power'; return (g.chars ? g.chars(o)[w] : o.def[w]) <= x; });   // Zero Point Ballad
+  // "with mana value X plus 1" (Sidisi, Regent of the Mire: X the sacrificed creature's mana value)
+  eat(/\bwith mana value x (plus|minus) (\d+)\b/g, (g, o, src) => { const m = /\bwith mana value x (plus|minus) (\d+)\b/.exec(key), d = m[1] === "plus" ? +m[2] : -m[2]; if (g._xOpen != null) return o.def.mv <= g._xOpen + d; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : srcRunX(g, src)); if (x == null) return false; return o.def.mv === x + d; });
   eat(/\b(?:each )?with mana value x( or less)?\b|\bmana value x( or less)?\b/g, (g, o, src) => { if (g._xOpen != null) return o.def.mv <= g._xOpen; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : srcRunX(g, src)); if (x == null) return false; return /or less/.test(key) ? o.def.mv <= x : o.def.mv === x; });
   // T8: "with mana value X or less …, where X is this creature's power" (Guardian Scalelord, Julian Bashir, Unforgiving One):
   // X is counted by the effect's reader (read/reanimate.js rd.xAmt -> effects.js g._runX); the clause itself filters nothing
@@ -2915,6 +2917,15 @@ function condition(g, cond, ctx) {
     }
     // "If you sacrificed a creature this way", "if you exiled a land card this way", "when you discard a nonland card this way".
     sm = W(49);
+    // "If you exiled a land card this way. … If you exiled a nonland card this way" after "exile the top two cards of your
+    // library. You may play them this turn." (Bonehoard Dracosaur): any of the cards this ability exiled (ctx.exiled), not the
+    // step just before (a permission, or the other "if") and its last object only (was: the Treasure never came, and the
+    // Dinosaur only when the last card was the land)
+    { const ex = sm && ctx && /^if you exiled\b/.test(lc(String(cond.text || '').trim())) ? [].concat(ctx.exiled || [], ctx.exiledWay || []).filter(o => o && o.def) : null;
+      const w = sm && sm[2];
+      if (ex && ex.length && w && /^(creature|land|artifact|enchantment|instant|sorcery|planeswalker|permanent)$/.test(w)) {
+        return ex.some(o => { const has = w === 'permanent' ? o.def.isPermanent : o.def.types.has(w); return sm[1] ? !has : has; });
+      } }
     if (sm && ctx) {
       if (!ctx.prevDid) return false;
       const w = sm[2];

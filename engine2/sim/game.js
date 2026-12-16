@@ -8201,6 +8201,16 @@ class Game {
         X({ returnOwn: { n: p.n, cands, f: p.f } });
         break;
       }
+      case 'sac_mv_x': {
+        // "Sacrifice a creature you control with mana value X other than Sidisi: Return target creature card with mana value X
+        // plus 1 …" (Sidisi, Regent of the Mire): X is the sacrificed permanent's mana value (107.3a), so only those whose X leaves
+        // the ability a legal target are offered; the one sacrificed is chosen as the cost is paid (activate)
+        const f = Object.assign({}, c.sacrifice, { text: undefined });
+        const fitsX = k => { const was = this._runX; try { this._runX = k; return this.targetsAvailable(a.effects || [], obj, { words: a.text || '' }); } finally { this._runX = was; } };
+        const cands = F.select(this, f, obj).filter(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && fitsX(o.def.mv || 0));
+        if (!cands.length) return null;
+        X({ sacMvX: { cands } }); c = Object.assign({}, c, { sacrifice: null }); break;
+      }
       case 'sac_x': {
         // "Sacrifice X artifacts: Return target creature card with power X or less from your graveyard" (Ruthless Technomancer):
         // X is the power of the creature worth bringing back (never 0), paid with that many.
@@ -8605,6 +8615,12 @@ class Game {
       const pick = cands.length ? ((this.pilot.chooseExileFromGraveyard(this, cands, 1) || []).find(o => cands.includes(o)) || cands[0]) : null;
       if (pick) { this.note(`    exiles ${pick.def.name} from the graveyard (X=${xv})`); this.move(pick, 'exile'); costExiled = [pick]; info.x = xv; }
       else this.skip(obj.def.name, 'cost not paid: no card of mana value ' + xv + ' in the graveyard');
+    }
+    if (info.extra && info.extra.sacMvX) {   // "Sacrifice a creature with mana value X" (Sidisi): X is the mana value of the one sacrificed
+      const live = info.extra.sacMvX.cands.filter(o => o.zone === 'battlefield');
+      const pick = live.length ? ((this.pilot.chooseSacrifice(this, live, 1, obj) || []).find(o => live.includes(o)) || live[0]) : null;
+      if (pick) { const xv = pick.def.mv || 0; this.note(`    sacrifices ${pick.def.name} (X=${xv})`); this.sacrifice(pick); info.x = xv; info.xChosen = true; }
+      else this.skip(obj.def.name, 'cost not paid: no permanent of a mana value X to sacrifice');
     }
     if (info.extra && info.extra.lifeX && info.x > 0) this.loseLife(info.x, { pay: true });
     if (info.extra && info.extra.sacX) {
