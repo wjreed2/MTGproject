@@ -8698,5 +8698,16 @@ row('Gray Ogre put onto the battlefield (not cast): no search', () => {
   check('Isamaru stays in the library', is.zone === 'library', [is.zone, H.log(/Wild Pair|search/i, 4)]);
 });
 
+console.log("Uncage the Menagerie: search your library for up to X creature cards with different names that each have mana value X, reveal them, put them into your hand");
+row('X=2: Watchwolf and Elvish Warrior to hand (one Watchwolf only; not Hill Giant or Savannah Lions)', () => {
+  const H = mk({ me: ['Uncage the Menagerie', 'Watchwolf x2', 'Elvish Warrior', 'Hill Giant', 'Savannah Lions'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const o of g.you.hand.slice()) if (o.def.name !== 'Uncage the Menagerie') g.move(o, 'library');
+  H.cast('me:Uncage the Menagerie', { pool: ['G', 'G', 'C', 'C'], x: 2 }); H.settle();
+  const hand = g.you.hand.map(o => o.def.name).sort();
+  check('Elvish Warrior and one Watchwolf', JSON.stringify(hand) === JSON.stringify(['Elvish Warrior', 'Watchwolf']), [hand, H.log(/Uncage|search|put/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
