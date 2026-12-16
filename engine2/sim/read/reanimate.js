@@ -298,7 +298,7 @@ function grammar(rd, w) {
     if (c) { rd.condWords = c[0].slice(3, -2); s = s.slice(c[0].length); continue; }
     // T326: the payment after the trigger's head ("Whenever a creature an opponent controls dies, you may pay {1}{B}. If you do,
     // return that card …", Lim-Dûl the Necromancer): the data's condition holds the payment
-    const p = /^you may pay (?:\{[^.]+?|\d+ life)\. if you do, (?=return\b)/.exec(s);
+    const p = /^you may pay (?:\{(?!x\})[^.]+?|\d+ life)\. (?:if|when) you do, (?=return\b)/.exec(s);
     if (p) { rd.paid = true; s = s.slice(p[0].length); continue; }
     break;
   }

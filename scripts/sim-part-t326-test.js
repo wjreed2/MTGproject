@@ -8757,5 +8757,18 @@ row("target op: op's Gray Ogre (their only creature card; Sol Ring is not one) c
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Terror of Towashi: whenever this creature attacks, you may pay {3}{B}. When you do, return target creature card from your graveyard to the battlefield. It's a Phyrexian in addition to its other types");
+for (const lands of [4, 2]) row(`attacks with ${lands} Swamps: ${lands === 4 ? 'pays; Craw Wurm back, a Phyrexian Wurm' : 'cannot pay; Craw Wurm stays'}`, () => {
+  const H = mk({ me: ['Terror of Towashi', 'Craw Wurm', 'Swamp', 'Swamp', 'Swamp', 'Swamp'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const F = require('../engine2/sim/filter');
+  H.put('me:Terror of Towashi'); H.put('me:Craw Wurm', 'graveyard'); for (let i = 0; i < lands; i++) H.put('me:Swamp'); H.settle();
+  const t = g.bf.find(o => o.def.name === 'Terror of Towashi'); t.summoningSick = false; t.sick = false;
+  H.turn('me', { attack: [['me:Terror of Towashi', 'op']] });
+  const cw = g.bf.find(o => o.def.name === 'Craw Wurm');
+  if (lands === 4) check('Craw Wurm back, a Phyrexian and a Wurm', !!cw && F.hasSub(g, cw, 'phyrexian') && F.hasSub(g, cw, 'wurm'), [!!cw, H.log(/Terror|pays|return/i, 6)]);
+  else check('Craw Wurm still in the graveyard', !cw && g.you.graveyard.some(o => o.def.name === 'Craw Wurm'), [H.log(/Terror|pays|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
