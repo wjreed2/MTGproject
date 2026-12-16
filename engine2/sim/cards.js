@@ -1901,8 +1901,9 @@ const tokenCache = new Map();
 // The abilities a token is created with, read from its text into the same shape card abilities have.
 // Returns null when any sentence is not one of the known shapes (the token is then logged as partly unmodelled).
 const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
-function tokenAbilities(text) {
+function tokenAbilities(text, name) {
   const out = [];
+  const me = '(?:this (?:token|creature)' + (name && String(name).trim().length >= 3 ? '|' + String(name).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '') + ')';   // (T326: the token's own name, 201.5)
   let rest = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/^["“]|["”]$/g, '').trim();
   const take = (re, fn) => { const m = re.exec(rest); if (!m) return false; rest = (rest.slice(0, m.index) + ' ' + rest.slice(m.index + m[0].length)).trim(); const a = fn(m); if (a) out.push(Object.assign(a, { text: a.text || m[0].trim() })); return true; };
   const you = { who: 'you' };
@@ -1949,6 +1950,12 @@ function tokenAbilities(text) {
   // (Deathpact Angel's Cleric): an untargeted return of a card of that name (the reanimate shape Rekindling Phoenix's Elemental uses)
   take(/((?:\{[^}]+\})+(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): return a card named ([a-z0-9' ,-]+?) from your graveyard to the battlefield\.?/i, m => ({ kind: 'activated', cost: cost(m[1]),
     effects: [{ op: 'reanimate', zone_from: 'graveyard', zone_to: 'battlefield', target: { who: 'you', object: { named: m[2], zone: 'graveyard' } }, text: 'Return a card named ' + m[2] + ' from your graveyard to the battlefield.' }] }));
+  // T326: "When Jumblebones leaves the battlefield, return target card named Ozox, the Clattering King from your graveyard to your
+  // hand." (Ozox's Jumblebones; the token's own name read as "this token" by tokenDef's selfName): Phyrexian Reclamation's shape,
+  // the card of that name
+  take(new RegExp('when ' + me + " leaves the battlefield, return target card named ([a-z0-9' ,-]+?) from your graveyard to your hand\\.?(?=[\"”]|\\s|$)", 'i'), m => ({ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' },
+    effects: [{ op: 'return_from_gy', target: { who: 'you', object: { named: m[1], zone: 'graveyard' }, n_targets: 1 }, zone_from: 'graveyard', zone_to: 'hand', text: 'Return target card named ' + m[1] + ' from your graveyard to your hand.' }],
+    text: 'When this token leaves the battlefield, return target card named ' + m[1] + ' from your graveyard to your hand.' }));
   // T326: "At the beginning of your upkeep, sacrifice another creature. If you can't, this token deals 6 damage to you." (Rite of
   // Belzenlok's Demon): Lord of the Pit's own shape (a forced sacrifice of another creature, "if you can't" the damage)
   take(/at the beginning of your upkeep, sacrifice another creature\. if you can'?t, this (?:token|creature) deals (\d+) damage to you\.?/i, m => ({ kind: 'triggered',
@@ -2076,7 +2083,7 @@ function kwRest(text, def) {
   return /^[\s.,;"“”]*$/.test(t) ? '' : t;
 }
 const SUBTYPES_LC = new Set(require('./subtypes.json'));
-const TOKEN_SELF_RULE = "(can'?t block or be blocked by [^.\"”]+|attacks each combat if able|can'?t be blocked by more than [^.\"”]+|can'?t be blocked except by [^.\"”]+)";
+const TOKEN_SELF_RULE = "(can'?t block(?=\\.(?:\\s|$)|\\.?[\"”]|$)|can'?t block or be blocked by [^.\"”]+|attacks each combat if able|can'?t be blocked by more than [^.\"”]+|can'?t be blocked except by [^.\"”]+)";
 function tokenSelfRules(text, name) {
   if (!text) return null;
   const R = require('./read/restriction'), esc = x => String(x || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -2085,7 +2092,7 @@ function tokenSelfRules(text, name) {
   const rules = []; let rest = String(text);
   rest = rest.replace(re, (all, body) => {
     const sent = 'This creature ' + body.trim() + '.';
-    const kinds = /^can'?t block or be blocked by/i.test(body) ? ['cant_block', 'cant_be_blocked'] : ['other'];
+    const kinds = /^can'?t block or be blocked by/i.test(body) ? ['cant_block', 'cant_be_blocked'] : /^can'?t block$/i.test(body.trim()) ? ['cant_block'] : ['other'];   // (T326: "Jumblebones can't block", quoted beside another ability)
     const rs = kinds.map(kind => ({ kind, text: sent }));
     if (rs.some(r => { const rd = R.cardRead(Object.assign({}, r), { name: name || 'Token' }); return !rd || rd.unread; })) return all;
     rules.push(...rs); return ' ';
@@ -2145,7 +2152,7 @@ function tokenDef(spec) {
   // read by read/restriction.js cardRead like a card's own (Game#cardAttackWhy, Table#canBlock); a sentence it cannot read
   // stays in the token's words (unbuilt: the play skip and the lock's words:create_token).
   { const rs = tokenSelfRules(spec.abilities_text, spec.name); if (rs) { def.restrictions.push(...rs.rules); spec = Object.assign({}, spec, { abilities_text: rs.rest }); } }
-  let tokAbs = spec.abilities_text ? tokenAbilities(spec.abilities_text) : [];
+  let tokAbs = spec.abilities_text ? tokenAbilities(spec.abilities_text, spec.name) : [];   // (T326: the token's own name: tokenAbilities me)
   // One triggered or activated ability in the granted-ability grammar ("Whenever you cast a noncreature spell,
   // this token deals 1 damage to each opponent."): compiled from its text.
   if (!tokAbs && spec.abilities_text && !/\n/.test(spec.abilities_text.trim())) {
@@ -2163,7 +2170,7 @@ function tokenDef(spec) {
     const rem = kwRest(spec.abilities_text, def);
     if (!rem) tokAbs = [];
     else if (def.keywords.size) {
-      let ab = tokenAbilities(rem);
+      let ab = tokenAbilities(rem, spec.name);
       if (!ab && !/\n/.test(rem)) { const kwFree = selfName(rem.replace(/^["“]|["”]\.?$/g, '').trim(), spec.name), cg = require('./rules').compileGranted(kwFree);
         if (cg && cg.trigger) ab = [{ kind: 'triggered', trigger: Object.assign({}, cg.trigger, cg.holder ? {} : { subject: { or_self: true } }), effects: cg.effects, text: kwFree }];
         else if (cg && cg.cost) ab = [{ kind: 'activated', cost: cg.cost, effects: cg.effects, text: kwFree }]; }

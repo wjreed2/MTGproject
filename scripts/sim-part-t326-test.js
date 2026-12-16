@@ -8390,5 +8390,20 @@ row("−7 makes the Notebook; Hill Giant ({3}{R}) then costs {1}{R}; the Noteboo
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Ozox, the Clattering King: dies: Jumblebones, a legendary 2/1 Skeleton token with \"Jumblebones can't block\" and \"When Jumblebones leaves the battlefield, return target card named Ozox, the Clattering King from your graveyard to your hand.\"");
+row("Ozox dies: Jumblebones, which can't block; Jumblebones destroyed: Ozox back to my hand", () => {
+  const H = mk({ me: ['Ozox, the Clattering King'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), oz = H.put('me:Ozox, the Clattering King', 'battlefield'); H.settle();
+  g.destroy(oz); H.settle();
+  const jb = g.bf.find(o => o.def.name === 'Jumblebones');
+  check('Ozox in the graveyard, Jumblebones on the battlefield', oz.zone === 'graveyard' && !!jb, [oz.zone, g.bf.map(o => o.def.name)]);
+  if (!jb) return;
+  const gb = H.put('op:Grizzly Bears', 'battlefield'); gb.sick = false; H.settle();
+  check("Jumblebones can't block", !H.t.canBlock(g, jb, H.G("op"), gb));
+  g.destroy(jb); H.settle();
+  check('Ozox returned to my hand', oz.zone === 'hand', [oz.zone, H.log(/Jumblebones|Ozox|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
