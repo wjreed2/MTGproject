@@ -134,6 +134,9 @@ function interpretText(text) {
   // "Equipped creature" on an Equipment/Aura is the thing it is attached to; anywhere else it is any creature wearing one.
   // T220: "for each Aura and Equipment attached to it" in an Equipment's "Equipped creature gets …" (read/amount.js parse): its host
   eat(/\battached to (?:equipped|enchanted) creature\b/g, (g, o, src) => !!src && !!src.attachedTo && o.attachedTo === src.attachedTo);
+  // T326: "Creatures you control that are equipped get +1/+0" (Hexgold Hoverwings, Long-Lost Lances): any Equipment attached,
+  // anyone's, not only this one (an Equipment's own "equipped creature" is its host, below)
+  eat(/\bthat are equipped\b/g, (g, o) => ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.isEquipment)));
   eat(/\b(equipped|enchanted|fortified)(?: (creature|permanent|land|artifact|planeswalker))?\b/g, (g, o, src) => {
     // (a bestow card as a creature enchants nothing: its "enchanted creature" is no creature at all)
     if (src && (src.def.isEquipment || src.def.isAura || src.attachedTo || src.def.bestowDef || src.def.bestowed)) return src.attachedTo === o || (o.zone !== 'battlefield' && src.lastHost === o && src.lastHostKey === g.turnKey && src.lastHostEntry === (o.bfEntries || 0));   // "whenever equipped creature dies"

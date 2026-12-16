@@ -5966,5 +5966,32 @@ row('my own upkeep: no untapped lands as my turn began (one tapped): no damage t
   check('no damage', g.you.life === life, [life, g.you.life]);
 });
 
+console.log("Hexgold Hoverwings, Long-Lost Lances: creatures you control that are equipped (by any Equipment) get the bonus");
+row("Hoverwings on the Rebel, Bonesplitter on Hill Giant, Grizzly Bears bare: Giant and Rebel +1/+0; Bears and op's equipped creature none", () => {
+  const H = mk({ me: ['Hexgold Hoverwings', 'Bonesplitter', 'Hill Giant', 'Grizzly Bears'], op: ['Bonesplitter', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const hg = H.put('me:Hill Giant', 'battlefield'), gb = H.put('me:Grizzly Bears', 'battlefield'), bs = H.put('me:Bonesplitter', 'battlefield');
+  const og = H.put('op:Gray Ogre', 'battlefield'), obs = H.put('op:Bonesplitter', 'battlefield'); obs.attachedTo = og; op.dirty();
+  const p0 = { hg: g.chars(hg).power, gb: g.chars(gb).power, og: op.chars(og).power };
+  bs.attachedTo = hg; g.dirty(); const hgB = g.chars(hg).power;
+  H.cast('me:Hexgold Hoverwings', { pool: ['W', 'C', 'C', 'C'] });
+  const rebel = g.bf.find(o => o.isToken && /Rebel/.test(o.def.name)), hw = g.bf.find(o => o.def.name === 'Hexgold Hoverwings');
+  check('the Rebel wears it, 3/2 flying', rebel && hw.attachedTo === rebel && g.chars(rebel).power === 3 && g.chars(rebel).keywords.has('flying'), rebel && [g.chars(rebel).power, hw.attachedTo === rebel]);
+  check('the Giant (Bonesplitter) +1 more', g.chars(hg).power === hgB + 1, [hgB, g.chars(hg).power]);
+  check('the Bears unchanged', g.chars(gb).power === p0.gb, g.chars(gb).power);
+  check("op's equipped Ogre unchanged by mine (its own Bonesplitter only)", op.chars(og).power === p0.og, [p0.og, op.chars(og).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Long-Lost Lances: during my turn my equipped creatures have first strike and vigilance; not on op's turn", () => {
+  const H = mk({ me: ['Long-Lost Lances', 'Bonesplitter', 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), hg = H.put('me:Hill Giant', 'battlefield'), gb = H.put('me:Grizzly Bears', 'battlefield'), bs = H.put('me:Bonesplitter', 'battlefield'), ll = H.put('me:Long-Lost Lances', 'battlefield');
+  bs.attachedTo = hg; g.dirty();
+  let mine = null; H.turn('me', { main1: () => { mine = [g.chars(hg).keywords.has('first strike'), g.chars(hg).keywords.has('vigilance'), g.chars(gb).keywords.has('first strike')]; } });
+  check('my turn: Giant first strike + vigilance, Bears none', mine && mine[0] && mine[1] && !mine[2], mine);
+  let theirs = null; H.turn('op', { main1: () => { theirs = g.chars(hg).keywords.has('first strike'); } });
+  check("op's turn: none", theirs === false, theirs);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
