@@ -598,7 +598,8 @@ class Game {
     LAY.fresh(this);
     if (obj.home && obj.home !== this) return obj.home.isCreature(obj);
     const d = obj.def;
-    if (d.isVehicle) return obj.zone === 'battlefield' && obj.crewedKey === this.turnKey;
+    if (d.isVehicle) return obj.zone === 'battlefield' && (obj.crewedKey === this.turnKey || !!obj.vehCreature || (vehOffTurn(d) && !!this.table && this.table.active !== this && !obj.neutered && !obj.blank));   // (T326 vehCreature / veh_off_turn: read/change_type.js)
+    if (!d.isCreature && obj.zone === 'battlefield' && (obj.vehCreature || (obj.crewedKey != null && obj.crewedKey === this.turnKey))) return true;   // T326: a crewless Vehicle animated by its own ability (Tangle Tumbler)
     if (d.stationCreatureAt != null) return K7D.stationCreature(obj);                    // station: an artifact creature at N+ (721.2b)
     if (obj.earthbent && obj.zone === 'battlefield') return true;
     if (obj.animated && obj.zone === 'battlefield' && this.landAnimated(obj)) return true;
@@ -828,6 +829,7 @@ class Game {
           else if (k.kind === 'grant_trigger') r.grantTriggers.push(Object.assign({ src: obj }, k));
           else if (k.kind === 'gy_encore') (r.gyEncore || (r.gyEncore = [])).push(Object.assign({ src: obj }, k));   // T305: Game#graveyardKeywordOptions
           else if (k.kind === 'gy_kw') (r.gyKws || (r.gyKws = [])).push(Object.assign({ src: obj }, k));   // T17: Game#gyKw
+          else if (k.kind === 'gy_flash') (r.gyFlash || (r.gyFlash = [])).push(Object.assign({ src: obj }, k));   // T326: Game#gyFlashGrant (Iroh, Grand Lotus)
           else if (k.kind === 'grant_enters') (r.grantEnters || (r.grantEnters = [])).push({ src: obj, which: k.which });   // T24: Game#entersExtras (Master Chef)
           else if (k.kind === 'grant_prowl') r.grantProwl.push(Object.assign({ src: obj }, k));   // T18: Game#prowlCost
           else if (k.kind === 'grant_cantlose') r.grantCantLose.push(Object.assign({ src: obj }, k));   // T213: Table#_cantStatic (Cloudsteel Kirin)
@@ -1381,7 +1383,7 @@ class Game {
       if (obj.frontDef) { backLeft = obj.def; obj.def = obj.frontDef; obj.frontDef = null; } obj.cloneUntil = null; obj.copyFx = null; obj.copyUnder = null; obj.flipped = false;       // a double-faced card is its front face everywhere else
       if (obj.def.formBase) obj.def = obj.def.formBase;                                               // bestowed / prototyped: the card's own characteristics elsewhere (718.4)
       obj.cloneOf = null;
-      obj.level = 0; obj.wasCast = false; obj.sneakPaid = false; obj.castFromHand = false; obj.crewedKey = null; obj.unlocked = false;
+      obj.level = 0; obj.wasCast = false; obj.sneakPaid = false; obj.castFromHand = false; obj.crewedKey = null; obj.vehCreature = false; obj.unlocked = false;
       if (wasCreature && to === 'graveyard') { this.diedThisTurn++; this.turnLog('died').push({ def: obj.def, obj, token: !!obj.isToken, sub: obj.lastAnimSub0 || null, mod: (!!obj.counters && Object.values(obj.counters).some(v => v > 0)) || this.bf.some(x => x.attachedTo === obj && (x.def.isEquipment || x.def.isAura)) }); }   // (T300 mod: modified as it died, 700.9)
       if (to === 'hand') this.toHandKey = this.turnKey;
       this.turnLog('left').push({ def: backLeft || obj.def, creature: !!wasCreature, land: !!((backLeft || obj.def).types && (backLeft || obj.def).types.has('land')) });   // T110: 'creatures that left the battlefield under your control this turn'
@@ -2387,7 +2389,19 @@ class Game {
     if (obj.def.alternative.some(a => a.name === 'flashback')) return true;
     const now = this.table ? this.table.turnId() : this.turnKey;
     if (obj.fbGrant && obj.fbGrant === now) return true;
-    return !!this.grantKwCard(obj, 'flashback');      // "… has flashback" (Lier), while it is on the battlefield
+    return !!this.grantKwCard(obj, 'flashback') || !!this.gyFlashGrant(obj);      // "… has flashback" (Lier), while it is on the battlefield
+  }
+  /** T326 (read/grant_ability.js gy_flash: Iroh, Grand Lotus): the grant of flashback that covers this card in this player's graveyard, or null. */
+  gyFlashGrant(obj) {
+    if (!obj || obj.zone !== 'graveyard' || !this.you.graveyard.includes(obj)) return null;
+    const d = obj.def, has = w => d.types.has(w) || (d.subLc || []).includes(w);
+    for (const k of this.rules().gyFlash || []) {
+      if (k.src && k.src.neutered) continue;
+      if (k.yourTurn && this.table && this.table.active !== this) continue;
+      if (k.notSubs.some(has) || !k.words.some(has)) continue;
+      return k;
+    }
+    return null;
   }
   /** A static of this player's permanents granting keyword `kw` to the card `obj` in its zone (read/grant_keyword.js card_grant): its rd, or null. */
   grantKwCard(obj, kw) {
@@ -5955,7 +5969,7 @@ class Game {
   spellCost(obj, mode) {
     const d = obj.def;
     let base = d.cost;
-    if (mode === 'flashback' || mode === 'escape' || ALT_MODES.has(mode)) { const alt = d.alternative.find(a => a.name === mode), eg = !alt && mode === 'escape' ? this.escapeGrant(obj) : null; base = !alt && mode === 'flashback' && this.hasFlashback(obj) ? (obj.fbGrantCost && obj.fbGrant === (this.table ? this.table.turnId() : this.turnKey) ? parseCost(obj.fbGrantCost) : d.cost) : eg ? (eg.mana ? parseCost(eg.mana) : d.cost) : parseCost(alt && alt.cost);
+    if (mode === 'flashback' || mode === 'escape' || ALT_MODES.has(mode)) { const alt = d.alternative.find(a => a.name === mode), eg = !alt && mode === 'escape' ? this.escapeGrant(obj) : null; base = !alt && mode === 'flashback' && this.hasFlashback(obj) ? (obj.fbGrantCost && obj.fbGrant === (this.table ? this.table.turnId() : this.turnKey) ? parseCost(obj.fbGrantCost) : !this.grantKwCard(obj, 'flashback') && (this.gyFlashGrant(obj) || {}).cost ? parseCost(this.gyFlashGrant(obj).cost) : d.cost) : eg ? (eg.mana ? parseCost(eg.mana) : d.cost) : parseCost(alt && alt.cost);
       // P50: a printed flashback / madness / foretell cost is read/keyword.js's (mana; the other parts: Game#castable / #cast); unread: never cast this way
       if (alt && K2_ALT.has(mode)) { const kc = RKW.k2Cost(d, mode); if (kc) base = parseCost(kc.mana); }
       if (alt && P50_ALT.has(mode) && d.keywords.has(mode)) { const ac = RKW.altCost(d, mode); if (ac) base = parseCost(ac.mana);
@@ -10599,6 +10613,14 @@ function targetCostRecs(d) {
   }
   Object.defineProperty(d, '_tgtCostRecs', { value: out, enumerable: false, configurable: true });
   return out;
+}
+/** T326: "During turns other than yours, this Vehicle is an artifact creature." (Midnight Mangler; read/change_type.js veh_off_turn), cached on the def. */
+function vehOffTurn(d) {
+  if (Object.prototype.hasOwnProperty.call(d, '_vehOff')) return d._vehOff;
+  let v = false;
+  for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e && e.op === 'change_type') { const r = require('./read/change_type').read(e, rec.a, d); if (r && r.by === 'veh_off_turn') v = true; }
+  Object.defineProperty(d, '_vehOff', { value: v, enumerable: false, configurable: true });
+  return v;
 }
 function spendAnyRecs(d) {
   const out = [];

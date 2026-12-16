@@ -1206,7 +1206,8 @@ function handCountKey(e) {
     if (cg && /\bin that player's graveyard\b/i.test(String(of.text || '')) && !playerWho(e)) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + cg[1].toLowerCase() }, enumerable: false }); return n; } }
   const fm = n && n.kind === 'variable' && /^for each card in target (opponent|player)'s hand$/i.exec(String(n.formula || '').trim());     // Rousing Refrain
   if (!fm && (!of || of.zone !== 'hand')) return null;
-  const m = fm || /\b(?:for each|equal to the number of) (?:[a-z]+ )?cards? in target (opponent|player)'s hand\b/i.exec(String(e.text || ''));
+  // (T326: an effect the data gives no words of its own, Tibalt, the Fiend-Blooded's −4: the count's own words, "target player's hand")
+  const m = fm || /\b(?:for each|equal to the number of) (?:[a-z]+ )?cards? in target (opponent|player)'s hand\b/i.exec(String(e.text || '')) || (!String(e.text || '').trim() && !(of.types || []).length && /^(?:cards? in )?target (opponent|player)'s hand$/i.exec(String(of.text || '').trim()));
   if (!m) return null;
   if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + m[1].toLowerCase() }, enumerable: false });
   return n;
@@ -4140,6 +4141,24 @@ const OPS = {
         }
         ctx.last = out; if (out.length) T.settle();
         return out.length > 0;
+      }
+      case 'put_zone': case 'put_found': {
+        // T326 (read/gain_control.js): a card of the player an earlier step targeted, from their hand / graveyard (put_zone:
+        // Treacherous Urge, Grasping Tentacles), or the card a search of their library found (put_found: Eternal Dominion, then
+        // that player shuffles), put onto the battlefield under this player's control (ctx.last: "that creature" after it)
+        if (ctx.announcing) return false;
+        const tp = [...(ctx.tpPick || new Map()).values()].find(p => p && p.opp && p.opp.game), h = tp && !tp.opp.dead && tp.opp.game;
+        if (!h) { g.note('    no targeted player: nothing to put'); return false; }
+        let cands = rd.form === 'put_found' ? (ctx.last || []).filter(o => o && o.zone === 'library' && h.you.library.includes(o))
+          : h.you[rd.zone].filter(o => rd.kind === 'permanent' ? o.def.isPermanent : rd.kind === 'creature' ? o.def.isCreature : o.def.types.has(rd.kind));
+        let pick = null;
+        if (cands.length) pick = rd.form === 'put_found' ? cands[0] : ((g.pilot.chooseCards(g, cands.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)), 1, 'battlefield', `${src ? src.def.name + ': p' : 'P'}ut a ${rd.kind} card onto the battlefield under your control`) || []).filter(o => cands.includes(o))[0] || null);
+        if (!pick && !rd.may && cands.length) pick = cands[0];
+        let q = null;
+        if (pick) { q = h === g ? pick : g.borrow(h, pick, 'quiet'); if (q) { g.move(q, 'battlefield'); if (q.zone === 'battlefield') g.note(`    ${q.def.name} → battlefield under ${g.name}'s control`); else q = null; } }
+        if (rd.form === 'put_found') { h.shuffle(h.you.library); h.dirty(); g.note(`    ${h.name} shuffles`); }
+        ctx.last = q ? [q] : []; if (q && T) T.settle();
+        return !!q;
       }
       case 'pick_that': {
         // T344 (Seize the Spotlight): a creature the bound player (g.thatOpp: read/vote.js chose_each) controls, chosen as it
@@ -8987,6 +9006,10 @@ function shapeBy(g, e, ctx, rd) {
   if (rd.by === 'daynight' && g.table && rd.day != null) { g.table.setDayNight(rd.day ? 'day' : 'night'); return true; }
   if (rd.by === 'aura_swap') return true;                                   // Animate Dead: the return and the attach beside it are that change
   if (rd.by === 'crew' || rd.by === 'station') return true;                  // P23b: Game#crew; k7d.js (Game#isCreature at N+)
+  // T326 (read/change_type.js veh_creature: Tangle Tumbler, Spire Mechcycle): this Vehicle is an artifact creature this turn, as
+  // crewed (crewedKey), or for good (vehCreature, gone when it leaves the battlefield); 'veh_off_turn' is Game#isCreature's own
+  if (rd.by === 'veh_creature') { const v = ctx.src; if (!v || v.zone !== 'battlefield' || !(v.def.isVehicle || (v.def.subtypes || []).includes('Vehicle'))) return false; const h = v.home || g; if (rd.eot) v.crewedKey = h.turnKey; else v.vehCreature = true; h.dirty(); g.note(`    ${v.def.name} becomes an artifact creature${rd.eot ? ' until end of turn' : ''}`); return true; }
+  if (rd.by === 'veh_off_turn') return true;
   // T234: "becomes a copy of …, except it's 1/4" (Cephalid Facetaker): the size is the copy's exception (707.9b), applied by the
   // copy effect beside it when its reading holds it (exceptDef); a copy that left it unread still records its own gap
   if (rd.by === 'copy') { const a = (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a), cl = a && (a.effects || []).find(x => x && (x.op === 'clone' || x.op === 'copy_permanent')); const r = cl && require('./read/copy_permanent').of(cl, a, ctx.src && ctx.src.def); if (r && !r.unread && r.except && r.except.pt) return false; }

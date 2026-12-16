@@ -359,6 +359,13 @@ function readAbility(a, def) {
     // 'crew') and a station striation's "it's an artifact creature at N+" (k7d.js: Game#isCreature reads def.stationCreatureAt)
     { const at = String(a.text || '').trim(), bt = (e.becomes && e.becomes.types) || [];
       if (/^crew \d+(?:\.?\s*activate only once each turn\.?)?$/i.test(at) && def && def.keywords && def.keywords.has('crew')) { put(e, { form: 'by', by: 'crew', _t: (a.text || '').length }); continue; }
+      // T326: a Vehicle that becomes a creature some other way: "<cost>: This Vehicle becomes an artifact creature [until end of turn]."
+      // (Spire Mechcycle's exhaust: for good; Tangle Tumbler: this turn, as crew does), "During turns other than yours, this Vehicle
+      // is an artifact creature." (Midnight Mangler): Game#isCreature (obj.vehCreature / crewedKey; def statics 'veh_off_turn')
+      if (def && (def.isVehicle || (def.subtypes || []).includes('Vehicle'))) {
+        const vm = /^(?:[^:]+: )?this vehicle becomes an artifact creature( until end of turn)?(?:\.\s|\.?$)/i.exec(at.trim());
+        if (vm && a.kind === 'activated' && (!own || /^this vehicle becomes an artifact creature( until end of turn)?$/.test(own))) { put(e, { form: 'by', by: 'veh_creature', eot: !!vm[1], _t: (a.text || '').length }); continue; }
+        if (/^during turns other than yours, this vehicle is an artifact creature\.?$/i.test(at.trim()) && a.kind === 'static') { put(e, { form: 'by', by: 'veh_off_turn', condRead: true, _t: (a.text || '').length }); continue; } }
       if ((/^\d+\+ \|/.test(at) || /^station$/i.test(at)) && !own && def && def.keywords && def.keywords.has('station') && bt.includes('creature') && e.becomes.in_addition)   // T22: or filed under the bare keyword line (the reminder's "It's an artifact creature at N+")
       { put(e, { form: 'by', by: 'station', _t: (a.text || '').length }); continue; } }
     const by = BY.find(([re]) => re.test(own));

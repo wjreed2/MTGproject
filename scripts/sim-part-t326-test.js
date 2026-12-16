@@ -6937,5 +6937,106 @@ for (const lands of [true, false]) row(`attacks; tops: my Island, op's Hill Gian
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Iroh, Grand Lotus: during your turn, non-Lesson instants and sorceries in your graveyard have flashback (their mana cost); Lesson cards have flashback {1}");
+row('my turn: Divination and Environmental Sciences have flashback, Divination for {2}{U}, the Lesson for {1}; on op\'s turn neither; Gray Ogre never', () => {
+  const H = mk({ me: ['Iroh, Grand Lotus', 'Divination', 'Environmental Sciences', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Iroh, Grand Lotus'); const dv = H.put('me:Divination', 'graveyard'), es = H.put('me:Environmental Sciences', 'graveyard'), og = H.put('me:Gray Ogre', 'graveyard'); H.settle();
+  const T = g.table, a0 = T.active;
+  T.active = H.G('op');
+  check("op's turn: no flashback", !g.hasFlashback(dv) && !g.hasFlashback(es), [g.hasFlashback(dv), g.hasFlashback(es)]);
+  T.active = g;
+  check('my turn: both have flashback, the Ogre not', g.hasFlashback(dv) && g.hasFlashback(es) && !g.hasFlashback(og), [g.hasFlashback(dv), g.hasFlashback(es), g.hasFlashback(og)]);
+  const cd = g.spellCost(dv, 'flashback'), ce = g.spellCost(es, 'flashback');
+  check('Divination: its mana cost {2}{U}', cd.generic === 2 && cd.pips.join('') === 'U', cd);
+  check('Environmental Sciences: {1}', ce.generic === 1 && !ce.pips.length, ce);
+  T.active = a0;
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+{ const setHand = (H, s, n) => { const g = H.G(s); while (g.you.hand.length > n) { const o = g.you.hand.pop(); o.zone = 'library'; g.you.library.push(o); } while (g.you.hand.length < n && g.you.library.length) { const o = g.you.library.shift(); o.zone = 'hand'; g.you.hand.push(o); } };
+console.log("Gerrard Capashen: at the beginning of your upkeep, you gain 1 life for each card in target opponent's hand");
+row('op holds 2, op2 holds 5: one opponent is targeted, its hand counted (the AI takes op2: 5 life, not 7)', () => {
+  const H = mk({ me: ['Gerrard Capashen'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Gerrard Capashen'); setHand(H, 'op', 2); setHand(H, 'op2', 5); H.settle();
+  const l0 = g.you.life;
+  H.turn('me', { main1: () => {} });
+  check('gained 5', g.you.life - l0 === 5, [g.you.life - l0, H.log(/Gerrard|gain|target/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Tibalt, the Fiend-Blooded −4: damage equal to the number of cards in target player's hand to that player");
+row('−4 aimed at op holding 4 (op2 holds 6): op takes 4, op2 untouched', () => {
+  const H = mk({ me: ['Tibalt, the Fiend-Blooded'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); const tb = H.put('me:Tibalt, the Fiend-Blooded'); tb.counters.loyalty = 6; setHand(H, 'op', 4); setHand(H, 'op2', 6); H.settle();
+  const l1 = o.you.life, l2 = o2.you.life;
+  H.activate('me:Tibalt, the Fiend-Blooded', 1, { loyalty: true, aim: 'player:op' });
+  check('op lost 4, op2 none', l1 - o.you.life === 4 && l2 === o2.you.life, [l1 - o.you.life, l2 - o2.you.life, H.log(/./, 20), H.skips()]);
+  check('no gaps', H.skips().length === 0, H.skips());
+}); }
+
+console.log("Treacherous Urge: target opponent reveals their hand; you may put a creature card from it onto the battlefield under your control; it gains haste; sacrifice it at the next end step");
+row("op's hand holds Hill Giant and Serra Angel: one of them enters under my control with haste, the other stays; the one taken is sacrificed (to op's graveyard) at the end step", () => {
+  const H = mk({ me: ['Treacherous Urge'], op: ['Hill Giant', 'Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant', 'hand'), sa = H.put('op:Serra Angel', 'hand'); H.settle();
+  H.cast('me:Treacherous Urge', { pool: ['B', 'C', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  const mine = g.bf.find(x => x.def.name === 'Serra Angel' || x.def.name === 'Hill Giant'), nm = mine && mine.def.name, other = nm === 'Hill Giant' ? sa : hg;
+  check('one of them on my battlefield, haste', !!mine && g.hasKw(mine, 'haste') && g.bf.filter(x => x.stolen).length === 1, [!!mine, H.log(/Urge|reveal|battlefield/i, 6)]);
+  check('the other still in op\'s hand', other.zone === 'hand' && o.you.hand.includes(other), other.zone);
+  H.turn('me', { main1: () => {} });
+  check('sacrificed: it is in op\'s graveyard', !g.bf.some(x => x.def.name === nm) && o.you.graveyard.some(x => x.def.name === nm), [g.bf.map(x => x.def.name), o.you.graveyard.map(x => x.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Grasping Tentacles: target opponent mills eight cards; you may put an artifact card from that player's graveyard onto the battlefield under your control");
+row("op's library topped by Sol Ring among eight: Sol Ring milled, then under my control", () => {
+  const H = mk({ me: ['Grasping Tentacles'], op: ['Sol Ring'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const sr = H.find('op:Sol Ring'); if (sr.zone !== 'library') o.move(sr, 'library'); o.you.library.splice(o.you.library.indexOf(sr), 1); o.you.library.unshift(sr); H.settle();
+  const n0 = o.you.library.length;
+  H.cast('me:Grasping Tentacles', { pool: ['U', 'B', 'C'], aim: 'player:op' }); H.settle();
+  check('op milled eight', n0 - o.you.library.length === 8, n0 - o.you.library.length);
+  check('Sol Ring on my battlefield', g.bf.some(x => x.def.name === 'Sol Ring') && !o.you.graveyard.some(x => x.def.name === 'Sol Ring'), [g.bf.map(x => x.def.name), H.log(/Tentacles|Sol Ring|mill/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Eternal Dominion: search target opponent's library for an artifact, creature, enchantment, or land card; put that card onto the battlefield under your control; then that player shuffles");
+row("op's library holds Serra Angel: one card found, under my control (not op's), op's library one smaller", () => {
+  const H = mk({ me: ['Eternal Dominion'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.settle();
+  const n0 = o.you.library.length, ob0 = o.bf.length;
+  H.cast('me:Eternal Dominion', { pool: ['U', 'U', 'U', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  const got = g.bf.filter(x => x.stolen || (x.home && x.home !== g));
+  check('one card of op\'s on my battlefield', g.bf.filter(x => x.stolen).length === 1, [g.bf.map(x => x.def.name), H.log(/Dominion|search|battlefield|shuffle/i, 8)]);
+  check('nothing new on op\'s battlefield; op\'s library one smaller', o.bf.length === ob0 && n0 - o.you.library.length === 1, [o.bf.length - ob0, n0 - o.you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Vehicles that become creatures without crew: Tangle Tumbler (tap two untapped tokens: until end of turn), Spire Mechcycle (exhaust: for good, +1/+1 counter per other Mount/Vehicle), Midnight Mangler (during turns other than yours)");
+row('Tangle Tumbler: not a creature; tap two tokens: a creature this turn, two tokens tapped; next turn not a creature', () => {
+  const H = mk({ me: ['Tangle Tumbler', 'Llanowar Elves', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const tt = H.put('me:Tangle Tumbler'), a = H.put('me:Llanowar Elves'), b = H.put('me:Gray Ogre'); a.isToken = true; b.isToken = true; H.settle();
+  check('not a creature at first', !g.isCreature(tt), g.isCreature(tt));
+  const k = tt.def.activated.findIndex(r => /becomes an artifact creature/i.test(r.a.text || ''));
+  H.activate('me:Tangle Tumbler', k, { keepTurn: true });
+  check('a creature now, both tokens tapped', g.isCreature(tt) && a.tapped && b.tapped, [g.isCreature(tt), a.tapped, b.tapped, H.log(/Tumbler/i, 4)]);
+  H.turn('op', { main1: () => {} }); H.turn('me', { main1: () => check('next turn: not a creature', !g.isCreature(tt), g.isCreature(tt)) });
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Spire Mechcycle: exhaust tapping Tangle Tumbler: an artifact creature for good with one +1/+1 counter', () => {
+  const H = mk({ me: ['Spire Mechcycle', 'Tangle Tumbler'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sm = H.put('me:Spire Mechcycle'), tt = H.put('me:Tangle Tumbler'); H.settle();
+  check('not a creature at first', !g.isCreature(sm), g.isCreature(sm));
+  const k = sm.def.activated.findIndex(r => /becomes an artifact creature/i.test(r.a.text || ''));
+  H.activate('me:Spire Mechcycle', k, { keepTurn: true });
+  check('a creature, one +1/+1 counter, Tumbler tapped', g.isCreature(sm) && (sm.counters['+1/+1'] || 0) === 1 && tt.tapped, [g.isCreature(sm), sm.counters, tt.tapped, H.log(/Mechcycle/i, 4)]);
+  H.turn('op', { main1: () => {} }); H.turn('me', { main1: () => check('still a creature next turn', g.isCreature(sm), g.isCreature(sm)) });
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Midnight Mangler: not a creature on my turn, a creature on op's turn", () => {
+  const H = mk({ me: ['Midnight Mangler'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mm = H.put('me:Midnight Mangler'); H.settle();
+  const T = g.table, a0 = T.active;
+  T.active = g; check('my turn: not a creature', !g.isCreature(mm), g.isCreature(mm));
+  T.active = H.G('op'); check("op's turn: a creature", g.isCreature(mm), g.isCreature(mm));
+  T.active = a0;
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
