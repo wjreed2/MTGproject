@@ -5948,5 +5948,23 @@ row('opponents with only a Forest: no cut', () => {
   check('full cost', g.spellCost(oc, 'hand').generic === oc.def.cost.generic, g.spellCost(oc, 'hand'));
 });
 
+console.log("Power Surge: each player's upkeep, X damage to that player, X the untapped lands they controlled as the turn began");
+row("op: three Forests, one tapped as op's turn begins: op takes 2 in its upkeep (the tapped one untapped since does not count)", () => {
+  const H = mk({ me: ['Power Surge'], op: ['Forest', 'Forest', 'Forest'], op2: [] }, { ai: true, cards });
+  H.put('me:Power Surge', 'battlefield'); const op = H.G('op');
+  const fs = op.you.library.concat(op.you.hand).filter(o => o.def.name === 'Forest').slice(0, 3).map(o => op.move(o, 'battlefield') && o);
+  fs[0].tapped = true; const life = op.you.life;
+  H.turn('op', {});
+  check('op took 2', life - op.you.life === 2, [life, op.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('my own upkeep: no untapped lands as my turn began (one tapped): no damage to me', () => {
+  const H = mk({ me: ['Power Surge', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Power Surge', 'battlefield'); const f = H.put('me:Forest', 'battlefield'); f.tapped = true;
+  const life = g.you.life;
+  H.turn('me', {});
+  check('no damage', g.you.life === life, [life, g.you.life]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

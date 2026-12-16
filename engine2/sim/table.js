@@ -1540,6 +1540,9 @@ class Table {
     if (this.castBans) this.castBans = this.castBans.filter(b => !(b.nextOf ? b.nextOf === g && b.live : b.ends === 'start' ? b.by === g : b.ends === 'end' ? (b.by.turnSeq || 0) > b.seq : b.by === g && this.round >= b.round + 2) && !b.by.eliminated && !(b.turn && b.turn !== this.turnId()));   // T80: 'start' ends as its maker's next turn begins, 'end' once that turn is over (turnSeq), not by rounds (seat order)
     if (this.castBans) for (const b of this.castBans) if (b.nextOf === g) b.live = true;   // T326 (Azor): that player's next turn has begun
     g.you.protected = false;                                 // "protection from everything until your next turn" ends here
+    // T326 (Power Surge: "the number of untapped lands they controlled at the beginning of this turn"): each player's count as
+    // the turn begins, before its untap step (filter.js quantity)
+    for (const v of this.games) if (!v.eliminated) v.landsAtStart = { key: this._turnIdNow, untapped: v.bf.filter(o => o.zone === 'battlefield' && v.isLandObj(o) && !o.tapped).length };
     for (const v of this.games) {
       v.turn = this.round;
       if (v === g || v.eliminated) continue;

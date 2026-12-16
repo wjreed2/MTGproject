@@ -1758,6 +1758,11 @@ function quantity0(g, n, ctx, dflt) {
         return k * (gm[1] ? +gm[1] : 1);
       }
     }
+    // T326 (Power Surge): "the number of untapped lands they controlled at the beginning of this turn": that player's count as the
+    // turn began (Table#_beginTurn landsAtStart); "they" is the event's player (each player's upkeep: that player)
+    { const um = /^(?:x,? (?:where x is )?)?the number of untapped lands (they|you) controlled at the beginning of this turn\.?$/.exec(f.trim());
+      if (um) { const ep = um[1] === 'you' ? g : ctx && ctx.evt && (ctx.evt.player || ctx.evt.opp); const h = ep ? (ep.you ? ep : ep.game || null) : null;
+        if (!h || !g.table) return null; const r = h.landsAtStart; return r && r.key === g.table.turnId() ? r.untapped : 0; } }   // (no count this turn: none)
     // T267: "the number of artifacts your opponents control" (Viridian Lorebearers), "for each creature an opponent controls": the
     // same phrase over every other living player's battlefield at a table (Game#foreignBf)
     { const om = /^(?:x,? (?:where x is )?|\{\d+\} less to cast )?(?:for each|the number of) (.+?) (?:your opponents control|an opponent controls)( that could produce \{[wubrgc]\})?\.?$/i.exec(f.trim());   // (T326: Obsidian Charmaw's "that could produce {C}")
