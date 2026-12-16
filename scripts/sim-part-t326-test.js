@@ -6024,5 +6024,22 @@ row('Craw Wurm (mana value 6): enters with two; Hill Giant (mana value 4): none,
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Communal Brewing (lock hole: the counters were never put): whenever you cast a creature spell, it enters with X +1/+1 counters, X its ingredient counters');
+row('two ingredient counters: Grizzly Bears enters with two +1/+1 counters', () => {
+  const H = mk({ me: ['Communal Brewing', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), cb = H.put('me:Communal Brewing', 'battlefield'); cb.counters = { ingredient: 2 };
+  H.cast('me:Grizzly Bears', { pool: ['G', 'C'] });
+  const gb = g.bf.find(o => o.def.name === 'Grizzly Bears');
+  check('two counters', gb && (gb.counters || {})['+1/+1'] === 2, gb && gb.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no ingredient counters (its own enters trigger put one; taken off): none', () => {
+  const H = mk({ me: ['Communal Brewing', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), cb = H.put('me:Communal Brewing', 'battlefield'); cb.counters = {};
+  H.cast('me:Grizzly Bears', { pool: ['G', 'C'] });
+  const gb = g.bf.find(o => o.def.name === 'Grizzly Bears');
+  check('none', gb && !((gb.counters || {})['+1/+1'] > 0), gb && gb.counters);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
