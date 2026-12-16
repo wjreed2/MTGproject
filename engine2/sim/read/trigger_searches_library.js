@@ -12,7 +12,10 @@ function read(rec) {
   if (tr.rdSrch && tr.rdSrch.key === key) return tr.rdSrch;
   const l = lc(key.split('\n')[0]).replace(/^[a-z' ]+ — /, '');
   const m = /^whenever (an opponent|a player|you) search(?:es)? (?:their|your) library,/.exec(l);
-  const rd = m ? { whose: m[1] === 'you' ? 'you' : m[1] === 'a player' ? 'any' : 'opp' } : { unread: l.slice(0, 120) };
+  // T326: a spell's "when you search your library this way, …" (Prishe's Wanderings): a reflexive trigger of its own search
+  // (603.12): OPS.search_library queues it; never heard as an event
+  const tw = !m && /^when you search your library this way,/.test(l);
+  const rd = m ? { whose: m[1] === 'you' ? 'you' : m[1] === 'a player' ? 'any' : 'opp' } : tw ? { whose: 'you', thisWay: true } : { unread: l.slice(0, 120) };
   Object.defineProperty(rd, 'key', { value: key, enumerable: false });
   Object.defineProperty(tr, 'rdSrch', { value: rd, enumerable: false, configurable: true, writable: true });
   return rd;

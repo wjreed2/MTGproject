@@ -453,6 +453,7 @@ const NOT_CARRIED = new Set(['mayYesFor', 'mayYesSeat', 'mayPre', 'tpNow', 'pick
 /** RF3: an effect (not a branch) whose own condition is a reflexive "when you do" (603.12). */
 /** T10: is a 'kwact' choice followed by "When you do" (a reflexive trigger)? The data sometimes keeps only "you may forage". */
 const kwactWhen = (ka, ctx) => !!(ka.when || new RegExp('\\b' + ka.words + '\\. when you do\\b', 'i').test(String((ctx && ctx.abilityText) || '')));
+const TSRCH = require('./read/trigger_searches_library');   // T326 (thisWay: a spell's reflexive search trigger)
 const reflexLeaf = e => !!(e && e.op !== 'branch' && (e.rdReflex || (e.condition && (RB.isReflexive(e.condition) || !!RB.reflexPay(e.condition)))));   // (rdReflex: RB.reflexSplit, no condition in the data)
 /** RF3: "you may pay {2}. When you do" (RB.reflexPay) as an effect's or a branch's condition. */
 const reflexPayOf = e => RB.reflexPayEff(e);
@@ -5835,6 +5836,13 @@ const OPS = {
       searchers++; ctx.searched = true;
       if (lib === who) who.searchedTurn = g.table ? g.table.turnId() : g.turnKey;   // T214: "if an opponent searched their library this turn" (read/branch.js opp_searched)
       who.emit('searches_library', { controller: 'you', own: lib === who });   // P31e: 'searches their library' = their own
+      // T326: the spell's own "when you search your library this way, …" (read/trigger_searches_library.js thisWay): a reflexive
+      // trigger (603.12), its targets chosen when it is put on the stack; once for this resolution
+      if (who === g && lib === who && ctx.src && !ctx.searchedThisWay && !ctx.announcing) for (const rec of ctx.src.def.triggers || []) {
+        if (!(rec.a.trigger && rec.a.trigger.event === 'searches_library' && TSRCH.read(rec).thisWay)) continue;
+        ctx.searchedThisWay = true;
+        g.queueDelayed(ctx.src, `${ctx.src.def.name} — ${String(rec.a.text || '').replace(/^when you search your library this way,\s*/i, '')}`, { effects: rec.a.effects, carry: carryOf(ctx), evt: ctx.evt });
+      }
       // Aven Mindcensor (701.23f): an opponent of its controller searches only the top N
       let pool = lib.you.library.slice();
       for (const h of games) if (h !== who) for (const o of h.bf) for (const r of o.def.replacements || []) for (const x of (r.a || r).effects || []) if (x.op === 'search_library' && x.rd && x.rd.form === 'replace' && !o.neutered) pool = pool.slice(0, Math.min(pool.length, x.rd.top));

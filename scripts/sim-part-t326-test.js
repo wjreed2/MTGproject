@@ -8964,5 +8964,29 @@ row("tapped Game Ball; op's Gray Ogre hits me: op controls it, untapped", () => 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Prishe's Wanderings: search for a basic land, put it onto the battlefield tapped; when you search your library this way, +1/+1 counter on target creature you control");
+row('cast with Gray Ogre out: a basic land enters tapped, then the reflexive trigger puts a +1/+1 counter on the Ogre', () => {
+  const H = mk({ me: ["Prishe's Wanderings", 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const go = H.put('me:Gray Ogre'); H.settle();
+  const lands0 = g.bf.filter(o => o.def.isLand).length;
+  H.cast("me:Prishe's Wanderings", { pool: 'GGG' });
+  H.settle();
+  const nl = g.bf.filter(o => o.def.isLand);
+  check('a land came in tapped', nl.length === lands0 + 1 && nl.some(o => o.tapped), [lands0, nl.map(o => o.def.name + (o.tapped ? '(T)' : ''))]);
+  check('Ogre has a +1/+1 counter', ((go.counters || {})['+1/+1'] || 0) === 1, [go.counters, H.log(/Wanderings|counter|search/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no creature: the land still comes, the reflexive trigger has no target and does nothing', () => {
+  const H = mk({ me: ["Prishe's Wanderings"], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op');
+  const go = H.put('op:Gray Ogre'); H.settle();
+  const lands0 = g.bf.filter(o => o.def.isLand).length;
+  H.cast("me:Prishe's Wanderings", { pool: 'GGG' });
+  H.settle();
+  check('a land came in', g.bf.filter(o => o.def.isLand).length === lands0 + 1, [lands0]);
+  check("op's Ogre untouched", !((go.counters || {})['+1/+1']), [go.counters]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
