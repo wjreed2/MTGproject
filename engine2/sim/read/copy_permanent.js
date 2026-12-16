@@ -195,7 +195,10 @@ function read(e, a, def, where, ptext, prev, effs) {
   // (T326: the data cut the sentence's exception off the effect ("this creature becomes a copy of that card until end of turn"
   // + ", except it has flying", Vesuvan Drifter): the ability's own sentence, to its end)
   { const ex = t && /\bbecomes? a copy of\b/.test(t) && aw.indexOf(t + ', except ') >= 0 ? aw.slice(aw.indexOf(t)).split(/\.(?:\s|$)/)[0] : null;
-    const tx = ex && !/\bexcept\b[^.]*\bbecomes? a copy of\b/.test(ex.slice(t.length)) ? ex : t;
+    let tx = ex && !/\bexcept\b[^.]*\bbecomes? a copy of\b/.test(ex.slice(t.length)) ? ex : t;
+    // (and a duration the data cut off the front: "{1}: Until end of turn, this artifact becomes a copy of …" (Mirror of the
+    // Forebears): without it the copy would last for good)
+    if (tx && /\bbecomes? a copy of\b/.test(tx) && !/^until /.test(tx)) { const i = aw.indexOf(tx), du = i > 0 ? /(?:^|[.:]\s*)(until (?:end of turn|your next turn), )$/.exec(aw.slice(0, i)) : null; if (du) tx = du[1] + tx; }
     const bw = becomeOf(tx && /\bbecomes? a copy of\b/.test(tx) ? tx : (/\bbecomes? a copy of\b/.test(aw) && !/\bbecomes? a copy of\b[^.]*\bbecomes? a copy of\b/.test(aw) ? oneSentence(aw) : t), def, e, prev, text + '\n' + at);
     if (bw) { if (bw.unread) return unread(bw.unread); Object.assign(rd, bw);
       // a "you may have ~ become …" branch around this one effect (Sarkhan): runList asks no branch with one step, so the copy asks
@@ -375,7 +378,7 @@ function becomeOf(s0, def, e, prev, src) {
   if (/^if you do, /.test(s) && ((e && e.condition && /^if you do$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) || (prev && /^you may /i.test(String(prev.text || '').trim())))) s = s.slice(11);   // (T326: Identity Thief, the branch's "if you do")
   let pre = null; { const u = /^until (end of turn|your next turn), /.exec(s); if (u) { pre = u[1]; s = s.slice(u[0].length); } }
   // (T234: "you may have ~ become a copy of that creature" after an effect that chose it: Kimahri)
-  const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non[a-z]+ )?(?:[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?|(it|that creature|that card|another creature you control))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
+  const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non[a-z]+ )?(?:[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?(?: of the chosen (?:creature )?type)?|(it|that creature|that card|another creature you control))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
   if (!m) return null;
   const dur = pre || (m[9] ? m[9].trim().replace(/^until /, '') : null);
   const rd = { form: 'become', may: /^(?:then )?you may\b/.test(s), other: !!m[3], until: dur === 'end of turn' ? 'eot' : dur === 'your next turn' ? 'next_turn' : null, upTo: !!m[2] };

@@ -7297,5 +7297,27 @@ row("0 on my Serra Angel: Oko is a 4/4 flying Serra Angel this turn; a Lightning
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Mirror of the Forebears: as it enters, choose a creature type; {1}: until end of turn, it becomes a copy of target creature you control of the chosen type, except it's an artifact in addition");
+row('Angel chosen: {1} on my Serra Angel makes the Mirror a 4/4 flying Serra Angel artifact until end of turn; itself again after', () => {
+  const H = mk({ me: ['Mirror of the Forebears', 'Serra Angel', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), mf = H.put('me:Mirror of the Forebears', 'battlefield'); H.put('me:Serra Angel', 'battlefield'); H.put('me:Hill Giant', 'battlefield'); H.settle();
+  mf.chosenType = 'angel';
+  const ki = mf.def.activated.findIndex(r => /becomes a copy/i.test(r.a.text || ''));
+  H.activate('me:Mirror of the Forebears', ki, { pool: ['C'], aim: 'me:Serra Angel', keepTurn: true }); H.settle();
+  const c = g.chars(mf);
+  check('a 4/4 flying Serra Angel, an artifact too', mf.def.name === 'Serra Angel' && c.power === 4 && c.keywords.has('flying') && mf.def.types.has('artifact') && mf.def.types.has('creature'), [mf.def.name, c.power, [...mf.def.types], H.log(/Mirror|copy/i, 5)]);
+  H.turn('op', {});
+  check('the Mirror again after the turn (until end of turn, not for good)', mf.def.name === 'Mirror of the Forebears', [mf.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Angel chosen: Hill Giant (a Giant) is not a legal target: no copy', () => {
+  const H = mk({ me: ['Mirror of the Forebears', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), mf = H.put('me:Mirror of the Forebears', 'battlefield'); H.put('me:Hill Giant', 'battlefield'); H.settle();
+  mf.chosenType = 'angel';
+  const ki = mf.def.activated.findIndex(r => /becomes a copy/i.test(r.a.text || ''));
+  try { H.activate('me:Mirror of the Forebears', ki, { pool: ['C'], aim: 'me:Hill Giant', keepTurn: true }); H.settle(); } catch (err) { /* refused */ }
+  check('still the Mirror', mf.def.name === 'Mirror of the Forebears', [mf.def.name, H.log(/Mirror|copy/i, 4)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
