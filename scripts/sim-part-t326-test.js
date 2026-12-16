@@ -8102,5 +8102,18 @@ for (const n of [8, 7]) row(`op has ${n} cards in their graveyard: four mana ${n
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Outlaw Stitcher: "When this creature enters, create a 2/2 blue and black Zombie Rogue creature token, then put two +1/+1 counters on that token for each spell you\'ve cast this turn other than the first."');
+for (const [pre, pt] of [[0, '2/2'], [1, '4/4'], [2, '6/6']]) row(`cast as spell number ${pre + 1} this turn: the token is ${pt}`, () => {
+  const H = mk({ me: ['Outlaw Stitcher', 'Opt', 'Searing Spear'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.settle(); H.t.active = g;
+  if (pre >= 1) { H.put('me:Opt', 'hand'); H.cast('me:Opt', { pool: 'U' }); H.settle(); }
+  if (pre >= 2) { H.put('me:Searing Spear', 'hand'); H.cast('me:Searing Spear', { pool: 'R1', aim: 'player:op' }); H.settle(); }
+  H.put('me:Outlaw Stitcher', 'hand'); H.cast('me:Outlaw Stitcher', { pool: 'UU111' }); H.settle();
+  const tok = g.bf.find(o => o.isToken && o.def.name === 'Zombie Rogue');
+  check(`${g.you.spellsThisTurn} spells cast`, g.you.spellsThisTurn === pre + 1, g.you.spellsThisTurn);
+  check(`Zombie Rogue ${pt}`, !!tok && `${g.chars(tok).power}/${g.chars(tok).toughness}` === pt, [tok && g.chars(tok).power, H.log(/Stitcher|counter|Zombie/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

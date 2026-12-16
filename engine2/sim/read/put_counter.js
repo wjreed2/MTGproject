@@ -179,7 +179,8 @@ function walk(effs, a, def, where, ptext, before) {
     if (e.op === 'put_counter') read(e, a, def, where, ptext, prev);
     const before = prev; prev = e;
     const pt = e.text || ptext;
-    walk(e.sub, a, def, where, pt, e.op === 'branch' && e.condition && before && before.op === 'create_token' ? before : null); walk([].concat(e.then || []), a, def, where, pt); walk([].concat(e.else || []), a, def, where, pt);
+    // (T326, Outlaw Stitcher: "create a … token, then put two +1/+1 counters on that token for each …": a repeat's put follows the create too)
+    walk(e.sub, a, def, where, pt, (e.op === 'branch' && e.condition || e.op === 'repeat_for_each') && before && before.op === 'create_token' ? before : null); walk([].concat(e.then || []), a, def, where, pt); walk([].concat(e.else || []), a, def, where, pt);
     // (T185: a choice of counter kinds right after a return, "Put a +1/+1 counter or a loyalty counter on it": each option follows the return)
     if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), a, def, where, undefined, e.op === 'modal' && before && before.op === 'reanimate' ? before : null);
   }

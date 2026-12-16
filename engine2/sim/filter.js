@@ -1497,6 +1497,7 @@ function turnTally(g, r, ctx) {
   let v = hs.reduce((a, h) => a + per(h), 0);
   // "other spells": not the spell itself, when it was cast this turn (the source is that spell)
   if (r.tally === 'spells' && r.other && ctx && ctx.src && ctx.spell) v -= 1;
+  if (r.tally === 'spells' && r.lessFirst) v -= 1;   // T326 (Outlaw Stitcher): "… other than the first"
   return Math.max(0, v);
 }
 function carried(ctx) {

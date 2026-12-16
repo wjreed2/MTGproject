@@ -332,6 +332,10 @@ function readWords(s, e, a, kind, def) {
   // T326: "Whenever a card is drawn this way, ~ deals 5 damage to target opponent chosen at random from among your opponents"
   // (Explosion of Riches): the sub once for each card the draws before it drew (effects.js ctx.drawnWayAll)
   if (/^whenever a card is drawn this way, /.test(s) && sub.length === 1 && sub0.op === 'damage') return { form: 'drawn_way' };
+  // T326 (Outlaw Stitcher): "create a 2/2 … token, then put two +1/+1 counters on that token for each spell you've cast this turn
+  // other than the first": the put on the token just made (the data's sub), that many times (read/amount.js turnTally lessFirst)
+  if (/^(?:then )?put (?:a|one|two|three) \+1\/\+1 counters? on that token for each spell you'?ve cast this turn other than the first$/.test(s) && sub.length === 1 && sub0.op === 'put_counter' && e.n
+    && (() => { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } return !!(r && !r.unread && r.lessFirst); })()) return { form: 'count' };
   if (/^each creature that convoked this spell connives$/.test(s) && sub.length === 2 && sub0.op === 'draw' && sub[1].op === 'discard') return { form: 'connive_all' };
   if ((e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim())) || /^for each opponent who (?:does|do|searches a library this way), /.test(s)) return { form: 'tempted' };
   if (e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && sub.length === 1 && sub0.op === 'pump' && sub0.pump) return { form: 'shares_type' };
