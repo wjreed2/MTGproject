@@ -8826,5 +8826,132 @@ row('no creature of mine: still castable (the delayed trigger targets, not the s
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Extraordinary Journey: whenever one or more nontoken creatures enter, if one or more of them entered from exile or was cast from exile, you draw a card. This ability triggers only once each turn');
+for (const from of ['exile', 'hand']) row(`Gray Ogre enters from ${from}: ${from === 'exile' ? 'one card drawn' : 'no card'}`, () => {
+  const H = mk({ me: ['Extraordinary Journey', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Extraordinary Journey'); const go = H.find('me:Gray Ogre'); g.move(go, from); H.settle();
+  const h0 = g.you.hand.length - (go.zone === 'hand' ? 1 : 0);
+  g.move(go, 'battlefield'); H.settle();
+  check(from === 'exile' ? 'drew one' : 'drew none', g.you.hand.length - h0 === (from === 'exile' ? 1 : 0), [h0, g.you.hand.length, H.log(/Journey|draw/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's Hill Giant enters from exile, then my Gray Ogre from exile the same turn: one card (once each turn)", () => {
+  const H = mk({ me: ['Extraordinary Journey', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op');
+  H.put('me:Extraordinary Journey'); const go = H.find('me:Gray Ogre'), hg = H.find('op:Hill Giant'); g.move(go, 'exile'); h.move(hg, 'exile'); H.settle();
+  const h0 = g.you.hand.length;
+  h.move(hg, 'battlefield'); H.settle(); g.move(go, 'battlefield'); H.settle();
+  check('drew one', g.you.hand.length - h0 === 1, [h0, g.you.hand.length, H.log(/Journey|draw/i, 4)]);
+});
+row("cast for X=1 at op's Hill Giant: exiled; its owner may cast it from exile", () => {
+  const H = mk({ me: ['Extraordinary Journey'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const h = H.G('op'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Extraordinary Journey', { pool: ['U', 'U', 'C', 'C'], x: 1, aim: 'op:Hill Giant' }); H.settle();
+  const ex = h.you.exile.find(o => o.def.name === 'Hill Giant');
+  check('Hill Giant in exile', !!ex, [hg.zone, H.log(/Journey|exile/i, 4)]);
+  h.you.pool.push('R', 'C', 'C', 'C');
+  const T = H.t, was = T.active; T.active = h;
+  const info = ex && h.castable(ex);
+  T.active = was; h.you.pool.length = 0;
+  check('castable by op from exile', !!info, [!!info]);
+});
+
+console.log("Amber Gristle O'Maul: whenever it attacks, you may discard your hand. If you do, draw a card for each player being attacked");
+row('Amber attacks op, Gray Ogre attacks op2, one card in hand (Shock): discards it, draws 2', () => {
+  const H = mk({ me: ["Amber Gristle O'Maul", 'Gray Ogre', 'Shock'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const a = H.put("me:Amber Gristle O'Maul"), go = H.put('me:Gray Ogre'); a.sick = false; go.sick = false;
+  let hand = null, shock = H.find('me:Shock');
+  H.turn('me', { main1: () => { for (const o of g.you.hand.slice()) if (o !== shock) g.move(o, 'library'); if (shock.zone !== 'hand') g.move(shock, 'hand'); H.settle(); }, attack: [["me:Amber Gristle O'Maul", 'op'], ['me:Gray Ogre', 'op2']] });
+  check('Shock discarded, two cards drawn', shock.zone === 'graveyard' && H.log(/draws? 2|draw 2/i, 2).length > 0, [shock.zone, H.log(/Amber|discard|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Deathless Pilot: this creature saddles Mounts and crews Vehicles as though its power were 2 greater');
+row('power 2 crews as 4: alone it crews Skysovereign (crew 3); Gray Ogre (2) alone cannot', () => {
+  const H = mk({ me: ['Deathless Pilot', 'Skysovereign, Consul Flagship', 'Gray Ogre'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const dp = H.put('me:Deathless Pilot'), sv = H.put('me:Skysovereign, Consul Flagship'), go = H.put('me:Gray Ogre'); H.settle();
+  check('crew power 4 vs Gray Ogre 2', g.crewPower(dp) === 4 && g.crewPower(go) === 2, [g.crewPower(dp), g.crewPower(go)]);
+  const okOgre = g.crew(sv, [go]);
+  check('Gray Ogre alone: not crewed', !okOgre && !g.isCreature(sv), [okOgre]);
+  const ok = g.crew(sv, [dp]); H.settle();
+  check('the Pilot alone: crewed, an artifact creature', !!ok && g.isCreature(sv), [ok, g.isCreature(sv)]);
+});
+
+console.log('Cloudspire Captain: Mounts and Vehicles you control get +1/+1. This creature saddles Mounts and crews Vehicles as though its power were 2 greater');
+row('its own power stays printed; it crews with 2 more; Skysovereign gets +1/+1', () => {
+  const H = mk({ me: ['Cloudspire Captain', 'Skysovereign, Consul Flagship'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const cc = H.put('me:Cloudspire Captain'), sv = H.put('me:Skysovereign, Consul Flagship'); H.settle();
+  const p0 = cc.def.basePower;
+  check('power printed, crew power +2', g.chars(cc).power === p0 && g.crewPower(cc) === p0 + 2, [g.chars(cc).power, p0, g.crewPower(cc)]);
+  check('Skysovereign 7/6', g.chars(sv).power === 7 && g.chars(sv).toughness === 6, [g.chars(sv).power, g.chars(sv).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Tapestry Warden: each creature you control with toughness greater than its power stations permanents using its toughness rather than its power');
+for (const warden of [true, false]) row(`Ornithopter (0/2) stations Wedgelight Rammer: ${warden ? 'with the Warden, 2 charge counters' : 'without, none'}; Hill Giant (3/3) 3 either way`, () => {
+  const H = mk({ me: ['Tapestry Warden', 'Wedgelight Rammer', 'Ornithopter', 'Hill Giant'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  if (warden) H.put('me:Tapestry Warden');
+  const wr = H.put('me:Wedgelight Rammer'), orn = H.put('me:Ornithopter'), hg = H.put('me:Hill Giant'); H.settle();
+  const st = wr.def.activated.find(r => r.station);
+  g.pilot.chooseTap = null;
+  const i1 = g.activatable(wr, st); g.activate(wr, st, Object.assign({}, i1, { tapOther: orn })); H.settle();
+  const c1 = (wr.counters || {}).charge || 0;
+  const i2 = g.activatable(wr, st); g.activate(wr, st, Object.assign({}, i2, { tapOther: hg })); H.settle();
+  const c2 = (wr.counters || {}).charge || 0;
+  check(`Ornithopter: ${warden ? 2 : 0}, then Hill Giant +3`, c1 === (warden ? 2 : 0) && c2 - c1 === 3, [c1, c2]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Crimson Fleet Commodore: when this creature enters, you become the monarch');
+row('cast it: I am the monarch', () => {
+  const H = mk({ me: ['Crimson Fleet Commodore'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Crimson Fleet Commodore', { pool: ['R', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('monarch', !!g.you.monarch, [g.you.monarch, H.log(/Commodore|monarch/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("All Suns' Dawn / Rogues' Gallery: for each color, return up to one target [creature] card of that color from your graveyard to your hand");
+for (const [spell, pool, want, stay] of [["All Suns' Dawn", ['G', 'C', 'C', 'C', 'C'], 3, ['Sol Ring']], ["Rogues' Gallery", ['B', 'C', 'C', 'C', 'C'], 2, ['Opt', 'Shock', 'Sol Ring']]]) row(`${spell}: graveyard Gray Ogre, Hill Giant, Shock (red), Craw Wurm (green), Opt (blue), Sol Ring: ${want} back, one red at most`, () => {
+  const H = mk({ me: [spell, 'Gray Ogre', 'Hill Giant', 'Shock', 'Craw Wurm', 'Opt', 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ns = ['Gray Ogre', 'Hill Giant', 'Shock', 'Craw Wurm', 'Opt', 'Sol Ring'];
+  for (const n of ns) g.move(H.find('me:' + n), 'graveyard'); H.settle();
+  H.cast('me:' + spell, { pool }); H.settle();
+  const back = ns.filter(n => H.find('me:' + n).zone === 'hand');
+  const red = back.filter(n => /Gray Ogre|Hill Giant|Shock/.test(n)).length;
+  check(`${want} back, one red`, back.length === want && red === 1 && stay.every(n => !back.includes(n)), [back, H.log(/Dawn|Gallery|return|target/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Kentaro, the Smiling Cat: you may pay {X} rather than pay the mana cost for Samurai spells you cast, where X is that spell's mana value");
+for (const k of [true, false]) row(`three colorless mana, Isshin ({R}{W}{B}, a Samurai) in hand: ${k ? 'castable for {3} with Kentaro out' : 'not castable without Kentaro'}; Gray Ogre (no Samurai) never`, () => {
+  const H = mk({ me: ['Kentaro, the Smiling Cat', 'Isshin, Two Heavens as One', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  if (k) H.put('me:Kentaro, the Smiling Cat');
+  const is = H.find('me:Isshin, Two Heavens as One'), go = H.find('me:Gray Ogre');
+  for (const o of [is, go]) if (o.zone !== 'hand') g.move(o, 'hand');
+  for (const o of g.bf.filter(o => o.def.isLand)) g.move(o, 'library');
+  H.settle();
+  g.you.pool.push('C', 'C', 'C');
+  const ci = g.castable(is) || g.castable(is, 'granted'), cg = g.castable(go) || g.castable(go, 'granted');   // (the granted way: Game#castable mode 'granted')
+  if (k && ci) { g.cast(is, ci); H.settle(); }
+  g.you.pool.length = 0;
+  check(k ? 'Isshin cast for {3}' : 'Isshin not castable', k ? is.zone === 'battlefield' : !ci, [!!ci, is.zone]);
+  check('Gray Ogre not castable from colorless', !cg, [!!cg]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bushido 1: Kentaro (2/1) blocks op's attacking Hill Giant (3/3): 3/2 this turn, so the Giant dies (2 power would not kill it)", () => {
+  const H = mk({ me: ['Kentaro, the Smiling Cat'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const k = H.put('me:Kentaro, the Smiling Cat'), hg = H.put('op:Hill Giant'); hg.sick = false; H.settle();
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Kentaro, the Smiling Cat': 'op:Hill Giant' } } });
+  check('Hill Giant dead; the bonus logged', hg.zone === 'graveyard' && H.log(/bushido 1: Kentaro, the Smiling Cat gets \+1\/\+1/, 2).length === 1, [k.zone, hg.zone, H.log(/Kentaro|bushido|block/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

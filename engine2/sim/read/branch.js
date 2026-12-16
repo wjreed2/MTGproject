@@ -1026,6 +1026,7 @@ const READ_TAIL = [
   // T5: "Whenever one or more other creatures you control enter, if one or more of them entered from a graveyard or was cast from
   // a graveyard" (Celes, Rune Knight): any creature of the group that entered together (Game: etbGroup), other than this one
   [/^if one or more of them entered from (your|a) graveyard or (?:was|were) cast from (?:your|a) graveyard$/, m => ({ k: 'from_gy_group', yours: m[1] === 'your' })],
+  [/^if one or more of them entered from exile or (?:was|were) cast from exile$/, () => ({ k: 'from_ex_group' })],   // T326 (Extraordinary Journey): any player's creatures, entered together
   [/^if (it|that creature) entered from (your|a) graveyard or you cast it from (?:your|a) graveyard$/, m => ({ k: 'from_gy', yours: m[2] === 'your' })],
   [/^if an opponent was dealt combat damage by a legendary creature this turn$/, () => ({ k: 'opp_cdmg_legend' })],   // T228 (Blitzball; Game#damage legCdmgKey)
   [/^if you cast them and (there (?:is|are) .+)$/, m => { const b = readText('if ' + m[1]); return b.k === 'text' ? null : { k: 'and', parts: [{ k: 'was_cast', who: 'self', neg: false }, b] }; }],   // T228 (Ran and Shaw: the second half has an "and/or" the generic and-split leaves alone)

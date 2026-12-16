@@ -2439,10 +2439,6 @@
   "weak-samwise-food": {
    "hash": "77e066d19050214eb7d37e2b5b5026c8a91a8592",
    "problems": {
-    "Apothecary White": [
-     "the deck check never saw this work: Whenever you attack, you create a Food token for each player being attacked.",
-     "the engine can't yet do: Whenever you attack, you create a Food token for each player being attacked."
-    ],
     "Banquet Guests": [
      "the engine can't yet do: This creature enters with twice X +1/+1 counters on it."
     ],
