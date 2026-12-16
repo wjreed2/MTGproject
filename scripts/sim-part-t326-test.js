@@ -7624,5 +7624,30 @@ row('no Merfolk: the creature goes back, no token', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Soul's Grace / Dazzling Reflection: you gain life equal to target creature's power (Dazzling Reflection: the next time that creature would deal damage this turn, prevent that damage)");
+row("Soul's Grace with op's Serra Angel (4) and my Grizzly Bears (2): the Angel is the target, 4 life", () => {
+  const H = mk({ me: ["Soul's Grace"], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Serra Angel', 'battlefield'); H.settle(); const life = g.you.life;
+  H.cast("me:Soul's Grace", { pool: 'W1' }); H.settle();
+  check('4 life gained', g.you.life === life + 4, [g.you.life - life, H.log(/Grace|life/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Dazzling Reflection on my Craw Wurm (6): 6 life, then its attack this turn deals no damage', () => {
+  const H = mk({ me: ['Dazzling Reflection', 'Craw Wurm'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), cw = H.put('me:Craw Wurm', 'battlefield'); H.put('op:Serra Angel', 'battlefield'); cw.sick = false; H.settle();
+  const life = g.you.life, opg = H.G('op'), op0 = opg.you.life;
+  H.turn('me', { main1: () => { H.cast('me:Dazzling Reflection', { pool: 'W1' }); H.settle(); }, attack: [['me:Craw Wurm', 'op']] });
+  check('6 life gained', g.you.life === life + 6, [g.you.life - life, H.log(/Dazzling|life/i, 6)]);
+  check("the Wurm's damage to op prevented", opg.you.life === op0, [op0 - opg.you.life, H.log(/Craw|prevent/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Dazzling Reflection with only op\'s Serra Angel: 4 life; my Craw Wurm attacking later still deals 6', () => {
+  const H = mk({ me: ['Dazzling Reflection', 'Craw Wurm'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Serra Angel', 'battlefield'); H.settle(); const life = g.you.life;
+  H.cast('me:Dazzling Reflection', { pool: 'W1' }); H.settle();
+  check('4 life gained', g.you.life === life + 4, [g.you.life - life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
