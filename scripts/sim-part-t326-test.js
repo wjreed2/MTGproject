@@ -7468,5 +7468,29 @@ row("with op's Sol Ring the only artifact: a 4/4 legendary Human Villain artifac
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Suit Up: until end of turn, target creature or Vehicle becomes an artifact creature with base power and toughness 4/5; draw a card");
+row("on my uncrewed Smuggler's Copter: a 4/5 artifact creature this turn (no crew), a card drawn; not a creature after the turn", () => {
+  const H = mk({ me: ['Suit Up', "Smuggler's Copter"], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), sc = H.put("me:Smuggler's Copter", 'battlefield'); H.settle();
+  const su = g.you.hand.concat(g.you.library).find(o => o.def.name === 'Suit Up'), cards0 = g.you.hand.concat(g.you.library).length;
+  H.cast('me:Suit Up', { pool: ['U', 'C', 'C'], aim: "me:Smuggler's Copter" }); H.settle();
+  const c = g.chars(sc);
+  check('a 4/5 creature now', g.isCreature(sc) && c.power === 4 && c.toughness === 5, [g.isCreature(sc), c.power, c.toughness, H.log(/Suit|Copter/i, 5)]);
+  check('a card drawn (Suit Up gone to the graveyard, one card from the library to the hand)', su.zone === 'graveyard' && g.you.hand.length === 1 && g.you.hand.concat(g.you.library).length === cards0 - 1, [su.zone, g.you.hand.length]);
+  H.turn('op', {});
+  check('not a creature after the turn', !g.isCreature(sc), [g.isCreature(sc)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('on my Gray Ogre: a 4/5 artifact creature until end of turn', () => {
+  const H = mk({ me: ['Suit Up', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.put('me:Gray Ogre', 'battlefield'); H.settle();
+  H.cast('me:Suit Up', { pool: ['U', 'C', 'C'], aim: 'me:Gray Ogre' }); H.settle();
+  const c = g.chars(go);
+  const F = require('../engine2/sim/filter'), art = () => F.matches(g, { types: ['artifact'] }, go, null);
+  check('4/5 and an artifact', c.power === 4 && c.toughness === 5 && art(), [c.power, c.toughness, art()]);
+  H.turn('op', {});
+  check('2/2 and no artifact after the turn', g.chars(go).power === 2 && !art(), [g.chars(go).power, art()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
