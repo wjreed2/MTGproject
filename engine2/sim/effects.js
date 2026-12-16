@@ -10672,6 +10672,8 @@ function tokenCopies(g, e, rd, ctx) {
       : zone === 'exile' ? g.you.exile.filter(o => !/exiled with/i.test(f.text || '') || o.exiledWith === ctx.src)
       : g.bf.concat(g.table && f.controller !== 'you' ? g.foreignBf() : []);
     const cands = pool.filter(o => F.matches(o.home || g, Object.assign({}, f, { zone: null, controller: f.controller === 'you' && (o.home || g) === g ? null : f.controller === 'you' ? 'you' : null, text: /exiled with/i.test(f.text || '') ? null : f.text }), o, ctx.src) && (zone !== 'battlefield' || (o.zone === 'battlefield' && legalTarget(g, o, ctx))) && !(f.other && o === ctx.src) && !((f.controller === 'opp' || f.controller === 'opponent') && (o.home || g) === g));   // ("target artifact an opponent controls": not your own, Schema Thief)
+    // (T326 c.notTokenName: "that doesn't have the same name as a token you control", The Apprentice's Folly)
+    if (c.notTokenName) { const names = new Set(g.bf.filter(t => t.isToken && !g.isForeign(t)).map(t => t.def.name)); for (let i = cands.length - 1; i >= 0; i--) if (names.has(cands[i].def.name)) cands.splice(i, 1); }
     const picks = chosen(g, e, ctx, () => { if (!cands.length) return []; ctx.copyTarget = true; try { return (g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, 1); } finally { ctx.copyTarget = false; } });   // a target: the person must pick one
     if (ctx.announcing) return false;
     orig = picks[0] || null;

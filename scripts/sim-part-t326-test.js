@@ -7400,5 +7400,47 @@ row("op's Hill Giant dies to my Lightning Bolt, I pay {1}: the Puca is a Hill Gi
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Volrath, the Shapestealer {1}: until your next turn, Volrath becomes a copy of target creature with a counter on it, except it's 7/5 and it has this ability");
+row("op's Gray Ogre with a -1/-1 counter: Volrath is a 7/5 Gray Ogre with this ability until my next turn; a creature with no counter is no legal target", () => {
+  const H = mk({ me: ['Volrath, the Shapestealer'], op: ['Gray Ogre', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), vr = H.put('me:Volrath, the Shapestealer', 'battlefield'), go = H.put('op:Gray Ogre', 'battlefield'); H.put('op:Hill Giant', 'battlefield'); H.settle();
+  go.counters = Object.assign({}, go.counters, { '-1/-1': 1 }); H.G('op').dirty(); H.settle();
+  const ki = vr.def.activated.findIndex(r => /becomes a copy/i.test(r.a.text || ''));
+  H.activate('me:Volrath, the Shapestealer', ki, { pool: ['C'], keepTurn: true }); H.settle();
+  const c = g.chars(vr);
+  check('a 7/5 Gray Ogre (the AI could only pick the Ogre: the Giant has no counter)', vr.def.name === 'Gray Ogre' && c.power === 7 && c.toughness === 5, [vr.def.name, c.power, c.toughness, H.log(/Volrath|copy/i, 5)]);
+  check('it has this ability', (vr.def.activated || []).some(r => /becomes a copy/i.test(r.a.text || '')), (vr.def.activated || []).map(r => r.a.text));
+  H.turn('op', {});
+  check('still the Ogre during op\'s turn', vr.def.name === 'Gray Ogre', [vr.def.name]);
+  H.turn('me', {});
+  check('Volrath again on my next turn', vr.def.name === 'Volrath, the Shapestealer', [vr.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("The Apprentice's Folly I, II: a token copy (not legendary, a Reflection, haste) of target nontoken creature you control that doesn't have the same name as a token you control; III: sacrifice all Reflections");
+row('Serra Angel and Gray Ogre: chapter I copies one, chapter II must copy the other, chapter III sacrifices both tokens', () => {
+  const H = mk({ me: ["The Apprentice's Folly", 'Serra Angel', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Serra Angel', 'battlefield'); H.put('me:Gray Ogre', 'battlefield'); H.settle();
+  H.cast("me:The Apprentice's Folly", { pool: ['U', 'R', 'C', 'C'] }); H.settle();
+  const toks = () => g.bf.filter(o => o.isToken);
+  const t1 = toks();
+  check('chapter I: one token, a Reflection with haste', t1.length === 1 && require('../engine2/sim/filter').hasSub(g, t1[0], 'reflection') && g.chars(t1[0]).keywords.has('haste'), [t1.map(o => o.def.name), H.log(/Folly|token|cop/i, 5)]);
+  const s = g.bf.find(x => x.def.name === "The Apprentice's Folly");
+  g.addCounter(s, 'lore', 1); H.settle();
+  const t2 = toks().map(o => o.def.name).sort();
+  check('chapter II: the other creature is copied (not a second token of the same name)', t2.length === 2 && t2[0] !== t2[1], [t2, H.log(/Folly|cop/i, 5)]);
+  g.addCounter(s, 'lore', 1); H.settle();
+  check('chapter III: no tokens left', toks().length === 0, [toks().map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('chapter II with only the creature already copied: no legal target, no token', () => {
+  const H = mk({ me: ["The Apprentice's Folly", 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Serra Angel', 'battlefield'); H.settle();
+  H.cast("me:The Apprentice's Folly", { pool: ['U', 'R', 'C', 'C'] }); H.settle();
+  const s = g.bf.find(x => x.def.name === "The Apprentice's Folly");
+  g.addCounter(s, 'lore', 1); H.settle();
+  check('still one token', g.bf.filter(o => o.isToken).length === 1, [g.bf.filter(o => o.isToken).map(o => o.def.name), H.log(/Folly|cop/i, 5)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -82,7 +82,7 @@ function exceptOf(x) {
   const out = {};
   const Q = [];
   let t = norm(x).replace(/\s*\([^)]*\)/g, '').replace(/"[^"]*"/g, m => { Q.push(m.slice(1, -1).replace(/[.,]$/, '') + '.'); return '\u0001' + (Q.length - 1) + '\u0001'; }).toLowerCase().replace(/\.$/, '');
-  const parts = t.split(/,? and (?=it |its |the token |their |they |it'?s |this token |has |have |is |are |loses )|, (?=it |its |the token |their |they |it'?s )|,? and it /);
+  const parts = t.split(/,? and (?=it |its |the token |their |they |it'?s |this token |has |have |is |are |loses )|, (?=it |its |the token |their |they |it'?s |is |has |loses )|,? and it /);
   const quoted = s => s.replace(/\u0001(\d+)\u0001/g, (_, i) => '"' + Q[+i] + '"');
   for (let p of parts) {
     p = p.trim().replace(/^(?:the token|this token|they|each of them|those tokens|the tokens) /, 'it ').replace(/^(has|have|is|are|loses) /, 'it $1 ').replace(/^it have /, 'it has ').replace(/^it are /, 'it is ').replace(/^they(?:'re| are) /, "it's ").replace(/^it'?s not /, "it isn't ");
@@ -364,6 +364,9 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (!of) { rd.unread = 'copy of: ' + what.slice(0, 80); return rd; }
     rd.copy = { of, except: ex ? exceptOf(ex) : null };
     if (notW) rd.copy.not = notW;
+    // (T326: "Choose target nontoken creature you control that doesn't have the same name as a token you control. Create a token
+    // that's a copy of it" (The Apprentice's Folly): the target's own restriction, which the data's target filter leaves out)
+    if ((of === 'target' || of === 'evt') && /\btarget [a-z ]*creature you control that doesn'?t have the same name as a token you control\b/.test(aw)) rd.copy.notTokenName = true;
     if (sumPT) rd.copy.except = Object.assign(rd.copy.except || {}, { sumPT: true });
     if (rd.copy.except && rd.copy.except.unread) { rd.unread = rd.copy.except.unread; return rd; }
     if (tok && /^half/.test(lc(tok.pt))) rd.copy.except = Object.assign(rd.copy.except || {}, { half: true });
