@@ -8297,5 +8297,22 @@ for (const counter of [false, true]) row(`op's library Forest, Forest, Hill Gian
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Startled Awake: {3}{U}{U}: put this card from your graveyard onto the battlefield transformed (Persistent Nightmare). Activate only as a sorcery");
+row("in my graveyard, my main phase, {U}{U}{C}{C}{C}: Persistent Nightmare (1/1) on my battlefield; not on op's turn", () => {
+  const H = mk({ me: ['Startled Awake // Persistent Nightmare'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), sa = H.find('me:Startled Awake // Persistent Nightmare'); g.move(sa, 'graveyard'); H.settle();
+  const rec = sa.def.gyAbilities && sa.def.gyAbilities[0]; check('a graveyard ability', !!rec);
+  if (!rec) return;
+  const was = H.t.active;
+  H.t.active = H.G('op'); for (const m of 'UUCCC') g.you.pool.push(m);
+  check("not on op's turn (as a sorcery)", !g.graveyardActivatable(sa, rec));
+  g.you.pool.length = 0; H.t.active = g; for (const m of 'UUCCC') g.you.pool.push(m);
+  const info = g.graveyardActivatable(sa, rec); check('activatable on my turn', !!info);
+  if (info) { g.activateFromGraveyard(sa, rec, info); H.settle(); }
+  g.you.pool.length = 0; H.t.active = was;
+  check('Persistent Nightmare on my battlefield, a 1/1', sa.zone === 'battlefield' && sa.def.name === 'Persistent Nightmare' && g.chars(sa).power === 1, [sa.zone, sa.def.name, H.log(/Startled|Nightmare|return/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

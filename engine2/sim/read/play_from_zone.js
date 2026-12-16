@@ -228,6 +228,9 @@ function classify(e, rd, w, at, def, a) {
   // T244: "Exchange your hand and library, then shuffle." (Mordenkainen; 701.12a-like exchange of two zones' cards): every card in
   // your hand goes to your library and every card in your library to your hand, then the library is shuffled (effects.js)
   if (/^exchange your hand and library, then shuffle\.?$/.test(w)) { rd.form = 'exchange_hl'; return; }
+  // T326: "{3}{U}{U}: Put this card from your graveyard onto the battlefield transformed. Activate only as a sorcery." (Startled
+  // Awake): the graveyard ability's own card, played as reanimate's "return this card from your graveyard to the battlefield"
+  { const sp = a && a.kind === 'activated' && /^put this card from your graveyard onto the battlefield( transformed)?\.?$/.exec(w); if (sp) { rd.form = 'gy_self_put'; rd.transformed = !!sp[1] || undefined; return; } }
   if (/\bopen an attraction\b/.test(w)) { rd.form = 'unread'; rd.unread = 'attraction: ' + w; return; }
   if (/begin the game with (?:it|this card) on the battlefield/.test(w + ' ' + at)) { rd.form = 'by'; rd.by = 'leyline'; return; }
   if (/put this card onto the battlefield from your hand(?: or the command zone)? tapped and attacking/.test(w)) { rd.form = 'by'; rd.by = 'ninjutsu'; return; }   // (T177: commander ninjutsu's "or the command zone": Game#ninjutsuOptions offers the commander)

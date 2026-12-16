@@ -6713,6 +6713,8 @@ const OPS = {
         if (pool.length) g.note(`    may cast ${rd.oneOf ? 'one of ' : ''}${pool.map(o => o.def.name).join(', ')} from exile`);
         return pool.length > 0;
       }
+      // T326 (Startled Awake): the graveyard ability's own card, as reanimate's self return (putBack: transformed, 712.14a)
+      case 'gy_self_put': return OPS.reanimate(g, { op: 'reanimate', text: 'Return this card from your graveyard to the battlefield' + (rd.transformed ? ' transformed' : ''), target: { who: 'you' }, zone_from: 'graveyard', zone_to: 'battlefield' }, ctx);
       case 'permit': case 'permit_one': {
         if (ctx.announcing) return false;
         let pool = (ctx.last || []).filter(o => o && (o.zone === 'exile' || (o.zone === 'graveyard' && from === 'graveyard')));
