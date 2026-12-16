@@ -2350,10 +2350,6 @@
      "the deck check never saw this work: Whenever one or more Warriors you control attack a player, target creature that player controls becomes a Coward.",
      "the engine can't yet do: Whenever one or more Warriors you control attack a player, target creature that player controls becomes a Coward."
     ],
-    "Loki Laufeyson": [
-     "the deck check never saw this work: You may choose new targets for the copy.",
-     "the engine can't yet do: {1}, {T}: When you next cast an instant or sorcery spell with mana value less than or equal to Loki's power this turn, copy that spell."
-    ],
     "Spreading Insurrection": [
      "the deck check never saw this work: Untap that creature."
     ],
