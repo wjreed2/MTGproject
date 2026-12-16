@@ -49,6 +49,8 @@ function read(e, a, def, where) {
     if (!rd.who) rd.who = G.dataWho(e);
     if (!rd.who) { rd.unread = 'who pays: ' + w.slice(0, 60); return rd; }
     if (/\bhalf (?:their|your) life\b/.test(wf)) { const p = G.partOfLife(wf, at); if (p && !p.unread) Object.assign(rd, p); else rd.unread = 'pay: ' + w.slice(0, 60); }
+    // T326 (Umbilicus: "that player may pay 2 life. If they don't, …"): the data's condition is this very offer (read here)
+    if (rd.may && e.condition && lc(String(e.condition.text || '')).replace(/[.]+$/, '').trim() === lc(wf).replace(/[.]+$/, '').trim()) rd.condRead = true;
     return rd;
   }
   // T73: "you and the attacking player each draw a card and lose 1 life" (Karazikar), filed as two losses: the one without

@@ -187,6 +187,24 @@ function nextGainsRefile(abilities) {
  * (read/branch.js FLOW 15 "you may pay {X}. if you do", X chosen as it resolves, Mortarion) with the effect as its sub and
  * the cap's amount on the branch (`xCap`, filter.js quantity); only when that amount reads.
  */
+/**
+ * T326 (lock hole, Umbilicus: "At the beginning of each player's upkeep, that player may pay 2 life. If they don't, they return a
+ * permanent they control to its owner's hand."): the return is that player's own permanent, chosen by them as it resolves; the
+ * data files it at a target player, so it was asked as a target as the trigger went on the stack, from anyone's permanents.
+ * Refiled at the trigger's player (target.who 'controller': effects.js bounce, "that player returns …").
+ */
+function theyReturnOwn(a) {
+  if (!a || a.kind !== 'triggered' || !a.trigger || a.trigger.controller_scope !== 'any' || !/^at the beginning of each player'?s upkeep, that player\b/i.test(String(a.text || ''))) return null;
+  let hit = false;
+  const fix = e => {
+    if (!e) return e;
+    if (e.op === 'bounce' && e.target && e.target.who === 'target_player' && /^they return an? (?:permanent|creature|land|artifact|enchantment) they control to its owner'?s hand\.?$/i.test(String(e.text || '').trim())) { hit = true; return Object.assign({}, e, { target: Object.assign({}, e.target, { who: 'controller' }) }); }
+    if (Array.isArray(e.sub)) { const sub = e.sub.map(fix); if (sub.some((x, i) => x !== e.sub[i])) return Object.assign({}, e, { sub }); }
+    return e;
+  };
+  const effects = (a.effects || []).map(fix);
+  return hit ? Object.assign({}, a, { effects }) : null;
+}
 function payXCapped(a) {
   if (!a || !Array.isArray(a.effects)) return null;
   let hit = false;
@@ -330,7 +348,7 @@ function buildDef(entry) {
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
     def.abilities = require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(splitSpentRider(face.abilities || [])))));   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
-    def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a);   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
+    def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a);   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];

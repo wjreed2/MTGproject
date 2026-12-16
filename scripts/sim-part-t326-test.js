@@ -5790,5 +5790,20 @@ for (const n of [3, 4]) row(`Winter, Misanthropic Guide with ${n} card types in 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Umbilicus: the upkeep player pays 2 life or returns a permanent THEY control (person declines on my upkeep; op at 1 life can't pay)", () => {
+  { const H = mk({ me: ['Umbilicus', 'Gray Ogre'], op: ['Gray Ogre'], op2: [] }, { ai: false, cards });
+    const g = H.G('me'); H.put('me:Umbilicus'); const mo = H.put('me:Gray Ogre'); const oo = H.put('op:Gray Ogre'); H.settle();
+    H.ans.may = false; H.ans.targets = 'Gray Ogre';
+    H.turn('me', {});
+    check('I did not pay; I returned my own Gray Ogre; op\'s stays', g.you.life === 40 && mo.zone === 'hand' && oo.zone === 'battlefield', [g.you.life, mo.zone, oo.zone, H.asked.slice(0, 3)]);
+    check('not asked for a target as it triggered: only among my permanents', !H.asked.some(q => /return to hand \[[^\]]*Gray Ogre, [^\]]*Gray Ogre/.test(q)), H.asked);
+    check('no gaps (person)', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Umbilicus', 'Gray Ogre'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+    const og = H.G('op'); H.put('me:Umbilicus'); const mo = H.put('me:Gray Ogre'); const oo = H.put('op:Gray Ogre'); H.settle();
+    og.you.life = 1; H.turn('op', {});
+    check("op can't pay: op's Gray Ogre returned, mine stays", og.you.life === 1 && oo.zone === 'hand' && mo.zone === 'battlefield', [og.you.life, oo.zone, mo.zone]);
+    check('no gaps (AI)', H.skips().length === 0, H.skips()); }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
