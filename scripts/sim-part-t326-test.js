@@ -7678,5 +7678,17 @@ row('only Serra Angel (4/4) and Elvish Archers: nothing destroyed', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Chandra Ablaze −7: cast any number of red instant and/or sorcery cards from your graveyard without paying their mana costs');
+row('Lightning Bolt and Lava Axe in my graveyard (and a Counterspell): both cast free at op, 8 damage; the Counterspell stays', () => {
+  const H = mk({ me: ['Chandra Ablaze', 'Lightning Bolt', 'Lava Axe', 'Counterspell'], op: [], op2: [] }, { ai: true, cards });
+  const ch = H.put('me:Chandra Ablaze'); ch.counters = Object.assign({}, ch.counters, { loyalty: 7 });
+  const lb = H.put('me:Lightning Bolt', 'graveyard'), la = H.put('me:Lava Axe', 'graveyard'), cs = H.put('me:Counterspell', 'graveyard'); H.settle();
+  const og = H.G('op'), o2 = H.G('op2'), l0 = og.you.life + o2.you.life;
+  H.activate('me:Chandra Ablaze', 2, { loyalty: true }); H.settle();
+  check('8 damage to opponents', l0 - og.you.life - o2.you.life === 8, [l0 - og.you.life - o2.you.life, H.log(/cast|Bolt|Lava/i, 8)]);
+  check('Bolt and Axe back in the graveyard, the Counterspell never cast', lb.zone === 'graveyard' && la.zone === 'graveyard' && cs.zone === 'graveyard' && !H.log(/cast Counterspell/i, 3).length, [lb.zone, la.zone, cs.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

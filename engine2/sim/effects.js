@@ -12007,7 +12007,7 @@ function castNow(g, e, ctx, rd, ff) {
       const cap = that && that.def ? that.def.mv || 0 : null;
       if (rd.mvCap === 'countered_mv' && cap == null) { g.note('    nothing was countered: no free cast'); return false; }
       const cands = g.you.graveyard.filter(o => F.matches(g, ff, o, ctx.src) && (pw == null || o.def.mv <= pw) && (cap == null || (o.def.mv || 0) <= cap));
-      return castFreeNow(g, cands, 1, { exileAfter: rd.exileAfter }) > 0;
+      return castFreeNow(g, cands, rd.max || 1, { exileAfter: rd.exileAfter }) > 0;   // (T326 rd.max Infinity: Chandra Ablaze)
     }
   }
   return false;
