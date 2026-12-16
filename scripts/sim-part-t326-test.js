@@ -6632,5 +6632,27 @@ for (const mode of [0, 1]) row(`person, mode ${mode}: ${mode ? "op's suspended L
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Gandalf, Party Guest: at the beginning of combat on your turn, you may cast an instant or sorcery spell with mana value X or less from your hand free, X = twice the legendary Wizards you control');
+for (const talrand of [false, true]) row(`AI, Gandalf${talrand ? ' + Talrand (X 4)' : ' alone (X 2)'}: hand Divination (3), Hill Giant (creature, 4), Lightning Bolt (1)? ${talrand ? 'Divination cast free' : 'not Divination'}`, () => {
+  const H = mk({ me: ['Gandalf, Party Guest', 'Talrand, Sky Summoner', 'Divination', 'Hill Giant', 'Memnite'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Gandalf, Party Guest'); if (talrand) H.put('me:Talrand, Sky Summoner'); H.put('op:Gray Ogre');
+  const dv = H.put('me:Divination', 'hand'), hg = H.put('me:Hill Giant', 'hand'); H.settle();
+  const l0 = g.you.library.length;
+  H.turn('me', { main1: () => { g.you.hand.filter(o => o !== dv && o !== hg).forEach(o => g.move(o, 'library')); } });
+  check(talrand ? 'Divination cast (in graveyard), Hill Giant still in hand' : 'Divination still in hand (3 > 2), Hill Giant still in hand', (talrand ? dv.zone === 'graveyard' : dv.zone === 'hand') && hg.zone === 'hand', [dv.zone, hg.zone, H.log(/Gandalf|Divination|Hill Giant|cast/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('AI, Gandalf + Talrand (X 4), only Hill Giant (a creature, 4) in hand: not cast', () => {
+  const H = mk({ me: ['Gandalf, Party Guest', 'Talrand, Sky Summoner', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Gandalf, Party Guest'); H.put('me:Talrand, Sky Summoner'); H.put('op:Gray Ogre');
+  const hg = H.put('me:Hill Giant', 'hand'); H.settle();
+  H.turn('me', { main1: () => { g.you.hand.filter(o => o !== hg).forEach(o => g.move(o, 'library')); } });
+  check('Hill Giant still in hand', hg.zone === 'hand', [hg.zone, H.log(/Gandalf|Hill Giant/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

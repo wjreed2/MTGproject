@@ -421,6 +421,10 @@ function classify(e, rd, w, at, def, a) {
     if (!rd.mvCap) { const am = mvAmt(/^(?:then )?you may cast an? [a-z ]*?spell with mana value equal to (.+?) from your hand without paying its mana cost$/.exec(w), def); if (am) { rd.mvCap = 'amt'; rd.mvAmt = am; rd.mvEq = true; const ct = e.condition ? lc(e.condition.text).trim() : ''; if (/^mana value equal to /.test(ct) && w.includes(ct)) rd.condRead = true; } }
     // T301: "... with mana value X or less from your hand without paying its mana cost, where X is <amount>" (Epistolary Librarian)
     if (!rd.mvCap) { const am = mvAmt(/^(?:then )?you may cast an? [a-z ]*?spell (?:from your hand )?with mana value x or less (?:from your hand )?without paying its mana cost, where x is (.+)$/.exec(w), def); if (am) { rd.mvCap = 'amt'; rd.mvAmt = am; } }
+    // T326: the same with "where X is …" left in the ability's sentence and "you may" in the branch above it (Gandalf, Party
+    // Guest: "… where X is twice the number of legendary Wizards you control")
+    if (!rd.mvCap && /^(?:then )?(?:you may )?cast an? [a-z ]*?spell (?:from your hand )?with mana value x or less (?:from your hand )?without paying its mana cost$/.test(w) && at.includes(w)) {
+      const am = mvAmt(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ', where x is ([^.]+)\\.?$').exec(at.replace(/\.$/, '')), def); if (am) { rd.mvCap = 'amt'; rd.mvAmt = am; } }
     // T249 (Press the Enemy: "Return target spell or nonland permanent … to its owner's hand. You may cast an instant or sorcery
     // spell with equal or lesser mana value from your hand without paying its mana cost"): capped at the mana value of what the
     // step before returned (ctx.last); the data's condition restates the cap
