@@ -11960,7 +11960,10 @@ function castNow(g, e, ctx, rd, ff) {
     case 'exiled_with': {
       // P15d: "You may cast an instant or sorcery card exiled with this Saga, and mana of any type can be spent to cast that
       // spell" (Summon: Esper Valigarmanda): one card of those types exiled with the source (in any player's exile), now, paid
-      let cands = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && (!o.def.isLand || (rd.lands && h === g)) && (!rd.types || rd.types.some(t => o.def.types.has(t))) && F.matches(h, ff, o, ctx.src)));
+      // (T326: rd.ownOnly, "cards you own" (Boiling Rock Rioter): your own exile; rd.mvEq, "with mana value X" (Kaho): X paid)
+      const mvEq = rd.mvEq ? mvCapOf({ mvCap: rd.mvEq }, ctx, g) : null;
+      if (rd.mvEq && mvEq == null) return skip(g, ctx, 'cast from exile: X not known');
+      let cands = (g.table ? g.table.games : [g]).filter(h => !rd.ownOnly || h === g).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && (!o.def.isLand || (rd.lands && h === g)) && (!rd.types || rd.types.some(t => o.def.types.has(t))) && (mvEq == null || (o.def.mv || 0) === mvEq) && F.matches(h, ff, o, ctx.src)));
       if (!cands.length) return false;
       // T257: "choose one of them at random. You may cast it" (River Song's Diary): that one card only
       if (rd.random) { cands = [cands[Math.floor(g.rng() * cands.length)]]; if (cands[0].def.isLand) return false; }

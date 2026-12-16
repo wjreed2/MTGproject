@@ -7879,5 +7879,32 @@ row("an Illusion blocks op's Gray Ogre: it stays tapped through op's next untap 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Kaho, Minamo Historian: "{X}, {T}: You may cast a spell with mana value X from among cards exiled with Kaho without paying its mana cost."');
+for (const [x, want] of [[4, 'Fact or Fiction'], [3, null]]) row(`X=${x}: ${want ? 'casts ' + want + ' free' : 'nothing with mana value 3, nothing cast'}`, () => {
+  const H = mk({ me: ['Kaho, Minamo Historian', 'Opt', 'Counterspell', 'Fact or Fiction'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const k = H.put('me:Kaho, Minamo Historian', 'battlefield'); k.summoningSick = false;
+  for (const n of ['Opt', 'Counterspell', 'Fact or Fiction']) { const o = H.put('me:' + n, 'exile'); o.exiledWith = k; }
+  H.settle();
+  H.activate('me:Kaho, Minamo Historian', 0, { pool: Array(x).fill('C'), x });
+  const ex = g.you.exile.map(o => o.def.name);
+  check(want ? want + ' left exile, Opt and Counterspell stay' : 'all three stay', want ? !ex.includes(want) && ex.includes('Opt') && ex.includes('Counterspell') && g.you.graveyard.some(o => o.def.name === want) : ['Opt', 'Counterspell', 'Fact or Fiction'].every(n => ex.includes(n)), [ex, H.log(/cast/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Boiling Rock Rioter: "Whenever this creature attacks, you may cast an Ally spell from among cards you own exiled with this creature."');
+row('attacks: casts its own exiled Ally (paid); a non-Ally and an Ally op owns stay in exile', () => {
+  const H = mk({ me: ['Boiling Rock Rioter', 'Boiling Rock Rioter', 'Gray Ogre', 'Swamp', 'Swamp', 'Swamp'], op: ['Boiling Rock Rioter'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const r1 = H.put('me:Boiling Rock Rioter', 'battlefield');
+  const r2 = H.put('me:Boiling Rock Rioter', 'exile'); r2.exiledWith = r1;
+  const og = H.put('me:Gray Ogre', 'exile'); og.exiledWith = r1;
+  const orr = H.put('op:Boiling Rock Rioter', 'exile'); orr.exiledWith = r1;
+  for (let i = 0; i < 3; i++) H.put('me:Swamp', 'battlefield');
+  H.turn('me', { attack: [['me:Boiling Rock Rioter', 'op']] });
+  check('two Rioters on my battlefield', g.bf.filter(o => o.def.name === 'Boiling Rock Rioter').length === 2, g.bf.map(o => o.def.name));
+  check("Gray Ogre and op's Rioter still in exile", og.zone === 'exile' && H.G('op').you.exile.some(o => o.def.name === 'Boiling Rock Rioter'), [og.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
