@@ -7776,5 +7776,34 @@ row('a 1: each player draws a card', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Nothic: Weird Insight — when this creature dies, roll a d20; 1—9 draw 1 lose 1; 10—19 draw 2 lose 2; 20 draw 7 lose 7');
+for (const [r, n] of [[0, 1], [0.5, 2], [0.99, 7]]) row(`dies, rolls ${r === 0 ? 1 : r === 0.5 ? 11 : 20}: draws ${n}, loses ${n}`, () => {
+  const H = mk({ me: ['Nothic'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), no = H.put('me:Nothic', 'battlefield'); H.settle(); g.rng = () => r;
+  const h0 = g.you.hand.length, l0 = g.you.life;
+  g.destroy(no); H.settle();
+  check(`drew ${n}, lost ${n}`, g.you.hand.length - h0 === n && l0 - g.you.life === n, [g.you.hand.length - h0, l0 - g.you.life, H.log(/Nothic|roll|draw|life/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Landfall — If you had a land enter the battlefield under your control this turn, … instead (Groundswell, Rest for the Weary; Searing Blaze stays unread: two steps replaced)');
+for (const lf of [false, true]) {
+  row(`Groundswell on my Craw Wurm, ${lf ? 'a Forest entered this turn: +4/+4' : 'no land this turn: +2/+2'}`, () => {
+    const H = mk({ me: ['Groundswell', 'Craw Wurm', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), cw = H.put('me:Craw Wurm', 'battlefield'); H.settle();
+    if (lf) { H.put('me:Forest', 'battlefield'); H.settle(); }
+    H.cast('me:Groundswell', { pool: 'G', aim: cw }); H.settle();
+    check(lf ? '10/8' : '8/6', g.chars(cw).power === (lf ? 10 : 8) && g.chars(cw).toughness === (lf ? 8 : 6), [g.chars(cw).power, g.chars(cw).toughness, H.log(/Groundswell|gets/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+  row(`Rest for the Weary, ${lf ? 'landfall: 8 life' : 'no land: 4 life'}`, () => {
+    const H = mk({ me: ['Rest for the Weary', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); if (lf) { H.put('me:Forest', 'battlefield'); H.settle(); } const l0 = g.you.life;
+    H.cast('me:Rest for the Weary', { pool: 'W1' }); H.settle();
+    check(`${lf ? 8 : 4} life (the AI targets itself)`, g.you.life - l0 === (lf ? 8 : 4), [g.you.life - l0, H.log(/Rest|life/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

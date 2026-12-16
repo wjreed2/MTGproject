@@ -352,6 +352,14 @@ function labelOf(def, k) {
     let hit = false;
     for (const d of [def, def.backDef].filter(Boolean)) {
       for (const kind of REC_KINDS) for (const r of d[kind] || []) if (r && r.a && normKey(String(r.a.text || '').replace(head, '')) === key) hit = true;
+      // T326 (Groundswell, Rest for the Weary, Searing Blaze: "Landfall — If you had a land enter … this turn, … instead."): the
+      // spell's one record holds the line after its first one, as a step of its own with the line's words (a branch: read/branch.js)
+      // (after a newline or a sentence's end: Groundswell's record is one line; an "instead" of more than one step is not one the
+      // engine replaces whole (effects.js runList: one step for one step; Searing Blaze's two damages): not read)
+      for (const a2 of d.abilities || []) { const at2 = String((a2 && a2.text) || ''); if ((a2 && a2.effects || []).some(e => e && e.op === 'branch' && e.text && !(/\binstead\.?$/i.test(String(e.text)) && [].concat(e.sub || []).length !== 1) && normKey(String(e.text).replace(head, '')) === key && at2.length > String(e.text).length && new RegExp('(?:\\n|[.!] )' + esc(String(e.text)) + '$').test(at2))) hit = true; }
+      // T326 (Nothic: "Weird Insight — When this creature dies, roll a d20." over its result rows): the record holds the line
+      // and the die rows under it (read/roll_die.js reads them)
+      for (const kind of REC_KINDS) for (const r of d[kind] || []) { const ls = String((r && r.a && r.a.text) || '').split('\n'); if (ls.length > 1 && normKey(ls[0].replace(head, '')) === key && /\broll a d\d+\.?$/i.test(ls[0].trim()) && ls.slice(1).every(x => require('./roll_die').rangeOf(x))) hit = true; }
       for (const a of d.abilities || []) if (a && normKey(String(a.text || '').replace(head, '')) === key) hit = true;
       for (const r of d.restrictions || []) if (r && normKey(String(r.text || '').replace(head, '')) === key) hit = true;   // a card-level rule ("Wraith can't be blocked"): read/restriction.js
     }
