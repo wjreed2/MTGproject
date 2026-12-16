@@ -203,6 +203,8 @@ function readClause(c0, quotes, e, a, def, whole) {
   if (!scope) return null;
   // what the sentence does besides: pumps, keyword and ability grants, "can't …" are other effects of the same ability
   let m, touched = false, addition = false;
+  // (the name first: "… creature with haste named Vitu-Ghazi" (Awakening of Vitu-Ghazi), not a keyword's words)
+  if ((m = /\bnamed ([^,.]+)$/.exec(rest))) { sp.named = c0.slice(c0.toLowerCase().lastIndexOf('named ') + 6).replace(/[.]+$/, '').replace(/,\s*it'?s still an? [a-z]+$/i, '').trim(); rest = rest.replace(m[0], ' '); }
   if (/\bin addition to (?:its|their|his|her) other (?:colors and |creature |land |card )?types\b/.test(rest)) addition = true;
   const colAdd = /\bin addition to (?:its|their|his|her) other colors\b/.test(rest);
   // loses all abilities (613.1f), with the types that go with them
@@ -288,7 +290,6 @@ function readClause(c0, quotes, e, a, def, whole) {
     rest = rest.replace(wm[0], ' ');
   }
   { const qm = /\bq(\d+)\b/.exec(rest); if (qm && /\b(?:has|have|gains?|with)\b[^.]*\bq\d+/.test(rest)) sp.quoted = (sp.quoted || []).concat(quotes[+qm[1]]); }
-  if ((m = /\bnamed ([^,.]+)$/.exec(rest))) { sp.named = c0.slice(c0.toLowerCase().indexOf('named ') + 6).replace(/[.]+$/, '').trim(); rest = rest.replace(m[0], ' '); }
   // a mana ability in quotes on a permanent that lost its others: '"{T}: Add {C}."'
   if (sp.quoted && sp.loseAbilities) { const q = sp.quoted.filter(x => !/^\{t\}: add \{c\}\.?$/i.test(x.trim())); if (q.length < sp.quoted.length) sp.mana = ['C']; sp.quoted = q.length ? q : null; }
   // 'All lands have "{T}: Add one mana of any color" and lose all other abilities' (Toxicrene): the land taps for one of the five
@@ -434,7 +435,10 @@ function readAbility(a, def) {
       // an odd word in what the sentence DOES is not ours; in whom it is about (the filter, the card data's) or in "where X is …" it is
       { const lcC = lc(c).replace(/q\d+/g, ' ').replace(a && a.kind === 'triggered' ? /^when(?:ever)? [^,]+, (?=target |each |all |it |~ |this )/ : /^\u0000/, '').replace(/^[a-z' ]{3,30} — /, '').replace(e.condition ? /^as long as [^,]+, / : /^\u0000/, '').replace(/, where x is [^.]+/, ' ').replace(/power and (?:base )?toughness each equal to its mana value/, 'power and toughness each equal to that').replace(/power and (?:base )?toughness each equal to the number of cards (?:exiled|milled|revealed|discarded) this way/, 'power and toughness each equal to that').replace(/ named [^,.]+\.?$/, ' '), vm = / (?:becomes?|is|are|has|have|loses?|gains?)\b/.exec(lcC.replace(/ that (?:isn't|aren't|is not|are not) an? [a-z]+/, ''));
         const pred = vm && /\b(target|each|all|creatures|lands|permanents|artifacts)\b/.test(lcC.slice(0, vm.index)) ? lcC.slice(lcC.indexOf(vm[0])) : lcC;
-        if (ODD.test(pred)) { firstWords = firstWords || c; continue; } }
+        // (T326: "becomes a legendary 0/0 Elemental creature with haste named Vitu-Ghazi" (Awakening of Vitu-Ghazi): the name a
+        // creature it becomes has, which readClause reads (sp.named; layers.js names it))
+        const predN = /\bbecomes? an? [a-z0-9/ ]*\bcreature\b[^.]*? named [a-z][a-z' -]*(?=[,.]|$)/.test(pred) ? pred.replace(/ named [a-z][a-z' -]*(?=[,.]|$)/, '') : pred;
+        if (ODD.test(predN)) { firstWords = firstWords || c; continue; } }
       let r = null;
       try { r = readClause(c, quotes, pickData(e, list), a, def, sents.length === 1 ? a.text : (/^until /i.test(sents[idx]) ? sents[idx] : "")); } catch (err) { if (process.env.RD_DEBUG) console.error(err); r = null; }
       if (!r) { firstWords = firstWords || c; continue; }

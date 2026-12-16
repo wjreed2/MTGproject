@@ -7504,5 +7504,19 @@ row("X = 3 on my Serra Angel: a 4/4 green and blue Fractal (no Angel), still fly
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Awakening of Vitu-Ghazi: nine +1/+1 counters on target land you control; it becomes a legendary 0/0 Elemental creature with haste named Vitu-Ghazi; it's still a land");
+row('on my Forest: a 9/9 legendary Elemental creature land named Vitu-Ghazi with haste, for good', () => {
+  const H = mk({ me: ['Awakening of Vitu-Ghazi', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), fo = g.bf.find(o => o.def.name === 'Forest') || H.put('me:Forest', 'battlefield'); H.settle();
+  H.cast('me:Awakening of Vitu-Ghazi', { pool: ['G', 'G', 'C', 'C', 'C', 'C'], aim: fo }); H.settle();
+  const look = () => { const c = g.chars(fo); return { name: fo.def.name, p: c.power, t: c.toughness, cr: g.isCreature(fo), land: fo.def.types.has('land'), leg: !!fo.def.isLegendary, haste: c.keywords.has('haste'), subs: require('../engine2/sim/filter').subsOf(g, fo) }; };
+  const a = look();
+  check('Vitu-Ghazi: 9/9 legendary Elemental creature land with haste', a.name === 'Vitu-Ghazi' && a.p === 9 && a.t === 9 && a.cr && a.land && a.leg && a.haste && a.subs.includes('elemental') && a.subs.includes('forest'), [a, H.log(/Awakening|Vitu|counter/i, 5)]);
+  H.turn('op', {}); H.turn('me', {});
+  const b = look();
+  check('still Vitu-Ghazi, a hasty 9/9 creature, two turns later', b.name === 'Vitu-Ghazi' && b.cr && b.p === 9 && b.haste, b);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
