@@ -8579,5 +8579,19 @@ row('Preston and one Forest: Settlement goes on the Forest at combat; the Forest
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("April O'Neil, Human Element: whenever a player casts an artifact, instant, or sorcery spell, you create a Mutagen token (an artifact with \"{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target creature. Activate only as a sorcery.\")");
+row('op casts Shock: a Mutagen for me; I pay {1}, tap and sacrifice it: +1/+1 counter on one of my creatures (the AI picks)', () => {
+  const H = mk({ me: ["April O'Neil, Human Element", 'Gray Ogre'], op: ['Shock'], op2: [] }, { ai: true, cards });
+  const ap = H.put("me:April O'Neil, Human Element"); const og = H.put('me:Gray Ogre'); const g = H.G('me');
+  H.cast('op:Shock', { pool: ['R'], aim: 'op2' }); H.settle();
+  const mu = g.bf.find(o => o.isToken && o.def.name === 'Mutagen');
+  check('a Mutagen token', !!mu && mu.def.activated.length === 1, [g.bf.map(o => o.def.name), H.log(/April|Mutagen/i, 4)]);
+  if (!mu) return;
+  const T = H.t, was = T.active; T.active = g; g.you.pool.push('C'); const rec = mu.def.activated[0], info = g.activatable(mu, rec); if (info) g.activate(mu, rec, info); g.you.pool.length = 0; H.settle(); T.active = was;
+  const ctr = o => ((o.counters || {})['+1/+1'] || 0);
+  check('Mutagen sacrificed, one +1/+1 counter on April or Gray Ogre', mu.zone !== 'battlefield' && ctr(ap) + ctr(og) === 1, [mu.zone, ctr(ap), ctr(og), H.log(/Mutagen|counter|targeting/i, 4)]);
+check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

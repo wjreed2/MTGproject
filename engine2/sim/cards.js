@@ -1905,6 +1905,9 @@ function tokenAbilities(text, name) {
   const out = [];
   const me = '(?:this (?:token|creature)' + (name && String(name).trim().length >= 3 ? '|' + String(name).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '') + ')';   // (T326: the token's own name, 201.5)
   let rest = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/^["“]|["”]$/g, '').trim();
+  // T326: a predefined token's reminder kept without its parentheses, "It's an artifact with "{1}, {T}, Sacrifice this token: …""
+  // (April O'Neil, Human Element's Mutagen): the quoted ability is the token's own
+  rest = rest.replace(/^it'?s an? (?:artifact|enchantment|land) with ["“](?=[^"“”]+$)/i, '').trim();
   const take = (re, fn) => { const m = re.exec(rest); if (!m) return false; rest = (rest.slice(0, m.index) + ' ' + rest.slice(m.index + m[0].length)).trim(); const a = fn(m); if (a) out.push(Object.assign(a, { text: a.text || m[0].trim() })); return true; };
   const you = { who: 'you' };
   const cost = s => { const mana = (/((?:\{[^}T]+\})+)/.exec(s) || [])[1] || null; const c = { mana, tap: /\{T\}/.test(s), sacrifice: /sacrifice this/i.test(s) ? { or_self: true } : null }; if (/discard a card/i.test(s)) c.discard = 1; return c; };
