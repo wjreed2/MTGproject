@@ -7067,5 +7067,15 @@ row("my upkeep, op's Hill Giant in op's graveyard: it enters under my control, a
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Back for More: return target creature card from your graveyard to the battlefield; when you do, it fights up to one target creature you don't control");
+row("Hill Giant (3/3) returned, fights op's Llanowar Elves: the Elves die, the Giant lives with 1 damage", () => {
+  const H = mk({ me: ['Back for More', 'Hill Giant'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant', 'graveyard'), el = H.put('op:Llanowar Elves'); H.settle();
+  H.cast('me:Back for More', { pool: ['B', 'G', 'C', 'C', 'C', 'C'], aim: 'op:Llanowar Elves' }); H.settle();
+  check('Hill Giant on the battlefield', hg.zone === 'battlefield', [hg.zone, H.log(/Back|fight|Giant|Elves/i, 8)]);
+  check('Elves died, the Giant took 1', el.zone === 'graveyard' && (hg.damage || 0) === 1, [el.zone, hg.damage, H.log(/./, 12), H.skips()]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

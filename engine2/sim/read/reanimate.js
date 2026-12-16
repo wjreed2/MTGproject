@@ -172,7 +172,8 @@ const MODS = [
   // a trailing condition the data holds as the effect's condition ("… instead if there are seven or more cards in your graveyard")
   [/^(?:instead )?if [^.]+$/, (rd, m) => { rd.condWords = m[0].replace(/^(?:instead )?if /, ''); if (/^instead/.test(m[0])) rd.instead = true; }],
   [/^(?:that creature|it) is an? (?:white|blue|black|red|green) [a-z]+ in addition to its other colou?rs and types\b/, () => {}],   // rd.addColour / addSub, read in classify
-  [/^(?:that creature|it)(?: is|'s) an? [a-z]+ in addition to its other (?:creature )?types\b/, () => {}],   // T326: rd.addSub alone (Sorin, Vengeful Bloodlord), read in classify
+  [/^(?:that creature|it)(?: is|'s) an? [a-z]+ in addition to its other (?:creature )?types\b/, () => {}],
+  [/^when you do, it fights (?:up to one )?target creature you don'?t control$/, rd => { rd.whenFight = true; }],   // T326 (Back for More): the data's fight sub, on what returned (ctx.last)   // T326: rd.addSub alone (Sorin, Vengeful Bloodlord), read in classify
   // "where X is …": the amount is the data's e.n (filter.quantity), not these words
   [/^where x is .+$/, rd => { rd.xWords = true; }],
 ];
