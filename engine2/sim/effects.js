@@ -2769,6 +2769,7 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'bounce: ' + rd.unread); }
     if (rd.form === 'by') return false;                                     // another part's code does it (Hellkite Courser: play_from_zone)
+    if (rd.form === 'self_spell') { if (ctx.announcing) return false; if (ctx.spell && ctx.src && ctx.src.zone === 'stack') { ctx.selfHand = true; return true; } return false; }   // T326 (Research the Deep): Game#resolve
     // T326 (read/bounce.js eachKeeps, Consuming Tide): each player, in turn order, keeps one of their own of the kind, their own
     // choice (pilot.chooseSpared asked of that player); "not chosen this way" (filter.js) spares those (src.sparedNow)
     if (rd.eachKeeps && !ctx.announcing && ctx.src) {

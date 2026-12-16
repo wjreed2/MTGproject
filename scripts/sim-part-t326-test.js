@@ -8173,5 +8173,30 @@ row('chapter I: the AI chooses Hill Giant (toughest); on op\'s turn Searing Spea
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Pulse of the Grid / Research the Deep: \"… return <this spell> to its owner's hand\": the spell goes to hand, not the graveyard");
+for (const opMore of [true, false]) row(`Pulse of the Grid: op has ${opMore ? 'more cards (6)' : 'fewer cards (0)'}: ${opMore ? 'back to hand' : 'graveyard'}`, () => {
+  const H = mk({ me: ['Pulse of the Grid'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const pg = H.put('me:Pulse of the Grid', 'hand'); H.settle(); H.t.active = g;
+  while (op.you.hand.length) op.move(op.you.hand[0], 'library');
+  for (let i = 0; i < (opMore ? 6 : 0); i++) op.move(op.you.library[0], 'hand');
+  for (const o of g.you.hand.filter(o => o !== pg)) g.move(o, 'library');
+  H.cast('me:Pulse of the Grid', { pool: 'UU1' }); H.settle();
+  check(opMore ? 'in hand' : 'in the graveyard', pg.zone === (opMore ? 'hand' : 'graveyard'), [pg.zone, H.log(/Pulse|returns/, 4)]);
+  check('drew 2, discarded 1', H.log(/me draws 2/, 4).length === 1 && H.log(/me discards/, 4).length === 1, H.log(/draws|discards/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const win of [true, false]) row(`Research the Deep: clash ${win ? 'won (Hill Giant vs Forest): back to hand' : 'lost (Forest vs Hill Giant): graveyard'}`, () => {
+  const H = mk({ me: ['Research the Deep', 'Hill Giant'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const rd = H.put('me:Research the Deep', 'hand'); H.settle(); H.t.active = g;
+  const mine = g.you.library.find(o => o.def.name === 'Hill Giant'), theirs = op.you.library.find(o => o.def.name === 'Hill Giant');
+  const lib = g.you.library, ol = op.you.library;
+  lib.splice(lib.indexOf(mine), 1); const lands = lib.filter(o => o.def.isLand).slice(0, 2); for (const x of lands) lib.splice(lib.indexOf(x), 1);
+  if (win) lib.unshift(lands[0], mine); else lib.unshift(lands[0], lands[1]);   // (the first is drawn; the second is clashed)
+  ol.splice(ol.indexOf(theirs), 1); if (win) { const f = ol.find(o => o.def.isLand); ol.splice(ol.indexOf(f), 1); ol.unshift(f); } else ol.unshift(theirs);
+  H.cast('me:Research the Deep', { pool: 'U1' }); H.settle();
+  check(win ? 'won, in hand' : 'lost, in the graveyard', rd.zone === (win ? 'hand' : 'graveyard') && H.log(win ? /— won/ : /— lost/, 4).length === 1, [rd.zone, H.log(/clash|returns/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

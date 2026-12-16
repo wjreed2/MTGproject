@@ -7692,6 +7692,9 @@ class Game {
       // Buyback (702.27a): to its owner's hand as it resolves — not when it is countered or fizzles, and not cast with
       // flashback / jump-start, whose "exile it instead if it would leave the stack" applies to any zone (702.34a).
       if (info.buyback && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback' && info.mode !== 'escape' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to hand (buyback)`); this.move(obj, 'hand'); }
+      // T326 (read/bounce.js self_spell: "return Research the Deep to its owner's hand"): the same, by its own words (not when it
+      // must be exiled as it leaves the stack: flashback, escape, "exile it instead")
+      if (ctx.selfHand && obj.zone === 'stack' && !fizzled && !obj.isCopy && info.mode !== 'flashback' && info.mode !== 'escape' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to its owner's hand`); this.move(obj, 'hand'); }
       // Feather: exiled as it resolves, back to hand at the beginning of the next end step.
       // (T288: featherBack = { back, ctr }: "with a dream counter on it", no return (Goliath Daydreamer))
       if (obj.featherBack && !obj.featherBack.back && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback') { const fb = obj.featherBack; obj.featherBack = false; this.move(obj, 'exile'); if (obj.zone === 'exile') { if (fb.ctr) obj.counters = Object.assign({}, obj.counters, { [fb.ctr]: ((obj.counters || {})[fb.ctr] || 0) + 1 }); this.note(`    ${d.name} is exiled${fb.ctr ? ' with a ' + fb.ctr + ' counter on it' : ''}`); } }

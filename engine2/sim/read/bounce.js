@@ -239,7 +239,11 @@ function classify(e, rd, w0, at, a, def) {
   { const q = qualifierUnread(rd.sharesType ? Object.assign({}, f, { text: lc(f.text).replace(/^that shares a (?:permanent|card) type with it$/, '') || undefined }) : f); if (q) return unread('qualifier: ' + q); }
   // T326: "{U}{B}, Pay 1 life: Return Wydwen to its owner's hand." (Wydwen, the Biting Gale): this permanent by its own name
   { const m = /^(?:then )?(?:you may )?return ([a-z][a-z' -]*?) to its owner'?s hand$/.exec(w), nm = lc(def && def.name);
-    if (m && nm && def.isPermanent && !(e.target && e.target.n_targets) && (m[1] === nm || m[1] === nm.split(',')[0].trim() || m[1] === nm.split(' // ')[0])) return set('permanent', { anaphor: null, self: true }); }
+    if (m && nm && def.isPermanent && !(e.target && e.target.n_targets) && (m[1] === nm || m[1] === nm.split(',')[0].trim() || m[1] === nm.split(' // ')[0])) return set('permanent', { anaphor: null, self: true });
+    // T326: "If you win, return Research the Deep to its owner's hand." / "… return Pulse of the Grid to its owner's hand." (an
+    // instant or sorcery by its own name): the spell goes to its owner's hand as it finishes resolving, not to the graveyard
+    // (Game#resolve ctx.selfHand; as read/tuck.js self_spell)
+    if (m && nm && def.isPermanent === false && !(e.target && e.target.n_targets) && m[1] === nm.split(' // ')[0]) return set('self_spell'); }
   if (f.types || f.or_self || f.all || f.sub || f.controller || f.text || who === 'any' || anaphor
       || /^(?:then )?(?:you may )?return (?:target|another target|other target|up to|all|each|any number|two target|three target|x target|this|enchanted|equipped|a |an )\b/.test(w))
     return set('permanent', { anaphor, self: !!(f.or_self && !f.types && !f.sub) });
