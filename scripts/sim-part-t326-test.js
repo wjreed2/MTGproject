@@ -8593,5 +8593,26 @@ row('op casts Shock: a Mutagen for me; I pay {1}, tap and sacrifice it: +1/+1 co
 check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Loki Laufeyson: {1}, {T}: when you next cast an instant or sorcery spell with mana value less than or equal to Loki's power this turn, copy that spell");
+for (const [sp, pool, mv, copied] of [['Searing Spear', ['R', 'C'], 2, true], ['Rift Bolt', ['R', 'C', 'C'], 3, false]]) row(`Loki (power 2) activated, then ${sp} (mana value ${mv}): ${copied ? 'copied (6 damage in all)' : 'not copied (3 damage)'}`, () => {
+  const H = mk({ me: ['Loki Laufeyson', sp], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Loki Laufeyson'); const g = H.G('me');
+  const r = H.activate('me:Loki Laufeyson', 0, { pool: ['C'] });
+  const life0 = H.G('op').you.life + H.G('op2').you.life;
+  H.cast('me:' + sp, { pool, aim: 'op' }); H.settle();
+  const lost = life0 - (H.G('op').you.life + H.G('op2').you.life);
+  check(`${copied ? 6 : 3} damage to opponents`, r === true && lost === (copied ? 6 : 3), [r, lost, H.log(/Loki|cop|Spear|Bolt|damage/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Loki activated, then Loki leaves the battlefield: a mana value 2 spell is still copied (his power as he last was, 2)', () => {
+  const H = mk({ me: ['Loki Laufeyson', 'Searing Spear'], op: [], op2: [] }, { ai: true, cards });
+  const lk = H.put('me:Loki Laufeyson'); const g = H.G('me');
+  H.activate('me:Loki Laufeyson', 0, { pool: ['C'] });
+  g.destroy(lk); H.settle();
+  const life0 = H.G('op').you.life + H.G('op2').you.life;
+  H.cast('me:Searing Spear', { pool: ['R', 'C'], aim: 'op' }); H.settle();
+  check('6 damage in all', life0 - (H.G('op').you.life + H.G('op2').you.life) === 6, [lk.zone, life0 - (H.G('op').you.life + H.G('op2').you.life), H.log(/Loki|cop|Spear|damage/i, 8)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

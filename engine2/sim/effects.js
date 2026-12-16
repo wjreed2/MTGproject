@@ -13524,6 +13524,7 @@ function turnWhen(g, e, ctx, rd) {
     if (!bound.length) { g.note('    none of those creatures: no delayed trigger'); return false; } }
   const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: rd.until || 'eot', bound,
     trigger: { a: { kind: 'triggered', trigger: { event: rd.event, subject: { or_self: true }, controller_scope: /\byou\b/i.test(rd.head) ? 'you' : 'any' }, effects: [eff], text } } }, null);   // ("whenever a creature attacks / dies": anyone's)
+  if (rd.powerSrc && em && em.obj) { if (!ctx.src || !ctx.src.def) return skip(g, ctx, "when you next cast …: no creature for its power"); em.obj.powerSrc = ctx.src; em.obj.powerSrcMoves = ctx.src.moves || 0; }   // T326 (Loki Laufeyson: read/trigger_cast_spell.js mvVsPower)
   const rec = em.obj.def.triggers[0]; rec.carry = carryOf(ctx); if (boundOpp) rec.boundOpp = boundOpp;   // what the effect knew (Song of Blood's milled cards)
   if (rd.once) rec.once = true;
   // T265: the source of a delayed triggered ability is the source of the ability that made it (603.7d): "this creature deals 1
