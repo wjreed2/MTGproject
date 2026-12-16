@@ -1778,7 +1778,9 @@ function quantity0(g, n, ctx, dflt) {
   // Station: "Tap another creature you control: put charge counters equal to its power on this Planet": "its" is the
   // creature tapped to pay (as it is now, else as it was tapped), not the land or artifact with the ability.
   if (/^(equal to )?its power$/.test(f.trim()) && ctx && ctx.costTapped && ctx.costTapped.length && !(src && g.isCreature(src))) {
-    return ctx.costTapped.reduce((n, t) => n + (t.obj.zone === 'battlefield' && g.isCreature(t.obj) ? Math.max(0, g.chars(t.obj).power) : t.power), 0);
+    // (T326 Tapestry Warden: a creature with toughness greater than its power stations using its toughness)
+    const tw = !!(src && src.def && src.def.stationTiers) && g._rdFlag && g._rdFlag('stationByToughnessGt');
+    return ctx.costTapped.reduce((n, t) => n + (t.obj.zone === 'battlefield' && g.isCreature(t.obj) ? (c => Math.max(0, tw && c.toughness > c.power ? c.toughness : c.power))(g.chars(t.obj)) : t.power), 0);
   }
   // T291: "Destroy target nonartifact creature. Its controller mills cards equal to that creature's power" (Grisly Spectacle): in a
   // spell or ability that is not about an event or a sacrifice, "that creature" is the creature an earlier effect of it targeted,

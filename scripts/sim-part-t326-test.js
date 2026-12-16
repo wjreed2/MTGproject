@@ -8891,5 +8891,21 @@ row('its own power stays printed; it crews with 2 more; Skysovereign gets +1/+1'
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Tapestry Warden: each creature you control with toughness greater than its power stations permanents using its toughness rather than its power');
+for (const warden of [true, false]) row(`Ornithopter (0/2) stations Wedgelight Rammer: ${warden ? 'with the Warden, 2 charge counters' : 'without, none'}; Hill Giant (3/3) 3 either way`, () => {
+  const H = mk({ me: ['Tapestry Warden', 'Wedgelight Rammer', 'Ornithopter', 'Hill Giant'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  if (warden) H.put('me:Tapestry Warden');
+  const wr = H.put('me:Wedgelight Rammer'), orn = H.put('me:Ornithopter'), hg = H.put('me:Hill Giant'); H.settle();
+  const st = wr.def.activated.find(r => r.station);
+  g.pilot.chooseTap = null;
+  const i1 = g.activatable(wr, st); g.activate(wr, st, Object.assign({}, i1, { tapOther: orn })); H.settle();
+  const c1 = (wr.counters || {}).charge || 0;
+  const i2 = g.activatable(wr, st); g.activate(wr, st, Object.assign({}, i2, { tapOther: hg })); H.settle();
+  const c2 = (wr.counters || {}).charge || 0;
+  check(`Ornithopter: ${warden ? 2 : 0}, then Hill Giant +3`, c1 === (warden ? 2 : 0) && c2 - c1 === 3, [c1, c2]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

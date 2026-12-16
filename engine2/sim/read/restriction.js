@@ -1087,6 +1087,7 @@ function readByPrinted(e, a, def) {
     if (r.landsUntapped && /enter untapped/.test(t)) return true;
     if ((r.noCountersSelf || r.noCountersEnchanted) && /can'?t have counters put on/.test(t)) return true;
     if (r.crewByToughness && /(?:crews vehicles|saddles mounts and crews vehicles|crews vehicles and saddles mounts) using its toughness/.test(t)) return true;
+    if (r.stationByToughnessGt && /stations permanents using its toughness rather than its power/.test(t)) return true;   // T326
     if (r.crewBonus && /crews vehicles(?: and saddles mounts)? as though its power were \d+ greater/.test(t)) return true;   // T326
     if (r.noTransform && /can'?t transform/.test(t)) return true;
     if (r.keepsDamage && /^damage isn'?t removed from [^.]+ during cleanup steps\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
@@ -1274,6 +1275,8 @@ function printed(def) {
     lifeFixed: !!def.isPermanent && /(?:^|\n|\. )your life total can'?t change\.?(?:\n|$| \()/i.test(staticLines(noQuotes)),
     byToughness: /(each creature you control|each creature) assigns combat damage equal to its toughness rather than its power/i.test(text),
     byToughnessGt: /each creature you control with toughness greater than its power assigns combat damage equal to its toughness rather than its power/i.test(text) || undefined,
+    // T326 (Tapestry Warden): "Each creature you control with toughness greater than its power stations permanents using its toughness rather than its power" (filter.js station 'its power')
+    stationByToughnessGt: /each creature you control with toughness greater than its power stations permanents using its toughness rather than its power/i.test(text) || undefined,
     selfByToughness: /^this creature assigns combat damage equal to its toughness rather than its power/im.test(text),
     anyByToughness: /assigns combat damage equal to its toughness/i.test(text),
     defAttack: /creatures you control can attack as though they didn'?t have defender/i.test(text),
