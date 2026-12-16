@@ -8680,5 +8680,82 @@ for (const [tgt, want] of [['Shock', 'one Shock: 2 damage'], ['Gray Ogre', 'one 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Wild Pair: whenever a creature enters, if you cast it from your hand, you may search your library for a creature card with the same total power and toughness, put it onto the battlefield, then shuffle");
+row('cast Gray Ogre (2/2, total 4): Isamaru (2/2) comes from the library, not Savannah Lions (2/1) or Hill Giant (3/3)', () => {
+  const H = mk({ me: ['Wild Pair', 'Gray Ogre', 'Isamaru, Hound of Konda', 'Savannah Lions', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Wild Pair'); const g = H.G('me');
+  const is = H.find('me:Isamaru, Hound of Konda', ['library']), sl = H.find('me:Savannah Lions', ['library']), hg = H.find('me:Hill Giant', ['library']);
+  for (const o of [is, sl, hg]) if (o.zone !== 'library') g.move(o, 'library');
+  H.cast('me:Gray Ogre', { pool: ['R', 'C', 'C'] }); H.settle();
+  check('Isamaru on the battlefield, the others in the library', is.zone === 'battlefield' && sl.zone === 'library' && hg.zone === 'library', [is.zone, sl.zone, hg.zone, H.log(/Wild Pair|search|Isamaru/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Gray Ogre put onto the battlefield (not cast): no search', () => {
+  const H = mk({ me: ['Wild Pair', 'Gray Ogre', 'Isamaru, Hound of Konda'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Wild Pair'); const g = H.G('me');
+  const is = H.find('me:Isamaru, Hound of Konda', ['library']); if (is.zone !== 'library') g.move(is, 'library');
+  H.put('me:Gray Ogre'); H.settle();
+  check('Isamaru stays in the library', is.zone === 'library', [is.zone, H.log(/Wild Pair|search/i, 4)]);
+});
+
+console.log("Uncage the Menagerie: search your library for up to X creature cards with different names that each have mana value X, reveal them, put them into your hand");
+row('X=2: Watchwolf and Elvish Warrior to hand (one Watchwolf only; not Hill Giant or Savannah Lions)', () => {
+  const H = mk({ me: ['Uncage the Menagerie', 'Watchwolf x2', 'Elvish Warrior', 'Hill Giant', 'Savannah Lions'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const o of g.you.hand.slice()) if (o.def.name !== 'Uncage the Menagerie') g.move(o, 'library');
+  H.cast('me:Uncage the Menagerie', { pool: ['G', 'G', 'C', 'C'], x: 2 }); H.settle();
+  const hand = g.you.hand.map(o => o.def.name).sort();
+  check('Elvish Warrior and one Watchwolf', JSON.stringify(hand) === JSON.stringify(['Elvish Warrior', 'Watchwolf']), [hand, H.log(/Uncage|search|put/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Cauldron's Gift: adamant — if at least three black mana was spent, mill four cards. You may choose a creature card in your graveyard. If you do, return it to the battlefield with an additional +1/+1 counter on it");
+for (const [pool, mill] of [[['B', 'C', 'C', 'C', 'C'], 0], [['B', 'B', 'B', 'C', 'C'], 4]]) row(`paid {${pool.join('}{')}}: Craw Wurm back from the graveyard with a +1/+1 counter; ${mill} milled`, () => {
+  const H = mk({ me: ["Cauldron's Gift", 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cw = H.find('me:Craw Wurm');
+  g.move(cw, 'graveyard'); H.settle();
+  const gift = H.find("me:Cauldron's Gift"); const l0 = g.you.library.length - (gift.zone === 'library' ? 1 : 0);   // the Gift itself is cast from where the harness keeps it
+  H.cast("me:Cauldron's Gift", { pool }); H.settle();
+  check('Craw Wurm on the battlefield with one +1/+1 counter', cw.zone === 'battlefield' && (cw.counters['+1/+1'] || 0) === 1, [cw.zone, cw.counters, H.log(/Gift|return|Craw/i, 6)]);
+  check(`${mill} milled`, l0 - g.you.library.length === mill, [l0, g.you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Lim-Dûl the Necromancer: whenever a creature an opponent controls dies, you may pay {1}{B}. If you do, return that card to the battlefield under your control. If it's a creature, it's a Zombie in addition to its other creature types");
+for (const lands of [2, 0]) row(`Shock kills the opponent's Gray Ogre; ${lands ? 'two Swamps: paid, the Ogre returns under my control as a Zombie' : 'no mana: it stays in the graveyard'}`, () => {
+  const H = mk({ me: ['Lim-Dûl the Necromancer', 'Shock', 'Swamp', 'Swamp'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const F = require('../engine2/sim/filter');
+  H.put('me:Lim-Dûl the Necromancer'); for (let i = 0; i < lands; i++) H.put('me:Swamp');
+  const go = H.put('op:Gray Ogre'); H.settle();
+  H.cast('me:Shock', { pool: ['R'], aim: 'op:Gray Ogre' }); H.settle();
+  const back = g.bf.find(o => o.def.name === 'Gray Ogre');   // a new object once it returns; g.bf is my side
+  if (lands) check('Gray Ogre on the battlefield, mine, a Zombie and still an Ogre', !!back && F.hasSub(g, back, 'zombie') && F.hasSub(g, back, 'ogre'), [!!back, H.log(/Lim|Ogre|return|pay/i, 6)]);
+  else check('Gray Ogre stays in the graveyard', !back && H.G('op').you.graveyard.some(o => o.def.name === 'Gray Ogre'), [go.zone, H.log(/Lim|Ogre|return|pay/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Enslaved Horror: when this creature enters, each other player may return a creature card from their graveyard to the battlefield');
+row("cast it: op's Gray Ogre and op2's Craw Wurm return under their owners' control; my Hill Giant and op's Sol Ring stay", () => {
+  const H = mk({ me: ['Enslaved Horror', 'Hill Giant'], op: ['Gray Ogre', 'Sol Ring'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Hill Giant', 'graveyard'); H.put('op:Gray Ogre', 'graveyard'); H.put('op:Sol Ring', 'graveyard'); H.put('op2:Craw Wurm', 'graveyard'); H.settle();
+  H.cast('me:Enslaved Horror', { pool: ['B', 'C', 'C', 'C'] }); H.settle();
+  const on = (seat, n) => H.G(seat).bf.some(o => o.def.name === n);
+  check("Gray Ogre on op's side, Craw Wurm on op2's", on('op', 'Gray Ogre') && on('op2', 'Craw Wurm'), [H.log(/Horror|return/i, 6)]);
+  check('Hill Giant and Sol Ring stay in the graveyards', !on('me', 'Hill Giant') && !on('op', 'Sol Ring') && !on('me', 'Gray Ogre'), [H.log(/Horror|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Visions of Dread: target opponent puts a creature card of their choice from their graveyard onto the battlefield under your control');
+row("target op: op's Gray Ogre (their only creature card; Sol Ring is not one) comes under my control; op2's Craw Wurm stays", () => {
+  const H = mk({ me: ['Visions of Dread'], op: ['Gray Ogre', 'Sol Ring'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('op:Gray Ogre', 'graveyard'); H.put('op:Sol Ring', 'graveyard'); H.put('op2:Craw Wurm', 'graveyard'); H.settle();
+  H.cast('me:Visions of Dread', { pool: ['B', 'B', 'C', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  check('Gray Ogre mine', g.bf.some(o => o.def.name === 'Gray Ogre'), [g.bf.map(o => o.def.name), H.log(/Visions|return|choose/i, 6)]);
+  check('Sol Ring and Craw Wurm stay', !g.bf.some(o => /Sol Ring|Craw Wurm/.test(o.def.name)) && !H.G('op2').bf.some(o => o.def.name === 'Craw Wurm'), [g.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

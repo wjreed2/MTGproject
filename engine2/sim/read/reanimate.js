@@ -296,6 +296,10 @@ function grammar(rd, w) {
     if (h) { s = s.slice(h[0].length); continue; }
     const c = /^if (?!you do\b)[^,"]+, (?=(?:you|return|put|then|target|each|instead)\b)/.exec(s);
     if (c) { rd.condWords = c[0].slice(3, -2); s = s.slice(c[0].length); continue; }
+    // T326: the payment after the trigger's head ("Whenever a creature an opponent controls dies, you may pay {1}{B}. If you do,
+    // return that card …", Lim-Dûl the Necromancer): the data's condition holds the payment
+    const p = /^you may pay (?:\{[^.]+?|\d+ life)\. if you do, (?=return\b)/.exec(s);
+    if (p) { rd.paid = true; s = s.slice(p[0].length); continue; }
     break;
   }
   s = s.replace(/^instead /, () => { rd.instead = true; return ''; });
@@ -332,10 +336,17 @@ function grammar(rd, w) {
   // Shepherd): the object after the destination; which cards is the data's qualifier (filter.js gyFromBf)
   s = s.replace(/^(you may )?return to your hand (all [a-z ]+? cards) that were put into your graveyard from the battlefield this turn$/, (_, may, o) => (may || '') + 'return ' + o + ' from your graveyard to your hand');
   // the subject: "each player returns …", "that player returns …", "you return …"
-  s = s.replace(/^(each player|that player|target player|each opponent|you) (?=(?:may )?(?:returns?|puts?|shuffles?)\b)/, (_, w) => { rd.who = w === 'you' ? 'you' : w.replace(' ', '_'); return ''; });
+  s = s.replace(/^(each player|that player|target player|each opponent|each other player|you) (?=(?:may )?(?:returns?|puts?|shuffles?)\b)/, (_, w) => { rd.who = w === 'you' ? 'you' : w === 'each other player' ? 'each_opponent' : w.replace(' ', '_'); return ''; });   // (T326: "each other player may return …", Enslaved Horror: each opponent, from their own graveyard)
+  // T326: "Target opponent puts a creature card of their choice from their graveyard onto the battlefield under your control"
+  // (Visions of Dread): that opponent chooses one from their own graveyard; it comes under your control (effects.js opp_choose)
+  { const r = /^target opponent puts (an? ([a-z]+) card) of their choice from their graveyard (onto the battlefield under your control)$/.exec(s);
+    if (r) { rd.oppChoose = 'target'; rd.oppType = r[2]; s = 'put ' + r[1] + ' from your graveyard ' + r[3]; } }
   // T326: "you may pay {X}. When you do, return target creature card with mana value X …" (Isareth the Awakener): the payment
   // is the choice, X the card's mana value (effects.js reanimate rd.payX: the card first, then {X} paid or the return skipped)
   s = s.replace(/^you may pay \{x\}\. when you do,? (?=return target [a-z ]*?cards? with mana value x\b(?! or))/, () => { rd.payX = true; return ''; });
+  // T326: "You may choose a creature card in your graveyard. If you do, return it to the battlefield …" (Cauldron's Gift): the
+  // card is chosen as it resolves, not targeted: one return of a card from your graveyard
+  s = s.replace(/^you may choose (an? [a-z ]+? card) in your graveyard\. if you do, return it (to the battlefield\b.*)$/, 'you may return $1 from your graveyard $2');
   s = s.replace(/^(?:if you do|when you do|if you can'?t|otherwise),? /, '');
   // T226: "Choose another target artifact creature you control. When that creature dies this turn, return it to the battlefield
   // tapped under your control." (Cryptek): the delayed trigger is runList's (RB.flow 27, effects.js whenDies); "it" is the dead creature

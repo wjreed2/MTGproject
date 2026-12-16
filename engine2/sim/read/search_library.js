@@ -126,7 +126,7 @@ function qualOf(q, find) {
   else if ((m = eat(/\s+with mana value equal to the number of ([a-z]+) counters on (?:~|this [a-z]+|[a-z]+)$/))) find.mv = { op: '=', ref: 'selfCounters', kind: m[1], plus: 0 };   // Yisan, Hibernation's End
   else if ((m = eat(/\s+(?:with|that have) mana value (\d+)\b(?! or)/))) find.mv = { op: '=', n: +m[1] };
   else if ((m = eat(/\s+with mana value (\d+) or (\d+)\b/))) find.mvIn = [+m[1], +m[2]];   // Transit Mage
-  else if (eat(/\s+with mana value x\b(?! or)/)) find.mv = { op: '=', n: 'x' };   // Night Dealings: the X paid
+  else if (eat(/\s+(?:with|that each have) mana value x\b(?! or)/)) find.mv = { op: '=', n: 'x' };   // Night Dealings: the X paid (T326: "with different names that each have mana value X", Uncage the Menagerie)
   // "with mana value less than or equal to the number of lands you control" (Beseech the Queen, Mausoleum Secrets, Bring to
   // Light): an amount read by read/amount.js (P35), counted as the search resolves
   else if ((m = /\s+with mana value less than or equal to ((?:the number of|your devotion to) [a-z ,'-]+)$/.exec(s)) && amountOk(m[1])) { s = s.slice(0, m.index); find.mv = { op: '<=', amt: { kind: 'variable', formula: m[1] } }; }
@@ -144,6 +144,9 @@ function qualOf(q, find) {
   if ((m = eat(/\s+named ~/))) find.name = 'self';
   else if ((m = eat(/\s+named ([a-z0-9][a-z0-9 ,'-]*?)(?=$| with )/))) find.name = m[1].trim();
   if (eat(/\s+(?:with|that have) different names/)) find.diffNames = true;
+  // T326: "a creature card with the same total power and toughness" (Wild Pair): the trigger's creature's power plus toughness, as
+  // it is on the battlefield (the handler's env.ptTotal); a card in the library by its printed numbers
+  if (eat(/\s+with the same total power and toughness(?=$| )/)) find.samePT = true;
   if (eat(/\s+(?:with a|that each have a) basic land type/)) find.basicType = true;
   // "with the same name as that creature" (Remembrance): the trigger's object (the handler's env.sameName; read() keeps
   // it only for a dies trigger)
@@ -706,6 +709,7 @@ function fits(find, d, env) {
   if (find.nameOf && (!env.chosenName || lc(d.name) !== lc(env.chosenName))) return false;
   if (find.shareColour && !(d.colors || []).some(c => (env.colours || new Set()).has(c))) return false;
   if (find.kw && !find.kw.some(hasKw)) return false;
+  if (find.samePT && (env.ptTotal == null || (/^\d+$/.test(String(d.basePower)) ? +d.basePower : 0) + (/^\d+$/.test(String(d.baseToughness)) ? +d.baseToughness : 0) !== env.ptTotal)) return false;   // T326 (Wild Pair)
   if (find.shareSac) { const ts = env.sacTypes; if (!ts || !ts.size) return false; if (!(d.changeling || (d.subLc || []).some(t => ts.has(t)) || (ts.has('*') && (d.subLc || []).length))) return false; }
   return true;
 }
