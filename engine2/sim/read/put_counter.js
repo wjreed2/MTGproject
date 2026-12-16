@@ -253,6 +253,10 @@ function read(e, a, def, where, ptext, prev) {
   // T326: "When you cast this spell, each player sacrifices X creatures. This creature enters with two +1/+1 counters on it for
   // each creature sacrificed this way." (Gluttonous Hellkite): its own cast trigger; the spell on the stack enters with them
   // (effects.js put_counter 'cast_self': obj.castCounters, Game#_entered)
+  // T326 (lock hole, Runadi, Behemoth Caller: "Whenever you cast a creature spell with mana value 5 or greater, that creature enters
+  // with X additional +1/+1 counters on it, where X is its mana value minus 4"): the cast spell enters with them (effects.js
+  // 'cast_that', the spell's castCounters as cast_self); it was read as counters on a target, and none were ever put
+  if (kind && a && a.trigger && a.trigger.event === 'cast_spell' && /^whenever you cast an? [^,]*spell\b[^,]*, that creature enters with (?:an?|one|two|three|four|five|\d+|x) additional (?:\+1\/\+1|[a-z]+) counters? on it\b/.test(aw)) { rd.form = 'cast_that'; return rd; }
   if (kind && a && a.trigger && a.trigger.event === 'cast_spell' && /^when you cast this spell\b/.test(aw) && /^this creature enters with (?:an?|one|two|three|four|five|\d+|x) (?:additional )?(?:\+1\/\+1|[a-z]+) counters? on it\b/.test(t1)) { rd.form = 'cast_self'; return rd; }
   // T39: "return it to the battlefield with one fewer <kind> counter on it" (Nine-Lives Familiar): the data's counter step after
   // the return; the return puts them on as it enters (read/reanimate.js rd.fewer; effects.js withCountersOf: the number it had

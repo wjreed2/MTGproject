@@ -334,6 +334,9 @@ function interpretText(text) {
     if (wm && wm[1] !== 'counters') { const k = wm[1]; preds.push((g, o) => !(((o.counters || {})[k] || 0) > 0)); }
     eat(/\bwithout (?:a |an |any )?(?!counters)[a-z0-9+\/-]+ counters? on (?:it|them)\b/g, null);
     eat(/\bwithout (?:any )?counters on (?:it|them)\b/g, (g, o) => !o.counters || !Object.values(o.counters).some(v => v > 0)); }
+  // T326: "Creatures you control with three or more +1/+1 counters on them have haste" (Runadi, Behemoth Caller): N or more of that kind
+  { const nm = /\bwith (\w+) or more ([a-z0-9+\/-]+) counters on (?:it|them)\b/.exec(rest), n = nm && num(nm[1]);
+    if (nm && n != null && nm[2] !== 'more') { const k = nm[2]; eat(/\bwith \w+ or more [a-z0-9+\/-]+ counters on (?:it|them)\b/g, (g, o) => (((o.counters || {})[k]) || 0) >= n); } }
   // "Each creature you control with a counter on it" (Cathedral Acolyte): a counter of any kind ("a" is not a kind).
   eat(/\bwith (?:a|one or more) counters? on (?:it|them)\b/g, (g, o) => !!o.counters && Object.values(o.counters).some(v => v > 0));
   eat(/\bwith (a |an |one or more )?(?!no )([a-z0-9+\/-]+) counters? on (it|them)\b/g, null);

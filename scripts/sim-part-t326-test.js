@@ -5993,5 +5993,36 @@ row("Long-Lost Lances: during my turn my equipped creatures have first strike an
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Runadi, Behemoth Caller: creatures you control with three or more +1/+1 counters on them have haste');
+row("Hill Giant with three +1/+1 counters: haste; Grizzly Bears with two: none; op's Gray Ogre with three: none", () => {
+  const H = mk({ me: ['Runadi, Behemoth Caller', 'Hill Giant', 'Grizzly Bears'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Runadi, Behemoth Caller', 'battlefield');
+  const hg = H.put('me:Hill Giant', 'battlefield'), gb = H.put('me:Grizzly Bears', 'battlefield'), og = H.put('op:Gray Ogre', 'battlefield');
+  hg.counters = { '+1/+1': 3 }; gb.counters = { '+1/+1': 2 }; og.counters = { '+1/+1': 3 }; g.dirty(); op.dirty();
+  check('Giant: haste', g.chars(hg).keywords.has('haste'), [...g.chars(hg).keywords]);
+  check('Bears: none', !g.chars(gb).keywords.has('haste'), [...g.chars(gb).keywords]);
+  check("op's Ogre: none", !op.chars(og).keywords.has('haste'), [...op.chars(og).keywords]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Serra Angel (mana value 5) cast with Runadi out: enters with one +1/+1 counter (no haste: one is not three)', () => {
+  const H = mk({ me: ['Runadi, Behemoth Caller', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Runadi, Behemoth Caller', 'battlefield');
+  H.cast('me:Serra Angel', { pool: ['W', 'W', 'C', 'C', 'C'] });
+  const sa = g.bf.find(o => o.def.name === 'Serra Angel');
+  check('one counter', sa && (sa.counters || {})['+1/+1'] === 1, sa && sa.counters);
+  check('no haste', sa && !g.chars(sa).keywords.has('haste'));
+});
+
+row('Craw Wurm (mana value 6): enters with two; Hill Giant (mana value 4): none, and no trigger', () => {
+  const H = mk({ me: ['Runadi, Behemoth Caller', 'Craw Wurm', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Runadi, Behemoth Caller', 'battlefield');
+  H.cast('me:Craw Wurm', { pool: ['G', 'G', 'C', 'C', 'C', 'C'] });
+  H.cast('me:Hill Giant', { pool: ['R', 'C', 'C', 'C'] });
+  const cw = g.bf.find(o => o.def.name === 'Craw Wurm'), hg = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('Wurm: two', cw && (cw.counters || {})['+1/+1'] === 2, cw && cw.counters);
+  check('Giant: none', hg && !((hg.counters || {})['+1/+1'] > 0), hg && hg.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
