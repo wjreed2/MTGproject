@@ -538,6 +538,9 @@ function readOf(n) {
     // T22: "a Treasure token for each opponent dealt damage" (Malcolm: "whenever one or more Pirates you control deal damage to
     // your opponents"): the opponents the trigger's damage reached (damage-events.js evt.records)
     if (/^opponents? dealt damage$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsDealt', words: of.text, t22: true };
+    // T326: "draw cards equal to the number of opponents who were dealt combat damage this turn" (Moonshae Pixie): each opponent's
+    // combat damage taken this turn (Game#noteDealt you.cmbKey / cmbN; filter.js quantity)
+    if (/^(?:who were )?dealt combat damage this turn$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsCmbTurn', words: of.text, t22: true };
     // T22: "investigate once for each opponent who has more cards in hand than you" (Wojek Investigator)
     if (/^(?:who )?has more cards in hand than you$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsMoreHand', words: of.text, t22: true };
     // T22: "equal to the number of creatures target player controls" (Will of the Mardu): that player, a target of its own

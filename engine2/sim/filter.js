@@ -1304,6 +1304,7 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'handWay') return ctx && ctx.handWay ? ctx.handWay.length : 0;   // T203
     if (r.count === 'manifestedWay') return ctx && ctx.manifestedWay != null ? ctx.manifestedWay : 0;   // T180
     if (r.count === 'enteredTurn') return g.turnLog('perm').filter(x => (!r.nontoken || !(x.obj && x.obj.isToken)) && r.types.some(t => x.def.types.has(t))).length;
+    if (r.count === 'oppsCmbTurn') { const k = g.dmgKey(); return g.livingOpps().filter(p => { const h = p.game || p; return h.you && h.you.cmbKey === k && (h.you.cmbN || 0) > 0; }).length; }   // T326 (Moonshae Pixie)
     if (r.count === 'oppsDealt') { const rs = (ctx && ctx.evt && ctx.evt.records) || []; const seen = new Set(); for (const x of rs) { const pl = x.to ? null : x.pl; const h = pl && (pl.game || pl); if (h && h !== g) seen.add(h); } return seen.size; }
     if (r.count === 'oppsCtlLast') { const L = ((ctx && ctx.last) || []).filter(o => o && o.zone === 'battlefield'); return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => L.some(o => h.bf.includes(o))).length; }   // T326 (Sudden Salvation)
     if (r.count === 'oppsMoreHand') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hand.length > g.you.hand.length).length;   // T326 (Consuming Tide)

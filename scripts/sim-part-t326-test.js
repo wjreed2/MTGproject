@@ -6068,5 +6068,24 @@ row("my turn: I put a +1/+1 counter on Hill Giant: hexproof this turn; Grizzly B
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Moonshae Pixie: when it enters, draw cards equal to the number of opponents who were dealt combat damage this turn');
+row('Hill Giant hits op, Gray Ogre hits op2 this turn; Pixie cast in main 2: draws 2', () => {
+  const H = mk({ me: ['Moonshae Pixie // Pixie Dust', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), hg = H.put('me:Hill Giant', 'battlefield'), ogr = H.put('me:Gray Ogre', 'battlefield'); hg.sick = ogr.sick = false;
+  let hand0 = 0, hand1 = 0;
+  H.turn('me', { attack: [['me:Hill Giant', 'op'], ['me:Gray Ogre', 'op2']], main2: () => { hand0 = g.you.hand.length; H.cast('me:Moonshae Pixie // Pixie Dust', { pool: ['U', 'C', 'C', 'C'] }); hand1 = g.you.hand.length; } });
+  check('drew 2', hand1 - hand0 === 2, [hand0, hand1]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only op hit: draws 1; nobody hit: draws 0', () => {
+  for (const [atk, want] of [[[['me:Hill Giant', 'op']], 1], [[], 0]]) {
+    const H = mk({ me: ['Moonshae Pixie // Pixie Dust', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), hg = H.put('me:Hill Giant', 'battlefield'); hg.sick = false;
+    let d = null;
+    H.turn('me', { attack: atk, main2: () => { const h0 = g.you.hand.length; H.cast('me:Moonshae Pixie // Pixie Dust', { pool: ['U', 'C', 'C', 'C'] }); d = g.you.hand.length - h0; } });
+    check(`drew ${want}`, d === want, d);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
