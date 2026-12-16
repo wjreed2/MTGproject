@@ -188,7 +188,11 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    target: Court of Vantress), and exceptions (its name, this ability, keywords, types: 707.9b) ──
   // (T11: an effect whose own words are only the target phrase, "target nontoken artifact you control with mana value X" (The
   // Mycosynth Gardens): the ability's sentence)
-  { const bw = becomeOf(t && /\bbecomes? a copy of\b/.test(t) ? t : (/\bbecomes? a copy of\b/.test(aw) && !/\bbecomes? a copy of\b[^.]*\bbecomes? a copy of\b/.test(aw) ? aw : t), def, e, prev, text + '\n' + at);
+  // (T326: the data cut the sentence's exception off the effect ("this creature becomes a copy of that card until end of turn"
+  // + ", except it has flying", Vesuvan Drifter): the ability's own sentence, to its end)
+  { const ex = t && /\bbecomes? a copy of\b/.test(t) && aw.indexOf(t + ', except ') >= 0 ? aw.slice(aw.indexOf(t)).split(/\.(?:\s|$)/)[0] : null;
+    const tx = ex && !/\bexcept\b[^.]*\bbecomes? a copy of\b/.test(ex.slice(t.length)) ? ex : t;
+    const bw = becomeOf(tx && /\bbecomes? a copy of\b/.test(tx) ? tx : (/\bbecomes? a copy of\b/.test(aw) && !/\bbecomes? a copy of\b[^.]*\bbecomes? a copy of\b/.test(aw) ? aw : t), def, e, prev, text + '\n' + at);
     if (bw) { if (bw.unread) return unread(bw.unread); Object.assign(rd, bw);
       // a "you may have ~ become …" branch around this one effect (Sarkhan): runList asks no branch with one step, so the copy asks
       if (!rd.may && ptext && /^you may have\b/i.test(norm(ptext)) && lc(ptext).includes(t.slice(0, 30))) rd.may = true;
@@ -357,19 +361,30 @@ function becomeOf(s0, def, e, prev, src) {
   if (/^if you do, /.test(s) && ((e && e.condition && /^if you do$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) || (prev && /^you may /i.test(String(prev.text || '').trim())))) s = s.slice(11);   // (T326: Identity Thief, the branch's "if you do")
   let pre = null; { const u = /^until (end of turn|your next turn), /.exec(s); if (u) { pre = u[1]; s = s.slice(u[0].length); } }
   // (T234: "you may have ~ become a copy of that creature" after an effect that chose it: Kimahri)
-  const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non[a-z]+ )?(?:[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?|(it|that creature|that card))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
+  const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non[a-z]+ )?(?:[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?|(it|that creature|that card|another creature you control))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
   if (!m) return null;
   const dur = pre || (m[9] ? m[9].trim().replace(/^until /, '') : null);
   const rd = { form: 'become', may: /^(?:then )?you may\b/.test(s), other: !!m[3], until: dur === 'end of turn' ? 'eot' : dur === 'your next turn' ? 'next_turn' : null, upTo: !!m[2] };
   // T326: "you may exile another target nontoken creature. If you do, this creature becomes a copy of that creature" (Identity
   // Thief): the creature the exile took, now a card in exile (608.2h: its copiable values as it last existed): 'moved'
   if (m[8] === 'that creature' && prev && prev.op === 'exile' && prev.target && prev.target.n_targets) rd.of = 'moved';
-  else if (m[8] === 'that creature') { if (!(prev && prev.target && prev.target.n_targets)) return { unread: 'becomes a copy of that creature: no creature chosen before: ' + s }; rd.of = 'prev'; }
+  else if (m[8] === 'that creature') {
+    // (T326: "Whenever another creature you control enters, you may have this creature become a copy of that creature" (Renegade
+    // Doppelganger): with no creature chosen before, the creature the trigger is about)
+    if (!(prev && prev.target && prev.target.n_targets)) { if (!prev && /\bwhenever (?:another|a) (?:nontoken )?creature(?: you control)? enters\b/.test(lc(src || ''))) { rd.of = 'evt'; return rd; } return { unread: 'becomes a copy of that creature: no creature chosen before: ' + s }; }
+    rd.of = 'prev'; }
+  // (T326: "Then you may have it become a copy of another creature you control until end of turn" (Deepfathom Echo): not a target,
+  // chosen as it resolves)
+  else if (m[8] === 'another creature you control') rd.of = 'own_other';
   else if (m[8] === 'that card') {
     // T240: "If you do, ~ becomes a copy of that card" (Scion of the Ur-Dragon, Shadow Kin): the card the effect before it put
     // into a graveyard or exile (a search, an exile), as it is now or as it last existed (608.2h)
+    // (T326: "you may reveal the top card of your library. If you reveal a creature card this way, this creature becomes a copy of
+    // that card" (Vesuvan Drifter): the revealed card, still on top of the library; the branch around it checks its type)
+    if (prev && prev.op === 'reveal' && /\bif you reveal an? (?:[a-z]+ )?card this way\b/.test(lc(src || '')) && /\breveal the top card of your library\b/.test(lc(src || ''))) { rd.of = 'revealed'; const ty = /\bif you reveal an? ([a-z]+) card this way\b/.exec(lc(src || '')); if (ty) { if (!TYPES.has(ty[1])) return { unread: 'becomes a copy of the revealed card: ' + ty[1] }; rd.revType = ty[1]; } }
+    else {
     if (!(prev && ((prev.op === 'search_library' && /^(?:graveyard|exile)$/.test(prev.zone_to || '')) || prev.op === 'exile'))) return { unread: 'becomes a copy of that card: no card moved before: ' + s };
-    rd.of = 'moved';
+    rd.of = 'moved'; }
   }
   else if (m[8]) { rd.of = e && e.target && e.target.n_targets ? 'target' : 'evt'; }
   else {

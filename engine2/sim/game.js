@@ -10915,7 +10915,8 @@ const ACTION_VERIFIED = new Set(['Amalia Benavides Aguirre', 'Over the Edge' /* 
   'Dire Fleet Interloper', 'Seasoned Dungeoneer',   // (T63: scripts/fixtures/parts/explore.json, the targeted creature explores)
   'Silumgar Butcher', 'Sidisi, Undead Vizier', 'Vulturous Aven', 'Skull Skaab', 'Rakshasa Gravecaller', 'Colonel Autumn', 'Henry Wu, InGen Geneticist',
   'Qarsi Sadist', 'Fell Stinger', 'Minister of Pain', 'Stitched Assistant', "Sidisi's Faithful", 'Loathsome Curator', 'Rot-Tide Gargantua', 'Repository Skaab',
-  'Archivist of Oghma', 'Wan Shi Tong, Librarian', 'Ob Nixilis, Unshackled']);
+  'Archivist of Oghma', 'Wan Shi Tong, Librarian', 'Ob Nixilis, Unshackled',
+  'Deepfathom Echo' /* T326: scripts/sim-part-t326-test.js, it explores at the beginning of combat, then the copy */]);
 function actionEventCard(d) {
   const flat = list => (list || []).flatMap(e => [e].concat(e.sub ? flat(e.sub) : [], e.modes && e.modes.options ? e.modes.options.flatMap(flat) : []));
   if (d.keywords.has('exploit') || /\bhave exploit\b/i.test(d.text || '')) return true;

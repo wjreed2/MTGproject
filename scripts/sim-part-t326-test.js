@@ -7178,5 +7178,58 @@ row("the creature case directly: op's only creature Hill Giant, no lands anywher
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Renegade Doppelganger: whenever another creature you control enters, you may have it become a copy of that creature until end of turn");
+row('Serra Angel enters under my control: the Doppelganger is a Serra Angel (4/4 flying) this turn, itself again next turn', () => {
+  const H = mk({ me: ['Renegade Doppelganger', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const rd = H.put('me:Renegade Doppelganger', 'battlefield'); H.settle();
+  H.put('me:Serra Angel', 'battlefield'); H.settle();
+  const g = H.G('me'), c = g.chars(rd);
+  check('a Serra Angel 4/4 with flying', rd.def.name === 'Serra Angel' && c.power === 4 && c.keywords.has('flying'), [rd.def.name, c.power, H.log(/Doppelganger|Serra/i, 6)]);
+  H.turn('op', {});
+  check('its own card again after the turn', rd.def.name === 'Renegade Doppelganger', [rd.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("an opponent's creature entering: nothing", () => {
+  const H = mk({ me: ['Renegade Doppelganger'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const rd = H.put('me:Renegade Doppelganger', 'battlefield'); H.settle(); H.put('op:Serra Angel', 'battlefield'); H.settle();
+  check('still itself', rd.def.name === 'Renegade Doppelganger', [rd.def.name]);
+});
+
+console.log("Deepfathom Echo: beginning of combat on your turn, it explores; then you may have it become a copy of another creature you control until end of turn");
+row('with Serra Angel and Gray Ogre: it explores, then becomes a copy of a creature I control (the Angel), not targeted', () => {
+  const H = mk({ me: ['Deepfathom Echo', 'Serra Angel', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const de = H.put('me:Deepfathom Echo', 'battlefield'); H.put('me:Serra Angel', 'battlefield'); H.put('me:Gray Ogre', 'battlefield'); H.settle();
+  const g = H.G('me'); let before = null;
+  H.turn('me', { main1: () => { before = { hand: g.you.hand.length, top: g.you.library[0], ctr: (de.counters || {})['+1/+1'] || 0 }; } });
+  { const L = H.log(/explore/i, 3).join(' '); const land = before && before.top && before.top.def.types.has('land');
+    check('it explored: a land revealed goes to hand, else a +1/+1 counter (and the card may stay or go to the graveyard)', /explore/i.test(L) && (land ? before.top.zone === 'hand' : ((de.counters || {})['+1/+1'] || 0) === before.ctr + 1 || de.def.name !== 'Deepfathom Echo'), [L, before && before.top && before.top.def.name, de.counters]); }
+  check('explored and became a copy of another creature I control', /explore/i.test(H.log(/explore/i, 3).join(' ')) && ['Serra Angel', 'Gray Ogre'].includes(H.log(/becomes a copy of/i, 3).join(' ').match(/copy of ([A-Za-z ]+?)(?: until|$)/) ? H.log(/becomes a copy of/i, 3).join(' ').match(/copy of ([A-Za-z ]+?)(?: until|$)/)[1] : ''), H.log(/Echo|explore|copy/i, 8));
+  check('the AI chose the Angel', /copy of Serra Angel/.test(H.log(/becomes a copy of/i, 3).join(' ')), H.log(/copy/i, 3));
+  check('its own card again after the turn', de.def.name === 'Deepfathom Echo', [de.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Vesuvan Drifter: at the beginning of each combat, you may reveal the top card; if a creature card, it becomes a copy of that card until end of turn, except it has flying");
+row('Hill Giant on top: the Drifter is a Hill Giant 3/3 with flying this combat; itself after the turn', () => {
+  const H = mk({ me: ['Vesuvan Drifter', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), vd = H.put('me:Vesuvan Drifter', 'battlefield'); H.settle();
+  const hg = g.you.library.find(o => o.def.name === 'Hill Giant') || g.you.hand.find(o => o.def.name === 'Hill Giant'); let mid = null;
+  for (const z of [g.you.library, g.you.hand]) { const i = z.indexOf(hg); if (i >= 0) z.splice(i, 1); }
+  hg.zone = 'library'; g.you.library.unshift(hg);
+  H.turn('me', { main1: () => { for (const z of [g.you.library, g.you.hand]) { const k = z.indexOf(hg); if (k >= 0) z.splice(k, 1); } hg.zone = 'library'; g.you.library.unshift(hg); }, main2: () => { const c = g.chars(vd); mid = { name: vd.def.name, p: c.power, t: c.toughness, fly: c.keywords.has('flying') }; } });
+  const L = H.log(/Drifter|Hill Giant|copy/i, 10).join(' | ');
+  check('became a Hill Giant with flying (log)', /Vesuvan Drifter becomes a copy of Hill Giant/.test(L), L);
+  check('in main 2 it is a Hill Giant 3/3 with flying (the exception)', mid && mid.name === 'Hill Giant' && mid.p === 3 && mid.t === 3 && mid.fly, mid);
+  check('its own card again after the turn', vd.def.name === 'Vesuvan Drifter', [vd.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a land on top: no copy', () => {
+  const H = mk({ me: ['Vesuvan Drifter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), vd = H.put('me:Vesuvan Drifter', 'battlefield'); H.settle();
+  H.turn('me', { main1: () => { const k = g.you.library.findIndex(o => o.def.types.has('land')); const o = g.you.library.splice(k, 1)[0]; g.you.library.unshift(o); } });
+  check('no copy', !/Vesuvan Drifter becomes a copy/.test(H.log(/copy/i, 5).join(' ')), H.log(/copy/i, 5));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
