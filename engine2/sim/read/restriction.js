@@ -267,6 +267,9 @@ const LOCKS = [
   // T326 (Winter, Misanthropic Guide): "Delirium — As long as there are four or more card types among cards in your graveyard,
   // each opponent's maximum hand size is equal to seven minus the number of those card types." (Game#cleanupHand counts them)
   [/as long as there are four or more card types among cards in your graveyard, each opponent'?s maximum hand size is equal to seven minus the number of those card types/i, () => ({ kind: 'hand_types', min: 4, base: 7 })],
+  // T326 (Masako the Humorless): "Tapped creatures you control can block as though they were untapped." (its controller's
+  // creatures only: Game#blockReady, Table#canBlock and the pilots' blocker lists)
+  [/(?:^|\n|\. )tapped creatures you control can block as though they were untapped\.?(?:$|\n)/i, () => ({ kind: 'block_tapped', you: true })],
   [/your opponents can'?t cast spells with even mana values/i, () => ({ kind: 'no_even' })],
   [/your opponents can'?t block with creatures with even mana values/i, () => ({ kind: 'no_even_block' })],
   // Champion of Lambholt: "Creatures with power less than this creature's power can't block creatures you control." (compared as blocks are declared, 509.1b)

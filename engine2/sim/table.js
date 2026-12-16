@@ -1069,7 +1069,7 @@ class Table {
     }
   }
   canBlock(dg, blocker, ag, attacker) {
-    if (blocker.tapped || !dg.isCreature(blocker) || blocker.zone !== 'battlefield') return false;
+    if (!dg.blockReady(blocker) || !dg.isCreature(blocker) || blocker.zone !== 'battlefield') return false;
     if (blocker.def.mv % 2 === 0 && this.locked(dg, 'no_even_block')) return false;
     if (this.noBlockAll(dg, blocker)) return false;                 // T150: "Black creatures can't block" (Razorjaw Oni)
     if (this.noBlockYours(dg, blocker, ag)) return false;          // P54i: "Creatures with flying can't block creatures you control"
@@ -1333,13 +1333,13 @@ class Table {
       // Block requirements (509.1c): a creature of the defender's that must block blocks if it can (the pilot's choice is kept
       // where it already blocks; else the first attacker it can block).
       { const used = new Set([].concat(...[...blocks.values()]));
-        for (const b of dg.bf) if (this.mustBlockNow(dg, b) && !used.has(b) && dg.isCreature(b) && !b.tapped) {
+        for (const b of dg.bf) if (this.mustBlockNow(dg, b) && !used.has(b) && dg.isCreature(b) && dg.blockReady(b)) {
           const att = atts.find(a => this.canBlock(dg, b, ag, a));
           if (att) { blocks.set(att, (blocks.get(att) || []).concat(b)); used.add(b); dg.note(`  ${b.def.name} must block`); }
         }
         // P54e: "target creature blocks this creature this turn if able": it blocks that attacker if it can (509.1c)
         for (const b of dg.bf) for (const { a } of this.blockReqs(dg, b)) {
-          if (!atts.includes(a) || (blocks.get(a) || []).includes(b) || !dg.isCreature(b) || b.tapped || !this.canBlock(dg, b, ag, a)) continue;
+          if (!atts.includes(a) || (blocks.get(a) || []).includes(b) || !dg.isCreature(b) || !dg.blockReady(b) || !this.canBlock(dg, b, ag, a)) continue;
           if ([...blocks].some(([k, v]) => v.includes(b) && this.blockReqs(dg, b).some(r => r.a === k))) continue;
           for (const [k, v] of blocks) if (v.includes(b)) blocks.set(k, v.filter(y => y !== b));
           blocks.set(a, (blocks.get(a) || []).concat(b)); used.add(b); dg.note(`  ${b.def.name} must block ${a.def.name}`);
@@ -1347,7 +1347,7 @@ class Table {
         // P44d lures (509.1c; read/restriction.js mblkCard rd.mblk): "all creatures able to block it do so" moves every creature
         // able to block it onto it; "must be blocked if able" takes one (an idle one first, else one blocking something else).
         for (const a of atts) for (const { x } of this.lures(a)) {
-          const able = dg.bf.filter(b => dg.isCreature(b) && !b.tapped && this.canBlock(dg, b, ag, a) && (!x.spec || RS.fitsSpec(x.spec, dg, b, ag, a)));
+          const able = dg.bf.filter(b => dg.isCreature(b) && dg.blockReady(b) && this.canBlock(dg, b, ag, a) && (!x.spec || RS.fitsSpec(x.spec, dg, b, ag, a)));
           const take = b => { for (const [k, v] of blocks) if (k !== a && v.includes(b)) blocks.set(k, v.filter(y => y !== b)); if (!(blocks.get(a) || []).includes(b)) blocks.set(a, (blocks.get(a) || []).concat(b)); used.add(b); };
           if (x.lure === 'all') { for (const b of able) if (!(blocks.get(a) || []).includes(b) && !this.lures([...blocks].filter(([, v]) => v.includes(b)).map(([k]) => k)[0] || null).length) { take(b); dg.note(`  ${b.def.name} must block ${a.def.name}`); } }
           else if (x.lure === 'one' && !(blocks.get(a) || []).length && able.length) { const b = able.find(y => !used.has(y)) || able[0]; take(b); dg.note(`  ${a.def.name} must be blocked: ${b.def.name} blocks it`); }

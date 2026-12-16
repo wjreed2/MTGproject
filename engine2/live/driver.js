@@ -1206,7 +1206,7 @@ function makeDriver(c, port, hs) {
     /** Blocks, as the defending player: a matrix of what may block what; an illegal declaration is refused and asked again. */
     declareBlocks(g, attackers, info) {
       const ag = info.attacker, T = info.table, out = new Map();
-      const cands = g.bf.filter(o => g.isCreature(o) && !o.tapped);
+      const cands = g.bf.filter(o => g.isCreature(o) && g.blockReady(o));   // (T326: tapped ones too under Masako: Game#blockReady)
       const legal = {};
       for (const a of attackers) legal[keyOf(a)] = cands.filter(b => T.canBlock(g, b, ag, a)).map(keyOf);
       if (!Object.values(legal).some(xs => xs.length)) return out;                   // nothing can block: no question

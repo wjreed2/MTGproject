@@ -670,7 +670,7 @@ function makePilot(options) {
         if (!ex('altline')) continue;
         const hp = Math.max(0, g.combatPower(a)), tr = g.hasKw(a, 'trample');
         const vic = opps.filter(p => !p.dead && T.attackTax(g, p.game) === 0 && (hp >= p.life || (a.isCommander && (p.cmdDmg || 0) + hp >= 21))
-          && (tr || !p.game.bf.some(b => p.game.isCreature(b) && !b.tapped && T.canBlock(p.game, b, g, a)))).sort((x, y) => x.life - y.life)[0];
+          && (tr || !p.game.bf.some(b => p.game.isCreature(b) && p.game.blockReady(b) && T.canBlock(p.game, b, g, a)))).sort((x, y) => x.life - y.life)[0];
         if (vic) { plan.set(a, vic); out.push(a); }
         continue;
       }
@@ -678,7 +678,7 @@ function makePilot(options) {
       const ap = Math.max(0, g.combatPower(a));
       if (ap <= 0) continue;
       const pref = plan.get(a);
-      const ok = (pref ? [pref] : opps).filter(p => !p.dead && (!p.game.bf.some(b => p.game.isCreature(b) && !b.tapped && T.canBlock(p.game, b, g, a)) || p.life <= ap) && T.attackTax(g, p.game) === 0);
+      const ok = (pref ? [pref] : opps).filter(p => !p.dead && (!p.game.bf.some(b => p.game.isCreature(b) && p.game.blockReady(b) && T.canBlock(p.game, b, g, a)) || p.life <= ap) && T.attackTax(g, p.game) === 0);
       if (!ok.length) continue;
       plan.set(a, ok.sort((x, y) => x.life - y.life)[0]);
       out.push(a);
@@ -1353,7 +1353,7 @@ function makePilot(options) {
     // A player no damage can reach (Solitary Confinement) is not worth attacking.
     const opps = g.livingOpps().filter(p => !p.game.you.protected && !p.game.bf.some(o => /prevent all damage that would be dealt to you\./i.test(o.def.text || '')));
     if (!all.length || !opps.length) return [];
-    const blockersOf = new Map(opps.map(p => [p, p.game.bf.filter(o => p.game.isCreature(o) && !o.tapped)]));
+    const blockersOf = new Map(opps.map(p => [p, p.game.bf.filter(o => p.game.isCreature(o) && p.game.blockReady(o))]));
     const taxOf = new Map(opps.map(p => [p, T.attackTax(g, p.game)]));
     let budget = g.available();
     // Damage that reaches p if these attack and p blocks as well as it can (each blocker stops the biggest attacker it may block).
@@ -3710,7 +3710,7 @@ function makePilot(options) {
     },
     chooseBlocks(g, attackers, info) {
       const ag = info.attacker, T = info.table, out = new Map();
-      const free = g.bf.filter(o => g.isCreature(o) && !o.tapped);
+      const free = g.bf.filter(o => g.isCreature(o) && g.blockReady(o));
       const used = new Set();
       const stat = a => { const c = ag.chars(a); return { p: Math.max(0, ag.combatPower(a)) * (c.keywords.has('double strike') ? 2 : 1), t: c.toughness - a.damage, k: c.keywords }; };
       const order = attackers.slice().sort((a, b) => stat(b).p - stat(a).p);
@@ -3793,7 +3793,7 @@ function makePilot(options) {
         const mine = g.bf.filter(o => g.isCreature(o) && canAttack(g, o)).sort((a, b) => g.chars(b).power - g.chars(a).power);
         const opps = g.livingOpps();
         if (!mine.length || !opps.length) return [];
-        const blockersOf = new Map(opps.map(p => [p, p.game.bf.filter(o => p.game.isCreature(o) && !o.tapped)]));
+        const blockersOf = new Map(opps.map(p => [p, p.game.bf.filter(o => p.game.isCreature(o) && p.game.blockReady(o))]));
         const totalPower = mine.reduce((n, o) => n + Math.max(0, g.combatPower(o)), 0);
         const leader = opps.slice().sort((a, b) => (boardPower(b.game) + b.life / 4) - (boardPower(a.game) + a.life / 4))[0];
         // Under pressure (someone could kill us within two of their turns): the better blockers stay home.

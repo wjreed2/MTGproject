@@ -591,6 +591,9 @@ class Game {
   /** A land animated by "becomes an N/N creature": until end of turn (the table's turn) or for good. */
   landAnimated(obj) { const a = obj.animated; return !!a && (!a.until || a.until === (this.table ? this.table.turnId() : this.turnKey)); }
 
+  /** May `obj` (a permanent of this seat's) block as far as tapping goes: untapped, or tapped with a "tapped creatures you control
+   *  can block as though they were untapped" lock (T326, Masako the Humorless; read/restriction.js 'block_tapped') */
+  blockReady(obj) { return !obj.tapped || !!(this.table && this.table.locked(this, 'block_tapped')); }
   isCreature(obj) {
     LAY.fresh(this);
     if (obj.home && obj.home !== this) return obj.home.isCreature(obj);

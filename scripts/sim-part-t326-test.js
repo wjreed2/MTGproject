@@ -5831,5 +5831,30 @@ row("only an opponent's permanent has a counter: it can't be used; Chisei is sac
   check("the opponent's counters stay", hg.counters['+1/+1'] === 2, hg.counters);
 });
 
+console.log('Masako the Humorless: tapped creatures you control can block as though they were untapped');
+row("Masako out, Hill Giant tapped: it blocks op's attacking Grizzly Bears and kills it", () => {
+  const H = mk({ me: ['Masako the Humorless', 'Hill Giant'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  H.put('me:Masako the Humorless', 'battlefield'); const hg = H.put('me:Hill Giant', 'battlefield'), gb = H.put('op:Grizzly Bears', 'battlefield');
+  hg.tapped = true; gb.sick = false; const me = H.G('me'), life = me.you.life;
+  H.turn('op', { attack: [['op:Grizzly Bears', 'me']] }, { me: { blocks: { 'me:Hill Giant': 'op:Grizzly Bears' } } });
+  check('the Bears died blocked (to the command zone: the harness commander); no damage to me', gb.zone !== 'battlefield' && me.you.life === life, [gb.zone, life, me.you.life]);
+  check('the Giant is still tapped and alive', hg.zone === 'battlefield' && hg.tapped, [hg.zone, hg.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('without Masako the tapped Hill Giant cannot block (declared, refused): the Bears deal 2', () => {
+  const H = mk({ me: ['Hill Giant'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant', 'battlefield'), gb = H.put('op:Grizzly Bears', 'battlefield');
+  hg.tapped = true; gb.sick = false; const me = H.G('me'), life = me.you.life;
+  H.turn('op', { attack: [['op:Grizzly Bears', 'me']] }, { me: { blocks: { 'me:Hill Giant': 'op:Grizzly Bears' } } });
+  check('unblocked: 2 damage', life - me.you.life === 2 && gb.zone === 'battlefield', [life, me.you.life, gb.zone]);
+});
+row("an opponent's Masako does not let my tapped creatures block (declared, refused)", () => {
+  const H = mk({ me: ['Hill Giant'], op: ['Grizzly Bears', 'Masako the Humorless'], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant', 'battlefield'), gb = H.put('op:Grizzly Bears', 'battlefield'); H.put('op:Masako the Humorless', 'battlefield');
+  hg.tapped = true; gb.sick = false; const me = H.G('me'), life = me.you.life;
+  H.turn('op', { attack: [['op:Grizzly Bears', 'me']] }, { me: { blocks: { 'me:Hill Giant': 'op:Grizzly Bears' } } });
+  check('unblocked: 2 damage', life - me.you.life === 2, [life, me.you.life]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
