@@ -1212,7 +1212,7 @@ const WORDS = [
   /^one or more land cards are put into your graveyard from anywhere$/,   // 105
   /^with no cards in hand$/,   // 106
   /^if a ([a-z]+) is dealt damage this way$/,   // 107
-  /^if a ([a-z]+)/,   // 108
+  /^if a (?![a-z]+ spell is countered this way$)([a-z]+)/,   // 108 (T326: not "if a permanent spell is countered this way", flow 28)
   /^if that spell would be put into (your|a) graveyard(, exile it instead)?$/,   // 109
   /^from anywhere other than their hand$/,   // 110
   /^if (?:there are (?:one or more )?cards|a card is) exiled with (?:this \w+|~|it)$/,   // 111 (Evercoat Ursine: "with it")
@@ -1350,7 +1350,7 @@ const FLOW = [
   [/^at the beginning of (the|your) next (end step|upkeep)$/i, true],   // 25 (effects.js)
   [/^if that'?s another creature$/i, true],   // 26 (effects.js)
   [/^when that creature dies this turn$/i, true],   // 27 (effects.js)
-  [/^if (?:that|the) spell is countered this way$/i, true],   // 28 (effects.js; T171: "the spell", Delay)
+  [/^if (?:that|the|an? (?:permanent|artifact|creature|enchantment|planeswalker|battle|land|instant|sorcery)(?:(?:,|,? or) (?:artifact|creature|enchantment|planeswalker|battle|land|instant|sorcery))*) spell is countered this way$/i, true],   // 28 (effects.js; T171: "the spell", Delay)
   [/^at end of combat$/i, true],   // 29 (effects.js)
   [/^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep)$/i, true],   // 30 (effects.js)
   [/^(?:activate )?only (?:if|during)\b/i, true],   // 31 (effects.js)

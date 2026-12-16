@@ -111,6 +111,9 @@ function classify(e, rd, w0, at, a, def) {
   // that pile into your hand and the other into your graveyard." (Steam Augury): the separation is the draw's (read/draw.js shape
   // 'opp_picks', effects.js drawPiles); this reveals
   if (SA_PILES.test(lc(at)) && / and separate them into two piles$/.test(w)) w = w.replace(/ and separate them into two piles$/, '');
+  // T326: cascade's reminder (702.85a) filed as a reveal (Ardent Plea): Game#cascade plays it as the spell is cast, as for the
+  // exile filing (read/exile.js 'by' cascade)
+  if (/^exile cards from the top of your library until you exile a nonland card that costs less$/.test(w) && /^cascade\b/.test(lc(at))) return set('by', { by: 'cascade' });
   // T175: "Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card
   // from among them. Each player puts the cards they revealed this way into their hand and the rest on the bottom of their
   // library in a random order." (Explore the Vastlands): the reveal does all of it for each player (effects.js peek

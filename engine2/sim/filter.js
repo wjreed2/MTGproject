@@ -1277,7 +1277,10 @@ function ownAmount(g, r, ctx) {
       h = o.zone === 'battlefield' ? (o.home || g) : (o.lki && o.lki.g) || o.home || null;
     } else if (r.who === 'all') { const hs = g.table ? g.table.games.filter(x => !x.eliminated) : [g]; if (r.zone === 'graveyard') return hs.reduce((k, x) => k + x.you.graveyard.filter(o => ppFits(x, o, r.nn, src)).length, 0); return hs.reduce((k, x) => k + x.bf.filter(o => !(r.other && o === src) && ppFits(x, o, r.nn, src)).length, 0); }
     else if (r.who === 'you') h = g;
-    else { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; }
+    else { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game;
+      // T326: no player of its own and no event: the one target player the ability picked ("Target player reveals their hand.
+      // You gain life equal to the number of cards in that player's hand", Search Warrant)
+      if (!h && !p && ctx && !ctx.evt && !ctx.announcing && ctx.tpPick && ctx.tpPick.size) { const ps = [...new Set(ctx.tpPick.values())]; if (ps.length === 1) h = ps[0].self ? g : ps[0].opp && !ps[0].opp.dead ? ps[0].opp.game : null; } }
     if (!h) return null;
     if (h.eliminated) return 0;
     if (r.zone !== 'battlefield') return h.you[r.zone].filter(o => (!r.cardType || o.def.types.has(r.cardType)) && (!r.nn || ppFits(h, o, r.nn, src))).length;

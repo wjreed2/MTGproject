@@ -8198,5 +8198,63 @@ for (const win of [true, false]) row(`Research the Deep: clash ${win ? 'won (Hil
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Ardent Plea: exalted; cascade (its reminder filed as a reveal)");
+row("cast Ardent Plea with Sol Ring on top: cascade casts Sol Ring free, once", () => {
+  const H = mk({ me: ['Ardent Plea', 'Sol Ring', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sr = H.find('me:Sol Ring'); if (sr.zone !== 'library') g.move(sr, 'library'); g.you.library.splice(g.you.library.indexOf(sr), 1); g.you.library.unshift(sr); H.settle();
+  const ap = H.find('me:Ardent Plea'); H.cast('me:Ardent Plea', { pool: ['W', 'U', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('Sol Ring cast by cascade, on the battlefield; one cascade', sr.zone === 'battlefield' && H.log(/cascade: exiles/i, 5).length === 1, [sr.zone, H.log(/cascade|Sol Ring/i, 6)]);
+  check('Ardent Plea on the battlefield', ap.zone === 'battlefield', ap.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Thranduil's Decree: counter target spell. If a permanent spell is countered this way, exile it instead; you may cast that card free as long as it remains exiled");
+for (const [sp, pool] of [['Hill Giant', ['R', 'R', 'R', 'R']], ['Shock', ['R']]]) {
+  row(`op's ${sp} countered: ${sp === 'Shock' ? 'an instant: to the graveyard, no permission' : 'exiled; I cast it free (no mana), it enters under my control'}`, () => {
+    const H = mk({ me: ["Thranduil's Decree"], op: [sp], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), card = H.find('op:' + sp);
+    H.respondWith('me', "Thranduil's Decree", { aim: 'op:' + sp, pool: ['U', 'U', 'C', 'C'] });
+    H.cast('op:' + sp, { pool, aim: sp === 'Shock' ? 'player:me' : undefined }); H.settle();
+    check(`${sp} countered`, H.log(new RegExp(sp + ' is countered'), 5).length === 1, H.log(/Decree|countered/i, 5));
+    if (sp === 'Shock') {
+      check('Shock in its owner\'s graveyard, not exile', card.zone === 'graveyard', card.zone);
+      H.turn('me', { main1: () => { g.you.pool.push('R'); const info = g.castable(card, 'graveyard') || g.castable(card, 'exile'); if (info) g.cast(card, info); H.settle(); } });
+      check('no permission to cast it: Shock stays in the graveyard', card.zone === 'graveyard', [card.zone, H.log(/Shock/, 5)]);
+    } else {
+      check('Hill Giant exiled', card.zone === 'exile', card.zone);
+      // (the op's card is cast through a stand-in in my exile, Game#borrow)
+      H.turn('me', { main1: () => { const o = g.you.exile.find(x => x.def.name === 'Hill Giant'); const info = o && g.castable(o, 'exile'); if (info) g.cast(o, info); H.settle(); } });
+      check('Hill Giant cast free from exile (no mana in the pool), on my battlefield', g.bf.some(o => o.def.name === 'Hill Giant') && !H.G('op').bf.some(o => o.def.name === 'Hill Giant'), [g.bf.map(o => o.def.name), H.log(/Hill Giant/, 6)]);
+    }
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
+console.log("Search Warrant: target player reveals their hand. You gain life equal to the number of cards in that player's hand");
+row("aimed at op (3 cards in hand) while I hold 1 other card: I gain 3", () => {
+  const H = mk({ me: ['Search Warrant', 'Hill Giant'], op: ['Shock', 'Gray Ogre', 'Opt'], op2: ['Forest'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  for (const n of ['Shock', 'Gray Ogre', 'Opt']) H.put('op:' + n, 'hand');
+  H.put('me:Hill Giant', 'hand'); H.settle();
+  const hn = op.you.hand.length, l0 = g.you.life;
+  H.cast('me:Search Warrant', { pool: ['W', 'U'], aim: 'player:op' }); H.settle();
+  check(`I gain ${hn} (op's hand), not my own hand's count`, g.you.life - l0 === hn && hn >= 3, [l0, g.you.life, hn, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Roiling Terrain: destroy target land, then deal damage to that land's controller equal to the number of land cards in that player's graveyard");
+row("at op's Forest, op's graveyard 2 Forests + Shock, mine a Mountain: op takes 3 (the destroyed Forest counts), I take none", () => {
+  const H = mk({ me: ['Roiling Terrain', 'Mountain'], op: ['Forest', 'Forest', 'Forest', 'Shock'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const tgt = H.put('op:Forest', 'battlefield'); for (const o of op.you.library.concat(op.you.hand).filter(o => o.def.name === 'Forest').slice(0, 2)) op.move(o, 'graveyard');
+  op.move(op.you.library.concat(op.you.hand).find(o => o.def.name === 'Shock'), 'graveyard');
+  H.put('me:Mountain', 'graveyard'); H.settle();
+  const l0 = op.you.life, m0 = g.you.life;
+  H.cast('me:Roiling Terrain', { pool: ['R', 'R', 'C', 'C'], aim: tgt }); H.settle();
+  check('Forest destroyed', tgt.zone === 'graveyard', tgt.zone);
+  check('op loses 3, I lose 0', l0 - op.you.life === 3 && g.you.life === m0, [l0, op.you.life, m0, g.you.life, H.log(/Roiling|damage/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

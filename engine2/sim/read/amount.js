@@ -1055,11 +1055,21 @@ function parse(def) {
     // ONE player ("a Treasure token for each artifact that player controls", Cavern-Hoard Dragon; "+1/+0 for each land defending
     // player controls", Coastline Marauders; "cards in that player's hand"): 109.5 / 506.2, the player the effect is about
     if (e.n.of && e.n.of.text && (/^each_(?:player|opponent)$/.test((e.target && e.target.who) || '') || /^each (?:player|opponent)\b/.test(lc(e.text)))) return;   // (an 'each player …' effect counts per player itself: Omen of Fire)
-    if (e.n.of && e.n.of.text && !/^(?:[a-z ,\/-]+ )?(?:that player|they|that opponent|defending player) controls?$/i.test(String(e.n.of.text).trim())) return;
+    if (e.n.of && e.n.of.text && !/^(?:[a-z ,\/-]+ )?(?:that player|they|that opponent|defending player) controls?$/i.test(String(e.n.of.text).trim())
+      && !/^(?:[a-z]+ )?cards? in (?:their|that player's|that opponent's|defending player's) (?:hand|graveyard|library)$/i.test(String(e.n.of.text).trim())) return;   // (T326: Search Warrant's "cards in that player's hand")
     const m = /\b(?:equal to )?((?:the number of|for each) [a-z ,\/-]+? (?:they control|that player controls|that opponent controls|defending player controls)|(?:the number of|for each) (?:[a-z]+ )?cards? in (?:their|that player's|that opponent's|defending player's) (?:hand|graveyard|library))\b/.exec(lc(e.text || (!e.text && EACH_A && (EACH_A.effects || []).filter(x => x && x.n).length === 1 ? EACH_A.text : '')));
     if (!m) return;
     const pp = ppRead(core(m[1].replace(/(?:that opponent|defending player) controls$/, 'that player controls').replace(/in (?:that player's|that opponent's|defending player's) /, 'in their ')), m[1], false);
     e.n.rda = pp ? Object.assign(pp, { lock: r.lock, t47: true }) : Object.assign({}, r, { unread: m[1] });
+  });
+  // T326: "Destroy target land, then ~ deals damage to that land's controller equal to the number of land cards in that player's
+  // graveyard" (Roiling Terrain): the data's "that land's controller's graveyard" is the controller of the permanent the ability
+  // targeted, as it last existed (filter.js pp 'thatCtl')
+  each(def, (e, r, k) => {
+    if (k !== 'n' || !r || r.what !== 'count' || !e.n || !e.n.of || !/^that (?:land|creature|artifact|enchantment|permanent)'s controller's (?:graveyard|hand|library)$/i.test(String(e.n.of.text || '').trim())) return;
+    const m = /\bthe number of (?:(creature|artifact|enchantment|land|instant|sorcery|planeswalker) )?cards? in that player's (graveyard|hand|library)\b/.exec(lc(e.text || ''));
+    if (!m || !/\bto that (?:land|creature|artifact|enchantment|permanent)'s controller\b/.test(lc(e.text || ''))) return;
+    e.n.rda = { what: 'count', count: 'pp', zone: m[2], who: 'thatCtl', cardType: m[1] || null, words: m[0], lock: r.lock, t47: true };
   });
   // T326: "Destroy all creatures target opponent controls. Angrath deals damage to that player equal to their total power" (Angrath,
   // Minotaur Pirate): "their" is the creatures the destroy before it destroyed, as they last existed (filter.js wayAmt destroyedPow)

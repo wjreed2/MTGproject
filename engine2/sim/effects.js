@@ -1079,9 +1079,10 @@ function counterItem(g, T, it, rd, ctx) {
   }
   if (it.g) ctx.counteredCtl = it.g;   // T20: "Its controller manifests dread" (Fear of Impostors): its controller, whoever that is
   if (it.g && it.g !== g) { ctx.thatController = it.g; ctx.removed = it.obj; }      // "its controller creates a 2/2 Bird" (Swan Song)
-  const ok = T.counter(it, g, { dest: rd.dest, notCounter: !!rd.notCounter, bySpell: ctx.spell && ctx.src && ctx.src.zone === 'stack' ? ctx.src : null });
+  const miss = !!(rd.destIf && it.obj && !require('./read/counter_spell').destFits(rd, it.obj.def));   // T326: Thranduil's Decree
+  const ok = T.counter(it, g, { dest: miss ? 'graveyard' : rd.dest, notCounter: !!rd.notCounter, bySpell: ctx.spell && ctx.src && ctx.src.zone === 'stack' ? ctx.src : null });
   // "If that spell is countered this way, …" (Memory Lapse, Dissipate, Remand): the card it was, where it went.
-  if (ok && !it.copy && it.obj) ctx.countered = { obj: it.obj, g: it.g };
+  if (ok && !it.copy && it.obj) ctx.countered = { obj: it.obj, g: it.g, miss: miss || undefined };
   if (ok) ctx.counteredN = (ctx.counteredN || 0) + 1;
   return ok;
 }
@@ -14273,6 +14274,8 @@ function runList0(g, list, ctx) {
     if (e.condition && !!RB.flow(e.condition, 28)) {
       const k = ctx.countered;
       if (ctx.announcing || !k) { ctx.prevDid = false; continue; }
+      // "If a permanent spell is countered this way" (Thranduil's Decree): an instant or sorcery went to the graveyard
+      if (k.miss) { ctx.last = []; ctx.prevDid = false; continue; }
       // the "… instead" clauses (rdCtr) were the counter's destination (read/counter_spell.js rd.dest: Table#counter sent the
       // card there); the rest run with the countered card as "it"
       const sub = e.op === 'branch' && (e.sub || e.subs || []);
