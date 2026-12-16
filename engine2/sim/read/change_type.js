@@ -230,7 +230,9 @@ function readClause(c0, quotes, e, a, def, whole) {
   const ptv = x => (x === 'x' ? 'x' : +x);
   if ((m = /\b(?:with|has|have|and) base power and (?:base )?toughness (\d+|x)\/(\d+|x)\b/.exec(rest)) || (m = /^(?:has|have) base power and (?:base )?toughness (\d+|x)\/(\d+|x)\b/.exec(rest))) { sp.pt = { p: ptv(m[1]), t: ptv(m[2]) }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /\b(?:with|has|have|and) (?:base )?power and (?:base )?toughness each equal to (its mana value|the number of [^,.]+?|x plus \d+)(?= until| in addition|,| and (?:has|have|gains?|loses?|is|it)\b|$)/.exec(rest))) { sp.pt = { p: { q: m[1] }, t: { q: m[1] } }; touched = true; rest = rest.replace(m[0], ' '); }
-  else if ((m = /^(?:has|have) base power and toughness equal to this creature's power and toughness(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "this creature's power" }, t: { q: "this creature's toughness" } }; touched = true; rest = rest.replace(m[0], ' '); }
+  // (T326: "… a Treefolk creature with haste and base power and toughness equal to this creature's power and toughness" (Woodcaller
+  // Automaton): the source's size as it resolves (608.2h))
+  else if ((m = /(?:^(?:has|have)|\b(?:with|and)) base power and toughness equal to (?:this creature|~)'s power and toughness(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "this creature's power" }, t: { q: "this creature's toughness" } }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /^(?:has|have) base (power|toughness) equal to (the number of [^,.]+?|that creature's (?:power|toughness))(?= until|,|$)/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: { q: m[2] }, t: null } : { p: null, t: { q: m[2] } }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /\b(?:has|have) base (power|toughness) (\d+)\b/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: +m[2], t: null } : { p: null, t: +m[2] }; touched = true; rest = rest.replace(m[0], ' '); }
   // the description after "becomes" / "is" / "are"

@@ -7518,5 +7518,19 @@ row('on my Forest: a 9/9 legendary Elemental creature land named Vitu-Ghazi with
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Woodcaller Automaton: when it enters, if you cast it, untap target land you control; it becomes a Treefolk creature with haste and base power and toughness equal to this creature's, still a land");
+row('cast as a 3/3 prototype: my tapped Forest untaps and is a 3/3 Treefolk creature land with haste, for good', () => {
+  const H = mk({ me: ['Woodcaller Automaton', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), fo = g.bf.find(o => o.def.name === 'Forest') || H.put('me:Forest', 'battlefield'); fo.tapped = true; H.settle();
+  const wa = H.cast('me:Woodcaller Automaton', { mode: 'prototype', pool: ['G', 'G', 'C', 'C'], aim: fo }); H.settle();
+  const land = g.bf.find(o => o !== wa && o.def.types.has('land') && g.isCreature(o));
+  const c = land && g.chars(land);
+  check('the Automaton is a 3/3', wa && g.chars(wa).power === 3, [wa && g.chars(wa).power]);
+  check('a land is a 3/3 Treefolk creature with haste, untapped', !!land && c.power === 3 && c.toughness === 3 && c.keywords.has('haste') && require('../engine2/sim/filter').subsOf(g, land).includes('treefolk') && !land.tapped, [land && land.def.name, c && [c.power, c.toughness], H.log(/Woodcaller|untap|Treefolk|becomes/i, 6)]);
+  H.turn('op', {});
+  check('still a creature next turn', !!land && g.isCreature(land) && g.chars(land).power === 3, [land && g.isCreature(land)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
