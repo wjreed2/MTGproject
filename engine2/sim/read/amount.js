@@ -561,6 +561,10 @@ function readOf(n) {
     // attacked this turn (filter.js quantity: Game#attackedByTurn), a count of players, never a filter on permanents
     if (/^(?:each )?opponents? you attacked(?: this turn)?$/i.test(String(of.text || '').trim()) && !(of.types || []).length) return { what: 'count', count: 'players', whose: 'opp', noun: 'opponents you attacked this turn' };
     if (/^(?:each )?opponents?$/i.test(String(of.text || '').trim()) && !(of.types || []).length) return { what: 'count', count: 'players', whose: 'opp', noun: 'opponent' };   // "for each opponent" filed as a count
+    // T326: "for each card in target opponent's hand" (Gerrard Capashen), "equal to the number of cards in target player's hand"
+    // (Tibalt, the Fiend-Blooded) filed as a count of hand cards with those words: the player is a target (effects.js handCountKey),
+    // its hand counted by filter.js quantity0 (n.target)
+    if (String(of.zone || '').toLowerCase() === 'hand' && !(of.types || []).length && /^(?:cards? in )?target (?:opponent|player)'s hand$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'tpHand', zone: 'hand', words: of.text };
     const RF = require('./filter'), q = of.text ? RF.read(of) : null;
     const out = { what: 'count', count: of.zone && of.zone !== 'battlefield' ? 'cards' : 'permanents', zone: of.zone || 'battlefield', whose: of.controller || (of.all ? 'each' : 'you'), words: of.text || (of.types || []).join(' ') };
     if (q && q.unread) out.unread = of.text;

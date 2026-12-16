@@ -1206,7 +1206,8 @@ function handCountKey(e) {
     if (cg && /\bin that player's graveyard\b/i.test(String(of.text || '')) && !playerWho(e)) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + cg[1].toLowerCase() }, enumerable: false }); return n; } }
   const fm = n && n.kind === 'variable' && /^for each card in target (opponent|player)'s hand$/i.exec(String(n.formula || '').trim());     // Rousing Refrain
   if (!fm && (!of || of.zone !== 'hand')) return null;
-  const m = fm || /\b(?:for each|equal to the number of) (?:[a-z]+ )?cards? in target (opponent|player)'s hand\b/i.exec(String(e.text || ''));
+  // (T326: an effect the data gives no words of its own, Tibalt, the Fiend-Blooded's −4: the count's own words, "target player's hand")
+  const m = fm || /\b(?:for each|equal to the number of) (?:[a-z]+ )?cards? in target (opponent|player)'s hand\b/i.exec(String(e.text || '')) || (!String(e.text || '').trim() && !(of.types || []).length && /^(?:cards? in )?target (opponent|player)'s hand$/i.exec(String(of.text || '').trim()));
   if (!m) return null;
   if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + m[1].toLowerCase() }, enumerable: false });
   return n;

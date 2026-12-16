@@ -6953,5 +6953,25 @@ row('my turn: Divination and Environmental Sciences have flashback, Divination f
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+{ const setHand = (H, s, n) => { const g = H.G(s); while (g.you.hand.length > n) { const o = g.you.hand.pop(); o.zone = 'library'; g.you.library.push(o); } while (g.you.hand.length < n && g.you.library.length) { const o = g.you.library.shift(); o.zone = 'hand'; g.you.hand.push(o); } };
+console.log("Gerrard Capashen: at the beginning of your upkeep, you gain 1 life for each card in target opponent's hand");
+row('op holds 2, op2 holds 5: one opponent is targeted, its hand counted (the AI takes op2: 5 life, not 7)', () => {
+  const H = mk({ me: ['Gerrard Capashen'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Gerrard Capashen'); setHand(H, 'op', 2); setHand(H, 'op2', 5); H.settle();
+  const l0 = g.you.life;
+  H.turn('me', { main1: () => {} });
+  check('gained 5', g.you.life - l0 === 5, [g.you.life - l0, H.log(/Gerrard|gain|target/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Tibalt, the Fiend-Blooded −4: damage equal to the number of cards in target player's hand to that player");
+row('−4 aimed at op holding 4 (op2 holds 6): op takes 4, op2 untouched', () => {
+  const H = mk({ me: ['Tibalt, the Fiend-Blooded'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); const tb = H.put('me:Tibalt, the Fiend-Blooded'); tb.counters.loyalty = 6; setHand(H, 'op', 4); setHand(H, 'op2', 6); H.settle();
+  const l1 = o.you.life, l2 = o2.you.life;
+  H.activate('me:Tibalt, the Fiend-Blooded', 1, { loyalty: true, aim: 'player:op' });
+  check('op lost 4, op2 none', l1 - o.you.life === 4 && l2 === o2.you.life, [l1 - o.you.life, l2 - o2.you.life, H.log(/./, 20), H.skips()]);
+  check('no gaps', H.skips().length === 0, H.skips());
+}); }
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
