@@ -8531,5 +8531,21 @@ row('only one opponent has a creature: that one is hit, nothing else', () => {
   check('Hill Giant untouched', hg.zone === 'battlefield' && !(hg.damage > 0), H.log(/Flare|damage/i, 6));
 });
 
+console.log("Icingdeath, Frost Tyrant: when it dies, create Icingdeath, Frost Tongue, an Equipment token with \"Equipped creature gets +2/+0,\" \"Whenever equipped creature attacks, tap target creature defending player controls,\" and equip {2}");
+row('Icingdeath dies: the Frost Tongue; equipped ({2}) to Gray Ogre, which is 4/2; Gray Ogre attacks: op\'s untapped Hill Giant is tapped', () => {
+  const H = mk({ me: ['Icingdeath, Frost Tyrant', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const ic = H.put('me:Icingdeath, Frost Tyrant'), og = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant');
+  const g = H.G('me'); g.destroy(ic); H.settle();
+  const tok = g.bf.find(o => o.isToken && /Frost Tongue/.test(o.def.name));
+  check('the Equipment token', !!tok && tok.def.isEquipment, [ic.zone, g.bf.map(o => o.def.name)]);
+  if (!tok) return;
+  const rec = tok.def.activated.find(r => /^equip\b/i.test(String(r.a.text || '')) || (r.a.effects || []).some(x => x.op === 'attach'));
+  const T = H.t, was = T.active; T.active = g; g.you.pool.push('C', 'C'); const info = rec && g.activatable(tok, rec); if (info) g.activate(tok, rec, info); g.you.pool.length = 0; H.settle(); T.active = was;
+  check('equipped to Gray Ogre: 4/2', tok.attachedTo === og && g.chars(og).power === 4 && g.chars(og).toughness === 2, [tok.attachedTo && tok.attachedTo.def.name, g.chars(og).power, g.chars(og).toughness]);
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  check('Hill Giant tapped by the trigger', hg.tapped === true || H.log(/tap Hill Giant|taps? Hill Giant/i, 3).length > 0, [hg.tapped, H.log(/Frost|tap|attack/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

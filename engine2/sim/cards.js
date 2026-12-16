@@ -2004,6 +2004,10 @@ function tokenAbilities(text, name) {
   // Wasteland Survival Guide): a card's own shape (Conqueror's Flail: a layer 7c pump whose amount read/amount.js counts)
   take(/equipped creature gets \+(\d+)\/\+(\d+) for each ([a-z0-9+\/ -]+? among permanents you control)\.?(?=\s|$)/i, m => ({ kind: 'static', applies_to: { text: 'equipped creature' }, layer: { layer: 7, sublayer: 'c' },
     effects: [{ op: 'pump', n: { kind: 'variable', formula: 'for each ' + m[3] }, text: 'Equipped creature gets +' + m[1] + '/+' + m[2] + ' for each ' + m[3] + '.' }], text: 'Equipped creature gets +' + m[1] + '/+' + m[2] + ' for each ' + m[3] + '.' }));
+  // T326: an Equipment token's "Whenever equipped creature attacks, tap target creature defending player controls" (Icingdeath,
+  // Frost Tongue): the trigger a printed Equipment's data holds for those words (Captain America's Shield)
+  take(/whenever equipped creature attacks, tap target creature defending player controls\.?(?=\s|$)/i, m => ({ kind: 'triggered', trigger: { event: 'attack', subject: { text: 'equipped creature' }, controller_scope: 'you', condition: null, once_each_turn: false },
+    effects: [{ op: 'tap', target: { who: 'any', object: { types: ['creature'], controller: 'opp', text: 'defending player controls' }, n_targets: 1 }, text: 'tap target creature defending player controls.' }], text: 'Whenever equipped creature attacks, tap target creature defending player controls.' }));
   take(/^(indestructible|hexproof|shroud)\.(?=\s)/i, () => null);   // T199: the Equipment token's own keyword (def.keywords)
   // T132: "Creatures you control attack each combat if able." (Goblin Spymaster's and Pursued Whale's tokens): a static on every
   // creature its controller controls, as a card's own (Goblin Rabblemaster); read/restriction.js kwsFor gives must_attack
