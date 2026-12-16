@@ -139,6 +139,9 @@ function readWords0(s0, at, def) {
   { const SELF = "(?:this (?:creature|artifact|permanent|land|enchantment)|~)";
     if (new RegExp('^target opponent chosen at random gains control of ' + SELF + '$').test(s)) return { form: 'give', to: 'random_opp', of: 'self', dur: 'perm' };
     if (new RegExp('^its controller gains control of ' + SELF + '$').test(s) && /\bexile target [^.]*\. if you do, its controller gains control of /.test(lc(at))) return { form: 'give', to: 'removed_ctl', of: 'self', dur: 'perm' };
+    // T326: "Destroy target artifact or creature. That permanent's controller gains control of Starke." (Starke of Rath): the
+    // target's controller as it was destroyed (ctx.removedCtls; an indestructible one's too: the sentence does not depend on it)
+    if (new RegExp("^that permanent'?s controller gains control of " + SELF + '$').test(s) && /\bdestroy target [^.]*\. that permanent'?s controller gains control of /.test(lc(at))) return { form: 'give', to: 'removed_ctl', of: 'self', dur: 'perm' };
   }
   // P25b: "target opponent gains control of target creature" (Wrong Turn: anyone's creature)
   // T217: "Target player other than this artifact's owner gains control of it" (Crown of Doom): any player but its owner (you
@@ -242,7 +245,9 @@ function read(e, a, def, clause) {
   let s = lc(clause != null ? clause : e.text);
   if (!s && a && (a.kind === 'static' || VERB.test(lc(a.text)))) s = lc(a.text);   // an effect filed without words: its ability's
   const at = lc(a && a.text);
-  const sub = t => { if (nm) t = t.split(nm).join('~'); if (short && short.length > 3) t = t.split(short).join('~'); return t; };
+  // (T326: "<Name> of <Place>" calls itself by its first name: "Starke" for Starke of Rath)
+  const first = (/^([a-z'-]{4,}) of [a-z]/.exec(short) || [])[1];
+  const sub = t => { if (nm) t = t.split(nm).join('~'); if (short && short.length > 3) t = t.split(short).join('~'); if (first) t = t.replace(new RegExp('\\b' + first + '\\b', 'g'), '~'); return t; };
   s = sub(s);
   const key = s + '|' + ((def && def.name) || '') + '|' + at.length;
   if (e.rd && e.rd.key === key) return e.rd;

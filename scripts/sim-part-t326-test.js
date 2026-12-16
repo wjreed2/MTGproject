@@ -6319,5 +6319,24 @@ row('me: Shaman and Hill Giant (power 5): not activated, lives unchanged', () =>
   check('lives unchanged', g.you.life === l0[0] && op.you.life === l0[1], [g.you.life, op.you.life, H.log(/Shaman|life total/, 3)]);
 });
 
+console.log("Starke of Rath: {T}: destroy target artifact or creature; that permanent's controller gains control of Starke");
+row("destroy op's Hill Giant: it dies, op controls Starke", () => {
+  const H = mk({ me: ['Starke of Rath'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const st = H.put('me:Starke of Rath'); st.sick = false; const hg = H.put('op:Hill Giant'); H.settle();
+  H.activate('me:Starke of Rath', 0, { aim: 'op:Hill Giant' }); H.settle();
+  check('Hill Giant destroyed', hg.zone === 'graveyard', [hg.zone, H.log(/destroy/, 2)]);
+  check('op controls Starke, I do not', op.bf.some(o => o.def.name === 'Starke of Rath') && !g.bf.some(o => o.def.name === 'Starke of Rath'), [H.bf('me'), H.bf('op'), H.log(/control/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('destroy my own Gray Ogre: I keep Starke', () => {
+  const H = mk({ me: ['Starke of Rath', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const st = H.put('me:Starke of Rath'); st.sick = false; const go = H.put('me:Gray Ogre'); H.settle();
+  H.activate('me:Starke of Rath', 0, { aim: 'me:Gray Ogre' }); H.settle();
+  check('Gray Ogre destroyed, Starke still mine', go.zone === 'graveyard' && st.zone === 'battlefield' && g.bf.includes(st), [go.zone, st.zone, H.bf('me')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
