@@ -207,11 +207,13 @@ function classify(e, rd, w, at, def, a) {
   if (/^if a card would be put into your graveyard from anywhere this turn, exile (?:that card|it) instead$/.test(w) && (!cond || /^if a card would be put into your graveyard from anywhere this turn$/.test(cond))) return set('gy_turn', { condRead: true });
   { const m = /\binstead\b/.test(w) && /^if an? (permanent|creature) (you control )?would (?:die|be put into a graveyard from the battlefield) this turn, exile it instead$/.exec(w);
     if (m) return set('turn_instead', { what: m[1], yours: !!m[2] }); }
-  if (/\binstead\b/.test(w) && /\bwould (?:die|be put into|leave)\b/.test(w + ' ' + cond)) return set('replace');
+  if (/\binstead\b/.test(w) && /\bwould (?:die|be put into|leave)\b/.test(w + ' ' + cond) && !/^exile those auras at the beginning of\b/.test(w)) return set('replace');
   if (/^(?:if [^,]+, )?(?:instead )?exile (?:it|them|that card|that creature|that spell|those cards)\b[^.]* instead\b/.test(w)) return set('replace');
 
   // delayed: what the ability just made / brought back, at the next end step or end of combat
-  { const m = /^(?:at the beginning of (?:the|your) next end step, )?exile (that token|those tokens|the token|the tokens|it|them|that creature|those creatures|that card|those cards)(?: at (the beginning of the next end step|end of combat|the beginning of your next end step))?(?: or if it would leave the battlefield)?$/.exec(w);
+  // (T326 Storm Herald: "Exile those Auras at the beginning of your next end step. If those Auras would leave the battlefield, exile
+  // them instead …" in one effect: the second sentence is the return's (read/reanimate.js leaveExile))
+  { const m = /^(?:at the beginning of (?:the|your) next end step, )?exile (that token|those tokens|the token|the tokens|it|them|that creature|those creatures|that card|those cards|those auras)(?: at (the beginning of the next end step|end of combat|the beginning of your next end step))?(?: or if it would leave the battlefield)?$/.exec(w.replace(/\. if those auras would leave the battlefield, exile them instead of putting them anywhere else$/, ''));
     if (m && (m[2] || /^at the beginning of/.test(w))) return set('later', { what: /token/.test(m[1]) ? 'made_tokens' : 'last', when: m[2] === 'end of combat' ? 'combat' : /\byour next end step\b/.test(w) ? 'yourEnd' : 'end', condRead: /^at (?:the beginning of (?:the|your) next end step|end of combat)$/.test(cond) || undefined });   // T80 (and the data's condition restating the timing: Coalstoke Gearhulk): "your next end step" is the controller's own
     // the timing filed as the effect's condition ("Sacrifice / exile them at the beginning of the next end step")
     const c = /^at the beginning of (the|your) next (end step|upkeep)$/.exec(cond);

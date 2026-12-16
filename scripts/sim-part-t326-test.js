@@ -8782,5 +8782,26 @@ for (const ring of [true, false]) row(`enters, Ornithopter in the graveyard; ${r
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Storm Herald: when this creature enters, return any number of Aura cards from your graveyard to the battlefield attached to creatures you control. Exile those Auras at the beginning of your next end step');
+row('Holy Strength in the graveyard, Gray Ogre out: the Aura returns on one of my creatures; exiled at my end step', () => {
+  const H = mk({ me: ['Storm Herald', 'Holy Strength', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Gray Ogre'); H.put('me:Holy Strength', 'graveyard'); H.settle();
+  let host = null;
+  H.turn('me', { main1: () => { H.cast('me:Storm Herald', { pool: ['R', 'C', 'C'] }); H.settle(); const hs = g.bf.find(o => o.def.name === 'Holy Strength'); host = hs && hs.attachedTo && hs.attachedTo.def.name; } });
+  check('Holy Strength came back attached to my creature', host === 'Gray Ogre' || host === 'Storm Herald', [host, H.log(/Herald|Holy|return/i, 6)]);
+  check('exiled at the end step', g.you.exile.some(o => o.def.name === 'Holy Strength') && !g.bf.some(o => o.def.name === 'Holy Strength'), [g.you.exile.map(o => o.def.name), H.log(/Holy|exile/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("its host dies before the end step: Holy Strength would go to the graveyard, it is exiled instead", () => {
+  const H = mk({ me: ['Storm Herald', 'Holy Strength', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Gray Ogre'); H.put('me:Holy Strength', 'graveyard'); H.settle();
+  H.cast('me:Storm Herald', { pool: ['R', 'C', 'C'] }); H.settle();
+  const hs = g.bf.find(o => o.def.name === 'Holy Strength'), host = hs && hs.attachedTo;
+  if (host) { g.move(host, 'graveyard'); H.settle(); }
+  check('Holy Strength in exile, not the graveyard', !!host && g.you.exile.some(o => o.def.name === 'Holy Strength') && !g.you.graveyard.some(o => o.def.name === 'Holy Strength'), [!!host, g.you.exile.map(o => o.def.name), g.you.graveyard.map(o => o.def.name)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
