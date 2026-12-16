@@ -1920,6 +1920,11 @@ function tokenAbilities(text) {
   take(new RegExp(CP + ': draw a card\\.?', 'i'), m => ({ kind: 'activated', cost: cost(m[1]), effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: you }] }));
   take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): search your library for a basic land card, put it onto the battlefield tapped, then shuffle\.?/i, m => ({ kind: 'activated', cost: cost(m[1]),
     effects: [{ op: 'search_library', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['land'], text: 'basic land card' } }, zone_from: 'library', zone_to: 'battlefield', text: 'Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.' }] }));
+  // T326: "Whenever this token blocks a creature, that creature doesn't untap during its controller's next untap step."
+  // (Mesmerizing Benthid's Illusions): the trigger the card data files for Wall of Frost's same words
+  take(/whenever this (?:token|creature) blocks a creature, that creature doesn'?t untap during its controller'?s next untap step\.?/i, () => ({ kind: 'triggered',
+    trigger: { event: 'block', subject: { or_self: true }, controller_scope: 'you' },
+    effects: [{ op: 'restriction', restriction_kind: 'cant_untap', target: { who: 'any', object: { types: ['creature'], text: 'that creature (the creature blocked)' } }, duration: 'while_condition', text: "doesn't untap during its controller's next untap step" }] }));
   // T87: Junk (111.10s): "{T}, Sacrifice this token: Exile the top card of your library. You may play that card this turn. Activate only as a sorcery."
   take(new RegExp(CP + ': exile the top card of your library\\. you may play that card this turn\\.(?: activate only as a sorcery\\.?)?', 'i'), m => ({ kind: 'activated', cost: cost(m[1]),
     effects: [{ op: 'exile', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, zone_from: 'library', zone_to: 'exile', text: 'Exile the top card of your library.' }, { op: 'play_from_zone', zone_from: 'exile', text: 'You may play that card this turn.' }] }));
@@ -2164,9 +2169,9 @@ function tokenDef(spec) {
   // "*/*" or no P/T at all ("Beau, … with 'Beau's power and toughness are each equal to the number of lands you control'").
   { const sm = (/^\*\/\*$/.test(String(spec.pt || '').trim()) || !spec.pt) && /power and toughness are each equal to (the number of [^."]+)/i.exec(spec.abilities_text || ''); if (sm) { def.starPT = sm[1]; def.hasPT = true; if (!def.types.has('creature') && /\bcreature\b/i.test(spec.types || '')) def.types.add('creature'); } }
   // T216: "<Name>'s power is equal to <the number of …> and its toughness is equal to that number plus N." (Tarmogoyf Nest's
-  // Tarmogoyf, "*/1+*"): the same count with N more toughness (Game#chars: def.starTPlus)
+  // Tarmogoyf, "*/1+*"; T326: Consuming Blob's Ooze, "*/*+1"): the same count with N more toughness (Game#chars: def.starTPlus)
   { const nm = String(spec.name || '').toLowerCase(), gm = /^(.+?)'s power is equal to (the number of [^."]+?) and its toughness is equal to that number plus (\d+)\.?$/i.exec(String(spec.abilities_text || '').trim());
-    if (gm && (gm[1].toLowerCase() === nm || /^this (?:token|creature)$/i.test(gm[1])) && (!spec.pt || /^\*\/(?:\d+\+)?\*$/.test(String(spec.pt).trim()))) { def.starPT = gm[2]; def.starTPlus = +gm[3]; def.hasPT = true; tokAbs = tokAbs || []; } }
+    if (gm && (gm[1].toLowerCase() === nm || /^this (?:token|creature)$/i.test(gm[1])) && (!spec.pt || /^\*\/(?:\d+\+)?\*(?:\+\d+)?$/.test(String(spec.pt).trim()))) { def.starPT = gm[2]; def.starTPlus = +gm[3]; def.hasPT = true; tokAbs = tokAbs || []; } }
   finishDef(def);
   // Treasure-style tokens: sacrifice for one mana of any colour.
   if (/treasure|gold/i.test(def.name) || /sacrifice this (token|artifact): add one mana of any color/i.test(spec.abilities_text || '')) {

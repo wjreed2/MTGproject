@@ -4345,6 +4345,9 @@ row("Demilich: two instants cast this turn take {U}{U} off; a creature spell doe
   check('creature spell: still UUUU', g.spellCost(dm, 'hand').pips.length === 4, g.spellCost(dm, 'hand'));
   H.cast('me:Opt'); H.cast('me:Lightning Bolt', { aim: H.put('op:Hill Giant') });
   check('after Opt and Bolt: UU', g.spellCost(dm, 'hand').pips.length === 2, [g.spellCost(dm, 'hand'), g.you.spellsThisTurn, H.log(/cast/, 6)]);
+  // (T326: the data's own count, instant/sorcery "cast this turn", reads the same two)
+  const n = dm.def.statics.concat(dm.def.abilities || []).flatMap(r => ((r.a || r).effects || [])).find(e => e.op === 'cost_reduction').n;
+  check("the data's count: 2", require('../engine2/sim/filter').quantity(g, n, { src: dm }, null) === 2, n);
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
@@ -7848,6 +7851,61 @@ row('attacks op: two Boars, one attacking each opponent', () => {
   const boars = H.G('me').bf.filter(o => o.def.name === 'Boar');
   check('two Boars', boars.length === 2, boars.length);
   check('op takes the Surfer and one Boar, op2 one Boar', l1 - H.G('op').you.life === p + 2 && l2 - H.G('op2').you.life === 2, [l1 - H.G('op').you.life, l2 - H.G('op2').you.life, p]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Consuming Blob: its end-step Ooze token is */*+1, \"This token's power is equal to the number of card types among cards in your graveyard and its toughness is equal to that number plus 1.\"");
+row('creature, land and instant in the graveyard: the Ooze is 3/4; the land leaves: 2/3', () => {
+  const H = mk({ me: ['Consuming Blob', 'Gray Ogre', 'Forest', 'Shock'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Consuming Blob', 'battlefield'); H.put('me:Gray Ogre', 'graveyard'); const fo = H.put('me:Forest', 'graveyard'); H.put('me:Shock', 'graveyard'); H.settle();
+  const g = H.G('me');
+  H.turn('me', {});
+  const oz = g.bf.find(o => o.def.name === 'Ooze');
+  check('an Ooze, 3/4', !!oz && g.chars(oz).power === 3 && g.chars(oz).toughness === 4, oz && [g.chars(oz).power, g.chars(oz).toughness]);
+  g.move(fo, 'exile'); g.dirty();
+  check('Forest gone: 2/3', !!oz && g.chars(oz).power === 2 && g.chars(oz).toughness === 3, oz && [g.chars(oz).power, g.chars(oz).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Mesmerizing Benthid: two 0/2 Illusions with \"Whenever this token blocks a creature, that creature doesn't untap during its controller's next untap step\"; hexproof while you control an Illusion");
+row("an Illusion blocks op's Gray Ogre: it stays tapped through op's next untap step only", () => {
+  const H = mk({ me: ['Mesmerizing Benthid'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const go = H.put('op:Gray Ogre', 'battlefield'); go.summoningSick = false; H.settle();
+  H.put('me:Mesmerizing Benthid', 'hand'); H.cast('me:Mesmerizing Benthid', { pool: 'UU111' }); H.settle();
+  const g = H.G('me'), be = g.bf.find(o => /Benthid/.test(o.def.name));
+  check('two Illusions, Benthid has hexproof', g.bf.filter(o => o.def.name === 'Illusion').length === 2 && g.chars(be).keywords.has('hexproof'), g.bf.map(o => o.def.name));
+  H.turn('op', { attack: [['op:Gray Ogre', 'me']] }, { me: { blocks: { 'me:Illusion': 'op:Gray Ogre' } } });
+  H.turn('op2', {}); H.turn('me', {}); H.turn('op', {});
+  check("still tapped after op's next untap step", go.tapped, [go.tapped]);
+  H.turn('op2', {}); H.turn('me', {}); H.turn('op', {});
+  check('untaps the step after', !go.tapped, [go.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Kaho, Minamo Historian: "{X}, {T}: You may cast a spell with mana value X from among cards exiled with Kaho without paying its mana cost."');
+for (const [x, want] of [[4, 'Fact or Fiction'], [3, null]]) row(`X=${x}: ${want ? 'casts ' + want + ' free' : 'nothing with mana value 3, nothing cast'}`, () => {
+  const H = mk({ me: ['Kaho, Minamo Historian', 'Opt', 'Counterspell', 'Fact or Fiction'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const k = H.put('me:Kaho, Minamo Historian', 'battlefield'); k.summoningSick = false;
+  for (const n of ['Opt', 'Counterspell', 'Fact or Fiction']) { const o = H.put('me:' + n, 'exile'); o.exiledWith = k; }
+  H.settle();
+  H.activate('me:Kaho, Minamo Historian', 0, { pool: Array(x).fill('C'), x });
+  const ex = g.you.exile.map(o => o.def.name);
+  check(want ? want + ' left exile, Opt and Counterspell stay' : 'all three stay', want ? !ex.includes(want) && ex.includes('Opt') && ex.includes('Counterspell') && g.you.graveyard.some(o => o.def.name === want) : ['Opt', 'Counterspell', 'Fact or Fiction'].every(n => ex.includes(n)), [ex, H.log(/cast/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Boiling Rock Rioter: "Whenever this creature attacks, you may cast an Ally spell from among cards you own exiled with this creature."');
+row('attacks: casts its own exiled Ally (paid); a non-Ally and an Ally op owns stay in exile', () => {
+  const H = mk({ me: ['Boiling Rock Rioter', 'Boiling Rock Rioter', 'Gray Ogre', 'Swamp', 'Swamp', 'Swamp'], op: ['Boiling Rock Rioter'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const r1 = H.put('me:Boiling Rock Rioter', 'battlefield');
+  const r2 = H.put('me:Boiling Rock Rioter', 'exile'); r2.exiledWith = r1;
+  const og = H.put('me:Gray Ogre', 'exile'); og.exiledWith = r1;
+  const orr = H.put('op:Boiling Rock Rioter', 'exile'); orr.exiledWith = r1;
+  for (let i = 0; i < 3; i++) H.put('me:Swamp', 'battlefield');
+  H.turn('me', { attack: [['me:Boiling Rock Rioter', 'op']] });
+  check('two Rioters on my battlefield', g.bf.filter(o => o.def.name === 'Boiling Rock Rioter').length === 2, g.bf.map(o => o.def.name));
+  check("Gray Ogre and op's Rioter still in exile", og.zone === 'exile' && H.G('op').you.exile.some(o => o.def.name === 'Boiling Rock Rioter'), [og.zone]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
