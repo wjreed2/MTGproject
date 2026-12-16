@@ -122,6 +122,11 @@ function read(e, a, def, cl) {
 function classify(e, rd, w0, at, def, a, own) {
   let w = w0;
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
+  // T326: "Destroy all lands or all creatures. Creatures destroyed this way can't be regenerated." (Catastrophe) filed as two
+  // modes, each "all" of one type: the mode is the half of the sentence that names its type; the rider is the creatures' mode's
+  { const om = /^destroy all ([a-z]+)s or all ([a-z]+)s\. ([a-z]+)s destroyed this way can'?t be regenerated\.?$/.exec(lc(String((a && a.text) || '')).trim());
+    const ty = f.all && !f.controller && !f.text && (f.types || []).length === 1 ? f.types[0] : null;
+    if (om && ty && (ty === om[1] || ty === om[2]) && (w === 'destroy all ' + om[1] + 's or all ' + om[2] + 's' || /^[a-z]+s destroyed this way can'?t be regenerated$/.test(w))) w = 'destroy all ' + ty + 's' + (ty === om[3] ? ". they can't be regenerated" : ''); }
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
@@ -341,6 +346,13 @@ function classify(e, rd, w0, at, def, a, own) {
   // beginning of the next end step"; the timing in the words or filed as the effect's condition
   // T11: "At the beginning of the next end step, destroy that creature if it attacked this turn." (Berserk): the target, later,
   // only if it attacked this turn (checked as the delayed trigger resolves)
+  // T326: "Whenever this creature blocks or becomes blocked by an equipped creature, destroy all Equipment attached to that
+  // creature at end of combat." (Corrosive Ooze): the other creature of the block pair (block-events.js evt.other), its Equipment
+  // as the delayed trigger resolves (603.7; effects.js later 'other_equipment')
+  if (/^destroy all equipment attached to that creature at end of combat$/.test(w) && f.all && (f.sub || []).some(x => /^equipment$/i.test(x)) && a && a.trigger && /^(?:block|becomes_blocked)$/.test(a.trigger.event)) return set('later', { when: 'combat', of: 'other_equipment' });
+  // T326: "When this creature dies, destroy all permanents at the beginning of the next end step." (Bearer of the Heavens): a
+  // delayed trigger (603.7) that destroys every permanent on the battlefield as it resolves (effects.js later 'all')
+  if (/^destroy all permanents at the beginning of the next end step$/.test(w) && f.all && !(f.types || []).length && !f.controller && !f.text) return set('later', { when: 'end', of: 'all' });
   { const bz = /^at the beginning of the next end step, destroy that creature if it attacked this turn$/.exec(w);
     if (bz && /\btarget creature\b/.test(at)) return set('later', { when: 'end', of: 'target', ifAttacked: true, condRead: true }); }
   { const m = /^(?:you may )?destroy (it|that creature|that permanent|them|those creatures|this creature|this artifact|the other creature)(?: at (end of combat|the beginning of the next end step))?$/.exec(w);

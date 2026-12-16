@@ -2740,6 +2740,26 @@ const OPS = {
     // Cannon's token, Stone Giant's target): a delayed trigger (603.7) about those objects only (400.7: not if they left).
     if (rd.form === 'later') {
       if (ctx.announcing) return false;
+      // T326 (read/destroy.js of 'all', Bearer of the Heavens): at the next end step, every permanent then on the battlefield, all at once
+      if (rd.of === 'all') {
+        const all = { op: 'destroy', target: { who: 'any', object: { all: true } }, text: 'Destroy all permanents.' }, src = ctx.src;
+        later(g, ctx, 'end', () => { g.note('    destroy all permanents'); run(g, [all], { src, abilityText: 'Destroy all permanents.' }); g.sba(); if (g.table) g.table.settle(); });
+        g.note('    all permanents will be destroyed at the beginning of the next end step'); return true;
+      }
+      // T326 (read/destroy.js of 'other_equipment', Corrosive Ooze): the Equipment attached to the other creature of the block pair
+      // as the delayed trigger resolves at end of combat, that creature still the same object
+      if (rd.of === 'other_equipment') {
+        const oc = ctx.evt && (ctx.evt.other || null); if (!oc || oc.zone !== 'battlefield') { g.note('    that creature is gone: nothing to destroy later'); return false; }
+        const at = oc.bfEntries || 0;
+        later(g, ctx, 'combat', () => {
+          if (oc.zone !== 'battlefield' || (oc.bfEntries || 0) !== at) { g.note(`    ${oc.def.name} is no longer there: no Equipment is destroyed`); return; }
+          const eq = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => o.attachedTo === oc && o.def.isEquipment);
+          if (!eq.length) { g.note(`    no Equipment is attached to ${oc.def.name}`); return; }
+          for (const o of eq) { g.note(`    destroy ${o.def.name}`); (o.home || g).destroy(o, rd.noRegen ? { noRegen: true } : undefined); }
+          g.sba(); if (g.table) g.table.settle();
+        });
+        return true;
+      }
       let objs = [];
       if (rd.of === 'made') objs = (ctx.last || []).filter(o => o && o.zone === 'battlefield');
       else if (rd.of === 'target') { const v = [...((ctx.picked && ctx.picked.values()) || [])].filter(x => Array.isArray(x) && x.some(o => o && o.zone === 'battlefield')).pop(); objs = (v || []).filter(o => o && o.zone === 'battlefield'); }

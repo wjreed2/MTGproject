@@ -8614,5 +8614,71 @@ row('Loki activated, then Loki leaves the battlefield: a mana value 2 spell is s
   check('6 damage in all', life0 - (H.G('op').you.life + H.G('op2').you.life) === 6, [lk.zone, life0 - (H.G('op').you.life + H.G('op2').you.life), H.log(/Loki|cop|Spear|damage/i, 8)]);
 });
 
+console.log("Bearer of the Heavens: when this creature dies, destroy all permanents at the beginning of the next end step");
+row('Bearer dies in my main phase: Gray Ogre, a Forest and op\'s Hill Giant survive until the end step, then all are destroyed', () => {
+  const H = mk({ me: ['Bearer of the Heavens', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: false, cards });
+  const be = H.put('me:Bearer of the Heavens'), og = H.put('me:Gray Ogre'), fo = H.put('me:Forest'), hg = H.put('op:Hill Giant'); const g = H.G('me');
+  let mid = null;
+  H.turn('me', { main1: () => { g.destroy(be); H.settle(); }, main2: () => { mid = [og.zone, fo.zone, hg.zone].join(); } });
+  check('all on the battlefield in main 2', be.zone === 'graveyard' && mid === 'battlefield,battlefield,battlefield', [be.zone, mid]);
+  check('all destroyed at the end step', og.zone === 'graveyard' && fo.zone === 'graveyard' && hg.zone === 'graveyard', [og.zone, fo.zone, hg.zone, H.log(/destroy|Bearer/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Catastrophe: destroy all lands or all creatures. Creatures destroyed this way can't be regenerated");
+for (const [mode, want] of [[0, 'lands'], [1, 'creatures']]) row(`mode ${mode}: all ${want} destroyed, the rest stay`, () => {
+  const H = mk({ me: ['Catastrophe', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: false, cards });
+  const og = H.put('me:Gray Ogre'), fo = H.put('me:Forest'), hg = H.put('op:Hill Giant');
+  H.ans.modes = mode;
+  H.cast('me:Catastrophe', { pool: ['W', 'W', 'C', 'C', 'C', 'C'] }); H.settle();
+  const z = [og.zone, fo.zone, hg.zone].join();
+  check(want === 'lands' ? 'Forest gone, creatures stay' : 'creatures gone, Forest stays', z === (want === 'lands' ? 'battlefield,graveyard,battlefield' : 'graveyard,battlefield,graveyard'), [z, H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Corrosive Ooze: whenever this creature blocks or becomes blocked by an equipped creature, destroy all Equipment attached to that creature at end of combat");
+row('op\'s Hill Giant with Bonesplitter attacks, the Ooze blocks: Bonesplitter destroyed at end of combat', () => {
+  const H = mk({ me: ['Corrosive Ooze'], op: ['Hill Giant', 'Bonesplitter'], op2: [] }, { ai: true, cards });
+  H.put('me:Corrosive Ooze'); const hg = H.put('op:Hill Giant'), bs = H.put('op:Bonesplitter'); bs.attachedTo = hg; H.G('op').dirty();
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Corrosive Ooze': 'op:Hill Giant' } } });
+  check('Bonesplitter in the graveyard, Hill Giant still there', bs.zone === 'graveyard' && hg.zone === 'battlefield', [bs.zone, hg.zone, H.log(/Ooze|Bonesplitter|block|destroy/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('the Ooze attacks, op blocks with the equipped Hill Giant: Bonesplitter destroyed at end of combat', () => {
+  const H = mk({ me: ['Corrosive Ooze'], op: ['Hill Giant', 'Bonesplitter'], op2: [] }, { ai: true, cards });
+  H.put('me:Corrosive Ooze'); const hg = H.put('op:Hill Giant'), bs = H.put('op:Bonesplitter'); bs.attachedTo = hg; H.G('op').dirty();
+  H.turn('me', { attack: [['me:Corrosive Ooze', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Corrosive Ooze' } } });
+  check('Bonesplitter in the graveyard', bs.zone === 'graveyard', [bs.zone, H.log(/Ooze|Bonesplitter|block|destroy/i, 8)]);
+});
+row('an unequipped Hill Giant blocked: nothing destroyed', () => {
+  const H = mk({ me: ['Corrosive Ooze'], op: ['Hill Giant', 'Bonesplitter'], op2: [] }, { ai: true, cards });
+  H.put('me:Corrosive Ooze'); const hg = H.put('op:Hill Giant'), bs = H.put('op:Bonesplitter');
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Corrosive Ooze': 'op:Hill Giant' } } });
+  check('Bonesplitter stays', bs.zone === 'battlefield', [bs.zone, H.log(/Ooze|Bonesplitter|destroy/i, 6)]);
+});
+
+console.log("Howl of the Horde: when you next cast an instant or sorcery spell this turn, copy that spell. Raid — if you attacked this turn, copy that spell an additional time");
+for (const [atk, dmg] of [[false, 4], [true, 6]]) row(`${atk ? 'after an attack' : 'no attack'}: Howl, then Shock: ${dmg} damage to opponents (${dmg / 2} Shocks)`, () => {
+  const H = mk({ me: ['Howl of the Horde', 'Shock', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Gray Ogre');
+  let lost = null;
+  const go = () => { const l0 = H.G('op').you.life + H.G('op2').you.life; H.cast('me:Howl of the Horde', { pool: ['R', 'C', 'C'] }); H.settle(); H.cast('me:Shock', { pool: ['R'], aim: 'op' }); H.settle(); lost = l0 - (H.G('op').you.life + H.G('op2').you.life); };
+  if (atk) H.turn('me', { attack: [['me:Gray Ogre', 'op2']], main2: go }); else H.turn('me', { main1: go });
+  check(`${dmg} damage from the Shocks`, lost === dmg, [lost, H.log(/Howl|Shock|cop/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Shiko, Paragon of the Way: when it enters, exile target nonland card with mana value 3 or less from your graveyard. Copy it, then you may cast the copy without paying its mana cost");
+for (const [tgt, want] of [['Shock', 'one Shock: 2 damage'], ['Gray Ogre', 'one Gray Ogre token']]) row(`${tgt} in my graveyard: exiled, ${want} (one copy, not two)`, () => {
+  const H = mk({ me: ['Shiko, Paragon of the Way', 'Gray Ogre', 'Shock'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), t = H.find('me:' + tgt); g.move(t, 'graveyard'); H.settle();
+  const l0 = H.G('op').you.life + H.G('op2').you.life;
+  H.cast('me:Shiko, Paragon of the Way', { pool: ['U', 'R', 'W', 'C', 'C'] }); H.settle();
+  const dmg = l0 - (H.G('op').you.life + H.G('op2').you.life), toks = g.bf.filter(o => o.isToken && o.def.name === 'Gray Ogre').length;
+  check('the card in exile', t.zone === 'exile', [t.zone]);
+  check(want, tgt === 'Shock' ? dmg === 2 && toks === 0 : toks === 1 && dmg === 0, [dmg, toks, H.log(/Shiko|cop|cast|exile/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
