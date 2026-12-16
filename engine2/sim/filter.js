@@ -79,6 +79,13 @@ function interpretText(text) {
     // source Aura enchants (Game obj.enchantsPlayer, 303.4); an Aura enchanting no player matches nothing
     eat(/\benchanted player controls\b/g, (g, o, src) => !!(src && src.enchantsPlayer) && (o.home || g) === src.enchantsPlayer);
     eat(/\battached to you\b/g, (g, o, src) => { const me = (src && src.home) || g; return !!o.enchantsPlayer && o.enchantsPlayer === me; });
+    // T326: "Artifact creatures and Heroes you control" (Cid, Timeless Artificer): either one, a union (an artifact creature, or a
+    // creature of that subtype); the plural's singular is a known subtype
+    { const um = /^(?:(artifact|enchantment|legendary) )?creatures and ([a-z]+) you control$/.exec(key);
+      const sing = um && [um[2].replace(/oes$/, 'o'), um[2].replace(/ies$/, 'y'), um[2].replace(/ves$/, 'f'), um[2].replace(/s$/, '')].find(x => x !== um[2] && require('./read/filter').isSub(x));
+      if (sing) { const ty = um[1] || null;
+        eat(/^(?:(?:artifact|enchantment|legendary) )?creatures and [a-z]+(?= you control$)/, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false;
+          const tyOk = !ty || (ty === 'legendary' ? !!o.def.isLegendary : (h.chars(o).types || o.def.types).has(ty)); return tyOk || hasSub(h, o, sing); }); } }
     // "Creatures you control that are Zombies and/or tokens" (On Wings of Gold): of that subtype, or a token (either)
     { const zm = /\bthat are ([a-z]+?)s and\/or tokens\b/.exec(rest);
       if (zm && require('./read/filter').isSub(zm[1])) { const t = zm[1]; eat(/\bthat are [a-z]+?s and\/or tokens\b/g, (g, o) => !!o.isToken || (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling)); } }
@@ -719,7 +726,9 @@ function subWord(g, w) {
   const v = w.replace(/ves$/, 'f');
   if (has(v)) return v;
   const y = w.replace(/ies$/, 'y');   // T267: "allies" (Ally: Vastwood Animist)
-  return y !== w && has(y) ? y : null;
+  if (y !== w && has(y)) return y;
+  const o = w.replace(/oes$/, 'o');   // T326: "Heroes" (Hero: Cid, Timeless Artificer)
+  return o !== w && has(o) ? o : null;
 }
 
 // "six or more lands", "a creature with power 4 or greater", "an Urza's Mine and an Urza's Tower",

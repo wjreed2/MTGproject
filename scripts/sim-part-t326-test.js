@@ -6118,5 +6118,25 @@ for (const ai of [true, false]) row(`cast from hand: Sylvia searched into the ha
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Cid, Timeless Artificer: artifact creatures and Heroes you control get +1/+1 for each Artificer you control and each Artificer card in your graveyard');
+row("Cid out (one Artificer): Ornithopter (artifact) 1/3, Doorman (Hero) +1/+1, Hill Giant and Cid unchanged; op's Ornithopter unchanged", () => {
+  const H = mk({ me: ['Cid, Timeless Artificer', 'Ornithopter', 'Hill Giant', 'Doorman'], op: ['Ornithopter'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const dm0 = H.put('me:Doorman', 'battlefield'); const d0 = [g.chars(dm0).power, g.chars(dm0).toughness];
+  const cid = H.put('me:Cid, Timeless Artificer', 'battlefield'), orn = H.put('me:Ornithopter', 'battlefield'), hg = H.put('me:Hill Giant', 'battlefield'), oorn = H.put('op:Ornithopter', 'battlefield');
+  const c = (h, o) => [h.chars(o).power, h.chars(o).toughness];
+  check('Ornithopter 1/3', JSON.stringify(c(g, orn)) === '[1,3]', c(g, orn));
+  check('Doorman +1/+1', JSON.stringify(c(g, dm0)) === JSON.stringify([d0[0] + 1, d0[1] + 1]), [d0, c(g, dm0)]);
+  check('Hill Giant 3/3, Cid 4/4', JSON.stringify(c(g, hg)) === '[3,3]' && JSON.stringify(c(g, cid)) === '[4,4]', [c(g, hg), c(g, cid)]);
+  check("op's Ornithopter 0/2", JSON.stringify(c(op, oorn)) === '[0,2]', c(op, oorn));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a second Cid card in the graveyard (an Artificer card): +2/+2', () => {
+  const H = mk({ me: ['Cid, Timeless Artificer', 'Cid, Timeless Artificer', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Cid, Timeless Artificer', 'battlefield'); H.put('me:Cid, Timeless Artificer', 'graveyard');
+  const orn = H.put('me:Ornithopter', 'battlefield');
+  check('Ornithopter 2/4', g.chars(orn).power === 2 && g.chars(orn).toughness === 4, [g.chars(orn).power, g.chars(orn).toughness]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
