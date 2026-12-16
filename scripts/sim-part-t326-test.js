@@ -8432,5 +8432,18 @@ row("untaps with Hill Giant (4) in hand, library Gray Ogre (3) and another Hill 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Bloodcrazed Socialite: whenever this creature attacks, you may sacrifice a Blood token. If you do, it gets +2/+2 until end of turn");
+for (const blood of [true, false]) row(`attacks ${blood ? 'with a Blood token: sacrificed, 5/5 (op loses 5)' : 'with no Blood token: 3/3 (op loses 3)'}`, () => {
+  const H = mk({ me: ['Bloodcrazed Socialite'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), op = H.G('op'), bs = H.put('me:Bloodcrazed Socialite', 'battlefield'); H.settle();
+  const bl = g.bf.find(o => o.def.name === 'Blood');
+  if (!blood && bl) { g.sacrifice(bl); H.settle(); }
+  bs.sick = false; H.ans.may = true;
+  const l0 = op.you.life;
+  H.turn('me', { attack: [['me:Bloodcrazed Socialite', 'op']] });
+  check(blood ? 'Blood sacrificed, op loses 5' : 'op loses 3', op.you.life === l0 - (blood ? 5 : 3) && !g.bf.some(o => o.def.name === 'Blood'), [!!bl, l0, op.you.life, H.log(/Socialite|Blood|sacrific|\+2/i, 6), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

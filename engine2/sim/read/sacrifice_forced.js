@@ -242,6 +242,9 @@ function classify(e, rd, w0, at, def, a) {
       const sm = /^(each player|each opponent|target player|target opponent|that player|defending player|any number of target opponents each|any number of target players each|two target players each|each of up to \w+ target \w+|up to \w+ target \w+ each)\b/.exec(sent);
       if (sm) w = sm[1] + ' ' + (cm[1] || '') + 'sacrifices ' + cm[2];
     } }
+  // T326: "you may sacrifice a Blood token. If you do, it gets +2/+2 until end of turn" filed as one sacrifice whose "if you do"
+  // part is its sub (Bloodcrazed Socialite): the sacrifice is the first sentence (runList runs the sub after it)
+  if (Array.isArray(e.sub) && e.sub.length && /\. if you do, [^.]+$/.test(w)) { w = w.replace(/\. if you do, [^.]+$/, ''); rd.ifDoSub = true; }
   // ---- lead-ins the flow reads, and timing ----
   w = w.replace(/^(?:if you do|if they do|when you do|then|and|if you lose the flip|if you win the flip|otherwise),? /, '').replace(/^(?:then )/, '');
   if (/^if [^,]+, (?:you may )?(?:[a-z' ]+ )?sacrific/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }

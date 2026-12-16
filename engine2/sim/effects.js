@@ -2559,6 +2559,7 @@ function toGraveyards(g, cards, ctx) {
   return done.length > 0;
 }
 const PUMP = require('./read/pump');
+const SF_SUB = new Set();   // T326: a sacrifice_forced running its own sacrifice before its "if you do" sub (OPS.sacrifice_forced ifDoSub)
 const OPS = {
   draw(g, e, ctx) { return drawOp(g, e, ctx); },
   discard(g, e, ctx) { return discardOp(g, e, ctx); },
@@ -3394,6 +3395,8 @@ const OPS = {
   sacrifice_forced(g, e, ctx) {
     // P16: every wording is read once by read/sacrifice_forced.js (e.rd); this handler reads its fields only.
     const rd = e.rd && e.rd.form ? e.rd : RSF.read(e, (ctx.rec && ctx.rec.a) || null, ctx.src && ctx.src.def, ctx.effText ? undefined : null);
+    // T326 (Bloodcrazed Socialite, read/sacrifice_forced.js ifDoSub): "… If you do, <its sub>": the sub only after a sacrifice
+    if (rd.ifDoSub && !SF_SUB.has(e)) { let did = false; SF_SUB.add(e); try { did = OPS.sacrifice_forced(g, e, ctx); } finally { SF_SUB.delete(e); } if (ctx.announcing) return did; if (did) { ctx.prevDid = true; run(g, e.sub, ctx); } return did; }
     // T187: Goblin Welder (read/sacrifice_forced.js 'swap'): target <type> a player controls + target <type> card in THAT player's
     // graveyard, both chosen as it goes on the stack (pilot.chooseSwapPair, the person asked). On resolution both must still be
     // legal (the permanent still that type under that player, the card still in that graveyard): then that player sacrifices the
