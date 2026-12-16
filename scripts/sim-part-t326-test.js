@@ -7319,5 +7319,20 @@ row('Angel chosen: Hill Giant (a Giant) is not a legal target: no copy', () => {
   check('still the Mirror', mf.def.name === 'Mirror of the Forebears', [mf.def.name, H.log(/Mirror|copy/i, 4)]);
 });
 
+console.log("The Ever-Changing 'Dane: {1}, sacrifice another creature: it becomes a copy of the sacrificed creature, except it has this ability (once each turn)");
+row("sacrificing Serra Angel: the 'Dane is a 4/4 flying Serra Angel for good, and still has the ability", () => {
+  const H = mk({ me: ["The Ever-Changing 'Dane", 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), dn = H.put("me:The Ever-Changing 'Dane", 'battlefield'), sa = H.put('me:Serra Angel', 'battlefield'); H.settle();
+  const ki = dn.def.activated.findIndex(r => /sacrificed creature/i.test(r.a.text || ''));
+  H.activate("me:The Ever-Changing 'Dane", ki, { pool: ['C'], keepTurn: true }); H.settle();
+  const c = g.chars(dn);
+  check('the Angel was sacrificed', sa.zone === 'graveyard', [sa.zone, H.log(/Dane|sacrific|copy/i, 6)]);
+  check('a 4/4 flying Serra Angel', dn.def.name === 'Serra Angel' && c.power === 4 && c.toughness === 4 && c.keywords.has('flying'), [dn.def.name, c.power, H.log(/copy/i, 3)]);
+  check('it has this ability', (dn.def.activated || []).some(r => /sacrificed creature/i.test(r.a.text || '')), (dn.def.activated || []).map(r => r.a.text));
+  H.turn('op', {});
+  check('still a Serra Angel next turn (no duration)', dn.def.name === 'Serra Angel', [dn.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

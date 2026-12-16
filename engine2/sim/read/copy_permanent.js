@@ -378,7 +378,7 @@ function becomeOf(s0, def, e, prev, src) {
   if (/^if you do, /.test(s) && ((e && e.condition && /^if you do$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) || (prev && /^you may /i.test(String(prev.text || '').trim())))) s = s.slice(11);   // (T326: Identity Thief, the branch's "if you do")
   let pre = null; { const u = /^until (end of turn|your next turn), /.exec(s); if (u) { pre = u[1]; s = s.slice(u[0].length); } }
   // (T234: "you may have ~ become a copy of that creature" after an effect that chose it: Kimahri)
-  const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non[a-z]+ )?(?:[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?(?: of the chosen (?:creature )?type)?|(it|that creature|that card|another creature you control))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
+  const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non[a-z]+ )?(?:[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?(?: of the chosen (?:creature )?type)?|(it|that creature|that card|another creature you control|the sacrificed creature))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
   if (!m) return null;
   const dur = pre || (m[9] ? m[9].trim().replace(/^until /, '') : null);
   const rd = { form: 'become', may: /^(?:then )?you may\b/.test(s), other: !!m[3], until: dur === 'end of turn' ? 'eot' : dur === 'your next turn' ? 'next_turn' : null, upTo: !!m[2] };
@@ -393,6 +393,9 @@ function becomeOf(s0, def, e, prev, src) {
   // (T326: "Then you may have it become a copy of another creature you control until end of turn" (Deepfathom Echo): not a target,
   // chosen as it resolves)
   else if (m[8] === 'another creature you control') rd.of = 'own_other';
+  // (T326: "{1}, Sacrifice another creature: ~ becomes a copy of the sacrificed creature, except it has this ability" (The
+  // Ever-Changing 'Dane): the creature the cost sacrificed, as it last existed (608.2h))
+  else if (m[8] === 'the sacrificed creature') { if (!/\bsacrifice (?:another|a) creature\b/.test(lc(src || ''))) return { unread: 'becomes a copy of the sacrificed creature: no sacrifice: ' + s }; rd.of = 'sacrificed'; }
   else if (m[8] === 'that card') {
     // T240: "If you do, ~ becomes a copy of that card" (Scion of the Ur-Dragon, Shadow Kin): the card the effect before it put
     // into a graveyard or exile (a search, an exile), as it is now or as it last existed (608.2h)
