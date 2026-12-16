@@ -8657,5 +8657,16 @@ row('an unequipped Hill Giant blocked: nothing destroyed', () => {
   check('Bonesplitter stays', bs.zone === 'battlefield', [bs.zone, H.log(/Ooze|Bonesplitter|destroy/i, 6)]);
 });
 
+console.log("Howl of the Horde: when you next cast an instant or sorcery spell this turn, copy that spell. Raid — if you attacked this turn, copy that spell an additional time");
+for (const [atk, dmg] of [[false, 4], [true, 6]]) row(`${atk ? 'after an attack' : 'no attack'}: Howl, then Shock: ${dmg} damage to opponents (${dmg / 2} Shocks)`, () => {
+  const H = mk({ me: ['Howl of the Horde', 'Shock', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Gray Ogre');
+  let lost = null;
+  const go = () => { const l0 = H.G('op').you.life + H.G('op2').you.life; H.cast('me:Howl of the Horde', { pool: ['R', 'C', 'C'] }); H.settle(); H.cast('me:Shock', { pool: ['R'], aim: 'op' }); H.settle(); lost = l0 - (H.G('op').you.life + H.G('op2').you.life); };
+  if (atk) H.turn('me', { attack: [['me:Gray Ogre', 'op2']], main2: go }); else H.turn('me', { main1: go });
+  check(`${dmg} damage from the Shocks`, lost === dmg, [lost, H.log(/Howl|Shock|cop/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

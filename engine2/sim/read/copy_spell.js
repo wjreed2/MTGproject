@@ -166,9 +166,12 @@ function classify(e, rd, w0, a, def) {
   // trigger for the rest of the turn, once (603.7c; effects.js makes it: form 'next', kinds, mvLe). Not when the ability copies
   // again in another clause ("If this creature was kicked, copy that spell twice instead": Sea Gate Stormcaller)
   { const nm = /^copy the next ((?:instant or sorcery|instant|sorcery) )?spell(?: with mana value (\d+) or less)? you cast this turn when you cast it$/.exec(w)
-      || /^when you next cast an? ((?:instant or sorcery|instant|sorcery) )?spell this turn, copy (?:it|that spell)( twice| three times)?$/.exec(w);   // (T259: "copy it twice", Summon: G.F. Cerberus)
+      || /^when you next cast an? ((?:instant or sorcery|instant|sorcery) )?spell this turn, copy (?:it|that spell)( twice| three times| an additional time)?$/.exec(w);   // (T326: "an additional time", Howl of the Horde's raid: a second delayed trigger)   // (T259: "copy it twice", Summon: G.F. Cerberus)
     if (nm) {
-      const others = require('./clauses').listOf((a && a.effects) || [], []).filter(x => x && x !== e && x.op === 'copy_spell');
+      // (T326: Howl of the Horde: another "when you next cast …, copy that spell an additional time" is a delayed trigger of its own,
+      // made beside this one (both hear the same next spell: two copies))
+      const NEXT2 = /^when you next cast an? (?:(?:instant or sorcery|instant|sorcery) )?spell this turn, copy (?:it|that spell)(?: an additional time)?\./i;
+      const others = require('./clauses').listOf((a && a.effects) || [], []).filter(x => x && x !== e && x.op === 'copy_spell' && !(NEXT2.test(String(x.text || '').trim()) && NEXT2.test(String(e.text || '').trim())));
       // (T214: the data may keep the delayed trigger's head as the effect's condition (Adaptive Training Post): effects.js runList
       // makes that delayed trigger itself (RB.flow 24), and the copy below is "copy that spell", read on)
       const headCond = e.condition && /^when you next cast an? (?:(?:instant or sorcery|instant|sorcery) )?spell this turn$/.test(lc(e.condition.text).trim().replace(/[.,]$/, ''));
@@ -319,7 +322,9 @@ function classify(e, rd, w0, a, def) {
 
 function walkAbility(a, def) {
   const map = assign(a, 'copy_spell', VERB);
-  for (const [e, { clause }] of map) read(e, a, def, clause);
+  // (T326: an effect whose own words are a whole "when you next cast …, copy …" sentence keeps them: two such sentences (Howl of
+  // the Horde, the second under Raid) were matched the wrong way round)
+  for (const [e, { clause }] of map) { const own = lc(e.text).replace(/\s*\([^)]*\)/g, '').replace(/\.$/, '').trim(); read(e, a, def, /^when you next cast /.test(own) && clause && !lc(clause).startsWith(own.split('. ')[0]) ? own : clause); }
   // a copy inside a branch whose words still carry the branch's own condition ("if you win the flip, copy that spell":
   // Krark): the branch decides that condition, the copy reads the rest
   const unCond = list => { for (const x of list || []) {
