@@ -11,7 +11,7 @@ const SUPERTYPES = ['legendary', 'basic', 'snow', 'token', 'world'];
 const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle'];
 
 // Keywords the kernel implements (or that cannot matter with no opposing board).
-const KEYWORDS_MODELLED = new Set(['provoke', 'job select', 'craft', 'escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
+const KEYWORDS_MODELLED = new Set(['cleave' /* T326: Game#cast mode 'cleave', cleaveDef */, 'provoke', 'job select', 'craft', 'escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
   'crew', 'persist', 'undying', 'delve', 'affinity', 'undaunted', 'phasing', 'poisonous', 'frenzy', 'convoke', 'ascend', 'storm', 'gravestorm',
   'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
@@ -1499,6 +1499,12 @@ function keywordTriggers(def) {
   // T326 (Crimson Fleet Commodore): "you become the monarch" filed as a grant_ability with keyword 'monarch': the action (724,
   // read/become_monarch.js)
   for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
+    // T326: a cleave card's bracketed "with <keyword>" the data dropped from what it counts or aims at (Winged Portent: "for each
+    // creature you control [with flying]" filed as every creature): the printed spell's words keep it (cleaveDef removes it)
+    if (e && z === 'statics' && (def.alternative || []).some(x => x && x.name === 'cleave')) for (const ob of [e.target && e.target.object, e.n && e.n.of]) {
+      const B = [...String(r.a.text || '').matchAll(/\[(with [a-z]+)\]/gi)].map(m => m[1].toLowerCase());
+      if (ob && !ob.text && !ob.mv_cmp && B.length === 1 && !/^with mana\b/.test(B[0])) ob.text = B[0];
+    }
     // T326: "Turn target creature face down. It's a 2/2 Cyberman artifact creature." filed as set_pt (Cyber Conversion): a face-down
     // turn (read/transform_flip.js), its "it's a …" the face-down characteristics
     if (e && e.op === 'set_pt' && /^(?:you may )?turn target [a-z' ]+ face down\. it's an? \d+\/\d+ [a-z ]*creature\.?$/i.test(String(e.text || ''))) { e.op = 'transform_flip'; delete e.rd; delete e.n; }
@@ -2243,4 +2249,39 @@ function tokenDef(spec) {
   return def;
 }
 
-module.exports = { TOKEN_KEYWORDS, awakenClause, everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };
+// T326 cleave (702.148): the spell cast for its cleave cost, "remove the words in square brackets": the same card with its
+// spell abilities' words (and every reading made from them) without the bracketed ones; Game#cast plays it (mode 'cleave')
+const CLEAVE = new WeakMap();
+function cleaveDef(d) {
+  if (!d || !(d.alternative || []).some(a => a && a.name === 'cleave')) return null;
+  if (CLEAVE.has(d)) return CLEAVE.get(d);
+  const strip = t => String(t).replace(/\s*\[[^\]]*\]/g, '').replace(/\s+([.,;])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+  // what the structured reading made of the bracketed words goes with them: a filter's words, "you control", "with mana value N or less"
+  const objOf = (x, B) => {
+    const o = Object.assign({}, x);
+    if (typeof o.text === 'string') { const t = o.text.toLowerCase(); if (B.some(b => t.startsWith(b))) delete o.text; else { const st = strip(o.text); if (st) o.text = st; else delete o.text; } }
+    if (B.includes('you control') && o.controller === 'you') delete o.controller;
+    if (B.some(b => /^with mana value \d+ or (?:less|greater|more)$/.test(b))) delete o.mv_cmp;
+    return o;
+  };
+  const cl = (x, B) => {
+    if (Array.isArray(x)) return x.map(y => cl(y, B)).filter(y => y !== undefined);
+    if (!x || typeof x !== 'object' || x instanceof Map || x instanceof Set) return x;
+    if (x.op && x.condition && /\bremoved if cleave\b/i.test(String(x.condition.text || ''))) return undefined;   // a sentence that is all bracketed words
+    if (x.op && typeof x.text === 'string' && /^\[[^\]]*\]\.?$/.test(x.text.trim())) return undefined;
+    const o = {};
+    for (const [k, v] of Object.entries(x)) {
+      if (/^rd/.test(k)) continue;                                   // a reading made from the words with the brackets: read again
+      if (k === 'text' && typeof v === 'string') { const t = strip(v); if (t) o[k] = t; }
+      else if ((k === 'object' || k === 'of') && v && typeof v === 'object' && !Array.isArray(v)) o[k] = cl(objOf(v, B), B);
+      else o[k] = cl(v, B);
+    }
+    return o;
+  };
+  const statics = (d.statics || []).map(rec => { const B = [...String((rec.a && rec.a.text) || '').matchAll(/\[([^\]]*)\]/g)].map(m => m[1].toLowerCase().replace(/[.,]$/, '').trim());
+    return Object.assign({}, rec, { a: cl(rec.a, B) }); });
+  const nd = Object.assign({}, d, { statics, text: strip(d.text || ''), cleaved: true });
+  CLEAVE.set(d, nd);
+  return nd;
+}
+module.exports = { cleaveDef, TOKEN_KEYWORDS, awakenClause, everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };

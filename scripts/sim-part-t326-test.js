@@ -9052,5 +9052,69 @@ row("op's Hill Giant (3 toughness) attacks: Desert stays untapped", () => {
   check('Hill Giant alive, Desert untapped', hg.zone === 'battlefield' && !d.tapped, [hg.zone, d.tapped]);
 });
 
+console.log('Cleave (702.148): cast for its cleave cost, the words in square brackets removed (cards.js cleaveDef, Game#cast mode cleave)');
+row("Wash Away: op's Salvation Colossus cast from hand: not a target as printed; the AI casts it for its cleave cost and counters it", () => {
+  const H = mk({ me: ['Wash Away'], op: ['Salvation Colossus'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op');
+  const wa = H.put('me:Wash Away', 'hand');
+  let printed = 'unasked', mode = null;
+  H.resp.me = (gg, v) => { if (!v.top || v.top.g === gg) return null; for (const m of 'UUU') gg.you.pool.push(m); printed = !!gg.castable(wa, 'hand'); const r = gg.pilot.chooseCounter(gg, v.top); mode = r && r.info.mode; return r; };
+  H.cast('op:Salvation Colossus');
+  check('printed: no legal target', printed === false, [printed]);
+  check('cast for its cleave cost, Colossus countered', mode === 'cleave' && h.you.graveyard.some(o => o.def.name === 'Salvation Colossus') && !h.bf.length, [mode, H.log(/Wash Away|countered/i, 4)]);
+  check('Wash Away back to its card in the graveyard', wa.zone === 'graveyard' && !wa.def.cleaved, [wa.zone, wa.def.cleaved]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Path of Peril: printed, destroys only the mana value 2 or less (Memnite); cleaved, every creature", () => {
+  for (const cleave of [false, true]) {
+    const H = mk({ me: ['Path of Peril'], op: ['Memnite', 'Hill Giant'], op2: [] }, { ai: true, cards });
+    const h = H.G('op');
+    const mn = H.put('op:Memnite'), hg = H.put('op:Hill Giant'); H.settle();
+    H.cast('me:Path of Peril', cleave ? { mode: 'cleave', pool: 'WBCCCC' } : { pool: 'BBC' });
+    check((cleave ? 'cleaved' : 'printed') + ': Memnite dies', mn.zone === 'graveyard', [mn.zone]);
+    check((cleave ? 'cleaved' : 'printed') + ': Hill Giant ' + (cleave ? 'dies' : 'lives'), (hg.zone === 'graveyard') === cleave, [hg.zone, H.log(/Path|destroy/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row("Alchemist's Retrieval: printed, only a permanent I control; cleaved, op's Hill Giant goes back to its owner's hand", () => {
+  const H = mk({ me: ["Alchemist's Retrieval"], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const h = H.G('op');
+  H.put('op:Hill Giant'); H.settle();
+  check('printed: not castable (no permanent of mine)', !H.cast("me:Alchemist's Retrieval", { pool: 'U' }));
+  H.cast("me:Alchemist's Retrieval", { mode: 'cleave', pool: 'UC', aim: 'op:Hill Giant' });
+  check("cleaved: op's Hill Giant in op's hand", h.you.hand.some(o => o.def.name === 'Hill Giant') && !h.bf.some(o => o.def.name === 'Hill Giant'), [H.log(/Retrieval|return/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Fierce Retribution: cleaved, a creature that is not attacking', () => {
+  const H = mk({ me: ['Fierce Retribution'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Fierce Retribution', { mode: 'cleave', pool: 'WCCCCC', aim: 'op:Hill Giant' });
+  check('cleaved: Hill Giant destroyed', hg.zone === 'graveyard', [hg.zone, H.log(/Retribution|destroy/i, 4)]);
+  check('no gaps but the printed [attacking] (its own words:destroy)', H.skips().every(x => /qualifier: attacking/.test(x)), H.skips());
+});
+row('Winged Portent: two Gray Ogres (no flying): printed draws none, cleaved draws two', () => {
+  for (const cleave of [false, true]) {
+    const H = mk({ me: ['Winged Portent', 'Gray Ogre', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    H.put('me:Gray Ogre'); H.put('me:Gray Ogre'); H.settle();
+    const h0 = g.you.hand.length;
+    H.cast('me:Winged Portent', cleave ? { mode: 'cleave', pool: 'GUCCCC' } : { pool: 'UUC' });
+    check((cleave ? 'cleaved' : 'printed') + ': drew ' + (cleave ? 2 : 0), g.you.hand.length - h0 === (cleave ? 2 : 0), [h0, g.you.hand.length, H.log(/Portent|draw/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row('Dig Up: a library of Hill Giants: printed (a basic land) finds nothing; cleaved (any card), a Hill Giant', () => {
+  for (const cleave of [false, true]) {
+    const H = mk({ me: ['Dig Up', 'Hill Giant', 'Hill Giant', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    const lib = g.you.library; for (const o of lib.slice()) if (!['Hill Giant', 'Dig Up'].includes(o.def.name)) { lib.splice(lib.indexOf(o), 1); }
+    H.put('me:Dig Up', 'hand');
+    const giants = () => g.you.hand.filter(o => o.def.name === 'Hill Giant').length, g0 = giants();
+    H.cast('me:Dig Up', cleave ? { mode: 'cleave', pool: 'BBGC' } : { pool: 'G' });
+    check((cleave ? 'cleaved: a Hill Giant to hand' : 'printed: no Hill Giant to hand'), (giants() - g0 === 1) === cleave, [g0, giants(), H.log(/Dig Up|search|put/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
