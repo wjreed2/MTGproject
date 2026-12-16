@@ -7776,5 +7776,80 @@ row('a 1: each player draws a card', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Nothic: Weird Insight — when this creature dies, roll a d20; 1—9 draw 1 lose 1; 10—19 draw 2 lose 2; 20 draw 7 lose 7');
+for (const [r, n] of [[0, 1], [0.5, 2], [0.99, 7]]) row(`dies, rolls ${r === 0 ? 1 : r === 0.5 ? 11 : 20}: draws ${n}, loses ${n}`, () => {
+  const H = mk({ me: ['Nothic'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), no = H.put('me:Nothic', 'battlefield'); H.settle(); g.rng = () => r;
+  const h0 = g.you.hand.length, l0 = g.you.life;
+  g.destroy(no); H.settle();
+  check(`drew ${n}, lost ${n}`, g.you.hand.length - h0 === n && l0 - g.you.life === n, [g.you.hand.length - h0, l0 - g.you.life, H.log(/Nothic|roll|draw|life/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Landfall — If you had a land enter the battlefield under your control this turn, … instead (Groundswell, Rest for the Weary; Searing Blaze stays unread: two steps replaced)');
+for (const lf of [false, true]) {
+  row(`Groundswell on my Craw Wurm, ${lf ? 'a Forest entered this turn: +4/+4' : 'no land this turn: +2/+2'}`, () => {
+    const H = mk({ me: ['Groundswell', 'Craw Wurm', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), cw = H.put('me:Craw Wurm', 'battlefield'); H.settle();
+    if (lf) { H.put('me:Forest', 'battlefield'); H.settle(); }
+    H.cast('me:Groundswell', { pool: 'G', aim: cw }); H.settle();
+    check(lf ? '10/8' : '8/6', g.chars(cw).power === (lf ? 10 : 8) && g.chars(cw).toughness === (lf ? 8 : 6), [g.chars(cw).power, g.chars(cw).toughness, H.log(/Groundswell|gets/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+  row(`Rest for the Weary, ${lf ? 'landfall: 8 life' : 'no land: 4 life'}`, () => {
+    const H = mk({ me: ['Rest for the Weary', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); if (lf) { H.put('me:Forest', 'battlefield'); H.settle(); } const l0 = g.you.life;
+    H.cast('me:Rest for the Weary', { pool: 'W1' }); H.settle();
+    check(`${lf ? 8 : 4} life (the AI targets itself)`, g.you.life - l0 === (lf ? 8 : 4), [g.you.life - l0, H.log(/Rest|life/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
+console.log("Enchanted River's Grasp: when this Aura enters, tap enchanted creature and remove all counters from it; it loses all abilities and doesn't untap");
+row("cast on op's Serra Angel with two +1/+1 counters: tapped, no counters, no flying, stays tapped", () => {
+  const H = mk({ me: ["Enchanted River's Grasp"], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const sa = H.put('op:Serra Angel', 'battlefield'); sa.counters = { '+1/+1': 2 }; H.settle();
+  H.cast("me:Enchanted River's Grasp", { pool: 'U11', aim: sa }); H.settle();
+  const og = H.G('op');
+  check('enchanted, tapped, counters gone, no flying', sa.tapped && !((sa.counters || {})['+1/+1']) && !og.chars(sa).keywords.has('flying'), [sa.tapped, sa.counters, [...og.chars(sa).keywords], H.log(/Grasp|tap|counter/i, 6)]);
+  H.turn('op', {});
+  check("still tapped after op's untap step", sa.tapped, [sa.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Flood the Engine / Stop Cold (lock hole): 'enchanted permanent loses all abilities and doesn't untap' kept the creature tapped only until its untap step");
+for (const au of ['Flood the Engine', 'Stop Cold']) row(au + ' on op\'s Serra Angel: tapped, no flying, still tapped after op\'s untap step', () => {
+  const H = mk({ me: [au], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const sa = H.put('op:Serra Angel', 'battlefield'); H.settle();
+  H.cast('me:' + au, { pool: 'UUU111', aim: sa }); H.settle();
+  check('tapped, no flying', sa.tapped && !H.G('op').chars(sa).keywords.has('flying'), [sa.tapped]);
+  H.turn('op', {});
+  check("still tapped after op's untap step", sa.tapped, [sa.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Tempted by the Oriq: "For each opponent, gain control of up to one target creature or planeswalker that player controls with mana value 3 or less."');
+row("one mana value 3 creature from each opponent; their bigger creatures stay", () => {
+  const H = mk({ me: ['Tempted by the Oriq'], op: ['Gray Ogre', 'Serra Angel'], op2: ['Gray Ogre', 'Hill Giant'] }, { ai: true, cards });
+  const a = H.put('op:Gray Ogre', 'battlefield'), sa = H.put('op:Serra Angel', 'battlefield'), b = H.put('op2:Gray Ogre', 'battlefield'), hg = H.put('op2:Hill Giant', 'battlefield'); H.settle();
+  H.put('me:Tempted by the Oriq', 'hand');
+  H.cast('me:Tempted by the Oriq', { pool: 'UUU1' }); H.settle();
+  const mine = H.G('me').bf;
+  check('both Gray Ogres are mine, Serra Angel and Hill Giant are not', mine.filter(o => o.def.name === 'Gray Ogre').length === 2 && !mine.some(o => /Serra|Hill/.test(o.def.name)) && H.G('op').bf.some(o => o.def.name === 'Serra Angel') && H.G('op2').bf.some(o => o.def.name === 'Hill Giant'), mine.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Stampede Surfer: \"Whenever this creature attacks, for each opponent, you create a 2/2 green Boar creature token that's tapped and attacking that opponent.\"");
+row('attacks op: two Boars, one attacking each opponent', () => {
+  const H = mk({ me: ['Stampede Surfer'], op: [], op2: [] }, { ai: true, cards });
+  const su = H.put('me:Stampede Surfer', 'battlefield'); su.summoningSick = false; H.settle();
+  const l1 = H.G('op').you.life, l2 = H.G('op2').you.life, p = H.G('me').chars(su).power;
+  H.turn('me', { attack: [['me:Stampede Surfer', 'op']] });
+  const boars = H.G('me').bf.filter(o => o.def.name === 'Boar');
+  check('two Boars', boars.length === 2, boars.length);
+  check('op takes the Surfer and one Boar, op2 one Boar', l1 - H.G('op').you.life === p + 2 && l2 - H.G('op2').you.life === 2, [l1 - H.G('op').you.life, l2 - H.G('op2').you.life, p]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

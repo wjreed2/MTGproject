@@ -550,7 +550,10 @@ function interpretText(text) {
   // P34 (read/filter.js): qualifiers read after every older eat, so they only take words nothing above read.
   // A list of alternatives ("a land card or a card with {X} in its mana cost") would need each qualifier tied to its own
   // noun: such words stay unread here.
-  if (!/\b(?:or|and\/or)\b|, an? /.test(key.replace(/\b(?:one|two|three|four|five|\d+) or (?:more|less|greater|fewer)\b/g, ''))) {
+  // (T326: a list of bare card types, "creature or planeswalker with mana value 3 or less" (Tempted by the Oriq), is one noun:
+  // the qualifier is every type's)
+  const TL = /\b(creature|artifact|enchantment|planeswalker|land|battle)s?(?:,? (?:or|and\/or)|,) (?=(?:creature|artifact|enchantment|planeswalker|land|battle)s?\b)/g;
+  if (!/\b(?:or|and\/or)\b|, an? /.test(key.replace(/\b(?:one|two|three|four|five|\d+) or (?:more|less|greater|fewer)\b/g, '').replace(TL, '$1 '))) {
   eat(/\bmonocolou?red\b/g, (g, o) => (o.def.colors || []).length === 1);                                   // 105.2b: exactly one colour
   eat(/\bnon-?snow\b/g, (g, o) => !(o.def.supertypes && o.def.supertypes.has('snow')));
   eat(/\bsnow\b/g, (g, o) => !!(o.def.supertypes && o.def.supertypes.has('snow')));                            // 205.4a supertype
