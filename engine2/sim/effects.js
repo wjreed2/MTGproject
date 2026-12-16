@@ -11567,6 +11567,16 @@ function gyReturn(g, e, ctx) {
       for (const o of g.pilot.chooseCards(g, cands.slice(), cands.length, where)) { const k = rd.differentMv ? o.def.mv : o.def.name; if (!seen.has(k)) { seen.add(k); out.push(o); } }
       return out.slice(0, n);
     }
+    // T326 (All Suns' Dawn, Rogues' Gallery): "for each color, … up to one target card of that color": up to five cards, each
+    // matched to a different color it has (a gold card counts as any one of its colors); the controller ranks them
+    if (rd.perColor) {
+      const colored = cands.filter(o => (o.def.colors || []).length);
+      const ranked = (g.pilot.chooseUpTo || g.pilot.chooseCards).call(g.pilot, g, colored.slice(), colored.length, where).filter(o => colored.includes(o));
+      const out = [];
+      const fits = set => { const used = new Set(); const go = i => { if (i === set.length) return true; for (const c of set[i].def.colors) if (!used.has(c)) { used.add(c); if (go(i + 1)) return true; used.delete(c); } return false; }; return go(0); };
+      for (const o of ranked) if (out.length < 5 && fits(out.concat(o))) out.push(o);
+      return out;
+    }
     if (rd.all) return cands.slice();
     // T103 (Afterlife from the Loam): up to rd.perSeat targets in EACH player's graveyard, of rd.perSeatType (the target's words,
     // "creature card in that player's graveyard", are these two fields: ff drops the text); each graveyard its own choice

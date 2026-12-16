@@ -8916,5 +8916,17 @@ row('cast it: I am the monarch', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("All Suns' Dawn / Rogues' Gallery: for each color, return up to one target [creature] card of that color from your graveyard to your hand");
+for (const [spell, pool, want, stay] of [["All Suns' Dawn", ['G', 'C', 'C', 'C', 'C'], 3, ['Sol Ring']], ["Rogues' Gallery", ['B', 'C', 'C', 'C', 'C'], 2, ['Opt', 'Shock', 'Sol Ring']]]) row(`${spell}: graveyard Gray Ogre, Hill Giant, Shock (red), Craw Wurm (green), Opt (blue), Sol Ring: ${want} back, one red at most`, () => {
+  const H = mk({ me: [spell, 'Gray Ogre', 'Hill Giant', 'Shock', 'Craw Wurm', 'Opt', 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ns = ['Gray Ogre', 'Hill Giant', 'Shock', 'Craw Wurm', 'Opt', 'Sol Ring'];
+  for (const n of ns) g.move(H.find('me:' + n), 'graveyard'); H.settle();
+  H.cast('me:' + spell, { pool }); H.settle();
+  const back = ns.filter(n => H.find('me:' + n).zone === 'hand');
+  const red = back.filter(n => /Gray Ogre|Hill Giant|Shock/.test(n)).length;
+  check(`${want} back, one red`, back.length === want && red === 1 && stay.every(n => !back.includes(n)), [back, H.log(/Dawn|Gallery|return|target/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
