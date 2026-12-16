@@ -6743,5 +6743,43 @@ row("AI: op holds 3 cards, op2 none: the size follows the chosen player's hand o
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Edea, Possessed Sorceress: ward {2}; beginning of combat on your turn: gain control of target creature an opponent controls until end of turn, untap it, haste; whenever a creature you control but don't own dies, return it under its owner's control and you draw");
+row("op's Lightning Bolt on Edea with only {R}: ward counters it; Edea lives", () => {
+  const H = mk({ me: ['Edea, Possessed Sorceress'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const ed = H.put('me:Edea, Possessed Sorceress'); H.settle();
+  const lb = H.find('op:Lightning Bolt');
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: ed }); H.settle();
+  check('Edea on the battlefield, undamaged; Lightning Bolt in op\'s graveyard', ed.zone === 'battlefield' && !ed.damage && lb.zone === 'graveyard', [ed.zone, ed.damage, lb.zone, H.log(/ward|Bolt|counter/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("my combat: Edea takes op's tapped Hill Giant (untapped, haste), it attacks; Doom Blade on it: back to op, I draw a card", () => {
+  const H = mk({ me: ['Edea, Possessed Sorceress', 'Doom Blade'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('me:Edea, Possessed Sorceress'); const hg = H.put('op:Hill Giant'); hg.tapped = true; H.put('me:Doom Blade', 'hand'); H.settle();
+  let seen = null, back = null, drew = null;
+  H.turn('me', { main2: () => {
+    const mine = g.bf.find(o => o.def.name === 'Hill Giant');
+    seen = { mine: !!mine, haste: !!mine && g.hasKw(mine, 'haste') };
+    const h0 = g.you.hand.length;
+    H.cast('me:Doom Blade', { pool: ['B', 'C'], aim: mine }); H.settle();
+    back = op.bf.some(o => o.def.name === 'Hill Giant' && o.zone === 'battlefield'); drew = g.you.hand.length - h0;
+  } });
+  check('during my turn I controlled Hill Giant with haste', seen && seen.mine && seen.haste, [seen, H.log(/Edea|Hill Giant|control/i, 6)]);
+  check('after it died: back on op\'s battlefield; I drew one card (Doom Blade left my hand: net 0)', back === true && drew === 0, [back, drew, H.log(/Hill Giant|draw|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Hundred-Handed One: as long as it is monstrous, it has reach and can block an additional ninety-nine creatures each combat');
+row('not monstrous: blocks one, no reach; after Monstrosity 3: 6/8, blocks 100, reach', () => {
+  const H = mk({ me: ['Hundred-Handed One'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hh = H.put('me:Hundred-Handed One'); H.settle();
+  const before = { cap: H.t.blockCap(g, hh), reach: g.hasKw(hh, 'reach') };
+  H.activate('me:Hundred-Handed One', 0, { pool: ['W', 'W', 'W', 'C', 'C', 'C'] }); H.settle();
+  const c = g.chars(hh), after = { cap: H.t.blockCap(g, hh), reach: g.hasKw(hh, 'reach'), pt: c.power + '/' + c.toughness };
+  check('before: 1, no reach', before.cap === 1 && !before.reach, before);
+  check('after: 100, reach, 6/8', after.cap === 100 && after.reach && after.pt === '6/8', after);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
