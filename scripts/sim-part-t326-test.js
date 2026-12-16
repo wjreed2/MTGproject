@@ -6534,5 +6534,28 @@ row('person: incubate 2 twice: two Incubator tokens with two +1/+1 counters each
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Plunge into Darkness (first mode): sacrifice any number of creatures; you gain 3 life for each creature sacrificed this way');
+row('person sacrifices Gray Ogre and Memnite, keeps Hill Giant: +6 life', () => {
+  const H = mk({ me: ['Plunge into Darkness', 'Gray Ogre', 'Memnite', 'Hill Giant'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); const go = H.put('me:Gray Ogre'), mm = H.put('me:Memnite'), hg = H.put('me:Hill Giant'); H.settle();
+  const l0 = g.you.life;
+  H.ans.modes = [0]; H.ans.sacrifice = ['Gray Ogre', 'Memnite'];
+  H.cast('me:Plunge into Darkness', { pool: ['B', 'C'] }); H.settle();
+  check('two sacrificed, Hill Giant stays, +6', go.zone === 'graveyard' && mm.zone === 'graveyard' && hg.zone === 'battlefield' && g.you.life === l0 + 6, [go.zone, mm.zone, hg.zone, g.you.life - l0, H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Plunge into Darkness (second mode, person): pay 3 life, look at the top 3, Gray Ogre to hand, the other two exiled, the fourth card stays', () => {
+  const H = mk({ me: ['Plunge into Darkness', 'Hill Giant', 'Gray Ogre', 'Memnite', 'Craw Wurm'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const top = ['Hill Giant', 'Gray Ogre', 'Memnite', 'Craw Wurm'].map(n => H.put('me:' + n, 'library'));
+  for (const c of top.slice().reverse()) { g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(c); }
+  H.settle(); const l0 = g.you.life;
+  H.ans.modes = [1]; H.ans.life = 3; H.ans.cards = ['Gray Ogre'];
+  H.cast('me:Plunge into Darkness', { pool: ['B', 'C'] }); H.settle();
+  check('-3 life; Hill Giant and Memnite exiled, Gray Ogre in hand, Craw Wurm on top', l0 - g.you.life === 3 && top[0].zone === 'exile' && top[1].zone === 'hand' && top[2].zone === 'exile' && top[3].zone === 'library' && g.you.library[0] === top[3], [l0 - g.you.life, top.map(o => o.zone)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

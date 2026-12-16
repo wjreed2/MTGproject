@@ -10639,7 +10639,6 @@ const K2_WRONG = {
   "Sigarda, Heron's Grace": '"You and Humans you control have hexproof": hexproof for the player is not modelled (opponents can still target you)',
   'Blinding Beam': 'mode 2: "creatures don\'t untap during target player\'s next untap step" freezes that player\'s non-creature permanents too',
   "Abuna's Chant": 'mode 2: "prevent the next 5 damage that would be dealt to target creature this turn" has no target and does nothing',
-  'Plunge into Darkness': 'mode 2: "look at that many cards … put one into your hand and exile the rest" does not exile the rest',
   'Twisted Reflection': 'mode 2: switching a creature\'s power and toughness is not modelled',
   'Beck // Call': 'Beck: "whenever a creature enters this turn, you may draw a card" does nothing',
   'Give // Take': 'Take: "remove all +1/+1 counters from target creature you control. Draw that many cards" removes one and draws none',

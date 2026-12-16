@@ -258,6 +258,10 @@ function classify(e, rd, w, at, def, a) {
   // the cards a look / reveal / search just before found ("exile one of them", "then exile it face down", "exile those cards")
   if (/^(?:then )?exile (?:one of them|it|those cards|them)(?: face down)?(?:, then that player shuffles)?$/.test(w) && (from === 'library' || /\b(?:look at|reveal|search)\b/.test(at)) && !/\bexile one of them\b/.test(w))
     return set('found', { shuffle: /then that player shuffles/.test(w) });
+  // T326: "… look at that many cards from the top of your library. Put one of those cards into your hand and exile the rest."
+  // (Plunge into Darkness): the looked-at cards not put into the hand (effects.js 'looked_rest': ctx.revealedWay still in the
+  // library); read before as one card off the top
+  if (/^(?:and |then )?exile the rest$/.test(w) && /\blook at (?:the top \w+|that many) cards? (?:from the top )?of your library\. put (?:one|two) of (?:those|them|the) cards? into your hand and exile the rest\b/.test(at)) return set('looked_rest', { whose: 'you' });
   // (T326: "exile two of them face down", Black Cat, Cunning Thief: pick 2)
   if (/^exile (?:one|two|three) of them(?: face down)?$/.test(w) && /\blook at the top (\w+) cards? of (?:your|target opponent's|target player's|that player's|each opponent's) library\b/.test(at)) {
     const m = /\blook at the top (\w+) cards? of (your|target opponent's|target player's|that player's|each opponent's) library\b/.exec(at);

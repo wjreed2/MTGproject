@@ -2974,6 +2974,12 @@ const OPS = {
     const rd = RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'replace' || rd.form === 'hideaway' || rd.form === 'stack_instead') return false;   // read and done elsewhere
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'exile: ' + rd.unread); }
+    if (rd.form === 'looked_rest') {   // T326 (Plunge into Darkness): the cards looked at that are still on the library
+      if (ctx.announcing) return false;
+      const rest = (ctx.revealedWay || []).filter(o => o && o.zone === 'library' && g.you.library.includes(o));
+      for (const o of rest) { g.note(`    exile ${o.def.name}`); g.move(o, 'exile'); }
+      ctx.last = rest.filter(o => o.zone === 'exile'); return rest.length > 0;
+    }
     // T326 (read/exile.js 'colour_keep', Selective Obliteration): starting with this player, each player chooses a colour (the
     // choices are made in turn order, 101.4); then every permanent that has a colour other than the one its controller chose goes
     if (rd.form === 'colour_keep') {

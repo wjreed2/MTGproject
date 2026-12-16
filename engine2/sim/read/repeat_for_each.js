@@ -367,6 +367,10 @@ function readWords(s, e, a, kind, def) {
   if (sub.length === 1 && sub0.op === 'damage' && /^each [a-z ]+? you control deals \d+ damage to that creature$/.test(s)) {
     // (the damage's own reading may come after this one: effects.js runs it, and a damage it cannot read records its gap there)
     if (e.n && e.n.kind === 'count' && e.n.of && e.n.of.controller === 'you' && sub0.n && sub0.n.kind === 'fixed' && (!sub0.rd || (!sub0.rd.unread && sub0.rd.from === 'each_src'))) return { form: 'once' }; }
+  // T326: "Sacrifice any number of creatures. You gain 3 life for each creature sacrificed this way." (Plunge into Darkness):
+  // the creatures the sacrifice before it sacrificed (ctx.sacrificedAll), the gain once each
+  { const walk = l => listOf(l, []).some(x => x && (x.op === 'sacrifice_forced' || walk(x.sub) || (x.modes && listOf(x.modes.options, []).some(o => walk(o)))));
+    if (/^you gain (?:\w+) life for each creature sacrificed this way$/.test(s) && sub.length === 1 && sub0.op === 'gain_life' && !sub0.condition && a && walk(a.effects)) return { form: 'count', among: 'sacrificedAll', kinds: ['creature'] }; }
   // T309: "Each opponent sacrifices a creature of their choice for each card discarded this way" (Malfegor): the cards the
   // discard before it discarded (ctx.discarded), each time every opponent sacrifices one of their own (the sub's own reading)
   if (/^each opponent sacrifices an? [a-z]+ of their choice for each card discarded this way$/.test(s) && sub.length === 1 && sub0.op === 'sacrifice_forced' && !sub0.condition
