@@ -227,10 +227,13 @@ function read(e, a, def, where, ptext, prev, effs) {
       rd.ownTarget = { types: [cm[4]], non: cm[3].trim() ? cm[3].trim().split(' ').map(x => x.replace(/^non-?/, '')) : [] };
       return rd;
     }
-    const cn = /^([a-z]+?)s you control become copies of it( until end of turn| until the next end step)?$/.exec(t);
+    // (T326: "You may have Shapeshifters you control become copies of that creature until end of turn" (Absorb Identity: the
+    // creature the step before returned to its owner's hand, as it last existed))
+    const cn = /^(?:(you may have) )?([a-z]+?)s you control become copies of (?:it|that creature)( until end of turn| until the next end step)?$/.exec(t);
     if (cn && prev && prev.target && prev.target.n_targets) {
-      const w = cn[1], card = ['creature', 'artifact', 'enchantment', 'land', 'permanent'].includes(w);
-      rd.form = 'each_become'; rd.scope = card ? { you: true, types: [w] } : { you: true, subs: [w] }; rd.until = !cn[2] ? null : cn[2] === ' until end of turn' ? 'eot' : 'next_end';
+      const w = cn[2], card = ['creature', 'artifact', 'enchantment', 'land', 'permanent'].includes(w);
+      rd.form = 'each_become'; rd.scope = card ? { you: true, types: [w] } : { you: true, subs: [w] }; rd.until = !cn[3] ? null : cn[3] === ' until end of turn' ? 'eot' : 'next_end';
+      if (cn[1]) rd.may = true;
       rd.ofPrev = true; return rd;
     }
     // "Choose target creature you control." before such an effect: the pick only

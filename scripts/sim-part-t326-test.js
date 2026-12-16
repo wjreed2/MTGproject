@@ -7252,5 +7252,19 @@ row('my own creature card going to my graveyard: nothing', () => {
   check('not a copy', !/becomes a copy/.test(H.log(/copy/i, 3).join(' ')), H.log(/copy/i, 3));
 });
 
+console.log("Absorb Identity: return target creature to its owner's hand; you may have Shapeshifters you control become copies of that creature until end of turn");
+row("bounce op's Serra Angel: my Changeling Outcast is a Serra Angel this turn (as the Angel last existed), my Gray Ogre is not", () => {
+  const H = mk({ me: ['Absorb Identity', 'Changeling Outcast', 'Gray Ogre'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), co = H.put('me:Changeling Outcast', 'battlefield'), go = H.put('me:Gray Ogre', 'battlefield'), sa = H.put('op:Serra Angel', 'battlefield'); H.settle();
+  H.cast('me:Absorb Identity', { pool: ['U', 'C'], aim: 'op:Serra Angel' }); H.settle();
+  const c = g.chars(co);
+  check("the Angel is in op's hand", sa.zone === 'hand', [sa.zone]);
+  check('Changeling Outcast is a Serra Angel 4/4 flying', co.def.name === 'Serra Angel' && c.power === 4 && c.keywords.has('flying'), [co.def.name, c.power, H.log(/cop|Absorb/i, 6)]);
+  check('Gray Ogre (not a Shapeshifter) is unchanged', go.def.name === 'Gray Ogre', [go.def.name]);
+  H.turn('op', {});
+  check('Outcast is itself again after the turn', co.def.name === 'Changeling Outcast', [co.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
