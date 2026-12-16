@@ -244,6 +244,10 @@ function classify(e, rd, w0, a, def) {
   { const m = /^(if the player does,? )?(that player|that (?:permanent|creature)'s controller|they) may copy this spell$/.exec(w);
     const did = !!(m && (m[1] || /^if the player does,? they may copy this spell\b/.test(w0) || /^if the player does$/i.test(String((e.condition && e.condition.text) || '').trim())));
     if (m && (m[2] !== 'they' || did)) return set('copy', { src: 'self', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: m[2] === 'that player' ? 'that_player' : 'that_ctl', may: true, did }); }
+  // T326: "exile up to one target black card from your graveyard and copy it. You may cast the copy." (Kaervek, the Punisher):
+  // the exile clause (read/exile.js) holds "and copy it"; this one is the cast of that copy, paying its costs (paid)
+  if (/^(?:you may )?cast the copy$/.test(w) && a) { const es = (a.effects || []).filter(x => x && typeof x === 'object'), i = es.indexOf(e);
+    if (i > 0 && es[i - 1].op === 'exile' && /\band copy it\.?$/.test(lc(es[i - 1].text || ''))) return set('cast_copy', { of: 'last', paid: true }); }
   // T151: "exile [up to one] target instant or sorcery card from a graveyard and copy it. You may cast the copy …" (Psionic
   // Ritual, Renegade Bull): the clause holds the exile (read/exile.js) before "copy it": the copy is of the card it exiled
   if (/^exile (?:up to one )?target [^.]*? card[^.]* from (?:a|your) graveyard and copy it$/.test(w) && a && (a.effects || []).some(x => x && x.op === 'exile' && x !== e)) w = 'copy it';

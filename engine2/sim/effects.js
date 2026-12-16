@@ -6959,6 +6959,7 @@ const OPS = {
       const card = ex.length > 1 ? (g.pilot.chooseCards(g, ex, 1, 'copy') || [])[0] || ex[0] : ex[0];
       if (!card) { g.note('    no exiled card: nothing to copy'); return false; }
       done.add(card);
+      if (rd.paid) return castPaidNow(g, card, { copyAfter: true }, ctx);   // T326 (Kaervek): "you may cast the copy", paying its costs
       return g.castCopyOf(card, ctx.src.def.name);
     }
     if (rd.form === 'unread') { if (!ctx.announcing) g.skip(cardName(ctx), 'copy: ' + String(rd.unread).slice(0, 90)); return false; }

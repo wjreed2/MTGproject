@@ -6886,5 +6886,17 @@ for (const wiz of [true, false]) row(`with ${wiz ? 'Talrand (a Wizard): copied, 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Kaervek, the Punisher: whenever you commit a crime, exile up to one target black card from your graveyard and copy it. You may cast the copy. If you do, you lose 2 life");
+for (const paid of [true, false]) row(`Bolt at the opponent, Night's Whisper in the yard, ${paid ? '{1}{B} left: the copy is cast for its cost, 2 + 2 life lost, two cards' : 'no mana left: no copy, no life lost'}`, () => {
+  const H = mk({ me: ['Kaervek, the Punisher', "Night's Whisper", 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Kaervek, the Punisher'); const nw = H.put("me:Night's Whisper", 'graveyard'); H.put('me:Lightning Bolt', 'hand'); H.settle();
+  const l0 = g.you.life, h0 = g.you.hand.length;
+  H.cast('me:Lightning Bolt', { pool: paid ? ['R', 'B', 'C'] : ['R'], aim: 'op' }); H.settle();
+  check('Night\'s Whisper exiled, not cast itself', nw.zone === 'exile', nw.zone);
+  check(paid ? 'lost 4 life' : 'no life lost', l0 - g.you.life === (paid ? 4 : 0), [l0 - g.you.life, H.log(/Kaervek|copy|Whisper/i, 8)]);
+  check(paid ? 'drew two' : 'drew none', g.you.hand.length - (h0 - 1) === (paid ? 2 : 0), g.you.hand.length);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
