@@ -8115,5 +8115,18 @@ for (const [pre, pt] of [[0, '2/2'], [1, '4/4'], [2, '6/6']]) row(`cast as spell
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Rofellos's Gift: \"Reveal any number of green cards in your hand. Return an enchantment card from your graveyard to your hand for each card revealed this way.\"");
+for (const [ai, rev] of [[true, 2], [false, 1]]) row(`${ai ? 'AI reveals both green cards' : 'person reveals one'}: ${rev} enchantment${rev > 1 ? 's' : ''} back`, () => {
+  const H = mk({ me: ["Rofellos's Gift", 'Llanowar Elves', 'Grizzly Bears', 'Hill Giant', 'Rancor', 'Pacifism'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put("me:Rofellos's Gift", 'hand'); H.put('me:Llanowar Elves', 'hand'); H.put('me:Grizzly Bears', 'hand'); H.put('me:Hill Giant', 'hand'); H.put('me:Rancor', 'graveyard'); H.put('me:Pacifism', 'graveyard'); H.settle();
+  if (!ai) { H.ans.search = ['Llanowar Elves']; H.ans.cards = ['Pacifism']; }
+  H.cast("me:Rofellos's Gift", { pool: 'G' }); H.settle();
+  const back = ['Rancor', 'Pacifism'].filter(n => H.z('me', 'hand').includes(n));
+  check(`${rev} returned`, back.length === rev && (ai || back[0] === 'Pacifism'), [back, H.log(/return/, 4)]);
+  if (!ai) check('only green cards offered to reveal (not Hill Giant)', H.asked.some(q => /Llanowar Elves, Grizzly Bears\]/.test(q) && !/Hill Giant/.test(q)), H.asked.slice(-3));
+  check('the revealed cards stay in hand', ['Llanowar Elves', 'Grizzly Bears', 'Hill Giant'].every(n => H.z('me', 'hand').includes(n)), H.z('me', 'hand'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
