@@ -143,6 +143,9 @@ function readWords0(s0, at, def) {
       if (to === 'least_life' && !m[3]) return null;   // (a tie must say what happens)
       return Object.assign({ form: 'give', to, of: 'self', dur: 'perm', tie: m[3] ? 'choose' : 'none' }, m[2] ? { count: m[2] === 'creatures' ? { type: 'creature' } : { sub: m[2].replace(/s$/, '') } } : {});
     }
+    // T326 (Contested Game Ball): "Whenever you're dealt combat damage, the attacking player gains control of this artifact [and
+    // untaps it]": the player whose combat it is (the untap is its own effect)
+    if (new RegExp('^the attacking player gains control of ' + SELF + '(?: and untaps it)?\\.?$').test(s)) return { form: 'give', to: 'attacking', of: 'self', dur: 'perm' };
     if ((m = new RegExp("^that (creature|source)'s controller gains control of " + SELF + '$').exec(s))) return { form: 'give', to: m[1] === 'source' ? 'evt_src_ctl' : 'evt_obj_ctl', of: 'self', dur: 'perm' };
   }
   // T320: "target opponent chosen at random gains control of this enchantment" (Witch Hunt): one living opponent picked by the
