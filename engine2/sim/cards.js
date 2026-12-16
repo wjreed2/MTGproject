@@ -1909,6 +1909,10 @@ function tokenAbilities(text) {
   const cost = s => { const mana = (/((?:\{[^}T]+\})+)/.exec(s) || [])[1] || null; const c = { mana, tap: /\{T\}/.test(s), sacrifice: /sacrifice this/i.test(s) ? { or_self: true } : null }; if (/discard a card/i.test(s)) c.discard = 1; return c; };
   // T87: a cost part list ("{1}, {T}, Discard a card, Sacrifice this token"): Blood's full text (111.10g) reads like the predefined one
   const CP = '((?:\\{[^}]+\\}|sacrifice this (?:token|artifact)|discard a card)(?:, (?:\\{[^}]+\\}|sacrifice this (?:token|artifact)|discard a card))*)';
+  // T326 (Kibo, Uktabi Prince's Banana): "{T}, Sacrifice this token: Add {R} or {G}. You gain 2 life.": a mana ability of one of two
+  // colours whose resolution also gains life (the data's own shape for the same words on a land: add_mana "{R} or {G}", gain_life)
+  take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): add (\{[WUBRG]\} or \{[WUBRG]\})\. you gain (\d+) life\.?/i, m => ({ kind: 'mana', cost: cost(m[1]),
+    effects: [{ op: 'add_mana', mana: m[2].toUpperCase(), target: you }, { op: 'gain_life', n: { kind: 'fixed', value: +m[3] }, target: you }] }));
   // mana: "{T}: Add {C}." / "Sacrifice this token: Add {C}." / "{T}, Sacrifice this token: Add three mana of any one color."
   take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact|creature))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact|creature)))*): add ((?:\{[^}]+\})+|(?:one|two|three) mana of any (?:one )?color)\.?( this mana can'?t be spent to cast a nonartifact spell\.?| spend this mana only to [^.]+\.?)?/i, m => {
     const any = /any/.test(m[2]), n = any ? NUM[m[2].split(' ')[0].toLowerCase()] : 1;

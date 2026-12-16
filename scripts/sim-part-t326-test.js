@@ -8128,5 +8128,19 @@ for (const [ai, rev] of [[true, 2], [false, 1]]) row(`${ai ? 'AI reveals both gr
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Kibo, Uktabi Prince: "{T}: Each player creates a colorless artifact token named Banana with "{T}, Sacrifice this token: Add {R} or {G}. You gain 2 life.""');
+row('each player gets a Banana; mine pays {G} for Llanowar Elves and I gain 2', () => {
+  const H = mk({ me: ['Kibo, Uktabi Prince', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const kb = H.put('me:Kibo, Uktabi Prince'); kb.summoningSick = false; H.settle(); H.t.active = g;
+  H.activate('me:Kibo, Uktabi Prince', 0, { pool: [] }); H.settle();
+  check('a Banana for each player', ['me', 'op', 'op2'].every(s => H.bf(s).includes('Banana')), [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  const l0 = g.you.life; H.put('me:Llanowar Elves', 'hand');
+  check('the Banana is a mana source', g.available() === 1, g.available());
+  H.cast('me:Llanowar Elves', { noMana: true }); H.settle();
+  check('Llanowar Elves cast with its mana', H.bf('me').includes('Llanowar Elves'), H.bf('me'));
+  check('the Banana sacrificed, 2 life gained', !H.bf('me').includes('Banana') && g.you.life - l0 === 2, [H.bf('me'), g.you.life - l0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
