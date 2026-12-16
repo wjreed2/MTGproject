@@ -8868,5 +8868,28 @@ row('Amber attacks op, Gray Ogre attacks op2, one card in hand (Shock): discards
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Deathless Pilot: this creature saddles Mounts and crews Vehicles as though its power were 2 greater');
+row('power 2 crews as 4: alone it crews Skysovereign (crew 3); Gray Ogre (2) alone cannot', () => {
+  const H = mk({ me: ['Deathless Pilot', 'Skysovereign, Consul Flagship', 'Gray Ogre'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const dp = H.put('me:Deathless Pilot'), sv = H.put('me:Skysovereign, Consul Flagship'), go = H.put('me:Gray Ogre'); H.settle();
+  check('crew power 4 vs Gray Ogre 2', g.crewPower(dp) === 4 && g.crewPower(go) === 2, [g.crewPower(dp), g.crewPower(go)]);
+  const okOgre = g.crew(sv, [go]);
+  check('Gray Ogre alone: not crewed', !okOgre && !g.isCreature(sv), [okOgre]);
+  const ok = g.crew(sv, [dp]); H.settle();
+  check('the Pilot alone: crewed, an artifact creature', !!ok && g.isCreature(sv), [ok, g.isCreature(sv)]);
+});
+
+console.log('Cloudspire Captain: Mounts and Vehicles you control get +1/+1. This creature saddles Mounts and crews Vehicles as though its power were 2 greater');
+row('its own power stays printed; it crews with 2 more; Skysovereign gets +1/+1', () => {
+  const H = mk({ me: ['Cloudspire Captain', 'Skysovereign, Consul Flagship'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const cc = H.put('me:Cloudspire Captain'), sv = H.put('me:Skysovereign, Consul Flagship'); H.settle();
+  const p0 = cc.def.basePower;
+  check('power printed, crew power +2', g.chars(cc).power === p0 && g.crewPower(cc) === p0 + 2, [g.chars(cc).power, p0, g.crewPower(cc)]);
+  check('Skysovereign 7/6', g.chars(sv).power === 7 && g.chars(sv).toughness === 6, [g.chars(sv).power, g.chars(sv).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
