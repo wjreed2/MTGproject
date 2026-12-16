@@ -4903,6 +4903,7 @@ const OPS = {
     if (e.kwAct && e.kwAct.unread) return ctx.announcing ? false : skip(g, ctx, e.kwAct.name + ' not read: ' + e.kwAct.unread);   // K3: support X (read/keyword.js actions)
     const kind = rd.kind || '+1/+1';
     const by = { by: g };
+    if (rd.form === 'time_each') return ctx.announcing ? false : timeEach(g, ctx, rd.n, 1);   // T326: Dust of Moments
     // Counter replacements and "enters with an additional counter" change other counter events (Game#putCounters).
     if (rd.form === 'modify' || rd.form === 'enters_extra' || rd.form === 'by') return false;   // (T326 'by': infect / wither, the keyword's)
     // "This turn, / Until your next turn, each creature you control enters with an additional +1/+1 counter on it" (Combine
@@ -5319,6 +5320,7 @@ const OPS = {
       return ctx.removedCounters > 0;
     }
     // T322 (read/remove_counter.js 'suspended_own', Amy Pond): one of its controller's suspended cards, chosen as it resolves
+    if (rd.from === 'time_each') return ctx.announcing ? false : timeEach(g, ctx, rd.n, -1);   // T326: Dust of Moments
     if (rd.from === 'suspended_own') {
       if (ctx.announcing) return false;
       const n = rd.n === 'that' ? F.quantity(g, e.n, ctx, null) : rd.n === 'x' ? F.quantity(g, { kind: 'x' }, ctx, null) : rd.n;
@@ -11538,6 +11540,27 @@ function leftOpp(g) {
   const gs = T.games, i = gs.indexOf(g);
   for (let k = 1; k < gs.length; k++) { const h = gs[(i + k) % gs.length]; if (!h.eliminated && h !== g) return h; }
   return null;
+}
+/** T326 (Dust of Moments): n time counters on (sign 1) or off (-1) each permanent with a time counter and each suspended card,
+ *  every player's. A suspended card whose last time counter is removed is cast by its owner (702.62a). */
+function timeEach(g, ctx, n, sign) {
+  const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+  let did = false;
+  for (const h of gs) {
+    for (const o of h.bf.filter(x => (x.home || h) === h && ((x.counters || {}).time || 0) > 0)) {
+      const m = sign > 0 ? n : Math.min(n, o.counters.time);
+      if (m > 0) { h.addCounter(o, 'time', sign * m, { by: g }); did = true; g.note(`    ${sign > 0 ? 'puts' : 'removes'} ${m} time counter${m === 1 ? '' : 's'} ${sign > 0 ? 'on' : 'from'} ${o.def.name}`); }
+    }
+    for (const o of h.you.exile.filter(x => h.suspendedNow(x))) {
+      const m = sign > 0 ? n : Math.min(n, o.counters.time);
+      if (m <= 0) continue;
+      o.counters = Object.assign({}, o.counters); o.counters.time += sign * m; did = true;
+      g.note(`    ${sign > 0 ? 'puts' : 'removes'} ${m} time counter${m === 1 ? '' : 's'} ${sign > 0 ? 'on' : 'from'} ${h === g ? '' : h.name + "'s "}suspended ${o.def.name} (${o.counters.time} left)`);
+      if (o.counters.time === 0) h.queueDelayed(o, `${o.def.name} (suspend): the last time counter is removed`, { run: () => h.suspendCast(o) });
+      h.dirty();
+    }
+  }
+  return did;
 }
 function castFreeNow(g, cands, max, opts) {
   let n = 0;

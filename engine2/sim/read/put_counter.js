@@ -200,6 +200,10 @@ function read(e, a, def, where, ptext, prev) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = e.rd = { key, form: 'put', kind: null };
   const t0 = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
+  // T326 (lock hole, Dust of Moments): "Put two time counters on each permanent with a time counter on it and each suspended
+  // card": the suspended cards too (every player's, in exile); the permanents alone were read before
+  { const m = /^put (one|two|three|four|five|a|an|\d+) time counters? on each permanent with a time counter on it and each suspended card$/.exec(t0);
+    if (m) { rd.form = 'time_each'; rd.kind = 'time'; rd.n = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]] || +m[1]; return rd; } }
   // T326: infect / wither's own reminder (Blight Mamba: the data filed "Infect" as a replacement with its two counters): the keyword
   // is the engine's (Game damage: -1/-1 and poison counters, 702.90 / 702.80), not these effects
   if (a && a.kind === 'replacement' && /^(infect|wither)\.?$/.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has(lc(at).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''))) { rd.form = 'by'; rd.by = 'keyword:' + lc(at).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''); return rd; }

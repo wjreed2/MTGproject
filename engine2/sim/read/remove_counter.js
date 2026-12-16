@@ -59,6 +59,8 @@ function readWords(s, e) {
   // T326: "you may remove a counter from this creature" (Slumbering Walker), "… from her" (Leatherhead): one counter of any kind
   // from this permanent, its controller choosing which
   if (/^remove (?:a|an|one) counter from (?:~|him|her|this (?:creature|artifact|enchantment|land|permanent|vehicle|planeswalker))$/.test(s)) return { form: 'any_kind', from: 'self', n: 1, upTo: false };
+  // T326: "Remove two time counters from each permanent and each suspended card" (Dust of Moments): every player's
+  if ((m = new RegExp('^remove ' + NW + ' time counters? from each permanent and each suspended card$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'time_each', kind: 'time', n: num(m[1]) };
   const n0 = energyN(s);
   if (n0) return { form: 'energy', n: n0 };
   // T97: "remove a hit counter from a card that player owns in exile" (Mari, the Killing Quill's granted trigger): one card of that

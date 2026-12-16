@@ -6458,5 +6458,29 @@ for (const ai of [true, false]) row(`hits op: hexproof counter removed, op's Sol
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Dust of Moments: remove two time counters from each permanent and each suspended card, or put two on each permanent with a time counter and each suspended card (every player\'s)');
+row("remove: op's suspended Rift Bolt (2) is cast by op; my suspended Lotus Bloom 3 -> 1; my Hill Giant with 1 time counter -> 0; Gray Ogre untouched", () => {
+  const H = mk({ me: ['Dust of Moments', 'Lotus Bloom', 'Hill Giant', 'Gray Ogre'], op: ['Rift Bolt'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), op = H.G('op');
+  const rb = H.put('op:Rift Bolt', 'exile'); rb.counters = { time: 2 };
+  const lb = H.put('me:Lotus Bloom', 'exile'); lb.counters = { time: 3 };
+  const hg = H.put('me:Hill Giant'); hg.counters = { time: 1 }; const go = H.put('me:Gray Ogre'); H.settle();
+  H.ans.modes = [0];
+  H.cast('me:Dust of Moments', { pool: ['W', 'C', 'C'] }); H.settle();
+  check('Rift Bolt left exile (cast by op)', rb.zone !== 'exile' && H.log(/Rift Bolt/).some(l => /cast/.test(l)), [rb.zone, H.log(/Rift Bolt|Dust/, 5)]);
+  check('Lotus Bloom 1, Hill Giant 0, Gray Ogre none', lb.counters.time === 1 && !((hg.counters || {}).time) && !((go.counters || {}).time), [lb.counters, hg.counters, go.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("put: op's suspended Rift Bolt 1 -> 3, my Lotus Bloom 3 -> 5, Hill Giant with a time counter 1 -> 3, Gray Ogre none", () => {
+  const H = mk({ me: ['Dust of Moments', 'Lotus Bloom', 'Hill Giant', 'Gray Ogre'], op: ['Rift Bolt'], op2: [] }, { ai: false, cards });
+  const rb = H.put('op:Rift Bolt', 'exile'); rb.counters = { time: 1 };
+  const lb = H.put('me:Lotus Bloom', 'exile'); lb.counters = { time: 3 };
+  const hg = H.put('me:Hill Giant'); hg.counters = { time: 1 }; const go = H.put('me:Gray Ogre'); H.settle();
+  H.ans.modes = [1];
+  H.cast('me:Dust of Moments', { pool: ['W', 'C', 'C'] }); H.settle();
+  check('3, 5, 3, none', rb.counters.time === 3 && lb.counters.time === 5 && hg.counters.time === 3 && !((go.counters || {}).time), [rb.counters, lb.counters, hg.counters, go.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
