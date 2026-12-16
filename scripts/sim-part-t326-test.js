@@ -6041,5 +6041,18 @@ row('no ingredient counters (its own enters trigger put one; taken off): none', 
   check('none', gb && !((gb.counters || {})['+1/+1'] > 0), gb && gb.counters);
 });
 
+console.log('Archon of the Wild Rose: other creatures you control enchanted by Auras you control have base 4/4 and flying');
+row("Hill Giant with my Holy Strength: base 4/4 (+1/+2: 5/6), flying; Grizzly Bears with op's Pacifism: unchanged; bare Gray Ogre: unchanged", () => {
+  const H = mk({ me: ['Archon of the Wild Rose', 'Hill Giant', 'Grizzly Bears', 'Gray Ogre', 'Holy Strength'], op: ['Pacifism'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Archon of the Wild Rose', 'battlefield');
+  const hg = H.put('me:Hill Giant', 'battlefield'), gb = H.put('me:Grizzly Bears', 'battlefield'), ogr = H.put('me:Gray Ogre', 'battlefield');
+  const hs = H.put('me:Holy Strength', 'battlefield'), pa = H.put('op:Pacifism', 'battlefield'); hs.attachedTo = hg; pa.attachedTo = gb; g.dirty(); op.dirty();
+  const c = o => [g.chars(o).power, g.chars(o).toughness, g.chars(o).keywords.has('flying')];
+  check('Giant 5/6 flying', JSON.stringify(c(hg)) === '[5,6,true]', c(hg));
+  check('Bears 2/2 no flying', JSON.stringify(c(gb)) === '[2,2,false]', c(gb));
+  check('Ogre 2/2, no flying', JSON.stringify(c(ogr)) === '[2,2,false]', c(ogr));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -136,6 +136,10 @@ function interpretText(text) {
   eat(/\battached to (?:equipped|enchanted) creature\b/g, (g, o, src) => !!src && !!src.attachedTo && o.attachedTo === src.attachedTo);
   // T326: "Creatures you control that are equipped get +1/+0" (Hexgold Hoverwings, Long-Lost Lances): any Equipment attached,
   // anyone's, not only this one (an Equipment's own "equipped creature" is its host, below)
+  // T326: "Other creatures you control that are enchanted by Auras you control" (Archon of the Wild Rose): an Aura of this
+  // source's controller attached to it
+  eat(/\b(?:that (?:are|is) )?enchanted by (?:an? )?auras? you control\b/g, (g, o, src) => { const me = (src && src.home) || g;
+    return ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h === me && h.bf.some(x => x.attachedTo === o && x.def.isAura)); });
   eat(/\bthat are equipped\b/g, (g, o) => ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.isEquipment)));
   eat(/\b(equipped|enchanted|fortified)(?: (creature|permanent|land|artifact|planeswalker))?\b/g, (g, o, src) => {
     // (a bestow card as a creature enchants nothing: its "enchanted creature" is no creature at all)
