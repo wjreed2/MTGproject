@@ -188,6 +188,11 @@ function classify(e, rd, w0, at, a, def) {
     if (rd.pos === 'shuffle' && /^shuffle the rest into your library$/.test(w)) return set('rest', { order: null });
     if (rd.pos !== 'bottom' && rd.pos !== 'top') return unread(w);
     if (/\bfrom your hand\b|\bgraveyard\b|\bexiled?\b/.test(w)) return unread(w);
+    // T326 (Arcane Investigator, filed inside a d20 row): "Put one of them into your hand and the rest on the bottom …" as this
+    // effect's own words with no step of its own for the hand part: those go to the hand first (rd.toHand), then the rest
+    { const ow = lc(e.text).replace(/\.$/, '').trim(), th = /^put (one|two|three) of them into your hand and the rest\b/.exec(ow);
+      // (a step of its own for the hand part beside it, Dig Through Time's draw: that step's, as before)
+      if (th && !(a && listOf(a.effects, []).some(x => x && x !== e && x.op === 'draw' && /\binto your hand\b/.test(lc(x.text))))) return set('rest', { order: rd.order || null, toHand: num(th[1]) }); }
     return set('rest', { order: rd.order || (/\band the other\b|\bthe other on\b/.test(w) ? null : null) });
   }
   // this spell

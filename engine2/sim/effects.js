@@ -3170,6 +3170,9 @@ const OPS = {
       const rest = ctx.revealed.filter(o => o.zone === 'library' && g.you.library.includes(o));
       const L = g.you.library;
       if (rd.pos === 'shuffle') { g.shuffle(L); g.note(`    ${g.name} shuffles the rest into their library`); ctx.revealed = null; return true; }   // (T2: Genesis Hydra: the rest are still in the library)
+      // T326 (read/tuck.js toHand): "put one of them into your hand and the rest …": the chosen ones go to the hand first
+      if (rd.toHand && rest.length) { const n = Math.min(rd.toHand, rest.length); const pk = ((g.pilot.chooseCards(g, rest, n, 'hand') || []).filter(o => rest.includes(o)).slice(0, n));
+        const got = pk.length === n ? pk : rest.slice(0, n); for (const o of got) { g.move(o, 'hand'); rest.splice(rest.indexOf(o), 1); } if (got.length) g.note(`    puts ${got.length} into hand`); }
       // the choices are made while the cards are still in the library (the person's prompt names cards of their own library)
       let list = rest.slice(), keep = [];
       // "put one of them on the bottom" (Expressive Iteration): N of them; the others stay looked at for the next clause

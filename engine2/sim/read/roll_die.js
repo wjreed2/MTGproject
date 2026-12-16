@@ -71,12 +71,35 @@ function read(e, a, def) {
   let rd = (s && readWords(s)) || { unread: s || lc(a && a.text) || '(no words)' };
   if (rd.form === 'roll') {
     const opts = e.modes && e.modes.options;
-    if (opts && opts.length) { const t = opts.map(o => rangeOf((o && o[0] && o[0].text) || '')); rd.table = t.every(Boolean) ? t : null; if (!rd.table) rd = { unread: 'die result table: ' + s }; }
+    if (opts && opts.length) { const t = opts.map(o => rangeOf((o && o[0] && o[0].text) || '')); rd.table = t.every(Boolean) ? t : tableOf(a && a.text, opts.length); if (!rd.table) rd = { unread: 'die result table: ' + s }; }
     else rd.table = null;
   }
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;
+}
+
+// T326 (Contact Other Plane, Arcane Investigator, Herald of Hadar): "Roll a d20." with its result table, which the data filed as a
+// modal with one option per row (most of the rows' words lost): the ability's own lines give the rows, one per option, in order.
+// fromModal makes it the roll it is (op roll_die, e.sides; read below takes the rows from tableOf when the options carry none).
+function tableOf(at, n) {
+  const ls = String(at || '').split('\n').map(x => x.trim());
+  if (!ls.length || !/(?:^|[.:]\s|—\s)roll a d(\d+)\.?$/i.test(ls[0])) return null;
+  const rows = ls.slice(1).map(rangeOf);
+  return rows.length === n && rows.every(Boolean) ? rows : null;
+}
+function fromModal(def) {
+  if (!def) return def;
+  const { listOf } = require('./clauses');
+  for (const k of ['statics', 'triggers', 'activated', 'loyaltyAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec); if (!a || !a.text) continue;
+    for (const e of listOf(a.effects, [])) {
+      if (!e || e.op !== 'modal' || !e.modes || !Array.isArray(e.modes.options) || e.sides) continue;
+      const m = /roll a d(\d+)\.?$/i.exec(String(a.text).split('\n')[0].trim());
+      if (m && tableOf(a.text, e.modes.options.length)) { e.op = 'roll_die'; e.sides = +m[1]; }
+    }
+  }
+  return def;
 }
 
 function parse(def) {
@@ -89,4 +112,4 @@ function parse(def) {
   }
   return def;
 }
-module.exports = { read, parse, readWords, rangeOf };
+module.exports = { read, parse, readWords, rangeOf, fromModal, tableOf };

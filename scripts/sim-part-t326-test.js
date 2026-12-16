@@ -7722,5 +7722,30 @@ row('cast with Elvish Archers to sacrifice: the copy and the spell each mill two
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Contact Other Plane / Arcane Investigator / Herald of Hadar: "Roll a d20." with a result table the data filed as a modal');
+for (const [r, nm, want] of [[0, '1', 2], [0.5, '11', 2], [0.99, '20', 3]]) row(`Contact Other Plane rolls ${nm}: draws ${want}`, () => {
+  const H = mk({ me: ['Contact Other Plane'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.rng = () => r; const sp = H.put('me:Contact Other Plane', 'hand'); const h0 = g.you.hand.length;
+  H.cast('me:Contact Other Plane', { pool: 'U111' }); H.settle();
+  check(`drew ${want} (hand ${want - 1} more after the spell left it)`, sp.zone === 'graveyard' && g.you.hand.length - h0 === want - 1, [g.you.hand.length - h0, H.log(/roll|draw|scry/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const [r, nm, drew] of [[0, '1', 1], [0.7, '15', 1]]) row(`Arcane Investigator Search the Room rolls ${nm}: one card into hand`, () => {
+  const H = mk({ me: ['Arcane Investigator'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Arcane Investigator', 'battlefield'); H.settle(); g.rng = () => r; const h0 = g.you.hand.length, l0 = g.you.library.length;
+  H.activate('me:Arcane Investigator', 0, { pool: 'U11111', keepTurn: true }); H.settle();
+  check('one more card in hand, one fewer in the library', g.you.hand.length - h0 === drew && l0 - g.you.library.length === 1, [g.you.hand.length - h0, l0 - g.you.library.length, H.log(/roll|draw|look|bottom/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const [r, nm, lost, gain, tr] of [[0, '1', 2, 0, 0], [0.5, '11', 2, 2, 0], [0.99, '20', 2, 2, 2]]) row(`Herald of Hadar Circle of Death rolls ${nm}: each opponent loses ${lost}, I gain ${gain}, ${tr} Treasures`, () => {
+  const H = mk({ me: ['Herald of Hadar'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Herald of Hadar', 'battlefield'); H.settle(); g.rng = () => r;
+  const o1 = H.G('op'), o2 = H.G('op2'), a = o1.you.life, b = o2.you.life, me0 = g.you.life;
+  H.activate('me:Herald of Hadar', 0, { pool: 'B11111', keepTurn: true }); H.settle();
+  const t = g.bf.filter(o => o.isToken && /Treasure/.test(o.def.name)).length;
+  check('life and Treasures', a - o1.you.life === lost && b - o2.you.life === lost && g.you.life - me0 === gain && t === tr, [a - o1.you.life, b - o2.you.life, g.you.life - me0, t, H.log(/roll|life|Treasure/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
