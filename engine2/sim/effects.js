@@ -928,7 +928,7 @@ function announce(g, list, ctx) {
         if (e.rdEb) { ctx.announced.add(e); earthbendTarget(g, e, ctx); continue; }   // K4: earthbend's target land, chosen now (701.66a)
         const fbGrant = e.op === 'grant_ability' && (r => r.form === 'flashback' && isTargeted(e) || r.form === 'escape_target' || r.form === 'draw_watch' || (r.form === 'emblem' && !!e.target && e.target.who === 'target_player') || ((r.form === 'trigger' || r.form === 'activated') && r.targeted))(GA.of(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def));   // P24: a granted ability's own target is chosen now     // Snapcaster Mage   // Tamiyo's +1
         // "That creature gains haste" after a clause that returned it (Goryo's Vengeance): no target of its own (it reads ctx.last / ctx.aimed on resolution)
-        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || (e.op === 'transform_flip' && isTargeted(e) && RD_TF.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || e.text || '' }, ctx.src && (ctx.src.frontDef || ctx.src.def)).form === 'ct') || fbGrant || drawAnnounces(e) || (e.op === 'reveal' && e.rd && e.rd.form === 'duel') || (e.op === 'play_from_zone' && (r => r.form === 'gy_choose_cast' || (r.form === 'gy_target' && !r.chooseOnly) || (r.form === 'cast_now' && r.targeted && (r.pool === 'gy' || r.pool === 'opp_gy')))(RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)))) && !isThose(e) && !isBolster(e) && !((isAnaphor(e) || !String(e.text || '').trim()) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {   // (T242: a sub-effect the data gives no text of its own: Marcus's "put a +1/+1 counter on it")
+        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || (e.op === 'gain_life' && e.rd && e.rd.amount === 'aim_stat') || (e.op === 'transform_flip' && isTargeted(e) && RD_TF.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || e.text || '' }, ctx.src && (ctx.src.frontDef || ctx.src.def)).form === 'ct') || fbGrant || drawAnnounces(e) || (e.op === 'reveal' && e.rd && e.rd.form === 'duel') || (e.op === 'play_from_zone' && (r => r.form === 'gy_choose_cast' || (r.form === 'gy_target' && !r.chooseOnly) || (r.form === 'cast_now' && r.targeted && (r.pool === 'gy' || r.pool === 'opp_gy')))(RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)))) && !isThose(e) && !isBolster(e) && !((isAnaphor(e) || !String(e.text || '').trim()) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {   // (T242: a sub-effect the data gives no text of its own: Marcus's "put a +1/+1 counter on it")
           ctx.announced.add(e);
           // A clause with no target of its own is only looked at here; what it can't read is recorded when it resolves.
           const quiet = !isTargeted(e) && !playerTargeted(e, ctx), was = g.quietSkips;
@@ -1295,6 +1295,7 @@ function copySpellAim(d) {
 function copyAimOnStack(g, ca, obj) { return !!(g.table && g.table.stack.some(it => it.obj !== obj && (it.kind !== 'spell' || (it.obj && it.obj.zone === 'stack')) && cpFits(ca.rd, it, g, obj))); }
 function isTargeted(e) {
   if (e && e.op === 'regenerate' && e.rd && e.rd.who) return e.rd.who === 'target';   // read/regenerate.js
+  if (e && e.op === 'gain_life' && e.rd && e.rd.amount === 'aim_stat') return true;   // T326 (read/gain_life.js: "life equal to target creature's power")
   if (e && e.op === 'prevent_damage' && e.rd && e.rd.form === 'shield') return e.rd.to.k === 'target' || e.rd.to.k === 'divided' || !!(e.rd.from && e.rd.from.target) || e.rd.redirect === 'target';   // read/prevent_damage.js
   const t = e && e.target;
   if (!t) return false;
@@ -12413,7 +12414,8 @@ function lifeAmount(g, e, ctx, rd, s) {
   if (rd.amount === 'lost_way') return ctx.lifeLost || 0;
   if (rd.amount === 'all_but') return Math.max(0, lifeOf(g, s) - rd.allBut);   // T326: "lose all but 1 life"
   if (rd.amount === 'lost_entered') return (ctx.src && ctx.src.lostEntered) || 0;   // T326: Soulgorger Orgg's leaves trigger
-  if (rd.amount === 'last_n') return (ctx.last || []).length;   // T215: "you lose that much life" after a return (Asmodeus)
+  if (rd.amount === 'last_n') return (ctx.last || []).length;
+  if (rd.amount === 'aim_stat') { const o = ctx.statObj; return o && o.zone === 'battlefield' ? Math.max(0, (o.home || g).chars(o)[rd.stat] || 0) : 0; }   // T326 (lifeOp)   // T215: "you lose that much life" after a return (Asmodeus)
   if (rd.cap === 'victim') return ctx.dealtCapN || 0;   // T162: Drain Life: the damage dealt, each recipient's part capped (dealOne)
   // "…equal to the number of creatures they controlled that were destroyed this way" (Deadly Tempest): each player's own count
   if (e.n && e.n.kind === 'destroyed_way' && e.n.perPlayer) return F.quantity(g, e.n, Object.assign(Object.create(ctx), { diedFor: lifeGame(g, s) }), 0) || 0;
@@ -12456,6 +12458,22 @@ function lifeOp(g, e, ctx) {
   if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'life not read: ' + rd.unread);
   if (rd.form === 'replace' || rd.form === 'part') return false;           // Game#lifeAfter reads the mod; another effect does the rest
   if (rd.who === 'target_players' && ctx.announcing) { announceTargetPlayers(g, e, ctx, rd); return false; }   // T71
+  // T326 (read/gain_life.js aim_stat): "gain life equal to target creature's power": the creature is chosen as it is cast (the
+  // chooser's: the greatest power), and is "that creature" after it (ctx.last: Dazzling Reflection's shield); no longer a legal
+  // target as it resolves: no life (608.2b)
+  { const ra = rd.amount === 'aim_stat' ? rd : null; if (ra) {
+    if (ctx.announcing) {
+      if (ctx.statAim && ctx.statAim.has(e)) return false;
+      const cands = g.bf.concat(g.foreignBf ? g.foreignBf() : []).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o, ctx));
+      const st = o => (o.home || g).chars(o)[ra.stat] || 0;
+      const pick = cands.length < 2 ? cands[0] : ((g.pilot.chooseCreatures && g.pilot.chooseCreatures(g, cands, 1, 'stat_' + ra.stat, ctx)) || [])[0] || cands.slice().sort((a, b) => st(b) - st(a) || (g.isForeign(b) ? 1 : 0) - (g.isForeign(a) ? 1 : 0))[0];
+      (ctx.statAim = ctx.statAim || new Map()).set(e, pick || null); if (pick) notePick(pick, ctx);
+      return false;
+    }
+    const o = ctx.statAim && ctx.statAim.get(e);
+    if (!o || !legalTarget(g, o, ctx)) { ctx.last = []; ctx.statObj = null; return false; }
+    ctx.statObj = o; ctx.last = [o];
+  } }
   if (ctx.announcing) return false;
   const label = cardName(ctx) || 'life';
   // "you may …" is asked by runList (read/optional.js askedByRun) when the words start so; otherwise here
@@ -14857,8 +14875,11 @@ for (const op of require('./read/branch').DUR_OPS) { const f0 = OPS[op]; OPS[op]
 // player's hand (ctx.handWay; read/amount.js count 'handWay'), whichever bounce path ran
 { const b0 = OPS.bounce; OPS.bounce = function (g, e, ctx) {
   if (ctx.announcing) return b0.call(this, g, e, ctx);
-  const before = new Set(g.you.hand); const r = b0.call(this, g, e, ctx);
+  const before = new Set(g.you.hand); const T = g.table ? g.table.games : [g]; const onBf = T.flatMap(h => h.bf.filter(o => o.zone === 'battlefield'));
+  const r = b0.call(this, g, e, ctx);
   ctx.handWay = (ctx.handWay || []).concat(g.you.hand.filter(o => !before.has(o)));
+  // T326: every permanent it moved from the battlefield to a hand, anyone's (a token too: count 'bouncedWay')
+  ctx.bouncedWay = (ctx.bouncedWay || []).concat(onBf.filter(o => o.zone === 'hand' || (o.isToken && o.zone !== 'battlefield')));
   return r;
 }; }
 { const f0 = OPS.create_token; OPS.create_token = function (g, e, ctx) {

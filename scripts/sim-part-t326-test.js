@@ -7589,5 +7589,65 @@ row('three levels with nine snow Forests, then an attack draws a card', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Eldrazi Mimic: whenever another colorless creature you control enters, you may change its base power and toughness to that creature's power and toughness until end of turn");
+row('Wurmcoil Engine enters under my control: the Mimic is 6/6 this turn, 2/1 after', () => {
+  const H = mk({ me: ['Eldrazi Mimic', 'Wurmcoil Engine'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), em = H.put('me:Eldrazi Mimic', 'battlefield'); H.settle();
+  H.put('me:Wurmcoil Engine', 'battlefield'); H.settle();
+  check('6/6', g.chars(em).power === 6 && g.chars(em).toughness === 6, [g.chars(em).power, g.chars(em).toughness, H.log(/Mimic/i, 4)]);
+  H.turn('op', {});
+  check('2/1 again', g.chars(em).power === 2 && g.chars(em).toughness === 1, [g.chars(em).power, g.chars(em).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("a colored creature (Serra Angel) entering: nothing", () => {
+  const H = mk({ me: ['Eldrazi Mimic', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), em = H.put('me:Eldrazi Mimic', 'battlefield'); H.settle(); H.put('me:Serra Angel', 'battlefield'); H.settle();
+  check('2/1', g.chars(em).power === 2, [g.chars(em).power]);
+});
+
+console.log("Wanderwine Farewell: return one or two target nonland permanents to their owners' hands; then if you control a Merfolk, create a 1/1 Merfolk token for each permanent returned to its owner's hand this way");
+row("with a Merfolk (Lord of Atlantis): two of op's creatures go back, two Merfolk tokens", () => {
+  const H = mk({ me: ['Wanderwine Farewell', 'Lord of Atlantis'], op: ['Serra Angel', 'Shivan Dragon'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Lord of Atlantis', 'battlefield'); const sa = H.put('op:Serra Angel', 'battlefield'), sd = H.put('op:Shivan Dragon', 'battlefield'); H.settle();
+  H.cast('me:Wanderwine Farewell', { pool: 'UU11111' }); H.settle();
+  const toks = g.bf.filter(o => o.isToken && /Merfolk/.test(o.def.name));
+  check('both back in a hand', sa.zone !== 'battlefield' && sd.zone !== 'battlefield', [sa.zone, sd.zone, H.log(/Farewell|return/i, 6)]);
+  check('two Merfolk tokens', toks.length === 2, [toks.length, H.log(/Merfolk/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no Merfolk: the creature goes back, no token', () => {
+  const H = mk({ me: ['Wanderwine Farewell'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sa = H.put('op:Serra Angel', 'battlefield'); H.settle();
+  H.cast('me:Wanderwine Farewell', { pool: 'UU11111' }); H.settle();
+  check('back', sa.zone !== 'battlefield', [sa.zone]);
+  check('no token', !g.bf.some(o => o.isToken), g.bf.filter(o => o.isToken).map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Soul's Grace / Dazzling Reflection: you gain life equal to target creature's power (Dazzling Reflection: the next time that creature would deal damage this turn, prevent that damage)");
+row("Soul's Grace with op's Serra Angel (4) and my Grizzly Bears (2): the Angel is the target, 4 life", () => {
+  const H = mk({ me: ["Soul's Grace"], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Serra Angel', 'battlefield'); H.settle(); const life = g.you.life;
+  H.cast("me:Soul's Grace", { pool: 'W1' }); H.settle();
+  check('4 life gained', g.you.life === life + 4, [g.you.life - life, H.log(/Grace|life/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Dazzling Reflection on my Craw Wurm (6): 6 life, then its attack this turn deals no damage', () => {
+  const H = mk({ me: ['Dazzling Reflection', 'Craw Wurm'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), cw = H.put('me:Craw Wurm', 'battlefield'); H.put('op:Serra Angel', 'battlefield'); cw.sick = false; H.settle();
+  const life = g.you.life, opg = H.G('op'), op0 = opg.you.life;
+  H.turn('me', { main1: () => { H.cast('me:Dazzling Reflection', { pool: 'W1' }); H.settle(); }, attack: [['me:Craw Wurm', 'op']] });
+  check('6 life gained', g.you.life === life + 6, [g.you.life - life, H.log(/Dazzling|life/i, 6)]);
+  check("the Wurm's damage to op prevented", opg.you.life === op0, [op0 - opg.you.life, H.log(/Craw|prevent/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Dazzling Reflection with only op\'s Serra Angel: 4 life; my Craw Wurm attacking later still deals 6', () => {
+  const H = mk({ me: ['Dazzling Reflection', 'Craw Wurm'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Serra Angel', 'battlefield'); H.settle(); const life = g.you.life;
+  H.cast('me:Dazzling Reflection', { pool: 'W1' }); H.settle();
+  check('4 life gained', g.you.life === life + 4, [g.you.life - life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

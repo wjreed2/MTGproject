@@ -187,6 +187,9 @@ function readClause(c0, quotes, e, a, def, whole) {
   c = c.replace(/^(.+?)'s base power and (?:base )?toughness (?:becomes?|are) (\d+|x)\/(\d+|x)\b(?! or \d)/, '$1 has base power and toughness $2/$3');
   // T30: "this creature's base power becomes equal to the number of Towns you control" (PuPu UFO): one side, a counted value
   c = c.replace(/^(.+?)'s base (power|toughness) becomes equal to (the number of [^,.]+?|that creature's (?:power|toughness))(?= until\b|,|$)/, '$1 has base $2 equal to $3');
+  // T326: "you may change this creature's base power and toughness to that creature's power and toughness until end of turn"
+  // (Eldrazi Mimic): the creature the trigger is about, its size as it resolves (608.2h); the "may" is the optional reader's
+  c = c.replace(/^(?:you may )?change (~|this creature)'s base power and toughness to that creature's power and toughness\b/, '$1 has base power and toughness equal to that creature\'s power and toughness');
   // T220: "you may have the base power and toughness of other creatures you control become equal to Tanazir Quandrix's power and
   // toughness until end of turn": the source's size as it resolves (608.2h), each of those creatures' base size (613.4b)
   c = c.replace(/^the base power and toughness of (.+?) becomes? equal to (~|this creature)'s power and toughness\b/, '$1 have base power and toughness equal to this creature\'s power and toughness');
@@ -241,6 +244,7 @@ function readClause(c0, quotes, e, a, def, whole) {
   else if ((m = /\b(?:with|has|have|and) (?:base )?power and (?:base )?toughness each equal to (its mana value|the number of [^,.]+?|x plus \d+)(?= until| in addition|,| and (?:has|have|gains?|loses?|is|it)\b|$)/.exec(rest))) { sp.pt = { p: { q: m[1] }, t: { q: m[1] } }; touched = true; rest = rest.replace(m[0], ' '); }
   // (T326: "… a Treefolk creature with haste and base power and toughness equal to this creature's power and toughness" (Woodcaller
   // Automaton): the source's size as it resolves (608.2h))
+  else if ((m = /^(?:has|have) base power and toughness equal to that creature's power and toughness(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "that creature's power" }, t: { q: "that creature's toughness" } }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /(?:^(?:has|have)|\b(?:with|and)) base power and toughness equal to (?:this creature|~)'s power and toughness(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "this creature's power" }, t: { q: "this creature's toughness" } }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /^(?:has|have) base (power|toughness) equal to (the number of [^,.]+?|that creature's (?:power|toughness))(?= until|,|$)/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: { q: m[2] }, t: null } : { p: null, t: { q: m[2] } }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /\b(?:has|have) base (power|toughness) (\d+)\b/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: +m[2], t: null } : { p: null, t: +m[2] }; touched = true; rest = rest.replace(m[0], ' '); }

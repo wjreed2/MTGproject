@@ -73,12 +73,14 @@ for (const r of table.hosts) {
   if (!L.length || r.aura === 'Utopia Sprawl') {
     lands(g, BASICS.filter(b => !L.includes(b)), 2);
     const hs2 = g.enchantHosts(a).map(o => ref(g, o)).filter(x => !/^(?:me|op):(?:Plains|Island|Swamp|Mountain|Forest)$/.test(x) || r.hosts.includes(x));
+    // (T326: the host as an object too: an Aura that renames it, Honest Work's "named Humble Merchant", leaves it the same creature)
+    const hostObjs = g.enchantHosts(a).filter(o => r.hosts.includes(ref(g, o)));
     const info = g.castable(a, 'hand');
     if (!info) { check(`${r.aura}: castable with mana and a legal object`, false); continue; }
     g.cast(a, info); resolveAll(t);
     const on = a.zone === 'battlefield' ? (a.enchantsCard ? ref(g, a.enchantsCard) : a.attachedTo ? ref(g, a.attachedTo) : a.pacifies ? ref(g, a.pacifies) : a.goads ? ref(g, a.goads) : null) : null;
     const raised = r.gyMine || r.gyTheirs ? t.games.flatMap(h => h.bf).find(o => o !== a && o.raisedBy === a || (a.attachedTo === o)) : null;
-    check(`${r.aura}: cast by the AI, it enchants one of those (${on || (raised && ref(g, raised)) || a.zone})`, (on && hs2.concat(r.hosts).includes(on)) || (raised && r.hosts.map(x => x.split(':')[1]).includes(raised.def.name)) || (a.zone === 'battlefield' && a.attachedTo && r.hosts.map(x => x.split(':')[1]).includes(a.attachedTo.def.name)), { zone: a.zone, on });
+    check(`${r.aura}: cast by the AI, it enchants one of those (${on || (raised && ref(g, raised)) || a.zone})`, (on && hs2.concat(r.hosts).includes(on)) || (raised && r.hosts.map(x => x.split(':')[1]).includes(raised.def.name)) || (a.zone === 'battlefield' && a.attachedTo && (r.hosts.map(x => x.split(':')[1]).includes(a.attachedTo.def.name) || hostObjs.includes(a.attachedTo))), { zone: a.zone, on });
   }
 }
 
