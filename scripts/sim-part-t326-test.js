@@ -7571,5 +7571,23 @@ row('levels I, II, III: 2/2 Cleric, 3/3 Phyrexian with deathtouch, then 4/4 and 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Ascendant Spirit: {S}{S} Spirit Warrior 2/3; if a Warrior, a flying counter and Spirit Warrior Angel 4/4; if an Angel, two +1/+1 counters and \"whenever this creature deals combat damage to a player, draw a card\"");
+row('three levels with nine snow Forests, then an attack draws a card', () => {
+  const H = mk({ me: ['Ascendant Spirit', ...Array(9).fill('Snow-Covered Forest')], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), as = H.put('me:Ascendant Spirit', 'battlefield'); for (let i = 0; i < 9; i++) H.put('me:Snow-Covered Forest', 'battlefield'); H.settle();
+  const F = require('../engine2/sim/filter'), ix = re => as.def.activated.findIndex(r => re.test(r.a.text || ''));
+  H.activate('me:Ascendant Spirit', ix(/becomes a Spirit Warrior with/), { keepTurn: true }); H.settle();
+  check('I: 2/3 Spirit Warrior', g.chars(as).power === 2 && g.chars(as).toughness === 3 && F.subsOf(g, as).includes('warrior'), [g.chars(as).power, F.subsOf(g, as)]);
+  H.activate('me:Ascendant Spirit', ix(/is a Warrior/), { keepTurn: true }); H.settle();
+  check('II: 4/4 Spirit Warrior Angel with a flying counter (flying)', g.chars(as).power === 4 && F.subsOf(g, as).includes('angel') && (as.counters || {}).flying === 1 && g.chars(as).keywords.has('flying'), [g.chars(as).power, F.subsOf(g, as), as.counters]);
+  H.activate('me:Ascendant Spirit', ix(/is an Angel/), { keepTurn: true }); H.settle();
+  check('III: 6/6 with two +1/+1 counters', g.chars(as).power === 6 && (as.counters || {})['+1/+1'] === 2, [g.chars(as).power, as.counters]);
+  as.sick = false;
+  const h0 = g.you.hand.length;
+  H.turn('me', { attack: [['me:Ascendant Spirit', 'op']] });
+  check('its combat damage to op draws a card (one more than the turn\'s draw)', g.you.hand.length - h0 >= 2, [g.you.hand.length - h0, H.log(/Ascendant|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
