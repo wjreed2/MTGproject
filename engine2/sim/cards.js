@@ -252,6 +252,21 @@ function subOrKeyword(a) {
   });
   return ch ? Object.assign({}, a, { effects }) : null;
 }
+// T326: "Each player's life total becomes the number of creatures they control." (Shaman of Forgotten Ways) filed as a set_pt
+// with the count as words: the life effect (read/gain_life.js 'set', as Biorhythm's data has it), the count of that type
+function lifeSetFiled(a) {
+  if (!a || !Array.isArray(a.effects)) return null;
+  let ch = false;
+  const fix = l => l.map(e => {
+    if (e && Array.isArray(e.sub)) { const sub = fix(e.sub); if (sub !== e.sub) return Object.assign({}, e, { sub }); }
+    if (!e || e.op !== 'set_pt' || !/^each player'?s life total becomes the number of (creature|artifact|land|enchantment)s they control\.?$/i.test(String(e.text || '').trim())) return e;
+    const t = /the number of ([a-z]+)s they control/i.exec(e.text)[1].toLowerCase();
+    ch = true;
+    return Object.assign({}, e, { op: 'gain_life', n: { kind: 'count', of: { types: [t], controller: 'any' } } });
+  });
+  const effects = fix(a.effects);
+  return ch ? Object.assign({}, a, { effects }) : null;
+}
 function amongToHand(a) {
   if (!a || !Array.isArray(a.effects)) return null;
   let hit = false;
@@ -405,7 +420,7 @@ function buildDef(entry) {
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
     def.abilities = require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(splitSpentRider(face.abilities || [])))));   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
-    def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a);   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
+    def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a);   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];

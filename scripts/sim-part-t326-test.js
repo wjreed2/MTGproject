@@ -6301,5 +6301,23 @@ for (const ai of [true, false]) row(`op's top nine all nonland: two exiled face 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Shaman of Forgotten Ways: Formidable — {9}{G}{G}, {T}: each player's life total becomes the number of creatures they control (only with total power 8 or greater)");
+row('me: Shaman, Craw Wurm, Hill Giant (power 11); op: Gray Ogre and Memnite; op2: Hill Giant: lives 3, 2, 1', () => {
+  const H = mk({ me: ['Shaman of Forgotten Ways', 'Craw Wurm', 'Hill Giant'], op: ['Gray Ogre', 'Memnite'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  const sh = H.put('me:Shaman of Forgotten Ways'); sh.sick = false; H.put('me:Craw Wurm'); H.put('me:Hill Giant'); H.put('op:Gray Ogre'); H.put('op:Memnite'); H.put('op2:Hill Giant'); H.settle();
+  H.activate('me:Shaman of Forgotten Ways', 0, { pool: Array(9).fill('C').concat(['G', 'G']) }); H.settle();
+  check('me 3, op 2, op2 1', g.you.life === 3 && op.you.life === 2 && op2.you.life === 1, [g.you.life, op.you.life, op2.you.life, H.log(/life total/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('me: Shaman and Hill Giant (power 5): not activated, lives unchanged', () => {
+  const H = mk({ me: ['Shaman of Forgotten Ways', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const sh = H.put('me:Shaman of Forgotten Ways'); sh.sick = false; H.put('me:Hill Giant'); H.put('op:Gray Ogre'); H.settle();
+  const l0 = [g.you.life, op.you.life];
+  H.activate('me:Shaman of Forgotten Ways', 0, { pool: Array(9).fill('C').concat(['G', 'G']) }); H.settle();
+  check('lives unchanged', g.you.life === l0[0] && op.you.life === l0[1], [g.you.life, op.you.life, H.log(/Shaman|life total/, 3)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
