@@ -121,6 +121,7 @@ function qualOf(q, find) {
   else if ((m = eat(/\s+with mana value less than or equal to that (aura|creature|card)\b/))) find.mv = { op: '<=', ref: 'evt', plus: 0 };
   else if ((m = eat(/\s+with (?:the same mana value as|mana value equal to) (?:this card|~|this creature)(?:'s mana value)?/))) find.mv = { op: '=', ref: 'self', plus: 0 };
   else if ((m = eat(/\s+with lesser mana value\b/))) find.mv = { op: '<', ref: 'evt', plus: 0 };
+  else if ((m = eat(/\s+with the same mana value as that card\b/))) find.mv = { op: '=', ref: 'disc', plus: 0 };   // T326 (Disciple of Deceit): the card the discard before it discarded (effects.js ctx.discarded)
   else if ((m = eat(/\s+with mana value less than ~'?s? power\b/))) find.mv = { op: '<', ref: 'selfPower', plus: 0 };
   else if ((m = eat(/\s+with mana value equal to the number of ([a-z]+) counters on (?:~|this [a-z]+|[a-z]+)$/))) find.mv = { op: '=', ref: 'selfCounters', kind: m[1], plus: 0 };   // Yisan, Hibernation's End
   else if ((m = eat(/\s+(?:with|that have) mana value (\d+)\b(?! or)/))) find.mv = { op: '=', n: +m[1] };

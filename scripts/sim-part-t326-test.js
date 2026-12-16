@@ -8418,5 +8418,19 @@ for (const [where, lands, want] of [['graveyard', 4, 'Hill Giant'], ['hand', 4, 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Disciple of Deceit: inspired — you may discard a nonland card. If you do, search your library for a card with the same mana value as that card, reveal it, put it into your hand");
+row("untaps with Hill Giant (4) in hand, library Gray Ogre (3) and another Hill Giant (4): discards one, finds the other", () => {
+  const H = mk({ me: ['Disciple of Deceit', 'Hill Giant x2', 'Gray Ogre'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), dd = H.put('me:Disciple of Deceit', 'battlefield'); dd.tapped = true;
+  const hgs = g.you.library.concat(g.you.hand).filter(o => o.def.name === 'Hill Giant'), og = H.find('me:Gray Ogre');
+  for (const o of g.you.hand.slice()) g.move(o, 'library');
+  g.move(hgs[0], 'hand'); H.settle();
+  H.ans.may = true; H.ans.may_discard = true; H.ans.discard = 'Hill Giant';
+  H.turn('me', {});
+  const inHand = g.you.hand.filter(o => o.def.name === 'Hill Giant'), inGy = g.you.graveyard.filter(o => o.def.name === 'Hill Giant');
+  check('one Hill Giant discarded, the other found into my hand; the search offered only mana value 4 (not Gray Ogre)', inGy.length === 1 && inHand.includes(hgs[1]) && H.asked.some(x => /^search: .*\[Hill Giant\]$/.test(x)), [inGy.length, inHand.length, og.zone, H.log(/Disciple|discard|search|Hill Giant/i, 8), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
