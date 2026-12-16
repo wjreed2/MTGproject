@@ -4045,8 +4045,8 @@ const OPS = {
         const all = g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && !o.stolen);
         const fitsSide = (o, side) => {
           const p3 = / with power 3 or less$/.test(side), w = side.replace(/^target /, '').replace(/ with power 3 or less$/, '');
-          const own = / you control$/.test(w), opp = / an opponent controls$| you don't control$/.test(w);
-          const base = w.replace(/ (?:you control|an opponent controls|you don't control)$/, '').replace(/ with power 3 or less$/, '');
+          const own = / you control$/.test(w), opp = / an opponent controls$| you don't control$| you neither own nor control$/.test(w);
+          const base = w.replace(/ (?:you control|an opponent controls|you don't control|you neither own nor control)$/, '').replace(/ with power 3 or less$/, '');
           const save = rd.noun; rd.noun = base; const ok = nounOk(o); rd.noun = save;
           return ok && (!own || (o.home || g) === g) && (!opp || (o.home || g) !== g) && (!p3 || (o.home || g).chars(o).power <= 3);
         };
@@ -4054,7 +4054,8 @@ const OPS = {
         if (rd.two) {
           // P25b: of the kind named (rd.noun2), nonlegendary, not yours, sharing a card / permanent type (checked again on resolution)
           const kind2 = o => { const h = o.home || g; const n2 = rd.noun2 || 'creature'; return n2 === 'permanent' ? true : n2 === 'creature' ? h.isCreature(o) : o.def.types.has(n2); };
-          const ok2 = o => kind2(o) && (!rd.nonleg || !(o.def.supertypes && o.def.supertypes.has('legendary'))) && (!rd.notYours || (o.home || g) !== g);
+          const ok2 = o => kind2(o) && (!rd.nonleg || !(o.def.supertypes && o.def.supertypes.has('legendary'))) && (!rd.notYours || (o.home || g) !== g)
+            && (!rd.noncreature || !(o.home || g).isCreature(o)) && (!rd.nonbasic || !(o.def.supertypes && o.def.supertypes.has('basic')));
           const TYPES = rd.share === 'permanent' ? ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'] : ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'kindred'];
           const share = (x, y) => !rd.share || TYPES.some(t => (t === 'creature' ? (x.home || g).isCreature(x) : x.def.types.has(t)) && (t === 'creature' ? (y.home || g).isCreature(y) : y.def.types.has(t)));
           const cands = all.filter(o => ok2(o) && (!rd.other || o !== src) && legalTo(o));
@@ -4087,16 +4088,24 @@ const OPS = {
             A = src; B = pb[0];
           } else {
             // both targets in one choice (the pilot's chooseOkoExchange: one of yours, then one of theirs; a person is asked both)
-            const as = all.filter(o => o !== src && fitsSide(o, rd.a) && legalTo(o));
+            // (T326: the source itself may be the first target, "target nonland permanent you control" (Daring Thief); not with "another")
+            // (the source is offered last, and the AI keeps it when another permanent fits: it is the engine that makes the exchanges)
+            let as = all.filter(o => (o !== src || !/^another /.test(rd.a)) && fitsSide(o, rd.a) && legalTo(o));
+            if (as.includes(src)) { as = as.filter(o => o !== src).concat(g.isHuman || as.length === 1 ? [src] : []); }
             // T226 (rd.mvLe, Puca's Mischief): the second target's mana value is at most the first's (601.2c: chosen as a pair)
-            const mvOk = (x, y) => !rd.mvLe || (y.def.mv || 0) <= (x.def.mv || 0);
-            const bs2 = rd.mvLe ? bs.filter(y => as.some(x => x !== y && mvOk(x, y))) : bs;
+            // T326 (rd.pairShare): the second shares a card type with the first (Daring Thief), or one of the first's named types
+            // (Legerdemain: artifact or creature); checked again on resolution
+            const typesOf = o => { const h = o.home || g; return ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'kindred'].filter(t => t === 'creature' ? h.isCreature(o) : o.def.types.has(t)); };
+            const named = rd.pairShare === 'named' ? rd.a.replace(/^target /, '').replace(/ you control$/, '').split(' or ') : null;
+            const shareOk = (x, y) => !rd.pairShare || typesOf(x).some(t => (!named || named.includes(t)) && typesOf(y).includes(t));
+            const mvOk = (x, y) => (!rd.mvLe || (y.def.mv || 0) <= (x.def.mv || 0)) && shareOk(x, y);
+            const bs2 = rd.mvLe || rd.pairShare ? bs.filter(y => as.some(x => x !== y && mvOk(x, y))) : bs;
             const pp = chosen(g, e, ctx, () => { let r = g.pilot.chooseOkoExchange ? g.pilot.chooseOkoExchange(g, as, bs2, src) || [] : (as.length && bs2.length ? [as[0], bs2[0]] : []);
-              if (r.length === 2 && !mvOk(r[0], r[1]) && !g.isHuman) { const y = bs2.slice().sort((p, q) => (q.def.mv || 0) - (p.def.mv || 0))[0]; const x = y && as.filter(z => z !== y && mvOk(z, y)).sort((p, q) => (p.def.mv || 0) - (q.def.mv || 0))[0]; r = x && y ? [x, y] : []; }
+              if (r.length === 2 && !mvOk(r[0], r[1]) && !g.isHuman) { const y = bs2.filter(z => (z.home || g) !== g).sort((p, q) => (q.def.mv || 0) - (p.def.mv || 0))[0]; const x = y && as.filter(z => z !== y && (z.home || g) !== (y.home || g) && mvOk(z, y)).sort((p, q) => (p.def.mv || 0) - (q.def.mv || 0))[0]; r = x && y ? [x, y] : []; }
               return r.length === 2 ? r : []; });
             if (ctx.announcing) return false;
             [A, B] = pp;
-            if (A && B && !mvOk(A, B)) { g.note('    the exchange does not happen (mana value)'); return false; }
+            if (A && B && !mvOk(A, B)) { g.note(rd.pairShare ? '    the exchange does not happen (no shared type)' : '    the exchange does not happen (mana value)'); return false; }
           }
         }
         if (!A || !B || A === B || A.zone !== 'battlefield' || B.zone !== 'battlefield') { g.note('    the exchange does not happen (a target is gone)'); return false; }

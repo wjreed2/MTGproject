@@ -6557,5 +6557,62 @@ row('Plunge into Darkness (second mode, person): pay 3 life, look at the top 3, 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Exchange control, pairs: The Trickster-God's Heist II, Conjured Currency, Daring Thief, Legerdemain");
+row("Trickster-God's Heist II: my Mind Stone for op's Sol Ring (both artifacts); op's Llanowar Elves and Glorious Anthem stay", () => {
+  const H = mk({ me: ["The Trickster-God's Heist", 'Mind Stone'], op: ['Sol Ring', 'Llanowar Elves', 'Glorious Anthem'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Mind Stone'); H.put('op:Sol Ring'); H.put('op:Llanowar Elves'); H.put('op:Glorious Anthem'); H.settle();
+  const s = H.put("me:The Trickster-God's Heist"); H.settle();
+  check('chapter I with no creature of mine: nothing changed hands', H.bf('me').includes('Mind Stone') && H.bf('op').includes('Llanowar Elves'), [H.bf('me'), H.bf('op')]);
+  g.addCounter(s, 'lore', 1); H.settle();
+  check('II: I control Sol Ring, op controls Mind Stone', H.bf('me').includes('Sol Ring') && H.bf('op').includes('Mind Stone'), [H.bf('me'), H.bf('op')]);
+  check('Llanowar Elves (a creature) and Glorious Anthem (no shared type) stay with op', H.bf('op').includes('Llanowar Elves') && H.bf('op').includes('Glorious Anthem'), H.bf('op'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Trickster-God's Heist II: op's Glorious Anthem shares no card type with my Mind Stone, only with the Saga itself (an enchantment): the Saga goes", () => {
+  const H = mk({ me: ["The Trickster-God's Heist", 'Mind Stone'], op: ['Glorious Anthem'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Mind Stone'); H.put('op:Glorious Anthem'); H.settle();
+  const s = H.put("me:The Trickster-God's Heist"); H.settle(); g.addCounter(s, 'lore', 1); H.settle();
+  check('I control Glorious Anthem and Mind Stone; op controls the Saga', H.bf('me').includes('Mind Stone') && H.bf('me').includes('Glorious Anthem') && H.bf('op').includes("The Trickster-God's Heist"), [H.bf('me'), H.bf('op')]);
+});
+row('Conjured Currency at my upkeep (person, yes): exchanged for op\'s Hill Giant, never my own Memnite', () => {
+  const H = mk({ me: ['Conjured Currency', 'Memnite'], op: ['Hill Giant'], op2: [] }, { ai: false, cards });
+  H.ans.may = true; H.put('me:Conjured Currency'); H.put('me:Memnite'); H.put('op:Hill Giant'); H.settle();
+  H.turn('me', {});
+  check('I control Hill Giant and Memnite; op controls Conjured Currency', H.bf('me').includes('Hill Giant') && H.bf('me').includes('Memnite') && H.bf('op').includes('Conjured Currency'), [H.bf('me'), H.bf('op')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Conjured Currency with only my own Memnite besides it: no exchange', () => {
+  const H = mk({ me: ['Conjured Currency', 'Memnite'], op: [], op2: [] }, { ai: false, cards });
+  H.ans.may = true; H.put('me:Conjured Currency'); H.put('me:Memnite'); H.settle();
+  H.turn('me', {});
+  check('both still mine', H.bf('me').includes('Conjured Currency') && H.bf('me').includes('Memnite'), H.bf('me'));
+});
+row('Daring Thief untaps: itself (a creature) for op\'s Hill Giant (a creature), not op\'s Glorious Anthem', () => {
+  const H = mk({ me: ['Daring Thief'], op: ['Hill Giant', 'Glorious Anthem'], op2: [] }, { ai: true, cards });
+  const dt = H.put('me:Daring Thief'); H.put('op:Hill Giant'); H.put('op:Glorious Anthem'); dt.tapped = true; H.settle();
+  H.turn('me', {});
+  check('I control Hill Giant; op controls Daring Thief and Glorious Anthem', H.bf('me').includes('Hill Giant') && H.bf('op').includes('Daring Thief') && H.bf('op').includes('Glorious Anthem'), [H.bf('me'), H.bf('op')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Daring Thief untaps with only op\'s Glorious Anthem: no shared card type, no exchange', () => {
+  const H = mk({ me: ['Daring Thief'], op: ['Glorious Anthem'], op2: [] }, { ai: true, cards });
+  const dt = H.put('me:Daring Thief'); H.put('op:Glorious Anthem'); dt.tapped = true; H.settle();
+  H.turn('me', {});
+  check('nothing changed hands', H.bf('me').includes('Daring Thief') && H.bf('op').includes('Glorious Anthem'), [H.bf('me'), H.bf('op')]);
+});
+row('Legerdemain: my Memnite (artifact creature) for op\'s Sol Ring (artifact); Glorious Anthem stays', () => {
+  const H = mk({ me: ['Legerdemain', 'Memnite'], op: ['Sol Ring', 'Glorious Anthem'], op2: [] }, { ai: true, cards });
+  H.put('me:Memnite'); H.put('op:Sol Ring'); H.put('op:Glorious Anthem'); H.settle();
+  H.cast('me:Legerdemain', { pool: ['U', 'U', 'C', 'C'] }); H.settle();
+  check('I control Sol Ring, op controls Memnite', H.bf('me').includes('Sol Ring') && H.bf('op').includes('Memnite') && H.bf('op').includes('Glorious Anthem'), [H.bf('me'), H.bf('op')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Legerdemain: my Gray Ogre and op\'s Glorious Anthem share neither artifact nor creature: no exchange', () => {
+  const H = mk({ me: ['Legerdemain', 'Gray Ogre'], op: ['Glorious Anthem'], op2: [] }, { ai: true, cards });
+  H.put('me:Gray Ogre'); H.put('op:Glorious Anthem'); H.settle();
+  H.cast('me:Legerdemain', { pool: ['U', 'U', 'C', 'C'] }); H.settle();
+  check('nothing changed hands', H.bf('me').includes('Gray Ogre') && H.bf('op').includes('Glorious Anthem'), [H.bf('me'), H.bf('op')]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
