@@ -356,7 +356,7 @@ function family(s) {
   if ((m = /^(?:for each|the number of) (players?|opponents?) who controls? (?:at least (one|two|three|four|\d+) )?more (lands|creatures|artifacts) than you$/.exec(s))) return { what: 'count', count: 'moreThanYou', by: m[2] ? num(m[2]) : 1, noun: m[3].replace(/s$/, ''), t22: true };
   // T201: "the number of players / opponents being attacked" (Pack Attack, Commander Liara Portyr): the players attacked in this
   // combat (a planeswalker or battle attacked is not its player; before this "players" was null and "opponents" every opponent)
-  if (/^(?:the number of|for each) (?:players|opponents) being attacked$/.test(s)) return { what: 'count', count: 'beingAttacked', t22: true };
+  if (/^(?:the number of|for each) (?:players|opponents) being attacked$|^each (?:player|opponent) being attacked$/.test(s)) return { what: 'count', count: 'beingAttacked', t22: true };   // (T326: "a card for each player being attacked", Amber Gristle O'Maul)
   // T22: 'the number of creatures attacking you' (Arachnogenesis): every creature whose controller attacks this player with it
   if (/^the number of creatures attacking you$/.test(s)) return { what: 'count', count: 'attackingYou', t22: true };
   // T25: "the number of differently named lands you control" (All-Fates Scroll; K5's strange new worlds): the distinct names among
@@ -579,6 +579,7 @@ function readOf(n) {
     // T186: "a Junk token for each opponent you attacked" (Rose, Cutthroat Raider, at end of combat on your turn): the opponents
     // attacked this turn (filter.js quantity: Game#attackedByTurn), a count of players, never a filter on permanents
     if (/^(?:each )?opponents? you attacked(?: this turn)?$/i.test(String(of.text || '').trim()) && !(of.types || []).length) return { what: 'count', count: 'players', whose: 'opp', noun: 'opponents you attacked this turn' };
+    if (/^each (?:player|opponent) being attacked$/i.test(String(of.text || '').trim()) && !(of.types || []).length) return { what: 'count', count: 'beingAttacked', t22: true };   // T326 (Amber Gristle O'Maul) filed as a count
     if (/^(?:each )?opponents?$/i.test(String(of.text || '').trim()) && !(of.types || []).length) return { what: 'count', count: 'players', whose: 'opp', noun: 'opponent' };   // "for each opponent" filed as a count
     // T326: "for each card in target opponent's hand" (Gerrard Capashen), "equal to the number of cards in target player's hand"
     // (Tibalt, the Fiend-Blooded) filed as a count of hand cards with those words: the player is a target (effects.js handCountKey),

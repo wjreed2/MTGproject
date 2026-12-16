@@ -8857,5 +8857,16 @@ row("cast for X=1 at op's Hill Giant: exiled; its owner may cast it from exile",
   check('castable by op from exile', !!info, [!!info]);
 });
 
+console.log("Amber Gristle O'Maul: whenever it attacks, you may discard your hand. If you do, draw a card for each player being attacked");
+row('Amber attacks op, Gray Ogre attacks op2, one card in hand (Shock): discards it, draws 2', () => {
+  const H = mk({ me: ["Amber Gristle O'Maul", 'Gray Ogre', 'Shock'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const a = H.put("me:Amber Gristle O'Maul"), go = H.put('me:Gray Ogre'); a.sick = false; go.sick = false;
+  let hand = null, shock = H.find('me:Shock');
+  H.turn('me', { main1: () => { for (const o of g.you.hand.slice()) if (o !== shock) g.move(o, 'library'); if (shock.zone !== 'hand') g.move(shock, 'hand'); H.settle(); }, attack: [["me:Amber Gristle O'Maul", 'op'], ['me:Gray Ogre', 'op2']] });
+  check('Shock discarded, two cards drawn', shock.zone === 'graveyard' && H.log(/draws? 2|draw 2/i, 2).length > 0, [shock.zone, H.log(/Amber|discard|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
