@@ -736,6 +736,7 @@ function classify(e, rd, w, at, def, a) {
     // "You may cast that card. If you don't, …" (Chandra, Torch of Defiance): cast now, during resolution, for its cost (608.2g)
     if (/^you may cast (?:that card|it|the exiled card)$/.test(w) && !/\b(?:during|for as long|until|this turn|while)\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = false; return; }
     rd.form = 'permit'; rd.dur = durOf(w, at, e);
+    if (/^you may (?:play|cast) the exiled nonland card\b/.test(w)) rd.nonland = true;   // T326: "until they exile a nonland card. … you may cast the exiled nonland card" (Black Widow, Super Spy): not the lands exiled on the way
     // P15d: "You may play it until you exile another card with this artifact" (Unstable Amulet): for as long as it is exiled,
     // until this source's next exile ends it (untilNext)
     if (/^you may (?:play|cast) (?:it|that card) until you exile another card with (?:this [a-z]+|~)$/.test(w)) { rd.dur = 'exiled'; rd.untilNext = true; if (e.condition && /^until you exile another card with (?:this [a-z]+|~)$/.test(lc(e.condition.text).trim())) rd.condRead = true; return; }   // (T300: the data's condition is the duration's words, Furious Rise)
@@ -751,7 +752,7 @@ function classify(e, rd, w, at, def, a) {
     if (!rd.dur) { rd.form = 'unread'; rd.unread = 'permission with no duration: ' + w; return; }
     if (/\bowner may\b|\bits owner\b/.test(w)) { rd.form = 'unread'; rd.unread = 'the owner may play it: ' + w; return; }
     if (/\bfor \{[^}]*\}(?: rather than)?|\brather than (?:paying )?its mana cost\b/.test(w)) { rd.form = 'unread'; rd.unread = 'permission with another cost: ' + w; return; }
-    if (/\bas though it had flash\b|\bonly\b|\bif you\b|\bduring your turn\b|\bcreature spell|\bnonland|\binstant|\bsorcery|\bfrom among\b/.test(w) && !/^you may (?:play|cast) (?:that card|those cards|them|it|the exiled cards?) /.test(w)) { rd.form = 'unread'; rd.unread = 'qualified permission: ' + w; return; }
+    if (/\bas though it had flash\b|\bonly\b|\bif you\b|\bduring your turn\b|\bcreature spell|\bnonland|\binstant|\bsorcery|\bfrom among\b/.test(w) && !/^you may (?:play|cast) (?:that card|those cards|them|it|the exiled (?:nonland )?cards?) /.test(w)) { rd.form = 'unread'; rd.unread = 'qualified permission: ' + w; return; }
     return;
   }
   rd.form = 'unread'; rd.unread = (w || at).slice(0, 160);

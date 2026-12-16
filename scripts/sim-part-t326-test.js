@@ -8282,5 +8282,20 @@ for (const card of ['Boon Satyr', 'Hill Giant']) row(`equipped Grizzly Bears att
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Black Widow, Super Spy: combat damage to a player: they exile from the top until a nonland card. You may put a +1/+1 counter on her. If you don't, you may cast the exiled nonland card until end of turn, with mana of any type");
+for (const counter of [false, true]) row(`op's library Forest, Forest, Hill Giant; ${counter ? 'I take the counter: no permission' : 'I decline the counter: I cast Hill Giant with {U}{U}{U}{U} in my second main phase'}`, () => {
+  const H = mk({ me: ['Black Widow, Super Spy'], op: ['Forest', 'Forest', 'Hill Giant'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), op = H.G('op');
+  const bw = H.put('me:Black Widow, Super Spy', 'battlefield'); bw.sick = false;
+  const lib = op.you.library, top = ['Forest', 'Forest', 'Hill Giant'].map((n, i) => lib.concat(op.you.hand).filter(o => o.def.name === n)[n === 'Forest' ? i : 0]);
+  for (const o of top.slice().reverse()) { if (o.zone !== 'library') op.move(o, 'library'); lib.splice(lib.indexOf(o), 1); lib.unshift(o); }
+  H.settle(); H.ans.may = counter;
+  let got = null;
+  H.turn('me', { attack: [['me:Black Widow, Super Spy', 'op']], main2: () => { const o = g.you.exile.find(x => x.def.name === 'Hill Giant'); const l = g.you.exile.find(x => x.def.name === 'Forest'); got = { hg: !!(o && (g.you.pool.push('U', 'U', 'U', 'U'), g.castable(o, 'exile'))), land: !!(l && g.castable(l, 'exile')) }; if (got.hg) { g.cast(o, g.castable(o, 'exile')); H.settle(); } g.you.pool.length = 0; } });
+  check('op exiled Forest, Forest, Hill Giant', top.every(o => o.zone === 'exile' || (o.def.name === 'Hill Giant' && !counter)), top.map(o => o.zone));
+  check(counter ? 'Black Widow has a +1/+1 counter; Hill Giant not castable' : 'no counter; Hill Giant cast for blue mana, on my battlefield; the Forests not playable', counter ? ((bw.counters || {})['+1/+1'] || 0) === 1 && !(got && got.hg) : !((bw.counters || {})['+1/+1']) && g.bf.some(o => o.def.name === 'Hill Giant') && !(got && got.land), [bw.counters, got, g.bf.map(o => o.def.name), H.log(/Widow|Hill Giant|exile/i, 8), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
