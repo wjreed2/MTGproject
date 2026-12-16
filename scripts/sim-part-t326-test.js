@@ -8614,5 +8614,16 @@ row('Loki activated, then Loki leaves the battlefield: a mana value 2 spell is s
   check('6 damage in all', life0 - (H.G('op').you.life + H.G('op2').you.life) === 6, [lk.zone, life0 - (H.G('op').you.life + H.G('op2').you.life), H.log(/Loki|cop|Spear|damage/i, 8)]);
 });
 
+console.log("Bearer of the Heavens: when this creature dies, destroy all permanents at the beginning of the next end step");
+row('Bearer dies in my main phase: Gray Ogre, a Forest and op\'s Hill Giant survive until the end step, then all are destroyed', () => {
+  const H = mk({ me: ['Bearer of the Heavens', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: false, cards });
+  const be = H.put('me:Bearer of the Heavens'), og = H.put('me:Gray Ogre'), fo = H.put('me:Forest'), hg = H.put('op:Hill Giant'); const g = H.G('me');
+  let mid = null;
+  H.turn('me', { main1: () => { g.destroy(be); H.settle(); }, main2: () => { mid = [og.zone, fo.zone, hg.zone].join(); } });
+  check('all on the battlefield in main 2', be.zone === 'graveyard' && mid === 'battlefield,battlefield,battlefield', [be.zone, mid]);
+  check('all destroyed at the end step', og.zone === 'graveyard' && fo.zone === 'graveyard' && hg.zone === 'graveyard', [og.zone, fo.zone, hg.zone, H.log(/destroy|Bearer/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
