@@ -5805,5 +5805,31 @@ row("Umbilicus: the upkeep player pays 2 life or returns a permanent THEY contro
     check('no gaps (AI)', H.skips().length === 0, H.skips()); }
 });
 
+console.log('Chisei, Heart of Oceans: at the beginning of your upkeep, sacrifice Chisei unless you remove a counter from a permanent you control');
+row('no counters on anything you control: Chisei is sacrificed', () => {
+  const H = mk({ me: ['Chisei, Heart of Oceans', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), c = H.put('me:Chisei, Heart of Oceans', 'battlefield'); H.put('me:Hill Giant', 'battlefield');
+  H.turn('me', {});
+  check('sacrificed', c.zone === 'graveyard', c.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a +1/+1 counter on Hill Giant and a -1/-1 counter on Chisei: the -1/-1 counter is removed; Chisei stays', () => {
+  const H = mk({ me: ['Chisei, Heart of Oceans', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), c = H.put('me:Chisei, Heart of Oceans', 'battlefield'), hg = H.put('me:Hill Giant', 'battlefield');
+  hg.counters = { '+1/+1': 1 }; c.counters = { '-1/-1': 1 }; g.dirty();
+  H.turn('me', {});
+  check('Chisei stays', c.zone === 'battlefield', c.zone);
+  check('the -1/-1 counter is gone, the +1/+1 stays', (c.counters['-1/-1'] || 0) === 0 && hg.counters['+1/+1'] === 1, [c.counters, hg.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("only an opponent's permanent has a counter: it can't be used; Chisei is sacrificed", () => {
+  const H = mk({ me: ['Chisei, Heart of Oceans'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const c = H.put('me:Chisei, Heart of Oceans', 'battlefield'), hg = H.put('op:Hill Giant', 'battlefield');
+  hg.counters = { '+1/+1': 2 }; H.G('op').dirty();
+  H.turn('me', {});
+  check('sacrificed', c.zone === 'graveyard', c.zone);
+  check("the opponent's counters stay", hg.counters['+1/+1'] === 2, hg.counters);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

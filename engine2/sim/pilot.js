@@ -2901,6 +2901,8 @@ function makePilot(options) {
     chooseCounterKind(g, src, kinds, why) {
       const mine = !src || !src.def || (src.home || g) === g;
       if (why === 'move' && mine) { const bad = kinds.find(k => COUNTERS_BAD.has(k)); if (bad) return bad; }
+      // (why 'remove': one to take off its own permanent: a harmful one, then any but +1/+1 and loyalty)
+      if (why === 'remove' && mine) return kinds.find(k => COUNTERS_BAD.has(k)) || kinds.find(k => k !== '+1/+1' && k !== 'loyalty') || kinds[0];
       const good = kinds.filter(k => !COUNTERS_BAD.has(k));
       if (why === 'another' && !mine) return kinds.find(k => COUNTERS_BAD.has(k)) || kinds[0];
       return good.includes('+1/+1') ? '+1/+1' : good.includes('loyalty') ? 'loyalty' : good[0] || kinds[0];

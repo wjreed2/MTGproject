@@ -13820,6 +13820,7 @@ function runList0(g, list, ctx) {
         const gy = g.you.graveyard;
         const cands = up.act === 'discard' ? g.you.hand.filter(fits)
           : up.act === 'exile_gy' ? (up.top ? (gy.length && fits(gy[gy.length - 1]) ? [gy[gy.length - 1]] : []) : gy.filter(fits))
+          : up.act === 'remove_counter' ? g.bf.filter(o => o.zone === 'battlefield' && Object.values(o.counters || {}).some(n => n > 0))
           : g.bf.filter(o => o.zone === 'battlefield' && o !== ctx.src && fits(o));   // (never the permanent that asks: "another" or not)
         let picks = null;
         // T326 (up.powerSum, Phyrexian Dreadnought): any number of them with total power N or more; the AI gives up the fewest
@@ -13837,6 +13838,10 @@ function runList0(g, list, ctx) {
         }
         else if (cands.length >= up.n) {
           if (g.pilot.chooseUnless) picks = g.pilot.chooseUnless(g, ctx, { pick: up, cands, text: e.condition.text }) || null;
+          // (remove_counter: the AI takes a harmful counter first, then one that is not +1/+1 or loyalty, then the cheapest permanent)
+          else if (up.act === 'remove_counter') { const sc = o => { const ks = Object.keys(o.counters).filter(k => o.counters[k] > 0);
+            return ks.some(k => ['-1/-1', 'stun', 'time', 'bounty', 'doom', 'ice'].includes(k)) ? -100 : ks.some(k => k !== '+1/+1' && k !== 'loyalty') ? -50 + (o.def.mv || 0) : (o.def.mv || 0); };
+            picks = cands.slice().sort((x, y) => sc(x) - sc(y)).slice(0, 1); }
           else picks = up.act === 'sacrifice' || up.act === 'return' ? g.pilot.chooseSacrifice(g, cands, up.n, ctx.src) : cands.slice().sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0)).slice(0, up.n);
         }
         if (picks && picks.length >= up.n) {
@@ -13844,6 +13849,9 @@ function runList0(g, list, ctx) {
             if (up.act === 'sacrifice') { g.note(`    sacrifices ${o.def.name}`); g.sacrifice(o); }
             else if (up.act === 'return') { g.note(`    returns ${o.def.name} to hand`); g.move(o, 'hand'); }
             else if (up.act === 'discard') g.discard(o);
+            else if (up.act === 'remove_counter') { const ks = Object.keys(o.counters || {}).filter(k => o.counters[k] > 0);
+              const k = ks.length > 1 ? g.pilot.chooseCounterKind(g, o, ks, 'remove') : ks[0];
+              o.counters = Object.assign({}, o.counters); o.counters[k] -= 1; g.note(`    removes a ${k} counter from ${o.def.name}`); }
             else { g.note(`    exiles ${o.def.name} from the graveyard`); g.move(o, 'exile'); }
           }
           g.dirty(); ctx.prevDid = false; continue;

@@ -881,7 +881,7 @@ function makeHumanPilot(D) {
         return true;
       }
       if (w.pick) {   // "unless you sacrifice two lands / return a land … / discard a land card / exile a card from your graveyard" (read/branch.js unlessPick)
-        const verb = { sacrifice: 'sacrifice', return: 'return to hand', discard: 'discard', exile_gy: 'exile from your graveyard' }[w.pick.act];
+        const verb = { sacrifice: 'sacrifice', return: 'return to hand', discard: 'discard', exile_gy: 'exile from your graveyard', remove_counter: 'remove a counter from' }[w.pick.act];
         // T326 (w.pick.powerSum, Phyrexian Dreadnought): any number, total power N or more
         if (w.pick.powerSum) {
           const pw = o => Math.max(0, g.chars(o).power || 0), sum = xs => xs.reduce((k, o) => k + pw(o), 0);
@@ -1204,7 +1204,7 @@ function makeHumanPilot(D) {
     chooseCounterKind(g, src, kinds, why) {
       const dflt = ai.chooseCounterKind(g, src, kinds, why);
       const name = src && src.def ? src.def.name : 'It';
-      const text = why === 'move' ? `Move which kind of counter from ${name}?` : why === 'another' ? `${name}: another counter of which kind?` : why === 'choice' ? `${name}: which counter to put on it?` : `${name} enters with your choice of counter: which one?`;
+      const text = why === 'move' ? `Move which kind of counter from ${name}?` : why === 'remove' ? `Remove which kind of counter from ${name}?` : why === 'another' ? `${name}: another counter of which kind?` : why === 'choice' ? `${name}: which counter to put on it?` : `${name} enters with your choice of counter: which one?`;
       const i = D.pickOne({ card: src && src.def ? src : null, text, options: kinds.map(k => `a ${k} counter`), dflt: Math.max(0, kinds.indexOf(dflt)) });
       return kinds[i] || dflt;
     },
