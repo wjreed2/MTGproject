@@ -2249,6 +2249,12 @@ function evalRd(g, rd, ctx, src) {
       if (!all.includes(o) && o.zone === 'battlefield') all.push(o);
       return all.some(x => (!rd.yours || x.leftGyOf === g) && (x.enterFrom === 'graveyard' || (!!x.wasCast && x.castFrom === 'graveyard')));
     }
+    case 'from_ex_group': {   // T326 (Extraordinary Journey): the creatures that entered together (one etbGroup), any player's
+      const o = evo; if (!o) return false;
+      const grp = o.etbGroup, all = grp == null ? [o] : (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(x => x.etbGroup === grp);
+      if (!all.includes(o)) all.push(o);
+      return all.some(x => x.enterFrom === 'exile' || (!!x.wasCast && x.castFrom === 'exile'));
+    }
     case 'was_cast': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; const r = !!o.wasCast; return rd.neg ? !r : r; }
     case 'opp_cdmg_legend': { const k = g.table ? g.table.turnId() : g.turnKey; return (g.table ? g.livingOpps() : g.opps.filter(o => !o.dead)).some(p => (p.game || p).legCdmgKey === k); }   // T228 (Blitzball)
     case 'crewed_by': { const h = src && (src.home || g); if (!src || !h) return undefined; return src.crewersKey === h.turnKey && (src.crewersTurn || []).some(o => !rd.sub || hasSub(h, o, rd.sub)); }   // T228 (Adrestia)

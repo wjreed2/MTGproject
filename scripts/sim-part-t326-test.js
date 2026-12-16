@@ -8826,5 +8826,36 @@ row('no creature of mine: still castable (the delayed trigger targets, not the s
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Extraordinary Journey: whenever one or more nontoken creatures enter, if one or more of them entered from exile or was cast from exile, you draw a card. This ability triggers only once each turn');
+for (const from of ['exile', 'hand']) row(`Gray Ogre enters from ${from}: ${from === 'exile' ? 'one card drawn' : 'no card'}`, () => {
+  const H = mk({ me: ['Extraordinary Journey', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Extraordinary Journey'); const go = H.find('me:Gray Ogre'); g.move(go, from); H.settle();
+  const h0 = g.you.hand.length - (go.zone === 'hand' ? 1 : 0);
+  g.move(go, 'battlefield'); H.settle();
+  check(from === 'exile' ? 'drew one' : 'drew none', g.you.hand.length - h0 === (from === 'exile' ? 1 : 0), [h0, g.you.hand.length, H.log(/Journey|draw/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's Hill Giant enters from exile, then my Gray Ogre from exile the same turn: one card (once each turn)", () => {
+  const H = mk({ me: ['Extraordinary Journey', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op');
+  H.put('me:Extraordinary Journey'); const go = H.find('me:Gray Ogre'), hg = H.find('op:Hill Giant'); g.move(go, 'exile'); h.move(hg, 'exile'); H.settle();
+  const h0 = g.you.hand.length;
+  h.move(hg, 'battlefield'); H.settle(); g.move(go, 'battlefield'); H.settle();
+  check('drew one', g.you.hand.length - h0 === 1, [h0, g.you.hand.length, H.log(/Journey|draw/i, 4)]);
+});
+row("cast for X=1 at op's Hill Giant: exiled; its owner may cast it from exile", () => {
+  const H = mk({ me: ['Extraordinary Journey'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const h = H.G('op'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Extraordinary Journey', { pool: ['U', 'U', 'C', 'C'], x: 1, aim: 'op:Hill Giant' }); H.settle();
+  const ex = h.you.exile.find(o => o.def.name === 'Hill Giant');
+  check('Hill Giant in exile', !!ex, [hg.zone, H.log(/Journey|exile/i, 4)]);
+  h.you.pool.push('R', 'C', 'C', 'C');
+  const T = H.t, was = T.active; T.active = h;
+  const info = ex && h.castable(ex);
+  T.active = was; h.you.pool.length = 0;
+  check('castable by op from exile', !!info, [!!info]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
