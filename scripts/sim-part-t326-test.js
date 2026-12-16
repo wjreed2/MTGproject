@@ -7805,5 +7805,28 @@ for (const lf of [false, true]) {
   });
 }
 
+console.log("Enchanted River's Grasp: when this Aura enters, tap enchanted creature and remove all counters from it; it loses all abilities and doesn't untap");
+row("cast on op's Serra Angel with two +1/+1 counters: tapped, no counters, no flying, stays tapped", () => {
+  const H = mk({ me: ["Enchanted River's Grasp"], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const sa = H.put('op:Serra Angel', 'battlefield'); sa.counters = { '+1/+1': 2 }; H.settle();
+  H.cast("me:Enchanted River's Grasp", { pool: 'U11', aim: sa }); H.settle();
+  const og = H.G('op');
+  check('enchanted, tapped, counters gone, no flying', sa.tapped && !((sa.counters || {})['+1/+1']) && !og.chars(sa).keywords.has('flying'), [sa.tapped, sa.counters, [...og.chars(sa).keywords], H.log(/Grasp|tap|counter/i, 6)]);
+  H.turn('op', {});
+  check("still tapped after op's untap step", sa.tapped, [sa.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Flood the Engine / Stop Cold (lock hole): 'enchanted permanent loses all abilities and doesn't untap' kept the creature tapped only until its untap step");
+for (const au of ['Flood the Engine', 'Stop Cold']) row(au + ' on op\'s Serra Angel: tapped, no flying, still tapped after op\'s untap step', () => {
+  const H = mk({ me: [au], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const sa = H.put('op:Serra Angel', 'battlefield'); H.settle();
+  H.cast('me:' + au, { pool: 'UUU111', aim: sa }); H.settle();
+  check('tapped, no flying', sa.tapped && !H.G('op').chars(sa).keywords.has('flying'), [sa.tapped]);
+  H.turn('op', {});
+  check("still tapped after op's untap step", sa.tapped, [sa.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
