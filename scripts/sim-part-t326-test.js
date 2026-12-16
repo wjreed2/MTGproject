@@ -8089,5 +8089,18 @@ row('Bonecrusher Giant {2}{R} for two mana; its Stomp (an instant) and Hill Gian
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Lullmage's Domination: \"This spell costs {3} less to cast if it targets a creature whose controller has eight or more cards in their graveyard. Gain control of target creature with mana value X.\"");
+for (const n of [8, 7]) row(`op has ${n} cards in their graveyard: four mana ${n === 8 ? 'takes' : 'does not take'} their Hill Giant (mana value 4)`, () => {
+  const H = mk({ me: ["Lullmage's Domination"], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), ld = H.put("me:Lullmage's Domination", 'hand'); H.put('op:Hill Giant'); H.settle(); H.t.active = g;
+  for (let i = 0; i < n; i++) op.move(op.you.library[0], 'graveyard');
+  for (const m of 'UUUCCCC') g.you.pool.push(m);
+  const info = g.castable(ld, 'hand'); g.you.pool.length = 0;
+  check(`seven mana: X up to ${n === 8 ? 7 : 4}`, info && info.x === (n === 8 ? 7 : 4), info && info.x);
+  H.cast("me:Lullmage's Domination", { pool: 'UUUC', aim: 'op:Hill Giant' }); H.settle();
+  check(n === 8 ? 'Hill Giant is mine' : 'Hill Giant stays op\'s', H.bf('me').includes('Hill Giant') === (n === 8) && H.bf('op').includes('Hill Giant') === (n !== 8), [H.bf('me'), H.bf('op'), H.log(/Lullmage|control/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

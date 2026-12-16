@@ -463,10 +463,15 @@ function aimOf(words, def) {
   // "a creature with flying", "a creature you control with a +1/+1 counter on it", "a permanent with mana value 1",
   // "an attacking nontoken creature", "a Mount or Vehicle you control"): each kind of word is any-of, the kinds all hold.
   const hu = / that was dealt damage this turn$/.test(w);   // T312: "a creature that was dealt damage this turn" (Bitter Downfall)
-  const m = /^(?:a|an|one or more) (.+?)( you control| you don't control| an opponent controls)?((?: with (?:flying|a \+1\/\+1 counter on it|mana value \d+(?: or (?:less|greater))?))*)$/.exec(hu ? w.replace(/ that was dealt damage this turn$/, '') : w);
+  // T326: "a creature whose controller has eight or more cards in their graveyard" (Lullmage's Domination): its controller's graveyard
+  const cg = / whose controller has (\w+) or more cards in their graveyard$/.exec(w), cgN = cg ? (/^\d+$/.test(cg[1]) ? +cg[1] : NUMW[cg[1]]) : null;
+  if (cg && !cgN) return null;
+  const w0 = cg ? w.slice(0, cg.index) : w;
+  const m = /^(?:a|an|one or more) (.+?)( you control| you don't control| an opponent controls)?((?: with (?:flying|a \+1\/\+1 counter on it|mana value \d+(?: or (?:less|greater))?))*)$/.exec(hu ? w0.replace(/ that was dealt damage this turn$/, '') : w0);
   if (!m) return null;
   const out = { types: [], subs: [], legendary: null, commander: false, ctl: m[2] === ' you control' ? 'you' : m[2] ? 'opp' : null };
   if (hu) out.hurt = true;
+  if (cgN) out.ctlGy = cgN;
   const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
   for (const x of m[1].split(/\s+/)) {
     if (x === 'or' || x === 'and/or') continue;
@@ -507,6 +512,7 @@ function aimFits(aim, o, h, src, s) {
   if (aim.kw && !(home.hasKw ? home.hasKw(o, aim.kw) : false)) return false;
   if (aim.p1 && !((o.counters && o.counters['+1/+1']) > 0)) return false;
   if (aim.hurt && o.hurtKey !== (home.dmgKey ? home.dmgKey() : home.turnKey)) return false;
+  if (aim.ctlGy && !((home.you && home.you.graveyard ? home.you.graveyard.length : 0) >= aim.ctlGy)) return false;   // T326 (Lullmage's Domination)
   if (aim.mv) { const v = o.def.mv || 0; if (aim.mv.cmp === 'eq' ? v !== aim.mv.n : aim.mv.cmp === 'less' ? v > aim.mv.n : v < aim.mv.n) return false; }
   return true;
 }
