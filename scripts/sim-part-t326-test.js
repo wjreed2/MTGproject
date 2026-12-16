@@ -6799,5 +6799,18 @@ row('cast on my Gray Ogre: 3/3 flying haste Ogre Dragon; Memnite not a Dragon; {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Salvaging Station: {T}: return target noncreature artifact card with mana value 1 or less from your graveyard to the battlefield; whenever a creature dies, you may untap it');
+row('graveyard Sol Ring (1), Memnite (creature), Mind Stone (2): Sol Ring returns; a creature dies: untapped', () => {
+  const H = mk({ me: ['Salvaging Station', 'Sol Ring', 'Memnite', 'Mind Stone', 'Doom Blade'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const st = H.put('me:Salvaging Station'); const sr = H.put('me:Sol Ring', 'graveyard'), mm = H.put('me:Memnite', 'graveyard'), ms = H.put('me:Mind Stone', 'graveyard');
+  const go = H.put('op:Gray Ogre'); H.settle();
+  H.activate('me:Salvaging Station', 0, {}); H.settle();
+  check('Sol Ring on my battlefield; Memnite and Mind Stone still in the graveyard; Station tapped', sr.zone === 'battlefield' && mm.zone === 'graveyard' && ms.zone === 'graveyard' && st.tapped, [sr.zone, mm.zone, ms.zone, st.tapped]);
+  H.ans.may = true; H.cast('me:Doom Blade', { pool: ['B', 'C'], aim: go }); H.settle();
+  check('Gray Ogre died; Station untapped', go.zone !== 'battlefield' && !st.tapped, [go.zone, st.tapped, H.log(/Station|untap/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
