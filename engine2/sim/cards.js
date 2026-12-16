@@ -1945,6 +1945,10 @@ function tokenAbilities(text) {
     effects: [{ op: 'sacrifice_forced', target: { who: 'you', object: { or_self: true } } },
       { op: 'reanimate', zone_from: 'graveyard', zone_to: 'battlefield', target: { who: 'you', object: { named: m[1], zone: 'graveyard' }, n_targets: 1 }, text: 'return target card named ' + m[1] + ' from your graveyard to the battlefield' },
       { op: 'grant_keyword', keyword: 'Haste', duration: 'eot', text: 'It gains haste until end of turn.' }] }));
+  // T326: "{3}{W}{B}{B}, {T}, Sacrifice this token: Return a card named Deathpact Angel from your graveyard to the battlefield."
+  // (Deathpact Angel's Cleric): an untargeted return of a card of that name (the reanimate shape Rekindling Phoenix's Elemental uses)
+  take(/((?:\{[^}]+\})+(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): return a card named ([a-z0-9' ,-]+?) from your graveyard to the battlefield\.?/i, m => ({ kind: 'activated', cost: cost(m[1]),
+    effects: [{ op: 'reanimate', zone_from: 'graveyard', zone_to: 'battlefield', target: { who: 'you', object: { named: m[2], zone: 'graveyard' } }, text: 'Return a card named ' + m[2] + ' from your graveyard to the battlefield.' }] }));
   // T326: "At the beginning of your upkeep, sacrifice another creature. If you can't, this token deals 6 damage to you." (Rite of
   // Belzenlok's Demon): Lord of the Pit's own shape (a forced sacrifice of another creature, "if you can't" the damage)
   take(/at the beginning of your upkeep, sacrifice another creature\. if you can'?t, this (?:token|creature) deals (\d+) damage to you\.?/i, m => ({ kind: 'triggered',

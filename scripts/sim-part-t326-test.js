@@ -8358,5 +8358,19 @@ for (const others of [true, false]) row(`my upkeep with the Demon ${others ? 'an
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Deathpact Angel: dies: a 1/1 Cleric token with \"{3}{W}{B}{B}, {T}, Sacrifice this token: Return a card named Deathpact Angel from your graveyard to the battlefield.\"");
+row("the Angel dies; the Cleric's ability returns it from my graveyard", () => {
+  const H = mk({ me: ['Deathpact Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), da = H.put('me:Deathpact Angel', 'battlefield'); H.settle();
+  g.destroy(da); H.settle();
+  const cl = g.bf.find(o => o.def.name === 'Cleric');
+  check('Angel in the graveyard, a Cleric token', da.zone === 'graveyard' && !!cl, [da.zone, g.bf.map(o => o.def.name)]);
+  if (!cl) return;
+  cl.sick = false;
+  const r = H.activate('me:Cleric', 0, { pool: ['W', 'B', 'B', 'C', 'C', 'C'] });
+  check('activated; Deathpact Angel back on the battlefield, the Cleric gone', r === true && g.bf.some(o => o.def.name === 'Deathpact Angel') && !g.bf.some(o => o.def.name === 'Cleric'), [r, g.bf.map(o => o.def.name), H.log(/Cleric|Angel|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
