@@ -6682,5 +6682,20 @@ row('after chapter III: Gray Ogre (an Ogre) not castable for {1}{R}; Hill Giant 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Nick Fury, Agent of S.H.I.E.L.D.: power-up: two +1/+1 counters, look at the top seven, you may put a Hero, Equipment, or Vehicle card onto the battlefield; if it's a double-faced card, you may transform it");
+for (const [card, dfc] of [['Neglected Heirloom // Ashmouth Blade', true], ['Bonesplitter', false]]) row(`person, ${card.split(' // ')[0]} on top: put onto the battlefield${dfc ? ', transformed (Ashmouth Blade)' : ', no transform offered'}`, () => {
+  const H = mk({ me: ['Nick Fury, Agent of S.H.I.E.L.D.', card, 'Memnite', 'Gray Ogre'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const nf = H.put('me:Nick Fury, Agent of S.H.I.E.L.D.');
+  const c = H.find('me:' + card); g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(c); H.settle();
+  H.ans.may = true; H.ans.cards = [card];
+  const a0 = H.asked.length;
+  H.activate('me:Nick Fury, Agent of S.H.I.E.L.D.', 0, { pool: ['W', 'U', 'B', 'R', 'G'] }); H.settle();
+  check('two +1/+1 counters on Nick Fury', (nf.counters || {})['+1/+1'] === 2, nf.counters);
+  check(dfc ? 'Ashmouth Blade on the battlefield (transformed)' : 'Bonesplitter on the battlefield', c.zone === 'battlefield' && (dfc ? /Ashmouth Blade/.test(c.def.name) : c.def.name === 'Bonesplitter'), [c.zone, c.def.name, H.log(/Nick|Heirloom|Ashmouth|Bonesplitter|transform/i, 6)]);
+  if (!dfc) check('no transform asked', !H.asked.slice(a0).some(x => /transform/i.test(x)), H.asked.slice(a0));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

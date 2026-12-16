@@ -1082,7 +1082,7 @@ function entered(n, phrase, raw) {
 }
 const STAT = { 'cards in hand': 'hand', creatures: 'creatures', lands: 'lands', life: 'life' };
 // The words of "it's a(n) …": colours, supertypes, card types, "non…", and subtypes (capitalised in the printed words).
-const KNOWN = new Set(['white', 'blue', 'black', 'red', 'green', 'colorless', 'multicolored', 'monocolored', 'legendary', 'basic', 'nonbasic', 'snow', 'token',
+const KNOWN = new Set(['double-faced', 'white', 'blue', 'black', 'red', 'green', 'colorless', 'multicolored', 'monocolored', 'legendary', 'basic', 'nonbasic', 'snow', 'token',
   'artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'instant', 'sorcery', 'battle', 'kindred', 'permanent']);
 const ATT = new Set(['enchanted', 'equipped']);
 const nameWord = (w, raw) => new RegExp('\\b' + w.charAt(0).toUpperCase() + w.slice(1) + '\\b').test(String(raw || ''));
@@ -1375,7 +1375,9 @@ function readText(text) {
   for (const [re, mk] of READ) { const m = re.exec(t); if (!m) continue; rd = mk(m, t, text); if (rd) break; }
   if (!rd) {
     const lt = legacyNorm(text), raw = String(text == null ? '' : text);
-    if (!WORDS.some(re => re.test(lt)) && !FLOW.some(([re, trim]) => re.test(trim ? raw.trim() : raw)))
+    // (T326: WORDS 47, a die row's dash, is not the hyphen inside a word: "If it's a double-faced card", Nick Fury)
+    const inWordOnly = !/—|–|(?<![a-z])-|-(?![a-z])/.test(lt);
+    if (!WORDS.some((re, i) => !(i === 47 && inWordOnly) && re.test(lt)) && !FLOW.some(([re, trim]) => re.test(trim ? raw.trim() : raw)))
       for (const [re, mk] of READ_TAIL) { const m = re.exec(t); if (!m) continue; rd = mk(m, t, text); if (rd) break; }
     // P33b: "Activate only if <condition>" (602.5b): the condition's own words, read as they are read anywhere else, when no
     // pattern above (and no WORDS / FLOW pattern but the generic "activate only" one, FLOW 31) knows the whole sentence

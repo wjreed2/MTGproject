@@ -2730,6 +2730,8 @@ function isWord(g, o, w) {
   if (w === 'basic' || w === 'snow') return !!(d.supertypes && d.supertypes.has(w));
   if (w === 'nonbasic') return !(d.supertypes && d.supertypes.has('basic'));
   if (w === 'token') return !!o.isToken;
+  // T326: "If it's a double-faced card" (Nick Fury, Agent of S.H.I.E.L.D.): a transforming or modal double-faced card (712.1), either face up
+  if (w === 'double-faced') return d.layout === 'transform' || d.layout === 'modal_dfc' || !!o.frontDef;
   if (w === 'enchanted' || w === 'equipped') return onBf && (h.table ? h.table.games : [h]).some(x => x.bf.some(e => e.attachedTo === o && (w === 'enchanted' ? e.def.isAura : e.def.isEquipment)));   // T242 (Karametra's Blessing)
   if (w === 'permanent') return !!d.isPermanent;
   if (w === 'creature') return onBf ? h.isCreature(o) : (!!d.isCreature || d.types.has('creature'));
