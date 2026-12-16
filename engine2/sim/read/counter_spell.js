@@ -241,6 +241,9 @@ function destOf(t) {
   return null;
 }
 const COUNTERED_WAY = /^if (?:that|the) spell is countered this way$/i;   // (T171: "the spell", Delay)
+// T326: "If a permanent spell is countered this way, exile it instead …" (Thranduil's Decree): the destination only for a
+// countered spell of those types (rd.destIf; anything else goes to the graveyard)
+const COUNTERED_KIND = /^if an? ((?:permanent|artifact|creature|enchantment|planeswalker|battle|land|instant|sorcery)(?:(?:,|,? or) (?:artifact|creature|enchantment|planeswalker|battle|land|instant|sorcery))*) spell is countered this way$/i;
 
 function walkAbility(a, def) {
   const map = assign(a, 'counter_spell', VERB);
@@ -251,8 +254,10 @@ function walkAbility(a, def) {
   const sweep = list => {
     for (const x of list || []) {
       if (!x || typeof x !== 'object') continue;
-      if (x.condition && COUNTERED_WAY.test(String(x.condition.text || '').trim())) {
+      const kind = x.condition && COUNTERED_KIND.exec(String(x.condition.text || '').trim());
+      if (x.condition && (COUNTERED_WAY.test(String(x.condition.text || '').trim()) || kind)) {
         const subs = x.op === 'branch' ? (x.sub || []) : [x];
+        if (kind) for (const c of counters) if (!c.rd.notCounter) c.rd.destIf = kind[1].toLowerCase().split(/,? or |, /);
         for (const s of subs) {
           const t = s.text || (subs.length === 1 && x.text) || '';
           const d = destOf(t);
@@ -284,4 +289,7 @@ function parse(def) {
   for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities', 'cmdAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walkAbility(a, def); }
 }
 
-module.exports = { parse, read, destOf, spellAlt };
+/** The countered card fits "if a(n) <kind> spell is countered this way" (rd.destIf). */
+const destFits = (rd, def) => !rd.destIf || rd.destIf.some(t => (t === 'permanent' ? !!def.isPermanent : def.types.has(t)));
+
+module.exports = { parse, read, destOf, spellAlt, destFits, COUNTERED_KIND };

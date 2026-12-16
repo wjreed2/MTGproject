@@ -8208,5 +8208,27 @@ row("cast Ardent Plea with Sol Ring on top: cascade casts Sol Ring free, once", 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Thranduil's Decree: counter target spell. If a permanent spell is countered this way, exile it instead; you may cast that card free as long as it remains exiled");
+for (const [sp, pool] of [['Hill Giant', ['R', 'R', 'R', 'R']], ['Shock', ['R']]]) {
+  row(`op's ${sp} countered: ${sp === 'Shock' ? 'an instant: to the graveyard, no permission' : 'exiled; I cast it free (no mana), it enters under my control'}`, () => {
+    const H = mk({ me: ["Thranduil's Decree"], op: [sp], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), card = H.find('op:' + sp);
+    H.respondWith('me', "Thranduil's Decree", { aim: 'op:' + sp, pool: ['U', 'U', 'C', 'C'] });
+    H.cast('op:' + sp, { pool, aim: sp === 'Shock' ? 'player:me' : undefined }); H.settle();
+    check(`${sp} countered`, H.log(new RegExp(sp + ' is countered'), 5).length === 1, H.log(/Decree|countered/i, 5));
+    if (sp === 'Shock') {
+      check('Shock in its owner\'s graveyard, not exile', card.zone === 'graveyard', card.zone);
+      H.turn('me', { main1: () => { g.you.pool.push('R'); const info = g.castable(card, 'graveyard') || g.castable(card, 'exile'); if (info) g.cast(card, info); H.settle(); } });
+      check('no permission to cast it: Shock stays in the graveyard', card.zone === 'graveyard', [card.zone, H.log(/Shock/, 5)]);
+    } else {
+      check('Hill Giant exiled', card.zone === 'exile', card.zone);
+      // (the op's card is cast through a stand-in in my exile, Game#borrow)
+      H.turn('me', { main1: () => { const o = g.you.exile.find(x => x.def.name === 'Hill Giant'); const info = o && g.castable(o, 'exile'); if (info) g.cast(o, info); H.settle(); } });
+      check('Hill Giant cast free from exile (no mana in the pool), on my battlefield', g.bf.some(o => o.def.name === 'Hill Giant') && !H.G('op').bf.some(o => o.def.name === 'Hill Giant'), [g.bf.map(o => o.def.name), H.log(/Hill Giant/, 6)]);
+    }
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
