@@ -7708,5 +7708,19 @@ row('without the Coven ability the Angel blocks it (op takes nothing)', () => {
   check('op took 0', l0 - og.you.life === 0, [l0 - og.you.life]);
 });
 
+console.log('Dig Up the Body: Casualty 1; mill two cards, then you may return a creature card from your graveyard to your hand');
+row('cast with Elvish Archers to sacrifice: the copy and the spell each mill two (four milled), creature cards come back', () => {
+  const H = mk({ me: ['Dig Up the Body', 'Elvish Archers', 'Craw Wurm', 'Serra Angel', 'Hill Giant', 'Shivan Dragon'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ea = H.put('me:Elvish Archers', 'battlefield'); H.settle();
+  for (const n of ['Craw Wurm', 'Serra Angel', 'Hill Giant', 'Shivan Dragon']) { const o = g.you.hand.concat(g.you.library, g.you.graveyard).find(x => x.def.name === n); g.you.hand = g.you.hand.filter(x => x !== o); g.you.library = g.you.library.filter(x => x !== o); o.zone = 'library'; g.you.library.unshift(o); }
+  const dig = g.you.hand.concat(g.you.library).find(o => o.def.name === 'Dig Up the Body'); g.you.library = g.you.library.filter(o => o !== dig); if (!g.you.hand.includes(dig)) { dig.zone = 'hand'; g.you.hand.push(dig); }
+  const lib0 = g.you.library.length, hand0 = g.you.hand.length;
+  H.cast('me:Dig Up the Body', { pool: 'B11' }); H.settle();
+  const milled = lib0 - g.you.library.length;
+  check('Archers sacrificed for casualty; the spell and its copy mill four', H.log(/casualty 1: sacrifices Elvish Archers/, 3).length > 0 && milled === 4, [milled, H.log(/Dig|mill|casualty|copy|sacrifice|return/i, 10)]);
+  check('two creature cards returned to hand (one per copy)', g.you.hand.length - (hand0 - 1) === 2 && g.you.hand.every(o => o.def.types.has('creature') || o.def.isLand || o.def.name !== 'Dig Up the Body'), [g.you.hand.length - hand0 + 1, H.log(/return/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
