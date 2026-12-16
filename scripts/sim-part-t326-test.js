@@ -7952,5 +7952,22 @@ for (const nMod of [3, 2]) row(`${nMod} modified creatures: ${nMod === 3 ? 'Gray
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Ravager Wurm: "Destroy target land with an activated ability that isn\'t a mana ability."');
+row("op's Mishra's Factory is destroyed; a Forest (mana ability only) is never a target", () => {
+  const H = mk({ me: ['Ravager Wurm'], op: ["Mishra's Factory", 'Forest'], op2: [] }, { ai: true, cards });
+  const mf = H.put("op:Mishra's Factory", 'battlefield'), fo = H.put('op:Forest', 'battlefield'); H.settle();
+  H.put('me:Ravager Wurm', 'hand'); H.cast('me:Ravager Wurm', { pool: 'RGG111', modes: [1] }); H.settle();
+  check("Mishra's Factory destroyed, Forest stays", mf.zone === 'graveyard' && fo.zone === 'battlefield', [mf.zone, fo.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only a Forest: no land to destroy', () => {
+  const H = mk({ me: ['Ravager Wurm'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const fo = H.put('op:Forest', 'battlefield'); H.settle();
+  const F = require('../engine2/sim/filter');
+  check('the Forest does not fit the words', !F.matches(H.G('op'), { types: ['land'], text: "with an activated ability that isn't a mana ability" }, fo, null), true);
+  H.put('me:Ravager Wurm', 'hand'); H.cast('me:Ravager Wurm', { pool: 'RGG111', modes: [1] }); H.settle();
+  check('Forest stays', fo.zone === 'battlefield', fo.zone);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
