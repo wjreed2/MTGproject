@@ -9116,5 +9116,32 @@ row('Dig Up: a library of Hill Giants: printed (a basic land) finds nothing; cle
   }
 });
 
+console.log('Frontier Siege: Khans: at the beginning of each of your main phases, add {G}{G}; Dragons: a flier of yours enters, it may fight');
+row('Khans: {G}{G} in my first main phase and again in my second; none on op\'s turn', () => {
+  const H = mk({ me: ['Frontier Siege'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  g.pilot.chooseNamedMode = () => 'khans';
+  H.put('me:Frontier Siege'); H.settle();
+  let p1 = null, p2 = null;
+  H.turn('me', { main1: () => { p1 = g.you.pool.filter(c => c === 'G').length; }, main2: () => { p2 = g.you.pool.filter(c => c === 'G').length; } });
+  check('GG in each main phase', p1 === 2 && p2 === 2, [p1, p2, H.log(/Siege|add/i, 6)]);
+  const n0 = H.log(/Frontier Siege/i, 50).length;
+  H.turn('op', {});
+  check("nothing on op's turn", H.log(/Frontier Siege/i, 50).length === n0);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Dragons: my Wind Drake enters, fights op's Memnite (no GG at my main phases)", () => {
+  const H = mk({ me: ['Frontier Siege', 'Wind Drake'], op: ['Memnite'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  g.pilot.chooseNamedMode = () => 'dragons';
+  H.put('me:Frontier Siege'); const mn = H.put('op:Memnite'); H.settle();
+  H.cast('me:Wind Drake', { pool: 'UCC', aim: 'op:Memnite' });
+  check('Memnite died in the fight', mn.zone === 'graveyard', [mn.zone, H.log(/fight|Drake|Memnite/i, 5)]);
+  let p1 = null;
+  H.turn('me', { main1: () => { p1 = g.you.pool.filter(c => c === 'G').length; } });
+  check('no GG', p1 === 0, [p1]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -56,7 +56,11 @@ function read(rec, def) {
   // "Untap each creature you control … during each other player's untap step" filed as a turn_begins trigger: a static rule
   // (502.3) that read/untap.js moves to the statics (Game#_othersUntap): not a trigger at all
   const rd = /^untap [^.]* during each other player's untap step\.?$/i.test(String(rec.a.text || '').trim()) ? { staticRule: true } : readHead(rec.a.text);
-  const c = tr.condition && tr.condition.text;
+  let c = tr.condition && tr.condition.text;
+  // T326: a Siege's mode record ("• Khans — At the beginning of each of your main phases, …", Frontier Siege): the data's
+  // "Khans chosen; <the head restated> (precombat and postcombat)" — the mode is Game's (obj.chosenMode, its "Khans —" label)
+  { const lab = /^\s*(?:•\s*)?([a-z][a-z ]*?) —/i.exec(rec.a.text || ''), m = c && /^([a-z]+) (?:was |is )?chosen;\s*(.+)$/i.exec(c);
+    if (lab && m && lc(lab[1]) === lc(m[1])) c = m[2].replace(/\s*\((?:precombat and postcombat|precombat or postcombat)\)\s*$/i, ''); }
   if (!rd.unread && !rd.staticRule) {
     const sp = splitCond(c, rd.head);
     if (!sp) rd.unread = 'condition: ' + lc(c);
