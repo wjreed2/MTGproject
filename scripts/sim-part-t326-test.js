@@ -6923,5 +6923,19 @@ for (const pw of [true, false]) row(`read ahead chapter I, ${pw ? 'Ajani Goldman
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Nathan Drake, Treasure Hunter: whenever it attacks, exile the top card of each player's library; you may cast a spell from among those cards (mana as though any colour for spells you don't own)");
+for (const lands of [true, false]) row(`attacks; tops: my Island, op's Hill Giant, op2's Gray Ogre; ${lands ? 'four non-red lands: Hill Giant cast with any-colour mana, the Ogre stays in op2\'s exile' : 'no lands: nothing cast, both stay exiled'}`, () => {
+  const H = mk({ me: ['Nathan Drake, Treasure Hunter'], op: ['Hill Giant'], op2: ['Gray Ogre'], }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Nathan Drake, Treasure Hunter'); if (lands) for (const l of ['Forest', 'Plains', 'Swamp', 'Island']) H.put('me:' + l);
+  const top = (seat, nm) => { const gg = H.G(seat), o = H.find(seat + ':' + nm); if (o.zone !== 'library') gg.move(o, 'library'); gg.you.library.splice(gg.you.library.indexOf(o), 1); gg.you.library.unshift(o); return o; };
+  const isl = lands ? null : top('me', 'Island'), hg = top('op', 'Hill Giant'), og = top('op2', 'Gray Ogre'); if (lands) top('me', 'Mountain'); H.settle();
+  H.turn('me', { attack: [['me:Nathan Drake, Treasure Hunter', 'op']] });
+  const mine = g.bf.find(o => o.def.name === 'Hill Giant');
+  check(lands ? 'Hill Giant on my battlefield' : 'Hill Giant still in op\'s exile', lands ? !!mine : hg.zone === 'exile', [hg.zone, !!mine, H.log(/Nathan|exile|cast|Giant/i, 10)]);
+  check('Gray Ogre still in op2\'s exile', og.zone === 'exile' && H.G('op2').you.exile.includes(og), og.zone);
+  check(lands ? 'one spell cast (the Ogre not)' : 'nothing cast', !g.bf.some(o => o.def.name === 'Gray Ogre') && (lands || !mine), g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

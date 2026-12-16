@@ -709,6 +709,10 @@ function classify(e, rd, w, at, def, a) {
       if (pc) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = true; rd.altPay = /life/.test(pc[1]) ? 'life' : 'energy'; return; }
       // P15d: "You may cast that card by discarding a card rather than paying its mana cost" (The Infamous Cruelclaw)
       if (/^you may cast (?:that card|it) by discarding a card rather than paying its mana cost$/.test(w)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = true; rd.altPay = 'discard'; return; } }
+    // T326: "Whenever Nathan Drake attacks, exile the top card of each player's library. You may cast a spell from among those
+    // cards." (Nathan Drake, Treasure Hunter): one of the cards that exile just took, now, paying its costs (pool 'last')
+    if (/^you may cast a spell from among those cards$/.test(w) && !rd.free && from === 'exile' && !/\b(?:during|for as long|until|this turn|while)\b/.test(at)
+      && /\bexile the top card of each (?:player'?s|opponent'?s) library\. you may cast a spell from among those cards\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = false; return; }
     // "You may cast that card. If you don't, …" (Chandra, Torch of Defiance): cast now, during resolution, for its cost (608.2g)
     if (/^you may cast (?:that card|it|the exiled card)$/.test(w) && !/\b(?:during|for as long|until|this turn|while)\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = false; return; }
     rd.form = 'permit'; rd.dur = durOf(w, at, e);
