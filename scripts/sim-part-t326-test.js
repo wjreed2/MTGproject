@@ -6509,5 +6509,19 @@ row("Fury Charm (person, third mode) on my suspended Rift Bolt (3): 1 left", () 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Closing Statement ({3}{W}{B}): costs {2} less to cast during your end step");
+row('three lands (Plains, Swamp, Island): not castable in my main phase, castable in my end step; on op\'s turn in its end step: not', () => {
+  const H = mk({ me: ['Closing Statement', 'Plains', 'Swamp', 'Island'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  for (const l of ['Plains', 'Swamp', 'Island']) H.put('me:' + l); H.put('op:Hill Giant'); H.settle();
+  const cs = g.you.library.concat(g.you.hand).find(o => o.def.name === 'Closing Statement'); g.move(cs, 'hand');
+  let main = null, end = null;
+  H.turn('me', { main1: () => { main = !!g.castable(cs, 'hand'); const was = g.phase; g.phase = 'end'; try { end = !!g.castable(cs, 'hand'); } finally { g.phase = was; } } });
+  check('main 1: no; end step: yes', main === false && end === true, [main, end]);
+  let oppEnd = null;
+  H.turn('op', { main1: () => { const was = g.phase; g.phase = 'end'; try { oppEnd = !!g.castable(cs, 'hand'); } finally { g.phase = was; } } });
+  check("op's turn: no", oppEnd === false, oppEnd);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -2437,6 +2437,7 @@ function evalRd(g, rd, ctx, src) {
       return undefined;
     }
     case 'your_turn': return rd.neg ? !myTurn(g) : myTurn(g);
+    case 'your_step': return myTurn(g) && g.phase === rd.step;   // T326 (Closing Statement)
     case 'ring_tempted': return (g.ringTempted || 0) >= rd.n && (rd.bearer !== 'self' || (!!src && g.ringBearer === src && src.zone === 'battlefield'));   // T96 (read/branch.js)
     case 'attacked_you': return (g.table ? g.table.games : [g]).some(h => h !== g && h.attackPlan && h.bf.some(o => o.attacking && ((p => !!p && p.game === g)(h.attackPlan.get(o)) || (rd.walkers && h.walkerPlan && (w => !!w && w.zone === 'battlefield' && g.bf.includes(w))(h.walkerPlan.get(o))))));   // (T211 walkers: "you and/or a planeswalker you control")
     case 'that_attacked_last': { const ev = ctx && ctx.evt, p0 = ev && (ev.opp || ev.player); if (!p0) return false;   // T211 (O-Kagachi)

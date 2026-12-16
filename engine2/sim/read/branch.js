@@ -33,6 +33,7 @@
 //   turn         this turn's history: what = attacked | died | left_yours (revolt) | gained | opp_lost | player_lost | lost_none | no_spell |
 //                token | land_entered | sacrificed (word); n (at least); neg ("unless you attacked this turn")
 //   your_turn    it's your turn (neg: "unless it's your turn")
+//   your_step    it's your turn and that step of it (step 'end': "during your end step")
 //   opp_tax      "that player may pay {1} for each <type> they control / {X}, where X is the number of cards in their hand. If they
 //                don't": per (type | hand); holds when not paid (effects.js runList asks)
 //   attacked_you a creature is attacking you (an opponent's attacker whose plan names you)
@@ -462,6 +463,8 @@ const READ = [
   [/^unless they control a commander$/, () => ({ k: 'pl_unless', cmdr: true, neg: true })],   // Crimson Honor Guard (the player the trigger is about)
   [/^unless they have exactly (\w+) or exactly (\w+) cards in hand$/, m => (num(m[1]) == null || num(m[2]) == null ? null : { k: 'pl_unless', hand: [num(m[1]), num(m[2])], neg: true })],   // Skullcage
   [/^unless it'?s your turn$/, () => ({ k: 'your_turn', neg: true })],
+  // T326: "This spell costs {2} less to cast during your end step" (Closing Statement): your turn, its end step (filter.js)
+  [/^during your end step$/, () => ({ k: 'your_step', step: 'end' })],
   [/^if (?:a creature|one or more creatures) (?:is|are) attacking you$/, () => ({ k: 'attacked_you' })],   // Heroic Return's cost: an attacker sent at you (planeswalkers aside)
   [/you'?re not the monarch|you aren'?t the monarch/, () => ({ k: 'monarch', who: 'not_you' })],
   [/an opponent is the monarch/, () => ({ k: 'monarch', who: 'opp' })],
