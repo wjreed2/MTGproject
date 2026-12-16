@@ -5856,5 +5856,18 @@ row("an opponent's Masako does not let my tapped creatures block (declared, refu
   check('unblocked: 2 damage', life - me.you.life === 2, [life, me.you.life]);
 });
 
+console.log('Spawnsire of Ulamog: {20}: cast any number of Eldrazi spells from among cards you own outside the game (a Commander game has none)');
+row('{20} paid: nothing is cast, no gap; the {4} ability makes two Eldrazi Spawn', () => {
+  const H = mk({ me: ['Spawnsire of Ulamog'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Spawnsire of Ulamog', 'battlefield');
+  const n0 = g.bf.length;
+  H.activate('me:Spawnsire of Ulamog', 1, { pool: Array(20).fill('C') });
+  check('nothing entered', g.bf.length === n0, g.bf.map(o => o.def.name));
+  check('noted: no card outside the game', H.log(/outside the game/).length > 0, H.log(/./, 6));
+  H.activate('me:Spawnsire of Ulamog', 0, { pool: ['C', 'C', 'C', 'C'] });
+  check('two Spawn', g.bf.filter(o => o.isToken && /Spawn/.test(o.def.name)).length === 2, g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

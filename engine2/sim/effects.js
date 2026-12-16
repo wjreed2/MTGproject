@@ -6519,6 +6519,7 @@ const OPS = {
   play_from_zone(g, e, ctx) {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
     if (rd.ifDidnt && !ctx.announcing && ctx.prevDid) return false;   // T326 (Spark of Creativity: "If you don't" after the may-damage)
+    if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to cast'); return false; }   // (T326: read/play_from_zone.js)
     if (rd.form === 'commanders_in') {   // T344 (read/play_from_zone.js: Tevesh Szat's −10): every commander in a command zone, onto yours
       if (ctx.announcing) return false;
       const out = [];

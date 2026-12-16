@@ -188,6 +188,9 @@ function classify(e, rd, w, at, def, a) {
     w = sent[0].replace(/,? and you may spend mana as though[^.]*$/, '').trim(); rd.words = w; rd.anyMana = true;
   }
   if (e.rdBy) { rd.form = 'by'; rd.by = e.rdBy; return; }       // another reader's effect does this clause (read/draw.js, read/exile.js)
+  // T326 (Spawnsire of Ulamog: "Cast any number of Eldrazi spells from among cards you own outside the game without paying their
+  // mana costs"): a Commander game has no cards outside the game (as read/reveal.js 'outside', Vivien, Arkbow Ranger): none to cast
+  if (/^(?:you may )?cast (?:any number of |up to \w+ )?(?:[a-z]+ )?spells? from among cards you own outside the game\b/.test(w)) { rd.form = 'outside'; return; }
   if (require('./cost').energyAlt(at)) { rd.form = 'by'; rd.by = 'granted_cost'; return; }   // T326 (Nissa, Worldsoul Speaker): an alternative cost of energy, Game#grantedAlts
   // T301: "When this creature dies, put each permanent card exiled with it onto the battlefield under the control of that card's
   // owner." (Trove Warden): every linked card of that kind, each under its owner's control (rd.each, rd.ownerCtl)
