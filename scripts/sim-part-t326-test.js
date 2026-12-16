@@ -7589,5 +7589,21 @@ row('three levels with nine snow Forests, then an attack draws a card', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Eldrazi Mimic: whenever another colorless creature you control enters, you may change its base power and toughness to that creature's power and toughness until end of turn");
+row('Wurmcoil Engine enters under my control: the Mimic is 6/6 this turn, 2/1 after', () => {
+  const H = mk({ me: ['Eldrazi Mimic', 'Wurmcoil Engine'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), em = H.put('me:Eldrazi Mimic', 'battlefield'); H.settle();
+  H.put('me:Wurmcoil Engine', 'battlefield'); H.settle();
+  check('6/6', g.chars(em).power === 6 && g.chars(em).toughness === 6, [g.chars(em).power, g.chars(em).toughness, H.log(/Mimic/i, 4)]);
+  H.turn('op', {});
+  check('2/1 again', g.chars(em).power === 2 && g.chars(em).toughness === 1, [g.chars(em).power, g.chars(em).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("a colored creature (Serra Angel) entering: nothing", () => {
+  const H = mk({ me: ['Eldrazi Mimic', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), em = H.put('me:Eldrazi Mimic', 'battlefield'); H.settle(); H.put('me:Serra Angel', 'battlefield'); H.settle();
+  check('2/1', g.chars(em).power === 2, [g.chars(em).power]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
