@@ -8721,5 +8721,18 @@ for (const [pool, mill] of [[['B', 'C', 'C', 'C', 'C'], 0], [['B', 'B', 'B', 'C'
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Lim-Dûl the Necromancer: whenever a creature an opponent controls dies, you may pay {1}{B}. If you do, return that card to the battlefield under your control. If it's a creature, it's a Zombie in addition to its other creature types");
+for (const lands of [2, 0]) row(`Shock kills the opponent's Gray Ogre; ${lands ? 'two Swamps: paid, the Ogre returns under my control as a Zombie' : 'no mana: it stays in the graveyard'}`, () => {
+  const H = mk({ me: ['Lim-Dûl the Necromancer', 'Shock', 'Swamp', 'Swamp'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const F = require('../engine2/sim/filter');
+  H.put('me:Lim-Dûl the Necromancer'); for (let i = 0; i < lands; i++) H.put('me:Swamp');
+  const go = H.put('op:Gray Ogre'); H.settle();
+  H.cast('me:Shock', { pool: ['R'], aim: 'op:Gray Ogre' }); H.settle();
+  const back = g.bf.find(o => o.def.name === 'Gray Ogre');   // a new object once it returns; g.bf is my side
+  if (lands) check('Gray Ogre on the battlefield, mine, a Zombie and still an Ogre', !!back && F.hasSub(g, back, 'zombie') && F.hasSub(g, back, 'ogre'), [!!back, H.log(/Lim|Ogre|return|pay/i, 6)]);
+  else check('Gray Ogre stays in the graveyard', !back && H.G('op').you.graveyard.some(o => o.def.name === 'Gray Ogre'), [go.zone, H.log(/Lim|Ogre|return|pay/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
