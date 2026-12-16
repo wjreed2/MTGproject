@@ -1004,7 +1004,7 @@ function read(n) {
 }
 
 // "among" groups quantity counts: "[other] <types or subtypes, and/or> you control"
-const AMONG = /^(?:other )?[a-z ,/-]+? you control(?: that entered (?:the battlefield )?this turn)?$/;   // (T263: 'that entered this turn', Alena: filter.js keeps those whose enteredTid is this turn's)
+const AMONG = /^(?:other )?[a-z ,/-]+? you control(?: that entered (?:the battlefield )?this turn| with (?:flying|trample|reach|haste|vigilance|deathtouch|lifelink|menace|first strike|defender))?$/;   // (T326: 'with flying', The Lord of the Eagles: filter.js keeps those with the keyword now)   // (T263: 'that entered this turn', Alena: filter.js keeps those whose enteredTid is this turn's)
 
 const lockOf = kind => (kind === 'static' ? 'continuous' : 'resolve');
 

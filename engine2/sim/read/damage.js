@@ -686,6 +686,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // T326: read now: one target per opponent among that player's creatures, chosen as it goes on the stack (rd.to 'per_opp',
   // effects.js dealDamage)
   if (!rd.unread && rd.to === 'each' && rd.each && !rd.each.perms && /^for each opponent, choose up to one target creature that player controls\.[^.]*\bdeals [^.]*\bdamage to each of those creatures\b/.test(at)) { rd.to = 'per_opp'; rd.each = null; }
+  // T326 (Mega Flare): the same filed under a repeat_for_each ("For each opponent, …"), the sub's own words "choose up to one target
+  // creature that player controls. ~ deals … damage … to each of the chosen creatures" (read before as damage to target opponents)
+  if (!rd.unread && rd.to === 'aim' && /^choose up to one target creature that player controls\. [^.]*\bdeals [^.]*\bdamage\b[^.]* to each of the chosen creatures\.?$/.test(lc(e.text || '').trim()) && /(?:^|[.\n] ?)for each opponent, choose up to one target creature that player controls\./.test(lc(at))) { rd.to = 'per_opp'; delete rd.aim; }
   else if (!rd.unread && rd.to === 'each' && rd.each && !rd.each.perms && /^for each opponent, choose up to one target [a-z ]+ that player controls\.[^.]*\bdeals [^.]*\bdamage to each of those\b/.test(at)) { rd.unread = 'per-opponent targets: ' + at.slice(0, 120); return rd; }
   // T326: "target enchantment deals damage … to its controller" (Enchanter's Bane): "its" is the target dealing it, so the player is
   // that permanent's controller (the dealing loop: aim_ctl), not the trigger's event's

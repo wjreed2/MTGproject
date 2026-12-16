@@ -8485,5 +8485,67 @@ row('nothing cast this turn: no card', () => {
   check('none drawn', g.you.hand.length === h0, [h0, g.you.hand.length, H.log(/April|draw/i, 6)]);
 });
 
+console.log("The Lunar Whale: as long as The Lunar Whale attacked this turn, you may play the top card of your library");
+row('Hill Giant on top: not castable from the library before the Whale attacks; castable after it attacked (crewed by Gray Ogre)', () => {
+  const H = mk({ me: ['The Lunar Whale', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const wh = H.put('me:The Lunar Whale'); H.put('me:Gray Ogre');
+  const g = H.G('me'); let before = null, after = null, hg = null;
+  const can = o => { for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); let r = false; try { r = g.castFromOptions().some(x => x.obj === o); } finally { g.you.pool.length = 0; } return r; };
+  H.turn('me', { main1: () => { hg = top(H, 'me:Hill Giant'); before = can(hg); }, attack: [['me:The Lunar Whale', 'op']], main2: () => { after = hg.zone === 'library' && g.you.library[0] === hg ? can(hg) : 'moved:' + hg.zone; } });
+  check('not before the attack, yes after it', before === false && after === true, [before, after, wh.attackedKey, H.log(/Whale|crew|attack/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a land on top after the Whale attacked: it may be played (Game#topLand)', () => {
+  const H = mk({ me: ['The Lunar Whale', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:The Lunar Whale'); H.put('me:Gray Ogre');
+  const g = H.G('me'); let before = null, after = null;
+  H.turn('me', { main1: () => { const f = g.you.library.find(o => o.def.name === 'Forest'); g.you.library.splice(g.you.library.indexOf(f), 1); g.you.library.unshift(f); before = !!g.topLand(); }, attack: [['me:The Lunar Whale', 'op']], main2: () => { after = g.you.library[0].def.isLand ? !!g.topLand() : 'top:' + g.you.library[0].def.name; } });
+  check('no land from the top before, one after', before === false && after === true, [before, after, H.log(/Whale|crew|attack|play/i, 6)]);
+});
+
+console.log("The Lord of the Eagles: this spell costs {X} less to cast, where X is the total power of creatures you control with flying");
+for (const [pool, ok] of [[['U', 'U', 'C', 'C', 'C'], true], [['U', 'U', 'C', 'C'], false]]) row(`Serra Angel (4, flying) and Hill Giant (3, no flying): {7}{U}{U} costs {3}{U}{U}; paid {${pool.join('}{')}}: ${ok ? 'cast' : 'not cast'}`, () => {
+  const H = mk({ me: ['The Lord of the Eagles', 'Serra Angel', 'Hill Giant'], op: [], op2: [] }, { ai: false, cards });
+  H.put('me:Serra Angel'); H.put('me:Hill Giant');
+  const lo = H.find('me:The Lord of the Eagles');
+  try { H.cast('me:The Lord of the Eagles', { pool }); } catch (_) { /* not castable */ } H.settle();
+  check(ok ? 'on the battlefield' : 'still in hand', lo.zone === (ok ? 'battlefield' : 'hand'), [lo.zone, H.log(/Lord|cast/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Mega Flare: for each opponent, choose up to one target creature that player controls. Mega Flare deals damage equal to the greatest power among creatures you control to each of the chosen creatures");
+row('Serra Angel (4) and Hill Giant (3) yours: 4 damage to a creature of each opponent (op Gray Ogre, op2 Craw Wurm 6/4 both die); no Dragon unkicked; opponents untouched', () => {
+  const H = mk({ me: ['Mega Flare', 'Serra Angel', 'Hill Giant'], op: ['Gray Ogre'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  H.put('me:Serra Angel'); H.put('me:Hill Giant'); const go = H.put('op:Gray Ogre'), cw = H.put('op2:Craw Wurm');
+  const lo = [H.G('op').you.life, H.G('op2').you.life];
+  H.cast('me:Mega Flare', { pool: ['R', 'C', 'C'] }); H.settle();
+  check('both creatures died', go.zone === 'graveyard' && cw.zone === 'graveyard', [go.zone, cw.zone, H.log(/Flare|damage|dies/i, 6)]);
+  check('no player damage, no Dragon', H.G('op').you.life === lo[0] && H.G('op2').you.life === lo[1] && !H.G('me').bf.some(o => o.def.name === 'Dragon'), [H.G('op').you.life, H.G('op2').you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only one opponent has a creature: that one is hit, nothing else', () => {
+  const H = mk({ me: ['Mega Flare', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant'), go = H.put('op:Gray Ogre');
+  H.cast('me:Mega Flare', { pool: ['R', 'C', 'C'] }); H.settle();
+  check('Gray Ogre died (3 damage)', go.zone === 'graveyard', [go.zone, H.log(/Flare|damage/i, 6)]);
+  check('Hill Giant untouched', hg.zone === 'battlefield' && !(hg.damage > 0), H.log(/Flare|damage/i, 6));
+});
+
+console.log("Icingdeath, Frost Tyrant: when it dies, create Icingdeath, Frost Tongue, an Equipment token with \"Equipped creature gets +2/+0,\" \"Whenever equipped creature attacks, tap target creature defending player controls,\" and equip {2}");
+row('Icingdeath dies: the Frost Tongue; equipped ({2}) to Gray Ogre, which is 4/2; Gray Ogre attacks: op\'s untapped Hill Giant is tapped', () => {
+  const H = mk({ me: ['Icingdeath, Frost Tyrant', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const ic = H.put('me:Icingdeath, Frost Tyrant'), og = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant');
+  const g = H.G('me'); g.destroy(ic); H.settle();
+  const tok = g.bf.find(o => o.isToken && /Frost Tongue/.test(o.def.name));
+  check('the Equipment token', !!tok && tok.def.isEquipment, [ic.zone, g.bf.map(o => o.def.name)]);
+  if (!tok) return;
+  const rec = tok.def.activated.find(r => /^equip\b/i.test(String(r.a.text || '')) || (r.a.effects || []).some(x => x.op === 'attach'));
+  const T = H.t, was = T.active; T.active = g; g.you.pool.push('C', 'C'); const info = rec && g.activatable(tok, rec); if (info) g.activate(tok, rec, info); g.you.pool.length = 0; H.settle(); T.active = was;
+  check('equipped to Gray Ogre: 4/2', tok.attachedTo === og && g.chars(og).power === 4 && g.chars(og).toughness === 2, [tok.attachedTo && tok.attachedTo.def.name, g.chars(og).power, g.chars(og).toughness]);
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  check('Hill Giant tapped by the trigger', hg.tapped === true || H.log(/tap Hill Giant|taps? Hill Giant/i, 3).length > 0, [hg.tapped, H.log(/Frost|tap|attack/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
