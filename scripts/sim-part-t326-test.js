@@ -8405,5 +8405,18 @@ row("Ozox dies: Jumblebones, which can't block; Jumblebones destroyed: Ozox back
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Nissa of Shadowed Boughs: −5: you may put a creature card with mana value less than or equal to the number of lands you control onto the battlefield from your hand or graveyard with two +1/+1 counters on it");
+for (const [where, lands, want] of [['graveyard', 4, 'Hill Giant'], ['hand', 4, 'Hill Giant'], ['graveyard', 3, 'Grizzly Bears']]) row(`${lands} lands, ${want === 'Hill Giant' ? 'only Hill Giant (4)' : 'Hill Giant (4) and Grizzly Bears (2)'} in my ${where}: ${want} enters with two +1/+1 counters; Nissa gets none`, () => {
+  const H = mk({ me: ['Nissa of Shadowed Boughs', 'Hill Giant', 'Grizzly Bears'].concat(Array(lands).fill('Forest')), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ni = H.put('me:Nissa of Shadowed Boughs', 'battlefield'); ni.counters = Object.assign({}, ni.counters, { loyalty: 6 });
+  for (let i = 0; i < lands; i++) H.put('me:Forest', 'battlefield');
+  for (const n of want === 'Hill Giant' ? ['Hill Giant'] : ['Hill Giant', 'Grizzly Bears']) { const o = H.find('me:' + n); g.move(o, where); }
+  g.dirty(); H.settle();
+  const r = H.activate('me:Nissa of Shadowed Boughs', 1, { loyalty: true });
+  const o = g.bf.find(x => x.def.name === want);
+  check(`${want} on the battlefield with two +1/+1 counters, the other not`, r === true && !!o && (o.counters || {})['+1/+1'] === 2 && !(ni.counters || {})['+1/+1'] && g.bf.filter(x => x.def.isCreature && !x.def.types.has('land')).length === 1, [r, g.bf.map(x => x.def.name + JSON.stringify(x.counters || {})), H.log(/Nissa|put|onto/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

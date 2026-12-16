@@ -11308,6 +11308,24 @@ function gyReturn(g, e, ctx) {
       ctx.last = [p]; g.note(`    return ${it.def.name} → battlefield under ${g.name}'s control`);
       return true;
     }
+    case 'hand_gy_mv': {
+      // T326 (Nissa of Shadowed Boughs): a card of that kind with mana value at most the count, from your hand or graveyard
+      if (ctx.announcing) return false;
+      const cap = F.quantity(g, { kind: 'variable', formula: rd.cap }, ctx, null);
+      if (cap == null) return skip(g, ctx, 'reanimate cap: ' + rd.cap);
+      const fits = o => (rd.kind === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.kind)) && (o.def.mv || 0) <= cap;
+      const cands = g.you.hand.concat(g.you.graveyard).filter(fits);
+      if (!cands.length) { g.note(`    no ${rd.kind} card with mana value ${cap} or less in hand or graveyard`); return false; }
+      if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `put a ${rd.kind} card onto the battlefield from your hand or graveyard`)) return false;
+      const o = ((g.pilot.chooseCards(g, cands, 1, 'battlefield') || []).filter(x => cands.includes(x)))[0];
+      if (!o) return false;
+      const withK = withCountersOf(g, ctx, rd);   // "with two +1/+1 counters on it": the put_counter after it (with_return), put as it enters (122.6)
+      g.note(`    put ${o.def.name} onto the battlefield from ${o.zone === 'hand' ? 'hand' : 'the graveyard'}`);
+      g.move(o, 'battlefield', withK ? { putCounters: Object.assign({}, withK.map) } : undefined);
+      if (o.zone !== 'battlefield') return false;
+      if (withK && withK.e) ctx.enteredWith = { e: withK.e, objs: [o], kind: withK.kind };
+      ctx.last = [o]; return true;
+    }
     case 'hand_gy_attach': {
       // T20 (Danitha, Benalia's Hope): an Aura or Equipment card from your hand or graveyard onto the battlefield attached to the source
       if (ctx.announcing) return false;
