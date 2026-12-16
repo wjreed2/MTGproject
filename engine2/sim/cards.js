@@ -2037,6 +2037,10 @@ function tokenAbilities(text) {
   // (Goblin Warchief: cost_reduction, read/cost_reduction.js reads the words)
   take(/^(?!(?:creature|artifact|enchantment|instant|sorcery|planeswalker|land|noncreature|legendary|spells?) )([a-z]+) spells you cast cost \{(\d+)\} less to cast\.?$/i, m => { const w = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(), tx = w + ' spells you cast cost {' + m[2] + '} less to cast.';
     return { kind: 'static', text: tx, effects: [{ op: 'cost_reduction', n: { kind: 'fixed', value: +m[2] }, text: tx }] }; });
+  // T326: "Spells you cast cost {2} less to cast" (Tamiyo, Compleated Sage's Tamiyo's Notebook): a card's own shape (Ruby Medallion's,
+  // without the colour)
+  take(/(?:^|(?<=["“]))spells you cast cost \{(\d+)\} less to cast\.?(?=["”]|$)/i, m => { const tx = 'Spells you cast cost {' + m[1] + '} less to cast.';
+    return { kind: 'static', applies_to: { controller: 'you', types: ['spell'] }, text: tx, effects: [{ op: 'cost_reduction', n: { kind: 'fixed', value: +m[1] }, text: tx }] }; });
   take(/this token can'?t attack or block alone\.?/i, () => null);
   take(/this token can block only creatures with flying\.?/i, () => null);
   take(/this token can'?t block\.?/i, () => null);                                         // read from the text by the blocking rules
@@ -2044,6 +2048,7 @@ function tokenAbilities(text) {
   take(/\btoxic \d+\b/i, () => null);
   take(/\bfirebending \d+\b/i, () => null);                                                  // T87: the keyword (Game#kwParams reads its N)
   take(/^(?:enters )?tapped(?: and attacking(?: that (?:player|opponent))?)?\.?$/i, () => null);   // T87: read/create_token.js rd.tapped / rd.attacking
+  if (out.length) rest = rest.replace(/^[\s"“”]*and[\s"“”]*$/i, '');   // (T326: two quoted abilities, '"…" and "…"': the joiner)
   rest = rest.replace(/[\s."“”]+/g, '');
   return rest ? null : out;
 }

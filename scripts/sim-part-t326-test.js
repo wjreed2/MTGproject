@@ -8372,5 +8372,23 @@ row("the Angel dies; the Cleric's ability returns it from my graveyard", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Tamiyo, Compleated Sage: −7: Tamiyo's Notebook, a legendary Book artifact token with \"Spells you cast cost {2} less to cast\" and \"{T}: Draw a card.\"");
+row("−7 makes the Notebook; Hill Giant ({3}{R}) then costs {1}{R}; the Notebook taps to draw a card", () => {
+  const H = mk({ me: ['Tamiyo, Compleated Sage', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), tm = H.put('me:Tamiyo, Compleated Sage', 'battlefield'); tm.counters = Object.assign({}, tm.counters, { loyalty: 8 }); g.dirty(); H.settle();
+  const r = H.activate('me:Tamiyo, Compleated Sage', 2, { loyalty: true });
+  const nb = g.bf.find(o => /Notebook/.test(o.def.name));
+  check("Tamiyo's Notebook on my battlefield", r === true && !!nb, [r, g.bf.map(o => o.def.name)]);
+  if (!nb) return;
+  const hg = H.find('me:Hill Giant'); if (hg.zone !== 'hand') g.move(hg, 'hand');
+  const was = H.t.active; H.t.active = g; g.you.pool.push('R', 'C');
+  const info = g.castable(hg, 'hand'); check('Hill Giant castable with {R}{C}', !!info);
+  if (info) { g.cast(hg, info); H.settle(); }
+  g.you.pool.length = 0;
+  const h0 = g.you.hand.length; const r2 = H.activate('me:' + nb.def.name, 0, {}); H.t.active = was;
+  check('Hill Giant on the battlefield; the Notebook drew a card', hg.zone === 'battlefield' && r2 === true && g.you.hand.length === h0 + 1 && nb.tapped, [hg.zone, r2, h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
