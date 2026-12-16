@@ -6355,5 +6355,28 @@ row('person targets op: op chooses Memnite (its worst), I gain control of it; Hi
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Devouring Tendrils: target creature you control deals damage equal to its power to target creature or planeswalker you don't control; when the permanent you don't control dies this turn, you gain 2 life");
+for (const [them, dies] of [['Gray Ogre', true], ['Craw Wurm', false]]) row(`my Hill Giant (3) at op's ${them}: ${dies ? 'it dies, I gain 2' : 'it lives, no life'}`, () => {
+  const H = mk({ me: ['Devouring Tendrils', 'Hill Giant'], op: [them], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Hill Giant'); const t = H.put('op:' + them); H.settle();
+  const l0 = g.you.life;
+  H.cast('me:Devouring Tendrils', { pool: ['G', 'C'] }); H.settle();
+  check('cast, Hill Giant dealt 3', H.log(/deals 3 damage/).length === 1, H.log(/Tendrils|damage/i, 4));
+  check(dies ? 'dead, +2 life' : 'alive, no life', dies ? t.zone === 'graveyard' && g.you.life === l0 + 2 : t.zone === 'battlefield' && g.you.life === l0, [t.zone, g.you.life - l0, H.log(/Tendrils|damage|gain/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Blessed Defiance: target creature you control gets +2/+0 and lifelink; when that creature dies this turn, create a 1/1 white Spirit with flying');
+for (const kill of [true, false]) row(`my Gray Ogre ${kill ? 'then dies to Lightning Bolt: a Spirit' : 'lives: no Spirit'}`, () => {
+  const H = mk({ me: ['Blessed Defiance', 'Gray Ogre', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const go = H.put('me:Gray Ogre'); H.settle();
+  H.cast('me:Blessed Defiance', { pool: ['W'] }); H.settle();
+  check('Gray Ogre 4/2 with lifelink', g.chars(go).power === 4 && g.hasKw(go, 'lifelink'), [g.chars(go).power, g.hasKw(go, 'lifelink')]);
+  if (kill) { H.aim(g, go); H.cast('me:Lightning Bolt', { pool: ['R'] }); H.aim(g, null); H.settle(); }
+  const sp = g.bf.filter(o => o.def.name === 'Spirit' || /Spirit/.test(o.def.name));
+  check(kill ? 'Ogre dead, one Spirit' : 'no Spirit', kill ? go.zone === 'graveyard' && sp.length === 1 : sp.length === 0, [go.zone, H.bf('me'), H.log(/Spirit|Bolt|dies/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

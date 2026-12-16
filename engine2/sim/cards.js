@@ -267,6 +267,25 @@ function lifeSetFiled(a) {
   const effects = fix(a.effects);
   return ch ? Object.assign({}, a, { effects }) : null;
 }
+// T326: "Target creature you control gets +2/+0 … When that creature dies this turn, create a 1/1 … Spirit" (Blessed Defiance):
+// an instant's or sorcery's delayed trigger filed as a triggered ability of its own (a spell's triggered ability never
+// triggers). It joins the ability before it: its effects with the condition "When that creature dies this turn"
+// (effects.js runList, read/branch.js flow 27: a delayed trigger on that ability's creature).
+function spellDiesThisTurn(abs, face) {
+  const card = ((face && face.types && face.types.card) || []).map(t => String(t).toLowerCase());
+  if (!Array.isArray(abs) || abs.length < 2 || !card.some(t => t === 'instant' || t === 'sorcery')) return abs;
+  const out = [];
+  for (const a of abs) {
+    const t = a && a.trigger, prev = out[out.length - 1];
+    const m = a && a.kind === 'triggered' && t && t.event === 'dies' && /^when that creature dies this turn, /i.test(String(a.text || '').trim());
+    if (m && prev && prev.kind !== 'triggered' && Array.isArray(prev.effects) && Array.isArray(a.effects) && a.effects.length && a.effects.every(e => e && !e.condition)) {
+      out[out.length - 1] = Object.assign({}, prev, { effects: prev.effects.concat(a.effects.map(e => Object.assign({}, e, { condition: { text: 'When that creature dies this turn' } }))), text: String(prev.text || '') + ' ' + String(a.text || '') });
+      continue;
+    }
+    out.push(a);
+  }
+  return out;
+}
 function amongToHand(a) {
   if (!a || !Array.isArray(a.effects)) return null;
   let hit = false;
@@ -418,7 +437,7 @@ function buildDef(entry) {
       }
     }
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
-    def.abilities = require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(splitSpentRider(face.abilities || [])))));   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
+    def.abilities = spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(splitSpentRider(face.abilities || []))))), face);   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
     def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a);   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
