@@ -93,6 +93,8 @@ function exceptOf(x) {
     if (/^it loses all other card types(?: and creature types)?$|^it loses all other card types and creature types$/.test(p)) { out.onlyTypes = true; continue; }
     if ((m = /^its name is ([a-z' ,-]+)$/.exec(p))) { out.name = m[1].replace(/\b\w/g, c => c.toUpperCase()).replace(/'S\b/g, "'s"); continue; }
     if (/^(?:their|its) power is half that creature'?s power$|^(?:their|its) toughness is half that creature'?s toughness$|^round up each time$/.test(p)) { out.half = true; continue; }
+    // (T326: "except it has haste and loses soulbond" (Mirage Phalanx): a keyword the copy does not have, 707.9b)
+    if ((m = /^it loses ([a-z]+)$/.exec(p)) && m[1] !== 'all') { out.loseKw = (out.loseKw || []).concat([m[1]]); continue; }
     if ((m = /^it (?:has|gains) (.+)$/.exec(p))) {
       const q = []; const rest = m[1].replace(/\u0001(\d+)\u0001/g, (_, i) => { q.push(Q[+i]); return ''; }).replace(/,? and\s*$|^\s*and |,\s*$/g, '').trim();
       const kws = rest ? rest.split(/,? and |, /).map(y => y.trim()).filter(Boolean) : [];

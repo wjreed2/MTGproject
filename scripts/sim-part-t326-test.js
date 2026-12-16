@@ -7442,5 +7442,19 @@ row('chapter II with only the creature already copied: no legal target, no token
   check('still one token', g.bf.filter(o => o.isToken).length === 1, [g.bf.filter(o => o.isToken).map(o => o.def.name), H.log(/Folly|cop/i, 5)]);
 });
 
+console.log("Mirage Phalanx: paired, each of the pair has \"at the beginning of combat on your turn, create a token copy of this creature, except it has haste and loses soulbond; exile it at end of combat\"");
+row('paired with Gray Ogre: at combat a hasty Phalanx token with no soulbond (and an Ogre token); both gone after combat', () => {
+  const H = mk({ me: ['Mirage Phalanx', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre', 'battlefield'); H.settle(); const mp = H.put('me:Mirage Phalanx', 'battlefield'); H.settle();
+  const made = []; const ct = g.createToken.bind(g); g.createToken = (d, o) => { const t = ct(d, o); if (t) made.push(t); return t; };
+  H.turn('me', {});
+  const ph = made.find(t => t.def.name === 'Mirage Phalanx');
+  check('paired', /paired with/.test(H.log(/soulbond/i, 30).join(' ')), H.log(/soulbond/i, 5));
+  check('a Phalanx token with haste and no soulbond (and no soulbond trigger)', !!ph && ph.def.keywords.has('haste') && !ph.def.keywords.has('soulbond') && !(ph.def.triggers || []).some(r => r.keyword && /soulbond/i.test(r.a.text || '')), [made.map(t => t.def.name), ph && [...ph.def.keywords.keys()]]);
+  check('an Ogre token too', made.some(t => t.def.name === 'Gray Ogre'), made.map(t => t.def.name));
+  check('the tokens are gone after combat', made.every(t => t.zone !== 'battlefield'), made.map(t => t.zone));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

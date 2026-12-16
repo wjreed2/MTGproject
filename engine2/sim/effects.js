@@ -10644,8 +10644,13 @@ function exceptDef(d, ex, orig, g) {
   if (ex.addSubs) { nd.subtypes = [...new Set((nd.subtypes || []).concat(ex.addSubs.map(w => w.charAt(0).toUpperCase() + w.slice(1))))]; nd.subLc = [...new Set((nd.subLc || []).concat(ex.addSubs))]; }
   if (ex.pt) { nd.basePower = ex.pt[0]; nd.baseToughness = ex.pt[1]; nd.hasPT = true; nd.starPT = null; }
   if (ex.half && orig) { const c = (orig.home || g).chars ? (orig.zone === 'battlefield' ? (orig.home || g).chars(orig) : { power: orig.lastPower != null ? orig.lastPower : d.basePower, toughness: orig.lastToughness != null ? orig.lastToughness : d.baseToughness }) : { power: d.basePower, toughness: d.baseToughness }; nd.basePower = Math.ceil((c.power || 0) / 2); nd.baseToughness = Math.ceil((c.toughness || 0) / 2); nd.hasPT = true; }
+  // (T326 ex.loseKw: "… and loses soulbond" (Mirage Phalanx): the keyword, and the trigger cards.js built for it)
+  if (ex.loseKw && ex.loseKw.length) {
+    nd.keywords = new Map(d.keywords); for (const k of ex.loseKw) nd.keywords.delete(k);
+    nd.triggers = (d.triggers || []).filter(r => !(r.keyword && ex.loseKw.includes(String(r.a.text || '').toLowerCase())));
+  }
   if (ex.kw || ex.haste || ex.abilities) {
-    nd.keywords = new Map(d.keywords);
+    nd.keywords = new Map(nd.keywords || d.keywords);
     for (const k of (ex.kw || []).concat(ex.haste ? ['haste'] : [])) { const m = /^(.+?)(?: (\d+))?$/.exec(k); nd.keywords.set(m[1], m[2] || null); }
     if ((ex.kw || []).includes('changeling')) { nd.changeling = true; nd.subLc = require('./cards').everyType(nd.subLc || []); }   // T230: "except it has changeling" (702.73a: every creature type)
     if (ex.abilities && ex.abilities.length) {
