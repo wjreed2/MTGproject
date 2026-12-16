@@ -205,6 +205,19 @@ function theyReturnOwn(a) {
   const effects = (a.effects || []).map(fix);
   return hit ? Object.assign({}, a, { effects }) : null;
 }
+/**
+ * T326 (Quirion Beastcaller: "When this creature dies, distribute X +1/+1 counters among any number of target creatures you
+ * control, where X is the number of +1/+1 counters on this creature."): the data files it as X repeats of one counter; it is one
+ * distribution of X counters (601.2d), X as the creature last existed (608.2h: read/amount.js lki). Refiled as that put_counter.
+ */
+function distributeX(a) {
+  if (!a || !Array.isArray(a.effects) || a.effects.length !== 1) return null;
+  const e = a.effects[0], s = e && Array.isArray(e.sub) && e.sub.length === 1 ? e.sub[0] : null;
+  if (!e || e.op !== 'repeat_for_each' || !s || s.op !== 'put_counter' || !e.n || e.n.kind !== 'variable') return null;
+  const m = /(?:^|[,:] ?|\. )distribute x ([a-z0-9+\/-]+) counters among (any number of target creatures you control), where x is ([^.]+)\.?$/i.exec(String(a.text || ''));
+  if (!m || m[3].trim().toLowerCase() !== String(e.n.formula || '').trim().toLowerCase() || String(s.counter_kind || '').toLowerCase() !== m[1].toLowerCase()) return null;
+  return Object.assign({}, a, { effects: [Object.assign({}, s, { n: e.n, text: `distribute X ${m[1]} counters among ${m[2]}` })] });
+}
 function payXCapped(a) {
   if (!a || !Array.isArray(a.effects)) return null;
   let hit = false;
@@ -348,7 +361,7 @@ function buildDef(entry) {
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
     def.abilities = require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(splitSpentRider(face.abilities || [])))));   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
-    def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a);   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
+    def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => distributeX(a) || a);   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];

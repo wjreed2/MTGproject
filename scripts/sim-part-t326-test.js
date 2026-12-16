@@ -5905,5 +5905,33 @@ row('life 40: power 40, life 4', () => {
   check('swapped', g.you.life === p0 && g.chars(ev).power === l, [g.you.life, g.chars(ev).power]);
 });
 
+console.log('Quirion Beastcaller: when it dies, distribute X +1/+1 counters among any number of target creatures you control (X: its +1/+1 counters as it died)');
+const qbTot = os => os.reduce((k, o) => k + ((o.counters || {})['+1/+1'] || 0), 0);
+row("three +1/+1 counters on it as it dies: 3 counters in all on my creatures, none on op's", () => {
+  const H = mk({ me: ['Quirion Beastcaller', 'Hill Giant', 'Grizzly Bears'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), q = H.put('me:Quirion Beastcaller', 'battlefield'), mine = [H.put('me:Hill Giant', 'battlefield'), H.put('me:Grizzly Bears', 'battlefield')], oh = H.put('op:Hill Giant', 'battlefield');
+  q.counters = { '+1/+1': 3 }; g.dirty();
+  g.move(q, 'graveyard'); H.settle();
+  check('3 on my creatures', qbTot(mine) === 3, mine.map(o => o.counters));
+  check("none on op's", qbTot([oh]) === 0, oh.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no counters on it as it dies: none distributed', () => {
+  const H = mk({ me: ['Quirion Beastcaller', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), q = H.put('me:Quirion Beastcaller', 'battlefield'), hg = H.put('me:Hill Giant', 'battlefield');
+  g.move(q, 'graveyard'); H.settle();
+  check('none', qbTot([hg]) === 0, hg.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a creature spell cast adds one to it; then it dies: that one is distributed', () => {
+  const H = mk({ me: ['Quirion Beastcaller', 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), q = H.put('me:Quirion Beastcaller', 'battlefield'), hg = H.put('me:Hill Giant', 'battlefield');
+  H.cast('me:Grizzly Bears', { pool: ['G', 'C'] });
+  check('one counter on it', (q.counters || {})['+1/+1'] === 1, q.counters);
+  g.move(q, 'graveyard'); H.settle();
+  const gb = g.bf.find(o => o.def.name === 'Grizzly Bears');
+  check('one in all on my creatures', qbTot([hg, gb]) === 1, [hg.counters, gb && gb.counters]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
