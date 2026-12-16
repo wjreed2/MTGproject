@@ -453,6 +453,7 @@ const NOT_CARRIED = new Set(['mayYesFor', 'mayYesSeat', 'mayPre', 'tpNow', 'pick
 /** RF3: an effect (not a branch) whose own condition is a reflexive "when you do" (603.12). */
 /** T10: is a 'kwact' choice followed by "When you do" (a reflexive trigger)? The data sometimes keeps only "you may forage". */
 const kwactWhen = (ka, ctx) => !!(ka.when || new RegExp('\\b' + ka.words + '\\. when you do\\b', 'i').test(String((ctx && ctx.abilityText) || '')));
+const TSRCH = require('./read/trigger_searches_library');   // T326 (thisWay: a spell's reflexive search trigger)
 const reflexLeaf = e => !!(e && e.op !== 'branch' && (e.rdReflex || (e.condition && (RB.isReflexive(e.condition) || !!RB.reflexPay(e.condition)))));   // (rdReflex: RB.reflexSplit, no condition in the data)
 /** RF3: "you may pay {2}. When you do" (RB.reflexPay) as an effect's or a branch's condition. */
 const reflexPayOf = e => RB.reflexPayEff(e);
@@ -4031,6 +4032,7 @@ const OPS = {
         if (rd.to === 'aimer') to = ctx.evt && ctx.evt.caster ? (ctx.evt.caster.game || ctx.evt.caster) : null;   // (Game#becameTargets: the Game whose spell or ability it was)
         else if (rd.to === 'that') { const p = thatSeat(g, e, ctx, {}); to = p === g ? g : p && !p.dead ? p.game : null; }   // P25b: the player the ability names (the event's)
         else if (rd.to === 'evt_obj_ctl' || rd.to === 'evt_src_ctl') to = givePlayerOfEvt(g, ctx, rd);   // P25c
+        else if (rd.to === 'attacking') { const ag = g.table ? g.table.active : null; to = ag && ag.combat && !ag.eliminated ? ag : null; }   // T326 (Contested Game Ball): the attacking player
         else if (GIVE_RULE.has(rd.to)) to = givePlayerByRule(g, rd, o);   // P25c
         else if (rd.to === 'random_opp') {   // T320: "target opponent chosen at random" (the game's rng; only opponents it may target)
           const opps = g.livingOpps().filter(p => playerLegal(g, { opp: p }, src));
@@ -5834,6 +5836,13 @@ const OPS = {
       searchers++; ctx.searched = true;
       if (lib === who) who.searchedTurn = g.table ? g.table.turnId() : g.turnKey;   // T214: "if an opponent searched their library this turn" (read/branch.js opp_searched)
       who.emit('searches_library', { controller: 'you', own: lib === who });   // P31e: 'searches their library' = their own
+      // T326: the spell's own "when you search your library this way, …" (read/trigger_searches_library.js thisWay): a reflexive
+      // trigger (603.12), its targets chosen when it is put on the stack; once for this resolution
+      if (who === g && lib === who && ctx.src && !ctx.searchedThisWay && !ctx.announcing) for (const rec of ctx.src.def.triggers || []) {
+        if (!(rec.a.trigger && rec.a.trigger.event === 'searches_library' && TSRCH.read(rec).thisWay)) continue;
+        ctx.searchedThisWay = true;
+        g.queueDelayed(ctx.src, `${ctx.src.def.name} — ${String(rec.a.text || '').replace(/^when you search your library this way,\s*/i, '')}`, { effects: rec.a.effects, carry: carryOf(ctx), evt: ctx.evt });
+      }
       // Aven Mindcensor (701.23f): an opponent of its controller searches only the top N
       let pool = lib.you.library.slice();
       for (const h of games) if (h !== who) for (const o of h.bf) for (const r of o.def.replacements || []) for (const x of (r.a || r).effects || []) if (x.op === 'search_library' && x.rd && x.rd.form === 'replace' && !o.neutered) pool = pool.slice(0, Math.min(pool.length, x.rd.top));
