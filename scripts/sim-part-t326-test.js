@@ -7178,5 +7178,124 @@ row("the creature case directly: op's only creature Hill Giant, no lands anywher
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Renegade Doppelganger: whenever another creature you control enters, you may have it become a copy of that creature until end of turn");
+row('Serra Angel enters under my control: the Doppelganger is a Serra Angel (4/4 flying) this turn, itself again next turn', () => {
+  const H = mk({ me: ['Renegade Doppelganger', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const rd = H.put('me:Renegade Doppelganger', 'battlefield'); H.settle();
+  H.put('me:Serra Angel', 'battlefield'); H.settle();
+  const g = H.G('me'), c = g.chars(rd);
+  check('a Serra Angel 4/4 with flying', rd.def.name === 'Serra Angel' && c.power === 4 && c.keywords.has('flying'), [rd.def.name, c.power, H.log(/Doppelganger|Serra/i, 6)]);
+  H.turn('op', {});
+  check('its own card again after the turn', rd.def.name === 'Renegade Doppelganger', [rd.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("an opponent's creature entering: nothing", () => {
+  const H = mk({ me: ['Renegade Doppelganger'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const rd = H.put('me:Renegade Doppelganger', 'battlefield'); H.settle(); H.put('op:Serra Angel', 'battlefield'); H.settle();
+  check('still itself', rd.def.name === 'Renegade Doppelganger', [rd.def.name]);
+});
+
+console.log("Deepfathom Echo: beginning of combat on your turn, it explores; then you may have it become a copy of another creature you control until end of turn");
+row('with Serra Angel and Gray Ogre: it explores, then becomes a copy of a creature I control (the Angel), not targeted', () => {
+  const H = mk({ me: ['Deepfathom Echo', 'Serra Angel', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const de = H.put('me:Deepfathom Echo', 'battlefield'); H.put('me:Serra Angel', 'battlefield'); H.put('me:Gray Ogre', 'battlefield'); H.settle();
+  const g = H.G('me'); let before = null;
+  H.turn('me', { main1: () => { before = { hand: g.you.hand.length, top: g.you.library[0], ctr: (de.counters || {})['+1/+1'] || 0 }; } });
+  { const L = H.log(/explore/i, 3).join(' '); const land = before && before.top && before.top.def.types.has('land');
+    check('it explored: a land revealed goes to hand, else a +1/+1 counter (and the card may stay or go to the graveyard)', /explore/i.test(L) && (land ? before.top.zone === 'hand' : ((de.counters || {})['+1/+1'] || 0) === before.ctr + 1 || de.def.name !== 'Deepfathom Echo'), [L, before && before.top && before.top.def.name, de.counters]); }
+  check('explored and became a copy of another creature I control', /explore/i.test(H.log(/explore/i, 3).join(' ')) && ['Serra Angel', 'Gray Ogre'].includes(H.log(/becomes a copy of/i, 3).join(' ').match(/copy of ([A-Za-z ]+?)(?: until|$)/) ? H.log(/becomes a copy of/i, 3).join(' ').match(/copy of ([A-Za-z ]+?)(?: until|$)/)[1] : ''), H.log(/Echo|explore|copy/i, 8));
+  check('the AI chose the Angel', /copy of Serra Angel/.test(H.log(/becomes a copy of/i, 3).join(' ')), H.log(/copy/i, 3));
+  check('its own card again after the turn', de.def.name === 'Deepfathom Echo', [de.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Vesuvan Drifter: at the beginning of each combat, you may reveal the top card; if a creature card, it becomes a copy of that card until end of turn, except it has flying");
+row('Hill Giant on top: the Drifter is a Hill Giant 3/3 with flying this combat; itself after the turn', () => {
+  const H = mk({ me: ['Vesuvan Drifter', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), vd = H.put('me:Vesuvan Drifter', 'battlefield'); H.settle();
+  const hg = g.you.library.find(o => o.def.name === 'Hill Giant') || g.you.hand.find(o => o.def.name === 'Hill Giant'); let mid = null;
+  for (const z of [g.you.library, g.you.hand]) { const i = z.indexOf(hg); if (i >= 0) z.splice(i, 1); }
+  hg.zone = 'library'; g.you.library.unshift(hg);
+  H.turn('me', { main1: () => { for (const z of [g.you.library, g.you.hand]) { const k = z.indexOf(hg); if (k >= 0) z.splice(k, 1); } hg.zone = 'library'; g.you.library.unshift(hg); }, main2: () => { const c = g.chars(vd); mid = { name: vd.def.name, p: c.power, t: c.toughness, fly: c.keywords.has('flying') }; } });
+  const L = H.log(/Drifter|Hill Giant|copy/i, 10).join(' | ');
+  check('became a Hill Giant with flying (log)', /Vesuvan Drifter becomes a copy of Hill Giant/.test(L), L);
+  check('in main 2 it is a Hill Giant 3/3 with flying (the exception)', mid && mid.name === 'Hill Giant' && mid.p === 3 && mid.t === 3 && mid.fly, mid);
+  check('its own card again after the turn', vd.def.name === 'Vesuvan Drifter', [vd.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a land on top: no copy', () => {
+  const H = mk({ me: ['Vesuvan Drifter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), vd = H.put('me:Vesuvan Drifter', 'battlefield'); H.settle();
+  H.turn('me', { main1: () => { const k = g.you.library.findIndex(o => o.def.types.has('land')); const o = g.you.library.splice(k, 1)[0]; g.you.library.unshift(o); } });
+  check('no copy', !/Vesuvan Drifter becomes a copy/.test(H.log(/copy/i, 5).join(' ')), H.log(/copy/i, 5));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Lazav, Dimir Mastermind: whenever a creature card is put into an opponent's graveyard from anywhere, you may have Lazav become a copy of that card, except its name is Lazav, it's legendary, and it has hexproof and this ability");
+row("op's Hill Giant dies to my Lightning Bolt: Lazav is a 3/3 Hill Giant named Lazav, legendary, hexproof, still with the ability; then op's Gray Ogre is milled: Lazav becomes a Gray Ogre", () => {
+  const H = mk({ me: ['Lazav, Dimir Mastermind', 'Lightning Bolt'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), lz = H.put('me:Lazav, Dimir Mastermind', 'battlefield'); H.put('op:Hill Giant', 'battlefield'); H.settle();
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'op:Hill Giant' }); H.settle();
+  const c = g.chars(lz);
+  check('a 3/3 named Lazav, Dimir Mastermind, legendary, hexproof', lz.def.name === 'Lazav, Dimir Mastermind' && c.power === 3 && c.toughness === 3 && c.keywords.has('hexproof') && lz.def.isLegendary === true && /Hill Giant/.test(H.log(/becomes a copy/i, 3).join(' ')), [lz.def.name, c.power, c.toughness, [...c.keywords], H.log(/Lazav|copy/i, 6)]);
+  const og = H.G('op'), ogre = og.you.library.find(o => o.def.name === 'Gray Ogre') || og.you.hand.find(o => o.def.name === 'Gray Ogre');
+  for (const z of [og.you.library, og.you.hand]) { const k = z.indexOf(ogre); if (k >= 0) z.splice(k, 1); } ogre.zone = 'library'; og.you.library.unshift(ogre);
+  og.mill(1); H.settle();
+  const c2 = g.chars(lz);
+  check('this ability kept: milled Gray Ogre makes it a 2/2 named Lazav', lz.def.name === 'Lazav, Dimir Mastermind' && c2.power === 2 && c2.toughness === 2 && c2.keywords.has('hexproof'), [c2.power, c2.toughness, H.log(/Lazav|copy|mill/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('my own creature card going to my graveyard: nothing', () => {
+  const H = mk({ me: ['Lazav, Dimir Mastermind', 'Lightning Bolt', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), lz = H.put('me:Lazav, Dimir Mastermind', 'battlefield'); H.put('me:Hill Giant', 'battlefield'); H.settle();
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'me:Hill Giant' }); H.settle();
+  check('not a copy', !/becomes a copy/.test(H.log(/copy/i, 3).join(' ')), H.log(/copy/i, 3));
+});
+
+console.log("Absorb Identity: return target creature to its owner's hand; you may have Shapeshifters you control become copies of that creature until end of turn");
+row("bounce op's Serra Angel: my Changeling Outcast is a Serra Angel this turn (as the Angel last existed), my Gray Ogre is not", () => {
+  const H = mk({ me: ['Absorb Identity', 'Changeling Outcast', 'Gray Ogre'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), co = H.put('me:Changeling Outcast', 'battlefield'), go = H.put('me:Gray Ogre', 'battlefield'), sa = H.put('op:Serra Angel', 'battlefield'); H.settle();
+  H.cast('me:Absorb Identity', { pool: ['U', 'C'], aim: 'op:Serra Angel' }); H.settle();
+  const c = g.chars(co);
+  check("the Angel is in op's hand", sa.zone === 'hand', [sa.zone]);
+  check('Changeling Outcast is a Serra Angel 4/4 flying', co.def.name === 'Serra Angel' && c.power === 4 && c.keywords.has('flying'), [co.def.name, c.power, H.log(/cop|Absorb/i, 6)]);
+  check('Gray Ogre (not a Shapeshifter) is unchanged', go.def.name === 'Gray Ogre', [go.def.name]);
+  H.turn('op', {});
+  check('Outcast is itself again after the turn', co.def.name === 'Changeling Outcast', [co.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Shore Leave Planet: {4}{U}: this land becomes a copy of target creature you control until end of turn, except it isn't legendary and it's a Robot artifact in addition to its other types");
+row('copying my Lazav, Dimir Mastermind: the land is a 3/3 Lazav, not legendary, a Robot artifact too; itself after the turn', () => {
+  const H = mk({ me: ['Shore Leave Planet', 'Lazav, Dimir Mastermind'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), sl = H.put('me:Shore Leave Planet', 'battlefield'); H.put('me:Lazav, Dimir Mastermind', 'battlefield'); H.settle();
+  const ki = sl.def.activated.findIndex(r => /becomes a copy/i.test(r.a.text || ''));
+  H.activate('me:Shore Leave Planet', ki, { pool: ['U', 'C', 'C', 'C', 'C'], aim: 'me:Lazav, Dimir Mastermind', keepTurn: true }); H.settle();
+  const c = g.chars(sl);
+  check('a 3/3 named Lazav, Dimir Mastermind', sl.def.name === 'Lazav, Dimir Mastermind' && c.power === 3 && c.toughness === 3, [sl.def.name, c.power, H.log(/Shore|copy/i, 5)]);
+  check('not legendary; an artifact and a Robot as well', sl.def.isLegendary === false && sl.def.types.has('artifact') && require('../engine2/sim/filter').hasSub(g, sl, 'robot'), [sl.def.isLegendary, [...sl.def.types]]);
+  check('both still on the battlefield (no legend rule)', sl.zone === 'battlefield' && g.bf.some(o => o !== sl && o.def.name === 'Lazav, Dimir Mastermind'), [sl.zone]);
+  H.turn('op', {});
+  check('a land named Shore Leave Planet again', sl.def.name === 'Shore Leave Planet', [sl.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Oko, the Trickster 0: until end of turn, Oko becomes a copy of target creature you control; prevent all damage that would be dealt to him this turn");
+row("0 on my Serra Angel: Oko is a 4/4 flying Serra Angel this turn; a Lightning Bolt at him this turn deals no damage; a planeswalker named Oko again next turn", () => {
+  const H = mk({ me: ['Oko, the Trickster', 'Serra Angel', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ok = H.put('me:Oko, the Trickster'); ok.counters.loyalty = 4; H.put('me:Serra Angel', 'battlefield'); H.settle();
+  const ki = (ok.def.loyaltyAbilities || ok.def.activated).findIndex(r => /becomes a copy/i.test(r.a.text || ''));
+  H.activate('me:Oko, the Trickster', ki, { loyalty: true, aim: 'me:Serra Angel', keepTurn: true }); H.settle();
+  const c = g.chars(ok);
+  check('a 4/4 flying Serra Angel', ok.def.name === 'Serra Angel' && c.power === 4 && c.keywords.has('flying') && g.isCreature(ok), [ok.def.name, c.power, H.log(/Oko|copy/i, 6)]);
+  { const sa = g.bf.find(o => o !== ok && o.def.name === 'Serra Angel'); g.move(sa, 'hand'); }   // (only Oko answers to the name now)
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'me:Serra Angel' }); H.settle();
+  check('the Bolt was aimed at Oko and prevented: no damage, still on the battlefield', ok.zone === 'battlefield' && !(ok.damage > 0) && /damage to Serra Angel is prevented/.test(H.log(/prevented/, 3).join(' ')), [ok.zone, ok.damage, H.log(/Bolt|prevent|damage/i, 6)]);
+  H.turn('op', {});
+  check('Oko again, a planeswalker with his loyalty', ok.zone === 'battlefield' && ok.def.name === 'Oko, the Trickster' && ok.def.types.has('planeswalker') && ok.counters.loyalty === 4, [ok.def.name, ok.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
