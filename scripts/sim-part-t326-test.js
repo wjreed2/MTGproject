@@ -8038,5 +8038,17 @@ for (const yes of [true, false]) row(`my own creature, the person ${yes ? 'exile
   check('the rest are no longer playable after that turn', g.you.exile.length === 2 && g.you.exile.every(o => !g.exilePlayable(o)), g.you.exile.map(o => o.def.name));
 });
 
+console.log("Ruxa, Patient Professor: \"For each creature you control with no abilities, you may have that creature assign its combat damage as though it weren't blocked.\"");
+row('a blocked vanilla creature deals its damage to the player; one with an ability does not', () => {
+  const H = mk({ me: ['Ruxa, Patient Professor', 'Grizzly Bears', 'Raging Goblin'], op: ['Wall of Wood', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Ruxa, Patient Professor'); H.put('me:Grizzly Bears'); H.put('me:Raging Goblin'); H.put('op:Wall of Wood'); H.put('op:Hill Giant'); H.settle();
+  const l0 = H.G('op').you.life;
+  H.turn('me', { attack: [['me:Grizzly Bears', 'op'], ['me:Raging Goblin', 'op']] }, { op: { blocks: { 'op:Wall of Wood': 'me:Grizzly Bears', 'op:Hill Giant': 'me:Raging Goblin' } } });
+  check('3 to the player: the Bears (2, +1/+1 from Ruxa), not the Goblin', l0 - H.G('op').you.life === 3, [l0 - H.G('op').you.life, H.log(/assigns|block/, 6)]);
+  check('only the Bears assigns as though unblocked', H.log(/assigns its combat damage as though/, 6).length === 1 && /Grizzly Bears/.test(H.log(/assigns its combat damage as though/, 6)[0]), H.log(/assigns/, 6));
+  check('Raging Goblin (haste) died to Hill Giant', !H.bf('me').includes('Raging Goblin'), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

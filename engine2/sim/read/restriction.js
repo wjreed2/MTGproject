@@ -417,6 +417,11 @@ function kwsFor(e, a) {
   if (k === 'other' && /^you may have that creature assign its combat damage as though it weren'?t blocked\.?$/.test(lc(e.text).trim())
     && /^as long as [^,]+, for each creature you control, you may have that creature assign its combat damage as though it weren'?t blocked\.?$/.test(lc(a && a.text).trim())
     && e.condition && e.condition.rd && e.condition.rd.k === 'state') return ['as_unblocked'];
+  // T326 (Ruxa, Patient Professor): "For each creature you control with no abilities, you may have that creature assign …": no
+  // condition; the creatures are the data's object with its filter words ("with no abilities"), which filter.js reads
+  if (k === 'other' && !e.condition && /^you may have that creature assign its combat damage as though it weren'?t blocked\.?$/.test(lc(e.text).trim())
+    && /^for each creature you control with no abilities, you may have that creature assign its combat damage as though it weren'?t blocked\.?$/.test(lc(a && a.text).trim())
+    && e.target && e.target.object && /^with no abilities$/i.test(String(e.target.object.text || '').trim())) return ['as_unblocked'];
   // P54f: "can't be blocked by more than one creature" (Alpha Authority, Familiar Ground) filed as other: the blim: rule
   if (k === 'other' && /^(?:(?:this creature|it|they|~|each creature you control|creatures you control) )?can'?t be blocked (?:this turn )?by more than (?:one|two|three|\d+) creatures?(?: each combat)?\.?$/.test(t.trim())) return [blockLimit(t)];
   // T326: "It can't be blocked this turn except by Vehicles or by creatures with haste" (Fast // Furious) filed as other: the
