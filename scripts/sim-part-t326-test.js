@@ -7092,5 +7092,23 @@ row('Hill Giant and Gray Ogre (and Lightning Bolt) in the graveyard: three Moloi
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+{ const setHand = (H, s, n) => { const g = H.G(s); while (g.you.hand.length > n) { const o = g.you.hand.pop(); o.zone = 'library'; g.you.library.push(o); } while (g.you.hand.length < n && g.you.library.length) { const o = g.you.library.shift(); o.zone = 'hand'; g.you.hand.push(o); } };
+console.log("Multani, Maro-Sorcerer: power and toughness each equal to the total number of cards in all players' hands");
+row('hands of 2, 3 and 4: Multani is 9/9', () => {
+  const H = mk({ me: ['Multani, Maro-Sorcerer'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mu = H.put('me:Multani, Maro-Sorcerer'); setHand(H, 'me', 2); setHand(H, 'op', 3); setHand(H, 'op2', 4); H.settle();
+  const c = g.chars(mu);
+  check('9/9', c.power === 9 && c.toughness === 9, [c.power, c.toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Ancient Ooze: power and toughness each equal to the total mana value of other creatures you control");
+row("my Hill Giant (4) and Gray Ogre (3), op's Llanowar Elves: the Ooze is 7/7 (not itself, not op's)", () => {
+  const H = mk({ me: ['Ancient Ooze', 'Hill Giant', 'Gray Ogre'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const oz = H.put('me:Ancient Ooze'); H.put('me:Hill Giant'); H.put('me:Gray Ogre'); H.put('op:Llanowar Elves'); H.settle();
+  const c = g.chars(oz);
+  check('7/7', c.power === 7 && c.toughness === 7, [c.power, c.toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+}); }
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

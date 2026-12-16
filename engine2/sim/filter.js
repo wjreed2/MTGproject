@@ -1048,6 +1048,7 @@ function baseSize(g, o) {
 /** The families read/amount.js reads that no older branch counts (undefined: not one of them). */
 function ownAmount(g, r, ctx) {
   if (!r) return undefined;
+  if (r.what === 'count' && r.count === 'allHands') return (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).reduce((k, h) => k + h.you.hand.length, 0);   // T326 (read/amount.js: Multani)
   const src = ctx && ctx.src;
   if (r.what === 'life' && !r.mult) {
     if (r.whose === 'you') return g.you.life;

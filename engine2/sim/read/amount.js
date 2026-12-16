@@ -447,6 +447,10 @@ function probe(words) {
 
 function readOf(n) {
   if (!n || typeof n !== 'object') return null;
+  // T326 (Ancient Ooze: "… equal to the total mana value of other creatures you control", filed without its "the"): the same words with it
+  if (n.kind === 'variable' && /^total (?:mana value|power|toughness) of /i.test(String(n.formula || '').trim())) return readOf({ kind: 'variable', formula: 'the ' + String(n.formula).trim() });
+  // T326 (Multani, Maro-Sorcerer): "the total number of cards in all players' hands": every living player's hand (filter.js ownAmount)
+  if (n.kind === 'variable' && /^the (?:total )?number of cards in all players'? hands$/i.test(String(n.formula || '').trim())) return { what: 'count', count: 'allHands', words: n.formula, t22: true };
   if (n.kind === 'fixed') return { what: 'fixed', value: n.value == null ? 1 : n.value };
   if (n.kind === 'destroyed_way') return n.unread ? { what: 'count', count: 'step', unread: 'destroyed this way' } : { what: 'count', count: 'step', words: 'destroyed this way' };
   if (n.kind === 'x' && !n.formula) return { what: 'x', from: 'paid' };
