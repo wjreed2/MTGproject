@@ -137,7 +137,10 @@ run('Toby', () => {
   const sp = d('trample, haste, "At the beginning of the end step, sacrifice this token."');
   check('end-step sacrifice built (Sparkspitter)', sp.keywords.has('haste') && sp.keywords.has('trample') && !sp.unmodelledText && sp.triggers.length === 1 && sp.triggers[0].a.trigger.event === 'end_step', [sp.unmodelledText, sp.triggers.length]);
   const fl = d('Flying. Whenever this token attacks, you may mill a card.');
-  check('keyword + unbuilt words: the words are unbuilt text', fl.keywords.has('flying') && fl.unmodelledText === 'Whenever this token attacks, you may mill a card.', fl.unmodelledText);
+  // (T326: "you may mill a card" is built now (rules.js compileEffect, Return of the Mole Man's Moloid): an attack trigger)
+  check('keyword + attack trigger "you may mill a card": built', fl.keywords.has('flying') && !fl.unmodelledText && fl.triggers.length === 1 && fl.triggers[0].a.trigger.event === 'attack', [fl.unmodelledText, fl.triggers.length]);
+  const ub = d('Flying. Whenever this token attacks, you may scry and surveil and explore twice.');
+  check('keyword + unbuilt words: the words are unbuilt text', ub.keywords.has('flying') && ub.unmodelledText === 'Whenever this token attacks, you may scry and surveil and explore twice.', ub.unmodelledText);
   const pr = d('Flanking, protection from white, haste');
   check('flanking is not a token keyword: unbuilt', pr.unmodelledText === 'Flanking' && pr.keywords.has('haste'), pr.unmodelledText);
   const kw = d('Flying, vigilance');
