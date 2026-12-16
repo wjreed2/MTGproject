@@ -199,6 +199,8 @@ function read(e, a, def, where, ptext, prev, effs) {
   // + ", except it has flying", Vesuvan Drifter): the ability's own sentence, to its end)
   { const ex = t && /\bbecomes? a copy of\b/.test(t) && aw.indexOf(t + ', except ') >= 0 ? aw.slice(aw.indexOf(t)).split(/\.(?:\s|$)/)[0] : null;
     let tx = ex && !/\bexcept\b[^.]*\bbecomes? a copy of\b/.test(ex.slice(t.length)) ? ex : t;
+    // (T326: the data cut the subject off ("becomes a copy of up to one target artifact, …", Absorbing Man): the ability's sentence)
+    if (tx && /^becomes? a copy of\b/.test(tx) && aw.includes(tx) && !/\bbecomes? a copy of\b[^.]*\bbecomes? a copy of\b/.test(aw)) tx = oneSentence(aw);
     // (and a duration the data cut off the front: "{1}: Until end of turn, this artifact becomes a copy of …" (Mirror of the
     // Forebears): without it the copy would last for good)
     if (tx && /\bbecomes? a copy of\b/.test(tx) && !/^until /.test(tx)) { const i = aw.indexOf(tx), du = i > 0 ? /(?:^|[.:]\s*)(until (?:end of turn|your next turn), )$/.exec(aw.slice(0, i)) : null; if (du) tx = du[1] + tx; }
@@ -389,11 +391,11 @@ function becomeOf(s0, def, e, prev, src) {
     .replace(/\. activate only (?:as a sorcery|if [^.]*|once each turn)\.?$/, '').replace(/\.$/, '');
   // T234: the trigger's own head when the effect has no words of its own ("At the beginning of combat on your turn, you may
   // have this creature become …": Cephalid Facetaker), and a duration before the subject ("until your next turn, ~ becomes …")
-  s = s.replace(/^(?:[a-z' ]+ — )?(?:at the beginning of|whenever|when) [^,]+, (?=(?:you may have |until )?(?:this [a-z]+|it|~) become)/, '');
+  s = s.replace(/^(?:[a-z' ]+ — )?(?:at the beginning of|whenever|when) [^,]+, (?=(?:you may have |until (?:end of turn|your next turn), )?(?:this [a-z]+|it|~) become)/, '');
   if (/^if you do, /.test(s) && ((e && e.condition && /^if you do$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) || (prev && /^you may /i.test(String(prev.text || '').trim())))) s = s.slice(11);   // (T326: Identity Thief, the branch's "if you do")
   let pre = null; { const u = /^until (end of turn|your next turn), /.exec(s); if (u) { pre = u[1]; s = s.slice(u[0].length); } }
   // (T234: "you may have ~ become a copy of that creature" after an effect that chose it: Kimahri)
-  const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non[a-z]+ )?(?:[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?(?: of the chosen (?:creature )?type| with an? counter on it)?|(it|that creature|that card|another creature you control|the sacrificed creature))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
+  const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non-?[a-z]+ )?(?:(?:non-?[a-z]+ )?[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?(?: of the chosen (?:creature )?type| with an? counter on it)?|(it|that creature|that card|another creature you control|the sacrificed creature))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
   if (!m) return null;
   const dur = pre || (m[9] ? m[9].trim().replace(/^until /, '') : null);
   const rd = { form: 'become', may: /^(?:then )?you may\b/.test(s), other: !!m[3], until: dur === 'end of turn' ? 'eot' : dur === 'your next turn' ? 'next_turn' : null, upTo: !!m[2] };
@@ -430,13 +432,13 @@ function becomeOf(s0, def, e, prev, src) {
   else if (m[8]) { rd.of = e && e.target && e.target.n_targets ? 'target' : 'evt'; }
   else {
     if (!(e && e.target && e.target.n_targets)) return { unread: 'becomes a copy, no target in the data: ' + s };
-    const ts = m[4].replace(/^non[a-z]+ /, '').split(/, or |, | or /);
+    const ts = m[4].split(/, or |, | or /).map(x => x.replace(/^non-?[a-z]+ /, ''));
     if (!ts.every(x => TYPES.has(x))) return { unread: 'becomes a copy of: ' + m[4] };
     if (m[5]) { rd.gy = true; rd.gyTypes = ts; }
     if (m[7]) rd.mvX = true;
   }
   if (m[10]) {
-    let x = m[10].replace(/\b(?:her|his) name is /g, 'its name is ').replace(/\b(?:she|he) has /g, 'it has ');
+    let x = m[10].replace(/\b(?:her|his) name is /g, 'its name is ').replace(/\b(?:she|he) has /g, 'it has ').replace(/\b(?:she|he)'s /g, "it's ").replace(/\b(?:her|his) other types\b/g, 'its other types');
     x = x.replace(/(?:^|,? and )its name is ~(?=$|,| and )/, () => { rd.keepName = true; return ''; }).replace(/^,?\s*(?:and )?/, '');
     x = x.replace(/(?:^|,? and |(?<=it has [a-z ]+) and )(?:it has )?this ability$/, () => { rd.thisAbility = true; return ''; }).replace(/^,?\s*(?:and )?/, '').trim();
     // (T240: "it has this ability and "<quoted>"" (Aurora Shifter): this ability, and the quoted one as "it has "…"")

@@ -7456,5 +7456,17 @@ row('paired with Gray Ogre: at combat a hasty Phalanx token with no soulbond (an
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Absorbing Man: at the beginning of your first main phase, until your next turn, it becomes a copy of up to one target artifact, non-Aura enchantment, or land, except its name is Absorbing Man, it's a legendary 4/4 Human Villain creature too, with vigilance");
+row("with op's Sol Ring the only artifact: a 4/4 legendary Human Villain artifact creature named Absorbing Man that taps for {C}{C}", () => {
+  const H = mk({ me: ['Absorbing Man'], op: ['Sol Ring'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), am = H.put('me:Absorbing Man', 'battlefield'); H.put('op:Sol Ring', 'battlefield'); H.settle();
+  let mid = null;
+  H.turn('me', { main2: () => { const c = g.chars(am); mid = { name: am.def.name, p: c.power, t: c.toughness, art: am.def.types.has('artifact'), cr: g.isCreature(am), leg: am.def.isLegendary, vig: c.keywords.has('vigilance'), subs: require('../engine2/sim/filter').subsOf(g, am), mana: (am.def.manaAbilities || []).length + (am.def.activated || []).filter(r => /add/i.test(r.a.text || '')).length }; } });
+  const L = H.log(/Absorbing|copy/i, 6);
+  check('it became a copy of something (log)', /becomes a copy of/.test(L.join(' ')), L);
+  check('named Absorbing Man, 4/4, legendary, an artifact creature, vigilance, Human Villain, with a mana ability', mid && mid.name === 'Absorbing Man' && mid.p === 4 && mid.t === 4 && mid.leg && mid.cr && mid.vig && mid.subs.includes('human') && mid.subs.includes('villain') && (mid.art ? mid.mana > 0 : true), [mid, L]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

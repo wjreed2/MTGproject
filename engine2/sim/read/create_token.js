@@ -107,6 +107,8 @@ function exceptOf(x) {
       { const lm = / and loses all other card types(?: and creature types)?$/.exec(w); if (lm) { loses = true; w = w.slice(0, lm.index); } }
       let withPart = null; { const wm = / with (.+)$/.exec(w); if (wm) { withPart = wm[1]; w = w.slice(0, wm.index); } }
       const pm = /^(\d+)\/(\d+)\s*/.exec(w); if (pm) { out.pt = [+pm[1], +pm[2]]; w = w.slice(pm[0].length); }
+      // (T326: "a legendary 4/4 Human Villain creature" (Absorbing Man): the size after the supertype)
+      else { const lm = /^legendary (\d+)\/(\d+)\s+/.exec(w); if (lm) { out.pt = [+lm[1], +lm[2]]; w = 'legendary ' + w.slice(lm[0].length); } }
       const ws = w.split(/[\s,]+/).filter(y => y && y !== 'and');
       const cols = [], types = [], subs = [];
       for (const y of ws) { if (COL[y]) cols.push(COL[y]); else if (y === 'colorless') cols.push('C'); else if (CARD_TYPES.has(y.replace(/s$/, ''))) types.push(y.replace(/s$/, '')); else if (/^[a-z][a-z'-]*$/.test(y)) subs.push(y); else { out.unread = 'except: ' + quoted(p).slice(0, 100); return out; } }
