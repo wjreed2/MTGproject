@@ -8907,5 +8907,14 @@ for (const warden of [true, false]) row(`Ornithopter (0/2) stations Wedgelight R
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Crimson Fleet Commodore: when this creature enters, you become the monarch');
+row('cast it: I am the monarch', () => {
+  const H = mk({ me: ['Crimson Fleet Commodore'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Crimson Fleet Commodore', { pool: ['R', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('monarch', !!g.you.monarch, [g.you.monarch, H.log(/Commodore|monarch/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

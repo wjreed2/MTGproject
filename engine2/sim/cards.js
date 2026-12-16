@@ -1496,6 +1496,11 @@ function keywordTriggers(def) {
   if (kw.has('time travel')) for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
     if (e && e.op === 'put_counter' && e.counter_kind === 'time' && /^time travel\.?$/i.test(String(e.text || '').trim())) { e.op = 'proliferate'; e.keyword = 'Time Travel'; delete e.rd; delete e.target; delete e.counter_kind; }
   }
+  // T326 (Crimson Fleet Commodore): "you become the monarch" filed as a grant_ability with keyword 'monarch': the action (724,
+  // read/become_monarch.js)
+  for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
+    if (e && e.op === 'grant_ability' && e.keyword === 'monarch' && !(e.sub && e.sub.length) && /\byou become the monarch\b/i.test(String(r.a.text || ''))) { e.op = 'become_monarch'; delete e.keyword; delete e.rd; if (!e.text) e.text = 'you become the monarch'; }
+  }
   // an instant or sorcery whose printed "Time travel." line the data left without any effect (All of History, All at Once):
   // the spell's own effect, first as printed
   if (kw.has('time travel') && [...(def.types || [])].some(t => t === 'instant' || t === 'sorcery') && /^time travel\.(?:\s*\(|$)/im.test(String(def.text || '')) && !(def.statics || []).some(r => ((r.a && r.a.effects) || []).some(e => e && e.op === 'proliferate')))
