@@ -6781,5 +6781,23 @@ row('not monstrous: blocks one, no reach; after Monstrosity 3: 6/8, blocks 100, 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Draconic Destiny: enchanted creature gets +1/+1, flying, haste, "{1}: +1/+0", and is a Dragon in addition to its other types; when it dies, this card returns to hand');
+row('cast on my Gray Ogre: 3/3 flying haste Ogre Dragon; Memnite not a Dragon; {1} pumps it; Doom Blade: Destiny back to my hand', () => {
+  const H = mk({ me: ['Draconic Destiny', 'Gray Ogre', 'Memnite', 'Doom Blade'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), FL = require('../engine2/sim/filter');
+  const go = H.put('me:Gray Ogre'), mm = H.put('me:Memnite'); H.settle();
+  const dd = H.find('me:Draconic Destiny');
+  H.cast('me:Draconic Destiny', { pool: ['R', 'R', 'C'], aim: go }); H.settle();
+  const c = g.chars(go);
+  check('Destiny on Gray Ogre; 3/3, flying, haste', dd.zone === 'battlefield' && dd.attachedTo === go && c.power === 3 && c.toughness === 3 && g.hasKw(go, 'flying') && g.hasKw(go, 'haste'), [dd.zone, c.power + '/' + c.toughness, H.log(/Destiny/i, 3)]);
+  check('Gray Ogre is an Ogre Dragon; Memnite is not a Dragon', FL.subsOf(g, go).includes('dragon') && FL.subsOf(g, go).includes('ogre') && !FL.subsOf(g, mm).includes('dragon'), [FL.subsOf(g, go), FL.subsOf(g, mm)]);
+  const gr = g.grantedAbilities(go).find(r => r.granter === dd);
+  g.you.pool.push('C'); const info = gr && g.activatable(go, gr); if (info) g.activate(go, gr, info); g.you.pool.length = 0; H.settle();
+  check('{1}: 4/3', !!info && g.chars(go).power === 4, [!!gr, !!info, g.chars(go)]);
+  H.cast('me:Doom Blade', { pool: ['B', 'C'], aim: go }); H.settle();
+  check('Gray Ogre died; Destiny back in my hand', go.zone !== 'battlefield' && dd.zone === 'hand', [go.zone, dd.zone, H.log(/Destiny|Gray Ogre/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
