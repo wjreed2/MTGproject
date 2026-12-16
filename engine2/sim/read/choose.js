@@ -215,6 +215,14 @@ function readWords(w, e, a, def) {
     const i = a.effects.indexOf(e), nx = a.effects[i + 1];
     if (nx && nx.target && nx.target.object && (/^that creature\b/.test(lc(nx.text)) || /^chosen attacking creature with lesser power$/.test(lc(nx.target.object.text)))) { Object.defineProperty(nx, 'rdThose', { value: true, configurable: true, writable: true }); return { form: 'lesser_pick', among: 'attacking', other: true, lesser: 'power' }; }
   }
+  // T326: "Choose target creature you control. Until end of turn, all damage that would be dealt to you and creatures you control is
+  // dealt to the chosen creature instead" (Heroic Sacrifice), "I, II — Choose a creature you control. Until your next turn, all damage
+  // that would be dealt to creatures you control is dealt to that creature instead." (Ascent of the Worthy): one creature of yours,
+  // the damage redirect's (read/prevent_damage.js redirect 'chosen': ctx.last / ctx.aimed)
+  if ((m = /^(?:(?:i|ii|iii|iv|i, ii|ii, iii) — )?choose (target|a) creature you control$/.exec(t)) && a && Array.isArray(a.effects)) {
+    const nx = a.effects[a.effects.indexOf(e) + 1];
+    if (nx && nx.op === 'prevent_damage' && /\bis dealt to (?:the chosen creature|that creature) instead\b/.test(lc(nx.text))) return { form: 'own_pick', targeted: m[1] === 'target' };
+  }
   // T315: "you may choose new targets for any number of other spells and/or abilities" (Boltbender): every other item on the stack
   if (/^you may choose new targets for any number of other spells and\/or abilities$/.test(t)) return { form: 'retarget_all', may: true };
   if (/change the target of target instant or sorcery spell with a single target to this creature/.test(t)) return { form: 'to_self' };

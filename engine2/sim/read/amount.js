@@ -1074,7 +1074,10 @@ function parse(def) {
   // zone exile: Malanthrope counted creature cards in its controller's exile, 0): the effect's own words, what the step before
   // it did (P35e/P35f step 'exiled' / 'revealed' / 'discarded' / 'milled', of that kind)
   each(def, (e, r, k) => {
-    if (k !== 'n' || !r || r.what !== 'count' || r.count === 'step' || !e.n || e.n.kind !== 'count' || (e.n.of && e.n.of.text)) return;
+    // (T326, Rofellos's Gift: the data's count of green cards in hand with the words "revealed this way" and no step: counted the
+    // hand, not the cards revealed)
+    const wayOnly = e.n && e.n.of && /^(?:discarded|revealed|exiled|milled) this way$/i.test(String(e.n.of.text || '').trim()) && r && r.count === 'step' && !r.step;
+    if (k !== 'n' || !r || r.what !== 'count' || (r.count === 'step' && !wayOnly) || !e.n || e.n.kind !== 'count' || (e.n.of && e.n.of.text && !wayOnly)) return;
     const m = /\bfor each ([a-z -]+?) (?:discarded|revealed|exiled|milled) this way\b/.exec(lc(e.text)); if (!m) return;
     const fc = family(core(m[0])); if (fc && fc.what === 'count' && fc.count === 'step') e.n.rda = Object.assign(fc, { words: m[0], lock: r.lock, t173: true });
   });

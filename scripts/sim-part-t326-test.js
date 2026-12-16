@@ -8115,5 +8115,88 @@ for (const [pre, pt] of [[0, '2/2'], [1, '4/4'], [2, '6/6']]) row(`cast as spell
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Rofellos's Gift: \"Reveal any number of green cards in your hand. Return an enchantment card from your graveyard to your hand for each card revealed this way.\"");
+for (const [ai, rev] of [[true, 2], [false, 1]]) row(`${ai ? 'AI reveals both green cards' : 'person reveals one'}: ${rev} enchantment${rev > 1 ? 's' : ''} back`, () => {
+  const H = mk({ me: ["Rofellos's Gift", 'Llanowar Elves', 'Grizzly Bears', 'Hill Giant', 'Rancor', 'Pacifism'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put("me:Rofellos's Gift", 'hand'); H.put('me:Llanowar Elves', 'hand'); H.put('me:Grizzly Bears', 'hand'); H.put('me:Hill Giant', 'hand'); H.put('me:Rancor', 'graveyard'); H.put('me:Pacifism', 'graveyard'); H.settle();
+  if (!ai) { H.ans.search = ['Llanowar Elves']; H.ans.cards = ['Pacifism']; }
+  H.cast("me:Rofellos's Gift", { pool: 'G' }); H.settle();
+  const back = ['Rancor', 'Pacifism'].filter(n => H.z('me', 'hand').includes(n));
+  check(`${rev} returned`, back.length === rev && (ai || back[0] === 'Pacifism'), [back, H.log(/return/, 4)]);
+  if (!ai) check('only green cards offered to reveal (not Hill Giant)', H.asked.some(q => /Llanowar Elves, Grizzly Bears\]/.test(q) && !/Hill Giant/.test(q)), H.asked.slice(-3));
+  check('the revealed cards stay in hand', ['Llanowar Elves', 'Grizzly Bears', 'Hill Giant'].every(n => H.z('me', 'hand').includes(n)), H.z('me', 'hand'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Kibo, Uktabi Prince: "{T}: Each player creates a colorless artifact token named Banana with "{T}, Sacrifice this token: Add {R} or {G}. You gain 2 life.""');
+row('each player gets a Banana; mine pays {G} for Llanowar Elves and I gain 2', () => {
+  const H = mk({ me: ['Kibo, Uktabi Prince', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const kb = H.put('me:Kibo, Uktabi Prince'); kb.summoningSick = false; H.settle(); H.t.active = g;
+  H.activate('me:Kibo, Uktabi Prince', 0, { pool: [] }); H.settle();
+  check('a Banana for each player', ['me', 'op', 'op2'].every(s => H.bf(s).includes('Banana')), [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  const l0 = g.you.life; H.put('me:Llanowar Elves', 'hand');
+  check('the Banana is a mana source', g.available() === 1, g.available());
+  H.cast('me:Llanowar Elves', { noMana: true }); H.settle();
+  check('Llanowar Elves cast with its mana', H.bf('me').includes('Llanowar Elves'), H.bf('me'));
+  check('the Banana sacrificed, 2 life gained', !H.bf('me').includes('Banana') && g.you.life - l0 === 2, [H.bf('me'), g.you.life - l0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Heroic Sacrifice: \"Choose target creature you control. Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead (if it's still on the battlefield). When that creature dies this turn, put its counters on up to one target creature you control and draw a card.\"");
+row('Hill Giant chosen: Lava Spike at me and Searing Spear at my Bears hit the Giant; it dies and I draw', () => {
+  const H = mk({ me: ['Heroic Sacrifice', 'Hill Giant', 'Grizzly Bears'], op: ['Searing Spear', 'Lava Spike'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); const gb = H.put('me:Grizzly Bears'); H.put('me:Heroic Sacrifice', 'hand'); H.settle(); H.t.active = g;
+  H.cast('me:Heroic Sacrifice', { pool: 'W1', aim: 'me:Hill Giant' }); H.settle();
+  check('Hill Giant chosen', H.log(/chooses Hill Giant/, 4).length === 1, H.log(/Heroic|chooses/, 4));
+  const l0 = g.you.life, h0 = g.you.hand.length;
+  H.put('op:Lava Spike', 'hand'); H.cast('op:Lava Spike', { pool: 'R', aim: 'player:me', keepTurn: true }); H.settle();   // (op casts during my turn: the shield lasts this turn)
+  check('my life unchanged, the Giant took the 3 (and died)', g.you.life === l0 && hg.zone !== 'battlefield' && H.log(/3 damage to me is dealt to Hill Giant instead/, 4).length === 1, [l0 - g.you.life, hg.zone, H.log(/Spike|damage/, 4)]);
+  const H2 = mk({ me: ['Heroic Sacrifice', 'Hill Giant', 'Grizzly Bears'], op: ['Searing Spear'], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me'); const hg2 = H2.put('me:Hill Giant'); const gb2 = H2.put('me:Grizzly Bears'); H2.put('me:Heroic Sacrifice', 'hand'); H2.settle(); H2.t.active = g2;
+  H2.cast('me:Heroic Sacrifice', { pool: 'W1', aim: 'me:Hill Giant' }); H2.settle();
+  const h2 = g2.you.hand.length;
+  H2.put('op:Searing Spear', 'hand'); H2.cast('op:Searing Spear', { pool: 'R1', aim: 'me:Grizzly Bears', keepTurn: true }); H2.settle();
+  check('Searing Spear at the Bears is dealt to the Giant instead', H2.log(/3 damage to Grizzly Bears is dealt to Hill Giant instead/, 6).length === 1 && gb2.zone === 'battlefield' && !gb2.damage, H2.log(/Spear|damage/, 6));
+  check('the Giant died and I drew a card', hg2.zone !== 'battlefield' && g2.you.hand.length === h2 + 1, [hg2.zone, g2.you.hand.length - h2]);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, [H.skips(), H2.skips()]);
+});
+
+console.log('Ascent of the Worthy: "I, II — Choose a creature you control. Until your next turn, all damage that would be dealt to creatures you control is dealt to that creature instead."');
+row('chapter I: the AI chooses Hill Giant (toughest); on op\'s turn Searing Spear at my Bears hits the Giant', () => {
+  const H = mk({ me: ['Ascent of the Worthy', 'Hill Giant', 'Grizzly Bears'], op: ['Searing Spear'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); const gb = H.put('me:Grizzly Bears'); H.put('me:Ascent of the Worthy', 'hand'); H.settle(); H.t.active = g;
+  H.cast('me:Ascent of the Worthy', { pool: 'WB1111' }); H.settle();
+  check('chooses Hill Giant', H.log(/chooses Hill Giant/, 4).length === 1, H.log(/Ascent|chooses/, 4));
+  H.turn('op', {});
+  H.put('op:Searing Spear', 'hand'); H.cast('op:Searing Spear', { pool: 'R1', aim: 'me:Grizzly Bears' }); H.settle();
+  check('still on op\'s turn: dealt to the Giant instead', H.log(/3 damage to Grizzly Bears is dealt to Hill Giant instead/, 4).length === 1 && gb.zone === 'battlefield' && !gb.damage && hg.zone !== 'battlefield', [gb.zone, hg.zone, H.log(/Spear|damage/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Pulse of the Grid / Research the Deep: \"… return <this spell> to its owner's hand\": the spell goes to hand, not the graveyard");
+for (const opMore of [true, false]) row(`Pulse of the Grid: op has ${opMore ? 'more cards (6)' : 'fewer cards (0)'}: ${opMore ? 'back to hand' : 'graveyard'}`, () => {
+  const H = mk({ me: ['Pulse of the Grid'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const pg = H.put('me:Pulse of the Grid', 'hand'); H.settle(); H.t.active = g;
+  while (op.you.hand.length) op.move(op.you.hand[0], 'library');
+  for (let i = 0; i < (opMore ? 6 : 0); i++) op.move(op.you.library[0], 'hand');
+  for (const o of g.you.hand.filter(o => o !== pg)) g.move(o, 'library');
+  H.cast('me:Pulse of the Grid', { pool: 'UU1' }); H.settle();
+  check(opMore ? 'in hand' : 'in the graveyard', pg.zone === (opMore ? 'hand' : 'graveyard'), [pg.zone, H.log(/Pulse|returns/, 4)]);
+  check('drew 2, discarded 1', H.log(/me draws 2/, 4).length === 1 && H.log(/me discards/, 4).length === 1, H.log(/draws|discards/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const win of [true, false]) row(`Research the Deep: clash ${win ? 'won (Hill Giant vs Forest): back to hand' : 'lost (Forest vs Hill Giant): graveyard'}`, () => {
+  const H = mk({ me: ['Research the Deep', 'Hill Giant'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const rd = H.put('me:Research the Deep', 'hand'); H.settle(); H.t.active = g;
+  const mine = g.you.library.find(o => o.def.name === 'Hill Giant'), theirs = op.you.library.find(o => o.def.name === 'Hill Giant');
+  const lib = g.you.library, ol = op.you.library;
+  lib.splice(lib.indexOf(mine), 1); const lands = lib.filter(o => o.def.isLand).slice(0, 2); for (const x of lands) lib.splice(lib.indexOf(x), 1);
+  if (win) lib.unshift(lands[0], mine); else lib.unshift(lands[0], lands[1]);   // (the first is drawn; the second is clashed)
+  ol.splice(ol.indexOf(theirs), 1); if (win) { const f = ol.find(o => o.def.isLand); ol.splice(ol.indexOf(f), 1); ol.unshift(f); } else ol.unshift(theirs);
+  H.cast('me:Research the Deep', { pool: 'U1' }); H.settle();
+  check(win ? 'won, in hand' : 'lost, in the graveyard', rd.zone === (win ? 'hand' : 'graveyard') && H.log(win ? /— won/ : /— lost/, 4).length === 1, [rd.zone, H.log(/clash|returns/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

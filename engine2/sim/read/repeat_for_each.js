@@ -336,6 +336,11 @@ function readWords(s, e, a, kind, def) {
   // other than the first": the put on the token just made (the data's sub), that many times (read/amount.js turnTally lessFirst)
   if (/^(?:then )?put (?:a|one|two|three) \+1\/\+1 counters? on that token for each spell you'?ve cast this turn other than the first$/.test(s) && sub.length === 1 && sub0.op === 'put_counter' && e.n
     && (() => { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } return !!(r && !r.unread && r.lessFirst); })()) return { form: 'count' };
+  // T326 (Rofellos's Gift): "Reveal any number of green cards in your hand. Return an enchantment card from your graveyard to your
+  // hand for each card revealed this way.": the return (one card each time) as many times as cards the reveal before it showed
+  if (/^return an? [a-z]+ card from your graveyard to your hand for each card revealed this way$/.test(s) && sub.length === 1 && sub0.op === 'return_from_gy'
+    && a && (a.effects || []).some(x => x && x.op === 'reveal' && x !== e) && e.n && e.n.of && /^revealed this way$/i.test(String(e.n.of.text || '').trim())
+    && (() => { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } return !!(r && !r.unread); })()) return { form: 'count' };
   if (/^each creature that convoked this spell connives$/.test(s) && sub.length === 2 && sub0.op === 'draw' && sub[1].op === 'discard') return { form: 'connive_all' };
   if ((e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim())) || /^for each opponent who (?:does|do|searches a library this way), /.test(s)) return { form: 'tempted' };
   if (e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && sub.length === 1 && sub0.op === 'pump' && sub0.pump) return { form: 'shares_type' };
