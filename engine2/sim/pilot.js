@@ -2228,6 +2228,18 @@ function makePilot(options) {
         if (ops.length === 2 && ops.includes('tap') && ops.includes('untap') && ctx && ctx.picked) {
           const tgt = (M.options || []).flatMap(o => [].concat(o)).map(x => ctx.picked.get(x)).find(v => v && v.length);
           if (tgt && tgt[0] && tgt[0].def) { const i = ops.indexOf(this.chooseTapOrUntap(g, tgt[0], ctx)); if (i >= 0 && legal.includes(i)) return [i]; } } }
+      // T326: "put a charge counter on it or remove one from it" (Immard, the Stormcleaver; Jinxed Choker): remove one when there
+      // is one and removing does something ("When you remove a counter this way, choose one") or the counters hurt us ("deals
+      // damage to you equal to the number of charge counters on it"); else put one
+      { const os = M.options || [], src = ctx && ctx.src, f = o => [].concat(o)[0];
+        const pi = os.findIndex(o => f(o) && f(o).op === 'put_counter' && [].concat(o).length === 1), ri = os.findIndex(o => f(o) && f(o).op === 'remove_counter');
+        if (os.length === 2 && pi >= 0 && ri >= 0 && src && f(os[ri]).counter_kind && f(os[pi]).counter_kind === f(os[ri]).counter_kind) {
+          const k = String(f(os[ri]).counter_kind).toLowerCase(), have = ((src.counters || {})[k] || 0) > 0;
+          const hurts = new RegExp('deals damage to you equal to the number of ' + k + ' counters').test(String(src.def.text || '').toLowerCase());
+          const pays = [].concat(os[ri]).length > 1;
+          const want = have && (hurts || pays) ? ri : pi;
+          if (legal.includes(want)) return [want];
+        } }
       // Transmutation Font: its tutor needs tokens with different names: make one it does not have yet.
       if (rd.diffNames && rd.form === 'choice') {
         const have = new Set(g.bf.filter(o => o.isToken).map(o => o.def.name.toLowerCase()));

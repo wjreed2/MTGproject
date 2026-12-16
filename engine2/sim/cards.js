@@ -286,6 +286,20 @@ function spellDiesThisTurn(abs, face) {
   }
   return out;
 }
+// T326: "put a charge counter on it or remove one from it. When you remove a counter this way, choose one — …" (Immard, the
+// Stormcleaver): the data's choice keeps the reflexive modal after the remove with no condition, so it ran with nothing
+// removed. It is a reflexive "when you do" (603.12): only when the remove before it removed one.
+function removeThisWay(a) {
+  if (!a || !Array.isArray(a.effects)) return null;
+  let ch = false;
+  const fix = l => { let out = l; l.forEach((e, i) => {
+    if (e && e.op === 'modal' && e.modes && Array.isArray(e.modes.options)) { const opts = e.modes.options.map(o => Array.isArray(o) ? fix(o) : o); if (opts.some((o, k) => o !== e.modes.options[k])) { if (out === l) out = l.slice(); out[i] = Object.assign({}, e, { modes: Object.assign({}, e.modes, { options: opts }) }); } }
+    const prev = i > 0 ? l[i - 1] : null;
+    if (e && e.op === 'modal' && !e.condition && prev && prev.op === 'remove_counter' && /^when you remove a counter this way, choose one$/i.test(String(e.text || '').trim())) { if (out === l) out = l.slice(); out[i] = Object.assign({}, out[i], { condition: { text: 'When you do' } }); ch = true; }
+  }); return out; };
+  const effects = fix(a.effects);
+  return ch ? Object.assign({}, a, { effects }) : null;
+}
 function amongToHand(a) {
   if (!a || !Array.isArray(a.effects)) return null;
   let hit = false;
@@ -439,7 +453,7 @@ function buildDef(entry) {
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
     def.abilities = spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(splitSpentRider(face.abilities || []))))), face);   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
-    def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a);   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
+    def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a);   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];

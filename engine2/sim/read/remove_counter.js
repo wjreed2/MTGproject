@@ -53,6 +53,9 @@ function readWords(s, e) {
   let m;
   s = s.replace(/[.;]$/, '').replace(/^(?:then )?(?:you may )?/, '').trim();
   const may = /^you may /.test(s);
+  // T326: "put a charge counter on it or remove one from it" (Immard, the Stormcleaver; Jinxed Choker): one counter of the kind
+  // the put half names (the data's counter_kind), from this permanent
+  if (/^remove one from (?:it|~)$/.test(s) && e && e.counter_kind && e.target && e.target.object && e.target.object.or_self) return { form: 'kind', from: 'self', kind: lc(e.counter_kind), n: 1 };
   const n0 = energyN(s);
   if (n0) return { form: 'energy', n: n0 };
   // T97: "remove a hit counter from a card that player owns in exile" (Mari, the Killing Quill's granted trigger): one card of that

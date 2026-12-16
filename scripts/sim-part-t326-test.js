@@ -6378,5 +6378,53 @@ for (const kill of [true, false]) row(`my Gray Ogre ${kill ? 'then dies to Light
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Immard, the Stormcleaver: enters or attacks: put a charge counter on it or remove one from it; when you remove a counter this way, choose one: 4 damage to any target, or lifelink and indestructible');
+row('AI: enters with none: puts one; attacks: removes it, 4 damage to op (plus 4 combat)', () => {
+  const H = mk({ me: ['Immard, the Stormcleaver'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const l0 = op.you.life;
+  const im = H.put('me:Immard, the Stormcleaver'); H.settle();
+  check('one charge counter after entering, no damage', (im.counters || {}).charge === 1 && op.you.life === l0, [im.counters, op.you.life - l0]);
+  im.sick = false;
+  H.turn('me', { attack: [['me:Immard, the Stormcleaver', 'op']] });
+  check('counter removed, op lost 8 (4 + 4 combat)', !(im.counters || {}).charge && op.you.life === l0 - 8, [im.counters, op.you.life - l0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('person: no counter, chooses remove: nothing removed, no reflexive mode (no damage, no lifelink)', () => {
+  const H = mk({ me: ['Immard, the Stormcleaver'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), op = H.G('op'); const l0 = op.you.life;
+  H.ans.modes = [1];
+  const im = H.put('me:Immard, the Stormcleaver'); H.settle();
+  check('no counter, no damage, no lifelink', !(im.counters || {}).charge && op.you.life === l0 && !g.hasKw(im, 'lifelink'), [im.counters, op.you.life - l0, g.hasKw(im, 'lifelink')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('person: one counter, chooses remove then lifelink and indestructible', () => {
+  const H = mk({ me: ['Immard, the Stormcleaver'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.ans.modes = [0];
+  const im = H.put('me:Immard, the Stormcleaver'); H.settle(); im.sick = false;
+  check('one counter', (im.counters || {}).charge === 1, im.counters);
+  H.ans.modes = [1];
+  H.turn('me', { main1: () => {}, attack: [['me:Immard, the Stormcleaver', 'op']] });
+  check('removed; it had lifelink and indestructible (I gained 4 from combat)', !(im.counters || {}).charge && H.log(/gains lifelink until end of turn/).length === 1 && H.log(/gains indestructible until end of turn/).length === 1 && g.you.life === 44, [im.counters, g.you.life, H.log(/gains/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Jinxed Choker: {3}: put a charge counter on this artifact or remove one from it (it deals damage to you equal to its charge counters each upkeep)");
+for (const ai of [true, false]) row(`two charge counters: ${ai ? 'AI removes one (they hurt)' : 'person chooses remove'}: one left`, () => {
+  const H = mk({ me: ['Jinxed Choker'], op: [], op2: [] }, { ai, cards });
+  const jc = H.put('me:Jinxed Choker'); jc.counters = { charge: 2 }; H.settle();
+  if (!ai) H.ans.modes = [1];
+  H.activate('me:Jinxed Choker', 0, { pool: ['C', 'C', 'C'] }); H.settle();
+  check('one charge counter', (jc.counters || {}).charge === 1, [jc.counters, H.log(/Choker|counter/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('person chooses put: three', () => {
+  const H = mk({ me: ['Jinxed Choker'], op: [], op2: [] }, { ai: false, cards });
+  const jc = H.put('me:Jinxed Choker'); jc.counters = { charge: 2 }; H.settle();
+  H.ans.modes = [0];
+  H.activate('me:Jinxed Choker', 0, { pool: ['C', 'C', 'C'] }); H.settle();
+  check('three charge counters', (jc.counters || {}).charge === 3, [jc.counters]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
