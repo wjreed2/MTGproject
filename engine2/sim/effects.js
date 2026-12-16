@@ -6742,6 +6742,9 @@ const OPS = {
         if (rd.chooseOne && pool.length > 1) { const one = (g.pilot.chooseCards(g, pool, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the card you may play`) || []).filter(o => pool.includes(o))[0] || pool[0]; pool.splice(0, pool.length, one); }
         // P15c: "its owner may play it": the permission is the owner's, on the card in the owner's exile
         if (rd.owner) {
+          // "They may play those cards …" (Expedited Inheritance): another player's cards that this resolution exiled come back as
+          // stand-ins in this player's exile (Game#borrow); the owner's permission is on the real card, so the stand-in goes
+          pool = pool.map(o => { if (o.stolen && o.stolen.card && o.stolen.card.zone === 'exile') { const c = o.stolen.card; dropBorrow(g, o); return c; } return o; });
           for (const o of pool) { const h = o.home || g; grant(h, o, rd, ctx); o.playMore = rd.costMore && (!rd.costMoreOpp || h !== g) ? rd.costMore : 0; }
           g.note(`    ${pool.map(o => o.def.name).join(', ')}: its owner may ${rd.verb} it ${DUR_WORDS[rd.dur] || ''}`.trimEnd());
           return true;
@@ -7012,7 +7015,8 @@ const OPS = {
     if (rd.form === 'next') {
       if (ctx.announcing) return false;
       const kind = rd.kinds ? (rd.kinds[0] === 'instant' ? 'an ' : 'a ') + rd.kinds.join(' or ') + ' spell' : 'a spell';
-      const tm = rd.times === 2 ? ' twice' : rd.times === 3 ? ' three times' : '', cp = rd.times > 1 ? 'copies' : 'copy';   // (T259: "copy it twice")
+      const times = rd.kickedTimes && ctx.src && ctx.src.kicked > 0 ? rd.kickedTimes : rd.times;   // (T326: Sea Gate Stormcaller, kicked: twice)
+      const tm = times === 2 ? ' twice' : times === 3 ? ' three times' : '', cp = times > 1 ? 'copies' : 'copy';   // (T259: "copy it twice")
       const text = 'Whenever you cast ' + kind + (rd.mvLe != null ? ' with mana value ' + rd.mvLe + ' or less' : '') + ', copy that spell' + tm + '. You may choose new targets for the ' + cp + '.';
       const eff = { op: 'copy_spell', target: { who: 'you' }, text: 'Copy that spell' + tm + '. You may choose new targets for the ' + cp + '.' };
       // T265: "… whenever any of those creatures …": the creatures the ability chose before this effect (its targets), each still the
@@ -7038,7 +7042,10 @@ const OPS = {
     }
     const T = g.table;
     if (!T && rd.src === 'target') return false;
-    const fits = it => it && it.ctx !== ctx && it.obj !== ctx.src && T.stack.includes(it) && cpFits(rd, it, g, ctx.src);
+    // (T326 rd.mvX, League Guildmage: "with mana value X", the X paid for the ability)
+    const mvX = rd.mvX ? mvCapOf({ mvCap: 'x' }, ctx, g) : null;
+    if (rd.mvX && mvX == null) return skip(g, ctx, 'copy: X not known');
+    const fits = it => it && it.ctx !== ctx && it.obj !== ctx.src && T.stack.includes(it) && cpFits(rd, it, g, ctx.src) && (mvX == null || (it.kind === 'spell' && it.obj && (it.obj.def.mv || 0) + (it.obj.castX || 0) === mvX));
     let items = [];
     if (rd.src === 'target') {
       // chosen as it goes on the stack (601.2c); a copy of a spell may be copied too (the AI prefers the spell itself, and
@@ -9452,6 +9459,12 @@ function exilePlayers0(g, e, ctx, whose) {
   const tp = ctx.tpPick && ctx.tpPick.get(e);
   if (tp && tp.self) return [g];
   if (tp && tp.opp && !tp.opp.dead) return [tp.opp.game];
+  // "Whenever a creature is dealt damage, its controller may exile … from the top of their library" (Expedited Inheritance):
+  // the player who controls the trigger's creature, this player too (not the event's opponent)
+  if (e.target && e.target.who === 'controller' && ctx.evt && ctx.evt.obj && ctx.evt.obj.def) {
+    const o = ctx.evt.obj, h = o.home && o.home !== g ? o.home : g;
+    return h.eliminated ? [] : [h];
+  }
   const that = (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || (g.thatOpp && !g.thatOpp.dead ? g.thatOpp : null);
   if (that) return [that.game];
   return [];
@@ -9673,6 +9686,7 @@ function exileBy(g, e, ctx, rd) {
       ctx.last = []; const hits = [];
       for (const h of ps) {
         const lib = h.you.library;
+        if (rd.mayThat && h.pilot && h.pilot.chooseMay && !h.pilot.chooseMay(h, ctx, rd.words || 'exile cards from the top of your library')) { g.note(`    ${h.name || 'that player'} does not exile`); continue; }
         if (rd.look) {
           // "Look at the top K …, exile one of them": the rest go to the bottom. (T326: "exile two of them", rd.pick)
           const seen = lib.slice(0, rd.look), k = Math.min(rd.pick || 1, seen.length);

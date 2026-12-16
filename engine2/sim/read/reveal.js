@@ -106,7 +106,7 @@ function classify(e, rd, w0, at, a, def) {
   // finds (read/search_library.js reads the keyword's reminder)
   if (!w && /^transmute\b/.test(lc(at)) && listOf(a && a.effects, []).some(x => x !== e && x.op === 'search_library')) { const k = require('./keyword').kw(def, 'transmute'); if (k && !k.unread) return set('by', { by: 'search' }); }
   if (!w) return unread('(no words)');
-  w = w.replace(/^(?:then|and|if you do),? /, '').replace(/^then /, '');
+  w = w.replace(/^(?:then|and|if you do),? /, '').replace(/^then /, '').replace(/^you (?=look at the top )/, '');   // (T326: "You look at the top four cards …", Witness the Future)
   // T326: "Reveal the top five cards of your library and separate them into two piles. An opponent chooses one of those piles. Put
   // that pile into your hand and the other into your graveyard." (Steam Augury): the separation is the draw's (read/draw.js shape
   // 'opp_picks', effects.js drawPiles); this reveals
