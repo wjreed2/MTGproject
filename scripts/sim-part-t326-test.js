@@ -4345,6 +4345,9 @@ row("Demilich: two instants cast this turn take {U}{U} off; a creature spell doe
   check('creature spell: still UUUU', g.spellCost(dm, 'hand').pips.length === 4, g.spellCost(dm, 'hand'));
   H.cast('me:Opt'); H.cast('me:Lightning Bolt', { aim: H.put('op:Hill Giant') });
   check('after Opt and Bolt: UU', g.spellCost(dm, 'hand').pips.length === 2, [g.spellCost(dm, 'hand'), g.you.spellsThisTurn, H.log(/cast/, 6)]);
+  // (T326: the data's own count, instant/sorcery "cast this turn", reads the same two)
+  const n = dm.def.statics.concat(dm.def.abilities || []).flatMap(r => ((r.a || r).effects || [])).find(e => e.op === 'cost_reduction').n;
+  check("the data's count: 2", require('../engine2/sim/filter').quantity(g, n, { src: dm }, null) === 2, n);
   check('no gaps', H.skips().length === 0, H.skips());
 });
 

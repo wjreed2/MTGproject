@@ -530,6 +530,11 @@ function readOf(n) {
     // Zubera: of.sub ['Zubera'], no types)
     { const tx = String(of.text || '').trim().replace(/^that /i, ''), nn = (of.types || []).length === 1 && !(of.sub || []).length ? of.types[0] : !(of.types || []).length && (of.sub || []).length === 1 ? String(of.sub[0]).toLowerCase() : null;
       const t1 = of.text && nn && /^(?:died|left the battlefield|sacrificed)\b.*\bthis turn$/i.test(tx) ? turnTally(core('for each ' + nn + ' that ' + tx.toLowerCase())) : null; if (t1 && (t1.whose !== 'you' || of.controller === 'you')) return Object.assign(t1, { words: of.text, t6: true }); }
+    // T326: "for each instant and sorcery spell you've cast this turn" filed as a count of those types with the text "cast this
+    // turn" (Demilich): the turn's tally of the spells you cast (as Game#spellCost reads the same words)
+    { const ty = (of.types || []).map(t => String(t).toLowerCase()).join(' and ');
+      const ct = /^(?:you'?ve )?cast this turn$/i.test(String(of.text || '').trim()) && (of.controller === 'you' || !of.controller) && /^(?:instant and sorcery|instant|sorcery|creature|noncreature)$/.test(ty) ? turnTally(core('for each ' + ty + " spell you've cast this turn")) : null;
+      if (ct) return Object.assign(ct, { words: of.text, t6: true }); }
     { const ft = of.text && /\bthis turn$/i.test(String(of.text).trim()) && (!(of.types || []).length || /\bspells? you'?ve cast this turn$/i.test(String(of.text).trim())) ?   /* (T212: 'other instant and sorcery spell you've cast this turn' filed with its types: Lock and Load) */ turnTally(core('for each ' + String(of.text).trim().toLowerCase())) : null; if (ft) return Object.assign(ft, { words: of.text, t6: true }); }
     // T6: 'that many' filed as a count (Elder Brain: "exile all cards from that player's hand, then they draw that many cards"): the step before's number
     if (/^that many$/i.test(String(of.text || '').trim())) return { what: 'carry', words: of.text, t6: true };
