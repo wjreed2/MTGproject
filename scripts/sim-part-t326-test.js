@@ -8050,5 +8050,31 @@ row('a blocked vanilla creature deals its damage to the player; one with an abil
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Diviner\'s Portent: "Roll a d20 and add the number of cards in your hand. 1—14 | Draw X cards. 15+ | Scry X, then draw X cards." (lock hole: 15+ was read as Station\'s charge counters and did nothing; the hand was not added)');
+for (const [r, roll, res, scry] of [[0, 1, 3, false], [0.6, 13, 15, true], [0.99, 20, 22, true]]) row(`X=2, two other cards in hand, rolls ${roll}: result ${res}, ${scry ? 'scry 2 then draw 2' : 'draw 2'}`, () => {
+  const H = mk({ me: ["Diviner's Portent", 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put("me:Diviner's Portent", 'hand'); H.put('me:Hill Giant', 'hand'); H.put('me:Grizzly Bears', 'hand'); H.settle(); g.rng = () => r;
+  const h0 = g.you.hand.length;
+  H.cast("me:Diviner's Portent", { pool: 'UUU11', x: 2 }); H.settle();
+  check(`rolled ${roll}, result ${res}`, H.log(new RegExp(`rolled ${roll}$`), 4).length === 1 && H.log(new RegExp(`result ${res} \\(\\+2\\)`), 4).length === 1, H.log(/rolled|result/, 4));
+  check(scry ? 'scried 2' : 'no scry', H.log(/scry 2/, 4).length === (scry ? 1 : 0), H.log(/scry|draws/, 4));
+  check('drew 2 (hand 3 - Portent + 2 = 4)', g.you.hand.length === h0 + 1, [h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Gale\'s Redirection: "Exile target spell, then roll a d20 and add that spell\'s mana value. 1—14 | cast it, mana of any color; 15+ | cast it free"');
+for (const [r, free] of [[0, false], [0.99, true]]) row(`op's Hill Giant (4) exiled; roll ${r ? 20 : 1} + 4: ${free ? 'free' : 'for its cost, any color'}`, () => {
+  const H = mk({ me: ["Gale's Redirection"], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), gr = H.put("me:Gale's Redirection", 'hand'); H.put('op:Hill Giant', 'hand'); H.settle(); g.rng = () => r;
+  let used = false;   // (the AI's own response aims at the spell on the stack, pilot.js chooseCounter)
+  H.resp.me = (gg, v) => { if (used || !v.top || v.top.g === gg) return null; used = true; for (const m of 'UU111') gg.you.pool.push(m); const info = gg.castable(gr, 'hand'); return info ? { obj: gr, info, aim: v.top } : null; };
+  H.cast('op:Hill Giant', { pool: 'R111' }); H.settle();
+  check('Hill Giant exiled from the stack', !H.bf('op').includes('Hill Giant') && H.log(/exile op's Hill Giant from the stack/, 6).length === 1, H.log(/./, 8));
+  check(`result ${r ? 24 : 5}`, H.log(new RegExp(`result ${r ? 24 : 5} \\(\\+4\\)`), 6).length === 1, H.log(/result/, 4));
+  const p = g.you.exile.find(o => o.def.name === 'Hill Giant' && g.exilePlayable(o));
+  check('I may cast it from exile', !!p, g.you.exile.map(o => o.def.name));
+  check(free ? 'without paying its mana cost' : 'for its cost, mana of any color', !!p && !!p.playFree === free && (free || p.anyMana), p && [p.playFree, p.anyMana]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
