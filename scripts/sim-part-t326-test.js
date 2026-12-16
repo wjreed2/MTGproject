@@ -7038,5 +7038,24 @@ row("Midnight Mangler: not a creature on my turn, a creature on op's turn", () =
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Sorin, Vengeful Bloodlord −X: return target creature card with mana value X from your graveyard to the battlefield; that creature is a Vampire in addition to its other types");
+row('loyalty 5, Gray Ogre (3) in the graveyard: −3 returns it, a Vampire Ogre; Sorin at 2', () => {
+  const H = mk({ me: ['Sorin, Vengeful Bloodlord', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const so = H.put('me:Sorin, Vengeful Bloodlord'); so.counters.loyalty = 5; const og = H.put('me:Gray Ogre', 'graveyard'); H.settle();
+  H.activate('me:Sorin, Vengeful Bloodlord', 1, { loyalty: true });
+  const subs = og.zone === 'battlefield' ? require('../engine2/sim/filter').subsOf(g, og) : [];
+  check('Gray Ogre on the battlefield, a Vampire and still an Ogre', og.zone === 'battlefield' && subs.includes('vampire') && subs.includes('ogre'), [og.zone, subs, H.log(/Sorin|return|Ogre/i, 6)]);
+  check('Sorin at 2', (so.counters.loyalty || 0) === 2, so.counters.loyalty);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('loyalty 5, Hill Giant (4) and Gray Ogre (3) in the graveyard: X = 4, the Giant returns, the Ogre (not mana value 4) stays', () => {
+  const H = mk({ me: ['Sorin, Vengeful Bloodlord', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const so = H.put('me:Sorin, Vengeful Bloodlord'); so.counters.loyalty = 5; const og = H.put('me:Gray Ogre', 'graveyard'), hg = H.put('me:Hill Giant', 'graveyard'); H.settle();
+  H.activate('me:Sorin, Vengeful Bloodlord', 1, { loyalty: true });
+  check('Hill Giant back, Gray Ogre still in the graveyard, Sorin at 1', hg.zone === 'battlefield' && og.zone === 'graveyard' && so.counters.loyalty === 1, [hg.zone, og.zone, so.counters.loyalty, H.log(/Sorin|X =|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

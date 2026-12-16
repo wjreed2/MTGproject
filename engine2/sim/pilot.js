@@ -3331,6 +3331,12 @@ function makePilot(options) {
         if (pz) { const cs = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === obj && o.def.isPermanent && (!pz.rd.types || pz.rd.types.some(t => t === 'permanent' || o.def.types.has(t))) && (o.def.mv || 0) <= max));
           const keep = cs.filter(o => (o.def.mv || 0) < max), pick = (keep.length ? keep : cs).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0];
           if (pick) return pick.def.mv || 0; } }
+      // T326 (Sorin, Vengeful Bloodlord): "−X: Return target creature card with mana value X from your graveyard to the battlefield":
+      // X is the mana value of the best such card in this player's graveyard it can pay for (one that leaves it alive first)
+      { const rn = (rec.a.effects || []).find(e => e && e.op === 'reanimate' && e.rd && e.rd.gy && e.rd.from === 'you' && /^creature card with mana value x$/.test(e.rd.what || ''));
+        if (rn) { const cs = g.you.graveyard.filter(o => o.def.isCreature && (o.def.mv || 0) >= 1 && (o.def.mv || 0) <= max);
+          const keep = cs.filter(o => (o.def.mv || 0) < max), pick = (keep.length ? keep : cs).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0];
+          if (pick) return pick.def.mv || 0; } }
       let best = 0, bv = -Infinity;
       for (let x = 1; x <= max; x++) { let v = 0; try { v = effects.estimate(g, rec.a.effects, { src: obj, x, xChosen: true }); } catch (_) { v = 0; } if (x === max) v -= 3; if (v > bv) { bv = v; best = x; } }
       return best;
