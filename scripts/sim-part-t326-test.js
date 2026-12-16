@@ -9143,5 +9143,31 @@ row("Dragons: my Wind Drake enters, fights op's Memnite (no GG at my main phases
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Roxanne, Starfall Savant: whenever you tap an artifact token for mana, add one mana of any type that artifact token produced (a Treasure too: tapped and sacrificed)");
+const roxTreasure = g => g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }));
+row('Roxanne + a Treasure: 2 mana from it (Elvish Warrior {G}{G} cast with the Treasure and nothing else); without Roxanne, not', () => {
+  for (const rox of [true, false]) {
+    const H = mk({ me: ['Roxanne, Starfall Savant', 'Elvish Warrior'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    if (rox) { const r = H.put('me:Roxanne, Starfall Savant'); H.settle(); for (const o of g.bf.filter(x => x.def.name === 'Meteorite')) g.sacrifice(o); }
+    roxTreasure(g); H.settle();
+    const ok = H.cast('me:Elvish Warrior', { noMana: true });
+    check((rox ? 'with' : 'without') + ' Roxanne: Gray Ogre ' + (rox ? 'cast' : 'not castable'), !!ok === false ? !rox : rox && g.bf.some(o => o.def.name === 'Elvish Warrior') && !g.bf.some(o => o.def.name === 'Treasure'), [!!ok, g.bf.map(o => o.def.name), H.log(/Treasure|Roxanne|Warrior/i, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row("Roxanne's Meteorite (an artifact token, {T}: any colour) makes 2; Sol Ring (not a token) makes its 2 only: Hill Giant {3}{R} castable with both", () => {
+  const H = mk({ me: ['Roxanne, Starfall Savant', 'Hill Giant', 'Sol Ring', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Roxanne, Starfall Savant'); H.settle();
+  const met = g.bf.find(o => o.def.name === 'Meteorite'); if (met) met.tapped = false;
+  const sr = H.put('me:Sol Ring'); H.settle();
+  check('Meteorite made', !!met, [g.bf.map(o => o.def.name)]);
+  const ok = H.cast('me:Hill Giant', { noMana: true });
+  check('Hill Giant cast (2 + 2)', !!ok && g.bf.some(o => o.def.name === 'Hill Giant'), [!!ok, H.log(/Giant|Meteorite|Sol Ring/i, 5)]);
+  met.tapped = false; sr.tapped = true;
+  check('Gray Ogre {2}{R}: not from the Meteorite alone (2)', !H.cast('me:Gray Ogre', { noMana: true }));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -5427,8 +5427,11 @@ class Game {
         // Goldspan Dragon: Treasures have "…: Add two mana of any one color": both of one colour, chosen as it is made
         // (`linked`, as a land with a choice of colours: planPay tries each colour)
         const dbl = rules.treasureDouble && /treasure/i.test(d.name), id = RM.ANY;     // "one mana of any color": any of the five
-        const linked = dbl && id.length > 1 ? { colours: id, build: c => [c, c] } : null;
-        out.push({ id: obj.id, obj, units: dbl ? (linked ? linked.build(id[0]) : [id, id]) : [id], oneShot: true, linked });
+        // T326: a Treasure is tapped for mana as it is sacrificed (its "{T}, Sacrifice"): "whenever you tap an artifact token for
+        // mana, add one mana of any type that artifact token produced" (Roxanne) and the other tapped-for-mana rules add theirs
+        const b = d.tokenMana.tap ? this.manaBonusFor(obj, [id]) : null, same = b ? b.same : 0, other = b ? b.units : [], base = dbl ? 2 : 1;
+        const linked = (dbl || same) && id.length > 1 ? { colours: id, build: c => [...Array(base + same).fill(c), ...other] } : null;
+        out.push({ id: obj.id, obj, units: linked ? linked.build(id[0]) : [...Array(base + same).fill(id), ...other], oneShot: true, linked });
         continue;
       }
       // Imprisoned in the Moon: "a colorless land with '{T}: Add {C}'" and nothing else.
@@ -5448,8 +5451,8 @@ class Game {
         // a granted "{T}, Sacrifice this artifact: Add one mana of any color" (Ninja Pizza's Foods, Lotus Ring's creature): an
         // option with a sacrifice (oneShot: Game#pay sacrifices the permanent), tried after the permanent's free ones, as a
         // printed one is
-        if (k.own) { const u = RM.units({ colours: 'own_colours' }, k.n, this.manaEnv(obj, { colours: 'own_colours' })); if (u && u.length) options.push({ units: u, input: 0, life: 0, sac: !!k.sac }); if (k.sac) oneShot = true; continue; }
-        const opt = { units: (k.any ? Array(k.n).fill(k.anyColour ? RM.ANY : this.identity) : k.units), input: 0, life: k.life || 0, sac: !!k.sac };
+        if (k.own) { const u = RM.units({ colours: 'own_colours' }, k.n, this.manaEnv(obj, { colours: 'own_colours' })); if (u && u.length) options.push({ units: u, input: 0, life: 0, sac: !!k.sac, sacSelf: !!k.sac && !!k.tap }); if (k.sac) oneShot = true; continue; }
+        const opt = { units: (k.any ? Array(k.n).fill(k.anyColour ? RM.ANY : this.identity) : k.units), input: 0, life: k.life || 0, sac: !!k.sac, sacSelf: !!k.sac && !!k.tap };   // (T326 sacSelf: still tapped for mana)
         if (k.sac) oneShot = true;
         if (k.only) opt.only = spendOnly(k.only, obj);                    // the granted ability's spend restriction (Nexos)
         if (k.oneColour) opt.oneColour = true;                             // "… mana of any one color" (all of one colour)
@@ -5611,7 +5614,9 @@ class Game {
         if (units.length <= input + inputPips.length && rm.rider && !rm.grant) continue;
         if (rm.unreadRider) this.skip(d.name, 'mana ability: ' + rm.unreadRider);
         if (rm.noGeneric) units = units.map(u => (u.includes(M.NO_GENERIC) ? u : u + M.NO_GENERIC));   // T40 (read/add_mana.js rd.noGeneric)
-        const opt0 = { abilText: rec.a.text || null, units, filter: units.length <= input + inputPips.length, sac: !!sac, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, grant: rm.grant || null, extra: extra || null, noTap: !!extra && !cost.tap, freeze: !!rm.freeze, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null, vary: vv ? rec : null, varyWhat: vv ? vv.what : null, tapOthers: (vv && vv.tapOthers) || null };   // (T342 tapOthers)
+        // T326: "{T}, Sacrifice this artifact: Add …" (a Treasure) is still tapped for mana (605.1b): the "tapped for mana" rules see it (sacSelf)
+        const sacSelf = !!sac && !!cost.tap && !((sac.types || sac.sub) && !/^this\b/i.test(sac.text || '') && !/\bsacrifice this\b/i.test(rec.a.text || ''));
+        const opt0 = { abilText: rec.a.text || null, units, filter: units.length <= input + inputPips.length, sac: !!sac, sacSelf, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, grant: rm.grant || null, extra: extra || null, noTap: !!extra && !cost.tap, freeze: !!rm.freeze, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null, vary: vv ? rec : null, varyWhat: vv ? vv.what : null, tapOthers: (vv && vv.tapOthers) || null };   // (T342 tapOthers)
         // T157: "Sacrifice this artifact: Add {R}" with no {T} and nothing else to pay (the Ramos artifacts): its own source beside the tap (below)
         if (sac && !cost.tap && !mc && !extra && !cost.life && !cost.discard && !cost.other && !cost.remove_counter && !cost.untap_symbol && !opt0.riders && !opt0.filter) opt0.sacOnly = true;
         if (doublePool) opt0.doublePool = true;   // T342
@@ -5636,7 +5641,7 @@ class Game {
           // the damage only when a colour only that ability makes is spent (Game#pay reads what each unit paid)
           const freeOpts = opts.filter(o => !o.pain), sore = opts.filter(o => o.pain);
           pick = { units: [[...new Set(opts.map(o => o.units[0]).join('').split(''))].join('')], input: 0, life: freeOpts.length ? 0 : Math.min(...sore.map(o => o.pain)), gainedRec: opts.length === 1 ? opts[0].gainedRec || null : null,
-            painOpts: sore.length ? sore.map(o => ({ colours: o.units[0], hurts: o.hurts, pain: o.pain })) : null, freeColours: freeOpts.map(o => o.units[0]).join(''), sac: opts.length === 1 && opts[0].sac, only: opts.length === 1 ? opts[0].only || null : null, grant: opts.length === 1 ? opts[0].grant || null : null };
+            painOpts: sore.length ? sore.map(o => ({ colours: o.units[0], hurts: o.hurts, pain: o.pain })) : null, freeColours: freeOpts.map(o => o.units[0]).join(''), sac: opts.length === 1 && opts[0].sac, sacSelf: opts.length === 1 && opts[0].sacSelf, only: opts.length === 1 ? opts[0].only || null : null, grant: opts.length === 1 ? opts[0].grant || null : null };
         }   // (one option only: then the mana is that ability's)
         else {
           const net = o => o.units.length - o.input - (o.inputPips || []).length;
@@ -5649,7 +5654,7 @@ class Game {
         // Tapped for mana: Mana Reflection / Nyxbloom multiply what it makes; Utopia Sprawl, Mirari's Wake, Mana Flare… add theirs.
         let bonus = null, linked = null;
         const mult = multAll * (d.isLand && d.supertypes && d.supertypes.has('basic') ? multB : 1);
-        if (!pick.input && !pick.sac && !pick.noTap && pick.units.length) {
+        if (!pick.input && (!pick.sac || pick.sacSelf) && !pick.noTap && pick.units.length) {
           const made = pick.units;
           bonus = this.manaBonusFor(obj, made);
           const other = bonus.units, same = bonus.same;

@@ -2236,7 +2236,7 @@ function tokenDef(spec) {
   if (def.isAura && (def.statics || []).some(r => ((r.a && r.a.effects) || []).some(x => x && x.op === 'goad'))) require('./read/goad').parse(def);
   // Treasure-style tokens: sacrifice for one mana of any colour.
   if (/treasure|gold/i.test(def.name) || /sacrifice this (token|artifact): add one mana of any color/i.test(spec.abilities_text || '')) {
-    def.tokenMana = { units: null, oneShot: true };      // one mana of any colour (the kernel: Game#sources)
+    def.tokenMana = { units: null, oneShot: true, tap: /treasure/i.test(def.name) || /\{t\},? sacrifice this/i.test(spec.abilities_text || '') || undefined };      // one mana of any colour (the kernel: Game#sources); tap: tapped for it too (a Treasure; not Gold)
   } else if (spec.abilities_text && !tokAbs && !spec._predefAbilities && !def.keywords.size && !/^\s*$/.test(spec.abilities_text)) {
     def.unmodelledText = spec.abilities_text;
   } else if (kwUnbuilt && !(def.tokenMana)) def.unmodelledText = kwUnbuilt;
