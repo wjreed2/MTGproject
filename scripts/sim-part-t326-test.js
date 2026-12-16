@@ -6227,5 +6227,79 @@ row('my turn: I cast a spell; my tapped Hill Giant untaps', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Jacob Frye: partner with Evie Frye; whenever Assassins you control deal combat damage to a player, exile up to one target Assassin card or card with freerunning from your graveyard, copy it, you may cast the copy');
+for (const ai of [true, false]) row(`cast from hand: Evie Frye searched into the hand once, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Jacob Frye', 'Evie Frye'], op: [], op2: [] }, { ai, cards });
+  if (!ai) { H.ans.may = true; H.ans.target_player = 'me'; }
+  H.cast('me:Jacob Frye', { pool: ['B', 'C', 'C'] });
+  check('Evie into the hand', H.z('me', 'hand').includes('Evie Frye'), [H.z('me', 'hand'), H.log(/Evie|partner/i, 6)]);
+  check('one partner trigger', H.log(/triggers/i, 20).filter(l => /Jacob Frye triggers/.test(l)).length === 1, H.log(/triggers/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const ai of [true, false]) row(`Chain Assassination (freerunning, not an Assassin) and Grizzly Bears in my graveyard: Chain exiled, cast for its cost, destroys op's Hill Giant; Bears stays, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Jacob Frye', 'Chain Assassination', 'Grizzly Bears', 'Swamp', 'Swamp', 'Swamp', 'Swamp'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const j = H.put('me:Jacob Frye', 'battlefield'); j.sick = false;
+  const ca = H.put('me:Chain Assassination', 'graveyard'), gb = H.put('me:Grizzly Bears', 'graveyard'), hg = H.put('op:Hill Giant', 'battlefield');
+  for (let i = 0; i < 4; i++) H.put('me:Swamp', 'battlefield');
+  H.settle();
+  if (!ai) H.ans.may = true;
+  H.turn('me', { attack: [['me:Jacob Frye', 'op']] });
+  check('Chain in exile, Hill Giant destroyed, Bears in the graveyard', ca.zone === 'exile' && hg.zone === 'graveyard' && gb.zone === 'graveyard', [ca.zone, hg.zone, gb.zone, H.log(/Jacob|Chain|destroy|exile/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const ai of [false]) row('Achilles Davenport (an Assassin) in my graveyard: exiled, a token copy cast and on the battlefield, the card stays in exile', () => {
+  const H = mk({ me: ['Jacob Frye', 'Achilles Davenport', 'Swamp', 'Swamp', 'Island', 'Island'], op: [], op2: [] }, { ai, cards });
+  const j = H.put('me:Jacob Frye', 'battlefield'); j.sick = false;
+  const ad = H.put('me:Achilles Davenport', 'graveyard');
+  for (const n of ['Swamp', 'Swamp', 'Island', 'Island']) H.put('me:' + n, 'battlefield');
+  H.settle(); H.ans.may = true;
+  H.turn('me', { attack: [['me:Jacob Frye', 'op']] });
+  const tok = H.G('me').bf.filter(o => o.def.name === 'Achilles Davenport');
+  check('card in exile, one token Achilles on the battlefield', ad.zone === 'exile' && tok.length === 1 && !!tok[0].isToken, [ad.zone, tok.map(o => [o.zone, !!o.isToken]), H.log(/Achilles|copy/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Grizzly Bears alone in my graveyard: no target, nothing exiled', () => {
+  const H = mk({ me: ['Jacob Frye', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const j = H.put('me:Jacob Frye', 'battlefield'); j.sick = false;
+  const gb = H.put('me:Grizzly Bears', 'graveyard'); H.settle();
+  H.turn('me', { attack: [['me:Jacob Frye', 'op']] });
+  check('Bears stays', gb.zone === 'graveyard', [gb.zone, H.log(/Jacob|exile/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Angrath, the Flame-Chained -3: gain control of target creature until end of turn; sacrifice it at the beginning of the next end step if it has mana value 3 or less');
+for (const [name, mv3] of [['Gray Ogre', true], ['Hill Giant', false]]) row(`steal op's ${name}: ${mv3 ? 'sacrificed at the end step (op\'s graveyard)' : 'kept until the turn ends, back to op'}`, () => {
+  const H = mk({ me: ['Angrath, the Flame-Chained'], op: [name], op2: [] }, { ai: true, cards });   // (Gray Ogre: mana value 3; Hill Giant: 4; the harness's commander is Grizzly Bears)
+  const g = H.G('me'), op = H.G('op'); H.put('me:Angrath, the Flame-Chained'); H.put('op:' + name); H.settle();
+  let mine = null;
+  H.turn('me', { main1: () => { H.activate('me:Angrath, the Flame-Chained', 1, { loyalty: true, aim: 'op:' + name }); H.settle(); mine = g.bf.some(x => x.def.name === name); } });
+  check('stolen in main 1', mine === true, [mine, H.log(/Angrath|control/i, 4)]);
+  if (mv3) check("sacrificed: in op's graveyard", op.you.graveyard.some(x => x.def.name === name) && !g.bf.concat(op.bf).some(x => x.def.name === name), [H.z('op', 'graveyard'), H.log(/sacrific/i, 3)]);
+  else check('still on the battlefield, op controls it again', op.bf.some(x => x.def.name === name) && !g.bf.some(x => x.def.name === name) && H.log(/sacrific/i, 3).length === 0, [H.bf('op'), H.log(/sacrific/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Black Cat, Cunning Thief: look at the top nine of target opponent's library, exile two face down, the rest to the bottom; play them; mana of any type can be spent");
+for (const ai of [true, false]) row(`op's top nine all nonland: two exiled face down from op's library (none of mine), seven to op's bottom; Hill Giant cast with four Forests, ${ai ? 'AI' : 'person'}`, () => {
+  const NM = ['Hill Giant', 'Gray Ogre', 'Craw Wurm', 'Lightning Bolt', 'Divination', 'Murder', 'Shock', 'Savannah Lions', 'Memnite'];
+  const H = mk({ me: ['Black Cat, Cunning Thief', 'Forest'], op: NM, op2: [] }, { ai, cards });
+  const g = H.G('me'), op = H.G('op');
+  for (let i = 0; i < 4; i++) H.put('me:Forest', 'battlefield');
+  const top = NM.map(n => H.put('op:' + n, 'library'));
+  for (const c of top.slice().reverse()) { op.you.library.splice(op.you.library.indexOf(c), 1); op.you.library.unshift(c); }
+  const myLib = g.you.library.filter(o => o.def.name !== 'Black Cat, Cunning Thief').length; H.settle();
+  if (!ai) H.ans.cards = ['Hill Giant', 'Gray Ogre'];
+  H.put('me:Black Cat, Cunning Thief', 'battlefield'); H.settle();
+  const ex = g.you.exile.filter(o => NM.includes(o.def.name));
+  check('two of op\'s cards exiled face down, my library untouched', ex.length === 2 && ex.every(o => o.exiledFaceDown) && op.you.exile.length === 2 && g.you.library.length === myLib, [g.you.exile.map(o => o.def.name), op.you.exile.map(o => o.def.name), g.you.library.length - myLib]);
+  check('the other seven at the bottom of op\'s library', op.you.library.slice(-7).every(o => NM.includes(o.def.name) && !ex.some(x => x.def.name === o.def.name)), op.you.library.slice(-8).map(o => o.def.name));
+  if (!ai) check('asked to choose two of the nine', H.asked.some(q => /^cards: Choose up to 2 cards/.test(q) && /\[Hill Giant, Gray Ogre, Craw Wurm/.test(q)), H.asked);
+  const hg = g.you.exile.find(o => o.def.name === 'Hill Giant');
+  check('Hill Giant ({3}{R}) castable with four Forests', !!hg && !!g.castable(hg, 'hand'), [!!hg]);
+  if (hg) { g.cast(hg, g.castable(hg, 'hand')); H.settle(); }
+  check('Hill Giant on my battlefield', g.bf.some(o => o.def.name === 'Hill Giant'), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

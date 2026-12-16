@@ -258,9 +258,10 @@ function classify(e, rd, w, at, def, a) {
   // the cards a look / reveal / search just before found ("exile one of them", "then exile it face down", "exile those cards")
   if (/^(?:then )?exile (?:one of them|it|those cards|them)(?: face down)?(?:, then that player shuffles)?$/.test(w) && (from === 'library' || /\b(?:look at|reveal|search)\b/.test(at)) && !/\bexile one of them\b/.test(w))
     return set('found', { shuffle: /then that player shuffles/.test(w) });
-  if (/^exile one of them(?: face down)?$/.test(w) && /\blook at the top (\w+) cards? of (?:your|target opponent's|target player's|that player's|each opponent's) library\b/.test(at)) {
+  // (T326: "exile two of them face down", Black Cat, Cunning Thief: pick 2)
+  if (/^exile (?:one|two|three) of them(?: face down)?$/.test(w) && /\blook at the top (\w+) cards? of (?:your|target opponent's|target player's|that player's|each opponent's) library\b/.test(at)) {
     const m = /\blook at the top (\w+) cards? of (your|target opponent's|target player's|that player's|each opponent's) library\b/.exec(at);
-    return set('library', { whose: m[2] === 'your' ? 'you' : /each/.test(m[2]) ? 'each_opponent' : /target/.test(m[2]) ? 'target' : 'that', look: num(m[1]) || 1, pick: 1, untilNonland: false });
+    return set('library', { whose: m[2] === 'your' ? 'you' : /each/.test(m[2]) ? 'each_opponent' : /target/.test(m[2]) ? 'target' : 'that', look: num(m[1]) || 1, pick: num(/^exile (\w+)/.exec(w)[1]) || 1, untilNonland: false });
   }
   // T326 (Grime Gorger): "exile up to one card of each card type from defending player's graveyard": a set of that graveyard's
   // cards, each counted for a card type no other one is (205.2a; effects.js exile 'gy_each_type')

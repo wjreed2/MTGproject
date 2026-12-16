@@ -144,7 +144,7 @@ function classify(e, rd, w0, at, def, a) {
   let w = w0;
   const f0 = (e.target && e.target.object) || null, who0 = (e.target && e.target.who) || null;
   const cond = lc(e.condition && e.condition.text);
-  const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  const set = (form, extra) => { if (rd.mvIf && form !== 'that' && form !== 'unread') { rd.unread = 'mana value condition: ' + w; form = 'unread'; } rd.form = form; Object.assign(rd, extra || {}); return rd; };   // (T326 mvIf: read for the anaphor only)
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   rd.when = 'now';
 
@@ -247,6 +247,10 @@ function classify(e, rd, w0, at, def, a) {
   if (/^if [^,]+, (?:you may )?(?:[a-z' ]+ )?sacrific/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
   // a trigger head left in the clause ("at the beginning of your upkeep, sacrifice this creature")
   w = w.replace(/^(?:when|whenever|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?(?=(?:you may |then )?(?:sacrific\w*|each|target|that|its|any|defending|you|enchanted)\b)/, '');
+  // T326: "Sacrifice it at the beginning of the next end step if it has mana value 3 or less" (Angrath, the Flame-Chained):
+  // the condition is checked as it is sacrificed (rd.mvIf { op, n }: effects.js, the anaphor form)
+  { const mm = / if it has mana value (\d+) or (less|greater|more)$/.exec(w);
+    if (mm) { rd.mvIf = { op: mm[2] === 'less' ? '<=' : '>=', n: +mm[1] }; w = w.slice(0, mm.index); } }
   { const tm = /(?:^| )at (end of combat|the beginning of (?:the|your) next (?:end step|upkeep|cleanup step)|the beginning of the end step|end of turn)$/.exec(w)
       || /^at (end of combat|the beginning of (?:the|your) next (?:end step|upkeep|cleanup step)), /.exec(w);
     const tc = /^(?:at )?(end of combat|the beginning of (?:the|your) next (?:end step|upkeep|cleanup step))$/.exec(cond);

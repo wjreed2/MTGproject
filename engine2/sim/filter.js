@@ -176,6 +176,13 @@ function interpretText(text) {
     let m;
     while ((m = re.exec(rest))) { const k = m[1]; preds.push((g, o, src, ref) => kwOf(g, o, k, ref)); }
     rest = rest.replace(re, ' '); }
+  // T326: "an Assassin card or card with freerunning" (Jacob Frye): either the subtype (or card type) or the keyword ability
+  // (its characteristics: a card in a graveyard has its printed keywords, 702.1)
+  { const m = /\b(?:an? )?([a-z]+) cards? or (?:an? )?cards? with ([a-z]+)\b/.exec(rest);
+    const TY = ['artifact', 'creature', 'enchantment', 'instant', 'land', 'planeswalker', 'sorcery', 'battle', 'kindred'];
+    if (m && (TY.includes(m[1]) || ALL_SUBS.has(m[1]))) { const t = m[1], k = m[2];
+      eat(/\b(?:an? )?([a-z]+) cards? or (?:an? )?cards? with ([a-z]+)\b/g, (g, o, src, ref) => { const h = o.home || g;
+        return (TY.includes(t) ? [...(h.chars(o).types || o.def.types || [])].includes(t) : hasSub(h, o, t)) || kwOf(g, o, k, ref); }); } }
   // Tameshi: "noncreature permanents returned to hand" (an ltb event; the permanent is in a hand now).
   eat(/\b(?:are |is )?returned to (?:their owners?'? |its owner'?s |your |a )?hands?\b/g, (g, o) => o.zone === 'hand');
   eat(/\b(?:a player )?casts? their second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);   // Lotho: the spell is its caster's second this turn

@@ -235,6 +235,23 @@ function unionLordScope(a) {
  * them into your hand."): the data files the pick as a draw of a count; it is a pick from the cards revealed (read/search_library.js
  * form 'among', effects.js pickLooked), refiled as that.
  */
+// T326: "exile up to one target Assassin card or card with freerunning from your graveyard" (Jacob Frye): the data keeps the
+// subtype as the filter's sub ANDed with "card with freerunning", an Assassin card WITH freerunning. The filter gets the
+// union words (filter.js reads "<sub> card or card with <keyword>"), no sub.
+function subOrKeyword(a) {
+  if (!a || !Array.isArray(a.effects)) return null;
+  let ch = false;
+  const effects = a.effects.map(e => {
+    const o = e && e.target && e.target.object;
+    if (!o || !Array.isArray(o.sub) || o.sub.length !== 1) return e;
+    const k = /^cards? with ([a-z]+)$/i.exec(String(o.text || '').trim()), s = String(o.sub[0]).toLowerCase();
+    if (!k || !new RegExp('\\b' + s + ' cards? or (?:an? )?cards? with ' + k[1].toLowerCase() + '\\b').test(String(e.text || '').toLowerCase())) return e;
+    ch = true;
+    const no = Object.assign({}, o, { text: s + ' card or card with ' + k[1].toLowerCase() }); delete no.sub;
+    return Object.assign({}, e, { target: Object.assign({}, e.target, { object: no }) });
+  });
+  return ch ? Object.assign({}, a, { effects }) : null;
+}
 function amongToHand(a) {
   if (!a || !Array.isArray(a.effects)) return null;
   let hit = false;
@@ -388,7 +405,7 @@ function buildDef(entry) {
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
     def.abilities = require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(splitSpentRider(face.abilities || [])))));   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
-    def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a);   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
+    def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a);   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];

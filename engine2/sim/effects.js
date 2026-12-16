@@ -3511,6 +3511,7 @@ const OPS = {
           if (o.zone !== 'battlefield' || (o.moves || 0) !== mv) continue;      // 400.7: a new object is not "it"
           const h = o.home || g;
           if (rd.who === 'you' && h !== g) continue;                           // you can sacrifice only your own (701.21a)
+          if (rd.mvIf && !(rd.mvIf.op === '<=' ? (o.def.mv || 0) <= rd.mvIf.n : (o.def.mv || 0) >= rd.mvIf.n)) continue;   // T326: "if it has mana value 3 or less" (Angrath)
           if (!can(h, o)) continue;
           if (!plans.has(h)) plans.set(h, []); plans.get(h).push(o);
         }
@@ -3880,6 +3881,7 @@ const OPS = {
       // still (Twisted Fealty's Role token, 400.7 does not apply: a change of control is not a zone change)
       if (n && ctx.picked) for (const [k, v] of ctx.picked) if (Array.isArray(v) && v.includes(o)) ctx.picked.set(k, v.map(x => (x === o ? n : x)));
       if (n && ctx.aimed && ctx.aimed.includes(o)) ctx.aimed = ctx.aimed.map(x => (x === o ? n : x));
+      if (n && Array.isArray(ctx.last) && ctx.last.includes(o)) ctx.last = ctx.last.map(x => (x === o ? n : x));   // T326: "… Sacrifice it" (Angrath)
       return n;
     };
     // T244: "gain control of those permanents" (read/gain_control.js 'spell_targets'): the permanents the spell that made this
@@ -5533,6 +5535,7 @@ const OPS = {
     return true;
   },
   add_mana(g, e, ctx) {
+    if (e.rd && e.rd.colours === 'by') return false;   // T326: a play permission's rider (read/add_mana.js; Black Cat, Cunning Thief)
     // T342: "Double the amount of each type of unspent mana you have" (Doubling Cube; read/add_mana.js 'double_pool'): one more of
     // each unit in the pool, of its type and with no restriction (701.10f; 106.6: a restriction is not part of the type)
     if (e.rd && e.rd.colours === 'double_pool') {
@@ -9590,13 +9593,16 @@ function exileBy(g, e, ctx, rd) {
       for (const h of ps) {
         const lib = h.you.library;
         if (rd.look) {
-          // "Look at the top K …, exile one of them": the rest go to the bottom.
-          const seen = lib.slice(0, rd.look);
-          const best = (g.pilot.chooseCards ? g.pilot.chooseCards(g, seen, 1, 'exile') : [])[0] || seen.filter(c => !c.def.isLand).sort((a, b) => b.def.mv - a.def.mv)[0] || seen[0];
-          if (!best) continue;
-          for (const c of seen) if (c !== best) h.move(c, 'library', { bottom: true });
-          if (h === g) { exileCard(g, best, rd); ctx.last.push(best); continue; }
-          const p = g.borrow(h, best, 'quiet'); if (p) { ctx.last.push(p); if (rd.faceDown) { p.exiledFaceDown = true; best.exiledFaceDown = true; } }
+          // "Look at the top K …, exile one of them": the rest go to the bottom. (T326: "exile two of them", rd.pick)
+          const seen = lib.slice(0, rd.look), k = Math.min(rd.pick || 1, seen.length);
+          const pk = (g.pilot.chooseCards ? g.pilot.chooseCards(g, seen, k, 'exile') || [] : []).filter((c, i, a) => seen.includes(c) && a.indexOf(c) === i).slice(0, k);
+          for (const c of seen.filter(c => !c.def.isLand).sort((a, b) => b.def.mv - a.def.mv).concat(seen)) if (pk.length < k && !pk.includes(c)) pk.push(c);
+          if (!pk.length) continue;
+          for (const c of seen) if (!pk.includes(c)) h.move(c, 'library', { bottom: true });
+          for (const best of pk) {
+            if (h === g) { exileCard(g, best, rd); ctx.last.push(best); continue; }
+            const p = g.borrow(h, best, 'quiet'); if (p) { ctx.last.push(p); if (rd.faceDown) { p.exiledFaceDown = true; best.exiledFaceDown = true; } }
+          }
           continue;
         }
         if (rd.shuffleRest && ut) {   // T56 (Wand of Wonder): the card it stops on stays exiled; the rest go back, shuffled (none: all back)
@@ -11548,6 +11554,17 @@ function castFreeNow(g, cands, max, opts) {
 function castPaidNow(g, o, rd, ctx) {
   if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'You may cast ' + o.def.name)) return false;
   if (rd.anyMana) o.anyMana = true;
+  // T326: "copy it. You may cast the copy" of a PERMANENT card, paying for it (Jacob Frye; 707.10f: the copy of a permanent
+  // spell becomes a token): the copy is cast, the card stays in exile (before: the card itself was cast onto the battlefield)
+  if (rd.copyAfter && o.def.isPermanent) {
+    const cp = g.newObj(require('./cards').copyFace(o.def), o.zone === 'exile' ? 'exile' : 'gone');
+    cp.isCopy = false; cp.castCopy = true; cp.copyOf = o;
+    const ci = g.castable(cp, 'hand');
+    if (!ci) { g._remove(cp); cp.zone = 'gone'; g.note(`    can't cast a copy of ${o.def.name} now`); return false; }
+    g.note(`    casts a copy of ${o.def.name}`);
+    g.cast(cp, ci);
+    return true;
+  }
   const info = g.castable(o, 'hand');
   if (!info) { g.note(`    can't cast ${o.def.name} now`); return false; }
   if (rd.exileAfter || rd.copyAfter) info.exileAfter = true;

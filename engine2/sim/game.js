@@ -8944,7 +8944,9 @@ class Game {
     };
     // T326: "When you lose control of the creature, tap it" (Ray of Command, read/gain_control.js tapOnLose): as it goes back
     if (opts.tapOnLose) { const back0 = n.stolen.back; n.stolen.back = () => { const held = n.zone === 'battlefield' && !!n.stolen; back0(); if (held && !n.stolen && o.zone === 'battlefield' && !o.tapped) { o.tapped = true; h.dirty(); this.note(`    ${o.def.name} is tapped as ${this.name} loses control of it`); } }; }
-    if (opts.temp) ((this.table && this.table.active) || this).endStep.push(() => { if (n.stolen) { n.damage = 0; n.stolen.back(); } });   // the end of this turn, whoever's it is
+    // the end of this turn, whoever's it is: in the cleanup step (514.2), after the end step's triggers have resolved (T326:
+    // Angrath, the Flame-Chained's "sacrifice it at the beginning of the next end step" sees it still under this player)
+    if (opts.temp) { const back = () => { if (n.stolen) { n.damage = 0; n.stolen.back(); } }; back.cleanup = true; ((this.table && this.table.active) || this).endStep.push(back); }
     return n;
   }
   /** A control effect with a duration ends (its condition no longer holds): the permanent goes back to its owner's control. */
@@ -10082,8 +10084,10 @@ class Game {
     if (!this.over) {
       this._phase('end'); require('./copy-fx').endStep(this); this.emit('end_step'); this.flush();   // (T234: a copy "until the next end step" ends as it begins)
       if (this.you.monarch && !this.over) { this.note('    monarch: draw a card'); this.draw(1); this.flush(); }
+      const cl = []; for (let i = this.endStep.length - 1; i >= 0; i--) if (this.endStep[i].cleanup) cl.unshift(this.endStep.splice(i, 1)[0]);   // (T326: the cleanup step's, run after)
       this.runAt(this.endStep);
       this.flush();
+      if (cl.length && !this.over) { for (const f of cl) f(); this.flush(); }
     }
   }
   _endTurnStats() {
