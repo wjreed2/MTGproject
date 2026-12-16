@@ -7839,5 +7839,17 @@ row("one mana value 3 creature from each opponent; their bigger creatures stay",
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Stampede Surfer: \"Whenever this creature attacks, for each opponent, you create a 2/2 green Boar creature token that's tapped and attacking that opponent.\"");
+row('attacks op: two Boars, one attacking each opponent', () => {
+  const H = mk({ me: ['Stampede Surfer'], op: [], op2: [] }, { ai: true, cards });
+  const su = H.put('me:Stampede Surfer', 'battlefield'); su.summoningSick = false; H.settle();
+  const l1 = H.G('op').you.life, l2 = H.G('op2').you.life, p = H.G('me').chars(su).power;
+  H.turn('me', { attack: [['me:Stampede Surfer', 'op']] });
+  const boars = H.G('me').bf.filter(o => o.def.name === 'Boar');
+  check('two Boars', boars.length === 2, boars.length);
+  check('op takes the Surfer and one Boar, op2 one Boar', l1 - H.G('op').you.life === p + 2 && l2 - H.G('op2').you.life === 2, [l1 - H.G('op').you.life, l2 - H.G('op2').you.life, p]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

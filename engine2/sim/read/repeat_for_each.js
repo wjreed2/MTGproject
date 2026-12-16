@@ -298,6 +298,11 @@ function readWords(s, e, a, kind, def) {
   // "those creatures" are all the creatures taken
   { const m = /^(for each opponent, gain control of (?:up to one )?target [a-z -]+? that player controls(?: with mana value \d+ or less)?(?: until end of turn| for as long as [a-z ~]+)?)(?:\.|$)/.exec(s);
     if (m && sub0.op === 'gain_control' && sub.slice(1).every(x => x && /^(?:untap|grant_keyword|pump)$/.test(x.op))) return { form: 'lead', subText: m[1] }; }
+  // T326: "Whenever this creature attacks, for each opponent, you create a 2/2 green Boar creature token that's tapped and
+  // attacking that opponent" (Stampede Surfer): the create_token reads "for each opponent" itself (read/create_token.js perOpp,
+  // Adeline: one token per opponent, each attacking its own opponent)
+  { const m = /^(?:whenever [^,]+, )?(for each opponent, (?:you )?create an? [a-z0-9/ ]+? creature token that'?s tapped and attacking that (?:opponent|player))$/.exec(s);
+    if (m && sub.length === 1 && sub0.op === 'create_token') return { form: 'lead', subText: m[1] }; }
   // T26: "for each opponent, create a 1/1 red Goblin creature token that's tapped and attacking that player" (Ainok Strike
   // Leader) filed as a repeat around the token: the token part makes one per opponent, each attacking its own opponent
   // (read/create_token.js perOpp, attacking 'each_opp', as Adeline's): the sub runs once
