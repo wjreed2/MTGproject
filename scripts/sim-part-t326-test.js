@@ -6654,5 +6654,19 @@ row('AI, Gandalf + Talrand (X 4), only Hill Giant (a creature, 4) in hand: not c
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Obscura Interceptor: when it enters, it connives; when it connives this way, return up to one target spell to its owner\'s hand');
+row("AI flashes it in answer to op's Hill Giant: connives (draw, discard), then Hill Giant back to op's hand", () => {
+  const H = mk({ me: ['Obscura Interceptor', 'Island', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('me:Gray Ogre', 'hand'); H.settle();
+  const h0 = g.you.hand.length;
+  H.respondWith('me', 'Obscura Interceptor');
+  const hg = H.find('op:Hill Giant'); H.cast('op:Hill Giant', { pool: ['C', 'C', 'C', 'R'] }); H.settle();
+  const oi = g.bf.find(o => o.def.name === 'Obscura Interceptor');
+  check('Interceptor on my battlefield; Hill Giant back in op\'s hand', !!oi && hg.zone === 'hand' && op.you.hand.includes(hg), [!!oi, hg.zone, H.log(/Interceptor|Hill Giant|connive|return/i, 8)]);
+  check('it connived: one draw and one discard', H.log(/connive|discard/i, 8).some(x => /discard/i.test(x)), H.log(/connive|discard|draw/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
