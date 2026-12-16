@@ -535,6 +535,11 @@ function read(e, a, def) {
       const w = m[2] === 'instant or sorcery' ? 'instant and sorcery' : m[2];   // spellFits: "a and b" is either
       rd.form = 'spell_next'; rd.spell = { type: m[1] ? null : w || null, non: m[1] ? w : null, from: null }; return (e.rd = rd);
     }
+    // T326: "Delirium — This spell has cascade as long as there are four or more card types among cards in your graveyard." (Bloodbraid
+    // Marauder): the card's own spell, while the condition holds as it is cast (Game#cast: selfSpellKw; the condition read/branch.js's)
+    { const sm = kind === 'static' && /^(?:[a-z][a-z' -]* — )?this spell has ([a-z]+) as long as (.+?)\.?$/.exec(la);
+      if (sm && sm[1] === K) { let c = null; try { c = require('./branch').read({ text: 'if ' + sm[2] }); } catch (_) { c = null; }
+        if (c && !c.unread && c.k !== 'text') { rd.form = 'self_spell'; rd.cond = 'if ' + sm[2]; rd.condRead = true; return (e.rd = rd); } } }
     if (K === 'cascade' && kind !== 'static' && /\bas you cast spells from your hand this turn, they gain cascade\b/.test(la)) { rd.form = 'spell_turn'; rd.spell = { type: null, non: null, from: 'hand' }; return (e.rd = rd); }
     rd.unread = 'spells granted ' + K + ': ' + la; return (e.rd = rd);
   }
