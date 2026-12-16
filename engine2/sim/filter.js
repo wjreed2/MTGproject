@@ -652,6 +652,7 @@ function matches(g, f, obj, src, ref, opts) {
   if (f && f.pred && !f.pred(g, obj, src)) return false;          // a test a reader built (read/destroy.js mvMax)
   if (f && f.thatCtl && !require('./read/filter').thatPred(g, obj, f)) return false;   // RF3 "that player controls" (read/filter.js thatBound)
   // a spell cast for less "if it targets a tapped creature" (Game#spellCost targetIf): only such a creature, while it is a spell
+  if (src && src.targetIf && src.targetIf.card && src.zone === 'stack' && obj && obj.zone === 'graveyard' && !src.targetIf.fits(obj)) return false;   // T326 (Revoke Demise): cast for less, only such a card
   if (src && src.targetIf && src.zone === 'stack' && obj && obj.zone === 'battlefield' && (src.targetIf.perm || (obj.home || g).isCreature(obj)) && !src.targetIf.fits(obj)) return false;   // (perm: a cost by target, any permanent)
   if (src && src.abTargetAvoid && obj && obj.zone === 'battlefield' && src.abTargetAvoid(obj)) return false;   // T188: an ability's target tax not paid (Game#activate, Kopala)
   if (!f) return true;

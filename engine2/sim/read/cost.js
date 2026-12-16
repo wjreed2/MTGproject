@@ -462,6 +462,10 @@ function aimOf(words, def) {
   // T57: qualifiers on the aim ("a tapped permanent", "an attacking or tapped creature", "a blue permanent you don't control",
   // "a creature with flying", "a creature you control with a +1/+1 counter on it", "a permanent with mana value 1",
   // "an attacking nontoken creature", "a Mount or Vehicle you control"): each kind of word is any-of, the kinds all hold.
+  // T326: "if it targets a creature card with mana value 3 or less" (Revoke Demise, No One Left Behind): a card in the caster's
+  // graveyard (the spells' own target is "target creature card from your graveyard"; Game#spellCost looks there)
+  { const cm = /^an? (creature|artifact|enchantment|planeswalker|land|battle) card(?: with mana value (\d+)(?: or (less|greater))?)?$/.exec(w);
+    if (cm) return { types: [cm[1]], subs: [], legendary: null, commander: false, ctl: null, card: true, mv: cm[2] ? { n: +cm[2], cmp: cm[3] || 'eq' } : undefined }; }
   const hu = / that was dealt damage this turn$/.test(w);   // T312: "a creature that was dealt damage this turn" (Bitter Downfall)
   // T326: "a creature whose controller has eight or more cards in their graveyard" (Lullmage's Domination): its controller's graveyard
   const cg = / whose controller has (\w+) or more cards in their graveyard$/.exec(w), cgN = cg ? (/^\d+$/.test(cg[1]) ? +cg[1] : NUMW[cg[1]]) : null;
@@ -496,6 +500,7 @@ function aimOf(words, def) {
 }
 /** Does permanent `o` (seat h) answer to the aim of a static on `src` (controlled by seat s)? */
 function aimFits(aim, o, h, src, s) {
+  if (aim && aim.card) { if (!o || o.zone !== 'graveyard' || !aim.types.every(t => o.def.types.has(t))) return false; const v = o.def.mv || 0; return !aim.mv || (aim.mv.cmp === 'eq' ? v === aim.mv.n : aim.mv.cmp === 'less' ? v <= aim.mv.n : v >= aim.mv.n); }   // T326: a card in a graveyard
   if (!aim || !o || o.zone !== 'battlefield') return false;
   if (aim.self) return o === src;
   if (aim.host === 'enchanted') return !!src && src.attachedTo === o;

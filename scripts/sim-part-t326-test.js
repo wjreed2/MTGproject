@@ -8326,5 +8326,20 @@ for (const [top, pool, want] of [['Hill Giant', ['U', 'C'], 'cast'], ['Hill Gian
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Revoke Demise: this spell costs {2} less to cast if it targets a creature card with mana value 3 or less. Return target creature card from your graveyard to the battlefield. You gain 2 life");
+for (const [gy, pool, want] of [[['Grizzly Bears'], 'BCC', 'Grizzly Bears'], [['Hill Giant', 'Grizzly Bears'], 'BCC', 'Grizzly Bears'], [['Hill Giant'], 'BCC', null], [['Hill Giant'], 'BCCCC', 'Hill Giant']]) {
+  row(`graveyard ${gy.join(', ')}, {${pool.split('').join('}{')}}: ${want ? want + ' returned' : 'not castable (no target with mana value 3 or less)'}`, () => {
+    const H = mk({ me: ['Revoke Demise'].concat(gy), op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); for (const n of gy) g.move(H.find('me:' + n), 'graveyard'); H.settle();
+    const rd = H.find('me:Revoke Demise'); if (rd.zone !== 'hand') g.move(rd, 'hand');
+    const was = H.t.active; H.t.active = g; for (const m of pool) g.you.pool.push(m);
+    const info = g.castable(rd, 'hand'); const l0 = g.you.life;
+    if (info) { g.cast(rd, info); H.settle(); }
+    g.you.pool.length = 0; H.t.active = was;
+    check(want ? want + ' on the battlefield, 2 life' : 'not castable', want ? g.bf.some(o => o.def.name === want) && g.bf.filter(o => o.def.isCreature).length === 1 && g.you.life === l0 + 2 : !info, [!!info, g.bf.map(o => o.def.name), g.you.life - l0, H.log(/Revoke|return|cost/i, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
