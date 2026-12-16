@@ -6812,5 +6812,79 @@ row('graveyard Sol Ring (1), Memnite (creature), Mind Stone (2): Sol Ring return
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Spider-Man, To the Rescue: when he enters, you may tap him; when you do, another target nonattacking creature you control gains indestructible until end of turn');
+row("person, yes: my Gray Ogre attacking, Memnite not: Memnite gains indestructible, Gray Ogre doesn't; Spider-Man tapped", () => {
+  const H = mk({ me: ['Spider-Man, To the Rescue', 'Gray Ogre', 'Memnite'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const go = H.put('me:Gray Ogre'), mm = H.put('me:Memnite'); H.settle();
+  go.attacking = true;
+  H.ans.may = true;
+  const sm = H.put('me:Spider-Man, To the Rescue'); H.settle();
+  check('Spider-Man tapped; Memnite indestructible; Gray Ogre not', sm.tapped && g.hasKw(mm, 'indestructible') && !g.hasKw(go, 'indestructible'), [sm.tapped, g.hasKw(mm, 'indestructible'), g.hasKw(go, 'indestructible'), H.log(/Spider|indestructible|tap/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Ghastly Demise: destroy target nonblack creature if its toughness is less than or equal to the number of cards in your graveyard; Rending Vines: target artifact or enchantment if its mana value is at most the cards in your hand, draw a card");
+for (const [victim, dies] of [['Hill Giant', true], ['Craw Wurm', false]]) row(`Ghastly Demise, 3 cards in my graveyard, on op's ${victim}: ${dies ? 'destroyed' : 'survives (toughness 4)'}`, () => {
+  const H = mk({ me: ['Ghastly Demise', 'Memnite', 'Gray Ogre', 'Island'], op: [victim], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  for (const n of ['Memnite', 'Gray Ogre', 'Island']) H.put('me:' + n, 'graveyard');
+  const v = H.put('op:' + victim); H.settle();
+  H.cast('me:Ghastly Demise', { pool: ['B', 'C'], aim: v }); H.settle();
+  check(dies ? 'destroyed' : 'still on the battlefield', dies ? v.zone === 'graveyard' : v.zone === 'battlefield', [v.zone, H.log(/Demise|destroy|toughness/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const [victim, dies] of [['Mind Stone', true], ['Coat of Arms', false]]) row(`Rending Vines with 2 other cards in hand on op's ${victim}: ${dies ? 'destroyed' : 'survives (mana value 5)'}; I draw a card`, () => {
+  const H = mk({ me: ['Rending Vines', 'Memnite', 'Gray Ogre'], op: [victim], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  g.you.hand.splice(0).forEach(o => g.you.library.push(o));
+  H.put('me:Memnite', 'hand'); H.put('me:Gray Ogre', 'hand'); const rv = H.put('me:Rending Vines', 'hand');
+  const v = H.put('op:' + victim); H.settle();
+  const l0 = g.you.library.length;
+  H.cast('me:Rending Vines', { pool: ['G', 'G', 'C'], aim: v }); H.settle();
+  check(dies ? 'destroyed' : 'still on the battlefield', dies ? v.zone === 'graveyard' : v.zone === 'battlefield', [v.zone, g.you.hand.length, H.log(/Vines|destroy|mana value/i, 4)]);
+  check('drew a card', g.you.library.length === l0 - 1, [l0, g.you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Mardu Charm (second mode): create two 1/1 white Warrior creature tokens; they gain first strike until end of turn');
+row("person, mode 2 in my main phase: two 1/1 Warriors with first strike; my Gray Ogre without; next turn the Warriors without", () => {
+  const H = mk({ me: ['Mardu Charm', 'Gray Ogre'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); const go = H.put('me:Gray Ogre'); H.settle();
+  let now = null;
+  H.turn('me', { main1: () => {
+    H.cast('me:Mardu Charm', { pool: ['R', 'W', 'B'], modes: [1] }); H.settle();
+    const ws = g.bf.filter(o => o.def.name === 'Warrior');
+    now = { n: ws.length, fs: ws.every(o => g.hasKw(o, 'first strike')), pt: ws.map(o => g.chars(o).power + '/' + g.chars(o).toughness), ogre: g.hasKw(go, 'first strike') };
+  } });
+  check('two 1/1 Warriors, both with first strike; Gray Ogre without', now && now.n === 2 && now.fs && now.pt.every(x => x === '1/1') && !now.ogre, now);
+  H.turn('op', {});
+  const ws = g.bf.filter(o => o.def.name === 'Warrior');
+  check('on the next turn the Warriors have no first strike', ws.length === 2 && ws.every(o => !g.hasKw(o, 'first strike')), ws.map(o => g.hasKw(o, 'first strike')));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Thurid, Mare of Destiny: whenever you cast a Pegasus, Unicorn, or Horse creature spell, copy it (the copy becomes a token); other Pegasi, Unicorns, and Horses you control get +1/+1");
+row("I cast Armored Warhorse (2/3 Horse): a token copy too, both 3/4; casting Gray Ogre: no copy", () => {
+  const H = mk({ me: ['Thurid, Mare of Destiny', 'Armored Warhorse', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Thurid, Mare of Destiny'); H.settle();
+  H.cast('me:Armored Warhorse', { pool: ['W', 'W'] }); H.settle();
+  const hs = g.bf.filter(o => o.def.name === 'Armored Warhorse');
+  check('two Armored Warhorses, one a token, both 3/4', hs.length === 2 && hs.filter(o => o.isToken).length === 1 && hs.every(o => g.chars(o).power === 3 && g.chars(o).toughness === 4), [hs.map(o => [o.isToken, g.chars(o).power + '/' + g.chars(o).toughness]), H.log(/Thurid|copy|Warhorse/i, 5)]);
+  H.cast('me:Gray Ogre', { pool: ['R', 'C', 'C'] }); H.settle();
+  check('one Gray Ogre, no copy; 2/2', g.bf.filter(o => o.def.name === 'Gray Ogre').length === 1 && g.chars(g.bf.find(o => o.def.name === 'Gray Ogre')).power === 2, g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Mentor's Guidance: when you cast this spell, copy it if you control a planeswalker, Cleric, Druid, Shaman, Warlock, or Wizard; scry 1, then draw a card");
+for (const wiz of [true, false]) row(`with ${wiz ? 'Talrand (a Wizard): copied, two cards drawn' : 'only Gray Ogre: no copy, one card drawn'}`, () => {
+  const H = mk({ me: ["Mentor's Guidance", 'Talrand, Sky Summoner', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put(wiz ? 'me:Talrand, Sky Summoner' : 'me:Gray Ogre'); const mg = H.put("me:Mentor's Guidance", 'hand'); H.settle();
+  const l0 = g.you.library.length;
+  H.cast("me:Mentor's Guidance", { pool: ['U', 'C', 'C'] }); H.settle();
+  check(wiz ? 'drew two' : 'drew one', l0 - g.you.library.length === (wiz ? 2 : 1), [l0 - g.you.library.length, H.log(/Guidance|copy|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
