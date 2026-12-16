@@ -7532,5 +7532,44 @@ row('cast as a 3/3 prototype: my tapped Forest untaps and is a 3/3 Treefolk crea
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Figure of Fable (level II did nothing before: its \"it\" found no creature): Scout 2/3; if a Scout, Soldier 4/5; if a Soldier, Avatar 7/8 with protection from each of your opponents");
+row('levels I, II, III in turn: 2/3 Scout, 4/5 Soldier, 7/8 Avatar protected from opponents', () => {
+  const H = mk({ me: ['Figure of Fable'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ff = H.put('me:Figure of Fable', 'battlefield'); H.settle();
+  const F = require('../engine2/sim/filter'), look = () => [g.chars(ff).power, g.chars(ff).toughness, F.subsOf(g, ff).join(' ')].join(' ');
+  const ix = re => ff.def.activated.findIndex(r => re.test(r.a.text || ''));
+  H.activate('me:Figure of Fable', ix(/Kithkin Scout/), { pool: ['G'], keepTurn: true }); H.settle();
+  check('I: 2/3 Kithkin Scout', look() === '2 3 kithkin scout', look());
+  H.activate('me:Figure of Fable', ix(/is a Scout/), { pool: ['G', 'G', 'C'], keepTurn: true }); H.settle();
+  check('II: 4/5 Kithkin Soldier', look() === '4 5 kithkin soldier', [look(), H.log(/Figure/i, 3)]);
+  H.activate('me:Figure of Fable', ix(/is a Soldier/), { pool: ['G', 'G', 'G', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('III: 7/8 Kithkin Avatar', look() === '7 8 kithkin avatar', look());
+  const TB = require('../engine2/sim/table'), bolt = H.G('op').you.hand.concat(H.G('op').you.library).find(o => o.def.name === 'Lightning Bolt');
+  check("III: protection from op (op's Bolt can't target it)", TB.protectedFrom(g, ff, bolt) === true, [TB.protectedFrom(g, ff, bolt)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('II on a Figure that is not a Scout: nothing', () => {
+  const H = mk({ me: ['Figure of Fable'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ff = H.put('me:Figure of Fable', 'battlefield'); H.settle();
+  const p0 = g.chars(ff).power;
+  H.activate('me:Figure of Fable', ff.def.activated.findIndex(r => /is a Scout/.test(r.a.text || '')), { pool: ['G', 'G', 'C'], keepTurn: true }); H.settle();
+  check('unchanged', g.chars(ff).power === p0 && !require('../engine2/sim/filter').subsOf(g, ff).includes('soldier'), [g.chars(ff).power]);
+});
+
+console.log("Evolved Sleeper: Human Cleric 2/2; if a Cleric, a deathtouch counter and Phyrexian Human Cleric 3/3; if a Phyrexian, a +1/+1 counter, draw a card, lose 1 life");
+row('levels I, II, III: 2/2 Cleric, 3/3 Phyrexian with deathtouch, then 4/4 and a card for 1 life', () => {
+  const H = mk({ me: ['Evolved Sleeper'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), es = H.put('me:Evolved Sleeper', 'battlefield'); H.settle();
+  const F = require('../engine2/sim/filter'), ix = re => es.def.activated.findIndex(r => re.test(r.a.text || ''));
+  H.activate('me:Evolved Sleeper', ix(/becomes a Human Cleric/), { pool: ['B'], keepTurn: true }); H.settle();
+  check('I: 2/2 Human Cleric', g.chars(es).power === 2 && F.subsOf(g, es).includes('cleric'), [g.chars(es).power, F.subsOf(g, es)]);
+  H.activate('me:Evolved Sleeper', ix(/is a Cleric/), { pool: ['B', 'C'], keepTurn: true }); H.settle();
+  check('II: 3/3 Phyrexian Human Cleric with a deathtouch counter (deathtouch)', g.chars(es).power === 3 && F.subsOf(g, es).includes('phyrexian') && (es.counters || {}).deathtouch === 1 && g.chars(es).keywords.has('deathtouch'), [g.chars(es).power, F.subsOf(g, es), es.counters]);
+  const life = g.you.life, hand = g.you.hand.length;
+  H.activate('me:Evolved Sleeper', ix(/is a Phyrexian/), { pool: ['B', 'B', 'C'], keepTurn: true }); H.settle();
+  check('III: 4/4, a card drawn, 1 life lost', g.chars(es).power === 4 && g.you.hand.length === hand + 1 && g.you.life === life - 1, [g.chars(es).power, g.you.hand.length - hand, life - g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
