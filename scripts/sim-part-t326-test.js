@@ -8242,5 +8242,19 @@ row("aimed at op (3 cards in hand) while I hold 1 other card: I gain 3", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Roiling Terrain: destroy target land, then deal damage to that land's controller equal to the number of land cards in that player's graveyard");
+row("at op's Forest, op's graveyard 2 Forests + Shock, mine a Mountain: op takes 3 (the destroyed Forest counts), I take none", () => {
+  const H = mk({ me: ['Roiling Terrain', 'Mountain'], op: ['Forest', 'Forest', 'Forest', 'Shock'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const tgt = H.put('op:Forest', 'battlefield'); for (const o of op.you.library.concat(op.you.hand).filter(o => o.def.name === 'Forest').slice(0, 2)) op.move(o, 'graveyard');
+  op.move(op.you.library.concat(op.you.hand).find(o => o.def.name === 'Shock'), 'graveyard');
+  H.put('me:Mountain', 'graveyard'); H.settle();
+  const l0 = op.you.life, m0 = g.you.life;
+  H.cast('me:Roiling Terrain', { pool: ['R', 'R', 'C', 'C'], aim: tgt }); H.settle();
+  check('Forest destroyed', tgt.zone === 'graveyard', tgt.zone);
+  check('op loses 3, I lose 0', l0 - op.you.life === 3 && g.you.life === m0, [l0, op.you.life, m0, g.you.life, H.log(/Roiling|damage/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
