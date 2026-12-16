@@ -1778,7 +1778,9 @@ function quantity0(g, n, ctx, dflt) {
   // Station: "Tap another creature you control: put charge counters equal to its power on this Planet": "its" is the
   // creature tapped to pay (as it is now, else as it was tapped), not the land or artifact with the ability.
   if (/^(equal to )?its power$/.test(f.trim()) && ctx && ctx.costTapped && ctx.costTapped.length && !(src && g.isCreature(src))) {
-    return ctx.costTapped.reduce((n, t) => n + (t.obj.zone === 'battlefield' && g.isCreature(t.obj) ? Math.max(0, g.chars(t.obj).power) : t.power), 0);
+    // (T326 Tapestry Warden: a creature with toughness greater than its power stations using its toughness)
+    const tw = !!(src && src.def && src.def.stationTiers) && g._rdFlag && g._rdFlag('stationByToughnessGt');
+    return ctx.costTapped.reduce((n, t) => n + (t.obj.zone === 'battlefield' && g.isCreature(t.obj) ? (c => Math.max(0, tw && c.toughness > c.power ? c.toughness : c.power))(g.chars(t.obj)) : t.power), 0);
   }
   // T291: "Destroy target nonartifact creature. Its controller mills cards equal to that creature's power" (Grisly Spectacle): in a
   // spell or ability that is not about an event or a sacrifice, "that creature" is the creature an earlier effect of it targeted,
@@ -2248,6 +2250,12 @@ function evalRd(g, rd, ctx, src) {
       const grp = o.etbGroup, all = grp == null ? [o] : g.bf.filter(x => x.etbGroup === grp && x !== src && g.isCreature(x));
       if (!all.includes(o) && o.zone === 'battlefield') all.push(o);
       return all.some(x => (!rd.yours || x.leftGyOf === g) && (x.enterFrom === 'graveyard' || (!!x.wasCast && x.castFrom === 'graveyard')));
+    }
+    case 'from_ex_group': {   // T326 (Extraordinary Journey): the creatures that entered together (one etbGroup), any player's
+      const o = evo; if (!o) return false;
+      const grp = o.etbGroup, all = grp == null ? [o] : (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(x => x.etbGroup === grp);
+      if (!all.includes(o)) all.push(o);
+      return all.some(x => x.enterFrom === 'exile' || (!!x.wasCast && x.castFrom === 'exile'));
     }
     case 'was_cast': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; const r = !!o.wasCast; return rd.neg ? !r : r; }
     case 'opp_cdmg_legend': { const k = g.table ? g.table.turnId() : g.turnKey; return (g.table ? g.livingOpps() : g.opps.filter(o => !o.dead)).some(p => (p.game || p).legCdmgKey === k); }   // T228 (Blitzball)

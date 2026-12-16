@@ -756,6 +756,7 @@ class Game {
         if (['gain_control', 'exile', 'play_from_zone', 'cost_reduction'].includes(e.op) && require('./read/gain_control').searchAgent(d) && e.rd && (e.rd.by === 'search_agent' || e.rd.by === 'play_from_zone' || e.rd.scope === 'by')) continue;
         if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'gy_mirror') continue;   // T326: Game#gyMirror (Cairn Wanderer)
         if (e.op === 'gain_control' && e.rd && e.rd.form === 'aura' && !e.rd.unread && d.rdSteal) continue;   // T326: Game#controlEnds (def.rdSteal: Mind Control, Fealty to the Realm)
+        if (e.op === 'pump' && e.condition && PUMP.of(e, rec.a.text).crewBonus) continue;   // T326 (Cloudspire Captain): the crew bonus is Game#crewPower's, its condition those words
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
         if (e.op === 'prevent_damage') { const pr = PD.read(e, rec.a, d); if (pr.unread) this.skip(d.name, 'damage prevention not read: ' + String(pr.unread).slice(0, 80)); continue; }   // prevent.js applies the fields
@@ -9750,8 +9751,10 @@ class Game {
   crewPower(o) {
     if (this.hasKw(o, 'cant_crew')) return 0;                                            // P54g: it can't crew (Game#crew refuses it)
     let n = Math.max(0, RS.rdr(o.def).crewByToughness && !o.neutered ? this.chars(o).toughness : this.chars(o).power);   // Giant Ox
-    for (const rec of o.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'pump' && !o.neutered) { const rd = PUMP.of(e, rec.a.text); if (rd.crewBonus) n += rd.crewBonus; }
-    return n;
+    let bonus = 0;
+    for (const rec of o.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'pump' && !o.neutered) { const rd = PUMP.of(e, rec.a.text); if (rd.crewBonus) bonus += rd.crewBonus; }
+    if (!bonus && !o.neutered) bonus = RS.rdr(o.def).crewBonus || 0;   // T326: filed as a restriction (Deathless Pilot)
+    return n + bonus;
   }
   crew(vehicle, crewers) {
     const need = this.crewOf(vehicle);

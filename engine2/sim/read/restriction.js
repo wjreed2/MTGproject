@@ -1087,6 +1087,8 @@ function readByPrinted(e, a, def) {
     if (r.landsUntapped && /enter untapped/.test(t)) return true;
     if ((r.noCountersSelf || r.noCountersEnchanted) && /can'?t have counters put on/.test(t)) return true;
     if (r.crewByToughness && /(?:crews vehicles|saddles mounts and crews vehicles|crews vehicles and saddles mounts) using its toughness/.test(t)) return true;
+    if (r.stationByToughnessGt && /stations permanents using its toughness rather than its power/.test(t)) return true;   // T326
+    if (r.crewBonus && /crews vehicles(?: and saddles mounts)? as though its power were \d+ greater/.test(t)) return true;   // T326
     if (r.noTransform && /can'?t transform/.test(t)) return true;
     if (r.keepsDamage && /^damage isn'?t removed from [^.]+ during cleanup steps\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.stunStays && /^stun counters can'?t be removed from permanents your opponents control\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
@@ -1273,6 +1275,8 @@ function printed(def) {
     lifeFixed: !!def.isPermanent && /(?:^|\n|\. )your life total can'?t change\.?(?:\n|$| \()/i.test(staticLines(noQuotes)),
     byToughness: /(each creature you control|each creature) assigns combat damage equal to its toughness rather than its power/i.test(text),
     byToughnessGt: /each creature you control with toughness greater than its power assigns combat damage equal to its toughness rather than its power/i.test(text) || undefined,
+    // T326 (Tapestry Warden): "Each creature you control with toughness greater than its power stations permanents using its toughness rather than its power" (filter.js station 'its power')
+    stationByToughnessGt: /each creature you control with toughness greater than its power stations permanents using its toughness rather than its power/i.test(text) || undefined,
     selfByToughness: /^this creature assigns combat damage equal to its toughness rather than its power/im.test(text),
     anyByToughness: /assigns combat damage equal to its toughness/i.test(text),
     defAttack: /creatures you control can attack as though they didn'?t have defender/i.test(text),
@@ -1310,6 +1314,9 @@ function printed(def) {
     noCountersSelf: new RegExp("(?:^|\\n)(?:this creature|" + name + ") can'?t have counters put on (?:it|her|him)", 'i').test(text),
     // Giant Ox: "This creature crews Vehicles using its toughness rather than its power." (Game#crewPower)
     crewByToughness: /(?:crews vehicles|saddles mounts and crews vehicles|crews vehicles and saddles mounts) using its toughness rather than its power/i.test(text),
+    // T326: "This creature saddles Mounts and crews Vehicles as though its power were 2 greater." filed as a restriction (Deathless
+    // Pilot): the bonus Game#crewPower adds when no pump reading already holds it (read/pump.js crewBonus)
+    crewBonus: (m => (m ? +m[1] : undefined))(/(?:^|\n)this creature (?:saddles mounts and )?crews vehicles(?: and saddles mounts)? as though its power were (\d+) greater/i.exec(text)),
     // Immerwolf: "Non-Human Werewolves you control can't transform." (Game#transform)
     noTransform: (m => (m ? { nonHuman: !!m[1], sub: m[2].toLowerCase().replace(/ves$/, 'f').replace(/s$/, '') } : null))(/(?:^|\n)(non-human )?([a-z]+) you control can'?t transform/i.exec(text)),
     // T33: Ancient Adamantoise, "Damage isn't removed from this creature during cleanup steps." (514.2: Table#cleanup, Game's own
