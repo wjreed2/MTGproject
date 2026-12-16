@@ -211,6 +211,7 @@ const TAILS = [
   // T23 (Fire Lord Azula): "whenever you cast a spell while ~ is attacking": the trigger's own permanent is attacking as it is cast
   [/ while (?:~|this creature) is attacking$/, rd => { rd.srcAttacking = true; }],
   // T23 (Pollywog Prodigy): "a noncreature spell with mana value less than this creature's power": the source's power now
+  [/ with mana value less than or equal to (?:this creature'?s|~'?s) power$/, rd => { rd.mvVsPower = '<='; }],   // T326 (Loki Laufeyson's delayed trigger: read/branch.js turn_when powerSrc)
   [/ with mana value (less|greater) than (?:this creature'?s|~'?s) power$/, (rd, m) => { rd.mvVsPower = m[1] === 'less' ? '<' : '>'; }],
   // "a spell that shares a creature type with this creature" (Folk Hero's granted trigger): the trigger's source, as it is now
   [/ that shares a creature type with (?:this creature|~)$/, rd => { rd.adj.sharesSrc = true; }],
@@ -329,7 +330,7 @@ function condRestated(rd, cond, head) {
   if (rd.paidBySrc && /\bmana (?:is )?spent to cast\b|\bspend this mana\b/.test(c)) return true;
   if (rd.paidBySrc && /^using mana (?:produced by|from) /.test(c) && head && / using mana (?:produced by|from) (?:~|this [a-z]+)$/.test(head)) return true;   // T67
   if (rd.srcAttacking && /^while (?:~|this creature|[a-z0-9' ,-]+) is attacking$/.test(c)) return true;   // T23
-  if (rd.mvVsPower && /^with mana value (?:less|greater) than (?:this creature'?s|~'?s|[a-z0-9' ,-]+'s) power$/.test(c)) return true;   // T23
+  if (rd.mvVsPower && /^with mana value (?:less|greater) than (?:or equal to )?(?:this creature'?s|~'?s|[a-z0-9' ,-]+'s) power$/.test(c)) return true;   // T23 (T326: "or equal to")
   if (rd.from && /^(?:if you cast it )?from (?:anywhere other than )?(?:your|their|a) (?:hand|graveyard)$/.test(c)) return true;
   if (rd.expend && c.replace(/^(?:whenever|when|if) /, '') === 'you expend ' + rd.expend) return true;
   if (rd.adj && rd.adj.chosenNumStat && /^(?:if it has |with )?mana value, power, or toughness equal to the chosen number$/.test(c)) return true;   // T180
@@ -460,7 +461,9 @@ function fits(g, rd, evt, src, F) {
   if (rd.minTypes && ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].filter(t => o.def.types && o.def.types.has(t)).length < rd.minTypes) return false;   // Rendmaw
   if (evt.event === 'play_card' && !rd.playCard) return false;
   if (rd.srcAttacking && !(src && src.zone === 'battlefield' && src.attacking)) return false;   // T23
-  if (rd.mvVsPower) { if (!src || src.zone !== 'battlefield') return false; const p = (src.home || g).chars(src).power, mv = o.def.mv || 0; if (rd.mvVsPower === '<' ? !(mv < p) : !(mv > p)) return false; }   // T23
+  if (rd.mvVsPower) {   // T23 (T326: a delayed trigger's maker, effects.js turnWhen powerSrc: its power now, else as it last was on the battlefield, 608.2h)
+    const ps = src && src.powerSrc, p = ps ? (ps.zone === 'battlefield' && (ps.moves || 0) === src.powerSrcMoves ? (ps.home || g).chars(ps).power : ps.lastKwMove === src.powerSrcMoves + 1 ? ps.lastPower : null) : src && src.zone === 'battlefield' ? (src.home || g).chars(src).power : null;
+    const mv = o.def.mv || 0; if (p == null || (rd.mvVsPower === '<' ? !(mv < p) : rd.mvVsPower === '<=' ? !(mv <= p) : !(mv > p))) return false; }
   if (rd.from) {
     const fr = evt.from || 'hand';
     if (rd.from === 'not_hand' ? fr === 'hand' || evt.copy : rd.from === 'not_exile' ? fr === 'exile' : fr !== rd.from) return false;

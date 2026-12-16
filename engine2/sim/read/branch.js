@@ -98,11 +98,16 @@ function turnWhen(once, h, raw) {
   else if (/^(?:a creature you control deals|one or more creatures you control deal) combat damage to (?:a player|one or more players)$/.test(h)) event = 'deal_combat_damage';
   const rm = /^(?:whenever|when you next) (.+?) this turn[.,]?$/i.exec(String(raw || '').trim());   // (the printed words: subtypes keep their capital)
   if (!event || !rm) return null;
-  const head = 'Whenever ' + (once ? 'you ' : '') + rm[1];
+  let head = 'Whenever ' + (once ? 'you ' : '') + rm[1];
+  // T326 (Loki Laufeyson): "… with mana value less than or equal to Loki's power": the card that made the delayed trigger, by its
+  // name (capitalised in the printed words) or "this creature": its power as the spell is cast (effects.js turnWhen powerSrc;
+  // read/trigger_cast_spell.js mvVsPower '<=')
+  let powerSrc = false;
+  if (once) { const pm = / with mana value less than or equal to (this creature|[A-Z][A-Za-z-]*(?: [A-Z][A-Za-z-]*){0,3})'s power$/.exec(head); if (pm) { head = head.slice(0, pm.index) + " with mana value less than or equal to this creature's power"; powerSrc = true; } }
   // T259: a "when you next cast …" head the cast trigger reader cannot read (a source's own power or name: the delayed trigger's
   // source is not the card) stays words: the delayed trigger would only record a gap as it is made
-  if (once && event === 'cast_spell') { const h2 = require('./trigger_cast_spell').readHead(head + ', x.', null); if (!h2 || h2.unread || h2.mvVsPower || h2.srcAttacking || (h2.adj && h2.adj.sharesSrc)) return null; }
-  return { k: 'turn_when', event, head, once };
+  if (once && event === 'cast_spell') { const h2 = require('./trigger_cast_spell').readHead(head + ', x.', null); if (!h2 || h2.unread || (h2.mvVsPower && !(powerSrc && h2.mvVsPower === '<=')) || h2.srcAttacking || (h2.adj && h2.adj.sharesSrc)) return null; }
+  return Object.assign({ k: 'turn_when', event, head, once }, powerSrc ? { powerSrc: true } : {});
 }
 // [pattern, builder(match, text) -> rd | null]. First match wins; a builder returning null passes on to the next.
 // T46: a text a WORDS pattern already reads (filter.js answers it by the pattern's index): a new READ entry leaves it alone

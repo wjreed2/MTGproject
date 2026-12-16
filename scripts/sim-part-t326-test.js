@@ -8547,5 +8547,72 @@ row('Icingdeath dies: the Frost Tongue; equipped ({2}) to Gray Ogre, which is 4/
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("The Rani: whenever it enters or attacks, create Mark of the Rani, an Aura token attached to another target creature, with enchant creature and \"Enchanted creature gets +2/+2 and is goaded.\"");
+row('The Rani enters: the Mark goes on op\'s Hill Giant (5/5, goaded); on op\'s turn the Giant attacks op2, not me', () => {
+  const H = mk({ me: ['The Rani'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'); const g = H.G('me');
+  H.cast('me:The Rani', { pool: ['U', 'B', 'R', 'C'] }); H.settle();
+  const mk1 = g.bf.find(o => o.isToken && o.def.name === 'Mark of the Rani');
+  check('the Mark is on Hill Giant: 5/5', !!mk1 && mk1.attachedTo === hg && H.G('op').chars(hg).power === 5 && H.G('op').chars(hg).toughness === 5, [mk1 && mk1.attachedTo && mk1.attachedTo.def.name, H.G('op').chars(hg).power, H.log(/Rani|Mark/i, 5)]);
+  const me0 = g.you.life;
+  H.turn('op', {});
+  check('Hill Giant attacked op2, not me', g.you.life === me0 && H.log(/attack/i, 4).some(l => /Hill Giant/.test(l)), [g.you.life, me0, H.log(/attack|Hill Giant/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no other creature: no Mark is created', () => {
+  const H = mk({ me: ['The Rani'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:The Rani', { pool: ['U', 'B', 'R', 'C'] }); H.settle();
+  check('no Mark token', !g.bf.some(o => o.def.name === 'Mark of the Rani'), [g.bf.map(o => o.def.name), H.log(/Rani|Mark/i, 5)]);
+});
+
+console.log("Preston Garvey, Minuteman: at the beginning of combat on your turn, create Settlement, an Aura token attached to up to one target land you control, with enchant land and \"Enchanted land has '{T}: Add one mana of any color.'\"");
+row('Preston and one Forest: Settlement goes on the Forest at combat; the Forest then pays for Opt ({U})', () => {
+  const H = mk({ me: ['Preston Garvey, Minuteman', 'Opt'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Preston Garvey, Minuteman'); const fo = H.put('me:Forest'); const g = H.G('me');
+  const opt = H.find('me:Opt', ['hand', 'library']); if (opt.zone !== 'hand') g.move(opt, 'hand');
+  let cast = null;
+  H.turn('me', { main2: () => { if (opt.zone === 'hand') cast = H.cast('me:Opt', {}); } });
+  const st = g.bf.find(o => o.isToken && o.def.name === 'Settlement');
+  check('Settlement on the Forest', !!st && st.attachedTo === fo, [st && st.attachedTo && st.attachedTo.def.name, H.log(/Settlement|Preston/i, 5)]);
+  check('Opt was cast with the Forest\'s blue', opt.zone === 'graveyard', [opt.zone, cast && cast.zone, H.log(/Opt|tap|Forest/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("April O'Neil, Human Element: whenever a player casts an artifact, instant, or sorcery spell, you create a Mutagen token (an artifact with \"{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target creature. Activate only as a sorcery.\")");
+row('op casts Shock: a Mutagen for me; I pay {1}, tap and sacrifice it: +1/+1 counter on one of my creatures (the AI picks)', () => {
+  const H = mk({ me: ["April O'Neil, Human Element", 'Gray Ogre'], op: ['Shock'], op2: [] }, { ai: true, cards });
+  const ap = H.put("me:April O'Neil, Human Element"); const og = H.put('me:Gray Ogre'); const g = H.G('me');
+  H.cast('op:Shock', { pool: ['R'], aim: 'op2' }); H.settle();
+  const mu = g.bf.find(o => o.isToken && o.def.name === 'Mutagen');
+  check('a Mutagen token', !!mu && mu.def.activated.length === 1, [g.bf.map(o => o.def.name), H.log(/April|Mutagen/i, 4)]);
+  if (!mu) return;
+  const T = H.t, was = T.active; T.active = g; g.you.pool.push('C'); const rec = mu.def.activated[0], info = g.activatable(mu, rec); if (info) g.activate(mu, rec, info); g.you.pool.length = 0; H.settle(); T.active = was;
+  const ctr = o => ((o.counters || {})['+1/+1'] || 0);
+  check('Mutagen sacrificed, one +1/+1 counter on April or Gray Ogre', mu.zone !== 'battlefield' && ctr(ap) + ctr(og) === 1, [mu.zone, ctr(ap), ctr(og), H.log(/Mutagen|counter|targeting/i, 4)]);
+check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Loki Laufeyson: {1}, {T}: when you next cast an instant or sorcery spell with mana value less than or equal to Loki's power this turn, copy that spell");
+for (const [sp, pool, mv, copied] of [['Searing Spear', ['R', 'C'], 2, true], ['Rift Bolt', ['R', 'C', 'C'], 3, false]]) row(`Loki (power 2) activated, then ${sp} (mana value ${mv}): ${copied ? 'copied (6 damage in all)' : 'not copied (3 damage)'}`, () => {
+  const H = mk({ me: ['Loki Laufeyson', sp], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Loki Laufeyson'); const g = H.G('me');
+  const r = H.activate('me:Loki Laufeyson', 0, { pool: ['C'] });
+  const life0 = H.G('op').you.life + H.G('op2').you.life;
+  H.cast('me:' + sp, { pool, aim: 'op' }); H.settle();
+  const lost = life0 - (H.G('op').you.life + H.G('op2').you.life);
+  check(`${copied ? 6 : 3} damage to opponents`, r === true && lost === (copied ? 6 : 3), [r, lost, H.log(/Loki|cop|Spear|Bolt|damage/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Loki activated, then Loki leaves the battlefield: a mana value 2 spell is still copied (his power as he last was, 2)', () => {
+  const H = mk({ me: ['Loki Laufeyson', 'Searing Spear'], op: [], op2: [] }, { ai: true, cards });
+  const lk = H.put('me:Loki Laufeyson'); const g = H.G('me');
+  H.activate('me:Loki Laufeyson', 0, { pool: ['C'] });
+  g.destroy(lk); H.settle();
+  const life0 = H.G('op').you.life + H.G('op2').you.life;
+  H.cast('me:Searing Spear', { pool: ['R', 'C'], aim: 'op' }); H.settle();
+  check('6 damage in all', life0 - (H.G('op').you.life + H.G('op2').you.life) === 6, [lk.zone, life0 - (H.G('op').you.life + H.G('op2').you.life), H.log(/Loki|cop|Spear|damage/i, 8)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
