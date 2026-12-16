@@ -134,6 +134,9 @@ function interpretText(text) {
   // "Equipped creature" on an Equipment/Aura is the thing it is attached to; anywhere else it is any creature wearing one.
   // T220: "for each Aura and Equipment attached to it" in an Equipment's "Equipped creature gets …" (read/amount.js parse): its host
   eat(/\battached to (?:equipped|enchanted) creature\b/g, (g, o, src) => !!src && !!src.attachedTo && o.attachedTo === src.attachedTo);
+  // T326: "Dragons your team controls have double strike" (Sylvia Brightspear): a Commander table has no teams, so your team is
+  // you (810; read/branch.js "if your team controls"): this source's controller's
+  eat(/\byour team controls?\b/g, (g, o, src) => { const me = (src && src.home) || g; return o.zone === 'battlefield' && (me.bf || []).includes(o); });
   // T326: "Creatures you control that are equipped get +1/+0" (Hexgold Hoverwings, Long-Lost Lances): any Equipment attached,
   // anyone's, not only this one (an Equipment's own "equipped creature" is its host, below)
   // T326: "Other creatures you control that are enchanted by Auras you control" (Archon of the Wild Rose): an Aura of this

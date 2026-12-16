@@ -228,6 +228,10 @@ const VERIFIED = new Set([
   "Pako, Arcane Retriever",
   // T326: partner with Amy Pond, entering off suspend (its controller searches Amy Pond into the hand): scripts/sim-part-t326-test.js (three seats)
   "Rory Williams",
+  // T326: partner with Khorvath Brightflame, cast from hand (its controller searches Khorvath into the hand): scripts/sim-part-t326-test.js (person and AI)
+  "Sylvia Brightspear",
+  // T326: partner with Sylvia Brightspear, its twin (the same scenario): scripts/sim-part-t326-test.js (person and AI)
+  "Khorvath Brightflame",
   // T326: squad paid once (the data files its reminder as a kicker, read/cost.js), miracle, flying, vigilance: scripts/sim-part-t326-test.js (person and AI)
   "Zephyrim",
 ]);

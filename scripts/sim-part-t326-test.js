@@ -6087,5 +6087,36 @@ row('only op hit: draws 1; nobody hit: draws 0', () => {
   }
 });
 
+console.log('Sylvia Brightspear: Dragons your team controls have double strike (a Commander table has no teams: yours)');
+row("my Shivan Dragon: double strike; op's Shivan Dragon: none; my Hill Giant: none", () => {
+  const H = mk({ me: ['Sylvia Brightspear', 'Shivan Dragon', 'Hill Giant'], op: ['Shivan Dragon'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Sylvia Brightspear', 'battlefield');
+  const sd = H.put('me:Shivan Dragon', 'battlefield'), hg = H.put('me:Hill Giant', 'battlefield'), osd = H.put('op:Shivan Dragon', 'battlefield');
+  check('mine: double strike', g.chars(sd).keywords.has('double strike'));
+  check("op's: none", !op.chars(osd).keywords.has('double strike'));
+  check('Giant: none', !g.chars(hg).keywords.has('double strike'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const ai of [true, false]) row(`partner with Khorvath Brightflame: cast from hand, the target player (me) searches Khorvath into the hand, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Sylvia Brightspear', 'Khorvath Brightflame'], op: [], op2: [] }, { ai, cards });
+  if (!ai) { H.ans.may = true; H.ans.target_player = 'me'; }
+  H.cast('me:Sylvia Brightspear', { pool: ['R', 'W', 'C', 'C'] });
+  check('Sylvia on the battlefield', H.bf('me').includes('Sylvia Brightspear'), H.bf('me'));
+  check('Khorvath into the hand', H.z('me', 'hand').includes('Khorvath Brightflame'), [H.z('me', 'hand'), H.log(/Khorvath|partner/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Khorvath Brightflame: Knights your team controls have flying and haste; partner with Sylvia Brightspear');
+for (const ai of [true, false]) row(`cast from hand: Sylvia searched into the hand; my Silver Knight flying + haste, op's none, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Khorvath Brightflame', 'Sylvia Brightspear', 'Silver Knight'], op: ['Silver Knight'], op2: [] }, { ai, cards });
+  const g = H.G('me'), op = H.G('op'), sk = H.put('me:Silver Knight', 'battlefield'), osk = H.put('op:Silver Knight', 'battlefield');
+  if (!ai) { H.ans.may = true; H.ans.target_player = 'me'; }
+  H.cast('me:Khorvath Brightflame', { pool: ['R', 'C', 'C', 'C', 'C', 'C'] });
+  check('Sylvia into the hand', H.z('me', 'hand').includes('Sylvia Brightspear'), [H.z('me', 'hand'), H.log(/Sylvia|partner/i, 6)]);
+  check('my Knight: flying and haste', g.chars(sk).keywords.has('flying') && g.chars(sk).keywords.has('haste'), [...g.chars(sk).keywords]);
+  check("op's Knight: neither", !op.chars(osk).keywords.has('flying') && !op.chars(osk).keywords.has('haste'), [...op.chars(osk).keywords]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
