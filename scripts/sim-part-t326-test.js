@@ -7266,5 +7266,20 @@ row("bounce op's Serra Angel: my Changeling Outcast is a Serra Angel this turn (
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Shore Leave Planet: {4}{U}: this land becomes a copy of target creature you control until end of turn, except it isn't legendary and it's a Robot artifact in addition to its other types");
+row('copying my Lazav, Dimir Mastermind: the land is a 3/3 Lazav, not legendary, a Robot artifact too; itself after the turn', () => {
+  const H = mk({ me: ['Shore Leave Planet', 'Lazav, Dimir Mastermind'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), sl = H.put('me:Shore Leave Planet', 'battlefield'); H.put('me:Lazav, Dimir Mastermind', 'battlefield'); H.settle();
+  const ki = sl.def.activated.findIndex(r => /becomes a copy/i.test(r.a.text || ''));
+  H.activate('me:Shore Leave Planet', ki, { pool: ['U', 'C', 'C', 'C', 'C'], aim: 'me:Lazav, Dimir Mastermind', keepTurn: true }); H.settle();
+  const c = g.chars(sl);
+  check('a 3/3 named Lazav, Dimir Mastermind', sl.def.name === 'Lazav, Dimir Mastermind' && c.power === 3 && c.toughness === 3, [sl.def.name, c.power, H.log(/Shore|copy/i, 5)]);
+  check('not legendary; an artifact and a Robot as well', sl.def.isLegendary === false && sl.def.types.has('artifact') && require('../engine2/sim/filter').hasSub(g, sl, 'robot'), [sl.def.isLegendary, [...sl.def.types]]);
+  check('both still on the battlefield (no legend rule)', sl.zone === 'battlefield' && g.bf.some(o => o !== sl && o.def.name === 'Lazav, Dimir Mastermind'), [sl.zone]);
+  H.turn('op', {});
+  check('a land named Shore Leave Planet again', sl.def.name === 'Shore Leave Planet', [sl.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

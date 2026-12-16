@@ -163,7 +163,11 @@ function read(e, a, def, where, ptext, prev, effs) {
       rd.form = 'become'; rd.may = /^you may\b/.test(bt); rd.other = !!b[2]; rd.until = b[5] ? 'eot' : null;
       if (b[6] && /"/.test(b[6])) { const bw = becomeOf(t, def, e, prev, text + '\n' + at); if (bw && !bw.unread) { Object.assign(rd, bw); return rd; } return unread((bw && bw.unread) || 'becomes a copy, except: ' + b[6]); }   // T240: a quoted ability (Aurora Shifter)
       if (b[6]) { const parts = b[6].split(/,? and (?=it has |its name )/);
-        for (const x of parts) { if (/^its name is [a-z0-9' ,-]+$/.test(x)) rd.keepName = true; else if (/^it has this ability$/.test(x)) rd.thisAbility = true; else return unread('becomes a copy, except: ' + x); } }
+        for (const x of parts) { if (/^its name is [a-z0-9' ,-]+$/.test(x)) rd.keepName = true; else if (/^it has this ability$/.test(x)) rd.thisAbility = true; else {
+          // (T326: a type exception, "except it isn't legendary and it's a Robot artifact in addition to its other types" (Shore
+          // Leave Planet): the wider reading's (create_token.js exceptOf, 707.9b))
+          const bw = becomeOf(t, def, e, prev, text + '\n' + at); if (bw && !bw.unread) { delete rd.keepName; delete rd.thisAbility; Object.assign(rd, bw); return rd; }
+          return unread((bw && bw.unread) || 'becomes a copy, except: ' + x); } } }
       return rd;
     } }
   // ── T178: "Target artifact you control becomes a copy of another target artifact or creature you control until end of turn,
