@@ -550,12 +550,14 @@ function makePilot(options) {
     const plan = comboPlan(g);
     if (!plan) return null;
     if (g._comboSt && g._comboSt.epoch === g.epoch) return g._comboSt.st;
-    const all = COMBO.detectCombos(g.deckRef).filter(p => p.host.name === plan.host.name && (p.kind !== 'alarm' || ex('alarm')));
+    // …and the other ways the same loops win (combo.js detectExtras: Flourishing tokens, the engine with no kill, the Alarm with no kill)
+    const extra = COMBO.detectExtras(g.deckRef).filter(p => ex(p.kind));
+    const all = COMBO.detectCombos(g.deckRef).concat(extra).filter(p => p.host.name === plan.host.name && (p.kind !== 'alarm' || ex('alarm')));
     // Distance: a piece still to bin counts 1; a piece that must be drawn and kept (the Alarm, not in hand) counts 2.
     const dist = s1 => s1.missing.reduce((k, m) => k + (m.zone === 'hand' ? 2 : 1), 0);
     let st = null; const states = [];
     for (const p of all) {
-      const s1 = COMBO.planState(g, p); s1.plan = p; states.push(s1);
+      const s1 = COMBO.extraState(g, p); s1.plan = p; states.push(s1);
       if (!st || (s1.ready && !st.ready) || (s1.ready === st.ready && dist(s1) < dist(st))) st = s1;
     }
     // Every plan's pieces stay wanted (the routes share their finisher; binning the main line's pieces never hurts the other):
@@ -579,7 +581,9 @@ function makePilot(options) {
   const comboHeld = (g, d) => { const plan = comboPlan(g); if (!plan) return false; return COMBO.detectCombos(g.deckRef).some(p => p.kind === 'alarm' && p.alarm.some(x => x.name === d.name)); };
   const isHost = (g, d) => { const p = comboPlan(g); return !!p && (d === p.host || d.name === p.host.name); };
   /** A card the plan wants in the graveyard that is not there yet. */
-  const comboWanted = (g, d) => { const st = comboState(g); return !!st && st.missing.some(m => m.zone !== 'hand' && m.any.some(x => x.name === d.name)) && !comboHeld(g, d); };
+  const comboWanted = (g, d) => { const st = comboState(g); return !!st && st.missing.some(m => m.zone !== 'hand' && m.zone !== 'battlefield' && m.any.some(x => x.name === d.name)) && !comboHeld(g, d); };
+  /** A piece a plan wants on the battlefield (Flourishing Defenses for the 'flourish' plan): cast it. */
+  const comboOnBf = (g, d) => { const st = comboState(g); return !!st && !st.ready && st.missing.some(m => m.zone === 'battlefield' && m.any.some(x => x.name === d.name)); };
   /** How much a wanted piece is worth fetching: the missing roles it fills, more for a role only it fills. */
   const comboWant = (g, d) => { const st = comboState(g); if (!st) return 0; let v = 0; for (const m of st.missing.concat(st.wantAll || [])) if (m.any.some(x => x.name === d.name)) v += (m.far ? 0.5 : 1) * (100 + (m.any.length === 1 ? 200 : 0)); return v; };
   /** A host whose own triggers draw and discard (looting): it digs for its pieces, with at least two cards that set it off in the deck. */
@@ -669,7 +673,7 @@ function makePilot(options) {
     g._comboNoted = g.turnKey;
     const st = comboState(g);
     if (st.ready) return;
-    const want = st.missing.map(m => m.any.map(d => d.name).slice(0, 3).join(' or ') + (m.zone === 'hand' ? ' (in hand, cast as it goes off)' : '')).join('; ');
+    const want = st.missing.map(m => m.any.map(d => d.name).slice(0, 3).join(' or ') + (m.zone === 'hand' ? ' (in hand, cast as it goes off)' : m.zone === 'battlefield' ? ' (on the battlefield)' : '')).join('; ');
     g.note(`combo plan: assembling ${plan.host.name}'s loop${st.plan && st.plan.kind === 'alarm' ? ' (the ' + st.plan.alarm[0].name + ' route)' : ''} — ${want ? 'still wanted in the graveyard: ' + want : 'pieces in the graveyard'}${st.host ? (st.hostReady ? '' : `; ${plan.host.name} can't tap yet`) : `; holding ${plan.host.name} until then`}${st.enough ? '' : `; needs ${plan.elvesNeeded} ${!plan.tribe ? 'creatures' : /f$/.test(plan.tribe) ? plan.tribe.slice(0, -1) + 'ves' : plan.tribe + 's'} in play`}`);
   }
 
@@ -690,13 +694,20 @@ function makePilot(options) {
         if (vic) { plan.set(a, vic); out.push(a); }
         continue;
       }
-      if (wide && pl.tribe && (a.def.subLc.includes(pl.tribe) || a.def.changeling)) continue;   // the tribe stays home for the tap-ten kill
+      if (wide && g._loopTurn !== g.turnKey && pl.tribe && (a.def.subLc.includes(pl.tribe) || a.def.changeling)) continue;   // the tribe stays home for the tap-ten kill (not after a loop made it lethal)
       const ap = Math.max(0, g.combatPower(a));
       if (ap <= 0) continue;
       const pref = plan.get(a);
       const ok = (pref ? [pref] : opps).filter(p => !p.dead && (!p.game.bf.some(b => p.game.isCreature(b) && p.game.blockReady(b) && T.canBlock(p.game, b, g, a)) || p.life <= ap) && T.attackTax(g, p.game) === 0);
       if (!ok.length) continue;
-      plan.set(a, ok.sort((x, y) => x.life - y.life)[0]);
+      // Spread (ex('spread')): an opponent who already has more lethal attackers coming than it has blockers is covered;
+      // the next lethal attacker goes to one who is not (a pumped board kills the table, not one player three times).
+      if (ex('spread') && !pref) {
+        const blockers = p => p.game.bf.filter(b => p.game.isCreature(b) && p.game.blockReady(b) && T.canBlock(p.game, b, g, a)).length;
+        const lethalOn = p => out.filter(x => plan.get(x) === p && Math.max(0, g.combatPower(x)) >= p.life).length;
+        const covered = p => lethalOn(p) > blockers(p);
+        plan.set(a, ok.sort((x, y) => (covered(x) - covered(y)) || (blockers(x) - blockers(y)) || (x.life - y.life))[0]);
+      } else plan.set(a, ok.sort((x, y) => x.life - y.life)[0]);
       out.push(a);
     }
     if (cands.length && out.length < cands.length && g._comboAtkNote !== g.turnKey) { g._comboAtkNote = g.turnKey; g.note(`    combo plan: ${cands.length - out.length} creature${cands.length - out.length > 1 ? 's' : ''} kept home (no free attack)`); }
@@ -741,6 +752,7 @@ function makePilot(options) {
       // untaps; a creature with a sacrifice outlet in play), the one way a piece stuck in hand gets binned without a discard.
       if (st.missing.length && comboWanted(g, obj.def) && g.you.hand.includes(obj)) return ex('selfbin') && selfBins(g, obj.def) ? Math.max(1, priority0(g, obj)) + 20 : 0;
       if (comboHeld(g, obj.def) && !st.ready) return 0;   // Intruder Alarm locks our own creatures too: cast it as the loop starts
+      if (comboOnBf(g, obj.def) && g.you.hand.includes(obj)) { const v = priority0(g, obj); if (v > 0) return Math.max(v, 80); }
     }
     // Mox Diamond: only with a land to spare (one is still wanted for this turn's land drop).
     if (/if this [a-z]+ would enter(?: the battlefield)?, you may discard a land card instead/i.test(obj.def.text || '') && g.you.hand.filter(o => o.def.isLand).length < (g.you.landsPlayed > 0 ? 1 : 2)) return 0;
@@ -1649,7 +1661,7 @@ function makePilot(options) {
       if (g._pairFail !== g.turnKey) { const ap = pairStates(g).find(x => x.ready && x.plan.kind === 'altar'); if (ap) { g._pairFail = g.turnKey; if (COMBO.goOffAltar(g, ap.plan)) { if (g.over) break; continue; } } }
       if (comboPlan(g) && g._comboFail !== g.turnKey) {
         const st = comboState(g);
-        if (st.ready) { if (COMBO.goOff(g, st.plan || comboPlan(g))) { g._comboWon = g.turnKey; if (g.over) break; continue; } g._comboFail = g.turnKey; }
+        if (st.ready) { g.comboKill = g.comboKill || null; const k0 = g.comboKill; if (COMBO.goOffExtra(g, st.plan || comboPlan(g))) { if (g.comboKill !== k0 || g.over) g._comboWon = g.turnKey; else g._comboValue = g.turnKey; if (g.over) break; continue; } g._comboFail = g.turnKey; }
         else comboNote(g);
       }
       if (ex('payoff') && g.you.landsPlayed < g.landPlays() && g.you.hand.some(o => o.def.isLand)) {
@@ -3891,7 +3903,11 @@ function makePilot(options) {
       return out;
     },
     chooseAttackers(g) {
-      if (g.table && comboPlan(g)) return comboAttacks(g, ex('attack') ? expertAttack(g) : null);
+      if (g.table && comboPlan(g)) {
+        // a loop ran this turn (combo.js engine / alarmwide): its shortcut makes every attacker lethal now
+        if (g._loopTurn === g.turnKey && g._loopKit && g._loopPumped !== g.turnKey) { g._loopPumped = g.turnKey; COMBO.pumpAttackers(g, g._loopKit); }
+        return comboAttacks(g, ex('attack') ? expertAttack(g) : null);
+      }
       if (g.table && ex('attack')) return expertAttack(g);
       if (g.table) {
         // Send each creature at the opponent it gets through best; keep home what would only die.
