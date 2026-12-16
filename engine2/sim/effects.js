@@ -11774,10 +11774,12 @@ function mvCapOf(rd, ctx, g) {
  *  Mindrender, Amped Raptor, The Infamous Cruelclaw, Anrakyr). */
 function altPayCast(g, rd, o) {
   if (!o) return false;
-  const n = o.def.mv || 0, pc = g.you.pcounters || {}, can = rd.altPay === 'life' ? g.you.life - n > 0 : rd.altPay === 'discard' ? g.you.hand.length > 1 || (g.you.hand.length > 0 && !g.you.hand.includes(o)) : (pc.energy || 0) >= n;
+  const mcost = rd.altPay === 'mana' ? parseCost(rd.altCost) : null, mplan = mcost ? g.planPay(mcost) : null;   // T326 (Jadzi): "by paying {1} rather than paying its mana cost"
+  const n = o.def.mv || 0, pc = g.you.pcounters || {}, can = rd.altPay === 'mana' ? !!mplan : rd.altPay === 'life' ? g.you.life - n > 0 : rd.altPay === 'discard' ? g.you.hand.length > 1 || (g.you.hand.length > 0 && !g.you.hand.includes(o)) : (pc.energy || 0) >= n;
   if (!can || (g.pilot.mayCast ? !g.pilot.mayCast(g, o, rd.altPay) : g.pilot.priority(g, o) <= 0 || (rd.altPay === 'life' && g.you.life <= n + 8))) return false;
   const info = g.castable(o, 'free'); if (!info) return false;
-  if (rd.altPay === 'life') { g.note(`    pay ${n} life`); g.loseLife(n); }
+  if (rd.altPay === 'mana') { g.pay(g.livePlan ? g.livePlan(mcost, mplan) : mplan); g.note(`    pays ${rd.altCost} rather than its mana cost`); }
+  else if (rd.altPay === 'life') { g.note(`    pay ${n} life`); g.loseLife(n); }
   else if (rd.altPay === 'discard') { const d = (g.pilot.chooseDiscard(g, 1, o) || []).filter(x => g.you.hand.includes(x) && x !== o)[0] || g.you.hand.find(x => x !== o); g.note(`    discard ${d.def.name}`); g.discard(d); }   // P15d: Cruelclaw
   else { pc.energy -= n; g.note(`    pay ${n} energy`); }
   g.cast(o, info); return true;

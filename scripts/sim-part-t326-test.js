@@ -8314,5 +8314,17 @@ row("in my graveyard, my main phase, {U}{U}{C}{C}{C}: Persistent Nightmare (1/1)
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Jadzi, Oracle of Arcavios: magecraft, reveal the top card. If it's a nonland card, you may cast it by paying {1} rather than paying its mana cost. If it's a land card, put it onto the battlefield");
+for (const [top, pool, want] of [['Hill Giant', ['U', 'C'], 'cast'], ['Hill Giant', ['U'], 'no mana'], ['Forest', ['U'], 'land']]) row(`Opt cast, top ${top}, ${pool.length - 1} mana left: ${want === 'cast' ? 'Hill Giant cast for {1}' : want === 'land' ? 'Forest onto the battlefield' : 'not cast, stays on top'}`, () => {
+  const H = mk({ me: ['Jadzi, Oracle of Arcavios // Journey to the Oracle', 'Opt', top, 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Jadzi, Oracle of Arcavios // Journey to the Oracle', 'battlefield');
+  const c = H.find('me:' + top); if (c.zone !== 'library') g.move(c, 'library'); g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(c);
+  H.settle();
+  H.cast('me:Opt', { pool, keepPool: true }); H.settle(); g.you.pool.length = 0;
+  const ok = want === 'cast' ? c.zone === 'battlefield' && H.log(/pays \{1\} rather than its mana cost/, 5).length === 1 : want === 'land' ? c.zone === 'battlefield' : c.zone === 'library' || c.zone === 'hand';
+  check(want === 'cast' ? 'Hill Giant on the battlefield, {1} paid' : want === 'land' ? 'Forest on the battlefield' : 'Hill Giant not cast', ok, [c.zone, H.log(/Jadzi|Hill Giant|Forest|reveal|pays/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

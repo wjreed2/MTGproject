@@ -731,7 +731,9 @@ function classify(e, rd, w, at, def, a) {
     { const pc = /^you may cast (?:that card|it) by paying (life|an amount of \{e\}) equal to (?:its|the spell'?s|that spell'?s) mana value rather than paying its mana cost\.?$/.exec(w);
       if (pc) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = true; rd.altPay = /life/.test(pc[1]) ? 'life' : 'energy'; return; }
       // P15d: "You may cast that card by discarding a card rather than paying its mana cost" (The Infamous Cruelclaw)
-      if (/^you may cast (?:that card|it) by discarding a card rather than paying its mana cost$/.test(w)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = true; rd.altPay = 'discard'; return; } }
+      if (/^you may cast (?:that card|it) by discarding a card rather than paying its mana cost$/.test(w)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = true; rd.altPay = 'discard'; return; }
+      // T326: "If it's a nonland card, you may cast it by paying {1} rather than paying its mana cost" (Jadzi, Oracle of Arcavios)
+      { const mc = /^you may cast (?:that card|it) by paying ((?:\{(?:\d+|[wubrgc])\})+) rather than paying its mana cost$/.exec(w); if (mc) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = true; rd.altPay = 'mana'; rd.altCost = mc[1].toUpperCase(); return; } } }
     // T326: "Whenever Nathan Drake attacks, exile the top card of each player's library. You may cast a spell from among those
     // cards." (Nathan Drake, Treasure Hunter): one of the cards that exile just took, now, paying its costs (pool 'last')
     if (/^you may cast a spell from among those cards$/.test(w) && !rd.free && from === 'exile' && !/\b(?:during|for as long|until|this turn|while)\b/.test(at)
