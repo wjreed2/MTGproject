@@ -2233,7 +2233,8 @@ function makePilot(options) {
       // damage to you equal to the number of charge counters on it"); else put one
       { const os = M.options || [], src = ctx && ctx.src, f = o => [].concat(o)[0];
         const pi = os.findIndex(o => f(o) && f(o).op === 'put_counter' && [].concat(o).length === 1), ri = os.findIndex(o => f(o) && f(o).op === 'remove_counter');
-        if (os.length === 2 && pi >= 0 && ri >= 0 && src && f(os[ri]).counter_kind && f(os[pi]).counter_kind === f(os[ri]).counter_kind) {
+        const selfT = x => !!(x && x.target && x.target.object && x.target.object.or_self);
+        if (os.length === 2 && pi >= 0 && ri >= 0 && src && f(os[ri]).counter_kind && f(os[pi]).counter_kind === f(os[ri]).counter_kind && selfT(f(os[ri])) && selfT(f(os[pi]))) {
           const k = String(f(os[ri]).counter_kind).toLowerCase(), have = ((src.counters || {})[k] || 0) > 0;
           const hurts = new RegExp('deals damage to you equal to the number of ' + k + ' counters').test(String(src.def.text || '').toLowerCase());
           const pays = [].concat(os[ri]).length > 1;

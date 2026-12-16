@@ -4904,6 +4904,7 @@ const OPS = {
     const kind = rd.kind || '+1/+1';
     const by = { by: g };
     if (rd.form === 'time_each') return ctx.announcing ? false : timeEach(g, ctx, rd.n, 1);   // T326: Dust of Moments
+    if (rd.form === 'time_target') return timeTarget(g, e, ctx, rd.n, 1);   // T326: Shivan Sand-Mage
     // Counter replacements and "enters with an additional counter" change other counter events (Game#putCounters).
     if (rd.form === 'modify' || rd.form === 'enters_extra' || rd.form === 'by') return false;   // (T326 'by': infect / wither, the keyword's)
     // "This turn, / Until your next turn, each creature you control enters with an additional +1/+1 counter on it" (Combine
@@ -5321,6 +5322,7 @@ const OPS = {
     }
     // T322 (read/remove_counter.js 'suspended_own', Amy Pond): one of its controller's suspended cards, chosen as it resolves
     if (rd.from === 'time_each') return ctx.announcing ? false : timeEach(g, ctx, rd.n, -1);   // T326: Dust of Moments
+    if (rd.from === 'time_target') return timeTarget(g, e, ctx, rd.n, -1);   // T326: Shivan Sand-Mage, Fury Charm
     if (rd.from === 'suspended_own') {
       if (ctx.announcing) return false;
       const n = rd.n === 'that' ? F.quantity(g, e.n, ctx, null) : rd.n === 'x' ? F.quantity(g, { kind: 'x' }, ctx, null) : rd.n;
@@ -11562,6 +11564,35 @@ function timeEach(g, ctx, n, sign) {
   }
   return did;
 }
+/** T326 (Shivan Sand-Mage, Fury Charm): n time counters on (sign 1) or off (-1) one target: a permanent (with a time counter, to
+ *  put) or a suspended card in any player's exile, chosen as the spell or ability is put on the stack. The AI takes counters
+ *  off its own suspended card with the fewest, and puts them on an opponent's suspended card with the fewest. */
+function timeTarget(g, e, ctx, n, sign) {
+  const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+  const homeOf = o => gs.find(h => h.bf.includes(o) || h.you.exile.includes(o)) || null;
+  const cands = () => gs.flatMap(h => h.bf.filter(x => (x.home || h) === h && (sign < 0 || ((x.counters || {}).time || 0) > 0)).concat(h.you.exile.filter(x => h.suspendedNow(x))));
+  const pick = chosen(g, e, ctx, () => {
+    const cs = cands();
+    if (g.isHuman) return ((g.pilot.chooseCards ? g.pilot.chooseCards(g, cs, 1, 'target', `${cardName(ctx)}: target permanent or suspended card (${sign > 0 ? 'put' : 'remove'} ${n} time counters)`) : null) || []).filter(x => cs.includes(x)).slice(0, 1);
+    const susp = cs.filter(x => x.zone === 'exile').sort((a, b) => a.counters.time - b.counters.time);
+    const mine = susp.filter(x => homeOf(x) === g), theirs = susp.filter(x => homeOf(x) !== g);
+    return (sign < 0 ? mine : theirs).slice(0, 1);
+  });
+  if (ctx.announcing) return false;
+  const o = (pick || [])[0], h = o && homeOf(o);
+  if (!o || !h) return false;
+  if (o.zone === 'battlefield') {
+    const m = sign > 0 ? n : Math.min(n, (o.counters || {}).time || 0);
+    if (m <= 0 || (sign > 0 && !((o.counters || {}).time > 0))) return false;
+    h.addCounter(o, 'time', sign * m, { by: g }); g.note(`    ${sign > 0 ? 'puts' : 'removes'} ${m} time counter${m === 1 ? '' : 's'} ${sign > 0 ? 'on' : 'from'} ${o.def.name}`); return true;
+  }
+  if (!h.suspendedNow(o)) { g.note(`    ${o.def.name} is no longer a suspended card`); return false; }
+  const m = sign > 0 ? n : Math.min(n, o.counters.time);
+  o.counters = Object.assign({}, o.counters); o.counters.time += sign * m;
+  g.note(`    ${sign > 0 ? 'puts' : 'removes'} ${m} time counter${m === 1 ? '' : 's'} ${sign > 0 ? 'on' : 'from'} ${h === g ? '' : h.name + "'s "}suspended ${o.def.name} (${o.counters.time} left)`);
+  if (o.counters.time === 0) h.queueDelayed(o, `${o.def.name} (suspend): the last time counter is removed`, { run: () => h.suspendCast(o) });
+  h.dirty(); return m > 0;
+}
 function castFreeNow(g, cands, max, opts) {
   let n = 0;
   const order = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv);
@@ -14647,6 +14678,7 @@ function estimate(g, list, ctx) {
     switch (e.op) {
       case 'create_token': if (s !== 'opps' && s !== 'opp1' && !(ctx && ctx.phantomList)) v += 3; break;
       case 'copy_permanent': v += 3; break;
+      case 'remove_counter': if (/\btime counters? from target permanent or suspended card\b/i.test(String(e.text || '')) && g.you.exile.some(o => g.suspendedNow(o))) v += 2; break;   // T326 (Shivan Sand-Mage): our suspended card sooner   // T326 (Shivan Sand-Mage): our suspended card sooner
       case 'gain_control': if (e.rd && e.rd.form === 'opp_chooses' && g.livingOpps().some(p => p.game && p.game.bf.some(o => p.game.isCreature(o)))) v += 4; break;   // T326 (Sakashima's Will): a creature for good
       case 'draw': if (s == null || s === 'you' || s === 'all') v += 2; break;
       case 'search_library': case 'reanimate': case 'return_from_gy': v += 3; break;

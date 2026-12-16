@@ -61,6 +61,8 @@ function readWords(s, e) {
   if (/^remove (?:a|an|one) counter from (?:~|him|her|this (?:creature|artifact|enchantment|land|permanent|vehicle|planeswalker))$/.test(s)) return { form: 'any_kind', from: 'self', n: 1, upTo: false };
   // T326: "Remove two time counters from each permanent and each suspended card" (Dust of Moments): every player's
   if ((m = new RegExp('^remove ' + NW + ' time counters? from each permanent and each suspended card$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'time_each', kind: 'time', n: num(m[1]) };
+  // T326: "Remove two time counters from target permanent or suspended card" (Shivan Sand-Mage, Fury Charm): effects.js timeTarget
+  if ((m = new RegExp('^remove ' + NW + ' time counters? from target permanent or suspended card$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'time_target', kind: 'time', n: num(m[1]), ownQual: true };
   const n0 = energyN(s);
   if (n0) return { form: 'energy', n: n0 };
   // T97: "remove a hit counter from a card that player owns in exile" (Mari, the Killing Quill's granted trigger): one card of that

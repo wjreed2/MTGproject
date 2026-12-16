@@ -6809,6 +6809,15 @@ class Game {
         if (!this.table.stack.some(it => it.obj !== obj && (it.kind !== 'spell' || (it.obj && it.obj.zone === 'stack')) && effects.counterFits(e, it, this))) return false;
         continue;
       }
+      // T326: "… time counters from / on target permanent [with a time counter on it] or suspended card" (Shivan Sand-Mage, Fury
+      // Charm; effects.js timeTarget): a permanent (with a time counter, to put) or a suspended card in any exile
+      if (e.op === 'remove_counter' || e.op === 'put_counter') {
+        if (/\btime counters? (?:from|on) target permanent(?: with a time counter on it)? or suspended card\b/i.test(String(e.text || ''))) {
+          const gs = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
+          if (!gs.some(h => h.bf.some(x => x !== obj && (e.op === 'remove_counter' || ((x.counters || {}).time || 0) > 0)) || h.you.exile.some(x => h.suspendedNow(x)))) return false;
+          continue;
+        }
+      }
       // T72: "gain control of target spell" (read/gain_control.js form 'spell'): a spell on the stack other than this one
       if (e.op === 'gain_control' && e.rd && e.rd.form === 'spell') {
         if (!this.table) continue;

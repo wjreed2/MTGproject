@@ -6482,5 +6482,32 @@ row("put: op's suspended Rift Bolt 1 -> 3, my Lotus Bloom 3 -> 5, Hill Giant wit
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Shivan Sand-Mage (enters: remove two time counters from target permanent or suspended card, or put two on target permanent with a time counter or suspended card); Fury Charm (the remove mode)');
+row("AI: my suspended Rift Bolt (2): both removed, I cast it; op's suspended Lotus Bloom untouched", () => {
+  const H = mk({ me: ['Shivan Sand-Mage', 'Rift Bolt'], op: ['Lotus Bloom'], op2: [] }, { ai: true, cards });
+  const rb = H.put('me:Rift Bolt', 'exile'); rb.counters = { time: 2 };
+  const lb = H.put('op:Lotus Bloom', 'exile'); lb.counters = { time: 3 }; H.settle();
+  H.put('me:Shivan Sand-Mage'); H.settle();
+  check('Rift Bolt cast (left exile), Lotus Bloom 3', rb.zone !== 'exile' && lb.counters.time === 3, [rb.zone, rb.counters, lb.counters, H.log(/Sand-Mage|Rift|time counter/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("person: put mode on op's suspended Lotus Bloom: 3 -> 5", () => {
+  const H = mk({ me: ['Shivan Sand-Mage', 'Rift Bolt'], op: ['Lotus Bloom'], op2: [] }, { ai: false, cards });
+  const rb = H.put('me:Rift Bolt', 'exile'); rb.counters = { time: 2 };
+  const lb = H.put('op:Lotus Bloom', 'exile'); lb.counters = { time: 3 }; H.settle();
+  H.ans.modes = [1]; H.ans.cards = ['Lotus Bloom'];
+  H.put('me:Shivan Sand-Mage'); H.settle();
+  check('Lotus Bloom 5, Rift Bolt 2', lb.counters.time === 5 && rb.counters.time === 2, [lb.counters, rb.counters, H.asked.slice(-2)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Fury Charm (person, third mode) on my suspended Rift Bolt (3): 1 left", () => {
+  const H = mk({ me: ['Fury Charm', 'Rift Bolt'], op: [], op2: [] }, { ai: false, cards });
+  const rb = H.put('me:Rift Bolt', 'exile'); rb.counters = { time: 3 }; H.settle();
+  H.ans.modes = [2]; H.ans.cards = ['Rift Bolt'];
+  H.cast('me:Fury Charm', { pool: ['R', 'C'] }); H.settle();
+  check('Rift Bolt 1', rb.counters.time === 1 && rb.zone === 'exile', [rb.counters, rb.zone, H.log(/Charm|time/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
