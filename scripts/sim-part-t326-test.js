@@ -7851,5 +7851,18 @@ row('attacks op: two Boars, one attacking each opponent', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Consuming Blob: its end-step Ooze token is */*+1, \"This token's power is equal to the number of card types among cards in your graveyard and its toughness is equal to that number plus 1.\"");
+row('creature, land and instant in the graveyard: the Ooze is 3/4; the land leaves: 2/3', () => {
+  const H = mk({ me: ['Consuming Blob', 'Gray Ogre', 'Forest', 'Shock'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Consuming Blob', 'battlefield'); H.put('me:Gray Ogre', 'graveyard'); const fo = H.put('me:Forest', 'graveyard'); H.put('me:Shock', 'graveyard'); H.settle();
+  const g = H.G('me');
+  H.turn('me', {});
+  const oz = g.bf.find(o => o.def.name === 'Ooze');
+  check('an Ooze, 3/4', !!oz && g.chars(oz).power === 3 && g.chars(oz).toughness === 4, oz && [g.chars(oz).power, g.chars(oz).toughness]);
+  g.move(fo, 'exile'); g.dirty();
+  check('Forest gone: 2/3', !!oz && g.chars(oz).power === 2 && g.chars(oz).toughness === 3, oz && [g.chars(oz).power, g.chars(oz).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
