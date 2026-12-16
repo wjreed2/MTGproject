@@ -7110,5 +7110,25 @@ row("my Hill Giant (4) and Gray Ogre (3), op's Llanowar Elves: the Ooze is 7/7 (
   check('no gaps', H.skips().length === 0, H.skips());
 }); }
 
+{ const setHand = (H, s, n) => { const g = H.G(s); while (g.you.hand.length > n) { const o = g.you.hand.pop(); o.zone = 'library'; g.you.library.push(o); } while (g.you.hand.length < n && g.you.library.length) { const o = g.you.library.shift(); o.zone = 'hand'; g.you.hand.push(o); } };
+console.log("Adamaro, First to Desire: power and toughness each equal to the number of cards in the hand of the opponent with the most cards in hand");
+row('my hand 7, op 2, op2 5: Adamaro is 5/5 (an opponent\'s, not mine)', () => {
+  const H = mk({ me: ['Adamaro, First to Desire'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ad = H.put('me:Adamaro, First to Desire'); setHand(H, 'me', 7); setHand(H, 'op', 2); setHand(H, 'op2', 5); H.settle();
+  const c = g.chars(ad);
+  check('5/5', c.power === 5 && c.toughness === 5, [c.power, c.toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Scourge of the Skyclaves: power and toughness each equal to 20 minus the highest life total among players");
+row('lives 12, 15 and 9: Scourge is 5/5; my life to 20: 0/0, dies', () => {
+  const H = mk({ me: ['Scourge of the Skyclaves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sc = H.put('me:Scourge of the Skyclaves'); g.you.life = 12; H.G('op').you.life = 15; H.G('op2').you.life = 9; g.dirty(); H.settle();
+  const c = g.chars(sc);
+  check('5/5', c.power === 5 && c.toughness === 5, [c.power, c.toughness]);
+  g.you.life = 20; g.dirty(); H.settle();
+  check('0/0 at 20 life: put into the graveyard', sc.zone === 'graveyard', sc.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+}); }
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
