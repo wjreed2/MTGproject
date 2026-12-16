@@ -57,6 +57,25 @@ console.log('flag on: a part that never ran is reported');
   check('the raw record says which part and why', !!raw && /^not seen working: \{99\}: Draw a card\. \(ability never activatable\)$/.test(raw.reason), raw);
 }
 
+console.log('a part never seen in this deck does not block a card that works in another deck (Will, 16 Dec)');
+{
+  const snap = deck([relic]);
+  const unseen = n => new Map([[n, new Set([`not seen working: ${n} words. (spell never resolved)`])]]);
+  check('ONLY_UNSEEN: a part not seen running', DC.ONLY_UNSEEN('not seen working: Counter target spell. (spell never resolved)'));
+  check('ONLY_UNSEEN: not a keyword the engine lacks', !DC.ONLY_UNSEEN('not seen working: Flanking (keyword not implemented)'));
+  check('ONLY_UNSEEN: not an event the engine never sends', !DC.ONLY_UNSEEN('not seen working: Whenever x. (the engine never sends this event: foo)'));
+  check('ONLY_UNSEEN: not an engine gap', !DC.ONLY_UNSEEN('effect not modelled: foo'));
+  const w1 = DC.workedElsewhere(snap, sparring, [{ card: 'Brainstorm', reasons: ['x'] }], [unseen('Brainstorm')], {});
+  check('Brainstorm, unseen here, works in a sparring deck: not blocking', w1.has('Brainstorm'), [...w1]);
+  const w2 = DC.workedElsewhere(snap, sparring, [{ card: 'Coverage Test Relic', reasons: ['x'] }], [unseen('Coverage Test Relic')], {});
+  check('the relic works nowhere: still blocking', !w2.has('Coverage Test Relic'), [...w2]);
+  const w3 = DC.workedElsewhere(snap, sparring, [{ card: 'Brainstorm', reasons: ['x'] }], [unseen('Brainstorm'), new Map([['Brainstorm', new Set(['the engine stopped while trying this card: boom'])]])], {});
+  check('a card with an engine gap as well is never waived', !w3.has('Brainstorm'), [...w3]);
+  const r = DC.checkSnapshot(snap, sparring, { games: 4, coverage: true });
+  check('checkSnapshot: the relic still blocks the deck', !r.ok && r.problems.some(p => p.card === 'Coverage Test Relic'), r.problems);
+  check('checkSnapshot: waived cards are listed apart', Array.isArray(r.waived) && !r.waived.some(x => x.card === 'Coverage Test Relic'), r.waived);
+}
+
 console.log('the cache keeps the two apart');
 {
   check('a check made with coverage carries its own revision', DC.engineRev() !== DC.engineRev() + 'c');

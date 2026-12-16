@@ -1431,6 +1431,13 @@ function onlyIfCard(r, def) {
     const RA = require('./activated');
     const abil = [].concat(def && def.abilities || [], def && def.gyAbilities || [], def && def.handAbilities || []).map(a => a && (a.a || a)).filter(a => a && (a.kind === 'activated' || a.kind === 'mana' || a.cost));
     if (abil.some(a => lc(a.text).includes(t) && !(RA.read(a, def) || {}).unread)) return { form: 'by', by: 'activated' };
+    // the data's ability words without this sentence (Temple of the Dead: "{2}{B}, {T}: Transform this land.", its "Activate
+    // only if a player has one or fewer cards in hand and only as a sorcery." filed here): read when the one activated ability
+    // already carries each "if" of it as a condition of its own timing (read/activated.js t.conds; Game#activatable checks them)
+    { const ifs = ('only ' + t.replace(/^activate (?:this ability )?only /, '')).split(/,?\s*(?:and\s+)?\bonly\s+/).map(x => x.trim()).filter(x => /^if /.test(x));
+      const acts = abil.filter(a => a.kind === 'activated');
+      if (ifs.length && acts.length === 1) { const rd = RA.read(acts[0], def) || {};
+        if (!rd.unread && rd.t && ifs.every(x => (rd.t.conds || []).includes(x))) return { form: 'by', by: 'activated' }; } }
     return { unread: text };
   }
   if (/^cast this spell only during\b/.test(t)) { const tm = timingOf(text); return tm && !tm.unread ? { form: 'timing', timing: tm } : { unread: text }; }
