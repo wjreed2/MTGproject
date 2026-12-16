@@ -7038,7 +7038,10 @@ const OPS = {
     }
     const T = g.table;
     if (!T && rd.src === 'target') return false;
-    const fits = it => it && it.ctx !== ctx && it.obj !== ctx.src && T.stack.includes(it) && cpFits(rd, it, g, ctx.src);
+    // (T326 rd.mvX, League Guildmage: "with mana value X", the X paid for the ability)
+    const mvX = rd.mvX ? mvCapOf({ mvCap: 'x' }, ctx, g) : null;
+    if (rd.mvX && mvX == null) return skip(g, ctx, 'copy: X not known');
+    const fits = it => it && it.ctx !== ctx && it.obj !== ctx.src && T.stack.includes(it) && cpFits(rd, it, g, ctx.src) && (mvX == null || (it.kind === 'spell' && it.obj && (it.obj.def.mv || 0) + (it.obj.castX || 0) === mvX));
     let items = [];
     if (rd.src === 'target') {
       // chosen as it goes on the stack (601.2c); a copy of a spell may be copied too (the AI prefers the spell itself, and

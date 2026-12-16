@@ -295,6 +295,9 @@ function classify(e, rd, w0, a, def) {
   let rest = m[2];
   rest = rest.replace(/ that wasn'?t cast$/, () => { rd.notCast = true; return ''; });
   { const mm = / with mana value (\d+) or (less|greater)$/.exec(rest); if (mm) { rd.mv = { op: mm[2] === 'less' ? '<=' : '>=', n: +mm[1] }; rest = rest.slice(0, mm.index); } }
+  // T326: "Copy target instant or sorcery spell you control with mana value X" (League Guildmage, {X}{R}, {T}): X paid for the
+  // ability (effects.js copy_spell rd.mvX: the spell's mana value on the stack, its X included, equals it)
+  if (/ with mana value x$/.test(rest) && a && a.cost && /\{x\}/i.test(String(a.cost.mana || ''))) { rd.mvX = true; rest = rest.replace(/ with mana value x$/, ''); }
   rest = rest.replace(/ you control$/, () => { rd.ctl = 'you'; return ''; });
   if (/ you control /.test(rest)) { rest = rest.replace(/ you control /, ' '); rd.ctl = 'you'; }       // "triggered ability you control from an artifact source"
   rest = rest.replace(/ you control$/, () => { rd.ctl = 'you'; return ''; });

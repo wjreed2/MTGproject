@@ -7969,5 +7969,19 @@ row('only a Forest: no land to destroy', () => {
   check('Forest stays', fo.zone === 'battlefield', fo.zone);
 });
 
+console.log('League Guildmage: "{X}{R}, {T}: Copy target instant or sorcery spell you control with mana value X."');
+for (const x of [3, 2]) row(`Divination (mana value 3) on the stack, X=${x}: ${x === 3 ? 'copied, four cards drawn' : 'not a legal target, two cards drawn'}`, () => {
+  const H = mk({ me: ['League Guildmage', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const lg = H.put('me:League Guildmage', 'battlefield'); lg.summoningSick = false; H.settle();
+  H.put('me:Divination', 'hand'); const h0 = g.you.hand.length;
+  H.t.running = true;   // (held on the stack)
+  H.cast('me:Divination', { pool: 'UU1', hold: true });
+  H.activate('me:League Guildmage', 1, { pool: ['R'].concat(Array(x).fill('C')), x, keepTurn: true, hold: true });
+  H.t.running = false; H.settle();
+  check(x === 3 ? 'hand +3 (Divination cast, 4 drawn)' : 'hand +1 (Divination cast, 2 drawn)', g.you.hand.length - h0 === (x === 3 ? 3 : 1), [g.you.hand.length - h0, H.log(/copy|draws/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
