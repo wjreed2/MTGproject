@@ -9169,5 +9169,18 @@ row("Roxanne's Meteorite (an artifact token, {T}: any colour) makes 2; Sol Ring 
   check('Gray Ogre {2}{R}: not from the Meteorite alone (2)', !H.cast('me:Gray Ogre', { noMana: true }));
 });
 
+console.log("Comeuppance: prevent all damage to you and planeswalkers you control this turn by sources you don't control; a creature source is dealt that much, a noncreature source's controller is");
+row("on op's turn: op's Hill Giant attacks me (prevented, the Giant is dealt 3 and dies); op's Lightning Bolt at me (prevented, op is dealt 3)", () => {
+  const H = mk({ me: ['Comeuppance'], op: ['Hill Giant', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op');
+  const hg = H.put('op:Hill Giant'); hg.sick = false; H.settle();
+  const me0 = g.you.life, op0 = h.you.life;
+  H.turn('op', { main1: () => { H.cast('me:Comeuppance', { keepTurn: true, pool: 'WWCC' }); H.cast('op:Lightning Bolt', { keepTurn: true, pool: 'R', aim: 'player:me' }); }, attack: [['op:Hill Giant', 'me']] });
+  check('I took nothing', g.you.life === me0, [me0, g.you.life, H.log(/Comeuppance|prevent|Bolt|Giant/i, 8)]);
+  check('op took 3 (the Bolt)', h.you.life === op0 - 3, [op0, h.you.life]);
+  check('Hill Giant died', hg.zone === 'graveyard', [hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
