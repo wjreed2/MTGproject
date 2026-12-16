@@ -232,6 +232,8 @@ const VERIFIED = new Set([
   "Sylvia Brightspear",
   // T326: partner with Sylvia Brightspear, its twin (the same scenario): scripts/sim-part-t326-test.js (person and AI)
   "Khorvath Brightflame",
+  // T326: partner with Chakram Slinger (the data's spelled-out reminder dropped: read/keyword.js OWN): scripts/sim-part-t326-test.js (person and AI)
+  "Chakram Retriever",
   // T326: squad paid once (the data files its reminder as a kicker, read/cost.js), miracle, flying, vigilance: scripts/sim-part-t326-test.js (person and AI)
   "Zephyrim",
 ]);

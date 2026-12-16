@@ -6210,5 +6210,22 @@ for (const ai of [true, false]) row(`Think Twice (flashback) and Hill Giant in m
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Chakram Retriever: partner with Chakram Slinger (the data spells the reminder out alone); whenever you cast a spell during your turn, untap target creature');
+for (const ai of [true, false]) row(`cast from hand: Chakram Slinger searched into the hand once (no second, data copy), ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Chakram Retriever', 'Chakram Slinger'], op: [], op2: [] }, { ai, cards });
+  if (!ai) { H.ans.may = true; H.ans.target_player = 'me'; }
+  H.cast('me:Chakram Retriever', { pool: ['U', 'C', 'C', 'C', 'C'] });
+  check('Slinger into the hand', H.z('me', 'hand').includes('Chakram Slinger'), [H.z('me', 'hand'), H.log(/Slinger|partner/i, 6)]);
+  check('one partner trigger', H.log(/triggers/i, 20).filter(l => /Chakram Retriever triggers/.test(l)).length === 1, H.log(/triggers/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('my turn: I cast a spell; my tapped Hill Giant untaps', () => {
+  const H = mk({ me: ['Chakram Retriever', 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Chakram Retriever', 'battlefield'); const hg = H.put('me:Hill Giant', 'battlefield');
+  let before = null; H.turn('me', { main1: () => { hg.tapped = true; before = hg.tapped; H.cast('me:Grizzly Bears', { pool: ['G', 'C'] }); } });
+  check('Giant tapped in main 1, untapped by the trigger', before === true && !hg.tapped, H.log(/untap|Retriever/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

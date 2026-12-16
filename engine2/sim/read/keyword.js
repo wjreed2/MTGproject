@@ -1182,6 +1182,9 @@ const OWN = {
   // T209: the reminder's own cost sentence (702.157a), which the data sometimes files as an additional cost of its own (Securitron Squadron)
   squad: /^\s*squad\b|^when this creature enters, create that many tokens that are copies of it|^as an additional cost to cast this spell, you may pay (?:\{[^}]+\})+ any number of times\.?$/i,
   ravenous: /^ravenous\b|^(?:when this creature enters, )?if x is 5 or more, draw a card\.?$/i,
+  // T326: the reminder spelled out alone (Chakram Retriever's "When this creature enters, target player may put Chakram Slinger into
+  // their hand from their library, then shuffle."), 702.124j
+  'partner with': /^\s*partner with\b|^when this (?:creature|permanent) enters, target player may put [^.]+ into their hand from their library, then shuffle\.?$/i,
 };
 function ownCopy(name, text) { const t = String(text || '').trim(); return (OWN[name] || new RegExp('^\\s*' + name + '\\b', 'i')).test(t); }
 /** "When this card becomes plotted, …" (a trigger on the event 'plotted'); "Whenever you activate this creature's outlast ability". */
