@@ -324,7 +324,8 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (x) { const ex = x[1] ? CT.exceptOf(x[1]) : null; if (ex && ex.unread) return unread(ex.unread); rd.form = 'token'; rd.exiledThisWay = true; rd.copy = { of: 'chosen', except: ex }; rd.tapped = false; rd.attacking = null; return rd; } }
   // ── a die result "N—M | Create one of those tokens. You may roll again." (Delina, Wild Mage): the copy the other result makes,
   //    once more, then the controller may roll the die again ──
-  if (/^\d+—\d+ \| create one of those tokens\. you may roll again$/.test(t)) { rd.form = 'again'; return rd; }
+  // (T326: read/roll_die.js fromModal keeps the row's range on the roll and takes it off the row's words)
+  if (/^(?:\d+—\d+ \| )?create one of those tokens\. you may roll again$/.test(t)) { rd.form = 'again'; return rd; }
   // ── a token copy: create_token's copy reading ──
   if (/\btokens? (?:that'?s|that are|which is) (?:a |an )?(?:tapped (?:and attacking )?)?cop(?:y|ies) of\b|\btoken cop(?:y|ies)\b|\bcopy of (?:it|that|this)\b/.test(t || aw) || (!t && /\bcreates? .*\bcop(?:y|ies)\b/.test(aw))) {
     const sh = Object.assign({}, e, { op: 'create_token' });
@@ -353,7 +354,7 @@ function read(e, a, def, where, ptext, prev, effs) {
     // (Orvar, the All-Form): one of the cast spell's targets you control (effects.js, filter.js spellOwnTargets), not a new target
     if (/\bcopy of one of those permanents$/.test(t) && /\bif it targets one or more other permanents you control\b/.test(lc((a && a.text) || ''))) rd.copy = Object.assign({}, rd.copy, { of: 'spell_yours' });
     // a die result "1—14 | Create … a copy of that creature" (Delina): the creature the roll's ability targeted
-    if (rd.copy.of === 'chosen' && /^\d+—\d+ \|/.test(t)) rd.rollTarget = true;
+    if (rd.copy.of === 'chosen' && (/^\d+—\d+ \|/.test(t) || (a && /\broll a d\d+\b/i.test(String(a.text || '')) && /\n\d+—\d+ \| /.test(String(a.text || ''))))) rd.rollTarget = true;   // (T326: the row's range is the roll's now)
     // "Choose target enchantment you control …. Create a token that's a copy of it" (Yenna): "it" is that target
     if (rd.copy.of === 'evt' && /^choose target\b/.test(t) && e.target && e.target.n_targets) rd.copy = Object.assign({}, rd.copy, { of: 'target' });
     rd.tapped = !!r.tapped || /\bcreate (?:a|\w+) tapped (?:and attacking )?token\b/.test(t); rd.attacking = r.attacking || null;

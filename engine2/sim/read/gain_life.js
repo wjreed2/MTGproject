@@ -218,7 +218,10 @@ function common(e, w, rd, at) {
 function read(e, a, def, where) {
   if (e.op === 'lose_life') return require('./lose_life').read(e, a, def, where);
   if (e.op === 'drain') return require('./drain').read(e, a, def, where);
-  const at = (a && a.text) || '', f = lc(e.n && e.n.formula), w = clauseOf(e, at, /\bgains?\b[^.]*\blife\b|\blife totals? becomes?\b|\bexchange\b|\bdouble\b/);
+  const at = (a && a.text) || '', f = lc(e.n && e.n.formula); let w = clauseOf(e, at, /\bgains?\b[^.]*\blife\b|\blife totals? becomes?\b|\bexchange\b|\bdouble\b/);
+  // T326 (Herald of Hadar's d20 row: "Each opponent loses 2 life and you gain 2 life." as the gain's own words): the gain is the
+  // clause after "and", its subject "you", not the loss's
+  if (e.op === 'gain_life') { const ga = /^([a-z ,']+?) loses? (?:\d+|x|that much) life and (you gain (?:\d+|x|that much) life)\.?$/.exec(w); if (ga) w = ga[2]; }
   const key = [e.text || '', f, e.target && e.target.who, at.length, where || ''].join('|');
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = { key, dw: e.target ? e.target.who : undefined, form: 'gain', amount: null };

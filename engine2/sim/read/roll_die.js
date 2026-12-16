@@ -71,13 +71,48 @@ function read(e, a, def) {
   let rd = (s && readWords(s)) || { unread: s || lc(a && a.text) || '(no words)' };
   if (rd.form === 'roll') {
     const opts = e.modes && e.modes.options;
-    if (opts && opts.length) { const t = opts.map(o => rangeOf((o && o[0] && o[0].text) || '')); rd.table = t.every(Boolean) ? t : null; if (!rd.table) rd = { unread: 'die result table: ' + s }; }
+    if (opts && opts.length) { const t = opts.map(o => rangeOf((o && o[0] && o[0].text) || '')); rd.table = e.rdTable || (t.every(Boolean) ? t : tableOf(a && a.text, opts.length)); if (!rd.table) rd = { unread: 'die result table: ' + s }; }
     else rd.table = null;
   }
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;
 }
+
+// T326 (Contact Other Plane, Arcane Investigator, Herald of Hadar): "Roll a d20." with its result table, which the data filed as a
+// modal with one option per row (most of the rows' words lost): the ability's own lines give the rows, one per option, in order.
+// fromModal makes it the roll it is (op roll_die, e.sides; read below takes the rows from tableOf when the options carry none).
+function tableOf(at, n) {
+  const ls = String(at || '').split('\n').map(x => x.trim());
+  if (!ls.length || !/(?:^|[.:]\s|—\s)roll a d(\d+)\.?$/i.test(ls[0])) return null;
+  const rows = ls.slice(1).map(rangeOf);
+  return rows.length === n && rows.every(Boolean) ? rows : null;
+}
+function fromModal(def) {
+  if (!def) return def;
+  const { listOf } = require('./clauses');
+  for (const k of ['statics', 'triggers', 'activated', 'loyaltyAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec); if (!a || !a.text) continue;
+    for (const e of listOf(a.effects, [])) {
+      if (!e || e.op !== 'modal' || !e.modes || !Array.isArray(e.modes.options) || e.sides) continue;
+      const m = /roll a d(\d+)\.?$/i.exec(String(a.text).split('\n')[0].trim());
+      if (m && tableOf(a.text, e.modes.options.length)) { e.op = 'roll_die'; e.sides = +m[1]; }
+    }
+    // the rows' "1—9 | " is the table's, not the words of the steps under it (Scion of Stygia's "1—9 | Tap that creature.",
+    // Mathise's "20 | Copy that spell."): the table is kept on the roll (e.rdTable) and each step reads its own words
+    for (const e of listOf(a.effects, [])) {
+      if (!e || e.op !== 'roll_die' || !e.modes || !Array.isArray(e.modes.options) || Object.prototype.hasOwnProperty.call(e, 'rdTable')) continue;
+      const opts = e.modes.options.map(o => [].concat(o));
+      const fromOpts = opts.map(o => { const x = o.find(y => y && y.text && rangeOf(y.text)); return x ? rangeOf(x.text) : null; });
+      const t = fromOpts.every(Boolean) ? fromOpts : tableOf(a.text, opts.length);
+      Object.defineProperty(e, 'rdTable', { value: t, enumerable: false, writable: true, configurable: true });
+      if (!t) continue;
+      for (const o of opts) for (const y of o) if (y && typeof y.text === 'string' && ROW.test(y.text)) y.text = y.text.replace(ROW, '');
+    }
+  }
+  return def;
+}
+const ROW = /^\s*(?:\d+\s*[—–-]\s*\d+|\d+ or \d+|\d+ or (?:less|more|greater)|\d+\+?)\s*\|\s*/;
 
 function parse(def) {
   if (!def) return def;
@@ -89,4 +124,4 @@ function parse(def) {
   }
   return def;
 }
-module.exports = { read, parse, readWords, rangeOf };
+module.exports = { read, parse, readWords, rangeOf, fromModal, tableOf };

@@ -107,6 +107,9 @@ function classify(e, rd, w0, a, def) {
   if (/^then copy all other activated and triggered abilities you control$/.test(w)) return set('noop');
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // T326 (Dig Up the Body): the data filed the Casualty line, reminder and all, as a branch of the spell's own ability with a
+  // wordless copy under it: casualty's (def.casualty: Game#castable / cast copy the spell), never a copy of this ability's own
+  if (!w && !lc(e.text).trim() && def && def.casualty && /^casualty (?:\d+|x)\b/.test(lc(a && a.text).trim())) return set('by', { by: 'casualty' });
   if (!w) return unread('(no words)');
   // T326: "copy it if you control a planeswalker, Cleric, Druid, Shaman, Warlock, or Wizard" (Mentor's Guidance): checked as it
   // resolves (rd.ifCtl: card types / subtypes, any one of them among the permanents you control)

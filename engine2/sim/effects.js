@@ -3170,6 +3170,9 @@ const OPS = {
       const rest = ctx.revealed.filter(o => o.zone === 'library' && g.you.library.includes(o));
       const L = g.you.library;
       if (rd.pos === 'shuffle') { g.shuffle(L); g.note(`    ${g.name} shuffles the rest into their library`); ctx.revealed = null; return true; }   // (T2: Genesis Hydra: the rest are still in the library)
+      // T326 (read/tuck.js toHand): "put one of them into your hand and the rest …": the chosen ones go to the hand first
+      if (rd.toHand && rest.length) { const n = Math.min(rd.toHand, rest.length); const pk = ((g.pilot.chooseCards(g, rest, n, 'hand') || []).filter(o => rest.includes(o)).slice(0, n));
+        const got = pk.length === n ? pk : rest.slice(0, n); for (const o of got) { g.move(o, 'hand'); rest.splice(rest.indexOf(o), 1); } if (got.length) g.note(`    puts ${got.length} into hand`); }
       // the choices are made while the cards are still in the library (the person's prompt names cards of their own library)
       let list = rest.slice(), keep = [];
       // "put one of them on the bottom" (Expressive Iteration): N of them; the others stay looked at for the next clause
@@ -8542,9 +8545,13 @@ const OPS = {
     // 603.3d), kept for the copy the result makes (ctx.rollTarget); gone or illegal on resolution: no copy
     if (e.target && e.target.object && isTargeted(e)) {
       const f = e.target.object;
-      const picks = chosen(g, e, ctx, () => { const cands = g.bf.filter(o => g.isCreature(o) && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx)); return cands.length ? [(g.pilot.chooseCreatures(g, cands, 1, 'copy', Object.assign({}, ctx, { copyTarget: true })) || []).find(o => cands.includes(o)) || cands[0]] : []; });
+      // (T326, Scion of Stygia: "choose target creature an opponent controls, then roll a d20. 1—9 | Tap that creature …": an
+      // opponent's creature, the rows' "that creature" (ctx.aimed); before, only this player's creatures were looked at)
+      const opp = f.controller === 'opp';
+      const picks = chosen(g, e, ctx, () => { const cands = (opp ? g.foreignBf() : g.bf).filter(o => (o.home || g).isCreature(o) && F.matches(o.home || g, opp ? Object.assign({}, f, { controller: null }) : f, o, ctx.src) && legalTarget(g, o, ctx)); return cands.length ? [(g.pilot.chooseCreatures(g, cands, 1, opp ? 'tap' : 'copy', Object.assign({}, ctx, { copyTarget: !opp })) || []).find(o => cands.includes(o)) || cands[0]] : []; });
       if (ctx.announcing) return false;
       if (ctx.announced && ctx.announced.has(e)) ctx.rollTarget = picks[0] || null;
+      if (opp) { const t = (picks || []).filter(o => o && o.zone === 'battlefield' && legalTarget(g, o, ctx)); if (!t.length) { g.note('    no legal target: nothing happens'); return false; } ctx.aimed = t; }
     }
     if (rd.form === 'planar' && !ctx.announcing) return rollPlanar(g, rd.n || 1, ctx);
     // Squid Fire Knight: that player's next roll this turn is one die more, and this player ignores one (rollDiceN reads it)
@@ -10830,7 +10837,9 @@ function copyPermanent(g, e, ctx) {
     const die = a && (a.effects || []).find(x => x && x.modes && (x.modes.options || []).some(o => [].concat(o).includes(e)));
     const opts = die ? die.modes.options.map(o => [].concat(o)) : [];
     const other = opts.find(o => !o.includes(e));
-    const low = other && /^(\d+)—(\d+)/.exec(other[0].text || ''), high = /^(\d+)—(\d+)/.exec(e.text || '');
+    // (T326: the rows' ranges are the roll's, die.rdTable, once read/roll_die.js took them off the rows' words)
+    const ti = die && die.rdTable ? opts.findIndex(o => o.includes(e)) : -1, tr = ti >= 0 ? die.rdTable[ti] : null;
+    const low = other && (/^(\d+)—(\d+)/.exec(other[0].text || '') || (tr ? [] : null)), high = /^(\d+)—(\d+)/.exec(e.text || '') || (tr ? [null, String(tr[0]), String(tr[1])] : null);
     if (!other || !low || !high) return skip(g, ctx, 'roll again: the other result is not on record');
     let did = run(g, other, ctx) || false;
     for (let k = 0; k < 20; k++) {
