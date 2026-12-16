@@ -8946,6 +8946,7 @@ function shapeBy(g, e, ctx, rd) {
   // T234: "becomes a copy of …, except it's 1/4" (Cephalid Facetaker): the size is the copy's exception (707.9b), applied by the
   // copy effect beside it when its reading holds it (exceptDef); a copy that left it unread still records its own gap
   if (rd.by === 'copy') { const a = (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a), cl = a && (a.effects || []).find(x => x && (x.op === 'clone' || x.op === 'copy_permanent')); const r = cl && require('./read/copy_permanent').of(cl, a, ctx.src && ctx.src.def); if (r && !r.unread && r.except && r.except.pt) return false; }
+  if (rd.by === 'gain_life') return false;                                   // T326 (Evra): the gain_life exchange_stat beside it sets the power
   if (rd.by === 'amass') return true;                                        // T216: the amass action before it made the Army that subtype (701.47a, runList)
   return rd.parked ? false : skip(g, ctx, e.op + ' (' + rd.by + ') not modelled: ' + String(e.text || ctx.abilityText || '').slice(0, 70));
 }
@@ -14574,7 +14575,7 @@ function estimate(g, list, ctx) {
     }
     if (/^(venture into the dungeon|you take the initiative|(then )?the ring tempts you)\.?$/i.test(String(e.text || '').trim())) { v += 2.5; continue; }
     if (e.op === 'incubate_flip') { const o = ctx && ctx.src; v += o && !g.isCreature(o) && o.counters && o.counters['+1/+1'] > 0 ? 3 : -5; continue; }
-    if (e.op === 'gain_life' && e.rd && e.rd.form === 'exchange_stat' && e.rd.who === 'you') { const o = ctx && ctx.src; v += o && o.zone === 'battlefield' && g.isCreature(o) && g.chars(o).toughness > g.you.life ? 3 : -5; continue; }
+    if (e.op === 'gain_life' && e.rd && e.rd.form === 'exchange_stat' && e.rd.who === 'you') { const o = ctx && ctx.src; v += o && o.zone === 'battlefield' && g.isCreature(o) && (e.rd.stat === 'power' ? g.chars(o).power : g.chars(o).toughness) > g.you.life ? 3 : -5; continue; }   // (T326: Evra's power)
     switch (e.op) {
       case 'create_token': if (s !== 'opps' && s !== 'opp1' && !(ctx && ctx.phantomList)) v += 3; break;
       case 'copy_permanent': v += 3; break;

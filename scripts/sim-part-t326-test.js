@@ -5888,5 +5888,22 @@ row('only a face-down exiled card: never the target', () => {
   check('the card stays in exile', sa.zone === 'exile', [!!r, sa.zone]);
 });
 
+console.log("Evra, Halcyon Witness: {4}: exchange your life total with Evra's power");
+row("life 3, Evra 4/4: life becomes 4, Evra's power 3 (toughness stays 4)", () => {
+  const H = mk({ me: ['Evra, Halcyon Witness'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ev = H.put('me:Evra, Halcyon Witness', 'battlefield'); g.you.life = 3; g.dirty();
+  const p0 = g.chars(ev).power, t0 = g.chars(ev).toughness;
+  H.activate('me:Evra, Halcyon Witness', 0, { pool: ['C', 'C', 'C', 'C'] });
+  check('life = old power', g.you.life === p0, [g.you.life, p0]);
+  check("power = old life 3; toughness unchanged", g.chars(ev).power === 3 && g.chars(ev).toughness === t0, [g.chars(ev).power, g.chars(ev).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('life 40: power 40, life 4', () => {
+  const H = mk({ me: ['Evra, Halcyon Witness'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ev = H.put('me:Evra, Halcyon Witness', 'battlefield'); const l = g.you.life, p0 = g.chars(ev).power;
+  H.activate('me:Evra, Halcyon Witness', 0, { pool: ['C', 'C', 'C', 'C'] });
+  check('swapped', g.you.life === p0 && g.chars(ev).power === l, [g.you.life, g.chars(ev).power]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

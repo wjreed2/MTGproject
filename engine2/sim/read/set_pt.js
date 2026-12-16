@@ -36,6 +36,9 @@ function early(e, a, def) {
   if (PUMP.doubling && PUMP.doubling(e)) { put(e, { form: 'by', by: 'pump', _t: t }); return true; }
   const own = lc(e.text || ''), whole = lc(a.text || '');
   if (/\bsticker\b/.test(own) || /^(\{[^}]+\})+ — \d+\/\d+$/.test(whole.trim())) { put(e, { form: 'by', by: 'sticker', _t: t }); return true; }
+  // T326 (Evra, Halcyon Witness): "Exchange your life total with ~'s power" is the gain_life beside it (read/gain_life.js
+  // exchange_stat sets the power too)
+  if (/^exchange (?:your|target opponent'?s) life total with [^.]+'s (?:power|toughness)\.?$/.test(own) && (a.effects || []).some(x => x && x !== e && x.op === 'gain_life')) { put(e, { form: 'by', by: 'gain_life', _t: t }); return true; }
   // T195 (Duplicant, 607.2a imprint): "As long as a card exiled with this creature is a creature card, this creature has the power,
   // toughness, and creature types of the last creature card exiled with it. It's still a Shapeshifter." Layers 4 and 7b, while a
   // creature card exiled with it is there (Game#_chars, filter.js subsOf: def.rdImprint)
