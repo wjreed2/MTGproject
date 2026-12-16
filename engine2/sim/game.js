@@ -761,6 +761,7 @@ class Game {
         if (e.op === 'cant_lose') { if (e.rd && e.rd.unread) this.skip(d.name, "can't lose the game not read: " + String(e.rd.unread).slice(0, 80)); continue; }   // read/cant_lose.js: Table#cantLose / #cantWin; Worship's floor: prevent.js
         // T100: "This creature enters with X +1/+1 counters on it" (Hangarback Walker): Game#move puts them as it enters (the same test)
         if (e.op === 'put_counter' && (rec.a.effects || []).every(x => x.op === 'put_counter' && RPC.read(x, rec.a, d, 'static').form === 'enters_with' && !RPC.read(x, rec.a, d, 'static').unread)) continue;
+        if (e.op === 'add_mana' && (sp => sp && !sp.unread)(SA.read(e.text || rec.a.text))) continue;   // T326: a "spend mana as though …" rule filed as add_mana (Nathan Drake): Game#spendAnyFor
         if ((!STATIC_OPS.has(e.op) || (e.op === 'set_pt' && !(e.rd && e.rd.form))) && !(e.op === 'skip_step' && e.rd && e.rd.form === 'static') && !(e.op === 'surveil' && e.rd && e.rd.form === 'more')) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));   // the draw step skip is read in the draw step
         else if (e.op === 'pump' && (PUMP.of(e, rec.a.text).unread || PUMP.of(e, rec.a.text).double || PUMP.of(e, rec.a.text).switch || PUMP.of(e, rec.a.text).colour)) this.skip(d.name, 'static pump not read: ' + (e.text || rec.a.text || '').slice(0, 80));
         else if (e.op === 'pump' && PUMP.of(e, rec.a.text).amount && !PUMP.of(e, rec.a.text).xs && F.quantity(this, PUMP.of(e, rec.a.text).n || e.n, /\bits colou?rs\b/i.test((e.n && e.n.formula) || '') ? { src: obj, obj } : { src: obj }, null) == null) this.skip(d.name, 'static pump with a formula: ' + ((e.n && e.n.formula) || '').slice(0, 80));
@@ -10602,7 +10603,7 @@ function targetCostRecs(d) {
 function spendAnyRecs(d) {
   const out = [];
   for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
-    if (!e || !['grant_ability', 'restriction', 'cost_reduction'].includes(e.op)) continue;
+    if (!e || !['grant_ability', 'restriction', 'cost_reduction', 'add_mana'].includes(e.op)) continue;   // (T326 add_mana: Nathan Drake)
     const sp = SA.read(e.text || rec.a.text);
     if (sp && !sp.unread) { out.push({ rec, sp }); break; }
   }

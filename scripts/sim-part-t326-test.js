@@ -6886,5 +6886,56 @@ for (const wiz of [true, false]) row(`with ${wiz ? 'Talrand (a Wizard): copied, 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Kaervek, the Punisher: whenever you commit a crime, exile up to one target black card from your graveyard and copy it. You may cast the copy. If you do, you lose 2 life");
+for (const paid of [true, false]) row(`Bolt at the opponent, Night's Whisper in the yard, ${paid ? '{1}{B} left: the copy is cast for its cost, 2 + 2 life lost, two cards' : 'no mana left: no copy, no life lost'}`, () => {
+  const H = mk({ me: ['Kaervek, the Punisher', "Night's Whisper", 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Kaervek, the Punisher'); const nw = H.put("me:Night's Whisper", 'graveyard'); H.put('me:Lightning Bolt', 'hand'); H.settle();
+  const l0 = g.you.life, h0 = g.you.hand.length;
+  H.cast('me:Lightning Bolt', { pool: paid ? ['R', 'B', 'C'] : ['R'], aim: 'op' }); H.settle();
+  check('Night\'s Whisper exiled, not cast itself', nw.zone === 'exile', nw.zone);
+  check(paid ? 'lost 4 life' : 'no life lost', l0 - g.you.life === (paid ? 4 : 0), [l0 - g.you.life, H.log(/Kaervek|copy|Whisper/i, 8)]);
+  check(paid ? 'drew two' : 'drew none', g.you.hand.length - (h0 - 1) === (paid ? 2 : 0), g.you.hand.length);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Part in Friendship: reveal until a creature card; if its mana value is at most your lands, onto the battlefield; otherwise into your hand; the rest on the bottom");
+for (const lands of [4, 3]) row(`Elves die, Island then Hill Giant on top, ${lands} land(s): Giant ${lands >= 4 ? 'onto the battlefield' : 'into hand'}, the Island not put anywhere but the bottom`, () => {
+  const H = mk({ me: ['Part in Friendship', 'Llanowar Elves', 'Hill Giant', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Part in Friendship'); const el = H.put('me:Llanowar Elves'); for (const l of ['Forest', 'Mountain', 'Plains']) H.put('me:' + l); if (lands >= 4) H.put('me:Swamp');
+  const gb = H.find('me:Hill Giant'), is = H.find('me:Island');
+  for (const o of [gb, is]) { if (o.zone !== 'library') g.move(o, 'library'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); }
+  H.settle();
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'me:Llanowar Elves' }); H.settle();
+  check('Elves died', el.zone === 'graveyard', el.zone);
+  check(lands >= 4 ? 'Giant on the battlefield' : 'Giant in hand', gb.zone === (lands >= 4 ? 'battlefield' : 'hand'), [gb.zone, H.log(/Friendship|reveal|put/i, 8)]);
+  check('Island at the bottom of the library', is.zone === 'library' && g.you.library[g.you.library.length - 1] === is, [is.zone, g.you.library.indexOf(is), g.you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Urza Assembles the Titans I: scry 4, then you may reveal the top card; if a planeswalker card is revealed this way, put it into your hand");
+for (const pw of [true, false]) row(`read ahead chapter I, ${pw ? 'Ajani Goldmane' : 'Island'} on top after the scry: ${pw ? 'into hand' : 'stays'}`, () => {
+  const H = mk({ me: ['Urza Assembles the Titans', 'Ajani Goldmane', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.chooseReadAhead = () => 1;
+  const top = H.find(pw ? 'me:Ajani Goldmane' : 'me:Island');
+  g.pilot.scryKeep = undefined; const sc0 = g.pilot.chooseScry; g.pilot.chooseScry = (gg, cs) => ({ top: cs.slice(), bottom: [] });
+  if (top.zone !== 'library') g.move(top, 'library'); g.you.library.splice(g.you.library.indexOf(top), 1); g.you.library.unshift(top); H.settle();
+  H.cast('me:Urza Assembles the Titans', { pool: ['W', 'W', 'C', 'C', 'C'] }); H.settle();
+  check(pw ? 'Ajani in hand' : 'Island still in the library', top.zone === (pw ? 'hand' : 'library'), [top.zone, H.log(/Urza|scry|reveal|hand/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Nathan Drake, Treasure Hunter: whenever it attacks, exile the top card of each player's library; you may cast a spell from among those cards (mana as though any colour for spells you don't own)");
+for (const lands of [true, false]) row(`attacks; tops: my Island, op's Hill Giant, op2's Gray Ogre; ${lands ? 'four non-red lands: Hill Giant cast with any-colour mana, the Ogre stays in op2\'s exile' : 'no lands: nothing cast, both stay exiled'}`, () => {
+  const H = mk({ me: ['Nathan Drake, Treasure Hunter'], op: ['Hill Giant'], op2: ['Gray Ogre'], }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Nathan Drake, Treasure Hunter'); if (lands) for (const l of ['Forest', 'Plains', 'Swamp', 'Island']) H.put('me:' + l);
+  const top = (seat, nm) => { const gg = H.G(seat), o = H.find(seat + ':' + nm); if (o.zone !== 'library') gg.move(o, 'library'); gg.you.library.splice(gg.you.library.indexOf(o), 1); gg.you.library.unshift(o); return o; };
+  const isl = lands ? null : top('me', 'Island'), hg = top('op', 'Hill Giant'), og = top('op2', 'Gray Ogre'); if (lands) top('me', 'Mountain'); H.settle();
+  H.turn('me', { attack: [['me:Nathan Drake, Treasure Hunter', 'op']] });
+  const mine = g.bf.find(o => o.def.name === 'Hill Giant');
+  check(lands ? 'Hill Giant on my battlefield' : 'Hill Giant still in op\'s exile', lands ? !!mine : hg.zone === 'exile', [hg.zone, !!mine, H.log(/Nathan|exile|cast|Giant/i, 10)]);
+  check('Gray Ogre still in op2\'s exile', og.zone === 'exile' && H.G('op2').you.exile.includes(og), og.zone);
+  check(lands ? 'one spell cast (the Ogre not)' : 'nothing cast', !g.bf.some(o => o.def.name === 'Gray Ogre') && (lands || !mine), g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

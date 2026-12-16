@@ -6959,6 +6959,7 @@ const OPS = {
       const card = ex.length > 1 ? (g.pilot.chooseCards(g, ex, 1, 'copy') || [])[0] || ex[0] : ex[0];
       if (!card) { g.note('    no exiled card: nothing to copy'); return false; }
       done.add(card);
+      if (rd.paid) return castPaidNow(g, card, { copyAfter: true }, ctx);   // T326 (Kaervek): "you may cast the copy", paying its costs
       return g.castCopyOf(card, ctx.src.def.name);
     }
     if (rd.form === 'unread') { if (!ctx.announcing) g.skip(cardName(ctx), 'copy: ' + String(rd.unread).slice(0, 90)); return false; }
@@ -11685,6 +11686,11 @@ function altPayCast(g, rd, o) {
 }
 /** T326: a card another player's graveyard lent to be cast (Game#borrow) and not cast (declined, or not castable): the stand-in
  *  leaves this player's exile and the card goes back to its owner's graveyard (it had been moved to their exile quietly). */
+/** T326: a stand-in borrowed for a cast that did not happen: gone, the card stays in its owner's exile. */
+function dropBorrow(g, p) {
+  if (!p || !p.stolen || p.zone !== 'exile') return;
+  const i = g.you.exile.indexOf(p); if (i >= 0) g.you.exile.splice(i, 1); p.zone = 'gone'; g.dirty();
+}
 function unborrow(g, p) {
   if (!p || !p.stolen || p.zone !== 'exile') return;
   const c = p.stolen.card, h = p.stolen.from;
@@ -11799,8 +11805,19 @@ function castNow(g, e, ctx, rd, ff) {
       let cands = (ctx.last || []).filter(o => o && (o.zone === 'exile' || o.zone === 'library'));
       if (!cands.length) return false;
       // another player's card ("that player exiles cards from the top of their library …": Bismuth Mindrender): cast through a stand-in
+      // T326 (Nathan Drake): paying for it, the first of them (most mana value first) that can be cast now; another player's card is
+      // borrowed only for the cast it gets (before: every card was borrowed, and only the first nonland card was tried)
+      if (!rd.free) {
+        for (const c of cands.filter(x => !x.def.isLand).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))) {
+          const other = c.home && c.home !== g;
+          const o = other ? g.borrow(c.home, c, 'quiet') : c;
+          if (!o) continue;
+          if (g.castable(o, 'hand')) return !!castPaidNow(g, o, rd, ctx) || (other && dropBorrow(g, o), false);
+          if (other) dropBorrow(g, o);
+        }
+        return false;
+      }
       cands = cands.map(o => (o.home && o.home !== g && (o.zone === 'exile' || o.zone === 'library') ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);   // (T326: a card found in another player's library, Knowledge Exploitation)
-      if (!rd.free) { const o = cands.find(x => !x.def.isLand); return !!(o && castPaidNow(g, o, rd, ctx)); }
       if (rd.altPay) return altPayCast(g, rd, cands.find(x => !x.def.isLand));
       // "An opponent chooses a nonland card exiled this way. You may cast … the other cards": they take the best one away.
       if (rd.one) cands = cands.slice(0, 1);   // T53: "that card": the one card (after an exile-until, the card it stopped on: ctx.last[0])
@@ -12185,6 +12202,15 @@ function putOf(g, e, ctx, rd, f) {
     if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
     ctx.last = picks.filter(o => o.zone === 'battlefield');
     return picks.length > 0;
+  }
+  if (rd.pool === 'revealed_it_hand') {
+    // T326 (read/play_from_zone.js: Urza Assembles the Titans, Part in Friendship): the card a reveal-until found (ctx.revealHit),
+    // else the one card the reveal showed, if it is still in the library
+    const rv = ctx.revealed || ctx.last || [];
+    const o = ctx.revealHit !== undefined && ctx.revealHits ? ctx.revealHit : rv.length === 1 ? rv[0] : null;
+    if (!o || o.zone !== 'library' || !g.you.library.includes(o)) return false;
+    g.move(o, 'hand'); g.note(`    put into hand: ${o.def.name}`);
+    return true;
   }
   if (rd.pool === 'revealed_hand') {
     // T20 (Scholar of New Horizons): the card just searched for / revealed, still in this player's library, into the hand
