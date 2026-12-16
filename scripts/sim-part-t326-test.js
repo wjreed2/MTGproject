@@ -8988,5 +8988,28 @@ row('no creature: the land still comes, the reflexive trigger has no target and 
   check("op's Ogre untouched", !((go.counters || {})['+1/+1']), [go.counters]);
 });
 
+console.log("Cyber Conversion: turn target creature face down; it's a 2/2 Cyberman artifact creature");
+row("op's Hill Giant: face down, a nameless 2/2 Cyberman artifact creature with no abilities; it can't be turned face up", () => {
+  const H = mk({ me: ['Cyber Conversion'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const h = H.G('op');
+  H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Cyber Conversion', { pool: 'UU' });
+  H.settle();
+  const o = h.bf.find(x => x.faceDown);
+  check('face down', !!o && o.faceDown.def.name === 'Hill Giant', [h.bf.map(x => x.def.name), H.log(/Conversion|face/i, 5)]);
+  check('2/2 Cyberman artifact creature', !!o && o.def.types.has('artifact') && o.def.types.has('creature') && (o.def.subLc || []).includes('cyberman') && h.chars(o).power === 2 && h.chars(o).toughness === 2 && !o.def.colors.length, [o && [o.def.types, o.def.subLc, h.chars(o)]]);
+  check('no face-up option (no morph)', !!o && h.faceUpCost(o) === null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's Willbender (morph): face down as a Cyberman, its controller can turn it face up for its morph cost", () => {
+  const H = mk({ me: ['Cyber Conversion'], op: ['Willbender'], op2: [] }, { ai: true, cards });
+  const h = H.G('op');
+  H.put('op:Willbender'); H.settle();
+  H.cast('me:Cyber Conversion', { pool: 'UU' });
+  H.settle();
+  const o = h.bf.find(x => x.faceDown);
+  check('face down, morph cost to turn it up', !!o && !!h.faceUpCost(o), [h.bf.map(x => x.def.name)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -38,6 +38,12 @@ const RULES = [
   [/^(you may )?turn (?:(up to one) )?(?:target|a) face-down (attacking )?(creature|permanent)(?: you control)? face up$/,   // T41: 'a face-down creature you control' (Ugin's Mastery): the same pick among yours, not a target
   (m, c) => ({ form: 'face_up', may: !!m[1], scope: { k: 'target', attacking: !!m[3], yours: /you control/.test(c), upTo: !!m[2] } })],
   [/^(you may )?turn (this creature|it|this permanent) face down$/, m => ({ form: 'face_down', may: !!m[1], scope: { k: m[2] === 'it' ? 'it' : 'self' } })],
+  // T326: "Turn target creature face down. It's a 2/2 Cyberman artifact creature." (Cyber Conversion): a target turned face down
+  // (701.40) with the characteristics the effect gives it (708.2a: those, not the plain 2/2's); it is turned face up only by
+  // its own morph / disguise cost (Game#faceUpCost)
+  [/^(you may )?turn target (creature|permanent)( an opponent controls| you don't control)? face down\. it's an? (\d+)\/(\d+) ((?:[a-z]+ )*?)(artifact )?creature\.?$/,
+    (m, c, e) => (e.target && e.target.object ? { form: 'face_down', may: !!m[1], scope: { k: 'target', filter: e.target.object, n: 1, opp: !!m[3] },
+      as: { pt: m[4] + '/' + m[5], subs: m[6].trim() ? m[6].trim().split(' ') : [], artifact: !!m[7] } } : null)],
   // day and night
   [/^(?:it )?becomes? (day|night)$/, m => ({ form: 'daynight', day: m[1] === 'day' })],
 ];

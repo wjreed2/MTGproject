@@ -9855,12 +9855,13 @@ class Game {
    * Put a card face down: it is a nameless, colourless 2/2 creature with no abilities (with ward {2} for
    * disguise and cloak) until it is turned face up. `how` is 'morph', 'megamorph', 'disguise', 'manifest' or 'cloak'.
    */
-  putFaceDown(obj, how) {
+  putFaceDown(obj, how, as) {
     if (obj.faceDown) return;
     LAY.lift(this, obj);
     obj.faceDown = { def: obj.def, how };
     // Yedora, Grave Gardener: face down, "It's a Forest land" (a nameless land that taps for {G}, not a 2/2).
-    obj.def = how === 'forest' ? faceDownForestDef() : faceDownDef(how === 'disguise' || how === 'cloak');
+    // T326 as: "It's a 2/2 Cyberman artifact creature." (read/transform_flip.js rd.as): the characteristics the effect gives it
+    obj.def = as ? faceDownAsDef(as) : how === 'forest' ? faceDownForestDef() : faceDownDef(how === 'disguise' || how === 'cloak');
     this.dirty();
   }
   /** Morph / megamorph / disguise on a card: { kind, cost } (the cost to turn it face up), or null. */
@@ -11049,6 +11050,16 @@ function faceDownDef(ward) {
     FD_DEFS = [mk(false), mk(true)];
   }
   return FD_DEFS[ward ? 1 : 0];
+}
+const FD_AS = new Map();
+function faceDownAsDef(as) {
+  const k = JSON.stringify(as);
+  if (!FD_AS.has(k)) {
+    const sub = (as.subs || []).map(w => w[0].toUpperCase() + w.slice(1));
+    const base = tokenDef({ name: 'face-down creature', types: (as.artifact ? 'Artifact Creature' : 'Creature') + (sub.length ? ' — ' + sub.join(' ') : ''), pt: as.pt });
+    FD_AS.set(k, Object.assign({}, base, sub.length ? {} : { subtypes: [], subLc: [] }, { name: 'face-down creature', isToken: false, layout: 'normal', colors: [], text: '', faceDown: true, keywords: new Map(), ward: undefined }));
+  }
+  return FD_AS.get(k);
 }
 let FD_FOREST = null;
 function faceDownForestDef() {
