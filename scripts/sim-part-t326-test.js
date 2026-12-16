@@ -7909,5 +7909,15 @@ row('attacks: casts its own exiled Ally (paid); a non-Ally and an Ally op owns s
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Biophagus: "Genomic Enhancement —" labels the mana ability whose "if this mana is spent to cast a creature spell" rider read/add_mana.js reads (play rows: scripts/sim-part-t241-test.js)');
+row('the label is read; a label whose condition no reader took stays unread', () => {
+  const H = mk({ me: ['Biophagus', 'Springheart Nantuko'], op: [], op2: [] }, { ai: true, cards });
+  const AW = require('../engine2/sim/read/ability_word');
+  const bp = H.put('me:Biophagus', 'battlefield'), sn = H.put('me:Springheart Nantuko', 'battlefield');
+  const l1 = AW.labelOf(bp.def, 'genomic enhancement'), l2 = AW.labelOf(sn.def, 'landfall');
+  check('Genomic Enhancement read', !!l1 && !l1.unread, l1);
+  check("Springheart Nantuko's Landfall line not read", !l2 || !!l2.unread, l2);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
