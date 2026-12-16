@@ -123,6 +123,8 @@ let TT_SUBS = null;
 const subWordOk = w => { TT_SUBS = TT_SUBS || new Set(require('../subtypes.json').map(x => String(x).toLowerCase())); return TT_SUBS.has(w); };
 function turnTally(s) {
   let m;
+  // T326 (Outlaw Stitcher): "for each spell you've cast this turn other than the first": the turn's casts less one, none below 0
+  if (/^for each spell you'?ve cast this turn other than the first$/.test(s)) return { what: 'count', count: 'turn', tally: 'spells', kind: null, whose: 'you', lessFirst: true };
   // T213: "for each creature that convoked it" (Ancient Imperiosaur): the creatures Game#cast tapped for its convoke (702.51c,
   // obj.convokedWith on the spell, kept as it enters)
   if (/^for each creature that convoked (?:it|this spell)$/.test(s)) return { what: 'count', count: 'convoked' };

@@ -1310,6 +1310,10 @@ const isRead = cond => { const rd = read(cond); if (!rd) return false; if (rd.k 
 /** A d20 table: the ability's words roll a d20. */
 const D20 = new Map();
 const mentionsD20 = text => { if (!D20.has(text)) D20.set(text, /\bd20\b/i.test(text)); return D20.get(text); };
+/** T326 (Diviner's Portent): "Roll a d20 and add the number of cards in your hand." — the change to a d20 table's roll that the
+ *  condition evaluator makes when no roll effect of the ability rolled it (filter.js): { sign, what } or null. */
+const D20MOD = { 'the number of cards in your hand': 'hand', 'the greatest power among creatures you control': 'max_power' };
+const d20Mod = text => { const m = /\broll a d20 and (add|subtract) ([^.]+)\./i.exec(String(text || '')); const what = m && D20MOD[m[2].toLowerCase().trim()]; return what ? { sign: m[1].toLowerCase() === 'add' ? 1 : -1, what } : null; };
 /** Kari Zev's Expertise: "cast a spell with mana value N or less from your hand without paying its mana cost". */
 const FREECAP = new Map();
 const freeCastCap = text => { if (!FREECAP.has(text)) FREECAP.set(text, /cast a spell with mana value \d+ or less from your hand without paying its mana cost/i.test(text)); return FREECAP.get(text); };
@@ -1703,4 +1707,4 @@ function unlessPick(text) {
   if ((m = /^unless you exile the top (creature )?card of your graveyard$/.exec(t))) return { act: 'exile_gy', n: 1, top: true, type: m[1] ? 'creature' : null };
   return null;
 }
-module.exports = { joinWhenYouDo, joinWhenYouDoAt, reflexCost, unlessPick, UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, reflexPay, reflexPayEff, reflexAct, reflexSplit, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };
+module.exports = { d20Mod, joinWhenYouDo, joinWhenYouDoAt, reflexCost, unlessPick, UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, reflexPay, reflexPayEff, reflexAct, reflexSplit, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };

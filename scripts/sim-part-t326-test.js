@@ -8038,5 +8038,82 @@ for (const yes of [true, false]) row(`my own creature, the person ${yes ? 'exile
   check('the rest are no longer playable after that turn', g.you.exile.length === 2 && g.you.exile.every(o => !g.exilePlayable(o)), g.you.exile.map(o => o.def.name));
 });
 
+console.log("Ruxa, Patient Professor: \"For each creature you control with no abilities, you may have that creature assign its combat damage as though it weren't blocked.\"");
+row('a blocked vanilla creature deals its damage to the player; one with an ability does not', () => {
+  const H = mk({ me: ['Ruxa, Patient Professor', 'Grizzly Bears', 'Raging Goblin'], op: ['Wall of Wood', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Ruxa, Patient Professor'); H.put('me:Grizzly Bears'); H.put('me:Raging Goblin'); H.put('op:Wall of Wood'); H.put('op:Hill Giant'); H.settle();
+  const l0 = H.G('op').you.life;
+  H.turn('me', { attack: [['me:Grizzly Bears', 'op'], ['me:Raging Goblin', 'op']] }, { op: { blocks: { 'op:Wall of Wood': 'me:Grizzly Bears', 'op:Hill Giant': 'me:Raging Goblin' } } });
+  check('3 to the player: the Bears (2, +1/+1 from Ruxa), not the Goblin', l0 - H.G('op').you.life === 3, [l0 - H.G('op').you.life, H.log(/assigns|block/, 6)]);
+  check('only the Bears assigns as though unblocked', H.log(/assigns its combat damage as though/, 6).length === 1 && /Grizzly Bears/.test(H.log(/assigns its combat damage as though/, 6)[0]), H.log(/assigns/, 6));
+  check('Raging Goblin (haste) died to Hill Giant', !H.bf('me').includes('Raging Goblin'), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Diviner\'s Portent: "Roll a d20 and add the number of cards in your hand. 1—14 | Draw X cards. 15+ | Scry X, then draw X cards." (lock hole: 15+ was read as Station\'s charge counters and did nothing; the hand was not added)');
+for (const [r, roll, res, scry] of [[0, 1, 3, false], [0.6, 13, 15, true], [0.99, 20, 22, true]]) row(`X=2, two other cards in hand, rolls ${roll}: result ${res}, ${scry ? 'scry 2 then draw 2' : 'draw 2'}`, () => {
+  const H = mk({ me: ["Diviner's Portent", 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put("me:Diviner's Portent", 'hand'); H.put('me:Hill Giant', 'hand'); H.put('me:Grizzly Bears', 'hand'); H.settle(); g.rng = () => r;
+  const h0 = g.you.hand.length;
+  H.cast("me:Diviner's Portent", { pool: 'UUU11', x: 2 }); H.settle();
+  check(`rolled ${roll}, result ${res}`, H.log(new RegExp(`rolled ${roll}$`), 4).length === 1 && H.log(new RegExp(`result ${res} \\(\\+2\\)`), 4).length === 1, H.log(/rolled|result/, 4));
+  check(scry ? 'scried 2' : 'no scry', H.log(/scry 2/, 4).length === (scry ? 1 : 0), H.log(/scry|draws/, 4));
+  check('drew 2 (hand 3 - Portent + 2 = 4)', g.you.hand.length === h0 + 1, [h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Gale\'s Redirection: "Exile target spell, then roll a d20 and add that spell\'s mana value. 1—14 | cast it, mana of any color; 15+ | cast it free"');
+for (const [r, free] of [[0, false], [0.99, true]]) row(`op's Hill Giant (4) exiled; roll ${r ? 20 : 1} + 4: ${free ? 'free' : 'for its cost, any color'}`, () => {
+  const H = mk({ me: ["Gale's Redirection"], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), gr = H.put("me:Gale's Redirection", 'hand'); H.put('op:Hill Giant', 'hand'); H.settle(); g.rng = () => r;
+  let used = false;   // (the AI's own response aims at the spell on the stack, pilot.js chooseCounter)
+  H.resp.me = (gg, v) => { if (used || !v.top || v.top.g === gg) return null; used = true; for (const m of 'UU111') gg.you.pool.push(m); const info = gg.castable(gr, 'hand'); return info ? { obj: gr, info, aim: v.top } : null; };
+  H.cast('op:Hill Giant', { pool: 'R111' }); H.settle();
+  check('Hill Giant exiled from the stack', !H.bf('op').includes('Hill Giant') && H.log(/exile op's Hill Giant from the stack/, 6).length === 1, H.log(/./, 8));
+  check(`result ${r ? 24 : 5}`, H.log(new RegExp(`result ${r ? 24 : 5} \\(\\+4\\)`), 6).length === 1, H.log(/result/, 4));
+  const p = g.you.exile.find(o => o.def.name === 'Hill Giant' && g.exilePlayable(o));
+  check('I may cast it from exile', !!p, g.you.exile.map(o => o.def.name));
+  check(free ? 'without paying its mana cost' : 'for its cost, mana of any color', !!p && !!p.playFree === free && (free || p.anyMana), p && [p.playFree, p.anyMana]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Beluna Grandsquall: "Permanent spells you cast that have an Adventure cost {1} less to cast."');
+row('Bonecrusher Giant {2}{R} for two mana; its Stomp (an instant) and Hill Giant are not cheaper', () => {
+  const H = mk({ me: ['Beluna Grandsquall // Seek Thrills', 'Bonecrusher Giant // Stomp', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Beluna Grandsquall // Seek Thrills'); const bg = H.put('me:Bonecrusher Giant // Stomp', 'hand'), hg = H.put('me:Hill Giant', 'hand'); H.settle(); H.t.active = g;
+  const pay = (o, mode, pool) => { g.you.pool.length = 0; for (const m of pool) g.you.pool.push(m); const ok = !!g.castable(o, mode); g.you.pool.length = 0; return ok; };
+  check('Bonecrusher Giant castable for {R}{C}', pay(bg, 'hand', 'RC'), g.spellCost(bg, 'hand'));
+  check('Stomp not castable for {R} alone', !pay(bg, 'back', 'R') && pay(bg, 'back', 'RC'));
+  check('Hill Giant still needs four', !pay(hg, 'hand', 'RCC') && pay(hg, 'hand', 'RCCC'));
+  H.cast('me:Bonecrusher Giant // Stomp', { pool: 'RC' }); H.settle();
+  check('Bonecrusher Giant cast for two', H.bf('me').some(n => /^Bonecrusher Giant/.test(n)), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Lullmage's Domination: \"This spell costs {3} less to cast if it targets a creature whose controller has eight or more cards in their graveyard. Gain control of target creature with mana value X.\"");
+for (const n of [8, 7]) row(`op has ${n} cards in their graveyard: four mana ${n === 8 ? 'takes' : 'does not take'} their Hill Giant (mana value 4)`, () => {
+  const H = mk({ me: ["Lullmage's Domination"], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), ld = H.put("me:Lullmage's Domination", 'hand'); H.put('op:Hill Giant'); H.settle(); H.t.active = g;
+  for (let i = 0; i < n; i++) op.move(op.you.library[0], 'graveyard');
+  for (const m of 'UUUCCCC') g.you.pool.push(m);
+  const info = g.castable(ld, 'hand'); g.you.pool.length = 0;
+  check(`seven mana: X up to ${n === 8 ? 7 : 4}`, info && info.x === (n === 8 ? 7 : 4), info && info.x);
+  H.cast("me:Lullmage's Domination", { pool: 'UUUC', aim: 'op:Hill Giant' }); H.settle();
+  check(n === 8 ? 'Hill Giant is mine' : 'Hill Giant stays op\'s', H.bf('me').includes('Hill Giant') === (n === 8) && H.bf('op').includes('Hill Giant') === (n !== 8), [H.bf('me'), H.bf('op'), H.log(/Lullmage|control/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Outlaw Stitcher: "When this creature enters, create a 2/2 blue and black Zombie Rogue creature token, then put two +1/+1 counters on that token for each spell you\'ve cast this turn other than the first."');
+for (const [pre, pt] of [[0, '2/2'], [1, '4/4'], [2, '6/6']]) row(`cast as spell number ${pre + 1} this turn: the token is ${pt}`, () => {
+  const H = mk({ me: ['Outlaw Stitcher', 'Opt', 'Searing Spear'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.settle(); H.t.active = g;
+  if (pre >= 1) { H.put('me:Opt', 'hand'); H.cast('me:Opt', { pool: 'U' }); H.settle(); }
+  if (pre >= 2) { H.put('me:Searing Spear', 'hand'); H.cast('me:Searing Spear', { pool: 'R1', aim: 'player:op' }); H.settle(); }
+  H.put('me:Outlaw Stitcher', 'hand'); H.cast('me:Outlaw Stitcher', { pool: 'UU111' }); H.settle();
+  const tok = g.bf.find(o => o.isToken && o.def.name === 'Zombie Rogue');
+  check(`${g.you.spellsThisTurn} spells cast`, g.you.spellsThisTurn === pre + 1, g.you.spellsThisTurn);
+  check(`Zombie Rogue ${pt}`, !!tok && `${g.chars(tok).power}/${g.chars(tok).toughness}` === pt, [tok && g.chars(tok).power, H.log(/Stitcher|counter|Zombie/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

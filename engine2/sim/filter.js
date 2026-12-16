@@ -315,7 +315,7 @@ function interpretText(text) {
   eat(/\bthat entered (the battlefield )?this turn\b/g, (g, o) => o.enteredTurn === g.turn);
   eat(/\b(a card )?played from exile\b/g, (g, o) => o.castFrom === 'exile' || o.zone === 'exile');           // Prosper (lands: the play_from_exile event)
   eat(/\bfrom anywhere other than (their|your) hand\b/g, (g, o) => !!castZone(o) && castZone(o) !== 'hand');   // Ghostly Pilferer
-  eat(/\b(has|with) an adventure\b/g, (g, o) => o.def.layout === 'adventure');
+  eat(/\b(?:that )?(has|have|with) an adventure\b/g, (g, o) => o.def.layout === 'adventure');   // (T326: "Permanent spells you cast that have an Adventure", Beluna Grandsquall)
   eat(/\bthat share a land type\b/g, null);
   // "creatures attacking your opponents and/or planeswalkers they control" (Roar of Resistance): any player's attacker whose
   // defending player (or the controller of the planeswalker it attacks) is an opponent of this player, this turn — not one
@@ -1497,6 +1497,7 @@ function turnTally(g, r, ctx) {
   let v = hs.reduce((a, h) => a + per(h), 0);
   // "other spells": not the spell itself, when it was cast this turn (the source is that spell)
   if (r.tally === 'spells' && r.other && ctx && ctx.src && ctx.spell) v -= 1;
+  if (r.tally === 'spells' && r.lessFirst) v -= 1;   // T326 (Outlaw Stitcher): "… other than the first"
   return Math.max(0, v);
 }
 function carried(ctx) {
@@ -2895,15 +2896,23 @@ function condition(g, cond, ctx) {
       }
     }
     // A d20 result table: "1—14 | …", "15—20 | …". One roll for the whole ability.
-    const dm = W(45) || W(46);
-    if (dm && ctx && (!!W(47) || (ctx.d20 != null && !dm[2]) || RB.mentionsD20(ctx.abilityText || (ctx.src && ctx.src.def.text) || ''))) { if (!dm[2]) dm[2] = dm[1]; if (ctx.d20 == null) {
+    // (T326, Diviner's Portent: "15+ | …" on a d20 table is the roll's row, not Station's charge counters (W(175) below))
+    const d20Text = ctx ? (ctx.abilityText || (ctx.src && ctx.src.def.text) || '') : '';
+    const dPlus = W(175) && ctx && RB.mentionsD20(d20Text) ? [W(175)[0], W(175)[1], Infinity] : null;
+    const dm = W(45) || W(46) || dPlus;
+    if (dm && ctx && (!!W(47) || dPlus || (ctx.d20 != null && !dm[2]) || RB.mentionsD20(d20Text))) { if (!dm[2]) dm[2] = dm[1]; if (ctx.d20 == null) {
       // T202: "roll a d20 for each player being attacked and ignore all but the highest roll" (Iron Mastiff, 706.2): one roll per
       // player being attacked this combat (as filter 'atk_opps' counts them), the highest kept; each roll is a die roll (706.2b)
       const per = /\broll a d20 for each player being attacked and ignore all but the highest roll\b/i.test(ctx.abilityText || (ctx.src && ctx.src.def.text) || '');
       const k = per ? Math.max(1, new Set(((g.combat && g.combat.attackers) || []).filter(o => o.zone === 'battlefield' && o.defending && o.defending.game).map(o => o.defending.game)).size) : 1;
       const rolls = []; for (let i = 0; i < k; i++) rolls.push(1 + Math.floor(g.rng() * 20));
       ctx.d20 = Math.max(...rolls); g.note('    rolled ' + (k > 1 ? rolls.join(', ') + ': kept ' + ctx.d20 : ctx.d20));
-      if (g.emit) for (const r of rolls) g.emit('die_roll', { amount: r, sides: 20, controller: 'you', batch: { rolls: [r], sum: r, sides: 20 } }); } return ctx.d20 >= +dm[1] && ctx.d20 <= +dm[2]; }
+      if (g.emit) for (const r of rolls) g.emit('die_roll', { amount: r, sides: 20, controller: 'you', batch: { rolls: [r], sum: r, sides: 20 } });
+      // T326 (Diviner's Portent): "Roll a d20 and add the number of cards in your hand." with no roll effect of its own: the
+      // result is the roll changed (706.2), the amount counted as it resolves (read/branch.js d20Mod leaves any other unread)
+      const mo = RB.d20Mod(d20Text);
+      if (mo) { const n = mo.what === 'hand' ? g.you.hand.length : mo.what === 'max_power' ? Math.max(0, ...g.bf.filter(o => g.isCreature(o)).map(o => g.chars(o).power)) : 0;
+        ctx.d20 += mo.sign * n; g.note(`    result ${ctx.d20} (${mo.sign > 0 ? '+' : '-'}${n})`); } } return ctx.d20 >= +dm[1] && ctx.d20 <= +dm[2]; }
     // "If it's a Mount", "if that enchantment is an Aura", "if the token is an Aura", "if equipped creature is a Vampire".
     let sm = W(48);
     // (after a blink — Essence Flux's "If it's a Spirit" — it is the permanent that came back, as it is now)
