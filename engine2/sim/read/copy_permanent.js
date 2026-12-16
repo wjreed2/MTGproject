@@ -137,6 +137,15 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    Game#_entered applies it to everything entering in that one event (Table#settleSeq batch) ──
   { const ne = /^choose target ((?:non[a-z]+ )?creature)\. the next time one or more ((?:creatures|planeswalkers|artifacts|enchantments)(?:(?:,| or|, or) (?:creatures|planeswalkers|artifacts|enchantments))*) enter this turn, they enter as copies of the chosen creature$/.exec(t);
     if (ne && e.target && e.target.n_targets === 1) { rd.form = 'next_enter'; rd.types = ne[2].split(/, or |, | or /).map(x => x.replace(/s$/, '')); rd.condRead = true; return rd; } }
+  // ── T326: "that creature becomes a copy of this creature" (Permeating Mass: the creature the trigger's damage was dealt to) /
+  //    "it becomes a copy of this creature" (The Flood of Mars: what the effect before it chose); 707.2, no duration: for good ──
+  { const ib = /^(that creature|it) becomes a copy of (?:this creature|~)$/.exec(t.split(lc(def && def.name || '\u0000')).join('~'));
+    if (ib) {
+      const tr = a && a.kind === 'triggered' && a.trigger, dmg = tr && /^(?:deal_combat_damage|deals_damage)$/.test(tr.event) && /\bdeals (?:combat )?damage to a creature\b/.test(aw);
+      if (ib[1] === 'that creature' && dmg) { rd.form = 'into_this'; rd.who = 'dealt'; return rd; }
+      if (prev && prev.target && prev.target.n_targets) { rd.form = 'into_this'; rd.who = 'prev'; return rd; }
+      return unread('becomes a copy of this creature: no creature named before: ' + t);
+    } }
   // ── populate (701.36a) ──
   { const p = /^(?:then )?populate(?: (once|twice|two times|three times|\d+ times|n times|x times))?\b/.exec(t) || (!t && /^(?:then )?populate(?: (once|twice|two times|three times|\d+ times|x times))?\.?$/.exec(aw)) || (String(e.keyword || '').toLowerCase() === 'populate' ? [] : null);
     if (p) {

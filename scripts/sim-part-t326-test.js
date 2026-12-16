@@ -7140,5 +7140,43 @@ for (const deli of [true, false]) row(`graveyard of ${deli ? 'creature, instant,
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Permeating Mass: whenever this creature deals combat damage to a creature, that creature becomes a copy of this creature");
+row("op's Gray Ogre attacks, my Permeating Mass blocks: the Ogre survives 1 damage and becomes a Permeating Mass (1/3, op's)", () => {
+  const H = mk({ me: ['Permeating Mass'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const pm = H.put('me:Permeating Mass', 'battlefield'), go = H.put('op:Gray Ogre', 'battlefield'); go.sick = false; H.settle();
+  H.turn('op', { attack: [['op:Gray Ogre', 'me']] }, { me: { blocks: { 'me:Permeating Mass': 'op:Gray Ogre' } } });
+  const o = H.G('op'), c = go.zone === 'battlefield' ? o.chars(go) : null;
+  check('the Ogre is a Permeating Mass 1/3 under op', go.zone === 'battlefield' && go.def.name === 'Permeating Mass' && c && c.power === 1 && c.toughness === 3 && !H.G('me').bf.includes(go), [go.zone, go.def.name, c && [c.power, c.toughness], H.log(/Permeating|Ogre/i, 8)]);
+  check('my Permeating Mass is still itself', pm.zone === 'battlefield' && pm.def.name === 'Permeating Mass', [pm.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('unblocked, it deals combat damage to a player: nothing becomes a copy', () => {
+  const H = mk({ me: ['Permeating Mass', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const pm = H.put('me:Permeating Mass', 'battlefield'), go = H.put('me:Gray Ogre', 'battlefield'); pm.sick = false; H.settle();
+  H.turn('me', { attack: [['me:Permeating Mass', 'op']] });
+  check('Gray Ogre is unchanged', go.def.name === 'Gray Ogre', [go.def.name, H.log(/Permeating/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("The Flood of Mars: whenever it attacks, a flood counter on another target creature or land; a creature becomes a copy of it, a land an Island");
+row("it attacks with op's Hill Giant the only other creature: whichever it targets, a creature becomes a Flood of Mars (2 counters kept) or a land an Island", () => {
+  const H = mk({ me: ['The Flood of Mars'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const fm = H.put('me:The Flood of Mars', 'battlefield'), hg = H.put('op:Hill Giant', 'battlefield'); fm.sick = false; H.settle();
+  H.turn('me', { attack: [['me:The Flood of Mars', 'op']] });
+  const all = H.G('me').table.games.flatMap(h => h.bf), hit = all.find(o => o !== fm && o.counters && o.counters.flood);
+  check('a flood counter on another permanent', !!hit, H.log(/Flood|flood/i, 8));
+  if (hit && hit === hg) check('Hill Giant became a copy of The Flood of Mars', hg.def.name === 'The Flood of Mars' && hg.zone === 'battlefield', [hg.def.name, H.log(/Flood/i, 8)]);
+  else if (hit) check('the land is an Island now', H.G('me').table.games.some(h => h.bf.includes(hit) && require('../engine2/sim/filter').hasSub(h, hit, 'island')), [hit.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the creature case directly: op's only creature Hill Giant, no lands anywhere for the target to take", () => {
+  const H = mk({ me: ['The Flood of Mars'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  for (const h of H.G('me').table.games) for (const o of h.bf.filter(o => o.def.types.has('land'))) h.move(o, 'graveyard');
+  const fm = H.put('me:The Flood of Mars', 'battlefield'), hg = H.put('op:Hill Giant', 'battlefield'); fm.sick = false; H.settle();
+  H.turn('me', { attack: [['me:The Flood of Mars', 'op']] });
+  check('Hill Giant is a Flood of Mars with a flood counter, still op\'s', hg.def.name === 'The Flood of Mars' && hg.counters && hg.counters.flood === 1 && H.G('op').bf.includes(hg), [hg.def.name, hg.counters, H.log(/Flood/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1726,7 +1726,11 @@ function ownTargets(g, e, ctx, opts) {
     // target (115.1); the person is offered all of them. The AI still picks among its own.
     const wide = opts && opts.anyController && g.isHuman && g.table && f && !f.controller && who === 'any' && isTargeted(e);
     // (every candidate, the person's own included, passes the target's own filter: Animal Sanctuary, The Ozolith)
-    const cands = (wide ? pool().concat(g.foreignBf().filter(o => (!creatureOnly || (o.home || g).isCreature(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, { src: ctx.src }))) : pool()).filter(o => (wide && g.isForeign(o)) || (F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj) && (!isTargeted(e) || legalTarget(g, o, { src: ctx.src }))));   // a target it can legally have (protection from the source: 702.16b)
+    let cands = (wide ? pool().concat(g.foreignBf().filter(o => (!creatureOnly || (o.home || g).isCreature(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, { src: ctx.src }))) : pool()).filter(o => (wide && g.isForeign(o)) || (F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj) && (!isTargeted(e) || legalTarget(g, o, { src: ctx.src }))));   // a target it can legally have (protection from the source: 702.16b)
+    // T326: a target the words require ("put a flood counter on another target creature or land", The Flood of Mars): the AI with
+    // none of its own that fits still has to choose one where one exists (603.3d, 601.2c): an opponent's, by the chooser's rule
+    if (!cands.length && !g.isHuman && opts && opts.anyController && g.table && f && !f.controller && !f.all && !f.up_to && who === 'any' && isTargeted(e) && !(e.target && e.target.up_to)
+        && !/\b(?:up to|you may)\b/i.test((e.text || '') + ' ' + (ctx.abilityText || ''))) cands = g.foreignBf().filter(o => (!creatureOnly || (o.home || g).isCreature(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, { src: ctx.src }));
     if (!cands.length) return [];
     // T262: "one or two target creatures you control each get +1/+0" with no count in the data (Terrific Team-Up): the words' most
     const tc = !(e.target && e.target.n_targets) && isTargeted(e) ? require('./read/target_count').range(e.text) : null;
@@ -10869,6 +10873,18 @@ function copyPermanent(g, e, ctx) {
     for (const o of them) becomeCopy(g, o, orig, rd, ctx);
     if (them.length) g.note(`    ${them.length} ${rd.scope.token ? 'tokens' : 'permanents'} become copies of ${orig.def.name}${untilWords(rd.until)}`);
     return them.length > 0;
+  }
+  if (rd.form === 'into_this') {
+    // T326: another creature becomes a copy of this one (707.2, for good): the creature the trigger's damage was dealt to
+    // (Permeating Mass), or what the effect before it chose (The Flood of Mars). Its copiable values as it is now, or as it last
+    // existed if it has left (608.2h).
+    if (ctx.announcing) return false;
+    const self = ctx.src, who = rd.who === 'dealt' ? (ctx.evt && (ctx.evt.to || ctx.evt.obj)) : lastPick(ctx);
+    if (!self || !who || who === self || who.zone !== 'battlefield' || who.phasedOut || !(who.home || g).isCreature(who)) return false;
+    const was = who.def.name;
+    becomeCopy(g, who, self, rd, ctx);
+    g.note(`    ${was} becomes a copy of ${self.def.name}`);
+    return true;
   }
   if (rd.form === 'become_target') {
     // T178 (Saheeli, Sublime Artificer): both targets chosen on the stack; the first becomes a copy of the second (707.2, its
