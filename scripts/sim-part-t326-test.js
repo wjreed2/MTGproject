@@ -7077,5 +7077,20 @@ row("Hill Giant (3/3) returned, fights op's Llanowar Elves: the Elves die, the G
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Return of the Mole Man: {5}{G}, sacrifice: X 1/1 Moloid tokens (X = permanent cards in your graveyard) with \"Whenever this token attacks, you may mill a card.\"");
+row('Hill Giant and Gray Ogre (and Lightning Bolt) in the graveyard: three Moloids (the sacrificed enchantment is a permanent card there too); one attacks: one card milled', () => {
+  const H = mk({ me: ['Return of the Mole Man', 'Hill Giant', 'Gray Ogre', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Return of the Mole Man'); for (const n of ['Hill Giant', 'Gray Ogre', 'Lightning Bolt']) H.put('me:' + n, 'graveyard'); H.settle();
+  const k = H.find('me:Return of the Mole Man') ? 0 : 0, rm = g.bf.find(o => o.def.name === 'Return of the Mole Man'); const ki = rm.def.activated.findIndex(r => /sacrifice this enchantment/i.test(r.a.text || ''));
+  H.activate('me:Return of the Mole Man', ki, { pool: ['G', 'C', 'C', 'C', 'C', 'C'] });
+  const ms = g.bf.filter(o => o.def.name === 'Moloid');
+  check('three Moloids', ms.length === 3, [ms.length, H.log(/Mole|Moloid/i, 5)]);
+  for (const m of ms) m.sick = false;
+  const l0 = g.you.library.length;
+  H.turn('me', { attack: [['me:Moloid', 'op']] });
+  check('one card milled for the attack (one more drawn this turn)', l0 - g.you.library.length === 2, [l0 - g.you.library.length, H.log(/Moloid|mill/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
