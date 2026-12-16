@@ -7649,5 +7649,64 @@ row('Dazzling Reflection with only op\'s Serra Angel: 4 life; my Craw Wurm attac
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Angrath, Minotaur Pirate −11: destroy all creatures target opponent controls; Angrath deals damage to that player equal to their total power');
+row("op has Serra Angel (4) and Shivan Dragon (5), op2 a Craw Wurm: op's two die, op takes 9; op2's Wurm stays", () => {
+  const H = mk({ me: ['Angrath, Minotaur Pirate'], op: ['Serra Angel', 'Shivan Dragon'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const an = H.put('me:Angrath, Minotaur Pirate'); an.counters = Object.assign({}, an.counters, { loyalty: 11 });
+  const sa = H.put('op:Serra Angel', 'battlefield'), sd = H.put('op:Shivan Dragon', 'battlefield'), cw = H.put('op2:Craw Wurm', 'battlefield'); H.settle();
+  const og = H.G('op'), l0 = og.you.life;
+  H.aim = null; H.activate('me:Angrath, Minotaur Pirate', 2, { loyalty: true }); H.settle();
+  check("op's Angel and Dragon destroyed", sa.zone === 'graveyard' && sd.zone === 'graveyard', [sa.zone, sd.zone, H.log(/Angrath|destroy/i, 8)]);
+  check("op2's Craw Wurm stays", cw.zone === 'battlefield', [cw.zone]);
+  check('op took 9', l0 - og.you.life === 9, [l0 - og.you.life, H.log(/damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Gilt-Leaf Winnower: when this creature enters, you may destroy target non-Elf creature whose power and toughness aren't equal");
+row("op has Serra Angel (4/4), Craw Wurm (6/4) and Elvish Archers (2/1, an Elf): the Wurm is destroyed", () => {
+  const H = mk({ me: ['Gilt-Leaf Winnower'], op: ['Serra Angel', 'Craw Wurm', 'Elvish Archers'], op2: [] }, { ai: true, cards });
+  const sa = H.put('op:Serra Angel', 'battlefield'), cw = H.put('op:Craw Wurm', 'battlefield'), ea = H.put('op:Elvish Archers', 'battlefield'); H.settle();
+  H.put('me:Gilt-Leaf Winnower', 'battlefield'); H.settle();
+  check('Craw Wurm destroyed; the Angel and the Elf stay', cw.zone === 'graveyard' && sa.zone === 'battlefield' && ea.zone === 'battlefield', [cw.zone, sa.zone, ea.zone, H.log(/Winnower|destroy/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only Serra Angel (4/4) and Elvish Archers: nothing destroyed', () => {
+  const H = mk({ me: ['Gilt-Leaf Winnower'], op: ['Serra Angel', 'Elvish Archers'], op2: [] }, { ai: true, cards });
+  const sa = H.put('op:Serra Angel', 'battlefield'), ea = H.put('op:Elvish Archers', 'battlefield'); H.settle();
+  H.put('me:Gilt-Leaf Winnower', 'battlefield'); H.settle();
+  check('both stay', sa.zone === 'battlefield' && ea.zone === 'battlefield', [sa.zone, ea.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Chandra Ablaze −7: cast any number of red instant and/or sorcery cards from your graveyard without paying their mana costs');
+row('Lightning Bolt and Lava Axe in my graveyard (and a Counterspell): both cast free at op, 8 damage; the Counterspell stays', () => {
+  const H = mk({ me: ['Chandra Ablaze', 'Lightning Bolt', 'Lava Axe', 'Counterspell'], op: [], op2: [] }, { ai: true, cards });
+  const ch = H.put('me:Chandra Ablaze'); ch.counters = Object.assign({}, ch.counters, { loyalty: 7 });
+  const lb = H.put('me:Lightning Bolt', 'graveyard'), la = H.put('me:Lava Axe', 'graveyard'), cs = H.put('me:Counterspell', 'graveyard'); H.settle();
+  const og = H.G('op'), o2 = H.G('op2'), l0 = og.you.life + o2.you.life;
+  H.activate('me:Chandra Ablaze', 2, { loyalty: true }); H.settle();
+  check('8 damage to opponents', l0 - og.you.life - o2.you.life === 8, [l0 - og.you.life - o2.you.life, H.log(/cast|Bolt|Lava/i, 8)]);
+  check('Bolt and Axe back in the graveyard, the Counterspell never cast', lb.zone === 'graveyard' && la.zone === 'graveyard' && cs.zone === 'graveyard' && !H.log(/cast Counterspell/i, 3).length, [lb.zone, la.zone, cs.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Sungold Sentinel Coven: choose a color; this creature gains hexproof from that color until end of turn and can't be blocked by creatures of that color this turn");
+row("op's only blocker is Serra Angel (white): white chosen, op's Angel can't block the Sentinel", () => {
+  const H = mk({ me: ['Sungold Sentinel', 'Craw Wurm', 'Elvish Archers'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ss = H.put('me:Sungold Sentinel', 'battlefield'); H.put('me:Craw Wurm', 'battlefield'); H.put('me:Elvish Archers', 'battlefield');
+  H.put('op:Serra Angel', 'battlefield'); ss.sick = false; H.settle();
+  const og = H.G('op'), l0 = og.you.life;
+  H.turn('me', { main1: () => { H.activate('me:Sungold Sentinel', 0, { pool: 'W1', keepTurn: true }); H.settle(); }, attack: [['me:Sungold Sentinel', 'op']] }, { op: { blocks: { 'op:Serra Angel': 'me:Sungold Sentinel' } } });
+  check('the Sentinel was not blocked: op took 3', l0 - og.you.life === 3, [l0 - og.you.life, H.log(/Sungold|block|white/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('without the Coven ability the Angel blocks it (op takes nothing)', () => {
+  const H = mk({ me: ['Sungold Sentinel'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const ss = H.put('me:Sungold Sentinel', 'battlefield'); H.put('op:Serra Angel', 'battlefield'); ss.sick = false; H.settle();
+  const og = H.G('op'), l0 = og.you.life;
+  H.turn('me', { attack: [['me:Sungold Sentinel', 'op']] }, { op: { blocks: { 'op:Serra Angel': 'me:Sungold Sentinel' } } });
+  check('op took 0', l0 - og.you.life === 0, [l0 - og.you.life]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -48,6 +48,7 @@ function interpretText(text) {
   // put on top (effects.js runVote ctx.votes.top), as the effect resolves
   eat(/\b(?:with )?the most votes or tied for (?:the )?most votes\b/g, (g, o) => { const rc = (g.table || g).runCtx; return !!(rc && rc.votes && rc.votes.top && rc.votes.top.includes(o)); });
   eat(/\b(?:that's|that is|that are) one or more colou?rs\b/g, (g, o) => (o.def.colors || []).length > 0);
+  eat(/\bwhose power and toughness (?:aren'?t|are not) equal\b/g, (g, o) => { const ch = (o.home || g).chars(o); return ch.power !== ch.toughness; });   // T326 (Gilt-Leaf Winnower)
   eat(/\b(?:that|which) (?:isn'?t|is not|aren'?t|are not) all colou?rs\b/g, (g, o) => (o.def.colors || []).length < 5);   // T306 (Iridian Maelstrom)
   // T145: "enchanted permanent, as long as it is a creature" / "enchanted creature, as long as it is blue" (Rune of Might,
   // Clawing Torment, Helm of the Ghastlord): the data's static condition on the object itself, asked of it now
@@ -1234,6 +1235,7 @@ function ownAmount(g, r, ctx) {
     if (r.k === 'exiledChosen') { const c = (ctx && ctx.chosenColor) || (src && src.chosenColor); return c ? exL().filter(o => (o.def.colors || []).includes(c)).length : 0; }
     if (r.k === 'destroyedMv') { const L = [...new Set((ctx && ctx.removedAll) || [])]; return L.filter(o => o && o.zone !== 'battlefield').reduce((n, o) => n + ((card(o).def && card(o).def.mv) || 0), 0); }
     if (r.k === 'counteredN') return (ctx && ctx.counteredN) || 0;
+    if (r.k === 'destroyedPow') { const L = [...new Set((ctx && ctx.removedAll) || [])]; return L.filter(o => o && o.zone !== 'battlefield' && o.def && o.def.types.has('creature')).reduce((n, o) => n + Math.max(0, o.lastPower != null ? o.lastPower : o.def.basePower || 0), 0); }   // T326 (Angrath: as they last existed)
     return null;
   }
   if (r.what === 'cmdMv') {   // T194 (read/amount.js): a player's commanders on the battlefield or in the command zone

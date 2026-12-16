@@ -1054,6 +1054,9 @@ function parse(def) {
     const pp = ppRead(core(m[1].replace(/(?:that opponent|defending player) controls$/, 'that player controls').replace(/in (?:that player's|that opponent's|defending player's) /, 'in their ')), m[1], false);
     e.n.rda = pp ? Object.assign(pp, { lock: r.lock, t47: true }) : Object.assign({}, r, { unread: m[1] });
   });
+  // T326: "Destroy all creatures target opponent controls. Angrath deals damage to that player equal to their total power" (Angrath,
+  // Minotaur Pirate): "their" is the creatures the destroy before it destroyed, as they last existed (filter.js wayAmt destroyedPow)
+  each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'atkSubjPower' && /\bdestroy all creatures [^.]*\. [^.]*\bequal to their total power\b/.test(t)) e.n.rda = { what: 'wayAmt', k: 'destroyedPow', words: r.words || 'their total power', lock: r.lock }; });
   // T184: "the total mana value of those cards" is the milled cards only where the card says "mill N cards, then …" before it
   // (Combustible Gearhulk); anywhere else (Command the Dreadhorde's targets) it stays unread
   // T222: "choose any number of target … cards in graveyards. … the total mana value of those cards. Put them onto the battlefield"

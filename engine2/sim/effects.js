@@ -7726,7 +7726,7 @@ const OPS = {
     // chose (Table#canBlock reads the mod).
     if (rd.form === 'no_block_colour') {
       if (ctx.announcing) return false;
-      const hit = (ctx.itNow || ctx.aimed || []).filter(o => o.zone === 'battlefield');
+      const hit = (rd.self ? [ctx.src].filter(Boolean) : (ctx.itNow || ctx.aimed || [])).filter(o => o.zone === 'battlefield');   // (T326 rd.self: Sungold Sentinel)
       if (!ctx.chosenColor) return skip(g, ctx, 'no colour was chosen: ' + e.text);
       for (const o of hit) (o.home || g).addMod(o, { noBlockColor: ctx.chosenColor, until: 'eot' });
       if (hit.length) { g.note(`    ${hit[0].def.name} can't be blocked by ${COLOUR_WORD[ctx.chosenColor]} creatures this turn`); if (g.table) g.table.crossDirty = true; }
@@ -12007,7 +12007,7 @@ function castNow(g, e, ctx, rd, ff) {
       const cap = that && that.def ? that.def.mv || 0 : null;
       if (rd.mvCap === 'countered_mv' && cap == null) { g.note('    nothing was countered: no free cast'); return false; }
       const cands = g.you.graveyard.filter(o => F.matches(g, ff, o, ctx.src) && (pw == null || o.def.mv <= pw) && (cap == null || (o.def.mv || 0) <= cap));
-      return castFreeNow(g, cands, 1, { exileAfter: rd.exileAfter }) > 0;
+      return castFreeNow(g, cands, rd.max || 1, { exileAfter: rd.exileAfter }) > 0;   // (T326 rd.max Infinity: Chandra Ablaze)
     }
   }
   return false;
