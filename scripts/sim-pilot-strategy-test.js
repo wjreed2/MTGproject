@@ -157,5 +157,92 @@ console.log('fetchcol: a searched-for land brings the colour the hand has no sou
   });
 }
 
+// ── the loops' other wins (combo.js detectExtras, Will 16 Dec: "teach it all the unrecognized ways") ─────────────────
+const LOOP = ['Devoted Druid', 'Immaculate Magistrate', 'Imperious Perfect', 'Lathril, Blade of the Elves', 'Llanowar Elves', 'Elvish Mystic', 'Paradise Druid', 'Elvish Archdruid',
+  'Flourishing Defenses', 'High Perfect Morcant', 'Vampiric Rites', 'Timberwatch Elf', 'Intruder Alarm', 'Tyvar, the Pummeler', 'Buried Alive', 'Entomb'];
+const loopDeck = deckOf('Thranduil, the Elvenking', LOOP), bearDeck = deckOf('Grizzly Bears', ['Gray Ogre', 'Hill Giant', 'Craw Wurm']);
+const oppCreatures = T => [T.h, T.h2].reduce((k, x) => k + x.bf.filter(o => x.isCreature(o)).length, 0);
+const settle = T => { for (let i = 0; i < 3; i++) { for (const x of T.t.games) x.flush(); T.t.settle(); } };
+
+console.log('flourish: Thranduil\'s loop with its tokens from Flourishing Defenses (no Imperious Perfect)');
+for (const skill of [undefined, 'expert-flourish']) row('flourish, ' + (skill || 'expert'), () => {
+  const T = table(loopDeck, bearDeck, { skill, round: 6 });
+  T.lands(T.g, 'Forest', 3); T.put(T.g, 'Thranduil, the Elvenking'); T.put(T.g, 'Llanowar Elves'); T.put(T.g, 'Flourishing Defenses');
+  for (const n of ['Devoted Druid', 'Immaculate Magistrate', 'Lathril, Blade of the Elves']) T.put(T.g, n, 'graveyard');
+  T.P.mainPhase(T.g); settle(T);
+  const dead = [T.h, T.h2].filter(x => x.you.life <= 0 || x.dead || (T.t.seats || []).length === 0).length;
+  const lives = [T.h, T.h2].map(x => x.you.life);
+  if (!skill) check('goes off and drains both opponents', T.g.comboKill && lives.every(l => l <= 0), { kill: T.g.comboKill, lives, dead });
+  else check('expert-flourish: waits for Imperious Perfect', !T.g.comboKill && lives.every(l => l > 0), { kill: T.g.comboKill, lives });
+});
+
+console.log('engine: Devoted Druid + Immaculate Magistrate with no kill piece — the loop runs, floats mana, and the attack is pumped');
+for (const skill of [undefined, 'expert-engine']) row('engine, ' + (skill || 'expert'), () => {
+  const T = table(loopDeck, bearDeck, { skill, round: 6 });
+  T.lands(T.g, 'Forest', 2); T.put(T.g, 'Thranduil, the Elvenking'); T.put(T.g, 'Llanowar Elves'); T.put(T.g, 'Elvish Mystic');
+  for (const n of ['Devoted Druid', 'Immaculate Magistrate']) T.put(T.g, n, 'graveyard');
+  T.put(T.h, 'Gray Ogre');
+  T.P.mainPhase(T.g); settle(T);
+  const ran = T.g._loopTurn === T.g.turnKey;
+  if (!skill) {
+    check('the loop ran once this turn', ran && T.g.comboValue, T.g.comboValue);
+    check('…and floated mana', T.g.comboValue && T.g.comboValue.mana > 0, T.g.comboValue);
+    T.g.phase = 'combat';
+    const att = T.P.chooseAttackers(T.g) || [];
+    const big = T.g.bf.filter(o => T.g.isCreature(o) && T.g.combatPower(o) >= 40).length;
+    check('at the attack, every creature able to attack is lethal', big >= 3, { big, powers: T.g.bf.filter(o => T.g.isCreature(o)).map(o => o.def.name + ' ' + T.g.combatPower(o)) });
+    check('…and they attack', att.length >= 2, att.map(o => o.def.name));
+    const who = a => { const p = T.g.attackPlan && T.g.attackPlan.get(a); return p && p.game ? p.game.name : null; };
+    check('…at both opponents, not all at one', new Set(att.map(who)).size >= 2, att.map(a => a.def.name + ' → ' + who(a)));
+  } else check('expert-engine: no loop without a kill piece', !ran);
+});
+
+console.log('engine + High Perfect Morcant: unbounded tokens (Imperious Perfect through Thranduil) blight every opposing creature away');
+for (const skill of [undefined, 'expert-engine']) row('wipe, ' + (skill || 'expert'), () => {
+  const T = table(loopDeck, bearDeck, { skill, round: 6 });
+  T.lands(T.g, 'Forest', 2); T.put(T.g, 'Thranduil, the Elvenking'); T.put(T.g, 'Llanowar Elves'); T.put(T.g, 'High Perfect Morcant');
+  for (const n of ['Devoted Druid', 'Immaculate Magistrate', 'Imperious Perfect']) T.put(T.g, n, 'graveyard');
+  T.put(T.h, 'Gray Ogre'); T.put(T.h, 'Craw Wurm'); T.put(T.h2, 'Hill Giant');
+  T.P.mainPhase(T.g); settle(T);
+  if (!skill) check('every opposing creature is gone', oppCreatures(T) === 0 && T.g.comboValue && T.g.comboValue.wiped, { left: oppCreatures(T), v: T.g.comboValue });
+  else check('expert-engine: their creatures stay', oppCreatures(T) === 3, oppCreatures(T));
+});
+
+console.log('engine + Vampiric Rites: tokens sacrificed to dig, black from an any-colour Elf in the graveyard (Paradise Druid)');
+row('rites', () => {
+  const T = table(loopDeck, bearDeck, { round: 6 });
+  T.lands(T.g, 'Forest', 2); T.put(T.g, 'Thranduil, the Elvenking'); T.put(T.g, 'Llanowar Elves'); T.put(T.g, 'Vampiric Rites');
+  for (const n of ['Devoted Druid', 'Immaculate Magistrate', 'Imperious Perfect', 'Paradise Druid']) T.put(T.g, n, 'graveyard');
+  const hand0 = T.g.you.hand.length, life0 = T.g.you.life;
+  T.P.mainPhase(T.g); settle(T);
+  check('drew cards and gained life', T.g.comboValue && T.g.comboValue.drew > 0 && T.g.you.life > life0, { v: T.g.comboValue, hand0, life: [life0, T.g.you.life] });
+});
+
+console.log('alarmwide: Intruder Alarm + Imperious Perfect + mana Elves, no Lathril — Morcant wipes, Timberwatch pumps, a lethal attack');
+for (const skill of [undefined, 'expert-alarmwide']) row('alarmwide, ' + (skill || 'expert'), () => {
+  const T = table(loopDeck, bearDeck, { skill, round: 6 });
+  T.lands(T.g, 'Forest', 2);
+  // Morcant last: it blights for every Elf that enters after it
+  for (const n of ['Intruder Alarm', 'Imperious Perfect', 'Llanowar Elves', 'Elvish Mystic', 'Paradise Druid', 'Timberwatch Elf', 'Elvish Archdruid', 'High Perfect Morcant']) T.put(T.g, n);
+  T.put(T.h, 'Gray Ogre'); T.put(T.h2, 'Craw Wurm');
+  T.P.mainPhase(T.g); settle(T);
+  if (!skill) {
+    check('the loop ran and wiped their creatures', T.g._loopTurn === T.g.turnKey && oppCreatures(T) === 0, { left: oppCreatures(T), v: T.g.comboValue });
+    T.g.phase = 'combat';
+    const att = T.P.chooseAttackers(T.g) || [];
+    const victims = new Set(att.filter(a => T.g.combatPower(a) >= 40).map(a => T.g.attackPlan && T.g.attackPlan.get(a)));
+    check('lethal attackers at both opponents', victims.size >= 2, att.map(a => a.def.name + ' ' + T.g.combatPower(a) + ' → ' + (((T.g.attackPlan.get(a) || {}).game || {}).name)));
+  } else check('expert-alarmwide: no loop shortcut (ordinary play may still make tokens with the Alarm)', T.g._loopTurn !== T.g.turnKey, T.g.comboValue);
+});
+row('alarmwide, not lethal: held', () => {
+  // one attacker able to attack, two opponents with blockers, no Morcant: the Alarm would only lock our own creatures
+  const T = table(loopDeck, bearDeck, { round: 6 });
+  T.lands(T.g, 'Forest', 2);
+  for (const n of ['Intruder Alarm', 'Imperious Perfect', 'Llanowar Elves', 'Elvish Mystic']) T.put(T.g, n);
+  T.put(T.h, 'Gray Ogre'); T.put(T.h2, 'Hill Giant');
+  T.P.mainPhase(T.g); settle(T);
+  check('no loop', T.g._loopTurn !== T.g.turnKey, T.g.comboValue);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

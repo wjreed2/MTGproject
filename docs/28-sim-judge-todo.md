@@ -1615,3 +1615,25 @@ Measured and dropped (no effect): casting a combo piece held in hand with spare 
 
 Tests: `scripts/sim-pilot-strategy-test.js` (fixtures in `scripts/fixtures/parts/pilot-strategy-cards.json`), each rule
 on and switched off.
+
+### The loops' other wins (16 Dec, later)
+
+The combo planner knew two Thranduil routes, both ending in Lathril's "each opponent loses 10". The list has more, now
+plans of their own (engine2/sim/combo.js `detectExtras`, considered only next to a deck's own host plan, so no deck that
+had no plan changes):
+
+| key | what it plays | when |
+|---|---|---|
+| `flourish` | the host loop with its tokens from Flourishing Defenses on the battlefield (each counter-paid untap makes one), no Imperious Perfect | as the main plan |
+| `engine` | Devoted Druid + Immaculate Magistrate with no kill piece: unbounded untaps, so the finishers below, then the attack | once a turn, precombat |
+| `alarmwide` | the Intruder Alarm loop with no kill piece, the same finishers | only when they make the attack lethal (the Alarm keeps our creatures tapped after) |
+| `spread` | lethal attackers go to opponents not yet covered (fewest blockers first), not all at the lowest life | any combo deck's attack |
+
+Finishers (`finishLoop`, `pumpAttackers`): tokens into an "each opponent blights" trigger (High Perfect Morcant) until
+no opposing creature is left; tokens into a sacrifice-draw (Vampiric Rites) to dig, with black from an any-colour Elf;
+the loop's mana floated for what the dig finds (Game#manaUnits, so a tutor for Lathril can follow and the kill plan go
+off the same turn); at the declaration of attackers every creature able to attack made lethal (+1/+1 counters, a target
+pump again and again, or a team pump with unbounded mana), the host untapped by its own loop first.
+
+Thranduil (Will's prod list, unmodified), 400 games each arm, same pods: all four off 41 wins → on 49; a new loop ran in
+54 games, 27 of them won. Tests: scripts/sim-pilot-strategy-test.js (45 checks, each rule on and off).
