@@ -8256,5 +8256,17 @@ row("at op's Forest, op's graveyard 2 Forests + Shock, mine a Mountain: op takes
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Spoils of Evil: for each artifact or creature card in target opponent's graveyard, add {C} and you gain 1 life");
+row("at op (gy: Hill Giant, Sol Ring, Shock) while op2's gy has Gray Ogre: {C}{C} and 2 life", () => {
+  const H = mk({ me: ['Spoils of Evil'], op: ['Hill Giant', 'Sol Ring', 'Shock'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  for (const n of ['Hill Giant', 'Sol Ring', 'Shock']) op.move(H.find('op:' + n), 'graveyard');
+  op2.move(H.find('op2:Gray Ogre'), 'graveyard'); H.settle();
+  const l0 = g.you.life;
+  H.cast('me:Spoils of Evil', { pool: ['B', 'C', 'C'], aim: 'player:op', keepPool: true }); const pl = g.you.pool.slice(); H.settle();
+  check('I gain 2 and add {C}{C}', g.you.life - l0 === 2 && pl.filter(c => c === 'C').length === 2, [l0, g.you.life, pl]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

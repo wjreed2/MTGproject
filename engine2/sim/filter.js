@@ -1283,7 +1283,7 @@ function ownAmount(g, r, ctx) {
       if (!h && !p && ctx && !ctx.evt && !ctx.announcing && ctx.tpPick && ctx.tpPick.size) { const ps = [...new Set(ctx.tpPick.values())]; if (ps.length === 1) h = ps[0].self ? g : ps[0].opp && !ps[0].opp.dead ? ps[0].opp.game : null; } }
     if (!h) return null;
     if (h.eliminated) return 0;
-    if (r.zone !== 'battlefield') return h.you[r.zone].filter(o => (!r.cardType || o.def.types.has(r.cardType)) && (!r.nn || ppFits(h, o, r.nn, src))).length;
+    if (r.zone !== 'battlefield') return h.you[r.zone].filter(o => (!r.cardType || o.def.types.has(r.cardType)) && (!r.cardTypes || r.cardTypes.some(t => o.def.types.has(t))) && (!r.nn || ppFits(h, o, r.nn, src))).length;
     return h.bf.filter(o => !(r.other && o === src) && ppFits(h, o, r.nn, src)).length;
   }
   // T47: a sum of two parts (read/amount.js sumPart), each counted as its own amount
