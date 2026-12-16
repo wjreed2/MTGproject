@@ -15067,6 +15067,33 @@ for (const op of ['reanimate', 'return_from_gy', 'gain_control']) {
   OPS.create_token = function (g, e, ctx) {
     const role = ROLES.roleOf(e, ctx);   // P40b: read/create_token.js rd.role
     if (role) return ROLES.create(g, e, ctx, role, RH);
+    // T326 (read/create_token.js auraHost: The Rani, Preston Garvey): an Aura token created attached to the effect's own target,
+    // chosen as it goes on the stack; the target gone or illegal as it resolves (608.2b), or none chosen: no token
+    { const rdA = e.token && /\baura\b/i.test(String(e.token.types || '')) && e.target && e.target.object ? RD_CT.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) : null, ah = rdA && rdA.auraHost;   // (only an Aura token with a target: the reading is cached on e)
+      if (ah) {
+        const T = g.table, all = () => (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf);
+        const fits = o => !!o && o.zone === 'battlefield' && !o.phasedOut && (ah.kind === 'creature' ? (o.home || g).isCreature(o) : (o.home || g).isLandObj(o)) && (!ah.other || o !== ctx.src) && (ah.whose !== 'you' || (o.home || g) === g) && (ah.whose !== 'opp' || (o.home || g) !== g) && legalTarget(g, o, ctx);
+        const harm = /\bgoaded\b|can'?t (?:attack|block)|doesn'?t untap/i.test(String((e.token && e.token.abilities_text) || ''));
+        const hosts = chosen(g, e, ctx, () => {
+          const c = all().filter(fits); if (!c.length) return [];
+          const foe = c.filter(o => (o.home || g) !== g), mine = c.filter(o => (o.home || g) === g);
+          if (g.isHuman) return [].concat(g.pilot.chooseCreatures(g, c, 1, ah.upTo ? 'permanent_optional' : 'attach', ctx) || []).slice(0, 1);
+          if (harm && foe.length) return g.pilot.chooseEnemyTargets(g, foe, 1, 'goad', () => foe).slice(0, 1);
+          if (ah.kind === 'land') return (mine.filter(o => !o.tapped).concat(mine)).slice(0, 1);
+          if (mine.length) return g.pilot.chooseCreatures(g, mine, 1, 'attach', ctx).slice(0, 1);
+          return ah.upTo ? [] : c.slice(0, 1);
+        });
+        if (ctx.announcing) return false;
+        const host = [].concat(hosts || []).find(fits), nm = (e.token && e.token.name) || 'Aura';
+        if (!host) { g.note(`    no ${nm} token is created (no legal ${ah.kind} to attach it to)`); return false; }
+        const before = new Set(g.bf), r = c0.call(this, g, e, ctx), made = g.bf.filter(o => !before.has(o) && o.isToken && o.def.isAura);
+        for (const o of made) {
+          o.attachedTo = host; g.note(`    ${o.def.name} is attached to ${host.home && host.home !== g ? host.home.name + "'s " : ''}${host.def.name}`);
+          if (o.def.goadsHost === 'enchanted' && host.home && host.home !== g && (host.home.isCreature(host))) { host.home.goad(host, g); host.goad.aura = o; o.goads = host; g.note(`    ${host.def.name} is goaded`); }   // (Game#_auraLand's goad for a resolved Aura)
+        }
+        if (made.length) { g.dirty(); if (host.home && host.home !== g) host.home.dirty(); }
+        return r;
+      } }
     // (a token "that's a copy of target creature" — Rite of Replication — has a target too: copy_permanent picks it now)
     if (ctx.announcing) { const rd = RD_CT.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def); if (!(rd && ((rd.form === 'copy' && rd.copy && rd.copy.of === 'target') || rd.tpStrive))) return false; }   // (T184: strive's opponents)
     return c0.call(this, g, e, ctx);   // (T175's "when that token leaves" link: the T183 wrapper above does it)

@@ -243,6 +243,14 @@ function read(e, a, def, where, ptext, prev, effs) {
 
   // ── a Role token (111.10j-r; P40b): which Role, and the creature it is created attached to (read/keyword.js roleSentence) ──
   { const role = roleOf(e, tok, t, aw, effs); if (role) { rd.role = role; if (role.unread) rd.unread = 'Role token: ' + role.unread; return rd; } }
+  // ── T326: an Aura token "named X attached to [another | up to one] target creature / land [you control]" (The Rani, Preston
+  //    Garvey): the host is the effect's own target, chosen as it goes on the stack; the token is created attached to it
+  //    (effects.js create_token auraHost; 303.4f: not cast, no enchant check against a target of its own) ──
+  if (tok && /\baura\b/i.test(String(tok.types || '')) && !/\brole\b/i.test(String(tok.types || '') + ' ' + name) && e.target && e.target.object && e.target.n_targets === 1) {
+    const hm = /\battached to (another |up to one )?target (creature|land)( you control| an opponent controls)?(?=[.,]|$| that\b| it\b)/.exec(t + ' ' + aw);
+    const ty = hm && (e.target.object.types || []);
+    if (hm && ty.length === 1 && ty[0] === hm[2] && !!hm[1] === !!(e.target.object.other || e.target.up_to) && (!hm[3] || e.target.object.controller === (hm[3] === ' you control' ? 'you' : 'opp'))) rd.auraHost = { kind: hm[2], other: hm[1] === 'another ', upTo: hm[1] === 'up to one ', whose: hm[3] === ' you control' ? 'you' : hm[3] ? 'opp' : null };
+  }
   // ── replacements that change what is created (616) ──
   if (where === 'replacement' || (a && a.kind === 'replacement')) {
     const mod = modOf(e, a, (effs || [e]).filter(x => x && x.op === 'create_token'));

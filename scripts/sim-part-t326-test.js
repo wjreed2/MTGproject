@@ -8547,5 +8547,37 @@ row('Icingdeath dies: the Frost Tongue; equipped ({2}) to Gray Ogre, which is 4/
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("The Rani: whenever it enters or attacks, create Mark of the Rani, an Aura token attached to another target creature, with enchant creature and \"Enchanted creature gets +2/+2 and is goaded.\"");
+row('The Rani enters: the Mark goes on op\'s Hill Giant (5/5, goaded); on op\'s turn the Giant attacks op2, not me', () => {
+  const H = mk({ me: ['The Rani'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'); const g = H.G('me');
+  H.cast('me:The Rani', { pool: ['U', 'B', 'R', 'C'] }); H.settle();
+  const mk1 = g.bf.find(o => o.isToken && o.def.name === 'Mark of the Rani');
+  check('the Mark is on Hill Giant: 5/5', !!mk1 && mk1.attachedTo === hg && H.G('op').chars(hg).power === 5 && H.G('op').chars(hg).toughness === 5, [mk1 && mk1.attachedTo && mk1.attachedTo.def.name, H.G('op').chars(hg).power, H.log(/Rani|Mark/i, 5)]);
+  const me0 = g.you.life;
+  H.turn('op', {});
+  check('Hill Giant attacked op2, not me', g.you.life === me0 && H.log(/attack/i, 4).some(l => /Hill Giant/.test(l)), [g.you.life, me0, H.log(/attack|Hill Giant/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no other creature: no Mark is created', () => {
+  const H = mk({ me: ['The Rani'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:The Rani', { pool: ['U', 'B', 'R', 'C'] }); H.settle();
+  check('no Mark token', !g.bf.some(o => o.def.name === 'Mark of the Rani'), [g.bf.map(o => o.def.name), H.log(/Rani|Mark/i, 5)]);
+});
+
+console.log("Preston Garvey, Minuteman: at the beginning of combat on your turn, create Settlement, an Aura token attached to up to one target land you control, with enchant land and \"Enchanted land has '{T}: Add one mana of any color.'\"");
+row('Preston and one Forest: Settlement goes on the Forest at combat; the Forest then pays for Opt ({U})', () => {
+  const H = mk({ me: ['Preston Garvey, Minuteman', 'Opt'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Preston Garvey, Minuteman'); const fo = H.put('me:Forest'); const g = H.G('me');
+  const opt = H.find('me:Opt', ['hand', 'library']); if (opt.zone !== 'hand') g.move(opt, 'hand');
+  let cast = null;
+  H.turn('me', { main2: () => { if (opt.zone === 'hand') cast = H.cast('me:Opt', {}); } });
+  const st = g.bf.find(o => o.isToken && o.def.name === 'Settlement');
+  check('Settlement on the Forest', !!st && st.attachedTo === fo, [st && st.attachedTo && st.attachedTo.def.name, H.log(/Settlement|Preston/i, 5)]);
+  check('Opt was cast with the Forest\'s blue', opt.zone === 'graveyard', [opt.zone, cast && cast.zone, H.log(/Opt|tap|Forest/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

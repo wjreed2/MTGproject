@@ -1910,6 +1910,14 @@ function tokenAbilities(text, name) {
   const cost = s => { const mana = (/((?:\{[^}T]+\})+)/.exec(s) || [])[1] || null; const c = { mana, tap: /\{T\}/.test(s), sacrifice: /sacrifice this/i.test(s) ? { or_self: true } : null }; if (/discard a card/i.test(s)) c.discard = 1; return c; };
   // T87: a cost part list ("{1}, {T}, Discard a card, Sacrifice this token"): Blood's full text (111.10g) reads like the predefined one
   const CP = '((?:\\{[^}]+\\}|sacrifice this (?:token|artifact)|discard a card)(?:, (?:\\{[^}]+\\}|sacrifice this (?:token|artifact)|discard a card))*)';
+  // T326: an Aura token's own words (The Rani, Preston Garvey): "enchant creature;" is its keyword (tokenDef); "Enchanted creature
+  // gets +2/+2 and is goaded." and "Enchanted land has '{T}: Add one mana of any color.'" are the statics a printed Aura's data
+  // holds for those words (Shiny Impetus, Unbridled Growth); before the token's own mana ability, which the quoted one is not
+  take(/^enchant (?:creature|land)\s*[;.]/i, () => null);
+  take(/enchanted creature gets \+(\d+)\/\+(\d+) and is goaded\.?(?=\s|$)/i, m => ({ kind: 'static', layer: { layer: 7, sublayer: 'c' }, applies_to: { types: ['creature'], text: 'enchanted creature' },
+    effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'while_condition' }, { op: 'goad', target: { who: 'any', object: { types: ['creature'], text: 'enchanted creature' } }, duration: 'while_condition' }], text: 'Enchanted creature gets +' + m[1] + '/+' + m[2] + ' and is goaded.' }));
+  take(/enchanted land has ['"‘“]\{t\}: add one mana of any color\.?['"’”]\.?(?=\s|$)/i, () => ({ kind: 'static', layer: { layer: 6 }, applies_to: { types: ['land'], text: 'enchanted land' },
+    effects: [{ op: 'grant_ability', granted: { kind: 'mana', cost_tap: true }, sub: [{ op: 'add_mana', n: { kind: 'fixed', value: 1 }, mana: 'any color' }], duration: 'while_condition', text: '{T}: Add one mana of any color.' }], text: 'Enchanted land has "{T}: Add one mana of any color."' }));
   // T326 (Kibo, Uktabi Prince's Banana): "{T}, Sacrifice this token: Add {R} or {G}. You gain 2 life.": a mana ability of one of two
   // colours whose resolution also gains life (the data's own shape for the same words on a land: add_mana "{R} or {G}", gain_life)
   take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): add (\{[WUBRG]\} or \{[WUBRG]\})\. you gain (\d+) life\.?/i, m => ({ kind: 'mana', cost: cost(m[1]),
@@ -2145,6 +2153,9 @@ function tokenDef(spec) {
     colors: spec.colors || [], keywords: new Map(TOKEN_KEYWORDS.filter(k => text.includes(k)).map(k => [k, null])),
     abilities: [], restrictions: [], additional: [], alternative: [], otherFaces: [], ...tl,
   };
+  // T326: an Aura token's "enchant creature / land" (The Rani's Mark of the Rani, Preston Garvey's Settlement): its enchant keyword
+  // (702.5; read/keyword.js enchantOf, Game's 704.5m check)
+  { const en = /^\s*enchant (creature|land)\s*[;.]/i.exec(String(spec.abilities_text || '')); if (en && tl.subtypes.some(x => /^aura$/i.test(x))) def.keywords.set('enchant', en[1].toLowerCase()); }
   // T192: crew N (702.122) as one of the token's keyword items ("flying, crew 3"; a Vehicle token "with crew 1"): Game#crew
   // runs it from def.crew (finishDef; read/keyword.js reads the item)
   { const cr = /(?:^|[,;]\s*|\band\s+)crew (\d+)\.?\s*(?=[,;]|$)/i.exec(String(spec.abilities_text || '').replace(/\([^)]*\)/g, '').trim()); if (cr && /\bvehicle\b/i.test(spec.types || '')) def.keywords.set('crew', cr[1]); }
@@ -2204,6 +2215,8 @@ function tokenDef(spec) {
   { const nm = String(spec.name || '').toLowerCase(), gm = /^(.+?)'s power is equal to (the number of [^."]+?) and its toughness is equal to that number plus (\d+)\.?$/i.exec(String(spec.abilities_text || '').trim());
     if (gm && (gm[1].toLowerCase() === nm || /^this (?:token|creature)$/i.test(gm[1])) && (!spec.pt || /^\*\/(?:\d+\+)?\*(?:\+\d+)?$/.test(String(spec.pt).trim()))) { def.starPT = gm[2]; def.starTPlus = +gm[3]; def.hasPT = true; tokAbs = tokAbs || []; } }
   finishDef(def);
+  // T326: an Aura token whose static goads its host (Mark of the Rani): def.goadsHost (read/goad.js; Game#_auraLand, effects.js auraHost)
+  if (def.isAura && (def.statics || []).some(r => ((r.a && r.a.effects) || []).some(x => x && x.op === 'goad'))) require('./read/goad').parse(def);
   // Treasure-style tokens: sacrifice for one mana of any colour.
   if (/treasure|gold/i.test(def.name) || /sacrifice this (token|artifact): add one mana of any color/i.test(spec.abilities_text || '')) {
     def.tokenMana = { units: null, oneShot: true };      // one mana of any colour (the kernel: Game#sources)
