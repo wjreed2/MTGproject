@@ -8503,5 +8503,15 @@ row('a land on top after the Whale attacked: it may be played (Game#topLand)', (
   check('no land from the top before, one after', before === false && after === true, [before, after, H.log(/Whale|crew|attack|play/i, 6)]);
 });
 
+console.log("The Lord of the Eagles: this spell costs {X} less to cast, where X is the total power of creatures you control with flying");
+for (const [pool, ok] of [[['U', 'U', 'C', 'C', 'C'], true], [['U', 'U', 'C', 'C'], false]]) row(`Serra Angel (4, flying) and Hill Giant (3, no flying): {7}{U}{U} costs {3}{U}{U}; paid {${pool.join('}{')}}: ${ok ? 'cast' : 'not cast'}`, () => {
+  const H = mk({ me: ['The Lord of the Eagles', 'Serra Angel', 'Hill Giant'], op: [], op2: [] }, { ai: false, cards });
+  H.put('me:Serra Angel'); H.put('me:Hill Giant');
+  const lo = H.find('me:The Lord of the Eagles');
+  try { H.cast('me:The Lord of the Eagles', { pool }); } catch (_) { /* not castable */ } H.settle();
+  check(ok ? 'on the battlefield' : 'still in hand', lo.zone === (ok ? 'battlefield' : 'hand'), [lo.zone, H.log(/Lord|cast/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

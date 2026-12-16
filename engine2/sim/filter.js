@@ -1418,7 +1418,7 @@ function ownAmount(g, r, ctx) {
   // T303 (read/amount.js tpAmong): "among creatures they control": the player the effect is about (ctx.tpNow); none: no value
   if (r.what === 'among' && r.tpAmong) { const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : null; if (!h) return p && p.opp ? 0 : null; g = h; }
   if (r.what === 'among' && require('./read/amount').AMONG.test(r.among)) {
-    const m = /^(other )?(.+?) you control( that entered (?:the battlefield )?this turn)?$/.exec(r.among); const objs = phraseObjs(g, m[2], src);
+    const m = /^(other )?(.+?) you control( that entered (?:the battlefield )?this turn)?(?: with ([a-z ]+))?$/.exec(r.among); const objs0 = phraseObjs(g, m[2], src), objs = objs0 && m[4] ? objs0.filter(o => g.hasKw(o, m[4])) : objs0;   // T326: 'with flying' (The Lord of the Eagles)
     if (!objs) return undefined;                                         // words the phrase reader does not know: the older branches ("non-Human creatures")
     const tid = g.table ? g.table.turnId() : g.turnKey;                  // T263: 'that entered this turn' (Alena): entered during this turn, whoever's it is
     const vals = objs.filter(o => !(m[1] && o === src) && (!m[3] || o.enteredTid === tid)).map(o => r.stat === 'mv' ? (o.def.mv || 0) : g.isCreature(o) ? g.chars(o)[r.stat] : null).filter(x => x != null);
