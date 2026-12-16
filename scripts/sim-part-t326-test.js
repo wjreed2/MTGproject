@@ -8770,5 +8770,17 @@ for (const lands of [4, 2]) row(`attacks with ${lands} Swamps: ${lands === 4 ? '
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Daretti, Rocketeer Engineer: whenever Daretti enters or attacks, choose target artifact card in your graveyard. You may sacrifice an artifact. If you do, return the chosen card to the battlefield');
+for (const ring of [true, false]) row(`enters, Ornithopter in the graveyard; ${ring ? 'Sol Ring sacrificed: Ornithopter returns' : 'no artifact to sacrifice: Ornithopter stays'}`, () => {
+  const H = mk({ me: ['Daretti, Rocketeer Engineer', 'Ornithopter', 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Ornithopter', 'graveyard'); if (ring) H.put('me:Sol Ring'); H.settle();
+  H.cast('me:Daretti, Rocketeer Engineer', { pool: ['R', 'R', 'C', 'C', 'C', 'C'] }); H.settle();
+  const on = n => g.bf.some(o => o.def.name === n);
+  if (ring) check('Sol Ring sacrificed, Ornithopter on the battlefield', !on('Sol Ring') && g.you.graveyard.some(o => o.def.name === 'Sol Ring') && on('Ornithopter'), [g.bf.map(o => o.def.name), H.log(/Daretti|sacrific|return/i, 6)]);
+  else check('Ornithopter stays in the graveyard', !on('Ornithopter') && g.you.graveyard.some(o => o.def.name === 'Ornithopter'), [g.bf.map(o => o.def.name), H.log(/Daretti|sacrific|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

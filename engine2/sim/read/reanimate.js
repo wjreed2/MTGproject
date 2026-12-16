@@ -312,6 +312,10 @@ function grammar(rd, w) {
   { const t = /^(?:[^,"]*?(?:mill|discard|exile|destroy|sacrifice|surveil|draw)[^,"]*?), then (?=(?:you may )?(?:return|put)\b)/.exec(s); if (t) s = s.slice(t[0].length); }
   // (T40: "you gain 3 life and you may return up to one target creature card …" (Sword of Light and Shadow): the life is its own effect)
   { const t = /^(?:you )?(?:gain|lose) (?:\d+|x) life and (?=(?:you may )?return\b)/.exec(s); if (t) s = s.slice(t[0].length); }
+  // T326: "choose target artifact card in your graveyard. You may sacrifice an artifact. If you do, return the chosen card to the
+  // battlefield" (Daretti, Rocketeer Engineer): the target is chosen as it goes on the stack; the sacrifice is the data's condition
+  { const c = /^choose (target [a-z ]+? cards?) in your graveyard\. you may (?:pay [^.]+?|sacrifice [^.]+?)\. if you do, return (?:it|the chosen card) (to the battlefield\b.*)$/.exec(s);
+    if (c) { rd.chooseStep = true; rd.paid = true; s = 'return ' + c[1] + ' from your graveyard ' + c[2]; } }
   // "choose [up to N] target <cards> in <graveyard>[ that …]. return it / them / the chosen card …": the choice is the object
   { const c = /^choose ((?:up to (?:one|two|three|four|\d+) |any number of )?target .+? (?:in|from) (?:your graveyard|graveyards|a graveyard|an opponent'?s graveyard)(?: that [^.]+)?)\. (?:then )?((?:you may )?(?:return|put) )(?:it|them|each of them|that card|those cards|the chosen cards?) (.+)$/.exec(s);
     if (c) { rd.chooseStep = true; s = c[2] + c[1].replace(/ in (your graveyard|graveyards|a graveyard|an opponent'?s graveyard)/, ' from $1') + ' ' + c[3]; } }
