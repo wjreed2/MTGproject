@@ -286,6 +286,9 @@ function grammar(rd, w) {
   // [and put the other on the bottom of your library]": the targets are chosen as it is cast; at random among them as it resolves
   { const r = /^choose (two|three|four|five) target ([a-z ]+? cards) in your graveyard\. return (one|two|three|four) of them at random (to the battlefield)$/.exec(s);
     if (r && num(r[3]) < num(r[1])) { rd.randomOf = num(r[3]); s = 'return ' + r[1] + ' target ' + r[2] + ' from your graveyard ' + r[4]; } }
+  // T326 (All Suns' Dawn, Rogues' Gallery): "[For each color,] return up to one target card of that color …": up to one per
+  // color, each target of a different color it has (effects.js gyReturn rd.perColor), chosen as it goes on the stack
+  s = s.replace(/^(?:for each color, )?(return up to one target (?:creature )?card) of that color (?=from your graveyard to your hand$)/, (m0, r) => { rd.perColor = true; return r + ' '; });
   // T313 (Tempt with Immortality): "For each opponent who does, return …": the repeat_for_each around it counts the opponents who
   // took the offer (read/repeat_for_each.js 'tempted'); this is one return
   s = s.replace(/^for each opponent who does, (?=return\b)/, () => { rd.perTempted = true; return ''; });

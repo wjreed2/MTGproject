@@ -85,6 +85,9 @@ function readWords(s, e, a, kind, def) {
   // T29 (Demonic Junker): "for each player, destroy up to one target creature that player controls": one destroy with a target
   // per player, all chosen as it goes on the stack (read/destroy.js form per_player, Dismantling Wave's), run once
   if (/^for each (?:player|opponent), destroy up to one target [a-z ]+? that player controls$/.test(s) && sub.length === 1 && sub0.op === 'destroy' && !sub0.text && sub0.target && sub0.target.up_to && sub0.target.n_targets === 1) return { form: 'once' };
+  // T326 (All Suns' Dawn, Rogues' Gallery): "for each color, return up to one target [creature] card of that color from your
+  // graveyard to your hand": one return with up to five targets, each of a different color it has (read/reanimate.js perColor), run once
+  if (/^for each color, return up to one target (?:creature )?card of that color from your graveyard to your hand$/.test(s) && sub.length === 1 && (sub0.op === 'return_from_gy' || sub0.op === 'reanimate')) return { form: 'once' };
   // T326 (Mega Flare): "for each opponent, choose up to one target creature that player controls. ~ deals … damage … to each of the
   // chosen creatures": one damage with a target per opponent (read/damage.js to 'per_opp', Shellshock's), run once
   if (/^for each opponent, choose up to one target creature that player controls\. [^.]*\bdeals [^.]*\bdamage\b[^.]* to each of the chosen creatures$/.test(s) && sub.length === 1 && sub0.op === 'damage' && (require('./damage').read(sub0, a, def) || {}).to === 'per_opp') return { form: 'once' };

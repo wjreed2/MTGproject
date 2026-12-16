@@ -777,10 +777,13 @@ function readReduction(e, a, def) {
   // (Demon of Fate's Design; Access Maze: 'a spell from your hand'). Game#grantedAlts offers it; Game#castable mode 'granted'.
   if (a.kind === 'static') {
     const t0 = trim(at || text).replace(/\s+/g, ' ');
-    const q1 = /^you may pay ((?:\{[wubrgc0-9]\})+) rather than pay the mana cost for (?:([a-z ]+?) )?spells you cast\.?$/i.exec(t0);
+    // (T326 Kentaro, the Smiling Cat: "You may pay {X} rather than pay the mana cost for Samurai spells you cast, where X is that
+    // spell's mana value": generic mana equal to its mana value, rk.mana 'mv')
+    const q1 = /^you may pay ((?:\{[wubrgc0-9]\})+|\{x\}) rather than pay the mana cost for (?:([a-z ]+?) )?spells you cast(?:, where x is that spell'?s mana value)?\.?$/i.exec(t0);
+    if (q1 && (/^\{x\}$/i.test(q1[1]) !== /where x is/i.test(t0))) return { unread: 'another way to cast: ' + t0.slice(0, 160) };
     const q2 = !q1 && /^once during each of your turns, you may cast (?:a spell from your hand|an? ([a-z ]+?) spell) by paying life equal to its mana value rather than paying its mana cost\.?$/i.exec(t0);
     const kw = q1 ? q1[2] : q2 ? q2[1] : null, ws = kw ? lc(kw).split(/\s+/) : [];
-    if ((q1 || q2) && ws.every(w => SPELL_TYPES.includes(w) || subOk(w))) return Object.assign({ scope: 'by', by: 'granted' }, q1 ? { mana: q1[1].toUpperCase() } : Object.assign({ life: 'mv', once: 'your_turn' }, /a spell from your hand/i.test(t0) ? { handOnly: true } : {}), ws.length ? { kinds: { types: ws.filter(w => SPELL_TYPES.includes(w)), subs: ws.filter(w => !SPELL_TYPES.includes(w)) } } : {});
+    if ((q1 || q2) && ws.every(w => SPELL_TYPES.includes(w) || subOk(w))) return Object.assign({ scope: 'by', by: 'granted' }, q1 ? { mana: /^\{x\}$/i.test(q1[1]) ? 'mv' : q1[1].toUpperCase() } : Object.assign({ life: 'mv', once: 'your_turn' }, /a spell from your hand/i.test(t0) ? { handOnly: true } : {}), ws.length ? { kinds: { types: ws.filter(w => SPELL_TYPES.includes(w)), subs: ws.filter(w => !SPELL_TYPES.includes(w)) } } : {});
   }
   // T37: "The first activated ability of an artifact you activate each turn costs {2} less to activate." (Tezzeret, Betrayer of
   // Flesh): Game#groupAbilityCut (floor 0: generic mana only) while no ability of a permanent of that type of yours was activated

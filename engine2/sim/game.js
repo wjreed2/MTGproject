@@ -4070,7 +4070,7 @@ class Game {
         if (rk.kinds && !(rk.kinds.types.every(t => d.types.has(t)) && rk.kinds.subs.every(x => (d.subLc || []).includes(x) || (d.subLc || []).includes(x.replace(/s$/, '')) || !!d.changeling))) continue;
         if (rk.handOnly && obj.zone !== 'hand') continue;
         if (rk.once && (o.grantKey === this.turnKey || (this.table && this.table.active !== this))) continue;
-        const cost = rk.life === 'mv' ? Object.assign(parseCost(''), { life: d.mv || 0 }) : parseCost(rk.mana);
+        const cost = rk.life === 'mv' ? Object.assign(parseCost(''), { life: d.mv || 0 }) : rk.mana === 'mv' ? parseCost('{' + (d.mv || 0) + '}') : parseCost(rk.mana);   // (T326 Kentaro: {X}, X its mana value)
         if (obj.zone === 'command') { const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts, tl = RC.taxLife(d); if (tl != null) cost.life = (cost.life || 0) + tl * n; else cost.generic += 2 * n; }   // (T214: Liesa)
         out.push({ src: o, cost, once: !!rk.once });
       }

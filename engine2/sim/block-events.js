@@ -229,6 +229,8 @@ const VERIFIED = new Set([
   'Horrible Hordes', 'Marhault Elsdragon', 'Wolverine Pack', 'Hunding Gjornersen',
   // T279: Bushido 2 when it blocks, and its other-Samurai bonus (scripts/sim-part-t279-test.js)
   'Takeno, Samurai General',
+  // T326: Bushido 1 when it blocks (scripts/sim-part-t326-test.js, Kentaro row)
+  'Kentaro, the Smiling Cat',
 ]);
 
 /** T126: the missing block half of "whenever ~ attacks or blocks" (Sapphire Dragon: the data holds only the attack trigger). A copy

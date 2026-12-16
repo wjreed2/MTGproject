@@ -8907,5 +8907,51 @@ for (const warden of [true, false]) row(`Ornithopter (0/2) stations Wedgelight R
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Crimson Fleet Commodore: when this creature enters, you become the monarch');
+row('cast it: I am the monarch', () => {
+  const H = mk({ me: ['Crimson Fleet Commodore'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Crimson Fleet Commodore', { pool: ['R', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('monarch', !!g.you.monarch, [g.you.monarch, H.log(/Commodore|monarch/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("All Suns' Dawn / Rogues' Gallery: for each color, return up to one target [creature] card of that color from your graveyard to your hand");
+for (const [spell, pool, want, stay] of [["All Suns' Dawn", ['G', 'C', 'C', 'C', 'C'], 3, ['Sol Ring']], ["Rogues' Gallery", ['B', 'C', 'C', 'C', 'C'], 2, ['Opt', 'Shock', 'Sol Ring']]]) row(`${spell}: graveyard Gray Ogre, Hill Giant, Shock (red), Craw Wurm (green), Opt (blue), Sol Ring: ${want} back, one red at most`, () => {
+  const H = mk({ me: [spell, 'Gray Ogre', 'Hill Giant', 'Shock', 'Craw Wurm', 'Opt', 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ns = ['Gray Ogre', 'Hill Giant', 'Shock', 'Craw Wurm', 'Opt', 'Sol Ring'];
+  for (const n of ns) g.move(H.find('me:' + n), 'graveyard'); H.settle();
+  H.cast('me:' + spell, { pool }); H.settle();
+  const back = ns.filter(n => H.find('me:' + n).zone === 'hand');
+  const red = back.filter(n => /Gray Ogre|Hill Giant|Shock/.test(n)).length;
+  check(`${want} back, one red`, back.length === want && red === 1 && stay.every(n => !back.includes(n)), [back, H.log(/Dawn|Gallery|return|target/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Kentaro, the Smiling Cat: you may pay {X} rather than pay the mana cost for Samurai spells you cast, where X is that spell's mana value");
+for (const k of [true, false]) row(`three colorless mana, Isshin ({R}{W}{B}, a Samurai) in hand: ${k ? 'castable for {3} with Kentaro out' : 'not castable without Kentaro'}; Gray Ogre (no Samurai) never`, () => {
+  const H = mk({ me: ['Kentaro, the Smiling Cat', 'Isshin, Two Heavens as One', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  if (k) H.put('me:Kentaro, the Smiling Cat');
+  const is = H.find('me:Isshin, Two Heavens as One'), go = H.find('me:Gray Ogre');
+  for (const o of [is, go]) if (o.zone !== 'hand') g.move(o, 'hand');
+  for (const o of g.bf.filter(o => o.def.isLand)) g.move(o, 'library');
+  H.settle();
+  g.you.pool.push('C', 'C', 'C');
+  const ci = g.castable(is) || g.castable(is, 'granted'), cg = g.castable(go) || g.castable(go, 'granted');   // (the granted way: Game#castable mode 'granted')
+  if (k && ci) { g.cast(is, ci); H.settle(); }
+  g.you.pool.length = 0;
+  check(k ? 'Isshin cast for {3}' : 'Isshin not castable', k ? is.zone === 'battlefield' : !ci, [!!ci, is.zone]);
+  check('Gray Ogre not castable from colorless', !cg, [!!cg]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bushido 1: Kentaro (2/1) blocks op's attacking Hill Giant (3/3): 3/2 this turn, so the Giant dies (2 power would not kill it)", () => {
+  const H = mk({ me: ['Kentaro, the Smiling Cat'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const k = H.put('me:Kentaro, the Smiling Cat'), hg = H.put('op:Hill Giant'); hg.sick = false; H.settle();
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Kentaro, the Smiling Cat': 'op:Hill Giant' } } });
+  check('Hill Giant dead; the bonus logged', hg.zone === 'graveyard' && H.log(/bushido 1: Kentaro, the Smiling Cat gets \+1\/\+1/, 2).length === 1, [k.zone, hg.zone, H.log(/Kentaro|bushido|block/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
