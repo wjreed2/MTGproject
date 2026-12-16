@@ -30,6 +30,8 @@ function compileEffect(c) {
   let m;
   c = c.trim().replace(/\.$/, '');
   if ((m = /^(?:you )?draw (a|an|one|two|three|\d+) cards?$/.exec(c))) return { op: 'draw', n: { kind: 'fixed', value: numOf(m[1]) }, target: { who: 'you' }, text: c };
+  // T326: "Whenever this token attacks, you may mill a card." (Return of the Mole Man's token): read/mill.js reads its words ("you may")
+  if ((m = /^(?:you (?:may )?)?mill (a|an|one|two|three|\d+) cards?$/.exec(c))) return { op: 'mill', n: { kind: 'fixed', value: numOf(m[1]) }, target: { who: 'you' }, text: c };
   if ((m = /^(?:you )?create (a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|\d+|that many) (tapped )?(treasure|food|clue) tokens?$/.exec(c))) {
     const n = m[1] === 'that many' ? { kind: 'variable', formula: 'that many' } : { kind: 'fixed', value: numOf(m[1]) };
     const name = m[3][0].toUpperCase() + m[3].slice(1);

@@ -7038,5 +7038,97 @@ row("Midnight Mangler: not a creature on my turn, a creature on op's turn", () =
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Sorin, Vengeful Bloodlord −X: return target creature card with mana value X from your graveyard to the battlefield; that creature is a Vampire in addition to its other types");
+row('loyalty 5, Gray Ogre (3) in the graveyard: −3 returns it, a Vampire Ogre; Sorin at 2', () => {
+  const H = mk({ me: ['Sorin, Vengeful Bloodlord', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const so = H.put('me:Sorin, Vengeful Bloodlord'); so.counters.loyalty = 5; const og = H.put('me:Gray Ogre', 'graveyard'); H.settle();
+  H.activate('me:Sorin, Vengeful Bloodlord', 1, { loyalty: true });
+  const subs = og.zone === 'battlefield' ? require('../engine2/sim/filter').subsOf(g, og) : [];
+  check('Gray Ogre on the battlefield, a Vampire and still an Ogre', og.zone === 'battlefield' && subs.includes('vampire') && subs.includes('ogre'), [og.zone, subs, H.log(/Sorin|return|Ogre/i, 6)]);
+  check('Sorin at 2', (so.counters.loyalty || 0) === 2, so.counters.loyalty);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('loyalty 5, Hill Giant (4) and Gray Ogre (3) in the graveyard: X = 4, the Giant returns, the Ogre (not mana value 4) stays', () => {
+  const H = mk({ me: ['Sorin, Vengeful Bloodlord', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const so = H.put('me:Sorin, Vengeful Bloodlord'); so.counters.loyalty = 5; const og = H.put('me:Gray Ogre', 'graveyard'), hg = H.put('me:Hill Giant', 'graveyard'); H.settle();
+  H.activate('me:Sorin, Vengeful Bloodlord', 1, { loyalty: true });
+  check('Hill Giant back, Gray Ogre still in the graveyard, Sorin at 1', hg.zone === 'battlefield' && og.zone === 'graveyard' && so.counters.loyalty === 1, [hg.zone, og.zone, so.counters.loyalty, H.log(/Sorin|X =|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Portal to Phyrexia (lock hole: the type was dropped): at the beginning of your upkeep, put target creature card from a graveyard onto the battlefield under your control; it's a Phyrexian in addition to its other types");
+row("my upkeep, op's Hill Giant in op's graveyard: it enters under my control, a Phyrexian Giant", () => {
+  const H = mk({ me: ['Portal to Phyrexia'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Portal to Phyrexia'); H.put('op:Hill Giant', 'graveyard'); H.settle();
+  H.turn('me', { main1: () => {} });
+  const hg = g.bf.find(o => o.def.name === 'Hill Giant'), subs = hg ? require('../engine2/sim/filter').subsOf(g, hg) : [];
+  check('Hill Giant mine, Phyrexian and Giant', !!hg && subs.includes('phyrexian') && subs.includes('giant'), [!!hg, subs, H.log(/Portal|Giant/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Back for More: return target creature card from your graveyard to the battlefield; when you do, it fights up to one target creature you don't control");
+row("Hill Giant (3/3) returned, fights op's Llanowar Elves: the Elves die, the Giant lives with 1 damage", () => {
+  const H = mk({ me: ['Back for More', 'Hill Giant'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant', 'graveyard'), el = H.put('op:Llanowar Elves'); H.settle();
+  H.cast('me:Back for More', { pool: ['B', 'G', 'C', 'C', 'C', 'C'], aim: 'op:Llanowar Elves' }); H.settle();
+  check('Hill Giant on the battlefield', hg.zone === 'battlefield', [hg.zone, H.log(/Back|fight|Giant|Elves/i, 8)]);
+  check('Elves died, the Giant took 1', el.zone === 'graveyard' && (hg.damage || 0) === 1, [el.zone, hg.damage, H.log(/./, 12), H.skips()]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Return of the Mole Man: {5}{G}, sacrifice: X 1/1 Moloid tokens (X = permanent cards in your graveyard) with \"Whenever this token attacks, you may mill a card.\"");
+row('Hill Giant and Gray Ogre (and Lightning Bolt) in the graveyard: three Moloids (the sacrificed enchantment is a permanent card there too); one attacks: one card milled', () => {
+  const H = mk({ me: ['Return of the Mole Man', 'Hill Giant', 'Gray Ogre', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Return of the Mole Man'); for (const n of ['Hill Giant', 'Gray Ogre', 'Lightning Bolt']) H.put('me:' + n, 'graveyard'); H.settle();
+  const k = H.find('me:Return of the Mole Man') ? 0 : 0, rm = g.bf.find(o => o.def.name === 'Return of the Mole Man'); const ki = rm.def.activated.findIndex(r => /sacrifice this enchantment/i.test(r.a.text || ''));
+  H.activate('me:Return of the Mole Man', ki, { pool: ['G', 'C', 'C', 'C', 'C', 'C'] });
+  const ms = g.bf.filter(o => o.def.name === 'Moloid');
+  check('three Moloids', ms.length === 3, [ms.length, H.log(/Mole|Moloid/i, 5)]);
+  for (const m of ms) m.sick = false;
+  const l0 = g.you.library.length;
+  H.turn('me', { attack: [['me:Moloid', 'op']] });
+  check('one card milled for the attack (one more drawn this turn)', l0 - g.you.library.length === 2, [l0 - g.you.library.length, H.log(/Moloid|mill/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+{ const setHand = (H, s, n) => { const g = H.G(s); while (g.you.hand.length > n) { const o = g.you.hand.pop(); o.zone = 'library'; g.you.library.push(o); } while (g.you.hand.length < n && g.you.library.length) { const o = g.you.library.shift(); o.zone = 'hand'; g.you.hand.push(o); } };
+console.log("Multani, Maro-Sorcerer: power and toughness each equal to the total number of cards in all players' hands");
+row('hands of 2, 3 and 4: Multani is 9/9', () => {
+  const H = mk({ me: ['Multani, Maro-Sorcerer'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mu = H.put('me:Multani, Maro-Sorcerer'); setHand(H, 'me', 2); setHand(H, 'op', 3); setHand(H, 'op2', 4); H.settle();
+  const c = g.chars(mu);
+  check('9/9', c.power === 9 && c.toughness === 9, [c.power, c.toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Ancient Ooze: power and toughness each equal to the total mana value of other creatures you control");
+row("my Hill Giant (4) and Gray Ogre (3), op's Llanowar Elves: the Ooze is 7/7 (not itself, not op's)", () => {
+  const H = mk({ me: ['Ancient Ooze', 'Hill Giant', 'Gray Ogre'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const oz = H.put('me:Ancient Ooze'); H.put('me:Hill Giant'); H.put('me:Gray Ogre'); H.put('op:Llanowar Elves'); H.settle();
+  const c = g.chars(oz);
+  check('7/7', c.power === 7 && c.toughness === 7, [c.power, c.toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+}); }
+
+{ const setHand = (H, s, n) => { const g = H.G(s); while (g.you.hand.length > n) { const o = g.you.hand.pop(); o.zone = 'library'; g.you.library.push(o); } while (g.you.hand.length < n && g.you.library.length) { const o = g.you.library.shift(); o.zone = 'hand'; g.you.hand.push(o); } };
+console.log("Adamaro, First to Desire: power and toughness each equal to the number of cards in the hand of the opponent with the most cards in hand");
+row('my hand 7, op 2, op2 5: Adamaro is 5/5 (an opponent\'s, not mine)', () => {
+  const H = mk({ me: ['Adamaro, First to Desire'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ad = H.put('me:Adamaro, First to Desire'); setHand(H, 'me', 7); setHand(H, 'op', 2); setHand(H, 'op2', 5); H.settle();
+  const c = g.chars(ad);
+  check('5/5', c.power === 5 && c.toughness === 5, [c.power, c.toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Scourge of the Skyclaves: power and toughness each equal to 20 minus the highest life total among players");
+row('lives 12, 15 and 9: Scourge is 5/5; my life to 20: 0/0, dies', () => {
+  const H = mk({ me: ['Scourge of the Skyclaves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sc = H.put('me:Scourge of the Skyclaves'); g.you.life = 12; H.G('op').you.life = 15; H.G('op2').you.life = 9; g.dirty(); H.settle();
+  const c = g.chars(sc);
+  check('5/5', c.power === 5 && c.toughness === 5, [c.power, c.toughness]);
+  g.you.life = 20; g.dirty(); H.settle();
+  check('0/0 at 20 life: put into the graveyard', sc.zone === 'graveyard', sc.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+}); }
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

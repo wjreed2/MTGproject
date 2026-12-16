@@ -5906,6 +5906,11 @@ const OPS = {
   // blink's second half filed as a return from exile: the same sentence, the same reading)
   return_from_gy(g, e, ctx) { return gyReturn(g, e, ctx); },
   reanimate(g, e, ctx) {
+    // T326 (read/reanimate.js whenFight: Back for More): "When you do, it fights up to one target creature you don't control": the
+    // data's fight under this return, run when a card was returned (a reflexive trigger's choice, as it resolves), on that card (ctx.last)
+    if (!ctx.announcing && ctx._rfIn !== e && (e.sub || []).some(x => x && x.op === 'fight')) { const r0 = rdGy(e, ctx);
+      if (r0 && r0.whenFight) { ctx._rfIn = e; let did; try { did = OPS.reanimate(g, e, ctx); } finally { ctx._rfIn = null; }
+        if (did && (ctx.last || []).some(o => o && o.zone === 'battlefield')) run(g, e.sub, ctx); return did; } }
     const rd = rdGy(e, ctx);
     if (rd && rd.wasCreature && ctx.evt && ctx.evt.obj && ctx.evt.obj.wasNonCreature) return false;   // "if it was a creature": not when it dies as the enchantment
     // T219 (read/reanimate.js 'reveal_hit'): the card another player's reveal-until found, from their library onto the
