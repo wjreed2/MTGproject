@@ -4031,6 +4031,7 @@ const OPS = {
         if (rd.to === 'aimer') to = ctx.evt && ctx.evt.caster ? (ctx.evt.caster.game || ctx.evt.caster) : null;   // (Game#becameTargets: the Game whose spell or ability it was)
         else if (rd.to === 'that') { const p = thatSeat(g, e, ctx, {}); to = p === g ? g : p && !p.dead ? p.game : null; }   // P25b: the player the ability names (the event's)
         else if (rd.to === 'evt_obj_ctl' || rd.to === 'evt_src_ctl') to = givePlayerOfEvt(g, ctx, rd);   // P25c
+        else if (rd.to === 'attacking') { const ag = g.table ? g.table.active : null; to = ag && ag.combat && !ag.eliminated ? ag : null; }   // T326 (Contested Game Ball): the attacking player
         else if (GIVE_RULE.has(rd.to)) to = givePlayerByRule(g, rd, o);   // P25c
         else if (rd.to === 'random_opp') {   // T320: "target opponent chosen at random" (the game's rng; only opponents it may target)
           const opps = g.livingOpps().filter(p => playerLegal(g, { opp: p }, src));

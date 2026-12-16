@@ -8953,5 +8953,16 @@ row("Bushido 1: Kentaro (2/1) blocks op's attacking Hill Giant (3/3): 3/2 this t
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Contested Game Ball: whenever you\'re dealt combat damage, the attacking player gains control of this artifact and untaps it');
+row("tapped Game Ball; op's Gray Ogre hits me: op controls it, untapped", () => {
+  const H = mk({ me: ['Contested Game Ball'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op');
+  const gb = H.put('me:Contested Game Ball'); gb.tapped = true; const go = H.put('op:Gray Ogre'); go.sick = false; H.settle();
+  H.turn('op', { attack: [['op:Gray Ogre', 'me']] });
+  const nb = h.bf.find(o => o.def.name === 'Contested Game Ball');   // (a new object on op's side)
+  check("op's, untapped", !!nb && !g.bf.some(o => o.def.name === 'Contested Game Ball') && !nb.tapped, [!!nb, nb && nb.tapped, H.log(/Game Ball|control|untap/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
