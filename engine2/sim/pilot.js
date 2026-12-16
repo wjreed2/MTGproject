@@ -3275,7 +3275,13 @@ function makePilot(options) {
      * smallest hand; "any number" or "up to": only itself. */
     chooseTargetPlayers(g, legal, min, max, ctx, e) {
       const self = legal.filter(p => p.self), opps = legal.filter(p => p.opp).sort((a, b) => (a.opp.game ? a.opp.game.you.hand.length : a.opp.hand || 0) - (b.opp.game ? b.opp.game.you.hand.length : b.opp.hand || 0));
-      if (e && (e.op === 'mill' || e.op === 'discard' || e.op === 'lose_life' || e.op === 'exile')) return opps.slice(0, max);   // P46: "any number of target players each mill …" (T75: and discard; T71: lose life, exile): the opponents
+      if (e && (e.op === 'mill' || e.op === 'discard' || e.op === 'lose_life' || e.op === 'exile')) return opps.slice(0, max);
+      // T326 (Soul Conduit, Axis of Mortality: two target players exchange life totals): itself and the opponent with the most life,
+      // only when that is more than its own; otherwise none
+      if (e && e.op === 'gain_life' && e.rd && e.rd.form === 'exchange' && e.rd.with === 'two') {
+        const lifeO = p => (p.opp.game ? p.opp.game.you.life : p.opp.life || 0), top = opps.slice().sort((a, b) => lifeO(b) - lifeO(a))[0];
+        return self.length && top && lifeO(top) > g.you.life ? [self[0], top] : [];
+      }   // P46: "any number of target players each mill …" (T75: and discard; T71: lose life, exile): the opponents
       const out = self.slice(0, Math.min(1, max));
       for (const p of opps) if (out.length < min) out.push(p);
       return out.slice(0, max);

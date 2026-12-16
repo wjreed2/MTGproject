@@ -12382,6 +12382,17 @@ function lifeOp(g, e, ctx) {
     case 'exchange': {
       // "Exchange life totals with target opponent" (Mirror Universe): each gains or loses the difference (119.5); if either
       // part can't happen, none of it does (701.12a)
+      if (rd.with === 'two') {   // T326 (Soul Conduit, Axis of Mortality): the two target players chosen on announcement, both still legal
+        const ps = ((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp));
+        if (ps.length !== 2 || ps[0] === ps[1]) return false;
+        if (!may('have two target players exchange life totals')) return false;
+        const [x, y] = ps, a = lifeOf(g, x), b = lifeOf(g, y), nm = s => (s === g ? g.name : lifeGame(g, s) ? lifeGame(g, s).name : 'opponent');
+        if (a === b) return false;
+        if (!lifeCan(g, x, b > a) || !lifeCan(g, y, a > b)) { g.note('    the life totals can\'t be exchanged'); return false; }
+        setLife(g, x, b); setLife(g, y, a);
+        g.note(`    exchange life totals: ${nm(x)} ${a} → ${lifeOf(g, x)}, ${nm(y)} ${b} → ${lifeOf(g, y)}`);
+        return true;
+      }
       const o = oppsFor(g, 'opp1')[0];
       if (!o) return false;
       if (!may('you may exchange life totals')) return false;

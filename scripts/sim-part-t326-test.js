@@ -6169,5 +6169,34 @@ row('{2}{B} with two experience counters: Azula 5/5 with menace until end of tur
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Soul Conduit, Axis of Mortality: two target players exchange life totals');
+row('Soul Conduit (AI), me 10, op 40, op2 25: me and op exchange (me 40, op 10), op2 unchanged', () => {
+  const H = mk({ me: ['Soul Conduit'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); H.put('me:Soul Conduit', 'battlefield');
+  g.you.life = 10; op.you.life = 40; op2.you.life = 25;
+  H.activate('me:Soul Conduit', 0, { pool: Array(6).fill('C') });
+  check('me 40, op 10, op2 25', g.you.life === 40 && op.you.life === 10 && op2.you.life === 25, [g.you.life, op.you.life, op2.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Soul Conduit (person) picks op and op2: they exchange (op 25, op2 40), me unchanged', () => {
+  const H = mk({ me: ['Soul Conduit'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); H.put('me:Soul Conduit', 'battlefield');
+  g.you.life = 10; op.you.life = 40; op2.you.life = 25;
+  H.ans.targets = ['player:' + op.seat, 'player:' + op2.seat];
+  H.activate('me:Soul Conduit', 0, { pool: Array(6).fill('C') });
+  check('op 25, op2 40, me 10', op.you.life === 25 && op2.you.life === 40 && g.you.life === 10, [g.you.life, op.you.life, op2.you.life, H.asked.slice(-2)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Axis of Mortality (AI): my upkeep, me 12 and op 30: exchange; with me the highest: nothing', () => {
+  for (const [mine, want] of [[12, 30], [50, 50]]) {
+    const H = mk({ me: ['Axis of Mortality'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); H.put('me:Axis of Mortality', 'battlefield');
+    g.you.life = mine; op.you.life = 30; op2.you.life = 20;
+    H.turn('me', {});
+    check(`me ${mine} → ${want}`, g.you.life === want, [g.you.life, op.you.life, op2.you.life]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
