@@ -8268,5 +8268,19 @@ row("at op (gy: Hill Giant, Sol Ring, Shock) while op2's gy has Gray Ogre: {C}{C
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Summoner's Grimoire: equipped creature has \"Whenever this creature attacks, you may put a creature card from your hand onto the battlefield. If that card is an enchantment card, it enters tapped and attacking.\"");
+for (const card of ['Boon Satyr', 'Hill Giant']) row(`equipped Grizzly Bears attacks, ${card} in hand: put onto the battlefield, ${card === 'Boon Satyr' ? 'tapped and attacking (an enchantment card): op takes 2 + 4' : 'untapped, not attacking: op takes 2'}`, () => {
+  const H = mk({ me: ["Summoner's Grimoire", 'Grizzly Bears', card], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const gr = H.put("me:Summoner's Grimoire", 'battlefield'), gb = H.put('me:Grizzly Bears', 'battlefield'); gb.sick = false;
+  gr.attachedTo = gb; g.dirty(); H.put('me:' + card, 'hand'); H.settle();
+  const c = H.find('me:' + card), l0 = op.you.life;
+  H.turn('me', { attack: [['me:Grizzly Bears', 'op']] });
+  const sat = card === 'Boon Satyr';
+  check(`${card} on the battlefield`, c.zone === 'battlefield', [c.zone, H.log(/Grimoire|onto the battlefield|attack/i, 6)]);
+  check(sat ? 'it attacked: op loses 6' : 'it did not attack, untapped: op loses 2', op.you.life === l0 - (sat ? 6 : 2) && (sat || !c.tapped), [l0, op.you.life, c.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

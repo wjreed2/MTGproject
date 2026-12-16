@@ -365,6 +365,9 @@ function classify(e, rd, w, at, def, a) {
     { const fv = !upTo && /^(?:you may )?put an? [a-z ]+? card from your hand onto the battlefield (?:tapped )?(for each [a-z][a-z' -]*? votes?)$/.exec(w); if (fv) { rd.kWords = fv[1]; rd.upTo = true; } }
     // T165: "... onto the battlefield tapped and attacking [that opponent]" (Kaalia of the Vast): it joins the combat (508.4)
     if (/\bonto the battlefield tapped and attacking\b/.test(w)) rd.attacking = 'src';
+    // T326: "… put a creature card from your hand onto the battlefield. If that card is an enchantment card, it enters tapped and
+    // attacking." (Summoner's Grimoire): only a card of that type joins the combat (the restriction's words are this put's)
+    { const ai = !rd.attacking && /\bif that card is an? (artifact|creature|enchantment|land|legendary) card, it enters tapped and attacking\b/.exec(at); if (ai) rd.attackIf = ai[1]; }
     // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): the source itself (pool self_hand)
     if (/^(?:\{[^}]*\}: )?put this card from your hand onto the battlefield\.?$/.test(w || at) && f.or_self && a && a.kind === 'activated') { rd.pool = 'self_hand'; return; }
     if (/\b(?:each player|each opponent|who received)\b/.test(w)) { rd.form = 'unread'; rd.unread = 'each player puts: ' + w; }

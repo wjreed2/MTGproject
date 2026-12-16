@@ -12162,8 +12162,9 @@ function putOf(g, e, ctx, rd, f) {
     for (const pick of picks) {
       g.note(`    put ${pick.def.name} onto the battlefield`);
       pick.putBy = ctx.src;                         // "if it wasn't put onto the battlefield with this ability" (Kodama of the East Tree)
-      g.move(pick, 'battlefield', { tapped });
-      if (rd.attacking && g.combat && pick.zone === 'battlefield' && g.isCreature(pick)) attackAs(g, pick, null, ctx);   // T165 (508.4)
+      const atk = rd.attacking || (rd.attackIf && pick.def.types.has(rd.attackIf) ? 'src' : null);   // T326: "If that card is an enchantment card, it enters tapped and attacking" (Summoner's Grimoire)
+      g.move(pick, 'battlefield', { tapped: tapped || (!!rd.attackIf && !!atk) });
+      if (atk && g.combat && pick.zone === 'battlefield' && g.isCreature(pick)) attackAs(g, pick, null, ctx);   // T165 (508.4)
     }
     ctx.last = picks.filter(o => o.zone === 'battlefield');   // "That creature gains haste. Sacrifice the creature at the beginning of the next end step." (Sneak Attack)
     return true;
