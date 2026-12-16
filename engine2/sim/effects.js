@@ -7726,7 +7726,7 @@ const OPS = {
     // chose (Table#canBlock reads the mod).
     if (rd.form === 'no_block_colour') {
       if (ctx.announcing) return false;
-      const hit = (ctx.itNow || ctx.aimed || []).filter(o => o.zone === 'battlefield');
+      const hit = (rd.self ? [ctx.src].filter(Boolean) : (ctx.itNow || ctx.aimed || [])).filter(o => o.zone === 'battlefield');   // (T326 rd.self: Sungold Sentinel)
       if (!ctx.chosenColor) return skip(g, ctx, 'no colour was chosen: ' + e.text);
       for (const o of hit) (o.home || g).addMod(o, { noBlockColor: ctx.chosenColor, until: 'eot' });
       if (hit.length) { g.note(`    ${hit[0].def.name} can't be blocked by ${COLOUR_WORD[ctx.chosenColor]} creatures this turn`); if (g.table) g.table.crossDirty = true; }

@@ -7690,5 +7690,23 @@ row('Lightning Bolt and Lava Axe in my graveyard (and a Counterspell): both cast
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Sungold Sentinel Coven: choose a color; this creature gains hexproof from that color until end of turn and can't be blocked by creatures of that color this turn");
+row("op's only blocker is Serra Angel (white): white chosen, op's Angel can't block the Sentinel", () => {
+  const H = mk({ me: ['Sungold Sentinel', 'Craw Wurm', 'Elvish Archers'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ss = H.put('me:Sungold Sentinel', 'battlefield'); H.put('me:Craw Wurm', 'battlefield'); H.put('me:Elvish Archers', 'battlefield');
+  H.put('op:Serra Angel', 'battlefield'); ss.sick = false; H.settle();
+  const og = H.G('op'), l0 = og.you.life;
+  H.turn('me', { main1: () => { H.activate('me:Sungold Sentinel', 0, { pool: 'W1', keepTurn: true }); H.settle(); }, attack: [['me:Sungold Sentinel', 'op']] }, { op: { blocks: { 'op:Serra Angel': 'me:Sungold Sentinel' } } });
+  check('the Sentinel was not blocked: op took 3', l0 - og.you.life === 3, [l0 - og.you.life, H.log(/Sungold|block|white/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('without the Coven ability the Angel blocks it (op takes nothing)', () => {
+  const H = mk({ me: ['Sungold Sentinel'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const ss = H.put('me:Sungold Sentinel', 'battlefield'); H.put('op:Serra Angel', 'battlefield'); ss.sick = false; H.settle();
+  const og = H.G('op'), l0 = og.you.life;
+  H.turn('me', { attack: [['me:Sungold Sentinel', 'op']] }, { op: { blocks: { 'op:Serra Angel': 'me:Sungold Sentinel' } } });
+  check('op took 0', l0 - og.you.life === 0, [l0 - og.you.life]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
