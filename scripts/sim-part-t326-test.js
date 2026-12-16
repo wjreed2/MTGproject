@@ -7057,5 +7057,15 @@ row('loyalty 5, Hill Giant (4) and Gray Ogre (3) in the graveyard: X = 4, the Gi
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Portal to Phyrexia (lock hole: the type was dropped): at the beginning of your upkeep, put target creature card from a graveyard onto the battlefield under your control; it's a Phyrexian in addition to its other types");
+row("my upkeep, op's Hill Giant in op's graveyard: it enters under my control, a Phyrexian Giant", () => {
+  const H = mk({ me: ['Portal to Phyrexia'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Portal to Phyrexia'); H.put('op:Hill Giant', 'graveyard'); H.settle();
+  H.turn('me', { main1: () => {} });
+  const hg = g.bf.find(o => o.def.name === 'Hill Giant'), subs = hg ? require('../engine2/sim/filter').subsOf(g, hg) : [];
+  check('Hill Giant mine, Phyrexian and Giant', !!hg && subs.includes('phyrexian') && subs.includes('giant'), [!!hg, subs, H.log(/Portal|Giant/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
