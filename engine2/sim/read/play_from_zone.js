@@ -617,6 +617,7 @@ function classify(e, rd, w, at, def, a) {
   }
   if (from === 'graveyard' && rd.free) {
     rd.form = 'cast_now'; rd.pool = 'gy'; rd.max = 1;
+    if (/^cast any number of [a-z ,\/]+ cards from your graveyard without paying their mana costs$/.test(w)) rd.max = Infinity;   // T326 (Chandra Ablaze): every one the caster chooses, one after another
     // T326: "Counter target spell. You may cast a … spell from your graveyard with mana value less than or equal to that spell's mana
     // value without paying its mana cost" (Counterpoint): capped at the mana value of the spell the step before countered (ctx.countered)
     if (/\bfrom your graveyard with mana value less than or equal to that spell'?s mana value\b/.test(w)) { rd.mvCap = 'countered_mv'; if (e.condition && /^with mana value less than or equal to that spell'?s mana value$/.test(lc(e.condition.text).trim())) rd.condRead = true; }
@@ -1017,7 +1018,8 @@ function read(e, a, def, nested) {
   if (isStatic && /^you may play a land from your graveyard$/.test(own)) { rd.form = 'static'; rd.st = { kind: 'lands_from_graveyard', once: true }; return rd; }
   if (isStatic && !own && /you may play lands from your graveyard\.?$/.test(at)) { rd.form = 'static'; rd.st = { kind: 'lands_from_graveyard' }; return rd; }
   // no words of its own: the ability's sentence that gives the permission (a granted ability's text keeps its quotes)
-  const clause = !own && !isStatic ? ((/(?:^|[."]\s*|^[^:."]*:\s*)((?:until [^,]*, )?you may (?:play|cast|put)\b[^."]*)/.exec(at) || [])[1] || '') : '';   // (T130: or after the ability's cost, "−3: you may cast …")
+  const clause = !own && !isStatic ? ((/(?:^|[."]\s*|^[^:."]*:\s*)((?:until [^,]*, )?you may (?:play|cast|put)\b[^."]*)/.exec(at) || [])[1]
+    || (/^[^:."]*:\s*(cast any number of [^."]* from your graveyard without paying their mana costs)\.?$/.exec(at) || [])[1] || '') : '';   // (T326: "−7: Cast any number of red instant and/or sorcery cards from your graveyard …", Chandra Ablaze)   // (T130: or after the ability's cost, "−3: you may cast …")
   if (clause) rd.words = clause;
   classify(e, rd, own || (isStatic ? at : clause), at, def, a);
   // "Choose an exiled card …. You may play it this turn without paying its mana cost." (Dauthi Voidwalker): the choice is this

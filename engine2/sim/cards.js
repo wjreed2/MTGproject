@@ -573,6 +573,7 @@ function buildDef(entry) {
     if (Array.isArray(def.abilities) && def.abilities.includes(a)) def.abilities.splice(def.abilities.indexOf(a), 1);
   }
   formDefs(def, entry);
+  require('./read/roll_die').fromModal(def);  // T326: a d20 table the data filed as a modal is the roll (before every reader)
   castOptions(def, entry);
   // "When this artifact is put into a graveyard from the battlefield" (Panic Spellbomb, Spine of Ish Sah): the data files the
   // event's own words as the subject's text beside or_self + zone, which say it all; they are no filter on the object

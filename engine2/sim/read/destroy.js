@@ -97,6 +97,11 @@ function read(e, a, def, cl) {
   if (!e || e.op !== 'destroy') return null;
   const own = lc(e.text).replace(/\.$/, '');
   const at = lc(a && a.text);
+  // T326: "Destroy all creatures target opponent controls" (Angrath, Minotaur Pirate's −11): the data filed one target creature
+  // of an opponent's; the words are Overwhelming Forces' (target opponent, all of their creatures: P13c tpWhose below)
+  { const t0 = e.target, o0 = t0 && t0.object;
+    if (t0 && o0 && t0.who === 'any' && !o0.all && o0.controller === 'opp' && /^destroy all creatures target opponent controls$/.test(own) && lc(o0.text).replace(/\.$/, '') === 'all creatures target opponent controls')
+      e.target = { who: 'target_opponent', object: { types: ['creature'], controller: 'opp', all: true }, n_targets: 1 }; }
   const f = (e.target && e.target.object) || {};
   const key = own + '|' + at.length + '|' + ((e.target && e.target.who) || '') + '|' + (f.text || '') + '|' + String((e.condition && e.condition.text) || '').length;
   if (e.rd && (e.rd.key === key || (e.rd.form && (!own || e.rd.own === own)))) return e.rd;   // a copy of a read effect keeps its reading

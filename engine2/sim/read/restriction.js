@@ -695,6 +695,9 @@ function onResolution(e, at, ot) {
   // Lion): the source's own standing prevention shield is off this turn (prevent.js standing reads o.prevLostKey)
   if (k === 'loses_abilities' && /^loses "prevent all damage that would be dealt to (?:this creature|~)\.?"\.?$/i.test(t) && /\buntil end of turn\b/i.test(at)) return { form: 'lose_prev' };
   if (/^it can'?t be blocked by creatures of that colou?r this turn\.?$/i.test(t)) return { form: 'no_block_colour' };
+  // T326 (Sungold Sentinel: "Choose a color. This creature gains hexproof from that color until end of turn and can't be blocked by
+  // creatures of that color this turn"): the subject is the source itself
+  if (/^can'?t be blocked by creatures of that colou?r this turn\.?$/i.test(t) && /\bchoose a colou?r\. this creature gains [^.]* and can'?t be blocked by creatures of that colou?r this turn\b/i.test(at)) return { form: 'no_block_colour', self: true };
   // T175: "Choose a player with the most life or tied for most life. Target creature can't be blocked by creatures that player
   // controls this turn." (The Black Gate): the player read/choose.js 'player_most_life' chose (ctx.chosenPlayer); Table#canBlock
   if (/^can'?t be blocked by creatures that player controls this turn\.?$/i.test(t) && /\bchoose a player with the most life or tied for most life\. target creature can'?t be blocked\b/i.test(at)) return { form: 'no_block_player' };

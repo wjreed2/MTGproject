@@ -7649,5 +7649,132 @@ row('Dazzling Reflection with only op\'s Serra Angel: 4 life; my Craw Wurm attac
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Angrath, Minotaur Pirate −11: destroy all creatures target opponent controls; Angrath deals damage to that player equal to their total power');
+row("op has Serra Angel (4) and Shivan Dragon (5), op2 a Craw Wurm: op's two die, op takes 9; op2's Wurm stays", () => {
+  const H = mk({ me: ['Angrath, Minotaur Pirate'], op: ['Serra Angel', 'Shivan Dragon'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const an = H.put('me:Angrath, Minotaur Pirate'); an.counters = Object.assign({}, an.counters, { loyalty: 11 });
+  const sa = H.put('op:Serra Angel', 'battlefield'), sd = H.put('op:Shivan Dragon', 'battlefield'), cw = H.put('op2:Craw Wurm', 'battlefield'); H.settle();
+  const og = H.G('op'), l0 = og.you.life;
+  H.aim = null; H.activate('me:Angrath, Minotaur Pirate', 2, { loyalty: true }); H.settle();
+  check("op's Angel and Dragon destroyed", sa.zone === 'graveyard' && sd.zone === 'graveyard', [sa.zone, sd.zone, H.log(/Angrath|destroy/i, 8)]);
+  check("op2's Craw Wurm stays", cw.zone === 'battlefield', [cw.zone]);
+  check('op took 9', l0 - og.you.life === 9, [l0 - og.you.life, H.log(/damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Gilt-Leaf Winnower: when this creature enters, you may destroy target non-Elf creature whose power and toughness aren't equal");
+row("op has Serra Angel (4/4), Craw Wurm (6/4) and Elvish Archers (2/1, an Elf): the Wurm is destroyed", () => {
+  const H = mk({ me: ['Gilt-Leaf Winnower'], op: ['Serra Angel', 'Craw Wurm', 'Elvish Archers'], op2: [] }, { ai: true, cards });
+  const sa = H.put('op:Serra Angel', 'battlefield'), cw = H.put('op:Craw Wurm', 'battlefield'), ea = H.put('op:Elvish Archers', 'battlefield'); H.settle();
+  H.put('me:Gilt-Leaf Winnower', 'battlefield'); H.settle();
+  check('Craw Wurm destroyed; the Angel and the Elf stay', cw.zone === 'graveyard' && sa.zone === 'battlefield' && ea.zone === 'battlefield', [cw.zone, sa.zone, ea.zone, H.log(/Winnower|destroy/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only Serra Angel (4/4) and Elvish Archers: nothing destroyed', () => {
+  const H = mk({ me: ['Gilt-Leaf Winnower'], op: ['Serra Angel', 'Elvish Archers'], op2: [] }, { ai: true, cards });
+  const sa = H.put('op:Serra Angel', 'battlefield'), ea = H.put('op:Elvish Archers', 'battlefield'); H.settle();
+  H.put('me:Gilt-Leaf Winnower', 'battlefield'); H.settle();
+  check('both stay', sa.zone === 'battlefield' && ea.zone === 'battlefield', [sa.zone, ea.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Chandra Ablaze −7: cast any number of red instant and/or sorcery cards from your graveyard without paying their mana costs');
+row('Lightning Bolt and Lava Axe in my graveyard (and a Counterspell): both cast free at op, 8 damage; the Counterspell stays', () => {
+  const H = mk({ me: ['Chandra Ablaze', 'Lightning Bolt', 'Lava Axe', 'Counterspell'], op: [], op2: [] }, { ai: true, cards });
+  const ch = H.put('me:Chandra Ablaze'); ch.counters = Object.assign({}, ch.counters, { loyalty: 7 });
+  const lb = H.put('me:Lightning Bolt', 'graveyard'), la = H.put('me:Lava Axe', 'graveyard'), cs = H.put('me:Counterspell', 'graveyard'); H.settle();
+  const og = H.G('op'), o2 = H.G('op2'), l0 = og.you.life + o2.you.life;
+  H.activate('me:Chandra Ablaze', 2, { loyalty: true }); H.settle();
+  check('8 damage to opponents', l0 - og.you.life - o2.you.life === 8, [l0 - og.you.life - o2.you.life, H.log(/cast|Bolt|Lava/i, 8)]);
+  check('Bolt and Axe back in the graveyard, the Counterspell never cast', lb.zone === 'graveyard' && la.zone === 'graveyard' && cs.zone === 'graveyard' && !H.log(/cast Counterspell/i, 3).length, [lb.zone, la.zone, cs.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Sungold Sentinel Coven: choose a color; this creature gains hexproof from that color until end of turn and can't be blocked by creatures of that color this turn");
+row("op's only blocker is Serra Angel (white): white chosen, op's Angel can't block the Sentinel", () => {
+  const H = mk({ me: ['Sungold Sentinel', 'Craw Wurm', 'Elvish Archers'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ss = H.put('me:Sungold Sentinel', 'battlefield'); H.put('me:Craw Wurm', 'battlefield'); H.put('me:Elvish Archers', 'battlefield');
+  H.put('op:Serra Angel', 'battlefield'); ss.sick = false; H.settle();
+  const og = H.G('op'), l0 = og.you.life;
+  H.turn('me', { main1: () => { H.activate('me:Sungold Sentinel', 0, { pool: 'W1', keepTurn: true }); H.settle(); }, attack: [['me:Sungold Sentinel', 'op']] }, { op: { blocks: { 'op:Serra Angel': 'me:Sungold Sentinel' } } });
+  check('the Sentinel was not blocked: op took 3', l0 - og.you.life === 3, [l0 - og.you.life, H.log(/Sungold|block|white/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('without the Coven ability the Angel blocks it (op takes nothing)', () => {
+  const H = mk({ me: ['Sungold Sentinel'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const ss = H.put('me:Sungold Sentinel', 'battlefield'); H.put('op:Serra Angel', 'battlefield'); ss.sick = false; H.settle();
+  const og = H.G('op'), l0 = og.you.life;
+  H.turn('me', { attack: [['me:Sungold Sentinel', 'op']] }, { op: { blocks: { 'op:Serra Angel': 'me:Sungold Sentinel' } } });
+  check('op took 0', l0 - og.you.life === 0, [l0 - og.you.life]);
+});
+
+console.log('Dig Up the Body: Casualty 1; mill two cards, then you may return a creature card from your graveyard to your hand');
+row('cast with Elvish Archers to sacrifice: the copy and the spell each mill two (four milled), creature cards come back', () => {
+  const H = mk({ me: ['Dig Up the Body', 'Elvish Archers', 'Craw Wurm', 'Serra Angel', 'Hill Giant', 'Shivan Dragon'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ea = H.put('me:Elvish Archers', 'battlefield'); H.settle();
+  for (const n of ['Craw Wurm', 'Serra Angel', 'Hill Giant', 'Shivan Dragon']) { const o = g.you.hand.concat(g.you.library, g.you.graveyard).find(x => x.def.name === n); g.you.hand = g.you.hand.filter(x => x !== o); g.you.library = g.you.library.filter(x => x !== o); o.zone = 'library'; g.you.library.unshift(o); }
+  const dig = g.you.hand.concat(g.you.library).find(o => o.def.name === 'Dig Up the Body'); g.you.library = g.you.library.filter(o => o !== dig); if (!g.you.hand.includes(dig)) { dig.zone = 'hand'; g.you.hand.push(dig); }
+  const lib0 = g.you.library.length, hand0 = g.you.hand.length;
+  H.cast('me:Dig Up the Body', { pool: 'B11' }); H.settle();
+  const milled = lib0 - g.you.library.length;
+  check('Archers sacrificed for casualty; the spell and its copy mill four', H.log(/casualty 1: sacrifices Elvish Archers/, 3).length > 0 && milled === 4, [milled, H.log(/Dig|mill|casualty|copy|sacrifice|return/i, 10)]);
+  check('two creature cards returned to hand (one per copy)', g.you.hand.length - (hand0 - 1) === 2 && g.you.hand.every(o => o.def.types.has('creature') || o.def.isLand || o.def.name !== 'Dig Up the Body'), [g.you.hand.length - hand0 + 1, H.log(/return/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Contact Other Plane / Arcane Investigator / Herald of Hadar: "Roll a d20." with a result table the data filed as a modal');
+for (const [r, nm, want] of [[0, '1', 2], [0.5, '11', 2], [0.99, '20', 3]]) row(`Contact Other Plane rolls ${nm}: draws ${want}`, () => {
+  const H = mk({ me: ['Contact Other Plane'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.rng = () => r; const sp = H.put('me:Contact Other Plane', 'hand'); const h0 = g.you.hand.length;
+  H.cast('me:Contact Other Plane', { pool: 'U111' }); H.settle();
+  check(`drew ${want} (hand ${want - 1} more after the spell left it)`, sp.zone === 'graveyard' && g.you.hand.length - h0 === want - 1, [g.you.hand.length - h0, H.log(/roll|draw|scry/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const [r, nm, drew] of [[0, '1', 1], [0.7, '15', 1]]) row(`Arcane Investigator Search the Room rolls ${nm}: one card into hand`, () => {
+  const H = mk({ me: ['Arcane Investigator'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Arcane Investigator', 'battlefield'); H.settle(); g.rng = () => r; const h0 = g.you.hand.length, l0 = g.you.library.length;
+  H.activate('me:Arcane Investigator', 0, { pool: 'U11111', keepTurn: true }); H.settle();
+  check('one more card in hand, one fewer in the library', g.you.hand.length - h0 === drew && l0 - g.you.library.length === 1, [g.you.hand.length - h0, l0 - g.you.library.length, H.log(/roll|draw|look|bottom/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const [r, nm, lost, gain, tr] of [[0, '1', 2, 0, 0], [0.5, '11', 2, 2, 0], [0.99, '20', 2, 2, 2]]) row(`Herald of Hadar Circle of Death rolls ${nm}: each opponent loses ${lost}, I gain ${gain}, ${tr} Treasures`, () => {
+  const H = mk({ me: ['Herald of Hadar'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Herald of Hadar', 'battlefield'); H.settle(); g.rng = () => r;
+  const o1 = H.G('op'), o2 = H.G('op2'), a = o1.you.life, b = o2.you.life, me0 = g.you.life;
+  H.activate('me:Herald of Hadar', 0, { pool: 'B11111', keepTurn: true }); H.settle();
+  const t = g.bf.filter(o => o.isToken && /Treasure/.test(o.def.name)).length;
+  check('life and Treasures', a - o1.you.life === lost && b - o2.you.life === lost && g.you.life - me0 === gain && t === tr, [a - o1.you.life, b - o2.you.life, g.you.life - me0, t, H.log(/roll|life|Treasure/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Scion of Stygia: choose target creature an opponent controls, then roll a d20; 1—9 tap it; 10—20 tap it, it doesn\'t untap next');
+for (const [r, frz] of [[0, false], [0.99, true]]) row(`rolls ${r ? 20 : 1}: op's Hill Giant tapped${frz ? ', and stays tapped through op\'s untap' : ', untaps in op\'s untap'}`, () => {
+  const H = mk({ me: ['Scion of Stygia'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), hg = H.put('op:Hill Giant', 'battlefield'); H.settle(); g.rng = () => r;
+  H.put('me:Scion of Stygia', 'battlefield'); H.settle();
+  check('tapped', hg.tapped, H.log(/Scion|roll|tap/i, 6));
+  H.turn('op', {});
+  check(frz ? 'still tapped after op\'s untap step' : 'untapped in op\'s untap step', hg.tapped === frz, [hg.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Mathise, Surge Channeler: whenever you cast an instant or sorcery spell with mana value 3 or greater, roll a d20; 1-9 each player draws; 10-19 you draw; 20 copy that spell');
+row('Lava Axe at op, a 20: the copy deals 5 more (10)', () => {
+  const H = mk({ me: ['Mathise, Surge Channeler', 'Lava Axe'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Mathise, Surge Channeler', 'battlefield'); H.settle(); g.rng = () => 0.99;
+  const o1 = H.G('op'), o2 = H.G('op2'), l0 = o1.you.life + o2.you.life;
+  H.cast('me:Lava Axe', { pool: 'R1111' }); H.settle();
+  check('10 damage among the opponents', l0 - o1.you.life - o2.you.life === 10, [l0 - o1.you.life - o2.you.life, H.log(/roll|copy|Lava/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a 1: each player draws a card', () => {
+  const H = mk({ me: ['Mathise, Surge Channeler', 'Lava Axe'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Mathise, Surge Channeler', 'battlefield'); const la = H.put('me:Lava Axe', 'hand'); H.settle(); g.rng = () => 0;
+  const o1 = H.G('op'), h1 = o1.you.hand.length, h0 = g.you.hand.length;
+  H.cast('me:Lava Axe', { pool: 'R1111' }); H.settle();
+  check('op drew 1, I drew 1 (Lava Axe left my hand)', o1.you.hand.length - h1 === 1 && g.you.hand.length - h0 === 0, [o1.you.hand.length - h1, g.you.hand.length - h0, H.log(/roll|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
