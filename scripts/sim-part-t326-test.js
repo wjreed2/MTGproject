@@ -6824,5 +6824,28 @@ row("person, yes: my Gray Ogre attacking, Memnite not: Memnite gains indestructi
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Ghastly Demise: destroy target nonblack creature if its toughness is less than or equal to the number of cards in your graveyard; Rending Vines: target artifact or enchantment if its mana value is at most the cards in your hand, draw a card");
+for (const [victim, dies] of [['Hill Giant', true], ['Craw Wurm', false]]) row(`Ghastly Demise, 3 cards in my graveyard, on op's ${victim}: ${dies ? 'destroyed' : 'survives (toughness 4)'}`, () => {
+  const H = mk({ me: ['Ghastly Demise', 'Memnite', 'Gray Ogre', 'Island'], op: [victim], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  for (const n of ['Memnite', 'Gray Ogre', 'Island']) H.put('me:' + n, 'graveyard');
+  const v = H.put('op:' + victim); H.settle();
+  H.cast('me:Ghastly Demise', { pool: ['B', 'C'], aim: v }); H.settle();
+  check(dies ? 'destroyed' : 'still on the battlefield', dies ? v.zone === 'graveyard' : v.zone === 'battlefield', [v.zone, H.log(/Demise|destroy|toughness/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const [victim, dies] of [['Mind Stone', true], ['Coat of Arms', false]]) row(`Rending Vines with 2 other cards in hand on op's ${victim}: ${dies ? 'destroyed' : 'survives (mana value 5)'}; I draw a card`, () => {
+  const H = mk({ me: ['Rending Vines', 'Memnite', 'Gray Ogre'], op: [victim], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  g.you.hand.splice(0).forEach(o => g.you.library.push(o));
+  H.put('me:Memnite', 'hand'); H.put('me:Gray Ogre', 'hand'); const rv = H.put('me:Rending Vines', 'hand');
+  const v = H.put('op:' + victim); H.settle();
+  const l0 = g.you.library.length;
+  H.cast('me:Rending Vines', { pool: ['G', 'G', 'C'], aim: v }); H.settle();
+  check(dies ? 'destroyed' : 'still on the battlefield', dies ? v.zone === 'graveyard' : v.zone === 'battlefield', [v.zone, g.you.hand.length, H.log(/Vines|destroy|mana value/i, 4)]);
+  check('drew a card', g.you.library.length === l0 - 1, [l0, g.you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

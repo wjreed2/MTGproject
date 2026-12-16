@@ -2752,7 +2752,11 @@ const OPS = {
     }
     // "Destroy target creature. It can't be regenerated." (Necrite, Terror): the rider is part of the destruction (701.19c).
     if (rd.regenNext && ctx.next && ctx.next.op === 'restriction' && !ctx.announcing) ctx.skipNext = true;
-    return removal(g, e, ctx, (o, h) => { if (rd.ifMv && !F.matches(o.home || h || g, { mv_cmp: rd.ifMv }, o, ctx.src)) { g.note(`    ${o.def.name}'s mana value is over ${rd.ifMv.n}: not destroyed`); return false; }   // T101: "if it has mana value N or less" (Fatal Push), checked as it resolves
+    return removal(g, e, ctx, (o, h) => { if (rd.ifMv && !F.matches(o.home || h || g, { mv_cmp: rd.ifMv }, o, ctx.src)) { g.note(`    ${o.def.name}'s mana value is over ${rd.ifMv.n}: not destroyed`); return false; }
+      // T326 (read/destroy.js rd.ifStat: Ghastly Demise, Rending Vines): its toughness / power / mana value against the amount, now
+      if (rd.ifStat) { const hh = o.home || h || g, ch = hh.chars(o), v = rd.ifStat.stat === 'mv' ? (o.def.mv || 0) : ch[rd.ifStat.stat], n = F.quantity(g, { kind: 'variable', formula: rd.ifStat.amt }, ctx, null);
+        if (n == null) { g.skip(cardName(ctx), 'destroy: amount not counted: ' + rd.ifStat.amt); return false; }
+        if (!(v <= n)) { g.note(`    ${o.def.name}'s ${rd.ifStat.stat === 'mv' ? 'mana value' : rd.ifStat.stat} ${v} is over ${n}: not destroyed`); return false; } }   // T101: "if it has mana value N or less" (Fatal Push), checked as it resolves
       const ctl = o.home || h || g; const r = (h || g).destroy(o, rd.noRegen ? { noRegen: true } : undefined); if (r) { (ctx.died = ctx.died || []).push(o); (ctx.diedCtl = ctx.diedCtl || new Map()).set(o, ctl); } if (o.zone === 'graveyard' && !o.isToken) (ctx.wentToGy = ctx.wentToGy || []).push(o); return r; }); },   // ctx.died: "if it dies this way" (read/branch.js died_way)   // "put into a graveyard this way" (Zero Point Ballad)
   bounce(g, e, ctx) {
     // P20: every wording decision is read/bounce.js's (e.rd); this reads fields only.
