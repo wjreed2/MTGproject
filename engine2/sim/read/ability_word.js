@@ -84,6 +84,13 @@ const SNW = /\bthe number of differently named lands you control\b/i;   // K5
 /** Is this one line under `word` read? null (read) or the words not read. */
 const destroysIfMv = (def, n) => { const walk = es => (es || []).some(e => e && (e.op === 'destroy' && e.rd && e.rd.ifMv && e.rd.ifMv.n === n && !e.rd.unread || walk([].concat(e.sub || [], e.then || [], e.else || []))));
   return (def.abilities || []).some(a => a && walk(a.effects)); };
+/** T326: an effect of the card whose condition is these words and that another reader took whole (e.rdBy). */
+function condOwned(def, t) {
+  const want = lc(t).replace(/[.\s]+$/, '').trim();
+  const walk = l => (l || []).some(e => e && ((e.condition && e.rdBy && lc(String(e.condition.text || '')).replace(/[.\s]+$/, '').trim() === want) || walk(e.sub) || walk(e.modes && e.modes.options)));
+  for (const d of [def, def && def.backDef].filter(Boolean)) for (const a of d.abilities || []) if (a && walk(a.effects)) return true;
+  return false;
+}
 function lineUnread(def, word, line) {
   if (word === 'radiance') return require('./radiance').unread(def);   // POOLA
   // POOLA battlefront: the amount is read (filter.js quantity: Game#attackedByTurn); a target COUNT of X ("up to X target
@@ -114,6 +121,9 @@ function lineUnread(def, word, line) {
     if (kind === 'as long as' && /^(?:it|they|that card|those cards) remains? exiled$/i.test(words) && /\b(?:play|cast) (?:it|them|that card|those cards) for as long as\b/i.test(body)) continue;
     let t = (kind === 'activate only if' ? 'if' : kind) + ' ' + words.replace(/ and only (?:once\b.*|as a sorcery|during your turn)$/i, '');
     if (nameRe) t = t.replace(nameRe, 'this creature');
+    // T326 (Biophagus: "Genomic Enhancement — {T}: Add one mana of any color. If this mana is spent to cast a creature spell, …"):
+    // a condition another reader took as its own (e.rdBy: read/add_mana.js's rider on the mana's spell), not a branch's
+    if (condOwned(def, t)) continue;
     if (!RB.isRead({ text: t })) return t;
   }
   // K8b: "… instead <step>, then <step>" (Precognitive Perception's "instead scry 3, then draw three cards"): the data's branch

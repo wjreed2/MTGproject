@@ -7909,5 +7909,65 @@ row('attacks: casts its own exiled Ally (paid); a non-Ally and an Ally op owns s
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Biophagus: "Genomic Enhancement —" labels the mana ability whose "if this mana is spent to cast a creature spell" rider read/add_mana.js reads (play rows: scripts/sim-part-t241-test.js)');
+row('the label is read; a label whose condition no reader took stays unread', () => {
+  const H = mk({ me: ['Biophagus', 'Springheart Nantuko'], op: [], op2: [] }, { ai: true, cards });
+  const AW = require('../engine2/sim/read/ability_word');
+  const bp = H.put('me:Biophagus', 'battlefield'), sn = H.put('me:Springheart Nantuko', 'battlefield');
+  const l1 = AW.labelOf(bp.def, 'genomic enhancement'), l2 = AW.labelOf(sn.def, 'landfall');
+  check('Genomic Enhancement read', !!l1 && !l1.unread, l1);
+  check("Springheart Nantuko's Landfall line not read", !l2 || !!l2.unread, l2);
+});
+
+console.log('The Meathook Massacre II: "If you do / If they don\'t, return that card under your control with a finality counter on it" (no zone named: to the battlefield)');
+row("my Hill Giant dies: I pay 3, it returns with a finality counter; op's Gray Ogre at 3 life: op doesn't pay, it returns under my control, then is exiled when it dies", () => {
+  const H = mk({ me: ['Meathook Massacre II', 'Hill Giant', 'Lightning Bolt', 'Shock', 'Searing Spear'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Meathook Massacre II', 'hand'); H.cast('me:Meathook Massacre II', { pool: 'BBBB11', x: 1 }); H.settle();   // (X=1, no creature on the battlefield yet)
+  const hg = H.put('me:Hill Giant', 'battlefield'), go = H.put('op:Gray Ogre', 'battlefield'); H.settle();
+  const l0 = g.you.life;
+  H.put('me:Lightning Bolt', 'hand'); H.cast('me:Lightning Bolt', { pool: 'R', aim: hg }); H.settle();
+  const hg2 = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('Hill Giant back with a finality counter; I paid 3', !!hg2 && (hg2.counters || {}).finality === 1 && l0 - g.you.life === 3, [!!hg2, hg2 && hg2.counters, l0 - g.you.life]);
+  og.you.life = 3;
+  H.put('me:Shock', 'hand'); H.cast('me:Shock', { pool: 'R', aim: go }); H.settle();
+  const mo = g.bf.find(o => o.def.name === 'Gray Ogre');
+  check("op's Gray Ogre is mine with a finality counter; op still at 3", !!mo && (mo.counters || {}).finality === 1 && og.you.life === 3, [!!mo, og.you.life]);
+  if (mo) { H.put('me:Searing Spear', 'hand'); H.cast('me:Searing Spear', { pool: 'R1', aim: mo }); H.settle(); }
+  check('it dies again: exiled, not in a graveyard', og.you.exile.some(o => o.def.name === 'Gray Ogre') && !og.you.graveyard.some(o => o.def.name === 'Gray Ogre'), [og.you.exile.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Unforgiving One: "return target creature card with mana value X or less from your graveyard to the battlefield, where X is the number of modified creatures you control"');
+for (const nMod of [3, 2]) row(`${nMod} modified creatures: ${nMod === 3 ? 'Gray Ogre (3) returns, Hill Giant (4) stays' : 'no card with mana value 2 or less: nothing returns'}`, () => {
+  const H = mk({ me: ['Unforgiving One', 'Serra Angel', 'Mesmerizing Benthid', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const u = H.put('me:Unforgiving One', 'battlefield'); u.summoningSick = false; u.counters = { '+1/+1': 1 };
+  const sa = H.put('me:Serra Angel', 'battlefield'); sa.counters = { '+1/+1': 1 };
+  const mb = H.put('me:Mesmerizing Benthid', 'battlefield'); if (nMod === 3) mb.counters = { '+1/+1': 1 };
+  H.put('me:Gray Ogre', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); H.settle();
+  H.turn('me', { attack: [['me:Unforgiving One', 'op']] });
+  const gy = g.you.graveyard.map(o => o.def.name);
+  check(nMod === 3 ? 'Gray Ogre on the battlefield, Hill Giant in the graveyard' : 'both still in the graveyard', nMod === 3 ? g.bf.some(o => o.def.name === 'Gray Ogre') && gy.includes('Hill Giant') && !gy.includes('Gray Ogre') : gy.includes('Gray Ogre') && gy.includes('Hill Giant'), [gy, H.log(/return|target/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Ravager Wurm: "Destroy target land with an activated ability that isn\'t a mana ability."');
+row("op's Mishra's Factory is destroyed; a Forest (mana ability only) is never a target", () => {
+  const H = mk({ me: ['Ravager Wurm'], op: ["Mishra's Factory", 'Forest'], op2: [] }, { ai: true, cards });
+  const mf = H.put("op:Mishra's Factory", 'battlefield'), fo = H.put('op:Forest', 'battlefield'); H.settle();
+  H.put('me:Ravager Wurm', 'hand'); H.cast('me:Ravager Wurm', { pool: 'RGG111', modes: [1] }); H.settle();
+  check("Mishra's Factory destroyed, Forest stays", mf.zone === 'graveyard' && fo.zone === 'battlefield', [mf.zone, fo.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only a Forest: no land to destroy', () => {
+  const H = mk({ me: ['Ravager Wurm'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const fo = H.put('op:Forest', 'battlefield'); H.settle();
+  const F = require('../engine2/sim/filter');
+  check('the Forest does not fit the words', !F.matches(H.G('op'), { types: ['land'], text: "with an activated ability that isn't a mana ability" }, fo, null), true);
+  H.put('me:Ravager Wurm', 'hand'); H.cast('me:Ravager Wurm', { pool: 'RGG111', modes: [1] }); H.settle();
+  check('Forest stays', fo.zone === 'battlefield', fo.zone);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

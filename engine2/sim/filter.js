@@ -529,6 +529,9 @@ function interpretText(text) {
   if (/(?:\bwith |^)toughness greater than its power\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.toughness > ch.power; }); rest = rest.replace(/(?:\bwith |^)toughness greater than its power\b/, ' '); }
   if (/(?:\bwith |^)power greater than its toughness\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.power > ch.toughness; }); rest = rest.replace(/(?:\bwith |^)power greater than its toughness\b/, ' '); }
   // T326: "artifacts without mana abilities" (Midnight Arsonist): none of its mana abilities, granted and inherited ones included
+  // T326: "target land with an activated ability that isn't a mana ability" (Ravager Wurm): one of its own printed activated
+  // abilities (def.activated holds no mana ability), not lost (blanked); or one another permanent grants it
+  if (/\bwith an activated ability that isn'?t a mana ability\b/.test(rest)) { preds.push((g, o) => { const h = o.home || g; if ((o.def.activated || []).length && !o.neutered && !(h.lostSince && h.lostSince(o, 0))) return true; try { return (h.grantedAbilities(o) || []).some(x => x && (x.kind === 'activated' || (x.a && x.a.kind === 'activated'))); } catch (_) { return false; } }); rest = rest.replace(/\bwith an activated ability that isn'?t a mana ability\b/, ' '); }
   if (/\bwithout mana abilities\b/.test(rest)) { preds.push((g, o) => !(g.manaRecs ? g.manaRecs(o) : o.def.manaAbilities || []).length); rest = rest.replace(/\bwithout mana abilities\b/, ' '); }
   // T96: "without flying or islandwalk" (Stormtide Leviathan: none of them), and a keyword left alone ("Creature spells with
   // flying you cast cost {1} less", Warden of Evos Isle; "with" is a neutral word)
@@ -860,6 +863,10 @@ function phraseObjs(g, phrase, src, list) {
       else if (w === 'tapped') preds.push(o => !!o.tapped);
       else if (w === 'untapped') preds.push(o => !o.tapped);
       else if (w === 'attacking') preds.push(o => !!o.attacking);
+      // T326: "the number of modified creatures you control" (Unforgiving One): a counter on it, or an Equipment / Aura its
+      // controller controls attached to it (700.9), as the filter words' "modified"; "enchanted" / "equipped": anyone's attached to it
+      else if (w === 'modified') preds.push(o => (!!o.counters && Object.values(o.counters).some(v => v > 0)) || (o.home || g).bf.some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura)));
+      else if (w === 'enchanted' || w === 'equipped') { const aura = w === 'enchanted'; preds.push(o => (g.table ? g.table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && (aura ? x.def.isAura : x.def.isEquipment)))); }
       // T151: a colour word ("for each blue permanent you control", "the number of red creatures you control"): its colours now
       else if (COLOUR_OF_W[w]) { const c = COLOUR_OF_W[w]; preds.push(o => ((o.home || g).chars(o).colors || o.def.colors || []).includes(c)); }
       else if (w === 'other' || w === 'another') preds.push(o => o !== src);
