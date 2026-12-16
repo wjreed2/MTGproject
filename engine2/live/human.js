@@ -217,6 +217,8 @@ function makeHumanPilot(D) {
   // or a removal op) defaults to the opponents' (the AI's enemy pick), anything else to the person's own (the AI's own-side pick)
   const HARM_OPS = new Set(['destroy', 'exile', 'tuck', 'bounce', 'sacrifice', 'tap', 'remove_combat']);
   const ownDefault = (g, cands, max, info, min) => {
+    // T326 (info.avoid): the offered default leaves this one out when another fits (an exchange's own source: Puca's Mischief)
+    if (info.avoid && cands.length > Math.max(1, max) && cands.includes(info.avoid)) cands = cands.filter(o => o !== info.avoid);
     const theirs = cands.filter(o => g.isForeign(o)), mine = cands.filter(o => !g.isForeign(o));
     if (!theirs.length || !mine.length) return ai.chooseOwnTargets(g, cands, max, info);
     const harm = info.harm != null ? !!info.harm : HARM_OPS.has(info.op);
@@ -402,7 +404,7 @@ function makeHumanPilot(D) {
     },
     chooseOkoExchange(g, own, opposing, src) {
       if (!own.length || !opposing.length) return [];
-      const a = this.chooseOwnTargets(g, own, 1, { op: 'gain_control', src });
+      const a = this.chooseOwnTargets(g, own, 1, { op: 'gain_control', src, avoid: src });
       const b = this.chooseEnemyTargets(g, opposing, 1, 'gain_control');
       return a.length && b.length ? [a[0], b[0]] : [];
     },
@@ -782,7 +784,7 @@ function makeHumanPilot(D) {
       const dflt = (ai.chooseTargetPlayers(g, legal, min, max, ctx, e) || []).map(keyOf);
       const src = ctx && ctx.src;
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min, max, source: src ? D.ref(src) : null, options, default: { choose: dflt },
-        text: `${src ? src.def.name + ': ' : ''}choose ${min === max ? max : (min ? min + ' to ' : 'up to ') + max} target player${max === 1 ? '' : 's'} to ${e && e.op === 'gain_life' ? 'gain life' : e && e.op === 'lose_life' ? 'lose life' : e && (e.op === 'mill' || e.op === 'discard') ? e.op : 'draw'}` },
+        text: `${src ? src.def.name + ': ' : ''}choose ${min === max ? max : (min ? min + ' to ' : 'up to ') + max} target player${max === 1 ? '' : 's'} to ${e && e.op === 'gain_life' && e.rd && e.rd.form === 'exchange' ? 'exchange life totals' : e && e.op === 'gain_life' ? 'gain life' : e && e.op === 'lose_life' ? 'lose life' : e && (e.op === 'mill' || e.op === 'discard') ? e.op : 'draw'}` },
         a => { const ks = [].concat((a && a.choose) || []); const got = legal.filter(p => ks.includes(keyOf(p))); return got.length >= min ? got.slice(0, max) : legal.filter(p => dflt.includes(keyOf(p))); });
     },
     /** "Choose a second player to draw a card" (Gluntch): any player, not a target. */

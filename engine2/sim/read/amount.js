@@ -43,6 +43,8 @@ function core(w) {
       // T267: a pump's own size filed into its amount ('+1/+1 for each experience counter you have', Kelsien; '+1/+0 for each oil
       // counter on it', Exuberant Fuseling; '-1/-1 for each card in your opponents' hands'): read/pump.js keeps the size, the count follows
       .replace(/^[+-]\d+\/[+-]\d+ (?:until end of turn )?(?=for each )/, '')
+      // T326: the data's 'experience counters you have' with its "for each" cut off (Azula, Ruthless Firebender)
+      .replace(/^(experience|energy|rad|poison|ticket) counters you have$/, 'for each $1 counter you have')
       // T326: the recipient folded into the amount ('2 damage to target tapped creature for each card you've drawn this turn',
       // Niko Aris): the damage effect reads its target from its own words; the amount is the rest
       .replace(/^(\d+) damage to (?:any target|target [a-z ,'-]+?) (?=for each )/, '$1 damage ');
@@ -460,7 +462,12 @@ function readOf(n) {
   if (n.kind === 'variable' && /^double the amount of each type of unspent mana you have\.?$/i.test(String(n.formula || '').trim())) return { what: 't274', k: 'poolUnits', words: n.formula, t274: true };
   // T216: "the number of [creature] cards in the chosen player's graveyard / hand" (Sewer Nemesis): the player its source chose
   // as it entered (obj.chosenPlayer), counted by filter.js quantity
-  { const cm = n.kind === 'variable' && /^the number of (?:(creature|artifact|land|instant|sorcery|enchantment|planeswalker) )?cards in the chosen (?:player|opponent)'s (graveyard|hand|library)$/i.exec(String(n.formula || '').trim());
+  // T326: the data's count of "the chosen player's hand" (Nyxathid: zone hand, controller opp; the sum of every opponent's
+  // hand, unless read so): the one player its source chose
+  if (n.kind === 'count' && n.of && !n.of.types && /^the chosen (?:player|opponent)'s (graveyard|hand|library)$/i.test(String(n.of.text || '').trim()) && String(n.of.zone || '').toLowerCase() === /'s (\w+)$/.exec(String(n.of.text).trim().toLowerCase())[1])
+    return { what: 'count', count: 'chosenCards', zone: String(n.of.zone).toLowerCase(), cardType: null, words: n.of.text };
+  // (T326: "for each card in the chosen player's hand" (Nyxathid): the same count)
+  { const cm = n.kind === 'variable' && /^(?:the number of|for each) (?:(creature|artifact|land|instant|sorcery|enchantment|planeswalker) )?cards? in the chosen (?:player|opponent)'s (graveyard|hand|library)$/i.exec(String(n.formula || '').trim());
     // T216: "the number of your opponents with N or more cards in hand" (Wolfcaller's Howl): filter.js 'oppsHand' with a minimum
     const om = n.kind === 'variable' && /^the number of (?:your )?opponents (?:with|who have) (one|two|three|four|five|six|seven|\d+) or more cards in (?:their )?hand$/i.exec(String(n.formula || '').trim());
     if (om) return { what: 'count', count: 'oppsHand', min: num(om[1].toLowerCase()), words: n.formula };
@@ -538,6 +545,12 @@ function readOf(n) {
     // T22: "a Treasure token for each opponent dealt damage" (Malcolm: "whenever one or more Pirates you control deal damage to
     // your opponents"): the opponents the trigger's damage reached (damage-events.js evt.records)
     if (/^opponents? dealt damage$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsDealt', words: of.text, t22: true };
+    // T326: "you get an experience counter for each player who discarded a card this turn" (Azula, Ruthless Firebender): each
+    // player, you too, with a discard this turn (Game#turnLog 'discarded'; filter.js quantity)
+    if (/^(?:each )?players? who discarded a card this turn$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'discardedPlayers', words: of.text, t22: true };
+    // T326: "draw cards equal to the number of opponents who were dealt combat damage this turn" (Moonshae Pixie): each opponent's
+    // combat damage taken this turn (Game#noteDealt you.cmbKey / cmbN; filter.js quantity)
+    if (/^(?:who were )?dealt combat damage this turn$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsCmbTurn', words: of.text, t22: true };
     // T22: "investigate once for each opponent who has more cards in hand than you" (Wojek Investigator)
     if (/^(?:who )?has more cards in hand than you$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsMoreHand', words: of.text, t22: true };
     // T22: "equal to the number of creatures target player controls" (Will of the Mardu): that player, a target of its own

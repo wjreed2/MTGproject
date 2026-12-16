@@ -318,6 +318,10 @@ function staticOf(a, e, def) {
   // keyword's own part reads and plays it (def.keywords, cards.js KEYWORDS_MODELLED; changeling: def.changeling)
   { const kw = lc(a.text).trim().replace(/\.$/, '');
     if (!e.target && !a.applies_to && !e.text && def && def.keywords && def.keywords.has(kw) && lc(e.keyword) === kw && require('../cards').KEYWORDS_MODELLED.has(kw)) return { kind: 'own_keyword', kw }; }
+  // T326: the same with its cost and the line as the effect's own text ("Ward {2}" on Edea, Possessed Sorceress): the keyword
+  // part reads the cost from the card's keyword list
+  { const full = lc(a.text).trim().replace(/\.$/, ''), kw = full.replace(/\s+(?:\{[^}]+\})+$/, '');
+    if (kw !== full && !e.target && !a.applies_to && lc(e.text || '').trim().replace(/\.$/, '') === full && def && def.keywords && def.keywords.has(kw) && lc(e.keyword) === kw && require('../cards').KEYWORDS_MODELLED.has(kw)) return { kind: 'own_keyword', kw }; }
   // T213: the deck-building keyword's own line filed as a grant ("Partner—Character select", Leonardo, the Balance; 702.124):
   // the keyword is the card's (def.keywords, cards.js KEYWORDS_MOOT: nothing to do in play)
   { const kl = lc(a.text).replace(/\s*\([^)]*\)\s*$/, '').trim().replace(/\.$/, '');
@@ -403,7 +407,10 @@ function staticOf(a, e, def) {
   // T52: under "As long as …" on the permanent itself (Platypus-Bear: "As long as there is a Lesson card in your graveyard, this
   // creature can attack as though it didn't have defender"): Game#rules files the flags with the condition, which the
   // condition reader answers (unread there: the lock's words:condition, and no flag)
-  { const ks = (!e.condition || (e.target && e.target.object && e.target.object.or_self && !e.target.object.types && !e.target.object.text)) && combatKws(lc(e.text)); if (ks) return { kind: 'combat_kws', kws: ks, condition: e.condition || null }; }
+  // (T326: the ability's own "this creature" (applies_to) with the condition, "As long as this creature is monstrous, it has reach
+  // and can block an additional ninety-nine creatures each combat" (Hundred-Handed One))
+  { const selfOnly = o => o && o.or_self && !o.types && !o.text;
+    const ks = (!e.condition || (e.target && selfOnly(e.target.object)) || (!e.target && selfOnly(a.applies_to))) && combatKws(lc(e.text)); if (ks) return { kind: 'combat_kws', kws: ks, condition: e.condition || null }; }
   // "You may cast [artifact / Aura and Equipment / historic / colorless] spells as though they had flash" (Leyline of
   // Anticipation, Sigarda's Aid, Raff Capashen), "Any player may cast Sliver spells …" (Quick Sliver), "The first creature
   // spell you cast each turn … can be cast as though it had flash" (Radagast): a cast permission (Game#flashOk)

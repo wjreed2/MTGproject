@@ -96,6 +96,9 @@ function read(e, words) {
   // the ability's words too, when the effect's own are only part of it ("Choose a color of a permanent you control. Add one mana of that color.")
   const s = m + ' ' + w + (words && lc(words) !== w ? ' ' + lc(words) : '');
   const rd = { colours: 'unread', once: null, oneColour: false, different: false, n: null, lasts: null, unread: null };
+  // T326: "Mana of any type can be spent to cast spells this way." (Black Cat, Cunning Thief) filed as an add: the rider of the
+  // ability's play permission (read/play_from_zone.js anyMana, from the ability's words); it adds nothing itself
+  if (!m && /^mana of any type can be spent to cast (?:spells this way|those spells|them)\.?$/.test(w)) { rd.colours = 'by'; rd.by = 'play_from_zone'; return rd; }
   if (m && (FIXED.test(m) || /^[wubrgc]+$/.test(m)) && !/in any combination/.test(w)) { rd.colours = 'fixed'; rd.once = fixedOnce(e.mana); }
   else {
     let hit = null;

@@ -461,6 +461,10 @@ function readAbility(a, def) {
       // P23c: "As long as enchanted permanent is a Vehicle, it's a creature …" (Siege Modification): in a static, the "it" of a
       // condition about the host is the host (the condition is the effect's own, evaluated by layers.js as it applies)
       if (r.dur.k === 'static' && r.scope.k === 'it' && e.condition && /^as long as (?:enchanted|equipped) (?:creature|permanent|artifact|land|vehicle) (?:is|has)\b(?! not)[^,]*, (?:it's|it is|it has)\b/i.test(c.trim())) r.scope = { k: 'host' };
+      // T326: "Enchanted creature gets +1/+1 and has flying …. It's a Dragon in addition to its other types." (Draconic Destiny): in
+      // an Aura's / Equipment's static whose first sentence is about its host, the next sentence's "it" is that host
+      if (r.dur.k === 'static' && r.scope.k === 'it' && !e.condition && idx > 0 && /^(?:it's|it is) /i.test(c.trim()) && /^(?:enchanted|equipped) creature (?:gets|has)\b/i.test(String(sents[0] || '').trim())
+        && a.applies_to && /^(?:enchanted|equipped) creature$/i.test(String(a.applies_to.text || '').trim())) r.scope = { k: 'host' };
       // T254: "choose [up to one / any number of] target X …. <It / They / The chosen permanents> become …" with no step before it
       // in the record: the "it" is this effect's own target (115.1), never the source or the event's object. One target the
       // engine picks (n_targets, one chooser): read as that target; a choice it does not pick ("for each player, choose …",

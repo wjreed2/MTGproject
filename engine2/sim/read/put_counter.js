@@ -200,6 +200,14 @@ function read(e, a, def, where, ptext, prev) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = e.rd = { key, form: 'put', kind: null };
   const t0 = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
+  // T326 (lock hole, Dust of Moments): "Put two time counters on each permanent with a time counter on it and each suspended
+  // card": the suspended cards too (every player's, in exile); the permanents alone were read before
+  { const m = /^put (one|two|three|four|five|a|an|\d+) time counters? on each permanent with a time counter on it and each suspended card$/.exec(t0);
+    if (m) { rd.form = 'time_each'; rd.kind = 'time'; rd.n = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]] || +m[1]; return rd; } }
+  // T326: "Put two time counters on target permanent with a time counter on it or suspended card" (Shivan Sand-Mage): one
+  // target, a permanent with a time counter or a suspended card in any exile (effects.js timeTarget)
+  { const m = /^put (one|two|three|four|five|a|an|\d+) time counters? on target permanent with a time counter on it or suspended card$/.exec(t0);
+    if (m) { rd.form = 'time_target'; rd.kind = 'time'; rd.ownQual = true; rd.n = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]] || +m[1]; return rd; } }
   // T326: infect / wither's own reminder (Blight Mamba: the data filed "Infect" as a replacement with its two counters): the keyword
   // is the engine's (Game damage: -1/-1 and poison counters, 702.90 / 702.80), not these effects
   if (a && a.kind === 'replacement' && /^(infect|wither)\.?$/.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has(lc(at).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''))) { rd.form = 'by'; rd.by = 'keyword:' + lc(at).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''); return rd; }
@@ -253,6 +261,10 @@ function read(e, a, def, where, ptext, prev) {
   // T326: "When you cast this spell, each player sacrifices X creatures. This creature enters with two +1/+1 counters on it for
   // each creature sacrificed this way." (Gluttonous Hellkite): its own cast trigger; the spell on the stack enters with them
   // (effects.js put_counter 'cast_self': obj.castCounters, Game#_entered)
+  // T326 (lock hole, Runadi, Behemoth Caller: "Whenever you cast a creature spell with mana value 5 or greater, that creature enters
+  // with X additional +1/+1 counters on it, where X is its mana value minus 4"): the cast spell enters with them (effects.js
+  // 'cast_that', the spell's castCounters as cast_self); it was read as counters on a target, and none were ever put
+  if (kind && a && a.trigger && a.trigger.event === 'cast_spell' && /^whenever you cast an? [^,]*spell\b[^,]*, that creature enters with (?:an?|one|two|three|four|five|\d+|x) additional (?:\+1\/\+1|[a-z]+) counters? on it\b/.test(aw)) { rd.form = 'cast_that'; return rd; }
   if (kind && a && a.trigger && a.trigger.event === 'cast_spell' && /^when you cast this spell\b/.test(aw) && /^this creature enters with (?:an?|one|two|three|four|five|\d+|x) (?:additional )?(?:\+1\/\+1|[a-z]+) counters? on it\b/.test(t1)) { rd.form = 'cast_self'; return rd; }
   // T39: "return it to the battlefield with one fewer <kind> counter on it" (Nine-Lives Familiar): the data's counter step after
   // the return; the return puts them on as it enters (read/reanimate.js rd.fewer; effects.js withCountersOf: the number it had

@@ -33,6 +33,7 @@
 //   turn         this turn's history: what = attacked | died | left_yours (revolt) | gained | opp_lost | player_lost | lost_none | no_spell |
 //                token | land_entered | sacrificed (word); n (at least); neg ("unless you attacked this turn")
 //   your_turn    it's your turn (neg: "unless it's your turn")
+//   your_step    it's your turn and that step of it (step 'end': "during your end step")
 //   opp_tax      "that player may pay {1} for each <type> they control / {X}, where X is the number of cards in their hand. If they
 //                don't": per (type | hand); holds when not paid (effects.js runList asks)
 //   attacked_you a creature is attacking you (an opponent's attacker whose plan names you)
@@ -180,6 +181,8 @@ const READ = [
   [/^(if|when) (you do|a player does|they do|that player does|an opponent does)\b/, m => ({ k: 'did', when: m[1] === 'when', who: m[2].split(' ')[0] })],
   // K5: "If the player does / doesn't / can't" (Apathy, Web of Inertia, Woebringer Demon): the player the step before named
   [/^if the player does$/, () => ({ k: 'did', when: false, who: 'that' })],
+  // T326: "When it connives this way" (Obscura Interceptor): the reflexive trigger of the connive before it (603.12), as "when you do"
+  [/^when (?:it|~|this creature|that creature) connives this way$/, () => ({ k: 'did', when: true, who: 'you' })],
   [/^if (they|that player|he or she|the player) (?:don'?t|doesn'?t)\b/, m => ({ k: 'did', neg: true, who: m[1] === 'the player' ? 'that' : m[1] })],
   [/^if you can'?t$/, () => ({ k: 'did', neg: true, who: 'you', cant: true })],
   // T326: "If you can't sacrifice a creature, tap this creature and you lose 7 life" (Xathrid Demon): the sacrifice earlier in the
@@ -462,6 +465,8 @@ const READ = [
   [/^unless they control a commander$/, () => ({ k: 'pl_unless', cmdr: true, neg: true })],   // Crimson Honor Guard (the player the trigger is about)
   [/^unless they have exactly (\w+) or exactly (\w+) cards in hand$/, m => (num(m[1]) == null || num(m[2]) == null ? null : { k: 'pl_unless', hand: [num(m[1]), num(m[2])], neg: true })],   // Skullcage
   [/^unless it'?s your turn$/, () => ({ k: 'your_turn', neg: true })],
+  // T326: "This spell costs {2} less to cast during your end step" (Closing Statement): your turn, its end step (filter.js)
+  [/^during your end step$/, () => ({ k: 'your_step', step: 'end' })],
   [/^if (?:a creature|one or more creatures) (?:is|are) attacking you$/, () => ({ k: 'attacked_you' })],   // Heroic Return's cost: an attacker sent at you (planeswalkers aside)
   [/you'?re not the monarch|you aren'?t the monarch/, () => ({ k: 'monarch', who: 'not_you' })],
   [/an opponent is the monarch/, () => ({ k: 'monarch', who: 'opp' })],
@@ -1077,7 +1082,7 @@ function entered(n, phrase, raw) {
 }
 const STAT = { 'cards in hand': 'hand', creatures: 'creatures', lands: 'lands', life: 'life' };
 // The words of "it's a(n) …": colours, supertypes, card types, "non…", and subtypes (capitalised in the printed words).
-const KNOWN = new Set(['white', 'blue', 'black', 'red', 'green', 'colorless', 'multicolored', 'monocolored', 'legendary', 'basic', 'nonbasic', 'snow', 'token',
+const KNOWN = new Set(['double-faced', 'white', 'blue', 'black', 'red', 'green', 'colorless', 'multicolored', 'monocolored', 'legendary', 'basic', 'nonbasic', 'snow', 'token',
   'artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'instant', 'sorcery', 'battle', 'kindred', 'permanent']);
 const ATT = new Set(['enchanted', 'equipped']);
 const nameWord = (w, raw) => new RegExp('\\b' + w.charAt(0).toUpperCase() + w.slice(1) + '\\b').test(String(raw || ''));
@@ -1353,7 +1358,7 @@ const FLOW = [
   [/^unless you tap an untapped ((?:permanent|creature|land|artifact)(?: or (?:creature|land|artifact))?) you control$/i, true],   // 37 (effects.js: Command Bridge; T249 "artifact or land": Public Thoroughfare)
   [/^unless you waterbend \{\d+\}$/i, true],   // 38 (effects.js runList: Game#payWaterbend; T5, Waterbending Lesson)
   [/^you may pay one or more \{e\}\. if you do$/i, true],   // 39 (effects.js runList: T326, Pia Nalaar, Chief Mechanic; ctx.energyPaid)
-  [/^when the creature (?:an opponent controls|you don'?t control) dies this turn(?:, (if you control your commander))?$/i, true],   // 40 (effects.js runList, as 27: T326, Fight for the Throne)
+  [/^when the (?:creature|permanent) (?:an opponent controls|you don'?t control) dies this turn(?:, (if you control your commander))?$/i, true],   // 40 (effects.js runList, as 27: T326, Fight for the Throne)
 ];
 /** FLOW pattern i's match on the condition's words (read once per condition, cond.rd.f). */
 function flow(cond, i) {
@@ -1370,7 +1375,9 @@ function readText(text) {
   for (const [re, mk] of READ) { const m = re.exec(t); if (!m) continue; rd = mk(m, t, text); if (rd) break; }
   if (!rd) {
     const lt = legacyNorm(text), raw = String(text == null ? '' : text);
-    if (!WORDS.some(re => re.test(lt)) && !FLOW.some(([re, trim]) => re.test(trim ? raw.trim() : raw)))
+    // (T326: WORDS 47, a die row's dash, is not the hyphen inside a word: "If it's a double-faced card", Nick Fury)
+    const inWordOnly = !/—|–|(?<![a-z])-|-(?![a-z])/.test(lt);
+    if (!WORDS.some((re, i) => !(i === 47 && inWordOnly) && re.test(lt)) && !FLOW.some(([re, trim]) => re.test(trim ? raw.trim() : raw)))
       for (const [re, mk] of READ_TAIL) { const m = re.exec(t); if (!m) continue; rd = mk(m, t, text); if (rd) break; }
     // P33b: "Activate only if <condition>" (602.5b): the condition's own words, read as they are read anywhere else, when no
     // pattern above (and no WORDS / FLOW pattern but the generic "activate only" one, FLOW 31) knows the whole sentence

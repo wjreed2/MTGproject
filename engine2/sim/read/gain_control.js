@@ -110,6 +110,9 @@ function readWords0(s0, at, def) {
   if ((m = /^you control enchanted (creature|permanent|land|artifact|planeswalker|enchantment|artifact creature)$/.exec(s))) return { form: 'aura', dur: 'enchanted', kind: m[1] };
   // T326: "The monarch controls enchanted creature." (Fealty to the Realm): whoever is the monarch now (Game#controlEnds rdSteal.who)
   if ((m = /^the monarch controls enchanted (creature|permanent)\.?$/.exec(s))) return { form: 'aura', dur: 'enchanted', kind: m[1], who: 'monarch', ownQual: true };
+  // T326: "Target opponent chooses a creature they control. You gain control of it." (Sakashima's Will): that opponent chooses
+  // (an edict, no target creature), you gain control of it for good
+  if ((m = /^target opponent chooses (?:a|an) (creature|artifact|enchantment|nonland permanent|permanent) they control\. you gain control of it$/.exec(s))) return { form: 'opp_chooses', noun: m[1], dur: 'perm' };
   // Twist Allegiance
   if (/^you and (?:target|that) opponent each gain control of all creatures the other controls until end of turn$/.test(s)) return { form: 'swap_all', dur: 'eot', untap, haste };
   // giving this permanent away
@@ -139,6 +142,9 @@ function readWords0(s0, at, def) {
   { const SELF = "(?:this (?:creature|artifact|permanent|land|enchantment)|~)";
     if (new RegExp('^target opponent chosen at random gains control of ' + SELF + '$').test(s)) return { form: 'give', to: 'random_opp', of: 'self', dur: 'perm' };
     if (new RegExp('^its controller gains control of ' + SELF + '$').test(s) && /\bexile target [^.]*\. if you do, its controller gains control of /.test(lc(at))) return { form: 'give', to: 'removed_ctl', of: 'self', dur: 'perm' };
+    // T326: "Destroy target artifact or creature. That permanent's controller gains control of Starke." (Starke of Rath): the
+    // target's controller as it was destroyed (ctx.removedCtls; an indestructible one's too: the sentence does not depend on it)
+    if (new RegExp("^that permanent'?s controller gains control of " + SELF + '$').test(s) && /\bdestroy target [^.]*\. that permanent'?s controller gains control of /.test(lc(at))) return { form: 'give', to: 'removed_ctl', of: 'self', dur: 'perm' };
   }
   // P25b: "target opponent gains control of target creature" (Wrong Turn: anyone's creature)
   // T217: "Target player other than this artifact's owner gains control of it" (Crown of Doom): any player but its owner (you
@@ -161,7 +167,12 @@ function readWords0(s0, at, def) {
   if ((m = /^(each player gains|gain|you gain) control of all (nontoken )?(creatures|permanents|nonland permanents) (they|you) own$/.exec(s)) && (m[4] === 'they') === /^each/.test(m[1]))
     return { form: 'home', who: m[4] === 'they' ? 'each' : 'you', noun: m[3].replace(/s$/, ''), nontoken: !!m[2], dur: 'perm' };
   // exchanges
-  if ((m = new RegExp('^exchange control of (this ' + PERM + '|~|target ' + PERM + '(?: you control)?) and (target ' + PERM + '(?: an opponent controls| you don\'t control)?(?: with power 3 or less| with equal or lesser mana value)?)$').exec(s))) {
+  // T326: "… and target permanent an opponent controls that shares a card type with it" (Daring Thief), "… and another target
+  // permanent that shares one of those types with it" (Legerdemain: artifact or creature): rd.pairShare, checked as a pair (601.2c)
+  if ((m = new RegExp('^exchange control of (target ' + PERM + '(?: you control)?) and (?:another )?(target ' + PERM + '(?: an opponent controls| you don\'t control)?) that shares (a card type|one of those types) with it$').exec(s)))
+    return { form: 'exchange', self: false, a: m[1], b: m[2], pairShare: /^a card/.test(m[3]) ? 'card' : 'named', dur: 'perm', ownQual: true };
+  // T326: "… and target permanent you neither own nor control" (Conjured Currency): of another player, not yours by ownership either
+  if ((m = new RegExp('^exchange control of (this ' + PERM + '|~|target ' + PERM + '(?: you control)?) and (target ' + PERM + '(?: an opponent controls| you don\'t control| you neither own nor control)?(?: with power 3 or less| with equal or lesser mana value)?)$').exec(s))) {
     // (T226: "… and target nonland permanent an opponent controls with equal or lesser mana value" (Puca's Mischief): rd.mvLe)
     if (/ with equal or lesser mana value$/.test(m[2])) return { form: 'exchange', self: !/^target/.test(m[1]), a: m[1], b: m[2].replace(/ with equal or lesser mana value$/, ''), mvLe: true, dur: 'perm' };
     return { form: 'exchange', self: !/^target/.test(m[1]), a: m[1], b: m[2], dur: 'perm' };
@@ -170,8 +181,9 @@ function readWords0(s0, at, def) {
   if ((m = new RegExp('^exchange control of (this ' + PERM + '|~) and up to one (target ' + PERM + '(?: an opponent controls| you don\'t control)?)$').exec(s))) return { form: 'exchange', self: true, a: m[1], b: m[2], upTo: true, dur: 'perm' };
   // "exchange control of two target permanents that share a card type" (Shifting Loyalties, Role Reversal), "… two target
   // creatures you don't control" (Visions of Duplicity), "… two target nonlegendary creatures" (Djinn of Infinite Deceits)
-  if ((m = /^exchange control of two target (nonlegendary )?(creatures|permanents|artifacts|lands|enchantments)( you don't control)?( that share a (?:card|permanent) type)?$/.exec(s)) && (m[2] !== 'creatures' || m[1] || m[3] || m[4]))
-    return { form: 'exchange', two: true, noun2: m[2].replace(/s$/, ''), nonleg: !!m[1], notYours: !!m[3], share: m[4] ? (/permanent type/.test(m[4]) ? 'permanent' : 'card') : null, dur: 'perm', ownQual: true };
+  // (T326: "two target nonbasic, noncreature permanents that share a card type" (The Trickster-God's Heist): rd.nonbasic, rd.noncreature)
+  if ((m = /^exchange control of two target (nonlegendary |nonbasic, noncreature )?(creatures|permanents|artifacts|lands|enchantments)( you don't control)?( that share a (?:card|permanent) type)?$/.exec(s)) && (m[2] !== 'creatures' || m[1] || m[3] || m[4]))
+    return { form: 'exchange', two: true, noun2: m[2].replace(/s$/, ''), nonleg: m[1] === 'nonlegendary ', nonbasic: m[1] === 'nonbasic, noncreature ' || undefined, noncreature: m[1] === 'nonbasic, noncreature ' || undefined, notYours: !!m[3], share: m[4] ? (/permanent type/.test(m[4]) ? 'permanent' : 'card') : null, dur: 'perm', ownQual: true };
   if (/^exchange control of two (?:other )?target (?:creatures|permanents|artifacts)(?: controlled by different players)?$/.test(s)) return { form: 'exchange', two: true, dur: 'perm', other: /two other/.test(s) };
   // "until end of turn, gain control of …"
   const d = durOf(s); if (!d) return null;
@@ -242,7 +254,9 @@ function read(e, a, def, clause) {
   let s = lc(clause != null ? clause : e.text);
   if (!s && a && (a.kind === 'static' || VERB.test(lc(a.text)))) s = lc(a.text);   // an effect filed without words: its ability's
   const at = lc(a && a.text);
-  const sub = t => { if (nm) t = t.split(nm).join('~'); if (short && short.length > 3) t = t.split(short).join('~'); return t; };
+  // (T326: "<Name> of <Place>" calls itself by its first name: "Starke" for Starke of Rath)
+  const first = (/^([a-z'-]{4,}) of [a-z]/.exec(short) || [])[1];
+  const sub = t => { if (nm) t = t.split(nm).join('~'); if (short && short.length > 3) t = t.split(short).join('~'); if (first) t = t.replace(new RegExp('\\b' + first + '\\b', 'g'), '~'); return t; };
   s = sub(s);
   const key = s + '|' + ((def && def.name) || '') + '|' + at.length;
   if (e.rd && e.rd.key === key) return e.rd;

@@ -2193,7 +2193,7 @@ class Game {
     if (Object.keys(put).length) { this.dirty(); if (this.table) this.table.crossDirty = true; if (this.isCreature(obj) && by.dmgKey) by.ctrCreatureKey = by.dmgKey(); if (put['+1/+1']) this.p11Key = this.dmgKey(); if (by.dmgKey) { const k = by.dmgKey(); if (this.isCreature(obj) && put['+1/+1']) by.p11ByKey = k; const was = obj.ctrPut && obj.ctrPut.by === by && obj.ctrPut.key === k ? obj.ctrPut : null; obj.ctrPut = { by, key: k, p11: !!put['+1/+1'] || !!(was && was.p11) }; } }   // (Sigardian Paladin, Fractal Tender, Beast: who put counters, this turn)   // (p11Key: "a +1/+1 counter was put on a permanent under your control this turn", Fairgrounds Trumpeter)   // P33d: "if you put a counter on a creature this turn"
     // one event per kind (kind-named triggers hear theirs); `bundle` is the whole event, `first` marks its first kind so a
     // "one or more counters" trigger (read/put_counter.js: trigger.rdOnce) triggers once for it (Aragorn's ruling)
-    if (put['+1/+1'] && this.isCreature(obj) && by.turnLog) by.turnLog('p11put').push({ n: put['+1/+1'], ctl: this, obj });   // T110: '+1/+1 counters you've put on creatures under your control this turn' (the player putting them)
+    if (put['+1/+1'] && this.isCreature(obj) && by.turnLog) by.turnLog('p11put').push({ n: put['+1/+1'], ctl: this, obj, moves: obj.moves || 0 });   // (T326 moves: the same object, Kid Loki)   // T110: '+1/+1 counters you've put on creatures under your control this turn' (the player putting them)
     Object.keys(put).forEach((kind, i) => this.emit('counter_placed', { obj, kind, amount: put[kind], bundle: put, first: i === 0, by }));
     return put;
   }
@@ -6809,6 +6809,15 @@ class Game {
         if (!this.table.stack.some(it => it.obj !== obj && (it.kind !== 'spell' || (it.obj && it.obj.zone === 'stack')) && effects.counterFits(e, it, this))) return false;
         continue;
       }
+      // T326: "… time counters from / on target permanent [with a time counter on it] or suspended card" (Shivan Sand-Mage, Fury
+      // Charm; effects.js timeTarget): a permanent (with a time counter, to put) or a suspended card in any exile
+      if (e.op === 'remove_counter' || e.op === 'put_counter') {
+        if (/\btime counters? (?:from|on) target permanent(?: with a time counter on it)? or suspended card\b/i.test(String(e.text || ''))) {
+          const gs = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
+          if (!gs.some(h => h.bf.some(x => x !== obj && (e.op === 'remove_counter' || ((x.counters || {}).time || 0) > 0)) || h.you.exile.some(x => h.suspendedNow(x)))) return false;
+          continue;
+        }
+      }
       // T72: "gain control of target spell" (read/gain_control.js form 'spell'): a spell on the stack other than this one
       if (e.op === 'gain_control' && e.rd && e.rd.form === 'spell') {
         if (!this.table) continue;
@@ -6831,6 +6840,9 @@ class Game {
       if (/\b(any target|target player or|or player)\b/i.test(String(e.text || f.text || ''))) continue;
       if (e.target.who === 'target_player' || e.target.who === 'target_opponent' || /\btarget (?:player|opponent)'s (?:graveyard|library|hand)\b/i.test(String(e.text || f.text || ''))) continue;   // the target is a player ("exile target player's graveyard")
       const any = Object.assign({}, f, { controller: null });
+      // T326: "… that shares a card type with it" (Daring Thief, Legerdemain) names the other target: a pair the effect checks on
+      // resolution (601.2c), not a quality of this one alone; whether any target is there is asked without it
+      if (any.text && / that shares (?:a (?:card|permanent|creature) type|one of those types) with (?:it|that [a-z]+)$/i.test(any.text)) { const t = any.text.replace(/ that shares (?:a (?:card|permanent|creature) type|one of those types) with (?:it|that [a-z]+)$/i, ''); any.text = t; any.rdq = null; any.textHead = null; if (/^(?:permanent|creature|artifact)?(?: an opponent controls| you control)?$/i.test(t)) delete any.text; }
       const own = f.controller === 'you', theirs = f.controller === 'opp';
       if (f.zone === 'graveyard' || e.zone_from === 'graveyard') {
         const gys = own ? [this.you.graveyard] : [this.you.graveyard].concat(this.table ? this.livingOpps().map(p => p.game.you.graveyard) : []);
@@ -8960,7 +8972,9 @@ class Game {
     };
     // T326: "When you lose control of the creature, tap it" (Ray of Command, read/gain_control.js tapOnLose): as it goes back
     if (opts.tapOnLose) { const back0 = n.stolen.back; n.stolen.back = () => { const held = n.zone === 'battlefield' && !!n.stolen; back0(); if (held && !n.stolen && o.zone === 'battlefield' && !o.tapped) { o.tapped = true; h.dirty(); this.note(`    ${o.def.name} is tapped as ${this.name} loses control of it`); } }; }
-    if (opts.temp) ((this.table && this.table.active) || this).endStep.push(() => { if (n.stolen) { n.damage = 0; n.stolen.back(); } });   // the end of this turn, whoever's it is
+    // the end of this turn, whoever's it is: in the cleanup step (514.2), after the end step's triggers have resolved (T326:
+    // Angrath, the Flame-Chained's "sacrifice it at the beginning of the next end step" sees it still under this player)
+    if (opts.temp) { const back = () => { if (n.stolen) { n.damage = 0; n.stolen.back(); } }; back.cleanup = true; ((this.table && this.table.active) || this).endStep.push(back); }
     return n;
   }
   /** A control effect with a duration ends (its condition no longer holds): the permanent goes back to its owner's control. */
@@ -10098,8 +10112,10 @@ class Game {
     if (!this.over) {
       this._phase('end'); require('./copy-fx').endStep(this); this.emit('end_step'); this.flush();   // (T234: a copy "until the next end step" ends as it begins)
       if (this.you.monarch && !this.over) { this.note('    monarch: draw a card'); this.draw(1); this.flush(); }
+      const cl = []; for (let i = this.endStep.length - 1; i >= 0; i--) if (this.endStep[i].cleanup) cl.unshift(this.endStep.splice(i, 1)[0]);   // (T326: the cleanup step's, run after)
       this.runAt(this.endStep);
       this.flush();
+      if (cl.length && !this.over) { for (const f of cl) f(); this.flush(); }
     }
   }
   _endTurnStats() {
@@ -10642,7 +10658,6 @@ const K2_WRONG = {
   "Sigarda, Heron's Grace": '"You and Humans you control have hexproof": hexproof for the player is not modelled (opponents can still target you)',
   'Blinding Beam': 'mode 2: "creatures don\'t untap during target player\'s next untap step" freezes that player\'s non-creature permanents too',
   "Abuna's Chant": 'mode 2: "prevent the next 5 damage that would be dealt to target creature this turn" has no target and does nothing',
-  'Plunge into Darkness': 'mode 2: "look at that many cards … put one into your hand and exile the rest" does not exile the rest',
   'Twisted Reflection': 'mode 2: switching a creature\'s power and toughness is not modelled',
   'Beck // Call': 'Beck: "whenever a creature enters this turn, you may draw a card" does nothing',
   'Give // Take': 'Take: "remove all +1/+1 counters from target creature you control. Draw that many cards" removes one and draws none',

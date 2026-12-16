@@ -188,8 +188,7 @@
      "the deck check never saw this work: Whenever an opponent casts a spell, if this card is suspended, remove a time counter from it."
     ],
     "Fury Charm": [
-     "the deck check never saw this work: • Remove two time counters from target permanent or suspended card.",
-     "the engine can't yet do: • Remove two time counters from target permanent or suspended card."
+     "the deck check never saw this work: • Remove two time counters from target permanent or suspended card."
     ],
     "Inspiring Refrain": [
      "the deck check never saw this work: Exile Inspiring Refrain with three time counters on it."
@@ -210,8 +209,9 @@
      "the deck check never saw this work: Add {R} for each card in target opponent's hand."
     ],
     "Shivan Sand-Mage": [
-     "the deck check never saw this work: • Remove two time counters from target permanent or suspended card.",
-     "the engine can't yet do: • Remove two time counters from target permanent or suspended card."
+     "the deck check never saw this work: When this creature enters, choose one —",
+     "the deck check never saw this work: • Put two time counters on target permanent with a time counter on it or suspended card.",
+     "the deck check never saw this work: • Remove two time counters from target permanent or suspended card."
     ],
     "Sphinx of the Second Sun": [
      "the engine can't yet do: At the beginning of each of your postcombat main phases, there is an additional beginning phase after this phase."
@@ -220,16 +220,11 @@
      "the deck check never saw this work: Into the TARDIS — Whenever The Ninth Doctor becomes untapped during your untap step, you get an additional upkeep step after this step."
     ],
     "Timebender": [
-     "the deck check never saw this work: When this creature is turned face up, choose one —",
-     "the deck check never saw this work: • Put two time counters on target permanent with a time counter on it or suspended card.",
-     "the deck check never saw this work: • Remove two time counters from target permanent or suspended card.",
-     "the engine can't yet do: • Put two time counters on target permanent with a time counter on it or suspended card.",
-     "the engine can't yet do: • Remove two time counters from target permanent or suspended card."
+     "the deck check never saw this work: • Put two time counters on target permanent with a time counter on it or suspended card."
     ],
     "Timecrafting": [
      "the deck check never saw this work: • Put X time counters on target permanent with a time counter on it or suspended card.",
      "the deck check never saw this work: • Remove X time counters from target permanent or suspended card.",
-     "the engine can't yet do: • Put X time counters on target permanent with a time counter on it or suspended card.",
      "the engine can't yet do: • Remove X time counters from target permanent or suspended card."
     ],
     "Wibbly-wobbly, Timey-wimey": [
@@ -1460,8 +1455,7 @@
    "hash": "09e31a193bb7c4145bcf07b123635fc5061af12c",
    "problems": {
     "Communal Brewing": [
-     "the deck check never saw this work: When this enchantment enters, any number of target opponents each draw a card.",
-     "the deck check never saw this work: Whenever you cast a creature spell, that creature enters with X additional +1/+1 counters on it, where X is the number of ingredient counters on this enchantment."
+     "the deck check never saw this work: When this enchantment enters, any number of target opponents each draw a card."
     ],
     "Hoofprints of the Stag": [
      "the deck check never saw this work: {2}{W}, Remove four hoofprint counters from this enchantment: Create a 4/4 white Elemental creature token with flying."
@@ -2473,9 +2467,6 @@
     "Campsite Cuisine": [
      "the deck check never saw this work: When you do, up to X target attacking creatures each get +3/+3 and gain trample and indestructible until end of turn.",
      "the deck check never saw this work: Whenever you attack, you may sacrifice X Foods."
-    ],
-    "Hundred-Handed One": [
-     "the engine can't yet do: As long as this creature is monstrous, it has reach and can block an additional ninety-nine creatures each combat."
     ],
     "Life Goes On": [
      "the deck check never saw this work: You gain 4 life."

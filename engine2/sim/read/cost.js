@@ -607,7 +607,10 @@ function readReduction(e, a, def) {
   if (a.kind !== 'static') {
     const tm = /^(the next (?:(noncreature|creature|artifact|instant or sorcery|instant|sorcery) )?spell you cast this turn costs|(artifact|creature|noncreature|instant and sorcery) spells you cast this turn cost) \{(\d+)\} less to cast\.?$/i.exec(trim(text || at).replace(/\s+/g, ' ').replace(/^(?:[ivx]+(?:, [ivx]+)*) [—–-] /i, ''));   // (a chapter's "II — ")
     if (tm) return { scope: 'turn', next: !!/^the next/i.test(tm[1]), kind: lc(tm[2] || tm[3] || '').replace(' and ', ' or ') || null, n: +tm[4] };
-    const tw = turnCutWords(e, text || at) || (text && /^can be cast without paying its mana cost\.?$/i.test(trim(text)) ? turnCutWords(e, at) : null); if (tw) return tw;   // (T259: the data's fragment of the sentence)
+    const tw = turnCutWords(e, text || at) || (text && /^can be cast without paying its mana cost\.?$/i.test(trim(text)) ? turnCutWords(e, at) : null);
+    // T326: the data's condition only restates the cut's own "the next <kind> spell you cast this turn" (Invasion of the Giants III)
+    if (tw && !tw.unread && tw.next && e && e.condition && /^the next (?:[a-z ,/-]+ )?spell you cast this turn$/i.test(trim(e.condition.text || '')) && lc(text || at).includes(lc(trim(e.condition.text)))) tw.condRead = true;
+    if (tw) return tw;   // (T259: the data's fragment of the sentence)
   }
   // "… you may play / cast it without paying its mana cost" split from the play_from_zone (or cast-copy) effect of the same
   // ability that reads the whole sentence as free (Geode Golem, Isochron Scepter, Dauthi Voidwalker): that part casts it free.

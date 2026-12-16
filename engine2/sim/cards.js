@@ -218,6 +218,121 @@ function distributeX(a) {
   if (!m || m[3].trim().toLowerCase() !== String(e.n.formula || '').trim().toLowerCase() || String(s.counter_kind || '').toLowerCase() !== m[1].toLowerCase()) return null;
   return Object.assign({}, a, { effects: [Object.assign({}, s, { n: e.n, text: `distribute X ${m[1]} counters among ${m[2]}` })] });
 }
+/**
+ * T326 (Cid, Timeless Artificer: "Artifact creatures and Heroes you control get +1/+1 for each …"): the data's static pump has
+ * no target, so it was the source's own (Game#continuous self). The phrase is the filter (filter.js reads the union).
+ */
+function unionLordScope(a) {
+  if (!a || a.kind !== 'static' || a.applies_to || !Array.isArray(a.effects) || a.effects.length !== 1) return null;
+  const e = a.effects[0];
+  if (!e || e.op !== 'pump' || (e.target && e.target.object)) return null;
+  const m = /^((?:(?:artifact|enchantment|legendary) )?creatures and [a-z]+ you control) get [+-]/i.exec(String(a.text || ''));
+  if (!m) return null;
+  return Object.assign({}, a, { effects: [Object.assign({}, e, { target: { who: 'you', object: { controller: 'you', text: m[1] } } })] });
+}
+/**
+ * T326 (Glacial Revelation: "Reveal the top six cards of your library. You may put any number of snow permanent cards from among
+ * them into your hand."): the data files the pick as a draw of a count; it is a pick from the cards revealed (read/search_library.js
+ * form 'among', effects.js pickLooked), refiled as that.
+ */
+// T326: "exile up to one target Assassin card or card with freerunning from your graveyard" (Jacob Frye): the data keeps the
+// subtype as the filter's sub ANDed with "card with freerunning", an Assassin card WITH freerunning. The filter gets the
+// union words (filter.js reads "<sub> card or card with <keyword>"), no sub.
+function subOrKeyword(a) {
+  if (!a || !Array.isArray(a.effects)) return null;
+  let ch = false;
+  const effects = a.effects.map(e => {
+    const o = e && e.target && e.target.object;
+    if (!o || !Array.isArray(o.sub) || o.sub.length !== 1) return e;
+    const k = /^cards? with ([a-z]+)$/i.exec(String(o.text || '').trim()), s = String(o.sub[0]).toLowerCase();
+    if (!k || !new RegExp('\\b' + s + ' cards? or (?:an? )?cards? with ' + k[1].toLowerCase() + '\\b').test(String(e.text || '').toLowerCase())) return e;
+    ch = true;
+    const no = Object.assign({}, o, { text: s + ' card or card with ' + k[1].toLowerCase() }); delete no.sub;
+    return Object.assign({}, e, { target: Object.assign({}, e.target, { object: no }) });
+  });
+  return ch ? Object.assign({}, a, { effects }) : null;
+}
+// T326: "Each player's life total becomes the number of creatures they control." (Shaman of Forgotten Ways) filed as a set_pt
+// with the count as words: the life effect (read/gain_life.js 'set', as Biorhythm's data has it), the count of that type
+function lifeSetFiled(a) {
+  if (!a || !Array.isArray(a.effects)) return null;
+  let ch = false;
+  const fix = l => l.map(e => {
+    if (e && Array.isArray(e.sub)) { const sub = fix(e.sub); if (sub !== e.sub) return Object.assign({}, e, { sub }); }
+    if (!e || e.op !== 'set_pt' || !/^each player'?s life total becomes the number of (creature|artifact|land|enchantment)s they control\.?$/i.test(String(e.text || '').trim())) return e;
+    const t = /the number of ([a-z]+)s they control/i.exec(e.text)[1].toLowerCase();
+    ch = true;
+    return Object.assign({}, e, { op: 'gain_life', n: { kind: 'count', of: { types: [t], controller: 'any' } } });
+  });
+  const effects = fix(a.effects);
+  return ch ? Object.assign({}, a, { effects }) : null;
+}
+// T326: "Target creature you control gets +2/+0 … When that creature dies this turn, create a 1/1 … Spirit" (Blessed Defiance):
+// an instant's or sorcery's delayed trigger filed as a triggered ability of its own (a spell's triggered ability never
+// triggers). It joins the ability before it: its effects with the condition "When that creature dies this turn"
+// (effects.js runList, read/branch.js flow 27: a delayed trigger on that ability's creature).
+function spellDiesThisTurn(abs, face) {
+  const card = ((face && face.types && face.types.card) || []).map(t => String(t).toLowerCase());
+  if (!Array.isArray(abs) || abs.length < 2 || !card.some(t => t === 'instant' || t === 'sorcery')) return abs;
+  const out = [];
+  for (const a of abs) {
+    const t = a && a.trigger, prev = out[out.length - 1];
+    const m = a && a.kind === 'triggered' && t && t.event === 'dies' && /^when that creature dies this turn, /i.test(String(a.text || '').trim());
+    if (m && prev && prev.kind !== 'triggered' && Array.isArray(prev.effects) && Array.isArray(a.effects) && a.effects.length && a.effects.every(e => e && !e.condition)) {
+      out[out.length - 1] = Object.assign({}, prev, { effects: prev.effects.concat(a.effects.map(e => Object.assign({}, e, { condition: { text: 'When that creature dies this turn' } }))), text: String(prev.text || '') + ' ' + String(a.text || '') });
+      continue;
+    }
+    out.push(a);
+  }
+  return out;
+}
+// T326: "put a charge counter on it or remove one from it. When you remove a counter this way, choose one — …" (Immard, the
+// Stormcleaver): the data's choice keeps the reflexive modal after the remove with no condition, so it ran with nothing
+// removed. It is a reflexive "when you do" (603.12): only when the remove before it removed one.
+function removeThisWay(a) {
+  if (!a || !Array.isArray(a.effects)) return null;
+  let ch = false;
+  const fix = l => { let out = l; l.forEach((e, i) => {
+    if (e && e.op === 'modal' && e.modes && Array.isArray(e.modes.options)) { const opts = e.modes.options.map(o => Array.isArray(o) ? fix(o) : o); if (opts.some((o, k) => o !== e.modes.options[k])) { if (out === l) out = l.slice(); out[i] = Object.assign({}, e, { modes: Object.assign({}, e.modes, { options: opts }) }); } }
+    const prev = i > 0 ? l[i - 1] : null;
+    if (e && e.op === 'modal' && !e.condition && prev && prev.op === 'remove_counter' && /^when you remove a counter this way, choose one$/i.test(String(e.text || '').trim())) { if (out === l) out = l.slice(); out[i] = Object.assign({}, out[i], { condition: { text: 'When you do' } }); ch = true; }
+  }); return out; };
+  const effects = fix(a.effects);
+  return ch ? Object.assign({}, a, { effects }) : null;
+}
+/** T326: "Create two 1/1 white Warrior creature tokens. They gain first strike until end of turn." (Mardu Charm) with the
+ *  keyword filed as the token's own ability ("first strike until end of turn"): the token as printed, then the grant to the
+ *  tokens just made (read/grant_keyword.js lastRef), as the data files it elsewhere (Saheeli's Thopters). Modes too. */
+function tokenGainSplit(a) {
+  if (!a || !Array.isArray(a.effects)) return null;
+  let ch = false;
+  const fix = l => { const out = [];
+    for (const e of l) {
+      if (e && e.op === 'modal' && e.modes && Array.isArray(e.modes.options)) { const opts = e.modes.options.map(o => Array.isArray(o) ? fix(o) : o); if (opts.some((o, k) => o !== e.modes.options[k])) { out.push(Object.assign({}, e, { modes: Object.assign({}, e.modes, { options: opts }) })); continue; } }
+      const m = e && e.op === 'create_token' && e.token && /^([a-z ]+?) until end of turn$/i.exec(String(e.token.abilities_text || '').trim());
+      const kw = m && m[1].toLowerCase();
+      if (m && /^(?:flying|first strike|double strike|haste|trample|vigilance|lifelink|deathtouch|menace|reach|indestructible|hexproof)$/.test(kw) && new RegExp('\\. they gain ' + kw + ' until end of turn\\.?$', 'i').test(String(e.text || '').trim())) {
+        ch = true;
+        out.push(Object.assign({}, e, { token: Object.assign({}, e.token, { abilities_text: null }) }));
+        out.push({ op: 'grant_keyword', keyword: kw, duration: 'eot', text: 'They gain ' + kw + ' until end of turn.' });
+        continue;
+      }
+      out.push(e);
+    }
+    return out.length === l.length && out.every((x, i) => x === l[i]) ? l : out; };
+  const effects = fix(a.effects);
+  return ch ? Object.assign({}, a, { effects }) : null;
+}
+function amongToHand(a) {
+  if (!a || !Array.isArray(a.effects)) return null;
+  let hit = false;
+  const effects = a.effects.map(e => {
+    if (!e || e.op !== 'draw' || !e.n || e.n.kind !== 'count' || !e.n.of || !/\bamong them$/i.test(String(e.n.of.text || '').trim())) return e;
+    if (!/^you may put any number of [a-z ]+ cards from among them into your hand\.?$/i.test(String(e.text || '').trim())) return e;
+    hit = true; const x = Object.assign({}, e, { op: 'search_library' }); delete x.n; return x;
+  });
+  return hit ? Object.assign({}, a, { effects }) : null;
+}
 function payXCapped(a) {
   if (!a || !Array.isArray(a.effects)) return null;
   let hit = false;
@@ -359,9 +474,9 @@ function buildDef(entry) {
       }
     }
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
-    def.abilities = require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(splitSpentRider(face.abilities || [])))));   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
+    def.abilities = spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(splitSpentRider(face.abilities || []))))), face);   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
-    def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => distributeX(a) || a);   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
+    def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];

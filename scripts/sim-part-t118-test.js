@@ -50,7 +50,8 @@ const ROWS = [
   // asCastTargets; played in sim-part-t326-test.js)
   ['Reap: X counted for the target opponent as it is cast: read', 'Reap', () => gapOf('Reap'), 'read'],
   ['Spoils of Evil: target opponent\'s graveyard unread: a gap', 'Spoils of Evil', () => gapOf('Spoils of Evil'), 'gap'],
-  ['Nyxathid: the chosen player\'s hand: a gap', 'Nyxathid', () => gapOf('Nyxathid'), 'gap'],
+  // (T326: read since: read/amount.js 'chosenCards' counts the one player Nyxathid chose; play rows in sim-part-t326-test.js)
+  ['Nyxathid: the chosen player\'s hand: read (the one chosen player)', 'Nyxathid', () => gapOf('Nyxathid'), 'read'],
   ['Jeska\'s Will: the hand count has its own target: read', 'Jeska\'s Will', () => gapOf('Jeska\'s Will'), 'read'],
   ['Clone Legion: the effect\'s own target player: read', 'Clone Legion', () => gapOf('Clone Legion'), 'read'],
   // ── sound (asserted, unchanged) ──

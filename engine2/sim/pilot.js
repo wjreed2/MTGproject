@@ -2228,6 +2228,19 @@ function makePilot(options) {
         if (ops.length === 2 && ops.includes('tap') && ops.includes('untap') && ctx && ctx.picked) {
           const tgt = (M.options || []).flatMap(o => [].concat(o)).map(x => ctx.picked.get(x)).find(v => v && v.length);
           if (tgt && tgt[0] && tgt[0].def) { const i = ops.indexOf(this.chooseTapOrUntap(g, tgt[0], ctx)); if (i >= 0 && legal.includes(i)) return [i]; } } }
+      // T326: "put a charge counter on it or remove one from it" (Immard, the Stormcleaver; Jinxed Choker): remove one when there
+      // is one and removing does something ("When you remove a counter this way, choose one") or the counters hurt us ("deals
+      // damage to you equal to the number of charge counters on it"); else put one
+      { const os = M.options || [], src = ctx && ctx.src, f = o => [].concat(o)[0];
+        const pi = os.findIndex(o => f(o) && f(o).op === 'put_counter' && [].concat(o).length === 1), ri = os.findIndex(o => f(o) && f(o).op === 'remove_counter');
+        const selfT = x => !!(x && x.target && x.target.object && x.target.object.or_self);
+        if (os.length === 2 && pi >= 0 && ri >= 0 && src && f(os[ri]).counter_kind && f(os[pi]).counter_kind === f(os[ri]).counter_kind && selfT(f(os[ri])) && selfT(f(os[pi]))) {
+          const k = String(f(os[ri]).counter_kind).toLowerCase(), have = ((src.counters || {})[k] || 0) > 0;
+          const hurts = new RegExp('deals damage to you equal to the number of ' + k + ' counters').test(String(src.def.text || '').toLowerCase());
+          const pays = [].concat(os[ri]).length > 1;
+          const want = have && (hurts || pays) ? ri : pi;
+          if (legal.includes(want)) return [want];
+        } }
       // Transmutation Font: its tutor needs tokens with different names: make one it does not have yet.
       if (rd.diffNames && rd.form === 'choice') {
         const have = new Set(g.bf.filter(o => o.isToken).map(o => o.def.name.toLowerCase()));
@@ -3275,7 +3288,13 @@ function makePilot(options) {
      * smallest hand; "any number" or "up to": only itself. */
     chooseTargetPlayers(g, legal, min, max, ctx, e) {
       const self = legal.filter(p => p.self), opps = legal.filter(p => p.opp).sort((a, b) => (a.opp.game ? a.opp.game.you.hand.length : a.opp.hand || 0) - (b.opp.game ? b.opp.game.you.hand.length : b.opp.hand || 0));
-      if (e && (e.op === 'mill' || e.op === 'discard' || e.op === 'lose_life' || e.op === 'exile')) return opps.slice(0, max);   // P46: "any number of target players each mill …" (T75: and discard; T71: lose life, exile): the opponents
+      if (e && (e.op === 'mill' || e.op === 'discard' || e.op === 'lose_life' || e.op === 'exile')) return opps.slice(0, max);
+      // T326 (Soul Conduit, Axis of Mortality: two target players exchange life totals): itself and the opponent with the most life,
+      // only when that is more than its own; otherwise none
+      if (e && e.op === 'gain_life' && e.rd && e.rd.form === 'exchange' && e.rd.with === 'two') {
+        const lifeO = p => (p.opp.game ? p.opp.game.you.life : p.opp.life || 0), top = opps.slice().sort((a, b) => lifeO(b) - lifeO(a))[0];
+        return self.length && top && lifeO(top) > g.you.life ? [self[0], top] : [];
+      }   // P46: "any number of target players each mill …" (T75: and discard; T71: lose life, exile): the opponents
       const out = self.slice(0, Math.min(1, max));
       for (const p of opps) if (out.length < min) out.push(p);
       return out.slice(0, max);

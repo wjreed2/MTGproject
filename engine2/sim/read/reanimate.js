@@ -298,6 +298,8 @@ function grammar(rd, w) {
   s = s.replace(/^instead /, () => { rd.instead = true; return ''; });
   // a die result's row ("1—9 | return …"): the roll part reads the row; the sentence is the rest
   s = s.replace(/^\d+(?:—\d+|\+)? \| /, () => { rd.dieRow = true; return ''; });
+  // T326: the ability's cost left in the effect's words ("{T}: Return target noncreature artifact card …", Salvaging Station)
+  s = s.replace(/^(?:\{[a-z0-9/]+\}(?:,\s*)?)+: (?=(?:you may )?return\b)/, '');
   // an earlier step in the same sentence ("mill three cards, then you may return …", "destroy all creatures, then return …"):
   // that step is its own effect
   { const t = /^(?:[^,"]*?(?:mill|discard|exile|destroy|sacrifice|surveil|draw)[^,"]*?), then (?=(?:you may )?(?:return|put)\b)/.exec(s); if (t) s = s.slice(t[0].length); }

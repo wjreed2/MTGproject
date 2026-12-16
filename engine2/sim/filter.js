@@ -79,6 +79,13 @@ function interpretText(text) {
     // source Aura enchants (Game obj.enchantsPlayer, 303.4); an Aura enchanting no player matches nothing
     eat(/\benchanted player controls\b/g, (g, o, src) => !!(src && src.enchantsPlayer) && (o.home || g) === src.enchantsPlayer);
     eat(/\battached to you\b/g, (g, o, src) => { const me = (src && src.home) || g; return !!o.enchantsPlayer && o.enchantsPlayer === me; });
+    // T326: "Artifact creatures and Heroes you control" (Cid, Timeless Artificer): either one, a union (an artifact creature, or a
+    // creature of that subtype); the plural's singular is a known subtype
+    { const um = /^(?:(artifact|enchantment|legendary) )?creatures and ([a-z]+) you control$/.exec(key);
+      const sing = um && [um[2].replace(/oes$/, 'o'), um[2].replace(/ies$/, 'y'), um[2].replace(/ves$/, 'f'), um[2].replace(/s$/, '')].find(x => x !== um[2] && require('./read/filter').isSub(x));
+      if (sing) { const ty = um[1] || null;
+        eat(/^(?:(?:artifact|enchantment|legendary) )?creatures and [a-z]+(?= you control$)/, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false;
+          const tyOk = !ty || (ty === 'legendary' ? !!o.def.isLegendary : (h.chars(o).types || o.def.types).has(ty)); return tyOk || hasSub(h, o, sing); }); } }
     // "Creatures you control that are Zombies and/or tokens" (On Wings of Gold): of that subtype, or a token (either)
     { const zm = /\bthat are ([a-z]+?)s and\/or tokens\b/.exec(rest);
       if (zm && require('./read/filter').isSub(zm[1])) { const t = zm[1]; eat(/\bthat are [a-z]+?s and\/or tokens\b/g, (g, o) => !!o.isToken || (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling)); } }
@@ -134,6 +141,20 @@ function interpretText(text) {
   // "Equipped creature" on an Equipment/Aura is the thing it is attached to; anywhere else it is any creature wearing one.
   // T220: "for each Aura and Equipment attached to it" in an Equipment's "Equipped creature gets …" (read/amount.js parse): its host
   eat(/\battached to (?:equipped|enchanted) creature\b/g, (g, o, src) => !!src && !!src.attachedTo && o.attachedTo === src.attachedTo);
+  // T326: "Dragons your team controls have double strike" (Sylvia Brightspear): a Commander table has no teams, so your team is
+  // you (810; read/branch.js "if your team controls"): this source's controller's
+  eat(/\byour team controls?\b/g, (g, o, src) => { const me = (src && src.home) || g; return o.zone === 'battlefield' && (me.bf || []).includes(o); });
+  // T326: "Creatures you control that are equipped get +1/+0" (Hexgold Hoverwings, Long-Lost Lances): any Equipment attached,
+  // anyone's, not only this one (an Equipment's own "equipped creature" is its host, below)
+  // T326: "Other creatures you control that are enchanted by Auras you control" (Archon of the Wild Rose): an Aura of this
+  // source's controller attached to it
+  eat(/\b(?:that (?:are|is) )?enchanted by (?:an? )?auras? you control\b/g, (g, o, src) => { const me = (src && src.home) || g;
+    return ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h === me && h.bf.some(x => x.attachedTo === o && x.def.isAura)); });
+  // T326: "Each creature you control that you've put one or more +1/+1 counters on this turn" (Kid Loki): this source's
+  // controller put them on this object this turn (Game#turnLog p11put)
+  eat(/\bthat you'?ve put one or more \+1\/\+1 counters on this turn\b/g, (g, o, src) => { const me = (src && src.home) || g;
+    return !!me.turnLog && me.turnLog('p11put').some(x => x.obj === o && x.moves === (o.moves || 0)); });
+  eat(/\bthat are equipped\b/g, (g, o) => ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.isEquipment)));
   eat(/\b(equipped|enchanted|fortified)(?: (creature|permanent|land|artifact|planeswalker))?\b/g, (g, o, src) => {
     // (a bestow card as a creature enchants nothing: its "enchanted creature" is no creature at all)
     if (src && (src.def.isEquipment || src.def.isAura || src.attachedTo || src.def.bestowDef || src.def.bestowed)) return src.attachedTo === o || (o.zone !== 'battlefield' && src.lastHost === o && src.lastHostKey === g.turnKey && src.lastHostEntry === (o.bfEntries || 0));   // "whenever equipped creature dies"
@@ -155,6 +176,13 @@ function interpretText(text) {
     let m;
     while ((m = re.exec(rest))) { const k = m[1]; preds.push((g, o, src, ref) => kwOf(g, o, k, ref)); }
     rest = rest.replace(re, ' '); }
+  // T326: "an Assassin card or card with freerunning" (Jacob Frye): either the subtype (or card type) or the keyword ability
+  // (its characteristics: a card in a graveyard has its printed keywords, 702.1)
+  { const m = /\b(?:an? )?([a-z]+) cards? or (?:an? )?cards? with ([a-z]+)\b/.exec(rest);
+    const TY = ['artifact', 'creature', 'enchantment', 'instant', 'land', 'planeswalker', 'sorcery', 'battle', 'kindred'];
+    if (m && (TY.includes(m[1]) || ALL_SUBS.has(m[1]))) { const t = m[1], k = m[2];
+      eat(/\b(?:an? )?([a-z]+) cards? or (?:an? )?cards? with ([a-z]+)\b/g, (g, o, src, ref) => { const h = o.home || g;
+        return (TY.includes(t) ? [...(h.chars(o).types || o.def.types || [])].includes(t) : hasSub(h, o, t)) || kwOf(g, o, k, ref); }); } }
   // Tameshi: "noncreature permanents returned to hand" (an ltb event; the permanent is in a hand now).
   eat(/\b(?:are |is )?returned to (?:their owners?'? |its owner'?s |your |a )?hands?\b/g, (g, o) => o.zone === 'hand');
   eat(/\b(?:a player )?casts? their second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);   // Lotho: the spell is its caster's second this turn
@@ -331,6 +359,9 @@ function interpretText(text) {
     if (wm && wm[1] !== 'counters') { const k = wm[1]; preds.push((g, o) => !(((o.counters || {})[k] || 0) > 0)); }
     eat(/\bwithout (?:a |an |any )?(?!counters)[a-z0-9+\/-]+ counters? on (?:it|them)\b/g, null);
     eat(/\bwithout (?:any )?counters on (?:it|them)\b/g, (g, o) => !o.counters || !Object.values(o.counters).some(v => v > 0)); }
+  // T326: "Creatures you control with three or more +1/+1 counters on them have haste" (Runadi, Behemoth Caller): N or more of that kind
+  { const nm = /\bwith (\w+) or more ([a-z0-9+\/-]+) counters on (?:it|them)\b/.exec(rest), n = nm && num(nm[1]);
+    if (nm && n != null && nm[2] !== 'more') { const k = nm[2]; eat(/\bwith \w+ or more [a-z0-9+\/-]+ counters on (?:it|them)\b/g, (g, o) => (((o.counters || {})[k]) || 0) >= n); } }
   // "Each creature you control with a counter on it" (Cathedral Acolyte): a counter of any kind ("a" is not a kind).
   eat(/\bwith (?:a|one or more) counters? on (?:it|them)\b/g, (g, o) => !!o.counters && Object.values(o.counters).some(v => v > 0));
   eat(/\bwith (a |an |one or more )?(?!no )([a-z0-9+\/-]+) counters? on (it|them)\b/g, null);
@@ -381,6 +412,8 @@ function interpretText(text) {
   eat(/\battacking or blocking\b/g, (g, o) => !!o.attacking || (!!o.blocking && !!g.table && !!g.table.active && o.blocking === g.table.active.turnKey && !!g.table.active.combat));
   // T158: "target unblocked attacking creature" (Curtain of Light, Trap Runner): an attacker with no block-map entry (509.1h)
   eat(/\bunblocked attacking\b/g, (g, o) => { const h = o.home || g; return !!o.attacking && !(h.combat && h.combat.blocked && h.combat.blocked.has(o)); });
+  // T326: "another target nonattacking creature you control" (Spider-Man, To the Rescue): not attacking (before "attacking")
+  eat(/\bnon-?attacking\b/g, (g, o) => !o.attacking);
   eat(/\battacking\b/g, (g, o) => !!o.attacking);
   // "each blocked creature" (509.1h: an attacking creature that became blocked this combat stays blocked)
   eat(/(?<!un)\bblocked\b(?! by)/g, (g, o) => { const h = o.home || g; return !!o.attacking && !!h.combat && !!h.combat.blocked && h.combat.blocked.has(o); });
@@ -704,7 +737,9 @@ function subWord(g, w) {
   const v = w.replace(/ves$/, 'f');
   if (has(v)) return v;
   const y = w.replace(/ies$/, 'y');   // T267: "allies" (Ally: Vastwood Animist)
-  return y !== w && has(y) ? y : null;
+  if (y !== w && has(y)) return y;
+  const o = w.replace(/oes$/, 'o');   // T326: "Heroes" (Hero: Cid, Timeless Artificer)
+  return o !== w && has(o) ? o : null;
 }
 
 // "six or more lands", "a creature with power 4 or greater", "an Urza's Mine and an Urza's Tower",
@@ -878,7 +913,7 @@ function devotionOf(g, colors) {
 }
 function quantity(g, n, ctx, dflt) {
   const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
-  if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && !rda.t274 && !rda.t22 && !rda.t26 && !rda.t47 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.what === 'carry' && rda.step === 'counters_removed') && !(rda.count === 'counters' && (rda.of === 'self' || rda.of === 'host')))) return quantity0(g, n, ctx, dflt);
+  if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && !rda.t274 && !rda.t22 && !rda.t26 && !rda.t47 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && rda.count !== 'chosenCards' && !(rda.what === 'carry' && rda.step === 'counters_removed') && !(rda.count === 'counters' && (rda.of === 'self' || rda.of === 'host')))) return quantity0(g, n, ctx, dflt);
   let v;
   // T85: an X filed as the words 'X' (kind variable) after a step that fixed X ("you may pay X life, where X is …. If you do,
   // … put X +1/+1 counters": G'raha Tia): the X of this resolution
@@ -1292,6 +1327,8 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'handWay') return ctx && ctx.handWay ? ctx.handWay.length : 0;   // T203
     if (r.count === 'manifestedWay') return ctx && ctx.manifestedWay != null ? ctx.manifestedWay : 0;   // T180
     if (r.count === 'enteredTurn') return g.turnLog('perm').filter(x => (!r.nontoken || !(x.obj && x.obj.isToken)) && r.types.some(t => x.def.types.has(t))).length;
+    if (r.count === 'discardedPlayers') return (g.table ? g.table.games : [g]).filter(h => !h.eliminated && h.turnLog('discarded').length > 0).length;   // T326 (Azula, Ruthless Firebender)
+    if (r.count === 'oppsCmbTurn') { const k = g.dmgKey(); return g.livingOpps().filter(p => { const h = p.game || p; return h.you && h.you.cmbKey === k && (h.you.cmbN || 0) > 0; }).length; }   // T326 (Moonshae Pixie)
     if (r.count === 'oppsDealt') { const rs = (ctx && ctx.evt && ctx.evt.records) || []; const seen = new Set(); for (const x of rs) { const pl = x.to ? null : x.pl; const h = pl && (pl.game || pl); if (h && h !== g) seen.add(h); } return seen.size; }
     if (r.count === 'oppsCtlLast') { const L = ((ctx && ctx.last) || []).filter(o => o && o.zone === 'battlefield'); return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => L.some(o => h.bf.includes(o))).length; }   // T326 (Sudden Salvation)
     if (r.count === 'oppsMoreHand') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hand.length > g.you.hand.length).length;   // T326 (Consuming Tide)
@@ -2404,6 +2441,7 @@ function evalRd(g, rd, ctx, src) {
       return undefined;
     }
     case 'your_turn': return rd.neg ? !myTurn(g) : myTurn(g);
+    case 'your_step': return myTurn(g) && g.phase === rd.step;   // T326 (Closing Statement)
     case 'ring_tempted': return (g.ringTempted || 0) >= rd.n && (rd.bearer !== 'self' || (!!src && g.ringBearer === src && src.zone === 'battlefield'));   // T96 (read/branch.js)
     case 'attacked_you': return (g.table ? g.table.games : [g]).some(h => h !== g && h.attackPlan && h.bf.some(o => o.attacking && ((p => !!p && p.game === g)(h.attackPlan.get(o)) || (rd.walkers && h.walkerPlan && (w => !!w && w.zone === 'battlefield' && g.bf.includes(w))(h.walkerPlan.get(o))))));   // (T211 walkers: "you and/or a planeswalker you control")
     case 'that_attacked_last': { const ev = ctx && ctx.evt, p0 = ev && (ev.opp || ev.player); if (!p0) return false;   // T211 (O-Kagachi)
@@ -2696,6 +2734,8 @@ function isWord(g, o, w) {
   if (w === 'basic' || w === 'snow') return !!(d.supertypes && d.supertypes.has(w));
   if (w === 'nonbasic') return !(d.supertypes && d.supertypes.has('basic'));
   if (w === 'token') return !!o.isToken;
+  // T326: "If it's a double-faced card" (Nick Fury, Agent of S.H.I.E.L.D.): a transforming or modal double-faced card (712.1), either face up
+  if (w === 'double-faced') return d.layout === 'transform' || d.layout === 'modal_dfc' || !!o.frontDef;
   if (w === 'enchanted' || w === 'equipped') return onBf && (h.table ? h.table.games : [h]).some(x => x.bf.some(e => e.attachedTo === o && (w === 'enchanted' ? e.def.isAura : e.def.isEquipment)));   // T242 (Karametra's Blessing)
   if (w === 'permanent') return !!d.isPermanent;
   if (w === 'creature') return onBf ? h.isCreature(o) : (!!d.isCreature || d.types.has('creature'));
