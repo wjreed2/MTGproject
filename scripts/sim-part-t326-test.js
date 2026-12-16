@@ -6847,5 +6847,22 @@ for (const [victim, dies] of [['Mind Stone', true], ['Coat of Arms', false]]) ro
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Mardu Charm (second mode): create two 1/1 white Warrior creature tokens; they gain first strike until end of turn');
+row("person, mode 2 in my main phase: two 1/1 Warriors with first strike; my Gray Ogre without; next turn the Warriors without", () => {
+  const H = mk({ me: ['Mardu Charm', 'Gray Ogre'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); const go = H.put('me:Gray Ogre'); H.settle();
+  let now = null;
+  H.turn('me', { main1: () => {
+    H.cast('me:Mardu Charm', { pool: ['R', 'W', 'B'], modes: [1] }); H.settle();
+    const ws = g.bf.filter(o => o.def.name === 'Warrior');
+    now = { n: ws.length, fs: ws.every(o => g.hasKw(o, 'first strike')), pt: ws.map(o => g.chars(o).power + '/' + g.chars(o).toughness), ogre: g.hasKw(go, 'first strike') };
+  } });
+  check('two 1/1 Warriors, both with first strike; Gray Ogre without', now && now.n === 2 && now.fs && now.pt.every(x => x === '1/1') && !now.ogre, now);
+  H.turn('op', {});
+  const ws = g.bf.filter(o => o.def.name === 'Warrior');
+  check('on the next turn the Warriors have no first strike', ws.length === 2 && ws.every(o => !g.hasKw(o, 'first strike')), ws.map(o => g.hasKw(o, 'first strike')));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
