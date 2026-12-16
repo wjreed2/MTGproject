@@ -8757,5 +8757,74 @@ row("target op: op's Gray Ogre (their only creature card; Sol Ring is not one) c
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Terror of Towashi: whenever this creature attacks, you may pay {3}{B}. When you do, return target creature card from your graveyard to the battlefield. It's a Phyrexian in addition to its other types");
+for (const lands of [4, 2]) row(`attacks with ${lands} Swamps: ${lands === 4 ? 'pays; Craw Wurm back, a Phyrexian Wurm' : 'cannot pay; Craw Wurm stays'}`, () => {
+  const H = mk({ me: ['Terror of Towashi', 'Craw Wurm', 'Swamp', 'Swamp', 'Swamp', 'Swamp'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const F = require('../engine2/sim/filter');
+  H.put('me:Terror of Towashi'); H.put('me:Craw Wurm', 'graveyard'); for (let i = 0; i < lands; i++) H.put('me:Swamp'); H.settle();
+  const t = g.bf.find(o => o.def.name === 'Terror of Towashi'); t.summoningSick = false; t.sick = false;
+  H.turn('me', { attack: [['me:Terror of Towashi', 'op']] });
+  const cw = g.bf.find(o => o.def.name === 'Craw Wurm');
+  if (lands === 4) check('Craw Wurm back, a Phyrexian and a Wurm', !!cw && F.hasSub(g, cw, 'phyrexian') && F.hasSub(g, cw, 'wurm'), [!!cw, H.log(/Terror|pays|return/i, 6)]);
+  else check('Craw Wurm still in the graveyard', !cw && g.you.graveyard.some(o => o.def.name === 'Craw Wurm'), [H.log(/Terror|pays|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Daretti, Rocketeer Engineer: whenever Daretti enters or attacks, choose target artifact card in your graveyard. You may sacrifice an artifact. If you do, return the chosen card to the battlefield');
+for (const ring of [true, false]) row(`enters, Ornithopter in the graveyard; ${ring ? 'Sol Ring sacrificed: Ornithopter returns' : 'no artifact to sacrifice: Ornithopter stays'}`, () => {
+  const H = mk({ me: ['Daretti, Rocketeer Engineer', 'Ornithopter', 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Ornithopter', 'graveyard'); if (ring) H.put('me:Sol Ring'); H.settle();
+  H.cast('me:Daretti, Rocketeer Engineer', { pool: ['R', 'R', 'C', 'C', 'C', 'C'] }); H.settle();
+  const on = n => g.bf.some(o => o.def.name === n);
+  if (ring) check('Sol Ring sacrificed, Ornithopter on the battlefield', !on('Sol Ring') && g.you.graveyard.some(o => o.def.name === 'Sol Ring') && on('Ornithopter'), [g.bf.map(o => o.def.name), H.log(/Daretti|sacrific|return/i, 6)]);
+  else check('Ornithopter stays in the graveyard', !on('Ornithopter') && g.you.graveyard.some(o => o.def.name === 'Ornithopter'), [g.bf.map(o => o.def.name), H.log(/Daretti|sacrific|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Storm Herald: when this creature enters, return any number of Aura cards from your graveyard to the battlefield attached to creatures you control. Exile those Auras at the beginning of your next end step');
+row('Holy Strength in the graveyard, Gray Ogre out: the Aura returns on one of my creatures; exiled at my end step', () => {
+  const H = mk({ me: ['Storm Herald', 'Holy Strength', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Gray Ogre'); H.put('me:Holy Strength', 'graveyard'); H.settle();
+  let host = null;
+  H.turn('me', { main1: () => { H.cast('me:Storm Herald', { pool: ['R', 'C', 'C'] }); H.settle(); const hs = g.bf.find(o => o.def.name === 'Holy Strength'); host = hs && hs.attachedTo && hs.attachedTo.def.name; } });
+  check('Holy Strength came back attached to my creature', host === 'Gray Ogre' || host === 'Storm Herald', [host, H.log(/Herald|Holy|return/i, 6)]);
+  check('exiled at the end step', g.you.exile.some(o => o.def.name === 'Holy Strength') && !g.bf.some(o => o.def.name === 'Holy Strength'), [g.you.exile.map(o => o.def.name), H.log(/Holy|exile/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("its host dies before the end step: Holy Strength would go to the graveyard, it is exiled instead", () => {
+  const H = mk({ me: ['Storm Herald', 'Holy Strength', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Gray Ogre'); H.put('me:Holy Strength', 'graveyard'); H.settle();
+  H.cast('me:Storm Herald', { pool: ['R', 'C', 'C'] }); H.settle();
+  const hs = g.bf.find(o => o.def.name === 'Holy Strength'), host = hs && hs.attachedTo;
+  if (host) { g.move(host, 'graveyard'); H.settle(); }
+  check('Holy Strength in exile, not the graveyard', !!host && g.you.exile.some(o => o.def.name === 'Holy Strength') && !g.you.graveyard.some(o => o.def.name === 'Holy Strength'), [!!host, g.you.exile.map(o => o.def.name), g.you.graveyard.map(o => o.def.name)]);
+});
+
+console.log("Feral Encounter: … At the beginning of the next combat phase this turn, target creature you control deals damage equal to its power to up to one target creature you don't control");
+for (const when of ['main1', 'main2']) row(`cast in ${when}: ${when === 'main1' ? "at combat, my Craw Wurm deals 6 to op's Hill Giant" : 'no combat after it this turn: nothing; and not at the next turn\'s combat'}`, () => {
+  const H = mk({ me: ['Feral Encounter', 'Craw Wurm'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Craw Wurm'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.turn('me', { [when]: () => { H.cast('me:Feral Encounter', { pool: ['G', 'G'] }); H.settle(); } });
+  if (when === 'main1') check('Hill Giant died', hg.zone === 'graveyard', [hg.zone, H.log(/Feral|damage|combat/i, 6)]);
+  else {
+    check('Hill Giant alive', hg.zone === 'battlefield', [hg.zone, H.log(/Feral|damage/i, 6)]);
+    H.turn('op'); H.turn('op2'); H.turn('me');
+    check('still alive after my next combat', hg.zone === 'battlefield' && !H.log(/next combat phase this turn/i, 3).length, [hg.zone, H.log(/Feral|next combat/i, 4)]);
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no creature of mine: still castable (the delayed trigger targets, not the spell); nothing dealt', () => {
+  const H = mk({ me: ['Feral Encounter'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'); H.settle();
+  const fe = H.find('me:Feral Encounter');
+  H.turn('me', { main1: () => { H.cast('me:Feral Encounter', { pool: ['G', 'G'] }); H.settle(); } });
+  check('cast (in the graveyard); Hill Giant alive', fe.zone === 'graveyard' && hg.zone === 'battlefield', [fe.zone, hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -156,7 +156,8 @@ const MODS = [
     const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5 }; rd.landAura = { type: m[1], n: NUM[m[2]] || +m[2], rad: NUM[m[3]] || +m[3] }; }],
   [/^attached to enchanted creature\b/, rd => { rd.attachHost = true; }],   // Mantle of the Ancients: the Aura's own creature
   [/^(?:they'?re|it'?s) (?:an? )?(artifact|enchantment)s? in addition to (?:their|its) other types\b/, (rd, m) => { rd.addType = m[1]; }],
-  [/^attached to (it|that creature|that token|this creature|a creature you control|target creature you control)\b/, (rd, m) => { rd.attached = true; rd.attachedTo = m[1]; }],   // (T29: which one; 'that creature' after a creature returned before it: Unfinished Business, effects.js putBack0)
+  [/^attached to (it|that creature|that token|this creature|a creature you control|target creature you control)\b/, (rd, m) => { rd.attached = true; rd.attachedTo = m[1]; }],
+  [/^attached to creatures you control\b/, rd => { rd.attached = true; rd.attachedTo = 'a creature you control'; }],   // T326 (Storm Herald): each Aura on one its controller chooses   // (T29: which one; 'that creature' after a creature returned before it: Unfinished Business, effects.js putBack0)
   [/^instead(?: of putting it into your graveyard)?\b/, rd => { rd.instead = true; }],
   [/^and you gain \d+ life\b/, () => {}],   // the gain_life op after it
   [/^(?:and )?you become the monarch\b/, () => {}],
@@ -298,7 +299,7 @@ function grammar(rd, w) {
     if (c) { rd.condWords = c[0].slice(3, -2); s = s.slice(c[0].length); continue; }
     // T326: the payment after the trigger's head ("Whenever a creature an opponent controls dies, you may pay {1}{B}. If you do,
     // return that card …", Lim-Dûl the Necromancer): the data's condition holds the payment
-    const p = /^you may pay (?:\{[^.]+?|\d+ life)\. if you do, (?=return\b)/.exec(s);
+    const p = /^you may pay (?:\{(?!x\})[^.]+?|\d+ life)\. (?:if|when) you do, (?=return\b)/.exec(s);
     if (p) { rd.paid = true; s = s.slice(p[0].length); continue; }
     break;
   }
@@ -312,6 +313,10 @@ function grammar(rd, w) {
   { const t = /^(?:[^,"]*?(?:mill|discard|exile|destroy|sacrifice|surveil|draw)[^,"]*?), then (?=(?:you may )?(?:return|put)\b)/.exec(s); if (t) s = s.slice(t[0].length); }
   // (T40: "you gain 3 life and you may return up to one target creature card …" (Sword of Light and Shadow): the life is its own effect)
   { const t = /^(?:you )?(?:gain|lose) (?:\d+|x) life and (?=(?:you may )?return\b)/.exec(s); if (t) s = s.slice(t[0].length); }
+  // T326: "choose target artifact card in your graveyard. You may sacrifice an artifact. If you do, return the chosen card to the
+  // battlefield" (Daretti, Rocketeer Engineer): the target is chosen as it goes on the stack; the sacrifice is the data's condition
+  { const c = /^choose (target [a-z ]+? cards?) in your graveyard\. you may (?:pay [^.]+?|sacrifice [^.]+?)\. if you do, return (?:it|the chosen card) (to the battlefield\b.*)$/.exec(s);
+    if (c) { rd.chooseStep = true; rd.paid = true; s = 'return ' + c[1] + ' from your graveyard ' + c[2]; } }
   // "choose [up to N] target <cards> in <graveyard>[ that …]. return it / them / the chosen card …": the choice is the object
   { const c = /^choose ((?:up to (?:one|two|three|four|\d+) |any number of )?target .+? (?:in|from) (?:your graveyard|graveyards|a graveyard|an opponent'?s graveyard)(?: that [^.]+)?)\. (?:then )?((?:you may )?(?:return|put) )(?:it|them|each of them|that card|those cards|the chosen cards?) (.+)$/.exec(s);
     if (c) { rd.chooseStep = true; s = c[2] + c[1].replace(/ in (your graveyard|graveyards|a graveyard|an opponent'?s graveyard)/, ' from $1') + ' ' + c[3]; } }
@@ -488,11 +493,12 @@ function classify(e, rd, w, at, def, a) {
   // "If it would leave the battlefield, exile it instead of putting it anywhere else" (Whip of Erebos, Gruesome Encore, Dreams
   // of the Dead): a replacement on the object this returned, for as long as it stays (the op after it that carries those words
   // is this, not one of its own)
-  if (rd.to === 'battlefield' && /\bif (?:it|that creature|the creature|that card) would leave the battlefield, exile it instead\b/.test(at)) {
+  if (rd.to === 'battlefield' && /\bif (?:it|that creature|the creature|that card) would leave the battlefield, exile it instead\b|\bif those auras would leave the battlefield, exile them instead\b/.test(at)) {   // (T326: "those Auras", Storm Herald)
     rd.leaveExile = true;
     for (const x of listOf(a && a.effects, [])) {
       if (x === e || (x.op !== 'exile' && x.op !== 'restriction')) continue;
       const xw = lc(x.text) + ' ' + lc(x.condition && x.condition.text);
+      if (/^exile (?:it|them|those [a-z]+) at the beginning of\b/.test(lc(x.text))) continue;   // (T326: its own delayed exile, the replacement's words after it: Storm Herald)
       if (/\bwould leave the battlefield\b/.test(xw) || /^exile it instead of putting it anywhere else\b/.test(lc(x.text))) x.rdBy = 'reanimate';
     }
   }

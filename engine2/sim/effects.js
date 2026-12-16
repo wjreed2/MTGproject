@@ -13778,7 +13778,24 @@ function runList0(g, list, ctx) {
       } }
     // T10: "you may forage / collect evidence N. If (When) you do, …" (read/branch.js rd.k 'kwact'): asked, performed
     // (engine2/sim/kwaction.js), then the rest: at once ("if you do") or as a reflexive trigger ("when you do", 603.12)
-    { const ka = !ctx.announcing && e.op === 'branch' && e.sub && e.sub.length && e.condition ? RB.read(e.condition) : null;
+    // T326: the same choice as a lone effect's condition ("You may sacrifice an artifact. If you do, return the chosen card …",
+    // Daretti, Rocketeer Engineer): performed, then the effect itself without it
+    { const lone = !ctx.announcing && e.op !== 'branch' && e.condition && !(e.sub && e.sub.length);
+      // (a branch's "If you do" sacrifice is its own sacrifice_forced sub (Springbloom Druid), read as a plain "may"; a lone effect has none)
+      const sacIf = lone && /^you may sacrifice (?:an?|another) [a-z, ]+\. if you do,?$/i.exec(String(e.condition.text || '').trim());
+      const ka = sacIf ? Object.assign({}, RB.read({ text: e.condition.text.trim().replace(/\. if you do,?$/i, '. When you do') }) || {}, { when: false })
+        : !ctx.announcing && (e.op === 'branch' && e.sub && e.sub.length || lone) && e.condition ? RB.read(e.condition) : null;
+      if (ka && ka.k === 'kwact' && lone) {
+        const KA = require('./kwaction');
+        const yes = KA.can(g, ka, ctx.src) && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, ka.words) : true);
+        const did = yes && KA.perform(g, ka, ctx.src);
+        if (!did) { g.note(`    ${g.name} does not ${ka.words.replace(/^you may /, '')}`); ctx.prevDid = false; continue; }
+        const it = Object.assign({}, e, { condition: null }); COV.alias(it, e);
+        if (ctx.picked && ctx.announced && ctx.announced.has(e)) { ctx.picked.set(it, ctx.picked.get(e)); ctx.announced.add(it); }   // its target, chosen as it went on the stack
+        if (kwactWhen(ka, ctx)) g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${String(e.text || '').replace(/^.*?\bwhen you do,\s*/i, '')}`, { effects: [it], carry: carryOf(ctx), evt: ctx.evt });
+        else runList(g, [it], ctx);
+        ctx.prevDid = true; any = true; continue;
+      }
       if (ka && ka.k === 'kwact') {
         const KA = require('./kwaction');
         const yes = KA.can(g, ka, ctx.src) && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, ka.words) : true);
@@ -13849,7 +13866,7 @@ function runList0(g, list, ctx) {
     // Full Throttle: "At the beginning of each combat this turn, untap all creatures that attacked this turn." — run at each
     // combat's start this turn (Game#combatPhase), not now.
     if (e.condition && !!RB.flow(e.condition, 11)) {
-      if (!ctx.announcing) { const k = g.turnKey; g.eachCombat = (g.eachCombat || []).filter(x => x.turn === k).concat({ turn: k, e: (() => { const c = Object.assign({}, e, { condition: null }); COV.alias(c, e); return c; })(), ctx: { src: ctx.src, spell: ctx.spell } }); }
+      if (!ctx.announcing) { const k = g.turnKey; g.eachCombat = (g.eachCombat || []).filter(x => x.turn === k).concat({ turn: k, e: (() => { const c = Object.assign({}, e, { condition: null }); COV.alias(c, e); return c; })(), ctx: { src: ctx.src, spell: ctx.spell }, once: /\bnext combat phase\b/i.test(String(e.condition.text || '')) || undefined }); }
       ctx.prevDid = true; any = true; continue;
     }
     // Clash: read by read/reveal.js (form 'clash', its other sentences claimed: rdBy); OPS.reveal runs Game#clash once.
