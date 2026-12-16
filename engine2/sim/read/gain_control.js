@@ -110,6 +110,9 @@ function readWords0(s0, at, def) {
   if ((m = /^you control enchanted (creature|permanent|land|artifact|planeswalker|enchantment|artifact creature)$/.exec(s))) return { form: 'aura', dur: 'enchanted', kind: m[1] };
   // T326: "The monarch controls enchanted creature." (Fealty to the Realm): whoever is the monarch now (Game#controlEnds rdSteal.who)
   if ((m = /^the monarch controls enchanted (creature|permanent)\.?$/.exec(s))) return { form: 'aura', dur: 'enchanted', kind: m[1], who: 'monarch', ownQual: true };
+  // T326: "Target opponent chooses a creature they control. You gain control of it." (Sakashima's Will): that opponent chooses
+  // (an edict, no target creature), you gain control of it for good
+  if ((m = /^target opponent chooses (?:a|an) (creature|artifact|enchantment|nonland permanent|permanent) they control\. you gain control of it$/.exec(s))) return { form: 'opp_chooses', noun: m[1], dur: 'perm' };
   // Twist Allegiance
   if (/^you and (?:target|that) opponent each gain control of all creatures the other controls until end of turn$/.test(s)) return { form: 'swap_all', dur: 'eot', untap, haste };
   // giving this permanent away

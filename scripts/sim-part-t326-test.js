@@ -6338,5 +6338,22 @@ row('destroy my own Gray Ogre: I keep Starke', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Sakashima's Will (first mode): target opponent chooses a creature they control; you gain control of it");
+row('AI: op has Memnite and Hill Giant, op2 Craw Wurm: targets op2 (its only creature is the best to get), takes Craw Wurm', () => {
+  const H = mk({ me: ["Sakashima's Will"], op: ['Memnite', 'Hill Giant'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Memnite'); H.put('op:Hill Giant'); H.put('op2:Craw Wurm'); H.settle();
+  H.cast("me:Sakashima's Will", { pool: ['U', 'C', 'C', 'C'] }); H.settle();
+  check('Craw Wurm mine; op keeps both', g.bf.some(o => o.def.name === 'Craw Wurm') && H.bf('op').length === 2, [H.bf('me'), H.bf('op'), H.bf('op2'), H.log(/Sakashima|chooses|control/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('person targets op: op chooses Memnite (its worst), I gain control of it; Hill Giant stays', () => {
+  const H = mk({ me: ["Sakashima's Will"], op: ['Memnite', 'Hill Giant'], op2: ['Craw Wurm'] }, { ai: false, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('op:Memnite'); H.put('op:Hill Giant'); H.put('op2:Craw Wurm'); H.settle();
+  H.ans.modes = [0]; H.ans.targets = ['player:' + op.seat];
+  H.cast("me:Sakashima's Will", { pool: ['U', 'C', 'C', 'C'] }); H.settle();
+  check('Memnite mine, Hill Giant op\'s', g.bf.some(o => o.def.name === 'Memnite') && op.bf.some(o => o.def.name === 'Hill Giant') && !op.bf.some(o => o.def.name === 'Memnite'), [H.bf('me'), H.bf('op'), H.log(/Sakashima|chooses|control/i, 5), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

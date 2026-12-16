@@ -3917,6 +3917,21 @@ const OPS = {
       if (rd.qual && !rd.qual.loose) { const v = rd.qual.stat === 'mv' ? (d.mv || 0) : h.chars(o)[rd.qual.stat]; if (rd.qual.cmp === 'less' ? v > rd.qual.n : v < rd.qual.n) return false; }
       return true;
     };
+    // T326 (Sakashima's Will): "Target opponent chooses a creature they control. You gain control of it." The AI targets the
+    // opponent whose worst creature (the one they would give) is the best
+    if (rd.form === 'opp_chooses') {
+      const fits = h => h.bf.filter(o => o.zone === 'battlefield' && (rd.noun === 'creature' ? h.isCreature(o) : rd.noun === 'nonland permanent' ? !o.def.isLand : rd.noun === 'permanent' ? true : o.def.types.has(rd.noun)));
+      const worst = h => fits(h).reduce((m, o) => Math.min(m, (o.def.mv || 0) + (h.isCreature(o) ? h.chars(o).power : 0)), Infinity);
+      if (ctx.announcing) { chosenPlayer(g, e, ctx, () => { const o = g.livingOpps().filter(p => fits(p.game).length && playerLegal(g, { opp: p }, src)).sort((a, b) => worst(b.game) - worst(a.game))[0]; return o ? { opp: o } : null; }); return false; }
+      const pk = ctx.tpPick && ctx.tpPick.get(e);
+      if (!pk || !pk.opp || pk.opp.dead || !playerLegal(g, pk, src)) return false;
+      const h = pk.opp.game, cs = fits(h);
+      if (!h || h.eliminated || !cs.length) { g.note(`    ${h ? h.name : 'that player'} controls nothing to choose`); return false; }
+      const o = ((h.pilot.chooseSacrifice ? h.pilot.chooseSacrifice(h, cs, 1) : null) || []).find(x => cs.includes(x)) || cs[0];
+      g.note(`    ${h.name} chooses ${o.def.name}`);
+      const n = g.takeControl(o, {}); if (!n) return false;
+      ctx.last = [n]; T.settle(); return true;
+    }
     switch (rd.form) {
       case 'give': {
         // this permanent (or the creature the trigger names) goes to another player, for good
@@ -14607,6 +14622,7 @@ function estimate(g, list, ctx) {
     switch (e.op) {
       case 'create_token': if (s !== 'opps' && s !== 'opp1' && !(ctx && ctx.phantomList)) v += 3; break;
       case 'copy_permanent': v += 3; break;
+      case 'gain_control': if (e.rd && e.rd.form === 'opp_chooses' && g.livingOpps().some(p => p.game && p.game.bf.some(o => p.game.isCreature(o)))) v += 4; break;   // T326 (Sakashima's Will): a creature for good
       case 'draw': if (s == null || s === 'you' || s === 'all') v += 2; break;
       case 'search_library': case 'reanimate': case 'return_from_gy': v += 3; break;
       case 'damage': { const f = e.target && e.target.object; const w = e.target && e.target.who;
