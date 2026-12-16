@@ -176,12 +176,15 @@ function read(e, a, def, where, ptext, prev, effs) {
   // (T234: "Target Shapeshifter becomes a copy of target creature until your next turn" (Shapesharer): a creature type for the
   //  first target, "target" without "another" (115.3: the same object may be chosen for both words; a copy of itself changes
   //  nothing, so the pick avoids it), and the duration "until your next turn" (611.2b))
-  { const bt = /^target ((?:non[a-z]+ )?[a-z]+)( you control)? becomes a copy of (another )?target ((?:[a-z]+(?:, | or |, or ))*[a-z]+)( you control)?( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(t);
-    if (bt && e.target && e.target.n_targets === 1) {
+  // (T326: "a second target" (Shuri, Wakandan Inventor), a first target of two types "target artifact or creature" (True
+  //  Polymorph: the data counts both targets on the one effect))
+  { const bt = /^target ((?:non[a-z]+ )?[a-z]+(?: or [a-z]+)?)( you control)? becomes a copy of (another |a second )?target ((?:[a-z]+(?:, | or |, or ))*[a-z]+)( you control)?( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(t);
+    if (bt && e.target && (e.target.n_targets === 1 || e.target.n_targets === 2)) {
       const ty = x => x.split(/, or |, | or /), ok = x => ['artifact', 'creature', 'enchantment', 'land', 'permanent'].includes(x);
       const SUB = /^[a-z]+$/;   // any other one-word noun is a subtype (a creature type: F.hasSub, changeling included)
-      if (!(ok(bt[1]) || SUB.test(bt[1])) || !ty(bt[4]).every(ok)) return unread('becomes a copy of another target: ' + t);
-      rd.form = 'become_target'; rd.first = ok(bt[1]) ? { types: [bt[1]], you: !!bt[2] } : { types: ['creature'], sub: bt[1], you: !!bt[2] }; rd.second = { types: ty(bt[4]), you: !!bt[5] };
+      if (/ or /.test(bt[1]) && !ty(bt[1]).every(ok)) return unread('becomes a copy of another target: ' + t);
+      if (!(ok(bt[1]) || SUB.test(bt[1]) || / or /.test(bt[1])) || !ty(bt[4]).every(ok)) return unread('becomes a copy of another target: ' + t);
+      rd.form = 'become_target'; rd.first = / or /.test(bt[1]) ? { types: ty(bt[1]), you: !!bt[2] } : ok(bt[1]) ? { types: [bt[1]], you: !!bt[2] } : { types: ['creature'], sub: bt[1], you: !!bt[2] }; rd.second = { types: ty(bt[4]), you: !!bt[5] };
       rd.until = !bt[6] ? null : bt[6] === ' until end of turn' ? 'eot' : 'next_turn';
       if (bt[7]) { const x = CT.exceptOf(bt[7]); if (x.unread || Object.keys(x).some(k => !['addTypes', 'notLegendary', 'kw'].includes(k))) return unread('becomes a copy, except: ' + bt[7]); rd.except = x; }
       return rd;
@@ -234,6 +237,18 @@ function read(e, a, def, where, ptext, prev, effs) {
       rd.ownTarget = { types: [cm[4]], non: cm[3].trim() ? cm[3].trim().split(' ').map(x => x.replace(/^non-?/, '')) : [] };
       return rd;
     }
+    // (T326: "Each other creature becomes a copy of target nonlegendary creature until end of turn" (Mirrorweave): every player's,
+    //  the target's own controller's included; the data filed the target as the group)
+    const cw = new RegExp('^each other ' + K + ' becomes a copy of target ((?:non-?[a-z]+ )*)' + K + '( until end of turn)?$').exec(t);
+    if (cw && e.target && e.target.object && (e.target.n_targets === 1 || e.target.object.all)) {
+      rd.form = 'each_become'; rd.scope = { you: false, types: [cw[1]], non: [] }; rd.until = cw[4] ? 'eot' : null;
+      rd.ownTarget = { types: [cw[3]], non: cw[2].trim() ? cw[2].trim().split(' ').map(x => x.replace(/^non-?/, '')) : [] };
+      return rd;
+    }
+    // (T326: "Choose target creature you control. Each creature you control other than the chosen creature becomes a copy of that
+    //  creature until end of turn, except it isn't legendary" (Loki, Lord of Misrule))
+    const lk = /^choose target creature you control\. each creature you control other than the chosen creature becomes a copy of that creature( until end of turn)?(?:, except (it isn't legendary))?$/.exec(t);
+    if (lk) { rd.form = 'each_become'; rd.scope = { you: true, types: ['creature'] }; rd.until = lk[1] ? 'eot' : null; rd.ownTarget = { types: ['creature'] }; if (lk[2]) rd.except = { notLegendary: true }; return rd; }
     // (T326: "You may have Shapeshifters you control become copies of that creature until end of turn" (Absorb Identity: the
     // creature the step before returned to its owner's hand, as it last existed))
     const cn = /^(?:(you may have) )?([a-z]+?)s you control become copies of (?:it|that creature)( until end of turn| until the next end step)?$/.exec(t);
@@ -388,8 +403,11 @@ function becomeOf(s0, def, e, prev, src) {
   else if (m[8] === 'that creature') {
     // (T326: "Whenever another creature you control enters, you may have this creature become a copy of that creature" (Renegade
     // Doppelganger): with no creature chosen before, the creature the trigger is about)
-    if (!(prev && prev.target && prev.target.n_targets)) { if (!prev && /\bwhenever (?:another|a) (?:nontoken )?creature(?: you control)? enters\b/.test(lc(src || ''))) { rd.of = 'evt'; return rd; } return { unread: 'becomes a copy of that creature: no creature chosen before: ' + s }; }
-    rd.of = 'prev'; }
+    // ("Whenever a creature dies, you may pay {1}. If you do, this creature becomes a copy of that creature, except it has this
+    // ability" (Cemetery Puca): the creature that died, as it last existed (608.2h))
+    if (prev && prev.target && prev.target.n_targets) rd.of = 'prev';
+    else if (/\bwhenever (?:another|a) (?:nontoken )?creature(?: you control)? (?:enters|dies)\b/.test(lc(src || ''))) rd.of = 'evt';
+    else return { unread: 'becomes a copy of that creature: no creature chosen before: ' + s }; }
   // (T326: "Then you may have it become a copy of another creature you control until end of turn" (Deepfathom Echo): not a target,
   // chosen as it resolves)
   else if (m[8] === 'another creature you control') rd.of = 'own_other';

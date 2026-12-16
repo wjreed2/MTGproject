@@ -10850,7 +10850,7 @@ function copyPermanent(g, e, ctx) {
     // T234: rd.ownTarget: the effect's own target (Masterful Replication, Mirrorform: chosen on the stack, rechecked here);
     // rd.choose { types }: a permanent you control chosen as it resolves (Sakashima's Will); rd.ofPrev: what the effect before it
     // chose, wherever it is now (Niko, Light of Hope: exiled first; 608.2h, its copiable values as it last existed)
-    const kindOk = (h, o, types, non) => (types || []).some(t => t === 'permanent' || (t === 'creature' ? h.isCreature(o) : o.def.types.has(t)) || F.hasSub(h, o, t)) && !(non || []).some(t => o.def.types.has(t) || F.hasSub(h, o, t));
+    const kindOk = (h, o, types, non) => (types || []).some(t => t === 'permanent' || (t === 'creature' ? h.isCreature(o) : o.def.types.has(t)) || F.hasSub(h, o, t)) && !(non || []).some(t => o.def.types.has(t) || F.hasSub(h, o, t) || (t === 'legendary' && !!o.def.isLegendary));   // (T326: "nonlegendary", Mirrorweave)
     if (rd.ownTarget) {
       const f = (e.target && e.target.object) || {};
       const picks = chosen(g, e, ctx, () => { const cands = g.bf.concat(g.foreignBf()).filter(o => !o.phasedOut && (f.controller !== 'you' || !g.isForeign(o)) && kindOk(o.home || g, o, rd.ownTarget.types, rd.ownTarget.non) && legalTarget(g, o, ctx)); if (!cands.length) return []; ctx.copyTarget = true; try { return (g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, 1); } finally { ctx.copyTarget = false; } });

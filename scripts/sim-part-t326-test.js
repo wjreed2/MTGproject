@@ -7334,5 +7334,71 @@ row("sacrificing Serra Angel: the 'Dane is a 4/4 flying Serra Angel for good, an
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Shuri, Wakandan Inventor: {1}, {T}: target artifact you control becomes a copy of a second target artifact you control until end of turn, except it isn't legendary");
+row('with Ornithopter and Sol Ring: one becomes a copy of the other this turn; both themselves after', () => {
+  const H = mk({ me: ['Shuri, Wakandan Inventor', 'Ornithopter', 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), sh = H.put('me:Shuri, Wakandan Inventor', 'battlefield'), orn = H.put('me:Ornithopter', 'battlefield'), sr = H.put('me:Sol Ring', 'battlefield'); sh.sick = false; H.settle();
+  const ki = sh.def.activated.findIndex(r => /becomes a copy/i.test(r.a.text || ''));
+  H.activate('me:Shuri, Wakandan Inventor', ki, { pool: ['C'], keepTurn: true }); H.settle();
+  check('one artifact is now a copy of the other', orn.def.name === sr.def.name && /becomes a copy of/.test(H.log(/copy/i, 3).join(' ')), [orn.def.name, sr.def.name, H.log(/Shuri|copy/i, 5)]);
+  H.turn('op', {});
+  check('both themselves after the turn', orn.def.name === 'Ornithopter' && sr.def.name === 'Sol Ring', [orn.def.name, sr.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("True Polymorph: target artifact or creature becomes a copy of another target artifact or creature (for good)");
+row("my Gray Ogre becomes a copy of op's Serra Angel, and stays one", () => {
+  const H = mk({ me: ['True Polymorph', 'Gray Ogre'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.put('me:Gray Ogre', 'battlefield'); H.put('op:Serra Angel', 'battlefield'); H.settle();
+  H.cast('me:True Polymorph', { pool: ['U', 'U', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('Gray Ogre is a Serra Angel 4/4 flying, still mine', go.def.name === 'Serra Angel' && g.chars(go).power === 4 && g.bf.includes(go), [go.def.name, H.log(/Polymorph|copy/i, 5)]);
+  H.turn('op', {});
+  check('still a Serra Angel next turn', go.def.name === 'Serra Angel', [go.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Mirrorweave: each other creature becomes a copy of target nonlegendary creature until end of turn");
+row("on op's Serra Angel: my Gray Ogre and op's Hill Giant are Serra Angels this turn; Lazav (legendary) can't be the target", () => {
+  const H = mk({ me: ['Mirrorweave', 'Gray Ogre'], op: ['Serra Angel', 'Hill Giant', 'Lazav, Dimir Mastermind'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.put('me:Gray Ogre', 'battlefield'), sa = H.put('op:Serra Angel', 'battlefield'), hg = H.put('op:Hill Giant', 'battlefield'), lz = H.put('op:Lazav, Dimir Mastermind', 'battlefield'); H.settle();
+  H.cast('me:Mirrorweave', { pool: ['W', 'U', 'C', 'C'], aim: 'op:Serra Angel' }); H.settle();
+  const L = H.log(/copies of|copy/i, 4).join(' ');
+  check('Ogre, Hill Giant and Lazav are Serra Angels; the Angel itself unchanged', go.def.name === 'Serra Angel' && hg.def.name === 'Serra Angel' && lz.def.name === 'Serra Angel' && sa.def.name === 'Serra Angel', [go.def.name, hg.def.name, lz.def.name, L]);
+  H.turn('op', {});
+  check('all themselves after the turn', go.def.name === 'Gray Ogre' && hg.def.name === 'Hill Giant' && lz.def.name === 'Lazav, Dimir Mastermind', [go.def.name, hg.def.name, lz.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only legendary creatures besides mine: Lazav is no legal target, the AI picks a nonlegendary one', () => {
+  const H = mk({ me: ['Mirrorweave', 'Gray Ogre'], op: ['Lazav, Dimir Mastermind'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.put('me:Gray Ogre', 'battlefield'), lz = H.put('op:Lazav, Dimir Mastermind', 'battlefield'); H.settle();
+  H.cast('me:Mirrorweave', { pool: ['W', 'U', 'C', 'C'] }); H.settle();
+  check('Lazav did not become a copy of anything legendary, and nothing became a copy of Lazav', go.def.name !== 'Lazav, Dimir Mastermind', [go.def.name, lz.def.name, H.log(/cop/i, 3)]);
+});
+
+console.log("Loki, Lord of Misrule: {U}, {T}: choose target creature you control; each creature you control other than it becomes a copy of it until end of turn, except it isn't legendary");
+row('on my Serra Angel: Loki and Gray Ogre are nonlegendary Serra Angels this turn', () => {
+  const H = mk({ me: ['Loki, Lord of Misrule', 'Serra Angel', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), lk = H.put('me:Loki, Lord of Misrule', 'battlefield'), sa = H.put('me:Serra Angel', 'battlefield'), go = H.put('me:Gray Ogre', 'battlefield'); lk.sick = false; H.settle();
+  const ki = lk.def.activated.findIndex(r => /becomes a copy/i.test(r.a.text || ''));
+  H.activate('me:Loki, Lord of Misrule', ki, { pool: ['U'], aim: 'me:Serra Angel', keepTurn: true }); H.settle();
+  check('Loki and the Ogre are Serra Angels, not legendary; the Angel is itself', lk.def.name === 'Serra Angel' && go.def.name === 'Serra Angel' && lk.def.isLegendary !== true && sa.def.name === 'Serra Angel', [lk.def.name, go.def.name, H.log(/Loki|cop/i, 5)]);
+  H.turn('op', {});
+  check('themselves after the turn', lk.def.name === 'Loki, Lord of Misrule' && go.def.name === 'Gray Ogre', [lk.def.name, go.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Cemetery Puca: whenever a creature dies, you may pay {1}; if you do, it becomes a copy of that creature, except it has this ability");
+row("op's Hill Giant dies to my Lightning Bolt, I pay {1}: the Puca is a Hill Giant with the ability, for good", () => {
+  const H = mk({ me: ['Cemetery Puca', 'Lightning Bolt'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), pu = H.put('me:Cemetery Puca', 'battlefield'); H.put('op:Hill Giant', 'battlefield'); H.settle();
+  const isl = g.you.library.find(o => o.def.name === 'Island'); if (isl) { g.you.library.splice(g.you.library.indexOf(isl), 1); isl.zone = 'library'; g.move(isl, 'battlefield'); }
+  H.settle();
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'op:Hill Giant' }); H.settle();
+  check('a Hill Giant 3/3 with the dies ability', pu.def.name === 'Hill Giant' && g.chars(pu).power === 3 && (pu.def.triggers || []).some(r => /creature dies/i.test(r.a.text || '')), [pu.def.name, H.log(/Puca|pay|cop/i, 6)]);
+  H.turn('op', {});
+  check('still a Hill Giant next turn', pu.def.name === 'Hill Giant', [pu.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
