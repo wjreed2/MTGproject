@@ -2912,6 +2912,15 @@ function condition(g, cond, ctx) {
     }
     // "If you sacrificed a creature this way", "if you exiled a land card this way", "when you discard a nonland card this way".
     sm = W(49);
+    // "If you exiled a land card this way. … If you exiled a nonland card this way" after "exile the top two cards of your
+    // library. You may play them this turn." (Bonehoard Dracosaur): any of the cards this ability exiled (ctx.exiled), not the
+    // step just before (a permission, or the other "if") and its last object only (was: the Treasure never came, and the
+    // Dinosaur only when the last card was the land)
+    { const ex = sm && ctx && /^if you exiled\b/.test(lc(String(cond.text || '').trim())) ? [].concat(ctx.exiled || [], ctx.exiledWay || []).filter(o => o && o.def) : null;
+      const w = sm && sm[2];
+      if (ex && ex.length && w && /^(creature|land|artifact|enchantment|instant|sorcery|planeswalker|permanent)$/.test(w)) {
+        return ex.some(o => { const has = w === 'permanent' ? o.def.isPermanent : o.def.types.has(w); return sm[1] ? !has : has; });
+      } }
     if (sm && ctx) {
       if (!ctx.prevDid) return false;
       const w = sm[2];
