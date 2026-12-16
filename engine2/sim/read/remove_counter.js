@@ -56,6 +56,9 @@ function readWords(s, e) {
   // T326: "put a charge counter on it or remove one from it" (Immard, the Stormcleaver; Jinxed Choker): one counter of the kind
   // the put half names (the data's counter_kind), from this permanent
   if (/^remove one from (?:it|~)$/.test(s) && e && e.counter_kind && e.target && e.target.object && e.target.object.or_self) return { form: 'kind', from: 'self', kind: lc(e.counter_kind), n: 1 };
+  // T326: "you may remove a counter from this creature" (Slumbering Walker), "… from her" (Leatherhead): one counter of any kind
+  // from this permanent, its controller choosing which
+  if (/^remove (?:a|an|one) counter from (?:~|him|her|this (?:creature|artifact|enchantment|land|permanent|vehicle|planeswalker))$/.test(s)) return { form: 'any_kind', from: 'self', n: 1, upTo: false };
   const n0 = energyN(s);
   if (n0) return { form: 'energy', n: n0 };
   // T97: "remove a hit counter from a card that player owns in exile" (Mari, the Killing Quill's granted trigger): one card of that

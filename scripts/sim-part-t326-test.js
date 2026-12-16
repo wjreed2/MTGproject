@@ -6426,5 +6426,37 @@ row('person chooses put: three', () => {
   check('three charge counters', (jc.counters || {}).charge === 3, [jc.counters]);
 });
 
+console.log('Slumbering Walker: enters with two -1/-1 counters; at your end step you may remove a counter from it; when you do, return a creature card with power 2 or less from your graveyard to the battlefield');
+for (const ai of [true, false]) row(`two -1/-1 counters, Gray Ogre and Hill Giant in my graveyard: one counter removed, Gray Ogre returns, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Slumbering Walker', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const sw = H.put('me:Slumbering Walker'); H.settle();
+  const go = H.put('me:Gray Ogre', 'graveyard'), hg = H.put('me:Hill Giant', 'graveyard'); H.settle();
+  check('entered with two -1/-1', (sw.counters || {})['-1/-1'] === 2, sw.counters);
+  if (!ai) H.ans.may = true;
+  H.turn('me', {});
+  check('one -1/-1 left, Gray Ogre back, Hill Giant stays', (sw.counters || {})['-1/-1'] === 1 && go.zone === 'battlefield' && hg.zone === 'graveyard', [sw.counters, go.zone, hg.zone, H.log(/Walker|remove|return/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no counter left: nothing removed, nothing returns', () => {
+  const H = mk({ me: ['Slumbering Walker', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const sw = H.put('me:Slumbering Walker'); H.settle(); sw.counters = {};
+  const go = H.put('me:Gray Ogre', 'graveyard'); H.settle();
+  H.turn('me', {});
+  check('Gray Ogre stays in the graveyard', go.zone === 'graveyard', [go.zone, H.log(/Walker|remove|return/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Leatherhead, Swamp Stalker: enters with a hexproof counter; whenever she deals combat damage to a player, you may remove a counter from her; when you do, destroy target artifact or enchantment that player controls");
+for (const ai of [true, false]) row(`hits op: hexproof counter removed, op's Sol Ring destroyed; op2's stays, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Leatherhead, Swamp Stalker'], op: ['Sol Ring'], op2: ['Sol Ring'] }, { ai, cards });
+  const g = H.G('me'); const lh = H.put('me:Leatherhead, Swamp Stalker'); H.settle(); lh.sick = false;
+  const r1 = H.put('op:Sol Ring'), r2 = H.put('op2:Sol Ring'); H.settle();
+  check('a hexproof counter', (lh.counters || {}).hexproof === 1, lh.counters);
+  if (!ai) H.ans.may = true;
+  H.turn('me', { attack: [['me:Leatherhead, Swamp Stalker', 'op']] });
+  check("counter gone, op's Sol Ring destroyed, op2's not", !(lh.counters || {}).hexproof && r1.zone === 'graveyard' && r2.zone === 'battlefield', [lh.counters, r1.zone, r2.zone, H.log(/Leatherhead|remove|destroy/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
