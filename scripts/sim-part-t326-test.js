@@ -7231,5 +7231,26 @@ row('a land on top: no copy', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Lazav, Dimir Mastermind: whenever a creature card is put into an opponent's graveyard from anywhere, you may have Lazav become a copy of that card, except its name is Lazav, it's legendary, and it has hexproof and this ability");
+row("op's Hill Giant dies to my Lightning Bolt: Lazav is a 3/3 Hill Giant named Lazav, legendary, hexproof, still with the ability; then op's Gray Ogre is milled: Lazav becomes a Gray Ogre", () => {
+  const H = mk({ me: ['Lazav, Dimir Mastermind', 'Lightning Bolt'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), lz = H.put('me:Lazav, Dimir Mastermind', 'battlefield'); H.put('op:Hill Giant', 'battlefield'); H.settle();
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'op:Hill Giant' }); H.settle();
+  const c = g.chars(lz);
+  check('a 3/3 named Lazav, Dimir Mastermind, legendary, hexproof', lz.def.name === 'Lazav, Dimir Mastermind' && c.power === 3 && c.toughness === 3 && c.keywords.has('hexproof') && lz.def.isLegendary === true && /Hill Giant/.test(H.log(/becomes a copy/i, 3).join(' ')), [lz.def.name, c.power, c.toughness, [...c.keywords], H.log(/Lazav|copy/i, 6)]);
+  const og = H.G('op'), ogre = og.you.library.find(o => o.def.name === 'Gray Ogre') || og.you.hand.find(o => o.def.name === 'Gray Ogre');
+  for (const z of [og.you.library, og.you.hand]) { const k = z.indexOf(ogre); if (k >= 0) z.splice(k, 1); } ogre.zone = 'library'; og.you.library.unshift(ogre);
+  og.mill(1); H.settle();
+  const c2 = g.chars(lz);
+  check('this ability kept: milled Gray Ogre makes it a 2/2 named Lazav', lz.def.name === 'Lazav, Dimir Mastermind' && c2.power === 2 && c2.toughness === 2 && c2.keywords.has('hexproof'), [c2.power, c2.toughness, H.log(/Lazav|copy|mill/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('my own creature card going to my graveyard: nothing', () => {
+  const H = mk({ me: ['Lazav, Dimir Mastermind', 'Lightning Bolt', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), lz = H.put('me:Lazav, Dimir Mastermind', 'battlefield'); H.put('me:Hill Giant', 'battlefield'); H.settle();
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'me:Hill Giant' }); H.settle();
+  check('not a copy', !/becomes a copy/.test(H.log(/copy/i, 3).join(' ')), H.log(/copy/i, 3));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -382,6 +382,9 @@ function becomeOf(s0, def, e, prev, src) {
     // (T326: "you may reveal the top card of your library. If you reveal a creature card this way, this creature becomes a copy of
     // that card" (Vesuvan Drifter): the revealed card, still on top of the library; the branch around it checks its type)
     if (prev && prev.op === 'reveal' && /\bif you reveal an? (?:[a-z]+ )?card this way\b/.test(lc(src || '')) && /\breveal the top card of your library\b/.test(lc(src || ''))) { rd.of = 'revealed'; const ty = /\bif you reveal an? ([a-z]+) card this way\b/.exec(lc(src || '')); if (ty) { if (!TYPES.has(ty[1])) return { unread: 'becomes a copy of the revealed card: ' + ty[1] }; rd.revType = ty[1]; } }
+    // (T326: "Whenever a creature card is put into an opponent's graveyard from anywhere, you may have ~ become a copy of that
+    // card" (Lazav, Dimir Mastermind): the card the trigger is about, in that graveyard)
+    else if (!prev && /\bwhenever an? (?:[a-z]+ )?card is put into (?:an opponent's|a|your) graveyard\b/.test(lc(src || ''))) rd.of = 'evt';
     else {
     if (!(prev && ((prev.op === 'search_library' && /^(?:graveyard|exile)$/.test(prev.zone_to || '')) || prev.op === 'exile'))) return { unread: 'becomes a copy of that card: no card moved before: ' + s };
     rd.of = 'moved'; }
