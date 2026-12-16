@@ -44,6 +44,9 @@ function readWords(s, xOk) {
   // T326: "Choose a creature card name, then goad all creatures with a name chosen for this enchantment." (Day of the Moon): each
   // chapter adds a name to the Saga's list (obj.namesChosen); every creature with any of them is goaded
   if (/^choose a creature card name, then goad all creatures with a name chosen for this (?:enchantment|saga|permanent)$/.test(s)) return { form: 'named', whose: 'any', may: false, forever: false, ownQual: true };
+  // T326: "Creatures your opponents control with power less than ~'s power are goaded" (Baeloth Barrityl): while it is on the
+  // battlefield, by its controller, each opposing creature whose power is less than its own (Game#sameNameGoader, def.goadsLessPower)
+  if (/^creatures your opponents control with power less than (?:~|this creature)'s power are goaded$/.test(s)) return { form: 'less_power', whose: 'opp', forever: false };
   // the Aura's or Equipment's host
   if ((m = /^(enchanted|equipped) creature\b(?:[^.]*?,)?(?:[^.]*? and)? is goaded$/.exec(s))) return { form: 'host', attach: m[1], whose: 'any', forever: false };
   if (/^the tokens? (?:are|is) goaded for the rest of the game$/.test(s)) return { form: 'tokens', whose: 'any', forever: true };
@@ -114,6 +117,7 @@ function parse(def) {
   for (const rec of def.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e && e.op === 'goad' && e.rd && e.rd.form === 'host') def.goadsHost = e.rd.attach;
   // the data sometimes leaves the goad out of an Aura's or Equipment's static ("Enchanted creature gets +2/+2 and is goaded"
   // filed as the pump only): its own sentence still says so
+  def.goadsLessPower = (def.statics || []).some(rec => ((rec.a && rec.a.effects) || []).some(e => e && e.op === 'goad' && e.rd && e.rd.form === 'less_power')) || undefined;
   if (!def.goadsHost) for (const rec of def.statics || []) for (const sx of sentences(rec.a && rec.a.text)) { const r = /\bgoaded$/.test(sx.replace(/\.$/, '')) ? readWords(sx.replace(/\.$/, '')) : null; if (r && r.form === 'host') def.goadsHost = r.attach; }
   return def;
 }

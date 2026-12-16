@@ -756,7 +756,8 @@ class Game {
         if (['gain_control', 'exile', 'play_from_zone', 'cost_reduction'].includes(e.op) && require('./read/gain_control').searchAgent(d) && e.rd && (e.rd.by === 'search_agent' || e.rd.by === 'play_from_zone' || e.rd.scope === 'by')) continue;
         if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'gy_mirror') continue;   // T326: Game#gyMirror (Cairn Wanderer)
         if (e.op === 'gain_control' && e.rd && e.rd.form === 'aura' && !e.rd.unread && d.rdSteal) continue;   // T326: Game#controlEnds (def.rdSteal: Mind Control, Fealty to the Realm)
-        if (e.op === 'pump' && e.condition && PUMP.of(e, rec.a.text).crewBonus) continue;   // T326 (Cloudspire Captain): the crew bonus is Game#crewPower's, its condition those words
+        if (e.op === 'pump' && e.condition && PUMP.of(e, rec.a.text).crewBonus) continue;
+        if (e.op === 'goad' && e.rd && e.rd.form === 'less_power' && d.goadsLessPower) continue;   // T326: Game#sameNameGoader (Baeloth Barrityl)   // T326 (Cloudspire Captain): the crew bonus is Game#crewPower's, its condition those words
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
         if (e.op === 'prevent_damage') { const pr = PD.read(e, rec.a, d); if (pr.unread) this.skip(d.name, 'damage prevention not read: ' + String(pr.unread).slice(0, 80)); continue; }   // prevent.js applies the fields
@@ -4963,7 +4964,10 @@ class Game {
   sameNameGoader(o) {
     const T = this.table;
     if (!T || !o || o.zone !== 'battlefield' || !this.isCreature(o)) return null;
-    return T.games.find(h => h !== this && !h.eliminated && h.bf.some(x => x !== o && x.zone === 'battlefield' && !x.phasedOut && !x.neutered && x.def.goadsSameName && x.def.name === o.def.name)) || null;
+    // (and "creatures your opponents control with power less than ~'s power are goaded": def.goadsLessPower, Baeloth Barrityl)
+    let p = null; const pw = () => (p == null ? (p = this.chars(o).power) : p);
+    return T.games.find(h => h !== this && !h.eliminated && h.bf.some(x => x !== o && x.zone === 'battlefield' && !x.phasedOut && !x.neutered
+      && ((x.def.goadsSameName && x.def.name === o.def.name) || (x.def.goadsLessPower && h.isCreature(x) && pw() < h.chars(x).power)))) || null;
   }
   mustAttackNow(o) {
     const T = this.table;
@@ -7901,6 +7905,7 @@ class Game {
     if (t.oppTurn && mine) return `${name}'s ability can be activated only during an opponent's turn`;
     if (t.step === 'upkeep' && T && !(T.step === 'upkeep' && (t.stepOf === 'any' || (t.stepOf === 'you') === mine))) return `${name}'s ability can be activated only during ${t.stepOf === 'you' ? 'your' : t.stepOf === 'opp' ? "an opponent's" : 'an'} upkeep`;
     if (t.step === 'declare_blockers' && T && !(inCombat && T.step === 'blockers')) return `${name}'s ability can be activated only during the declare blockers step`;
+    if (t.step === 'end_combat' && T && !(inCombat && T.step === 'end_combat')) return `${name}'s ability can be activated only during the end of combat step`;   // T326 (Desert)
     if (t.step === 'declare_attackers' && T && !(inCombat && T.step === 'attackers')) return `${name}'s ability can be activated only during the declare attackers step`;
     if (t.combat && T && !inCombat) return `${name}'s ability can be activated only during combat`;
     if (t.notCombat && T && inCombat) return `${name}'s ability can't be activated during combat`;   // T326 (Djinn of Infinite Deceits)
@@ -9855,12 +9860,13 @@ class Game {
    * Put a card face down: it is a nameless, colourless 2/2 creature with no abilities (with ward {2} for
    * disguise and cloak) until it is turned face up. `how` is 'morph', 'megamorph', 'disguise', 'manifest' or 'cloak'.
    */
-  putFaceDown(obj, how) {
+  putFaceDown(obj, how, as) {
     if (obj.faceDown) return;
     LAY.lift(this, obj);
     obj.faceDown = { def: obj.def, how };
     // Yedora, Grave Gardener: face down, "It's a Forest land" (a nameless land that taps for {G}, not a 2/2).
-    obj.def = how === 'forest' ? faceDownForestDef() : faceDownDef(how === 'disguise' || how === 'cloak');
+    // T326 as: "It's a 2/2 Cyberman artifact creature." (read/transform_flip.js rd.as): the characteristics the effect gives it
+    obj.def = as ? faceDownAsDef(as) : how === 'forest' ? faceDownForestDef() : faceDownDef(how === 'disguise' || how === 'cloak');
     this.dirty();
   }
   /** Morph / megamorph / disguise on a card: { kind, cost } (the cost to turn it face up), or null. */
@@ -10458,6 +10464,11 @@ class Game {
     }
     // Decayed: sacrificed at end of combat once it has attacked.
     for (const h of (this.table ? this.table.games : [this])) for (const o of h.bf) if (o.noCombatDmgEoc) { o.noCombatDmg = null; o.noCombatDmgEoc = false; }   // T97: "assigns no combat damage this combat" ends with the combat (511.3)
+    // T326: the end of combat step's priority (511.1): an ability "activate only during the end of combat step" (Desert) is
+    // activated here, the attackers still attacking (pilot.respond: step 'end_combat')
+    if (this.table && this.combat && !this.over && this.table.games.some(h => h !== this && !h.eliminated && h.bf.some(o => (o.def.activated || []).some(r => r.a && RA.read(r.a, o.def).t.step === 'end_combat')))) {
+      this.table.step = 'end_combat'; this.flush();
+    }
     { const fought = (this.table ? this.table.games : [this]).flatMap(h => h.bf.filter(o => o.attacking || (o.blocking && o.blocking === this.turnKey))); this.emit('end_combat', { controller: 'you', fought }); this.flush(); }   // P31f: "at end of combat" (511.1; read/trigger_turn_ends.js)
     for (const o of this.bf.slice()) if (o.attacking && this.hasKw(o, 'decayed')) { this.note(`    ${o.def.name} is sacrificed (decayed)`); this.sacrifice(o); }
     for (const o of this.bf) o.attacking = false;
@@ -11049,6 +11060,16 @@ function faceDownDef(ward) {
     FD_DEFS = [mk(false), mk(true)];
   }
   return FD_DEFS[ward ? 1 : 0];
+}
+const FD_AS = new Map();
+function faceDownAsDef(as) {
+  const k = JSON.stringify(as);
+  if (!FD_AS.has(k)) {
+    const sub = (as.subs || []).map(w => w[0].toUpperCase() + w.slice(1));
+    const base = tokenDef({ name: 'face-down creature', types: (as.artifact ? 'Artifact Creature' : 'Creature') + (sub.length ? ' — ' + sub.join(' ') : ''), pt: as.pt });
+    FD_AS.set(k, Object.assign({}, base, sub.length ? {} : { subtypes: [], subLc: [] }, { name: 'face-down creature', isToken: false, layout: 'normal', colors: [], text: '', faceDown: true, keywords: new Map(), ward: undefined }));
+  }
+  return FD_AS.get(k);
 }
 let FD_FOREST = null;
 function faceDownForestDef() {

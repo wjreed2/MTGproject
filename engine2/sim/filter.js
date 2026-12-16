@@ -388,7 +388,7 @@ function interpretText(text) {
     eat(/\b(?:that'?s|that is) not historic\b/g, (g, o) => !isH(o)); }
   eat(/\bhistoric\b/g, (g, o) => o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'));
   // T96: "goaded creatures" (Bothersome Quasit): goaded now (Game#goad o.goad; an Aura's goad while it is attached; "equipped creature is goaded")
-  eat(/\bgoaded\b/g, (g, o) => (!!o.goad && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)));
+  eat(/\bgoaded\b/g, (g, o) => isGoaded(g, o));
   // T96: "outlaw" (700.15: Assassins, Mercenaries, Pirates, Rogues, and Warlocks; Back in Town, Olivia, Opulent Outlaw), with its reminder
   eat(/\s*\((?:assassins, mercenaries, pirates, rogues, and warlocks are outlaws)\)/g, () => true);
   { const isO = o => ['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'].some(w => (o.def.subLc || []).includes(w));
@@ -3299,4 +3299,6 @@ function countable(q) {
   });
   try { const v = quantity(any(), q, { src: any(), obj: any() }, null); return v != null; } catch (_) { return true; }
 }
-module.exports = { spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub, offBfTypes };
+/** Is `o` goaded now (701.15): its own goad, an Equipment's "equipped creature is goaded", or a static goad (Game#sameNameGoader). */
+function isGoaded(g, o) { return (!!o.goad && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
+module.exports = { isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub, offBfTypes };

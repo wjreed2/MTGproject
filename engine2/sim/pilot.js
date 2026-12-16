@@ -3584,6 +3584,7 @@ function makePilot(options) {
         return P.chooseTrick(g, { role: mine ? 'attack' : 'block', ag: fs.ag, pairs, unblocked });
       }
       if (g === v.active) return null;
+      if (v.step === 'end_combat') return P.endCombatAct(g, v.active);   // T326 (Desert)
       if (v.step === 'attackers') return P.instantAction(g, { kind: 'attack', active: v.active });
       if (v.step === 'end') return P.instantAction(g, { kind: 'end', active: v.active, next: g.table.nextLiving(v.active) === g });
       return null;
@@ -3597,6 +3598,23 @@ function makePilot(options) {
      *    prevention (Glittering Lynx), once blocks are declared and it is in a fight with ours where the loss changes the result.
      * Once per creature per turn; never with mana the ability cannot be paid with (Game#activatable).
      */
+    /** T326: in another player's end of combat step, an ability "activate only during the end of combat step" that deals
+     *  damage to an attacking creature (Desert): when an attacker of theirs still there would die of it. */
+    endCombatAct(g, ag) {
+      if (!ag || !ag.combat) return null;
+      for (const o of g.bf) for (const rec of o.def.activated || []) {
+        const rd = rec.a && RA.read(rec.a, o.def);
+        if (!rd || rd.unread || rd.t.step !== 'end_combat') continue;
+        const e = (rec.a.effects || []).find(x => x && x.op === 'damage');
+        const n = e && e.n && e.n.kind === 'fixed' ? e.n.value : 0;
+        if (!n || !/\battacking\b/i.test(rec.a.text || '')) continue;
+        const kill = ag.bf.filter(a => a.attacking && ag.isCreature(a) && ag.chars(a).toughness - (a.damage || 0) <= n && !ag.hasKw(a, 'indestructible'));
+        if (!kill.length) continue;
+        const info = g.activatable(o, rec);
+        if (info) return { obj: o, rec, info, target: kill.sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] };
+      }
+      return null;
+    },
     anyActOption(g, v) {
       const T = g.table; if (!T) return null;
       const key = T.turnId();

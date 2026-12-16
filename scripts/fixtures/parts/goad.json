@@ -860,14 +860,13 @@
   },
   {
    "card": "Baeloth Barrityl, Entertainer",
-   "variation": "tail: unread",
-   "text": "",
+   "variation": "less_power (T326; was a tail): creatures your opponents control with power less than its power are goaded, while it is on the battlefield (play rows: scripts/sim-part-t326-test.js)",
+   "text": "Creatures your opponents control with power less than Baeloth Barrityl's power are goaded.",
    "steps": [
     {
      "put": "me:Baeloth Barrityl, Entertainer"
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Agitator Ant",

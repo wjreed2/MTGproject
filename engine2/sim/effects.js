@@ -6045,6 +6045,15 @@ const OPS = {
       if (!pick || !pick.faceDown || !may()) return false;
       return (pick.home || g).turnFaceUp(pick, cardName(ctx));
     }
+    if (rd.form === 'face_down' && sc.k === 'target') {   // T326: a target turned face down, as the effect says it is (Cyber Conversion)
+      const f = Object.assign({}, sc.filter, { controller: null, or_self: null });
+      const legal = () => (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => !o.faceDown && !o.frontDef && (sc.filter.controller === 'you' ? !g.isForeign(o) : (sc.opp || sc.filter.controller === 'opp') ? g.isForeign(o) : true) && F.matches(o.home || g, f, o, src) && legalTarget(g, o, ctx));
+      const objs = chosen(g, e, ctx, () => { const c = legal().filter(o => g.isForeign(o)).sort((a, b) => ((b.def.mv || 0) + (b.power || 0)) - ((a.def.mv || 0) + (a.power || 0))); return c.slice(0, 1); });
+      if (ctx.announcing) return false;
+      const o = objs[0];
+      if (!o || o.zone !== 'battlefield' || o.faceDown || o.frontDef || !may()) return false;      // (a double-faced permanent can't be turned face down)
+      (o.home || g).putFaceDown(o, 'turned', rd.as); return true;
+    }
     if (rd.form === 'face_down') {
       if (ctx.announcing) return false;
       const o = sc.k === 'it' ? itObjs()[0] : src;

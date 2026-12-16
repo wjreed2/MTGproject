@@ -8988,5 +8988,69 @@ row('no creature: the land still comes, the reflexive trigger has no target and 
   check("op's Ogre untouched", !((go.counters || {})['+1/+1']), [go.counters]);
 });
 
+console.log("Cyber Conversion: turn target creature face down; it's a 2/2 Cyberman artifact creature");
+row("op's Hill Giant: face down, a nameless 2/2 Cyberman artifact creature with no abilities; it can't be turned face up", () => {
+  const H = mk({ me: ['Cyber Conversion'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const h = H.G('op');
+  H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Cyber Conversion', { pool: 'UU' });
+  H.settle();
+  const o = h.bf.find(x => x.faceDown);
+  check('face down', !!o && o.faceDown.def.name === 'Hill Giant', [h.bf.map(x => x.def.name), H.log(/Conversion|face/i, 5)]);
+  check('2/2 Cyberman artifact creature', !!o && o.def.types.has('artifact') && o.def.types.has('creature') && (o.def.subLc || []).includes('cyberman') && h.chars(o).power === 2 && h.chars(o).toughness === 2 && !o.def.colors.length, [o && [o.def.types, o.def.subLc, h.chars(o)]]);
+  check('no face-up option (no morph)', !!o && h.faceUpCost(o) === null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's Willbender (morph): face down as a Cyberman, its controller can turn it face up for its morph cost", () => {
+  const H = mk({ me: ['Cyber Conversion'], op: ['Willbender'], op2: [] }, { ai: true, cards });
+  const h = H.G('op');
+  H.put('op:Willbender'); H.settle();
+  H.cast('me:Cyber Conversion', { pool: 'UU' });
+  H.settle();
+  const o = h.bf.find(x => x.faceDown);
+  check('face down, morph cost to turn it up', !!o && !!h.faceUpCost(o), [h.bf.map(x => x.def.name)]);
+});
+
+console.log("Baeloth Barrityl: creatures your opponents control with power less than its power are goaded; whenever a goaded attacking or blocking creature dies, you create a Treasure");
+row("op's Memnite (1 < 2) is goaded, op's Hill Giant (3) is not; Memnite attacks op2, not me; op2's Hill Giant blocks and kills it: I get a Treasure", () => {
+  const H = mk({ me: ['Baeloth Barrityl, Entertainer'], op: ['Memnite', 'Hill Giant'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op');
+  H.put('me:Baeloth Barrityl, Entertainer'); const mn = H.put('op:Memnite'); mn.sick = false; const hg = H.put('op:Hill Giant'); hg.sick = false; H.put('op2:Hill Giant'); H.settle();
+  check('Memnite must attack, Hill Giant need not', h.mustAttackNow(mn) && !h.mustAttackNow(hg), [h.mustAttackNow(mn), h.mustAttackNow(hg)]);
+  const t0 = g.bf.filter(o => /treasure/i.test(o.def.name)).length;
+  H.turn('op', { attack: [] }, { op2: { blocks: { 'op2:Hill Giant': 'op:Memnite' } } });
+  check('Memnite attacked op2, not me, and died', mn.zone !== 'battlefield' && !H.log(/Memnite.*→ ?me\b|Memnite attacks you/i, 3).length, [mn.zone, H.log(/Memnite|attack/i, 6)]);
+  check('a Treasure for me', g.bf.filter(o => /treasure/i.test(o.def.name)).length === t0 + 1, [H.log(/Treasure|Baeloth/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("my own Memnite is not goaded by my Baeloth", () => {
+  const H = mk({ me: ['Baeloth Barrityl, Entertainer', 'Memnite'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Baeloth Barrityl, Entertainer'); const mn = H.put('me:Memnite'); H.settle();
+  check('not goaded', !g.mustAttackNow(mn));
+});
+
+console.log("Desert: {T}: 1 damage to target attacking creature; activate only during the end of combat step");
+row("op's Llanowar Elves attacks me unblocked: in the end of combat step my Desert kills it (after its damage)", () => {
+  const H = mk({ me: ['Desert'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op');
+  const d = H.put('me:Desert'); const el = H.put('op:Llanowar Elves'); el.sick = false; H.settle();
+  H.resp.me = (gg, v) => (v.step === 'end_combat' && !v.top ? gg.pilot.endCombatAct(gg, v.active) : null);   // (the harness scripts respond: the AI's end of combat choice)
+  const rec = d.def.activated[0];
+  check('not in my main phase', !g.activatable(d, rec), [g.actTimingWhy && g.actTimingWhy(d, rec, require('../engine2/sim/read/activated').read(rec.a, d.def))]);
+  const life0 = g.you.life;
+  H.turn('op', { attack: [['op:Llanowar Elves', 'me']] });
+  check('the Elves hit me first', g.you.life === life0 - 1, [life0, g.you.life]);
+  check('then died to Desert', el.zone === 'graveyard', [el.zone, H.log(/Desert|Elves/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's Hill Giant (3 toughness) attacks: Desert stays untapped", () => {
+  const H = mk({ me: ['Desert'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const d = H.put('me:Desert'); const hg = H.put('op:Hill Giant'); hg.sick = false; H.settle();
+  H.resp.me = (gg, v) => (v.step === 'end_combat' && !v.top ? gg.pilot.endCombatAct(gg, v.active) : null);   // (the harness scripts respond: the AI's end of combat choice)
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('Hill Giant alive, Desert untapped', hg.zone === 'battlefield' && !d.tapped, [hg.zone, d.tapped]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
