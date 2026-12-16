@@ -172,7 +172,8 @@ function readWords(w, e, a, def) {
     if (nx && nx.op === 'sacrifice_forced' && /^then sacrifices the rest$/.test(lc(nx.text))) return { form: 'by', by: 'sacrifice_forced' };
   }
   // T11: a die result "1—9 | X is one." (Wand of Wonder): X for the rest of the ability
-  if ((m = /^\d+(?:—\d+|\+)? \| x is (one|two|three|four|five|\d+)$/.exec(t))) return { form: 'set_x', n: { one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]] || +m[1] };
+  if ((m = /^(?:\d+(?:—\d+|\+)? \| )?x is (one|two|three|four|five|\d+)$/.exec(t)))   // (T326: the row range may be the roll's, read/roll_die.js)
+  return { form: 'set_x', n: { one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]] || +m[1] };
   // T11: "Choose up to one target creature, then airbend all other creatures." (Avatar's Wrath): the target is the one the
   // airbend spares (exile rd.spare reads ctx.chosenSpare)
   if (/^choose up to one target creature, then airbend all other creatures\.?$/.test(t || (at.split(/\n/)[0] || '').trim()) && e.target && e.target.n_targets && e.target.up_to) return { form: 'spare_pick' };

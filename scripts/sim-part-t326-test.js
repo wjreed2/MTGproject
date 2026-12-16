@@ -7747,5 +7747,34 @@ for (const [r, nm, lost, gain, tr] of [[0, '1', 2, 0, 0], [0.5, '11', 2, 2, 0], 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Scion of Stygia: choose target creature an opponent controls, then roll a d20; 1—9 tap it; 10—20 tap it, it doesn\'t untap next');
+for (const [r, frz] of [[0, false], [0.99, true]]) row(`rolls ${r ? 20 : 1}: op's Hill Giant tapped${frz ? ', and stays tapped through op\'s untap' : ', untaps in op\'s untap'}`, () => {
+  const H = mk({ me: ['Scion of Stygia'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), hg = H.put('op:Hill Giant', 'battlefield'); H.settle(); g.rng = () => r;
+  H.put('me:Scion of Stygia', 'battlefield'); H.settle();
+  check('tapped', hg.tapped, H.log(/Scion|roll|tap/i, 6));
+  H.turn('op', {});
+  check(frz ? 'still tapped after op\'s untap step' : 'untapped in op\'s untap step', hg.tapped === frz, [hg.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Mathise, Surge Channeler: whenever you cast an instant or sorcery spell with mana value 3 or greater, roll a d20; 1-9 each player draws; 10-19 you draw; 20 copy that spell');
+row('Lava Axe at op, a 20: the copy deals 5 more (10)', () => {
+  const H = mk({ me: ['Mathise, Surge Channeler', 'Lava Axe'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Mathise, Surge Channeler', 'battlefield'); H.settle(); g.rng = () => 0.99;
+  const o1 = H.G('op'), o2 = H.G('op2'), l0 = o1.you.life + o2.you.life;
+  H.cast('me:Lava Axe', { pool: 'R1111' }); H.settle();
+  check('10 damage among the opponents', l0 - o1.you.life - o2.you.life === 10, [l0 - o1.you.life - o2.you.life, H.log(/roll|copy|Lava/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a 1: each player draws a card', () => {
+  const H = mk({ me: ['Mathise, Surge Channeler', 'Lava Axe'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Mathise, Surge Channeler', 'battlefield'); const la = H.put('me:Lava Axe', 'hand'); H.settle(); g.rng = () => 0;
+  const o1 = H.G('op'), h1 = o1.you.hand.length, h0 = g.you.hand.length;
+  H.cast('me:Lava Axe', { pool: 'R1111' }); H.settle();
+  check('op drew 1, I drew 1 (Lava Axe left my hand)', o1.you.hand.length - h1 === 1 && g.you.hand.length - h0 === 0, [o1.you.hand.length - h1, g.you.hand.length - h0, H.log(/roll|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
