@@ -7492,5 +7492,17 @@ row('on my Gray Ogre: a 4/5 artifact creature until end of turn', () => {
   check('2/2 and no artifact after the turn', g.chars(go).power === 2 && !art(), [g.chars(go).power, art()]);
 });
 
+console.log("Fractalize: until end of turn, target creature becomes a green and blue Fractal with base power and toughness each equal to X plus 1");
+row("X = 3 on my Serra Angel: a 4/4 green and blue Fractal (no Angel), still flying; itself after the turn", () => {
+  const H = mk({ me: ['Fractalize', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), sa = H.put('me:Serra Angel', 'battlefield'); H.settle();
+  H.cast('me:Fractalize', { x: 3, pool: ['U', 'C', 'C', 'C'], aim: 'me:Serra Angel' }); H.settle();
+  const c = g.chars(sa), F = require('../engine2/sim/filter'), subs = F.subsOf(g, sa), col = require('../engine2/sim/table').colourNow(sa);
+  check('4/4, a Fractal and no Angel, green and blue, flying kept', c.power === 4 && c.toughness === 4 && subs.includes('fractal') && !subs.includes('angel') && col.includes('G') && col.includes('U') && !col.includes('W') && c.keywords.has('flying'), [c.power, c.toughness, subs, col, H.log(/Fractal/i, 4)]);
+  H.turn('op', {});
+  check('a 4/4 white Angel again', g.chars(sa).power === 4 && F.subsOf(g, sa).includes('angel') && require('../engine2/sim/table').colourNow(sa).includes('W'), [F.subsOf(g, sa)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
