@@ -7995,5 +7995,18 @@ for (const kicked of [true, false]) row(`${kicked ? 'kicked' : 'not kicked'}: Di
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Witness the Future: "You look at the top four cards of your library, then put one of those cards into your hand and the rest on the bottom of your library in a random order."');
+row('one of the top four into the hand, the other three on the bottom', () => {
+  const H = mk({ me: ['Witness the Future'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Witness the Future', 'hand'); H.settle();
+  const lib = g.you.library, top4 = lib.slice(0, 4);
+  H.cast('me:Witness the Future', { pool: 'U11', aim: 'player:me' }); H.settle();
+  const inHand = g.you.hand.filter(x => top4.includes(x)), rest = top4.filter(x => !inHand.includes(x));
+  check('one in hand', inHand.length === 1, inHand.length);
+  check('three on the bottom', rest.length === 3 && rest.every(x => lib.indexOf(x) >= lib.length - 3), rest.map(x => lib.indexOf(x)));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
