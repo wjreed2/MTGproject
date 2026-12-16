@@ -1065,7 +1065,7 @@ const READ_TAIL = [
   [/^(if|as long as|unless) (.+)$/, (m, t, raw) => {
     const ws = m[2].split(' '), sub = [];
     for (const w of ws) { const b = w.replace(/'s$/, ''); if (sub.length < 4 && /^[a-z][a-z-]*$/.test(b) && nameWord(b, raw)) { sub.push(w); if (b !== w) break; } else break; }
-    if (!sub.length || sub.length === ws.length || /^(?:it|he|she|they|this|that|you|your|an?|the|each|any|no|another|target|enchanted|equipped|there)$/.test(sub[0])) return null;
+    if (!sub.length || sub.length === ws.length || /^(?:it|he|she|they|this|that|you|your|an?|the|each|any|no|another|target|enchanted|equipped|there)$/.test(sub[0]) && !(sub[0] === 'the' && sub.length > 1)) return null;   // T326: a name that begins "The" (The Lunar Whale), capitalised in the printed words
     const poss = /'s$/.test(sub[sub.length - 1]), name = sub.join(' ').replace(/'s$/, '');
     const text = m[1] + (poss ? " this creature's " : ' this creature ') + ws.slice(sub.length).join(' ');
     let r; try { r = readText(text); } catch (_) { return null; }

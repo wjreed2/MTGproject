@@ -8485,5 +8485,23 @@ row('nothing cast this turn: no card', () => {
   check('none drawn', g.you.hand.length === h0, [h0, g.you.hand.length, H.log(/April|draw/i, 6)]);
 });
 
+console.log("The Lunar Whale: as long as The Lunar Whale attacked this turn, you may play the top card of your library");
+row('Hill Giant on top: not castable from the library before the Whale attacks; castable after it attacked (crewed by Gray Ogre)', () => {
+  const H = mk({ me: ['The Lunar Whale', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const wh = H.put('me:The Lunar Whale'); H.put('me:Gray Ogre');
+  const g = H.G('me'); let before = null, after = null, hg = null;
+  const can = o => { for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); let r = false; try { r = g.castFromOptions().some(x => x.obj === o); } finally { g.you.pool.length = 0; } return r; };
+  H.turn('me', { main1: () => { hg = top(H, 'me:Hill Giant'); before = can(hg); }, attack: [['me:The Lunar Whale', 'op']], main2: () => { after = hg.zone === 'library' && g.you.library[0] === hg ? can(hg) : 'moved:' + hg.zone; } });
+  check('not before the attack, yes after it', before === false && after === true, [before, after, wh.attackedKey, H.log(/Whale|crew|attack/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a land on top after the Whale attacked: it may be played (Game#topLand)', () => {
+  const H = mk({ me: ['The Lunar Whale', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:The Lunar Whale'); H.put('me:Gray Ogre');
+  const g = H.G('me'); let before = null, after = null;
+  H.turn('me', { main1: () => { const f = g.you.library.find(o => o.def.name === 'Forest'); g.you.library.splice(g.you.library.indexOf(f), 1); g.you.library.unshift(f); before = !!g.topLand(); }, attack: [['me:The Lunar Whale', 'op']], main2: () => { after = g.you.library[0].def.isLand ? !!g.topLand() : 'top:' + g.you.library[0].def.name; } });
+  check('no land from the top before, one after', before === false && after === true, [before, after, H.log(/Whale|crew|attack|play/i, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

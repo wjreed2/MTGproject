@@ -878,7 +878,7 @@ function staticOf(w, at, dt) {
     return { kind: 'cast_from', zone: 'library', lands: !!m[1], words };
   }
   // T20: "you may play cards from the top of your library" (Fortune Teller's Talent): lands and spells, any of them
-  if (/^you may play cards from the top of your library\.?$/.test(t)) return { kind: 'cast_from', zone: 'library', lands: true, words: null };
+  if (/^you may play (?:cards from the top of your library|the top card of your library)\.?$/.test(t)) return { kind: 'cast_from', zone: 'library', lands: true, words: null };   // T326: "you may play the top card of your library" (The Lunar Whale, under its "as long as")
   if ((m = /you may (play lands and )?cast spells from the top of your library/.exec(t))) return { kind: 'cast_from', zone: 'library', lands: !!m[1], words: null, life: /pay life equal to its mana value rather than/.test(at + ' ' + t) };
   // P15e: "You may [play lands and] cast Insect spells from your graveyard" (Zask): any number, each a card of those types or
   // subtypes, as its type allows (the lands are their own effect); no rider in the sentence
@@ -1032,12 +1032,13 @@ function read(e, a, def, nested) {
   // a standing permission first (a permanent's static), then the effect forms
   // T20: "As long as <condition>, you may play cards from the top of your library" (Fortune Teller's Talent, Verge Rangers): the
   // permission read without its head, the condition asked each time it is used (st.when: Game#castFromOptions, Game#topLand);
+  // (T326: st.when keeps the printed words, so a name in them reads: branch.js self_alias, The Lunar Whale)
   // the data's condition (a Class's "Level 2; " before it: Game#active's minLevel) is read here when branch.js reads it
   // (k 'text': filter.js answers it; the lock still asks the data's condition, so condRead only for the conditions branch.js names)
   if (isStatic) { const cm = /^(as long as [^,]+), (you may [^.]*)/.exec(at), ct = lc(e.condition && e.condition.text).replace(/^level \d+; /, '');
     if (cm && (!ct || ct === cm[1]) && (!own || own === cm[2])) { const RB = require('./branch'), c = RB.read({ text: cm[1] }); let st = c && !c.unread ? staticOf(cm[2], cm[2], lc(def && def.text)) : null;
       if (st && st.kind === 'lands_from_top') st = { kind: 'cast_from', zone: 'library', lands: true, words: [] };
-      if (st && st.kind === 'cast_from' && st.zone === 'library') { rd.form = 'static'; rd.st = Object.assign({}, st, { when: { text: cm[1] } }); rd.from = e.zone_from || null; if (e.condition && c.k !== 'text') rd.condRead = true; return rd; } } }
+      if (st && st.kind === 'cast_from' && st.zone === 'library') { rd.form = 'static'; rd.st = Object.assign({}, st, { when: { text: e.condition && lc(e.condition.text).replace(/^level \d+; /, '') === cm[1] ? String(e.condition.text).replace(/^level \d+; /i, '') : cm[1] } }); rd.from = e.zone_from || null; if (e.condition && c.k !== 'text') rd.condRead = true; return rd; } } }
   if (isStatic) { const st = staticOf(own, at, lc(def && def.text)); if (st) { rd.form = 'static'; rd.st = st; rd.from = e.zone_from || null; return rd; } }
   if (isStatic && (/^you may play lands from the top of your library\.?$/.test(own || at) || /you may play lands from the top of your library\.?$/.test(at) && !own)) { rd.form = 'static'; rd.st = { kind: 'lands_from_top' }; return rd; }
   if (isStatic && /^you may play a land from your graveyard$/.test(own)) { rd.form = 'static'; rd.st = { kind: 'lands_from_graveyard', once: true }; return rd; }
