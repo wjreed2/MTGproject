@@ -352,6 +352,10 @@ function staticOf(a, e, def) {
   // 702.81, 702.52): a keyword the cards have where they are, read by Game#gyKw (castable 'retrace', live/legal.js, the AI's
   // graveyard casts, Game#draw's dredge)
   { const gk = gyKwOf(a, e); if (gk) return gk; }
+  // T326: "During your turn, each non-Lesson instant and sorcery card in your graveyard has flashback. The flashback cost is equal to
+  // that card's mana cost." / "… each Lesson card in your graveyard has flashback {1}." (Iroh, Grand Lotus): Game#hasFlashback, the
+  // cost Game#spellCost's (gyFlash)
+  { const gf = gyFlashOf(a, e); if (gf) return gf; }
   // T305: "Each <kind> creature card in your graveyard has encore {X}, where X is its mana value" / "… has encore. Its encore
   // cost is equal to its mana cost" (702.141a; Sliver Gravemother, Graywater's Fixer, Wire Surgeons): Game#graveyardKeywordOptions
   { const ge = gyEncoreOf(a, e); if (ge) return ge; }
@@ -499,6 +503,19 @@ function gyKwOf(a, e) {
   const words = m[2].split(/ and | or /).map(w => w.trim());
   if (!words.every(w => w === 'nonland permanent' || w === 'land' || FLASH_TYPES.has(w) || SUBS().has(w))) return null;
   return { kind: 'gy_kw', kw: m[3].split(' ')[0], n: m[4] ? +m[4] : null, words, yourTurn: !!m[1] };
+}
+/** Flashback granted to cards in your graveyard → { kind: 'gy_flash', words, notSubs, cost: null (its mana cost) | '{..}', yourTurn } or null. */
+function gyFlashOf(a, e) {
+  const strip = x => lc(x).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, '');
+  const ct = e.condition ? strip(e.condition.text) : '';
+  if (ct && ct !== 'during your turn') return null;
+  const t = strip(a.text).replace(/^during your turn, /, ''), yourTurn = /^during your turn, /.test(strip(a.text)) || ct === 'during your turn';
+  const m = /^each ((?:non-?[a-z]+ )?)([a-z]+(?: and [a-z]+)?) cards? in your graveyard has flashback(?:\. the flashback cost is equal to (?:that card's|its) mana cost| ((?:\{[0-9wubrgc]\})+))$/.exec(t);
+  if (!m || !yourTurn) return null;
+  const not = m[1].trim().replace(/^non-?/, ''), words = m[2].split(' and ');
+  if (not && !SUBS().has(not)) return null;
+  if (!words.every(w => FLASH_TYPES.has(w) || SUBS().has(w))) return null;
+  return { kind: 'gy_flash', words, notSubs: not ? [not] : [], cost: m[3] ? m[3].toUpperCase() : null, yourTurn };
 }
 /** Encore granted to creature cards in your graveyard → { kind: 'gy_encore', words, cost: 'mv' | 'mana_cost' } or null. */
 function gyEncoreOf(a, e) {

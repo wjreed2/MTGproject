@@ -6937,5 +6937,21 @@ for (const lands of [true, false]) row(`attacks; tops: my Island, op's Hill Gian
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Iroh, Grand Lotus: during your turn, non-Lesson instants and sorceries in your graveyard have flashback (their mana cost); Lesson cards have flashback {1}");
+row('my turn: Divination and Environmental Sciences have flashback, Divination for {2}{U}, the Lesson for {1}; on op\'s turn neither; Gray Ogre never', () => {
+  const H = mk({ me: ['Iroh, Grand Lotus', 'Divination', 'Environmental Sciences', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Iroh, Grand Lotus'); const dv = H.put('me:Divination', 'graveyard'), es = H.put('me:Environmental Sciences', 'graveyard'), og = H.put('me:Gray Ogre', 'graveyard'); H.settle();
+  const T = g.table, a0 = T.active;
+  T.active = H.G('op');
+  check("op's turn: no flashback", !g.hasFlashback(dv) && !g.hasFlashback(es), [g.hasFlashback(dv), g.hasFlashback(es)]);
+  T.active = g;
+  check('my turn: both have flashback, the Ogre not', g.hasFlashback(dv) && g.hasFlashback(es) && !g.hasFlashback(og), [g.hasFlashback(dv), g.hasFlashback(es), g.hasFlashback(og)]);
+  const cd = g.spellCost(dv, 'flashback'), ce = g.spellCost(es, 'flashback');
+  check('Divination: its mana cost {2}{U}', cd.generic === 2 && cd.pips.join('') === 'U', cd);
+  check('Environmental Sciences: {1}', ce.generic === 1 && !ce.pips.length, ce);
+  T.active = a0;
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
