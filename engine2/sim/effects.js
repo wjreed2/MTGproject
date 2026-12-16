@@ -6945,6 +6945,8 @@ const OPS = {
     if (e.rdPrep) return prepareSelf(g, ctx);   // K4: "this creature becomes prepared" filed as its reminder (read/keyword.js SPECIAL.prepared)
     const rd = RD_CPS.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'noop') return false;          // the next clause's / that mechanic's own code
+    // T326 (read/copy_spell.js rd.ifCtl: Mentor's Guidance): only if you control a permanent of one of those types, as it resolves
+    if (rd.ifCtl && !ctx.announcing && !g.bf.some(o => o.zone === 'battlefield' && (o.home || g) === g && rd.ifCtl.some(w => (w === 'creature' ? g.isCreature(o) : o.def.types.has(w)) || F.subsOf(g, o).includes(w)))) { g.note(`    no ${rd.ifCtl.join(' / ')} controlled: no copy`); return false; }
     // "You may copy the exiled card. If you do, you may cast the copy without paying its mana cost" (Isochron Scepter): the
     // card exiled with this permanent; the copy is cast (a cast: cast triggers, storm count), and ceases to exist when it
     // leaves the stack (Game#castCopyOf). Whether to cast it is asked there (pilot.mayCast).

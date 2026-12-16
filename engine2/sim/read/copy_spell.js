@@ -54,7 +54,11 @@ function read(e, a, def, cl) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
   }
-  const words = lc(cl || own).replace(/\s*\([^)]*\)/g, '').replace(/\.$/, '').replace(/^\+\s*(?:\{[^}]+\})+\s*[—–-]\s*/, '');   // (a spree mode's cost: "+ {1} — ")
+  let words = lc(cl || own).replace(/\s*\([^)]*\)/g, '').replace(/\.$/, '').replace(/^\+\s*(?:\{[^}]+\})+\s*[—–-]\s*/, '');   // (a spree mode's cost: "+ {1} — ")
+  // T326: the tail of a cast trigger's head with commas in it left on the clause ("Whenever you cast a Pegasus, Unicorn, or Horse
+  // creature spell, copy it": Thurid, Mare of Destiny): the head is the trigger's (it hears those spells), the copy reads the rest
+  { const t = /^[a-z ,]*? spell, (copy (?:it|that spell)\b.*)$/.exec(words);
+    if (t && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'cast_spell' && new RegExp('^whenever you cast [a-z ,]+? spell, ' + t[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.?$').test(lc(a.text).replace(/\s*\([^)]*\)/g, '').trim())) words = t[1]; }
   const rd = { key, own, words, form: null };
   e.rd = rd;
   classify(e, rd, words, a, def);
@@ -104,6 +108,13 @@ function classify(e, rd, w0, a, def) {
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
   if (!w) return unread('(no words)');
+  // T326: "copy it if you control a planeswalker, Cleric, Druid, Shaman, Warlock, or Wizard" (Mentor's Guidance): checked as it
+  // resolves (rd.ifCtl: card types / subtypes, any one of them among the permanents you control)
+  { const ic = /^(copy it) if you control (?:an? )?([a-z ,]+)$/.exec(w);
+    if (ic) { const ws = ic[2].split(/,? or |, /).map(x => x.trim().replace(/^an? /, '')).filter(Boolean);
+      const TYPES = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'];
+      let SUB = null; try { SUB = new Set(require('../subtypes.json').map(x => String(x).toLowerCase())); } catch (_) { SUB = null; }
+      if (ws.length && SUB && ws.every(x => TYPES.includes(x) || SUB.has(x))) { rd.ifCtl = ws; w = ic[1]; } } }
   // keyword mechanics the data files as copy_spell (their own code: splice, prepared, cipher, replicate, storm, casualty)
   if (/^splice onto\b|\bsplice cost\b|\badd this card'?s effects to that spell\b/.test(w)) return set('by', { by: 'splice' });
   if (/\bprepared\b/.test(w)) return set('by', { by: 'prepared' });
