@@ -8625,5 +8625,16 @@ row('Bearer dies in my main phase: Gray Ogre, a Forest and op\'s Hill Giant surv
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Catastrophe: destroy all lands or all creatures. Creatures destroyed this way can't be regenerated");
+for (const [mode, want] of [[0, 'lands'], [1, 'creatures']]) row(`mode ${mode}: all ${want} destroyed, the rest stay`, () => {
+  const H = mk({ me: ['Catastrophe', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: false, cards });
+  const og = H.put('me:Gray Ogre'), fo = H.put('me:Forest'), hg = H.put('op:Hill Giant');
+  H.ans.modes = mode;
+  H.cast('me:Catastrophe', { pool: ['W', 'W', 'C', 'C', 'C', 'C'] }); H.settle();
+  const z = [og.zone, fo.zone, hg.zone].join();
+  check(want === 'lands' ? 'Forest gone, creatures stay' : 'creatures gone, Forest stays', z === (want === 'lands' ? 'battlefield,graveyard,battlefield' : 'graveyard,battlefield,graveyard'), [z, H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

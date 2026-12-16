@@ -122,6 +122,11 @@ function read(e, a, def, cl) {
 function classify(e, rd, w0, at, def, a, own) {
   let w = w0;
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
+  // T326: "Destroy all lands or all creatures. Creatures destroyed this way can't be regenerated." (Catastrophe) filed as two
+  // modes, each "all" of one type: the mode is the half of the sentence that names its type; the rider is the creatures' mode's
+  { const om = /^destroy all ([a-z]+)s or all ([a-z]+)s\. ([a-z]+)s destroyed this way can'?t be regenerated\.?$/.exec(lc(String((a && a.text) || '')).trim());
+    const ty = f.all && !f.controller && !f.text && (f.types || []).length === 1 ? f.types[0] : null;
+    if (om && ty && (ty === om[1] || ty === om[2]) && (w === 'destroy all ' + om[1] + 's or all ' + om[2] + 's' || /^[a-z]+s destroyed this way can'?t be regenerated$/.test(w))) w = 'destroy all ' + ty + 's' + (ty === om[3] ? ". they can't be regenerated" : ''); }
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
