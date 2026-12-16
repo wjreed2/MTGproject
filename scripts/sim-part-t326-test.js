@@ -5777,5 +5777,18 @@ for (const mastery of [false, true]) row(`Talent of the Telepath ${mastery ? 'wi
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const n of [3, 4]) row(`Winter, Misanthropic Guide with ${n} card types in my graveyard: opponents keep ${n === 4 ? 'three cards (7 - 4)' : 'seven (no delirium)'} at cleanup; each player draws two in my upkeep`, () => {
+  const H = mk({ me: ['Winter, Misanthropic Guide', 'Gray Ogre', 'Shock', 'Divination', 'Forest'], op: ['Forest'], op2: ['Forest'] }, { ai: true, cards });
+  const og = H.G('op'), o2 = H.G('op2'); H.put('me:Winter, Misanthropic Guide');
+  for (const c of ['Gray Ogre', 'Shock', 'Divination', 'Forest'].slice(0, n)) H.put('me:' + c, 'graveyard');
+  for (let i = 0; i < 8; i++) { H.put('op:Forest', 'hand'); H.put('op2:Forest', 'hand'); } H.settle();
+  H.turn('op', {}); H.turn('op2', {});
+  const keep = n === 4 ? 3 : 7;
+  check(`op and op2 at ${keep} after their cleanup`, og.you.hand.length === keep && o2.you.hand.length === keep, [og.you.hand.length, o2.you.hand.length]);
+  H.turn('me', {});
+  check('each draws two in my upkeep', og.you.hand.length === keep + 2 && o2.you.hand.length === keep + 2, [og.you.hand.length, o2.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

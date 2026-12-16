@@ -1122,7 +1122,12 @@ class Game {
    * to it, choosing which; no maximum hand size (402.2) means none. Returns the cards discarded. */
   cleanupHand() {
     const hl = this.table && this.table.locked(this, 'hand_minus');
-    const maxHand = Math.max(0, this.maxHandSize() - (hl ? hl.reduce((n, x) => n + x.l.n, 0) : 0));
+    let maxHand = Math.max(0, this.maxHandSize() - (hl ? hl.reduce((n, x) => n + x.l.n, 0) : 0));
+    // T326 (Winter, Misanthropic Guide; read/restriction.js 'hand_types'): with delirium-like N or more card types among the cards
+    // in its controller's graveyard, seven minus that number (counted now)
+    { const ht = this.table && this.table.locked(this, 'hand_types');
+      for (const x of ht || []) { const CT = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
+        const k = CT.filter(t => x.s.you.graveyard.some(o => o.def.types.has(t))).length; if (k >= x.l.min) maxHand = Math.min(maxHand, Math.max(0, x.l.base - k)); } }
     if (this.noMaxHand() || this.you.hand.length <= maxHand) return [];
     const out = [];
     out.push(...this.discardAll(this.pilot.chooseDiscard(this, this.you.hand.length - maxHand) || []));
