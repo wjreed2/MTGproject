@@ -8390,5 +8390,47 @@ row("−7 makes the Notebook; Hill Giant ({3}{R}) then costs {1}{R}; the Noteboo
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Ozox, the Clattering King: dies: Jumblebones, a legendary 2/1 Skeleton token with \"Jumblebones can't block\" and \"When Jumblebones leaves the battlefield, return target card named Ozox, the Clattering King from your graveyard to your hand.\"");
+row("Ozox dies: Jumblebones, which can't block; Jumblebones destroyed: Ozox back to my hand", () => {
+  const H = mk({ me: ['Ozox, the Clattering King'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), oz = H.put('me:Ozox, the Clattering King', 'battlefield'); H.settle();
+  g.destroy(oz); H.settle();
+  const jb = g.bf.find(o => o.def.name === 'Jumblebones');
+  check('Ozox in the graveyard, Jumblebones on the battlefield', oz.zone === 'graveyard' && !!jb, [oz.zone, g.bf.map(o => o.def.name)]);
+  if (!jb) return;
+  const gb = H.put('op:Grizzly Bears', 'battlefield'); gb.sick = false; H.settle();
+  check("Jumblebones can't block", !H.t.canBlock(g, jb, H.G("op"), gb));
+  g.destroy(jb); H.settle();
+  check('Ozox returned to my hand', oz.zone === 'hand', [oz.zone, H.log(/Jumblebones|Ozox|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Nissa of Shadowed Boughs: −5: you may put a creature card with mana value less than or equal to the number of lands you control onto the battlefield from your hand or graveyard with two +1/+1 counters on it");
+for (const [where, lands, want] of [['graveyard', 4, 'Hill Giant'], ['hand', 4, 'Hill Giant'], ['graveyard', 3, 'Grizzly Bears']]) row(`${lands} lands, ${want === 'Hill Giant' ? 'only Hill Giant (4)' : 'Hill Giant (4) and Grizzly Bears (2)'} in my ${where}: ${want} enters with two +1/+1 counters; Nissa gets none`, () => {
+  const H = mk({ me: ['Nissa of Shadowed Boughs', 'Hill Giant', 'Grizzly Bears'].concat(Array(lands).fill('Forest')), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ni = H.put('me:Nissa of Shadowed Boughs', 'battlefield'); ni.counters = Object.assign({}, ni.counters, { loyalty: 6 });
+  for (let i = 0; i < lands; i++) H.put('me:Forest', 'battlefield');
+  for (const n of want === 'Hill Giant' ? ['Hill Giant'] : ['Hill Giant', 'Grizzly Bears']) { const o = H.find('me:' + n); g.move(o, where); }
+  g.dirty(); H.settle();
+  const r = H.activate('me:Nissa of Shadowed Boughs', 1, { loyalty: true });
+  const o = g.bf.find(x => x.def.name === want);
+  check(`${want} on the battlefield with two +1/+1 counters, the other not`, r === true && !!o && (o.counters || {})['+1/+1'] === 2 && !(ni.counters || {})['+1/+1'] && g.bf.filter(x => x.def.isCreature && !x.def.types.has('land')).length === 1, [r, g.bf.map(x => x.def.name + JSON.stringify(x.counters || {})), H.log(/Nissa|put|onto/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Disciple of Deceit: inspired — you may discard a nonland card. If you do, search your library for a card with the same mana value as that card, reveal it, put it into your hand");
+row("untaps with Hill Giant (4) in hand, library Gray Ogre (3) and another Hill Giant (4): discards one, finds the other", () => {
+  const H = mk({ me: ['Disciple of Deceit', 'Hill Giant x2', 'Gray Ogre'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), dd = H.put('me:Disciple of Deceit', 'battlefield'); dd.tapped = true;
+  const hgs = g.you.library.concat(g.you.hand).filter(o => o.def.name === 'Hill Giant'), og = H.find('me:Gray Ogre');
+  for (const o of g.you.hand.slice()) g.move(o, 'library');
+  g.move(hgs[0], 'hand'); H.settle();
+  H.ans.may = true; H.ans.may_discard = true; H.ans.discard = 'Hill Giant';
+  H.turn('me', {});
+  const inHand = g.you.hand.filter(o => o.def.name === 'Hill Giant'), inGy = g.you.graveyard.filter(o => o.def.name === 'Hill Giant');
+  check('one Hill Giant discarded, the other found into my hand; the search offered only mana value 4 (not Gray Ogre)', inGy.length === 1 && inHand.includes(hgs[1]) && H.asked.some(x => /^search: .*\[Hill Giant\]$/.test(x)), [inGy.length, inHand.length, og.zone, H.log(/Disciple|discard|search|Hill Giant/i, 8), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -418,6 +418,14 @@ function classify(e, rd, w, at, def, a) {
   { const sn = lc(def && def.name).split(/,| \/\/ /)[0].trim(), hm = /^(you may )?put an? ([a-z]+)(?: or ([a-z]+))? card from your hand or graveyard onto the battlefield attached to (.+)$/.exec(w);
     if (hm && sn && (hm[4] === sn || hm[4] === lc(def && def.name) || /^this (?:creature|permanent)$/.test(hm[4]))) {
       rd.form = 'hand_gy_attach'; rd.may = !!hm[1]; rd.subs = [hm[2], hm[3]].filter(Boolean); rd.to = 'battlefield'; rd.control = 'you'; return; } }
+  // T326: "You may put a creature card with mana value less than or equal to the number of lands you control onto the battlefield
+  // from your hand or graveyard with two +1/+1 counters on it." (Nissa of Shadowed Boughs): one such card from either zone, the
+  // cap counted as it resolves (read/amount.js), the counters put on as it enters
+  { const hm = /^(you may )?put an? (creature|artifact|enchantment|permanent) card with mana value less than or equal to (the number of [a-z ]+? you control) onto the battlefield from your (?:hand or graveyard|graveyard or hand)(?: with (a|an|one|two|three) \+1\/\+1 counters? on it)?$/.exec(lc(at).replace(/^[^:]*:\s*/, '').replace(/\.$/, '').trim());
+    if (hm && /from your (?:hand or graveyard|graveyard or hand)/.test(w)) {
+      const AMT = require('./amount').read({ kind: 'variable', formula: hm[3] });
+      if (AMT && !AMT.unread) { rd.form = 'hand_gy_mv'; rd.may = !!hm[1] || undefined; rd.kind = hm[2]; rd.cap = hm[3]; rd.to = 'battlefield'; rd.control = 'you';
+        if (hm[4]) { rd.withCounters = true; rd.counters = { '+1/+1': ({ a: 1, an: 1, one: 1, two: 2, three: 3 })[hm[4]] }; } return; } } }
   // T198: "Return this card and [up to one other] target <kind> card from your graveyard to the battlefield [tapped]" (Sandman,
   // Shifting Scoundrel; Slimefoot and Squee) filed as two returns: this card (or_self), then the target card (chosen as the
   // ability is activated); each effect reads its own half of the sentence
