@@ -337,6 +337,9 @@ function interpretText(text) {
   { const cm = !/\bwith (?:a|one or more) counters? on (?:it|them)\b/.test(key) && /\bwith (?:a |an |one or more )?(?!no )([a-z0-9+\/-]+) counters? on (?:it|them)\b/.exec(key); if (cm) preds.push((g, o) => ((o.counters || {})[cm[1]] || 0) > 0); }
   eat(/\bwith counters on (it|them)\b/g, (g, o) => !!o.counters && Object.values(o.counters).some(v => v > 0));
   eat(/\bthat attacked(?: this turn)?\b/g, (g, o) => o.attackedKey === g.turnKey);
+  // T326: "each land your opponents control that could produce {C}" (Obsidian Charmaw): the mana its own abilities could make
+  // (106.7; Game#landProduces)
+  { const pm = /\bthat could produce \{([wubrgc])\}/i.exec(rest); if (pm) { const c = pm[1].toUpperCase(); eat(/\bthat could produce \{[wubrgc]\}/gi, (g, o) => !!o.def && o.def.isLand && (o.home || g).landProduces(o).includes(c)); } }
   eat(/\bthat didn'?t attack this turn\b/g, (g, o) => o.attackedKey !== (o.home || g).turnKey);   // T224: Angel's Trumpet
   // T2: "all creatures … except for Krakens, Leviathans, Octopuses, and Serpents" (Whelming Wave): none of those subtypes;
   // every word must be a known subtype (a word that is not stays unread)
@@ -1757,8 +1760,9 @@ function quantity0(g, n, ctx, dflt) {
     }
     // T267: "the number of artifacts your opponents control" (Viridian Lorebearers), "for each creature an opponent controls": the
     // same phrase over every other living player's battlefield at a table (Game#foreignBf)
-    { const om = /^(?:x,? (?:where x is )?)?(?:for each|the number of) (.+?) (?:your opponents control|an opponent controls)\.?$/.exec(f.trim());
-      if (om && g.table && !/attached|that share|among|counter|\bwith\b/.test(om[1])) { const os = phraseObjs(g, om[1], src, g.foreignBf()); if (os) return os.length; } }
+    { const om = /^(?:x,? (?:where x is )?|\{\d+\} less to cast )?(?:for each|the number of) (.+?) (?:your opponents control|an opponent controls)( that could produce \{[wubrgc]\})?\.?$/i.exec(f.trim());   // (T326: Obsidian Charmaw's "that could produce {C}")
+      if (om && g.table && !/attached|that share|among|counter|\bwith\b/.test(om[1])) { const os = phraseObjs(g, om[1], src, g.foreignBf()), pc = om[2] && /\{([wubrgc])\}/i.exec(om[2])[1].toUpperCase();
+        if (os) return pc ? os.filter(o => o.def.isLand && (o.home || g).landProduces(o).includes(pc)).length : os.length; } }
     const am = /(?:for each|the number of) (.+?) attached to (?:it|this creature|equipped creature|enchanted creature)\.?$/.exec(f.trim());
     if (am && src) {
       const host = src.def.isEquipment || src.def.isAura ? src.attachedTo : src;

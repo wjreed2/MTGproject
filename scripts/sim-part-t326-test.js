@@ -5933,5 +5933,20 @@ row('a creature spell cast adds one to it; then it dies: that one is distributed
   check('one in all on my creatures', qbTot([hg, gb]) === 1, [hg.counters, gb && gb.counters]);
 });
 
+console.log('Obsidian Charmaw: costs {1} less for each land your opponents control that could produce {C}');
+row("op: Wastes, Eldrazi Temple, Forest; op2: Wastes; me: Wastes: 3 less (op's two {C} lands and op2's; not mine, not the Forest)", () => {
+  const H = mk({ me: ['Obsidian Charmaw', 'Wastes'], op: ['Wastes', 'Eldrazi Temple', 'Forest'], op2: ['Wastes'] }, { ai: true, cards });
+  const g = H.G('me'), oc = H.put('me:Obsidian Charmaw', 'hand'); H.put('me:Wastes', 'battlefield');
+  for (const n of ['op:Wastes', 'op:Eldrazi Temple', 'op:Forest', 'op2:Wastes']) H.put(n, 'battlefield');
+  const base = oc.def.cost.generic;
+  check('generic cut by 3', g.spellCost(oc, 'hand').generic === Math.max(0, base - 3), [base, g.spellCost(oc, 'hand')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('opponents with only a Forest: no cut', () => {
+  const H = mk({ me: ['Obsidian Charmaw'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), oc = H.put('me:Obsidian Charmaw', 'hand'); H.put('op:Forest', 'battlefield');
+  check('full cost', g.spellCost(oc, 'hand').generic === oc.def.cost.generic, g.spellCost(oc, 'hand'));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
