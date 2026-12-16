@@ -2193,7 +2193,7 @@ class Game {
     if (Object.keys(put).length) { this.dirty(); if (this.table) this.table.crossDirty = true; if (this.isCreature(obj) && by.dmgKey) by.ctrCreatureKey = by.dmgKey(); if (put['+1/+1']) this.p11Key = this.dmgKey(); if (by.dmgKey) { const k = by.dmgKey(); if (this.isCreature(obj) && put['+1/+1']) by.p11ByKey = k; const was = obj.ctrPut && obj.ctrPut.by === by && obj.ctrPut.key === k ? obj.ctrPut : null; obj.ctrPut = { by, key: k, p11: !!put['+1/+1'] || !!(was && was.p11) }; } }   // (Sigardian Paladin, Fractal Tender, Beast: who put counters, this turn)   // (p11Key: "a +1/+1 counter was put on a permanent under your control this turn", Fairgrounds Trumpeter)   // P33d: "if you put a counter on a creature this turn"
     // one event per kind (kind-named triggers hear theirs); `bundle` is the whole event, `first` marks its first kind so a
     // "one or more counters" trigger (read/put_counter.js: trigger.rdOnce) triggers once for it (Aragorn's ruling)
-    if (put['+1/+1'] && this.isCreature(obj) && by.turnLog) by.turnLog('p11put').push({ n: put['+1/+1'], ctl: this, obj });   // T110: '+1/+1 counters you've put on creatures under your control this turn' (the player putting them)
+    if (put['+1/+1'] && this.isCreature(obj) && by.turnLog) by.turnLog('p11put').push({ n: put['+1/+1'], ctl: this, obj, moves: obj.moves || 0 });   // (T326 moves: the same object, Kid Loki)   // T110: '+1/+1 counters you've put on creatures under your control this turn' (the player putting them)
     Object.keys(put).forEach((kind, i) => this.emit('counter_placed', { obj, kind, amount: put[kind], bundle: put, first: i === 0, by }));
     return put;
   }

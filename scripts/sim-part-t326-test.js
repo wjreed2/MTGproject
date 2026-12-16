@@ -6054,5 +6054,19 @@ row("Hill Giant with my Holy Strength: base 4/4 (+1/+2: 5/6), flying; Grizzly Be
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Kid Loki: each creature you control that you've put one or more +1/+1 counters on this turn has hexproof");
+row("my turn: I put a +1/+1 counter on Hill Giant: hexproof this turn; Grizzly Bears (none) no; op's counter on the Bears: no; next turn: gone", () => {
+  const H = mk({ me: ['Kid Loki', 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Kid Loki', 'battlefield');
+  const hg = H.put('me:Hill Giant', 'battlefield'), gb = H.put('me:Grizzly Bears', 'battlefield');
+  let now = null;
+  H.turn('me', { main1: () => { g.addCounter(hg, '+1/+1', 1, { by: g }); g.addCounter(gb, '+1/+1', 1, { by: op }); g.dirty();
+    now = [g.chars(hg).keywords.has('hexproof'), g.chars(gb).keywords.has('hexproof')]; } });
+  check('Giant hexproof, Bears (op put it) not', now && now[0] && !now[1], now);
+  let later = null; H.turn('op', { main1: () => { later = g.chars(hg).keywords.has('hexproof'); } });
+  check('next turn: no hexproof', later === false, later);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

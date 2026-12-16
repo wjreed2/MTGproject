@@ -140,6 +140,10 @@ function interpretText(text) {
   // source's controller attached to it
   eat(/\b(?:that (?:are|is) )?enchanted by (?:an? )?auras? you control\b/g, (g, o, src) => { const me = (src && src.home) || g;
     return ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h === me && h.bf.some(x => x.attachedTo === o && x.def.isAura)); });
+  // T326: "Each creature you control that you've put one or more +1/+1 counters on this turn" (Kid Loki): this source's
+  // controller put them on this object this turn (Game#turnLog p11put)
+  eat(/\bthat you'?ve put one or more \+1\/\+1 counters on this turn\b/g, (g, o, src) => { const me = (src && src.home) || g;
+    return !!me.turnLog && me.turnLog('p11put').some(x => x.obj === o && x.moves === (o.moves || 0)); });
   eat(/\bthat are equipped\b/g, (g, o) => ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.isEquipment)));
   eat(/\b(equipped|enchanted|fortified)(?: (creature|permanent|land|artifact|planeswalker))?\b/g, (g, o, src) => {
     // (a bestow card as a creature enchants nothing: its "enchanted creature" is no creature at all)
