@@ -2580,6 +2580,23 @@ const OPS = {
     if (rd.form === 'by') return false;                                     // totem armor's own words: Game#umbraSave does it
     // T326 (read/destroy.js 'linked_to_gy', Bronzebeak Foragers): a target card this permanent exiled, of mana value X, chosen
     // as the ability is put on the stack, to its owner's graveyard (still there and still of that value as it resolves)
+    // T326 (read/destroy.js 'exiled_to_gy', Pull from Eternity): a target face-up card in any exile, to its owner's graveyard. The
+    // AI takes an opponent's card that could still come back or be played (exiled with a permanent, playable, suspended, on an
+    // adventure, plotted), the costliest; with none it does not cast it
+    if (rd.form === 'exiled_to_gy') {
+      const games = (g.table ? g.table.games : [g]).filter(h => !h.eliminated);
+      const fits = o => o.zone === 'exile' && !o.faceDown && !o.foretold;
+      const [c] = chosen(g, e, ctx, () => { const all = games.flatMap(h => h.you.exile.filter(fits)); if (!all.length) return [];
+        if (g.isHuman && g.pilot.chooseCards) return [].concat(g.pilot.chooseCards(g, all, 1, null, `${cardName(ctx)}: put which face-up exiled card into its owner's graveyard?`) || []).filter(x => all.includes(x)).slice(0, 1);
+        const linked = new Set(games.flatMap(h => h.bf.flatMap(p => (p.linkedExile || []).map(x => x.o))));   // (O-Ring's card: 607.2a)
+        const live = games.filter(h => h !== g).flatMap(h => h.you.exile.filter(o => fits(o) && (o.exiledWith || linked.has(o) || o.playableUntil > 0 || ((o.counters || {}).time || 0) > 0 || o.onAdventure || o.plotted)));
+        return live.sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0)).slice(0, 1); });
+      if (ctx.announcing) return !!c;
+      if (!c || !fits(c)) return false;
+      const h = games.find(x => x.you.exile.includes(c)); if (!h) return false;
+      g.note(`    puts ${c.def.name} from exile into its owner's graveyard`); h.move(c, 'graveyard');
+      return c.zone === 'graveyard';
+    }
     if (rd.form === 'linked_to_gy') {
       const src = ctx.src, games = g.table ? g.table.games : [g];
       const fits = o => o.zone === 'exile' && !!src && o.exiledWith === src && !o.viaExiledWith && (o.def.mv || 0) === (+ctx.x || 0);

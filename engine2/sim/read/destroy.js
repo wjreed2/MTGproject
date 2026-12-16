@@ -128,6 +128,8 @@ function classify(e, rd, w0, at, def, a, own) {
   rd.targets = /\btarget\b/.test(at);
   // T326: "put target card with mana value X exiled with this creature into its owner's graveyard" (Bronzebeak Foragers): a
   // target among the cards this permanent exiled (607.2a, o.exiledWith) whose mana value is the X paid, to its owner's graveyard
+  // T326: "Put target face-up exiled card into its owner's graveyard." (Pull from Eternity): any player's exile, not face down
+  if (/^put target face-up exiled card into its owner'?s graveyard$/.test(w)) return set('exiled_to_gy', { targets: true });
   if (/^put target card with mana value x exiled with (?:it|this (?:permanent|creature|artifact|enchantment|vehicle)|~) into its owner'?s graveyard$/.test(w)) return set('linked_to_gy', { mvX: true, targets: true });
   // P33h: "If a permanent's ability is countered this way, destroy that permanent" (Green Slime, Teferi's Response): the source
   // of the ability the counter before it countered (effects.js counterItem ctx.counteredAb), not a target

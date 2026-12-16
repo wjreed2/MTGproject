@@ -5869,5 +5869,24 @@ row('{20} paid: nothing is cast, no gap; the {4} ability makes two Eldrazi Spawn
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Pull from Eternity: put target face-up exiled card into its owner's graveyard");
+row("op's Serra Angel exiled under my Oblivion Ring: it goes to op's graveyard; the Ring leaving returns nothing", () => {
+  const H = mk({ me: ['Oblivion Ring', 'Pull from Eternity'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), sa = H.put('op:Serra Angel', 'battlefield');
+  H.cast('me:Oblivion Ring', { pool: ['W', 'C', 'C'], aim: 'op:Serra Angel' });
+  check('the Angel is exiled with the Ring', sa.zone === 'exile', sa.zone);
+  H.cast('me:Pull from Eternity', { pool: ['W'] });
+  check("the Angel is in op's graveyard", sa.zone === 'graveyard' && op.you.graveyard.includes(sa), sa.zone);
+  const ring = g.bf.find(o => o.def.name === 'Oblivion Ring'); g.move(ring, 'graveyard'); H.settle();
+  check('the Ring leaving returns nothing', sa.zone === 'graveyard' && !op.bf.some(o => o.def.name === 'Serra Angel'), sa.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only a face-down exiled card: never the target', () => {
+  const H = mk({ me: ['Pull from Eternity'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const sa = H.put('op:Serra Angel', 'exile'); sa.faceDown = true; sa.playableUntil = 99;
+  const r = H.cast('me:Pull from Eternity', { pool: ['W'] });
+  check('the card stays in exile', sa.zone === 'exile', [!!r, sa.zone]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
