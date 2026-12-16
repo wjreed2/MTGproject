@@ -7649,5 +7649,18 @@ row('Dazzling Reflection with only op\'s Serra Angel: 4 life; my Craw Wurm attac
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Angrath, Minotaur Pirate −11: destroy all creatures target opponent controls; Angrath deals damage to that player equal to their total power');
+row("op has Serra Angel (4) and Shivan Dragon (5), op2 a Craw Wurm: op's two die, op takes 9; op2's Wurm stays", () => {
+  const H = mk({ me: ['Angrath, Minotaur Pirate'], op: ['Serra Angel', 'Shivan Dragon'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const an = H.put('me:Angrath, Minotaur Pirate'); an.counters = Object.assign({}, an.counters, { loyalty: 11 });
+  const sa = H.put('op:Serra Angel', 'battlefield'), sd = H.put('op:Shivan Dragon', 'battlefield'), cw = H.put('op2:Craw Wurm', 'battlefield'); H.settle();
+  const og = H.G('op'), l0 = og.you.life;
+  H.aim = null; H.activate('me:Angrath, Minotaur Pirate', 2, { loyalty: true }); H.settle();
+  check("op's Angel and Dragon destroyed", sa.zone === 'graveyard' && sd.zone === 'graveyard', [sa.zone, sd.zone, H.log(/Angrath|destroy/i, 8)]);
+  check("op2's Craw Wurm stays", cw.zone === 'battlefield', [cw.zone]);
+  check('op took 9', l0 - og.you.life === 9, [l0 - og.you.life, H.log(/damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

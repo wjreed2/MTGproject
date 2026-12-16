@@ -1232,6 +1232,7 @@ function ownAmount(g, r, ctx) {
     if (r.k === 'exiledChosen') { const c = (ctx && ctx.chosenColor) || (src && src.chosenColor); return c ? exL().filter(o => (o.def.colors || []).includes(c)).length : 0; }
     if (r.k === 'destroyedMv') { const L = [...new Set((ctx && ctx.removedAll) || [])]; return L.filter(o => o && o.zone !== 'battlefield').reduce((n, o) => n + ((card(o).def && card(o).def.mv) || 0), 0); }
     if (r.k === 'counteredN') return (ctx && ctx.counteredN) || 0;
+    if (r.k === 'destroyedPow') { const L = [...new Set((ctx && ctx.removedAll) || [])]; return L.filter(o => o && o.zone !== 'battlefield' && o.def && o.def.types.has('creature')).reduce((n, o) => n + Math.max(0, o.lastPower != null ? o.lastPower : o.def.basePower || 0), 0); }   // T326 (Angrath: as they last existed)
     return null;
   }
   if (r.what === 'cmdMv') {   // T194 (read/amount.js): a player's commanders on the battlefield or in the command zone
