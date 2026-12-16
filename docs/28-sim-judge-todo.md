@@ -1637,3 +1637,11 @@ pump again and again, or a team pump with unbounded mana), the host untapped by 
 
 Thranduil (Will's prod list, unmodified), 400 games each arm, same pods: all four off 41 wins → on 49; a new loop ran in
 54 games, 27 of them won. Tests: scripts/sim-pilot-strategy-test.js (45 checks, each rule on and off).
+
+`trample` (Will: "when attacking is the plan Chronicle of Victory helps"): a permanent that gives our creatures trample
+(Chronicle of Victory, chosen Elf) is cast ahead of bodies (91) when a loop that ends in an attack is a piece away; with
+it a pumped attacker is lethal through chump blockers — pumpAttackers sizes a trampler past life plus every blocker's
+toughness, wideLethal counts one trampler per opponent whatever they block with, and `spread` treats such a player as
+covered. 400 games each arm on the unmodified list: identical (49 / 49) — in 200 traced games Chronicle (one copy, six
+mana) was never on the battlefield when a loop attacked (0 of 28). The tests (scripts/sim-pilot-strategy-test.js) show
+the line itself.

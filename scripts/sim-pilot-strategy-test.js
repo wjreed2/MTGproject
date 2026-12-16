@@ -159,7 +159,7 @@ console.log('fetchcol: a searched-for land brings the colour the hand has no sou
 
 // ── the loops' other wins (combo.js detectExtras, Will 16 Dec: "teach it all the unrecognized ways") ─────────────────
 const LOOP = ['Devoted Druid', 'Immaculate Magistrate', 'Imperious Perfect', 'Lathril, Blade of the Elves', 'Llanowar Elves', 'Elvish Mystic', 'Paradise Druid', 'Elvish Archdruid',
-  'Flourishing Defenses', 'High Perfect Morcant', 'Vampiric Rites', 'Timberwatch Elf', 'Intruder Alarm', 'Tyvar, the Pummeler', 'Buried Alive', 'Entomb'];
+  'Flourishing Defenses', 'High Perfect Morcant', 'Vampiric Rites', 'Timberwatch Elf', 'Intruder Alarm', 'Tyvar, the Pummeler', 'Buried Alive', 'Entomb', 'Chronicle of Victory'];
 const loopDeck = deckOf('Thranduil, the Elvenking', LOOP), bearDeck = deckOf('Grizzly Bears', ['Gray Ogre', 'Hill Giant', 'Craw Wurm']);
 const oppCreatures = T => [T.h, T.h2].reduce((k, x) => k + x.bf.filter(o => x.isCreature(o)).length, 0);
 const settle = T => { for (let i = 0; i < 3; i++) { for (const x of T.t.games) x.flush(); T.t.settle(); } };
@@ -242,6 +242,41 @@ row('alarmwide, not lethal: held', () => {
   T.put(T.h, 'Gray Ogre'); T.put(T.h2, 'Hill Giant');
   T.P.mainPhase(T.g); settle(T);
   check('no loop', T.g._loopTurn !== T.g.turnKey, T.g.comboValue);
+});
+
+console.log('trample: Chronicle of Victory (Elf) makes the loop\'s pumped attackers lethal through chump blockers');
+for (const skill of [undefined, 'expert-trample']) row('Chronicle cast early, ' + (skill || 'expert'), () => {
+  const T = table(loopDeck, bearDeck, { skill, round: 6 });
+  T.lands(T.g, 'Forest', 6); T.put(T.g, 'Thranduil, the Elvenking'); T.put(T.g, 'Llanowar Elves');
+  T.put(T.g, 'Devoted Druid', 'graveyard');   // the engine one piece (Immaculate Magistrate) away
+  const ch = T.hand(T.g, 'Chronicle of Victory'), ag = T.hand(T.g, 'Elvish Archdruid');
+  const pc = T.P.priority(T.g, ch), pa = T.P.priority(T.g, ag);
+  if (!skill) check('Chronicle ahead of a creature', pc >= 91 && pc > pa, [pc, pa]);
+  else check('expert-trample: its plain value', pc < 91, [pc, pa]);
+});
+row('engine + Chronicle: tramplers through blockers, one per opponent', () => {
+  const T = table(loopDeck, bearDeck, { round: 6 });
+  T.lands(T.g, 'Forest', 2); T.put(T.g, 'Thranduil, the Elvenking'); T.put(T.g, 'Llanowar Elves'); T.put(T.g, 'Elvish Mystic'); T.put(T.g, 'Chronicle of Victory');
+  for (const n of ['Devoted Druid', 'Immaculate Magistrate']) T.put(T.g, n, 'graveyard');
+  T.put(T.h, 'Gray Ogre'); T.put(T.h, 'Hill Giant'); T.put(T.h2, 'Craw Wurm');
+  T.P.mainPhase(T.g); settle(T);
+  check('Chronicle named Elf: our Elves have trample', T.g.bf.filter(o => T.g.isCreature(o) && o.def.subLc.includes('elf')).every(o => T.g.hasKw(o, 'trample')), T.g.chosenType);
+  T.g.phase = 'combat';
+  const att = T.P.chooseAttackers(T.g) || [];
+  const who = a => { const p = T.g.attackPlan && T.g.attackPlan.get(a); return p && p.game ? p.game.name : null; };
+  const wall = x => x.bf.filter(o => x.isCreature(o)).reduce((t, o) => t + x.chars(o).toughness, 0);
+  check('pumped past life + the blockers\' toughness', att.filter(a => T.g.combatPower(a) >= 40 + Math.min(wall(T.h), wall(T.h2))).length >= 2, att.map(a => a.def.name + ' ' + T.g.combatPower(a)));
+  check('…one at each opponent', new Set(att.map(who)).size >= 2, att.map(a => a.def.name + ' → ' + who(a)));
+});
+for (const chron of [true, false]) row('alarmwide lethal ' + (chron ? 'with' : 'without') + ' Chronicle (blockers, no Morcant)', () => {
+  const T = table(loopDeck, bearDeck, { round: 6 });
+  T.lands(T.g, 'Forest', 2);
+  for (const n of ['Intruder Alarm', 'Imperious Perfect', 'Llanowar Elves', 'Elvish Mystic', 'Paradise Druid', 'Timberwatch Elf'].concat(chron ? ['Chronicle of Victory'] : [])) T.put(T.g, n);
+  T.put(T.h, 'Gray Ogre'); T.put(T.h, 'Hill Giant'); T.put(T.h2, 'Craw Wurm'); T.put(T.h2, 'Gray Ogre');
+  const plan = require('../engine2/sim/combo').detectExtras(T.g.deckRef).find(p => p.kind === 'alarmwide');
+  const st = require('../engine2/sim/combo').extraState(T.g, plan);
+  if (chron) check('ready: tramplers need no extra attackers for the blockers', st.ready, st.missing);
+  else check('not ready: five attackers, six needed (two blockers each, one more than that per opponent)', !st.ready, { ready: st.ready });
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
