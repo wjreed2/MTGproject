@@ -8668,5 +8668,17 @@ for (const [atk, dmg] of [[false, 4], [true, 6]]) row(`${atk ? 'after an attack'
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Shiko, Paragon of the Way: when it enters, exile target nonland card with mana value 3 or less from your graveyard. Copy it, then you may cast the copy without paying its mana cost");
+for (const [tgt, want] of [['Shock', 'one Shock: 2 damage'], ['Gray Ogre', 'one Gray Ogre token']]) row(`${tgt} in my graveyard: exiled, ${want} (one copy, not two)`, () => {
+  const H = mk({ me: ['Shiko, Paragon of the Way', 'Gray Ogre', 'Shock'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), t = H.find('me:' + tgt); g.move(t, 'graveyard'); H.settle();
+  const l0 = H.G('op').you.life + H.G('op2').you.life;
+  H.cast('me:Shiko, Paragon of the Way', { pool: ['U', 'R', 'W', 'C', 'C'] }); H.settle();
+  const dmg = l0 - (H.G('op').you.life + H.G('op2').you.life), toks = g.bf.filter(o => o.isToken && o.def.name === 'Gray Ogre').length;
+  check('the card in exile', t.zone === 'exile', [t.zone]);
+  check(want, tgt === 'Shock' ? dmg === 2 && toks === 0 : toks === 1 && dmg === 0, [dmg, toks, H.log(/Shiko|cop|cast|exile/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

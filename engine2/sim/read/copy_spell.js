@@ -233,7 +233,11 @@ function classify(e, rd, w0, a, def) {
   // Ulalek: every spell of yours on the stack, then every other activated and triggered ability of yours (707.10)
   if (/^copy all spells you control, then copy all other activated and triggered abilities you control$/.test(w)) return set('copy', { what: 'spell_or_ability', src: 'all', ctl: 'you' });
   if (/^copy all spells you control$/.test(w)) return set('copy', { what: 'spell', src: 'all', ctl: 'you' });
-  if (/^(?:for each card exiled this way, )?copy (?:it|that card),? and you may cast the copy without paying its mana cost$/.test(w)) return set('cast_copy', { of: 'last', free: true });
+  if (/^(?:for each card exiled this way, )?copy (?:it|that card)(?:,? and|, then) you may cast the copy without paying its mana cost$/.test(w)) {
+    // (T326: ", then" (Shiko, Paragon of the Way), whose data also files "you may cast the copy …" as a play_from_zone of its own:
+    // that one casts it (read/play_from_zone.js copyAfter), this is its copy (two copies were cast: Shock dealt 4)
+    const sib = require('./clauses').listOf((a && a.effects) || [], []).some(x => x && x !== e && x.op === 'play_from_zone' && /\bcast the copy\b/i.test(String(x.text || '')));
+    return sib && /^copy (?:it|that card), then\b/.test(w) ? set('by', { by: 'cast_copy' }) : set('cast_copy', { of: 'last', free: true }); }
   // how many copies
   { let m;
     if ((m = / (twice|three times|four times|five times|x times|(\d+) times)$/.exec(w))) { rd.n = m[1] === 'x times' ? { k: 'count', of: 'x' } : { k: 'fixed', n: TIMES[m[1]] || +m[2] }; w = w.slice(0, m.index); }
