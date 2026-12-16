@@ -434,6 +434,9 @@ function classify(e, rd, w, at, def, a) {
   // T326: "each player chooses a creature type and returns any number of cards of that type from their graveyard to their hand"
   // (Grave Sifter): each player, in turn order from you, their own type and their own cards (effects.js gyReturn 'each_type_hand')
   if (/^each player chooses a creature type and returns any number of cards of that type from their graveyard to their hand$/.test(w)) { Object.assign(rd, { form: 'each_type_hand', who: 'each_player', from: 'own', to: 'hand' }); return; }
+  // T326: "If you do, return that card under your control with a finality counter on it." (The Meathook Massacre II, its Oracle
+  // words naming no zone): the data's graveyard-to-battlefield return, read with "to the battlefield" before "under your control"
+  if (e.op === 'reanimate' && e.zone_from === 'graveyard' && e.zone_to === 'battlefield' && /^(?:if (?:you|they) (?:do|don'?t), )?return (?:that card|it) under your control\b/.test(w)) w = w.replace(/ under your control\b/, ' to the battlefield under your control');
   const why = grammar(rd, w);
   // T313 (Deathmist Raptor): the data cut "you may" off the effect's own words ("… you may return this card from your graveyard …"):
   // read/optional.js sees no choice, so nobody asked; gyReturn asks (rd.mayLost)

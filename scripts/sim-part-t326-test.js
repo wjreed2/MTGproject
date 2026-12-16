@@ -7919,5 +7919,24 @@ row('the label is read; a label whose condition no reader took stays unread', ()
   check("Springheart Nantuko's Landfall line not read", !l2 || !!l2.unread, l2);
 });
 
+console.log('The Meathook Massacre II: "If you do / If they don\'t, return that card under your control with a finality counter on it" (no zone named: to the battlefield)');
+row("my Hill Giant dies: I pay 3, it returns with a finality counter; op's Gray Ogre at 3 life: op doesn't pay, it returns under my control, then is exiled when it dies", () => {
+  const H = mk({ me: ['Meathook Massacre II', 'Hill Giant', 'Lightning Bolt', 'Shock', 'Searing Spear'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Meathook Massacre II', 'hand'); H.cast('me:Meathook Massacre II', { pool: 'BBBB11', x: 1 }); H.settle();   // (X=1, no creature on the battlefield yet)
+  const hg = H.put('me:Hill Giant', 'battlefield'), go = H.put('op:Gray Ogre', 'battlefield'); H.settle();
+  const l0 = g.you.life;
+  H.put('me:Lightning Bolt', 'hand'); H.cast('me:Lightning Bolt', { pool: 'R', aim: hg }); H.settle();
+  const hg2 = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('Hill Giant back with a finality counter; I paid 3', !!hg2 && (hg2.counters || {}).finality === 1 && l0 - g.you.life === 3, [!!hg2, hg2 && hg2.counters, l0 - g.you.life]);
+  og.you.life = 3;
+  H.put('me:Shock', 'hand'); H.cast('me:Shock', { pool: 'R', aim: go }); H.settle();
+  const mo = g.bf.find(o => o.def.name === 'Gray Ogre');
+  check("op's Gray Ogre is mine with a finality counter; op still at 3", !!mo && (mo.counters || {}).finality === 1 && og.you.life === 3, [!!mo, og.you.life]);
+  if (mo) { H.put('me:Searing Spear', 'hand'); H.cast('me:Searing Spear', { pool: 'R1', aim: mo }); H.settle(); }
+  check('it dies again: exiled, not in a graveyard', og.you.exile.some(o => o.def.name === 'Gray Ogre') && !og.you.graveyard.some(o => o.def.name === 'Gray Ogre'), [og.you.exile.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
