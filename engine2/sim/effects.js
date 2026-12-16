@@ -7012,7 +7012,8 @@ const OPS = {
     if (rd.form === 'next') {
       if (ctx.announcing) return false;
       const kind = rd.kinds ? (rd.kinds[0] === 'instant' ? 'an ' : 'a ') + rd.kinds.join(' or ') + ' spell' : 'a spell';
-      const tm = rd.times === 2 ? ' twice' : rd.times === 3 ? ' three times' : '', cp = rd.times > 1 ? 'copies' : 'copy';   // (T259: "copy it twice")
+      const times = rd.kickedTimes && ctx.src && ctx.src.kicked > 0 ? rd.kickedTimes : rd.times;   // (T326: Sea Gate Stormcaller, kicked: twice)
+      const tm = times === 2 ? ' twice' : times === 3 ? ' three times' : '', cp = times > 1 ? 'copies' : 'copy';   // (T259: "copy it twice")
       const text = 'Whenever you cast ' + kind + (rd.mvLe != null ? ' with mana value ' + rd.mvLe + ' or less' : '') + ', copy that spell' + tm + '. You may choose new targets for the ' + cp + '.';
       const eff = { op: 'copy_spell', target: { who: 'you' }, text: 'Copy that spell' + tm + '. You may choose new targets for the ' + cp + '.' };
       // T265: "… whenever any of those creatures …": the creatures the ability chose before this effect (its targets), each still the

@@ -7983,5 +7983,17 @@ for (const x of [3, 2]) row(`Divination (mana value 3) on the stack, X=${x}: ${x
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Sea Gate Stormcaller: "copy the next instant or sorcery spell with mana value 2 or less you cast this turn when you cast it. If this creature was kicked, copy that spell twice instead."');
+for (const kicked of [true, false]) row(`${kicked ? 'kicked' : 'not kicked'}: Divination (3) is not copied; Opt is copied ${kicked ? 'twice' : 'once'}`, () => {
+  const H = mk({ me: ['Sea Gate Stormcaller', 'Opt', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Sea Gate Stormcaller', 'hand'); H.cast('me:Sea Gate Stormcaller', kicked ? { pool: 'UU11111', kicked: true } : { pool: 'U1' }); H.settle();
+  H.put('me:Divination', 'hand'); const h1 = g.you.hand.length; H.cast('me:Divination', { pool: 'UU1' }); H.settle();
+  check('Divination: 2 cards, no copy', g.you.hand.length - h1 === 1, g.you.hand.length - h1);
+  H.put('me:Opt', 'hand'); const h0 = g.you.hand.length; H.cast('me:Opt', { pool: 'U' }); H.settle();
+  check(`Opt and ${kicked ? 'two copies' : 'one copy'}: ${kicked ? 3 : 2} cards`, g.you.hand.length - h0 === (kicked ? 2 : 1), [g.you.hand.length - h0, H.log(/cop/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

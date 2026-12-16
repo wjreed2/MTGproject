@@ -172,6 +172,12 @@ function classify(e, rd, w0, a, def) {
       // (T214: the data may keep the delayed trigger's head as the effect's condition (Adaptive Training Post): effects.js runList
       // makes that delayed trigger itself (RB.flow 24), and the copy below is "copy that spell", read on)
       const headCond = e.condition && /^when you next cast an? (?:(?:instant or sorcery|instant|sorcery) )?spell this turn$/.test(lc(e.condition.text).trim().replace(/[.,]$/, ''));
+      // T326: "If this creature was kicked, copy that spell twice instead." (Sea Gate Stormcaller): the delayed trigger copies twice
+      // when its source was kicked (rd.kickedTimes, effects.js form 'next'); that branch is this reading's (rdBy: runList skips it)
+      const kb = !e.condition && others.length === 1 && nm[0].startsWith('copy the next') ? ((a && a.effects) || []).find(b => b && b.op === 'branch' && (b.sub || []).length === 1 && b.sub[0] === others[0]
+        && /^if this creature was kicked$/i.test(String((b.condition && b.condition.text) || '').trim().replace(/[.,]$/, '')) && /^if this creature was kicked, copy that spell twice instead\.?$/i.test(String(b.text || '').trim())) : null;
+      if (kb) { for (const x of [kb, others[0]]) try { Object.defineProperty(x, 'rdBy', { value: 'copy_spell', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+        return set('next', { kinds: nm[1] ? nm[1].trim().split(' or ') : null, mvLe: nm[2] != null && /^\d+$/.test(nm[2]) ? +nm[2] : null, what: 'spell', times: 1, kickedTimes: 2 }); }
       if (headCond && !others.length) w = w.replace(/^when you next cast [^,]+, /, '');
       else if (others.length || e.condition) return unread(w0);
       else return set('next', { kinds: nm[1] ? nm[1].trim().split(' or ') : null, mvLe: nm[2] != null && /^\d+$/.test(nm[2]) ? +nm[2] : null, what: 'spell', times: / twice$/.test(w) ? 2 : / three times$/.test(w) ? 3 : 1 });
