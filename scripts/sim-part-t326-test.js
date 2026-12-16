@@ -8432,5 +8432,58 @@ row("untaps with Hill Giant (4) in hand, library Gray Ogre (3) and another Hill 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Bloodcrazed Socialite: whenever this creature attacks, you may sacrifice a Blood token. If you do, it gets +2/+2 until end of turn");
+for (const blood of [true, false]) row(`attacks ${blood ? 'with a Blood token: sacrificed, 5/5 (op loses 5)' : 'with no Blood token: 3/3 (op loses 3)'}`, () => {
+  const H = mk({ me: ['Bloodcrazed Socialite'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), op = H.G('op'), bs = H.put('me:Bloodcrazed Socialite', 'battlefield'); H.settle();
+  const bl = g.bf.find(o => o.def.name === 'Blood');
+  if (!blood && bl) { g.sacrifice(bl); H.settle(); }
+  bs.sick = false; H.ans.may = true;
+  const l0 = op.you.life;
+  H.turn('me', { attack: [['me:Bloodcrazed Socialite', 'op']] });
+  check(blood ? 'Blood sacrificed, op loses 5' : 'op loses 3', op.you.life === l0 - (blood ? 5 : 3) && !g.bf.some(o => o.def.name === 'Blood'), [!!bl, l0, op.you.life, H.log(/Socialite|Blood|sacrific|\+2/i, 6), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Damage Control Crew: enters, choose one — • Repair — Return target card with mana value 4 or greater from your graveyard to your hand. • Impound — …");
+row("Repair: graveyard Hill Giant (4) and Grizzly Bears (2): Hill Giant to hand, Bears stays", () => {
+  const H = mk({ me: ['Damage Control Crew', 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), hg = H.find('me:Hill Giant'), gb = H.find('me:Grizzly Bears');
+  g.move(hg, 'graveyard'); g.move(gb, 'graveyard'); H.settle();
+  H.ans.mode = 0; H.ans.modes = [0];
+  H.cast('me:Damage Control Crew', { pool: ['G', 'C', 'C', 'C', 'C'], modes: [0], aim: hg }); H.settle();
+  check('Hill Giant in hand, Grizzly Bears in the graveyard', hg.zone === 'hand' && gb.zone === 'graveyard', [hg.zone, gb.zone, H.log(/Crew|return|Repair/i, 6), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Uncle's Musings: converge — return up to X permanent cards from your graveyard to your hand, where X is the number of colors of mana spent to cast this spell. Exile Uncle's Musings");
+for (const [pool, want] of [[['G', 'G', 'C', 'C'], 1], [['G', 'G', 'U', 'B'], 3]]) row(`paid {${pool.join('}{')}}: ${want} of Hill Giant, Craw Wurm, Gray Ogre, Sol Ring back; Shock (an instant) stays; the Musings exiled`, () => {
+  const H = mk({ me: ["Uncle's Musings", 'Hill Giant', 'Craw Wurm', 'Gray Ogre', 'Sol Ring', 'Shock'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ns = ['Hill Giant', 'Craw Wurm', 'Gray Ogre', 'Sol Ring', 'Shock'];
+  for (const n of ns) g.move(H.find('me:' + n), 'graveyard'); H.settle();
+  const um = H.find("me:Uncle's Musings");
+  H.cast("me:Uncle's Musings", { pool }); H.settle();
+  const back = ns.filter(n => H.find('me:' + n).zone === 'hand');
+  check(`${want} back, not Shock; Musings in exile`, back.length === want && !back.includes('Shock') && um.zone === 'exile', [back, um.zone, H.log(/Musings|return/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("April O'Neil, Hacktivist: at the beginning of your end step, draw a card for each card type among spells you've cast this turn");
+row('cast Shock, Gray Ogre and Ornithopter this turn: instant, creature, artifact = 3 cards at the end step (the creature type counted once)', () => {
+  const H = mk({ me: ["April O'Neil, Hacktivist", 'Shock', 'Gray Ogre', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+  H.put("me:April O'Neil, Hacktivist");
+  const g = H.G('me'); let h0 = 0;
+  H.turn('me', { main1: () => { H.cast('me:Shock', { pool: ['R'], aim: 'op' }); H.settle(); H.cast('me:Gray Ogre', { pool: ['R', 'C', 'C'] }); H.settle(); H.cast('me:Ornithopter', { pool: [] }); H.settle(); h0 = g.you.hand.length; } });
+  check('3 drawn at the end step', g.you.hand.length - h0 === 3, [h0, g.you.hand.length, H.log(/April|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('nothing cast this turn: no card', () => {
+  const H = mk({ me: ["April O'Neil, Hacktivist"], op: [], op2: [] }, { ai: false, cards });
+  H.put("me:April O'Neil, Hacktivist");
+  const g = H.G('me'); let h0 = 0;
+  H.turn('me', { main1: () => { h0 = g.you.hand.length; } });
+  check('none drawn', g.you.hand.length === h0, [h0, g.you.hand.length, H.log(/April|draw/i, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
