@@ -7828,5 +7828,16 @@ for (const au of ['Flood the Engine', 'Stop Cold']) row(au + ' on op\'s Serra An
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Tempted by the Oriq: "For each opponent, gain control of up to one target creature or planeswalker that player controls with mana value 3 or less."');
+row("one mana value 3 creature from each opponent; their bigger creatures stay", () => {
+  const H = mk({ me: ['Tempted by the Oriq'], op: ['Gray Ogre', 'Serra Angel'], op2: ['Gray Ogre', 'Hill Giant'] }, { ai: true, cards });
+  const a = H.put('op:Gray Ogre', 'battlefield'), sa = H.put('op:Serra Angel', 'battlefield'), b = H.put('op2:Gray Ogre', 'battlefield'), hg = H.put('op2:Hill Giant', 'battlefield'); H.settle();
+  H.put('me:Tempted by the Oriq', 'hand');
+  H.cast('me:Tempted by the Oriq', { pool: 'UUU1' }); H.settle();
+  const mine = H.G('me').bf;
+  check('both Gray Ogres are mine, Serra Angel and Hill Giant are not', mine.filter(o => o.def.name === 'Gray Ogre').length === 2 && !mine.some(o => /Serra|Hill/.test(o.def.name)) && H.G('op').bf.some(o => o.def.name === 'Serra Angel') && H.G('op2').bf.some(o => o.def.name === 'Hill Giant'), mine.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
