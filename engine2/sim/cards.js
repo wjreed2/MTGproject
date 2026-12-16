@@ -1920,6 +1920,11 @@ function tokenAbilities(text) {
   take(new RegExp(CP + ': draw a card\\.?', 'i'), m => ({ kind: 'activated', cost: cost(m[1]), effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: you }] }));
   take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): search your library for a basic land card, put it onto the battlefield tapped, then shuffle\.?/i, m => ({ kind: 'activated', cost: cost(m[1]),
     effects: [{ op: 'search_library', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['land'], text: 'basic land card' } }, zone_from: 'library', zone_to: 'battlefield', text: 'Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.' }] }));
+  // T326: "Whenever this token blocks a creature, that creature doesn't untap during its controller's next untap step."
+  // (Mesmerizing Benthid's Illusions): the trigger the card data files for Wall of Frost's same words
+  take(/whenever this (?:token|creature) blocks a creature, that creature doesn'?t untap during its controller'?s next untap step\.?/i, () => ({ kind: 'triggered',
+    trigger: { event: 'block', subject: { or_self: true }, controller_scope: 'you' },
+    effects: [{ op: 'restriction', restriction_kind: 'cant_untap', target: { who: 'any', object: { types: ['creature'], text: 'that creature (the creature blocked)' } }, duration: 'while_condition', text: "doesn't untap during its controller's next untap step" }] }));
   // T87: Junk (111.10s): "{T}, Sacrifice this token: Exile the top card of your library. You may play that card this turn. Activate only as a sorcery."
   take(new RegExp(CP + ': exile the top card of your library\\. you may play that card this turn\\.(?: activate only as a sorcery\\.?)?', 'i'), m => ({ kind: 'activated', cost: cost(m[1]),
     effects: [{ op: 'exile', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, zone_from: 'library', zone_to: 'exile', text: 'Exile the top card of your library.' }, { op: 'play_from_zone', zone_from: 'exile', text: 'You may play that card this turn.' }] }));

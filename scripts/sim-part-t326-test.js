@@ -7864,5 +7864,20 @@ row('creature, land and instant in the graveyard: the Ooze is 3/4; the land leav
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Mesmerizing Benthid: two 0/2 Illusions with \"Whenever this token blocks a creature, that creature doesn't untap during its controller's next untap step\"; hexproof while you control an Illusion");
+row("an Illusion blocks op's Gray Ogre: it stays tapped through op's next untap step only", () => {
+  const H = mk({ me: ['Mesmerizing Benthid'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const go = H.put('op:Gray Ogre', 'battlefield'); go.summoningSick = false; H.settle();
+  H.put('me:Mesmerizing Benthid', 'hand'); H.cast('me:Mesmerizing Benthid', { pool: 'UU111' }); H.settle();
+  const g = H.G('me'), be = g.bf.find(o => /Benthid/.test(o.def.name));
+  check('two Illusions, Benthid has hexproof', g.bf.filter(o => o.def.name === 'Illusion').length === 2 && g.chars(be).keywords.has('hexproof'), g.bf.map(o => o.def.name));
+  H.turn('op', { attack: [['op:Gray Ogre', 'me']] }, { me: { blocks: { 'me:Illusion': 'op:Gray Ogre' } } });
+  H.turn('op2', {}); H.turn('me', {}); H.turn('op', {});
+  check("still tapped after op's next untap step", go.tapped, [go.tapped]);
+  H.turn('op2', {}); H.turn('me', {}); H.turn('op', {});
+  check('untaps the step after', !go.tapped, [go.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
