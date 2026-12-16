@@ -756,7 +756,8 @@ class Game {
         if (['gain_control', 'exile', 'play_from_zone', 'cost_reduction'].includes(e.op) && require('./read/gain_control').searchAgent(d) && e.rd && (e.rd.by === 'search_agent' || e.rd.by === 'play_from_zone' || e.rd.scope === 'by')) continue;
         if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'gy_mirror') continue;   // T326: Game#gyMirror (Cairn Wanderer)
         if (e.op === 'gain_control' && e.rd && e.rd.form === 'aura' && !e.rd.unread && d.rdSteal) continue;   // T326: Game#controlEnds (def.rdSteal: Mind Control, Fealty to the Realm)
-        if (e.op === 'pump' && e.condition && PUMP.of(e, rec.a.text).crewBonus) continue;   // T326 (Cloudspire Captain): the crew bonus is Game#crewPower's, its condition those words
+        if (e.op === 'pump' && e.condition && PUMP.of(e, rec.a.text).crewBonus) continue;
+        if (e.op === 'goad' && e.rd && e.rd.form === 'less_power' && d.goadsLessPower) continue;   // T326: Game#sameNameGoader (Baeloth Barrityl)   // T326 (Cloudspire Captain): the crew bonus is Game#crewPower's, its condition those words
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
         if (e.op === 'prevent_damage') { const pr = PD.read(e, rec.a, d); if (pr.unread) this.skip(d.name, 'damage prevention not read: ' + String(pr.unread).slice(0, 80)); continue; }   // prevent.js applies the fields
@@ -4963,7 +4964,10 @@ class Game {
   sameNameGoader(o) {
     const T = this.table;
     if (!T || !o || o.zone !== 'battlefield' || !this.isCreature(o)) return null;
-    return T.games.find(h => h !== this && !h.eliminated && h.bf.some(x => x !== o && x.zone === 'battlefield' && !x.phasedOut && !x.neutered && x.def.goadsSameName && x.def.name === o.def.name)) || null;
+    // (and "creatures your opponents control with power less than ~'s power are goaded": def.goadsLessPower, Baeloth Barrityl)
+    let p = null; const pw = () => (p == null ? (p = this.chars(o).power) : p);
+    return T.games.find(h => h !== this && !h.eliminated && h.bf.some(x => x !== o && x.zone === 'battlefield' && !x.phasedOut && !x.neutered
+      && ((x.def.goadsSameName && x.def.name === o.def.name) || (x.def.goadsLessPower && h.isCreature(x) && pw() < h.chars(x).power)))) || null;
   }
   mustAttackNow(o) {
     const T = this.table;

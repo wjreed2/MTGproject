@@ -9011,5 +9011,24 @@ row("op's Willbender (morph): face down as a Cyberman, its controller can turn i
   check('face down, morph cost to turn it up', !!o && !!h.faceUpCost(o), [h.bf.map(x => x.def.name)]);
 });
 
+console.log("Baeloth Barrityl: creatures your opponents control with power less than its power are goaded; whenever a goaded attacking or blocking creature dies, you create a Treasure");
+row("op's Memnite (1 < 2) is goaded, op's Hill Giant (3) is not; Memnite attacks op2, not me; op2's Hill Giant blocks and kills it: I get a Treasure", () => {
+  const H = mk({ me: ['Baeloth Barrityl, Entertainer'], op: ['Memnite', 'Hill Giant'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op');
+  H.put('me:Baeloth Barrityl, Entertainer'); const mn = H.put('op:Memnite'); mn.sick = false; const hg = H.put('op:Hill Giant'); hg.sick = false; H.put('op2:Hill Giant'); H.settle();
+  check('Memnite must attack, Hill Giant need not', h.mustAttackNow(mn) && !h.mustAttackNow(hg), [h.mustAttackNow(mn), h.mustAttackNow(hg)]);
+  const t0 = g.bf.filter(o => /treasure/i.test(o.def.name)).length;
+  H.turn('op', { attack: [] }, { op2: { blocks: { 'op2:Hill Giant': 'op:Memnite' } } });
+  check('Memnite attacked op2, not me, and died', mn.zone !== 'battlefield' && !H.log(/Memnite.*→ ?me\b|Memnite attacks you/i, 3).length, [mn.zone, H.log(/Memnite|attack/i, 6)]);
+  check('a Treasure for me', g.bf.filter(o => /treasure/i.test(o.def.name)).length === t0 + 1, [H.log(/Treasure|Baeloth/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("my own Memnite is not goaded by my Baeloth", () => {
+  const H = mk({ me: ['Baeloth Barrityl, Entertainer', 'Memnite'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Baeloth Barrityl, Entertainer'); const mn = H.put('me:Memnite'); H.settle();
+  check('not goaded', !g.mustAttackNow(mn));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
