@@ -228,6 +228,9 @@ function classify(e, rd, w, at, def, a) {
   // T244: "Exchange your hand and library, then shuffle." (Mordenkainen; 701.12a-like exchange of two zones' cards): every card in
   // your hand goes to your library and every card in your library to your hand, then the library is shuffled (effects.js)
   if (/^exchange your hand and library, then shuffle\.?$/.test(w)) { rd.form = 'exchange_hl'; return; }
+  // T326: "{3}{U}{U}: Put this card from your graveyard onto the battlefield transformed. Activate only as a sorcery." (Startled
+  // Awake): the graveyard ability's own card, played as reanimate's "return this card from your graveyard to the battlefield"
+  { const sp = a && a.kind === 'activated' && /^put this card from your graveyard onto the battlefield( transformed)?\.?$/.exec(w); if (sp) { rd.form = 'gy_self_put'; rd.transformed = !!sp[1] || undefined; return; } }
   if (/\bopen an attraction\b/.test(w)) { rd.form = 'unread'; rd.unread = 'attraction: ' + w; return; }
   if (/begin the game with (?:it|this card) on the battlefield/.test(w + ' ' + at)) { rd.form = 'by'; rd.by = 'leyline'; return; }
   if (/put this card onto the battlefield from your hand(?: or the command zone)? tapped and attacking/.test(w)) { rd.form = 'by'; rd.by = 'ninjutsu'; return; }   // (T177: commander ninjutsu's "or the command zone": Game#ninjutsuOptions offers the commander)
@@ -365,6 +368,9 @@ function classify(e, rd, w, at, def, a) {
     { const fv = !upTo && /^(?:you may )?put an? [a-z ]+? card from your hand onto the battlefield (?:tapped )?(for each [a-z][a-z' -]*? votes?)$/.exec(w); if (fv) { rd.kWords = fv[1]; rd.upTo = true; } }
     // T165: "... onto the battlefield tapped and attacking [that opponent]" (Kaalia of the Vast): it joins the combat (508.4)
     if (/\bonto the battlefield tapped and attacking\b/.test(w)) rd.attacking = 'src';
+    // T326: "… put a creature card from your hand onto the battlefield. If that card is an enchantment card, it enters tapped and
+    // attacking." (Summoner's Grimoire): only a card of that type joins the combat (the restriction's words are this put's)
+    { const ai = !rd.attacking && /\bif that card is an? (artifact|creature|enchantment|land|legendary) card, it enters tapped and attacking\b/.exec(at); if (ai) rd.attackIf = ai[1]; }
     // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): the source itself (pool self_hand)
     if (/^(?:\{[^}]*\}: )?put this card from your hand onto the battlefield\.?$/.test(w || at) && f.or_self && a && a.kind === 'activated') { rd.pool = 'self_hand'; return; }
     if (/\b(?:each player|each opponent|who received)\b/.test(w)) { rd.form = 'unread'; rd.unread = 'each player puts: ' + w; }
@@ -725,7 +731,9 @@ function classify(e, rd, w, at, def, a) {
     { const pc = /^you may cast (?:that card|it) by paying (life|an amount of \{e\}) equal to (?:its|the spell'?s|that spell'?s) mana value rather than paying its mana cost\.?$/.exec(w);
       if (pc) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = true; rd.altPay = /life/.test(pc[1]) ? 'life' : 'energy'; return; }
       // P15d: "You may cast that card by discarding a card rather than paying its mana cost" (The Infamous Cruelclaw)
-      if (/^you may cast (?:that card|it) by discarding a card rather than paying its mana cost$/.test(w)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = true; rd.altPay = 'discard'; return; } }
+      if (/^you may cast (?:that card|it) by discarding a card rather than paying its mana cost$/.test(w)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = true; rd.altPay = 'discard'; return; }
+      // T326: "If it's a nonland card, you may cast it by paying {1} rather than paying its mana cost" (Jadzi, Oracle of Arcavios)
+      { const mc = /^you may cast (?:that card|it) by paying ((?:\{(?:\d+|[wubrgc])\})+) rather than paying its mana cost$/.exec(w); if (mc) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = true; rd.altPay = 'mana'; rd.altCost = mc[1].toUpperCase(); return; } } }
     // T326: "Whenever Nathan Drake attacks, exile the top card of each player's library. You may cast a spell from among those
     // cards." (Nathan Drake, Treasure Hunter): one of the cards that exile just took, now, paying its costs (pool 'last')
     if (/^you may cast a spell from among those cards$/.test(w) && !rd.free && from === 'exile' && !/\b(?:during|for as long|until|this turn|while)\b/.test(at)
@@ -733,6 +741,7 @@ function classify(e, rd, w, at, def, a) {
     // "You may cast that card. If you don't, …" (Chandra, Torch of Defiance): cast now, during resolution, for its cost (608.2g)
     if (/^you may cast (?:that card|it|the exiled card)$/.test(w) && !/\b(?:during|for as long|until|this turn|while)\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = false; return; }
     rd.form = 'permit'; rd.dur = durOf(w, at, e);
+    if (/^you may (?:play|cast) the exiled nonland card\b/.test(w)) rd.nonland = true;   // T326: "until they exile a nonland card. … you may cast the exiled nonland card" (Black Widow, Super Spy): not the lands exiled on the way
     // P15d: "You may play it until you exile another card with this artifact" (Unstable Amulet): for as long as it is exiled,
     // until this source's next exile ends it (untilNext)
     if (/^you may (?:play|cast) (?:it|that card) until you exile another card with (?:this [a-z]+|~)$/.test(w)) { rd.dur = 'exiled'; rd.untilNext = true; if (e.condition && /^until you exile another card with (?:this [a-z]+|~)$/.test(lc(e.condition.text).trim())) rd.condRead = true; return; }   // (T300: the data's condition is the duration's words, Furious Rise)
@@ -748,7 +757,7 @@ function classify(e, rd, w, at, def, a) {
     if (!rd.dur) { rd.form = 'unread'; rd.unread = 'permission with no duration: ' + w; return; }
     if (/\bowner may\b|\bits owner\b/.test(w)) { rd.form = 'unread'; rd.unread = 'the owner may play it: ' + w; return; }
     if (/\bfor \{[^}]*\}(?: rather than)?|\brather than (?:paying )?its mana cost\b/.test(w)) { rd.form = 'unread'; rd.unread = 'permission with another cost: ' + w; return; }
-    if (/\bas though it had flash\b|\bonly\b|\bif you\b|\bduring your turn\b|\bcreature spell|\bnonland|\binstant|\bsorcery|\bfrom among\b/.test(w) && !/^you may (?:play|cast) (?:that card|those cards|them|it|the exiled cards?) /.test(w)) { rd.form = 'unread'; rd.unread = 'qualified permission: ' + w; return; }
+    if (/\bas though it had flash\b|\bonly\b|\bif you\b|\bduring your turn\b|\bcreature spell|\bnonland|\binstant|\bsorcery|\bfrom among\b/.test(w) && !/^you may (?:play|cast) (?:that card|those cards|them|it|the exiled (?:nonland )?cards?) /.test(w)) { rd.form = 'unread'; rd.unread = 'qualified permission: ' + w; return; }
     return;
   }
   rd.form = 'unread'; rd.unread = (w || at).slice(0, 160);

@@ -6713,6 +6713,8 @@ const OPS = {
         if (pool.length) g.note(`    may cast ${rd.oneOf ? 'one of ' : ''}${pool.map(o => o.def.name).join(', ')} from exile`);
         return pool.length > 0;
       }
+      // T326 (Startled Awake): the graveyard ability's own card, as reanimate's self return (putBack: transformed, 712.14a)
+      case 'gy_self_put': return OPS.reanimate(g, { op: 'reanimate', text: 'Return this card from your graveyard to the battlefield' + (rd.transformed ? ' transformed' : ''), target: { who: 'you' }, zone_from: 'graveyard', zone_to: 'battlefield' }, ctx);
       case 'permit': case 'permit_one': {
         if (ctx.announcing) return false;
         let pool = (ctx.last || []).filter(o => o && (o.zone === 'exile' || (o.zone === 'graveyard' && from === 'graveyard')));
@@ -11772,10 +11774,12 @@ function mvCapOf(rd, ctx, g) {
  *  Mindrender, Amped Raptor, The Infamous Cruelclaw, Anrakyr). */
 function altPayCast(g, rd, o) {
   if (!o) return false;
-  const n = o.def.mv || 0, pc = g.you.pcounters || {}, can = rd.altPay === 'life' ? g.you.life - n > 0 : rd.altPay === 'discard' ? g.you.hand.length > 1 || (g.you.hand.length > 0 && !g.you.hand.includes(o)) : (pc.energy || 0) >= n;
+  const mcost = rd.altPay === 'mana' ? parseCost(rd.altCost) : null, mplan = mcost ? g.planPay(mcost) : null;   // T326 (Jadzi): "by paying {1} rather than paying its mana cost"
+  const n = o.def.mv || 0, pc = g.you.pcounters || {}, can = rd.altPay === 'mana' ? !!mplan : rd.altPay === 'life' ? g.you.life - n > 0 : rd.altPay === 'discard' ? g.you.hand.length > 1 || (g.you.hand.length > 0 && !g.you.hand.includes(o)) : (pc.energy || 0) >= n;
   if (!can || (g.pilot.mayCast ? !g.pilot.mayCast(g, o, rd.altPay) : g.pilot.priority(g, o) <= 0 || (rd.altPay === 'life' && g.you.life <= n + 8))) return false;
   const info = g.castable(o, 'free'); if (!info) return false;
-  if (rd.altPay === 'life') { g.note(`    pay ${n} life`); g.loseLife(n); }
+  if (rd.altPay === 'mana') { g.pay(g.livePlan ? g.livePlan(mcost, mplan) : mplan); g.note(`    pays ${rd.altCost} rather than its mana cost`); }
+  else if (rd.altPay === 'life') { g.note(`    pay ${n} life`); g.loseLife(n); }
   else if (rd.altPay === 'discard') { const d = (g.pilot.chooseDiscard(g, 1, o) || []).filter(x => g.you.hand.includes(x) && x !== o)[0] || g.you.hand.find(x => x !== o); g.note(`    discard ${d.def.name}`); g.discard(d); }   // P15d: Cruelclaw
   else { pc.energy -= n; g.note(`    pay ${n} energy`); }
   g.cast(o, info); return true;
@@ -12162,8 +12166,9 @@ function putOf(g, e, ctx, rd, f) {
     for (const pick of picks) {
       g.note(`    put ${pick.def.name} onto the battlefield`);
       pick.putBy = ctx.src;                         // "if it wasn't put onto the battlefield with this ability" (Kodama of the East Tree)
-      g.move(pick, 'battlefield', { tapped });
-      if (rd.attacking && g.combat && pick.zone === 'battlefield' && g.isCreature(pick)) attackAs(g, pick, null, ctx);   // T165 (508.4)
+      const atk = rd.attacking || (rd.attackIf && pick.def.types.has(rd.attackIf) ? 'src' : null);   // T326: "If that card is an enchantment card, it enters tapped and attacking" (Summoner's Grimoire)
+      g.move(pick, 'battlefield', { tapped: tapped || (!!rd.attackIf && !!atk) });
+      if (atk && g.combat && pick.zone === 'battlefield' && g.isCreature(pick)) attackAs(g, pick, null, ctx);   // T165 (508.4)
     }
     ctx.last = picks.filter(o => o.zone === 'battlefield');   // "That creature gains haste. Sacrifice the creature at the beginning of the next end step." (Sneak Attack)
     return true;

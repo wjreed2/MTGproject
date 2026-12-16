@@ -8256,5 +8256,75 @@ row("at op's Forest, op's graveyard 2 Forests + Shock, mine a Mountain: op takes
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Spoils of Evil: for each artifact or creature card in target opponent's graveyard, add {C} and you gain 1 life");
+row("at op (gy: Hill Giant, Sol Ring, Shock) while op2's gy has Gray Ogre: {C}{C} and 2 life", () => {
+  const H = mk({ me: ['Spoils of Evil'], op: ['Hill Giant', 'Sol Ring', 'Shock'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  for (const n of ['Hill Giant', 'Sol Ring', 'Shock']) op.move(H.find('op:' + n), 'graveyard');
+  op2.move(H.find('op2:Gray Ogre'), 'graveyard'); H.settle();
+  const l0 = g.you.life;
+  H.cast('me:Spoils of Evil', { pool: ['B', 'C', 'C'], aim: 'player:op', keepPool: true }); const pl = g.you.pool.slice(); H.settle();
+  check('I gain 2 and add {C}{C}', g.you.life - l0 === 2 && pl.filter(c => c === 'C').length === 2, [l0, g.you.life, pl]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Summoner's Grimoire: equipped creature has \"Whenever this creature attacks, you may put a creature card from your hand onto the battlefield. If that card is an enchantment card, it enters tapped and attacking.\"");
+for (const card of ['Boon Satyr', 'Hill Giant']) row(`equipped Grizzly Bears attacks, ${card} in hand: put onto the battlefield, ${card === 'Boon Satyr' ? 'tapped and attacking (an enchantment card): op takes 2 + 4' : 'untapped, not attacking: op takes 2'}`, () => {
+  const H = mk({ me: ["Summoner's Grimoire", 'Grizzly Bears', card], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const gr = H.put("me:Summoner's Grimoire", 'battlefield'), gb = H.put('me:Grizzly Bears', 'battlefield'); gb.sick = false;
+  gr.attachedTo = gb; g.dirty(); H.put('me:' + card, 'hand'); H.settle();
+  const c = H.find('me:' + card), l0 = op.you.life;
+  H.turn('me', { attack: [['me:Grizzly Bears', 'op']] });
+  const sat = card === 'Boon Satyr';
+  check(`${card} on the battlefield`, c.zone === 'battlefield', [c.zone, H.log(/Grimoire|onto the battlefield|attack/i, 6)]);
+  check(sat ? 'it attacked: op loses 6' : 'it did not attack, untapped: op loses 2', op.you.life === l0 - (sat ? 6 : 2) && (sat || !c.tapped), [l0, op.you.life, c.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Black Widow, Super Spy: combat damage to a player: they exile from the top until a nonland card. You may put a +1/+1 counter on her. If you don't, you may cast the exiled nonland card until end of turn, with mana of any type");
+for (const counter of [false, true]) row(`op's library Forest, Forest, Hill Giant; ${counter ? 'I take the counter: no permission' : 'I decline the counter: I cast Hill Giant with {U}{U}{U}{U} in my second main phase'}`, () => {
+  const H = mk({ me: ['Black Widow, Super Spy'], op: ['Forest', 'Forest', 'Hill Giant'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), op = H.G('op');
+  const bw = H.put('me:Black Widow, Super Spy', 'battlefield'); bw.sick = false;
+  const lib = op.you.library, top = ['Forest', 'Forest', 'Hill Giant'].map((n, i) => lib.concat(op.you.hand).filter(o => o.def.name === n)[n === 'Forest' ? i : 0]);
+  for (const o of top.slice().reverse()) { if (o.zone !== 'library') op.move(o, 'library'); lib.splice(lib.indexOf(o), 1); lib.unshift(o); }
+  H.settle(); H.ans.may = counter;
+  let got = null;
+  H.turn('me', { attack: [['me:Black Widow, Super Spy', 'op']], main2: () => { const o = g.you.exile.find(x => x.def.name === 'Hill Giant'); const l = g.you.exile.find(x => x.def.name === 'Forest'); got = { hg: !!(o && (g.you.pool.push('U', 'U', 'U', 'U'), g.castable(o, 'exile'))), land: !!(l && g.castable(l, 'exile')) }; if (got.hg) { g.cast(o, g.castable(o, 'exile')); H.settle(); } g.you.pool.length = 0; } });
+  check('op exiled Forest, Forest, Hill Giant', top.every(o => o.zone === 'exile' || (o.def.name === 'Hill Giant' && !counter)), top.map(o => o.zone));
+  check(counter ? 'Black Widow has a +1/+1 counter; Hill Giant not castable' : 'no counter; Hill Giant cast for blue mana, on my battlefield; the Forests not playable', counter ? ((bw.counters || {})['+1/+1'] || 0) === 1 && !(got && got.hg) : !((bw.counters || {})['+1/+1']) && g.bf.some(o => o.def.name === 'Hill Giant') && !(got && got.land), [bw.counters, got, g.bf.map(o => o.def.name), H.log(/Widow|Hill Giant|exile/i, 8), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Startled Awake: {3}{U}{U}: put this card from your graveyard onto the battlefield transformed (Persistent Nightmare). Activate only as a sorcery");
+row("in my graveyard, my main phase, {U}{U}{C}{C}{C}: Persistent Nightmare (1/1) on my battlefield; not on op's turn", () => {
+  const H = mk({ me: ['Startled Awake // Persistent Nightmare'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), sa = H.find('me:Startled Awake // Persistent Nightmare'); g.move(sa, 'graveyard'); H.settle();
+  const rec = sa.def.gyAbilities && sa.def.gyAbilities[0]; check('a graveyard ability', !!rec);
+  if (!rec) return;
+  const was = H.t.active;
+  H.t.active = H.G('op'); for (const m of 'UUCCC') g.you.pool.push(m);
+  check("not on op's turn (as a sorcery)", !g.graveyardActivatable(sa, rec));
+  g.you.pool.length = 0; H.t.active = g; for (const m of 'UUCCC') g.you.pool.push(m);
+  const info = g.graveyardActivatable(sa, rec); check('activatable on my turn', !!info);
+  if (info) { g.activateFromGraveyard(sa, rec, info); H.settle(); }
+  g.you.pool.length = 0; H.t.active = was;
+  check('Persistent Nightmare on my battlefield, a 1/1', sa.zone === 'battlefield' && sa.def.name === 'Persistent Nightmare' && g.chars(sa).power === 1, [sa.zone, sa.def.name, H.log(/Startled|Nightmare|return/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Jadzi, Oracle of Arcavios: magecraft, reveal the top card. If it's a nonland card, you may cast it by paying {1} rather than paying its mana cost. If it's a land card, put it onto the battlefield");
+for (const [top, pool, want] of [['Hill Giant', ['U', 'C'], 'cast'], ['Hill Giant', ['U'], 'no mana'], ['Forest', ['U'], 'land']]) row(`Opt cast, top ${top}, ${pool.length - 1} mana left: ${want === 'cast' ? 'Hill Giant cast for {1}' : want === 'land' ? 'Forest onto the battlefield' : 'not cast, stays on top'}`, () => {
+  const H = mk({ me: ['Jadzi, Oracle of Arcavios // Journey to the Oracle', 'Opt', top, 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Jadzi, Oracle of Arcavios // Journey to the Oracle', 'battlefield');
+  const c = H.find('me:' + top); if (c.zone !== 'library') g.move(c, 'library'); g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(c);
+  H.settle();
+  H.cast('me:Opt', { pool, keepPool: true }); H.settle(); g.you.pool.length = 0;
+  const ok = want === 'cast' ? c.zone === 'battlefield' && H.log(/pays \{1\} rather than its mana cost/, 5).length === 1 : want === 'land' ? c.zone === 'battlefield' : c.zone === 'library' || c.zone === 'hand';
+  check(want === 'cast' ? 'Hill Giant on the battlefield, {1} paid' : want === 'land' ? 'Forest on the battlefield' : 'Hill Giant not cast', ok, [c.zone, H.log(/Jadzi|Hill Giant|Forest|reveal|pays/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

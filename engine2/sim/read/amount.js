@@ -750,6 +750,11 @@ function ppFamily(s) {
     if (m[1] && !PP_CARD.has(m[1])) return null;
     return { what: 'count', count: 'pp', zone: m[2], who: 'player', perPlayer: true, cardType: m[1] || null };
   }
+  // T326: "for each artifact or creature card in target opponent's graveyard" (Spoils of Evil, read as "their"): either type
+  if ((m = /^(?:for each|the number of) ([a-z]+) or ([a-z]+) cards? in their (hand|graveyard|library)$/.exec(s))) {
+    if (!PP_CARD.has(m[1]) || !PP_CARD.has(m[2])) return null;
+    return { what: 'count', count: 'pp', zone: m[3], who: 'player', perPlayer: true, cardType: null, cardTypes: [m[1], m[2]] };
+  }
   return null;
 }
 // T47: one part of a sum: a count of '<noun> you control' / '<noun> on the battlefield' (ppNoun), else a family read/amount.js
@@ -1061,6 +1066,17 @@ function parse(def) {
     if (!m) return;
     const pp = ppRead(core(m[1].replace(/(?:that opponent|defending player) controls$/, 'that player controls').replace(/in (?:that player's|that opponent's|defending player's) /, 'in their ')), m[1], false);
     e.n.rda = pp ? Object.assign(pp, { lock: r.lock, t47: true }) : Object.assign({}, r, { unread: m[1] });
+  });
+  // T326: "For each artifact or creature card in target opponent's graveyard, add {C} and you gain 1 life" (Spoils of Evil): the
+  // data counts every opponent's graveyard; the words count the one target player's (filter.js pp 'player': the ability's one
+  // target player, ctx.tpPick)
+  each(def, (e, r, k) => {
+    if (k !== 'n' || !r || r.what !== 'count' || r.t47 || !e.n || e.n.kind !== 'count' || !e.target || !/^target_(?:opponent|player)$/.test(e.target.who || '')) return;
+    if (e.n.of && e.n.of.text) return;
+    const m = /^(for each|the number of) ((?:[a-z]+ or )?[a-z]+ )?cards? in target (?:opponent|player)'s (graveyard|hand|library)\b/.exec(lc(e.text || '').replace(/^.*?\b(?=for each|the number of)/, ''));
+    if (!m) return;
+    const pp = ppRead(m[1] + ' ' + (m[2] || '') + 'cards in their ' + m[3], m[0], false);
+    if (pp) e.n.rda = Object.assign(pp, { lock: r.lock, t47: true });
   });
   // T326: "Destroy target land, then ~ deals damage to that land's controller equal to the number of land cards in that player's
   // graveyard" (Roiling Terrain): the data's "that land's controller's graveyard" is the controller of the permanent the ability
