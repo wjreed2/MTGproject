@@ -6614,5 +6614,23 @@ row('Legerdemain: my Gray Ogre and op\'s Glorious Anthem share neither artifact 
   check('nothing changed hands', H.bf('me').includes('Gray Ogre') && H.bf('op').includes('Glorious Anthem'), [H.bf('me'), H.bf('op')]);
 });
 
+console.log('Timebender (turned face up: remove two time counters from target permanent or suspended card, or put two on target permanent with a time counter on it or suspended card)');
+for (const mode of [0, 1]) row(`person, mode ${mode}: ${mode ? "op's suspended Lotus Bloom 3 -> 5" : 'my suspended Rift Bolt (3 after my upkeep) -> 1'}`, () => {
+  const H = mk({ me: ['Timebender', 'Rift Bolt'], op: ['Lotus Bloom'], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const rb = H.put('me:Rift Bolt', 'exile'); rb.counters = { time: 4 };   // (my upkeep takes one: 3)
+  const lb = H.put('op:Lotus Bloom', 'exile'); lb.counters = { time: 3 }; H.settle();
+  const tb = H.put('me:Timebender', 'hand');
+  let up = false;
+  H.turn('me', { main1: () => {
+    g.you.pool.push('C', 'C', 'C'); const info = g.castable(tb, 'facedown'); if (!info) return; g.cast(tb, info); g.you.pool.length = 0; H.settle();
+    H.ans.modes = [mode]; H.ans.cards = [mode ? 'Lotus Bloom' : 'Rift Bolt'];
+    g.you.pool.push('U'); const opt = g.faceUpOptions().find(x => x.obj === tb); up = !!opt && !!g.payFaceUp(opt); g.you.pool.length = 0; H.settle();
+  } });
+  check('turned face up', up && !tb.faceDown, [up, tb.faceDown]);
+  check(mode ? 'Lotus Bloom 5, Rift Bolt 3' : 'Rift Bolt 1, Lotus Bloom 3', mode ? lb.counters.time === 5 && rb.counters.time === 3 : rb.counters.time === 1 && lb.counters.time === 3, [rb.counters, lb.counters, H.log(/Timebender|time counter/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
