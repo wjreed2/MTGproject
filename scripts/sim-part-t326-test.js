@@ -8326,5 +8326,69 @@ for (const [top, pool, want] of [['Hill Giant', ['U', 'C'], 'cast'], ['Hill Gian
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Revoke Demise: this spell costs {2} less to cast if it targets a creature card with mana value 3 or less. Return target creature card from your graveyard to the battlefield. You gain 2 life");
+for (const [gy, pool, want] of [[['Grizzly Bears'], 'BCC', 'Grizzly Bears'], [['Hill Giant', 'Grizzly Bears'], 'BCC', 'Grizzly Bears'], [['Hill Giant'], 'BCC', null], [['Hill Giant'], 'BCCCC', 'Hill Giant']]) {
+  row(`graveyard ${gy.join(', ')}, {${pool.split('').join('}{')}}: ${want ? want + ' returned' : 'not castable (no target with mana value 3 or less)'}`, () => {
+    const H = mk({ me: ['Revoke Demise'].concat(gy), op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); for (const n of gy) g.move(H.find('me:' + n), 'graveyard'); H.settle();
+    const rd = H.find('me:Revoke Demise'); if (rd.zone !== 'hand') g.move(rd, 'hand');
+    const was = H.t.active; H.t.active = g; for (const m of pool) g.you.pool.push(m);
+    const info = g.castable(rd, 'hand'); const l0 = g.you.life;
+    if (info) { g.cast(rd, info); H.settle(); }
+    g.you.pool.length = 0; H.t.active = was;
+    check(want ? want + ' on the battlefield, 2 life' : 'not castable', want ? g.bf.some(o => o.def.name === want) && g.bf.filter(o => o.def.isCreature).length === 1 && g.you.life === l0 + 2 : !info, [!!info, g.bf.map(o => o.def.name), g.you.life - l0, H.log(/Revoke|return|cost/i, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
+console.log("Rite of Belzenlok: III — a 6/6 Demon token with flying, trample, and \"At the beginning of your upkeep, sacrifice another creature. If you can't, this token deals 6 damage to you.\"");
+for (const others of [true, false]) row(`my upkeep with the Demon ${others ? 'and Cleric tokens: one Cleric sacrificed, no damage' : 'alone: 6 damage to me'}`, () => {
+  const H = mk({ me: ['Rite of Belzenlok'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), s = H.put('me:Rite of Belzenlok', 'battlefield'); H.settle();
+  while (!g.bf.some(o => o.def.name === 'Demon') && g.bf.includes(s) && ((s.counters || {}).lore || 0) < 3) { g.addCounter(s, 'lore', 1); H.settle(); }
+  const dm = g.bf.find(o => o.def.name === 'Demon'); check('a Demon token', !!dm, g.bf.map(o => o.def.name));
+  if (!dm) return;
+  check('the Demon is 6/6 with flying and trample', g.chars(dm).power === 6 && g.hasKw(dm, 'flying') && g.hasKw(dm, 'trample'), [g.chars(dm).power, g.hasKw(dm, 'flying'), g.hasKw(dm, 'trample')]);
+  if (!others) for (const o of g.bf.filter(o => o.def.name === 'Cleric')) g.move(o, 'graveyard');
+  H.settle();
+  const n0 = g.bf.filter(o => o.def.name === 'Cleric').length, l0 = g.you.life;
+  H.turn('me', {});
+  const n1 = g.bf.filter(o => o.def.name === 'Cleric').length;
+  check(others ? 'one Cleric fewer, no damage, the Demon stays' : '6 damage to me, the Demon stays', (others ? n0 >= 1 && n1 === n0 - 1 && g.you.life === l0 : g.you.life === l0 - 6) && dm.zone === 'battlefield', [n0, n1, l0, g.you.life, H.log(/Demon|sacrifice|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Deathpact Angel: dies: a 1/1 Cleric token with \"{3}{W}{B}{B}, {T}, Sacrifice this token: Return a card named Deathpact Angel from your graveyard to the battlefield.\"");
+row("the Angel dies; the Cleric's ability returns it from my graveyard", () => {
+  const H = mk({ me: ['Deathpact Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), da = H.put('me:Deathpact Angel', 'battlefield'); H.settle();
+  g.destroy(da); H.settle();
+  const cl = g.bf.find(o => o.def.name === 'Cleric');
+  check('Angel in the graveyard, a Cleric token', da.zone === 'graveyard' && !!cl, [da.zone, g.bf.map(o => o.def.name)]);
+  if (!cl) return;
+  cl.sick = false;
+  const r = H.activate('me:Cleric', 0, { pool: ['W', 'B', 'B', 'C', 'C', 'C'] });
+  check('activated; Deathpact Angel back on the battlefield, the Cleric gone', r === true && g.bf.some(o => o.def.name === 'Deathpact Angel') && !g.bf.some(o => o.def.name === 'Cleric'), [r, g.bf.map(o => o.def.name), H.log(/Cleric|Angel|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Tamiyo, Compleated Sage: −7: Tamiyo's Notebook, a legendary Book artifact token with \"Spells you cast cost {2} less to cast\" and \"{T}: Draw a card.\"");
+row("−7 makes the Notebook; Hill Giant ({3}{R}) then costs {1}{R}; the Notebook taps to draw a card", () => {
+  const H = mk({ me: ['Tamiyo, Compleated Sage', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), tm = H.put('me:Tamiyo, Compleated Sage', 'battlefield'); tm.counters = Object.assign({}, tm.counters, { loyalty: 8 }); g.dirty(); H.settle();
+  const r = H.activate('me:Tamiyo, Compleated Sage', 2, { loyalty: true });
+  const nb = g.bf.find(o => /Notebook/.test(o.def.name));
+  check("Tamiyo's Notebook on my battlefield", r === true && !!nb, [r, g.bf.map(o => o.def.name)]);
+  if (!nb) return;
+  const hg = H.find('me:Hill Giant'); if (hg.zone !== 'hand') g.move(hg, 'hand');
+  const was = H.t.active; H.t.active = g; g.you.pool.push('R', 'C');
+  const info = g.castable(hg, 'hand'); check('Hill Giant castable with {R}{C}', !!info);
+  if (info) { g.cast(hg, info); H.settle(); }
+  g.you.pool.length = 0;
+  const h0 = g.you.hand.length; const r2 = H.activate('me:' + nb.def.name, 0, {}); H.t.active = was;
+  check('Hill Giant on the battlefield; the Notebook drew a card', hg.zone === 'battlefield' && r2 === true && g.you.hand.length === h0 + 1 && nb.tapped, [hg.zone, r2, h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

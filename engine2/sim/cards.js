@@ -1945,6 +1945,17 @@ function tokenAbilities(text) {
     effects: [{ op: 'sacrifice_forced', target: { who: 'you', object: { or_self: true } } },
       { op: 'reanimate', zone_from: 'graveyard', zone_to: 'battlefield', target: { who: 'you', object: { named: m[1], zone: 'graveyard' }, n_targets: 1 }, text: 'return target card named ' + m[1] + ' from your graveyard to the battlefield' },
       { op: 'grant_keyword', keyword: 'Haste', duration: 'eot', text: 'It gains haste until end of turn.' }] }));
+  // T326: "{3}{W}{B}{B}, {T}, Sacrifice this token: Return a card named Deathpact Angel from your graveyard to the battlefield."
+  // (Deathpact Angel's Cleric): an untargeted return of a card of that name (the reanimate shape Rekindling Phoenix's Elemental uses)
+  take(/((?:\{[^}]+\})+(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): return a card named ([a-z0-9' ,-]+?) from your graveyard to the battlefield\.?/i, m => ({ kind: 'activated', cost: cost(m[1]),
+    effects: [{ op: 'reanimate', zone_from: 'graveyard', zone_to: 'battlefield', target: { who: 'you', object: { named: m[2], zone: 'graveyard' } }, text: 'Return a card named ' + m[2] + ' from your graveyard to the battlefield.' }] }));
+  // T326: "At the beginning of your upkeep, sacrifice another creature. If you can't, this token deals 6 damage to you." (Rite of
+  // Belzenlok's Demon): Lord of the Pit's own shape (a forced sacrifice of another creature, "if you can't" the damage)
+  take(/at the beginning of your upkeep, sacrifice another creature\. if you can'?t, this (?:token|creature) deals (\d+) damage to you\.?/i, m => ({ kind: 'triggered',
+    trigger: { event: 'upkeep', subject: { or_self: true }, controller_scope: 'you', condition: null, once_each_turn: false },
+    effects: [{ op: 'sacrifice_forced', target: { who: 'you', object: { types: ['creature'], other: true } }, text: 'sacrifice another creature' },
+      { op: 'branch', condition: { text: "If you can't" }, sub: [{ op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'you' } }] }],
+    text: "At the beginning of your upkeep, sacrifice another creature. If you can't, this token deals " + m[1] + ' damage to you.' }));
   // T326: "Whenever this token deals damage to a planeswalker, destroy that planeswalker." (Vraska, Swarm's Eminence's Assassin):
   // the card data's own shape (Hooded Blightfang's: read/trigger_damage.js reads the recipient from the words)
   take(/whenever this (?:token|creature) deals damage to a planeswalker, destroy that planeswalker\.?/i, m => ({ kind: 'triggered', trigger: { event: 'deals_damage', subject: { or_self: true }, controller_scope: 'you' },
@@ -2026,6 +2037,10 @@ function tokenAbilities(text) {
   // (Goblin Warchief: cost_reduction, read/cost_reduction.js reads the words)
   take(/^(?!(?:creature|artifact|enchantment|instant|sorcery|planeswalker|land|noncreature|legendary|spells?) )([a-z]+) spells you cast cost \{(\d+)\} less to cast\.?$/i, m => { const w = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(), tx = w + ' spells you cast cost {' + m[2] + '} less to cast.';
     return { kind: 'static', text: tx, effects: [{ op: 'cost_reduction', n: { kind: 'fixed', value: +m[2] }, text: tx }] }; });
+  // T326: "Spells you cast cost {2} less to cast" (Tamiyo, Compleated Sage's Tamiyo's Notebook): a card's own shape (Ruby Medallion's,
+  // without the colour)
+  take(/(?:^|(?<=["“]))spells you cast cost \{(\d+)\} less to cast\.?(?=["”]|$)/i, m => { const tx = 'Spells you cast cost {' + m[1] + '} less to cast.';
+    return { kind: 'static', applies_to: { controller: 'you', types: ['spell'] }, text: tx, effects: [{ op: 'cost_reduction', n: { kind: 'fixed', value: +m[1] }, text: tx }] }; });
   take(/this token can'?t attack or block alone\.?/i, () => null);
   take(/this token can block only creatures with flying\.?/i, () => null);
   take(/this token can'?t block\.?/i, () => null);                                         // read from the text by the blocking rules
@@ -2033,6 +2048,7 @@ function tokenAbilities(text) {
   take(/\btoxic \d+\b/i, () => null);
   take(/\bfirebending \d+\b/i, () => null);                                                  // T87: the keyword (Game#kwParams reads its N)
   take(/^(?:enters )?tapped(?: and attacking(?: that (?:player|opponent))?)?\.?$/i, () => null);   // T87: read/create_token.js rd.tapped / rd.attacking
+  if (out.length) rest = rest.replace(/^[\s"“”]*and[\s"“”]*$/i, '');   // (T326: two quoted abilities, '"…" and "…"': the joiner)
   rest = rest.replace(/[\s."“”]+/g, '');
   return rest ? null : out;
 }
