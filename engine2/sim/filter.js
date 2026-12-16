@@ -1087,6 +1087,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'castLog') {   // T222 (read/amount.js): the turn's cast log
     const T = g.table, now = T ? T.turnId() : g.turnKey, games = r.all ? (T ? T.games : [g]) : [g];
     let cut = Infinity; if (r.before) { const o = ctx && ctx.evt && ctx.evt.obj; let ent = null; for (const h of games) for (const c of h.you.castLog || []) if (c.obj === o && c.turn === now) ent = c; if (!ent) return null; cut = ent.seq; }
+    if (r.cardTypes) { const CT = new Set(['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'tribal', 'land', 'planeswalker', 'sorcery']), seen = new Set(); for (const h of games) for (const c of h.you.castLog || []) if (c.turn === now) for (const t of c.types || []) if (CT.has(t)) seen.add(t === 'tribal' ? 'kindred' : t); return seen.size; }   // T326 (April O'Neil): card types among them, each once
     let k = 0; for (const h of games) for (const c of h.you.castLog || []) if (c.turn === now && (!r.notHand || c.from !== 'hand') && (!r.types || r.types.some(t => (c.types || []).includes(t))) && (c.seq || 0) < cut) k++;
     return k; }
   if (r.what === 'count' && r.count === 'oppsHurtTurn') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hurtKey === g.dmgKey() && (h.you.hurtN || 0) > 0).length;   // T304

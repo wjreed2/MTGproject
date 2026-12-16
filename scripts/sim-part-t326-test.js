@@ -8468,5 +8468,22 @@ for (const [pool, want] of [[['G', 'G', 'C', 'C'], 1], [['G', 'G', 'U', 'B'], 3]
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("April O'Neil, Hacktivist: at the beginning of your end step, draw a card for each card type among spells you've cast this turn");
+row('cast Shock, Gray Ogre and Ornithopter this turn: instant, creature, artifact = 3 cards at the end step (the creature type counted once)', () => {
+  const H = mk({ me: ["April O'Neil, Hacktivist", 'Shock', 'Gray Ogre', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+  H.put("me:April O'Neil, Hacktivist");
+  const g = H.G('me'); let h0 = 0;
+  H.turn('me', { main1: () => { H.cast('me:Shock', { pool: ['R'], aim: 'op' }); H.settle(); H.cast('me:Gray Ogre', { pool: ['R', 'C', 'C'] }); H.settle(); H.cast('me:Ornithopter', { pool: [] }); H.settle(); h0 = g.you.hand.length; } });
+  check('3 drawn at the end step', g.you.hand.length - h0 === 3, [h0, g.you.hand.length, H.log(/April|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('nothing cast this turn: no card', () => {
+  const H = mk({ me: ["April O'Neil, Hacktivist"], op: [], op2: [] }, { ai: false, cards });
+  H.put("me:April O'Neil, Hacktivist");
+  const g = H.G('me'); let h0 = 0;
+  H.turn('me', { main1: () => { h0 = g.you.hand.length; } });
+  check('none drawn', g.you.hand.length === h0, [h0, g.you.hand.length, H.log(/April|draw/i, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
