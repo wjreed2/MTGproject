@@ -4028,7 +4028,7 @@ class Game {
     }
     this.note(`    cascade: exiles ${exiled.length} card${exiled.length === 1 ? '' : 's'}${hit ? ', hits ' + hit.def.name : ', no hit'}`);
     // effect coverage: the card's own cascade text (read/exile.js hands it here, form 'by' cascade) is what just ran
-    if (COV.COV.on && exiled.length) for (const k of ['triggers', 'statics']) for (const rec of obj.def[k] || []) if ((rec.a.effects || []).some(e => e.op === 'exile' && e.rd && e.rd.by === 'cascade')) for (const e of rec.a.effects) COV.paid(e, this);
+    if (COV.COV.on && exiled.length) for (const k of ['triggers', 'statics']) for (const rec of obj.def[k] || []) if ((rec.a.effects || []).some(e => (e.op === 'exile' || e.op === 'reveal') && e.rd && e.rd.by === 'cascade')) for (const e of rec.a.effects) COV.paid(e, this);
     if (this.bf.some(o => /as you cascade, you may put a land card from among the exiled cards onto the battlefield tapped/i.test(o.def.text || ''))) {
       const land = exiled.find(c => c.def.isLand && c.zone === 'exile');
       if (land) { this.note(`    …puts ${land.def.name} onto the battlefield tapped`); this.move(land, 'battlefield', { tapped: true }); }

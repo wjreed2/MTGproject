@@ -8198,5 +8198,15 @@ for (const win of [true, false]) row(`Research the Deep: clash ${win ? 'won (Hil
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Ardent Plea: exalted; cascade (its reminder filed as a reveal)");
+row("cast Ardent Plea with Sol Ring on top: cascade casts Sol Ring free, once", () => {
+  const H = mk({ me: ['Ardent Plea', 'Sol Ring', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sr = H.find('me:Sol Ring'); if (sr.zone !== 'library') g.move(sr, 'library'); g.you.library.splice(g.you.library.indexOf(sr), 1); g.you.library.unshift(sr); H.settle();
+  const ap = H.find('me:Ardent Plea'); H.cast('me:Ardent Plea', { pool: ['W', 'U', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('Sol Ring cast by cascade, on the battlefield; one cascade', sr.zone === 'battlefield' && H.log(/cascade: exiles/i, 5).length === 1, [sr.zone, H.log(/cascade|Sol Ring/i, 6)]);
+  check('Ardent Plea on the battlefield', ap.zone === 'battlefield', ap.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
