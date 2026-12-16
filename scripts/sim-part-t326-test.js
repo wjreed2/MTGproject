@@ -6973,5 +6973,39 @@ row('−4 aimed at op holding 4 (op2 holds 6): op takes 4, op2 untouched', () =>
   check('no gaps', H.skips().length === 0, H.skips());
 }); }
 
+console.log("Treacherous Urge: target opponent reveals their hand; you may put a creature card from it onto the battlefield under your control; it gains haste; sacrifice it at the next end step");
+row("op's hand holds Hill Giant and Serra Angel: one of them enters under my control with haste, the other stays; the one taken is sacrificed (to op's graveyard) at the end step", () => {
+  const H = mk({ me: ['Treacherous Urge'], op: ['Hill Giant', 'Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant', 'hand'), sa = H.put('op:Serra Angel', 'hand'); H.settle();
+  H.cast('me:Treacherous Urge', { pool: ['B', 'C', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  const mine = g.bf.find(x => x.def.name === 'Serra Angel' || x.def.name === 'Hill Giant'), nm = mine && mine.def.name, other = nm === 'Hill Giant' ? sa : hg;
+  check('one of them on my battlefield, haste', !!mine && g.hasKw(mine, 'haste') && g.bf.filter(x => x.stolen).length === 1, [!!mine, H.log(/Urge|reveal|battlefield/i, 6)]);
+  check('the other still in op\'s hand', other.zone === 'hand' && o.you.hand.includes(other), other.zone);
+  H.turn('me', { main1: () => {} });
+  check('sacrificed: it is in op\'s graveyard', !g.bf.some(x => x.def.name === nm) && o.you.graveyard.some(x => x.def.name === nm), [g.bf.map(x => x.def.name), o.you.graveyard.map(x => x.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Grasping Tentacles: target opponent mills eight cards; you may put an artifact card from that player's graveyard onto the battlefield under your control");
+row("op's library topped by Sol Ring among eight: Sol Ring milled, then under my control", () => {
+  const H = mk({ me: ['Grasping Tentacles'], op: ['Sol Ring'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const sr = H.find('op:Sol Ring'); if (sr.zone !== 'library') o.move(sr, 'library'); o.you.library.splice(o.you.library.indexOf(sr), 1); o.you.library.unshift(sr); H.settle();
+  const n0 = o.you.library.length;
+  H.cast('me:Grasping Tentacles', { pool: ['U', 'B', 'C'], aim: 'player:op' }); H.settle();
+  check('op milled eight', n0 - o.you.library.length === 8, n0 - o.you.library.length);
+  check('Sol Ring on my battlefield', g.bf.some(x => x.def.name === 'Sol Ring') && !o.you.graveyard.some(x => x.def.name === 'Sol Ring'), [g.bf.map(x => x.def.name), H.log(/Tentacles|Sol Ring|mill/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Eternal Dominion: search target opponent's library for an artifact, creature, enchantment, or land card; put that card onto the battlefield under your control; then that player shuffles");
+row("op's library holds Serra Angel: one card found, under my control (not op's), op's library one smaller", () => {
+  const H = mk({ me: ['Eternal Dominion'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.settle();
+  const n0 = o.you.library.length, ob0 = o.bf.length;
+  H.cast('me:Eternal Dominion', { pool: ['U', 'U', 'U', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  const got = g.bf.filter(x => x.stolen || (x.home && x.home !== g));
+  check('one card of op\'s on my battlefield', g.bf.filter(x => x.stolen).length === 1, [g.bf.map(x => x.def.name), H.log(/Dominion|search|battlefield|shuffle/i, 8)]);
+  check('nothing new on op\'s battlefield; op\'s library one smaller', o.bf.length === ob0 && n0 - o.you.library.length === 1, [o.bf.length - ob0, n0 - o.you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

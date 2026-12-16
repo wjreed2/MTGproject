@@ -96,6 +96,15 @@ function readWords0(s0, at, def) {
   // put any number of land cards that player owns from exile onto the battlefield under your control" (Oblivion Sower): of the
   // cards the exile before it exiled (ctx.last), not a target
   if ((m = /^put (a|an|any number of) (creature|land|artifact|enchantment|permanent) cards? (?:from among them|that player owns from exile) onto the battlefield under your control$/.exec(s))) return { form: 'put_exiled', n: m[1] === 'any number of' ? 'any' : 1, kind: m[2], may, dur: 'perm' };
+  // T326: "Target opponent reveals their hand. You may put a creature card from it onto the battlefield under your control"
+  // (Treacherous Urge), "Target opponent mills eight cards. You may put an artifact card from that player's graveyard onto the
+  // battlefield under your control" (Grasping Tentacles): a card of that player's (the player an earlier step targeted), from that zone
+  { const pz = /^put (?:a|an) (creature|land|artifact|enchantment|permanent) card from (it|that player's graveyard) onto the battlefield under your control$/.exec(s);
+    const zone = pz && (pz[2] === 'it' ? (/\btarget opponent reveals their hand\. you may put an? [a-z]+ card from it onto the battlefield under your control\b/.test(ab) ? 'hand' : null) : /\btarget (?:opponent|player) mills [a-z0-9]+ cards?\. you may put an? [a-z]+ card from that player's graveyard\b/.test(ab) ? 'graveyard' : null);
+    if (zone) return { form: 'put_zone', zone, kind: pz[1], may, dur: 'perm' }; }
+  // T326: "Search target opponent's library for an artifact, creature, enchantment, or land card. Put that card onto the battlefield
+  // under your control. Then that player shuffles." (Eternal Dominion): the card that search found (ctx.last), still in their library
+  if (/^put that card onto the battlefield under your control\. then that player shuffles$/.test(s) && /\bsearch target opponent's library for an? [a-z, ]+ card\. put that card onto the battlefield under your control\b/.test(ab)) return { form: 'put_found', may, dur: 'perm' };
   // T72: a spell on the stack changes controller (Commandeer, Aethersnatch; Invert Polarity's "that spell" is the target its
   // flip's other branch counters): effects.js stealSpell; "you may choose new targets for it" (the sentence after, or the
   // data's own choose effect: read/choose.js 'by') is the new controller's choice (707.10c's way, copyTargets)

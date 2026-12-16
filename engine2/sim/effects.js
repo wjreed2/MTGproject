@@ -4142,6 +4142,24 @@ const OPS = {
         ctx.last = out; if (out.length) T.settle();
         return out.length > 0;
       }
+      case 'put_zone': case 'put_found': {
+        // T326 (read/gain_control.js): a card of the player an earlier step targeted, from their hand / graveyard (put_zone:
+        // Treacherous Urge, Grasping Tentacles), or the card a search of their library found (put_found: Eternal Dominion, then
+        // that player shuffles), put onto the battlefield under this player's control (ctx.last: "that creature" after it)
+        if (ctx.announcing) return false;
+        const tp = [...(ctx.tpPick || new Map()).values()].find(p => p && p.opp && p.opp.game), h = tp && !tp.opp.dead && tp.opp.game;
+        if (!h) { g.note('    no targeted player: nothing to put'); return false; }
+        let cands = rd.form === 'put_found' ? (ctx.last || []).filter(o => o && o.zone === 'library' && h.you.library.includes(o))
+          : h.you[rd.zone].filter(o => rd.kind === 'permanent' ? o.def.isPermanent : rd.kind === 'creature' ? o.def.isCreature : o.def.types.has(rd.kind));
+        let pick = null;
+        if (cands.length) pick = rd.form === 'put_found' ? cands[0] : ((g.pilot.chooseCards(g, cands.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)), 1, 'battlefield', `${src ? src.def.name + ': p' : 'P'}ut a ${rd.kind} card onto the battlefield under your control`) || []).filter(o => cands.includes(o))[0] || null);
+        if (!pick && !rd.may && cands.length) pick = cands[0];
+        let q = null;
+        if (pick) { q = h === g ? pick : g.borrow(h, pick, 'quiet'); if (q) { g.move(q, 'battlefield'); if (q.zone === 'battlefield') g.note(`    ${q.def.name} → battlefield under ${g.name}'s control`); else q = null; } }
+        if (rd.form === 'put_found') { h.shuffle(h.you.library); h.dirty(); g.note(`    ${h.name} shuffles`); }
+        ctx.last = q ? [q] : []; if (q && T) T.settle();
+        return !!q;
+      }
       case 'pick_that': {
         // T344 (Seize the Spotlight): a creature the bound player (g.thatOpp: read/vote.js chose_each) controls, chosen as it
         // resolves by this ability's controller (not a target: hexproof does not stop it); that player has none: nothing
