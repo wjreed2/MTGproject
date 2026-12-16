@@ -5820,6 +5820,7 @@ const OPS = {
         env.chosenName = ctx.chosenName;
       }
       if (rd.find && rd.find.shareSac) { env.sacTypes = sacTypesOf(g, ctx); if (!env.sacTypes) { g.skip(cardName(ctx), 'search: no sacrificed creature on record'); continue; } }
+      if (rd.find && rd.find.samePT) { const o = ctx.evt && ctx.evt.obj, h = o && (o.home || g); if (!o || !o.def) { g.skip(cardName(ctx), 'search: no creature for the same total power and toughness'); continue; } const c = o.zone === 'battlefield' ? h.chars(o) : { power: o.lastPower, toughness: o.lastToughness }; env.ptTotal = (c.power || 0) + (c.toughness || 0); }   // T326 (Wild Pair; its last known numbers once gone, 608.2h)
       if (rd.find && rd.find.shareColour) env.colours = new Set(who.bf.filter(o => who.isCreature(o) && (!rd.find.shareColour.legendary || o.def.isLegendary)).flatMap(o => o.def.colors || []));
       if (rd.find && rd.find.newType) env.yourTypes = new Set(who.bf.filter(o => who.isCreature(o)).flatMap(o => F.subsOf(who, o)));
       if (rd.find && rd.find.notNamesOf) env.notNames = new Set(who.bf.filter(o => F.hasSub(who, o, rd.find.notNamesOf) || o.def.types.has(rd.find.notNamesOf)).map(o => o.def.name));

@@ -8680,5 +8680,23 @@ for (const [tgt, want] of [['Shock', 'one Shock: 2 damage'], ['Gray Ogre', 'one 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Wild Pair: whenever a creature enters, if you cast it from your hand, you may search your library for a creature card with the same total power and toughness, put it onto the battlefield, then shuffle");
+row('cast Gray Ogre (2/2, total 4): Isamaru (2/2) comes from the library, not Savannah Lions (2/1) or Hill Giant (3/3)', () => {
+  const H = mk({ me: ['Wild Pair', 'Gray Ogre', 'Isamaru, Hound of Konda', 'Savannah Lions', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Wild Pair'); const g = H.G('me');
+  const is = H.find('me:Isamaru, Hound of Konda', ['library']), sl = H.find('me:Savannah Lions', ['library']), hg = H.find('me:Hill Giant', ['library']);
+  for (const o of [is, sl, hg]) if (o.zone !== 'library') g.move(o, 'library');
+  H.cast('me:Gray Ogre', { pool: ['R', 'C', 'C'] }); H.settle();
+  check('Isamaru on the battlefield, the others in the library', is.zone === 'battlefield' && sl.zone === 'library' && hg.zone === 'library', [is.zone, sl.zone, hg.zone, H.log(/Wild Pair|search|Isamaru/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Gray Ogre put onto the battlefield (not cast): no search', () => {
+  const H = mk({ me: ['Wild Pair', 'Gray Ogre', 'Isamaru, Hound of Konda'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Wild Pair'); const g = H.G('me');
+  const is = H.find('me:Isamaru, Hound of Konda', ['library']); if (is.zone !== 'library') g.move(is, 'library');
+  H.put('me:Gray Ogre'); H.settle();
+  check('Isamaru stays in the library', is.zone === 'library', [is.zone, H.log(/Wild Pair|search/i, 4)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -144,6 +144,9 @@ function qualOf(q, find) {
   if ((m = eat(/\s+named ~/))) find.name = 'self';
   else if ((m = eat(/\s+named ([a-z0-9][a-z0-9 ,'-]*?)(?=$| with )/))) find.name = m[1].trim();
   if (eat(/\s+(?:with|that have) different names/)) find.diffNames = true;
+  // T326: "a creature card with the same total power and toughness" (Wild Pair): the trigger's creature's power plus toughness, as
+  // it is on the battlefield (the handler's env.ptTotal); a card in the library by its printed numbers
+  if (eat(/\s+with the same total power and toughness(?=$| )/)) find.samePT = true;
   if (eat(/\s+(?:with a|that each have a) basic land type/)) find.basicType = true;
   // "with the same name as that creature" (Remembrance): the trigger's object (the handler's env.sameName; read() keeps
   // it only for a dies trigger)
@@ -706,6 +709,7 @@ function fits(find, d, env) {
   if (find.nameOf && (!env.chosenName || lc(d.name) !== lc(env.chosenName))) return false;
   if (find.shareColour && !(d.colors || []).some(c => (env.colours || new Set()).has(c))) return false;
   if (find.kw && !find.kw.some(hasKw)) return false;
+  if (find.samePT && (env.ptTotal == null || (/^\d+$/.test(String(d.basePower)) ? +d.basePower : 0) + (/^\d+$/.test(String(d.baseToughness)) ? +d.baseToughness : 0) !== env.ptTotal)) return false;   // T326 (Wild Pair)
   if (find.shareSac) { const ts = env.sacTypes; if (!ts || !ts.size) return false; if (!(d.changeling || (d.subLc || []).some(t => ts.has(t)) || (ts.has('*') && (d.subLc || []).length))) return false; }
   return true;
 }
