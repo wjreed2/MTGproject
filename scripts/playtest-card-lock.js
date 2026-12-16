@@ -766,7 +766,9 @@ function whoAmountGap(e, a, q, rda) {
   let hk = null; try { hk = require('../engine2/sim/effects').handCountKey(e); } catch (_) { hk = null; }   // (the amounts effects.js makes a target of their own)
   if (hk === q) return null;
   if (q.of && /\btarget (?:player|opponent)\b/i.test(String(q.of.text || '')) && /^target_(?:player|opponent)$/.test((e.target && e.target.who) || '')) return null;   // the effect's own target player, counted by its words (Clone Legion: effects.js ctx.tpNow)
-  if (q.target || rda.perPlayer || rda.t47 || ['tpHurt', 'tpPerms', 'pp', 'oppMax', 'players', 'turn'].includes(rda.count)) return null;
+  // (T326 'chosenCards', "for each card in the chosen player's hand" (Nyxathid): the source's own chosen player, filter.js
+  // quantity counts that one player's cards (no player chosen: 0); rows in sim-part-t326-test.js)
+  if (q.target || rda.perPlayer || rda.t47 || ['tpHurt', 'tpPerms', 'pp', 'oppMax', 'players', 'turn', 'chosenCards'].includes(rda.count)) return null;
   // T326: damage "equal to the number of cards in that player's hand" read by its part (read/damage.js amount 'hand', handOf
   // 'pl': effects.js dmgAmount counts the hand of the player it is dealt to, Price of Knowledge), not the sum
   if (e.op === 'damage' && e.rd && e.rd.amount === 'hand' && e.rd.handOf === 'pl') return null;

@@ -462,7 +462,12 @@ function readOf(n) {
   if (n.kind === 'variable' && /^double the amount of each type of unspent mana you have\.?$/i.test(String(n.formula || '').trim())) return { what: 't274', k: 'poolUnits', words: n.formula, t274: true };
   // T216: "the number of [creature] cards in the chosen player's graveyard / hand" (Sewer Nemesis): the player its source chose
   // as it entered (obj.chosenPlayer), counted by filter.js quantity
-  { const cm = n.kind === 'variable' && /^the number of (?:(creature|artifact|land|instant|sorcery|enchantment|planeswalker) )?cards in the chosen (?:player|opponent)'s (graveyard|hand|library)$/i.exec(String(n.formula || '').trim());
+  // T326: the data's count of "the chosen player's hand" (Nyxathid: zone hand, controller opp; the sum of every opponent's
+  // hand, unless read so): the one player its source chose
+  if (n.kind === 'count' && n.of && !n.of.types && /^the chosen (?:player|opponent)'s (graveyard|hand|library)$/i.test(String(n.of.text || '').trim()) && String(n.of.zone || '').toLowerCase() === /'s (\w+)$/.exec(String(n.of.text).trim().toLowerCase())[1])
+    return { what: 'count', count: 'chosenCards', zone: String(n.of.zone).toLowerCase(), cardType: null, words: n.of.text };
+  // (T326: "for each card in the chosen player's hand" (Nyxathid): the same count)
+  { const cm = n.kind === 'variable' && /^(?:the number of|for each) (?:(creature|artifact|land|instant|sorcery|enchantment|planeswalker) )?cards? in the chosen (?:player|opponent)'s (graveyard|hand|library)$/i.exec(String(n.formula || '').trim());
     // T216: "the number of your opponents with N or more cards in hand" (Wolfcaller's Howl): filter.js 'oppsHand' with a minimum
     const om = n.kind === 'variable' && /^the number of (?:your )?opponents (?:with|who have) (one|two|three|four|five|six|seven|\d+) or more cards in (?:their )?hand$/i.exec(String(n.formula || '').trim());
     if (om) return { what: 'count', count: 'oppsHand', min: num(om[1].toLowerCase()), words: n.formula };

@@ -6723,5 +6723,25 @@ row("AI casts it on my attacking Gray Ogre before blocks: op's Hill Giant and Me
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Nyxathid: as it enters, choose an opponent; it gets -1/-1 for each card in the chosen player's hand");
+row("AI: op holds 3 cards, op2 none: the size follows the chosen player's hand only (not the sum), and changes with it", () => {
+  const H = mk({ me: ['Nyxathid'], op: ['Hill Giant', 'Gray Ogre', 'Memnite'], op2: ['Island'], }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op.you.hand.splice(0).forEach(o => op.you.library.push(o)); op2.you.hand.splice(0).forEach(o => op2.you.library.push(o));
+  for (const n of ['Hill Giant', 'Gray Ogre', 'Memnite']) H.put('op:' + n, 'hand');
+  H.put('op2:Island', 'hand'); H.settle();
+  const nx = H.put('me:Nyxathid'); H.settle();
+  const P = nx.chosenPlayer, pg = P && (P.game || P);
+  check('an opponent was chosen', pg === op || pg === op2, [P && (P.name || (P.game && P.game.name))]);
+  const pt = () => { const c = g.chars(nx); return c.power + '/' + c.toughness; };
+  const want = n => (7 - n) + '/' + (7 - n);
+  check("its size is 7/7 less the chosen player's hand", pt() === want(pg.you.hand.length), [pt(), pg === op ? 'op' : 'op2', op.you.hand.length, op2.you.hand.length]);
+  pg.move(pg.you.hand[0], 'graveyard'); g.dirty(); H.settle();
+  check('one card fewer in that hand: one bigger', pt() === want(pg.you.hand.length), [pt(), pg.you.hand.length]);
+  const other = pg === op ? op2 : op; other.you.hand.splice(0).forEach(o => other.you.library.push(o)); other.dirty(); g.dirty(); H.settle();
+  check("the other opponent's hand does not count", pt() === want(pg.you.hand.length), [pt()]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
