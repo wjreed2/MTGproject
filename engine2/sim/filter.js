@@ -860,6 +860,10 @@ function phraseObjs(g, phrase, src, list) {
       else if (w === 'tapped') preds.push(o => !!o.tapped);
       else if (w === 'untapped') preds.push(o => !o.tapped);
       else if (w === 'attacking') preds.push(o => !!o.attacking);
+      // T326: "the number of modified creatures you control" (Unforgiving One): a counter on it, or an Equipment / Aura its
+      // controller controls attached to it (700.9), as the filter words' "modified"; "enchanted" / "equipped": anyone's attached to it
+      else if (w === 'modified') preds.push(o => (!!o.counters && Object.values(o.counters).some(v => v > 0)) || (o.home || g).bf.some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura)));
+      else if (w === 'enchanted' || w === 'equipped') { const aura = w === 'enchanted'; preds.push(o => (g.table ? g.table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && (aura ? x.def.isAura : x.def.isEquipment)))); }
       // T151: a colour word ("for each blue permanent you control", "the number of red creatures you control"): its colours now
       else if (COLOUR_OF_W[w]) { const c = COLOUR_OF_W[w]; preds.push(o => ((o.home || g).chars(o).colors || o.def.colors || []).includes(c)); }
       else if (w === 'other' || w === 'another') preds.push(o => o !== src);

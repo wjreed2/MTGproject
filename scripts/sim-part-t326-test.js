@@ -7938,5 +7938,19 @@ row("my Hill Giant dies: I pay 3, it returns with a finality counter; op's Gray 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Unforgiving One: "return target creature card with mana value X or less from your graveyard to the battlefield, where X is the number of modified creatures you control"');
+for (const nMod of [3, 2]) row(`${nMod} modified creatures: ${nMod === 3 ? 'Gray Ogre (3) returns, Hill Giant (4) stays' : 'no card with mana value 2 or less: nothing returns'}`, () => {
+  const H = mk({ me: ['Unforgiving One', 'Serra Angel', 'Mesmerizing Benthid', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const u = H.put('me:Unforgiving One', 'battlefield'); u.summoningSick = false; u.counters = { '+1/+1': 1 };
+  const sa = H.put('me:Serra Angel', 'battlefield'); sa.counters = { '+1/+1': 1 };
+  const mb = H.put('me:Mesmerizing Benthid', 'battlefield'); if (nMod === 3) mb.counters = { '+1/+1': 1 };
+  H.put('me:Gray Ogre', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); H.settle();
+  H.turn('me', { attack: [['me:Unforgiving One', 'op']] });
+  const gy = g.you.graveyard.map(o => o.def.name);
+  check(nMod === 3 ? 'Gray Ogre on the battlefield, Hill Giant in the graveyard' : 'both still in the graveyard', nMod === 3 ? g.bf.some(o => o.def.name === 'Gray Ogre') && gy.includes('Hill Giant') && !gy.includes('Gray Ogre') : gy.includes('Gray Ogre') && gy.includes('Hill Giant'), [gy, H.log(/return|target/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -510,8 +510,9 @@ function classify(e, rd, w, at, def, a) {
   if (!why && rd.xWords && (capLost || /\bmana value x\b/.test(lc(tObj && tObj.text || ''))) && !/\{x\}/i.test(String((a && a.cost && a.cost.mana) || ''))) {
     const xm = /\bwhere x is ([a-z0-9 ~'{}-]+?)(?:\.|$)/.exec(w), A = require('./amount'), r = xm && A.read({ kind: 'variable', formula: xm[1] });
     // T59: one more amount the counter counts: "the amount of mana spent to cast this creature" (Game#settleSpent manaSpent,
-    // filter.js quantity). Not "the number of modified creatures you control" (Unforgiving One): F.quantity cannot count it
-    const okAmt = r && !r.unread && r.what !== 'special' && (r.what === 'stat' || /^the amount of life you gained this turn$/.test(xm[1]) ||
+    // filter.js quantity). (T326: and "the number of modified creatures you control", Unforgiving One)
+    // (T326: a count of your own permanents, "the number of modified creatures you control" (Unforgiving One): filter.js phraseObjs)
+    const okAmt = r && !r.unread && r.what !== 'special' && (r.what === 'stat' || (r.what === 'count' && r.count === 'permanents' && r.zone === 'battlefield' && r.whose === 'you') || /^the amount of life you gained this turn$/.test(xm[1]) ||
       /^the amount of mana spent to cast this creature$/.test(xm[1]) || /^the amount of damage this creature dealt to that player$/.test(xm[1]) || /^the amount of \{s\} spent to cast this spell$/.test(xm[1]));   // (T198: Venerable Warsinger, Blood on the Snow)
     if (okAmt) { rd.xAmt = { kind: 'variable', formula: xm[1] }; if (capLost) tObj.text = (tObj.text ? tObj.text + ' ' : '') + 'mana value X or less'; }
   }
