@@ -82,7 +82,7 @@ function exceptOf(x) {
   const out = {};
   const Q = [];
   let t = norm(x).replace(/\s*\([^)]*\)/g, '').replace(/"[^"]*"/g, m => { Q.push(m.slice(1, -1).replace(/[.,]$/, '') + '.'); return '\u0001' + (Q.length - 1) + '\u0001'; }).toLowerCase().replace(/\.$/, '');
-  const parts = t.split(/,? and (?=it |its |the token |their |they |it'?s |this token |has |have |is |are |loses )|, (?=it |its |the token |their |they |it'?s )|,? and it /);
+  const parts = t.split(/,? and (?=it |its |the token |their |they |it'?s |this token |has |have |is |are |loses )|, (?=it |its |the token |their |they |it'?s |is |has |loses )|,? and it /);
   const quoted = s => s.replace(/\u0001(\d+)\u0001/g, (_, i) => '"' + Q[+i] + '"');
   for (let p of parts) {
     p = p.trim().replace(/^(?:the token|this token|they|each of them|those tokens|the tokens) /, 'it ').replace(/^(has|have|is|are|loses) /, 'it $1 ').replace(/^it have /, 'it has ').replace(/^it are /, 'it is ').replace(/^they(?:'re| are) /, "it's ").replace(/^it'?s not /, "it isn't ");
@@ -93,6 +93,8 @@ function exceptOf(x) {
     if (/^it loses all other card types(?: and creature types)?$|^it loses all other card types and creature types$/.test(p)) { out.onlyTypes = true; continue; }
     if ((m = /^its name is ([a-z' ,-]+)$/.exec(p))) { out.name = m[1].replace(/\b\w/g, c => c.toUpperCase()).replace(/'S\b/g, "'s"); continue; }
     if (/^(?:their|its) power is half that creature'?s power$|^(?:their|its) toughness is half that creature'?s toughness$|^round up each time$/.test(p)) { out.half = true; continue; }
+    // (T326: "except it has haste and loses soulbond" (Mirage Phalanx): a keyword the copy does not have, 707.9b)
+    if ((m = /^it loses ([a-z]+)$/.exec(p)) && m[1] !== 'all') { out.loseKw = (out.loseKw || []).concat([m[1]]); continue; }
     if ((m = /^it (?:has|gains) (.+)$/.exec(p))) {
       const q = []; const rest = m[1].replace(/\u0001(\d+)\u0001/g, (_, i) => { q.push(Q[+i]); return ''; }).replace(/,? and\s*$|^\s*and |,\s*$/g, '').trim();
       const kws = rest ? rest.split(/,? and |, /).map(y => y.trim()).filter(Boolean) : [];
@@ -105,6 +107,8 @@ function exceptOf(x) {
       { const lm = / and loses all other card types(?: and creature types)?$/.exec(w); if (lm) { loses = true; w = w.slice(0, lm.index); } }
       let withPart = null; { const wm = / with (.+)$/.exec(w); if (wm) { withPart = wm[1]; w = w.slice(0, wm.index); } }
       const pm = /^(\d+)\/(\d+)\s*/.exec(w); if (pm) { out.pt = [+pm[1], +pm[2]]; w = w.slice(pm[0].length); }
+      // (T326: "a legendary 4/4 Human Villain creature" (Absorbing Man): the size after the supertype)
+      else { const lm = /^legendary (\d+)\/(\d+)\s+/.exec(w); if (lm) { out.pt = [+lm[1], +lm[2]]; w = 'legendary ' + w.slice(lm[0].length); } }
       const ws = w.split(/[\s,]+/).filter(y => y && y !== 'and');
       const cols = [], types = [], subs = [];
       for (const y of ws) { if (COL[y]) cols.push(COL[y]); else if (y === 'colorless') cols.push('C'); else if (CARD_TYPES.has(y.replace(/s$/, ''))) types.push(y.replace(/s$/, '')); else if (/^[a-z][a-z'-]*$/.test(y)) subs.push(y); else { out.unread = 'except: ' + quoted(p).slice(0, 100); return out; } }
@@ -364,6 +368,9 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (!of) { rd.unread = 'copy of: ' + what.slice(0, 80); return rd; }
     rd.copy = { of, except: ex ? exceptOf(ex) : null };
     if (notW) rd.copy.not = notW;
+    // (T326: "Choose target nontoken creature you control that doesn't have the same name as a token you control. Create a token
+    // that's a copy of it" (The Apprentice's Folly): the target's own restriction, which the data's target filter leaves out)
+    if ((of === 'target' || of === 'evt') && /\btarget [a-z ]*creature you control that doesn'?t have the same name as a token you control\b/.test(aw)) rd.copy.notTokenName = true;
     if (sumPT) rd.copy.except = Object.assign(rd.copy.except || {}, { sumPT: true });
     if (rd.copy.except && rd.copy.except.unread) { rd.unread = rd.copy.except.unread; return rd; }
     if (tok && /^half/.test(lc(tok.pt))) rd.copy.except = Object.assign(rd.copy.except || {}, { half: true });

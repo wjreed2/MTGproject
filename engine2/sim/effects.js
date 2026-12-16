@@ -10644,8 +10644,13 @@ function exceptDef(d, ex, orig, g) {
   if (ex.addSubs) { nd.subtypes = [...new Set((nd.subtypes || []).concat(ex.addSubs.map(w => w.charAt(0).toUpperCase() + w.slice(1))))]; nd.subLc = [...new Set((nd.subLc || []).concat(ex.addSubs))]; }
   if (ex.pt) { nd.basePower = ex.pt[0]; nd.baseToughness = ex.pt[1]; nd.hasPT = true; nd.starPT = null; }
   if (ex.half && orig) { const c = (orig.home || g).chars ? (orig.zone === 'battlefield' ? (orig.home || g).chars(orig) : { power: orig.lastPower != null ? orig.lastPower : d.basePower, toughness: orig.lastToughness != null ? orig.lastToughness : d.baseToughness }) : { power: d.basePower, toughness: d.baseToughness }; nd.basePower = Math.ceil((c.power || 0) / 2); nd.baseToughness = Math.ceil((c.toughness || 0) / 2); nd.hasPT = true; }
+  // (T326 ex.loseKw: "… and loses soulbond" (Mirage Phalanx): the keyword, and the trigger cards.js built for it)
+  if (ex.loseKw && ex.loseKw.length) {
+    nd.keywords = new Map(d.keywords); for (const k of ex.loseKw) nd.keywords.delete(k);
+    nd.triggers = (d.triggers || []).filter(r => !(r.keyword && ex.loseKw.includes(String(r.a.text || '').toLowerCase())));
+  }
   if (ex.kw || ex.haste || ex.abilities) {
-    nd.keywords = new Map(d.keywords);
+    nd.keywords = new Map(nd.keywords || d.keywords);
     for (const k of (ex.kw || []).concat(ex.haste ? ['haste'] : [])) { const m = /^(.+?)(?: (\d+))?$/.exec(k); nd.keywords.set(m[1], m[2] || null); }
     if ((ex.kw || []).includes('changeling')) { nd.changeling = true; nd.subLc = require('./cards').everyType(nd.subLc || []); }   // T230: "except it has changeling" (702.73a: every creature type)
     if (ex.abilities && ex.abilities.length) {
@@ -10672,6 +10677,8 @@ function tokenCopies(g, e, rd, ctx) {
       : zone === 'exile' ? g.you.exile.filter(o => !/exiled with/i.test(f.text || '') || o.exiledWith === ctx.src)
       : g.bf.concat(g.table && f.controller !== 'you' ? g.foreignBf() : []);
     const cands = pool.filter(o => F.matches(o.home || g, Object.assign({}, f, { zone: null, controller: f.controller === 'you' && (o.home || g) === g ? null : f.controller === 'you' ? 'you' : null, text: /exiled with/i.test(f.text || '') ? null : f.text }), o, ctx.src) && (zone !== 'battlefield' || (o.zone === 'battlefield' && legalTarget(g, o, ctx))) && !(f.other && o === ctx.src) && !((f.controller === 'opp' || f.controller === 'opponent') && (o.home || g) === g));   // ("target artifact an opponent controls": not your own, Schema Thief)
+    // (T326 c.notTokenName: "that doesn't have the same name as a token you control", The Apprentice's Folly)
+    if (c.notTokenName) { const names = new Set(g.bf.filter(t => t.isToken && !g.isForeign(t)).map(t => t.def.name)); for (let i = cands.length - 1; i >= 0; i--) if (names.has(cands[i].def.name)) cands.splice(i, 1); }
     const picks = chosen(g, e, ctx, () => { if (!cands.length) return []; ctx.copyTarget = true; try { return (g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, 1); } finally { ctx.copyTarget = false; } });   // a target: the person must pick one
     if (ctx.announcing) return false;
     orig = picks[0] || null;
@@ -10850,7 +10857,7 @@ function copyPermanent(g, e, ctx) {
     // T234: rd.ownTarget: the effect's own target (Masterful Replication, Mirrorform: chosen on the stack, rechecked here);
     // rd.choose { types }: a permanent you control chosen as it resolves (Sakashima's Will); rd.ofPrev: what the effect before it
     // chose, wherever it is now (Niko, Light of Hope: exiled first; 608.2h, its copiable values as it last existed)
-    const kindOk = (h, o, types, non) => (types || []).some(t => t === 'permanent' || (t === 'creature' ? h.isCreature(o) : o.def.types.has(t)) || F.hasSub(h, o, t)) && !(non || []).some(t => o.def.types.has(t) || F.hasSub(h, o, t));
+    const kindOk = (h, o, types, non) => (types || []).some(t => t === 'permanent' || (t === 'creature' ? h.isCreature(o) : o.def.types.has(t)) || F.hasSub(h, o, t)) && !(non || []).some(t => o.def.types.has(t) || F.hasSub(h, o, t) || (t === 'legendary' && !!o.def.isLegendary));   // (T326: "nonlegendary", Mirrorweave)
     if (rd.ownTarget) {
       const f = (e.target && e.target.object) || {};
       const picks = chosen(g, e, ctx, () => { const cands = g.bf.concat(g.foreignBf()).filter(o => !o.phasedOut && (f.controller !== 'you' || !g.isForeign(o)) && kindOk(o.home || g, o, rd.ownTarget.types, rd.ownTarget.non) && legalTarget(g, o, ctx)); if (!cands.length) return []; ctx.copyTarget = true; try { return (g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, 1); } finally { ctx.copyTarget = false; } });
@@ -10933,7 +10940,7 @@ function copyPermanent(g, e, ctx) {
     // reveal before it showed, on top of the library (Vesuvan Drifter))
     const own2 = () => { if (ctx.announcing) return []; const c = g.bf.filter(o => o !== self && !o.phasedOut && !g.isForeign(o) && g.isCreature(o)); if (!c.length) return []; return (g.pilot.chooseCreatures(g, c, 1, 'copy', Object.assign({}, ctx, { copyTarget: true })) || []).filter(o => c.includes(o)).slice(0, 1); };
     const revd = () => ctx.announcing ? [] : [].concat(ctx.last || [], ctx.revealed || []).filter(o => o && o.def && o.zone === 'library' && g.you.library[0] === o && (!rd.revType || (rd.revType === 'creature' ? !!o.def.isCreature : o.def.types.has(rd.revType)))).slice(0, 1);
-    const picks = rd.of === 'own_other' ? own2() : rd.of === 'revealed' ? revd() : rd.of === 'evt' ? [ctx.evt && ctx.evt.obj].filter(Boolean) : rd.of === 'moved' ? (ctx.announcing ? [] : [].concat(ctx.last || []).filter(o => o && o.def && o.zone !== 'battlefield' && o.zone !== 'library').slice(-1)) /* T240: the card the effect before it put into a graveyard or exile */ : rd.of === 'prev' ? (ctx.announcing ? [] : [lastPick(ctx)].filter(o => o && o.zone === 'battlefield' && legalTarget(g, o, ctx))) : chosen(g, e, ctx, () => { const cands = rd.gy ? g.you.graveyard.filter(o => gyFits(o)) : g.bf.concat(g.foreignBf()).filter(o => o !== self && !o.phasedOut && (f.controller !== 'you' || !g.isForeign(o)) && (f.controller !== 'opp' || g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { other: false, controller: null }), o, self) && (!rd.mvX || (o.def.mv || 0) === xNow()) && legalTarget(g, o, ctx)); if (!cands.length) return []; ctx.copyTarget = !rd.may; try { return ((rd.gy ? (g.pilot.chooseGraveyardTargets ? g.pilot.chooseGraveyardTargets(g, cands, 1, ctx.src) : g.pilot.chooseCards(g, cands, 1, 'copy', ctx)) : g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx)) || []).filter(o => cands.includes(o)).slice(0, 1); } finally { ctx.copyTarget = false; } });
+    const picks = rd.of === 'sacrificed' ? (ctx.announcing ? [] : [].concat(ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || []).filter(o => o && o.def).slice(0, 1)) : rd.of === 'own_other' ? own2() : rd.of === 'revealed' ? revd() : rd.of === 'evt' ? [ctx.evt && ctx.evt.obj].filter(Boolean) : rd.of === 'moved' ? (ctx.announcing ? [] : [].concat(ctx.last || []).filter(o => o && o.def && o.zone !== 'battlefield' && o.zone !== 'library').slice(-1)) /* T240: the card the effect before it put into a graveyard or exile */ : rd.of === 'prev' ? (ctx.announcing ? [] : [lastPick(ctx)].filter(o => o && o.zone === 'battlefield' && legalTarget(g, o, ctx))) : chosen(g, e, ctx, () => { const cands = rd.gy ? g.you.graveyard.filter(o => gyFits(o)) : g.bf.concat(g.foreignBf()).filter(o => o !== self && !o.phasedOut && (f.controller !== 'you' || !g.isForeign(o)) && (f.controller !== 'opp' || g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { other: false, controller: null }), o, self) && (!rd.mvX || (o.def.mv || 0) === xNow()) && legalTarget(g, o, ctx)); if (!cands.length) return []; ctx.copyTarget = !rd.may; try { return ((rd.gy ? (g.pilot.chooseGraveyardTargets ? g.pilot.chooseGraveyardTargets(g, cands, 1, ctx.src) : g.pilot.chooseCards(g, cands, 1, 'copy', ctx)) : g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx)) || []).filter(o => cands.includes(o)).slice(0, 1); } finally { ctx.copyTarget = false; } });
     if (ctx.announcing) return false;
     const orig = picks[0];
     if (!orig || !self || self.zone !== 'battlefield' || orig === self) return false;
