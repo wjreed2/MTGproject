@@ -7376,7 +7376,9 @@ class Game {
     // cast any with the same name without paying their mana costs, and puts the rest on the bottom (Game#ripple).
     { const rr = !info.copy ? RKW.kw(d, 'ripple') : null; if (rr && rr.param > 0) for (let i = 0; i < (rr.n || 1) && !this.over; i++) this.ripple(obj, rr.param); }
     if (!info.copy) for (const n of this.spellKwParams(obj, 'ripple', castFrom)) if (!this.over) this.ripple(obj, n);   // T67: "Spells you cast have ripple 4" (Thrumming Stone; 702.60b each instance)
-    { const n = cascadeCount(d) + this.spellKwCount(obj, 'cascade', castFrom) + this.spellGrantsNow(obj, 'cascade', castFrom); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
+    // (T326 selfSpell: "This spell has cascade as long as …", Bloodbraid Marauder: read/grant_keyword.js 'self_spell', asked as it is cast)
+    const selfSpell = kw => (d.statics || []).reduce((k, rec) => k + ((rec.a && rec.a.effects) || []).filter(e => { if (!e || e.op !== 'grant_keyword') return false; const r = RD_GK.read(e, rec.a, d); return r.form === 'self_spell' && r.kw === kw && F.condition(this, { text: r.cond }, { src: obj, obj }) === true; }).length, 0);
+    { const n = cascadeCount(d) + this.spellKwCount(obj, 'cascade', castFrom) + this.spellGrantsNow(obj, 'cascade', castFrom) + (info.copy ? 0 : selfSpell('cascade')); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });
     this.casting = null;
     // (prowess: a keyword trigger on the stack, cards.js keywordTriggers, P52)

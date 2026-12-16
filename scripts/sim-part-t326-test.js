@@ -7130,5 +7130,15 @@ row('lives 12, 15 and 9: Scourge is 5/5; my life to 20: 0/0, dies', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 }); }
 
+console.log("Bloodbraid Marauder: delirium — this spell has cascade as long as there are four or more card types among cards in your graveyard");
+for (const deli of [true, false]) row(`graveyard of ${deli ? 'creature, instant, land and artifact: cascade casts Llanowar Elves from the top' : 'creature, instant and land: no cascade'}`, () => {
+  const H = mk({ me: ['Bloodbraid Marauder', 'Llanowar Elves', 'Hill Giant', 'Lightning Bolt', 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (const n of ['Hill Giant', 'Lightning Bolt', 'Forest'].concat(deli ? ['Sol Ring'] : [])) H.put('me:' + n, 'graveyard');
+  const el = H.find('me:Llanowar Elves'); if (el.zone !== 'library') g.move(el, 'library'); g.you.library.splice(g.you.library.indexOf(el), 1); g.you.library.unshift(el); H.settle();
+  H.cast('me:Bloodbraid Marauder', { pool: ['B', 'R', 'C'] }); H.settle();
+  check(deli ? 'Llanowar Elves cast by cascade, on the battlefield' : 'Llanowar Elves still in the library', deli ? el.zone === 'battlefield' : el.zone === 'library', [el.zone, H.log(/cascade|Elves|Marauder/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
