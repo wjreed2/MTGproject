@@ -8076,5 +8076,18 @@ for (const [r, free] of [[0, false], [0.99, true]]) row(`op's Hill Giant (4) exi
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Beluna Grandsquall: "Permanent spells you cast that have an Adventure cost {1} less to cast."');
+row('Bonecrusher Giant {2}{R} for two mana; its Stomp (an instant) and Hill Giant are not cheaper', () => {
+  const H = mk({ me: ['Beluna Grandsquall // Seek Thrills', 'Bonecrusher Giant // Stomp', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Beluna Grandsquall // Seek Thrills'); const bg = H.put('me:Bonecrusher Giant // Stomp', 'hand'), hg = H.put('me:Hill Giant', 'hand'); H.settle(); H.t.active = g;
+  const pay = (o, mode, pool) => { g.you.pool.length = 0; for (const m of pool) g.you.pool.push(m); const ok = !!g.castable(o, mode); g.you.pool.length = 0; return ok; };
+  check('Bonecrusher Giant castable for {R}{C}', pay(bg, 'hand', 'RC'), g.spellCost(bg, 'hand'));
+  check('Stomp not castable for {R} alone', !pay(bg, 'back', 'R') && pay(bg, 'back', 'RC'));
+  check('Hill Giant still needs four', !pay(hg, 'hand', 'RCC') && pay(hg, 'hand', 'RCCC'));
+  H.cast('me:Bonecrusher Giant // Stomp', { pool: 'RC' }); H.settle();
+  check('Bonecrusher Giant cast for two', H.bf('me').some(n => /^Bonecrusher Giant/.test(n)), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -315,7 +315,7 @@ function interpretText(text) {
   eat(/\bthat entered (the battlefield )?this turn\b/g, (g, o) => o.enteredTurn === g.turn);
   eat(/\b(a card )?played from exile\b/g, (g, o) => o.castFrom === 'exile' || o.zone === 'exile');           // Prosper (lands: the play_from_exile event)
   eat(/\bfrom anywhere other than (their|your) hand\b/g, (g, o) => !!castZone(o) && castZone(o) !== 'hand');   // Ghostly Pilferer
-  eat(/\b(has|with) an adventure\b/g, (g, o) => o.def.layout === 'adventure');
+  eat(/\b(?:that )?(has|have|with) an adventure\b/g, (g, o) => o.def.layout === 'adventure');   // (T326: "Permanent spells you cast that have an Adventure", Beluna Grandsquall)
   eat(/\bthat share a land type\b/g, null);
   // "creatures attacking your opponents and/or planeswalkers they control" (Roar of Resistance): any player's attacker whose
   // defending player (or the controller of the planeswalker it attacks) is an opponent of this player, this turn — not one
