@@ -6668,5 +6668,19 @@ row("AI flashes it in answer to op's Hill Giant: connives (draw, discard), then 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Invasion of the Giants III: the next Giant spell you cast this turn costs {2} less');
+row('after chapter III: Gray Ogre (an Ogre) not castable for {1}{R}; Hill Giant (a Giant) castable and cast for {1}{R}', () => {
+  const H = mk({ me: ['Invasion of the Giants', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const hg = H.put('me:Hill Giant', 'hand'), go = H.put('me:Gray Ogre', 'hand');
+  let ogre = null, giant = null;
+  H.turn('me', { main1: () => {
+    const s = H.put('me:Invasion of the Giants'); H.settle(); g.addCounter(s, 'lore', 2); H.settle();
+    g.you.pool.push('R', 'C'); ogre = !!g.castable(go, 'hand'); giant = !!g.castable(hg, 'hand'); g.you.pool.length = 0;
+  } });
+  check('Gray Ogre no, Hill Giant yes', ogre === false && giant === true, [ogre, giant, H.log(/Invasion|less/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
