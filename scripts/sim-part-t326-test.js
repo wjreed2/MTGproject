@@ -8230,5 +8230,17 @@ for (const [sp, pool] of [['Hill Giant', ['R', 'R', 'R', 'R']], ['Shock', ['R']]
   });
 }
 
+console.log("Search Warrant: target player reveals their hand. You gain life equal to the number of cards in that player's hand");
+row("aimed at op (3 cards in hand) while I hold 1 other card: I gain 3", () => {
+  const H = mk({ me: ['Search Warrant', 'Hill Giant'], op: ['Shock', 'Gray Ogre', 'Opt'], op2: ['Forest'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  for (const n of ['Shock', 'Gray Ogre', 'Opt']) H.put('op:' + n, 'hand');
+  H.put('me:Hill Giant', 'hand'); H.settle();
+  const hn = op.you.hand.length, l0 = g.you.life;
+  H.cast('me:Search Warrant', { pool: ['W', 'U'], aim: 'player:op' }); H.settle();
+  check(`I gain ${hn} (op's hand), not my own hand's count`, g.you.life - l0 === hn && hn >= 3, [l0, g.you.life, hn, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
