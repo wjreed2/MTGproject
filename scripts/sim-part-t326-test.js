@@ -6138,5 +6138,18 @@ row('a second Cid card in the graveyard (an Artificer card): +2/+2', () => {
   check('Ornithopter 2/4', g.chars(orn).power === 2 && g.chars(orn).toughness === 4, [g.chars(orn).power, g.chars(orn).toughness]);
 });
 
+console.log('Glacial Revelation: reveal the top six; you may put any number of snow permanent cards from among them into your hand; the rest into your graveyard');
+row('top six: Snow-Covered Forest, Icehide Troll, Hill Giant, Forest, Gray Ogre, Craw Wurm: the two snow cards to hand, four to the graveyard', () => {
+  const names = ['Snow-Covered Forest', 'Icehide Troll', 'Hill Giant', 'Forest', 'Gray Ogre', 'Craw Wurm'];
+  const H = mk({ me: ['Glacial Revelation'].concat(names), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), L = g.you.library;
+  const top = names.map(n => g.you.library.concat(g.you.hand).find(o => o.def.name === n));
+  for (const o of top) { const z = g.you[o.zone]; z.splice(z.indexOf(o), 1); o.zone = 'library'; } L.unshift(...top);
+  H.cast('me:Glacial Revelation', { pool: ['G', 'C', 'C'] });
+  check('snow cards in hand', ['Snow-Covered Forest', 'Icehide Troll'].every(n => H.z('me', 'hand').includes(n)), H.z('me', 'hand'));
+  check('the other four in the graveyard', ['Hill Giant', 'Forest', 'Gray Ogre', 'Craw Wurm'].every(n => H.z('me', 'graveyard').includes(n)), H.z('me', 'graveyard'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
