@@ -598,7 +598,8 @@ class Game {
     LAY.fresh(this);
     if (obj.home && obj.home !== this) return obj.home.isCreature(obj);
     const d = obj.def;
-    if (d.isVehicle) return obj.zone === 'battlefield' && obj.crewedKey === this.turnKey;
+    if (d.isVehicle) return obj.zone === 'battlefield' && (obj.crewedKey === this.turnKey || !!obj.vehCreature || (vehOffTurn(d) && !!this.table && this.table.active !== this && !obj.neutered && !obj.blank));   // (T326 vehCreature / veh_off_turn: read/change_type.js)
+    if (!d.isCreature && obj.zone === 'battlefield' && (obj.vehCreature || (obj.crewedKey != null && obj.crewedKey === this.turnKey))) return true;   // T326: a crewless Vehicle animated by its own ability (Tangle Tumbler)
     if (d.stationCreatureAt != null) return K7D.stationCreature(obj);                    // station: an artifact creature at N+ (721.2b)
     if (obj.earthbent && obj.zone === 'battlefield') return true;
     if (obj.animated && obj.zone === 'battlefield' && this.landAnimated(obj)) return true;
@@ -1382,7 +1383,7 @@ class Game {
       if (obj.frontDef) { backLeft = obj.def; obj.def = obj.frontDef; obj.frontDef = null; } obj.cloneUntil = null; obj.copyFx = null; obj.copyUnder = null; obj.flipped = false;       // a double-faced card is its front face everywhere else
       if (obj.def.formBase) obj.def = obj.def.formBase;                                               // bestowed / prototyped: the card's own characteristics elsewhere (718.4)
       obj.cloneOf = null;
-      obj.level = 0; obj.wasCast = false; obj.sneakPaid = false; obj.castFromHand = false; obj.crewedKey = null; obj.unlocked = false;
+      obj.level = 0; obj.wasCast = false; obj.sneakPaid = false; obj.castFromHand = false; obj.crewedKey = null; obj.vehCreature = false; obj.unlocked = false;
       if (wasCreature && to === 'graveyard') { this.diedThisTurn++; this.turnLog('died').push({ def: obj.def, obj, token: !!obj.isToken, sub: obj.lastAnimSub0 || null, mod: (!!obj.counters && Object.values(obj.counters).some(v => v > 0)) || this.bf.some(x => x.attachedTo === obj && (x.def.isEquipment || x.def.isAura)) }); }   // (T300 mod: modified as it died, 700.9)
       if (to === 'hand') this.toHandKey = this.turnKey;
       this.turnLog('left').push({ def: backLeft || obj.def, creature: !!wasCreature, land: !!((backLeft || obj.def).types && (backLeft || obj.def).types.has('land')) });   // T110: 'creatures that left the battlefield under your control this turn'
@@ -10596,6 +10597,14 @@ function targetCostRecs(d) {
   }
   Object.defineProperty(d, '_tgtCostRecs', { value: out, enumerable: false, configurable: true });
   return out;
+}
+/** T326: "During turns other than yours, this Vehicle is an artifact creature." (Midnight Mangler; read/change_type.js veh_off_turn), cached on the def. */
+function vehOffTurn(d) {
+  if (Object.prototype.hasOwnProperty.call(d, '_vehOff')) return d._vehOff;
+  let v = false;
+  for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e && e.op === 'change_type') { const r = require('./read/change_type').read(e, rec.a, d); if (r && r.by === 'veh_off_turn') v = true; }
+  Object.defineProperty(d, '_vehOff', { value: v, enumerable: false, configurable: true });
+  return v;
 }
 function spendAnyRecs(d) {
   const out = [];

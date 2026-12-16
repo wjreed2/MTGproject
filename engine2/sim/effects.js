@@ -9006,6 +9006,10 @@ function shapeBy(g, e, ctx, rd) {
   if (rd.by === 'daynight' && g.table && rd.day != null) { g.table.setDayNight(rd.day ? 'day' : 'night'); return true; }
   if (rd.by === 'aura_swap') return true;                                   // Animate Dead: the return and the attach beside it are that change
   if (rd.by === 'crew' || rd.by === 'station') return true;                  // P23b: Game#crew; k7d.js (Game#isCreature at N+)
+  // T326 (read/change_type.js veh_creature: Tangle Tumbler, Spire Mechcycle): this Vehicle is an artifact creature this turn, as
+  // crewed (crewedKey), or for good (vehCreature, gone when it leaves the battlefield); 'veh_off_turn' is Game#isCreature's own
+  if (rd.by === 'veh_creature') { const v = ctx.src; if (!v || v.zone !== 'battlefield' || !(v.def.isVehicle || (v.def.subtypes || []).includes('Vehicle'))) return false; const h = v.home || g; if (rd.eot) v.crewedKey = h.turnKey; else v.vehCreature = true; h.dirty(); g.note(`    ${v.def.name} becomes an artifact creature${rd.eot ? ' until end of turn' : ''}`); return true; }
+  if (rd.by === 'veh_off_turn') return true;
   // T234: "becomes a copy of …, except it's 1/4" (Cephalid Facetaker): the size is the copy's exception (707.9b), applied by the
   // copy effect beside it when its reading holds it (exceptDef); a copy that left it unread still records its own gap
   if (rd.by === 'copy') { const a = (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a), cl = a && (a.effects || []).find(x => x && (x.op === 'clone' || x.op === 'copy_permanent')); const r = cl && require('./read/copy_permanent').of(cl, a, ctx.src && ctx.src.def); if (r && !r.unread && r.except && r.except.pt) return false; }

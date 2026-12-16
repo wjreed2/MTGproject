@@ -7007,5 +7007,36 @@ row("op's library holds Serra Angel: one card found, under my control (not op's)
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Vehicles that become creatures without crew: Tangle Tumbler (tap two untapped tokens: until end of turn), Spire Mechcycle (exhaust: for good, +1/+1 counter per other Mount/Vehicle), Midnight Mangler (during turns other than yours)");
+row('Tangle Tumbler: not a creature; tap two tokens: a creature this turn, two tokens tapped; next turn not a creature', () => {
+  const H = mk({ me: ['Tangle Tumbler', 'Llanowar Elves', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const tt = H.put('me:Tangle Tumbler'), a = H.put('me:Llanowar Elves'), b = H.put('me:Gray Ogre'); a.isToken = true; b.isToken = true; H.settle();
+  check('not a creature at first', !g.isCreature(tt), g.isCreature(tt));
+  const k = tt.def.activated.findIndex(r => /becomes an artifact creature/i.test(r.a.text || ''));
+  H.activate('me:Tangle Tumbler', k, { keepTurn: true });
+  check('a creature now, both tokens tapped', g.isCreature(tt) && a.tapped && b.tapped, [g.isCreature(tt), a.tapped, b.tapped, H.log(/Tumbler/i, 4)]);
+  H.turn('op', { main1: () => {} }); H.turn('me', { main1: () => check('next turn: not a creature', !g.isCreature(tt), g.isCreature(tt)) });
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Spire Mechcycle: exhaust tapping Tangle Tumbler: an artifact creature for good with one +1/+1 counter', () => {
+  const H = mk({ me: ['Spire Mechcycle', 'Tangle Tumbler'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sm = H.put('me:Spire Mechcycle'), tt = H.put('me:Tangle Tumbler'); H.settle();
+  check('not a creature at first', !g.isCreature(sm), g.isCreature(sm));
+  const k = sm.def.activated.findIndex(r => /becomes an artifact creature/i.test(r.a.text || ''));
+  H.activate('me:Spire Mechcycle', k, { keepTurn: true });
+  check('a creature, one +1/+1 counter, Tumbler tapped', g.isCreature(sm) && (sm.counters['+1/+1'] || 0) === 1 && tt.tapped, [g.isCreature(sm), sm.counters, tt.tapped, H.log(/Mechcycle/i, 4)]);
+  H.turn('op', { main1: () => {} }); H.turn('me', { main1: () => check('still a creature next turn', g.isCreature(sm), g.isCreature(sm)) });
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Midnight Mangler: not a creature on my turn, a creature on op's turn", () => {
+  const H = mk({ me: ['Midnight Mangler'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mm = H.put('me:Midnight Mangler'); H.settle();
+  const T = g.table, a0 = T.active;
+  T.active = g; check('my turn: not a creature', !g.isCreature(mm), g.isCreature(mm));
+  T.active = H.G('op'); check("op's turn: a creature", g.isCreature(mm), g.isCreature(mm));
+  T.active = a0;
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
