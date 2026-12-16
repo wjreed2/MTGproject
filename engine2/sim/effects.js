@@ -12187,6 +12187,15 @@ function putOf(g, e, ctx, rd, f) {
     ctx.last = picks.filter(o => o.zone === 'battlefield');
     return picks.length > 0;
   }
+  if (rd.pool === 'revealed_it_hand') {
+    // T326 (read/play_from_zone.js: Urza Assembles the Titans, Part in Friendship): the card a reveal-until found (ctx.revealHit),
+    // else the one card the reveal showed, if it is still in the library
+    const rv = ctx.revealed || ctx.last || [];
+    const o = ctx.revealHit !== undefined && ctx.revealHits ? ctx.revealHit : rv.length === 1 ? rv[0] : null;
+    if (!o || o.zone !== 'library' || !g.you.library.includes(o)) return false;
+    g.move(o, 'hand'); g.note(`    put into hand: ${o.def.name}`);
+    return true;
+  }
   if (rd.pool === 'revealed_hand') {
     // T20 (Scholar of New Horizons): the card just searched for / revealed, still in this player's library, into the hand
     const src = ctx.revealed || ctx.last || [], picks = src.filter(o => o.zone === 'library' && g.you.library.includes(o));

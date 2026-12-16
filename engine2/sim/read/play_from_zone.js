@@ -368,6 +368,11 @@ function classify(e, rd, w, at, def, a) {
   // revealed card still in the library goes to its owner's hand (the branch's "if you don't" is the step before's: ctx.prevDid)
   // (T225: the data may keep the words "put it into your hand" on it: Parcelbeast)
   if (from === 'library' && to === 'hand' && (!w || /^put (?:it|that card) into your hand$/.test(w)) && /\bif you don'?t put (?:the|that) card onto the battlefield, put it into your hand\b/.test(at)) { rd.form = 'put'; rd.pool = 'revealed_hand'; return; }
+  // T326: "If a planeswalker card is revealed this way, put it into your hand" (Urza Assembles the Titans), "… If its mana value is
+  // …, put it onto the battlefield. Otherwise, put it into your hand." after a reveal-until (Part in Friendship): the one card the
+  // reveal showed / found, still in the library (the branch's condition is its own)
+  if (from === 'library' && to === 'hand' && /^put it into your hand$/.test(w) && a && (a.effects || []).some(x => x && x.op === 'reveal')
+    && /\b(?:if an? [a-z ]+ card is revealed this way|otherwise), put it into your hand\b/.test(at)) { rd.form = 'put'; rd.pool = 'revealed_it_hand'; return; }
   if (from === 'library' && to === 'battlefield') {
     rd.form = 'put'; rd.pool = 'revealed'; rd.tapped = /\bonto the battlefield tapped\b/.test(w);
     // T326 (Isolated Watchtower: "If a basic land card is revealed this way, put it onto the battlefield tapped", the data's words
@@ -383,6 +388,9 @@ function classify(e, rd, w, at, def, a) {
     if (/^(?:then )?put any number of (?:those|them|the revealed)\b/.test(w)) rd.anyNum = true;   // T217: "Put any number of those permanent cards onto the battlefield" (Aurora Awakener): chosen, not all
     rd.shuffleRest = rd.hits && /, then shuffle the rest of the revealed cards into your library$/.test(w) || undefined;   // T97 (Kindred Summons)
     rd.that = /^(?:you may )?put that card onto the battlefield\b/.test(w);   // T20: the one card a reveal-until found (Songbirds' Blessing)
+    // T326 (lock hole, Part in Friendship: "reveal cards … until you reveal a creature card. If its mana value is …, put it onto the
+    // battlefield"): "put it" after a reveal-until is that one card too (before: every revealed permanent, lands and all)
+    if (!rd.that && /^(?:you may )?put it onto the battlefield\b/.test(w) && /\buntil you reveal an? [a-z ,-]+ card\b/.test(at)) rd.that = true;
     rd.oneAmong = /\b(?:you may (?:reveal|put) )?(?:a|an|one|up to one) [a-z\-, ]*?card\b[^.]*\bfrom among them\b/.test(w);
     return;
   }

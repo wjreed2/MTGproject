@@ -6898,5 +6898,30 @@ for (const paid of [true, false]) row(`Bolt at the opponent, Night's Whisper in 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Part in Friendship: reveal until a creature card; if its mana value is at most your lands, onto the battlefield; otherwise into your hand; the rest on the bottom");
+for (const lands of [4, 3]) row(`Elves die, Island then Hill Giant on top, ${lands} land(s): Giant ${lands >= 4 ? 'onto the battlefield' : 'into hand'}, the Island not put anywhere but the bottom`, () => {
+  const H = mk({ me: ['Part in Friendship', 'Llanowar Elves', 'Hill Giant', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Part in Friendship'); const el = H.put('me:Llanowar Elves'); for (const l of ['Forest', 'Mountain', 'Plains']) H.put('me:' + l); if (lands >= 4) H.put('me:Swamp');
+  const gb = H.find('me:Hill Giant'), is = H.find('me:Island');
+  for (const o of [gb, is]) { if (o.zone !== 'library') g.move(o, 'library'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); }
+  H.settle();
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'me:Llanowar Elves' }); H.settle();
+  check('Elves died', el.zone === 'graveyard', el.zone);
+  check(lands >= 4 ? 'Giant on the battlefield' : 'Giant in hand', gb.zone === (lands >= 4 ? 'battlefield' : 'hand'), [gb.zone, H.log(/Friendship|reveal|put/i, 8)]);
+  check('Island at the bottom of the library', is.zone === 'library' && g.you.library[g.you.library.length - 1] === is, [is.zone, g.you.library.indexOf(is), g.you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Urza Assembles the Titans I: scry 4, then you may reveal the top card; if a planeswalker card is revealed this way, put it into your hand");
+for (const pw of [true, false]) row(`read ahead chapter I, ${pw ? 'Ajani Goldmane' : 'Island'} on top after the scry: ${pw ? 'into hand' : 'stays'}`, () => {
+  const H = mk({ me: ['Urza Assembles the Titans', 'Ajani Goldmane', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.chooseReadAhead = () => 1;
+  const top = H.find(pw ? 'me:Ajani Goldmane' : 'me:Island');
+  g.pilot.scryKeep = undefined; const sc0 = g.pilot.chooseScry; g.pilot.chooseScry = (gg, cs) => ({ top: cs.slice(), bottom: [] });
+  if (top.zone !== 'library') g.move(top, 'library'); g.you.library.splice(g.you.library.indexOf(top), 1); g.you.library.unshift(top); H.settle();
+  H.cast('me:Urza Assembles the Titans', { pool: ['W', 'W', 'C', 'C', 'C'] }); H.settle();
+  check(pw ? 'Ajani in hand' : 'Island still in the library', top.zone === (pw ? 'hand' : 'library'), [top.zone, H.log(/Urza|scry|reveal|hand/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

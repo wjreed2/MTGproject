@@ -2120,7 +2120,10 @@ function evalRd(g, rd, ctx, src) {
     case 'inner': { if (!rd.cond) Object.defineProperty(rd, 'cond', { value: { text: rd.text }, enumerable: false }); return condition(g, rd.cond, ctx); }   // P33b: "Activate only if …"
     case 'sac_stat_q':
     case 'stat_q': {   // T140 (read/branch.js): the object's stat against a count read by quantity, or the sacrificed creature's stat
-      const o = rd.who === 'that' ? ((ctx && ctx.picked && itOf(g, ctx, null)) || (ctx && ctx.evt && ctx.evt.obj) || itOf(g, ctx, src)) : itOf(g, ctx, src); if (!o || !o.def) return undefined;
+      // T326 (lock hole, Part in Friendship: "reveal cards … until you reveal a creature card. If its mana value is less than or equal
+      // to …"): after a reveal-until, "it" is the card it found (ctx.revealHit), not the trigger's object (before: the creature that died)
+      const hit = rd.who === 'it' && ctx && ctx.revealHits && ctx.revealHit && ctx.revealHit.def ? ctx.revealHit : null;
+      const o = hit || (rd.who === 'that' ? ((ctx && ctx.picked && itOf(g, ctx, null)) || (ctx && ctx.evt && ctx.evt.obj) || itOf(g, ctx, src)) : itOf(g, ctx, src)); if (!o || !o.def) return undefined;
       const statOf = (x, live) => rd.stat === 'mv' ? (x.def.mv || 0) : live ? (x.home || g).chars(x)[rd.stat] : rd.stat === 'power' ? x.lastPower : x.lastToughness;
       const v = statOf(o, o.zone === 'battlefield' || !o.def.isCreature || o.lastPower == null || rd.stat === 'mv');
       let q;
