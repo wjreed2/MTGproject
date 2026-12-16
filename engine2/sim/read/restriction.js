@@ -395,7 +395,8 @@ const KW_RE = {
 };
 function kwsFor(e, a) {
   if (e && e.op === 'restriction' && !e.restriction_kind && AS_UNB.test(asUnbWords(a && a.text))) return ['as_unblocked'];   // P54j (no kind in the data)
-  const k = e && e.op === 'restriction' && e.restriction_kind;
+  // (T326: a blocker filter with no kind in the data, "It can't be blocked this turn except by …" (Fast // Furious): other)
+  const k = e && e.op === 'restriction' && (e.restriction_kind || (/^(?:this creature|it|~) can'?t be blocked (?:this turn )?except by /i.test(String(e.text || '').trim()) ? 'other' : null));
   if (!k) return null;
   const t = lc(e.text || (a && a.text));
   // "can block an additional creature each combat" / "… N additional creatures" / "can block any number of creatures" (509.1a):
@@ -418,6 +419,9 @@ function kwsFor(e, a) {
     && e.condition && e.condition.rd && e.condition.rd.k === 'state') return ['as_unblocked'];
   // P54f: "can't be blocked by more than one creature" (Alpha Authority, Familiar Ground) filed as other: the blim: rule
   if (k === 'other' && /^(?:(?:this creature|it|they|~|each creature you control|creatures you control) )?can'?t be blocked (?:this turn )?by more than (?:one|two|three|\d+) creatures?(?: each combat)?\.?$/.test(t.trim())) return [blockLimit(t)];
+  // T326: "It can't be blocked this turn except by Vehicles or by creatures with haste" (Fast // Furious) filed as other: the
+  // blim:only rule, as the same words filed blocked_only_by
+  if (k === 'other' && /^(?:this creature|it|~) can'?t be blocked (?:this turn )?except by [a-z ,/'-]+\.?$/.test(t.trim()) && blockLimit(t)) return [blockLimit(t)];
   // P54g: the data files the last verb of "can't attack, block, or crew Vehicles / or transform" as its own 'other' effect
   if (k === 'other' && /^(?:it |enchanted (?:creature|permanent) )?can'?t (crew vehicles|transform)\.?$/.test(t.trim()) && /can'?t attack, block, or (?:crew vehicles|transform)\b/.test(lc(a && a.text))) return [/transform/.test(t) ? 'cant_transform' : 'cant_crew'];
   switch (k) {
@@ -465,8 +469,10 @@ function permitKw(t) { t = lc(t).trim(); return PERMIT_DEF.test(t) ? 'defender_o
 // P54c: a lure's words (one sentence of them), or null. "All creatures able to block <it> [this turn] do so" -> lure_all; "<it>
 // must be blocked [each combat] [this turn] if able" -> lure_one. "... by a Dalek", "this creature or enchanted creature", "all
 // Walls able to block" are other wordings (unread).
-const LURE_SUBJ = '(?:target creature|enchanted creature|equipped creature|this creature|it|~)';
-const LURE_ALL = new RegExp('(?:^|[.\\n]\\s*|: |— |, and |\\band )all creatures able to block ' + LURE_SUBJ + '(?: this turn)? do so(?:[.,;"]|$)');
+const LURE_SUBJ = '(?:target creature|enchanted creature|equipped creature|this creature|that creature|it|~)';
+// (T326: "All creatures your opponents control able to block that creature this turn do so" (You Look Upon the Tarrasque): only
+// opponents' creatures block it anyway)
+const LURE_ALL = new RegExp('(?:^|[.\\n]\\s*|: |— |, and |\\band )all creatures (?:your opponents control )?able to block ' + LURE_SUBJ + '(?: this turn)? do so(?:[.,;"]|$)');
 const LURE_ONE = new RegExp('(?:^|[.\\n]\\s*|: |— |, and |\\band |, )(?:' + LURE_SUBJ + ' )?must be blocked(?: each combat)?(?: this turn)? if able(?:[.,;"]|$)');
 // T326: "<it> must be blocked by a <Subtype> if able" (Ace's Baseball Bat): lure_one_by:<subtype>, one blocker of that subtype
 const LURE_BY = new RegExp('(?:^|[.\\n]\\s*|: |— |, and |\\band |, )(?:' + LURE_SUBJ + ' )?must be blocked by an? ([a-z]+)(?: this turn)? if able(?:[.,;"]|$)');
@@ -533,8 +539,9 @@ function subOf(w) { for (const c of [w, w.replace(/s$/, ''), w.replace(/es$/, ''
 /** "Slivers", "black creatures", "artifact creatures and/or red creatures", "Krakens, Leviathans, Octopuses, and Serpents": the spec, or null. */
 function blockerSpec(w) {
   const items = lc(w).trim().split(/\s*,\s*(?:and\/or |and |or )?|\s+and\/or\s+|\s+or\s+|\s+and\s+/).filter(Boolean), out = [];
-  for (const x of items) {
+  for (let x of items) {
     let m;
+    x = x.replace(/^by /, '');   // T326: "except by Vehicles or by creatures with haste" (Fast // Furious)
     if ((m = /^creatures with (flying|defender|haste|reach|horsemanship|shadow)$/.exec(x))) out.push('kw=' + m[1]);
     else if (x === 'creature tokens') out.push('token');
     else if (x === 'creatures with abilities') out.push('abil');   // T326 (Jasmine Boreal of the Seven): Table#canBlock F.hasAbilities
@@ -789,7 +796,8 @@ function onceOf(e, a, at, t, def) {
     && (e.duration === 'eot' || /\buntil end of turn\b|\bthis turn\b/.test(lc(at))) && !/\buntil (?:your|their) next turn\b/.test(lc(at))) return { form: 'act_ban', nonmana: true };
   // P54f: a combat permission until end of turn (or for as long as the effect says): defender_ok / by_toughness on what it names.
   // Backup's own line is the backup keyword's (read/keyword.js grants it), not a second grant.
-  if (k === 'other' && kwsFor(e, { text: at }) && kwsFor(e, { text: at }).every(x => /^blim:max_n:/.test(x))) return { form: 'kw', harm: false };
+  // (T326: "… can't be blocked this turn except by Vehicles or by creatures with haste" (Fast // Furious): blim:only, the same help)
+  if ((k === 'other' || !k) && kwsFor(e, { text: at }) && kwsFor(e, { text: at }).every(x => /^blim:(?:max_n|only):/.test(x))) return { form: 'kw', harm: false };
   // P54j: "<target creature / this creature> can block an additional creature / any number of creatures this turn" (Act of
   // Heroism, Valor Made Real, Mounted Archers) and "assign its combat damage this turn as though it weren't blocked" (Gurzigost,
   // Predatory Focus) filed as other: the flag on what it names until the turn ends (Table#blockCap, Table#duel).
@@ -917,7 +925,8 @@ function read(e, a, def, where) {
   rd.st = staticOf(e, a);
   // P54b: "Tap target permanent. Its activated abilities can't be activated" / "detain target creature" (two effects, one
   // target): the ban falls on what the earlier effect targeted, not a second choice (rd.pickOf: that effect).
-  if (rd.kws && rd.kws.some(k => /^no_activate/.test(k)) && a && Array.isArray(a.effects)) {
+  // (T326: "It can't be blocked this turn except by …" after "Target creature gains haste" (Fast // Furious): the same, a blocker filter)
+  if (rd.kws && (rd.kws.some(k => /^no_activate/.test(k)) || (rd.kws.length && rd.kws.every(k => /^blim:only:/.test(k)) && rd.subject && rd.subject.anaphor && !(e.target && e.target.n_targets))) && a && Array.isArray(a.effects)) {
     const i = a.effects.indexOf(e), one = (lc(at).match(/\btargets?\b/g) || []).length === 1;
     for (let j = i - 1; j >= 0 && i > 0; j--) { const p = a.effects[j]; if (p && p.target && p.target.n_targets && (one || !e.target.n_targets)) { Object.defineProperty(rd, 'pickOf', { value: p, enumerable: false }); if (!e._pickOf) Object.defineProperty(e, '_pickOf', { value: p, enumerable: false }); break; } }
   }

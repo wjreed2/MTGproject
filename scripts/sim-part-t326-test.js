@@ -6697,5 +6697,31 @@ for (const [card, dfc] of [['Neglected Heirloom // Ashmouth Blade', true], ['Bon
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Fast // Furious (Fast): target creature gains haste until end of turn; it can't be blocked this turn except by Vehicles or by creatures with haste");
+row("person casts Fast on my Gray Ogre: haste; op's Hill Giant can't block it, op's Raging Goblin (haste) can; op's other creatures still block my Memnite", () => {
+  const H = mk({ me: ['Fast // Furious', 'Gray Ogre', 'Memnite'], op: ['Hill Giant', 'Raging Goblin'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), op = H.G('op');
+  const go = H.put('me:Gray Ogre'), mm = H.put('me:Memnite'), hg = H.put('op:Hill Giant'), rg = H.put('op:Raging Goblin'); go.sick = true; H.settle();
+  H.ans.targets = ['me:Gray Ogre'];
+  H.cast('me:Fast // Furious', { pool: ['R', 'C', 'C'], aim: go }); H.settle();
+  check('Gray Ogre has haste', g.hasKw(go, 'haste'), H.log(/Fast|haste/i, 4));
+  check("Hill Giant can't block Gray Ogre; Raging Goblin can", !H.t.canBlock(op, hg, g, go) && !!H.t.canBlock(op, rg, g, go), [H.t.canBlock(op, hg, g, go), H.t.canBlock(op, rg, g, go)]);
+  check('Hill Giant can still block Memnite', !!H.t.canBlock(op, hg, g, mm));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('You Look Upon the Tarrasque (Gather Your Courage): target creature gets +5/+5 and indestructible until end of turn; all creatures your opponents control able to block that creature this turn do so');
+row("AI casts it on my attacking Gray Ogre before blocks: op's Hill Giant and Memnite both block it; Gray Ogre survives", () => {
+  const H = mk({ me: ['You Look Upon the Tarrasque', 'Gray Ogre', 'Raging Goblin'], op: ['Hill Giant', 'Memnite'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const go = H.put('me:Gray Ogre'), rg = H.put('me:Raging Goblin'), hg = H.put('op:Hill Giant'), mm = H.put('op:Memnite'); H.settle();
+  let blockers = null;
+  H.turn('me', { main1: () => { H.cast('me:You Look Upon the Tarrasque', { pool: ['G', 'C', 'C', 'C', 'C'], modes: [1], aim: go }); H.settle(); }, attack: [['me:Gray Ogre', 'op'], ['me:Raging Goblin', 'op']] });
+  const lines = H.log(/blocks|block/i, 10);
+  check('both of op\'s creatures blocked Gray Ogre (none blocked Raging Goblin)', lines.some(x => /block Gray Ogre with (?:Hill Giant, Memnite|Memnite, Hill Giant)$/.test(x)) && !lines.some(x => /block Raging Goblin/.test(x)), lines);
+  check('Gray Ogre survives', go.zone === 'battlefield', go.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
