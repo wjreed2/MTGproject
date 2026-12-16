@@ -327,6 +327,7 @@ function grammar(rd, w) {
     if (r) { rd.oppChoose = 'defending'; rd.nonLegendary = !!r[1]; s = 'return each creature card from your graveyard to the battlefield' + r[2]; } }
   s = s.replace(/^each player chooses a creature type\. (?=each player returns\b)/, '');   // T20 (Patriarch's Bidding): the spell's choice (read/choose.js spellChoice each)
   s = s.replace(/^then (?=you |each |that )/, '');
+  s = s.replace(/^[a-z][a-z' -]{1,30} — (?=(?:you may )?return\b)/, '');   // T326: an ability word or mode label ("Repair — Return …", Damage Control Crew; "Converge — …", Uncle's Musings)
   // T326: "you may return to your hand all creature cards that were put into your graveyard from the battlefield this turn" (Fell
   // Shepherd): the object after the destination; which cards is the data's qualifier (filter.js gyFromBf)
   s = s.replace(/^(you may )?return to your hand (all [a-z ]+? cards) that were put into your graveyard from the battlefield this turn$/, (_, may, o) => (may || '') + 'return ' + o + ' from your graveyard to your hand');

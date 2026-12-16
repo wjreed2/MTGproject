@@ -8445,5 +8445,28 @@ for (const blood of [true, false]) row(`attacks ${blood ? 'with a Blood token: s
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Damage Control Crew: enters, choose one — • Repair — Return target card with mana value 4 or greater from your graveyard to your hand. • Impound — …");
+row("Repair: graveyard Hill Giant (4) and Grizzly Bears (2): Hill Giant to hand, Bears stays", () => {
+  const H = mk({ me: ['Damage Control Crew', 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), hg = H.find('me:Hill Giant'), gb = H.find('me:Grizzly Bears');
+  g.move(hg, 'graveyard'); g.move(gb, 'graveyard'); H.settle();
+  H.ans.mode = 0; H.ans.modes = [0];
+  H.cast('me:Damage Control Crew', { pool: ['G', 'C', 'C', 'C', 'C'], modes: [0], aim: hg }); H.settle();
+  check('Hill Giant in hand, Grizzly Bears in the graveyard', hg.zone === 'hand' && gb.zone === 'graveyard', [hg.zone, gb.zone, H.log(/Crew|return|Repair/i, 6), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Uncle's Musings: converge — return up to X permanent cards from your graveyard to your hand, where X is the number of colors of mana spent to cast this spell. Exile Uncle's Musings");
+for (const [pool, want] of [[['G', 'G', 'C', 'C'], 1], [['G', 'G', 'U', 'B'], 3]]) row(`paid {${pool.join('}{')}}: ${want} of Hill Giant, Craw Wurm, Gray Ogre, Sol Ring back; Shock (an instant) stays; the Musings exiled`, () => {
+  const H = mk({ me: ["Uncle's Musings", 'Hill Giant', 'Craw Wurm', 'Gray Ogre', 'Sol Ring', 'Shock'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ns = ['Hill Giant', 'Craw Wurm', 'Gray Ogre', 'Sol Ring', 'Shock'];
+  for (const n of ns) g.move(H.find('me:' + n), 'graveyard'); H.settle();
+  const um = H.find("me:Uncle's Musings");
+  H.cast("me:Uncle's Musings", { pool }); H.settle();
+  const back = ns.filter(n => H.find('me:' + n).zone === 'hand');
+  check(`${want} back, not Shock; Musings in exile`, back.length === want && !back.includes('Shock') && um.zone === 'exile', [back, um.zone, H.log(/Musings|return/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
