@@ -297,6 +297,13 @@ function classify(e, rd, w, at, def, a) {
       else if (/\bcosts? \{[^}]*\} (?:more|less)\b|\brather than\b/.test(at) && !cm) { rd.form = 'unread'; rd.unread = 'the owner may play it, another cost: ' + at.slice(0, 140); }
       return;
     } }
+  // "Whenever a creature is dealt damage, its controller may exile that many cards from the top of their library. They may play
+  // those cards until the end of their next turn." (Expedited Inheritance): the cards that player exiled from their OWN library,
+  // so the owner's permission (rd.owner), for that long
+  { const tp = /^(?:they|that player) may (play|cast) (?:those cards|them|that card|it)( this turn| until the end of their next turn)$/.exec(w);
+    if (tp && from === 'exile' && ['controller', 'target_player', 'target_opponent', 'owner'].includes(who)
+      && /\b(?:they|that player|its controller|its owner) (?:may )?exiles? (?:the top|that many|an?|one|two|three|x) (?:cards? )?(?:cards? )?from the top of their library\b|\bexiles? the top (?:card|\w+ cards) of their library\b/.test(at)) {
+      rd.form = 'permit'; rd.owner = true; rd.verb = tp[1]; rd.free = false; rd.dur = tp[2] === ' this turn' ? 'turn' : 'next_turn'; return; } }
   // P15d: "Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield" (Show and
   // Tell): each player chooses one (in turn order from the active player), then all enter at once
   // T48: the same for "each other player" / "each opponent" (Hunted Wumpus, Charmed Griffin, Iwamori: `others`, the source's

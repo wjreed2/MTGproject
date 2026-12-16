@@ -140,6 +140,9 @@ function classify(e, rd, w, at, def, a) {
   const cond = lc(e.condition && e.condition.text);
   const isSpellCard = !!(def && def.types && def.types.has && (def.types.has('instant') || def.types.has('sorcery')));
   rd.may = /^(?:then )?you may (?:\w+ )?exile\b/.test(w);
+  // "its controller may exile that many cards from the top of their library" (Expedited Inheritance): that player's choice, asked
+  // of them as the library case exiles (effects.js)
+  rd.mayThat = /^(?:its controller|its owner|they|that player) may exile\b/.test(w) || undefined;
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of (?:other )?target\b/.test(w);
   rd.faceDown = /\bface[- ]down\b/.test(w);
   // P26r: "until Haytham Kenway leaves the battlefield": the card's own name (or its short name) is the card itself

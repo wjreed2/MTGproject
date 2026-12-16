@@ -6742,6 +6742,9 @@ const OPS = {
         if (rd.chooseOne && pool.length > 1) { const one = (g.pilot.chooseCards(g, pool, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the card you may play`) || []).filter(o => pool.includes(o))[0] || pool[0]; pool.splice(0, pool.length, one); }
         // P15c: "its owner may play it": the permission is the owner's, on the card in the owner's exile
         if (rd.owner) {
+          // "They may play those cards …" (Expedited Inheritance): another player's cards that this resolution exiled come back as
+          // stand-ins in this player's exile (Game#borrow); the owner's permission is on the real card, so the stand-in goes
+          pool = pool.map(o => { if (o.stolen && o.stolen.card && o.stolen.card.zone === 'exile') { const c = o.stolen.card; dropBorrow(g, o); return c; } return o; });
           for (const o of pool) { const h = o.home || g; grant(h, o, rd, ctx); o.playMore = rd.costMore && (!rd.costMoreOpp || h !== g) ? rd.costMore : 0; }
           g.note(`    ${pool.map(o => o.def.name).join(', ')}: its owner may ${rd.verb} it ${DUR_WORDS[rd.dur] || ''}`.trimEnd());
           return true;
@@ -9456,6 +9459,12 @@ function exilePlayers0(g, e, ctx, whose) {
   const tp = ctx.tpPick && ctx.tpPick.get(e);
   if (tp && tp.self) return [g];
   if (tp && tp.opp && !tp.opp.dead) return [tp.opp.game];
+  // "Whenever a creature is dealt damage, its controller may exile … from the top of their library" (Expedited Inheritance):
+  // the player who controls the trigger's creature, this player too (not the event's opponent)
+  if (e.target && e.target.who === 'controller' && ctx.evt && ctx.evt.obj && ctx.evt.obj.def) {
+    const o = ctx.evt.obj, h = o.home && o.home !== g ? o.home : g;
+    return h.eliminated ? [] : [h];
+  }
   const that = (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || (g.thatOpp && !g.thatOpp.dead ? g.thatOpp : null);
   if (that) return [that.game];
   return [];
@@ -9677,6 +9686,7 @@ function exileBy(g, e, ctx, rd) {
       ctx.last = []; const hits = [];
       for (const h of ps) {
         const lib = h.you.library;
+        if (rd.mayThat && h.pilot && h.pilot.chooseMay && !h.pilot.chooseMay(h, ctx, rd.words || 'exile cards from the top of your library')) { g.note(`    ${h.name || 'that player'} does not exile`); continue; }
         if (rd.look) {
           // "Look at the top K …, exile one of them": the rest go to the bottom. (T326: "exile two of them", rd.pick)
           const seen = lib.slice(0, rd.look), k = Math.min(rd.pick || 1, seen.length);

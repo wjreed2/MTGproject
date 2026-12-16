@@ -8008,5 +8008,35 @@ row('one of the top four into the hand, the other three on the bottom', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Expedited Inheritance: "Whenever a creature is dealt damage, its controller may exile that many cards from the top of their library. They may play those cards until the end of their next turn."');
+row('an opponent\'s creature: that player exiles from their own library and may play those cards', () => {
+  const H = mk({ me: ['Expedited Inheritance', 'Searing Spear'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  H.put('me:Expedited Inheritance'); H.put('op:Grizzly Bears'); H.put('me:Searing Spear', 'hand'); H.settle();
+  const me = H.G('me'), op = H.G('op'), ml = me.you.library.length, ol = op.you.library.length;
+  H.cast('me:Searing Spear', { pool: 'R1', aim: 'op:Grizzly Bears' }); H.settle();
+  check('three cards from the opponent\'s library, none from mine', ol - op.you.library.length === 3 && me.you.library.length === ml, [ol - op.you.library.length, ml - me.you.library.length, H.log(/Expedited|exile/i, 6)]);
+  check('they are in the opponent\'s exile, playable by them', op.you.exile.length === 3 && op.you.exile.every(o => op.exilePlayable(o)), op.you.exile.map(o => [o.def.name, o.playableUntil]));
+  check('no stand-ins left in my exile', me.you.exile.length === 0, me.you.exile.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const yes of [true, false]) row(`my own creature, the person ${yes ? 'exiles' : 'declines'}`, () => {
+  const H = mk({ me: ['Expedited Inheritance', 'Searing Spear', 'Grizzly Bears', 'Hill Giant'], op: [], op2: [] }, { cards });
+  H.put('me:Expedited Inheritance'); H.put('me:Grizzly Bears'); H.put('me:Searing Spear', 'hand'); H.settle();
+  const g = H.G('me'), op = H.G('op'), ol = op.you.library.length; top(H, 'me:Hill Giant');
+  H.ans.may = yes; const ml = g.you.library.length;
+  H.cast('me:Searing Spear', { pool: 'R1', aim: 'me:Grizzly Bears' }); H.settle();
+  check(`${yes ? 'three' : 'no'} cards from my library, none from the opponent's`, ml - g.you.library.length === (yes ? 3 : 0) && op.you.library.length === ol, [ml - g.you.library.length, ol - op.you.library.length, H.log(/Expedited|exile/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+  if (!yes) return;
+  check('playable now', g.you.exile.length === 3 && g.you.exile.every(o => g.exilePlayable(o)), g.you.exile.map(o => o.def.name));
+  H.turn('op', {}); H.turn('op2', {});
+  for (let i = 0; i < 4; i++) H.put('me:Mountain');
+  let cast = null;
+  H.turn('me', { main1: () => { cast = H.cast('me:Hill Giant', { from: 'exile', mode: 'exile', pool: 'R111' }); } });
+  check('Hill Giant cast from exile on my next turn', !!cast && H.bf('me').includes('Hill Giant'), [H.bf('me'), H.log(/Hill Giant/, 4)]);
+  H.turn('op', {});
+  check('the rest are no longer playable after that turn', g.you.exile.length === 2 && g.you.exile.every(o => !g.exilePlayable(o)), g.you.exile.map(o => o.def.name));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
