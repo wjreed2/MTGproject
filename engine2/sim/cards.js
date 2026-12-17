@@ -1221,6 +1221,13 @@ function finishDef(def) {
   }
   // Ninja Teen: "Creature cards in your graveyard have sneak {3}{B}. You may cast creature spells from your graveyard using their sneak abilities."
   { const gs = /creature cards in your graveyard have sneak ((?:\{[^}]+\})+)/i.exec(def.text || ''); def.gySneak = gs ? { cost: parseCost(gs[1]) } : null; }
+  // e2 (Rockalanche): an instant or sorcery whose first printed line is "Earthbend N" / "Earthbend X, where X is …" and whose
+  // data holds no effect at all: the spell's ability from those words (read/earthbend.js marks it as it reads it)
+  if ((def.types.has('instant') || def.types.has('sorcery')) && !def.abilities.some(a => a && (a.effects || []).length)) {
+    const l0 = String(def.faceText || def.text || '').split('\n')[0].replace(/\s*\([^)]*\)/g, '').trim();
+    const m = /^(earthbend (?:\d+|x)(?:, where x is [^.]+)?)\.$/i.exec(l0);
+    if (m) { const n = /^earthbend (\d+)/i.exec(m[1]); def.abilities.push({ kind: 'static', text: m[1] + '.', effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: n ? { kind: 'fixed', value: +n[1] } : { kind: 'variable', formula: m[1].replace(/^earthbend x, where x is /i, '') }, target: { who: 'any', object: { controller: 'you', types: ['land'] }, n_targets: 1 }, text: m[1] + '.' }] }); }
+  }
   let level = 0;                                     // Class enchantments: abilities after "Level N" need that level
   // T88: an amass effect with no words of its own reads its ability's (read/keyword.js amassOf, cached on the effect)
   { const RK = require('./read/keyword'), walkA = (a, es) => { for (const e of es || []) { if (e && typeof e === 'object') RK.amassOf(e, a); if (e && e.sub) walkA(a, e.sub); } };

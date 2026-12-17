@@ -462,7 +462,13 @@ for (const [name, n, how] of [['Earthbending Lesson', 4, 'cast'], ['Badgermole C
   check('WHO: seat 2\'s Earthbending Lesson earthbends a land seat 2 controls; seats 1 and 3 have none', ebLands(op).length === 1 && ebLands(g).length === 0 && ebLands(op2).length === 0, [ebLands(g).length, ebLands(op).length, ebLands(op2).length]);
   void t;
 }
-for (const [name, why] of [['The Legend of Kyoshi // Avatar Kyoshi', 'That land becomes an Island'], ['Toph, Greatest Earthbender', 'X: the amount of mana spent to cast her'], ['Earthshape', "that land's power"], ['Fatal Fissure', 'an earthbend in a delayed trigger'], ['Rockalanche', 'no ability record holds it']]) {
+// e2: now read (sim-part-e2-test.js plays them): Kyoshi's "That land becomes an Island", Toph's "mana spent to cast her",
+// Rockalanche's spell (no ability record in the data: cards.js makes one from the printed line)
+for (const name of ['The Legend of Kyoshi // Avatar Kyoshi', 'Toph, Greatest Earthbender', 'Rockalanche']) {
+  let v = null; try { v = defOf(name).rdKw.earthbend; } catch (_) { v = { unread: 'not in fixture' }; }
+  check(`${name}: read (e2)`, !!(v && !v.unread && v.n === 1), v);
+}
+for (const [name, why] of [['Earthshape', "that land's power"], ['Fatal Fissure', 'an earthbend in a delayed trigger']]) {
   let v = null; try { v = defOf(name).rdKw.earthbend; } catch (_) { v = { unread: 'not in fixture' }; }
   check(`${name}: ${why}: unread (parked)`, !!(v && v.unread), v);
 }

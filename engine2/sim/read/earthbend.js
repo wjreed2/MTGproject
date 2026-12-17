@@ -42,7 +42,13 @@ function readList(es, text) {
   if (!want.length) return [];
   // Words this reader leaves to no one: the land changed further ("That land becomes an Island"), its power read by a
   // later clause ("that land's power"), an earthbend inside a delayed trigger or a choice the list does not hold.
-  if (/\bthat land becomes\b|\bthat land's power\b|\bwhen that creature dies\b|\bchoose up to x\b/i.test(t)) return [{ unread: t.slice(0, 120) }];
+  // e2 (The Legend of Kyoshi): "… That land becomes an Island in addition to its other types." with a word-less change_type
+  // last in the list: that effect gets the sentence (read/change_type.js reads "that land" as ctx.last, the land earthbent)
+  let t2 = t;
+  { const m = /\s*that land becomes (an? [a-z]+) in addition to its other types\.?$/i.exec(t), last = (es || [])[(es || []).length - 1];
+    if (m && last && last.op === 'change_type' && !String(last.text || '').trim() && (es || []).length > 1) {
+      last.text = 'That land becomes ' + m[1] + ' in addition to its other types.'; if (last.rd) delete last.rd; t2 = t.slice(0, m.index); } }
+  if (/\bthat land becomes\b|\bthat land's power\b|\bwhen that creature dies\b|\bchoose up to x\b/i.test(t2)) return [{ unread: t.slice(0, 120) }];
   const heads = [];
   let run = null;                                   // the earthbend whose pieces follow
   for (const e of es || []) {

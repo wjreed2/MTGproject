@@ -1316,5 +1316,39 @@ row('Aminatou, the Fateshifter', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Rockalanche: earthbend X, X the number of Forests you control (a spell whose data held no effect)');
+row('Rockalanche', () => {
+  const H = mk({ me: ['Rockalanche', 'Forest', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const fs = [H.put('me:Forest'), H.put('me:Forest'), H.put('me:Forest')];
+  const r = H.cast('me:Rockalanche', { aim: 'me:Forest', pool: ['G', 'G', 'G'] });
+  const hit = fs.filter(o => g.isCreature(o));
+  check('cast: one Forest is a land creature with three +1/+1 counters (three Forests)', !!r && hit.length === 1 && hit[0].counters['+1/+1'] === 3 && H.log(/earthbend 3: Forest is a 3\/3 land creature with haste/, 6).length === 1, [fs.map(o => o.counters), H.log(/./, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Toph, Greatest Earthbender: entering: earthbend X, X the mana spent to cast her');
+row('Toph, Greatest Earthbender', () => {
+  const H = mk({ me: ['Toph, Greatest Earthbender', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const f = H.put('me:Forest');
+  H.cast('me:Toph, Greatest Earthbender', { pool: ['R', 'G', 'G', 'G'] });
+  check('four mana spent: the Forest becomes a 4/4 land creature with haste', g.isCreature(f) && f.counters['+1/+1'] === 4 && g.chars(f).power === 4, [f.counters, H.log(/./, 5)]);
+  const H2 = mk({ me: ['Toph, Greatest Earthbender', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me'); const f2 = H2.put('me:Forest'); H2.put('me:Toph, Greatest Earthbender');
+  check('put onto the battlefield (not cast): earthbend 0, the land a 0/0 creature that dies and returns', !(f2.counters && f2.counters['+1/+1']), [f2.counters, f2.zone, H2.log(/./, 5)]);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
+
+console.log('The Legend of Kyoshi: II — earthbend X (cards in hand); that land becomes an Island in addition');
+row('The Legend of Kyoshi', () => {
+  const H = mk({ me: ['The Legend of Kyoshi', 'Forest', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const f = H.put('me:Forest'); const k = H.put('me:The Legend of Kyoshi');
+  k.counters = Object.assign({}, k.counters, { lore: 1 });
+  g.draw(3);
+  let hand = 0; H.turn('me', { main1: () => { hand = g.you.hand.length; } });
+  check('chapter II: earthbend ' + hand + ' (cards in hand) on the Forest', hand === 4 && g.isCreature(f) && f.counters['+1/+1'] === 4, [hand, f.counters, H.log(/Kyoshi|earthbend/, 6)]);
+  check('that land becomes an Island in addition to its other types', H.log(/Forest is now land — Forest Island/, 8).length === 1, H.log(/Forest/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
