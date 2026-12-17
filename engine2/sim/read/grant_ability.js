@@ -666,15 +666,16 @@ function formOf(a, e, def) {
   // 'You get an emblem with "…"' (114.1): the quoted ability is the emblem's, an object in the command zone for the rest of
   // the game. Read: the two the kernel reads from the emblem's words, and a static ability whose effects are pumps and
   // keyword grants over a group ("Creatures you control get +2/+2 and have flying"): the emblem is a standing source.
-  { const src = [text, at].find(t => /\b(?:you get|target (?:opponent|player) gets|each opponent gets) an emblem with "/i.test(t || '')) || '';
-    const em = /\b(?:you get|target (?:opponent|player) gets|each opponent gets) an emblem with "([^"]+)"/i.exec(src);
+  // (T326 Chandra, Roaring Flame: "Each player dealt damage this way gets an emblem with …": the opponents the damage before it hit)
+  { const src = [text, at].find(t => /\b(?:you get|target (?:opponent|player) gets|each opponent gets|each player dealt damage this way gets) an emblem with "/i.test(t || '')) || '';
+    const em = /\b(?:you get|target (?:opponent|player) gets|each opponent gets|each player dealt damage this way gets) an emblem with "([^"]+)"/i.exec(src);
     // an emblem with two abilities ('… "At the beginning of your draw step, draw two additional cards" and "At the beginning
     // of your end step, discard your hand."': Sarkhan, the Dragonspeaker): this effect's own quotation
     if (em && text.trim() && !/\bemblem\b/i.test(text)) { const want = lc(text).trim().replace(/\.$/, ''), q = (src.slice(em.index).match(/"[^"]+"/g) || []).map(x => x.slice(1, -1)).find(x => lc(x).includes(want)); if (q) em[1] = q; }
     // (Ob Nixilis Reignited, Garruk, Apex Predator: "Target opponent gets an emblem with …": that player's emblem; only a
     // triggered one is read for another player)
     // ("Target player gets an emblem with …", Will Kenrith: the player chosen as it goes on the stack, Game#addEmblem on theirs)
-    const toOpp = /\b(?:(?:target|each) opponent|target player) gets an emblem\b/i.test(src);
+    const toOpp = /\b(?:(?:target|each) opponent|target player|each player dealt damage this way) gets an emblem\b/i.test(src);
     if (em && toOpp && !(gr && gr.kind === 'triggered' && gr.event && sub.length)) return null;
     if (em && (/\bemblem\b/i.test(text) || (text.trim() && lc(em[1]).includes(lc(text).trim().replace(/\.$/, ''))))) {
       if (EMBLEMS_READ.some(re => re.test(em[1]))) return { form: 'emblem', text: em[1], how: 'kernel' };

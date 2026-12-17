@@ -177,6 +177,9 @@ function classify(e, rd, w0, a) {
   // (Stubborn Denial, Silumgar's Scorn, Bring the Ending): the counter before it, on the spell it targeted, with no tax
   // (effects.js runList's "instead": the previous counter's pick; rd.samePick)
   if (/^counter that spell instead(?: if [^,]+)?$/.test(w) && e.target) return set('target', { samePick: true, spells: [spellAlt('')], abilities: null });
+  // T326: "Counter that spell unless its controller pays {4} instead if this spell was cast using teamwork." (We Say Thee Nay!): the
+  // counter before it, on the spell it targeted, with this tax in place of that one (rd.samePick, rd.unless)
+  if (/^counter that spell unless .+ instead$/.test(w) && e.target) { const u = unlessOf(w.replace(/ instead$/, ''), rd); if (u.ok && /^counter that spell$/.test(u.w.trim()) && rd.unless) return set('target', { samePick: true, spells: [spellAlt('')], abilities: null }); }
   // the event's object: "counter that spell", "counter it", "counter that spell or ability"
   { const u = unlessOf(w, rd); if (!u.ok) return unread(u.why);
     // T93: "counter that spell if it has the same mana value as the revealed card" (Counterbalance): checked on resolution

@@ -208,7 +208,7 @@ class Table {
     const table = this;
     return {
       i: other.seat, game: other, cmdDmg: 0, lostTurn: 0, lostKey: null, drawnTurn: 0, spellsTurn: 0,
-      get life() { return other.you.life; }, set life(v) { if (!other.lifeFrozen()) { if (v < other.you.life) other.markLoss(other.you.life - v); other.you.life = v; } },
+      get life() { return other.you.life; }, set life(v) { if (!other.lifeFrozen()) { if (v < other.you.life) other.markLoss(other.you.life - v); other.you.life = v; if (v <= 0) other.lifeZero(); } },   // (T326 Enduring Angel: Game#lifeZero)
       get poison() { return other.you.poison || 0; }, set poison(v) { other.you.poison = v; },
       get library() { return other.you.library.length; },
       set library(v) { for (let k = other.you.library.length - v; k > 0 && other.you.library.length; k--) other.move(other.you.library[0], 'graveyard'); },

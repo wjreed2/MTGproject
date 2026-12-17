@@ -188,6 +188,11 @@ function readAdd(ac, t, def) {
   // (an ability word before it, "Fallen Warrior —", is only a name: 207.2c)
   { const xg = /^(?:[a-z' ]+ [\u2014\u2013-] )?(?:as an additional cost to cast this spell, )?you may exile an? (?:(creature|artifact|enchantment|land|instant|sorcery|planeswalker) )?card from your graveyard\.?$/i.exec(t.trim());
     if (xg) return { kind: 'opt_kw', act: 'exile_gy', type: xg[1] ? xg[1].toLowerCase() : null, n: 1 }; }
+  // T326: teamwork N (Team Tactics, We Say Thee Nay!): "you may tap any number of creatures you control with total power N or
+  // more" (the data's copy of the keyword's reminder): tapped as it is cast if its controller chooses (Game#cast obj.addPaid;
+  // branch.js 'paid' what 'additional' reads "if this spell was cast using teamwork")
+  { const tw = /^(?:as an additional cost to cast this spell, )?you may tap any number of (?:untapped )?creatures you control with total power (\d+) or more\.?$/i.exec(t.trim());
+    if (tw) return { kind: 'opt_kw', act: 'teamwork', n: +tw[1] }; }
   if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
   if (ac.alt && ac.kind === 'pay_mana') return { kind: 'pay_mana' };                            // T27: the mana way of an "or" line (Game#castable plans it)
   const p = plainAdd(ac, t, def);

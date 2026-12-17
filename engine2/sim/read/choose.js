@@ -132,6 +132,10 @@ function readWords(w, e, a, def) {
   // T326 (Gollum, Scheming Guide): "choose land or nonland. An opponent guesses whether the top card of your library is the chosen kind.":
   // the choice and the guess (effects.js choose 'guess_kind': ctx.guessedRight; read/branch.js 'guessed_right')
   if (/^choose land or nonland\. an opponent guesses whether the top card of your library is the chosen kind\.?$/.test(w)) return { form: 'guess_kind' };
+  // T326 (The Toymaker's Trap): "secretly choose a number between 1 and 5 that hasn't been chosen. If you do, an opponent guesses
+  // which number you chose, then you reveal the number you chose." (effects.js choose 'guess_num': ctx.guessedRight, ctx.guessedNum)
+  { const m = /^secretly choose a number between (\d+) and (\d+) that hasn'?t been chosen\. if you do, an opponent guesses which number you chose, then you reveal the number you chose\.?$/.exec(w);
+    if (m) return { form: 'guess_num', lo: +m[1], hi: +m[2] }; }
   const at = lc(a && a.text), t = w;
   let m;
   // T20: "Each player chooses a creature type." of a spell (Harsh Mercy): the spell's choice, made by runList as it resolves

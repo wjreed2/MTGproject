@@ -114,6 +114,8 @@ function costPart(p, selfName) {
   if ((m = /^reveal the (player|opponent|creature type|number|card name|colou?r) you chose$/.exec(s))) return { k: 'reveal_choice', key: { player: 'chosenPlayer', opponent: 'chosenPlayer', 'creature type': 'chosenType', number: 'chosenNumber', 'card name': 'chosenName', color: 'chosenColor', colour: 'chosenColor' }[m[1]] };
   // T54: "Reveal X white cards from your hand" (the Martyrs of Coldsnap): X cards of that colour from hand shown as the cost is
   // paid (602.2b, X chosen then; 0 allowed), the effect reads X (ctx.x)
+  // T326 (Sasaya, Orochi Ascendant): "Reveal your hand": every card in it shown to every player (always payable, an empty hand too)
+  if (/^reveal your hand$/.test(s)) return { k: 'reveal_hand' };
   if ((m = /^reveal x (white|blue|black|red|green) cards from your hand$/.exec(s))) return { k: 'reveal_x', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] };
   // T15: "Discard a card with mana value X" (Kozilek, the Great Distortion; Knollspine Invocation): X announced, then a card of
   // that mana value discarded (the data may split it into discard: 1 and the words "a card with mana value X")

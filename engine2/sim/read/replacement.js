@@ -224,6 +224,13 @@ function one(rec, def) {
   // T215: replacements another part already plays, whose record the data also keeps: Krark's Thumb (read/flip_coin.js def.coinThumb,
   // filter.js flipCoins), "If a player / an opponent would begin an extra turn, that player skips that turn instead" (Gerrard's
   // Hourglass Pendant, Ugin's Nexus: read/skip_step.js def.skipStatic, Table#seatTurn), a buyback line (keyword:buyback, K2)
+  // T326 (Enduring Angel): "If your life total would be reduced to 0 or less, instead transform this creature and your life total
+  // becomes 3. Then if this creature didn't transform this way, you lose the game." (def.lifeZeroTransform; Game#lifeZero): its
+  // steps (the transform, the branch, the loss) are this reading's
+  if ((m = /^if your life total would be reduced to 0 or less, instead transform (?:~|this creature) and your life total becomes (\d+)\. then if (?:~|this creature) didn'?t transform this way, you lose the game$/.exec(t)) && def && def.lifeZeroTransform === +m[1]) {   // (cards.js sets the flag: a reading is cached on the ability)
+    const fl = ys => { for (const y of ys || []) if (y && typeof y === 'object') { Object.defineProperty(y, 'rdBy', { value: 'replacement', configurable: true, writable: true, enumerable: false }); fl(y.sub); } }; fl(effs);
+    return { form: 'by', by: 'life_zero', cls: { kind: 'read_elsewhere' } };
+  }
   if (/^if you would flip a coin, instead flip two coins and ignore one$/.test(t) && def && def.coinThumb) return { form: 'by', by: 'flip_coin', cls: { kind: 'read_elsewhere' } };
   if (/^if (?:a player|an opponent) would begin an extra turn, that player skips that turn instead$/.test(t) && def && (def.skipStatic || []).some(r => r.step === 'extra_turn' && r.who === (/^if a player/.test(t) ? 'all' : r.who))) return { form: 'by', by: 'skip_step', cls: { kind: 'read_elsewhere' } };
   if (/^buyback \{[^}]*\}$/.test(t) && def && def.keywords && def.keywords.has && def.keywords.has('buyback')) {
@@ -335,7 +342,7 @@ function one(rec, def) {
   // dice: read/roll_die.js (def.diceAdvantage / planarAdvantage / diceReroll / diceAdjust; effects.js rolls read them)
   if (effs.length && effs.every(x => x && x.op === 'roll_die')) {
     const RR = require('./roll_die');
-    if (effs.every(x => { const r = RR.read(x, a, def); return r && !r.unread && ['advantage', 'planar_advantage', 'reroll', 'adjust'].includes(r.form); })) return { form: 'by', by: 'dice', cls: { kind: 'read_elsewhere' } };
+    if (effs.every(x => { const r = RR.read(x, a, def); return r && !r.unread && ['advantage', 'planar_advantage', 'reroll', 'adjust', 'adjust_life'].includes(r.form); })) return { form: 'by', by: 'dice', cls: { kind: 'read_elsewhere' } };
   }
   // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess, Dissident Mage): the permission's own
   // exile-after (read/play_from_zone.js st.exileAfter; Game#cast exiles it)

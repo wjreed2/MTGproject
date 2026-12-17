@@ -467,6 +467,20 @@ function classify(e, rd, w, at, def, a) {
       : who === 'each_opponent' ? 'each_opponent' : /\bthat player'?s hand\b|\bfrom it\b|^that player exiles?\b[^.]*\btheir hand\b/.test(w) ? 'that' : 'you';
     // T82: another player named as the one who exiles from "their hand" ("that source's controller exiles a card from their
     // hand", Rona, Tolarian Obliterator) is not this player's hand: not read, never your own; "at random" is not read either
+    // T326 (Wheel of Potential): "Each player may exile their hand and draw a number of cards equal to the amount of {E} paid this
+    // way.": each player in turn order decides (effects.js 'wheel_e': the energy is paid first, ctx.energyPaid); the data's draw is this
+    // one's (rdBy)
+    if (/^each player may exile their hand and draw a number of cards equal to the amount of \{e\} paid this way$/.test(w) && /\bthen you may pay any amount of \{e\}\./.test(at)) {
+      const by = y => Object.defineProperty(y, 'rdBy', { value: 'exile', configurable: true, writable: true, enumerable: false });
+      const fl = ys => { for (const y of ys || []) if (y) { if (y.op === 'draw') by(y); fl(y.sub); } }; fl(a && a.effects);
+      // "If seven or more {E} was paid this way, you may play cards you own exiled this way until the end of your next turn.": the
+      // branch is this one's too (the handler gives the permission with the energy it took: rd.permit)
+      const br = ((a && a.effects) || []).find(y => y && y.op === 'branch' && /^if (\w+) or more \{e\} (?:was|were) paid this way\.?$/i.test(String((y.condition && y.condition.text) || '').trim()) && (y.sub || []).length === 1 && y.sub[0].op === 'play_from_zone');
+      if (br) { by(br); by(br.sub[0]); }
+      const r = set('wheel_e', { dropText: true, permitAt: br ? num(/^if (\w+)/i.exec(br.condition.text.trim())[1].toLowerCase()) : null });
+      if (br && r) Object.defineProperty(r, 'permitBr', { value: br, configurable: true, writable: true, enumerable: false });
+      return r;
+      }
     if (whose === 'you' && /^(?!you\b)[a-z' ]+? exiles?\b[^.]*\btheir hand\b/.test(w)) { rd.form = 'unread'; rd.unread = 'who exiles from their hand: ' + w; return rd; }
     if (/\bat random\b/.test(w)) { rd.form = 'unread'; rd.unread = 'exile from a hand at random: ' + w; return rd; }
     const chooser = whose === 'you' ? 'owner' : /\byou choose\b|^you may exile a\b/.test(w) || /\byou choose\b|\blook at target opponent's hand\b/.test(at) ? 'you' : 'owner';

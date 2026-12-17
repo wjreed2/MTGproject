@@ -1024,7 +1024,7 @@ function castOptions(def, entry) {
     effs.forEach((e, i) => {
       const pm = effs[i - 1];
       if (i && pm.op === 'modal' && e.op === 'branch' && (e.sub || []).length && e.sub.every(x => x.op === 'modal')
-        && /,? you may choose (?:two|both) instead\.?$/i.test(String(e.text || '').trim())) e.sub = [];
+        && /,? (?:you may )?choose (?:two|both|one or more|any number) instead\.?$/i.test(String(e.text || '').trim())) e.sub = [];   // (T326 Wail of the Forgotten: "choose one or more instead")
     });
     // …or as a second modal of its own with the condition on it (Drown in Dreams): dropped; the ability text says it (moreModes)
     if (effs.length === 2 && effs[0].op === 'modal' && effs[1].op === 'modal' && effs[1].condition
@@ -1263,7 +1263,14 @@ function finishDef(def) {
     if (a.kind === 'triggered' && a.trigger && ['lifegain', 'lifeloss', 'life'].includes(a.trigger.event) && /^when you have \w+ or (?:more|less) life, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
     // T243: "Whenever you win a coin flip, …" filed under counter_placed (Chance Encounter): the coin-flip event
     // (read/trigger_state_trigger.js form 'coin'), not a counter
-    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'counter_placed' && /^whenever (?:you|a player) wins? a coin flip, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
+    // T326 (The Toymaker's Trap): the secret number and the guess are in the ability's words only; its branches read the guess
+    { const gm = /secretly choose a number between \d+ and \d+ that hasn'?t been chosen\. if you do, an opponent guesses which number you chose, then you reveal the number you chose\./i.exec(String(a.text || ''));
+      if (gm && a.effects && !a.effects.some(e => e && e.op === 'choose')) a.effects = [{ op: 'choose', text: gm[0] }].concat(a.effects); }
+    // (T326 Setzer, Wandering Gambler: filed as deal_combat_damage, the Vehicle line's event, too: any event but its own)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event !== 'state_trigger' && /^whenever (?:you|a player) wins? a coin flip, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
+    // T326 (Setzer, Wandering Gambler): "…, flip a coin." filed as a branch on the words "flip a coin" with nothing under it: the flip
+    // itself (read/flip_coin.js 'one'; what a won flip does is another trigger's, "whenever you win a coin flip")
+    if (a.effects && a.effects.length === 1 && a.effects[0] && a.effects[0].op === 'branch' && !(a.effects[0].sub || []).length && /^(?:you may )?flip a coin\.?$/i.test(String((a.effects[0].condition && a.effects[0].condition.text) || '').trim())) a.effects = [{ op: 'flip_coin', text: String(a.effects[0].condition.text).trim() }];
     // T149: "Whenever one or more <type> cards leave your graveyard ..." filed as ltb (Thran Vigil, Dredger's Insight): a card
     // leaving a graveyard is the leaves_graveyard event (read/trigger_leaves_graveyard.js), not a permanent leaving the battlefield
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'ltb' && /^whenever (?:one or more|an?) [a-z/ ]*cards? leaves? (?:your|an opponent's) graveyard\b/i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'leaves_graveyard', subject: null });
@@ -1291,6 +1298,20 @@ function finishDef(def) {
         const s0 = e.op === 'branch' && e.condition === null && (e.sub || []).length === 1 ? e.sub[0] : null, pm = s0 && /^you may pay ((?:\{[^}]+\})+)\. if you do, (copy that ability\b.*)$/i.exec(String(s0.text || ''));
         if (pm) { e.condition = { text: 'you may pay ' + pm[1] }; s0.text = pm[2].replace(/^c/, 'C'); }
       } }
+    // T326 (Farideh, Devil's Chosen): "Dark One's Own Luck — Whenever you roll one or more dice, …" filed under the data's catch-all
+    // event: the dice trigger it is (read/trigger_state_trigger.js dice some: once per roll, the ability word dropped)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'gains_ability_word_bonus' && /^(?:[a-z' ,-]+ \u2014 )?whenever you roll one or more dice, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', controller_scope: 'you', condition: null });
+    // T326 (Night Shift of the Living Dead): "After you roll a die, you may pay 1 life. If you do, increase or decrease the result by
+    // 1. Do this only once each turn." filed as a replacement whose branch has no effects: the roll's own adjustment (read/roll_die.js
+    // 'adjust_life', def.diceLifeAdjust; effects.js rollDiceN)
+    // T326 (Wheel of Potential): the data files "Each player may exile their hand and draw … paid this way." as a branch whose
+    // condition is that whole sentence: no condition; its steps run (read/exile.js 'wheel_e')
+    (function flat(L) { for (let i = 0; i < (L || []).length; i++) { const e = L[i]; if (e && e.op === 'branch' && e.condition && /^each player may exile their hand and draw a number of cards equal to the amount of \{e\} paid this way\.?$/i.test(String(e.condition.text || '').trim()) && (e.sub || []).length) { L.splice(i, 1, ...e.sub); i += e.sub.length - 1; } } })(a.effects);
+    // T326 (Enduring Angel): "If your life total would be reduced to 0 or less, instead transform this creature and your life total
+    // becomes 3. …": Game#lifeZero (read/replacement.js claims its steps)
+    { const lz = a.kind === 'replacement' && /^if your life total would be reduced to 0 or less, instead transform (?:this creature|[^.]+?) and your life total becomes (\d+)\. then if (?:this creature|[^.]+?) didn'?t transform this way, you lose the game\.?$/i.exec(String(a.text || '').trim()); if (lz) def.lifeZeroTransform = +lz[1]; }
+    if (a.kind === 'replacement' && /^after you roll a die, you may pay 1 life\. if you do, increase or decrease the result by 1\. do this only once each turn\.?$/i.test(String(a.text || '').trim()))
+      a.effects = [{ op: 'roll_die', text: 'increase or decrease the result by 1' }];
     // T326: "When you roll a natural 20, return this card from your graveyard to your hand." filed as a static (Critical Hit): a
     // die-roll trigger (read/trigger_state_trigger.js dice natural), heard from the graveyard (below)
     if (a.kind === 'static' && !a.trigger && /^when(?:ever)? you roll a natural \d+, /i.test(String(a.text || '').trim())) { a.kind = 'triggered'; a.trigger = { event: 'state_trigger', controller_scope: 'you', condition: null };
@@ -1302,8 +1323,9 @@ function finishDef(def) {
       && lc(String(a.text).trim()).startsWith(lc(String(a.effects[0].condition.text || '')).trim().replace(/[.,]$/, '') + ',') && require('./state-triggers').read({ a: { text: a.text } }, def)) {
       a.kind = 'triggered'; a.trigger = { event: 'state_trigger', subject: { or_self: true }, controller_scope: 'you', condition: null }; a.effects = a.effects[0].sub || []; }
     // T326 (Monoxa, Midway Manager): "Whenever you roll a 3 or higher, …" filed as a static whose one effect is a branch on that head: a
+    // (T326 Night Shift of the Living Dead: "Whenever you roll a 6, …", that roll exactly)
     // die_roll trigger (Game aliasOf reads its head, as for Vexing Puzzlebox), the branch kept (filter.js reads "whenever you roll a N or higher" against the roll, ctx.evt)
-    if (a.kind === 'static' && !a.trigger && /^whenever you roll an? \d+ or higher, /i.test(String(a.text || '').trim()) && (a.effects || []).length === 1 && a.effects[0].op === 'branch' && /^whenever you roll an? \d+ or higher$/i.test(String((a.effects[0].condition && a.effects[0].condition.text) || '').trim())) {
+    if (a.kind === 'static' && !a.trigger && /^whenever you roll an? \d+(?: or higher)?, /i.test(String(a.text || '').trim()) && (a.effects || []).length === 1 && a.effects[0].op === 'branch' && /^whenever you roll an? \d+(?: or higher)?$/i.test(String((a.effects[0].condition && a.effects[0].condition.text) || '').trim())) {
       a.kind = 'triggered'; a.trigger = { event: 'state_trigger', subject: { or_self: true }, controller_scope: 'you', condition: null }; }   // (filed as the data files Vexing Puzzlebox's: aliasOf reads the head)
     if (a.kind === 'triggered' && a.trigger && /\b(return|put|exile) this card from your graveyard\b/i.test(a.text || '')) { rec.gy = true; def.hasGyTrigger = true; }   // T93: exile too (Council's Deliberation, Kozilek's Return, Ugin's Binding)
     // "Enchantment creatures" is both types at once, not either.

@@ -55,6 +55,27 @@ function subRd(x, a, def) { if (x.rd) return x.rd; const R = { lose_life: './los
 function readWords(s, e, a, kind, def) {
   let m;
   const sub = (e.sub || []).filter(Boolean), sub0 = sub[0];
+  // T326 (Mysterious Stranger): "for each graveyard with an instant or sorcery card in it, exile target instant or sorcery card from
+  // that graveyard": one target per such graveyard, chosen as it goes on the stack (effects.js 'gy_each_exile'); the exile under it
+  // is this reading's (rdBy)
+  if (/^for each graveyard with an instant or sorcery card in it, exile target instant or sorcery card from that graveyard$/.test(s) && sub.length === 1 && sub0.op === 'exile') {
+    Object.defineProperty(sub0, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+    return { form: 'gy_each_exile', types: ['instant', 'sorcery'] }; }
+  // T326 (Vaevictis Asmadi, the Dire): "for each player, choose target permanent that player controls. Those players sacrifice those
+  // permanents. Each player who sacrificed a permanent this way reveals the top card of their library, then puts it onto the
+  // battlefield if it's a permanent card.": one target per player (chosen as it goes on the stack), then the rest (effects.js
+  // 'sac_each_reveal'); the data's sacrifice under it and the branch after it are this reading's (rdBy)
+  if (/^for each player, choose target permanent that player controls\. those players sacrifice those permanents$/.test(s) && sub.length === 1 && sub0.op === 'sacrifice_forced'
+    && /\. each player who sacrificed a permanent this way reveals the top card of their library, then puts it onto the battlefield if it'?s a permanent card\.?$/.test(lc(a && a.text))) {
+    const by = y => Object.defineProperty(y, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+    by(sub0); for (const x of (a.effects || [])) if (x && x !== e && x.op === 'branch') { const fl = y => { by(y); for (const z of y.sub || []) if (z) fl(z); }; fl(x); }
+    return { form: 'sac_each_reveal' }; }
+  // T326 (Timesifter): "each player exiles the top card of their library. The player who exiled the card with the greatest mana value
+  // takes an extra turn after this one. If two or more players' cards are tied for greatest, the tied players repeat this process
+  // until the tie is broken.": one contest (effects.js 'mv_contest'); the data's two branches after it are this reading's (rdBy)
+  if (/^each player exiles the top card of their library$/.test(s) && /\beach player exiles the top card of their library\. the player who exiled the card with the greatest mana value takes an extra turn after this one\. if two or more players'? cards are tied for greatest, the tied players repeat this process until the tie is broken\.?$/.test(lc(a && a.text))) {
+    for (const x of (a.effects || [])) if (x && x !== e && x.op === 'branch') { const fl = y => { Object.defineProperty(y, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false }); for (const z of y.sub || []) if (z) fl(z); }; fl(x); }
+    return { form: 'mv_contest', prize: 'extra_turn' }; }
   // T344 (Wheel of Misfortune): "Each player who didn't choose the lowest number discards their hand, then draws seven cards": the
   // players above the lowest bid of the secret bid just revealed (effects.js bidOp, ctx.bids), each step for all of them in turn
   if (e.n && e.n.of && /^each player who didn'?t choose the (lowest|highest) number$/i.test(String(e.n.of.text || '').trim()) && /\bdeterm\w* the highest and lowest numbers\b/.test(lc(a && a.text)) && sub.length && sub.every(x => ['discard', 'draw'].includes(x.op) && x.target && x.target.who === 'each_player'))

@@ -639,7 +639,8 @@ class Game {
       // (T326: scavenge: the data spells it as the card's graveyard ability ("Scavenge {2}{G}"), which plays from the graveyard)
       if (k === 'scavenge' && (d.gyAbilities || []).some(r => /^\s*scavenge\b/i.test(String((r.a && r.a.text) || ''))) && (() => { const r = require('./read/keyword').kw(d, k); return !!r && !r.unread; })()) continue;
       // (and unleash, Game#_entered + Table#canBlock 702.98; tribute, Game#_entered 702.104 with obj.tributePaid for its branch)
-      if (['transmute', 'graft', 'mayhem', 'afterlife', 'unleash', 'tribute'].includes(k) && (() => { const r = require('./read/keyword').kw(d, k); return !!r && !r.unread; })()) continue;
+      // (T326: teamwork, Game#cast's opt_kw 'teamwork', 702.xxx)
+      if (['transmute', 'graft', 'mayhem', 'afterlife', 'unleash', 'tribute', 'teamwork'].includes(k) && (() => { const r = require('./read/keyword').kw(d, k); return !!r && !r.unread; })()) continue;
       // T215: detain (701.35) is a keyword action the card's own restriction effects spell out ("Detain target creature …",
       // read/restriction.js DETAIN): the keyword is those effects, wherever the data put them (a mode: Tax Collector's Arrest)
       if (k === 'detain' && (() => { const has = effs => (effs || []).some(e => e && ((e.op === 'restriction' && /\bdetain\b/i.test(e.text || '')) || has(e.sub ? [].concat(e.sub) : []) || has(e.then ? [].concat(e.then) : []) || has(e.else ? [].concat(e.else) : []) || (e.modes && Array.isArray(e.modes.options) && e.modes.options.some(o => has([].concat(o)))))); return (d.abilities || []).some(ab => has(ab.effects) || (/\bdetain\b/i.test(ab.text || '') && (ab.effects || []).some(e => e && e.op === 'restriction'))); })()) continue;   // (T326: the data may leave the effects' text empty, Azorius Arrester: read/restriction.js reads the ability's words, DETAIN)
@@ -1449,7 +1450,7 @@ class Game {
       if (fdLeft || blankLeft || backLeft) obj.def = real; if (transformedLeft) { obj.def = transformedLeft; obj.transformedDef = null; } }
     // A permanent that returns is a new object: what was attached to it before no longer sees it (Kaya's Ghostform returned it once).
     if (to === 'battlefield' && opts.attachTo) obj.attachedTo = opts.attachTo;                  // an Aura or Equipment put onto the battlefield attached
-    if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; obj.hurtKey = obj.hurtBy = obj.dmgAmtKey = obj.excessKey = obj.dealtKey = obj.hitCrKey = obj.defending = obj.dmgTo = obj.blkWith = obj.ctrPut = null;   /* a new object (400.7): no damage history */ this._entered(obj, Object.assign({}, opts, { from })); }
+    if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; obj.hurtKey = obj.hurtBy = obj.dmgAmtKey = obj.excessKey = obj.dealtKey = obj.dealtAmtKey = obj.hitCrKey = obj.defending = obj.dmgTo = obj.blkWith = obj.ctrPut = null;   /* a new object (400.7): no damage history */ this._entered(obj, Object.assign({}, opts, { from })); }
     // 701.66a: "When it dies or is put into exile, return it to the battlefield tapped under your control": a trigger of the
     // earthbender's (K4: on the stack); the card must still be where it went (400.7)
     if (quake && obj.zone === to) {
@@ -2801,12 +2802,24 @@ class Game {
     const k = info && info.replaced ? (this.noLoss() ? 0 : this.lifeAfter('loss', n).n) : this.lossFor(n, info);
     if (!(k > 0)) return 0;
     this.markLoss(k); this.you.life -= k; this.emit('lifeloss', { amount: k, paid: !!(info && info.pay), nth: this.lifeNth('loss'), lifeBatch: info && info.pay ? null : this.lifeBatch() });
+    this.lifeZero();
     if (!this.table && this.you.life <= 0) this.lose('life total reached 0');
     return k;
   }
   win(reason) { if (this.table) return this.table.declare(this, reason); if (this.over) return; this.over = true; this.won = true; this.winTurn = this.turn; this.winReason = reason; this.note(`WIN — ${reason}`); }
   lose(reason) { if (this.table) return this.table.eliminate(this, reason); if (this.over) return; if (!/conced/i.test(String(reason || '')) && this.bf.some(o => !o.neutered && require('./read/cant_lose').statics(o.def).some(x => x.rd.who === 'you' || x.rd.who === 'all'))) return; this.over = true; this.won = false; this.winReason = reason; this.note(`LOSS — ${reason}`); }
 
+  /** T326 (Enduring Angel, read/replacement.js def.lifeZeroTransform): when this player's life total would be reduced to 0 or less,
+   *  an untransformed one they control transforms and their life total becomes N instead (one of them; the first) */
+  lifeZero() {
+    if (this.you.life > 0 || this.over || this.eliminated) return false;
+    const o = this.bf.find(x => !x.neutered && !x.phasedOut && x.def.lifeZeroTransform && x.def.backDef && !x.frontDef);
+    if (!o) return false;
+    const n = o.def.lifeZeroTransform; this.transform(o); if (!o.frontDef) return false;   // it didn't transform: the life total stays (and that player loses)
+    this.you.life = n; this.dirty();
+    this.note(`    ${o.def.name}: transforms instead, and ${this.name}'s life total becomes ${n}`);
+    return true;
+  }
   sba() {
     // Damage being dealt (Game#dmgBatch): its triggers trigger first, the state-based actions follow as the batch closes.
     { const T = this.table || this; if (T.dmgOpen || T.resolveOpen) { T.sbaWanted = true; return; } }   // 704.3: none while a spell or ability resolves (Table#run)
@@ -2814,6 +2827,16 @@ class Game {
     if (this.dungeon) require('./dungeons').check(this);   // P26f: a dungeon on its bottommost room is completed (704.5t)
     if (this.phased && this.phased.length) this.phaseInLeft();   // P26f: "until <source> leaves the battlefield" phasing ends
     this.stateTriggers();
+    this.staticWins();
+  }
+  /** T326 (Promising Stairs): "You win the game if <condition>." as a static ability: checked with the state-based actions; the win
+   *  goes through Game#win (Table#declare, which "can't win" stops) */
+  staticWins() {
+    if (this.over || this.eliminated) return;
+    for (const o of this.bf) { if (o.phasedOut || o.neutered) continue;
+      for (const rec of o.def.statics || []) { const L = (rec.a && rec.a.effects) || [];
+        if (L.length !== 1 || L[0].op !== 'branch' || !L[0].condition || (L[0].sub || []).length !== 1 || L[0].sub[0].op !== 'win_game') continue;
+        if (require('./filter').condition(this, L[0].condition, { src: o, obj: o }) === true) { this.note(`${o.def.name}: ${String(L[0].condition.text || '').replace(/^if /i, '')}`); this.win(o.def.name); return; } } }
   }
   /**
    * State-triggered abilities (603.8, state-triggers.js): each triggers as soon as its state holds, and not again while it is
@@ -4346,6 +4369,8 @@ class Game {
     if (!combat && src && src.def && (src.def.colors || []).includes('R')) { const k = this.table ? this.table.turnId() : this.turnKey; if (srcCtl.redNcKey !== k) { srcCtl.redNcKey = k; srcCtl.redNc = 0; } srcCtl.redNc += amount; }
     // "if a player was dealt 6 or more combat damage this turn" (Sidequest: Play Blitzball): combat damage each player took this turn
     if (combat && !to && pl) { const rr = pl.game ? pl.game.you : pl.you ? pl.you : pl, k = this.dmgKey(); if (rr && typeof rr === 'object') { if (rr.cmbKey !== k) { rr.cmbKey = k; rr.cmbN = 0; } rr.cmbN += amount; } }
+    // T326 (Chandra, Fire of Kaladesh): "if Chandra has dealt 3 or more damage this turn": what this object dealt this turn
+    if (src) { const k = this.dmgKey(); if (src.dealtAmtKey !== k) { src.dealtAmtKey = k; src.dealtAmt = 0; } src.dealtAmt += amount; }
     const r = { src: src || null, srcCtl, by: this, to: to || null, pl: to ? null : pl, amount, combat: !!combat, step: step || null, first: to ? to.hurtKey !== this.dmgKey() && !(T.dmgOpen || []).some(x => x.to === to) : true };
     // Excess damage (120.4a): what is beyond lethal damage for a creature (1 from a deathtouch source; the damage already
     // marked counts, this batch's earlier records too), beyond its loyalty for a planeswalker, beyond its defense for a battle;
@@ -7308,6 +7333,18 @@ class Game {
           if (pick) { this.move(pick, 'exile'); if (pick.zone === 'exile') { pick.exiledWith = obj; obj.addPaid = true; this.note(`    ${d.name}: exiles ${pick.def.name} from the graveyard as its additional cost`); } }
           continue;
         }
+        if (ard.act === 'teamwork') {   // T326 (teamwork N, 702.xxx): tap untapped creatures you control with total power N or more
+          const cands = this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && !o.tapped && (o.home || this) === this && this.isCreature(o) && !this.sources().some(s => s.obj === o));
+          const pw = o => Math.max(0, this.chars(o).power || 0), tot = cands.reduce((a, o) => a + pw(o), 0);
+          if (want && tot >= ard.n) {
+            // the fewest power spent: one creature big enough alone, the smallest such; else the biggest first until it is enough
+            const one = cands.filter(o => pw(o) >= ard.n).sort((a, b) => pw(a) - pw(b))[0];
+            const picks = one ? [one] : []; if (!one) { let sum = 0; for (const o of cands.slice().sort((a, b) => pw(b) - pw(a))) { if (sum >= ard.n) break; picks.push(o); sum += pw(o); } }
+            for (const o of picks) o.tapped = true; this.dirty(); this.tappedNow(picks); obj.addPaid = true;
+            this.note(`    ${d.name}: taps ${picks.map(o => o.def.name).join(', ')} for teamwork`);
+          }
+          continue;
+        }
         if (ard.act === 'blight') { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o)); if (want && cands.length) { this.payBlight(obj, { n: ard.n, cands }); obj.addPaid = true; } }
         else if (want && KA.can(this, { act: 'evidence', n: ard.n }, obj) && KA.perform(this, { act: 'evidence', n: ard.n }, obj)) obj.addPaid = true;
         continue;
@@ -8220,6 +8257,7 @@ class Game {
         X({ gyExileSingle: { n: p.n, kind: p.kind, gys } }); break;
       }
       // T344: "Reveal the player you chose" (Stalking Leonin): this permanent's choice; none made, no activation
+      case 'reveal_hand': X({ revealHand: true }); break;   // T326 (Sasaya)
       case 'reveal_choice': { const v = obj[p.key]; if (v == null || (p.key === 'chosenPlayer' && v !== this && !(v.game || v.you))) return null; X({ revealChoice: p.key }); break; }
       // T324: "Put a creature card exiled with this permanent into its owner's graveyard" (Shelob): a card this permanent exiled
       case 'exiled_to_gy': {
@@ -8656,6 +8694,7 @@ class Game {
       if (picks.length === sp.n) { this.note(`    exiles ${picks.map(o => o.def.name).join(', ')} from a graveyard`); for (const o of picks) (games.find(h => h.you.graveyard.includes(o)) || this).move(o, 'exile'); costExiled = picks; }
       else this.skip(obj.def.name, 'cost not paid: no graveyard with ' + sp.n + ' such cards');
     }
+    if (ex && ex.revealHand) { this.note(`    reveals ${this.name}'s hand: ${this.you.hand.map(o => o.def.name).join(', ') || 'no cards'}`); if (this.table) for (const h of this.table.games) if (h !== this && !h.eliminated) this.looked(this.you.hand.slice(), 'hand', h); }   // T326 (Sasaya)
     if (ex && ex.revealChoice) {   // T344: the choice is shown to every player (a secret one is secret no longer)
       const k = ex.revealChoice, v = obj[k], CW = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
       if (obj.secret) obj.secret[k] = false;
