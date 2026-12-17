@@ -15150,5 +15150,19 @@ row("op's hand looked at, nothing moves; my top four stay my top four", () => {
   check('looked at a hand', H.log(/hand/i).length > 0, H.log(/Spy|look|hand/i, 6));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Contagion: "Distribute two -2/-1 counters among one or two target creatures." with the data's filter words the distribution
+// (read/put_counter.js ownQual))
+console.log("Contagion: two -2/-1 counters distributed among one or two target creatures");
+for (const ai of [true, false]) row(`op's Gray Ogre and Memnite: one each (person), ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Contagion'], op: ['Gray Ogre', 'Memnite'], op2: [] }, { ai, cards });
+  const go = H.put('op:Gray Ogre'), mm = H.put('op:Memnite'); H.settle();
+  if (!ai) H.ans.targets = ['Gray Ogre', 'Memnite'];
+  H.cast('me:Contagion', { pool: ['B', 'B', 'C', 'C', 'C'] }); H.settle();
+  const c = x => ((x.counters || {})['-2/-1'] || 0);
+  const total = c(go) + c(mm) + (mm.zone !== 'battlefield' ? 1 : 0) + (go.zone !== 'battlefield' ? 1 : 0);
+  check('two -2/-1 counters in all', total === 2, [c(go), c(mm), go.zone, mm.zone, H.log(/Contagion|counter/i, 6)]);
+  if (!ai) check('one each: Memnite dead, Gray Ogre 0/1', mm.zone !== 'battlefield' && go.zone === 'battlefield' && c(go) === 1, [go.zone, mm.zone, c(go)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

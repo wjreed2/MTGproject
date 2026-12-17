@@ -1638,6 +1638,8 @@ function anotherKind(g, e, ctx, rd, by) {
 }
 /** Counters that hurt the permanent they are put on (a -1/-1 counter shrinks it, a stun counter keeps it tapped, a bounty counter marks it). */
 const HARM_COUNTERS = new Set(['-1/-1', 'stun', 'bounty']);   // T293: a bounty counter marks a creature for the bounty's destroyer (Bounty Hunter, Mathas)
+// T326 (Contagion's -2/-1): any power/toughness counter that only lowers them is harmful too
+const harmKind = k => HARM_COUNTERS.has(k) || (m => !!m && +m[1] <= 0 && +m[2] <= 0 && (+m[1] < 0 || +m[2] < 0))(/^([+-]?\d+)\/([+-]?\d+)$/.exec(String(k || '')));
 /**
  * put_counter's permanents beyond the controller's own (ownTargets): "each creature" is every player's (Black Sun's
  * Zenith), and a harmful counter on "target creature" is aimed at an opponent's (Contagion Clasp, Yawgmoth): the person is
@@ -1654,7 +1656,7 @@ function wideCounterTargets(g, e, ctx, kind, isPT) {
   if (f.controller === 'you' || (e.target.who && e.target.who !== 'any')) return null;
   const pool = () => (f.controller === 'opp' ? [] : g.bf).concat(g.foreignBf()).filter(fits);
   if (f.all) { if (ctx.announcing) return []; return pool(); }
-  if (!(e.target.n_targets && (HARM_COUNTERS.has(kind) || f.controller === 'opp'))) return null;
+  if (!(e.target.n_targets && (harmKind(kind) || f.controller === 'opp'))) return null;
   const n = e.target.n_targets;
   const ts = chosen(g, e, ctx, () => {
     const cands = pool().filter(o => legalTarget(g, o, ctx));
