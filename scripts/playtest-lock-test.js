@@ -513,8 +513,8 @@ console.log('reading check');
     // T326: "Cycling—Sacrifice a land" (Edge of Autumn) is read now (played in sim-part-keyword-p50 and sim-part-t326)
     ['cycling', { name: 'Test Tapper', keywords: new Map([['cycling', 'Tap an untapped creature you control']]), text: 'Draw a card.\nCycling—Tap an untapped creature you control.', abilities: [] }, { name: 'Test Edge', keywords: new Map([['cycling', 'Sacrifice a land']]), text: 'Draw a card.\nCycling—Sacrifice a land.', abilities: [] }],
     ['islandcycling', { name: 'Test Odd Islander', keywords: new Map([['islandcycling', '{X}']]), text: 'Islandcycling—Exile a card from your graveyard.', abilities: [] }, { name: 'Test Islander', keywords: new Map([['islandcycling', '{2}']]), text: 'Islandcycling {2}', abilities: [] }],
-    // T326: two kicker costs ("Kicker {1}{U} and/or {B}") are read now (below); a kicker that is not mana is still not
-    ['kicker', { name: 'Test Odd Kicker', keywords: new Map([['kicker', null]]), text: 'Draw a card.\nKicker—Pay 3 life.', abilities: [] }, { name: 'Test Rite', keywords: new Map([['kicker', '{5}']]), text: 'Kicker {5}\nDraw a card.', abilities: [] }],
+    // T326: two kicker costs ("Kicker {1}{U} and/or {B}") and a kicker of parts cards.js reads are read now (below); one it does not read is still not
+    ['kicker', { name: 'Test Odd Kicker', keywords: new Map([['kicker', null]]), text: 'Draw a card.\nKicker—Reveal a Dragon card from your hand.', abilities: [] }, { name: 'Test Rite', keywords: new Map([['kicker', '{5}']]), text: 'Kicker {5}\nDraw a card.', abilities: [] }],
     ['flashback', { name: 'Test Odd Screech', keywords: new Map([['flashback', null]]), text: 'Draw a card.\nFlashback—Tap X untapped white creatures you control.', abilities: [] }, { name: 'Test Looting', keywords: new Map([['flashback', '{2}{R}']]), text: 'Draw a card.\nFlashback {2}{R}', abilities: [] }],
     ['foretell', { name: 'Test Starnheim', keywords: new Map([['foretell', '{X}{X}{W}']]), text: 'Draw a card.\nForetell {X}{X}{W}', abilities: [] }, { name: 'Test Bolt', keywords: new Map([['foretell', '{R}']]), text: 'Draw a card.\nForetell {R}', abilities: [] }],
     ['madness', { name: 'Test Mad', keywords: new Map([['madness', null]]), text: 'Draw a card.\nMadness—Sacrifice X creatures.', abilities: [] }, { name: 'Test Temper', keywords: new Map([['madness', '{R}']]), text: 'Draw a card.\nMadness {R}', abilities: [] }],
@@ -528,6 +528,10 @@ console.log('reading check');
     check('flashback: so that card is verified', L.cleanState(scr, new Set(['keyword:flashback']), new Set(), true) === 'verified'); }
   // T326: "Kicker {1}{U} and/or {B}" (702.33b) is read (read/keyword.js costs; Game#castable and engine2/live pay each; played in
   // sim-part-t326-test.js — Stormscape Battlemage, Archangel of Wrath, Illuminate — and live-play-test.js, the person's two asks)
+  // T326: a kicker of parts cards.js parseOptCost reads ("Kicker—Pay 3 life", "Kicker—Sacrifice a creature") is read: Game#castable
+  // kickParts, #cast pays them (scripts/sim-part-t326-test.js plays Vayne's Treachery, Blood Tribute, Primal Growth)
+  { const pk = { name: 'Test Life Kicker', keywords: new Map([['kicker', null]]), text: 'Draw a card.\nKicker—Pay 3 life.', abilities: [] };
+    check('kicker: "Kicker—Pay 3 life" is read, keyword:kicker only', !L.partsOf(pk).has('words:keyword:kicker') && L.partsOf(pk).has('keyword:kicker'), [...L.partsOf(pk)]); }
   { const bm = { name: 'Test Battlemage', keywords: new Map([['kicker', '{1}{U} and/or {B}']]), text: 'Kicker {1}{U} and/or {B}', abilities: [] };
     check('kicker: "Kicker {1}{U} and/or {B}" is read, keyword:kicker only', !L.partsOf(bm).has('words:keyword:kicker') && L.partsOf(bm).has('keyword:kicker'), [...L.partsOf(bm)]);
     check('kicker: so that card is verified', L.cleanState(bm, new Set(['keyword:kicker']), new Set(), true) === 'verified'); }

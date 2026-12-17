@@ -2137,6 +2137,10 @@ function makePilot(options) {
       // T246: an optional blight / collect evidence cost: blight only onto a creature of ours that survives it; evidence when the graveyard holds enough
       // T326: exile a card from the graveyard (Redemptor Dreadnought): when there is one (its line reads it: the pump is the card's power)
       if (kind === 'opt_kw' && spec.act === 'exile_gy') return g.you.graveyard.some(o => !spec.type || o.def.types.has(spec.type)) ? 1 : 0;
+      // T326: a kicker that is not mana: a sacrifice of a token or of a creature of little worth (power 1 or less), a creature tapped
+      // (not in combat: our own main phase), a land returned only with plenty of them, life while well above 15
+      if (kind === 'kicker' && spec.parts) return spec.parts.every(p => p.kind === 'sacrifice' ? F.select(g, p.what, obj).filter(o => o !== obj && o.zone === 'battlefield' && !o.isCommander && (o.isToken || (g.isCreature(o) ? g.chars(o).power <= 1 : !o.def.isLand && (o.def.mv || 0) <= 2))).length >= p.n
+        : p.kind === 'tap' ? true : p.kind === 'return' ? g.bf.filter(o => o.def.isLand).length >= 6 + p.n : p.kind === 'life' ? g.you.life - p.n >= 15 : p.kind === 'discard' ? g.you.hand.filter(o => o !== obj).length >= p.n + 2 : false) ? 1 : 0;
       if (kind === 'opt_kw') return spec.act === 'blight' ? (g.bf.some(o => o.zone === 'battlefield' && g.isCreature(o) && !o.isCommander && g.chars(o).toughness - (o.damage || 0) > spec.n) ? 1 : 0) : 1;
       if (kind === 'splice') {
         if (!card) return 0;
