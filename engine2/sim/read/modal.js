@@ -114,6 +114,9 @@ function readHead(head, n) {
   for (const s of ss.slice(1)) {
     if (/^you may choose the same mode more than once$/.test(s)) { out.repeat = true; continue; }
     if (/^activate only\b/.test(s)) continue;
+    // e2 (Call Damage Control): "Choose up to two. Return those cards from your graveyard to your hand." the modes are the cards
+    // ("• Target artifact card."); the data files each mode as that return (checked by the caller: out.returnThose)
+    if (/^return those cards from your graveyard to your hand$/.test(s)) { out.returnThose = true; continue; }
     // T326 day A (Outlaws' Merriment): "Create a red and white creature token with those characteristics." the modes are the
     // tokens' characteristics; the data's modes are those create_token effects, each whole (colours included)
     if (/^create an? [a-z ]+ creature token with those characteristics$/.test(s)) continue;
@@ -155,6 +158,9 @@ function readChoice(e, words) {
   // T326: "then put two cards from your hand both on top of your library or both on the bottom of your library" (Dream Cache)
   if (opts.length === 2 && /\bput (?:two|three|\d+) cards from your hand both on top of your library or both on the bottom of your library\b/.test(w) && opts.every(o => [].concat(o).length === 1 && [].concat(o)[0] && [].concat(o)[0].op === 'tuck')) return { form: 'choice' };
   if (opts.length === 2 && /^(?:destroy|exile) all [a-z ]+ or all [a-z ]+\./.test(w)) return { form: 'choice' };
+  // T326: "tap all untapped creatures that share a creature type with it or untap all tapped creatures that share a creature type
+  // with it" (Faces of the Past): one of the two, chosen as it resolves
+  if (opts.length === 2 && /\btap all untapped ([a-z ]+?) or untap all tapped \1\.?$/.test(w) && [].concat(opts[0]).length === 1 && [].concat(opts[0])[0].op === 'tap' && [].concat(opts[1]).length === 1 && [].concat(opts[1])[0].op === 'untap') return { form: 'choice' };
   // T217: "Choose odd or even. <Destroy / Exile / Return> each creature with mana value / power of the chosen quality." filed as
   // two modes, one per quality (Extinction Event, Mutinous Massacre, Zimone's Hypothesis): the choice is made as it resolves
   if (opts.length === 2 && /^(?:then )?choose odd or even\. (?:destroy|exile|return) each creature with (?:mana value|power) of the chosen quality\b/.test(w)
@@ -315,6 +321,11 @@ function readAll(e, text, def) {
   // chooses, after it is found (read/search_library.js to 'choice'; OPS.modal runs the first option only)
   if (!ws && n === 2 && e.modes.options.every(o => { const l = [].concat(o); return l.length === 1 && l[0] && l[0].op === 'search_library'; })
     && /\bput (?:it|that card) into your hand or (?:into your )?graveyard\b/i.test(et || text) && !/\bchoose\b/i.test(et || text)) return { form: 'by', by: 'search_library', first: true, modes: null };
+  // T326: "You may put a creature card and/or a land card from among them into your hand" (Relentless Pursuit) filed as two
+  // modes, each one kind of card: not modal; the first option's search reads the whole sentence (read/search_library.js 'among',
+  // find.each: up to one card of each kind)
+  if (!ws && n === 2 && /^you may put an? [a-z]+ card and\/or an? [a-z]+ card from among them into your hand\.?$/i.test(String(et || text || '').trim()) && e.modes.options.every(o => { const l = [].concat(o); return l.length === 1 && l[0] && l[0].op === 'search_library'; })
+    && (() => { try { const r = require('./search_library').read(JSON.parse(JSON.stringify([].concat(e.modes.options[0])[0])), { text: String(text || et || '') }, def); return !!r && !r.unread && r.form === 'among' && r.find && Array.isArray(r.find.each) && r.find.each.length === 2; } catch (_) { return false; } })()) return { form: 'by', by: 'search_library', first: true, modes: null };
   // POOLB endure (701.63): "<it> endures N" = put N +1/+1 counters on it or create an N/N white Spirit token, chosen as it
   // resolves by its controller (608.2d): the data's two options, one a +1/+1 put_counter and one a white Spirit token
   if (!ws && n === 2 && /\bendures? (?:\d+|x)\b/i.test(et || text) && !/\bendures? (?:\d+|x)\b[^.]*\bendures?\b/i.test(et || text)) {
@@ -433,6 +444,9 @@ function readAll(e, text, def) {
   if (cost === 'spree') return { form: 'modes', modes, min: 1, max: n, chooser: 'you', repeat: false, unchosen: null, more: null, cost: 'spree', at: 'cast', diffNames };
   const hd = readHead(head || text, n);
   if (hd.unread) return { form: 'unread', modes, unread: hd.unread, part: hd.part || 'modal', parked: false };
+  if (hd.returnThose) { delete hd.returnThose;
+    if (!e.modes.options.every(o => { const l = [].concat(o); return l.length === 1 && l[0] && l[0].op === 'return_from_gy' && l[0].zone_to === 'hand' && l[0].target && l[0].target.n_targets === 1 && /^target [a-z]+ card\.?$/i.test(String(l[0].text || '').trim()); }))
+      return { form: 'unread', modes, unread: head || text, part: 'modal', parked: false }; }
   // an escalate cost whose words cards.js could not read (def.optUnread): one mode only would be a guess
   if (kws.has('escalate') && def && def.opt && !def.opt.escalate) return { form: 'unread', modes, unread: 'escalate cost: ' + String((def.optUnread || []).find(x => /^escalate/.test(x)) || ''), part: 'cost: escalate', parked: false };
   return Object.assign({ form: 'modes', modes, at: 'cast', diffNames, cost: kws.has('escalate') ? 'escalate' : kws.has('entwine') ? 'entwine' : null }, hd);

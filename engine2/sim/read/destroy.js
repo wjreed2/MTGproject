@@ -91,6 +91,10 @@ function nounFilter(n) {
   if (T[w]) return { types: [T[w]] };
   const m = /^non(land|creature|artifact) (permanent|creature)$/.exec(w);
   if (m) return { types: [m[2]], text: 'non' + m[1] };
+  // e2 (Deadly Vanity): "creature or planeswalker", "creatures and planeswalkers": either card type (filter.js types: any of them)
+  const two = /^([a-z]+?)(?:ies|s)? (?:or|and) ([a-z]+)$/.exec(w);
+  if (two) { const a = T[two[1]], b = T[two[2]];
+    if (a && b && a !== 'permanent' && b !== 'permanent' && a !== b) return { types: [a, b] }; }
   return null;
 }
 
@@ -150,6 +154,9 @@ function classify(e, rd, w0, at, def, a, own) {
   if (/^(?:then )?destroy that permanent$/.test(w) && /\ba permanent'?s ability is countered this way,? destroy that permanent\b/.test(at)) return set('countered', { targets: false, anaphor: 'that' });
   rd.thatPlayer = /\bthat player destroys\b/.test(w);
   rd.anyNumber = /\bany number of (?:other )?target\b/.test(w);
+  // T326 (Path of Mettle // Metzali): "Choose a creature at random that attacked this turn. Destroy that creature.": not a target;
+  // one of every player's creatures that attacked this turn, at random (effects.js destroy rand_attacked)
+  if (/^choose a creature at random that attacked this turn\.? destroy that creature$/.test(w)) return set('rand_attacked', { targets: false });
   // T326: "choose target nonland permanent you control and up to two target nonland permanents you don't control. Destroy one of
   // them at random." (Capricious Efreet): the targets, then one of those still legal at random (effects.js destroy rand_of)
   { const m = /^choose target (nonland )?permanent you control and up to (\w+) target (nonland )?permanents you don'?t control; one of them at random$/.exec(lc(f.text || '').trim());

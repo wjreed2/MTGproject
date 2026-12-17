@@ -206,7 +206,7 @@ row('Collective Restraint: each attacker costs X = basic land types among its co
 // -- Kenessos, Priest of Thassa: "If you would scry a number of cards, scry that many cards plus one instead." --
 row('Kenessos: its controller\'s scry 1 (Opt) is a scry 2; another player\'s is not', (H, a, d, e, L) => {
   H.put(a + ':Kenessos, Priest of Thassa');
-  const seen = []; for (const s of [a, d]) { const g = H.G(s), em = g.emit.bind(g); g.emit = (ev, x) => { if (ev === 'scry_or_surveil') seen.push(s + ':' + x.n); return em(ev, x); }; }
+  const seen = []; for (const s of [a, d]) { const g = H.G(s), em = g.emit.bind(g); g.emit = (ev, x) => { if (ev === 'scry_or_surveil' && !(x && x.fwd)) seen.push(s + ':' + x.n); return em(ev, x); }; }
   H.cast(a + ':Opt'); H.cast(d + ':Opt');
   check(L + ': a scried 2, d scried 1', seen.join(',') === a + ':2,' + d + ':1', seen);
   noGap(H, L);

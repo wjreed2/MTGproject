@@ -95,6 +95,7 @@ function readFilter(s0) {
     else if ((m = /\s+of the chosen type$/.exec(s))) out.adj.chosenType = true;
     else if ((m = /\s+named ([^,]+)$/.exec(s))) out.adj.named = m[1];
     else if ((m = /\s+with ([a-z ]+?)$/.exec(s)) && m[1].split(/ or | and /).every(k => KWS.has(k))) out.adj.kws = m[1].split(/ or | and /);
+    else if ((m = /\s+with ([a-z ]+(?:, [a-z ]+)+)$/.exec(s)) && m[1].split(/,? (?:or|and) |, /).every(k => KWS.has(k))) out.adj.kws = m[1].split(/,? (?:or|and) |, /);   // T326 (Path of Mettle): "with first strike, double strike, vigilance, or haste": any of them
     else break;
     post.push(m[0]); s = s.slice(0, s.length - m[0].length);
   }

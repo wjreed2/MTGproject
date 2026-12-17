@@ -735,6 +735,9 @@ function formOf(a, e, def) {
       // Game#rules), a standing prevention ('If a source would deal damage to you …, prevent all but 1 of that damage.':
       // prevent.js reads the emblem's rdPrev), a cast ban ('Your opponents can't cast noncreature spells.': Table#locksOn).
       // One sentence only, read whole; anything else stays unread.
+      // e2 (Gideon of the Trials): "As long as you control a Gideon planeswalker, you can't lose the game and your opponents can't win
+      // the game.": Table#_cantStatic asks the emblem's holder for a planeswalker of that subtype
+      { const cm = !toOpp && /^as long as you control an? [a-z]+ planeswalker, you can'?t lose the game and your opponents can'?t win the game\.?$/i.exec(em[1].trim()); if (cm) return { form: 'emblem', text: em[1], how: 'cantlose', pwSub: /an? ([a-z]+) planeswalker/i.exec(em[1])[1].toLowerCase() }; }
       if (!toOpp && /^[^.]+\.?$/.test(em[1].trim())) {
         const kwm = /\bcards? in your graveyard ha(?:s|ve) (retrace|dredge)\b/i.exec(em[1]);
         if (kwm) { const e2 = { op: 'grant_ability', keyword: lc(kwm[1]), text: em[1] }; if (gyKwOf({ kind: 'static', text: em[1] }, e2)) return { form: 'emblem', text: em[1], how: 'grant', grantE: e2 }; }

@@ -245,6 +245,8 @@ function read(e, a, def, where, cl, bw, effs) {
     rd.form = 'replace'; rd.who = dataWho;
     // a tail (M1 replacement effects): only the draw replacements rules.js applies are read; the rest stay unread so the lock
     // keeps those cards out of "verified"
+    // "You draw cards from the bottom of your library rather than the top" (River Song): Game#draw takes the bottom card
+    if (/^(?:[^—]+ — )?you draw cards from the bottom of your library rather than the top\.?$/.test(lc(at).trim())) { rd.bottom = true; return rd; }
     if (a && !require('../rules').classifyReplacement({ a })) rd.unread = 'draw replacement not modelled (M1): ' + lc(at).slice(0, 80);
     return rd;
   }

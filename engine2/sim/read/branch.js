@@ -189,6 +189,7 @@ const READ = [
   // P33g: "if you control the creature with the greatest power or tied for the greatest power" (Thickest in the Thicket, Triumph
   // of Cruelty): ahead of the generic "if you control <clause>" reading, which cannot count it
   [/^if you control the creature with the greatest power or tied for the greatest power$/, () => ({ k: 'greatest_power' })],
+  [/^if a creature is attacking and a creature is blocking$/, () => ({ k: 'combat_att_blk' })],   // e2 (Fated Clash's flash: filter.js, any player's)
   // P41: "If it doesn't have suspend, it gains suspend" — the card this ability just exiled (Game#hasSuspend)
   [/^if (?:it|that card) doesn'?t have suspend$/, () => ({ k: 'no_suspend' })],
   // T326 (Gandalf of the Secret Fire): "Then if the exiled card doesn't have suspend, it gains suspend" after a cast trigger's
@@ -251,6 +252,7 @@ const READ = [
   // T326 (Azor's Gateway): "If cards with five or more different mana values are exiled with Azor's Gateway": the cards this
   // permanent exiled (exiledWith), their mana values (filter.js)
   [/^if cards with (\w+) or more different mana values are exiled with (.+)$/, (m, t, raw) => (num(m[1]) == null || !(/^(?:~|this [a-z]+)$/.test(m[2]) || nameWord(m[2].split(/[ ,']/)[0], raw)) ? null : { k: 'exiled_with_mvs', n: num(m[1]) })],
+  [/^if you paid (\w+) or more \{e\} this way$/, m => (num(m[1]) == null ? null : { k: 'energy_paid', n: num(m[1]) })],   // e2 (Vault 112: read/remove_counter.js energy_any)
   [/^if (\w+) or more \{e\} (?:was|were) paid this way$/, m => (num(m[1]) == null ? null : { k: 'energy_paid', n: num(m[1]) })],   // T326 (Wheel of Potential: ctx.energyPaid, filter.js)
   [/^if no (?:creature|permanent) got votes$/, () => ({ k: 'no_votes' })],   // T326 (Vault 11: Voter's Dilemma: the ability's vote, ctx.votes; filter.js)
   [/^if there are (\w+) or more different names among unlocked doors of rooms you control$/, m => (num(m[1]) == null ? null : { k: 'room_door_names', n: num(m[1]) })],   // T326 (Promising Stairs: filter.js)

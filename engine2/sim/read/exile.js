@@ -284,6 +284,10 @@ function classify(e, rd, w, at, def, a) {
   // exile's (whose each_player, whole); this one is "exile all creatures"
   { const m4 = /^(exile all [a-z ]+?) and (?:all )?graveyards$/.exec(w), L = m4 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
     if (m4 && !lc(e.text) && nx && nx.op === 'exile' && nx.target && nx.target.who === 'each_player' && nx.target.object && nx.target.object.all && nx.target.object.zone === 'graveyard') w = m4[1]; }
+  // T326: "Exile this artifact and all cards from all graveyards" (Silent Gravestone) with no words of its own: the graveyards
+  // are the next exile's (whose each_player, whole); this one is the permanent itself
+  { const m5 = /^exile this (?:artifact|creature|enchantment|permanent) and all cards from all graveyards$/.exec(w), L = m5 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
+    if (m5 && !lc(e.text) && f.or_self && nx && nx.op === 'exile' && nx.target && nx.target.who === 'each_player' && nx.target.object && nx.target.object.all && nx.target.object.zone === 'graveyard') return set('it', { it: 'self', alsoBattlefield: true }); }
   if (/^(?:you may )?exile (?:it|that card|that creature)(?: from (?:your|its owner'?s|their) graveyard)?$/.test(w) && from !== 'library' && from !== 'hand' && from !== 'stack') {
     if (f.or_self) return set('it', { it: 'self', alsoBattlefield: true });
     // T189: a trigger about this permanent alone ("When this permanent is put into a graveyard from the battlefield, exile it"):
@@ -457,6 +461,8 @@ function classify(e, rd, w, at, def, a) {
       const nb = pl && a && Array.isArray(a.effects) ? a.effects[a.effects.indexOf(e) + 1] : null;
       const cm = nb && nb.condition && /^if the total mana value of the cards exiled this way is (\d+) or less$/i.exec(String(nb.condition.text || '').trim());
       if (pl) return set('library', { all: undefined, bottom: undefined, whose, untilNonland: false, look: null, pick: null, pushLuck: { cap: cm ? +cm[1] : null } }); }
+    // e2 (Vault 112): "shuffle your library, then exile that many cards from the top": the shuffle first (effects.js rd.shuffleFirst)
+    if (/^shuffle your library, then exile\b/.test(w) && whose === 'you') rd.shuffleFirst = true;
     const out = set('library', Object.assign({ all, bottom, whose, untilNonland: /\buntil (?:you|they) exile a nonland card\b/.test(w) || /until they exile a nonland card/i.test(String((e.n && e.n.formula) || '')), look, pick: look ? 1 : null }, um ? { untilMv: +um[1] } : {}));
     // T56 (silent-fault detector): words that exile or reveal "until <something>" with no until reading, or "the top X cards" with
     // no amount, would exile ONE card whatever it is and say nothing: a gap instead (the lock counts the card words:exile)
@@ -555,6 +561,10 @@ function classify(e, rd, w, at, def, a) {
   // your hand"): not one zone's exile
   if (/\b(?:graveyard|hand|library),? (?:hand,? )?(?:and|or) (?:library|hand|graveyard)\b|\bor a (?:card|permanent)\b[^.]*\b(?:hand|graveyard|control)\b|\bfrom (?:the battlefield|exile) and\b|\band (?:all )?(?:cards from )?(?:all )?graveyards\b/.test(w)) { rd.unread = w; return set('unread'); }
   if (/^(?:you may )?exile (?:all |each |target |up to \w+ target |\w+ )?[^.]*\bcards?\b[^.]*\bfrom\b[^.]*\b(?:graveyards?|hand|library)\b/.test(w)) { rd.unread = w; return set('unread'); }
+  // T326: "Target opponent exiles a creature or planeswalker they control with the greatest mana value among creatures and
+  // planeswalkers they control" (End of the Hunt): an edict among their creatures and planeswalkers of greatest mana value
+  { const m = /^(target opponent|target player|each opponent|each player) exiles a creature or planeswalker they control with the greatest mana value among creatures and planeswalkers they control$/.exec(w);
+    if (m && (f.types || []).slice().sort().join() === 'creature,planeswalker') return set('edict', { whose: /^each opponent/.test(m[1]) ? 'each_opponent' : /^each player/.test(m[1]) ? 'each_player' : 'target', n: 1, greatest: 'mv', ownQual: true }); }
   // "Target opponent exiles a creature they control" / "each opponent exiles …": that player chooses which (an edict)
   { const m = /^(target opponent|target player|each opponent|each player|that player|defending player) exiles (a|an|one|two|three) ([a-z ,]+?)(?: they control| of their choice)+$/.exec(w);
     if (m) return set('edict', { whose: /^each opponent/.test(m[1]) ? 'each_opponent' : /^each player/.test(m[1]) ? 'each_player' : /^target/.test(m[1]) ? 'target' : 'that', n: num(m[2]) || 1 }); }

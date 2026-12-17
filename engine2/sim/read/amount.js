@@ -363,6 +363,9 @@ function family(s) {
   // T26: 'for each {S} spent to cast this spell' (Search for Glory, Tundra Fumarole): the mana from snow sources spent on it
   // (Game#cast obj.spentSnow, one entry per unit)
   if (/^for each \{s\} spent to cast this spell$/.test(s)) return { what: 'count', count: 'snowSpent', t26: true };
+  // e2 (Marut): "create a Treasure token for each mana from a Treasure spent to cast it": its own payment's Treasure mana
+  // (Game#cast obj.treasureMana; filter.js treasureSpent)
+  if (/^(?:for each )?mana from a treasure spent to cast (?:it|this creature|this spell)$/.test(s)) return { what: 'count', count: 'treasureSpent', t26: true };
   // T201: "the number of opponents / players who control [at least two] more lands / creatures than you" (Priest of the Blessed
   // Graf, Heidegger, Oreskos Explorer, Surveyor's Scope): the living players whose count of that kind is at least yours plus N
   // (before this the words were counted as permanents and gave a wrong number silently)
@@ -487,6 +490,8 @@ function readOf(n) {
   // T326 (Multani, Maro-Sorcerer): "the total number of cards in all players' hands": every living player's hand (filter.js ownAmount)
   if (n.kind === 'variable' && /^the (?:total )?number of cards in all players'? hands$/i.test(String(n.formula || '').trim())) return { what: 'count', count: 'allHands', words: n.formula, t22: true };
   if (n.kind === 'fixed') return { what: 'fixed', value: n.value == null ? 1 : n.value };
+  // e2 (Marut): "for each mana from a Treasure spent to cast it" filed as a count of those words (filter.js treasureSpent)
+  if (n.kind === 'count' && n.of && /^mana from a treasure spent to cast (?:it|this creature|this spell)$/i.test(String(n.of.text || '').trim())) return { what: 'count', count: 'treasureSpent', words: n.of.text, t26: true };
   if (n.kind === 'destroyed_way') return n.unread ? { what: 'count', count: 'step', unread: 'destroyed this way' } : { what: 'count', count: 'step', words: 'destroyed this way' };
   if (n.kind === 'x' && !n.formula) return { what: 'x', from: 'paid' };
   // T326: "3, or 5 if you've drawn two or more cards this turn" (Galvanize's damage, its "instead" sentence filed as the amount):

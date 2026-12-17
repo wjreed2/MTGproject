@@ -271,6 +271,8 @@ function readSentence(s0, rest) {
   if ((m = /^all (combat |noncombat )?damage that would be dealt to (.+?)(?: by (.+?))? is dealt to (.+?) instead$/.exec(s))) {
     out.combat = comb(m[1]); out.redirect = readRedirect(m[4]); if (/ you control$/.test(m[4])) out.redirectYou = true;
     if (!out.redirect || !setTo(m[2]) || !setFrom(m[3] || '')) return fail();
+    // T326: "… by target unblocked creature is dealt to its controller instead" (Mirror Strike): "its" is that source's
+    if (out.redirect === 'host_ctl' && m[4] === 'its controller' && out.from && out.from.target) out.redirect = 'source_ctl';
     return noTail() ? out : null;
   }
   if ((m = /^the next (\w+) damage that would be dealt to (.+?) is dealt to (.+?) instead$/.exec(s))) {

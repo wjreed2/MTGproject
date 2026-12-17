@@ -2314,6 +2314,17 @@ function makePilot(options) {
         if (ops.length === 2 && ops.includes('tap') && ops.includes('untap') && ctx && ctx.picked) {
           const tgt = (M.options || []).flatMap(o => [].concat(o)).map(x => ctx.picked.get(x)).find(v => v && v.length);
           if (tgt && tgt[0] && tgt[0].def) { const i = ops.indexOf(this.chooseTapOrUntap(g, tgt[0], ctx)); if (i >= 0 && legal.includes(i)) return [i]; } } }
+      // T326: "tap all untapped <X> or untap all tapped <X>" (Faces of the Past): the one that does more for us: tapping theirs
+      // and not ours, untapping ours and not theirs (each creature the option's filter covers, as it resolves)
+      { const os = M.options || [], one = o => [].concat(o).length === 1 ? [].concat(o)[0] : null;
+        const ti = os.findIndex(o => one(o) && one(o).op === 'tap'), ui = os.findIndex(o => one(o) && one(o).op === 'untap');
+        if (os.length === 2 && ti >= 0 && ui >= 0 && [ti, ui].every(i => one(os[i]).target && one(os[i]).target.object && one(os[i]).target.object.all)) {
+          const games = g.table ? g.table.games.filter(h => !h.eliminated) : [g], ref = ctx && ctx.evt && ctx.evt.obj;
+          const hit = i => { const f = Object.assign({}, one(os[i]).target.object, { controller: null, all: null }); try { return games.flatMap(h => h.bf.filter(o => F.matches(h, f, o, ctx && ctx.src, ref))); } catch (_) { return []; } };
+          const val = (i, tap) => hit(i).filter(o => !!o.tapped !== tap).reduce((k, o) => k + ((o.home || g) === g ? (tap ? -1 : 1) : (tap ? 1 : -1)), 0);
+          const vt = val(ti, true), vu = val(ui, false);
+          if ((vt > 0 || vu > 0) && legal.includes(vt >= vu ? ti : ui)) return [vt >= vu ? ti : ui];
+        } }
       // T326: "put a charge counter on it or remove one from it" (Immard, the Stormcleaver; Jinxed Choker): remove one when there
       // is one and removing does something ("When you remove a counter this way, choose one") or the counters hurt us ("deals
       // damage to you equal to the number of charge counters on it"); else put one
