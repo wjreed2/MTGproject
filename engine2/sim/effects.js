@@ -7830,6 +7830,8 @@ const OPS = {
     const rd = e.rd || RCL.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text), kind: 'static' }, ctx.src && ctx.src.def) || {};
     if (ctx.announcing) return false;
     if (rd.unread) return skip(g, ctx, "can't lose the game: " + String(rd.unread).slice(0, 80));
+    // T326 (Angel of Grace): the floor for this turn (read/cant_lose.js floor_turn), as Angel's Grace's (prevent_damage)
+    if (rd.form === 'floor_turn') { if (!g.table) return false; g.floorTurn = { key: g.table.turnId(), floor: rd.floor, src: ctx.src }; g.note(`    until end of turn, damage can't reduce ${g.name}'s life total below ${rd.floor}`); return true; }
     if (rd.form !== 'static' || !rd.turn || !g.table) return false;
     const seats = w => new Set(w === 'you' ? [g.seat] : w === 'opps' ? g.table.living().filter(h => h !== g).map(h => h.seat) : w === 'all' ? g.table.living().map(h => h.seat) : []);
     (g.table.loseBans = g.table.loseBans || []).push({ turn: g.table.turnId(), lose: seats(rd.who), win: seats(rd.noWin), name: cardName(ctx) });

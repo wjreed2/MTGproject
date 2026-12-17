@@ -15738,5 +15738,36 @@ for (const all of [true, false]) row(`op Bolts me; I control ${all ? 'white, blu
   check(all ? 'no life lost' : 'lost 3', g.you.life === l0 - (all ? 0 : 3), [l0 - g.you.life, H.log(/Bolt|prevent|damage/i, 5)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Angel of Grace: "When this creature enters, until end of turn, damage that would reduce your life total to less than 1 reduces it
+// to 1 instead." (read/cant_lose.js floor_turn, effects.js g.floorTurn, prevent.js floor); "{4}{W}{W}, Exile this card from your
+// graveyard: Your life total becomes 10.")
+console.log('Angel of Grace: enters: this turn damage leaves me at 1 at least; from the graveyard: my life total becomes 10');
+row('at 3 life the Angel enters; op Bolts me twice: I end at 1', () => {
+  const H = mk({ me: ['Angel of Grace'], op: ['Lightning Bolt', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.you.life = 3;
+  H.cast('me:Angel of Grace', { pool: ['W', 'W', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me', keepTurn: true }); H.settle();
+  check('first Bolt: at 1', g.you.life === 1 && !g.eliminated, [g.you.life, H.log(/Angel|Bolt|life total/i, 6)]);
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me', keepTurn: true }); H.settle();
+  check('second Bolt: still at 1, still in the game', g.you.life === 1 && !g.eliminated, [g.you.life, g.eliminated]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('the next turn the floor is gone: a Bolt at 3 life takes me to 0', () => {
+  const H = mk({ me: ['Angel of Grace'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.you.life = 3;
+  H.cast('me:Angel of Grace', { pool: ['W', 'W', 'C', 'C', 'C'] }); H.settle();
+  H.turn('op', {}); H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me' }); H.settle();
+  check('at 0 or out', g.you.life <= 0 || g.eliminated, [g.you.life, H.log(/Bolt|life total/i, 4)]);
+});
+row('from the graveyard at 3 life: {4}{W}{W}, exile it: my life total becomes 10', () => {
+  const H = mk({ me: ['Angel of Grace'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.you.life = 3;
+  const an = H.put('me:Angel of Grace', 'graveyard') || H.find('me:Angel of Grace', ['graveyard']);
+  for (const m of ['W', 'W', 'C', 'C', 'C', 'C']) g.you.pool.push(m);
+  const rec = an.def.gyAbilities[0], info = rec && g.graveyardActivatable(an, rec);
+  if (info) { g.activateFromGraveyard(an, rec, info); H.settle(); }
+  check('activated: 10 life, the Angel exiled', !!info && g.you.life === 10 && an.zone === 'exile', [!!info, g.you.life, an.zone, H.log(/Angel|life total/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
