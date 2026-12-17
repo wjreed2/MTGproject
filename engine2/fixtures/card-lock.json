@@ -131,10 +131,6 @@
    "problems": {
     "Nicanzil, Current Conductor": [
      "the deck check never saw this work: Whenever a creature you control explores a nonland card, put a +1/+1 counter on Nicanzil."
-    ],
-    "Topography Tracker": [
-     "the engine can't yet do: If a creature you control would explore, instead it explores, then it explores again.",
-     "the engine can't yet do: When this creature enters, create a Map token. If a creature you control would explore, instead it explores, then it explores again."
     ]
    }
   },
@@ -347,8 +343,7 @@
      "the deck check never saw this work: Target creature gets +2/+2 until end of turn."
     ],
     "Light-Paws, Emperor's Voice": [
-     "the deck check never saw this work: Whenever an Aura you control enters, if you cast it, you may search your library for an Aura card with mana value less than or equal to that Aura and with a different name than each Aura you control, put that card onto the battlefield attached to Light-Paws, then shuffle.",
-     "the engine can't yet do: Whenever an Aura you control enters, if you cast it, you may search your library for an Aura card with mana value less than or equal to that Aura and with a different name than each Aura you control, put that card onto the battlefield attached to Light-Paws, then shuffle."
+     "the deck check never saw this work: Whenever an Aura you control enters, if you cast it, you may search your library for an Aura card with mana value less than or equal to that Aura and with a different name than each Aura you control, put that card onto the battlefield attached to Light-Paws, then shuffle."
     ],
     "Retether": [
      "the deck check never saw this work: Only creatures can be enchanted this way."
@@ -503,9 +498,7 @@
     "Victor, Valgavoth's Seneschal": [
      "the deck check never saw this work: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, surveil 2 if this is the first time this ability has resolved this turn.",
      "the deck check never saw this work: If it's the second time, each opponent discards a card.",
-     "the deck check never saw this work: If it's the third time, put a creature card from a graveyard onto the battlefield under your control.",
-     "the engine can't yet do: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, surveil 2 if this is the first time this ability has resolved this turn.",
-     "the engine can't yet do: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, surveil 2 if this is the first time this ability has resolved this turn. If it's the second time, each opponent discards a card. If it's the third time, put a creature card from a graveyard onto the battlefield under your control."
+     "the deck check never saw this work: If it's the third time, put a creature card from a graveyard onto the battlefield under your control."
     ],
     "Walk-In Closet // Forgotten Cellar": [
      "the deck check never saw this work: When you unlock this door, you may cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it instead."
@@ -669,7 +662,6 @@
      "the deck check never saw this work: Whenever this creature mutates, each opponent loses X life and you gain X life, where X is the number of times this creature has mutated."
     ],
     "Ivy, Gleeful Spellthief": [
-     "the deck check never saw this work: Whenever a player casts a spell that targets only a single creature other than Ivy, you may copy that spell.",
      "the engine can't yet do: Whenever a player casts a spell that targets only a single creature other than Ivy, you may copy that spell."
     ],
     "Mysterious Egg": [
@@ -911,8 +903,7 @@
      "the deck check never saw this work: II — Until your next turn, creatures your opponents control attack each combat if able."
     ],
     "The Kami War": [
-     "the deck check never saw this work: Whenever this creature attacks, defending player chooses a nonland card in your graveyard.",
-     "the engine can't yet do: Whenever this creature attacks, defending player chooses a nonland card in your graveyard."
+     "the deck check never saw this work: Whenever this creature attacks, defending player chooses a nonland card in your graveyard."
     ],
     "There and Back Again": [
      "the deck check never saw this work: The Ring tempts you."
@@ -1169,10 +1160,7 @@
      "the deck check never saw this work: Whenever you draw a card, put a loyalty counter on enchanted planeswalker."
     ],
     "Teyo, Geometric Tactician": [
-     "the deck check never saw this work: Until your next turn, each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent.",
-     "the deck check never saw this work: −2: Choose left or right.",
-     "the engine can't yet do: Until your next turn, each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent.",
-     "the engine can't yet do: −2: Choose left or right."
+     "the deck check never saw this work: Until your next turn, each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent."
     ],
     "The Eternal Wanderer": [
      "the deck check never saw this work: Return that card to the battlefield under its owner's control at the beginning of that player's next end step.",
@@ -1897,7 +1885,6 @@
     ],
     "Hierophant Bio-Titan": [
      "the engine can't yet do: Frenzied Metabolism — As an additional cost to cast this spell, you may remove any number of +1/+1 counters from among creatures you control.",
-     "the engine can't yet do: This spell costs {2} less to cast for each counter removed this way.",
      "the engine can't yet do: Titanic — This creature can't be blocked by creatures with power 2 or less."
     ],
     "Hormagaunt Horde": [
@@ -2150,8 +2137,7 @@
      "the deck check never saw this work: Whenever a legendary creature you control dies, Rakdos Joins Up deals damage equal to that creature's power to target opponent."
     ],
     "Rakdos, the Showstopper": [
-     "the deck check never saw this work: When Rakdos enters, flip a coin for each creature that isn't a Demon, Devil, or Imp.",
-     "the engine can't yet do: When Rakdos enters, flip a coin for each creature that isn't a Demon, Devil, or Imp."
+     "the deck check never saw this work: When Rakdos enters, flip a coin for each creature that isn't a Demon, Devil, or Imp."
     ],
     "Raphael, Fiendish Savior": [
      "the deck check never saw this work: At the beginning of each end step, if a creature card was put into your graveyard from anywhere this turn, create a 1/1 red Devil creature token with \"When this token dies, it deals 1 damage to any target.\""
@@ -2332,8 +2318,7 @@
     ],
     "Sentinel of Lost Lore": [
      "the deck check never saw this work: • Put target card you don't own in exile that has an Adventure on the bottom of its owner's library.",
-     "the deck check never saw this work: • Return target card you own in exile that has an Adventure to your hand.",
-     "the engine can't yet do: • Put target card you don't own in exile that has an Adventure on the bottom of its owner's library."
+     "the deck check never saw this work: • Return target card you own in exile that has an Adventure to your hand."
     ],
     "Syr Ginger, the Meal Ender": [
      "the deck check never saw this work: Syr Ginger has trample, hexproof, and haste as long as an opponent controls a planeswalker."
