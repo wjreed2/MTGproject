@@ -375,7 +375,7 @@ function lkiFits(v, a, alts, src, g) {
   if (a.blocking && !v.blocking) return false;
   if (a.goaded && !v.goaded) return false;
   if (a.inCombat && !(v.attacking || v.blocking)) return false;
-  if (a.dealtBy && a.dealtBy.sub) {   // e2: a source of that subtype you controlled as it dealt the damage (hurtBy keeps it)
+  if (a.dealtBy && typeof a.dealtBy === 'object') {   // e2 (a string's .sub is String.prototype.sub): a source of that subtype you controlled as it dealt the damage (hurtBy keeps it)
     const now = g.table ? g.table.turnId() : g.turnKey;
     if (v.hurtKey !== now || !(v.hurtBy || []).some(h => h.src && (h.src.home || g) === g && (h.src.def.subLc || []).includes(a.dealtBy.sub))) return false;
   } else if (a.dealtBy) {
