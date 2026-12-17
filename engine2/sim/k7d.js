@@ -140,6 +140,8 @@ const VERIFIED = new Set([
   'Dawnsire, Sunstar Dreadnought', 'The Seriema', 'Hearthhull, the Worldseed', 'Inspirit, Flagship Vessel', 'Exploration Broodship',
   // T264: scripts/sim-playtest-k7d-test.js (the back face's cast ban, three seats; front and craft: sim-playtest-cards-test.js)
   'Unstable Glyphbridge', 'Unstable Glyphbridge // Sandswirl Wanderglyph',
+  // e2: scripts/sim-part-e2-test.js (the Golem, the craft, the back face's Golem and its condition, three seats)
+  "Master's Guide-Mural", "Master's Guide-Mural // Master's Manufactory",
 ]);
 function audit(def) {
   const out = (def.k7dUnread || []).slice();

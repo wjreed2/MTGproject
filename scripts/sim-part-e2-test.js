@@ -598,5 +598,23 @@ row('Cryptic Gateway', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Master's Guide-Mural: a 4/4 Golem; crafted, Master's Manufactory makes Golems only on a turn an artifact entered under your control");
+row("Master's Guide-Mural", () => {
+  const N = "Master's Guide-Mural // Master's Manufactory";
+  const H = mk({ me: [N], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), golems = () => g.bf.filter(o => o.def.name === 'Golem').length;
+  H.cast('me:' + N);
+  check('enters: a 4/4 Golem', golems() === 1 && g.chars(g.bf.find(o => o.def.name === 'Golem')).power === 4, H.bf('me'));
+  H.t.active = g; g.phase = 'main1';
+  H.activate('me:' + N, 0, { pool: 'WWUCCCC'.split('') });
+  const mf = g.bf.find(o => /Manufactory/.test(o.def.name));
+  check('crafted with the Golem: Master\'s Manufactory', !!mf && golems() === 0, H.bf('me'));
+  const rec = mf.def.activated[0];
+  check('it entered this turn: {T} makes a Golem', !!g.activatable(mf, rec) && H.activate('me:' + mf.def.name, 0) === true && golems() === 1, [golems(), H.log(/Manufactory/, 3)]);
+  H.turn('op', {}); H.turn('me', {}); H.t.active = g; mf.tapped = false; g.phase = 'main1';
+  check('a later turn with no artifact entering: not activatable', !g.activatable(mf, rec));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
