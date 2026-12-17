@@ -16125,5 +16125,17 @@ row("End of the Hunt: only Gray Ogre (3) and Grizzly-sized creatures: the greate
   H.cast('me:End of the Hunt', { keepTurn: true, pool: ['B', 'C'], aim: 'player:op' });
   check('Gray Ogre exiled, Llanowar Elves stays', go.zone === 'exile' && le.zone === 'battlefield', [go.zone, le.zone]);
 });
+console.log("Relentless Pursuit: reveal the top four; you may put a creature card and/or a land card from among them into your hand; the rest into your graveyard");
+for (const ai of [true, false]) row(`top four Hill Giant, Forest, Gray Ogre, Lightning Bolt: one creature and Forest to hand, two to the graveyard, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Relentless Pursuit', 'Hill Giant', 'Forest', 'Gray Ogre', 'Lightning Bolt'], op: [], op2: [] }, { ai, cards });
+  for (const n of ['Lightning Bolt', 'Gray Ogre', 'Forest', 'Hill Giant']) top(H, 'me:' + n);
+  if (!ai) H.ans.search = { seq: [['Hill Giant'], ['Forest']] };
+  H.cast('me:Relentless Pursuit', { keepTurn: true, pool: ['G', 'C', 'C', 'C'] });
+  const hand = H.z('me', 'hand'), gy = H.z('me', 'graveyard');
+  check('Forest and one creature in hand', hand.includes('Forest') && (hand.includes('Hill Giant') !== hand.includes('Gray Ogre')), [hand, H.asked, H.log(/Pursuit|reveal|hand|graveyard/i, 6)]);
+  if (!ai) check('the person took Hill Giant', hand.includes('Hill Giant'), [hand, H.asked]);
+  check('Lightning Bolt and the other creature in the graveyard', gy.includes('Lightning Bolt') && gy.filter(n => n !== 'Relentless Pursuit').length === 2, gy);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -315,6 +315,11 @@ function readAll(e, text, def) {
   // chooses, after it is found (read/search_library.js to 'choice'; OPS.modal runs the first option only)
   if (!ws && n === 2 && e.modes.options.every(o => { const l = [].concat(o); return l.length === 1 && l[0] && l[0].op === 'search_library'; })
     && /\bput (?:it|that card) into your hand or (?:into your )?graveyard\b/i.test(et || text) && !/\bchoose\b/i.test(et || text)) return { form: 'by', by: 'search_library', first: true, modes: null };
+  // T326: "You may put a creature card and/or a land card from among them into your hand" (Relentless Pursuit) filed as two
+  // modes, each one kind of card: not modal; the first option's search reads the whole sentence (read/search_library.js 'among',
+  // find.each: up to one card of each kind)
+  if (!ws && n === 2 && /^you may put an? [a-z]+ card and\/or an? [a-z]+ card from among them into your hand\.?$/i.test(String(et || text || '').trim()) && e.modes.options.every(o => { const l = [].concat(o); return l.length === 1 && l[0] && l[0].op === 'search_library'; })
+    && (() => { try { const r = require('./search_library').read(JSON.parse(JSON.stringify([].concat(e.modes.options[0])[0])), { text: String(text || et || '') }, def); return !!r && !r.unread && r.form === 'among' && r.find && Array.isArray(r.find.each) && r.find.each.length === 2; } catch (_) { return false; } })()) return { form: 'by', by: 'search_library', first: true, modes: null };
   // POOLB endure (701.63): "<it> endures N" = put N +1/+1 counters on it or create an N/N white Spirit token, chosen as it
   // resolves by its controller (608.2d): the data's two options, one a +1/+1 put_counter and one a white Spirit token
   if (!ws && n === 2 && /\bendures? (?:\d+|x)\b/i.test(et || text) && !/\bendures? (?:\d+|x)\b[^.]*\bendures?\b/i.test(et || text)) {
