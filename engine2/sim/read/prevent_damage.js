@@ -312,6 +312,12 @@ function readSentence(s0, rest) {
     if (rest && /\bprevented this way\b/.test(rest)) { const t = readThen(rest.split(/(?<=\.)\s+/).find(x => /prevented this way/.test(x))); if (!t) return fail(); out.then = t; }
     return out;
   }
+  // T326: "Prevent the next 1 damage that would be dealt by this artifact this turn" (Barbed Wire): a pool on what that source deals
+  if ((m = /^prevent the next (\w+) damage that would be dealt by (.+)$/.exec(s))) {
+    out.pool = true; out.amount = num(m[1]) != null ? num(m[1]) : m[1] === 'x' ? 'x' : undefined;
+    if (out.amount === undefined || !setFrom(m[2]) || !setTo('')) return fail();
+    return noTail() ? out : null;
+  }
   if ((m = /^prevent the next (\w+) damage (?:that )?(.+?) would deal(?: to (.+))?$/.exec(s))) {
     out.pool = true; out.amount = num(m[1]) != null ? num(m[1]) : m[1] === 'x' ? 'x' : undefined;
     if (out.amount === undefined || !setFrom(m[2]) || !setTo(m[3] || '')) return fail();

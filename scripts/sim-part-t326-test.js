@@ -9312,5 +9312,17 @@ row('Favored Hoplite: my Giant Growth on it: a +1/+1 counter and all damage to i
   check('the Bolt prevented: alive, no damage', fh.zone === 'battlefield' && !fh.damage, [fh.zone, fh.damage, H.log(/Bolt|prevent|Hoplite/i, 5)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row('Barbed Wire: at op\'s upkeep its trigger deals 1 to op; I answer with {2}: the next 1 damage by it is prevented (op keeps their life); unanswered, op loses 1', () => {
+  for (const answer of [true, false]) {
+    const H = mk({ me: ['Barbed Wire'], op: [], op2: [] }, { ai: true, cards });
+    const bw = H.put('me:Barbed Wire'); H.settle();
+    const h = H.G('op'), l0 = h.you.life; let used = false;
+    H.resp.me = (gg, v) => { if (!answer || used || !v.top || (v.top.src !== bw && v.top.obj !== bw)) return null; used = true; gg.you.pool.push('C', 'C'); const rec = bw.def.activated[0], info = gg.activatable(bw, rec); return info ? { obj: bw, rec, info } : null; };
+    H.turn('op', {});
+    if (answer) check('answered: op keeps their life', used && h.you.life === l0, [used, l0, h.you.life, H.log(/Barbed|prevent|damage/i, 6)]);
+    else check('op loses 1', h.you.life === l0 - 1, [l0, h.you.life, H.log(/Barbed|damage/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
