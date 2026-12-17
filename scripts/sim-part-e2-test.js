@@ -2704,6 +2704,16 @@ row('Bruna attacks: Ethereal Armor moves off Hill Giant onto it; Awesome Presenc
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Mistbind Clique: champion a Faerie; "when a Faerie is championed with this creature, tap all lands target player controls"');
+for (const faerie of [true, false]) row('Mistbind Clique: ' + (faerie ? 'Faerie Seer championed: the opponent\'s lands tapped' : 'no Faerie: sacrificed, nothing tapped'), () => {
+  const H = mk({ me: ['Mistbind Clique', 'Faerie Seer', 'Hill Giant'], op: ['Mountain', 'Mountain'], op2: [] }, { ai: true, cards });
+  H.put(faerie ? 'me:Faerie Seer' : 'me:Hill Giant');
+  const lands = [H.put('op:Mountain'), H.put('op:Mountain')]; for (const l of lands) l.tapped = false;
+  const mc = H.cast('me:Mistbind Clique', { pool: ['U', 'C', 'C', 'C'] });
+  check(faerie ? 'stays; both Mountains tapped once' : 'sacrificed; Mountains untapped', faerie ? mc.zone === 'battlefield' && lands.every(l => l.tapped) && H.log(/triggers \(championed\)/).length === 1 : mc.zone === 'graveyard' && lands.every(l => !l.tapped) && H.log(/championed/).length === 0, [mc.zone, lands.map(l => l.tapped), H.log(/champion|tap/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

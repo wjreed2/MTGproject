@@ -1826,6 +1826,9 @@ function keywordTriggers(def) {
         if (!pick) { g.note(`    champion: nothing exiled; ${s.def.name} is sacrificed`); g.sacrifice(s); return; }
         g.note(`    champion: ${s.def.name} exiles ${pick.def.name}`); g.move(pick, 'exile');
         if (pick.zone === 'exile') s.championed = { card: pick, moves: s.moves, at: pick.moves };
+        // e2 (Mistbind Clique): "When a Faerie is championed with this creature, …": its own trigger, now (read/trigger_etb.js rd.championed)
+        if (pick.zone === 'exile') for (const r of s.def.triggers || []) { const tr = r.a && r.a.trigger, cm = tr && /^when an? ([a-z]+) is championed with (?:this creature|~)$/i.exec(String((tr.condition && tr.condition.text) || '').trim());
+          if (cm && F.hasSub(g, pick, cm[1].toLowerCase())) g.queue.push({ src: s, rec: Object.assign({}, r, { a: Object.assign({}, r.a, { trigger: Object.assign({}, tr, { condition: null, event: 'championed' }) }) }), evt: { obj: s, card: pick } }); }
       });
       // the leaves trigger: Game#emit queues CHAMPION_BACK_REC when an object with src.championed leaves
     }
