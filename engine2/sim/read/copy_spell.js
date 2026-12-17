@@ -185,6 +185,11 @@ function classify(e, rd, w0, a, def) {
       else if (others.length || e.condition) return unread(w0);
       else return set('next', { kinds: nm[1] ? nm[1].trim().split(' or ') : null, mvLe: nm[2] != null && /^\d+$/.test(nm[2]) ? +nm[2] : null, what: 'spell', times: / twice$/.test(w) ? 2 : / three times$/.test(w) ? 3 : 1 });
     } }
+  // "When you next cast a spell with {X} in its mana cost or activate an ability with {X} in its activation cost this turn, copy
+  // that spell or ability" (Magus Lucea Kane): one delayed trigger for the rest of the turn, used once (603.7c), on whichever
+  // comes first (effects.js form 'next_x')
+  if (e.condition && /^when you next cast a spell with \{x\} in its mana cost or activate an ability with \{x\} in its activation cost this turn$/.test(lc(String(e.condition.text || '')).trim().replace(/[.,]$/, ''))
+    && /^(?:when you next [^,]+, )?copy that spell or ability$/.test(w)) return set('next_x', { what: 'spell_or_ability', condRead: true });
   // T321: "copy the next loyalty ability you activate this turn when you activate it" (Jaya's Phoenix): a delayed trigger for the
   // rest of the turn, once, on the next loyalty ability its controller activates (603.7c; effects.js form 'next_loyalty')
   if (/^copy the next loyalty ability you activate this turn when you activate it$/.test(w) && !e.condition) {

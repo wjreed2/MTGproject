@@ -7246,6 +7246,21 @@ const OPS = {
       g.note('    the next ' + kind.replace(/^an? /, '') + ' cast this turn is copied');
       return true;
     }
+    // "When you next cast a spell with {X} in its mana cost or activate an ability with {X} in its activation cost this turn, copy
+    // that spell or ability" (read/copy_spell.js form 'next_x'): one delayed trigger (603.7c), heard on either event, used once
+    if (rd.form === 'next_x') {
+      if (ctx.announcing) return false;
+      const box = { f: false }, recs = [];
+      for (const [ev, sub, what] of [['cast_spell', { words: 'a spell with {X} in its mana cost' }, 'spell'], ['activates_ability', { xCost: true }, 'ability']]) {
+        const text = what === 'spell' ? 'Whenever you cast a spell with {X} in its mana cost, copy that spell. You may choose new targets for the copy.' : 'Whenever you activate an ability with {X} in its activation cost, copy that ability. You may choose new targets for the copy.';
+        const eff = { op: 'copy_spell', target: { who: 'you' }, text: 'Copy that ' + what + '. You may choose new targets for the copy.' };
+        const tr = ev === 'cast_spell' ? { event: ev, subject: { or_self: true }, controller_scope: 'you' } : { event: ev, subject: { text: 'ability with {X} in its activation cost' }, controller_scope: 'you' };
+        const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot', trigger: { a: { kind: 'triggered', trigger: tr, effects: [eff], text } } }, null);
+        const r = em.obj.def.triggers[0]; r.once = true; Object.defineProperty(r, 'fired', { get: () => box.f, set: v => { box.f = !!v; }, configurable: true }); recs.push(r);
+      }
+      g.note('    the next spell or ability with {X} in its cost this turn is copied');
+      return true;
+    }
     // T321: "copy the next loyalty ability you activate this turn when you activate it" (Jaya's Phoenix, form 'next_loyalty'): a
     // delayed trigger for the rest of the turn, used once (603.7c), heard on its controller's loyalty activations
     if (rd.form === 'next_loyalty') {

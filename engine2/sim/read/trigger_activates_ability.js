@@ -61,6 +61,7 @@ function readHead(h) {
   if ((y = / that isn't a mana ability$/.exec(s))) { rd.noMana = true; s = s.slice(0, y.index); }
   if ((y = / without \{t\} in its activation cost$/.exec(s))) { rd.noTap = true; s = s.slice(0, y.index); }
   if ((y = /^(?:a|an) (exhaust|boast|ninjutsu|loyalty|eternalize or embalm) ability$/.exec(s))) { rd.kinds = y[1] === 'eternalize or embalm' ? ['eternalize', 'embalm'] : [y[1]]; return rd; }
+  if ((y = / with \{x\} in its activation cost$/.exec(s))) { rd.xCost = true; s = s.slice(0, y.index); }   // (Magus Lucea Kane's delayed trigger: Game#actEvent evt.xCost)
   if (/^an ability$/.test(s)) return rd;
   if ((y = /^a loyalty ability of (enchanted planeswalker|a ([a-z]+) planeswalker)$/.exec(s))) {
     rd.kinds = ['loyalty'];
@@ -106,6 +107,7 @@ function fits(G, rd, evt, src, F, event) {
   if (rd.kinds && !rd.kinds.includes(evt.kind)) return false;
   if (rd.noMana && evt.mana) return false;
   if (rd.noTap && evt.tap) return false;
+  if (rd.xCost && !evt.xCost) return false;
   if (rd.paidBySrc && !(evt.paidAbil || []).some(p => p.obj === src && (!rd.spentText || p.text === rd.spentText))) return false;
   const s = rd.src, o = evt.obj;
   if (s) {

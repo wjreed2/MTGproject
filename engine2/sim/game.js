@@ -9263,7 +9263,7 @@ class Game {
    *  T342: paidAbil, the mana abilities whose mana paid for it (Game#pay plan.paidAbil). */
   actEvent(obj, kind, a, paidAbil) {
     const effs = (a && a.effects) || [];
-    this.emit('activates_ability', { obj, kind: kind || null, mana: effs.length > 0 && effs.every(e => e.op === 'add_mana'), tap: !!(a && a.cost && a.cost.tap), controller: 'you', paidAbil: paidAbil || [] });
+    this.emit('activates_ability', { obj, kind: kind || null, mana: effs.length > 0 && effs.every(e => e.op === 'add_mana'), tap: !!(a && a.cost && a.cost.tap), xCost: !!(a && a.cost && /\{X\}/i.test(String(a.cost.mana || ''))), controller: 'you', paidAbil: paidAbil || [] });
   }
   /**
    * T342: a mana ability whose mana sets off a trigger as it is spent ("{1}{U}, {T}, Exile seven cards from your graveyard: Add

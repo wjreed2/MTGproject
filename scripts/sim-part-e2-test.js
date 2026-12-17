@@ -691,5 +691,34 @@ row('Mysterious Egg', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Magus Lucea Kane: {T}: {C}{C}; the next spell or ability with {X} in its cost this turn is copied, once");
+row('Magus Lucea Kane', () => {
+  const H = mk({ me: ['Magus Lucea Kane', 'Blaze', 'Crypt Rats'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const mg = H.put('me:Magus Lucea Kane'); mg.sick = false;
+  H.activate('me:Magus Lucea Kane', 0, { keepPool: true });
+  check('{C}{C} added', g.you.pool.filter(m => m === 'C' || (m && m.c === 'C')).length === 2, g.you.pool);
+  g.you.pool.length = 0;
+  let life = o.you.life;
+  H.cast('me:Blaze', { aim: 'op', x: 2, pool: ['R', 'C', 'C'] });
+  check('Blaze for 2, copied: 4 to the opponent', o.you.life === life - 4, [life, o.you.life, H.log(/Blaze|cop/i, 5)]);
+  life = o.you.life;
+  H.put('me:Blaze', 'hand');
+  H.cast('me:Blaze', { aim: 'op', x: 2, pool: ['R', 'C', 'C'] });
+  check('a second X spell this turn: not copied', o.you.life === life - 2, [life, o.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Magus Lucea Kane (an {X} ability)', () => {
+  const H = mk({ me: ['Magus Lucea Kane', 'Crypt Rats'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const mg = H.put('me:Magus Lucea Kane'); mg.sick = false;
+  H.put('me:Crypt Rats'); H.activate('me:Magus Lucea Kane', 0);
+  const life = o.you.life;
+  H.activate('me:Crypt Rats', 0, { x: 1, pool: ['B'] });
+  check('Crypt Rats X=1, copied: 2 to each player', o.you.life === life - 2, [life, o.you.life, H.log(/Crypt|cop/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
