@@ -169,6 +169,9 @@ function costPart(p, selfName) {
   // T324: "Exile an artifact card with mana value X from your graveyard" (Osgir, the Reconstructor): X is that card's mana value
   // (with {X} in the mana cost the same X); "the exiled card" is that card (ctx.exiledWay)
   if ((m = /^exile an? (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) )?card with mana value x from your graveyard$/.exec(s))) return { k: 'gy_mv_x', kind: m[1] || '' };
+  // T326: "Exile a Fungus card from a graveyard" (Thelon of Havenwood): one card of that creature type from any graveyard (the
+  // single-graveyard cost with n 1; Game gyKindOk 'sub:<type>')
+  if ((m = /^exile an? ([a-z]+) card from a graveyard$/.exec(s)) && require('../subtypes.json').includes(m[1])) return { k: 'gy_exile_single', n: 1, kind: 'sub:' + m[1] };
   // T324: "Exile two creature cards from a single graveyard" (Night Soil): n cards of that kind, all from one player's graveyard
   if ((m = new RegExp('^exile ' + N + ' (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) )?cards? from a single graveyard$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'gy_exile_single', n, kind: m[2] || '' }; }
   // T324: "Put a creature card exiled with this permanent into its owner's graveyard" (Shelob, Dread Weaver): a card this permanent

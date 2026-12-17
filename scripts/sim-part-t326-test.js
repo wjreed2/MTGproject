@@ -15796,5 +15796,24 @@ row("exploits Walking Corpse (toughness 2): op's Llanowar Elves (1) bounced, op2
   check("op's Elves in hand; the Giant and the Ornithopter stay", oe.zone === 'hand' && hg.zone === 'battlefield' && orn.zone === 'battlefield', [oe.zone, hg.zone, orn.zone, H.log(/return|hand|Profaner/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Thelon of Havenwood: "Each Fungus creature gets +1/+1 for each spore counter on it. {B}{G}, Exile a Fungus card from a graveyard:
+// Put a spore counter on each Fungus on the battlefield." (read/activated.js gy_exile_single n 1 'sub:fungus'))
+console.log('Thelon of Havenwood: {B}{G}, exile a Fungus card from a graveyard: a spore counter on each Fungus; Fungi +1/+1 per spore counter');
+row("a Thallid in op's graveyard, a Hill Giant in mine: the Thallid exiled; my Thallid and op's get a spore counter and +1/+1; Thelon (an Elf) none", () => {
+  const H = mk({ me: ['Thelon of Havenwood', 'Thallid', 'Hill Giant'], op: ['Thallid', 'Thallid'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const th = H.put('me:Thelon of Havenwood'), mt = H.put('me:Thallid'); H.put('me:Hill Giant', 'graveyard');
+  const ot = H.put('op:Thallid'), og = H.put('op:Thallid', 'graveyard') || H.find('op:Thallid', ['graveyard']); H.settle();
+  const p0 = g.chars(mt).power, q0 = o.chars(ot).power, t0 = g.chars(th).power;
+  check('activated', H.activate('me:Thelon of Havenwood', 0, { pool: ['B', 'G'] }) === true, H.skips());
+  check("op's graveyard Thallid exiled; my Hill Giant still in my graveyard", og.zone === 'exile' && g.you.graveyard.some(x => x.def.name === 'Hill Giant'), [og.zone, g.you.graveyard.map(x => x.def.name)]);
+  check("a spore counter on my Thallid and op's, none on Thelon", [mt, ot].every(x => ((x.counters || {}).spore || 0) === 1) && !((th.counters || {}).spore), [th, mt, ot].map(x => x.counters));
+  check("both Thallids +1/+1 (Thelon's static reaches op's Fungus too), Thelon unchanged", g.chars(mt).power === p0 + 1 && o.chars(ot).power === q0 + 1 && g.chars(th).power === t0, [p0, g.chars(mt).power, q0, o.chars(ot).power, t0, g.chars(th).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no Fungus card in any graveyard (only a Hill Giant): it cannot be activated', () => {
+  const H = mk({ me: ['Thelon of Havenwood', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Thelon of Havenwood'); H.put('me:Hill Giant', 'graveyard'); H.settle();
+  check('not activatable', H.activate('me:Thelon of Havenwood', 0, { pool: ['B', 'G'] }) === null, H.log(/./, 3));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
