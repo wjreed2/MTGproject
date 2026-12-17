@@ -2610,6 +2610,18 @@ row('Nahiri, Heir of the Ancients: -2 with Bonesplitter on top: it goes to hand,
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Invoke Justice: return a permanent card, then distribute four +1/+1 counters among creatures and/or Vehicles target player controls');
+row('Invoke Justice: Hill Giant returns; four +1/+1 counters among the AI\'s own creatures, none on the opponent\'s', () => {
+  const H = mk({ me: ['Invoke Justice', 'Hill Giant', 'Gray Ogre', 'Memnite'], op: ['Memnite'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre'); H.put('me:Memnite'); H.put('op:Memnite'); H.put('me:Hill Giant', 'graveyard');
+  H.cast('me:Invoke Justice', { pool: ['W', 'W', 'W', 'W', 'C'], aim: 'me:Hill Giant' });
+  const hg = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('Hill Giant returned', !!hg, H.log(/return/, 2));
+  const mine = g.bf.reduce((a, o) => a + ((o.counters || {})['+1/+1'] || 0), 0), opp = H.G('op').bf.reduce((a, o) => a + ((o.counters || {})['+1/+1'] || 0), 0);
+  check('four counters on its own creatures, none on the opponent\'s', mine === 4 && opp === 0, [mine, opp, H.log(/counter/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

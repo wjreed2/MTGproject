@@ -1300,7 +1300,9 @@ function chooseOppNow(g, e, ctx) {
   return p;
 }
 /** The AI's "target player": itself when the effect (and those after it about the same player, ctx.tpChain) only helps. */
-function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []); return PLAYER_SELF_OPS.has(e.op) && !ops.some(o => PLAYER_HARM_OPS.has(o)); }
+// e2 (Invoke Justice): +1/+1 counters distributed among a target player's creatures: the AI's own
+const selfCounters = (e, ctx) => !!(e && e.op === 'put_counter' && (r => r && r.form === 'distribute_player' && (r.kind || '+1/+1') === '+1/+1')(RD_PC.read(e, ctx && ctx.rec ? ctx.rec.a : null, ctx && ctx.src && ctx.src.def)));
+function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []), sc = selfCounters(e, ctx); return (PLAYER_SELF_OPS.has(e.op) || sc) && !ops.some((o, i) => PLAYER_HARM_OPS.has(o) && !(i === 0 && sc)); }
 /** "That player" / "target player" in an effect, as runList sets it for each effect: the cursed player, else the event's. */
 function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || aimerOpp(g, ctx) || ctx.modeChooser || stepOpp(g, ctx) || (ctx.tpLast && ctx.tpLast.opp) || null; }   // (tpLast: "target player … that player controls", Yosei)
 // T126: "Whenever ~ becomes the target of a spell or ability an opponent controls, destroy target nonland permanent that player
@@ -5319,6 +5321,21 @@ const OPS = {
       x.target.n_targets = Math.max(0, F.quantity(g, rd.nTargets, ctx, 0) || 0);
       if (!x.target.n_targets) return false;
       return OPS.put_counter(g, x, ctx);
+    }
+    // e2 (Invoke Justice, read/put_counter.js 'distribute_player'): the target player's creatures (and Vehicles), any number of
+    // them, N counters divided among them (601.2d at resolution: at least one each). The AI points +1/+1 counters at itself.
+    if (rd.form === 'distribute_player') {
+      if (ctx.announcing) return false;
+      const good = kind === '+1/+1', s0 = side(e, ctx, good ? 'you' : 'opp1'), h = s0 === 'you' ? g : ((oppsFor(g, s0)[0] || {}).game || null);
+      if (!h) return false;
+      const n = Math.max(0, F.quantity(g, e.n, ctx, 0) || 0);
+      const cands = h.bf.filter(o => !o.phasedOut && (h.isCreature(o) || (rd.vehicles && F.hasSub(h, o, 'Vehicle'))));
+      if (!n || !cands.length) return false;
+      const picks = (good ? g.pilot.chooseCreatures(g, cands, Math.min(n, cands.length), 'counters', ctx) : cands.slice(0, 1)).filter(o => cands.includes(o)).slice(0, n);
+      if (!picks.length) return false;
+      const split = distribution(g, picks, n, ctx);
+      picks.forEach((o, i) => { if (split[i] > 0) { h.addCounter(o, kind, split[i], by); g.note(`    ${split[i]} ${kind} counter${split[i] === 1 ? '' : 's'} on ${h.name}'s ${o.def.name}`); } });
+      g.sba(); ctx.last = picks; return true;
     }
     if (rd.form === 'time_target') return timeTarget(g, e, ctx, rd.n, 1);   // T326: Shivan Sand-Mage
     // Counter replacements and "enters with an additional counter" change other counter events (Game#putCounters).

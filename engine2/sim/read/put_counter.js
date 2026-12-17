@@ -518,6 +518,11 @@ function read(e, a, def, where, ptext, prev) {
   if (!obj && !rd.anaphor && /\bcounters? on (?:it|that creature|that permanent|them)\b/.test(t || lc(norm(ptext)))) rd.anaphor = 'blinked';
   // ── "distribute N counters among …" ──
   if (/\bdistribute\b|\bdivided\b/.test(t) || (!t && /\bdistribute [^.]*counters? among\b/.test(aw))) rd.distribute = true;
+  // e2 (Invoke Justice): "distribute four +1/+1 counters among any number of creatures and/or Vehicles target player controls":
+  // the player is the target (115.1; announce rewrites who to the player chosen); the permanents are chosen as it resolves, at
+  // least one counter each (effects.js)
+  { const dm = rd.distribute && (who === 'target_player' || who === 'target_opponent' || who === 'you') && /^(?:then )?distribute (?:\w+) [^ ]+ counters? among any number of creatures( and\/or vehicles)? target player controls$/.exec(t);
+    if (dm) { rd.form = 'distribute_player'; rd.vehicles = !!dm[1]; rd.ownQual = true; return rd; } }
   // ── "target player puts … on each creature they control" / "each creature target player controls" ──
   if (who === 'target_player' && obj && obj.all) rd.eachPlayer = true;
   if (/\bup to\b/.test(t) || (obj && e.target.up_to)) rd.upTo = true;
