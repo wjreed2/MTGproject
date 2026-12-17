@@ -2017,7 +2017,12 @@ class Game {
     const mad = obj.def.alternative.some(a => a.name === 'madness');
     const opp = by && by !== this && !mad ? RDI.oppDiscardOf(obj.def) : null;
     this.note(`discard ${obj.def.name}${mad ? ' (madness: into exile)' : opp ? ' (an opponent made them: onto the battlefield instead)' : ''}`);
+    // e2 (Library of Leng, read/discard.js lengOf): a discard an effect makes may go on top of the library instead
+    const leng = !mad && !opp && opts && opts.effect && this.bf.some(o => RDI.lengOf(o.def))
+      && (this.pilot.chooseMay ? !!this.pilot.chooseMay(this, { src: this.bf.find(o => RDI.lengOf(o.def)) }, `put ${obj.def.name} on top of your library instead of into your graveyard`) : ((by && by !== this) || !!opts.random) && !obj.def.isLand && !/\b(?:flashback|unearth|escape|embalm|eternalize|disturb|jump-start|retrace|aftermath|dredge|scavenge|encore)\b/i.test(obj.def.text || ''));   // (an AI keeps a card an opponent or chance took from it; one it chose to lose it lets go)
+    if (leng) this.note(`    ${obj.def.name} goes on top of the library instead`);
     if (opp) this.move(obj, 'battlefield', opp.counters ? { putCounters: opp.counters } : undefined);
+    else if (leng) this.move(obj, 'library');   // (the top: Game#move's default)
     else this.move(obj, mad ? 'exile' : 'graveyard');
     // P31d: the cards one effect or cost discards together are one batch (Game#discardAll; "one or more cards"), numbered per turn
     const tk = this.table ? this.table.turnId() : this.turnKey;

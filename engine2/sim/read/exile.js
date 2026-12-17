@@ -573,7 +573,9 @@ function classify(e, rd, w, at, def, a) {
   const blinkWords = /\breturn (?:it|that card|those cards|them|the exiled cards?)\b[^.]*\bto the battlefield\b/.test(w);
   const anaphor = /^(?:you may )?exile (?:that creature|that land|that artifact|that enchantment|that permanent)\b/.test(w) ? 'that' : /^(?:you may )?exile (?:it|them)\b/.test(w) || /^then exile them again$/.test(w) ? 'it' : null;   // (e2: "then exile them again", Lae'zel's Acrobatics: what the return before it put back)
   if (f.types || f.or_self || f.all || f.sub || f.controller || f.text || who === 'any' || from === 'battlefield' || anaphor || /^(?:you may )?exile (?:target|another target|other target|up to|all|each|any number|two target|three target|x target)\b/.test(w))
-    return set('permanent', { blinkWords, anaphor, targets: /\btarget\b/.test(at), theirs: f.controller === 'opp' || /\bopponent|you don'?t control\b/.test(lc(f.text)), thatPlayer: /\bthat player exiles\b/.test(w), xTargets: /\bx target\b/.test(w),
+    // e2 (Fortune, Velvet Repo Man): "exile it and up to one creature that saddled it this turn": this permanent and, at your
+    // choice, one of the creatures that saddled it this turn (702.171b), the two exiled together (effects.js exilePermanents)
+    return set('permanent', { blinkWords, anaphor, withSaddler: anaphor === 'it' && /^(?:you may )?exile it and up to one creature that saddled (?:it|this creature|~) this turn\b/.test(w) || undefined, targets: /\btarget\b/.test(at), theirs: f.controller === 'opp' || /\bopponent|you don'?t control\b/.test(lc(f.text)), thatPlayer: /\bthat player exiles\b/.test(w), xTargets: /\bx target\b/.test(w),
       // T326 (King Solomon's Frogs): "for each opponent, exile up to one target permanent that player controls …": one target
       // among each opponent's permanents, each its own choice (115.1; effects.js removeTargets)
       // (Bronzebeak Foragers: the data's target is each_opponent with only the kind as its text: the words say it)

@@ -402,6 +402,7 @@ function interpretText(text) {
     eat(/\bnon-?outlaws?\b/g, (g, o) => !isO(o));
     eat(/(?<!-)\boutlaws?\b/g, (g, o) => isO(o)); }
   eat(/\bthat attacked this turn\b/g, (g, o) => o.attackedKey === g.turnKey);
+  eat(/\bthat saddled (?:it|this creature|~) this turn\b/g, (g, o, src) => !!src && (src.saddledBy || []).includes(o) && src.saddledKey === (src.home || g).turnKeyOf());   // e2 (The Gitrog, Giant Beaver, Fortune, Calamity: Game#saddle mount.saddledBy, 702.171)
   // (T326: "Creatures that were blocked by that creature this combat gain trample" (Ride Down): the attackers that creature
   // blocked (table.js blockingAtts, kept as it left: its last known information)
   eat(/\b(?:that|which) (?:were|was) blocked by (?:that creature|it) this combat\b/g, (g, o, src, ref) => { const r = ref; if (!r) return false; const atts = r.blockingAtts || (r.lki && r.lki.blockingAtts) || []; return atts.includes(o); });
