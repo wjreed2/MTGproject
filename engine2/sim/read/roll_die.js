@@ -119,7 +119,7 @@ const ROW = /^\s*(?:\d+\s*[—–-]\s*\d+|\d+ or \d+|\d+ or (?:less|more|greater
 function parse(def) {
   if (!def) return def;
   const { listOf } = require('./clauses');
-  def.diceAdvantage = false; def.planarAdvantage = false; def.diceReroll = false; def.diceAdjust = false; def.diceLifeAdjust = false;
+  def.diceAdvantage = false; def.planarAdvantage = false; def.diceReroll = false; def.diceAdjust = false;
   for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
     for (const e of listOf(a.effects, [])) if (e.op === 'roll_die') { const rd = read(e, a, def); if (rd && rd.form === 'advantage') def.diceAdvantage = true; if (rd && rd.form === 'planar_advantage') def.planarAdvantage = true; if (rd && rd.form === 'reroll') def.diceReroll = true; if (rd && rd.form === 'adjust') def.diceAdjust = true; if (rd && rd.form === 'adjust_life') def.diceLifeAdjust = true; }
