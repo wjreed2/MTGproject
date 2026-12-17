@@ -205,6 +205,7 @@ const VERIFIED = new Set([
   // partner with
   "Lore Weaver", "Ley Weaver", "Proud Mentor",
   // mobilize
+  "Zurgo, Thunder's Decree",   // e2: scripts/sim-part-e2-test.js (mobilize 2, its end-step Warriors kept)
   // backup
   "Boon-Bringer Valkyrie", "Sigiled Sentinel", "Golden-Scale Aeronaut", "Redcap Heelslasher", "Fearless Skald", "Serpent-Blade Assailant",
   "Consuming Aetherborn", "Saiba Cryptomancer", "Cragsmasher Yeti", "Bola Slinger", "Scorn-Blade Berserker", "Conclave Sledge-Captain",

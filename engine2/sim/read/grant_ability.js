@@ -379,6 +379,7 @@ function staticOf(a, e, def) {
   // T18: "<Subtype> spells you cast have prowl {2}{R}" (Hunting Velociraptor, 702.76): Game#prowlCost reads rules().grantProwl
   { const pm = /^([a-z]+?)s? spells you cast have prowl ((?:\{[^}]+\})+)\.?$/.exec(lc(e.text || a.text).replace(/\s*\([^)]*\)/g, '').trim());
     if (pm && SUBS().has(pm[1])) return { kind: 'grant_prowl', sub: pm[1], cost: pm[2].toUpperCase() }; }
+  if (require('./sacrifice_forced').END_TOKENS.test(lc(a.text || '').trim().replace(/\s+/g, ' '))) return { kind: 'end_nosac' };   // e2 (Zurgo): Game#sacProtected (read/sacrifice_forced.js endTokens)
   // Read where they apply: doubled room abilities (effects venture), Ranar's free foretell.
   if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere', by: 'card' };
   let m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text);

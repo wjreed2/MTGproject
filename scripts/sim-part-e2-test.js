@@ -1374,5 +1374,18 @@ row('Shelob, Child of Ungoliant', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Zurgo, Thunder's Decree: mobilize 2; during your end step Warrior tokens you control can't be sacrificed (they stay)");
+row("Zurgo, Thunder's Decree", () => {
+  const H = mk({ me: ["Zurgo, Thunder's Decree", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const z = H.put("me:Zurgo, Thunder's Decree"); z.sick = false;
+  H.turn('me', { attack: [["me:Zurgo, Thunder's Decree", 'op']] });
+  const ws = () => g.bf.filter(o => o.isToken && o.def.name === 'Warrior');
+  check('mobilize 2: two Warriors made attacking; the end-step sacrifice fails for both', H.log(/create 2× Warrior 1\/1 tokens, tapped and attacking/, 12).length === 1 && H.log(/Warrior can't be sacrificed \(during your end step\)/, 12).length === 2 && ws().length === 2, [ws().length, H.log(/Warrior|sacrific/i, 8)]);
+  const w = ws()[0]; let r = null;
+  H.turn('op'); r = g.sacrifice(w);
+  check('outside your end step a Warrior can be sacrificed', r !== false && w.zone !== 'battlefield', [r, w.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
