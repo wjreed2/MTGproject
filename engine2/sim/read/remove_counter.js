@@ -134,7 +134,8 @@ function read(e, a, def) {
       const ss = PD.sentencesOf((a && a.text) || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => shortNorm(x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, '').replace(/^otherwise, /, ''), def).replace(TAIL, '').trim()).flatMap(orHalves);
       // (T326, Enchanted River's Grasp: "When this Aura enters, tap enchanted creature and remove all counters from it": the
       // "remove" after the trigger's head and the step before it, as Honest Work's data gives it)
-      const ss2 = ss.flatMap(x => /^(?:(?:when|whenever) [^,]+, )?tap [a-z ]+ and remove\b/.test(x) ? [x, x.split(/,? and (?=remove\b)/).slice(-1)[0]] : [x]);
+      const ss2 = ss.flatMap(x => /^(?:(?:when|whenever|at) [^,]+, )?(?:tap [a-z ]+|draw an additional card) and remove\b/.test(x)   // (T326 Midnight Oil: "draw an additional card and remove …")
+         ? [x, x.split(/,? and (?=remove\b)/).slice(-1)[0]] : [x]);
       const mine = ss2.filter(x => /^(?:then )?(?:you may )?(?:remove\b|pay [^.]*\{e\})|loses all\b.*counters/.test(x));
       const all = listOf((a && a.effects) || [e], []).filter(x => x.op === 'remove_counter' && !x.text);
       words = mine[Math.min(Math.max(0, all.indexOf(e)), mine.length - 1)] || '';

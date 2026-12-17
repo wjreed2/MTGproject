@@ -408,6 +408,7 @@ function scopeGaps(def, g, F) {
     // permission (read/replacement.js form 'by' play_from_zone) and not among the permanent's own enters-tapped forms
     if (!locks.length) { let byPz = false; try { const rec = (def.replacements || []).find(r => (r.a || r) === a); const rr = rec && require('../engine2/sim/read/replacement').read(rec, def); byPz = !!(rr && !rr.unread && rr.form === 'by' && rr.by === 'play_from_zone') && !(RS.rdr(def).entersTapped || []).length; } catch (_) { byPz = false; } if (byPz) continue; }
     if (!locks.length) { out.push({ part: 'words:filter', reason: 'replacement scope read as its own enters tapped: ' + a.text }); break; }
+    if (locks.every(l => l.played && /^creatures played by your opponents$/.test(ft))) continue;   // T326 (Uphill Battle): the lock holds the scope (played: cast from the stack, Game#_entered)
     let t = null; try { t = ft ? (f.rdq || F.interpretText(f.text)) : null; } catch (_) { t = null; }
     if (t && t.words.length && t.words.some(w => !F.subWord(g, w))) { out.push({ part: 'words:filter', reason: 'replacement scope: ' + f.text }); break; }
   }

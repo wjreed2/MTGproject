@@ -874,7 +874,7 @@ console.log('P33f (DET4 D1d): "<permanents> enter tapped" is a rule on OTHER per
   { const { g } = pod([ET, ET, ET]); const ar = P(g[0], 'Archelos, Lagoon Mystic'), ub = P(g[1], 'Uphill Battle');
     check('Archelos ("other permanents enter tapped" as long as it is tapped) does not enter tapped itself', !ar.tapped);
     check('Uphill Battle ("Creatures played by your opponents") does not enter tapped itself', !ub.tapped);
-    for (const n of ['Archelos, Lagoon Mystic', 'Uphill Battle']) check(n + ': still a gap for the lock (unread, not verified)', [...L.partsOf(ar.def.name === n ? ar.def : ub.def)].some(x => /^words:/.test(x)), [...L.partsOf(ar.def.name === n ? ar.def : ub.def)]); }
+    for (const n of ['Archelos, Lagoon Mystic', 'Uphill Battle']) check(n + ': read now (T326 batch 9: no words: gap for the lock)', ![...L.partsOf(ar.def.name === n ? ar.def : ub.def)].some(x => /^words:/.test(x)), [...L.partsOf(ar.def.name === n ? ar.def : ub.def)]); }
   { const { g } = pod([ET]); for (const n of ['Manglehorn', 'Phyrexian Censor', 'Zhao, the Moon Slayer', 'Root Maze', 'False Floor']) { const d = P(g[0], n, 'hand').def; check(n + ': D1d no longer flags its scope (words:filter)', !L.partsOf(d).has('words:filter'), L.useGaps(d)); } }
 }
 console.log('P33f (DET4 D1c-b): "this way" conditions read from what the step before recorded, of the kind named');
