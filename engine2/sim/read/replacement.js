@@ -364,6 +364,10 @@ function one(rec, def) {
     && effs.every((x, i) => (x.op === 'remove_counter' && i === 0 && (r => !!r && !r.unread && r.form === 'any_kind' && r.n === 'all' && r.from === 'each')(x.rd || require('./remove_counter').read(x, a, def)))
       || (x.op === 'put_counter' && selfTgt(x) && x.n && x.n.kind === 'count' && /^counters removed this way$/.test(lc((x.n.of || {}).text)))))
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  // T326 day A (Ixidron): "As ~ enters, turn all other nontoken creatures face down." run as it enters (614.1c, Game#_entered;
+  // read/transform_flip.js face_down 'each')
+  if (/^as (?:~|this creature) enters, turn all other nontoken creatures face down$/.test(t) && effs.length === 1 && effs[0].op === 'transform_flip')
+    return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // T2: wordings another reader already plays; the data's replacement record is that reader's copy
   // "As this creature enters, choose a player" (Stuffy Doll): read/choose.js def.rdChoose, made as it enters (614.12)
   // T316: with "~ has protection from the chosen player" on the same line (True-Name Nemesis): read/grant_keyword.js protChosenPlayer plays it

@@ -1360,6 +1360,10 @@ function finishDef(def) {
     // T326 (Zoyowa Lava-Tongue): "~ deals 3 damage to each opponent who didn't" is the punisher modal's (read/modal.js opp_punish)
     if (a.kind === 'triggered' && /\beach opponent may discard a card or sacrifice a permanent of their choice\. [^.]+ deals \d+ damage to each opponent who didn'?t\./i.test(String(a.text || '')) && (a.effects || []).some(e => e && e.op === 'modal'))
       for (const e of a.effects || []) if (e && e.op === 'damage' && e.condition && /^each opponent who didn'?t$/i.test(String(e.condition.text || '').trim())) try { Object.defineProperty(e, 'rdBy', { value: 'modal', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+    // (T326 day A: Osseous Sticktwister's "Then this creature deals damage equal to its power to each opponent who didn't sacrifice a
+    //  permanent or discard a card this way", the punisher's too)
+    if (a.kind === 'triggered' && /\beach opponent may sacrifice a nonland permanent of their choice or discard a card\. then (?:this creature|~) deals damage equal to its power to each opponent who didn'?t sacrifice a permanent or discard a card this way\./i.test(String(a.text || '')) && (a.effects || []).some(e => e && e.op === 'modal'))
+      for (const e of a.effects || []) if (e && e.op === 'damage' && /\beach opponent who didn'?t sacrifice a permanent or discard a card this way\b/i.test(String(e.text || ''))) try { Object.defineProperty(e, 'rdBy', { value: 'modal', enumerable: false, configurable: true, writable: true }); } catch (_) {}
     // T326 (Celebr-8000): "roll two six-sided dice. For each result of 1, this creature gets +1/+1 … For each other result, it gains the
     // indicated ability … If you rolled doubles, it also gains double strike …" — the dice and their table are the pump's (read/pump.js
     // celebr, effects.js pump); the table's rows filed as conditioned grants are its words (rdBy)

@@ -359,6 +359,14 @@ function readAbility(a, def) {
     if (e.rd && e.rd.form && e.rd._t === (a.text || '').length) continue;
     const own = lc(e.text || '').replace(/[.]+$/, '').trim();
     if (e.op === 'set_pt' && require('./set_pt').early(e, a, def)) continue;
+    // T326 day A (Illithid Harvester): "turn any number of target tapped nontoken creatures face down. They're 2/2 Horror creatures."
+    // filed as a change_type and a set_pt: the targets turned face down (701.40) as the effect says they are (708.2a), the set_pt
+    // its second half (form 'part')
+    if (e.op === 'change_type' && /^turn any number of target tapped nontoken creatures face down$/.test(own) && /\. they'?re 2\/2 horror creatures\.?$/.test(lc(a.text || '').trim())) {
+      const rd = put(e, { form: 'face_down_targets', tapped: true, nontoken: true, as: { pt: '2/2', subs: ['horror'], artifact: false }, _t: (a.text || '').length });
+      for (const x of list) if (x !== e && x.op === 'set_pt' && /^they'?re 2\/2 horror creatures\.?$/.test(lc(x.text || '').trim())) put(x, { form: 'part', of: e, _t: (a.text || '').length });
+      continue;
+    }
     // a card that is something else off the battlefield or only on its controller's turn: another part's tail (filter.js keeps its play)
     { const at = lc(a.text || ''); const pk = /\bisn'?t on the battlefield, it'?s an? \d+\/\d+ [a-z]+ creature\b/.test(at) ? 'off_battlefield' : /^during your turn, as long as [^,]+ has one or more loyalty counters on (?:him|her|it|them), (?:he|she|it|they)'?(?:s|re) an? \d+\/\d+\b/.test(at.trim()) ? 'turn_creature' : null;
       // (e2: Kaito's "during your turn, … loyalty counters …, he's a 3/4 Ninja creature": filter.js yourTurnCreature makes it a

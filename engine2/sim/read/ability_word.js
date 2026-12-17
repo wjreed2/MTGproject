@@ -173,7 +173,7 @@ function lineUnread(def, word, line) {
     const effs = [];
     const walk = es => { for (const e of es || []) { if (!e) continue; effs.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
     for (const a of def.abilities || []) walk(a && a.effects);
-    const cs = effs.filter(e => e.op === 'draw' && e.rd && e.rd.form === 'connive');
+    const cs = effs.filter(e => (e.op === 'draw' || e.op === 'discard') && e.rd && e.rd.form === 'connive');   // (T326 day A: a connive filed as a discard, read/discard.js: Unstable Experiment)
     if (!cs.length) return 'connive not read as a draw: ' + body.slice(0, 80);
     const bad = cs.find(e => e.rd.unread); if (bad) return String(bad.rd.unread).slice(0, 100);
   }

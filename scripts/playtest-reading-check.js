@@ -327,6 +327,13 @@ const EFF = () => require(path.join(ROOT, 'engine2', 'sim', 'effects'));
 // controls." (The Balrog of Moria): read/repeat_for_each.js reads the repeat as the reflexive trigger itself (rd.whenDo, after
 // the action: effects.js reflexLeaf / announce stops before it, runList queues it once the exile was done, its targets chosen
 // then). Proven: scripts/sim-part-t34-test.js (three seats: asked to exile first, then a target per opponent; declined: nothing).
+// T326 day A, reflexive_lost: "you may pay {X}. When you do, you may cast target instant or sorcery card with mana value X from a
+// graveyard …" (Halo Forager): read/play_from_zone.js mvX reads the X paid into the target (effects.js castNow; the AI pays the
+// largest X with a target, Game#targetsAvailable). Proven: scripts/sim-part-t326-test.js (AI X = 3; the person's X offers only that card).
+function mvXCast(x, a, face) {
+  try { const b = JSON.parse(JSON.stringify(a)); const i = (a.effects || []).indexOf(x); const bx = b.effects[i];
+    return (bx && bx.sub || []).some(y => y.op === 'play_from_zone' && (() => { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'play_from_zone')).of(y, b, { name: face && face.face_name }); return !!rd && rd.mvX === true; })()); } catch (_) { return false; }
+}
 function rfeWhenDo(a, face) {
   try { const b = JSON.parse(JSON.stringify(a)), es = b.effects || [];
     return es.some((x, i) => i > 0 && x && x.op === 'repeat_for_each' && (() => { const rd = RRFE.read(x, b, { name: face && face.face_name }); return !!rd && !rd.unread && rd.whenDo === true; })()); } catch (_) { return false; }
@@ -399,6 +406,14 @@ function anyManaRider(e, a) {
 // as a cost_reduction: read/cost.js reads it as a spend permission (rd.by 'spend_any': Game#spendAnyFor at cast time, 609.4b),
 // not a cut. Only that whole sentence on a static ability and that reading. Proven: scripts/sim-part-t202-test.js (three seats:
 // Liliana of the Veil cast with green mana only, a creature not; another player's planeswalker not).
+// T326 day A, effect_type: a target tax the card grants in quotes ('Creatures and enchantments you control have "Spells your
+// opponents cast that target this permanent cost {1} more to cast."', Callaphe): the words are inside the quote the check strips.
+// Game#targetCostRecs reads the grant's sub (read/cost.js scope 'target'). Proven: scripts/sim-part-t213-test.js (Callaphe row).
+function grantedTargetTax(e, a) {
+  if (!e || e.op !== 'cost_increase') return false;
+  const gr = deep((a && a.effects) || []).find(x => x && x.op === 'grant_ability' && deep([].concat(x.sub || [])).includes(e));
+  return !!gr && /\bspells your opponents cast that target this (?:permanent|creature) cost \{\d+\} more to cast\b/i.test(String(gr.text || '') + ' ' + String(a.text || ''));
+}
 function spendAnyStatic(e, a) {
   if (!e || e.op !== 'cost_reduction' || !a || a.kind !== 'static' || !/^you may spend mana as though it were mana of any colou?r to cast [a-z ]+ spells\.?$/i.test(String(e.text || '').trim())) return false;
   try { const b = JSON.parse(JSON.stringify(a)), x = b.effects[(a.effects || []).indexOf(e)]; const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'cost')).read(x, b, {}); return !!rd && !rd.unread && rd.by === 'spend_any' && !!rd.spend && rd.spend.who === 'you'; } catch (_) { return false; }
@@ -762,7 +777,7 @@ function checkFace(face, oracle, kwNames) {
       if (e.op === 'play_from_zone' && freeFromCondition(e, a, face, oracle)) W('free_conditional', `a permission read as free (without paying its mana cost) whose own words do not say so; the ability's "without paying" is conditional: ${at.trim().slice(0, 90)}`);
       if (e.op === 'destroy' && !/\bdestroy/.test(al) && !grantedSays(e, a, /\bdestroy/) && !kwLine) W('effect_type', `destroy, but the words never destroy: ${at.trim().slice(0, 90)}`);
       if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && a.kind === 'activated' && /\bthis ability costs\b/.test(al) && !(e.op === 'cost_reduction' && RA.cutOf(a.text)) && !(e.op === 'cost_increase' && RA.moreOf(a.text) && !RA.moreOf(a.text).unread)) W('effect_type', `${e.op} as an effect of the ability whose own cost it changes: ${at.trim().slice(0, 90)}`);
-      if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && !anyManaRider(e, a) && !spendAnyStatic(e, a) && !/\bcosts?\b|\bless\b|\bmore\b|\baffinity\b|\bconvoke\b|\bimprovise\b|\bdelve\b|\bundaunted\b|\bpays?\b|\bkicker\b|\bentwine\b|\bescalate\b|\bbuyback\b/.test(al)) W('effect_type', `${e.op}, but the words change no cost: ${at.trim().slice(0, 90)}`);
+      if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && !anyManaRider(e, a) && !spendAnyStatic(e, a) && !grantedTargetTax(e, a) && !/\bcosts?\b|\bless\b|\bmore\b|\baffinity\b|\bconvoke\b|\bimprovise\b|\bdelve\b|\bundaunted\b|\bpays?\b|\bkicker\b|\bentwine\b|\bescalate\b|\bbuyback\b/.test(al)) W('effect_type', `${e.op}, but the words change no cost: ${at.trim().slice(0, 90)}`);
     }
     cur = a.effects[0] || null;
     // D7 (DET2, 11 Dec audit: Ancient Bronze Dragon): "… When you do, <… target …>" is a reflexive trigger (603.12), its target
@@ -774,7 +789,7 @@ function checkFace(face, oracle, kwNames) {
       // RB.reflexSplit reads from the verbs on both sides (effects.js reflexLeaf; Game#targetsAvailable)
       // (X paid this way bounds the trigger's amounts; an X inside a target's words ("card with mana value X": Halo Forager) is not
       // read into the target filter, so that form stays flagged)
-      const rfx = all.some(x => x.condition && (RB.isReflexive(x.condition) || (RB.reflexPayEff(x, a) && !(RB.reflexPayEff(x, a).x && /\btarget\b[^.]*\b(?:mana value|power|toughness) x\b/.test(al))))) || all.some(x => !!RB.reflexAct(x)) || RB.reflexSplit(a) > 0 || rfeWhenDo(a, face) || RB.reflexCost(a) || !!RB.joinWhenYouDoAt(abilities, abilities.indexOf(a)) || all.some(x => x.op === 'branch' && x.condition && (() => { const r = RB.read(x.condition); return !!r && r.k === 'kwact' && r.when; })()) || (/\bwhen you do, choose up to one target [a-z ]*card exiled this way\b/.test(al) && all.some((x, i) => { if (i === 0 || !x || x.op !== 'clone' || (a.effects || [])[i] !== x) return false; try { const b = JSON.parse(JSON.stringify(a)); const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'clone')).read(b.effects[i], b, {}); return !!rd && !rd.unread && rd.exiledThisWay === true; } catch (_) { return false; } }));   // (T202: Espers to Magicite: the only cards it can choose are the ones the action exiled, picked from them on resolution: read/clone.js exiledThisWay; scripts/sim-part-t202-test.js)   // (T202: a keyword-like action in the branch's condition, "you may sacrifice an artifact or creature. When you do": effects.js asks, does it (kwaction.js), then queues the reflexive trigger; scripts/sim-part-t202-test.js)   // (T126: cards.js joins a "When you do" filed as its own trigger to the one before)
+      const rfx = all.some(x => x.condition && (RB.isReflexive(x.condition) || (RB.reflexPayEff(x, a) && !(RB.reflexPayEff(x, a).x && /\btarget\b[^.]*\b(?:mana value|power|toughness) x\b/.test(al) && !mvXCast(x, a, face))))) || all.some(x => !!RB.reflexAct(x)) || RB.reflexSplit(a) > 0 || rfeWhenDo(a, face) || RB.reflexCost(a) || !!RB.joinWhenYouDoAt(abilities, abilities.indexOf(a)) || all.some(x => x.op === 'branch' && x.condition && (() => { const r = RB.read(x.condition); return !!r && r.k === 'kwact' && r.when; })()) || (/\bwhen you do, choose up to one target [a-z ]*card exiled this way\b/.test(al) && all.some((x, i) => { if (i === 0 || !x || x.op !== 'clone' || (a.effects || [])[i] !== x) return false; try { const b = JSON.parse(JSON.stringify(a)); const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'clone')).read(b.effects[i], b, {}); return !!rd && !rd.unread && rd.exiledThisWay === true; } catch (_) { return false; } }));   // (T202: Espers to Magicite: the only cards it can choose are the ones the action exiled, picked from them on resolution: read/clone.js exiledThisWay; scripts/sim-part-t202-test.js)   // (T202: a keyword-like action in the branch's condition, "you may sacrifice an artifact or creature. When you do": effects.js asks, does it (kwaction.js), then queues the reflexive trigger; scripts/sim-part-t202-test.js)   // (T126: cards.js joins a "When you do" filed as its own trigger to the one before)
       if (rm && !rfx && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
         W('reflexive_lost', `"when you do, ${rm[1].slice(0, 60)}" but the data has no "when you do" branch: its target is chosen as the ability goes on the stack, before the action (603.12)`); }
     // the trigger event
