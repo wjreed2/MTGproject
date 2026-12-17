@@ -2410,8 +2410,9 @@ function discardNow(g, e, ctx, rd) {
   // T163: "of that color" / "with that name" (read/discard.js chosenColour / chosenName): the choice the ability made before
   // (ctx.chosenColor / chosenName, Addle's choose step), else made now by its controller, once, before any card is seen
   const chosenF = (f, h) => {
-    if (!f || !(f.chosenColour || f.chosenName)) return f;
-    const out = Object.assign({}, f); delete out.chosenColour; delete out.chosenName;
+    if (!f || !(f.chosenColour || f.chosenName || f.evtMv)) return f;
+    const out = Object.assign({}, f); delete out.chosenColour; delete out.chosenName; delete out.evtMv;
+    if (f.evtMv) { const v = F.quantity(g, { kind: 'variable', formula: "that spell's mana value" }, ctx, null); out.mvMin = out.mvMax = Number.isFinite(v) ? v : -1; }   // T326: Infernal Kirin
     if (f.chosenColour) {
       if (!/^[WUBRG]$/.test(ctx.chosenColor || '')) { const c = g.pilot.chooseColor ? g.pilot.chooseColor(g, ctx.src, Object.assign({}, ctx, { choice: { kind: 'color', harm: true } })) : null; ctx.chosenColor = /^[WUBRG]$/.test(c || '') ? c : 'B'; g.note(`    ${cardName(ctx)}: chooses ${COLOUR_WORD[ctx.chosenColor]}`); }
       out.colour = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' }[ctx.chosenColor];
@@ -5933,7 +5934,7 @@ const OPS = {
       ctx.moveCounters = plan;
       return true;
     }
-    const amount = () => (rd.n === 'all' || rd.n === 'any' ? Infinity : rd.n === 'x' ? F.quantity(g, { kind: 'x' }, ctx, 0) : rd.n === 'that' ? F.quantity(g, e.n, ctx, 1) : rd.n);
+    const amount = () => (rd.n === 'all' || rd.n === 'any' ? Infinity : rd.n === 'x' ? F.quantity(g, { kind: 'x' }, ctx, 0) : rd.n === 'x2' ? 2 * (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : rd.n === 'that' ? F.quantity(g, e.n, ctx, 1) : rd.n);
     // which permanents
     let objs;
     if (rd.from === 'target') {

@@ -382,6 +382,9 @@ function classify(e, rd, w0, at, def, a) {
     const nm = /\bchoose a (nonland )?card name\b/.exec(at); if (!nm) return unread(w);
     return set('all_kind', { who, f: nm[1] ? { chosenName: true, nonland: true } : { chosenName: true } });
   }
+  // T326: "Whenever you cast a Spirit or Arcane spell, target player reveals their hand and discards all cards with that spell's
+  // mana value" (Infernal Kirin): the cast spell's mana value as it resolves (effects.js discardNow, filter.js quantity)
+  if (/^all cards with that spell'?s mana value$/.test(rest) && a && a.trigger && a.trigger.event === 'cast_spell') return set('all_kind', { who, f: { evtMv: true } });
   if ((m = /^all ([a-z ,-]+?) cards?(?: in (?:their|your) hand)?$/.exec(rest))) {
     const f = cardKind(m[1]); if (f == null || !Object.keys(f).length) return unread(w);
     return set('all_kind', { who, f });

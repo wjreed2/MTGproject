@@ -16080,5 +16080,33 @@ for (const ai of [true, false]) for (const z of [true, false]) row(`op2's Hill G
   check('op keeps Gray Ogre', H.z('op', 'hand').includes('Gray Ogre'));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Confront the Past: choose one — return target planeswalker card with mana value X or less from your graveyard; or remove twice X loyalty counters from target planeswalker an opponent controls");
+for (const ai of [true, false]) for (const x of [1, 2]) row(`X=${x}, second mode on op's Jace Beleren (3 loyalty): ${x === 2 ? 'four removed, it dies' : 'two removed, 1 left'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Confront the Past'], op: ['Jace Beleren'], op2: [] }, { ai, cards });
+  const jb = H.put('op:Jace Beleren'); jb.counters = { loyalty: 3 }; H.settle();
+  const g = H.G('me');
+  if (ai) g.pilot.chooseModes = () => [1]; else { H.ans.modes = [1]; H.ans.targets = ['Jace Beleren']; }
+  H.cast('me:Confront the Past', { keepTurn: true, x, pool: ['B'].concat(Array(x).fill('C')), aim: jb });
+  if (x === 2) check('Jace Beleren is gone', jb.zone === 'graveyard', [jb.zone, jb.counters, H.log(/Confront|counter|Jace/i, 5)]);
+  else check('Jace Beleren has 1 loyalty', jb.zone === 'battlefield' && (jb.counters || {}).loyalty === 1, [jb.zone, jb.counters, H.log(/Confront|counter/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Infernal Kirin: whenever you cast a Spirit or Arcane spell, target player reveals their hand and discards all cards with that spell's mana value");
+for (const ai of [true, false]) row(`I cast Kami of Ancient Law (mana value 2): op discards Mind Stone and Arcane Signet, keeps Hill Giant; op2 untouched, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Infernal Kirin', 'Kami of Ancient Law'], op: ['Mind Stone', 'Arcane Signet', 'Hill Giant'], op2: ['Fellwar Stone'] }, { ai, cards });
+  H.put('me:Infernal Kirin');
+  for (const n of ['Mind Stone', 'Arcane Signet', 'Hill Giant']) H.put('op:' + n, 'hand'); H.put('op2:Fellwar Stone', 'hand');
+  if (!ai) H.ans.target_player = 'op';
+  H.cast('me:Kami of Ancient Law', { keepTurn: true, pool: ['W', 'C'], aim: 'player:op' });
+  check('op keeps only Hill Giant', JSON.stringify(H.z('op', 'hand')) === '["Hill Giant"]', [H.z('op', 'hand'), H.log(/Kirin|discard|reveal/i, 6), H.asked]);
+  check('op2 keeps Fellwar Stone', H.z('op2', 'hand').includes('Fellwar Stone'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Infernal Kirin: a non-Spirit spell does not trigger", () => {
+  const H = mk({ me: ['Infernal Kirin', 'Gray Ogre'], op: ['Mind Stone', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Infernal Kirin'); H.put('op:Mind Stone', 'hand'); H.put('op:Hill Giant', 'hand');
+  H.cast('me:Gray Ogre', { keepTurn: true, pool: ['R', 'C', 'C'] });
+  check('op keeps both', H.z('op', 'hand').length === 2, H.z('op', 'hand'));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -97,6 +97,8 @@ function readWords(s, e) {
   if ((m = new RegExp('^remove that many ' + KIND + ' counters from ' + SELF + '$').exec(s))) return { form: 'kind', from: 'self', kind: m[1], n: 'that' };
   // T326 (Give // Take: "Remove all +1/+1 counters from target creature you control. Draw that many cards."): every counter of that kind on the target
   if ((m = new RegExp('^remove all ' + KIND + ' counters from (' + TGT + ')$').exec(s))) return { form: 'kind', from: 'target', kind: m[1], n: 'all', upTo: /^up to one /.test(m[2]) };
+  // T326: "Remove twice X loyalty counters from target planeswalker an opponent controls" (Confront the Past): n 'x2' (effects.js)
+  if ((m = new RegExp('^remove twice x ' + KIND + ' counters from (' + TGT + ')$').exec(s))) return { form: 'kind', from: 'target', kind: m[1], n: 'x2', upTo: /^up to one /.test(m[2]) };
   if ((m = new RegExp('^remove (up to )?' + NW + ' ' + KIND + ' counters? from (' + TGT + ')$').exec(s))) return { form: 'kind', from: 'target', kind: m[3], n: m[2] === 'x' ? 'x' : num(m[2]), upTo: !!m[1] || /^up to one /.test(m[4]) };
   if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from each (?:creature|permanent|planeswalker)(?: you control)?$').exec(s))) return { form: 'kind', from: 'each', kind: m[2], n: num(m[1]) };
   // T191: "remove a lore counter from each of any number of Sagas you control" (Garnet): its controller chooses which of their
