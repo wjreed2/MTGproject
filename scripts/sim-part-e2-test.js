@@ -1185,5 +1185,28 @@ row('Aang, Swift Savior (waterbend: transform)', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Katara, Water Tribe's Hope: an Ally as it enters; waterbend {X} (X >= 1, your turn): your creatures have base power and toughness X/X until end of turn");
+row("Katara, Water Tribe's Hope", () => {
+  const H = mk({ me: ["Katara, Water Tribe's Hope", 'Memnite', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const k = H.put("me:Katara, Water Tribe's Hope"); H.settle();
+  const ally = g.bf.find(o => o.isToken);
+  check('an Ally token', !!ally && /Ally/.test(ally.def.name), ally && ally.def.name);
+  H.activate("me:Katara, Water Tribe's Hope", 0, { pool: ['C', 'C', 'C'] }); H.settle();
+  check('X from three mana (and any helper): Katara and the Ally both X/X, X >= 3', g.chars(k).power >= 3 && g.chars(k).toughness === g.chars(k).power && g.chars(ally).power === g.chars(k).power, [g.chars(k).power, g.chars(ally).power, H.log(/Katara|waterbend|X/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Katara, Water Tribe's Hope (helpers pay)", () => {
+  const H = mk({ me: ["Katara, Water Tribe's Hope", 'Memnite', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const k = H.put("me:Katara, Water Tribe's Hope"); const m = H.put('me:Memnite'), o = H.put('me:Ornithopter'); H.settle();
+  for (const x of g.bf) x.tapped = false; g.you.pool.length = 0;
+  for (const l of g.bf.filter(x => x.def.isLand)) l.tapped = true;
+  H.activate("me:Katara, Water Tribe's Hope", 0, { pool: ['C'], keepPool: true }); H.settle();
+  const p = g.chars(k).power, tappedHelpers = g.bf.filter(x => x !== k && x.tapped && g.isCreature(x)).length;
+  check('one mana plus tapped helpers: X is above 1, a helper per extra point', p >= 2 && tappedHelpers === p - 1, [p, tappedHelpers, H.log(/Katara|waterbend|tap/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -777,7 +777,7 @@ SPECIAL.waterbend = (def, lines) => {
   const RA = require('./activated');
   const forms = [];
   for (const l of ls) {
-    if (/^(?:exhaust — )?waterbend \{\d+\}(?:, \{t\})?:/i.test(l)) {
+    if (/^(?:exhaust — )?waterbend \{(?:\d+|x)\}(?:, \{t\})?:/i.test(l)) {   // (e2: Waterbend {X}, Katara: Game#activatable counts the helpers in X's reach)
       const rec = (def.activated || []).find(r => r && r.a && norm(r.a.text) === norm(l));
       const rd = rec && RA.read(rec.a, def);
       if (!rd || rd.unread || !rd.waterbend) return { unread: l };
