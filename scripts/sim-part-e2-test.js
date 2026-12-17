@@ -3237,6 +3237,16 @@ row('Obscuring Aether', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Tyrant of Discord: enters, target opponent sacrifices a permanent at random; while a nonland one goes, again');
+row('Tyrant of Discord', () => {
+  const H = mk({ me: ['Tyrant of Discord'], op: ['Hill Giant', 'Craw Wurm', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('op:Hill Giant'), cw = H.put('op:Craw Wurm'), fo = H.put('op:Forest');
+  const seq = [0, 0.99]; let i = 0; const rng0 = g.rng; g.rng = () => (i < seq.length ? seq[i++] : rng0());
+  H.put('me:Tyrant of Discord', 'hand'); H.cast('me:Tyrant of Discord', { pool: ['R', 'R', 'R', 'C', 'C', 'C', 'C', 'C', 'C'], aim: 'op' }); H.settle();
+  check('Hill Giant (nonland) then Forest (a land: stop) sacrificed; Craw Wurm stays', hg.zone === 'graveyard' && fo.zone === 'graveyard' && cw.zone === 'battlefield', [hg.zone, fo.zone, cw.zone, H.log(/Tyrant|sacrifices/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

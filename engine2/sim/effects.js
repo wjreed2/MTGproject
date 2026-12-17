@@ -3665,6 +3665,22 @@ const OPS = {
     // e2 (Winnowing, read/sacrifice_forced.js 'winnow'): you choose one creature of each player's; then each player sacrifices
     // the others that share no creature type with that one (a creature with no creature type shares none). The AI keeps the most
     // of its own and the fewest of an opponent's.
+    if (rd.form === 'random_repeat') {                                // e2 (Tyrant of Discord: read/sacrifice_forced.js)
+      const tp = chosenPlayer(g, e, ctx);
+      if (ctx.announcing) return false;
+      const h = tp && !tp.self && tp.opp && !tp.opp.dead ? tp.opp.game : null;
+      if (!h || h.eliminated) return false;
+      let any = false, lastOne = null;
+      for (let k = 0; k < 200; k++) {
+        const cs = h.bf.filter(o => o.zone === 'battlefield'); if (!cs.length) break;
+        const o = randomPick(g, cs, 1)[0], land = !!o.def.isLand;
+        g.note(`    ${h.name} sacrifices ${o.def.name} (at random)`);
+        if (h.sacrifice(o)) { any = true; lastOne = o; }
+        if (land) break;
+      }
+      ctx.sacrificedAll = lastOne ? [lastOne] : [];   // the branch after it ("if a nonland permanent is sacrificed this way") sees the last one: the loop already repeated
+      return any;
+    }
     if (rd.form === 'winnow') {
       if (ctx.announcing) return false;
       const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
