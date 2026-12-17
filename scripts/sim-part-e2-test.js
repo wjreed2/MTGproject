@@ -3339,6 +3339,21 @@ row('March from Velis Vel', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Pit Automaton: {2}, {T}: when you next activate an exhaust ability that isn't a mana ability this turn, copy it");
+row('Pit Automaton', () => {
+  for (const pit of [true, false]) {
+    const H = mk({ me: ['Pit Automaton', 'Loot, the Pathfinder', 'Island', 'Forest', 'Swamp', 'Plains', 'Mountain', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), o = H.G('op'); const pa = H.put('me:Pit Automaton'), lo = H.put('me:Loot, the Pathfinder'); pa.sick = lo.sick = false;
+    const h0 = g.you.hand.length;
+    if (pit) { H.activate('me:Pit Automaton', 0, { pool: ['C', 'C'] }); H.settle(); }
+    H.activate('me:Loot, the Pathfinder', 0, { pool: ['U'] }); H.settle();
+    check(pit ? 'with Pit Automaton: the exhaust draw is copied (6 cards)' : 'without it: 3 cards', g.you.hand.length - h0 === (pit ? 6 : 3), [g.you.hand.length - h0, H.log(/Pit|Loot|cop|draw/i, 8)]);
+    if (pit) { lo.tapped = false; const l0 = o.you.life; H.activate('me:Loot, the Pathfinder', 1, { pool: ['R'], aim: 'op' }); H.settle();
+      check('only the next one: the second exhaust ability (3 damage) is not copied', l0 - o.you.life <= 3, [l0, o.you.life, H.log(/Loot|cop|damage/i, 6)]); }
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

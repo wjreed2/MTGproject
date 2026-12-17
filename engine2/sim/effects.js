@@ -7973,6 +7973,17 @@ const OPS = {
       g.note('    the next spell or ability with {X} in its cost this turn is copied');
       return true;
     }
+    // e2 (Pit Automaton, read/copy_spell.js 'next_kind'): "When you next activate an exhaust ability that isn't a mana ability this
+    // turn, copy it": a delayed trigger for the rest of the turn, used once (603.7c), heard on its controller's activations of that kind
+    if (rd.form === 'next_kind') {
+      if (ctx.announcing) return false;
+      const text = `Whenever you activate ${/^[aeiou]/.test(rd.kind) ? 'an' : 'a'} ${rd.kind} ability${rd.noMana ? " that isn't a mana ability" : ''}, copy that ability. You may choose new targets for the copy.`;
+      const eff = { op: 'copy_spell', target: { who: 'you' }, text: 'Copy that ability. You may choose new targets for the copy.' };
+      const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot', trigger: { a: { kind: 'triggered', trigger: { event: 'activates_ability', subject: { text: rd.kind + ' ability' }, controller_scope: 'you' }, effects: [eff], text } } }, null);
+      em.obj.def.triggers[0].once = true;
+      g.note(`    the next ${rd.kind} ability activated this turn is copied`);
+      return true;
+    }
     // T321: "copy the next loyalty ability you activate this turn when you activate it" (Jaya's Phoenix, form 'next_loyalty'): a
     // delayed trigger for the rest of the turn, used once (603.7c), heard on its controller's loyalty activations
     if (rd.form === 'next_loyalty') {
