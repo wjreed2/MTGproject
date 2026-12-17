@@ -150,7 +150,8 @@ console.log('reader: saga chapter numbers');
     ['IV — Mega Flare — deals damage.', 'IV', [4]], ['II — Draw.', null, [2]], ['I, II — Mill two cards.', 'II', [2]], ['VI — Win.', 'Chapter VI', [6]],
   ];
   for (const [t, c, want] of cases) { const rd = R(t, c); check(`"${t}" (${c}) -> ${want}`, !rd.unread && JSON.stringify(rd.chapters) === JSON.stringify(want), rd); }
-  check('"the final chapter ability of a Saga you control triggers" is unread (not a chapter)', !!R('Whenever the final chapter ability of a Saga you control triggers, draw.', 'the final chapter ability of a Saga you control triggers').unread);
+  check('"a chapter ability of a Saga you control triggers" is unread (not a chapter)', !!R('Whenever a chapter ability of a Saga you control triggers, draw.', 'a chapter ability of a Saga you control triggers').unread);
+  check('"the final chapter ability of a Saga you control triggers" reads since e2 (Historian\'s Boon: no chapter, saga_final_trig)', (r => !r.unread && r.final === 'you' && r.on === 'trig')(R('Whenever the final chapter ability of a Saga you control triggers, draw.', 'the final chapter ability of a Saga you control triggers')));
 }
 
 console.log('reader: the data\'s catch-all event (gains_ability_word_bonus)');
