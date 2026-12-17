@@ -2357,6 +2357,18 @@ for (const spare of [false, true]) row(`Indoraptor is Bolted: ${spare ? 'each op
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Ral Zarek, Guest Lecturer: -7: flip five coins; target opponent skips their next X turns, where X is the number of coins that came up heads");
+for (const seed of [1, 2, 3]) row(`Ral Zarek -7 (seed ${seed})`, () => {
+  const H = mk({ me: ['Ral Zarek, Guest Lecturer'], op: [], op2: [] }, { ai: true, cards, seed });
+  const rz = H.put('me:Ral Zarek, Guest Lecturer'); rz.counters = Object.assign({}, rz.counters, { loyalty: 8 });
+  const r = H.activate('me:Ral Zarek, Guest Lecturer', 3, { loyalty: true, aim: 'op' }); H.settle();
+  const heads = (H.log(/heads/i, 20).join(' ').match(/(\d) heads?/i) || [])[1];
+  const sk = H.G('op').skipNext ? H.G('op').skipNext.turn || 0 : 0;
+  check('-7 activated: loyalty 1', r === true && rz.counters.loyalty === 1, [r, rz.counters]);
+  check('op skips as many turns as coins came up heads', heads != null && sk === +heads && sk >= 0 && sk <= 5, [heads, sk, H.log(/Ral|coin|heads|skip/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

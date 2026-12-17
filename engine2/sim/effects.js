@@ -9285,10 +9285,10 @@ const OPS = {
     for (const h of hs) {
       h.skipNext = h.skipNext || {};
       if (rd.step === 'combat_now') h.skipNext.combat_now = g.table ? g.table.turnId() : h.turnKey;
-      else h.skipNext[rd.step] = (h.skipNext[rd.step] || 0) + (rd.n || 1);
+      else h.skipNext[rd.step] = (h.skipNext[rd.step] || 0) + (rd.n === 'heads' ? (ctx.coinHeads || 0) : (rd.n || 1));
       // T123: "all combat phases of their NEXT turn" made during that player's own turn is not this turn's (Game#_mainPhase reads allCombatNot)
       if (rd.step === 'all_combat' && g.table && g.table.active === h) h.skipNext.allCombatNot = h.turnKey;
-      g.note(`    ${h === g ? 'you skip' : h.name + ' skips'} ${rd.step === 'all_combat' ? 'every combat phase of the next turn' : rd.step === 'combat_now' ? 'the next combat phase this turn' : 'the next ' + (rd.n > 1 ? rd.n + ' ' : '') + rd.step + (rd.step === 'turn' ? '' : ' step')}`);
+      g.note(`    ${h === g ? 'you skip' : h.name + ' skips'} ${rd.step === 'all_combat' ? 'every combat phase of the next turn' : rd.step === 'combat_now' ? 'the next combat phase this turn' : 'the next ' + (rd.n === 'heads' ? (ctx.coinHeads || 0) + ' ' : rd.n > 1 ? rd.n + ' ' : '') + rd.step + (rd.step === 'turn' ? '' : ' step')}`);
     }
     return hs.length > 0;
   },
@@ -9736,6 +9736,12 @@ const OPS = {
       return true;
     }
     if (rd.may && g.pilot.chooseMay && g.isHuman && !g.pilot.chooseMay(g, ctx, 'flip a coin')) return false;
+    if (rd.form === 'heads') {   // e2 (Ral Zarek, Guest Lecturer): N coins, no call; how many came up heads (ctx.coinHeads)
+      if (ctx.announcing) return false;
+      let k = 0; for (let i = 0; i < rd.n; i++) if (g.rng() < 0.5) k++;
+      ctx.coinHeads = k; g.note(`    flips ${rd.n} coins: ${k} heads`);
+      return true;
+    }
     const c = F.flipCoins(g, ctx, ctx.src, { until: rd.form === 'until', max: rd.max === 'chosen' ? Math.max(0, ctx.chosenNumber | 0) : null });
     if (!c.lost && (e.sub || []).length) run(g, e.sub, ctx);
     return true;
@@ -16140,7 +16146,7 @@ function runList0(g, list, ctx) {
       ctx.prevDid = d0; any = any || d0; continue;
     }
     // Paradox Haze: "that player gets an additional upkeep step after this step".
-    if (e.op === 'skip_step' && (e.rd || RSK.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def) || {}).form === 'extra_upkeep') {
+    if (e.op === 'skip_step' && (e.rd || RSK.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {}).form === 'extra_upkeep') {
       const ep = (ctx.src && ctx.src.enchantsPlayer) || g;
       // T123: the enchanted player's (another seat's when the Aura enchants an opponent): its upkeep event, heard table-wide
       if (ctx.announcing || ep.eliminated || (g.table && g.table.active !== ep)) { ctx.prevDid = false; continue; }
