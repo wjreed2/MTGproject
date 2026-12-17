@@ -22,6 +22,7 @@ function readWords(s) {
   return null;
 }
 
+const CLASH = /^you and target opponent each flip a coin\. [^.]+? deals (\d+|one|two|three) damage to each player whose coin comes up tails\. repeat this process until both players'? coins come up heads on the same flip\.?$/;
 function read(e, a, def) {
   if (!e || e.op !== 'flip_coin') return null;
   const own = lc(e.text).replace(/\.$/, '');
@@ -31,7 +32,14 @@ function read(e, a, def) {
   if (!s && !lc(a && a.text) && !own) s = 'flip a coin';                      // no words anywhere: the data's fields alone
   const key = s + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
-  const rd = (s && readWords(s)) || { unread: s || lc(a && a.text) || '(no words)' };
+  let rd = (s && readWords(s)) || null;
+  // T326 (Mana Clash): "You and target opponent each flip a coin. ~ deals 1 damage to each player whose coin comes up tails. Repeat
+  // this process until both players' coins come up heads on the same flip.": the whole loop (effects.js flip_coin 'clash'); the
+  // damage and the repeat after it are its words (rdBy)
+  if (!rd && a) { const m = CLASH.exec(lc(a.text).trim());
+    if (m) { rd = { form: 'clash', n: +m[1] || ({ one: 1, two: 2, three: 3 })[m[1]] || 1 }; const i = Array.isArray(a.effects) ? a.effects.indexOf(e) : -1;
+      if (i >= 0) for (const x of a.effects.slice(i + 1, i + 3)) if (x && (x.op === 'damage' || x.op === 'branch')) try { Object.defineProperty(x, 'rdBy', { value: 'flip_coin', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } } }
+  rd = rd || { unread: s || lc(a && a.text) || '(no words)' };
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;

@@ -183,6 +183,11 @@ function classify(e, rd, w0, a) {
     let sameRev = false; { const w1 = u.w.trim().replace(/ if it has the same mana value as the revealed card$/, ''); if (w1 !== u.w.trim()) { sameRev = true; u.w = w1; } }
     const m = /^counter (that spell or ability|that spell|that ability|it|this spell)$/.exec(u.w.trim());
     if (m && sameRev) { if (m[1] !== 'that spell') return unread(w); return set('that', { spells: [spellAlt('')], abilities: null, onlyIf: { mvRevealed: true } }); }
+    // T326: "When you cast this spell, any player may pay 5 life. If a player does, counter Dash Hopes." (Dash Hopes): in the spell's
+    // own cast trigger, "this spell" / its name is the event's spell (effects.js csEventItem)
+    const selfCast = a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'cast_spell' && /^when you cast this spell, /i.test(String(a.text || ''));
+    if (selfCast && !m) { const nm = /^counter ([a-z][a-z' ,-]*)$/.exec(u.w.trim()); if (nm && !/\b(?:target|that|it|all|each|spells?|abilit(?:y|ies)|this)\b/.test(nm[1]) && new RegExp('\\bcounter ' + nm[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.?$', 'i').test(String(a.text || ''))) return set('that', { spells: [spellAlt('')], abilities: null, selfCast: true }); }
+    if (m && m[1] === 'this spell' && selfCast) return set('that', { spells: [spellAlt('')], abilities: null, selfCast: true });
     if (m) { if (m[1] === 'this spell') return unread(w); return set('that', { spells: /spell|^it$/.test(m[1]) ? [spellAlt('')] : null, abilities: /ability|^it$/.test(m[1]) ? { activated: true, triggered: true, from: null } : null }); }
     w = u.w.trim(); }
   // "…, where X is <amount>" (Spellstutter Sprite): X counted as it is checked

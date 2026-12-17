@@ -122,6 +122,9 @@ function read(e, a, def, cl) {
   const rd = { key, words, form: null };
   e.rd = rd;
   classify(e, rd, words, at, def, a);
+  // T326 (Disorienting Choice): "For each opponent, choose up to one target … that player controls. For each permanent chosen this
+  // way, its controller may exile it": each target's controller decides (effects.js exile rd.ctlMay)
+  if (rd.form === 'permanent' && /^for each opponent, choose up to one target [a-z ]+ that player controls\. for each permanent chosen this way, its controller may exile it$/.test(words)) rd.ctlMay = true;
   return rd;
 }
 
@@ -404,6 +407,13 @@ function classify(e, rd, w, at, def, a) {
     // T326: "When this creature is put into your graveyard from the battlefield, exile it and the top six cards of your library in a
     // face-down pile" (Triumph of Saint Katherine): the card too (effects.js rd.withSelf)
     if (/^exile it and the top (?:\w+) cards of your library\b/.test(w) && a && a.trigger && /^(?:dies|to_graveyard|put_into_graveyard)$/.test(String(a.trigger.event || ''))) rd.withSelf = true;
+    // T326 (Dance with Calamity): "Shuffle your library. As many times as you choose, you may exile the top card of your library.
+    // If the total mana value of the cards exiled this way is N or less, …": one at a time, as many as chosen (pushLuck: the cap the
+    // next branch names, what the AI stops short of; effects.js exile 'library')
+    { const pl = /^shuffle your library\. as many times as you choose, you may exile the top card of your library$/.test(w) && whose === 'you';
+      const nb = pl && a && Array.isArray(a.effects) ? a.effects[a.effects.indexOf(e) + 1] : null;
+      const cm = nb && nb.condition && /^if the total mana value of the cards exiled this way is (\d+) or less$/i.exec(String(nb.condition.text || '').trim());
+      if (pl) return set('library', { all: undefined, bottom: undefined, whose, untilNonland: false, look: null, pick: null, pushLuck: { cap: cm ? +cm[1] : null } }); }
     const out = set('library', Object.assign({ all, bottom, whose, untilNonland: /\buntil (?:you|they) exile a nonland card\b/.test(w) || /until they exile a nonland card/i.test(String((e.n && e.n.formula) || '')), look, pick: look ? 1 : null }, um ? { untilMv: +um[1] } : {}));
     // T56 (silent-fault detector): words that exile or reveal "until <something>" with no until reading, or "the top X cards" with
     // no amount, would exile ONE card whatever it is and say nothing: a gap instead (the lock counts the card words:exile)
