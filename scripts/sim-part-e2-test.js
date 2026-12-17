@@ -2055,6 +2055,31 @@ row('Eumidian Wastewaker', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Sin Prodder: upkeep, reveal your top card; any opponent may have it put into your graveyard and be dealt its mana value, otherwise it goes to your hand");
+row('Sin Prodder: an opponent takes it', () => {
+  const H = mk({ me: ['Sin Prodder', 'Gray Ogre', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), L = g.you.library;
+  H.put('me:Sin Prodder');
+  const o = H.find('me:Gray Ogre', ['library']) || H.put('me:Gray Ogre', 'library'); L.splice(L.indexOf(o), 1); L.unshift(o);
+  const life = [H.G('op').you.life, H.G('op2').you.life];
+  H.turn('me');
+  const lost = [life[0] - H.G('op').you.life, life[1] - H.G('op2').you.life];
+  check('Gray Ogre (mv 3) went to my graveyard', o.zone === 'graveyard', [o.zone, H.log(/Sin Prodder|has Gray Ogre|no opponent/, 6)]);
+  check('exactly one opponent was dealt 3', lost.filter(x => x === 3).length === 1 && lost.filter(x => x !== 0 && x !== 3).length === 0, lost);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Sin Prodder: a big card goes to my hand', () => {
+  const H = mk({ me: ['Sin Prodder', 'Gray Ogre', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), L = g.you.library;
+  H.put('me:Sin Prodder');
+  const o = H.find('me:Craw Wurm', ['library']) || H.put('me:Craw Wurm', 'library'); L.splice(L.indexOf(o), 1); L.unshift(o);
+  const life = [H.G('op').you.life, H.G('op2').you.life];
+  H.turn('me');
+  check('Craw Wurm (mv 6, declined) went to my hand', o.zone === 'hand', [o.zone, H.log(/Sin Prodder|has Craw|no opponent/, 6)]);
+  check('nobody lost life', H.G('op').you.life === life[0] && H.G('op2').you.life === life[1]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

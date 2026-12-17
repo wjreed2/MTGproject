@@ -701,7 +701,7 @@ console.log('reading check');
   // P40b: the data's keyword 'role token' is the part keyword:role; a Role sentence read/keyword.js leaves unread gives words:keyword:role
   const rOdd = { name: 'Test Antics', keywords: new Map([['role token', null]]), text: 'For each creature your opponents control, create a Cursed Role token attached to that creature.', abilities: [] };
   const rPlain = { name: 'Test Troll', keywords: new Map([['role token', null]]), text: 'When this creature enters, create a Monster Role token attached to it. (Enchanted creature gets +1/+1 and has trample.)', abilities: [] };
-  check('one Role for each creature is words:keyword:role', L.partsOf(rOdd).has('words:keyword:role') && L.partsOf(rOdd).has('keyword:role'), [...L.partsOf(rOdd)]);
+  check('one Role for each creature your opponents control is read now (e2, Asinine Antics): plain keyword:role', !L.partsOf(rOdd).has('words:keyword:role') && L.partsOf(rOdd).has('keyword:role'), [...L.partsOf(rOdd)]);
   check('a Role attached to it is plain keyword:role (not keyword:role token)', !L.partsOf(rPlain).has('words:keyword:role') && L.partsOf(rPlain).has('keyword:role') && !L.partsOf(rPlain).has('keyword:role token'), [...L.partsOf(rPlain)]);
   // craft: the materials read, or words:keyword:craft; the data's own spelled-out craft ability counts under keyword:craft only
   const cOdd = { name: 'Test Altar', keywords: new Map([['craft', null]]), text: 'Craft with a creature that has flying {3}', abilities: [] };

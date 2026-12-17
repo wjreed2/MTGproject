@@ -229,6 +229,14 @@ function readAll(e, text, def) {
       for (const x of [[].concat(o[0])[0], [].concat(o[1])[0]]) if (!x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
       return { form: 'pay_or_top', modes: null, n: NUM[m[1]], life: +m[2] };
     } }
+  // e2 (Sin Prodder): "reveal the top card of your library. Any opponent may have you put that card into your graveyard. If a player
+  // does, this creature deals damage to that player equal to that card's mana value. Otherwise, put that card into your hand." filed
+  // as two modes (mill + damage, hand): each opponent in turn order may; the first who does is dealt it (effects.js 'opp_gy_dmg')
+  { const o = e.modes.options.map(x => [].concat(x));
+    if (/^any opponent may have you put that card into your graveyard\. if a player does, this creature deals damage to that player equal to that card'?s mana value\. otherwise, put that card into your hand\.?$/.test(lc(et).trim()) && n === 2
+      && o.flat().length === 3 && o.flat().some(x => x && x.op === 'mill') && o.flat().some(x => x && x.op === 'damage') && o.flat().some(x => x && x.op === 'draw')) {
+      for (const x of o.flat()) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+      return { form: 'opp_gy_dmg', modes: null }; } }
   // e2 (Eumidian Wastewaker): "Whenever this creature attacks, you and defending player each discard a card or sacrifice a permanent. You
   // draw a card for each land card put into a graveyard this way." filed as two modals (one for you, one for the defending player),
   // each discard / sacrifice: each player's own choice as it resolves, then the draw (effects.js modal 'disc_or_sac_both' does both

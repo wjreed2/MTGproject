@@ -7948,6 +7948,24 @@ const OPS = {
       if (c.def.isCreature) { g.move(c, 'battlefield', { from: c.zone }); g.note(`    ${c.def.name} is put onto the battlefield`); }
       return true;
     }
+    if (rd.form === 'opp_gy_dmg') {   // e2 (Sin Prodder, read/modal.js): the revealed top card; any opponent may have it go to your graveyard and be dealt its mana value
+      if (ctx.announcing) return false;
+      const c = ((ctx.revealed || []).find(o => o && o.zone === 'library')) || g.you.library[0];
+      if (!c) return false;
+      const n = c.def.mv || 0, T = g.table;
+      const order = T ? (() => { const at = Math.max(0, T.games.indexOf(T.active)); return T.games.slice(at).concat(T.games.slice(0, at)).filter(h => h !== g && !h.eliminated && !h.dead); })() : [];
+      for (const h of order) {
+        const yes = h.isHuman ? (h.pilot.chooseMay ? h.pilot.chooseMay(h, ctx, `have ${g.name} put ${c.def.name} into their graveyard and be dealt ${n} damage`) !== false : false)
+          : (n === 0 || (n <= 3 && h.you.life > n * 5 && !c.def.isLand));
+        if (!yes) continue;
+        g.move(c, 'graveyard'); g.note(`    ${h.name} has ${c.def.name} put into ${g.name}'s graveyard`);
+        const p = g.opps.find(x => x.game === h);
+        if (n > 0 && p) g.damageOpp(p, n, { damage: true, src: ctx.src });
+        return true;
+      }
+      g.move(c, 'hand'); g.note(`    no opponent did: ${c.def.name} into ${g.name}'s hand`);
+      return true;
+    }
     if (rd.form === 'disc_or_sac_both') {   // e2 (Eumidian Wastewaker, read/modal.js): you, then the defending player, each discard a card or sacrifice a permanent; you draw for each land card put into a graveyard this way
       if (ctx.announcing || rd.second) return false;
       const dp = (ctx.evt && ctx.evt.opp) || (g.attackPlan && ctx.src ? g.attackPlan.get(ctx.src) : null), dh = dp && dp.game && !dp.dead && !dp.game.eliminated ? dp.game : null;
