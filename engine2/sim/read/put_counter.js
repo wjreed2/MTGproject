@@ -231,6 +231,14 @@ function read(e, a, def, where, ptext, prev) {
   // "This turn, each creature you control enters with an additional +1/+1 counter on it" (Combine Guildmage) / "+1: Until your next
   // turn, …, and each creature you control enters with an additional +1/+1 counter on it" (Arlinn, the Pack's Hope): an effect
   // that lasts (611.2a), not counters now: Game#entersExtras reads g.entersTemp (effects.js put_counter 'enters_temp')
+  // e2 (Storyweave): "The next time one or more enchantment creatures you control enter this turn, each enters with two additional
+  // +1/+1 counters on it": the same lasting effect, for the first such entering only (rd.once; Game#entersExtras)
+  { const nx = /^the next time one or more ((?:artifact |enchantment |legendary )?)(creatures?|artifacts?|enchantments?|permanents?) you control enters? this turn$/.exec(lc((e.condition && e.condition.text) || '').trim().replace(/[.,]$/, ''));
+    // (a spell's mode is filed as a static: where 'static' on a spell)
+    const em = nx && /^each enters with (an?|one|two|three) additional (\+1\/\+1|[a-z]+) counters? on it$/.exec(t);
+    if (em && where !== 'replacement' && (where !== 'static' || (def && def.isPermanent === false))) { const NW = { a: 1, an: 1, one: 1, two: 2, three: 3 };
+      const types = [nx[1].trim(), nx[2].replace(/s$/, '')].filter(x => x && x !== 'legendary');
+      rd.form = 'enters_temp'; rd.extra = { types, allTypes: true, n: NW[em[1]], kind: em[2], legendary: nx[1].trim() === 'legendary' }; rd.dur = 'turn'; rd.once = true; rd.kind = em[2]; rd.condRead = true; return rd; } }
   if (where !== 'replacement' && where !== 'static' && a && a.kind !== 'static' && a.kind !== 'replacement' && /\benters? with (?:an?|one|two|three) additional\b/.test(t)) {
     const dur = /^this turn, /.test(t) ? 'turn' : /^until your next turn, /.test(aw.replace(/^[+\u2212-]?\d+: /, '')) ? 'next_turn' : null;
     const x = dur ? extraOf(text.replace(/^(?:then |and )/i, '').replace(/^this turn, /i, '')) : null;

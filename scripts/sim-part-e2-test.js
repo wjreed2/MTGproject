@@ -500,5 +500,21 @@ row('Obsidian Fireheart', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Storyweave mode 2: two lore counters on your Saga; the next enchantment creatures to enter this turn get two +1/+1 counters each');
+row('Storyweave', () => {
+  const H = mk({ me: ['Storyweave', 'History of Benalia', 'Hill Giant', 'Courser of Kruphix', 'Eidolon of Blossoms'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const sg = H.put('me:History of Benalia');
+  H.cast('me:Storyweave', { modes: [1], aim: sg });
+  check('two lore counters on the Saga: chapters II and III', H.log(/History of Benalia — chapter (II|III)$/).length === 2, H.log(/History/, 6));
+  const hg = H.cast('me:Hill Giant');
+  check('a creature that is no enchantment: none (and it does not use it up)', !((hg.counters || {})['+1/+1']), hg.counters);
+  const c = H.cast('me:Courser of Kruphix');
+  check('the next enchantment creature: two +1/+1 counters', ((c.counters || {})['+1/+1'] || 0) === 2, c.counters);
+  const e = H.cast('me:Eidolon of Blossoms');
+  check('only the next time: the one after gets none', !((e.counters || {})['+1/+1']), e.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

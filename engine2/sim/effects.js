@@ -5031,8 +5031,8 @@ const OPS = {
     if (rd.form === 'enters_temp') {
       if (ctx.announcing) return false;
       const key = g.table ? g.table.turnId() : g.turnKey;
-      g.entersTemp = (g.entersTemp || []).filter(t => (t.seq != null ? t.seq === (g.turnSeq || 0) : t.key === key)).concat(Object.assign({ src: ctx.src, x: rd.extra }, rd.dur === 'next_turn' ? { seq: g.turnSeq || 0 } : { key }));
-      g.note(`    ${rd.dur === 'next_turn' ? 'until ' + g.name + "'s next turn" : 'this turn'}, each ${(rd.extra.types[0] || 'permanent')} ${g.name} controls enters with an additional ${rd.extra.n > 1 ? rd.extra.n + ' ' : ''}${rd.kind} counter`);
+      g.entersTemp = (g.entersTemp || []).filter(t => (t.seq != null ? t.seq === (g.turnSeq || 0) : t.key === key)).concat(Object.assign({ src: ctx.src, x: rd.extra }, rd.dur === 'next_turn' ? { seq: g.turnSeq || 0 } : { key }, rd.once ? { once: true, batch: null } : {}));   // (e2 once: Storyweave, the next such entering only)
+      g.note(`    ${rd.once ? 'the next time this turn' : rd.dur === 'next_turn' ? 'until ' + g.name + "'s next turn" : 'this turn'}, each ${(rd.extra.types[0] || 'permanent')} ${g.name} controls enters with an additional ${rd.extra.n > 1 ? rd.extra.n + ' ' : ''}${rd.kind} counter`);
       return true;
     }
     // T181: "when you next cast a <type> spell this turn, that creature enters with N additional counters" (read/put_counter.js

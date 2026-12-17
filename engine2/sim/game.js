@@ -2277,9 +2277,12 @@ class Game {
   entersExtras(obj) {
     const out = [], now = this.table ? this.table.turnId() : this.turnKey;
     // (the lasting effects of Combine Guildmage / Arlinn's +1: g.entersTemp, effects.js put_counter 'enters_temp')
-    const temp = (this.entersTemp || []).filter(t => (t.seq != null ? t.seq === (this.turnSeq || 0) : t.key === now)).map(t => ({ obj: t.src || obj, x: t.x, temp: true }));
-    for (const { obj: src, x, temp: tmp } of this.rules().entersExtra.concat(temp)) {
+    const batchNow = this.table ? this.table.settleSeq || 0 : (this._entSeq || 0);
+    const temp = (this.entersTemp || []).filter(t => (t.seq != null ? t.seq === (this.turnSeq || 0) : t.key === now) && !(t.once && t.batch != null && t.batch !== batchNow)).map(t => ({ obj: t.src || obj, x: t.x, temp: true, t }));
+    for (const { obj: src, x, temp: tmp, t: tt } of this.rules().entersExtra.concat(temp)) {
       if (src === obj && x.other) continue;
+      if (x.allTypes && !x.types.every(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t)))) continue;   // e2: "enchantment creatures" (Storyweave)
+      if (tt && tt.once && x.types.every(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t)))) tt.batch = batchNow;   // the next time: this entering, and the ones with it
       if (!tmp && src.neutered) continue;
       if (x.types.length && !x.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))) && !(x.sub && x.sub.some(s => F.hasSub(this, obj, s)))) continue;
       if (!x.types.length && x.sub && !x.sub.some(s => F.hasSub(this, obj, s))) continue;
