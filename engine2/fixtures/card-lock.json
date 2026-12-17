@@ -49,9 +49,6 @@
   "edhrec-feather-heroic": {
    "hash": "a1c0c27a645dd907174c47436bb9307df4df613c",
    "problems": {
-    "Dreadmaw's Ire": [
-     "the deck check never saw this work: Until end of turn, target attacking creature gets +2/+2 and gains trample and \"Whenever this creature deals combat damage to a player, destroy target artifact that player controls.\""
-    ],
     "Feather, the Redeemed": [
      "the deck check never saw this work: If you do, return it to your hand at the beginning of the next end step."
     ],
