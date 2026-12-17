@@ -619,6 +619,10 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   if (/\b(?:the|this) damage can'?t be prevented\b/.test(W) || (cl && /^(?:the|this) damage can'?t be prevented\b/.test(cl.next))) rd.noPrevent = true;
   // T24: "If X is 5 or more, … the damage can't be prevented" (Banefire): only with that X (effects dealOne)
   { const bx = !rd.noPrevent && /\bdeals x damage\b/.test(at) && /\bif x is (\d+) or more, [^.]*\bthe damage can'?t be prevented\b/.exec(lc(def && def.text)); if (bx) rd.noPreventX = +bx[1]; }
+  // T326: "Hellbent — If you have no cards in hand, this spell can't be countered and the damage can't be prevented." (Demonfire): only
+  // while that condition holds as it deals the damage (effects dealOne); the counter half is Table#uncounterable (rdr.uncounterableIf)
+  { const hb = !rd.noPrevent && /\bdeals \w+ damage\b/.test(at) && /(?:^|\n|\. )(?:[a-z ]+ — )?(if [^,.]+), this spell can'?t be countered and the damage can'?t be prevented\.?(?=\s|$)/.exec(lc(def && def.text));
+    if (hb) { const B = require('./branch'), c = { text: hb[1] }; if (B.isRead(c) && B.read(c).k !== 'text') rd.noPreventIf = hb[1]; } }
   if (/\bdivided evenly\b/.test(W)) rd.divided = 'evenly';
   else if (/\bdivided as you choose\b/.test(W)) rd.divided = 'choose';
 

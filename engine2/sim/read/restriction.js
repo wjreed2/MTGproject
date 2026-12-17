@@ -1314,6 +1314,9 @@ function printed(def) {
     // (or only in the data's restriction: Howlpack Piper's front-face line is missing from its text)
     uncounterable: new RegExp("(?:^|\\n|\\. )(?:this spell|" + name + ") can'?t be countered", 'i').test(text) || (def.restrictions || []).some(r => r.kind === 'cant_be_countered' && /^this spell can'?t be countered\.?(?:\s*\([^)]*\))?$/i.test(String(r.text || '').trim())),
     spellsUncounterable: ucm ? uncSpec(ucm[1]) : null,
+    // T326: "Hellbent — If you have no cards in hand, this spell can't be countered and the damage can't be prevented." (Demonfire):
+    // the condition (read/branch.js), asked as a counter tries it (Table#uncounterable); the damage's half is read/damage.js noPreventIf
+    uncounterableIf: (m => { if (!m) return undefined; const c = { text: 'if ' + m[1].toLowerCase() }, B = require('./branch'); return B.isRead(c) && B.read(c).k !== 'text' ? c.text : undefined; })(/(?:^|\n)(?:[a-z ]+ — )?if ([^,.]+), this spell can'?t be countered(?: and the damage can'?t be prevented)?\.?(?=\n|$)/i.exec(text)),
     // Leyline of Lifeforce: "Creature spells can't be countered." (every player's spells of that kind; Table#uncounterable)
     spellsUncounterableAll: (m => (m ? uncSpec(m[1]) : null))(/(?:^|\n|\. )((?:[a-z]+(?:,? (?:and|or) [a-z]+)* )?)spells can'?t be countered\.?(?:$|\n)/i.exec(text)),
     // T99: "Spells and abilities can't be countered." (Spider-Punk): every player's spells AND activated / triggered abilities
@@ -1444,6 +1447,7 @@ function etCard(r, def) {
 function uncCard(r, def) {
   const t = selfWords(r.text, def).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''), p = rdr(def);
   if (/^(?:this spell|~) can'?t be countered$/.test(t) && p.uncounterable) return { form: 'self' };
+  if (/^(?:[a-z ]+ — )?if [^,.]+, this spell can'?t be countered(?: and the damage can'?t be prevented)?$/.test(t) && p.uncounterableIf) return { form: 'self_if', cond: p.uncounterableIf };   // T326 (Demonfire)
   if (/^[a-z ,]*spells you control can'?t be countered$/.test(t) && p.spellsUncounterable && !p.spellsUncounterable.unread) return { form: 'yours', spec: p.spellsUncounterable };
   if (/^[a-z ,]*spells can'?t be countered$/.test(t) && p.spellsUncounterableAll && !p.spellsUncounterableAll.unread) return { form: 'all', spec: p.spellsUncounterableAll };
   if (/^spells and abilities can'?t be countered$/.test(t) && p.allUncounterable) return { form: 'all_abilities' };

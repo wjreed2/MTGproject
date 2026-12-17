@@ -14964,7 +14964,7 @@ function exPost(pre, d, ctx, g, src) {
 function dealOne(g, src, p, n, rd, ctx) {
   if (!(n > 0) || !p) return 0;
   const xNow = ctx && (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid);
-  const info = { src, damage: true, noPrevent: !!rd.noPrevent || (rd.noPreventX != null && xNow >= rd.noPreventX) };   // T24: Banefire's X >= 5
+  const info = { src, damage: true, noPrevent: !!rd.noPrevent || (rd.noPreventX != null && xNow >= rd.noPreventX) || (!!rd.noPreventIf && (() => { try { return F.condition(g, { text: rd.noPreventIf }, ctx) === true; } catch (_) { return false; } })()) };   // T326: Demonfire's hellbent   // T24: Banefire's X >= 5
   const by = src && ctx && src !== ctx.src && src.def ? src.def.name + ' deals ' : '';   // another object is the source (Ram Through's creature): say which
   // T162: "you gain life equal to the damage dealt, but not more life than the player's life total before the damage was dealt,
   // the planeswalker's loyalty before the damage was dealt, or the creature's toughness" (Drain Life): ctx.dealtCapN adds, per

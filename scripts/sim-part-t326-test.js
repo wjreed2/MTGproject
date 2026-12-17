@@ -15706,5 +15706,26 @@ row('Furnace of Rath doubles the damage: each takes 4, I gain 8 (the damage deal
   check('each opponent at -4, me at +8', o.you.life === a0 - 4 && o2.you.life === b0 - 4 && g.you.life === l0 + 8, [g.you.life - l0, o.you.life - a0, o2.you.life - b0, H.log(/Syphon|damage|gain/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Demonfire: "Hellbent — If you have no cards in hand, this spell can't be countered and the damage can't be prevented." (rdr
+// uncounterableIf, Table#uncounterable; read/damage.js noPreventIf, effects dealOne: each asked as it happens))
+console.log("Demonfire: X damage to any target; hellbent: can't be countered and the damage can't be prevented");
+for (const hb of [true, false]) row(`op's Kurbis prevents all damage to its Hill Giant (a +1/+1 counter); Demonfire X=4 at it, ${hb ? 'my hand empty (hellbent): dealt, the Giant exiled' : 'a card in my hand: prevented, the Giant lives'}`, () => {
+  const H = mk({ me: ['Demonfire', 'Grizzly Bears'], op: ['Kurbis, Harvest Celebrant', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant'); hg.counters = { '+1/+1': 1 }; o.dirty(); const k = H.cast('op:Kurbis, Harvest Celebrant', { x: 1, pool: ['G', 'G', 'G'], keepTurn: true }); H.settle(); k.sick = false;
+  g.you.library.push(...g.you.hand.splice(0)); if (!hb) H.put('me:Grizzly Bears', 'hand'); H.settle();
+  check('Kurbis activated at the Giant', H.activate('op:Kurbis, Harvest Celebrant', 0, { aim: hg, keepTurn: true }) === true, H.skips());
+  H.cast('me:Demonfire', { pool: ['R', 'C', 'C', 'C', 'C'], x: 4, aim: hg, keepTurn: true }); H.settle();
+  check(hb ? 'the Giant exiled' : 'the Giant on the battlefield, undamaged', hb ? hg.zone === 'exile' : (hg.zone === 'battlefield' && !(hg.damage > 0)), [hg.zone, hg.damage, H.log(/Demonfire|prevent|Kurbis|Giant/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const hb of [true, false]) row(`op Counterspells Demonfire: ${hb ? "hellbent, it can't be countered: 2 dealt" : 'a card in my hand: countered'}`, () => {
+  const H = mk({ me: ['Demonfire', 'Grizzly Bears'], op: ['Counterspell'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); g.you.library.push(...g.you.hand.splice(0)); if (!hb) H.put('me:Grizzly Bears', 'hand'); H.settle();
+  const l0 = o.you.life;
+  H.respondWith('op', 'Counterspell', { aim: 'me:Demonfire' });
+  H.cast('me:Demonfire', { pool: ['R', 'C', 'C'], x: 2, aim: 'player:op' }); H.settle();
+  check(hb ? "can't be countered, op lost 2" : 'countered, op lost nothing', o.you.life === l0 - (hb ? 2 : 0) && (H.log(/Demonfire is countered/, 20).length > 0) === !hb, [l0 - o.you.life, H.log(/Demonfire|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
