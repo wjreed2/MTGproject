@@ -88,6 +88,10 @@ function enterChoices(def) {
   if (!def) return [];
   if (def.rdChoose !== undefined) return def.rdChoose || [];
   const out = [];
+  // T326 (Callous Oppressor: "As this creature enters, an opponent chooses a creature type."): an opponent of its controller's choice
+  // picks (Game#_entered byOpp)
+  { const nm0 = lc(def.name || '');
+    for (const line of String(def.text || '').split('\n')) { const l = lc(line).trim().split(nm0).join('~'); if (/^as (?:this creature|~) enters, an opponent chooses a creature type\.?$/.test(l)) out.push({ kind: 'creature_type', byOpp: true }); } }
   for (const l of enterLines(def)) {
     const m = ENTERS.exec(l);
     const w = m ? m[1].split(/\. /)[0] : null;   // the choice ends its sentence ("… choose a creature type. This artifact enters with …": the rest is another effect's)

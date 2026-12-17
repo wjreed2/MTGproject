@@ -15676,5 +15676,18 @@ row('only nontoken creatures: the AI devours the weakest one rather than let the
   check('Thromok alive with one counter; the Elves devoured, the Ogre kept', !!t && ((t.counters || {})['+1/+1'] || 0) === 1 && el.zone === 'graveyard' && og.zone === 'battlefield', [t && t.counters, el.zone, og.zone]);
 });
 }
+// (Callous Oppressor: "As this creature enters, an opponent chooses a creature type." (read/choose.js byOpp, Game#_entered: the opponent
+// picks, the AI its own most common type); "{T}: Gain control of target creature that isn't of the chosen type …")
+console.log('Callous Oppressor: an opponent chooses a creature type as it enters; tap: steal a creature not of that type');
+row("op (two Giants, one Ogre) chooses Giant; the Oppressor can take the Ogre, not a Giant", () => {
+  const H = mk({ me: ['Callous Oppressor'], op: ['Hill Giant', 'Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const g1 = H.put('op:Hill Giant'), g2 = H.put('op:Hill Giant'), og = H.put('op:Gray Ogre'); H.settle();
+  H.cast('me:Callous Oppressor', { pool: ['U', 'U', 'C', 'C', 'C'] }); H.settle();
+  const co = g.bf.find(x => x.def.name === 'Callous Oppressor');
+  check('op chose Giant', !!co && String(co.chosenType || '').toLowerCase() === 'giant', [co && co.chosenType, H.log(/chooses|Oppressor/i, 4)]);
+  co.sick = false; H.activate('me:Callous Oppressor', 0, {});
+  check('the Ogre is mine, the Giants are op\'s', g.bf.some(x => x.def.name === 'Gray Ogre') && o.bf.filter(x => x.def.name === 'Hill Giant').length === 2, [g.bf.map(x => x.def.name), H.log(/control|Oppressor/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

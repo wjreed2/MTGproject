@@ -374,6 +374,9 @@ function notATarget(e, a) {
     // scripts/sim-part-t202-test.js (three seats, either opponent, a planeswalker of the chosen one).
     if (e.op === 'damage' && /\bchoose an opponent at random\b/i.test(String(a.text || ''))) { const rd = RDMG.read(x, b, {}, a.kind, null, String(a.text || '').toLowerCase(), null, ''); return !!rd && !rd.unread && rd.player === 'random_opp'; }
     if (e.op === 'extra_turn') { const rd = RXT.read(x, b, {}); return !!rd && !rd.unread && rd.form === 'gift'; }
+    // T326: "As this creature enters, an opponent chooses a creature type." (Callous Oppressor): read/choose.js enterChoices byOpp,
+    // the controller names the opponent who picks (Game#_entered), never a target. Proven: scripts/sim-part-t326-test.js.
+    if (e.op === 'choose' && /^as (?:this creature|~) enters, an opponent chooses a creature type\.?$/i.test(String(a.text || '').trim())) return require('../engine2/sim/read/choose').enterChoices({ name: '\u0000', text: String(a.text || '') }).some(c => c.byOpp);
     if (EFF().laterChosenText(a.text) && a.kind === 'triggered') return true;
     if (e.op === 'add_mana') { const rd = RMANA.read(x, String(a.text || '')); return !!rd && !rd.unread && rd.to === 'chosen' && !/\btarget\b/i.test(String(a.text || '')); }
   } catch (_) { return false; }

@@ -2392,6 +2392,9 @@ function makePilot(options) {
      */
     chooseCreatureType(g, obj, c) {
       const n = new Map(), not = c && c.not;   // P48: "a creature type other than Wall" (read/choose.js)
+      // T326 (Callous Oppressor, c.byOpp: another player's permanent steals creatures not of the type this player chooses): the type
+      // that keeps the most of this player's creatures on the battlefield, by value
+      if (c && c.byOpp) { const b = new Map(); for (const o of g.bf) if (g.isCreature(o)) for (const s of F.subsOf(g, o)) if (s !== not) b.set(s, (b.get(s) || 0) + 1 + (o.def.mv || 0) / 10); const top = [...b].sort((x, y) => y[1] - x[1])[0]; if (top) return top[0]; }
       // a sweeper of every other type (Kindred Dominance, Raise the Palisade): the type that keeps the most of ours and the fewest of theirs
       if (c && c.spare && g.foreignBf) { for (const o of g.bf) if (g.isCreature(o)) for (const s of F.subsOf(g, o)) if (s !== not) n.set(s, (n.get(s) || 0) + 1 + threat(g, o) / 10); for (const o of g.foreignBf()) if ((o.home || g).isCreature(o)) for (const s of o.def.subLc) if (n.has(s)) n.set(s, n.get(s) - 1); const best = [...n].sort((a, b) => b[1] - a[1])[0]; if (best && best[1] > 0) return best[0]; n.clear(); }
       if (c && c.harm && g.foreignBf) { for (const o of g.foreignBf()) if ((o.home || g).isCreature(o)) for (const s of o.def.subLc) if (s !== not) n.set(s, (n.get(s) || 0) + 1 + threat(g, o) / 10); for (const o of g.bf) if (g.isCreature(o)) for (const s of o.def.subLc) if (n.has(s)) n.set(s, n.get(s) - 1); const best = [...n].sort((a, b) => b[1] - a[1])[0]; if (best && best[1] > 0) return best[0]; n.clear(); }
