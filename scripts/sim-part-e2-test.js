@@ -2282,6 +2282,16 @@ row('Nephalia Academy: my own discard is discarded as usual', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Weeping Angel: if it would deal combat damage to a creature, prevent that damage and that creature's owner shuffles it into their library");
+row("Weeping Angel blocks op's Hill Giant: no damage to the Giant, it is shuffled into op's library", () => {
+  const H = mk({ me: ['Weeping Angel'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'); const wa = H.put('me:Weeping Angel'); const hg = H.put('op:Hill Giant'); hg.sick = false; H.settle();
+  const n0 = a.you.library.length;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']], blocks: { 'me:Weeping Angel': 'op:Hill Giant' } });
+  check("Hill Giant is in op's library (op drew one in the draw step: the count is the same)", hg.zone === 'library' && a.you.library.includes(hg) && a.you.library.length === n0, [hg.zone, a.you.library.length - n0, H.log(/Weeping|Giant|shuffled|block/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -195,6 +195,7 @@ function readThen(r) {
   if ((m = new RegExp('^put an? ' + KIND + ' counter on (~|it|him|her)$').exec(r))) return { k: 'put_counter', kind: m[1], n: 1, on: 'self' };
   if (/^you gain life equal to the damage prevented this way$/.test(r) || /^you gain that much life$/.test(r)) return { k: 'gain_life' };
   if (/^the source's controller draws cards equal to the damage prevented this way$/.test(r)) return { k: 'draw', who: 'source_ctl' };
+  if (/^that creature's owner shuffles it into their library$/.test(r)) return { k: 'shuffle_that', n: 1 };   // e2 (Weeping Angel): the creature the damage would be dealt to (prevent.js rider)
   if (/^mill twice that many cards$/.test(r)) return { k: 'mill', who: 'you', mult: 2 };
   if (/^each opponent mills that many cards$/.test(r)) return { k: 'mill', who: 'each_opponent', mult: 1 };
   if (/^exile that many cards from the top of your library$/.test(r) || /^exile cards from the top of your library equal to the damage prevented this way$/.test(r)) return { k: 'exile_top' };
