@@ -15504,5 +15504,25 @@ for (const ai of [true, false]) row(`${ai ? 'AI' : 'person'}: the four cards spl
   check('nothing drawn: the hand is the pile, less Riddles cast', g.you.hand.length === h0 + inHand, [g.you.hand.length, h0, inHand]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Kellan, Daring Traveler: "If it's a creature card with mana value 3 or less, put it into your hand. Otherwise, you may put it into
+// your graveyard." the otherwise step beside the branch acts on the revealed card still in the library (read/mill.js))
+{ const K = 'Kellan, Daring Traveler // Journey On';
+console.log('Kellan, Daring Traveler: attacks: reveal the top card; a creature of mana value 3 or less to hand, otherwise may mill it');
+for (const [top1, want] of [['Gray Ogre', 'hand'], ['Craw Wurm', 'graveyard'], ['Forest', 'graveyard']]) row(`top ${top1}: to my ${want}`, () => {
+  const H = mk({ me: [K, 'Gray Ogre', 'Craw Wurm', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const k = H.put('me:' + K); k.sick = false; H.settle();
+  let c = null;
+  H.turn('me', { main1: () => { if (!c) c = top(H, 'me:' + top1); }, attack: [['me:' + K, 'op']] });
+  check(`${top1} in my ${want}`, c.zone === want, [c.zone, H.log(/Kellan|reveal|Ogre|Wurm|Forest/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('the person declines the mill: Craw Wurm stays on top', () => {
+  const H = mk({ me: [K, 'Craw Wurm'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); const k = H.put('me:' + K); k.sick = false; H.settle();
+  let c = null; H.ans.may = false;
+  H.turn('me', { main1: () => { if (!c) c = top(H, 'me:Craw Wurm'); }, attack: [['me:' + K, 'op']] });
+  check('Craw Wurm still in my library', c.zone === 'library', [c.zone, H.log(/Kellan|reveal|Wurm/i, 6)]);
+});
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

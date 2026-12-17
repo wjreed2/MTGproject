@@ -2789,7 +2789,8 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'card_type': {
       // the card just handled; with cards revealed, the one revealed (the reveal is what "it" is)
-      const has = o => (rd.sub ? (o.def.subLc || []).includes(rd.sub) || [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === rd.sub) : rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));
+      const has0 = o => (rd.sub ? (o.def.subLc || []).includes(rd.sub) || [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === rd.sub) : rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));
+      const has = o => has0(o) && (!rd.mv || (rd.mv.cmp === 'le' ? (o.def.mv || 0) <= rd.mv.n : (o.def.mv || 0) >= rd.mv.n));   // T326 (Kellan: "with mana value 3 or less")
       // (T74: ctx.cardIt, the card a one-card move named for the rest of its ability: a token made in between is not "it")
       if (ctx && ctx.cardIt === false) return false;   // (that move found no card: there is no "it")
       const it = (ctx && ctx.cardIt) || (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.obj) || evo || src;

@@ -364,6 +364,8 @@ const READ = [
   // ability just handled (or revealed). ("If it's a land" with no "card" is a permanent's type: still the text path.)
   [/^if (it'?s|it was|that card is|it is) an? (non)?(creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent)( card)?$/, m => (!m[4] && m[1] !== 'it was' ? null : { k: 'card_type', type: m[3], neg: !!m[2] })],
   [/^if (?:it'?s|it was|that card is|it is) an? ([a-z]+) card$/, m => ({ k: 'card_type', sub: m[1] })],
+  // T326 (Kellan, Daring Traveler: "If it's a creature card with mana value 3 or less"): the card type and its mana value (filter.js card_type mv)
+  [/^if (?:it'?s|that card is|it is) an? (creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent) card with mana value (\w+) or (less|greater)$/, m => (num(m[2]) == null ? null : { k: 'card_type', type: m[1], neg: false, mv: { n: num(m[2]), cmp: m[3] === 'less' ? 'le' : 'ge' } })],
   // T326 (Tune Up: "Return target artifact card … If it's a Vehicle, it becomes an artifact creature."): a non-creature subtype of
   // the card just handled (the artifact / enchantment / land kinds: Vehicle, Equipment, Aura …)
   [/^if (?:it'?s|it is) an? (vehicle|equipment|aura|saga|class|shrine|cartouche|curse|fortification|treasure|clue|food|gate|cave|desert)$/, m => ({ k: 'card_type', sub: m[1] })],

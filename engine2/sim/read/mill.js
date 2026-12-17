@@ -146,6 +146,9 @@ function classify(e, rd, w0, a, def) {
     } }
   // the looked-at / revealed cards left in the library ("otherwise, you may put it into your graveyard" under its branch)
   if (e.condition || underBranch(a, e)) w = w.replace(/^(?:otherwise|if [^,]+), /, '');
+  // T326 (Kellan, Daring Traveler): "If it's a creature card …, put it into your hand. Otherwise, you may put it into your graveyard."
+  // filed beside the branch: the card the branch did not move is still the one looked at (effects.js 'looked' it: still in the library)
+  else if (/^otherwise, (?:you may )?put it into your graveyard$/.test(w) && a && (a.effects || [])[(a.effects || []).indexOf(e) - 1] && a.effects[a.effects.indexOf(e) - 1].op === 'branch' && a.effects[a.effects.indexOf(e) - 1].condition) w = w.replace(/^otherwise, /, '');
   w = w.replace(/^(?:that player|the player|they) puts /, 'put ').replace(/^puts /, 'put ').replace(/^put (?:one|two|a card|up to (?:one|two)) of (?:them|those cards) into your hand and (?=the rest |the other )/, 'put ');
   let m;
   if ((m = /^(?:(you may) )?(?:put |puts )?(all other cards revealed this way|all cards revealed this way|all cards revealed this way that weren't put onto the battlefield|the revealed cards|the rest(?: of the revealed cards)?|the other(?: pile)?|the others|the rest of them) into (?:your|their|that player's|its owner's|their owners') graveyards?$/.exec(w))) return set('looked', { which: 'rest', may: !!m[1] });
