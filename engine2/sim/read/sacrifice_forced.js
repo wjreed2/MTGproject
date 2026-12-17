@@ -128,6 +128,14 @@ function read(e, a, def, cl) {
   if (e.rd && (e.rd.key === key || (e.rd.form && e.rd.own === own && own))) return e.rd;
   // T82: words another part's reader plays (read/copy_permanent.js: the quoted ability of a token copy's exception, Electroduplicate)
   if (e.rdBy) { e.rd = { key, own, words: own, form: 'by', by: e.rdBy }; return e.rd; }
+  // e2 (Tyrant of Discord): "target opponent chooses a permanent they control at random and sacrifices it. If a nonland permanent
+  // is sacrificed this way, repeat this process.": one random permanent of theirs at a time, again while each was a nonland one
+  // (effects.js 'random_repeat': the last one sacrificed is ctx.sacrificedAll); the branch after it is this loop's own words (its sub rdBy)
+  if (/^target opponent chooses a permanent they control at random and sacrifices it$/.test(lc(own)) && a && Array.isArray(a.effects)) {
+    const br = a.effects.find(x => x && x !== e && x.op === 'branch' && /^if a nonland permanent is sacrificed this way$/i.test(String((x.condition && x.condition.text) || '').trim()) && Array.isArray(x.sub) && x.sub.length === 1 && x.sub[0] && x.sub[0].op === 'sacrifice_forced' && /^repeat this process\.?$/i.test(String(x.sub[0].text || '').trim()));
+    if (br) { try { Object.defineProperty(br.sub[0], 'rdBy', { value: 'sacrifice_forced', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+      e.rd = { key, own, words: own, form: 'random_repeat', who: 'target_opponent' }; return e.rd; }
+  }
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;

@@ -42,6 +42,14 @@ function parseHead(t, names) {
   if (/^whenever this creature mutates\b/.test(h)) return { alias: 'mutates' };
   const rd = { hear: null, who: null, self: false, other: false, ctrl: null, types: null, sub: null, notSub: null, into: null, ifCreature: false, faceDownOnly: false };
   const rest = r => { if (/^if it'?s a creature,/.test(r)) rd.ifCreature = true; return rd; };
+  // e2 (King of the Oathbreakers): "Whenever <this> or another Spirit you control phases in, …" (702.26: no enters; Game#phaseIn
+  // 'phases_in'); the card's own name is "this creature"
+  if ((m = /^whenever (.+?) phases? in, (.*)$/.exec(h))) {
+    rd.hear = ['phases_in'];
+    let subj = m[1]; for (const n of names || []) { if (n && subj.startsWith(n + ' or ')) { subj = 'this creature' + subj.slice(n.length); break; } if (n && subj === n) { subj = 'this creature'; break; } }
+    if (!subject(subj, rd)) return null;
+    return rest(m[2]);
+  }
   if ((m = /^whenever you turn a permanent face up, (.*)$/.exec(h))) { Object.assign(rd, { hear: ['turned_face_up'], who: 'any', ctrl: 'you' }); return rest(m[1]); }
   if ((m = /^when(?:ever)? (.+?) (enters or )?is turned face up, (.*)$/.exec(h))) {
     rd.hear = m[2] ? ['etb', 'turned_face_up'] : ['turned_face_up'];
@@ -99,5 +107,5 @@ function parse(def) {
   }
   return def;
 }
-const EVENTS = new Set(['transforms', 'turned_face_up']);
+const EVENTS = new Set(['transforms', 'turned_face_up', 'phases_in']);
 module.exports = { read, fits, parse, EVENTS, parseHead };

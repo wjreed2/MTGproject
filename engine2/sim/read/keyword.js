@@ -69,9 +69,11 @@ function readNumbered(def, name, lines) { const sp = SPECIAL[name]; delete SPECI
 function readOne(def, name, lines) {
   if (SPECIAL[name]) return SPECIAL[name](def, lines);
   if (/cycling$/.test(name)) return module.exports.cyclingOf(def, lines);   // P50: every cycling keyword of the card reads the same instances
-  // "Suspend N—{cost}" (702.62a): `param` = N time counters, `cost`; "Suspend X—…" (Aeon Chronicler) is not read
+  // "Suspend N—{cost}" (702.62a): `param` = N time counters, `cost`
   if (name === 'suspend') {
     for (const l of lines) { const m = /^suspend (\d+)\s*[\u2014-]\s*((?:\{[^}]+\})+)$/i.exec(l.trim()); if (m) return { param: +m[1], restriction: null, cost: m[2] }; }
+    // "Suspend X—{X}{3}{U}. X can't be 0." (Aeon Chronicler): X time counters, the X paid (Game#cast suspend: info.x, at least 1)
+    for (const l of lines) { const m = /^suspend x\s*[\u2014-]\s*((?:\{[^}]+\})*\{x\}(?:\{[^}]+\})*)\.\s*x can'?t be 0\.?$/i.exec(l.trim()); if (m) return { param: 'x', xMin: 1, restriction: null, cost: m[1].toUpperCase() }; }
     return { unread: lines.find(l => /^suspend\b/i.test(l)) || '(no printed line)' };
   }
   if (NUMBERED.has(name)) {
@@ -486,7 +488,11 @@ function equipQualOf(def, text) {
   const r = def.rdKw && def.rdKw.equip;
   if (!r || r.unread) return null;
   const t = normLine(text).replace(/\.$/, '');
-  const i = r.inst.find(x => normLine(x.line).replace(/\.$/, '') === t) || r.inst.find(x => t.startsWith(normLine(x.line).replace(/\.$/, '').split(/\.\s/)[0])) || (r.inst.length === 1 ? r.inst[0] : null);
+  const i0 = r.inst.find(x => normLine(x.line).replace(/\.$/, '') === t) || r.inst.find(x => t.startsWith(normLine(x.line).replace(/\.$/, '').split(/\.\s/)[0]));
+  // e2 (Syr Gwyn, Hero of Ashvale): a granted equip line the card does not print ("equip Knight {0}" on Bonesplitter): its own qualifier
+  const gm = !i0 && EQUIP_LINE.exec(String(text || '').trim());
+  if (gm) { const gq = equipQual(gm[1]); const q0 = gq && gq.subs.length ? equipDefined(def, gq) : gq; if (q0) { const ao0 = require('./attach').attachOnly(def); return ao0 ? Object.assign({}, q0, { only: ao0 }) : q0; } }
+  const i = i0 || (r.inst.length === 1 ? r.inst[0] : null);
   const q = i ? i.qual : equipQual(null);
   const ao = require('./attach').attachOnly(def);   // T215: "This Equipment can be attached only to …" (O-Naginata)
   return ao ? Object.assign({}, q, { only: ao }) : q;
@@ -1363,6 +1369,9 @@ function tokenForms(name, s, def) {
   // T213: a static's group named by the kind ("Each creature you control that's a Food or a Golem gets +2/+2 and has trample.",
   // Brenard, Ginger Sculptor): the static's own subject, where the card data holds that group (applies_to sub)
   if (!out.length && new RegExp("^each creature you control that['’]?s an? (?:[a-z]+ or an? )?" + N + "(?: or an? [a-z]+)? (?:gets|has)\\b").test(s) && def && tokenAbilityHas(def, x => x.kind === 'static' && x.applies_to && x.applies_to.controller === 'you' && (x.applies_to.sub || []).some(u => String(u).toLowerCase() === noun))) out.push('subject');
+  // e2 (Armed with Proof): "Clues you control are Equipment in addition to their other types and have "…" and equip {2}.": a static
+  // over the group read by read/change_type.js (shape) and the grant readers, only where every effect of that static is read
+  if (!out.length && new RegExp('^' + N + ' you control are [a-z ]+ in addition to their other types\\b').test(s) && def && tokenAbilityHas(def, x => x.kind === 'static' && String(x.text || '').toLowerCase().replace(/\.$/, '') === s.replace(/\.$/, '') && (x.effects || []).some(e => e && e.op === 'change_type' && e.rd && !e.rd.unread && e.rd.form === 'shape') && (x.effects || []).every(e => e && e.rd && !e.rd.unread))) out.push('grant');
   if (!out.length && new RegExp('^' + N + ' you control have all activated abilities of ').test(s) && def && def.inherits && def.inherits.holders && def.inherits.holders.sub === noun) out.push('grant');
   { const c = new RegExp('^(?:(?:\\{[^}]+\\})+, (?:\\{t\\}, )?|\\{t\\}, )?(tap (?:a|an|one|two|three|four|five|x|\\d+) untapped ' + N + ' you control): ').exec(s);   // (e2: after the mana and {T}, Apothecary White)
     if (!out.length && c && def && tokenAbilityHas(def, x => x.cost && String(x.cost.other || '').toLowerCase() === c[1])) out.push('cost_tap'); }

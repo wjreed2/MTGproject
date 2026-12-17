@@ -91,6 +91,10 @@ function nounFilter(n) {
   if (T[w]) return { types: [T[w]] };
   const m = /^non(land|creature|artifact) (permanent|creature)$/.exec(w);
   if (m) return { types: [m[2]], text: 'non' + m[1] };
+  // e2 (Deadly Vanity): "creature or planeswalker", "creatures and planeswalkers": either card type (filter.js types: any of them)
+  const two = /^([a-z]+?)(?:ies|s)? (?:or|and) ([a-z]+)$/.exec(w);
+  if (two) { const a = T[two[1]], b = T[two[2]];
+    if (a && b && a !== 'permanent' && b !== 'permanent' && a !== b) return { types: [a, b] }; }
   return null;
 }
 

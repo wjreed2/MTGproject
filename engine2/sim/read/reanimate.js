@@ -112,11 +112,21 @@ function read(e, a, def, cl) {
     if (km) wd = km[1].replace(/\.$/, '').trim();
   }
   words = wd;
+  // e2 (Call Damage Control): a mode "• Target artifact card." under "Choose up to two. Return those cards from your graveyard to
+  // your hand.": the sentence's verb, the mode's own target in place of "those cards" (read/modal.js returnThose)
+  { const tm = /^(target [a-z]+ card)$/.exec(String(own || '').trim());
+    if (tm && /^return those cards from your graveyard to your hand$/.test(lc(words || '')) && e.target && e.target.n_targets === 1) words = 'return ' + tm[1] + ' from your graveyard to your hand'; }
   // T326 batch E (Deliver Unto Evil): "Choose up to four target cards in your graveyard. If you control …, return those cards to your
   // hand.": those cards are the targets chosen as it is cast (601.2c), the return a targeted one
   { const ch = /^choose (up to (?:two|three|four|five)) target cards in your graveyard\. if you control [^.]+, return those cards to your hand\b/.exec(lc(a && a.text).trim());
     if (ch && words === 'return those cards to your hand' && e.target && e.target.n_targets) words = 'return ' + ch[1] + ' target cards from your graveyard to your hand'; }
   const rd = { key, own, words, form: null, gy: true };
+  // e2 (Queen Kayla bin-Kroog): "You may choose an artifact or creature card with mana value 1 you discarded this way, then do the
+  // same for artifact or creature cards with mana values 2 and 3. Return those cards to the battlefield.": of the cards the discard
+  // before took (ctx.discarded), up to one of each of those mana values, onto the battlefield (effects.js gyReturn 'mv_ladder')
+  { const lw = lc(words || '').replace(/\s+/g, ' ');
+    const km = /^(?:you may )?choose an? (artifact or creature|creature|artifact) card with mana value (\d+) you discarded this way, then do the same for (?:artifact or creature|creature|artifact) cards with mana values (\d+) and (\d+)\. return those cards to the battlefield$/.exec(lw);
+    if (km && +km[3] === +km[2] + 1 && +km[4] === +km[3] + 1) { Object.assign(rd, { form: 'mv_ladder', kinds: km[1].split(' or '), mvs: [+km[2], +km[3], +km[4]], to: 'battlefield', may: /^you may /.test(lw) }); e.rd = rd; return rd; } }
   // "… creature cards from their graveyard that weren't put there this way" (Bringer of the Last Gift): every other one (effects.js
   // gyReturn notThisWay); the data's condition is these words
   if (/\bthat weren'?t put there this way\b/.test(lc(words))) { rd.notThisWay = true; if (e.condition && /^that weren'?t put there this way\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }
@@ -550,6 +560,11 @@ function classify(e, rd, w, at, def, a) {
   if (rd.perSeatOne) Object.assign(rd, { from: 'any', perSeat: 1, perSeatType: rd.perSeatOne, perSeatAll: true });   // T313: every player's, one each
   // T313 (Reincarnation): "a creature card from its owner's graveyard … under the control of that creature's owner": the owner of the
   // creature the delayed dies trigger is about; anything else naming its owner's graveyard is not read
+  // e2 (Endless Whispers' grant: "choose target opponent. That player puts this card from its owner's graveyard onto the battlefield
+  // under their control at the beginning of the next end step"): this card, in its own owner's graveyard (where it went as it
+  // died), under the chosen opponent's control (rd.control 'tp', as Plague Reaver's; effects.js runList hands it the opponent)
+  if (rd.fromEvtOwner && rd.obj === 'self' && rd.who === 'that_player' && rd.controlUnread && why === 'after: under their control' && e.target && e.target.who === 'target_opponent' && /^that player puts this card from its owner'?s graveyard onto the battlefield under their control\b/.test(w)) {
+    rd.control = 'tp'; rd.controlUnread = false; rd.fromEvtOwner = false; why = null; }
   if (rd.fromEvtOwner) { if (rd.control === 'evtOwner' && !why) rd.from = 'evtOwner'; else { rd.form = 'unread'; rd.unread = "from its owner's graveyard: " + w.slice(0, 100); return; } }
   else if (rd.control === 'evtOwner' && !why) { rd.form = 'unread'; rd.unread = "under the control of that creature's owner: " + w.slice(0, 100); return; }
   if ((rd.who === 'each_player' || rd.who === 'each_opponent') && /\btheir graveyard\b/.test(w)) rd.from = 'own';

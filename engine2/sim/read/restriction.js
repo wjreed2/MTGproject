@@ -1014,6 +1014,9 @@ function read(e, a, def, where) {
   // Angel, Angel's Grace, Abyssal Persecutor, Everybody Lives!): read/cant_lose.js reads the whole sentence (rd.noWin, Table#cantWin);
   // read here only when that effect is read and stops the same win. A granted one (Cloudsteel Kirin) stays unread there and here.
   if (!rd.form && NO_WIN.test(lc(e.text).trim()) && a && sibOf(a, x => x.op === 'cant_lose' && !/"[^"]*can'?t win the game[^"]*"/i.test(String(def && def.text || '')) && (() => { const c = require('./cant_lose').read(Object.assign({}, x), a, def); return c && !c.unread && c.noWin === NO_WHO[NO_WIN.exec(lc(e.text).trim())[1]]; })())) { rd.form = 'by'; rd.by = 'cant_lose'; }
+  // e2 (Gideon of the Trials): the emblem 'As long as you control a Gideon planeswalker, you can't lose the game and your opponents
+  // can't win the game': the emblem is read whole (read/grant_ability.js how 'cantlose', Table#_cantStatic)
+  if (!rd.form && /^your opponents can'?t win the game\.?$/.test(lc(e.text).trim()) && /\byou get an emblem with "as long as you control an? [a-z]+ planeswalker, you can'?t lose the game and your opponents can'?t win the game\.?"/.test(lc(def && def.text))) { rd.form = 'by'; rd.by = 'grant_ability'; }
   // T31: a conditional self rule the card-level entry reads (condRule above): Game#cardAttackWhy / Table#cardRules honour it,
   // condition included; not a granted keyword
   // T129: a self "can't be the target of ..." static that addCondRules made the card-level entry of (effects.js cardTgtBlocks)
@@ -1960,6 +1963,8 @@ function otherCard(r, def) {
   // X may be 0, and anything else stay unread.
   if (/^x can'?t be 0$/.test(t)) {
     if (def && def.cost && def.cost.x) return { form: 'x_min', xMin: 1 };
+    // "Suspend X—{X}…. X can't be 0." (Aeon Chronicler): the suspend keyword's own (read/keyword.js xMin; Game#castable takes X ≥ 1)
+    if (def && (def.alternative || []).some(a => a && a.name === 'suspend' && /\{x\}/i.test(a.cost || '') && /\bx can'?t be 0\b/i.test(a.text || ''))) return { form: 'by', by: 'keyword:suspend' };
     const acts = [].concat(def && def.abilities || []).map(a => a && (a.a || a)).filter(a => a && a.kind === 'activated');
     const xCost = a => { const c = lc(String(a.text || '').split(':')[0]); return /\{x\}|\bsacrifice x\b/.test(c) && !/\bexile x\b|\bremove x\b/.test(c) && (!/waterbend/.test(c) || /^(?:exhaust — )?waterbend \{x\}$/.test(c)); };   // (e2: "Waterbend {X}", Katara: a mana X, helpers or not)
     if (acts.length && acts.some(a => lc(a.text).includes(w)) && acts.filter(a => lc(a.text).includes(w)).every(xCost)) return { form: 'by', by: 'activated' };
@@ -2063,6 +2068,8 @@ function cardRead(r, def) {
   // T129: "You may choose not to untap this <permanent> during your untap step" filed as an entry (cant_untap / other): the
   // printed flag def.rdr.mayNotUntap holds the same sentence (Game#untapStep asks pilot.chooseKeepTapped).
   const mnu = /^you may choose not to untap\b[^.]* during your untap step\.?$/i.test(String(r.text || '').trim()) && rdr(def).mayNotUntap;
+  // e2 (Hypersonic Dragon): a cast permission cards.js flashPermStatic made the static of (read/grant_keyword.js cast_flash)
+  if (k === 'cast_timing' && r.flashStatic) { const rd = { key, k, form: 'by', by: 'grant_keyword' }; Object.defineProperty(r, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // T158: Well of Knowledge's "Any player may activate this ability but only during their draw step" is filed as cast_timing
   if (k === 'cast_timing' && /^any player may activate this ability\b/i.test(String(r.text || '').trim()) && require('./any_activate').ofDef(def)) { const rd = { key, k, form: 'by', by: 'any_activate' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
   // T214: "You may cast this card from your graveyard, but not from anywhere else." (Haakon): the graveyard cast is read/cost.js

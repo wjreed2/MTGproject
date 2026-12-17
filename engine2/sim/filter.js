@@ -136,6 +136,8 @@ function interpretText(text) {
           if (!/^(?:this creature|it|~|a legendary creature)$/.test(who) && !(src && (lc(src.def.name) === who || lc(src.def.name).split(',')[0] === who))) { if (src) g.skip(src.def.frontName || src.def.name, 'filter: blocked by ' + who); return false; }
           return paired(g, o).some(x => who === 'a legendary creature' ? !!x.def.isLegendary : x === src); }); } }
     eat(/\b(?:that |which )?blocked or (?:was|were) blocked this turn\b/g, (g, o) => paired(g, o).length > 0);
+    // e2 (Wall of Nets): "all creatures blocked by this creature" (at end of combat): the attackers it blocked this combat
+    eat(/\b(?:that (?:are|were) )?blocked by (?:this creature|~)$/g, (g, o, src) => !!src && paired(g, o).includes(src) && !!o.attacking);
     // "target creature it's blocking" (Wall of Vipers), "creature this creature is blocking" (Wall of Corpses): an attacker the source blocks now
     eat(/\b(?:that )?(?:it'?s|it is|this creature is) blocking\b/g, (g, o, src) => !!src && !!o.attacking && paired(g, o).includes(src) && inCombat(g, src));
     // "; it can't be regenerated" folded into a filter's words (Molder, Toxin Sliver): the destroy's rider (read/destroy.js noRegen)
@@ -394,6 +396,10 @@ function interpretText(text) {
   eat(/\bthat attacked(?: this turn)?\b/g, (g, o) => o.attackedKey === g.turnKey);
   // T326: "each land your opponents control that could produce {C}" (Obsidian Charmaw): the mana its own abilities could make
   // (106.7; Game#landProduces)
+  // e2 (Mana Web): "lands that player controls that could produce any type of mana that land could produce": a land of theirs whose
+  // abilities could make a type of mana the event's land could (ref: the land tapped for mana)
+  eat(/\bthat could produce any type of mana that land could produce\b/g, (g, o, src, ref) => { if (!ref || !ref.def || !o.def || !o.def.isLand) return false;
+    const mine = (o.home || g).landProduces(o), its = (ref.home || g).landProduces(ref); return mine.some(c => its.includes(c)); });
   { const pm = /\bthat could produce \{([wubrgc])\}/i.exec(rest); if (pm) { const c = pm[1].toUpperCase(); eat(/\bthat could produce \{[wubrgc]\}/gi, (g, o) => !!o.def && o.def.isLand && (o.home || g).landProduces(o).includes(c)); } }
   eat(/\bthat didn'?t attack this turn\b/g, (g, o) => o.attackedKey !== (o.home || g).turnKey);   // T224: Angel's Trumpet
   // T2: "all creatures … except for Krakens, Leviathans, Octopuses, and Serpents" (Whelming Wave): none of those subtypes;
@@ -1399,6 +1405,7 @@ function ownAmount(g, r, ctx) {
   }
   // T26 (read/amount.js t26 families)
   if (r.t26 && r.count === 'libYou') return g.you.library.length;
+  if (r.t26 && r.count === 'treasureSpent') { const o = ctx && ctx.src; return o && o.wasCast ? o.treasureMana || 0 : 0; }   // e2 (Marut: read/amount.js)
   if (r.t26 && r.count === 'snowSpent') { const o = ctx && ctx.src; return o && o.spentSnow ? o.spentSnow.length : 0; }
   // T22 (read/amount.js t22 families)
   if (r.t22) {
@@ -2287,6 +2294,10 @@ function evalRd(g, rd, ctx, src) {
     }
     // ---- P33g (read/branch.js)
     case 'votes': { const V = ctx && ctx.votes; if (!V) return undefined; const mine = V.counts[rd.opt] || 0, best = Math.max(0, ...Object.entries(V.counts).filter(([k]) => k !== rd.opt).map(([, v]) => v)); return mine > best || (rd.tie && mine === best); }   // T69: 'if <opt> gets more votes [or the vote is tied]' (701.38)
+    case 'combat_att_blk': {   // e2 (Fated Clash): some creature attacking and some creature blocking now, any player's
+      const T = g.table, act = T && T.active, all = T ? T.games.flatMap(h => h.bf) : g.bf;
+      return all.some(o => !!o.attacking) && all.some(o => !!o.blocking && !!act && o.blocking === act.turnKey && !!act.combat);
+    }
     case 'greatest_power': {   // you control a creature whose power is the greatest on the battlefield, or tied for it
       const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o)).map(o => [h, o]));
       if (!all.length) return false;

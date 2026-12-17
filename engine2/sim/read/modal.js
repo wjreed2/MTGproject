@@ -114,6 +114,9 @@ function readHead(head, n) {
   for (const s of ss.slice(1)) {
     if (/^you may choose the same mode more than once$/.test(s)) { out.repeat = true; continue; }
     if (/^activate only\b/.test(s)) continue;
+    // e2 (Call Damage Control): "Choose up to two. Return those cards from your graveyard to your hand." the modes are the cards
+    // ("• Target artifact card."); the data files each mode as that return (checked by the caller: out.returnThose)
+    if (/^return those cards from your graveyard to your hand$/.test(s)) { out.returnThose = true; continue; }
     // T326 day A (Outlaws' Merriment): "Create a red and white creature token with those characteristics." the modes are the
     // tokens' characteristics; the data's modes are those create_token effects, each whole (colours included)
     if (/^create an? [a-z ]+ creature token with those characteristics$/.test(s)) continue;
@@ -441,6 +444,9 @@ function readAll(e, text, def) {
   if (cost === 'spree') return { form: 'modes', modes, min: 1, max: n, chooser: 'you', repeat: false, unchosen: null, more: null, cost: 'spree', at: 'cast', diffNames };
   const hd = readHead(head || text, n);
   if (hd.unread) return { form: 'unread', modes, unread: hd.unread, part: hd.part || 'modal', parked: false };
+  if (hd.returnThose) { delete hd.returnThose;
+    if (!e.modes.options.every(o => { const l = [].concat(o); return l.length === 1 && l[0] && l[0].op === 'return_from_gy' && l[0].zone_to === 'hand' && l[0].target && l[0].target.n_targets === 1 && /^target [a-z]+ card\.?$/i.test(String(l[0].text || '').trim()); }))
+      return { form: 'unread', modes, unread: head || text, part: 'modal', parked: false }; }
   // an escalate cost whose words cards.js could not read (def.optUnread): one mode only would be a guess
   if (kws.has('escalate') && def && def.opt && !def.opt.escalate) return { form: 'unread', modes, unread: 'escalate cost: ' + String((def.optUnread || []).find(x => /^escalate/.test(x)) || ''), part: 'cost: escalate', parked: false };
   return Object.assign({ form: 'modes', modes, at: 'cast', diffNames, cost: kws.has('escalate') ? 'escalate' : kws.has('entwine') ? 'entwine' : null }, hd);

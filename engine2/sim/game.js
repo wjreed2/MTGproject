@@ -986,7 +986,7 @@ class Game {
     }
     // T244: a static ability another part reads from its source's fields: a standing prevention (prevent.js standing, def.rdPrev)
     // or a cast ban (Table#locksOn, em.locks); the emblem is that source in the command zone
-    if (!em.obj && (em.prev || em.locks || em.untap)) {   // (T326 untap: Dovin Baan's untap cap, read from the emblem's text)
+    if (!em.obj && (em.prev || em.locks || em.untap || em.cantLose)) {   // (e2 cantLose: Gideon of the Trials, Table#_cantStatic)   // (T326 untap: Dovin Baan's untap cap, read from the emblem's text)
       const name = 'Emblem (' + (em.from || '') + ')';
       em.obj = { id: 'em' + this.name + ':' + ((this.emblems || []).length), emblem: true, zone: 'command', home: this, ts: BLANK.stamp ? BLANK.stamp(this) : 0, counters: {},
         def: { name, frontName: name, text: em.text, statics: [], triggers: [], activated: [], manaAbilities: [], replacements: [], keywords: new Map(), types: new Set(), subtypes: [], subLc: [], colors: [], isPermanent: false, rdPrev: em.prev ? [em.prev] : undefined } };
@@ -2019,7 +2019,9 @@ class Game {
           for (const o of rest) this.move(o, 'library', { bottom: true });
           continue;
         } }
-      const c = this.you.library[0];
+      // "You draw cards from the bottom of your library rather than the top" (River Song; read/draw.js rd.bottom)
+      const fromBottom = this.bf.some(o => !o.phasedOut && !o.neutered && (o.def.replacements || []).some(r => (r.a.effects || []).some(e => e && e.op === 'draw' && e.rd && e.rd.bottom)));
+      const c = fromBottom ? this.you.library[this.you.library.length - 1] : this.you.library[0];
       if (!c) {
         // Laboratory Maniac / Jace, Wielder of Mysteries: a replacement, the game is won instead of the draw (614.1a)
         const lab = this.rules().labman;
@@ -2916,7 +2918,7 @@ class Game {
     if (r.on === 'loss') { if (r.n > 0) this.note(`    ${this.name} loses ${r.n} life instead`); this.loseLife(r.n, { replaced: true }); return 0; }
     if (r.on === 'draw') { if (r.n > 0) { this.note(`    ${this.name} draws ${r.n} card${r.n === 1 ? '' : 's'} instead of gaining life`); this.draw(r.n); } return 0; }   // T326 (Nefarious Lich)
     n = r.n;
-    if (n > 0) { this.you.life += n; this.lifeGainTurn = (this.lifeGainTurn || 0) + n; this.emit('lifegain', { amount: n, nth: this.lifeNth('gain') }); }
+    if (n > 0) { this.you.life += n; this.lifeGainTurn = (this.lifeGainTurn || 0) + n; this.emit('lifegain', { amount: n, nth: this.lifeNth('gain'), src: (info && info.src && info.src.def ? info.src : null) || (this.table || this).runSrc || null }); }
     return n;
   }
   /**
@@ -3812,9 +3814,11 @@ class Game {
         }
         const rdSc = tr.event === 'scry_or_surveil' && !rec.keyword ? RSCT.trigger(rec) : null;
         if (rdSc) {
-          if (event !== 'scry_or_surveil') continue;
+          const srch = event === 'searches_library' && rdSc.search;
+          if (event !== 'scry_or_surveil' && !srch) continue;
           if (rdSc.unread) { this.skip(src.def.frontName || src.def.name, 'scry trigger not read: ' + rdSc.unread); continue; }
-          if (evt.controller === 'opp' || !rdSc.kinds.includes(evt.kind)) continue;
+          if (rdSc.opp ? evt.controller !== 'opp' : evt.controller === 'opp') continue;
+          if (srch ? !evt.own : !rdSc.kinds.includes(evt.kind)) continue;
           if (rdSc.bottom && !evt.bottom) continue;
           if (rdSc.first && !(this.scryTurn && this.scryTurn.k === (this.table ? this.table.turnId() : this.turnKey) && this.scryTurn[evt.kind] === 1)) continue;   // T326 batch 11: the first this turn
           if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;   // T93: a graveyard trigger (Blood Operative, Council's Deliberation) hears it from the graveyard
@@ -4587,7 +4591,7 @@ class Game {
     let b;
     try { return fn(); } finally {
       b = T.dmgOpen; T.dmgOpen = null;
-      if (T.linkOpen) { const m = T.linkOpen; T.linkOpen = null; for (const byStep of m.values()) for (const e of byStep.values()) e.h.gainLife(e.n, { link: true }); }   // lifelink: one gain per source and event
+      if (T.linkOpen) { const m = T.linkOpen; T.linkOpen = null; for (const [k, byStep] of m) for (const e of byStep.values()) e.h.gainLife(e.n, { link: true, src: k && k.def ? k : null }); }   // lifelink: one gain per source and event
       if (b.length) this.dispatchDamage(b);
       if (T.sbaWanted && !T.resolveOpen) { T.sbaWanted = false; if (this.table) { for (const h of this.table.games) if (!h.eliminated) h.sba(); this.table.settle(); } else this.sba(); }
     }
@@ -7404,7 +7408,7 @@ class Game {
     // Suspend: pay the suspend cost and exile it with time counters; it is cast for free when the last one comes off.
     if (info.mode === 'suspend') {
       // N from read/keyword.js (def.rdKw.suspend.param); an unread "Suspend X" is not suspended
-      const kr = obj.def.rdKw && obj.def.rdKw.suspend, n = kr && kr.param;
+      const kr = obj.def.rdKw && obj.def.rdKw.suspend, n = kr && (kr.param === 'x' ? ((info.x || 0) >= (kr.xMin || 1) ? info.x : 0) : kr.param);   // (Suspend X: the X paid)
       if (!n) { this.skip(obj.def.name, 'suspend: ' + ((kr && kr.unread) || 'no time counters read')); return; }
       this.pay(info.plan);
       this.note(`suspend ${obj.def.name} (${n} time counters)`);
@@ -9388,6 +9392,7 @@ class Game {
     }
     if (o.stolen && o.stolen.lapsed) { o.stolen.lapsed = false; o.stolen.back(); }   // control ended while it was phased out (702.26f)
     this.dirty(); if (this.table) this.table.crossDirty = true;
+    if (this.listens && this.listens('phases_in')) this.emit('phases_in', { obj: o, controller: 'you' });   // e2 (King of the Oathbreakers: read/trigger_face.js)
     return true;
   }
   /** "Phases out until <source> leaves the battlefield" (Oubliette, The Moment): it phases in as the source leaves (a state check). */
@@ -11530,7 +11535,7 @@ function restatedCond(rec) {
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
 // Every event Game#emit / #_emit is called with (keep in step), plus those read another way: saga chapters
 // (Game#addCounter), "deals damage" / "is dealt damage" (Game#dispatchDamage, damage-events.js).
-const KERNEL_EVENTS = new Set(['becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
+const KERNEL_EVENTS = new Set(['phases_in', 'becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
   'combat_damage_to_you', 'counter_placed', 'countered_spell', 'creature_card_gy', 'creature_leaves_gy', 'daynight', 'deal_combat_damage',
   'connives', 'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',

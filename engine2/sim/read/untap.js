@@ -122,6 +122,10 @@ function classify(e, rd, w0, at, a, def) {
   if (/ and gain control of (?:them|it) until end of turn$/.test(w) && a && (a.effects || []).some(x => x !== e && x.op === 'gain_control')) w = w.replace(/ and gain control of (?:them|it) until end of turn$/, '');
   // "untap up to X lands, where X is the greatest power among those creatures" (Shriekwood Devourer): X is the effect's own
   // number (e.n, F.quantity), `xQty`
+  // e2 (Tadeas, Juniper Ascendant): "untap it and it can't be blocked by creatures with greater power this combat": the clause after
+  // "and" is another effect of the ability, with those words of its own (read there)
+  { const am = / and ((?:it|they) [^,]+)$/.exec(w);
+    if (am && a && (a.effects || []).some(x => x && x !== e && lc(String(x.text || '')).replace(/\.$/, '').trim() === am[1])) w = w.slice(0, am.index); }
   if (/, where x is [^,]+$/.test(w) && e.n && (e.n.kind === 'variable' || e.n.kind === 'x') && e.n.formula) { w = w.replace(/, where x is [^,]+$/, ''); rd.xQty = true; }
   // "Remove target attacking creature you control from combat and untap it" (Reconnaissance): the data's restriction effect is the
   // removal (read/restriction.js remove_combat); this one untaps the creature it targeted

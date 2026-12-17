@@ -28,7 +28,7 @@ const effects = require('./effects');
 const MAX_TRIGGERS = 20000;
 
 const FORWARDED = new Set(['to_library' /* T326 (Wan Shi Tong) */, 'creature_card_gy', 'player_attacks', 'player_attacked', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
-  'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'lifeloss', 'mill', 'becomes_tapped', 'tapped_for_mana', 'becomes_untapped', 'ltb', 'searches_library', 'becomes_target', 'to_graveyard', 'precombat_main', 'postcombat_main',
+  'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'lifeloss', 'mill', 'becomes_tapped', 'tapped_for_mana', 'becomes_untapped', 'ltb', 'searches_library', 'scry_or_surveil', 'becomes_target', 'to_graveyard', 'precombat_main', 'postcombat_main',
   'turned_face_up', 'transforms', 'counter_placed', 'leaves_gy', 'commits_crime', 'token_created', 'exiled', 'activates_ability', 'shuffles', 'end_combat', 'becomes_monarch', 'coin_flip', 'becomes_attached']);   // T227: becomes_attached   // P31i   // P31f   // P47: "whenever a permanent is turned face up" hears other players' (Aphetto Runecaster)   // P31e: main phases (each player's first main phase)
 const UNBLOCKABLE = ['unblockable'];   // shadow, horsemanship, fear, intimidate: blockable by some creatures (canBlock)
 
@@ -277,6 +277,14 @@ class Table {
     const RCL = require('./read/cant_lose'), F = require('./filter');
     for (const h of this.games) {
       if (h.eliminated) continue;
+      // e2 (Gideon of the Trials' emblem): "As long as you control a <subtype> planeswalker, you can't lose the game and your
+      // opponents can't win the game": its holder is "you"
+      for (const em of h.emblems || []) {
+        if (!em.cantLose || !em.obj || !h.bf.some(o => !o.phasedOut && o.def.types.has('planeswalker') && (o.def.subLc || []).includes(em.cantLose.pwSub))) continue;
+        const cl = { who: 'you', noWin: 'opps', life0: false };
+        const w = whoOf(cl);
+        if ((w === 'all' || (w === 'you' && h === g) || (w === 'opps' && h !== g)) && ok(cl)) return em.obj;
+      }
       for (const o of h.bf) {
         if (o.neutered || o.phasedOut || o.faceDown) continue;
         for (const { rd, e } of RCL.statics(o.def)) {

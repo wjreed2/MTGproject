@@ -203,6 +203,9 @@ function read(e, a, def, clause) {
   // T326: 'Noncreature, non-Equipment artifacts you control are Equipment in addition to their other types and have "Equipped
   // creature gets +1/+0" and equip {1}.' (Dan Lewis): the data's granted equip ability has no words of its own; the static's are these
   if (!s && a && a.kind === 'static' && /^[a-z ,-]+ you control are equipment in addition to their other types and have "[^"]+" and equip \{\d+\}\.?$/.test(lc(a.text).trim())) s = 'equip';
+  // e2 (Syr Gwyn, Hero of Ashvale): "Equipment you control have equip Knight {0}.": the granted equip ability (its qualifier the
+  // granted line's own: read/keyword.js equipQualOf)
+  if (!s && a && a.kind === 'static' && /^equipment you control have equip(?: [a-z]+)? \{\d+\}\.?$/.test(lc(a.text).trim())) s = 'equip';
   // T326 day D (Galea, Kindler of Hope: '… it gains "When this Equipment enters, attach it to target creature you control."'): the
   // effect under the static's grant is the quoted ability's; with "attach" only inside the quotes, its words past the trigger head
   { const q = /"([^"]*)"/.exec(s); if (q && /\battach\b/.test(q[1]) && !/\battach\b/.test(s.replace(/"[^"]*"/g, ' '))) { let w2 = q[1].replace(/\.$/, ''); const h = /^when(?:ever)? [^,]+, (.+)$/.exec(w2); if (h) w2 = h[1]; s = w2; } }

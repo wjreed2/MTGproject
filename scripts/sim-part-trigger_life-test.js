@@ -44,12 +44,15 @@ function pod(n0, n1, pilots) {
 const settle = t => { for (const x of t.games) x.flush(); t.settle(); if (t.run) t.run(); for (const x of t.games) x.flush(); };
 
 
-console.log('reader: every life trigger of the fixture cards is read (Firesong and Sunspeaker: tail)');
+console.log('reader: every life trigger of the fixture cards is read (e2: Firesong and Sunspeaker\'s spell-source head too)');
 {
   const deck = sim.loadDeck({ name: 'x', commander: 'Grizzly Bears', cards: fx.map(c => Object.assign({}, c, { qty: 1 })) });
   const un = [];
   for (const d of deck.unique) for (const dd of [d, d.backDef].filter(Boolean)) for (const r of dd.triggers) if (TT.EVENTS.has(r.a.trigger.event) && !r.keyword) { const rd = TT.read(r, dd); if (rd.unread) un.push(d.name); }
-  check('only Firesong and Sunspeaker ("a white instant or sorcery spell causes you to gain life") is unread', un.join() === 'Firesong and Sunspeaker', un);
+  check('none unread', un.length === 0, un);
+  const fs = deck.unique.find(d => d.name === 'Firesong and Sunspeaker'), fr = fs && fs.triggers.find(r => TT.EVENTS.has(r.a.trigger.event));
+  const frd = fr && TT.read(fr, fs);
+  check('Firesong and Sunspeaker ("a white instant or sorcery spell causes you to gain life"): a white instant or sorcery as the source', !!frd && !frd.unread && frd.bySpell && frd.bySpell.colors.join() === 'W' && frd.bySpell.types.join() === 'instant,sorcery', frd);
 }
 console.log('rows');
 for (const r of T.rows) {
