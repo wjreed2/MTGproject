@@ -113,6 +113,12 @@ function readWords(s, e, a, kind, def) {
   // the ability's own (effects.js voteAt), each branch loops its votes (read/vote.js vote_each); the wrapper runs them once
   if (/^(?:starting with you, )?each player (?:secretly )?votes for /.test(s) && sub.length && sub.every(x => x.op === 'branch' && x.condition && /^for each [a-z][a-z' -]* vote$/i.test(String(x.condition.text || '').trim()))) {
     const V = require('./vote').of(a && a.text); if (V && !V.unread && !V.round) return { form: 'vote_wrap' }; }
+  // T326 day B (Capital Punishment, Council's dilemma): "Each opponent sacrifices a creature of their choice for each death vote and
+  // discards a card for each taxes vote": the sub once per such vote of the ability's own vote (effects.js voteAt; read/amount.js
+  // 'votes' counts them)
+  { const m = /^(?:each opponent )?(?:sacrifices a creature of their choice|discards a card) for each ([a-z][a-z' -]*?) vote$/.exec(s);
+    if (m && sub.length === 1 && ['sacrifice_forced', 'discard'].includes(sub[0].op) && (sub[0].target || {}).who === 'each_opponent') {
+      const V = require('./vote').of(a && a.text); if (V && !V.unread && !V.round && V.opts.includes(m[1])) return { form: 'count' }; } }
   // the data's own fields name these (an effect built at run time has no words)
   if (e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && sub.length === 1 && sub0.op === 'pump' && sub0.pump) return { form: 'shares_type' };
   if (e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim())) return { form: 'tempted' };
@@ -144,6 +150,9 @@ function readWords(s, e, a, kind, def) {
   // T326 (Mega Flare): "for each opponent, choose up to one target creature that player controls. ~ deals … damage … to each of the
   // chosen creatures": one damage with a target per opponent (read/damage.js to 'per_opp', Shellshock's), run once
   if (/^for each opponent, choose up to one target creature that player controls\. [^.]*\bdeals [^.]*\bdamage\b[^.]* to each of the chosen creatures$/.test(s) && sub.length === 1 && sub0.op === 'damage' && (require('./damage').read(sub0, a, def) || {}).to === 'per_opp') return { form: 'once' };
+  // T326 day B (Doomsday Confluence): "Choose X. You may choose the same mode more than once." the modal's own count (read/modal.js
+  // xExact, effects.js modeCount): the modal runs once and picks X modes
+  if (/^choose x\. you may choose the same mode more than once$/.test(s) && sub.length === 1 && sub0.op === 'modal' && (require('./modal').read(sub0, a, def) || {}).xExact) return { form: 'once' };
   // T29 (Mardu Siegebreaker): "for each opponent, create a tapped token that's a copy of the exiled card attacking that
   // opponent": the copy makes one per opponent itself (read/create_token.js copy.eachOpp 'attacking'): run once
   if (/^for each opponent, create a tapped token that'?s a copy of [^.]+? attacking that (?:opponent|player)$/.test(s) && sub.length === 1 && sub0.op === 'create_token') {

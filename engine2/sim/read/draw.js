@@ -305,6 +305,9 @@ function read(e, a, def, where, cl, bw, effs) {
     // T326: "Put an artifact card revealed this way into your hand and the rest into your graveyard" (Glint Raker): one card of
     // that type among those revealed, chosen (effects.js draw to_hand rd.oneOf), none when there is none
     { const ok = /^an? (artifact|creature|land|enchantment|instant|sorcery|planeswalker|nonland) card revealed this way$/.exec(formula); if (ok) rd.oneOf = ok[1]; }
+    // T326 day B (Niv-Mizzet Reborn): "For each color pair, choose a card that's exactly those colors from among them. Put the chosen
+    // cards into your hand": one card per pair of the five colors (ten pairs) whose colors are exactly that pair (effects.js drawToHand)
+    if (formula === 'a card for each color pair' && /^for each colou?r pair, choose a card that'?s exactly those colou?rs from among them\. put the chosen cards into your hand$/.test(t.replace(/\.$/, ''))) rd.colorPairs = true;
     if (/^(?:then |if you don'?t, )?put (?:it|that card) into your hand\b/.test(t)) rd.anaphor = 'it';   // T20: "If you don't, put it into your hand" (Songbirds' Blessing)
     // T120: "An opponent chooses one of them. Put that card into your hand" (Karn, Scion of Urza): an opponent picks, not you
     if (/^an opponent chooses (?:one|two|three) of (?:them|those cards)\. put (?:that card|those cards) into your hand$/.test(t)) rd.chooser = 'opp';
