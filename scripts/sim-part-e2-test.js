@@ -1837,5 +1837,22 @@ row('Winnowing', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Ringwraiths: enters: target opponent\'s creature gets -3/-3, a legendary one\'s controller loses 3 life; when the Ring tempts you, return it from your graveyard to your hand');
+row('Ringwraiths', () => {
+  const H = mk({ me: ['Ringwraiths', 'Claim the Precious', 'Hill Giant'], op: ['Craw Wurm', 'Isamaru, Hound of Konda'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op');
+  const cw = H.put('op:Craw Wurm'); const rw = H.put('me:Ringwraiths'); H.settle();
+  check('enters: the Craw Wurm gets -3/-3 (not legendary: no life lost)', a.chars(cw).power === 3 && a.you.life === 40, [a.chars(cw).power, a.you.life]);
+  g.destroy(rw); H.settle();
+  const is = H.put('op:Isamaru, Hound of Konda'); g.pilot.chooseEnemyTargets = (gg, c) => c.filter(o => o === is);
+  const rw2 = H.put('me:Ringwraiths', 'hand'); H.cast('me:Ringwraiths');
+  check('a legendary target (Isamaru): -3/-3 (dies) and its controller loses 3', is.zone === 'graveyard' && a.you.life === 37, [is.zone, a.you.life, H.log(/./, 5)]);
+  g.destroy(rw2); H.settle();
+  H.put('me:Hill Giant');
+  H.cast('me:Claim the Precious', { aim: 'op:Craw Wurm' });
+  check('the Ring tempts you: Ringwraiths returns from the graveyard to your hand', rw2.zone === 'hand' && H.log(/return Ringwraiths → hand/).length === 1, [rw2.zone, H.log(/./, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
