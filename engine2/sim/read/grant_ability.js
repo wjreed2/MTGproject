@@ -715,6 +715,8 @@ function formOf(a, e, def) {
         const kwm = /\bcards? in your graveyard ha(?:s|ve) (retrace|dredge)\b/i.exec(em[1]);
         if (kwm) { const e2 = { op: 'grant_ability', keyword: lc(kwm[1]), text: em[1] }; if (gyKwOf({ kind: 'static', text: em[1] }, e2)) return { form: 'emblem', text: em[1], how: 'grant', grantE: e2 }; }
         if (sub.length && sub.every(x => x.op === 'prevent_damage')) { const pr = require('./prevent_damage').readLine(em[1], def); if (pr && pr.form === 'static' && !pr.unread && !pr.then && !pr.redirect) return { form: 'emblem', text: em[1], how: 'prevent', prev: pr }; }
+        // T326 (Dovin Baan's −7): "Your opponents can't untap more than two permanents during their untap steps." (Game#_untapCapHeld reads the emblem's text, rdr.untapCaps)
+        if (sub.length && sub.every(x => x.op === 'restriction') && /^your opponents can'?t untap more than (?:one|two|three) permanents during their untap steps\.?$/i.test(em[1].trim())) return { form: 'emblem', text: em[1], how: 'untap' };
         if (sub.length && sub.every(x => x.op === 'restriction')) { const ls = require('./restriction').locksIn(em[1].trim().replace(/\.?$/, '.')); if (ls.length === 1 && /^no_cast_spec$/.test(ls[0].kind)) return { form: 'emblem', text: em[1], how: 'lock', locks: ls }; }
       }
       return null;

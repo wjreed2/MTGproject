@@ -106,6 +106,8 @@ function classify(rec) {
   if (effs.length && effs.every(x => x.op === 'restriction' && x.restriction_kind === 'enters_tapped' && RS.of(x, a, 'replacement').etSelf)) return { kind: 'read_elsewhere' };
   // P33f: "Permanents enter tapped" (Orb of Dreams), "Artifacts and lands enter tapped" (Root Maze): an enter_tapped lock (Game#move)
   if (effs.length && effs.every(x => x.op === 'restriction' && x.restriction_kind === 'enters_tapped') && RS.lockKinds(a.text || '').includes('enter_tapped')) return { kind: 'read_elsewhere' };
+  // T326 (Archelos, Lagoon Mystic): "As long as Archelos is untapped, other permanents enter untapped": an enter_untapped lock (Game#_entered)
+  if (effs.length && effs.every(x => x.op === 'restriction') && RS.lockKinds(a.text || '').includes('enter_untapped')) return { kind: 'read_elsewhere' };
   if (ev === 'etb' && scope && (scope.types || []).map(lc).join() === 'land' && /lands you control enter untapped/.test(text)) return { kind: 'lands_untapped' };
   if (/^if you would proliferate, proliferate twice instead/.test(lc(a.text))) return { kind: 'proliferate_mult', k: 2 };
   // T190 (Abundance): "If you would draw a card, you may instead choose land or nonland and reveal cards from the top of your library

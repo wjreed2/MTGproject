@@ -6781,7 +6781,7 @@ const OPS = {
         { const sd = side(e, ctx, 'you'); if (sd === 'opp1' || sd === 'opps') { const gr = require('./read/grant_ability'); for (const p of oppsFor(g, sd)) if (p && p.game) p.game.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], trigger: rd.how === 'trigger' ? { a: gr.grantedAbility(e, ctx.ability) } : null }, null); return true; } }
         if (side(e, ctx, 'you') !== 'you') break;
         if (/^you have no maximum hand size\.?$/i.test(String(rd.text || '').trim())) g.you.noMaxHand = true;   // (402.2: for good; Game you.noMaxHand)
-        g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], grant: rd.how === 'grant' ? (rd.grantE || e) : null, prev: rd.how === 'prevent' ? rd.prev : null, locks: rd.how === 'lock' ? rd.locks : null, trigger: rd.how === 'trigger' ? { a: require('./read/grant_ability').grantedAbility(e, ctx.ability) } : null }, rd.how === 'static' ? rd.statics || e.sub : null);   // effects: the emblem's own IR (coverage: Game#cast credits it when it is used)
+        g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], grant: rd.how === 'grant' ? (rd.grantE || e) : null, prev: rd.how === 'prevent' ? rd.prev : null, locks: rd.how === 'lock' ? rd.locks : null, untap: rd.how === 'untap' || undefined, trigger: rd.how === 'trigger' ? { a: require('./read/grant_ability').grantedAbility(e, ctx.ability) } : null }, rd.how === 'static' ? rd.statics || e.sub : null);   // effects: the emblem's own IR (coverage: Game#cast credits it when it is used)
         return true;
       }
       // Tamiyo, Field Researcher's +1 (below: the wrapper that watches the two creatures).
@@ -8465,6 +8465,7 @@ const OPS = {
       if (objs.length) g.note(`    ${objs.length} of them can't be sacrificed this turn`);
       return objs.length > 0;
     }
+    if (rd.form === 'no_monarch_turn') { if (ctx.announcing) return false; g.noMonarchKey = g.table ? g.table.turnId() : g.turnKey; g.note("    you can't become the monarch this turn"); return true; }   // T326 (Jared Carthalion)
     if (rd.form === 'unprev') { if (ctx.announcing) return false; PV.unprevForTurn(g); g.note("    damage can't be prevented this turn"); return true; }
     if (rd.form === 'by' && (rd.by === 'damage' || rd.by === 'reanimate')) return false;   // another part plays these words (read/damage.js noPrevent; T24: read/reanimate.js leaveExile)
     // P23b: "… loses all abilities" (Merfolk Trickster, Abigale): a layer-6 change by timestamp (read/change_type.js loseShape,
@@ -9539,7 +9540,8 @@ function restrictOnce(g, e, ctx, rd) {
       : pk ? ((pkey && ctx.picked.get(pkey)) || []).filter(x => x && x.zone === 'battlefield' && legalTarget(g, x, ctx)) : restrictionTargets(g, e, ctx, rd.harm, (f0.types || []).some(t => t !== 'creature'));   // P54c: detain of a nonland permanent
     if (ctx.announcing) return false;
     const u0 = rd.lasting && untilOf(e) === 'eot' ? 'permanent' : untilOf(e);   // T292 rd.lasting (611.2a)
-    for (const o of hit) for (const kw of kws) (o.home || g).addMod(o, Object.assign({ kw, until: u0 }, /^no_activate|^lure_/.test(kw) ? { src: cardName(ctx) } : {}, untilOf(e) === 'next_turn' ? { by: g } : {}));   // P54b: 'until your next turn' is the caster's (Game#yourTurn)
+    const tw = /\bfor as long as it remains tapped\b/i.test(text);   // T326 (Braided Net): the ban ends when that permanent untaps or leaves
+    for (const o of hit) for (const kw of kws) { const m = Object.assign({ kw, until: tw ? 'permanent' : u0 }, /^no_activate|^lure_/.test(kw) ? { src: cardName(ctx) } : {}, untilOf(e) === 'next_turn' ? { by: g } : {}); if (tw) { const ent = o.bfEntries || 0; Object.defineProperty(m, 'while', { value: () => o.zone === 'battlefield' && (o.bfEntries || 0) === ent && !!o.tapped, enumerable: false }); } (o.home || g).addMod(o, m); }   // P54b: 'until your next turn' is the caster's (Game#yourTurn)
     if (hit.length) { g.note(`    ${hit.length > 1 ? hit.length + ' creatures' : (g.isForeign(hit[0]) ? hit[0].home.name + "'s " : '') + hit[0].def.name}: ${kws.join(', ').replace(/_/g, ' ')}`); if (g.table) g.table.crossDirty = true; }
     return hit.length > 0;
   }
@@ -9606,9 +9608,16 @@ function restrictOnce(g, e, ctx, rd) {
         if (!own) return false;
         ban.only = own; ban.opps = false; ban.name = ref.def.name;
       }
+      // T326 (Living Breakthrough): "… with the same mana value as that spell": the spell this cast trigger is about (its mana value on the stack, 202.3e)
+      if (/^with the same mana value as that spell$/.test(String(f.text || '').toLowerCase().trim())) {
+        const L = ctx.evt && ctx.evt.castLog, sp = ctx.evt && ctx.evt.obj;
+        const mv = L && L.length ? L[L.length - 1].mv : sp && sp.def ? sp.def.mv || 0 : null;
+        if (mv == null) return false;
+        ban.mv = mv;
+      }
       if ((who === 'target_opponent' || who === 'target_player') && !ban.only) return false;
       (T.castBans || (T.castBans = [])).push(ban);
-      g.note(`    ${ban.only ? (ban.only === g ? g.name : ban.only.name) : ban.opps ? 'opponents' : 'players'} can't cast ${types.length ? types.join(' or ') + ' ' : ''}spells${ban.name ? ' named ' + ban.name : ''}${notFromHand ? ' from anywhere other than their hands' : ''} ${ban.turn ? 'this turn' : 'until ' + g.name + "'s next turn"}`);
+      g.note(`    ${ban.only ? (ban.only === g ? g.name : ban.only.name) : ban.opps ? 'opponents' : 'players'} can't cast ${types.length ? types.join(' or ') + ' ' : ''}spells${ban.name ? ' named ' + ban.name : ''}${ban.mv != null ? ' with mana value ' + ban.mv : ''}${notFromHand ? ' from anywhere other than their hands' : ''} ${ban.turn ? 'this turn' : 'until ' + g.name + "'s next turn"}`);
       return true;
     }
     // T215: "You can cast only one more spell this turn" (Irencrag Feat): T.castBans cap (Table#cantCastWhy) = casts so far + N
@@ -9634,6 +9643,13 @@ function restrictOnce(g, e, ctx, rd) {
     // ability's target-player pick names (the cast ban before it in the same sentence), else this effect's own pick
     case 'act_ban': {
       if (ctx.announcing || !g.table) return false;
+      if (rd.loyalty) {   // T326 (Revel in Silence): each opponent's planeswalkers' loyalty abilities, this turn
+        const T = g.table, ps = g.livingOpps().map(p => p.game).filter(h => h && !h.eliminated);
+        T.actBans = (T.actBans || []).filter(b => b.turn === T.turnId());
+        for (const p of ps) T.actBans.push({ turn: T.turnId(), seat: p.seat, loyalty: true, src: cardName(ctx) });
+        g.note(`    ${ps.map(x => x.name).join(', ')} can't activate planeswalkers' loyalty abilities this turn`);
+        return ps.length > 0;
+      }
       const T = g.table, pk = ctx.tpPick ? [...ctx.tpPick.values()].find(v => v && (v.self || v.opp)) : null;
       const p = pk ? (pk.self ? g : pk.opp.game) : playerPickOf(g, e, ctx);
       if (!p) return false;

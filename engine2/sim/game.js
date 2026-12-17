@@ -977,7 +977,7 @@ class Game {
     }
     // T244: a static ability another part reads from its source's fields: a standing prevention (prevent.js standing, def.rdPrev)
     // or a cast ban (Table#locksOn, em.locks); the emblem is that source in the command zone
-    if (!em.obj && (em.prev || em.locks)) {
+    if (!em.obj && (em.prev || em.locks || em.untap)) {   // (T326 untap: Dovin Baan's untap cap, read from the emblem's text)
       const name = 'Emblem (' + (em.from || '') + ')';
       em.obj = { id: 'em' + this.name + ':' + ((this.emblems || []).length), emblem: true, zone: 'command', home: this, ts: BLANK.stamp ? BLANK.stamp(this) : 0, counters: {},
         def: { name, frontName: name, text: em.text, statics: [], triggers: [], activated: [], manaAbilities: [], replacements: [], keywords: new Map(), types: new Set(), subtypes: [], subLc: [], colors: [], isPermanent: false, rdPrev: em.prev ? [em.prev] : undefined } };
@@ -1124,7 +1124,9 @@ class Game {
    * turn": Table landBans), or null. */
   landBanWhy() {
     const T = this.table; if (!T) return null;
-    const lk = T.locked(this, 'no_land'); if (lk) return `${lk[0].o.def.name}: ${lk[0].l.you ? 'you' : 'players'} can't play lands`;
+    const lands = h => h.bf.filter(o => o.def && o.def.isLand && !o.phasedOut).length;
+    const lk = (T.locked(this, 'no_land') || []).filter(x => !x.l.moreLands || (x.s !== this && lands(this) > lands(x.s)));   // (T326 Ward of Bones: moreLands)
+    if (lk.length) return `${lk[0].o.def.name}: ${lk[0].l.moreLands ? 'you control more lands than ' + lk[0].s.name + ', so you' : lk[0].l.you ? 'you' : 'players'} can't play lands`;
     const b = (T.landBans || []).find(x => x.turn === T.turnId() && x.seat === this.seat); if (b) return `${b.src}: you can't play lands this turn`;
     return null;
   }
@@ -1157,7 +1159,7 @@ class Game {
     let n = MAX_HAND;
     // 402.2 / 613.7: the latest 'is N' sets it (Necrodominance five, Twenty-Toed Toad twenty), then the changes apply
     let ts = -Infinity;
-    for (const o of this.bf) { if (o.neutered) continue; const mh = RS.rdr(o.def).maxHand; if (mh != null && Number.isFinite(mh) && (o.ts || 0) >= ts) { n = mh; ts = o.ts || 0; } }
+    for (const o of this.bf) { if (o.neutered) continue; const r = RS.rdr(o.def), mh = r.maxHandCounter ? ((o.counters || {})[r.maxHandCounter] || 0) : r.maxHand; if (mh != null && Number.isFinite(mh) && (o.ts || 0) >= ts) { n = mh; ts = o.ts || 0; } }   // (T326 Midnight Oil: maxHandCounter)
     for (const o of this.bf) if (!o.neutered && !o.faceDown) n += RS.rdr(o.def).maxHandDelta || 0;   // P54d: Thought Eater -3, Trusted Advisor +2
     return Math.max(0, n);
   }
@@ -1650,7 +1652,8 @@ class Game {
     const untapLand = obj.def.isLand && (this.rules().landsUntapped || (this.rules().landsUntappedSubs || []).some(x => F.hasSub(this, obj, x)));
     obj.tapped = !untapLand && (!!opts.tapped || this._entersTapped(obj));
     if (!obj.tapped && !untapLand && this.table && this.table.etTurnRules) { const k = this.table.turnId(); if (this.table.etTurnRules.some(x => (x.untilOf ? (x.untilOf.turnSeq || 0) === x.seq && (!x.oppsOf || x.oppsOf !== this) : x.key === k) && (!x.by || x.by === this) && (!x.types || x.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t)))))) obj.tapped = true; }   // T34: "… enter tapped this turn"
-    if (!obj.tapped && !untapLand && this.table) { const et = this.table.locked(this, 'enter_tapped'); if (et && et.some(x => x.o !== obj && (!x.l.nonbasic || !obj.def.supertypes.has('basic')) && (!x.l.snow || obj.def.supertypes.has('snow')) && (!x.l.notSub || !F.hasSub(this, obj, x.l.notSub)) && (!x.l.notType || !obj.def.types.has(x.l.notType)) && (x.l.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))) || (x.l.landsNonbasic && obj.def.isLand && !obj.def.supertypes.has('basic'))))) obj.tapped = true; }
+    if (!obj.tapped && !untapLand && this.table) { const et = this.table.locked(this, 'enter_tapped'); if (et && et.some(x => x.o !== obj && (!x.l.whileSrc || (x.l.whileSrc === 'tapped') === !!x.o.tapped) && (!x.l.played || (opts && opts.from === 'stack')) && (!x.l.notParity || (!!x.o.chosenParity && ((obj.def.mv || 0) % 2 === 0 ? 'even' : 'odd') !== x.o.chosenParity)) && (!x.l.nonbasic || !obj.def.supertypes.has('basic')) && (!x.l.snow || obj.def.supertypes.has('snow')) && (!x.l.notSub || !F.hasSub(this, obj, x.l.notSub)) && (!x.l.notType || !obj.def.types.has(x.l.notType)) && (x.l.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))) || (x.l.landsNonbasic && obj.def.isLand && !obj.def.supertypes.has('basic'))))) obj.tapped = true; }
+    if (obj.tapped && this.table) { const eu = this.table.locked(this, 'enter_untapped'); if (eu && eu.some(x => x.o !== obj && (!x.l.whileSrc || (x.l.whileSrc === 'tapped') === !!x.o.tapped))) obj.tapped = false; }   // T326 (Archelos: "other permanents enter untapped" while it is untapped)
     if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
     // Everything it enters with is one counter event (614.1c, 122.6): gathered here and put once, below (Game#putCounters),
     // so counter replacements (Doubling Season, Hardened Scales) and "enters with an additional counter" apply once.
@@ -2075,10 +2078,17 @@ class Game {
     if (!trig) { const it = this.table && this.table.resolving; if (!it || !it.trigger || it.g !== this) return false; }
     return this.bf.some(o => o.def.rdSac && o.def.rdSac.trigTokens && !o.phased && !o.neutered && !o.faceDown);
   }
-  sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (this.trigTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be sacrificed (a triggered ability you control)`); return false; } if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) { this.sacTurn.words.add(w); if (!obj.isToken) (this.sacTurn.nontoken = this.sacTurn.nontoken || new Set()).add(w); } this.note(`sacrifice ${obj.def.name}`); { const ctl = (this.table ? this.table.games : [this]).find(h => h.bf.includes(obj)) || this; ctl.turnLog('sac').push({ def: obj.def, token: !!obj.isToken, types: [...(this.isCreature(obj) ? new Set([...obj.def.types, 'creature']) : obj.def.types)] }); }   /* T110: 'permanents you've sacrificed this turn' (the player who controlled it; every seat's turn) */ this.move(obj, 'graveyard', { commanderChoice: true }); this.emit('sacrifice', { obj }); return true; }   // a commander: graveyard first, its owner chooses (903.9a)
+  sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (this.cantSacYours(obj)) { this.note(`    ${obj.def.name} can't be sacrificed`); return false; } if (this.trigTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be sacrificed (a triggered ability you control)`); return false; } if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) { this.sacTurn.words.add(w); if (!obj.isToken) (this.sacTurn.nontoken = this.sacTurn.nontoken || new Set()).add(w); } this.note(`sacrifice ${obj.def.name}`); { const ctl = (this.table ? this.table.games : [this]).find(h => h.bf.includes(obj)) || this; ctl.turnLog('sac').push({ def: obj.def, token: !!obj.isToken, types: [...(this.isCreature(obj) ? new Set([...obj.def.types, 'creature']) : obj.def.types)] }); }   /* T110: 'permanents you've sacrificed this turn' (the player who controlled it; every seat's turn) */ this.move(obj, 'graveyard', { commanderChoice: true }); this.emit('sacrifice', { obj }); return true; }   // a commander: graveyard first, its owner chooses (903.9a)
   /** Can't this permanent be sacrificed to an effect of `by`'s? (read/sacrifice_forced.js def.rdSac: "This artifact can't be
    * sacrificed"; "Spells and abilities your opponents control can't cause you to sacrifice permanents", Sigarda.) */
+  /** T326 (Quark, Humble Proprietor; def.rdSac.yourTreasures): "You can't sacrifice Treasure tokens": a Treasure token this player
+   * controls while they control such a permanent (no sacrifice of it, as a cost or to an effect). */
+  cantSacYours(obj) {
+    if (!obj || !obj.isToken || !(obj.def.subLc || []).includes('treasure')) return false;
+    return this.bf.some(o => o.def.rdSac && o.def.rdSac.yourTreasures && !o.phased && !o.neutered && !o.faceDown);
+  }
   sacProtected(obj, by) {
+    if (this.cantSacYours(obj)) return true;
     if (obj.def.rdSac && obj.def.rdSac.self) return true;
     if (obj.sacSafe && (obj.bfEntries || 0) === (obj.sacSafeEntry || 0) && obj.sacSafe()) return true;   // T326: a granted "can't be sacrificed" for a while (Stilt-Man)
     if (this.trigTokenSafe(obj)) return true;   // T36: a triggered ability we control is resolving (The Master, Multiplied)
@@ -2565,7 +2575,8 @@ class Game {
    * you takes none, life can't be paid. `lifeLock` = the turnSeq it lasts through ("until your next turn").
    */
   lifeFrozen() { return !!this.shielded || (this.lifeLock != null && (this.turnSeq || 0) <= this.lifeLock) || (this.lifeLockEot != null && this.lifeLockEot === (this.table ? this.table.turnId() : 'solo')) || this._rdFlag('lifeFixed'); }   // + Platinum Emperion (printed, read/restriction.js)
-  playerHexproof(by) { if (by && by !== this && this.table && this.table.hexOkTurn(by) && !this.you.protected && !this.playerShroud()) return false;   // T36: Detection Tower (Table#hexOkTurn) lifts hexproof for `by`
+  playerHexproof(by) { if (by && by !== this && this.table && this.table.hexOkTurn(by) && !this.you.protected && !this.playerShroud()) return false;
+    if (by && by !== this && this.table && !this.you.protected && !this.playerShroud() && this.table.locksOn(this).some(({ l, s }) => l.kind === 'hex_ok' && l.players && s === by)) return false;   // T326 (Kaya, Bane of the Dead)   // T36: Detection Tower (Table#hexOkTurn) lifts hexproof for `by`
     return !!(this.youHexproof && this.table && (this.youHexproof === 'next' || this.youHexproof === this.table.turnId())) || !!this.you.protected || this.playerShroud() || this.playerStatic('player_hexproof_static'); }   // protection from everything (702.16b) too
   /**
    * "You have shroud" (Solitary Confinement; 702.18a/b): while such a permanent of this player's is on the battlefield, the
@@ -5538,6 +5549,7 @@ class Game {
     const multB = this.bf.reduce((m, o) => m * (o.def.manaMultBasic || 1), 1);   // basic lands only (Virtue of Strength)
     for (const obj of this.bf) {
       const d = obj.def;
+      if (this.cantSacYours(obj)) continue;   // T326 (Quark): a Treasure token (its one ability sacrifices it) that can't be sacrificed makes no mana
       if (this.table && this.table.cantActivateWhy(this, obj)) continue;   // its mana abilities can't be activated either (605.1a; T119: a Treasure under Collector Ouphe too)
       if (d.tokenMana) {
         // Goldspan Dragon: Treasures have "…: Add two mana of any one color": both of one colour, chosen as it is made
@@ -6037,6 +6049,7 @@ class Game {
   /** There is one monarch at the table. */
   becomeMonarch() {
     if (this.you.monarch) return;
+    if (this.noMonarchKey != null && this.noMonarchKey === (this.table ? this.table.turnId() : this.turnKey)) { this.note("    can't become the monarch this turn"); return; }   // T326 (Jared Carthalion)
     for (const p of this.opps || []) if (p.game) p.game.you.monarch = false;
     this.you.monarch = true;
     this.note('    you become the monarch');
@@ -6116,7 +6129,7 @@ class Game {
     // As Foretold (read/cost.js by 'free_once'): once each turn per source, {0} for a spell with mana value up to its counters
     if ((mode === 'hand' || mode === 'command' || mode == null || (mode === 'exile' && !obj.playFree && !obj.playLife)) && this.freeOnceSrc(obj)) base = parseCost('');
     // Dracogenesis / Rooftop Storm: spells of a kind for nothing, cast from hand or the command zone (commander tax is still owed)
-    if ((mode === 'hand' || mode === 'command' || mode == null) && this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => { if (e.op !== 'cost_reduction') return false; const rk = RC.read(e, r.a, o.def); return rk.scope === 'omni' && rk.kinds && rk.kinds.types.every(t => d.types.has(t)) && rk.kinds.subs.every(x => (d.subLc || []).includes(x) || (d.subLc || []).includes(x.replace(/s$/, '')) || !!d.changeling); }) && this.active(o, r)))) base = parseCost('');
+    if ((mode === 'hand' || mode === 'command' || mode == null) && this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => { if (e.op !== 'cost_reduction') return false; const rk = RC.read(e, r.a, o.def); return rk.scope === 'omni' && rk.kinds && (!rk.mvLands || (d.mv || 0) <= this.bf.filter(x => x.def.isLand && !x.phasedOut).length) && rk.kinds.types.every(t => d.types.has(t)) && rk.kinds.subs.every(x => (d.subLc || []).includes(x) || (d.subLc || []).includes(x.replace(/s$/, '')) || !!d.changeling); }) && this.active(o, r)))) base = parseCost('');
     if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && (this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => e.op === 'cost_reduction' && RC.read(e, r.a, o.def).scope === 'omni' && !RC.read(e, r.a, o.def).kinds) && this.active(o, r))) || (this.bf.length && this._rulesText('omni', /\byou may cast spells from your hand without paying their mana costs\b/i, true)) || (this.emblems || []).some(em => /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')))) base = parseCost('');   // Omniscience, Tamiyo's emblem
     // T259: "the next … spell you cast this turn can be cast without paying its mana cost" (read/cost.js turnCutWords free):
     // instead of its mana cost only (118.9a: not with another alternative cost); used up as it is cast (Game#cast)
@@ -7476,6 +7489,7 @@ class Game {
     { const L = this.you.castLog, e = L[L.length - 1]; Object.defineProperty(e, 'def', { value: d, enumerable: false }); Object.defineProperty(e, 'obj', { value: obj, enumerable: false }); e.kicked = obj.kicked || 0; e.castX = obj.castX || 0; e.turn = this.table ? this.table.turnId() : this.turnKey; e.seq = this.table ? (this.table.castSeq = (this.table.castSeq || 0) + 1) : L.length; }   /* T222: the table's cast order (Sentinel Tower) */   // P29: "your first … spell each turn" fits the spell itself (read/trigger_cast_spell.js)
     // every turn's spells, whoever's turn it is ("can't cast more than one spell each turn": Rule of Law, Table#cantCastWhy)
     { const k = this.table ? this.table.turnId() : this.turnKey; if (!this.turnCastLog || this.turnCastLog.key !== k) this.turnCastLog = { key: k, list: [] }; this.turnCastLog.list.push(d); }
+    if (this.table) this.table.lastCast = { key: this.table.turnId(), colors: [...(d.colors || [])] };   // T326 (Mana Maze): the spell most recently cast this turn, any player's
     // "As an additional cost, pay X life" (Toxic Deluge): enough to kill the largest creature an opponent has, while keeping a cushion.
     // An X already chosen (a person's, a test's) is paid as it stands (119.4: no more than the life you have).
     if (this.table && /additional cost[^.]*pay x life/i.test(d.text || '')) {
@@ -8165,6 +8179,7 @@ class Game {
     const T = this.table; if (!T) return null; const mana = isManaAbility(a);
     if (c.life && T.costBanWhy(this, 'life', mana)) return T.costBanWhy(this, 'life', mana);
     // (T326: the permanent itself for "Sacrifice this …", else the kinds the cost names: Table#sacBanWhy / sacTypesBanWhy)
+    if (c.sacrifice && rd && rd.sacSelf && this.cantSacYours(obj)) return `${obj.def.name} can't be sacrificed`;   // T326 (Quark)
     if (c.sacrifice) { const w = rd && rd.sacSelf ? T.sacBanWhy(this, obj, mana) : T.sacTypesBanWhy(this, c.sacrifice.types || [], mana); if (w) return w; }
     return null;
   }
@@ -9093,7 +9108,7 @@ class Game {
    */
   _untapCapHeld(cands) {
     const out = new Set();
-    for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const src of h.bf) {
+    for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const src of h.bf.concat((h.emblems || []).filter(em => em.untap && em.obj).map(em => em.obj))) {   // (T326: an emblem's cap, Dovin Baan)
       if (src.neutered || src.faceDown || src.phasedOut) continue;
       for (const c of RS.rdr(src.def).untapCaps || []) {
         if (c.whileUntapped && src.tapped) continue;
@@ -9730,7 +9745,7 @@ class Game {
     let sacNs = null;
     // FIX5: "Sacrifice a Swamp and a Forest" (Jarad): read/activated.js sac_n groups, each paid with a different permanent
     if (rd.sacN) { sacNs = rd.parts.filter(p => p.k === 'sac_n').map(p => ({ n: p.n, cands: this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o)) })); if (!sacGroupsPlan(sacNs)) return null; }
-    else if (c.sacrifice && !rd.sacSelf) { sacCands = F.select(this, c.sacrifice, obj).filter(o => o.zone === 'battlefield' && o !== obj); if (!sacCands.length) return null; }
+    else if (c.sacrifice && !rd.sacSelf) { sacCands = F.select(this, c.sacrifice, obj).filter(o => o.zone === 'battlefield' && o !== obj && !this.cantSacYours(o)); if (!sacCands.length) return null; }
     { const ro = (rd.parts || []).find(p => p.k === 'return_own'); if (ro) { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, ro.f, o)); if (cands.length < ro.n) return null; retOwn = { n: ro.n, cands }; } }
     // T15: "{1}{W}, Blight 2: Return this card from your graveyard to your hand" (Evershrike's Gift): a creature of yours pays
     let blight = null;

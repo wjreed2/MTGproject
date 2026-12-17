@@ -562,6 +562,8 @@ class Table {
       if (l.kind === 'no_combat_cast' && typesOk(d, l.types) && this.active && (this.active.combat || this.active.phase === 'combat')) return `${o.def.name}: you can't cast ${l.types && l.types.length ? l.types.join(' ') + ' ' : ''}spells during combat`;   // T93 (T150: types, Hand to Hand)
       if (l.kind === 'no_cast_attacked' && s !== g && this.active === g && g.attackedThisTurn) return `${o.def.name}: you attacked with a creature this turn, so you can't cast spells`;   // T326 (Angelic Arbiter)
       if (l.kind === 'no_cast_attacked_you' && s !== g && this.active === g && s.attackedByTurn && s.attackedByTurn[g.seat] === g.turnSeq) return `${o.def.name}: you attacked ${s.name} this turn, so you can't cast spells`;   // T264 (Sandswirl Wanderglyph)
+      if (l.kind === 'no_cast_recent_colour' && this.lastCast && this.lastCast.key === this.turnId() && (d.colors || []).some(c => this.lastCast.colors.includes(c))) return `${o.def.name}: it shares a color with the spell most recently cast this turn`;   // T326 (Mana Maze)
+      if (l.kind === 'no_cast_more' && s !== g) { const n = (h, t) => h.bf.filter(x => !x.phasedOut && (t === 'creature' ? h.isCreature(x) : x.def.types.has(t))).length; const t = l.types.find(t => (t === 'creature' ? d.isCreature || d.types.has('creature') : d.types.has(t)) && n(g, t) > n(s, t)); if (t) return `${o.def.name}: you control more ${t}s than ${s.name}, so you can't cast ${t} spells`; }   // T326 (Ward of Bones)
       if (l.kind === 'own_turn' && this.active && this.active !== g) return `${o.def.name}: you can cast spells only during your own turn`;   // T150 (Dosan, City of Solitude)
       if (l.kind === 'mv_lands' && typesOk(d, l.types) && (d.mv || 0) > g.bf.filter(x => x.def && x.def.isLand).length) return `${o.def.name}: you can't cast noncreature spells with mana value greater than the number of lands you control`;   // T93
       if (l.kind === 'sorcery_only' && (this.active !== g || (this.depth || 0) > 0 || !!g.combat || g.phase === 'end')) return `${o.def.name}: you can cast spells only when you could cast a sorcery`;
@@ -572,7 +574,7 @@ class Table {
       if (l.kind === 'no_cast_xcost' && typesOk(d, l.types) && (!l.colors.length || l.colors.every(c => (d.colors || []).includes(c))) && d.cost && d.cost.x) return `${o.def.name}: ${l.types.join(' ')}${l.types.length ? ' ' : ''}spells with {X} in their mana costs can't be cast`;   // T129 (Gaddock Teeg)
       if (l.kind === 'no_cast_spec' && typesOk(d, l.types) && (!l.colors.length || l.colors.every(c => (d.colors || []).includes(c))) && (l.mvGe ? (d.mv || 0) >= l.mvGe : l.xCost ? !!(d.cost && d.cost.x) : true)) return `${o.def.name}: ${[l.colors.map(c => ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[c]).join(' '), l.types.join(' ')].filter(Boolean).join(' ')}${l.colors.length || l.types.length ? ' ' : ''}spells${l.mvGe ? ' with mana value ' + l.mvGe + ' or greater' : l.xCost ? ' with {X} in their mana costs' : ''} can't be cast`;   // T129
       if (l.kind === 'no_cast_exiled_name' && this.games.some(h => h.you.exile.some(c => (c.exiledWith === o || o.imprinted === c) && c.def && c.def.name === d.name))) return `${o.def.name}: spells with the same name as a card exiled with it can't be cast`;   // T129
-      if (l.kind === 'max_one' && typesOk(d, l.types) && g.castsThisTurn(x => typesOk(x, l.types)) >= 1) return `${o.def.name}: you can't cast more than one ${l.types.length ? l.types.join(' ').replace(/^non/, 'non') + ' ' : ''}spell each turn`;
+      if (l.kind === 'max_one' && typesOk(d, l.types) && g.castsThisTurn(x => typesOk(x, l.types)) >= (l.n || 1)) return `${o.def.name}: you can't cast more than ${l.n === 2 ? 'two' : 'one'} ${l.types.length ? l.types.join(' ').replace(/^non/, 'non') + ' ' : ''}spell${(l.n || 1) > 1 ? 's' : ''} each turn`;
     }
     // Single Combat, Silence, Ranger-Captain of Eos: a ban for a while, not a permanent's rule.
     if (this.castBans) for (const b of this.castBans) {
@@ -582,6 +584,7 @@ class Table {
       if (b.seats ? !b.seats.has(g.seat) : b.only ? b.only !== g : (b.opps && b.by === g)) continue;   // (seats: Aurelia's Fury, the players dealt damage)
       if (b.notFromHand && obj.zone === 'hand') continue;   // T326: Avatar's Wrath
       if (b.name && d.name !== b.name) continue;   // T326: Reflector Mage (that name only)
+      if (b.mv != null && (d.mv || 0) !== b.mv) continue;   // T326: Living Breakthrough (that mana value only)
       if (b.cap != null) { if (g.castsThisTurn() >= b.cap) return `${b.src || 'a spell'}: you can't cast more spells this turn`; continue; }   // T215 (Irencrag Feat)
       if (!b.types || !b.types.length || b.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))) return `${b.src || 'a spell'}: you can't cast ${b.types && b.types.length ? b.types.join(' or ') + ' ' : ''}spells ${b.turn ? 'this turn' : 'now'}`;
     }
@@ -596,6 +599,7 @@ class Table {
   cantActivateWhy(g, obj, a) {
     { const w = this.playerActBanWhy(g, a); if (w) return w; }
     { const w = this.actBanWhy(g, obj, a); if (w) return w; }
+    if (a && obj && obj.def && obj.def.loyaltyAbilities && obj.def.loyaltyAbilities.some(r => r.a === a)) for (const b of this.actBans || []) if (b.loyalty && b.turn === this.turnId() && b.seat === g.seat) return `${b.src}: ${g.name} can't activate planeswalkers' loyalty abilities this turn`;   // T326 (Revel in Silence)
     const ls = this.locksOn(g); if (!ls.length || !obj || !obj.def) return null;
     const h = obj.home || g, is = t => (t === 'creature' ? h.isCreature(obj) : t === 'land' ? obj.def.isLand : obj.def.types.has(t));
     for (const { l, s, o } of ls) {
@@ -613,7 +617,7 @@ class Table {
    *  graveyards", Ashes of the Abhorrent), or null. Battlefield permanents are cantActivateWhy's. */
   /** T155: a player's activation ban this turn (Abeyance: T.actBans, effects.js act_ban); `a` none = a mana ability. */
   playerActBanWhy(g, a, notMana) {
-    for (const b of this.actBans || []) if (b.turn === this.turnId() && b.seat === g.seat && !(b.nonmana && !notMana && (!a || require('./cards').isManaAbility(a)))) return `${b.src}: ${g.name} can't activate abilities that aren't mana abilities this turn`;
+    for (const b of this.actBans || []) if (!b.loyalty && b.turn === this.turnId() && b.seat === g.seat && !(b.nonmana && !notMana && (!a || require('./cards').isManaAbility(a)))) return `${b.src}: ${g.name} can't activate abilities that aren't mana abilities this turn`;
     return null;
   }
   zoneActBanWhy(g, obj) {
