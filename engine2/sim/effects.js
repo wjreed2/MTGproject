@@ -2721,6 +2721,13 @@ const OPS = {
     const rd = rdDestroy(e, ctx);
     if (rd.form === 'unread') return skip(g, ctx, 'destroy not read: ' + rd.unread);
     if (rd.form === 'by') return false;                                     // totem armor's own words: Game#umbraSave does it
+    if (rd.form === 'granter') {                                            // T326 (read/destroy.js 'granter'): Heliod's Punishment
+      const gr = ctx.granter;
+      if (ctx.announcing) return !!gr;
+      if (!gr || gr.zone !== 'battlefield') return false;
+      const h = gr.home || g; if (!h.destroy(gr, rd.noRegen ? { noRegen: true } : undefined)) return false;
+      (ctx.died = ctx.died || []).push(gr); return true;
+    }
     // T326 (read/destroy.js 'linked_to_gy', Bronzebeak Foragers): a target card this permanent exiled, of mana value X, chosen
     // as the ability is put on the stack, to its owner's graveyard (still there and still of that value as it resolves)
     // T326 (read/destroy.js 'exiled_to_gy', Pull from Eternity): a target face-up card in any exile, to its owner's graveyard. The
@@ -5959,7 +5966,8 @@ const OPS = {
       objs = picks.slice(0, 1);
     } else {
       if (ctx.announcing) return false;
-      if (rd.from === 'self') objs = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : (ctx.src && rd.kind === 'time' && ctx.src.zone === 'exile' ? [ctx.src] : []);
+      if (rd.from === 'granter') {  const gr = ctx.granter; objs = gr && gr.zone === 'battlefield' ? [gr] : []; }   // T326: Heliod's Punishment
+      else if (rd.from === 'self') objs = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : (ctx.src && rd.kind === 'time' && ctx.src.zone === 'exile' ? [ctx.src] : []);
       else if (rd.from === 'each') { const tf = (e.target && e.target.object) || {}; const T = g.table; const all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf; objs = all.filter(o => (tf.controller !== 'you' || (o.home || g) === g) && F.matches(o.home || g, Object.assign({}, tf, { controller: null, all: null, types: tf.types && tf.types.length ? tf.types : null }), o, ctx.src)); }
       else if (rd.from === 'own_one') {   // T218 (Sanctuary Warden): one of its controller's permanents of rd.types with a counter, chosen
         const typeOk = o => rd.types.some(t => t === 'permanent' || o.def.types.has(t) || (t === 'creature' && g.isCreature(o)));
@@ -16469,7 +16477,11 @@ function runList0(g, list, ctx) {
       const otherwise = RB.isOtherwise(e.condition);
       const r = ctx.mayPay && ctx.mayPay.paid && RB.isDid(e.condition, ['you', 'they']) ? true
         : adaptFreeNow(g, e, ctx) ? true   // T36: Biomancer's Familiar's mark (rd.form 'adapt_free'): this adapt as though no counters
-        : otherwise ? (ctx.lastCond == null ? null : !ctx.lastCond) : F.condition(g, e.condition, ctx);
+        : otherwise ? (ctx.lastCond == null ? null : !ctx.lastCond)
+        // T326: a granted ability's clause about the permanent granting it ("… Then if it has no task counters on it, destroy
+        // Heliod's Punishment."): its "it" is that permanent (read/destroy.js 'granter')
+        : e.rd && e.rd.form === 'granter' && ctx.granter ? F.condition(g, e.condition, Object.assign({}, ctx, { src: ctx.granter }))
+        : F.condition(g, e.condition, ctx);
       if (!otherwise) ctx.lastCond = r;
       if (r === null) { g.skip(cardName(ctx), 'condition: ' + e.condition.text); ctx.prevDid = false; continue; }
       if (!r) { ctx.prevDid = false; continue; }

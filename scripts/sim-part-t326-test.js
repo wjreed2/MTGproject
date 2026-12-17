@@ -15952,5 +15952,22 @@ row('top ten: Hill Giant, Gray Ogre, Craw Wurm and seven lands; two opponents: t
   check('the other eight at the bottom', ten.filter(o => !inHand.includes(o)).every(o => L.indexOf(o) >= L.length - 8), ten.map(o => [o.def.name, L.indexOf(o)]));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Heliod's Punishment: enters with four task counters; enchanted creature can't attack or block, loses all abilities, has \"{T}: remove a task counter from Heliod's Punishment, then if none, destroy it\"");
+for (const ai of [true, false]) row(`cast on op's Hill Giant: four counters, it can't attack; four taps destroy the Aura, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ["Heliod's Punishment", 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const hg = H.put('op:Hill Giant'); H.put('me:Gray Ogre');
+  if (!ai) H.ans.targets = { seq: ['Hill Giant'] };
+  const hp = H.cast("me:Heliod's Punishment", { keepTurn: true, pool: ['W', 'C'], aim: hg });
+  check('attached to Hill Giant with four task counters', hp.zone === 'battlefield' && hp.attachedTo === hg && (hp.counters || {}).task === 4, [hp.zone, hp.attachedTo && hp.attachedTo.def.name, hp.counters, H.log(/Heliod|task/i, 6)]);
+  const og = H.G('op');
+  check("Hill Giant can't attack", !!og.cantAttackWhy(hg), og.cantAttackWhy(hg));
+  const rec = og.grantedAbilities(hg)[0];
+  check('Hill Giant has the granted tap ability', !!rec && /Remove a task counter/.test(rec.a.text), rec && rec.a.text);
+  for (let i = 0; i < 4; i++) { hg.tapped = false; const was = H.t.active; H.t.active = og; const info = og.activatable(hg, rec); if (info) og.activate(hg, rec, info); H.settle(); H.t.active = was;
+    if (i < 3) check(`after tap ${i + 1}: ${3 - i} counters, the Aura stays`, hp.zone === 'battlefield' && (hp.counters || {}).task === 3 - i, [hp.zone, hp.counters]); }
+  check('fourth tap: the Aura is destroyed', hp.zone === 'graveyard', [hp.zone, H.log(/Heliod|task|destroy/i, 6)]);
+  check('Hill Giant can attack again', !og.cantAttackWhy(hg) || og.cantAttackWhy(hg) === "tapped", og.cantAttackWhy(hg));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

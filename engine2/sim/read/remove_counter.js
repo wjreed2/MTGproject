@@ -10,7 +10,7 @@
 //          'move'      the first half of "move … counters from A onto B" (read/put_counter.js marks it e.rdMove)
 //          'move_any'  "move any number of +1/+1 counters from this creature onto other creatures" (Forgotten Ancient)
 //          'by'        words another part acts on (rd.by: 'prevent_damage' for "prevent that damage and remove a counter")
-//   from   'self' (this permanent) | 'it' (the permanent the ability already names: the data's target) | 'target' |
+//   from   'self' (this permanent) | 'granter' (the permanent granting this ability) | 'it' (the permanent the ability already names: the data's target) | 'target' |
 //          'each' (every permanent the data's filter matches) | 'own_one' (one of its controller's permanents of rd.types
 //          with a counter, chosen) | 'own_n' (exactly rd.count of its controller's rd.noun with such a counter) | 'each_any' (any number of its controller's permanents of rd.noun,
 //          chosen as it resolves)
@@ -85,6 +85,9 @@ function readWords(s, e) {
   if ((m = new RegExp('^remove (?:all|those|all of the) ' + KIND + ' counters from ' + IT + '$').exec(s))) return { form: 'kind', from: 'it', kind: m[1], n: 'all' };
   // "you may remove a slumber counter" (Arixmethes): from the permanent itself
   if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters?$').exec(s)) && e.target && e.target.object && e.target.object.or_self) return { form: 'kind', from: 'self', kind: m[2], n: num(m[1]) };
+  // T326: a granted ability naming the permanent that grants it ("Enchanted creature … has '{T}: Remove a task counter from
+  // Heliod's Punishment …'", the data's target "the granting Aura"): from the granter (Game#grantedAbilities rec.granter)
+  if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from ~$').exec(s)) && e && e.target && e.target.object && /^the granting (?:aura|equipment|permanent)$/i.test(String(e.target.object.text || '').trim())) return { form: 'kind', from: 'granter', kind: m[2], n: m[1] === 'x' ? 'x' : num(m[1]) };
   // a named kind
   if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from ' + SELF + '$').exec(s))) return { form: 'kind', from: /^(?:it|him|her)$/.test(s.split(' from ').pop()) ? 'it' : 'self', kind: m[2], n: m[1] === 'x' ? 'x' : num(m[1]) };
   // T326: "remove all but one +1/+1 counter from it" (Lily Bowen, Raging Grandma): all of that kind but one (rd.keep)
