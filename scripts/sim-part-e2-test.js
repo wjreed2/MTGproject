@@ -3178,6 +3178,16 @@ row('Elrond, Moon-Reader', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Feywild Trickster: whenever you roll one or more dice, a 1/1 blue Faerie Dragon with flying');
+row('Feywild Trickster', () => {
+  const H = mk({ me: ['Feywild Trickster', 'Herald of Hadar'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Feywild Trickster'); H.put('me:Herald of Hadar'); H.settle(); g.rng = () => 0.5;
+  const fd = () => g.bf.filter(o => o.def.name === 'Faerie Dragon');
+  H.activate('me:Herald of Hadar', 0, { pool: ['B', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('a die rolled: one Faerie Dragon, 1/1 flying', fd().length === 1 && g.hasKw(fd()[0], 'flying') && g.chars(fd()[0]).power === 1, [fd().length, H.log(/rolled|Faerie/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

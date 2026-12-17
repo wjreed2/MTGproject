@@ -1446,7 +1446,7 @@ function finishDef(def) {
       } }
     // T326 (Farideh, Devil's Chosen): "Dark One's Own Luck — Whenever you roll one or more dice, …" filed under the data's catch-all
     // event: the dice trigger it is (read/trigger_state_trigger.js dice some: once per roll, the ability word dropped)
-    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'gains_ability_word_bonus' && /^(?:[a-z' ,-]+ \u2014 )?whenever you roll one or more dice, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', controller_scope: 'you', condition: null });
+    if (a.kind === 'triggered' && (!a.trigger || a.trigger.event === 'gains_ability_word_bonus') && /^(?:[a-z' ,-]+ \u2014 )?whenever you roll one or more dice, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger || {}, { event: 'state_trigger', controller_scope: 'you', condition: null });   // (e2 Feywild Trickster: no trigger at all)
     // T326 (Night Shift of the Living Dead): "After you roll a die, you may pay 1 life. If you do, increase or decrease the result by
     // 1. Do this only once each turn." filed as a replacement whose branch has no effects: the roll's own adjustment (read/roll_die.js
     // 'adjust_life', def.diceLifeAdjust; effects.js rollDiceN)
