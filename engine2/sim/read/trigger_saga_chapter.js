@@ -27,6 +27,9 @@ function read(rec) {
   // T326: "Whenever the final chapter ability of a Saga you control resolves" (Narci, Fable Singer): not a chapter of its own
   // (no numbers); Game#_ability emits saga_final as a Saga's last chapter ability resolves, and only this reading hears it
   if (/^whenever the final chapter ability of a saga you control resolves\b/i.test(String(a.text || ''))) rd = { chapters: [], final: 'you' };
+  // e2 (Historian's Boon): "Whenever the final chapter ability of a Saga you control triggers": as it triggers (Game#_lore emits
+  // saga_final_trig), not as it resolves
+  else if (/^whenever the final chapter ability of a saga you control triggers\b/i.test(String(a.text || ''))) rd = { chapters: [], final: 'you', on: 'trig' };
   else if (c.length && l.length && !c.every(n => l.includes(n))) rd = { unread: 'chapter numbers differ: ' + ck + ' / ' + String(a.text).slice(0, 60) };
   else if (c.length || l.length) rd = { chapters: c.length ? c : l };
   else rd = { unread: (ck || String(a.text || '') || '(no words)').slice(0, 100) };

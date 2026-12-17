@@ -1811,5 +1811,21 @@ row('Oversimplify', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Historian\'s Boon: it or another nontoken enchantment you control enters: a 1/1 Soldier; the final chapter ability of a Saga you control triggers: a 4/4 flying, vigilance Angel');
+row("Historian's Boon", () => {
+  const H = mk({ me: ["Historian's Boon", 'History of Benalia'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const toks = n => g.bf.filter(o => o.isToken && o.def.name === n);
+  H.put("me:Historian's Boon"); H.settle();
+  check('it enters: a Soldier', toks('Soldier').length === 1, g.bf.map(o => o.def.name));
+  const hb = H.put('me:History of Benalia'); H.settle();
+  check('a Saga (a nontoken enchantment) enters: another Soldier', toks('Soldier').length === 2 && toks('Knight').length === 1, g.bf.map(o => o.def.name));
+  g._lore(hb); H.settle();
+  check('chapter II: no Angel', toks('Angel').length === 0, g.bf.map(o => o.def.name));
+  g._lore(hb); H.settle();
+  const an = toks('Angel')[0];
+  check('chapter III, the final one, triggers: a 4/4 Angel with flying and vigilance', !!an && g.chars(an).power === 4 && g.hasKw(an, 'flying') && g.hasKw(an, 'vigilance') && toks('Soldier').length === 2, [g.bf.map(o => o.def.name), H.log(/./, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
