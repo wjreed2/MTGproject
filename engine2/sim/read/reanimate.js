@@ -110,7 +110,9 @@ function read(e, a, def, cl) {
   if (e.op === 'return_from_gy' && /^put all commanders you own from the command zone and from your graveyard into your hand$/.test(words) && (e.zone_from === 'command' || e.zone_from === 'graveyard') && e.zone_to === 'hand') {
     Object.assign(rd, { form: 'commanders', zone: e.zone_from, to: 'hand' }); return rd; }
   classify(e, rd, words, lc(a && a.text), def, a);
-  return rd;
+  // T326 (Revivify): "15+ | Return those cards from your graveyard to the battlefield", "those cards" the row before's: the data's own
+  // filter ("creature … put there from the battlefield this turn"), every one of them
+  if (rd.form === 'evt' && /^return those cards from your graveyard to the battlefield$/.test(String(rd.own || '')) && e.target && e.target.object && /^put there from the battlefield this turn$/i.test(String(e.target.object.text || ''))) { rd.form = 'pick'; rd.obj = 'pick'; rd.all = true; }   return rd;
 }
 
 // ── the sentence grammar ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -158,7 +160,10 @@ const MODS = [
   [/^(?:they'?re|it'?s) (?:an? )?(artifact|enchantment)s? in addition to (?:their|its) other types\b/, (rd, m) => { rd.addType = m[1]; }],
   [/^attached to (it|that creature|that token|this creature|a creature you control|target creature you control)\b/, (rd, m) => { rd.attached = true; rd.attachedTo = m[1]; }],
   [/^attached to creatures you control\b/, rd => { rd.attached = true; rd.attachedTo = 'a creature you control'; }],   // T326 (Storm Herald): each Aura on one its controller chooses   // (T29: which one; 'that creature' after a creature returned before it: Unfinished Business, effects.js putBack0)
+  // T326: "put it onto the battlefield from your graveyard instead" (Yidaro, Wandering Monster): the zone said after the destination
+  [/^from your graveyard(?= instead\b)/, rd => { rd.fromWords = rd.fromWords || 'from your graveyard'; }],
   [/^instead(?: of putting it into your graveyard)?\b/, rd => { rd.instead = true; }],
+  [/^(?:and )?those creatures gain haste until end of turn\b/, () => {}],   // T326 (Legion's Initiative): the grant_keyword op after it
   [/^and you gain \d+ life\b/, () => {}],   // the gain_life op after it
   [/^(?:and )?you become the monarch\b/, () => {}],
   // T313 (Nim Deathmantle): "return that card to the battlefield and attach this Equipment to it": the data's attach after it is this
@@ -238,6 +243,8 @@ function fil(rd, s) {
   s = s.replace(/\bat random\b/, () => { rd.random = true; return ''; }).trim();
   { const t = /\bwith (?:a )?total mana value (x|\d+) or less\b/.exec(s); if (t) rd.totalMv = t[1] === 'x' ? 'x' : +t[1]; }   // the cap itself ("x": the data's amount)
   if (/\bthat each have a different mana value\b|\bwith different mana values\b/.test(s)) rd.differentMv = true;
+  if (/\bcards? of the chosen type\b/.test(s)) rd.ofChosen = true;
+  // T326 (Creeping Renaissance): the card type chosen before it (filter.js "of the chosen type")
   if (/\bwith different names\b/.test(s)) rd.differentNames = true;
   if (/\b(?:put into (?:a|your|graveyards?) graveyards? this way|put into graveyards this way|that died this way)\b/.test(s)) { rd.thisWay = true; rd.yours = /\bput into your graveyard this way\b/.test(s); }
   if (/\b(?:milled|discarded|exiled|revealed) this way\b/.test(s)) rd.milled = true;
@@ -264,6 +271,7 @@ function grammar(rd, w) {
   // ability's activation condition (read/activated.js reads it and marks the ability unread when it can't), not the return's words
   s = s.replace(/\. activate (?:this ability )?only (?:if|as|during|once)\b[^.]*$/, '');
   // a leading timing phrase: "at the beginning of the next end step, return …"
+  s = s.replace(/^at the beginning of the next combat, /, () => { rd.nextCombat = true; return ''; });   // T326 (Legion's Initiative: the branch's condition, effects.js runList next_combat)
   s = s.replace(/^at the beginning of (the|your) next end step, /, (m0, w) => { rd.delay = w === 'your' ? 'yourEnd' : 'end'; rd.leadDelay = true; return ''; });
   s = s.replace(/^(?:you may (?:pay [^.]+?|sacrifice [^.]+?|exile [^.]+?)\. if you do, )/, () => { rd.paid = true; return ''; });
   // the trigger's head and an intervening "if" the data holds as the trigger / condition: not the sentence's own words

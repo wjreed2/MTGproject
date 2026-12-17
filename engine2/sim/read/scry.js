@@ -74,6 +74,9 @@ function read(e, a, def) {
   // T326: "then an opponent creates two Treasure tokens and they scry 2" (Ingenious Mastery, the scry filed with no words and the
   // data's target opponent): "they" are the opponent the clause before chose (effects.js announce: the same player, tpChain)
   if (!r && op === 'scry' && !own && e.target && e.target.who === 'target_opponent' && a && /\ban opponent creates [^.]*? and they scry (?:\d+|one|two|three)\b/.test(lc(a.text))) r = { form: op, who: 'target_opponent', n: 'data', may: false };
+  // T326: "If that spell targets a commander you control, instead counter that spell, scry 2, then draw a card" (Bane's Contingency):
+  // the branch's words, the scry its middle clause (the counter is the one before; read/branch.js insteadOf)
+  if (!r && op === 'scry' && !own && /^if [^,]+, instead counter that spell, scry (?:\d+|one|two|three), then draw (?:a card|two cards)$/.test(words)) r = { form: op, who: 'you', n: 'data', may: false };
   Object.assign(rd, r || { form: 'unread', unread: words || '(no words)' });
   return rd;
 }

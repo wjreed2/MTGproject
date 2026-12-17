@@ -36,7 +36,9 @@ const SUBJ = /(?:^|, |\band |\bthen )(you|(?:that|the) player|target (?:opponent
 function readWords(c, hasCond) {
   let s = c.head, m, when = null;
   if ((m = /^at the beginning of (that turn's|your next) end step, /.exec(s))) { when = m[1] === 'your next' ? 'your_next_end' : 'that_turn_end'; s = s.slice(m[0].length); }
-  if (c.tail && !/^,? then each player (?:gains|loses) \d+ life$/.test(c.tail)) return null;     // "loses the game if they own ..."
+  // (T326 Etrata: "That player loses the game if they own three or more exiled cards with hit counters on them": the data's
+  // condition holds the "if", read/branch.js owns_exiled_ctr)
+  if (c.tail && !/^,? then each player (?:gains|loses) \d+ life$/.test(c.tail) && !(hasCond && /^if they own (?:\w+) or more exiled cards with [a-z]+ counters on them$/.test(c.tail))) return null;
   if (!(m = SUBJ.exec(s))) return null;
   const subj = m[1], before = s.slice(0, m.index + m[0].length - m[1].length);
   // a condition before the subject ("if you don't, ", "then if it has no oil counters on it, ", an intervening "if"): the data

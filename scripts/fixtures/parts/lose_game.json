@@ -706,10 +706,9 @@
   },
   {
    "card": "Etrata, the Silencer",
-   "variation": "tail (unread)",
+   "variation": "T326: read ('if they own three or more exiled cards with hit counters on them'; played in scripts/sim-part-t326-test.js)",
    "text": "\u2026",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Frodo, Sauron's Bane",

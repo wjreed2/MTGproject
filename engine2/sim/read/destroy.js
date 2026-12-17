@@ -188,6 +188,10 @@ function classify(e, rd, w0, at, def, a, own) {
   { const t = at.replace(/\.$/, '').replace(/^[ivx]+(?:, [ivx]+)* — /, '');
     const ec = /^(?:starting with (you|the next opponent in turn order), )?each player chooses (?:a|an|one) (creature|nonland permanent|permanent|artifact|enchantment|land)( you don'?t control)?\. destroy (?:the chosen [a-z]+|each [a-z]+ chosen this way)$/.exec(t);
     const ff = /^choose (?:a|an|one) (creature|nonland permanent|permanent), then each other player chooses (?:a|an|one) \1 they don'?t control that hasn'?t been chosen this way\. destroy all other (creatures|nonland permanents|permanents)$/.exec(t.replace(/^choose (?:a|an|one) ([a-z ]+?) you don'?t control,/, 'choose a $1,'));
+    // T326 (Call to the Void): "Each player secretly chooses a creature they control and a creature they don't control. Then those
+    // choices are revealed. Destroy each creature chosen this way.": two each (pair), made at once (none sees another's)
+    const pr = /^each player secretly chooses (?:a|an) (creature|nonland permanent|permanent|artifact|enchantment) they control and (?:a|an) \1 they don'?t control\. then those choices are revealed\. destroy each \1 chosen this way$/.exec(t);
+    if (pr && nounFilter(pr[1])) return set('each_chooses', { kind: nounFilter(pr[1]), first: 'you', notCtl: null, spare: false, unique: false, targets: false, pair: true, n: 1 });
     if (ec && !rd.targets) { const kind = nounFilter(ec[2]); if (!kind) return unread(w);
       return set('each_chooses', { kind, first: ec[1] && /opponent/.test(ec[1]) ? 'next_opp' : 'you', notCtl: ec[3] ? 'you' : null, spare: false, unique: false, targets: false }); }
     if (ff && !rd.targets && /\byou don'?t control,/.test(t) && nounFilter(ff[2]) && JSON.stringify(nounFilter(ff[2])) === JSON.stringify(nounFilter(ff[1])))

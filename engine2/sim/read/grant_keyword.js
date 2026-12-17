@@ -125,6 +125,10 @@ function read(e, a, def) {
   const pq = /^protection (from .+)$/i.exec(norm(e.keyword)) && !norm(e.keyword_param) ? /^protection (from .+)$/i.exec(norm(e.keyword)) : null;
   const raw = pq ? 'protection' : norm(e.keyword).toLowerCase();
   const rd = { kw: ALIAS[raw] || raw, until: untilOf(e, a), form: 'plain' };
+  // T326 (Primal Adversary): "up to that many target lands you control become 3/3 Wolf creatures with haste that are still lands":
+  // the keyword is part of what they become (for good; effects.js grant_keyword 'animate_lands')
+  { const m = /^up to that many target lands you control become (\d+)\/(\d+) ([a-z]+) creatures with ([a-z ]+?) that are still lands$/i.exec(text);
+    if (m) return (e.rd = Object.assign(rd, { form: 'animate_lands', p: +m[1], t: +m[2], sub: m[3].toLowerCase(), kws: m[4].toLowerCase().split(/,? and |, /), until: null })); }
   const param = pq ? pq[1] : norm(e.keyword_param);
   const who = e.target && e.target.who, f = e.target && e.target.object;
   // "Enchanted creature loses all abilities and is a …" (Witness Protection) filed here with no keyword: the change of what the
