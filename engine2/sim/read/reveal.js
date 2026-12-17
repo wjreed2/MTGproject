@@ -39,7 +39,7 @@ const WHOSE = {
   your: 'you', 'target player\'s': 'aim', 'target opponent\'s': 'aim', 'that player\'s': 'that', 'each player\'s': 'each',
   'each opponent\'s': 'opps', 'that opponent\'s': 'that', 'an opponent\'s': 'opp', 'defending player\'s': 'defending', 'its owner\'s': 'owner', 'its controller\'s': 'owner',
 };
-const SUBJ = { 'target player': 'aim', 'target opponent': 'aim', 'that player': 'that', 'each player': 'each', 'each opponent': 'opps', they: 'that', 'its controller': 'owner', 'its owner': 'owner', "that creature's controller": 'owner', 'an opponent': 'opp', 'defending player': 'defending' };
+const SUBJ = { 'the first player': 'that', 'target player': 'aim', 'target opponent': 'aim', 'that player': 'that', 'each player': 'each', 'each opponent': 'opps', they: 'that', 'its controller': 'owner', 'its owner': 'owner', "that creature's controller": 'owner', 'an opponent': 'opp', 'defending player': 'defending' };
 // T237: a triggered ability whose head names one player the event is about ("… deals combat damage to a player", "an opponent
 // casts …"): a bare "their" in its body is that player (the engine's 'that': the event's player)
 function evtPlayerHead(a) {
@@ -47,7 +47,7 @@ function evtPlayerHead(a) {
   const t = String(a.text || '').toLowerCase().replace(/^[^—]*—\s*(?=when|whenever)/, ''), h = /^(?:when|whenever)\b([^,]*),/.exec(t);
   return !!h && /\b(?:to a player|to an opponent|an opponent|a player)\b/.test(h[1]) && !/\b(?:each|one or more|target)\b/.test(h[1]);
 }
-const SUBJ_RE = '(target player|target opponent|that player|each player|each opponent|they|its controller|its owner|that creature\'s controller|an opponent|defending player)';
+const SUBJ_RE = '(the first player|target player|target opponent|that player|each player|each opponent|they|its controller|its owner|that creature\'s controller|an opponent|defending player)';
 // P45b: the effects that do the rest of "reveals their hand and you choose … / and discards …" (their own readers read it)
 const HAND_RIDER_OPS = new Set(['discard', 'exile', 'search_library', 'damage', 'tuck']);
 // P45b: the words of a clash (701.30), as one effect or split over several
@@ -107,6 +107,24 @@ function classify(e, rd, w0, at, a, def) {
   if (!w && /^transmute\b/.test(lc(at)) && listOf(a && a.effects, []).some(x => x !== e && x.op === 'search_library')) { const k = require('./keyword').kw(def, 'transmute'); if (k && !k.unread) return set('by', { by: 'search' }); }
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:then|and|if you do),? /, '').replace(/^then /, '').replace(/^you (?=look at the top )/, '');   // (T326: "You look at the top four cards …", Witness the Future)
+  // T326 (Apple of Eden, Isu Relic): "Look at target opponent's hand and exile those cards face down. You may play those cards this
+  // turn, and mana of any type can be spent to cast them. Until end of turn, whenever you play a land or cast a spell this way, its
+  // owner draws a card. At the beginning of the next end step, return the exiled cards to their owner's hand.": all of it
+  // (effects.js look_at 'apple'); the steps after it are its words (claimed)
+  if (e.op === 'look_at' && /^look at target opponent'?s hand$/.test(w) && /\blook at target opponent'?s hand and exile those cards face down\. you may play those cards this turn, and mana of any type can be spent to cast them\. until end of turn, whenever you play a land or cast a spell this way, its owner draws a card\. at the beginning of the next end step, return the exiled cards to their owner'?s hand\b/.test(at || '')) {
+    const L = (a && a.effects) || [], i = L.indexOf(e);
+    if (i >= 0) for (const x of L.slice(i + 1)) claim(x);
+    return set('apple', { pub: false });
+  }
+  // T326 (Guild Feud): "target opponent reveals the top three cards of their library, may put a creature card from among them onto the
+  // battlefield, then puts the rest into their graveyard. You do the same with the top three cards of your library. If two creatures
+  // are put onto the battlefield this way, those creatures fight each other.": all of it (effects.js reveal 'feud'); the steps after
+  // this one are its words (claimed)
+  if (/^target opponent reveals the top (two|three|four|five|\d+) cards of their library$/.test(w) && /\btarget opponent reveals the top \w+ cards of their library, may put a creature card from among them onto the battlefield, then puts the rest into their graveyard\. you do the same with the top \w+ cards of your library\. if two creatures are put onto the battlefield this way, those creatures fight each other\.?$/.test(at || '')) {
+    const L = (a && a.effects) || [], i = L.indexOf(e);
+    if (i >= 0) for (const x of L.slice(i + 1)) claim(x);
+    return set('feud', { pub: true, n: ({ two: 2, three: 3, four: 4, five: 5 })[/top (\w+)/.exec(w)[1]] || +/top (\d+)/.exec(w)[1] || 3 });
+  }
   // T326: "Reveal the top five cards of your library and separate them into two piles. An opponent chooses one of those piles. Put
   // that pile into your hand and the other into your graveyard." (Steam Augury): the separation is the draw's (read/draw.js shape
   // 'opp_picks', effects.js drawPiles); this reveals
@@ -246,6 +264,9 @@ function classify(e, rd, w0, at, a, def) {
     if (!d || d.any || (a && a.kind !== 'triggered')) return unread(w);
     return set('from_hand', { find: { alts: d.alts }, n: 'any', setX: true });
   }
+  // T326 (Retraced Image): "Reveal a card in your hand, then put that card onto the battlefield if it has the same name as a
+  // permanent": any card (the pick prefers one with a permanent's name: effects.js from_hand sameName)
+  if (/^reveal a card (?:from|in) your hand$/.test(w)) return set('from_hand', { find: { any: true }, n: 1, sameName: /\bif it has the same name as a permanent\b/.test(lc(at)) });
   // "you may reveal a Dinosaur card from your hand" / "reveal any number of blue cards in your hand"
   if ((m = /^reveal (a|an|one|two|three|any number of) ([a-z ,]+?) cards? (?:from|in) your hand$/.exec(w))) {
     const d = RSL.descOf(m[2]);
@@ -356,6 +377,29 @@ function classify(e, rd, w0, at, a, def) {
     for (const x of took) claim(x);
     return set('until', { whose, find: { alts: d.alts }, want: 1, pub: true, hitTo: 'battlefield', hitCtl: 'owner', rest, shareType: shareRemoved ? 'removed' : null });
   }
+  // T326 (Expert-Level Safe): "You and target opponent each secretly choose 1, 2, or 3. Then those choices are revealed.": the target
+  // chosen as it is activated, the numbers as it resolves (effects.js reveal 'secret_num': ctx.secretMatch; read/branch.js 'secret_match')
+  if (/^you and target opponent each secretly choose 1, 2, or 3\. then those choices are revealed$/.test(w)) return set('secret_num', { pub: true });
+  // T326 (Conundrum Sphinx): "each player chooses a card name. Then each player reveals the top card of their library. If the card a
+  // player revealed has the name they chose, that player puts it into their hand. If it doesn't, that player puts it on the bottom of
+  // their library.": all of it (effects.js reveal 'name_top_each'); the two branches after it are its words (claimed)
+  if (/^each player chooses a card name\. then each player reveals the top card of their library$/.test(w) && /\. if the card a player revealed has the name they chose, that player puts it into their hand\. if it doesn'?t, that player puts it on the bottom of their library\.?$/.test(at || '')) {
+    const L = (a && a.effects) || [], i = L.indexOf(e);
+    if (i >= 0) for (const x of L.slice(i + 1, i + 3)) if (x && x.op === 'branch') claim(x);
+    return set('name_top_each', { pub: true });
+  }
+  // T326 (Auratouched Mage): "Otherwise, reveal the Aura card and put it into your hand": the card the search found (ctx.last), from the library
+  if (/^reveal the aura card and put it into your hand$/.test(w) && /\bsearch your library for an aura card\b/.test(at || '')) return set('found_to_hand', { pub: true });
+  // T326 (Monoxa, Midway Manager): "{6}: Roll a six-sided die." filed as a reveal: the roll is effects.js runList's (DICE, rollDice)
+  if (/^roll an? (?:four|six|eight|ten|twelve|twenty|\d+)-sided die$/.test(w)) return set('roll', { pub: false });
+  // T326 (Sphinx Ambassador): "search that player's library for a card, then that player chooses a card name. If you searched for a
+  // creature card that doesn't have that name, …": the searched player names a card (effects.js reveal 'tp_names': ctx.tpName)
+  if (/^(?:then )?that player chooses a card name$/.test(w) && /\bsearch that player'?s library for a card, then that player chooses a card name\b/.test(at || '')) return set('tp_names', { pub: true });
+  // T326 (Oath of Druids): "The first player may reveal cards from the top of their library until they reveal a creature card. If
+  // the first player does, that player puts that card onto the battlefield and all other cards revealed this way into their
+  // graveyard.": the upkeep's player (whose 'that', read/branch.js oath) decides (mayThat); the branch after it moves the cards
+  { const om = /^the first player may reveal cards from the top of their library until they reveal an? ([a-z]+) card$/.exec(w), d = om && RSL.descOf(om[1]);
+    if (d && !d.any) return set('until', { whose: 'that', find: { alts: d.alts }, want: 1, pub: true, mayThat: true }); }
   // "reveal cards from the top of your library until you reveal a creature card"
   const hitTo = /(?:\.|, then) put that card into your hand$/.test(w) ? 'hand' : null;     // "… Put that card into your hand" in the same effect
   w = w.replace(/(?:\.|, then) put that card [^.]*$/, '');

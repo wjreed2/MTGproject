@@ -66,6 +66,9 @@ function readWords(s, e, a, kind, def) {
   // the data's own fields name these (an effect built at run time has no words)
   if (e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && sub.length === 1 && sub0.op === 'pump' && sub0.pump) return { form: 'shares_type' };
   if (e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim())) return { form: 'tempted' };
+  // T326 (Mutalith Vortex Beast): "flip a coin for each opponent you have. For each flip you win, <A>. For each flip you lose, <B> to
+  // that player": one flip per opponent, that opponent being "that player"; the flip_coin's sub on a win, the branch's on a loss
+  if (/^(?:[a-z ]+ — )?(?:when [^,]+, )?flip a coin for each opponent you have\. for each flip you win, [^.]+\. for each flip you lose, [^.]+ to that player\.?$/.test(lc(a && a.text).trim()) && sub.length === 2 && sub0.op === 'flip_coin' && sub[1].op === 'branch' && /^for each flip you lose$/i.test(String((sub[1].condition && sub[1].condition.text) || '').trim())) return { form: 'flip_per_opp' };
   if (!s) return null;
   // T309: "<the process>. If you win, repeat this process." (Hoarder's Greed) / "… you may exile three cards from your graveyard.
   // If you do, repeat this process." (Insatiable Frugivore): the repeat is the last step of a branch that ends the ability: the
@@ -214,6 +217,13 @@ function readWords(s, e, a, kind, def) {
   // "For each card exiled this way, copy it, and you may cast the copy …" (Mizzix's Mastery): the sub once per card the
   // exile before it exiled, with that card as "it" (ctx.last / ctx.exiled of one card)
   if (/^for each card exiled this way, copy it\b/.test(s) && sub.length) return { form: 'each_exiled' };
+  // T326 (Attempted Murder): "Roll X six-sided dice. For each even result, <A>. For each odd result, <B>.": the dice, then each
+  // branch's steps once per result of its parity (read/branch.js 'die_parity' only names them)
+  if (/^roll (?:x|a|one|two|three|four|five|\d+) six-sided dice?$/.test(s) && sub.length && sub.every(x => x.op === 'branch' && /^for each (?:even|odd) result$/i.test(String((x.condition && x.condition.text) || '').trim()))) return { form: 'dice_parity' };
+  // T326 (Haunting Imitation): "For each creature card revealed this way, create a token that's a copy of that card, except …": the
+  // token's copy (read/create_token.js copy 'evt': ctx.last) once per such card the reveal before it showed
+  { const m = /^for each (creature|artifact|enchantment|land|nonland|permanent) card revealed this way, create a token that'?s a copy of that card\b/.exec(s);
+    if (m && sub.length === 1 && sub0.op === 'create_token') return { form: 'each_revealed', kind: m[1] }; }
   // "For each opponent, exile up to one target nonland permanent that player controls …" (Grasp of Fate): one target per
   // opponent, among that player's permanents (the sub's own reader reads the rest of the sentence)
   // P26r: also "… that player controls with an even mana value" (Desecrate Reality: the sub's target text holds the qualifier),

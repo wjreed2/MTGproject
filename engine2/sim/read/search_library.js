@@ -112,6 +112,8 @@ function qualOf(q, find) {
   const eat = re => { const x = re.exec(s); if (!x) return null; s = s.slice(0, x.index) + ' ' + s.slice(x.index + x[0].length); return x; };
   // "that shares a creature type with the sacrificed creature and has mana value equal to 1 plus that creature's mana value"
   // (Pyre of Heroes): "that creature" is the sacrificed one (find.shareSac; the handler's env.sacTypes, 702.73a changelings)
+  // T326 (Auratouched Mage): "an Aura card that could enchant it": one this ability's source could legally wear (effects.js find.enchantSrc)
+  if (eat(/\s+that could enchant it$/)) find.enchantSrc = true;
   if (eat(/\s+that shares a creature type with the sacrificed creature/)) {
     find.shareSac = true;
     if ((m = eat(/\s+and has mana value equal to (\d+) plus that creature'?s mana value/))) find.mv = { op: '=', ref: 'sac', plus: +m[1] };
@@ -200,6 +202,9 @@ function searchWords(s, rd, e) {
   else if (subj === 'you' && /^(?:its controller's|its owner's)$/.test(whoseW)) { rd.whose = 'controller'; rd.searcher = 'you'; }
   else if (subj === 'you' && whoseW === "that player's") { rd.whose = 'that'; rd.searcher = 'you'; }
   else if (subj === 'you' && whoseW === "each opponent's") { rd.whose = 'opps'; rd.searcher = 'you'; }
+  // T326 (Borderland Explorer): "may search their library" with no subject of its own: the sub of a per-player branch ("Each
+  // player who discarded a card this way"), that player's (effects.js disc_each binds them)
+  if (!rd.whose && !m[1] && /^(?:their|his or her)$/.test(whoseW)) rd.whose = 'that';
   if (!rd.whose) { rd.unread = 'whose library: ' + subj + ' / ' + whoseW; return rd; }
   // what is searched for
   rest = rest.replace(/^for any card\b/, 'for a card');
@@ -586,6 +591,9 @@ function read(e, a, def, done) {
     // T211 (Tithe): "Search … for a Plains card. If …, you may search your library for an additional Plains card. Reveal those
     // cards, put them into your hand, then shuffle.": the last sentence is every search's destination (before, to stayed null and
     // the found cards stayed in the library, silently)
+    // T326 (Sphinx Ambassador): "search that player's library for a card, then that player chooses a card name. If … you may put it onto the
+    // battlefield under your control. Then that player shuffles.": the card found is kept (ctx.last), so the shuffle can come with the search
+    if (!rd.unread && rd.to == null && rd.whose === 'that' && /\bsearch that player'?s library for a card, then that player chooses a card name\. [^]*\. then that player shuffles\.?$/.test(at)) rd.shuffle = true;
     if (!rd.unread && rd.to == null && /\. reveal those cards, put them into your hand,? then shuffle\.?$/.test(at)) { rd.to = 'hand'; rd.reveal = true; rd.toWhose = 'owner'; rd.shuffle = true; }
     // "Then each player who searched a library this way shuffles" (Tempt with Discovery): each search there is followed by its shuffle
     if (!rd.unread && /\beach player who searched (?:a|their) library this way shuffles\b/.test(at)) rd.shuffle = true;
@@ -649,6 +657,13 @@ function read(e, a, def, done) {
       const lj = later.join(' '), rv2 = /^if you do, reveal (?:those cards|them)\. /.test(lj);
       const os2 = !rd.unread && rd.to == null && i >= 0 && rv2 && /^if you do, reveal (?:those cards|them)\. an opponent chooses (one) of them\. put the chosen card into your (hand|graveyard) and the other into your (hand|graveyard),? then shuffle\.?$/.exec(lj);
       if (os2 && os2[2] !== os2[3]) { rd.reveal = true; rd.to = 'oppSplit'; rd.oppSplit = { n: 1, chosen: os2[2], rest: os2[3], anyOpp: true }; rd.shuffle = true;
+        const xs = []; const fl = ys => { for (const y of ys || []) if (y) { xs.push(y); fl(y.sub); } }; fl(a && a.effects);
+        for (const x of xs) if (x !== e && x.op !== 'reveal' && x.op !== 'branch') { Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' }; }
+        for (const x of xs) if (x.op === 'branch') Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); }
+      // T326 (Realms Uncharted): "… and reveal them. An opponent chooses two of those cards. Put the chosen cards into your graveyard
+      // and the rest into your hand. Then shuffle.": an opponent the controller picks as it resolves (oppSplit.anyOpp), as above
+      const os3 = !rd.unread && rd.to == null && rd.reveal && i >= 0 && /^an opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))\. put the chosen cards? into your (hand|graveyard) and the rest into your (hand|graveyard)\.(?: then shuffle\.?)?$/.exec(lj);
+      if (os3 && os3[2] !== os3[3]) { rd.to = 'oppSplit'; rd.oppSplit = { n: numOf(os3[1]), chosen: os3[2], rest: os3[3], anyOpp: true }; rd.shuffle = true;
         const xs = []; const fl = ys => { for (const y of ys || []) if (y) { xs.push(y); fl(y.sub); } }; fl(a && a.effects);
         for (const x of xs) if (x !== e && x.op !== 'reveal' && x.op !== 'branch') { Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' }; }
         for (const x of xs) if (x.op === 'branch') Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); }

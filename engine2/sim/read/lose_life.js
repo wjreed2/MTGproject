@@ -9,6 +9,10 @@ function read(e, a, def, where) {
   const key = [e.text || '', f, e.target && e.target.who, at.length, where || ''].join('|');
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = { key, dw: e.target ? e.target.who : undefined, form: 'lose', amount: null };
+  // T326 (Mages' Contest): "You and target spell's controller bid life. You start the bidding with a bid of 1. In turn order, each player
+  // may top the high bid. The bidding ends if the high bid stands. The high bidder loses life equal to the high bid.": the bidding
+  // (effects.js lifeOp 'bid_life': ctx.bidWon for read/branch.js 'bid_won'); the spell is the counter's target after it
+  if (/^you and target spell'?s controller bid life\. you start the bidding with a bid of 1\. in turn order, each player may top the high bid\. the bidding ends if the high bid stands\. the high bidder loses life equal to the high bid\.?$/.test(lc(e.text || '').trim())) { rd.form = 'bid_life'; return rd; }
   const all = w + ' ' + f;
   let m;
   if (where === 'replacement') {

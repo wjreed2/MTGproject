@@ -48,7 +48,8 @@ function readState(rec, def) {
   // T73: "you control seven or more Thrulls" (Endrek Sahr): how many of that kind you control
   if ((m = /^you control (\w+) or more ([a-z]+)$/.exec(s))) { const n = num(m[1]), k = kindTest(m[2]); if (n == null || !k) return null; return g => g.bf.filter(o => !o.phasedOut && k(g, o)).length >= n; }
   // "there are no creatures on the battlefield"
-  if ((m = /^there are no ([a-z]+) on the battlefield$/.exec(s))) { const k = kindTest(m[1]); if (!k) return null; return g => !all(g).some(o => !o.phasedOut && k(g, o)); }
+  // (T326 Last Laugh: "no creatures are on the battlefield")
+  if ((m = /^(?:there are no|no) ([a-z]+) (?:are )?on the battlefield$/.exec(s))) { const k = kindTest(m[1]); if (!k) return null; return g => !all(g).some(o => !o.phasedOut && k(g, o)); }
   // "this creature's power is 7 or greater"
   if ((m = /^this creature's (power|toughness) is (\w+) or (greater|less)$/.exec(s))) { const n = num(m[2]); if (n == null) return null; return (g, src) => { const v = g.chars(src)[m[1]]; return m[3] === 'greater' ? v >= n : v <= n; }; }
   // T326 (Bronze Bombshell): "a player other than this creature's owner controls it": it is held under another player's control (Game#takeControl)

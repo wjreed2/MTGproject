@@ -208,6 +208,12 @@ function rider(g, sh, take, src, rec) {
     const sh0 = src.zone === 'battlefield' ? ctlOf(g, src) : null;
     if (sh0 && sh0.isCreature(src)) deal(g, { obj: src }, take, o, {}); else { const c = ctlOf(g, src); if (c) deal(g, { pl: c }, take, o, {}); }
   }
+  else if (t.k === 'damage_aim') {   // T326 (Acolyte's Reward): the spell's second target, if it is still there
+    const a = sh.aimTo; if (!a || !o) return;
+    if (a.obj && a.obj.zone !== 'battlefield') return;
+    if (a.pl && a.pl.eliminated) return;
+    deal(g, a, take, o, {});
+  }
   else if (t.k === 'reflex_damage') {
     // T103: "When damage is prevented this way, ~ deals that much damage to any other target": a reflexive trigger of the
     // permanent's controller (603.12) with the card's own damage effect, that much fixed; its target is chosen on the stack

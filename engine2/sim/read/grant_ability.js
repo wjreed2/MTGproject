@@ -644,7 +644,7 @@ function formOf(a, e, def) {
   // T171: "Counter target spell. If the spell is countered this way, exile it with three time counters on it instead … If it
   // doesn't have suspend, it gains suspend" (Delay), filed as an ability grant: the keyword grant's card_suspend (702.62b; the
   // card the counter just exiled: effects.js, Game#hasSuspend)
-  if (/^it gains suspend\.?$/i.test(text.trim()) && /\bexile it with (?:\w+) time counters? on it\b/i.test(at) && (!e.condition || /^if (?:it|that card) doesn'?t have suspend$/i.test(String(e.condition.text || '').trim()))) return { form: 'card_suspend', condRead: true };   // (its "if it doesn't have suspend": the handler, Game#hasSuspend)
+  if (/^it gains suspend\.?$/i.test(text.trim()) && /\bexile (?:it|that card) with (?:\w+) time counters? on it\b/i.test(at) && (!e.condition || /^if (?:it|that card|the exiled card) doesn'?t have suspend$/i.test(String(e.condition.text || '').trim()))) return { form: 'card_suspend', condRead: true };   // (its "if it doesn't have suspend": the handler, Game#hasSuspend)
   // T213: the same words with the keyword named and no words of its own: "Put N time counters on it / the exiled card. If it
   // doesn't have suspend, it gains suspend." (Jhoira of the Ghitu, The Tenth Doctor): the card just exiled (effects.js; Jhoira's
   // cost exile: Game#activate suspendIt)

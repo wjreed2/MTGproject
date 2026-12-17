@@ -8,7 +8,7 @@
 //          it triggers and as it resolves, Game#eocFought) } | { unread, foreign }
 const lc = s => String(s || '').toLowerCase();
 const EVENTS = new Set(['turn_ends']);
-const FOUGHT = /^if (?:this creature|~) attacked or blocked this combat$/;
+const FOUGHT = /^if (?:this creature|this vehicle|~) attacked or blocked this combat$/;   // (T326: "this Vehicle", Daredevil Dragster)
 function readEoc(rec) {
   const tr = rec.a.trigger, l = lc(String(rec.a.text || '').split('\n')[0]).replace(/\([^)]*\)/g, '').trim().replace(/^[a-z' -]+ \u2014 /, '');   // T186: an ability word ("Raid — ") is not the head
   // T186: "at end of combat on your turn" (Rose, Cutthroat Raider): only the combat of your own turn (rd.yours)
@@ -44,7 +44,8 @@ const EOC_HEAD = /^(?:[a-z' -]+ \u2014 )?at (?:the )?end of combat\b/;
 function parse(def) {
   for (const d of [def, def && def.backDef, def && def.frontDef].filter(Boolean)) for (const rec of d.triggers || []) {
     const tr = rec.a && rec.a.trigger;
-    if (tr && tr.event === 'end_step' && !rec.keyword && EOC_HEAD.test(lc(String(rec.a.text || '').split('\n')[0]).trim())) { tr.event = 'turn_ends'; if (tr.rdStep) delete tr.rdStep; }
+    // (T326 Daredevil Dragster: also filed under begin_combat)
+    if (tr && (tr.event === 'end_step' || tr.event === 'begin_combat') && !rec.keyword && EOC_HEAD.test(lc(String(rec.a.text || '').split('\n')[0]).trim())) { tr.event = 'turn_ends'; if (tr.rdStep) delete tr.rdStep; }
   }
   for (const rec of (def && def.triggers) || []) if (rec.a && rec.a.trigger && EVENTS.has(rec.a.trigger.event) && !rec.keyword) read(rec);
 }

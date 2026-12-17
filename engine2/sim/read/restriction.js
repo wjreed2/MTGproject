@@ -735,6 +735,10 @@ function onResolution(e, at, ot) {
   if (k === 'cant_attack' && /\bthey can'?t attack you or planeswalkers you control\b/i.test(ot + ' ' + t + ' ' + at)) return { form: 'attack_bar' };
   if (k === 'loses_abilities' && /for as long as this creature remains on the battlefield/i.test(t)) return { form: 'tidebinder' };
   if (/^remove all attacking creatures from combat$/i.test(t)) return { form: 'gambit_remove' };
+  // T326 (Gollum, Scheming Guide): "remove Gollum from combat" in "Whenever Gollum attacks, …": the card's own short name (the data
+  // marks it or_self; the trigger's head names it the same)
+  { const g1 = /^remove ([a-z][a-z' -]*?) from combat\.?$/i.exec(t), o = (e.target && e.target.object) || {};
+    if (g1 && o.or_self && !/^(?:target|enchanted|this|it|that|all)\b/i.test(g1[1]) && new RegExp('^whenever ' + lc(g1[1]).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' attacks\\b', 'i').test(lc(at))) return { form: 'remove_combat', rc: 'self' }; }
   // "Remove target attacking [or blocking] creature [you control] from combat" (Reconnaissance, Labyrinth of Skophos, Hollowhenge
   // Spirit), "remove enchanted creature from combat" (Stunning Strike, Observed Stasis), "remove this creature from combat" (506.4):
   // rd.rc = 'target' (rd.att / rd.blk: which combatants it may target, rd.own: yours only) | 'enchanted' | 'self'

@@ -276,7 +276,7 @@ function family(s) {
   // T212: "the number of attacking Zombies" (Varina: "whenever you attack with one or more Zombies"): the attacking creatures of that
   // subtype, any player's (only the attacking player's creatures attack in a combat)
   if ((m = /^the number of attacking ([a-z]+?)s?$/.exec(s)) && !/^(?:creature|permanent|token|card)$/.test(m[1])) return { what: 'count', count: 'attackingSub', sub: m[1] === 'zombie' ? 'zombie' : m[1], t22: true };
-  if (/^(?:up to )?that (?:many|much)(?: [a-z+/ -]+)?$|^that damage$|^the (?:damage|life) (?:dealt|lost|gained|prevented) this way$|^(?:the )?damage dealt this way$/.test(s)) return { what: 'carry' };
+  if (/^(?:up to )?that (?:many|much)(?: [a-z+/ -]+)?$|^that damage$|^the (?:damage|life) (?:dealt|lost|gained|prevented) this way$|^for each 1 life lost this way$|^(?:the )?damage dealt this way$/.test(s)) return { what: 'carry' };
   // T6: "where X is the amount of damage those creatures dealt to that player" (Quartzwood Crasher: "whenever one or more creatures
   // you control with trample deal combat damage to a player"): the event's own amount (damage-events.js: those creatures' sum, per player)
   if (/^the amount of damage (?:those creatures|this creature|it) dealt to that player$/.test(s)) return { what: 'carry' };   // (T198: Venerable Warsinger, the combat-damage event's amount)

@@ -1272,6 +1272,13 @@ function finishDef(def) {
     // the votes_finished event every seat hears when a vote ends (effects.js voteAt)
     // (Grudge Keeper, Model of Unity: filed as gains_ability_word_bonus)
     if (a.kind === 'triggered' && (!a.trigger || a.trigger.event === 'gains_ability_word_bonus') && /^whenever players finish voting, /i.test(String(a.text || '').trim())) a.trigger = { event: 'votes_finished', controller_scope: 'any', condition: null };
+    // T326: "Whenever a player loses the game, put five +1/+1 counters on this creature." (Blood Tyrant) filed with no trigger and the
+    // head as a branch around the steps: the player_lost event each seat left in the game hears (Table#eliminate)
+    if (a.kind === 'triggered' && !a.trigger && /^whenever (a player|an opponent) loses the game, /i.test(String(a.text || '').trim())) {
+      const who = /^whenever an opponent/i.test(String(a.text).trim()) ? 'opp' : 'any';
+      a.trigger = { event: 'player_lost', controller_scope: who === 'opp' ? 'opponent' : 'any', condition: null, who };
+      if (a.effects && a.effects.length === 1 && a.effects[0].op === 'branch' && /^whenever (?:a player|an opponent) loses the game$/i.test(String((a.effects[0].condition && a.effects[0].condition.text) || '').trim())) a.effects = a.effects[0].sub || [];
+    }
     // T29: "Whenever you activate an ability, if it isn't a mana ability, …" / "Whenever an ability of equipped creature is
     // activated, …" filed as a static (Rings of Brighthearth, Illusionist's Bracers, Battlemage's Bracers): an activates_ability
     // trigger (read/trigger_activates_ability.js), not a static (a static never does it; it only recorded a gap when tried)
@@ -1291,9 +1298,14 @@ function finishDef(def) {
       for (const e of a.effects || []) if (e && e.condition && /^when(?:ever)? you roll a natural \d+$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) e.condition = null; }   // (the head is the trigger's)
     // T326: "When this creature has flying, sacrifice it." filed as a static whose one effect is a branch on its head (Floodgate):
     // a state trigger (603.8; state-triggers.js reads the head), the branch's effects its own
-    if (a.kind === 'static' && !a.trigger && /^when (?!ever\b)[^,]+, /i.test(String(a.text || '').trim()) && (a.effects || []).length === 1 && a.effects[0].op === 'branch' && a.effects[0].condition
+    // (T326 Last Laugh: the same filed as a triggered ability with no trigger)
+    if ((a.kind === 'static' || a.kind === 'triggered') && !a.trigger && /^when (?!ever\b)[^,]+, /i.test(String(a.text || '').trim()) && (a.effects || []).length === 1 && a.effects[0].op === 'branch' && a.effects[0].condition
       && lc(String(a.text).trim()).startsWith(lc(String(a.effects[0].condition.text || '')).trim().replace(/[.,]$/, '') + ',') && require('./state-triggers').read({ a: { text: a.text } }, def)) {
       a.kind = 'triggered'; a.trigger = { event: 'state_trigger', subject: { or_self: true }, controller_scope: 'you', condition: null }; a.effects = a.effects[0].sub || []; }
+    // T326 (Monoxa, Midway Manager): "Whenever you roll a 3 or higher, …" filed as a static whose one effect is a branch on that head: a
+    // die_roll trigger (Game aliasOf reads its head, as for Vexing Puzzlebox), the branch kept (filter.js reads "whenever you roll a N or higher" against the roll, ctx.evt)
+    if (a.kind === 'static' && !a.trigger && /^whenever you roll an? \d+ or higher, /i.test(String(a.text || '').trim()) && (a.effects || []).length === 1 && a.effects[0].op === 'branch' && /^whenever you roll an? \d+ or higher$/i.test(String((a.effects[0].condition && a.effects[0].condition.text) || '').trim())) {
+      a.kind = 'triggered'; a.trigger = { event: 'state_trigger', subject: { or_self: true }, controller_scope: 'you', condition: null }; }   // (filed as the data files Vexing Puzzlebox's: aliasOf reads the head)
     if (a.kind === 'triggered' && a.trigger && /\b(return|put|exile) this card from your graveyard\b/i.test(a.text || '')) { rec.gy = true; def.hasGyTrigger = true; }   // T93: exile too (Council's Deliberation, Kozilek's Return, Ugin's Binding)
     // "Enchantment creatures" is both types at once, not either.
     // (a modal ability's modes too: "target artifact creature you control" in Mirage Mockery's first mode)
