@@ -215,6 +215,8 @@ function classify(e, rd, w0, at, a, def) {
   // Thicket): rd.find
   if ((m = /^reveal up to one ([a-z ]+?) card from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at)) {
     const d = RSL.descOf(m[1]); if (d && !d.any && !/ and |,/.test(m[1])) return set('pick_show', { find: { alts: d.alts } }); }
+  // e2 (Whiskervale Forerunner): "you may reveal a creature card with mana value 3 or less from among them" (the may is up to one)
+  if ((m = /^(?:you may )?reveal an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card with mana value (\d+) or less from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at)) return set('pick_show', { kind: m[1], mvMax: +m[2] });
   // T226: "Look at the top card of your library. You may reveal it if it's a land card. Create … if you revealed it this way."
   // (Fisher's Talent): the card looked at, shown only when it is of that type (read/branch.js 'revealed_you')
   if ((m = /^reveal it if it'?s an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card$/.exec(w)) && /\blook at the top card of your library\b/.test(at)) return set('shown', { plural: false, ifKind: m[1] });

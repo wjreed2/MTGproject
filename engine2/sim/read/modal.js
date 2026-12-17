@@ -229,6 +229,20 @@ function readAll(e, text, def) {
       for (const x of [[].concat(o[0])[0], [].concat(o[1])[0]]) if (!x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
       return { form: 'pay_or_top', modes: null, n: NUM[m[1]], life: +m[2] };
     } }
+  // e2 (Illuna, Apex of Wishes): "exile cards from the top of your library until you exile a nonland permanent card. Put that card onto
+  // the battlefield or into your hand." filed as two modes (play_from_zone, bounce): the card the exile stopped on (effects.js 'hit_bf_or_hand')
+  { const o = e.modes.options.map(x => [].concat(x));
+    if (/\bexile cards from the top of your library until you exile an? [a-z ]+? card\. put that card onto the battlefield or into your hand\.?$/.test(lc(et || text).trim()) && n === 2
+      && o.flat().length === 2 && o.flat().some(x => x && x.op === 'play_from_zone') && o.flat().some(x => x && x.op === 'bounce')) {
+      for (const x of o.flat()) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+      return { form: 'hit_bf_or_hand', modes: null }; } }
+  // e2 (Whiskervale Forerunner): "You may put it onto the battlefield if it's your turn. If you don't put it onto the battlefield, put
+  // it into your hand." after read/reveal.js 'pick_show': the card shown (ctx.revealPick), the same form from the library
+  { const o = e.modes.options.map(x => [].concat(x));
+    if (/^you may put it onto the battlefield if it'?s your turn\. if you don'?t put it onto the battlefield, put it into your hand\.?$/.test(lc(et).trim()) && n === 2 && o.flat().length === 2
+      && /\byou may reveal an? [a-z]+ card with mana value \d+ or less from among them\. you may put it onto the battlefield if it'?s your turn\./.test(lc(text))) {
+      for (const x of o.flat()) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+      return { form: 'hit_bf_or_hand', modes: null, from: 'pick', yourTurn: true }; } }
   // e2 (Sin Prodder): "reveal the top card of your library. Any opponent may have you put that card into your graveyard. If a player
   // does, this creature deals damage to that player equal to that card's mana value. Otherwise, put that card into your hand." filed
   // as two modes (mill + damage, hand): each opponent in turn order may; the first who does is dealt it (effects.js 'opp_gy_dmg')

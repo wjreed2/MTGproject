@@ -2218,6 +2218,33 @@ row('Market Gnome: exiled some other way (no craft): nothing', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Illuna, Apex of Wishes: whenever it mutates, exile from the top of your library until a nonland permanent card; put that card onto the battlefield or into your hand');
+row('Illuna mutates onto Hill Giant: lands exiled, Gray Ogre onto the battlefield', () => {
+  const H = mk({ me: ['Illuna, Apex of Wishes', 'Hill Giant', 'Gray Ogre', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), L = g.you.library;
+  H.put('me:Hill Giant'); H.settle();
+  const go = H.find('me:Gray Ogre', ['library']) || H.put('me:Gray Ogre', 'library'); L.splice(L.indexOf(go), 1);
+  const k = L.findIndex(o => o.def.isLand); const lands = L.filter(o => o.def.isLand).slice(0, 2);
+  for (const l of lands) { L.splice(L.indexOf(l), 1); } L.unshift(lands[0], lands[1], go);
+  H.cast('me:Illuna, Apex of Wishes', { mode: 'mutate', aim: 'me:Hill Giant', pool: ['R', 'U', 'U', 'C', 'C', 'C'] }); H.settle();
+  check('the two lands exiled, Gray Ogre onto the battlefield', lands.every(o => o.zone === 'exile') && go.zone === 'battlefield', [lands.map(o => o.zone), go.zone, H.log(/Illuna|exile|Gray Ogre/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Whiskervale Forerunner: valiant, look at the top five; you may reveal a creature card with mana value 3 or less; onto the battlefield if it's your turn, otherwise into your hand; the rest on the bottom");
+for (const mine of [true, false]) row(`Whiskervale Forerunner targeted by my Giant Growth on ${mine ? 'my' : "op's"} turn: Gray Ogre ${mine ? 'onto the battlefield' : 'into my hand'}`, () => {
+  const H = mk({ me: ['Whiskervale Forerunner', 'Giant Growth', 'Gray Ogre', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), L = g.you.library;
+  H.put('me:Whiskervale Forerunner'); H.settle();
+  const go = H.find('me:Gray Ogre', ['library']) || H.put('me:Gray Ogre', 'library'); L.splice(L.indexOf(go), 1); L.splice(2, 0, go);
+  const top5 = L.slice(0, 5);
+  if (!mine) H.t.active = H.G('op');
+  H.cast('me:Giant Growth', { aim: 'me:Whiskervale Forerunner', pool: ['G'], keepTurn: !mine }); H.settle();
+  check(mine ? 'Gray Ogre onto the battlefield' : 'Gray Ogre into my hand', go.zone === (mine ? 'battlefield' : 'hand'), [go.zone, H.log(/Whiskervale|reveal|Gray Ogre/i, 6)]);
+  check('the other four on the bottom', top5.filter(o => o !== go).every(o => o.zone === 'library' && L.indexOf(o) >= L.length - 4), top5.map(o => [o.def.name, o.zone, L.indexOf(o)]));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

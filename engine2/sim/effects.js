@@ -7950,6 +7950,14 @@ const OPS = {
       if (c.def.isCreature) { g.move(c, 'battlefield', { from: c.zone }); g.note(`    ${c.def.name} is put onto the battlefield`); }
       return true;
     }
+    if (rd.form === 'hit_bf_or_hand') {   // e2 (Illuna, read/modal.js): the card the exile-until stopped on, onto the battlefield or into your hand
+      if (ctx.announcing) return false;
+      const c = rd.from === 'pick' ? ctx.revealPick : ctx.untilHit;
+      if (!c || !(rd.from === 'pick' ? c.zone === 'library' && g.you.library.includes(c) : c.zone === 'exile' && g.you.exile.includes(c))) return false;
+      const bf = c.def.isPermanent && (!rd.yourTurn || (g.table ? g.table.active === g : true)) && (g.isHuman && g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, `put ${c.def.name} onto the battlefield (otherwise into your hand)`) !== false : true);
+      g.move(c, bf ? 'battlefield' : 'hand'); g.note(`    ${c.def.name} ${bf ? 'onto the battlefield' : 'into your hand'}`);
+      return true;
+    }
     if (rd.form === 'opp_gy_dmg') {   // e2 (Sin Prodder, read/modal.js): the revealed top card; any opponent may have it go to your graveyard and be dealt its mana value
       if (ctx.announcing) return false;
       const c = ((ctx.revealed || []).find(o => o && o.zone === 'library')) || g.you.library[0];
@@ -11519,7 +11527,7 @@ function peek(g, e, ctx) {
   const name = cs => cs.map(o => o.def.name).join(', ');
   switch (rd.form) {
     case 'pick_show': {   // T226 (read/reveal.js, Planar Atlas): up to one card of the kind among those looked at, shown
-      const looked = (ctx.revealed || []).filter(o => o.zone === 'library' && g.you.library.includes(o)), cands = looked.filter(o => (rd.find ? RRV.fits(rd.find, o.def) : o.def.types.has(rd.kind)));
+      const looked = (ctx.revealed || []).filter(o => o.zone === 'library' && g.you.library.includes(o)), cands = looked.filter(o => (rd.find ? RRV.fits(rd.find, o.def) : o.def.types.has(rd.kind)) && (rd.mvMax == null || (o.def.mv || 0) <= rd.mvMax));
       const pick = cands.length ? (g.pilot.chooseSearch(g, cands, 1, { to: 'reveal', must: 0, src: ctx.src, reveal: true, looked: true }) || []).filter(o => cands.includes(o))[0] : null;
       ctx.revealPick = pick || null;
       if (!pick) return false;
