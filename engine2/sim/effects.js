@@ -17,7 +17,7 @@ const { parseCost, tagUnit, isSnowObj } = require('./mana');
 /** T122: the record mana added by effect `e` keeps in the pool (mana.js tagUnit): its ability's "Spend this mana only …" (106.6;
  *  a restriction read/add_mana.js leaves unread records the gap and lets the mana pay for nothing) and a snow source (107.4h). */
 function poolRec(g, e, ctx) {
-  const src = ctx && ctx.src, a = (ctx && ctx.ability) || (ctx && ctx.rec && ctx.rec.a) || (src && src.def && (src.def.abilities || []).find(x => (x.effects || []).includes(e))) || null;
+  const src = ctx && ctx.src, a = (ctx && ctx.ability) || (ctx && ctx.rec && ctx.rec.a) || (src && src.def && ((src.def.abilities || []).find(x => (x.effects || []).includes(e)) || (src.def.loyaltyAbilities || []).map(r => r && r.a).find(x => x && (x.effects || []).includes(e)))) || null;   // (e2: a loyalty ability's mana, Domri, Chaos Bringer)
   let rm = null; try { rm = a ? RM.ability(a) : null; } catch (_) { rm = null; }
   let sp = rm && rm.only;
   if (!sp && e && RM.isSpendOnly(e.text) && RM.spendSentence(e.text)) sp = RM.spend(RM.spendSentence(e.text));
@@ -27,7 +27,8 @@ function poolRec(g, e, ctx) {
     else only = g.spendOnly(sp, src);
   }
   const snow = src && src.zone === 'battlefield' && isSnowObj(src);
-  return only || snow ? { only, snow, grant: (rm && rm.grant) || null, from: src || null } : null;
+  // (e2: a rider alone keeps the record too: "If that mana is spent on a creature spell, it gains riot", Domri, Chaos Bringer)
+  return only || snow || (rm && rm.grant) ? { only, snow, grant: (rm && rm.grant) || null, from: src || null } : null;
 }
 const { tokenDef, copyFace } = require('./cards');
 const R = require('./rules');

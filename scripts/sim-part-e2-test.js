@@ -413,5 +413,18 @@ for (const paid of [true, false]) row('Awesome Presence (' + (paid ? 'paid' : 'n
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Domri, Chaos Bringer +1: {R} or {G}; a creature spell paid with it gains riot');
+for (const what of ['Raging Goblin', 'Lightning Bolt']) row('Domri (' + what + ')', () => {
+  const H = mk({ me: ['Domri, Chaos Bringer', what], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Domri, Chaos Bringer'); H.t.active = g; g.phase = 'main1';
+  check('+1 adds one {R} or {G}', H.activate('me:Domri, Chaos Bringer', 0, { loyalty: true, keepPool: true }) === true && g.you.pool.length === 1 && String(g.you.pool[0]) === 'RG', g.you.pool.map(String));
+  const c = H.cast('me:' + what, { noMana: true, keepTurn: true });
+  check(what + ' cast with that mana', !!c && g.you.pool.length === 0, g.you.pool.map(String));
+  if (what === 'Raging Goblin') check('the creature gains riot: enters with a +1/+1 counter', (c.counters || {})['+1/+1'] === 1 && H.log(/riot/).length > 0, [c.counters, H.log(/riot/, 3)]);
+  else check('a noncreature spell gains nothing', !H.log(/the mana spent on it|riot: /).length, H.log(/riot/, 3));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
