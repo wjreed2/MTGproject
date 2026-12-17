@@ -212,6 +212,10 @@ function classify(e, rd, w0, at, def, a) {
   { const br = a && Array.isArray(a.effects) ? a.effects.find(x => x && x.op === 'branch' && (x.sub || []).includes(e) && x.condition && x.condition.text) : null;
     const ct = br ? lc(br.condition.text).replace(/\.$/, '') : null;
     if (ct && /^if /.test(ct) && w.endsWith(' ' + ct) && /^return target [a-z ]+ to its owner'?s hand\. then that player discards\b/.test(lc(at))) w = w.slice(0, -(ct.length + 1)).replace(/^(?:then )?that player (?=discards\b)/, 'its controller '); }
+  // T326: "When you do, choose a nonland card name, then target player reveals their hand and discards all cards with that name."
+  // (Cabal Therapist): the data kept the choice in the discard's words and its subject in the reveal before it
+  { const m = /^choose a (nonland )?card name, then discards all cards with that name$/.exec(w);
+    if (m && who0 === 'target_player' && /\bchoose a (?:nonland )?card name, then target player reveals their hand and discards all cards with that name\b/.test(lc(at))) return set('all_kind', { who: 'target_player', f: m[1] ? { chosenName: true, nonland: true } : { chosenName: true } }); }
   w = w.replace(/^(?:that|target) player reveals their hand,? (?:and )?(?=you (?:may )?choose\b)/, '').replace(/ also (?=discards?\b)/, ' ');
   w = w.replace(/^(?:you )?(?:mill \w+ cards?, )?(?:you )?draw (?:a|\w+) cards? and (?=each opponent|target opponent|target player)/, '');
   w = w.replace(/^(target opponent|target player|each opponent|each player|that player|they) (?:loses? \w+ life|sacrifices? [^,]+?)(?:,| and) (?=discards?\b)/, '$1 ');

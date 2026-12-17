@@ -524,11 +524,14 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   // effect plays the reader's shield (effects.js dealDamage -> prevent_damage).
 if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (a.kind === 'activated' || a.kind === 'triggered' || (def && def.isPermanent === false))) {
     const PD = require('./prevent_damage'), sh = PD.readLine(a.text || '', def);
-    if (sh && sh.redirect && (sh.once || sh.pool) && sh.dur === 'turn') {
+    // (T326: or all of one target source's damage this turn: "All combat damage that would be dealt to you this turn by target
+    // unblocked creature is dealt to its controller instead", Mirror Strike)
+    if (sh && sh.redirect && (sh.once || sh.pool || (sh.from && sh.from.target)) && sh.dur === 'turn') {
       const sib = [];
       (function walk(l) { for (const x of l || []) { if (!x) continue; if (x.op === 'prevent_damage') sib.push(x); walk(x.sub); walk(x.then); walk(x.else); } })(a.effects);
       const pv = sib.map(x => PD.read(x, a, def)).find(r => r && r.form === 'shield' && r.redirect === sh.redirect);
       if (pv) { rd.form = 'shield_of'; return rd; }
+      if (!sib.length && sh.from && sh.from.target) rd.ownQual = true;   // (the target's qualifier is the shield's: from.adj)
       if (!sib.length) { rd.form = 'shield'; Object.defineProperty(rd, 'pv', { value: Object.assign(sh, { form: 'shield' }), enumerable: false, configurable: true, writable: true }); return rd; }
     }
   }

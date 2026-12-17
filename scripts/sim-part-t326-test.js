@@ -16137,5 +16137,33 @@ for (const ai of [true, false]) row(`top four Hill Giant, Forest, Gray Ogre, Lig
   check('Lightning Bolt and the other creature in the graveyard', gy.includes('Lightning Bolt') && gy.filter(n => n !== 'Relentless Pursuit').length === 2, gy);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Mirror Strike: all combat damage that would be dealt to you this turn by target unblocked creature is dealt to its controller instead");
+for (const ai of [true, false]) row(`op's unblocked Hill Giant: its 3 goes to op, not me; op's other attacker Gray Ogre still hits me, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Mirror Strike'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai, cards });
+  const hg = H.put('op:Hill Giant'); H.put('op:Gray Ogre');
+  const ms = H.find('me:Mirror Strike'); H.G('me').move(ms, 'hand');
+  let used = false;
+  H.resp.me = (g, v) => { if (used || v.step !== 'blockers' || v.top) return null; used = true; H.aim(g, hg); if (!ai) H.ans.targets = ['Hill Giant']; for (const m of ['W', 'C', 'C', 'C']) g.you.pool.push(m); const info = g.castable(ms, 'hand'); return info ? { obj: ms, info } : null; };
+  const g = H.G('me'), o = H.G('op'), l0 = g.you.life, o0 = o.you.life, p = o.chars(hg).power, q = o.chars(H.find('op:Gray Ogre', ['battlefield'])).power;
+  H.turn('op', { attack: [['op:Hill Giant', 'me'], ['op:Gray Ogre', 'me']] });
+  check('Mirror Strike was cast', used && ms.zone === 'graveyard', [used, ms.zone, H.asked]);
+  check(`I take only Gray Ogre's ${q}`, l0 - g.you.life === q, [l0 - g.you.life, H.log(/Mirror|damage/i, 6)]);
+  check(`op takes Hill Giant's ${p}`, o0 - o.you.life === p, o0 - o.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Cabal Therapist: at the beginning of your first main phase, you may sacrifice a creature; when you do, choose a nonland card name, then target player reveals their hand and discards all cards with that name");
+for (const ai of [true, false]) row(`sacrifice Gray Ogre, name a card in op's hand: op discards it, keeps the other; op2 untouched, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Cabal Therapist', 'Gray Ogre'], op: ['Lightning Bolt', 'Hill Giant'], op2: ['Mind Stone'] }, { ai, cards });
+  H.put('me:Cabal Therapist'); const go = H.put('me:Gray Ogre'); H.put('op:Lightning Bolt', 'hand'); H.put('op:Hill Giant', 'hand'); H.put('op2:Mind Stone', 'hand');
+  const g = H.G('me');
+  if (ai) { g.pilot.chooseMay = () => true; g.pilot.chooseSacrifice = (gg, c) => [go]; g.pilot.chooseCardName = () => 'Lightning Bolt'; H.aim(g, 'player:op'); }   // (the name is a guess at a hidden hand: fixed here)
+  else { H.ans.may = true; H.ans.sacrifice = 'Gray Ogre'; H.ans.card_name = 'Lightning Bolt'; }
+  H.turn('me', {});
+  check('Gray Ogre sacrificed', go.zone === 'graveyard', go.zone);
+  const hand = H.z('op', 'hand');
+  check('op discarded one named card, kept the other', hand.length === 1 && (ai || hand[0] === 'Hill Giant'), [hand, H.log(/Therapist|discard|name/i, 6), H.asked]);
+  check("op2 keeps Mind Stone", H.z('op2', 'hand').includes('Mind Stone'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
