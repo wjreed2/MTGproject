@@ -3259,6 +3259,22 @@ row('Queen Kayla bin-Kroog', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Vault 112: Sadistic Simulation: I, II tap up to one creature, stun it, {E}{E}; III pay any amount of {E}, shuffle, exile that many from the top, may play one free');
+row('Vault 112: Sadistic Simulation', () => {
+  const H = mk({ me: ['Vault 112: Sadistic Simulation'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cw = H.put('op:Craw Wurm'); H.aim(g, cw);
+  const v = H.put('me:Vault 112: Sadistic Simulation'); H.settle();
+  const pc = () => (g.you.pcounters && g.you.pcounters.energy) || 0;
+  check('I: Craw Wurm tapped with a stun counter; two energy', cw.tapped && (cw.counters && cw.counters.stun) === 1 && pc() === 2, [cw.tapped, cw.counters, pc(), H.log(/Vault|stun|energy/, 6)]);
+  H.aim(g, null); g.addCounter(v, 'lore', 1); H.settle();
+  check('II: four energy', pc() === 4, pc());
+  const ex0 = g.you.exile.length, lib0 = g.you.library.length;
+  g.addCounter(v, 'lore', 1); H.settle();
+  const paid = 4 - pc();
+  check('III: energy paid (the AI pays it all), that many cards left the library (exiled, one maybe played)', paid === 4 && lib0 - g.you.library.length === paid, [paid, lib0 - g.you.library.length, g.you.exile.length - ex0, H.log(/Vault|energy|exile|play/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

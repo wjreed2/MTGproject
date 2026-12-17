@@ -450,6 +450,8 @@ function classify(e, rd, w, at, def, a) {
       const nb = pl && a && Array.isArray(a.effects) ? a.effects[a.effects.indexOf(e) + 1] : null;
       const cm = nb && nb.condition && /^if the total mana value of the cards exiled this way is (\d+) or less$/i.exec(String(nb.condition.text || '').trim());
       if (pl) return set('library', { all: undefined, bottom: undefined, whose, untilNonland: false, look: null, pick: null, pushLuck: { cap: cm ? +cm[1] : null } }); }
+    // e2 (Vault 112): "shuffle your library, then exile that many cards from the top": the shuffle first (effects.js rd.shuffleFirst)
+    if (/^shuffle your library, then exile\b/.test(w) && whose === 'you') rd.shuffleFirst = true;
     const out = set('library', Object.assign({ all, bottom, whose, untilNonland: /\buntil (?:you|they) exile a nonland card\b/.test(w) || /until they exile a nonland card/i.test(String((e.n && e.n.formula) || '')), look, pick: look ? 1 : null }, um ? { untilMv: +um[1] } : {}));
     // T56 (silent-fault detector): words that exile or reveal "until <something>" with no until reading, or "the top X cards" with
     // no amount, would exile ONE card whatever it is and say nothing: a gap instead (the lock counts the card words:exile)

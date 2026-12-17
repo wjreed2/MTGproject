@@ -5770,6 +5770,15 @@ const OPS = {
     if (rd.form === 'by') return false;
     if (rd.form === 'move') return moveFrom(g, e, ctx);         // the first half of a move (read/put_counter.js marks it): put_counter's
     const kind = rd.kind || e.counter_kind || '+1/+1';
+    if (rd.form === 'energy_any') {                                   // e2 (Vault 112, read/remove_counter.js)
+      if (ctx.announcing) return false;
+      const pc = g.you.pcounters = g.you.pcounters || {}, have = pc.energy || 0;
+      let k = have > 0 && g.pilot.chooseEnergyPay ? g.pilot.chooseEnergyPay(g, have, ctx, { src: ctx.src }) : have;
+      k = Math.max(0, Math.min(have, Math.floor(+k || 0)));
+      if (k) { pc.energy = have - k; g.note(`    pays ${k} energy`); g.dirty(); }
+      ctx.energyPaid = k; ctx.amount = k;
+      return k > 0;
+    }
     if (rd.form === 'energy') {
       if (ctx.announcing) return false;
       const pc = g.you.pcounters = g.you.pcounters || {}, have = pc.energy || 0, n = rd.n;
@@ -11013,6 +11022,7 @@ function exileBy(g, e, ctx, rd) {
     }
     case 'library': {
       if (ctx.announcing) return false;
+      if (rd.shuffleFirst) g.shuffle(g.you.library);   // e2 (Vault 112: "shuffle your library, then exile …")
       // T326 (Dance with Calamity; read/exile.js pushLuck): shuffle, then one at a time while the player chooses (the AI stops while
       // the cap is still four away, the person is asked before each)
       if (rd.pushLuck) {

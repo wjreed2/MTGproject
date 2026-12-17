@@ -69,6 +69,9 @@ function readWords(s, e) {
   if ((m = new RegExp('^remove ' + NW + ' time counters? from each permanent and each suspended card$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'time_each', kind: 'time', n: num(m[1]) };
   // T326: "Remove two time counters from target permanent or suspended card" (Shivan Sand-Mage, Fury Charm): effects.js timeTarget
   if ((m = new RegExp('^remove ' + NW + ' time counters? from target permanent or suspended card$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'time_target', kind: 'time', n: num(m[1]), ownQual: true };
+  // e2 (Vault 112: Sadistic Simulation): "Pay any amount of {E}.": as many of their energy counters as the player chooses (107.14;
+  // effects.js 'energy_any': ctx.energyPaid / ctx.amount, "if you paid one or more {E} this way", "that many")
+  if (/^pay any amount of \{e\}$/.test(s) && e && lc(e.counter_kind) === 'energy') return { form: 'energy_any', anyNumber: true };   // (anyNumber: the amount is the payer's choice, never filter.quantity)
   const n0 = energyN(s);
   if (n0) return { form: 'energy', n: n0 };
   // T97: "remove a hit counter from a card that player owns in exile" (Mari, the Killing Quill's granted trigger): one card of that
