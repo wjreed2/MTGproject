@@ -15385,5 +15385,18 @@ row('me: two nonland permanents (Gray Ogre, Memnite): Hill Giant and Shock revea
   check('op2 revealed as many as its nonland permanents', l2 - o2.you.library.length === Math.min(n2, l2), [n2, l2, o2.you.library.length]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Karona, False God: "Whenever Karona attacks, creatures of the creature type of your choice get +3/+3 until end of turn." (cards.js
+// typeChoice: chosen as it resolves; every creature of that type, anyone's))
+console.log('Karona, False God: attacks, creatures of the creature type of your choice get +3/+3 until end of turn');
+row("Karona attacks: Ogre chosen, both Gray Ogres (mine and op's) 5/5, Hill Giant 3/3", () => {
+  const H = mk({ me: ['Karona, False God', 'Gray Ogre', 'Gray Ogre', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const k = H.put('me:Karona, False God'); const mo = H.put('me:Gray Ogre'), hg = H.put('me:Hill Giant'), oo = H.put('op:Gray Ogre'); H.settle();
+  k.sick = false; g.pilot.chooseCreatureType = () => 'ogre';
+  let mid = null;
+  H.turn('me', { attack: [['me:Karona, False God', 'op']], main2: () => { mid = [g.chars(mo).power, o.chars(oo).power, g.chars(hg).power]; } });
+  check("Gray Ogres 5 power (mine and op's), Hill Giant 3", mid && mid[0] === 5 && mid[1] === 5 && mid[2] === 3, [mid, H.log(/Karona|chooses|\+3/i, 6)]);
+  check('chose logged', H.log(/Karona.*chooses ogre/i, 6).length === 1, H.log(/chooses/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1724,6 +1724,14 @@ function keywordTriggers(def) {
     // T326 (Contagion): "Distribute two -2/-1 counters among one or two target creatures." with "distributed among one or two target
     // creatures" filed as the target's filter words: the distribution (read/put_counter.js distribute, from the ability's words), not a filter
     if (e && e.op === 'put_counter' && e.target && e.target.object && /^distributed among (?:one|two|three)(?:,? (?:or )?(?:one|two|three))* target creatures$/i.test(String(e.target.object.text || '').trim())) { e.target = Object.assign({}, e.target, { object: Object.assign({}, e.target.object) }); delete e.target.object.text; }
+    // T326 batch E (Karona, False God): "creatures of the creature type of your choice get +3/+3 until end of turn" filed with the
+    // choice as the filter words (and as the amount): every creature of a type its controller chooses as it resolves (effects.js
+    // runList typeChoice; filter.js "of the chosen type")
+    if (e && e.op === 'pump' && e.target && e.target.object && /^creatures of the creature type of your choice$/i.test(String(e.target.object.text || '').trim()) && /\bcreatures of the creature type of your choice get [+-]\d+\/[+-]\d+ until end of turn\b/i.test(String(r.a.text || ''))) {
+      e.target = Object.assign({}, e.target, { object: { types: ['creature'], text: 'of the chosen type', all: true } });
+      if (e.n && /^creature type of your choice$/i.test(String(e.n.formula || '').trim())) delete e.n;
+      Object.defineProperty(e, 'typeChoice', { value: true, enumerable: false, configurable: true, writable: true });
+    }
     // T326 (Okiba Reckoner Raid): "Exile this Saga" filed with no target: this permanent, as the data files Fable of the Mirror-Breaker's
     if (e && e.op === 'exile' && !e.target && /^exile this (?:saga|creature|permanent|enchantment|artifact|land)\.?$/i.test(String(e.text || '').trim())) e.target = { who: 'you', object: { or_self: true } };
     // T326: "Turn target creature face down. It's a 2/2 Cyberman artifact creature." filed as set_pt (Cyber Conversion): a face-down

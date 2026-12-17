@@ -16805,6 +16805,11 @@ function runList0(g, list, ctx) {
         ctx.src.chosenType = g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, ctx.src, ctx.src.def.rdSpellChoose) : g.chosenType;
         if (ctx.src.chosenType) g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenType}`);
       }
+      // T326 batch E (Karona, False God; cards.js typeChoice): "creatures of the creature type of your choice": chosen as it resolves
+      if (!ctx.announcing && ctx.src && e.typeChoice && !ctx.typeChosen) {
+        ctx.typeChosen = true; ctx.src.chosenType = g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, ctx.src, {}) : g.chosenType;
+        if (ctx.src.chosenType) g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenType}`);
+      }
       const t0 = ctx.effText; ctx.effText = e.text || ctx.parentText || t0;
       // What one effect deals is dealt at the same time: one damage event (Game#dmgBatch, damage-events.js).
       try { did = ctx.announcing || e.op === 'branch' || e.op === 'modal' ? !!fn(g, e, ctx) : !!g.dmgBatch(() => fn(g, e, ctx)); } finally { ctx.effText = t0; }
