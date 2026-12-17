@@ -1118,7 +1118,7 @@ function makePilot(options) {
     // when it is cheaper than the way already found (as prowl). Impending: the full card when it can be paid; for the
     // impending cost only when it can't (its enters / attacks value now, the creature later).
     if (g.freerunOk()) for (const o of g.you.hand.concat(g.commander && g.commander.zone === 'command' ? [g.commander] : [])) {
-      if (!o.def.freerunning) continue;
+      if (!(o.def.freerunning || (g.freerunCost && g.freerunCost(o)))) continue;   // (T326 day A: a granted one, Ezio)
       const pr = priority(g, o), info = pr > 0 && g.castable(o, 'freerunning');
       if (!info || (reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) continue;
       const i = out.findIndex(x => x.obj === o), was = i >= 0 ? out[i].info : null;

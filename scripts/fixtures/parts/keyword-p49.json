@@ -28,6 +28,6 @@
   { "card": "Chrome Host Seedshark", "kw": "incubate", "want": { "forms": ["make"], "incubate": ["x"] } },
   { "card": "Sunfall", "kw": "incubate", "want": { "forms": ["make"], "incubate": ["x"] } },
   { "card": "Excise the Imperfect", "kw": "incubate", "want": { "forms": ["make"] } },
-  { "card": "Progenitor Exarch", "kw": "incubate", "unread": true }
+  { "card": "Progenitor Exarch", "kw": "incubate", "want": { "forms": ["make", "transform"], "incubate": [3] } }
  ]
 }

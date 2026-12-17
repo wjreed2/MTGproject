@@ -1527,7 +1527,7 @@ class Game {
     if (obj.manaKw && obj.manaKw.length) { for (const kw of obj.manaKw) this.addMod(obj, { kw }); this.note(`    ${obj.def.name} gains ${obj.manaKw.join(', ')} (the mana spent on it)`); obj.manaKw = null; }
     // P48: "As this enters, choose a color / a creature type / a card name / a number / a card type" (614.12; read/choose.js
     // def.rdChoose): made as it enters, kept on this object while it stays (a new object chooses again, 400.7).
-    obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenParity = obj.chosenKws = null;
+    obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenParity = obj.chosenKws = obj.chosenColors = null;
     obj.secret = null;   // T344: which of its choices are still secret (choose.js secret; read/activated.js reveal_choice shows one)
     for (const c of RCH.enterChoices(obj.def)) {
       if (c.unread) { this.skip(obj.def.name, 'choice as it enters not read: ' + String(c.unread).slice(0, 80)); continue; }
@@ -1539,6 +1539,11 @@ class Game {
       }
       if (c.kind === 'card_type') { obj.chosenCardType = this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, c.opts || CARD_TYPES, null, { own: !!c.own }) : 'creature'; this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); }
       else if (c.kind === 'creature_type') { obj.chosenType = this.pilot.chooseCreatureType ? this.pilot.chooseCreatureType(this, obj, c) : null; if (obj.chosenType) this.note(`    ${obj.def.name}: chooses ${obj.chosenType}`); }
+      else if (c.kind === 'color' && c.n === 2) {   // T326 day B (Tablet of the Guilds): two different colors, kept as obj.chosenColors
+        const ks = [];
+        for (let i = 0; i < 2; i++) { const k = this.pilot.chooseColor ? this.pilot.chooseColor(this, obj, { choice: Object.assign({}, c, { not: ks[0] || c.not }) }) : null; ks.push(/^[WUBRG]$/.test(k || '') && !ks.includes(k) ? k : 'WUBRG'.split('').find(x => !ks.includes(x))); }
+        obj.chosenColors = ks; this.note(`    ${obj.def.name}: chooses ${ks.map(k => ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[k]).join(' and ')}`);
+      }
       else if (c.kind === 'color') { const k = this.pilot.chooseColor ? this.pilot.chooseColor(this, obj, { choice: c }) : null; obj.chosenColor = /^[WUBRG]$/.test(k || '') && k !== c.not ? k : 'WUBRG'.split('').find(x => x !== c.not); this.note(`    ${obj.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[obj.chosenColor]}`); }
       else if (c.kind === 'card_name') { obj.chosenName = this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c) : null; if (obj.chosenName) this.note(`    ${obj.def.name}: chooses the name ${obj.chosenName}`); }
       else if (c.kind === 'basic_land_type') { const t = this.pilot.chooseBasicLandType ? this.pilot.chooseBasicLandType(this, c.whose === 'enchanted' ? obj.attachedTo || null : obj, { src: obj, own: c.whose !== 'enchanted' }) : null; obj.chosenLandType = t ? String(t).toLowerCase() : null; if (obj.chosenLandType) this.note(`    ${obj.def.name}: chooses ${obj.chosenLandType}`); else this.skip(obj.def.name, 'basic land type as it enters: none chosen'); }   // read by change_type (sp.chosenL 'src')
@@ -6215,7 +6220,7 @@ class Game {
     if (RETURN_ALT.has(mode)) { const rr = RKW.kw(d, mode); base = parseCost(rr && !rr.unread && rr.cost); }   // POOLA   // K6b: the cost read/keyword.js reads
     if (mode === 'gyextra' && d.castSelfMana) base = parseCost(d.castSelfMana);   // T326: paid rather than its mana cost (Scourge of Nel Toth)
     if (mode === 'free') base = obj.paidAs || parseCost('');                    // a cost the game names (a prepared spell, sneak): taxes and reductions below still apply
-    if (mode === 'harmonize' || mode === 'freerunning') base = mode === 'harmonize' && !d.harmonize && this.hasHarmonize(obj) ? JSON.parse(JSON.stringify(d.cost)) : parseCost(d[mode] || '');      // K7b: paid rather than its mana cost (T326 batch 12: a granted one, its mana cost)
+    if (mode === 'harmonize' || mode === 'freerunning') base = mode === 'harmonize' && !d.harmonize && this.hasHarmonize(obj) ? JSON.parse(JSON.stringify(d.cost)) : parseCost((mode === 'freerunning' ? this.freerunCost(obj) : d[mode]) || '');      // K7b: paid rather than its mana cost (T326 batch 12: a granted one, its mana cost)
     if (mode === 'impending') base = parseCost((d.impending && d.impending.cost) || '');
     // T326 batch 12 (Risen Executioner): cast from the graveyard by its own line, {1} more for each other creature card there
     if ((mode === 'hand' || mode == null) && obj.zone === 'graveyard' && d.castSelfMore === 'creature' && this.castSelfOk(obj)) { base = cloneCost(base); base.generic += this.you.graveyard.filter(o => o !== obj && o.def.isCreature).length; }
@@ -6343,6 +6348,7 @@ class Game {
       if (n) cut += n * (this.table ? this.livingOpps().length : 1); }
     // Affinity for <something>: one less for each you control.
     // P51b: the words are read/keyword.js's (rd.of); generic mana only (702.41a), once per instance; unread: a gap, no cut
+    if (obj.playAffinity && obj.zone === 'exile' && this.exilePlayable && this.exilePlayable(obj)) cut += this.bf.filter(o => RKW.affinityCounts(this, F, o, { of: { types: [obj.playAffinity], controller: 'you' } })).length;   // T326 day A (Chiss-Goria: affinity for artifacts on the spell cast this way, 702.41a)
     if (d.keywords.has('affinity')) {
       const ra = RKW.kw(d, 'affinity');
       if (ra) cut += (ra.n || 1) * this.bf.filter(o => RKW.affinityCounts(this, F, o, ra)).length;
@@ -6563,7 +6569,7 @@ class Game {
     // Harmonize (702.180a): from its owner's graveyard. Freerunning (702.173a): once a player was dealt combat damage this
     // turn by an Assassin or a commander of ours. Impending (702.176a): any time it could be cast. (K7b)
     if (mode === 'harmonize' && !(this.hasHarmonize(obj) && obj.zone === 'graveyard' && this.you.graveyard.includes(obj))) return null;
-    if (mode === 'freerunning' && !(d.freerunning && this.freerunOk() && (obj.zone === 'hand' || obj.zone === 'command'))) return null;
+    if (mode === 'freerunning' && !(this.freerunCost(obj) && this.freerunOk() && (obj.zone === 'hand' || obj.zone === 'command'))) return null;
     if (mode === 'impending' && !(d.impending && (obj.zone === 'hand' || obj.zone === 'command'))) return null;
     if (mode === 'spectacle' && !(this.table ? this.livingOpps().some(p => p.game && p.game.lostThisTurn() > 0) : this.oppLossTurn > 0)) return null;   // (K8b, 702.137a: an opponent lost life this turn, whatever made them)
     if (mode === 'surge' && !((this.you.spellsThisTurn || 0) > 0)) return null;   // (POOLA, 702.117a: you cast another spell this turn; no teammates in this format)
@@ -6950,6 +6956,19 @@ class Game {
   static pipFor(pips, c) { let i = pips.indexOf(c); if (i < 0) i = pips.findIndex(x => String(x).length > 1 && String(x).includes(c)); return i; }
   /** Freerunning (702.173a): was a player dealt combat damage this turn by an Assassin creature or a commander under our control? */
   freerunOk() { return this.freerunKey === this.turnKey; }
+  /** The freerunning cost of a spell: its own, else one a permanent of this player's grants ("Assassin spells you cast have
+   *  freerunning {B}{B}": Ezio Auditore da Firenze, read/grant_keyword.js 'freerun_grant'); null when none. */
+  freerunCost(obj) {
+    const d = obj && obj.def; if (!d) return null;
+    if (d.freerunning) return d.freerunning;
+    for (const o of this.bf) { if (o.faceDown || o.phasedOut || (o.home && o.home !== this)) continue;
+      for (const r of o.def.statics || []) for (const e of (r.a && r.a.effects) || []) {
+        if (!e || e.op !== 'grant_keyword' || !/^freerunning$/i.test(e.keyword || '')) continue;
+        const m = /^([a-z]+) spells you cast have freerunning/i.exec(String(r.a.text || '').trim()); if (!m) continue;
+        const sub = m[1].toLowerCase(); if ((d.subLc || []).includes(sub) || d.types.has(sub)) return String(e.keyword_param || '').toUpperCase() || null;
+      } }
+    return null;
+  }
   /** Harmonize (702.180a): the untapped creatures we control that could be tapped for it (summoning sickness does not matter). */
   /** Harmonize: printed (def.harmonize), or granted this turn for its mana cost (T326 batch 12, Songcrafter Mage: obj.harmG). */
   hasHarmonize(obj) { return !!obj.def.harmonize || (!!obj.harmG && obj.harmG === (this.table ? this.table.turnId() : this.turnKey) && obj.zone === 'graveyard' && !obj.def.noCost && !!obj.def.cost); }
@@ -7082,6 +7101,12 @@ class Game {
       if (e.op !== 'branch' && (e.rdReflex || (e.condition && (RB.isReflexive(e.condition) || RB.reflexPay(e.condition))))) break;
       if (e.op === 'branch' && (RB.reflexPayEff(e) || RB.reflexAct(e))) continue;
       if (e.op === 'branch' && e.sub && !e.condition && !this.targetsAvailable(e.sub, obj, o2)) return false;
+      // T326 day A (Gryff's Boon): "Return this card from your graveyard to the battlefield attached to target creature" (read/
+      // reanimate.js rd.attachedTo): its target is a creature on the battlefield, not a card in a graveyard
+      if (e.op === 'return_from_gy' && e.rd && e.rd.form === 'self' && e.rd.attachedTo === 'target creature') {
+        if (!(this.table ? this.table.games.filter(h => !h.eliminated) : [this]).some(h => h.bf.some(x => x !== obj && x.zone === 'battlefield' && h.isCreature(x) && effects.legalTarget(this, x, { src: obj })))) return false;
+        continue;
+      }
       // "Counter target noncreature spell" / "… activated or triggered ability" (read/counter_spell.js e.rd): a spell or
       // ability on the stack its reading allows, other than this one (601.2c); "up to one" needs none.
       if (e.op === 'counter_spell' && e.rd && e.rd.form === 'target') {
@@ -7126,7 +7151,8 @@ class Game {
       const own = f.controller === 'you', theirs = f.controller === 'opp';
       if (f.zone === 'graveyard' || e.zone_from === 'graveyard') {
         const gys = own ? [this.you.graveyard] : [this.you.graveyard].concat(this.table ? this.livingOpps().map(p => p.game.you.graveyard) : []);
-        if (!gys.flat().some(o => o !== obj && (() => { try { return F.matches(this, Object.assign({}, any, { zone: null }), o, obj); } catch (_) { return false; } })())) return false;
+        const mvX = e.op === 'play_from_zone' && this._runX != null && /\bcard with mana value x from a graveyard\b/i.test(String(e.text || '')) ? this._runX : null;   // (T326 day A: Halo Forager, read/play_from_zone.js mvX)
+        if (!gys.flat().some(o => o !== obj && (mvX == null || (o.def.mv || 0) === mvX) && (() => { try { return F.matches(this, Object.assign({}, any, { zone: null }), o, obj); } catch (_) { return false; } })())) return false;
         continue;
       }
       // "target spell" (Hullbreaker Horror's "return target spell you don't control"): a spell on the stack other than this
@@ -7242,6 +7268,7 @@ class Game {
     if (ac.kind === 'discard') return this.you.hand.filter(o => o !== obj).length >= n;
     if (ac.kind === 'pay_life') return this.you.life > n && !this.lifeFrozen() && !(this.table && this.table.costBanWhy(this, 'life'));
     if (ac.kind === 'tap_untapped') return this.tapCostPicks(ac, obj).length >= n;
+    if (ac.kind === 'forage') return require('./kwaction').can(this, { act: 'forage' }, obj);   // T326 day A (Feed the Cycle)
     if (ac.kind === 'pay_mana') return true;          // planned with the spell's own mana (castable: lifeOr)
     return false;
   }
@@ -7541,6 +7568,7 @@ class Game {
         else this.payBlight(obj, { n: ard.n, cands: this.bf.filter(o => o.zone === 'battlefield' && this.isCreature(o)) });
         continue;
       }
+      if (ard.pay === 'forage') { require('./kwaction').perform(this, { act: 'forage' }, obj); continue; }   // T326 day A (Feed the Cycle: "forage or pay {B}")
       if (ard.pay === 'none') continue;
       const n = ard.half ? addlHalf(this, ard, obj) : ard.n || ac.n || 1;
       if (ard.pay === 'exile_gy') { const cands = this.gyCostCands(ard, obj), picks = (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n); for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); } this.note(`    ${d.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard as its additional cost`); for (const o of picks) this.move(o, 'exile'); obj.exiledFor = picks; continue; }
@@ -10291,6 +10319,9 @@ class Game {
     if (!obj.faceDown || obj.zone !== 'battlefield') return false;
     if (this.faceUpBanned(obj)) { this.note(`    it can't be turned face up`); return false; }
     const real = obj.faceDown.def;
+    // 701.40g / 701.58d: a face-down permanent that is an instant or sorcery card can't be turned face up: it stays face down (T326
+    // day B, Etrata, Deadly Fugitive's "Turn this creature face up. If you can't, exile it …")
+    if (real && real.types && (real.types.has('instant') || real.types.has('sorcery'))) { this.note(`    it can't be turned face up (an instant or sorcery card)`); return false; }
     obj.faceDown = null; obj.def = real; obj.turnedUpKey = this.turnKey; this.turnedUpKey = this.turnKey;   // (T326: "you turned a permanent face up this turn")
     this.dirty();
     if (this.table && crossDef(real)) this.table.crossDirty = true;
@@ -10791,6 +10822,9 @@ class Game {
         if (walker && walker.zone === 'battlefield' && walker.home && walker.counters && walker.counters[ck] > 0) {
           for (const [n0, step] of parts) {
             if (!(walker.zone === 'battlefield' && walker.counters[ck] > 0) || !(n0 > 0)) continue;
+            // 702.16e: protection prevents damage to any permanent, a planeswalker or battle in combat too (T326 day B, Geyadrone Dihada;
+            // before, only Game#damagePermanent's noncombat damage checked it)
+            if (!(this.table && this.table.unpreventable(this, true, o)) && require('./table').protectedFrom(walker.home || this, walker, o)) { this.note(`    damage from ${o.def.name} to ${walker.def.name} is prevented (protection)`); continue; }
             const n = this.modDamage(PV.apply(this, n0, o, { obj: walker }, { combat: true }), o, { combat: true, perm: true, obj: walker });
             if (!(n > 0)) continue;
             if ((walker.home || this).shieldCounter(walker, 'damage')) continue;       // a shield counter (122.1c)
@@ -11330,7 +11364,7 @@ function attachedAway(g, src, filter) { return !!(src.attachedTo && src.attached
 /** "…, you may have ~ deal that much damage to any target. Do this only once each turn." (She-Hulk): the limit is on doing it. */
 function doOnceEachTurn(rec) { return !!(rec.a && /\bdo this only once each turn\b/i.test(rec.a.text || '')); }
 /** EV2 step 3: cards whose explore, exploit or "searches their library" parts a kernel scenario has played (scripts/sim-playtest-ev2-test.js). */
-const ACTION_VERIFIED = new Set(['Amalia Benavides Aguirre', "Prishe's Wanderings" /* T326: scripts/sim-part-t326-test.js */, 'Over the Edge' /* T222: scripts/sim-part-t222-test.js */, 'Hakbal of the Surging Soul' /* T96: scripts/sim-playtest-ev2-actions-test.js */, 'Overcharged Amalgam' /* T104: scripts/sim-playtest-ev2-actions-test.js */, 'Merfolk Branchwalker', 'Jadelight Ranger', 'Jadelight Spelunker', 'Wildgrowth Walker', 'Merfolk Cave-Diver',
+const ACTION_VERIFIED = new Set(['Amalia Benavides Aguirre', "Prishe's Wanderings" /* T326: scripts/sim-part-t326-test.js */, 'Subterranean Schooner' /* T326 day B: scripts/sim-part-t326-test.js */, 'Over the Edge' /* T222: scripts/sim-part-t222-test.js */, 'Hakbal of the Surging Soul' /* T96: scripts/sim-playtest-ev2-actions-test.js */, 'Overcharged Amalgam' /* T104: scripts/sim-playtest-ev2-actions-test.js */, 'Merfolk Branchwalker', 'Jadelight Ranger', 'Jadelight Spelunker', 'Wildgrowth Walker', 'Merfolk Cave-Diver',
   'Astrid Peth' /* T213: scripts/sim-part-t213-test.js */, 'Lurking Chupacabra', 'Nicanzil, Current Conductor', 'Path of Discovery', 'Captain Kathryn Janeway', 'Enter the Unknown', "Miner's Guidewing",
   'Seeker of Sunlight', 'River Herald Scout', 'Pathfinding Axejaw', "Ixalli's Diviner", "Queen's Agent", "Tishana's Wayfinder", 'Siren Lookout',
   "Seekers' Squire", "Kinjalli's Dawnrunner", 'River Herald Guide', 'Brazen Buccaneers', 'Sunrise Seeker', 'Emissary of Sunrise', 'Cenote Scout',

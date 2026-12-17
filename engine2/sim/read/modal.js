@@ -82,7 +82,9 @@ function count(w, n) {
   if (/^one at random$/.test(w)) return { min: 1, max: 1, chooser: 'random' };
   if (/^one that hasn'?t been chosen this turn$/.test(w)) return { min: 1, max: 1, unchosen: 'turn' };
   if (/^one that hasn'?t been chosen$/.test(w)) return { min: 1, max: 1, unchosen: 'ever' };
-  if (/^up to (?:x|that many)\b/.test(w) || /^x$/.test(w)) return { min: 0, max: n, maxX: true };
+  // T326 day B (Doomsday Confluence): "Choose X." exactly X modes, X as the spell was cast (107.3m; effects.js modeCount)
+  if (/^x$/.test(w)) return { min: 0, max: n, xExact: true };
+  if (/^up to (?:x|that many)\b/.test(w)) return { min: 0, max: n, maxX: true };
   return null;
 }
 const MORE = /^if (.+?), (you may )?choose (two|both|any number|one or more) instead$/;
@@ -112,6 +114,9 @@ function readHead(head, n) {
   for (const s of ss.slice(1)) {
     if (/^you may choose the same mode more than once$/.test(s)) { out.repeat = true; continue; }
     if (/^activate only\b/.test(s)) continue;
+    // T326 day A (Outlaws' Merriment): "Create a red and white creature token with those characteristics." the modes are the
+    // tokens' characteristics; the data's modes are those create_token effects, each whole (colours included)
+    if (/^create an? [a-z ]+ creature token with those characteristics$/.test(s)) continue;
     // "Each mode must target a different player." (Balor, Shadrix Silverquill): announce keeps each mode's player apart
     if (/^each mode must target a different player$/.test(s)) { out.diffPlayer = true; continue; }                                    // the activated reader's (read/activated.js)
     if ((m = MORE.exec(s))) {
@@ -236,6 +241,14 @@ function readAll(e, text, def) {
       const dm = /\. [a-z' ,-]+ deals (\d+) damage to each opponent who didn'?t\.?/.exec(lc(text));
       if (dm) { for (const x of [[].concat(o[0])[0], [].concat(o[1])[0]]) if (!x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
         return { form: 'opp_punish', modes: null, dmg: +dm[1] }; } } }
+  // T326 day A (Osseous Sticktwister): "each opponent may sacrifice a nonland permanent of their choice or discard a card. Then this
+  // creature deals damage equal to its power to each opponent who didn't sacrifice a permanent or discard a card this way." the
+  // same punisher (modes sacrifice, discard), the damage its power as it resolves (dmg 'power'); cards.js claims the damage effect
+  { const o = e.modes.options;
+    if (/^each opponent may sacrifice a nonland permanent of their choice or discard a card\.?$/.test(lc(et).trim()) && n === 2 && [].concat(o[0]).length === 1 && [].concat(o[0])[0].op === 'sacrifice_forced' && [].concat(o[1]).length === 1 && [].concat(o[1])[0].op === 'discard'
+      && /\. then (?:this creature|~) deals damage equal to its power to each opponent who didn'?t sacrifice a permanent or discard a card this way\.?/.test(lc(text))) {
+      for (const x of [[].concat(o[0])[0], [].concat(o[1])[0]]) if (!x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+      return { form: 'opp_punish', modes: null, dmg: 'power', nonland: true }; } }
   // T190 (Eladamri, Korvecdal): "Reveal a card from your hand or the top card of your library. If you reveal a creature card this
   // way, put it onto the battlefield." filed as two reveal modes and a branch after them: one choice (a card in hand or the top
   // card), made as it resolves (effects.js 'reveal_hand_or_top'); the modes and the branch are this reading's (rdBy, parse)
@@ -298,6 +311,17 @@ function readAll(e, text, def) {
       && same(o[0][0], mm[1]) && same(o[1][0], mm[3]) && (mm[2] ? o[0].length === 2 && same(o[0][1], mm[2]) : o[0].length === 1)
       && (mm[2] || !/^if you do\b/.test(sw.slice(mm.index + mm[0].length).trim())))
       return { form: 'choice', mayElse: true, orElse: true, mayWords: 'you may ' + mm[1], modes: null, at: 'resolve', chooser: 'you', diffNames };
+  }
+  // T326 day A (Contamination): "sacrifice this enchantment unless you sacrifice a creature" filed as two modes (the creature's
+  // sacrifice, then this permanent's): the controller may sacrifice the creature; if they don't (or can't), this one goes
+  // (608.2d; the may-else of T20: yes runs the first option, nothing done there runs the second)
+  if (!ws && n === 2) {
+    const o = e.modes.options.map(x => [].concat(x)), w = lc(et || text).replace(/\.$/, '').trim();
+    const um = /(?:^|, )sacrifice (?:this [a-z]+|~) unless you sacrifice (an? [a-z]+)$/.exec(w);
+    if (um && o.every(l => l.length === 1 && l[0] && l[0].op === 'sacrifice_forced') && o[1][0].target && o[1][0].target.object && o[1][0].target.object.or_self && !(o[0][0].target && o[0][0].target.object && o[0][0].target.object.or_self)) {
+    { const x = o[0][0]; if (!String(x.text || '').trim()) { try { x.text = 'Sacrifice ' + um[1] + '.'; } catch (_) { /* frozen */ } if (x.rd) try { delete x.rd; } catch (_) { /* frozen */ } } }   // (the data gave the creature's sacrifice no words: read/sacrifice_forced.js read the line's own, "sacrifice this enchantment")
+      return { form: 'choice', mayElse: true, orElse: true, mayWords: 'sacrifice ' + um[1], modes: null, at: 'resolve', chooser: 'you', diffNames };
+    }
   }
   // T27: "Each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card"
   // filed as three modes (Torment of Hailfire, Nicol Bolas, the Deceiver): not modal; the life loss, each player choosing

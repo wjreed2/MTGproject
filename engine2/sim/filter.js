@@ -1182,6 +1182,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'kicked') return (src && src.kicked) || 0;   // T139: 'for each time <its name> was kicked' (Spell Contortion)
   // T139: the base of a wrapped player count ('1 life for each player': Benediction of Moons): the players still in the game
   if (r.what === 'count' && r.count === 'players' && /^(?:opponent|player)$/.test(r.noun || '') && !r.base) return /player/.test(r.noun) ? (g.table ? 1 + g.livingOpps().length : 1) : (g.table ? g.livingOpps().length : g.opps.filter(o => !o.dead).length);
+  if (r.what === 'chosenColoursOf') { const src = ctx && ctx.src, o = ctx && ctx.evt && ctx.evt.obj; if (!src || !src.chosenColors || !o || !o.def) return 0; const cs = o.def.colors || []; return src.chosenColors.filter(c => cs.includes(c)).length; }   // T326 day B (Tablet of the Guilds)
   if (r.what === 'votes') { const V = ctx && ctx.votes; return V ? (V.counts[r.opt] || 0) : null; }   // T69: the ability's own vote (effects.js runVote)   // P35b: 700.8
   // P35b: "for each creature destroyed this way": what the step before it really removed (ctx.removedAll), of that noun
   // (T326: "for each creature sacrificed this way" after a forced sacrifice, Gluttonous Hellkite: what it took, ctx.sacrificedAll)
@@ -1689,7 +1690,8 @@ function quantity0(g, n, ctx, dflt) {
     if (of.allGy && of.zone === 'graveyard') { const sub = Object.assign({}, of, { allGy: undefined, controller: null, all: undefined }); return (g.table ? g.table.games : [g]).reduce((s, h) => s + h.you.graveyard.filter(o => matches(h, sub, o, ctx && ctx.src)).length, 0); }
     let k = select(g, of, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj).length;
     // "…for each creature on the battlefield": everyone's, at a table.
-    if (g.table && of.all && (!of.controller || of.controller === 'any') && (!of.zone || of.zone === 'battlefield')) k += g.foreignBf().filter(o => matches(g, Object.assign({}, of, { controller: null }), o, ctx && ctx.src)).length;
+    // (T326 day A: "face-down creatures on the battlefield", Ixidron: the words say every player's too)
+    if (g.table && (of.all || /\bon the battlefield$/i.test(String(of.text || '').trim())) && (!of.controller || of.controller === 'any') && (!of.zone || of.zone === 'battlefield')) k += g.foreignBf().filter(o => matches(g, Object.assign({}, of, { controller: null }), o, ctx && ctx.src)).length;
     return k;
   }
   // "Add {R} for each card in target opponent's hand" filed as a formula (Rousing Refrain): the chosen player's hand (effects handCountKey)

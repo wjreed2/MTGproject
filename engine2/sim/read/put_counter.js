@@ -208,6 +208,11 @@ function read(e, a, def, where, ptext, prev) {
   // card": the suspended cards too (every player's, in exile); the permanents alone were read before
   { const m = /^put (one|two|three|four|five|a|an|\d+) time counters? on each permanent with a time counter on it and each suspended card$/.exec(t0);
     if (m) { rd.form = 'time_each'; rd.kind = 'time'; rd.n = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]] || +m[1]; return rd; } }
+  // T326 day A (Trap the Trespassers): "For each creature with one or more votes, put that many stun counters on it, then tap it."
+  // after a vote for objects (read/vote.js): each voted-for permanent gets one counter per vote (effects.js ctx.votes.per), then is
+  // tapped (the tap after it acts on ctx.last)
+  { const m = /^for each (creature|permanent) with one or more votes, put that many ([a-z]+) counters on it(?:, then tap it)?$/.exec(t0);
+    if (m) { rd.form = 'votes_each'; rd.kind = m[2]; rd.tapAfter = /then tap it$/.test(t0); return rd; } }
   // T326: "Put two time counters on target permanent with a time counter on it or suspended card" (Shivan Sand-Mage): one
   // target, a permanent with a time counter or a suspended card in any exile (effects.js timeTarget)
   { const m = /^put (one|two|three|four|five|a|an|\d+) time counters? on target permanent with a time counter on it or suspended card$/.exec(t0);
@@ -479,7 +484,7 @@ function read(e, a, def, where, ptext, prev) {
   // ctx.picked), never the source (the counter went on Sorin)
   // (e2: Kaito's "−2: Tap target creature. Put two stun counters on it.": the data's object is only the word "it")
   const itObj = obj && /^it$/i.test(String(obj.text || '').trim()) && !(e.target && e.target.n_targets);
-  if (!t && (!obj || itObj) && !ptext && !rd.anaphor && a && Array.isArray(a.effects) && (aw.match(/\btarget\b/g) || []).length === 1 && /(?:^|[.:] )put (?:an?|one|two|three|four|five|\d+) [a-z+\/0-9-]+ counters? on it\b/.test(aw)) {
+  if (!t && (!obj || itObj) && !ptext && !rd.anaphor && a && Array.isArray(a.effects) && (aw.match(/\btarget\b/g) || []).length === 1 && /(?:^|[.:] |\buntap it and )put (?:an?|one|two|three|four|five|\d+) [a-z+\/0-9-]+ counters? on it\b/.test(aw)) {   // (T326 day B: "Untap it and put a corruption counter on it", Geyadrone Dihada)
     const i = a.effects.indexOf(e), te = i > 0 ? a.effects.slice(0, i).find(x => x && x.target && x.target.n_targets === 1 && !x.target.up_to && x.target.object) : null;
     if (te) { rd.anaphor = 'prev'; Object.defineProperty(rd, 'prevE', { value: te, enumerable: false, configurable: true }); }
   }  // (Tezzeret, Cruel Captain: "Untap target artifact or creature. If it's an artifact creature, put a +1/+1 counter on it."): a

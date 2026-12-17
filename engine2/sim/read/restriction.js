@@ -1179,6 +1179,9 @@ function selfStaticRead(text, def) {
   if ((def && def.restrictions || []).some(r => r && lc(r.text).trim() === lc(text).trim())) return true;
   if (/^(?:~|this creature) can'?t be blocked$/.test(t)) return !!rdr(def).unblockableSelf;
   if (/^(?:this spell|~) can'?t be countered$/.test(t)) return !!rdr(def).uncounterable;
+  // T326 day A (Shimmerdrift Vale): "As this land enters, choose a color." on a line of its own: cards.js drops the line and
+  // Game#_entered makes the choice as it enters (the mana ability's "the chosen color" reads it)
+  if (/^as (?:this [a-z ]*?|~) enters(?: the battlefield)?, choose a colou?r$/.test(t)) return true;
   if (/^(?:this [a-z]+|~) enters? (?:the battlefield )?tapped\b/.test(t)) { const r = etCard({ text }, def); return !!(r && r.self && !r.unread && r.form !== 'unread'); }
   return false;
 }

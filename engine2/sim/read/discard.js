@@ -168,6 +168,12 @@ function classify(e, rd, w0, at, def, a) {
 
   // the keyword actions read/draw.js owns (connive / recruit / learn: their discard is done there)
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // T326 day A (Unstable Experiment): "…, then up to one target creature you control connives." filed as this discard (its
+  // reminder's +1/+1 counter as its sub): the connive itself (701.50; effects.js connive), the sub is its counter
+  if (/^(?:then )?up to one target creature you control connives$/.test(w || '')) {
+    for (const x of [].concat(e.sub || [])) if (x && (x.op === 'put_counter' || x.op === 'branch')) x.rdBy = 'connive';
+    return set('connive', { connive: { form: 'connive', conniver: 'target', upTo: true, tgt: { types: ['creature'], controller: 'you' }, n: { kind: 'fixed', value: 1 } } });
+  }
   // a replacement's "instead" (Mox Diamond's "discard a land card instead", Library of Leng): not a discard that runs here
   if (a && a.kind === 'replacement' && oppDiscardLine(at)) return set('by', { by: 'replacement' });   // Game#discard (oppDiscardOf)
   if (a && a.kind === 'replacement' && LENG.test(lc(at).trim())) return set('by', { by: 'replacement' });   // e2: Game#discard (lengOf)
@@ -389,6 +395,9 @@ function classify(e, rd, w0, at, def, a) {
   // "cards equal to …" / "a card for each …" / "a number of cards equal to …": the data's amount
   if (/^(?:cards equal to|a number of cards equal to|that many cards|a card for each|x cards, where x is|cards? equal to)\b/.test(rest) && e.n && e.n.kind !== 'fixed') return set('n', { who, n: null });
   if ((m = /^(a|an|one|two|three) cards? for each\b/.exec(rest)) && e.n && e.n.kind !== 'fixed') return set('n', { who, n: null });
+  // T326 day B (Capital Punishment): "discards a card for each taxes vote" inside the repeat over those votes (read/repeat_for_each.js
+  // count): one card each time
+  if (/^a card for each [a-z][a-z' -]*? vote$/.test(rest) && e.n && e.n.kind === 'fixed' && e.n.value === 1 && a && /\bvotes for\b/i.test(String(a.text || ''))) return set('n', { who, n: 1 });
   return unread(w);
 }
 const own0 = e => lc(e.text);

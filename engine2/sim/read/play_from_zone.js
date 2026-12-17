@@ -174,6 +174,7 @@ function classify(e, rd, w, at, def, a) {
   // T326 (Durnan of the Yawning Portal): "… you may cast it. That spell has undaunted." the permission's rider: the spell cast
   // this way costs {1} less for each opponent (702.125a; effects.js grant o.playUndaunted, Game#spellCost)
   if (/\byou may cast (?:it|that card)\b[^.]*\.\s*that spell has undaunted\b/.test(lc(at))) rd.undaunted = true;
+  { const af = /\byou may cast an? ([a-z]+) spell from among them this turn\. if you do, it has affinity for \1s\b/.exec(lc(at)); if (af) rd.affinity = af[1]; }   // T326 day A (Chiss-Goria: Game#spellCost o.playAffinity)
   rd.verb = /\bplay\b/.test(w) ? 'play' : 'cast';
   rd.targeted = /\btarget\b/.test(w);                         // "cast target instant card from your graveyard": chosen as it goes on the stack
   const nm = def && def.name ? lc(def.name).split(' // ')[0] : null;
@@ -413,7 +414,11 @@ function classify(e, rd, w, at, def, a) {
   { const sp = /^put the top (card|two cards) of your library onto the battlefield face down as a 2\/2 creature( with ward \{2\})?(?:\.|$)/.exec(w);
     if (sp && (!to || to === 'battlefield')) { rd.form = 'manifest'; rd.cloak = !!sp[2]; rd.dread = false; rd.fromHand = false; rd.two = sp[1] === 'two cards'; return; } }
   { const mt = /\b(manifest dread|manifests?|cloaks?)\b/.exec(lc(e.keyword) + ' ' + w);
-    if (mt && (!to || to === 'battlefield')) { rd.form = 'manifest'; rd.cloak = /^cloak/.test(mt[1]); rd.dread = /dread/.test(mt[1]); rd.fromHand = from === 'hand'; rd.two = /\btop two\b/.test(w); return; } }
+    if (mt && (!to || to === 'battlefield')) { rd.form = 'manifest'; rd.cloak = /^cloak/.test(mt[1]); rd.dread = /dread/.test(mt[1]); rd.fromHand = from === 'hand'; rd.two = /\btop two\b/.test(w);
+      // T326 day B (Etrata, Deadly Fugitive): "… deals combat damage to an opponent, cloak the top card of that player's library": the
+      // damaged player's card (manifestOf rd.oppLib), cloaked under your control
+      if (rd.cloak && /\bcloak the top card of that player'?s library\b/.test(at)) rd.oppLib = true;
+      return; } }
   // ── puts ──
   { const lm = /\b(?:you may )?put a land card from your (hand or graveyard|graveyard or hand|hand|graveyard) onto the battlefield( tapped)?\b/.exec(w);
     if (lm && (!from || from === 'hand' || from === 'graveyard') && (!to || to === 'battlefield')) { rd.form = 'put'; rd.pool = 'land_hand_gy'; rd.zones = /hand/.test(lm[1]) && /graveyard/.test(lm[1]) ? ['graveyard', 'hand'] : [lm[1]]; rd.tapped = !!lm[2]; rd.may = /\bmay\b/.test(w); return; } }
@@ -728,6 +733,9 @@ function classify(e, rd, w, at, def, a) {
   }
   if (from === 'graveyard' && rd.free) {
     rd.form = 'cast_now'; rd.pool = 'gy'; rd.max = 1;
+    // T326 day A (Halo Forager): "you may cast target instant or sorcery card with mana value X from a graveyard without paying its
+    // mana cost" after "you may pay {X}. When you do": any player's graveyard (anyGy), the mana value exactly the X paid (mvX)
+    if (/^you may cast target [a-z ]*card with mana value x from a graveyard without paying its mana cost$/.test(w)) { rd.targeted = true; rd.anyGy = true; rd.mvX = true; }
     if (/^cast any number of [a-z ,\/]+ cards from your graveyard without paying their mana costs$/.test(w)) rd.max = Infinity;   // T326 (Chandra Ablaze): every one the caster chooses, one after another
     // T326: "Counter target spell. You may cast a … spell from your graveyard with mana value less than or equal to that spell's mana
     // value without paying its mana cost" (Counterpoint): capped at the mana value of the spell the step before countered (ctx.countered)

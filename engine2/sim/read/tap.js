@@ -118,6 +118,9 @@ function classify(e, rd, w0, at, a, def) {
   if ((f.or_self && !f.types && !f.sub) || /^(?:you may )?tap (?:this (?:creature|artifact|land|permanent|enchantment|vehicle)|~)$/.test(w)) return set('self');
   // the permanent this is attached to
   if (/^(?:you may )?tap (?:enchanted|equipped) (?:creature|permanent|land|artifact)$/.test(w) || /^(?:enchanted|equipped) (?:creature|permanent|land)$/.test(lc(f.text))) return set('attached');
+  // T326 day A (Trap the Trespassers): "… put that many stun counters on it, then tap it." after a vote: the put_counter's own
+  // (read/put_counter.js votes_each tapAfter taps each voted-for permanent)
+  if (/^(?:then )?tap it$/.test(w) && /\bfor each (?:creature|permanent) with one or more votes, put that many [a-z]+ counters on it, then tap it\b/.test(at)) return set('by', { by: 'votes_each' });
   // "tap it" / "tap that creature": the target an earlier effect named, or the trigger's object
   { const m = /^(?:you may )?(?:and )?tap (it|that creature|that permanent|that land|that artifact|them|those creatures)(?: and (?:put|it|goad)\b.*)?$/.exec(w);
     if (m && !(e.target && e.target.n_targets && /\btarget\b/.test(w))) {

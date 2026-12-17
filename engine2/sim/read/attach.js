@@ -122,6 +122,9 @@ function readWords(s, def, a) {
   // T151: the same rider after a return of the card itself that reads it (read/reanimate.js rd.attachedTo 'that creature':
   // Dragon Breath, Smoke Shroud, Dragon Shadow); the data's attach may hold the whole sentence
   if (/^(?:(?:you may )?return this card from your graveyard to the battlefield )?attached to that creature$/.test(s) && a && (a.effects || []).some(x => { if (!x || (x.op !== 'reanimate' && x.op !== 'return_from_gy')) return false; const r = require('./reanimate').readIn(x, a, def); return !!r && r.attachedTo === 'that creature' && r.form === 'self'; })) return { form: 'role', may: false };
+  // T326 day A (Gryff's Boon): "… attached to target creature": the return's own target (read/reanimate.js rd.attachedTo; chosen by
+  // effects.js gyReturn 'self' as the ability is put on the stack)
+  if (/^(?:return this card from your graveyard to the battlefield )?attached to target creature\.?$/.test(s) && a && (a.effects || []).some(x => { if (!x || x.op !== 'return_from_gy') return false; const r = require('./reanimate').readIn(x, a, def); return !!r && r.attachedTo === 'target creature' && r.form === 'self'; })) return { form: 'role', may: false };
   // T220: "… attached to a creature you control" split off a return that reads it (read/reanimate.js rd.attachedTo; One Last Job)
   if (/^attached to a creature you control$/.test(s) && a && reRider(a, 'a creature you control', def)) return { form: 'role', may: false };
   if (/^attached to that creature$/.test(s) && a && /\bto the battlefield attached to that creature\b/.test(lc(a.text)) && (a.effects || []).some(x => x && x.op === 'reanimate' && /attached to that creature/i.test(x.text || ''))) return { form: 'role', may: false };
