@@ -8500,6 +8500,14 @@ const OPS = {
     // Trench Behemoth: "Landfall — target creature an opponent controls attacks during its controller's next combat phase if able."
     // Chosen as the trigger goes on the stack; from then on it must attack in the first combat phase its controller begins (Game#forceGoaded).
     // T326 Gideon Jura +2: during the target opponent's next turn, their creatures attack this planeswalker if able (Game#walkerReqNow)
+    // e2 (Maximum Carnage I): each creature on the battlefield is goaded by you until your next turn (701.15b's requirement)
+    if (rd.form === 'goad_each') {
+      if (ctx.announcing) return true;
+      const L = (g.table ? g.table.games.filter(h => !h.you.dead) : [g]).flatMap(h => h.bf.filter(o => h.isCreature(o)).map(o => [h, o]));
+      for (const [h, o] of L) { h.goad(o, g, false); }
+      g.note(`    ${L.length} creature(s) attack each combat and a player other than ${g.name} if able, until ${g.name}'s next turn`);
+      return true;
+    }
     if (rd.form === 'attack_walker_next' && g.table) {
       const tp = chosenPlayer(g, e, ctx);
       if (ctx.announcing) return !!(tp && tp.opp);

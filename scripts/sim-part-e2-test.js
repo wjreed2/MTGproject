@@ -1504,5 +1504,18 @@ row('Bloodthorn Flail', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Maximum Carnage I: until your next turn each creature is goaded by you (attacks each combat, a player other than you if able)');
+row('Maximum Carnage', () => {
+  const H = mk({ me: ['Maximum Carnage', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), c = H.G('op2'); const hg = H.put('op:Hill Giant'), go = H.put('me:Gray Ogre');
+  const cast = H.cast('me:Maximum Carnage', { pool: ['R', 'R', 'R', 'R', 'R', 'R'] });
+  check('chapter I goads both creatures, the Ogre too', !!cast && !!hg.goad && hg.goad.by === g && !!go.goad, H.log(/./, 4));
+  H.turn('op', { attack: [] });
+  check('op\'s Giant attacks though op chose no attackers, and attacks op2, not me', H.log(/^\[2\] attack with Hill Giant$/).length === 1 && g.you.life === 40 && c.you.life === 37, [g.you.life, c.you.life]);
+  H.turn('op2', {}); H.turn('me', { attack: [] });
+  check('my next turn: the goad is over (the Ogre is not made to attack)', !hg.goad && !go.goad && !go.attacking, []);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
