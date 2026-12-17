@@ -9303,5 +9303,14 @@ row('Sway of Illusion: my Grizzly Bears and Hill Giant both become the chosen co
   check('drew a card', g.you.hand.length === h0 + 1, [h0, g.you.hand.length]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row('Favored Hoplite: my Giant Growth on it: a +1/+1 counter and all damage to it prevented this turn (a Lightning Bolt later this turn does nothing)', () => {
+  const H = mk({ me: ['Favored Hoplite', 'Giant Growth', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const fh = H.put('me:Favored Hoplite'); H.settle();
+  H.cast('me:Giant Growth', { pool: 'G', aim: 'me:Favored Hoplite' });
+  check('a +1/+1 counter', (fh.counters['+1/+1'] || 0) === 1, [fh.counters, H.log(/Hoplite|Heroic|counter|prevent/i, 5)]);
+  H.cast('me:Lightning Bolt', { pool: 'R', aim: 'me:Favored Hoplite' });
+  check('the Bolt prevented: alive, no damage', fh.zone === 'battlefield' && !fh.damage, [fh.zone, fh.damage, H.log(/Bolt|prevent|Hoplite/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

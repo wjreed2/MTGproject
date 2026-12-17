@@ -358,6 +358,10 @@ function read(e, a, def) {
   // spell"): effects.js run decides e.condition; the rest of the sentence is the prevention
   if (!rd && pick && e.condition && e.condition.text) { const ct = lc(e.condition.text).trim().replace(/\.$/, ''), x = pick.x.replace(/\.$/, '');
     if (/^if /.test(ct) && x.endsWith(' ' + ct)) rd = readSentence(x.slice(0, x.length - ct.length - 1), ss.slice(pick.i + 1).join(' ')); }
+  // T326: "put a +1/+1 counter on ~ and prevent all damage that would be dealt to it this turn" (Favored Hoplite): the first half is
+  // the effect before it (a put_counter of the same ability); the prevention is the rest
+  if (!rd && pick && a) { const m = /^put an? [+\-0-9\/a-z ]+ counter on ~ and (prevent .+)$/.exec(pick.x), sib = listOf(a.effects || [], []);
+    if (m && sib.indexOf(e) > 0 && sib[sib.indexOf(e) - 1].op === 'put_counter') { rd = readSentence(m[1].replace(/\bdealt to it\b/, 'dealt to ~'), ss.slice(pick.i + 1).join(' ')); if (rd && !rd.form) rd.form = rd.dur === 'turn' || rd.dur === 'next' || a.kind === 'activated' || a.kind === 'triggered' ? 'shield' : 'static'; } }
   if (!rd) rd = { form: 'unread', unread: (pick && pick.x) || own || lc(a && a.text) || '(no words)' };
   else if (!rd.form) rd.form = rd.dur === 'turn' || rd.dur === 'next' || (a && (a.kind === 'activated' || a.kind === 'triggered' || (def && def.isPermanent === false))) ? 'shield' : 'static';
   // "to those permanents" (Mutational Advantage): the group is the one the effect before it was filed with
