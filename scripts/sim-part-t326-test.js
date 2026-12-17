@@ -16275,5 +16275,16 @@ for (const ai of [true, false]) row(`Infiltrator hits op2: op2 exiles its top ca
   check('colorless (devoid)', (H.G('me').chars(bi).colors || []).length === 0, H.G('me').chars(bi).colors);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Soul of Emancipation: when it enters, destroy up to three other target nonland permanents; for each of those permanents, its controller creates a 3/3 flying Angel");
+for (const ai of [true, false]) row(`targets op's Hill Giant and Darksteel Relic (indestructible) and op2's Gray Ogre: two die, three Angels (two for op, one for op2), ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Soul of Emancipation'], op: ['Hill Giant', 'Darksteel Relic'], op2: ['Gray Ogre'] }, { ai, cards });
+  const hg = H.put('op:Hill Giant'), dr = H.put('op:Darksteel Relic'), go = H.put('op2:Gray Ogre');
+  H.ans.targets = ['Hill Giant', 'Darksteel Relic', 'Gray Ogre'];
+  H.cast('me:Soul of Emancipation', { keepTurn: true, pool: ['G', 'W', 'U', 'C', 'C', 'C', 'C'] });
+  const ang = s => H.z(s, 'battlefield').filter(n => n === 'Angel').length;
+  check('Hill Giant and Gray Ogre destroyed, Relic stays', hg.zone !== 'battlefield' && go.zone !== 'battlefield' && dr.zone === 'battlefield', [hg.zone, go.zone, dr.zone, H.asked]);
+  check('op gets two Angels, op2 one, me none', ang('op') === 2 && ang('op2') === 1 && ang('me') === 0, [H.z('op', 'battlefield'), H.z('op2', 'battlefield'), H.log(/Angel|destroy/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

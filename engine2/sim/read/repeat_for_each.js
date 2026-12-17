@@ -460,6 +460,11 @@ function readWords(s, e, a, kind, def) {
     if (rm && i > 0 && L[i - 1] && L[i - 1].op === 'exile' /* (T237: "controlled by different players" is held by effects.js diffCtl) */ && sub.length >= 2 && sub0.op === 'reveal' && sub[1].op === 'play_from_zone' && (sub.length === 2 || (sub.length === 3 && sub[2].op === 'tuck'))) {
       for (const x of sub) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, configurable: true, writable: true }); } catch (_) {} }
       return { form: 'removed_ctl_reveal', rest: /^shuffles/.test(rm[1]) ? 'shuffle' : 'bottom' }; } }
+  // T326: "destroy up to three other target nonland permanents. For each of those permanents, its controller creates a 3/3 …"
+  // (Soul of Emancipation): each target the destroy before it chose, destroyed or not (an indestructible one too), by the player
+  // who controlled it (effects.js runList removed_ctl_token, rd.targets)
+  { const L = (a && a.effects) || [], i = L.indexOf(e);
+  if (/^for each of those permanents, its controller creates\b/.test(s) && sub0 && sub0.op === 'create_token' && i > 0 && L[i - 1] && L[i - 1].op === 'destroy' && L[i - 1].target && L[i - 1].target.n_targets) return { form: 'removed_ctl_token', targets: true }; }
   if (/^for each (?:creature|permanent) (?:exiled|destroyed|put into a graveyard|that died) this way, its controller creates\b/.test(s) && sub0 && sub0.op === 'create_token') return { form: 'removed_ctl_token' };
   // T326 (From the Ashes): "For each land destroyed this way, its controller may search their library for a basic land card and put it
   // onto the battlefield. Then each player who searched their library this way shuffles": one search per land, by the player who
