@@ -1334,7 +1334,7 @@ function printed(def) {
     // Necrodominance: "Your maximum hand size is five" (Game#maxHandSize).
     // P54d: "Your maximum hand size is reduced / increased by N" (Thought Eater, Trusted Advisor): added after the set size (Game#maxHandSize)
     maxHandDelta: (re => { let n = 0, m; while ((m = re.exec(text))) { const k = NUM[m[2].toLowerCase()] != null ? NUM[m[2].toLowerCase()] : +m[2]; if (Number.isFinite(k)) n += m[1].toLowerCase() === 'reduced' ? -k : k; } return n || undefined; })(/(?:^|\n)your maximum hand size is (reduced|increased) by (\w+)\.(?:\n|$)/gi),
-    maxHandCounter: (/\byour maximum hand size is equal to the number of ([a-z]+) counters on this (?:enchantment|artifact|creature)\b/i.exec(text) || [])[1] || null,   // T326 (Midnight Oil): Game#maxHandSize
+    maxHandCounter: (/\byour maximum hand size is equal to the number of ([a-z]+) counters on this (?:enchantment|artifact|creature)\b/i.exec(text) || [])[1] || undefined,   // T326 (Midnight Oil): Game#maxHandSize
     maxHand: (m => (m ? (NUM[m[1].toLowerCase()] != null ? NUM[m[1].toLowerCase()] : /^\d+$/.test(m[1]) ? +m[1] : null) : null))(/\byour maximum hand size is (\w+)\b/i.exec(text)),
     // T18 (606.3): Oath of Teferi, "You may activate the loyalty abilities of planeswalkers you control twice each turn rather than
     // only once." (Game#loyaltyOptions)
