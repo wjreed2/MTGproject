@@ -775,7 +775,9 @@ function checkFace(face, oracle, kwNames) {
       cur = e;
       if (e.op === 'draw' && !kwLine && !/\bdraws?\b|\bdrawn\b|\bconniv|\bcycl/.test(al) && /\binto (?:your|their|its owner's) hand\b/.test(al) && !drawMoves(e, a, face, oracle)) W('effect_type', `draw, but the words put cards into a hand without drawing: ${at.trim().slice(0, 90)}`);
       if (e.op === 'play_from_zone' && freeFromCondition(e, a, face, oracle)) W('free_conditional', `a permission read as free (without paying its mana cost) whose own words do not say so; the ability's "without paying" is conditional: ${at.trim().slice(0, 90)}`);
-      if (e.op === 'destroy' && !/\bdestroy/.test(al) && !grantedSays(e, a, /\bdestroy/) && !kwLine) W('effect_type', `destroy, but the words never destroy: ${at.trim().slice(0, 90)}`);
+      // (T326 day B: "Put target face-up exiled card into its owner's graveyard" read by read/destroy.js as 'exiled_to_gy': Pull from Eternity)
+      const exToGy = e.op === 'destroy' && (() => { try { const r = require('../engine2/sim/read/destroy').read(JSON.parse(JSON.stringify(e)), a, null); return !!r && r.form === 'exiled_to_gy'; } catch (_) { return false; } })();
+      if (e.op === 'destroy' && !exToGy && !/\bdestroy/.test(al) && !grantedSays(e, a, /\bdestroy/) && !kwLine) W('effect_type', `destroy, but the words never destroy: ${at.trim().slice(0, 90)}`);
       if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && a.kind === 'activated' && /\bthis ability costs\b/.test(al) && !(e.op === 'cost_reduction' && RA.cutOf(a.text)) && !(e.op === 'cost_increase' && RA.moreOf(a.text) && !RA.moreOf(a.text).unread)) W('effect_type', `${e.op} as an effect of the ability whose own cost it changes: ${at.trim().slice(0, 90)}`);
       if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && !anyManaRider(e, a) && !spendAnyStatic(e, a) && !grantedTargetTax(e, a) && !/\bcosts?\b|\bless\b|\bmore\b|\baffinity\b|\bconvoke\b|\bimprovise\b|\bdelve\b|\bundaunted\b|\bpays?\b|\bkicker\b|\bentwine\b|\bescalate\b|\bbuyback\b/.test(al)) W('effect_type', `${e.op}, but the words change no cost: ${at.trim().slice(0, 90)}`);
     }

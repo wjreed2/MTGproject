@@ -59,6 +59,9 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Jet's Brainwashing): "… gain control of that creature until end of turn, untap it, and it gains haste …": the control
   // change untaps it (read/gain_control.js untap: Game#takeControl)
   if (/^(?:if this spell was kicked, )?gain control of that creature until end of turn, untap it, and it gains haste until end of turn$/.test(w)) return set('by', { by: 'gain_control' });
+  // T326 day B (Geyadrone Dihada's −3): "Gain control of target … until end of turn. Untap it and put a corruption counter on it.":
+  // the control change untaps it (read/gain_control.js untap); the counter is the put_counter beside it
+  if (/^untap it and put an? [a-z+\/0-9-]+ counter on it$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'gain_control' && x.duration === 'eot' && x.target && x.target.n_targets === 1 && /\bgain control of target [a-z ]+ until end of turn\. untap it and put an? [a-z+\/0-9-]+ counter on it\b/.test(lc(a.text)))) return set('by', { by: 'gain_control' });   // (the gain_control's own reading has untap: read/gain_control.js)
   // e2: "At the beginning of each player's upkeep, that player may choose any number of tapped creatures without flying they control
   // and pay {2} for each creature chosen this way. If the player does, untap those creatures." (Mudslide; "nongreen creatures",
   // Dream Tides): the upkeep's player picks and pays, creature by creature (effects.js 'pay_each'; rd.nonColour / rd.without)

@@ -414,7 +414,11 @@ function classify(e, rd, w, at, def, a) {
   { const sp = /^put the top (card|two cards) of your library onto the battlefield face down as a 2\/2 creature( with ward \{2\})?(?:\.|$)/.exec(w);
     if (sp && (!to || to === 'battlefield')) { rd.form = 'manifest'; rd.cloak = !!sp[2]; rd.dread = false; rd.fromHand = false; rd.two = sp[1] === 'two cards'; return; } }
   { const mt = /\b(manifest dread|manifests?|cloaks?)\b/.exec(lc(e.keyword) + ' ' + w);
-    if (mt && (!to || to === 'battlefield')) { rd.form = 'manifest'; rd.cloak = /^cloak/.test(mt[1]); rd.dread = /dread/.test(mt[1]); rd.fromHand = from === 'hand'; rd.two = /\btop two\b/.test(w); return; } }
+    if (mt && (!to || to === 'battlefield')) { rd.form = 'manifest'; rd.cloak = /^cloak/.test(mt[1]); rd.dread = /dread/.test(mt[1]); rd.fromHand = from === 'hand'; rd.two = /\btop two\b/.test(w);
+      // T326 day B (Etrata, Deadly Fugitive): "… deals combat damage to an opponent, cloak the top card of that player's library": the
+      // damaged player's card (manifestOf rd.oppLib), cloaked under your control
+      if (rd.cloak && /\bcloak the top card of that player'?s library\b/.test(at)) rd.oppLib = true;
+      return; } }
   // ── puts ──
   { const lm = /\b(?:you may )?put a land card from your (hand or graveyard|graveyard or hand|hand|graveyard) onto the battlefield( tapped)?\b/.exec(w);
     if (lm && (!from || from === 'hand' || from === 'graveyard') && (!to || to === 'battlefield')) { rd.form = 'put'; rd.pool = 'land_hand_gy'; rd.zones = /hand/.test(lm[1]) && /graveyard/.test(lm[1]) ? ['graveyard', 'hand'] : [lm[1]]; rd.tapped = !!lm[2]; rd.may = /\bmay\b/.test(w); return; } }
