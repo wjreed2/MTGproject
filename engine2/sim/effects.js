@@ -1816,6 +1816,7 @@ function apnap(g, seats) {
 /** "That player": the opponent the ability chose, the target player picked for it, the cursed player, else the event's player. */
 function thatSeat(g, e, ctx, rd) {
   if (rd.thatIs === 'chosen' && g.table) return chooseOppNow(g, e, ctx);
+  if (rd.thatIs === 'chosen_other') { const cp = (ctx.src && ctx.src.chosenPlayers) || [], v = ctx.evt && ctx.evt.victim; if (!v || !cp.includes(v)) return null; return seatOfGame(g, cp.find(h => h !== v)); }   // e2 (Sower of Discord: read/gain_life.js)
   if (rd.thatIs === 'defending') { const d = F.defendingGame(g, ctx.src, ctx.evt && ctx.evt.obj); if (d && d !== 'many') return seatOfGame(g, d); }   // T114 (read/lose_life.js)
   if (rd.thatIs === 'attacker') { const ev = ctx.evt; if (!ev) return null; if (ev.obj && ev.obj.home) return seatOfGame(g, ev.obj.home); return ev.controller === 'opp' ? (ev.opp && !ev.opp.dead ? ev.opp : null) : g; }   // "that attacking player" (Curse of Chaos)
   const pick = (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e));
@@ -13364,7 +13365,7 @@ function refQty(e, ctx) {
 }
 const FOLLOW_OPS = new Set(['create_token', 'gain_life', 'search_library', 'lose_life']);
 // "…you may pay {1} and 3 life. If you do, …" in a triggered or activated ability.
-const MAY_PAY = /\b(?:you|its controller|that creature'?s controller) may pay ((?:\{[^}]+\})+)?(?: and )?(?:(\d+) life)?\.\s*(?:if|when) (?:you|they) do\b/i;
+const MAY_PAY = /\b(?:you|its controller|that creature'?s controller) may pay ((?:\{[^}]+\})+)?(?: and )?(?:(\d+) life)?( if this permanent is attached to a creature you control)?\.\s*(?:if|when) (?:you|they) do\b/i;   // (e2: Springheart Nantuko's bestow gate, m[3])
 // T85: "you may pay X life, where X is its power. If you do, draw X cards" (Mask of Griselbrand) with no pay effect of its own
 // in the data (only a branch on the words): X is the definition, paid as life (119.4), and the X that follows is that number.
 const MAY_PAY_XLIFE = /\byou may pay X life, where X is ([^.]+)\.\s*if you do\b/i;
@@ -13388,6 +13389,7 @@ function mayPay(g, ctx, list) {
   const m = MAY_PAY.exec(ctx.abilityText);
   if (!m || (!m[1] && !m[2])) return null;
   const out = { at: m.index, paid: false };
+  if (m[3]) { const h = ctx.src && ctx.src.zone === 'battlefield' ? ctx.src.attachedTo : null; if (!(h && h.zone === 'battlefield' && (h.home || g) === g && g.isCreature(h))) { g.note('    not attached to a creature you control: no payment'); return out; } }
   const cost = m[1] ? parseCost(m[1].toUpperCase()) : null, life = +m[2] || 0;
   // "Otherwise, you may pay {X}. When you do, …" (Rose Room Treasurer) is the other arm of a condition: runList reads it there.
   if (cost && cost.x && /\botherwise,\s*$/i.test(ctx.abilityText.slice(0, m.index))) return null;
@@ -13419,6 +13421,7 @@ function mayPay(g, ctx, list) {
 function afterMayPay(e, ctx) {
   if (e.rdMay && e.rdMay.gates === 'cost' && e.rdMay.ifDo && e.rdMay.verb === 'pay') return true;   // P37: the effect's own words hang it on the payment ("you may pay {1}. If you do, create …")
   if (e.condition && !!RB.flow(e.condition, 7)) return true;
+  if (e.condition && /^if you didn'?t\b/i.test(String(e.condition.text || '').trim())) return false;   // e2 (Springheart Nantuko): "If you didn't create a token this way" is the other arm
   const pos = e.text ? ctx.abilityText.toLowerCase().indexOf(String(e.text).toLowerCase().slice(0, 30)) : -1;
   return pos < 0 || pos > ctx.mayPay.at;
 }

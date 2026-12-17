@@ -121,6 +121,9 @@ function turnWhen(once, h, raw) {
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage', 'bounce', 'discard']);   // T55
 const READ = [
+  // e2 (Springheart Nantuko): "If you didn't create a token this way" after "you may pay …. If you do, create a token …": the
+  // effect before it made none (ctx.prevDid false: not paid, or nothing copied)
+  [/^if you didn'?t create a token this way$/, () => ({ k: 'no_token_way' })],
   // T211: "if that player attacked you during their last turn" (O-Kagachi): the player the event is about (dealt the damage),
   // Game#attackedMeLast; "if they attacked you and/or a planeswalker you control" (Ever-Watching Threshold): the attacking
   // opponent's attackers at you or a planeswalker of yours

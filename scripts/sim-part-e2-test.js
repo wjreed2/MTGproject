@@ -868,5 +868,41 @@ row('Jeska, Thrice Reborn', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Sower of Discord: choose two players as it enters; damage dealt to one makes the other lose that much life");
+row('Sower of Discord', () => {
+  const H = mk({ me: ['Sower of Discord', 'Shock'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const sw = H.put('me:Sower of Discord'); H.settle();
+  const ch = sw.chosenPlayers || [];
+  check('two players chosen', ch.length === 2, [ch.map(h => h && h.name), H.log(/Sower|choose/i, 4)]);
+  const [a, b] = ch, la = a.you.life, lb = b.you.life;
+  H.cast('me:Shock', { aim: a === g ? 'me' : a === o ? 'op' : 'op2' });
+  check('Shock at one chosen player: they take 2, the other loses 2', a.you.life === la - 2 && b.you.life === lb - 2, [a.name, la, a.you.life, b.name, lb, b.you.life, H.log(/Sower|loses|Shock/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Springheart Nantuko: bestowed, landfall may pay {1}{G} for a token copy of the enchanted creature; otherwise a 1/1 Insect");
+row('Springheart Nantuko', () => {
+  const H = mk({ me: ['Springheart Nantuko', 'Hill Giant', 'Forest', 'Forest', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const hg = H.put('me:Hill Giant');
+  const sn = H.cast('me:Springheart Nantuko', { mode: 'bestow', aim: 'me:Hill Giant' });
+  check('bestowed on the Giant: 4/4', sn && sn.attachedTo === hg && g.chars(hg).power === 4, [sn && sn.attachedTo && sn.attachedTo.def.name, g.chars(hg).power]);
+  H.put('me:Forest'); H.put('me:Forest'); for (const l of g.bf.filter(o => o.def.name === 'Forest')) l.tapped = false;
+  const before = g.bf.filter(o => o.isToken).length;
+  H.put('me:Forest'); H.settle();
+  const toks = g.bf.filter(o => o.isToken);
+  check('a land enters, paid {1}{G}: a token copy of the Giant', toks.length === before + 1 && toks.some(t => t.def.name === 'Hill Giant'), [toks.map(t => t.def.name), H.log(/Springheart|token|copy/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Springheart Nantuko (a creature: an Insect)', () => {
+  const H = mk({ me: ['Springheart Nantuko', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Springheart Nantuko'); H.put('me:Forest'); H.settle();
+  check('not attached: a 1/1 Insect', g.bf.some(o => o.isToken && /Insect/.test(o.def.name)), [g.bf.filter(o => o.isToken).map(o => o.def.name), H.log(/Springheart|Insect/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
