@@ -16491,5 +16491,19 @@ row("Gargantuan Slabhorn: a transformed Metzali gets trample and ward {2}; an un
   g.transform(p); H.settle();
   check('Metzali (transformed): trample and ward', g.hasKw(p, 'trample') && g.hasKw(p, 'ward'), [p.def.name, [...g.chars(p).keywords]]);
 });
+// (Cleansing Meditation: "Destroy all enchantments. Threshold — If there are seven or more cards in your graveyard, instead destroy all
+// enchantments, then return all cards in your graveyard destroyed this way to the battlefield." (read/branch.js insteadOf: the
+// restated step is the destroy before it; the return is added))
+console.log("Cleansing Meditation: destroy all enchantments; with threshold, my destroyed ones come back");
+for (const [gy, back] of [[7, true], [3, false]]) row(`${gy} cards in my graveyard: Glorious Anthem (mine) and op's Pacifism destroyed; Anthem ${back ? 'returns' : 'stays in the graveyard'}, Pacifism stays in op's graveyard`, () => {
+  const fill = ['Hill Giant', 'Gray Ogre', 'Craw Wurm', 'Llanowar Elves', 'Divination', 'Forest', 'Rancor'].slice(0, gy);
+  const H = mk({ me: ['Cleansing Meditation', 'Glorious Anthem'].concat(fill), op: ['Pacifism'], op2: [] }, { ai: true, cards });
+  for (const n of fill) H.put('me:' + n, 'graveyard');
+  const ga = H.put('me:Glorious Anthem'), pa = H.put('op:Pacifism'); H.settle();
+  H.cast('me:Cleansing Meditation', { keepTurn: true, pool: ['W', 'W', 'C'] }); H.settle();
+  check(back ? 'Glorious Anthem back on the battlefield' : 'Glorious Anthem in my graveyard', back ? ga.zone === 'battlefield' || H.bf('me').includes('Glorious Anthem') : ga.zone === 'graveyard', [ga.zone, H.bf('me'), H.log(/Meditation|destroy|return|Anthem/i, 6)]);
+  check("Pacifism in op's graveyard", H.z('op', 'graveyard').includes('Pacifism') && !H.bf('op').includes('Pacifism'), [H.z('op', 'graveyard'), H.bf('op')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
