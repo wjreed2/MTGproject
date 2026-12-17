@@ -2813,6 +2813,24 @@ row('Sycorax Commander', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Umori, the Collector: as it enters, choose a card type (the AI: its most common); spells of that type cost {1} less, others don\'t');
+row('Umori, the Collector', () => {
+  const H = mk({ me: ['Umori, the Collector', 'Craw Wurm', 'Lightning Bolt', 'Lightning Helix'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Craw Wurm', 'hand'); H.put('me:Lightning Bolt', 'hand'); H.put('me:Lightning Helix', 'hand');
+  H.cast('me:Umori, the Collector', { pool: ['B', 'G', 'G', 'G'] });
+  const U = g.bf.find(o => o.def.name === 'Umori, the Collector');
+  check('Umori entered with a chosen card type', !!U && !!U.chosenCardType, [U && U.chosenCardType, H.log(/Umori/, 4)]);
+  const cw = H.find('me:Craw Wurm'), lb = H.find('me:Lightning Bolt');
+  const gen = o => g.spellCost(o).generic;
+  if (U) U.chosenCardType = 'creature';
+  check('creature chosen: Craw Wurm costs {3}{G}{G}', gen(cw) === 3, [gen(cw)]);
+  if (U) U.chosenCardType = 'instant';
+  check('instant chosen: Craw Wurm back to {4}{G}{G}', gen(cw) === 4, [gen(cw)]);
+  check('…Lightning Bolt has no generic to cut ({R})', gen(lb) === 0, [gen(lb)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -861,6 +861,19 @@ function enterChoiceBranch(def) {
     a.effects = [{ op: 'choose', choice: 'number' }];
   }
 }
+// e2 (Umori, the Collector): "As <this> enters, choose a card type.\nSpells you cast of the chosen type cost {1} less to cast."
+// filed as one replacement holding the cost reduction: the choice (read/choose.js, Game#_entered) and a static of its own
+function enterChoiceStatic(def) {
+  const abs = def.abilities || [];
+  for (let i = 0; i < abs.length; i++) {
+    const a = abs[i];
+    if (!a || a.kind !== 'replacement' || !Array.isArray(a.effects) || !a.effects.length || !a.effects.every(e => e && e.op === 'cost_reduction')) continue;
+    const m = /^(as (?:this [a-z]+|[^,\n]+) enters(?: the battlefield)?, choose a card type\.?)\s*\n\s*(spells you cast of the chosen type cost \{\d+\} less to cast\.?)$/i.exec(String(a.text || '').trim());
+    if (!m) continue;
+    abs.splice(i + 1, 0, { kind: 'static', text: m[2], effects: a.effects.map(e => Object.assign({}, e, { condition: /^of the chosen type$/i.test(String((e.condition && e.condition.text) || '').trim()) ? null : e.condition })) });   // (the scope's words are the sentence's: read/cost.js scopeFromText)
+    abs[i] = Object.assign({}, a, { text: m[1], effects: [{ op: 'choose', choice: 'card_type', text: 'choose a card type' }] });
+  }
+}
 // T180: "Then target opponent may have you draw a card." filed as a branch on those words holding the draw (Palantír of
 // Orthanc): the draw effect with those words, as Shakedown Heavy's / Bane's data has it (read/draw.js chooser 'other')
 function mayHaveYouDrawBranch(def) {
@@ -1240,6 +1253,7 @@ function finishDef(def) {
   // P51: changeling (702.73a) and devoid (702.114a) from read/keyword.js (rdKw); "is every creature type" is a static of its own
   if ((def.keywords.has('changeling') && require('./read/keyword').kw1(def, 'changeling')) || /\b(this (creature|card|token) )?is every creature type\b/i.test(def.text || '')) { def.subLc = everyType(def.subLc); def.changeling = true; }
   if (def.keywords.has('devoid') && require('./read/keyword').kw1(def, 'devoid')) def.colors = [];
+  enterChoiceStatic(def);                       // e2 (Umori): before the abilities are sorted by kind
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
   def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; def.ninjutsu = null;
   // T223: a Vehicle is a creature only while crewed (Game#isCreature) when it HAS crew (702.122); one with no crew keyword becomes a
