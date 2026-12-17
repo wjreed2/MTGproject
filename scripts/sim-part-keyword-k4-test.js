@@ -90,7 +90,7 @@ const READER = [
   ['Ozai, the Phoenix King', 'firebending', { param: 4, x: null }], ['Zuko, Exiled Prince', 'firebending', { param: 3, x: null }], ['Uncle Iroh', 'firebending', { param: 1, x: null }],
   ['Firebending Student', 'firebending', { param: null, x: "this creature's power" }], ['Sun Warriors', 'firebending', { param: null, x: 'the number of creatures you control' }], ['Zuko, Firebending Master', 'firebending', { param: null, x: 'the number of experience counters you have' }],
   ['District Mascot', 'saddle', { param: 1, wants: true }], ['Bulwark Ox', 'saddle', { param: 1, wants: true }], ['Seraphic Steed', 'saddle', { param: 4, wants: true }], ['Alacrian Jaguar', 'saddle', { param: 1, wants: true }],
-  ['Giant Beaver', 'saddle', null],
+  ['Giant Beaver', 'saddle', { param: 3, wants: true }],   // (e2: "that saddled it this turn" read by filter.js)
   ['Trumpeting Carnosaur', 'discover', { n: 1 }], ['Hidden Nursery', 'discover', { n: 1 }], ["Etali's Favor", 'discover', { n: 1 }], ['Monstrous Vortex', 'discover', { n: 1 }], ['Chimil, the Inner Sun', 'discover', { n: 1 }], ['Daring Discovery', 'discover', { n: 1 }],
   ['Pantlaza, Sun-Favored', 'discover', { n: 1 }], ["Zoyowa's Justice", 'discover', null],
   ['Mai, Jaded Edge', 'exhaust', { n: 1 }], ['Draconautics Engineer', 'exhaust', { n: 2 }], ['Jeong Jeong, the Deserter', 'exhaust', { n: 1 }], ['Loot, the Pathfinder', 'exhaust', { n: 3 }], ['Rocketeer Boostbuggy', 'exhaust', { n: 1 }],

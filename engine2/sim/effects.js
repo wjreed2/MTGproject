@@ -10634,6 +10634,11 @@ function exilePermanents(g, e, ctx, rd, f) {
     blown(o);
   });
   if (air && did && !ctx.announcing) g.bend('air');
+  if (did && rd.withSaddler && !ctx.announcing && ctx.src) {   // e2 (Fortune): the creature that saddled it, up to one
+    const src = ctx.src, home = src.home || g;
+    const rider = src.saddledKey === home.turnKeyOf() ? (src.saddledBy || []).filter(o => o.zone === 'battlefield' && o !== src)[0] : null;
+    if (rider) { const hh = rider.home && rider.home !== g ? rider.home : g; if (hh.move(rider, 'exile', opts) || rider.zone === 'exile') (ctx.exiled = ctx.exiled || []).push(rider); else ownCard(rider); }
+  }
   if (did && !ctx.announcing && !blink && (ctx.exiled || []).length) ctx.last = ctx.exiled.filter(o => o.zone === 'exile');   // "that card" next (Hostage Taker's "you may cast that card")
   return did;
 }

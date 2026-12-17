@@ -1208,5 +1208,42 @@ row("Katara, Water Tribe's Hope (helpers pay)", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+// e2: "a creature that saddled it this turn" (filter.js: mount.saddledBy, Game#saddle)
+console.log('The Gitrog, Ravenous Ride: combat damage to a player: may sacrifice a creature that saddled it; draw X, then up to X lands from hand tapped (X its power)');
+row('The Gitrog, Ravenous Ride', () => {
+  // (a cheap saddler: the AI's optional sacrifice spends only cheap creatures)
+  const H = mk({ me: ['The Gitrog, Ravenous Ride', 'Memnite', 'Grizzly Bears', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const gr = H.put('me:The Gitrog, Ravenous Ride'), mn = H.put('me:Memnite'), gb = H.put('me:Grizzly Bears'), fo = H.put('me:Forest', 'hand');
+  let lib0 = 0;
+  H.turn('me', { main1: () => { g.saddle(gr, [mn]); lib0 = g.you.library.length; }, attack: [['me:The Gitrog, Ravenous Ride', 'op']] });
+  check('the Memnite that saddled it is sacrificed (not the Bears)', mn.zone === 'graveyard' && gb.zone === 'battlefield', [mn.zone, gb.zone, H.log(/Gitrog|sacrific|draw/i, 8)]);
+  check('draw one (its power), then up to one land from hand onto the battlefield tapped', g.you.library.length === lib0 - 1 && fo.zone === 'battlefield' && fo.tapped, [lib0, g.you.library.length, fo.zone, fo.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Giant Beaver: attacking while saddled: a +1/+1 counter on a creature that saddled it this turn');
+row('Giant Beaver', () => {
+  const H = mk({ me: ['Giant Beaver', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const gb = H.put('me:Giant Beaver'), hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre');
+  H.turn('me', { main1: () => { g.saddle(gb, [hg]); }, attack: [['me:Giant Beaver', 'op']] });
+  check('the Giant that saddled it gets the counter, not the Ogre', (hg.counters || {})['+1/+1'] === 1 && !(go.counters || {})['+1/+1'], [hg.counters, go.counters, H.log(/Beaver|counter/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Fortune, Loyal Steed: attacking while saddled: at end of combat, exile it and up to one creature that saddled it, then return them');
+row('Fortune, Loyal Steed', () => {
+  const H = mk({ me: ['Fortune, Loyal Steed', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const fo = H.put('me:Fortune, Loyal Steed'), hg = H.put('me:Hill Giant'); const og = H.put('me:Gray Ogre');
+  const m0 = [fo.moves || 0, hg.moves || 0, og.moves || 0];
+  H.turn('me', { main1: () => { g.saddle(fo, [hg]); }, attack: [['me:Fortune, Loyal Steed', 'op']] });
+  const lg = H.log(/Fortune|exile|return/i, 10);
+  check('Fortune and the Giant blinked at end of combat (both back)', fo.zone === 'battlefield' && hg.zone === 'battlefield' && fo.moves === m0[0] + 2 && hg.moves === m0[1] + 2, [fo.moves, hg.moves, m0, lg]);
+  check('the Ogre stays', og.zone === 'battlefield' && og.moves === m0[2], [og.moves, m0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
