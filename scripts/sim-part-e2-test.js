@@ -2831,6 +2831,23 @@ row('Umori, the Collector', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Aeon Chronicler: Suspend X—{X}{3}{U}, X can\'t be 0: X time counters; each removed while exiled draws a card; the last one off casts it');
+row('Aeon Chronicler', () => {
+  const H = mk({ me: ['Aeon Chronicler', 'Craw Wurm', 'Craw Wurm', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ac = H.put('me:Aeon Chronicler', 'hand');
+  g.you.pool.length = 0; g.you.pool.push('U', 'U', 'U', 'U');
+  check('four mana: X would be 0, no suspend', !g.castable(ac, 'suspend'));
+  g.you.pool.push('U');
+  const info = g.castable(ac, 'suspend');
+  check('five mana: suspend with X = 1', !!info && info.x === 1, info && info.x);
+  if (info) { g.cast(ac, info); H.settle(); }
+  check('exiled with one time counter', ac.zone === 'exile' && ac.counters.time === 1, [ac.zone, ac.counters, H.log(/Aeon|suspend/, 4)]);
+  const h0 = g.you.hand.length;
+  H.turn('op'); H.turn('me', {});
+  check('upkeep: the counter came off (a card drawn for it, plus the draw step) and it was cast', ac.zone === 'battlefield' && H.log(/Aeon Chronicler triggers \(counter_removed\)/, 12).length === 1 && g.you.hand.length === h0 + 2, [ac.zone, h0, g.you.hand.length, H.log(/Aeon|draw|time counter/, 12)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

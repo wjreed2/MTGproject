@@ -7359,7 +7359,7 @@ class Game {
     // Suspend: pay the suspend cost and exile it with time counters; it is cast for free when the last one comes off.
     if (info.mode === 'suspend') {
       // N from read/keyword.js (def.rdKw.suspend.param); an unread "Suspend X" is not suspended
-      const kr = obj.def.rdKw && obj.def.rdKw.suspend, n = kr && kr.param;
+      const kr = obj.def.rdKw && obj.def.rdKw.suspend, n = kr && (kr.param === 'x' ? ((info.x || 0) >= (kr.xMin || 1) ? info.x : 0) : kr.param);   // (Suspend X: the X paid)
       if (!n) { this.skip(obj.def.name, 'suspend: ' + ((kr && kr.unread) || 'no time counters read')); return; }
       this.pay(info.plan);
       this.note(`suspend ${obj.def.name} (${n} time counters)`);

@@ -69,9 +69,11 @@ function readNumbered(def, name, lines) { const sp = SPECIAL[name]; delete SPECI
 function readOne(def, name, lines) {
   if (SPECIAL[name]) return SPECIAL[name](def, lines);
   if (/cycling$/.test(name)) return module.exports.cyclingOf(def, lines);   // P50: every cycling keyword of the card reads the same instances
-  // "Suspend N—{cost}" (702.62a): `param` = N time counters, `cost`; "Suspend X—…" (Aeon Chronicler) is not read
+  // "Suspend N—{cost}" (702.62a): `param` = N time counters, `cost`
   if (name === 'suspend') {
     for (const l of lines) { const m = /^suspend (\d+)\s*[\u2014-]\s*((?:\{[^}]+\})+)$/i.exec(l.trim()); if (m) return { param: +m[1], restriction: null, cost: m[2] }; }
+    // "Suspend X—{X}{3}{U}. X can't be 0." (Aeon Chronicler): X time counters, the X paid (Game#cast suspend: info.x, at least 1)
+    for (const l of lines) { const m = /^suspend x\s*[\u2014-]\s*((?:\{[^}]+\})*\{x\}(?:\{[^}]+\})*)\.\s*x can'?t be 0\.?$/i.exec(l.trim()); if (m) return { param: 'x', xMin: 1, restriction: null, cost: m[1].toUpperCase() }; }
     return { unread: lines.find(l => /^suspend\b/i.test(l)) || '(no printed line)' };
   }
   if (NUMBERED.has(name)) {
