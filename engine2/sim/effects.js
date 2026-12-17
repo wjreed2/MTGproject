@@ -11703,6 +11703,7 @@ function pickLooked(g, e, rd, ctx) {
     let lmv = null;
     if (rd.find && rd.find.mv) { const m = rd.find.mv; if (m.ref) return skip(g, ctx, 'pick: mana value of "' + m.ref + '" not read for cards looked at'); lmv = m.amt ? (F.quantity(g, m.amt, ctx, 0) || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n; }
     const cands = looked.filter(o => RSL.fits(rd.find, o.def, { mv: lmv, selfName: ctx.src ? ctx.src.def.name : '', yourTypes, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) }) && (!rd.chosenType || (ctx.chosenCardType ? o.def.types.has(String(ctx.chosenCardType).toLowerCase()) : (!!ct && ((o.def.subLc || []).includes(ct) || o.def.changeling))))   // (T326 day D, Alrund: a card type chosen by this ability, read/choose.js card_type)
+      && (!(rd.find && rd.find.sameNamePerm) || (g.table ? g.table.games : [g]).some(h => !h.eliminated && h.bf.some(p => p.def && p.def.name === o.def.name)))   // T326 (read/search_library.js sameNamePerm, Mitotic Manipulation)
       && (!rd.shareEvt || (!!shareE && (o.def.changeling || (ctx.evt.obj.def && ctx.evt.obj.def.changeling && (o.def.subLc || []).length > 0) || (o.def.subLc || []).some(t => shareE.has(t))))));   // T245 (Conjurer's Mantle)
     const n = rd.n === 'all' ? cands.length : rd.n;
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'pick: how many');

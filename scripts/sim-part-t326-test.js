@@ -15604,5 +15604,17 @@ row('no flier: no target, no fight; the pump still', () => {
   const k = g.bf.find(o => o.def.name === 'Kraul Harpooner');
   check('Hill Giant untouched, Harpooner 4/2', hg.zone === 'battlefield' && !hg.damage && !!k && g.chars(k).power === 4, [hg.damage, k && g.chars(k).power, H.log(/Harpooner|fight/i, 6)]);
 });
+// (Mitotic Manipulation: "You may put one of those cards onto the battlefield if it has the same name as a permanent."
+// (read/search_library.js sameNamePerm, effects.js pickLooked))
+console.log('Mitotic Manipulation: look at the top seven; may put one onto the battlefield if a permanent has its name; the rest on the bottom');
+for (const ai of [true, false]) row(`${ai ? 'AI' : 'person'}: op's Hill Giant on the battlefield: my Hill Giant comes in, the bigger Craw Wurm does not`, () => {
+  const H = mk({ me: ['Mitotic Manipulation', 'Hill Giant', 'Craw Wurm', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('op:Hill Giant'); const cs = ['Hill Giant', 'Craw Wurm', 'Gray Ogre'].map(n => top(H, 'me:' + n)); H.settle();
+  if (!ai) H.ans.cards = ['Craw Wurm'];
+  H.cast('me:Mitotic Manipulation', { pool: ['U', 'U', 'C', 'C', 'C'] }); H.settle();
+  check('my Hill Giant on the battlefield', cs[0].zone === 'battlefield' || (!ai && cs[0].zone === 'library'), [cs.map(c => c.zone), H.log(/Mitotic|battlefield|Giant/i, 6)]);
+  check('Craw Wurm and Gray Ogre not on the battlefield', cs[1].zone === 'library' && cs[2].zone === 'library', cs.map(c => c.zone));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
