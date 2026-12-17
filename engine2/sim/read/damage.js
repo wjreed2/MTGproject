@@ -548,6 +548,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // T326 (Pia's Revolution): "… unless target opponent has this enchantment deal 3 damage to them": this source, to that opponent
   // (the branch's condition, effects.js runList unless_tp_dmg, deals it)
   if (cl && /\bunless target opponent has this (?:enchantment|creature|artifact|permanent)$/.test(cl.subj) && e.target && e.target.who === 'target_opponent' && /\bdeal (?:\d+|one|two|three|four|five|six|seven) damage to them$/.test(lc(W).trim())) { rd.from = 'self'; rd.to = 'player'; rd.player = 'target_opponent'; rd.unlessTp = true; return rd; }
+  // "… then draws that many cards minus one, or this creature deals damage …" (Sycorax Commander's villainous choice): the
+  // second choice's own subject after ", or "
+  if (cl && cl.subj && /, or (?:this (?:creature|permanent|artifact|enchantment)|~)$/.test(cl.subj) && /\bvillainous choice\b/.test(at)) cl.subj = cl.subj.replace(/^.*, or /, '');
   const src = sourceOf(cl ? cl.subj : '', def, hd, prev);
   if (src) Object.assign(rd, src);
   else if (cl && cl.subj) { rd.unread = 'source: ' + cl.subj.slice(0, 60); return rd; }

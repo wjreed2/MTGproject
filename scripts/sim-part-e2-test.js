@@ -2801,6 +2801,18 @@ row('Cryptic Spires', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Sycorax Commander: enters, each opponent faces a villainous choice: discard their hand and draw that many minus one, or take damage equal to cards in hand');
+row('Sycorax Commander', () => {
+  const H = mk({ me: ['Sycorax Commander'], op: ['Craw Wurm', 'Craw Wurm', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); for (let i = 0; i < 3; i++) H.put('op:Craw Wurm', 'hand');
+  op.you.library.slice(0, 5);
+  const h0 = op.you.hand.length, l0 = op.you.life;
+  H.cast('me:Sycorax Commander', { pool: ['R', 'R', 'B', 'B', 'B'] });
+  const hand = op.you.hand.length, lost = l0 - op.you.life;
+  check('op chose: hand of ' + h0 + ' became ' + (h0 - 1) + ' (discard, draw that many minus one), or took ' + h0 + ' damage', (hand === h0 - 1 && lost === 0) || (hand === h0 && lost === h0), [h0, hand, lost, H.log(/villain|discard|draw|damage/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
