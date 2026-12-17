@@ -71,6 +71,13 @@ function read(e, a, def, where) {
     G.common(e, w, rd, at); if (rd.unread && !/^who: /.test(rd.unread)) return rd;
     delete rd.unread; rd.who = 'that'; rd.thatIs = 'attacker'; return rd;
   }
+  // T326: "Whenever this creature is dealt combat damage, you gain that much life and attacking player loses that much life"
+  // (Souls of the Faultless): the attacking player is the active player in combat (506.2; effects.js thatSeat 'combat_attacker'),
+  // never a target, whoever the data names
+  if (!atkTrig && /\bcombat damage\b/.test(lc(at)) && /^(?:and |then )?(?:the )?attacking player loses (?:\w+|x|that much) life$/.test(w.replace(/\.$/, ''))) {
+    G.common(e, w, rd, at); if (rd.unread && !/^who: /.test(rd.unread)) return rd;
+    delete rd.unread; rd.who = 'that'; rd.thatIs = 'combat_attacker'; return rd;
+  }
   // T114: "defending player loses N life" on an attack trigger: the player the attacking creature attacks (effects.js thatSeat,
   // rd.thatIs 'defending': F.defendingGame), never the event's other player (a forwarded attack's `opp` is the ATTACKING
   // player: Spiteful Returned bestowed on an opponent's creature)

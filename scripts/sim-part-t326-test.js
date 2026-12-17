@@ -16006,5 +16006,54 @@ row("Trial of Agony with only one opponent creature: no legal pair, can't be cas
   const r = H.cast('me:Trial of Agony', { keepTurn: true, pool: ['R', 'C'] });
   check('nothing dealt damage', !hg.damage && !cw.damage && hg.zone === 'battlefield', [r && r.zone, hg.damage, cw.damage, H.log(/Trial/i, 4)]);
 });
+console.log("Souls of the Faultless: whenever this creature is dealt combat damage, you gain that much life and attacking player loses that much life");
+for (const ai of [true, false]) row(`op's Hill Giant blocked by Souls: I gain 3, op (the attacker) loses 3, op2 at 5 life untouched, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Souls of the Faultless'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  H.put('me:Souls of the Faultless'); H.put('op:Hill Giant'); H.G('op2').you.life = 5; H.settle();
+  const g = H.G('me'), o = H.G('op'), l0 = g.you.life, o0 = o.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Souls of the Faultless': 'op:Hill Giant' } } });
+  check('I gain 3', g.you.life - l0 === 3, g.you.life - l0);
+  check('op loses 3, op2 stays at 5', o.you.life - o0 === -3 && H.G('op2').you.life === 5, [o.you.life - o0, H.G('op2').you.life, H.log(/Souls|life/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Leshrac's Sigil: whenever an opponent casts a green spell, you may pay {B}{B}; if you do, look at that player's hand, choose a card, they discard it");
+for (const ai of [true, false]) for (const caster of ['op', 'op2']) row(`${caster} casts Llanowar Elves: ${caster} discards the card I choose, the other opponent keeps theirs, ${ai ? 'AI' : 'person'}`, () => {
+  const other = caster === 'op' ? 'op2' : 'op';
+  const H = mk({ me: ["Leshrac's Sigil"], [caster]: ['Llanowar Elves', 'Lightning Bolt', 'Hill Giant'], [other]: ['Gray Ogre'] }, { ai, cards });
+  H.put("me:Leshrac's Sigil"); H.put(caster + ':Lightning Bolt', 'hand'); H.put(caster + ':Hill Giant', 'hand'); H.put(other + ':Gray Ogre', 'hand');
+  H.G('me').you.pool.push('B', 'B');
+  if (!ai) { H.ans.may_pay = true; H.ans.discard_pick = 'Lightning Bolt'; }
+  H.cast(caster + ':Llanowar Elves', { keepTurn: true, keepPool: true });
+  const hand = H.z(caster, 'hand');
+  check(`${caster} discarded one card${ai ? '' : ' (Lightning Bolt, the one I chose)'}`, hand.length === 1 && (ai || hand[0] === 'Hill Giant'), [hand, H.z(caster, 'graveyard'), H.log(/Sigil|discard/i, 4), H.asked]);
+  check(`${other} keeps Gray Ogre`, H.z(other, 'hand').includes('Gray Ogre'), H.z(other, 'hand'));
+  check('{B}{B} paid', H.G('me').you.pool.length === 0, H.G('me').you.pool);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Stampede Surfer: whenever this creature attacks, for each opponent, create a 2/2 Boar tapped and attacking that opponent");
+for (const ai of [true, false]) row(`Surfer attacks op: one Boar at op, one at op2, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Stampede Surfer'], op: [], op2: [] }, { ai, cards });
+  const su = H.put('me:Stampede Surfer'); const p = H.G('me').chars(su).power;
+  H.turn('me', { attack: [['me:Stampede Surfer', 'op']] });
+  const boars = H.G('me').bf.filter(x => x.def.name === 'Boar');
+  check('two Boars, tapped', boars.length === 2 && boars.every(b => b.tapped), boars.length);
+  check('op takes the Surfer and one Boar, op2 one Boar', H.G('op').you.life === 40 - p - 2 && H.G('op2').you.life === 38, [p, H.G('op').you.life, H.G('op2').you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("The Spear of Bashenga: whenever equipped creature attacks the monarch, destroy target tapped nonland permanent that player controls");
+for (const ai of [true, false]) for (const mon of ['op', 'op2']) row(`equipped Hill Giant attacks op; ${mon} is the monarch: ${mon === 'op' ? "op's tapped Mind Stone is destroyed" : 'no trigger'}; op2's stays, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['The Spear of Bashenga', 'Hill Giant'], op: ['Mind Stone'], op2: ['Mind Stone'] }, { ai, cards });
+  const hg = H.put('me:Hill Giant'), sp = H.put('me:The Spear of Bashenga'); sp.attachedTo = hg;
+  const m1 = H.put('op:Mind Stone'), m2 = H.put('op2:Mind Stone'); m1.tapped = true; m2.tapped = true;
+  for (const s of ['me', 'op', 'op2']) H.G(s).you.monarch = false; H.G(mon).you.monarch = true; H.settle();
+  if (!ai) H.ans.targets = ['Mind Stone'];
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check(mon === 'op' ? "op's Mind Stone destroyed" : "op's Mind Stone stays", (m1.zone === 'graveyard') === (mon === 'op'), [m1.zone, H.log(/Spear|destroy/i, 4)]);
+  check("op2's Mind Stone stays", m2.zone === 'battlefield', m2.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
