@@ -9383,5 +9383,14 @@ row('Hauntwoods Shrieker {1}{G}: reveals my face-down Hill Giant: a creature car
     check('no gaps', H.skips().length === 0, H.skips());
   }
 });
+row('Extraction Integrant: my Bronze Sable (artifact creature) has menace and "whenever a creature blocks this creature, it gets -1/-1": op\'s Grizzly Bears and Gray Ogre (2/2s) block it: each 1/1, both die to its 2 damage', () => {
+  const H = mk({ me: ['Extraction Integrant', 'Bronze Sable'], op: ['Grizzly Bears', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  H.put('me:Extraction Integrant'); const bs = H.put('me:Bronze Sable'); const b1 = H.put('op:Grizzly Bears'), b2 = H.put('op:Gray Ogre'); H.settle();
+  check('Sable has menace', H.G('me').hasKw(bs, 'menace'), [H.kws('me:Bronze Sable')]);
+  let pts = null;
+  H.turn('me', { attack: [['me:Bronze Sable', 'op']], main2: () => { pts = [b1, b2].map(b => b.zone === 'battlefield' ? H.G('op').chars(b).power + '/' + H.G('op').chars(b).toughness : b.zone); } }, { op: { blocks: { 'op:Grizzly Bears': 'me:Bronze Sable', 'op:Gray Ogre': 'me:Bronze Sable' } } });
+  check('both blockers -1/-1: 1/1 each, the Sable\'s 2 damage (1 each) kills both', pts && pts.every(p => p !== 'battlefield' && !/\//.test(p)), [pts, H.log(/block|-1\/-1|Integrant|Sable/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
