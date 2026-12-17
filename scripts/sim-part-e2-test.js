@@ -2848,6 +2848,25 @@ row('Aeon Chronicler', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('River Song: you draw from the bottom of your library; whenever an opponent scries, surveils, or searches their library, +1/+1 counter, then damage to them equal to its power');
+row('River Song', () => {
+  const H = mk({ me: ['River Song', 'Craw Wurm', 'Lightning Bolt'], op: ['Opt', 'Rampant Growth', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const R = H.put('me:River Song');
+  const top = H.put('me:Lightning Bolt', 'library'), bot = H.put('me:Craw Wurm', 'library');
+  g.you.library.splice(g.you.library.indexOf(top), 1); g.you.library.unshift(top);
+  g.you.library.splice(g.you.library.indexOf(bot), 1); g.you.library.push(bot);
+  g.draw(1);
+  check('draw: the bottom card (Craw Wurm), not the top (Lightning Bolt)', bot.zone === 'hand' && top.zone === 'library', [bot.zone, top.zone]);
+  const p0 = g.chars(R).power, l0 = op.you.life;
+  H.put('op:Opt', 'hand'); H.cast('op:Opt', { pool: ['U'] }); H.settle();
+  check('op scries: River Song gets a +1/+1 counter and deals its power to op', g.chars(R).power === p0 + 1 && op.you.life === l0 - (p0 + 1), [p0, g.chars(R).power, l0, op.you.life, H.log(/River Song|scr/, 6)]);
+  const p1 = g.chars(R).power, l1 = op.you.life;
+  H.put('op:Forest', 'library'); H.put('op:Rampant Growth', 'hand'); H.cast('op:Rampant Growth', { pool: ['G', 'G'] }); H.settle();
+  check('op searches their library: again', g.chars(R).power === p1 + 1 && op.you.life === l1 - (p1 + 1), [p1, g.chars(R).power, l1, op.you.life, H.log(/River Song|search/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -1998,7 +1998,9 @@ class Game {
           for (const o of rest) this.move(o, 'library', { bottom: true });
           continue;
         } }
-      const c = this.you.library[0];
+      // "You draw cards from the bottom of your library rather than the top" (River Song; read/draw.js rd.bottom)
+      const fromBottom = this.bf.some(o => !o.phasedOut && !o.neutered && (o.def.replacements || []).some(r => (r.a.effects || []).some(e => e && e.op === 'draw' && e.rd && e.rd.bottom)));
+      const c = fromBottom ? this.you.library[this.you.library.length - 1] : this.you.library[0];
       if (!c) {
         // Laboratory Maniac / Jace, Wielder of Mysteries: a replacement, the game is won instead of the draw (614.1a)
         const lab = this.rules().labman;
@@ -3789,9 +3791,11 @@ class Game {
         }
         const rdSc = tr.event === 'scry_or_surveil' && !rec.keyword ? RSCT.trigger(rec) : null;
         if (rdSc) {
-          if (event !== 'scry_or_surveil') continue;
+          const srch = event === 'searches_library' && rdSc.search;
+          if (event !== 'scry_or_surveil' && !srch) continue;
           if (rdSc.unread) { this.skip(src.def.frontName || src.def.name, 'scry trigger not read: ' + rdSc.unread); continue; }
-          if (evt.controller === 'opp' || !rdSc.kinds.includes(evt.kind)) continue;
+          if (rdSc.opp ? evt.controller !== 'opp' : evt.controller === 'opp') continue;
+          if (srch ? !evt.own : !rdSc.kinds.includes(evt.kind)) continue;
           if (rdSc.bottom && !evt.bottom) continue;
           if (rdSc.first && !(this.scryTurn && this.scryTurn.k === (this.table ? this.table.turnId() : this.turnKey) && this.scryTurn[evt.kind] === 1)) continue;   // T326 batch 11: the first this turn
           if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;   // T93: a graveyard trigger (Blood Operative, Council's Deliberation) hears it from the graveyard

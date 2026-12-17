@@ -259,6 +259,8 @@ function one(rec, def) {
     const fl = ys => { for (const y of ys || []) if (y && typeof y === 'object') { Object.defineProperty(y, 'rdBy', { value: 'replacement', configurable: true, writable: true, enumerable: false }); fl(y.sub); } }; fl(effs);
     return { form: 'by', by: 'life_zero', cls: { kind: 'read_elsewhere' } };
   }
+  // "You draw cards from the bottom of your library rather than the top" (River Song): read/draw.js rd.bottom, Game#draw
+  if (/^you draw cards from the bottom of your library rather than the top$/.test(t) && effs.length && effs.every(x => x && x.op === 'draw')) return { form: 'by', by: 'draw', cls: { kind: 'read_elsewhere' } };
   if (/^if you would flip a coin, instead flip two coins and ignore one$/.test(t) && def && def.coinThumb) return { form: 'by', by: 'flip_coin', cls: { kind: 'read_elsewhere' } };
   if (/^if (?:a player|an opponent) would begin an extra turn, that player skips that turn instead$/.test(t) && def && (def.skipStatic || []).some(r => r.step === 'extra_turn' && r.who === (/^if a player/.test(t) ? 'all' : r.who))) return { form: 'by', by: 'skip_step', cls: { kind: 'read_elsewhere' } };
   if (/^buyback \{[^}]*\}$/.test(t) && def && def.keywords && def.keywords.has && def.keywords.has('buyback')) {
