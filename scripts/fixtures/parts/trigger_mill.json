@@ -33,7 +33,7 @@
 {"card":"Compost","variation":"'a black card is put into an opponent's graveyard from anywhere' (T219: colour): op mills a black card: I draw (3 seats)","seats":3,"steps":[{"put":"me:Compost"},{"top":["me:Opt"]},{"top":["op:Brainspoil"]},{"run":"mill:op:1"},{"expect":{"drew Opt":"hand:me:Opt:yes"}}]},
 {"card":"Slogurk, the Overslime","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Slogurk, the Overslime:mill:read"}}]},
 {"card":"Skola Grovedancer","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Skola Grovedancer:mill:read"}}]},
-{"card":"Wan Shi Tong, All-Knowing","variation":"its mill-event head is not read: words:trigger:mill (a tail)","steps":[{"expect":{"read":"trig:Wan Shi Tong, All-Knowing:mill:unread"}}]},
+{"card":"Wan Shi Tong, All-Knowing","variation":"its 'put into any library' head is read (T326: hear to_library; played in sim-part-t326-test.js)","steps":[{"expect":{"read":"trig:Wan Shi Tong, All-Knowing:mill:read"}}]},
 {"card":"Narcomoeba","variation":"'when this card is put into your graveyard from your library', heard from the graveyard (T229; played in sim-part-t229-test.js)","steps":[{"expect":{"read":"trig:Narcomoeba:mill:read"}}]},
 {"card":"Nihilith","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Nihilith:mill:read"}}]},
 {"card":"Vulturous Zombie","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Vulturous Zombie:mill:read"}}]},
