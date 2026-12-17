@@ -886,6 +886,7 @@ class Game {
           : tw === 'chosen' ? !!m.obj && to === (m.obj.chosenPlayer && (m.obj.chosenPlayer.game || m.obj.chosenPlayer))
           : tw === 'that_side' ? !!m.that && to === m.that
           : tw === 'chosen_other' ? !!m.obj && !!to && to !== srcCtl && (m.obj.chosenPlayers || []).includes(to)   // T326 (Bitter Feud: the other of the two)
+          : tw === 'host' ? !!o.obj && !!m.obj && o.obj === m.obj.attachedTo   // e2 (Inquisitor's Flail): "to equipped creature"
           : tw === 'player_battle' ? toPlayer || (!!o.obj && o.obj.def.types.has('battle')) : false;
         if (ok) mods.push({ h, m });
       }

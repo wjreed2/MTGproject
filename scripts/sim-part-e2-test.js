@@ -833,5 +833,20 @@ row('Displaced Dinosaurs', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Inquisitor's Flail: equipped creature deals double combat damage, and takes double combat damage from other creatures");
+row("Inquisitor's Flail", () => {
+  const H = mk({ me: ["Inquisitor's Flail", 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const hg = H.put('me:Hill Giant'); hg.sick = false; H.put("me:Inquisitor's Flail");
+  H.activate("me:Inquisitor's Flail", 0, { aim: 'me:Hill Giant', pool: ['C', 'C'] });
+  const life = o.you.life;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('the Giant connects for 6', o.you.life === life - 6, [life, o.you.life, H.log(/damage|Flail/i, 4)]);
+  const og = H.put('op:Gray Ogre'); og.sick = false; hg.tapped = false;
+  H.turn('op', { attack: [['op:Gray Ogre', 'me']] }, { me: { blocks: { 'me:Hill Giant': 'op:Gray Ogre' } } });
+  check('blocking the Ogre: the Giant takes 4 and dies; the Ogre takes 6 and dies', hg.zone === 'graveyard' && og.zone === 'graveyard', [hg.zone, og.zone, H.log(/damage/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

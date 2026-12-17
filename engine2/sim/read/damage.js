@@ -442,7 +442,8 @@ function toOf(w) {
   if (/^the chosen player or a permanent they control$/.test(s)) return 'chosen';
   if (/^that player or a permanent that player controls$/.test(s)) return 'that_side';
   if (/^the other chosen player or a permanent that player controls$/.test(s)) return 'chosen_other';   // T326 (Bitter Feud)
-  if (/^a player or battle$/.test(s)) return 'player_battle';   // Rankle and Torbran
+  if (/^a player or battle$/.test(s)) return 'player_battle';
+  if (/^(?:equipped|enchanted) creature$/.test(s)) return 'host';   // e2 (Inquisitor's Flail): the permanent the replacement's source is attached to   // Rankle and Torbran
   return null;
 }
 function modOf(e, a, W, def) {
