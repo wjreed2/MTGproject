@@ -2644,17 +2644,20 @@ function k2Cost(words, name) {
   if (mana) return /\{X\}/i.test(mana) && name !== 'overload' ? null : { cost: mana, parts: [] };
   const bits = w.split(/,\s*/), ms = bits.filter(s => /^(?:\{[^}]+\})+$/.test(s.trim())), rest = bits.filter(s => !/^(?:\{[^}]+\})+$/.test(s.trim()));
   if (ms.some(s => /\{X\}/i.test(s))) return null;
-  let exileN = null;
+  let exileN = null, exileTypes = null;
   const other = [];
   for (const p of rest) {
     const m = name === 'escape' && /^exile (\w+) other cards? from your graveyard$/i.exec(p.trim());
     if (m && (K2_NUMW[m[1].toLowerCase()] || /^\d+$/.test(m[1])) && exileN == null) { exileN = K2_NUMW[m[1].toLowerCase()] || +m[1]; continue; }
+    // e2 (Nethergoyf): "Exile any number of other cards from your graveyard with four or more card types among them" (Game#escapeTypesPick)
+    const mt = name === 'escape' && /^exile any number of other cards from your graveyard with (\w+) or more card types among them$/i.exec(p.trim());
+    if (mt && K2_NUMW[mt[1].toLowerCase()] && exileN == null) { exileN = 0; exileTypes = K2_NUMW[mt[1].toLowerCase()]; continue; }
     other.push(p.trim());
   }
   let parts = [];
   if (other.length) { const pc = require('../cards').parseOptCost(other.join(', ')); if (!pc || pc.mana.generic || pc.mana.pips.length) return null; parts = pc.parts; }
   if (name === 'escape' && exileN == null) return null;   // 702.138a: an escape cost always exiles other cards
-  return Object.assign({ cost: ms.length ? ms.join('').toUpperCase() : '{0}', parts }, exileN != null ? { exileN } : {});
+  return Object.assign({ cost: ms.length ? ms.join('').toUpperCase() : '{0}', parts }, exileN != null ? { exileN } : {}, exileTypes ? { exileTypes } : {});
 }
 function k2Read(name) {
   return (def, lines) => {
@@ -2721,7 +2724,7 @@ module.exports.overloadWhy = overloadWhy;
 function spliceWhy(def) { return null; }
 for (const k of K2_KW) { DONE.push(k); SPECIAL[k] = k2Read(k); if (k === 'splice') { const b1 = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = b1(def, lines), why = !r.unread && !r.notPrinted && spliceWhy(def); return why ? { unread: why } : r; }; } if (k === 'overload') { const b0 = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = b0(def, lines), why = !r.unread && !r.notPrinted && overloadWhy(def); return why ? { unread: why } : r; }; } if (k === 'disturb') { const base = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = base(def, lines), why = !r.unread && !r.notPrinted && disturbFaceUnread(def.backDef); return why ? { unread: why } : r; }; } module.exports.KEEP_PLAY_KW.add(k); }
 /** K2: the read cost of one of these keywords, { mana, parts, exileN?, onto? }, or null (absent, unread, or not the card's own). */
-module.exports.k2Cost = function (def, name) { const r = kw(def, name); return r && !r.notPrinted && r.cost ? { mana: r.cost, parts: r.parts || [], exileN: r.exileN, onto: r.onto, words: r.words } : null; };
+module.exports.k2Cost = function (def, name) { const r = kw(def, name); return r && !r.notPrinted && r.cost ? { mana: r.cost, parts: r.parts || [], exileN: r.exileN, exileTypes: r.exileTypes, onto: r.onto, words: r.words } : null; };
 module.exports.K2_KW = K2_KW;
 module.exports.actions = actions;   // K3
 // ---------------------------------------------------------------------------------------------------------------------

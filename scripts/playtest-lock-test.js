@@ -840,7 +840,7 @@ async function poolTests() {
   const L = require('./playtest-card-lock');
   const mk = (name, k, line) => ({ name, keywords: new Map([[k, null]]), text: line, abilities: [], statics: [] });
   // (T326: a plain overload cost with X, Street Spasm's "Overload {X}{X}{R}{R}", is read now: the unread case adds a non-mana part)
-  const CASES = [['escape', 'Escape—{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them.', 'Escape—{3}{B}{B}, Exile four other cards from your graveyard.'],
+  const CASES = [['escape', 'Escape—{2}{B}, Exile any number of other cards from your graveyard with total mana value 10 or greater.' /* (Nethergoyf's types wording is read now: e2) */, 'Escape—{3}{B}{B}, Exile four other cards from your graveyard.'],
     ['overload', 'Overload {X}{X}{R}{R}, Discard a card.', 'Overload {6}{U}'], ['blitz', 'Blitz—{2}{R}, Exile a creature card from your graveyard.', 'Blitz—{2}{B}{B}, Pay 2 life.'],
     ['entwine', 'Entwine {X}', 'Entwine—Sacrifice two lands.'], ['splice', 'Splice onto Arcane—Discard two cards and pay {X}.', 'Splice onto Arcane {1}{R}'],
     ['dash', 'Dash {X}{R}', 'Dash {1}{R}'], ['disturb', 'Disturb {X}', 'Disturb {1}{W}'], ['encore', 'Encore—{X}, Exile a creature card.', 'Encore {5}{R}'], ['embalm', 'Embalm—{1}, Exile a creature card from your graveyard.', 'Embalm {W}']];

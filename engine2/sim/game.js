@@ -6583,6 +6583,7 @@ class Game {
     if (mode === 'mutate' && (!this.mutateHost(obj) || !(RKW.kw(d, 'mutate') && RKW.kw(d, 'mutate').cost))) return null;   // mutate: onto a non-Human creature you own; K6b: its cost read (read/keyword.js)
     // Escape: from the graveyard, for the escape cost and exiling N other cards from the graveyard.
     let escapeN = 0;
+    if (mode === 'escape' && escapeTypes(d) && escapeTypesPick(this.you.graveyard.filter(o => o !== obj), escapeTypes(d)) == null) return null;   // e2 (Nethergoyf)
     if (mode === 'escape') { escapeN = escapeExile(d); if (escapeN == null) { const eg = this.escapeGrant(obj); if (eg) escapeN = eg.n; } if (obj.zone !== 'graveyard' || escapeN == null || this.you.graveyard.filter(o => o !== obj).length < escapeN) return null; }
     // An Aura spell targets what it will enchant (303.4a, 601.2c): with no legal object it can't be cast. "Enchant opponent"
     // (Tenuous Truce): an opponent it can target. An enchant line not read (rdKw.enchant.unread: Game#audit records it): never cast.
@@ -7472,6 +7473,7 @@ class Game {
       const n = escapeExile(d) != null ? escapeExile(d) : ((info.escapeGrant || this.escapeGrant(obj) || {}).n || 0), cands = this.you.graveyard.filter(o => o !== obj);
       const picks = (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n);
       for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
+      if (escapeTypes(d)) for (const o of escapeTypesPick(cands, escapeTypes(d)) || []) if (!picks.includes(o)) picks.push(o);   // e2 (Nethergoyf): cards with N card types among them
       this.note(`    escape: exiles ${picks.map(o => o.def.name).join(', ')}`);
       for (const o of picks) this.move(o, 'exile');
       obj.escaped = true;
@@ -10974,6 +10976,19 @@ function cardWordFits(d, w) {
 }
 const bestowHosts = (g, obj) => g.bf.concat(g.foreignBf()).filter(o => { const h = o.home || g; return o !== obj && o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && !h.hasKw(o, 'shroud') && effects.legalTarget(g, o, { src: obj }); });
 const escapeExile = d => { const a = (d.alternative || []).find(x => x.name === 'escape'); if (!a) return null; const kc = RKW.k2Cost(d, 'escape'); if (kc) return kc.exileN; /* K2: read/keyword.js (unread: the old reading, the lock keeps the card out) */ const m = /exile (\w+) other cards? from your graveyard/i.exec(a.cost || a.text || ''); if (!m) return null; const W = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 }; return W[m[1].toLowerCase()] || +m[1] || null; };
+const escapeTypes = d => { const kc = (d.alternative || []).some(x => x.name === 'escape') ? RKW.k2Cost(d, 'escape') : null; return (kc && kc.exileTypes) || null; };
+/** e2 (Nethergoyf): the fewest cards (each adding a card type not yet among them, fewest types first) with n card types among them, or null. */
+function escapeTypesPick(cands, n) {
+  const tys = o => CARD_TYPES.filter(t => o.def.types && o.def.types.has(t));
+  const have = new Set(), picks = [];
+  while (have.size < n) {
+    let best = null, gain = 0;
+    for (const o of cands) { if (picks.includes(o)) continue; const k = tys(o).filter(t => !have.has(t)).length; if (k > gain || (k === gain && k && best && (o.def.mv || 0) < (best.def.mv || 0))) { best = o; gain = k; } }
+    if (!best || !gain) return null;
+    picks.push(best); for (const t of tys(best)) have.add(t);
+  }
+  return picks;
+}
 /** "As this enchantment enters, choose Mardu or Jeskai." with "• Mardu — …" abilities: the names, lower case, or null. */
 const namedModes = d => require('./read/choose').namedModes(d);
 const RCH = require('./read/choose');   // P48: read/choose.js reads the words

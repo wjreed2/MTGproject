@@ -2437,6 +2437,21 @@ row('Elrond: Preordain scries 2: a +1/+1 counter on two of my creatures', () => 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Nethergoyf: Escape—{2}{B}, exile any number of other cards from your graveyard with four or more card types among them');
+for (const four of [false, true]) row(`Nethergoyf escape: ${four ? 'four card types in the graveyard: cast, the fewest cards exiled' : 'three card types: no escape'}`, () => {
+  const H = mk({ me: ['Nethergoyf', 'Hill Giant', 'Gray Ogre', 'Lightning Bolt', 'Forest', 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ng = H.put('me:Nethergoyf', 'graveyard');
+  const gy = ['Hill Giant', 'Gray Ogre', 'Lightning Bolt', 'Forest'].concat(four ? ['Sol Ring'] : []).map(n => H.put('me:' + n, 'graveyard'));
+  g.you.pool.push('B', 'C', 'C');
+  const inf = g.castable(ng, 'escape');
+  if (!four) { check('not castable with escape', !inf, inf && inf.mode); check('no gaps', H.skips().length === 0, H.skips()); return; }
+  if (inf) { g.cast(ng, inf); g.flush(); H.settle(); }
+  const ex = gy.filter(o => o.zone === 'exile').map(o => o.def.name).sort();
+  check('cast with escape: on the battlefield', !!inf && ng.zone === 'battlefield' && ng.escaped, [!!inf, ng.zone, H.log(/Nethergoyf|escape/i, 6)]);
+  check('four cards exiled, one of each type (one of the two creatures kept)', ex.length === 4 && ['Forest', 'Lightning Bolt', 'Sol Ring'].every(n => ex.includes(n)) && ex.includes('Hill Giant') !== ex.includes('Gray Ogre'), ex);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
