@@ -236,9 +236,13 @@ function read(e, a, def, where, ptext, prev, effs) {
     //   of target non-Aura permanent." (Mirrorform); "Shards you control become copies of it until the next end step." (Niko,
     //   Light of Hope: what the effect before it chose, as it last existed if it has left: 608.2h)
     const K = '(creature|artifact|enchantment|land|permanent)';
-    const ca = new RegExp('^choose (target|an?) ' + K + ' you control\\. each other \\2 you control becomes a copy of that \\2( until end of turn)?$').exec(t);
-    if (ca && (ca[1] === 'target') === !!(e.target && e.target.n_targets === 1)) {
+    // (e2 Augmenter Pugilist // Echoing Equation: "… becomes a copy of it until end of turn, except those creatures aren't legendary
+    // [if the chosen creature is legendary]": not legendary (when the chosen one is not, the copies are not either))
+    const ca = new RegExp('^choose (target|an?) ' + K + ' you control\\. each other \\2 you control becomes a copy of (?:that \\2|it)( until end of turn)?(, except those [a-z]+s aren\'t legendary(?: if the chosen [a-z]+ is legendary)?)?$').exec(t);
+    const scopeOnly = !!(e.target && !e.target.n_targets && e.target.object && e.target.object.all && e.target.object.other);   // (Echoing Equation: the data filed the "each other" scope as the target; the chosen one is the effect's own target)
+    if (ca && (ca[1] === 'target' ? !!(e.target && (e.target.n_targets === 1 || scopeOnly)) : !(e.target && e.target.n_targets === 1))) {
       rd.form = 'each_become'; rd.scope = { you: true, types: [ca[2]] }; rd.until = ca[3] ? 'eot' : null;
+      if (ca[4]) rd.except = { notLegendary: true };
       if (ca[1] === 'target') rd.ownTarget = { types: [ca[2]] }; else rd.choose = { types: [ca[2]] };
       return rd;
     }

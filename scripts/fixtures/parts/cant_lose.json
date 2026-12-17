@@ -553,10 +553,9 @@
   },
   {
    "card": "Gideon of the Trials",
-   "variation": "tail (unread)",
+   "variation": "the emblem's \"as long as you control a Gideon planeswalker, you can't lose the game and your opponents can't win the game\": read (e2; played in scripts/sim-part-e2-test.js)",
    "text": "\u2026",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Pact Weapon",

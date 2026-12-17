@@ -3275,6 +3275,15 @@ row('Vault 112: Sadistic Simulation', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Augmenter Pugilist // Echoing Equation: choose target creature you control; each other creature you control becomes a copy of it until end of turn');
+row('Augmenter Pugilist', () => {
+  const H = mk({ me: ['Augmenter Pugilist', 'Hill Giant', 'Savannah Lions', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'), sl = H.put('me:Savannah Lions'), cw = H.put('me:Craw Wurm');
+  H.put('me:Augmenter Pugilist', 'hand'); H.cast('me:Augmenter Pugilist', { mode: 'back', pool: ['U', 'U', 'C', 'C', 'C'], aim: cw }); H.settle();
+  check('Hill Giant and Savannah Lions are copies of Craw Wurm (6/4); Craw Wurm itself unchanged', hg.def.name === 'Craw Wurm' && sl.def.name === 'Craw Wurm' && g.chars(sl).power === 6 && cw.def.name === 'Craw Wurm', [hg.def.name, sl.def.name, g.chars(sl).power, H.log(/Echoing|copy/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
