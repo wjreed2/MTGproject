@@ -9339,6 +9339,7 @@ class Game {
     }
     if (o.stolen && o.stolen.lapsed) { o.stolen.lapsed = false; o.stolen.back(); }   // control ended while it was phased out (702.26f)
     this.dirty(); if (this.table) this.table.crossDirty = true;
+    if (this.listens && this.listens('phases_in')) this.emit('phases_in', { obj: o, controller: 'you' });   // e2 (King of the Oathbreakers: read/trigger_face.js)
     return true;
   }
   /** "Phases out until <source> leaves the battlefield" (Oubliette, The Moment): it phases in as the source leaves (a state check). */
@@ -11470,7 +11471,7 @@ function restatedCond(rec) {
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
 // Every event Game#emit / #_emit is called with (keep in step), plus those read another way: saga chapters
 // (Game#addCounter), "deals damage" / "is dealt damage" (Game#dispatchDamage, damage-events.js).
-const KERNEL_EVENTS = new Set(['becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
+const KERNEL_EVENTS = new Set(['phases_in', 'becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
   'combat_damage_to_you', 'counter_placed', 'countered_spell', 'creature_card_gy', 'creature_leaves_gy', 'daynight', 'deal_combat_damage',
   'connives', 'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',

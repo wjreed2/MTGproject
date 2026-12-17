@@ -3201,6 +3201,19 @@ row('Firesong and Sunspeaker', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('King of the Oathbreakers: it or another Spirit you control becomes the target of a spell: it phases out; one phases in: a tapped 1/1 white Spirit with flying');
+row('King of the Oathbreakers', () => {
+  const H = mk({ me: ['King of the Oathbreakers'], op: ['Shock'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const k = H.put('me:King of the Oathbreakers');
+  const sp = () => g.bf.filter(o => o.isToken && o.def.name === 'Spirit');
+  H.put('op:Shock', 'hand'); H.t.active = op; H.cast('op:Shock', { pool: ['R'], aim: k }); H.settle();
+  check('targeted by Shock: King phases out (and takes no damage)', k.zone === 'phased' && !k.damage, [k.zone, k.damage, H.log(/King|phase|Shock/, 6)]);
+  check('phasing out makes no Spirit', sp().length === 0, sp().length);
+  H.t.active = g; g.phaseInAll ? g.phaseInAll() : g.phaseIn(k); H.settle();
+  check('it phases in: a tapped 1/1 white Spirit with flying', k.zone === 'battlefield' && sp().length === 1 && sp()[0].tapped && g.hasKw(sp()[0], 'flying'), [k.zone, sp().map(o => [o.tapped, g.hasKw(o, 'flying')]), H.log(/phases in|Spirit/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
