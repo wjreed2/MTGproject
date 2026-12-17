@@ -209,13 +209,13 @@
   },
   {
    "card": "Jeska, Thrice Reborn",
-   "variation": "unread: a tripling inside an effect no reader reads ('until your next turn … deals triple that damage'): words:keyword:triple",
+   "variation": "read: 'until your next turn, if that creature would deal combat damage … triple that damage' (grant_ability target_damage_mod, e2)",
    "text": "(reading)",
    "steps": [
     {
      "expect": {
-      "keyword triple unread": "kw:Jeska, Thrice Reborn:triple:unread",
-      "lock gives words:keyword:triple": "part:Jeska, Thrice Reborn:triple:has"
+      "keyword triple read": "kw:Jeska, Thrice Reborn:triple:read",
+      "lock gives no words:keyword:triple": "part:Jeska, Thrice Reborn:triple:not"
      }
     }
    ]

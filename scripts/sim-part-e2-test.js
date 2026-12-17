@@ -848,5 +848,25 @@ row("Inquisitor's Flail", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Jeska, Thrice Reborn: 0: target creature's combat damage to an opponent is tripled until your next turn; −X: X damage to up to three targets");
+row('Jeska, Thrice Reborn', () => {
+  const H = mk({ me: ['Jeska, Thrice Reborn', 'Hill Giant'], op: ['Gray Ogre', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const j = H.put('me:Jeska, Thrice Reborn'); j.counters = { loyalty: 5 };
+  const hg = H.put('me:Hill Giant'); hg.sick = false;
+  let life = o.you.life;
+  H.turn('me', { main1: () => H.activate('me:Jeska, Thrice Reborn', 0, { loyalty: true, aim: 'me:Hill Giant', keepTurn: true }), attack: [['me:Hill Giant', 'op']] });
+  check('0 on the Giant, then it attacks: 9 to the opponent', o.you.life === life - 9, [life, o.you.life, H.log(/Jeska|tripled|damage/i, 5)]);
+  H.turn('op', {});
+  life = o.you.life; hg.tapped = false;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('my next turn: the replacement has ended, 3', o.you.life === life - 3, [life, o.you.life]);
+  const og = H.put('op:Gray Ogre'), el = H.put('op:Llanowar Elves'); life = o.you.life; H.t.active = g; g.phase = 'main1'; j.counters.loyalty = 5;
+  g.pilot.chooseLoyaltyX = () => 2;
+  H.activate('me:Jeska, Thrice Reborn', 1, { loyalty: true });
+  check('−2: two damage to each of up to three targets', j.counters.loyalty === 3 && [og.zone, el.zone].filter(z => z === 'graveyard').length + (o.you.life === life - 2 ? 1 : 0) >= 2, [j.counters, og.zone, el.zone, life, o.you.life, H.log(/Jeska|damage/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

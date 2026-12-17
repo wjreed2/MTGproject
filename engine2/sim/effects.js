@@ -6323,6 +6323,14 @@ const OPS = {
         for (const o of cs) if (!(o.home || g).hasSuspend(o)) { o.gainedSuspend = true; g.note(`    ${o.def.name} gains suspend`); }
         return cs.length > 0;
       }
+      case 'target_damage_mod': {   // e2 (Jeska, Thrice Reborn): the target creature's combat damage to an opponent, multiplied until your next turn
+        const tg = chosen(g, e, ctx, () => { const c = g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o, ctx)); return c.length ? (g.pilot.chooseOwnTargets(g, c, 1, { op: 'grant_ability', src: ctx.src }) || []).slice(0, 1) : []; });
+        if (ctx.announcing) return false;
+        const o = (tg || []).find(x => x && x.zone === 'battlefield'); if (!o) return false;
+        (g.turnDamageMods = g.turnDamageMods || []).push(Object.assign({}, rd.mod, { obj: ctx.src || null, temp: true, until: 'next', seq: g.turnSeq || 0, srcObj: o, srcEntry: o.bfEntries || 0 }));
+        g.note(`    until ${g.name}'s next turn, ${o.def.name}'s combat damage to an opponent is ${rd.mod.mult === 3 ? 'tripled' : 'doubled'}`);
+        return true;
+      }
       case 'that_damage_mod': {   // T37 (Lightning's stagger): damage to that player and their permanents doubled until your next turn
         if (ctx.announcing) return false;
         const that = (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (ctx.evt && ctx.evt.to && ctx.evt.to.you ? ctx.evt.to : null);

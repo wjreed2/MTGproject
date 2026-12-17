@@ -918,6 +918,7 @@ class Game {
     if (sp.self) return src === m.obj;
     if (sp.host) return !!m.obj && src === m.obj.attachedTo;
     if (sp.that) return src === m.that;
+    if (sp.thatObj) return src === m.srcObj && (src.bfEntries || 0) === (m.srcEntry || 0);   // e2 (Jeska): the creature the ability chose, the same object (400.7)
     if (sp.ctl === 'you' && ctl !== h) return false;
     if (sp.ctl === 'chosen2' && !(m.obj && (m.obj.chosenPlayers || []).includes(ctl))) return false;   // T326 (Bitter Feud)
     if (sp.other && src === m.obj) return false;

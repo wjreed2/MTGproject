@@ -405,6 +405,7 @@ function srcSpecOf(w, def) {
   const name = lc(String(def && def.name || '').split(' // ')[0]), short = name.split(',')[0];
   if (/^(?:this creature|~|it)$/.test(s) || (name && (s === name || s === short || s.split(' ').every(x => name.split(/[ ,]+/).includes(x))))) return { ctl: 'you', self: true };
   if (/^(?:equipped|enchanted) creature$/.test(s)) return { ctl: 'any', host: true };
+  if (/^that creature$/.test(s)) return { ctl: 'any', thatObj: true };   // e2 (Jeska): the creature the granting ability chose (effects.js target_damage_mod)
   if (/\byou control\b/.test(s)) { out.ctl = 'you'; s = s.replace(/\s*\byou control\b/, ''); }
   let m;
   if ((m = /\s*\bof the chosen type$/.exec(s))) { out.chosenType = true; s = s.slice(0, m.index); }
