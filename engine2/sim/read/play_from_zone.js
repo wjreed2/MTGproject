@@ -234,6 +234,9 @@ function classify(e, rd, w, at, def, a) {
   if (/^splice onto (?:arcane|instant or sorcery) (?:\{[^}]+\})+$/.test(String(at).trim()) && /^as you cast an? (?:arcane|instant or sorcery) spell, you may reveal this card from your hand and pay its splice cost\. if you do, add this card'?s effects to that spell$/.test(w)) { const k = def && require('./keyword').kw(def, 'splice'); if (k && !k.unread && !k.notPrinted && def.splice) { rd.form = 'by'; rd.by = 'keyword:splice'; return; } }
   if (/\bdiscover (\d+|x)\b/.test(w)) { const m = /\bdiscover (\d+|x)\b/.exec(w); rd.form = 'by'; rd.by = 'discover'; rd.n = m[1] === 'x' ? 'x' : +m[1]; if (rd.n === 'x' && /^(?:x,? where x is )?(?:that creature|it)'?s toughness$/i.test(String((e.n && e.n.formula) || '').trim())) rd.nOf = 'evt_toughness'; return; }   // K4: the entering / dying creature's toughness (Pantlaza, Dinosaur Egg)
   if (/exile cards from the top of your library until you exile a nonland card that costs less/.test(w)) { rd.form = 'by'; rd.by = 'cascade'; return; }
+  // e2 (Averna, the Chaos Bloom): "As you cascade, you may put a land card from among the exiled cards onto the battlefield tapped":
+  // Game#cascade does it (asks the may)
+  if (/^as you cascade, you may put a land card from among the exiled cards onto the battlefield tapped$/.test(w)) { rd.form = 'by'; rd.by = 'cascade'; return; }
   // T244: "Exchange your hand and library, then shuffle." (Mordenkainen; 701.12a-like exchange of two zones' cards): every card in
   // your hand goes to your library and every card in your library to your hand, then the library is shuffled (effects.js)
   if (/^exchange your hand and library, then shuffle\.?$/.test(w)) { rd.form = 'exchange_hl'; return; }
@@ -338,6 +341,16 @@ function classify(e, rd, w, at, def, a) {
   // (Spell Queller): no duration, so now, during resolution (608.2g), by its OWNER, from the cards exiled with the source
   if (from === 'exile' && (who === 'owner' || !who) && /^the exiled card'?s owner may cast (?:that card|it)( without paying its mana cost)?$/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'owner_exiled_with'; rd.max = 1; rd.free = FREE.test(w); return; }
+  // e2 (lock hole, Omen Machine: "At the beginning of each player's draw step, that player exiles the top card of their library. If
+  // it's a land card, the player puts it onto the battlefield. Otherwise, the player casts it without paying its mana cost if able":
+  // the Machine's controller cast the opponent's card): on a trigger of each player's own step, "the player" is the player whose
+  // step it is (effects.js 'evt_player': ctx.evt), acting on their own card the step before named; Gate to the Aether ("the player
+  // may put it onto the battlefield"), Wild Evocation (a card at random from their hand; the data kept no words for the put)
+  if (a && a.kind === 'triggered' && /^at the beginning of each player'?s (?:upkeep|draw step), that player (?:reveals|exiles) (?:the top card of their library|a card at random from their hand)\. /.test(at)) {
+    const pw = w || (to === 'battlefield' && /\. if it'?s a land card, the player puts it onto the battlefield\./.test(at) ? 'the player puts it onto the battlefield' : '');
+    const m = /^(?:the player )?(may put|puts|casts) it (?:onto the battlefield|without paying its mana cost if able)$/.exec(pw);
+    if (m && (m[1] === 'casts' ? /without paying/.test(pw) && rd.free : /onto the battlefield$/.test(pw) && to === 'battlefield')) { rd.form = 'evt_player'; rd.act = m[1] === 'casts' ? 'cast' : 'put'; rd.may = m[1] === 'may put'; rd.free = rd.act === 'cast'; rd.words = pw; return; }
+  }
   // e2 (Rocco, Street Chef): "each player exiles the top card of their library. Until your next end step, each player may play the
   // card they exiled this way": each card's permission is its owner's (rd.owner: effects.js grants it in the owner's game)
   if (from === 'exile' && who === 'each_player' && /^until your next end step, each player may play the card they exiled this way$/.test(w) && /\beach player exiles the top card of their library\. until your next end step, each player may play the card they exiled this way\b/.test(at)) { rd.form = 'permit'; rd.owner = true; rd.verb = 'play'; rd.dur = 'next_end_step'; return; }

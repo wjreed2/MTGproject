@@ -148,5 +148,52 @@ row('Rocco, Street Chef', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Averna, the Chaos Bloom: as you cascade, you may put a land card from among the exiled cards onto the battlefield tapped');
+for (const yes of [true, false]) row('Averna, person says ' + yes, () => {
+  const H = mk({ me: ['Averna, the Chaos Bloom', 'Bloodbraid Elf', 'Gray Ogre', 'Forest'], op: [], op2: [] }, { cards });
+  const g = H.G('me');
+  H.put('me:Averna, the Chaos Bloom');
+  const L = g.you.library, put1 = n => { const o = H.find('me:' + n, ['library']); L.splice(L.indexOf(o), 1); L.unshift(o); return o; };
+  const ogre = put1('Gray Ogre'), forest = put1('Forest');   // Forest on top, then Gray Ogre
+  H.ans.may = yes; H.ans.may_cast = true;
+  H.cast('me:Bloodbraid Elf');
+  check(`${yes}: cascade hit Gray Ogre and cast it`, ogre.zone === 'battlefield', [ogre.zone, H.log(/cascade|Ogre|Forest/, 6)]);
+  check(`${yes}: Forest ${yes ? 'onto the battlefield tapped' : 'to the bottom of the library'}`, yes ? forest.zone === 'battlefield' && forest.tapped : forest.zone === 'library' && L.indexOf(forest) > L.length - 3, [forest.zone, forest.tapped]);
+  check(`${yes}: the may was asked`, H.asked.some(q => /Averna.*Forest/.test(q)), H.asked);
+  check(`${yes}: no gaps`, H.skips().length === 0, H.skips());
+});
+
+console.log("Omen Machine / Gate to the Aether / Wild Evocation: on each player's step, THAT player puts the card onto the battlefield or casts it free");
+const stepRow = (card, seat, top, opts) => {
+  const H = mk({ me: [card, 'Gray Ogre', 'Forest'], op: ['Hill Giant', 'Mountain'], op2: [] }, Object.assign({ ai: true, cards }, opts || {}));
+  H.put('me:' + card);
+  const h = H.G(seat), L = h.you.library, o = H.find(seat + ':' + top, ['library']);
+  if (card === 'Wild Evocation') { for (const x of h.you.hand.slice()) h.move(x, 'library', { bottom: true }); h.move(o, 'hand'); }
+  else { L.splice(L.indexOf(o), 1); L.unshift(o); }
+  return { H, o };
+};
+for (const [card, seat, top, want] of [
+  ['Omen Machine', 'op', 'Hill Giant', 'cast'], ['Omen Machine', 'op', 'Mountain', 'put'], ['Omen Machine', 'me', 'Gray Ogre', 'cast'], ['Omen Machine', 'me', 'Forest', 'put'],
+  ['Gate to the Aether', 'op', 'Hill Giant', 'put'], ['Gate to the Aether', 'me', 'Forest', 'put'],
+  ['Wild Evocation', 'op', 'Hill Giant', 'cast'], ['Wild Evocation', 'op', 'Mountain', 'put'], ['Wild Evocation', 'me', 'Gray Ogre', 'cast']]) row(`${card}, ${seat}'s step, ${top}`, () => {
+  const { H, o } = stepRow(card, seat, top);
+  const me = H.G('me');
+  H.turn(seat, {});
+  const owner = H.G(seat);
+  check(`${card} (${seat}'s step): ${top} ${want === 'cast' ? 'cast' : 'put'} onto ${seat}'s battlefield`, o.zone === 'battlefield' && owner.bf.includes(o), [o.zone, H.bf(seat), H.bf('me'), H.log(new RegExp(top + '|' + card), 6)]);
+  if (seat !== 'me') check(`${card} (${seat}'s step): not under my control`, !me.bf.some(x => x.def.name === top), H.bf('me'));
+  check(`${card} (${seat}'s step): no gaps`, H.skips().length === 0, H.skips());
+});
+row('Gate to the Aether: the person may decline', () => {
+  const H = mk({ me: ['Gate to the Aether', 'Gray Ogre'], op: [], op2: [] }, { cards });
+  H.put('me:Gate to the Aether');
+  const g = H.G('me'), L = g.you.library, o = H.find('me:Gray Ogre', ['library']); L.splice(L.indexOf(o), 1); L.unshift(o);
+  H.ans.may = false;
+  H.turn('me', {});
+  check('Gray Ogre not put (declined); it was drawn instead', o.zone === 'hand', [o.zone, H.asked.filter(q => /Gate|Ogre/.test(q))]);
+  check('asked', H.asked.some(q => /Gray Ogre onto the battlefield/.test(q)), H.asked);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -6748,6 +6748,28 @@ const OPS = {
         return OPS.reanimate(g, Object.assign({}, e, { op: 'reanimate', zone_from: 'exile' }), ctx);
       case 'put': return putOf(g, e, ctx, rd, f);
       case 'owner_put': case 'each_put_hand': return false;   // runList does these (the other player acts)
+      case 'evt_player': {
+        // e2 (read/play_from_zone.js 'evt_player': Omen Machine, Gate to the Aether, Wild Evocation): the player whose upkeep / draw
+        // step it is acts on their own card the step before named: puts it onto the battlefield (may: asked), or casts it without
+        // paying its mana cost if able (608.2g, during resolution; not a may)
+        if (ctx.announcing) return false;
+        const h = ctx.evt && ctx.evt.controller === 'opp' ? (ctx.evt.opp && !ctx.evt.opp.dead ? ctx.evt.opp.game : null) : g;
+        if (!h || h.eliminated) return false;
+        const c0 = (ctx.last || [])[0], c = c0 && c0.stolen && c0.stolen.card ? c0.stolen.card : c0;
+        if (!c || !['library', 'exile', 'hand'].includes(c.zone) || !h.you[c.zone].includes(c)) return false;
+        if (c0 !== c && c0.zone === 'exile') dropBorrow(g, c0);
+        if (rd.act === 'put') {
+          if (!c.def.isPermanent) return false;
+          if (rd.may && h.pilot.chooseMay && !h.pilot.chooseMay(h, { src: ctx.src }, `put ${c.def.name} onto the battlefield`)) { h.note(`    ${h.name} does not put ${c.def.name} onto the battlefield`); return false; }
+          h.note(`    ${h.name} puts ${c.def.name} onto the battlefield`); h.move(c, 'battlefield'); h.flush(); ctx.last = [c];
+          return true;
+        }
+        if (c.def.isLand) return false;
+        const info = h.castable(c, 'free');
+        if (!info) { h.note(`    ${h.name} can't cast ${c.def.name}`); return false; }
+        c.castFree = true; h.note(`    ${h.name} casts ${c.def.name} without paying its mana cost`); h.cast(c, info);
+        return true;
+      }
       case 'commander': {
         if (ctx.announcing) return false;
         const c = g.commander;
@@ -9570,6 +9592,10 @@ function exilePlayers0(g, e, ctx, whose) {
     return ctx.randomPlayer ? [ctx.randomPlayer] : [];
   }
   if (whose === 'target_players') { if (!ctx.tpMulti || !ctx.tpMulti.has(e)) announceTargetPlayers(g, e, ctx, e.rd || {}); return (ctx.tpMulti.get(e) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp.game)); }   // T71
+  // e2 (lock hole, Omen Machine on its controller's own draw step: "that player exiles the top card of their library" exiled an
+  // opponent's card): a trigger of each player's step with the event this player's own is about this player
+  { const tr = ctx.trigger && (ctx.triggerRec || ctx.rec), ev = tr && tr.a && tr.a.trigger && tr.a.trigger.event;
+    if (['upkeep', 'draw_step', 'end_step', 'turn_begins'].includes(ev) && ctx.evt && ctx.evt.controller !== 'opp' && /\beach player'?s\b/i.test(String(tr.a.text || ''))) return [g]; }
   const tp = ctx.tpPick && ctx.tpPick.get(e);
   if (tp && tp.self) return [g];
   if (tp && tp.opp && !tp.opp.dead) return [tp.opp.game];
