@@ -616,5 +616,26 @@ row("Master's Guide-Mural", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Invasion of Fiora // Marchesa: at your upkeep, if you haven't been dealt combat damage since your last turn, draw and lose 1");
+row('Marchesa, Resolute Monarch', () => {
+  const N = 'Invasion of Fiora // Marchesa, Resolute Monarch';
+  const H = mk({ me: [N], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const f = H.put('me:' + N); g.transform(f); H.settle();
+  check('Marchesa, a creature', /Marchesa/.test(f.def.name) && g.isCreature(f), f.def.name);
+  let hand = g.you.hand.length, life = g.you.life;
+  H.turn('me', {});
+  check('not hit: draws one more and loses 1', g.you.hand.length === hand + 2 && g.you.life === life - 1, [hand, g.you.hand.length, life, g.you.life]);
+  H.put('op:Hill Giant').sick = false;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  hand = g.you.hand.length; life = g.you.life;
+  H.turn('me', {});
+  check('hit by the Giant since: only the draw step', g.you.hand.length === hand + 1 && g.you.life === life, [hand, g.you.hand.length, life, g.you.life]);
+  hand = g.you.hand.length; life = g.you.life;
+  H.turn('me', {});
+  check('and the turn after, it draws again', g.you.hand.length === hand + 2 && g.you.life === life - 1, [hand, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
