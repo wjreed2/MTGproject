@@ -12437,6 +12437,25 @@ function putOf(g, e, ctx, rd, f) {
   if (rd.pool === 'each_hand') {
     // P15d: Show and Tell: each player in turn order chooses up to one card of those types from their hand; all enter at once
     // T48: `others` each other player / each opponent (not the source's controller), `anyNum` any number each, `legendary`
+    // e2 (Eureka, rd.repeat): starting with you, one card each, each entering as it is put; again until a round puts none
+    if (rd.repeat) {
+      if (ctx.announcing) return false;
+      const order = (g.table ? g.table.orderFrom(g) : [g]).filter(h => !h.eliminated);
+      let any = false;
+      for (let round = 0; round < 60; round++) {
+        let put = 0;
+        for (const h of order) {
+          const cands = h.you.hand.filter(o => o.def.isPermanent);
+          if (!cands.length) continue;
+          const one = ((h.pilot.chooseUpTo ? h.pilot.chooseUpTo(h, cands, 1, 'battlefield') : h.pilot.chooseCards(h, cands, 1, 'battlefield')) || []).find(o => cands.includes(o));
+          if (!one) continue;
+          h.note(`    ${h.name} puts ${one.def.name} onto the battlefield`); h.move(one, 'battlefield'); put++;
+        }
+        if (!put) break;
+        any = true;
+      }
+      return any;
+    }
     const order = (g.table ? g.table.orderFrom(g.table.active) : [g]).filter(h => !rd.others || h !== g), picks = [];
     for (const h of order) {
       const cands = h.you.hand.filter(o => rd.types.some(t => (t === 'permanent' ? o.def.isPermanent : o.def.types.has(t))) && (!rd.legendary || o.def.isLegendary));

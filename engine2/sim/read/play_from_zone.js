@@ -351,6 +351,10 @@ function classify(e, rd, w, at, def, a) {
     const m = /^(?:the player )?(may put|puts|casts) it (?:onto the battlefield|without paying its mana cost if able)$/.exec(pw);
     if (m && (m[1] === 'casts' ? /without paying/.test(pw) && rd.free : /onto the battlefield$/.test(pw) && to === 'battlefield')) { rd.form = 'evt_player'; rd.act = m[1] === 'casts' ? 'cast' : 'put'; rd.may = m[1] === 'may put'; rd.free = rd.act === 'cast'; rd.words = pw; return; }
   }
+  // e2 (Eureka): "Starting with you, each player may put a permanent card from their hand onto the battlefield. Repeat this process
+  // until no one puts a card onto the battlefield": Show and Tell's put (pool 'each_hand'), one card each in turn order from you,
+  // each entering as it is put, round after round until a whole round puts none (rd.repeat)
+  if (from === 'hand' && to === 'battlefield' && /^starting with you, each player may put a permanent card from their hand onto the battlefield\. repeat this process until no one puts a card onto the battlefield$/.test(w)) { rd.form = 'put'; rd.pool = 'each_hand'; rd.types = ['permanent']; rd.others = false; rd.anyNum = false; rd.legendary = false; rd.repeat = true; return; }
   // e2 (Rocco, Street Chef): "each player exiles the top card of their library. Until your next end step, each player may play the
   // card they exiled this way": each card's permission is its owner's (rd.owner: effects.js grants it in the owner's game)
   if (from === 'exile' && who === 'each_player' && /^until your next end step, each player may play the card they exiled this way$/.test(w) && /\beach player exiles the top card of their library\. until your next end step, each player may play the card they exiled this way\b/.test(at)) { rd.form = 'permit'; rd.owner = true; rd.verb = 'play'; rd.dur = 'next_end_step'; return; }
@@ -895,6 +899,11 @@ function staticOf(w, at, dt) {
   { const AL = /^as long as (?!(?:an?|another|one|two|each|no|any) )(?:~|this [a-z]+|[a-z ,'-]+?) is on the battlefield, (?=you may )/; if (AL.test(w || '') || (!w && AL.test(at || ''))) { w = (w || '').replace(AL, ''); at = (at || '').replace(AL, ''); } }
   const t = w || at;
   let m;
+  // e2 (Falco Spara, Pactweaver): "You may cast spells from the top of your library by removing a counter from a creature you control
+  // in addition to paying their other costs" (the data kept only the tail): st.extra on the library permission (Game#castFromOptions:
+  // payable now; Game#cast pays it)
+  { const fx = /^you may cast spells from the top of your library by (.+) in addition to paying their other costs\.?$/.exec(String(at || '').trim());
+    if (fx && (!w || w.replace(/\.$/, '') === fx[1] + ' in addition to paying their other costs')) { const extra = require('./cost').gyExtraParts(fx[1]); if (extra && !extra.unread) return { kind: 'cast_from', zone: 'library', lands: false, words: null, extra }; return null; } }
   { const of = onceFree(at); if (of) return of; }
   // T225: "Once during each of your turns, you may cast a spell from your hand by paying life equal to its mana value rather than
   // paying its mana cost" (Access Maze): once in each of your turns, for life (Game#castFromOptions zone 'hand', st.life)

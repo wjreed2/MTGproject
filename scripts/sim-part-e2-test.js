@@ -195,5 +195,42 @@ row('Gate to the Aether: the person may decline', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Falco Spara, Pactweaver: cast spells from the top of your library by removing a counter from a creature you control in addition');
+row('Falco Spara', () => {
+  const H = mk({ me: ['Falco Spara, Pactweaver', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const f = H.put('me:Falco Spara, Pactweaver');
+  check('enters with a shield counter', H.ctr('me:Falco Spara, Pactweaver', 'shield') === 1, f.counters);
+  const L = g.you.library, ogre = H.find('me:Gray Ogre', ['library']); L.splice(L.indexOf(ogre), 1); L.unshift(ogre);
+  g.you.pool.push('R', 'R', 'R');
+  const offers = () => g.castFromOptions().filter(c => c.obj.zone === 'library').map(c => c.obj.def.name);
+  check('Gray Ogre (top) offered', offers().includes('Gray Ogre'), offers());
+  const o = g.castFromOptions().find(c => c.obj === ogre);
+  if (o) { if (o.mark) o.mark(); g.cast(o.obj, o.info); H.settle(); }
+  g.you.pool.length = 0;
+  check('Gray Ogre cast from the top of the library', ogre.zone === 'battlefield', [ogre.zone, H.log(/Falco|Ogre|counter/, 6)]);
+  check('the shield counter removed to pay for it', H.ctr('me:Falco Spara, Pactweaver', 'shield') === 0, f.counters);
+  const giant = H.find('me:Hill Giant', ['library']); L.splice(L.indexOf(giant), 1); L.unshift(giant);
+  g.you.pool.push('R', 'R', 'R', 'R');
+  check('no counter left on a creature you control: Hill Giant not offered', !offers().includes('Hill Giant'), offers());
+  g.you.pool.length = 0;
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Eureka: starting with you, each player may put a permanent card from hand onto the battlefield; repeat until no one does');
+row('Eureka', () => {
+  const H = mk({ me: ['Eureka', 'Gray Ogre', 'Hill Giant', 'Lightning Bolt'], op: ['Hill Giant', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  for (const h of ['me', 'op', 'op2'].map(H.G)) for (const o of h.you.hand.slice()) h.move(o, 'library', { bottom: true });
+  for (const n of ['Gray Ogre', 'Hill Giant', 'Lightning Bolt']) H.put('me:' + n, 'hand');
+  for (const n of ['Hill Giant', 'Llanowar Elves']) H.put('op:' + n, 'hand');
+  H.cast('me:Eureka');
+  check('my two creatures put (one per round)', ['Gray Ogre', 'Hill Giant'].every(n => H.bf('me').some(x => x.startsWith(n))), [H.bf('me'), H.log(/puts/, 8)]);
+  check("op's two creatures put", ['Hill Giant', 'Llanowar Elves'].every(n => H.bf('op').some(x => x.startsWith(n))), H.bf('op'));
+  check('Lightning Bolt (not a permanent) stays in hand', H.z('me', 'hand').includes('Lightning Bolt'), H.z('me', 'hand'));
+  const puts = H.log(/ puts .* onto the battlefield/, 12);
+  check('starting with me, one card each in turn: me, op, me, op', puts.length === 4 && /me puts/.test(puts[0]) && /op puts/.test(puts[1]) && /me puts/.test(puts[2]) && /op puts/.test(puts[3]), puts);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

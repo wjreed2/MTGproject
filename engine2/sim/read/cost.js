@@ -1027,8 +1027,9 @@ function gyExtraPart(s, name) {
     const types = m[3] ? m[3].trim().split(/ and\/or | or /) : null;
     if (!types || types.every(x => ['creature', 'artifact', 'land', 'enchantment', 'instant', 'sorcery', 'planeswalker'].includes(x))) return { k: 'gy_exile', n: exNum(m[1]), types };
   }
-  if ((m = /^removing (.+) from among (.+) you control$/.exec(t))) {
-    const rc = require('./activated').counterCost(m[1] + ' from among ' + m[2] + ' you control', name);
+  // (e2: also "removing a counter from a creature you control", Falco Spara)
+  if ((m = /^removing (.+) from (among )?(.+) you control$/.exec(t))) {
+    const rc = require('./activated').counterCost(m[1] + ' from ' + (m[2] || '') + m[3] + ' you control', name);
     if (rc && !rc.unread && rc.from && rc.n >= 1 && !rc.x && !rc.any && !rc.all) return { k: 'counters', rc };
   }
   return { unread: t };
