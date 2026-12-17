@@ -309,6 +309,8 @@ class Game {
     if (obj.neutered || (rec.minLevel && (obj.level || 1) < rec.minLevel)) return false;
     // e2 (the Cases, 719): the solve trigger only while unsolved; a "Solved — …" line only once solved (719.3c)
     if (rec.caseSolve && obj.solved) return false;
+    // T326 (Skyway Robber): "This creature escapes with \"Whenever …\"" (702.138c): the quoted ability only on a permanent that escaped
+    if (rec.a && /^this [a-z]+ escapes with "/i.test(String(rec.a.text || '').trim()) && !obj.escaped) return false;
     if (!obj.solved && rec.a && /^solved —/i.test(String(rec.a.text || '').trim())) return false;
     if (rec.stationN && !K7D.charged(obj, rec.stationN)) return false;          // station symbol {N+} (721.2a)
     if (rec.levelBand && !K7E.inBand(obj, rec.levelBand)) return false;         // level symbol {LEVEL N1-N2} / {LEVEL N3+} (711.2)
@@ -7556,7 +7558,9 @@ class Game {
       for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
       if (escapeTypes(d)) for (const o of escapeTypesPick(cands, escapeTypes(d)) || []) if (!picks.includes(o)) picks.push(o);   // e2 (Nethergoyf): cards with N card types among them
       this.note(`    escape: exiles ${picks.map(o => o.def.name).join(', ')}`);
-      for (const o of picks) this.move(o, 'exile');
+      // T326 (Skyway Robber, 607.2a): "escapes with \"… from among cards exiled with this creature …\"": the cards its escape cost exiled
+      const link = (d.triggers || []).some(r => r.a && /^this [a-z]+ escapes with "[^"]*\bexiled with this [a-z]+\b/i.test(String(r.a.text || '').trim()));
+      for (const o of picks) { this.move(o, 'exile'); if (link && o.zone === 'exile') o.exiledWith = obj; }
       obj.escaped = true;
     }
     // Delve (702.66a): the cards castable (or the person) chose; Soulflayer-style "exiled with its delve" reads obj.delved

@@ -16442,5 +16442,33 @@ row("Evolving Door: sacrifice Watchwolf (two colors): no three-color creature in
   H.activate('me:Evolving Door', 0, { keepTurn: true, pool: ['C'] });
   check('Watchwolf sacrificed, Hill Giant stays in the library', ww.zone === 'graveyard' && H.z('me', 'library').includes('Hill Giant'), [ww.zone, H.z('me', 'library'), H.log(/Door|search/i, 4)]);
 });
+// (Skyway Robber: "This creature escapes with \"Whenever this creature deals combat damage to a player, you may cast an artifact, instant,
+// or sorcery spell from among cards exiled with this creature without paying its mana cost.\"" (702.138c: Game#active, only when
+// escaped; 607.2a: the cards its escape cost exiled are the ones exiled with it))
+console.log("Skyway Robber: escaped, its combat damage lets you cast an artifact, instant or sorcery card its escape exiled, free; cast from hand: no such trigger");
+for (const ai of [true, false]) row(`escaped (Divination among the five exiled): combat damage to op, Divination cast free, two cards drawn, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Skyway Robber', 'Divination', 'Gray Ogre', 'Hill Giant', 'Craw Wurm', 'Llanowar Elves'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me');
+  for (const n of ['Skyway Robber', 'Divination', 'Gray Ogre', 'Hill Giant', 'Craw Wurm', 'Llanowar Elves']) H.put('me:' + n, 'graveyard');
+  const dv = H.find('me:Divination', ['graveyard']);
+  const r = H.cast('me:Skyway Robber', { from: 'graveyard', mode: 'escape', keepTurn: true, pool: ['U', 'C', 'C', 'C'] });
+  const rb = g.bf.find(o => o.def.name === 'Skyway Robber');
+  check('escaped onto the battlefield, five exiled', !!r && !!rb && rb.escaped && g.you.exile.length === 5, [!!r, rb && rb.escaped, H.z('me', 'exile'), H.log(/Robber|escape/i, 4)]);
+  check('Divination exiled with it', dv.zone === 'exile' && dv.exiledWith === rb, [dv.zone, dv.exiledWith && dv.exiledWith.def.name]);
+  rb.sick = false;
+  if (!ai) H.ans.may = true;
+  const h0 = g.you.hand.length;
+  H.turn('me', { attack: [['me:Skyway Robber', 'op']] });
+  check('Divination cast free: it went to the graveyard and I drew (two plus the draw step)', dv.zone === 'graveyard' && g.you.hand.length - h0 >= 2, [dv.zone, g.you.hand.length - h0, H.log(/Robber|Divination|draw|cast/i, 8), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Skyway Robber cast from hand: combat damage to op does nothing (no escape, no trigger)", () => {
+  const H = mk({ me: ['Skyway Robber'], op: [], op2: [] }, { ai: true, cards });
+  H.cast('me:Skyway Robber', { keepTurn: true, pool: ['U', 'C', 'C', 'C'] });
+  const rb = H.G('me').bf.find(o => o.def.name === 'Skyway Robber'); rb.sick = false;
+  H.turn('me', { attack: [['me:Skyway Robber', 'op']] });
+  check('no Robber trigger', !H.log(/Robber triggers/i, 40).length, H.log(/Robber/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
