@@ -378,6 +378,12 @@ function classify(e, rd, w, at, def, a) {
   // e2 (Rocco, Street Chef): "each player exiles the top card of their library. Until your next end step, each player may play the
   // card they exiled this way": each card's permission is its owner's (rd.owner: effects.js grants it in the owner's game)
   if (from === 'exile' && who === 'each_player' && /^until your next end step, each player may play the card they exiled this way$/.test(w) && /\beach player exiles the top card of their library\. until your next end step, each player may play the card they exiled this way\b/.test(at)) { rd.form = 'permit'; rd.owner = true; rd.verb = 'play'; rd.dur = 'next_end_step'; return; }
+  // e2 (Curse of Hospitality): "Whenever a creature deals combat damage to enchanted player, that player exiles the top card of
+  // their library. Until end of turn, that creature's controller may play that card and they may spend mana as though it were
+  // mana of any color to cast that spell": the permission is the damaging creature's controller's (rd.holder 'evt_ctl':
+  // effects.js gives it in that player's game, through a stand-in when the card is another player's)
+  if (from === 'exile' && a && a.trigger && a.trigger.event === 'deal_combat_damage' && /^until end of turn, that creature's controller may play that card(?: and they may spend mana as though it were mana of any colou?r to cast that spell)?$/.test(w)) {
+    rd.form = 'permit'; rd.verb = 'play'; rd.dur = 'turn'; rd.free = false; rd.anyMana = /\bspend mana as though\b/.test(w); rd.holder = 'evt_ctl'; return; }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }
@@ -1040,6 +1046,14 @@ function staticOf(w, at, dt) {
     const rider = castRider(dt, [m[2]]);
     if (!rider || rider.entersTapped) return null;
     return Object.assign({ kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: false, words: [m[1]], also: m[2], ownOnly: true, anyMana: false, life: false }, rider);
+  }
+  // e2: "During your turn, you may cast creature spells from among cards you own exiled with this creature by removing three
+  // counters from among creatures you control in addition to paying their other costs" (Dawnhand Dissident): its owner's cards,
+  // of that type, with the extra costs read/cost.js gyExtraParts reads (Game#exilePlayable: payable now; Game#cast pays them)
+  if ((m = /^(during your turn, )?you may cast ((?:non)?(?:creature|artifact|enchantment|instant|sorcery|land|planeswalker)) spells from among cards you own exiled with (?:this [a-z]+|~) by (.+) in addition to paying their other costs\.?$/.exec(at.split(/\.(?: |$)/)[0] + '.')) && (!t || ((core) => [core, core.replace(/ in addition to paying their other costs$/, '')].includes(t.replace(/\.$/, '')))(m[0].replace(/\.$/, '').replace(/^during your turn, /, '')))) {
+    const extra = require('./cost').gyExtraParts(m[3]);
+    if (!extra || extra.unread) return null;
+    return { kind: 'cast_from', zone: 'exile_with', yourTurn: !!m[1], lands: false, words: [m[2]], ownOnly: true, anyMana: false, life: false, extra };
   }
   if ((m = /^(during your turn, )?(?:(if|as long as) ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
     && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(m[3] ? at2.replace(m[2] + ' ' + m[3] + ',', '') : at2)) {

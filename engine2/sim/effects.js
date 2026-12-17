@@ -17,7 +17,7 @@ const { parseCost, tagUnit, isSnowObj } = require('./mana');
 /** T122: the record mana added by effect `e` keeps in the pool (mana.js tagUnit): its ability's "Spend this mana only …" (106.6;
  *  a restriction read/add_mana.js leaves unread records the gap and lets the mana pay for nothing) and a snow source (107.4h). */
 function poolRec(g, e, ctx) {
-  const src = ctx && ctx.src, a = (ctx && ctx.ability) || (ctx && ctx.rec && ctx.rec.a) || (src && src.def && (src.def.abilities || []).find(x => (x.effects || []).includes(e))) || null;
+  const src = ctx && ctx.src, a = (ctx && ctx.ability) || (ctx && ctx.rec && ctx.rec.a) || (src && src.def && ((src.def.abilities || []).find(x => (x.effects || []).includes(e)) || (src.def.loyaltyAbilities || []).map(r => r && r.a).find(x => x && (x.effects || []).includes(e)))) || null;   // (e2: a loyalty ability's mana, Domri, Chaos Bringer)
   let rm = null; try { rm = a ? RM.ability(a) : null; } catch (_) { rm = null; }
   let sp = rm && rm.only;
   if (!sp && e && RM.isSpendOnly(e.text) && RM.spendSentence(e.text)) sp = RM.spend(RM.spendSentence(e.text));
@@ -27,7 +27,8 @@ function poolRec(g, e, ctx) {
     else only = g.spendOnly(sp, src);
   }
   const snow = src && src.zone === 'battlefield' && isSnowObj(src);
-  return only || snow ? { only, snow, grant: (rm && rm.grant) || null, from: src || null } : null;
+  // (e2: a rider alone keeps the record too: "If that mana is spent on a creature spell, it gains riot", Domri, Chaos Bringer)
+  return only || snow || (rm && rm.grant) ? { only, snow, grant: (rm && rm.grant) || null, from: src || null } : null;
 }
 const { tokenDef, copyFace } = require('./cards');
 const R = require('./rules');
@@ -3037,6 +3038,12 @@ const OPS = {
     const rd = RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'replace' || rd.form === 'hideaway' || rd.form === 'stack_instead') return false;   // read and done elsewhere
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'exile: ' + rd.unread); }
+    if (rd.form === 'enter_exile_turn') {   // e2 (read/exile.js, Mistcaller): the rest of this turn (Game#move reads Table#enterExileTurn)
+      if (ctx.announcing) return false;
+      const T = g.table; if (!T) return skip(g, ctx, 'exile: a creature entering without being cast, with no table');
+      T.enterExileTurn = { key: T.turnId(), nontoken: !!rd.nontoken, src: ctx.src || null };
+      g.note(`    this turn, ${rd.nontoken ? 'nontoken ' : ''}creatures that would enter without being cast are exiled instead`); return true;
+    }
     if (rd.form === 'looked_rest') {   // T326 (Plunge into Darkness): the cards looked at that are still on the library
       if (ctx.announcing) return false;
       const rest = (ctx.revealedWay || []).filter(o => o && o.zone === 'library' && g.you.library.includes(o));
@@ -6918,6 +6925,19 @@ const OPS = {
           return true;
         }
         // a card in another player's exile (Hostage Taker's creature) is played through a stand-in in this player's exile
+        // e2: "that creature's controller may play that card" (Curse of Hospitality; rd.holder): the damaging creature's controller
+        // holds it (damage-events.js evt.sourceCtl; a forwarded event's evt.opp)
+        if (rd.holder === 'evt_ctl') {
+          const P = ctx.evt && ctx.evt.sourceCtl !== undefined ? ctx.evt.sourceCtl : ctx.evt && ctx.evt.controller === 'opp' ? (ctx.evt.opp && ctx.evt.opp.game) : g;
+          if (P && P.eliminated) return false;
+          if (!P) return false;
+          if (P !== g) {
+            const theirs = pool.map(o => { const r = o.stolen && o.stolen.card ? o.stolen.card : o; if (r !== o) dropBorrow(g, o); return (r.home || g) !== P && r.zone === 'exile' ? P.borrow(r.home || g, r, 'quiet') : r; }).filter(Boolean);
+            for (const o of theirs) grant(P, o, rd, ctx);
+            g.note(`    ${P.name || 'that player'} may ${rd.verb} ${theirs.map(o => o.def.name).join(', ')} ${DUR_WORDS[rd.dur] || ''}`.trimEnd());
+            return true;
+          }
+        }
         const mine = pool.map(o => (o.home && o.home !== g && o.zone === 'exile' ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
         const grp = rd.oneOf ? {} : null;
         // P15d: "until you exile another card with this artifact" (Unstable Amulet): the earlier card's permission ends now
@@ -7854,6 +7874,14 @@ const OPS = {
     const rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
     // "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): read/prevent_damage.js readUnprev, prevent.js
     // Call for Aid (read/restriction.js): "You can't attack that player this turn" / "You can't sacrifice those creatures this turn"
+    if (rd.form === 'attack_tax_turn') {   // e2 (War Tax, Sivitri; read/restriction.js rd.tax): a cost to attack, this turn or until your next turn
+      if (ctx.announcing) return false;
+      const T = g.table, tx = rd.tax || {}, n = tx.x ? Math.max(0, ctx.x || 0) : 0; if (!T) return false;
+      if (!n && !tx.life) return true;
+      T.attackTaxTurn = (T.attackTaxTurn || []).filter(t => T.taxLive(t)).concat({ n, life: tx.life || 0, vs: tx.you ? g : null, src: ctx.src, turn: tx.dur === 'turn' ? T.turnId() : null, seq: g.turnSeq || 0 });
+      T.epoch = (T.epoch || 0) + 1;
+      g.note(`    ${tx.dur === 'turn' ? 'this turn' : 'until your next turn'}, creatures can't attack ${tx.you ? 'you ' : ''}unless their controller pays ${n ? '{' + n + '}' : tx.life + ' life'} for each`); return true;
+    }
     if (rd.form === 'block_tax_turn') {   // T326 (War Cadence, read/restriction.js): {X} to block with each creature, the rest of this turn
       if (ctx.announcing) return false;
       const T = g.table, n = Math.max(0, ctx.x || 0); if (!T || !n) return !!T;
