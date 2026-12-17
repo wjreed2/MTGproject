@@ -488,7 +488,11 @@ function equipQualOf(def, text) {
   const r = def.rdKw && def.rdKw.equip;
   if (!r || r.unread) return null;
   const t = normLine(text).replace(/\.$/, '');
-  const i = r.inst.find(x => normLine(x.line).replace(/\.$/, '') === t) || r.inst.find(x => t.startsWith(normLine(x.line).replace(/\.$/, '').split(/\.\s/)[0])) || (r.inst.length === 1 ? r.inst[0] : null);
+  const i0 = r.inst.find(x => normLine(x.line).replace(/\.$/, '') === t) || r.inst.find(x => t.startsWith(normLine(x.line).replace(/\.$/, '').split(/\.\s/)[0]));
+  // e2 (Syr Gwyn, Hero of Ashvale): a granted equip line the card does not print ("equip Knight {0}" on Bonesplitter): its own qualifier
+  const gm = !i0 && EQUIP_LINE.exec(String(text || '').trim());
+  if (gm) { const gq = equipQual(gm[1]); const q0 = gq && gq.subs.length ? equipDefined(def, gq) : gq; if (q0) { const ao0 = require('./attach').attachOnly(def); return ao0 ? Object.assign({}, q0, { only: ao0 }) : q0; } }
+  const i = i0 || (r.inst.length === 1 ? r.inst[0] : null);
   const q = i ? i.qual : equipQual(null);
   const ao = require('./attach').attachOnly(def);   // T215: "This Equipment can be attached only to …" (O-Naginata)
   return ao ? Object.assign({}, q, { only: ao }) : q;

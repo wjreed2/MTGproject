@@ -3126,6 +3126,24 @@ row('Tadeas, Juniper Ascendant', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Syr Gwyn, Hero of Ashvale: Equipment you control have equip Knight {0}; an equipped creature of yours attacks: draw a card, lose 1 life');
+row('Syr Gwyn, Hero of Ashvale', () => {
+  const H = mk({ me: ['Syr Gwyn, Hero of Ashvale', 'Bonesplitter', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sg = H.put('me:Syr Gwyn, Hero of Ashvale'), bs = H.put('me:Bonesplitter'), hg = H.put('me:Hill Giant'); sg.sick = hg.sick = false;
+  const rec = g.grantedAbilities(bs).find(r => r.a && /^equip knight \{0\}/i.test(String(r.a.text || '')));
+  H.t.active = g; g.you.pool.length = 0;
+  H.aim(g, sg); const info = rec && g.activatable(bs, rec);
+  if (info) { g.activate(bs, rec, info); H.settle(); }
+  H.aim(g, null);
+  check('equip Knight {0}: Bonesplitter onto Syr Gwyn (a Knight) for nothing', !!rec && bs.attachedTo === sg, [!!rec, !!info, bs.attachedTo && bs.attachedTo.def.name]);
+  const RKW = require('../engine2/sim/read/keyword'), q = rec && RKW.equipQualOf(bs.def, rec.a.text);
+  check('its qualifier: Syr Gwyn (a Knight) may wear it, Hill Giant may not', !!q && RKW.equipHost(g, q, sg) && !RKW.equipHost(g, q, hg), [q]);
+  const hand0 = g.you.hand.length, life0 = g.you.life;
+  H.turn('me', { attack: [['me:Syr Gwyn, Hero of Ashvale', 'op']] });
+  check('the equipped Syr Gwyn attacks: draw a card, lose 1 life', g.you.hand.length >= hand0 + 1 && g.you.life === life0 - 1, [g.you.hand.length - hand0, life0 - g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
