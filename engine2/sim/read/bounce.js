@@ -59,6 +59,9 @@ function classify(e, rd, w0, at, a, def) {
   if (/^if that spell is countered this way\b/.test(cond) || / instead of into (?:that player'?s|its owner'?s|their|his or her) graveyard$/.test(w)) return set('countered');   // a countered spell's "instead" destination (runList)
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '');
+  // "The next time you would draw a card this turn, each player returns … instead" (Words of Wind): the condition is the one-shot
+  // draw replacement (read/branch.js next_draw, effects.js); the effect is what follows it
+  if (cond === 'the next time you would draw a card this turn' && w.startsWith(cond + ', ')) w = w.slice(cond.length + 2);
   // T326: the sub of a "for each opponent, return up to one target … that player controls …" repeat (read/repeat_for_each.js per_opp,
   // Enigma Thief): the data gave it no words, so the ability's clause is read here; in play each opponent's copy has the words after
   // "for each opponent," and a target among that player's permanents (effects.js perOppSubs)

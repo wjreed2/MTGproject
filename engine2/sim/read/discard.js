@@ -162,6 +162,9 @@ function classify(e, rd, w0, at, def, a) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   rd.when = 'now';
+  // "The next time you would draw a card this turn, each opponent discards a card instead" (Words of Waste): the condition is the
+  // one-shot draw replacement (read/branch.js next_draw, effects.js); the effect is what follows it
+  if (cond === 'the next time you would draw a card this turn' && w && w.startsWith(cond + ', ')) w = w.slice(cond.length + 2).replace(/ instead$/, '');
 
   // the keyword actions read/draw.js owns (connive / recruit / learn: their discard is done there)
   if (e.rdBy) return set('by', { by: e.rdBy });

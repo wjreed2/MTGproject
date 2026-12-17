@@ -13374,6 +13374,7 @@ function dealDamage(g, e, ctx) {
       if (ea.players === 'opps_but_evt') { const ex = ctx.evt && (ctx.evt.opp || (ctx.evt.victim && g.opps.find(p => p.game === ctx.evt.victim))); for (const p of g.livingOpps()) if (p !== ex) to.push({ pick: { opp: p } }); }   // Kediss: "each other opponent"
       // T16: "each opponent who discarded their hand this way" (Snort): the discard before it recorded who (ctx.discardedBy)
       if (ea.players === 'bid_high') { const B = ctx.bids; if (!B) return skip(g, ctx, 'damage: the highest number: no numbers revealed'); for (const [h, n] of B.by) if (n === B.high && !h.eliminated) to.push({ pick: h === g ? { self: true } : { opp: g.opps.find(p => p.game === h) } }); }   // T344
+      if (ea.players === 'not_max_speed') { if (!((g.speed || 0) >= 4)) to.push({ pick: { self: true } }); for (const p of g.livingOpps()) if (!((p.game.speed || 0) >= 4)) to.push({ pick: { opp: p } }); }   // Outpace Oblivion
       if (ea.players === 'opps_chose') { const by = ctx.votes && ctx.votes.byVoter; if (!by) return skip(g, ctx, 'damage: who chose ' + ea.opt + ': no choices made'); for (const p of g.livingOpps()) if (by.some(x => x.voter === p.game && x.vote === ea.opt)) to.push({ pick: { opp: p } }); }   // T344
       if (ea.players === 'opps_discarded') { if (!ctx.discardedBy) return skip(g, ctx, 'damage: who discarded this way: nothing recorded'); for (const p of g.livingOpps()) if ((ctx.discardedBy.get(p.game) || []).length) to.push({ pick: { opp: p } }); }
       break;
