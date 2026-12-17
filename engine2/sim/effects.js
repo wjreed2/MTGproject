@@ -5279,7 +5279,10 @@ const OPS = {
     }
     if (rd.form === 'with_return' && !(e.target && e.target.object) && !(ctx.last && ctx.last.length)) return false;
     // +1/+1 counters go on creatures unless the card names another kind of permanent ("noncreature land you control", Nissa, Who Shakes the World)
-    const tyF = e.target && e.target.object && e.target.object.types, crOnly = isPT && !(tyF && tyF.length && !tyF.includes('creature') && !tyF.includes('permanent'));
+    // (T326: or names only a noncreature subtype: "Put three +1/+1 counters on a Cave you control" (Cosmium Confluence): a land)
+    const tyF = e.target && e.target.object && e.target.object.types, sbF = e.target && e.target.object && e.target.object.sub;
+    const subNonCr = !(tyF && tyF.length) && Array.isArray(sbF) && sbF.length > 0 && sbF.every(x => require('./read/change_type').subKind(String(x).toLowerCase()) !== 'creature');
+    const crOnly = isPT && !subNonCr && !(tyF && tyF.length && !tyF.includes('creature') && !tyF.includes('permanent'));
     // T262 rd.onPrev ("Put a stun counter on each of them"): the targets the effect before it chose, still legal; none of its own
     if (rd.onPrev && ctx.announcing) return false;
     const targets = rd.onPrev ? ((ctx.picked && ctx.prevEff && ctx.picked.get(ctx.prevEff)) || []).filter(o => o && o.def && o.zone === 'battlefield' && legalTarget(g, o, ctx)) : wideCounterTargets(g, e, ctx, kind, crOnly) || ownTargets(g, e, ctx, { creatures: crOnly, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
@@ -5941,7 +5944,19 @@ const OPS = {
     thatManyNext(ctx, ctx.last.length);   // (T326: "search … exile them, then create that many …" (Myr Incubator): the cards found)
     return did;
   },
-  reveal(g, e, ctx) { if (e.rd && e.rd.form === 'bid') return bidOp(g, ctx); return peek(g, e, ctx); },   // (T344: read at load with its ability, read/reveal.js bid)
+  reveal(g, e, ctx) {
+    if (e.rd && e.rd.form === 'bid') return bidOp(g, ctx);
+    if (e.rd && e.rd.form === 'face_down_target') {   // T326 (Hauntwoods Shrieker, read/reveal.js): its card shown; "it" is that permanent
+      const cands = () => (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf).filter(o => o.faceDown && o.zone === 'battlefield' && legalTarget(g, o, ctx));
+      const [o] = chosen(g, e, ctx, () => { const c = cands(), mine = c.filter(x => !g.isForeign(x)), cr = mine.filter(x => x.faceDown.def.types.has('creature')); return g.isHuman ? g.pilot.chooseCreatures(g, c, 1, 'reveal', ctx).slice(0, 1) : (cr.length ? cr : mine.length ? mine : c).slice(0, 1); });
+      if (ctx.announcing) return false;
+      if (!o || !o.faceDown || o.zone !== 'battlefield') return false;
+      g.note(`    reveals ${g.isForeign(o) ? o.home.name + "'s " : ''}face-down permanent: ${o.faceDown.def.name}`);
+      ctx.last = [o]; ctx.cardIt = { def: o.faceDown.def, zone: 'battlefield' };
+      return true;
+    }
+    return peek(g, e, ctx);
+  },   // (T344: read at load with its ability, read/reveal.js bid)
   look_at(g, e, ctx) { const rd = e.rd && e.rd.form === 'piles_down' ? e.rd : null; if (rd) return downPiles(g, e, ctx, rd); return peek(g, e, ctx); },   // (T344: read at load with its ability, read/reveal.js piles_down)
   scry(g, e, ctx) { return scryLike(g, e, ctx, 'library'); },
   surveil(g, e, ctx) { return scryLike(g, e, ctx, 'graveyard'); },
@@ -8167,7 +8182,8 @@ const OPS = {
       if (!ctx.announcing) { if (!it || !legalTarget(g, it, ctx)) return false; sh.fromObj = it.obj; }
     } else if (f.target) {
       const fitsF = o => { const h = o.home || g; return (f.what === 'permanent' || h.isCreature(o)) && pvAdj(h, o, f.adj) && legalTarget(g, o, ctx); };
-      const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(fitsF), foes = all.filter(x => g.isForeign(x)); return g.isHuman ? g.pilot.chooseEnemyTargets(g, all, 1, 'tap', () => all) : (foes.length ? g.pilot.chooseEnemyTargets(g, foes, 1, 'tap') : []).slice(0, 1); });
+      // (T326 f.except, Terrifying Presence: the one creature whose damage is NOT prevented: the AI's own strongest)
+      const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(fitsF), foes = all.filter(x => g.isForeign(x)); if (f.except && !g.isHuman) { const own = all.filter(x => !g.isForeign(x)).sort((a, b) => g.chars(b).power - g.chars(a).power); return own.slice(0, 1); } return g.isHuman ? g.pilot.chooseEnemyTargets(g, all, 1, 'tap', () => all) : (foes.length ? g.pilot.chooseEnemyTargets(g, foes, 1, 'tap') : []).slice(0, 1); });
       if (!ctx.announcing) { if (!o) return false; sh.fromObj = o; }
     } else if (f.that) { if (!ctx.announcing) { sh.fromObj = that(); if (!sh.fromObj) return false; } }
     else if (f.self) sh.fromObj = ctx.src;
@@ -8190,7 +8206,8 @@ const OPS = {
     if (rd.pool) { sh.left = sh.amt != null ? sh.amt : rd.amount; if (!(sh.left > 0)) return false; }
     // "those permanents": one shield for each permanent of the earlier effect's group, as it stands on resolution
     if (t.k === 'those') {
-      const those = ctx.those ? ctx.those.filter(o => o && o.zone === 'battlefield') : g.bf.filter(o => F.matches(g, t.group, o, ctx.src));
+      const those = t.aimed ? ((t.src && ctx.picked && ctx.picked.get(t.src)) || []).filter(o => o && o.def && o.zone === 'battlefield')   // T326 (Energy Arc): the targets of the effect before it
+        : ctx.those ? ctx.those.filter(o => o && o.zone === 'battlefield') : g.bf.filter(o => F.matches(g, t.group, o, ctx.src));
       for (const o of those) PV.add(g, Object.assign({}, sh, { toObj: o }));
       if (those.length) g.note(`    all damage to ${those.map(o => o.def.name).join(', ')} this turn is prevented`);
       return those.length > 0;

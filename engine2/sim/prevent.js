@@ -98,7 +98,8 @@ function fromFits(g, sh, src) {
   if (!f) return true;
   if (!src || !src.def) return false;
   const sc = ctlOf(g, src);
-  if ((f.chosen || f.target || f.that) && src !== sh.fromObj) return false;
+  if (f.except) { if (src === sh.fromObj) return false; }   // T326 (Terrifying Presence): all but the target's
+  else if ((f.chosen || f.target || f.that) && src !== sh.fromObj) return false;
   if (f.self && src !== (sh.temp ? sh.fromObj : sh.obj)) return false;
   if (f.host && !(sh.obj && src === sh.obj.attachedTo)) return false;
   if (f.chosen) return true;                                       // its qualities were checked as it was chosen

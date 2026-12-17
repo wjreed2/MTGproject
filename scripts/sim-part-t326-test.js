@@ -9324,5 +9324,64 @@ row('Barbed Wire: at op\'s upkeep its trigger deals 1 to op; I answer with {2}: 
     check('no gaps', H.skips().length === 0, H.skips());
   }
 });
+console.log('"…those creatures" after an effect with targets: its targets (read/prevent_damage.js to those aimed)');
+row('Energy Arc on my tapped Hill Giant: untapped; it attacks, op\'s Gray Ogre blocks: no combat damage to or by the Giant (both live); without it the Ogre dies', () => {
+  for (const arc of [true, false]) {
+    const H = mk({ me: ['Energy Arc', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+    const hg = H.put('me:Hill Giant'), go = H.put('op:Gray Ogre'); H.settle();
+    let untapped = null;
+    H.turn('me', { main1: () => { if (!arc) return; hg.tapped = true; H.cast('me:Energy Arc', { pool: 'WU', aim: 'me:Hill Giant', keepTurn: true }); untapped = !hg.tapped; }, attack: [['me:Hill Giant', 'op']], main2: () => {} }, { op: { blocks: { 'op:Gray Ogre': 'me:Hill Giant' } } });
+    if (arc) check('untapped; both live, no damage', untapped && hg.zone === 'battlefield' && go.zone === 'battlefield' && !hg.damage && !go.damage, [untapped, hg.zone, go.zone, hg.damage, go.damage, H.log(/Arc|prevent|damage|untap/i, 6)]);
+    else check('the Ogre dies', go.zone === 'graveyard', [go.zone, H.log(/damage/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row('Terrifying Presence (AI) on my Hill Giant: my Hill Giant and Grizzly Bears attack unblocked: op loses only the Giant\'s 3 (the Bears\' damage prevented)', () => {
+  const H = mk({ me: ['Terrifying Presence', 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Hill Giant'); H.put('me:Grizzly Bears'); H.settle();
+  const h = H.G('op'), l0 = h.you.life;
+  H.turn('me', { main1: () => H.cast('me:Terrifying Presence', { pool: 'GC', keepTurn: true }), attack: [['me:Hill Giant', 'op'], ['me:Grizzly Bears', 'op']], main2: () => {} });
+  check('op loses 3', h.you.life === l0 - 3, [l0, h.you.life, H.log(/Presence|prevent|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Cosmium Confluence, modes search / counters / counters: a Cave from the library onto the battlefield tapped, then six +1/+1 counters on a Cave (a 6/6 haste Elemental land)', () => {
+  const H = mk({ me: ['Cosmium Confluence', 'Captivating Cave'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cc = H.put('me:Captivating Cave', 'library'); H.settle();
+  H.cast('me:Cosmium Confluence', { pool: 'GCCCC', modes: [0, 1, 1] });
+  check('the Cave on the battlefield', cc.zone === 'battlefield', [cc.zone, H.log(/Confluence|Cave|search/i, 6)]);
+  check('6 counters, a 6/6 creature', (cc.counters['+1/+1'] || 0) === 6 && g.isCreature(cc) && H.pt('me:Captivating Cave') === '6/6', [cc.counters, H.pt('me:Captivating Cave')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Embermouth Sentinel enters: a basic land from the library; with a Dragon (Shivan Dragon) it goes onto the battlefield tapped, without one on top of the library', () => {
+  for (const dragon of [true, false]) {
+    const H = mk({ me: ['Embermouth Sentinel', 'Shivan Dragon', 'Mountain', 'Hill Giant', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); if (dragon) H.put('me:Shivan Dragon'); const mt = H.put('me:Mountain', 'library'); H.settle();
+    H.put('me:Embermouth Sentinel'); H.settle();
+    if (dragon) check('Mountain onto the battlefield tapped', mt.zone === 'battlefield' && mt.tapped, [mt.zone, mt.tapped, H.log(/Sentinel|search|Mountain/i, 6)]);
+    else check('Mountain on top of the library', mt.zone === 'library' && g.you.library[0] === mt, [mt.zone, g.you.library.indexOf(mt), H.log(/Sentinel|search|Mountain/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row('Cabaretti Ascendancy, my upkeep: a Hill Giant on top goes to my hand (once); a Mountain on top stays in the library', () => {
+  for (const top of ['Hill Giant', 'Mountain']) {
+    const H = mk({ me: ['Cabaretti Ascendancy', 'Hill Giant', 'Mountain', 'Grizzly Bears', 'Grizzly Bears', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:Cabaretti Ascendancy'); const c = H.put('me:' + top, 'library'); g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(c); H.settle();
+    const l0 = g.you.library.length;
+    H.turn('me', {});
+    if (top === 'Hill Giant') check('the Giant to hand at upkeep, then the draw: two cards out of the library', c.zone === 'hand' && g.you.library.length === l0 - 2, [c.zone, l0, g.you.library.length, H.log(/Ascendancy|reveal|hand/i, 6)]);
+    else check('the Mountain stays (only the draw takes a card)', g.you.library.length === l0 - 1, [c.zone, l0, g.you.library.length, H.log(/Ascendancy|Mountain|bottom/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row('Hauntwoods Shrieker {1}{G}: reveals my face-down Hill Giant: a creature card, turned face up (3/3); a face-down Mountain stays face down', () => {
+  for (const card of ['Hill Giant', 'Mountain']) {
+    const H = mk({ me: ['Hauntwoods Shrieker', card], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:Hauntwoods Shrieker'); const o = H.put('me:' + card); g.putFaceDown(o, 'manifest'); g.phase = 'main1'; H.settle();
+    H.activate('me:Hauntwoods Shrieker', 0, { pool: ['G', 'C'] });
+    if (card === 'Hill Giant') check('face up, a 3/3 Hill Giant', !o.faceDown && o.def.name === 'Hill Giant', [!!o.faceDown, o.def.name, H.log(/Shrieker|reveal|face/i, 5)]);
+    else check('still face down', !!o.faceDown && H.log(/reveals/i, 4).some(x => /Mountain/.test(x)), [!!o.faceDown, H.log(/Shrieker|reveal|face/i, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
