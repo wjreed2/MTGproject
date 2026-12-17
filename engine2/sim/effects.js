@@ -3157,6 +3157,12 @@ const OPS = {
     if (rd.ctlTax != null && !ctx.announcing) return removal(g, e, ctx, (o, h) => { const c = h || g;
       if (g.table && g.table.payTax(g, { game: c }, rd.ctlTax, { kind: 'other', src: ctx.src, effect: e, by: g, who: c === g ? 'self' : 'opp' })) { g.note(`    ${o.def.name} stays`); return; }
       c.move(o, 'hand'); });
+    // T326 (Decoy Gambit, read/bounce.js ctlDraw): its controller may have you draw a card instead (the AI keeps a token, or a
+    // creature of mana value 3 or more; a person is asked)
+    if (rd.ctlDraw && !ctx.announcing) return removal(g, e, ctx, (o, h) => { const c = h || g;
+      const keep = c === g ? false : c.isHuman && c.pilot.chooseMay ? !!c.pilot.chooseMay(c, ctx, `have ${g.name} draw a card to keep ${o.def.name}`) : (o.isToken || (o.def.mv || 0) >= 3);
+      if (keep) { g.note(`    ${c.name} has ${g.name} draw a card: ${o.def.name} stays`); g.draw(rd.ctlDraw); return; }
+      c.move(o, 'hand'); });
     return removal(g, e, ctx, (o, h) => (h || g).move(o, 'hand'));
   },
   exile(g, e, ctx) {
@@ -15160,6 +15166,15 @@ function dmgAims(g, e, rd, ctx, srcs) {
 }
 
 /** The player a ref ('evt', 'evt_ctl', …) names, as a pick, or null. */
+/** "… to that player or a planeswalker that player controls" (rd.orWalker): one of player h's planeswalkers instead, or null (the AI:
+ *  one the damage destroys; the person is asked). */
+function walkerInstead(g, e, rd, ctx, h) {
+  const ws = h.bf.filter(o => o.def.isPlaneswalker);
+  if (!ws.length) return null;
+  let n = null; try { n = dmgAmount(g, e, rd, ctx, ctx.src); } catch (_) { n = null; }
+  return (g.isHuman && g.pilot.chooseCreatures ? (g.pilot.chooseCreatures(g, ws, 1, 'permanent_optional', ctx) || [])[0]
+    : ws.find(o => n != null && n >= ((o.counters || {}).loyalty || 0))) || null;
+}
 function dmgPlayerRef(g, e, rd, ctx) {
   const ev = ctx.evt || {}, src = ctx.src;
   switch (rd.player) {
@@ -15200,15 +15215,7 @@ function dmgPlayerRef(g, e, rd, ctx) {
     case 'random_opp': {
       if (!ctx.randomOpp) { const opps = g.livingOpps(); if (!opps.length) return null; ctx.randomOpp = randomPick(g, opps, 1)[0]; g.note(`    ${cardName(ctx)}: chooses ${ctx.randomOpp.game ? ctx.randomOpp.game.name : 'an opponent'} at random`); }
       const p = ctx.randomOpp, h = p.game;
-      if (rd.orWalker && h && !ctx.announcing) {
-        const ws = h.bf.filter(o => o.def.isPlaneswalker);
-        if (ws.length) {
-          let n = null; try { n = dmgAmount(g, e, rd, ctx, ctx.src); } catch (_) { n = null; }
-          const pick = g.isHuman && g.pilot.chooseCreatures ? (g.pilot.chooseCreatures(g, ws, 1, 'permanent_optional', ctx) || [])[0]
-            : ws.find(o => n != null && n >= ((o.counters || {}).loyalty || 0));
-          if (pick) return { obj: pick };
-        }
-      }
+      if (rd.orWalker && h && !ctx.announcing) { const pick = walkerInstead(g, e, rd, ctx, h); if (pick) return { obj: pick }; }
       return p.dead ? null : { opp: p };
     }
     case 'chosen': { const p = (src && (src.chosenPlayer || src.chosenOpp)) || ctx.chosenPlayer; return p ? (p.game ? { opp: p } : p.you ? pickOf(g, p) : null) : null; }
@@ -15375,7 +15382,11 @@ function dealDamage(g, e, ctx) {
       if (rd.player === 'aim_ctl' && rd.from === 'aim') { to = srcs.filter(o => o.zone === 'battlefield').map(o => ({ pick: pickOf(g, o.home || g) })).filter(x => x.pick && !(x.pick.opp && x.pick.opp.dead)); break; }   /* T326: the controller of the target dealing it (Enchanter's Bane) */ { const p = dmgPlayerRef(g, e, rd, ctx);
       // rf1: the event's player has left the game (800.4a): "them" is no one, nothing is dealt (no gap: the words are read)
       if (!p && (rd.player === 'evt' || rd.player === 'defending') && ctx.evt && ctx.evt.opp && ctx.evt.opp.dead) { if (!ctx.announcing) g.note('    the player it names has left the game'); return false; }
-      if (!p) return skip(g, ctx, 'damage: no player for "' + rd.player + '" here'); to = [{ pick: p }]; break; }
+      if (!p) return skip(g, ctx, 'damage: no player for "' + rd.player + '" here');
+      // T326 (Curse of the Pierced Heart): "to that player or a planeswalker that player controls" (rd.orWalker), any player ref
+      // besides the random one (handled in dmgPlayerRef): the controller may hit one of that player's planeswalkers instead
+      if (rd.orWalker && rd.player !== 'random_opp' && p.opp && p.opp.game && !ctx.announcing) { const pw = walkerInstead(g, e, rd, ctx, p.opp.game); if (pw) { to = [{ pick: { obj: pw } }]; break; } }
+      to = [{ pick: p }]; break; }
     case 'it': {
       // house5 (read/damage.js 'dealt'): the permanent or player the event's damage was dealt to (Ghyrson Starn)
       if (rd.it === 'dealt') { const ev = ctx.evt || {}; if (ev.to) to = ev.to.zone === 'battlefield' ? [{ pick: { obj: ev.to } }] : []; else { const pk = ev.victim && !ev.victim.eliminated && !ev.victim.dead ? pickOf(g, ev.victim) : null; to = pk ? [{ pick: pk }] : []; } break; }

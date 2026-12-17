@@ -9107,7 +9107,19 @@ row('Fierce Retribution: cleaved, a creature that is not attacking', () => {
   const hg = H.put('op:Hill Giant'); H.settle();
   H.cast('me:Fierce Retribution', { mode: 'cleave', pool: 'WCCCCC', aim: 'op:Hill Giant' });
   check('cleaved: Hill Giant destroyed', hg.zone === 'graveyard', [hg.zone, H.log(/Retribution|destroy/i, 4)]);
-  check('no gaps but the printed [attacking] (its own words:destroy)', H.skips().every(x => /qualifier: attacking/.test(x)), H.skips());
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (T326 batch H: the printed cast's "attacking" read (cards.js drops the data's "(unless cast for its cleave cost)"); the cleave cost
+// itself read as a mode (read/cost.js))
+row('Fierce Retribution: printed {1}{W}: a non-attacking Hill Giant is no target; an attacking one is destroyed', () => {
+  const H = mk({ me: ['Fierce Retribution'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('op:Hill Giant'); hg.sick = false; const go = H.put('op:Gray Ogre'); H.settle();
+  const fr = H.find('me:Fierce Retribution', ['library', 'hand']); g.move(fr, 'hand');
+  let used = false;
+  H.resp.me = (gg, v) => { if (used || v.step !== 'blockers' || v.top) return null; used = true; H.aim(gg, hg); gg.you.pool.push('W', 'C'); const info = gg.castable(fr, 'hand'); return info ? { obj: fr, info } : null; };
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: {} } });
+  check('Hill Giant destroyed in combat, Gray Ogre untouched', hg.zone === 'graveyard' && go.zone === 'battlefield', [hg.zone, go.zone, used, H.log(/Retribution|destroy/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
 });
 row('Winged Portent: two Gray Ogres (no flying): printed draws none, cleaved draws two', () => {
   for (const cleave of [false, true]) {
@@ -17019,6 +17031,46 @@ row("Infernal Tutor hellbent (empty hand): any card from the library", () => {
   for (const o of g.you.hand.slice()) g.move(o, 'library'); H.settle();
   H.cast('me:Infernal Tutor', { keepTurn: true, pool: ['B', 'C'] });
   check('one card in hand', g.you.hand.length === 1, [g.you.hand.map(o => o.def.name), H.log(/Infernal|search|hellbent/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Curse of the Pierced Heart: "Enchant player / At the beginning of enchanted player's upkeep, this Aura deals 1 damage to that player or
+// a planeswalker that player controls." (cards.js: the data's two-mode modal is one damage; read/damage.js orWalker; effects.js
+// walkerInstead))
+console.log("Curse of the Pierced Heart: enchanted player's upkeep: 1 damage to them or one of their planeswalkers");
+row("Curse on op, cast at op: op's upkeep: op loses 1; my upkeep: nothing", () => {
+  const H = mk({ me: ['Curse of the Pierced Heart'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.ans.targets = ['op'];
+  H.cast('me:Curse of the Pierced Heart', { keepTurn: true, pool: ['R', 'C'] });
+  const cu = g.bf.find(x => x.def.name === 'Curse of the Pierced Heart');
+  check('enchants an opponent', !!cu && !!cu.enchantsPlayer && cu.enchantsPlayer !== g, cu && cu.enchantsPlayer && cu.enchantsPlayer.name);
+  const ch = cu.enchantsPlayer, l0 = ch.you.life, m0 = g.you.life;
+  H.turn(ch === o ? 'op' : 'op2', {});
+  check('the enchanted player lost 1', l0 - ch.you.life === 1, [l0 - ch.you.life, H.log(/Pierced|damage/i, 4)]);
+  H.turn('me', {});
+  check('I lost nothing', g.you.life === m0, m0 - g.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Curse of the Pierced Heart on op with op's Jace Beleren at 1 loyalty: the AI deals the 1 to Jace", () => {
+  const H = mk({ me: ['Curse of the Pierced Heart'], op: ['Jace Beleren'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const cu = H.put('me:Curse of the Pierced Heart'); cu.enchantsPlayer = o; const jb = H.put('op:Jace Beleren'); jb.counters = { loyalty: 1 }; H.settle();
+  const l0 = o.you.life;
+  H.turn('op', {}, { op: { main1: () => {} } });
+  check('Jace gone, op lost no life to the Curse', jb.zone === 'graveyard' && o.you.life === l0, [jb.zone, jb.counters, l0 - o.you.life, H.log(/Pierced|Jace|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Decoy Gambit: "For each opponent, choose up to one target creature that player controls, then return that creature to its owner's
+// hand unless its controller has you draw a card." (read/repeat_for_each.js per_opp; read/bounce.js ctlDraw))
+console.log("Decoy Gambit: one creature per opponent returns to hand unless its controller lets me draw a card");
+row("Decoy Gambit: op's Llanowar Elves (1) bounced; op2's Craw Wurm (6) kept, I draw a card", () => {
+  const H = mk({ me: ['Decoy Gambit'], op: ['Llanowar Elves'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me'); const go = H.put('op:Llanowar Elves'), cw = H.put('op2:Craw Wurm'); H.settle();
+  H.ans.targets = ['Gray Ogre', 'Craw Wurm'];
+  const h0 = g.you.hand.length;
+  H.cast('me:Decoy Gambit', { keepTurn: true, pool: ['U', 'C', 'C'] });
+  check("op's Gray Ogre in op's hand", go.zone === 'hand', [go.zone, H.log(/Decoy|return|draw|stays/i, 8), H.asked]);
+  check("op2's Craw Wurm stays, I drew one", cw.zone === 'battlefield' && g.you.hand.length - h0 === 1, [cw.zone, g.you.hand.length - h0]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
 console.log(`\n${passed} passed, ${failed} failed`);

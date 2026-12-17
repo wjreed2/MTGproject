@@ -321,8 +321,10 @@ function readWords(s, e, a, kind, def) {
   // General), "you create a token that's a copy of up to one target creature that player controls" (Elminster's Simulacrum)
   { const nm = lc(def && def.name), nm1 = nm.split(',')[0];
     const s2 = s.split(nm && nm.length > 2 ? nm : '\u0000').join('~').split(nm1 && nm1.length > 2 ? nm1 : '\u0000').join('~').replace(/^for each opponent, this [a-z]+ deals/, 'for each opponent, ~ deals');
-    const m3 = /^for each opponent, (~ deals \d+ damage to|goad|you create a token that's a copy of) up to one target creature that player controls$/.exec(s2);
-    const OPF = { '~': 'damage', g: 'goad', y: 'clone' };
+    const m3 = /^for each opponent, (~ deals \d+ damage to|goad|you create a token that's a copy of) up to one target creature that player controls$/.exec(s2)
+      // (T326, Decoy Gambit: "choose up to one target creature that player controls, then return that creature …": read/bounce.js ctlDraw)
+      || /^for each opponent, (choose) up to one target creature that player controls, then return that creature to its owner'?s hand unless its controller has you draw a card$/.exec(s2);
+    const OPF = { '~': 'damage', g: 'goad', y: 'clone', c: 'bounce' };
     if (m3 && sub.length === 1 && sub0.op === OPF[m3[1][0]] && sub0.target && sub0.target.up_to && sub0.target.object && (sub0.target.n_targets || 1) === 1
       && (sub0.op !== 'clone' || (() => { const c = Object.assign({}, sub0, { text: s.replace(/^for each opponent, /, '') }); delete c.rd; let r = null; try { r = require('./copy_permanent').read(c, a, def); } catch (_) {} return !!(r && !r.unread && r.form === 'token' && r.copy && r.copy.of === 'target' && !r.copy.except); })()))
       return { form: 'per_opp', subText: s.replace(/^for each opponent, /, '') }; }
