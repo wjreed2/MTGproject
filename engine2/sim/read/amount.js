@@ -1209,6 +1209,13 @@ function parse(def) {
     each(def, (e, r, k) => { if (k !== 'n' || !r || r.what !== 'special') return; const f = lc(e.n.formula).trim();
       if (e.op === 'damage' && /^that result(?: \(chosen d12 roll\))?$/.test(f)) e.n.rda = { what: 'endeavor', which: 'chosen', sides: 12, words: e.n.formula, lock: r.lock };
       if (e.op === 'create_token' && /^the other result(?: \(unchosen d12 roll\))?$/.test(f)) e.n.rda = { what: 'endeavor', which: 'other', sides: 12, words: e.n.formula, lock: r.lock }; });
+  // e2 (Grave Endeavor): the same two dice for any other pair of amounts ("… +1/+1 counters on it equal to that result. Then each
+  // opponent loses X life …, where X is the other result"): "that result" the chosen roll, "the other result" the other one
+  { const gm = /^roll two d(\d+) and choose one result\. /.exec(t);
+    if (gm && /\bthat result\b/.test(t) && /\bthe other result\b/.test(t) && !/^roll two d12 and choose one result\. [^.]* deals damage equal to that result to each creature\./.test(t))
+      each(def, (e, r, k) => { if (k !== 'n' || !e.n || (e.n.rda && e.n.rda.what === 'endeavor')) return; const f = lc(e.n.formula).trim();
+        if (/^(?:a number of [^ ]+ counters )?(?:equal to )?that result$/.test(f)) e.n.rda = { what: 'endeavor', which: 'chosen', sides: +gm[1], words: e.n.formula, lock: r && r.lock };
+        else if (/^(?:equal to )?the other result$/.test(f)) e.n.rda = { what: 'endeavor', which: 'other', sides: +gm[1], words: e.n.formula, lock: r && r.lock }; }); }
   // T6: "Whenever a creature … is dealt excess [noncombat] damage, <it> deals damage equal to the excess …" (Toralf): the
   // trigger's own amount (read/trigger_damage.js excess form: damage-events.js gives the event the excess as its amount)
   if (/^whenever [^.]* is dealt excess (?:noncombat |combat )?damage, [^.]*\bdeals damage equal to the excess\b/.test(t))

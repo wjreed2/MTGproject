@@ -2876,6 +2876,7 @@ function makePilot(options) {
      * creatures each order kills (the opponents' worth 3 each, yours -3 each, by power + toughness when it is close) plus the Treasures.
      */
     chooseEndeavor(g, ctx, a, b) {
+      if (!/\bdeals damage equal to that result to each creature\b/i.test(String((ctx && (ctx.abilityText || (ctx.src && ctx.src.def && ctx.src.def.text))) || ''))) return a >= b;   // (Grave Endeavor: the greater is the counters)
       const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => h.isCreature(o)).map(o => [h, o]));
       const worth = (d, k) => all.reduce((s, [h, o]) => { const ch = h.chars(o); if (ch.toughness - (o.damage || 0) > d || h.hasKw(o, 'indestructible')) return s; return s + (h === g ? -1 : 1) * (3 + (ch.power + ch.toughness) / 10); }, 0) + k;
       return worth(a, b) >= worth(b, a);

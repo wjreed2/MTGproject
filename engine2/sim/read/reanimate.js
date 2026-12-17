@@ -150,6 +150,8 @@ const MODS = [
   // necrodermis counter), the words are the counters: rd.counters { kind: n }.
   // T39: "with one fewer revival counter on it" (Nine-Lives Familiar): the number it had as it last left the battlefield, minus
   // one (effects.js withCountersOf; the put_counter after it is read/put_counter.js with_return fewer)
+  // e2 (Grave Endeavor): "with a number of +1/+1 counters on it equal to that result": the put_counter after it says how many
+  [/^with a number of ([a-z0-9+/\-]+) counters on it equal to that result\b/, rd => { rd.withCounters = true; }],
   [/^with one fewer ([a-z0-9+/\-]+) counters? on (?:it|him|her)\b/, (rd, m) => { rd.withCounters = true; rd.fewer = m[1]; }],
   [/^with (a|an|one|two|three|four|five|x|\d+) (?:additional )?([a-z0-9+/\-]+) counters?(?:,? and (a|an|one|two|three|\d+) ([a-z0-9+/\-]+) counters?)? on (?:it|them|each of them|him|her)\b/, (rd, m) => {
     rd.withCounters = true; const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }; const c = {};
@@ -375,6 +377,7 @@ function grammar(rd, w) {
   // card is chosen as it resolves, not targeted: one return of a card from your graveyard
   s = s.replace(/^you may choose (an? [a-z ]+? card) in your graveyard\. if you do, return it (to the battlefield\b.*)$/, 'you may return $1 from your graveyard $2');
   s = s.replace(/^(?:if you do|when you do|if you can'?t|otherwise),? /, '');
+  s = s.replace(/^roll two d\d+ and choose one result\. (?=return\b)/, '');   // e2 (Grave Endeavor): the dice are the amount's (read/amount.js endeavor)
   // T226: "Choose another target artifact creature you control. When that creature dies this turn, return it to the battlefield
   // tapped under your control." (Cryptek): the delayed trigger is runList's (RB.flow 27, effects.js whenDies); "it" is the dead creature
   { const d = /^(?:choose (?:another )?target [^.]*\. )?when that creature dies this turn, (?=return (?:it|that card) to the battlefield\b)/.exec(s); if (d && rd.cond !== false) { s = s.slice(d[0].length); rd.whenDies = true; } }

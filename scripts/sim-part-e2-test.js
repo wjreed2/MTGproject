@@ -2382,6 +2382,20 @@ for (const x of [1, 2]) row(`Taii Wakeen X=${x}, then Shock a Hill Giant`, () =>
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Grave Endeavor: roll two d10 and choose one; return a creature card with that many +1/+1 counters; each opponent loses the other result, you gain it");
+row('Grave Endeavor returns a Hill Giant', () => {
+  const H = mk({ me: ['Grave Endeavor', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant', 'graveyard');
+  const life = [g.you.life, H.G('op').you.life, H.G('op2').you.life];
+  H.cast('me:Grave Endeavor', { pool: ['B', 'B', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const m = (H.log(/rolled \d+ and \d+/, 4).join(' ').match(/chose (\d+), the other is (\d+)/) || []);
+  const ch = +m[1], ot = +m[2];
+  check('rolled two d10: the greater chosen', m.length === 3 && ch >= ot && ch <= 10 && ot >= 1, [m, H.log(/Endeavor|rolled/i, 6)]);
+  check('Hill Giant on the battlefield with that many +1/+1 counters', hg.zone === 'battlefield' && ((hg.counters || {})['+1/+1'] || 0) === ch, [hg.zone, hg.counters]);
+  check('each opponent loses the other result, you gain it', H.G('op').you.life === life[1] - ot && H.G('op2').you.life === life[2] - ot && g.you.life === life[0] + ot, [life, g.you.life, H.G('op').you.life, H.G('op2').you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
