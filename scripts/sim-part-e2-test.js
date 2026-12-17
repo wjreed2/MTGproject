@@ -2180,6 +2180,23 @@ row('Iron Man Armor', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Squee's Revenge: choose a number; flip that many times or until you lose a flip; if you win all the flips, draw two cards for each flip");
+row("Squee's Revenge: many casts, AI chooses 2: draws 4 when both flips win, none otherwise", () => {
+  const seen = new Set();
+  for (let i = 0; i < 12; i++) {
+    const H = mk({ me: ["Squee's Revenge"], op: [], op2: [] }, { ai: true, cards, seed: 101 + i });
+    const g = H.G('me'); H.find("me:Squee's Revenge", ['hand']) || H.put("me:Squee's Revenge", 'hand'); const l0 = g.you.library.length;
+    H.cast("me:Squee's Revenge", { pool: ['U', 'R', 'C', 'C', 'C', 'C'] });
+    const drew = l0 - g.you.library.length, lg = H.log(/coin flip|chooses/, 3).join(' ');
+    const won2 = /coin flip: won 2/.test(lg);
+    seen.add(won2 ? 'won' : 'lost');
+    if (!/chooses 2/.test(lg) || drew !== (won2 ? 4 : 0) || H.skips().length) { check('cast ' + i, false, [drew, lg, H.skips()]); return; }
+  }
+  check('chose 2 every time; 4 cards when both flips were won, none after a loss', true);
+  check('both outcomes seen in 12 casts', seen.size === 2, [...seen]);
+  check('no gaps', true);
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

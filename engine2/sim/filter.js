@@ -687,7 +687,8 @@ function flipCoins(g, ctx, src, opts) {
   // "until you lose a flip": the reader's form when an op flips (opts.until); a bare condition's own words otherwise
   const until = opts ? !!opts.until : /flip a coin until you lose a flip/i.test(ctx.abilityText || (src && src.def.text) || '');
   let w = 0, lost = false;
-  do { if (g.rng() < p) w++; else { lost = true; break; } } while (until && w < 60);   // "until you lose a flip": every win counts (705)
+  const max = opts && opts.max != null ? Math.min(60, opts.max) : 60;   // e2 (Squee's Revenge): "that many times or until you lose a flip"
+  if (max > 0) do { if (g.rng() < p) w++; else { lost = true; break; } } while (until && w < max);   // "until you lose a flip": every win counts (705)
   ctx.coin = { w, lost };
   if (g.emit) { for (let i = 0; i < w; i++) g.emit('coin_flip', { won: true, controller: 'you' }); if (lost) g.emit('coin_flip', { won: false, controller: 'you' }); }   // P31i: "whenever you / a player win(s) a coin flip" (each flip)
   g.note(`    coin flip: ${lost ? (w ? w + ' won, then lost' : 'lost') : 'won' + (w > 1 ? ' ' + w : '')}`);
@@ -1149,6 +1150,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'cmdCasts') { const p = !r.you && ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : g; if (!h) return null; return (r.xPlus ? (ctx && ctx.x != null ? ctx.x : 0) : 0) + (h.you.commanderCasts || 0); }   // T222
   if (r.what === 'spentSelf') { const o = ctx && ctx.src; return o && o.def ? (o.wasCast ? o.manaSpent || 0 : 0) : undefined; }   // T326 (Kurbis)
   if (r.what === 'spentThat') { const o = ctx && ctx.evt && ctx.evt.obj; return o && o.def ? (o.manaSpent || 0) : undefined; }   // T212 (Manaform Hellkite; no cast event: the older reading, Mana Sculpt's countered spell)
+  if (r.what === 'flipsAll') return ctx && ctx.coin ? (ctx.coin.lost ? 0 : r.per * ctx.coin.w) : null;   // e2 (Squee's Revenge)
   if (r.what === 'coinWins') return ctx && ctx.coinWins != null ? ctx.coinWins : null;   // T326 (Goblin Traprunner: effects.js create_token)
   if (r.what === 'ownExGy') { const mine = o => !o.stolen && !(o.home && o.home !== g); return g.you.exile.concat(g.you.graveyard).filter(o => mine(o) && r.kinds.some(k => o.def.types.has(k))).length; }   // T326 (Beacon Bolt)
   if (r.what === 'cursesOnEnch') { const pl = src && src.enchantsPlayer; if (!pl) return 0; const all = g.table ? g.table.games.flatMap(v => v.bf) : g.bf; return all.filter(o => o.enchantsPlayer === pl && (o.def.subLc || []).includes('curse')).length; }   // T326 (Curse of Surveillance)

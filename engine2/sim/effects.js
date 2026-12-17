@@ -9613,7 +9613,10 @@ const OPS = {
     }
     if (rd.kind === 'number') {
       const hi = rd.hi == null ? 20 : rd.hi;
-      keep('chosenNumber', g.pilot.chooseNumber ? g.pilot.chooseNumber(g, src, rd.lo, hi, ctx) : rd.lo);
+      // e2 (Squee's Revenge): "flip a coin that many times or until you lose a flip … if you win all the flips, draw two cards for each
+      // flip": the AI's number is 2 (2n / 2^n cards expected: 1, 1, 0.75 … for 1, 2, 3); the person is asked
+      const forFlips = !g.isHuman && /\bflip a coin that many times or until you lose a flip\b/i.test(String(ctx.abilityText || (src && src.def.text) || ''));
+      keep('chosenNumber', forFlips ? Math.max(rd.lo, Math.min(hi, 2)) : g.pilot.chooseNumber ? g.pilot.chooseNumber(g, src, rd.lo, hi, ctx) : rd.lo);
       g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenNumber}`);
       return true;
     }
@@ -9711,7 +9714,7 @@ const OPS = {
       return true;
     }
     if (rd.may && g.pilot.chooseMay && g.isHuman && !g.pilot.chooseMay(g, ctx, 'flip a coin')) return false;
-    const c = F.flipCoins(g, ctx, ctx.src, { until: rd.form === 'until' });
+    const c = F.flipCoins(g, ctx, ctx.src, { until: rd.form === 'until', max: rd.max === 'chosen' ? Math.max(0, ctx.chosenNumber | 0) : null });
     if (!c.lost && (e.sub || []).length) run(g, e.sub, ctx);
     return true;
   },

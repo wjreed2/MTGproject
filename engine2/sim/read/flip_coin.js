@@ -19,6 +19,8 @@ function readWords(s) {
   if (/^flip a coin(?:\. (?:if you (?:win|lose) the flip|for each flip you won).*)?$/.test(s)) return { form: 'one', may: false };
   if (/^you may flip a coin$/.test(s)) return { form: 'one', may: true };
   if (/^flip a coin until you lose a flip$/.test(s)) return { form: 'until', may: false };
+  // e2 (Squee's Revenge): "Choose a number. Flip a coin that many times or until you lose a flip, whichever comes first" (the chosen number caps the wins)
+  if (/^flip a coin that many times or until you lose a flip, whichever comes first$/.test(s)) return { form: 'until', may: false, max: 'chosen' };
   if (/^flip a coin for each opponent you have$/.test(s)) return { form: 'one', may: false, perOpp: true };
   if (/^flip a coin for each creature that isn'?t an? [a-z]+(?:, [a-z]+)*,? or (?:an? )?[a-z]+$/.test(s)) return { form: 'one', may: false, perCreature: true };   // e2 (Rakdos, the Showstopper: read/repeat_for_each.js 'coin_destroy' flips once per creature)   // T326 (Mutalith Vortex Beast: read/repeat_for_each.js 'flip_per_opp' flips once per opponent)
   return null;

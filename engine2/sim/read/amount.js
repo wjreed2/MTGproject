@@ -219,6 +219,8 @@ function family(s) {
   // T326 (Goblin Traprunner): "flip three coins; for each flip you win": the wins of the flips the effect makes as it resolves
   // (effects.js create_token flips them, ctx.coinWins)
   if ((m = /^flip (two|three|four|five|\d+) coins[;.,] for each flip you win$/.exec(s))) return { what: 'coinWins', n: num(m[1]), t22: true };
+  // e2 (Squee's Revenge): "draw two cards for each flip" after "if you win all the flips": per flip of the flip_coin just made (ctx.coin)
+  if ((m = /^(two|three) cards for each flip$/.exec(s))) return { what: 'flipsAll', per: num(m[1]), t22: true };
   // T326 (Curse of Surveillance): "the number of Curses attached to that player": the player the source Aura enchants (filter.js)
   if (/^(?:the number of )?curses attached to (?:that|enchanted) player$/.test(s)) return { what: 'cursesOnEnch', t22: true };
   // T326 (Niv-Mizzet, Guildpact): "the number of different color pairs among permanents you control that are exactly two colors"
