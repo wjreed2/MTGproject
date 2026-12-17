@@ -188,6 +188,7 @@ function STEP_NOUN(w, verb) {
 // a base's family (fields; no number yet)
 function family(s) {
   let m;
+  if (/^(?:equal to )?its base power$/.test(s)) return { what: 'basePow' };   // e2 (Curie): the source's base power (its copiable values, 208.4: a copy's own)
   if (/^(?:the number of cards|for each card) looked at while scrying this way$/.test(s)) return { what: 'scryN' };   // T93: a scry trigger's own event (Elvish Mariner; effects.js emits scry_or_surveil with n)
   if (ENERGY.test(s)) return { what: 'fixed', value: s.length / 3, energy: true };
   if ((m = /^(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty)$/.exec(s))) return { what: 'fixed', value: num(m[1]) };
@@ -997,6 +998,7 @@ const OWN = [
   r => r.what === 'endeavor',
   r => r.what === 't274' || !!r.t274,   // T274 (filter.js ownAmount)   // T6 (Reckless Endeavor)
   r => r.what === 'stillExiled',   // T6 (Dragonhawk)
+  r => r.what === 'basePow',   // e2 (Curie: filter.js quantity)
   r => /^for each card in target (?:opponent|player)'s hand$/.test(core(r.words || '')),   // T6: Rousing Refrain (effects.js handCountKey: the player is a target, chosen on the stack; filter.js quantity0)
   r => r.what === 'diff' && (r.of === 'spentMv' || r.of === 'powerGap' || r.of === 'baseGap' || r.of === 'ptGap' || r.of === 'lostGap'),   // T6 (T85 ptGap)
   r => r.what === 'among' && /^creatures? sacrificed this way$/.test(r.among || ''),   // T6 (Shadowgrange Archfiend)

@@ -2452,6 +2452,19 @@ for (const four of [false, true]) row(`Nethergoyf escape: ${four ? 'four card ty
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Curie, Emergent Intelligence: combat damage to a player draws cards equal to its base power; {1}{U}, exile another nontoken artifact creature: it becomes a copy of that creature, keeping the draw');
+for (const copy of [false, true]) row(`Curie ${copy ? 'becomes a copy of Su-Chi (4/4): connects, draws 4' : 'connects as a 1/3: draws 1'}`, () => {
+  const H = mk({ me: ['Curie, Emergent Intelligence', 'Su-Chi'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cu = H.put('me:Curie, Emergent Intelligence'); const su = H.put('me:Su-Chi'); H.settle();
+  if (copy) { const r = H.activate('me:Curie, Emergent Intelligence', 0, { pool: ['C', 'U'] }); H.settle();
+    check('Su-Chi exiled to pay; Curie is now a Su-Chi 4/4', r === true && su.zone === 'exile' && cu.def.name === 'Su-Chi' && H.pt('me:Su-Chi') === '4/4', [r, su.zone, cu.def.name, H.log(/Curie|Su-Chi|copy/i, 6)]); }
+  const hand0 = g.you.hand.length, life0 = H.G('op').you.life;
+  H.turn('me', { attack: [[copy ? 'me:Su-Chi' : 'me:Curie, Emergent Intelligence', 'op']] });
+  const dealt = life0 - H.G('op').you.life, drew = g.you.hand.length - hand0 - 1;   // (less the draw step's card)
+  check(`dealt ${copy ? 4 : 1}, drew ${copy ? 4 : 1} (its base power)`, dealt === (copy ? 4 : 1) && drew === (copy ? 4 : 1), [dealt, drew, H.log(/Curie|Su-Chi|draws?/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

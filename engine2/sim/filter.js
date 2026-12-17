@@ -1173,6 +1173,7 @@ function ownAmount(g, r, ctx) {
     return h.bf.filter(o => o.attacking && o.zone === 'battlefield' && h.isCreature(o) && matches(h, subj, o, src)).reduce((k, o) => k + Math.max(0, h.chars(o).power), 0);
   }
   if (r.what === 'count' && r.count === 'attackingSub') return (g.table ? g.table.games : [g]).reduce((k, h) => k + h.bf.filter(o => o.attacking && h.isCreature(o) && hasSub(h, o, r.sub)).length, 0);   // T212 (Varina)
+  if (r.what === 'basePow') { const o = ctx && ctx.src; return o && o.def ? Math.max(0, o.def.basePower || 0) : null; }   // e2 (Curie): its base power (a copy's: Game copy-fx def)
   if (r.what === 'scryN') { const ev = ctx && ctx.evt; return ev && ev.kind === 'scry' && ev.n != null ? ev.n : null; }   // T93: the cards the triggering scry looked at
   if (r.what === 'count' && r.count === 'spells') return g.you.spellsThisTurn || 0;
   if (r.what === 'count' && r.count === 'party') return partySize(g);
