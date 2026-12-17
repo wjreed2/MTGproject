@@ -2176,6 +2176,26 @@ function drawToHand(g, e, ctx, rd) {
     return cs.length > 0;
   }
   if (!ctx.revealed) return skip(g, ctx, 'put into your hand: no cards were looked at');
+  // T326 (read/draw.js eachOppPick, Manifold Insights): each opponent from the next in turn order picks a different card of that kind
+  // for your hand (an AI opponent the one worth least to you; a person opponent is asked); the rest to the bottom in a random order
+  if (rd.eachOppPick) {
+    const left = ctx.revealed.filter(o => o.zone === 'library' && g.you.library.includes(o)), picked = [];
+    const fit = o => !picked.includes(o) && (rd.eachOppPick !== 'nonland' || !o.def.isLand);
+    const order = g.table ? g.table.orderFrom(g).filter(h => h !== g) : [];
+    for (const h of order) {
+      const cs = left.filter(fit); if (!cs.length) break;
+      const worst = (g.pilot.ai || g.pilot).chooseCards(g, cs, cs.length, 'hand').slice().reverse();
+      const pk = (h.isHuman ? (h.pilot.chooseCards(h, cs, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the card ${g.name} puts into their hand`) || []).find(o => cs.includes(o)) : null) || worst[0];
+      picked.push(pk); g.note(`    ${h.name} chooses ${pk.def.name}`);
+    }
+    for (const o of picked) g.move(o, 'hand');
+    const rest = left.filter(o => !picked.includes(o) && g.you.library.includes(o)), L = g.you.library; g.shuffle(rest);
+    for (const o of rest) L.splice(L.indexOf(o), 1);
+    L.push(...rest); g.dirty();
+    if (rest.length) g.note(`    ${g.name} puts the rest (${rest.length}) on the bottom of their library in a random order`);
+    ctx.last = picked; ctx.toHandWay = picked.slice(); ctx.revealed = null;
+    return picked.length > 0;
+  }
   let cands = ctx.revealed.filter(o => o.zone === 'library');
   let n;
   if (e.n && e.n.kind === 'count') { cands = cands.filter(o => F.matches(g, Object.assign({}, e.n.of, { zone: null }), o, ctx.src)); n = cands.length; }

@@ -15935,5 +15935,22 @@ row('person: exiles my Walking Corpse and op\'s Hill Giant; Lagrella leaves: my 
   check('my Corpse back with two counters; the Giant back with none', wc.zone === 'battlefield' && ((wc.counters || {})['+1/+1'] || 0) === 2 && hg.zone === 'battlefield' && !((hg.counters || {})['+1/+1']), [wc.zone, wc.counters, hg.zone, hg.counters, H.log(/returns|counter|Lagrella/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Manifold Insights: "Reveal the top ten cards of your library. Starting with the next opponent in turn order, each opponent chooses a
+// different nonland card from among them. Put the chosen cards into your hand and the rest on the bottom of your library in a random
+// order." (read/draw.js eachOppPick, effects.js drawToHand))
+console.log('Manifold Insights: reveal ten; each opponent picks a different nonland card for my hand; the rest to the bottom');
+row('top ten: Hill Giant, Gray Ogre, Craw Wurm and seven lands; two opponents: two of the creatures to my hand, eight to the bottom', () => {
+  const H = mk({ me: ['Manifold Insights', 'Hill Giant', 'Gray Ogre', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.you.library.push(...g.you.hand.splice(0));
+  const L = g.you.library, lands = L.filter(o => o.def.isLand).slice(0, 7);
+  for (const o of lands) { L.splice(L.indexOf(o), 1); L.unshift(o); }
+  const cr = ['Hill Giant', 'Gray Ogre', 'Craw Wurm'].map(n => top(H, 'me:' + n));
+  const ten = L.slice(0, 10); H.settle();
+  H.cast('me:Manifold Insights', { pool: ['U', 'C', 'C'] }); H.settle();
+  const inHand = cr.filter(o => o.zone === 'hand');
+  check('two of the three creatures in my hand, no land', inHand.length === 2 && g.you.hand.every(o => !o.def.isLand), [cr.map(o => o.zone), g.you.hand.map(o => o.def.name), H.log(/chooses|Manifold|bottom/i, 6)]);
+  check('the other eight at the bottom', ten.filter(o => !inHand.includes(o)).every(o => L.indexOf(o) >= L.length - 8), ten.map(o => [o.def.name, L.indexOf(o)]));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
