@@ -826,6 +826,9 @@ function formOf(a, e, def) {
       // deals 1 damage to you."': its controller's step, while the counter stays (Game#_emit)
       if (wc && (gr.event === 'end_step' || gr.event === 'upkeep') && /^at the beginning of your (end step|upkeep), /.test(qt)) return { form: 'trigger', event: gr.event, until: 'permanent', hostIs, targeted, step: true, whileCtr: wc[1].toLowerCase(), condRead: true }; }
     if (OBJECT_EVENTS[gr.event] && aboutHolder(qt, def)) return { form: 'trigger', event: gr.event, until: held, hostIs, targeted };
+    // e2 (Olivia, Crimson Bride): 'It gains "When you don't control a legendary Vampire, exile this creature."': a state trigger
+    // the permanent carries (603.8; Game#stateTriggers reads obj.gained with state-triggers.js)
+    if (gr.event === 'state_trigger' && hostIs === 'that' && require('../state-triggers').read({ a: { text: quoted(text) } }, def)) return { form: 'trigger', event: 'state_trigger', until: held, hostIs, targeted };
     if ((gr.event === 'end_step' || gr.event === 'upkeep') && hostIs === 'that' && /^at the beginning of your (end step|upkeep), /.test(qt)) return { form: 'trigger', event: gr.event, until: held, hostIs, targeted, step: true };
     // T282: "… it becomes a 2/4 Wizard creature with 'Whenever you cast an instant or sorcery spell, this creature gets +1/+0 …'"
     // (a granted cast trigger given by an effect): the player's cast, heard by the permanent that has it (obj.gained, Game#_emit);

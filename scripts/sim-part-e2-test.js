@@ -1400,5 +1400,19 @@ row("Greymond, Avacyn's Stalwart", () => {
   check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
 });
 
+console.log('Olivia, Crimson Bride: attacks: a creature card back tapped and attacking; it gains "When you don\'t control a legendary Vampire, exile this creature."');
+row('Olivia, Crimson Bride', () => {
+  const H = mk({ me: ['Olivia, Crimson Bride', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ol = H.put('me:Olivia, Crimson Bride'); const hg = H.find('me:Hill Giant'); g.move(hg, 'graveyard');
+  const life0 = H.G('op').you.life;
+  H.turn('me', { attack: [['me:Olivia, Crimson Bride', 'op']] });
+  const hg2 = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('the Giant returned tapped and gained the exile trigger; it stays while Olivia does', !!hg2 && H.log(/Hill Giant gains "When you don't control a legendary Vampire, exile this creature\."/, 10).length === 1 && hg2.zone === 'battlefield', [!!hg2, H.log(/Olivia|Hill Giant/, 6)]);
+  check('it was put onto the battlefield attacking: op takes 3 from Olivia and 3 from the Giant', H.G('op').you.life === life0 - 6, [life0, H.G('op').you.life]);
+  g.destroy(ol); H.settle();
+  check('Olivia gone: the Giant is exiled by its own trigger', hg2 && hg2.zone === 'exile' && H.log(/Hill Giant triggers \(state_trigger\)/, 6).length === 1, [hg2 && hg2.zone, H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

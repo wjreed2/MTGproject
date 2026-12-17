@@ -2889,6 +2889,14 @@ class Game {
       }
       this.unattachCheck(src);
     }
+    // e2 (Olivia, Crimson Bride): a granted state trigger ('It gains "When you don't control a legendary Vampire, exile this
+    // creature."'), on the permanent that carries it while it stays the same object
+    for (const o of this.bf) if (o.gained && o.gained.length && !o.phasedOut) for (const k of o.gained) {
+      if (k.event !== 'state_trigger' || k.entry !== (o.bfEntries || 0)) continue;
+      const st = ST.read(k.rec, o.def);
+      if (!st || this.queue.some(q => q.src === o && q.rec === k.rec) || (this.table && this.table.stack.some(it => it.q && it.q.src === o && it.q.rec === k.rec))) continue;
+      if (st(this, o)) this.queue.push({ src: o, rec: k.rec, evt: { obj: o, controller: 'you', event: 'state_trigger' } });
+    }
   }
   /** T227: an Aura or Equipment whose host is not the one it was last seen on (o.attSeen) became attached to it (an Aura entering
    *  attached too): becomes_attached on the host's controller, evt.obj the host, evt.att the attachment (evt.attBy its controller) (read/trigger_becomes_attached.js). */
