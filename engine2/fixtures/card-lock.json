@@ -43,10 +43,6 @@
     "Aragorn, Hornburg Hero": [
      "the deck check never saw this work: Whenever a renowned creature you control deals combat damage to a player, double the number of +1/+1 counters on it.",
      "the engine can't yet do: Whenever a renowned creature you control deals combat damage to a player, double the number of +1/+1 counters on it."
-    ],
-    "Friendly Rivalry": [
-     "the deck check never saw this work: Target creature you control and up to one other target legendary creature you control each deal damage equal to their power to target creature you don't control.",
-     "the engine can't yet do: Target creature you control and up to one other target legendary creature you control each deal damage equal to their power to target creature you don't control."
     ]
    }
   },
@@ -430,11 +426,7 @@
     ],
     "Comeuppance": [
      "the deck check never saw this work: If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature.",
-     "the deck check never saw this work: If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller.",
-     "the deck check never saw this work: Prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control.",
-     "the engine can't yet do: If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature.",
-     "the engine can't yet do: If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller.",
-     "the engine can't yet do: Prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control. If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature. If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller."
+     "the deck check never saw this work: If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller."
     ],
     "Deflecting Palm": [
      "the deck check never saw this work: If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller.",
@@ -1812,11 +1804,7 @@
    "problems": {
     "Comeuppance": [
      "the deck check never saw this work: If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature.",
-     "the deck check never saw this work: If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller.",
-     "the deck check never saw this work: Prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control.",
-     "the engine can't yet do: If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature.",
-     "the engine can't yet do: If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller.",
-     "the engine can't yet do: Prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control. If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature. If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller."
+     "the deck check never saw this work: If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller."
     ],
     "Deflecting Palm": [
      "the deck check never saw this work: If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller.",
