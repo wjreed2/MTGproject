@@ -232,6 +232,8 @@ function searchWords(s, rd, e) {
   // "up to two basic land cards and/or Gate cards" (Circuitous Route, Map the Frontier): either kind, any mix
   rest = rest.replace(/^(for (?:up to )?(?:two|three) [a-z ]*?)cards and\/or ([a-z]+) cards\b/, '$1or $2 cards');
   if (rd.landGap) rest = rest.replace(/^for a number of ([a-z]+) cards equal to the difference\b/, 'for x $1 cards');
+  // T326 (Burning-Rune Demon): "for exactly two cards …": that many (not "up to"; the search finds as many as it can)
+  rest = rest.replace(/^for exactly (two|three|four) (?=[a-z ]*cards\b)/, (m0, w) => { rd.exactly = true; return 'for ' + w + ' '; });
   const f = FIND_RE.exec(rest);
   if (!f) { rd.unread = 'search for: ' + rest.slice(0, 60); return rd; }
   rd.upTo = !!f[1] || f[2] === 'any number of';
@@ -642,6 +644,20 @@ function read(e, a, def, done) {
       // as the spell is cast: the data's sibling effect that names target_opponent holds that pick) chooses N of them as it
       // resolves, and they go where the words say (rd.to 'oppSplit'); the data's own steps for the choice and the two zones
       // (a choose, a mill, a second search "put that card into your hand") are this search's (rdBy) and do nothing themselves
+      // (T326 Burning-Rune Demon: "If you do, reveal those cards. An opponent chooses one of them. Put the chosen card into your hand
+      // and the other into your graveyard, then shuffle.": an opponent the controller picks as it resolves (oppSplit.anyOpp))
+      const lj = later.join(' '), rv2 = /^if you do, reveal (?:those cards|them)\. /.test(lj);
+      const os2 = !rd.unread && rd.to == null && i >= 0 && rv2 && /^if you do, reveal (?:those cards|them)\. an opponent chooses (one) of them\. put the chosen card into your (hand|graveyard) and the other into your (hand|graveyard),? then shuffle\.?$/.exec(lj);
+      if (os2 && os2[2] !== os2[3]) { rd.reveal = true; rd.to = 'oppSplit'; rd.oppSplit = { n: 1, chosen: os2[2], rest: os2[3], anyOpp: true }; rd.shuffle = true;
+        const xs = []; const fl = ys => { for (const y of ys || []) if (y) { xs.push(y); fl(y.sub); } }; fl(a && a.effects);
+        for (const x of xs) if (x !== e && x.op !== 'reveal' && x.op !== 'branch') { Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' }; }
+        for (const x of xs) if (x.op === 'branch') Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); }
+      // (T326 Signal the Clans: "If you reveal three cards with different names, choose one of them at random and put that card into
+      // your hand. Shuffle the rest into your library.": rd.to 'randDiff'; the search finds cards with different names)
+      const rdm = !rd.unread && rd.to == null && rd.reveal && i >= 0 && /^(?:reveal them\. )?if you reveal (two|three|four|five) cards with different names, choose one of them at random and put that card into your hand\. shuffle the rest into your library\.?$/.exec(lj);
+      if (rdm && numOf(rdm[1]) === rd.n) { rd.to = 'randDiff'; rd.shuffle = true; if (rd.find) rd.find.diffNames = true;
+        const xs = []; const fl = ys => { for (const y of ys || []) if (y) { xs.push(y); fl(y.sub); } }; fl(a && a.effects);
+        for (const x of xs) if (x !== e && x.op !== 'reveal') { Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); if (x.op !== 'branch') x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' }; } }
       const os = !rd.unread && rd.to == null && rd.reveal && i >= 0 && /^target opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))?\. put (?:the chosen cards?|that card) into your (hand|graveyard) and the rest into your (hand|graveyard)\.(?: then shuffle\.?)?$/.exec(later.join(' '));
       const oe = os && os[2] !== os[3] && (() => { const xs = []; const fl = ys => { for (const y of ys || []) if (y) { xs.push(y); fl(y.sub); } }; fl(a && a.effects); return xs; })();
       const tgt = oe && oe.filter(x => x !== e && x.target && x.target.who === 'target_opponent');
@@ -653,7 +669,7 @@ function read(e, a, def, done) {
           if (x !== tgt[0]) Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false });
           if (x.op === 'mill' || x.op === 'choose') x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' };   // (read before this search)
         }
-      } else if (!rd.unread && later.some(x => /\bchooses?\b|\bthe chosen cards?\b/.test(x))) rd.unread = 'a player chooses among the found cards: ' + (later.find(x => /\bchooses?\b/.test(x)) || '').slice(0, 50); }
+      } else if (!rd.unread && rd.to !== 'oppSplit' && rd.to !== 'randDiff' && later.some(x => /\bchooses?\b|\bthe chosen cards?\b/.test(x))) rd.unread = 'a player chooses among the found cards: ' + (later.find(x => /\bchooses?\b/.test(x)) || '').slice(0, 50); }
     // T219: "search your library for an artifact card, exile it" with another ability of the card about "the exiled card" (Hoarding
     // Dragon, 607.2a): the card exiled is linked to this source (effects.js marks exiledWith; read/bounce.js 'exiled_with')
     if (rd.to === 'exile' && !rd.unread && def && (def.abilities || []).some(b => b !== a && /\bthe exiled card\b/.test(lc(b.text)))) rd.link = true;

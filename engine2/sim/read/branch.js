@@ -69,6 +69,9 @@ function turnWhen(once, h, raw) {
   if (!once && /^(?:any of those creatures deals|either of those creatures deals) combat damage to a player$/.test(h)) return { k: 'turn_when', event: 'deal_combat_damage', head: 'Whenever a creature deals combat damage to a player', once: false, those: true };
   // T326: "If you do, until end of turn, whenever he deals combat damage to an opponent, he deals that much damage to each other
   // opponent" (Human Torch): the creature that made it, bound like "those creatures" (effects.js turnWhen rd.self: rec.bound, maker)
+  // T326 (The Clone Saga III): "Choose a card name. Whenever a creature with the chosen name deals combat damage to a player this
+  // turn, draw a card.": the name the source chose (src.chosenName, filter.js "with the chosen name"; effects.js runList choose_name_then)
+  if (!once && /^a creature with the chosen name deals combat damage to a player$/.test(h)) return { k: 'turn_when', event: 'deal_combat_damage', head: 'Whenever a creature with the chosen name deals combat damage to a player', once: false };
   { const sm = !once && /^(?:it|he|she|this creature) deals combat damage to (an opponent|a player)$/.exec(h); if (sm) return { k: 'turn_when', event: 'deal_combat_damage', head: 'Whenever a creature deals combat damage to ' + sm[1], once: false, those: true, self: true, lead: true }; }
   if (/\b(?:that|target|it|its|this|those|chosen|the)\b/.test(once ? h.replace(/ with \{x\} in its mana cost$/, '') : h)) return null;
   let event = null;
@@ -204,6 +207,10 @@ const READ = [
   [/^if (?:they|that player|the player) can'?t$/, () => ({ k: 'did', neg: true, who: 'that', cant: true })],
   // a die's result as changed (Deck of Many Things: "If the result is 0 or less"); Chaos Dragon's "if one or more opponents had the highest result"
   [/^if the result is (\d+) or (less|greater|more)$/, m => ({ k: 'die_result', n: +m[1], op: m[2] === 'less' ? '<=' : '>=' })],
+  // T326 (Sword of Hours): "If the result is greater than the damage dealt or the result is 12": the event's damage; (Captain Rex
+  // Nebula's Crash Land) "If the result is equal to this Vehicle's mana value": the source's mana value
+  [/^if the result is greater than the damage dealt or the result is (\d+)$/, m => ({ k: 'die_result', gtDmg: true, orIs: +m[1] })],
+  [/^if the result is equal to this (?:vehicle|creature|permanent|artifact)'?s mana value$/, () => ({ k: 'die_result', eqMv: true })],
   [/^if one or more opponents had the highest result$/, () => ({ k: 'opp_highest' })],
   // P25c: "if a player has more life than each other player" (Wild Dogs), "if a player controls more creatures / Wizards than
   // each other player" (Wild Mammoth, Thoughtbound Primoc): one player alone at the top
@@ -230,7 +237,9 @@ const READ = [
   [/^(?:then )?if an? (non)?([a-z]+)( card)? was destroyed this way$/, m => { const kind = require('./discard').cardKind((m[1] || '') + m[2]); return kind ? { k: 'way', v: 'died', kind, card: !!m[3] } : null; }],
   [/^(?:then )?(?:if|when) (?:at least one |one or more |an? )?([a-z0-9 ,-]+?) (?:is|was|are|were) (put into (?:a|your|their) graveyard|put into exile|exiled|revealed|sacrificed|dealt damage) this way$/, m => wayOf(m[1], m[2])],
   [/^if an? ([a-z ,-]+?) dies this way$/, m => wayOf(m[1], 'died')],
-  [/^if you revealed (?:it|that card) this way$/, () => ({ k: 'revealed_you' })],   // T226 (Fisher's Talent): read/reveal.js 'shown' ifKind
+  [/^if you revealed (?:it|that card) this way$/, () => ({ k: 'revealed_you' })],
+  [/^if you revealed an? ([a-z]+) card or chose an? \1 as you cast this spell$/, () => ({ k: 'beheld' })],
+  [/^if you revealed an? ([a-z]+) card or controlled an? \1 as you cast this spell$/, () => ({ k: 'beheld', ctl: true })],   // T326 (Silumgar's Scorn, Draconic Roar: Game#cast obj.ctlAtCast)   // T326 (Dragon's Fire: the spell's optional behold, Game#cast obj.revealed)   // T226 (Fisher's Talent): read/reveal.js 'shown' ifKind
   // T171: "If another Desert was returned this way" (Arid Archway): what the return to hand before it returned (ctx.removedAll
   // / ctx.last in a hand); "another" = not the ability's source
   [/^if (another|an?) ([a-z ,-]+?) (?:is|was) returned(?: to (?:its owner'?s|your) hand)? this way$/, m => { const w = wayOf(m[2], 'returned'); return w ? Object.assign(w, m[1] === 'another' ? { other: true } : {}) : null; }],
@@ -438,7 +447,10 @@ const READ = [
   [/^(?:if|as long as) you'?ve committed a crime this turn$/, () => ({ k: 'turn', what: 'crime' })],   // Omenport Vigilante, Slickshot Vault-Buster (Game crimeKey)
   [/^(?:if|as long as) (?:it|this creature|~) has(?:n'?t| not) dealt damage yet$/, () => ({ k: 'never_dealt' })],   // Karakyk Guardian, Palladia-Mors (Game dealtKey: set by any damage it deals, cleared as it enters)
   [/^(?:if|as long as) enchanted land is an? (basic )?([a-z]+)$/, m => ({ k: 'host_is', basic: !!m[1], sub: m[2] })],   // Goblin Caves, Goblin Shrine: the Aura's land
-  [/^if it shares a card type with the exiled card$/, () => ({ k: 'shares_exiled' })],   // Cemetery Gatekeeper, Cemetery Protector: the card its enters ability exiled (read/exile.js marks: exiledWith)
+  [/^if it shares a card type with the exiled card$/, () => ({ k: 'shares_exiled' })],
+  // T326 (Amareth, the Lustrous): "look at the top card of your library. If it shares a card type with that permanent": the top
+  // card against the permanent the trigger's event is about
+  [/^if it shares a card type with that (?:permanent|creature|card)$/, () => ({ k: 'shares_evt_top' })],   // Cemetery Gatekeeper, Cemetery Protector: the card its enters ability exiled (read/exile.js marks: exiledWith)
   [/^if you had a land enter the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'land_entered' })],
   // T31: "as long as an artifact entered the battlefield under your control this turn" (Sentinel Sarah Lyons), "if you had a creature
   // enter …": Game#move enteredLog ("another creature": the P33 'entered' reading below, Saddled Rimestag)
@@ -453,6 +465,8 @@ const READ = [
   [/^if they (win|lose) the flip$/, m => ({ k: 'flip', win: m[1] === 'win', who: 'that' })],
   [/^(?:flip a coin\. )?if you (win|lose) (?:the|a|that) (?:coin )?flip$/, m => ({ k: 'flip', win: m[1] === 'win' })],
   [/^(?:flip a coin\. )?if you win (one|two|three) or more (?:coin )?flips$/, m => ({ k: 'flip', win: true, n: num(m[1]) })],
+  // T326 (Two-Headed Giant): "flip two coins. If both coins come up heads / tails": two flips, no call (filter.js ctx.coins2)
+  [/^(?:flip two coins\. )?if both coins come up (heads|tails)$/, m => ({ k: 'coins2', heads: m[1] === 'heads' })],
   // ---- connive and its kin: the card the discard just before took
   // P46: "if a land card is milled this way", "if at least one Zombie card is milled this way": the cards the mill before it took (ctx.milled)
   // T211: "If it has mana value less than the sacrificed permanent's mana value" (Anchor to Reality): the card the step before
@@ -462,6 +476,8 @@ const READ = [
   [/^if cards with at least (\w+) different mana values are revealed this way$/, m => (num(m[1]) == null ? null : { k: 'rev_mvs', n: num(m[1]) })],
   // T211: "If the player mills at least one creature card this way" (Anowon): the same record (ctx.milled)
   [/^if (?:the|that) player mills (?:at least one|an?) ([a-z ,-]+?) card this way$/, m => (require('./discard').cardKind(m[1]) ? { k: 'milled', kind: m[1] } : null)],
+  // T326 (Sparring Dummy): "You may put a land card milled this way into your hand": the data files the noun as the condition
+  [/^an? ([a-z ,-]+?) card milled this way$/, m => (require('./discard').cardKind(m[1]) ? { k: 'milled', kind: m[1] } : null)],
   [/^if a card with the chosen name (?:is|was) milled this way$/, () => ({ k: 'milled', named: true })],   // T300 (Predict): the name the ability chose (read/choose.js card_name: ctx.chosenName)
   [/^if (?:at least one |an? )([a-z ,-]+?) card (?:is|was) milled this way$/, m => (require('./discard').cardKind(m[1]) ? { k: 'milled', kind: m[1] } : null)],
   [/^if you discarded an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card(?: this way)?$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],
@@ -1093,6 +1109,73 @@ const READ_TAIL = [
   [/^if this card is in your graveyard with a creature card directly above it$/, () => ({ k: 'self_in_gy', directly: true })],
   // "if the amount of mana spent to cast it was less than its mana value" (Ancient Cellarspawn: the spell cast)
   [/^if the amount of mana spent to cast it was less than its mana value$/, () => ({ k: 'spent_lt_mv' })],
+  // T326 (The First Tyrannic War): "You may put a creature card … onto the battlefield. If its mana cost contains {X}": the card put (107.3)
+  [/^if its mana cost contains \{x\}$/, () => ({ k: 'cost_x' })],
+  // T326 (Creeping Renaissance): "Choose a permanent type. Return all cards of the chosen type …" filed as the branch's condition:
+  // the choice, made as the branch runs (filter.js), and always true
+  [/^choose a permanent type\.?$/, () => ({ k: 'choose_ptype' })],
+  // T326: "Note a creature type that hasn't been noted for this Saga. When you next cast a creature spell of that type this turn, that
+  // creature enters with an additional +1/+1 counter on it" (Long List of the Ents): the noted type's next creature spell (effects.js runList)
+  [/^when you next cast a creature spell of that type this turn$/, () => ({ k: 'note_next' })],
+  // T326 (Rashmi and Ragavan): "if it's a spell with mana value less than the number of artifacts you control": the card the
+  // exile before it took (a nonland card: a spell when cast), against your permanents of that type now
+  [/^if it'?s a spell with mana value less than the number of (artifact|creature|enchantment|land)s you control$/, m => ({ k: 'spell_mv_lt', kind: m[1] })],
+  // T326 (Danse Macabre, Revivify): a d20 table's "Roll a d20 and add …" the data filed as a branch (empty, or with the first row's
+  // "On a result of 14 or less"); "On a result of 15 or greater" (filter.js d20Roll: one roll, changed by d20Mod)
+  [/^roll a d20 and (?:add|subtract) [^.]+\.?$/, (m, t, raw) => (d20Mod(raw) ? { k: 'd20_roll' } : null)],
+  [/^roll a d20 and (?:add|subtract) [^.]+\. on a result of (\d+) or (less|greater|more)$/, (m, t, raw) => (d20Mod(raw) ? { k: 'd20_row', n: +m[1], le: m[2] === 'less' } : null)],
+  [/^on a result of (\d+) or (less|greater|more)$/, m => ({ k: 'd20_row', n: +m[1], le: m[2] === 'less' })],
+  // T326 (Disorienting Choice): "Then if one or more of the chosen permanents are still on the battlefield, you search … up to that
+  // many": the targets of the step before still there (filter.js: their count is "that many", ctx.amount)
+  [/^(?:then )?if one or more of the chosen permanents are still on the battlefield$/, () => ({ k: 'chosen_still' })],
+  // T326 (Inferno of the Star Mounts): "{R}: … gets +1/+0 until end of turn. When its power becomes 20 this way, it deals 20 damage to
+  // any target": a reflexive trigger (603.12) when the pump just made its power that number (effects.js runList queues it)
+  [/^when its power becomes (\d+) this way$/, m => ({ k: 'power_becomes', n: +m[1] })],
+  [/^when one or more (?:equipment|auras) become attached to that creature this way$/, () => ({ k: 'attached_way' })],   // T326 (Thorin, Mountain-king)
+  [/^when you pay this cost one or more times$/, () => ({ k: 'paid_times' })],   // T326 (Primal Adversary: a branch; effects.js PAID_TIMES pays and queues it)
+  // T326 (Oblivious Bookworm): "unless a permanent entered the battlefield face down under your control this turn or you turned a
+  // permanent face up this turn" (Game#putFaceDown faceDownKey, Game#turnFaceUp turnedUpKey)
+  [/^unless a permanent entered the battlefield face down under your control this turn or you turned a permanent face up this turn$/, () => ({ k: 'face_turn', neg: true })],
+  // T326 (Cait, Cage Brawler): "if you discarded the card with the greatest mana value among those cards or tied for greatest":
+  // the cards this ability's discards took, every player's (effects.js ctx.discardsAll)
+  [/^if you discarded the card with the greatest mana value among those cards(?: or tied for greatest)?$/, () => ({ k: 'disc_top_mv' })],
+  // T326 (Vexing Devil): "any opponent may have it deal 4 damage to them" as a branch's condition: the damage under it asks each
+  // player (read/damage.js volunteer, rdCond on the branch); the branch itself always runs
+  [/^(?:any|an) (?:opponent|player) may have (?:it|~|this creature|[a-z][a-z' ,-]*?) deal (?:\d+|x) damage to them$/, () => ({ k: 'volunteer' })],
+  // T326 (Unravel): "Counter target spell. If the amount of mana spent to cast that spell was less than its mana value": the spell countered
+  [/^if the amount of mana spent to cast that spell was less than its mana value$/, () => ({ k: 'spent_lt_mv', of: 'countered' })],
+  // T326 (Bane's Contingency): "Counter target spell. If that spell targets a commander you control": what the countered spell targets
+  // T326 (Legion's Initiative): "At the beginning of the next combat, return those cards …": a delayed trigger at the next
+  // combat of any turn (effects.js runList; Game#combatPhase nextCombat)
+  [/^at the beginning of the next combat$/, () => ({ k: 'next_combat' })],
+  // T326 (Celestial Reunion): "If this spell's additional cost was paid and the revealed card is the chosen type" (Game#cast
+  // behold typeChoice: obj.addlPaid, obj.chosenType; the card the search before it found)
+  [/^if this spell'?s additional cost was paid and the revealed card is the chosen type$/, () => ({ k: 'addl_type' })],
+  // T326 (Turtles in Time): "Each player may shuffle their hand and graveyard into their library, then each player who does draws
+  // seven cards": the draw under it asks each player (read/draw.js rd.wheel sets the branch's rdCond); read here for the lock
+  [/^each player may shuffle their hand and graveyard into their library$/, () => ({ k: 'each_may_wheel' })],
+  // T326 (Celestial Judgment): "For each different power among creatures on the battlefield, choose a creature with that power.":
+  // one creature of each power, chosen by this ability's controller; "not chosen this way" spares them (effects.js runList)
+  [/^for each different (power|toughness|mana value) among creatures on the battlefield$/, m => ({ k: 'each_stat_choose', stat: m[1] })],
+  // T326 (Call to the Void): the secret choice is the destroy's own reading (read/destroy.js each_chooses pair): the branch runs it
+  [/^each player secretly chooses (?:a|an) [a-z ]+ they control and (?:a|an) [a-z ]+ they don'?t control\. then those choices are revealed\.?$/, () => ({ k: 'by_sub' })],
+  // T326 (Pia's Revolution): "return that card to your hand unless target opponent has this enchantment deal 3 damage to them":
+  // the branch (its sub the damage) before the return it stops (effects.js runList unless_tp_dmg)
+  [/^unless target opponent has this (?:enchantment|creature|artifact|permanent) deal (\d+|one|two|three|four|five|six|seven) damage to them$/, m => (num(m[1]) ? { k: 'unless_tp_dmg', n: num(m[1]) } : null)],
+  // T326 (Mana Clash): its coin loop's own words (read/flip_coin.js clash: the flip_coin op runs the loop; these effects are rdBy)
+  [/^each player whose coin comes up tails$/, () => ({ k: 'by_flip' })],
+  [/^until both players'? coins come up heads on the same flip$/, () => ({ k: 'by_flip' })],
+  // T326 (Etrata, the Silencer): "That player loses the game if they own three or more exiled cards with hit counters on them."
+  [/^that player loses the game if they own (\w+) or more exiled cards with ([a-z]+) counters on them\.?$/, m => (num(m[1]) ? { k: 'owns_exiled_ctr', n: num(m[1]), kind: m[2] } : null)],
+  // T326 (Dance with Calamity): "If the total mana value of the cards exiled this way is 13 or less" (ctx.exiled; read/exile.js pushLuck)
+  [/^if the total mana value of the cards exiled this way is (\d+) or (less|greater)$/, m => ({ k: 'exiled_mv_total', n: +m[1], less: m[2] === 'less' })],
+  // T326 (The Clone Saga III): "Choose a card name." heading its delayed trigger (effects.js runList choose_name_then)
+  [/^choose a card name\.?$/, () => ({ k: 'choose_name_then' })],
+  // T326 (Yidaro, Wandering Monster): "if you've cycled a card named <name> four or more times this game" (Game#discard cycledNames)
+  [/^if you'?ve cycled a card named (.+?) (\w+) or more times this game$/, m => (num(m[2]) ? { k: 'cycled_named', name: m[1], n: num(m[2]) } : null)],
+  // T326 (Dash Hopes): "any player may pay 5 life. If a player does, …": each player in turn order may pay (filter.js any_pay_life)
+  [/^any player may pay (\d+|one|two|three|four|five|six|seven|eight|nine|ten) life$/, m => (num(m[1]) ? { k: 'any_pay_life', n: num(m[1]) } : null)],
+  [/^if that spell targets an? (creature|permanent|commander)( you control)?$/, m => ({ k: 'spell_aims', noun: m[1], mine: !!m[2] })],
   // P33d, more single-card wordings that complete a card: "if an opponent lost life last turn" (Feast on the Fallen), "If you
   // didn't gain life this turn" (Doctor Jane Foster), "if that player didn't cast a spell this turn" (Impatience), "if an
   // enchantment was put into your graveyard from the battlefield this turn" (Kami of Transience), "if an artifact or creature
@@ -1372,7 +1455,8 @@ const D20 = new Map();
 const mentionsD20 = text => { if (!D20.has(text)) D20.set(text, /\bd20\b/i.test(text)); return D20.get(text); };
 /** T326 (Diviner's Portent): "Roll a d20 and add the number of cards in your hand." — the change to a d20 table's roll that the
  *  condition evaluator makes when no roll effect of the ability rolled it (filter.js): { sign, what } or null. */
-const D20MOD = { 'the number of cards in your hand': 'hand', 'the greatest power among creatures you control': 'max_power' };
+const D20MOD = { 'the number of cards in your hand': 'hand', 'the greatest power among creatures you control': 'max_power',
+  'the toughness of the creature you sacrificed this way': 'sac_tough', 'the number of creature cards in your graveyard that were put there from the battlefield this turn': 'gy_bf_turn' };   // (T326: Danse Macabre, Revivify)
 const d20Mod = text => { const m = /\broll a d20 and (add|subtract) ([^.]+)\./i.exec(String(text || '')); const what = m && D20MOD[m[2].toLowerCase().trim()]; return what ? { sign: m[1].toLowerCase() === 'add' ? 1 : -1, what } : null; };
 /** Kari Zev's Expertise: "cast a spell with mana value N or less from your hand without paying its mana cost". */
 const FREECAP = new Map();
@@ -1409,7 +1493,7 @@ const FLOW = [
   [/^when you (?:next cast an?|cast your next) ([a-z]+)(?: or ([a-z]+))? spell this turn$/i, true],   // 24 (effects.js)
   [/^at the beginning of (the|your) next (end step|upkeep)$/i, true],   // 25 (effects.js)
   [/^if that'?s another creature$/i, true],   // 26 (effects.js)
-  [/^when(?:ever)? (?:that creature|it|this creature|a creature dealt damage this way) dies(?: under your control)? this turn$/i, true],   // 27 (effects.js; T326: "it … under your control" Desperate Measures, "this creature" Golden Guardian, "whenever a creature dealt damage this way" Ghired's Belligerence)
+  [/^when(?:ever)? (?:that creature|it|this creature|a creature dealt damage this way) dies(?: under your control)? this turn$|^when that creature dies, if it has an? [a-z0-9+\/-]+ counter on it$/i, true],   // 27 (T326 Xira: no "this turn", an intervening counter check) (effects.js; T326: "it … under your control" Desperate Measures, "this creature" Golden Guardian, "whenever a creature dealt damage this way" Ghired's Belligerence)
   [/^if (?:that|the|an? (?:permanent|artifact|creature|enchantment|planeswalker|battle|land|instant|sorcery)(?:(?:,|,? or) (?:artifact|creature|enchantment|planeswalker|battle|land|instant|sorcery))*) spell is countered this way$/i, true],   // 28 (effects.js; T171: "the spell", Delay)
   [/^at end of combat$/i, true],   // 29 (effects.js)
   [/^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep)$/i, true],   // 30 (effects.js)
@@ -1489,6 +1573,9 @@ function insteadOf(e) {
   if (!e || typeof e !== 'object') return false;
   if (INSTEAD.has(e)) return INSTEAD.get(e);
   const one = e.op === 'branch' && e.sub && e.sub.length === 1 ? e.sub[0].text || '' : '';
+  // T326: "If …, instead counter that spell, scry 2, then draw a card" (Bane's Contingency): the replacement repeats the counter
+  // before it word for word, so nothing is replaced: the rest is added
+  if (/\binstead counter that spell, /i.test(e.text || '') && !/\binstead\b[^.]*\binstead\b/i.test(e.text || '')) { INSTEAD.set(e, false); return false; }
   const v = /\binstead\b/i.test((e.text || '') + ' ' + ((e.condition && e.condition.text) || '') + ' ' + one);
   INSTEAD.set(e, v);
   return v;

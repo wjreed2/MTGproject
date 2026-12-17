@@ -1898,7 +1898,8 @@ function makePilot(options) {
     /** "Each opponent must attack with at least one creature each combat if able" (Seeker of Slaanesh): the creature we would sacrifice first. */
     chooseForcedAttacker(g, cands, src) { return this.chooseSacrifice(g, cands, 1, src)[0] || cands[0]; },
     /** "…unless a player has this creature deal N damage to them" (Barbarian Bully): the AI never takes it (a pump is not worth life). */
-    chooseUnlessDamage(g, ctx, w) { return false; },
+    // (T326 w.card, Pia's Revolution: a card it would get back: the damage taken to deny a costly one, with life to spare)
+    chooseUnlessDamage(g, ctx, w) { return !!(w && w.card && w.card.def && (w.card.def.mv || 0) >= 3 && g.you.life > (w.n || 0) * 3 + 5); },
     /** "Return three creatures you control to their owner's hand" (Dust Elemental): the ones a sacrifice would give up first. */
     chooseReturnOwn(g, cands, n, src) { return this.chooseSacrifice(g, cands, n, src); },
     // T326 (Jötun Grunt's cumulative upkeep): n cards from one graveyard: an opponent's fullest one, its creature cards and
@@ -2510,6 +2511,8 @@ function makePilot(options) {
         for (const o of g.you.library.concat(g.you.hand)) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);
         const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b && b[1] > 0 ? b[0] : opts[0];
       }
+      // T326 (Creeping Renaissance): "return all cards of the chosen type from your graveyard": the type most of them have
+      if (how && how.gy) { for (const o of g.you.graveyard) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1); const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b ? b[0] : opts[0]; }
       for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);
       // T29: "destroy all permanents of the chosen type" (Season of Gathering): what it costs the opponents less what it costs us
       if (how && how.wipe) { for (const o of g.bf) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) - 1); return [...n].sort((a, b) => b[1] - a[1])[0][0]; }

@@ -51,6 +51,10 @@ function readState(rec, def) {
   if ((m = /^there are no ([a-z]+) on the battlefield$/.exec(s))) { const k = kindTest(m[1]); if (!k) return null; return g => !all(g).some(o => !o.phasedOut && k(g, o)); }
   // "this creature's power is 7 or greater"
   if ((m = /^this creature's (power|toughness) is (\w+) or (greater|less)$/.exec(s))) { const n = num(m[2]); if (n == null) return null; return (g, src) => { const v = g.chars(src)[m[1]]; return m[3] === 'greater' ? v >= n : v <= n; }; }
+  // T326 (Bronze Bombshell): "a player other than this creature's owner controls it": it is held under another player's control (Game#takeControl)
+  if (/^a player other than this (?:creature|artifact|permanent)'s owner controls it$/.test(s)) return (g, src) => !!(src && src.stolen && src.stolen.from && src.stolen.from !== g);
+  // T326 (Floodgate): "this creature has flying": a keyword it has now (its characteristics, granted ones included)
+  if ((m = /^this (?:creature|permanent) has (flying|haste|trample|vigilance|reach|deathtouch|lifelink|first strike|double strike|menace|hexproof|indestructible|defender)$/.exec(s))) { const kw = m[1]; return (g, src) => !!src && g.chars(src).keywords.has(kw); }
   // "you have 10 or less life"
   if ((m = /^you have (\w+) or (less|more) life$/.exec(s))) { const n = num(m[1]); if (n == null) return null; return g => (m[2] === 'less' ? g.you.life <= n : g.you.life >= n); }
   // "this enchantment has no +1/+1 counters on it"

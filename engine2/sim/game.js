@@ -1989,6 +1989,7 @@ class Game {
     dBatch.objs.push(obj);
     const cycled = !!(opts && opts.cycled);
     this.turnLog('discarded').push({ def: obj.def });   // P35e: 'cards you've discarded this turn'
+    if (cycled) { const cn = this.cycledNames = this.cycledNames || {}; cn[obj.def.name.toLowerCase()] = (cn[obj.def.name.toLowerCase()] || 0) + 1; }   // T326: "if you've cycled a card named … N or more times this game" (Yidaro)
     this.emit('discard', { obj, by: by || null, random: !!(opts && opts.random), cycled, cycNth: cycled ? ++this.dTurn.cycles : 0, dBatch });
     if (this.table) this.table.markDiscard(this); else this.discardKey = this.turnKey;
     if (mad && obj.zone === 'exile') {
@@ -3293,7 +3294,7 @@ class Game {
     if (event === 'ltb' && evt.obj && !evt.fwd && (evt.obj.eqHost || evt.obj.attachedTo) && evt.obj.def && this.unattachRecs(evt.obj).length) this.unattachCheck(evt.obj, true);   // T175: an Equipment leaving attached becomes unattached
     if (event === 'dies' && evt.obj && evt.obj.whenDies) {
       const w = evt.obj.whenDies, now = this.table ? this.table.turnId() : this.turnKey; evt.obj.whenDies = null;
-      for (const d of w) if (d.turn === now) d.fn(evt.obj);
+      for (const d of w) if (d.turn === now || d.turn === 'any') d.fn(evt.obj);   // ('any': a delayed trigger with no "this turn", T326 Xira)
     }
     // Cipher (702.99a): the encoded creature dealt combat damage to a player — a trigger for each card encoded on it,
     // controlled by the creature's controller (this player); "may cast a copy" is asked as it resolves.
@@ -5280,6 +5281,8 @@ class Game {
       if (!pay || cands.length < 2) return cands[0] || null;
       return this.pilot.chooseBehold(this, cands, obj, bc) || cands[0];
     }
+    // (T326: the optional older words, Dragon's Fire: the one with the most power, hand or battlefield)
+    if (bc.may) { const pw = o => (o.zone === 'battlefield' ? this.chars(o).power : o.def.basePower || 0); return this.you.hand.filter(is).concat(this.bf.filter(is)).sort((a, b) => pw(b) - pw(a))[0] || null; }
     const hand = this.you.hand.filter(is);
     if (hand.length) return this.pilot.chooseDiscard(this, 1, obj, { only: is })[0] || hand[0];
     const bf = this.bf.filter(o => is(o) && !o.isCommander && (!bc.exile || o.isToken || o.def.mv <= 2)).sort((a, b) => (a.isToken ? 0 : 1) - (b.isToken ? 0 : 1) || a.def.mv - b.def.mv);
@@ -6427,9 +6430,9 @@ class Game {
       else if (ard.pay === 'tap_untapped') { if (this.tapCostPicks(ac, obj).length < n) return null; }
       else if (ard.pay === 'reveal') {                                                              // "reveal a Dinosaur card from your hand [or pay {1}]"
         const rc = revealCost(ac);
-        if (!this.you.hand.some(o => o !== obj && rc.ok(o))) { if (rc.orPay == null) return null; cost.generic += rc.orPay; }
+        if (!rc.may && !this.you.hand.some(o => o !== obj && rc.ok(o))) { if (rc.orPay == null) return null; cost.generic += rc.orPay; }
       }
-      else if (ard.pay === 'behold') { if (!this.beholdPick(beholdCost(ac), obj)) return null; }       // "behold an Elf [and exile it]"
+      else if (ard.pay === 'behold') { const bc = beholdCost(ac); if (!bc.may && !this.beholdPick(bc, obj)) return null; }       // "behold an Elf [and exile it]"
       else { this.skip(d.name, 'additional cost not modelled (never cast): ' + (ard.unread || ac.text || ac.kind)); return null; }
     }
     // Buyback (702.27), entwine (702.42), replicate (702.56): optional costs paid as it is cast (K2). The pilot decides
@@ -7309,9 +7312,20 @@ class Game {
       else if (ard.pay === 'reveal') {
         const rc = revealCost(ac), shown = this.you.hand.filter(o => o !== obj && rc.ok(o)).sort((a, b) => (b.def.basePower || 0) - (a.def.basePower || 0))[0];
         if (shown) { obj.revealed = shown; this.note(`    reveals ${shown.def.name}`); }
+        // T326: "If you revealed a Dragon card or controlled a Dragon as you cast this spell" (Silumgar's Scorn; read/branch.js beheld)
+        if (rc.may && rc.sub) obj.ctlAtCast = { sub: rc.sub, yes: this.bf.some(o => o !== obj && (F.hasSub(this, o, rc.sub) || o.def.types.has(rc.sub))) };
       }
       else if (ard.pay === 'behold') {
-        const bc = beholdCost(ac), pick = this.beholdPick(bc, obj, true);
+        const bc = beholdCost(ac);
+        if (bc.typeChoice) {
+          const is = o => o !== obj && (o.zone === 'battlefield' ? this.isCreature(o) : o.def.isCreature), n = new Map();
+          for (const o of this.you.hand.filter(is).concat(this.bf.filter(is))) for (const t of (o.zone === 'battlefield' ? F.subsOf(this, o) : o.def.subLc)) n.set(t, (n.get(t) || 0) + 1);
+          const opts = [...n].filter(([, k]) => k >= bc.typeChoice).map(([t]) => t);
+          const t = opts.length ? this.pilot.chooseCreatureType(this, obj, { opts }) : null;
+          if (t && opts.includes(t)) { obj.chosenType = t; obj.addlPaid = true; this.note(`    chooses ${t} and beholds two of them`); }
+          continue;
+        }
+        const pick = this.beholdPick(bc, obj, true);
         if (pick) { this.note(`    beholds ${pick.def.name}${bc.exile ? ' and exiles it' : ''}`); if (bc.exile) { this.move(pick, 'exile'); obj.beheld = pick; } else obj.revealed = pick; }
       }
     }
@@ -9922,6 +9936,7 @@ class Game {
     if (obj.faceDown) return;
     LAY.lift(this, obj);
     obj.faceDown = { def: obj.def, how };
+    this.faceDownKey = this.turnKey;   // T326 (Oblivious Bookworm): "a permanent entered the battlefield face down under your control this turn"
     // Yedora, Grave Gardener: face down, "It's a Forest land" (a nameless land that taps for {G}, not a 2/2).
     // T326 as: "It's a 2/2 Cyberman artifact creature." (read/transform_flip.js rd.as): the characteristics the effect gives it
     obj.def = as ? faceDownAsDef(as) : how === 'forest' ? faceDownForestDef() : faceDownDef(how === 'disguise' || how === 'cloak');
@@ -9976,7 +9991,7 @@ class Game {
     if (!obj.faceDown || obj.zone !== 'battlefield') return false;
     if (this.faceUpBanned(obj)) { this.note(`    it can't be turned face up`); return false; }
     const real = obj.faceDown.def;
-    obj.faceDown = null; obj.def = real; obj.turnedUpKey = this.turnKey;
+    obj.faceDown = null; obj.def = real; obj.turnedUpKey = this.turnKey; this.turnedUpKey = this.turnKey;   // (T326: "you turned a permanent face up this turn")
     this.dirty();
     if (this.table && crossDef(real)) this.table.crossDirty = true;
     this.note(`    ${real.name} is turned face up${how ? ' (' + how + ')' : ''}`);
@@ -10316,6 +10331,8 @@ class Game {
     // (an additional combat untaps nothing by itself: the cards that give one say what they untap, e.g. Combat
     // Celebrant "untap all other creatures you control", and that is in their effects)
     this.emit('begin_combat'); this.flush();
+    // T326 (Legion's Initiative): "At the beginning of the next combat, …": once, at the first beginning of combat after it was made
+    { const T = this.table, L = T ? T.nextCombat : this.nextCombat; if (L && L.length) { const now = L.splice(0); for (const x of now) { x.run(); x.g.flush && x.g.flush(); } this.flush(); } }
     // Full Throttle: "At the beginning of each combat this turn, untap all creatures that attacked this turn" — a delayed
     // triggered ability (603.7): it goes on the stack at the beginning of each combat this turn.
     // (T326 Feral Encounter: "At the beginning of the next combat phase this turn": once, then gone)
@@ -10675,6 +10692,13 @@ const COLOUR_WORD = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 function beholdCost(ac) {
   if (ac._behold !== undefined) return ac._behold;
   const m = /^(?:as an additional cost to cast this spell, )?behold (?:a|an) ([a-z]+)( and exile it)?\.?$/i.exec(String(ac.text || '').trim());
+  // T326: "As an additional cost to cast this spell, you may reveal a Dragon card from your hand or choose a Dragon you control"
+  // (Dragon's Fire; behold's older words, 701.66a): optional, and the one with the most power is worth it (its damage)
+  const mm = !m && /^(?:as an additional cost to cast this spell, )?you may reveal (?:a|an) ([a-z]+) card from your hand or choose (?:a|an) ([a-z]+) you control\.?$/i.exec(String(ac.text || '').trim());
+  if (mm && mm[1].toLowerCase() === mm[2].toLowerCase()) return (ac._behold = { sub: mm[1].toLowerCase(), exile: false, may: true });
+  // T326: "you may choose a creature type and behold two creatures of that type" (Celestial Reunion): the type chosen as it is cast
+  // (obj.chosenType), paid only with two of it (obj.addlPaid)
+  if (/^(?:as an additional cost to cast this spell, )?you may choose a creature type and behold two creatures of that type\.?$/i.test(String(ac.text || '').trim())) return (ac._behold = { sub: null, exile: false, may: true, typeChoice: 2 });
   return (ac._behold = m ? { sub: m[1].toLowerCase(), exile: !!m[2] } : null);
 }
 /** Additional costs in groups: entries that share one "X or Y" text are a choice of one (Bone Shards), the rest stand alone. */
@@ -10819,11 +10843,13 @@ function addlGroups(d) {
 }
 function revealCost(ac) {
   if (ac._reveal !== undefined) return ac._reveal;
-  const m = /^(?:as an additional cost to cast this spell, )?reveal (?:a|an) ([a-z ]+?) card from your hand(?: or pay \{(\d+)\})?\.?$/i.exec(String(ac.text || '').trim());
+  // (T326: "you may reveal a Dragon card from your hand" (Silumgar's Scorn, Draconic Roar): optional, revealed when there is one)
+  const m = /^(?:as an additional cost to cast this spell, )?(?:you may )?reveal (?:a|an) ([a-z ]+?) card from your hand(?: or pay \{(\d+)\})?\.?$/i.exec(String(ac.text || '').trim());
   if (!m) return (ac._reveal = null);
+  const may = /^(?:as an additional cost to cast this spell, )?you may /i.test(String(ac.text || '').trim());
   const words = m[1].toLowerCase().split(/\s+/), TYPES = ['creature', 'artifact', 'enchantment', 'land', 'instant', 'sorcery', 'planeswalker'];
   const ok = o => words.every(w => w === 'colorless' ? !(o.def.colors || []).length : COLOUR_WORD[w] ? (o.def.colors || []).includes(COLOUR_WORD[w]) : TYPES.includes(w) ? o.def.types.has(w) : o.def.subLc.includes(w));
-  return (ac._reveal = { ok, orPay: m[2] != null ? +m[2] : null });
+  return (ac._reveal = { ok, orPay: m[2] != null ? +m[2] : null, may, sub: words.length === 1 ? words[0] : null });
 }
 // Cascade instances: the keyword, or a "Cascade, cascade" line.
 const cascadeCount = d => {

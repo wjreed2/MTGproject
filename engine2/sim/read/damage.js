@@ -266,6 +266,9 @@ function walkAbility(effs, text, a, def, where) {
       if (par && par[0].condition && /\bmay have\b.*\bdeal\b.*\bdamage to them\b/.test(lc(par[0].condition.text))) par[0].rdCond = true;
       if (nx && !nx.condition && /\.\s*if a player does,/.test(lc(bodyText))) Object.defineProperty(nx, 'condition', { value: { text: 'If a player does', rd: { k: 'did', who: 'a' } }, enumerable: true, configurable: true, writable: true });
     }
+    // T326 (Captain Rex Nebula's Crash Land): "Whenever this Vehicle deals damage, … sacrifice this Vehicle, then it deals that much
+    // damage": the damage it dealt (the trigger's event), not the one permanent the step before sacrificed
+    if (rd && rd.amount === 'that_much' && rd.muchFrom === 'last' && h && h[2] > 0 && h[1][h[2] - 1] && h[1][h[2] - 1].op === 'sacrifice_forced' && /\bwhenever this [a-z]+ deals damage, [^"]*\bsacrifice this [a-z]+, then it deals that much damage\b/.test(lc(String(text || '')))) rd.muchFrom = 'evt';
     prev = e;
   }
 }
@@ -476,6 +479,7 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   const rd = { key, form: 'deal' };
   const t = e.target || {}, o = t.object || {}, who = t.who, types = o.types || [], at = lc(a && a.text);
   e.rd = rd;
+  if (e.rdBy === 'flip_coin') { rd.form = 'by'; return rd; }   // T326 (Mana Clash: read/flip_coin.js clash deals it)
   // the damage effect before it in the same ability ("…to target creature and 2 damage to that creature's controller", "…It
   // deals 4 damage instead"): a link, not a field (the handler reads that effect's targets)
   if (prev) Object.defineProperty(rd, 'after', { value: prev, enumerable: false, configurable: true });
@@ -512,6 +516,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   if (/^excess damage$/.test(lc(e.n && e.n.formula)) || /\bexcess damage is dealt to\b/.test(W)) { rd.form = 'excess'; return rd; }
 
   // what deals it
+  // T326 (Pia's Revolution): "… unless target opponent has this enchantment deal 3 damage to them": this source, to that opponent
+  // (the branch's condition, effects.js runList unless_tp_dmg, deals it)
+  if (cl && /\bunless target opponent has this (?:enchantment|creature|artifact|permanent)$/.test(cl.subj) && e.target && e.target.who === 'target_opponent' && /\bdeal (?:\d+|one|two|three|four|five|six|seven) damage to them$/.test(lc(W).trim())) { rd.from = 'self'; rd.to = 'player'; rd.player = 'target_opponent'; rd.unlessTp = true; return rd; }
   const src = sourceOf(cl ? cl.subj : '', def, hd, prev);
   if (src) Object.assign(rd, src);
   else if (cl && cl.subj) { rd.unread = 'source: ' + cl.subj.slice(0, 60); return rd; }
@@ -587,6 +594,11 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // T116: "…4 damage to any target and 2 damage to you" (Psionic Blast): the second amount and whom it is dealt to are the next
   // effect's; this one's recipient ends before it
   let toW = W.replace(/^.*?\bdamage\b/, ' ').replace(/\s+and (?:\d+|x) damage\b.*$/, '');
+  // T326: "…deals damage equal to the power of that card or creature instead" (Dragon's Fire), with no amount in the data: the
+  // words' amount (read/amount.js; effects.js dmgAmount 'words'), dealt to what the damage it replaces aimed at
+  { const em = rd.amount == null && /^\s*equal to (.+?) instead\.?$/.exec(toW);
+    if (em) { const nw = e.n && e.n.kind !== 'fixed' ? e.n : { kind: 'variable', formula: em[1] }, ra = require('./amount').read(nw);
+      if (ra && !ra.unread) { if (!e.n) { rd.amount = 'words'; Object.defineProperty(rd, 'nWords', { value: nw, enumerable: false, writable: true, configurable: true }); } rd.samePick = true; toW = ' instead'; } } }
   // T148: "…deals 3 damage to that creature and 3 damage to that creature's controller" (Assembled Alphas) filed as two effects:
   // the first one's own words end at "that creature"; the second half (its own effect) is not this one's recipient
   if (/\bdamage to (?:that creature|it)\.?$/.test(own) && /^\s*to (?:that creature|it) and (?:\d+|x) damage to /.test(toW)) toW = toW.replace(/ and (?:\d+|x) damage to .*$/, '');

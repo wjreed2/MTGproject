@@ -23,9 +23,9 @@ let RB = null; const condRead = c => { if (!c || !c.text) return true; RB = RB |
 // ── additional costs ───────────────────────────────────────────────────────────────────────────────────────────────
 const ADD_HEAD = /^(?:as an additional cost to cast this spell,\s*)/i;
 /** "reveal a Dinosaur card from your hand [or pay {1}]" (Game#castable revealCost). */
-const REVEAL = /^(?:as an additional cost to cast this spell, )?reveal (?:a|an) ([a-z ]+?) card from your hand(?: or pay \{(\d+)\})?\.?$/i;
+const REVEAL = /^(?:as an additional cost to cast this spell, )?(?:you may )?reveal (?:a|an) ([a-z ]+?) card from your hand(?: or pay \{(\d+)\})?\.?$/i;
 /** "behold a Dragon [and exile it]" (Game#castable beholdCost). */
-const BEHOLD = /^(?:as an additional cost to cast this spell, )?behold (?:a|an) ([a-z]+)( and exile it)?\.?$/i;
+const BEHOLD = /^(?:as an additional cost to cast this spell, )?(?:behold (?:a|an) ([a-z]+)( and exile it)?|you may choose a creature type and behold two creatures of that type)\.?$/i;   // (T326: the chosen-type pair, Celestial Reunion: Game beholdCost typeChoice)
 /** "pay 5 life or pay {2}" (Redirect Lightning): a choice of the two (Game addlGroups). */
 const LIFE_OR_MANA = [/^(?:as an additional cost to cast this spell, )?pay (\d+) life or pay ((?:\{[^}]+\})+)\.?$/i, /^(?:as an additional cost to cast this spell, )?pay ((?:\{[^}]+\})+) or pay (\d+) life\.?$/i];
 const STRIVE = /^(?:strive\b.*|this spell )costs? ((?:\{[^}]+\})+) more to cast for each target beyond the first/i;   // P53c: the data drops "Strive —" (Kiora's Dismissal)
@@ -145,6 +145,7 @@ function readAdd(ac, t, def) {
   if (/^convoke\b|^improvise\b|^affinity\b|^emerge\b/i.test(t)) return { kind: 'keyword', kw: lt.split(/\W/)[0] };
   if (REVEAL.test(t)) return { kind: 'reveal' };
   if (BEHOLD.test(t)) return { kind: 'behold' };
+  if (/^(?:as an additional cost to cast this spell, )?you may reveal (?:a|an) ([a-z]+) card from your hand or choose (?:a|an) \1 you control\.?$/i.test(t)) return { kind: 'behold' };   // T326 (Dragon's Fire; Game beholdCost may)
   // T39: "As an additional cost to cast this spell, you may sacrifice any number of nonland permanents." with "This spell costs
   // {1} less to cast for each permanent sacrificed this way" (Rottenmouth Viper, Torgaar): the picks are made with the cost
   // (601.2b, 601.2f; Game#castable sacAnyPicks, the person asked in Game#cast) and sacrificed as it is cast (601.2h)
