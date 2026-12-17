@@ -224,10 +224,10 @@ function classify(e, rd, w, at, def, a) {
   // card with a dream counter on it instead …" (Goliath Daydreamer) puts that counter on it and leaves it in exile)
   // T326 (Gandalf of the Secret Fire): a cast trigger's "exile that card with three time counters on it instead of …" (no zone
   // filed: the spell the trigger is about), that many counters (ctrN); "Then if the exiled card doesn't have suspend, it gains
-  // suspend" (suspend: Game#cast as it is exiled)
+  // suspend" (suspend: Game#cast as it is exiled); "If you do, it becomes plotted" (Lilah, Undefeated Slickshot): plot (Game#plot)
   if ((from === 'stack' || (a && a.trigger && a.trigger.event === 'cast_spell' && /^exile (?:that card|it) /.test(w))) && /\binstead of putting it into (?:your|its owner's) graveyard as it resolves\b/.test(w)) {
     const ct = /\bwith (an?|one|two|three|four|five|\d+) ([a-z+\/-]+) counters? on it instead\b/.exec(w);
-    return set('stack_instead', { back: /\breturn (?:it|that card) to (?:your|its owner'?s) hand\b/.test(at), ctr: ct ? ct[2] : null, ctrN: ct ? (num(ct[1] === 'an' ? 'a' : ct[1]) || 1) : 1, suspend: /\bif the exiled card doesn'?t have suspend, it gains suspend\b/.test(at) }); }
+    return set('stack_instead', { back: /\breturn (?:it|that card) to (?:your|its owner'?s) hand\b/.test(at), ctr: ct ? ct[2] : null, ctrN: ct ? (num(ct[1] === 'an' ? 'a' : ct[1]) || 1) : 1, suspend: /\bif the exiled card doesn'?t have suspend, it gains suspend\b/.test(at), plot: /\bas it resolves\. if you do, it becomes plotted\b/.test(at) }); }
   // a spell's replacement for the rest of the turn (Cosmic Intervention, 614.1 + 611.2): nothing applies one yet
   // a replacement for the rest of the turn, made by a spell (Cosmic Intervention, 614.1a + 611.2a): what it catches is read
   // here; the effect runs once, as the spell resolves, and the move (Game#move) applies it. `back`: "return it … at the

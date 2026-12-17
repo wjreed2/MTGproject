@@ -2729,6 +2729,27 @@ for (const an of [true, false]) row('Paranormal Analyst: Unsettling Twins manife
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Lilah, Undefeated Slickshot: a multicolored instant cast from hand is exiled as it resolves and becomes plotted; a mono-colored one goes to the graveyard');
+row('Lilah, Undefeated Slickshot', () => {
+  const H = mk({ me: ['Lilah, Undefeated Slickshot', 'Lightning Helix', 'Lightning Bolt'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Lilah, Undefeated Slickshot', 'battlefield'); const cw = H.put('op:Craw Wurm', 'battlefield');
+  const lh = H.put('me:Lightning Helix', 'hand');
+  H.cast('me:Lightning Helix', { pool: ['R', 'W'], aim: 'op:Craw Wurm' });
+  H.settle();
+  check('Lightning Helix resolved (3 damage to Craw Wurm), then exiled and plotted', lh.zone === 'exile' && !!lh.plotted && cw.damage === 3, [lh.zone, !!lh.plotted, cw.damage, H.log(/Lilah|Helix|plot|exile|damage/, 8)]);
+  check('not castable the turn it was plotted', !g.castable(lh, 'plot'));
+  const lb = H.put('me:Lightning Bolt', 'hand');
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'op:Craw Wurm' });
+  H.settle();
+  check('Lightning Bolt (mono-red) goes to the graveyard', lb.zone === 'graveyard', [lb.zone, H.log(/Bolt/, 4)]);
+  H.turn('op'); H.turn('me', { main1: () => {} });
+  H.t.active = g; g.phase = 'main1'; g.you.pool.length = 0;
+  const info = g.castable(lh, 'plot');
+  check('a later turn: Helix castable free from exile', !!info, info);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

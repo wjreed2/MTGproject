@@ -16472,7 +16472,7 @@ function runList0(g, list, ctx) {
     if (e.op === 'exile' && (RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}).form === 'stack_instead') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const sp = ctx.evt && ctx.evt.obj, srd = RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def);
-      if (sp && sp.zone === 'stack') { sp.featherBack = { back: srd.back !== false, ctr: srd.ctr || null, ctrN: srd.ctrN || 1, suspend: !!srd.suspend }; if (ctx.next && /return it to your hand/i.test(ctx.next.text || '')) ctx.skipNext = true; }
+      if (sp && sp.zone === 'stack') { sp.featherBack = { back: srd.back !== false, ctr: srd.ctr || null, ctrN: srd.ctrN || 1, suspend: !!srd.suspend, plot: !!srd.plot }; if (ctx.next && /return it to your hand/i.test(ctx.next.text || '')) ctx.skipNext = true; }
       ctx.prevDid = !!sp; any = any || !!sp; continue;
     }
     // Amass N: put N +1/+1 counters on an Army you control; without one, make a 0/0 Army first.

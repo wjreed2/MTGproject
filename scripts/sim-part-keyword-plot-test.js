@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // engine2/sim part keyword:plot made by another card (P41, 702.170): "you may exile a nonland card from among them. If you
-// do, it becomes plotted" (Make Your Own Luck). Lilah's and Fblthp's ways stay flagged. Real cards; no DB.
+// do, it becomes plotted" (Make Your Own Luck). Fblthp's way stays flagged; Lilah's is read by read/exile.js (stack_instead plot). Real cards; no DB.
 
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
@@ -64,7 +64,8 @@ const rdsOf = (n, kw) => { const d = printed(n); return ['statics', 'triggers', 
 }
 {
   const r1 = rdsOf('Lilah, Undefeated Slickshot', 'plot'), r2 = rdsOf('Fblthp, Lost on the Range', 'plot');
-  check('Lilah (exile instead, as it resolves) and Fblthp (the top card has plot): flagged', r1.concat(r2).length > 0 && r1.concat(r2).every(x => x.unread), r1.concat(r2));
+  check('Lilah (exile instead, as it resolves): read elsewhere (read/exile.js stack_instead plot)', r1.length > 0 && r1.every(x => !x.unread && x.form === 'read_elsewhere'), r1);
+  check('Fblthp (the top card has plot): flagged', r2.length > 0 && r2.every(x => x.unread), r2);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
