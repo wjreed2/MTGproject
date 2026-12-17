@@ -34,7 +34,7 @@
   { "card": "Library of Lat-Nam", "variation": "an opponent chooses one", "expect": { "form": "modes", "chooser": "opponent", "min": 1, "max": 1 } },
   { "card": "Fatal Lore", "variation": "an opponent chooses one", "expect": { "form": "modes", "chooser": "opponent" } },
   { "card": "Misfortune", "variation": "an opponent chooses one", "expect": { "form": "modes", "chooser": "opponent" } },
-  { "card": "Master of Ceremonies", "variation": "each opponent chooses (tail: not modes, a choice of words each opponent makes)", "expect": { "form": "unread", "parked": true } },
+  { "card": "Master of Ceremonies", "variation": "each opponent chooses words, then each option's step for you and each who chose it (e2: a choice round over the modes)", "expect": { "form": "chose_modes" } },
   { "card": "Summon: Magus Sisters", "variation": "choose one at random", "expect": { "form": "modes", "chooser": "random" } },
   { "card": "Cult of Skaro", "variation": "choose one at random", "expect": { "form": "modes", "chooser": "random" } },
   { "card": "Umaro, Raging Yeti", "variation": "choose one at random", "expect": { "form": "modes", "chooser": "random" } },

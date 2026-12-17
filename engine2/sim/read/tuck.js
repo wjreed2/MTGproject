@@ -116,6 +116,7 @@ function classify(e, rd, w0, at, a, def) {
   // (T2: except the data's spelled-out "Hideaway N (When this land enters, look at …, exile one face down, then put the rest on
   // the bottom in a random order.)" filed as a replacement, Windbrisk Heights: it runs as the permanent enters (Game#_entered,
   // K8b), so its rest is the cards looked at)
+  if (a && a.kind === 'replacement' && require('./discard').LENG.test(String(at || '').toLowerCase().trim())) return set('by', { by: 'replacement' });   // e2 (Library of Leng): Game#discard (read/discard.js lengOf)
   if (a && a.kind === 'replacement' && !/^hideaway \d+ \(/.test(at)) return unread('replacement: ' + w);
   if (/\binstead\b/.test(w) && !(e.condition || rd.branchLead)) return unread(w);
   w = w.replace(/^instead /, '').replace(/ instead$/, '');

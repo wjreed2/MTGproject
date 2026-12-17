@@ -170,6 +170,7 @@ function classify(e, rd, w0, at, def, a) {
   if (e.rdBy) return set('by', { by: e.rdBy });
   // a replacement's "instead" (Mox Diamond's "discard a land card instead", Library of Leng): not a discard that runs here
   if (a && a.kind === 'replacement' && oppDiscardLine(at)) return set('by', { by: 'replacement' });   // Game#discard (oppDiscardOf)
+  if (a && a.kind === 'replacement' && LENG.test(lc(at).trim())) return set('by', { by: 'replacement' });   // e2: Game#discard (lengOf)
   if (a && a.kind === 'replacement') return unread('replacement: ' + (w || at));
   // "… connives" / "recruit" / "learn" whose discard the data kept as a plain effect of its own (read/draw.js did not claim it):
   // the reminder text is the reading ("draw a card, then discard a card"; learn's "discard a card to draw a card" is its mode)
@@ -443,6 +444,17 @@ function parse(def) {
 // Nullhide Ferox): read once from the card's own lines (def.rdDisc); Game#discard applies it. null when the card has none.
 const OPP_DISCARD = /^if a spell or ability an opponent controls causes you to discard (?:this card|~|[a-z ,'-]+?), put it onto the battlefield( with (a|one|two|three) \+1\/\+1 counters? on it)? instead of putting it into your graveyard\.?$/;
 function oppDiscardLine(text) { const m = OPP_DISCARD.exec(lc(text)); return m ? { toBf: true, counters: m[1] ? { '+1/+1': num(m[2]) } : null } : null; }
+// e2 (Library of Leng): "If an effect causes you to discard a card, discard it, but you may put it on top of your library instead
+// of into your graveyard": a discard an effect makes (not a cost, not the cleanup's, 514.1) may go on top of the library; the card
+// is still discarded (its "whenever you discard" triggers see it). Game#discard (opts.effect) asks lengOf of each permanent.
+const LENG = /^if an effect causes you to discard a card, discard it, but you may put it on top of your library instead of into your graveyard\.?$/;
+function lengOf(def) {
+  if (!def) return false;
+  if (def.rdLeng !== undefined) return def.rdLeng;
+  const out = (def.replacements || []).some(r => LENG.test(lc(String((r.a && r.a.text) || '')).trim()));
+  try { def.rdLeng = out; } catch (_) { /* frozen */ }
+  return out;
+}
 function oppDiscardOf(def) {
   if (!def) return null;
   if (def.rdDisc !== undefined) return def.rdDisc;
@@ -471,4 +483,4 @@ function markAttacker(def) {
   }
 }
 const parse0 = parse;
-module.exports = { readIn,  parse: def => { const r = parse0(def); markAttacker(def); return r; }, read, clausesOf, cardKind, fits, oppDiscardOf, oppDiscardLine };
+module.exports = { readIn,  parse: def => { const r = parse0(def); markAttacker(def); return r; }, read, clausesOf, cardKind, fits, oppDiscardOf, oppDiscardLine, lengOf, LENG };

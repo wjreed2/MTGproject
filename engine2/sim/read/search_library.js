@@ -157,14 +157,16 @@ function qualOf(q, find) {
   // T138: "with the same name as target [nontoken] creature" (Pack Hunt, Mask of the Mimic, Bifurcate): a creature on the
   // battlefield the spell targets as it is cast (effects.js search_library rd.sameRef 'target'; rechecked on resolution)
   else if ((m = eat(/\s+with the same name as target (nontoken )?creature(?=$| )/))) { find.sameName = 'target'; find.sameNontoken = !!m[1]; }
+  if (find.mv) eat(/\s+and(?=\s+with a different name than each [a-z]+ you control)/);   // e2 (Light-Paws): "with mana value … and with a different name than each Aura you control"
   // "with that name" / "with the chosen name": the card name chosen before it (Memoricide; the handler's env.chosenName)
   if (eat(/\s+with (?:that|the chosen) name(?=$| )/)) find.nameOf = 'chosen';
   // "with flash" (Mystical Teachings), "with deathtouch, hexproof, reach, or trample" (Mwonvuli Beast Tracker), "with
   // flashback or disturb" (Phantom Carriage), "with enchant creature" (Tallowisp): any one of the printed keywords
-  if ((m = eat(/\s+with (enchant creature|(?:(?!or\b)[a-z]+, )*(?!or\b)[a-z]+(?:,? or [a-z]+)?)(?=$| )/))) {
-    const ks = m[1] === 'enchant creature' ? ['enchant:creature'] : m[1].split(/,? or |, /).map(x => x.trim());
-    if (ks.every(k => k.startsWith('enchant:') || FIND_KW.has(k))) find.kw = ks; else s = ' ' + m[0].trim() + ' ' + s;
-  }
+  { const s0 = s;   // (e2: words that are not keywords stay where they were: "with a different name than each Aura you control")
+    if ((m = eat(/\s+with (enchant creature|(?:(?!or\b)[a-z]+, )*(?!or\b)[a-z]+(?:,? or [a-z]+)?)(?=$| )/))) {
+      const ks = m[1] === 'enchant creature' ? ['enchant:creature'] : m[1].split(/,? or |, /).map(x => x.trim());
+      if (ks.every(k => k.startsWith('enchant:') || FIND_KW.has(k))) find.kw = ks; else s = s0;
+    } }
   if ((m = eat(/\s+with a different name than each ([a-z]+) you control/) || eat(/\s+that doesn'?t have the same name as an? ([a-z]+) you control/))) find.notNamesOf = m[1].replace(/s$/, '');
   return s.trim() ? null : find;
 }
@@ -796,4 +798,4 @@ function askOf(text) {
   return /^search\b/.test(t) ? 'you may ' + t : null;
 }
 
-module.exports = { askOf, parse, read, fits, quality, descOf, BASIC_TYPES, pickWords };   // pickWords: P45 read/reveal.js reads a pick filed as reveal / look_at with it
+module.exports = { askOf, parse, read, fits, quality, descOf, BASIC_TYPES, pickWords, qualOf };   // pickWords: P45 read/reveal.js reads a pick filed as reveal / look_at with it

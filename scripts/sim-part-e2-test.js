@@ -1208,5 +1208,100 @@ row("Katara, Water Tribe's Hope (helpers pay)", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+// e2: "a creature that saddled it this turn" (filter.js: mount.saddledBy, Game#saddle)
+console.log('The Gitrog, Ravenous Ride: combat damage to a player: may sacrifice a creature that saddled it; draw X, then up to X lands from hand tapped (X its power)');
+row('The Gitrog, Ravenous Ride', () => {
+  // (a cheap saddler: the AI's optional sacrifice spends only cheap creatures)
+  const H = mk({ me: ['The Gitrog, Ravenous Ride', 'Memnite', 'Grizzly Bears', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const gr = H.put('me:The Gitrog, Ravenous Ride'), mn = H.put('me:Memnite'), gb = H.put('me:Grizzly Bears'), fo = H.put('me:Forest', 'hand');
+  let lib0 = 0;
+  H.turn('me', { main1: () => { g.saddle(gr, [mn]); lib0 = g.you.library.length; }, attack: [['me:The Gitrog, Ravenous Ride', 'op']] });
+  check('the Memnite that saddled it is sacrificed (not the Bears)', mn.zone === 'graveyard' && gb.zone === 'battlefield', [mn.zone, gb.zone, H.log(/Gitrog|sacrific|draw/i, 8)]);
+  check('draw one (its power), then up to one land from hand onto the battlefield tapped', g.you.library.length === lib0 - 1 && fo.zone === 'battlefield' && fo.tapped, [lib0, g.you.library.length, fo.zone, fo.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Giant Beaver: attacking while saddled: a +1/+1 counter on a creature that saddled it this turn');
+row('Giant Beaver', () => {
+  const H = mk({ me: ['Giant Beaver', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const gb = H.put('me:Giant Beaver'), hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre');
+  H.turn('me', { main1: () => { g.saddle(gb, [hg]); }, attack: [['me:Giant Beaver', 'op']] });
+  check('the Giant that saddled it gets the counter, not the Ogre', (hg.counters || {})['+1/+1'] === 1 && !(go.counters || {})['+1/+1'], [hg.counters, go.counters, H.log(/Beaver|counter/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Fortune, Loyal Steed: attacking while saddled: at end of combat, exile it and up to one creature that saddled it, then return them');
+row('Fortune, Loyal Steed', () => {
+  const H = mk({ me: ['Fortune, Loyal Steed', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const fo = H.put('me:Fortune, Loyal Steed'), hg = H.put('me:Hill Giant'); const og = H.put('me:Gray Ogre');
+  const m0 = [fo.moves || 0, hg.moves || 0, og.moves || 0];
+  H.turn('me', { main1: () => { g.saddle(fo, [hg]); }, attack: [['me:Fortune, Loyal Steed', 'op']] });
+  const lg = H.log(/Fortune|exile|return/i, 10);
+  check('Fortune and the Giant blinked at end of combat (both back)', fo.zone === 'battlefield' && hg.zone === 'battlefield' && fo.moves === m0[0] + 2 && hg.moves === m0[1] + 2, [fo.moves, hg.moves, m0, lg]);
+  check('the Ogre stays', og.zone === 'battlefield' && og.moves === m0[2], [og.moves, m0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Master of Ceremonies: upkeep: each opponent chooses money, friends, or secrets; you and each chooser get that reward');
+row('Master of Ceremonies', () => {
+  const H = mk({ me: ['Master of Ceremonies'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'), b = H.G('op2'); H.put('me:Master of Ceremonies');
+  a.pilot.chooseVote = () => 'secrets'; b.pilot.chooseVote = () => 'money';
+  H.turn('op'); H.turn('op2');
+  const h0 = [g, a, b].map(h => h.you.hand.length);
+  H.turn('me', { main1: () => {} });
+  const lg = H.log(/chooses|Treasure|Citizen|draw/i, 12), n = (h, nm) => h.bf.filter(o => o.def.name === nm).length;
+  check('op chose secrets: op draws one (besides the turn draw)', lg.some(l => /op chooses secrets/.test(l)) && a.you.hand.length === h0[1] + 1, [a.you.hand.length, h0, lg]);
+  check('op2 chose money: op2 a Treasure, no draw', n(b, 'Treasure') === 1 && b.you.hand.length === h0[2], [n(b, 'Treasure'), b.you.hand.length, h0]);
+  check('you: a Treasure and a draw (one per chooser), no Citizen', n(g, 'Treasure') === 1 && n(g, 'Citizen') === 0 && n(a, 'Treasure') === 0, [n(g, 'Treasure'), n(g, 'Citizen'), lg]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Library of Leng: no maximum hand size; a discard an effect makes may go on top of the library instead');
+row('Library of Leng', () => {
+  const H = mk({ me: ['Library of Leng', 'Hill Giant', 'Gray Ogre', 'Forest'], op: ['Mind Rot'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Library of Leng'); const hg = H.put('me:Hill Giant', 'hand'), og = H.put('me:Gray Ogre', 'hand');
+  g.you.hand.filter(o => o !== hg && o !== og).forEach(o => g.move(o, 'library'));
+  H.cast('op:Mind Rot', { aim: 'player:me' });
+  const lg = H.log(/discard|top of the library/i, 8);
+  check('an opponent\'s Mind Rot: both cards discarded, each put on top of the library instead (the last one on top)', hg.zone === 'library' && og.zone === 'library' && g.you.library[0] === og && g.you.library[1] === hg && lg.filter(l => /goes on top of the library instead/.test(l)).length === 2 && lg.some(l => /^\[1\] discard Hill Giant/.test(l)), [hg.zone, og.zone, g.you.library.slice(0, 2).map(o => o.def.name), lg]);
+  const H2 = mk({ me: ['Library of Leng', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me'); H2.put('me:Library of Leng');
+  g2.draw(9);
+  const n0 = g2.you.hand.length; H2.turn('me');
+  check('no maximum hand size: ' + n0 + ' cards kept through cleanup', n0 > 7 && g2.you.hand.length >= n0 && !H2.log(/discard/i, 30).length, [n0, g2.you.hand.length]);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
+
+console.log('Norin the Wary: when a player casts a spell or a creature attacks, exile it; it returns at the next end step');
+row('Norin the Wary', () => {
+  const H = mk({ me: ['Norin the Wary', 'Hill Giant'], op: ['Mind Rot', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'); const no = H.put('me:Norin the Wary'); H.put('me:Hill Giant', 'hand');
+  const m0 = no.moves || 0;
+  H.cast('op:Mind Rot', { aim: 'player:me', keepTurn: true });
+  check('an opponent casts a spell: Norin is exiled', no.zone === 'exile' || (no.moves || 0) > m0, [no.zone, H.log(/Norin/, 6)]);
+  H.turn('me');
+  check('it returns at the beginning of the next end step', no.zone === 'battlefield' && (no.moves || 0) === m0 + 2, [no.zone, no.moves, m0, H.log(/Norin/, 8)]);
+  const og = H.put('op:Gray Ogre'); const m1 = no.moves || 0;
+  H.turn('op', { attack: [['op:Gray Ogre', 'me']] });
+  check('a creature attacks: Norin is exiled and back by the end step', no.zone === 'battlefield' && (no.moves || 0) === m1 + 2 && H.log(/Norin the Wary triggers \(attack\)/, 20).length >= 1, [no.zone, no.moves, m1, H.log(/Norin/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Light-Paws, Emperor's Voice: a cast Aura enters: search for an Aura with lesser-or-equal mana value and a new name, onto it");
+row("Light-Paws, Emperor's Voice", () => {
+  const H = mk({ me: ["Light-Paws, Emperor's Voice", 'Rancor', 'Rancor', 'Ethereal Armor', 'Daybreak Coronet', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const lp = H.put("me:Light-Paws, Emperor's Voice"); H.put('me:Hill Giant');
+  H.cast('me:Rancor', { aim: "me:Light-Paws, Emperor's Voice", pool: ['G'] });
+  const ea = g.bf.find(o => o.def.name === 'Ethereal Armor');
+  check('Ethereal Armor (mana value 1, a new name) found and put onto Light-Paws', !!ea && ea.attachedTo === lp, [g.bf.map(o => o.def.name + (o.attachedTo ? '->' + o.attachedTo.def.name : '')), H.log(/Light-Paws|search|put/i, 6)]);
+  check('not the second Rancor (same name), not Daybreak Coronet (mana value 3)', g.you.library.some(o => o.def.name === 'Rancor') && g.you.library.some(o => o.def.name === 'Daybreak Coronet'), g.you.library.map(o => o.def.name).filter(n => /Rancor|Coronet/.test(n)));
+  check('the Aura put (not cast) triggers nothing', H.log(/Light-Paws, Emperor's Voice triggers/, 12).length === 1, H.log(/triggers/, 12));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
