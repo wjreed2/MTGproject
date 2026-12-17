@@ -99,6 +99,10 @@ function read(e, a, def, cl) {
   // T326 day D (Avatar Destiny: "Return this card to its owner's hand and up to one creature card milled this way to the battlefield
   // under your control."): the data's second object of the same "Return", its own words with no verb: that return, read alone
   if (!ownOk && /^and (?:up to (?:one|two|three) |an? |target )[^.]*? (?:to|onto) (?:the battlefield|your hand)\b/.test(own) && /^(?:then )?return\b/.test(lc(cl || '').trim())) words = 'return ' + own.slice(4);
+  // T326 (Nomad Mythmaker): "Put target Aura card from a graveyard onto the battlefield under your control attached to a creature you
+  // control." with "attached to a creature you control" filed as an attach after it: the rider is this return's (read/attach.js reRider)
+  if (ownOk && a && Array.isArray(a.effects)) { const i = a.effects.indexOf(e), nx = i >= 0 ? a.effects[i + 1] : null;
+    if (nx && nx.op === 'attach' && /^attached to a creature you control\.?$/i.test(String(nx.text || '').trim()) && lc(a.text).includes(own + ' attached to a creature you control')) words = words + ' attached to a creature you control'; }
   // "Soulshift 4 (When this creature dies, you may return target Spirit card …)", "Recover {1}{G} (When a creature is put into
   // your graveyard …)": a keyword the engine has no rule of its own for; its reminder text is the sentence
   let wd = words;

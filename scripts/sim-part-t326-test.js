@@ -15095,5 +15095,19 @@ for (const n of [5, 4]) row(`${n} attacking Knights: ${n >= 5 ? 'Helm of Kaldra 
   check(n >= 5 ? 'Helm of Kaldra on the battlefield, five Knights tapped' : 'no Helm, no Knight tapped', n >= 5 ? helm && ks.filter(k => k.tapped).length === 5 && ks.filter(k => k.tapped).every(k => k.attacking) : !helm && !ks.some(k => k.tapped), [helm, ks.map(k => [k.attacking, k.tapped]), H.log(/Templar|Helm|search/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Nomad Mythmaker: "{W}, {T}: Put target Aura card from a graveyard onto the battlefield under your control attached to a creature you
+// control." with the rider filed as an attach (read/reanimate.js: the return's own words))
+console.log("Nomad Mythmaker: an Aura card from any graveyard onto the battlefield under my control, on a creature I control");
+row("op's Holy Strength onto my Hill Giant: 4/5, mine", () => {
+  const H = mk({ me: ['Nomad Mythmaker', 'Hill Giant'], op: ['Holy Strength', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const nm = H.put('me:Nomad Mythmaker'); const hg = H.put('me:Hill Giant'); H.put('op:Gray Ogre'); H.put('op:Holy Strength', 'graveyard'); H.settle();
+  nm.sick = false; nm.summonSick = false; nm.enteredTurn = -1;
+  H.activate('me:Nomad Mythmaker', 0, { pool: ['W'], aim: 'op:Holy Strength', keepTurn: true });
+  const hs = g.bf.find(x => x.def.name === 'Holy Strength');
+  const host = hs && hs.attachedTo;
+  check('Holy Strength on my battlefield, on a creature I control', !!hs && !!host && g.bf.includes(host) && g.isCreature(host), [H.bf('me'), host && host.def.name, H.log(/Holy|Mythmaker|attach/i, 6)]);
+  check('that creature +1/+2', !!host && g.chars(host).toughness === (host.def.name === 'Hill Giant' ? 5 : 4), host && [g.chars(host).power, g.chars(host).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
