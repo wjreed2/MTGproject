@@ -224,10 +224,10 @@ function classify(e, rd, w, at, def, a) {
   // card with a dream counter on it instead …" (Goliath Daydreamer) puts that counter on it and leaves it in exile)
   // T326 (Gandalf of the Secret Fire): a cast trigger's "exile that card with three time counters on it instead of …" (no zone
   // filed: the spell the trigger is about), that many counters (ctrN); "Then if the exiled card doesn't have suspend, it gains
-  // suspend" (suspend: Game#cast as it is exiled)
+  // suspend" (suspend: Game#cast as it is exiled); "If you do, it becomes plotted" (Lilah, Undefeated Slickshot): plot (Game#plot)
   if ((from === 'stack' || (a && a.trigger && a.trigger.event === 'cast_spell' && /^exile (?:that card|it) /.test(w))) && /\binstead of putting it into (?:your|its owner's) graveyard as it resolves\b/.test(w)) {
     const ct = /\bwith (an?|one|two|three|four|five|\d+) ([a-z+\/-]+) counters? on it instead\b/.exec(w);
-    return set('stack_instead', { back: /\breturn (?:it|that card) to (?:your|its owner'?s) hand\b/.test(at), ctr: ct ? ct[2] : null, ctrN: ct ? (num(ct[1] === 'an' ? 'a' : ct[1]) || 1) : 1, suspend: /\bif the exiled card doesn'?t have suspend, it gains suspend\b/.test(at) }); }
+    return set('stack_instead', { back: /\breturn (?:it|that card) to (?:your|its owner'?s) hand\b/.test(at), ctr: ct ? ct[2] : null, ctrN: ct ? (num(ct[1] === 'an' ? 'a' : ct[1]) || 1) : 1, suspend: /\bif the exiled card doesn'?t have suspend, it gains suspend\b/.test(at), plot: /\bas it resolves\. if you do, it becomes plotted\b/.test(at) }); }
   // a spell's replacement for the rest of the turn (Cosmic Intervention, 614.1 + 611.2): nothing applies one yet
   // a replacement for the rest of the turn, made by a spell (Cosmic Intervention, 614.1a + 611.2a): what it catches is read
   // here; the effect runs once, as the spell resolves, and the move (Game#move) applies it. `back`: "return it … at the
@@ -244,6 +244,8 @@ function classify(e, rd, w, at, def, a) {
   // delayed: what the ability just made / brought back, at the next end step or end of combat
   // (T326 Storm Herald: "Exile those Auras at the beginning of your next end step. If those Auras would leave the battlefield, exile
   // them instead …" in one effect: the second sentence is the return's (read/reanimate.js leaveExile))
+  // e2 (Tilonalli's Summoner): "… exile those tokens unless you have the city's blessing": checked as the delayed trigger resolves
+  if (/ unless you have the city'?s blessing$/.test(w) && /^unless you have the city'?s blessing$/.test(cond)) { const w0 = w.replace(/ unless you have the city'?s blessing$/, ''), mm = /^at the beginning of the next end step, exile (?:those|the) tokens$/.exec(w0); if (mm) return set('later', { what: 'made_tokens', when: 'end', condRead: true, unlessBlessing: true }); }
   { const m = /^(?:at the beginning of (?:the|your) next end step, )?exile (that token|those tokens|the token|the tokens|it|them|that creature|those creatures|that card|those cards|those auras)(?: at (the beginning of the next end step|end of combat|the beginning of your next end step))?(?: or if it would leave the battlefield)?$/.exec(w.replace(/\. if those auras would leave the battlefield, exile them instead of putting them anywhere else$/, ''));
     if (m && (m[2] || /^at the beginning of/.test(w))) return set('later', { what: /token/.test(m[1]) ? 'made_tokens' : 'last', when: m[2] === 'end of combat' ? 'combat' : /\byour next end step\b/.test(w) ? 'yourEnd' : 'end', condRead: /^at (?:the beginning of (?:the|your) next end step|end of combat)$/.test(cond) || undefined });   // T80 (and the data's condition restating the timing: Coalstoke Gearhulk): "your next end step" is the controller's own
     // the timing filed as the effect's condition ("Sacrifice / exile them at the beginning of the next end step")

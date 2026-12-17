@@ -550,7 +550,7 @@ function equipFits(g, q, o) {
 //   craft:      { cost: '{2}{W}', spec: matSpec(materials), n }                         (rdKw.craft)
 const ROLE_KINDS = ['cursed', 'monster', 'royal', 'sorcerer', 'virtuous', 'wicked', 'young hero'];
 const ROLE_SENT = /\bcreate an? (cursed|monster|royal|sorcerer|virtuous|wicked|young hero) role token attached to ([^.;"]+)/i;
-const ROLE_TARGET = /^(up to one )?(another |other )?target creature( you control| an opponent controls| you don't control)?$/;
+const ROLE_TARGET = /^(up to one )?(another |other )?target (attacking )?creature( you control| an opponent controls| you don't control)?$/;   // e2 (Giant Inheritance): attacking
 /**
  * One sentence that makes a Role: { kind, host, ... } or { kind, unread }; null when the sentence makes no Role.
  *   host 'target'  "attached to [up to one] [another] target creature [you control | an opponent controls]": chosen as the
@@ -570,7 +570,7 @@ function roleSentence(s) {
   if (/(?:^|\.["”]? |, )(?:then )?for each creature your opponents control, $/.test(before) && to === 'that creature') return { kind, host: 'each', noun: 'creature', whose: 'opp' };   // e2 (Asinine Antics)
   if (/\bfor each\b/.test(before)) return { kind, unread: 'one Role for each: ' + s.slice(0, 110) };
   const t = ROLE_TARGET.exec(to);
-  if (t) return { kind, host: 'target', upTo: !!t[1], other: !!t[2], whose: !t[3] ? 'any' : t[3] === ' you control' ? 'you' : 'opp' };
+  if (t) { const r = { kind, host: 'target', upTo: !!t[1], other: !!t[2], whose: !t[4] ? 'any' : t[4] === ' you control' ? 'you' : 'opp' }; if (t[3]) r.attacking = true; return r; }
   if (/^(?:it|that creature)$/.test(to)) return { kind, host: 'that' };
   return { kind, unread: 'the creature the Role is attached to: ' + to };
 }
@@ -649,7 +649,9 @@ SPECIAL.spectacle = (def, lines) => {
 // POOLA: surge (702.117a): "Surge <mana cost>" (rd.cost), read as spectacle is; Game#castable's mode 'surge' pays the data's
 // alternative cost once you cast another spell this turn.
 SPECIAL.surge = (def, lines) => {
-  const r = costOf(def, lines, 'surge', true); if (r.unread) return r;
+  // e2 (Fall of the Titans): "Surge {X}{R}": an X in the surge cost is the spell's X, chosen as it is cast (601.2b, 107.3)
+  const xs = lines.map(l => /^surge\s+((?:\{[^}]+\})+)\.?$/i.exec(l)).find(Boolean), withX = xs && /\{x\}/i.test(xs[1]) && MANA.test(xs[1].replace(/\{x\}/ig, ''));
+  const r = withX ? { param: null, restriction: null, cost: xs[1].toUpperCase(), n: 1, x: true } : costOf(def, lines, 'surge', true); if (r.unread) return r;
   const alt = (def.alternative || []).find(a => a.name === 'surge');
   const dc = alt && String(alt.cost || '').replace(/\s+/g, '').toUpperCase();
   return alt && dc === r.cost ? r : { unread: lines.find(l => /^surge\b/i.test(l)) || '(no surge cost in the data)' };
@@ -1260,7 +1262,10 @@ SPECIAL['level up'] = (def) => {
     const pt = /^(\d+)\/(\d+)$/.exec(line);
     if (pt && !cur.pt && !cur.lines.length) { cur.pt = { p: +pt[1], t: +pt[2] }; continue; }
     // protection in a striation (702.16) is not run by the gated keyword static
-    if (/^protection from /i.test(line)) return { unread: line };
+    // (e2 Hexdrinker: "protection from instants / everything" is a line of its own: the data's protection static, kept gated by k7e.js)
+    // (only with the data's own protection static for that line, which k7e.js keeps gated: a card with words only stays unread)
+    if (/^protection from /i.test(line) && !(/^protection from (?:instants|sorceries|creatures|artifacts|enchantments|planeswalkers|everything|white|blue|black|red|green|multicolored|monocolored)\.?$/i.test(line)
+      && (def.statics || []).concat(def.abilities || []).some(r => { const a = (r && r.a) || r; return a && String(a.text || '').toLowerCase().includes(line.toLowerCase().replace(/\.$/, '')) && (a.effects || []).some(e => e && e.op === 'grant_keyword' && /^protection$/i.test(String(e.keyword || ''))); }))) return { unread: line };
     cur.lines.push({ text: line, key: levelNorm(line).replace(/\.$/, ''), kws: levelKwLine(line) });
   }
   // two striations, ascending and not overlapping, the last open-ended (711.2)
@@ -1713,16 +1718,19 @@ for (const name of Object.keys(MANIFEST_KW)) {
   DONE.push(name);
   SPECIAL[name] = (def) => {
     const re = MANIFEST_KW[name];
-    let n = 0;
+    let n = 0, watch = 0;
     for (const a of def.abilities || []) {
       const t = String(a.text || '').replace(/\([^)]*\)/g, ' ').toLowerCase();
       if (!re.test(t)) continue;
+      // e2 (Paranormal Analyst): "Whenever you manifest dread, …" only watches for it (read/trigger_discard.js dread)
+      if (/^whenever you manifest dread,/.test(t.trim()) && !/,.*\bmanifests? dread\b/.test(t.trim().replace(/^whenever you manifest dread,/, ''))) { watch++; continue; }
       if (name === 'manifest' && !/\bmanifests?(?! dread)\b/.test(t) && def.keywords.has('manifest dread')) continue;   // the data names "manifest" for manifest dread too
       if (!anyManifest(a.effects)) return { unread: String(a.text || '').replace(/\([^)]*\)/g, '').trim().slice(0, 160) };
       n++;
     }
     if (!n && def.spell && anyManifest(def.spell.effects)) n = 1;
     if (!n && name === 'manifest' && def.keywords.has('manifest dread')) return SPECIAL['manifest dread'](def);
+    if (!n && watch) return { param: null, forms: ['watch'], n: 0 };
     return n ? { param: null, forms: ['manifest'], n } : { unread: '(no ability of the card manifests: ' + (linesOf(def).find(l => re.test(l.toLowerCase())) || 'no printed line') + ')' };
   };
 }
@@ -1854,6 +1862,12 @@ function protQualities(words) {
 }
 SPECIAL.protection = (def, lines) => {
   const from = []; let n = 0;
+  // e2 (Hexdrinker): a protection line below a level band is that striation's (711.2; k7e.js keeps the data's static, gated):
+  // not the card's own. Only striation lines: the card's own protection is whatever is printed above the first band.
+  { const lb = lines.findIndex(l => LEVEL_BAND.test(String(l).trim())); if (lb >= 0 && def.keywords.has('level up')) {
+    const own = lines.slice(0, lb), rest = lines.slice(lb);
+    if (rest.some(l => /^protection from /i.test(String(l).trim())) && !own.some(l => /\bprotection from\b/i.test(l))) return { param: null, restriction: null, cost: null, from: [], n: 0, notPrinted: true, striation: true };
+    lines = own; } }
   for (const l0 of lines) {
     const l = l0.replace(/^[A-Z][^—.{}]{0,40} — (?=protection from\b)/i, '');   // a flavor word before it ("Void Shields — Protection from …", 207.2d)
     const items = keywordItems(l);
@@ -2469,7 +2483,7 @@ function dblRead(e, a, def) {
     if (a.kind === 'replacement' && a.rdRep) return a.rdRep.form === 'damage_mod' && a.rdRep.cls && a.rdRep.cls.mult === 2 && !a.rdRep.unread ? 'yes' : 'no';
     if (rd && !rd.unread && rd.doubleIfHit) return 'yes';   // T326 (Goblin Charbelcher: read/damage.js doubleIfHit; the branch's damage is 'by' it)
     if (rd && !rd.unread && rd.form === 'by' && rd.by === 'damage' && /double that damage instead/i.test(String(rd.key || ''))) return null;
-    return rd && !rd.unread && rd.form === 'replace' && rd.mod && rd.mod.mult === 2 ? 'yes' : (own || (rd && /double/i.test(String(rd.key || '')))) ? 'no' : null;
+    return rd && !rd.unread && (rd.form === 'replace' || rd.form === 'next_mod') && rd.mod && rd.mod.mult === 2 ? 'yes' : (own || (rd && /double/i.test(String(rd.key || '')))) ? 'no' : null;
   }
   if (e.op === 'choose') { const r = rd || require('./choose').read(e, a, def); return r && !r.unread && r.form === 'double_x' ? 'yes' : own ? 'no' : null; }   // e2: "double the value of X" (read/choose.js, Unbound Flourishing)
   if (e.op === 'add_mana') return rd && !rd.unread && rd.colours === 'double_pool' ? 'yes' : own ? 'no' : null;   // T342: mana (701.10f, Doubling Cube: read/add_mana.js)

@@ -497,6 +497,10 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   const t = e.target || {}, o = t.object || {}, who = t.who, types = o.types || [], at = lc(a && a.text);
   e.rd = rd;
   if (e.rdBy === 'flip_coin') { rd.form = 'by'; return rd; }   // T326 (Mana Clash: read/flip_coin.js clash deals it)
+  // e2 (Impulsive Maneuvers): "[If you win the flip,] the next time that creature would deal combat damage this turn, it deals
+  // double that damage instead": a one-shot replacement (614.1a) of the trigger's creature, used up by the next damage event it applies to
+  { const nx = /^(?:if you win the flip, )?the next time that creature would deal (combat )?damage this turn, it deals (double|triple) that damage instead\.?$/.exec(own.trim());
+    if (nx) { rd.form = 'next_mod'; rd.mod = { mult: nx[2] === 'triple' ? 3 : 2, add: 0, to: 'any', src: { thatObj: true }, combat: nx[1] ? true : undefined, turn: 'eot', once: true }; return rd; } }
   // T326 (Goblin Charbelcher): "If the revealed land card was a Mountain, this artifact deals double that damage instead": not a
   // replacement of every damage (614.1a) but the amount of the damage before it, doubled when the reveal-until's hit has that
   // subtype (effects.js dealDamage rd.doubleIfHit); the branch's own damage is that one's (by)
@@ -544,6 +548,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // T326 (Pia's Revolution): "… unless target opponent has this enchantment deal 3 damage to them": this source, to that opponent
   // (the branch's condition, effects.js runList unless_tp_dmg, deals it)
   if (cl && /\bunless target opponent has this (?:enchantment|creature|artifact|permanent)$/.test(cl.subj) && e.target && e.target.who === 'target_opponent' && /\bdeal (?:\d+|one|two|three|four|five|six|seven) damage to them$/.test(lc(W).trim())) { rd.from = 'self'; rd.to = 'player'; rd.player = 'target_opponent'; rd.unlessTp = true; return rd; }
+  // "… then draws that many cards minus one, or this creature deals damage …" (Sycorax Commander's villainous choice): the
+  // second choice's own subject after ", or "
+  if (cl && cl.subj && /, or (?:this (?:creature|permanent|artifact|enchantment)|~)$/.test(cl.subj) && /\bvillainous choice\b/.test(at)) cl.subj = cl.subj.replace(/^.*, or /, '');
   const src = sourceOf(cl ? cl.subj : '', def, hd, prev);
   if (src) Object.assign(rd, src);
   else if (cl && cl.subj) { rd.unread = 'source: ' + cl.subj.slice(0, 60); return rd; }

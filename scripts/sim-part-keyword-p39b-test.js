@@ -57,7 +57,8 @@ for (const r of table.levelBands) {
   check(`${r.card}: level up ${r.cost} read, two striations`, v && !v.unread && v.cost === r.cost && v.tiers.length === 2 && v.tiers[1].hi === Infinity, v);
 }
 { const d = sim.loadDeck(deckOf([table.levelTail.card])).unique.find(x => x.name === table.levelTail.card);
-  check(`${table.levelTail.card}: protection in a striation is unread (a tail: ${table.levelTail.why})`, !!(d.rdKw['level up'] && d.rdKw['level up'].unread) && K.unreadOf(d).some(([k]) => k === 'level up'), d.rdKw['level up']); }
+  if (table.levelTail.read) check(`${table.levelTail.card}: protection in a striation is read (${table.levelTail.why})`, !!(d.rdKw['level up'] && !d.rdKw['level up'].unread) && !K.unreadOf(d).some(([k]) => k === 'level up'), d.rdKw['level up']);
+  else check(`${table.levelTail.card}: protection in a striation is unread (a tail: ${table.levelTail.why})`, !!(d.rdKw['level up'] && d.rdKw['level up'].unread) && K.unreadOf(d).some(([k]) => k === 'level up'), d.rdKw['level up']); }
 { const d = { keywords: new Map([['level up', '{1}']]), text: 'Level up {1}\nLEVEL 1-3\n2/2\nLEVEL 2+\n3/3' }; K.parse(d);
   check('striations that overlap are unread, not guessed', !!d.rdKw['level up'].unread, d.rdKw); }
 for (const n of ['Etched Oracle', 'Pentad Prism', 'Arcbound Wanderer']) {

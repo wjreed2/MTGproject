@@ -48,6 +48,7 @@ const KINDS = [
   // (Game#sources reads the pool; the amount is the pool's, not a number)
   [/\bdouble the amount of each type of unspent mana you have\b/, () => ({ colours: 'double_pool' })],
   [/commander'?s?'? colou?r identity/, () => ({ colours: 'identity' })],
+  [/either of the circled colou?rs/, () => ({ colours: 'circled' })],   // Cryptic Spires (Game#manaEnv: two of the deck's colours)
   [/exiled cards?'?s? colou?rs|colou?rs of the exiled card/, () => ({ colours: 'imprinted' })],
   [/any of this (?:creature|permanent|artifact)'?s colou?rs/, () => ({ colours: 'own_colours' })],
   [/for each colou?r among (monocolou?red )?(permanents|creatures) you control/, m => ({ colours: 'each_among', among: { zone: 'battlefield', mono: !!m[1], types: m[2] === 'creatures' ? ['creature'] : null } })],
@@ -180,6 +181,7 @@ function units(rd, n, env) {
     case 'identity': once = [id]; break;
     case 'choose': once = [ANY]; break;
     case 'chosen': { const c = env.chosen || ''; const u = set((rd.orFixed || '') + c); if (!u) return []; once = [u]; break; }
+    case 'circled': { const u = set(String(env.circled || '').replace(/C/g, '')); if (!u) return []; once = [u]; break; }
     case 'noted': { const u = set(env.noted); if (!u) return []; once = [u]; break; }   // T76
     case 'imprinted': { const u = set(env.imprinted); if (!u) return []; once = [u]; break; }
     case 'own_colours': { const u = set(String(env.own || '').replace(/C/g, '')); if (!u) return []; once = [u]; break; }

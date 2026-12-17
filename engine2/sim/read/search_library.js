@@ -186,6 +186,9 @@ function searchWords(s, rd, e) {
   let rest = s.slice(m[0].length);
   // "search the top four cards of your library for"
   const tn = /^the top (\w+) cards of /.exec(rest); if (tn) { rd.topN = numOf(tn[1]); rest = rest.slice(tn[0].length); }
+  // "your library, graveyard, and/or outside the game" (Invasion of Arcavios): a Commander game has no cards outside the game (the
+  // 'outside' form below), so the zones are the library and the graveyard
+  rest = rest.replace(/^your library, graveyard,? and\/or outside the game\b/, 'your library and/or graveyard');
   const z = ZONE_RE.exec(rest);
   if (!z) { rd.unread = 'search where: ' + rest.slice(0, 50); return rd; }
   const whoseW = z[1], zoneW = z[2];
@@ -263,6 +266,8 @@ function searchWords(s, rd, e) {
   // T101: "… search your library for up to three basic Forest cards instead of two" (Nissa's Pilgrimage's spell mastery): the
   // search before it again with this count; what is done with the cards is that search's (copied by walk: rd.insteadOfN)
   { const io = /^ instead of (one|two|three|four)$/.exec(f[5] || ''); if (io && rd.n !== 'all' && typeof rd.n === 'number') { rd.insteadOfN = numOf(io[1]); f[5] = ''; } }
+  // "… card you own" in your own zones: every card there is yours (Invasion of Arcavios)
+  if (whoseW === 'your' && /^ you own$/.test(f[5] || '')) f[5] = '';
   if (!qualOf(f[5] || '', find)) { rd.unread = 'search qualifier: ' + f[5].trim().slice(0, 50); return rd; }
   if (rd._byNameOnly) { delete rd._byNameOnly; if (!find.nameOf && !find.sameName) { rd.unread = 'search zones: ' + zoneW; return rd; } }
   if (each) find.each = each;
@@ -370,7 +375,7 @@ function pickWords(s, rd) {
     rd.form = 'that'; const z = zoneOf(m[1]); rd.to = z.to; rd.tapped = !!z.tapped; rd.may = /you may/.test(s);
     rd.rest = m[2] ? (/random/.test(m[2]) ? 'bottom_random' : 'bottom_any') : null; return rd;
   }
-  if ((m = /^(?:and )?the rest (?:on the bottom of your library in (a random|any) order|into your graveyard|into your hand)\.?$/.exec(s))) {
+  if ((m = /^(?:and |then )?(?:put )?the rest (?:on the bottom of your library in (a random|any) order|into your graveyard|into your hand)\.?$/.exec(s))) {
     rd.form = 'rest'; rd.rest = m[1] ? (m[1] === 'a random' ? 'bottom_random' : 'bottom_any') : /graveyard/.test(s) ? 'graveyard' : 'hand'; return rd;
   }
   // "put one of them into your hand", "put two of those cards into your hand"

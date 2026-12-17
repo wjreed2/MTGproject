@@ -172,6 +172,7 @@ const MODS = [
   // of any one color. You get two rad counters.'" Harold and Bob loses all other abilities." (rd.landAura)
   [/^it'?s an aura enchantment with enchant (forest|island|swamp|mountain|plains|land) you control and "enchanted (?:forest|island|swamp|mountain|plains|land) has '\{t\}: add (one|two|three|four|five|\d+) mana of any one colou?r\. you get (one|two|three|\d+) rad counters?\.'"[.,]? [^.]+ loses all other abilities\b/, (rd, m) => {
     const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5 }; rd.landAura = { type: m[1], n: NUM[m[2]] || +m[2], rad: NUM[m[3]] || +m[3] }; }],
+  [/^in any order\b/, rd => { if (rd.to === 'library') rd.anyOrder = true; else rd.orderUnread = true; }],   // e2 (Stillness in Motion): "on top of your library in any order": the owner orders them (the AI: as chosen)
   [/^attached to enchanted creature\b/, rd => { rd.attachHost = true; }],   // Mantle of the Ancients: the Aura's own creature
   [/^(?:they'?re|it'?s) (?:an? )?(artifact|enchantment)s? in addition to (?:their|its) other types\b/, (rd, m) => { rd.addType = m[1]; }],
   [/^attached to (it|that creature|that token|this creature|a creature you control|target creature you control|target creature)\b/, (rd, m) => { rd.attached = true; rd.attachedTo = m[1]; }],
@@ -234,6 +235,9 @@ function objectOf(rd, o) {
   if (/^(?:it|them|the card|each of them|her|him)$/.test(o) || !/^that many /.test(o) && /^(?:that|those) (?:[a-z-]+ )*(?:card|cards|creature|creatures|permanent|permanents|land|lands|artifact|artifacts|aura|enchantment|vampire|spirit)$/.test(o)) { rd.obj = 'that'; return true; }
   if (/^(?:one|two) of (?:them|those cards)(?: with mana value \d+ or less)?$/.test(o)) { rd.obj = 'pick'; rd.n = num(o.split(' ')[0]); rd.milled = true; return fil(rd, o.replace(/^\w+ of (?:them|those cards) ?/, '')); }
   if (/^(?:the exiled card|the exiled cards|the exiled permanent|that exiled card|each card exiled with (?:it|this [a-z]+)|all cards exiled with (?:it|this [a-z]+)|the card exiled with (?:it|this [a-z]+)|each other card exiled with this [a-z]+|all (?:other )?cards exiled with [a-z ,'-]+)$/.test(o)) { rd.obj = 'exiled'; return true; }
+  // "return the other cards exiled this way to the battlefield … attached to that creature" (Flickerform): the cards the exile
+  // before it took besides "that card" (effects.js exile host_auras: ctx.exiledOthers), each an Aura on the creature returned before it
+  if (/^the other cards exiled this way$/.test(o)) { rd.obj = 'exiled'; rd.others = true; return true; }
   if (/^the top creature card of your graveyard$/.test(o)) { rd.obj = 'top'; return true; }
   // T326: "the creature card in your graveyard with the greatest power" (Desecrator Hag; the sentence split took the "with the
   // greatest" words off: rd.greatest; a tie is the controller's choice, the card's next sentence): one of the greatest
@@ -442,6 +446,7 @@ function grammar(rd, w) {
   if (/^when this [a-z]+ leaves the battlefield$/.test(after) && rd.obj === 'that' && rd.fromExile !== false) after = '';   // T326 batch 11 (Portcullis): the leave trigger's own head (read/trigger_leave.js), the card its linked exile holds
   if (after) return 'after: ' + after;
   if (rd.controlUnread) return 'after: under their control';
+  if (rd.orderUnread) return 'after: in any order';
   return null;
 }
 

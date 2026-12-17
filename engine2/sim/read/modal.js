@@ -372,7 +372,9 @@ function readAll(e, text, def) {
   // T144: "<each opponent / that player> faces a villainous choice — A, or B." (701.56): not modal; each player facing it chooses
   // one of the two as it resolves (each opponent in turn order), "that player" / "they" in the options being that player
   if (!ws && n === 2) {
-    const m = /^(?:then )?(each opponent|that player) faces a villainous choice — (?:[^.]*?), or (?:[^.]*?)\.?$/.exec(lc(et || text).trim());
+    // (Sycorax Commander: the whole trigger's words, an ability word and the trigger head before the choice)
+    const vw = lc(et || text).trim().replace(/^(?:[a-z' ]+ — )?(?:when|whenever) [^,—]+, (?=(?:each opponent|that player) faces a villainous choice — )/, '');
+    const m = /^(?:then )?(each opponent|that player) faces a villainous choice — (?:[^.]*?), or (?:[^.]*?)\.?$/.exec(vw);
     if (m && !/\btarget\b/.test(lc(et || text)) && e.modes.options.every(o => [].concat(o).length && [].concat(o).every(x => x && x.op))) return { form: 'villain', faces: m[1] === 'each opponent' ? 'each_opp' : 'that', modes: null };
     // T198: "Then target opponent faces …" (Great Intelligence's Plan: the opponent is a target, chosen as the spell is cast), "each
     // opponent who lost N or more life this turn faces …" (Davros), "<Target creature's owner shuffles it …>, then faces …" (This

@@ -185,7 +185,7 @@
   {
    "card": "Giant Inheritance",
    "kw": "role token",
-   "unread": true
+   "host": "target"
   },
   {
    "card": "Become Brutes",

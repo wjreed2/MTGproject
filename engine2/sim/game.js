@@ -899,6 +899,8 @@ class Game {
       }
     }
     if (!mods.length) return n;
+    // e2 (Impulsive Maneuvers): a "next time" replacement is used up by the damage event it applies to (not by a prediction)
+    if (!o.peek) for (const { h, m } of mods) if (m.once && h.turnDamageMods) h.turnDamageMods = h.turnDamageMods.filter(x => x !== m);
     // a floor first ("…less than Ojer Axonil's power … deals damage equal to its power instead"): to opponents only
     for (const { m } of mods) if (m.floorPower && toPlayer && m.obj && m.obj.zone === 'battlefield') n = Math.max(n, (m.obj.home || this).chars(m.obj).power);
     let add = 0, mult = 1;
@@ -2935,6 +2937,7 @@ class Game {
     { const T = this.table || this; if (T.dmgOpen || T.resolveOpen) { T.sbaWanted = true; return; } }   // 704.3: none while a spell or ability resolves (Table#run)
     for (let guard = 0; guard < 50; guard++) if (!this.sbaPass() && !this.controlEnds()) break;
     if (this.dungeon) require('./dungeons').check(this);   // P26f: a dungeon on its bottommost room is completed (704.5t)
+    if ((this.table || this).attachedCopies) require('./copy-fx').endUnattached(this);   // e2 (Assimilation Aegis): a copy while an Equipment stays attached
     if (this.phased && this.phased.length) this.phaseInLeft();   // P26f: "until <source> leaves the battlefield" phasing ends
     this.stateTriggers();
     this.staticWins();
@@ -5571,6 +5574,8 @@ class Game {
     if (!rd) return env;
     const cols = o => (o && o.def && o.def.colors || []).join('');
     if (rd.colours === 'chosen') env.chosen = obj && obj.chosenColor || null;
+    // "circle two of the colors below" as the deck was made (Cryptic Spires): two of the deck's colours (its commander's identity)
+    else if (rd.colours === 'circled') env.circled = (Array.isArray(this.identity) ? this.identity.join('') : String(this.identity || '')).replace(/[^WUBRG]/g, '').slice(0, 2);
     else if (rd.colours === 'noted') env.noted = obj && obj.notedMana || null;   // T76: Jeweled Amulet's last noted type
     else if (rd.colours === 'imprinted') {
       const ex = obj ? (this.table ? this.table.games : [this]).flatMap(h => h.you.exile).filter(o => o.exiledWith === obj || obj.imprinted === o) : [];
@@ -8093,7 +8098,7 @@ class Game {
       if (ctx.selfHand && obj.zone === 'stack' && !fizzled && !obj.isCopy && info.mode !== 'flashback' && info.mode !== 'escape' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to its owner's hand`); this.move(obj, 'hand'); }
       // Feather: exiled as it resolves, back to hand at the beginning of the next end step.
       // (T288: featherBack = { back, ctr }: "with a dream counter on it", no return (Goliath Daydreamer))
-      if (obj.featherBack && !obj.featherBack.back && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback') { const fb = obj.featherBack; obj.featherBack = false; this.move(obj, 'exile'); if (obj.zone === 'exile') { if (fb.ctr) obj.counters = Object.assign({}, obj.counters, { [fb.ctr]: ((obj.counters || {})[fb.ctr] || 0) + (fb.ctrN || 1) }); this.note(`    ${d.name} is exiled${fb.ctr ? ' with ' + ((fb.ctrN || 1) === 1 ? 'a ' + fb.ctr + ' counter' : fb.ctrN + ' ' + fb.ctr + ' counters') + ' on it' : ''}`); if (fb.suspend && !this.hasSuspend(obj)) { obj.gainedSuspend = true; this.note(`    ${d.name} gains suspend`); } } }   // (T326 ctrN, suspend: Gandalf of the Secret Fire)
+      if (obj.featherBack && !obj.featherBack.back && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback') { const fb = obj.featherBack; obj.featherBack = false; this.move(obj, 'exile'); if (obj.zone === 'exile') { if (fb.ctr) obj.counters = Object.assign({}, obj.counters, { [fb.ctr]: ((obj.counters || {})[fb.ctr] || 0) + (fb.ctrN || 1) }); this.note(`    ${d.name} is exiled${fb.ctr ? ' with ' + ((fb.ctrN || 1) === 1 ? 'a ' + fb.ctr + ' counter' : fb.ctrN + ' ' + fb.ctr + ' counters') + ' on it' : ''}`); if (fb.suspend && !this.hasSuspend(obj)) { obj.gainedSuspend = true; this.note(`    ${d.name} gains suspend`); } if (fb.plot) this.plot(obj, 'it was exiled as it resolved'); } }   // (T326 ctrN, suspend: Gandalf of the Secret Fire)
       if (obj.featherBack && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback') { obj.featherBack = false; this.move(obj, 'exile'); if (obj.zone === 'exile') { this.note(`    ${d.name} is exiled; it returns to hand at the end step`); this.endStep.push(this.delayed(() => { if (obj.zone === 'exile') this.move(obj, 'hand'); }, obj, 'Return it to its owner\'s hand at the beginning of the next end step')); } }
       if (obj.zone === 'stack' && ctx.selfTuck && !fizzled) {   // (T2: read/tuck.js pos: shuffled in, or Nth from the top: Approach of the Second Sun)
         const tp = ctx.selfTuck.pos, nth = ctx.selfTuck.nth;

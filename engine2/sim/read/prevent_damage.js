@@ -147,7 +147,7 @@ function readTo(s) {
   if (s === 'that creature' || s === 'that permanent' || s === 'that player' || s === 'that planeswalker') return { k: 'that' };
   if (s === 'enchanted creature' || s === 'equipped creature' || s === 'enchanted permanent') return { k: 'host' };
   if (s === 'those permanents' || s === 'those creatures') return { k: 'those' };   // the group an earlier effect of the ability named (read() finds it)
-  if (s === 'players' || s === 'a player' || s === 'each player') return { k: 'players' };
+  if (s === 'players' || s === 'a player' || s === 'each player' || s === 'one or more players') return { k: 'players' };   // (e2 Ria Ivor: "one or more players")
   if (s === 'creatures' || s === 'a creature' || s === 'any creature' || s === 'each creature') return { k: 'group', ctl: 'any', types: ['creature'] };
   if ((m = new RegExp('^(artifact|snow|' + COLRE + ') creatures$').exec(s))) return Object.assign({ k: 'group', ctl: 'any', types: ['creature'] }, COL[m[1]] ? { colours: [COL[m[1]]] } : m[1] === 'artifact' ? { types: ['creature', 'artifact'] } : { supers: [m[1]] });
   if (s === 'an opponent') return { k: 'group', ctl: 'opp', you: true, types: [] };
@@ -206,6 +206,7 @@ function readThen(r) {
   // T115: "For each 1 damage prevented this way, create a 2/1 … creature token with flying" (Inkshield): the ability's own
   // create_token effect, that many tokens, made as the damage is prevented (prevent.js rider; not a trigger)
   if (/^for each 1 damage prevented this way, create an? [^.]*\btokens?\b[^.]*$/.test(r)) return { k: 'create_token', n: 'that' };
+  if (/^if damage is prevented this way, create that many [^.]*\btokens\b.*$/.test(r)) return { k: 'create_token', n: 'that' };   // e2 (Ria Ivor): the same, its words
   // T103: "When damage is prevented this way, ~ deals that much damage to any [other] target" (Phyrexian Vindicator): a
   // reflexive trigger (603.12), its target chosen as it goes on the stack (prevent.js rider queues it)
   if ((m = /^when damage is prevented this way, ~ deals that much damage to any (other )?target$/.exec(r))) return { k: 'reflex_damage', other: !!m[1] };
@@ -235,6 +236,9 @@ function readSentence(s0, rest) {
   const turn = /\bthis turn\b/.test(s) || /^until end of turn, /.test(s);
   if (turn) { out.dur = 'turn'; s = s.replace(/^until end of turn, /, '').replace(/ this turn\b/g, '').trim(); }
   if (/^until your next turn, /.test(s)) { out.dur = 'next'; s = s.replace(/^until your next turn, /, ''); }
+  // e2 (Ria Ivor): "the next time … would deal combat damage … this combat": a once shield that ends with the turn's combat (the
+  // turn, here: it is used up by that combat's damage event, and a later combat this turn is rare)
+  if (/^the next time .+ would deal combat damage .*\bthis combat, /.test(s)) { out.dur = 'turn'; s = s.replace(/ this combat\b/, ''); }
   // T326 (Shield of the Avatar): "…, prevent X of that damage, where X is the number of creatures you control": X counted as the
   // damage would be dealt (prevent.js takes: amount { count })
   let xCount = null;

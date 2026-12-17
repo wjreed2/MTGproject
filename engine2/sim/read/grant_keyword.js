@@ -406,6 +406,8 @@ function read(e, a, def) {
   if (rd.kw === 'plot') {
     const la = String(at || '').toLowerCase();
     if ((kind !== 'static' || (def && !def.isPermanent)) && /\bif you do, it becomes plotted\b/.test(la) && !/\binstead of putting it\b/.test(la)) { rd.form = 'plotted'; return (e.rd = rd); }
+    // "exile that spell instead of putting it into your graveyard as it resolves. If you do, it becomes plotted" (Lilah): read/exile.js stack_instead plot
+    if (/\binstead of putting it into (?:your|its owner'?s) graveyard as it resolves\. if you do, it becomes plotted\b/.test(la)) { rd.form = 'read_elsewhere'; rd.where = 'exile.js'; return (e.rd = rd); }
     rd.unread = 'granted plot: ' + la.slice(0, 120); return (e.rd = rd);
   }
   // Unearth granted to graveyard cards: "Each Sliver creature card in your graveyard has unearth {2}" (Dregscape Sliver),

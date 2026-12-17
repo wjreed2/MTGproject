@@ -337,7 +337,7 @@ function read(e, a, def, where, cl, bw, effs) {
   // (Teferi's Puzzle Box): the draw's subject is the sentence's, elided after "then"; the data gives it a target player the
   // words never name (115.1: an ability that never says "target" targets nobody)
   if (!w && !pre.trim() && /^draws\b/.test(words.trim()) && /^target_/.test(dataWho) && !/\btarget\b/.test(lc(at))) {
-    const m = /(?:^|[.,] )(that player|each player|each opponent|its controller|its owner) [a-z]+s\b[^.]*?,? then draws\b/.exec(lc(at));
+    const m = /(?:^|[.,—] )(that player|that opponent|each player|each opponent|its controller|its owner) [a-z]+s\b[^.—]*?,? then draws\b/.exec(lc(at));   // (that opponent: Sycorax Commander's villainous choice)
     if (m) w = whoOf(m[1]);
   }
   // T162: "This Aura's controller sacrifices it, then draws two cards" (Soul Ransom): the elided subject after "then" is the
@@ -350,7 +350,7 @@ function read(e, a, def, where, cl, bw, effs) {
   // after "and" / "then" is the sentence's own, whatever player the data gave the split-off draw (it gave each_player: every
   // player drew)
   if (!w && /^draws\b/.test(words.trim()) && (dataWho === 'each_player' || dataWho === 'each_opponent')) {
-    const m = pre.trim() ? /^(that player|each player|each opponent|target player|target opponent) (?!draws\b)[a-z]+s\b[^.]*?,? (?:and|then)$/.exec(lc(pre).trim()) : /(?:^|[.,] )(that player|each player|each opponent|target player|target opponent) (?!draws\b)[a-z]+s\b[^.]*?,? (?:and|then) draws\b/.exec(lc(at));
+    const m = pre.trim() ? /^(that player|each player|each opponent|target player|target opponent) (?!draws\b)[a-z]+s\b[^.]*?,? (?:and|then)$/.exec(lc(pre).trim()) : /(?:^|[.,—] )(that player|that opponent|each player|each opponent|target player|target opponent) (?!draws\b)[a-z]+s\b[^.—]*?,? (?:and|then) draws\b/.exec(lc(at));
     if (m) { const w2 = whoOf(m[1]); if (w2) w = w2; }
   }
   // T284: "Draw cards equal to the number of cards in target opponent's hand" (Recurring Insight): an imperative draw with no

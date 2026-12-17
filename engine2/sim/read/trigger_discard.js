@@ -83,6 +83,13 @@ function read(rec, def) {
     Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
     Object.defineProperty(tr, 'rdDiscard', { value: rd, enumerable: false, configurable: true, writable: true });
     return rd; }
+  // e2 (Paranormal Analyst): "Whenever you manifest dread, …" (701.62) filed as a discard trigger: no discard event; effects.js
+  // manifestOf queues it as manifest dread happens (the card it put into your graveyard: ctx.wentToGy); never heard here (thisWay)
+  if (/^whenever you manifest dread,/.test(lc(rec.a.text).trim()) && (!c || /^whenever you manifest dread$/.test(lc(c).trim()))) {
+    const rd = { whose: 'you', thisWay: true, dread: true, condRead: !!c };
+    Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
+    Object.defineProperty(tr, 'rdDiscard', { value: rd, enumerable: false, configurable: true, writable: true });
+    return rd; }
   const rd = readHead(rec.a.text, def && (def.frontName || def.name));
   // e2 (Entropic Battlecruiser): a station striation's "N+" is k7d.js's gate (rec.stationN), not a condition of the trigger
   if (c && /^\d+\+$/.test(String(c).trim()) && def && def.keywords && def.keywords.has && def.keywords.has('station')) { Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true }); return rd; }

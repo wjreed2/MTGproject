@@ -62,6 +62,13 @@ function read(e, a, def) {
   const rd = { key, words, form: null };
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   let r = words ? readWords(words, op, e, a) : null;
+  // e2 (Cryptic Annelid): "scry 1, then scry 2, then scry 3": one sentence over three scry effects of the ability, each its own
+  // number in order (the data's n)
+  if (!r && op === 'scry' && /^scry (\w+)(?:, then scry \w+)+$/.test(words) && a && Array.isArray(a.effects)) {
+    const ns = words.split(/, then /).map(x => x.replace(/^scry /, '')), NW = { one: 1, two: 2, three: 3, four: 4, five: 5 }, val = x => NW[x] || (/^\d+$/.test(x) ? +x : null);
+    const sc = a.effects.filter(x => x && x.op === 'scry');
+    if (sc.length === ns.length && sc.every((x, i) => x.n && x.n.kind === 'fixed' && x.n.value === val(ns[i]))) r = { form: op, who: 'you', n: 'data', may: false };
+  }
   // no words of its own and none in the ability (an older IR effect): the data's fields only
   if (!r && !own && !(cl && vre.test(cl)) && (!e.target || e.target.who === 'you' || !e.target.who) && e.n && (e.n.kind === 'fixed' || e.n.kind === 'x')) r = { form: op, who: 'you', n: 'data', may: false, fieldsOnly: true };
   // T224: "You may look at an additional two cards each time you surveil" (Enhanced Surveillance): a static of a permanent;

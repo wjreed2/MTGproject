@@ -127,6 +127,17 @@ function catalogFace(row, face, entry) {
 // plan.paidAbil), so the other ability's mana does not set it off.
 const SPENT_HEAD = /^when(?:ever)? (?:that mana is spent|you spend this mana) to cast (?!.*\bactivate\b)(.+)$/i;
 const SPENT_BOTH = /^when you spend this mana to cast (a spell) or activate an ability$/i;
+// e2 (Assimilation Aegis): "Whenever this Equipment becomes attached to a creature, for as long as this Equipment remains attached to
+// it, that creature becomes a copy of …" filed as a static with that head as its condition: the trigger it is (becomes_attached;
+// read/copy_permanent.js 'become_attached' reads the copy and its duration)
+const ATTACH_HEAD = /^whenever this equipment becomes attached to a creature, for as long as this equipment remains attached to it$/i;
+function attachTriggerRefile(abilities) {
+  return (abilities || []).map(a => {
+    const effs = (a && a.kind === 'static' && a.effects) || [];
+    if (effs.length !== 1 || effs[0].op !== 'copy_permanent' || !effs[0].condition || !ATTACH_HEAD.test(String(effs[0].condition.text || '').trim().replace(/[.,]$/, ''))) return a;
+    return Object.assign({}, a, { kind: 'triggered', layer: undefined, trigger: { event: 'becomes_attached', subject: { text: 'this Equipment' }, controller_scope: 'you', condition: null } });
+  });
+}
 function splitSpentRider(abilities) {
   const out = [], nMana = (abilities || []).filter(a => a && a.kind === 'mana').length;
   for (const a of abilities || []) {
@@ -488,7 +499,7 @@ function buildDef(entry) {
       }
     }
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
-    def.abilities = spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(splitSpentRider(face.abilities || []))))), face);   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
+    def.abilities = spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(attachTriggerRefile(splitSpentRider(face.abilities || [])))))), face);   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
     def.abilities = def.abilities.map(a => emblemWrap(a) || a).map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
@@ -683,6 +694,7 @@ function buildDef(entry) {
   require('./read/remove_counter').parse(def);   // P26: what a "remove … counters" effect takes, from what (e.rd; after put_counter's moves and prevent_damage's riders)
   // P24: every granted ability (who gets it, for how long, what it is), read once (e.rd). Last: the quoted ability's own
   // effects are read again by the readers above, with the quoted words as their ability's text.
+  cdaNoEffects(def);                            // e2 (Archpriest of Iona): a static size sentence the data gave no effect: its set_pt
   require('./read/change_type').parse(def);     // P23: every "becomes / is / loses" sentence about types, colours, abilities and base size (e.rd, def.rdShape)
   require('./read/choose').afterShape(def);   // T50: a choice change_type makes ('becomes the color of your choice'), read again now
   require('./read/set_pt').parse(def);          // P23: a card's own size (def.rdCda); the rest is read with its sentence by change_type
@@ -1833,6 +1845,9 @@ function keywordTriggers(def) {
         if (!pick) { g.note(`    champion: nothing exiled; ${s.def.name} is sacrificed`); g.sacrifice(s); return; }
         g.note(`    champion: ${s.def.name} exiles ${pick.def.name}`); g.move(pick, 'exile');
         if (pick.zone === 'exile') s.championed = { card: pick, moves: s.moves, at: pick.moves };
+        // e2 (Mistbind Clique): "When a Faerie is championed with this creature, …": its own trigger, now (read/trigger_etb.js rd.championed)
+        if (pick.zone === 'exile') for (const r of s.def.triggers || []) { const tr = r.a && r.a.trigger, cm = tr && /^when an? ([a-z]+) is championed with (?:this creature|~)$/i.exec(String((tr.condition && tr.condition.text) || '').trim());
+          if (cm && F.hasSub(g, pick, cm[1].toLowerCase())) g.queue.push({ src: s, rec: Object.assign({}, r, { a: Object.assign({}, r.a, { trigger: Object.assign({}, tr, { condition: null, event: 'championed' }) }) }), evt: { obj: s, card: pick } }); }
       });
       // the leaves trigger: Game#emit queues CHAMPION_BACK_REC when an object with src.championed leaves
     }
@@ -2505,5 +2520,15 @@ function cleaveDef(d) {
   const nd = Object.assign({}, d, { statics, text: strip(d.text || ''), cleaved: true });
   CLEAVE.set(d, nd);
   return nd;
+}
+// e2 (Archpriest of Iona): "~'s power is equal to the number of creatures in your party." filed as a static with no effects:
+// the sentence is a characteristic-defining ability (604.3); a set_pt effect of its words, read by read/set_pt.js early()
+function cdaNoEffects(def) {
+  for (const d of [def, def && def.backDef].filter(Boolean)) for (const rec of d.statics || []) {
+    const a = rec.a; if (!a || (a.effects || []).length || a.kind !== 'static') continue;
+    if (!/'s (?:power and toughness are each|power is|toughness is) equal to /i.test(String(a.text || ''))) continue;
+    const e = { op: 'set_pt', text: a.text }; a.effects = [e];
+    if (!require('./read/set_pt').early(e, a, d) || !e.rd || e.rd.form !== 'cda') a.effects = [];
+  }
 }
 module.exports = { cleaveDef, TOKEN_KEYWORDS, awakenClause, everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };

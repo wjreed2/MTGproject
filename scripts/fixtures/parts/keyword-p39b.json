@@ -11,7 +11,7 @@
  "levelActivate": ["Joraga Treespeaker", "Coralhelm Commander", "Lighthouse Chronologist", "Student of Warfare"],
  "levelLayers": ["Student of Warfare", "Coralhelm Commander", "Knight of Cliffhaven"],
  "levelCounters": ["Student of Warfare", "Kargan Dragonlord", "Transcendent Master"],
- "levelTail": { "card": "Hexdrinker", "why": "Protection from instants / from everything in a striation: the gated keyword static does not run protection" },
+ "levelTail": { "card": "Hexdrinker", "read": true, "why": "e2: Protection from instants / from everything in a striation: the data's protection static, gated by k7e.js (only that striation's protection: read/keyword.js protection skips it; played in scripts/sim-part-e2-test.js)" },
  "sunburstCreature": [
   { "card": "Etched Oracle", "lands": ["Plains", "Island", "Swamp", "Mountain"], "want": 4 },
   { "card": "Suntouched Myr", "lands": ["Forest", "Forest", "Island"], "want": 2 },

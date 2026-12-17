@@ -186,6 +186,7 @@ function readHead(text, def) {
     else if ((x = /^ during combat\b/.exec(tail))) rd.during = 'combat';
     else if ((x = /^ during your turn\b/.exec(tail))) rd.during = 'your_turn';
     else if ((x = /^ during an opponent'?s turn\b/.exec(tail))) rd.during = 'opp_turn';
+    else if ((x = /^ while (?:this creature|~) has an? ([+-]\d\/[+-]\d|[a-z]+) counter on it\b/.exec(tail))) rd.selfCtr = x[1];   // e2 (Bristlebane Battler): checked as it enters (fits)
     else { const p = PAIRS.find(([re]) => (x = re.exec(tail))); if (!p) break; rd.pair = p[1]; }
     tail = tail.slice(x[0].length);
   }
@@ -225,6 +226,7 @@ function condRestated(rd, cond) {
   if (/^during (?:the declare attackers step|combat|your turn|an opponent'?s turn)$/.test(c)) return !!rd.during;
   if (/^(?:when(?:ever)? this [a-z]+ )?enters from (?:a|your) graveyard$/.test(c)) return !!rd.from;
   if (/^(?:or )?the creature it haunts dies$/.test(c)) return rd.pair === 'haunt';
+  if (/^while (?:this creature|~) has an? \S+ counter on it$/.test(c)) return !!rd.selfCtr;   // e2 (Bristlebane Battler): fits checks it
   if (/^when you unlock this door$/.test(c)) return !!rd.door;   // (T5: the head's own words, Spiked Corridor: Game#unlock / a door cast as it enters)
   return false;
 }
@@ -251,9 +253,13 @@ function read(rec, def) {
   else if (def && !def.isPermanent && /^whenever [^,]+? enters this turn,/i.test(String(rec.a.text || '').trim()) && (!tr.condition || /^this turn$/i.test(String(tr.condition.text || '').trim()))) {
     rd = readHead(String(rec.a.text).trim().replace(/ enters this turn,/i, ' enters,'), def);
     if (!rd.unread) { rd.later = 'turn'; rd.laterCond = !!tr.condition; } }
+  else if (/^when an? [a-z]+ is championed with (?:this creature|~|[a-z' ,-]+?), /i.test(String(rec.a.text || '').trim()) && tr.condition && /^when an? [a-z]+ is championed with this creature$/i.test(String(tr.condition.text || '').trim())) rd = { self: true };   // e2 (Mistbind Clique): below
   else rd = readHead(rec.a.text, def);
   if (!rd.unread) {
     rd.condRead = condRestated(rd, tr.condition) || !!rd.laterCond;
+    // e2 (Mistbind Clique): "When a Faerie is championed with this creature, …" (702.72): not an enters trigger; cards.js champion
+    // queues it when the keyword exiles a card of that kind (rd.championed: never on the plain enters event)
+    { const cm = /^when an? ([a-z]+) is championed with (?:this creature|~)$/i.exec(String((tr.condition && tr.condition.text) || '').trim()); if (cm && rd.self) { rd.championed = cm[1].toLowerCase(); rd.condRead = true; } }
     // "whenever one or more … enter, … that many / those": the effect counts the permanents; one instance each.
     if (rd.n === 'some' && /\b(?:that many|those|them|they|each of them|that much|for each|the number)\b/i.test(String(rec.a.text || '').replace(/^[^,]*,/, ''))) rd.perObject = true;
   }
@@ -351,6 +357,8 @@ function fits(g, rd, evt, src, F) {
     if (rd.from === 'graveyard' || rd.from === 'your graveyard' || rd.from === 'opp graveyard') { if (evt.from !== 'graveyard') return false; }
     else if (evt.from !== rd.from) return false;
   }
+  if (rd.championed) return false;   // e2: cards.js champion queues it
+  if (rd.selfCtr && !(src && src.zone === 'battlefield' && ((src.counters || {})[rd.selfCtr] || 0) > 0)) return false;
   if (rd.during) {
     const T = g.table, ag = T ? T.active : g, inCombat = !!(ag && ag.phase === 'combat' && ag.combat);
     if (rd.during === 'declare_attackers' && !(inCombat && T && T.step === 'attackers')) return false;

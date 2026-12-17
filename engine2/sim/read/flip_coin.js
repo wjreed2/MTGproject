@@ -14,7 +14,7 @@ const { lc, sentences } = require('./clauses');
 const VERB = /\bflips? (?:a|two|three|four|five|that many|\d+) coins?\b|\bflip a coin\b/;
 
 function readWords(s, at) {
-  s = s.replace(/^then /, '').replace(/^.*?(?:,|\band) then (?=flip a coin\b)/, '').replace(/^.*?, (?=flip a coin\b)/, '').trim();
+  s = s.replace(/^.*?\.["”] then (?=flip a coin\b)/, '').replace(/^then /, '').replace(/^.*?(?:,|\band) then (?=flip a coin\b)/, '').replace(/^.*?, (?=flip a coin\b)/, '').trim();
   if (/^if you would flip a coin, instead flip two coins and ignore one$/.test(s)) return { form: 'thumb' };
   if (/^flip a coin(?:\. (?:if you (?:win|lose) the flip|for each flip you won).*)?$/.test(s)) return { form: 'one', may: false };
   if (/^you may flip a coin$/.test(s)) return { form: 'one', may: true };

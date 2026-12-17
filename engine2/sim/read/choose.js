@@ -141,6 +141,9 @@ function readWords(w, e, a, def) {
   // which number you chose, then you reveal the number you chose." (effects.js choose 'guess_num': ctx.guessedRight, ctx.guessedNum)
   { const m = /^secretly choose a number between (\d+) and (\d+) that hasn'?t been chosen\. if you do, an opponent guesses which number you chose, then you reveal the number you chose\.?$/.exec(w);
     if (m) return { form: 'guess_num', lo: +m[1], hi: +m[2] }; }
+  // "As you create your deck, circle two of the colors below." (Cryptic Spires): made before the game; the circled colours are
+  // the deck's (read/add_mana.js 'circled', Game#manaEnv)
+  if (/^circle two of the colou?rs below$/.test(w) && /^as you create your deck, circle two of the colou?rs below\.?$/.test(lc(a && a.text))) return { form: 'deck_circle' };
   const at = lc(a && a.text), t = w;
   let m;
   // "Whenever you cast a permanent spell with a mana cost that contains {X}, double the value of X" (Unbound Flourishing): the
