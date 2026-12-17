@@ -2978,6 +2978,23 @@ row('Drownyard Lurker', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Angel of Condemnation: {2}{W},{T}: exile another creature, back at the next end step; {2}{W},{T}, exert: exile another creature until the Angel leaves');
+row('Angel of Condemnation', () => {
+  const H = mk({ me: ['Angel of Condemnation'], op: ['Hill Giant', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const A = H.put('me:Angel of Condemnation'); A.sick = false;
+  const hg = H.put('op:Hill Giant'), cw = H.put('op:Craw Wurm');
+  check('first ability on Hill Giant', H.activate('me:Angel of Condemnation', 0, { pool: ['W', 'W', 'W'], aim: 'op:Hill Giant' }) === true);
+  check('Hill Giant exiled', hg.zone === 'exile', hg.zone);
+  H.turn('me', {});
+  check('back at the end step', hg.zone === 'battlefield', [hg.zone, H.log(/Hill Giant/, 4)]);
+  A.tapped = false; A.frozen = false;
+  check('exert ability on Craw Wurm', H.activate('me:Angel of Condemnation', 1, { pool: ['W', 'W', 'W'], aim: 'op:Craw Wurm' }) === true);
+  check('Craw Wurm exiled; the Angel is exerted', cw.zone === 'exile' && A.exerted === true, [cw.zone, A.exerted, H.log(/exert|Craw/, 4)]);
+  g.destroy(A); H.settle();
+  check('the Angel leaves: Craw Wurm returns', cw.zone === 'battlefield', [cw.zone, H.log(/Craw Wurm/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

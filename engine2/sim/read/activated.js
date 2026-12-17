@@ -127,7 +127,7 @@ function costPart(p, selfName) {
   // (K8b: the data also writes it "Waterbend {N}" beside mana {N}, or with its reminder; the mana part carries the N)
   if (/^waterbend(?: \{\d+\}|: you can tap your artifacts and creatures to help; each one pays for \{1\})?$/.test(s)) return { k: 'waterbend' };
   if (/^activate only if this creature attacked this turn$/.test(s)) return { k: 'boast' };
-  if ((m = /^exert this (land|creature|artifact|permanent)$/.exec(s))) return { k: 'exert' };
+  if ((m = /^exert(?: this (land|creature|artifact|permanent))?$/.exec(s))) return { k: 'exert' };   // (e2: the data's bare "exert", Angel of Condemnation)
   if ((m = /^put an? -1\/-1 counter on (this creature|it|this)$/.exec(s))) return { k: 'counter_self', kind: '-1/-1' };
   if ((m = /^put an? ([a-z]+) counter on this (creature|artifact|enchantment|permanent|land)$/.exec(s))) return { k: 'counter_self', kind: m[1] };
   // T8: "Put a -0/-1 counter on this creature" (Wall of Roots): any P/T counter kind (122.1a)
