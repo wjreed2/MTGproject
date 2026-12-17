@@ -15689,5 +15689,22 @@ row("op (two Giants, one Ogre) chooses Giant; the Oppressor can take the Ogre, n
   check('the Ogre is mine, the Giants are op\'s', g.bf.some(x => x.def.name === 'Gray Ogre') && o.bf.filter(x => x.def.name === 'Hill Giant').length === 2, [g.bf.map(x => x.def.name), H.log(/control|Oppressor/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Syphon Soul: "~ deals 2 damage to each other player. You gain life equal to the damage dealt this way." (read/drain.js rd.dmg:
+// damage through Game#damageOpp, the gain what was really dealt))
+console.log('Syphon Soul: 2 damage to each other player; you gain life equal to the damage dealt');
+row('two opponents: each takes 2, I gain 4', () => {
+  const H = mk({ me: ['Syphon Soul'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); const [l0, a0, b0] = [g.you.life, o.you.life, o2.you.life];
+  H.cast('me:Syphon Soul', { pool: ['B', 'C', 'C'] }); H.settle();
+  check('each opponent at -2, me at +4', o.you.life === a0 - 2 && o2.you.life === b0 - 2 && g.you.life === l0 + 4, [g.you.life - l0, o.you.life - a0, o2.you.life - b0, H.log(/Syphon|damage|gain/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Furnace of Rath doubles the damage: each takes 4, I gain 8 (the damage dealt, not the 2 printed)', () => {
+  const H = mk({ me: ['Syphon Soul', 'Furnace of Rath'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); H.put('me:Furnace of Rath'); H.settle(); const [l0, a0, b0] = [g.you.life, o.you.life, o2.you.life];
+  H.cast('me:Syphon Soul', { pool: ['B', 'C', 'C'] }); H.settle();
+  check('each opponent at -4, me at +8', o.you.life === a0 - 4 && o2.you.life === b0 - 4 && g.you.life === l0 + 8, [g.you.life - l0, o.you.life - a0, o2.you.life - b0, H.log(/Syphon|damage|gain/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

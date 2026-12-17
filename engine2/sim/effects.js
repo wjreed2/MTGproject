@@ -14358,7 +14358,9 @@ function lifeOp(g, e, ctx) {
       for (const s of seats) {
         const n = lifeAmount(g, e, ctx, rd, s);
         if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'drain amount: ' + ((e.n && e.n.formula) || e.text || ''));
-        said = said || n; lost += seatLose(g, s, n);
+        said = said || n;
+        if (rd.dmg) { if (s !== g) lost += g.damageOpp(s, n, { damage: true, src: ctx.src }) || 0; }   // T326 (Syphon Soul): damage dealt
+        else lost += seatLose(g, s, n);
       }
       if (!seats.length) said = lifeAmount(g, e, ctx, Object.assign({}, rd, { amount: rd.amount === 'half' || rd.amount === 'third' || rd.amount === 'life' ? null : rd.amount }), g) || 0;
       // "you gain 1 life": the amount, once; "you gain life equal to the life lost this way" / "that much": what was really lost
