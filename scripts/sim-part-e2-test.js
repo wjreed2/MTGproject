@@ -2714,6 +2714,21 @@ for (const faerie of [true, false]) row('Mistbind Clique: ' + (faerie ? 'Faerie 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Paranormal Analyst: whenever you manifest dread, put a card you put into your graveyard this way into your hand');
+for (const an of [true, false]) row('Paranormal Analyst: Unsettling Twins manifests dread over Hill Giant / Gray Ogre: ' + (an ? 'Gray Ogre comes back to hand, the Memnite already there stays' : 'no Analyst: it stays in the graveyard'), () => {
+  const H = mk({ me: ['Unsettling Twins', 'Paranormal Analyst', 'Hill Giant', 'Gray Ogre', 'Memnite'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); if (an) H.put('me:Paranormal Analyst');
+  const mem = H.put('me:Memnite', 'graveyard');
+  const lib = g.you.library; for (const n of ['Gray Ogre', 'Hill Giant']) { const o = H.find('me:' + n); lib.splice(lib.indexOf(o), 1); lib.unshift(o); }
+  const top2 = lib.slice(0, 2);
+  H.cast('me:Unsettling Twins', { pool: ['W', 'C', 'C', 'C'] });
+  const gone = top2.find(o => o.zone !== 'battlefield');
+  check('one manifested, the other ' + (an ? 'back in hand' : 'in the graveyard'), top2.filter(o => o.zone === 'battlefield').length === 1 && !!gone && gone.zone === (an ? 'hand' : 'graveyard'), top2.map(o => o.zone));
+  check('the Memnite stays in the graveyard', mem.zone === 'graveyard', mem.zone);
+  check(an ? 'the trigger once' : 'no trigger', H.log(/Paranormal Analyst triggers/).length === (an ? 1 : 0), H.log(/Analyst/, 3));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

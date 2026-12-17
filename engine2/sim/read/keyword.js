@@ -1718,16 +1718,19 @@ for (const name of Object.keys(MANIFEST_KW)) {
   DONE.push(name);
   SPECIAL[name] = (def) => {
     const re = MANIFEST_KW[name];
-    let n = 0;
+    let n = 0, watch = 0;
     for (const a of def.abilities || []) {
       const t = String(a.text || '').replace(/\([^)]*\)/g, ' ').toLowerCase();
       if (!re.test(t)) continue;
+      // e2 (Paranormal Analyst): "Whenever you manifest dread, …" only watches for it (read/trigger_discard.js dread)
+      if (/^whenever you manifest dread,/.test(t.trim()) && !/,.*\bmanifests? dread\b/.test(t.trim().replace(/^whenever you manifest dread,/, ''))) { watch++; continue; }
       if (name === 'manifest' && !/\bmanifests?(?! dread)\b/.test(t) && def.keywords.has('manifest dread')) continue;   // the data names "manifest" for manifest dread too
       if (!anyManifest(a.effects)) return { unread: String(a.text || '').replace(/\([^)]*\)/g, '').trim().slice(0, 160) };
       n++;
     }
     if (!n && def.spell && anyManifest(def.spell.effects)) n = 1;
     if (!n && name === 'manifest' && def.keywords.has('manifest dread')) return SPECIAL['manifest dread'](def);
+    if (!n && watch) return { param: null, forms: ['watch'], n: 0 };
     return n ? { param: null, forms: ['manifest'], n } : { unread: '(no ability of the card manifests: ' + (linesOf(def).find(l => re.test(l.toLowerCase())) || 'no printed line') + ')' };
   };
 }

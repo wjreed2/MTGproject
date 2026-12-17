@@ -12966,6 +12966,7 @@ function gyReturn(g, e, ctx) {
   let pool;
   if (rd.form === 'aura') pool = ctx.src && ctx.src.enchantsCard ? (ctx.src.enchantsCard.zone === 'graveyard' ? [ctx.src.enchantsCard] : []) : [].concat(...seats.map(h => h.you.graveyard));
   // (T326 Danse Macabre: the sacrifice before it, "put into a graveyard this way")
+  else if (rd.thisWay && rd.yours && ctx.carried && Array.isArray(ctx.wentToGy)) pool = ctx.wentToGy.filter(o => o.zone === 'graveyard' && g.you.graveyard.includes(o));   // e2 (Paranormal Analyst: manifest dread's card)
   else if (rd.form === 'this_way') pool = (ctx.wentToGy || (ctx.sacrificedAll && [].concat(ctx.sacrificedAll)) || []).filter(o => o.zone === 'graveyard' && (!rd.yours || g.you.graveyard.includes(o)));
   else pool = [].concat(...seats.map(h => h.you.graveyard));
   // T326 (Helm of Obedience): "put one of them onto the battlefield under your control" after an opponent's mill: the milled
@@ -12976,7 +12977,7 @@ function gyReturn(g, e, ctx) {
   const revLib = rd.milled && !(ctx.milled && ctx.milled.length) && !(ctx.evt && ctx.evt.batch) ? [].concat(ctx.revealed || []).filter(o => o && o.zone === 'library' && seats.some(h => h.you.library.includes(o))) : [];
   if (revLib.length) pool = revLib;
   else if (rd.milled) { const ev = ctx.evt && ctx.evt.batch && ctx.evt.batch.events; pool = pool.filter(o => (ctx.milled || (ev ? ev.map(x => x.obj) : [])).includes(o)); }   // (P46: in a "whenever one or more cards are put into your graveyard from your library" trigger, the cards of that event)
-  const ff = Object.assign({}, f, { text: rd.form === 'this_way' || rd.form === 'aura' || rd.perSeat || rd.greatest || (rd.milled && /^one of the [a-z]+ cards put into that graveyard this way$/i.test(String(f.text || '').trim())) ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });   // (T326 Helm of Obedience: the words are rd.milled's)
+  const ff = Object.assign({}, f, { text: rd.form === 'this_way' || (rd.thisWay && rd.yours && ctx.carried && Array.isArray(ctx.wentToGy)) || rd.form === 'aura' || rd.perSeat || rd.greatest || (rd.milled && /^one of the [a-z]+ cards put into that graveyard this way$/i.test(String(f.text || '').trim())) ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });   // (T326 Helm of Obedience: the words are rd.milled's)
   // T326 (Long Rest): "with different mana values" is the pick's rule (rd.differentMv below), not a quality of each card
   if (rd.ofChosen && !/\bchosen type\b/i.test(String(ff.text || ''))) ff.text = ((ff.text ? ff.text + ' ' : '') + 'of the chosen type').trim();   // T326 (Creeping Renaissance)
   if (rd.differentMv && ff.text) ff.text = String(ff.text).replace(/,?\s*(?:(?:with )?different mana values|that each have a different mana value)\b/i, '').trim() || null;
@@ -13626,7 +13627,12 @@ function manifestOf(g, e, ctx, rd) {
     if (!top.length) return false;
     const pick = g.pilot.chooseManifest ? g.pilot.chooseManifest(g, top) : top[0];
     const made = g.manifest(pick, false);
-    for (const o of top) if (o !== pick && o.zone === 'library') g.move(o, 'graveyard');
+    const toGy = [];
+    for (const o of top) if (o !== pick && o.zone === 'library') { g.move(o, 'graveyard'); if (o.zone === 'graveyard') toGy.push(o); }
+    // e2 (Paranormal Analyst): "Whenever you manifest dread, …" (read/trigger_discard.js dread): each such trigger of a permanent
+    // you control, with the card manifest dread put into your graveyard (ctx.wentToGy: "a card you put into your graveyard this way")
+    for (const o of g.bf) if (!o.phasedOut && !o.neutered) for (const r of o.def.triggers || []) if (r.a && r.a.trigger && r.a.trigger.event === 'discard' && TDISC.read(r, o.def).dread)
+      g.queue.push({ src: o, rec: Object.assign({}, r, { a: Object.assign({}, r.a, { trigger: Object.assign({}, r.a.trigger, { condition: null, event: 'manifest_dread' }) }) }), evt: { controller: 'you' }, carry: { wentToGy: toGy.slice() } });
     if (made) { ctx.last = [made]; ctx.blinked = [made]; }      // "manifest dread, then attach this Equipment to / put counters on that creature" (P47)
     return !!made;
   }
