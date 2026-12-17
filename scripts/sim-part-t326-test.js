@@ -16248,5 +16248,20 @@ for (const ai of [true, false]) for (const roll of [1, 10]) row(`Gray Ogre and M
   check(`${roll === 1 ? 'one card' : 'both cards'} returned to hand`, back.length === (roll === 1 ? 1 : 2) && bag.zone === 'graveyard', [go.zone, ms.zone, bag.zone, H.log(/Bag|roll|returns/i, 6), H.asked]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Declaration of Naught: as it enters, choose a card name; {U}: counter target spell with the chosen name");
+for (const ai of [true, false]) for (const spell of ['Lightning Bolt', 'Shock']) row(`named Lightning Bolt; op casts ${spell} at me: ${spell === 'Lightning Bolt' ? 'countered' : 'no legal target, it resolves'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Declaration of Naught', 'Island'], op: ['Lightning Bolt', 'Shock'], op2: [] }, { ai, cards });
+  const g = H.G('me');
+  if (ai) g.pilot.chooseCardName = () => 'Lightning Bolt'; else H.ans.card_name = 'Lightning Bolt';
+  const dn = H.cast('me:Declaration of Naught', { keepTurn: true, pool: ['U', 'U', 'C'] });
+  check('it chose Lightning Bolt', dn.zone === 'battlefield' && dn.chosenName === 'Lightning Bolt', [dn.zone, dn.chosenName, H.asked]);
+  let tried = null;
+  H.resp.me = (gg, v) => { if (tried !== null || !v.top || v.top.g === gg) return null; const rec = dn.def.activated[0]; gg.you.pool.push('U'); const info = gg.activatable(dn, rec); tried = !!info; if (!info) { gg.you.pool.length = 0; return null; } if (!ai) H.ans.targets = [spell]; return { obj: dn, rec, info }; };
+  const l0 = g.you.life;
+  H.cast('op:' + spell, { aim: 'player:me' });
+  if (spell === 'Lightning Bolt') { check('activated and countered: no damage', tried === true && g.you.life === l0, [tried, l0 - g.you.life, H.log(/Declaration|counter|Bolt/i, 6)]); }
+  else check('no legal target: not activated, Shock deals 2', tried === false && l0 - g.you.life === 2, [tried, l0 - g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1052,6 +1052,7 @@ function csFits(rd, it, g, ctx) {
     if (rd.ptMax != null) { const ch = (it.obj.home || g).chars ? (it.obj.home || g).chars(it.obj) : null, p = ch ? ch.power : d.basePower, t = ch ? ch.toughness : d.baseToughness; if (!((p != null && p <= rd.ptMax) || (t != null && t <= rd.ptMax))) return false; }   // T326 (Stern Scolding)
     if (rd.hasX && !(d.cost && d.cost.x)) return false;
     if (rd.notFromHand && it.obj.castFrom === 'hand' && !it.obj.isCopy) return false;
+    if (rd.chosenName) { const nm = ctx && ctx.src && ctx.src.chosenName; if (!nm || (d.name !== nm && !String(d.name).split(' // ').includes(nm))) return false; }   // T326: Declaration of Naught
   } else if (it.kind === 'ability') {
     const ab = rd.abilities;
     if (!ab || it.manaAbility || !it.src) return false;

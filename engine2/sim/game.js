@@ -8418,7 +8418,7 @@ class Game {
     }
     // "Counter target noncreature spell" / "…target red instant or sorcery spell": no such spell on the stack, no activation.
     { const cs = (a.effects || []).find(e => e.op === 'counter_spell' && e.rd && e.rd.form === 'target' && e.rd.spells && !e.rd.abilities);   // (read/counter_spell.js: a counter of spells only needs a spell to aim at)
-      if (cs && this.table && !rd.parts.some(p => p.k === 'discard_mv_x' || p.k === 'energy_x') && !this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && effects.counterFits(cs, it, this))) return null; }
+      if (cs && this.table && !rd.parts.some(p => p.k === 'discard_mv_x' || p.k === 'energy_x') && !this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && effects.counterFits(cs, it, this, { src: obj }))) return null; }   // (src: "with the chosen name", Declaration of Naught)
     // T59: "Prevent all damage that would be dealt by target instant or sorcery spell" (Hidden Retreat): a spell to aim at (601.2c)
     { const pv = (a.effects || []).find(e => e.op === 'prevent_damage' && e.rd && e.rd.from && e.rd.from.target && e.rd.from.spell);
       if (pv && this.table && !this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj !== obj && (!pv.rd.from.types || pv.rd.from.types.some(x => it.obj.def.types.has(x))))) return null; }
