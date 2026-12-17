@@ -210,6 +210,7 @@ function read(e, a, def, where, cl, bw, effs) {
   const text = norm(e.text), at = norm(a && a.text);
   const key = text + '|' + JSON.stringify(e.n || null) + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_from || '') + '|' + at.length;
   if (e.rdBy === 'search_library') return (e.rd = { key, form: 'by', by: e.rdBy, who: null, may: false, n: null });
+  if (/^you draw a card for each land card put into a graveyard this way\.?$/.test(text.trim()) && require('./modal').WASTEWAKER.test(at.replace(/\s+/g, ' '))) return (e.rd = { key, form: 'by', by: 'modal', who: null, may: false, n: null });   // e2 (Eumidian Wastewaker: the modal 'disc_or_sac_both' draws)
   if (e.rdBy === 'tuck') return (e.rd = { key, form: 'by', by: e.rdBy, who: null, may: false, n: null });   // e2 (Vendilion Clique: read/tuck.js hand_pick draws for that player only when a card went)   // T101: a search's split did it (read/search_library.js)
   if (e.rd && e.rd.key === key) return e.rd;
   // T175: "Each player puts the cards they revealed this way into their hand" (Explore the Vastlands): read/reveal.js each_top_pick does it

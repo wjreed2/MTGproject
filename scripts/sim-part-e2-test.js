@@ -2039,5 +2039,21 @@ row('Vendilion Clique: only lands', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Eumidian Wastewaker: attacks, you and the defending player each discard a card or sacrifice a permanent; you draw for each land card put into a graveyard this way');
+row('Eumidian Wastewaker', () => {
+  const H = mk({ me: ['Eumidian Wastewaker', 'Forest'], op: ['Gray Ogre', 'Hill Giant'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'), b = H.G('op2');
+  H.put('me:Eumidian Wastewaker');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); a.you.hand.slice().forEach(o => a.move(o, 'library')); b.you.hand.slice().forEach(o => b.move(o, 'library'));
+  const fo = H.put('me:Forest', 'hand'); const go = H.put('op:Gray Ogre', 'hand'); H.put('op:Hill Giant');
+  const bh = b.you.hand.length, bbf = b.bf.length;
+  const lib0 = g.you.library.length;
+  H.turn('me', { attack: [['me:Eumidian Wastewaker', 'op']] });
+  check('I discarded my Forest (a land card): drew 1 for it', fo.zone === 'graveyard' && H.log(/draws 1 \(land cards/).length === 1, [fo.zone, H.log(/Wastewaker|discards|sacrifices|draws/, 8)]);
+  check('op (the defending player) discarded or sacrificed one', go.zone === 'graveyard' || !a.bf.some(o => o.def.name === 'Hill Giant'), [go.zone, H.bf('op')]);
+  check('op2 (not defending) untouched', b.you.hand.length === bh && b.bf.length === bbf, [b.you.hand.length, b.bf.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

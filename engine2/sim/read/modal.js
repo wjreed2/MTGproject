@@ -204,6 +204,7 @@ function readModal(e, text, def) {
   try { e.rd = Object.assign(e.rd || {}, rd); } catch (_) { /* frozen: read again next time */ }
   return rd.modes;
 }
+const WASTEWAKER = /\bwhenever this creature attacks, you and defending player each discard a card or sacrifice a permanent\. you draw a card for each land card put into a graveyard this way\b/;
 const REVEAL_HAND_TOP = /\breveal a card from your hand or the top card of your library\. if you reveal a creature card this way, put it onto the battlefield\./;
 function readAll(e, text, def) {
   const n = e.modes.options.length;
@@ -228,6 +229,14 @@ function readAll(e, text, def) {
       for (const x of [[].concat(o[0])[0], [].concat(o[1])[0]]) if (!x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
       return { form: 'pay_or_top', modes: null, n: NUM[m[1]], life: +m[2] };
     } }
+  // e2 (Eumidian Wastewaker): "Whenever this creature attacks, you and defending player each discard a card or sacrifice a permanent. You
+  // draw a card for each land card put into a graveyard this way." filed as two modals (one for you, one for the defending player),
+  // each discard / sacrifice: each player's own choice as it resolves, then the draw (effects.js modal 'disc_or_sac_both' does both
+  // players and the draw: read/draw.js marks the draw 'by'); the second modal is the first's
+  { const o = e.modes.options, at = lc(text).replace(/\s+/g, ' ');
+    if (WASTEWAKER.test(at) && n === 2 && [].concat(o[0]).length === 1 && [].concat(o[0])[0].op === 'discard' && [].concat(o[1]).length === 1 && [].concat(o[1])[0].op === 'sacrifice_forced') {
+      for (const x of [[].concat(o[0])[0], [].concat(o[1])[0]]) if (!x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+      return { form: 'disc_or_sac_both', modes: null, second: !/^you\b/.test(lc(et).trim()) }; } }
   // T326 (Zoyowa Lava-Tongue): "each opponent may discard a card or sacrifice a permanent of their choice. ~ deals 3 damage to each
   // opponent who didn't." filed as two modes (discard, sacrifice_forced): each opponent's own choice, made as it resolves (effects.js
   // modal 'opp_punish', the damage too: cards.js claims the damage effect); the modes are this reading's (rdBy)
@@ -415,4 +424,4 @@ function moreBranch(br) {
 /** The card lock's reader protocol: read(e, a, def). */
 function read(e, a, def) { readModal(e, (a && a.text) || '', def); return e.rd; }
 
-module.exports = { tierCosts, moreBranch, modeWords, plusWords, readMode, readHead, readModal, read, of, legal, another, wordsOf, blocked, escalates, parse };
+module.exports = { WASTEWAKER, tierCosts, moreBranch, modeWords, plusWords, readMode, readHead, readModal, read, of, legal, another, wordsOf, blocked, escalates, parse };

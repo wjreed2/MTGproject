@@ -2071,7 +2071,7 @@ function drawOp(g, e, ctx) {
   if (rd.unread) return skip(g, ctx, 'draw not read: ' + rd.unread);
   switch (rd.form) {
     case 'replace': return false;                                    // a replacement's own words: rules.js applies it to a draw
-    case 'by': if (rd.by === 'reveal' || rd.by === 'tuck') return false; break;   // (e2: read/tuck.js hand_pick draws)          // T175: read/reveal.js each_top_pick puts them into hand (Explore the Vastlands)
+    case 'by': if (rd.by === 'reveal' || rd.by === 'tuck' || rd.by === 'modal') return false; break;   // (e2: read/tuck.js hand_pick draws)          // T175: read/reveal.js each_top_pick puts them into hand (Explore the Vastlands)
     case 'lesson': if (!ctx.announcing) g.note('    no Lesson card outside the game to reveal'); return false;
     case 'piles': return drawPiles(g, e, ctx, rd);
     case 'to_hand': return drawToHand(g, e, ctx, rd);
@@ -7946,6 +7946,23 @@ const OPS = {
       g.note(`    reveals ${c.def.name} from ${c.zone === 'hand' ? 'the hand' : 'the top of the library'}`);
       ctx.last = [c]; ctx.revealed = [c];
       if (c.def.isCreature) { g.move(c, 'battlefield', { from: c.zone }); g.note(`    ${c.def.name} is put onto the battlefield`); }
+      return true;
+    }
+    if (rd.form === 'disc_or_sac_both') {   // e2 (Eumidian Wastewaker, read/modal.js): you, then the defending player, each discard a card or sacrifice a permanent; you draw for each land card put into a graveyard this way
+      if (ctx.announcing || rd.second) return false;
+      const dp = (ctx.evt && ctx.evt.opp) || (g.attackPlan && ctx.src ? g.attackPlan.get(ctx.src) : null), dh = dp && dp.game && !dp.dead && !dp.game.eliminated ? dp.game : null;
+      let lands = 0;
+      for (const h of [g, dh].filter(Boolean)) {
+        let pick = h.isHuman && h.pilot.choosePunisher ? h.pilot.choosePunisher(h, ['discard', 'sacrifice'], ctx.src, 0) : null;
+        if (pick !== 'discard' && pick !== 'sacrifice') { const cheapLand = h.you.hand.some(o => o.def.isLand) && h.bf.filter(x => x.def.isLand).length >= 4, tok = h.bf.some(o => o.isToken);
+          pick = h === g && h.you.hand.some(o => o.def.isLand) ? 'discard' : !h.you.hand.length ? 'sacrifice' : !h.bf.length ? 'discard' : tok && !cheapLand ? 'sacrifice' : 'discard'; }
+        if (pick === 'discard' && !h.you.hand.length) pick = 'sacrifice'; if (pick === 'sacrifice' && !h.bf.length) pick = 'discard';
+        if (pick === 'discard' && h.you.hand.length) { const lnd = h === g ? h.you.hand.find(o => o.def.isLand) : null; const c = lnd || (h.pilot.chooseDiscard(h, 1, ctx.src) || [])[0] || h.you.hand[0];
+          if (c && h.discard(c, { by: g })) { g.note(`    ${h.name} discards ${c.def.name}`); if (c.def.isLand && c.zone === 'graveyard') lands++; } }
+        else if (pick === 'sacrifice' && h.bf.length) { const mine = h.bf.filter(o => (o.home || h) === h); const c = (h.pilot.chooseSacrifice(h, mine.slice(), 1, null) || [])[0] || mine[0];
+          if (c && h.sacrifice(c)) { g.note(`    ${h.name} sacrifices ${c.def.name}`); if (c.def.isLand && !c.isToken && c.zone === 'graveyard') lands++; } }
+      }
+      if (lands) { g.note(`    draws ${lands} (land cards put into a graveyard this way)`); g.draw(lands); }
       return true;
     }
     if (rd.form === 'opp_punish') {   // T326 (Zoyowa Lava-Tongue): each opponent discards a card, sacrifices a permanent, or takes the damage
