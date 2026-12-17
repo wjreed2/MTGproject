@@ -181,6 +181,9 @@ function classify(e, rd, w0, at, a, def) {
   // T226: "Look at the top card of your library. You may reveal it if it's a land card. Create … if you revealed it this way."
   // (Fisher's Talent): the card looked at, shown only when it is of that type (read/branch.js 'revealed_you')
   if ((m = /^reveal it if it'?s an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card$/.exec(w)) && /\blook at the top card of your library\b/.test(at)) return set('shown', { plural: false, ifKind: m[1] });
+  // T326: "Reveal target face-down permanent. If it's a creature card, you may turn it face up." (Hauntwoods Shrieker): its card is
+  // shown (701.20a); "it" after it is that permanent, its card's characteristics (effects.js peek face_down_target)
+  if (/^reveal target face-down permanent$/.test(w)) return set('face_down_target', { targets: true });
   if ((m = /^reveal (it|them|that card|those cards|the card|the cards)( and put (?:it|that card|them) into your hand)?$/.exec(w))) { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1];
     // T326: the same words filed again as the next effect ("you may reveal it and put it into your hand", Cabaretti Ascendancy):
     // the copy is this one's (it would put the card into the hand a second time)

@@ -9373,5 +9373,15 @@ row('Cabaretti Ascendancy, my upkeep: a Hill Giant on top goes to my hand (once)
     check('no gaps', H.skips().length === 0, H.skips());
   }
 });
+row('Hauntwoods Shrieker {1}{G}: reveals my face-down Hill Giant: a creature card, turned face up (3/3); a face-down Mountain stays face down', () => {
+  for (const card of ['Hill Giant', 'Mountain']) {
+    const H = mk({ me: ['Hauntwoods Shrieker', card], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:Hauntwoods Shrieker'); const o = H.put('me:' + card); g.putFaceDown(o, 'manifest'); g.phase = 'main1'; H.settle();
+    H.activate('me:Hauntwoods Shrieker', 0, { pool: ['G', 'C'] });
+    if (card === 'Hill Giant') check('face up, a 3/3 Hill Giant', !o.faceDown && o.def.name === 'Hill Giant', [!!o.faceDown, o.def.name, H.log(/Shrieker|reveal|face/i, 5)]);
+    else check('still face down', !!o.faceDown && H.log(/reveals/i, 4).some(x => /Mountain/.test(x)), [!!o.faceDown, H.log(/Shrieker|reveal|face/i, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

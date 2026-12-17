@@ -5944,7 +5944,19 @@ const OPS = {
     thatManyNext(ctx, ctx.last.length);   // (T326: "search … exile them, then create that many …" (Myr Incubator): the cards found)
     return did;
   },
-  reveal(g, e, ctx) { if (e.rd && e.rd.form === 'bid') return bidOp(g, ctx); return peek(g, e, ctx); },   // (T344: read at load with its ability, read/reveal.js bid)
+  reveal(g, e, ctx) {
+    if (e.rd && e.rd.form === 'bid') return bidOp(g, ctx);
+    if (e.rd && e.rd.form === 'face_down_target') {   // T326 (Hauntwoods Shrieker, read/reveal.js): its card shown; "it" is that permanent
+      const cands = () => (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf).filter(o => o.faceDown && o.zone === 'battlefield' && legalTarget(g, o, ctx));
+      const [o] = chosen(g, e, ctx, () => { const c = cands(), mine = c.filter(x => !g.isForeign(x)), cr = mine.filter(x => x.faceDown.def.types.has('creature')); return g.isHuman ? g.pilot.chooseCreatures(g, c, 1, 'reveal', ctx).slice(0, 1) : (cr.length ? cr : mine.length ? mine : c).slice(0, 1); });
+      if (ctx.announcing) return false;
+      if (!o || !o.faceDown || o.zone !== 'battlefield') return false;
+      g.note(`    reveals ${g.isForeign(o) ? o.home.name + "'s " : ''}face-down permanent: ${o.faceDown.def.name}`);
+      ctx.last = [o]; ctx.cardIt = { def: o.faceDown.def, zone: 'battlefield' };
+      return true;
+    }
+    return peek(g, e, ctx);
+  },   // (T344: read at load with its ability, read/reveal.js bid)
   look_at(g, e, ctx) { const rd = e.rd && e.rd.form === 'piles_down' ? e.rd : null; if (rd) return downPiles(g, e, ctx, rd); return peek(g, e, ctx); },   // (T344: read at load with its ability, read/reveal.js piles_down)
   scry(g, e, ctx) { return scryLike(g, e, ctx, 'library'); },
   surveil(g, e, ctx) { return scryLike(g, e, ctx, 'graveyard'); },
