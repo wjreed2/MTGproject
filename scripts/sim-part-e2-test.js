@@ -787,5 +787,20 @@ row('Mechtitan Core', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Turnabout: choose artifact, creature, or land; tap all untapped of that type target player controls, or untap all tapped");
+row('Turnabout', () => {
+  const H = mk({ me: ['Turnabout', 'Turnabout'], op: ['Forest', 'Island', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const f = H.put('op:Forest'), i = H.put('op:Island'), hg = H.put('op:Hill Giant');
+  g.pilot.chooseCardType = () => 'land';
+  H.cast('me:Turnabout', { aim: 'op', modes: [0] });
+  check('land, tap: the lands are tapped, the Giant is not', f.tapped && i.tapped && !hg.tapped, [f.tapped, i.tapped, hg.tapped, H.log(/Turnabout|chooses|tap/i, 5)]);
+  hg.tapped = true;
+  g.pilot.chooseCardType = () => 'creature';
+  H.cast('me:Turnabout', { aim: 'op', modes: [1] });
+  check('creature, untap: the Giant untaps, the lands stay tapped', !hg.tapped && f.tapped && i.tapped, [hg.tapped, f.tapped, i.tapped, H.log(/Turnabout|chooses|untap/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

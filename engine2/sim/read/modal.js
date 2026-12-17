@@ -134,6 +134,11 @@ function readChoice(e, words) {
   const opts = e.modes.options;
   if (opts.every(o => Array.isArray(o) && o.length === 1 && o[0] && o[0].op === 'add_mana')) return { form: 'mana' };
   if (opts.length === 2 && /\btap or untap\b/.test(w) && !/\b(?:that|attacking) player may\b/.test(w)) return { form: 'choice' };
+  // "Choose artifact, creature, or land. Tap all untapped permanents of the chosen type target player controls, or untap all tapped
+  // permanents of that type that player controls." (Turnabout): the card type first (src.chosenCardType, filter.js "of the chosen
+  // type"), then one of the two
+  { const TY = '(?:artifact|battle|creature|enchantment|land|planeswalker)', m = new RegExp('^choose (' + TY + '(?:, ' + TY + ')*),? or (' + TY + ')\\.?$').exec(w);
+    if (m && opts.length === 2 && opts.every(o => [].concat(o).some(x => x && /\b(?:of the chosen type|of that type)\b/i.test(String(x.text || ''))))) return { form: 'choice', chooseType: m[1].split(/,\s*/).concat([m[2]]) }; }
   if (/\byour choice of\b/.test(w) && !/\bchooses?\b/.test(w)) return { form: 'choice' };
   if (opts.length === 2 && /\bgets? [+-](?:\d+|x)\/[+-](?:\d+|x) or [+-](?:\d+|x)\/[+-](?:\d+|x)\b/.test(w)) return { form: 'choice' };
   if (opts.length === 2 && /\bput an? [a-z+\/0-9-]+ counter on [a-z ]+ or remove (?:one|an? [a-z+\/0-9-]+ counter) from it\b/.test(w)) return { form: 'choice' };

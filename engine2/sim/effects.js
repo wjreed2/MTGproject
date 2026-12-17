@@ -7546,6 +7546,9 @@ const OPS = {
     if (!e.modes || !e.modes.options) return false;
     const rd = RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def);
     if (RMODAL.blocked(e)) return skip(g, ctx, 'modal wording not read: ' + String(rd.unread || '').slice(0, 80));
+    // e2 (Turnabout, read/modal.js chooseType): the card type is chosen as it resolves, before the mode's effect ("of the chosen type")
+    if (rd.chooseType && !ctx.announcing && !ctx.chosenCardType) { const o = ctx.src, t = g.pilot.chooseCardType ? g.pilot.chooseCardType(g, o, rd.chooseType.slice(), null, {}) : rd.chooseType[0];
+      const ty = rd.chooseType.includes(t) ? t : rd.chooseType[0]; ctx.chosenCardType = ty; if (o) o.chosenCardType = ty; g.note(`    chooses ${ty}`); }
     // T115 (read/modal.js 'pay_or_top', Sylvan Library): choose N cards in your hand drawn this turn; for each, pay the life
     // (only with that much life, 119.4) or put it on top of your library
     // T190 (read/modal.js 'reveal_hand_or_top', Eladamri, Korvecdal): reveal a card from the hand or the top card of the library
