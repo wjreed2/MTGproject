@@ -458,10 +458,11 @@ SPECIAL.equip = (def, lines) => {
     if (!qual) return { unread: l };
     // a cost that is not mana alone must be one the activated part reads (the record that spells this line out)
     const cost = m[2].trim();
-    if (/\bor\b/i.test(cost) || /^or\b/i.test(m[3] || '')) return { unread: l };                                  // "Equip {2} or {B}", "Pay {3} or discard a card"
     const flav = t => normLine(t).replace(/^[^—.]{0,40} — (?=equip\b)/, '').replace(/\.$/, '');
+    const orSplit = /^pay (?:\{[^}]+\})+ or [a-z]/i.test(cost) && (def.activated || []).filter(r => r.a && r.a.orCost && flav(r.a.text) === flav(l)).length === 2;   // e2: cards.js one ability per cost
+    if (!orSplit && (/\bor\b/i.test(cost) || /^or\b/i.test(m[3] || ''))) return { unread: l };                                  // "Equip {2} or {B}", "Pay {3} or discard a card"
     const rec = (def.activated || []).find(r => flav(r.a && r.a.text) === flav(l));
-    if (rec) { const RA = require('./activated'); const ra = RA.read(rec.a, def); if (ra && ra.unread) return { unread: l }; }
+    if (rec) { const RA = require('./activated'); if ((def.activated || []).filter(r => r.a && flav(r.a.text) === flav(l)).some(r => { const ra = RA.read(r.a, def); return ra && ra.unread; })) return { unread: l }; }
     else if (!MANA.test(cost.replace(/\s+/g, '')) && (def.activated || []).length) return { unread: l };
     inst.push({ line: l, cost, qual, rider: m[3] || null });
   }

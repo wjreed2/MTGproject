@@ -1473,5 +1473,36 @@ row("Zoyowa's Justice", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Gavel of the Righteous: Equip—Pay {3} or remove a counter (one ability per cost); +1/+1 per counter, double strike at four');
+row('Gavel of the Righteous', () => {
+  const H = mk({ me: ['Gavel of the Righteous', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const gv = H.put('me:Gavel of the Righteous'), hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre');
+  gv.counters = { charge: 4 };
+  const costs = gv.def.activated.map(r => r.a.orCost);
+  const r1 = H.activate('me:Gavel of the Righteous', 1, { aim: 'me:Hill Giant' });
+  const on1 = gv.attachedTo === hg, left = (gv.counters.charge || 0);
+  check('remove a counter: on the Giant, 3 counters left, +3/+3, no double strike (three counters)', costs.join() === '1,2' && r1 && on1 && left === 3 && g.chars(hg).power === 6 && !g.hasKw(hg, 'double strike'), [costs, r1, on1, left, g.chars(hg).power]);
+  g.addCounter(gv, 'charge', 1);
+  check('four counters: +4/+4 and double strike', g.chars(hg).power === 7 && g.hasKw(hg, 'double strike'), [g.chars(hg).power]);
+  const r0 = H.activate('me:Gavel of the Righteous', 0, { aim: 'me:Gray Ogre', pool: ['C', 'C', 'C'] });
+  check('pay {3}: moves to the Ogre, the counters stay', r0 && gv.attachedTo === go && gv.counters.charge === 4 && g.chars(go).power === 6, [r0, gv.counters, g.chars(go).power]);
+  const H2 = mk({ me: ['Gavel of the Righteous', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const gv2 = H2.put('me:Gavel of the Righteous'); H2.put('me:Hill Giant');
+  check('no counter and no mana: neither cost can be paid', H2.activate('me:Gavel of the Righteous', 1, { aim: 'me:Hill Giant' }) === null && H2.activate('me:Gavel of the Righteous', 0, { aim: 'me:Hill Giant' }) === null && !gv2.attachedTo, []);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
+
+console.log('Bloodthorn Flail: Equip—Pay {3} or discard a card');
+row('Bloodthorn Flail', () => {
+  const H = mk({ me: ['Bloodthorn Flail', 'Hill Giant', 'Gray Ogre', 'Memnite'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const bf = H.put('me:Bloodthorn Flail'), hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre'), mn = H.put('me:Memnite', 'hand');
+  const r1 = H.activate('me:Bloodthorn Flail', 1, { aim: 'me:Hill Giant' });
+  check('discard a card: Memnite discarded, the Giant is 5/4', r1 && bf.attachedTo === hg && mn.zone === 'graveyard' && g.chars(hg).power === 5 && g.chars(hg).toughness === 4, [r1, mn.zone, g.chars(hg).power]);
+  check('an empty hand: the discard cost cannot be paid', H.activate('me:Bloodthorn Flail', 1, { aim: 'me:Gray Ogre' }) === null && bf.attachedTo === hg, []);
+  const r0 = H.activate('me:Bloodthorn Flail', 0, { aim: 'me:Gray Ogre', pool: ['C', 'C', 'C'] });
+  check('pay {3}: moves to the Ogre (a 4/3 now)', r0 && bf.attachedTo === go && g.chars(go).power === 4 && g.chars(hg).power === 3, [r0, bf.attachedTo && bf.attachedTo.def.name, g.chars(go).power, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -958,8 +958,10 @@ function partsOne(def) {
       out.add('activated');
       // P11: an ability whose cost or timing words read/activated.js leaves unread, or whose "Activate only if …" condition the
       // condition reader does not read, is never verified by "activated".
+      // (e2: a choice of cost, "Pay {3} or remove a counter", is one ability per cost in def.activated (cards.js orCost): each read)
+      const split = (def.activated || []).filter(r => r && r.a && r.a.orCost && r.a.text === a.text).map(r => r.a);
       const rd = RA.read(a, def);
-      if (rd && rd.unread) out.add('words:activated');
+      if (split.length === 2 ? split.some(x => { const r = RA.read(x, def); return r && r.unread; }) : rd && rd.unread) out.add('words:activated');
       if (rd && rd.t.conds.some(c => !RB.isRead({ text: 'Activate only ' + c }))) out.add('words:condition');
     }
     else if (a.kind === 'replacement') {
