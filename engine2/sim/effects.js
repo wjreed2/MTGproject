@@ -4719,6 +4719,7 @@ const OPS = {
         let k = 0; for (const p of ps) { const v = F.quantity(g, rd.n, Object.assign(Object.create(ctx), { tpNow: p }), 0); if (v == null) return null; k += v; } return k; })()
       : rd.tpAmount ? (() => { const tp = ctx.tpPick && ctx.tpPick.get(e); if (!tp) return null; if (tp.opp && (tp.opp.dead || !tp.opp.game || tp.opp.game.eliminated)) return 0; return F.quantity(g, rd.n || e.n, Object.assign(Object.create(ctx), { tpNow: tp }), 1); })()   // T95 (Curious Herd): X counted for the target player
       : F.quantity(g, rd.n || e.n, ctx, 1);
+    { const nx = rd.n || e.n; if (n == null && nx && nx.kind === 'x' && !nx.formula && !rd.tpStrive && !rd.tpAmount) n = 0; }   // X when it was not cast: 0 (107.3m; T326: Farmer Cotton returned by Teshar)
     if (rd.perOpp && n != null) n *= g.livingOpps().length;              // one for each opponent (Adeline)
     if (n == null && rd.die) n = 1 + Math.floor(g.rng() * rd.die);      // "equal to the result" with no roll before it: roll it
     if (sd !== 'you') {

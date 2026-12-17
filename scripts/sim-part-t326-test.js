@@ -13958,5 +13958,15 @@ row('Gríma Wormtongue', () => { const H = mk({ me: ['Gríma Wormtongue', 'Isama
   check('no gaps', H.skips().length === 0, H.skips());
 });
 }
+// T326 (lock regression, weak-samwise-food): an ETB that creates X tokens, the creature not cast: X is 0 (107.3m)
+{
+row('Farmer Cotton (not cast)', () => { const H = mk({ me: ['Farmer Cotton', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), me = g.you;
+  const fc = H.find('me:Farmer Cotton', ['hand', 'library']); { const z = me[fc.zone]; z.splice(z.indexOf(fc), 1); fc.zone = 'graveyard'; me.graveyard.push(fc); }
+  g.move(fc, 'battlefield'); H.settle();
+  const toks = g.bf.filter(o => o.isToken);
+  check('Farmer Cotton: put onto the battlefield without being cast, X is 0: no tokens and no gap', fc.zone === 'battlefield' && toks.length === 0 && H.skips().length === 0, [fc.zone, toks.length, H.skips(), H.log(/./, 4)]);
+});
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
