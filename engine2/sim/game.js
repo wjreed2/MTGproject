@@ -4521,6 +4521,7 @@ class Game {
     if (to && to.zone === 'battlefield') {
       const h = to.home || this, ch = h.chars(to), before = (T.dmgOpen || []).filter(x => x.to === to).reduce((n, x) => n + x.amount, 0);
       const needs = [];
+      if (h.isCreature(to)) r.tough = ch.toughness;   // e2 (Taii Wakeen): "damage to a creature equal to that creature's toughness" (damage-events.js eqTough)
       if (h.isCreature(to)) { const left = Math.max(0, ch.toughness - (to.damage || 0) - before); needs.push(to.deathtouched || !left ? 0 : this.srcKw(src).has('deathtouch') ? 1 : left); }
       if (to.def.isPlaneswalker && to.counters && to.counters.loyalty != null) needs.push(Math.max(0, to.counters.loyalty - before));
       if (to.def.types && to.def.types.has('battle') && to.counters && to.counters.defense != null) needs.push(Math.max(0, to.counters.defense - before));

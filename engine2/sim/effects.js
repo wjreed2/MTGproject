@@ -14654,8 +14654,9 @@ function dealDamage(g, e, ctx) {
     // (Insult, Quest for Pure Flame): a replacement until end of turn (or until your next turn) on this player's damage
     if (ctx.announcing || !rd.mod) return false;
     const T = g.table, m = Object.assign({}, rd.mod, { obj: ctx.src || null, temp: true, until: rd.mod.turn === 'next' ? 'next' : (T ? T.turnId() : g.turnKey), seq: g.turnSeq || 0 });
+    if (m.addX) { m.add = Math.max(0, +ctx.x || 0); delete m.addX; }
     (g.turnDamageMods = g.turnDamageMods || []).push(m);
-    g.note(`    ${cardName(ctx)}: damage ${rd.mod.mult > 1 ? (rd.mod.mult === 2 ? 'doubled' : 'tripled') : 'plus ' + rd.mod.add} ${rd.mod.turn === 'next' ? 'until your next turn' : 'this turn'}`);
+    g.note(`    ${cardName(ctx)}: damage ${rd.mod.mult > 1 ? (rd.mod.mult === 2 ? 'doubled' : 'tripled') : 'plus ' + m.add} ${rd.mod.turn === 'next' ? 'until your next turn' : 'this turn'}`);
     return true;
   }
   const T = g.table;

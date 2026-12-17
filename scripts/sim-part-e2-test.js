@@ -2369,6 +2369,19 @@ for (const seed of [1, 2, 3]) row(`Ral Zarek -7 (seed ${seed})`, () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Taii Wakeen, Perfect Shot: {X}, {T}: this turn a source you control's noncombat damage is that much plus X; noncombat damage equal to a creature's toughness draws a card");
+for (const x of [1, 2]) row(`Taii Wakeen X=${x}, then Shock a Hill Giant`, () => {
+  const H = mk({ me: ['Taii Wakeen, Perfect Shot', 'Shock'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Taii Wakeen, Perfect Shot'); const hg = H.put('op:Hill Giant'); H.settle();
+  const r = H.activate('me:Taii Wakeen, Perfect Shot', 0, { x, pool: Array(x).fill('C') }); H.settle();
+  const hand0 = g.you.hand.length;
+  H.cast('me:Shock', { aim: 'op:Hill Giant', pool: ['R'], keepTurn: true }); H.settle();
+  check('activated', r === true, [r, H.log(/Taii|plus/i, 4)]);
+  check(`Shock deals ${2 + x} to the Hill Giant: it dies`, hg.zone === 'graveyard', [hg.zone, H.log(/Shock|damage/i, 6)]);
+  check(x === 1 ? '3 damage = its toughness: draw a card' : '4 damage is not its toughness: no draw', g.you.hand.length - hand0 === (x === 1 ? 1 : 0), [g.you.hand.length - hand0, H.log(/Taii|draws?/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
