@@ -2645,6 +2645,16 @@ row('Ria Ivor: the AI aims at its own attacker; Ria and Hill Giant attack: Ria\'
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Archpriest of Iona: its power is equal to the number of creatures in your party (a static the data gave no effect)');
+row('Archpriest of Iona: alone 1/2; with Mistcaller (a Wizard) 2/2; Hill Giant adds nothing', () => {
+  const H = mk({ me: ['Archpriest of Iona', 'Mistcaller', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Archpriest of Iona'); H.put('me:Hill Giant');
+  check('alone (a Cleric): 1/2', H.pt('me:Archpriest of Iona') === '1/2', H.pt('me:Archpriest of Iona'));
+  H.put('me:Mistcaller');
+  check('with a Wizard: 2/2', H.pt('me:Archpriest of Iona') === '2/2', H.pt('me:Archpriest of Iona'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

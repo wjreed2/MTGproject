@@ -694,6 +694,7 @@ function buildDef(entry) {
   require('./read/remove_counter').parse(def);   // P26: what a "remove … counters" effect takes, from what (e.rd; after put_counter's moves and prevent_damage's riders)
   // P24: every granted ability (who gets it, for how long, what it is), read once (e.rd). Last: the quoted ability's own
   // effects are read again by the readers above, with the quoted words as their ability's text.
+  cdaNoEffects(def);                            // e2 (Archpriest of Iona): a static size sentence the data gave no effect: its set_pt
   require('./read/change_type').parse(def);     // P23: every "becomes / is / loses" sentence about types, colours, abilities and base size (e.rd, def.rdShape)
   require('./read/choose').afterShape(def);   // T50: a choice change_type makes ('becomes the color of your choice'), read again now
   require('./read/set_pt').parse(def);          // P23: a card's own size (def.rdCda); the rest is read with its sentence by change_type
@@ -2487,5 +2488,15 @@ function cleaveDef(d) {
   const nd = Object.assign({}, d, { statics, text: strip(d.text || ''), cleaved: true });
   CLEAVE.set(d, nd);
   return nd;
+}
+// e2 (Archpriest of Iona): "~'s power is equal to the number of creatures in your party." filed as a static with no effects:
+// the sentence is a characteristic-defining ability (604.3); a set_pt effect of its words, read by read/set_pt.js early()
+function cdaNoEffects(def) {
+  for (const d of [def, def && def.backDef].filter(Boolean)) for (const rec of d.statics || []) {
+    const a = rec.a; if (!a || (a.effects || []).length || a.kind !== 'static') continue;
+    if (!/'s (?:power and toughness are each|power is|toughness is) equal to /i.test(String(a.text || ''))) continue;
+    const e = { op: 'set_pt', text: a.text }; a.effects = [e];
+    if (!require('./read/set_pt').early(e, a, d) || !e.rd || e.rd.form !== 'cda') a.effects = [];
+  }
 }
 module.exports = { cleaveDef, TOKEN_KEYWORDS, awakenClause, everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };
