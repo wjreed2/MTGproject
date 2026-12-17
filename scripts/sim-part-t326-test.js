@@ -9272,5 +9272,15 @@ row('Breaking Point: op takes the 6 damage: nothing destroyed; no one does: all 
     check('no gaps', H.skips().length === 0, H.skips());
   }
 });
+row('Profane Transfusion (AI), me 10, op 40: we exchange (me 40, op 10) and I get a 30/30 Horror', () => {
+  const H = mk({ me: ['Profane Transfusion'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  g.you.life = 10; op.you.life = 40; op2.you.life = 25;
+  H.cast('me:Profane Transfusion', { pool: 'BBBCCCCCC' });
+  const hz = g.bf.find(o => o.def.name === 'Horror');
+  check('me 40, op 10', g.you.life === 40 && op.you.life === 10 && op2.you.life === 25, [g.you.life, op.you.life, op2.you.life]);
+  check('a 30/30 Horror', !!hz && g.chars(hz).power === 30 && g.chars(hz).toughness === 30, [hz && g.chars(hz).power, H.log(/Transfusion|Horror|exchange/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

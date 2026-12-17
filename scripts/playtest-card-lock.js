@@ -804,6 +804,9 @@ function qtyGaps(def) {
     // (T326: an ability that says "you may pay one or more {E} / any amount of {E}" has paid it before its "{E} paid this way" is
     // counted (effects.js runList FLOW 39, pump payE: ctx.energyPaid); the probe gives it the payment)
     const ePaid = /\bpay (?:one or more|any amount of) \{e\}/i.test(String(a.text || '')) ? { energyPaid: 1 } : {};
+    // (T326: an ability whose two target players exchange life totals has those players when it counts "the difference between those
+    // players' life totals" (effects.js life_total exchange: ctx.exchanged, Profane Transfusion); the probe gives it the controller twice)
+    if (/\btwo target players exchange life totals\b/i.test(String(a.text || ''))) ePaid.exchanged = [g, g];
     return F.quantity(g, q, Object.assign({ src: obj, x: 1, amount: 1, evt: { amount: 1, obj }, discarded: [], removedAll: [], died: [], activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '' }, sacCost, ePaid, pp && pp.perPlayer && (pp.count === 'pp' || pp.what === 'cmdMv') ? { tpNow: { self: true } } : {}), null); });
   const seen = new Set();
   const hit = (q, a, what) => { const k = what + '|' + JSON.stringify(q); if (seen.has(k)) return; seen.add(k); if (ask(q, a)) out.push({ part: 'words:quantity', reason: what }); };
