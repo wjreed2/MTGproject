@@ -543,6 +543,9 @@ function protectOf(def) {
   const nm = def && def.name ? lc(String(def.name).split(' // ')[0]) : null;
   const lines = String((def && (def.faceText || def.text)) || '').replace(/\([^)]*\)/g, '').split(/\n/).map(lc).filter(Boolean);
   for (const s of lines) {
+    // e2 (Zurgo, Thunder's Decree): "During your end step, Warrior tokens you control have "This token can't be sacrificed."":
+    // Game#sacProtected, while its controller's end step lasts
+    { const zm = END_TOKENS.exec(s); if (zm) { out.endTokens = zm[1]; continue; } }
     if (/"/.test(s)) continue;                       // a granted ability's quoted text is not this permanent's
     for (const [re, fn] of PROTECT) if (re.test(s)) { const r = fn(s, nm, short(nm)); if (r) Object.assign(out, r); }
   }
@@ -550,11 +553,13 @@ function protectOf(def) {
 }
 const short = nm => (nm ? nm.split(/,| the | of /)[0].trim() : null);
 // restriction.js: a static restriction line this part reads (its own reader leaves it to this one)
+const END_TOKENS = /^during your end step, ([a-z]+) tokens you control have "this token can'?t be sacrificed\.?"\.?$/;
 function protectLine(text, def) {
   const s = lc(text).replace(/\.$/, '');
+  if (END_TOKENS.test(s) || (/^this token can'?t be sacrificed$/.test(s) && def && (protectOf(def) || {}).endTokens)) return true;   // (e2: Zurgo)
   const nm = def && def.name ? lc(String(def.name).split(' // ')[0]) : null;
   if (/"/.test(s)) return false;
   return PROTECT.some(([re, fn]) => re.test(s) && !!fn(s, nm));
 }
 
-module.exports = { SWAP, parse, read, clausesOf, nounFilter, protectOf, protectLine };
+module.exports = { SWAP, parse, read, clausesOf, nounFilter, protectOf, protectLine, END_TOKENS };

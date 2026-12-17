@@ -215,6 +215,7 @@ function castCandidates(g) {
     // Disturb: the back face, transformed, for the disturb cost.
     if (o.def.backDef && (o.def.alternative || []).some(a => a.name === 'disturb')) add(o, 'disturb', { def: o.def.backDef });
     if (!o.def.isLand && g.castSelfOk(o)) add(o, 'hand');   // T57: its condition too
+    if (o.def.castSelfVia === 'warp' && altOf(o.def, 'warp', g, o)) add(o, 'warp');   // e2: "using its warp ability" (Timeline Culler)
     if (o.def.castSelfVia === 'mutate') add(o, 'mutate');   // T214: "using its mutate ability" (Brokkos)
     if (!o.def.isLand && o.def.castSelfExtra) add(o, 'gyextra');   // T108: "by <costs> in addition to paying its other costs"
     const back = o.def.backDef;
@@ -406,7 +407,7 @@ const emergeCands = g => g.bf.filter(o => g.isCreature(o) && o.zone === 'battlef
  */
 function altInfo(g, obj, mode, sac) {
   const a = altOf(obj.def, mode, g, obj);
-  if (!a || obj.zone !== 'hand') return null;
+  if (!a || !(obj.zone === 'hand' || (mode === 'warp' && obj.zone === 'graveyard' && obj.def.castSelfVia === 'warp' && g.you.graveyard.includes(obj)))) return null;   // (e2: warp from the graveyard, Timeline Culler)
   const one = s => {
     const base = altCost(a), front = obj.def;
     if (s) base.generic = Math.max(0, base.generic - (s.def.mv || 0));
@@ -710,7 +711,7 @@ function whyNotCast(g, obj, mode) {
   if (ALT_LIVE.includes(mode)) {
     const a = altOf(obj.def, mode, g, obj);
     if (!a) return `${name} has no ${MODE_WORD[mode]}`;
-    if (obj.zone !== 'hand') return `${name}: ${mode === 'alt' ? 'that cost' : mode} is only from your hand`;
+    if (obj.zone !== 'hand' && !(mode === 'warp' && obj.zone === 'graveyard' && obj.def.castSelfVia === 'warp')) return `${name}: ${mode === 'alt' ? 'that cost' : mode} is only from your hand`;
     if (mode === 'alt' && !altReady(g, obj, a)) return `${name}: ${String((a.condition || {}).text || 'its condition').replace(/\.$/, '')} — not now`;
     if (mode === 'emerge' && !emergeCands(g).length) return `${name}: emerge needs a creature of yours to sacrifice`;
     if (!instantSpell(g, def, obj) && !sorceryTiming(g)) return `${name} is a sorcery-speed spell: only in your own main phase with an empty stack`;

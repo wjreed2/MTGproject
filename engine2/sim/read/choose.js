@@ -93,6 +93,9 @@ function enterChoices(def) {
     let r = w ? phrase(w) : null;
     if (!r && w && /^a colou?r and a creature type$/.test(w)) { out.push({ kind: 'color' }, { kind: 'creature_type' }); continue; }
     if (!r && w && namedModes(def)) r = { kind: 'named', opts: namedModes(def) };
+    // e2 (Greymond, Avacyn's Stalwart): "choose two abilities from among first strike, vigilance, and lifelink" (cards.js keeps
+    // one grant per ability, each only while it is among obj.chosenKws)
+    if (!r && w) { const km = /^(one|two|three|an?) abilit(?:y|ies) from among ([a-z ,]+?)$/.exec(w); if (km) { const opts = km[2].split(/,? and |, /).map(x => x.trim()).filter(Boolean); const n = { a: 1, an: 1, one: 1, two: 2, three: 3 }[km[1]]; if (opts.length > n) r = { kind: 'keywords', n, opts }; } }
     if (!r && w && def.chooseCardType && /^a card type\b/.test(w)) r = { kind: 'card_type', opts: CARD_TYPES.slice() };
     // the land type chosen as it enters: whose land takes it ("this land is / lands you control are the chosen type": ours; an Aura: the enchanted land's)
     if (r && r.kind === 'basic_land_type') r = /\benchanted land is the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'enchanted' }) : /\b(?:this land is|lands you control are) the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'yours' }) : { unread: l };
@@ -175,6 +178,12 @@ function readWords(w, e, a, def) {
     const i = a.effects.indexOf(e), nx = i >= 0 ? a.effects[i + 1] : null;
     const r = nx && nx.op === 'restriction' ? require('./restriction').of(nx, a) : null;
     if (r && r.form === 'attack_at' && r.attackAt === 'random_opp') return { form: 'by', by: 'attack_at' };
+  }
+  // e2 (O-Kagachi Made Manifest): "defending player chooses a nonland card in your graveyard" is the return's after it (reanimate 'opp_choice')
+  if (/^defending player chooses an? (?:nonland )?card in your graveyard$/.test(t) && a && Array.isArray(a.effects)) {
+    const nx = a.effects[a.effects.indexOf(e) + 1];
+    let r = null; try { r = nx && nx.op === 'return_from_gy' ? require('./reanimate').read(nx, a, def) : null; } catch (_) { r = null; }
+    if (r && r.form === 'opp_choice') return { form: 'by', by: 'return_from_gy' };
   }
   // T11: "Each player chooses a creature or planeswalker they control, then sacrifices the rest" (Single Combat): the choice is
   // the next effect's, sacrifice_forced form 'rest' (it keeps one of each player's, chosen by that player)
@@ -293,6 +302,9 @@ function read(e, a, def) {
   if (e.rdBy === 'search_library') { if (!(e.rd && e.rd.key === key && e.rd.form === 'by')) e.rd = { key, form: 'by', by: 'search_library' }; return e.rd; }   // T172: the search's oppSplit makes this choice (read after an earlier unread pass)
   if (e.rd && e.rd.key === key) return e.rd;
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }   // P45b: read/reveal.js read these words (a clash)
+  // e2 (Teyo, Geometric Tactician): "Choose left or right. Until your next turn, each player may attack only the nearest opponent
+  // in the last chosen direction …": the direction, kept on the table until this player's next turn (Game#mayAttackAt)
+  if (/^choose left or right\.?$/.test(w) && /\bchoose left or right\. until your next turn, each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent\.?$/.test(lc(a && a.text).replace(/^[^:]*:\s*/, ''))) { e.rd = { key, form: 'attack_dir' }; return e.rd; }
   const rd = Object.assign(readWords(w, e, a, def), { key });
   // what the choice is for: an effect after it that harms what has the chosen quality (Sudden Demise, Kindred Dominance's
   // "aren't of": no) — the AI then names the opponents' colour or type (pilot.chooseColor / chooseCreatureType)

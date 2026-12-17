@@ -92,7 +92,7 @@ const READER = [
   ['District Mascot', 'saddle', { param: 1, wants: true }], ['Bulwark Ox', 'saddle', { param: 1, wants: true }], ['Seraphic Steed', 'saddle', { param: 4, wants: true }], ['Alacrian Jaguar', 'saddle', { param: 1, wants: true }],
   ['Giant Beaver', 'saddle', { param: 3, wants: true }],   // (e2: "that saddled it this turn" read by filter.js)
   ['Trumpeting Carnosaur', 'discover', { n: 1 }], ['Hidden Nursery', 'discover', { n: 1 }], ["Etali's Favor", 'discover', { n: 1 }], ['Monstrous Vortex', 'discover', { n: 1 }], ['Chimil, the Inner Sun', 'discover', { n: 1 }], ['Daring Discovery', 'discover', { n: 1 }],
-  ['Pantlaza, Sun-Favored', 'discover', { n: 1 }], ["Zoyowa's Justice", 'discover', null],
+  ['Pantlaza, Sun-Favored', 'discover', { n: 1 }], ["Zoyowa's Justice", 'discover', { n: 1 }],
   ['Mai, Jaded Edge', 'exhaust', { n: 1 }], ['Draconautics Engineer', 'exhaust', { n: 2 }], ['Jeong Jeong, the Deserter', 'exhaust', { n: 1 }], ['Loot, the Pathfinder', 'exhaust', { n: 3 }], ['Rocketeer Boostbuggy', 'exhaust', { n: 1 }],
   ['Wear Down', 'gift', { kind: 'card' }], ['Into the Flood Maw', 'gift', { kind: 'fish' }], ['Parting Gust', 'gift', { kind: 'fish' }], ['Octomancer', 'gift', { kind: 'octopus' }], ['Scrapshooter', 'gift', { kind: 'card' }], ['Perch Protection', 'gift', { kind: 'turn' }],
 ];
@@ -410,7 +410,27 @@ for (const [name, land, warp] of [['Exalted Sunborn', 'Plains', 2], ['Weftstalke
   endStep(t, g);
   check('Weftstalker Ardent left and returned before the end step: it stays on the battlefield (400.7)', o.zone === 'battlefield');
 }
-{ const v = defOf('Timeline Culler').rdKw.warp; check('Timeline Culler: "cast from your graveyard using its warp ability" is unread (parked)', !!(v && v.unread), v); }
+{ // e2: Timeline Culler, "You may cast this card from your graveyard using its warp ability" (read/cost.js castSelf via 'warp')
+  const v = defOf('Timeline Culler').rdKw.warp; check('Timeline Culler: warp {B}, pay 2 life read; the graveyard line too (castSelfVia warp)', !!v && !v.unread && v.cost === '{B}' && v.life === 2 && defOf('Timeline Culler').castSelfVia === 'warp', v);
+  for (const who of ['AI', 'person']) {
+    const { t, g, put } = pod(['Timeline Culler'].concat(Array(5).fill('Swamp')), [], [], { human: who === 'person' });
+    lands(g, put, 'Swamp', 1);
+    const o = g.you.library.find(x => x.def.name === 'Timeline Culler'); g.move(o, 'graveyard');
+    const offered = who === 'person' ? LIVE.legalActions(g).some(a => a.card && a.card.name === 'Timeline Culler') : true;
+    const info = LIVE.quietly(g, () => LIVE.altInfo(g, o, 'warp'));
+    check(`${who}: from the graveyard, offered for its warp cost ({B} and 2 life)`, offered && !!info && info.cost.pips.length === 1 && info.cost.generic === 0 && info.cost.life === 2, info && info.cost);
+    check(`${who}: not for its mana cost from the graveyard`, !g.castable(o, 'hand'));
+    if (!info) continue;
+    const life0 = g.you.life, cast = Object.assign({}, info); delete cast.sac; cast.liveMode = 'warp';
+    g.cast(o, cast); resolveAll(t);
+    check(`${who}: it enters; 2 life paid`, o.zone === 'battlefield' && g.you.life === life0 - 2, [o.zone, g.you.life]);
+    endStep(t, g);
+    check(`${who}: exiled at the end step (warp), castable from exile on a later turn`, o.zone === 'exile' && !!o.warpedAt && !g.castable(o, 'exile'), o.zone);
+  }
+  const { g, put } = pod(['Timeline Culler', 'Swamp'], [], []); lands(g, put, 'Swamp', 1);
+  const o = g.you.library.find(x => x.def.name === 'Timeline Culler'); g.move(o, 'exile');
+  check('Timeline Culler in exile (not warped out): no warp from there', !LIVE.quietly(g, () => LIVE.altInfo(g, o, 'warp')));
+}
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 console.log('\nearthbend (701.66a): target land you control, chosen on the stack; a 0/0 land creature with haste, N +1/+1 counters; returns tapped when it dies or is exiled');
@@ -462,7 +482,13 @@ for (const [name, n, how] of [['Earthbending Lesson', 4, 'cast'], ['Badgermole C
   check('WHO: seat 2\'s Earthbending Lesson earthbends a land seat 2 controls; seats 1 and 3 have none', ebLands(op).length === 1 && ebLands(g).length === 0 && ebLands(op2).length === 0, [ebLands(g).length, ebLands(op).length, ebLands(op2).length]);
   void t;
 }
-for (const [name, why] of [['The Legend of Kyoshi // Avatar Kyoshi', 'That land becomes an Island'], ['Toph, Greatest Earthbender', 'X: the amount of mana spent to cast her'], ['Earthshape', "that land's power"], ['Fatal Fissure', 'an earthbend in a delayed trigger'], ['Rockalanche', 'no ability record holds it']]) {
+// e2: now read (sim-part-e2-test.js plays them): Kyoshi's "That land becomes an Island", Toph's "mana spent to cast her",
+// Rockalanche's spell (no ability record in the data: cards.js makes one from the printed line)
+for (const name of ['The Legend of Kyoshi // Avatar Kyoshi', 'Toph, Greatest Earthbender', 'Rockalanche']) {
+  let v = null; try { v = defOf(name).rdKw.earthbend; } catch (_) { v = { unread: 'not in fixture' }; }
+  check(`${name}: read (e2)`, !!(v && !v.unread && v.n === 1), v);
+}
+for (const [name, why] of [['Earthshape', "that land's power"], ['Fatal Fissure', 'an earthbend in a delayed trigger']]) {
   let v = null; try { v = defOf(name).rdKw.earthbend; } catch (_) { v = { unread: 'not in fixture' }; }
   check(`${name}: ${why}: unread (parked)`, !!(v && v.unread), v);
 }

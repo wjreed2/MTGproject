@@ -379,6 +379,7 @@ function staticOf(a, e, def) {
   // T18: "<Subtype> spells you cast have prowl {2}{R}" (Hunting Velociraptor, 702.76): Game#prowlCost reads rules().grantProwl
   { const pm = /^([a-z]+?)s? spells you cast have prowl ((?:\{[^}]+\})+)\.?$/.exec(lc(e.text || a.text).replace(/\s*\([^)]*\)/g, '').trim());
     if (pm && SUBS().has(pm[1])) return { kind: 'grant_prowl', sub: pm[1], cost: pm[2].toUpperCase() }; }
+  if (require('./sacrifice_forced').END_TOKENS.test(lc(a.text || '').trim().replace(/\s+/g, ' '))) return { kind: 'end_nosac' };   // e2 (Zurgo): Game#sacProtected (read/sacrifice_forced.js endTokens)
   // Read where they apply: doubled room abilities (effects venture), Ranar's free foretell.
   if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere', by: 'card' };
   let m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text);
@@ -827,6 +828,9 @@ function formOf(a, e, def) {
       // deals 1 damage to you."': its controller's step, while the counter stays (Game#_emit)
       if (wc && (gr.event === 'end_step' || gr.event === 'upkeep') && /^at the beginning of your (end step|upkeep), /.test(qt)) return { form: 'trigger', event: gr.event, until: 'permanent', hostIs, targeted, step: true, whileCtr: wc[1].toLowerCase(), condRead: true }; }
     if (OBJECT_EVENTS[gr.event] && aboutHolder(qt, def)) return { form: 'trigger', event: gr.event, until: held, hostIs, targeted };
+    // e2 (Olivia, Crimson Bride): 'It gains "When you don't control a legendary Vampire, exile this creature."': a state trigger
+    // the permanent carries (603.8; Game#stateTriggers reads obj.gained with state-triggers.js)
+    if (gr.event === 'state_trigger' && hostIs === 'that' && require('../state-triggers').read({ a: { text: quoted(text) } }, def)) return { form: 'trigger', event: 'state_trigger', until: held, hostIs, targeted };
     if ((gr.event === 'end_step' || gr.event === 'upkeep') && hostIs === 'that' && /^at the beginning of your (end step|upkeep), /.test(qt)) return { form: 'trigger', event: gr.event, until: held, hostIs, targeted, step: true };
     // T282: "… it becomes a 2/4 Wizard creature with 'Whenever you cast an instant or sorcery spell, this creature gets +1/+0 …'"
     // (a granted cast trigger given by an effect): the player's cast, heard by the permanent that has it (obj.gained, Game#_emit);

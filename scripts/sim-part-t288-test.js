@@ -154,11 +154,11 @@ row('Baral and Kari Zev: nothing fits, Ragavan', () => {
   check('an instant does not share a type with a sorcery: Ragavan instead', H.bf('me').includes('First Mate Ragavan') && H.z('me', 'hand').includes('Opt'), H.bf('me'));
 });
 
-console.log('Maximum Carnage: chapter I is a recorded gap (detector), not a silent no-op');
+console.log('Maximum Carnage: chapter I reads now (e2: goad_each, each creature goaded by you until your next turn); no gap');
 row('Maximum Carnage', () => {
   const H = mk({ me: ['Maximum Carnage'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
-  H.put('op:Hill Giant'); H.put('me:Maximum Carnage');
-  check('the gap is recorded', H.skips().some(s => /other than you/.test(s)), H.skips());
+  const hg = H.put('op:Hill Giant'); H.put('me:Maximum Carnage');
+  check('the opponent\'s creature is goaded by me, no gap', !!hg.goad && hg.goad.by === H.G('me') && !H.skips().some(s => /other than you/.test(s)), H.skips());
 });
 
 console.log(`sim-part-t288: ${passed} passed, ${failed} failed`);

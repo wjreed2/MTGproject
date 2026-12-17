@@ -56,6 +56,7 @@ function preStrip(s, rd) {
   else if ((m = /\s+with (?:a|an) counter on it$|\s+with (?:one or more )?counters on (?:it|them)$/.exec(s))) { adj.counter = 'any'; s = s.slice(0, m.index); }
   if ((m = /\s+(?:that was )?dealt damage by (?:this creature|this permanent|~) this turn$/.exec(s))) { adj.dealtBy = 'self'; s = s.slice(0, m.index); }
   else if ((m = /\s+(?:that was )?dealt damage by equipped creature this turn$/.exec(s))) { adj.dealtBy = 'equipped'; s = s.slice(0, m.index); }
+  else if ((m = /\s+(?:that was )?dealt damage this turn by an? ([a-z]+) you controlled$/.exec(s))) { adj.dealtBy = { sub: m[1] }; s = s.slice(0, m.index); }   // e2 (Shelob, Child of Ungoliant)
   if ((m = /\s+without ([a-z ]+)$/.exec(s)) && TE.KWS && m[1].split(/ or | and /).every(k => TE.KWS.has(k))) { adj.notKws = m[1].split(/ or | and /); s = s.slice(0, m.index); }
   // "an equipped creature you control", "an enchanted creature", "a modified creature" (700.9: counters, equipped, or
   // enchanted by an Aura its controller controls): what was attached to it as it left (snapshot)
@@ -374,7 +375,10 @@ function lkiFits(v, a, alts, src, g) {
   if (a.blocking && !v.blocking) return false;
   if (a.goaded && !v.goaded) return false;
   if (a.inCombat && !(v.attacking || v.blocking)) return false;
-  if (a.dealtBy) {
+  if (a.dealtBy && typeof a.dealtBy === 'object') {   // e2 (a string's .sub is String.prototype.sub): a source of that subtype you controlled as it dealt the damage (hurtBy keeps it)
+    const now = g.table ? g.table.turnId() : g.turnKey;
+    if (v.hurtKey !== now || !(v.hurtBy || []).some(h => h.src && (h.src.home || g) === g && (h.src.def.subLc || []).includes(a.dealtBy.sub))) return false;
+  } else if (a.dealtBy) {
     const by = a.dealtBy === 'equipped' ? src && (src.attachedTo || src.lastHost) : src;
     const now = g.table ? g.table.turnId() : g.turnKey;
     if (!by || v.hurtKey !== now || !(v.hurtBy || []).some(h => h.src === by && h.entry === (by.bfEntries || 0))) return false;

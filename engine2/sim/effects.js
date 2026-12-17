@@ -4076,6 +4076,19 @@ const OPS = {
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'gain_control: ' + rd.unread); }
     if (!T) return false;
     if (rd.form === 'aura') return false;                                         // Game#controlEnds reads def.rdSteal
+    if (rd.form === 'rotate') {   // e2 (Aminatou, read/gain_control.js): left is the next seat in turn order (101.4), right the one before
+      if (ctx.announcing) return false;
+      const seats = T.games.filter(h => h && !h.eliminated && !h.over), n = seats.length;
+      if (n < 2) return false;
+      const val = list => list.reduce((k, o) => k + (o.def.mv || 0) + 1, 0), at = (h, d) => seats[(seats.indexOf(h) + d + n) % n];
+      const lists = d => new Map(seats.map(h => [h, at(h, d).bf.filter(o => !o.def.isLand && o !== ctx.src)]));
+      const L = lists(1), R = lists(-1);
+      const dir = g.pilot.chooseLeftRight ? g.pilot.chooseLeftRight(g, ctx.src) : (val(L.get(g)) >= val(R.get(g)) ? 'left' : 'right');
+      const M = dir === 'right' ? R : L; g.note(`    ${g.name} chooses ${dir}`);
+      let did = false;
+      for (const h of seats) for (const o of M.get(h)) { if (o.zone === 'battlefield' && h.takeControl(o, {})) did = true; }
+      return did;
+    }
     if (rd.form === 'by') return false;                                           // T326: another part's code does it (the granted ability's own effect)
     if (rd.form === 'vote_boss') { if (ctx.announcing) return false; T.voteBoss = { g, turn: T.turnId() }; g.note(`    ${g.name} chooses how each player votes this turn`); return true; }   // T326 (Illusion of Choice)
     // T72: "Gain control of target [noncreature] spell" (Commandeer, Aethersnatch, Invert Polarity): the spell is chosen as
@@ -8602,6 +8615,14 @@ const OPS = {
     // Trench Behemoth: "Landfall — target creature an opponent controls attacks during its controller's next combat phase if able."
     // Chosen as the trigger goes on the stack; from then on it must attack in the first combat phase its controller begins (Game#forceGoaded).
     // T326 Gideon Jura +2: during the target opponent's next turn, their creatures attack this planeswalker if able (Game#walkerReqNow)
+    // e2 (Maximum Carnage I): each creature on the battlefield is goaded by you until your next turn (701.15b's requirement)
+    if (rd.form === 'goad_each') {
+      if (ctx.announcing) return true;
+      const L = (g.table ? g.table.games.filter(h => !h.you.dead) : [g]).flatMap(h => h.bf.filter(o => h.isCreature(o)).map(o => [h, o]));
+      for (const [h, o] of L) { h.goad(o, g, false); }
+      g.note(`    ${L.length} creature(s) attack each combat and a player other than ${g.name} if able, until ${g.name}'s next turn`);
+      return true;
+    }
     if (rd.form === 'attack_walker_next' && g.table) {
       const tp = chosenPlayer(g, e, ctx);
       if (ctx.announcing) return !!(tp && tp.opp);
@@ -9093,6 +9114,18 @@ const OPS = {
     const rd = e.rd || RCH.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'choice not read: ' + String(rd.unread).slice(0, 80)); }
     if (rd.form === 'by') return false;   // T50: another part's code makes this choice (change_type's 'of your choice')
+    if (rd.form === 'attack_dir') {   // e2 (Teyo, read/choose.js): left is the next seat in turn order, right the one before
+      if (ctx.announcing) return false;
+      const T = g.table; if (!T) return false;
+      const live = T.games.filter(h => h && !h.eliminated && !h.over), n = live.length, i = live.indexOf(g);
+      const toward = d => live[(i + d + n) % n], power = h => h.bf.filter(o => h.isCreature(o)).reduce((k, o) => k + Math.max(0, h.chars(o).power), 0);
+      // the AI: the direction in which the player who would have to attack it (the one on its other side) is the weaker
+      let dir = g.pilot.chooseLeftRight ? g.pilot.chooseLeftRight(g, ctx.src, 'attack') : null;
+      if (dir !== 'left' && dir !== 'right') dir = n < 3 ? 'left' : (power(toward(-1)) <= power(toward(1)) ? 'left' : 'right');
+      T.attackDir = { dir, by: g, seq: g.turnSeq || 0 };
+      g.note(`    ${g.name} chooses ${dir}: until their next turn each player may attack only the nearest opponent to the ${dir}`);
+      return true;
+    }
     if (rd.form === 'guess_num') {   // T326 (The Toymaker's Trap; read/choose.js)
       if (ctx.announcing) return false;
       // a number this permanent has not had chosen before (obj.numbersChosen; none left: "if you do" fails, neither branch); an
@@ -12168,6 +12201,20 @@ function gyReturn(g, e, ctx) {
 
   if (!rd || rd.form === 'unread' || !rd.form) return skip(g, ctx, 'graveyard return not read: ' + String((rd && rd.unread) || e.text || '').slice(0, 100));
   if (rd.form === 'by') return false;
+  // e2 (O-Kagachi Made Manifest): the defending player picks a [nonland] card in your graveyard (as an opponent would: the
+  // the pilot's 'gift' choice, as Drana's opp_choose); it returns to your hand and is "that card" for the steps after (ctx.last)
+  if (rd.form === 'opp_choice') {
+    if (ctx.announcing) return false;
+    const a0 = ctx.evt && ctx.evt.obj, d = (a0 && a0.defending && a0.defending.game) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || null;
+    const cands = g.you.graveyard.filter(o => !rd.nonland || !o.def.isLand);
+    if (!d || !cands.length) { ctx.last = []; ctx.tookNone = true; return false; }
+    const pick = ((d.pilot && d.pilot.chooseCards ? d.pilot.chooseCards(d, cands.slice(), 1, 'gift') : null) || []).find(x => cands.includes(x)) || cands.slice().sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0))[0];
+    if (!pick || !cands.includes(pick)) { ctx.last = []; ctx.tookNone = true; return false; }
+    g.note(`    ${d.name} chooses ${pick.def.name}`);
+    g.move(pick, 'hand'); ctx.last = [pick]; ctx.that = pick;
+    g.note(`    return ${pick.def.name} to ${g.name}'s hand`);
+    return true;
+  }
   if (rd.form === 'each_type_hand') {   // T326 (Grave Sifter): each player a creature type, then any number of their own cards of it to hand
     if (ctx.announcing) return false;
     let did = false;
@@ -16002,21 +16049,25 @@ function runList0(g, list, ctx) {
         || (e.op === 'reveal' && (e.rd || RRV.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def) || {}).form === 'discover' && (e.rd || RRV.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)));   // T175: "Discover 10" filed as a reveal (read/reveal.js)
       if (dm) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
-        let n = dm.n === 'x' ? F.quantity(g, e.n, ctx, null) : dm.n;
+        // e2 (Zoyowa's Justice, read/play_from_zone.js tucked_owner): the owner of the card the tuck before it shuffled away discovers
+        let tk = null; if (dm.who === 'tucked_owner') for (const [k, v] of ctx.picked || []) if (k && k.op === 'tuck' && v && v.length) tk = v[0];
+        const D = dm.who === 'tucked_owner' ? ((tk && (g.table ? g.table.games : [g]).find(h => h.you.library.includes(tk))) || null) : g;
+        if (!D) { ctx.prevDid = false; continue; }
+        let n = dm.n === 'x' ? (dm.nOf === 'tucked_mv' ? (tk ? tk.def.mv || 0 : null) : F.quantity(g, e.n, ctx, null)) : dm.n;
         if (dm.nOf === 'evt_toughness') n = ctx.evt && ctx.evt.obj ? (ctx.evt.obj.zone === 'battlefield' ? g.chars(ctx.evt.obj).toughness : ((ctx.evt.obj.lki && ctx.evt.obj.lki.toughness) != null ? ctx.evt.obj.lki.toughness : g.chars(ctx.evt.obj).toughness)) : null;   // K4: read/play_from_zone.js rd.nOf
         if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'discover amount'); ctx.prevDid = false; continue; }
         const seen = []; let hit = null;
-        while (g.you.library.length) { const c = g.you.library[0]; g.move(c, 'exile'); if (!c.def.isLand && c.def.mv <= n) { hit = c; break; } seen.push(c); }
+        while (D.you.library.length) { const c = D.you.library[0]; D.move(c, 'exile'); if (!c.def.isLand && c.def.mv <= n) { hit = c; break; } seen.push(c); }
         if (hit) {
-          const info = (g.pilot.mayCast ? g.pilot.mayCast(g, hit, 'free') : g.pilot.priority(g, hit) > 0) ? g.castable(hit, 'free') : null;
-          g.note(`    discover ${n}: ${hit.def.name}`);
-          if (info) { hit.castFree = true; g.cast(hit, info); } else g.move(hit, 'hand');
+          const info = (D.pilot.mayCast ? D.pilot.mayCast(D, hit, 'free') : D.pilot.priority(D, hit) > 0) ? D.castable(hit, 'free') : null;
+          D.note(`    discover ${n}: ${hit.def.name}`);
+          if (info) { hit.castFree = true; D.cast(hit, info); } else D.move(hit, 'hand');
           ctx.discovered = hit; ctx.last = [hit];   // T175: "the discovered card" (Hit the Mother Lode: its mana value, the difference)
         }
         // 701.57a: then the rest go to the bottom in a random order
         const rest = seen.filter(c => c.zone === 'exile');
-        for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(g.rng() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
-        for (const c of rest) g.move(c, 'library', { bottom: true });
+        for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(D.rng() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+        for (const c of rest) D.move(c, 'library', { bottom: true });
         ctx.prevDid = !!hit; any = any || !!hit; continue;
       } }
     // "For each color, put a +1/+1 counter on a Dragon you control of that color. If you put counters on five Dragons this way, you win" (Call the Spirit Dragons).

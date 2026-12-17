@@ -660,6 +660,13 @@ function classify(e, rd, w, at, def, a) {
     const L = listOf(a && a.effects, []), i = L.indexOf(e), p = i > 0 ? L[i - 1] : null;
     if (p && p.op === 'reveal' && /^(?:that|defending) player reveals cards from the top of their library until they reveal an? [a-z ]+ card$/.test(lc(p.text).replace(/\.$/, ''))) { rd.form = 'reveal_hit'; rd.control = 'you'; return; }
   }
+  // e2 (O-Kagachi Made Manifest): "defending player chooses a nonland card in your graveyard. Return that card to your hand.": the
+  // card that player picked (effects.js gyReturn 'opp_choice'), not the event's object
+  if (anaph && /^return that card to your hand$/.test(w)) {
+    const L = listOf(a && a.effects, []), i = L.indexOf(e), p = i > 0 ? L[i - 1] : null;
+    const cm = p && p.op === 'choose' && /^(defending player|an opponent|target opponent) chooses an? (nonland )?card (?:in|from) your graveyard$/.exec(lc(p.text).replace(/\.$/, ''));
+    if (cm && cm[1] === 'defending player') { rd.form = 'opp_choice'; rd.nonland = !!cm[2]; rd.chooser = 'defending'; return; }
+  }
   if (anaph) { rd.form = 'evt'; return; }
   rd.form = 'pick';
   if (rd.from === 'any' || rd.from === 'opp') { if (rd.control == null) rd.control = 'you'; }

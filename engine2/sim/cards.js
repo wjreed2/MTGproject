@@ -1231,6 +1231,23 @@ function finishDef(def) {
   }
   // Ninja Teen: "Creature cards in your graveyard have sneak {3}{B}. You may cast creature spells from your graveyard using their sneak abilities."
   { const gs = /creature cards in your graveyard have sneak ((?:\{[^}]+\})+)/i.exec(def.text || ''); def.gySneak = gs ? { cost: parseCost(gs[1]) } : null; }
+  // e2 (Rockalanche): an instant or sorcery whose first printed line is "Earthbend N" / "Earthbend X, where X is …" and whose
+  // data holds no effect at all: the spell's ability from those words (read/earthbend.js marks it as it reads it)
+  if ((def.types.has('instant') || def.types.has('sorcery')) && !def.abilities.some(a => a && (a.effects || []).length)) {
+    const l0 = String(def.faceText || def.text || '').split('\n')[0].replace(/\s*\([^)]*\)/g, '').trim();
+    const m = /^(earthbend (?:\d+|x)(?:, where x is [^.]+)?)\.$/i.exec(l0);
+    if (m) { const n = /^earthbend (\d+)/i.exec(m[1]); def.abilities.push({ kind: 'static', text: m[1] + '.', effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: n ? { kind: 'fixed', value: +n[1] } : { kind: 'variable', formula: m[1].replace(/^earthbend x, where x is /i, '') }, target: { who: 'any', object: { controller: 'you', types: ['land'] }, n_targets: 1 }, text: m[1] + '.' }] }); }
+  }
+  // e2 (Greymond, Avacyn's Stalwart): "As ~ enters, choose two abilities from among A, B, and C. <Subject> have each of the chosen
+  // abilities." filed as a static holding a modal of grant_keyword: one grant per ability, each only while it was chosen as this
+  // entered (read/choose.js 'keywords', obj.chosenKws; Game#chars)
+  for (const a of def.abilities) {
+    const es = a && a.kind === 'static' && a.effects, md = es && es.length === 1 && es[0] && es[0].op === 'modal' && es[0].modes;
+    if (!md || !/^as .+? enters, choose (?:one|two|three|an?) abilit(?:y|ies) from among [a-z ,]+\. [^.]+ ha(?:ve|s) each of the chosen abilities\.?$/i.test(String(a.text || '').trim())) continue;
+    const opts = (md.options || []).map(o => [].concat(o));
+    if (!opts.length || !opts.every(o => o.length === 1 && o[0] && o[0].op === 'grant_keyword' && o[0].keyword)) continue;
+    a.effects = opts.map(o => Object.assign({}, o[0], { chosenOnly: true, text: String(a.text).replace(/^[^.]+\.\s*/, '') }));
+  }
   let level = 0;                                     // Class enchantments: abilities after "Level N" need that level
   // T88: an amass effect with no words of its own reads its ability's (read/keyword.js amassOf, cached on the effect)
   { const RK = require('./read/keyword'), walkA = (a, es) => { for (const e of es || []) { if (e && typeof e === 'object') RK.amassOf(e, a); if (e && e.sub) walkA(a, e.sub); } };
@@ -1380,7 +1397,15 @@ function finishDef(def) {
     if (isManaAbility(a) && a.cost && require('./read/activated').read(a, def).handExile) { (def.handMana = def.handMana || []).push(rec); return; }
     if (isManaAbility(a) && !(a.kind === 'mana' && !a.cost && (def.types.has('instant') || def.types.has('sorcery')))) def.manaAbilities.push(rec);
     else if (a.kind === 'triggered' || (a.kind === 'ward_like' && a.trigger)) { if (a.trigger) def.triggers.push(rec); }
-    else if (a.kind === 'activated') def.activated.push(rec);
+    else if (a.kind === 'activated') {
+      // e2 (Gavel of the Righteous): "Equip—Pay {3} or remove a counter from this Equipment": a choice of cost is one ability
+      // per cost (the same text; Game#activatable offers each), "Pay {N}" the mana one and the rest as the data words it
+      const om = a.cost && !a.cost.mana && /^pay ((?:\{[^}]+\})+) or ([a-z].+?)\.?$/i.exec(String(a.cost.other || '').trim());
+      if (om) {
+        def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: om[1].toUpperCase(), other: null }), orCost: 1 }), idx });
+        def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { other: om[2][0].toUpperCase() + om[2].slice(1) }), orCost: 2 }), idx });
+      } else def.activated.push(rec);
+    }
     else if (a.kind === 'replacement') def.replacements.push(rec);
     else {
       // P53d: a static "As long as <condition>, <effects>" the data holds as one branch (Angelic Field Marshal, Skyhunter Strike

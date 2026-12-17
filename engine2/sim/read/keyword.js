@@ -458,10 +458,11 @@ SPECIAL.equip = (def, lines) => {
     if (!qual) return { unread: l };
     // a cost that is not mana alone must be one the activated part reads (the record that spells this line out)
     const cost = m[2].trim();
-    if (/\bor\b/i.test(cost) || /^or\b/i.test(m[3] || '')) return { unread: l };                                  // "Equip {2} or {B}", "Pay {3} or discard a card"
     const flav = t => normLine(t).replace(/^[^—.]{0,40} — (?=equip\b)/, '').replace(/\.$/, '');
+    const orSplit = /^pay (?:\{[^}]+\})+ or [a-z]/i.test(cost) && (def.activated || []).filter(r => r.a && r.a.orCost && flav(r.a.text) === flav(l)).length === 2;   // e2: cards.js one ability per cost
+    if (!orSplit && (/\bor\b/i.test(cost) || /^or\b/i.test(m[3] || ''))) return { unread: l };                                  // "Equip {2} or {B}", "Pay {3} or discard a card"
     const rec = (def.activated || []).find(r => flav(r.a && r.a.text) === flav(l));
-    if (rec) { const RA = require('./activated'); const ra = RA.read(rec.a, def); if (ra && ra.unread) return { unread: l }; }
+    if (rec) { const RA = require('./activated'); if ((def.activated || []).filter(r => r.a && flav(r.a.text) === flav(l)).some(r => { const ra = RA.read(r.a, def); return ra && ra.unread; })) return { unread: l }; }
     else if (!MANA.test(cost.replace(/\s+/g, '')) && (def.activated || []).length) return { unread: l };
     inst.push({ line: l, cost, qual, rider: m[3] || null });
   }
@@ -1940,7 +1941,7 @@ DONE.push('saddle');
 const DISC_WORD = /\bdiscover(?:s|ed)?\b/i;
 function discRead(a, def) {
   const es = regenEffects(a.effects, []), t = String(a.text || '').replace(/\([^)]*\)/g, ' ');
-  if (/\b(?:that player|each player|target player|they) discovers?\b/i.test(t)) return false;   // ("you may discover" is asked by runList: read/optional.js)
+  if (/\b(?:that player|each player|target player|they) discovers?\b/i.test(t) && !(/^[^.]*\. then that player discovers x, where x is its mana value\.?$/i.test(t.trim()) && es.some(e => e && e.op === 'play_from_zone' && require('./play_from_zone').of(e, a, def).who === 'tucked_owner'))) return false;   // (e2: Zoyowa's Justice, the owner of the shuffled card)   // ("you may discover" is asked by runList: read/optional.js)
   const RPZ = require('./play_from_zone');
   const disc = es.filter(e => !e.rdBy && (e.op === 'play_from_zone' && RPZ.of(e, a, def).by === 'discover') || (e.op === 'search_library' && e.rd && e.rd.form === 'discover') || (e.op === 'exile' && (require('./exile').read(e, a, def) || {}).runs) || (e.op === 'reveal' && (require('./reveal').read(e, a, def) || {}).form === 'discover'));   // (T175: filed as a reveal, Hit the Mother Lode)
   if (disc.length) return disc.every(e => { const rd = e.rd || {}; if (rd.unread) return false; if (rd.n !== 'x') return Number.isFinite(rd.n); if (rd.nOf) return true; const x = require('./amount').read(e.n || {}); return !!(x && !x.unread && x.what !== 'probe'); });
@@ -2058,6 +2059,7 @@ SPECIAL.warp = (def, lines) => {
   let cost = null, life = 0, n = 0;
   for (const l of lines) {
     if (!/\bwarp\b/i.test(l)) continue;
+    if (/^you may cast this card from your graveyard using its warp ability\.?$/i.test(l.trim()) && def.castSelfVia === 'warp') continue;   // e2: read/cost.js castSelf (Timeline Culler)
     const m = /^warp\s*(?:[\u2014-]\s*)?((?:\{[^}]+\})+)(?:,\s*pay (\d+) life)?\.?$/i.exec(l.trim());
     if (!m) return { unread: l };
     cost = m[1].toUpperCase(); life = m[2] ? +m[2] : 0; n++;

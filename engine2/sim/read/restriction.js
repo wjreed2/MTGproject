@@ -1042,6 +1042,9 @@ function read(e, a, def, where) {
   // T288 (detector): "each creature attacks each combat if able and attacks a player other than you if able" (Maximum Carnage)
   // read as the keyword must_attack: the "other than you" half is not held (and restrictOnce gives a 'kw' restriction with no
   // controller only to your own creatures): unread, not a silent no-op
+  // e2: "Until your next turn, each creature attacks each combat if able and attacks a player other than you if able" is goad's
+  // own requirement (701.15b), each creature on the battlefield goaded by you until your next turn (table.js ends it then)
+  if (rd.form === 'kw' && where !== 'static' && (rd.kws || []).includes('must_attack') && /(?:^|— )until your next turn, each creature attacks each combat if able and attacks a player other than you if able\.?$/.test(lc(at).trim())) { rd.form = 'goad_each'; delete rd.unread; }
   if (rd.form === 'kw' && where !== 'static' && (rd.kws || []).includes('must_attack') && /\battacks? a player other than you if able\b/.test(lc(at)) && !rd.unread) rd.unread = 'must attack a player other than you: ' + lc(at).slice(0, 90);
   // P23b: "… loses all abilities" is a layer-6 change (613.1f): read/change_type.js loseShape, applied by layers.js
   if ((!r || (r.form === 'lose_kw' && r.unread)) && !rd.st && rd.k === 'loses_abilities') { const ls = require('./change_type').loseShape(e, a, def); if (ls) { delete rd.unread; rd.form = 'shape'; Object.defineProperty(rd, 'shape', { value: ls, enumerable: false, writable: true }); } }
@@ -1077,6 +1080,9 @@ function read(e, a, def, where) {
   if (where === 'static' && !rd.unread) {
     if (!rd.st && !rd.form && !readByPrinted(e, a, def)) rd.unread = (e.text || at).slice(0, 140) || '(no words)';
   } else if (!isStatic && !rd.unread && !rd.form && !readByPrinted(e, a, def)) rd.unread = (e.text || at).slice(0, 140) || '(no words)';
+  // e2 (Teyo, Geometric Tactician −2): "Until your next turn, each player may attack only the nearest opponent in the last chosen
+  // direction and planeswalkers controlled by that opponent": the "choose left or right" before it sets it (read/choose.js attack_dir)
+  if (rd.unread && /^(?:until your next turn, )?each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent\.?$/.test(lc(e.text || '').trim()) && /\bchoose left or right\./.test(lc(at))) { delete rd.unread; rd.form = 'by'; rd.by = 'choose'; }
   // "This artifact can't be sacrificed" / "Spells and abilities your opponents control can't cause you to sacrifice
   // permanents": read by read/sacrifice_forced.js (def.rdSac, Game#sacProtected)
   if (rd.unread && e.restriction_kind === 'cant_be_sacrificed' && (require('./sacrifice_forced').protectLine(e.text || at, def) || (at && require('./sacrifice_forced').protectLine(at, def)))) { delete rd.unread; rd.form = 'by'; rd.by = 'sacrifice_forced'; }   // T36: the data's paraphrase ('these tokens'), then the printed line

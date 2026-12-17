@@ -38,6 +38,8 @@ function readState(rec, def) {
   { const nm = lc(def && (def.frontName || def.name)).split(' // ')[0].trim(); if (nm && s.startsWith(nm + ' ')) s = 'this permanent' + s.slice(nm.length); }
   const all = g => (g.table ? g.table.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf);
   let m;
+  // e2 (Olivia, Crimson Bride's grant): "you don't control a legendary Vampire" is "you control no legendary Vampires"
+  if ((m = /^you don'?t control an? ((?:snow|basic|legendary|other) )?([a-z]+)$/.exec(s))) s = 'you control no ' + (m[1] || '') + m[2] + 's';
   // "you control no Islands" / "you control no other creatures"
   if ((m = /^you control no (other )?([a-z]+)$/.exec(s))) { const k = kindTest(m[2]); if (!k) return null; const other = !!m[1]; return (g, src) => !g.bf.some(o => (!other || o !== src) && !o.phasedOut && k(g, o)); }
   // T148: "you control no snow lands" (Ronom Serpent): a supertype before the kind
