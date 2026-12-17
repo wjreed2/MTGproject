@@ -8,6 +8,7 @@ const cards = require(path.join(__dirname, 'fixtures/parts/e2-cards.json')).card
 
 let passed = 0, failed = 0;
 const check = (label, ok, detail) => { if (ok) passed++; else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ' — ' + JSON.stringify(detail) : ''}`); } };
+const F_sub = (h, o, t) => require('../engine2/sim/filter').hasSub(h, o, t);
 const row = (label, f) => { try { f(); } catch (e) { check(label + ': ran', false, e.stack.split('\n').slice(0, 3).join(' ')); } };
 
 console.log('Vision, Spectral Synthezoid: once during each of your turns, a noncreature or Robot spell from your hand free');
@@ -453,6 +454,32 @@ row('Soulfire Grand Master', () => {
   check('and has lifelink (instants and sorceries you control)', g.you.life === life + 3, [life, g.you.life]);
   const s = H.cast('me:Shock', { aim: 'player:op' });
   check('only the next one: Shock goes to the graveyard', s && s.zone === 'graveyard', s && s.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Welcome to . . .: I — up to one noncreature artifact per opponent becomes a 0/4 Wall while you control the Saga; III destroys Walls');
+row('Welcome to . . .', () => {
+  const N = 'Welcome to . . . // Jurassic Park';
+  const H = mk({ me: [N], op: ['Sol Ring'], op2: ['Mind Stone'] }, { ai: true, cards });
+  const op = H.G('op'), op2 = H.G('op2');
+  const sr = H.put('op:Sol Ring'), ms = H.put('op2:Mind Stone');
+  const w = H.cast('me:' + N);
+  check('I: each opponent\'s artifact is a 0/4 Wall with defender', op.isCreature(sr) && op2.isCreature(ms) && op.chars(sr).toughness === 4 && op.hasKw(sr, 'defender') && F_sub(op, sr, 'wall'), [op.isCreature(sr), op2.isCreature(ms)]);
+  H.turn('me', {});
+  check('II: a 3/3 Dinosaur', H.G('me').bf.some(o => o.def.name === 'Dinosaur'), H.bf('me'));
+  H.turn('me', {});
+  check('III: the Walls are destroyed', sr.zone === 'graveyard' && ms.zone === 'graveyard', [sr.zone, ms.zone]);
+  check('the Saga returns transformed', H.G('me').bf.some(o => /Jurassic Park/.test(o.def.name)), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Welcome to . . . (the Saga leaves)', () => {
+  const N = 'Welcome to . . . // Jurassic Park';
+  const H = mk({ me: [N], op: ['Sol Ring'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'), sr = H.put('op:Sol Ring');
+  const w = H.cast('me:' + N);
+  check('a Wall', op.isCreature(sr));
+  H.G('me').move(w, 'graveyard'); H.settle();
+  check('no longer once you no longer control the Saga', !op.isCreature(sr));
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
