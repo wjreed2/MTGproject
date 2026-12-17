@@ -13,6 +13,7 @@ function read(e, a, def, where) {
   // may top the high bid. The bidding ends if the high bid stands. The high bidder loses life equal to the high bid.": the bidding
   // (effects.js lifeOp 'bid_life': ctx.bidWon for read/branch.js 'bid_won'); the spell is the counter's target after it
   if (/^you and target spell'?s controller bid life\. you start the bidding with a bid of 1\. in turn order, each player may top the high bid\. the bidding ends if the high bid stands\. the high bidder loses life equal to the high bid\.?$/.test(lc(e.text || '').trim())) { rd.form = 'bid_life'; return rd; }
+  if (/^any player may pay half their life, rounded up\.?$/.test(lc(e.text).trim())) { rd.form = 'any_pay_half'; rd.who = 'any'; return rd; }
   const all = w + ' ' + f;
   let m;
   if (where === 'replacement') {
@@ -47,6 +48,8 @@ function read(e, a, def, where) {
     return rd;
   }
   // "you may pay 2 life" / "that player may pay 2 life. If they don't, …" (Umbilicus) / "pay 3 life"
+  // e2 (Temporal Extortion): "any player may pay half their life, rounded up. If a player does, …": each player in turn order may
+  // pay (119.4, 107.1a: rounded up); one who does ends it and the "if a player does" after it is true (effects.js lifeOp)
   const wf = G.fullClause(at, w);
   if ((m = /^(?:(.+?) )?(may )?pays? (?:(\w+|x) life|life equal to)\b/.exec(wf)) && !/\bloses?\b/.test(wf.slice(0, m.index + m[0].length))) {
     rd.form = 'pay'; rd.may = !!m[2];

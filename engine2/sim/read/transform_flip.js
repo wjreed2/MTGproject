@@ -40,7 +40,8 @@ const RULES = [
   [new RegExp('^(you may )?flip (' + SELF + '|it|him|her)$'), m => ({ form: 'flip', may: !!m[1], scope: { k: /^(it|him|her)$/.test(m[2]) ? 'it' : 'self' } })],
   // face down / face up (708)
   [/^(you may )?turn (this (?:face-down )?(?:creature|permanent)|it|this) face up$/, m => ({ form: 'face_up', may: !!m[1], scope: { k: m[2] === 'it' ? 'it' : 'self' } })],
-  [/^(you may )?turn (?:(up to one) )?(?:target|a) face-down (attacking )?(creature|permanent)(?: you control)? face up$/,   // T41: 'a face-down creature you control' (Ugin's Mastery): the same pick among yours, not a target
+  // e2 (Zimone, Mystery Unraveler): "you may turn a permanent you control face up": only a face-down one can be (708.2)
+  [/^(you may )?turn (?:(up to one) )?(?:target|a) (?:face-down (attacking )?(creature|permanent)(?: you control)?|(?:()(creature|permanent)) you control) face up$/,   // T41: 'a face-down creature you control' (Ugin's Mastery): the same pick among yours, not a target
   (m, c) => ({ form: 'face_up', may: !!m[1], scope: { k: 'target', attacking: !!m[3], yours: /you control/.test(c), upTo: !!m[2] } })],
   [/^(you may )?turn (this creature|it|this permanent) face down$/, m => ({ form: 'face_down', may: !!m[1], scope: { k: m[2] === 'it' ? 'it' : 'self' } })],
   // T326: "Turn target creature face down. It's a 2/2 Cyberman artifact creature." (Cyber Conversion): a target turned face down
@@ -74,6 +75,8 @@ const strip = c => c.replace(/^[^:]*: /, '').replace(/^(?:[ivx]+(?:, [ivx]+)* �
 
 /** The effects of the ability that come before this one (subs included). */
 function stepsBefore(a, e) { const flat = []; const walk = es => { for (const x of es || []) { if (!x || typeof x !== 'object') continue; flat.push(x); walk(x.sub); } }; walk(a.effects); const i = flat.indexOf(e); return flat.slice(0, i < 0 ? flat.length : i); }
+// the condition text ("if you control four or more artifacts") of the branch effect whose sub holds e, if any
+function branchCond(a, e) { let hit = null; const walk = es => { for (const x of es || []) { if (!x || typeof x !== 'object' || hit) continue; if (x.op === 'branch' && (x.sub || []).includes(e) && x.condition && typeof x.condition.text === 'string') hit = lc(x.condition.text).replace(/\.$/, ''); walk(x.sub); } }; walk(a && a.effects); return hit; }
 function readOne(e, a, def) {
   const t = (a.text || '').length;
   const own = norm(e.text || '', def), whole = lc(a.text || '');
@@ -91,7 +94,10 @@ function readOne(e, a, def) {
   // "…, remove those counters, transform this artifact, and create …": one instruction in a list, said of the card itself
   if (!own || !/\b(transform|convert|flip|face)\b/.test(own)) {
     const hits = [];
-    for (const s of clauses(a.text)) { const c = norm(s, def); const re = new RegExp('\\b(you may )?(transform|convert|flip) ' + SELF + '(?=$|,| and | or |\\.)', 'g'); let m; while ((m = re.exec(c))) hits.push(m); if (/\b(?:transform|convert|flip) (?!~|this )/.test(c.replace(/\btransform(?:ed|s)\b/g, ''))) hits.push(null); }
+    // e2 (Dowsing Device): "Then transform this artifact if you control four or more artifacts.": the trailing "if …" is
+    // the condition of the branch this effect sits under (the branch checks it, 608.2c)
+    const bc = branchCond(a, e);
+    for (const s of clauses(a.text)) { const c = norm(s, def); const re = new RegExp('\\b(you may )?(transform|convert|flip) ' + SELF + '(?=$|,| and | or |\\.' + (bc ? '| ' + bc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.?$' : '') + ')', 'g'); let m; while ((m = re.exec(c))) hits.push(m); if (/\b(?:transform|convert|flip) (?!~|this )/.test(c.replace(/\btransform(?:ed|s)\b/g, ''))) hits.push(null); }
     // "Then if there are three or more bloodline counters on it, remove those counters and transform it.": "it" is the
     // permanent the counters are on, the one this ability put them on (itself)
     for (const s2 of clauses(a.text)) { const c = norm(s2, def); const mm = /^then if there are [a-z]+ or more [a-z]+ counters on (?:it|~|this [a-z]+), (you may )?remove (?:those counters|all of them|them)(?:,| and) transform it(?:$|,| and )/.exec(c); if (mm && new RegExp('\\bcounter on ' + SELF).test(norm(a.text, def))) return { form: 'transform', may: false, afterMay: !!mm[1], scope: { k: 'self' }, then: null, _t: t }; }

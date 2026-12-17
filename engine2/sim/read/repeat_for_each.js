@@ -55,6 +55,32 @@ function subRd(x, a, def) { if (x.rd) return x.rd; const R = { lose_life: './los
 function readWords(s, e, a, kind, def) {
   let m;
   const sub = (e.sub || []).filter(Boolean), sub0 = sub[0];
+  // e2 (Topography Tracker): "instead it explores, then it explores again": the explore replacement (read/explore.js TWICE;
+  // effects.js explore doubles each explore)
+  if (require('./explore').TWICE.test(String((a && a.text) || '').trim())) return { form: 'by', by: 'explore' };
+  // e2 (Oversimplify): "Exile all creatures. Each player creates a 0/0 green and blue Fractal creature token and puts a number of
+  // +1/+1 counters on it equal to the total power of creatures they controlled that were exiled this way.": one reading of both
+  // sentences (effects.js 'oversimplify': each player's total, last known power as they left, 608.2h); the exile before it and
+  // the steps under it are this reading's
+  if (/^exile all creatures\. each player creates a 0\/0 [a-z ]+ fractal creature token and puts a number of \+1\/\+1 counters on it equal to the total power of creatures they controlled that were exiled this way\.?$/.test(lc(a && a.text).trim())
+    && sub.length === 2 && sub0.op === 'create_token' && sub0.token && sub[1].op === 'put_counter') {
+    const ex = ((a && a.effects) || []).filter(x => x && x.op === 'exile');
+    if (ex.length === 1) { for (const x of [ex[0], sub0, sub[1]]) Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+      return { form: 'oversimplify' }; } }
+  // e2 (Chaos Defiler): "for each opponent, choose a nonland permanent that player controls. Destroy one of them chosen at
+  // random.": a choice (not a target) among each opponent's nonland permanents, then one of the chosen destroyed at random
+  // (effects.js 'choose_destroy_random'); the destroy under it is this reading's
+  if (/^for each opponent, choose an? nonland permanent that player controls\. destroy one of them chosen at random$/.test(s) && sub.length === 1 && sub0.op === 'destroy') {
+    Object.defineProperty(sub0, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+    return { form: 'choose_destroy_random' }; }
+  // e2 (Rakdos, the Showstopper): "flip a coin for each creature that isn't a Demon, Devil, or Imp. Destroy each creature whose
+  // coin comes up tails.": one flip per such creature (705), then the tails ones destroyed at once (effects.js 'coin_destroy');
+  // the flip under it and the destroy after it are this reading's (rdBy)
+  { const mm = /^(?:when [^,]+, )?flip a coin for each creature that isn'?t an? ([a-z]+(?:, [a-z]+)*,? or (?:an? )?[a-z]+)\. destroy each creature whose coin comes up tails\.?$/.exec(lc(a && a.text).trim());
+    if (mm && sub.length === 1 && sub0.op === 'flip_coin') {
+      const by = x => Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+      const ds = ((a && a.effects) || []).filter(x => x && x.op === 'destroy');
+      if (ds.length === 1) { by(sub0); by(ds[0]); return { form: 'coin_destroy', not: mm[1].split(/,? or |, /).map(w => w.replace(/^an? /, '').trim()).filter(Boolean) }; } } }
   // T326 (Hamlet Vanguard): "This creature enters with two +1/+1 counters on it for each other nontoken Human you control": the
   // enters-with counters (its put_counter) once per such permanent as it enters (effects.js 'enters_each'; read/replacement.js simple)
   if ((m = /^(?:this creature|~) enters with (?:a|one|two|three) \+1\/\+1 counters? on it for each other (nontoken )?([a-z]+) you control$/.exec(s)) && sub.length === 1 && sub0.op === 'put_counter') return { form: 'enters_each', nontoken: !!m[1], sub: m[2] };

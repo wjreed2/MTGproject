@@ -68,7 +68,6 @@
   {"variation": "transform target Incubator token (P49 tail)", "kind": "incubator", "card": "Elvish Vatkeeper", "n": 2, "pt": "4/4"},
   {"variation": "unread (tail)", "kind": "unread", "card": "Ruthless Ripper", "kw": "morph", "noFaceDown": true},
   {"variation": "unread (tail)", "kind": "unread", "card": "Fugitive Codebreaker", "kw": "disguise", "noFaceDown": true},
-  {"variation": "unread (tail)", "kind": "unread", "card": "They Came from the Pipes", "kw": "manifest dread"},
   {"variation": "unread (tail)", "kind": "unread", "card": "Archangel Avacyn", "kw": "transform"}
  ]
 }

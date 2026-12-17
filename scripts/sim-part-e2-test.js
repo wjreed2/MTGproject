@@ -1658,5 +1658,158 @@ row('Ivy, Gleeful Spellthief', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Dowsing Device: whenever it or another artifact you control enters, up to one creature gets +1/+0 and haste; then transform it if you control four or more artifacts');
+row('Dowsing Device', () => {
+  const H = mk({ me: ['Dowsing Device', 'Ornithopter', 'Ornithopter', 'Ornithopter', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); hg.sick = true;
+  const dd = H.put('me:Dowsing Device'); H.settle();
+  check('it enters: the Hill Giant gets +1/+0 and haste; one artifact, no transform', g.chars(hg).power === 4 && g.hasKw(hg, 'haste') && dd.def.name === 'Dowsing Device', [g.chars(hg).power, dd.def.name]);
+  H.put('me:Ornithopter'); H.settle(); H.put('me:Ornithopter'); H.settle();
+  check('three artifacts: still Dowsing Device (+1/+0 twice more)', dd.def.name === 'Dowsing Device' && g.chars(hg).power === 6, [dd.def.name, g.chars(hg).power]);
+  H.put('me:Ornithopter'); H.settle();
+  check('the fourth artifact: it transforms into Geode Grotto', dd.def.name === 'Geode Grotto' && H.log(/transforms into Geode Grotto/).length === 1, [dd.def.name, H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Zimone, Mystery Unraveler: landfall: manifest dread the first time it resolves each turn; otherwise you may turn a permanent you control face up');
+row('Zimone, Mystery Unraveler', () => {
+  const H = mk({ me: ['Zimone, Mystery Unraveler', 'Hill Giant', 'Gray Ogre', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Zimone, Mystery Unraveler');
+  H.put('me:Hill Giant', 'library'); H.put('me:Gray Ogre', 'library');   // the top two: Gray Ogre, Hill Giant
+  g.pilot.chooseMay = () => true;
+  H.put('me:Forest'); H.settle();
+  const fd = g.bf.filter(x => x.faceDown);
+  check('the first land: manifest dread (one face down as a 2/2, the other into the graveyard)', fd.length === 1 && g.you.graveyard.length === 1 && g.chars(fd[0]).power === 2, [fd.length, g.you.graveyard.map(x => x.def.name)]);
+  H.put('me:Forest'); H.settle();
+  check('the second land this turn: no manifest; the face-down Gray Ogre is turned face up', g.bf.filter(x => x.faceDown).length === 0 && g.bf.some(x => x.def.name === 'Gray Ogre') && H.log(/manifest a card/).length === 1, [g.bf.filter(x => x.faceDown).length, H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('They Came from the Pipes: when it enters, manifest dread twice; whenever a face-down creature you control enters, draw a card');
+row('They Came from the Pipes', () => {
+  const H = mk({ me: ['They Came from the Pipes', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const h0 = g.you.hand.length;
+  H.put('me:They Came from the Pipes'); H.settle();
+  check('manifest dread twice: two face-down 2/2s, two cards into the graveyard', g.bf.filter(x => x.faceDown).length === 2 && g.you.graveyard.length === 2, [g.bf.filter(x => x.faceDown).length, g.you.graveyard.length]);
+  check('each face-down creature entering: draw a card (two)', g.you.hand.length - h0 === 2, [g.you.hand.length - h0, H.log(/./, 6)]);
+  const h1 = g.you.hand.length; H.put('me:Hill Giant'); H.settle();
+  check('a face-up creature entering: no draw', g.you.hand.length === h1, [g.you.hand.length, h1]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Topography Tracker: when it enters, create a Map token; if a creature you control would explore, instead it explores, then it explores again');
+row('Topography Tracker', () => {
+  const H = mk({ me: ['Topography Tracker', 'Topography Tracker', 'Hill Giant', 'Gray Ogre', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Topography Tracker'); H.settle();
+  const maps = () => g.bf.filter(x => /Map/.test(x.def.name));
+  check('it enters: a Map token', maps().length === 1, g.bf.map(x => x.def.name));
+  const hg = H.put('me:Hill Giant'); H.put('me:Gray Ogre', 'library'); H.put('me:Craw Wurm', 'library');
+  g.pilot.chooseExploreGraveyard = () => true;
+  const T = g.table; T.active = g; g.phase = 'main1';
+  H.activate('me:' + maps()[0].def.name, 0, { aim: 'me:Hill Giant', pool: ['C'], keepTurn: true });
+  check('the Map: the Hill Giant explores twice (two nonland cards: two +1/+1 counters, both into the graveyard)', (hg.counters || {})['+1/+1'] === 2 && H.log(/Hill Giant explores/).length === 2 && g.you.graveyard.length === 2, [hg.counters, H.log(/./, 6)]);
+  H.put('me:Topography Tracker'); H.settle();
+  const n0 = H.log(/Hill Giant explores/).length;
+  H.activate('me:' + maps()[0].def.name, 0, { aim: 'me:Hill Giant', pool: ['C'], keepTurn: true });
+  check('two Trackers: each applies to each explore: four explores', H.log(/Hill Giant explores/).length - n0 === 4, [H.log(/Hill Giant explores/).length - n0, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Shadow the Hedgehog: each spell you cast has split second if mana from an artifact was spent to cast it; it or another creature with flash or haste dies: draw');
+row('Shadow the Hedgehog', () => {
+  const H = mk({ me: ['Shadow the Hedgehog', 'Sol Ring', 'Divination', 'Divination', 'Island', 'Island', 'Island', 'Island', 'Hill Giant'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'); const sh = H.put('me:Shadow the Hedgehog'); const sr = H.put('me:Sol Ring'); H.put('me:Island');
+  const bolt = H.put('op:Lightning Bolt', 'hand');
+  H.t.running = true; let d = H.cast('me:Divination', { noMana: true, hold: true });
+  let ss = H.t.splitSecond(); a.you.pool.push('R'); let can = !!a.castable(bolt, 'hand'); a.you.pool.length = 0;
+  check('Divination paid with Sol Ring\'s mana: split second on the stack (op can\'t cast Lightning Bolt)', !!d && (d.paidWith || []).includes(sr) && !!(ss && ss.obj === d) && !can, [d && (d.paidWith || []).map(x => x.def.name), ss && ss.obj.def.name, can]);
+  H.t.running = false; H.settle();
+  sr.tapped = true; H.put('me:Island'); H.put('me:Island'); H.put('me:Island');
+  H.t.running = true; d = H.cast('me:Divination', { noMana: true, hold: true });
+  ss = H.t.splitSecond(); a.you.pool.push('R'); can = !!a.castable(bolt, 'hand'); a.you.pool.length = 0;
+  check('paid with Islands only: no split second', !!d && !ss && can, [d && (d.paidWith || []).map(x => x.def.name), ss && ss.obj.def.name, can]);
+  H.t.running = false; H.settle();
+  const hg = H.put('me:Hill Giant'); let h = g.you.hand.length; g.destroy(hg); H.settle();
+  check('a creature without flash or haste dies: no draw', g.you.hand.length === h, [g.you.hand.length - h]);
+  h = g.you.hand.length; g.destroy(sh); H.settle();
+  check('Shadow (haste) dies: draw a card', g.you.hand.length === h + 1, [g.you.hand.length - h]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Rakdos, the Showstopper: when it enters, flip a coin for each creature that isn\'t a Demon, Devil, or Imp; destroy each whose coin comes up tails');
+row('Rakdos, the Showstopper', () => {
+  const H = mk({ me: ['Rakdos, the Showstopper', 'Gray Ogre'], op: ['Hill Giant', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const go = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant'), cw = H.put('op:Craw Wurm');
+  const seq = [0.1, 0.9, 0.9]; g.rng = () => (seq.length ? seq.shift() : 0.1);   // heads, tails, tails
+  const rk = H.put('me:Rakdos, the Showstopper'); H.settle();
+  check('three flips (Rakdos, a Demon, gets none)', H.log(/coin flip:/).length === 3, H.log(/./, 8));
+  check('heads: the Gray Ogre stays; tails: the Hill Giant and the Craw Wurm are destroyed; Rakdos stays', rk.zone === 'battlefield' && go.zone === 'battlefield' && hg.zone === 'graveyard' && cw.zone === 'graveyard', [rk.zone, go.zone, hg.zone, cw.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Chaos Defiler: enters or dies: for each opponent, choose a nonland permanent that player controls; destroy one of them at random');
+row('Chaos Defiler', () => {
+  const H = mk({ me: ['Chaos Defiler'], op: ['Hill Giant', 'Forest'], op2: ['Craw Wurm', 'Sol Ring'] }, { ai: true, cards });
+  const g = H.G('me');
+  const hg = H.put('op:Hill Giant'), fo = H.put('op:Forest'), cw = H.put('op2:Craw Wurm'), sr = H.put('op2:Sol Ring');
+  const seq = [0.9]; g.rng = () => (seq.length ? seq.shift() : 0.1);   // the random pick: the second chosen
+  const c = H.put('me:Chaos Defiler'); H.settle();
+  check('enters: one nonland permanent chosen from each opponent (never the Forest); one of the two destroyed at random', H.log(/chooses /).length === 2 && fo.zone === 'battlefield' && [hg, cw].filter(o => o.zone === 'graveyard').length === 1 && sr.zone === 'battlefield', [H.log(/./, 4), hg.zone, cw.zone, sr.zone]);
+  g.rng = () => 0.1; g.destroy(c); H.settle();
+  check('dies: again (op2 has only Sol Ring left nonland; the pick is the first chosen)', H.log(/chooses /).length === 4 && fo.zone === 'battlefield' && hg.zone === 'graveyard', [H.log(/./, 4), hg.zone, sr.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Temporal Extortion: when you cast it, any player may pay half their life, rounded up; if a player does, counter it; take an extra turn');
+for (const lowLife of [false, true]) row('Temporal Extortion' + (lowLife ? ' (no one can spare the life)' : ''), () => {
+  const H = mk({ me: ['Temporal Extortion'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'), c = H.G('op2'); if (lowLife) { a.you.life = 15; c.you.life = 12; }
+  const te = H.cast('me:Temporal Extortion');
+  if (!lowLife) check('op pays half its life (20 of 40), the spell is countered: no extra turn', a.you.life === 20 && c.you.life === 40 && H.log(/Temporal Extortion is countered/).length === 1 && !H.log(/extra turn/).length, [a.you.life, c.you.life, H.log(/./, 4)]);
+  else check('no one pays: the extra turn', a.you.life === 15 && c.you.life === 12 && H.log(/you take an extra turn after this one/).length === 1, [a.you.life, c.you.life, H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Combustion Man: whenever he attacks, destroy target permanent unless its controller has him deal damage to them equal to his power');
+for (const low of [false, true]) row('Combustion Man' + (low ? ' (the controller can\'t spare the life)' : ''), () => {
+  const H = mk({ me: ['Combustion Man'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'); const cm = H.put('me:Combustion Man'); cm.sick = false; const cw = H.put('op:Craw Wurm');
+  if (low) a.you.life = 12;
+  const l0 = a.you.life, pw = g.chars(cm).power;
+  H.turn('me', { attack: [['me:Combustion Man', 'op2']] });
+  if (!low) check('op takes damage equal to his power instead: the Craw Wurm stays', cw.zone === 'battlefield' && l0 - a.you.life === pw, [cw.zone, l0 - a.you.life, pw, H.log(/Combustion|destroy|damage/, 5)]);
+  else check('op at 12 life declines: the Craw Wurm is destroyed, no damage', cw.zone === 'graveyard' && a.you.life === l0, [cw.zone, a.you.life, H.log(/Combustion|destroy|damage/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Skullport Merchant: when it enters, create a Treasure; {1}{B}, sacrifice another creature or a Treasure: draw a card');
+row('Skullport Merchant', () => {
+  const H = mk({ me: ['Skullport Merchant', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sm = H.put('me:Skullport Merchant'); H.settle();
+  const tr = g.bf.find(x => /Treasure/.test(x.def.name));
+  check('it enters: a Treasure', !!tr, g.bf.map(x => x.def.name));
+  let h = g.you.hand.length; let r = H.activate('me:Skullport Merchant', 0, { pool: ['B', 'C'] });
+  check('sacrifice the Treasure: draw a card', r === true && g.you.hand.length === h + 1 && tr.zone !== 'battlefield', [r, g.you.hand.length - h]);
+  const hg = H.put('me:Hill Giant'); h = g.you.hand.length; r = H.activate('me:Skullport Merchant', 0, { pool: ['B', 'C'] });
+  check('sacrifice another creature (the Hill Giant): draw a card', r === true && g.you.hand.length === h + 1 && hg.zone === 'graveyard' && sm.zone === 'battlefield', [r, hg.zone, sm.zone]);
+  r = H.activate('me:Skullport Merchant', 0, { pool: ['B', 'C'] });
+  check('nothing else to sacrifice (not itself): it can\'t be activated', r === null && sm.zone === 'battlefield', [r, sm.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Oversimplify: exile all creatures; each player creates a 0/0 Fractal with +1/+1 counters equal to the total power of their creatures exiled this way');
+row('Oversimplify', () => {
+  const H = mk({ me: ['Oversimplify', 'Hill Giant'], op: ['Craw Wurm', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'), c = H.G('op2');
+  const hg = H.put('me:Hill Giant'), cw = H.put('op:Craw Wurm'), go = H.put('op:Gray Ogre');
+  H.cast('me:Oversimplify');
+  const fr = h => h.bf.filter(o => h.isCreature(o));
+  check('all three creatures exiled', [hg, cw, go].every(o => o.zone === 'exile'), [hg.zone, cw.zone, go.zone]);
+  check('me: a Fractal with 3 counters (the Hill Giant); op: 8 (Craw Wurm 6 + Gray Ogre 2)', fr(g).length === 1 && g.chars(fr(g)[0]).power === 3 && fr(a).length === 1 && a.chars(fr(a)[0]).power === 8, [fr(g).map(o => g.chars(o).power), fr(a).map(o => a.chars(o).power)]);
+  check('op2 (nothing exiled): a 0/0 Fractal, which dies', fr(c).length === 0 && H.log(/op2 creates a Fractal with 0/).length === 1, [fr(c).length, H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

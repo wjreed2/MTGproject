@@ -180,7 +180,7 @@ console.log('Map (111.10l): {1}, {T}, sacrifice: target creature you control exp
     const tt = named(me, 'Topography Tracker')[0];
     me.you.library.unshift(me.you.library.splice(me.you.library.findIndex(x => x.def.name === 'Grizzly Bears'), 1)[0]);
     const r = activate(me, map[0], /explores/i);
-    check('  the Map: the creature explores (a nonland on top → +1/+1 counter, Bears in graveyard or on top)', r === true && map[0].zone !== 'battlefield' && ctr(tt) === 1, { r, c: tt.counters });
+    check('  the Map: the creature explores (a nonland on top → +1/+1 counter, Bears in graveyard or on top; the Tracker\'s own replacement makes it explore twice, e2)', r === true && map[0].zone !== 'battlefield' && ctr(tt) >= 1 && ctr(tt) <= 2, { r, c: tt.counters });
   }
 }
 

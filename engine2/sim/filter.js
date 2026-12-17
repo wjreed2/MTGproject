@@ -30,6 +30,12 @@ function interpretText(text) {
   let rest = key;
   const preds = [];
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
+  // e2 (Skullport Merchant): "Sacrifice another creature or a Treasure": a card type or a subtype ("another" is the filter's
+  // own `other`), either one fits
+  { const om = /^(?:another |an? )?(creature|artifact|enchantment|land|planeswalker) or an? ([a-z]+)$/.exec(rest);
+    if (om && require('./read/filter').isSub(om[2])) { const ty = om[1], sub = om[2];
+      const out = { preds: [(g, o) => (ty === 'creature' ? (o.home || g).isCreature(o) : o.def.types.has(ty)) || (o.def.subLc || []).includes(sub)], unknown: false, words: [] };
+      textCache.set(key, out); return out; } }
   // e2: "noncreature; up to one per opponent" (Welcome to . . .): the count is the effect's scope (up_to, each_opponent), not a quality
   eat(/;\s*up to one (?:per|for each) (?:opponent|player)$/);
   // P35: "with mana value less than or equal to the number of cards in your hand", "power less than or equal to the number of

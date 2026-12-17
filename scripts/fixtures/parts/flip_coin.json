@@ -364,14 +364,13 @@
   },
   {
    "card": "Rakdos, the Showstopper",
-   "variation": "tail: unread",
+   "variation": "read since e2 (read/repeat_for_each.js coin_destroy; the destroy is sim-part-e2's)",
    "text": "",
    "steps": [
     {
      "put": "me:Rakdos, the Showstopper"
     }
-   ],
-   "unreadOk": true
+   ]
   }
  ]
 }

@@ -1314,6 +1314,8 @@ function tokenForms(name, s, def) {
   // counters on (amount.js 'amassed', effects.js ctx.amassed), not a token of its own
   if (name === 'amass' && /\bwhere x is the amassed army'?s power\b/.test(s)) out.push('amassed');
   if (new RegExp('\\bsacrific(?:e|es|ed|ing) ' + NUMWORD + '?\\s?(?:untapped |tapped )?(?:[a-z]+ )?' + N + '\\b').test(s)) out.push('sacrifice');
+  // e2 (Skullport Merchant): "Sacrifice another creature or a Treasure": the cost's filter takes either (filter.js interpretText)
+  else if (new RegExp('\\bsacrific(?:e|es|ed|ing) (?:another |an? )?(?:creature|artifact|enchantment|land|planeswalker) or an? ' + N + '\\b').test(s)) out.push('sacrifice');
   if (new RegExp('\\b(?:for each|number of|the number of) (?:[a-z]+ )?' + N + '\\b').test(s)) out.push('count');
   if (new RegExp('\\bif you control (?:\\w+ or more|at least \\w+) ' + N + '\\b').test(s)) out.push('count');
   if (name === 'incubate' && /\bincubates? (?:\d+|x) x times\b/.test(s)) return [];   // P47: 'incubate 3 X times' (Progenitor Exarch): X is not carried to the trigger
@@ -1747,7 +1749,15 @@ function manifestDreadEffects(def) {
       const steps = o => { const l = [].concat(o || []).map(lc0); return l.length >= 2 && l[0] === 'look at the top two cards of your library' && l.slice(1).every(x => /^(?:then )?(?:put )?(?:one|it) onto the battlefield face down as a 2\/2 creature$|^(?:and |then )?(?:put )?the other into your graveyard$/.test(x)); };
       for (const e of effs) if (e && e.op === 'modal' && e.modes && Array.isArray(e.modes.options)) e.modes.options = e.modes.options.map(o => (steps(o) ? [MD_EFFECT()] : o));
     }
+    // e2 (Zimone, Mystery Unraveler): "manifest dread if this is the first time this ability has resolved this turn": a branch
+    // whose sub the data spelled out as the reminder's steps: the keyword's own effect under the branch's condition
+    { const lc1 = e => String((e && e.text) || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase().replace(/\.$/, '');
+      const steps1 = o => { const l = [].concat(o || []).map(lc1); return l.length >= 2 && l[0] === 'look at the top two cards of your library' && l.slice(1).every(x => /^(?:then )?(?:put )?(?:one|it) onto the battlefield face down as a 2\/2 creature$|^(?:and |then )?(?:put )?the other into your graveyard$/.test(x)); };
+      for (const e of effs) if (e && e.op === 'branch' && /^manifest dread if /.test(lc1(e)) && steps1(e.sub)) { e.sub = [MD_EFFECT()]; try { Object.defineProperty(a, 'rdMd', { value: true, enumerable: false }); } catch (_) { /* frozen */ } } }
+    if (a.rdMd) continue;
     if (/^manifest dread\.?$/.test(t)) a.effects = [MD_EFFECT()];
+    // e2 (They Came from the Pipes): "manifest dread twice": the keyword action, done two times in a row (701.62)
+    else if (/^manifest dread twice\.?$/.test(t)) a.effects = [MD_EFFECT(), MD_EFFECT()];
     else if (/^manifest dread, then attach this equipment to that creature\.?$/.test(t)) { const at = effs.find(e => e && e.op === 'attach'); if (!at) continue; a.effects = [MD_EFFECT(), Object.assign({}, at, { keyword: null, text: 'then attach this Equipment to that creature' })]; }
     else if (/^manifest the top (card|two cards) of your library\.?$/.test(t) && effs.length === 1) a.effects = [M_EFFECT(t)];
     else {

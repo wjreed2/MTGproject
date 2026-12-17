@@ -83,6 +83,7 @@ function classify(rec) {
   if (require('./discard').LENG.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };   // e2 (Library of Leng): read/discard.js lengOf, Game#discard
   if (/if you would copy a spell one or more times, instead copy it that many times plus an additional time/.test(text)) return { kind: 'read_elsewhere' };
   if (/if you would gain life, you gain twice that much life instead/.test(text)) return { kind: 'read_elsewhere' };
+  if (require('./explore').TWICE.test(String(a.text || '').trim())) return { kind: 'read_elsewhere' };   // e2 (Topography Tracker): effects.js explore
   // The keyword itself extracted as a replacement ("Infect" on Blight Mamba): Game#damageCreature / damageOpp read the
   // keyword (Game#audit keeps the card blocking if its keyword list lacks it).
   if (/^(infect|wither)\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere', keyword: lc(a.text).trim().replace(/\.$/, '') };   // Game#gainLife (Rhox Faithmender)   // effects copy_spell (Twinning Staff)

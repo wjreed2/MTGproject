@@ -4941,7 +4941,11 @@ const OPS = {
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'explore: how many times');
     const at = who.bfEntries || 0, wasOn = who.zone === 'battlefield';
     const h = (wasOn && who.home) || g;                                            // its controller (last known, once it has left)
-    for (let i = 0; i < n && !h.over; i++) {
+    // e2 (Topography Tracker, read/explore.js TWICE): each "instead it explores, then it explores again" its controller has doubles
+    // every explore of a creature still under that control (614.5: each applies once to each explore)
+    let N = n;
+    if (wasOn && (who.home || g) === h && (h.isCreature ? h.isCreature(who) : true)) for (const o of h.bf) if (!o.neutered && o.def && (o.def.replacements || []).some(r => r && r.a && RXP.TWICE.test(String(r.a.text || '').trim()))) N *= 2;
+    for (let i = 0; i < N && !h.over; i++) {
       const still = wasOn && who.zone === 'battlefield' && (who.bfEntries || 0) === at && (who.home || g) === h;
       const card = h.you.library[0] || null, land = !!(card && card.def.isLand);
       if (!card) { h.note(`    ${who.def.name} explores: the library is empty`); if (still) h.addCounter(who, '+1/+1', 1); }   // no land revealed: 'otherwise'
@@ -8029,6 +8033,39 @@ const OPS = {
     // the forms runList acts on itself (shares_type, colour_counter, removed_ctl_token) never reach here
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
     const sub0 = (e.sub || [])[0];
+    if (rd.form === 'oversimplify') {                                             // e2 (Oversimplify: read/repeat_for_each.js)
+      if (ctx.announcing) return false;
+      const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
+      const sum = new Map(seats.map(h => [h, 0]));
+      // (their powers as they all were before any left: one exile of all at once)
+      const all = seats.flatMap(h => h.bf.filter(o => h.isCreature(o)).map(o => [h, o, (o.home || h).chars(o).power | 0]));
+      for (const [h, o, pw] of all) if (o.zone === 'battlefield') { (o.home || h).move(o, 'exile'); if (o.zone === 'exile') { sum.set(h, sum.get(h) + Math.max(0, pw)); (ctx.exiled = ctx.exiled || []).push(o); } }
+      const td = tokenDef(sub0.token);
+      for (const h of seats) { const t = h.createToken(td, {}); if (!t) continue; const n = sum.get(h); if (n > 0) h.addCounter(t, '+1/+1', n); h.note(`    ${h.name} creates a Fractal with ${n} +1/+1 counter${n === 1 ? '' : 's'}`); }
+      return true;
+    }
+    if (rd.form === 'choose_destroy_random') {                                    // e2 (Chaos Defiler: read/repeat_for_each.js)
+      if (ctx.announcing) return false;
+      const picks = [];
+      for (const p of g.livingOpps ? g.livingOpps() : []) { const h = p.game; if (!h) continue;
+        const cands = h.bf.filter(o => !h.isLandObj(o)); if (!cands.length) continue;
+        const pick = (g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, cands, 1, 'destroy', () => cands) : [])[0] || cands[0];
+        g.note(`    chooses ${pick.def.name} (${h.name})`); picks.push([h, pick]); }
+      if (!picks.length) return false;
+      const [h, o] = picks[Math.floor(g.rng() * picks.length)];
+      g.note(`    at random: ${o.def.name}`);
+      if (o.zone === 'battlefield') (o.home || h).destroy(o, { src: ctx.src });
+      return true;
+    }
+    if (rd.form === 'coin_destroy') {                                             // e2 (Rakdos, the Showstopper: read/repeat_for_each.js)
+      if (ctx.announcing) return false;
+      const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
+      const all = seats.flatMap(h => h.bf.filter(o => h.isCreature(o) && !rd.not.some(t => F.hasSub(h, o, t))).map(o => [h, o]));
+      const tails = [];
+      for (const [h, o] of all) { const c = F.flipCoins(g, Object.assign({}, ctx), ctx.src, { until: false }); g.note(`    ${o.def.name}: ${c.lost ? 'tails' : 'heads'}`); if (c.lost) tails.push([h, o]); }
+      for (const [h, o] of tails) if (o.zone === 'battlefield') (o.home || h).destroy(o, { src: ctx.src });
+      return true;
+    }
     if (rd.form === 'enters_each') {   // T326 (Hamlet Vanguard): the enters-with counters once per other such permanent you control
       if (ctx.announcing || !sub0) return false;
       const me = ctx.src, k = g.bf.filter(o => o !== me && o.zone === 'battlefield' && !(rd.nontoken && o.isToken) && F.hasSub(g, o, rd.sub)).length;
@@ -11026,6 +11063,15 @@ function removal(g, e, ctx, act) {
       if (!g.table) return skip(g, ctx, 'unless its controller pays: no table');
       if (g.table.payTax(g, { game: og }, n, { kind: 'other', src: ctx.src, effect: e, obj: o, by: g })) return false;
       return act0(o, h); }; }
+  // e2 (Combustion Man, rd.unlessDmg): the object's controller may have the source deal it damage equal to the source's power
+  // (last known, 608.2h) instead; the AI takes it when it keeps 10 or more life, a person is asked
+  if (xr && xr.unlessDmg && !ctx.announcing) { const act0 = act;
+    act = (o, h) => { const og = (o && o.home) || h || g, src = ctx.src, n = Math.max(0, src ? ((src.home || g).chars(src).power | 0) : 0);
+      const yes = og.isHuman && og.pilot.chooseMay ? !!og.pilot.chooseMay(og, ctx, `take ${n} damage from ${src ? src.def.name : 'it'} instead`, { damage: n }) : og.you.life - n >= 10;
+      if (yes) { g.note(`    ${og.name} has ${src ? src.def.name : 'it'} deal ${n} damage to them instead`);
+        if (og === g) g.damageYou(n, src); else { const opp = (g.opps || []).find(p => p.game === og); if (opp) g.damageOpp(opp, n, { src, damage: true }); }
+        return false; }
+      return act0(o, h); }; }
   // T326 (Capricious Efreet, read/destroy.js rand_of): one target permanent you control and up to N an opponent controls; as it
   // resolves, one of those still legal is destroyed at random
   if (xr && xr.form === 'rand_of') {
@@ -13746,6 +13792,17 @@ function lifeOp(g, e, ctx) {
   const rd = rdLife(e, ctx);
   if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'life not read: ' + rd.unread);
   if (rd.form === 'replace' || rd.form === 'part') return false;           // Game#lifeAfter reads the mod; another effect does the rest
+  if (rd.form === 'any_pay_half') {   // e2 (Temporal Extortion; read/lose_life.js): each player in turn order (101.4) may pay
+    if (ctx.announcing) return false;
+    const T = g.table, all = T ? T.games.filter(h => !h.lost && !h.eliminated) : [g], i0 = Math.max(0, all.indexOf(T && T.active ? T.active : g));
+    for (let k = 0; k < all.length; k++) { const h = all[(i0 + k) % all.length]; const n = Math.ceil(Math.max(0, h.you.life) / 2);
+      if (n <= 0 || (T && T.costBanWhy && T.costBanWhy(h, 'life'))) continue;
+      // the AI pays to stop another player's spell when it keeps enough life (10 or more after paying); a person is asked
+      const yes = h.isHuman && h.pilot.chooseMay ? !!h.pilot.chooseMay(h, ctx, 'pay ' + n + ' life (half your life)', { life: n }) : h !== g && h.you.life - n >= 10;
+      if (yes) { h.loseLife(n, { pay: true }); h.note(`    ${h.name} pays ${n} life (half, rounded up)`); return true; }
+    }
+    return false;
+  }
   if (rd.form === 'bid_life') {   // T326 (Mages' Contest; read/lose_life.js)
     const T = g.table;
     // "target spell": chosen as it is cast (601.2c; the one it was aimed at, else the AI's pick among others' spells), kept for the
