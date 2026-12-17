@@ -15272,5 +15272,17 @@ row('Chancellor enters with Gray Ogre out: two Goblins (X counts itself and Gray
   check('two hasty Goblins', gob.length === 2, [gob.length, H.log(/Chancellor|Goblin/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Xenosquirrels: "After you roll a die, you may remove a +1/+1 counter from this creature. If you do, increase or decrease the result
+// by 1." (read/remove_counter.js 'by' roll_die; effects.js adjustDie))
+console.log('Xenosquirrels: after you roll a die, you may remove a +1/+1 counter to move the result by 1');
+for (const [r, nm, want, ctr] of [[0.9, '19', 3, 1], [0.6, '13', 2, 2]]) row(`Contact Other Plane rolls ${nm} with Xenosquirrels out: draws ${want}, ${ctr} counter(s) left`, () => {
+  const H = mk({ me: ['Contact Other Plane', 'Xenosquirrels'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const x = H.put('me:Xenosquirrels'); H.settle(); if (((x.counters || {})['+1/+1'] || 0) !== 2) x.counters = Object.assign({}, x.counters, { '+1/+1': 2 });
+  g.rng = () => r; const sp = H.put('me:Contact Other Plane', 'hand'); const h0 = g.you.hand.length;
+  H.cast('me:Contact Other Plane', { pool: 'U111' }); H.settle();
+  check(`drew ${want}`, sp.zone === 'graveyard' && g.you.hand.length - h0 === want - 1, [g.you.hand.length - h0, H.log(/roll|draw|Xeno/i, 6)]);
+  check(`${ctr} +1/+1 counter(s) on Xenosquirrels`, (x.counters || {})['+1/+1'] === ctr, x.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

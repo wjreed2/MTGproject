@@ -130,6 +130,9 @@ function read(e, a, def) {
   let rd = null;
   if (e.rdMove) rd = { form: 'move' };
   else if (e.rdBy) rd = { form: 'by', by: e.rdBy };
+  // T326 batch E (Xenosquirrels): "After you roll a die, you may remove a +1/+1 counter from this creature. If you do, increase or
+  // decrease the result by 1.": the cost of the die adjust its roll_die sub reads (read/roll_die.js 'adjust', def.diceAdjust; effects.js adjustDie)
+  else if (/^after you roll a die, you may remove a \+1\/\+1 counter from this creature\. if you do, increase or decrease the result by 1\.?$/.test(lc(a && a.text).trim()) && ((a && a.effects) || []).some(x => x && x.op === 'branch' && [].concat(x.sub || []).some(y => y && y.op === 'roll_die'))) rd = { form: 'by', by: 'roll_die' };
   else {
     const own = PD.norm(e.text || '', def).replace(/\.$/, '').trim();
     if (/^(?:you may )?move any number of \+1\/\+1 counters from ~$/.test(own) && e.target && e.target.object && e.target.object.or_self) rd = { form: 'move_any' };
