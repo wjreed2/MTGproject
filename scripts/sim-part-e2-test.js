@@ -3586,6 +3586,29 @@ row('Obeka, Brute Chronologist', () => {
   }
 });
 
+console.log('Boing!: return target creature, then roll a d6; 3 or less, scry that many');
+for (const [r, n] of [[0.1, 1], [0.45, 3], [0.9, 0]]) row('Boing!, roll ' + (Math.floor(r * 6) + 1), () => {
+  const H = mk({ me: ['Boing!'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Hill Giant'); g.rng = () => r;
+  H.cast('me:Boing!', { aim: 'op:Hill Giant' });
+  check('the Giant is returned', H.z('op', 'hand').includes('Hill Giant'), H.log(/Boing|return|bounce/i, 4));
+  const sc = H.log(/\bscr(?:y|ies)\b/i, 6);
+  check(n ? 'scry ' + n : 'no scry (rolled 4+)', n ? sc.some(l => new RegExp('scr(?:y|ies) ' + n + '\\b').test(l)) : !sc.length, [sc, H.log(/roll|die/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Quag Feast: choose target creature, planeswalker, or Vehicle; mill two, then destroy it if its mana value <= cards in your graveyard');
+for (const [tgt, pre, dies] of [['Hill Giant', 2, true], ['Craw Wurm', 0, false], ["Smuggler's Copter", 0, true]]) row('Quag Feast on ' + tgt + ', ' + pre + ' in the graveyard first', () => {
+  const H = mk({ me: ['Quag Feast', 'Grizzly Bears', 'Gray Ogre'], op: [tgt], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const t = H.put('op:' + tgt);
+  for (const n of ['Grizzly Bears', 'Gray Ogre'].slice(0, pre)) H.put('me:' + n, 'graveyard');
+  const gy0 = g.you.graveyard.length;
+  H.cast('me:Quag Feast', { aim: 'op:' + tgt });
+  check('milled two (and the spell itself)', g.you.graveyard.length === gy0 + 3, [gy0, g.you.graveyard.length]);
+  check(dies ? 'destroyed (mana value ' + t.def.mv + ' <= ' + (pre + 2) + ')' : 'stays (mana value ' + t.def.mv + ' > ' + (pre + 2) + ')', dies ? t.zone !== 'battlefield' : t.zone === 'battlefield', [t.zone, H.log(/Quag|destroy/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -360,6 +360,9 @@ function interpretText(text) {
   eat(/\byou control but don'?t own\b/g, (g, o) => o.zone === 'battlefield' && (g.bf || []).includes(o) && !!o.stolen);   // (Game#takeControl: the taken permanent's stand-in, o.stolen)
   eat(/\b(an opponent controls|you don'?t control|your opponents control)\b/g, (g, o) => (g.isForeign ? g.isForeign(o) : !!o.oppOwned));
   eat(/\b(?:an? |another )?(?:creature|artifact) or vehicles?\b/g, null);   // RF3: the type gate in matches() reads it (creature, or a Vehicle)
+  // e2 (Quag Feast): "Choose target creature, planeswalker, or Vehicle. … destroy the chosen permanent": the data's words for the
+  // one target ("the chosen permanent (creature, planeswalker, or Vehicle)"): the type gate in matches() reads the kinds
+  eat(/^\s*the chosen permanent \((?:creature|artifact)(?:, planeswalker)?,? or vehicle\)\s*$/g, null);
   eat(/\bnon-?legendary\b/g, (g, o) => !legendNow(o));
   eat(/\blegendary\b/g, (g, o) => legendNow(o));
   eat(/\bnon-?land\b/g, (g, o) => !o.def.isLand);
@@ -759,7 +762,7 @@ function matches(g, f, obj, src, ref, opts) {
     // A keyword there ("a creature with flying" as sub: ["Flying"], Soulcatcher) is a keyword it must have.
     // T291: "target creature or Vehicle you control" (Tales of Master Seshiro) arrives as types ['creature'] + sub ['Vehicle']: the
     // Vehicle is the other half of the type gate above (RF3), not a subtype every creature must have
-    const orVeh = types.length && /\b(?:creature|artifact)s? or vehicles?\b/i.test(String(f.text || ''));
+    const orVeh = types.length && /\b(?:creature|artifact)s?(?:, planeswalkers?,)? or vehicles?\b/i.test(String(f.text || ''));   // (e2 Quag Feast: "creature, planeswalker, or Vehicle")
     const all = f.sub.map(lc), sup = all.filter(s => SUPERTYPES.has(s)), kws = all.filter(s => KW_SUB.has(s)), want = all.filter(s => !SUPERTYPES.has(s) && !KW_SUB.has(s) && !(orVeh && s === 'vehicle'));
     if (sup.some(s => !(d.supertypes && d.supertypes.has(s)))) return false;
     if (kws.some(k => !kwOf(g, obj, k, ref))) return false;
