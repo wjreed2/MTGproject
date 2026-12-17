@@ -3408,6 +3408,19 @@ row('Dark Sphere', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Transmogrant's Crown: Equip {2} or {B}; equipped creature gets +2/+0; whenever it dies, draw a card");
+row("Transmogrant's Crown", () => {
+  for (const [i, pool] of [[0, ['C', 'C']], [1, ['B']]]) {
+    const H = mk({ me: ["Transmogrant's Crown", 'Hill Giant', 'Island', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const cr = H.put("me:Transmogrant's Crown"), hg = H.put('me:Hill Giant');
+    const r = H.activate("me:Transmogrant's Crown", i, { pool, aim: 'me:Hill Giant' }); H.settle();
+    check('equip paid with ' + pool.join('') + ': attached, Hill Giant 5/3', !!r && cr.attachedTo === hg && H.pt('me:Hill Giant') === '5/3', [r, cr.attachedTo && cr.attachedTo.def.name, H.pt('me:Hill Giant'), H.log(/Crown|equip|attach/i, 4)]);
+    if (i === 1) { const h0 = g.you.hand.length; g.move(hg, 'graveyard'); H.settle();
+      check('it dies: draw a card', g.you.hand.length === h0 + 1, [h0, g.you.hand.length, H.log(/Crown|draw/, 4)]); }
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
