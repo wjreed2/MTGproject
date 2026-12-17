@@ -1839,11 +1839,6 @@
      "the deck check never saw this work: Then you may cast an instant or sorcery spell with mana value less than or equal to the other result from your hand without paying its mana cost.",
      "the engine can't yet do: Then you may cast an instant or sorcery spell with mana value less than or equal to the other result from your hand without paying its mana cost."
     ],
-    "Clay Golem": [
-     "the deck check never saw this work: {6}, Roll a d8: Monstrosity X, where X is the result.",
-     "the engine can't yet do: {6}, Roll a d8: Monstrosity X, where X is the result.",
-     "the engine can't yet do: {6}, Roll a d8: Monstrosity X, where X is the result. Berserk — When this creature becomes monstrous, destroy target permanent."
-    ],
     "Extract Brain": [
      "the deck check never saw this work: You may cast a spell from among them without paying its mana cost.",
      "the engine can't yet do: Target opponent chooses X cards from their hand.",

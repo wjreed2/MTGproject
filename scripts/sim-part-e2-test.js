@@ -3328,6 +3328,112 @@ row('Endless Whispers', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('March from Velis Vel: choose a nonbasic land type; each land you control of that type becomes a copy of target creature you control and gains haste until end of turn');
+row('March from Velis Vel', () => {
+  const H = mk({ me: ['March from Velis Vel', 'Craw Wurm', 'Azorius Guildgate', 'Boros Guildgate', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cw = H.put('me:Craw Wurm'), um = H.put('me:Azorius Guildgate'), ut = H.put('me:Boros Guildgate'), pl = H.put('me:Plains');
+  H.put('me:March from Velis Vel', 'hand'); H.cast('me:March from Velis Vel', { pool: ['U', 'C', 'C'], aim: 'me:Craw Wurm' }); H.settle();
+  const isCopy = o => /Craw Wurm/.test(o.def.name) && g.chars(o).power === 6 && g.isCreature(o);
+  check("chooses Gate: both Guildgates are copies of Craw Wurm; Plains (basic) is not", isCopy(um) && isCopy(ut) && !isCopy(pl), [um.def.name, ut.def.name, pl.def.name, H.log(/March|chooses|cop/, 6)]);
+  check('the copies have haste; Plains and Craw Wurm do not gain it', [um, ut].every(o => g.hasKw(o, 'haste')) && !g.hasKw(pl, 'haste') && !g.hasKw(cw, 'haste'), [[um, ut, pl, cw].map(o => g.hasKw(o, 'haste')), H.log(/haste|gain/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Pit Automaton: {2}, {T}: when you next activate an exhaust ability that isn't a mana ability this turn, copy it");
+row('Pit Automaton', () => {
+  for (const pit of [true, false]) {
+    const H = mk({ me: ['Pit Automaton', 'Loot, the Pathfinder', 'Island', 'Forest', 'Swamp', 'Plains', 'Mountain', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), o = H.G('op'); const pa = H.put('me:Pit Automaton'), lo = H.put('me:Loot, the Pathfinder'); pa.sick = lo.sick = false;
+    const h0 = g.you.hand.length;
+    if (pit) { H.activate('me:Pit Automaton', 0, { pool: ['C', 'C'] }); H.settle(); }
+    H.activate('me:Loot, the Pathfinder', 0, { pool: ['U'] }); H.settle();
+    check(pit ? 'with Pit Automaton: the exhaust draw is copied (6 cards)' : 'without it: 3 cards', g.you.hand.length - h0 === (pit ? 6 : 3), [g.you.hand.length - h0, H.log(/Pit|Loot|cop|draw/i, 8)]);
+    if (pit) { lo.tapped = false; const l0 = o.you.life; H.activate('me:Loot, the Pathfinder', 1, { pool: ['R'], aim: 'op' }); H.settle();
+      check('only the next one: the second exhaust ability (3 damage) is not copied', l0 - o.you.life <= 3, [l0, o.you.life, H.log(/Loot|cop|damage/i, 6)]); }
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log('Flash Thompson, Spider-Fan: when it enters, choose one or both: Heckle (tap target creature), Hero Worship (untap target creature)');
+row('Flash Thompson', () => {
+  for (const modes of [[0, 1], [0], [1]]) {
+    const H = mk({ me: ['Flash Thompson, Spider-Fan', 'Hill Giant'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const hg = H.put('me:Hill Giant'), cw = H.put('op:Craw Wurm'); hg.tapped = true;
+    g.pilot.chooseModes = () => modes.slice();
+    H.put('me:Flash Thompson, Spider-Fan', 'hand'); H.cast('me:Flash Thompson, Spider-Fan', { pool: ['W', 'C'], modes });
+    H.settle();
+    check('modes ' + modes.join('+') + ': Craw Wurm ' + (modes.includes(0) ? 'tapped' : 'untapped') + ', Hill Giant ' + (modes.includes(1) ? 'untapped' : 'still tapped'), cw.tapped === modes.includes(0) && hg.tapped === !modes.includes(1), [cw.tapped, hg.tapped, H.log(/Flash|tap|Heckle|Hero/, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Slumbering Dragon: can't attack or block unless it has five or more +1/+1 counters on it; a counter whenever a creature attacks you");
+row('Slumbering Dragon', () => {
+  for (const n of [0, 5]) {
+    const H = mk({ me: ['Slumbering Dragon'], op: [], op2: [] }, { ai: true, cards });
+    const sd = H.put('me:Slumbering Dragon'); sd.sick = false; if (n) H.G('me').addCounter(sd, '+1/+1', n);
+    const o = H.G('op'), l0 = o.you.life;
+    H.turn('me', { attack: [['me:Slumbering Dragon', 'op']] });
+    check(n + ' counters: ' + (n ? 'attacks' : 'cannot attack'), n ? o.you.life < l0 : o.you.life === l0, [l0, o.you.life, H.log(/Dragon|attack/, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+  for (const n of [3, 4]) {
+    const H = mk({ me: ['Slumbering Dragon'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    const sd = H.put('me:Slumbering Dragon'), hg = H.put('op:Hill Giant'); sd.sick = false; hg.sick = false; H.G('me').addCounter(sd, '+1/+1', n);
+    const g = H.G('me'), l0 = g.you.life;
+    H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Slumbering Dragon': 'op:Hill Giant' } } });
+    check(n + ' counters, Hill Giant attacks: the trigger makes it ' + (n + 1) + (n + 1 >= 5 ? ': it blocks (no damage to me)' : ': it cannot block (3 damage to me)'), ((sd.counters || {})['+1/+1'] || 0) === n + 1 && (n + 1 >= 5 ? g.you.life === l0 : g.you.life === l0 - 3), [sd.counters, l0, g.you.life, H.log(/Dragon|block|Giant/, 8)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log('Clay Golem: {6}, Roll a d8: Monstrosity X, where X is the result; Berserk: when it becomes monstrous, destroy target permanent');
+row('Clay Golem', () => {
+  const H = mk({ me: ['Clay Golem'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cg = H.put('me:Clay Golem'), cw = H.put('op:Craw Wurm'); cg.sick = false;
+  g.rng = () => 4 / 8;   // the d8 comes up 5
+  H.activate('me:Clay Golem', 0, { pool: ['C', 'C', 'C', 'C', 'C', 'C'], aim: 'op:Craw Wurm' }); H.settle();
+  check('the d8 (5): 5 +1/+1 counters, monstrous; Berserk destroys Craw Wurm', ((cg.counters || {})['+1/+1'] || 0) === 5 && cg.monstrous && cw.zone === 'graveyard', [cg.counters, cg.monstrous, cw.zone, H.log(/Golem|roll|monstrous|destroy/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Dark Sphere: {T}, sacrifice it: the next time a source of your choice would deal damage to you this turn, prevent half that damage, rounded down');
+row('Dark Sphere', () => {
+  const H = mk({ me: ['Dark Sphere'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ds = H.put('me:Dark Sphere'); const l0 = g.you.life;
+  g.pilot.chooseSource = (gg, c) => c.find(x => x.def.name === 'Lightning Bolt') || c[0];
+  H.resp.me = (gg, v) => { if (!v.top || v.top.g === gg) return null; H.resp.me = null; H.activate('me:Dark Sphere', 0, { keepTurn: true, hold: true }); return null; };
+  H.put('op:Lightning Bolt', 'hand'); H.cast('op:Lightning Bolt', { aim: 'player:me', pool: ['R'], hold: true }); H.settle();
+  check('Lightning Bolt (3): 1 prevented (half, rounded down), I lose 2; Dark Sphere sacrificed', l0 - g.you.life === 2 && ds.zone === 'graveyard', [l0, g.you.life, ds.zone, H.log(/Sphere|prevent|Bolt|damage/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Transmogrant's Crown: Equip {2} or {B}; equipped creature gets +2/+0; whenever it dies, draw a card");
+row("Transmogrant's Crown", () => {
+  for (const [i, pool] of [[0, ['C', 'C']], [1, ['B']]]) {
+    const H = mk({ me: ["Transmogrant's Crown", 'Hill Giant', 'Island', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const cr = H.put("me:Transmogrant's Crown"), hg = H.put('me:Hill Giant');
+    const r = H.activate("me:Transmogrant's Crown", i, { pool, aim: 'me:Hill Giant' }); H.settle();
+    check('equip paid with ' + pool.join('') + ': attached, Hill Giant 5/3', !!r && cr.attachedTo === hg && H.pt('me:Hill Giant') === '5/3', [r, cr.attachedTo && cr.attachedTo.def.name, H.pt('me:Hill Giant'), H.log(/Crown|equip|attach/i, 4)]);
+    if (i === 1) { const h0 = g.you.hand.length; g.move(hg, 'graveyard'); H.settle();
+      check('it dies: draw a card', g.you.hand.length === h0 + 1, [h0, g.you.hand.length, H.log(/Crown|draw/, 4)]); }
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log('Reckless Blaze: 5 damage to each creature; whenever a creature you control dealt damage this way dies this turn, add {R}');
+row('Reckless Blaze', () => {
+  const H = mk({ me: ['Reckless Blaze', 'Hill Giant', 'Gray Ogre', 'Craw Wurm'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre'), cw = H.put('me:Craw Wurm'), oh = H.put('op:Hill Giant');
+  H.put('me:Reckless Blaze', 'hand'); H.cast('me:Reckless Blaze', { pool: ['R', 'R', 'C', 'C', 'C'], hold: true, keepPool: true }); H.settle();
+  const reds = g.you.pool.filter(m => m === 'R').length;
+  check('Hill Giant, Gray Ogre and the opponent\'s Hill Giant die; Craw Wurm (6/4) dies too: {R} for each of my three, none for theirs', [hg, go, cw, oh].every(o => o.zone === 'graveyard') && reds === 3, [[hg, go, cw, oh].map(o => o.zone), g.you.pool, H.log(/Blaze|add|dies/, 10)]);
+  g.you.pool.length = 0;
+  const later = H.put('me:Hill Giant'); g.move(later, 'graveyard'); H.settle();
+  check('a creature not dealt damage this way dies: no {R}', g.you.pool.filter(m => m === 'R').length === 0, g.you.pool);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

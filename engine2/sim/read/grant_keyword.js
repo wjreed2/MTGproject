@@ -184,6 +184,10 @@ function read(e, a, def) {
   // T344 (Seize the Spotlight: "gain control of a creature that player controls … Untap those creatures and they gain haste until
   // end of turn", the grant filed with no words): "they" are those creatures, what the step before acted on (ctx.last)
   if (!text && raw && /^[a-z ]+$/.test(raw) && new RegExp('\\buntap those creatures and they gain (?:[a-z ]+(?:, | and ))*' + raw + '\\b', 'i').test(at)) rd.lastRef = true;
+  // (e2 March from Velis Vel: "Each land you control of that type becomes a copy of target creature you control until end of turn
+  // and gains haste until end of turn", the grant filed on every land: the permanents that just became copies (ctx.last; after
+  // the copy they are lands no more))
+  if (text && raw && /^[a-z ]+$/.test(raw) && /^and gains [a-z ]+ until end of turn\.?$/i.test(text.trim()) && new RegExp('\\beach land you control of that type becomes a copy of target creature you control until end of turn and gains ' + raw + ' until end of turn\\b', 'i').test(at)) rd.lastRef = true;
   // "Create five 2/2 red Rebel creature tokens. They gain haste until end of turn." (Goldwardens' Gambit, the grant filed with no
   // words and a token object): "they" are the tokens just made (ctx.last; was: nothing gained haste, silently)
   if (!text && raw && /^[a-z ]+$/.test(raw) && (!f || f.token) && new RegExp('\\bcreate\\b[^.]*\\btokens?\\b[^.]*\\.\\s*they gain (?:[a-z ]+(?:, | and ))*' + raw + '\\b', 'i').test(at)) rd.lastRef = true;

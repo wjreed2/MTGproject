@@ -3333,7 +3333,7 @@ class Game {
       const rdN = STEP[ev] && !r.keyword ? STEP[ev].read(r, src.def) : null;
       if (rdN && rdN.delayed && !rdN.unread) { if (phase !== 'pre') this.armStep(src, r, rdN, ctx); continue; }
       if (DMG_EVENTS.has(ev)) { const sp = DE.spec(r, src.def); if (sp && sp.later) { kind = 'dmg'; later = sp.later; bound = !!sp.bound; } }
-      else if (TLV.EVENTS.has(ev) && !r.keyword) { const rd = TLV.read(r, src.def); if (rd && rd.later) { kind = 'leave'; later = rd.later; } }
+      else if (TLV.EVENTS.has(ev) && !r.keyword) { const rd = TLV.read(r, src.def); if (rd && rd.later) { kind = 'leave'; later = rd.later; bound = !!rd.dealtWay; } }   // (e2 Reckless Blaze: bound to what its damage was dealt to)
       else if (ev === 'etb' && !r.keyword && !src.def.isPermanent) { const rd = TE.read(r, src.def); if (rd && !rd.unread && rd.later) { kind = 'etb'; later = rd.later; } }   // T326 (Theoretical Duplication)
       if (!kind) { if (rec) break; continue; }
       // 'pre' (before the ability's effects): the unbound ones, so what the ability itself kills is seen (Massacre Girl);
@@ -3343,7 +3343,8 @@ class Game {
       if (bound) {
         objs = new Map();
         const add = o => { if (o && o.def && !o.kind && o.zone === 'battlefield') objs.set(o, o.moves || 0); };
-        if (ctx && ctx.picked) for (const v of ctx.picked.values()) for (const o of [].concat(v || [])) add(o);
+        if (kind === 'leave' && ctx) for (const o of [].concat(ctx.dealtTo || [])) add(o);   // (e2: "dealt damage this way")
+        if (!(kind === 'leave') && ctx && ctx.picked) for (const v of ctx.picked.values()) for (const o of [].concat(v || [])) add(o);
         if (!objs.size && ctx) for (const o of [].concat(ctx.last || [])) add(o);
         if (!objs.size && ctx && ctx.evt && ctx.evt.attackers) for (const o of ctx.evt.attackers) add(o);
         if (!objs.size) continue;
@@ -3522,7 +3523,7 @@ class Game {
     if (LEAVE_EVTS.has(event === 'put_into_graveyard' ? 'to_graveyard' : event) && evt.obj) for (const d of this.laterTrigs('leave')) {
       const rd = TLV.read(d.rec, d.src.def), ev = event === 'put_into_graveyard' ? 'to_graveyard' : event;
       if (!rd || rd.unread || !TLV.fits(this, rd, evt, d.src, F, ev)) continue;
-      if (d.bound && !d.bound.has(evt.obj)) continue;
+      if (d.bound && !(d.bound.has(evt.obj) && d.bound.get(evt.obj) === (evt.obj.moves || 0) - 1)) continue;   // (400.7: the object it was bound to, leaving now (Game#move counted this move already); e2 Reckless Blaze)
       this.queue.push({ src: d.src, rec: d.rec, evt });
     }
     const c = this._refresh();
@@ -8607,6 +8608,7 @@ class Game {
       case 'gy_top': { const top = this.you.graveyard.filter(o => o !== obj && gyKindOk(p.kind, o)).pop(); if (!top) return null; X({ exileCard: top }); break; }
       case 'exile_top': if (this.you.library.length < p.n) return null; X({ exileTop: p.n }); break;
       case 'mill': if (this.you.library.length < p.n) return null; X({ mill: p.n }); break;
+      case 'roll': X({ roll: p.sides }); break;   // e2 (Clay Golem)
       case 'energy': if (((this.you.pcounters || {}).energy || 0) < p.n) return null; X({ energy: p.n }); break;
       case 'life': if (this.you.life < p.n || this.lifeFrozen() || (!this.isHuman && this.you.life <= p.n)) return null; X({ life: p.n }); break;
       // (P11b) "Pay half your life, rounded up": the amount as it is paid (119.4: always payable; 119.8: not while life can't change)
@@ -8975,6 +8977,7 @@ class Game {
     if (ex0 && ex0.energy) { this.you.pcounters.energy -= ex0.energy; this.note(`    pays ${ex0.energy} energy`); }
     if (ex0 && ex0.exileTop) { const top = this.you.library.slice(0, ex0.exileTop); this.note(`    exiles the top ${top.length === 1 ? 'card' : top.length + ' cards'} of the library`); for (const o of top) this.move(o, 'exile'); }
     if (ex0 && ex0.mill) for (const o of this.you.library.slice(0, ex0.mill)) this.move(o, 'graveyard');
+    if (ex0 && ex0.roll) { const [r] = require('./effects').rollDiceN(this, 1, ex0.roll, { src: obj }); obj.costRoll = r; this.note(`    rolls a d${ex0.roll} for the cost: ${r}`); }   // e2 (Clay Golem: read/activated.js roll; "X is the result")
     if (ex0 && ex0.counterSelfKind) this.addCounter(obj, ex0.counterSelfKind, 1, { cost: true, by: this });
     for (let k = 0; ex0 && ex0.returnOwn && k < ex0.returnOwn.n; k++) {
       // The person (or the AI) picks what is returned as the cost is paid: any of that kind they control, tapped or not, including

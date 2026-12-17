@@ -59,6 +59,9 @@ function preStrip(s, rd) {
   if ((m = /\s+(?:that was )?dealt damage by (?:this creature|this permanent|~) this turn$/.exec(s))) { adj.dealtBy = 'self'; s = s.slice(0, m.index); }
   else if ((m = /\s+(?:that was )?dealt damage by equipped creature this turn$/.exec(s))) { adj.dealtBy = 'equipped'; s = s.slice(0, m.index); }
   else if ((m = /\s+(?:that was )?dealt damage this turn by an? ([a-z]+) you controlled$/.exec(s))) { adj.dealtBy = { sub: m[1] }; s = s.slice(0, m.index); }   // e2 (Shelob, Child of Ungoliant)
+  // e2 (Reckless Blaze: "Whenever a creature you control dealt damage this way dies this turn"): the creatures the spell's damage
+  // was dealt to; the trigger is armed bound to them (Game#armLater rd.dealtWay), so the words need no check of their own here
+  if (!adj.dealtBy && (m = /\s+dealt damage this way$/.exec(s))) { rd.dealtWay = true; s = s.slice(0, m.index); }
   if ((m = /\s+without ([a-z ]+)$/.exec(s)) && TE.KWS && m[1].split(/ or | and /).every(k => TE.KWS.has(k))) { adj.notKws = m[1].split(/ or | and /); s = s.slice(0, m.index); }
   // "an equipped creature you control", "an enchanted creature", "a modified creature" (700.9: counters, equipped, or
   // enchanted by an Aura its controller controls): what was attached to it as it left (snapshot)
@@ -249,6 +252,7 @@ function readHead1(text, def, ev) {
   }
   if (tail.trim()) return { unread: head.slice(0, 120) };
   const r = readSubject(subj, rd);
+  if (rd.dealtWay && rd.later !== 'turn') return { unread: head.slice(0, 120) };   // ("dealt damage this way": only as a delayed trigger of the spell)
   if (r.unread) return { unread: head.slice(0, 120) };
   if (!rd.whose) rd.whose = 'any';
   return rd;

@@ -5073,7 +5073,7 @@ const OPS = {
     const rd = e.rd || RMON.read(e, ctx.rec && ctx.rec.a) || {};          // P26e: read/monstrosity.js
     if (rd.unread) return skip(g, ctx, 'monstrosity: ' + String(rd.unread).slice(0, 80));
     if (o.monstrous) { g.note(`    ${o.def.name} is already monstrous: nothing happens`); return false; }
-    const n = rd.n === 'x' ? (ctx.x || 0) : typeof rd.n === 'number' ? rd.n : F.quantity(g, { kind: 'variable', formula: rd.n && rd.n.formula }, ctx, null);
+    const n = rd.n === 'x' ? (ctx.x || 0) : rd.n === 'roll' ? o.costRoll : typeof rd.n === 'number' ? rd.n : F.quantity(g, { kind: 'variable', formula: rd.n && rd.n.formula }, ctx, null);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'monstrosity amount: ' + ((e.n && e.n.formula) || ''));
     const h = o.home || g;
     if (n > 0) h.addCounter(o, '+1/+1', n);
@@ -8070,6 +8070,17 @@ const OPS = {
         const r = em.obj.def.triggers[0]; r.once = true; Object.defineProperty(r, 'fired', { get: () => box.f, set: v => { box.f = !!v; }, configurable: true }); recs.push(r);
       }
       g.note('    the next spell or ability with {X} in its cost this turn is copied');
+      return true;
+    }
+    // e2 (Pit Automaton, read/copy_spell.js 'next_kind'): "When you next activate an exhaust ability that isn't a mana ability this
+    // turn, copy it": a delayed trigger for the rest of the turn, used once (603.7c), heard on its controller's activations of that kind
+    if (rd.form === 'next_kind') {
+      if (ctx.announcing) return false;
+      const text = `Whenever you activate ${/^[aeiou]/.test(rd.kind) ? 'an' : 'a'} ${rd.kind} ability${rd.noMana ? " that isn't a mana ability" : ''}, copy that ability. You may choose new targets for the copy.`;
+      const eff = { op: 'copy_spell', target: { who: 'you' }, text: 'Copy that ability. You may choose new targets for the copy.' };
+      const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot', trigger: { a: { kind: 'triggered', trigger: { event: 'activates_ability', subject: { text: rd.kind + ' ability' }, controller_scope: 'you' }, effects: [eff], text } } }, null);
+      em.obj.def.triggers[0].once = true;
+      g.note(`    the next ${rd.kind} ability activated this turn is copied`);
       return true;
     }
     // T321: "copy the next loyalty ability you activate this turn when you activate it" (Jaya's Phoenix, form 'next_loyalty'): a
@@ -12641,8 +12652,20 @@ function copyPermanent(g, e, ctx) {
     else orig = ctx.copyPick && ctx.copyPick.zone === 'battlefield' ? ctx.copyPick : (() => { const p = lastPick(ctx); return p && p.zone === 'battlefield' && legalTarget(g, p, ctx) ? p : null; })();
     if (!orig) return false;
     const seats = rd.scope.you ? [g] : (g.table ? g.table.games.filter(h => !h.eliminated) : [g]);
-    const them = seats.flatMap(h => h.bf.filter(o => o !== orig && !o.phasedOut && (o.home || h) === h && (rd.scope.token ? o.isToken : rd.scope.types || rd.scope.subs ? kindOk(h, o, (rd.scope.types || []).concat(rd.scope.subs || []), rd.scope.non) : h.isCreature(o))));
+    // (e2 rd.scope.landType 'nonbasic' (March from Velis Vel): a nonbasic land type chosen as it resolves; the AI the one most of
+    // its lands have)
+    let lt = null;
+    if (rd.scope.landType) {
+      const BASIC = ['plains', 'island', 'swamp', 'mountain', 'forest'], cnt = new Map();
+      for (const o of g.bf) if (!o.phasedOut && !g.isForeign(o) && o.def.isLand) for (const x of F.subsOf(g, o)) if (!BASIC.includes(x)) cnt.set(x, (cnt.get(x) || 0) + 1);
+      const opts = [...cnt.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+      lt = opts.length ? (g.isHuman && g.pilot.chooseOption ? g.pilot.chooseOption(g, opts, 'choose a nonbasic land type') : null) || opts[0] : null;
+      if (!lt) { g.note('    no land you control has a nonbasic land type'); return false; }
+      g.note(`    chooses ${lt}`);
+    }
+    const them = seats.flatMap(h => h.bf.filter(o => o !== orig && !o.phasedOut && (o.home || h) === h && (rd.scope.token ? o.isToken : rd.scope.types || rd.scope.subs ? kindOk(h, o, (rd.scope.types || []).concat(rd.scope.subs || []), rd.scope.non) : h.isCreature(o)) && (!lt || F.hasSub(h, o, lt))));
     for (const o of them) becomeCopy(g, o, orig, rd, ctx);
+    if (rd.scope.landType) ctx.last = them.slice();
     if (them.length) g.note(`    ${them.length} ${rd.scope.token ? 'tokens' : 'permanents'} become copies of ${orig.def.name}${untilWords(rd.until)}`);
     return them.length > 0;
   }

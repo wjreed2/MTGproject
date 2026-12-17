@@ -1533,7 +1533,12 @@ function finishDef(def) {
       if (om) {
         def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: om[1].toUpperCase(), other: null }), orCost: 1 }), idx });
         def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { other: om[2][0].toUpperCase() + om[2].slice(1) }), orCost: 2 }), idx });
-      } else def.activated.push(rec);
+      } else {
+        // (e2 Transmogrant's Crown: "Equip {2} or {B}", the cost words "{2} or {B}": two mana costs, one ability each)
+        const mm = a.cost && !a.cost.mana && /^((?:\{[^}]+\})+) or ((?:\{[^}]+\})+)$/i.exec(String(a.cost.other || '').trim());
+        if (mm) { def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: mm[1].toUpperCase(), other: null }), orCost: 1 }), idx }); def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: mm[2].toUpperCase(), other: null }), orCost: 2 }), idx }); }
+        else def.activated.push(rec);
+      }
     }
     else if (a.kind === 'replacement') def.replacements.push(rec);
     else {

@@ -254,6 +254,11 @@ function read(e, a, def, where, ptext, prev, effs) {
       if (ca[1] === 'target') rd.ownTarget = { types: [ca[2]] }; else rd.choose = { types: [ca[2]] };
       return rd;
     }
+    // (e2 March from Velis Vel: "Choose a nonbasic land type. Each land you control of that type becomes a copy of target creature
+    // you control until end of turn": the type chosen as it resolves (effects.js scope.landType), the copies' haste the next
+    // effect's (read/grant_keyword.js lastRef))
+    const mv = /^choose a nonbasic land type\. each land you control of that type becomes a copy of target creature you control( until end of turn)?$/.exec(t);
+    if (mv && e.target && e.target.n_targets === 1) { rd.form = 'each_become'; rd.scope = { you: true, types: ['land'], landType: 'nonbasic' }; rd.until = mv[1] ? 'eot' : null; rd.ownTarget = { types: ['creature'] }; return rd; }
     const cm = new RegExp('^each ((?:non[a-z]+ )*)' + K + ' you control becomes a copy of target ((?:non-?[a-z]+ )*)' + K + '( until end of turn)?$').exec(t);
     if (cm && e.target && e.target.n_targets === 1) {
       rd.form = 'each_become'; rd.scope = { you: true, types: [cm[2]], non: cm[1].trim() ? cm[1].trim().split(' ').map(x => x.slice(3)) : [], self: true }; rd.until = cm[5] ? 'eot' : null;

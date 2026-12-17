@@ -111,6 +111,10 @@ function classify(e, rd, w0, a, def) {
   // copy that spell or ability twice …": one delayed trigger (effects.js form 'next_rr'); the data's condition is its head
   if (/^when you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn, copy that spell or ability twice\. you may choose new targets for the copies\.?$/.test(at.trim()) && (!e.condition || /^when you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn$/.test(lc(String(e.condition.text || '')).trim().replace(/[.,]$/, ''))))
     return set('next_rr', { what: 'spell_or_ability', condRead: !!e.condition });
+  // e2 (Pit Automaton): "When you next activate an exhaust ability that isn't a mana ability this turn, copy it. You may choose new
+  // targets for the copy.": one delayed trigger for the rest of the turn, used once (603.7c; effects.js form 'next_kind')
+  { const nk = /^when you next activate an? (exhaust|boast|loyalty) ability( that isn't a mana ability)? this turn, copy it\. you may choose new targets for the copy$/.exec(w);
+    if (nk) return set('next_kind', { kind: nk[1], noMana: !!nk[2], newTargets: 'may' }); }
   // T326 (Dig Up the Body): the data filed the Casualty line, reminder and all, as a branch of the spell's own ability with a
   // wordless copy under it: casualty's (def.casualty: Game#castable / cast copy the spell), never a copy of this ability's own
   if (!w && !lc(e.text).trim() && def && def.casualty && /^casualty (?:\d+|x)\b/.test(lc(a && a.text).trim())) return set('by', { by: 'casualty' });

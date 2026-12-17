@@ -381,10 +381,9 @@
   },
   {
    "card": "Clay Golem",
-   "variation": "tail (unread): its own cost reduction / an amount from a die roll in the cost",
+   "variation": "e2: Monstrosity X, where X is the result of the d8 its cost rolled (read/activated.js roll, Game#activate costRoll); play row in sim-part-e2-test.js",
    "text": "\u2026",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   }
  ]
 }

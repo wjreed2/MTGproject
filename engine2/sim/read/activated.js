@@ -25,6 +25,7 @@
  *              gy_exile_single { n, kind }            "Exile two creature cards from a single graveyard" (T324)
  *              exiled_to_gy { kind }                  "Put a creature card exiled with this permanent into its owner's graveyard" (T324)
  *              mill { n }                             "Mill a card"
+ *              roll { sides }                         "Roll a d8" (e2: the result is obj.costRoll)
  *              energy { n }                           "Pay {E}{E}"
  *              life { n } | life_identity             "Pay 2 life" written in the words; War Room's identity count
  *              craft_art | exile_art_x                Craft-with-artifact backs; Fabrication Foundry
@@ -181,6 +182,9 @@ function costPart(p, selfName) {
   // exiled (607.2a), moved to its owner's graveyard as the cost is paid
   if ((m = /^put an? (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) )?card exiled with this (?:permanent|creature|artifact|enchantment) into its owner'?s graveyard$/.exec(s))) return { k: 'exiled_to_gy', kind: m[1] || '' };
   if ((m = new RegExp('^exile the top ' + '(?:' + N + ' )?cards? of your library$').exec(s))) { const n = m[1] ? num(m[1]) : 1; if (!n || n === 'x') return null; return { k: 'exile_top', n }; }
+  // e2 (Clay Golem: "{6}, Roll a d8: Monstrosity X, where X is the result"): a die rolled as the cost is paid (706; the result kept
+  // on the permanent for the ability, Game#activate costRoll)
+  if ((m = /^roll a d(4|6|8|10|12|20)$/.exec(s))) return { k: 'roll', sides: +m[1] };
   if ((m = new RegExp('^mill ' + N + ' cards?$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'mill', n }; }
   // T324: the data may drop the word "pay" ("Pay {E}{E}{E}{E}" filed as "{E}{E}{E}{E}": Scurry of Gremlins)
   if ((m = /^(?:pay )?((?:\{e\})+)$/.exec(s))) return { k: 'energy', n: m[1].length / 3 };

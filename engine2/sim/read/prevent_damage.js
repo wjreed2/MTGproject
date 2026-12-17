@@ -347,7 +347,7 @@ function readSentence(s0, rest) {
     return noTail() ? out : null;
   }
   // ── "The next time … would deal damage [to …] this turn, prevent that damage" ──
-  if ((m = /^the next time (.+?) would deal (combat |noncombat )?damage(?: to (.+?))?, prevent ([^.]*?damage)((?: and |\. |, ).+)?$/.exec(s))) {
+  if ((m = /^the next time (.+?) would deal (combat |noncombat )?damage(?: to (.+?))?, prevent ([^.]*?damage(?:, rounded (?:up|down))?)((?: and |\. |, ).+)?$/.exec(s))) {   // (e2 Dark Sphere: "half that damage, rounded down")
     out.once = true; out.combat = comb(m[2]); out.amount = readAmount(m[4]);
     if (out.amount === undefined || !setFrom(m[1]) || !setTo(m[3] || '') || !tail(m[5])) return fail();
     return out;
@@ -393,6 +393,8 @@ function read(e, a, def) {
     if (m && sib.indexOf(e) > 0 && sib[sib.indexOf(e) - 1].op === 'put_counter') { rd = readSentence(m[1].replace(/\bdealt to it\b/, 'dealt to ~'), ss.slice(pick.i + 1).join(' ')); if (rd && !rd.form) rd.form = rd.dur === 'turn' || rd.dur === 'next' || a.kind === 'activated' || a.kind === 'triggered' ? 'shield' : 'static'; } }
   if (!rd) rd = { form: 'unread', unread: (pick && pick.x) || own || lc(a && a.text) || '(no words)' };
   else if (!rd.form) rd.form = rd.dur === 'turn' || rd.dur === 'next' || (a && (a.kind === 'activated' || a.kind === 'triggered' || (def && def.isPermanent === false))) ? 'shield' : 'static';
+  // (e2 Dark Sphere: the data's condition is the shield's own "The next time … would deal damage …" head, read with the shield)
+  if (rd && rd.once && !rd.unread && e.condition && /^the next time .+ would deal (?:combat |noncombat )?damage\b/i.test(String(e.condition.text || '').trim()) && lc(a && a.text).includes(lc(String(e.condition.text).trim().replace(/[.,]$/, '')))) rd.condRead = true;
   // "to those permanents" (Mutational Advantage): the group is the one the effect before it was filed with
   if (rd.to && rd.to.k === 'those') {
     const sib = listOf((a && a.effects) || [], []), at = sib.indexOf(e);
