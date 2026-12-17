@@ -519,6 +519,13 @@ function buildDef(entry) {
     { const f2 = Array.isArray(row.faces_json) ? row.faces_json[1] : null; if (def.layout === 'transform' && back.hasPT && f2 && /^-?\d+$/.test(String(f2.power)) && /^-?\d+$/.test(String(f2.toughness))) { back.basePower = +f2.power; back.baseToughness = +f2.toughness; } }
     def.backDef = back;
     if (def.layout === 'transform') def.identity = Array.isArray(row.color_identity_json) ? row.color_identity_json : null;   // P47: read/keyword.js transform (a back face's colour indicator)
+    // e2 (Westvale Abbey // Ormendahl): the card data has no colour indicator (204). When neither face has a coloured mana symbol
+    // and the front face has none of its own (a land, or a face with a mana cost), every colour of the identity is the back
+    // face's indicator: the back face is exactly those colours (903.4)
+    if (def.layout === 'transform' && Array.isArray(def.identity) && def.identity.length && !(back.colors || []).length && !(def.colors || []).length && (def.types.has('land') || (def.cost && def.cost.raw))) {
+      const sym = new Set(); for (const m of String((def.text || '') + ' ' + (back.text || '') + ' ' + ((def.cost && def.cost.raw) || '')).matchAll(/\{([^}]+)\}/g)) for (const c of m[1].toUpperCase().split('/')) sym.add(c);
+      if (!def.identity.some(c => sym.has(c))) back.colors = ['W', 'U', 'B', 'R', 'G'].filter(c => def.identity.includes(c));
+    }
     // A Room: two doors on one permanent. With both unlocked it has the abilities of both halves.
     if (def.layout === 'split' && def.otherFaces[0].types && (def.otherFaces[0].types.sub || []).includes('Room') && (face.types.sub || []).includes('Room')) {
       const both = buildDef({ name: entry.name, qty: 1, row: { faces_json: row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [Object.assign({}, face, { abilities: (face.abilities || []).concat(def.otherFaces[0].abilities || []) })], roles: (ir && ir.roles) || [], provides: [] } });

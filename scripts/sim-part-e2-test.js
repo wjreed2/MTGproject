@@ -904,5 +904,22 @@ row('Springheart Nantuko (a creature: an Insect)', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Westvale Abbey: {5}, {T}, pay 1 life: a 1/1 white and black Human Cleric; sacrifice five creatures: transform into the black Ormendahl, untapped");
+row('Westvale Abbey', () => {
+  const H = mk({ me: ['Westvale Abbey', 'Hill Giant', 'Llanowar Elves', 'Elvish Mystic', 'Raging Goblin'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const wa = H.put('me:Westvale Abbey'); const life0 = g.you.life;
+  H.activate('me:Westvale Abbey', 0, { pool: ['C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const cl = g.bf.find(o => o.isToken);
+  check('a 1/1 white and black Human Cleric, 1 life paid', !!cl && g.chars(cl).power === 1 && ['W', 'B'].every(c => (g.chars(cl).colors || cl.def.colors || []).includes(c)) && g.you.life === life0 - 1, [cl && cl.def.name, cl && g.chars(cl).colors, g.you.life]);
+  for (const n of ['Hill Giant', 'Llanowar Elves', 'Elvish Mystic', 'Raging Goblin']) H.put('me:' + n);
+  wa.tapped = false; g.dirty();
+  H.activate('me:Westvale Abbey', 1, { pool: ['C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const ch = g.chars(wa);
+  check('transformed: Ormendahl, a black 9/7, untapped', wa.def.name === 'Ormendahl, Profane Prince' && ch.power === 9 && ch.toughness === 7 && (ch.colors || wa.def.colors || []).join('') === 'B' && !wa.tapped, [wa.def.name, ch.power, ch.toughness, wa.def.colors, wa.tapped, H.log(/Westvale|Ormendahl|transform|sacrific/i, 6)]);
+  check('five creatures sacrificed', g.bf.filter(o => o !== wa && g.isCreature(o)).length === 0, g.bf.filter(o => g.isCreature(o)).map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
