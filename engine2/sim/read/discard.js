@@ -206,6 +206,16 @@ function classify(e, rd, w0, at, def, a) {
   w = w.replace(/\s*\([^)]*\)/g, '');   // a note the data put in brackets ("(the damaged player; not targeted)")
   w = w.replace(/^(?:that|target) player reveals (?:a|one|two|three|four|x|a number of) cards? from their hand and (?=you (?:may )?choose\b)/, '');   // Pulse of the Dross
   w = w.replace(/,? and they discard (that card|those cards)$/, '. that player discards $1');   // Thought-Stalker Warlock
+  // T326: "Return target nonland permanent to its owner's hand. Then that player discards a card if you control a Zombie."
+  // (Compelling Deterrence): the data's branch holds the condition; "that player" is the returned permanent's owner (the
+  // 'controller' form: effects.js discardOp, the target the spell chose)
+  { const br = a && Array.isArray(a.effects) ? a.effects.find(x => x && x.op === 'branch' && (x.sub || []).includes(e) && x.condition && x.condition.text) : null;
+    const ct = br ? lc(br.condition.text).replace(/\.$/, '') : null;
+    if (ct && /^if /.test(ct) && w.endsWith(' ' + ct) && /^return target [a-z ]+ to its owner'?s hand\. then that player discards\b/.test(lc(at))) w = w.slice(0, -(ct.length + 1)).replace(/^(?:then )?that player (?=discards\b)/, 'its controller '); }
+  // T326: "When you do, choose a nonland card name, then target player reveals their hand and discards all cards with that name."
+  // (Cabal Therapist): the data kept the choice in the discard's words and its subject in the reveal before it
+  { const m = /^choose a (nonland )?card name, then discards all cards with that name$/.exec(w);
+    if (m && who0 === 'target_player' && /\bchoose a (?:nonland )?card name, then target player reveals their hand and discards all cards with that name\b/.test(lc(at))) return set('all_kind', { who: 'target_player', f: m[1] ? { chosenName: true, nonland: true } : { chosenName: true } }); }
   w = w.replace(/^(?:that|target) player reveals their hand,? (?:and )?(?=you (?:may )?choose\b)/, '').replace(/ also (?=discards?\b)/, ' ');
   w = w.replace(/^(?:you )?(?:mill \w+ cards?, )?(?:you )?draw (?:a|\w+) cards? and (?=each opponent|target opponent|target player)/, '');
   w = w.replace(/^(target opponent|target player|each opponent|each player|that player|they) (?:loses? \w+ life|sacrifices? [^,]+?)(?:,| and) (?=discards?\b)/, '$1 ');
@@ -376,6 +386,9 @@ function classify(e, rd, w0, at, def, a) {
     const nm = /\bchoose a (nonland )?card name\b/.exec(at); if (!nm) return unread(w);
     return set('all_kind', { who, f: nm[1] ? { chosenName: true, nonland: true } : { chosenName: true } });
   }
+  // T326: "Whenever you cast a Spirit or Arcane spell, target player reveals their hand and discards all cards with that spell's
+  // mana value" (Infernal Kirin): the cast spell's mana value as it resolves (effects.js discardNow, filter.js quantity)
+  if (/^all cards with that spell'?s mana value$/.test(rest) && a && a.trigger && a.trigger.event === 'cast_spell') return set('all_kind', { who, f: { evtMv: true } });
   if ((m = /^all ([a-z ,-]+?) cards?(?: in (?:their|your) hand)?$/.exec(rest))) {
     const f = cardKind(m[1]); if (f == null || !Object.keys(f).length) return unread(w);
     return set('all_kind', { who, f });
@@ -438,6 +451,10 @@ function walkAbility(a, def) {
     const e = ds[j];
     let c = null;
     if (!/\bdiscard/.test(lc(e.text))) { while (k < cl.length && used.has(k)) k++; if (k < cl.length) { used.add(k); c = cl[k++]; } else if (cl.length) c = cl[cl.length - 1]; }   // (a second copy of the same mode: "If it was kicked, choose both instead")
+    // T326 (Does Machines: "When this Class enters, mill two cards, draw two cards, then discard two cards."): a wordless discard
+    // after your own mill / draw steps of the same sentence is its last clause
+    { const tm = c && /, (?:mill|draw) [a-z0-9 ]+ cards?(?:, (?:mill|draw) [a-z0-9 ]+ cards?)*,? (?:and |then )(discard (?:a|an|one|two|three|four|x|\d+) cards?)\.?$/.exec(c);
+      if (tm && !e.text && list.slice(0, list.indexOf(e)).some(x => x && (x.op === 'mill' || x.op === 'draw'))) c = tm[1]; }
     // Masticore: "sacrifice this creature unless you discard a card" filed as a "may discard" AND a branch "unless you discard a
     // card": the branch's unless pays it (runList); this one does nothing of its own
     const nx = list[list.indexOf(e) + 1];

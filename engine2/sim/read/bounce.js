@@ -124,6 +124,9 @@ function classify(e, rd, w0, at, a, def) {
   // Command Beacon
   if (e.zone_from === 'command' && /\byour commander\b/.test(w)) return set('command');
   // what an exile of this source marked
+  // T326: "Roll a d10. Return up to X cards from among cards exiled with this artifact to their owners' hands, where X is the
+  // result." (Bag of Devouring): up to the die's result of them (effects.js ctx.dieResult), its controller choosing which
+  if (/^return up to x cards from among cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~) to their owners'? hands, where x is the result$/.test(w) && /\broll a d\d+\. return up to x cards\b/.test(at)) return set('exiled_with', { upToDie: true });
   if (/\ball cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~)(?!\w)/.test(w + ' ' + lc(f.text))) return set('exiled_with');
   // T219: "you may put the exiled card into its owner's hand" where another ability of the card searched for it and exiled it
   // (Hoarding Dragon, 607.2a: linked): the card exiled with this source (read/search_library.js link)

@@ -158,6 +158,9 @@ function readChoice(e, words) {
   // T326: "then put two cards from your hand both on top of your library or both on the bottom of your library" (Dream Cache)
   if (opts.length === 2 && /\bput (?:two|three|\d+) cards from your hand both on top of your library or both on the bottom of your library\b/.test(w) && opts.every(o => [].concat(o).length === 1 && [].concat(o)[0] && [].concat(o)[0].op === 'tuck')) return { form: 'choice' };
   if (opts.length === 2 && /^(?:destroy|exile) all [a-z ]+ or all [a-z ]+\./.test(w)) return { form: 'choice' };
+  // T326: "tap all untapped creatures that share a creature type with it or untap all tapped creatures that share a creature type
+  // with it" (Faces of the Past): one of the two, chosen as it resolves
+  if (opts.length === 2 && /\btap all untapped ([a-z ]+?) or untap all tapped \1\.?$/.test(w) && [].concat(opts[0]).length === 1 && [].concat(opts[0])[0].op === 'tap' && [].concat(opts[1]).length === 1 && [].concat(opts[1])[0].op === 'untap') return { form: 'choice' };
   // T217: "Choose odd or even. <Destroy / Exile / Return> each creature with mana value / power of the chosen quality." filed as
   // two modes, one per quality (Extinction Event, Mutinous Massacre, Zimone's Hypothesis): the choice is made as it resolves
   if (opts.length === 2 && /^(?:then )?choose odd or even\. (?:destroy|exile|return) each creature with (?:mana value|power) of the chosen quality\b/.test(w)
@@ -318,6 +321,11 @@ function readAll(e, text, def) {
   // chooses, after it is found (read/search_library.js to 'choice'; OPS.modal runs the first option only)
   if (!ws && n === 2 && e.modes.options.every(o => { const l = [].concat(o); return l.length === 1 && l[0] && l[0].op === 'search_library'; })
     && /\bput (?:it|that card) into your hand or (?:into your )?graveyard\b/i.test(et || text) && !/\bchoose\b/i.test(et || text)) return { form: 'by', by: 'search_library', first: true, modes: null };
+  // T326: "You may put a creature card and/or a land card from among them into your hand" (Relentless Pursuit) filed as two
+  // modes, each one kind of card: not modal; the first option's search reads the whole sentence (read/search_library.js 'among',
+  // find.each: up to one card of each kind)
+  if (!ws && n === 2 && /^you may put an? [a-z]+ card and\/or an? [a-z]+ card from among them into your hand\.?$/i.test(String(et || text || '').trim()) && e.modes.options.every(o => { const l = [].concat(o); return l.length === 1 && l[0] && l[0].op === 'search_library'; })
+    && (() => { try { const r = require('./search_library').read(JSON.parse(JSON.stringify([].concat(e.modes.options[0])[0])), { text: String(text || et || '') }, def); return !!r && !r.unread && r.form === 'among' && r.find && Array.isArray(r.find.each) && r.find.each.length === 2; } catch (_) { return false; } })()) return { form: 'by', by: 'search_library', first: true, modes: null };
   // POOLB endure (701.63): "<it> endures N" = put N +1/+1 counters on it or create an N/N white Spirit token, chosen as it
   // resolves by its controller (608.2d): the data's two options, one a +1/+1 put_counter and one a white Spirit token
   if (!ws && n === 2 && /\bendures? (?:\d+|x)\b/i.test(et || text) && !/\bendures? (?:\d+|x)\b[^.]*\bendures?\b/i.test(et || text)) {
@@ -408,11 +416,13 @@ function readAll(e, text, def) {
   // (effects.js runList 'pay_either'; read/optional.js payEither). The payment ops are this reading's (rdBy); an option's
   // later steps run after its payment; the steps after the modal ride on it (608.2c).
   if (!ws && n === 2) {
-    const ways = require('./optional').payEither(et || text), o = e.modes.options.map(x => [].concat(x));
+    const OPT = require('./optional'), w0 = OPT.payEither(et || text), wu = w0 ? null : OPT.payUnless(et || text), o = e.modes.options.map(x => [].concat(x));
     const OP = { sacrifice: 'sacrifice_forced', discard: 'discard' };
+    // (T326 "unless": Bebop & Rocksteady; the ways in the data's option order, and no declining: rd.must)
+    let ways = w0 || wu; if (ways && !ways.every((w, i) => o[i][0] && o[i][0].op === OP[w.act]) && wu) ways = ways.slice().reverse();
     if (ways && ways.every((w, i) => o[i][0] && o[i][0].op === OP[w.act])) {
       for (const l of o) { const x = l[0]; try { Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
-      return { form: 'pay_either', ways, modes: null, at: 'resolve', chooser: 'you' };
+      return Object.assign({ form: 'pay_either', ways, modes: null, at: 'resolve', chooser: 'you' }, wu ? { must: true } : {});
     }
   }
   if (!ws) {

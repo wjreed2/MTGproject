@@ -56,6 +56,11 @@ function classify(e, rd, w0, at, a, def) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (!w) return unread('(no words)');
+  // T326 (Nissa, Genesis Mage +2: "Untap up to two target creatures and up to two target lands." filed as two untaps with the
+  // sentence each): each its own half, in order
+  { const hm = /^untap up to (one|two|three) target (creature|land|artifact)s? and up to (one|two|three) target (creature|land|artifact)s?$/.exec(w);
+    const us = hm && a ? (a.effects || []).filter(x => x && x.op === 'untap') : [];
+    if (hm && us.length === 2 && us.includes(e)) w = us.indexOf(e) === 0 ? 'untap up to ' + hm[1] + ' target ' + hm[2] + (hm[1] === 'one' ? '' : 's') : 'untap up to ' + hm[3] + ' target ' + hm[4] + (hm[3] === 'one' ? '' : 's'); }
   // T326 (Jet's Brainwashing): "… gain control of that creature until end of turn, untap it, and it gains haste …": the control
   // change untaps it (read/gain_control.js untap: Game#takeControl)
   if (/^(?:if this spell was kicked, )?gain control of that creature until end of turn, untap it, and it gains haste until end of turn$/.test(w)) return set('by', { by: 'gain_control' });

@@ -140,7 +140,8 @@ function lineUnread(def, word, line) {
     // search's own last step (read/search_library.js rd.shuffle), not a second step)
     const searchShuffle = e => { const s = [].concat(e.sub || []); return s.length === 1 && s[0] && s[0].op === 'search_library' && s[0].rd && s[0].rd.shuffle === true && !s[0].rd.unread; };
     if (br.length && /\binstead\b[^.]*,? then shuffle\.?$/i.test(body.trim()) && !/\binstead\b[^.]*,? then (?!shuffle\.?$)/i.test(body.trim()) && br.every(searchShuffle)) { /* one step */ }
-    else if (br.length && br.every(e => [].concat(e.sub || []).length < 2)) return 'instead … then: a step missing in the data: ' + body.slice(0, 80);
+    // (T326: a restated first step, read/branch.js insteadOf false: the effect before the branch is that step, Cleansing Meditation)
+    else if (br.length && br.every(e => [].concat(e.sub || []).length < 2) && !br.every(e => RB.insteadOf(e) === false)) return 'instead … then: a step missing in the data: ' + body.slice(0, 80);
   }
   // heroic: "Whenever you cast a spell that targets ~": the cast trigger's (or the becomes-target trigger's) head reader
   if (word === 'heroic') {

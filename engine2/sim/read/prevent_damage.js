@@ -243,8 +243,9 @@ function readSentence(s0, rest) {
   // damage would be dealt (prevent.js takes: amount { count })
   let xCount = null;
   { const xm = /^(if .+?, prevent x of that damage), where x is the number of creatures you control$/.exec(s); if (xm) { xCount = 'creature'; s = xm[1]; } }
-  const cm = /^as long as ~ is untapped, /.exec(s) || /^as long as you'?re the monarch, /.exec(s) || /^as long as you have a full party, /.exec(s) || /^during your turn, /.exec(s) || new RegExp('^as long as ~ has an? ' + KIND + ' counter on it, ').exec(s);
-  if (cm) { out.cond = /untapped/.test(cm[0]) ? 'untapped' : /monarch/.test(cm[0]) ? 'monarch' : /full party/.test(cm[0]) ? 'party' : /^during your turn/.test(cm[0]) ? 'your_turn' : 'counter:' + cm[1]; s = s.slice(cm[0].length); }
+  const cm = /^as long as ~ is untapped, /.exec(s) || /^as long as you'?re the monarch, /.exec(s) || /^as long as you have a full party, /.exec(s) || /^during your turn, /.exec(s) || new RegExp('^as long as ~ has an? ' + KIND + ' counter on it, ').exec(s) || /^as long as you control a permanent of each color, /.exec(s);
+  // (T326, Spirit of Resistance: "as long as you control a permanent of each color": prevent.js condOk 'each_colour')
+  if (cm) { out.cond = /each color/.test(cm[0]) ? 'each_colour' : /untapped/.test(cm[0]) ? 'untapped' : /monarch/.test(cm[0]) ? 'monarch' : /full party/.test(cm[0]) ? 'party' : /^during your turn/.test(cm[0]) ? 'your_turn' : 'counter:' + cm[1]; s = s.slice(cm[0].length); }
   else if (/ during your turn$/.test(s)) { out.cond = 'your_turn'; s = s.replace(/ during your turn$/, ''); }   // T215: the same at the end (Gideon Blackblade)
   const comb = w => (w ? (/noncombat/.test(w) ? false : true) : null);
   const fail = () => null;
@@ -270,6 +271,8 @@ function readSentence(s0, rest) {
   if ((m = /^all (combat |noncombat )?damage that would be dealt to (.+?)(?: by (.+?))? is dealt to (.+?) instead$/.exec(s))) {
     out.combat = comb(m[1]); out.redirect = readRedirect(m[4]); if (/ you control$/.test(m[4])) out.redirectYou = true;
     if (!out.redirect || !setTo(m[2]) || !setFrom(m[3] || '')) return fail();
+    // T326: "… by target unblocked creature is dealt to its controller instead" (Mirror Strike): "its" is that source's
+    if (out.redirect === 'host_ctl' && m[4] === 'its controller' && out.from && out.from.target) out.redirect = 'source_ctl';
     return noTail() ? out : null;
   }
   if ((m = /^the next (\w+) damage that would be dealt to (.+?) is dealt to (.+?) instead$/.exec(s))) {

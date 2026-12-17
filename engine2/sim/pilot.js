@@ -231,6 +231,20 @@ function makePilot(options) {
     return v;
   }
   const bestEtb = g => g.bf.reduce((m, o) => Math.max(m, etbValue(g, o)), 0);
+  // Returning a permanent of your own to hand to cast it again: its enters-trigger, less the mana to recast it (a card you
+  // could not recast with your lands is a loss). chooseOwnTargets' pick for a bounce, and what such an ability is worth.
+  const rebuyWorth = (g, o, src) => (o.isToken ? -100 : etbValue(g, o) - o.def.mv * 0.5 - (o.def.mv > landsInPlay(g) ? 50 : 0) - (o === src ? 0.25 : 0));
+  // "{1}{G}: You may return another creature you control to its owner's hand" (Temur Sabertooth): worth the best creature
+  // it would return (none worth it: 0, and the ability is not used just to decline it)
+  function ownBounceWorth(g, effs, src) {
+    let best = 0;
+    for (const e of effs) {
+      const f = e.op === 'bounce' && (!e.zone_from || e.zone_from === 'battlefield') && e.target && e.target.object;
+      if (!f || f.controller !== 'you' || f.all) continue;
+      for (const o of g.bf) if (o.blinkKey !== g.turnKey && !(f.other && o === src) && F.matches(g, f, o, src)) best = Math.max(best, rebuyWorth(g, o, src));
+    }
+    return best;
+  }
 
   // Mana to keep open in the first main phase so a ninja can swap in during combat.
   // ── responses: counterspells and protection, held for the other players' turns ───
@@ -1316,6 +1330,7 @@ function makePilot(options) {
           if (untapUses(g, obj, rec) >= 2) continue;
         }
         let v = isAttach ? 2 : effects.estimate(g, effs, { src: obj });
+        if (!isAttach && v <= 0) v = Math.max(v, ownBounceWorth(g, effs, obj));
         if (v <= 0 || !effects.graveyardReady(g, effs, { src: obj })) continue;
         // Tapping an attacker to mill instead: only when it mills far more than it would hit for.
         if (c.tap && g.isCreature(obj) && effs.every(e => e.op === 'mill')) {
@@ -1938,6 +1953,7 @@ function makePilot(options) {
     },
     chooseCreatures(g, cands, n, purpose, ctx, op) {
       // T326 (effects.js lifeOp aimStat): "life equal to target creature's power": the greatest, an opponent's first on a tie
+      if (purpose === 'stat_toxic') return cands.slice().sort((a, b) => g.toxicTotal(b) - g.toxicTotal(a)).slice(0, n);   // T326 (Goliath Hatchery: the most toxic)
       if (/^stat_(?:power|toughness)$/.test(purpose || '')) { const st = o => (o.home || g).chars(o)[purpose.slice(5)] || 0; return cands.slice().sort((a, b) => st(b) - st(a) || (g.isForeign(b) ? 1 : 0) - (g.isForeign(a) ? 1 : 0)).slice(0, n); }
       // "Return up to one target nonland permanent" (Psychic Pickpocket) with nothing of an opponent's to take: none (it may
       // choose no target), never a permanent of its own
@@ -2041,10 +2057,9 @@ function makePilot(options) {
         picks = others.sort((a, b) => (b.tapped ? 1 : 0) - (a.tapped ? 1 : 0) || colours(a) - colours(b)).slice(0, max);
         if (!picks.length && !info.optional) picks = cands.slice(0, 1);
       } else {
-        const lands = landsInPlay(g);
         // a blink also sets off your own "whenever a creature is exiled" (Soulherder's counter)
         const fed = o => (info.op === 'exile' ? g.bf.reduce((n, s) => n + s.def.triggers.filter(r => r.a.trigger.event === 'exiled' && (!r.a.trigger.subject || F.matches(g, r.a.trigger.subject, o, s, o))).length, 0) : 0);
-        const worth = o => (o.isToken ? -100 : etbValue(g, o) + fed(o) - (info.op === 'bounce' ? o.def.mv * 0.5 + (o.def.mv > lands ? 50 : 0) : 0) - (o === info.src ? 0.25 : 0));
+        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : etbValue(g, o) + fed(o) - (o === info.src ? 0.25 : 0));
         const good = fresh.filter(o => worth(o) > 0).sort((a, b) => worth(b) - worth(a));
         picks = good.slice(0, max);
         if (!picks.length && !info.optional && cands.length) {
@@ -2313,6 +2328,17 @@ function makePilot(options) {
         if (ops.length === 2 && ops.includes('tap') && ops.includes('untap') && ctx && ctx.picked) {
           const tgt = (M.options || []).flatMap(o => [].concat(o)).map(x => ctx.picked.get(x)).find(v => v && v.length);
           if (tgt && tgt[0] && tgt[0].def) { const i = ops.indexOf(this.chooseTapOrUntap(g, tgt[0], ctx)); if (i >= 0 && legal.includes(i)) return [i]; } } }
+      // T326: "tap all untapped <X> or untap all tapped <X>" (Faces of the Past): the one that does more for us: tapping theirs
+      // and not ours, untapping ours and not theirs (each creature the option's filter covers, as it resolves)
+      { const os = M.options || [], one = o => [].concat(o).length === 1 ? [].concat(o)[0] : null;
+        const ti = os.findIndex(o => one(o) && one(o).op === 'tap'), ui = os.findIndex(o => one(o) && one(o).op === 'untap');
+        if (os.length === 2 && ti >= 0 && ui >= 0 && [ti, ui].every(i => one(os[i]).target && one(os[i]).target.object && one(os[i]).target.object.all)) {
+          const games = g.table ? g.table.games.filter(h => !h.eliminated) : [g], ref = ctx && ctx.evt && ctx.evt.obj;
+          const hit = i => { const f = Object.assign({}, one(os[i]).target.object, { controller: null, all: null }); try { return games.flatMap(h => h.bf.filter(o => F.matches(h, f, o, ctx && ctx.src, ref))); } catch (_) { return []; } };
+          const val = (i, tap) => hit(i).filter(o => !!o.tapped !== tap).reduce((k, o) => k + ((o.home || g) === g ? (tap ? -1 : 1) : (tap ? 1 : -1)), 0);
+          const vt = val(ti, true), vu = val(ui, false);
+          if ((vt > 0 || vu > 0) && legal.includes(vt >= vu ? ti : ui)) return [vt >= vu ? ti : ui];
+        } }
       // T326: "put a charge counter on it or remove one from it" (Immard, the Stormcleaver; Jinxed Choker): remove one when there
       // is one and removing does something ("When you remove a counter this way, choose one") or the counters hurt us ("deals
       // damage to you equal to the number of charge counters on it"); else put one
@@ -2392,6 +2418,9 @@ function makePilot(options) {
      */
     chooseCreatureType(g, obj, c) {
       const n = new Map(), not = c && c.not;   // P48: "a creature type other than Wall" (read/choose.js)
+      // T326 (Callous Oppressor, c.byOpp: another player's permanent steals creatures not of the type this player chooses): the type
+      // that keeps the most of this player's creatures on the battlefield, by value
+      if (c && c.byOpp) { const b = new Map(); for (const o of g.bf) if (g.isCreature(o)) for (const s of F.subsOf(g, o)) if (s !== not) b.set(s, (b.get(s) || 0) + 1 + (o.def.mv || 0) / 10); const top = [...b].sort((x, y) => y[1] - x[1])[0]; if (top) return top[0]; }
       // a sweeper of every other type (Kindred Dominance, Raise the Palisade): the type that keeps the most of ours and the fewest of theirs
       if (c && c.spare && g.foreignBf) { for (const o of g.bf) if (g.isCreature(o)) for (const s of F.subsOf(g, o)) if (s !== not) n.set(s, (n.get(s) || 0) + 1 + threat(g, o) / 10); for (const o of g.foreignBf()) if ((o.home || g).isCreature(o)) for (const s of o.def.subLc) if (n.has(s)) n.set(s, n.get(s) - 1); const best = [...n].sort((a, b) => b[1] - a[1])[0]; if (best && best[1] > 0) return best[0]; n.clear(); }
       if (c && c.harm && g.foreignBf) { for (const o of g.foreignBf()) if ((o.home || g).isCreature(o)) for (const s of o.def.subLc) if (s !== not) n.set(s, (n.get(s) || 0) + 1 + threat(g, o) / 10); for (const o of g.bf) if (g.isCreature(o)) for (const s of o.def.subLc) if (n.has(s)) n.set(s, n.get(s) - 1); const best = [...n].sort((a, b) => b[1] - a[1])[0]; if (best && best[1] > 0) return best[0]; n.clear(); }
@@ -2865,7 +2894,11 @@ function makePilot(options) {
      */
     chooseDevour(g, cands, ctx) {
       const rd = (ctx && ctx.rd) || {}, k = typeof rd.param === 'number' ? rd.param : 1;
-      if (rd.what === 'creature') return cands.filter(o => o.isToken && !o.isCommander && g.chars(o).power < Math.max(k, rd.param === 'devoured' ? 2 : k) && !(o.def.manaAbilities || []).length);
+      if (rd.what === 'creature') { const c = cands.filter(o => o.isToken && !o.isCommander && g.chars(o).power < Math.max(k, rd.param === 'devoured' ? 2 : k) && !(o.def.manaAbilities || []).length);
+        // T326 (Thromok the Insatiable, 0/0): with none of those, a creature that would die as it enters devours the weakest one
+        const src = ctx && ctx.src, t0 = src && src.def ? +(src.def.baseToughness != null ? src.def.baseToughness : src.def.toughness) : NaN;
+        if (!c.length && Number.isFinite(t0) && t0 <= 0) { const w = cands.filter(o => !o.isCommander).sort((a, b) => (g.chars(a).power + g.chars(a).toughness) - (g.chars(b).power + g.chars(b).toughness))[0]; return w ? [w] : []; }
+        return c; }
       if (rd.what === 'food') return cands.slice();
       if (rd.what === 'artifact') return cands.filter(o => o.isToken && !g.isCreature(o));
       if (rd.what === 'land') { const lands = g.bf.filter(o => o.def.isLand).length; return cands.filter(o => o.tapped).slice(0, Math.max(0, lands - 6)); }
@@ -3408,7 +3441,9 @@ function makePilot(options) {
      *  cards that serve forG least: its worst N when they go to its hand, its best N when they go elsewhere (graveyard). */
     chooseForOther(g, cards, n, forG, to, src) { const ranked = forG.pilot.chooseCards(forG, cards.slice(), cards.length, 'hand') || cards.slice(); return to === 'hand' ? ranked.slice(-n) : ranked.slice(0, n); },
     /** T19: which pile goes to the hand: 0 or 1, the more valuable. */
-    choosePile(g, a, b, src, purpose) { const E = require('./effects');
+    choosePile(g, a, b, src, purpose, forG) { const E = require('./effects');
+      // T326 'other_hand_facedown' (Riddles in the Dark): forG's piles, a face down; the pile for forG's hand: the one forG would not take
+      if (purpose === 'other_hand_facedown') return 1 - this.choosePile(forG || g, a, b, src, 'hand_facedown');
       // T344 'hand_facedown' (Sauron's Ransom): pile a is face down: worth its count at the face-up pile's average card (unseen)
       if (purpose === 'hand_facedown') { const per = b.length ? E.pileValue(g, b) / b.length : 1; return E.pileValue(g, b) >= a.length * per && b.length >= a.length ? 1 : 0; }
       const more = E.pileValue(g, b) > E.pileValue(g, a) ? 1 : 0; return purpose === 'sacrifice' ? 1 - more : more; },   // ('they_sacrifice', Make an Example: the pile worth more, so the opponent loses it)   // T40: 'sacrifice': the pile worth less

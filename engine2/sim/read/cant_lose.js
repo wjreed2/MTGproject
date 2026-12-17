@@ -46,6 +46,9 @@ function read(e, a, def) {
   if (e.rd && e.rd.key === key) return e.rd;
   let rd = null;
   if (/^(?:until end of turn, )?damage that would reduce your life total to less than \d+ reduces it to \d+ instead$/.test(own) && a && (a.kind === 'static' || a.kind === 'replacement')) rd = { form: 'by', by: 'prevent_damage' };
+  // T326: a trigger's / an activation's "until end of turn, damage that would reduce your life total to less than 1 reduces it to 1
+  // instead" (Angel of Grace's enters trigger): the controller's floor for this turn (effects.js cant_lose sets g.floorTurn, prevent.js floor)
+  else if ((m0 => m0 && a && (a.kind === 'triggered' || a.kind === 'activated') && m0[1] === m0[2] ? (rd = { form: 'floor_turn', floor: +m0[1] }) : null)(/^until end of turn, damage that would reduce your life total to less than (\d+) reduces it to (\d+) instead$/.exec(own))) {}
   else if (s && !/\bwould lose the game\b/.test(s)) {
     let w = s, cond = false;
     const m = /^(?:if [^,]+|as long as [^,]+), /.exec(w);

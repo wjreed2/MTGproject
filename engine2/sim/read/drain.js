@@ -32,6 +32,10 @@ function read(e, a, def, where) {
     const fired = /^each opponent loses that much life$/.test(own) && !e.condition && /^whenever you gain life, each opponent loses that much life\.?$/.test(lc(at).trim());
     if (delayed || fired) { rd.form = 'lose'; rd.who = 'opps'; delete rd.gain; return rd; } }
   if (/\bwhenever you gain life\b|\bthis turn, each opponent loses\b/.test(w)) { rd.unread = 'a delayed trigger: ' + w.slice(0, 60); return rd; }
+  // T326: "~ deals 2 damage to each other player. You gain life equal to the damage dealt this way." (Syphon Soul): damage, not a
+  // loss (prevention, redirection and infect apply: Game#damageOpp); the gain is the damage really dealt (effects.js drain rd.dmg)
+  if (/^[^.]*\bdeals (?:\w+|x) damage to each (?:other player|opponent)\. you gain life equal to the damage dealt this way\.?$/.test(lc(at).trim())) {
+    rd.dmg = true; rd.gain = 'lost'; rd.who = 'opps'; return rd; }
   if (/\byou gain (?:life equal to the life lost this way|that much life|life equal to the total life lost)\b/.test(w)) rd.gain = 'lost';
   else if (!/\byou (?:draw a card and )?gain (?:\w+|x) life\b|\bgain (?:\w+|x) life\b/.test(w)) { rd.unread = 'drain gain: ' + w.slice(0, 60); return rd; }
   if (!rd.who) { rd.unread = 'who loses: ' + w.slice(0, 60); return rd; }

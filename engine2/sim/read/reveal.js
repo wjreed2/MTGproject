@@ -21,7 +21,7 @@
 //                  read/search_library.js pickWords (form 'among' / 'that' / 'rest' as `pick`, `find`, `n`, `to`, `rest`, ...)
 //        'static'  information only, nothing to do when it resolves: `what` 'top_any_time' ("you may look at the top card of
 //                  your library any time"), 'top_revealed' ("play with the top card of your library revealed"),
-//                  'hands_revealed', 'exiled' ("you may look at cards exiled with ~ / for as long as it remains exiled")
+//                  'hands_revealed', 'exiled' ("you may look at cards exiled with ~ / for as long as it remains exiled"), 'face_down_any_time'
 //        'by'      read and done elsewhere: `by` 'search' (the search reveals what it finds, read/search_library.js rd.reveal),
 //                  'explore' (OPS.explore), 'cost' (an additional cost / "As this enters, you may reveal ..." enters-tapped
 //                  condition: game.js reads read/restriction.js / read/cost.js)
@@ -86,6 +86,23 @@ function read(e, a, def, cl) {
       if (nx && nx.op === 'branch' && /^put one pile into your hand and the other into your graveyard\.?$/i.test(String((nx.condition && nx.condition.text) || '').trim())) {
         try { Object.defineProperty(nx, 'rdBy', { value: 'look_at', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }
         rd.form = 'piles_down'; rd.who = 'chosen_opp'; rd.n = ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 })[pm[1]] || +pm[1]; return rd; } } }
+  // T326 (Riddles in the Dark): "Look at the top four cards of your library and separate them into a face-down pile and a face-up
+  // pile. An opponent chooses one of the piles. Put that pile into your hand and the other into your graveyard.": you separate them,
+  // an opponent you choose picks the pile for your hand not seeing the face-down one's cards (effects.js downPiles 'opp_picks'); the
+  // hand and graveyard steps after it are its words (claimed)
+  { const pm = e.op === 'look_at' && /^look at the top (one|two|three|four|five|six|seven|\d+) cards? of your library and separate them into a face-down pile and a face-up pile$/.exec(words);
+    if (pm && /\bseparate them into a face-down pile and a face-up pile\. an opponent chooses one of the piles\. put that pile into your hand and the other into your graveyard\.?$/.test(lc(a && a.text) + ' ' + lc(def && def.text).replace(/\s+/g, ' '))) {
+      const effs = (a && a.effects) || [], i = effs.indexOf(e), rest = effs.slice(i + 1);
+      if (rest.length && rest.every(x => x && (x.op === 'draw' || x.op === 'mill'))) { for (const x of rest) claim(x);
+        rd.form = 'piles_down'; rd.who = 'opp_picks'; rd.n = ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 })[pm[1]] || +pm[1]; return rd; } } }
+  // T326 (Fortune's Favor): "Target opponent looks at the top four cards of your library and separates them into a face-down pile and a
+  // face-up pile. Put one pile into your hand and the other into your graveyard.": Sauron's Ransom's piles with a target opponent
+  // (effects.js downPiles 'target_opponent', chosenPlayer); the hand and graveyard steps after it are its words (claimed)
+  { const pm = e.op === 'look_at' && /^target opponent looks at the top (one|two|three|four|five|six|seven|\d+) cards? of your library and separates them into a face-down pile and a face-up pile$/.exec(words);
+    if (pm && /\bseparates them into a face-down pile and a face-up pile\. put one pile into your hand and the other into your graveyard\.?$/.test(lc(a && a.text) + ' ' + lc(def && def.text).replace(/\s+/g, ' '))) {
+      const effs = (a && a.effects) || [], i = effs.indexOf(e), rest = effs.slice(i + 1);
+      if (rest.length && rest.every(x => x && (x.op === 'draw' || x.op === 'mill'))) { for (const x of rest) claim(x);
+        rd.form = 'piles_down'; rd.who = 'target_opponent'; rd.n = ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 })[pm[1]] || +pm[1]; return rd; } } }
   // T344 (Wheel of Misfortune): a secret bid, each player a number 0 or more, revealed together (effects.js bidOp: ctx.bids)
   if (e.op === 'reveal' && /^each player secretly chooses a number (?:0|zero) or greater, then all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way$/.test(words)) { rd.form = 'bid'; return rd; }
   // T20: "Destroy target creature. Its controller manifests dread." (Unwanted Remake), "counter target spell. Its controller
@@ -120,6 +137,9 @@ function classify(e, rd, w0, at, a, def) {
   w = w.replace(/^(?:then|and|if you do),? /, '').replace(/^then /, '').replace(/^you (?=look at the top )/, '');   // (T326: "You look at the top four cards …", Witness the Future)
   // T326 (Omnath, Locus of All): "If you don't reveal it, put it into your hand." filed as "put it into your hand, whether or not you
   // reveal it": the looked-at card (ctx.last) to its owner's hand (effects.js reveal 'last_to_hand')
+  // T326 (Chancellor of the Spires): "You may reveal this card from your opening hand. If you do, at the beginning of the first
+  // upkeep, …": the reveal is made before the game (game.js openingHandActions, read/trigger_phase.js rd.opening), not by the trigger
+  if (e.op === 'reveal' && /^(?:you may )?reveal this card from your opening hand$/.test(w) && /^you may reveal this card from your opening hand\. if you do, at the beginning of the first upkeep, /.test(lc(at || ''))) return set('by', { by: 'opening', pub: true });
   if (e.op === 'reveal' && /^put it into your hand, whether or not you reveal it$/.test(w)) return set('last_to_hand', { pub: false });
   // T326 (Sigarda's Splendor): "note your life total": the life total kept on this permanent (effects.js look_at 'note_life';
   // Game#enter notes it as the permanent enters; filter.js 'noted_life')
@@ -202,6 +222,9 @@ function classify(e, rd, w0, at, a, def) {
   if (/^you may reveal the first card you draw each turn as you draw it$/.test(w) && a && !a.trigger) return set('static', { what: 'first_draw', pub: true });   // (T326: God-Eternal Kefnet, any turn, optional)
   // information only
   if (/^(?:you may )?look at the top card of your library (?:at )?any time$/.test(w)) return set('static', { what: 'top_any_time', pub: false });
+  // T326 (Lens of Clarity): "… and at face-down creatures you don't control any time": information only (the pilot never reasons
+  // about another player's face-down identities, so nothing in play changes)
+  if (/^(?:you may )?look at face-down creatures you don'?t control (?:at )?any time$/.test(w)) return set('static', { what: 'face_down_any_time', pub: false });
   if (/^(?:you |players )?play with the top card of (?:your|their) librar(?:y|ies) revealed$/.test(w)) return set('static', { what: 'top_revealed', pub: true });
   if (/^(?:players|your opponents|each player|each opponent) plays? with (?:their|his or her) hands? revealed$/.test(w)) return set('static', { what: 'hands_revealed', pub: true });
   if (/^(?:you may )?look at (?:the )?cards? exiled with (?:this [a-z]+|~)$|^you may look at (?:it|that card|those cards|them) for as long as (?:it|they) remains? exiled$/.test(w)) return set('static', { what: 'exiled', pub: false });
@@ -324,6 +347,9 @@ function classify(e, rd, w0, at, a, def) {
     if (a && a.kind === 'replacement') return set('by', { by: 'cost' });
     return set('from_hand', { find: { alts: d.alts }, n: m[1] === 'any number of' ? 'any' : num(m[1]) });
   }
+  // T326 (Psychic Surgery: "Whenever an opponent shuffles their library, you may look at the top two cards of that library."): that
+  // library is the shuffling player's (the event's player: 'that')
+  if (/^(?:you may )?look at the top (?:card|\w+ cards) of that library$/.test(w) && a && a.trigger && /^whenever an opponent shuffles their library\b/.test(lc(a.text))) w = w.replace(/of that library$/, "of that player's library");
   // the top N of a library
   { const re = new RegExp('^(?:' + SUBJ_RE + ' )?(?:(?:shuffles? (?:your|their) library, then )?)(reveals?|looks? at) the top (card|(\\w+) cards) of (your|their|target player\'s|target opponent\'s|that player\'s|that opponent\'s|each player\'s|each opponent\'s|an opponent\'s|defending player\'s|its owner\'s) library(.*)$');
     if ((m = re.exec(w))) {
@@ -470,7 +496,10 @@ function classify(e, rd, w0, at, a, def) {
   // name" (Demonic Consultation, Spoils of the Vault): the name the choose effect before it chose (ctx.chosenName)
   if (/^reveal cards from the top of your library until you reveal a card with (?:the chosen name|that name)$/.test(w)) {
     const L = listOf(a && a.effects, []), i = L.indexOf(e);
-    if (!L.slice(0, i).some(x => x.op === 'choose' && x.rd && x.rd.kind === 'card_name' && !x.rd.unread) && !L.slice(0, i).some(x => x.op === 'choose' && /^choose a card name$/.test(clean(x.text || a.text, def).replace(/\..*$/, '')))) return unread(w);
+    // (T326, Divining Witch: "{1}{B}, {T}, Discard a card: Choose a card name. Exile the top six cards of your library, then reveal
+    // …": no choose effect filed: the name is chosen first as the ability resolves, effects.js nameNow, before the exile)
+    const nameNow = !L.slice(0, i).some(x => x.op === 'choose') && /^(?:[^.:]*: )?choose a card name\. /.test(lc(a && a.text).trim());
+    if (!nameNow && !L.slice(0, i).some(x => x.op === 'choose' && x.rd && x.rd.kind === 'card_name' && !x.rd.unread) && !L.slice(0, i).some(x => x.op === 'choose' && /^choose a card name$/.test(clean(x.text || a.text, def).replace(/\..*$/, '')))) return unread(w);
     // the card found and the rest, filed as the effects after it: "Put that card into your hand and exile all other cards
     // revealed this way" (read here: the exile part's reading took only one card)
     let j = i + 1, to = hitTo, restTo = null;
@@ -478,7 +507,7 @@ function classify(e, rd, w0, at, a, def) {
     if (wd(j) != null && /^(?:then )?put that card into your hand$/.test(wd(j))) { claim(L[j]); to = 'hand'; j++; }
     if (wd(j) != null && /^(?:and |then )?exile all other cards revealed this way$/.test(wd(j))) { claim(L[j]); restTo = 'exile'; }
     else if (L[j] && L[j].op === 'exile' && !L[j].text && /\bexile all other cards revealed this way\b/.test(at)) { claim(L[j]); restTo = 'exile'; }
-    return set('until', { whose: 'you', find: null, nameChosen: true, want: 1, pub: true, hitTo: to, restTo });
+    return set('until', Object.assign({ whose: 'you', find: null, nameChosen: true, want: 1, pub: true, hitTo: to, restTo }, nameNow ? { nameNow: true } : {}));
   }
   // T219: "Put target permanent you own on the bottom of your library. Reveal cards from the top of your library until you
   // reveal a card that shares a card type with that permanent." (Reality Scramble): the permanent the tuck before it targeted,

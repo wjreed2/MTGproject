@@ -117,6 +117,9 @@ function classify(e, rd, w0, a, def) {
   if (/^put it into your graveyard and repeat this process$/.test(w) && /reveal the top card of your library\. if it'?s a land card, put it into your graveyard and repeat this process/.test(lc(a && a.text))) return set('repeat_land');
   // "you may put a card an opponent owns from exile into that player's graveyard" (Ruin Processor, Blight Herder's kin)
   if ((m0 = /^(you may )?put a card an opponent owns from exile into that player's graveyard$/.exec(w))) return set('exiled_opp', { n: 1, may: !!m0[1] });
+  // T326 (Blight Herder): "you may put two cards your opponents own from exile into their owners' graveyards. If you do, …": that
+  // many or none (effects.js exiled_opp n: fewer there, nothing is put and "if you do" fails)
+  if ((m0 = /^(you may )?put (two|three|four) cards your opponents own from exile into their owners' graveyards$/.exec(w))) return set('exiled_opp', { n: num(m0[2]), may: !!m0[1] });
   // "if <condition>, that player mills ten cards instead" with the condition on the effect (Exhibition Tidecaller): runList
   // checks the condition and the "instead" (the plain mill beside it does not happen then)
   if ((e.condition || underBranch(a, e)) && (m0 = /^if [^,]+, (.+?) instead$/.exec(w)) && plain(m0[1])) return set('mill', Object.assign(plain(m0[1]), { instead: true }));
@@ -146,6 +149,9 @@ function classify(e, rd, w0, a, def) {
     } }
   // the looked-at / revealed cards left in the library ("otherwise, you may put it into your graveyard" under its branch)
   if (e.condition || underBranch(a, e)) w = w.replace(/^(?:otherwise|if [^,]+), /, '');
+  // T326 (Kellan, Daring Traveler): "If it's a creature card …, put it into your hand. Otherwise, you may put it into your graveyard."
+  // filed beside the branch: the card the branch did not move is still the one looked at (effects.js 'looked' it: still in the library)
+  else if (/^otherwise, (?:you may )?put it into your graveyard$/.test(w) && a && (a.effects || [])[(a.effects || []).indexOf(e) - 1] && a.effects[a.effects.indexOf(e) - 1].op === 'branch' && a.effects[a.effects.indexOf(e) - 1].condition) w = w.replace(/^otherwise, /, '');
   w = w.replace(/^(?:that player|the player|they) puts /, 'put ').replace(/^puts /, 'put ').replace(/^put (?:one|two|a card|up to (?:one|two)) of (?:them|those cards) into your hand and (?=the rest |the other )/, 'put ');
   let m;
   if ((m = /^(?:(you may) )?(?:put |puts )?(all other cards revealed this way|all cards revealed this way|all cards revealed this way that weren't put onto the battlefield|the revealed cards|the rest(?: of the revealed cards)?|the other(?: pile)?|the others|the rest of them) into (?:your|their|that player's|its owner's|their owners') graveyards?$/.exec(w))) return set('looked', { which: 'rest', may: !!m[1] });

@@ -45,6 +45,9 @@ function read(rec) {
   // T229: "when this card is put into your graveyard from your library" (Gaea's Blessing, Narcomoeba): the card itself, heard
   // from the graveyard (cards.js sets rec.gy from rd.self)
   else if (/^when (?:this card|~) is put into your graveyard from your library$/.test(head)) rd = { hear: 'to_graveyard', whose: 'you', kind: null, self: true, some: false, from: 'library' };
+  // T326: "whenever one or more cards are put into a library from anywhere" (Wan Shi Tong, All-Knowing): any player's library, any
+  // zone (Game#move emits 'to_library', forwarded to every seat; a token is no card), once for the cards one resolution puts there
+  else if (/^whenever one or more cards are put into a library from anywhere$/.test(head)) rd = { hear: 'to_library', whose: 'any', kind: null, some: true, from: 'any' };
   if (!rd) rd = { unread: head.slice(0, 120) };
   Object.defineProperty(rd, 'key', { value: key, enumerable: false });
   Object.defineProperty(tr, 'rdMillT', { value: rd, enumerable: false, configurable: true, writable: true });

@@ -78,6 +78,11 @@ function readWords(s) {
     const v = vsOf(m[2]); if (!v) return null;
     return Object.assign({ who: m[1] === 'enchanted creature' ? 'attached' : 'self', mutual: 'mutual' }, v);
   }
+  // T326 (Kraul Harpooner: "choose up to one target creature you don't control with flying. This creature gets +X/+0 …, then you may
+  // have this creature fight that creature." filed with the middle elided): the target chosen as the trigger goes on the stack, the
+  // fight a may at the end (rd.vsKw: the keyword the target has, effects.js fight)
+  if ((m = /^choose (up to one )?target creature (you don'?t control|an opponent controls) with (flying|reach|trample|deathtouch) \.\.\. then you may have (?:this creature|~) fight that creature$/.exec(s)))
+    return { who: 'self', mutual: 'fight', may: true, vs: /opponent/.test(m[2]) ? 'opp' : 'not_yours', upTo: !!m[1], vsKw: m[3] };
   let may = false;
   if ((m = /^you may have (.+?) fight (.+)$/.exec(s))) { may = true; s = m[1] + ' fights ' + m[2]; }
   // T326 (Strax, Sontaran Nurse): "Choose a player at random. When you do, ~ fights another target creature that player controls."

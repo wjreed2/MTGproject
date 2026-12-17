@@ -366,6 +366,8 @@ const READ = [
   // ability just handled (or revealed). ("If it's a land" with no "card" is a permanent's type: still the text path.)
   [/^if (it'?s|it was|that card is|it is) an? (non)?(creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent)( card)?$/, m => (!m[4] && m[1] !== 'it was' ? null : { k: 'card_type', type: m[3], neg: !!m[2] })],
   [/^if (?:it'?s|it was|that card is|it is) an? ([a-z]+) card$/, m => ({ k: 'card_type', sub: m[1] })],
+  // T326 (Kellan, Daring Traveler: "If it's a creature card with mana value 3 or less"): the card type and its mana value (filter.js card_type mv)
+  [/^if (?:it'?s|that card is|it is) an? (creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent) card with mana value (\w+) or (less|greater)$/, m => (num(m[2]) == null ? null : { k: 'card_type', type: m[1], neg: false, mv: { n: num(m[2]), cmp: m[3] === 'less' ? 'le' : 'ge' } })],
   // T326 (Tune Up: "Return target artifact card … If it's a Vehicle, it becomes an artifact creature."): a non-creature subtype of
   // the card just handled (the artifact / enchantment / land kinds: Vehicle, Equipment, Aura …)
   [/^if (?:it'?s|it is) an? (vehicle|equipment|aura|saga|class|shrine|cartouche|curse|fortification|treasure|clue|food|gate|cave|desert)$/, m => ({ k: 'card_type', sub: m[1] })],
@@ -1697,6 +1699,11 @@ function insteadOf(e) {
   // T326: "If …, instead counter that spell, scry 2, then draw a card" (Bane's Contingency): the replacement repeats the counter
   // before it word for word, so nothing is replaced: the rest is added
   if (/\binstead counter that spell, /i.test(e.text || '') && !/\binstead\b[^.]*\binstead\b/i.test(e.text || '')) { INSTEAD.set(e, false); return false; }
+  // T326 (Cleansing Meditation: "Destroy all enchantments. Threshold — If …, instead destroy all enchantments, then return all cards in
+  // your graveyard destroyed this way to the battlefield"): the data's branch holds only the step after "then"; the step before it
+  // repeats the mass effect the ability already did, so nothing is replaced: the rest is added
+  { const m = /\binstead (destroy|exile) all ([a-z ]+?), then\b/i.exec(e.text || '');
+    if (m && e.op === 'branch' && !/\binstead\b[^.]*\binstead\b/i.test(e.text || '') && ![].concat(e.sub || []).some(x => x && x.op === m[1].toLowerCase())) { INSTEAD.set(e, false); return false; } }
   const v = /\binstead\b/i.test((e.text || '') + ' ' + ((e.condition && e.condition.text) || '') + ' ' + one);
   INSTEAD.set(e, v);
   return v;

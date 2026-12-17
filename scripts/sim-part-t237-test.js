@@ -48,7 +48,9 @@ row('Chaos Mutation', () => {
   H.cast('me:Chaos Mutation');
   const ex = exiled(H, ['op', 'op2']).filter(x => /Hill Giant|Walking Corpse/.test(x));
   check('Chaos Mutation: exiles', ex.length >= 1, H.log(/exile|reveal/i, 8));
-  check('Chaos Mutation: at most one of each player\'s', ['op', 'op2'].every(s => ex.filter(x => x.startsWith(s + ':')).length <= 1), ex);
+  // (its own targets: the creatures its reveal puts onto the battlefield can exile more on their own, Lagrella, the Magpie in this deck)
+  const own = (H.log(/^\[1\]\s+targeting /, 30)[0] || '').replace(/^\[1\]\s+targeting /, '').split(', ');
+  check('Chaos Mutation: at most one of each player\'s', ['op', 'op2'].every(s => own.filter(x => x.startsWith(s + "'s ")).length <= 1) && own.filter(Boolean).length >= 1, [own, ex]);
   check('Chaos Mutation: no different-players gap', !H.skips().some(x => /different players/.test(x)), H.skips());
 });
 

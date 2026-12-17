@@ -205,7 +205,7 @@ const PAIR = /^(.+?) (?:enters(?: the battlefield)?|attacks|blocks|dies|becomes 
 function readRd(rec, def) {
   const text = String((rec.a && rec.a.text) || '');
   const t0 = lc(text).replace(/\([^)]*\)/g, '').trim();
-  if (rec.keyword || /^(renown|poisonous|toxic|afflict)\b/.test(t0)) return { kw: t0.split(/\s/)[0] };
+  if (rec.keyword || /^(renown|poisonous|toxic|afflict|ingest)\b/.test(t0)) return { kw: t0.split(/\s/)[0] };   // (T326: ingest, Benthic Infiltrator: keyword.js ingestTriggers runs the rule-worded trigger)
   // "When Derevi enters and whenever a creature you control deals combat damage to a player": the damage half (the enters half
   // is its own record, the etb reader's)
   let pair = null;

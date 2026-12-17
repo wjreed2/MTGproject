@@ -53,25 +53,8 @@ const RA = require(path.join(ROOT, 'engine2', 'sim', 'read', 'activated'));   //
 const READING = path.join(ROOT, 'engine2', 'fixtures', 'reading-flags.json');
 const PROVEN = path.join(ROOT, 'engine2', 'fixtures', 'card-lock-proven.json');
 const UNSEEN = /^the deck check never saw this work/;
-/** The cards whose "never saw this work" is answered by a table test: Map card -> test script, only entries that hold up. */
-function provenCards(file, root) {
-  const out = new Map(); let j = {}, chain = '';
-  try { j = JSON.parse(fs.readFileSync(file || PROVEN, 'utf8')).cards || {}; chain = JSON.parse(fs.readFileSync(path.join(root || ROOT, 'package.json'), 'utf8')).scripts.test || ''; } catch (_) { return out; }
-  // `npm test` is the runner (scripts/run-tests.js): what it runs is the runner's list.
-  if (/\brun-tests\.js\b/.test(chain)) { try { chain = require(path.join(root || ROOT, 'scripts', 'run-tests.js')).TESTS.map(t => 'node scripts/' + t).join(' && '); } catch (_) { return out; } }
-  for (const [card, e] of Object.entries(j)) {
-    const t = e && e.test, f = e && e.fixture; if (!t || !chain.includes('node ' + t) || (f && !chain.includes(f))) continue;
-    let src = ''; try { src = fs.readFileSync(path.join(root || ROOT, f || t), 'utf8'); } catch (_) { continue; }
-    if (src.includes(card.split(' // ')[0])) out.set(card, t);
-  }
-  return out;
-}
-/** Problems with a proven card's "never saw this work" reasons taken out (a card left with no reason is clean). */
-function dropProven(prob, proven) {
-  const out = {};
-  for (const [card, reasons] of Object.entries(prob)) { const r = proven.has(card) ? reasons.filter(x => !UNSEEN.test(x)) : reasons; if (r.length) out[card] = r; }
-  return out;
-}
+// provenCards / dropProven: lib/playtest/proven.js (shared with the deck check since 17 Dec)
+const { provenCards, dropProven } = require('../lib/playtest/proven');
 const OWNER_BASELINE = process.env.PLAYTEST_OWNER_LOCK || path.join(os.homedir(), 'dev', 'playtest-notes', 'lock', 'owner-card-lock.json');
 // House decks their agents reported strictly clean (the full check passed on af20cc2, 9 Dec): --ready
 const READY = ['chulane-blink', 'sythis-enchantress', 'talrand-spellslinger', 'meren-reanimator', 'muldrotha-graveyard', 'korvold-aristocrats',
@@ -765,7 +748,9 @@ const Q_OPS = new Set(['draw', 'discard', 'mill', 'create_token', 'put_counter',
 const RAM = require('../engine2/sim/read/amount');
 // the part reader's own amount fields (its handler counts these itself, before or instead of filter.quantity)
 const Q_FORMS = new Set(['hand', 'all_kind', 'double', 'excess', 'those_counters', 'move_to', 'looked', 'piles', 'pile', 'until', 'energy', 'half', 'set', 'becomes', 'any_amount', 'exchange']);   // (T163 all_kind: read/discard.js, every card of the kind in hand, effects.js discardNow counts the hand)   // (T212 exchange: read/gain_life.js, the exchange itself is the amount; effects.js sets ctx.amount to the life lost or gained, Mister Negative)   // (T6: any_amount, read/lose_life.js: the payer names it, effects.js lifeOp; Necrodominance)
-const Q_OWN = ['diff', 'half', 'fromAmount', 'amount', 'which', 'dblKinds', 'by', 'die', 'upTo', 'until', 'pile', 'everyBasic', 'untilNonland', 'anyNumber', 'nX', 'untilMv', 'fewer', 'sacWay', 'pushLuck'];   // (T326 pushLuck: read/exile.js "as many times as you choose, you may exile the top card", Dance with Calamity: effects.js exiles one at a time while the player chooses, never filter.quantity; rows in sim-part-t326-test.js)   // (T6 untilMv: read/exile.js, Tasha's Hideous Laughter; T39 fewer: read/put_counter.js, effects.js withCountersOf counts it; T187 sacWay: read/cost.js, Game#spellCost counts the picks of the sac_any line)
+const Q_OWN = ['diff', 'half', 'fromAmount', 'amount', 'which', 'dblKinds', 'by', 'die', 'upTo', 'until', 'pile', 'everyBasic', 'untilNonland', 'anyNumber', 'nX', 'untilMv', 'fewer', 'sacWay', 'pushLuck', 'chooseToxic', 'eachOppPick'];   // (T326 pushLuck: read/exile.js "as many times as you choose, you may exile the top card", Dance with Calamity: effects.js exiles one at a time while the player chooses, never filter.quantity; rows in sim-part-t326-test.js)   // (T6 untilMv: read/exile.js, Tasha's Hideous Laughter; T39 fewer: read/put_counter.js, effects.js withCountersOf counts it; T187 sacWay: read/cost.js, Game#spellCost counts the picks of the sac_any line)
+// (T326 chooseToxic: read/draw.js, effects.js drawCount counts the chosen creature's Game#toxicTotal; Goliath Hatchery row in sim-part-t326-test.js;
+// eachOppPick: effects.js drawToHand, one card per opponent, Manifold Insights row)
 const Q_OP_FORMS = { exile: new Set(['library']) };   // exile counts with filter.quantity only from the top of a library
 // T118 (WHO in an amount, 109.5 / 115.1): a count whose words count ONE player's things ("where X is the number of black
 // permanents target opponent controls", Reap; "draw a card for each tapped creature target opponent controls", Borrowing
@@ -798,7 +783,7 @@ function whoAmountGap(e, a, q, rda) {
 // or "put an artifact card revealed this way into your hand" (oneOf: Glint Raker): effects.js takes every revealed card still in
 // the library, or one of that type, never filter.quantity; rows in sim-part-t326-test.js)
 // (T326 day B: "for each color pair, choose a card that's exactly those colors" (colorPairs: Niv-Mizzet Reborn): one per pair)
-const Q_OP_OWN = { discard: new Set(['rest']), gain_life: new Set(['exchange']), lose_life: new Set(['bid_life']), put_counter: new Set(['same_counters', 'enters_temp']) };   // (T326 lose_life 'bid_life': "the high bid" is the bidding's own, effects.js lifeOp, never filter.quantity; Mages' Contest row in sim-part-t326)   // (T326 put_counter 'enters_temp': read/put_counter.js extraOf, n from the words, never filter.quantity; Game#entersExtras, rows in sim-part-t326 (Arlinn, Combine Guildmage))   // (T326 put_counter 'same_counters': effects.js copies the event's counter bundle or the source's own counters, never filter.quantity; rows in sim-part-put_counter)   // (gain_life 'exchange': effects.js lifeOp exchanges the two totals, 119.5)
+const Q_OP_OWN = { discard: new Set(['rest']), gain_life: new Set(['exchange']), lose_life: new Set(['bid_life']), put_counter: new Set(['same_counters', 'enters_temp']), remove_counter: new Set(['undo_put']) };   // (T326 remove_counter 'undo_put': one per counter the distribute before it put, effects.js ctx.putEach; Bounty of the Hunt row in sim-part-t326)   // (T326 lose_life 'bid_life': "the high bid" is the bidding's own, effects.js lifeOp, never filter.quantity; Mages' Contest row in sim-part-t326)   // (T326 put_counter 'enters_temp': read/put_counter.js extraOf, n from the words, never filter.quantity; Game#entersExtras, rows in sim-part-t326 (Arlinn, Combine Guildmage))   // (T326 put_counter 'same_counters': effects.js copies the event's counter bundle or the source's own counters, never filter.quantity; rows in sim-part-put_counter)   // (gain_life 'exchange': effects.js lifeOp exchanges the two totals, 119.5)
 function qtyGaps(def) {
   const out = [];
   if (!def || !(def.abilities || []).length) return out;

@@ -70,6 +70,8 @@ function TAX_GROUPS(m, t) {
 const LOCKS = [
   [/your opponents can'?t cast spells during your turn|during your turn, your opponents can'?t cast spells/i, (m, t) => ({ kind: 'silence', acts: /during your turn, your opponents can'?t cast spells or activate abilities of ([a-z, ]+?)(?:\.|$)/i.test(t) ? permTypes(/activate abilities of ([a-z, ]+?)(?:\.|$)/i.exec(t)[1]) : null })],
   [/each opponent can cast spells only any time they could cast a sorcery/i, () => ({ kind: 'sorcery_only' })],
+  // T326: "Each opponent can't venture into the dungeon more than once each turn" (Keen-Eared Sentry): dungeons.js venture
+  [/(?:^|\n|\. )each opponent can'?t venture into the dungeon more than once each turn\.?(?:$|\n)/i, () => ({ kind: 'venture_once' })],
   // T73: casting barred from some zones (Table#cantCastWhy, asked while the card is still in the zone it is cast from):
   // "Players can't cast spells from graveyards [or libraries]" (Grafdigger's Cage, Kunoros, Weathered Runestone: every player),
   // "Your opponents can't cast spells from anywhere other than their hands" (Drannith Magistrate: opponents, commanders too)
@@ -848,6 +850,7 @@ function onceOf(e, a, at, t, def) {
   { const w = /^([a-z]+walk)$/.exec(lc(at).trim()); if (k === 'cant_be_blocked' && w && def && def.keywords && [...def.keywords.keys()].some(x => lc(x) === w[1])) return { form: 'by', by: 'keyword:' + w[1] }; }
   // P54e: suspect (701.60) filed as grant_keyword(menace) + this cant_block: the grant's 'suspect' form marks the creature
   // suspected and Table#canBlock refuses it; this half restates it.
+  if (k === 'cant_block' && a && require('./choose').oneOfTwo(a, def)) return { form: 'by', by: 'choose' };   // T326 (Trial of Agony: choose 'one_of_two' does it)
   if (k === 'cant_block' && /\bsuspect\b/i.test(at) && (!lc(t).trim() || /^suspect\b/.test(lc(t).trim()) || /^the suspected creature$/.test(lc(e.target && e.target.object && e.target.object.text)) || lc(t) === lc(at)) && sibOf(a, x => x.op === 'grant_keyword' && x.keyword === 'menace' && /\bsuspect\b/i.test(x.text || ''))) return { form: 'by', by: 'grant_keyword:suspect' };
   const kws = kwsFor(e, { text: at });
   // P54c: "All creatures able to block target creature this turn do so" filed with the blockers as its object (Bloodscent):
@@ -1317,6 +1320,9 @@ function printed(def) {
     // (or only in the data's restriction: Howlpack Piper's front-face line is missing from its text)
     uncounterable: new RegExp("(?:^|\\n|\\. )(?:this spell|" + name + ") can'?t be countered", 'i').test(text) || (def.restrictions || []).some(r => r.kind === 'cant_be_countered' && /^this spell can'?t be countered\.?(?:\s*\([^)]*\))?$/i.test(String(r.text || '').trim())),
     spellsUncounterable: ucm ? uncSpec(ucm[1]) : null,
+    // T326: "Hellbent — If you have no cards in hand, this spell can't be countered and the damage can't be prevented." (Demonfire):
+    // the condition (read/branch.js), asked as a counter tries it (Table#uncounterable); the damage's half is read/damage.js noPreventIf
+    uncounterableIf: (m => { if (!m) return undefined; const c = { text: 'if ' + m[1].toLowerCase() }, B = require('./branch'); return B.isRead(c) && B.read(c).k !== 'text' ? c.text : undefined; })(/(?:^|\n)(?:[a-z ]+ — )?if ([^,.]+), this spell can'?t be countered(?: and the damage can'?t be prevented)?\.?(?=\n|$)/i.exec(text)),
     // Leyline of Lifeforce: "Creature spells can't be countered." (every player's spells of that kind; Table#uncounterable)
     spellsUncounterableAll: (m => (m ? uncSpec(m[1]) : null))(/(?:^|\n|\. )((?:[a-z]+(?:,? (?:and|or) [a-z]+)* )?)spells can'?t be countered\.?(?:$|\n)/i.exec(text)),
     // T99: "Spells and abilities can't be countered." (Spider-Punk): every player's spells AND activated / triggered abilities
@@ -1447,6 +1453,7 @@ function etCard(r, def) {
 function uncCard(r, def) {
   const t = selfWords(r.text, def).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''), p = rdr(def);
   if (/^(?:this spell|~) can'?t be countered$/.test(t) && p.uncounterable) return { form: 'self' };
+  if (/^(?:[a-z ]+ — )?if [^,.]+, this spell can'?t be countered(?: and the damage can'?t be prevented)?$/.test(t) && p.uncounterableIf) return { form: 'self_if', cond: p.uncounterableIf };   // T326 (Demonfire)
   if (/^[a-z ,]*spells you control can'?t be countered$/.test(t) && p.spellsUncounterable && !p.spellsUncounterable.unread) return { form: 'yours', spec: p.spellsUncounterable };
   if (/^[a-z ,]*spells can'?t be countered$/.test(t) && p.spellsUncounterableAll && !p.spellsUncounterableAll.unread) return { form: 'all', spec: p.spellsUncounterableAll };
   if (/^spells and abilities can'?t be countered$/.test(t) && p.allUncounterable) return { form: 'all_abilities' };
