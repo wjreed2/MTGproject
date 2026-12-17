@@ -46,6 +46,23 @@
     ]
    }
   },
+  "edhrec-atla-eggs": {
+   "hash": "e3f5585958fd80b78d9e42a43880bc708ed5f722",
+   "problems": {
+    "Worldspine Wurm": [
+     "the deck check never saw this work: When Worldspine Wurm is put into a graveyard from anywhere, shuffle it into its owner's library."
+    ]
+   }
+  },
+  "edhrec-chatterfang-squirrels": {
+   "hash": "2714ebe6845d964dd7f0e10f224dc41a463e89a9",
+   "problems": {
+    "Squirrel Sanctuary": [
+     "the deck check never saw this work: If you do, return this enchantment to its owner's hand.",
+     "the deck check never saw this work: Whenever a nontoken creature you control dies, you may pay {1}."
+    ]
+   }
+  },
   "edhrec-feather-heroic": {
    "hash": "a1c0c27a645dd907174c47436bb9307df4df613c",
    "problems": {
@@ -63,6 +80,20 @@
     ]
    }
   },
+  "edhrec-ghyrson-pingers": {
+   "hash": "ca3a88bae788dff430d32b7c1ad4626a07301561",
+   "problems": {
+    "Cast into the Fire": [
+     "the deck check never saw this work: • Cast into the Fire deals 1 damage to each of up to two target creatures."
+    ],
+    "Electrickery": [
+     "the deck check never saw this work: Electrickery deals 1 damage to target creature you don't control."
+    ],
+    "Sigil of Sleep": [
+     "the deck check never saw this work: Whenever enchanted creature deals damage to a player, return target creature that player controls to its owner's hand."
+    ]
+   }
+  },
   "edhrec-giada-angels": {
    "hash": "6ad06fc7171d686a864a77eb51d0ea56c1148fdb",
    "problems": {
@@ -77,6 +108,15 @@
     ],
     "The Book of Exalted Deeds": [
      "the deck check never saw this work: It gains \"You can't lose the game and your opponents can't win the game.\" Activate only as a sorcery."
+    ]
+   }
+  },
+  "edhrec-glarb-toplibrary": {
+   "hash": "46baaa3890ee6c1dc437ec4834248705c92332eb",
+   "problems": {
+    "Conduit of Worlds": [
+     "the deck check never saw this work: If you do, you can't cast additional spells this turn.",
+     "the deck check never saw this work: If you haven't cast a spell this turn, you may cast that card."
     ]
    }
   },
@@ -229,9 +269,6 @@
     ],
     "Sylvan Library": [
      "the deck check never saw this work: At the beginning of your draw step, you may draw two additional cards."
-    ],
-    "Wan Shi Tong, Librarian": [
-     "the engine can't yet do: Then draw half X cards, rounded down."
     ]
    }
   },
@@ -1053,6 +1090,14 @@
   "edhrec-wilhelt-zombies": {
    "hash": "eddb4804d92843c2c7d0ecc57f68766af5952458",
    "problems": {}
+  },
+  "edhrec-ygra-food": {
+   "hash": "c67757ba9d0baa5fbffca288ba4cbb2ecb72f566",
+   "problems": {
+    "Peregrin Took": [
+     "the deck check never saw this work: Sacrifice three Foods: Draw a card."
+    ]
+   }
   },
   "edhrec-yshtola-drain": {
    "hash": "3cd6ec017330c8c771b8b5c41720528ec3547d84",
@@ -2283,9 +2328,6 @@
   "weak-samwise-food": {
    "hash": "77e066d19050214eb7d37e2b5b5026c8a91a8592",
    "problems": {
-    "Banquet Guests": [
-     "the engine can't yet do: This creature enters with twice X +1/+1 counters on it."
-    ],
     "Campsite Cuisine": [
      "the deck check never saw this work: When you do, up to X target attacking creatures each get +3/+3 and gain trample and indestructible until end of turn.",
      "the deck check never saw this work: Whenever you attack, you may sacrifice X Foods."
