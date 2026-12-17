@@ -3214,6 +3214,29 @@ row('King of the Oathbreakers', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Ashcloud Phoenix: dies, returns face down; morph {4}{R}{R}; turned face up: 2 damage to each player');
+row('Ashcloud Phoenix', () => {
+  const H = mk({ me: ['Ashcloud Phoenix'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ap = H.put('me:Ashcloud Phoenix');
+  g.move(ap, 'graveyard'); H.settle();
+  const fd = g.bf.find(o => o.faceDown && o.faceDown.def && o.faceDown.def.name === 'Ashcloud Phoenix');
+  check('it died: back on the battlefield face down (a 2/2)', !!fd && g.chars(fd).power === 2, [!!fd, H.log(/Phoenix|face down/, 6)]);
+  { const fc = fd && g.faceUpCost(fd); check('its morph cost is {4}{R}{R}', !!fc && fc.kind === 'morph' && fc.cost && fc.cost.raw === '{4}{R}{R}', [fc]); }
+  const l = [g, H.G('op'), H.G('op2')].map(x => x.you.life);
+  if (fd) { g.turnFaceUp(fd, 'morph'); H.settle(); }
+  check('turned face up: 2 damage to each player', [g, H.G('op'), H.G('op2')].every((x, i) => x.you.life === l[i] - 2), [[g, H.G('op'), H.G('op2')].map((x, i) => l[i] - x.you.life), H.log(/Phoenix|deals/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Obscuring Aether: face-down creature spells cost {1} less; {1}{G}: turn it face down (a 2/2 creature)');
+row('Obscuring Aether', () => {
+  const H = mk({ me: ['Obscuring Aether'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const oa = H.put('me:Obscuring Aether');
+  H.activate('me:Obscuring Aether', 0, { pool: ['G', 'C'] }); H.settle();
+  check('turned face down: a 2/2 creature', !!oa.faceDown && g.isCreature(oa) && g.chars(oa).power === 2 && g.chars(oa).toughness === 2, [!!oa.faceDown, g.isCreature(oa), H.log(/Aether|face down/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

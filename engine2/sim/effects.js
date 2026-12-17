@@ -12553,6 +12553,9 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   let p = o, h = owner;
   if (ctl !== owner) { p = ctl.borrow(owner, o, 'quiet'); if (!p) return null; h = ctl; }
   if (rd.faceDownForest) h.putFaceDown(p, 'forest');
+  // e2 (Ashcloud Phoenix): "return it to the battlefield face down": a 2/2 face-down creature (708.2), turned up by its own morph
+  // cost if it has one (Game#faceUpCost)
+  else if (rd.faceDown && !rd.faceUpOrDown && !p.faceDown) { const m = h.morphInfo(p.def), nm0 = p.def.name; h.putFaceDown(p, m ? m.kind : 'returned'); g.note(`    ${nm0} returns face down`); }
   // T313 (Deathmist Raptor): "face up or face down": face down only with a way to turn it up (morph / megamorph / disguise); its
   // controller chooses (the person is asked: live/human.js chooseNamedMode)
   if (rd.faceUpOrDown && !p.faceDown) { const m = h.morphInfo(p.def); if (m) { const pk = h.pilot.chooseNamedMode ? h.pilot.chooseNamedMode(h, p, ['face up', 'face down']) : 'face up'; if (pk === 'face down') { const nm0 = p.def.name; h.putFaceDown(p, m.kind); g.note(`    ${nm0} returns face down`); } } }
