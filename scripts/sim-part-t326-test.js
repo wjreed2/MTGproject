@@ -16470,5 +16470,26 @@ row("Skyway Robber cast from hand: combat damage to op does nothing (no escape, 
   check('no Robber trigger', !H.log(/Robber triggers/i, 40).length, H.log(/Robber/i, 6));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Invasion of Pyrulea // Gargantuan Slabhorn: "When this Siege enters, scry 3, then reveal the top card of your library. If it's a land or
+// double-faced card, draw a card." / back: "Other transformed permanents you control have trample and ward {2}." (filter.js transformed))
+console.log("Invasion of Pyrulea: scry 3, reveal the top card, draw if it's a land or double-faced card; Slabhorn: other transformed permanents have trample and ward {2}");
+for (const [lib, want] of [[['Forest', 'Forest', 'Forest', 'Forest', 'Forest'], 1], [['Hill Giant', 'Gray Ogre', 'Craw Wurm', 'Llanowar Elves', 'Divination'], 0]]) row(`library all ${want ? 'Forests' : 'nonland single-faced cards'}: ${want ? 'one card drawn' : 'nothing drawn'}`, () => {
+  const H = mk({ me: ['Invasion of Pyrulea // Gargantuan Slabhorn'].concat(lib), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Invasion of Pyrulea // Gargantuan Slabhorn', 'hand');
+  g.you.library = g.you.library.filter(o => lib.includes(o.def.name));
+  const h0 = g.you.hand.length;
+  H.cast('me:Invasion of Pyrulea // Gargantuan Slabhorn', { keepTurn: true, pool: ['G', 'U', 'R', 'C', 'C'] }); H.settle();
+  check(want ? 'drew one' : 'drew none', g.you.hand.length - (h0 - 1) === want, [g.you.hand.length - h0, H.log(/Pyrulea|scry|reveal|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Gargantuan Slabhorn: a transformed Metzali gets trample and ward {2}; an untransformed Path of Mettle does not", () => {
+  const H = mk({ me: ['Invasion of Pyrulea // Gargantuan Slabhorn', 'Path of Mettle // Metzali, Tower of Triumph'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const p = H.put('me:Path of Mettle // Metzali, Tower of Triumph'), s = H.put('me:Invasion of Pyrulea // Gargantuan Slabhorn'); H.settle();
+  g.transform(s); H.settle();
+  check('Path untransformed: no trample', !g.hasKw(p, 'trample'), [...g.chars(p).keywords]);
+  g.transform(p); H.settle();
+  check('Metzali (transformed): trample and ward', g.hasKw(p, 'trample') && g.hasKw(p, 'ward'), [p.def.name, [...g.chars(p).keywords]]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

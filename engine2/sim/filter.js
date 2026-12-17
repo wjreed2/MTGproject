@@ -424,6 +424,8 @@ function interpretText(text) {
     eat(/\bnon-?outlaws?\b/g, (g, o) => !isO(o));
     eat(/(?<!-)\boutlaws?\b/g, (g, o) => isO(o)); }
   eat(/\bthat attacked this turn\b/g, (g, o) => o.attackedKey === g.turnKey);
+  // T326 (Invasion of Pyrulea): "other transformed permanents you control": a double-faced permanent showing its back face (712.8e)
+  eat(/(?<!\benters )\btransformed\b(?! (?:this|into|by)\b)/g, (g, o) => !!o.frontDef && o.def === o.frontDef.backDef);
   eat(/\bthat saddled (?:it|this creature|~) this turn\b/g, (g, o, src) => !!src && (src.saddledBy || []).includes(o) && src.saddledKey === (src.home || g).turnKeyOf());   // e2 (The Gitrog, Giant Beaver, Fortune, Calamity: Game#saddle mount.saddledBy, 702.171)
   // (T326: "Creatures that were blocked by that creature this combat gain trample" (Ride Down): the attackers that creature
   // blocked (table.js blockingAtts, kept as it left: its last known information)
