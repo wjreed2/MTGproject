@@ -9574,6 +9574,35 @@ const OPS = {
     const rd = e.rd || RCH.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'choice not read: ' + String(rd.unread).slice(0, 80)); }
     if (rd.form === 'by') return false;   // T50: another part's code makes this choice (change_type's 'of your choice')
+    // T326 (Trial of Agony; read/choose.js 'one_of_two'): two target creatures one player (an opponent: rd.opp) controls, chosen as
+    // it is cast; as it resolves that player chooses one (the AI: one that survives the damage, else the one it would sacrifice
+    // first; the person is asked), it is dealt rd.dmg damage by this spell and the other can't block this turn. A target gone
+    // or illegal: the one left is the only choice; none: nothing happens (608.2b)
+    if (rd.form === 'one_of_two') {
+      const two = chosen(g, e, ctx, () => {
+        const c = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => h.isCreature(o) && (!rd.opp || h !== g) && legalTarget(g, o, ctx)));
+        const by = new Map(); for (const o of c) { const h = o.home || g; if (!by.has(h)) by.set(h, []); by.get(h).push(o); }
+        const ok = c.filter(o => by.get(o.home || g).length > 1);
+        const pick = g.pilot.chooseEnemyTargets(g, ok.filter(o => (o.home || g) !== g), 2, 'damage', () => ok) || [];
+        const h0 = pick[0] && (pick[0].home || g); const out = pick.filter(o => (o.home || g) === h0).slice(0, 2);
+        return out.length === 2 ? out : [];
+      });
+      if (ctx.announcing) return two.length === 2;
+      const live = two.filter(o => o.zone === 'battlefield' && legalTarget(g, o, ctx));
+      if (!live.length) { g.note(`    ${cardName(ctx)}: no target is still legal`); return false; }
+      const h = live[0].home || g, n = rd.dmg;
+      let one = live[0];
+      if (live.length > 1) {
+        if (h.isHuman && h.pilot.chooseCards) one = [].concat(h.pilot.chooseCards(h, live, 1, null, `${cardName(ctx)}: choose which of your creatures is dealt ${n} damage (the other can't block this turn)`) || []).find(x => live.includes(x)) || live[0];
+        else { const lasts = live.filter(o => h.chars(o).toughness - (o.damage || 0) > n && !(g.srcKw && ctx.src && g.srcKw(ctx.src).has('deathtouch')));
+          one = lasts[0] || [].concat((h.pilot.chooseSacrifice ? h.pilot.chooseSacrifice(h, live, 1, ctx.src) : null) || []).find(x => live.includes(x)) || live[0]; }
+      }
+      const other = two.find(o => o !== one && live.includes(o) && (o.home || g) === h) || null;
+      g.note(`    ${h.name} chooses ${one.def.name}${other ? `; ${other.def.name} can't block this turn` : ''}`);
+      dealOne(g, ctx.src, { obj: one }, n, {}, ctx);
+      if (other && other.zone === 'battlefield') { (other.home || g).addMod(other, { kw: 'cant_block', until: 'eot' }); if (g.table) g.table.crossDirty = true; }
+      return true;
+    }
     if (rd.form === 'attack_dir') {   // e2 (Teyo, read/choose.js): left is the next seat in turn order, right the one before
       if (ctx.announcing) return false;
       const T = g.table; if (!T) return false;

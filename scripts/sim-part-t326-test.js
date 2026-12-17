@@ -15969,5 +15969,42 @@ for (const ai of [true, false]) row(`cast on op's Hill Giant: four counters, it 
   check('Hill Giant can attack again', !og.cantAttackWhy(hg) || og.cantAttackWhy(hg) === "tapped", og.cantAttackWhy(hg));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Trial of Agony: choose two target creatures controlled by the same opponent; that player chooses one; 5 damage to it, the other can't block this turn");
+for (const ai of [true, false]) row(`op's Hill Giant and Colossal Dreadmaw targeted (${ai ? 'AI' : 'person'} casts): op keeps Dreadmaw alive through 5, Hill Giant can't block`, () => {
+  const H = mk({ me: ['Trial of Agony', 'Gray Ogre'], op: ['Hill Giant', 'Colossal Dreadmaw'], op2: ['Grizzly Bears'] }, { ai, cards });
+  const hg = H.put('op:Hill Giant'), cw = H.put('op:Colossal Dreadmaw'), gb = H.put('op2:Grizzly Bears'); H.put('me:Gray Ogre');
+  const g = H.G('me');
+  if (ai) g.pilot.chooseEnemyTargets = (gg, c, n) => [hg, cw].filter(x => c.includes(x)).slice(0, n);
+  else H.ans.targets = ['Hill Giant', 'Colossal Dreadmaw'];
+  H.cast('me:Trial of Agony', { keepTurn: true, pool: ['R', 'C'] });
+  const og = H.G('op');
+  check("op picks Colossal Dreadmaw (6 toughness survives 5)", cw.zone === 'battlefield' && cw.damage === 5 && hg.zone === 'battlefield' && !hg.damage, [cw.zone, cw.damage, hg.zone, H.log(/Trial|chooses|damage/i, 6), H.asked]);
+  check("Hill Giant can't block this turn", og.hasKw(hg, 'cant_block'), og.hasKw(hg, 'cant_block'));
+  check("Colossal Dreadmaw can still block", !og.hasKw(cw, 'cant_block'));
+  check("op2's Grizzly Bears untouched", gb.zone === 'battlefield' && !gb.damage && !H.G('op2').hasKw(gb, 'cant_block'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Trial of Agony on op's Hill Giant and Gray Ogre: op lets the cheaper one take the 5", () => {
+  const H = mk({ me: ['Trial of Agony'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'), go = H.put('op:Gray Ogre');
+  H.cast('me:Trial of Agony', { keepTurn: true, pool: ['R', 'C'] });
+  const og = H.G('op'), dead = [hg, go].filter(o => o.zone === 'graveyard'), alive = [hg, go].filter(o => o.zone === 'battlefield');
+  check('one dies, the other lives and cannot block', dead.length === 1 && alive.length === 1 && og.hasKw(alive[0], 'cant_block'), [hg.zone, go.zone, H.log(/Trial|chooses/i, 4)]);
+});
+row("Trial of Agony: next turn the other creature can block again", () => {
+  const H = mk({ me: ['Trial of Agony'], op: ['Hill Giant', 'Colossal Dreadmaw'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'), cw = H.put('op:Colossal Dreadmaw');
+  H.cast('me:Trial of Agony', { keepTurn: true, pool: ['R', 'C'] });
+  const og = H.G('op');
+  check('Colossal Dreadmaw dealt 5, Hill Giant cannot block', cw.damage === 5 && og.hasKw(hg, 'cant_block'), [cw.damage, og.hasKw(hg, 'cant_block'), H.log(/Trial|chooses/i, 4)]);
+  H.turn('op', {});
+  check('Hill Giant can block on the next turn', !og.hasKw(hg, 'cant_block'));
+});
+row("Trial of Agony with only one opponent creature: no legal pair, can't be cast", () => {
+  const H = mk({ me: ['Trial of Agony'], op: ['Hill Giant'], op2: ['Colossal Dreadmaw'] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'), cw = H.put('op2:Colossal Dreadmaw');
+  const r = H.cast('me:Trial of Agony', { keepTurn: true, pool: ['R', 'C'] });
+  check('nothing dealt damage', !hg.damage && !cw.damage && hg.zone === 'battlefield', [r && r.zone, hg.damage, cw.damage, H.log(/Trial/i, 4)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
