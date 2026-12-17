@@ -15284,5 +15284,18 @@ for (const [r, nm, want, ctr] of [[0.9, '19', 3, 1], [0.6, '13', 2, 2]]) row(`Co
   check(`${ctr} +1/+1 counter(s) on Xenosquirrels`, (x.counters || {})['+1/+1'] === ctr, x.counters);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Arni Brokenbrow: "Boast — {1}: You may change Arni's base power to 1 plus the greatest power among other creatures you control until
+// end of turn." (read/change_type.js: one side's base size, counted as it resolves))
+console.log("Arni Brokenbrow: boast {1}: base power becomes 1 plus the greatest power among your other creatures until end of turn");
+for (const ai of [true, false]) row(`with Hill Giant (3) and Gray Ogre (2): Arni 4/3, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Arni Brokenbrow', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const ar = H.put('me:Arni Brokenbrow'); H.put('me:Hill Giant'); H.put('me:Gray Ogre'); H.settle();
+  if (!ai) H.ans.may = true;
+  ar.attackedKey = g.turnKey;
+  const p0 = g.chars(ar).power, t0 = g.chars(ar).toughness;
+  check('boast activated', H.activate('me:Arni Brokenbrow', 0, { pool: ['C'] }) === true, H.log(/Arni|base/i, 5)); H.settle();
+  check('Arni: power 4, toughness unchanged', g.chars(ar).power === 4 && g.chars(ar).toughness === t0, [p0, t0, g.chars(ar).power, g.chars(ar).toughness, H.log(/Arni|base|power/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
