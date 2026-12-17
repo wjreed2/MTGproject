@@ -2884,6 +2884,20 @@ row('Gideon of the Trials', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Panoptic Mirror: {X}, {T}: exile an instant or sorcery with mana value X from hand; each upkeep, you may copy a card exiled with it and cast the copy free');
+row('Panoptic Mirror', () => {
+  const H = mk({ me: ['Panoptic Mirror', 'Lightning Bolt', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const M = H.put('me:Panoptic Mirror'); M.sick = false;
+  const lb = H.put('me:Lightning Bolt', 'hand'); H.put('me:Craw Wurm', 'hand');
+  check('X = 1: activated', H.activate('me:Panoptic Mirror', 0, { pool: ['C'], x: 1 }) === true);
+  check('Lightning Bolt (mana value 1) exiled with the Mirror', lb.zone === 'exile', [lb.zone, H.log(/Mirror|exile/, 5)]);
+  const l0 = op.you.life + H.G('op2').you.life;
+  H.turn('op'); H.turn('me', {});
+  check('upkeep: a copy of Lightning Bolt cast free (3 damage to an opponent)', l0 - (op.you.life + H.G('op2').you.life) === 3 && lb.zone === 'exile', [l0, op.you.life, H.G('op2').you.life, lb.zone, H.log(/Mirror|Bolt|copy/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
