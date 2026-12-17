@@ -117,6 +117,9 @@ function classify(e, rd, w0, a, def) {
   if (/^put it into your graveyard and repeat this process$/.test(w) && /reveal the top card of your library\. if it'?s a land card, put it into your graveyard and repeat this process/.test(lc(a && a.text))) return set('repeat_land');
   // "you may put a card an opponent owns from exile into that player's graveyard" (Ruin Processor, Blight Herder's kin)
   if ((m0 = /^(you may )?put a card an opponent owns from exile into that player's graveyard$/.exec(w))) return set('exiled_opp', { n: 1, may: !!m0[1] });
+  // T326 (Blight Herder): "you may put two cards your opponents own from exile into their owners' graveyards. If you do, …": that
+  // many or none (effects.js exiled_opp n: fewer there, nothing is put and "if you do" fails)
+  if ((m0 = /^(you may )?put (two|three|four) cards your opponents own from exile into their owners' graveyards$/.exec(w))) return set('exiled_opp', { n: num(m0[2]), may: !!m0[1] });
   // "if <condition>, that player mills ten cards instead" with the condition on the effect (Exhibition Tidecaller): runList
   // checks the condition and the "instead" (the plain mill beside it does not happen then)
   if ((e.condition || underBranch(a, e)) && (m0 = /^if [^,]+, (.+?) instead$/.exec(w)) && plain(m0[1])) return set('mill', Object.assign(plain(m0[1]), { instead: true }));

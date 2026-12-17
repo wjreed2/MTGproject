@@ -15548,5 +15548,19 @@ for (const ai of [true, false]) row(`${ai ? 'AI' : 'person'}: two milled, two dr
   check('graveyard up four (two milled, two discarded)', g.you.graveyard.length === gy0 + 4, [gy0, g.you.graveyard.length, H.log(/mill|draw|discard/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Blight Herder: "When you cast this spell, you may put two cards your opponents own from exile into their owners' graveyards. If you do,
+// create three 1/1 colorless Eldrazi Scion creature tokens." (read/mill.js exiled_opp n 2: that many or none))
+console.log("Blight Herder: cast: two cards opponents own from exile to their graveyards, then three Scions");
+for (const [n, want] of [[2, true], [1, false]]) row(`${n} opponent card${n === 1 ? '' : 's'} in exile: ${want ? 'both to graveyards, three Scions' : 'nothing put, no tokens'}`, () => {
+  const H = mk({ me: ['Blight Herder'], op: ['Hill Giant'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const ex = [H.find('op:Hill Giant', ['library', 'hand']), H.find('op2:Gray Ogre', ['library', 'hand'])].slice(0, n);
+  ex.forEach(c => (c.home || (ex.indexOf(c) === 0 ? o : o2)).move(c, 'exile'));
+  H.cast('me:Blight Herder', { pool: ['C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const scions = g.bf.filter(x => x.isToken && /Scion/.test(x.def.name)).length;
+  check(want ? 'the exiled cards are in their owners\' graveyards' : 'the card stays in exile', ex.every(c => c.zone === (want ? 'graveyard' : 'exile')), [ex.map(c => c.zone), H.log(/exile|graveyard|Herder/i, 6)]);
+  check(`${want ? 3 : 0} Scions`, scions === (want ? 3 : 0), [scions]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

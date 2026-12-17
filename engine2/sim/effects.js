@@ -2539,6 +2539,14 @@ function millOp(g, e, ctx) {
     const cands = []; for (const h of (g.table ? g.table.games : [g])) if (h !== g) for (const o of h.you.exile) if (!o.stolen) cands.push([o, h]);
     if (!cands.length || (rd.may && g.pilot.chooseMay && ctx.mayAsked !== e && !g.pilot.chooseMay(g, ctx, rd.words))) return false;
     const objs = cands.map(x => x[0]);
+    // T326 (Blight Herder, read/mill.js n 2): that many or none
+    if ((rd.n || 1) > 1) {
+      if (objs.length < rd.n) { g.note(`    fewer than ${rd.n} cards your opponents own in exile: none put`); return false; }
+      let ps = (g.pilot.chooseCards ? g.pilot.chooseCards(g, objs, rd.n, 'graveyard', `Choose ${rd.n} cards your opponents own in exile to put into their owners' graveyards`) || [] : []).filter(o => objs.includes(o));
+      ps = [...new Set(ps)]; for (const o of objs) if (ps.length < rd.n && !ps.includes(o)) ps.push(o);
+      for (const o of ps.slice(0, rd.n)) { const h = cands.find(x => x[0] === o)[1]; h.move(o, 'graveyard'); g.note(`    ${o.def.name} from exile into ${h.name}'s graveyard`); }
+      return true;
+    }
     const pick = (g.pilot.chooseCards ? (g.pilot.chooseCards(g, objs, 1, 'graveyard', 'Choose a card an opponent owns in exile to put into their graveyard') || [])[0] : null) || objs[0];
     const h = cands.find(x => x[0] === pick)[1]; h.move(pick, 'graveyard'); g.note(`    ${pick.def.name} from exile into ${h.name}'s graveyard`);
     return true;
