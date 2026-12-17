@@ -16546,5 +16546,19 @@ for (const ai of [true, false]) row(`X=1 after op's Craw Wurm blocks my Hill Gia
   check('Craw Wurm undamaged', !cw.damage, cw.damage);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Spellbook Seeker // Careful Study: "This creature enters prepared." filed as a choice holding the reminder (read/choose.js by
+// 'prepared': Game#move prepares it, 722.3a))
+console.log("Spellbook Seeker: enters prepared; casting a copy of Careful Study unprepares it");
+row("Spellbook Seeker enters prepared; the copy of Careful Study draws two, discards two, and it is unprepared", () => {
+  const H = mk({ me: ['Spellbook Seeker // Careful Study', 'Hill Giant', 'Gray Ogre', 'Craw Wurm', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const ss = H.put('me:Spellbook Seeker // Careful Study'); H.settle();
+  check('enters prepared', ss.prepared === true, ss.prepared);
+  const h0 = g.you.hand.length, gy0 = g.you.graveyard.length;
+  g.you.pool.push('U'); g.castPrepared(ss); H.settle();
+  check('unprepared, still on the battlefield', !ss.prepared && ss.zone === 'battlefield', [ss.prepared, ss.zone]);
+  check('two drawn, two discarded (hand size the same)', g.you.hand.length === h0 && g.you.graveyard.length - gy0 >= 2, [g.you.hand.length - h0, g.you.graveyard.length - gy0, H.log(/Careful|draw|discard/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
