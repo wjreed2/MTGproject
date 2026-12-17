@@ -930,6 +930,8 @@ const READ_TAIL = [
   [/^if (that creature|it) has (flying|infect|wither|toxic|trample|deathtouch|lifelink|haste|vigilance|reach|menace|first strike|double strike|indestructible|hexproof|unearth)$/, m => ({ k: 'has_kw', who: 'it', kw: m[2] })],
   // T220: "If that creature is attacking" (Battlefield Improvisation): the object the effect before it handled ('it')
   // (T326 The Incredible Hulk: "If he's attacking": the card itself, by its pronoun)
+  // T326 (Warchanter Skald): "if it's enchanted or equipped": an Aura or an Equipment is attached to it
+  [/^(?:if|as long as) (it'?s|it is|this creature is) enchanted or equipped$/, m => ({ k: 'state', who: /^it/.test(m[1]) ? 'it' : 'self', what: 'ench_or_equip' })],
   [/^(?:if|as long as) (it'?s|it is|this creature is|equipped creature is|that creature is|he'?s|she'?s|[a-z]+ is) (tapped|blocking|attacking|equipped|enchanted|suspected)$/, (m, t, raw) => {
     const s = m[1]; if (/^(?:he|she)'?s$/.test(s)) return { k: 'state', who: 'self', what: m[2] }; if (/^[a-z]+ is$/.test(s) && !/^(it|this|equipped)\b/.test(s) && !nameWord(s.split(' ')[0], raw)) return null;   // "if Rayne is enchanted": the card's own name
     return { k: 'state', who: /^(?:it|that)/.test(s) ? 'it' : /^equipped/.test(s) ? 'host' : 'self', what: m[2] };

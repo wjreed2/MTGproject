@@ -1440,6 +1440,12 @@ function finishDef(def) {
     // controlled, you win the game." filed as a combat-damage trigger: the player_lost event, the "if" its intervening condition
     { const rm = a.kind === 'triggered' && a.trigger && a.trigger.event === 'deal_combat_damage' && /^whenever a player loses the game, (if they were attacked this turn by an? ([a-z]+) you controlled), /i.exec(String(a.text || '').trim());
       if (rm) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: { text: rm[1] }, who: 'any' }; }
+    // T326 (Voltage Surge): "<damage>. If this spell's additional cost was paid, ~ deals 4 damage instead." filed with the "instead"
+    // branch before the damage it replaces: it goes after it (the replacement reads the damage before it: read/damage.js 'same')
+    if (Array.isArray(a.effects) && a.effects.length === 2 && a.effects[0] && a.effects[0].op === 'branch' && a.effects[1] && a.effects[1].op === 'damage'
+      && /\binstead\.?$/i.test(String(a.effects[0].text || '')) && (a.effects[0].sub || []).length === 1 && a.effects[0].sub[0].op === 'damage'
+      && /^if this spell'?s additional cost was paid$/i.test(String((a.effects[0].condition && a.effects[0].condition.text) || '').trim())
+      && String(a.text || '').toLowerCase().indexOf(String(a.effects[1].text || '').toLowerCase().slice(0, 20)) < String(a.text || '').toLowerCase().indexOf('if this spell')) a.effects = [a.effects[1], a.effects[0]];
     // T326 (Recycle, Null Profusion): "Whenever you play a card" filed as a cast trigger and a landfall one, each with a condition that
     // only restates which half it is ("Whenever you play a card (casting a card)", "you play a land card"): the event says it already
     if (a.kind === 'triggered' && a.trigger && a.trigger.condition && /^whenever you play a card, /i.test(String(a.text || '').trim())) {

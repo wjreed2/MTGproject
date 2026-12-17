@@ -17362,5 +17362,31 @@ for (const nm of ['Recycle', 'Null Profusion']) row(`${nm}: playing a Forest dra
   check('spell cast: drew one', g.you.hand.length === h1 - 1 + 1, [h1, g.you.hand.length]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Warchanter Skald: "Whenever this creature becomes tapped, if it's enchanted or equipped, create a 2/1 red Dwarf Berserker creature
+// token." (read/branch.js state ench_or_equip))
+console.log("Warchanter Skald: tapped while equipped: a Dwarf Berserker; tapped bare: none");
+for (const eq of [true, false]) row(`Warchanter Skald attacks ${eq ? 'with Bonesplitter attached: a Dwarf Berserker' : 'with nothing attached: no token'}`, () => {
+  const H = mk({ me: ['Warchanter Skald', 'Bonesplitter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ws = H.put('me:Warchanter Skald'); ws.sick = false;
+  if (eq) { const bs = H.put('me:Bonesplitter'); bs.attachedTo = ws; }
+  H.settle();
+  H.turn('me', { attack: [['me:Warchanter Skald', 'op']] }, { op: { blocks: {} } });
+  const n = g.bf.filter(c => c.isToken && /Dwarf/.test(c.def.name)).length;
+  check(eq ? 'one Dwarf Berserker' : 'no token', n === (eq ? 1 : 0), [n, H.log(/Skald|Dwarf|token/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Voltage Surge: "As an additional cost to cast this spell, you may sacrifice an artifact." then 2 damage, 4 "if this spell's
+// additional cost was paid" (read/cost.js opt_kw 'sac'; Game#cast obj.addPaid; cards.js moves the instead branch after the damage))
+console.log("Voltage Surge: with Bonesplitter to give, 4 damage kills Hill Giant; with none, 2 damage and it lives");
+for (const art of [true, false]) row(`Voltage Surge at Hill Giant ${art ? 'sacrificing Bonesplitter: 4 damage, dies' : 'with no artifact: 2 damage, lives'}`, () => {
+  const H = mk({ me: ['Voltage Surge', 'Bonesplitter'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); if (art) H.put('me:Bonesplitter'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.ans.targets = ['Hill Giant'];
+  H.cast('me:Voltage Surge', { keepTurn: true, pool: ['R'] });
+  const bsGone = H.log(/sacrifices Bonesplitter/, 9).length > 0 && !g.bf.some(c => c.def.name === 'Bonesplitter');
+  check(art ? 'Bonesplitter sacrificed' : 'nothing sacrificed', bsGone === art, H.log(/Voltage|Bonesplitter/i, 6));
+  check(art ? 'Hill Giant dies' : 'Hill Giant has 2 damage', art ? hg.zone !== 'battlefield' : (hg.zone === 'battlefield' && hg.damage === 2), [hg.zone, hg.damage, H.log(/Voltage|Giant/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

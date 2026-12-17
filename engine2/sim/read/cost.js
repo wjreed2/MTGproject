@@ -228,6 +228,10 @@ function readAdd(ac, t, def) {
   // is cast (601.2h; Game#cast obj.exiledFor), linked to this card (607.2a: "each card exiled with it")
   { const xb = /^(?:as an additional cost to cast this spell, )?exile an? (creature|artifact|enchantment|permanent) you control\.?$/i.exec(t.trim());
     if (xb) return { kind: 'exile_bf', n: 1, types: xb[1].toLowerCase() === 'permanent' ? null : [xb[1].toLowerCase()] }; }
+  // T326 (Voltage Surge): "As an additional cost to cast this spell, you may sacrifice an artifact." done as it is cast if its
+  // controller chooses (Game#cast obj.addPaid, 601.2h); branch.js 'paid' what 'additional' reads "if this spell's additional cost was paid"
+  { const sc = /^(?:as an additional cost to cast this spell, )?you may sacrifice an? (artifact|creature|enchantment|land|permanent)\.?$/i.exec(t.trim());
+    if (sc) return { kind: 'opt_kw', act: 'sac', type: sc[1].toLowerCase() === 'permanent' ? null : sc[1].toLowerCase(), n: 1 }; }
   if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
   if (ac.alt && ac.kind === 'pay_mana') return { kind: 'pay_mana' };                            // T27: the mana way of an "or" line (Game#castable plans it)
   const p = plainAdd(ac, t, def);

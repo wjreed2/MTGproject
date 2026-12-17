@@ -7636,6 +7636,12 @@ class Game {
           if (pick) { this.move(pick, 'exile'); if (pick.zone === 'exile') { pick.exiledWith = obj; obj.addPaid = true; this.note(`    ${d.name}: exiles ${pick.def.name} from the graveyard as its additional cost`); } }
           continue;
         }
+        if (ard.act === 'sac') {   // T326 (Voltage Surge): "you may sacrifice an artifact" (read/cost.js opt_kw 'sac')
+          const cands = this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && (o.home || this) === this && (!ard.type || F.matches(this, { types: [ard.type] }, o, obj)));
+          const pick = want && cands.length ? (this.pilot.chooseSacrifice(this, cands, 1) || []).find(o => cands.includes(o)) : null;
+          if (pick) { obj.sacrificedFor = pick; this.sacrifice(pick); obj.addPaid = true; this.note(`    ${d.name}: sacrifices ${pick.def.name} as its additional cost`); }
+          continue;
+        }
         if (ard.act === 'teamwork') {   // T326 (teamwork N, 702.xxx): tap untapped creatures you control with total power N or more
           const cands = this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && !o.tapped && (o.home || this) === this && this.isCreature(o) && !this.sources().some(s => s.obj === o));
           const pw = o => Math.max(0, this.chars(o).power || 0), tot = cands.reduce((a, o) => a + pw(o), 0);

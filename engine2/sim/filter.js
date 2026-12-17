@@ -3014,6 +3014,7 @@ function evalRd(g, rd, ctx, src) {
         case 'blocked': return !!o.attacking && !!h.combat && !!h.combat.blocked && h.combat.blocked.has(o);
         case 'equipped': return all.some(x => x.bf.some(e => e.attachedTo === o && e.def.isEquipment));
         case 'enchanted': return all.some(x => x.bf.some(e => e.attachedTo === o && e.def.isAura));
+        case 'ench_or_equip': return all.some(x => x.bf.some(e => e.attachedTo === o && (e.def.isAura || e.def.isEquipment)));   // T326 (Warchanter Skald)
       }
       return undefined;
     }

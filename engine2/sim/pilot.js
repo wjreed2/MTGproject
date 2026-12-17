@@ -2232,6 +2232,8 @@ function makePilot(options) {
       if (kind === 'bargain') return F.select(g, { bargain: true }, obj).some(o => o !== obj && o.isToken && !o.isCommander && (!g.isCreature(o) || g.chars(o).power <= 1)) ? 1 : 0;
       // T246: an optional blight / collect evidence cost: blight only onto a creature of ours that survives it; evidence when the graveyard holds enough
       // T326: exile a card from the graveyard (Redemptor Dreadnought): when there is one (its line reads it: the pump is the card's power)
+      // T326: an optional sacrifice only of something cheap: a token, or a noncreature nonland of mana value 2 or less
+      if (kind === 'opt_kw' && spec.act === 'sac') return g.bf.some(o => o !== obj && o.zone === 'battlefield' && (o.home || g) === g && (!spec.type || F.matches(g, { types: [spec.type] }, o, obj)) && (o.isToken || (!g.isCreature(o) && !F.matches(g, { types: ['land'] }, o, obj) && (o.def.mv || 0) <= 2))) ? 1 : 0;
       if (kind === 'opt_kw' && spec.act === 'exile_gy') return g.you.graveyard.some(o => !spec.type || o.def.types.has(spec.type)) ? 1 : 0;
       // T326: a kicker that is not mana: a sacrifice of a token or of a creature of little worth (power 1 or less), a creature tapped
       // (not in combat: our own main phase), a land returned only with plenty of them, life while well above 15
