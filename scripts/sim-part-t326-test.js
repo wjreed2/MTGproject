@@ -15865,5 +15865,24 @@ row('cast for 3: three Cordyceps Infected for me; Abby on an opponent\'s battlef
   check('Abby under an opponent\'s control, not mine', !!on && !g.bf.some(x => x.def.name === 'Abby, Merciless Soldier'), [g.bf.map(x => x.def.name), o.bf.map(x => x.def.name), o2.bf.map(x => x.def.name), H.log(/Abby|control/i, 5)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Bebop & Rocksteady: "Whenever Bebop & Rocksteady attack or block, sacrifice a permanent unless you discard a card." (read/optional.js
+// payUnless, read/modal.js pay_either must: one of the two, never neither))
+console.log('Bebop & Rocksteady: attacks or blocks: sacrifice a permanent unless I discard a card');
+for (const hand of [true, false]) row(`attacks with ${hand ? 'Hill Giant in hand: discards it, keeps every permanent' : 'an empty hand: sacrifices a permanent'}`, () => {
+  const H = mk({ me: ['Bebop & Rocksteady', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const br = H.put('me:Bebop & Rocksteady'); br.sick = false; H.put('me:Gray Ogre'); g.you.library.push(...g.you.hand.splice(0));
+  const hg = hand ? H.put('me:Hill Giant', 'hand') : null; H.settle();
+  H.turn('me', { main1: () => { g.you.library.push(...g.you.hand.filter(x => x !== hg)); g.you.hand = g.you.hand.filter(x => x === hg); }, attack: [['me:Bebop & Rocksteady', 'op']] });
+  if (hand) check('Hill Giant discarded, no sacrifice', hg.zone === 'graveyard' && !H.log(/sacrific/i, 30).length, [hg.zone, H.log(/discard|sacrific|Bebop/i, 6)]);
+  else check('a permanent sacrificed', H.log(/sacrific/i, 30).length > 0, H.log(/discard|sacrific|Bebop|nothing/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('blocks op\'s Hill Giant with Gray Ogre in hand: discards the Ogre', () => {
+  const H = mk({ me: ['Bebop & Rocksteady', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const br = H.put('me:Bebop & Rocksteady'); const hg = H.put('op:Hill Giant'); hg.sick = false; g.you.library.push(...g.you.hand.splice(0)); const go = H.put('me:Gray Ogre', 'hand'); H.settle();
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Bebop & Rocksteady': 'op:Hill Giant' } } });
+  check('Bebop blocked; the Ogre discarded', go.zone === 'graveyard', [go.zone, H.log(/block|discard|sacrific|Bebop/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

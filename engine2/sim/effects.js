@@ -15379,13 +15379,20 @@ function turnWhen(g, e, ctx, rd) {
  * read/optional.js payEither. The controller chooses a way it can pay and what to pay with, or none (pilot.choosePayEither;
  * the person is asked, live/human.js). Returns the index of the way paid, or -1.
  */
-function payEither(g, ctx, ways) {
+function payEither(g, ctx, ways, must) {
   const src = ctx && ctx.src;
   const opts = ways.map(w => Object.assign({}, w, { cands: w.act === 'sacrifice'
     ? g.bf.filter(o => !(o.home && o.home !== g) && (!w.types.length || w.types.some(t => F.matches(g, { types: [t] }, o, src))))
     : g.you.hand.filter(o => !w.types.length || w.types.some(t => o.def.types.has(t))) }));
   if (!opts.some(w => w.cands.length)) { g.note(`    ${g.name} has nothing to ${ways.map(w => w.act + ' (' + w.kind + ')').join(' or ')}`); return -1; }
-  const pick = g.pilot.choosePayEither ? g.pilot.choosePayEither(g, opts, src) : null;
+  let pick = g.pilot.choosePayEither ? g.pilot.choosePayEither(g, opts, src, must) : null;
+  // T326 ("sacrifice a permanent unless you discard a card", read/modal.js must): one of them is done; declined, the least costly
+  // way that can be: a card from hand (the pilot's discard), else the permanent its sacrifice pick gives up
+  if (must && !(pick && opts[pick.way] && opts[pick.way].cands.includes(pick.obj))) {
+    const di = opts.findIndex(w => w.act === 'discard' && w.cands.length), si = opts.findIndex(w => w.act === 'sacrifice' && w.cands.length);
+    if (di >= 0) pick = { way: di, obj: (g.pilot.chooseDiscard ? (g.pilot.chooseDiscard(g, 1, null, { only: x => opts[di].cands.includes(x) }) || []).find(x => opts[di].cands.includes(x)) : null) || opts[di].cands[0] };
+    else if (si >= 0) pick = { way: si, obj: (g.pilot.chooseSacrifice ? g.pilot.chooseSacrifice(g, opts[si].cands, 1, src)[0] : null) || opts[si].cands[0] };
+  }
   const k = pick ? pick.way : -1, o = pick && pick.obj;
   if (k < 0 || !opts[k] || !opts[k].cands.includes(o)) { g.note(`    ${g.name} declines: ${ways.map(w => w.act + ' ' + w.kind).join(' or ')}`); return -1; }
   if (opts[k].act === 'sacrifice') { if (!g.sacrifice(o)) return -1; }
@@ -16472,7 +16479,7 @@ function runList0(g, list, ctx) {
     // one optional payment either way, asked as it resolves (608.2d); declined or nothing to pay, the steps after it that
     // ride on it do not happen (608.2c); paid, the chosen option's own later steps run, then the rest of the list
     if (e.op === 'modal' && e.rd && e.rd.form === 'pay_either' && !ctx.announcing) {
-      const k = payEither(g, ctx, e.rd.ways);
+      const k = payEither(g, ctx, e.rd.ways, e.rd.must);
       if (k < 0) { ctx.prevDid = false; break; }
       const rest = [].concat(e.modes.options[k] || []).slice(1);
       if (rest.length) runList(g, rest, ctx);

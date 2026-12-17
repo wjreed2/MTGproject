@@ -1129,11 +1129,12 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'sacrifice', purpose: 'devour', text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}devour: sacrifice any number of ${noun} (each gives ${rd.param === 'devoured' ? 'X' : rd.param} +1/+1 counter${rd.param === 1 ? '' : 's'})`, cands, min: 0, max: cands.length, dflt: ai.chooseDevour(g, cands, ctx), source: ctx && ctx.src });
     },
     /** T193: "you may sacrifice a <type> or discard a card. If you do, …": which way (or neither), then which permanent / card. */
-    choosePayEither(g, ways, src) {
+    choosePayEither(g, ways, src, must) {
       const d = ai.choosePayEither(g, ways, src), can = ways.map((w, i) => i).filter(i => ways[i].cands.length);
       const say = w => (w.act === 'sacrifice' ? 'Sacrifice ' : 'Discard ') + (/^[aeiou]/.test(w.kind) ? 'an ' : 'a ') + w.kind;
-      const opts = can.map(i => say(ways[i])).concat(["Don't"]);
-      const j = D.pickOne({ what: 'pay_either', card: src, text: `${src ? src.def.name + ': y' : 'Y'}ou may ${ways.map(w => say(w).toLowerCase()).join(' or ')}`, options: opts, dflt: d ? can.indexOf(d.way) : opts.length - 1 });
+      // (T326 must: "sacrifice a permanent unless you discard a card": one of them, no "Don't")
+      const opts = can.map(i => say(ways[i])).concat(must ? [] : ["Don't"]);
+      const j = D.pickOne({ what: 'pay_either', card: src, text: `${src ? src.def.name + ': ' : ''}${must ? '' : 'you may '}${ways.map(w => say(w).toLowerCase()).join(' or ')}`, options: opts, dflt: d && can.indexOf(d.way) >= 0 ? can.indexOf(d.way) : must ? 0 : opts.length - 1 });
       const k = can[j]; if (k == null) return null;
       const w = ways[k];
       const r = w.act === 'discard'
