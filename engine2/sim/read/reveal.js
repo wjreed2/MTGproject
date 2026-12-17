@@ -95,6 +95,14 @@ function read(e, a, def, cl) {
       const effs = (a && a.effects) || [], i = effs.indexOf(e), rest = effs.slice(i + 1);
       if (rest.length && rest.every(x => x && (x.op === 'draw' || x.op === 'mill'))) { for (const x of rest) claim(x);
         rd.form = 'piles_down'; rd.who = 'opp_picks'; rd.n = ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 })[pm[1]] || +pm[1]; return rd; } } }
+  // T326 (Fortune's Favor): "Target opponent looks at the top four cards of your library and separates them into a face-down pile and a
+  // face-up pile. Put one pile into your hand and the other into your graveyard.": Sauron's Ransom's piles with a target opponent
+  // (effects.js downPiles 'target_opponent', chosenPlayer); the hand and graveyard steps after it are its words (claimed)
+  { const pm = e.op === 'look_at' && /^target opponent looks at the top (one|two|three|four|five|six|seven|\d+) cards? of your library and separates them into a face-down pile and a face-up pile$/.exec(words);
+    if (pm && /\bseparates them into a face-down pile and a face-up pile\. put one pile into your hand and the other into your graveyard\.?$/.test(lc(a && a.text) + ' ' + lc(def && def.text).replace(/\s+/g, ' '))) {
+      const effs = (a && a.effects) || [], i = effs.indexOf(e), rest = effs.slice(i + 1);
+      if (rest.length && rest.every(x => x && (x.op === 'draw' || x.op === 'mill'))) { for (const x of rest) claim(x);
+        rd.form = 'piles_down'; rd.who = 'target_opponent'; rd.n = ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 })[pm[1]] || +pm[1]; return rd; } } }
   // T344 (Wheel of Misfortune): a secret bid, each player a number 0 or more, revealed together (effects.js bidOp: ctx.bids)
   if (e.op === 'reveal' && /^each player secretly chooses a number (?:0|zero) or greater, then all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way$/.test(words)) { rd.form = 'bid'; return rd; }
   // T20: "Destroy target creature. Its controller manifests dread." (Unwanted Remake), "counter target spell. Its controller

@@ -220,10 +220,10 @@ function drawMoves(e, a, face, oracle) {
     if (rd && !rd.unread && rd.form === 'by' && rd.by === 'reveal') return true;   // T175: the reveal that holds it puts them into the hand, not a draw (read/reveal.js each_top_pick)
     // T326 (Goblin Guide: "defending player reveals the top card … that player puts it into their hand"): the card into its owner's
     // hand (toOwner), the revealing player's (scripts/sim-part-t326-test.js)
-    // T326 (Riddles in the Dark): the look_at before it reads the piles and claims this step (read/reveal.js piles_down 'opp_picks')
+    // T326 (Riddles in the Dark, Fortune's Favor): the look_at before it reads the piles and claims this step (read/reveal.js piles_down)
     if (a && (a.effects || []).some(x => x && x.op === 'look_at')) { try { const b = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e), lk = b.effects.find(x => x && x.op === 'look_at');
       const lr = require(path.join(ROOT, 'engine2', 'sim', 'read', 'reveal')).read(lk, b, { name: face && face.face_name, text: oracle || '' });
-      if (lr && lr.form === 'piles_down' && lr.who === 'opp_picks' && i >= 0 && b.effects[i] && b.effects[i].rdBy === 'reveal') return true; } catch (_) { /* flagged */ } }
+      if (lr && lr.form === 'piles_down' && (lr.who === 'opp_picks' || lr.who === 'target_opponent') && i >= 0 && b.effects[i] && b.effects[i].rdBy === 'reveal') return true; } catch (_) { /* flagged */ } }
     if (rd && !rd.unread && rd.form === 'to_hand' && rd.toOwner && rd.zone === 'library' && /^that player puts (?:it|that card) into their hand\.?$/.test(w.trim())) return true;
     return !!rd && !rd.unread && (rd.form === 'to_hand' || (rd.form === 'piles' && (rd.shape === 'fof' || rd.shape === 'opp_picks'))) && rd.who === 'you' && /\binto your hand\b/.test(w) && !/\b(?:their|its owner's|that player's) hand\b/.test(w); } catch (_) { return false; }
 }

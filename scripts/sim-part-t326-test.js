@@ -15524,5 +15524,18 @@ row('the person declines the mill: Craw Wurm stays on top', () => {
   check('Craw Wurm still in my library', c.zone === 'library', [c.zone, H.log(/Kellan|reveal|Wurm/i, 6)]);
 });
 }
+// (Fortune's Favor: "Target opponent looks at the top four cards of your library and separates them into a face-down pile and a face-up
+// pile. Put one pile into your hand and the other into your graveyard." (read/reveal.js piles_down 'target_opponent', effects.js downPiles))
+console.log("Fortune's Favor: target opponent separates your top four into face-down and face-up piles; you take one");
+for (const [ai, who] of [[true, 'op2'], [false, 'op']]) row(`${ai ? 'AI' : 'person'}: ${who} targeted separates; the four split between my hand and my graveyard`, () => {
+  const H = mk({ me: ["Fortune's Favor", 'Hill Giant', 'Gray Ogre', 'Craw Wurm', 'Forest'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const four = ['Hill Giant', 'Gray Ogre', 'Craw Wurm', 'Forest'].map(n => top(H, 'me:' + n));
+  const h0 = g.you.hand.length, gy0 = g.you.graveyard.length;
+  H.cast("me:Fortune's Favor", { pool: ['U', 'C', 'C', 'C'], aim: 'player:' + who }); H.settle();
+  const inHand = four.filter(o => o.zone === 'hand').length, inGy = four.filter(o => o.zone === 'graveyard').length;
+  check('all four moved: one pile to my hand, the other to my graveyard', inHand + inGy === 4 && g.you.hand.length === h0 + inHand && g.you.graveyard.length === gy0 + inGy + 1, [inHand, inGy, H.log(/separates|Favor/i, 4)]);
+  check(`${who} separated them`, H.log(new RegExp('\\s' + who + ' separates them: \\d face down \\| face up: ')).length === 1, H.log(/separates|Favor|target/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

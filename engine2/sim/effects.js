@@ -13243,6 +13243,14 @@ function downPiles(g, e, ctx, rd) {
   // T344 (Sauron's Ransom; read/reveal.js piles_down): the chosen opponent looks at the top N of your library and separates them
   // into a face-down pile and a face-up pile (pilot.chooseSeparatePiles, 'facedown': the first pile is face down); you choose one
   // without seeing the face-down cards (pilot.choosePile 'hand_facedown'); it goes to your hand, the other to your graveyard
+  // T326 (Fortune's Favor; read/reveal.js piles_down who 'target_opponent'): that opponent, chosen as the spell is cast (601.2c)
+  if (rd.who === 'target_opponent') {
+    const tp = chosenPlayer(g, e, ctx, () => { const o = g.targetOpp(); return o ? { opp: o } : null; });
+    if (ctx.announcing) return !!tp;
+    const q = tp === undefined ? (g.targetOpp() ? { opp: g.targetOpp() } : null) : tp;
+    if (!q || !q.opp || !playerLegal(g, q, ctx.src) || !q.opp.game || q.opp.game.eliminated) return false;
+    ctx.oppChoices = ctx.oppChoices || new Map(); ctx.oppChoices.set(e, q.opp);
+  }
   if (ctx.announcing) return false;
   // T326 (Riddles in the Dark; read/reveal.js piles_down who 'opp_picks'): you separate them, face-down pile first; an opponent you
   // choose picks the pile for your hand not seeing the face-down cards (pilot.choosePile 'other_hand_facedown'); the other to your graveyard
