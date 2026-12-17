@@ -212,6 +212,11 @@ function read(e, a, def, where, ptext, prev) {
   // card": the suspended cards too (every player's, in exile); the permanents alone were read before
   { const m = /^put (one|two|three|four|five|a|an|\d+) time counters? on each permanent with a time counter on it and each suspended card$/.exec(t0);
     if (m) { rd.form = 'time_each'; rd.kind = 'time'; rd.n = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]] || +m[1]; return rd; } }
+  // T326 day A (Trap the Trespassers): "For each creature with one or more votes, put that many stun counters on it, then tap it."
+  // after a vote for objects (read/vote.js): each voted-for permanent gets one counter per vote (effects.js ctx.votes.per), then is
+  // tapped (the tap after it acts on ctx.last)
+  { const m = /^for each (creature|permanent) with one or more votes, put that many ([a-z]+) counters on it(?:, then tap it)?$/.exec(t0);
+    if (m) { rd.form = 'votes_each'; rd.kind = m[2]; rd.tapAfter = /then tap it$/.test(t0); return rd; } }
   // T326: "Put two time counters on target permanent with a time counter on it or suspended card" (Shivan Sand-Mage): one
   // target, a permanent with a time counter or a suspended card in any exile (effects.js timeTarget)
   { const m = /^put (one|two|three|four|five|a|an|\d+) time counters? on target permanent with a time counter on it or suspended card$/.exec(t0);

@@ -677,6 +677,11 @@ function read(e, a, def) {
     const re = /(?:^|: |\. |— )when you next cast an? (creature) spell this turn, it gains haste until end of turn\.?$/;
     const nm = re.exec(cl(text)) || re.exec(cl(at));
     if (nm) { rd.form = 'next_gains'; rd.types = ['creature']; rd.from = null; return (e.rd = rd); } }
+  // T326 day A (Chiss-Goria, Forge Tyrant): "You may cast an artifact spell from among them this turn. If you do, it has affinity for
+  // artifacts.": the permission's rider (read/play_from_zone.js rd.affinity; effects.js grant o.playAffinity, Game#spellCost)
+  if (rd.kw === 'affinity' && kind !== 'static' && /\byou may cast an? ([a-z]+) spell from among them this turn\. if you do, it has affinity for \1s\b/i.test(String(at || ''))) { rd.form = 'read_elsewhere'; rd.where = 'play_from_zone'; return (e.rd = rd); }
+  // T326 day A (Ezio Auditore da Firenze): "Assassin spells you cast have freerunning {B}{B}." (Game#freerunCost reads the static)
+  if (rd.kw === 'freerunning' && kind === 'static' && /^[a-z]+ spells you cast have freerunning (?:\{[^}]+\})+\.?$/i.test(String(at || '').trim()) && /^(?:\{[^}]+\})+$/.test(String(e.keyword_param || '').trim())) { rd.form = 'read_elsewhere'; rd.where = 'freerun_grant'; return (e.rd = rd); }
   if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|lure_one_by:[a-z]+$|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }

@@ -43,6 +43,9 @@ const RULES = [
   // e2 (Zimone, Mystery Unraveler): "you may turn a permanent you control face up": only a face-down one can be (708.2)
   [/^(you may )?turn (?:(up to one) )?(?:target|a) (?:face-down (attacking )?(creature|permanent)(?: you control)?|(?:()(creature|permanent)) you control) face up$/,   // T41: 'a face-down creature you control' (Ugin's Mastery): the same pick among yours, not a target
   (m, c) => ({ form: 'face_up', may: !!m[1], scope: { k: 'target', attacking: !!m[3], yours: /you control/.test(c), upTo: !!m[2] } })],
+  // T326 day A (Ixidron): "As this creature enters, turn all other nontoken creatures face down." (every player's; 2/2 face-down
+  // creatures, 708.2a; a double-faced one can't be, 708.2b)
+  [/^turn all other nontoken creatures face down$/, () => ({ form: 'face_down', may: false, scope: { k: 'each', other: true, nontoken: true } })],
   [/^(you may )?turn (this creature|it|this permanent) face down$/, m => ({ form: 'face_down', may: !!m[1], scope: { k: m[2] === 'it' ? 'it' : 'self' } })],
   // T326: "Turn target creature face down. It's a 2/2 Cyberman artifact creature." (Cyber Conversion): a target turned face down
   // (701.40) with the characteristics the effect gives it (708.2a: those, not the plain 2/2's); it is turned face up only by

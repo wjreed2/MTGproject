@@ -55,7 +55,7 @@ function of(text) {
         rest = rest.replace(new RegExp('(\\bfor each ' + O + ' vote, [^.]*?)\\bowned by the voter\\b', 'g'), '$1 ')
           .replace(new RegExp('\\b(?:for each|the number of|twice the number of) ' + O + ' votes?\\b', 'g'), ' ')
           .replace(new RegExp('\\bif ' + O + ' gets more votes(?: or the vote is tied)?\\b', 'g'), ' ');
-      } else rest = rest.replace(/\bwith the most votes or tied for most votes\b/g, ' ').replace(/\bif no (?:creature|permanent) got votes\b/g, ' ');   // (T326 Vault 11: read/branch.js no_votes)
+      } else rest = rest.replace(/\bfor each (?:creature|permanent) with one or more votes, put that many [a-z]+ counters on it\b/g, ' ').replace(/\bwith the most votes or tied for most votes\b/g, ' ').replace(/\bif no (?:creature|permanent) got votes\b/g, ' ');   // (T326 Vault 11: read/branch.js no_votes)
       const left = /\bvot(?:e|es|ed|ing|er)\b[^.]*/.exec(rest);
       if (left) out.unread = 'votes: ' + left[0].slice(0, 80);
       // every "gets more votes" must have its other arm ("or the vote is tied") for a two-way vote; otherwise a tie does nothing (fine)

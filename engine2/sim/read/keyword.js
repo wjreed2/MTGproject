@@ -155,7 +155,9 @@ const MANA = /^(?:\{[^}x]+\})+$/i;
 /** T190: a card with no plot cost whose ability exiles a spell that "becomes plotted" (Aven Interrupter; read/exile.js rd.plot). */
 function plotByExile(def) { return [].concat((def && def.abilities) || []).some(a => a && ((a.effects || []).some(e => e && e.op === 'exile' && /^exile target [a-z ]*spell\. it becomes plotted\.?$/i.test(String(e.text || '').trim()))
   // e2 (Kellan Joins Up): "you may exile a nonland card … from your hand. If you do, it becomes plotted" (read/play_from_zone.js 'plotted')
-  || /\byou may exile an? (?:nonland )?card (?:with mana value \d+ or less )?from (?:your hand|among them)\. if you do, it becomes plotted\b/i.test(String(a.text || '')))); }   // (e2, Make Your Own Luck: "from among them", read/grant_keyword.js 'plotted')
+  || /\byou may exile an? (?:nonland )?card (?:with mana value \d+ or less )?from (?:your hand|among them)\. if you do, it becomes plotted\b/i.test(String(a.text || ''))
+  // T326 day A (Jace Reawakened): "You may exile a nonland card … from your hand. If you do, it becomes plotted." (read/grant_keyword.js form 'plotted')
+  || ((a.effects || []).some(e => e && e.op === 'exile') && (a.effects || []).some(e => e && e.op === 'grant_keyword' && /^it becomes plotted\.?$/i.test(String(e.text || '').trim()))))); }   // (e2, Make Your Own Luck: "from among them", read/grant_keyword.js 'plotted')
 function costOf(def, lines, name, manaOnly) {
   const p = String(def.keywords.get(name) || '').trim();
   let words = null, line = null;
@@ -2163,6 +2165,9 @@ function kwActLines(name) {
       const head = t.split(':')[0];
       if (t.includes(':') && new RegExp('^(?:[^:—"]*,\\s*)?' + word + '(?: \\d+)?(?:,[^:]*)?$').test(head) && !/\bas an additional cost\b|\brather than\b/.test(head)) continue;   // a cost
       if (name === 'collect evidence' && /^ward\s*—\s*collect evidence \d+\.?$/.test(t)) continue;   // ward.js pays it
+      // T326 day A (Feed the Cycle): "As an additional cost to cast this spell, forage or pay {B}." one way of an "or" line (read/cost.js
+      // orAlts 'forage'; Game#addlPayable, Game#cast)
+      if (name === 'forage' && /^as an additional cost to cast this spell, forage or pay (?:\{[^}]+\})+\.?$/.test(t) && (def.additional || []).some(ac => ac && ac.kind === 'forage' && ac.alt)) continue;
       // T246: the optional additional cost "As an additional cost to cast this spell, you may collect evidence N." (read/cost.js
       // 'opt_kw', paid in Game#cast) and a spell line whose only mention is "if evidence was collected" (read/branch.js 'additional')
       if (name === 'collect evidence') {

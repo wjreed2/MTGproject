@@ -101,7 +101,7 @@ function costX(k, body, ac, def) {
 const PAYS = new Set(['sacrifice', 'discard', 'pay_life', 'tap_untapped', 'exile_gy', 'return_hand', 'cost_x']);
 function payOf(ac, out, t) {
   if (out.kind === 'life_or_mana') return 'group';
-  if (out.kind === 'reveal' || out.kind === 'behold' || out.kind === 'blight' || out.kind === 'exile_bf') return out.kind;
+  if (out.kind === 'reveal' || out.kind === 'behold' || out.kind === 'blight' || out.kind === 'exile_bf' || out.kind === 'forage') return out.kind;
   if (PAYS.has(out.kind)) return out.kind;
   if (out.kind) return 'none';
   if (ac.kind === 'kicker' || /\byou may\b/i.test(t) || /^gift\b/i.test(t)) return 'none';
@@ -123,6 +123,7 @@ const SAC_CUT_RE = /^\s*\{\d+\} less (?:to cast )?for each (?:nonland )?(?:perma
 function readAdd(ac, t, def) {
   const lt = lc(t);
   for (const re of LIFE_OR_MANA) if (re.test(t)) return { kind: 'life_or_mana' };
+  if (ac.alt && ac.kind === 'forage' && /^forage$/i.test(t.trim())) return { kind: 'forage', n: 1 };   // T326 day A: one way of an "or" line (Game#addlPayable, #cast)
   if (/^gift\b/i.test(t)) return { kind: 'gift' };                                              // promised or not as it is cast
   if (/^spree\b/i.test(t)) return { kind: 'spree' };                                            // each mode's own cost (P43)
   if (/^\+?\s*(?:\{[^}]+\})+\s*(?:[\u2014-]|$)/.test(t.trim()) && def && def.keywords && def.keywords.has && def.keywords.has('spree')) return { kind: 'spree' };   // K8b: a spree mode's "+ {2}{B} — …" / "{1} — …" / "+ {1}" line the data files as a cost (or kicker) of its own (Unfortunate Accident: never cast)
@@ -1001,6 +1002,7 @@ function orAlts(text) {
     else if ((m = /^tap an untapped (creature|artifact|enchantment|land) you control$/.exec(b))) alts.push({ kind: 'tap_untapped', n: 1, what: { types: [m[1]], controller: 'you' }, alt: b });   // T214 (Disruption Protocol)
     else if (OR_TYPE.test(b) && alts.length && alts[alts.length - 1].kind === 'sacrifice') { const p = alts[alts.length - 1]; p.what.types.push(b); p.alt += ' or ' + b; }
     else if ((m = /^discard (a|one|two|three) cards?$/.exec(b))) alts.push({ kind: 'discard', n: NUM_WORD[m[1]], alt: b });
+    else if (b === 'forage') alts.push({ kind: 'forage', n: 1, alt: b });   // T326 day A (Feed the Cycle): "forage or pay {B}" (701.61a; kwaction.js)
     else if ((m = /^pay (\d+) life$/.exec(b))) alts.push({ kind: 'pay_life', n: +m[1], alt: b });
     else if ((m = /^pay ((?:\{[^}]+\})+)$/.exec(b))) alts.push({ kind: 'pay_mana', mana: m[1].toUpperCase(), alt: b });
     else return null;
