@@ -105,6 +105,10 @@ function read(e, a, def, cl) {
     if (km) wd = km[1].replace(/\.$/, '').trim();
   }
   words = wd;
+  // e2 (Call Damage Control): a mode "• Target artifact card." under "Choose up to two. Return those cards from your graveyard to
+  // your hand.": the sentence's verb, the mode's own target in place of "those cards" (read/modal.js returnThose)
+  { const tm = /^(target [a-z]+ card)$/.exec(String(own || '').trim());
+    if (tm && /^return those cards from your graveyard to your hand$/.test(lc(words || '')) && e.target && e.target.n_targets === 1) words = 'return ' + tm[1] + ' from your graveyard to your hand'; }
   const rd = { key, own, words, form: null, gy: true };
   // "… creature cards from their graveyard that weren't put there this way" (Bringer of the Last Gift): every other one (effects.js
   // gyReturn notThisWay); the data's condition is these words

@@ -3084,6 +3084,15 @@ row('Selfless Glyphweaver', () => {
     check('no gaps', H.skips().length === 0, H.skips()); }
 });
 
+console.log('Call Damage Control: choose up to two of artifact / creature / enchantment / land card; return those cards from your graveyard to your hand');
+row('Call Damage Control', () => {
+  const H = mk({ me: ['Call Damage Control', 'Sol Ring', 'Hill Giant', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const sr = H.put('me:Sol Ring', 'graveyard'), hg = H.put('me:Hill Giant', 'graveyard'), is = H.put('me:Island', 'graveyard');
+  H.put('me:Call Damage Control', 'hand'); H.cast('me:Call Damage Control', { pool: ['G', 'C'], modes: [0, 1], aim: [sr, hg] }); H.settle();
+  check('artifact and creature modes: Sol Ring and Hill Giant to hand, Island stays', sr.zone === 'hand' && hg.zone === 'hand' && is.zone === 'graveyard', [sr.zone, hg.zone, is.zone, H.log(/Damage Control|hand/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
