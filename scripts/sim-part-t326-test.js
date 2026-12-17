@@ -16560,5 +16560,30 @@ row("Spellbook Seeker enters prepared; the copy of Careful Study draws two, disc
   check('two drawn, two discarded (hand size the same)', g.you.hand.length === h0 && g.you.graveyard.length - gy0 >= 2, [g.you.hand.length - h0, g.you.graveyard.length - gy0, H.log(/Careful|draw|discard/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Bell Borca, Spectral Sergeant: "Note the mana value of each card as it's put into exile. Bell Borca's power is equal to the greatest
+// number noted for it this turn." (Game#noteExiled; read/amount.js notedMax))
+console.log("Bell Borca: power is the greatest mana value of a card put into exile this turn while it was out");
+row("Bell Borca: power 0 at first; Craw Wurm (6) and Gray Ogre (3) exiled: 6; the next turn: 0 again", () => {
+  const H = mk({ me: ['Bell Borca, Spectral Sergeant'], op: ['Craw Wurm', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const bb = H.put('me:Bell Borca, Spectral Sergeant'); H.settle();
+  check('power 0', g.chars(bb).power === 0, g.chars(bb).power);
+  const cw = H.put('op:Craw Wurm'), go = H.put('op:Gray Ogre'); H.settle();
+  o.move(go, 'exile'); o.move(cw, 'exile'); H.settle();
+  check('power 6 after Craw Wurm and Gray Ogre are exiled', g.chars(bb).power === 6, g.chars(bb).power);
+  H.turn('op', {}); 
+  check('power back to 0 on a later turn (unless its upkeep exiled something: not mine)', g.chars(bb).power === 0, g.chars(bb).power);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bell Borca: my upkeep exiles the top card (Hill Giant, 4): power 4, and I may play it this turn", () => {
+  const H = mk({ me: ['Bell Borca, Spectral Sergeant', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const bb = H.put('me:Bell Borca, Spectral Sergeant'); H.settle();
+  const hg = H.find('me:Hill Giant'); g.you.library.splice(g.you.library.indexOf(hg), 1); g.you.library.unshift(hg);
+  let p = null;
+  H.turn('me', { main1: () => { p = g.chars(bb).power; } });
+  check('Hill Giant exiled at upkeep (or played from there)', hg.zone === 'exile' || hg.zone === 'battlefield', [hg.zone, H.log(/Borca|exile|Hill Giant/i, 5)]);
+  check('power 4 in the main phase', p === 4, p);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
