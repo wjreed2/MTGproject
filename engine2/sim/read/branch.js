@@ -505,6 +505,7 @@ const READ = [
   [/^(?:activate only )?if you created a token this turn$/, () => ({ k: 'turn', what: 'token' })],
   [/^(?:if|as long as) you'?ve committed a crime this turn$/, () => ({ k: 'turn', what: 'crime' })],   // Omenport Vigilante, Slickshot Vault-Buster (Game crimeKey)
   [/^if you put a lore counter on (?:this saga|~) this turn$/, () => ({ k: 'lore_this_turn' })],
+  [/^if the exiled creature was an? ([a-z]+)$/, m => ({ k: 'cost_exiled_sub', sub: m[1] })],   // T326 (Soul Exchange: read/cost.js exile_bf, Game#cast obj.exiledFor)
   [/^if it has (\w+) or more colou?red mana symbols in its mana cost$/, m => (num(m[1]) == null ? null : { k: 'last_pips', n: num(m[1]) })],   // T326 (Omnath, Locus of All: the looked-at card, ctx.last)
   [/^if they were attacked this turn by an? ([a-z]+) you controlled$/, m => ({ k: 'lost_attacked_by_sub', sub: m[1] })],   // T326 (Ramses; Game#attack turnLog attackedBySub, the player_lost event's player)
   [/^(?:if )?your life total is greater than or equal to the last noted life total for (?:this enchantment|~)$/, () => ({ k: 'noted_life' })],   // T326 (Sigarda's Splendor; obj.notedLife)   // T326 (Summon: Brynhildr; Game#_lore src.loreTid)
@@ -1286,6 +1287,7 @@ const READ_TAIL = [
   [/^if that player didn'?t cast a spell this turn$/, () => ({ k: 'that_pl', who: 'that', spells0: true })],
   [/^if that player lost less than (\w+) life this turn$/, m => (num(m[1]) == null ? null : { k: 'that_pl', who: 'that', lostLt: num(m[1]) })],   // T191 (Lolth's emblem; filter.js that_pl)
   [/^if an? (artifact|creature|enchantment|land|planeswalker)(?: or (artifact|creature|enchantment|land|planeswalker))? was put into (your|a) graveyard from the battlefield this turn$/, m => ({ k: 'turn', what: 'gy_bf', kinds: [m[1], m[2]].filter(Boolean), any: m[3] === 'a' })],
+  [/^if an opponent had (\w+) or more cards put into their graveyard from anywhere this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'opp_gy_cards', n: num(m[1]) })],   // T326 (Ravenous Trap; Game#move turnLog gyBf / gyNotBf)
   [/^(?:if )?(\w+) or more cards were put into your graveyard from anywhere other than the battlefield this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'gy_not_bf', n: num(m[1]) })],
   [/^if ([a-z][a-z' ,-]*?) is in your graveyard or on the battlefield$/, m => ({ k: 'self_zone', name: m[1], zones: ['battlefield', 'graveyard'] })],
   [/^if the number of permanents is (even|odd)$/, m => ({ k: 'perm_parity', parity: m[1] })],

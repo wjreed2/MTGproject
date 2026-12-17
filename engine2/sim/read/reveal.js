@@ -103,7 +103,9 @@ const VASTLANDS = /\beach player looks at the top five cards of their library an
 const SA_PILES = /\breveal the top (?:[a-z]+|\d+) cards of your library and separate them into two piles\. an opponent chooses one of those piles\. put that pile into your hand and the other into your graveyard\b/;
 function classify(e, rd, w0, at, a, def) {
   let w = w0, m0;
-  const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // (T326, Tezzeret, Master of Metal: the data's condition "until you reveal an artifact card" only restates the reveal's own words)
+  const untilOwn = e.condition && /^until you reveal an? [a-z ]+? card$/i.test(String(e.condition.text || '').trim().replace(/\.$/, '')) && lc(e.text || w0 || "").includes(lc(e.condition.text).trim().replace(/\.$/, ""));
+  const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); if (form === 'until' && untilOwn) rd.condRead = true; return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   // T225: the transmute ability's own reveal step, filed with no words beside its search (Perplex): the search reveals what it
   // finds (read/search_library.js reads the keyword's reminder)
@@ -241,6 +243,9 @@ function classify(e, rd, w0, at, a, def) {
     if (dr && !dr.unread && dr.revealN !== undefined) return set('by', { by: 'discard' });
     return unread(w);
   }
+  // T326 (Psychotic Episode): "Target player reveals their hand and the top card of their library. You choose a card revealed
+  // this way. That player puts the chosen card on the bottom of their library.": the tuck after it does all of it (read/tuck.js hand_top)
+  if (/^target player reveals their hand and the top card of their library$/.test(w) && /\. you choose a card revealed this way\. that player puts the chosen card on the bottom of their library\b/.test(lc(at))) return set('by', { by: 'tuck' });
   // P45b: a whole hand revealed, then a rider the effect after it does ("and you choose a nonland card from it. Exile that
   // card", "and discards all nonland cards", "then you choose a card other than a basic land card from it"): the hand is
   // revealed here, the choice and what happens to it are that effect's (exile / discard / search_library / damage)
@@ -496,6 +501,13 @@ function classify(e, rd, w0, at, a, def) {
     const d = RSL.descOf(m[1]);
     if (!d || d.any || / and |,/.test(m[1])) return unread(w);
     return set('until', { whose: 'you', find: { alts: d.alts }, want: 'words', wantWords: 'for each ' + m[2], pub: true });
+  }
+  // T326 (Mass Polymorph): "… until you reveal that many creature cards" after "exile all creatures you
+  // control": that many is the count the exile before it took (ctx.amount)
+  if ((m = /^(?:then )?reveal cards from the top of your library until you reveal that many (creature) cards$/.exec(w)) && /\bexile all creatures you control\b/.test(lc(at))) {
+    const d = RSL.descOf(m[1]);
+    if (!d || d.any) return unread(w);
+    return set('until', { whose: 'you', find: { alts: d.alts }, want: 'words', wantWords: 'that many', pub: true });
   }
   // "until you reveal a number of Zombie creature cards equal to the number of Zombies sacrificed this way" (Empty the
   // Laboratory): the number is the amount's words (`wantWords`, worked out by filter.js quantity)

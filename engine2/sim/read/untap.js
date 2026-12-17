@@ -56,6 +56,9 @@ function classify(e, rd, w0, at, a, def) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (!w) return unread('(no words)');
+  // T326 (Jet's Brainwashing): "… gain control of that creature until end of turn, untap it, and it gains haste …": the control
+  // change untaps it (read/gain_control.js untap: Game#takeControl)
+  if (/^(?:if this spell was kicked, )?gain control of that creature until end of turn, untap it, and it gains haste until end of turn$/.test(w)) return set('by', { by: 'gain_control' });
   // e2: "At the beginning of each player's upkeep, that player may choose any number of tapped creatures without flying they control
   // and pay {2} for each creature chosen this way. If the player does, untap those creatures." (Mudslide; "nongreen creatures",
   // Dream Tides): the upkeep's player picks and pays, creature by creature (effects.js 'pay_each'; rd.nonColour / rd.without)

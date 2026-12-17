@@ -920,11 +920,19 @@ function castOptions(def, entry) {
   { const OPT_KW = /^as an additional cost to cast this spell, you may (?:blight|collect evidence) \d+\.?$/i;
     if ((def.additional || []).some(ac => OPT_KW.test(String(ac.text || '').trim())))
       for (const a of def.abilities || []) if (a && a.kind === 'static' && Array.isArray(a.effects)) a.effects = a.effects.filter(e => !(e && OPT_KW.test(String(e.text || '').trim()))); }
+  // T326: the same for a mandatory "put a -1/-1 counter on a creature you control" / "blight N [or pay {M}]" (Lethal Sting): paid as
+  // it is cast (read/cost.js 'blight'), the data's effect copy (a put_counter as it resolves) dropped
+  { const BL = /^as an additional cost to cast this spell, (?:blight \d+|put an? -1\/-1 counter on a creature you control)(?: or pay (?:\{[^}]+\})+)?\.?/i;
+    if ((def.additional || []).some(ac => /^(?:as an additional cost to cast this spell, )?(?:blight \d+|put an? -1\/-1 counter on a creature you control)(?: or pay (?:\{[^}]+\})+)?\.?$/i.test(String(ac.text || '').trim())))
+      for (const a of def.abilities || []) if (a && Array.isArray(a.effects)) a.effects = a.effects.filter(e => !(e && e.op === 'put_counter' && BL.test(String(e.text || '').trim()))); }
   // T326: the same for "you may exile a <kind> card from your graveyard" (Redemptor Dreadnought: an ability word before it):
   // paid as it is cast (read/cost.js opt_kw 'exile_gy'), the data's static copy dropped
   { const OPT_XG = /^(?:[a-z' ]+ [\u2014\u2013-] )?as an additional cost to cast this spell, you may exile an? (?:(?:creature|artifact|enchantment|land|instant|sorcery|planeswalker) )?card from your graveyard\.?$/i;
     if ((def.additional || []).some(ac => OPT_XG.test(String(ac.text || '').trim())))
       def.statics = def.statics.filter(r => !OPT_XG.test(String((r.a && r.a.text) || '').trim())); }
+  // T326 (Red Tiger Mechan): the data's copy of warp's cost as an unnamed "other" alternative with no words: warp's own (its cost
+  // the keyword's, read/keyword.js), named so (read/cost.js mode 'warp'; live/legal.js offers it)
+  if (def.keywords.has('warp')) for (const a of def.alternative || []) if (a && a.name === 'other' && !a.text && a.cost) { const w = require('./read/keyword').kw(def, 'warp'); if (w && w.cost && String(w.cost).replace(/\s/g, '') === String(a.cost).replace(/\s/g, '')) { a.name = 'warp'; a.text = 'Warp ' + a.cost; } }
   altKeywordOptions(def);
   // K2: the data's copy of a read escape / blitz cost part filed as an additional cost of every cast ("Exile four other cards
   // from your graveyard." on Chainweb Aracnir): it is the keyword's own (Game#castable 'escape' pays it), never a cost of the

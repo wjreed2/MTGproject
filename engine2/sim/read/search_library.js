@@ -517,6 +517,9 @@ function read(e, a, def, done) {
   }
   if (i < 0 && !own) return Object.assign(rd, { unread: 'no words' });
   let s = i >= 0 ? strip(ss[i]) : own;
+  // T326 (Head Games): "Search that player's library for that many cards. The player puts those cards into their hand, then
+  // shuffles.": the next sentence is what the search does with them (into that player's hand: the owner's)
+  if (i >= 0 && /^search that player's library for that many cards$/.test(s) && /^the player puts those cards into their hand, then shuffles$/.test(strip(ss[i + 1] || ''))) s += ', put those cards into their hand, then shuffle';
   if (/^if you search your library this way, shuffle$/.test(s) || /^if you search your library this way, shuffle$/.test(own)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
   // (T326: "Put a card you own from outside the game into your hand" (Mastermind's Acquisition's other mode): a Commander game has
   // no cards outside the game (no sideboard: read/draw.js lesson), so there is never one to get

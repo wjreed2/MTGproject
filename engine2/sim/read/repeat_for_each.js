@@ -201,6 +201,26 @@ function readWords(s, e, a, kind, def) {
   // a pump with a count (static or one-shot): the pump part reads it
   if (!sub.length && PUMP.readEach(e, s)) return { form: 'by', by: 'pump' };
   if (kind === 'static' && PUMP.readEach(e, s) && /\bgets? [+-]\d+\/[+-]\d+ for each\b/.test(s)) return { form: 'by', by: 'pump' };
+  // T326 (Wurmquake): "then for each opponent with three or more poison counters, you create another one of those tokens": the
+  // token of the sentence before, again once per such opponent
+  if ((m = /^then for each opponent with (two|three|four|five|\d+) or more poison counters, you create another one of those tokens$/.exec(s)) && sub.length === 1 && sub0.op === 'create_token')
+    return { form: 'opp_poison', n: ({ two: 2, three: 3, four: 4, five: 5 })[m[1]] || +m[1] };
+  // T326 (Hollow Marauder): "for each of those opponents who didn't discard a card with mana value 4 or greater, draw a card": the
+  // discard before it (ctx.discardedBy: each player it made discard, an empty hand too), its steps once per such opponent
+  if ((m = /^for each of those opponents who didn'?t discard a card with mana value (\d+) or greater, draw a card$/.exec(s)) && sub.length === 1 && sub0.op === 'draw')
+    return { form: 'disc_not_mv', mv: +m[1] };
+  // T326 (Fade Away): "for each creature, its controller sacrifices a permanent of their choice unless they pay {1}": each player,
+  // once per creature they control as it resolves, pays or sacrifices
+  if ((m = /^for each creature, its controller sacrifices a permanent of their choice unless they pay (\{\d+\})$/.exec(s)) && sub.length === 1 && sub0.op === 'sacrifice_forced')
+    return { form: 'ctl_per_creature', mana: m[1].toUpperCase() };
+  // T326 (The Elderspell): "choose a planeswalker you control. put two loyalty counters on it for each planeswalker destroyed this way":
+  // what the destroy before it removed (filter.js removedAll), the counters on the one chosen as it resolves (not a target)
+  if ((m = /^choose a planeswalker you control\. put (two|three|\d+) loyalty counters on it for each planeswalker destroyed this way$/.exec(s)) && sub.length === 1 && sub0.op === 'put_counter')
+    return { form: 'pw_per_destroyed', n: ({ two: 2, three: 3 })[m[1]] || +m[1] };
+  // T326 (Band Together): "up to two target creatures you control each deal damage equal to their power to another target creature":
+  // the damage's own reading, with these words, has the sources (damage.js fromAim n 2): it is run as it is
+  if (/^up to (?:two|three) target creatures you control each deal damage equal to their power to another target creature$/.test(s) && sub.length === 1 && sub0.op === 'damage') {
+    return { form: 'as_is' }; }
   if (e.n && e.n.kind === 'count' && e.n.of && sub.length === 1 && sub0.op === 'damage' && sub0.n && /^(?:equal to )?its power$/i.test(sub0.n.formula || '') && /\beach\b[^.]*\bdeals? damage equal to its power\b/.test(s)) return { form: 'power_sum', plain: /^its power$/i.test(sub0.n.formula || '') };
   if (sub.length === 1 && (sub0.op === 'create_token' || sub0.op === 'copy_permanent') && (m = /^for each (creature |artifact )?token you control, create a token that'?s a copy of that (?:permanent|creature|artifact)$/.exec(s))) return { form: 'copy_tokens', type: m[1] ? m[1].trim() : null };
   // "For each artifact you control, create a token that's a copy of it" (Saheeli, the Gifted) / "For each creature token on the

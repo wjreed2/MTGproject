@@ -1349,6 +1349,8 @@ function tokenForms(name, s, def) {
   // T247: "Activated abilities of Foods you control cost {1} less to activate." (Sam, Loyal Attendant): read/cost.js's group cut
   // (types 'sub:food'), only where the card data holds that cost reduction and the reader reads it
   if (!out.length && new RegExp('^activated abilities of ' + N + ' you control cost \\{\\d+\\} less to activate\\.?$').test(s) && def && tokenAbilityHas(def, x => x.kind === 'static' && (x.effects || []).some(e => { if (!e || e.op !== 'cost_reduction') return false; let r = null; try { r = require('./cost').read(e, x, def); } catch (_) { r = null; } return !!r && !r.unread && r.by === 'group' && (r.types || []).includes('sub:' + noun); }))) out.push('cut');
+  // T326 (Discerning Financier): "… gains control of target Treasure you control": read/gain_control.js give's noun
+  if (!out.length && new RegExp('\\bgains? control of target ' + N + ' you control\\b').test(s) && def && tokenAbilityHas(def, x => (x.effects || []).some(e => e && e.op === 'gain_control' && e.rd && !e.rd.unread && e.rd.noun === noun))) out.push('give');
   if (new RegExp('\\b(?:target|the|that|an?|your|each|another) ' + N + '\\b|\\b' + N + ' (?:you control|token)').test(s) && !out.length) out.push('refer');
   return out;
 }

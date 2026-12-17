@@ -218,11 +218,12 @@
    }
   },
   {
-   "variation": "additional, unread (tail): at random / X cards / any number",
+   "variation": "additional: sacrifice any number, no cut (T326: the total power of the sacrificed creatures)",
    "card": "Corpse Cobble",
    "line": "additional",
    "want": {
-    "unread": true
+    "kind": "sac_any",
+    "noCut": true
    }
   },
   {
