@@ -12421,9 +12421,22 @@ function copyPermanent(g, e, ctx) {
     return true;
   }
   if (rd.form === 'become_attached') {   // e2 (Assimilation Aegis, read/copy_permanent.js): the equipped creature, while it stays equipped
-    if (ctx.announcing) return false;
     const eq = ctx.src, host = eq && eq.zone === 'battlefield' ? eq.attachedTo : null, h = host && (host.home || g);
+    // (e2 rd.ofTarget: "become a copy of another target creature you control" (Blade of Shared Souls): another of yours than the
+    // equipped one (a copy of itself would change nothing))
+    const tp = rd.ofTarget ? chosen(g, e, ctx, () => { const c = g.bf.filter(o => o !== host && !o.phasedOut && !g.isForeign(o) && g.isCreature(o) && legalTarget(g, o, ctx)); if (!c.length) return []; return (g.pilot.chooseCreatures(g, c, 1, 'copy', Object.assign({}, ctx, { copyTarget: true })) || []).filter(o => c.includes(o)).slice(0, 1); }) : null;
+    if (ctx.announcing) return false;
     if (!host || host.zone !== 'battlefield') return false;
+    if (rd.ofTarget) {
+      const orig = (tp || [])[0];
+      if (!orig || orig === host || orig.zone !== 'battlefield') return false;
+      if (ctx.mayYesFor !== e && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'you may have ' + host.def.name + ' become a copy of ' + orig.def.name)) return false;
+      const base = copiableOf(orig);
+      (g.table || g).attachedCopies = true;
+      require('./copy-fx').apply(h, host, Object.create(base), base, { attachedBy: eq, entry: eq.bfEntries || 0, host }, g);
+      g.note(`    ${host.def.name} becomes a copy of ${orig.def.name} for as long as ${eq.def.name} stays attached to it`);
+      return true;
+    }
     const cands = [].concat(...(g.table ? g.table.games : [g]).map(x => x.you.exile)).filter(o => o.exiledWith === eq && o.def.isCreature);
     if (!cands.length) { g.note(`    no creature card exiled with ${eq.def.name}`); return false; }
     const orig = (g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, cands, 1, 'copy', `${eq.def.name}: the card ${host.def.name} becomes a copy of`) || []).find(o => cands.includes(o)) : null) || cands.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0];

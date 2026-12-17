@@ -3301,6 +3301,21 @@ row('Spirit of Resilience', () => {
     check('no gaps', H.skips().length === 0, H.skips());
   }); }
 
+console.log('Blade of Shared Souls: whenever it becomes attached to a creature, that creature may become a copy of another target creature you control while it stays attached');
+row('Blade of Shared Souls', () => {
+  const H = mk({ me: ['Blade of Shared Souls', 'Craw Wurm', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cw = H.put('me:Craw Wurm'), hg = H.put('me:Hill Giant');
+  g.pilot.chooseCreatures = (gg, c) => c.filter(o => o === cw).slice(0, 1);
+  const bl = H.put('me:Blade of Shared Souls', 'hand'); H.cast('me:Blade of Shared Souls', { pool: ['U', 'C', 'C'] }); H.settle();
+  const rebel = bl.attachedTo;
+  check('For Mirrodin!: a Rebel, equipped, now a copy of Craw Wurm (6/4)', !!rebel && rebel.isToken && /Craw Wurm/.test(g.chars(rebel).name || rebel.def.name) && g.chars(rebel).power === 6 && g.chars(rebel).toughness === 4, [rebel && rebel.def.name, rebel && g.chars(rebel), H.log(/Blade|copy|Rebel/, 6)]);
+  g.pilot.chooseCreatures = (gg, c) => c.filter(o => o === rebel).slice(0, 1);
+  g.pilot.chooseMay = () => false;
+  bl.sick = false; H.activate('me:Blade of Shared Souls', 0, { pool: ['C', 'C'], aim: 'me:Hill Giant' }); H.settle();
+  check('equipped to Hill Giant: the Rebel is a 2/2 Rebel again (no longer attached); Hill Giant declined the copy', bl.attachedTo === hg && g.chars(rebel).power === 2 && !/Craw Wurm/.test(g.chars(rebel).name || rebel.def.name) && g.chars(hg).power === 3, [bl.attachedTo && bl.attachedTo.def.name, g.chars(rebel), g.chars(hg).power, H.log(/Blade|copy|equip|attach/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

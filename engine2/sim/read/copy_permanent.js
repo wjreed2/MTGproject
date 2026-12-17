@@ -127,6 +127,11 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    a copy while it stays attached (copy-fx.js until.attachedBy); the data's condition is the duration (condRead) ──
   if (/^that creature becomes a copy of a creature card exiled with (?:this equipment|~)$/.test(t) && /^whenever (?:this equipment|~) becomes attached to a creature, for as long as (?:this equipment|~) remains attached to it, that creature becomes a copy\b/.test(aw)) {
     rd.form = 'become_attached'; rd.condRead = true; return rd; }
+  // (e2 Blade of Shared Souls: "…, for as long as this Equipment remains attached to it, you may have that creature become a copy
+  // of another target creature you control": the same duration, of the effect's own target (chosen as the trigger goes on the
+  // stack; 115.1), the creature it is attached to asked first)
+  if (/^for as long as (?:this equipment|~) remains attached to it, you may have that creature become a copy of another target creature you control$/.test(t) && /^whenever (?:this equipment|~) becomes attached to a creature,/.test(aw) && e.target && e.target.n_targets === 1) {
+    rd.form = 'become_attached'; rd.condRead = true; rd.ofTarget = true; rd.may = true; return rd; }
   // ── T169: "[As long as this Equipment is attached to a creature, ]the first time you would create one or more tokens each turn,
   //    you may instead create that many tokens that are copies of equipped creature / enchanted permanent" (Mirrormind Crown,
   //    Moonlit Meditation; 614.1a): form 'first_tokens' (Game#rules tokenCopyFirst, effects.js makeTokens) ──
