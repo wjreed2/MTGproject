@@ -1447,5 +1447,20 @@ row('Teyo, Geometric Tactician', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Contest of Claws: your creature deals damage equal to its power to another; excess damage: discover X (the excess)');
+row('Contest of Claws', () => {
+  const H = mk({ me: ['Contest of Claws', 'Hill Giant', 'Memnite', 'Gray Ogre'], op: ['Memnite'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Hill Giant'); const om = H.put('op:Memnite');
+  const lib = g.you.library, og = lib.find(o => o.def.name === 'Gray Ogre'), mm = lib.find(o => o.def.name === 'Memnite');
+  for (const o of [og, mm]) lib.splice(lib.indexOf(o), 1); lib.unshift(mm); lib.unshift(og);
+  H.cast('me:Contest of Claws', { aim: ['me:Hill Giant', 'op:Memnite'] });
+  check('3 damage to a 1/1: excess 2, discover 2 passes Gray Ogre (3) and casts Memnite free; the Ogre to the bottom', om.zone === 'graveyard' && H.log(/discover 2: Memnite/, 6).length === 1 && mm.zone === 'battlefield' && og.zone === 'library' && lib[lib.length - 1] === og, [om.zone, mm.zone, og.zone, H.log(/./, 5)]);
+  const H2 = mk({ me: ['Contest of Claws', 'Hill Giant'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H2.put('me:Hill Giant'); const oh = H2.put('op:Hill Giant');
+  H2.cast('me:Contest of Claws', { aim: ['me:Hill Giant', 'op:Hill Giant'] });
+  check('3 damage to a 3/3: no excess, no discover', oh.zone === 'graveyard' && !H2.log(/discover/, 6).length, H2.log(/./, 4));
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

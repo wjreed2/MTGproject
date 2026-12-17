@@ -506,6 +506,15 @@ function read(e, a, def, done) {
       return rd;
     }
   }
+  // e2 (Contest of Claws): "If excess damage was dealt this way, discover X, where X is that excess damage." filed as a branch whose
+  // lone step is a word-less search with keyword Discover and the X as its amount: the branch's words say what it is
+  if (i < 0 && !own && /^discover$/i.test(String(e.keyword || '')) && a) {
+    let br = null; const fb = xs => { for (const x of xs || []) if (x && !br) { if (x.op === 'branch' && (x.sub || []).length === 1 && x.sub[0] === e) br = x; else fb(x.sub); } };
+    fb(a.effects);
+    const bm = br && /^if [^,]+, discover (\d+|x)(?:, where x is ([^.]+))?\.?$/i.exec(String(br.text || '').trim());
+    if (bm && /^\d+$/.test(bm[1])) { rd.form = 'discover'; rd.n = +bm[1]; return rd; }
+    if (bm && bm[2] && e.n && lc(String(e.n.formula || '')).trim() === lc(bm[2]).trim()) { const x = require('./amount').read({ kind: 'variable', formula: bm[2] }); if (x && !x.unread) { rd.form = 'discover'; rd.n = 'x'; return rd; } }
+  }
   if (i < 0 && !own) return Object.assign(rd, { unread: 'no words' });
   let s = i >= 0 ? strip(ss[i]) : own;
   if (/^if you search your library this way, shuffle$/.test(s) || /^if you search your library this way, shuffle$/.test(own)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
