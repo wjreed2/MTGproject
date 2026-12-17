@@ -206,7 +206,7 @@ function castCandidates(g) {
     if (o.def.keywords && o.def.keywords.has('beam me up')) add(o, 'beam me up');   // POOLA
     if ((o.def.alternative || []).some(a => a.name === 'escape') || g.escapeGrant(o)) add(o, 'escape');
     // Harmonize (702.180, K7b): from the graveyard for its harmonize cost, tapping up to one creature (asked as it is cast).
-    if (o.def.harmonize && !o.def.isLand) add(o, 'harmonize');
+    if (g.hasHarmonize(o) && !o.def.isLand) add(o, 'harmonize');
     // Retrace (702.81a, K6): from the graveyard, discarding a land card as well (Game#cast asks which: chooseDiscard)
     if (g.gyKw(o, 'retrace') && !o.def.isLand) add(o, 'retrace');   // its own or granted (Game#gyKw)
     // Jump-start (702.133a): from the graveyard, discarding a card as well (its own or granted, T326 Filigree Racer)
@@ -677,7 +677,7 @@ function whyNotCast(g, obj, mode) {
   if (mode === 'freerunning' && !g.freerunOk()) return `${name}: freerunning only once an Assassin or a commander you control dealt combat damage to a player this turn`;
   if (mode === 'impending' && !obj.def.impending) return `${name} has no impending cost`;
   if (mode === 'granted' && !(g.grantedAlts && g.grantedAlts(obj).length)) return `${name}: no permanent of yours allows another cost for it now`;
-  if (mode === 'harmonize' && !obj.def.harmonize) return `${name} has no harmonize cost`;
+  if (mode === 'harmonize' && !g.hasHarmonize(obj)) return `${name} has no harmonize cost`;
   if (mode === 'retrace' && !g.gyKw(obj, 'retrace')) return `${name} has no retrace`;
   if (mode === 'jumpstart' && !g.gyKw(obj, 'jump-start')) return `${name} has no jump-start`;
   if (mode === 'jumpstart' && !g.you.hand.some(o => o !== obj)) return `${name} (jump-start): you need a card in your hand to discard`;

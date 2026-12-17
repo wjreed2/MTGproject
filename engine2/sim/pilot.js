@@ -1110,7 +1110,7 @@ function makePilot(options) {
     for (const o of g.you.hand) if (RKWp.kw(o.def, 'web-slinging') && !out.some(x => x.obj === o)) add(o, 'web-slinging');
     for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'escape') || (g.escapeGrant && g.escapeGrant(o))) add(o, 'escape');
     // Harmonize (K7b): from the graveyard whenever it is worth casting (the creature to tap: chooseHarmonize).
-    for (const o of g.you.graveyard) if (o.def.harmonize && !o.def.isLand) add(o, 'harmonize');
+    for (const o of g.you.graveyard) if (g.hasHarmonize(o) && !o.def.isLand) add(o, 'harmonize');
     // Freerunning (K7b): once an Assassin or commander of ours dealt combat damage to a player this turn, the freerunning cost
     // when it is cheaper than the way already found (as prowl). Impending: the full card when it can be paid; for the
     // impending cost only when it can't (its enters / attacks value now, the creature later).

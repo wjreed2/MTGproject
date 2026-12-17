@@ -303,7 +303,7 @@ function interpretText(text) {
   { const nm = /\bnot named ([a-z' -]+?)(?= that\b|$)/.exec(rest); if (nm) { const name = nm[1].trim(); preds.push((g, o) => lc(o.def.name).split(',')[0] !== name && lc(o.def.name) !== name); rest = rest.replace(nm[0], ' '); } }
   eat(/\bthat (each )?have different names\b/g, null);
   eat(/\bthat (doesn'?t|don'?t) have the same name as another (permanent|creature) you control\b/g, (g, o) => !g.bf.some(x => x !== o && x.def.name === o.def.name));
-  eat(/\bthat (aren'?t|isn'?t) legendary\b/g, (g, o) => !o.def.isLegendary);
+  eat(/\bthat (aren'?t|isn'?t) legendary\b/g, (g, o) => !legendNow(o));
   // "Modified": it has a counter, or an Equipment or Aura its controller controls is attached to it (Signature Slam, Goro-Goro).
   eat(/\bmodified\b/g, (g, o) => (!!o.counters && Object.values(o.counters).some(v => v > 0)) || (o.home || g).bf.some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura)));
   // "Each creature that isn't an Insect, Rat, Spider, or Squirrel" (Swarmyard Massacre): none of those creature types.
@@ -358,8 +358,8 @@ function interpretText(text) {
   eat(/\byou control but don'?t own\b/g, (g, o) => o.zone === 'battlefield' && (g.bf || []).includes(o) && !!o.stolen);   // (Game#takeControl: the taken permanent's stand-in, o.stolen)
   eat(/\b(an opponent controls|you don'?t control|your opponents control)\b/g, (g, o) => (g.isForeign ? g.isForeign(o) : !!o.oppOwned));
   eat(/\b(?:an? |another )?(?:creature|artifact) or vehicles?\b/g, null);   // RF3: the type gate in matches() reads it (creature, or a Vehicle)
-  eat(/\bnon-?legendary\b/g, (g, o) => !o.def.isLegendary);
-  eat(/\blegendary\b/g, (g, o) => o.def.isLegendary);
+  eat(/\bnon-?legendary\b/g, (g, o) => !legendNow(o));
+  eat(/\blegendary\b/g, (g, o) => legendNow(o));
   eat(/\bnon-?land\b/g, (g, o) => !o.def.isLand);
   eat(/\bnon-?creature\b/g, (g, o) => !o.def.isCreature);
   eat(/\bnon-?artifact\b/g, (g, o) => !o.def.types.has('artifact'));
@@ -406,10 +406,10 @@ function interpretText(text) {
     if (ws && ws.every(Boolean)) eat(/\bexcept for (?:(?:[a-z]+, )*[a-z]+,? (?:and|or) [a-z]+|[a-z]+)$/, (g, o) => !ws.some(w => (/^type:/.test(w) ? o.def.types.has(w.slice(5)) : (o.def.subLc || []).includes(w)))); }
   // T2: "that's not historic (artifacts, legendaries, and Sagas are historic)" (Desynchronization): the reminder is words of
   // the rule (700.6), and "not" turns it round
-  { const isH = o => o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga');
+  { const isH = o => legendNow(o) || o.def.types.has('artifact') || o.def.subtypes.includes('Saga');
     eat(/\s*\(artifacts, legendaries, and sagas(?: are historic)?\)/g, () => true);   // T105: "historic spells (artifacts, legendaries, and Sagas)" (Jhoira's Familiar)
     eat(/\b(?:that'?s|that is) not historic\b/g, (g, o) => !isH(o)); }
-  eat(/\bhistoric\b/g, (g, o) => o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'));
+  eat(/\bhistoric\b/g, (g, o) => legendNow(o) || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'));
   // T96: "goaded creatures" (Bothersome Quasit): goaded now (Game#goad o.goad; an Aura's goad while it is attached; "equipped creature is goaded")
   eat(/\bgoaded\b/g, (g, o) => isGoaded(g, o));
   // T96: "outlaw" (700.15: Assassins, Mercenaries, Pirates, Rogues, and Warlocks; Back in Town, Olivia, Opulent Outlaw), with its reminder
@@ -858,7 +858,7 @@ function controlClause(g, clause, src, not) {
         const w = words[i], sing = w.replace(/s$/, '');
         if (w === 'basic') preds.push(o => o.def.supertypes.has('basic'));
         else if (w === 'nonbasic') preds.push(o => !o.def.supertypes.has('basic'));   // T46: "a nonbasic land" (Skyshroud Elite)
-        else if (w === 'legendary') preds.push(o => o.def.isLegendary);
+        else if (w === 'legendary') preds.push(o => legendNow(o));
         else if (w === 'snow') preds.push(o => !!(o.def.supertypes && o.def.supertypes.has('snow')));   // P44c: Blizzard
         else if (COLOUR_OF[w]) preds.push(o => (o.def.colors || []).includes(COLOUR_OF[w]));   // P33b: "two or more black permanents" (Leechridden Swamp)
         else if (w === 'colorless') preds.push(o => !(o.def.colors || []).length);             // P33b: "another colorless creature" (Skitterskin)
@@ -2064,6 +2064,8 @@ function extraSubs(g, obj) {
   // Dune Chanter: "… and land cards you own that aren't on the battlefield are Deserts" (read/change_type.js rdOffLands; on the battlefield layers.js has it)
   if (d.isLand && obj.zone !== 'battlefield') { const h = obj.home || g; for (const x of h.bf) if (x.def.rdOffLands && !x.faceDown) out.push(...x.def.rdOffLands); }
   // T22: Arcane Adaptation: "… creature spells you control and creature cards you own that aren't on the battlefield" are the chosen type
+  // T326 batch 13 (Ashes of the Fallen): creature cards in your graveyard are the type its permanent chose (read/change_type.js rdGyChosen)
+  if (d.isCreature && obj.zone === 'graveyard') { const h = obj.home || g; for (const x of (h.bf || [])) if (x.def.rdGyChosen && !x.faceDown && !x.phasedOut && x.chosenType && !out.includes(lc(x.chosenType))) out.push(lc(x.chosenType)); }
   if (d.isCreature && obj.zone !== 'battlefield') { const h = (obj.zone === 'stack' && obj.controller) || obj.home || g; for (const x of (h.bf || [])) if (x.def.rdOffChosen && !x.faceDown && !x.phasedOut && x.chosenType && !out.includes(lc(x.chosenType))) out.push(lc(x.chosenType)); }
   return out;
 }
@@ -2091,6 +2093,15 @@ function kwFamily(g, o, fam) {
   return [...out];
 }
 function hasSub(g, obj, s) { return subsOf(g, obj).includes(s); }
+/** T326 batch 13 (Leyline of Singularity: "All nonland permanents are legendary."; read/grant_keyword.js def.rdAllLegendary):
+ *  legendary now: printed so, or a nonland permanent while any player's such permanent is on the battlefield. */
+function legendNow(o) {
+  if (!o || !o.def) return false;
+  if (o.def.isLegendary) return true;
+  if (o.zone !== 'battlefield' || o.def.isLand) return false;
+  const h = o.home; if (!h || !h.bf) return false;
+  return (h.table ? h.table.games.filter(x => !x.eliminated) : [h]).some(x => x.bf.some(p => p.def.rdAllLegendary && !p.neutered && !p.faceDown && !p.phasedOut));
+}
 /** T326 (Dragon's Disciple): a permanent or a card in hand with that subtype (a card in hand: its printed subtypes). */
 function F_hasSubOrType(g, o, sub) { return !!o && !!o.def && (hasSub(g, o, sub) || (o.def.subLc || []).includes(sub)); }
 /** "You control a commander" (903.3): any player's commander on the battlefield under your control (a borrowed one too). */
@@ -2573,6 +2584,7 @@ function evalRd(g, rd, ctx, src) {
     case 'turn': {
       switch (rd.what) {
         case 'attacked': { const did = !!g.attackedThisTurn; return rd.neg ? !did : did; }
+        case 'attacked_n': return g.turnLog('attackedWith').length >= rd.n;   // T326 batch 12 (Boros Strike-Captain)
         case 'attacked_token': return !!g.attackedThisTurn && g.attackedTokenKey === g.turnKey && (!g.table || g.table.active === g);   // T20 (Neyali)
         // P33c: the active player is the only one who attacks; each seat's counters are reset at every turn (Table)
         case 'any_attacked': { const a = g.table ? g.table.active : g; const did = !!(a && a.attackedThisTurn); return rd.neg ? !did : did; }
@@ -3540,4 +3552,4 @@ function countable(q) {
 }
 /** Is `o` goaded now (701.15): its own goad, an Equipment's "equipped creature is goaded", or a static goad (Game#sameNameGoader). */
 function isGoaded(g, o) { return (!!o.goad && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
-module.exports = { isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub, offBfTypes };
+module.exports = { isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };
