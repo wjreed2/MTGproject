@@ -9362,5 +9362,16 @@ row('Embermouth Sentinel enters: a basic land from the library; with a Dragon (S
     check('no gaps', H.skips().length === 0, H.skips());
   }
 });
+row('Cabaretti Ascendancy, my upkeep: a Hill Giant on top goes to my hand (once); a Mountain on top stays in the library', () => {
+  for (const top of ['Hill Giant', 'Mountain']) {
+    const H = mk({ me: ['Cabaretti Ascendancy', 'Hill Giant', 'Mountain', 'Grizzly Bears', 'Grizzly Bears', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:Cabaretti Ascendancy'); const c = H.put('me:' + top, 'library'); g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(c); H.settle();
+    const l0 = g.you.library.length;
+    H.turn('me', {});
+    if (top === 'Hill Giant') check('the Giant to hand at upkeep, then the draw: two cards out of the library', c.zone === 'hand' && g.you.library.length === l0 - 2, [c.zone, l0, g.you.library.length, H.log(/Ascendancy|reveal|hand/i, 6)]);
+    else check('the Mountain stays (only the draw takes a card)', g.you.library.length === l0 - 1, [c.zone, l0, g.you.library.length, H.log(/Ascendancy|Mountain|bottom/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
