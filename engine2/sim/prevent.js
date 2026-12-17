@@ -203,6 +203,11 @@ function rider(g, sh, take, src, rec) {
     if (t.who === 'you') h.mill(k);
     else for (const p of h.livingOpps()) { if (p.game) p.game.mill(k); else p.library -= k; h.checkOpp(p); }
   }
+  else if (t.k === 'damage' && t.reflex) {   // T326 (New Way Forward): a reflexive trigger: that much to the source's controller, then you draw that many
+    const c = src ? ctlOf(g, src) : null; if (!o) return;
+    const name = (o.def && o.def.name) || '(shield)';
+    h.queueDelayed(o, `${name} — when damage is prevented this way, it deals ${take} damage to that source's controller and you draw ${take}`, { run: () => { if (c && !c.eliminated) deal(g, { pl: c }, take, o, {}); if (t.draw && !h.eliminated) { h.note(`    ${h.name} draws ${take}`); h.draw(take); } } });
+  }
   else if (t.k === 'damage') { const c = src ? ctlOf(g, src) : null; if (c && o) deal(g, { pl: c }, take, o, {}); }
   else if (t.k === 'reflect') {   // T326 (Comeuppance): a creature source is dealt that much; a noncreature source's controller is
     if (!o || !src) return;

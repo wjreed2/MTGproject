@@ -14958,5 +14958,21 @@ row('destroyed: back, an artifact and no creature; destroyed again: gone', () =>
   check('destroyed again: in the graveyard', !g.bf.some(o => o.def.name === 'Tom, Bert, and William') && g.you.graveyard.some(o => o.def.name === 'Tom, Bert, and William'), [H.bf('me'), H.log(/Tom|return/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (T326 day D, New Way Forward: "The next time a source of your choice would deal damage to you this turn, prevent that damage. When
+// damage is prevented this way, ~ deals that much damage to that source's controller and you draw that many cards." (read/
+// prevent_damage.js the reflexive damage-and-draw rider; prevent.js))
+console.log("New Way Forward: the next damage from a chosen source prevented; that much to its controller, draw that many");
+for (const ai of [true, false]) row(`op Shocks me: prevented; op takes 2, I draw 2, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['New Way Forward'], op: ['Shock'], op2: [] }, { ai, cards });
+  if (!ai) H.ans.source = 'Shock';
+  H.put('op:Shock', 'hand');
+  H.respondWith('me', 'New Way Forward');
+  const g = H.G('me'), l0 = g.you.life, lo = H.G('op').you.life, h0 = g.you.hand.length;
+  H.cast('op:Shock', { aim: 'player:me' }); H.settle();
+  check('no damage to me', g.you.life === l0, [l0, H.life(), H.log(/New Way|Shock|prevent/i, 8), H.asked]);
+  check('op takes 2', lo - H.G('op').you.life === 2, H.life());
+  check('I drew 2', g.you.hand.length - h0 === 2, [h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
