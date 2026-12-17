@@ -16641,5 +16641,22 @@ row("Sparkshaper Visionary: the Jace Bird attacks op: 3 damage, then its granted
   check('scry 1 from the granted trigger', H.log(/scr(?:y|ies)/i, 20).length > 0, H.log(/Jace|scry/i, 6));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Banishment: "When this enchantment enters, exile target nonland permanent an opponent controls and all other nonland permanents your
+// opponents control with the same name as that permanent until this enchantment leaves the battlefield." (read/exile.js sameName
+// 'opps'; effects.js exile: the until path))
+console.log("Banishment: exile an opponent's nonland permanent and every other one of that name the opponents control, until it leaves");
+for (const ai of [true, false]) row(`aimed at op's Gray Ogre: op's and op2's Gray Ogres exiled, mine stays; Banishment destroyed: both back, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Banishment', 'Gray Ogre'], op: ['Gray Ogre'], op2: ['Gray Ogre'] }, { ai, cards });
+  const g = H.G('me');
+  const mine = H.put('me:Gray Ogre'), a = H.put('op:Gray Ogre'), b = H.put('op2:Gray Ogre'); H.settle();
+  if (!ai) H.ans.targets = ['Gray Ogre'];
+  H.cast('me:Banishment', { keepTurn: true, pool: ['W', 'C', 'C', 'C'], aim: a });
+  check("op's and op2's Gray Ogres exiled", a.zone === 'exile' && b.zone === 'exile', [a.zone, b.zone, H.log(/Banishment|exile/i, 6), H.asked]);
+  check('my Gray Ogre stays', mine.zone === 'battlefield', mine.zone);
+  const bn = g.bf.find(o => o.def.name === 'Banishment');
+  g.move(bn, 'graveyard'); H.settle();
+  check('both back on the battlefield', a.zone === 'battlefield' && b.zone === 'battlefield' && H.bf('op').includes('Gray Ogre') && H.bf('op2').includes('Gray Ogre'), [a.zone, b.zone, H.bf('op'), H.bf('op2')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

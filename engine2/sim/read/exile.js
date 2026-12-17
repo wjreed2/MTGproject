@@ -591,6 +591,10 @@ function classify(e, rd, w, at, def, a) {
     // that permanent" (Detention Sphere): optional, the target's own words ("nonland", "not named <this card>") its filter's
     const d = /^(you may )?exile target (nonland )?([a-z]+) not named ([a-z0-9' ,-]+?) and all other ([a-z]+?)s? with the same name as that ([a-z]+)$/.exec(w);
     if (d && d[3] === d[5] && d[3] === d[6] && !f.all && def && d[4] === lc(def.name)) return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: false, thatPlayer: false, xTargets: false, sameName: 'all', sameKind: d[3], may: !!d[1] || undefined });
+    // T326 (Banishment): "exile target nonland permanent an opponent controls and all other nonland permanents your opponents control
+    // with the same name as that permanent until this enchantment leaves the battlefield": the same, the opponents' only, every one
+    // back when it leaves (effects.js exile: the until path exiles the others too, so they are its exileUntil)
+    if (/^exile target nonland permanent an opponent controls and all other nonland permanents your opponents control with the same name as that permanent until (?:this enchantment|~) leaves the battlefield$/.test(w) && rd.until === 'leaves' && !f.all) return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: true, thatPlayer: false, xTargets: false, sameName: 'opps', sameKind: 'nonland' });
     if (/^(?:you may )?exile target [^.]* and all other\b/.test(w)) { rd.unread = w; return set('unread'); } }
   // T323: "Exile enchanted creature and all Auras attached to it" (Flickerform): the host of this Aura and every Aura on it,
   // this one too (effects.js exile 'host_auras'); ctx.last = the host ("that card"), ctx.exiled = every card exiled this way

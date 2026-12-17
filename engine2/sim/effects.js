@@ -3338,6 +3338,12 @@ const OPS = {
     // hand) when the source leaves; at once if it has already left.
     const games = g.table ? g.table.games : [g], before = games.map(h => new Set(h.you.exile));
     const did = exileBy(g, e, ctx, rd);
+    // T326 (Banishment, rd.sameName 'opps'): every other nonland permanent its opponents control with the target's name, exiled here
+    // so they come back with it
+    if (rd.sameName === 'opps' && ctx.removed && ctx.removed.def) { const ref = ctx.removed, nm = ref.def.name;
+      const others = games.filter(h => h !== g && !h.eliminated).flatMap(h => h.bf.filter(o => o !== ref && o.zone === 'battlefield' && !o.phasedOut && o.def.name === nm && !o.def.isLand).map(o => [h, o]));
+      for (const [h, o] of others) { h.move(o, 'exile'); (ctx.removedAll = ctx.removedAll || []).push(o); }
+      if (others.length) g.note(`    every other ${nm} is exiled too: ${others.length}`); }
     const taken = [];
     games.forEach((h, i) => { for (const o of h.you.exile) if (!before[i].has(o) && o !== ctx.src) taken.push({ o, h, to: rd.form === 'hand' ? 'hand' : null }); });
     const src = holder || ctx.src;
