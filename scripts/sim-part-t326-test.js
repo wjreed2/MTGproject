@@ -15297,5 +15297,20 @@ for (const ai of [true, false]) row(`with Hill Giant (3) and Gray Ogre (2): Arni
   check('Arni: power 4, toughness unchanged', g.chars(ar).power === 4 && g.chars(ar).toughness === t0, [p0, t0, g.chars(ar).power, g.chars(ar).toughness, H.log(/Arni|base|power/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Epiphany at the Drownyard: "Reveal the top X plus one cards of your library and separate them into two piles. An opponent chooses one
+// of those piles. Put that pile into your hand and the other into your graveyard." (read/reveal.js: X plus one; read/draw.js opp_picks))
+console.log('Epiphany at the Drownyard: reveal the top X plus one, you separate two piles, an opponent picks the pile for your hand');
+for (const ai of [true, false]) row(`X=2: three cards split, the fourth stays on top, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Epiphany at the Drownyard', 'Hill Giant', 'Memnite', 'Sol Ring', 'Forge Devil'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const four = ['me:Forge Devil', 'me:Sol Ring', 'me:Memnite', 'me:Hill Giant'].map(n => top(H, n));
+  const three = four.slice(1), fourth = four[0];
+  if (!ai) H.ans.pile = ['Sol Ring'];
+  H.cast('me:Epiphany at the Drownyard', { pool: ['U', 'C', 'C'], x: 2 }); H.settle();
+  const hand = three.filter(x => x.zone === 'hand'), gy = three.filter(x => x.zone === 'graveyard');
+  check('the three went to my hand or graveyard', hand.length + gy.length === 3, [three.map(x => x.def.name + ':' + x.zone), H.log(/Epiphany|separates|pile|reveal/i, 6)]);
+  check('Forge Devil still in the library', fourth.zone === 'library', fourth.zone);
+  check('an opponent chose (logged)', H.log(/separates: .*gives me/i, 4).length > 0, H.log(/separates/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
