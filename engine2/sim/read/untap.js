@@ -56,6 +56,12 @@ function classify(e, rd, w0, at, a, def) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (!w) return unread('(no words)');
+  // e2: "At the beginning of each player's upkeep, that player may choose any number of tapped creatures without flying they control
+  // and pay {2} for each creature chosen this way. If the player does, untap those creatures." (Mudslide; "nongreen creatures",
+  // Dream Tides): the upkeep's player picks and pays, creature by creature (effects.js 'pay_each'; rd.nonColour / rd.without)
+  { const pe = /^that player may choose any number of tapped (non(white|blue|black|red|green) )?creatures( without ([a-z]+))? they control and pay \{(\d+)\} for each creature chosen this way\. if the player does$/.exec(cond);
+    if (pe && /^(?:if the player does, )?untap those creatures$/.test(w) && a && a.trigger) { const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+      return set('pay_each', { n: +pe[5], nonColour: pe[2] ? COL[pe[2]] : null, without: pe[4] || null, condRead: true }); } }
   // T8: "As long as there are four or more quest counters on this enchantment, untap all creatures you control during each
   // other player's untap step" (Quest for Renewal): the step with its condition (rd.stepCond; Game#_othersUntap asks it)
   { const al = /^as long as ([^,]+), (untap .+ during (?:each other player'?s|each opponent'?s) untap steps?)$/.exec(w);

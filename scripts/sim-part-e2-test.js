@@ -426,5 +426,20 @@ for (const what of ['Raging Goblin', 'Lightning Bolt']) row('Domri (' + what + '
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Mudslide / Dream Tides: at each upkeep, that player pays {2} for each tapped creature (of the kind) it untaps");
+for (const [card, keep, also] of [['Mudslide', 'Serra Angel', 'Hill Giant'], ['Dream Tides', 'Llanowar Elves', 'Hill Giant']]) row(card, () => {
+  const H = mk({ me: [card], op: [keep, also, 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const op = H.G('op');
+  H.put('me:' + card);
+  const k = H.put('op:' + keep), a = H.put('op:' + also), o = H.put('op:Gray Ogre');
+  for (const x of [k, a, o]) x.tapped = true;
+  for (const l of ['Forest', 'Plains']) H.put('op:' + l);   // {2}: one creature
+  H.turn('op', {});
+  if (card === 'Mudslide') check('a creature with flying untaps as usual', !k.tapped);
+  else check('a green creature stays tapped (and is not offered)', k.tapped, H.log(/untap/, 4));
+  check('one of the others untapped for {2} (the bigger, Hill Giant)', !a.tapped && o.tapped, [a.tapped, o.tapped, H.log(/pays|untap/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

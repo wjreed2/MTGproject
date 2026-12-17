@@ -4358,6 +4358,21 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'step') return false;                                            // Game#_othersUntap (a static rule)
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'untap: ' + rd.unread); }
+    if (rd.form === 'pay_each') {   // e2 (Mudslide, Dream Tides; read/untap.js): the upkeep's player pays {N} for each tapped creature it untaps
+      if (ctx.announcing) return false;
+      const P = ctx.evt && ctx.evt.controller === 'opp' ? (ctx.evt.opp && !ctx.evt.opp.dead ? ctx.evt.opp.game : null) : g;
+      if (!P) return false;
+      const cands = P.bf.filter(o => o.tapped && !o.phasedOut && P.isCreature(o) && !(rd.nonColour && (P.chars(o).colors || o.def.colors || []).includes(rd.nonColour)) && !(rd.without && P.hasKw(o, rd.without)))
+        .sort((x, y) => (P.chars(y).power || 0) - (P.chars(x).power || 0));
+      const want = P.pilot.chooseCards && P.table && P.live ? P.pilot.chooseCards(P, cands, cands.length, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose tapped creatures to untap for {${rd.n}} each`) : cands;
+      const done = [];
+      for (const o of (want || []).filter(x => cands.includes(x))) {
+        const pl = P.planPay(parseCost('{' + rd.n + '}'), o); if (!pl) break;
+        P.pay(pl); o.tapped = false; P.untappedNow([o]); done.push(o);
+      }
+      if (done.length) { P.dirty(); g.note(`    ${P.name || 'that player'} pays {${rd.n * done.length}} and untaps ${done.map(o => o.def.name).join(', ')}`); }
+      ctx.last = done; return done.length > 0;
+    }
     // "Exile target creature card from a graveyard and untap this creature": no card exiled, no untap
     if (rd.needsPrev && ctx.prevDid === false && !ctx.announcing) return false;
     const picks = tapPicks(g, e, ctx, rd, 'untap');
