@@ -16286,5 +16286,23 @@ for (const ai of [true, false]) row(`targets op's Hill Giant and Darksteel Relic
   check('op gets two Angels, op2 one, me none', ang('op') === 2 && ang('op2') === 1 && ang('me') === 0, [H.z('op', 'battlefield'), H.z('op2', 'battlefield'), H.log(/Angel|destroy/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Goblin Plate Mail: when it enters, amass Goblins 1, then attach it to the amassed Army; equipped creature gets +1/+0 and has menace");
+for (const ai of [true, false]) row(`no Army: a 0/0 Goblin Army token with one counter is made and wears the Plate Mail (2/1, menace), ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Goblin Plate Mail'], op: [], op2: [] }, { ai, cards });
+  H.cast('me:Goblin Plate Mail', { keepTurn: true, pool: ['R', 'C'] });
+  const pm = H.G("me").bf.find(o => o.def.name === 'Goblin Plate Mail'), army = H.G("me").bf.find(o => /Army/.test(o.def.name));
+  check('Plate Mail attached to the Army', !!pm && !!army && pm.attachedTo === army, [pm && pm.attachedTo && pm.attachedTo.def.name, army && army.def.name, H.log(/amass|attach|Army/i, 6)]);
+  const c = army && army.home.chars(army);
+  check('Army is 2/1 with menace', !!c && c.power === 2 && c.toughness === 1 && army.home.hasKw(army, 'menace'), c && [c.power, c.toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Goblin Plate Mail: an Army is already there: it gets the counter and the Equipment, no new token", () => {
+  const H = mk({ me: ['Goblin Plate Mail', 'Goblin Plate Mail'], op: [], op2: [] }, { ai: true, cards });
+  H.cast('me:Goblin Plate Mail', { keepTurn: true, pool: ['R', 'C'] });
+  const army = H.G("me").bf.find(o => /Army/.test(o.def.name));
+  H.cast('me:Goblin Plate Mail', { keepTurn: true, pool: ['R', 'C'] });
+  const armies = H.G("me").bf.filter(o => /Army/.test(o.def.name)), pms = H.G("me").bf.filter(o => o.def.name === 'Goblin Plate Mail');
+  check('one Army, two counters, both Plate Mails on it', armies.length === 1 && (army.counters || {})['+1/+1'] === 2 && pms.length === 2 && pms.every(p => p.attachedTo === army), [armies.length, army && army.counters, pms.map(p => p.attachedTo && p.attachedTo.def.name)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

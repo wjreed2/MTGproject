@@ -7307,7 +7307,7 @@ const OPS = {
       const last = (ctx.last || []).filter(o => o && o !== w && o.zone === 'battlefield' && (o.home || g).isCreature(o));
       const evo = ctx.evt && ctx.evt.obj && ctx.evt.obj !== w && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : null;
       const made = rd.hostToken ? (ctx.madeAll || []).slice().reverse().find(o => o && o !== w && o.zone === 'battlefield' && (o.home || g).isCreature(o)) : null;   // T326 (Ratonhnhaké꞉ton: "that token")
-      const host = made || (rd.host === 'that' ? evo || last[0] : last[0] || evo);
+      const host = rd.host === 'amassed' ? (ctx.amassed && ctx.amassed.zone === 'battlefield' ? ctx.amassed : null) : made || (rd.host === 'that' ? evo || last[0] : last[0] || evo);   // T326 'amassed' (Goblin Plate Mail)
       if (!host || !fits(w, host)) return false;
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
       return put(w, host);
