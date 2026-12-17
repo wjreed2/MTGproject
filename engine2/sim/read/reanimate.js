@@ -224,6 +224,9 @@ function objectOf(rd, o) {
   if (/^(?:it|them|the card|each of them|her|him)$/.test(o) || !/^that many /.test(o) && /^(?:that|those) (?:[a-z-]+ )*(?:card|cards|creature|creatures|permanent|permanents|land|lands|artifact|artifacts|aura|enchantment|vampire|spirit)$/.test(o)) { rd.obj = 'that'; return true; }
   if (/^(?:one|two) of (?:them|those cards)(?: with mana value \d+ or less)?$/.test(o)) { rd.obj = 'pick'; rd.n = num(o.split(' ')[0]); rd.milled = true; return fil(rd, o.replace(/^\w+ of (?:them|those cards) ?/, '')); }
   if (/^(?:the exiled card|the exiled cards|the exiled permanent|that exiled card|each card exiled with (?:it|this [a-z]+)|all cards exiled with (?:it|this [a-z]+)|the card exiled with (?:it|this [a-z]+)|each other card exiled with this [a-z]+|all (?:other )?cards exiled with [a-z ,'-]+)$/.test(o)) { rd.obj = 'exiled'; return true; }
+  // "return the other cards exiled this way to the battlefield … attached to that creature" (Flickerform): the cards the exile
+  // before it took besides "that card" (effects.js exile host_auras: ctx.exiledOthers), each an Aura on the creature returned before it
+  if (/^the other cards exiled this way$/.test(o)) { rd.obj = 'exiled'; rd.others = true; return true; }
   if (/^the top creature card of your graveyard$/.test(o)) { rd.obj = 'top'; return true; }
   // T326: "the creature card in your graveyard with the greatest power" (Desecrator Hag; the sentence split took the "with the
   // greatest" words off: rd.greatest; a tie is the controller's choice, the card's next sentence): one of the greatest

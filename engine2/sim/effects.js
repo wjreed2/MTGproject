@@ -10919,7 +10919,7 @@ function exileBy(g, e, ctx, rd) {
       if (!host || host.zone !== 'battlefield') return false;
       const auras = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => o.attachedTo === host && o.zone === 'battlefield' && o.def.subLc && o.def.subLc.includes('aura'));
       // "return that card" is the host alone (ctx.exiled / ctx.last); the Auras wait for "the other cards exiled this way"
-      // (ctx.exiledOthers; that return is not read yet: a gap, never a silent move)
+      // (ctx.exiledOthers: read/reanimate.js "the other cards exiled this way", blink rd.others)
       ctx.last = []; ctx.exiled = []; ctx.exiledOthers = [];
       for (const o of [host].concat(auras)) { const h = o.home || g; h.move(o, 'exile', { commanderExile: true }); if (o.zone === 'exile') { (o === host ? ctx.exiled : ctx.exiledOthers).push(o); g.note(`    exile ${o.def.name}`); } }
       if (host.zone === 'exile') ctx.last = [host];
@@ -12789,7 +12789,7 @@ function gyReturn(g, e, ctx) {
       if (ctx.announcing) return false;
       const hid = !(ctx.exiled && ctx.exiled.length) && rd.obj === 'exiled' && ctx.src && ctx.src.def.keywords.has('hideaway') ? (ctx.src.hiddenAll || (ctx.src.hidden ? [ctx.src.hidden] : [])) : null;   // K8: a hideaway card's other ability (Watcher for Tomorrow "put the exiled card into its owner's hand"): the card it hid
       const withSrc = rd.withSrc && ctx.src ? (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src)) : null;   // T215: "all cards exiled with <this>"
-      const back = rd.pile ? (ctx.pileTake || []).filter(o => o.zone === 'exile') : (withSrc || hid || ctx.exiled || []).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !rd.mine));   // (T326 rd.pile, Boneyard Parley: every card of the chosen pile, under your control)
+      const back = rd.pile ? (ctx.pileTake || []).filter(o => o.zone === 'exile') : (rd.others ? (ctx.exiledOthers || []) : (withSrc || hid || ctx.exiled || [])).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !rd.mine));   // (T326 rd.pile, Boneyard Parley: every card of the chosen pile, under your control)
       if (!back.length) { ctx.blinked = []; return false; }
       const withK = withCountersOf(g, ctx, rd);
       const ret = () => {

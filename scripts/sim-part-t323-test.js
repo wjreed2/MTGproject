@@ -59,16 +59,19 @@ row('Angel of Serenity: a hexproof creature is no target', () => {
 });
 
 console.log('Flickerform: "Exile enchanted creature and all Auras attached to it. At the beginning of the next end step, return that card …"');
-row('Flickerform: the host and every Aura on it are exiled; the host returns at the end step; the Auras\' return is a gap (not read)', () => {
+row('Flickerform: the host and every Aura on it are exiled; the host returns at the end step, then the Auras attached to it', () => {
   const H = mk({ me: ['Flickerform', 'Hill Giant', 'Pacifism'], op: ['Gray Ogre'], op2: [] }, { cards, ai: true });
   const G = H.put('me:Hill Giant'); H.put('op:Gray Ogre');
-  H.G('me').move(H.find('me:Flickerform'), 'battlefield', { attachTo: G }); H.G('me').move(H.find('me:Pacifism'), 'battlefield', { attachTo: G }); H.settle();
+  const FF = H.find('me:Flickerform'), PC = H.find('me:Pacifism');
+  H.G('me').move(FF, 'battlefield', { attachTo: G }); H.G('me').move(PC, 'battlefield', { attachTo: G }); H.settle();
   check('Flickerform: activated', H.activate('me:Flickerform', 0, { pool: ['W', 'W', 'W', 'W'] }) === true);
   check('Flickerform: Hill Giant, Flickerform and Pacifism are in exile', ['Hill Giant', 'Flickerform', 'Pacifism'].every(n => H.z('me', 'exile').includes(n)) && !H.bf('me').length, [H.z('me', 'exile'), H.bf('me')]);
   check('Flickerform: Gray Ogre untouched', H.bf('op').includes('Gray Ogre'), H.bf('op'));
   H.turn('me', {});
   check('Flickerform: Hill Giant returned at the end step', H.bf('me').includes('Hill Giant'), H.bf('me'));
-  check('Flickerform: the Auras\' return is recorded as a gap', H.skips().some(s => /Flickerform/.test(s)), H.skips());
+  const HG = G;
+  check('Flickerform: Flickerform and Pacifism returned attached to Hill Giant', FF.zone === 'battlefield' && PC.zone === 'battlefield' && FF.attachedTo === HG && PC.attachedTo === HG, [FF.zone, PC.zone, FF.attachedTo && FF.attachedTo.def.name, PC.attachedTo && PC.attachedTo.def.name, H.log(/Flickerform|Pacifism|Hill Giant/, 8)]);
+  check('Flickerform: no gaps', H.skips().length === 0, H.skips());
 });
 
 console.log('Arlinn, Embraced by the Moon −6: emblem "Creatures you control have haste and \'{T}: This creature deals damage equal to its power to any target.\'"');
