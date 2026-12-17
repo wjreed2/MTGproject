@@ -2559,6 +2559,7 @@ function evalRd(g, rd, ctx, src) {
       return r === undefined ? undefined : rd.neg ? !r : r;
     }
     case 'that_pl': {
+      if (rd.isYou) { const t = ctx && ctx.tpLast; return t ? !!t.self : undefined; }   // T326: "if that player is you": the player it targeted
       const ev = (ctx && ctx.evt) || {};
       // (T128: on a spell or ability no event names a player: "that player" is the player it targets, effects.js ctx.tpLast)
       const tp = rd.who === 'that' && ctx && ctx.tpLast ? (ctx.tpLast.self ? g : ctx.tpLast.opp) : null;
