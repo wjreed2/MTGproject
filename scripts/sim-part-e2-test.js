@@ -720,5 +720,23 @@ row('Magus Lucea Kane (an {X} ability)', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Armageddon Clock: doom counters at your upkeep, damage at your draw step; any player may remove one for {4} during any upkeep");
+row('Armageddon Clock', () => {
+  const H = mk({ me: ['Armageddon Clock'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const ck = H.put('me:Armageddon Clock'); ck.counters = { doom: 1 };
+  const rec = ck.def.activated[0];
+  const actAs = (P, step) => { H.t.active = P; for (const x of H.t.games) x.phase = step; H.t.step = step; P.you.pool.length = 0; for (let i = 0; i < 4; i++) P.you.pool.push('C');
+    const info = P.activatable(ck, rec); if (info) { P.activate(ck, rec, info); H.settle(); } P.you.pool.length = 0; return !!info; };
+  check('the opponent, in main: not activatable', !actAs(o, 'main1'));
+  check('the opponent, in their upkeep: removes a doom counter', actAs(o, 'upkeep') && ((ck.counters || {}).doom || 0) === 0, [ck.counters, H.log(/doom|Clock/, 4)]);
+  ck.counters = { doom: 1 };
+  H.t.active = g; for (const x of H.t.games) x.phase = 'main1'; H.t.step = 'main1';
+  const ol = o.you.life, ml = g.you.life;
+  H.turn('me', {});
+  check('my upkeep: a second doom counter; my draw step: 2 to each player', ((ck.counters || {}).doom || 0) === 2 && o.you.life === ol - 2 && g.you.life === ml - 2, [ck.counters, ol, o.you.life, ml, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

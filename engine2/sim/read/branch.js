@@ -1802,6 +1802,9 @@ function parse(def) {
         // T16: a "whenever … this turn" delayed trigger is the effect's own flow (effects.js turnWhen), not a true/false
         // (only effects whose play in Game#draw's place is table-tested: Words of Wind's each-player bounce returned one permanent)
         if (read(e.condition).k === 'next_draw' && !e.rdCond && NEXT_DRAW_OPS.has(e.op)) { try { Object.defineProperty(e, 'rdCond', { value: 'next_draw', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
+        // T158: "Any player may activate this ability [but only during …]" filed as the effect's condition (Armageddon Clock): who
+        // may activate it and when (read/any_activate.js, Game#activatable), read when that reader finds the ability it is about
+        if (!e.rdCond && /^any player may activate this ability\b/i.test(String(e.condition.text || '').trim()) && ab && ab.kind === 'activated') { const r = require('./any_activate').of(ab, def); if (r && !r.oppsOnly) { try { Object.defineProperty(e, 'rdCond', { value: 'any_activate', enumerable: false, configurable: true, writable: true }); } catch (_) {} } }
         if (read(e.condition).k === 'turn_when' && !e.rdCond) { try { Object.defineProperty(e, 'rdCond', { value: 'turn_when', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         if (e.op === 'branch' && e.condition.text && !e.text && !insteadOf(e) && insteadInSentence(e)) INSTEAD.set(e, true);
         // A branch whose condition no reader understands: e.rd.unread, so the card lock keeps the card out of "verified"
