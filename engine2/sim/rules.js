@@ -193,6 +193,12 @@ function classifyReplacement(rec) { return require('./read/replacement').read(re
 // T189: is `ge` (a grant_ability effect) the "If you do, it gains …" rider of a standing permission filed beside it as modes
 // (read/modal.js form 'by' play_from_zone with st.gains: Serra Paragon)?
 function gainOf(a, ge) {
+  // T326 day D (Galea, Kindler of Hope): "When you cast an Equipment spell this way, it gains "…"": the grant beside a standing
+  // permission whose reading holds these words (read/play_from_zone.js st.gains / st.gainSub)
+  if (ge && ge.op === 'grant_ability' && !ge.condition) { const gst = GA.of(ge, a).st;
+    const fm = gst && gst.kind === 'grant_trigger' && gst.rec && /^([a-z]+) spell cast this way$/i.exec(String((gst.filter && gst.filter.text) || '').trim());
+    if (fm) return (a.effects || []).some(y => { if (!y || y.op !== 'play_from_zone') return false; let r = null; try { r = require('./read/play_from_zone').read(y, a, null); } catch (_) { return false; }
+      return !!(r && r.st && r.st.gains && r.st.gainSub === lc(fm[1]) && lc(r.st.gains) === lc(String(ge.text || '')).replace(/\.$/, '')); }); }
   if (!ge || ge.op !== 'grant_ability' || !/^if you do$/i.test(String((ge.condition && ge.condition.text) || '').trim())) return false;
   const gst = GA.of(ge, a).st;
   if (!gst || gst.kind !== 'grant_trigger' || !gst.rec || !/^the permanent played or cast this way$/i.test(String((gst.filter && gst.filter.text) || ''))) return false;

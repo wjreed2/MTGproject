@@ -69,6 +69,9 @@ function unwrap(s) {
     if ((m = /^half (x)$/.exec(s)) && ROUND_TEXT) { f.mult *= 0.5; f.round = ROUND_TEXT; s = m[1]; continue; }
     // P35b: "2 life for each creature destroyed this way", "1 damage for each …": N per thing counted
     if ((m = /^(\d+|two|three|four|five) (?:life|damage) (for each .+)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
+    // T326 day D (Truth or Consequences: "deals 3 damage to that player for each consequences vote"; the data keeps "3 damage ...
+    // for each consequences vote"): N per vote of the ability's own vote (read/vote.js)
+    if ((m = /^(\d+|two|three|four|five) damage \.\.\. (for each [a-z][a-z' -]*? votes?)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // P35b: "half X damage, rounded up" (Banshee): the noun after the amount
     if ((m = /^(x) (?:damage|life|cards?)$/.exec(s)) && f.mult !== 1) { s = m[1]; continue; }
     // T279: 'gets twice -X/-X' (Nuclear Fallout): the size is the pump's own (read/pump.js keeps the sign); X twice over
@@ -272,6 +275,8 @@ function family(s) {
   // T222: "the greatest mana value among cards exiled this way" (The Kenriths' Royal Funeral: the exile before it, ctx.exiled), "for
   // each card exiled with <this permanent's name>" (its cost reduction: the source's exiledWith cards, in every exile)
   if ((m = /^the (greatest|total) (mana value|power|toughness) among cards exiled this way$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'exiledThisWay', t22: true };
+  // T326 day C (Creeping Inn): "where X is the number of creature cards exiled with this creature": of one card type only
+  { const ek = /^(?:for each|the number of) (creature|artifact|land|instant|sorcery|enchantment) cards? exiled with (?:~|this [a-z]+)$/.exec(s); if (ek) return { what: 'exiledWithSrc', kind: ek[1], t22: true }; }
   if (/^for each card exiled with (?:~|this [a-z]+|[a-z][a-z' ,-]+)$/.test(s) && !/\bexiled with (?:it|them|that [a-z]+|those [a-z]+)$/.test(s)) return { what: 'exiledWithSrc', t22: true };
   // T212: "your speed" (702.179: Game#speed, 0 with no speed)
   if (/^your speed$/.test(s)) return { what: 'speed', t22: true };
@@ -394,6 +399,7 @@ function family(s) {
   // T326 (Wanderwine Farewell: "… for each permanent returned to its owner's hand this way"): the permanents the bounce before it
   // moved from the battlefield to a hand, anyone's (effects.js bounce ctx.bouncedWay; a token counts, it went there before it ceased to exist)
   if (/^for each (?:nonland )?permanent returned to (?:its owner's|their owners') hands? this way$/.test(s)) return { what: 'count', count: 'bouncedWay', t22: true };   // T203: the bounce before it (ctx.handWay; Paradoxical Outcome)
+  if (/^for each creatures? returned to (?:your )?hand this way$/.test(s)) return { what: 'count', count: 'bouncedWay', t22: true };   // T326 (The Eagles Are Coming!: the bounce before it, its delayed token trigger)
   if (/^for each card manifested this way$/.test(s)) return { what: 'count', count: 'manifestedWay', t22: true };   // T180: the manifest before it (ctx.manifestedWay; Kozilek, the Broken Reality)
   // T22: 'the greatest power among creature cards put into your graveyard this way' (Discerning Taste): the cards the step
   // before really put there (effects.js toGraveyards ctx.milled), as they are in the graveyard
@@ -429,6 +435,12 @@ function family(s) {
   { const sw = /^(?:\d+ (?:life |damage )?)?(?:for each|the number of) ([a-z -]+?) (discarded|tapped|revealed|exiled) this way$/.exec(s);   // P35f: revealed (ctx.revealedWay), exiled (ctx.exiled)
     if (sw && STEP_NOUN(sw[1], sw[2]) !== null) return { what: 'count', count: 'step', step: sw[2], noun: sw[1], kindF: STEP_NOUN(sw[1], sw[2]) }; }
   if (/^(?:for each|the number of) spells? you'?ve cast this turn$/.test(s)) return { what: 'count', count: 'spells', whose: 'you', when: 'this turn' };
+  // T326 day D (Namor the Sub-Mariner: "create that many …" filed as "number of blue mana symbols in its mana cost"): the mana
+  // symbols of that colour in the triggering spell's mana cost (hybrid and Phyrexian symbols of that colour count, 107.4)
+  // T326 day D (Sengir, the Dark Baron): "that player's life total as the turn began": the player who lost the game (the player_lost
+  // event's player), their life as this turn began (Table#_beginTurn lifeTurnStart)
+  if (/^that player'?s life total as the turn began$/.test(s)) return { what: 'lostLifeStart' };
+  { const pm = /^(?:the )?number of (white|blue|black|red|green) mana symbols in (?:its|that spell'?s) mana cost$/.exec(s); if (pm) return { what: 'evtPips', col: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[pm[1]] }; }
   // T69: "for each strength vote", "the number of profit votes", "each death vote" (701.38: the votes of the ability's own vote,
   // effects.js runVote ctx.votes; read/vote.js)
   if ((m = /^(?:for each|each|the number of) ([a-z][a-z' -]*?) votes?$/.exec(s)) && !/\b(?:an?|the|that|those|this)\b/.test(m[1])) return { what: 'votes', opt: m[1] };
@@ -823,6 +835,8 @@ function moreFamily(s) {
   if (/^(?:greatest|highest|least|lowest|total) (?:power|toughness|mana value) among /.test(s)) { const f = family('the ' + s); if (f.what === 'among' && AMONG.test(f.among)) return f; }
   if (/^your speed$/.test(s)) return { what: 'speed' };   // T139: Momentum Breaker (Game#speed, start your engines!)
   // T139: 'for each time Spell Contortion was kicked' (its own name): the spell's kicks, as 'for each time it was kicked'
+  // T326 batch E (Zethi, Arcane Blademaster): "X is the number of times Zethi was kicked": the same count
+  if ((m = /^the number of times ([a-z0-9][a-z0-9 ,'-]*) was kicked$/.exec(s)) && (m[1] === 'it' || !PRONOUN_OR_GROUP.test(m[1]))) return { what: 'kicked' };
   if ((m = /^for each time ([a-z0-9][a-z0-9 ,'-]*) was kicked$/.exec(s)) && (m[1] === 'it' || !PRONOUN_OR_GROUP.test(m[1]))) return { what: 'kicked' };
   // T139: 'the number of attacking Zombies' (Varina: "whenever you attack with one or more Zombies"): attacking ones of that noun
   if ((m = /^(?:for each|the number of) (attacking [a-z ]+)$/.exec(s))) { PP_SUBS = PP_SUBS || new Set(require('../subtypes.json')); const nn = ppNoun(m[1].split(' ').map(w => (PP_SUBS.has(w.replace(/s$/, '')) ? w.replace(/s$/, '') : w)).join(' '));   /* ('zombies': ppNoun would make it 'zomby') */ if (nn && !nn.kw && !nn.alts) return { what: 'count', count: 'pp', zone: 'battlefield', who: 'all', noun: m[1], nn }; }
@@ -973,6 +987,8 @@ const OWN = [
   r => r.what === 'fixed' || (r.what === 'x' && !r.x),
   r => r.what === 'carry',
   r => r.what === 'votes',
+  r => r.what === 'evtPips',
+  r => r.what === 'lostLifeStart',
   r => r.what === 'chosenColoursOf',
   r => r.what === 'roll',
   r => /^(?:x is )?the number of (?:non-?land )?cards milled this way$/.test(r.base || core(r.words || '')),   // a mill trigger's own card (filter.js quantity0, one event per card)

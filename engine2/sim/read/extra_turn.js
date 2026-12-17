@@ -20,6 +20,10 @@ const VERB = /\bextra turns?\b|\badditional (?:upkeep|beginning|end|combat)\b/;
 function readWords(s, e) {
   let m;
   s = s.replace(/^then /, '').replace(/^if [^,]*, /, '').replace(/^.*\band (?=(?:you )?take an extra turn\b)/, '').trim();
+  // T326 day C (Seedtime): "take an extra turn after this one if an opponent cast a blue spell this turn": a trailing condition the
+  // condition reader knows (read/branch.js), checked as it resolves (effects.js extra_turn rd.ifCond)
+  { const tc = /^(take an extra turn after this one) (if [^,]+)$/.exec(s);
+    if (tc) { if (!require('./branch').isRead({ text: tc[2] })) return null; const r = readWords(tc[1], e); return r && !r.unread ? Object.assign(r, { ifCond: tc[2] }) : null; } }
   // T25: "the promised opponent takes an extra turn after this one": the data's copy of "Gift an extra turn" (702.174g); gift.js
   // parse removes that record and give() gives the turn to the opponent chosen as the spell was cast (Perch Protection)
   if (/^the promised opponent takes an extra turn after this one$/.test(s)) return { form: 'gift', who: 'promised', n: 1 };

@@ -342,9 +342,11 @@ function filterWordGaps(def) {
   // T323: an object the effect's own reader takes whole is not filter.js's to match: a per-opponent target its reader splits
   // (rd.eachOpp: read/tap.js, Kang Dynasty: tapPicks picks one per opponent) and a fight's sentence read/fight.js reads (its
   // own target, ownWords, and the second target, vs: Triangle of War)
-  const OWN_READ = { tap: '../engine2/sim/read/tap', fight: '../engine2/sim/read/fight' };
+  // (T326 day D: "for each opponent, goad target creature that player controls", Frenzied Gorespawn: read/goad.js form 'per_opp',
+  // one target per opponent, each that player's; scripts/sim-part-t326-test.js, two opponents)
+  const OWN_READ = { tap: '../engine2/sim/read/tap', fight: '../engine2/sim/read/fight', goad: '../engine2/sim/read/goad' };
   const ownRead = (e, a) => { let r = e.rd || null; if (!r && OWN_READ[e.op]) { try { r = require(OWN_READ[e.op]).read(e, a, def); } catch (_) { r = null; } }
-    return !!r && !r.unread && (!!r.eachOpp || (e.op === 'fight' && !!r.mutual && !!r.vs)); };
+    return !!r && !r.unread && (!!r.eachOpp || (e.op === 'fight' && !!r.mutual && !!r.vs) || (e.op === 'goad' && r.form === 'per_opp' && r.whose === 'that_player')); };
   const walk = (effs, a) => { for (const e of effs || []) { if (!e || !e.op) continue;
     if (e.target && e.target.object && !(e.rd && (e.rd.ownQual || e.rd.form === 'by')) && !e.rdBy && !ownRead(e, a)) ask(e.target.object);
     for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a);
@@ -611,7 +613,13 @@ function manaCostGaps(def) {
     const plain = mc && !mc.x && !mc.life && !cost.discard && !cost.sacrifice && !cost.life && !cost.other && !cost.remove_counter;
     const manaOnly = plain && !cost.tap && !cost.untap_symbol && mc.mv > 0 && !onceNoTap;
     const untapQ = plain && !cost.tap && cost.untap_symbol;
-    if ((cost.discard && !discardOne) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ && !varied)) out.push({ part: 'words:add_mana', reason: 'mana ability with an extra cost (unused): ' + String(rec.a.text || '').slice(0, 80) });
+    // (T326 day D, Game#sources sacSelfIn: "{1}{R}, Sacrifice this enchantment: Add {R}{R}{R}{R}", Vessel of Volatility; played in
+    // scripts/sim-part-t326-test.js)
+    // (T326 batch E, Game#sources discardSac: "Discard a card, Sacrifice this creature: Add {B}{B}{B}", Overeager Apprentice; played in
+    // scripts/sim-part-t326-test.js)
+    const discardSac = cost.discard === 1 && !cost.tap && !mc && !cost.life && !cost.other && !cost.remove_counter && !cost.untap_symbol && !!cost.sacrifice && !(cost.sacrifice.types || cost.sacrifice.sub) && (/^(?:this|~)\b/i.test(cost.sacrifice.text || '') || /\bsacrifice (?:this|~)\b/i.test(rec.a.text || ''));
+    const sacSelfIn = !!mc && !mc.x && !mc.life && mc.mv > 0 && !cost.tap && !cost.untap_symbol && !cost.discard && !cost.life && !cost.other && !cost.remove_counter && !!cost.sacrifice && (/^(?:this|~)\b/i.test(cost.sacrifice.text || '') || /\bsacrifice (?:this|~)\b/i.test(rec.a.text || ''));
+    if ((cost.discard && !discardOne && !discardSac) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ && !varied && !sacSelfIn)) out.push({ part: 'words:add_mana', reason: 'mana ability with an extra cost (unused): ' + String(rec.a.text || '').slice(0, 80) });
   }
   return out;
 }

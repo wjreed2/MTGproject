@@ -1431,6 +1431,9 @@ function finishDef(def) {
     // controlled, you win the game." filed as a combat-damage trigger: the player_lost event, the "if" its intervening condition
     { const rm = a.kind === 'triggered' && a.trigger && a.trigger.event === 'deal_combat_damage' && /^whenever a player loses the game, (if they were attacked this turn by an? ([a-z]+) you controlled), /i.exec(String(a.text || '').trim());
       if (rm) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: { text: rm[1] }, who: 'any' }; }
+    // T326 day D (Sengir, the Dark Baron): "Whenever another player loses the game, …" filed as a lifeloss trigger: the player_lost
+    // event (Table#eliminate: each other seat hears it, so "another" always holds)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'lifeloss' && /^whenever another player loses the game, /i.test(String(a.text || '').trim())) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'any' };
     if (a.kind === 'triggered' && !a.trigger && /^whenever (a player|an opponent) loses the game, /i.test(String(a.text || '').trim())) {
       const who = /^whenever an opponent/i.test(String(a.text).trim()) ? 'opp' : 'any';
       a.trigger = { event: 'player_lost', controller_scope: who === 'opp' ? 'opponent' : 'any', condition: null, who };
@@ -1459,6 +1462,10 @@ function finishDef(def) {
     // T326 (Zoyowa Lava-Tongue): "~ deals 3 damage to each opponent who didn't" is the punisher modal's (read/modal.js opp_punish)
     if (a.kind === 'triggered' && /\beach opponent may discard a card or sacrifice a permanent of their choice\. [^.]+ deals \d+ damage to each opponent who didn'?t\./i.test(String(a.text || '')) && (a.effects || []).some(e => e && e.op === 'modal'))
       for (const e of a.effects || []) if (e && e.op === 'damage' && e.condition && /^each opponent who didn'?t$/i.test(String(e.condition.text || '').trim())) try { Object.defineProperty(e, 'rdBy', { value: 'modal', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+    // T326 day C (Alacrian Armory): "… that permanent becomes saddled if it's a Mount and becomes an artifact creature if it's a Vehicle"
+    // (the data's two branches) are the choose's own (read/choose.js mount_vehicle)
+    if (a.kind === 'triggered' && /\bchoose up to one target mount or vehicle you control\. until end of turn, that permanent becomes saddled if it'?s a mount and becomes an artifact creature if it'?s a vehicle\b/i.test(String(a.text || '')))
+      for (const e of a.effects || []) if (e && e.op === 'branch' && e.condition && /^if it'?s an? (?:mount|vehicle)$/i.test(String(e.condition.text || '').trim())) try { Object.defineProperty(e, 'rdBy', { value: 'choose', enumerable: false, configurable: true, writable: true }); } catch (_) {}
     // T326 day B (Etrata, Deadly Fugitive): the cloak reminder the data split after "cloak: put it onto the battlefield face down …":
     // "face-down creature is 2/2" (set_pt) and its ward {2} (grant_keyword): the cloak's own (Game#manifest cloak, 701.58a)
     if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && /^cloak: put it onto the battlefield face down\b/i.test(String(e.text || ''))))
@@ -1783,6 +1790,13 @@ function keywordTriggers(def) {
   }
   // T326 (Crimson Fleet Commodore): "you become the monarch" filed as a grant_ability with keyword 'monarch': the action (724,
   // read/become_monarch.js)
+  // T326 (Kytheon, Hero of Akros): "exile Kytheon, then return him to the battlefield transformed under his owner's control" filed as
+  // an exile, a play_from_zone of the return's words and a wordless transform_flip: the return is the transform_flip's (read/
+  // transform_flip.js 'return', from the card the exile moved), as the data files Chandra, Fire of Kaladesh's same words
+  for (const z of ['triggers', 'activated']) for (const r of def[z] || []) { const es = r.a && r.a.effects; if (!Array.isArray(es)) continue;
+    for (let i = 1; i + 1 < es.length; i++) { const p = es[i], q = es[i + 1];
+      if (p && q && p.op === 'play_from_zone' && q.op === 'transform_flip' && !q.text && es[i - 1] && es[i - 1].op === 'exile' && /^return (?:him|her|it|them) to the battlefield transformed under (?:his|her|its|their) owner'?s control\.?$/i.test(String(p.text || '').trim())) {
+        es.splice(i, 2, Object.assign({}, q, { text: p.text })); } } }
   for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
     // T326: a cleave card's bracketed "with <keyword>" the data dropped from what it counts or aims at (Winged Portent: "for each
     // creature you control [with flying]" filed as every creature): the printed spell's words keep it (cleaveDef removes it)
@@ -1790,6 +1804,19 @@ function keywordTriggers(def) {
       const B = [...String(r.a.text || '').matchAll(/\[(with [a-z]+)\]/gi)].map(m => m[1].toLowerCase());
       if (ob && !ob.text && !ob.mv_cmp && B.length === 1 && !/^with mana\b/.test(B[0])) ob.text = B[0];
     }
+    // T326 (Contagion): "Distribute two -2/-1 counters among one or two target creatures." with "distributed among one or two target
+    // creatures" filed as the target's filter words: the distribution (read/put_counter.js distribute, from the ability's words), not a filter
+    if (e && e.op === 'put_counter' && e.target && e.target.object && /^distributed among (?:one|two|three)(?:,? (?:or )?(?:one|two|three))* target creatures$/i.test(String(e.target.object.text || '').trim())) { e.target = Object.assign({}, e.target, { object: Object.assign({}, e.target.object) }); delete e.target.object.text; }
+    // T326 batch E (Karona, False God): "creatures of the creature type of your choice get +3/+3 until end of turn" filed with the
+    // choice as the filter words (and as the amount): every creature of a type its controller chooses as it resolves (effects.js
+    // runList typeChoice; filter.js "of the chosen type")
+    if (e && e.op === 'pump' && e.target && e.target.object && /^creatures of the creature type of your choice$/i.test(String(e.target.object.text || '').trim()) && /\bcreatures of the creature type of your choice get [+-]\d+\/[+-]\d+ until end of turn\b/i.test(String(r.a.text || ''))) {
+      e.target = Object.assign({}, e.target, { object: { types: ['creature'], text: 'of the chosen type', all: true } });
+      if (e.n && /^creature type of your choice$/i.test(String(e.n.formula || '').trim())) delete e.n;
+      Object.defineProperty(e, 'typeChoice', { value: true, enumerable: false, configurable: true, writable: true });
+    }
+    // T326 (Okiba Reckoner Raid): "Exile this Saga" filed with no target: this permanent, as the data files Fable of the Mirror-Breaker's
+    if (e && e.op === 'exile' && !e.target && /^exile this (?:saga|creature|permanent|enchantment|artifact|land)\.?$/i.test(String(e.text || '').trim())) e.target = { who: 'you', object: { or_self: true } };
     // T326: "Turn target creature face down. It's a 2/2 Cyberman artifact creature." filed as set_pt (Cyber Conversion): a face-down
     // turn (read/transform_flip.js), its "it's a …" the face-down characteristics
     if (e && e.op === 'set_pt' && /^(?:you may )?turn target [a-z' ]+ face down\. it's an? \d+\/\d+ [a-z ]*creature\.?$/i.test(String(e.text || ''))) { e.op = 'transform_flip'; delete e.rd; delete e.n; }
@@ -2251,6 +2278,16 @@ function tokenAbilities(text, name) {
   take(/whenever this (?:token|creature) blocks a creature, that creature doesn'?t untap during its controller'?s next untap step\.?/i, () => ({ kind: 'triggered',
     trigger: { event: 'block', subject: { or_self: true }, controller_scope: 'you' },
     effects: [{ op: 'restriction', restriction_kind: 'cant_untap', target: { who: 'any', object: { types: ['creature'], text: 'that creature (the creature blocked)' } }, duration: 'while_condition', text: "doesn't untap during its controller's next untap step" }] }));
+  // T326: "When this token becomes the target of a spell, sacrifice it." (Jace, Cunning Castaway's Illusion): the trigger the card
+  // data files for Labyrinth Guardian's same words
+  take(/when this (?:token|creature) becomes the target of a spell, sacrifice it\.?/i, m => ({ kind: 'triggered',
+    trigger: { event: 'becomes_target', subject: { or_self: true }, controller_scope: 'any', condition: { text: 'of a spell' } },
+    effects: [{ op: 'sacrifice_forced', target: { who: 'controller', object: { or_self: true } } }], text: m[0] }));
+  // T326 batch E (Mythos of Illuna's copy): "When this token enters, if it's a creature, it fights up to one target creature you don't
+  // control." (an intervening if: the token's own type as it enters, read/branch.js)
+  take(/when this token enters, if it'?s a creature, it fights up to one target creature you don'?t control\.?/i, m => ({ kind: 'triggered',
+    trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you', condition: null },
+    effects: [{ op: 'branch', condition: { text: "if it's a creature" }, sub: [{ op: 'fight', target: { who: 'any', object: { types: ['creature'], controller: 'opp' }, up_to: true, n_targets: 1 }, text: "it fights up to one target creature you don't control." }] }], text: m[0] }));
   // T87: Junk (111.10s): "{T}, Sacrifice this token: Exile the top card of your library. You may play that card this turn. Activate only as a sorcery."
   take(new RegExp(CP + ': exile the top card of your library\\. you may play that card this turn\\.(?: activate only as a sorcery\\.?)?', 'i'), m => ({ kind: 'activated', cost: cost(m[1]),
     effects: [{ op: 'exile', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, zone_from: 'library', zone_to: 'exile', text: 'Exile the top card of your library.' }, { op: 'play_from_zone', zone_from: 'exile', text: 'You may play that card this turn.' }] }));

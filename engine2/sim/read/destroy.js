@@ -329,6 +329,10 @@ function classify(e, rd, w0, at, def, a, own) {
   // (T326 Unleash the Inferno: "… that amount of excess damage": the excess the damage before it dealt, ctx.excessDealt)
   { const mm = / with mana value less than or equal to (the number of cards in its controller'?s graveyard|the amount of \{e\} paid this way|that amount of excess damage)$/.exec(w);
     if (mm && !(f.mv_cmp)) { rd.mvMax = /graveyard/.test(mm[1]) ? 'controller_gy' : /excess/.test(mm[1]) ? 'excess' : 'energy_paid'; w = w.slice(0, mm.index); } }
+  // T326 day C (Argentum Masticore): "… with mana value less than or equal to the mana value of the discarded card": the data's
+  // filter keeps the words and filter.js reads them (the discarded card: effects.js discardedOf)
+  { const md = / with mana value less than or equal to the mana value of the discarded card$/.exec(w);
+    if (md && /\bmana value less than or equal to the mana value of the discarded card\b/.test(lc(f.text))) w = w.slice(0, md.index); }
   // P13b: "destroy each nonland permanent with mana value equal to the number of charge counters on this artifact" (Ratchet
   // Bomb; the data's filter holds only "nonland"): the count is read/amount.js's (P35), counted as the destroy resolves
   { const me = / with mana value equal to (the number of [a-z0-9+\/-]+ counters on (?:this|~) ?[a-z]*)$/.exec(w);

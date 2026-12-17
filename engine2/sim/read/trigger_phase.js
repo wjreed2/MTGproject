@@ -92,8 +92,11 @@ function read(rec, def, spec) {
   if (tr.rdStep && tr.rdStep.key === key) return tr.rdStep;
   let rd;
   if (rec.keyword || KW_LINE.test(String(rec.a.text || '').trim())) rd = { step: spec.step, keyword: true };
+  // T326 batch E (Chancellor of the Forge): "You may reveal this card from your opening hand. If you do, at the beginning of the
+  // first upkeep, …": a delayed trigger made before the game (Game#openingHandActions rd.opening), never a step trigger of its own
+  else if (spec.step === 'upkeep' && /^you may reveal this card from your opening hand\. if you do, at the beginning of the first upkeep, /i.test(String(rec.a.text || '').trim())) { rd = { step: spec.step, whose: 'each', delayed: { whose: 'next' }, opening: true }; Object.defineProperty(rd, 'head', { value: 'at the beginning of the first upkeep', enumerable: false, configurable: true }); }
   else rd = readText(rec.a.text, spec);
-  if (rd.delayed && !maker(rec, def)) rd = { unread: rd.head + ' (a delayed trigger no ability of the card makes)' };
+  if (rd.delayed && !rd.opening && !maker(rec, def)) rd = { unread: rd.head + ' (a delayed trigger no ability of the card makes)' };
   if (rd.delayed) rd.condRead = true;   // the data's condition "your next upkeep" is the head itself
   if (!rd.unread && !rd.keyword && condRestated(tr, rd.head)) rd.condRead = true;
   Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });

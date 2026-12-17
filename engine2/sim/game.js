@@ -766,7 +766,9 @@ class Game {
         if (e.op === 'branch' && !(e.sub || []).length && e.condition && require('./read/branch').kindOf(e.condition) === 'enter_choice' && RCH.enterChoices(d).length) continue;
         if (e.op === 'pump' && e.condition && PUMP.of(e, rec.a.text).crewBonus) continue;
         if (e.op === 'goad' && e.rd && e.rd.form === 'less_power' && d.goadsLessPower) continue;   // T326: Game#sameNameGoader (Baeloth Barrityl)   // T326 (Cloudspire Captain): the crew bonus is Game#crewPower's, its condition those words
-        if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'spell_kw' && e.rd.condRead) continue;   // e2 (Shadow the Hedgehog): the condition is the spell filter's (Game#spellFits artifactMana)
+        if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'spell_kw' && e.rd.condRead) continue;
+        // T326 batch E (Xenosquirrels): the die adjust's counter cost and its "if you do" are effects.js adjustDie's (def.diceAdjust)
+        if (d.diceAdjust && ((e.op === 'remove_counter' && (require('./read/remove_counter').read(e, rec.a, d) || {}).by === 'roll_die') || (e.op === 'branch' && (e.sub || []).length && e.sub.every(x => x && x.op === 'roll_die')))) continue;   // e2 (Shadow the Hedgehog): the condition is the spell filter's (Game#spellFits artifactMana)
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
         if (e.op === 'prevent_damage') { const pr = PD.read(e, rec.a, d); if (pr.unread) this.skip(d.name, 'damage prevention not read: ' + String(pr.unread).slice(0, 80)); continue; }   // prevent.js applies the fields
@@ -1531,7 +1533,7 @@ class Game {
     if (obj.manaKw && obj.manaKw.length) { for (const kw of obj.manaKw) this.addMod(obj, { kw }); this.note(`    ${obj.def.name} gains ${obj.manaKw.join(', ')} (the mana spent on it)`); obj.manaKw = null; }
     // P48: "As this enters, choose a color / a creature type / a card name / a number / a card type" (614.12; read/choose.js
     // def.rdChoose): made as it enters, kept on this object while it stays (a new object chooses again, 400.7).
-    obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenParity = obj.chosenKws = obj.chosenColors = null;
+    obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenParity = obj.chosenKws = obj.chosenColors = obj.chosenPerm = null;
     obj.secret = null;   // T344: which of its choices are still secret (choose.js secret; read/activated.js reveal_choice shows one)
     for (const c of RCH.enterChoices(obj.def)) {
       if (c.unread) { this.skip(obj.def.name, 'choice as it enters not read: ' + String(c.unread).slice(0, 80)); continue; }
@@ -1551,6 +1553,11 @@ class Game {
       else if (c.kind === 'color') { const k = this.pilot.chooseColor ? this.pilot.chooseColor(this, obj, { choice: c }) : null; obj.chosenColor = /^[WUBRG]$/.test(k || '') && k !== c.not ? k : 'WUBRG'.split('').find(x => x !== c.not); this.note(`    ${obj.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[obj.chosenColor]}`); }
       else if (c.kind === 'card_name') { obj.chosenName = this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c) : null; if (obj.chosenName) this.note(`    ${obj.def.name}: chooses the name ${obj.chosenName}`); }
       else if (c.kind === 'basic_land_type') { const t = this.pilot.chooseBasicLandType ? this.pilot.chooseBasicLandType(this, c.whose === 'enchanted' ? obj.attachedTo || null : obj, { src: obj, own: c.whose !== 'enchanted' }) : null; obj.chosenLandType = t ? String(t).toLowerCase() : null; if (obj.chosenLandType) this.note(`    ${obj.def.name}: chooses ${obj.chosenLandType}`); else this.skip(obj.def.name, 'basic land type as it enters: none chosen'); }   // read by change_type (sp.chosenL 'src')
+      // T326 day C (Dauntless Bodyguard): "As this creature enters, choose another creature you control": that object, kept with the
+      // move count it had (a new object is not the chosen one, 400.7); the AI keeps its most valuable creature safe
+      else if (c.kind === 'own_creature') { const cands = this.bf.filter(o => o !== obj && !o.phasedOut && this.isCreature(o));
+        const pick = cands.length ? (this.pilot.chooseOwnCreature ? this.pilot.chooseOwnCreature(this, cands, obj) : cands.slice().sort((a, b) => ((b.def.mv || 0) + this.chars(b).power) - ((a.def.mv || 0) + this.chars(a).power))[0]) : null;
+        obj.chosenPerm = pick && cands.includes(pick) ? { o: pick, moves: pick.moves || 0 } : null; this.note(`    ${obj.def.name}: chooses ${obj.chosenPerm ? pick.def.name : 'no creature'}`); }
       else if (c.kind === 'parity') { const k = this.pilot.chooseParity ? this.pilot.chooseParity(this, obj, c) : null; obj.chosenParity = k === 'odd' || k === 'even' ? k : 'even'; this.note(`    ${obj.def.name}: chooses ${obj.chosenParity}`); }   // P48c
       else if (c.kind === 'number') { const hi = c.hi == null ? 20 : c.hi; obj.chosenNumber = this.pilot.chooseNumber ? this.pilot.chooseNumber(this, obj, c.lo, hi, { choice: c }) : c.lo; this.note(`    ${obj.def.name}: chooses ${obj.chosenNumber}`); }
       else if ((c.kind === 'opponent' || c.kind === 'player') && !obj.def.choosePlayer) this.skip(obj.def.name, 'player chosen as it enters: nothing keeps it (def.choosePlayer)');   // P48b: never a silent no-choice
@@ -2150,8 +2157,8 @@ class Game {
     if (!regen && obj.dmgShield && obj.dmgShield.n > 0 && this.regenerate(obj)) return false;   // Pyramids: not regeneration, so "can't be regenerated" doesn't stop it
     // T72: who destroyed it, for "whenever a spell or ability an opponent controls destroys …" (Karmic Justice): the controller
     // of the spell or ability resolving now (Table#resolving); a state-based destruction has none (Game#_emit evt.destroyedBy)
-    obj.destroyedByNow = (this.table && this.table.resolving && this.table.resolving.g) || null;
-    try { this.move(obj, 'graveyard', { commanderChoice: true }); } finally { obj.destroyedByNow = null; }
+    obj.destroyedByNow = (this.table && this.table.resolving && this.table.resolving.g) || null; obj.destroyingNow = true;   // (T326 day C: evt.destroyed, "is sacrificed or destroyed")
+    try { this.move(obj, 'graveyard', { commanderChoice: true }); } finally { obj.destroyedByNow = null; obj.destroyingNow = false; }
     return true;   // a commander: its owner may move it to the command zone (903.9a)
   }
   /**
@@ -2254,7 +2261,8 @@ class Game {
     // exiled instead and ceases to exist (111.7)
     { const T = this.table, ext = T && T.enterExileTurn; if (ext && !ext.nontoken && ext.key === T.turnId() && def.types && def.types.has('creature')) { this.note(`    ${def.name} token is exiled instead of entering (${ext.src ? ext.src.def.name : 'a replacement'})`); return o; } }
     // The card that made it (the table shows that card's own token: Vren's Rat, not another set's 1/1 Rat).
-    { const by = (this.table || this).runSrc; const bd = by && (by.frontDef || by.def); if (bd && bd.name && !bd.isToken) o.madeBy = bd.name; }
+    { const by = (this.table || this).runSrc; const bd = by && (by.frontDef || by.def); if (bd && bd.name && !bd.isToken) o.madeBy = bd.name;
+      if (by && by.zone === 'battlefield') { o.madeBySrc = by; o.madeBySrcMoves = by.moves || 0; } }   // T326 day D (effects.js exile 'src_tokens')
     this.you.battlefield.push(o); o.zone = 'battlefield'; this.dirty();
     this.tokFirstKey = this.turnKey;   // T169: "the first time you would create one or more tokens each turn" (effects.js makeTokens)
     this._entered(o, opts || {});
@@ -3423,7 +3431,8 @@ class Game {
       const h = evt.obj.home || (evt.opp && evt.opp.game) || null;
       for (const w of this.oppAttackWatch) if (h && h !== this && evt.obj.zone === 'battlefield') { h.addMod(evt.obj, { p: w.p, t: w.t, until: 'eot', by: this }); this.note(`    ${w.from}: ${evt.obj.def.name} gets ${w.p}/${w.t >= 0 ? '+' + w.t : w.t} until end of turn`); }
     }
-    if ((event === 'ltb' || event === 'dies') && evt.obj && evt.obj.destroyedByNow && evt.destroyedBy == null) evt.destroyedBy = evt.obj.destroyedByNow;   // T72 (Game#destroy)
+    if ((event === 'ltb' || event === 'dies') && evt.obj && evt.obj.destroyedByNow && evt.destroyedBy == null) evt.destroyedBy = evt.obj.destroyedByNow;
+    if ((event === 'ltb' || event === 'dies') && evt.obj && evt.obj.destroyingNow && evt.destroyed == null) evt.destroyed = true;   // T326 day C (Jaws: "is sacrificed or destroyed")   // T72 (Game#destroy)
     // P27: things leaving at the same time (603.10a; Table/Game lookBack): one batch, for "one or more" / "two or more" heads
     if (LEAVE_EVTS.has(event) && evt.obj && evt.objMoves == null) evt.objMoves = evt.obj.moves;   // P27: "return it" finds this object only (400.7)
     if (LEAVE_EVTS.has(event) && evt.obj && !evt.fwd) { const T1 = this.table || this; if (T1.lookBack) { evt.batch = T1.lookBack; (T1.lookBack.events = T1.lookBack.events || []).push({ obj: evt.obj, event, g: this, to: evt.to, from: evt.from }); } }
@@ -5168,9 +5177,9 @@ class Game {
     return p && this.mayAttackAt(o, p) ? p : null;
   }
   /** T326 (Gideon Jura +2): the planeswalker this player's creatures must attack this turn if able ({ walker, p: its controller's opp entry }), or null. */
-  walkerReqNow() {
+  walkerReqNow(o) {
     const T = this.table; if (!T || T.active !== this) return null;
-    for (const x of this.walkerReq || []) if (x.seq === (this.turnSeq || 0) && x.walker.zone === 'battlefield' && !x.walker.phasedOut) {
+    for (const x of this.walkerReq || []) if (x.seq === (this.turnSeq || 0) && x.walker.zone === 'battlefield' && !x.walker.phasedOut && (!x.obj || x.obj === o)) {   // (T326: an entry of one creature, Gideon, Battle-Forged)
       const w = x.walker, wg = w.home || T.games.find(h => h.bf.includes(w)), p = wg && this.livingOpps().find(q => q.game === wg);
       if (p && this.attackable(w)) return { walker: w, p };
     }
@@ -5198,7 +5207,7 @@ class Game {
     if (this.sameNameGoader(o)) return true;                                   // T326 Mocking Doppelganger
     if (this.gambitNow(o) || (o.mustAttackAfter != null && this.combatsBegun > o.mustAttackAfter)) return true;
     if (this.attackAtNow(o)) return true;                                       // P54g: "attacks that player / you ... if able"
-    { const wr = this.walkerReqNow(); if (wr && this.isCreature(o) && this.mayAttackAt(o, wr.p, wr.walker)) return true; }   // T326 Gideon Jura
+    { const wr = this.walkerReqNow(o); if (wr && this.isCreature(o) && this.mayAttackAt(o, wr.p, wr.walker)) return true; }   // T326 Gideon Jura
     if (this.cardMust(o).some(x => !x.ifOther)) return true;                   // P44d: "attacks each combat if able" printed (read/restriction.js mustCard)
     return this.hasKw(o, 'must_attack');
   }
@@ -5270,7 +5279,7 @@ class Game {
     for (const o of enc) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, o.encoreAt); }
     for (const o of goaded) {
       { const at = this.attackAtNow(o); if (at) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, at); if (this.walkerPlan) this.walkerPlan.delete(o); continue; } }   // P54g: that player
-      { const wr = this.walkerReqNow(); if (wr && this.mayAttackAt(o, wr.p, wr.walker)) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, wr.p); this.walkerPlan = this.walkerPlan || new Map(); this.walkerPlan.set(o, wr.walker); continue; } }   // T326: Gideon Jura
+      { const wr = this.walkerReqNow(o); if (wr && this.mayAttackAt(o, wr.p, wr.walker)) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, wr.p); this.walkerPlan = this.walkerPlan || new Map(); this.walkerPlan.set(o, wr.walker); continue; } }   // T326: Gideon Jura
       const gb = this.gambitNow(o), eq = (T && T.games.find(h => h !== this && h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped'))) || this.sameNameGoader(o);   // (T326: or a same-name goad)
       const gd = o.goad ? o.goad : eq ? { by: eq } : null, by = gb ? gb.by : gd ? gd.by : null;
       const living = this.livingOpps(), others = living.filter(p => p.game !== by);
@@ -5735,9 +5744,16 @@ class Game {
         // T104: "Discard a card: Add {B}." (Skirge Familiar): one card from hand, chosen as the mana is used (pilot.chooseDiscard; the
         // person is asked). Planned only with a second card in hand (the spell being paid for may still be there as costs are planned).
         const discardOne = cost.discard === 1 && !cost.tap && !mc && !cost.life && !cost.sacrifice && !cost.other && !cost.remove_counter && !cost.untap_symbol;
+        // T326 batch E (Overeager Apprentice): "Discard a card, Sacrifice this creature: Add {B}{B}{B}.": the discard as for Skirge
+        // Familiar, the source itself sacrificed as the mana is used (as Lotus Petal's, Game#pay)
+        const discardSac = cost.discard === 1 && !cost.tap && !mc && !cost.life && !cost.other && !cost.remove_counter && !cost.untap_symbol && !!cost.sacrifice && !(cost.sacrifice.types || cost.sacrifice.sub) && (/^(?:this|~)\b/i.test(cost.sacrifice.text || '') || /\bsacrifice (?:this|~)\b/i.test(rec.a.text || ''));
+        if (discardSac && !extra) {
+          if (this.you.hand.length < 2) continue;
+          extra = () => { const sp = this._payFor || (this.casting && this.casting.obj), [c] = this.pilot.chooseDiscard(this, 1, sp || null, { purpose: 'cost' }) || []; if (c && c.zone === 'hand' && c !== sp) { this.note(`    ${d.name}: discards ${c.def.name} for mana`); this.discard(c); } else this.skip(d.name, 'mana ability: no card to discard'); };
+        }
         if (discardOne && !extra) {
           if (this.you.hand.length < 2) continue;
-          extra = () => { const [c] = this.pilot.chooseDiscard(this, 1, null, { purpose: 'cost' }) || []; if (c && c.zone === 'hand') { this.note(`    ${d.name}: discards ${c.def.name} for mana`); this.discard(c); } else this.skip(d.name, 'mana ability: no card to discard'); };
+          extra = () => { const sp = this._payFor || (this.casting && this.casting.obj), [c] = this.pilot.chooseDiscard(this, 1, sp || null, { purpose: 'cost' }) || []; if (c && c.zone === 'hand' && c !== sp) { this.note(`    ${d.name}: discards ${c.def.name} for mana`); this.discard(c); } else this.skip(d.name, 'mana ability: no card to discard'); };
         }
         // T235: "{2}: Add one mana of any color." (Energy Refractor, Prismite): no {T}, only mana paid: offered once a payment (noTap,
         // as Treasonous Ogre's life), and as a filter (it makes no more than it costs), used when nothing else pays
@@ -5751,7 +5767,10 @@ class Game {
           if (!obj.tapped || (this.isCreature(obj) && obj.sick && !this.hasKw(obj, 'haste') && !this._hasteActs())) continue;
           extra = () => { obj.tapped = false; this.dirty(); this.untappedNow([obj]); this.note(`    ${d.name}: untaps ({Q}) for mana`); };
         }
-        if ((cost.discard && !discardOne) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ && !vary)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
+        // T326 (Vessel of Volatility): "{1}{R}, Sacrifice this enchantment: Add {R}{R}{R}{R}": no {T}, a mana input, the source
+        // itself sacrificed (as Lotus Petal's sacrifice, a Signet's input): used once, like a Treasure
+        const sacSelfIn = !!mc && !mc.x && !mc.life && mc.mv > 0 && !cost.tap && !cost.untap_symbol && !cost.discard && !cost.life && !cost.other && !cost.remove_counter && !extra && !!cost.sacrifice && (/^(?:this|~)\b/i.test(cost.sacrifice.text || '') || /\bsacrifice (?:this|~)\b/i.test(rec.a.text || ''));
+        if ((cost.discard && !discardOne && !discardSac) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ && !vary && !sacSelfIn)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
         const input = mc ? mc.generic : 0, inputPips = mc ? mc.pips : [];
         if (cost.life && (this.you.life <= 12 + cost.life || (this.table && this.table.costBanWhy(this, 'life', true)))) continue;
         let sac = cost.sacrifice;
@@ -6337,6 +6356,16 @@ class Game {
     // "The next spell you cast this turn costs {1} less" / "Artifact spells you cast this turn cost {1} less" (effects.js
     // cost_reduction, turnCuts): this turn's, of the spell's kind; a "next" one is used up as the spell is cast (Game#cast)
     for (const tc of this.turnCutsFor(obj)) cut += tc.n;
+    // T326 batch E (Catalyst Stone): "Flashback costs you pay cost {2} less" / "… your opponents pay cost {2} more" (read/cost.js
+    // scope 'kwcost'): only on a spell cast by that keyword
+    if (mode === 'flashback') for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) {
+      if (o.neutered) continue;
+      for (const rec of o.def.statics || []) for (const e of rec.a.effects || []) {
+        if (e.op !== 'cost_reduction' && e.op !== 'cost_increase') continue;
+        const rk = RC.read(e, rec.a, o.def); if (!rk || rk.scope !== 'kwcost' || rk.kw !== mode || !h.active(o, rec)) continue;
+        if (rk.who === 'you' && h === this) cut += rk.n; else if (rk.who === 'opp' && h !== this) cost.generic += rk.n;
+      }
+    }
     // Costs that follow what the spell targets (read/cost.js scope 'target': Terror of the Peaks, Esior, Killian, Strong Back):
     // a cut holds while a permanent it names is there, and the spell must then target one; a tax is not charged, and the
     // spell may not target what it names, unless the controller pays it. Both are the full-cost choice of targetIf (601.2f).
@@ -9153,7 +9182,7 @@ class Game {
         if (k.exileAfter) info.exileAfter = true;                          // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess)
         if (k.life && (this.isHuman ? this.you.life < (o.def.mv || 0) : this.you.life <= o.def.mv + 8)) continue;   // (T29: the person may pay down to 0, 119.4; the AI keeps a margin)
         if (k.extra && !this.gyExtraOk(o, k.extra)) continue;              // T112: "by <costs> in addition to paying its other costs": payable now
-        out.push({ obj: o, info, extra: k.extra || null, mark: () => { if (k.extra) o.gyExtraGrant = { parts: k.extra, src: k.src }; if (key) src.used[key] = this.turnKey; if (k.hasteEot && o.def.isCreature) o.castHasteKey = this.turnKey; if (k.entersTapped) o.castTappedKey = this.turnKey; if (k.gainRec) o.castGain = { key: this.turnKey, rec: k.gainRec, src: src.def.name }; if (k.castCounters && (!k.castCountersType || o.def.types.has(k.castCountersType))) o.castCounters = { key: this.turnKey, c: k.castCounters, src: src.def.name }; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } } });
+        out.push({ obj: o, info, extra: k.extra || null, mark: () => { if (k.extra) o.gyExtraGrant = { parts: k.extra, src: k.src }; if (key) src.used[key] = this.turnKey; if (k.hasteEot && o.def.isCreature) o.castHasteKey = this.turnKey; if (k.entersTapped) o.castTappedKey = this.turnKey; if (k.gainRec && (!k.gainSub || (o.def.subLc || []).includes(k.gainSub))) o.castGain = { key: this.turnKey, rec: k.gainRec, src: src.def.name }; if (k.castCounters && (!k.castCountersType || o.def.types.has(k.castCountersType))) o.castCounters = { key: this.turnKey, c: k.castCounters, src: src.def.name }; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } } });
       }
     }
     // "You may cast target Zombie creature card from your graveyard this turn" (Zul Ashur): that card, this turn, for its cost.
@@ -10409,6 +10438,16 @@ class Game {
    * after mulligans, before the first turn. The pilot says whether (pilot.beginWithWanted; the person, at a live table).
    */
   openingHandActions(starting) {
+    // T326 batch E (Chancellor of the Forge): "You may reveal this card from your opening hand. If you do, at the beginning of the
+    // first upkeep, …" (read/trigger_phase.js rd.opening): revealed (no cost; the person is asked), the trigger made for the first upkeep
+    for (const o of this.you.hand.slice()) for (const r of o.def.triggers || []) {
+      const st = STEP[r.a && r.a.trigger && r.a.trigger.event], rd = st && !r.keyword ? st.read(r, o.def) : null;
+      if (!rd || !rd.opening || rd.unread) continue;
+      if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: o }, `Reveal ${o.def.name} from your opening hand`)) continue;
+      this.note(`${o.def.name} is revealed from the opening hand`);
+      const g = this, effs = r.a.effects || [], text = r.a.text, f = () => { if (!g.eliminated && !g.over) g.queueDelayed(o, text, { effects: effs }); };
+      (this.table ? this.table.nextUpkeep : (this.atUpkeep = this.atUpkeep || [])).push(f);
+    }
     for (const o of this.you.hand.slice()) {
       const oh = o.def.rdReps && o.def.rdReps.openingHand;   // read/replacement.js 'opening_hand'
       if (!oh || o.zone !== 'hand') continue;

@@ -161,7 +161,10 @@ function parentCond(list, e) {
 function readClause(c0, quotes, e, a, def, whole) {
   let c = lc(c0).replace(/[.!]+$/, '').replace(/\bit's\b/g, 'it is').replace(/\bthey're\b/g, 'they are').replace(/\b(he|she)'s\b/g, '$1 is').replace(/\bthat's\b/g, 'that is').replace(/\s+/g, ' ').trim();
   const nm = def ? lc(def.name).split(' // ')[0] : '';
-  if (nm) c = c.split(nm).join('~'); { const sh = nm.split(/,| of the | the /)[0]; if (sh && sh.length > 3 && sh !== nm) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
+  // (T326 day C, Lizard, Connors's Curse: a short name that is also the subtype the effect gives, "becomes a green Lizard creature",
+  // stays a word)
+  const subWord = sh => !!(e && e.becomes && [].concat(e.becomes.sub || []).some(x => lc(x) === sh));
+  if (nm) c = c.split(nm).join('~'); { const sh = nm.split(/,| of the | the /)[0]; if (sh && sh.length > 3 && sh !== nm && !subWord(sh)) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
   const sp = {}; let still = false;
   // the cost, the trigger's head and the chapter number are not the sentence
   c = c.replace(/^(?:[ivx]+(?:, [ivx]+)* — )/, '').replace(/^[a-z' ]{3,30} — /, '');
@@ -195,6 +198,11 @@ function readClause(c0, quotes, e, a, def, whole) {
   c = c.replace(/^(.+?)'s base power and (?:base )?toughness (?:becomes?|are) (\d+|x)\/(\d+|x)\b(?! or \d)/, '$1 has base power and toughness $2/$3');
   // T30: "this creature's base power becomes equal to the number of Towns you control" (PuPu UFO): one side, a counted value
   c = c.replace(/^(.+?)'s base (power|toughness) becomes equal to (the number of [^,.]+?|that creature's (?:power|toughness))(?= until\b|,|$)/, '$1 has base $2 equal to $3');
+  // T326 batch E (Arni Brokenbrow): "you may change Arni's base power to 1 plus the greatest power among other creatures you control
+  // until end of turn": one side, the amount counted as it resolves (608.2h); the "may" is the optional reader's
+  // (the card's first name alone, "Arni's", is the card too)
+  { const first = nm.split(/[ ,]+/)[0], fw = first && first.length > 3 && first !== nm ? '|' + first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '';
+    c = c.replace(new RegExp("^(?:you may )?change (~|this creature" + fw + ")'s base power to (\\d+ plus the greatest power among other creatures you control|the greatest power among other creatures you control)(?= until\\b|$)"), '~ has base power equal to $2'); }
   // T326: "you may change this creature's base power and toughness to that creature's power and toughness until end of turn"
   // (Eldrazi Mimic): the creature the trigger is about, its size as it resolves (608.2h); the "may" is the optional reader's
   c = c.replace(/^(?:you may )?change (~|this creature)'s base power and toughness to that creature's power and toughness\b/, '$1 has base power and toughness equal to that creature\'s power and toughness');
@@ -254,7 +262,7 @@ function readClause(c0, quotes, e, a, def, whole) {
   // Automaton): the source's size as it resolves (608.2h))
   else if ((m = /^(?:has|have) base power and toughness equal to that creature's power and toughness(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "that creature's power" }, t: { q: "that creature's toughness" } }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /(?:^(?:has|have)|\b(?:with|and)) base power and toughness equal to (?:this creature|~)'s power and toughness(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "this creature's power" }, t: { q: "this creature's toughness" } }; touched = true; rest = rest.replace(m[0], ' '); }
-  else if ((m = /^(?:has|have) base (power|toughness) equal to (the number of [^,.]+?|that creature's (?:power|toughness))(?= until|,|$)/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: { q: m[2] }, t: null } : { p: null, t: { q: m[2] } }; touched = true; rest = rest.replace(m[0], ' '); }
+  else if ((m = /^(?:has|have) base (power|toughness) equal to (the number of [^,.]+?|that creature's (?:power|toughness)|(?:\d+ plus )?the greatest power among other creatures you control)(?= until|,|$)/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: { q: m[2] }, t: null } : { p: null, t: { q: m[2] } }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /\b(?:has|have) base (power|toughness) (\d+)\b/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: +m[2], t: null } : { p: null, t: +m[2] }; touched = true; rest = rest.replace(m[0], ' '); }
   // the description after "becomes" / "is" / "are"
   const dm = /\b(becomes?|is also|are also|is|are) (?:an? |the )?((?:(?!in addition|with\b|until\b|for as long|named\b|instead\b|and (?:has|have|gains?|loses?|is|it|they|can't|gets?)\b)[^,.;])+)/.exec(rest);

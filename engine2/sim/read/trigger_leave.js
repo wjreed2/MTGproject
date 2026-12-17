@@ -134,16 +134,27 @@ function readHead1(text, def, ev) {
   // T27: "whenever this creature dies or another artifact you control is put into a graveyard from the battlefield" (Scrap
   // Trawler): "dies" is "is put into a graveyard from the battlefield" (700.4), so one subject "this creature or another …"
   l = l.replace(/^(when(?:ever)? )(this [a-z]+|~) dies or ((?:another|an?) [^,]+?) (?:is|are) put into (?:a|your|an opponent's) graveyard from the battlefield\b/, '$1$2 or $3 is put into a graveyard from the battlefield');
+  // T326 day C (Boneyard Scourge): "whenever a Dragon you control dies while this card is in your graveyard": the "while" is the
+  // trigger's condition (read/branch.js self_in_gy: cards.js makes it a graveyard trigger), not part of the head's subject
+  l = l.replace(/^((?:when|whenever) [^,]+? dies) while this card is in your graveyard(?=,)/, '$1');
+  // T326 day D (Mysterio, Master of Illusion): "Exile those tokens when Mysterio leaves the battlefield.": the head at the end
+  for (const n of ['this [a-z]+', '~'].concat(names(def).filter(x => x.length > 3).map(esc))) l = l.replace(new RegExp('^(exile (?:those|the) tokens) (when ' + n + ' leaves the battlefield)\\.?$'), (m, a, b) => b.replace(/^when \S.*? leaves/, 'when ~ leaves') + ', ' + a + '.');
   // e2 (Havengul Mystery): "When the creature put onto the battlefield with ~ leaves the battlefield": the one its own return put
   // there (effects.js reanimate marks it putWith; fits() asks it is this source's, from this time on the battlefield)
   { const lm = /^when(?:ever)? the creature put onto the battlefield with (.+?) leaves the battlefield\b/.exec(l); if (lm && (/^(?:~|this [a-z]+)$/.test(lm[1]) || names(def).includes(lm[1]) || lc(String((def && def.name) || '')).split(' // ').includes(lm[1]))) return { hear: ['ltb'], linked: true, n: 1, adj: {} }; }
   const rd = { n: 1, adj: {} };
   // "When you cycle this card and when this creature dies", "When this artifact enters and when you sacrifice it"
-  { const pm = /^(when(?:ever)?) (?:you cycle (?:this card|~)|you cast (?:this spell|~)|this [a-z]+ enters|~ enters) and when(?:ever)? (.*)$/.exec(l); if (pm) { rd.pair = /cycle/.test(l.slice(0, 30)) ? 'cycle' : /cast/.test(l.slice(0, 30)) ? 'cast' : 'etb'; l = pm[1] + ' ' + pm[2]; } }
+  // (T326 day C: "Whenever an opponent casts a spell during your turn and when this creature dies", Voice of Resurgence: the cast
+  // half is read/trigger_cast_spell.js's record)
+  { const pm = /^(when(?:ever)?) (?:you cycle (?:this card|~)|you cast (?:this spell|~)|this [a-z]+ enters|~ enters|an opponent casts a spell during your turn) and when(?:ever)? (.*)$/.exec(l); if (pm) { rd.pair = /cycle/.test(l.slice(0, 30)) ? 'cycle' : /an opponent casts/.test(l.slice(0, 30)) ? 'opp_cast' : /cast/.test(l.slice(0, 30)) ? 'cast' : 'etb'; l = pm[1] + ' ' + pm[2]; } }
   // the head ends at the first comma after its verb ("whenever another Goblin, Orc, or Army you control dies, …")
   let head; { const ps = l.split(/,\s/); let i = 0; head = ps[0]; while (!LEAVE_VERB.test(head) && i + 1 < ps.length) head += ', ' + ps[++i]; if (!LEAVE_VERB.test(head)) head = ps[0]; }
   // the reflexive "When you do" of "When this land enters, sacrifice it. When you do, …" (the data files it as a sacrifice)
   if (/^when you do$/.test(head)) { if (ev !== 'sacrifice') return { unread: head }; rd.self = true; rd.hear = ['sacrifice']; rd.who = 'you'; return rd; }
+  // T326 day C (Jaws, Relentless Predator): "whenever a noncreature artifact is sacrificed or destroyed": a sacrifice (any player's), or
+  // a destruction (Game#destroy: evt.destroyed on its leaving); one event each, never both (a sacrificed one is not destroyed)
+  { const sd = /^whenever (an? [a-z -]+?) is sacrificed or destroyed$/.exec(head);
+    if (sd) { rd.hear = ['sacrifice', 'ltb']; rd.sacOrDestroy = true; rd.who = 'any'; const r = readSubject(sd[1], rd); if (r.unread || rd.whose) return { unread: head }; return rd; } }
   // ---- sacrifice: "whenever you sacrifice a Clue", "whenever a player sacrifices a permanent", "when you sacrifice this Aura"
   let m = /^(when|whenever) (you|a player|an opponent|each player|one or more players) (?:create or )?sacrifices? (.+?)$/.exec(head);   // ("create or sacrifice a token": the create half is its own record)
   if (m) {
@@ -192,6 +203,9 @@ function readHead1(text, def, ev) {
   // "this creature enters or dies", "this creature enters or leaves the battlefield", "phases out or leaves"
   { const x = /^(.+?) (enters(?: the battlefield)?|phases out|is turned face up|attacks|blocks|deals combat damage to a player|transforms into [a-z ,'-]+?) or$/.exec(subj);
     if (x) { rd.pair = x[2] === 'phases out' ? 'phase_out' : x[2] === 'is turned face up' ? 'turned_face_up' : /^attacks/.test(x[2]) ? 'attack' : /^blocks/.test(x[2]) ? 'block' : /^deals/.test(x[2]) ? 'deal_combat_damage' : /^transforms/.test(x[2]) ? 'transforms' : 'etb'; subj = x[1]; } }
+  // T326 batch E (Jerren, Corrupted Bishop): "Whenever ~ enters or another nontoken Human you control dies": the dies half is the
+  // other subject's (the enters half is its own etb record)
+  { const x = /^(?:~|this creature) enters(?: the battlefield)? or (another [a-z ]+)$/.exec(subj); if (x && /^(dies|die)$/.test(verb) && !rd.pair) { rd.pair = 'etb'; subj = x[1]; } }
   if (/^this creature enters(?: the battlefield)? or the creature it haunts$/.test(subj)) subj = 'the creature it haunts';   // its enters half is its own etb record
   if (/^the creature (?:it|this card) haunts$/.test(subj)) return /^(dies|die)$/.test(verb) && !tail.trim() && def && def.keywords && def.keywords.has && def.keywords.has('haunt') ? { haunt: true, hear: [] } : { unread: head };   // keyword:haunt (POOLA): Game#hauntDies queues it from exile, never heard here
   if (/^(?:that creature|that permanent|it)$/.test(subj) && /^ this turn$/.test(tail)) { rd.delayed = true; rd.hear = ['dies']; return rd; }
@@ -415,6 +429,7 @@ function fits(g, rd, evt, src, F, event) {
   const G = mine ? g : ((evt.opp && evt.opp.game) || g);
   if (rd.who) { if (rd.who === 'you' && !mine) return false; if (rd.who === 'opp' && mine) return false; }
   if (rd.withoutDying && evt.to === 'graveyard') return false;
+  if (rd.sacOrDestroy && event === 'ltb' && !evt.destroyed) return false;   // T326 day C: the leaving heard is a destruction only
   if (rd.byOpp && !(mine && evt.destroyedBy && evt.destroyedBy !== g)) return false;   // T72: destroyed by an opponent's spell or ability
   if (rd.toHand && evt.to !== 'hand') return false;
   if (event === 'to_command' ? !rd.toCommand : (rd.toCommand && evt.to !== 'command')) return false;   // to_command (a commander moved from the graveyard / exile) only for this form

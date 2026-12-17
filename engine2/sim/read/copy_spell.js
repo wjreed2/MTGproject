@@ -470,6 +470,15 @@ function walkAbility(a, def) {
     e.rd.form = 'cast_copy'; e.rd.of = 'exiled_with'; e.rd.free = true; e.rd.all = true; delete e.rd.unread; delete e.rd.by;
     Object.defineProperty(nx, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
   }
+  // T326 batch E (Zethi, Arcane Blademaster): "copy each exiled card you own with a kick counter on it. You may cast the copies.":
+  // every such card stays in exile; each copy may be cast, paying its costs (form 'cast_copy', of 'kick_own', all, paid); the cast
+  // clause is this one's (rdDone)
+  for (const e of es) {
+    const i = list.indexOf(e), nx = i >= 0 ? list[i + 1] : null;
+    if (!/^copy each exiled card you own with a kick counter on it\.?$/.test(lc(e.text || '').trim()) || !nx || nx.op !== 'play_from_zone' || !/^you may cast the copies\.?$/.test(lc(nx.text || '').trim())) continue;
+    e.rd.form = 'cast_copy'; e.rd.of = 'kick_own'; e.rd.paid = true; e.rd.all = true; delete e.rd.unread; delete e.rd.by;
+    Object.defineProperty(nx, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
+  }
 }
 
 const TWIN = /^if you would copy a spell one or more times, instead copy it that many times plus an additional time\b/;

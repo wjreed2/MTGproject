@@ -63,6 +63,11 @@ function classify(e, rd, w0, at, a, def) {
     if (nc && /^put that card into your hand instead of into your graveyard as it resolves$/.test(w)) return set('next_cast_return', { types: nc[1].split(' or '), fromHand: !!nc[2], condRead: true }); }
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '');
+  // T326 (The Eagles Are Coming!): "Choose target creature you own. [If this spell was kicked, instead choose any number of target
+  // creatures you own.] Return each chosen creature to your hand.": the choice is the return's target
+  { const cm = /^choose (target [a-z ]+? you own)\. return each chosen creature to your hand$/.exec(w);
+    const om = !cm && w === 'return each chosen creature to your hand' && /^(?:instead )?choose ((?:any number of|up to (?:one|two|three)) target [a-z ]+? you own)$/.exec(lc(rd.own || '').replace(/\.$/, ''));
+    if (cm || om) w = 'return ' + (cm || om)[1] + ' to your hand'; }
   // T326: a buyback line filed as "if the buyback cost was paid, put this spell into your hand as it resolves" (Fanning the Flames):
   // the keyword's own (702.27a: Game#_resolveSpell returns a resolved spell with obj.buyback), as Capsize's replacement (read/replacement.js)
   if (w === 'put this spell into your hand as it resolves' && /^buyback (?:\{[^}]*\})+\.?$/.test(at) && def && def.keywords && def.keywords.has && def.keywords.has('buyback')) return set('by', { by: 'keyword:buyback' });

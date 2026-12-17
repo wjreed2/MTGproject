@@ -109,6 +109,11 @@ function readWords(s, def, a) {
   // "you may attach an Equipment you control to it" (Nahiri, the Lithomancer; Goldwardens' Gambit): no target; the creature
   // the ability made or named (form 'eq_to_host')
   if (/^attach an equipment you control to (?:it|that creature|the token)$/.test(s)) return { form: 'eq_to_host', host: 'it', may };
+  // T326 batch E (Unexpected Request): "… to that creature. If you do, unattach it at the beginning of the next end step." (effects.js later 'end')
+  if (/^attach an equipment you control to (?:it|that creature)\. if you do, unattach it at the beginning of the next end step\.?$/.test(s)) return { form: 'eq_to_host', host: 'it', may, unattachEnd: true };
+  // T326 batch E (Reckless Crew): "For each of those tokens, you may attach an Equipment you control to it." filed on its own (no
+  // repeat_for_each around it): once per token the ability just made, a different Equipment each (effects.js eq_each)
+  if (/^for each of those (?:creature )?tokens, (?:you may )?attach an equipment you control to it$/.test(s) && a && (a.effects || []).some(x => x && x.op === 'create_token')) return { form: 'eq_each', may: true };
   // T220: "then you may attach an Equipment you control to ~" (Yuffie): onto the card itself
   if (/^attach an equipment you control to (?:~|this creature)$/.test(s)) return { form: 'eq_to_host', host: 'self', may };
   // a curse that moves on: "attach this Aura to another one of your opponents chosen at random" (Maddening Hex)
@@ -195,6 +200,12 @@ function read(e, a, def, clause) {
   // e2 (Syr Gwyn, Hero of Ashvale): "Equipment you control have equip Knight {0}.": the granted equip ability (its qualifier the
   // granted line's own: read/keyword.js equipQualOf)
   if (!s && a && a.kind === 'static' && /^equipment you control have equip(?: [a-z]+)? \{\d+\}\.?$/.test(lc(a.text).trim())) s = 'equip';
+  // T326 day D (Galea, Kindler of Hope: '… it gains "When this Equipment enters, attach it to target creature you control."'): the
+  // effect under the static's grant is the quoted ability's; with "attach" only inside the quotes, its words past the trigger head
+  { const q = /"([^"]*)"/.exec(s); if (q && /\battach\b/.test(q[1]) && !/\battach\b/.test(s.replace(/"[^"]*"/g, ' '))) { let w2 = q[1].replace(/\.$/, ''); const h = /^when(?:ever)? [^,]+, (.+)$/.exec(w2); if (h) w2 = h[1]; s = w2; } }
+  // (the same trigger's own words, the granted rec Game#_entered built from them: past the head)
+  if (!s && a && /^when this [a-z]+ enters, attach (?:it|this [a-z]+) to [^.]+\.?$/.test(lc(a.text).trim())) s = lc(a.text).trim();
+  if (/^when this [a-z]+ enters, attach (?:it|this [a-z]+) to /.test(s)) s = s.replace(/^when this [a-z]+ enters, /, '').replace(/\.$/, '');
   if (nm) s = s.split(nm).join('~'); if (short && short.length > 3) s = s.split(short).join('~');
   const key = s + '|' + ((def && def.name) || '') + '|' + ((a && a.kind) || '');
   if (e.rd && e.rd.key === key) return e.rd;
@@ -207,6 +218,9 @@ function read(e, a, def, clause) {
   if (!rd && /\brole token attached to\b/.test(lc(a && a.text)) && (!s || /^attached to\b|\brole token attached to\b/.test(s))) rd = { form: 'role', may: false };
   // e2 (Curse of Misfortunes): the Curse the search puts onto the battlefield enchants that player (read/search_library.js auraOn)
   if (!rd && /^put it onto the battlefield attached to that player(?:, then shuffle)?\.?$/.test(s) && /\bsearch your library for a curse card that doesn'?t have the same name as a curse attached to enchanted player, put it onto the battlefield attached to that player\b/.test(lc(a && a.text))) { rd = { form: 'by', by: 'search_library', may: false }; if (!e.rdBy) Object.defineProperty(e, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); }
+  // T326 batch E (Bitterheart Witch): "search your library for a Curse card, put it onto the battlefield attached to target
+  // player": the Curse the search puts onto the battlefield enchants that target player (read/search_library.js auraOn 'target')
+  if (!rd && /^attached to target player\.?$/.test(s) && e.target && /^target_(?:player|opponent)$/.test(e.target.who || '') && /\bsearch your library for an? curse card, put it onto the battlefield attached to target player\b/.test(lc(a && a.text))) { rd = { form: 'by', by: 'search_library', may: false, tp: true }; }   // (no rdBy: announce skips rdBy effects, and the player is chosen there)
   if (!rd && s) rd = readWords(s, def, a);
   if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && /^equip\b/i.test(String(a.text || '').trim())) rd = { form: 'equip', may: false };
   rd = rd || { unread: s || lc(a && a.text) || '(no words)' };

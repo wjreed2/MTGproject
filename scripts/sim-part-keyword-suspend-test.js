@@ -142,7 +142,9 @@ console.log('suspend gained in exile');
 {
   const r = sim.loadDeck({ name: 'r', commander: 'Ornithopter', cards: [Object.assign({}, row('Ornithopter'), { qty: 1 }), Object.assign({}, row('Sinister Concierge'), { qty: 1 })] }).unique.find(x => x.name === 'Sinister Concierge');
   const rds = r.triggers.flatMap(rec => rec.a.effects.filter(e => e.op === 'grant_keyword').map(e => RD_GK.read(e, rec.a, r)));
-  check('Sinister Concierge ("each card exiled this way … gains suspend"): left unread, never guessed', rds.length > 0 && rds.every(x => /exiled this way/.test(x.unread || '')), rds);
+  // (T326 day C, 17 Dec: read as card_suspend 'way' (read/grant_keyword.js), the cards that ability exiled; played in
+  // scripts/sim-part-t326-test.js, Sinister Concierge)
+  check('Sinister Concierge ("each card exiled this way … gains suspend"): read as the cards exiled this way', rds.length > 0 && rds.every(x => !x.unread && x.form === 'card_suspend' && x.way === true), rds);
 }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

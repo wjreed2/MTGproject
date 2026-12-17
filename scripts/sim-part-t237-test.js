@@ -8,8 +8,9 @@
 //   their library      "deals combat damage to a player, … the top card(s) of their library" (Kotis, Dream-Thief's Bandana):
 //                      the damaged player only (read/reveal.js evtPlayerHead, read/exile.js 'that'); the reading check no
 //                      longer flags it as an invented target (playtest-reading-check.js eventPlayer theirOf)
-//   chosen creature    "The chosen creature gains indestructible" (Dauntless Bodyguard): no reader keeps the choice made as it
-//                      entered, so read/grant_keyword.js marks the grant unread (a detector: before it gave it to nothing)
+//   chosen creature    "The chosen creature gains indestructible" (Dauntless Bodyguard): read since T326 day C (17 Dec) as the
+//                      choice it made as it entered (read/grant_keyword.js chosenPerm, Game#_entered own_creature; played in
+//                      scripts/sim-part-t326-test.js); before that the grant was unread (a detector: it once gave it to nothing)
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
 const cards = require(path.join(__dirname, 'fixtures/parts/t237-cards.json')).cards;
@@ -94,7 +95,7 @@ row('Dauntless Bodyguard', () => {
   const H = table(true);
   const d = H.def('Dauntless Bodyguard');
   const g = d.activated[0], e = (g.a || g).effects.find(x => x.op === 'grant_keyword');
-  check('Bodyguard: the grant is unread', !!(e && e.rd && e.rd.unread && /chosen/.test(e.rd.unread)), e && e.rd);
+  check('Bodyguard: the grant is the choice made as it entered (chosenPerm), not a guess', !!(e && e.rd && !e.rd.unread && e.rd.chosenPerm === true), e && e.rd);
 });
 
 console.log(`\nt237: ${passed} passed, ${failed} failed`);

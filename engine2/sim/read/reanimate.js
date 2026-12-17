@@ -96,6 +96,13 @@ function read(e, a, def, cl) {
   const own = lc(e.text).replace(/\.$/, '');
   const ownOk = RETURN_VERB.test(own) && /\b(?:graveyard|battlefield|hand|library|exiled)\b/.test(own);
   let words = (ownOk ? own : lc(cl || own)).replace(/\s*\([^)]*\)/g, '').replace(/\.$/, '').trim();
+  // T326 day D (Avatar Destiny: "Return this card to its owner's hand and up to one creature card milled this way to the battlefield
+  // under your control."): the data's second object of the same "Return", its own words with no verb: that return, read alone
+  if (!ownOk && /^and (?:up to (?:one|two|three) |an? |target )[^.]*? (?:to|onto) (?:the battlefield|your hand)\b/.test(own) && /^(?:then )?return\b/.test(lc(cl || '').trim())) words = 'return ' + own.slice(4);
+  // T326 (Nomad Mythmaker): "Put target Aura card from a graveyard onto the battlefield under your control attached to a creature you
+  // control." with "attached to a creature you control" filed as an attach after it: the rider is this return's (read/attach.js reRider)
+  if (ownOk && a && Array.isArray(a.effects)) { const i = a.effects.indexOf(e), nx = i >= 0 ? a.effects[i + 1] : null;
+    if (nx && nx.op === 'attach' && /^attached to a creature you control\.?$/i.test(String(nx.text || '').trim()) && lc(a.text).includes(own + ' attached to a creature you control')) words = words + ' attached to a creature you control'; }
   // "Soulshift 4 (When this creature dies, you may return target Spirit card …)", "Recover {1}{G} (When a creature is put into
   // your graveyard …)": a keyword the engine has no rule of its own for; its reminder text is the sentence
   let wd = words;
@@ -109,6 +116,10 @@ function read(e, a, def, cl) {
   // your hand.": the sentence's verb, the mode's own target in place of "those cards" (read/modal.js returnThose)
   { const tm = /^(target [a-z]+ card)$/.exec(String(own || '').trim());
     if (tm && /^return those cards from your graveyard to your hand$/.test(lc(words || '')) && e.target && e.target.n_targets === 1) words = 'return ' + tm[1] + ' from your graveyard to your hand'; }
+  // T326 batch E (Deliver Unto Evil): "Choose up to four target cards in your graveyard. If you control …, return those cards to your
+  // hand.": those cards are the targets chosen as it is cast (601.2c), the return a targeted one
+  { const ch = /^choose (up to (?:two|three|four|five)) target cards in your graveyard\. if you control [^.]+, return those cards to your hand\b/.exec(lc(a && a.text).trim());
+    if (ch && words === 'return those cards to your hand' && e.target && e.target.n_targets) words = 'return ' + ch[1] + ' target cards from your graveyard to your hand'; }
   const rd = { key, own, words, form: null, gy: true };
   // e2 (Queen Kayla bin-Kroog): "You may choose an artifact or creature card with mana value 1 you discarded this way, then do the
   // same for artifact or creature cards with mana values 2 and 3. Return those cards to the battlefield.": of the cards the discard
@@ -120,6 +131,11 @@ function read(e, a, def, cl) {
   // gyReturn notThisWay); the data's condition is these words
   if (/\bthat weren'?t put there this way\b/.test(lc(words))) { rd.notThisWay = true; if (e.condition && /^that weren'?t put there this way\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }
   e.rd = rd;
+  // T326 batch E (Deliver Unto Evil): "Choose up to four target cards in your graveyard. If you control a Bolas planeswalker, return
+  // those cards to your hand. Otherwise, an opponent chooses two of them. Leave the chosen cards in your graveyard and put the rest into
+  // your hand.": the targets are the first return's; an opponent (not targeted) chooses two of them to stay (effects.js gyReturn opp_keeps)
+  if (e.op === 'return_from_gy' && words === 'put the rest into your hand' && /\bchoose up to (?:two|three|four|five) target cards in your graveyard\b[^]*\botherwise, an opponent chooses (one|two|three) of them\. leave the chosen cards in your graveyard and put the rest into your hand\b/.test(lc((a && a.text) || (def && def.text) || ''))) {
+    const m = /\botherwise, an opponent chooses (one|two|three) of them\b/.exec(lc((a && a.text) || (def && def.text) || '')); Object.assign(rd, { form: 'opp_keeps', n: { one: 1, two: 2, three: 3 }[m[1]], to: 'hand' }); return rd; }
   // T224: "Put all commanders you own from the command zone and from your graveyard into your hand" (Campfire), filed as one
   // record per zone (zone_from 'command' / 'graveyard'): each moves the commanders its owner has in that zone (903.9 asks nothing:
   // effects.js gyReturn passes commanderChoice so the move to the hand stands)
@@ -192,7 +208,11 @@ const MODS = [
   [/^(?:and )?attach this equipment to it\b/, rd => { rd.attachSelf = true; }],   // T313 (Heart-Shaped Herb): the become_monarch op after it
   // T313 (Reincarnation): "under the control of that creature's owner": the owner of the creature the delayed trigger is about
   [/^under the control of that creature'?s owner\b/, rd => { rd.control = 'evtOwner'; }],
+  // T326 (Bookwurm): "put this card from your graveyard into your library third from the top" (Game#move fromTop)
+  [/^(second|third|fourth|fifth|sixth|seventh) from the top\b/, (rd, m) => { if (rd.toWords === 'shuffle') { rd.toWords = 'nth'; rd.nth = { second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7 }[m[1]]; } else rd.controlUnread = true; }],
   [/^it'?s an enchantment\b/, rd => { rd.enchantment = true; }],
+  // T326 (Tom, Bert, and William: "They're an artifact. (They're no longer a creature.)"): the Enduring cycle's words with artifact
+  [/^(?:it'?s|they'?re) an artifact$/, rd => { rd.enchantment = true; rd.addType = 'artifact'; }],
   [/^it'?s an? forest land\b/, rd => { rd.faceDownForest = true; }],
   // "… for each card discarded this way" / "for each opponent": the amount is the data's e.n (filter.quantity)
   [/^for each [^.]+$/, rd => { rd.perEach = true; }],
@@ -559,7 +579,7 @@ function classify(e, rd, w, at, def, a) {
   // T313 (Ghouls' Night Out): "They're black Zombies in addition to their other colors and types" after a return of several cards
   { const m = rd.to === 'battlefield' && /\bthey'?re (white|blue|black|red|green) ([a-z]+?)s in addition to their other colou?rs and types\b/.exec(at); if (m && !rd.addColour) { rd.addColour = COLOUR[m[1]]; rd.addSub = m[2][0].toUpperCase() + m[2].slice(1); } }
   if (/\bface down\b[^.]*\.\s*it'?s an? forest land\b/.test(w + '. ' + at)) rd.faceDownForest = true;
-  if (/\bif it was a creature\b/.test(at)) rd.wasCreature = true;
+  if (/\bif (?:it was|they were) a creature\b/.test(at)) rd.wasCreature = true;
   // "If it would leave the battlefield, exile it instead of putting it anywhere else" (Whip of Erebos, Gruesome Encore, Dreams
   // of the Dead): a replacement on the object this returned, for as long as it stays (the op after it that carries those words
   // is this, not one of its own)

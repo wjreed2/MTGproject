@@ -835,7 +835,7 @@ function makePilot(options) {
     if (g.table && trickOf(d) && !castTriggers(g, obj)) return -1;                             // held for combat
     // Removal: only at something worth a card. Cheap instants wait for an attack or an end step unless it cannot wait.
     if (g.table && p.needsOpposingTarget) return enemyTargetValue(g, d) >= (holdRemoval(g, d) ? 9 : 4) * P.removal ? 45 : -1;
-    if (d.isPermanent && g.castNames && g.castNames.has(d.name)) return -1;      // no cast-bounce-recast loops
+    if (d.isPermanent && g.castNames && g.castNames.has(d.name) && !(obj.zone === 'exile' && obj.castFreeOk)) return -1;      // no cast-bounce-recast loops (T326 day C: not a free cast from exile offered now, Spell Queller's)
     if (p.blink) { const b = bestEtb(g); return b > 0 ? 40 + Math.min(10, b) : -1; }
     if (p.draws && g.you.library.length <= 10) return -1;        // do not deck yourself
     if (d.isPermanent && d.triggers && d.triggers.length) {
@@ -2525,6 +2525,9 @@ function makePilot(options) {
         for (const o of g.you.library.concat(g.you.hand)) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);
         const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b && b[1] > 0 ? b[0] : opts[0];
       }
+      // T326 day D (Alrund, God of the Cosmos: "choose a card type, then reveal the top two cards of your library. Put all cards of
+      // the chosen type revealed this way into your hand"): the type most cards left in its library have (its list, not their order)
+      if (how && how.lib) { for (const o of g.you.library) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1); const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b && b[1] > 0 ? b[0] : opts[0]; }
       // T326 (Creeping Renaissance): "return all cards of the chosen type from your graveyard": the type most of them have
       if (how && how.gy) { for (const o of g.you.graveyard) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1); const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b ? b[0] : opts[0]; }
       for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);

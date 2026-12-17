@@ -37,6 +37,9 @@ function readWords(w, op, e, a) {
   if (!m) return null;
   const who = SUBJ[(m[1] || '').trim()];
   if (!who) return null;
+  // T326: "… then an opponent creates two Treasure tokens and they scry 2" (Ingenious Mastery): "they" are the opponent chosen
+  // as it resolves for the clause before (read/create_token.js who 'chosen_opp'; effects.js thatSeat -> chooseOppNow reuses it)
+  if (who === 'that' && /^they$/.test((m[1] || '').trim()) && a && /\ban opponent creates [^.]*? and they scry\b/.test(lc(a.text)) && !/\btarget\b/.test(lc(a.text))) return { form: op, who, thatIs: 'chosen', n: 'data', may: !!m[2] };
   if (m[3] !== 'x' && !/^(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)$/.test(m[3])) return null;
   return { form: op, who, n: 'data', may: !!m[2] };
 }
@@ -53,6 +56,9 @@ function read(e, a, def) {
   // e2 (Victor, Valgavoth's Seneschal): "surveil 2 if this is the first time this ability has resolved this turn": the trailing
   // words are the effect's own condition (e.condition, read and checked by the branch reader / runList), not the surveil's
   { const ct = lc(e.condition && e.condition.text).replace(/\.$/, '').trim(); if (ct && /^if /.test(ct) && words.endsWith(' ' + ct)) words = words.slice(0, -ct.length - 1); }
+  // T326 (Candlestick: 'Equipped creature gets +1/+1 and has "Whenever this creature attacks, surveil 2."'): the effect under the
+  // static's grant is the quoted ability's; with the verb only inside the quotes, its words are that ability's, past its trigger head
+  { const q = /"([^"]*)"/.exec(words); if (q && vre.test(q[1]) && !vre.test(words.replace(/"[^"]*"/g, ' '))) { let w2 = q[1].replace(/\.$/, ''); const h = /^when(?:ever)? [^,]+, (.+)$/.exec(w2); if (h) w2 = h[1]; words = w2; } }
   const rd = { key, words, form: null };
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   let r = words ? readWords(words, op, e, a) : null;

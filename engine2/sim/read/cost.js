@@ -655,6 +655,9 @@ function readReduction(e, a, def) {
   // T200: "Unlock costs you pay cost {1} less." (Inquisitive Glimmer): a cut on unlocking a Room's door (709.5), not on a spell.
   // Game#unlockOptions takes it off the locked door's generic mana.
   { const ul = a.kind === 'static' && /^unlock costs you pay cost \{(\d+)\} less\.?$/i.exec(trim(text)); if (ul) return { scope: 'unlock', generic: +ul[1] }; }
+  // T326 batch E (Catalyst Stone): "Flashback costs you pay cost {2} less.": generic mana off your spells cast by flashback only
+  // (601.2f; Game#spellCost mode 'flashback'), not a cut on every spell
+  { const fb = a.kind === 'static' && /^flashback costs you pay cost \{(\d+)\} less\.?$/i.exec(trim(text)); if (fb) return { scope: 'kwcost', kw: 'flashback', who: 'you', n: +fb[1] }; }
   // T178: "If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost" beside a turn-long
   // top-of-library permission (Gwenom): that permission's (read/play_from_zone.js top_turn rd.life)
   if (/^pay life equal to its mana value rather than pay its mana cost\.?$/i.test(trim(text)) && a.kind !== 'static') { const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects); if (pz.some(x => { const r = require('./play_from_zone').read(x, a, def); return r && r.form === 'top_turn' && r.life; })) return { scope: 'by', by: 'play_from_zone', life: true }; }
@@ -933,6 +936,10 @@ function readIncrease(e, a, def) {
   { const q = a.kind !== 'static' && /^(?:([a-z]+) )?spells your opponents cast cost \{(\d+)\} more to cast (until your next turn|this turn)\.?$/i.exec(trim(text || at));
     const k = q && q[1] ? lc(q[1]) : null;
     if (q && (!k || SPELL_TYPES.includes(k.replace(/^non/, '')))) return { scope: 'timed', who: 'opp', types: k ? [k] : [], n: +q[2], until: /next/i.test(q[3]) ? 'next_turn' : 'eot' }; }
+  // T326 batch E (Academy Loremaster): "At the beginning of each player's draw step, that player may draw an additional card. If
+  // they do, spells they cast this turn cost {2} more to cast.": the same tax on the step's player alone (effects.js who 'that')
+  { const q = a.kind === 'triggered' && /^at the beginning of each player's [a-z ]+, that player\b/i.test(trim(at)) && /^spells they cast this turn cost \{(\d+)\} more to cast\.?$/i.exec(trim(text));
+    if (q) return { scope: 'timed', who: 'that', types: [], n: +q[1], until: 'eot' }; }
   // T215: the duration in front, kept by the data as e.duration ("Until your next turn, spells your opponents cast cost {1}
   // more to cast": Tax Collector's mode)
   { const q = a.kind !== 'static' && /^(?:([a-z]+) )?spells your opponents cast cost \{(\d+)\} more to cast\.?$/i.exec(trim(text)), k = q && q[1] ? lc(q[1]) : null;
@@ -969,6 +976,9 @@ function readIncrease(e, a, def) {
   // mana value rather than pay its mana cost." (Bolas's Citadel): the life is the permission's (read/play_from_zone.js
   // cast_from life; Game#castFromOptions pays it as the spell is cast)
   if (/^if you cast a spell this way, pay life equal to its mana value rather than pay(?:ing)? its mana cost\.?$/i.test(trim(text)) && /\bcast spells from the top of your library\b/i.test(at)) return { scope: 'by', by: 'play_from_zone' };
+  // T326 batch E (Catalyst Stone): "Flashback costs your opponents pay cost {2} more.": generic mana on an opponent's spell cast
+  // by flashback (601.2f; Game#spellCost mode 'flashback')
+  { const fb = a.kind === 'static' && /^flashback costs your opponents pay cost \{(\d+)\} more\.?$/i.exec(trim(text)); if (fb) return { scope: 'kwcost', kw: 'flashback', who: 'opp', n: +fb[1] }; }
   // T45: "Mana abilities of this land cost an additional 1 life to activate." (Thran Portal; 1 catalogue card, no wider form):
   // Game#sources adds the life to every mana option of the permanent (manaLifeOf)
   { const q = a.kind === 'static' && /^mana abilities of this (?:land|permanent|artifact|creature) cost an additional (\d+) life to activate\.?$/i.exec(trim(at).replace(/\s+/g, ' '));

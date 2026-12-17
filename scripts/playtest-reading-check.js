@@ -218,7 +218,7 @@ function drawMoves(e, a, face, oracle) {
   try { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'draw')).read(JSON.parse(JSON.stringify(e)), a && JSON.parse(JSON.stringify(a)), { name: face && face.face_name, text: oracle || '' });
     const w = String(e.text || (a && a.text) || '').toLowerCase();   // into YOUR hand: drawToHand moves to the controller's hand
     if (rd && !rd.unread && rd.form === 'by' && rd.by === 'reveal') return true;   // T175: the reveal that holds it puts them into the hand, not a draw (read/reveal.js each_top_pick)
-    return !!rd && !rd.unread && (rd.form === 'to_hand' || (rd.form === 'piles' && rd.shape === 'fof')) && rd.who === 'you' && /\binto your hand\b/.test(w) && !/\b(?:their|its owner's|that player's) hand\b/.test(w); } catch (_) { return false; }
+    return !!rd && !rd.unread && (rd.form === 'to_hand' || (rd.form === 'piles' && (rd.shape === 'fof' || rd.shape === 'opp_picks'))) && rd.who === 'you' && /\binto your hand\b/.test(w) && !/\b(?:their|its owner's|that player's) hand\b/.test(w); } catch (_) { return false; }
 }
 // t14 (11 Dec), trigger_event: two wordings the engine reads from the words, whatever the data's event says.
 //  - "Whenever <you | an opponent | a player> plays a land" filed as landfall: read/trigger_landfall.js reads it as `played`
@@ -291,6 +291,13 @@ function chosenPlayer(e, a) {
     // read/reveal.js piles_down, who chosen_opp: chosen as it resolves, no target; scripts/sim-part-t344-test.js, three seats)
     const rd = e.op === 'draw' ? RDRAW.read(x, b, {}) : e.op === 'put_counter' ? RPC.read(x, b, {}, a.kind) : e.op === 'create_token' ? RCT.read(x, b, {}, undefined, undefined, i > 0 ? b.effects[i - 1] : null) : e.op === 'look_at' ? require(path.join(ROOT, 'engine2', 'sim', 'read', 'reveal')).read(x, b, {}) : null;
     if (!!rd && !rd.unread && (rd.who === 'chosen_player' || rd.who === 'chosen_opponent' || rd.form === 'chosen_puts' || rd.who === 'chosen_opp')) return true;
+    // (T326, 17 Dec: Ingenious Mastery "then an opponent creates two Treasure tokens and they scry 2"; Fervent Mastery "an opponent
+    // discards any number of cards, then draws that many cards": read/create_token.js who 'chosen_opp', read/discard.js who
+    // 'chosen_opp', read/scry.js / read/draw.js thatIs 'chosen' (the same opponent, effects.js chooseOppNow); each read on the
+    // effect's own copy inside the ability copy (its clause found by identity); scripts/sim-part-t326-test.js)
+    if (e.op === 'scry' || e.op === 'draw' || e.op === 'discard') { const twin = (es, bs) => { for (let k = 0; k < (es || []).length; k++) { if (es[k] === e) return bs[k]; for (const f of ['sub', 'then', 'else']) { const r = Array.isArray(es[k] && es[k][f]) ? twin(es[k][f], bs[k][f]) : null; if (r) return r; } } return null; };
+      const y = twin(a.effects, b.effects) || x, rs = require(path.join(ROOT, 'engine2', 'sim', 'read', e.op)).read(y, b, {});
+      if (!!rs && !rs.unread && ((rs.who === 'that' && rs.thatIs === 'chosen') || (e.op === 'discard' && rs.who === 'chosen_opp'))) return true; }
     return chosenOpp(e, a, b, x); } catch (_) { return false; }
 }
 // t34 (12 Dec), target_invented: "Choose an opponent. You and that player each create an X/X green Treefolk creature token."
@@ -418,6 +425,10 @@ function spendAnyStatic(e, a) {
   if (!e || e.op !== 'cost_reduction' || !a || a.kind !== 'static' || !/^you may spend mana as though it were mana of any colou?r to cast [a-z ]+ spells\.?$/i.test(String(e.text || '').trim())) return false;
   try { const b = JSON.parse(JSON.stringify(a)), x = b.effects[(a.effects || []).indexOf(e)]; const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'cost')).read(x, b, {}); return !!rd && !rd.unread && rd.by === 'spend_any' && !!rd.spend && rd.spend.who === 'you'; } catch (_) { return false; }
 }
+function pfzOwnerExiled(e, a) {   // (a copy: reading the clone never caches on the card's own effect)
+  try { const b = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e), x = i >= 0 ? b.effects[i] : JSON.parse(JSON.stringify(e));
+    const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'play_from_zone')).read(x, b, {}); return !!rd && !rd.unread && rd.pool === 'owner_exiled_with'; } catch (_) { return false; }
+}
 function ctExiledOwner(e, a) {
   try { const b = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e), x = i >= 0 ? b.effects[i] : JSON.parse(JSON.stringify(e));
     const rd = RCT.read(x, b, {}); return !!rd && !rd.unread && rd.who === 'exiled_owner'; } catch (_) { return false; }
@@ -499,6 +510,9 @@ function whoOther(e, a, leaves) {
     // exiled with this permanent; Skyclave Apparition, scripts/fixtures/parts/who-t14.json, three seats). Not when the
     // effect's own words lost the subject (Severance Priest: "where X is …" only, the token goes to its controller).
     if (who === 'owner' && e.op === 'create_token' && /^the exiled card's owner$/.test(m[1]) && ctExiledOwner(e, a)) continue;
+    // T326 day C (Spell Queller): "the exiled card's owner may cast that card …" read by read/play_from_zone.js as pool
+    // 'owner_exiled_with' (P15d: the owner of the card exiled with the source casts it). Proven: scripts/sim-part-t326-test.js
+    if (who === 'owner' && e.op === 'play_from_zone' && /^the exiled card's owner$/.test(m[1]) && pfzOwnerExiled(e, a)) continue;
     // t19 (11 Dec): "the attacking player draws a card" in a trigger on any player's attack (Norn's Decree): who 'controller'
     // is the attack event's player (effects.js side 'controller' -> 'that' for an opponent's attack, you for yours).
     // "… deal combat damage to you, that opponent gets a poison counter": read/put_counter.js players 'source_ctl' (the
@@ -779,7 +793,9 @@ function checkFace(face, oracle, kwNames) {
       const exToGy = e.op === 'destroy' && (() => { try { const r = require('../engine2/sim/read/destroy').read(JSON.parse(JSON.stringify(e)), a, null); return !!r && r.form === 'exiled_to_gy'; } catch (_) { return false; } })();
       if (e.op === 'destroy' && !exToGy && !/\bdestroy/.test(al) && !grantedSays(e, a, /\bdestroy/) && !kwLine) W('effect_type', `destroy, but the words never destroy: ${at.trim().slice(0, 90)}`);
       if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && a.kind === 'activated' && /\bthis ability costs\b/.test(al) && !(e.op === 'cost_reduction' && RA.cutOf(a.text)) && !(e.op === 'cost_increase' && RA.moreOf(a.text) && !RA.moreOf(a.text).unread)) W('effect_type', `${e.op} as an effect of the ability whose own cost it changes: ${at.trim().slice(0, 90)}`);
-      if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && !anyManaRider(e, a) && !spendAnyStatic(e, a) && !grantedTargetTax(e, a) && !/\bcosts?\b|\bless\b|\bmore\b|\baffinity\b|\bconvoke\b|\bimprovise\b|\bdelve\b|\bundaunted\b|\bpays?\b|\bkicker\b|\bentwine\b|\bescalate\b|\bbuyback\b/.test(al)) W('effect_type', `${e.op}, but the words change no cost: ${at.trim().slice(0, 90)}`);
+      // (T326 day C, The Dominion Bracelet: a granted ability's own "This ability costs {X} less to activate" inside the quotes this
+      // check drops: read/activated.js T42 { power }, proven in scripts/sim-part-turn-control-test.js)
+      if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && !anyManaRider(e, a) && !spendAnyStatic(e, a) && !grantedTargetTax(e, a) && !(e.op === 'cost_reduction' && /\bthis ability costs \{x\} less to activate\b/i.test(String(e.text || '')) && /"[^"]*\bthis ability costs \{x\} less to activate\b/i.test(String(a.text || ''))) && !/\bcosts?\b|\bless\b|\bmore\b|\baffinity\b|\bconvoke\b|\bimprovise\b|\bdelve\b|\bundaunted\b|\bpays?\b|\bkicker\b|\bentwine\b|\bescalate\b|\bbuyback\b/.test(al)) W('effect_type', `${e.op}, but the words change no cost: ${at.trim().slice(0, 90)}`);
     }
     cur = a.effects[0] || null;
     // D7 (DET2, 11 Dec audit: Ancient Bronze Dragon): "… When you do, <… target …>" is a reflexive trigger (603.12), its target
@@ -792,7 +808,11 @@ function checkFace(face, oracle, kwNames) {
       // (X paid this way bounds the trigger's amounts; an X inside a target's words ("card with mana value X": Halo Forager) is not
       // read into the target filter, so that form stays flagged)
       const rfx = all.some(x => x.condition && (RB.isReflexive(x.condition) || (RB.reflexPayEff(x, a) && !(RB.reflexPayEff(x, a).x && /\btarget\b[^.]*\b(?:mana value|power|toughness) x\b/.test(al) && !mvXCast(x, a, face))))) || all.some(x => !!RB.reflexAct(x)) || RB.reflexSplit(a) > 0 || rfeWhenDo(a, face) || RB.reflexCost(a) || !!RB.joinWhenYouDoAt(abilities, abilities.indexOf(a)) || all.some(x => x.op === 'branch' && x.condition && (() => { const r = RB.read(x.condition); return !!r && r.k === 'kwact' && r.when; })()) || (/\bwhen you do, choose up to one target [a-z ]*card exiled this way\b/.test(al) && all.some((x, i) => { if (i === 0 || !x || x.op !== 'clone' || (a.effects || [])[i] !== x) return false; try { const b = JSON.parse(JSON.stringify(a)); const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'clone')).read(b.effects[i], b, {}); return !!rd && !rd.unread && rd.exiledThisWay === true; } catch (_) { return false; } }));   // (T202: Espers to Magicite: the only cards it can choose are the ones the action exiled, picked from them on resolution: read/clone.js exiledThisWay; scripts/sim-part-t202-test.js)   // (T202: a keyword-like action in the branch's condition, "you may sacrifice an artifact or creature. When you do": effects.js asks, does it (kwaction.js), then queues the reflexive trigger; scripts/sim-part-t202-test.js)   // (T126: cards.js joins a "When you do" filed as its own trigger to the one before)
-      if (rm && !rfx && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
+      // T326 (17 Dec, Back for More "Return target creature card … When you do, it fights up to one target creature you don't
+      // control"): read/reanimate.js whenFight; effects.js reanimate runs the data's fight sub only when a card came back, its
+      // target picked as it resolves. Read on a JSON copy. Proven: scripts/sim-part-t326-test.js (removed in response: no fight).
+      const rfxFight = all.some(x => { if (!x || x.op !== 'reanimate' || !(x.sub || []).some(y => y && y.op === 'fight')) return false; try { const b = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(x); if (i < 0) return false; const r = require(path.join(ROOT, 'engine2', 'sim', 'read', 'reanimate')).read(b.effects[i], b, {}); return !!r && !r.unread && r.whenFight === true; } catch (_) { return false; } });
+      if (rm && !rfx && !rfxFight && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
         W('reflexive_lost', `"when you do, ${rm[1].slice(0, 60)}" but the data has no "when you do" branch: its target is chosen as the ability goes on the stack, before the action (603.12)`); }
     // the trigger event
     const ev = a.trigger && a.trigger.event;

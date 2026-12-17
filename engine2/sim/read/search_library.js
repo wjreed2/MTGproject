@@ -721,6 +721,8 @@ function read(e, a, def, done) {
     if (rd.to === 'exile' && !rd.unread && def && (def.abilities || []).some(b => b !== a && /\bthe exiled card\b/.test(lc(b.text)))) rd.link = true;
     // e2 (Curse of Misfortunes): "put it onto the battlefield attached to that player": the Curse enchants the source's enchanted player (effects.js; read/attach.js 'by')
     if (rd.to !== 'hand' && rd.find && rd.find.notNamesOn === 'ench_player' && /\bsearch your library for a curse card that doesn'?t have the same name as a curse attached to enchanted player, put it onto the battlefield attached to that player\b/.test(lc(at))) { rd.auraOn = 'ench_player'; rd.to = 'battlefield'; rd.shuffle = true; }
+    // T326 batch E (Bitterheart Witch): "… put it onto the battlefield attached to target player": the attach part's target player (read/attach.js 'by' tp)
+    if (rd.to !== 'hand' && !rd.auraOn && /\bsearch your library for an? curse card, put it onto the battlefield attached to target player\b/.test(lc(at)) && (a.effects || []).some(x => x && x.op === 'attach' && x.target && x.target.who === 'target_player')) { rd.auraOn = 'target_player'; rd.to = 'battlefield'; }
     return dataSane(rd, e);
   }
   if (done && done.has(i) && i >= 0) { rd.form = 'part'; return rd; }

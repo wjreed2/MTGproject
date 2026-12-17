@@ -85,6 +85,8 @@ function readSpellWords(s0) {
     else if ((m = /\s+with power (\d+) or (greater|less)$/.exec(s))) out.adj.power = { op: m[2] === 'greater' ? '>=' : '<=', n: +m[1] };
     else if ((m = /\s+with power (\d+)$/.exec(s))) out.adj.power = { op: '=', n: +m[1] };
     else if ((m = /\s+with \{x\} in its mana cost$/.exec(s))) out.adj.xCost = true;
+    // T326 day D (Namor the Sub-Mariner): "with one or more blue mana symbols in its mana cost" (hybrid / Phyrexian of that colour count)
+    else if ((m = /\s+with one or more (white|blue|black|red|green) mana symbols in its mana cost$/.exec(s))) out.adj.pipCol = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]];
     // T223 (Chalice of the Void): "with mana value equal to the number of charge counters on this artifact": the source's counters now
     else if ((m = /\s+with mana value equal to the number of ([a-z+\/0-9-]+) counters on (?:this [a-z]+|~)$/.exec(s))) out.adj.mvSrcCtr = m[1];
     // T223 (Dragonlord Kolaghan): "with the same name as a card in their graveyard": the caster's graveyard as it is cast
@@ -428,6 +430,7 @@ function adjFits(a, o, src, G) {
   if (a.mvEven && mv % 2 !== 0) return false;
   if (a.power && !(d.isCreature && cmp(d.basePower != null ? d.basePower : (d.power || 0), a.power))) return false;
   if (a.xCost && !(d.cost && d.cost.x)) return false;
+  if (a.pipCol && !(d.cost && [].concat(d.cost.pips || [], d.cost.phy || []).some(p => String(p).includes(a.pipCol)))) return false;   // T326 day D (Namor)
   if (a.mvGtPctr && !(G && mv > ((G.you.pcounters && G.you.pcounters[a.mvGtPctr]) || 0))) return false;   // T223 (Mizzix)
   if (a.mvSrcCtr != null && !(src && src.zone === 'battlefield' && mv === ((src.counters && src.counters[a.mvSrcCtr]) || 0))) return false;   // T223
   if (a.nameInGy && !(G && G.you.graveyard.some(x => x.def.name === d.name || (x.def.frontName && x.def.frontName === (d.frontName || d.name))))) return false;   // T223

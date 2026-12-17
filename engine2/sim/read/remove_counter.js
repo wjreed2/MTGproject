@@ -30,7 +30,7 @@ const IT = '(?:it|that creature|that permanent|the creature|enchanted creature)'
 // the rest of the sentence another op of the same ability does ("remove them all and that player loses the game": lose_game)
 // (T322: "remove those counters and untap it", Prize Pig; "remove all +1/+1 counters from ~, and it deals that much damage to …",
 // Ashling the Pilgrim: the untap and the damage are the data's next effects)
-const TAIL = /(?:,? and|,) (?:(?:transform|create|destroy|sacrifice|exile|put|return|untap) |(?:it|~) deals that much damage\b|(?:that player|target player|you) (?:loses|wins) the game$).*$/;
+const TAIL = /(?:,? and|,) (?:(?:transform|create|destroy|sacrifice|exile|put|return|untap) |(?:it|~) deals (?:that much|\d+) damage\b|(?:that player|target player|you) (?:loses|wins) the game$).*$/;
 // T322: a legendary card named by its short name before " the " ("Ashling" for Ashling the Pilgrim) is ~ (as read/replacement.js)
 function shortNorm(t, def) {
   const n = def && def.name && def.isLegendary && / the /.test(def.name) && !/,/.test(def.name) ? lc(def.name.split(' the ')[0]) : null;
@@ -123,6 +123,9 @@ function readWords(s, e) {
   // its controller's creatures, as many as it chooses (none allowed); what follows counts them (ctx.removedCounters) ('among_own_any')
   if ((m = new RegExp('^remove any number of ' + KIND + ' counters from among creatures you control$').exec(s))) return { form: 'kind', from: 'among_own_any', kind: m[1], n: 'any', upTo: true, noun: 'creature' };
   if (/^remove any number of counters from among permanents on the battlefield$/.test(s)) return { form: 'any_kind', from: 'among_any', n: 'any', upTo: true };
+  // T326 batch E (Rhys, the Evermore): "Remove any number of counters from target creature you control.": any kinds from that target,
+  // as many as its controller chooses (none allowed; effects.js any_kind with rd.n 'any': pilot.chooseCountersToRemove)
+  if ((m = /^remove any number of counters from target (creature|permanent|artifact|planeswalker)( you control)?$/.exec(s))) return { form: 'any_kind', from: 'target', n: 'any', upTo: true };
   return null;
 }
 
@@ -133,6 +136,9 @@ function read(e, a, def) {
   let rd = null;
   if (e.rdMove) rd = { form: 'move' };
   else if (e.rdBy) rd = { form: 'by', by: e.rdBy };
+  // T326 batch E (Xenosquirrels): "After you roll a die, you may remove a +1/+1 counter from this creature. If you do, increase or
+  // decrease the result by 1.": the cost of the die adjust its roll_die sub reads (read/roll_die.js 'adjust', def.diceAdjust; effects.js adjustDie)
+  else if (/^after you roll a die, you may remove a \+1\/\+1 counter from this creature\. if you do, increase or decrease the result by 1\.?$/.test(lc(a && a.text).trim()) && ((a && a.effects) || []).some(x => x && x.op === 'branch' && [].concat(x.sub || []).some(y => y && y.op === 'roll_die'))) rd = { form: 'by', by: 'roll_die' };
   else {
     const own = PD.norm(e.text || '', def).replace(/\.$/, '').trim();
     if (/^(?:you may )?move any number of \+1\/\+1 counters from ~$/.test(own) && e.target && e.target.object && e.target.object.or_self) rd = { form: 'move_any' };
@@ -151,7 +157,10 @@ function read(e, a, def) {
     }
     if (!rd) {
       const may = /^(?:then )?you may /.test(words);
-      rd = readWords(words, e);
+      // T326 day C (Cursed Recording): "Then if there are seven or more time counters on it, remove those counters and it deals 20
+      // damage to you": "those counters" are the kind the condition names (the data gave no counter_kind)
+      const ck = !e.counter_kind && /\b(?:there are|it has) [a-z0-9]+ or more ([a-z+\/0-9-]+) counters on (?:it|this [a-z]+|~), remove (?:those counters|them all|all of them)\b/.exec(lc(a && a.text));
+      rd = readWords(words, ck ? Object.assign({}, e, { counter_kind: ck[1] }) : e);
       // "if it has ten or more point counters on it, remove them all": "them" are the counters the condition names
       if (rd) { if (may && rd.from !== 'each_any') rd.may = true; }   // (each_any: choosing none is the "may")
       else rd = { unread: words || lc(a && a.text) || '(no words)' };

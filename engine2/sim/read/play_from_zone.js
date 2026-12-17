@@ -1001,6 +1001,11 @@ function staticOf(w, at, dt) {
   if ((m = /(?:you may |^)(play lands and )?cast ([a-z, ]+?) spells from the top of your library/.exec(t))) {
     const words = m[2].replace(/ spells\b/g, '').split(/,? and |, | or |\/| and\/or /).map(x => x.trim()).filter(Boolean);
     if (words.some(x => !/^[a-z]+$/.test(x))) return null;
+    // T326 day D (Galea, Kindler of Hope): "… When you cast an Equipment spell this way, it gains "When this Equipment enters, attach
+    // it to target creature you control."": st.gains / st.gainSub, done by the grant_ability beside it (rules.js gainOf; Game#
+    // castFromOptions stamps castGain on a spell of that subtype; Game#_entered gives it the trigger)
+    const gm = /\bwhen you cast an? ([a-z]+) spell this way, it gains "([^"]+)"\.?$/.exec(lc(at || ''));
+    if (gm && words.includes(gm[1])) return { kind: 'cast_from', zone: 'library', lands: !!m[1], words, gains: gm[2].replace(/\.$/, ''), gainSub: gm[1] };
     return { kind: 'cast_from', zone: 'library', lands: !!m[1], words };
   }
   // T20: "you may play cards from the top of your library" (Fortune Teller's Talent): lands and spells, any of them

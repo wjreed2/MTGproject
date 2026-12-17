@@ -40,6 +40,8 @@ function vsOf(w) {
   let up = false, same = false;
   w = w.replace(/ with the same mana value$/, () => { same = true; return ''; });   // T326 batch 11 (Boxing Ring): the fighter's mana value (effects.js fight)
   if (same) { const v = vsOf(w); return v ? Object.assign(v, { sameMv: true }) : null; }
+  // T326 (Ulrich, Uncontested Alpha): "target non-Werewolf creature you don't control": that creature type excluded (effects.js fight)
+  { const nm = /^(up to one )?target non-([a-z]+) creature\b(.*)$/.exec(w); if (nm && !/^(?:token|legendary|artifact|enchantment|land)$/.test(nm[2])) { const v = vsOf((nm[1] || '') + 'target creature' + nm[3]); return v ? Object.assign(v, { notSub: nm[2] }) : null; } }
   w = w.replace(/^up to one /, () => { up = true; return ''; }).replace(/^(?:up to one )?other target/, 'other target');
   if (/^up to one other target creature$/.test(w)) return { vs: 'other', upTo: true };
   for (const [re, k] of VS) if (re.test(w)) return { vs: k, upTo: up };
@@ -102,8 +104,8 @@ function readWords(s) {
 // other." (Tail Swipe, Blizzard Brawl, Longstalk Brawl, Hog-Monkey Rampage, Malamet Battle Glyph): the two targets named
 // in the ability's first sentence are the fight's own target and its second target.
 function readThose(s, a) {
-  if (!/^(?:then )?those creatures fight each other$/.test(s)) return null;
-  const m = /^choose target ((?:[a-z]+ )*?)creature you control and (target creature (?:you don'?t control|an opponent controls))\./.exec(lc(a && a.text));
+  if (!/^(?:then )?(?:those|the chosen) creatures fight each other$/.test(s)) return null;   // (T326: "the chosen creatures", Duel for Dominance)
+  const m = /^choose target ((?:[a-z]+ )*?)creature you control and (target creature (?:you don'?t control|an opponent controls))\./.exec(lc(a && a.text).replace(/^[a-z' ]+ \u2014 /, ''));   // (T326: an ability word first, "Coven — ")
   if (!m) return null;
   // the other effects must be ones that are known to act on the fight's own target as "the creature you control" (pump,
   // grant_keyword: rows in fight.json); a put_counter there (Hog-Monkey Rampage: "if it has power 4 or greater") did nothing,
@@ -143,6 +145,12 @@ function parse(def) {
       // target (one target, chosen once: effects.js runList follows e.fightOwn to the fight's own pick)
       if (rd && rd.those) { const stamp = x => { if (!x || x === e) return; if (x.op === 'branch') (x.sub || []).forEach(stamp); Object.defineProperty(x, 'fightOwn', { value: e, enumerable: false, writable: true, configurable: true }); };
         listOf(a.effects, []).forEach(stamp); }
+      // T326 (Savage Punch): "Ferocious — The creature you control gets +2/+2 until end of turn before it fights if …": the effect before
+      // a "target creature you control fights …" fight is on that fight's own target (no target of its own)
+      if (rd && rd.who === 'target_own' && !rd.those && Array.isArray(a.effects)) { const i = a.effects.indexOf(e);
+        for (const x of a.effects.slice(0, Math.max(0, i))) if (x && /^the creature you control gets [+-]\d+\/[+-]\d+ until end of turn before it fights\b/i.test(String(x.text || '').trim())) {
+          const stamp = y => { if (!y || y === e) return; if (y.op === 'branch') (y.sub || []).forEach(stamp); else { Object.defineProperty(y, 'fightOwn', { value: e, enumerable: false, writable: true, configurable: true }); if (y.target && y.target.n_targets) y.target = Object.assign({}, y.target, { n_targets: undefined, object: Object.assign({}, y.target.object, { text: 'the creature you control' }) }); } };   // (one target: the fight's own)
+          stamp(x); } }
     }
   }
   return def;

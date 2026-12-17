@@ -20,7 +20,7 @@ function readEoc(rec) {
     // T186: another intervening if ("if you attacked this turn") that the data holds as the trigger's own read condition: the
     // general trigger-condition path checks it as it triggers and as it resolves (603.4; a condition it cannot read records a gap
     // there, and the condition reader's own words:condition part holds the card back); condRead stays false for that
-    if (c === m[2]) return rd;
+    if (c === m[2] || c === 'at end of combat, ' + m[2]) return rd;   // (T326 Kytheon: the data's condition holds the head too)
     return { unread: m[2] };
   }
   if (m[2]) rd.fought = true;

@@ -66,7 +66,10 @@ function read(e, a, def, cl) {
     if (e.rd && e.rd.key === key) return e.rd;
   }
   const at = clean(a && a.text, def);
-  const words = clean(VERB[e.op].test(own) || !cl || (own && /\bthe rest\b/.test(own)) ? own : cl, def).replace(/\.$/, '');
+  let words = clean(VERB[e.op].test(own) || !cl || (own && /\bthe rest\b/.test(own)) ? own : cl, def).replace(/\.$/, '');
+  // T326 day D (Alrund, God of the Cosmos: "choose a card type, then reveal the top two cards of your library"): the choice is the
+  // data's choose effect before this one (read/choose.js card_type), the reveal its own words
+  if (e.op === 'reveal' && /^choose a card type, then reveal the top /.test(words) && a && (a.effects || []).some(x => x && x.op === 'choose' && x.choice === 'card_type')) words = words.replace(/^choose a card type, then /, '');
   const rd = { key, own, words, form: null, pub: e.op === 'reveal' };
   if (a && a.kind === 'replacement' && require('./discard').NEPH.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return (e.rd = rd); }   // e2 (Nephalia Academy): Game#discard (nephOf)
   e.rd = rd;
@@ -103,7 +106,7 @@ function clean(t, def) {
 }
 
 const VASTLANDS = /\beach player looks at the top five cards of their library and may reveal a land card and\/or an instant or sorcery card from among them\. each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order\b/;
-const SA_PILES = /\breveal the top (?:[a-z]+|\d+) cards of your library and separate them into two piles\. an opponent chooses one of those piles\. put that pile into your hand and the other into your graveyard\b/;
+const SA_PILES = /\breveal the top (?:[a-z]+|\d+|x plus one) cards of your library and separate them into two piles\. an opponent chooses one of those piles\. put that pile into your hand and the other into your graveyard\b/;
 function classify(e, rd, w0, at, a, def) {
   let w = w0, m0;
   // (T326, Tezzeret, Master of Metal: the data's condition "until you reveal an artifact card" only restates the reveal's own words)
@@ -143,6 +146,8 @@ function classify(e, rd, w0, at, a, def) {
   // that pile into your hand and the other into your graveyard." (Steam Augury): the separation is the draw's (read/draw.js shape
   // 'opp_picks', effects.js drawPiles); this reveals
   if (SA_PILES.test(lc(at)) && / and separate them into two piles$/.test(w)) w = w.replace(/ and separate them into two piles$/, '');
+  // T326 batch E (Epiphany at the Drownyard): "the top X plus one cards": the effect's own amount ("X plus one", read/amount.js)
+  if (SA_PILES.test(lc(at)) && /^reveal the top x plus one cards of your library$/.test(w) && e.n && /^x plus one$/i.test(String(e.n.formula || '').trim())) w = 'reveal the top x cards of your library';
   // T326: cascade's reminder (702.85a) filed as a reveal (Ardent Plea): Game#cascade plays it as the spell is cast, as for the
   // exile filing (read/exile.js 'by' cascade)
   if (/^exile cards from the top of your library until you exile a nonland card that costs less$/.test(w) && /^cascade\b/.test(lc(at))) return set('by', { by: 'cascade' });
@@ -153,6 +158,13 @@ function classify(e, rd, w0, at, a, def) {
   if (VASTLANDS.test(lc(at).replace(/\s+/g, ' '))) {
     if (/^(?:may )?reveal a land card and\/or an instant or sorcery card from among them$/.test(w)) return set('each_top_pick', { n: 5, kinds: [['land'], ['instant', 'sorcery']], covers: ((a && a.effects) || []).filter(x => x && x !== e && (x.op === 'draw' || x.op === 'tuck')) });   // (T284: the pieces it does, credited to coverage)
     if (/^each player looks at the top five cards of their library$/.test(w)) return set('by', { by: 'reveal' });
+  }
+  // T326 batch E (Over the Top): "Each player reveals a number of cards from the top of their library equal to the number of nonland
+  // permanents they control, puts all permanent cards they revealed this way onto the battlefield, and puts the rest into their
+  // graveyard.": all of it here, for each player (effects.js reveal 'each_top_perms'); the put and the rest are this one's (rdBy)
+  if (e.op === 'reveal' && /^each player reveals a number of cards from the top of their library equal to the number of nonland permanents they control$/.test(w) && /^each player reveals a number of cards from the top of their library equal to the number of nonland permanents they control, puts all permanent cards they revealed this way onto the battlefield, and puts the rest into their graveyard\.?$/.test(lc(at).trim())) {
+    for (const x of listOf(a && a.effects, [])) if (x && x !== e && (x.op === 'reanimate' || x.op === 'mill')) Object.defineProperty(x, 'rdBy', { value: 'reveal', configurable: true, writable: true, enumerable: false });
+    return set('each_top_perms', { pub: true });
   }
   // T175: "Discover 10" filed as a reveal (Hit the Mother Lode): the discover (701.57) effects.js runList plays (rd.form 'discover')
   if ((m0 = /^discover (\d+)$/.exec(w)) && e.op === 'reveal') return set('discover', { n: +m0[1], by: 'discover' });
@@ -165,6 +177,10 @@ function classify(e, rd, w0, at, a, def) {
     const sx = pm && listOf(a && a.effects, []).find(x => x !== e && x.op === 'search_library');
     const sr = sx && RSL.read(sx, a, def);
     if (sr && !sr.unread && sr.form === 'search' && sr.to === 'battlefield' && !!sr.tapped === !!pm[1]) return set('by', { by: 'search' }); }
+  // T326 day D (Boldwyr Heavyweights: "each opponent may search their library for a creature card and put it onto the battlefield.
+  // Then each player who searched their library this way shuffles."): the search's own shuffle (read/search_library.js shuffle,
+  // each searcher's library), filed again as this effect
+  if (/^(?:then )?each player who searched their library this way shuffles$/.test(w) && listOf(a && a.effects, []).some(x => { if (!x || x.op !== 'search_library') return false; let r = null; try { r = require('./search_library').read(x, a, def); } catch (_) { return false; } return !!r && !r.unread && r.shuffle === true && r.may === true; })) return set('by', { by: 'search' });
   // T183: "Exile the top card of your library face down and look at it" (Ugin, the Ineffable): the exile beside it does the move
   // face down (read/exile.js faceDown); its controller looking at the card it exiled is information, nothing of its own
   if (e.op === 'look_at' && /^exile the top (?:card|\w+ cards) of your library face down and look at (?:it|them)$/.test(w) && listOf(a && a.effects, []).some(x => x !== e && x.op === 'exile' && /\bface down\b/i.test(String(x.text || '')))) return set('by', { by: 'exile' });
@@ -279,6 +295,9 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Vivien, Arkbow Ranger: "You may reveal a creature card you own from outside the game and put it into your hand"): a
   // Commander game has no cards outside the game (as read/search_library.js 'outside', Mastermind's Acquisition): never one
   if (/^reveal an? (?:[a-z]+ )?card you own from outside the game and put it into your hand$/.test(w)) return set('outside', {});
+  // T326 (Spy Network): "Look at target player's hand, the top card of that player's library, and any face-down creatures they control":
+  // the hand look (the rest is information only, as the hand is: nothing moves)
+  if (/^look at target player's hand, the top card of that player's library, and any face-down creatures they control$/.test(w)) return set('hand', { whose: WHOSE["target player's"], pub: false, more: true });
   // a whole hand
   if ((m = new RegExp('^(?:have )?(?:' + SUBJ_RE + ' )?(reveals?|looks? at) (?:their|his or her|your) hand$').exec(w)) || (m = /^(?:()(look at) )(target player's|target opponent's|that player's|an opponent's|each opponent's|its controller's|defending player's) hand$/.exec(w))) {
     const whose = m[3] ? WHOSE[m[3]] : m[1] ? SUBJ[m[1]] : 'you';
