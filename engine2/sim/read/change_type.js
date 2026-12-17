@@ -117,6 +117,9 @@ function scopeOf(subj, e, a, def) {
     if (/^(each|all|creatures|lands|permanents)\b/.test(s)) return /\btarget (player|opponent) controls$/.test(s) ? { k: 'each', filter: Object.assign({}, f, { controller: null, all: null }), whose: 'target_player' } : null;
     const n = /\bup to two\b/.test(s) ? 2 : /\bup to three\b/.test(s) ? 3 : (e.target.n_targets || 1);
     const ft = !f.controller && /\byou control$/.test(s) ? Object.assign({}, f, { controller: 'you' }) : !f.controller && /\b(?:an opponent|your opponents) controls?$/.test(s) ? Object.assign({}, f, { controller: 'opp' }) : f;
+    // T326: "Any number of target creatures become the color of your choice …" (Sway of Illusion): as many as the caster chooses,
+    // none at least (the data's note naming the words is no filter)
+    if (/^any number of target [a-z]+s$/.test(s) && !/\bcontrols?\b/.test(s)) return { k: 'target', filter: ft && ft.text && lc(ft.text) === s ? Object.assign({}, ft, { text: undefined }) : ft, n: 99, upTo: true, other: false };
     return { k: 'target', filter: ft, n, upTo: /\bup to\b/.test(s), other: /\b(another|other) target\b/.test(s) };
   }
   if (/^(each|all|other|non[a-z]+|[a-z-]+s)\b/.test(s) || (f && f.all)) {

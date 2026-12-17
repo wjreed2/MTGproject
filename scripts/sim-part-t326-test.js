@@ -9293,5 +9293,15 @@ row('Captain\'s Hook: on my Hill Giant (5/3 menace Pirate); re-equipped to Serra
   check('Hook gone: the Angel destroyed', sa.zone === 'graveyard', [sa.zone, H.log(/Hook|destroy|unattached/i, 5)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row('Sway of Illusion: my Grizzly Bears and Hill Giant both become the chosen color until end of turn; I draw a card', () => {
+  const H = mk({ me: ['Sway of Illusion', 'Grizzly Bears', 'Hill Giant', 'Island'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const gb = H.put('me:Grizzly Bears'), hg = H.put('me:Hill Giant'); H.put('me:Island', 'library'); const cw = H.put('op:Craw Wurm'); H.settle();
+  const h0 = g.you.hand.length;
+  H.cast('me:Sway of Illusion', { pool: 'UC', aim: ['me:Grizzly Bears', 'me:Hill Giant'] });
+  const col = o => [...(g.chars(o).colors || o.def.colors || [])].join('');
+  check('both one color, the same', col(gb).length === 1 && col(gb) === col(hg), [col(gb), col(hg), col(cw), H.log(/Sway|color|becomes/i, 5)]);
+  check('drew a card', g.you.hand.length === h0 + 1, [h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
