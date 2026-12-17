@@ -6186,7 +6186,8 @@ const OPS = {
       if (rd.find && rd.find.samePT) { const o = ctx.evt && ctx.evt.obj, h = o && (o.home || g); if (!o || !o.def) { g.skip(cardName(ctx), 'search: no creature for the same total power and toughness'); continue; } const c = o.zone === 'battlefield' ? h.chars(o) : { power: o.lastPower, toughness: o.lastToughness }; env.ptTotal = (c.power || 0) + (c.toughness || 0); }   // T326 (Wild Pair; its last known numbers once gone, 608.2h)
       if (rd.find && rd.find.shareColour) env.colours = new Set(who.bf.filter(o => who.isCreature(o) && (!rd.find.shareColour.legendary || o.def.isLegendary)).flatMap(o => o.def.colors || []));
       if (rd.find && rd.find.newType) env.yourTypes = new Set(who.bf.filter(o => who.isCreature(o)).flatMap(o => F.subsOf(who, o)));
-      if (rd.find && rd.find.notNamesOf) env.notNames = new Set(who.bf.filter(o => F.hasSub(who, o, rd.find.notNamesOf) || o.def.types.has(rd.find.notNamesOf)).map(o => o.def.name));
+      if (rd.find && rd.find.notNamesOn === 'ench_player') { const ep = ctx.src && ctx.src.enchantsPlayer; const all = g.table ? g.table.games.flatMap(h => h.bf) : g.bf; env.notNames = new Set(all.filter(o => ep && o.enchantsPlayer === ep && F.hasSub(o.home || g, o, 'curse')).map(o => o.def.name)); }   // e2 (Curse of Misfortunes)
+      else if (rd.find && rd.find.notNamesOf) env.notNames = new Set(who.bf.filter(o => F.hasSub(who, o, rd.find.notNamesOf) || o.def.types.has(rd.find.notNamesOf)).map(o => o.def.name));
       if (rd.per === 'searchers' && !ctx.searchers) continue;                // no opponent searched: nothing to search for
       if (rd.may && !(ctx.mayAsked === e && who === g)) {   // T226: runList already asked this "you may search" (OPT.askedByRun): not again
         const ask = (lib === who && RSL.askOf(e.text)) || 'search ' + (lib === who ? 'your' : lib.name + "'s") + ' library';
@@ -6259,7 +6260,9 @@ const OPS = {
             if (T && T !== lib) { const p = T.borrow(lib, o, 'quiet'); if (p) { T.move(p, 'battlefield', { tapped }); ctx.last.push(p); g.note(`    ${o.def.name} enters under ${T.name}'s control`); if (T.flush) T.flush(); } return; }
           }
           if (rd.toWhose === 'you' && lib !== g) { const p = g.borrow(lib, o, 'quiet'); if (p) { g.move(p, 'battlefield', { tapped }); ctx.last.push(p); } return; }
+          if (rd.auraOn === 'ench_player') { const ep = ctx.src && ctx.src.enchantsPlayer; if (!ep || ep.eliminated) return; o.enchantsPlayer = ep; }   // e2 (Curse of Misfortunes): attached to that player as it enters (303.4f)
           lib.move(o, 'battlefield', Object.assign({ tapped }, rd.withCounters ? { withCounters: rd.withCounters } : {}));
+          if (rd.auraOn === 'ench_player' && o.zone === 'battlefield') { o.enchantsPlayer = ctx.src.enchantsPlayer; if (g.table) g.table.curses = true; g.dirty(); g.note(`    ${o.def.name} enters attached to ${o.enchantsPlayer.name}`); }
         } else if (where === 'graveyard') lib.move(o, 'graveyard');
         else if (where === 'exile') { lib.move(o, 'exile'); if (rd.faceDown && o.zone === 'exile') o.exiledFaceDown = true; if (rd.link && o.zone === 'exile' && ctx.src) o.exiledWith = ctx.src; /* T219 (read/search_library.js link) */ if (o.zone === 'exile') (ctx.exiled = ctx.exiled || []).push(o); }   // T39: what this ability exiled ("the exiled card", Beseech the Mirror)
         else if (where === 'library') { /* T326 (Threats Undetected: the chosen cards stay in the library, which is shuffled after) */ }

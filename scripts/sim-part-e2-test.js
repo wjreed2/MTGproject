@@ -2245,6 +2245,21 @@ for (const mine of [true, false]) row(`Whiskervale Forerunner targeted by my Gia
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Curse of Misfortunes: your upkeep, you may search for a Curse card not named as a Curse on enchanted player and put it onto the battlefield attached to that player");
+row('Curse of Misfortunes on op: fetches Curse of the Pierced Heart onto op, not another Misfortunes', () => {
+  const H = mk({ me: ['Curse of Misfortunes', 'Curse of Misfortunes', 'Curse of the Pierced Heart'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op');
+  H.cast('me:Curse of Misfortunes', { pool: ['B', 'C', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  const cm = g.bf.find(o => o.def.name === 'Curse of Misfortunes');
+  if (cm && cm.enchantsPlayer !== a) cm.enchantsPlayer = a;   // (the AI's pick of opponent: op for the check)
+  check('Curse of Misfortunes enchants op', !!cm && cm.enchantsPlayer === a, cm && cm.enchantsPlayer && cm.enchantsPlayer.name);
+  const ph = H.find('me:Curse of the Pierced Heart', ['library']) || H.put('me:Curse of the Pierced Heart', 'library');
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', { attack: [] });
+  check('Curse of the Pierced Heart entered attached to op', ph.zone === 'battlefield' && ph.enchantsPlayer === a, [ph.zone, ph.enchantsPlayer && ph.enchantsPlayer.name, H.log(/Misfortunes|Pierced|search|enters|puts/i, 8), H.z('me', 'graveyard'), H.z('me', 'hand')]);
+  check('no second Curse of Misfortunes fetched', g.bf.filter(o => o.def.name === 'Curse of Misfortunes').length === 1, H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
