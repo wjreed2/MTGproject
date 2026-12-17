@@ -2964,6 +2964,20 @@ row('Armed with Proof', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Drownyard Lurker: when you cast or cycle it, create a 0/1 Eldrazi Spawn with "Sacrifice this token: Add {C}."');
+row('Drownyard Lurker', () => {
+  const H = mk({ me: ['Drownyard Lurker', 'Drownyard Lurker'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const spawns = () => g.bf.filter(o => o.def.name === 'Eldrazi Spawn').length;
+  const a = H.put('me:Drownyard Lurker', 'hand');
+  H.cast('me:Drownyard Lurker', { pool: ['C', 'C', 'C', 'C', 'C', 'C', 'C'] });
+  check('cast: one Spawn', spawns() === 1 && a.zone === 'battlefield', [spawns(), a.zone]);
+  const b = H.put('me:Drownyard Lurker', 'hand');
+  const c0 = { generic: 0, pips: [] }; g.cycle(b, c0, g.planPay(c0)); H.settle();
+  check('cycled: a second Spawn', spawns() === 2 && b.zone === 'graveyard', [spawns(), b.zone, H.log(/Lurker|Spawn|cycle/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

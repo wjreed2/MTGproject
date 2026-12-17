@@ -861,6 +861,21 @@ function enterChoiceBranch(def) {
     a.effects = [{ op: 'choose', choice: 'number' }];
   }
 }
+// e2 (Drownyard Lurker): "When you cast or cycle <this>, <effect>" filed as one cast trigger: the cast trigger ("When you cast this
+// spell", read/trigger_cast_spell.js) and the cycle trigger ("When you cycle this card", read/trigger_discard.js), the same effects
+function castOrCycle(def) {
+  const abs = def.abilities || [];
+  const nm = String(def.name || '').split(' // ')[0].toLowerCase();
+  for (let i = 0; i < abs.length; i++) {
+    const a = abs[i];
+    if (!a || a.kind !== 'triggered' || !a.trigger || a.trigger.event !== 'cast_spell') continue;
+    const m = /^when you cast or cycle (.+?), (.+)$/i.exec(String(a.text || '').trim());
+    if (!m || !(m[1].toLowerCase() === nm || /^this (?:card|creature|spell)$/i.test(m[1]) || m[1] === '~')) continue;
+    abs[i] = Object.assign({}, a, { text: 'When you cast this spell, ' + m[2] });
+    abs.splice(i + 1, 0, { kind: 'triggered', trigger: { event: 'discard', subject: { or_self: true }, controller_scope: 'you' }, effects: JSON.parse(JSON.stringify(a.effects || [])), text: 'When you cycle this card, ' + m[2] });
+    i++;
+  }
+}
 // e2 (Umori, the Collector): "As <this> enters, choose a card type.\nSpells you cast of the chosen type cost {1} less to cast."
 // filed as one replacement holding the cost reduction: the choice (read/choose.js, Game#_entered) and a static of its own
 function enterChoiceStatic(def) {
@@ -1254,6 +1269,7 @@ function finishDef(def) {
   if ((def.keywords.has('changeling') && require('./read/keyword').kw1(def, 'changeling')) || /\b(this (creature|card|token) )?is every creature type\b/i.test(def.text || '')) { def.subLc = everyType(def.subLc); def.changeling = true; }
   if (def.keywords.has('devoid') && require('./read/keyword').kw1(def, 'devoid')) def.colors = [];
   enterChoiceStatic(def);                       // e2 (Umori): before the abilities are sorted by kind
+  castOrCycle(def);                             // e2 (Drownyard Lurker): "When you cast or cycle ~" is two triggers
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
   def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; def.ninjutsu = null;
   // T223: a Vehicle is a creature only while crewed (Game#isCreature) when it HAS crew (702.122); one with no crew keyword becomes a
