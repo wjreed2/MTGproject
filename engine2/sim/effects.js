@@ -10755,7 +10755,7 @@ function exileBy(g, e, ctx, rd) {
       if (ctx.announcing) return false;
       const made = (ctx.last || []).filter(o => o && o.zone === 'battlefield' && (rd.what !== 'made_tokens' || o.isToken)).map(o => ({ o, at: o.bfEntries || 0 }));
       if (!made.length) return false;
-      later(g, ctx, rd.when === 'combat' ? 'combat' : rd.when === 'upkeep' || rd.when === 'yourUpkeep' || rd.when === 'yourEnd' ? rd.when : 'end', () => { for (const { o, at } of made) if (o.zone === 'battlefield' && (o.bfEntries || 0) === at) { g.note(`    exile ${o.def.name}`); (o.home || g).move(o, 'exile', { commanderExile: true }); } });
+      later(g, ctx, rd.when === 'combat' ? 'combat' : rd.when === 'upkeep' || rd.when === 'yourUpkeep' || rd.when === 'yourEnd' ? rd.when : 'end', () => { if (rd.unlessBlessing && g.you.blessing) { g.note(`    ${g.name} has the city's blessing: the tokens stay`); return; } for (const { o, at } of made) if (o.zone === 'battlefield' && (o.bfEntries || 0) === at) { g.note(`    exile ${o.def.name}`); (o.home || g).move(o, 'exile', { commanderExile: true }); } });
       return true;
     }
     case 'imprint': {
@@ -15719,13 +15719,14 @@ function runList0(g, list, ctx) {
       e = Object.assign({}, e, { condition: null });
     }
     { const s0 = e.condition && !!RB.flow(e.condition, 15) && (e.sub || [])[0];
+      const xPlus = s0 ? ((/^you may pay \{x\}((?:\{[wubrgc]\})*)\./i.exec(String(e.condition.text || '').trim()) || [])[1] || '').toUpperCase() : '';   // e2: "{X}{R}": the {R} too
       if (s0 && s0.target && s0.target.object && /\bwith mana value x\b(?! or)/i.test(String(s0.target.object.text || ''))) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         const card = ((ctx.picked && ctx.picked.get(s0)) || [])[0];
         if (!card || card.zone !== 'graveyard') { ctx.prevDid = false; continue; }
-        const X = card.def.mv || 0, cost = parseCost('{' + X + '}'), plan = g.planPay(cost);
-        if (!plan || (g.pilot.chooseMayPay && !g.pilot.chooseMayPay(g, ctx, { mana: '{' + X + '}', life: 0 }))) { ctx.prevDid = false; continue; }
-        g.pay(g.livePlan ? g.livePlan(cost, plan) : plan); g.note(`    pays {${X}} (X=${X})`);
+        const X = card.def.mv || 0, cost = parseCost('{' + X + '}' + xPlus), plan = g.planPay(cost);
+        if (!plan || (g.pilot.chooseMayPay && !g.pilot.chooseMayPay(g, ctx, { mana: '{' + X + '}' + xPlus, life: 0 }))) { ctx.prevDid = false; continue; }
+        g.pay(g.livePlan ? g.livePlan(cost, plan) : plan); g.note(`    pays {${X}}${xPlus} (X=${X})`);
         g._runX = X; ctx.x = X;
         e = Object.assign({}, e, { condition: null });
       } else if (s0 && !(s0.target && s0.target.object) && (e.sub || []).some(x => x && x.n && x.n.kind === 'x' && !x.n.formula)) {
@@ -15734,10 +15735,10 @@ function runList0(g, list, ctx) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         let capX = RS.xMaxOf(ctx.src && ctx.src.def, g);
         if (e.xCap) { const n = F.quantity(g, { kind: 'variable', formula: e.xCap }, ctx, null); capX = n == null || !Number.isFinite(n) ? 0 : Math.min(capX, n); }   // T326 (cards.js payXCapped, Shanna): the effect's own cap
-        let max = 0; while (max < 60 && max < capX && g.planPay(parseCost('{' + (max + 1) + '}'))) max++;
+        let max = 0; while (max < 60 && max < capX && g.planPay(parseCost('{' + (max + 1) + '}' + xPlus))) max++;
         const k = max && g.pilot.choosePayX ? Math.max(0, Math.min(max, g.pilot.choosePayX(g, ctx.src, max, String(e.text || '').slice(0, 80)) | 0)) : 0;
         if (!k) { ctx.prevDid = false; continue; }
-        const c = parseCost('{' + k + '}'), pl = g.planPay(c); g.pay(g.livePlan ? g.livePlan(c, pl) : pl); g.note(`    pays {X} = ${k}`);
+        const c = parseCost('{' + k + '}' + xPlus), pl = g.planPay(c); g.pay(g.livePlan ? g.livePlan(c, pl) : pl); g.note(xPlus ? `    pays {X}${xPlus} with X = ${k}` : `    pays {X} = ${k}`);
         g._runX = k; ctx.x = k;
         e = Object.assign({}, e, { condition: null });
       } }

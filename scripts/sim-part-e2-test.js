@@ -2566,6 +2566,20 @@ row('Fall of the Titans: no surge before a spell; after Ornithopter, X=3 for fou
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Tilonalli's Summoner: pay {X}{R} as it attacks: X attacking Elementals, exiled at the next end step unless you have the city's blessing");
+for (const bless of [false, true]) row("Tilonalli's Summoner: three Mountains, X=2" + (bless ? ', with the blessing: the tokens stay' : ': the tokens are exiled'), () => {
+  const extra = bless ? Array(7).fill('Memnite') : [];
+  const H = mk({ me: ["Tilonalli's Summoner", 'Mountain', 'Mountain', 'Mountain'].concat(extra), op: [], op2: [] }, { ai: true, cards });
+  H.put("me:Tilonalli's Summoner"); for (let i = 0; i < 3; i++) H.put('me:Mountain'); for (const n of extra) H.put('me:' + n);
+  const g = H.G('me');
+  check('blessing as set up', !!g.you.blessing === bless, g.you.blessing);
+  H.turn('me', { attack: [["me:Tilonalli's Summoner", 'op']] });
+  check('paid {X}{R} with X = 2, two attacking Elementals', H.log(/pays \{X\}\{R\} with X = 2/).length === 1 && H.log(/create 2× Elemental 1\/1 tokens, tapped and attacking/).length === 1, H.log(/pays|create/, 4));
+  const toks = g.bf.filter(o => o.isToken && o.def.name === 'Elemental').length;
+  check(bless ? 'the two tokens stay' : 'both tokens exiled at the end step', toks === (bless ? 2 : 0) && H.log(/exile Elemental/).length === (bless ? 0 : 2), [toks, H.log(/Elemental|blessing/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
