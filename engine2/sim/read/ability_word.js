@@ -85,9 +85,10 @@ const SNW = /\bthe number of differently named lands you control\b/i;   // K5
 const destroysIfMv = (def, n) => { const walk = es => (es || []).some(e => e && (e.op === 'destroy' && e.rd && e.rd.ifMv && e.rd.ifMv.n === n && !e.rd.unread || walk([].concat(e.sub || [], e.then || [], e.else || []))));
   return (def.abilities || []).some(a => a && walk(a.effects)); };
 /** T326: an effect of the card whose condition is these words and that another reader took whole (e.rdBy). */
+// (e2: or a condition the effect's own reading took, rd.condRead: Shadow the Hedgehog's spell_kw artifactMana)
 function condOwned(def, t) {
   const want = lc(t).replace(/[.\s]+$/, '').trim();
-  const walk = l => (l || []).some(e => e && ((e.condition && e.rdBy && lc(String(e.condition.text || '')).replace(/[.\s]+$/, '').trim() === want) || walk(e.sub) || walk(e.modes && e.modes.options)));
+  const walk = l => (l || []).some(e => e && ((e.condition && (e.rdBy || (e.rd && e.rd.condRead)) && lc(String(e.condition.text || '')).replace(/[.\s]+$/, '').trim() === want) || walk(e.sub) || walk(e.modes && e.modes.options)));
   for (const d of [def, def && def.backDef].filter(Boolean)) for (const a of d.abilities || []) if (a && walk(a.effects)) return true;
   return false;
 }

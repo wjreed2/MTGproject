@@ -1715,5 +1715,26 @@ row('Topography Tracker', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Shadow the Hedgehog: each spell you cast has split second if mana from an artifact was spent to cast it; it or another creature with flash or haste dies: draw');
+row('Shadow the Hedgehog', () => {
+  const H = mk({ me: ['Shadow the Hedgehog', 'Sol Ring', 'Divination', 'Divination', 'Island', 'Island', 'Island', 'Island', 'Hill Giant'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'); const sh = H.put('me:Shadow the Hedgehog'); const sr = H.put('me:Sol Ring'); H.put('me:Island');
+  const bolt = H.put('op:Lightning Bolt', 'hand');
+  H.t.running = true; let d = H.cast('me:Divination', { noMana: true, hold: true });
+  let ss = H.t.splitSecond(); a.you.pool.push('R'); let can = !!a.castable(bolt, 'hand'); a.you.pool.length = 0;
+  check('Divination paid with Sol Ring\'s mana: split second on the stack (op can\'t cast Lightning Bolt)', !!d && (d.paidWith || []).includes(sr) && !!(ss && ss.obj === d) && !can, [d && (d.paidWith || []).map(x => x.def.name), ss && ss.obj.def.name, can]);
+  H.t.running = false; H.settle();
+  sr.tapped = true; H.put('me:Island'); H.put('me:Island'); H.put('me:Island');
+  H.t.running = true; d = H.cast('me:Divination', { noMana: true, hold: true });
+  ss = H.t.splitSecond(); a.you.pool.push('R'); can = !!a.castable(bolt, 'hand'); a.you.pool.length = 0;
+  check('paid with Islands only: no split second', !!d && !ss && can, [d && (d.paidWith || []).map(x => x.def.name), ss && ss.obj.def.name, can]);
+  H.t.running = false; H.settle();
+  const hg = H.put('me:Hill Giant'); let h = g.you.hand.length; g.destroy(hg); H.settle();
+  check('a creature without flash or haste dies: no draw', g.you.hand.length === h, [g.you.hand.length - h]);
+  h = g.you.hand.length; g.destroy(sh); H.settle();
+  check('Shadow (haste) dies: draw a card', g.you.hand.length === h + 1, [g.you.hand.length - h]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
