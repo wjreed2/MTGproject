@@ -15123,5 +15123,19 @@ for (const coven of [true, false]) for (const ai of [true, false]) row(`my Gray 
   else check(coven ? 'mine alive with a +1/+1 counter' : 'mine died', coven ? mine.zone === 'battlefield' && (mine.counters || {})['+1/+1'] === 1 : mine.zone !== 'battlefield', [mine.zone, mine.counters, H.log(/fight|counter/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Bookwurm: "{2}{G}: Put this card from your graveyard into your library third from the top." (read/reanimate.js nth))
+console.log("Bookwurm: {2}{G} from the graveyard: into my library third from the top");
+row('in my graveyard: third card of my library after', () => {
+  const H = mk({ me: ['Bookwurm', 'Gray Ogre', 'Hill Giant', 'Memnite'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), bw = H.find('me:Bookwurm'); g.move(bw, 'graveyard'); H.settle();
+  const rec = bw.def.gyAbilities && bw.def.gyAbilities[0]; check('a graveyard ability', !!rec);
+  if (!rec) return;
+  for (const m of 'GCC') g.you.pool.push(m);
+  const info = g.graveyardActivatable(bw, rec); check('activatable', !!info);
+  if (info) { g.activateFromGraveyard(bw, rec, info); H.settle(); }
+  g.you.pool.length = 0;
+  check('third from the top', bw.zone === 'library' && g.you.library.indexOf(bw) === 2, [bw.zone, g.you.library.slice(0, 4).map(x => x.def.name), H.log(/Bookwurm/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

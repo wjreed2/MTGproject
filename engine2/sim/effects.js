@@ -12479,6 +12479,7 @@ function putBack(g, o, owner, rd, ctx, extra) {
 }
 function putBack0(g, o, owner, rd, ctx, extra) {
   const to = rd.to;
+  if (to === 'nth') { owner.move(o, 'library', { fromTop: Math.max(0, (rd.nth || 1) - 1) }); return o.zone === 'library' ? o : null; }   // T326 (Bookwurm: "third from the top")
   if (to !== 'battlefield') {
     owner.move(o, to === 'hand' ? 'hand' : 'library', to === 'bottom' ? { bottom: true } : undefined);
     if (to === 'shuffle' && o.zone === 'library') owner.shuffle(owner.you.library);

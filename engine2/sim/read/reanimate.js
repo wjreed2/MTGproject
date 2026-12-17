@@ -188,6 +188,8 @@ const MODS = [
   [/^(?:and )?attach this equipment to it\b/, rd => { rd.attachSelf = true; }],   // T313 (Heart-Shaped Herb): the become_monarch op after it
   // T313 (Reincarnation): "under the control of that creature's owner": the owner of the creature the delayed trigger is about
   [/^under the control of that creature'?s owner\b/, rd => { rd.control = 'evtOwner'; }],
+  // T326 (Bookwurm): "put this card from your graveyard into your library third from the top" (Game#move fromTop)
+  [/^(second|third|fourth|fifth|sixth|seventh) from the top\b/, (rd, m) => { if (rd.toWords === 'shuffle') { rd.toWords = 'nth'; rd.nth = { second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7 }[m[1]]; } else rd.controlUnread = true; }],
   [/^it'?s an enchantment\b/, rd => { rd.enchantment = true; }],
   // T326 (Tom, Bert, and William: "They're an artifact. (They're no longer a creature.)"): the Enduring cycle's words with artifact
   [/^(?:it'?s|they'?re) an artifact$/, rd => { rd.enchantment = true; rd.addType = 'artifact'; }],
