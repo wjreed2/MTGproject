@@ -1433,8 +1433,9 @@ function finishDef(def) {
     // T29: "Whenever you activate an ability, if it isn't a mana ability, …" / "Whenever an ability of equipped creature is
     // activated, …" filed as a static (Rings of Brighthearth, Illusionist's Bracers, Battlemage's Bracers): an activates_ability
     // trigger (read/trigger_activates_ability.js), not a static (a static never does it; it only recorded a gap when tried)
-    if (a.kind === 'static' && !a.trigger && /^whenever (?:(?:you|an opponent|a player) activates? an? |an ability of (?:equipped|enchanted) creature is activated\b)/i.test(String(a.text || '').trim())) {
+    if ((a.kind === 'static' || a.kind === 'triggered') && !a.trigger && /^whenever (?:(?:you|an opponent|a player) activates? an? |an ability of (?:equipped|enchanted) creature is activated\b)/i.test(String(a.text || '').trim())) {
       a.kind = 'triggered'; a.trigger = { event: 'activates_ability', controller_scope: 'you', condition: /^[^,]+, if it isn'?t a mana ability,/i.test(String(a.text || '').trim()) ? { text: "if it isn't a mana ability" } : null };
+      if (/\bthis ability triggers only once each turn\.?$/i.test(String(a.text || '').trim())) a.trigger.once_each_turn = true;   // e2 (Elrond, Moon-Reader: filed as a trigger with none)
       // (the head and its "if it isn't a mana ability" are now the trigger's: an effect keeps only its own words; Battlemage's
       // "you may pay {1}. If you do, copy …" filed under a branch whose condition is the head becomes Rings' shape)
       for (const e of a.effects || []) {

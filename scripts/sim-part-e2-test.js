@@ -3166,6 +3166,18 @@ row('Mana Web', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Elrond, Moon-Reader: whenever you activate an ability of a creature, draw a card (only once each turn)');
+row('Elrond, Moon-Reader', () => {
+  const H = mk({ me: ['Elrond, Moon-Reader', 'Prodigal Sorcerer', 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Elrond, Moon-Reader'); const ps = H.put('me:Prodigal Sorcerer'); ps.sick = false; const sr = H.put('me:Sol Ring');
+  const hand0 = g.you.hand.length;
+  H.activate('me:Prodigal Sorcerer', 0, { aim: 'op' }); H.settle();
+  check('a creature\'s ability activated: draw a card', g.you.hand.length === hand0 + 1, [g.you.hand.length - hand0, H.log(/Elrond|draw/, 4)]);
+  ps.tapped = false; H.activate('me:Prodigal Sorcerer', 0, { aim: 'op' }); H.settle();
+  check('a second time this turn: no draw', g.you.hand.length === hand0 + 1, [g.you.hand.length - hand0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
