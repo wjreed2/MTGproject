@@ -16385,5 +16385,41 @@ for (const ai of [true, false]) row(`Lens out through a turn each: library, hand
   check('Lens stays, one card drawn the normal way', l.zone === 'battlefield' && lib0 - H.G('me').you.library.length <= 1, [l.zone, lib0, H.G('me').you.library.length]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Path of Mettle // Metzali, Tower of Triumph: "{2}{W}, {T}: Choose a creature at random that attacked this turn. Destroy that creature."
+// (read/destroy.js rand_attacked: no target; every player's creatures that attacked this turn, effects.js o.attackedKey))
+console.log("Path of Mettle: enters: 1 damage to each creature without first strike, double strike, vigilance or haste; Metzali: destroy a random creature that attacked this turn");
+row("Path of Mettle enters: Grizzly Bears and op's Llanowar Elves take 1 (the Elves die); White Knight and Serra Angel take none", () => {
+  const H = mk({ me: ['Path of Mettle // Metzali, Tower of Triumph', 'White Knight'], op: ['Llanowar Elves', 'Serra Angel'], op2: [] }, { ai: true, cards });
+  const gb = H.put('me:Grizzly Bears'), wk = H.put('me:White Knight'), le = H.put('op:Llanowar Elves'), sa = H.put('op:Serra Angel'); H.settle();
+  H.cast('me:Path of Mettle // Metzali, Tower of Triumph', { keepTurn: true, pool: ['R', 'W'] });
+  check('Elves die, Bears 1 damage', le.zone !== 'battlefield' && gb.damage === 1, [le.zone, gb.damage, H.log(/Path|damage/i, 6)]);
+  check('White Knight and Serra Angel undamaged', !wk.damage && !sa.damage, [wk.damage, sa.damage]);
+});
+for (const [r, nm] of [[0.1, 'first'], [0.9, 'last']]) row(`Metzali activated after op's Gray Ogre and op2's Hill Giant attacked (die picks the ${nm}): exactly one of them destroyed; my Grizzly Bears that didn't attack stays`, () => {
+  const H = mk({ me: ['Path of Mettle // Metzali, Tower of Triumph'], op: ['Gray Ogre'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const m = H.put('me:Path of Mettle // Metzali, Tower of Triumph'), gb = H.put('me:Grizzly Bears'), go = H.put('op:Gray Ogre'), hg = H.put('op2:Hill Giant'); H.settle();
+  const g = H.G('me'); g.transform(m); H.settle();
+  go.attackedKey = go.home.turnKey; hg.attackedKey = hg.home.turnKey; g.rng = () => r;
+  H.activate('me:Metzali, Tower of Triumph', 1, { keepTurn: true, pool: ['W', 'C', 'C'] });
+  const gone = [go, hg].filter(o => o.zone !== 'battlefield');
+  check('one attacker destroyed', gone.length === 1, [go.zone, hg.zone, H.log(/Metzali|random|destroy/i, 6)]);
+  check('Grizzly Bears stays', gb.zone === 'battlefield', gb.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Metzali: no creature attacked this turn: nothing destroyed", () => {
+  const H = mk({ me: ['Path of Mettle // Metzali, Tower of Triumph'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const m = H.put('me:Path of Mettle // Metzali, Tower of Triumph'), go = H.put('op:Gray Ogre'); H.settle();
+  H.G('me').transform(m); H.settle();
+  H.activate('me:Metzali, Tower of Triumph', 1, { keepTurn: true, pool: ['W', 'C', 'C'] });
+  check('Gray Ogre stays', go.zone === 'battlefield', [go.zone, H.log(/Metzali|attacked/i, 4)]);
+});
+for (const [two, want] of [[true, true], [false, false]]) row(`Path of Mettle: attacking with White Knight ${two ? 'and Raging Goblin' : 'and Grizzly Bears (no keyword)'}: ${want ? 'transforms into Metzali' : 'stays Path of Mettle'}`, () => {
+  const H = mk({ me: ['Path of Mettle // Metzali, Tower of Triumph', 'White Knight', 'Raging Goblin'], op: [], op2: [] }, { ai: true, cards });
+  const p = H.put('me:Path of Mettle // Metzali, Tower of Triumph'); H.settle();
+  const wk = H.put('me:White Knight'), rg = H.put('me:Raging Goblin'), gb = H.put('me:Grizzly Bears'); for (const o of [wk, rg, gb]) { o.sick = false; o.damage = 0; } H.settle();
+  H.turn('me', { attack: [['me:White Knight', 'op'], [two ? 'me:Raging Goblin' : 'me:Grizzly Bears', 'op']] });
+  check(want ? 'transformed' : 'not transformed', (p.def.name === 'Metzali, Tower of Triumph') === want, [p.def.name, H.log(/attack|transform|Path/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

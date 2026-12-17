@@ -576,6 +576,10 @@ function interpretText(text) {
   { const reNo = new RegExp('\\bwithout (' + KW96 + '(?:(?:,? (?:or|and)|,) ' + KW96 + ')+)\\b', 'g'); let mm;
     while ((mm = reNo.exec(rest))) { const ks = mm[1].split(/,? (?:or|and) |, /); preds.push((g, o, src, ref) => !ks.some(k => kwOf(g, o, k, ref))); }
     rest = rest.replace(reNo, ' '); }
+  // T326 (Path of Mettle): "each creature that doesn't have first strike, double strike, vigilance, or haste": none of them
+  { const reDh = new RegExp("\\bthat (?:doesn'?t|don'?t) have (" + KW96 + '(?:(?:,? (?:or|and)|,) ' + KW96 + ')*)\\b', 'g'); let mm;
+    while ((mm = reDh.exec(rest))) { const ks = mm[1].split(/,? (?:or|and) |, /); preds.push((g, o, src, ref) => !ks.some(k => kwOf(g, o, k, ref))); }
+    rest = rest.replace(reDh, ' '); }
   const kwNo = /\bwithout (flying|haste|defender)\b/g;
   while ((m = kwNo.exec(key))) { const k = m[1]; preds.push((g, o, src, ref) => !kwOf(g, o, k, ref)); }
   rest = rest.replace(kwNo, ' ');

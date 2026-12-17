@@ -11564,6 +11564,18 @@ function removal(g, e, ctx, act) {
     if (g.table) g.table.settle();
     return true;
   }
+  // T326 (Metzali, read/destroy.js rand_attacked): a creature that attacked this turn (any player's: o.attackedKey is the turn of the
+  // game it attacked in, its controller's), chosen at random as it resolves
+  if (xr && xr.form === 'rand_attacked') {
+    if (ctx.announcing) return false;
+    const pool = g.bf.concat(g.table ? g.foreignBf() : []).filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g).isCreature(o) && o.attackedKey && o.attackedKey === (o.home || g).turnKey);
+    if (!pool.length) { g.note('    no creature attacked this turn'); return false; }
+    const o = randomPick(g, pool, 1)[0];
+    g.note(`    at random, of ${pool.map(x => x.def.name).join(', ')}: destroy ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`);
+    ctx.removed = o; act(o, g.isForeign(o) ? o.home : undefined);
+    if (g.table) g.table.settle();
+    return true;
+  }
   // e2 (Lae'zel's Acrobatics): "Return those cards to the battlefield …, then exile them again": no object in the data; "them"
   // is what the return before it put back (ctx.blinked)
   if (!f && e.op === 'exile' && xr && xr.anaphor === 'it' && /^then exile them again\.?$/i.test(String(e.text || '').trim())) {
