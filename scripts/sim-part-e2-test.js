@@ -754,5 +754,24 @@ row('Unbound Flourishing', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Bringer of the Last Gift: cast, each player sacrifices all other creatures, then returns the creature cards not put there this way");
+row('Bringer of the Last Gift', () => {
+  const H = mk({ me: ['Bringer of the Last Gift', 'Hill Giant', 'Gray Ogre'], op: ['Llanowar Elves', 'Crypt Rats'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const hg = H.put('me:Hill Giant'), og = H.put('me:Gray Ogre', 'graveyard'), el = H.put('op:Llanowar Elves'), cr = H.put('op:Crypt Rats', 'graveyard');
+  const br = H.cast('me:Bringer of the Last Gift');
+  check('Bringer stays', br && br.zone === 'battlefield', [br && br.zone, H.log(/Bringer|sacrific/i, 5)]);
+  check('the Giant and the Elves were sacrificed and stay in the graveyards', hg.zone === 'graveyard' && el.zone === 'graveyard', [hg.zone, el.zone]);
+  check('the Ogre and the Rats came back', og.zone === 'battlefield' && cr.zone === 'battlefield', [og.zone, cr.zone, H.log(/returns/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Bringer of the Last Gift (not cast)', () => {
+  const H = mk({ me: ['Bringer of the Last Gift', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant'); H.put('me:Bringer of the Last Gift'); H.settle();
+  check('put onto the battlefield: nothing happens', hg.zone === 'battlefield', hg.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

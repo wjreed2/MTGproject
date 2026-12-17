@@ -12004,6 +12004,9 @@ function gyReturn(g, e, ctx) {
     const picked = [];
     for (const h of seats0) {
       const cs = h.you.graveyard.filter(o => (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(h, Object.assign({}, f, { types: f.types && f.types.length ? f.types : rd.to === 'battlefield' ? ['permanent'] : undefined }, f.controller === 'opp' ? { controller: null } : {}), o, ctx.src));   // (T326 Enslaved Horror: the data's "opp" is whose graveyard, each chooser's own)
+      // "… that weren't put there this way" (Bringer of the Last Gift, read/reanimate.js notThisWay): not what the effect before it
+      // put into a graveyard (its sacrifices: ctx.sacrificedAll; what died: ctx.wentToGy)
+      if (rd.notThisWay) { const went = new Set([].concat(ctx.wentToGy || [], ctx.sacrificedAll || [])); for (let i = cs.length - 1; i >= 0; i--) if (went.has(cs[i])) cs.splice(i, 1); }
       const k = rd.all ? cs.length : Math.min(rd.n || 1, cs.length);
       const ps = rd.all ? cs : (h.pilot.chooseCards(h, cs, k, where) || []).filter(o => cs.includes(o)).slice(0, k);
       for (const o of ps) picked.push({ h, o });

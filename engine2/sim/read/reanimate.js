@@ -106,6 +106,9 @@ function read(e, a, def, cl) {
   }
   words = wd;
   const rd = { key, own, words, form: null, gy: true };
+  // "… creature cards from their graveyard that weren't put there this way" (Bringer of the Last Gift): every other one (effects.js
+  // gyReturn notThisWay); the data's condition is these words
+  if (/\bthat weren'?t put there this way\b/.test(lc(words))) { rd.notThisWay = true; if (e.condition && /^that weren'?t put there this way\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }
   e.rd = rd;
   // T224: "Put all commanders you own from the command zone and from your graveyard into your hand" (Campfire), filed as one
   // record per zone (zone_from 'command' / 'graveyard'): each moves the commanders its owner has in that zone (903.9 asks nothing:
