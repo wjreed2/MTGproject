@@ -16505,5 +16505,30 @@ for (const [gy, back] of [[7, true], [3, false]]) row(`${gy} cards in my graveya
   check("Pacifism in op's graveyard", H.z('op', 'graveyard').includes('Pacifism') && !H.bf('op').includes('Pacifism'), [H.z('op', 'graveyard'), H.bf('op')]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Dance of Many: "When this enchantment enters, create a token that's a copy of target nontoken creature. / When this enchantment leaves
+// the battlefield, exile the token. / When the token leaves the battlefield, sacrifice this enchantment." (read/exile.js src_tokens;
+// read/trigger_leave.js srcToken: Game#createToken madeBySrc))
+console.log("Dance of Many: a token copy of target nontoken creature; the two leave together");
+for (const ai of [true, false]) row(`enters aimed at op's Craw Wurm: I get a Craw Wurm token; the Dance destroyed: the token exiled, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Dance of Many'], op: ['Craw Wurm'], op2: [] }, { ai, cards });
+  const g = H.G('me'); const cw = H.put('op:Craw Wurm'); H.settle();
+  if (!ai) H.ans.targets = ['Craw Wurm'];
+  H.cast('me:Dance of Many', { keepTurn: true, pool: ['U', 'U'], aim: cw });
+  const d = g.bf.find(o => o.def.name === 'Dance of Many'), tok = g.bf.find(o => o.isToken && o.def.name === 'Craw Wurm');
+  check('a Craw Wurm token is mine', !!d && !!tok, [H.bf('me'), H.log(/Dance|copy|token/i, 6)]);
+  g.destroy ? g.destroy(d) : g.move(d, 'graveyard'); H.settle();
+  check('the token is exiled', !!tok && tok.zone !== 'battlefield', [tok && tok.zone, H.log(/Dance|exile/i, 4)]);
+  check("op's Craw Wurm stays", cw.zone === 'battlefield', cw.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Dance of Many: the token dies: the Dance is sacrificed", () => {
+  const H = mk({ me: ['Dance of Many'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cw = H.put('op:Craw Wurm'); H.settle();
+  H.cast('me:Dance of Many', { keepTurn: true, pool: ['U', 'U'], aim: cw });
+  const d = g.bf.find(o => o.def.name === 'Dance of Many'), tok = g.bf.find(o => o.isToken && o.def.name === 'Craw Wurm');
+  g.move(tok, 'graveyard'); H.settle();
+  check('Dance of Many sacrificed', !!d && d.zone === 'graveyard', [d && d.zone, H.log(/Dance|sacrific/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
