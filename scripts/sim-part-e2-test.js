@@ -2197,6 +2197,27 @@ row("Squee's Revenge: many casts, AI chooses 2: draws 4 when both flips win, non
   check('no gaps', true);
 });
 
+console.log("Market Gnome: dies, or exiled from the battlefield while you're activating a craft ability: gain 1 life and draw a card");
+row('Market Gnome: crafted away', () => {
+  const N = 'Tithing Blade // Consuming Sepulcher';
+  const H = mk({ me: ['Market Gnome', N], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mg = H.put('me:Market Gnome'); H.put('me:' + N); H.settle();
+  const life = g.you.life, l0 = g.you.library.length;
+  H.t.active = g; g.phase = 'main1';
+  H.activate('me:' + N, 0, { pool: 'BCCCC'.split('') }); H.settle();
+  check('crafted with the Gnome: Consuming Sepulcher', mg.zone === 'exile' && g.bf.some(o => /Sepulcher/.test(o.def.name)), [mg.zone, H.bf('me')]);
+  check('gained 1 life and drew a card', g.you.life === life + 1 && g.you.library.length === l0 - 1, [g.you.life - life, l0 - g.you.library.length, H.log(/Market Gnome|craft/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Market Gnome: exiled some other way (no craft): nothing', () => {
+  const H = mk({ me: ['Market Gnome'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mg = H.put('me:Market Gnome'); H.settle();
+  const life = g.you.life, l0 = g.you.library.length;
+  g.move(mg, 'exile'); H.settle();
+  check('no life, no draw', g.you.life === life && g.you.library.length === l0, [g.you.life - life, l0 - g.you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

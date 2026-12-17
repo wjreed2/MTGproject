@@ -3390,7 +3390,7 @@ class Game {
     const by = (this.table && this.table.resolving && this.table.resolving.g) || null;
     if (!T.exList || T.exList.key !== key) T.exList = { key, list: [] };
     T.exList.list.push({ obj, from, g: this, by });
-    this.emit('exiled', { obj, from, by, exBatch: key });
+    this.emit('exiled', Object.assign({ obj, from, by, exBatch: key }, this.crafting ? { crafting: this } : {}));   // (e2: exiled to pay a craft cost: "while you're activating a craft ability", Market Gnome)
   }
   _emit(event, payload) {
     if (this.over && event !== 'dies') return;
@@ -9007,8 +9007,8 @@ class Game {
       pick = pick.filter(o => live.includes(o));
       if (!K7D.craftOk(this, ex0.craftSpec, pick)) pick = K7D.craftDefault(this, ex0.craftSpec, live) || [];
       this.note(`    craft: exiles ${obj.def.name} and ${pick.map(o => o.def.name).join(', ')}`);
-      for (const o of pick) this.move(o, 'exile');
-      this.move(obj, 'exile');
+      this.crafting = true;
+      try { for (const o of pick) this.move(o, 'exile'); this.move(obj, 'exile'); } finally { this.crafting = false; }
       obj.craftedWith = pick.slice();
     }
     if (ex0 && ex0.exileArtX) {
