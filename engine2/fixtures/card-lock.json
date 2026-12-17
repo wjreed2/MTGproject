@@ -720,11 +720,6 @@
     ],
     "Descendants' Path": [
      "the deck check never saw this work: If it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost."
-    ],
-    "Welcome to . . .": [
-     "the deck check never saw this work: I — For each opponent, up to one target noncreature artifact they control becomes a 0/4 Wall artifact creature with defender for as long as you control this Saga.",
-     "the deck check never saw this work: III — Destroy all Walls.",
-     "the engine can't yet do: I — For each opponent, up to one target noncreature artifact they control becomes a 0/4 Wall artifact creature with defender for as long as you control this Saga."
     ]
    }
   },
@@ -782,10 +777,6 @@
     ],
     "Season of Renewal": [
      "the deck check never saw this work: • Return target enchantment card from your graveyard to your hand."
-    ],
-    "Storyweave": [
-     "the deck check never saw this work: The next time one or more enchantment creatures you control enter this turn, each enters with two additional +1/+1 counters on it.",
-     "the engine can't yet do: The next time one or more enchantment creatures you control enter this turn, each enters with two additional +1/+1 counters on it."
     ],
     "Summon: Bahamut": [
      "the deck check never saw this work: III — Draw two cards.",
