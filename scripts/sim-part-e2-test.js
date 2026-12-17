@@ -1605,5 +1605,23 @@ row('Apothecary White', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Flash Photography: as though it had flash if it targets a permanent you control; then only yours (at sorcery speed, any permanent)');
+row('Flash Photography', () => {
+  const H = mk({ me: ['Flash Photography', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'), T = g.table; const hg = H.put('op:Hill Giant'), fp = H.put('me:Flash Photography', 'hand');
+  check('I control no permanent: no flash', !g.flashOk(fp.def, fp), []);
+  const go = H.put('me:Gray Ogre');
+  check('I control the Ogre: flash', g.flashOk(fp.def, fp), []);
+  T.active = a; a.phase = 'main1';
+  const r = H.cast('me:Flash Photography', { aim: 'op:Hill Giant', keepTurn: true, pool: ['U', 'U', 'U', 'U', 'U', 'U'] });
+  const toks = g.bf.filter(o => o.isToken);
+  check('on op\'s turn: it can target only my permanent (not the Giant aimed at): a token copy of the Ogre', !!r && toks.length === 1 && toks[0].def.name === 'Gray Ogre', [toks.map(o => o.def.name), H.log(/./, 3)]);
+  const H2 = mk({ me: ['Flash Photography'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me'); H2.put('op:Hill Giant');
+  H2.cast('me:Flash Photography', { aim: 'op:Hill Giant' });
+  check('in my main phase: a copy of op\'s Hill Giant', g2.bf.filter(o => o.isToken && o.def.name === 'Hill Giant').length === 1, H2.log(/./, 3));
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

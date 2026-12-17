@@ -4737,6 +4737,7 @@ class Game {
     // T129: the same filed as the card's cast_timing entry (read/restriction.js timingCard form 'flash_if')
     for (const r of def.restrictions || []) { if (r.kind !== 'cast_timing') continue; const rd = RS.cardRead(r, def); if (!rd || rd.form !== 'flash_if') continue;
       if (rd.flashTarget === 'commander') { if (obj && this.enchantHosts(obj).some(o => o.isCommander)) return true; continue; }   // T175 (Timely Ward)
+      if (rd.flashTarget === 'yours') { if (this.bf.some(o => !this.hasKw(o, 'shroud'))) return true; continue; }   // e2 (Flash Photography)
       if (rd.flashX != null) return true;   // T221 (Silver Scrutiny): X is capped as it is cast (Game#castable)
       let ok = null; try { ok = F.condition(this, { text: rd.flashCond }, { src: obj || null }); } catch (_) { ok = null; }
       if (ok === true) return true; if (ok === null) this.skip(def.name, 'flash condition: ' + rd.flashCond); }
@@ -7529,7 +7530,11 @@ class Game {
     if (this.table) {
       if (!pre) {
         pre = { src: obj, x: info.x, spell: true, want: (opts && opts.target) || null, aim: (opts && opts.aim) || null };
-        if (!d.isPermanent && info.mode !== 'overload') { this.wantTarget = pre.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); this.wantTarget = null; }
+        if (!d.isPermanent && info.mode !== 'overload') {
+          // e2 (Flash Photography): cast at instant speed only because it targets a permanent you control: then only one of yours
+          { const T = this.table, slow = T && !(T.active === this && (this.phase === 'main1' || this.phase === 'main2') && !T.stack.length && !this.combat);
+            if (slow && !d.types.has('instant') && !RKW.hasFlash(d) && (d.restrictions || []).some(r => r.kind === 'cast_timing' && (RS.cardRead(r, d) || {}).flashTarget === 'yours') && !(this.flashTurn || []).some(f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === T.turnId()))) pre.flashYours = true; }
+          this.wantTarget = pre.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); this.wantTarget = null; }
         // An Aura spell targets what it will enchant: a permanent, a player, or a card in a graveyard.
         else if (d.isAura) {
           // T175: cast as though it had flash only because it targets a commander (Timely Ward): then only a commander

@@ -1421,6 +1421,9 @@ function timingCard(r, def) {
     // T175: "… as though it had flash if it targets a commander" on an Aura (Timely Ward): Game#flashOk asks whether a commander
     // could be its target; cast at instant speed, its target is only a commander (Game#enchantHosts with obj.flashOnly)
     if (m && /^it targets a commander$/.test(m[1]) && def && (def.subLc || []).includes('aura')) return { form: 'flash_if', timing: null, flashTarget: 'commander' };
+    // e2 (Flash Photography): "… as though it had flash if it targets a permanent you control" (a spell with one target): Game#flashOk
+    // asks whether you control a permanent; cast at instant speed only so, its target is one of yours (Game#cast pre.flashYours, legalTarget)
+    if (m && /^it targets a permanent you control$/.test(m[1]) && def && !def.isPermanent) return { form: 'flash_if', timing: null, flashTarget: 'yours' };
     // T221: "… as though it had flash if X is 3 or less" (Silver Scrutiny): at instant speed X is capped (Game#castable flashXOf)
     { const xm = m && /^x is (\w+) or less$/.exec(m[1]), n = xm && WORD_N[xm[1]] != null ? WORD_N[xm[1]] : xm && /^\d+$/.test(xm[1]) ? +xm[1] : null; if (n != null) return { form: 'flash_if', timing: null, flashX: n }; }
     // T214: "… as though it had flash if you pay {2} more to cast it" is the card's alternative line (read/cost.js flashMore)
