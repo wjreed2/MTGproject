@@ -16374,5 +16374,16 @@ row("Quest for the Holy Relic: casting Gray Ogre puts a quest counter on it", ()
   H.cast('me:Gray Ogre', { keepTurn: true, pool: ['R', 'C', 'C'] });
   check('one quest counter', (q.counters || {}).quest === 1, q.counters);
 });
+// (Lens of Clarity: "You may look at the top card of your library and at face-down creatures you don't control any time."
+// (read/reveal.js 'static' top_any_time / face_down_any_time: information only))
+console.log("Lens of Clarity: look at your top card and others' face-down creatures any time: information only, nothing moves");
+for (const ai of [true, false]) row(`Lens out through a turn each: library, hand and battlefield as without it, no gaps, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Lens of Clarity'], op: [], op2: [] }, { ai, cards });
+  const l = H.put('me:Lens of Clarity'); H.settle();
+  const lib0 = H.G('me').you.library.length;
+  H.turn('me', {}); H.turn('op', {});
+  check('Lens stays, one card drawn the normal way', l.zone === 'battlefield' && lib0 - H.G('me').you.library.length <= 1, [l.zone, lib0, H.G('me').you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

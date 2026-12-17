@@ -21,7 +21,7 @@
 //                  read/search_library.js pickWords (form 'among' / 'that' / 'rest' as `pick`, `find`, `n`, `to`, `rest`, ...)
 //        'static'  information only, nothing to do when it resolves: `what` 'top_any_time' ("you may look at the top card of
 //                  your library any time"), 'top_revealed' ("play with the top card of your library revealed"),
-//                  'hands_revealed', 'exiled' ("you may look at cards exiled with ~ / for as long as it remains exiled")
+//                  'hands_revealed', 'exiled' ("you may look at cards exiled with ~ / for as long as it remains exiled"), 'face_down_any_time'
 //        'by'      read and done elsewhere: `by` 'search' (the search reveals what it finds, read/search_library.js rd.reveal),
 //                  'explore' (OPS.explore), 'cost' (an additional cost / "As this enters, you may reveal ..." enters-tapped
 //                  condition: game.js reads read/restriction.js / read/cost.js)
@@ -222,6 +222,9 @@ function classify(e, rd, w0, at, a, def) {
   if (/^you may reveal the first card you draw each turn as you draw it$/.test(w) && a && !a.trigger) return set('static', { what: 'first_draw', pub: true });   // (T326: God-Eternal Kefnet, any turn, optional)
   // information only
   if (/^(?:you may )?look at the top card of your library (?:at )?any time$/.test(w)) return set('static', { what: 'top_any_time', pub: false });
+  // T326 (Lens of Clarity): "… and at face-down creatures you don't control any time": information only (the pilot never reasons
+  // about another player's face-down identities, so nothing in play changes)
+  if (/^(?:you may )?look at face-down creatures you don'?t control (?:at )?any time$/.test(w)) return set('static', { what: 'face_down_any_time', pub: false });
   if (/^(?:you |players )?play with the top card of (?:your|their) librar(?:y|ies) revealed$/.test(w)) return set('static', { what: 'top_revealed', pub: true });
   if (/^(?:players|your opponents|each player|each opponent) plays? with (?:their|his or her) hands? revealed$/.test(w)) return set('static', { what: 'hands_revealed', pub: true });
   if (/^(?:you may )?look at (?:the )?cards? exiled with (?:this [a-z]+|~)$|^you may look at (?:it|that card|those cards|them) for as long as (?:it|they) remains? exiled$/.test(w)) return set('static', { what: 'exiled', pub: false });
