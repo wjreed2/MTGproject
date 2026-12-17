@@ -6810,6 +6810,19 @@ const OPS = {
       // return it to the battlefield tapped …"' — Fake Your Own Death): the creature carries the trigger (obj.gained) until
       // the end of the turn (or for good); Game#emit fires it from there, dying included. "Target creature gets … and
       // gains …" is one target: the one the effect beside it picked.
+      case 'card_others': {   // e2 (Symbiote Spider-Man, read/grant_ability.js): the card's triggered abilities, on the creature it put a counter on
+        const hosts = grantHosts(g, e, ctx, rd);
+        if (ctx.announcing) return false;
+        const d = ctx.src && ctx.src.def;
+        if (!hosts.length || !d) return false;
+        for (const o of hosts) for (const r of d.triggers || []) {
+          const ev = r.a && r.a.trigger && r.a.trigger.event; if (!ev || r.keyword) continue;
+          const rec = { a: Object.assign({}, r.a, { trigger: Object.assign({}, r.a.trigger, { subject: { or_self: true } }) }), idx: 'gained:' + (ctx.src.id || 0) + ':' + r.idx };
+          (o.gained = o.gained || []).push({ event: ev, rec, until: null, entry: o.bfEntries || 0, by: g, ts: BLANK_STAMP(g) }); (o.home || g).dirty();
+          g.note(`    ${o.def.name} gains "${String(r.a.text || '').slice(0, 70)}"`);
+        }
+        return true;
+      }
       case 'trigger': {
         // (T288: "permanents your opponents control gain …", hostIs 'each': every one of them, as the other forms; before, the
         // AI's own targets, and Hellish Rebuke gave nothing)

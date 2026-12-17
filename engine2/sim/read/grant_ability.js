@@ -789,6 +789,9 @@ function formOf(a, e, def) {
   // Assembles the Titans' chapter III): g.pwTwiceKey, read by Game#loyaltyOptions (the static "each turn" is restriction.js rdr.pwTwice)
   if (/^you may activate the loyalty abilities of planeswalkers you control twice this turn rather than only once\.?$/i.test(text.trim())) return { form: 'pw_twice' };
   if (/^(then )?goad (target|each|all|up to|that|it\b|them\b)/i.test(text.trim())) return { form: 'goad' };
+  // e2 (Symbiote Spider-Man): "Put a +1/+1 counter on target creature you control. It gains this card's other abilities." (a graveyard
+  // ability exiling the card): that creature has the card's triggered abilities for good (effects.js grant 'card_others', obj.gained)
+  if (/^it gains this card'?s other abilities\.?$/i.test(text.trim()) && def && (def.triggers || []).length && !(def.activated || []).length && !(def.statics || []).length) return { form: 'card_others', hostIs: 'that', until: null };
   // T32: 'becomes … with "During your turn, this creature has first strike."' (Restless Spire): keyword grants that hold during its
   // controller's turn only (Game#addMod yourTurn, Game#chars)
   if (gr && gr.kind === 'static' && sub.length && sub.every(x => x.op === 'grant_keyword' && x.keyword && x.condition && /^during your turn$/i.test(String(x.condition.text || '').trim())) && /^during your turn, (?:this creature|it) has [a-z ,]+\.?$/i.test(text.trim()) && untilOf(e) === 'eot' && !e.condition && obj && obj.or_self) return Object.assign({ form: 'static_now', yourTurn: true }, lastingOf(e, a));

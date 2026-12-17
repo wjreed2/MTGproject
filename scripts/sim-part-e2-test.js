@@ -2481,6 +2481,20 @@ row('Havengul Laboratory: investigate three times, crack the Clues, transform, r
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Symbiote Spider-Man: Find New Host (from the graveyard): a +1/+1 counter on target creature you control; it gains this card's other abilities");
+row('Symbiote Spider-Man finds a Hill Giant: it connects and looks at that many cards', () => {
+  const H = mk({ me: ['Symbiote Spider-Man', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sp = H.put('me:Symbiote Spider-Man', 'graveyard'); const hg = H.put('me:Hill Giant'); H.settle();
+  const was = H.t.active; H.t.active = g; g.phase = 'main1';
+  g.you.pool.push('C', 'C', 'U'); const rec = sp.def.gyAbilities[0], info = g.graveyardActivatable(sp, rec);
+  if (info) { g.activateFromGraveyard(sp, rec, info); g.you.pool.length = 0; H.settle(); } H.t.active = was;
+  check('activated: Symbiote exiled, Hill Giant has a +1/+1 counter', !!info && sp.zone === 'exile' && ((hg.counters || {})['+1/+1'] || 0) === 1, [!!info, sp.zone, hg.counters, H.log(/Symbiote|Hill Giant|gains/i, 6)]);
+  const hand0 = g.you.hand.length, gy0 = g.you.graveyard.length;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('4 combat damage: looks at 4, one to hand, three to the graveyard', g.you.hand.length - hand0 === 2 && g.you.graveyard.length - gy0 === 3, [g.you.hand.length - hand0, g.you.graveyard.length - gy0, H.log(/Hill Giant|looks|graveyard/i, 6)]);   // (and the draw step's card)
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
