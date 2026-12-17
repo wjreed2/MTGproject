@@ -2655,6 +2655,24 @@ row('Archpriest of Iona: alone 1/2; with Mistcaller (a Wizard) 2/2; Hill Giant a
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Hexdrinker: level up; LEVEL 3-7 4/4 protection from instants; LEVEL 8+ 6/6 protection from everything (only in its band)');
+for (const [lv, pt, inst, all] of [[2, '2/1', false, false], [3, '4/4', true, false], [8, '6/6', true, true]]) row('Hexdrinker at level ' + lv + ': ' + pt + (all ? ', protection from everything' : inst ? ', protection from instants' : ', no protection'), () => {
+  const TB = require('../engine2/sim/table');
+  const H = mk({ me: ['Hexdrinker'], op: ['Lightning Bolt', 'Hill Giant', 'Divination'], op2: [] }, { ai: true, cards });
+  const hx = H.put('me:Hexdrinker'); hx.counters = Object.assign({}, hx.counters, { level: lv }); H.G('me').dirty(); H.settle();
+  const g = H.G('me'), bolt = H.find('op:Lightning Bolt'), div = H.find('op:Divination'), giant = H.put('op:Hill Giant');
+  check('P/T ' + pt, H.pt('me:Hexdrinker') === pt, H.pt('me:Hexdrinker'));
+  check('from an instant: ' + inst + ', a sorcery / a creature: ' + all, TB.protectedFrom(g, hx, bolt) === inst && TB.protectedFrom(g, hx, div) === all && TB.protectedFrom(g, hx, giant) === all, TB.protTexts(g, hx));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Hexdrinker: level up {1} three times as a sorcery: 4/4', () => {
+  const H = mk({ me: ['Hexdrinker'], op: [], op2: [] }, { ai: true, cards });
+  const hx = H.put('me:Hexdrinker');
+  for (let i = 0; i < 3; i++) H.activate('me:Hexdrinker', 0, { pool: ['C'] });
+  check('three level counters, 4/4', ((hx.counters || {}).level || 0) === 3 && H.pt('me:Hexdrinker') === '4/4', [hx.counters, H.pt('me:Hexdrinker')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

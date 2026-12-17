@@ -1262,7 +1262,10 @@ SPECIAL['level up'] = (def) => {
     const pt = /^(\d+)\/(\d+)$/.exec(line);
     if (pt && !cur.pt && !cur.lines.length) { cur.pt = { p: +pt[1], t: +pt[2] }; continue; }
     // protection in a striation (702.16) is not run by the gated keyword static
-    if (/^protection from /i.test(line)) return { unread: line };
+    // (e2 Hexdrinker: "protection from instants / everything" is a line of its own: the data's protection static, kept gated by k7e.js)
+    // (only with the data's own protection static for that line, which k7e.js keeps gated: a card with words only stays unread)
+    if (/^protection from /i.test(line) && !(/^protection from (?:instants|sorceries|creatures|artifacts|enchantments|planeswalkers|everything|white|blue|black|red|green|multicolored|monocolored)\.?$/i.test(line)
+      && (def.statics || []).concat(def.abilities || []).some(r => { const a = (r && r.a) || r; return a && String(a.text || '').toLowerCase().includes(line.toLowerCase().replace(/\.$/, '')) && (a.effects || []).some(e => e && e.op === 'grant_keyword' && /^protection$/i.test(String(e.keyword || ''))); }))) return { unread: line };
     cur.lines.push({ text: line, key: levelNorm(line).replace(/\.$/, ''), kws: levelKwLine(line) });
   }
   // two striations, ascending and not overlapping, the last open-ended (711.2)
@@ -1855,6 +1858,12 @@ function protQualities(words) {
 }
 SPECIAL.protection = (def, lines) => {
   const from = []; let n = 0;
+  // e2 (Hexdrinker): a protection line below a level band is that striation's (711.2; k7e.js keeps the data's static, gated):
+  // not the card's own. Only striation lines: the card's own protection is whatever is printed above the first band.
+  { const lb = lines.findIndex(l => LEVEL_BAND.test(String(l).trim())); if (lb >= 0 && def.keywords.has('level up')) {
+    const own = lines.slice(0, lb), rest = lines.slice(lb);
+    if (rest.some(l => /^protection from /i.test(String(l).trim())) && !own.some(l => /\bprotection from\b/i.test(l))) return { param: null, restriction: null, cost: null, from: [], n: 0, notPrinted: true, striation: true };
+    lines = own; } }
   for (const l0 of lines) {
     const l = l0.replace(/^[A-Z][^—.{}]{0,40} — (?=protection from\b)/i, '');   // a flavor word before it ("Void Shields — Protection from …", 207.2d)
     const items = keywordItems(l);
