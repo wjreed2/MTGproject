@@ -940,5 +940,18 @@ for (const [r, lab, hi] of [[0.2, '5', false], [0.9, '19', true]]) row("Lae'zel'
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Wyll's Reversal: choose a spell or ability with targets, roll d20 + greatest power; 1-14 may retarget it; 15+ retarget and copy it");
+for (const [r, hi] of [[0.1, false], [0.9, true]]) row("Wyll's Reversal (" + (hi ? '15+' : '1-14') + ')', () => {
+  const H = mk({ me: ["Wyll's Reversal", 'Hill Giant'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  H.put('me:Hill Giant');
+  for (const h of H.t.games) h.rng = () => r;
+  H.respondWith('me', "Wyll's Reversal");
+  H.cast('op:Lightning Bolt', { aim: 'player:me' });
+  check('the Bolt no longer hits me', H.G('me').you.life === 40, [H.life(), H.log(/Wyll|Bolt|roll|target|cop/i, 8)]);
+  const dealt = 80 - H.G('op').you.life - H.G('op2').you.life;
+  check(hi ? 'the Bolt and its copy hit opponents: 6' : 'the Bolt hits an opponent: 3, no copy', dealt === (hi ? 6 : 3), [H.life(), H.log(/Wyll|Bolt|roll|cop/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

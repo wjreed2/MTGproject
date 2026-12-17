@@ -7429,6 +7429,7 @@ const OPS = {
       if (ctx.announcing) return false;
       if (rd.src === 'self') items = [{ kind: 'spell', g, obj: ctx.src, ctx, self: true }];
       else if (rd.src === 'cast_way') items = T ? T.stack.filter(x => x.kind === 'spell' && !x.copy && (ctx.castWayAll || []).includes(x.obj)) : [];   // T326 (Finale of Promise)
+      else if (rd.src === 'held') { const it = ctx.heldItem; items = it && T && T.stack.includes(it) ? [it] : []; }   // e2 (Wyll's Reversal: choose 'retarget' hold)
       else if (rd.src === 'tempted') { const it = ctx.temptItem; items = it && T && T.stack.includes(it) ? [it] : []; }   // T66: the spell the offer named
       else if (rd.src === 'all' && T) { const mine = k => rd.what.includes(k) ? T.stack.filter(x => x.g === g && x.ctx !== ctx && !x.manaAbility && x.kind === k) : []; items = mine('spell').concat(mine('ability')); }
       else if (rd.src === 'evt') {
@@ -8860,6 +8861,24 @@ const OPS = {
     { if (rd.form === 'retarget' && g.table) {
         const T = g.table, single = rd.single, kind = rd.kind, may = rd.may;
         const aims = it => retargetAims(g, it);
+        // e2 (Wyll's Reversal, read/choose.js): "Choose target spell or ability with one or more targets": only held for the rows
+        // after it (ctx.heldItem); "You may choose new targets for that spell or ability": that held item, not a new target
+        if (rd.hold) {
+          const [it] = chosen(g, e, ctx, () => { const cs = T.stack.slice().reverse().filter(x => stackObj(x) && x.ctx !== ctx && x.obj !== ctx.src && targetCount(x) >= 1); const o = cs.map(x => ({ it: x, aims: aims(x) })); const p = cs.length && g.pilot.chooseRetargetItem ? g.pilot.chooseRetargetItem(g, o, ctx.src, ctx.aim || null) : null; return p && cs.includes(p) ? [p] : cs.filter(x => x.g !== g).concat(cs).slice(0, 1); });
+          if (ctx.announcing) return false;
+          ctx.heldItem = it && T.stack.includes(it) ? it : null;
+          if (ctx.heldItem) g.note(`    chooses ${stackObj(ctx.heldItem).def.name}${ctx.heldItem.kind === 'ability' ? "'s ability" : ''}`);
+          return !!ctx.heldItem;
+        }
+        if (rd.held) {
+          if (ctx.announcing) return false;
+          const it = ctx.heldItem && T.stack.includes(ctx.heldItem) ? ctx.heldItem : null;
+          const o1 = it ? [{ it, aims: aims(it).filter(a => a.cands.length) }].filter(o => o.aims.length) : [];
+          if (!o1.length) return false;
+          const pick = g.pilot.chooseRetarget ? g.pilot.chooseRetarget(g, o1, ctx.src, it) : null;
+          if (!pick || !pick.to) return false;
+          setRetarget(g, pick); return true;
+        }
         const items = T.stack.filter(it => stackObj(it) && it.obj !== ctx.src && (it.kind === 'spell' || kind === 'spell or ability') && (kind !== 'instant or sorcery spell' || (it.kind === 'spell' && (it.obj.def.types.has('instant') || it.obj.def.types.has('sorcery')))) && (() => {
           const xs = aims(it); if (!xs.length) return false;
           if (single && targetCount(it) !== 1) return false;               // "with a single target" (115.7a): exactly one target, a player counted
