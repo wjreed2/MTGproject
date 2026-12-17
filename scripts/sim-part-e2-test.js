@@ -2260,6 +2260,28 @@ row('Curse of Misfortunes on op: fetches Curse of the Pierced Heart onto op, not
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Nephalia Academy: if a spell or ability an opponent controls causes you to discard a card, you may reveal it and put it on top of your library instead");
+row("Nephalia Academy: op's Mind Rot: my two cards go on top of my library, not to the graveyard", () => {
+  const H = mk({ me: ['Nephalia Academy', 'Hill Giant', 'Gray Ogre'], op: ['Mind Rot'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Nephalia Academy');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  const hg = H.put('me:Hill Giant', 'hand'), go = H.put('me:Gray Ogre', 'hand');
+  const gy0 = g.you.graveyard.length;
+  H.cast('op:Mind Rot', { aim: 'player:me', pool: ['B', 'C', 'C'] });
+  check('both on top of my library', g.you.library.slice(0, 2).includes(hg) && g.you.library.slice(0, 2).includes(go), [hg.zone, go.zone, H.log(/Nephalia|discard|reveals/i, 6)]);
+  check('nothing into my graveyard', g.you.graveyard.length === gy0, H.z('me', 'graveyard'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Nephalia Academy: my own discard is discarded as usual', () => {
+  const H = mk({ me: ['Nephalia Academy', 'Mind Rot', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Nephalia Academy');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  const hg = H.put('me:Hill Giant', 'hand'), go = H.put('me:Gray Ogre', 'hand');
+  H.cast('me:Mind Rot', { aim: 'player:me', pool: ['B', 'C', 'C'] });
+  check('both in my graveyard', hg.zone === 'graveyard' && go.zone === 'graveyard', [hg.zone, go.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

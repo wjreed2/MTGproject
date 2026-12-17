@@ -68,6 +68,7 @@ function read(e, a, def, cl) {
   const at = clean(a && a.text, def);
   const words = clean(VERB[e.op].test(own) || !cl || (own && /\bthe rest\b/.test(own)) ? own : cl, def).replace(/\.$/, '');
   const rd = { key, own, words, form: null, pub: e.op === 'reveal' };
+  if (a && a.kind === 'replacement' && require('./discard').NEPH.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return (e.rd = rd); }   // e2 (Nephalia Academy): Game#discard (nephOf)
   e.rd = rd;
   // T326 (Vault 11: Voter's Dilemma): "Each player secretly votes for …, then those votes are revealed." filed as a reveal: the vote
   // itself (read/vote.js; effects.js voteAt casts and reveals it as the ability starts to resolve)

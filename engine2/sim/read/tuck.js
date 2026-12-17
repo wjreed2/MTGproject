@@ -40,6 +40,7 @@ function read(e, a, def, cl) {
   const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
   e.rd = rd;
+  if (a && a.kind === 'replacement' && require('./discard').NEPH.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return rd; }   // e2 (Nephalia Academy): Game#discard (nephOf)
   classify(e, rd, words, lc(a && a.text), a, def);
   return rd;
 }

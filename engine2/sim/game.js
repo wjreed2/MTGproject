@@ -2041,6 +2041,13 @@ class Game {
     const by = opts && opts.by;
     const mad = obj.def.alternative.some(a => a.name === 'madness');
     const opp = by && by !== this && !mad ? RDI.oppDiscardOf(obj.def) : null;
+    // e2 (Nephalia Academy, read/discard.js nephOf): an opponent's spell or ability makes you discard: you may reveal the card and put it
+    // on top of your library instead (614.1a: it is not discarded). The AI keeps a nonland card that way (a land when it has few)
+    if (!mad && !opp && by && by !== this && obj.zone === 'hand' && this.bf.some(o => RDI.nephOf(o.def))) {
+      const yes = this.isHuman && this.pilot.chooseMay ? !!this.pilot.chooseMay(this, { src: this.bf.find(o => RDI.nephOf(o.def)) }, `reveal ${obj.def.name} and put it on top of your library instead of discarding it`)
+        : (!obj.def.isLand || this.bf.filter(o => o.def.isLand).length < 5);
+      if (yes) { this.note(`reveals ${obj.def.name} and puts it on top of the library instead of discarding it`); this.revealed && this.revealed([obj], 'hand'); this.move(obj, 'library'); return false; }
+    }
     this.note(`discard ${obj.def.name}${mad ? ' (madness: into exile)' : opp ? ' (an opponent made them: onto the battlefield instead)' : ''}`);
     // e2 (Library of Leng, read/discard.js lengOf): a discard an effect makes may go on top of the library instead
     const leng = !mad && !opp && opts && opts.effect && this.bf.some(o => RDI.lengOf(o.def))
