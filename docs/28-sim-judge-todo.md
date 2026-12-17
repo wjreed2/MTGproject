@@ -1645,3 +1645,91 @@ toughness, wideLethal counts one trampler per opponent whatever they block with,
 covered. 400 games each arm on the unmodified list: identical (49 / 49) — in 200 traced games Chronicle (one copy, six
 mana) was never on the battlefield when a loop attacked (0 of 28). The tests (scripts/sim-pilot-strategy-test.js) show
 the line itself.
+
+## Sixteenth round — five more house decks that play differently (2026-12-17)
+
+Five EDHREC-average lists whose plans the 88 house decks do not cover, added to the house pool
+(`engine2/fixtures/decks`, `judged-decks.json`), each with every card VERIFIED in the catalogue (the tracker's count at
+439f949b) and passing the whole playtest deck check (static, per-card pass, sweep, works-elsewhere waiver) against the
+house pool as it is with them in it.
+
+| deck | plan | win rate (60 pods × 4, par 25%) | judge (rounds 1 → 2) |
+|---|---|---|---|
+| `edhrec-ygra-food` (Ygra, Eater of All) | other creatures are Food: sacrifice, counters | 23% → 21% | 7.4 → 7.3 |
+| `edhrec-chatterfang-squirrels` (Chatterfang, Squirrel General) | Squirrel tokens, forage, sacrifice | 26% → 25% | 7.3 → 7.4 |
+| `edhrec-atla-eggs` (Atla Palani, Nest Tender) | eggs that die into creatures off the top | 19% → 18% | 8.0 → 7.0 |
+| `edhrec-glarb-toplibrary` (Glarb, Calamity's Augur) | lands and big spells off the top of the library | 13% → 13% | 7.3 → 7.5 |
+| `edhrec-ghyrson-pingers` (Ghyrson Starn, Kelermorph) | 1-damage pingers, each doubled | 13% → **46%** (high) | 7.3 → 7.0 |
+
+"Before" is the start of the round, "after" this commit. Ghyrson's jump is the fix below (it had been shooting its own
+pingers); 46% is inside the pool's range (Lonis 4% to Light-Paws 85%) but over the 45% line the fourteenth round flagged: watch it.
+
+### Choosing them
+
+The EDHREC top commanders (year, month, week: 130), minus the 33 already in the pool: 97 average lists, scored against
+the catalogue's per-card state (the card lock's `--catalog` rule, dumped per card). 34 lists were VERIFIED in full. Every
+one was then put through the whole deck check: **only Ygra passed as fetched**. The rest stopped on one to six cards,
+nearly all "the deck check never saw this work". The same holds for the house pool itself: on the current engine only
+12 of the 91 lock-checked house decks have no problem card, so with the strict coverage gate on, the judged pool that
+actually seats is about a dozen decks (`playtest_deck_checks`, account 0). Adding decks that pass is worth more than it
+looked.
+
+Where a list stopped only on a coverage line, the card was played on the seat harness; when it played right, it was
+swapped for the commander's most-included card of the same type (EDHREC commander page, VERIFIED, not already in the
+list). Each fixture lists its swap under `changed`:
+
+- Atla Palani: Marauding Raptor → Hulking Raptor
+- Glarb: Thassa's Oracle → Loot, Exuberant Explorer
+- Ghyrson Starn: Smash to Dust → Fierce Guardianship, Spikefield Hazard → Consider, Urabrask // The Great Work → Young Pyromancer,
+  and Scalding Viper → Firespitter Whelp (see the precheck item under Still open)
+- Chatterfang: Verdant Command → Tear Asunder
+- Ygra: Mirkwood Bats → Warren Soultrader (Ygra passed as fetched while the 27 trial lists were in the folder; with the
+  pool as it ships the sweep no longer reaches Mirkwood Bats' trigger)
+
+Not taken: Zaxara (X spells: Unbound Flourishing is the deck), Animar (Temur Sabertooth is the deck), Bello, Voja (Elves
+again), Gishath and The First Sliver (tribes already in the pool).
+
+### Played wrong although VERIFIED (fixed, rows in `scripts/sim-part-house5-test.js`)
+
+- **Ghyrson Starn, Kelermorph** dealt its 2 damage to the *source* of the 1 damage, so it shot its own Electrostatic
+  Field, Kessig Flamebreather and Chandra's Incinerator on every ping (seen in judge round 1's traces, not flagged by
+  the judge). "to that permanent or player" after a "deals damage to a permanent or player" trigger is now the one dealt
+  the damage (`read/damage.js` `it: 'dealt'`; effects.js takes `evt.to`, else `evt.victim`).
+- **Primordial Hydra**: "double the number of +1/+1 counters on this creature" was filed as the player's own counters
+  (Aetheric Amplifier's form) and doubled nothing (`read/put_counter.js`: not `players` when the words name the permanent).
+- **Neverwinter Hydra**: "roll X d6 … the total of those results" was unread; the Hydra entered as a 0/0 and died
+  (`filter.js`: rolled once through `rollDiceN`, X as paid, 0 when not cast).
+- **The Goose Mother**: "half X, rounded up" was a gap when it was not cast (reanimated, cheated in): X is 0 (107.3m), as
+  bare X already was (`filter.js`, both half-X paths).
+- **A once-each-turn trigger that moves its own source** (Pantlaza's discover into a sweeper) crashed the game
+  (`src.used` reset by the zone change, 400.7): the old object's state is marked.
+
+### Pilot misplays the judge found (fixed)
+
+- **Decking itself on purpose.** Ygra cast Season of Gathering for "draw cards equal to the greatest power" with Ygra at
+  132 power and lost on the spot; Glarb did the same with mandatory draws. `effects.estimate` scores a draw of more cards
+  than the library holds at −100 (704.5b), so no mode chooser or cast decision takes it.
+- **Eating its lands.** Ghyrson flashed back Lava Dart ("Sacrifice a Mountain") on two lands, three times in two rounds.
+  An alternative cost that sacrifices a land is not used under six lands.
+
+### Judge rounds
+
+`sim-judge.js --dir <the five + Chulane, Korvold, Talrand> --games 12 --cover --model sonnet`, seeds 1501 and 1502 (round
+2 on this commit's engine). Mean turn score 7.30 (435 turns) → 7.30 (424 turns); **no `engine_suspect`** either round. Every
+`other`, `wasted_activation` and `pointless_cast` note was read against the trace: the Ghyrson error above was found
+that way. Also checked and right: Manabarbs with Ghyrson (a land tapped costs 1 + 2: Manabarbs is a source its controller
+controls), Marauding Raptor, Thassa's Oracle, Spikefield Hazard, Smash to Dust, Nyxborn Hydra, Torment of Hailfire, Chimil,
+Glorious Sunrise, Unbound Flourishing, Sunbird's Invocation, Mirkwood Bats (each played on the seat harness).
+
+### Still open
+
+- Temur Sabertooth: the AI pays {1}{G} and then declines to bounce, even a Wall of Omens (a person's answer works).
+- Drawing into an opponent's Razorkin Needlehead at low life (The One Ring, Idol of Oblivion) killed two pilots.
+- Frantic Search discarding the creatures it then had mana to cast.
+- The deck check does not read `card-lock-proven.json`: a card proven by a play row still blocks a deck when its sweep
+  never reaches it (a policy question, not changed here).
+- **The push gate's precheck misattributes a coverage record in its targeted tier** (`precheck-cards.js`, card pass with
+  `opt.only`): Scalding Viper in the Ghyrson list got "never saw this work: Return target nonland permanent to its owner's
+  hand" (Hullbreaker Horror's clause, a sparring deck's card); the full lock passes Viper. Viper was swapped out to ship.
+- Testing note: a pool snapshot written after a deck was loaded carries the old readings (`e.rd` is kept on the IR);
+  re-snapshot after any reader change before sweeping or judging.

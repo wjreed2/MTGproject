@@ -14922,6 +14922,8 @@ function dealDamage(g, e, ctx) {
       if (!p && (rd.player === 'evt' || rd.player === 'defending') && ctx.evt && ctx.evt.opp && ctx.evt.opp.dead) { if (!ctx.announcing) g.note('    the player it names has left the game'); return false; }
       if (!p) return skip(g, ctx, 'damage: no player for "' + rd.player + '" here'); to = [{ pick: p }]; break; }
     case 'it': {
+      // house5 (read/damage.js 'dealt'): the permanent or player the event's damage was dealt to (Ghyrson Starn)
+      if (rd.it === 'dealt') { const ev = ctx.evt || {}; if (ev.to) to = ev.to.zone === 'battlefield' ? [{ pick: { obj: ev.to } }] : []; else { const pk = ev.victim && !ev.victim.eliminated && !ev.victim.dead ? pickOf(g, ev.victim) : null; to = pk ? [{ pick: pk }] : []; } break; }
       const objs = rd.it === 'picked' ? (ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(x => x && x.def))] : []).slice(0, 1) : rd.it === 'aim' ? ((rd.after && ctx.picked && ctx.picked.get(rd.after)) || []) : rd.it === 'host' ? [ctx.src && ctx.src.attachedTo] : rd.it === 'last' ? (ctx.last || []) : [ctx.evt && ctx.evt.obj];
       to = objs.filter(o => o && o.def && o.zone === 'battlefield').map(o => ({ pick: { obj: o } }));
       break;
@@ -16752,7 +16754,11 @@ function estimate(g, list, ctx) {
       case 'copy_permanent': v += 3; break;
       case 'remove_counter': if (/\btime counters? from target permanent or suspended card\b/i.test(String(e.text || '')) && g.you.exile.some(o => g.suspendedNow(o))) v += 2; break;   // T326 (Shivan Sand-Mage): our suspended card sooner   // T326 (Shivan Sand-Mage): our suspended card sooner
       case 'gain_control': if (e.rd && e.rd.form === 'opp_chooses' && g.livingOpps().some(p => p.game && p.game.bf.some(o => p.game.isCreature(o)))) v += 4; break;   // T326 (Sakashima's Will): a creature for good
-      case 'draw': if (s == null || s === 'you' || s === 'all') v += 2; break;
+      case 'draw': if (s == null || s === 'you' || s === 'all') {
+        // house5: a draw that would empty the library loses the game at the next check (704.5b): never worth it (Season of
+        // Gathering's "draw cards equal to the greatest power" with Ygra at 132)
+        let n = null; if (g.you && g.you.library) try { n = F.quantity(g, e.n || { kind: 'fixed', value: 1 }, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { n = null; }
+        const lib = g.you && g.you.library; v += lib && typeof n === 'number' && Number.isFinite(n) && n > lib.length ? -100 : 2; } break;
       case 'search_library': case 'reanimate': case 'return_from_gy': v += 3; break;
       case 'damage': { const f = e.target && e.target.object; const w = e.target && e.target.who;
         if (f && f.all && f.controller !== 'opp' && (f.types || []).includes('creature')) v -= 50;      // sweeper: wrecks your own board
