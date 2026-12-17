@@ -1228,6 +1228,16 @@ function finishDef(def) {
     const m = /^(earthbend (?:\d+|x)(?:, where x is [^.]+)?)\.$/i.exec(l0);
     if (m) { const n = /^earthbend (\d+)/i.exec(m[1]); def.abilities.push({ kind: 'static', text: m[1] + '.', effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: n ? { kind: 'fixed', value: +n[1] } : { kind: 'variable', formula: m[1].replace(/^earthbend x, where x is /i, '') }, target: { who: 'any', object: { controller: 'you', types: ['land'] }, n_targets: 1 }, text: m[1] + '.' }] }); }
   }
+  // e2 (Greymond, Avacyn's Stalwart): "As ~ enters, choose two abilities from among A, B, and C. <Subject> have each of the chosen
+  // abilities." filed as a static holding a modal of grant_keyword: one grant per ability, each only while it was chosen as this
+  // entered (read/choose.js 'keywords', obj.chosenKws; Game#chars)
+  for (const a of def.abilities) {
+    const es = a && a.kind === 'static' && a.effects, md = es && es.length === 1 && es[0] && es[0].op === 'modal' && es[0].modes;
+    if (!md || !/^as .+? enters, choose (?:one|two|three|an?) abilit(?:y|ies) from among [a-z ,]+\. [^.]+ ha(?:ve|s) each of the chosen abilities\.?$/i.test(String(a.text || '').trim())) continue;
+    const opts = (md.options || []).map(o => [].concat(o));
+    if (!opts.length || !opts.every(o => o.length === 1 && o[0] && o[0].op === 'grant_keyword' && o[0].keyword)) continue;
+    a.effects = opts.map(o => Object.assign({}, o[0], { chosenOnly: true, text: String(a.text).replace(/^[^.]+\.\s*/, '') }));
+  }
   let level = 0;                                     // Class enchantments: abilities after "Level N" need that level
   // T88: an amass effect with no words of its own reads its ability's (read/keyword.js amassOf, cached on the effect)
   { const RK = require('./read/keyword'), walkA = (a, es) => { for (const e of es || []) { if (e && typeof e === 'object') RK.amassOf(e, a); if (e && e.sub) walkA(a, e.sub); } };

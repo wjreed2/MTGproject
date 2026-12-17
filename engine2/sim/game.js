@@ -535,7 +535,7 @@ class Game {
       if (e.condition) { ctx.src = ce.holder ? obj : src; const cr = ce.holder ? F.condition(this, e.condition, { src: obj, obj }) : this._staticCond(c, e.condition, ctx); if (cr == null && e.op === 'grant_keyword') this.skip(src.def.frontName || src.def.name, 'grant_keyword: condition not read: ' + (e.condition.text || '(no words)')); if (cr !== true) continue; }
       ctx.src = src;
       if (COV.COV.on) COV.staticHit(src, ce.rec, this);
-      if (e.op === 'grant_keyword') { if (e.keyword && !(blk && (src.ts || 0) < blk.ts)) grantStatic(ch, RD_GK.read(e, ce.rec && ce.rec.a, src.def), src); continue; }
+      if (e.op === 'grant_keyword') { if (e.keyword && !(blk && (src.ts || 0) < blk.ts) && !(e.chosenOnly && !(src.chosenKws || []).includes(String(e.keyword).toLowerCase()))) grantStatic(ch, RD_GK.read(e, ce.rec && ce.rec.a, src.def), src); continue; }   // (e2 chosenOnly: Greymond's chosen abilities)
       if (e.op !== 'pump') continue;
       const rd = e.rd && e.rd.key === 'each' ? e.rd : PUMP.of(e, ce.rec && ce.rec.a.text);    // read/pump.js
       if (rd.unread || rd.covered || rd.double || rd.switch || rd.colour || rd.crewBonus) continue;
@@ -1517,10 +1517,16 @@ class Game {
     if (obj.manaKw && obj.manaKw.length) { for (const kw of obj.manaKw) this.addMod(obj, { kw }); this.note(`    ${obj.def.name} gains ${obj.manaKw.join(', ')} (the mana spent on it)`); obj.manaKw = null; }
     // P48: "As this enters, choose a color / a creature type / a card name / a number / a card type" (614.12; read/choose.js
     // def.rdChoose): made as it enters, kept on this object while it stays (a new object chooses again, 400.7).
-    obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenParity = null;
+    obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenParity = obj.chosenKws = null;
     obj.secret = null;   // T344: which of its choices are still secret (choose.js secret; read/activated.js reveal_choice shows one)
     for (const c of RCH.enterChoices(obj.def)) {
       if (c.unread) { this.skip(obj.def.name, 'choice as it enters not read: ' + String(c.unread).slice(0, 80)); continue; }
+      if (c.kind === 'keywords') {   // e2 (Greymond): the person is asked; the AI takes them in the order of its own liking
+        const pref = ['double strike', 'first strike', 'lifelink', 'deathtouch', 'flying', 'trample', 'vigilance', 'haste', 'menace', 'reach', 'hexproof', 'indestructible'];
+        let ks = this.pilot.chooseKeywords ? [].concat(this.pilot.chooseKeywords(this, obj, c.opts.slice(), c.n) || []).filter(k => c.opts.includes(k)).slice(0, c.n) : null;
+        if (!ks || ks.length !== c.n) ks = c.opts.slice().sort((x, y) => (pref.indexOf(x) < 0 ? 99 : pref.indexOf(x)) - (pref.indexOf(y) < 0 ? 99 : pref.indexOf(y))).slice(0, c.n);
+        obj.chosenKws = ks; this.note(`    ${obj.def.name}: chooses ${ks.join(' and ')}`); continue;
+      }
       if (c.kind === 'card_type') { obj.chosenCardType = this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, c.opts || CARD_TYPES, null, { own: !!c.own }) : 'creature'; this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); }
       else if (c.kind === 'creature_type') { obj.chosenType = this.pilot.chooseCreatureType ? this.pilot.chooseCreatureType(this, obj, c) : null; if (obj.chosenType) this.note(`    ${obj.def.name}: chooses ${obj.chosenType}`); }
       else if (c.kind === 'color') { const k = this.pilot.chooseColor ? this.pilot.chooseColor(this, obj, { choice: c }) : null; obj.chosenColor = /^[WUBRG]$/.test(k || '') && k !== c.not ? k : 'WUBRG'.split('').find(x => x !== c.not); this.note(`    ${obj.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[obj.chosenColor]}`); }

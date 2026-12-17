@@ -93,6 +93,9 @@ function enterChoices(def) {
     let r = w ? phrase(w) : null;
     if (!r && w && /^a colou?r and a creature type$/.test(w)) { out.push({ kind: 'color' }, { kind: 'creature_type' }); continue; }
     if (!r && w && namedModes(def)) r = { kind: 'named', opts: namedModes(def) };
+    // e2 (Greymond, Avacyn's Stalwart): "choose two abilities from among first strike, vigilance, and lifelink" (cards.js keeps
+    // one grant per ability, each only while it is among obj.chosenKws)
+    if (!r && w) { const km = /^(one|two|three|an?) abilit(?:y|ies) from among ([a-z ,]+?)$/.exec(w); if (km) { const opts = km[2].split(/,? and |, /).map(x => x.trim()).filter(Boolean); const n = { a: 1, an: 1, one: 1, two: 2, three: 3 }[km[1]]; if (opts.length > n) r = { kind: 'keywords', n, opts }; } }
     if (!r && w && def.chooseCardType && /^a card type\b/.test(w)) r = { kind: 'card_type', opts: CARD_TYPES.slice() };
     // the land type chosen as it enters: whose land takes it ("this land is / lands you control are the chosen type": ours; an Aura: the enchanted land's)
     if (r && r.kind === 'basic_land_type') r = /\benchanted land is the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'enchanted' }) : /\b(?:this land is|lands you control are) the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'yours' }) : { unread: l };

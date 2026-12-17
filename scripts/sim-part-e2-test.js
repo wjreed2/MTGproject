@@ -1387,5 +1387,18 @@ row("Zurgo, Thunder's Decree", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Greymond, Avacyn's Stalwart: as it enters, choose two of first strike, vigilance, lifelink; Humans you control have them");
+row("Greymond, Avacyn's Stalwart", () => {
+  const H = mk({ me: ["Greymond, Avacyn's Stalwart", 'Elite Vanguard', 'Gray Ogre'], op: ['Elite Vanguard'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'); const ev = H.put('me:Elite Vanguard'), og = H.put('me:Gray Ogre'), oev = H.put('op:Elite Vanguard'); const gr = H.put("me:Greymond, Avacyn's Stalwart");
+  const kw = (h, o) => ['first strike', 'vigilance', 'lifelink'].filter(k => h.hasKw(o, k)).join(',');
+  check('the AI chooses first strike and lifelink as it enters', JSON.stringify(gr.chosenKws) === '["first strike","lifelink"]' && H.log(/chooses first strike and lifelink/, 4).length === 1, [gr.chosenKws]);
+  check('your Humans (Elite Vanguard, Greymond) have exactly those; your Ogre and the opponent\'s Human do not', kw(g, ev) === 'first strike,lifelink' && kw(g, gr) === 'first strike,lifelink' && kw(g, og) === '' && kw(a, oev) === '', [kw(g, ev), kw(g, gr), kw(g, og), kw(a, oev)]);
+  const H2 = mk({ me: ["Greymond, Avacyn's Stalwart", 'Elite Vanguard'], op: [], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me'); g2.pilot.chooseKeywords = () => ['vigilance', 'lifelink']; const ev2 = H2.put('me:Elite Vanguard'); H2.put("me:Greymond, Avacyn's Stalwart");
+  check('a person\'s choice (vigilance, lifelink) is the one granted', kw(g2, ev2) === 'vigilance,lifelink', kw(g2, ev2));
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
