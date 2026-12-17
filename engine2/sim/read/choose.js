@@ -188,6 +188,9 @@ function readWords(w, e, a, def) {
     const r = nx && nx.op === 'restriction' ? require('./restriction').of(nx, a) : null;
     if (r && r.form === 'attack_at' && r.attackAt === 'random_opp') return { form: 'by', by: 'attack_at' };
   }
+  // T326 (Abby, Merciless Soldier): "Abby enters under the control of an opponent of your choice." filed as a choose in the
+  // replacement: read/replacement.js enter_under_opp (rdReps.enterUnderOpp, Game#move) does it
+  if (a && a.kind === 'replacement' && /^(?:~|this (?:creature|permanent)|[a-z][a-z0-9,' -]*?) enters(?: the battlefield)? under the control of an opponent of your choice$/.test(t) && (() => { try { const R = require('./replacement'); const r = R.read({ a: JSON.parse(JSON.stringify(a)) }, def); return !!r && r.form === 'enter_under_opp'; } catch (_) { return false; } })()) return { form: 'by', by: 'replacement' };
   // e2 (O-Kagachi Made Manifest): "defending player chooses a nonland card in your graveyard" is the return's after it (reanimate 'opp_choice')
   if (/^defending player chooses an? (?:nonland )?card in your graveyard$/.test(t) && a && Array.isArray(a.effects)) {
     const nx = a.effects[a.effects.indexOf(e) + 1];

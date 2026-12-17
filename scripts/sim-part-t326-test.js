@@ -15853,5 +15853,17 @@ for (const poison of [3, 2]) row(`op at ${poison} poison: my upkeep ${poison >= 
   check(poison >= 3 ? 'one more card than the draw step' : 'only the draw step', drawn === (poison >= 3 ? 1 : 0), [drawn, H.log(/Hatchery|chooses|draws/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Abby, Merciless Soldier: "When you cast this spell, create … Cordyceps Infected equal to the amount of mana spent to cast it. Abby
+// enters under the control of an opponent of your choice." (read/replacement.js enter_under_opp; the data's choose is that one's))
+console.log('Abby, Merciless Soldier: on cast, 1/1 Cordyceps Infected per mana spent; enters under an opponent of my choice');
+row('cast for 3: three Cordyceps Infected for me; Abby on an opponent\'s battlefield, still my card', () => {
+  const H = mk({ me: ['Abby, Merciless Soldier'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const ab = H.cast('me:Abby, Merciless Soldier', { pool: ['R', 'G', 'C'] }); H.settle();
+  check('three Cordyceps Infected (1/1, mine)', g.bf.filter(x => x.def.name === 'Cordyceps Infected').length === 3 && g.bf.filter(x => x.def.name === 'Cordyceps Infected').every(x => g.chars(x).power === 1), g.bf.map(x => x.def.name));
+  const on = [o, o2].find(h => h.bf.some(x => x.def.name === 'Abby, Merciless Soldier'));
+  check('Abby under an opponent\'s control, not mine', !!on && !g.bf.some(x => x.def.name === 'Abby, Merciless Soldier'), [g.bf.map(x => x.def.name), o.bf.map(x => x.def.name), o2.bf.map(x => x.def.name), H.log(/Abby|control/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
