@@ -396,6 +396,7 @@ function family(s) {
   // T326 (Wanderwine Farewell: "… for each permanent returned to its owner's hand this way"): the permanents the bounce before it
   // moved from the battlefield to a hand, anyone's (effects.js bounce ctx.bouncedWay; a token counts, it went there before it ceased to exist)
   if (/^for each (?:nonland )?permanent returned to (?:its owner's|their owners') hands? this way$/.test(s)) return { what: 'count', count: 'bouncedWay', t22: true };   // T203: the bounce before it (ctx.handWay; Paradoxical Outcome)
+  if (/^for each creatures? returned to (?:your )?hand this way$/.test(s)) return { what: 'count', count: 'bouncedWay', t22: true };   // T326 (The Eagles Are Coming!: the bounce before it, its delayed token trigger)
   if (/^for each card manifested this way$/.test(s)) return { what: 'count', count: 'manifestedWay', t22: true };   // T180: the manifest before it (ctx.manifestedWay; Kozilek, the Broken Reality)
   // T22: 'the greatest power among creature cards put into your graveyard this way' (Discerning Taste): the cards the step
   // before really put there (effects.js toGraveyards ctx.milled), as they are in the graveyard

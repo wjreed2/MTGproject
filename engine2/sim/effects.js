@@ -15253,7 +15253,7 @@ function runList0(g, list, ctx) {
     // its own; it acts on the fight's own target, which "it" of its condition also means (Hog-Monkey Rampage, Tail Swipe)
     if (e && e.fightOwn) {
       if (ctx.announcing) continue;
-      const k = FIGHT_OWN.get(e.fightOwn), mine = ((k && ctx.picked && ctx.picked.get(k)) || []).find(o => o && o.zone === 'battlefield' && g.isCreature(o) && legalTarget(g, o, ctx));
+      const k = FIGHT_OWN.get(e.fightOwn), mine = ((k && ctx.picked && ctx.picked.get(k)) || (ctx.picked && ctx.picked.get(e)) || []).find(o => o && o.zone === 'battlefield' && g.isCreature(o) && legalTarget(g, o, ctx));   // (T326: the person's pick, kept under this effect: Savage Punch)
       if (!mine) continue;                                         // the target is gone or illegal: nothing to act on (608.2b)
       ctx.last = [mine];
       if (!ctx.obj && !(ctx.evt && ctx.evt.obj)) ctx.obj = mine;   // "if it has power 4 or greater" (filter.js pt 'that': ctx.obj)

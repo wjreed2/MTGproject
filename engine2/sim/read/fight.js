@@ -145,6 +145,12 @@ function parse(def) {
       // target (one target, chosen once: effects.js runList follows e.fightOwn to the fight's own pick)
       if (rd && rd.those) { const stamp = x => { if (!x || x === e) return; if (x.op === 'branch') (x.sub || []).forEach(stamp); Object.defineProperty(x, 'fightOwn', { value: e, enumerable: false, writable: true, configurable: true }); };
         listOf(a.effects, []).forEach(stamp); }
+      // T326 (Savage Punch): "Ferocious — The creature you control gets +2/+2 until end of turn before it fights if …": the effect before
+      // a "target creature you control fights …" fight is on that fight's own target (no target of its own)
+      if (rd && rd.who === 'target_own' && !rd.those && Array.isArray(a.effects)) { const i = a.effects.indexOf(e);
+        for (const x of a.effects.slice(0, Math.max(0, i))) if (x && /^the creature you control gets [+-]\d+\/[+-]\d+ until end of turn before it fights\b/i.test(String(x.text || '').trim())) {
+          const stamp = y => { if (!y || y === e) return; if (y.op === 'branch') (y.sub || []).forEach(stamp); else { Object.defineProperty(y, 'fightOwn', { value: e, enumerable: false, writable: true, configurable: true }); if (y.target && y.target.n_targets) y.target = Object.assign({}, y.target, { n_targets: undefined, object: Object.assign({}, y.target.object, { text: 'the creature you control' }) }); } };   // (one target: the fight's own)
+          stamp(x); } }
     }
   }
   return def;

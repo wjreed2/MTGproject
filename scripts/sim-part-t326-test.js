@@ -15006,5 +15006,65 @@ row("Gideon +2 on op's Hill Giant: on op's next turn it attacks Gideon; op's Gra
   check('no gaps', H.skips().length === 0, H.skips());
 });
 }
+// ── T326 day E ──
+// (Okiba Reckoner Raid: "III — Exile this Saga, then return it to the battlefield transformed under your control." with the exile
+// filed without a target (cards.js: this permanent))
+console.log("Okiba Reckoner Raid: I, II drain 1; III exile it and return it transformed (Nezumi Road Captain)");
+row('three chapters: each opponent lost 2, I gained 2; Nezumi Road Captain now', () => {
+  const OK = 'Okiba Reckoner Raid // Nezumi Road Captain';
+  const H = mk({ me: [OK], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); const l = [g, o, o2].map(h => h.you.life);
+  const sg = H.put('me:' + OK); H.settle();
+  if (!((sg.counters || {}).lore)) { g.addCounter(sg, 'lore', 1); H.settle(); }
+  g.addCounter(sg, 'lore', 1); H.settle(); g.addCounter(sg, 'lore', 1); H.settle();
+  check('I gained 2, each opponent lost 2', g.you.life - l[0] === 2 && l[1] - o.you.life === 2 && l[2] - o2.you.life === 2, [H.life(), H.log(/Okiba|chapter/i, 8)]);
+  check('Nezumi Road Captain', g.bf.some(x => x.def.name === 'Nezumi Road Captain'), [H.bf('me'), H.log(/Okiba|exile|transform|return/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Moment of Truth: "Put one of those cards into your hand, one into your graveyard, and one on the bottom of your library."
+// (read/mill.js the elided "put"))
+console.log("Moment of Truth: top three: one to hand, one to graveyard, one to the bottom");
+for (const ai of [true, false]) row(`three cards, one each way, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Moment of Truth', 'Gray Ogre', 'Hill Giant', 'Craw Wurm'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); for (const n of ['Craw Wurm', 'Hill Giant', 'Gray Ogre']) top(H, 'me:' + n); H.settle();
+  if (!ai) H.ans.cards = ['Hill Giant'];
+  const h0 = g.you.hand.length, gy0 = g.you.graveyard.length, lib0 = g.you.library.length;
+  H.cast('me:Moment of Truth', { pool: ['U', 'C'] }); H.settle();
+  const three = ['Gray Ogre', 'Hill Giant', 'Craw Wurm'], inH = g.you.hand.filter(x => three.includes(x.def.name)), inG = g.you.graveyard.filter(x => three.includes(x.def.name)), bot = g.you.library[g.you.library.length - 1];
+  check('one to hand', inH.length === 1, [g.you.hand.map(x => x.def.name), H.log(/Moment|hand|graveyard|bottom/i, 8)]);
+  check('one to graveyard (and the spell)', inG.length === 1, g.you.graveyard.map(x => x.def.name));
+  check('one on the bottom', three.includes(bot.def.name) && !inH.includes(bot) && !inG.includes(bot), bot && bot.def.name);
+  if (!ai) check('the person kept Hill Giant', inH[0] && inH[0].def.name === 'Hill Giant', inH.map(x => x.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Savage Punch: "Ferocious — The creature you control gets +2/+2 until end of turn before it fights if you control a creature with
+// power 4 or greater" (read/fight.js: the pump is on the fight's own target, no target of its own))
+console.log("Savage Punch: my creature fights theirs; ferocious: mine gets +2/+2 first");
+for (const fer of [true, false]) row(`Gray Ogre (2/2) fights op's Hill Giant (3/3), ${fer ? 'with Craw Wurm (6/4): Ogre 4/4 survives, Giant dies' : 'no 4-power creature: Ogre dies'}`, () => {
+  const H = mk({ me: ['Savage Punch', 'Gray Ogre', 'Craw Wurm'], op: ['Hill Giant'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), o = H.G('op'); const og = H.put('me:Gray Ogre'); if (fer) H.put('me:Craw Wurm'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.ans.targets = { seq: [['Gray Ogre'], ['Hill Giant']] };
+  H.cast('me:Savage Punch', { pool: ['G', 'C'] }); H.settle();
+  if (fer) { check('Ogre alive, Giant dead', og.zone === 'battlefield' && hg.zone !== 'battlefield', [og.zone, hg.zone, H.log(/fight|Punch|\+2/i, 8)]);
+    check('Craw Wurm not pumped', !g.bf.some(x => x.def.name === 'Craw Wurm' && g.chars(x).power !== 6), g.bf.map(x => x.def.name + ' ' + g.chars(x).power)); }
+  else check('Ogre dead, Giant alive', og.zone !== 'battlefield' && hg.zone === 'battlefield', [og.zone, hg.zone, H.log(/fight|Punch/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (The Eagles Are Coming!: "Choose target creature you own. If this spell was kicked, instead choose any number of target creatures
+// you own. Return each chosen creature to your hand. At the beginning of the next upkeep, create a 4/4 … Bird Soldier … for each
+// creature returned to your hand this way." (read/bounce.js the choice is the return's target))
+console.log("The Eagles Are Coming!: return one (kicked: any number) of my creatures; next upkeep a 4/4 flying Bird Soldier for each");
+for (const kicked of [false, true]) row(`${kicked ? 'kicked: Gray Ogre and Hill Giant' : 'Gray Ogre'} to hand; next upkeep ${kicked ? 2 : 1} Bird Soldier(s)`, () => {
+  const H = mk({ me: ['The Eagles Are Coming!', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); const og = H.put('me:Gray Ogre'), hg = H.put('me:Hill Giant'); H.settle();
+  H.ans.targets = kicked ? ['Gray Ogre', 'Hill Giant'] : 'Gray Ogre';
+  H.cast('me:The Eagles Are Coming!', Object.assign({ pool: kicked ? ['W', 'W', 'W', 'C', 'C', 'C'] : ['W', 'C'], keepTurn: true }, kicked ? { kicked: true } : {})); H.settle();
+  const back = [og, hg].filter(x => x.zone === 'hand').length;
+  check(`${kicked ? 2 : 1} returned`, back === (kicked ? 2 : 1), [og.zone, hg.zone, H.log(/Eagles|return|hand/i, 8)]);
+  H.turn('op', {});
+  const birds = g.bf.filter(x => x.isToken && /Bird Soldier/.test(x.def.name)).length;
+  check(`${back} Bird Soldier(s)`, birds === back, [birds, H.log(/Bird|Eagles/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

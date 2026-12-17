@@ -1709,6 +1709,8 @@ function keywordTriggers(def) {
       const B = [...String(r.a.text || '').matchAll(/\[(with [a-z]+)\]/gi)].map(m => m[1].toLowerCase());
       if (ob && !ob.text && !ob.mv_cmp && B.length === 1 && !/^with mana\b/.test(B[0])) ob.text = B[0];
     }
+    // T326 (Okiba Reckoner Raid): "Exile this Saga" filed with no target: this permanent, as the data files Fable of the Mirror-Breaker's
+    if (e && e.op === 'exile' && !e.target && /^exile this (?:saga|creature|permanent|enchantment|artifact|land)\.?$/i.test(String(e.text || '').trim())) e.target = { who: 'you', object: { or_self: true } };
     // T326: "Turn target creature face down. It's a 2/2 Cyberman artifact creature." filed as set_pt (Cyber Conversion): a face-down
     // turn (read/transform_flip.js), its "it's a …" the face-down characteristics
     if (e && e.op === 'set_pt' && /^(?:you may )?turn target [a-z' ]+ face down\. it's an? \d+\/\d+ [a-z ]*creature\.?$/i.test(String(e.text || ''))) { e.op = 'transform_flip'; delete e.rd; delete e.n; }
