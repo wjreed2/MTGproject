@@ -13244,6 +13244,25 @@ function downPiles(g, e, ctx, rd) {
   // into a face-down pile and a face-up pile (pilot.chooseSeparatePiles, 'facedown': the first pile is face down); you choose one
   // without seeing the face-down cards (pilot.choosePile 'hand_facedown'); it goes to your hand, the other to your graveyard
   if (ctx.announcing) return false;
+  // T326 (Riddles in the Dark; read/reveal.js piles_down who 'opp_picks'): you separate them, face-down pile first; an opponent you
+  // choose picks the pile for your hand not seeing the face-down cards (pilot.choosePile 'other_hand_facedown'); the other to your graveyard
+  if (rd.who === 'opp_picks') {
+    const cards = g.you.library.slice(0, rd.n);
+    if (!cards.length) return false;
+    const os = g.table ? g.livingOpps().filter(q => q.game && !q.game.eliminated) : [];
+    if (!os.length) return skip(g, ctx, 'piles: an opponent chooses, and there is none');
+    const h = ((os.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, os, 'chooses the pile for your hand') : os[0]) || os[0]).game;
+    let down = g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cards, g, ctx.src, 'facedown') : pileSplit(g, cards);
+    if (!Array.isArray(down)) down = [];
+    down = cards.filter(o => down.includes(o)); const up = cards.filter(o => !down.includes(o));
+    const k = h.pilot.choosePile ? h.pilot.choosePile(h, down, up, ctx.src, 'other_hand_facedown', g) : 0;
+    const take = k === 1 ? up : down, rest = k === 1 ? down : up;
+    g.note(`    ${g.name} separates them: ${down.length} face down | face up: ${up.map(o => o.def.name).join(', ') || 'nothing'}; ${h.name} gives ${g.name} the ${k === 1 ? 'face-up' : 'face-down'} pile`);
+    for (const o of take) g.move(o, 'hand');
+    for (const o of rest) g.move(o, 'graveyard');
+    ctx.last = take;
+    return true;
+  }
   const p = g.table ? chooseOppNow(g, e, ctx) : null, h = p && p.game;
   const cards = g.you.library.slice(0, rd.n);
   if (!cards.length) return false;
@@ -14653,6 +14672,8 @@ function dmgSources(g, e, rd, ctx) {
         if (g.pilot.chooseAnyTarget || g.isHuman) return g.pilot.chooseCreatures(g, cs, n, 'bite', ctx).slice(0, n);
         // T326: it deals the damage to its own controller (Enchanter's Bane, rd.player aim_ctl): an opponent's, the costliest first
         if (rd.to === 'player' && rd.player === 'aim_ctl' && rd.from === 'aim') { const th = cs.filter(o => (o.home || g) !== g).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)); return (th.length ? th : cs).slice(0, n); }
+        // T326 (read/damage.js aim.srcCtl, Mutiny): the other target is that player's: a source whose controller has another creature
+        if (rd.aim && rd.aim.srcCtl) { const two = cs.filter(o => (o.home || g).bf.some(x => x !== o && (o.home || g).isCreature(x) && legalTarget(g, x, ctx))); return two.slice(0, n); }
         return cs.slice(0, n);
       });
       if (ctx.announcing) { if (ctx.picked.has(key)) ctx.announced.add(key); return ctx.picked.get(key) || []; }
@@ -14748,7 +14769,9 @@ function dmgAims(g, e, rd, ctx, srcs) {
   const players = !!a.player, perms = !!(a.creature || a.planeswalker || a.battle);
   // T144: a target the effect's own filter narrows to one player's permanents (read/repeat_for_each.js per_opp: "for each
   // opponent, ~ deals 3 damage to up to one target creature that player controls"): only that player's
-  const tp = e.target && e.target.object && e.target.object.pred, predOk = o => !tp || !!tp(g, o, ctx.src);
+  const tp = e.target && e.target.object && e.target.object.pred, predOk0 = o => !tp || !!tp(g, o, ctx.src);
+  // T326 (read/damage.js srcCtl, Mutiny): "another target creature that player controls": the source creature's controller's
+  const predOk = o => predOk0(o) && (!a.srcCtl || (!!src && src.def && (o.home || g) === (src.home || g)));
   const taken0 = a.another ? otherDmgPicks(g, e, ctx) : null;   // T134: "another target" is none an earlier part chose
   const permCands = () => (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(o => !(taken0 && taken0.objs.has(o))).filter(o => predOk(o) && (o !== src && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx) || (o === src && a.creature && !a.another && rd.to === 'aim' && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx))));
   const playerCands = () => (a.player === 'opps' ? g.livingOpps().map(p => ({ opp: p })) : [{ self: true }].concat(g.livingOpps().map(p => ({ opp: p })))).filter(p => !T || playerLegal(g, p, ctx.src));   // a goldfish opponent has no game to ask

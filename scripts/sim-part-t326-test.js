@@ -15459,5 +15459,50 @@ for (const tapped of [true, false]) row(`op's ${tapped ? 'tapped' : 'untapped'} 
   check('two mana of one colour', H.log(/2 mana of one colour: \{[WUBRG]\}/).length === 1, H.log(/mana/i, 6));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Goblin Guide: "defending player reveals the top card of their library. If it's a land card, that player puts it into their hand":
+// the land goes to its owner's hand, the defending player's (read/draw.js to_hand toOwner); not a draw)
+console.log("Goblin Guide: attacks: defending player reveals the top card; a land goes to that player's hand");
+for (const land of [true, false]) row(`attacks op: op's top card ${land ? 'Forest goes to op\'s hand' : 'Hill Giant stays on top'}; my hand and op2's unchanged`, () => {
+  const H = mk({ me: ['Goblin Guide'], op: ['Forest', 'Hill Giant'], op2: ['Forest'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); const gg = H.put('me:Goblin Guide'); gg.sick = false; H.settle();
+  const c = top(H, land ? 'op:Forest' : 'op:Hill Giant'); const h0 = g.you.hand.length, oh = o.you.hand.length, o2h = o2.you.hand.length;
+  H.turn('me', { attack: [['me:Goblin Guide', 'op']] });
+  check(land ? 'Forest in op\'s hand' : 'Hill Giant still on op\'s library top', land ? c.zone === 'hand' && o.you.hand.includes(c) : o.you.library[0] === c, [c.zone, H.log(/Goblin Guide|reveal|Forest|Hill Giant/i, 6)]);
+  check('op drew nothing else, my hand and op2\'s unchanged', o.you.hand.length === oh + (land ? 1 : 0) && g.you.hand.length >= h0 && o2.you.hand.length === o2h, [g.you.hand.length - h0, o.you.hand.length - oh, o2.you.hand.length - o2h]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Mutiny: "Target creature an opponent controls deals damage equal to its power to another target creature that player controls":
+// the second target is the first one's controller's (read/damage.js aim.filter thatCtl))
+console.log('Mutiny: an opponent\'s creature deals damage equal to its power to another creature that player controls');
+for (const ai of [true]) row(`${ai ? 'AI' : 'person'}: op's Hill Giant (3) hits op's Gray Ogre; op2's bigger Craw Wurm (alone) untouched`, () => {
+  const H = mk({ me: ['Mutiny'], op: ['Hill Giant', 'Gray Ogre'], op2: ['Craw Wurm'] }, { ai, cards });
+  const hg = H.put('op:Hill Giant'), og = H.put('op:Gray Ogre'), cw = H.put('op2:Craw Wurm'); H.settle();
+  if (!ai) H.ans.targets = ['Hill Giant', 'Gray Ogre'];
+  H.cast('me:Mutiny', { pool: ['R', 'C'] }); H.settle();
+  check('Gray Ogre died', og.zone === 'graveyard', [og.zone, og.damage, H.log(/Mutiny|damage|Ogre|Giant|Wurm/i, 6)]);
+  check('Hill Giant and Craw Wurm unhurt', hg.zone === 'battlefield' && !hg.damage && cw.zone === 'battlefield' && !cw.damage, [hg.zone, hg.damage, cw.zone, cw.damage, H.log(/Mutiny|damage|Ogre|Giant|Wurm/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("person: the second target of another player is refused (op's Hill Giant, op2's Craw Wurm): no damage to the Wurm", () => {
+  const H = mk({ me: ['Mutiny'], op: ['Hill Giant'], op2: ['Craw Wurm'] }, { ai: false, cards });
+  const hg = H.put('op:Hill Giant'), cw = H.put('op2:Craw Wurm'); H.settle();
+  H.ans.targets = ['Hill Giant', 'Craw Wurm'];
+  try { H.cast('me:Mutiny', { pool: ['R', 'C'] }); H.settle(); } catch (_) {}
+  check('Craw Wurm undamaged', !cw.damage && cw.zone === 'battlefield', [cw.damage, H.log(/Mutiny|damage|Wurm|Giant/i, 6)]);
+});
+// (Riddles in the Dark: "separate them into a face-down pile and a face-up pile. An opponent chooses one of the piles. Put that pile
+// into your hand and the other into your graveyard" (read/reveal.js piles_down 'opp_picks', effects.js downPiles))
+console.log('Riddles in the Dark: you separate the top four into face-down and face-up piles; an opponent picks the pile for your hand');
+for (const ai of [true, false]) row(`${ai ? 'AI' : 'person'}: the four cards split between my hand and my graveyard; the opponent's pick is logged`, () => {
+  const H = mk({ me: ['Riddles in the Dark', 'Hill Giant', 'Gray Ogre', 'Craw Wurm', 'Forest'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const four = ['Hill Giant', 'Gray Ogre', 'Craw Wurm', 'Forest'].map(n => top(H, 'me:' + n));
+  const h0 = g.you.hand.length, gy0 = g.you.graveyard.length;
+  H.cast('me:Riddles in the Dark', { pool: ['U', 'C', 'C'] }); H.settle();
+  const inHand = four.filter(o => o.zone === 'hand').length, inGy = four.filter(o => o.zone === 'graveyard').length;
+  check('all four moved: the pile to my hand, the other to my graveyard', inHand + inGy === 4 && g.you.graveyard.length === gy0 + inGy + 1, [inHand, inGy, H.log(/separates|Riddles/i, 4)]);
+  check('the opponent gives the pile', H.log(/separates them: \d face down \| face up: .*; .* gives .* the face-(?:up|down) pile/).length === 1, H.log(/separates|Riddles/i, 4));
+  check('nothing drawn: the hand is the pile, less Riddles cast', g.you.hand.length === h0 + inHand, [g.you.hand.length, h0, inHand]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

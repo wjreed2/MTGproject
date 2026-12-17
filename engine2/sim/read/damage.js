@@ -731,6 +731,10 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
       // the data's own object types narrow "target creature" ("target creature with flying") but never widen the words
       Object.assign(aim, countOf(/\beach of them\b/.test(toW) && /\bchoose any target, then choose another target\b/.test(lc(e.text)) ? lc(e.text) : toW, t));   // Comet Storm: the targets are chosen in the sentence before
       if (/\banother target\b|\bother target\b|\ba third target\b/.test(toW)) aim.another = true;   // (T134: Cone of Flame's "a third target")
+      // T326 (Mutiny: "Target creature an opponent controls deals damage equal to its power to another target creature that player
+      // controls"): the data's two targets count the source's; this one is one, among the source's controller's (effects.js dmgAims srcCtl)
+      if (rd.from === 'aim' && rd.fromAim && aim.another && t && t.n_targets === 2 && aim.n === 2 && /^(?:[a-z' ]+ )?to another target creature that player controls$/.test(toW.trim())) {
+        aim.n = 1; aim.min = 1; if (rd.fromAim.theirs) aim.srcCtl = true; }
       rd.aim = aim;
     } else if (who === 'any' && !Object.keys(o).length && t.n_targets === 1 && !W.trim()) {
       rd.to = 'aim'; rd.aim = { player: 'all', creature: true, planeswalker: true, battle: true, n: 1, min: 1 };
