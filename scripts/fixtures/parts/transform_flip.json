@@ -1756,7 +1756,7 @@
   },
   {
    "card": "Archangel Avacyn",
-   "variation": "transform triggers fire (tail: transforms at the next upkeep)",
+   "variation": "transform triggers fire (the next-upkeep transform reads since e2: read/transform_flip.js later upkeep)",
    "text": "When a non-Angel creature you control dies, transform Archangel Avacyn at the beginning of the next upkeep. / When this creature transforms into Avacyn, the Purifier, it deals 3 damage to each other creature and each opponent.",
    "steps": [
     {
@@ -1791,8 +1791,7 @@
       }
      }
     }
-   ],
-   "tail": true
+   ]
   },
   {
    "card": "Liquimetal Coating",

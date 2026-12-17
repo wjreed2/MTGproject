@@ -310,6 +310,10 @@ function classify(e, rd, w0, a, def) {
     const es = (a.effects || []).filter(x => x && typeof x === 'object'), i = es.indexOf(e);
     if (i > 0 && es[i - 1].op === 'create_token') return set('copy', { src: 'evt', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], abilities: null, newTargets: 'forced', aimLast: true });
   }
+  // e2 (Ivy, Gleeful Spellthief): "you may copy that spell. The copy targets ~": the trigger's spell, its one target this permanent
+  // (effects.js aimSelf; 707.10c: a target it can't have stays as it was)
+  if (/^(?:you may )?copy that spell\. the copy targets ~$/.test(String(rd.own || '').replace(new RegExp(lc(String((def && def.name) || '').split(' // ')[0].split(',')[0]).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~')) && a && a.trigger && a.trigger.event === 'cast_spell')
+    return set('copy', { src: 'evt', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], abilities: null, newTargets: 'forced', aimSelf: true });
   // the trigger's object / this spell
   { const m = /^copy (that spell|it|that ability|that spell or ability|this spell|those spells|each of those spells)$/.exec(w);
     if (m) {

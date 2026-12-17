@@ -600,7 +600,14 @@ function actionKw(name) {
       }
     }
     if (!lines.length) return { param: null, restriction: null, cost: null, n };
-    const loose = lines.filter(l => !n && (/"/.test(l) || !/^[^:"]*\bmill (?:a card|\w+ cards)\b[^:"]*:/i.test(l)));   // (with effects of its own all read, a quoted line is the granted ability's read effect)
+    // e2 (Mole Man, Moloid Master): a line whose only such words are a created token's quoted ability, when that token's own
+    // ability reads (cards.js tokenDef: the token carries it, not this card)
+    const tokTexts = []; for (const k of ['statics', 'replacements', 'triggers', 'activated', 'loyaltyAbilities']) for (const rec of def[k] || []) { const a = rec && (rec.a || rec); for (const e of listOf((a && a.effects) || [], [])) if (e.op === 'create_token' && e.token && e.token.abilities_text && verb.test(e.token.abilities_text)) tokTexts.push(e.token); }
+    const tokOk = l => { const outside = l.replace(/"[^"]*"/g, ''); if (verb.test(outside)) return false; const qs = (l.match(/"[^"]*"/g) || []).map(q => q.slice(1, -1).replace(/[.,]$/, '').trim()).filter(q => verb.test(q)); if (!qs.length) return false;
+      return qs.every(q => tokTexts.some(tk => { if (String(tk.abilities_text).replace(/[.,]$/, '').trim() !== q) return false; let td = null; try { td = require('../cards').tokenDef(tk); } catch (_) { td = null; } if (!td) return false; let ok = 0;
+        for (const k of ['statics', 'triggers', 'activated']) for (const rec of td[k] || []) for (const e of listOf((rec.a && rec.a.effects) || [], [])) if (e.op === name) { const rd = R.read(e, rec.a, td); if (!rd || rd.unread) return false; ok++; }
+        return ok > 0; })); };
+    const loose = lines.filter(l => !n && !tokOk(l) && (/"/.test(l) || !/^[^:"]*\bmill (?:a card|\w+ cards)\b[^:"]*:/i.test(l)));   // (with effects of its own all read, a quoted line is the granted ability's read effect)
     if (loose.length) return { unread: loose[0] };
     return { param: null, restriction: null, cost: null, n };
   };
@@ -1341,7 +1348,7 @@ function tokenForms(name, s, def) {
   // Brenard, Ginger Sculptor): the static's own subject, where the card data holds that group (applies_to sub)
   if (!out.length && new RegExp("^each creature you control that['’]?s an? (?:[a-z]+ or an? )?" + N + "(?: or an? [a-z]+)? (?:gets|has)\\b").test(s) && def && tokenAbilityHas(def, x => x.kind === 'static' && x.applies_to && x.applies_to.controller === 'you' && (x.applies_to.sub || []).some(u => String(u).toLowerCase() === noun))) out.push('subject');
   if (!out.length && new RegExp('^' + N + ' you control have all activated abilities of ').test(s) && def && def.inherits && def.inherits.holders && def.inherits.holders.sub === noun) out.push('grant');
-  { const c = new RegExp('^(tap (?:a|an|one|two|three|four|five|x|\\d+) untapped ' + N + ' you control): ').exec(s);
+  { const c = new RegExp('^(?:(?:\\{[^}]+\\})+, (?:\\{t\\}, )?|\\{t\\}, )?(tap (?:a|an|one|two|three|four|five|x|\\d+) untapped ' + N + ' you control): ').exec(s);   // (e2: after the mana and {T}, Apothecary White)
     if (!out.length && c && def && tokenAbilityHas(def, x => x.cost && String(x.cost.other || '').toLowerCase() === c[1])) out.push('cost_tap'); }
   // T181: a trigger head about the kind ("Whenever an Army you control deals combat damage to a player", Sauron, the Dark Lord):
   // the trigger reader's subject (its own unread keeps the card out), not a token the keyword makes or counts

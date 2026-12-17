@@ -26,6 +26,11 @@ const RULES = [
   [new RegExp('^(?:exile (?:' + SELF + '|it), )?(?:then )?return (' + SELF + '|it) to the battlefield \\(front face up\\)$'),
     (m, c) => ({ form: 'return', from: /^exile /.test(c) ? 'exile' : 'moved', what: m[1] === 'it' ? 'it' : 'self', tapped: false, ctl: 'owner', front: true })],
   [/^transformed$/, () => ({ form: 'return', from: 'moved', what: 'it', tapped: false, ctl: 'owner', rider: true })],
+  // e2 (Esper Origins): "exile it, then put it onto the battlefield transformed under its owner's control" (the exile is its own step)
+  [new RegExp('^(?:then )?put (' + SELF + '|it) onto the battlefield (tapped and )?transformed under (your|its owner\'s) control$'),
+    m => ({ form: 'return', from: 'moved', what: m[1] === 'it' ? 'it' : 'self', tapped: !!m[2], ctl: m[3] === 'your' ? 'you' : 'owner' })],
+  // e2 (Aang, at the Crossroads): "transform Aang at the beginning of the next upkeep": a delayed trigger (603.7) about this object
+  [new RegExp('^(?:then )?transform ' + SELF + ' at the beginning of the next upkeep$'), () => ({ form: 'transform', may: false, scope: { k: 'self' }, then: null, later: 'upkeep' })],
   // transform / convert
   [new RegExp('^(?:then )?(you may )?(?:transform|convert) (' + SELF + '|it|him|her|that (?:creature|permanent|artifact|land))(?:, then untap it)?$'),
     (m, c) => ({ form: 'transform', may: !!m[1], scope: { k: new RegExp('^' + SELF + '$').test(m[2]) ? 'self' : 'it' }, then: /then untap it$/.test(c) ? 'untap' : null })],

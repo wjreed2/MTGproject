@@ -372,6 +372,7 @@ function legalTarget(g, x, ctx) {
   if (ctx && ctx.pickMoves && ctx.pickMoves.has(x) && (x.moves || 0) !== ctx.pickMoves.get(x)) return false;                            // it changed zones since it was chosen (400.7)
   if (x && PICK_ZONE.has(x) && x.zone !== 'battlefield') return x.zone === PICK_ZONE.get(x);   // a card in a graveyard: still there
   if (!x || x.zone !== 'battlefield') return false;
+  if (ctx && ctx.flashYours && g.isForeign(x)) return false;   // e2 (Flash Photography): cast at instant speed only by targeting a permanent you control
   if (ctx && hexFromBlocks(g, x, ctx.src)) return false;
   if (ctx && cardTgtBlocks(g, x, ctx.src)) return false;                           // P44d: "can't be the target of …" printed on it
   // Protection from a quality (702.16b): no spell with that quality, and no ability from a source with it, can target it —
@@ -6465,6 +6466,16 @@ const OPS = {
         else if (sc.k === 'each') { const f = Object.assign({}, sc.filter, { controller: null, all: null }), whose = sc.yours ? 'you' : sc.filter && sc.filter.controller; objs = (whose === 'you' ? g.bf : (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => whose !== 'opp' || g.isForeign(o))).filter(o => !(sc.other && o === src) && (o.frontDef || o.def.backDef) && F.matches(o.home || g, f, o, src)); if (sc.any && g.pilot.chooseTransforms) objs = g.pilot.chooseTransforms(g, objs, src).filter(o => objs.includes(o)); }
         else objs = [];
       }
+      // e2 (Aang, at the Crossroads): "transform ~ at the beginning of the next upkeep": a delayed trigger (603.7) about this
+      // object; if it left the battlefield first it is a new object (400.7) and does not transform
+      if (rd.later === 'upkeep') {
+        if (!objs.length) return false;
+        const o = objs[0], entry = o.bfEntries || 0, nm = o.def.name;
+        const f = () => { if (g.eliminated || g.over) return; g.queueDelayed(o, 'At the beginning of the next upkeep, transform ' + nm + '.', { run: () => { const h = o.home || g; if (o.zone === 'battlefield' && (o.bfEntries || 0) === entry && (o.frontDef || o.def.backDef)) { h.transform(o); return true; } h.note(`    ${nm} is no longer the same object: it does not transform (400.7)`); return false; } }); };
+        (g.table ? g.table.nextUpkeep : (g.atUpkeep = g.atUpkeep || [])).push(f);
+        g.note(`    delayed trigger: transform ${nm} at the beginning of the next upkeep`);
+        return true;
+      }
       if (!objs.length || !may()) return false;
       // 701.28f: a permanent's own ability (not a delayed one) transforms it only if it hasn't transformed since that ability went on the stack
       if (sc.k === 'self' && ctx.tfAt != null && !(ctx.rec && ctx.rec.delayed) && (src.tfCount || 0) !== ctx.tfAt) { g.note(`    ${src.def.name} has transformed since this ability went on the stack: it stays (701.28f)`); return false; }
@@ -7789,6 +7800,8 @@ const OPS = {
     } else n = rd.n.of === 'x' ? Math.max(0, ctx.x || 0) : F.quantity(g, e.n, ctx, 1);
     // T321: "The copy targets that token" (Frontline Heroism, rd.aimLast): the token the step before made is the copy's target
     if (rd.aimLast) { const tok = (ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield'); if (tok.length !== 1) { g.skip(cardName(ctx), 'copy: no token for "the copy targets that token"'); return false; } aims = [tok[0]]; n = 1; }
+    // e2 (Ivy, Gleeful Spellthief): "The copy targets ~": this permanent, if the copy could target it (707.10c: else as it was)
+    if (rd.aimSelf) { const s0 = ctx.src; const it0 = items[0]; if (s0 && s0.zone === 'battlefield' && it0 && legalTarget(cp, s0, Object.assign({}, it0.ctx || {}, { pickMoves: null }))) { aims = [s0]; n = 1; } }
     if (!n) return false;
     let any = false;
     for (const it of items) {
@@ -10605,6 +10618,13 @@ function exileBy(g, e, ctx, rd) {
       for (const o of [host].concat(auras)) { const h = o.home || g; h.move(o, 'exile', { commanderExile: true }); if (o.zone === 'exile') { (o === host ? ctx.exiled : ctx.exiledOthers).push(o); g.note(`    exile ${o.def.name}`); } }
       if (host.zone === 'exile') ctx.last = [host];
       return host.zone === 'exile';
+    }
+    case 'self_spell_now': {
+      // e2 (Esper Origins): this spell leaves the stack for exile now, and is "it" for the step after (ctx.last)
+      if (ctx.announcing) return false;
+      const o = ctx.src; if (!ctx.spell || !o || o.zone !== 'stack' || o.isCopy) return false;
+      const T = g.table; if (T && T.stack) { const i = T.stack.findIndex(x => x.kind === 'spell' && x.obj === o); if (i >= 0) T.stack.splice(i, 1); }
+      g.move(o, 'exile'); ctx.last = [o]; ctx.exiled = (ctx.exiled || []).concat(o); g.note(`    exile ${o.def.name}`); return true;
     }
     case 'self_spell':
       // This instant or sorcery exiles itself as it resolves.
