@@ -265,12 +265,13 @@ function classify(e, rd, w0, at, def, a, own) {
   // T326: "Destroy target nonblack creature if its toughness is less than or equal to the number of cards in your graveyard"
   // (Ghastly Demise), "… target artifact or enchantment if its mana value is less than or equal to the number of cards in your
   // hand" (Rending Vines): checked as it resolves (608.2b), the amount counted then (rd.ifStat; the data's condition is these words)
-  { const sm = /^(destroy target [a-z ,]+?) if its (toughness|power|mana value) is less than or equal to (.+)$/.exec(w);
+  { const sm = /^(destroy target [a-z ,]+?) if its (toughness|power|mana value) is (less than or equal to|equal to) (.+)$/.exec(w);
     const ct = e.condition ? lc(e.condition.text).trim().replace(/\.$/, '') : '';
-    if (sm && ct === 'if its ' + sm[2] + ' is less than or equal to ' + sm[3]) {
+    if (sm) { sm.splice(3, 2, sm[4]); sm.op = sm.input.includes(' is equal to ') ? '=' : '<='; }   // T326 batch 11 (Glissa Sunseeker: "is equal to")
+    if (sm && (ct === 'if its ' + sm[2] + ' is less than or equal to ' + sm[3] || ct.replace(/^if /, '') === 'its ' + sm[2] + ' is equal to ' + sm[3])) {
       const ar = require('./amount').read({ kind: 'variable', formula: sm[3] });
       if (!ar || ar.unread || ar.what === 'special' || ar.what === 'probe') return unread(w);
-      rd.ifStat = { stat: sm[2] === 'mana value' ? 'mv' : sm[2], amt: sm[3] }; rd.condRead = true; w = sm[1];
+      rd.ifStat = Object.assign({ stat: sm[2] === 'mana value' ? 'mv' : sm[2], amt: sm[3] }, sm.op === '=' ? { eq: true } : {}); rd.condRead = true; w = sm[1];
     } }
   if (/\binstead\b/.test(w)) {
     if (!(e.condition || rd.branchLead) || !/^(?:instead )?(?:you may )?destroy\b/.test(w) || /\binstead\b.*\binstead\b/.test(w)) return unread(w);

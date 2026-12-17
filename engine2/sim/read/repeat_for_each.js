@@ -81,6 +81,9 @@ function readWords(s, e, a, kind, def) {
       const by = x => Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
       const ds = ((a && a.effects) || []).filter(x => x && x.op === 'destroy');
       if (ds.length === 1) { by(sub0); by(ds[0]); return { form: 'coin_destroy', not: mm[1].split(/,? or |, /).map(w => w.replace(/^an? /, '').trim()).filter(Boolean) }; } } }
+  // T326 (Hamlet Vanguard): "This creature enters with two +1/+1 counters on it for each other nontoken Human you control": the
+  // enters-with counters (its put_counter) once per such permanent as it enters (effects.js 'enters_each'; read/replacement.js simple)
+  if ((m = /^(?:this creature|~) enters with (?:a|one|two|three) \+1\/\+1 counters? on it for each other (nontoken )?([a-z]+) you control$/.exec(s)) && sub.length === 1 && sub0.op === 'put_counter') return { form: 'enters_each', nontoken: !!m[1], sub: m[2] };
   // T326 (Mysterious Stranger): "for each graveyard with an instant or sorcery card in it, exile target instant or sorcery card from
   // that graveyard": one target per such graveyard, chosen as it goes on the stack (effects.js 'gy_each_exile'); the exile under it
   // is this reading's (rdBy)

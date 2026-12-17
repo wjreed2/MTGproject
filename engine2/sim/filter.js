@@ -1126,6 +1126,7 @@ function ownAmount(g, r, ctx) {
   }
   if (r.what === 'evtDmg') { const ev = ctx && ctx.evt; return ev && ev.amount != null ? ev.amount : null; }   // T211 (Anowon)
   if (r.what === 'speed') return g.speed || 0;
+  if (r.what === 'unspent') return (g.you.pool || []).length;   // T326 batch 11 (Glissa Sunseeker)
   if (r.what === 't274') return amount274(g, r, ctx);
   if (r.what === 'ownExGy' && r.kinds) return g.you.graveyard.concat(g.you.exile.filter(o => !o.stolen)).filter(o => { const d = o.frontDef || o.def; return r.kinds.some(k => d.types.has(k)) || (r.adventure && (o.def.layout === 'adventure' || d.layout === 'adventure')); }).length;   // T326 (Candlekeep Inspiration)
   if (r.what === 'ownExGy' && r.foretold) return g.you.exile.filter(o => !o.stolen && !!o.foretold).length;   // T326 (Niko Defies Destiny)
@@ -2090,6 +2091,8 @@ function kwFamily(g, o, fam) {
   return [...out];
 }
 function hasSub(g, obj, s) { return subsOf(g, obj).includes(s); }
+/** T326 (Dragon's Disciple): a permanent or a card in hand with that subtype (a card in hand: its printed subtypes). */
+function F_hasSubOrType(g, o, sub) { return !!o && !!o.def && (hasSub(g, o, sub) || (o.def.subLc || []).includes(sub)); }
 /** "You control a commander" (903.3): any player's commander on the battlefield under your control (a borrowed one too). */
 function controlsCommander(g) {
   return g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.isCommander || !!(o.stolen && o.stolen.card && o.stolen.card.isCommander)));
@@ -2127,7 +2130,7 @@ function evalRd(g, rd, ctx, src) {
     case 'any_control': { let any = false; for (const h of (g.table ? g.table.games : [g])) { const r = controlClause(h, rd.clause, src); if (r == null) return undefined; if (r) any = true; } return any; }
     // (Manor Gargoyle: "has indestructible as long as it has defender": a loseKw mod on it, "loses defender until end of turn", is read
     // first, as the keyword is asked while its characteristics are being made)
-    case 'self_kw': return src ? (!(src.mods || []).some(m => m && m.loseKw && m.loseKw.includes(rd.kw)) && (src.home || g).hasKw(src, rd.kw)) : undefined;
+    case 'self_kw': { if (!src) return undefined; const r = !(src.mods || []).some(m => m && m.loseKw && m.loseKw.includes(rd.kw)) && (src.home || g).hasKw(src, rd.kw); return rd.neg ? !r : r; }   // (T326 batch 11 neg: Surge Engine)
     case 'host_ctl_other': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const hg = h.home || g; const r = hg.bf.some(o => o !== h && hg.isCreature(o)); return rd.neg ? !r : r; }
     case 'host_gy': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; return (h.home || g).you.graveyard.length >= rd.n; }
     case 'host_auras': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const n = (g.table ? g.table.games : [g]).reduce((s, x) => s + x.bf.filter(o => o.attachedTo === h && o.def.isAura).length, 0); return CMP[rd.cmp](n, rd.n); }
@@ -2384,6 +2387,7 @@ function evalRd(g, rd, ctx, src) {
     case 'enter_choice': return false;   // T326 (Brass Herald: made as it enters, game.js enterChoices)
     case 'by_dmg_double': return false;   // T326 (Goblin Charbelcher: the damage before it doubled itself, effects.js dealDamage)
     case 'milled_type': { const L = ctx && ctx.milled; if (!L) return undefined; return L.some(o => o && o.def && o.zone === 'graveyard' && o.def.types.has(rd.type)); }   // T326 (Helm of Obedience)
+    case 'ctl_fought': { const k = g.table ? g.table.turnId() : g.turnKey; return g.bf.some(o => g.isCreature(o) && o.fightKey === k); }   // T326 batch 11 (Boxing Ring)
     case 'eoc_fought': { const ev = ctx && ctx.evt; if (!ev || !ev.fought) return undefined; return !!src && ev.fought.includes(src); }   // T326 (Daredevil Dragster)
     case 'oath': {   // T326 (Oath of Lieges / Druids): the upkeep's player, and an opponent of theirs with more of the kind
       const ev = ctx && ctx.evt; if (!ev) return undefined;
@@ -2503,6 +2507,7 @@ function evalRd(g, rd, ctx, src) {
     case 'cast_main': return src ? !!src.castInMain : undefined;     // Game#cast records it
     case 'commander': return controlsCommander(g);
     // (grant_keyword's flash conditions and Veil of Summer's draw)
+    case 'opp_cast_any': return !!g.table && g.table.games.some(h => h !== g && (h.castKinds || {})['spell:' + g.table.turnId()]);   // T326 batch 11
     case 'opp_cast_colour': return !!g.table && g.table.games.some(h => h !== g && rd.cols.some(c => (h.castKinds || {})['colour:' + c + ':' + g.table.turnId()]));     // Game#noteFlashCast keeps each player's casts by colour
     case 'control_colour': return g.bf.some(o => rd.cols.some(c => (o.def.colors || []).includes(c)));
     case 'control_kw': return g.bf.some(o => (rd.what === 'permanent' || g.isCreature(o)) && (rd.kw === 'flash' ? o.def.keywords.has('flash') : g.hasKw(o, rd.kw)));
@@ -2563,6 +2568,7 @@ function evalRd(g, rd, ctx, src) {
     case 'devotion': { const h = (src && src.home) || g; return CMP[rd.cmp](devotionOf(h, rd.colors), rd.n); }
     case 'life': return CMP[rd.cmp](g.you.life, rd.n);
     case 'opp_life': return g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= rd.n);
+    case 'reveal_or_ctl': { const src = ctx && ctx.src, is = o => o !== src && (F_hasSubOrType(g, o, rd.sub)); return g.bf.some(is) || g.you.hand.some(is); }   // T326 (Dragon's Disciple)
     case 'life_start': return rd.more != null ? g.you.life >= STARTING_LIFE + rd.more : g.you.life < STARTING_LIFE;
     case 'turn': {
       switch (rd.what) {
@@ -2835,7 +2841,7 @@ function evalRd(g, rd, ctx, src) {
       return h.you.hand.length >= rd.n;
     }
     case 'all_life': return (g.table ? g.table.games : [g]).filter(h => !h.dead).every(h => h.you.life <= rd.n);
-    case 'bf_count': { const n = (g.table ? g.table.games : [g]).filter(h => !h.dead).reduce((k, h) => k + h.bf.filter(o => rd.sub ? hasSub(h, o, rd.sub) : rd.what === 'creature' ? h.isCreature(o) : o.def.types.has(rd.what)).length, 0); return CMP[rd.cmp](n, rd.n); }
+    case 'bf_count': { const ev = rd.otherEvt ? ctx && ctx.evt && ctx.evt.obj : null; const n = (g.table ? g.table.games : [g]).filter(h => !h.dead).reduce((k, h) => k + h.bf.filter(o => !(ev && o === ev) && (rd.sub ? hasSub(h, o, rd.sub) : rd.what === 'creature' ? h.isCreature(o) : o.def.types.has(rd.what))).length, 0); return CMP[rd.cmp](n, rd.n); }
     case 'opp_none': return g.livingOpps().every(p => !p.game || !p.game.bf.some(o => rd.what === 'creature' ? p.game.isCreature(o) : o.def.types.has(rd.what)));
     case 'opps_count': return g.livingOpps().reduce((k, p) => k + (p.game ? p.game.bf.filter(o => rd.what === 'creature' ? p.game.isCreature(o) : rd.what === 'permanent' || o.def.types.has(rd.what)).length : 0), 0) >= rd.n;   // T312
     case 'opp_hand0': return g.livingOpps().some(p => p.game && p.game.you.hand.length === 0);

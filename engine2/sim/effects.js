@@ -217,10 +217,13 @@ function legalModes(g, e, ctx) {
  * "Choose one that hasn't been chosen [this turn]" (rd.unchosen): the modes this object has had chosen for this ability
  * (while it stays the same object, 400.7), this turn only for 'turn'. Kept on the source in a Map keyed by the effect.
  */
+// (T326 batch 11, The Fantastic Four: "When ~ enter and whenever you cast …, choose one that hasn't been chosen this turn" is one
+// ability the data files as two records: keyed by the ability's printed words, so both share what was chosen)
+const unchosenKey = (e, ctx) => { const t = ctx && ((ctx.rec && ctx.rec.a && ctx.rec.a.text) || ctx.abilityText); return t ? 'ab:' + t + '\u0001' + (e.text || '') : e; };
 function chosenBefore(g, e, ctx) {
   const un = e.rd && e.rd.unchosen, src = ctx && ctx.src;
   if (!un || !src) return new Set();
-  const m = src.modesChosen && src.modesChosen.get(e);
+  const m = src.modesChosen && src.modesChosen.get(unchosenKey(e, ctx));
   const turn = g.table ? g.table.turnId() : g.turnKey, entry = src.bfEntries || 0;
   if (!m || m.entry !== entry || (un === 'turn' && m.turn !== turn)) return new Set();
   return m.set;
@@ -230,8 +233,8 @@ function noteChosen(g, e, ctx, picks) {
   if (!un || !src || !picks.length) return;
   const turn = g.table ? g.table.turnId() : g.turnKey, entry = src.bfEntries || 0;
   src.modesChosen = src.modesChosen || new Map();
-  let m = src.modesChosen.get(e);
-  if (!m || m.entry !== entry || (un === 'turn' && m.turn !== turn)) src.modesChosen.set(e, m = { entry, turn, set: new Set() });
+  const k = unchosenKey(e, ctx); let m = src.modesChosen.get(k);
+  if (!m || m.entry !== entry || (un === 'turn' && m.turn !== turn)) src.modesChosen.set(k, m = { entry, turn, set: new Set() });
   for (const i of picks) m.set.add(i);
 }
 /**
@@ -1064,15 +1067,21 @@ function csFits(rd, it, g, ctx) {
   }
   return true;
 }
+/** Why a counter's "… if <condition>" (rd.onlyIf) leaves spell item `it` alone, or null when it holds (g: the counter's controller). */
+function onlyIfWhy(rd, it, g) {
+  const c = rd.onlyIf, d = it.obj.def, h = it.g || g;
+  if (c.mv && !cmpMv(d.mv || 0, c.mv.op, c.mv.n)) return `mana value ${d.mv || 0}`;
+  if (c.colours && !c.colours.some(x => (d.colors || []).includes(x))) return 'not that colour';
+  if (c.poisoned && !((h.you.poison || 0) > 0)) return 'its controller is not poisoned';
+  if (c.moreCreatures) { const n = x => x.bf.filter(o => x.isCreature(o)).length; if (!(n(g) > n(h))) return `${n(g)} creatures against ${n(h)}`; }
+  if (c.mvLeBest) { const best = Math.max(0, ...g.bf.map(o => o.def.mv || 0)); if ((d.mv || 0) > best) return `mana value ${d.mv || 0}, greatest ${best}`; }
+  return null;
+}
 /** Would this counter, aimed at `it`, counter it (a legal target, and its "if it's blue / if its mana value is N or less" holds)? */
 function counterLands(e, it, g, ctx) {
   const rd = RD_CS.read(e, null, null);
   if (!rd || rd.form !== 'target' || !csFits(rd, it, g, ctx)) return false;
-  if (rd.onlyIf && it.kind === 'spell' && it.obj) {
-    const d = it.obj.def;
-    if (rd.onlyIf.mv && !cmpMv(d.mv || 0, rd.onlyIf.mv.op, rd.onlyIf.mv.n)) return false;
-    if (rd.onlyIf.colours && !rd.onlyIf.colours.some(c => (d.colors || []).includes(c))) return false;
-  }
+  if (rd.onlyIf && it.kind === 'spell' && it.obj && onlyIfWhy(rd, it, g)) return false;
   return true;
 }
 /** The stack item of a counter's "that spell / that ability" (rd.form 'that'): the event's spell, or the targeting spell or ability. */
@@ -2845,7 +2854,7 @@ const OPS = {
       // T326 (read/destroy.js rd.ifStat: Ghastly Demise, Rending Vines): its toughness / power / mana value against the amount, now
       if (rd.ifStat) { const hh = o.home || h || g, ch = hh.chars(o), v = rd.ifStat.stat === 'mv' ? (o.def.mv || 0) : ch[rd.ifStat.stat], n = F.quantity(g, { kind: 'variable', formula: rd.ifStat.amt }, ctx, null);
         if (n == null) { g.skip(cardName(ctx), 'destroy: amount not counted: ' + rd.ifStat.amt); return false; }
-        if (!(v <= n)) { g.note(`    ${o.def.name}'s ${rd.ifStat.stat === 'mv' ? 'mana value' : rd.ifStat.stat} ${v} is over ${n}: not destroyed`); return false; } }   // T101: "if it has mana value N or less" (Fatal Push), checked as it resolves
+        if (!(rd.ifStat.eq ? v === n : v <= n)) { g.note(`    ${o.def.name}'s ${rd.ifStat.stat === 'mv' ? 'mana value' : rd.ifStat.stat} ${v} is ${rd.ifStat.eq ? 'not' : 'over'} ${n}: not destroyed`); return false; } }   // T101: "if it has mana value N or less" (Fatal Push), checked as it resolves
       const ctl = o.home || h || g; const r = (h || g).destroy(o, rd.noRegen ? { noRegen: true } : undefined); if (r) { (ctx.died = ctx.died || []).push(o); (ctx.diedCtl = ctx.diedCtl || new Map()).set(o, ctl); } if (o.zone === 'graveyard' && !o.isToken) (ctx.wentToGy = ctx.wentToGy || []).push(o); return r; }); },   // ctx.died: "if it dies this way" (read/branch.js died_way)   // "put into a graveyard this way" (Zero Point Ballad)
   bounce(g, e, ctx) {
     // P20: every wording decision is read/bounce.js's (e.rd); this reads fields only.
@@ -3972,11 +3981,7 @@ const OPS = {
     if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'counter ' + items.map(it => (it.obj ? it.obj.def.name : it.label || 'that ability')).join(', '))) return false;
     let any = false;
     for (const it of items) {
-      if (rd.onlyIf && it.kind === 'spell') {
-        const d = it.obj.def;
-        if (rd.onlyIf.mv && !cmpMv(d.mv || 0, rd.onlyIf.mv.op, rd.onlyIf.mv.n)) { g.note(`    ${d.name} is not countered (mana value ${d.mv || 0})`); continue; }
-        if (rd.onlyIf.colours && !rd.onlyIf.colours.some(c => (d.colors || []).includes(c))) { g.note(`    ${d.name} is not countered (not that colour)`); continue; }
-      }
+      if (rd.onlyIf && it.kind === 'spell') { const why = onlyIfWhy(rd, it, g); if (why) { g.note(`    ${it.obj.def.name} is not countered (${why})`); continue; } }
       any = counterItem(g, T, it, rd, ctx) || any;
     }
     return any;
@@ -4023,7 +4028,8 @@ const OPS = {
       : rd.vs === 'left_opp' ? g.foreignBf().filter(o => isCr(o) && o.home === leftOpp(g))
       : rd.vs === 'other_yours' ? own.filter(o => o !== ref)
       : rd.vs === 'token' ? all().filter(o => o.isToken)
-      : rd.vs === 'other' ? all().filter(o => o !== ref) : all()).filter(canAim);
+      : rd.vs === 'other' ? all().filter(o => o !== ref) : all()).filter(canAim)
+      .filter(o => !rd.sameMv || (!!ref && (o.def.mv || 0) === (ref.def.mv || 0)));   // T326 batch 11 (Boxing Ring): "with the same mana value"
     const lethal = o => !!ref && (ref.home || g).chars(ref).keywords.has('deathtouch') ? pw(ref) > 0 : !!ref && (o.home || g).chars(o).toughness - o.damage <= pw(ref);
     // T326 (read/fight.js 'random_player', Strax): a player chosen at random as it resolves, then the reflexive trigger's target:
     // another creature that player controls (one must be chosen when there is one)
@@ -4060,8 +4066,10 @@ const OPS = {
     if (rd.dieExile) o.exileIfDies = T.turnId();   // T128 (read/fight.js): "If that creature would die this turn, exile it instead"
     const pre = exPre(o.home || g, o);
     if (rd.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey;   // T300 (read/fight.js): "If that creature would die this turn, exile it instead" (Mawloc)
-    exPost(pre, (mine.home || g).damageCreature(o, fwd, mine), ctx, g, mine);
-    (o.home || g).damageCreature(mine, back, o);
+    const TT = T || g; TT.fighting = true;   // T326 batch 11: the damage records are a fight's (Game#noteDealt r.fight), and both fought this turn (Boxing Ring)
+    try { exPost(pre, (mine.home || g).damageCreature(o, fwd, mine), ctx, g, mine);
+      (o.home || g).damageCreature(mine, back, o); } finally { delete TT.fighting; }
+    { const k = T ? T.turnId() : g.turnKey; mine.fightKey = k; o.fightKey = k; }
     g.dirty(); g.sba(); T.settle();
     return true;
   },
@@ -6377,7 +6385,10 @@ const OPS = {
     }
     return peek(g, e, ctx);
   },   // (T344: read at load with its ability, read/reveal.js bid)
-  look_at(g, e, ctx) { if (e.rd && e.rd.form === 'apple') return appleOp(g, e, ctx); if (e.rd && e.rd.form === 'note_life') { if (ctx.announcing || !ctx.src) return false; ctx.src.notedLife = g.you.life; g.note(`    ${ctx.src.def.name}: notes ${g.you.life} life`); return true; }   /* T326 (Sigarda's Splendor) */ const rd = e.rd && e.rd.form === 'piles_down' ? e.rd : null; if (rd) return downPiles(g, e, ctx, rd); return peek(g, e, ctx); },   // (T344: read at load with its ability, read/reveal.js piles_down)
+  look_at(g, e, ctx) { if (e.rd && e.rd.form === 'apple') return appleOp(g, e, ctx);
+    // T326 (Glimpse the Cosmos): the data files "Put one of them into your hand" after the look as a second look_at: the draw op's
+    // to_hand (one of the cards looked at), as Impulse's record has it
+    if (/^put one of them into your hand\.?$/i.test(String(e.text || '').trim())) { if (!e._asDraw) { const de = Object.assign({}, e, { op: 'draw', n: { kind: 'fixed', value: 1 }, zone_from: 'library', target: { who: 'you' } }); delete de.rd; Object.defineProperty(e, '_asDraw', { value: de, enumerable: false }); } return drawOp(g, e._asDraw, ctx); } if (e.rd && e.rd.form === 'note_life') { if (ctx.announcing || !ctx.src) return false; ctx.src.notedLife = g.you.life; g.note(`    ${ctx.src.def.name}: notes ${g.you.life} life`); return true; }   /* T326 (Sigarda's Splendor) */ const rd = e.rd && e.rd.form === 'piles_down' ? e.rd : null; if (rd) return downPiles(g, e, ctx, rd); return peek(g, e, ctx); },   // (T344: read at load with its ability, read/reveal.js piles_down)
   scry(g, e, ctx) { return scryLike(g, e, ctx, 'library'); },
   surveil(g, e, ctx) { return scryLike(g, e, ctx, 'graveyard'); },
   // P19: both read by read/reanimate.js (e.rd); gyReturn reads the fields (the Enduring cycle filed as return_from_gy, a
@@ -6648,6 +6659,14 @@ const OPS = {
         if (!o || o.zone !== 'battlefield') return skip(g, ctx, 'loses ' + rd.kws.join(' and ') + ': the permanent is gone');
         (o.home || g).addMod(o, { loseKw: rd.kws, until: rd.lasting ? 'permanent' : 'eot' });   // (T292 rd.lasting: 611.2a)
         g.note(`    ${o.def.name} loses ${rd.kws.join(' and ')}${rd.lasting ? '' : ' until end of turn'}`);
+        return true;
+      }
+      case 'gain_self': {   // T326 batch 11 (read/grant_ability.js): 'This creature gains "This creature can't be blocked."'
+        if (ctx.announcing) return false;
+        const o = ctx.src;
+        if (!o || o.zone !== 'battlefield') return false;
+        (o.home || g).addMod(o, { kw: rd.kws[0], until: rd.lasting ? 'permanent' : 'eot' });
+        g.note(`    ${o.def.name} can't be blocked${rd.lasting ? '' : ' this turn'}`);
         return true;
       }
       case 'static_now': {
@@ -7190,6 +7209,11 @@ const OPS = {
       case 'return':
         // the second half of a blink: the cards the exile before it took come back (reanimate reads "under its owner's
         // control", "tapped", "at the beginning of the next end step")
+        // T326 batch 11 (Portcullis: "Return that card … when this artifact leaves the battlefield"): the card its enters ability
+        // exiled (read/exile.js link; OPS.exile ctx.src.linkedExile), still in exile
+        if (rd.ifExiled && !(ctx.exiled || []).length && !ctx.announcing && ctx.src && ctx.src.zone !== 'battlefield' && ctx.src.linkedExile) {
+          const back = ctx.src.linkedExile.filter(x => x.entry === (ctx.src.bfEntries || 0) && x.o.zone === 'exile' && (x.o.moves || 0) === x.moves).map(x => x.o);
+          if (back.length) { ctx.src.linkedExile = null; ctx.exiled = back; } }
         if (rd.ifExiled && !(ctx.exiled || []).length) return false;
         return OPS.reanimate(g, Object.assign({}, e, { op: 'reanimate', zone_from: 'exile' }), ctx);
       case 'put': return putOf(g, e, ctx, rd, f);
@@ -8007,6 +8031,13 @@ const OPS = {
       for (const [h, o] of all) { const c = F.flipCoins(g, Object.assign({}, ctx), ctx.src, { until: false }); g.note(`    ${o.def.name}: ${c.lost ? 'tails' : 'heads'}`); if (c.lost) tails.push([h, o]); }
       for (const [h, o] of tails) if (o.zone === 'battlefield') (o.home || h).destroy(o, { src: ctx.src });
       return true;
+    }
+    if (rd.form === 'enters_each') {   // T326 (Hamlet Vanguard): the enters-with counters once per other such permanent you control
+      if (ctx.announcing || !sub0) return false;
+      const me = ctx.src, k = g.bf.filter(o => o !== me && o.zone === 'battlefield' && !(rd.nontoken && o.isToken) && F.hasSub(g, o, rd.sub)).length;
+      for (let i = 0; i < k; i++) run(g, [sub0], ctx);
+      g.note(`    ${me ? me.def.name : 'it'}: ${k} other ${rd.nontoken ? 'nontoken ' : ''}${rd.sub}${k === 1 ? '' : 's'}`);
+      return k > 0;
     }
     if (rd.form === 'gy_each_exile') {                                            // T326 (Mysterious Stranger: read/repeat_for_each.js)
       const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
@@ -11634,7 +11665,10 @@ function scryLike(g, e, ctx, away) {
     // each such permanent the scrying player controls applies once (616.1)
     if (away === 'library') for (const o of h.bf) if (o.def.rdReps && o.def.rdReps.scryPlus && !o.neutered && !o.phasedOut) { n += o.def.rdReps.scryPlus; h.note(`    ${o.def.name}: scry ${n} instead`); }
     if (rd.may && h.pilot && h.pilot.chooseMay && ctx.mayAsked !== e && !h.pilot.chooseMay(h, ctx, (h === g ? '' : h.name + ': ') + rd.words)) continue;
+    // T326 (Eligeth, Crossroads Augur; read/replacement.js scryDraw): "If you would scry a number of cards, draw that many cards instead"
+    if (away === 'library') { const el = h.bf.find(o => o.def.rdReps && o.def.rdReps.scryDraw && !o.neutered && !o.phasedOut); if (el) { h.note(`    ${el.def.name}: draws ${n} instead of scrying`); h.draw(n); any = true; continue; } }
     const r = scryCards(h, n, away);
+    { const k = h.table ? h.table.turnId() : h.turnKey; if (!h.scryTurn || h.scryTurn.k !== k) h.scryTurn = { k, scry: 0, surveil: 0 }; h.scryTurn[e.op] = (h.scryTurn[e.op] || 0) + 1; }   // T326 batch 11: "for the first time each turn" (Whispering Snitch: Game#_emit)
     h.emit('scry_or_surveil', Object.assign({ kind: e.op, n, bottom: away === 'library' ? r.gone.length : 0, gone: r.gone.length }, away === 'library' && r.gone.length ? { amount: r.gone.length } : {}));   // T93: amount = the cards put on the bottom ("exile that many": The Temporal Anchor, the only "that many" scry trigger)
     if (h !== g && h.flush) h.flush();
     any = true;
@@ -12923,6 +12957,7 @@ function castPaidNow(g, o, rd, ctx) {
 /** P15d: the X of "with mana value X or less": this spell's X, the trigger's damage, or the mana value of the spell cast (Sunbird's Invocation). */
 function mvCapOf(rd, ctx, g) {
   if (rd.mvCap === 'fixed') return rd.mvMax;
+  if (rd.mvCap === 'src_power') { const o = ctx.src; return !o ? null : o.zone === 'battlefield' ? (o.home || g).chars(o).power : o.lastPower != null ? o.lastPower : null; }   // T326 batch 11 (Ryan Sinclair; 608.2h)
   if (rd.mvCap === 'amt') { const n = g ? F.quantity(g, { kind: 'variable', formula: rd.mvAmt }, ctx, null) : null; return n == null || !Number.isFinite(n) ? null : n; }   // T214: "less than or equal to <amount>" (read/amount.js)   // T39: "if that spell's mana value is 4 or less" (Beseech the Mirror)
   if (rd.mvCap === 'x') return ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : null;
   if (rd.mvCap === 'damage') return ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : null;
@@ -15675,6 +15710,11 @@ function runList0(g, list, ctx) {
       g.note(`    ${ctx.src.def.name} notes ${T} (${noted.length}); the next ${T} creature spell this turn enters with ${n} additional ${pc[3]} counter${n === 1 ? '' : 's'}`);
       any = true; ctx.prevDid = true; continue;
     }
+    // T326 (Kumano Faces Kakkazan II): "When you next cast a creature spell this turn, that creature enters with an additional +1/+1
+    // counter on it": the next creature spell's entering counters (Game#cast nextCastCounters), not a copy of it
+    { const kc = e.op === 'put_counter' && e.condition && /^when you next cast a creature spell this turn$/i.test(String(e.condition.text || '').trim()) && /^that creature enters with an additional ([+\-\d/a-z]+) counter on it\.?$/i.exec(String(e.text || '').trim());
+      if (kc && !ctx.announcing) { (g.nextCastCounters = g.nextCastCounters || []).push({ key: g.turnKey, type: 'creature', words: null, kind: kc[1].toLowerCase(), n: 1, src: ctx.src.def.name }); g.note(`    the next creature spell this turn enters with an additional ${kc[1]} counter`); any = true; ctx.prevDid = true; continue; }
+      if (kc) continue; }
     // "When you next cast an instant or sorcery spell this turn, copy that spell": a delayed trigger, set up now (Game#_emit).
     // Same trigger worded "When you cast your next instant or sorcery spell this turn" (Twinferno).
     { const nx = e.condition && RB.flow(e.condition, 24);

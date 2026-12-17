@@ -105,6 +105,7 @@ function trigger(rec) {
   if (/^whenever you scry or surveil$/.test(head)) r = { kinds: ['scry', 'surveil'] };
   else if (/^whenever you scry$/.test(head)) r = { kinds: ['scry'] };
   else if (/^whenever you surveil$/.test(head)) r = { kinds: ['surveil'] };
+  else if (/^whenever you (scry|surveil) for the first time each turn$/.test(head)) r = { kinds: [head.split(' ')[2]], first: true };   // T326 batch 11 (Whispering Snitch: Game#_emit, effects.js h.scryTurn)
   else if (/^whenever you choose to put one or more cards on the bottom of your library while scrying$/.test(head)) r = { kinds: ['scry'], bottom: true };
   else r = { unread: head || '(no words)' };
   Object.defineProperty(a, '_rdScryT', { value: r, enumerable: false, writable: true, configurable: true });

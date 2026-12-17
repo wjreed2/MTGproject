@@ -32,7 +32,7 @@ function instances(g, src, rec, batch) {
   if (!sp) return [];
   const T = g.table;
   if (sp.yourTurn && T && T.active !== g) return [];
-  const recs = batch.filter(r => r.amount > 0 && (sp.combat == null || !!r.combat === sp.combat) && (!sp.firstTime || r.first) && (!sp.excess || r.excess > 0));
+  const recs = batch.filter(r => r.amount > 0 && (sp.combat == null || !!r.combat === sp.combat) && (!sp.firstTime || r.first) && (!sp.excess || r.excess > 0) && (!sp.fight || r.fight));
   const side = r => ({ obj: r.to || null, pl: r.to ? null : r.pl, ctl: r.to ? (r.to.home || r.by) : null });
   const srcSide = r => ({ obj: r.src || null, pl: null, ctl: r.srcCtl });
   const okFrom = r => !sp.from || sp.from.test(g, src, srcSide(r));

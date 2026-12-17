@@ -506,7 +506,7 @@ function buildDef(entry) {
   // T57: read/cost.js castSelf reads the whole line (a condition, a cost in addition or instead, "using its … ability"): a tail
   // it cannot run leaves the card not castable from there (was: castable for its mana cost whatever the line said).
   { const cs = require('./read/cost').castSelf(def); def.castSelfFrom = cs && cs.zones && !cs.extra && !cs.via ? cs.zones : null; if (cs && cs.via) def.castSelfVia = cs.via; def.castSelfCond = cs && cs.cond ? cs.cond : null;
-    if (cs && cs.extra) def.castSelfExtra = cs.extra; if (cs && cs.instead) def.castSelfMana = cs.instead; }   // (set only when there is one: every other card's reading stays as it was)   // T108: "by <costs> in addition to …": castable mode 'gyextra' only
+    if (cs && cs.extra) def.castSelfExtra = cs.extra; if (cs && cs.instead) def.castSelfMana = cs.instead; if (cs && cs.gyExile) def.castSelfGyExile = true; }   // (set only when there is one: every other card's reading stays as it was)   // T108: "by <costs> in addition to …": castable mode 'gyextra' only
   def.backDef = null;
   const TWO_HALVES = def.layout === 'split' || def.layout === 'adventure';   // either half may be cast: split cards, Rooms, adventures
   if (face && def.otherFaces.length && (def.layout === 'transform' || def.layout === 'modal_dfc' || TWO_HALVES) && !entry.isBack) {
@@ -1772,6 +1772,8 @@ function keywordTriggers(def) {
   // the person chooses or exiles nothing (pilot.chooseChampion).
   if (kw.has('champion')) {
     const rc = require('./read/keyword').kw1(def, 'champion'), q = rc && !rc.unread ? rc.param : null;
+    // T326 batch 11 (Changeling Hero, Titan, Berserker): the data's own triggers made of the reminder's two sentences: the keyword's below do it
+    if (q && !def.kwStub) kwOwnCopies(def, /^when this (?:creature )?enters, sacrifice it unless you exile another [a-z ]+? you control\.?$|^when this (?:creature )?leaves the battlefield, that card returns to the battlefield\.?$/i);
     if (q) {
       const F = require('./filter');
       const fits = (g, s, o) => o !== s && o.zone === 'battlefield' && !o.phasedOut && (q.types ? g.isCreature(o) : q.subs.some(t => F.hasSub(g, o, t)));

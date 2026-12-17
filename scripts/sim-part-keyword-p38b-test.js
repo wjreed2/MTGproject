@@ -159,7 +159,9 @@ for (const [ll, life] of [['Wurmcoil Engine', 6], ['Serra Ascendant', 6], ["K'rr
   check(`${ll} unblocked: +${life} life, one gain`, g.you.life - l0 === life && n.k === 1, { gained: g.you.life - l0, events: n.amounts });
 }
 { const { t, g, op, put } = pod(['Primeval Spawn'], ['Hill Giant']);
-  const a = put(g, 'Primeval Spawn'), b = put(op, 'Hill Giant'), n = gains(g), l0 = g.you.life;
+  // (T326 batch 10: a Primeval Spawn that wasn't cast is exiled as it enters: this one enters from the stack with mana spent, as cast)
+  const a = (() => { const ob = g.you.library.find(x => x.def.name === 'Primeval Spawn'); g.move(ob, 'stack'); ob.manaSpent = 10; g.move(ob, 'battlefield'); ob.sick = false; return ob; })();
+  const b = put(op, 'Hill Giant'), n = gains(g), l0 = g.you.life;
   combat(t, g, [a], [[a, [b]]]);
   check('Primeval Spawn (trample, lifelink) blocked by Hill Giant: 3 to it and 7 to the player is ONE gain of 10', g.you.life - l0 === 10 && n.k === 1 && op.you.life === 33, { gained: g.you.life - l0, events: n.amounts, opLife: op.you.life }); }
 { const { t, g, op, put } = pod(['Danitha, New Benalia\'s Light'], ['Elvish Mystic']);

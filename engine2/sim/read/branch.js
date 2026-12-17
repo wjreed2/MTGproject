@@ -205,6 +205,9 @@ const READ = [
   [/^this ability triggers only if (?:this creature|~|[a-z0-9 ,'-]+?) is on the battlefield or if (?:it|this card|~|[a-z0-9 ,'-]+?) is in your graveyard and you control an? ([a-z]+)\.?$/, m => ({ k: 'bf_or_gy_ctl', sub: m[1] })],   // Nether Spirit
   [/^if this card is (?:exiled|in exile)$/, () => ({ k: 'self_in_exile' })],   // T178: the ability's own card, in exile (Senu: a trigger that works from exile, cards.js rec.ex)
   [/^(if|when) the first player does\b/, m => ({ k: 'did', when: m[1] === 'when', who: 'that' })],   // T326 (Oath of Druids: the upkeep's player, read/branch.js oath)
+  // T326 (Dragon's Disciple): "As this creature enters, you may reveal a Dragon card from your hand. If you do or if you control a
+  // Dragon, …": either (the reveal costs nothing, so the pilot always shows one it has: filter.js reveal_or_ctl)
+  [/^if you do or if you control an? ([a-z]+)$/, m => ({ k: 'reveal_or_ctl', sub: m[1] })],
   [/^(if|when) (you do|a player does|they do|that player does|an opponent does)\b/, m => ({ k: 'did', when: m[1] === 'when', who: m[2].split(' ')[0] })],
   // K5: "If the player does / doesn't / can't" (Apathy, Web of Inertia, Woebringer Demon): the player the step before named
   [/^if the player does$/, () => ({ k: 'did', when: false, who: 'that' })],
@@ -340,6 +343,7 @@ const READ = [
   [/^if you control a commander(?: as you cast this spell)?$/, () => ({ k: 'commander' })],
   // "if an opponent has cast a blue or black spell this turn" (Veil of Summer); "if you control a green or blue permanent"
   // (Hungering Yeti); "if you control a permanent with flash" (Mutual Destruction)
+  [/^(?:if|as long as) an opponent has cast a spell this turn$/, () => ({ k: 'opp_cast_any' })],   // T326 batch 11 (Captain Mar-Vell, Space-Born: Game#noteFlashCast castKinds)
   [/^if an opponent has cast an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? spell this turn$/, m => ({ k: 'opp_cast_colour', cols: [m[1], m[2]].filter(Boolean).map(c => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c]) })],
   [/^if you control an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? permanent$/, m => ({ k: 'control_colour', cols: [m[1], m[2]].filter(Boolean).map(c => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c]) })],
   [/^if you control an? (permanent|creature) with (flash|flying|haste|trample|deathtouch|lifelink|vigilance|reach|menace|defender|first strike|double strike|hexproof|indestructible|shroud|fear|intimidate)$/, m => ({ k: 'control_kw', what: m[1], kw: m[2] })],
@@ -370,6 +374,7 @@ const READ = [
   [/^(?:as long as|if) you attacked with (an?|\w+ or more) ([a-z]+) this turn$/, m => { const n = /^an?$/.test(m[1]) ? 1 : num(m[1].split(' ')[0]); if (n == null || /^(?:creatures?|tokens?|nontoken|artifacts?)$/.test(m[2])) return null; return { k: 'atk_sub', n, sub: m[2] === 'merfolk' ? 'merfolk' : m[2].replace(/(?<=o)es$|s$/, '') }; }],   // Avengers Assemble! (a Hero), Deepway Navigator (three or more Merfolk)
   [/^if they aren'?t attacking you$/, () => ({ k: 'not_atk_you' })],   // Mirkwood Trapper: the attacking player's attackers, none at you
   [/^activate only if the number of other ([a-z]+)s you control plus the number of \1 cards in your graveyard is (\w+) or greater$/, m => (num(m[2]) == null ? null : { k: 'sub_bf_gy', sub: m[1], n: num(m[2]) })],   // Cavernous Maw
+  [/^(?:activate only )?if you control a creature that fought this turn$/, () => ({ k: 'ctl_fought' })],   // T326 batch 11 (Boxing Ring: effects.js fight's fightKey)
   [/^activate only if you'?re attacking (\w+) or more opponents$/, m => (num(m[1]) == null ? null : { k: 'atk_opps', n: num(m[1]) })],   // Nemesis Phoenix
   [/^if you'?ve cast a spell from a graveyard or activated an ability of a card in a graveyard this turn$/, () => ({ k: 'either', parts: [{ k: 'played_from', zone: 'graveyard', cast: true }, { k: 'gy_act' }] })],   // Laboratory Drudge
   [/^if you didn'?t play a card from exile this turn$/, () => ({ k: 'played_from', zone: 'exile', neg: true })],   // Visions of Phyrexia
@@ -833,6 +838,7 @@ const READ_TAIL = [
   [/^(?:as long as )?an opponent has (\w+) or more poison counters$/, m => (num(m[1]) == null ? null : { k: 'opp_poison', n: num(m[1]) })],   // Zealot's Conviction
   [/^as long as an opponent is poisoned$/, () => ({ k: 'opp_poison', n: 1 })],   // Viridian Betrayers
   [/^as long as (?:it|this creature) has (flying|defender|haste|trample|vigilance|reach|deathtouch|lifelink|menace|first strike)$/, m => ({ k: 'self_kw', kw: m[1] })],   // Manor Gargoyle
+  [/^(?:activate only )?if this creature doesn'?t have (defender|flying|haste|trample|vigilance|reach|deathtouch|lifelink|menace|first strike)$/, m => ({ k: 'self_kw', kw: m[1], neg: true })],   // T326 batch 11 (Surge Engine)
   [/^(?:as long as )?(?:it|this creature) has (\w+) or fewer ([a-z+\/0-9-]+) counters on it$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: m[2], cmp: '<=', n: num(m[1]) })],   // Evolved Spinoderm
   [/^as long as its controller has (\w+) or more cards in their graveyard$/, m => (num(m[1]) == null ? null : { k: 'host_gy', n: num(m[1]) })],   // So Tiny
   [/^as long as another aura is attached to enchanted creature$/, () => ({ k: 'host_auras', cmp: '>=', n: 2 })],   // Face of Divinity (this Aura and another)
@@ -867,6 +873,7 @@ const READ_TAIL = [
   [/^(?:if|as long as) your life total is at least (\w+) greater than your starting life total$/, m => (num(m[1]) == null ? null : { k: 'life_start', more: num(m[1]) })],
   [/^(?:if )?your life total is less than or equal to half your starting life total$/, () => ({ k: 'life_half' })],
   [/^if you have exactly (\w+) life$/, m => (num(m[1]) == null ? null : { k: 'life', cmp: '=', n: num(m[1]) })],
+  [/^if your life total is less than (\w+)$/, m => (num(m[1]) == null ? null : { k: 'life', cmp: '<', n: num(m[1]) })],   // T326 batch 11 (Elderscale Wurm)
   [/^if your life total is (\w+) or less$/, m => (num(m[1]) == null ? null : { k: 'life', cmp: '<=', n: num(m[1]) })],
   [/^if an opponent has (\w+) or less life$/, m => (num(m[1]) == null ? null : { k: 'opp_life', n: num(m[1]) })],
   // who controls the object: "If you control that creature" (Dreamdew Entrancer), "If an opponent controls that creature"
@@ -1071,6 +1078,10 @@ const READ_TAIL = [
   [/^if each player has (\w+) or less life$/, m => (num(m[1]) == null ? null : { k: 'all_life', n: num(m[1]) })],
   [/^if there is no monarch$/, () => ({ k: 'monarch', who: 'none' })],
   [/^if no (creatures|lands) are on the battlefield$/, m => ({ k: 'bf_count', what: m[1].slice(0, -1), cmp: '=', n: 0 })],
+  // T326 batch 11: "if there are two or more other creatures on the battlefield" (Portcullis), "if another creature is on the
+  // battlefield" (Lifeline): other than the event's creature
+  [/^if there are (\w+) or more other creatures on the battlefield$/, m => (num(m[1]) == null ? null : { k: 'bf_count', what: 'creature', cmp: '>=', n: num(m[1]), otherEvt: true })],
+  [/^if another creature is on the battlefield$/, () => ({ k: 'bf_count', what: 'creature', cmp: '>=', n: 1, otherEvt: true })],
   [/^if there are (\w+) or more (creatures|lands) on the battlefield$/, m => (num(m[1]) == null ? null : { k: 'bf_count', what: m[2].slice(0, -1), cmp: '>=', n: num(m[1]) })],
   [/^if there are no ([a-z]+?)s on the battlefield$/, (m, t, raw) => (nameWord(m[1] + 's', raw) ? { k: 'bf_count', sub: m[1], cmp: '=', n: 0 } : null)],
   [/^if your opponents control no (creatures|lands|artifacts|enchantments)$/, m => ({ k: 'opp_none', what: m[1].slice(0, -1) })],
@@ -1489,7 +1500,7 @@ const WORDS = [
   /^if your library has no cards in it$/,   // 141
   /^if it'?s your main phase$/,   // 142
   /^if it'?s the first combat phase of the turn$/,   // 143
-  /^max speed$/,   // 144
+  /^(?:(?:as long as|if) you have )?max speed$/,   // 144 (T326 batch 11: Hazoret, Godseeker's "unless you have max speed")
   /^(?:as long as )?there are (\w+) or more ([a-z+/0-9-]+) counters among ([a-z]+?)s? you control$/,   // 145
   /^if it'?s night$/,   // 146
   /^if it'?s neither day nor night$/,   // 147

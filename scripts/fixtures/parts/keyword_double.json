@@ -819,13 +819,13 @@
   },
   {
    "card": "Charging Tuskodon",
-   "variation": "the keyword's reading: a tail: no reader plays this doubling (words:keyword:double)",
+   "variation": "the keyword's reading: read (T326 batch 10: read/damage.js 'that player' / 'a player' as the player dealt damage; Game#modDamage plays the doubling, scripts/sim-part-t326-test.js)",
    "text": "(reading)",
    "steps": [
     {
      "expect": {
-      "keyword double unread": "kw:Charging Tuskodon:double:unread",
-      "lock gives words:keyword:double": "part:Charging Tuskodon:double:has"
+      "keyword double read": "kw:Charging Tuskodon:double:read",
+      "lock gives no words:keyword:double": "part:Charging Tuskodon:double:not"
      }
     }
    ]
