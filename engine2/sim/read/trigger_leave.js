@@ -132,6 +132,9 @@ function readHead1(text, def, ev) {
   // T27: "whenever this creature dies or another artifact you control is put into a graveyard from the battlefield" (Scrap
   // Trawler): "dies" is "is put into a graveyard from the battlefield" (700.4), so one subject "this creature or another …"
   l = l.replace(/^(when(?:ever)? )(this [a-z]+|~) dies or ((?:another|an?) [^,]+?) (?:is|are) put into (?:a|your|an opponent's) graveyard from the battlefield\b/, '$1$2 or $3 is put into a graveyard from the battlefield');
+  // e2 (Havengul Mystery): "When the creature put onto the battlefield with ~ leaves the battlefield": the one its own return put
+  // there (effects.js reanimate marks it putWith; fits() asks it is this source's, from this time on the battlefield)
+  { const lm = /^when(?:ever)? the creature put onto the battlefield with (.+?) leaves the battlefield\b/.exec(l); if (lm && (/^(?:~|this [a-z]+)$/.test(lm[1]) || names(def).includes(lm[1]) || lc(String((def && def.name) || '')).split(' // ').includes(lm[1]))) return { hear: ['ltb'], linked: true, n: 1, adj: {} }; }
   const rd = { n: 1, adj: {} };
   // "When you cycle this card and when this creature dies", "When this artifact enters and when you sacrifice it"
   { const pm = /^(when(?:ever)?) (?:you cycle (?:this card|~)|you cast (?:this spell|~)|this [a-z]+ enters|~ enters) and when(?:ever)? (.*)$/.exec(l); if (pm) { rd.pair = /cycle/.test(l.slice(0, 30)) ? 'cycle' : /cast/.test(l.slice(0, 30)) ? 'cast' : 'etb'; l = pm[1] + ' ' + pm[2]; } }
@@ -394,9 +397,12 @@ function lkiFits(v, a, alts, src, g) {
  * Game#_emit: does this event (evt.obj left / was sacrificed / was put into a graveyard; evt.controller 'you' = it was g's own)
  * set off this trigger of src? The batch rules ("one or more", "two or more") are applied by the caller.
  */
+/** e2 (Havengul Mystery): does this permanent have a "when the creature put onto the battlefield with ~ leaves" trigger? */
+function linkedPut(def) { return (def && def.triggers || []).some(r => r && r.a && r.a.trigger && !r.keyword && read(r, def).linked); }
 function fits(g, rd, evt, src, F, event) {
   const o = evt.obj; if (!o) return false;
   if (rd.anyOf) return rd.anyOf.some(x => fits(g, x, evt, src, F, event));   // T253: either alternative (readOr)
+  if (rd.linked) return (!rd.hear || rd.hear.includes(event)) && !!o.putWith && o.putWith.src === src && o.putWith.entry === ((src && src.bfEntries) || 0);   // e2 (Havengul Mystery)
   if (!rd.hear || !rd.hear.includes(event)) return false;
   // put into a graveyard: a token reaches it from the battlefield (704.5d) and is heard as 'dies'; a card as 'to_graveyard'
   if (rd.from && rd.from !== 'battlefield' && event === 'dies' && !o.isToken) return false;
@@ -455,4 +461,4 @@ function dyingFits(g, x, o, mine, F) {
   return lkiFits(viewOf(g, o, F), x.f.adj || {}, x.f.alts, null, g);
 }
 
-module.exports = { read, parse, fits, snapshot, viewOf, lkiFits, readHead, condRestated, dyingExtraOf, dyingFits, DYING_RE, EVENTS };
+module.exports = { linkedPut, read, parse, fits, snapshot, viewOf, lkiFits, readHead, condRestated, dyingExtraOf, dyingFits, DYING_RE, EVENTS };

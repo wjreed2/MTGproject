@@ -1322,6 +1322,7 @@ function tokenForms(name, s, def) {
   // e2 (Skullport Merchant): "Sacrifice another creature or a Treasure": the cost's filter takes either (filter.js interpretText)
   else if (new RegExp('\\bsacrific(?:e|es|ed|ing) (?:another |an? )?(?:creature|artifact|enchantment|land|planeswalker) or an? ' + N + '\\b').test(s)) out.push('sacrifice');
   if (new RegExp('\\b(?:for each|number of|the number of) (?:[a-z]+ )?' + N + '\\b').test(s)) out.push('count');
+  if (new RegExp('\\bif you sacrificed (?:one|two|three|four|five|\\d+) or more ' + N + ' this turn\\b').test(s)) out.push('count');   // e2 (Havengul Laboratory): the trigger's condition (read/branch.js) counts them
   if (new RegExp('\\bif you control (?:\\w+ or more|at least \\w+) ' + N + '\\b').test(s)) out.push('count');
   if (name === 'incubate' && /\bincubates? (?:\d+|x) x times\b/.test(s)) return [];   // P47: 'incubate 3 X times' (Progenitor Exarch): X is not carried to the trigger
   if (name === 'incubate' && /\btransform (?:target|all|each) incubator tokens?\b/.test(s)) out.push('transform');   // P47: transform_flip turns it (an Incubator's back face, P49)

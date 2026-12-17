@@ -2465,6 +2465,22 @@ for (const copy of [false, true]) row(`Curie ${copy ? 'becomes a copy of Su-Chi 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Havengul Laboratory: three Clues sacrificed this turn: it transforms at the end step; Havengul Mystery returns a creature; when that creature leaves, it transforms back');
+row('Havengul Laboratory: investigate three times, crack the Clues, transform, reanimate, transform back', () => {
+  const H = mk({ me: ['Havengul Laboratory // Havengul Mystery', 'Hill Giant', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const lab = H.put('me:Havengul Laboratory // Havengul Mystery'); const hg = H.put('me:Hill Giant', 'graveyard');
+  let n = 0;
+  H.turn('me', { main1: () => {
+    for (let i = 0; i < 3; i++) { lab.tapped = false; H.activate('me:Havengul Laboratory // Havengul Mystery', 0, { pool: ['C', 'C', 'C', 'C'], keepTurn: true }); H.settle(); }
+    for (let i = 0; i < 3; i++) { const c = g.bf.find(o => o.def.name === 'Clue'); if (c && H.activate('me:Clue', 0, { pool: ['C', 'C'], keepTurn: true }) === true) n++; H.settle(); }
+  } });
+  check('three Clues made and sacrificed', n === 3, [n, H.log(/Clue|investigate/i, 6)]);
+  check('transformed into Havengul Mystery; the Hill Giant returned', lab.def.name === 'Havengul Mystery' && hg.zone === 'battlefield', [lab.def.name, hg.zone, H.log(/Havengul|Hill Giant/i, 8)]);
+  g.move(hg, 'graveyard'); g.flush(); H.settle();
+  check('the Hill Giant left: it transforms back', /^Havengul Laboratory\b/.test(lab.def.name) && !lab.def.isBack, [lab.def.name, H.log(/Havengul/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -6455,6 +6455,11 @@ const OPS = {
     if (!ctx.announcing && ctx._rfIn !== e && (e.sub || []).some(x => x && x.op === 'fight')) { const r0 = rdGy(e, ctx);
       if (r0 && r0.whenFight) { ctx._rfIn = e; let did; try { did = OPS.reanimate(g, e, ctx); } finally { ctx._rfIn = null; }
         if (did && (ctx.last || []).some(o => o && o.zone === 'battlefield')) run(g, e.sub, ctx); return did; } }
+    // e2 (Havengul Mystery): what its own return puts onto the battlefield is linked to it (read/trigger_leave.js linked)
+    if (!ctx.announcing && ctx._lpIn !== e && ctx.src && ctx.src.zone === 'battlefield' && require('./read/trigger_leave').linkedPut(ctx.src.def)) {
+      ctx._lpIn = e; let did; try { did = OPS.reanimate(g, e, ctx); } finally { ctx._lpIn = null; }
+      for (const o of ctx.last || []) if (o && o.zone === 'battlefield') o.putWith = { src: ctx.src, entry: ctx.src.bfEntries || 0 };
+      return did; }
     const rd = rdGy(e, ctx);
     if (rd && rd.wasCreature && ctx.evt && ctx.evt.obj && ctx.evt.obj.wasNonCreature) return false;   // "if it was a creature": not when it dies as the enchantment
     // T219 (read/reanimate.js 'reveal_hit'): the card another player's reveal-until found, from their library onto the
