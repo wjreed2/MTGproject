@@ -1900,7 +1900,7 @@ function otherCard(r, def) {
   if (/^x can'?t be 0$/.test(t)) {
     if (def && def.cost && def.cost.x) return { form: 'x_min', xMin: 1 };
     const acts = [].concat(def && def.abilities || []).map(a => a && (a.a || a)).filter(a => a && a.kind === 'activated');
-    const xCost = a => { const c = lc(String(a.text || '').split(':')[0]); return /\{x\}|\bsacrifice x\b/.test(c) && !/\bexile x\b|waterbend|\bremove x\b/.test(c); };
+    const xCost = a => { const c = lc(String(a.text || '').split(':')[0]); return /\{x\}|\bsacrifice x\b/.test(c) && !/\bexile x\b|\bremove x\b/.test(c) && (!/waterbend/.test(c) || /^(?:exhaust — )?waterbend \{x\}$/.test(c)); };   // (e2: "Waterbend {X}", Katara: a mana X, helpers or not)
     if (acts.length && acts.some(a => lc(a.text).includes(w)) && acts.filter(a => lc(a.text).includes(w)).every(xCost)) return { form: 'by', by: 'activated' };
     return { unread: text };
   }

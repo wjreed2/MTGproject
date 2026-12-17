@@ -895,6 +895,13 @@ function read(e, a, def, where) {
   // its own copy read as an emblem), so it is no ability of this card's own
   if (where && a.effects && a.effects.some(x => x && x !== e && x.op === 'grant_ability' && (x.sub || []).includes(e))) { const outer = a.effects.find(x => x && x.op === 'grant_ability' && (x.sub || []).includes(e)); let so = null; try { so = staticOf(a, outer, def); } catch (_) { so = null; }
     if (so && so.kind === 'grant_loyalty') { const rd = { key, standing: false, st: null, form: 'by', by: 'grant_loyalty', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
+  // e2 (Case of the Uneaten Feast): 'Creature cards in your graveyard gain "You may cast this card from your graveyard" until end of
+  // turn.': the cards there as it resolves (611.2c), each castable from the graveyard this turn (effects.js gy_cast_now; the
+  // quoted play_from_zone is this grant's)
+  { const m = /^(creature|artifact|enchantment|instant|sorcery|permanent|nonland) cards in your graveyard gain "you may cast this card from your graveyard" until end of turn\.?$/.exec(String(a.text || '').toLowerCase().replace(/^solved — sacrifice this case: /, '').trim());
+    if (m) { const rd = { key, standing: false, st: null, form: 'gy_cast_now', kind: m[1], unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
+      for (const x of [].concat(e.sub || [])) if (x && x.op === 'play_from_zone') { try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
+      return rd; } }
   if (e.inShape) { const rd = { key, standing: false, st: null, form: 'in_shape', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // A static ability of a permanent stands while the permanent does; everything else resolves (a spell's effects are
   // filed as a static ability of the card too).
