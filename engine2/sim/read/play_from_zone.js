@@ -223,6 +223,9 @@ function classify(e, rd, w, at, def, a) {
   // a keyword's reminder or cost line filed as a play permission (flashback, retrace, escape …): the keyword's own part
   { const kw = /^(flashback|retrace|mayhem|escape|jump-start|disturb|harmonize|embalm|eternalize|unearth|encore|plot|foretell|madness|warp|sneak|blitz|aftermath|freerunning)\b/.exec(w);
     if (kw) { rd.form = 'by'; rd.by = 'keyword:' + kw[1]; return; } }
+  // e2 (Federation Resupply): the data's spelled-out beam me up reminder under the keyword's own line ("Beam me up {3}{W}"):
+  // read/keyword.js 'beam me up' (Game#castable RETURN_ALT) casts it from the graveyard
+  if (/^beam me up (?:\{[^}]+\})+$/.test(String(at).trim()) && /^cast from graveyard for (?:\{[^}]+\})+ if you also return a creature you control to its owner'?s hand$/.test(w)) { const k = def && require('./keyword').kw(def, 'beam me up'); if (k && !k.unread && !k.notPrinted) { rd.form = 'by'; rd.by = 'keyword:beam me up'; return; } }
   if (/\bdiscover (\d+|x)\b/.test(w)) { const m = /\bdiscover (\d+|x)\b/.exec(w); rd.form = 'by'; rd.by = 'discover'; rd.n = m[1] === 'x' ? 'x' : +m[1]; if (rd.n === 'x' && /^(?:x,? where x is )?(?:that creature|it)'?s toughness$/i.test(String((e.n && e.n.formula) || '').trim())) rd.nOf = 'evt_toughness'; return; }   // K4: the entering / dying creature's toughness (Pantlaza, Dinosaur Egg)
   if (/exile cards from the top of your library until you exile a nonland card that costs less/.test(w)) { rd.form = 'by'; rd.by = 'cascade'; return; }
   // T244: "Exchange your hand and library, then shuffle." (Mordenkainen; 701.12a-like exchange of two zones' cards): every card in
@@ -232,7 +235,8 @@ function classify(e, rd, w, at, def, a) {
   // Awake): the graveyard ability's own card, played as reanimate's "return this card from your graveyard to the battlefield"
   { const sp = a && a.kind === 'activated' && /^put this card from your graveyard onto the battlefield( transformed)?\.?$/.exec(w); if (sp) { rd.form = 'gy_self_put'; rd.transformed = !!sp[1] || undefined; return; } }
   if (/\bopen an attraction\b/.test(w)) { rd.form = 'unread'; rd.unread = 'attraction: ' + w; return; }
-  if (/begin the game with (?:it|this card) on the battlefield/.test(w + ' ' + at)) { rd.form = 'by'; rd.by = 'leyline'; return; }
+  // (e2: "with him", Quicksilver, Brash Blur)
+  if (/begin the game with (?:it|this card|him|her|them) on the battlefield/.test(w + ' ' + at)) { rd.form = 'by'; rd.by = 'leyline'; return; }
   if (/put this card onto the battlefield from your hand(?: or the command zone)? tapped and attacking/.test(w)) { rd.form = 'by'; rd.by = 'ninjutsu'; return; }   // (T177: commander ninjutsu's "or the command zone": Game#ninjutsuOptions offers the commander)
   // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will, Magus of the Will, Gaea's
   // Will): every card there this turn, lands with the land play, spells for their costs as their types allow (gy_turn_all)
@@ -267,6 +271,9 @@ function classify(e, rd, w, at, def, a) {
   // P15e: "When this creature dies, you may cast it from your graveyard as an Adventure until the end of your next turn"
   // (Mosswood Dreadknight, Hildibrand Manderville): the card itself, its Adventure half only, until then (Game#castFromOptions)
   if (from === 'graveyard' && def && def.layout === 'adventure' && a && a.kind === 'triggered' && /^you may cast it from your graveyard as an adventure until the end of your next turn$/.test(w)) { rd.form = 'gy_self_adventure'; rd.dur = 'next_turn'; return; }
+  // e2 (Me, the Immortal): the data kept only the tail "by discarding two cards in addition to paying its other costs" of "You
+  // may cast this card from your graveyard by …": the card's own graveyard cast, read whole by read/cost.js castSelf (def.castSelfExtra)
+  if (def && /^by .+ in addition to paying its other costs$/.test(w) && /(?:^|\.\s)you may cast this card from your graveyard by .+ in addition to paying its other costs\b/.test(at)) { const cs = require('./cost').castSelf(def); if (cs && !cs.unread && cs.extra) { rd.form = 'by'; rd.by = 'cast_self'; return; } }
   if (/\b(?:you may )?cast this card from (?:your graveyard|exile)\b/.test(w) || (!w && e.target == null && /^(graveyard|exile)$/.test(from || '') && /\bthis card\b/.test(at))) { rd.form = 'by'; rd.by = 'cast_self'; return; }
   if (def && def.keywords && def.keywords.has && def.keywords.has('hideaway') && /play the exiled card/.test(w)) { rd.form = 'by'; rd.by = 'hideaway'; rd.free = true; rd.may = /\byou may play\b/.test(at); return; }
   if (/\beach player may play an additional land (?:on|during) each of their turns\b/.test(w + ' ' + at)) { rd.form = 'by'; rd.by = 'land_plays'; return; }   // Game#landPlays (Ghirapur Orrery)
@@ -828,7 +835,9 @@ function onceFree(at) {
   const m = /^once during each of your turns, you may cast (?:a|an) (?:([a-z]+(?: or [a-z]+)*) )?spell from your hand( or the top of your library)? without paying its mana cost\.?$/.exec(String(at || '').trim());
   if (!m) return null;
   const words = m[1] ? m[1].split(' or ') : null;
-  if (words && !words.every(x => ['creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'noncreature', 'permanent'].includes(x))) return null;
+  // (e2: a creature type among the words, "a noncreature or Robot spell" (Vision, Spectral Synthezoid): rules.js typeTest
+  // matches it against the card's subtypes)
+  if (words && !words.every(x => ['creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'noncreature', 'permanent'].includes(x) || require('./words_only').isCreatureType(x))) return null;
   return { kind: 'cast_from', zone: m[2] ? 'hand_top' : 'hand', once: true, yourTurn: true, free: true, words };
 }
 
