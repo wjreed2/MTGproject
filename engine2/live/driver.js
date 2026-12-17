@@ -479,8 +479,9 @@ function makeDriver(c, port, hs) {
         const with2 = cloneCost(cost);
         with2.generic += kc.generic; with2.pips.push(...kc.pips);
         obj.planKicks = 1;   // T157: mana spendable only on kicked spells pays for the kicked trial (Game spendOnly n.kicked)
-        if (L.payPlan(g, with2, obj)) {
-          kicked = ev.kick != null ? !!ev.kick : D.yesno({ what: 'kicker', card: obj, text: `Kick ${def.name} for ${action.kicker} more?`, dflt: false });
+        const kp = L.kickerParts(def);   // T326: a kicker of parts: only when they can be paid (Game#optPartsOk)
+        if (L.payPlan(g, with2, obj) && (!kp || g.optPartsOk({ parts: kp.parts }, obj))) {
+          kicked = ev.kick != null ? !!ev.kick : D.yesno({ what: 'kicker', card: obj, text: kp ? `Kick ${def.name}: ${kp.text}?` : `Kick ${def.name} for ${action.kicker} more?`, dflt: false });
           if (kicked) { cost.generic = with2.generic; cost.pips = with2.pips; }
         }
         obj.planKicks = kicked ? 1 : 0;
@@ -718,7 +719,8 @@ function makeDriver(c, port, hs) {
       const info = Object.assign({}, base, { cost, plan, x });
       delete info.sac; delete info.liveMode;
       if (a.mode === 'warp') info.liveMode = 'warp';   // K4: arms the end-step exile (Game#_resolve)
-      if (action.kicker) { info.kicks = kicked ? (kickedWith ? kickedWith.length : 1) : 0; info.kickedWith = kickedWith && kickedWith.length ? kickedWith : undefined; }   // the sim's own kicker count ("for each time it was kicked")
+      if (action.kicker) { info.kicks = kicked ? (kickedWith ? kickedWith.length : 1) : 0; info.kickedWith = kickedWith && kickedWith.length ? kickedWith : undefined; }
+      if (action.kicker) { const kp = L.kickerParts(def); info.kickParts = kicked && kp ? kp.parts : undefined; }   // T326: Game#cast pays a kicker of parts   // the sim's own kicker count ("for each time it was kicked")
       if (a.mode === 'harmonize') { info.harmonizeTap = harmonizeTap; info.harmonizeCut = harmonizeCut; }
       if (pk.delve || pk.improvise || pk.convoke) { info.delve = (payDelve || []).length; info.delvePicks = payDelve; info.improvised = payImp; info.convoke = payImp.concat(payConv); info.convokePips = []; }
       info.bargain = optG; info.bargainPick = bargainPick; info.buyback = optB; info.fullCost = optFull; info.entwine = optE; info.replicate = optR; info.escalate = optX; info.offspring = optO; info.squad = optS; info.splice = splice; info.casualty = casualty; info.conspire = conspire;

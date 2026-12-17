@@ -6550,7 +6550,7 @@ class Game {
       }
     }
     // Kicker (one optional extra cost): paid when the spare mana allows it. (Offspring and squad: K7c, with the K2 costs above.)
-    let kickCost = null, kickedWith = null;
+    let kickCost = null, kickedWith = null, kickParts = null;
     if (!kicks && mode !== 'free' && !this.noKick && (d.additional.length || d.keywords.has('kicker'))) {
       // P50: the kicker cost is read/keyword.js's (mana; two kicker costs, or one that is not mana, unread: not offered)
       const kr = d.keywords.has('kicker') ? RKW.kw(d, 'kicker') : null, kl = !kr && d.rdKw && d.rdKw.kicker && d.rdKw.kicker.legacy;
@@ -6577,6 +6577,13 @@ class Game {
           if (best >= 1) { kc.generic += best; kc.x = 0; kickX = best; } else kc.generic = Infinity;
         }
         if (spare >= kc.generic + kc.pips.length) { cost.generic += kc.generic; cost.pips.push(...kc.pips); kicks = 1; kickCost = kc; }
+      } else if (kr && !kr.unread && (kr.parts || []).length) {
+        // T326: a kicker that is not mana (read/keyword.js: "Kicker—Sacrifice a creature"): when its parts can be paid and the
+        // pilot wants it (pilot.wantsOptional 'kicker'); Game#cast pays them (info.kickParts)
+        const kc = parseCost(kr.cost || '{0}'), spec = { parts: kr.parts, mana: kc };
+        if (!kc.x && this.available(obj) - cost.generic - cost.pips.length >= kc.generic + kc.pips.length && this.optPartsOk(spec, obj) && this.pilot.wantsOptional && this.pilot.wantsOptional(this, obj, 'kicker', spec, 1)) {
+          cost.generic += kc.generic; cost.pips.push(...kc.pips); kicks = 1; kickCost = kc; kickParts = kr.parts;
+        }
       }
     }
     obj.planKicks = kicks;
@@ -6646,7 +6653,7 @@ class Game {
     for (let k = 1; !plan && cost.two && k <= cost.two.length; k++) { const c2 = twoWay(cost, k), p2 = this.planPay(c2, obj); if (p2) { Object.assign(cost, c2); plan = p2; } }
     if (!plan && squadCost) { for (let i = 0; i < squad; i++) subCost(cost, squadCost); squad = 0; squadCost = null; plan = this.planPay(cost, obj); }
     if (!plan && offspring) { subCost(cost, offspring); offspring = null; plan = this.planPay(cost, obj); }
-    if (!plan && kickCost) { cost.generic -= kickCost.generic; for (const p of kickCost.pips) cost.pips.splice(cost.pips.indexOf(p), 1); kicks = 0; kickX = 0; kickCost = null; kickedWith = null; obj.planKicks = 0; plan = this.planPay(cost, obj); }
+    if (!plan && kickCost) { cost.generic -= kickCost.generic; for (const p of kickCost.pips) cost.pips.splice(cost.pips.indexOf(p), 1); kicks = 0; kickX = 0; kickCost = null; kickedWith = null; kickParts = null; obj.planKicks = 0; plan = this.planPay(cost, obj); }
     if (!plan && replicateCost) { for (let i = 0; i < replicate; i++) subCost(cost, replicateCost); replicate = 0; replicateCost = null; plan = this.planPay(cost, obj); }
     if (!plan && entwine) { subCost(cost, entwine); entwine = null; plan = this.planPay(cost, obj); }
     while (!plan && escalate) { subCost(cost, d.opt.escalate.mana); escalate--; plan = this.planPay(cost, obj); }
@@ -6682,7 +6689,7 @@ class Game {
       const plan2 = this.planPay(cost2, obj);
       if (plan2) lifeOr = { ac: orMana.ac, cost: cost2, plan: plan2 };
     }
-    return { defiler, cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, kickedWith, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, conspire, bargain, bargainPick, harmonizeTap, harmonizeCut };
+    return { defiler, cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, kickedWith, kickParts, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, conspire, bargain, bargainPick, harmonizeTap, harmonizeCut };
   }
   /** T32: the Defilers that offer `obj` a pip cut for life (read/cost.js defilerOf): { src, colour, life } per one this player controls,
    *  for a permanent spell of its colour. */
@@ -7172,6 +7179,7 @@ class Game {
       else if (this.optPartsOk(d.opt.bargain, obj)) { this.payOptParts(d.opt.bargain, obj, 1, `${d.name} (bargain)`); obj.bargained = true; }
     }
     if (info.buyback && d.opt && d.opt.buyback) this.payOptParts(d.opt.buyback, obj, 1, `${d.name} (buyback)`);
+    if (info.kicks && info.kickParts) this.payOptParts({ parts: info.kickParts }, obj, 1, `${d.name} (kicker)`);   // T326: a kicker that is not mana
     { const ap = (info.mode === 'flashback' || info.mode === 'madness') && d.keywords.has(info.mode) && d.alternative.some(a => a.name === info.mode) ? RKW.altCost(d, info.mode) : K2_ALT.has(info.mode) && !obj.isCopy ? RKW.k2Cost(obj.frontDef || d, info.mode) : null; if (ap && ap.parts.length) this.payOptParts({ parts: ap.parts }, obj, 1, `${d.name} (${info.mode})`); }   // P50
     if (info.entwine && d.opt && d.opt.entwine) this.payOptParts(d.opt.entwine, obj, 1, `${d.name} (entwine)`);
     obj.escalated = info.escalate || 0;

@@ -9169,5 +9169,51 @@ row("Roxanne's Meteorite (an artifact token, {T}: any colour) makes 2; Sol Ring 
   check('Gray Ogre {2}{R}: not from the Meteorite alone (2)', !H.cast('me:Gray Ogre', { noMana: true }));
 });
 
+console.log("Comeuppance: prevent all damage to you and planeswalkers you control this turn by sources you don't control; a creature source is dealt that much, a noncreature source's controller is");
+row("on op's turn: op's Hill Giant attacks me (prevented, the Giant is dealt 3 and dies); op's Lightning Bolt at me (prevented, op is dealt 3)", () => {
+  const H = mk({ me: ['Comeuppance'], op: ['Hill Giant', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op');
+  const hg = H.put('op:Hill Giant'); hg.sick = false; H.settle();
+  const me0 = g.you.life, op0 = h.you.life;
+  H.turn('op', { main1: () => { H.cast('me:Comeuppance', { keepTurn: true, pool: 'WWCC' }); H.cast('op:Lightning Bolt', { keepTurn: true, pool: 'R', aim: 'player:me' }); }, attack: [['op:Hill Giant', 'me']] });
+  check('I took nothing', g.you.life === me0, [me0, g.you.life, H.log(/Comeuppance|prevent|Bolt|Giant/i, 8)]);
+  check('op took 3 (the Bolt)', h.you.life === op0 - 3, [op0, h.you.life]);
+  check('Hill Giant died', hg.zone === 'graveyard', [hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Kicker that is not mana (read/keyword.js parts; Game#castable kickParts, #cast pays them; pilot.wantsOptional kicker)');
+for (const card of ["Vayne's Treachery", 'Final Flourish']) row(`${card}: with a Memnite to sacrifice, kicked: op's Craw Wurm (6/4) gets -6/-6 and dies; with none, -2/-2 (lives as 4/2)`, () => {
+  for (const fodder of [true, false]) {
+    const H = mk({ me: [card, 'Memnite'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    const mn = fodder ? H.put('me:Memnite') : null; const cw = H.put('op:Craw Wurm'); H.settle();
+    H.cast('me:' + card, { pool: 'BC', aim: 'op:Craw Wurm' });
+    if (fodder) check('kicked: Memnite sacrificed, Craw Wurm dead', mn.zone === 'graveyard' && cw.zone === 'graveyard' && H.log(/kicked/i, 5).length > 0, [mn.zone, cw.zone, H.log(/kick|Memnite|Wurm/i, 6)]);
+    else check('not kicked: Craw Wurm 4/2', cw.zone === 'battlefield' && H.pt('op:Craw Wurm') === '4/2', [cw.zone, H.pt('op:Craw Wurm')]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row('Blood Tribute: kicked by tapping my untapped Vampire Interloper: op loses half their life rounded up, I gain that much', () => {
+  const H = mk({ me: ['Blood Tribute', 'Vampire Interloper'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op');
+  const vi = H.put('me:Vampire Interloper'); H.settle();
+  h.you.life = 31; const me0 = g.you.life;
+  H.cast('me:Blood Tribute', { pool: 'BBCCCC', aim: 'player:op' });
+  check('Interloper tapped (the kicker)', vi.tapped, [H.log(/kick|tap|Tribute/i, 5)]);
+  check('op 31 -> 15 (16 lost)', h.you.life === 15, [h.you.life]);
+  check('I gained 16', g.you.life === me0 + 16, [me0, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Primal Growth: kicked by sacrificing a Memnite: two basic lands onto the battlefield', () => {
+  const H = mk({ me: ['Primal Growth', 'Memnite', 'Forest', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const mn = H.put('me:Memnite'); H.settle();
+  const l0 = g.bf.filter(o => o.def.isLand).length;
+  H.cast('me:Primal Growth', { pool: 'GCC' });
+  check('Memnite sacrificed, two lands', mn.zone === 'graveyard' && g.bf.filter(o => o.def.isLand).length === l0 + 2, [mn.zone, l0, g.bf.filter(o => o.def.isLand).length, H.log(/kick|search|Growth/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -236,7 +236,11 @@ function readSentence(s0, rest) {
   const tail = w => { const t = readThen((w || '') + (rest ? ' ' + rest : '')); if (t === undefined) return false; out.then = t; return true; };
   const noTail = () => !rest || !/\bprevented this way\b|\bwhen damage is prevented\b|\bif damage is prevented\b/.test(rest);
   // P22b: a whole-damage prevention followed by a sentence about the damage prevented this way (Chant of Vitu-Ghazi, Bone Mask)
-  const restThen = () => { if (noTail()) return out; const ss = rest.split(/(?<=\.)\s+/); if (ss.length !== 1) return null; const t = readThen(ss[0]); if (!t) return null; out.then = t; return out; };
+  const restThen = () => { if (noTail()) return out;
+    // T326: "If damage from a creature source is prevented this way, ~ deals that much damage to that creature. If damage from a
+    // noncreature source is prevented this way, ~ deals that much damage to the source's controller." (Comeuppance): k 'reflect'
+    if (/^if damage from a creature source is prevented this way, ~ deals that much damage to that creature\. if damage from a noncreature source is prevented this way, ~ deals that much damage to (?:the|that) source's controller\.?$/.test(rest.trim())) { out.then = { k: 'reflect' }; return out; }
+    const ss = rest.split(/(?<=\.)\s+/); if (ss.length !== 1) return null; const t = readThen(ss[0]); if (!t) return null; out.then = t; return out; };
 
   // ── life can't go below N ──
   if ((m = /^(?:if you control a creature, |as long as you have (\w+) or more life, )?damage that would reduce your life total to less than (\w+) reduces it to \2 instead$/.exec(s))) {
@@ -370,6 +374,8 @@ function read(e, a, def) {
   if (rd.then && a && Array.isArray(a.effects)) for (const x of listOf(a.effects, [])) if (x !== e && (x.op === 'remove_counter' || x.op === 'put_counter' || x.op === 'gain_life' || x.op === 'draw' || x.op === 'mill') && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true });
   // T115: the token rider's create_token is the shield's (rd.then.eff), never run by itself
   if (rd.then && rd.then.k === 'create_token' && a && Array.isArray(a.effects)) { const xs = listOf(a.effects, []).filter(x => x !== e && x.op === 'create_token' && !x.rdBy); if (xs.length === 1) { Object.defineProperty(xs[0], 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true }); Object.defineProperty(rd.then, 'eff', { value: xs[0], enumerable: false, writable: true }); } else { rd.unread = 'token rider: ' + ((pick && pick.x) || own); rd.form = 'unread'; } }
+  // T326 (Comeuppance): the two conditioned damage effects are the reflect rider's
+  if (rd.then && rd.then.k === 'reflect' && a && Array.isArray(a.effects)) for (const x of listOf(a.effects, [])) if (x !== e && x.op === 'damage' && !x.rdBy && x.condition && /^if damage from a (?:non)?creature source is prevented this way$/i.test(String(x.condition.text || '').trim())) Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, configurable: true });
   // T5 (Deflecting Palm): the data files the "then" as a branch "If damage is prevented this way" around the damage; rd.then is it
   if (rd.then && rd.then.k === 'damage' && a && Array.isArray(a.effects)) for (const x of listOf(a.effects, [])) if (x !== e && x.op === 'branch' && !x.rdBy && x.condition && /^if damage is prevented this way$/i.test(String(x.condition.text || '').trim()) && (x.sub || []).length === 1 && x.sub[0].op === 'damage') Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true });
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });

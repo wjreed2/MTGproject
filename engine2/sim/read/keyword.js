@@ -1517,6 +1517,9 @@ SPECIAL.kicker = (def, lines) => {
   // which were is on obj.kickedWith for "if it was kicked with its {B} kicker" (read/branch.js). `cost` stays the first.
   const two = r.unread && /^kicker\s+((?:\{[^}]+\})+)\s+and\/or\s+((?:\{[^}]+\})+)(?:\s*\(you may pay an additional [^)]*\))?\.?$/i.exec(r.unread);
   if (two) return { param: null, restriction: null, cost: two[1].toUpperCase(), costs: [two[1].toUpperCase(), two[2].toUpperCase()], parts: [], n: 1, line: r.unread };
+  // T326: a kicker that is not mana ("Kicker—Sacrifice a creature", "Kicker—Tap an untapped Vampire you control", "Kicker—Return
+  // a land you control to its owner's hand"): its parts (cards.js parseOptCost), paid as it is cast (Game#castable / #cast)
+  if (r.unread) { const p = kwCost(def, lines, 'kicker', { parts: true }); if (!p.unread && (p.parts || []).length) return p; }
   return r;
 };
 SPECIAL.multikicker = (def, lines) => kwCost(def, lines, 'multikicker');

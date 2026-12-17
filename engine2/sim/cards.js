@@ -686,6 +686,8 @@ function parseOptCost(raw) {
     if ((m = /^pay ((?:\{E\})+)$/i.exec(p))) { out.parts.push({ kind: 'energy', n: m[1].length / 3 }); continue; }
     if ((m = /^pay (\d+) life$/i.exec(p))) { out.parts.push({ kind: 'life', n: +m[1] }); continue; }
     if ((m = /^discard (a|an|one|two|three|four) cards?( at random)?$/i.exec(p))) { out.parts.push({ kind: 'discard', n: NUMW[lc(m[1])], random: !!m[2] }); continue; }
+    // T326: "Sacrifice an artifact or creature" (Vayne's Treachery's kicker): one permanent of either type
+    if ((m = /^sacrifice (a|an|one) (artifact|creature|enchantment|land) or (artifact|creature|enchantment|land)$/i.exec(p))) { out.parts.push({ kind: 'sacrifice', n: 1, what: { types: [lc(m[2]), lc(m[3])], controller: 'you' } }); continue; }
     if ((m = /^sacrifice (a|an|one|two|three|four) (lands?|creatures?|artifacts?|plains|islands?|swamps?|mountains?|forests?)$/i.exec(p))) {
       const w = lc(m[2]).replace(/s$/, ''), basic = { plain: 'Plains', island: 'Island', swamp: 'Swamp', mountain: 'Mountain', forest: 'Forest' }[w];
       out.parts.push({ kind: 'sacrifice', n: NUMW[lc(m[1])], what: basic ? { sub: [basic], controller: 'you' } : { types: [w], controller: 'you' } }); continue;
