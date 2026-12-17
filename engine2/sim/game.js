@@ -10711,7 +10711,7 @@ class Game {
    */
   skipsStep(step) {
     if (this.skipNext && this.skipNext[step] > 0) { this.skipNext[step]--; return true; }
-    for (const h of this.table ? this.table.games : [this]) for (const o of h.bf) for (const r of (!o.neutered && o.def.skipStatic) || []) if (r.step === step && (r.who === 'all' || h === this)) return true;
+    for (const h of this.table ? this.table.games : [this]) for (const o of h.bf) for (const r of (!o.neutered && o.def.skipStatic) || []) if (r.step === step && (r.who === 'all' || h === this) && !(r.emptyHand && h.you.hand.length)) return true;
     return false;
   }
   /** Is this combat phase skipped? (the next one, the next one this turn, or every one of this turn) */

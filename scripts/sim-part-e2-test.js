@@ -3434,6 +3434,62 @@ row('Reckless Blaze', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Temporal Isolation: flash, enchant creature; it has shadow; prevent all damage it would deal');
+row('Temporal Isolation', () => {
+  const H = mk({ me: ['Temporal Isolation'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cw = H.put('op:Craw Wurm'); cw.sick = false;
+  const ti = H.put('me:Temporal Isolation', 'hand'); H.cast('me:Temporal Isolation', { pool: ['W', 'C'], aim: 'op:Craw Wurm' }); H.settle();
+  check('attached to Craw Wurm; it has shadow', ti && ti.attachedTo === cw && H.kws('op:Craw Wurm').includes('shadow'), [ti && ti.attachedTo && ti.attachedTo.def.name, H.kws('op:Craw Wurm')]);
+  const l0 = g.you.life; H.turn('op', { attack: [['op:Craw Wurm', 'me']] });
+  check('Craw Wurm attacks: its damage is prevented', g.you.life === l0, [l0, g.you.life, H.log(/Wurm|prevent|damage/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Chaotic Goo: at the beginning of your upkeep, you may flip a coin: win, a +1/+1 counter; lose, remove one');
+row('Chaotic Goo', () => {
+  const seen = new Set();
+  for (const [may, r] of [[false, 0.1], [true, 0.1], [true, 0.9], [true, 0.1], [true, 0.9]]) {
+    const H = mk({ me: ['Chaotic Goo'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const cg = H.put('me:Chaotic Goo'); g.addCounter(cg, '+1/+1', 3 - ((cg.counters || {})['+1/+1'] || 0));
+    g.pilot.chooseMay = () => may; g.rng = () => r;
+    H.turn('me');
+    const n = (cg.counters || {})['+1/+1'] || 0;
+    if (!may) check('declined: no flip, still 3 counters', n === 3 && !H.log(/coin flip:/i, 3).length, [n, H.log(/Goo|flip/i, 4)]);
+    else { check('flipped: 4 (won) or 2 (lost) counters', n === 4 || n === 2, [n, H.log(/Goo|flip|counter/i, 6)]); seen.add(n); }
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+  check('both outcomes happen', seen.has(4) && seen.has(2), [...seen]);
+});
+
+console.log('Gibbering Descent: each upkeep, that player loses 1 and discards; hellbent — skip your upkeep with no cards in hand');
+row('Gibbering Descent', () => {
+  { const H = mk({ me: ['Gibbering Descent'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:Gibbering Descent'); g.you.hand.length = 0; const l0 = g.you.life;
+    H.turn('me');
+    check('empty hand: my upkeep is skipped, no life lost', g.you.life === l0 && H.log(/upkeep step skipped/, 3).length > 0, [l0, g.you.life, H.log(/upkeep|Gibbering/i, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Gibbering Descent', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:Gibbering Descent'); H.put('me:Grizzly Bears', 'hand'); const l0 = g.you.life, h0 = g.you.hand.length;
+    H.turn('me');
+    check('cards in hand: I lose 1 and discard at my upkeep', g.you.life === l0 - 1 && H.log(/me discards Grizzly Bears/, 9).length > 0, [l0, g.you.life, h0, H.log(/Gibbering|discard/i, 5)]);
+    const o = H.G('op'), lo = o.you.life;
+    H.turn('op');
+    check("the opponent's upkeep: they lose 1", o.you.life === lo - 1, [lo, o.you.life]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+});
+
+console.log('Diregraf Horde: enters, two decayed 2/2 Zombies; when you do, exile up to two target cards from graveyards');
+row('Diregraf Horde', () => {
+  const H = mk({ me: ['Diregraf Horde', 'Grizzly Bears'], op: ['Hill Giant', 'Gray Ogre', 'Murder'], op2: [] }, { ai: true, cards });
+  for (const n of ['Hill Giant', 'Gray Ogre', 'Murder']) H.put('op:' + n, 'graveyard');
+  H.cast('me:Diregraf Horde', { aim: ['op:Hill Giant', 'op:Gray Ogre'] });
+  const zs = H.G('me').bf.filter(o => o.isToken && /Zombie/.test(o.def.name));
+  check('two 2/2 Zombie tokens with decayed', zs.length === 2 && zs.every(o => H.G('me').hasKw(o, 'decayed')), [zs.length, H.log(/Zombie|create/i, 4)]);
+  const gy = H.z('op', 'graveyard');
+  check('two of the graveyard cards exiled (one stays)', gy.length === 1 && H.z('op', 'exile').length === 2, [gy, H.z('op', 'exile'), H.log(/exile/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

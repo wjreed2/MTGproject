@@ -16698,6 +16698,13 @@ function runList0(g, list, ctx) {
       ctx.prevDid = turnWhen(g, e, ctx, RB.read(e.condition)); any = any || ctx.prevDid;
       continue;
     }
+    // "You may flip a coin. If you win the flip, … If you lose the flip, …" (read/optional.js rdMay span 'all', verb 'flip'):
+    // asked before the coin is flipped (the flip is the condition of the first arm); declined, no coin and nothing happens
+    if (e.rdMay && e.rdMay.verb === 'flip' && e.rdMay.span === 'all' && !ctx.announcing && ctx.mayAsked !== e) {
+      const yes = g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, e.rdMay.words) : true;
+      if (!yes) { g.note(`    ${g.name} declines: ${e.rdMay.words}`); ctx.prevDid = false; break; }
+      ctx.mayAsked = e; ctx.mayAskedRd = e.rd || null; ctx.mayYesFor = e; ctx.mayYesSeat = g;
+    }
     if (e.condition && !tax && !unlessDone && !(e.rd && e.rd.condRead) && !e.rdCond && !(ctx.activated && !!RB.flow(e.condition, 31)) && !((e.op === 'create_token' || (e.op === 'branch' && !!RB.flow(e.condition, 32))) && require('./read/keyword').amassOf(e, ctx.rec && ctx.rec.a))) {   // (T216: an amass's no-Army token: its "if you don't control an Army" is the amass action's own, below; T289: also filed as a branch after an effect that did something — Saruman's Trickery's counter — where "if you don't" read as "if you didn't do that")   // ("…and only if", "Activate only during your upkeep": an activation condition, checked as it was activated)
       // "Otherwise" is the other arm of the condition just before it.
       const otherwise = RB.isOtherwise(e.condition);
