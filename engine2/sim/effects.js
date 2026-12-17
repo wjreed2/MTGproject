@@ -5455,6 +5455,13 @@ const OPS = {
       else if (rd.onPrev) { if (ctx.announcing) return false; ts = ((ctx.picked && ctx.prevEff && ctx.picked.get(ctx.prevEff)) || []).filter(o => o && o.def && o.zone === 'battlefield' && total(o) > 0 && legalTarget(g, o, ctx)); }
       else if (f.all) { if (ctx.announcing) return false; ts = g.bf.filter(o => total(o) > 0 && F.matches(g, fm, o, ctx.src)); }
       else if (f.or_self && !f.types) { if (ctx.announcing) return false; ts = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : []; }
+      // e2 (Fractal Harness: "Whenever equipped creature attacks, double the number of +1/+1 counters on it"): no target; "it" is
+      // the creature the trigger is about (the attacker), else the one the source is attached to now
+      else if (e.target && e.target.object && /^(?:equipped|enchanted) (?:creature|permanent)$/i.test(String(e.target.object.text || '').trim()) && !/\btarget\b/i.test(String(e.text || ''))) {
+        if (ctx.announcing) return false;
+        const it = (ctx.evt && ctx.evt.obj && ctx.evt.obj.def) ? ctx.evt.obj : ctx.src && ctx.src.attachedTo;
+        ts = it && it.zone === 'battlefield' && total(it) > 0 ? [it] : [];
+      }
       else {
         // target(s), chosen as it goes on the stack: how many is the card's number, or as many as were paid for (strive)
         const n = (e.target && e.target.n_targets) || (ctx.src && ctx.src.striveTargets) || 1;
