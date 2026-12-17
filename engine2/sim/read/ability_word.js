@@ -117,6 +117,9 @@ function lineUnread(def, word, line) {
     { const mv = kind === 'if' && /^it has mana value (\d+) or less(?: instead)?$/i.exec(words);
       if (mv && destroysIfMv(def, +mv[1])) continue; }
     if (/\bwould\b/i.test(words)) continue;   // "if this permanent would leave the battlefield": a replacement's event (read/replacement.js)
+    // e2 (Springheart Nantuko): "you may pay {1}{G} if this permanent is attached to a creature you control. If you do, …": the
+    // may-pay's own gate (effects.js MAY_PAY m[3]; read/copy_permanent.js 'enchanted'), not a branch's condition
+    if (kind === 'if' && /^this permanent is attached to a creature you control$/i.test(words) && /\bmay pay (?:\{[^}]+\})+ if this permanent is attached to a creature you control\. if you do\b/i.test(body)) continue;
     // T97: "You may play that card for as long as it remains exiled" (Valakut Exploration): a play permission's duration, read by
     // read/play_from_zone.js (rd.dur 'exiled'), not a condition
     if (kind === 'as long as' && /^(?:it|they|that card|those cards) remains? exiled$/i.test(words) && /\b(?:play|cast) (?:it|them|that card|those cards) for as long as\b/i.test(body)) continue;

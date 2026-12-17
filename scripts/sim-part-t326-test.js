@@ -7916,7 +7916,7 @@ row('the label is read; a label whose condition no reader took stays unread', ()
   const bp = H.put('me:Biophagus', 'battlefield'), sn = H.put('me:Springheart Nantuko', 'battlefield');
   const l1 = AW.labelOf(bp.def, 'genomic enhancement'), l2 = AW.labelOf(sn.def, 'landfall');
   check('Genomic Enhancement read', !!l1 && !l1.unread, l1);
-  check("Springheart Nantuko's Landfall line not read", !l2 || !!l2.unread, l2);
+  check("Springheart Nantuko's Landfall line read since e2 (its condition is the may-pay's own gate: effects.js MAY_PAY)", !!l2 && !l2.unread, l2);
 });
 
 console.log('The Meathook Massacre II: "If you do / If they don\'t, return that card under your control with a finality counter on it" (no zone named: to the battlefield)');
