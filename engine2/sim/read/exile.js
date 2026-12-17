@@ -284,6 +284,10 @@ function classify(e, rd, w, at, def, a) {
   // exile's (whose each_player, whole); this one is "exile all creatures"
   { const m4 = /^(exile all [a-z ]+?) and (?:all )?graveyards$/.exec(w), L = m4 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
     if (m4 && !lc(e.text) && nx && nx.op === 'exile' && nx.target && nx.target.who === 'each_player' && nx.target.object && nx.target.object.all && nx.target.object.zone === 'graveyard') w = m4[1]; }
+  // T326: "Exile this artifact and all cards from all graveyards" (Silent Gravestone) with no words of its own: the graveyards
+  // are the next exile's (whose each_player, whole); this one is the permanent itself
+  { const m5 = /^exile this (?:artifact|creature|enchantment|permanent) and all cards from all graveyards$/.exec(w), L = m5 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
+    if (m5 && !lc(e.text) && f.or_self && nx && nx.op === 'exile' && nx.target && nx.target.who === 'each_player' && nx.target.object && nx.target.object.all && nx.target.object.zone === 'graveyard') return set('it', { it: 'self', alsoBattlefield: true }); }
   if (/^(?:you may )?exile (?:it|that card|that creature)(?: from (?:your|its owner'?s|their) graveyard)?$/.test(w) && from !== 'library' && from !== 'hand' && from !== 'stack') {
     if (f.or_self) return set('it', { it: 'self', alsoBattlefield: true });
     // T189: a trigger about this permanent alone ("When this permanent is put into a graveyard from the battlefield, exile it"):

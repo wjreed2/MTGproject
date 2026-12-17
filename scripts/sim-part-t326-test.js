@@ -16055,5 +16055,30 @@ for (const ai of [true, false]) for (const mon of ['op', 'op2']) row(`equipped H
   check("op2's Mind Stone stays", m2.zone === 'battlefield', m2.zone);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Silent Gravestone: {4}, {T}: exile this artifact and all cards from all graveyards; draw a card");
+for (const ai of [true, false]) row(`activate: Gravestone and every graveyard card exiled, I draw one, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Silent Gravestone', 'Hill Giant', 'Gray Ogre'], op: ['Lightning Bolt'], op2: ['Mind Stone'] }, { ai, cards });
+  const sg = H.put('me:Silent Gravestone'); H.put('me:Hill Giant', 'graveyard'); H.put('op:Lightning Bolt', 'graveyard'); H.put('op2:Mind Stone', 'graveyard');
+  const g = H.G('me'), h0 = g.you.hand.length;
+  H.activate('me:Silent Gravestone', 0, { keepTurn: true, pool: ['C', 'C', 'C', 'C'] });
+  check('Gravestone exiled', sg.zone === 'exile', [sg.zone, H.log(/Gravestone|exile/i, 5)]);
+  check('every graveyard empty', ['me', 'op', 'op2'].every(s => H.z(s, 'graveyard').length === 0), ['me', 'op', 'op2'].map(s => H.z(s, 'graveyard')));
+  check('Hill Giant, Lightning Bolt, Mind Stone in exile', H.z('me', 'exile').includes('Hill Giant') && H.z('op', 'exile').includes('Lightning Bolt') && H.z('op2', 'exile').includes('Mind Stone'));
+  check('drew a card', g.you.hand.length === h0 + 1, [h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Compelling Deterrence: return target nonland permanent to its owner's hand; then that player discards a card if you control a Zombie");
+for (const ai of [true, false]) for (const z of [true, false]) row(`op2's Hill Giant back to hand; ${z ? 'I control Walking Corpse: op2 discards one' : 'no Zombie: no discard'}; op keeps its hand, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Compelling Deterrence', 'Walking Corpse'], op: ['Gray Ogre'], op2: ['Hill Giant', 'Lightning Bolt'] }, { ai, cards });
+  if (z) H.put('me:Walking Corpse');
+  const hg = H.put('op2:Hill Giant'); H.put('op2:Lightning Bolt', 'hand'); H.put('op:Gray Ogre', 'hand');
+  if (!ai) H.ans.targets = ['Hill Giant'];
+  H.cast('me:Compelling Deterrence', { keepTurn: true, pool: ['U', 'C'], aim: hg });
+  check('Hill Giant in op2 hand or discarded', hg.zone === 'hand' || hg.zone === 'graveyard', hg.zone);
+  const n2 = H.z('op2', 'hand').length;
+  check(z ? 'op2 discarded one (one card left)' : 'op2 keeps both', n2 === (z ? 1 : 2), [H.z('op2', 'hand'), H.z('op2', 'graveyard'), H.log(/Deterrence|discard|return/i, 5), H.asked]);
+  check('op keeps Gray Ogre', H.z('op', 'hand').includes('Gray Ogre'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -206,6 +206,12 @@ function classify(e, rd, w0, at, def, a) {
   w = w.replace(/\s*\([^)]*\)/g, '');   // a note the data put in brackets ("(the damaged player; not targeted)")
   w = w.replace(/^(?:that|target) player reveals (?:a|one|two|three|four|x|a number of) cards? from their hand and (?=you (?:may )?choose\b)/, '');   // Pulse of the Dross
   w = w.replace(/,? and they discard (that card|those cards)$/, '. that player discards $1');   // Thought-Stalker Warlock
+  // T326: "Return target nonland permanent to its owner's hand. Then that player discards a card if you control a Zombie."
+  // (Compelling Deterrence): the data's branch holds the condition; "that player" is the returned permanent's owner (the
+  // 'controller' form: effects.js discardOp, the target the spell chose)
+  { const br = a && Array.isArray(a.effects) ? a.effects.find(x => x && x.op === 'branch' && (x.sub || []).includes(e) && x.condition && x.condition.text) : null;
+    const ct = br ? lc(br.condition.text).replace(/\.$/, '') : null;
+    if (ct && /^if /.test(ct) && w.endsWith(' ' + ct) && /^return target [a-z ]+ to its owner'?s hand\. then that player discards\b/.test(lc(at))) w = w.slice(0, -(ct.length + 1)).replace(/^(?:then )?that player (?=discards\b)/, 'its controller '); }
   w = w.replace(/^(?:that|target) player reveals their hand,? (?:and )?(?=you (?:may )?choose\b)/, '').replace(/ also (?=discards?\b)/, ' ');
   w = w.replace(/^(?:you )?(?:mill \w+ cards?, )?(?:you )?draw (?:a|\w+) cards? and (?=each opponent|target opponent|target player)/, '');
   w = w.replace(/^(target opponent|target player|each opponent|each player|that player|they) (?:loses? \w+ life|sacrifices? [^,]+?)(?:,| and) (?=discards?\b)/, '$1 ');
