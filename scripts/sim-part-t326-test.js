@@ -16263,5 +16263,17 @@ for (const ai of [true, false]) for (const spell of ['Lightning Bolt', 'Shock'])
   else check('no legal target: not activated, Shock deals 2', tried === false && l0 - g.you.life === 2, [tried, l0 - g.you.life]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Benthic Infiltrator: devoid; ingest (combat damage to a player: that player exiles their top card); can't be blocked");
+for (const ai of [true, false]) row(`Infiltrator hits op2: op2 exiles its top card (Hill Giant); op's library untouched; it can't be blocked, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Benthic Infiltrator'], op: ['Gray Ogre', 'Craw Wurm'], op2: ['Hill Giant', 'Grizzly Bears'] }, { ai, cards });
+  const bi = H.put('me:Benthic Infiltrator'); const cw = H.put('op:Craw Wurm');
+  const hg = top(H, 'op2:Hill Giant'); const l0 = H.G('op').you.library.length;
+  check("Craw Wurm can't block it", H.t.canBlock(H.G('op'), cw, H.G('me'), bi) === false, H.t.canBlock(H.G('op'), cw, H.G('me'), bi));
+  H.turn('me', { attack: [['me:Benthic Infiltrator', 'op2']] });
+  check('Hill Giant exiled from op2 library', hg.zone === 'exile', [hg.zone, H.log(/Infiltrator|exile/i, 5)]);
+  check("op's library untouched", H.G('op').you.library.length === l0);
+  check('colorless (devoid)', (H.G('me').chars(bi).colors || []).length === 0, H.G('me').chars(bi).colors);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
