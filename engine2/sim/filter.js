@@ -2282,6 +2282,10 @@ function evalRd(g, rd, ctx, src) {
     }
     // ---- P33g (read/branch.js)
     case 'votes': { const V = ctx && ctx.votes; if (!V) return undefined; const mine = V.counts[rd.opt] || 0, best = Math.max(0, ...Object.entries(V.counts).filter(([k]) => k !== rd.opt).map(([, v]) => v)); return mine > best || (rd.tie && mine === best); }   // T69: 'if <opt> gets more votes [or the vote is tied]' (701.38)
+    case 'combat_att_blk': {   // e2 (Fated Clash): some creature attacking and some creature blocking now, any player's
+      const T = g.table, act = T && T.active, all = T ? T.games.flatMap(h => h.bf) : g.bf;
+      return all.some(o => !!o.attacking) && all.some(o => !!o.blocking && !!act && o.blocking === act.turnKey && !!act.combat);
+    }
     case 'greatest_power': {   // you control a creature whose power is the greatest on the battlefield, or tied for it
       const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o)).map(o => [h, o]));
       if (!all.length) return false;

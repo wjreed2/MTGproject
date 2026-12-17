@@ -2056,6 +2056,8 @@ function cardRead(r, def) {
   // T129: "You may choose not to untap this <permanent> during your untap step" filed as an entry (cant_untap / other): the
   // printed flag def.rdr.mayNotUntap holds the same sentence (Game#untapStep asks pilot.chooseKeepTapped).
   const mnu = /^you may choose not to untap\b[^.]* during your untap step\.?$/i.test(String(r.text || '').trim()) && rdr(def).mayNotUntap;
+  // e2 (Hypersonic Dragon): a cast permission cards.js flashPermStatic made the static of (read/grant_keyword.js cast_flash)
+  if (k === 'cast_timing' && r.flashStatic) { const rd = { key, k, form: 'by', by: 'grant_keyword' }; Object.defineProperty(r, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // T158: Well of Knowledge's "Any player may activate this ability but only during their draw step" is filed as cast_timing
   if (k === 'cast_timing' && /^any player may activate this ability\b/i.test(String(r.text || '').trim()) && require('./any_activate').ofDef(def)) { const rd = { key, k, form: 'by', by: 'any_activate' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
   // T214: "You may cast this card from your graveyard, but not from anywhere else." (Haakon): the graveyard cast is read/cost.js

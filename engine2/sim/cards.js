@@ -861,6 +861,19 @@ function enterChoiceBranch(def) {
     a.effects = [{ op: 'choose', choice: 'number' }];
   }
 }
+// e2 (Hypersonic Dragon): "You may cast sorcery spells as though they had flash." filed only as a cast_timing restriction of a
+// permanent: the static flash grant every other such card's data holds (read/grant_keyword.js cast_flash, Game#flashOk); the
+// restriction record is then that static's (read/restriction.js 'by')
+function flashPermStatic(def) {
+  if (!def || !Array.isArray(def.restrictions) || !def.types || !PERMANENT_TYPES.some(t => def.types.has(t))) return;
+  for (const r of def.restrictions) {
+    const t = String((r && r.text) || '').trim();
+    if (!r || r.kind !== 'cast_timing' || !/^you may cast (?:[a-z]+ )?spells as though they had flash\.?$/i.test(t)) continue;
+    if ((def.abilities || []).some(a => a && String(a.text || '').trim() === t)) continue;
+    (def.abilities = def.abilities || []).push({ kind: 'static', text: t, effects: [{ op: 'grant_keyword', keyword: 'flash', target: { who: 'you' }, text: t }] });
+    r.flashStatic = true;
+  }
+}
 // e2 (Drownyard Lurker): "When you cast or cycle <this>, <effect>" filed as one cast trigger: the cast trigger ("When you cast this
 // spell", read/trigger_cast_spell.js) and the cycle trigger ("When you cycle this card", read/trigger_discard.js), the same effects
 function castOrCycle(def) {
@@ -1270,6 +1283,7 @@ function finishDef(def) {
   if (def.keywords.has('devoid') && require('./read/keyword').kw1(def, 'devoid')) def.colors = [];
   enterChoiceStatic(def);                       // e2 (Umori): before the abilities are sorted by kind
   castOrCycle(def);                             // e2 (Drownyard Lurker): "When you cast or cycle ~" is two triggers
+  flashPermStatic(def);                         // e2 (Hypersonic Dragon): a cast permission filed only as a restriction record
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
   def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; def.ninjutsu = null;
   // T223: a Vehicle is a creature only while crewed (Game#isCreature) when it HAS crew (702.122); one with no crew keyword becomes a

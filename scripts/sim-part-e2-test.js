@@ -2995,6 +2995,42 @@ row('Angel of Condemnation', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Warped Tusker: when you cast or cycle it, an Eldrazi Spawn');
+row('Warped Tusker', () => {
+  const H = mk({ me: ['Warped Tusker', 'Warped Tusker'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const spawns = () => g.bf.filter(o => o.def.name === 'Eldrazi Spawn').length;
+  H.put('me:Warped Tusker', 'hand'); H.cast('me:Warped Tusker', { pool: ['C', 'C', 'C', 'C', 'C', 'C', 'C', 'C'] });
+  check('cast: one Spawn', spawns() === 1, spawns());
+  const b = H.put('me:Warped Tusker', 'hand'); const c0 = { generic: 0, pips: [] }; g.cycle(b, c0, g.planPay(c0)); H.settle();
+  check('cycled: a second Spawn', spawns() === 2, [spawns(), H.log(/Tusker|Spawn/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Hypersonic Dragon: you may cast sorcery spells as though they had flash');
+row('Hypersonic Dragon', () => {
+  const H = mk({ me: ['Hypersonic Dragon', 'Day of Judgment', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const dj = H.put('me:Day of Judgment', 'hand'), hg = H.put('me:Hill Giant', 'hand');
+  check('no Dragon: a sorcery has no flash', !g.flashOk(dj.def, dj));
+  H.put('me:Hypersonic Dragon');
+  check('with the Dragon: the sorcery has flash; a creature does not', g.flashOk(dj.def, dj) && !g.flashOk(hg.def, hg), [g.flashOk(dj.def, dj), g.flashOk(hg.def, hg)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Fated Clash: flash while a creature is attacking and a creature is blocking; each of two targets gains indestructible, then destroy all creatures');
+row('Fated Clash', () => {
+  const H = mk({ me: ['Fated Clash', 'Hill Giant'], op: ['Craw Wurm', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const fc = H.put('me:Fated Clash', 'hand');
+  const mine = H.put('me:Hill Giant'), cw = H.put('op:Craw Wurm'), oh = H.put('op:Hill Giant');
+  check('no combat: no flash', !g.flashOk(fc.def, fc));
+  oh.attacking = true; mine.blocking = H.G('op').turnKey; H.t.active = H.G('op'); H.G('op').combat = { attackers: [oh] };
+  check('a creature attacking and one blocking: flash', g.flashOk(fc.def, fc));
+  oh.attacking = false; mine.blocking = null; H.G('op').combat = null; H.t.active = g;
+  H.cast('me:Fated Clash', { pool: ['W', 'W', 'B', 'B', 'C', 'C'], aim: ['me:Hill Giant', 'op:Craw Wurm'] });
+  H.settle();
+  check('my Hill Giant and Craw Wurm survive; op\'s Hill Giant is destroyed', mine.zone === 'battlefield' && cw.zone === 'battlefield' && oh.zone === 'graveyard', [mine.zone, cw.zone, oh.zone, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
