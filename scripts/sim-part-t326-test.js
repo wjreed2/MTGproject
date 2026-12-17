@@ -15641,5 +15641,18 @@ row('Take on my Gray Ogre with three +1/+1 counters: none left, three cards draw
   check('three cards drawn', g.you.hand.length === h0 + 3, [g.you.hand.length - h0]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Nissa, Genesis Mage +2: "Untap up to two target creatures and up to two target lands." filed as two untaps with the sentence each
+// (read/untap.js: each its half; the data's own types))
+console.log('Nissa, Genesis Mage: +2: untap up to two target creatures and up to two target lands');
+row('three tapped creatures and three tapped lands of mine: two of each untapped', () => {
+  const H = mk({ me: ['Nissa, Genesis Mage', 'Gray Ogre', 'Hill Giant', 'Craw Wurm', 'Forest', 'Island', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const n = H.put('me:Nissa, Genesis Mage'); n.counters = Object.assign({}, n.counters, { loyalty: 5 });
+  const cr = ['Gray Ogre', 'Hill Giant', 'Craw Wurm'].map(x => H.put('me:' + x)), ld = ['Forest', 'Island', 'Mountain'].map(x => H.put('me:' + x));
+  for (const o of cr.concat(ld)) o.tapped = true; H.settle();
+  H.activate('me:Nissa, Genesis Mage', 0, { loyalty: true });
+  check('two creatures untapped', cr.filter(o => !o.tapped).length === 2, [cr.map(o => o.tapped), H.log(/untap|Nissa/i, 6)]);
+  check('two lands untapped', ld.filter(o => !o.tapped).length === 2, [ld.map(o => o.tapped)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
