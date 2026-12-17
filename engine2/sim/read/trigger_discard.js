@@ -84,6 +84,8 @@ function read(rec, def) {
     Object.defineProperty(tr, 'rdDiscard', { value: rd, enumerable: false, configurable: true, writable: true });
     return rd; }
   const rd = readHead(rec.a.text, def && (def.frontName || def.name));
+  // e2 (Entropic Battlecruiser): a station striation's "N+" is k7d.js's gate (rec.stationN), not a condition of the trigger
+  if (c && /^\d+\+$/.test(String(c).trim()) && def && def.keywords && def.keywords.has && def.keywords.has('station')) { Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true }); return rd; }
   // an intervening "if" (603.4) stays the trigger's condition (checked on trigger and on resolution), when it is read
   if (!rd.unread && c && /^if\b/.test(lc(c).trim()) && !require('./branch').isRead(tr.condition)) rd.unread = 'condition: ' + lc(c);
   else if (!rd.unread && c && !/^if\b/.test(lc(c).trim())) { if (condRestated(tr, rd.head)) rd.condRead = true; else rd.unread = 'condition: ' + lc(c); }

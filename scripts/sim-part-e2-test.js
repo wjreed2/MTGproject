@@ -1623,5 +1623,27 @@ row('Flash Photography', () => {
   check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
 });
 
+console.log('Entropic Battlecruiser: 1+ | whenever an opponent discards a card, they lose 3 life; 8+ | attacks: each opponent discards, who can\'t loses 3');
+row('Entropic Battlecruiser', () => {
+  const H = mk({ me: ['Entropic Battlecruiser', 'Hill Giant'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'), c = H.G('op2'); const eb = H.put('me:Entropic Battlecruiser');
+  const hg = H.put('op:Hill Giant', 'hand'); a.discard(hg); H.settle();
+  check('no charge counter: op discards, no life lost', a.you.life === 40, [a.you.life]);
+  const mg = H.put('me:Hill Giant'); mg.sick = true;   // (the AI stations in main 1 only with a creature that would not attack)
+  const T = g.table, was = T.active; T.active = g; g.phase = 'main1';
+  const sr = eb.def.activated.find(r => r.station), info = sr && g.activatable(eb, sr);
+  if (info) { g.activate(eb, sr, Object.assign({}, info, { tapOther: mg })); H.settle(); } T.active = was;
+  const st = !!info;
+  check('station: tap the Hill Giant, three charge counters (its power)', !!st && mg.tapped && (eb.counters || {}).charge === 3, [st, mg.tapped, eb.counters]);
+  const go = H.put('op:Gray Ogre', 'hand'); a.discard(go); H.settle();
+  check('3 charge counters (1+): op discards, op loses 3', a.you.life === 37 && c.you.life === 40, [a.you.life, c.you.life]);
+  g.addCounter(eb, 'charge', 5); H.settle(); eb.sick = false;
+  const l0 = [a.you.life, c.you.life], h0 = [a.you.hand.length, c.you.hand.length];
+  H.turn('me', { attack: [['me:Entropic Battlecruiser', 'op']] });
+  const opDisc = a.you.hand.length < h0[0] + 1, op2Empty = c.you.hand.length === 0;
+  check('8 counters: a flying creature; attacking, each opponent discards (a discard costs 3 more life each), or loses 3', g.hasKw(eb, 'flying') && a.you.life < l0[0] && c.you.life <= l0[1] - 3, [a.you.life, c.you.life, a.you.hand.length, c.you.hand.length, H.log(/./, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

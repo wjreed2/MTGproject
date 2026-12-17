@@ -127,6 +127,7 @@ function parse(def) {
 const KEYS = ['station', 'craft'];
 // Cards a kernel scenario has played sentence by sentence (scripts/sim-playtest-k7d-test.js).
 const VERIFIED = new Set([
+  'Entropic Battlecruiser',   // e2: scripts/sim-part-e2-test.js (station, its 1+ discard trigger, 8+ flying and attack)
   'Wedgelight Rammer', 'Lumen-Class Frigate', 'Galvanizing Sawship', 'Uthros Scanship', 'Suurok-Class Science Vessel', 'Atmospheric Greenhouse',
   'Pinnacle Kill-Ship', 'Warmaker Gunship', 'Extinguisher Battleship', 'Class-4 Tactical Cube', 'Debris Field Crusher', 'Sledge-Class Seedship',
   // H1 (Helga deck): scripts/sim-playtest-h1-test.js
