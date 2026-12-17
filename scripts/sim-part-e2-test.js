@@ -2002,5 +2002,42 @@ row('Bladegraft Aspirant', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("The Vision: whenever you cast a noncreature spell, choose a mode that hasn't been chosen this turn (double strike, indestructible, draw)");
+row('The Vision', () => {
+  const H = mk({ me: ['The Vision', 'Divination x2', 'Mind Stone x2'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:The Vision');
+  for (const n of ['Divination', 'Mind Stone', 'Divination', 'Mind Stone']) H.put('me:' + n, 'hand');
+  const out = [];
+  for (const n of ['Mind Stone', 'Mind Stone', 'Divination']) { const l0 = g.you.library.length; H.cast('me:' + n, { keepTurn: true }); out.push(l0 - g.you.library.length - (n === 'Divination' ? 2 : 0)); }
+  check('three casts: double strike, indestructible and one draw (in some order)', H.kws('me:The Vision').includes('double strike') && H.kws('me:The Vision').includes('indestructible') && out.reduce((a, b) => a + b, 0) === 1, [H.kws('me:The Vision'), out, H.log(/Vision|draw/, 10)]);
+  const l1 = g.you.library.length; H.cast('me:Divination', { keepTurn: true });
+  check('a fourth noncreature spell: no mode left this turn (Divination draws its own 2 only)', g.you.library.length === l1 - 2 && H.log(/The Vision: no mode/).length === 1, [l1 - g.you.library.length, H.log(/Vision/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Vendilion Clique: enters, look at target player's hand; you may choose a nonland card; that player puts it on the bottom, then draws");
+row('Vendilion Clique', () => {
+  const H = mk({ me: ['Vendilion Clique'], op: ['Craw Wurm', 'Gray Ogre', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op');
+  a.you.hand.slice().forEach(o => a.move(o, 'library'));
+  const cw = H.put('op:Craw Wurm', 'hand'), go = H.put('op:Gray Ogre', 'hand'); H.put('op:Forest', 'hand');
+  const n0 = a.you.hand.length, lib0 = a.you.library.length;
+  H.cast('me:Vendilion Clique', { aim: 'player:op' });
+  const bottom = a.you.library[a.you.library.length - 1];
+  check("op's Craw Wurm (the best nonland card) to the bottom of op's library", cw.zone === 'library' && bottom === cw, [cw.zone, bottom && bottom.def.name, H.log(/Clique|reveals|bottom|draws/, 8)]);
+  check('op drew a card: hand size the same', a.you.hand.length === n0, [n0, a.you.hand.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Vendilion Clique: only lands', () => {
+  const H = mk({ me: ['Vendilion Clique'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op');
+  a.you.hand.slice().forEach(o => a.move(o, 'library'));
+  H.put('op:Forest', 'hand'); const n0 = a.you.hand.length, lib0 = a.you.library.length;
+  H.cast('me:Vendilion Clique', { aim: 'player:op' });
+  check('nothing chosen: no card moved, no draw', a.you.hand.length === n0 && a.you.library.length === lib0, [a.you.hand.length, a.you.library.length - lib0, H.log(/Clique|draw|nonland/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

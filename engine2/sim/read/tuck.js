@@ -85,6 +85,14 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Mirror of Fate): "Choose up to seven face-up exiled cards you own. Exile all the cards from your library, then put the
   // chosen cards on top of your library": the chosen cards were in exile before the library went there (effects.js: not ctx.exiled)
   if (/^choose up to seven face-up exiled cards you own\.\.\. put the chosen cards on top of your library$/.test(w) && /\bexile all the cards from your library, then put the chosen cards on top of your library\b/.test(lc(at))) return set('mirror', { n: 7, pos: 'top' });
+  // e2 (Vendilion Clique): "look at target player's hand. You may choose a nonland card from it. If you do, that player reveals the
+  // chosen card, puts it on the bottom of their library, then draws a card": you choose (none: nothing else happens); the reveal is
+  // this step's, and the draw after it (rdBy) is done here only when a card went (effects.js tuck 'hand_pick')
+  if (/^puts it on the bottom of their library$/.test(w) && /\blook at target player'?s hand\. you may choose a nonland card from it\. if you do, that player reveals the chosen card, puts it on the bottom of their library, then draws a card\b/.test(lc(at))) {
+    const sibs = listOf((a && a.effects) || [], []), dr = sibs.find(x => x && x.op === 'draw' && /^then draws a card\.?$/i.test(String(x.text || '').trim()));
+    for (const x of [dr]) if (x) try { Object.defineProperty(x, 'rdBy', { value: 'tuck', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+    return set('hand_pick', { pos: 'bottom', thenDraw: !!dr });
+  }
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
   // T326: "… exile it and the top six cards of your library in a face-down pile. If you do, shuffle that pile and put it back on

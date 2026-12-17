@@ -2071,7 +2071,7 @@ function drawOp(g, e, ctx) {
   if (rd.unread) return skip(g, ctx, 'draw not read: ' + rd.unread);
   switch (rd.form) {
     case 'replace': return false;                                    // a replacement's own words: rules.js applies it to a draw
-    case 'by': if (rd.by === 'reveal') return false; break;          // T175: read/reveal.js each_top_pick puts them into hand (Explore the Vastlands)
+    case 'by': if (rd.by === 'reveal' || rd.by === 'tuck') return false; break;   // (e2: read/tuck.js hand_pick draws)          // T175: read/reveal.js each_top_pick puts them into hand (Explore the Vastlands)
     case 'lesson': if (!ctx.announcing) g.note('    no Lesson card outside the game to reveal'); return false;
     case 'piles': return drawPiles(g, e, ctx, rd);
     case 'to_hand': return drawToHand(g, e, ctx, rd);
@@ -3407,6 +3407,23 @@ const OPS = {
       for (const o of picks.slice().reverse()) { g.move(o, 'library'); const L = g.you.library; if (L.includes(o) && L[0] !== o) { L.splice(L.indexOf(o), 1); L.unshift(o); } }
       g.note(`    puts ${picks.length} exiled card${picks.length === 1 ? '' : 's'} on top of their library`);
       return picks.length > 0;
+    }
+    if (rd.form === 'hand_pick') {   // e2 (Vendilion Clique, read/tuck.js): you choose a nonland card in the looked-at hand; that player reveals it, puts it on the bottom, then draws a card
+      if (ctx.announcing) return false;   // (the look before it chose the player)
+      const tp = chosenPlayer(g, e, ctx);
+      const h = tp && !(tp.opp && tp.opp.dead) ? (tp.self ? g : tp.opp.game) : null;
+      if (!h) return false;
+      const cands = h.you.hand.filter(o => !o.def.isLand);
+      if (!cands.length) { g.note(`    no nonland card in ${h.name}'s hand`); ctx.prevDid = false; return false; }
+      const mine = h === g, rank = o => (o.def.mv || 0);
+      let c = g.isHuman && g.pilot.chooseCards ? [].concat(g.pilot.chooseCards(g, cands.slice(), 1, null, `${cardName(ctx)}: you may choose a nonland card from ${h.name}'s hand`) || [])[0] : null;
+      if (g.isHuman && !c) { ctx.prevDid = false; return false; }
+      if (!c || !cands.includes(c)) c = cands.slice().sort((x, y) => mine ? rank(x) - rank(y) : rank(y) - rank(x))[0];
+      g.note(`    ${h.name} reveals ${c.def.name}`);
+      h.move(c, 'library', { bottom: true });
+      g.note(`    ${c.def.name} goes to the bottom of ${h.name}'s library`);
+      if (rd.thenDraw) h.draw(1);
+      ctx.prevDid = true; return true;
     }
     if (rd.form === 'hand_top') {   // T326 (Psychotic Episode): the target player's hand and top card revealed; you choose one for the bottom
       const tp = chosenPlayer(g, e, ctx);
@@ -6299,6 +6316,7 @@ const OPS = {
     return did;
   },
   reveal(g, e, ctx) {
+    if (e.rd && e.rd.form === 'by' && e.rd.by === 'tuck') return !ctx.announcing;   // e2 (Vendilion Clique: read/tuck.js hand_pick reveals the chosen card; the may's first step, so the steps after it run)
     if (e.rd && e.rd.form === 'bid') return bidOp(g, ctx);
     if (e.rd && e.rd.form === 'roll') return false;   // T326 (read/reveal.js: runList rolled it)
     if (e.rd && e.rd.form === 'vote') return !ctx.announcing && !!ctx.votes;   // T326 (Vault 11: voteAt held the vote)

@@ -209,7 +209,8 @@ function read(e, a, def, where, cl, bw, effs) {
   if (!e || e.op !== 'draw') return null;
   const text = norm(e.text), at = norm(a && a.text);
   const key = text + '|' + JSON.stringify(e.n || null) + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_from || '') + '|' + at.length;
-  if (e.rdBy === 'search_library') return (e.rd = { key, form: 'by', by: e.rdBy, who: null, may: false, n: null });   // T101: a search's split did it (read/search_library.js)
+  if (e.rdBy === 'search_library') return (e.rd = { key, form: 'by', by: e.rdBy, who: null, may: false, n: null });
+  if (e.rdBy === 'tuck') return (e.rd = { key, form: 'by', by: e.rdBy, who: null, may: false, n: null });   // e2 (Vendilion Clique: read/tuck.js hand_pick draws for that player only when a card went)   // T101: a search's split did it (read/search_library.js)
   if (e.rd && e.rd.key === key) return e.rd;
   // T175: "Each player puts the cards they revealed this way into their hand" (Explore the Vastlands): read/reveal.js each_top_pick does it
   // T217: "Then they each put the card they revealed into their hand" after "two target players each reveal the top card …"
