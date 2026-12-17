@@ -1565,5 +1565,17 @@ row('Esper Origins', () => {
   check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
 });
 
+console.log('Undercover Operative: enters as a copy of any creature, with a shield counter only if you control that creature');
+row('Undercover Operative', () => {
+  for (const [who, want] of [['me', 1], ['op', 0]]) {
+    const H = mk({ me: ['Undercover Operative', 'Hill Giant'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const hg = H.put(who + ':Hill Giant');
+    const c0 = g.pilot.chooseCreatures; g.pilot.chooseCreatures = (gg, cands, n, why) => why === 'copy' ? [hg] : c0.call(g.pilot, gg, cands, n, why);
+    const uo = H.cast('me:Undercover Operative');
+    check(`a copy of ${who}'s Hill Giant: ${want ? 'a shield counter' : 'no shield counter'}`, !!uo && uo.zone === 'battlefield' && uo.def.name === 'Hill Giant' && ((uo.counters || {}).shield || 0) === want, [uo && uo.def.name, uo && uo.counters]);
+    check(`(${who}) no gaps`, H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

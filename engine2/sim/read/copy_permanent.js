@@ -88,6 +88,10 @@ function exceptEnter(x, def) {
   // Vizier of Many Faces: "if this creature was embalmed, the token has no mana cost, it's white, and it's a Zombie …": only
   // an embalmed token's exception (Game#_entered never makes a token a clone); a cast Vizier has none
   if (/^if this creature was embalmed, the token\b/.test(t)) { out.ifEmbalmed = true; return out; }
+  // e2 (Undercover Operative): "it enters with a shield counter on it if you control that creature": only when the creature it
+  // copies is yours (Game#_entered counters when 'yours')
+  t = t.replace(/(?:^|,? (?:and )?)it enters with an? ([+\-\d/a-z]+) counter on it if you control that creature/, (_, k) => { (out.counters = out.counters || []).push({ kind: k, when: 'yours' }); return ''; }).replace(/^,?\s*(?:and )?/, '').trim();
+  if (!t) return out;
   // T2: "it enters with X additional +1/+1 counters on it" (Altered Ego): X as it was cast (Game#cast obj.paidX)
   t = t.replace(/(?:^|,? (?:and )?)it enters with x additional ([+\-\d/a-z]+) counters on it/, (_, k) => { out.xCounters = k; return ''; }).replace(/^,?\s*(?:and )?/, '').trim();
   if (!t) return out;
