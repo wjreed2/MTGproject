@@ -12966,6 +12966,13 @@ function dmgSources(g, e, rd, ctx) {
       const picks = chosen(g, key, ctx, () => {
         const cs = cands();
         if (!cs.length) return [];
+        // T326 (Friendly Rivalry, fa.legend2): any one of mine, then up to one other that is legendary (the AI: its strongest
+        // legendary second, its strongest other first; the person's second pick dropped when it is not legendary)
+        if (fa.legend2) {
+          if (g.pilot.chooseAnyTarget || g.isHuman) { const p = (g.pilot.chooseCreatures(g, cs, 2, 'bite', ctx) || []).slice(0, 2); return p.length === 2 && !p[1].def.isLegendary ? (p[0].def.isLegendary ? [p[1], p[0]] : p.slice(0, 1)) : p; }
+          const lg = cs.find(o => o.def.isLegendary), first = cs.find(o => o !== lg);
+          return first && lg ? [first, lg] : [cs[0]];
+        }
         // the AI: its strongest (its own) / the biggest of theirs (an opponent's creature dealing damage to itself)
         if (g.pilot.chooseAnyTarget || g.isHuman) return g.pilot.chooseCreatures(g, cs, n, 'bite', ctx).slice(0, n);
         // T326: it deals the damage to its own controller (Enchanter's Bane, rd.player aim_ctl): an opponent's, the costliest first

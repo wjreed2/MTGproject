@@ -9250,5 +9250,15 @@ row('Cinderheart Giant dies: 7 damage to one of the opponents\' creatures at ran
     check('no gaps', H.skips().length === 0, H.skips());
   }
 });
+row('Friendly Rivalry: my Hill Giant (3/3) and legendary Isamaru (2/2) each deal their power to op\'s Craw Wurm (6/4): 5, it dies; with no Isamaru, 3 (lives)', () => {
+  for (const leg of [true, false]) {
+    const H = mk({ me: ['Friendly Rivalry', 'Hill Giant', 'Isamaru, Hound of Konda'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+    H.put('me:Hill Giant'); if (leg) H.put('me:Isamaru, Hound of Konda'); const cw = H.put('op:Craw Wurm'); H.settle();
+    H.cast('me:Friendly Rivalry', { pool: 'RG' });
+    if (leg) check('Craw Wurm dead (3 + 2)', cw.zone === 'graveyard', [cw.zone, cw.damage, H.log(/Rivalry|damage|target/i, 6)]);
+    else check('Craw Wurm lives with 3 damage', cw.zone === 'battlefield' && cw.damage === 3, [cw.zone, cw.damage, H.log(/Rivalry|damage|target/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
