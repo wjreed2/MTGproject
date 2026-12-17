@@ -5566,6 +5566,8 @@ class Game {
     if (!rd) return env;
     const cols = o => (o && o.def && o.def.colors || []).join('');
     if (rd.colours === 'chosen') env.chosen = obj && obj.chosenColor || null;
+    // "circle two of the colors below" as the deck was made (Cryptic Spires): two of the deck's colours (its commander's identity)
+    else if (rd.colours === 'circled') env.circled = (Array.isArray(this.identity) ? this.identity.join('') : String(this.identity || '')).replace(/[^WUBRG]/g, '').slice(0, 2);
     else if (rd.colours === 'noted') env.noted = obj && obj.notedMana || null;   // T76: Jeweled Amulet's last noted type
     else if (rd.colours === 'imprinted') {
       const ex = obj ? (this.table ? this.table.games : [this]).flatMap(h => h.you.exile).filter(o => o.exiledWith === obj || obj.imprinted === o) : [];

@@ -2790,6 +2790,17 @@ row('Invasion of Arcavios', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Cryptic Spires: two colours circled as the deck is made (two of its commander identity); enters tapped; {T}: one of them');
+row('Cryptic Spires', () => {
+  const H = mk({ me: ['Cryptic Spires'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.identity = 'URG'; const o = H.put('me:Cryptic Spires');
+  check('enters tapped', o.tapped === true, o.tapped);
+  o.tapped = false;
+  const src = g.sources().filter(x => x.obj === o);
+  check('{T}: blue or red (two of the deck\'s colours)', src.length === 1 && JSON.stringify(src[0].units) === '["UR"]', src.map(x => x.units));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
