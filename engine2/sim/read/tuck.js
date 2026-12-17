@@ -68,6 +68,11 @@ function classify(e, rd, w0, at, a, def) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   // T326 (Ancestral Knowledge): "shuffle your library" on its own: nothing put into it, the library shuffled
   if (/^shuffle your library$/.test(w)) return set('shuffle_lib', { pos: 'shuffle' });
+  // T326 (The Three Seasons): "Choose three cards in each graveyard. Their owners shuffle those cards into their libraries.": not
+  // targets (115.10); the controller chooses up to that many in every graveyard (all of them when fewer), each owner shuffles
+  // (effects.js tuck 'gy_each')
+  { const ge = /^their owners shuffle those cards into their libraries$/.test(w) && /\bchoose (one|two|three|four|five) cards? in each graveyard\. their owners shuffle those cards into their libraries\b/.exec(at || '');
+    if (ge) return set('gy_each', { n: { one: 1, two: 2, three: 3, four: 4, five: 5 }[ge[1]], pos: 'shuffle' }); }
   // T326 (Boneyard Parley): "… Put all cards from the pile of your choice onto the battlefield under your control and the rest
   // into their owners' graveyards": the other pile (effects.js runList 'opp_piles' keeps it, ctx.pileRest) to the graveyards
   if (/^(?:and )?the rest into their owners'? graveyards?$/.test(w) && /\bput all cards from the pile of your choice\b/.test(at || '')) return set('pile_rest');

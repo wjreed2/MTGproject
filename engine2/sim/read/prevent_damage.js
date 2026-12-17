@@ -383,6 +383,10 @@ function read(e, a, def) {
   // branch's own (the data files the prevention under a branch with that condition text): read the rest of the sentence
   if (!rd && pick) { const cm = /^(?:[a-z' ]+ — )?(if [^,]+), (?:instead (?=prevent\b))?(.+)$/.exec(pick.x)   /* T215: an ability word's label; "…, instead prevent …" (Winds of Qal Sisma: the branch's instead, effects.js run) */, conds = []; (function walk(l) { for (const x of l || []) { if (!x) continue; if (x.op === 'branch' && x.condition && x.condition.text && (x.sub || []).includes(e)) conds.push(lc(x.condition.text).trim()); walk(x.sub); } })((a && a.effects) || []);
     if (cm && conds.includes(cm[1])) rd = readSentence(cm[2], ss.slice(pick.i + 1).join(' ')); }
+  // T326 (Woolly Razorback): "As long as ~ has an ice counter on it, prevent all combat damage it would deal and it has defender.":
+  // the keyword is the ability's grant_keyword (same condition); the prevention is the rest, "it" this permanent
+  if (!rd && pick && a) { const km = /^(.+) and (?:it|~) has ([a-z ]+)$/.exec(pick.x.replace(/\.$/, ''));
+    if (km && listOf(a.effects || [], []).some(x => x && x.op === 'grant_keyword' && lc(x.keyword) === km[2])) rd = readSentence(km[1].replace(/ damage it would deal$/, ' damage ~ would deal'), ss.slice(pick.i + 1).join(' ')); }
   // T215: a trailing condition the data holds as the effect's own (Batwing Brume: "… this turn if {W} was spent to cast this
   // spell"): effects.js run decides e.condition; the rest of the sentence is the prevention
   if (!rd && pick && e.condition && e.condition.text) { const ct = lc(e.condition.text).trim().replace(/\.$/, ''), x = pick.x.replace(/\.$/, '');

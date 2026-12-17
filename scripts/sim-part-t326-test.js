@@ -16817,5 +16817,103 @@ for (const ai of [true, false]) row(`two Goblins (Taster + Goblin Piker), op hol
   check('two revealed', H.log(/reveals/i, 6).some(l => (l.match(/Divination|Gray Ogre|Hill Giant/g) || []).length === 2), H.log(/reveals/i, 4));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Thaumaton Torpedo: "{6}, {T}, Sacrifice this artifact: Destroy target nonland permanent. This ability costs {3} less to activate if
+// you attacked with a Spacecraft this turn." (read/activated.js: the cut's static matched by its whole line; filter.js atk_sub: a
+// changeling is no Spacecraft))
+console.log("Thaumaton Torpedo: {6}, T, sacrifice: destroy a nonland permanent; {3} less after a Spacecraft attacked");
+row("Thaumaton Torpedo: no attack: {3} is not enough; {6}: op's Serra Angel destroyed", () => {
+  const H = mk({ me: ['Thaumaton Torpedo'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const tt = H.put('me:Thaumaton Torpedo'); const sa = H.put('op:Serra Angel'); H.settle();
+  H.ans.targets = ['Serra Angel'];
+  const rec = tt.def.activated[0];
+  g.you.pool.push('C', 'C', 'C');
+  check('not activatable with {3}', !g.activatable(tt, rec), true); g.you.pool.length = 0;
+  H.activate('me:Thaumaton Torpedo', 0, { keepTurn: true, pool: ['C', 'C', 'C', 'C', 'C', 'C'], aim: sa });
+  check('Serra Angel destroyed, Torpedo sacrificed', sa.zone === 'graveyard' && tt.zone === 'graveyard', [sa.zone, tt.zone, H.log(/Thaumaton|Serra|destroy/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Thaumaton Torpedo: after Entropic Battlecruiser (a stationed Spacecraft) attacked: {3} destroys op's Serra Angel", () => {
+  const H = mk({ me: ['Thaumaton Torpedo', 'Entropic Battlecruiser'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const tt = H.put('me:Thaumaton Torpedo'); const eb = H.put('me:Entropic Battlecruiser'); eb.counters = { charge: 8 }; eb.sick = false; const sa = H.put('op:Serra Angel'); H.settle();
+  H.ans.targets = ['Serra Angel'];
+  let ok = null;
+  H.turn('me', { attack: [['me:Entropic Battlecruiser', 'op2']], main2: () => { ok = H.activate('me:Thaumaton Torpedo', 0, { pool: ['C', 'C', 'C'], aim: sa }); } });
+  check('activated for {3}: Serra Angel destroyed', ok && sa.zone === 'graveyard' && tt.zone === 'graveyard', [ok, sa.zone, tt.zone, g.attackersList && g.attackersList.map(o => o.def.name), H.log(/Thaumaton|Serra|destroy|attack/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Thaumaton Torpedo: a changeling (Changeling Outcast) attacked: no discount, {3} is not enough", () => {
+  const H = mk({ me: ['Thaumaton Torpedo', 'Changeling Outcast'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const tt = H.put('me:Thaumaton Torpedo'); const co = H.put('me:Changeling Outcast'); co.sick = false; H.put('op:Serra Angel'); H.settle();
+  let can = null;
+  H.turn('me', { attack: [['me:Changeling Outcast', 'op2']], main2: () => { g.you.pool.push('C', 'C', 'C'); can = !!g.activatable(tt, tt.def.activated[0]); g.you.pool.length = 0; } });
+  check('not activatable with {3}', can === false, [can, H.log(/attack/i, 4)]);
+});
+// (The Neutrinos: "Flying / Alliance — Whenever another creature you control enters, The Neutrinos get +1/+0 until end of turn. /
+// Whenever The Neutrinos attack, exile up to one target creature you own, then return it to the battlefield under your control tapped
+// and attacking." (read/trigger_attack.js: "~ attack", a plural name))
+console.log("The Neutrinos: attack: blink a creature I own back tapped and attacking; another creature entering: +1/+0");
+for (const ai of [true, false]) row(`The Neutrinos attack op with Gray Ogre at home: Gray Ogre blinked in tapped and attacking, the Neutrinos +1/+0 from it, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['The Neutrinos', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); const nt = H.put('me:The Neutrinos'); nt.sick = false; const go = H.put('me:Gray Ogre'); H.settle();
+  if (!ai) H.ans.targets = ['Gray Ogre'];
+  const p0 = g.chars(nt).power, l0 = o.you.life;
+  let mid = null;
+  H.turn('me', { attack: [['me:The Neutrinos', 'op']], main2: () => { const og = g.bf.find(x => x.def.name === 'Gray Ogre'); mid = { p: g.chars(nt).power, tapped: og && og.tapped }; } });
+  const og = g.bf.find(x => x.def.name === 'Gray Ogre');
+  check('Gray Ogre exiled and back on the battlefield, tapped', !!og && mid && mid.tapped && H.log(/exile Gray Ogre/i, 8).length === 1, [og && og.zone, mid, H.log(/Neutrinos|Gray Ogre|exile|return/i, 8), H.asked]);
+  check('op took the Neutrinos + Gray Ogre damage', l0 - o.you.life === p0 + 1 + 2, [l0 - o.you.life, p0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Tribal Unity: "Creatures of the creature type of your choice get +X/+X until end of turn." (cards.js typeChoice, as Karona's))
+console.log("Tribal Unity: X=2, Ogre chosen: every Ogre +2/+2 until end of turn");
+row("Tribal Unity X=2, Ogre: my and op's Gray Ogres 4/4, Hill Giant 3/3; next turn 2/2", () => {
+  const H = mk({ me: ['Tribal Unity', 'Gray Ogre', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const mo = H.put('me:Gray Ogre'), hg = H.put('me:Hill Giant'), oo = H.put('op:Gray Ogre'); H.settle();
+  g.pilot.chooseCreatureType = () => 'ogre';
+  H.cast('me:Tribal Unity', { x: 2, keepTurn: true, pool: ['G', 'G', 'C', 'C'] });
+  check("both Gray Ogres 4/4, Hill Giant 3/3", g.chars(mo).power === 4 && g.chars(mo).toughness === 4 && o.chars(oo).power === 4 && g.chars(hg).power === 3, [g.chars(mo).power, o.chars(oo).power, g.chars(hg).power, H.log(/Tribal|chooses/i, 4)]);
+  H.turn('op', {});
+  check('2/2 the next turn', g.chars(mo).power === 2, g.chars(mo).power);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (The Three Seasons: "III — Choose three cards in each graveyard. Their owners shuffle those cards into their libraries."
+// (read/tuck.js gy_each: not targets; effects.js tuck))
+console.log("The Three Seasons: III: three cards chosen in each graveyard, shuffled into their owners' libraries");
+for (const ai of [true, false]) row(`chapter III: three of my four graveyard cards and op's two (all) go back; op2's empty graveyard: nothing, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['The Three Seasons', 'Gray Ogre', 'Hill Giant', 'Craw Wurm', 'Serra Angel'], op: ['Divination', 'Gray Ogre'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op');
+  for (const n of ['Gray Ogre', 'Hill Giant', 'Craw Wurm', 'Serra Angel']) H.put('me:' + n, 'graveyard');
+  for (const n of ['Divination', 'Gray Ogre']) H.put('op:' + n, 'graveyard');
+  const s = H.put('me:The Three Seasons'); s.counters = { lore: 2 }; H.settle();
+  if (!ai) H.ans.cards = ['Hill Giant', 'Craw Wurm', 'Serra Angel'];
+  const l0 = g.you.library.length, ol0 = o.you.library.length;
+  g.addCounter(s, 'lore', 1); H.settle();   // III
+  // (chapter I milled three as it entered: seven cards in my graveyard, three of them go back)
+  check('three of my seven graveyard cards shuffled in, four left (besides the Saga)', g.you.graveyard.filter(c => c.def.name !== 'The Three Seasons').length === 4 && g.you.library.length - l0 === 3 && (ai || ['Hill Giant', 'Craw Wurm', 'Serra Angel'].every(n => !g.you.graveyard.some(c => c.def.name === n))), [g.you.graveyard.map(c => c.def.name), g.you.library.length - l0, H.log(/Three Seasons|shuffle/i, 6), H.asked]);
+  check("op's graveyard empty, two more in op's library", o.you.graveyard.length === 0 && o.you.library.length - ol0 === 2, [o.you.graveyard.map(c => c.def.name), o.you.library.length - ol0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Woolly Razorback: "This creature enters with three ice counters on it. / As long as this creature has an ice counter on it, prevent all
+// combat damage it would deal and it has defender. / Whenever this creature blocks, remove an ice counter from it."
+// (read/prevent_damage.js: "and it has defender" is the grant_keyword's))
+console.log("Woolly Razorback: with ice counters: defender and its combat damage prevented; each block removes one");
+row("Woolly Razorback blocks op's Hill Giant with three ice counters: no damage to Hill Giant, two counters left; with none: it deals 7", () => {
+  const H = mk({ me: ['Woolly Razorback'], op: ['Hill Giant', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.cast('me:Woolly Razorback', { keepTurn: true, pool: ['W', 'W', 'C', 'C', 'C'] });
+  const wr = g.bf.find(x => x.def.name === 'Woolly Razorback');
+  check('enters with three ice counters, has defender', wr && (wr.counters || {}).ice === 3 && g.hasKw(wr, 'defender'), [wr && wr.counters, wr && [...g.chars(wr).keywords]]);
+  const [h1, h2] = ['op:Hill Giant', 'op:Hill Giant'].map((x, i) => { const y = H.put(x); y.sick = false; return y; });
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Woolly Razorback': 'op:Hill Giant' } } });
+  const hit = [h1, h2].find(x => x.damage) || null;
+  check('Hill Giant took no damage, two ice counters left', [h1, h2].every(x => !x.damage && x.zone === 'battlefield') && wr.counters.ice === 2, [h1.damage, h2.damage, h1.zone, wr.counters, H.log(/Razorback|Hill Giant|block|prevent/i, 8)]);
+  wr.counters.ice = 0; g.dirty(); H.settle();
+  check('no ice counters: no defender', !g.hasKw(wr, 'defender'), [...g.chars(wr).keywords]);
+  const l0 = o.you.life;
+  wr.sick = false; wr.tapped = false;
+  H.turn('me', { attack: [['me:Woolly Razorback', 'op']] }, { op: { blocks: {} } });
+  check('attacks for 7', l0 - o.you.life === 7, [l0 - o.you.life, H.log(/Razorback|damage/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

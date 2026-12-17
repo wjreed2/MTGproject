@@ -3498,6 +3498,20 @@ const OPS = {
       return any;
     }
     // "Shuffle Blue Sun's Zenith into its owner's library": the spell itself, as it finishes resolving (cast, ctx.selfTuck)
+    if (rd.form === 'gy_each') {   // T326 (The Three Seasons, read/tuck.js): N cards in each graveyard, the controller's choice
+      if (ctx.announcing) return false;
+      let any = false;
+      for (const h of (g.table ? g.table.games.filter(x => !x.eliminated) : [g])) {
+        const cands = h.you.graveyard.slice(); if (!cands.length) continue;
+        const k = Math.min(rd.n, cands.length);
+        // the AI: its own best cards back into its library; an opponent's: the ones worth most to them (keepValue as theirs)
+        const picks = k === cands.length ? cands : g.isHuman || h === g ? (g.pilot.chooseCards(g, cands, k, 'library', `${cardName(ctx)}: choose ${k} card${k === 1 ? '' : 's'} in ${h === g ? 'your' : h.name + "'s"} graveyard`) || []).filter(o => cands.includes(o)).slice(0, k)
+          : (h.pilot.chooseCards ? h.pilot.chooseCards(h, cands, k, 'library') || [] : cands.slice(0, k)).filter(o => cands.includes(o)).slice(0, k);
+        for (const o of picks) h.move(o, 'library');
+        if (picks.length) { h.shuffle(h.you.library); any = true; g.note(`    ${h.name} shuffles ${picks.map(o => o.def.name).join(', ')} into their library`); }
+      }
+      return any;
+    }
     if (rd.form === 'mirror') {   // T326 (Mirror of Fate): up to seven of your face-up exiled cards (not the library just exiled) on top
       if (ctx.announcing) return false;
       const fresh = new Set(ctx.exiled || []);
@@ -11810,7 +11824,9 @@ function removal(g, e, ctx, act) {
     const cands = cands0;
     const optional = !!(e.target && e.target.up_to) || (xr ? !!(xr.upTo || xr.may) : /\b(you may|up to)\b/i.test(e.text || ''));
     const max = e.target && e.target.n_targets ? e.target.n_targets : (ctx.src && ctx.src.striveTargets) ? Math.min(ctx.src.striveTargets, cands.length) : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);   // P53c strive: as many targets as were paid for
-    const picks = chosen(g, e, ctx, () => g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src, exact: !(e.target && e.target.n_targets) && !!(ctx.src && ctx.src.striveTargets) }));   // T280: strive: exactly as many as paid for
+    // (T326, The Neutrinos: "… then return it to the battlefield under your control tapped and attacking": the pick joins the attack)
+    const attackBack = e.op === 'exile' && !!(ctx.next && /\breturn (?:it|that card|them) to the battlefield [^.]*\btapped and attacking\b/i.test(String(ctx.next.text || '')));
+    const picks = chosen(g, e, ctx, () => g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src, attackBack, exact: !(e.target && e.target.n_targets) && !!(ctx.src && ctx.src.striveTargets) }));   // T280: strive: exactly as many as paid for
     // "Its controller creates a 3/3 Beast" (Beast Within): runList / side() follow the removed permanent's controller
     for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g); act(o, g.isForeign(o) ? o.home : undefined); }
     return picks.length > 0;

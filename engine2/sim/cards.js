@@ -1818,7 +1818,8 @@ function keywordTriggers(def) {
     // T326 batch E (Karona, False God): "creatures of the creature type of your choice get +3/+3 until end of turn" filed with the
     // choice as the filter words (and as the amount): every creature of a type its controller chooses as it resolves (effects.js
     // runList typeChoice; filter.js "of the chosen type")
-    if (e && e.op === 'pump' && e.target && e.target.object && /^creatures of the creature type of your choice$/i.test(String(e.target.object.text || '').trim()) && /\bcreatures of the creature type of your choice get [+-]\d+\/[+-]\d+ until end of turn\b/i.test(String(r.a.text || ''))) {
+    // (T326, Tribal Unity: "get +X/+X", the filter words without "creatures")
+    if (e && e.op === 'pump' && e.target && e.target.object && /^(?:creatures )?of the creature type of your choice$/i.test(String(e.target.object.text || '').trim()) && /\bcreatures of the creature type of your choice get [+-](?:\d+|x)\/[+-](?:\d+|x) until end of turn\b/i.test(String(r.a.text || ''))) {
       e.target = Object.assign({}, e.target, { object: { types: ['creature'], text: 'of the chosen type', all: true } });
       if (e.n && /^creature type of your choice$/i.test(String(e.n.formula || '').trim())) delete e.n;
       Object.defineProperty(e, 'typeChoice', { value: true, enumerable: false, configurable: true, writable: true });
