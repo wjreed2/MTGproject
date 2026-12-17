@@ -1291,5 +1291,17 @@ row('Norin the Wary', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Light-Paws, Emperor's Voice: a cast Aura enters: search for an Aura with lesser-or-equal mana value and a new name, onto it");
+row("Light-Paws, Emperor's Voice", () => {
+  const H = mk({ me: ["Light-Paws, Emperor's Voice", 'Rancor', 'Rancor', 'Ethereal Armor', 'Daybreak Coronet', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const lp = H.put("me:Light-Paws, Emperor's Voice"); H.put('me:Hill Giant');
+  H.cast('me:Rancor', { aim: "me:Light-Paws, Emperor's Voice", pool: ['G'] });
+  const ea = g.bf.find(o => o.def.name === 'Ethereal Armor');
+  check('Ethereal Armor (mana value 1, a new name) found and put onto Light-Paws', !!ea && ea.attachedTo === lp, [g.bf.map(o => o.def.name + (o.attachedTo ? '->' + o.attachedTo.def.name : '')), H.log(/Light-Paws|search|put/i, 6)]);
+  check('not the second Rancor (same name), not Daybreak Coronet (mana value 3)', g.you.library.some(o => o.def.name === 'Rancor') && g.you.library.some(o => o.def.name === 'Daybreak Coronet'), g.you.library.map(o => o.def.name).filter(n => /Rancor|Coronet/.test(n)));
+  check('the Aura put (not cast) triggers nothing', H.log(/Light-Paws, Emperor's Voice triggers/, 12).length === 1, H.log(/triggers/, 12));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

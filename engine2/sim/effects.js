@@ -6905,8 +6905,9 @@ const OPS = {
     if (rd.form === 'found_aura') {   // T326 (Auratouched Mage, read/attach.js): the Aura card the search found, from the library onto the source
       if (ctx.announcing) return false;
       const t = ctx.src, o = [].concat(ctx.last || []).find(x => x && x.def && x.def.isAura && x.zone === 'library' && g.you.library.includes(x));
-      if (!o || !t || t.zone !== 'battlefield' || g.enchantOk(Object.assign({}, o, { home: g, attachedTo: null, zone: 'stack' }), t, { untargeted: true }) !== true) return false;
-      g.move(o, 'battlefield');
+      const mix = () => { if (rd.shuffle) g.shuffle(g.you.library); };   // (e2: "…, then shuffle": the library after the card is put)
+      if (!o || !t || t.zone !== 'battlefield' || g.enchantOk(Object.assign({}, o, { home: g, attachedTo: null, zone: 'stack' }), t, { untargeted: true }) !== true) { mix(); return false; }
+      g.move(o, 'battlefield'); mix();
       if (o.zone !== 'battlefield') return false;
       g._auraLand(o, { auraPick: { host: t } }); g.dirty();
       g.note(`    put ${o.def.name} onto the battlefield attached to ${t.def.name}`);
