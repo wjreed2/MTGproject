@@ -187,6 +187,9 @@ function classify(e, rd, w0, at, def, a) {
       && (require('./choose').read(x, a, def) || {}).form === 'spared'))
       return set('spared_rest', { who: 'each_player', f: m[2] ? { types: ['creature'] } : { types: ['permanent'], text: 'nonland' } });
   }
+  // "each player sacrifices all other creatures they control" with no choice before it (Bringer of the Last Gift): every creature
+  // but this one (rd.other), each player's own
+  if (/^(?:then )?each player sacrifices all other creatures they control$/.test(w) && !/\bchooses?\b/.test(at)) return set('all', { who: 'each_player', n: null, any: false, half: false, f: { types: ['creature'], controller: null }, other: true });
   // ---- "… then sacrifices the rest" (each chooser keeps something, the rest of the kind goes) ----
   { const src = /\bthe rest\b|\ball other creatures they control\b/.test(w) ? (/\bchooses?\b/.test(w) ? w : at) : null;
     const n = e.n && e.n.formula && /^the rest$/i.test(String(e.n.formula).trim());

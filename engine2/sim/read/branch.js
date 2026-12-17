@@ -413,6 +413,15 @@ const READ = [
     if (w[2] === 'fewer' && num(w[0]) != null) return { k: 'hand', cmp: '<=', n: num(w[0]) };
     return null;
   }],
+  // e2 (Churning Reservoir): "if an oil counter was removed from a permanent you controlled this turn or a permanent with an oil
+  // counter on it was put into a graveyard this turn": this player's removals, any player's permanent (filter.js 'ctr_moved')
+  [/^if an? ([a-z]+) counter was removed from a permanent you controlled this turn or a permanent with an? \1 counter on it was put into a graveyard this turn$/, m => ({ k: 'ctr_moved', kind: m[1] })],
+  // e2 (Monument to Perfection): "if there are nine or more lands with different names among the basic, Sphere, and Locus lands you
+  // control": the distinct names among your lands of those kinds (basic a supertype, the rest subtypes; filter.js 'distinct_lands')
+  [/^if there are (\w+) or more lands with different names among the ((?:[a-z]+, )+and [a-z]+|[a-z]+ and [a-z]+) lands you control$/, m => {
+    if (num(m[1]) == null) return null;
+    return { k: 'distinct_lands', n: num(m[1]), kinds: m[2].split(/, (?:and )?| and /).map(x => x.trim()).filter(Boolean) };
+  }],
   [/^if you control (\w+) or more ([a-z]+) and\/or ([a-z]+)$/, m => {
     if (num(m[1]) == null) return null;
     const sg = w => w.replace(/ves$/, 'f').replace(/ies$/, 'y').replace(/s$/, '');
@@ -496,6 +505,8 @@ const READ = [
   // enter …": Game#move enteredLog ("another creature": the P33 'entered' reading below, Saddled Rimestag)
   [/^(?:if|as long as) you had (an?) (creature|artifact) enter the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[2], other: false })],
   [/^(?:if|as long as) an? (creature|artifact) entered the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[1], other: false })],
+  // e2 (Master's Manufactory): "if this artifact or another artifact entered the battlefield under your control this turn": the same (it is one)
+  [/^(?:if|as long as) this (creature|artifact) or another \1 entered the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[1], other: false })],
   // T82: "as long as you've sacrificed a nontoken permanent this turn" (Evendo Brushrazer): Game#sacrifice's sacTurn (nontoken: its non-token words)
   [/^(?:if|as long as) you(?:'ve| have)? sacrificed an? (nontoken )?([a-z]+) this turn$/, m => (m[1] ? { k: 'turn', what: 'sacrificed', word: m[2], nontoken: true } : { k: 'turn', what: 'sacrificed', word: m[2] })],
   [/^if (no|one or more) permanents left the battlefield this turn$/, m => ({ k: 'turn', what: 'left_any', neg: m[1] === 'no' })],   // Sarevok, Deathbringer
@@ -997,6 +1008,12 @@ const READ_TAIL = [
   // T16: "if that opponent has more life than another of your opponents" (Breena, the Demagogue): the opponent the attack is
   // about (the attacked player) against the others
   [/^if that opponent has more life than another of your opponents$/, () => ({ k: 'attacked_more_life' })],
+  // e2 (Squall, Gunblade Duelist): "if any of those creatures have power or toughness equal to the chosen number": the attackers at
+  // that opponent, against the source's number chosen as it entered (filter.js 'those_pt_chosen')
+  [/^if any of those creatures have power or toughness equal to the chosen number$/, () => ({ k: 'those_pt_chosen' })],
+  // "Whenever you cast an instant or sorcery spell or activate an ability, if that spell's mana cost or that ability's activation
+  // cost contains {X}" (Unbound Flourishing): the event's spell's printed cost, or the activated ability's cost (Game#actEvent xCost)
+  [/^if that spell'?s mana cost or that ability'?s activation cost contains \{x\}$/, () => ({ k: 'evt_x_cost' })],
   // T16: "if none of those creatures attacked you" (Firemane Commando): the attacking player's declared attackers
   [/^if none of those creatures attacked you$/, () => ({ k: 'none_attacked_you' })],
   // T16: "you draw a card if they didn't attack you that turn" (Faramir): the opponent chosen before (ctx.chosenOpp), in the
@@ -1087,7 +1104,9 @@ const READ_TAIL = [
   [/^if this (creature|permanent|artifact|enchantment) is still on the battlefield$/, m => ({ k: 'self_zone', name: 'this ' + m[1], zones: ['battlefield'] })],   // T326 (Auratouched Mage)
   [/^if (?!(?:a|an|that|target|another|no|it)\b)([a-z][a-z ,'-]*?) is still on the battlefield$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) ? { k: 'self_zone', name: m[1], zones: ['battlefield'] } : null)],   // Shirei
   [/^if (?!(?:a|an|that|target|another|no)\b)([a-z][a-z ,'-]*?) is in the command zone$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) ? { k: 'self_zone', name: m[1], zones: ['command'] } : null)],   // Oloro
-  [/^if (?:it|this creature) dealt combat damage to a player this turn$/, () => ({ k: 'self_cdmg' })],   // Wave of Rats (Game cdmgTo)
+  [/^if (?:it|this creature) dealt combat damage to a player this turn$/, () => ({ k: 'self_cdmg' })],
+  // e2 (Marchesa, Resolute Monarch): at your upkeep, no combat damage to you since your last turn (Game#noteDealt cdmgSeq)
+  [/^if you haven'?t been dealt combat damage since your last turn$/, () => ({ k: 'no_cdmg_since_turn' })],   // Wave of Rats (Game cdmgTo)
   [/^if you'?ve cast a spell with mana value (\w+) or greater this turn$/, m => (num(m[1]) == null ? null : { k: 'mv_cast', n: num(m[1]) })],   // Rhino, Barreling Brute
   [/^if enchanted creature has (flying|toxic|trample|deathtouch|lifelink|haste|vigilance|menace|reach|first strike|double strike|infect)$/, m => ({ k: 'host_kw', kw: m[1] })],   // Maze's Mantle
   [/^if enchanted equipment is attached to a creature$/, () => ({ k: 'host_eq_on' })],
@@ -1860,6 +1879,12 @@ function parse(def) {
         // T16: a "whenever … this turn" delayed trigger is the effect's own flow (effects.js turnWhen), not a true/false
         // (only effects whose play in Game#draw's place is table-tested: Words of Wind's each-player bounce returned one permanent)
         if (read(e.condition).k === 'next_draw' && !e.rdCond && NEXT_DRAW_OPS.has(e.op)) { try { Object.defineProperty(e, 'rdCond', { value: 'next_draw', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
+        // T158: "Any player may activate this ability [but only during …]" filed as the effect's condition (Armageddon Clock): who
+        // may activate it and when (read/any_activate.js, Game#activatable), read when that reader finds the ability it is about
+        if (!e.rdCond && /^any player may activate this ability\b/i.test(String(e.condition.text || '').trim()) && ab && ab.kind === 'activated') { const r = require('./any_activate').of(ab, def); if (r && !r.oppsOnly) { try { Object.defineProperty(e, 'rdCond', { value: 'any_activate', enumerable: false, configurable: true, writable: true }); } catch (_) {} } }
+        // e2: "Create … token … . When that token leaves the battlefield, …" with the delayed trigger's effects filed under that
+        // condition (Mechtitan Core): the token's delayed trigger (effects.js create_token wrapper), not a test now
+        if (!e.rdCond && /^when that token leaves the battlefield$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, '')) && effs.slice(0, i).some(x => x && x.op === 'create_token')) { try { Object.defineProperty(e, 'rdCond', { value: 'token_leaves', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         if (read(e.condition).k === 'turn_when' && !e.rdCond) { try { Object.defineProperty(e, 'rdCond', { value: 'turn_when', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         if (e.op === 'branch' && e.condition.text && !e.text && !insteadOf(e) && insteadInSentence(e)) INSTEAD.set(e, true);
         // A branch whose condition no reader understands: e.rd.unread, so the card lock keeps the card out of "verified"

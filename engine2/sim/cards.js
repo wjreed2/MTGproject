@@ -1003,6 +1003,7 @@ function castOptions(def, entry) {
   require('./read/trigger_attack').parse(def); // P28: attack / unblocked triggers (rec.a.trigger.rdAtk)
   require('./read/trigger_damage').parse(def); // P30: damage triggers (rec.a.trigger.rdDmg)
   require('./read/trigger_leave').parse(def);  // P27: dies / leaves-the-battlefield / put-into-a-graveyard / sacrifice triggers (rec.a.trigger.rdLeave)
+  require('./read/trigger_face').parse(def);   // P47: transforms / turned-face-up heads (rec.a.trigger.rdFace), read at load so the trigger's condition reads (faceCondRead)
   for (const ev of ['upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw', 'saga_chapter', 'gains_ability_word_bonus']) require('./read/trigger_' + ev).parse(def);   // P53: saga chapters, the data's catch-all event   // P31: whose step each step trigger hears, read once
   require('./read/trigger_tap').parse(def);    // P31c: becomes tapped / untapped / tapped for mana triggers (rec.a.trigger.rdTap)
   require('./read/trigger_discard').parse(def);   // P31d: discard / cycle triggers (rec.a.trigger.rdDiscard)

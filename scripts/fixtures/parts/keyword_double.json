@@ -806,13 +806,13 @@
   },
   {
    "card": "Unbound Flourishing",
-   "variation": "the keyword's reading: a tail: no reader plays this doubling (words:keyword:double)",
+   "variation": "the keyword's reading: \"double the value of X\" (read/choose.js double_x, e2)",
    "text": "(reading)",
    "steps": [
     {
      "expect": {
-      "keyword double unread": "kw:Unbound Flourishing:double:unread",
-      "lock gives words:keyword:double": "part:Unbound Flourishing:double:has"
+      "keyword double read": "kw:Unbound Flourishing:double:read",
+      "lock gives no words:keyword:double": "part:Unbound Flourishing:double:not"
      }
     }
    ]

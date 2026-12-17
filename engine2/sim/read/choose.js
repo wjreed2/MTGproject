@@ -138,6 +138,9 @@ function readWords(w, e, a, def) {
     if (m) return { form: 'guess_num', lo: +m[1], hi: +m[2] }; }
   const at = lc(a && a.text), t = w;
   let m;
+  // "Whenever you cast a permanent spell with a mana cost that contains {X}, double the value of X" (Unbound Flourishing): the
+  // spell's X, chosen as it was cast (107.3), doubled while it is on the stack (effects.js form 'double_x')
+  if (/^double the value of x$/.test(t) && a && a.trigger && a.trigger.event === 'cast_spell') return { form: 'double_x' };
   // T20: "Each player chooses a creature type." of a spell (Harsh Mercy): the spell's choice, made by runList as it resolves
   // (spellChoice each: src.chosenTypes); this data step is that choice
   if (/^each player chooses a creature type\b/.test(t || at) && def && spellChoice(def) && spellChoice(def).each) return { form: 'spell_each' };

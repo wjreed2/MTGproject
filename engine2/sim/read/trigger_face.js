@@ -89,6 +89,15 @@ function fits(g, rd, evt, src, F) {
   if (rd.ifCreature && !h.isCreature(o)) return false;
   return true;
 }
-function parse(def) { for (const r of (def && def.triggers) || []) if (r.a.trigger && (r.a.trigger.event === 'transforms' || r.a.trigger.event === 'turned_face_up')) read(r, def); return def; }
+function parse(def) {
+  const trs = (def && def.triggers) || [];
+  for (const r of trs) if (r.a.trigger && (r.a.trigger.event === 'transforms' || r.a.trigger.event === 'turned_face_up')) {
+    const rd = read(r, def);
+    // "Whenever this creature enters or transforms into …" filed twice (Sygg): the etb record of the same words hears both
+    // events (read/trigger_etb.js 'transforms', Game#transform rdOrTransforms); this copy hears nothing (one ability: 603.2)
+    if (rd && rd.hear && rd.hear.includes('etb') && trs.some(x => x !== r && x.a && x.a.trigger && x.a.trigger.event === 'etb' && String(x.a.text || '').trim() === String(r.a.text || '').trim())) { rd.hear = []; rd.dupOfEtb = true; }
+  }
+  return def;
+}
 const EVENTS = new Set(['transforms', 'turned_face_up']);
 module.exports = { read, fits, parse, EVENTS, parseHead };

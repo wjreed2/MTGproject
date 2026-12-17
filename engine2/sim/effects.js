@@ -5359,6 +5359,15 @@ const OPS = {
         if (!sc || !sc.givePlayerCounter) return skip(g, ctx, 'no damage source controller for: ' + (e.text || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || ''));
         return !sc.eliminated && sc.givePlayerCounter(kind, n, by) > 0;
       }
+      // "until the end of defending player's next turn, that player gets two rad counters whenever they cast a spell": armed on
+      // the defending player (Game#cast reads castCtrWatch), live through the end of their next turn
+      if (rd.castWatch) {
+        const d = ctx.evt && ctx.evt.opp, D = d && d.game && !d.dead ? d.game : null;
+        if (!D) return skip(g, ctx, 'no defending player for: ' + (e.text || ''));
+        (D.castCtrWatch = D.castCtrWatch || []).push({ kind, n, by, src: ctx.src, seq: D.turnSeq || 0, name: cardName(ctx) });
+        g.note(`    until the end of ${D.name}'s next turn, ${D.name} gets ${n} ${kind} counter${n !== 1 ? 's' : ''} whenever they cast a spell`);
+        return true;
+      }
       const dflt = rd.players === 'each_opponent' ? 'opps' : rd.players === 'each_player' ? 'all' : rd.players === 'you' ? 'you' : 'opp1';
       const s = rd.players === 'you' && !(e.target && e.target.who && e.target.who !== 'you') ? 'you' : side(e, ctx, dflt);
       let any = false;
@@ -7426,6 +7435,21 @@ const OPS = {
       g.note('    the next ' + kind.replace(/^an? /, '') + ' cast this turn is copied');
       return true;
     }
+    // "When you next cast a spell with {X} in its mana cost or activate an ability with {X} in its activation cost this turn, copy
+    // that spell or ability" (read/copy_spell.js form 'next_x'): one delayed trigger (603.7c), heard on either event, used once
+    if (rd.form === 'next_x') {
+      if (ctx.announcing) return false;
+      const box = { f: false }, recs = [];
+      for (const [ev, sub, what] of [['cast_spell', { words: 'a spell with {X} in its mana cost' }, 'spell'], ['activates_ability', { xCost: true }, 'ability']]) {
+        const text = what === 'spell' ? 'Whenever you cast a spell with {X} in its mana cost, copy that spell. You may choose new targets for the copy.' : 'Whenever you activate an ability with {X} in its activation cost, copy that ability. You may choose new targets for the copy.';
+        const eff = { op: 'copy_spell', target: { who: 'you' }, text: 'Copy that ' + what + '. You may choose new targets for the copy.' };
+        const tr = ev === 'cast_spell' ? { event: ev, subject: { or_self: true }, controller_scope: 'you' } : { event: ev, subject: { text: 'ability with {X} in its activation cost' }, controller_scope: 'you' };
+        const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot', trigger: { a: { kind: 'triggered', trigger: tr, effects: [eff], text } } }, null);
+        const r = em.obj.def.triggers[0]; r.once = true; Object.defineProperty(r, 'fired', { get: () => box.f, set: v => { box.f = !!v; }, configurable: true }); recs.push(r);
+      }
+      g.note('    the next spell or ability with {X} in its cost this turn is copied');
+      return true;
+    }
     // T321: "copy the next loyalty ability you activate this turn when you activate it" (Jaya's Phoenix, form 'next_loyalty'): a
     // delayed trigger for the rest of the turn, used once (603.7c), heard on its controller's loyalty activations
     if (rd.form === 'next_loyalty') {
@@ -7586,6 +7610,9 @@ const OPS = {
     if (!e.modes || !e.modes.options) return false;
     const rd = RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def);
     if (RMODAL.blocked(e)) return skip(g, ctx, 'modal wording not read: ' + String(rd.unread || '').slice(0, 80));
+    // e2 (Turnabout, read/modal.js chooseType): the card type is chosen as it resolves, before the mode's effect ("of the chosen type")
+    if (rd.chooseType && !ctx.announcing && !ctx.chosenCardType) { const o = ctx.src, t = g.pilot.chooseCardType ? g.pilot.chooseCardType(g, o, rd.chooseType.slice(), null, {}) : rd.chooseType[0];
+      const ty = rd.chooseType.includes(t) ? t : rd.chooseType[0]; ctx.chosenCardType = ty; if (o) o.chosenCardType = ty; g.note(`    chooses ${ty}`); }
     // T115 (read/modal.js 'pay_or_top', Sylvan Library): choose N cards in your hand drawn this turn; for each, pay the life
     // (only with that much life, 119.4) or put it on top of your library
     // T190 (read/modal.js 'reveal_hand_or_top', Eladamri, Korvecdal): reveal a card from the hand or the top card of the library
@@ -8829,6 +8856,16 @@ const OPS = {
       let guess = ask(h, 'guess'); if (!left.includes(guess)) guess = left[Math.floor(h.rng() * left.length)];
       ctx.guessedRight = guess === mine; ctx.guessedNum = guess; ctx.guessOpp = p;   // ("they lose life …": the guesser, thatSeat)
       g.note(`    secretly chooses a number; ${h.name} guesses ${guess}; it was ${mine}: ${ctx.guessedRight ? 'right' : 'wrong'}`);
+      return true;
+    }
+    // "double the value of X" (read/choose.js 'double_x'): the X of the spell the trigger heard, still on the stack (its stack item's
+    // X: what it resolves with, its "enters with X" included; its mana value on the stack)
+    if (rd.form === 'double_x') {
+      if (ctx.announcing) return false;
+      const o = ctx.evt && ctx.evt.obj, T = g.table, it = o && o.zone === 'stack' && T ? T.stack.find(x => x.kind === 'spell' && x.obj === o) : null;
+      if (!it || !it.info || !(it.info.x > 0)) return false;
+      const was = it.info.x; it.info.x = was * 2; if (it.ctx) it.ctx.x = it.info.x; o.paidX = it.info.x; if (o.castX) o.castX *= 2;
+      g.note(`    ${o.def.name}: X ${was} → ${it.info.x}`);
       return true;
     }
     if (rd.form === 'guess_kind') {   // T326 (Gollum, Scheming Guide; read/choose.js)
@@ -12123,6 +12160,9 @@ function gyReturn(g, e, ctx) {
     const picked = [];
     for (const h of seats0) {
       const cs = h.you.graveyard.filter(o => (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(h, Object.assign({}, f, { types: f.types && f.types.length ? f.types : rd.to === 'battlefield' ? ['permanent'] : undefined }, f.controller === 'opp' ? { controller: null } : {}), o, ctx.src));   // (T326 Enslaved Horror: the data's "opp" is whose graveyard, each chooser's own)
+      // "… that weren't put there this way" (Bringer of the Last Gift, read/reanimate.js notThisWay): not what the effect before it
+      // put into a graveyard (its sacrifices: ctx.sacrificedAll; what died: ctx.wentToGy)
+      if (rd.notThisWay) { const went = new Set([].concat(ctx.wentToGy || [], ctx.sacrificedAll || [])); for (let i = cs.length - 1; i >= 0; i--) if (went.has(cs[i])) cs.splice(i, 1); }
       const k = rd.all ? cs.length : Math.min(rd.n || 1, cs.length);
       const ps = rd.all ? cs : (h.pilot.chooseCards(h, cs, k, where) || []).filter(o => cs.includes(o)).slice(0, k);
       for (const o of ps) picked.push({ h, o });
@@ -12862,7 +12902,12 @@ function putOf(g, e, ctx, rd, f) {
     return ctx.last.length > 0;
   }
   if (rd.pool === 'hand') {
-    const cands = g.you.hand.filter(o => o.def.isPermanent && F.matches(g, f, o, ctx.src) && !(o.def.isLegendary && g.bf.some(b => b.def.name === o.def.name)));
+    // e2 (Cryptic Gateway; read/play_from_zone.js sharesTapped): "a creature card … that shares a creature type with each creature tapped
+    // this way": the creatures the cost tapped (ctx.costTapped)
+    const tappedBy = rd.sharesTapped ? ((ctx.costTapped || []).map(t => t.obj)) : null;
+    const shares = o => !tappedBy || (tappedBy.length > 0 && tappedBy.every(t => { const ts = F.subsOf(t.home || g, t); return F.subsOf(g, o).some(s => ts.includes(s)); }));
+    const ff = rd.sharesTapped ? Object.assign({}, f, { text: undefined }) : f;
+    const cands = g.you.hand.filter(o => o.def.isPermanent && F.matches(g, ff, o, ctx.src) && shares(o) && !(o.def.isLegendary && g.bf.some(b => b.def.name === o.def.name)));
     // "Put up to two creature cards from your hand onto the battlefield" (Tooth and Nail): that many, at once.
     // "Put any number of land cards from your hand onto the battlefield tapped" (Wrenn and Seven's 0): every one, or fewer.
     const k = rd.anyNum ? cands.length : rd.kWords ? Math.max(0, F.quantity(g, { kind: 'variable', formula: rd.kWords }, ctx, 0) || 0) : rd.k || 1;
@@ -15466,6 +15511,7 @@ function runList0(g, list, ctx) {
     const restOf = x => x && /\bthe rest\b/i.test((x.text || '') + ' ' + ((x.target && x.target.object && x.target.object.text) || '') + ' ' + ((x.n && x.n.formula) || ''));
     // (a sacrifice of "the rest" reads its own choice: read/sacrifice_forced.js form 'rest'; the choose before it is its)
     if (e.op === 'choose' && e.rdBy === 'sacrifice_forced') { ctx.prevDid = true; continue; }
+    if (e.rdCond === 'token_leaves') continue;   // e2: "When that token leaves the battlefield, …" filed as the effect's condition: the token's delayed trigger (create_token wrapper)
     const chooseRest = e.op === 'choose' && ctx.next && ctx.next.op === 'destroy' && restOf(ctx.next)
       ? (e.text || '').replace(/\.\s*$/, '') + (ctx.next.op === 'destroy' ? '. Destroy the rest' : ', then sacrifices the rest') : null;
     if (chooseRest) { e = Object.assign({}, e, { op: ctx.next.op, text: chooseRest }); ctx.skipNext = true; }
@@ -15932,10 +15978,16 @@ for (const op of require('./read/branch').DUR_OPS) { const f0 = OPS[op]; OPS[op]
     const TLV = require('./read/trigger_leave');
     const rec = (ctx.src.def.triggers || []).find(t => t.a && t.a.trigger && TLV.EVENTS.has(t.a.trigger.event) && !t.keyword && (TLV.read(t, ctx.src.def) || {}).delayed === 'token' && String(ctx.abilityText).toLowerCase().includes(String(t.a.text || '').toLowerCase().replace(/\.$/, '')));
     const made = [].concat(ctx.last || []).filter(o => o && o.def && o.isToken && o.zone === 'battlefield');
-    if (!rec) g.skip(cardName(ctx), 'create_token: "when that token leaves the battlefield" has no trigger in the data');
+    // e2 (Mechtitan Core): the data filed the delayed trigger's effects in the ability itself, under the condition "When that token
+    // leaves the battlefield" (read/branch.js rdCond 'token_leaves'): those effects, after this one
+    let own = null;
+    if (!rec) { const d = ctx.src.def, abs = [].concat(d.activated || [], d.triggers || [], d.statics || []).map(r => r && (r.a || r)).filter(Boolean).concat(d.isPermanent ? [] : [{ effects: d.effects || d.spellEffects || [] }]);
+      const ab = abs.find(a => (a.effects || []).includes(e)); const effs = ab ? ab.effects.slice(ab.effects.indexOf(e) + 1).filter(x => x && x.rdCond === 'token_leaves') : [];
+      if (effs.length) own = { text: 'When that token leaves the battlefield, ' + effs.map(x => String(x.text || '').replace(/^when that token leaves the battlefield, /i, '')).join(' '), effects: effs.map(x => Object.assign({}, x, { condition: null })) }; }
+    if (!rec && !own) g.skip(cardName(ctx), 'create_token: "when that token leaves the battlefield" has no trigger in the data');
     else if (made.length) {
-      const src = ctx.src, carry = carryOf(ctx);
-      for (const tok of made) (tok.whenLeaves = tok.whenLeaves || []).push({ fn: () => { if (!g.eliminated && !g.over) g.queueDelayed(src, rec.a.text, { effects: rec.a.effects, carry: Object.assign({}, carry, { last: [tok] }), evt: { obj: tok } }); } });
+      const src = ctx.src, carry = carryOf(ctx), text = rec ? rec.a.text : own.text, effs = rec ? rec.a.effects : own.effects;
+      for (const tok of made) (tok.whenLeaves = tok.whenLeaves || []).push({ fn: () => { if (!g.eliminated && !g.over) g.queueDelayed(src, text, { effects: effs, carry: Object.assign({}, carry, { last: [tok] }), evt: { obj: tok } }); } });
     }
   }
   return r;

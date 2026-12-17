@@ -54,6 +54,9 @@ function readHead(h) {
   // creature this permanent is attached to is its source
   if (/^when you spend this mana to activate an ability$/.test(h)) return { hear: 'activates_ability', who: 'you', kinds: null, noMana: false, noTap: false, src: null, paidBySrc: true };
   if (/^whenever an ability of (?:equipped|enchanted) creature is activated$/.test(h)) return { hear: 'activates_ability', who: 'any', kinds: null, noMana: false, noTap: false, src: { enchanted: true } };
+  // "whenever you cast an instant or sorcery spell or activate an ability" (Unbound Flourishing): the cast half is the data's
+  // cast_spell record of the same words (read/trigger_cast_spell.js pair)
+  { const cm = /^whenever you cast (?:an? )?[a-z ]*?spells? or activate (an ability)$/.exec(h); if (cm) h = 'whenever you activate ' + cm[1]; }
   x = /^whenever (you|an opponent|a player) activates? (.+)$/.exec(h);
   if (!x) return { unread: h };
   const rd = { hear: 'activates_ability', who: x[1] === 'you' ? 'you' : x[1] === 'a player' ? 'any' : 'opp', kinds: null, noMana: false, noTap: false, src: null };
@@ -61,6 +64,7 @@ function readHead(h) {
   if ((y = / that isn't a mana ability$/.exec(s))) { rd.noMana = true; s = s.slice(0, y.index); }
   if ((y = / without \{t\} in its activation cost$/.exec(s))) { rd.noTap = true; s = s.slice(0, y.index); }
   if ((y = /^(?:a|an) (exhaust|boast|ninjutsu|loyalty|eternalize or embalm) ability$/.exec(s))) { rd.kinds = y[1] === 'eternalize or embalm' ? ['eternalize', 'embalm'] : [y[1]]; return rd; }
+  if ((y = / with \{x\} in its activation cost$/.exec(s))) { rd.xCost = true; s = s.slice(0, y.index); }   // (Magus Lucea Kane's delayed trigger: Game#actEvent evt.xCost)
   if (/^an ability$/.test(s)) return rd;
   if ((y = /^a loyalty ability of (enchanted planeswalker|a ([a-z]+) planeswalker)$/.exec(s))) {
     rd.kinds = ['loyalty'];
@@ -106,6 +110,7 @@ function fits(G, rd, evt, src, F, event) {
   if (rd.kinds && !rd.kinds.includes(evt.kind)) return false;
   if (rd.noMana && evt.mana) return false;
   if (rd.noTap && evt.tap) return false;
+  if (rd.xCost && !evt.xCost) return false;
   if (rd.paidBySrc && !(evt.paidAbil || []).some(p => p.obj === src && (!rd.spentText || p.text === rd.spentText))) return false;
   const s = rd.src, o = evt.obj;
   if (s) {

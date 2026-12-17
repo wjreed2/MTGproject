@@ -530,10 +530,6 @@
      "the deck check never saw this work: This creature can't be blocked as long as defending player has a rad counter.",
      "the engine can't yet do: This creature can't be blocked as long as defending player has a rad counter."
     ],
-    "Nuka-Nuke Launcher": [
-     "the deck check never saw this work: Whenever equipped creature attacks, until the end of defending player's next turn, that player gets two rad counters whenever they cast a spell.",
-     "the engine can't yet do: Whenever equipped creature attacks, until the end of defending player's next turn, that player gets two rad counters whenever they cast a spell."
-    ],
     "Screeching Scorchbeast": [
      "the deck check never saw this work: Whenever one or more nonland cards are milled, you may create that many 2/2 black Zombie Mutant creature tokens.",
      "the engine can't yet do: Whenever one or more nonland cards are milled, you may create that many 2/2 black Zombie Mutant creature tokens."
@@ -558,11 +554,6 @@
   "edhrec-mrhouse-dice": {
    "hash": "87eec50c34d56cfc1db427d8da4db30ce58f242e",
    "problems": {
-    "Attempted Murder": [
-     "the deck check never saw this work: Choose target creature.",
-     "the deck check never saw this work: For each even result, put two -1/-1 counters on that creature.",
-     "the deck check never saw this work: For each odd result, create a 1/2 blue Bird creature token with flying named Storm Crow."
-    ],
     "Berserker's Frenzy": [
      "the deck check never saw this work: 15—20 | You choose which creatures block this turn and how those creatures block.",
      "the deck check never saw this work: Roll two d20 and ignore the lower roll.",
@@ -1341,11 +1332,6 @@
     "Bloodhall Priest": [
      "the deck check never saw this work: Whenever this creature enters or attacks, if you have no cards in hand, this creature deals 2 damage to any target."
     ],
-    "Boneyard Parley": [
-     "the deck check never saw this work: An opponent separates those cards into two piles.",
-     "the deck check never saw this work: Put all cards from the pile of your choice onto the battlefield under your control and the rest into their owners' graveyards.",
-     "the engine can't yet do: An opponent separates those cards into two piles."
-    ],
     "Faith of the Devoted": [
      "the deck check never saw this work: If you do, each opponent loses 2 life and you gain 2 life.",
      "the deck check never saw this work: Whenever you cycle or discard a card, you may pay {1}."
@@ -1478,10 +1464,6 @@
   "precon-daretti-artifacts": {
    "hash": "97306d3b7ca96b85efb63f113759a549436020c7",
    "problems": {
-    "Bitter Feud": [
-     "the engine can't yet do: As this enchantment enters, choose two players.",
-     "the engine can't yet do: As this enchantment enters, choose two players. If a source controlled by one of the chosen players would deal damage to the other chosen player or a permanent that player controls, that source deals double that damage to that player or permanent instead."
-    ],
     "Goblin Welder": [
      "the deck check never saw this work: {T}: Choose target artifact a player controls and target artifact card in that player's graveyard."
     ],
@@ -1571,8 +1553,7 @@
      "the deck check never saw this work: You may cast those cards without paying their mana costs.",
      "the deck check never saw this work: −2: Reveal the top three cards of your library.",
      "the deck check never saw this work: −8: For each player, search that player's library for a nonland card and exile it, then that player shuffles.",
-     "the engine can't yet do: +1: Until your next turn, whenever a creature an opponent controls attacks, it gets -1/-0 until end of turn.",
-     "the engine can't yet do: An opponent separates those cards into two piles."
+     "the engine can't yet do: +1: Until your next turn, whenever a creature an opponent controls attacks, it gets -1/-0 until end of turn."
     ],
     "Lavabrink Floodgates": [
      "the deck check never saw this work: At the beginning of each player's upkeep, that player may put a doom counter on this artifact or remove a doom counter from it.",
@@ -1710,8 +1691,7 @@
      "the deck check never saw this work: You may cast those cards without paying their mana costs.",
      "the deck check never saw this work: −2: Reveal the top three cards of your library.",
      "the deck check never saw this work: −8: For each player, search that player's library for a nonland card and exile it, then that player shuffles.",
-     "the engine can't yet do: +1: Until your next turn, whenever a creature an opponent controls attacks, it gets -1/-0 until end of turn.",
-     "the engine can't yet do: An opponent separates those cards into two piles."
+     "the engine can't yet do: +1: Until your next turn, whenever a creature an opponent controls attacks, it gets -1/-0 until end of turn."
     ],
     "Katsumasa, the Animator": [
      "the deck check never saw this work: At the beginning of your upkeep, put a +1/+1 counter on each of up to three target noncreature artifacts."
@@ -1975,10 +1955,6 @@
     ],
     "Lictor": [
      "the deck check never saw this work: Pheromone Trail — When this creature enters, if a creature entered the battlefield under an opponent's control this turn, create a 3/3 green Tyranid Warrior creature token with trample."
-    ],
-    "Magus Lucea Kane": [
-     "the deck check never saw this work: You may choose new targets for the copy.",
-     "the engine can't yet do: When you next cast a spell with {X} in its mana cost or activate an ability with {X} in its activation cost this turn, copy that spell or ability."
     ],
     "Mawloc": [
      "the deck check never saw this work: If that creature would die this turn, exile it instead."
@@ -2482,8 +2458,7 @@
      "the engine can't yet do: Partner with Pippin, Warden of Isengard (When this creature enters, target player may put Pippin into their hand from their library, then shuffle.) Whenever one or more artifacts you control enter, create a 1/1 white Soldier creature token with lifelink. This ability triggers only once each turn."
     ],
     "Monument to Perfection": [
-     "the deck check never saw this work: {3}: This artifact becomes a 9/9 Phyrexian Construct artifact creature, loses all abilities, and gains indestructible and toxic 9.",
-     "the engine can't yet do: Activate only if there are nine or more lands with different names among the basic, Sphere, and Locus lands you control."
+     "the deck check never saw this work: {3}: This artifact becomes a 9/9 Phyrexian Construct artifact creature, loses all abilities, and gains indestructible and toxic 9."
     ],
     "The Gaffer": [
      "the deck check never saw this work: At the beginning of each end step, if you gained 3 or more life this turn, draw a card."
