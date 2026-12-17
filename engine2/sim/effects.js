@@ -5886,7 +5886,7 @@ const OPS = {
       ctx.moveCounters = plan;
       return true;
     }
-    const amount = () => (rd.n === 'all' ? Infinity : rd.n === 'x' ? F.quantity(g, { kind: 'x' }, ctx, 0) : rd.n === 'that' ? F.quantity(g, e.n, ctx, 1) : rd.n);
+    const amount = () => (rd.n === 'all' || rd.n === 'any' ? Infinity : rd.n === 'x' ? F.quantity(g, { kind: 'x' }, ctx, 0) : rd.n === 'that' ? F.quantity(g, e.n, ctx, 1) : rd.n);
     // which permanents
     let objs;
     if (rd.from === 'target') {
@@ -5983,7 +5983,7 @@ const OPS = {
       // any kinds: every one for "all"; otherwise the controller of the ability chooses (pilot.chooseCountersToRemove)
       const have = Object.entries(o.counters || {}).filter(([, k]) => k > 0);
       if (!have.length) continue;
-      const plan = n === Infinity ? have.map(([k, c]) => [k, c]) : g.pilot.chooseCountersToRemove ? g.pilot.chooseCountersToRemove(g, o, n, !!rd.upTo, ctx.src) : null;
+      const plan = n === Infinity && rd.n !== 'any' ? have.map(([k, c]) => [k, c]) : g.pilot.chooseCountersToRemove ? g.pilot.chooseCountersToRemove(g, o, n, !!rd.upTo, ctx.src) : null;
       let left = n; const done = [];
       for (const [k, c] of plan || []) { const m = Math.min(c, left, (o.counters || {})[k] || 0); if (m > 0) { done.push([k, m]); left -= m; } }
       if (!rd.upTo) for (const [k] of have) { const m = Math.min(left, ((o.counters || {})[k] || 0) - ((done.find(d => d[0] === k) || [0, 0])[1])); if (m > 0) { const d = done.find(x => x[0] === k); if (d) d[1] += m; else done.push([k, m]); left -= m; } }

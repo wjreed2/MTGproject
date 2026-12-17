@@ -15423,5 +15423,28 @@ for (const ai of [true, false]) row(`four targeted: two stay, two to my hand; th
   check('Deliver Unto Evil exiled', H.find('me:Deliver Unto Evil', ['exile']) != null, H.log(/Deliver/i, 4));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Rhys, the Evermore: "When Rhys enters, another target creature you control gains persist until end of turn. / {W}, {T}: Remove any
+// number of counters from target creature you control. Activate only as a sorcery." (read/remove_counter.js any_kind from target, n any))
+console.log('Rhys, the Evermore: enters, another creature of yours gains persist this turn; {W},{T}: remove any number of counters from a creature of yours');
+for (const ai of [true, false]) row(`Hill Giant with two -1/-1 and a flying counter: the -1/-1 counters go, the flying counter stays, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Rhys, the Evermore', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const rh = H.put('me:Rhys, the Evermore'), hg = H.put('me:Hill Giant'); H.settle();
+  hg.counters = Object.assign({}, hg.counters, { '-1/-1': 2, flying: 1 }); rh.sick = false; g.dirty();
+  if (!ai) { H.ans.targets = 'Hill Giant'; H.ans.counters = [['-1/-1', 2]]; }
+  let ok = null;
+  H.turn('me', { main1: () => { ok = H.activate('me:Rhys, the Evermore', 0, { pool: ['W'], keepTurn: true }); H.settle(); } });
+  check('activated', ok === true, H.log(/Rhys|counter/i, 6));
+  check('no -1/-1 counters left, the flying counter stays', ((hg.counters || {})['-1/-1'] || 0) === 0 && (hg.counters || {}).flying === 1, [hg.counters, H.log(/removes|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Rhys enters: Gray Ogre gains persist; destroyed, it returns with a -1/-1 counter', () => {
+  const H = mk({ me: ['Rhys, the Evermore', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre'); H.settle();
+  H.cast('me:Rhys, the Evermore', { pool: ['W', 'C'], aim: 'me:Gray Ogre' }); H.settle();
+  const go = g.bf.find(o => o.def.name === 'Gray Ogre'); g.destroy(go); H.settle();
+  const back = g.bf.find(o => o.def.name === 'Gray Ogre');
+  check('Gray Ogre back with a -1/-1 counter', !!back && (back.counters || {})['-1/-1'] === 1, [!!back, back && back.counters, H.log(/persist|Gray Ogre|Rhys/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -120,6 +120,9 @@ function readWords(s, e) {
   // its controller's creatures, as many as it chooses (none allowed); what follows counts them (ctx.removedCounters) ('among_own_any')
   if ((m = new RegExp('^remove any number of ' + KIND + ' counters from among creatures you control$').exec(s))) return { form: 'kind', from: 'among_own_any', kind: m[1], n: 'any', upTo: true, noun: 'creature' };
   if (/^remove any number of counters from among permanents on the battlefield$/.test(s)) return { form: 'any_kind', from: 'among_any', n: 'any', upTo: true };
+  // T326 batch E (Rhys, the Evermore): "Remove any number of counters from target creature you control.": any kinds from that target,
+  // as many as its controller chooses (none allowed; effects.js any_kind with rd.n 'any': pilot.chooseCountersToRemove)
+  if ((m = /^remove any number of counters from target (creature|permanent|artifact|planeswalker)( you control)?$/.exec(s))) return { form: 'any_kind', from: 'target', n: 'any', upTo: true };
   return null;
 }
 
