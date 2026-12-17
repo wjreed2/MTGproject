@@ -1461,6 +1461,9 @@ class Game {
     if (to === 'graveyard') { if (this.gyInKey !== this.turnKey) { this.gyInKey = this.turnKey; this.gyInTurn = 0; } this.gyInTurn++; }
     if (to === 'graveyard' && this._gyBatch && from === 'library' && !this._gyBatch.mill) this._gyBatch.events.push({ event: 'to_graveyard', obj });
     if (to === 'graveyard' && this._gyWatch !== false) this.emit('to_graveyard', this._gyBatch && from === 'library' ? { obj, from, batch: this._gyBatch } : { obj, from });   // (P46: the cards one action puts there from a library share a batch)
+    // T326 (read/trigger_mill.js 'to_library', Wan Shi Tong): a card put into a library from another zone; the cards one resolving
+    // spell or ability puts there share a batch ("one or more"); every seat hears it (Table forward)
+    if (to === 'library' && from !== 'library' && !obj.isToken && this.listens('mill')) this.emit('to_library', { obj, from, controller: 'you', batch: (this.table && this.table.resolving) || null });
     if (obj.isCommander && to === 'command' && from !== 'battlefield' && from !== 'stack') this.emit('to_command', { obj, from, to });   // a commander moved there later (903.9a: from the graveyard or exile; Myth Unbound)
     if (to === 'exile' && from !== 'exile' && this.listens('exiled')) this.emitExiled(obj, from);   // P31f: evt.exBatch (603.2c)            // "whenever a card is put into exile" (p13 event)
     // "…or a creature card is put into a graveyard from anywhere other than the battlefield, or a creature card leaves your graveyard" (Syr Konrad).
@@ -3794,7 +3797,7 @@ class Game {
           if (rdM.hear === 'to_graveyard' && (rdM.from === 'nonbf' ? evt.from === 'battlefield' : rdM.from !== 'any' && evt.from !== 'library')) continue;
           if (rdM.self && evt.obj !== src) continue;   // T229: "when this card is put into your graveyard from your library"
           if (rdM.sub && !((evt.obj.def && evt.obj.def.subLc) || []).includes(rdM.sub)) continue;   // T229: "a Lhurgoyf permanent card" 
-          if (rdM.hear === 'to_graveyard' && evt.obj.isToken) continue;   // a token is not a card
+          if ((rdM.hear === 'to_graveyard' || rdM.hear === 'to_library') && evt.obj.isToken) continue;   // a token is not a card
           if (!onBf && !(rec.gy && src.zone === 'graveyard')) continue;
           if (rdM.whose === 'you' ? evt.controller === 'opp' : rdM.whose === 'opp' ? evt.controller !== 'opp' : false) continue;
           if (!RML.kindFits(rdM.kind, evt.obj)) continue;

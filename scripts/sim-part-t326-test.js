@@ -15884,5 +15884,33 @@ row('blocks op\'s Hill Giant with Gray Ogre in hand: discards the Ogre', () => {
   check('Bebop blocked; the Ogre discarded', go.zone === 'graveyard', [go.zone, H.log(/block|discard|sacrific|Bebop/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Wan Shi Tong, All-Knowing: enters: "target nonland permanent's owner puts it into their library second from the top or on the bottom";
+// "Whenever one or more cards are put into a library from anywhere, create two 1/1 colorless Spirit creature tokens …"
+// (read/trigger_mill.js 'to_library', Game#move: one resolution, one batch; every seat's library))
+console.log('Wan Shi Tong, All-Knowing: enters: tuck a nonland permanent; one or more cards into a library: two 1/1 Spirits');
+row("enters, aimed at op's Hill Giant: the Giant into op's library (2nd or bottom); the trigger: two Spirits", () => {
+  const H = mk({ me: ['Wan Shi Tong, All-Knowing'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Wan Shi Tong, All-Knowing', { pool: ['U', 'U', 'C', 'C', 'C', 'C', 'C', 'C'], aim: hg }); H.settle();
+  const i = o.you.library.indexOf(hg), L = o.you.library.length;
+  check("the Giant in op's library, second from the top or at the bottom", hg.zone === 'library' && (i === 1 || i === L - 1), [hg.zone, i, L, H.log(/Giant|library/i, 4)]);
+  check('two Spirit tokens for me', g.bf.filter(x => x.def.name === 'Spirit' && x.isToken).length === 2, [g.bf.map(x => x.def.name), H.log(/Spirit|Wan Shi/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Wan Shi Tong out; I cast Brainstorm (two cards put back in one resolution): one trigger, two Spirits', () => {
+  const H = mk({ me: ['Wan Shi Tong, All-Knowing', 'Brainstorm'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Hill Giant'); H.put('me:Wan Shi Tong, All-Knowing'); H.settle();
+  const s0 = g.bf.filter(x => x.def.name === 'Spirit').length;   // (its enters trigger tucked the Giant: two already)
+  H.cast('me:Brainstorm', { pool: ['U'] }); H.settle();
+  check('two more Spirit tokens (not four)', g.bf.filter(x => x.def.name === 'Spirit' && x.isToken).length === s0 + 2, [g.bf.map(x => x.def.name), H.log(/Brainstorm|Spirit|puts/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op casts Brainstorm (cards into op's own library): my Wan Shi Tong still makes two Spirits, for me", () => {
+  const H = mk({ me: ['Wan Shi Tong, All-Knowing'], op: ['Brainstorm', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('op:Hill Giant'); H.put('me:Wan Shi Tong, All-Knowing'); H.settle();
+  const s0 = g.bf.filter(x => x.def.name === 'Spirit').length;
+  H.cast('op:Brainstorm', { pool: ['U'], keepTurn: true }); H.settle();
+  check('two more Spirits for me, none for op', g.bf.filter(x => x.def.name === 'Spirit').length === s0 + 2 && !o.bf.some(x => x.def.name === 'Spirit'), [g.bf.map(x => x.def.name), o.bf.map(x => x.def.name)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
