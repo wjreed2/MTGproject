@@ -595,6 +595,8 @@ function classify(e, rd, w, at, def, a) {
   if (f.types || f.or_self || f.all || f.sub || f.controller || f.text || who === 'any' || from === 'battlefield' || anaphor || /^(?:you may )?exile (?:target|another target|other target|up to|all|each|any number|two target|three target|x target)\b/.test(w))
     // e2 (Fortune, Velvet Repo Man): "exile it and up to one creature that saddled it this turn": this permanent and, at your
     // choice, one of the creatures that saddled it this turn (702.171b), the two exiled together (effects.js exilePermanents)
+    // T326 (Lagrella, the Magpie): "exile any number of other target creatures …": as many as the chooser likes (effects.js nT; set only so)
+    if (/^(?:you may )?exile any number of (?:other )?target\b/.test(w) && !e.target.n_targets) rd.anyNumber = true;
     return set('permanent', { blinkWords, anaphor, withSaddler: anaphor === 'it' && /^(?:you may )?exile it and up to one creature that saddled (?:it|this creature|~) this turn\b/.test(w) || undefined, targets: /\btarget\b/.test(at), theirs: f.controller === 'opp' || /\bopponent|you don'?t control\b/.test(lc(f.text)), thatPlayer: /\bthat player exiles\b/.test(w), xTargets: /\bx target\b/.test(w),
       // T326 (King Solomon's Frogs): "for each opponent, exile up to one target permanent that player controls …": one target
       // among each opponent's permanents, each its own choice (115.1; effects.js removeTargets)

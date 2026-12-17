@@ -1294,7 +1294,11 @@ class Game {
     // "…until this leaves the battlefield": what it exiled comes back under its owner's control.
     if (from === 'battlefield' && to !== 'battlefield' && obj.exileUntil) {
       const back = obj.exileUntil; obj.exileUntil = null;
-      for (const { o, h, to } of back) if (o.zone === 'exile' && !h.eliminated) { h.move(o, to || (o.def.isPermanent ? 'battlefield' : 'hand')); h.note(`    ${o.def.name} returns (${obj.def.name} left the battlefield)`); }
+      for (const { o, h, to } of back) if (o.zone === 'exile' && !h.eliminated) {
+        h.move(o, to || (o.def.isPermanent ? 'battlefield' : 'hand')); h.note(`    ${o.def.name} returns (${obj.def.name} left the battlefield)`);
+        // T326 (read/trigger_etb.js exiledBack, Lagrella): "When an exiled card enters under your control this way": its own controller's
+        if (h === this && o.zone === 'battlefield' && !obj.neutered) for (const rec of obj.def.triggers || []) { const rdE = rec.a && rec.a.trigger && rec.a.trigger.event === 'etb' ? TE.read(rec, obj.def) : null; if (rdE && rdE.exiledBack) this.queue.push({ src: obj, rec, evt: { obj: o, controller: 'you', event: 'etb' } }); }
+      }
     }
     // A mutated permanent is several cards: when it leaves, each goes to the same zone, and it is its own card again.
     if (from === 'battlefield' && to !== 'battlefield' && obj.merged && obj.merged.length) {
@@ -3542,7 +3546,7 @@ class Game {
         if (rdE) {
           if (event !== 'etb' || !evt.obj) continue;
           if (rdE.unread) { this.skip(src.def.frontName || src.def.name, 'enters trigger not read: ' + rdE.unread); continue; }
-          if (rdE.asEnters) continue;   // e2 (Sower of Discord: read/trigger_etb.js): a choice made as it enters, not a trigger
+          if (rdE.asEnters || rdE.exiledBack) continue;   // e2 (Sower of Discord: read/trigger_etb.js): a choice made as it enters, not a trigger (T326 exiledBack: Game#move queues it)
           if (!onBf && evt.obj !== src && !src.emblem && !(rec.gy && src.zone === 'graveyard')) continue;          // off the battlefield: only its own arrival (an emblem's: any, P24; T151: a graveyard ability from there: Dragon Breath)
           if (!TE.fits(this, rdE, evt, src, F)) continue;
           if (rdE.door && !evt.obj.wasCast) continue;                      // 709.5h: the door it was cast as is unlocked as it enters

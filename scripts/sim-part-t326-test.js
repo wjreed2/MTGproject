@@ -15912,5 +15912,28 @@ row("op casts Brainstorm (cards into op's own library): my Wan Shi Tong still ma
   H.cast('op:Brainstorm', { pool: ['U'], keepTurn: true }); H.settle();
   check('two more Spirits for me, none for op', g.bf.filter(x => x.def.name === 'Spirit').length === s0 + 2 && !o.bf.some(x => x.def.name === 'Spirit'), [g.bf.map(x => x.def.name), o.bf.map(x => x.def.name)]);
 });
+// (Lagrella, the Magpie: "When Lagrella enters, exile any number of other target creatures controlled by different players until Lagrella
+// leaves the battlefield. When an exiled card enters under your control this way, put two +1/+1 counters on it." (read/trigger_etb.js
+// exiledBack: Game#move queues it as each card comes back onto its controller's own battlefield))
+console.log('Lagrella, the Magpie: exile creatures of different players until it leaves; mine come back with two +1/+1 counters');
+row("AI: exiles op's Hill Giant and op2's Gray Ogre (one each); Lagrella dies: both return to their owners, no counters", () => {
+  const H = mk({ me: ['Lagrella, the Magpie'], op: ['Hill Giant'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('op:Hill Giant'), go = H.put('op2:Gray Ogre'); H.settle();
+  const lg = H.cast('me:Lagrella, the Magpie', { pool: ['W', 'U', 'G', 'C', 'C'] }); H.settle();
+  check('both exiled', hg.zone === 'exile' && go.zone === 'exile', [hg.zone, go.zone, H.log(/exile|Lagrella/i, 6)]);
+  g.move(lg, 'graveyard'); H.settle();
+  check("both back on their owners' battlefields, no counters", hg.zone === 'battlefield' && go.zone === 'battlefield' && H.G('op').bf.includes(hg) && H.G('op2').bf.includes(go) && !((hg.counters || {})['+1/+1']) && !((go.counters || {})['+1/+1']), [hg.zone, go.zone, hg.counters, go.counters, H.log(/returns|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('person: exiles my Walking Corpse and op\'s Hill Giant; Lagrella leaves: my Corpse returns with two +1/+1 counters, the Giant with none', () => {
+  const H = mk({ me: ['Lagrella, the Magpie', 'Walking Corpse'], op: ['Hill Giant'], op2: [] }, { cards });
+  const g = H.G('me'); const wc = H.put('me:Walking Corpse'), hg = H.put('op:Hill Giant'); H.settle();
+  g.pilot.chooseEnemyTargets = (gg, c, n, why, legal) => [wc, hg].filter(x => (legal ? legal() : c).includes(x));   // (the person's picks: my Corpse and op's Giant)
+  const lg = H.cast('me:Lagrella, the Magpie', { pool: ['W', 'U', 'G', 'C', 'C'] }); H.settle();
+  check('both exiled', wc.zone === 'exile' && hg.zone === 'exile', [wc.zone, hg.zone, H.log(/exile|Lagrella/i, 6)]);
+  g.move(lg, 'graveyard'); H.settle();
+  check('my Corpse back with two counters; the Giant back with none', wc.zone === 'battlefield' && ((wc.counters || {})['+1/+1'] || 0) === 2 && hg.zone === 'battlefield' && !((hg.counters || {})['+1/+1']), [wc.zone, wc.counters, hg.zone, hg.counters, H.log(/returns|counter|Lagrella/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
