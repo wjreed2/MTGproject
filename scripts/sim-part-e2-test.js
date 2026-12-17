@@ -1827,5 +1827,15 @@ row("Historian's Boon", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Winnowing: for each player, you choose a creature they control; each player sacrifices the others that share no creature type with it');
+row('Winnowing', () => {
+  const H = mk({ me: ['Winnowing', 'Llanowar Elves', 'Elvish Mystic', 'Hill Giant'], op: ['Llanowar Elves', 'Elvish Mystic', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const m = [H.put('me:Llanowar Elves'), H.put('me:Elvish Mystic'), H.put('me:Hill Giant')], o = [H.put('op:Llanowar Elves'), H.put('op:Elvish Mystic'), H.put('op:Craw Wurm')];
+  H.cast('me:Winnowing');
+  check('mine: an Elf chosen; the other Elf (shares Elf) stays, the Hill Giant is sacrificed', m[0].zone === 'battlefield' && m[1].zone === 'battlefield' && m[2].zone === 'graveyard', m.map(x => x.zone));
+  check("op's: the Craw Wurm chosen (fewest kept): both Elves sacrificed", o[0].zone === 'graveyard' && o[1].zone === 'graveyard' && o[2].zone === 'battlefield', [o.map(x => x.zone), H.log(/chooses/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

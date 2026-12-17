@@ -188,6 +188,10 @@ function classify(e, rd, w0, at, def, a) {
   // a replacement's "instead" (rules.js) is not a sacrifice that runs
   if (a && a.kind === 'replacement') return unread('replacement: ' + (w || at));
 
+  // e2 (Winnowing): "For each player, you choose a creature that player controls. Then each player sacrifices all other creatures
+  // they control that don't share a creature type with the chosen creature they control.": a choice (not a target) for each
+  // player, then each sacrifices at once the rest that share no creature type with theirs (effects.js 'winnow')
+  if (/^for each player, you choose a creature that player controls\. then each player sacrifices all other creatures they control that don'?t share a creature type with the chosen creature they control\.?$/.test(at.trim())) return set('winnow', { who: 'each_player' });
   // T326: Balance / Magus of the Balance: "Each player chooses a number of lands they control equal to the number of lands
   // controlled by the player who controls the fewest, then sacrifices the rest. Players discard cards and sacrifice creatures the
   // same way.": each keeps as many as the player with the fewest has (keep.fewest, counted before anyone sacrifices); the lands
