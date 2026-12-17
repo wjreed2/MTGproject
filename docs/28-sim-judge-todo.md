@@ -1680,7 +1680,8 @@ list). Each fixture lists its swap under `changed`:
 
 - Atla Palani: Marauding Raptor → Hulking Raptor
 - Glarb: Thassa's Oracle → Loot, Exuberant Explorer
-- Ghyrson Starn: Smash to Dust → Fierce Guardianship, Spikefield Hazard → Consider, Urabrask // The Great Work → Young Pyromancer
+- Ghyrson Starn: Smash to Dust → Fierce Guardianship, Spikefield Hazard → Consider, Urabrask // The Great Work → Young Pyromancer,
+  and Scalding Viper → Firespitter Whelp (see the precheck item under Still open)
 - Chatterfang: Verdant Command → Tear Asunder
 - Ygra: Mirkwood Bats → Warren Soultrader (Ygra passed as fetched while the 27 trial lists were in the folder; with the
   pool as it ships the sweep no longer reaches Mirkwood Bats' trigger)
@@ -1727,5 +1728,8 @@ Glorious Sunrise, Unbound Flourishing, Sunbird's Invocation, Mirkwood Bats (each
 - Frantic Search discarding the creatures it then had mana to cast.
 - The deck check does not read `card-lock-proven.json`: a card proven by a play row still blocks a deck when its sweep
   never reaches it (a policy question, not changed here).
+- **The push gate's precheck misattributes a coverage record in its targeted tier** (`precheck-cards.js`, card pass with
+  `opt.only`): Scalding Viper in the Ghyrson list got "never saw this work: Return target nonland permanent to its owner's
+  hand" (Hullbreaker Horror's clause, a sparring deck's card); the full lock passes Viper. Viper was swapped out to ship.
 - Testing note: a pool snapshot written after a deck was loaded carries the old readings (`e.rd` is kept on the IR);
   re-snapshot after any reader change before sweeping or judging.
