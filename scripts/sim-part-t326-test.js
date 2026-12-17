@@ -15398,5 +15398,16 @@ row("Karona attacks: Ogre chosen, both Gray Ogres (mine and op's) 5/5, Hill Gian
   check('chose logged', H.log(/Karona.*chooses ogre/i, 6).length === 1, H.log(/chooses/i, 4));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Overeager Apprentice: "Discard a card, Sacrifice this creature: Add {B}{B}{B}." (Game#sources discardSac))
+console.log('Overeager Apprentice: discard a card, sacrifice it: add {B}{B}{B}');
+for (const ai of [true, false]) row(`Hill Giant paid with {R} and the Apprentice's {B}{B}{B}: Apprentice sacrificed, Memnite discarded, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Overeager Apprentice', 'Hill Giant', 'Memnite'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const ap = H.put('me:Overeager Apprentice'); const mm = H.put('me:Memnite', 'hand'); H.put('me:Hill Giant', 'hand'); H.settle();
+  if (!ai) { H.ans.cards = ['Memnite']; H.ans.may = true; }
+  const r = H.cast('me:Hill Giant', { pool: ['R'] }); H.settle();
+  check('Hill Giant cast', !!r && g.bf.some(o => o.def.name === 'Hill Giant'), [r, H.log(/Apprentice|Hill Giant|discard/i, 6)]);
+  check('Apprentice sacrificed, Memnite discarded', ap.zone === 'graveyard' && mm.zone === 'graveyard', [ap.zone, mm.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

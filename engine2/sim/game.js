@@ -5740,9 +5740,16 @@ class Game {
         // T104: "Discard a card: Add {B}." (Skirge Familiar): one card from hand, chosen as the mana is used (pilot.chooseDiscard; the
         // person is asked). Planned only with a second card in hand (the spell being paid for may still be there as costs are planned).
         const discardOne = cost.discard === 1 && !cost.tap && !mc && !cost.life && !cost.sacrifice && !cost.other && !cost.remove_counter && !cost.untap_symbol;
+        // T326 batch E (Overeager Apprentice): "Discard a card, Sacrifice this creature: Add {B}{B}{B}.": the discard as for Skirge
+        // Familiar, the source itself sacrificed as the mana is used (as Lotus Petal's, Game#pay)
+        const discardSac = cost.discard === 1 && !cost.tap && !mc && !cost.life && !cost.other && !cost.remove_counter && !cost.untap_symbol && !!cost.sacrifice && !(cost.sacrifice.types || cost.sacrifice.sub) && (/^(?:this|~)\b/i.test(cost.sacrifice.text || '') || /\bsacrifice (?:this|~)\b/i.test(rec.a.text || ''));
+        if (discardSac && !extra) {
+          if (this.you.hand.length < 2) continue;
+          extra = () => { const sp = this._payFor || (this.casting && this.casting.obj), [c] = this.pilot.chooseDiscard(this, 1, sp || null, { purpose: 'cost' }) || []; if (c && c.zone === 'hand' && c !== sp) { this.note(`    ${d.name}: discards ${c.def.name} for mana`); this.discard(c); } else this.skip(d.name, 'mana ability: no card to discard'); };
+        }
         if (discardOne && !extra) {
           if (this.you.hand.length < 2) continue;
-          extra = () => { const [c] = this.pilot.chooseDiscard(this, 1, null, { purpose: 'cost' }) || []; if (c && c.zone === 'hand') { this.note(`    ${d.name}: discards ${c.def.name} for mana`); this.discard(c); } else this.skip(d.name, 'mana ability: no card to discard'); };
+          extra = () => { const sp = this._payFor || (this.casting && this.casting.obj), [c] = this.pilot.chooseDiscard(this, 1, sp || null, { purpose: 'cost' }) || []; if (c && c.zone === 'hand' && c !== sp) { this.note(`    ${d.name}: discards ${c.def.name} for mana`); this.discard(c); } else this.skip(d.name, 'mana ability: no card to discard'); };
         }
         // T235: "{2}: Add one mana of any color." (Energy Refractor, Prismite): no {T}, only mana paid: offered once a payment (noTap,
         // as Treasonous Ogre's life), and as a filter (it makes no more than it costs), used when nothing else pays
@@ -5759,7 +5766,7 @@ class Game {
         // T326 (Vessel of Volatility): "{1}{R}, Sacrifice this enchantment: Add {R}{R}{R}{R}": no {T}, a mana input, the source
         // itself sacrificed (as Lotus Petal's sacrifice, a Signet's input): used once, like a Treasure
         const sacSelfIn = !!mc && !mc.x && !mc.life && mc.mv > 0 && !cost.tap && !cost.untap_symbol && !cost.discard && !cost.life && !cost.other && !cost.remove_counter && !extra && !!cost.sacrifice && (/^(?:this|~)\b/i.test(cost.sacrifice.text || '') || /\bsacrifice (?:this|~)\b/i.test(rec.a.text || ''));
-        if ((cost.discard && !discardOne) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ && !vary && !sacSelfIn)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
+        if ((cost.discard && !discardOne && !discardSac) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ && !vary && !sacSelfIn)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
         const input = mc ? mc.generic : 0, inputPips = mc ? mc.pips : [];
         if (cost.life && (this.you.life <= 12 + cost.life || (this.table && this.table.costBanWhy(this, 'life', true)))) continue;
         let sac = cost.sacrifice;
