@@ -2396,6 +2396,20 @@ row('Grave Endeavor returns a Hill Giant', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Dungeon Delver: Commander creatures you own have "Room abilities of dungeons you own trigger an additional time."');
+for (const cmdrOut of [false, true]) row(`Dungeon Delver: Fates' Reversal ventures into Tomb of Annihilation, ${cmdrOut ? 'the commander on the battlefield: the room twice' : 'the commander in the command zone: once'}`, () => {
+  const H = mk({ me: ['Dungeon Delver', "Fates' Reversal"], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Dungeon Delver');
+  if (cmdrOut) { const c = g.you.command.find(o => o.isCommander); g.move(c, 'battlefield'); g.flush(); }
+  g.pilot.chooseDungeon = (gg, names) => names.indexOf('Tomb of Annihilation');
+  const life = [g.you.life, H.G('op').you.life, H.G('op2').you.life];
+  H.cast("me:Fates' Reversal", { pool: ['B', 'C'] }); H.settle();
+  const n = cmdrOut ? 2 : 1;
+  check('into Tomb of Annihilation', g.dungeon && g.dungeon.name === 'Tomb of Annihilation', g.dungeon && g.dungeon.name);
+  check(`Trapped Entry: each player loses ${n}`, g.you.life === life[0] - n && H.G('op').you.life === life[1] - n && H.G('op2').you.life === life[2] - n, [life, g.you.life, H.G('op').you.life, H.log(/Tomb|Trapped|loses/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
