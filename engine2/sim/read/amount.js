@@ -349,6 +349,8 @@ function family(s) {
   if (/^the number of colors it is$/.test(s)) return { what: 'colorsIt' };
   // T326 (Bell Borca, Spectral Sergeant): "Note the mana value of each card as it's put into exile. …power is equal to the greatest number
   // noted for it this turn": the highest mana value of a card put into exile this turn while it was on the battlefield (Game#noteExiled)
+  // T326 (Centaur of Attention): "the greatest number of stored results on it of the same value" (o.storedDice)
+  if (/^(?:the )?greatest number of stored results on (?:it|~|this creature) of the same value$/.test(s)) return { what: 'storedMode' };
   if (/^(?:the )?greatest number noted for (?:it|~|this creature) this turn$/.test(s)) return { what: 'notedMax' };
   // T326: "create a Mutagen token for each creature dealt damage this way" (Shellshock): the creatures this ability's damage was
   // dealt to (effects.js ctx.dealtTo), each once, also those that died of it
@@ -1017,7 +1019,7 @@ const OWN = [
   r => (r.what === 'count' && (r.count === 'pp' || r.count === 'named' || r.count === 'distinct')) || r.what === 'colours' || (r.what === 'sum' && !r.unread),   // T47 (filter.js ownAmount)
   r => !!r.t22,   // T22 (filter.js ownAmount)
   r => r.what === 'dmgTurn' || r.what === 'diceDistinct',   // T220 (filter.js ownAmount)
-  r => r.what === 'maxDmgTurn' || r.what === 'colorsIt' || r.what === 'dealtWay' || r.what === 'notedMax',   // T326 (filter.js ownAmount)
+  r => r.what === 'maxDmgTurn' || r.what === 'colorsIt' || r.what === 'dealtWay' || r.what === 'notedMax' || r.what === 'storedMode',   // T326 (filter.js ownAmount)
   r => r.what === 'lifeMax' || (r.what === 'count' && (r.count === 'libSize' || r.count === 'attackingYou')) || (r.what === 'among' && r.attacking),   // T21
   r => r.what === 'castMv',   // T6
   r => r.what === 'castMaxMv',   // T326

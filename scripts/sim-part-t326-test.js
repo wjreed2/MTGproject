@@ -16585,5 +16585,34 @@ row("Bell Borca: my upkeep exiles the top card (Hill Giant, 4): power 4, and I m
   check('power 4 in the main phase', p === 4, p);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Centaur of Attention: "When this creature enters, roll five six-sided dice and store those results on it. / At the beginning of combat
+// on your turn, you may reroll any number of this creature's stored results. / This creature gets +X/+X, where X is the greatest number
+// of stored results on it of the same value." (read/put_counter.js store_dice / reroll_stored; read/amount.js storedMode))
+console.log("Centaur of Attention: five stored dice; +X/+X for the most of one value; reroll the others at combat");
+row("Centaur of Attention: rolls fixed to 3,3,5,1,3: three 3s, +3/+3; a reroll at combat that comes up all 3s: +5/+5", () => {
+  const H = mk({ me: ['Centaur of Attention'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const seq = [0.4, 0.4, 0.7, 0.05, 0.4]; let i = 0; g.rng = () => (i < seq.length ? seq[i++] : 0.4);
+  H.cast('me:Centaur of Attention', { keepTurn: true, pool: ['G', 'G', 'C', 'C', 'C'] }); H.settle();
+  const c = g.bf.find(o => o.def.name === 'Centaur of Attention');
+  const base = 3;
+  check('stored 3,3,5,1,3', !!c && JSON.stringify(c.storedDice) === JSON.stringify([3, 3, 5, 1, 3]), [c && c.storedDice, H.log(/Centaur|store/i, 4)]);
+  check('+3/+3', !!c && g.chars(c).power === base + 3, [c && g.chars(c).power, base]);
+  g.rng = () => 0.4;
+  H.turn('me', {});
+  check('rerolled the 5 and the 1 into 3s: +5/+5', !!c && JSON.stringify(c.storedDice) === JSON.stringify([3, 3, 3, 3, 3]) && g.chars(c).power === base + 5, [c && c.storedDice, c && g.chars(c).power, H.log(/Centaur|reroll/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Centaur of Attention, person: declines the reroll at combat: stored 3,3,5,1,3 kept, +3/+3", () => {
+  const H = mk({ me: ['Centaur of Attention'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const seq = [0.4, 0.4, 0.7, 0.05, 0.4]; let i = 0; g.rng = () => (i < seq.length ? seq[i++] : 0.4);
+  H.cast('me:Centaur of Attention', { keepTurn: true, pool: ['G', 'G', 'C', 'C', 'C'] }); H.settle();
+  const c = g.bf.find(o => o.def.name === 'Centaur of Attention');
+  H.ans.may = false;
+  H.turn('me', {});
+  check('kept 3,3,5,1,3 and +3/+3', !!c && JSON.stringify(c.storedDice) === JSON.stringify([3, 3, 5, 1, 3]) && g.chars(c).power === 6, [c && c.storedDice, c && g.chars(c).power, H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

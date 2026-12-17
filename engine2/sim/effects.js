@@ -5436,6 +5436,19 @@ const OPS = {
     // Every wording decision is read once by read/put_counter.js (e.rd); this reads the fields only.
     const rd = RD_PC.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {};
     if (rd.unread) return skip(g, ctx, 'put_counter: ' + rd.unread);
+    if (rd.form === 'store_dice' || rd.form === 'reroll_stored') {   // T326 (Centaur of Attention, read/put_counter.js)
+      if (ctx.announcing) return false;
+      const o = ctx.src; if (!o || o.zone !== 'battlefield') return false;
+      if (rd.form === 'store_dice') { o.storedDice = rollDiceN(g, rd.n, 6, ctx); g.note(`    ${o.def.name} stores ${o.storedDice.join(', ')}`); return true; }
+      const ds = o.storedDice || []; if (!ds.length) return false;
+      // reroll the dice off the most common value (the AI; a person is asked once for those); a tie: the higher value is kept
+      const cnt = new Map(); for (const d of ds) cnt.set(d, (cnt.get(d) || 0) + 1);
+      const keep = [...cnt].sort((x, y) => y[1] - x[1] || y[0] - x[0])[0][0], idx = ds.map((d, i) => d === keep ? -1 : i).filter(i => i >= 0);
+      if (!idx.length) return false;
+      if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Reroll the stored results ${idx.map(i => ds[i]).join(', ')} (keeping the ${keep}s)`)) return false;
+      const nr = rollDiceN(g, idx.length, 6, ctx); idx.forEach((i, j) => { ds[i] = nr[j]; }); o.storedDice = ds;
+      g.note(`    ${o.def.name} rerolls: stored ${ds.join(', ')}`); return true;
+    }
     if (rd.form === 'suspect_made') { if (ctx.announcing) return false; const os = (ctx.last || []).filter(o => o && o.isToken && o.zone === 'battlefield'); for (const o of os) { o.suspected = true; (o.home || g).dirty(); g.note(`    suspect ${o.def.name}`); } return os.length > 0; }   // e2 (Case of the Stashed Skeleton)
     if (e.kwAct && e.kwAct.unread) return ctx.announcing ? false : skip(g, ctx, e.kwAct.name + ' not read: ' + e.kwAct.unread);   // K3: support X (read/keyword.js actions)
     if (rd.form === 'votes_each') {   // T326 day A (Trap the Trespassers): that many counters on each permanent voted for
