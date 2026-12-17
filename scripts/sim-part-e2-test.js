@@ -1462,5 +1462,16 @@ row('Contest of Claws', () => {
   check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
 });
 
+console.log("Zoyowa's Justice: the target's owner shuffles it into their library, then that player discovers X (its mana value)");
+row("Zoyowa's Justice", () => {
+  const H = mk({ me: ["Zoyowa's Justice"], op: ['Hill Giant', 'Gray Ogre', 'Memnite'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'); const hg = H.put('op:Hill Giant');
+  H.cast("me:Zoyowa's Justice", { aim: 'op:Hill Giant' });
+  const dl = H.log(/^\[2\]     discover 4: /, 8);
+  const hitName = dl.length ? dl[0].replace(/^.*discover 4: /, '') : null, hit = hitName && a.bf.concat(a.you.hand).find(o => o.def.name === hitName);
+  check('the Giant shuffled into op\'s library; op (not you) discovers 4 and gets a card of mana value 4 or less', hg.zone === 'library' && a.you.library.includes(hg) && dl.length === 1 && !!hit && hit.def.mv <= 4 && g.bf.length === 0, [hg.zone, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

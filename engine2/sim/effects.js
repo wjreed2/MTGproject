@@ -15785,21 +15785,25 @@ function runList0(g, list, ctx) {
         || (e.op === 'reveal' && (e.rd || RRV.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def) || {}).form === 'discover' && (e.rd || RRV.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)));   // T175: "Discover 10" filed as a reveal (read/reveal.js)
       if (dm) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
-        let n = dm.n === 'x' ? F.quantity(g, e.n, ctx, null) : dm.n;
+        // e2 (Zoyowa's Justice, read/play_from_zone.js tucked_owner): the owner of the card the tuck before it shuffled away discovers
+        let tk = null; if (dm.who === 'tucked_owner') for (const [k, v] of ctx.picked || []) if (k && k.op === 'tuck' && v && v.length) tk = v[0];
+        const D = dm.who === 'tucked_owner' ? ((tk && (g.table ? g.table.games : [g]).find(h => h.you.library.includes(tk))) || null) : g;
+        if (!D) { ctx.prevDid = false; continue; }
+        let n = dm.n === 'x' ? (dm.nOf === 'tucked_mv' ? (tk ? tk.def.mv || 0 : null) : F.quantity(g, e.n, ctx, null)) : dm.n;
         if (dm.nOf === 'evt_toughness') n = ctx.evt && ctx.evt.obj ? (ctx.evt.obj.zone === 'battlefield' ? g.chars(ctx.evt.obj).toughness : ((ctx.evt.obj.lki && ctx.evt.obj.lki.toughness) != null ? ctx.evt.obj.lki.toughness : g.chars(ctx.evt.obj).toughness)) : null;   // K4: read/play_from_zone.js rd.nOf
         if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'discover amount'); ctx.prevDid = false; continue; }
         const seen = []; let hit = null;
-        while (g.you.library.length) { const c = g.you.library[0]; g.move(c, 'exile'); if (!c.def.isLand && c.def.mv <= n) { hit = c; break; } seen.push(c); }
+        while (D.you.library.length) { const c = D.you.library[0]; D.move(c, 'exile'); if (!c.def.isLand && c.def.mv <= n) { hit = c; break; } seen.push(c); }
         if (hit) {
-          const info = (g.pilot.mayCast ? g.pilot.mayCast(g, hit, 'free') : g.pilot.priority(g, hit) > 0) ? g.castable(hit, 'free') : null;
-          g.note(`    discover ${n}: ${hit.def.name}`);
-          if (info) { hit.castFree = true; g.cast(hit, info); } else g.move(hit, 'hand');
+          const info = (D.pilot.mayCast ? D.pilot.mayCast(D, hit, 'free') : D.pilot.priority(D, hit) > 0) ? D.castable(hit, 'free') : null;
+          D.note(`    discover ${n}: ${hit.def.name}`);
+          if (info) { hit.castFree = true; D.cast(hit, info); } else D.move(hit, 'hand');
           ctx.discovered = hit; ctx.last = [hit];   // T175: "the discovered card" (Hit the Mother Lode: its mana value, the difference)
         }
         // 701.57a: then the rest go to the bottom in a random order
         const rest = seen.filter(c => c.zone === 'exile');
-        for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(g.rng() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
-        for (const c of rest) g.move(c, 'library', { bottom: true });
+        for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(D.rng() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+        for (const c of rest) D.move(c, 'library', { bottom: true });
         ctx.prevDid = !!hit; any = any || !!hit; continue;
       } }
     // "For each color, put a +1/+1 counter on a Dragon you control of that color. If you put counters on five Dragons this way, you win" (Call the Spirit Dragons).

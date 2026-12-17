@@ -388,6 +388,9 @@ function classify(e, rd, w, at, def, a) {
   // effects.js gives it in that player's game, through a stand-in when the card is another player's)
   if (from === 'exile' && a && a.trigger && a.trigger.event === 'deal_combat_damage' && /^until end of turn, that creature's controller may play that card(?: and they may spend mana as though it were mana of any colou?r to cast that spell)?$/.test(w)) {
     rd.form = 'permit'; rd.verb = 'play'; rd.dur = 'turn'; rd.free = false; rd.anyMana = /\bspend mana as though\b/.test(w); rd.holder = 'evt_ctl'; return; }
+  // e2 (Zoyowa's Justice): "The owner of target … shuffles it into their library. Then that player discovers X, where X is its mana
+  // value": the owner discovers (effects.js runList discover in that player's game), X the shuffled card's mana value
+  if (/^then that player discovers x, where x is its mana value$/.test(w) && a && (a.effects || []).some(x => x && x.op === 'tuck' && /^the owner of target [^.]+ shuffles it into their library$/i.test(String(x.text || '').trim().replace(/\.$/, '')))) { rd.form = 'by'; rd.by = 'discover'; rd.n = 'x'; rd.nOf = 'tucked_mv'; rd.who = 'tucked_owner'; return; }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }

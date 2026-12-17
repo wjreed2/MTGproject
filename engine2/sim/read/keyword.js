@@ -1938,7 +1938,7 @@ DONE.push('saddle');
 const DISC_WORD = /\bdiscover(?:s|ed)?\b/i;
 function discRead(a, def) {
   const es = regenEffects(a.effects, []), t = String(a.text || '').replace(/\([^)]*\)/g, ' ');
-  if (/\b(?:that player|each player|target player|they) discovers?\b/i.test(t)) return false;   // ("you may discover" is asked by runList: read/optional.js)
+  if (/\b(?:that player|each player|target player|they) discovers?\b/i.test(t) && !(/^[^.]*\. then that player discovers x, where x is its mana value\.?$/i.test(t.trim()) && es.some(e => e && e.op === 'play_from_zone' && require('./play_from_zone').of(e, a, def).who === 'tucked_owner'))) return false;   // (e2: Zoyowa's Justice, the owner of the shuffled card)   // ("you may discover" is asked by runList: read/optional.js)
   const RPZ = require('./play_from_zone');
   const disc = es.filter(e => !e.rdBy && (e.op === 'play_from_zone' && RPZ.of(e, a, def).by === 'discover') || (e.op === 'search_library' && e.rd && e.rd.form === 'discover') || (e.op === 'exile' && (require('./exile').read(e, a, def) || {}).runs) || (e.op === 'reveal' && (require('./reveal').read(e, a, def) || {}).form === 'discover'));   // (T175: filed as a reveal, Hit the Mother Lode)
   if (disc.length) return disc.every(e => { const rd = e.rd || {}; if (rd.unread) return false; if (rd.n !== 'x') return Number.isFinite(rd.n); if (rd.nOf) return true; const x = require('./amount').read(e.n || {}); return !!(x && !x.unread && x.what !== 'probe'); });
