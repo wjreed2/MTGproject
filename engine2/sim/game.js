@@ -7394,6 +7394,13 @@ class Game {
     const expend = [this.expendSpent, (this.expendSpent += obj.manaSpent || 0)];
     // T181: "when you next cast a <type> spell this turn, that creature enters with N additional counters" (read/put_counter.js
     // next_cast; effects.js put_counter): the first such spell this turn takes every waiting one; it enters with them (_entered)
+    // e2 (Soulfire Grand Master; effects.js bounce 'next_cast_return'): the next such spell this turn goes to hand as it resolves
+    obj.returnHand = null;
+    if (this.nextCastReturn && this.nextCastReturn.length && !obj.castCopy) {
+      const w = this.nextCastReturn.find(x => x.key === this.turnKey && x.types.some(t => d.types.has(t)) && (!x.fromHand || castFrom === 'hand'));
+      this.nextCastReturn = this.nextCastReturn.filter(x => x.key === this.turnKey && x !== w);
+      if (w) obj.returnHand = { src: w.src };
+    }
     if (this.nextCastCounters && this.nextCastCounters.length) {
       const CS = require('./read/trigger_cast_spell'), wf = w => { const f = CS.readSpellWords(w); return !f.unread && CS.spellFits(this, f, obj, null, F); };   // (T259: "a Bird creature spell")
       const fits = w => w.key === this.turnKey && (w.type === 'permanent' ? d.isPermanent : w.type === 'noncreature' ? !d.types.has('creature') : d.types.has(w.type)) && (!w.words || wf(w.words));
@@ -7740,6 +7747,7 @@ class Game {
       // Buyback (702.27a): to its owner's hand as it resolves — not when it is countered or fizzles, and not cast with
       // flashback / jump-start, whose "exile it instead if it would leave the stack" applies to any zone (702.34a).
       if (info.buyback && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback' && info.mode !== 'escape' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to hand (buyback)`); this.move(obj, 'hand'); }
+      if (obj.returnHand && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback' && info.mode !== 'escape' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to hand (${obj.returnHand.src})`); obj.returnHand = null; this.move(obj, 'hand'); }
       // T326 (read/bounce.js self_spell: "return Research the Deep to its owner's hand"): the same, by its own words (not when it
       // must be exiled as it leaves the stack: flashback, escape, "exile it instead")
       if (ctx.selfHand && obj.zone === 'stack' && !fizzled && !obj.isCopy && info.mode !== 'flashback' && info.mode !== 'escape' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to its owner's hand`); this.move(obj, 'hand'); }

@@ -441,5 +441,20 @@ for (const [card, keep, also] of [['Mudslide', 'Serra Angel', 'Hill Giant'], ['D
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Soulfire Grand Master: the next instant or sorcery cast from hand this turn returns to hand as it resolves');
+row('Soulfire Grand Master', () => {
+  const H = mk({ me: ['Soulfire Grand Master', 'Lightning Bolt', 'Shock', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Soulfire Grand Master'); H.t.active = g; g.phase = 'main1';
+  check('activated', H.activate('me:Soulfire Grand Master', 0, { pool: ['C', 'C', 'U', 'R'] }) === true, H.log(/Soulfire/, 3));
+  const life = g.you.life;
+  const b = H.cast('me:Lightning Bolt', { aim: 'player:op' });
+  check('the Bolt returns to hand', b && b.zone === 'hand', b && b.zone);
+  check('and has lifelink (instants and sorceries you control)', g.you.life === life + 3, [life, g.you.life]);
+  const s = H.cast('me:Shock', { aim: 'player:op' });
+  check('only the next one: Shock goes to the graveyard', s && s.zone === 'graveyard', s && s.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
