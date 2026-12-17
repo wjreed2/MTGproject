@@ -3054,6 +3054,21 @@ row("Pippin's Bravery", () => {
   }
 });
 
+console.log('Gutless Plunderer: raid, when it enters, look at the top three; you may put one back on top, the rest into your graveyard');
+row('Gutless Plunderer', () => {
+  for (const raid of [true, false]) {
+    const H = mk({ me: ['Gutless Plunderer', 'Island', 'Forest', 'Swamp', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:Gutless Plunderer', 'hand'); const lib = ['Island', 'Forest', 'Swamp', 'Hill Giant'].map(n => H.put('me:' + n, 'library'));
+    g.you.library.splice(0, g.you.library.length, ...lib);
+    g.attackedThisTurn = raid;
+    H.cast('me:Gutless Plunderer', { pool: ['B', 'C', 'C'] }); H.settle();
+    const gy = lib.filter(o => o.zone === 'graveyard').length, top = g.you.library[0];
+    if (raid) check('raid: of the top three, at most one back on top, the rest (2+) into the graveyard; Hill Giant (4th) untouched', gy >= 2 && gy <= 3 && lib[3].zone === 'library' && (gy === 3 || lib.slice(0, 3).includes(top)), [gy, top && top.def.name, H.log(/Plunderer|keeps|graveyard/, 6)]);
+    else check('no raid: nothing happens', gy === 0 && top === lib[0], [gy, H.log(/Plunderer/, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

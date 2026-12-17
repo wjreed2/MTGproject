@@ -11929,8 +11929,14 @@ function scryLike(g, e, ctx, away) {
     if (ctx.announcing) return false;
     const looked = (ctx.revealed || []).filter(o => o.zone === 'library' && g.you.library.includes(o));
     if (!looked.length) return false;
-    const keep = looked.length > 1 ? ((g.pilot.chooseCards(g, looked, 1, 'top') || [])[0] || looked[0]) : looked[0];
+    const keep = looked.length > 1 || rd.may ? ((g.pilot.chooseCards(g, looked, 1, 'top') || [])[0] || (rd.may ? null : looked[0])) : looked[0];
     const rest = looked.filter(o => o !== keep);
+    if (rd.rest === 'graveyard') {                                     // e2 (Gutless Plunderer): the rest into the graveyard
+      for (const o of rest) g.move(o, 'graveyard');
+      if (keep) { g.you.library.splice(g.you.library.indexOf(keep), 1); g.you.library.unshift(keep); }
+      g.note(`    keeps ${keep ? 'one card' : 'no card'} on top, ${rest.length} into the graveyard`);
+      return true;
+    }
     for (const o of looked) g.you.library.splice(g.you.library.indexOf(o), 1);
     g.you.library.unshift(keep); g.you.library.push(...rest);
     g.note(`    keeps one card on top, ${rest.length} on the bottom`);
