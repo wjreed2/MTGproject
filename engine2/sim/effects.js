@@ -8888,6 +8888,18 @@ const OPS = {
     const rd = e.rd || RCH.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'choice not read: ' + String(rd.unread).slice(0, 80)); }
     if (rd.form === 'by') return false;   // T50: another part's code makes this choice (change_type's 'of your choice')
+    if (rd.form === 'attack_dir') {   // e2 (Teyo, read/choose.js): left is the next seat in turn order, right the one before
+      if (ctx.announcing) return false;
+      const T = g.table; if (!T) return false;
+      const live = T.games.filter(h => h && !h.eliminated && !h.over), n = live.length, i = live.indexOf(g);
+      const toward = d => live[(i + d + n) % n], power = h => h.bf.filter(o => h.isCreature(o)).reduce((k, o) => k + Math.max(0, h.chars(o).power), 0);
+      // the AI: the direction in which the player who would have to attack it (the one on its other side) is the weaker
+      let dir = g.pilot.chooseLeftRight ? g.pilot.chooseLeftRight(g, ctx.src, 'attack') : null;
+      if (dir !== 'left' && dir !== 'right') dir = n < 3 ? 'left' : (power(toward(-1)) <= power(toward(1)) ? 'left' : 'right');
+      T.attackDir = { dir, by: g, seq: g.turnSeq || 0 };
+      g.note(`    ${g.name} chooses ${dir}: until their next turn each player may attack only the nearest opponent to the ${dir}`);
+      return true;
+    }
     if (rd.form === 'guess_num') {   // T326 (The Toymaker's Trap; read/choose.js)
       if (ctx.announcing) return false;
       // a number this permanent has not had chosen before (obj.numbersChosen; none left: "if you do" fails, neither branch); an

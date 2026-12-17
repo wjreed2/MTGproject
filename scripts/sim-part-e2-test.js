@@ -1432,5 +1432,20 @@ row("Victor, Valgavoth's Seneschal", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Teyo, Geometric Tactician: −2: choose left or right; until your next turn each player may attack only the nearest opponent that way');
+row('Teyo, Geometric Tactician', () => {
+  const H = mk({ me: ['Teyo, Geometric Tactician'], op: ['Gray Ogre'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'), b = H.G('op2');
+  const ty = H.put('me:Teyo, Geometric Tactician'); const og = H.put('op:Gray Ogre'), hg = H.put('op2:Hill Giant');
+  ty.counters = Object.assign({}, ty.counters, { loyalty: 5 });
+  let r = null; H.turn('me', { main1: () => { r = H.activate('me:Teyo, Geometric Tactician', 1, { loyalty: true }); } });
+  const P = (h, x) => h.opps.find(p => p.game === x);
+  check('−2: the AI chooses right (op, a 2-power attacker, is the one that may attack it; op2\'s Giant may not)', r === true && H.log(/me chooses right/, 20).length === 1, [r, H.log(/chooses/, 4)]);
+  check('right: op may attack only me; op2 only op; I only op2', a.mayAttackAt(og, P(a, g)) && !a.mayAttackAt(og, P(a, b)) && b.mayAttackAt(hg, P(b, a)) && !b.mayAttackAt(hg, P(b, g)), [a.mayAttackAt(og, P(a, g)), a.mayAttackAt(og, P(a, b)), b.mayAttackAt(hg, P(b, a)), b.mayAttackAt(hg, P(b, g))]);
+  H.turn('op'); H.turn('op2'); H.turn('me');
+  check('until your next turn: then anyone again', b.mayAttackAt(hg, P(b, g)) && a.mayAttackAt(og, P(a, b)), [b.mayAttackAt(hg, P(b, g)), a.mayAttackAt(og, P(a, b))]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
