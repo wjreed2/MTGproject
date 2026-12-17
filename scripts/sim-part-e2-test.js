@@ -2427,6 +2427,16 @@ row('Uba Mask: the opponent draws a Forest into exile and plays it; my drawn car
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Elrond, Master of Healing: whenever you scry, a +1/+1 counter on each of up to X target creatures, X the cards looked at');
+row('Elrond: Preordain scries 2: a +1/+1 counter on two of my creatures', () => {
+  const H = mk({ me: ['Elrond, Master of Healing', 'Preordain', 'Hill Giant', 'Gray Ogre', 'Grizzly Bears'], op: ['Memnite'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Elrond, Master of Healing'); const cs = ['Hill Giant', 'Gray Ogre'].map(n => H.put('me:' + n)); H.put('op:Memnite'); H.settle();
+  H.cast('me:Preordain', { pool: ['U'] }); H.settle();
+  const got = g.bf.filter(o => ((o.counters || {})['+1/+1'] || 0) > 0);
+  check('two creatures got a +1/+1 counter, one each', got.length === 2 && got.every(o => o.counters['+1/+1'] === 1) && got.every(o => (o.home || g) === g), [got.map(o => o.def.name + ':' + o.counters['+1/+1']), H.log(/Elrond|scry|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

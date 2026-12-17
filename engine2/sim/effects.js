@@ -5305,6 +5305,13 @@ const OPS = {
     const kind = rd.kind || '+1/+1';
     const by = { by: g };
     if (rd.form === 'time_each') return ctx.announcing ? false : timeEach(g, ctx, rd.n, 1);   // T326: Dust of Moments
+    // e2 (Elrond): one counter on each of up to X targets, X counted now (the scry event): the same effect with that many targets
+    if (rd.form === 'targets_x') {
+      let x = X_TARGETS.get(e); if (!x) X_TARGETS.set(e, x = { op: 'put_counter', counter_kind: e.counter_kind, n: { kind: 'fixed', value: 1 }, text: 'put a ' + rd.kind + ' counter on each of up to X target creatures', target: Object.assign({}, e.target) });
+      x.target.n_targets = Math.max(0, F.quantity(g, rd.nTargets, ctx, 0) || 0);
+      if (!x.target.n_targets) return false;
+      return OPS.put_counter(g, x, ctx);
+    }
     if (rd.form === 'time_target') return timeTarget(g, e, ctx, rd.n, 1);   // T326: Shivan Sand-Mage
     // Counter replacements and "enters with an additional counter" change other counter events (Game#putCounters).
     if (rd.form === 'modify' || rd.form === 'enters_extra' || rd.form === 'by') return false;   // (T326 'by': infect / wither, the keyword's)
@@ -14635,6 +14642,7 @@ function dealOne(g, src, p, n, rd, ctx) {
   { const pre = exPre(h, o); return dealt(o, exPost(pre, g.damagePermanent(o, k, src, info), ctx, g, src)); }
 }
 
+const X_TARGETS = new WeakMap();   // e2 (Elrond): put_counter targets_x, its stand-in with the counted targets
 const PV_OF = new WeakMap();
 function dealDamage(g, e, ctx) {
   const rd = dmgRead(e, ctx);
