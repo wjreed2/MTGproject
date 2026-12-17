@@ -2520,6 +2520,26 @@ row('Cryptic Annelid enters: three scries, 1, 2 and 3', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Zurgo Helmsmasher: whenever a creature dealt damage by Zurgo this turn dies, a +1/+1 counter on Zurgo');
+row('Zurgo attacks, a Hill Giant blocks and dies: Zurgo (indestructible on its turn) gets a counter', () => {
+  const H = mk({ me: ['Zurgo Helmsmasher'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const z = H.put('me:Zurgo Helmsmasher'), hg = H.put('op:Hill Giant'); H.settle();
+  H.turn('me', { attack: [['me:Zurgo Helmsmasher', 'op']], blocks: { 'op:Hill Giant': 'me:Zurgo Helmsmasher' } });
+  check('Hill Giant died, Zurgo survived with a +1/+1 counter', hg.zone === 'graveyard' && z.zone === 'battlefield' && ((z.counters || {})['+1/+1'] || 0) === 1, [hg.zone, z.zone, z.counters, H.log(/Zurgo|Hill Giant/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Bristlebane Battler: enters with five -1/-1 counters; another creature you control entering while it has one removes one');
+row('Bristlebane Battler: two Memnites enter: three -1/-1 counters left; an opponent\'s creature removes none', () => {
+  const H = mk({ me: ['Bristlebane Battler', 'Memnite', 'Ornithopter'], op: ['Memnite'], op2: [] }, { ai: true, cards });
+  const bb = H.cast('me:Bristlebane Battler', { pool: ['G', 'C'] }); H.settle();
+  check('enters with five -1/-1 counters', bb.zone === 'battlefield' && (bb.counters || {})['-1/-1'] === 5, [bb.zone, bb.counters]);
+  H.cast('me:Memnite', { pool: [] }); H.settle(); H.cast('me:Ornithopter', { pool: [] }); H.settle();
+  H.put('op:Memnite'); H.settle();
+  check('three left', (bb.counters || {})['-1/-1'] === 3, [bb.counters, H.log(/Bristlebane|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

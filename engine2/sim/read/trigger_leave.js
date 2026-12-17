@@ -42,6 +42,8 @@ function names(def) {
   for (const n of [def && def.name, def && def.frontName, def && def.faceName].concat(String((def && def.name) || '').split(' // '))) {
     if (!n) continue; const l = lc(n).trim(); if (!l) continue;
     out.add(l); out.add(l.split(',')[0].trim()); out.add(l.split(' of ')[0].trim()); out.add(l.split(' the ')[0].trim());
+    // e2 (Zurgo Helmsmasher): a two-word name the card's own text shortens to its first word ("dealt damage by Zurgo this turn")
+    { const fw = String(n).trim().split(/\s+/); if (fw.length === 2 && fw[0].length > 3 && /^[A-Z]/.test(fw[0]) && new RegExp('\\b' + esc(fw[0]) + '\\b(?! ' + esc(fw[1]) + ')').test(String((def && def.text) || ''))) out.add(lc(fw[0])); }
   }
   return [...out].filter(x => x.length > 2).sort((a, b) => b.length - a.length);
 }

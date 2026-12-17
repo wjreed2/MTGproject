@@ -186,6 +186,7 @@ function readHead(text, def) {
     else if ((x = /^ during combat\b/.exec(tail))) rd.during = 'combat';
     else if ((x = /^ during your turn\b/.exec(tail))) rd.during = 'your_turn';
     else if ((x = /^ during an opponent'?s turn\b/.exec(tail))) rd.during = 'opp_turn';
+    else if ((x = /^ while (?:this creature|~) has an? ([+-]\d\/[+-]\d|[a-z]+) counter on it\b/.exec(tail))) rd.selfCtr = x[1];   // e2 (Bristlebane Battler): checked as it enters (fits)
     else { const p = PAIRS.find(([re]) => (x = re.exec(tail))); if (!p) break; rd.pair = p[1]; }
     tail = tail.slice(x[0].length);
   }
@@ -225,6 +226,7 @@ function condRestated(rd, cond) {
   if (/^during (?:the declare attackers step|combat|your turn|an opponent'?s turn)$/.test(c)) return !!rd.during;
   if (/^(?:when(?:ever)? this [a-z]+ )?enters from (?:a|your) graveyard$/.test(c)) return !!rd.from;
   if (/^(?:or )?the creature it haunts dies$/.test(c)) return rd.pair === 'haunt';
+  if (/^while (?:this creature|~) has an? \S+ counter on it$/.test(c)) return !!rd.selfCtr;   // e2 (Bristlebane Battler): fits checks it
   if (/^when you unlock this door$/.test(c)) return !!rd.door;   // (T5: the head's own words, Spiked Corridor: Game#unlock / a door cast as it enters)
   return false;
 }
@@ -351,6 +353,7 @@ function fits(g, rd, evt, src, F) {
     if (rd.from === 'graveyard' || rd.from === 'your graveyard' || rd.from === 'opp graveyard') { if (evt.from !== 'graveyard') return false; }
     else if (evt.from !== rd.from) return false;
   }
+  if (rd.selfCtr && !(src && src.zone === 'battlefield' && ((src.counters || {})[rd.selfCtr] || 0) > 0)) return false;
   if (rd.during) {
     const T = g.table, ag = T ? T.active : g, inCombat = !!(ag && ag.phase === 'combat' && ag.combat);
     if (rd.during === 'declare_attackers' && !(inCombat && T && T.step === 'attackers')) return false;
