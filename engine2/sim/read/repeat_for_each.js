@@ -58,6 +58,12 @@ function readWords(s, e, a, kind, def) {
   // e2 (Topography Tracker): "instead it explores, then it explores again": the explore replacement (read/explore.js TWICE;
   // effects.js explore doubles each explore)
   if (require('./explore').TWICE.test(String((a && a.text) || '').trim())) return { form: 'by', by: 'explore' };
+  // e2 (Chaos Defiler): "for each opponent, choose a nonland permanent that player controls. Destroy one of them chosen at
+  // random.": a choice (not a target) among each opponent's nonland permanents, then one of the chosen destroyed at random
+  // (effects.js 'choose_destroy_random'); the destroy under it is this reading's
+  if (/^for each opponent, choose an? nonland permanent that player controls\. destroy one of them chosen at random$/.test(s) && sub.length === 1 && sub0.op === 'destroy') {
+    Object.defineProperty(sub0, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+    return { form: 'choose_destroy_random' }; }
   // e2 (Rakdos, the Showstopper): "flip a coin for each creature that isn't a Demon, Devil, or Imp. Destroy each creature whose
   // coin comes up tails.": one flip per such creature (705), then the tails ones destroyed at once (effects.js 'coin_destroy');
   // the flip under it and the destroy after it are this reading's (rdBy)

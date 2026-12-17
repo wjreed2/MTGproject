@@ -1748,5 +1748,18 @@ row('Rakdos, the Showstopper', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Chaos Defiler: enters or dies: for each opponent, choose a nonland permanent that player controls; destroy one of them at random');
+row('Chaos Defiler', () => {
+  const H = mk({ me: ['Chaos Defiler'], op: ['Hill Giant', 'Forest'], op2: ['Craw Wurm', 'Sol Ring'] }, { ai: true, cards });
+  const g = H.G('me');
+  const hg = H.put('op:Hill Giant'), fo = H.put('op:Forest'), cw = H.put('op2:Craw Wurm'), sr = H.put('op2:Sol Ring');
+  const seq = [0.9]; g.rng = () => (seq.length ? seq.shift() : 0.1);   // the random pick: the second chosen
+  const c = H.put('me:Chaos Defiler'); H.settle();
+  check('enters: one nonland permanent chosen from each opponent (never the Forest); one of the two destroyed at random', H.log(/chooses /).length === 2 && fo.zone === 'battlefield' && [hg, cw].filter(o => o.zone === 'graveyard').length === 1 && sr.zone === 'battlefield', [H.log(/./, 4), hg.zone, cw.zone, sr.zone]);
+  g.rng = () => 0.1; g.destroy(c); H.settle();
+  check('dies: again (op2 has only Sol Ring left nonland; the pick is the first chosen)', H.log(/chooses /).length === 4 && fo.zone === 'battlefield' && hg.zone === 'graveyard', [H.log(/./, 4), hg.zone, sr.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

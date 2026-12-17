@@ -7975,6 +7975,19 @@ const OPS = {
     // the forms runList acts on itself (shares_type, colour_counter, removed_ctl_token) never reach here
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
     const sub0 = (e.sub || [])[0];
+    if (rd.form === 'choose_destroy_random') {                                    // e2 (Chaos Defiler: read/repeat_for_each.js)
+      if (ctx.announcing) return false;
+      const picks = [];
+      for (const p of g.livingOpps ? g.livingOpps() : []) { const h = p.game; if (!h) continue;
+        const cands = h.bf.filter(o => !h.isLandObj(o)); if (!cands.length) continue;
+        const pick = (g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, cands, 1, 'destroy', () => cands) : [])[0] || cands[0];
+        g.note(`    chooses ${pick.def.name} (${h.name})`); picks.push([h, pick]); }
+      if (!picks.length) return false;
+      const [h, o] = picks[Math.floor(g.rng() * picks.length)];
+      g.note(`    at random: ${o.def.name}`);
+      if (o.zone === 'battlefield') (o.home || h).destroy(o, { src: ctx.src });
+      return true;
+    }
     if (rd.form === 'coin_destroy') {                                             // e2 (Rakdos, the Showstopper: read/repeat_for_each.js)
       if (ctx.announcing) return false;
       const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
