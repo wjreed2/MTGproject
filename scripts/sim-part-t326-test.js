@@ -15206,5 +15206,18 @@ row("op's turn: op draws the extra card (AI), op's spells taxed, mine not", () =
   else check('no extra card, no tax', drew === 1 && theirs[0] === true, [drew, theirs]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Bitterheart Witch: "When this creature dies, you may search your library for a Curse card, put it onto the battlefield attached
+// to target player, then shuffle." (read/attach.js 'by' tp; read/search_library.js auraOn 'target_player'))
+console.log('Bitterheart Witch: dies, search for a Curse, onto the battlefield attached to target player');
+for (const ai of [true, false]) row(`Witch dies: Curse of Opulence enters attached to op, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Bitterheart Witch', 'Curse of Opulence', 'Gray Ogre', 'Hill Giant'], op: ['Shock'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); const w = H.put('me:Bitterheart Witch'); H.settle();
+  if (!ai) { H.ans.may = true; H.ans.cards = ['Curse of Opulence']; H.ans.targets = 'player:op'; }
+  g.destroy(w); H.settle();
+  const cu = g.bf.concat(o.bf).find(x => x.def.name === 'Curse of Opulence');
+  check('Curse of Opulence on the battlefield', !!cu, [H.z('me', 'library').includes('Curse of Opulence'), H.log(/Witch|Curse|search/i, 8)]);
+  check('attached to an opponent', !!cu && !!cu.enchantsPlayer && cu.enchantsPlayer !== g, cu && cu.enchantsPlayer && cu.enchantsPlayer.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

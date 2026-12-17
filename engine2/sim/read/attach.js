@@ -202,6 +202,9 @@ function read(e, a, def, clause) {
   if (!rd && /\brole token attached to\b/.test(lc(a && a.text)) && (!s || /^attached to\b|\brole token attached to\b/.test(s))) rd = { form: 'role', may: false };
   // e2 (Curse of Misfortunes): the Curse the search puts onto the battlefield enchants that player (read/search_library.js auraOn)
   if (!rd && /^put it onto the battlefield attached to that player(?:, then shuffle)?\.?$/.test(s) && /\bsearch your library for a curse card that doesn'?t have the same name as a curse attached to enchanted player, put it onto the battlefield attached to that player\b/.test(lc(a && a.text))) { rd = { form: 'by', by: 'search_library', may: false }; if (!e.rdBy) Object.defineProperty(e, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); }
+  // T326 batch E (Bitterheart Witch): "search your library for a Curse card, put it onto the battlefield attached to target
+  // player": the Curse the search puts onto the battlefield enchants that target player (read/search_library.js auraOn 'target')
+  if (!rd && /^attached to target player\.?$/.test(s) && e.target && /^target_(?:player|opponent)$/.test(e.target.who || '') && /\bsearch your library for an? curse card, put it onto the battlefield attached to target player\b/.test(lc(a && a.text))) { rd = { form: 'by', by: 'search_library', may: false, tp: true }; }   // (no rdBy: announce skips rdBy effects, and the player is chosen there)
   if (!rd && s) rd = readWords(s, def, a);
   if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && /^equip\b/i.test(String(a.text || '').trim())) rd = { form: 'equip', may: false };
   rd = rd || { unread: s || lc(a && a.text) || '(no words)' };

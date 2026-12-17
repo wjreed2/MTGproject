@@ -6337,6 +6337,12 @@ const OPS = {
             if (T && T !== lib) { const p = T.borrow(lib, o, 'quiet'); if (p) { T.move(p, 'battlefield', { tapped }); ctx.last.push(p); g.note(`    ${o.def.name} enters under ${T.name}'s control`); if (T.flush) T.flush(); } return; }
           }
           if (rd.toWhose === 'you' && lib !== g) { const p = g.borrow(lib, o, 'quiet'); if (p) { g.move(p, 'battlefield', { tapped }); ctx.last.push(p); } return; }
+          if (rd.auraOn === 'target_player') {   // T326 batch E (Bitterheart Witch): the attach part's target player (read/attach.js 'by' tp), if still legal
+            const ak = [...((ctx.tpPick && ctx.tpPick.keys()) || [])].find(k => k && k.op === 'attach' && k.target && k.target.who === 'target_player' && (k.rd || {}).tp);
+            const tp = ak && ctx.tpPick.get(ak), T = tp && playerLegal(g, tp, ctx.src) ? (tp.self ? g : tp.opp && !tp.opp.dead ? tp.opp.game : null) : null;
+            if (!T) { g.note(`    ${o.def.name}: no legal player to enchant, stays in the library`); return; }
+            o.enchantsPlayer = T; lib.move(o, 'battlefield', { tapped }); if (o.zone === 'battlefield') { if (g.table) g.table.curses = true; g.dirty(); ctx.last.push(o); g.note(`    ${o.def.name} enters attached to ${T.name}`); } return;
+          }
           if (rd.auraOn === 'ench_player') { const ep = ctx.src && ctx.src.enchantsPlayer; if (!ep || ep.eliminated) return; o.enchantsPlayer = ep; }   // e2 (Curse of Misfortunes): attached to that player as it enters (303.4f)
           lib.move(o, 'battlefield', Object.assign({ tapped }, rd.withCounters ? { withCounters: rd.withCounters } : {}));
           if (rd.auraOn === 'ench_player' && o.zone === 'battlefield') { o.enchantsPlayer = ctx.src.enchantsPlayer; if (g.table) g.table.curses = true; g.dirty(); g.note(`    ${o.def.name} enters attached to ${o.enchantsPlayer.name}`); }
@@ -7017,6 +7023,7 @@ const OPS = {
     const rd = RAT.of(e, ctx);
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'attach: ' + rd.unread); }
     if (rd.form === 'enchant') return false;                                           // the enchant line: rdKw.enchant (P38c)
+    if (rd.form === 'by' && rd.tp) { if (ctx.announcing) chosenPlayer(g, e, ctx); return false; }   // T326 batch E (Bitterheart Witch): the target player only; the search attaches (auraOn 'target_player')
     const RKW = require('./read/keyword');
     const wearable = o => !!o && o.zone === 'battlefield' && (o.def.isEquipment || o.def.isAura);
     const fits = (w, o) => !!w && !!o && o !== w && o.zone === 'battlefield' && (w.def.isAura
