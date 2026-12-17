@@ -1026,6 +1026,19 @@ function read(e, a, def, where) {
   if (where !== 'static' && /(?:^|: )this turn, creatures can'?t block unless their controller pays \{x\} for each blocking creature they control\.?$/.test(lc(at).trim())) {
     delete rd.unread; rd.form = 'block_tax_turn'; rd.kws = null; rd.st = null; rd.condRead = true;
   }
+  // e2: the same for attacking (508.1d): "{X}{U}: This turn, creatures can't attack unless their controller pays {X} for each
+  // attacking creature they control" (War Tax: every player's, X as activated), "+1: Until your next turn, creatures can't attack
+  // you or planeswalkers you control unless their controller pays 2 life for each of those creatures" (Sivitri: attacks on you,
+  // life): rd.tax (effects.js Table#attackTaxTurn; Table#attackTax / payAttackTax)
+  if (where !== 'static') { const L = lc(at).trim(), NUM = { one: 1, two: 2, three: 3, four: 4 };
+    const wt = /(?:^|: )this turn, creatures can'?t attack unless their controller pays \{x\} for each attacking creature they control\.?$/.test(L);
+    const sv = /(?:^|: )until your next turn, creatures can'?t attack you (?:or planeswalkers you control )?unless their controller pays (\d+|one|two|three|four) life for each of those creatures\.?$/.exec(L);
+    if (wt || sv) { delete rd.unread; rd.form = 'attack_tax_turn'; rd.kws = null; rd.st = null; rd.condRead = true;
+      rd.tax = wt ? { x: true, life: 0, you: false, dur: 'turn' } : { x: false, life: NUM[sv[1]] || +sv[1], you: true, dur: 'next_turn' }; } }
+  // e2: "Enchanted creature can't be blocked unless defending player pays {3} for each creature they control that's blocking it"
+  // (Awesome Presence): a cost to block that one creature (509.1d), per blocker; not unblockable (Table#payBlockedTax)
+  if (where === 'static' && rd.k === 'cant_be_blocked') { const m = /^(enchanted creature|equipped creature|~|this creature) can'?t be blocked unless defending player pays \{(\d+)\} for each creature they control that'?s blocking it\.?$/.exec(lc(at).trim());
+    if (m) { delete rd.unread; rd.form = 'blocked_tax'; rd.n = +m[2]; rd.who = /^enchanted/.test(m[1]) ? 'enchanted' : /^equipped/.test(m[1]) ? 'equipped' : 'self'; rd.kws = null; rd.st = null; rd.condRead = true; } }
   if (!rd.form && /\bgain control of all creatures target opponent controls until end of turn\b/i.test(at)) {
     const w = lc(e.text).trim().replace(/\.$/, '');
     if (w === "you can't attack that player this turn") { delete rd.unread; rd.form = 'no_attack_that'; }
@@ -1209,7 +1222,7 @@ function printed(def) {
   const noRem = text.replace(/\([^)]*\)/g, '');
   const name = String(def.name || '').split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const ucm = /((?:[a-z]+(?:,? (?:and|or) [a-z]+)* )?)spells you control can'?t be countered/i.exec(text);
-  const glob = /(?:^|\n|\. )((?:non[a-z]+ )?(?:creatures|artifacts|lands|permanents)(?: and (?:creatures|artifacts|lands))?) don'?t untap during their controllers'? untap steps?/i.exec(text);
+  const glob = /(?:^|\n|\. )((?:non[a-z]+ )?(?:creatures|artifacts|lands|permanents)(?: and (?:creatures|artifacts|lands))?(?: without [a-z]+)?) don'?t untap during their controllers'? untap steps?/i.exec(text);   // (e2: "creatures without flying", Mudslide: Game#_untapLocks)
   const pw = /\bthis creature can'?t be blocked by creatures with power (\d+) or less\b/i.exec(face);
   // P54d: "You may choose not to untap this artifact / <name> during your untap step" (Game#untapStep asks pilot.chooseKeepTapped)
   const mnu = new RegExp('(?:^|\\n)you may choose not to untap (?:this (?:artifact|creature|land|permanent)|' + name + '|' + name.split(/,| of | the /)[0] + ') during your untap step\\.?(?:\\n|$)', 'i').test(face);

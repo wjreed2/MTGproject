@@ -731,7 +731,7 @@ class Game {
         if (/creature cards in your graveyard have sneak|cast creature spells from your graveyard using their sneak abilities/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // Ninja Teen: Game#ninjutsuOptions
         if (/^you may activate abilities of creatures you control as though those creatures had haste\.?$/i.test(String(e.text || rec.a.text || '').trim())) continue;   // canTapForCost
         if (/assigns combat damage equal to its toughness rather than its power|can attack as though they didn'?t have defender/i.test(String(e.text || rec.a.text || ''))) continue;   // combatPower, defenderMayAttack
-        if (/^\s*start your engines!?\s*(start your engines!?\s*)?$|has all activated abilities of all [a-z]+ cards in (your graveyard|all graveyards)|if this card is in your opening hand[^.]*you may begin the game with|enchanted permanent is a colou?rless land with|^\{t\}: add \{c\}$|as you cascade, you may put a land card|nonland permanent cards in your graveyard have retrace|nonartifact spells you cast have improvise|choose a background|^partner with\b/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // pilot castOptions / castable; deck-building
+        if (/^\s*start your engines!?\s*(start your engines!?\s*)?$|has all activated abilities of all [a-z]+ cards in (your graveyard|all graveyards)|if (?:this card|[^.]*?) is in your opening hand[^.]*you may begin the game with|enchanted permanent is a colou?rless land with|^\{t\}: add \{c\}$|as you cascade, you may put a land card|nonland permanent cards in your graveyard have retrace|nonartifact spells you cast have improvise|choose a background|^partner with\b/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // pilot castOptions / castable; deck-building
         if (/^(choose a background|partner with [^.]+|partner)\.?$/i.test(String(e.text || rec.a.text || '').replace(/\s*\(.*$/, '').trim())) continue;   // deck-building, nothing in play
         if ((e.op === 'restriction' || e.op === 'change_type') && d.notCreatureWhile && /isn'?t a creature/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // a god's devotion clause: Game#isCreature
         // A restriction is read once (read/restriction.js): honoured where its fields say, or logged — never silently moot.
@@ -2292,9 +2292,12 @@ class Game {
   entersExtras(obj) {
     const out = [], now = this.table ? this.table.turnId() : this.turnKey;
     // (the lasting effects of Combine Guildmage / Arlinn's +1: g.entersTemp, effects.js put_counter 'enters_temp')
-    const temp = (this.entersTemp || []).filter(t => (t.seq != null ? t.seq === (this.turnSeq || 0) : t.key === now)).map(t => ({ obj: t.src || obj, x: t.x, temp: true }));
-    for (const { obj: src, x, temp: tmp } of this.rules().entersExtra.concat(temp)) {
+    const batchNow = this.table ? this.table.settleSeq || 0 : (this._entSeq || 0);
+    const temp = (this.entersTemp || []).filter(t => (t.seq != null ? t.seq === (this.turnSeq || 0) : t.key === now) && !(t.once && t.batch != null && t.batch !== batchNow)).map(t => ({ obj: t.src || obj, x: t.x, temp: true, t }));
+    for (const { obj: src, x, temp: tmp, t: tt } of this.rules().entersExtra.concat(temp)) {
       if (src === obj && x.other) continue;
+      if (x.allTypes && !x.types.every(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t)))) continue;   // e2: "enchantment creatures" (Storyweave)
+      if (tt && tt.once && x.types.every(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t)))) tt.batch = batchNow;   // the next time: this entering, and the ones with it
       if (!tmp && src.neutered) continue;
       if (x.types.length && !x.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))) && !(x.sub && x.sub.some(s => F.hasSub(this, obj, s)))) continue;
       if (!x.types.length && x.sub && !x.sub.some(s => F.hasSub(this, obj, s))) continue;
@@ -2475,6 +2478,8 @@ class Game {
       if (k.when && F.condition(this, k.when, { src: k.src }) !== true) continue;   // T8: "if an opponent lost life this turn" (Theater of Horrors)
       if (o.def.isLand ? !k.lands : !k.test(o.def)) continue;
       if (k.ownOnly && o.stolen) continue;   // T225: "cards you own exiled with this creature" (Intrepid Paleontologist)
+      if (k.extra && !this.gyExtraOk(o, k.extra)) continue;   // e2: "by removing three counters … in addition to paying their other costs" (Dawnhand Dissident): payable now
+      o.gyExtraGrant = k.extra ? { parts: k.extra, src: k.src } : null;   // (paid by Game#cast)
       if (k.castCounters && (!k.castCountersType || o.def.types.has(k.castCountersType))) o.castCounters = { key: this.turnKey, c: k.castCounters, src: k.src.def.name };   // its rider: "that creature enters with a finality counter on it"
       if (k.anyMana) o.anyMana = true;
       // "pay life equal to its mana value rather than pay its mana cost" (Valgavoth): only with that much life (119.4)
@@ -3801,6 +3806,7 @@ class Game {
       for (const o of this.bf) if (o.gained && o.gained.length) for (const k of o.gained) {
         if (k.event !== event || k.entry !== (o.bfEntries || 0) || (k.ts && this.lostSince(o, k.ts))) continue;
         if (!(k.until == null || k.until === now || (k.until.by && (k.until.by.turnSeq || 0) === k.until.seq))) continue;
+        if (k.whileCtr && !(((o.counters || {})[k.whileCtr] || 0) > 0)) continue;   // e2 (Obsidian Fireheart): while the counter stays
         this.queue.push({ src: o, rec: k.rec, evt });
       }
     }
@@ -4046,9 +4052,10 @@ class Game {
     this.note(`    cascade: exiles ${exiled.length} card${exiled.length === 1 ? '' : 's'}${hit ? ', hits ' + hit.def.name : ', no hit'}`);
     // effect coverage: the card's own cascade text (read/exile.js hands it here, form 'by' cascade) is what just ran
     if (COV.COV.on && exiled.length) for (const k of ['triggers', 'statics']) for (const rec of obj.def[k] || []) if ((rec.a.effects || []).some(e => (e.op === 'exile' || e.op === 'reveal') && e.rd && e.rd.by === 'cascade')) for (const e of rec.a.effects) COV.paid(e, this);
-    if (this.bf.some(o => /as you cascade, you may put a land card from among the exiled cards onto the battlefield tapped/i.test(o.def.text || ''))) {
-      const land = exiled.find(c => c.def.isLand && c.zone === 'exile');
-      if (land) { this.note(`    …puts ${land.def.name} onto the battlefield tapped`); this.move(land, 'battlefield', { tapped: true }); }
+    { const av = this.bf.find(o => /as you cascade, you may put a land card from among the exiled cards onto the battlefield tapped/i.test(o.def.text || ''));
+      const land = av && exiled.find(c => c.def.isLand && c.zone === 'exile');
+      // (e2: a may, asked: Averna, the Chaos Bloom)
+      if (land && (!this.pilot.chooseMay || this.pilot.chooseMay(this, { src: av }, `put ${land.def.name} onto the battlefield tapped`) !== false)) { this.note(`    …puts ${land.def.name} onto the battlefield tapped`); this.move(land, 'battlefield', { tapped: true }); }
     }
     if (hit) {
       const info = this.castable(hit, 'free');
@@ -6946,7 +6953,7 @@ class Game {
    */
   gyExtraOk(obj, given) {   // (T112: given = the parts of a permanent's grant, read/play_from_zone.js st.extra)
     const parts = given || (obj && obj.def.castSelfExtra);
-    if (!parts || obj.zone !== 'graveyard' || obj.stolen) return false;
+    if (!parts || (obj.zone !== 'graveyard' && !(given && (obj.zone === 'library' || obj.zone === 'exile'))) || obj.stolen) return false;   // (e2: a grant on the top of the library, Falco Spara; on cards exiled with it, Dawnhand Dissident)
     let life = 0, discard = 0, exile = 0;
     for (const p of parts) {
       if (p.k === 'life') life += p.n;
@@ -7342,7 +7349,7 @@ class Game {
     if (info.mode === 'gyextra') this.payGyExtra(obj);   // T108
     // T112: a permanent's grant "you may cast a <kind> spell from your graveyard by <costs> in addition …" (Game#castFromOptions
     // marks the card as it is chosen; the costs are paid here, after the mana, 601.2g-h)
-    { const px = obj.gyExtraGrant; obj.gyExtraGrant = null; if (px && castFrom === 'graveyard') { if (this.gyExtraOk(obj, px.parts)) { this.note(`    ${px.src.def.name}: casting ${d.name} from the graveyard`); this.payGyExtra(obj, px.parts); } else this.skip(px.src.def.name, 'cast from the graveyard: the extra costs could not be paid as ' + d.name + ' was cast'); } }
+    { const px = obj.gyExtraGrant; obj.gyExtraGrant = null; if (px && (castFrom === 'graveyard' || castFrom === 'library' || castFrom === 'exile')) { if (this.gyExtraOk(obj, px.parts)) { this.note(`    ${px.src.def.name}: casting ${d.name} from ${castFrom === 'library' ? 'the top of the library' : castFrom === 'exile' ? 'exile' : 'the graveyard'}`); this.payGyExtra(obj, px.parts); } else this.skip(px.src.def.name, 'cast from the graveyard: the extra costs could not be paid as ' + d.name + ' was cast'); } }
     if (info.mode === 'command' || (COMMAND_MODES.has(info.mode) && castFrom === 'command')) { this.you.commanderCasts++; obj.cmdCasts = (obj.cmdCasts || 0) + 1; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
     // T183: Opal Palace's mana paid for your commander (read/add_mana.js grant 'cmd_counters'): it enters with that many more counters
     if (obj.cmdCounterMana) { const cm = obj.cmdCounterMana; obj.cmdCounterMana = null; const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts; if (n > 0) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : null); c[cm.counter] = (c[cm.counter] || 0) + n; obj.castCounters = { key: this.turnKey, c, src: cm.src }; } }
@@ -7420,6 +7427,13 @@ class Game {
     const expend = [this.expendSpent, (this.expendSpent += obj.manaSpent || 0)];
     // T181: "when you next cast a <type> spell this turn, that creature enters with N additional counters" (read/put_counter.js
     // next_cast; effects.js put_counter): the first such spell this turn takes every waiting one; it enters with them (_entered)
+    // e2 (Soulfire Grand Master; effects.js bounce 'next_cast_return'): the next such spell this turn goes to hand as it resolves
+    obj.returnHand = null;
+    if (this.nextCastReturn && this.nextCastReturn.length && !obj.castCopy) {
+      const w = this.nextCastReturn.find(x => x.key === this.turnKey && x.types.some(t => d.types.has(t)) && (!x.fromHand || castFrom === 'hand'));
+      this.nextCastReturn = this.nextCastReturn.filter(x => x.key === this.turnKey && x !== w);
+      if (w) obj.returnHand = { src: w.src };
+    }
     if (this.nextCastCounters && this.nextCastCounters.length) {
       const CS = require('./read/trigger_cast_spell'), wf = w => { const f = CS.readSpellWords(w); return !f.unread && CS.spellFits(this, f, obj, null, F); };   // (T259: "a Bird creature spell")
       const fits = w => w.key === this.turnKey && (w.type === 'permanent' ? d.isPermanent : w.type === 'noncreature' ? !d.types.has('creature') : d.types.has(w.type)) && (!w.words || wf(w.words));
@@ -7766,6 +7780,7 @@ class Game {
       // Buyback (702.27a): to its owner's hand as it resolves — not when it is countered or fizzles, and not cast with
       // flashback / jump-start, whose "exile it instead if it would leave the stack" applies to any zone (702.34a).
       if (info.buyback && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback' && info.mode !== 'escape' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to hand (buyback)`); this.move(obj, 'hand'); }
+      if (obj.returnHand && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback' && info.mode !== 'escape' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to hand (${obj.returnHand.src})`); obj.returnHand = null; this.move(obj, 'hand'); }
       // T326 (read/bounce.js self_spell: "return Research the Deep to its owner's hand"): the same, by its own words (not when it
       // must be exiled as it leaves the stack: flashback, escape, "exile it instead")
       if (ctx.selfHand && obj.zone === 'stack' && !fizzled && !obj.isCopy && info.mode !== 'flashback' && info.mode !== 'escape' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to its owner's hand`); this.move(obj, 'hand'); }
@@ -8908,7 +8923,7 @@ class Game {
       const v = c.counter ? ((src.counters || {})[c.counter] || 0) > 0 : F.condition(h, { text: c.branch }, { src }) === true;
       return c.on ? v : !v;
     });
-    const kindOk = (w, o) => w.split(' and ').some(k => { const neg = /^non/.test(k); const t = k.replace(/^non/, ''); const is = t === 'permanents' || (t === 'creatures' && this.isCreature(o)) || (t === 'artifacts' && o.def.types.has('artifact')) || (t === 'lands' && o.def.isLand); return neg ? !is : is; });
+    const kindOk = (w, o) => { const wo = / without ([a-z]+)$/.exec(w); if (wo && this.hasKw(o, wo[1])) return false; w = w.replace(/ without [a-z]+$/, ''); return w.split(' and ').some(k => { const neg = /^non/.test(k); const t = k.replace(/^non/, ''); const is = t === 'permanents' || (t === 'creatures' && this.isCreature(o)) || (t === 'artifacts' && o.def.types.has('artifact')) || (t === 'lands' && o.def.isLand); return neg ? !is : is; }); };   // (e2: "creatures without flying", Mudslide)
     return o => {
       const d = o.def;
       if (cardHeld(o)) return true;

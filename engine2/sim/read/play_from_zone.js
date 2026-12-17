@@ -197,6 +197,9 @@ function classify(e, rd, w, at, def, a) {
   // owner." (Trove Warden): every linked card of that kind, each under its owner's control (rd.each, rd.ownerCtl)
   { const m = /^(?:then )?(?:return|put) (?:each|all) (permanent|creature|artifact|enchantment|land) cards? exiled with (?:it|this (?:artifact|creature|enchantment|permanent)|~) (?:on)?to the battlefield under (?:the control of that card'?s owner|its owner'?s control|their owners'? control)$/.exec(w);
     if (m && from === 'exile' && linkedExiles(def)) { rd.form = 'put'; rd.pool = 'exiled_with'; rd.types = [m[1]]; rd.each = true; rd.ownerCtl = true; rd.who = 'owner'; return; } }
+  // e2 (Parallax Wave): "When this enchantment leaves the battlefield, each player returns to the battlefield all cards they own
+  // exiled with it": Trove Warden's put, every card linked to the source (607.2a), each under its owner's control
+  if (from === 'exile' && to === 'battlefield' && (who === 'each_player' || !who) && /^each player returns to the battlefield all cards they own exiled with (?:it|this (?:artifact|creature|enchantment|permanent)|~)$/.test(w) && linkedExiles(def)) { rd.form = 'put'; rd.pool = 'exiled_with'; rd.types = null; rd.each = true; rd.ownerCtl = true; rd.who = 'owner'; return; }
   // T301: "Choose a nonland card exiled this way. You may cast that card for as long as it remains exiled, and you may spend mana
   // as though it were mana of any type to cast that spell." (Author of Shadows): one card of those just exiled, chosen now
   // (rd.chooseOne, rd.nonland), a permission for as long as it stays exiled
@@ -224,8 +227,20 @@ function classify(e, rd, w, at, def, a) {
   // a keyword's reminder or cost line filed as a play permission (flashback, retrace, escape …): the keyword's own part
   { const kw = /^(flashback|retrace|mayhem|escape|jump-start|disturb|harmonize|embalm|eternalize|unearth|encore|plot|foretell|madness|warp|sneak|blitz|aftermath|freerunning)\b/.exec(w);
     if (kw) { rd.form = 'by'; rd.by = 'keyword:' + kw[1]; return; } }
+  // e2 (Pigment Wrangler, Adventurous Eater): the data's restatement of "This creature enters prepared" (722.3): cards.js
+  // def.entersPrepared / def.prepDef; Game#castPrepared casts the copy (pilot.js, live/legal.js offer it)
+  if (def && def.prepDef && def.entersPrepared && /^this creature enters prepared\.?$/.test(String(at).trim()) && /^enters prepared(?:;|:) (?:while prepared, )?you may cast a copy of its (?:prepare )?spell\b/.test(w)) { rd.form = 'by'; rd.by = 'prepared'; return; }
+  // e2 (Federation Resupply): the data's spelled-out beam me up reminder under the keyword's own line ("Beam me up {3}{W}"):
+  // read/keyword.js 'beam me up' (Game#castable RETURN_ALT) casts it from the graveyard
+  if (/^beam me up (?:\{[^}]+\})+$/.test(String(at).trim()) && /^cast from graveyard for (?:\{[^}]+\})+ if you also return a creature you control to its owner'?s hand$/.test(w)) { const k = def && require('./keyword').kw(def, 'beam me up'); if (k && !k.unread && !k.notPrinted) { rd.form = 'by'; rd.by = 'keyword:beam me up'; return; } }
+  // e2 (Splicer's Skill): the data's spelled-out splice reminder under the keyword's own line ("Splice onto instant or sorcery
+  // {3}{W}"): read/keyword.js 'splice' (cards.js def.splice; Game#cast splicedDef)
+  if (/^splice onto (?:arcane|instant or sorcery) (?:\{[^}]+\})+$/.test(String(at).trim()) && /^as you cast an? (?:arcane|instant or sorcery) spell, you may reveal this card from your hand and pay its splice cost\. if you do, add this card'?s effects to that spell$/.test(w)) { const k = def && require('./keyword').kw(def, 'splice'); if (k && !k.unread && !k.notPrinted && def.splice) { rd.form = 'by'; rd.by = 'keyword:splice'; return; } }
   if (/\bdiscover (\d+|x)\b/.test(w)) { const m = /\bdiscover (\d+|x)\b/.exec(w); rd.form = 'by'; rd.by = 'discover'; rd.n = m[1] === 'x' ? 'x' : +m[1]; if (rd.n === 'x' && /^(?:x,? where x is )?(?:that creature|it)'?s toughness$/i.test(String((e.n && e.n.formula) || '').trim())) rd.nOf = 'evt_toughness'; return; }   // K4: the entering / dying creature's toughness (Pantlaza, Dinosaur Egg)
   if (/exile cards from the top of your library until you exile a nonland card that costs less/.test(w)) { rd.form = 'by'; rd.by = 'cascade'; return; }
+  // e2 (Averna, the Chaos Bloom): "As you cascade, you may put a land card from among the exiled cards onto the battlefield tapped":
+  // Game#cascade does it (asks the may)
+  if (/^as you cascade, you may put a land card from among the exiled cards onto the battlefield tapped$/.test(w)) { rd.form = 'by'; rd.by = 'cascade'; return; }
   // T244: "Exchange your hand and library, then shuffle." (Mordenkainen; 701.12a-like exchange of two zones' cards): every card in
   // your hand goes to your library and every card in your library to your hand, then the library is shuffled (effects.js)
   if (/^exchange your hand and library, then shuffle\.?$/.test(w)) { rd.form = 'exchange_hl'; return; }
@@ -233,7 +248,8 @@ function classify(e, rd, w, at, def, a) {
   // Awake): the graveyard ability's own card, played as reanimate's "return this card from your graveyard to the battlefield"
   { const sp = a && a.kind === 'activated' && /^put this card from your graveyard onto the battlefield( transformed)?\.?$/.exec(w); if (sp) { rd.form = 'gy_self_put'; rd.transformed = !!sp[1] || undefined; return; } }
   if (/\bopen an attraction\b/.test(w)) { rd.form = 'unread'; rd.unread = 'attraction: ' + w; return; }
-  if (/begin the game with (?:it|this card) on the battlefield/.test(w + ' ' + at)) { rd.form = 'by'; rd.by = 'leyline'; return; }
+  // (e2: "with him", Quicksilver, Brash Blur)
+  if (/begin the game with (?:it|this card|him|her|them) on the battlefield/.test(w + ' ' + at)) { rd.form = 'by'; rd.by = 'leyline'; return; }
   if (/put this card onto the battlefield from your hand(?: or the command zone)? tapped and attacking/.test(w)) { rd.form = 'by'; rd.by = 'ninjutsu'; return; }   // (T177: commander ninjutsu's "or the command zone": Game#ninjutsuOptions offers the commander)
   // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will, Magus of the Will, Gaea's
   // Will): every card there this turn, lands with the land play, spells for their costs as their types allow (gy_turn_all)
@@ -242,6 +258,10 @@ function classify(e, rd, w, at, def, a) {
   // the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost."
   // (Gwenom, Remorseless): a permission for the rest of the turn (form 'top_turn', Game#rules castFrom via g.topTurn; `life`:
   // spells cast this way are paid with life, 119.4; the "pay life" sibling is this one's: read/cost.js 'by')
+  // e2 (The Belligerent: "Until end of turn, you may look at the top card of your library any time, and you may play lands and cast
+  // spells from the top of your library"; the data kept no words of its own): the same permission for the rest of the turn, paid
+  if (from === 'library' && !w && e.duration === 'eot' && /(?:^|\.\s)until end of turn, you may look at the top card of your library any time, and you may play lands and cast spells from the top of your library\.?$/.test(at)) {
+    rd.form = 'top_turn'; rd.dur = 'turn'; rd.lands = true; rd.life = false; return; }
   if (from === 'library' && /^you may play cards from the top of your library$/.test(w) && /\buntil end of turn, you may look at the top card of your library any time and you may play cards from the top of your library\b/.test(at)) {
     rd.form = 'top_turn'; rd.dur = 'turn'; rd.lands = true; rd.life = /\bif you cast a spell this way, pay life equal to its mana value rather than pay its mana cost\b/.test(at); return; }
   // P15e: "You may cast it without paying its mana cost if it's an instant or sorcery spell" (Galvanoth): the top card of your
@@ -268,6 +288,9 @@ function classify(e, rd, w, at, def, a) {
   // P15e: "When this creature dies, you may cast it from your graveyard as an Adventure until the end of your next turn"
   // (Mosswood Dreadknight, Hildibrand Manderville): the card itself, its Adventure half only, until then (Game#castFromOptions)
   if (from === 'graveyard' && def && def.layout === 'adventure' && a && a.kind === 'triggered' && /^you may cast it from your graveyard as an adventure until the end of your next turn$/.test(w)) { rd.form = 'gy_self_adventure'; rd.dur = 'next_turn'; return; }
+  // e2 (Me, the Immortal): the data kept only the tail "by discarding two cards in addition to paying its other costs" of "You
+  // may cast this card from your graveyard by …": the card's own graveyard cast, read whole by read/cost.js castSelf (def.castSelfExtra)
+  if (def && /^by .+ in addition to paying its other costs$/.test(w) && /(?:^|\.\s)you may cast this card from your graveyard by .+ in addition to paying its other costs\b/.test(at)) { const cs = require('./cost').castSelf(def); if (cs && !cs.unread && cs.extra) { rd.form = 'by'; rd.by = 'cast_self'; return; } }
   if (/\b(?:you may )?cast this card from (?:your graveyard|exile)\b/.test(w) || (!w && e.target == null && /^(graveyard|exile)$/.test(from || '') && /\bthis card\b/.test(at))) { rd.form = 'by'; rd.by = 'cast_self'; return; }
   if (def && def.keywords && def.keywords.has && def.keywords.has('hideaway') && /play the exiled card/.test(w)) { rd.form = 'by'; rd.by = 'hideaway'; rd.free = true; rd.may = /\byou may play\b/.test(at); return; }
   if (/\beach player may play an additional land (?:on|during) each of their turns\b/.test(w + ' ' + at)) { rd.form = 'by'; rd.by = 'land_plays'; return; }   // Game#landPlays (Ghirapur Orrery)
@@ -322,6 +345,46 @@ function classify(e, rd, w, at, def, a) {
   // (Spell Queller): no duration, so now, during resolution (608.2g), by its OWNER, from the cards exiled with the source
   if (from === 'exile' && (who === 'owner' || !who) && /^the exiled card'?s owner may cast (?:that card|it)( without paying its mana cost)?$/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'owner_exiled_with'; rd.max = 1; rd.free = FREE.test(w); return; }
+  // e2 (lock hole, Omen Machine: "At the beginning of each player's draw step, that player exiles the top card of their library. If
+  // it's a land card, the player puts it onto the battlefield. Otherwise, the player casts it without paying its mana cost if able":
+  // the Machine's controller cast the opponent's card): on a trigger of each player's own step, "the player" is the player whose
+  // step it is (effects.js 'evt_player': ctx.evt), acting on their own card the step before named; Gate to the Aether ("the player
+  // may put it onto the battlefield"), Wild Evocation (a card at random from their hand; the data kept no words for the put)
+  if (a && a.kind === 'triggered' && /^at the beginning of each player'?s (?:upkeep|draw step), that player (?:reveals|exiles) (?:the top card of their library|a card at random from their hand)\. /.test(at)) {
+    const pw = w || (to === 'battlefield' && /\. if it'?s a land card, the player puts it onto the battlefield\./.test(at) ? 'the player puts it onto the battlefield' : '');
+    const m = /^(?:the player )?(may put|puts|casts) it (?:onto the battlefield|without paying its mana cost if able)$/.exec(pw);
+    if (m && (m[1] === 'casts' ? /without paying/.test(pw) && rd.free : /onto the battlefield$/.test(pw) && to === 'battlefield')) { rd.form = 'evt_player'; rd.act = m[1] === 'casts' ? 'cast' : 'put'; rd.may = m[1] === 'may put'; rd.free = rd.act === 'cast'; rd.words = pw; return; }
+  }
+  // e2 (From Father to Son: "Search your library for a Vehicle card, reveal it, and put it into your hand. If this spell was cast from a
+  // graveyard, put that card onto the battlefield instead."): the branch's lone step is the search before it with its card onto the
+  // battlefield (read/search_library.js does the same for its own op, Embermouth Sentinel; effects.js runList skips the search when
+  // the "instead" branch's condition holds and this runs in its place: 'search_instead')
+  { const sm = a && /^put that card onto the battlefield( tapped)? instead$/.exec(w);
+    if (sm) { let br = null; const fb = xs => { for (const x of xs || []) if (x && !br) { if (x.op === 'branch' && (x.sub || []).length === 1 && x.sub[0] === e) br = x; else fb(x.sub); } }; fb(a.effects);
+      const p0 = br && (a.effects || []).find(x => x && x.op === 'search_library' && x.text);
+      const r0 = p0 && require('./search_library').read(p0, a, def);
+      if (r0 && !r0.unread && r0.form === 'search' && r0.n === 1 && r0.to === 'hand' && br.condition && require('./branch').isRead(br.condition)) {
+        rd.form = 'search_instead'; rd.tapped = !!sm[1]; Object.defineProperty(rd, 'searchEff', { value: p0, enumerable: false, configurable: true, writable: true }); return; } } }
+  // e2 (Karn, the Great Creator −2: "You may reveal an artifact card you own from outside the game or choose a face-up artifact card you
+  // own in exile. Put that card into your hand."): a Commander game has no cards outside the game (read/reveal.js 'outside'), so one
+  // face-up card of that type you own in your exile, chosen (may), into your hand ('own_exile_hand'); the reveal before it is this
+  { const om = /(?:^|[.:] )you may reveal an? ([a-z]+) card you own from outside the game or choose a face-up ([a-z]+) card you own in exile\. put that card into your hand\.?$/.exec(at);
+    if (om && om[1] === om[2] && /^put that card into your hand$/.test(w) && ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'land'].includes(om[1])) {
+      for (const x of listOf(a && a.effects, [])) if (x !== e && x.op === 'reveal' && /\bfrom outside the game or choose a face-up\b/i.test(String(x.text || ''))) try { Object.defineProperty(x, 'rdBy', { value: 'play_from_zone', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }
+      rd.form = 'own_exile_hand'; rd.types = [om[1]]; rd.may = true; return; } }
+  // e2 (Eureka): "Starting with you, each player may put a permanent card from their hand onto the battlefield. Repeat this process
+  // until no one puts a card onto the battlefield": Show and Tell's put (pool 'each_hand'), one card each in turn order from you,
+  // each entering as it is put, round after round until a whole round puts none (rd.repeat)
+  if (from === 'hand' && to === 'battlefield' && /^starting with you, each player may put a permanent card from their hand onto the battlefield\. repeat this process until no one puts a card onto the battlefield$/.test(w)) { rd.form = 'put'; rd.pool = 'each_hand'; rd.types = ['permanent']; rd.others = false; rd.anyNum = false; rd.legendary = false; rd.repeat = true; return; }
+  // e2 (Rocco, Street Chef): "each player exiles the top card of their library. Until your next end step, each player may play the
+  // card they exiled this way": each card's permission is its owner's (rd.owner: effects.js grants it in the owner's game)
+  if (from === 'exile' && who === 'each_player' && /^until your next end step, each player may play the card they exiled this way$/.test(w) && /\beach player exiles the top card of their library\. until your next end step, each player may play the card they exiled this way\b/.test(at)) { rd.form = 'permit'; rd.owner = true; rd.verb = 'play'; rd.dur = 'next_end_step'; return; }
+  // e2 (Curse of Hospitality): "Whenever a creature deals combat damage to enchanted player, that player exiles the top card of
+  // their library. Until end of turn, that creature's controller may play that card and they may spend mana as though it were
+  // mana of any color to cast that spell": the permission is the damaging creature's controller's (rd.holder 'evt_ctl':
+  // effects.js gives it in that player's game, through a stand-in when the card is another player's)
+  if (from === 'exile' && a && a.trigger && a.trigger.event === 'deal_combat_damage' && /^until end of turn, that creature's controller may play that card(?: and they may spend mana as though it were mana of any colou?r to cast that spell)?$/.test(w)) {
+    rd.form = 'permit'; rd.verb = 'play'; rd.dur = 'turn'; rd.free = false; rd.anyMana = /\bspend mana as though\b/.test(w); rd.holder = 'evt_ctl'; return; }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }
@@ -832,7 +895,9 @@ function onceFree(at) {
   const m = /^once during each of your turns, you may cast (?:a|an) (?:([a-z]+(?: or [a-z]+)*) )?spell from your hand( or the top of your library)? without paying its mana cost\.?$/.exec(String(at || '').trim());
   if (!m) return null;
   const words = m[1] ? m[1].split(' or ') : null;
-  if (words && !words.every(x => ['creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'noncreature', 'permanent'].includes(x))) return null;
+  // (e2: a creature type among the words, "a noncreature or Robot spell" (Vision, Spectral Synthezoid): rules.js typeTest
+  // matches it against the card's subtypes)
+  if (words && !words.every(x => ['creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'noncreature', 'permanent'].includes(x) || require('./words_only').isCreatureType(x))) return null;
   return { kind: 'cast_from', zone: m[2] ? 'hand_top' : 'hand', once: true, yourTurn: true, free: true, words };
 }
 
@@ -864,6 +929,11 @@ function staticOf(w, at, dt) {
   { const AL = /^as long as (?!(?:an?|another|one|two|each|no|any) )(?:~|this [a-z]+|[a-z ,'-]+?) is on the battlefield, (?=you may )/; if (AL.test(w || '') || (!w && AL.test(at || ''))) { w = (w || '').replace(AL, ''); at = (at || '').replace(AL, ''); } }
   const t = w || at;
   let m;
+  // e2 (Falco Spara, Pactweaver): "You may cast spells from the top of your library by removing a counter from a creature you control
+  // in addition to paying their other costs" (the data kept only the tail): st.extra on the library permission (Game#castFromOptions:
+  // payable now; Game#cast pays it)
+  { const fx = /^you may cast spells from the top of your library by (.+) in addition to paying their other costs\.?$/.exec(String(at || '').trim());
+    if (fx && (!w || w.replace(/\.$/, '') === fx[1] + ' in addition to paying their other costs')) { const extra = require('./cost').gyExtraParts(fx[1]); if (extra && !extra.unread) return { kind: 'cast_from', zone: 'library', lands: false, words: null, extra }; return null; } }
   { const of = onceFree(at); if (of) return of; }
   // T225: "Once during each of your turns, you may cast a spell from your hand by paying life equal to its mana value rather than
   // paying its mana cost" (Access Maze): once in each of your turns, for life (Game#castFromOptions zone 'hand', st.life)
@@ -977,6 +1047,14 @@ function staticOf(w, at, dt) {
     const rider = castRider(dt, [m[2]]);
     if (!rider || rider.entersTapped) return null;
     return Object.assign({ kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: false, words: [m[1]], also: m[2], ownOnly: true, anyMana: false, life: false }, rider);
+  }
+  // e2: "During your turn, you may cast creature spells from among cards you own exiled with this creature by removing three
+  // counters from among creatures you control in addition to paying their other costs" (Dawnhand Dissident): its owner's cards,
+  // of that type, with the extra costs read/cost.js gyExtraParts reads (Game#exilePlayable: payable now; Game#cast pays them)
+  if ((m = /^(during your turn, )?you may cast ((?:non)?(?:creature|artifact|enchantment|instant|sorcery|land|planeswalker)) spells from among cards you own exiled with (?:this [a-z]+|~) by (.+) in addition to paying their other costs\.?$/.exec(at.split(/\.(?: |$)/)[0] + '.')) && (!t || ((core) => [core, core.replace(/ in addition to paying their other costs$/, '')].includes(t.replace(/\.$/, '')))(m[0].replace(/\.$/, '').replace(/^during your turn, /, '')))) {
+    const extra = require('./cost').gyExtraParts(m[3]);
+    if (!extra || extra.unread) return null;
+    return { kind: 'cast_from', zone: 'exile_with', yourTurn: !!m[1], lands: false, words: [m[2]], ownOnly: true, anyMana: false, life: false, extra };
   }
   if ((m = /^(during your turn, )?(?:(if|as long as) ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
     && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(m[3] ? at2.replace(m[2] + ' ' + m[3] + ',', '') : at2)) {

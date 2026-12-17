@@ -457,6 +457,13 @@ function ability(a) {
     grant = { on: om[1].toLowerCase(), on2: om[2] ? om[2].toLowerCase() : null, kw: 'uncounterable', branch: e };
     try { Object.defineProperty(e, 'rdBy', { value: 'add_mana', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }
   }
+  // e2: the same rider filed as the grant itself under the condition: "+1: Add {R} or {G}. If that mana is spent on a creature spell,
+  // it gains riot." (Domri, Chaos Bringer; Game#_entered: obj.manaKw before riot is asked)
+  if (!grant) for (const e of effs) if (e && e.op === 'grant_keyword' && e.condition && /^if that mana is spent on an? (creature|artifact|instant|sorcery|enchantment) spell$/i.test(String(e.condition.text || '').trim()) && ((e.rd && e.rd.kw) || e.keyword) && /^(?:it|that spell|that creature)? ?gains? [a-z]+\.?$|^$/i.test(String(e.text || '').trim())) {
+    const om = /spent on an? ([a-z]+) spell/i.exec(e.condition.text);
+    grant = { on: om[1].toLowerCase(), on2: null, kw: lc((e.rd && e.rd.kw) || e.keyword), branch: e };
+    try { Object.defineProperty(e, 'rdBy', { value: 'add_mana', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }
+  }
   // T183: "If you spend this mana to cast your commander, it enters with a number of additional +1/+1 counters on it equal to
   // the number of times it's been cast from the command zone this game" (Opal Palace): a rider on the mana's own spell, kw
   // 'cmd_counters' (Game#cast: your commander paid with this mana gets castCounters = its command-zone casts, this one included)

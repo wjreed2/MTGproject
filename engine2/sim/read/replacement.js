@@ -202,7 +202,7 @@ const DRAW = [
 // keywords whose reminder line the data sometimes files as a replacement: the keyword's own code runs them
 const KW_LINE = /^(devour|dredge|unleash|riot|bloodthirst|graft|modular|amplify|fading|vanishing|sunburst|tribute|fabricate|ravenous|infect|wither|hideaway|totem armor|umbra armor)\b/;
 
-const OPENING = /^if this card is in your opening hand(,? and you'?re not the starting player)?, you may begin the game with (?:it|this card|~) on the battlefield( with an? ([a-z]+) counter on it)?(\. if you do, exile a card from your hand)?/;
+const OPENING = /^if (?:this card|~) is in your opening hand(,? and you'?re not the starting player)?, you may begin the game with (?:it|this card|~|him|her) on the battlefield( with an? ([a-z]+) counter on it)?(\. if you do, exile a card from your hand)?/;
 /** One replacement ability, read: { form, cls, … } (cached on the ability). `def` is the card (null: read without it). */
 function read(rec, def) {
   const a = rec && rec.a;

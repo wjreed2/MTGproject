@@ -17,7 +17,7 @@ const { parseCost, tagUnit, isSnowObj } = require('./mana');
 /** T122: the record mana added by effect `e` keeps in the pool (mana.js tagUnit): its ability's "Spend this mana only …" (106.6;
  *  a restriction read/add_mana.js leaves unread records the gap and lets the mana pay for nothing) and a snow source (107.4h). */
 function poolRec(g, e, ctx) {
-  const src = ctx && ctx.src, a = (ctx && ctx.ability) || (ctx && ctx.rec && ctx.rec.a) || (src && src.def && (src.def.abilities || []).find(x => (x.effects || []).includes(e))) || null;
+  const src = ctx && ctx.src, a = (ctx && ctx.ability) || (ctx && ctx.rec && ctx.rec.a) || (src && src.def && ((src.def.abilities || []).find(x => (x.effects || []).includes(e)) || (src.def.loyaltyAbilities || []).map(r => r && r.a).find(x => x && (x.effects || []).includes(e)))) || null;   // (e2: a loyalty ability's mana, Domri, Chaos Bringer)
   let rm = null; try { rm = a ? RM.ability(a) : null; } catch (_) { rm = null; }
   let sp = rm && rm.only;
   if (!sp && e && RM.isSpendOnly(e.text) && RM.spendSentence(e.text)) sp = RM.spend(RM.spendSentence(e.text));
@@ -27,7 +27,8 @@ function poolRec(g, e, ctx) {
     else only = g.spendOnly(sp, src);
   }
   const snow = src && src.zone === 'battlefield' && isSnowObj(src);
-  return only || snow ? { only, snow, grant: (rm && rm.grant) || null, from: src || null } : null;
+  // (e2: a rider alone keeps the record too: "If that mana is spent on a creature spell, it gains riot", Domri, Chaos Bringer)
+  return only || snow || (rm && rm.grant) ? { only, snow, grant: (rm && rm.grant) || null, from: src || null } : null;
 }
 const { tokenDef, copyFace } = require('./cards');
 const R = require('./rules');
@@ -2824,6 +2825,11 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'bounce: ' + rd.unread); }
     if (rd.form === 'by') return false;                                     // another part's code does it (Hellkite Courser: play_from_zone)
+    if (rd.form === 'next_cast_return') {   // e2 (read/bounce.js, Soulfire Grand Master): waits for that spell this turn (Game#cast)
+      if (ctx.announcing) return false;
+      (g.nextCastReturn = (g.nextCastReturn || []).filter(w => w.key === g.turnKey)).push({ key: g.turnKey, types: rd.types, fromHand: rd.fromHand, src: (ctx.src && ctx.src.def.name) || '' });
+      g.note(`    the next time ${g.name} casts ${rd.types.join(' or ')} spell${rd.fromHand ? ' from hand' : ''} this turn, it returns to hand as it resolves`); return true;
+    }
     if (rd.form === 'self_spell') { if (ctx.announcing) return false; if (ctx.spell && ctx.src && ctx.src.zone === 'stack') { ctx.selfHand = true; return true; } return false; }   // T326 (Research the Deep): Game#resolve
     // T326 (read/bounce.js eachKeeps, Consuming Tide): each player, in turn order, keeps one of their own of the kind, their own
     // choice (pilot.chooseSpared asked of that player); "not chosen this way" (filter.js) spares those (src.sparedNow)
@@ -3064,6 +3070,12 @@ const OPS = {
       const rest = keep.filter(c => c.zone === 'exile'); for (const c of rest) g.move(c, 'hand');
       if (rest.length) g.note(`    ${rest.map(c => c.def.name).join(', ')} into the hand`);
       return true;
+    }
+    if (rd.form === 'enter_exile_turn') {   // e2 (read/exile.js, Mistcaller): the rest of this turn (Game#move reads Table#enterExileTurn)
+      if (ctx.announcing) return false;
+      const T = g.table; if (!T) return skip(g, ctx, 'exile: a creature entering without being cast, with no table');
+      T.enterExileTurn = { key: T.turnId(), nontoken: !!rd.nontoken, src: ctx.src || null };
+      g.note(`    this turn, ${rd.nontoken ? 'nontoken ' : ''}creatures that would enter without being cast are exiled instead`); return true;
     }
     if (rd.form === 'looked_rest') {   // T326 (Plunge into Darkness): the cards looked at that are still on the library
       if (ctx.announcing) return false;
@@ -4409,6 +4421,21 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'step') return false;                                            // Game#_othersUntap (a static rule)
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'untap: ' + rd.unread); }
+    if (rd.form === 'pay_each') {   // e2 (Mudslide, Dream Tides; read/untap.js): the upkeep's player pays {N} for each tapped creature it untaps
+      if (ctx.announcing) return false;
+      const P = ctx.evt && ctx.evt.controller === 'opp' ? (ctx.evt.opp && !ctx.evt.opp.dead ? ctx.evt.opp.game : null) : g;
+      if (!P) return false;
+      const cands = P.bf.filter(o => o.tapped && !o.phasedOut && P.isCreature(o) && !(rd.nonColour && (P.chars(o).colors || o.def.colors || []).includes(rd.nonColour)) && !(rd.without && P.hasKw(o, rd.without)))
+        .sort((x, y) => (P.chars(y).power || 0) - (P.chars(x).power || 0));
+      const want = P.pilot.chooseCards && P.table && P.live ? P.pilot.chooseCards(P, cands, cands.length, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose tapped creatures to untap for {${rd.n}} each`) : cands;
+      const done = [];
+      for (const o of (want || []).filter(x => cands.includes(x))) {
+        const pl = P.planPay(parseCost('{' + rd.n + '}'), o); if (!pl) break;
+        P.pay(pl); o.tapped = false; P.untappedNow([o]); done.push(o);
+      }
+      if (done.length) { P.dirty(); g.note(`    ${P.name || 'that player'} pays {${rd.n * done.length}} and untaps ${done.map(o => o.def.name).join(', ')}`); }
+      ctx.last = done; return done.length > 0;
+    }
     // "Exile target creature card from a graveyard and untap this creature": no card exiled, no untap
     if (rd.needsPrev && ctx.prevDid === false && !ctx.announcing) return false;
     const picks = tapPicks(g, e, ctx, rd, 'untap');
@@ -5072,8 +5099,8 @@ const OPS = {
     if (rd.form === 'enters_temp') {
       if (ctx.announcing) return false;
       const key = g.table ? g.table.turnId() : g.turnKey;
-      g.entersTemp = (g.entersTemp || []).filter(t => (t.seq != null ? t.seq === (g.turnSeq || 0) : t.key === key)).concat(Object.assign({ src: ctx.src, x: rd.extra }, rd.dur === 'next_turn' ? { seq: g.turnSeq || 0 } : { key }));
-      g.note(`    ${rd.dur === 'next_turn' ? 'until ' + g.name + "'s next turn" : 'this turn'}, each ${(rd.extra.types[0] || 'permanent')} ${g.name} controls enters with an additional ${rd.extra.n > 1 ? rd.extra.n + ' ' : ''}${rd.kind} counter`);
+      g.entersTemp = (g.entersTemp || []).filter(t => (t.seq != null ? t.seq === (g.turnSeq || 0) : t.key === key)).concat(Object.assign({ src: ctx.src, x: rd.extra }, rd.dur === 'next_turn' ? { seq: g.turnSeq || 0 } : { key }, rd.once ? { once: true, batch: null } : {}));   // (e2 once: Storyweave, the next such entering only)
+      g.note(`    ${rd.once ? 'the next time this turn' : rd.dur === 'next_turn' ? 'until ' + g.name + "'s next turn" : 'this turn'}, each ${(rd.extra.types[0] || 'permanent')} ${g.name} controls enters with an additional ${rd.extra.n > 1 ? rd.extra.n + ' ' : ''}${rd.kind} counter`);
       return true;
     }
     // T181: "when you next cast a <type> spell this turn, that creature enters with N additional counters" (read/put_counter.js
@@ -6923,6 +6950,44 @@ const OPS = {
         return OPS.reanimate(g, Object.assign({}, e, { op: 'reanimate', zone_from: 'exile' }), ctx);
       case 'put': return putOf(g, e, ctx, rd, f);
       case 'owner_put': case 'each_put_hand': return false;   // runList does these (the other player acts)
+      case 'own_exile_hand': {
+        // e2 (read/play_from_zone.js, Karn, the Great Creator −2): a face-up card of that type you own in your exile, chosen, into your hand
+        if (ctx.announcing) return false;
+        const cands = g.you.exile.filter(o => !o.faceDown && !o.stolen && (rd.types || []).some(t => o.def.types.has(t)));
+        if (!cands.length) { g.note('    no face-up card of that kind in exile'); return false; }
+        const pick = ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, 1, 'hand') : g.pilot.chooseCards(g, cands, 1, 'hand')) || []).find(o => cands.includes(o));
+        if (!pick) return false;
+        g.note(`    puts ${pick.def.name} from exile into the hand`); g.move(pick, 'hand'); ctx.last = [pick];
+        return true;
+      }
+      case 'search_instead': {
+        // e2 (read/play_from_zone.js, From Father to Son): the search before it, its card onto the battlefield instead of the hand
+        const p0 = rd.searchEff; if (!p0) return skip(g, ctx, 'search instead: no search');
+        const r0 = require('./read/search_library').read(p0, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
+        return OPS.search_library(g, Object.assign({}, p0, { rd: Object.assign({}, r0, { to: 'battlefield', tapped: !!rd.tapped }) }), ctx);
+      }
+      case 'evt_player': {
+        // e2 (read/play_from_zone.js 'evt_player': Omen Machine, Gate to the Aether, Wild Evocation): the player whose upkeep / draw
+        // step it is acts on their own card the step before named: puts it onto the battlefield (may: asked), or casts it without
+        // paying its mana cost if able (608.2g, during resolution; not a may)
+        if (ctx.announcing) return false;
+        const h = ctx.evt && ctx.evt.controller === 'opp' ? (ctx.evt.opp && !ctx.evt.opp.dead ? ctx.evt.opp.game : null) : g;
+        if (!h || h.eliminated) return false;
+        const c0 = (ctx.last || [])[0], c = c0 && c0.stolen && c0.stolen.card ? c0.stolen.card : c0;
+        if (!c || !['library', 'exile', 'hand'].includes(c.zone) || !h.you[c.zone].includes(c)) return false;
+        if (c0 !== c && c0.zone === 'exile') dropBorrow(g, c0);
+        if (rd.act === 'put') {
+          if (!c.def.isPermanent) return false;
+          if (rd.may && h.pilot.chooseMay && !h.pilot.chooseMay(h, { src: ctx.src }, `put ${c.def.name} onto the battlefield`)) { h.note(`    ${h.name} does not put ${c.def.name} onto the battlefield`); return false; }
+          h.note(`    ${h.name} puts ${c.def.name} onto the battlefield`); h.move(c, 'battlefield'); h.flush(); ctx.last = [c];
+          return true;
+        }
+        if (c.def.isLand) return false;
+        const info = h.castable(c, 'free');
+        if (!info) { h.note(`    ${h.name} can't cast ${c.def.name}`); return false; }
+        c.castFree = true; h.note(`    ${h.name} casts ${c.def.name} without paying its mana cost`); h.cast(c, info);
+        return true;
+      }
       case 'commander': {
         if (ctx.announcing) return false;
         const c = g.commander;
@@ -7005,6 +7070,19 @@ const OPS = {
           return true;
         }
         // a card in another player's exile (Hostage Taker's creature) is played through a stand-in in this player's exile
+        // e2: "that creature's controller may play that card" (Curse of Hospitality; rd.holder): the damaging creature's controller
+        // holds it (damage-events.js evt.sourceCtl; a forwarded event's evt.opp)
+        if (rd.holder === 'evt_ctl') {
+          const P = ctx.evt && ctx.evt.sourceCtl !== undefined ? ctx.evt.sourceCtl : ctx.evt && ctx.evt.controller === 'opp' ? (ctx.evt.opp && ctx.evt.opp.game) : g;
+          if (P && P.eliminated) return false;
+          if (!P) return false;
+          if (P !== g) {
+            const theirs = pool.map(o => { const r = o.stolen && o.stolen.card ? o.stolen.card : o; if (r !== o) dropBorrow(g, o); return (r.home || g) !== P && r.zone === 'exile' ? P.borrow(r.home || g, r, 'quiet') : r; }).filter(Boolean);
+            for (const o of theirs) grant(P, o, rd, ctx);
+            g.note(`    ${P.name || 'that player'} may ${rd.verb} ${theirs.map(o => o.def.name).join(', ')} ${DUR_WORDS[rd.dur] || ''}`.trimEnd());
+            return true;
+          }
+        }
         const mine = pool.map(o => (o.home && o.home !== g && o.zone === 'exile' ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
         const grp = rd.oneOf ? {} : null;
         // P15d: "until you exile another card with this artifact" (Unstable Amulet): the earlier card's permission ends now
@@ -7972,6 +8050,14 @@ const OPS = {
     const rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
     // "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): read/prevent_damage.js readUnprev, prevent.js
     // Call for Aid (read/restriction.js): "You can't attack that player this turn" / "You can't sacrifice those creatures this turn"
+    if (rd.form === 'attack_tax_turn') {   // e2 (War Tax, Sivitri; read/restriction.js rd.tax): a cost to attack, this turn or until your next turn
+      if (ctx.announcing) return false;
+      const T = g.table, tx = rd.tax || {}, n = tx.x ? Math.max(0, ctx.x || 0) : 0; if (!T) return false;
+      if (!n && !tx.life) return true;
+      T.attackTaxTurn = (T.attackTaxTurn || []).filter(t => T.taxLive(t)).concat({ n, life: tx.life || 0, vs: tx.you ? g : null, src: ctx.src, turn: tx.dur === 'turn' ? T.turnId() : null, seq: g.turnSeq || 0 });
+      T.epoch = (T.epoch || 0) + 1;
+      g.note(`    ${tx.dur === 'turn' ? 'this turn' : 'until your next turn'}, creatures can't attack ${tx.you ? 'you ' : ''}unless their controller pays ${n ? '{' + n + '}' : tx.life + ' life'} for each`); return true;
+    }
     if (rd.form === 'block_tax_turn') {   // T326 (War Cadence, read/restriction.js): {X} to block with each creature, the rest of this turn
       if (ctx.announcing) return false;
       const T = g.table, n = Math.max(0, ctx.x || 0); if (!T || !n) return !!T;
@@ -9292,7 +9378,9 @@ function shapeOp(g, e, ctx, rdOver) {
   if (sc.k === 'target') {
     const f = sc.filter || {};
     const legal = () => table().filter(o => o.zone === 'battlefield' && !(sc.other && o === src) && (f.controller === 'you' ? !g.isForeign(o) : f.controller === 'opp' ? g.isForeign(o) : true) && fitsF(o, f) && legalTarget(g, o, ctx));
-    objs = chosen(g, e, ctx, () => { const c = legal(); if (ctx.want && (sc.n || 1) === 1 && c.includes(ctx.want)) return (ctx.aimed = [ctx.want]); if (sp.chosenLand && g.pilot.chooseLandToChange) { const l = g.pilot.chooseLandToChange(g, ctx); return l && c.includes(l) ? [l] : []; } return (g.pilot.chooseShapeTargets ? g.pilot.chooseShapeTargets(g, c, sc.n || 1, { harm: sp.harm, upTo: sc.upTo, src, pt: sp.pt, onlyPT: !!sp.pt && !sp.types && !sp.subs && !sp.loseAbilities && !sp.colors, animate: !!(sp.types && (sp.types.add || sp.types.set || []).includes('creature')) && !sp.loseAbilities }) : c.slice(0, sc.n || 1)).filter(o => c.includes(o)).slice(0, sc.n || 1); });
+    // e2 (read/change_type.js perOpp, Welcome to . . .): up to one for each opponent, the AI taking each one's best
+    if (sc.perOpp) objs = chosen(g, e, ctx, () => { const c = legal(); return g.opps.filter(p => !p.dead).flatMap(p => { const theirs = c.filter(o => (o.home || g) === p.game); const pk = g.pilot.chooseShapeTargets ? g.pilot.chooseShapeTargets(g, theirs, 1, { harm: true, upTo: true, src, pt: sp.pt, animate: true }) : theirs.slice(0, 1); return (pk || []).filter(o => theirs.includes(o)).slice(0, 1); }); });
+    else objs = chosen(g, e, ctx, () => { const c = legal(); if (ctx.want && (sc.n || 1) === 1 && c.includes(ctx.want)) return (ctx.aimed = [ctx.want]); if (sp.chosenLand && g.pilot.chooseLandToChange) { const l = g.pilot.chooseLandToChange(g, ctx); return l && c.includes(l) ? [l] : []; } return (g.pilot.chooseShapeTargets ? g.pilot.chooseShapeTargets(g, c, sc.n || 1, { harm: sp.harm, upTo: sc.upTo, src, pt: sp.pt, onlyPT: !!sp.pt && !sp.types && !sp.subs && !sp.loseAbilities && !sp.colors, animate: !!(sp.types && (sp.types.add || sp.types.set || []).includes('creature')) && !sp.loseAbilities }) : c.slice(0, sc.n || 1)).filter(o => c.includes(o)).slice(0, sc.n || 1); });
     if (ctx.announcing) { const pk = ctx.picked && ctx.picked.get(e); if (pk && pk.length) ctx.aimed = pk.slice(); return false; }
   } else {
     if (ctx.announcing) return false;
@@ -9822,6 +9910,10 @@ function exilePlayers0(g, e, ctx, whose) {
     return ctx.randomPlayer ? [ctx.randomPlayer] : [];
   }
   if (whose === 'target_players') { if (!ctx.tpMulti || !ctx.tpMulti.has(e)) announceTargetPlayers(g, e, ctx, e.rd || {}); return (ctx.tpMulti.get(e) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp.game)); }   // T71
+  // e2 (lock hole, Omen Machine on its controller's own draw step: "that player exiles the top card of their library" exiled an
+  // opponent's card): a trigger of each player's step with the event this player's own is about this player
+  { const tr = ctx.trigger && (ctx.triggerRec || ctx.rec), ev = tr && tr.a && tr.a.trigger && tr.a.trigger.event;
+    if (['upkeep', 'draw_step', 'end_step', 'turn_begins'].includes(ev) && ctx.evt && ctx.evt.controller !== 'opp' && /\beach player'?s\b/i.test(String(tr.a.text || ''))) return [g]; }
   const tp = ctx.tpPick && ctx.tpPick.get(e);
   if (tp && tp.self) return [g];
   if (tp && tp.opp && !tp.opp.dead) return [tp.opp.game];
@@ -12064,8 +12156,9 @@ const DUR_WORDS = { turn: 'this turn', next_turn: 'until the end of your next tu
 function grant(g, o, rd, ctx, grp) {
   const T = g.table, mine = !T || T.active === g;
   const seq = g.turnSeq || 0;
-  o.playableUntil = rd.dur === 'exiled' ? Infinity : rd.dur === 'until_next_turn' ? seq : rd.dur === 'next_turn' || rd.dur === 'next_combat' ? seq + 1 : rd.dur === 'next_end_step' ? (mine ? seq : seq + 1) : rd.dur === 'next_upkeep' ? seq + 0.5 : seq;
+  o.playableUntil = rd.dur === 'exiled' ? Infinity : rd.dur === 'until_next_turn' ? seq : rd.dur === 'next_turn' || rd.dur === 'next_combat' ? seq + 1 : rd.dur === 'next_end_step' ? (mine && g.phase !== 'end' ? seq : seq + 1) : rd.dur === 'next_upkeep' ? seq + 0.5 : seq;
   playTurn(g, o);
+  // (e2: granted in your own end step, "until your next end step" runs through your next turn: Rocco, Street Chef)
   if (rd.dur === 'until_next_turn') o.playTurn = null;              // P15e: through the other players' turns, until your next turn
   o.playCombatEnd = rd.dur === 'next_combat' ? seq + 1 : null;      // T326 (Brazen Cannonade): ends with the combat of your next turn (Game#exilePlayable)
   o.playGroup = grp || null;
@@ -12722,6 +12815,25 @@ function putOf(g, e, ctx, rd, f) {
   if (rd.pool === 'each_hand') {
     // P15d: Show and Tell: each player in turn order chooses up to one card of those types from their hand; all enter at once
     // T48: `others` each other player / each opponent (not the source's controller), `anyNum` any number each, `legendary`
+    // e2 (Eureka, rd.repeat): starting with you, one card each, each entering as it is put; again until a round puts none
+    if (rd.repeat) {
+      if (ctx.announcing) return false;
+      const order = (g.table ? g.table.orderFrom(g) : [g]).filter(h => !h.eliminated);
+      let any = false;
+      for (let round = 0; round < 60; round++) {
+        let put = 0;
+        for (const h of order) {
+          const cands = h.you.hand.filter(o => o.def.isPermanent);
+          if (!cands.length) continue;
+          const one = ((h.pilot.chooseUpTo ? h.pilot.chooseUpTo(h, cands, 1, 'battlefield') : h.pilot.chooseCards(h, cands, 1, 'battlefield')) || []).find(o => cands.includes(o));
+          if (!one) continue;
+          h.note(`    ${h.name} puts ${one.def.name} onto the battlefield`); h.move(one, 'battlefield'); put++;
+        }
+        if (!put) break;
+        any = true;
+      }
+      return any;
+    }
     const order = (g.table ? g.table.orderFrom(g.table.active) : [g]).filter(h => !rd.others || h !== g), picks = [];
     for (const h of order) {
       const cands = h.you.hand.filter(o => rd.types.some(t => (t === 'permanent' ? o.def.isPermanent : o.def.types.has(t))) && (!rd.legendary || o.def.isLegendary));

@@ -120,7 +120,9 @@ function scopeOf(subj, e, a, def) {
     // T326: "Any number of target creatures become the color of your choice …" (Sway of Illusion): as many as the caster chooses,
     // none at least (the data's note naming the words is no filter)
     if (/^any number of target [a-z]+s$/.test(s) && !/\bcontrols?\b/.test(s)) return { k: 'target', filter: ft && ft.text && lc(ft.text) === s ? Object.assign({}, ft, { text: undefined }) : ft, n: 99, upTo: true, other: false };
-    return { k: 'target', filter: ft, n, upTo: /\bup to\b/.test(s), other: /\b(another|other) target\b/.test(s) };
+    // e2: "For each opponent, up to one target noncreature artifact they control" (Welcome to . . .): one per opponent (perOpp)
+    const perOpp = /^for each opponent, up to one target\b/.test(s) || /;\s*up to one per opponent$/.test(lc((f && f.text) || ''));
+    return Object.assign({ k: 'target', filter: ft, n, upTo: /\bup to\b/.test(s) || perOpp, other: /\b(another|other) target\b/.test(s) }, perOpp ? { perOpp: true } : {});
   }
   if (/^(each|all|other|non[a-z]+|[a-z-]+s)\b/.test(s) || (f && f.all)) {
     let flt = f && !f.or_self ? f : null;
@@ -514,7 +516,7 @@ function readAbility(a, def) {
       // T181: the quoted mana ability the shape itself gives ('... loses all land types and abilities and has "{T}: Add {C}."',
       // Ultima: sp.mana), filed beside it as a grant_ability with those words: the shape's (layers.js), not a second grant
       if ((r.sp.mana || []).length) for (const x of sibs) if (x !== e && x.op === 'grant_ability' && !x.rdBy && new RegExp('^\\{t\\}: add ' + r.sp.mana.map(u => '\\{' + u.toLowerCase() + '\\}').join('') + '\\.?$').test(lc(x.text).trim())) { try { Object.defineProperty(x, 'rdBy', { value: 'change_type', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } }
-      put(e, Object.assign({ form: 'shape', scope: r.scope, dur: r.dur, sp: r.sp, _t: T }, e.condition && (unl || r.dur.k === 'while_counter') ? { condRead: true } : {})); done = true; break;
+      put(e, Object.assign({ form: 'shape', scope: r.scope, dur: r.dur, sp: r.sp, _t: T }, e.condition && (unl || r.dur.k === 'while_counter' || (r.dur.k === 'while_src' && /^for as long as (?:you control (?:this [a-z]+|~)|(?:this [a-z]+|~) remains on the battlefield)$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, '')))) ? { condRead: true } : {})); done = true; break;   // (e2: the condition is the duration, Welcome to . . .)
     }
     if (!done && byWhole) { put(e, { form: 'by', by: byWhole[1], _t: T }); continue; }
     if (!done) put(e, { unread: (firstWords || e.text || a.text || '').slice(0, 120), _t: T });

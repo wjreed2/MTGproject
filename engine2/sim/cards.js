@@ -538,7 +538,11 @@ function buildDef(entry) {
     def.flipDef = fl;
   }
   if (face && def.otherFaces.length && def.layout === 'prepare' && !entry.isBack) {
-    def.prepDef = buildDef({ name: String(entry.name).split(' // ')[1] || entry.name + ' (spell)', qty: 1, row: { faces_json: row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
+    // e2: the card data may give the spell face no mana cost of its own (only the row's "{2}{B} // {B}"): the face's part of it
+    // (before, the prepared copy had no cost and could never be cast: Adventurous Eater, Pigment Wrangler)
+    let pfs = row.faces_json; if (typeof pfs === 'string') { try { pfs = JSON.parse(pfs); } catch (_) { pfs = null; } }
+    if (Array.isArray(pfs) && pfs[1] && !pfs[1].mana_cost && / \/\/ /.test(String(row.mana_cost || ''))) { const mc = String(row.mana_cost).split(' // ')[1]; if (mc) pfs = [pfs[0], Object.assign({}, pfs[1], { mana_cost: mc })].concat(pfs.slice(2)); }
+    def.prepDef = buildDef({ name: String(entry.name).split(' // ')[1] || entry.name + ' (spell)', qty: 1, row: { faces_json: pfs || row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
     def.entersPrepared = /enters prepared/i.test(def.text || '');
     def.replacements = def.replacements.filter(r => !/enters prepared/i.test(r.a.text || ''));
   }

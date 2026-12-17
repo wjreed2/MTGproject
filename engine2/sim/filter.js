@@ -30,6 +30,8 @@ function interpretText(text) {
   let rest = key;
   const preds = [];
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
+  // e2: "noncreature; up to one per opponent" (Welcome to . . .): the count is the effect's scope (up_to, each_opponent), not a quality
+  eat(/;\s*up to one (?:per|for each) (?:opponent|player)$/);
   // P35: "with mana value less than or equal to the number of cards in your hand", "power less than or equal to the number of
   // creatures you control" (read first, whole: the words of the count are the amount's, not
   // qualifiers of this filter): the count is an amount read/amount.js reads, counted for the source's controller as it is checked

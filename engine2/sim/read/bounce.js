@@ -57,6 +57,10 @@ function classify(e, rd, w0, at, a, def) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (/^if that spell is countered this way\b/.test(cond) || / instead of into (?:that player'?s|its owner'?s|their|his or her) graveyard$/.test(w)) return set('countered');   // a countered spell's "instead" destination (runList)
+  // e2 (Soulfire Grand Master): "The next time you cast an instant or sorcery spell from your hand this turn, put that card into your
+  // hand instead of into your graveyard as it resolves": a rider on that spell (Game#cast nextCastReturn; it returns as buyback does)
+  { const nc = /^the next time you cast an? ((?:instant or sorcery|instant|sorcery)) spell( from your hand)? this turn$/.exec(cond);
+    if (nc && /^put that card into your hand instead of into your graveyard as it resolves$/.test(w)) return set('next_cast_return', { types: nc[1].split(' or '), fromHand: !!nc[2], condRead: true }); }
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '');
   // T326: a buyback line filed as "if the buyback cost was paid, put this spell into your hand as it resolves" (Fanning the Flames):
