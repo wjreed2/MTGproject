@@ -662,10 +662,7 @@
     "Wyll's Reversal": [
      "the deck check never saw this work: 1—14 | You may choose new targets for that spell or ability.",
      "the deck check never saw this work: Choose target spell or ability with one or more targets.",
-     "the deck check never saw this work: Roll a d20 and add the greatest power among creatures you control.",
-     "the deck check never saw this work: You may choose new targets for the copy.",
-     "the engine can't yet do: 1—14 | You may choose new targets for that spell or ability.",
-     "the engine can't yet do: Choose target spell or ability with one or more targets."
+     "the deck check never saw this work: You may choose new targets for the copy."
     ]
    }
   },
@@ -2189,10 +2186,7 @@
      "the deck check never saw this work: At the beginning of each end step, if a creature card was put into your graveyard from anywhere this turn, create a 1/1 red Devil creature token with \"When this token dies, it deals 1 damage to any target.\""
     ],
     "Sower of Discord": [
-     "the deck check never saw this work: As this creature enters, choose two players.",
-     "the deck check never saw this work: Whenever damage is dealt to one of the chosen players, the other chosen player also loses that much life.",
-     "the engine can't yet do: As this creature enters, choose two players.",
-     "the engine can't yet do: Whenever damage is dealt to one of the chosen players, the other chosen player also loses that much life."
+     "the deck check never saw this work: As this creature enters, choose two players."
     ],
     "Unholy Annex // Ritual Chamber": [
      "the deck check never saw this work: At the beginning of your end step, draw a card.",
@@ -2392,10 +2386,6 @@
   "weak-titania-lands": {
    "hash": "26af48b532e5cc8e5fa0b3eb9dbb3e9c632b5c0b",
    "problems": {
-    "Case of the Locked Hothouse": [
-     "the deck check never saw this work: To solve — You control seven or more lands.",
-     "the engine can't yet do: To solve — You control seven or more lands."
-    ],
     "Druid Class": [
      "the deck check never saw this work: When this Class becomes level 3, target land you control becomes a creature with haste and \"This creature's power and toughness are each equal to the number of lands you control.\" It's still a land."
     ],
