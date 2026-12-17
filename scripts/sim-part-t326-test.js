@@ -16332,5 +16332,28 @@ for (const ai of [true, false]) row(`enters with Divination in op's graveyard: c
   check("Divination back in op's graveyard", dv.zone === 'graveyard' && H.z('op', 'graveyard').includes('Divination'), [dv.zone, H.z('op', 'graveyard')]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Bounty of the Hunt: "Distribute three +1/+1 counters among one, two, or three target creatures. For each +1/+1 counter you put on a
+// creature this way, remove a +1/+1 counter from that creature at the beginning of the next cleanup step." (read/remove_counter.js
+// 'undo_put'; effects.js ctx.putEach, the cleanup's delayed trigger))
+console.log("Bounty of the Hunt: three +1/+1 counters distributed now, each removed at the next cleanup step");
+for (const ai of [true, false]) row(`on Grizzly Bears and Gray Ogre: three counters this turn, none after the cleanup; Gray Ogre's own counter stays, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Bounty of the Hunt', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const gb = H.put('me:Grizzly Bears'), go = H.put('me:Gray Ogre'); go.counters = { '+1/+1': 1 };
+  H.ans.targets = ['Grizzly Bears', 'Gray Ogre'];
+  H.cast('me:Bounty of the Hunt', { keepTurn: true, pool: ['G', 'G', 'C', 'C', 'C'], aim: gb });
+  const ct = o => (o.counters || {})['+1/+1'] || 0;
+  check('three counters put this turn', ct(gb) + ct(go) === 4, [ct(gb), ct(go), H.log(/Bounty|counter/i, 6), H.asked]);
+  H.turn('op', {});
+  check('after the cleanup: Bears none, Gray Ogre back to its one', ct(gb) === 0 && ct(go) === 1, [ct(gb), ct(go), H.log(/Bounty|counter|cleanup/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bounty of the Hunt: one target: Grizzly Bears takes all three (5/5), back to 2/2 after the cleanup", () => {
+  const H = mk({ me: ['Bounty of the Hunt'], op: [], op2: [] }, { ai: false, cards });
+  const gb = H.put('me:Grizzly Bears');
+  H.cast('me:Bounty of the Hunt', { keepTurn: true, pool: ['G', 'G', 'C', 'C', 'C'], aim: gb });
+  check('Bears 5/5 this turn', gb.home.chars(gb).power === 5, gb.home.chars(gb).power);
+  H.turn('op', {});
+  check('Bears back to 2/2', (gb.counters || {})['+1/+1'] === 0 || !(gb.counters || {})['+1/+1'], gb.counters);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

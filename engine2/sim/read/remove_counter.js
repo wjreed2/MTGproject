@@ -53,6 +53,9 @@ function readWords(s, e) {
   let m;
   s = s.replace(/[.;]$/, '').replace(/^(?:then )?(?:you may )?/, '').trim();
   const may = /^you may /.test(s);
+  // T326 (Bounty of the Hunt): "For each +1/+1 counter you put on a creature this way, remove a +1/+1 counter from that creature at the
+  // beginning of the next cleanup step": the counters the distribute before it put, each creature its own (effects.js ctx.putEach)
+  if ((m = /^remove an? ([+-]\d\/[+-]\d) counter from that creature at the beginning of the next cleanup step$/.exec(s))) return { form: 'undo_put', kind: m[1], when: 'cleanup' };
   // T326: "put a charge counter on it or remove one from it" (Immard, the Stormcleaver; Jinxed Choker): one counter of the kind
   // the put half names (the data's counter_kind), from this permanent
   if (/^remove one from (?:it|~)$/.test(s) && e && e.counter_kind && e.target && e.target.object && e.target.object.or_self) return { form: 'kind', from: 'self', kind: lc(e.counter_kind), n: 1 };

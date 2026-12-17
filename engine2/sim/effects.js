@@ -5782,7 +5782,8 @@ const OPS = {
     const kinds = rd.kinds && rd.kinds.length ? rd.kinds : [kind];
     if (rd.distribute && targets.length > 0) {
       const split = distribution(g, targets, n, ctx);
-      targets.forEach((o, i) => { if (split[i] > 0) (o.home || g).addCounter(o, kind, split[i], by); });
+      ctx.putEach = [];   // T326 (Bounty of the Hunt: read/remove_counter.js 'undo_put'): the counters each one got (replacements included)
+      targets.forEach((o, i) => { if (split[i] > 0) { const c0 = (o.counters || {})[kind] || 0; (o.home || g).addCounter(o, kind, split[i], by); const d = ((o.counters || {})[kind] || 0) - c0; if (d > 0) ctx.putEach.push([o, d]); } });
     } else for (const o of targets) { const b = {}, m = rd.perObj ? F.quantity(g, e.n, Object.assign(Object.create(ctx), { obj: o }), 1) || 0 : n; if (rd.perObj && m <= 0) continue; for (const k of kinds) b[k] = m; (o.home || g).putCounters(o, b, by); }   // (T326 perObj: each target's own amount)
     if (isPT) g.sba();
     return targets.length > 0;
@@ -5837,6 +5838,13 @@ const OPS = {
     const rd = e.rd || RRC.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'remove counters: ' + rd.unread);
     if (rd.form === 'by') return false;
+    if (rd.form === 'undo_put') {   // T326 (Bounty of the Hunt): at the next cleanup step, one off each creature per counter it got
+      if (ctx.announcing) return false;
+      const each = (ctx.putEach || []).slice(), k = rd.kind;
+      if (!each.length) return false;
+      later(g, ctx, rd.when, () => { for (const [o, n] of each) { if (o.zone !== 'battlefield') continue; const have = (o.counters || {})[k] || 0, r = Math.min(n, have); if (r > 0) { (o.home || g).addCounter(o, k, -r); g.note(`    ${o.def.name}: ${r} ${k} counter(s) removed`); } } });
+      return true;
+    }
     if (rd.form === 'move') return moveFrom(g, e, ctx);         // the first half of a move (read/put_counter.js marks it): put_counter's
     const kind = rd.kind || e.counter_kind || '+1/+1';
     if (rd.form === 'energy') {
