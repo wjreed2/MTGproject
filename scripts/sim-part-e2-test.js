@@ -3104,6 +3104,18 @@ row('Point the Way', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Scorpion, Seething Striker: at the beginning of your end step, if a creature died this turn, target creature you control connives');
+row('Scorpion, Seething Striker', () => {
+  const H = mk({ me: ['Scorpion, Seething Striker', 'Savannah Lions', 'Hill Giant'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sc = H.put('me:Scorpion, Seething Striker'), sl = H.put('me:Savannah Lions'); sc.sick = sl.sick = false; H.put('op:Craw Wurm');
+  g.you.hand.splice(0); const hg = H.put('me:Hill Giant', 'library'); g.you.library.splice(g.you.library.indexOf(hg), 1); g.you.library.unshift(hg);
+  const n0 = g.you.graveyard.length;
+  H.turn('me', { attack: [['me:Savannah Lions', 'op']] }, { op: { blocks: { 'op:Craw Wurm': 'me:Savannah Lions' } } });
+  const ctr = (sc.counters && sc.counters['+1/+1']) || 0;
+  check('Lions died; end step: Scorpion connives (draws, discards a nonland card) and gets a +1/+1 counter', sl.zone === 'graveyard' && ctr === 1, [sl.zone, ctr, g.you.graveyard.map(o => o.def.name), H.log(/Scorpion|connive|discard/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -905,6 +905,20 @@ function mayMissingSac(def) {
     opts[0] = [sac, Object.assign({}, o0[0], { text: m[3] })];
   }
 }
+// e2 (Scorpion, Seething Striker): "target creature you control connives." filed only as its reminder's +1/+1 counter ("If you
+// discarded a nonland card"): the connive itself (701.50), the draw read/draw.js reads as form 'connive' (it puts the counter)
+function conniveFromCounter(def) {
+  for (const a of def.abilities || []) {
+    const effs = a && a.effects;
+    if (!Array.isArray(effs)) continue;
+    for (let i = 0; i < effs.length; i++) {
+      const e = effs[i];
+      if (!e || e.op !== 'put_counter' || e.counter_kind !== '+1/+1' || !/^if you discarded a nonland card$/i.test(String((e.condition && e.condition.text) || '').trim())) continue;
+      if (!/^(?:then )?(?:target [a-z ]+|this creature|~) connives\.?$/i.test(String(e.text || '').trim())) continue;
+      effs[i] = { op: 'draw', n: { kind: 'fixed', value: 1 }, target: e.target, text: e.text };
+    }
+  }
+}
 // e2 (Umori, the Collector): "As <this> enters, choose a card type.\nSpells you cast of the chosen type cost {1} less to cast."
 // filed as one replacement holding the cost reduction: the choice (read/choose.js, Game#_entered) and a static of its own
 function enterChoiceStatic(def) {
@@ -1299,6 +1313,7 @@ function finishDef(def) {
   if (def.keywords.has('devoid') && require('./read/keyword').kw1(def, 'devoid')) def.colors = [];
   enterChoiceStatic(def);                       // e2 (Umori): before the abilities are sorted by kind
   castOrCycle(def);                             // e2 (Drownyard Lurker): "When you cast or cycle ~" is two triggers
+  conniveFromCounter(def);                      // e2 (Scorpion, Seething Striker): a connive filed as its counter
   mayMissingSac(def);                           // e2 (Pippin's Bravery): the may's sacrifice the data left out
   flashPermStatic(def);                         // e2 (Hypersonic Dragon): a cast permission filed only as a restriction record
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
