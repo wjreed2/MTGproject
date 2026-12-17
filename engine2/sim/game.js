@@ -4114,7 +4114,8 @@ class Game {
     if (!rec.delayed && !rec.granted) this.armLater(src, rec, ctx, 'pre');
     if (doOnceEachTurn(rec)) {
       if (src.used['t' + rec.idx] === this.turnKey) { this.note(`    ${src.def.name}: already done this turn`); return; }
-      if (rec.run ? rec.run(this, ctx) : effects.run(this, rec.a.effects, ctx)) src.used['t' + rec.idx] = this.turnKey;
+      const u = src.used;   // (house5: the effect can move its own source, 400.7: a new object with fresh `used`; the old one's is marked)
+      if (rec.run ? rec.run(this, ctx) : effects.run(this, rec.a.effects, ctx)) u['t' + rec.idx] = this.turnKey;
     }
     else if (rec.run) rec.run(this, ctx); else effects.run(this, rec.a.effects, ctx);
     if (!rec.delayed && !rec.granted) this.armLater(src, rec, ctx, 'post');   // "… this turn" triggers the ability makes (603.7c)

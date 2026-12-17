@@ -1013,6 +1013,9 @@ function makePilot(options) {
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
     const add = (obj, mode) => {
       const pr = priority(g, obj); if (pr <= 0) return;
+      // house5: an alternative cost that sacrifices a land (Lava Dart's "Flashback—Sacrifice a Mountain") is not worth a land
+      // while the mana base is still short
+      if (mode !== 'hand' && landsInPlay(g) < 6 && (obj.def.alternative || []).some(a => a.name === mode && /\bsacrifice (?:a|an|one|two|three|\d+) (?:[a-z]+ )?(?:lands?|plains|islands?|swamps?|mountains?|forests?)\b/i.test(a.text || ''))) return;
       const info = mode === 'hand' ? handCast(g, obj) : g.castable(obj, mode); if (!info) return;
       if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) return;
       out.push({ obj, info, pr });

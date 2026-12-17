@@ -697,6 +697,11 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     if (ot && !/^(?:player or planeswalker|creature or planeswalker|creature or player|opponent or planeswalker|any target)$/.test(ot)) f.text = ot;
     if (Object.keys(f).length) rd.aim.filter = f;
   } else if (/^\s*to enchanted creature\b/.test(toW)) { rd.to = 'it'; rd.it = 'host'; }   // Tilonalli's Crown, Fatal Attraction
+  // house5: "Whenever another source you control deals exactly 1 damage to a permanent or player, ~ deals 2 damage to that
+  // permanent or player" (Ghyrson Starn): the one the event's damage was dealt to (damage-events.js: evt.to, else evt.victim),
+  // never the event's object (for a "source deals damage" trigger that is the source)
+  else if (/^\s*to that (?:permanent|creature|planeswalker) or player\b|^\s*to that player or (?:permanent|creature|planeswalker)\b/.test(toW) && !/\btargets?\b/.test(toW)
+    && /\bdeals? [^,.]*\bdamage to (?:a|an|any|another|one or more) (?:permanent|creature|planeswalker|player)s?(?: or (?:permanent|creature|planeswalker|player)s?)?\b/.test(lc(String(hd || '')))) { rd.to = 'it'; rd.it = 'dealt'; }
   else if (/\bto (?:it|that creature|that permanent|the creature|that planeswalker|that land|that artifact|that token|the token|this creature|them|those creatures)\b/.test(toW) && !/\btargets?\b/.test(toW)) {
     rd.to = 'it';
     rd.it = /\bto (?:it|that creature|the creature)\b/.test(toW) && prev && prev.rd && prev.rd.to === 'aim' ? 'aim' : 'evt';
