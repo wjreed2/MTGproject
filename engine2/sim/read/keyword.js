@@ -2057,6 +2057,7 @@ SPECIAL.warp = (def, lines) => {
   let cost = null, life = 0, n = 0;
   for (const l of lines) {
     if (!/\bwarp\b/i.test(l)) continue;
+    if (/^you may cast this card from your graveyard using its warp ability\.?$/i.test(l.trim()) && def.castSelfVia === 'warp') continue;   // e2: read/cost.js castSelf (Timeline Culler)
     const m = /^warp\s*(?:[\u2014-]\s*)?((?:\{[^}]+\})+)(?:,\s*pay (\d+) life)?\.?$/i.exec(l.trim());
     if (!m) return { unread: l };
     cost = m[1].toUpperCase(); life = m[2] ? +m[2] : 0; n++;

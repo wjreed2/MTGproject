@@ -354,7 +354,8 @@ function readAlt(a, def) {
   if (manaAlt(a)) return !a.condition || freeCondRead(a) ? { kind: 'alt_mana', cost: trim(a.cost), cond: (a.condition && a.condition.text) || null } : { unread: 'condition: ' + a.condition.text };
   // T57: the card's own "You may cast this card from your graveyard [if …]" line (castSelf: def.castSelfFrom, Game#castSelfOk)
   if (/^you may cast this card from exile\.?$/i.test(t)) { const cs = castSelf(def); if (cs && cs.zones && cs.zones.includes('exile') && !cs.extra) return { kind: 'cast_self' }; }   // T214 (Eternal Scourge)
-  if (/^you may cast this card from your graveyard using its mutate ability\.?$/i.test(t)) { const cs = castSelf(def); if (cs && cs.via === 'mutate') return { kind: 'cast_self', via: 'mutate' }; }   // T214 (Brokkos)
+  if (/^you may cast this card from your graveyard using its mutate ability\.?$/i.test(t)) { const cs = castSelf(def); if (cs && cs.via === 'mutate') return { kind: 'cast_self', via: 'mutate' }; }
+  if (/^you may cast this card from your graveyard using its warp ability\.?$/i.test(t)) { const cs = castSelf(def); if (cs && cs.via === 'warp') return { kind: 'cast_self', via: 'warp' }; }   // e2 (Timeline Culler)   // T214 (Brokkos)
   if (/^you may cast this card from your graveyard\b/i.test(t)) { const cs = castSelf(def); if (cs && cs.zones && !cs.extra && !/\b(?:by|rather than|in addition)\b/i.test(t)) return { kind: 'cast_self' }; }
   // T108: "[Ability word —] You may cast this card from your graveyard by <costs> in addition to paying its other costs" (castSelf extra)
   if (/^(?:[a-z' ]+ [—-] )?you may cast this card from your graveyard by .+ in addition to paying its other costs\.?$/i.test(t)) { const cs = castSelf(def); if (cs && cs.extra) return { kind: 'cast_self', extra: true }; }
@@ -990,6 +991,9 @@ function castSelf(def) {
   // T214: "You may cast this card from your graveyard using its mutate ability" (Brokkos): only for its mutate cost (cards.js
   // def.castSelfVia; Game#castable 'mutate' from the graveyard, legal.js / Game#castFromOptions offer it)
   if (/^using its mutate ability$/i.test(tail) && !m[1] && def && def.keywords && def.keywords.has && def.keywords.has('mutate')) return { zones: ['graveyard'], cond: null, via: 'mutate' };
+  // e2 (Timeline Culler): "using its warp ability": only for its warp cost (def.castSelfVia 'warp'; live/legal.js offers warp
+  // from the graveyard, altInfo; the warp's end-step exile as from the hand, Game#_resolve)
+  if (/^using its warp ability$/i.test(tail) && !m[1] && def && def.keywords && def.keywords.has && def.keywords.has('warp')) return { zones: ['graveyard'], cond: null, via: 'warp' };
   if (/^using its [a-z-]+ ability$/i.test(tail)) return { unread: 'cast from the graveyard with a keyword: ' + tail };   // (no keyword is offered from the graveyard yet: Game#castable / legal.js)
   const c = /^(?:if|as long as) (.+)$/i.exec(tail);
   if (c && condRead({ text: tail })) return { zones, cond: { text: tail } };

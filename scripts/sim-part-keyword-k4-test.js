@@ -410,7 +410,27 @@ for (const [name, land, warp] of [['Exalted Sunborn', 'Plains', 2], ['Weftstalke
   endStep(t, g);
   check('Weftstalker Ardent left and returned before the end step: it stays on the battlefield (400.7)', o.zone === 'battlefield');
 }
-{ const v = defOf('Timeline Culler').rdKw.warp; check('Timeline Culler: "cast from your graveyard using its warp ability" is unread (parked)', !!(v && v.unread), v); }
+{ // e2: Timeline Culler, "You may cast this card from your graveyard using its warp ability" (read/cost.js castSelf via 'warp')
+  const v = defOf('Timeline Culler').rdKw.warp; check('Timeline Culler: warp {B}, pay 2 life read; the graveyard line too (castSelfVia warp)', !!v && !v.unread && v.cost === '{B}' && v.life === 2 && defOf('Timeline Culler').castSelfVia === 'warp', v);
+  for (const who of ['AI', 'person']) {
+    const { t, g, put } = pod(['Timeline Culler'].concat(Array(5).fill('Swamp')), [], [], { human: who === 'person' });
+    lands(g, put, 'Swamp', 1);
+    const o = g.you.library.find(x => x.def.name === 'Timeline Culler'); g.move(o, 'graveyard');
+    const offered = who === 'person' ? LIVE.legalActions(g).some(a => a.card && a.card.name === 'Timeline Culler') : true;
+    const info = LIVE.quietly(g, () => LIVE.altInfo(g, o, 'warp'));
+    check(`${who}: from the graveyard, offered for its warp cost ({B} and 2 life)`, offered && !!info && info.cost.pips.length === 1 && info.cost.generic === 0 && info.cost.life === 2, info && info.cost);
+    check(`${who}: not for its mana cost from the graveyard`, !g.castable(o, 'hand'));
+    if (!info) continue;
+    const life0 = g.you.life, cast = Object.assign({}, info); delete cast.sac; cast.liveMode = 'warp';
+    g.cast(o, cast); resolveAll(t);
+    check(`${who}: it enters; 2 life paid`, o.zone === 'battlefield' && g.you.life === life0 - 2, [o.zone, g.you.life]);
+    endStep(t, g);
+    check(`${who}: exiled at the end step (warp), castable from exile on a later turn`, o.zone === 'exile' && !!o.warpedAt && !g.castable(o, 'exile'), o.zone);
+  }
+  const { g, put } = pod(['Timeline Culler', 'Swamp'], [], []); lands(g, put, 'Swamp', 1);
+  const o = g.you.library.find(x => x.def.name === 'Timeline Culler'); g.move(o, 'exile');
+  check('Timeline Culler in exile (not warped out): no warp from there', !LIVE.quietly(g, () => LIVE.altInfo(g, o, 'warp')));
+}
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 console.log('\nearthbend (701.66a): target land you control, chosen on the stack; a 0/0 land creature with haste, N +1/+1 counters; returns tapped when it dies or is exiled');
