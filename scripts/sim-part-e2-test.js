@@ -232,5 +232,46 @@ row('Eureka', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('From Father to Son: search for a Vehicle into your hand; cast from a graveyard (flashback): onto the battlefield instead');
+for (const fb of [false, true]) row('From Father to Son ' + (fb ? 'flashback' : 'from hand'), () => {
+  const H = mk({ me: ['From Father to Son', "Smuggler's Copter", 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  if (fb) H.put('me:From Father to Son', 'graveyard');
+  const ob = fb ? H.cast('me:From Father to Son', { from: 'graveyard', mode: 'flashback' }) : H.cast('me:From Father to Son');
+  check(`${fb ? 'flashback' : 'hand'}: cast`, !!ob, H.log(/Father|Copter/, 6));
+  const cz = (H.find("me:Smuggler's Copter", ['hand', 'library']) || {}).zone || (H.bf('me').some(n => /Copter/.test(n)) ? 'battlefield' : '?');
+  check(`${fb ? 'flashback: Copter onto the battlefield' : 'hand: Copter into the hand'}`, cz === (fb ? 'battlefield' : 'hand'), [cz, H.bf('me'), H.log(/Father|Copter|search/, 8)]);
+  if (fb) check('flashback: the spell exiled', H.find('me:From Father to Son', ['exile']) != null, H.z('me', 'exile'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Prepared (722.3): Adventurous Eater / Pigment Wrangler enter prepared; a copy of the prepare spell is cast, which unprepares it');
+row('Adventurous Eater', () => {
+  const H = mk({ me: ['Adventurous Eater // Have a Bite', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const ae = H.cast('me:Adventurous Eater');
+  check('entered prepared', !!ae && ae.zone === 'battlefield' && ae.prepared === true, ae && [ae.zone, ae.prepared]);
+  H.put('me:Gray Ogre');
+  const life0 = g.you.life;
+  H.aim(g, 'me:Gray Ogre'); g.you.pool.push('B');
+  const was = H.t.active; H.t.active = g; const ok = g.castPrepared(ae); H.settle(); H.t.active = was; g.you.pool.length = 0;
+  check('Have a Bite copy cast: a +1/+1 counter and 1 life', ok && (H.ctr('me:Gray Ogre') + H.ctr('me:Adventurous Eater')) === 1 && g.you.life === life0 + 1, [ok, H.ctr('me:Gray Ogre'), H.ctr('me:Adventurous Eater'), g.you.life - life0, H.log(/Bite|counter|life/, 6)]);
+  check('no longer prepared', ae.prepared === false, ae.prepared);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Pigment Wrangler', () => {
+  const H = mk({ me: ['Pigment Wrangler // Striking Palette', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const pw = H.cast('me:Pigment Wrangler');
+  check('entered prepared', !!pw && pw.prepared === true, pw && pw.prepared);
+  g.you.pool.push('R');
+  const was = H.t.active; H.t.active = g; const ok = g.castPrepared(pw); H.settle(); H.t.active = was; g.you.pool.length = 0;
+  check('Striking Palette copy cast', ok && pw.prepared === false, [ok, pw.prepared, H.log(/Palette/, 4)]);
+  const life0 = H.G('op').you.life;
+  H.cast('me:Lightning Bolt', { aim: 'player:op' });
+  check('the next instant is copied: 6 damage to op', H.G('op').you.life === life0 - 6, [H.life(), H.log(/Bolt|cop/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

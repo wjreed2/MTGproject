@@ -6748,6 +6748,12 @@ const OPS = {
         return OPS.reanimate(g, Object.assign({}, e, { op: 'reanimate', zone_from: 'exile' }), ctx);
       case 'put': return putOf(g, e, ctx, rd, f);
       case 'owner_put': case 'each_put_hand': return false;   // runList does these (the other player acts)
+      case 'search_instead': {
+        // e2 (read/play_from_zone.js, From Father to Son): the search before it, its card onto the battlefield instead of the hand
+        const p0 = rd.searchEff; if (!p0) return skip(g, ctx, 'search instead: no search');
+        const r0 = require('./read/search_library').read(p0, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
+        return OPS.search_library(g, Object.assign({}, p0, { rd: Object.assign({}, r0, { to: 'battlefield', tapped: !!rd.tapped }) }), ctx);
+      }
       case 'evt_player': {
         // e2 (read/play_from_zone.js 'evt_player': Omen Machine, Gate to the Aether, Wild Evocation): the player whose upkeep / draw
         // step it is acts on their own card the step before named: puts it onto the battlefield (may: asked), or casts it without

@@ -226,6 +226,9 @@ function classify(e, rd, w, at, def, a) {
   // a keyword's reminder or cost line filed as a play permission (flashback, retrace, escape …): the keyword's own part
   { const kw = /^(flashback|retrace|mayhem|escape|jump-start|disturb|harmonize|embalm|eternalize|unearth|encore|plot|foretell|madness|warp|sneak|blitz|aftermath|freerunning)\b/.exec(w);
     if (kw) { rd.form = 'by'; rd.by = 'keyword:' + kw[1]; return; } }
+  // e2 (Pigment Wrangler, Adventurous Eater): the data's restatement of "This creature enters prepared" (722.3): cards.js
+  // def.entersPrepared / def.prepDef; Game#castPrepared casts the copy (pilot.js, live/legal.js offer it)
+  if (def && def.prepDef && def.entersPrepared && /^this creature enters prepared\.?$/.test(String(at).trim()) && /^enters prepared(?:;|:) (?:while prepared, )?you may cast a copy of its (?:prepare )?spell\b/.test(w)) { rd.form = 'by'; rd.by = 'prepared'; return; }
   // e2 (Federation Resupply): the data's spelled-out beam me up reminder under the keyword's own line ("Beam me up {3}{W}"):
   // read/keyword.js 'beam me up' (Game#castable RETURN_ALT) casts it from the graveyard
   if (/^beam me up (?:\{[^}]+\})+$/.test(String(at).trim()) && /^cast from graveyard for (?:\{[^}]+\})+ if you also return a creature you control to its owner'?s hand$/.test(w)) { const k = def && require('./keyword').kw(def, 'beam me up'); if (k && !k.unread && !k.notPrinted) { rd.form = 'by'; rd.by = 'keyword:beam me up'; return; } }
@@ -351,6 +354,16 @@ function classify(e, rd, w, at, def, a) {
     const m = /^(?:the player )?(may put|puts|casts) it (?:onto the battlefield|without paying its mana cost if able)$/.exec(pw);
     if (m && (m[1] === 'casts' ? /without paying/.test(pw) && rd.free : /onto the battlefield$/.test(pw) && to === 'battlefield')) { rd.form = 'evt_player'; rd.act = m[1] === 'casts' ? 'cast' : 'put'; rd.may = m[1] === 'may put'; rd.free = rd.act === 'cast'; rd.words = pw; return; }
   }
+  // e2 (From Father to Son: "Search your library for a Vehicle card, reveal it, and put it into your hand. If this spell was cast from a
+  // graveyard, put that card onto the battlefield instead."): the branch's lone step is the search before it with its card onto the
+  // battlefield (read/search_library.js does the same for its own op, Embermouth Sentinel; effects.js runList skips the search when
+  // the "instead" branch's condition holds and this runs in its place: 'search_instead')
+  { const sm = a && /^put that card onto the battlefield( tapped)? instead$/.exec(w);
+    if (sm) { let br = null; const fb = xs => { for (const x of xs || []) if (x && !br) { if (x.op === 'branch' && (x.sub || []).length === 1 && x.sub[0] === e) br = x; else fb(x.sub); } }; fb(a.effects);
+      const p0 = br && (a.effects || []).find(x => x && x.op === 'search_library' && x.text);
+      const r0 = p0 && require('./search_library').read(p0, a, def);
+      if (r0 && !r0.unread && r0.form === 'search' && r0.n === 1 && r0.to === 'hand' && br.condition && require('./branch').isRead(br.condition)) {
+        rd.form = 'search_instead'; rd.tapped = !!sm[1]; Object.defineProperty(rd, 'searchEff', { value: p0, enumerable: false, configurable: true, writable: true }); return; } } }
   // e2 (Eureka): "Starting with you, each player may put a permanent card from their hand onto the battlefield. Repeat this process
   // until no one puts a card onto the battlefield": Show and Tell's put (pool 'each_hand'), one card each in turn order from you,
   // each entering as it is put, round after round until a whole round puts none (rd.repeat)
