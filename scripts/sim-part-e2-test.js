@@ -659,5 +659,25 @@ row('Nuka-Nuke Launcher', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Sygg: enters or transforms into Wanderwine Wisdom: a creature gains a combat-damage draw; transforms into Wanderbrine Shield: protection");
+row('Sygg, Wanderwine Wisdom', () => {
+  const N = 'Sygg, Wanderwine Wisdom';
+  const H = mk({ me: [N, 'Hill Giant', 'Plains', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const hg = H.put('me:Hill Giant'); hg.sick = false; H.put('me:Plains'); H.put('me:Island');
+  g.pilot.chooseOwnTargets = (gg, c) => (c.includes(hg) ? [hg] : c.slice(0, 1));
+  const sy = H.put('me:' + N); H.settle();
+  check('enters: the Giant gains the draw trigger, once', H.log(/Hill Giant gains "Whenever this creature deals combat damage/, 5).length === 1, H.log(/gains|Sygg/, 6));
+  H.turn('me', {});
+  check('paid {W} at the first main phase: Sygg, Wanderbrine Shield', /Wanderbrine/.test(sy.def.name), [sy.def.name, H.log(/transform|Sygg/, 4)]);
+  check('transforms into Shield: protection from each color', H.log(/protection/, 3).length > 0, H.log(/Sygg|protection/, 5));
+  H.turn('op', {});
+  const before = g.you.hand.length;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('paid {U}: back to Wanderwine Wisdom, its grant again', /Wanderwine/.test(sy.def.name) && H.log(/Hill Giant gains "Whenever this creature deals combat damage/, 8).length >= 2, [sy.def.name, H.log(/gains|Sygg/, 6)]);
+  check('the Giant connects: a card drawn besides the draw step', g.you.hand.length === before + 2, [before, g.you.hand.length, H.log(/draw|gains|Sygg|turn/i, 30)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
