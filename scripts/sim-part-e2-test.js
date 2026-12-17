@@ -921,5 +921,24 @@ row('Westvale Abbey', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Lae'zel's Acrobatics: exile your nontoken creatures, roll a d20; 1-9 back at the next end step; 10-20 back, exiled again, back at the end step");
+for (const [r, lab, hi] of [[0.2, '5', false], [0.9, '19', true]]) row("Lae'zel's Acrobatics (rolls " + lab + ')', () => {
+  const H = mk({ me: ["Lae'zel's Acrobatics", 'Hill Giant', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const hg = H.put('me:Hill Giant'), le = H.put('me:Llanowar Elves');
+  let mid = null, enters = 0;
+  H.turn('me', { main1: () => {
+    for (const h of H.t.games) h.rng = () => r;
+    const mv = g.move.bind(g); g.move = (o, z, ...rest) => { if (z === 'battlefield' && o && o.def && o.def.name === 'Hill Giant') enters++; return mv(o, z, ...rest); };
+    H.cast("me:Lae'zel's Acrobatics", { keepTurn: true }); H.settle();
+    mid = [hg.zone, le.zone];
+  } });
+  const back = g.bf.filter(o => ['Hill Giant', 'Llanowar Elves'].includes(o.def.name));
+  check('after it resolves, both exiled', mid && mid.every(z => z === 'exile'), [mid, H.log(/Acrobatics|roll|exile|return/i, 8)]);
+  check(hi ? 'the 10-20 row: back, exiled again, back at the end step (two entries)' : 'the 1-9 row: back once, at the end step', enters === (hi ? 2 : 1), enters);
+  check('at the next end step both are back', back.length === 2, [g.bf.map(o => o.def.name), H.log(/Acrobatics|return|end step/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

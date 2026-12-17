@@ -489,7 +489,10 @@ function classify(e, rd, w, at, def, a) {
   if (e.op === 'reanimate' && e.zone_from === 'graveyard' && e.zone_to === 'battlefield' && /^(?:if (?:you|they) (?:do|don'?t), )?return (?:that card|it) under your control\b/.test(w)) w = w.replace(/ under your control\b/, ' to the battlefield under your control');
   // T326 (Arden Angel, Tatsumasa): the card's own name as the object ("return Arden Angel from your graveyard"): this card (~)
   if (def && def.name) { const full = lc(def.name), short = full.split(/,| \/\/ /)[0].trim(); for (const nm of [full, short]) if (nm && w.includes(' ' + nm + ' ')) { w = w.split(' ' + nm + ' ').join(' ~ '); break; } }
-  const why = grammar(rd, w);
+  let why = grammar(rd, w);
+  // e2 (Lae'zel's Acrobatics): "Return those cards to the battlefield …, then exile them again.": the data files the exile as the
+  // effect after it (an exile of "them", the cards this returned); the return itself is the words before it
+  if (why === 'after: then exile them again' && a) { const L = listOf(a.effects, []), x = L[L.indexOf(e) + 1]; if (x && x.op === 'exile' && /^then exile them again\.?$/.test(lc(x.text))) why = null; }
   // T313 (Deathmist Raptor): the data cut "you may" off the effect's own words ("… you may return this card from your graveyard …"):
   // read/optional.js sees no choice, so nobody asked; gyReturn asks (rd.mayLost)
   if (!rd.may && rd.own && !/\bmay\b/.test(rd.own) && a && a.kind === 'triggered' && at.includes('you may ' + rd.own)) rd.mayLost = true;

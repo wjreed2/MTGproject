@@ -10479,6 +10479,14 @@ function removal(g, e, ctx, act) {
     if (g.table) g.table.settle();
     return true;
   }
+  // e2 (Lae'zel's Acrobatics): "Return those cards to the battlefield …, then exile them again": no object in the data; "them"
+  // is what the return before it put back (ctx.blinked)
+  if (!f && e.op === 'exile' && xr && xr.anaphor === 'it' && /^then exile them again\.?$/i.test(String(e.text || '').trim())) {
+    if (ctx.announcing) return false;
+    const back = (ctx.blinked || []).filter(o => o.zone === 'battlefield');
+    for (const o of back) act(o, o.home && o.home !== g ? o.home : undefined);
+    return back.length > 0;
+  }
   // "Destroy that land" with no object in the data (Price of Glory): the trigger's event object, still on the battlefield.
   if (!f && ctx.trigger && ctx.evt && ctx.evt.obj && (xr ? !!xr.anaphor : /^(?:destroy|exile|return) that (land|creature|artifact|enchantment|permanent)\b/i.test(String(e.text || '').trim()))) {
     if (ctx.announcing) return false;
