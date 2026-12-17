@@ -2313,6 +2313,7 @@ function evalRd(g, rd, ctx, src) {
       if (rd.v === 'countered_ab') return rec.some(o => !!o && !!o.def);
       // P33h: "a creature you controlled [or a token] was destroyed this way": its controller as it was destroyed (603.10a)
       if (rd.yours) return rec.some(o => !!o && !!o.def && ((rd.orToken && o.isToken) || ((ctx.diedCtl && ctx.diedCtl.get(o)) || o.home || o.controller) === g) && (rd.orToken && o.isToken ? true : RDI.fits(o, rd.kind)));
+      if (rd.min) return rec.filter(o => !!o && !!o.def && (!rd.card || !o.isToken) && RDI.fits(o, rd.kind)).length >= rd.min;   // T326 (Long Rest): "eight or more cards"
       return rec.some(o => (rd.player ? !o.def : !!o.def && (!rd.card || !o.isToken) && RDI.fits(o, rd.kind)));
     }
     case 'named_mode': { const o = src || (ctx && ctx.src); return !!(o && o.chosenMode === rd.mode); }   // POOLA (Game#active gates the record too)
@@ -2517,8 +2518,14 @@ function evalRd(g, rd, ctx, src) {
       return !!fk && ctx.milled.some(o => RDI.fits(o, fk));
     }
     case 'sac_was': {   // P33h: the permanent sacrificed to pay this ability's / this spell's cost (read/branch.js), as it last existed
+      if (rd.typesN) {   // T326 (Baba Lysaga): card types among all the permanents the cost sacrificed, as they last existed
+        const all = ctx && (ctx.sacrificedAll || (ctx.sacrificed ? [].concat(ctx.sacrificed) : null)); if (!all) return undefined;
+        const T = new Set(); for (const x of all) { const v = x && x.lki && x.lki.moves === x.moves ? x.lki.types : x && x.def && x.def.types; for (const t of v || []) if (['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery', 'tribal'].includes(t)) T.add(t); }
+        return T.size >= rd.typesN;
+      }
       const o = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor)) || (src && src.sacrificedFor) || null;
       if (!o || !o.def) return undefined;
+      if (rd.modified) { const lk = o.lki && o.lki.moves === o.moves ? o.lki : null; if (!lk) return undefined; return Object.values(lk.counters || {}).some(v => v > 0) || !!lk.equipped || !!lk.ownAura; }   // T326 (Lethal Throwdown, 700.9)
       return require('./read/discard').fits(o, rd.kind);
     }
     case 'sac_pt': {   // T5 (Witch's Oven): the creature sacrificed to pay the cost, its power / toughness as it last existed
@@ -2530,6 +2537,7 @@ function evalRd(g, rd, ctx, src) {
     case 'self_ctr': return src ? ((src.counters || {})[rd.kind] || 0) >= rd.n : undefined;   // T5 (Malcolm)
     case 'discarded': {
       if (!(ctx && ctx.discarded)) return undefined;
+      if (rd.kind) { const o = ctx.discarded[ctx.discarded.length - 1]; return !!o && require('./read/discard').fits(o, rd.kind); }   // T326 ("the discarded card was a Zombie card")
       return ctx.discarded.some(o => !rd.type || (rd.neg ? !o.def.types.has(rd.type) : o.def.types.has(rd.type)));
     }
     case 'card_type': {
@@ -2568,17 +2576,29 @@ function evalRd(g, rd, ctx, src) {
       const r = rd.cmdr ? h.bf.some(o => o.isCommander) : rd.hand ? rd.hand.includes(h.you.hand.length) : undefined;
       return r === undefined ? undefined : rd.neg ? !r : r;
     }
+    case 'aim_entered': {   // T326 (Malamet Battle Glyph): its target you control entered this turn
+      let o = null; if (ctx && ctx.picked) for (const xs of ctx.picked.values()) for (const x of xs || []) if (x && x.def && x.zone === 'battlefield' && (x.home || g) === g && g.isCreature(x)) { o = x; break; }
+      if (!o) return false;
+      return o.enteredTid === (g.table ? g.table.turnId() : g.turnKey);
+    }
     case 'that_pl': {
       if (rd.isYou) { const t = ctx && ctx.tpLast; return t ? !!t.self : undefined; }   // T326: "if that player is you": the player it targeted
       const ev = (ctx && ctx.evt) || {};
       // (T128: on a spell or ability no event names a player: "that player" is the player it targets, effects.js ctx.tpLast)
-      const tp = rd.who === 'that' && ctx && ctx.tpLast ? (ctx.tpLast.self ? g : ctx.tpLast.opp) : null;
+      const tp = rd.who === 'that' && ctx && (ctx.tpLast || (ctx.tpPick && [...ctx.tpPick.values()].filter(Boolean).pop())) ? ((x => (x.self ? g : x.opp))(ctx.tpLast || [...ctx.tpPick.values()].filter(Boolean).pop())) : null;
+      if (rd.who === 'ctl') {   // T326 (Isildur's Fateful Strike): the controller of what the step before acted on (as it last existed)
+        let o = ctx && ctx.removed && ctx.removed.def ? ctx.removed : null; if (!o && ctx && ctx.picked) for (const xs of ctx.picked.values()) if (xs && xs[0] && xs[0].def) { o = xs[0]; break; }
+        const h = o ? (o.zone === 'battlefield' ? o.home || g : (o.lki && o.lki.moves === o.moves && o.lki.g) || o.home || null) : null;
+        if (!h) return false;
+        return CMP[rd.cmp](rd.stat === 'hand' ? h.you.hand.length : h.you.life, rd.n);
+      }
       const p = rd.who === 'defending' ? ((src && g.attackPlan && g.attackPlan.get(src)) || ev.opp || ev.defender) : (ev.opp || ev.player || tp);
       const h = p ? (p.game || (p.you ? p : null)) : (rd.spells0 && myTurn(g) ? g : null);   // (P33d Impatience: "each player's end step" on your own turn is about you)
       if (!h) return false;                                  // no player the trigger is about: nothing to be true of
       if (rd.is === 'monarch') return !!h.you.monarch;
       if (rd.spells0) return (h.you.spellsThisTurn || 0) === 0;   // P33d (Impatience)
-      if (rd.lostLt != null) return h.lostThisTurn() < rd.lostLt;   // T191: "if that player lost less than 8 life this turn" (Lolth's emblem)
+      if (rd.lostLt != null) return h.lostThisTurn() < rd.lostLt;
+      if (rd.lostAny) return h.lostThisTurn() > 0;   // T326 (Thought-Stalker Warlock)   // T191: "if that player lost less than 8 life this turn" (Lolth's emblem)
       if (rd.is === 'poisoned') return (h.you.poison || p.poison || 0) > 0;
       if (rd.clause) { const r = controlClause(h, rd.clause, null); return r == null ? undefined : r; }   // T46
       if (rd.has) { const r = h.bf.some(o => o.def.types.has(rd.has) || hasSub(h, o, rd.has)); return rd.neg ? !r : r; }

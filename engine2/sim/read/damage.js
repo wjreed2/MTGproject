@@ -245,6 +245,14 @@ function walkAbility(effs, text, a, def, where) {
         if (plural && rd.amount == null && /\bdeal damage equal to their (power|toughness)\b/.test(lc(e.text))) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
       } else if (plural && !rd.unread) rd.unread = 'source: ' + c.subj;
     }
+    // T326: "you may destroy target artifact. If that artifact is put into a graveyard this way, this creature deals damage to that
+    // artifact's controller …" (Tuktuk Scrapper): in a branch right after the step that targeted it, "that <type>'s controller" is that
+    // target's controller (as it last existed: effects.js aim_ctl), not the event's
+    if (rd && rd.form === 'deal' && rd.to === 'player' && rd.player === 'evt_ctl' && h && h[2] === 0) {
+      const tm = /\bto that (artifact|creature|enchantment|land|permanent|planeswalker)'?s controller\b/.exec(lc(e.text));
+      const par = tm && holders.find(x => x[0].op === 'branch' && x[0].sub === h[1]), pp = par && par[2] > 0 ? par[1][par[2] - 1] : null;
+      if (pp && pp.op !== 'branch' && pp.target && pp.target.n_targets && ((pp.target.object && pp.target.object.types) || []).includes(tm[1] === 'permanent' ? (pp.target.object.types || [])[0] : tm[1])) { rd.player = 'aim_ctl'; Object.defineProperty(rd, 'after', { value: pp, enumerable: false, configurable: true }); }
+    }
     const nx = h && dieExileNext(h[1], h[2]);
     if (rd && rd.form === 'deal' && nx && nx.op === 'exile' && nx.condition && DIE_EXILE.test(lc(nx.condition.text))) { rd.dieExile = true; nx.rdBy = 'damage'; }
     else if (rd && rd.form === 'deal' && nx && nx.op === 'branch' && nx.condition && Array.isArray(nx.sub) && nx.sub.length === 1 && nx.sub[0] && nx.sub[0].op === 'exile' && DIE_EXILE.test(lc(nx.condition.text))) { rd.dieExile = true; nx.rdBy = 'damage'; }   // the same as a branch holding the exile (Pillar of Flame)

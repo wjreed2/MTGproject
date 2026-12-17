@@ -470,6 +470,9 @@ function readWith(a, line, selfName) {
     // T263: "Sacrifice one or more artifacts" (Radiant Lotus): any number from 1 (602.2b: chosen as it is paid), this one too when it is
     // of that kind; sac_x with oneOrMore (Game#activate passes them as ctx.removedAll: "for each artifact sacrificed this way")
     else if (c.sacrifice && /^one or more (artifact|creature|land|enchantment|permanent)s$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) rd.parts.push({ k: 'sac_x', kind: /^one or more ([a-z]+)s$/i.exec(String(c.sacrifice.text).trim())[1].toLowerCase(), oneOrMore: true });
+    // T326: "Sacrifice up to three permanents" (Baba Lysaga, Night Witch): any number from 0 to that many, this one too (sac_x upTo;
+    // Game#activate passes them as ctx.sacrificedAll)
+    else if (c.sacrifice && /^up to (two|three|four|five) (artifact|creature|land|enchantment|permanent)s$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) { const um = /^up to (\w+) ([a-z]+)s$/i.exec(String(c.sacrifice.text).trim()); rd.parts.push({ k: 'sac_x', kind: um[2].toLowerCase(), upTo: num(um[1]) }); }
     // "Sacrifice a creature you control with mana value X other than Sidisi" (Sidisi, Regent of the Mire): one permanent, X its mana value
     else if (c.sacrifice && /^with mana value x(?: other than [a-z0-9 ,'-]+)?$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct|mv_x)$/.test(p.k))) rd.parts.push({ k: 'sac_mv_x' });
     // FIX5 (D17): a count or several permanents in the sacrifice's own words ("two other creatures": Priest of Forgotten Gods;

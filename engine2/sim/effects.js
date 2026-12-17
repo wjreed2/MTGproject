@@ -892,6 +892,12 @@ function announce(g, list, ctx) {
           const ct = String(e.condition.text || '');
           // T211: "If target opponent controls more lands than you, …" (Tithe): the branch's own target player is chosen now (601.2c)
           if (playerWho(e) && (RB.read(e.condition) || {}).target && !(ctx.tpPick && ctx.tpPick.has(e))) chosenPlayer(g, e, ctx);
+          // T326 (Thought-Stalker Warlock): "Choose target opponent. If they lost life this turn, they …": the opponent the
+          // condition asks about is the target the clauses under it carry, chosen now (601.2c); the rest follow it (tpFollow)
+          if (ctx.tpLast === undefined && (RB.read(e.condition) || {}).k === 'that_pl' && /\bchoose target (?:opponent|player)\. /i.test(String(ctx.abilityText || (ctx.ability && ctx.ability.text) || ''))) {
+            const s = (e.sub || []).find(x => /^target_(?:opponent|player)$/.test(playerWho(x) || '') && !(ctx.tpPick && ctx.tpPick.has(x)));
+            if (s) chosenPlayer(g, s, ctx);
+          }
           if (/\bkicked\b|additional cost|\bwas paid\b|\bbargained\b|gift was promised|\bwas spent\b/i.test(ct) && F.condition(g, e.condition, ctx) !== true) continue;
           // "You may pay {X}. If you do, return another target … card with mana value X" (Relentless Dead): the target is
           // chosen now, X not yet known — any card X could be (the AI: one it can pay for); X is paid on resolution
@@ -9661,6 +9667,14 @@ function exileBy(g, e, ctx, rd) {
           return ev.zone === 'exile';
         }
       }
+      // T326: no event, one card just discarded by this ability ("Draw a card, then discard a card. If the discarded card was an artifact
+      // card, exile it from your graveyard", Leonardo da Vinci): "it" is that card
+      if (rd.it === 'event' && !ev && ctx.discarded && ctx.discarded.length === 1 && ctx.discarded[0] && ctx.discarded[0].zone === 'graveyard' && ctx.discarded[0] !== ctx.src) {
+        if (ctx.announcing) return false;
+        const o = ctx.discarded[0]; if (o.isToken) return false;
+        exileCard(o.home || g, o, rd); ctx.last = [o]; g.note(`    exile ${o.def.name} from the graveyard`);
+        return o.zone === 'exile';
+      }
       if (rd.it === 'self' && ctx.src && ctx.src.zone === 'graveyard') {
         if (ctx.announcing) return false;
         const o = ctx.src; exileCard(o.home || g, o, rd); ctx.last = [o];
@@ -9893,13 +9907,14 @@ function exileBy(g, e, ctx, rd) {
     case 'hand': {
       if (ctx.announcing) return false;
       const ff = Object.assign({}, f || {}, { zone: null, controller: null, all: null }, rd.dropText ? { text: null } : {});
-      const hs = exilePlayers(g, e, ctx, rd.whose === 'target' ? 'that' : rd.whose);
+      const hs = rd.whose === 'about' ? [aboutPayer(g, ctx)].filter(h => h && h.you && !h.eliminated) : exilePlayers(g, e, ctx, rd.whose === 'target' ? 'that' : rd.whose);
+      if (rd.whose === 'about' && !hs.length) return skip(g, ctx, 'exile: no controller of what it acted on');
       if (!hs.length && rd.whose !== 'you' && g.table) { const p = g.targetOpp && g.targetOpp(); if (p) hs.push(p.game); }
       ctx.last = [];
       for (const h of hs) {
         const cands = h.you.hand.filter(o => F.matches(h, ff, o, ctx.src) && (!rd.nonland || !o.def.isLand));
         if (!cands.length) continue;
-        const n = rd.anyNumber || rd.all ? cands.length : Math.min(cands.length, F.quantity(g, e.n, ctx, rd.n || 1) || rd.n || 1);
+        const n = rd.downTo != null ? Math.max(0, h.you.hand.length - rd.downTo) : rd.anyNumber || rd.all ? cands.length : Math.min(cands.length, F.quantity(g, e.n, ctx, rd.n || 1) || rd.n || 1);
         let picks;
         if (rd.all) picks = cands.slice();   // T6: "exile all cards from that player's hand" (read/exile.js rd.all)
         else if (rd.imprint && h === g) picks = (g.pilot.chooseImprintCard ? g.pilot.chooseImprintCard(g, cands, ctx.src) : [(cands.some(o => (o.def.colors || []).length) ? cands.filter(o => (o.def.colors || []).length) : cands).sort((a, b) => (g.pilot.keepValue ? g.pilot.keepValue(g, a) - g.pilot.keepValue(g, b) : a.def.mv - b.def.mv))[0]]).filter(Boolean);
@@ -11607,6 +11622,8 @@ function gyReturn(g, e, ctx) {
   else pool = [].concat(...seats.map(h => h.you.graveyard));
   if (rd.milled) { const ev = ctx.evt && ctx.evt.batch && ctx.evt.batch.events; pool = pool.filter(o => (ctx.milled || (ev ? ev.map(x => x.obj) : [])).includes(o)); }   // (P46: in a "whenever one or more cards are put into your graveyard from your library" trigger, the cards of that event)
   const ff = Object.assign({}, f, { text: rd.form === 'this_way' || rd.form === 'aura' || rd.perSeat || rd.greatest ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });
+  // T326 (Long Rest): "with different mana values" is the pick's rule (rd.differentMv below), not a quality of each card
+  if (rd.differentMv && ff.text) ff.text = String(ff.text).replace(/,?\s*(?:(?:with )?different mana values|that each have a different mana value)\b/i, '').trim() || null;
   const cands = pool.filter(o => o !== ctx.src && (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(o.home || holderOf(g, o) || g, ff, o, ctx.src, ctx.evt && ctx.evt.obj));
   let n = rd.n != null ? rd.n : (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
   // "for each <opt> vote, return a card …" (read/reanimate.js perEach): no such votes, none returned
@@ -13245,7 +13262,7 @@ function dmgPlayerRef(g, e, rd, ctx) {
     // controller"): no event object (a spell): the controller of what the step before destroyed / exiled (ctx.thatController)
     case 'evt_ctl': { const o = ev.obj; if (o && o.home) return pickOf(g, o.home); if (!o && ctx.thatController && ctx.thatController.you) return pickOf(g, ctx.thatController); if (o && o.oppOwned && o.opp) return { opp: o.opp }; const t = thatOppOf(g, ctx); return t ? { opp: t } : ev.controller === 'you' ? { self: true } : null; }
     // aim_ctl in a delayed trigger (Searing Blood: "when that creature dies this turn"): that creature's controller
-    case 'aim_ctl': { const af = rd.after, p = af && ctx.picked && (ctx.picked.get(af) || (af.rd && af.rd.to === 'it' && af.rd.it === 'aim' && af.rd.after && ctx.picked.get(af.rd.after))); const o = (p && p[0]) || (ctx.evt && ctx.evt.obj); return o && o.home ? pickOf(g, o.home) : null; }
+    case 'aim_ctl': { const af = rd.after, p = af && ctx.picked && (ctx.picked.get(af) || (af.rd && af.rd.to === 'it' && af.rd.it === 'aim' && af.rd.after && ctx.picked.get(af.rd.after))); const o = (p && p[0]) || (ctx.evt && ctx.evt.obj); const oh = o && (o.zone !== 'battlefield' && o.lki && o.lki.moves === o.moves && o.lki.g ? o.lki.g : o.home); return oh ? pickOf(g, oh) : null; }   // (T326: one that left, its controller as it last existed: Tuktuk Scrapper)
     case 'host_ctl': { const h = src && src.attachedTo; return h && h.home ? pickOf(g, h.home) : null; }
     case 'enchanted': { const p = src && src.enchantsPlayer; return p ? pickOf(g, p) : null; }
     case 'owner': { const o = ev.obj || (src && src.attachedTo); return o && o.ownerCard ? pickOf(g, o.ownerCard.h) : o && o.home ? pickOf(g, o.home) : null; }

@@ -8267,8 +8267,9 @@ class Game {
         // (T138: a subtype too, "Sacrifice X Clues" (Lonis, Cryptozoologist); and X is the creature card's power only for an
         // ability that returns one: otherwise any X from 1 to the number it can sacrifice, the AI's default all of them)
         // (T263 oneOrMore, "Sacrifice one or more artifacts", Radiant Lotus: this one too when it is of that kind; the AI's default one)
-        const cands = this.bf.filter(o => (o !== obj || p.oneOrMore) && o.zone === 'battlefield' && !o.phasedOut && (kind === 'permanent' || (kind === 'creature' ? this.isCreature(o) : kind === 'land' ? o.def.isLand : o.def.types.has(kind) || F.hasSub(this, o, kind))));
+        const cands = this.bf.filter(o => (o !== obj || p.oneOrMore || p.upTo) && o.zone === 'battlefield' && !o.phasedOut && (kind === 'permanent' || (kind === 'creature' ? this.isCreature(o) : kind === 'land' ? o.def.isLand : o.def.types.has(kind) || F.hasSub(this, o, kind))));
         if (!(a.effects || []).some(e => e && (e.op === 'reanimate' || e.op === 'return_from_gy'))) {
+          if (p.upTo) { X({ sacX: cands, sacKind: kind, sacXDflt: Math.min(p.upTo, cands.length), sacXMax: Math.min(p.upTo, cands.length), sacXMin: 0, sacWay: true }); c = Object.assign({}, c, { sacrifice: null }); break; }   // T326 (Baba Lysaga: "up to three", 0 allowed)
           if (!cands.length) return null;
           X({ sacX: cands, sacKind: kind, sacXDflt: p.oneOrMore ? 1 : cands.length, sacXMax: cands.length, sacWay: !!p.oneOrMore }); c = Object.assign({}, c, { sacrifice: null }); break;
         }
@@ -8674,8 +8675,8 @@ class Game {
     if (info.extra && info.extra.lifeX && info.x > 0) this.loseLife(info.x, { pay: true });
     if (info.extra && info.extra.sacX) {
       const ex = info.extra, n = this.pilot.chooseSacX ? this.pilot.chooseSacX(this, obj, ex) : ex.sacXDflt;
-      info.x = Math.max(1, Math.min(ex.sacXMax, n || ex.sacXDflt)); info.xChosen = true;   // (T138: X is chosen as the cost is paid)
-      const gone = this.pilot.chooseSacrifice(this, ex.sacX.filter(o => o.zone === 'battlefield'), info.x, obj);
+      info.x = ex.sacXMin === 0 ? Math.max(0, Math.min(ex.sacXMax, n == null ? ex.sacXDflt : n)) : Math.max(1, Math.min(ex.sacXMax, n || ex.sacXDflt)); info.xChosen = true;   // (T138: X is chosen as the cost is paid; T326 sacXMin 0: "up to three", none allowed)
+      const gone = info.x > 0 ? this.pilot.chooseSacrifice(this, ex.sacX.filter(o => o.zone === 'battlefield'), info.x, obj) : [];
       for (const o of gone) this.sacrifice(o);
       this.note(`    sacrifices ${gone.length} ${ex.sacKind}${gone.length === 1 ? '' : 's'}${ex.sacWay ? '' : ' (X=' + info.x + ')'}`);
       if (ex.sacWay) { sacWay = gone.slice(); info.x = undefined; info.xChosen = false; }   // T263: no X in its words; "for each artifact sacrificed this way" (ctx.removedAll)

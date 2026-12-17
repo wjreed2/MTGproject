@@ -421,6 +421,10 @@ function classify(e, rd, w, at, def, a) {
   // a hand
   if (from === 'hand') {
     const imprint = /^imprint\b/.test(at);
+    // T326 (Isildur's Fateful Strike): "If its controller has more than four cards in hand, they exile cards from their hand
+    // equal to the difference": the player who controlled what the step before acted on, down to that many cards (effects.js)
+    { const dm = /^if its controller has more than (\w+) cards? in (?:their )?hand, (?:they|that player) exiles? cards from their hand equal to the difference$/.exec(w);
+      if (dm && num(dm[1]) != null) return set('hand', { dropText: true, whose: 'about', chooser: 'owner', downTo: num(dm[1]), n: 1 }); }
     const theirsAt = /\btarget (?:opponent|player)\b/.test(at) && /\b(?:from it|their hand|that player's hand|target opponent's hand|target player's hand)\b/.test(w + ' ' + at);
     const whose = who === 'target_opponent' || who === 'target_player' || theirsAt ? 'target'
       : who === 'each_opponent' ? 'each_opponent' : /\bthat player'?s hand\b|\bfrom it\b|^that player exiles?\b[^.]*\btheir hand\b/.test(w) ? 'that' : 'you';

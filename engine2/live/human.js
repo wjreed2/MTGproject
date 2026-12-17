@@ -1118,7 +1118,8 @@ function makeHumanPilot(D) {
     },
     /** "Choose a number between 0 and 10" (Expel the Interlopers). */
     chooseSacX(g, src, ex) {
-      return D.askNumber({ what: 'sacrifice_x', card: src, text: `${src.def.name}: sacrifice how many ${ex.sacKind}s (X, 1 to ${ex.sacXMax})?`, min: 1, max: ex.sacXMax, dflt: ex.sacXDflt });
+      const lo = ex.sacXMin === 0 ? 0 : 1;   // (T326: "up to three", Baba Lysaga)
+      return D.askNumber({ what: 'sacrifice_x', card: src, text: `${src.def.name}: sacrifice how many ${ex.sacKind}s (${lo ? 'X, ' : ''}${lo} to ${ex.sacXMax})?`, min: lo, max: ex.sacXMax, dflt: ex.sacXDflt });
     },
     /** Exploit (702.110a): sacrifice one of these creatures, or none. */
     /** Devour (702.82a): sacrifice any number of these as it enters (none is allowed). */

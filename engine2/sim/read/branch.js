@@ -219,7 +219,7 @@ const READ = [
   [/^otherwise\b/, () => ({ k: 'otherwise' })],
   // P13: "If that creature dies this way" (Saw in Half), "If a creature is destroyed this way" (Noxious Gearhulk): what the
   // destroy before it actually put into a graveyard (not a target that was indestructible, regenerated or shielded)
-  [/^(?:then )?if (?:that creature|it|that permanent|that land|a creature|a permanent|an? (?:creature|permanent|artifact|enchantment|land)) (?:dies|is destroyed|is put into a graveyard) this way$/, () => ({ k: 'died_way' })],
+  [/^(?:then )?if (?:that creature|it|that permanent|that land|that artifact|that enchantment|a creature|a permanent|an? (?:creature|permanent|artifact|enchantment|land)) (?:dies|is destroyed|is put into a graveyard) this way$/, () => ({ k: 'died_way' })],
   // P33f (DET4 D1c-b): "If a creature card is put into a graveyard this way" (Come Back Wrong), "If a creature card is exiled
   // this way" (Raven Eagle, Deathgorge Scavenger), "If a creature card is revealed this way" (Doors of Durin), "If a Goblin is
   // sacrificed this way", "If a player / a Dinosaur is dealt damage this way" (Play with Fire, Screaming Nemesis, Marauding
@@ -236,6 +236,8 @@ const READ = [
   [/^if (another|an?) ([a-z ,-]+?) (?:is|was) returned(?: to (?:its owner'?s|your) hand)? this way$/, m => { const w = wayOf(m[2], 'returned'); return w ? Object.assign(w, m[1] === 'another' ? { other: true } : {}) : null; }],
   // "If a creature / Hero enters this way, it enters with N additional +1/+1 counters on it" (Recommission, Heroic Return): the
   // return before it put them on as it entered, on the ones of that kind (effects.js withCountersOf; filter.js 'way' 'entered')
+  // T326 (Long Rest): "If eight or more cards were returned to your hand this way": how many the return before it returned
+  [/^if (\w+) or more ([a-z ,-]+?) were returned(?: to (?:its owner'?s|your) hand)? this way$/, m => { const w = num(m[1]) != null && wayOf(m[2], 'returned'); return w ? Object.assign(w, { min: num(m[1]) }) : null; }],
   [/^if an? ([a-z ,-]+?) enters this way$/, m => wayOf(m[1], 'entered')],
   // T97: "If an Equipment is put onto the battlefield this way" (Armored Skyhunter): what the put before it put onto the
   // battlefield (filter.js 'way' 'put': ctx.enteredWay / ctx.putWay / ctx.last, on the battlefield now)
@@ -454,6 +456,9 @@ const READ = [
   [/^if a card with the chosen name (?:is|was) milled this way$/, () => ({ k: 'milled', named: true })],   // T300 (Predict): the name the ability chose (read/choose.js card_name: ctx.chosenName)
   [/^if (?:at least one |an? )([a-z ,-]+?) card (?:is|was) milled this way$/, m => (require('./discard').cardKind(m[1]) ? { k: 'milled', kind: m[1] } : null)],
   [/^if you discarded an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card(?: this way)?$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],
+  // T326: "If the discarded card was an artifact card" (Leonardo da Vinci), "a Zombie card" (Necromancer's Stockpile): the card the
+  // step before (or the cost) discarded, of that kind (read/discard.js cardKind; filter.js 'discarded' rd.kind)
+  [/^if the discarded card was an? ([a-z][a-z ]*?) card$/, m => { const kind = require('./discard').cardKind(m[1]); return kind && Object.keys(kind).length ? { k: 'discarded', last: true, kind } : null; }],
   [/^(?:then )?if an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card was discarded this way$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],   // T300 (Mog, Moogle Warrior): any player's discard of the step before (ctx.discarded)
   // ---- whose turn, designations
   // T23 (Verity Circle, Rhoda): "if it isn't being declared as an attacker": the becomes_tapped event was not the tap of the
@@ -598,6 +603,13 @@ const READ = [
   // P33h: "If the sacrificed creature was a Human" (Falkenrath Aristocrat), "was legendary" (Nasty End), "If the sacrificed
   // permanent was an artifact" (Foundry Helix): the permanent sacrificed to pay for this (an activation's cost: ctx.sacrificed;
   // a spell's additional cost: the spell's sacrificedFor), as it last existed on the battlefield (its card's types)
+  // T326: "If an outlaw was sacrificed this way" (Boneyard Desecrator; 700.15: Assassins, Mercenaries, Pirates, Rogues, Warlocks)
+  // T326: "If there were three or more card types among the sacrificed permanents" (Baba Lysaga: the cost's, ctx.sacrificedAll, as
+  // they last existed), "If the modified creature was sacrificed" (Lethal Throwdown: the additional cost's, 700.9: counters, an
+  // Equipment, or an Aura its controller controlled): kinds of sac_was (filter.js)
+  [/^if there were (\w+) or more card types among the sacrificed permanents$/, m => (num(m[1]) == null ? null : { k: 'sac_was', typesN: num(m[1]) })],
+  [/^if the modified creature was sacrificed$/, () => ({ k: 'sac_was', modified: true })],
+  [/^if an outlaw was sacrificed this way$/, () => ({ k: 'sac_was', kind: { subs: ['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'] } })],
   [/^if the sacrificed (creature|permanent) was (?:an? )?([a-z]+)$/, m => { const kind = require('./discard').cardKind(m[2]); return kind ? { k: 'sac_was', kind } : null; }],
   // T21: "as long as K-9 is untapped" (the card's own name, with a digit or a hyphen: WORDS' dash guard would take the tail's copy)
   [/^as long as ([a-z][a-z0-9' ,-]*?) is (attacking|blocking|tapped|untapped)$/, m => (/^(?:it|this|that|enchanted|equipped)\b/.test(m[1]) ? null : { k: 'state_named', name: m[1], what: m[2] })],
@@ -688,7 +700,7 @@ const READ_TAIL = [
   // what the object is: "If it's an artifact creature" (Blacksmith's Skill), "If it's legendary" (Gimli's Fury), "If it isn't a
   // land card", "If that land was nonbasic" (Choking Sands), "If this creature is a Warrior" (Figure of Destiny), "If this
   // enchantment isn't a creature" (Answered Prayers), "As long as enchanted permanent is a creature" (Gift of Wrath)
-  [/^(?:if|as long as) (it'?s|it is|it was|it isn'?t|it wasn'?t|that (?:land|permanent|creature|artifact|spell|card) (?:is|was|isn'?t|wasn'?t)|this (?:creature|land|enchantment|permanent|artifact) (?:is|isn'?t)|the exiled card is|enchanted (?:permanent|creature) is|equipped creature is) (?:an? )?([a-z][a-z ,'-]*?)(?: (card|spell))?$/, (m, t, raw) => {
+  [/^(?:if|as long as) (it'?s|it is|it was|it isn'?t|it wasn'?t|that (?:land|permanent|creature|artifact|spell|card) (?:is|was|isn'?t|wasn'?t)|that target (?:is|isn'?t)|this (?:creature|land|enchantment|permanent|artifact) (?:is|isn'?t)|the exiled card is|enchanted (?:permanent|creature) is|equipped creature is) (?:an? )?([a-z][a-z ,'/-]*?)(?: (card|spell))?$/, (m, t, raw) => {
     const subj = m[1], words = isWords(m[2], raw); if (!words) return null;
     const who = /^this /.test(subj) ? 'self' : /^(?:enchanted|equipped) /.test(subj) ? 'host' : /^the exiled card/.test(subj) ? 'exiled' : 'it';
     // T165: "If that land is a Plains" (Emeria Shepherd): the object of that type the ability is about (the land that entered),
@@ -718,6 +730,9 @@ const READ_TAIL = [
   [/^as long as (?!(?:enchanted|equipped|target|that|another|each|a|an|this|it)\b)([a-z][a-z ,'-]*?) has (\w+) or more (?:([a-z+\/0-9-]+) )?counters on (?:it|him|her)$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) && num(m[2]) != null ? { k: 'counters', who: 'self', kind: m[3] || null, cmp: '>=', n: num(m[2]) } : null)],   // Vadmir, New Blood; Ezio (any counters)
   [/^if (?!(?:enchanted|equipped|target|that|another|each|a|an|it)\b)([a-z][a-z ,'-]*?|this creature) dealt damage to another creature this turn$/, (m, t, raw) => (m[1] === 'this creature' || nameWord(m[1].split(' ')[0], raw) ? { k: 'hit_other' } : null)],   // Wolverine, Best There Is
   [/^if there are (\w+) or more cards exiled with (?:this \w+|~|it)$/, m => (num(m[1]) == null ? null : { k: 'exiled_n', n: num(m[1]) })],   // River Song's Diary
+  // T326 (Profane Procession): "Then if there are three or more cards exiled with Profane Procession": the card's own name
+  // (the data keeps it, capitalized, where the rules text says ~)
+  [/^(?:then )?if there are (\w+) or more cards exiled with [a-z][a-z' ,-]*$/, (m, t, raw) => (num(m[1]) == null || !/ exiled with [A-Z][^ ]*(?: (?:of|the|[A-Z][^ ]*))*$/.test(String(raw || '').trim()) ? null : { k: 'exiled_n', n: num(m[1]) })],
   [/^as long as (?:equipped|enchanted) creature is (un)?tapped$/, m => ({ k: 'host_tapped', neg: !!m[1] })],   // Sword of the Paruns
   [/^(?:as long as )?the top card of your library is (white|blue|black|red|green)$/, m => ({ k: 'top_colour', c: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],   // Vampire Nocturnus (its "as long as" lost)
   [/^(?:as long as )?(?:this creature|it) has (\w+) or more counters on it$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: null, cmp: '>=', n: num(m[1]) })],   // Warden of the Inner Sky (its "as long as" lost)
@@ -878,6 +893,15 @@ const READ_TAIL = [
   // of the Accord), "if that player controls a Plains" (Spiritual Sanctuary), "if that player is the monarch" (M'Baku),
   // "if defending player is poisoned" (Septic Rats), "if defending player controls no Walls" (Siege Dragon)
   [/^if (that|defending) player has (\w+) or (fewer|less|more) (cards in hand|life)$/, m => (num(m[2]) == null ? null : { k: 'that_pl', who: m[1], stat: STAT[m[4]], cmp: m[3] === 'more' ? '>=' : '<=', n: num(m[2]) })],   // (T79: 'or more' too: Misers' Cage, Ebony Owl Netsuke)
+  // T326: "choose target opponent. If they lost life this turn" (Thought-Stalker Warlock), "If target player has exactly 10 life"
+  // (Hidetsugu's Second Rite: the target of the damage under it), "If its controller has more than four cards in hand" (Isildur's
+  // Fateful Strike: the controller of the permanent the step before acted on, as it last existed)
+  [/^if (?:they|that player) lost life this turn$/, () => ({ k: 'that_pl', who: 'that', lostAny: true })],
+  [/^if target player has exactly (\w+) life$/, m => (num(m[1]) == null ? null : { k: 'that_pl', who: 'that', stat: 'life', cmp: '=', n: num(m[1]) })],
+  [/^if its controller has more than (\w+) cards in hand$/, m => (num(m[1]) == null ? null : { k: 'that_pl', who: 'ctl', stat: 'hand', cmp: '>', n: num(m[1]) })],
+  // T326: "Choose target creature you control and target creature you don't control. If the creature you control entered this turn"
+  // (Malamet Battle Glyph): the one of its targets you control
+  [/^if the creature you control entered this turn$/, () => ({ k: 'aim_entered' })],
   [/^if that player is you$/, () => ({ k: 'that_pl', who: 'that', isYou: true })],   // T326: the target player the ability chose (The Ghoul, Gunslinger; filter.js ctx.tpLast)
   [/^if (that|defending) player controls more (lands|creatures) than (you|each other player)$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: m[3] === 'you' ? 'you' : 'each' })],
   // T5: "if that player has more cards in hand / more life than each other player" (Battle Angels of Tyr)
@@ -1111,7 +1135,8 @@ const ATT = new Set(['enchanted', 'equipped']);
 const nameWord = (w, raw) => new RegExp('\\b' + w.charAt(0).toUpperCase() + w.slice(1) + '\\b').test(String(raw || ''));
 /** "artifact creature" -> [['artifact','creature']]; "Kraken, Leviathan, Octopus, or Serpent creature" -> each with creature. */
 function isWords(phrase, raw) {
-  const alts = phrase.split(/,? or |, /).map(a => a.trim().replace(/^an? /, '').split(' ').filter(Boolean));
+  // (T326: "white and/or blue", Lithomantic Barrage: either, or both)
+  const alts = phrase.split(/,? or |, | and\/or /).map(a => a.trim().replace(/^an? /, '').split(' ').filter(Boolean));
   if (!alts.length || alts.some(a => !a.length)) return null;
   for (const a of alts) for (const w of a) {
     const base = w.replace(/^non-?/, '');
