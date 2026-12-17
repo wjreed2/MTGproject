@@ -16165,5 +16165,24 @@ for (const ai of [true, false]) row(`sacrifice Gray Ogre, name a card in op's ha
   check("op2 keeps Mind Stone", H.z('op2', 'hand').includes('Mind Stone'));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Faces of the Past: whenever a creature dies, tap all untapped creatures that share a creature type with it or untap all tapped creatures that share a creature type with it");
+for (const ai of [true, false]) row(`op's Llanowar Elves dies: ${ai ? 'AI taps' : 'the person picks tap:'} op's Elvish Mystic; Hill Giant (no shared type) stays untapped, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Faces of the Past', 'Lightning Bolt'], op: ['Llanowar Elves', 'Elvish Mystic', 'Hill Giant'], op2: [] }, { ai, cards });
+  H.put('me:Faces of the Past'); const le = H.put('op:Llanowar Elves'), em = H.put('op:Elvish Mystic'), hg = H.put('op:Hill Giant');
+  if (!ai) H.ans.modes = [0];
+  H.cast('me:Lightning Bolt', { keepTurn: true, pool: ['R'], aim: le });
+  check('Llanowar Elves died', le.zone === 'graveyard', le.zone);
+  check("op's Elvish Mystic tapped", em.tapped === true, [em.tapped, H.log(/Faces|tap/i, 4), H.asked]);
+  check('Hill Giant untapped', !hg.tapped);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Faces of the Past: the person picks untap: my tapped Elvish Mystic untaps, op's untapped Hill Giant unchanged", () => {
+  const H = mk({ me: ['Faces of the Past', 'Lightning Bolt', 'Elvish Mystic'], op: ['Llanowar Elves', 'Hill Giant'], op2: [] }, { ai: false, cards });
+  H.put('me:Faces of the Past'); const le = H.put('op:Llanowar Elves'), mine = H.put('me:Elvish Mystic'); mine.tapped = true; const hg = H.put('op:Hill Giant');
+  H.ans.modes = [1];
+  H.cast('me:Lightning Bolt', { keepTurn: true, pool: ['R'], aim: le });
+  check('my Elvish Mystic untapped', !mine.tapped, [mine.tapped, H.log(/Faces|tap/i, 4)]);
+  check('Hill Giant untapped still', !hg.tapped);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

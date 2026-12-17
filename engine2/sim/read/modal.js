@@ -155,6 +155,9 @@ function readChoice(e, words) {
   // T326: "then put two cards from your hand both on top of your library or both on the bottom of your library" (Dream Cache)
   if (opts.length === 2 && /\bput (?:two|three|\d+) cards from your hand both on top of your library or both on the bottom of your library\b/.test(w) && opts.every(o => [].concat(o).length === 1 && [].concat(o)[0] && [].concat(o)[0].op === 'tuck')) return { form: 'choice' };
   if (opts.length === 2 && /^(?:destroy|exile) all [a-z ]+ or all [a-z ]+\./.test(w)) return { form: 'choice' };
+  // T326: "tap all untapped creatures that share a creature type with it or untap all tapped creatures that share a creature type
+  // with it" (Faces of the Past): one of the two, chosen as it resolves
+  if (opts.length === 2 && /\btap all untapped ([a-z ]+?) or untap all tapped \1\.?$/.test(w) && [].concat(opts[0]).length === 1 && [].concat(opts[0])[0].op === 'tap' && [].concat(opts[1]).length === 1 && [].concat(opts[1])[0].op === 'untap') return { form: 'choice' };
   // T217: "Choose odd or even. <Destroy / Exile / Return> each creature with mana value / power of the chosen quality." filed as
   // two modes, one per quality (Extinction Event, Mutinous Massacre, Zimone's Hypothesis): the choice is made as it resolves
   if (opts.length === 2 && /^(?:then )?choose odd or even\. (?:destroy|exile|return) each creature with (?:mana value|power) of the chosen quality\b/.test(w)
