@@ -4932,7 +4932,11 @@ const OPS = {
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'explore: how many times');
     const at = who.bfEntries || 0, wasOn = who.zone === 'battlefield';
     const h = (wasOn && who.home) || g;                                            // its controller (last known, once it has left)
-    for (let i = 0; i < n && !h.over; i++) {
+    // e2 (Topography Tracker, read/explore.js TWICE): each "instead it explores, then it explores again" its controller has doubles
+    // every explore of a creature still under that control (614.5: each applies once to each explore)
+    let N = n;
+    if (wasOn && (who.home || g) === h && (h.isCreature ? h.isCreature(who) : true)) for (const o of h.bf) if (!o.neutered && o.def && (o.def.replacements || []).some(r => r && r.a && RXP.TWICE.test(String(r.a.text || '').trim()))) N *= 2;
+    for (let i = 0; i < N && !h.over; i++) {
       const still = wasOn && who.zone === 'battlefield' && (who.bfEntries || 0) === at && (who.home || g) === h;
       const card = h.you.library[0] || null, land = !!(card && card.def.isLand);
       if (!card) { h.note(`    ${who.def.name} explores: the library is empty`); if (still) h.addCounter(who, '+1/+1', 1); }   // no land revealed: 'otherwise'

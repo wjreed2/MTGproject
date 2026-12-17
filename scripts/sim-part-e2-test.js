@@ -1697,5 +1697,23 @@ row('They Came from the Pipes', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Topography Tracker: when it enters, create a Map token; if a creature you control would explore, instead it explores, then it explores again');
+row('Topography Tracker', () => {
+  const H = mk({ me: ['Topography Tracker', 'Topography Tracker', 'Hill Giant', 'Gray Ogre', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Topography Tracker'); H.settle();
+  const maps = () => g.bf.filter(x => /Map/.test(x.def.name));
+  check('it enters: a Map token', maps().length === 1, g.bf.map(x => x.def.name));
+  const hg = H.put('me:Hill Giant'); H.put('me:Gray Ogre', 'library'); H.put('me:Craw Wurm', 'library');
+  g.pilot.chooseExploreGraveyard = () => true;
+  const T = g.table; T.active = g; g.phase = 'main1';
+  H.activate('me:' + maps()[0].def.name, 0, { aim: 'me:Hill Giant', pool: ['C'], keepTurn: true });
+  check('the Map: the Hill Giant explores twice (two nonland cards: two +1/+1 counters, both into the graveyard)', (hg.counters || {})['+1/+1'] === 2 && H.log(/Hill Giant explores/).length === 2 && g.you.graveyard.length === 2, [hg.counters, H.log(/./, 6)]);
+  H.put('me:Topography Tracker'); H.settle();
+  const n0 = H.log(/Hill Giant explores/).length;
+  H.activate('me:' + maps()[0].def.name, 0, { aim: 'me:Hill Giant', pool: ['C'], keepTurn: true });
+  check('two Trackers: each applies to each explore: four explores', H.log(/Hill Giant explores/).length - n0 === 4, [H.log(/Hill Giant explores/).length - n0, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

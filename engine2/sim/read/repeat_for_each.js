@@ -55,6 +55,9 @@ function subRd(x, a, def) { if (x.rd) return x.rd; const R = { lose_life: './los
 function readWords(s, e, a, kind, def) {
   let m;
   const sub = (e.sub || []).filter(Boolean), sub0 = sub[0];
+  // e2 (Topography Tracker): "instead it explores, then it explores again": the explore replacement (read/explore.js TWICE;
+  // effects.js explore doubles each explore)
+  if (require('./explore').TWICE.test(String((a && a.text) || '').trim())) return { form: 'by', by: 'explore' };
   // T326 (Mysterious Stranger): "for each graveyard with an instant or sorcery card in it, exile target instant or sorcery card from
   // that graveyard": one target per such graveyard, chosen as it goes on the stack (effects.js 'gy_each_exile'); the exile under it
   // is this reading's (rdBy)
