@@ -1348,7 +1348,7 @@ function tokenForms(name, s, def) {
   // Brenard, Ginger Sculptor): the static's own subject, where the card data holds that group (applies_to sub)
   if (!out.length && new RegExp("^each creature you control that['’]?s an? (?:[a-z]+ or an? )?" + N + "(?: or an? [a-z]+)? (?:gets|has)\\b").test(s) && def && tokenAbilityHas(def, x => x.kind === 'static' && x.applies_to && x.applies_to.controller === 'you' && (x.applies_to.sub || []).some(u => String(u).toLowerCase() === noun))) out.push('subject');
   if (!out.length && new RegExp('^' + N + ' you control have all activated abilities of ').test(s) && def && def.inherits && def.inherits.holders && def.inherits.holders.sub === noun) out.push('grant');
-  { const c = new RegExp('^(tap (?:a|an|one|two|three|four|five|x|\\d+) untapped ' + N + ' you control): ').exec(s);
+  { const c = new RegExp('^(?:(?:\\{[^}]+\\})+, (?:\\{t\\}, )?|\\{t\\}, )?(tap (?:a|an|one|two|three|four|five|x|\\d+) untapped ' + N + ' you control): ').exec(s);   // (e2: after the mana and {T}, Apothecary White)
     if (!out.length && c && def && tokenAbilityHas(def, x => x.cost && String(x.cost.other || '').toLowerCase() === c[1])) out.push('cost_tap'); }
   // T181: a trigger head about the kind ("Whenever an Army you control deals combat damage to a player", Sauron, the Dark Lord):
   // the trigger reader's subject (its own unread keeps the card out), not a token the keyword makes or counts

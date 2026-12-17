@@ -1592,5 +1592,18 @@ row('Mole Man, Moloid Master', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Apothecary White: whenever you attack, a Food for each player attacked; {W}, {T}, tap X untapped Foods: X 1/1 Humans');
+row('Apothecary White', () => {
+  const H = mk({ me: ['Apothecary White', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ap = H.put('me:Apothecary White'), hg = H.put('me:Hill Giant'); ap.sick = hg.sick = false;
+  H.turn('me', { attack: [['me:Apothecary White', 'op'], ['me:Hill Giant', 'op2']] });
+  const foods = g.bf.filter(o => o.isToken && o.def.name === 'Food');
+  check('two players attacked: two Food tokens; Apothecary (vigilance) untapped', foods.length === 2 && !ap.tapped, [foods.length, ap.tapped]);
+  const r = H.activate('me:Apothecary White', 0, { x: 2, pool: ['W'] });
+  const humans = g.bf.filter(o => o.isToken && o.def.name === 'Human');
+  check('X = 2: both Foods tapped, Apothecary tapped, two 1/1 white Humans', !!r && humans.length === 2 && foods.every(f => f.tapped) && ap.tapped && g.chars(humans[0]).power === 1, [r, humans.length, foods.map(f => f.tapped), H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
