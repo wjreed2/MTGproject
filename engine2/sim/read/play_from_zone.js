@@ -238,6 +238,10 @@ function classify(e, rd, w, at, def, a) {
   if (/^splice onto (?:arcane|instant or sorcery) (?:\{[^}]+\})+$/.test(String(at).trim()) && /^as you cast an? (?:arcane|instant or sorcery) spell, you may reveal this card from your hand and pay its splice cost\. if you do, add this card'?s effects to that spell$/.test(w)) { const k = def && require('./keyword').kw(def, 'splice'); if (k && !k.unread && !k.notPrinted && def.splice) { rd.form = 'by'; rd.by = 'keyword:splice'; return; } }
   if (/\bdiscover (\d+|x)\b/.test(w)) { const m = /\bdiscover (\d+|x)\b/.exec(w); rd.form = 'by'; rd.by = 'discover'; rd.n = m[1] === 'x' ? 'x' : +m[1]; if (rd.n === 'x' && /^(?:x,? where x is )?(?:that creature|it)'?s toughness$/i.test(String((e.n && e.n.formula) || '').trim())) rd.nOf = 'evt_toughness'; return; }   // K4: the entering / dying creature's toughness (Pantlaza, Dinosaur Egg)
   if (/exile cards from the top of your library until you exile a nonland card that costs less/.test(w)) { rd.form = 'by'; rd.by = 'cascade'; return; }
+  // T326 batch 12: a granted '"{8}, {T}: Discover 10."' whose effect the data spells out as discover's reminder (Swashbuckler's Whip;
+  // 701.57a): discover N, as effects.js runs it
+  { const dk = /"?\{[^"]*?: discover (\d+)\.?"?/.exec(lc(at)), rm = /^exile cards from the top of your library until you exile a nonland card with mana value (\d+) or less\. cast it without paying its mana cost or put it into your hand\.(?: put the rest on the bottom (?:of your library )?in a random order\.?)?$/.exec(w.trim());
+    if (dk && rm && dk[1] === rm[1]) { rd.form = 'by'; rd.by = 'discover'; rd.n = +dk[1]; return; } }
   // e2 (Averna, the Chaos Bloom): "As you cascade, you may put a land card from among the exiled cards onto the battlefield tapped":
   // Game#cascade does it (asks the may)
   if (/^as you cascade, you may put a land card from among the exiled cards onto the battlefield tapped$/.test(w)) { rd.form = 'by'; rd.by = 'cascade'; return; }
@@ -293,6 +297,8 @@ function classify(e, rd, w, at, def, a) {
   if (from === 'graveyard' && def && def.layout === 'adventure' && a && a.kind === 'triggered' && /^you may cast it from your graveyard as an adventure until the end of your next turn$/.test(w)) { rd.form = 'gy_self_adventure'; rd.dur = 'next_turn'; return; }
   // e2 (Me, the Immortal): the data kept only the tail "by discarding two cards in addition to paying its other costs" of "You
   // may cast this card from your graveyard by …": the card's own graveyard cast, read whole by read/cost.js castSelf (def.castSelfExtra)
+  // T326 batch 12 (Risen Executioner): "You may cast this creature from your graveyard if you pay {1} more …": castSelf's line
+  if (def && /^you may cast this creature from your graveyard$/.test(w)) { const cs = require('./cost').castSelf(def); if (cs && cs.more) { rd.form = 'by'; rd.by = 'cast_self'; return; } }
   if (def && /^by .+ in addition to paying its other costs$/.test(w) && /(?:^|\.\s)you may cast this card from your graveyard by .+ in addition to paying its other costs\b/.test(at)) { const cs = require('./cost').castSelf(def); if (cs && !cs.unread && cs.extra) { rd.form = 'by'; rd.by = 'cast_self'; return; } }
   if (/\b(?:you may )?cast this card from (?:your graveyard|exile)\b/.test(w) || (!w && e.target == null && /^(graveyard|exile)$/.test(from || '') && /\bthis card\b/.test(at))) { rd.form = 'by'; rd.by = 'cast_self'; return; }
   if (def && def.keywords && def.keywords.has && def.keywords.has('hideaway') && /play the exiled card/.test(w)) { rd.form = 'by'; rd.by = 'hideaway'; rd.free = true; rd.may = /\byou may play\b/.test(at); return; }
@@ -848,6 +854,10 @@ function classify(e, rd, w, at, def, a) {
     // exiled, on each turn the condition holds (rd.when, asked by Game#exilePlayable)
     { const dm = /^during any turn you attacked with an? ([a-z]+), you may play (?:that card|it)$/.exec(w);
       if (dm && !rd.dur) { const RB = require('./branch'), c = RB.read({ text: 'if you attacked with a ' + dm[1] + ' this turn' }); if (c && !c.unread && c.k !== 'text') { rd.dur = 'exiled'; rd.when = { text: 'if you attacked with a ' + dm[1] + ' this turn' }; return; } } }
+    // T326 batch 12: "During any turn you attacked with three or more creatures, you may play that card." (Boros Strike-Captain): the
+    // same, the count of this turn's attackers (read/branch.js attacked_n); the data's restated condition is this one (condRead)
+    { const dn = /^during any turn you attacked with ((?:two|three|four|five) or more creatures), you may play (?:that card|it)$/.exec(w);
+      if (dn && !rd.dur) { const ct = 'if you attacked with ' + dn[1] + ' this turn', c = require('./branch').read({ text: ct }); if (c && !c.unread && c.k !== 'text') { rd.dur = 'exiled'; rd.when = { text: ct }; if (e.condition && lc(e.condition.text).replace(/\.$/, '') === 'during any turn you attacked with ' + dn[1]) rd.condRead = true; return; } } }
     // T326 (Summon: Brynhildr): "Exile the top card of your library. During any turn you put a lore counter on this Saga, you may
     // play that card.": for as long as it is exiled, on each turn a lore counter went on this Saga (rd.when; Game#_lore src.loreTid)
     if (!rd.dur && /\bexile the top card of your library\. during any turn you put a lore counter on this saga, you may play that card\b/.test(w || lc(rd.words || '') || lc(def && def.text).replace(/\n/g, ' ').replace(/\s+/g, ' '))) { rd.dur = 'exiled'; rd.when = { text: 'if you put a lore counter on this saga this turn' }; if (e.condition && /^during any turn you put a lore counter on this saga$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; return; }
@@ -1090,11 +1100,14 @@ function staticOf(w, at, dt) {
     if (!extra || extra.unread) return null;
     return { kind: 'cast_from', zone: 'exile_with', yourTurn: !!m[1], lands: false, words: [m[2]], ownOnly: true, anyMana: false, life: false, extra };
   }
-  if ((m = /^(during your turn, )?(?:(if|as long as) ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
+  if ((m = /^(during your turn, )?(?:(if|as long as) ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards|play lands from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
     && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(m[3] ? at2.replace(m[2] + ' ' + m[3] + ',', '') : at2)) {
     let when = null;
     if (m[3]) { const ct = m[2] + ' ' + m[3], RB = require('./branch'), c = RB.read({ text: ct }); if (!c || c.k === 'text' || c.unread) return null; when = { text: ct }; }
-    return Object.assign({ kind: 'cast_from', zone: 'exile_with', yourTurn: !!m[1], lands: /^play/.test(m[4]), words: null, anyMana: ANY_MANA.test(at2), life }, when ? { when } : {});
+    // (T326 batch 12, Hedonist's Trove: "You may play lands from among cards exiled with this enchantment." lands only, landsOnly; "You
+    // may cast spells from among …. You can't cast more than one spell this way each turn." one spell a turn, oncePerTurn: Game#exilePlayable)
+    const once = /\byou can'?t cast more than one spell this way each turn\.?$/.test(at2.trim());
+    return Object.assign({ kind: 'cast_from', zone: 'exile_with', yourTurn: !!m[1], lands: /^play/.test(m[4]), words: null, anyMana: ANY_MANA.test(at2), life }, when ? { when } : {}, /^play lands from/.test(m[4]) ? { landsOnly: true } : {}, once ? { oncePerTurn: true } : {});
   }
   return null;
 }

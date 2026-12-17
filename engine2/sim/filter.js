@@ -2567,6 +2567,7 @@ function evalRd(g, rd, ctx, src) {
     case 'turn': {
       switch (rd.what) {
         case 'attacked': { const did = !!g.attackedThisTurn; return rd.neg ? !did : did; }
+        case 'attacked_n': return g.turnLog('attackedWith').length >= rd.n;   // T326 batch 12 (Boros Strike-Captain)
         case 'attacked_token': return !!g.attackedThisTurn && g.attackedTokenKey === g.turnKey && (!g.table || g.table.active === g);   // T20 (Neyali)
         // P33c: the active player is the only one who attacks; each seat's counters are reset at every turn (Table)
         case 'any_attacked': { const a = g.table ? g.table.active : g; const did = !!(a && a.attackedThisTurn); return rd.neg ? !did : did; }

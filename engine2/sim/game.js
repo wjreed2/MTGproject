@@ -1377,7 +1377,7 @@ class Game {
     }
     if (from === 'battlefield') obj.exileIfDies = null;
     if (from === 'battlefield') { obj.monstrous = false; obj.renowned = false; obj.bargained = false; obj.hidden = null; }   // …nor can it play what the old one hid (hideaway, 400.7)                         // a new object is not monstrous (701.37c)
-    if (from === 'graveyard') { obj.fbGrant = null; obj.fbGrantCost = null; obj.gyKwGrant = null; }
+    if (from === 'graveyard') { obj.fbGrant = null; obj.fbGrantCost = null; obj.gyKwGrant = null; obj.unearthG = null; obj.encG = null; obj.harmG = null; }   // (T326 batch 12: Ghost Ark, Araumi, Songcrafter Mage)
     if (wasCreature && to === 'exile' && this.table) this.table.noteExiled(this);
     // An earthbent land that dies or is exiled comes back tapped, a plain land again.
     const quake = from === 'battlefield' && obj.earthbent && !obj.isToken && (to === 'graveyard' || to === 'exile') ? (obj.earthbent === true ? this : obj.earthbent) : null;
@@ -1405,7 +1405,7 @@ class Game {
       if (obj.frontDef) { backLeft = obj.def; obj.def = obj.frontDef; obj.frontDef = null; } obj.cloneUntil = null; obj.copyFx = null; obj.copyUnder = null; obj.flipped = false;       // a double-faced card is its front face everywhere else
       if (obj.def.formBase) obj.def = obj.def.formBase;                                               // bestowed / prototyped: the card's own characteristics elsewhere (718.4)
       obj.cloneOf = null;
-      obj.level = 0; obj.wasCast = false; obj.sneakPaid = false; obj.emerged = false; obj.castFromHand = false; obj.crewedKey = null; obj.vehCreature = false; obj.unlocked = false;
+      obj.level = 0; obj.wasCast = false; obj.sneakPaid = false; obj.emerged = false; obj.castFromHand = false; obj.crewedKey = null; obj.shapeCrew = undefined; obj.vehCreature = false; obj.unlocked = false;
       if (wasCreature && to === 'graveyard') { this.diedThisTurn++; this.turnLog('died').push({ def: obj.def, obj, token: !!obj.isToken, sub: obj.lastAnimSub0 || null, mod: (!!obj.counters && Object.values(obj.counters).some(v => v > 0)) || this.bf.some(x => x.attachedTo === obj && (x.def.isEquipment || x.def.isAura)) }); }   // (T300 mod: modified as it died, 700.9)
       if (to === 'graveyard' && obj.counters && Object.values(obj.counters).some(v => v > 0)) this.turnLog('gyCtr').push({ kinds: Object.keys(obj.counters).filter(k => obj.counters[k] > 0) });   // e2 (Churning Reservoir): "a permanent with an oil counter on it was put into a graveyard this turn"
       if (to === 'hand') this.toHandKey = this.turnKey;
@@ -2438,7 +2438,8 @@ class Game {
     if (mod && mod.until === 'combat') { const T = this.table, cg = this.combat ? this : T && T.active && T.active.combat ? T.active : null, c = cg && cg.combat; mod.until = 'eot'; Object.defineProperty(mod, 'while', { value: () => !!c && cg.combat === c, enumerable: false }); } { const T = this.table || this; if (mod && T._curWhile && !mod.while) Object.defineProperty(mod, 'while', { value: T._curWhile, enumerable: false }); if (mod && T._curYourTurn && mod.kw && mod.yourTurn == null) Object.defineProperty(mod, 'yourTurn', { value: T._curYourTurn, enumerable: false }); }   // T32: a granted "During your turn, …" (effects.js static_now)   // P33b: a duration's "while" (effects.js DUR_OPS) if (mod && mod.by) Object.defineProperty(mod, 'by', { value: mod.by, enumerable: false });   // whose effect (a Game): kept off JSON (a cycle)
     (obj.mods = obj.mods || []).push(mod); this.dirty(); }
   /** Unearth granted to a creature card in this graveyard (Dregscape Sliver, Sedris: read/grant_keyword.js card_grant): its cost, or null. */
-  unearthGrant(obj) { const rd = obj && obj.zone === 'graveyard' && obj.def.isPermanent ? this.grantKwCard(obj, 'unearth') : null; return rd ? rd.cost : null; }   // (702.84a: any permanent card; T133 Mishra's artifact cards)
+  unearthGrant(obj) { if (obj && obj.zone === 'graveyard' && obj.def.isPermanent && obj.unearthG && obj.unearthG.until === (this.table ? this.table.turnId() : this.turnKey)) return obj.unearthG.cost;   // T326 batch 12 (Ghost Ark)
+    const rd = obj && obj.zone === 'graveyard' && obj.def.isPermanent ? this.grantKwCard(obj, 'unearth') : null; return rd ? rd.cost : null; }   // (702.84a: any permanent card; T133 Mishra's artifact cards)
 
   /** Can this graveyard card be cast with flashback: its own, or granted this turn (Snapcaster Mage, effects grant_ability)? */
   /**
@@ -2481,7 +2482,9 @@ class Game {
   }
   hasFlashback(obj) {
     if (obj.zone !== 'graveyard') return false;
-    if (obj.def.alternative.some(a => a.name === 'flashback')) return true;
+    // (T326 batch 12: a printed flashback with a condition, "Corrupted — As long as an opponent has three or more poison counters and
+    // this card is in your graveyard, it has flashback {2}{G}." (Viral Spawning): only while the condition holds)
+    if (obj.def.alternative.some(a => a.name === 'flashback' && (!a.condition || F.condition(this, a.condition, { src: obj, obj }) === true))) return true;
     const now = this.table ? this.table.turnId() : this.turnKey;
     if (obj.fbGrant && obj.fbGrant === now) return true;
     return !!this.grantKwCard(obj, 'flashback') || !!this.gyFlashGrant(obj);      // "… has flashback" (Lier), while it is on the battlefield
@@ -2555,6 +2558,8 @@ class Game {
       if (k.yourTurn && this.table && this.table.active !== this) continue;
       if (k.when && F.condition(this, k.when, { src: k.src }) !== true) continue;   // T8: "if an opponent lost life this turn" (Theater of Horrors)
       if (o.def.isLand ? !k.lands : !k.test(o.def)) continue;
+      if (k.landsOnly && !o.def.isLand) continue;   // T326 batch 12 (Hedonist's Trove): lands only
+      if (k.oncePerTurn && !o.def.isLand && k.src.used && k.src.used.xwSpell === this.turnKey) continue;   // …and one spell this way each turn
       if (k.ownOnly && o.stolen) continue;   // T225: "cards you own exiled with this creature" (Intrepid Paleontologist)
       if (k.extra && !this.gyExtraOk(o, k.extra)) continue;   // e2: "by removing three counters … in addition to paying their other costs" (Dawnhand Dissident): payable now
       o.gyExtraGrant = k.extra ? { parts: k.extra, src: k.src } : null;   // (paid by Game#cast)
@@ -2563,6 +2568,7 @@ class Game {
       // "pay life equal to its mana value rather than pay its mana cost" (Valgavoth): only with that much life (119.4)
       if (k.life && !o.def.isLand && this.you.life < (o.def.mv || 0)) continue;
       o.playLife = !!k.life && !o.def.isLand;
+      o.xwOnceSrc = k.oncePerTurn && !o.def.isLand ? k.src : null;   // (T326 batch 12: Game#cast counts the one spell)
       return true;
     }
     // T20: "During your turn, you may play cards you don't own with stash counters on them from exile, and mana of any type can
@@ -6202,8 +6208,10 @@ class Game {
     if (RETURN_ALT.has(mode)) { const rr = RKW.kw(d, mode); base = parseCost(rr && !rr.unread && rr.cost); }   // POOLA   // K6b: the cost read/keyword.js reads
     if (mode === 'gyextra' && d.castSelfMana) base = parseCost(d.castSelfMana);   // T326: paid rather than its mana cost (Scourge of Nel Toth)
     if (mode === 'free') base = obj.paidAs || parseCost('');                    // a cost the game names (a prepared spell, sneak): taxes and reductions below still apply
-    if (mode === 'harmonize' || mode === 'freerunning') base = parseCost(d[mode] || '');      // K7b: paid rather than its mana cost
+    if (mode === 'harmonize' || mode === 'freerunning') base = mode === 'harmonize' && !d.harmonize && this.hasHarmonize(obj) ? JSON.parse(JSON.stringify(d.cost)) : parseCost(d[mode] || '');      // K7b: paid rather than its mana cost (T326 batch 12: a granted one, its mana cost)
     if (mode === 'impending') base = parseCost((d.impending && d.impending.cost) || '');
+    // T326 batch 12 (Risen Executioner): cast from the graveyard by its own line, {1} more for each other creature card there
+    if ((mode === 'hand' || mode == null) && obj.zone === 'graveyard' && d.castSelfMore === 'creature' && this.castSelfOk(obj)) { base = cloneCost(base); base.generic += this.you.graveyard.filter(o => o !== obj && o.def.isCreature).length; }
     if (mode === 'prowl') base = parseCost(this.prowlCost(obj));
     // Aluren: any player may cast creature spells with mana value 3 or less without paying their mana costs (commander tax is still owed).
     if ((mode === 'hand' || mode === 'command' || mode == null) && d.isCreature && d.mv <= 3 && this.table && this.table.locked(this, 'aluren')) base = parseCost('');
@@ -6542,7 +6550,7 @@ class Game {
     if (mode === 'prowl' && !this.prowlCost(obj)) return null;
     // Harmonize (702.180a): from its owner's graveyard. Freerunning (702.173a): once a player was dealt combat damage this
     // turn by an Assassin or a commander of ours. Impending (702.176a): any time it could be cast. (K7b)
-    if (mode === 'harmonize' && !(d.harmonize && obj.zone === 'graveyard' && this.you.graveyard.includes(obj))) return null;
+    if (mode === 'harmonize' && !(this.hasHarmonize(obj) && obj.zone === 'graveyard' && this.you.graveyard.includes(obj))) return null;
     if (mode === 'freerunning' && !(d.freerunning && this.freerunOk() && (obj.zone === 'hand' || obj.zone === 'command'))) return null;
     if (mode === 'impending' && !(d.impending && (obj.zone === 'hand' || obj.zone === 'command'))) return null;
     if (mode === 'spectacle' && !(this.table ? this.livingOpps().some(p => p.game && p.game.lostThisTurn() > 0) : this.oppLossTurn > 0)) return null;   // (K8b, 702.137a: an opponent lost life this turn, whatever made them)
@@ -6931,6 +6939,8 @@ class Game {
   /** Freerunning (702.173a): was a player dealt combat damage this turn by an Assassin creature or a commander under our control? */
   freerunOk() { return this.freerunKey === this.turnKey; }
   /** Harmonize (702.180a): the untapped creatures we control that could be tapped for it (summoning sickness does not matter). */
+  /** Harmonize: printed (def.harmonize), or granted this turn for its mana cost (T326 batch 12, Songcrafter Mage: obj.harmG). */
+  hasHarmonize(obj) { return !!obj.def.harmonize || (!!obj.harmG && obj.harmG === (this.table ? this.table.turnId() : this.turnKey) && obj.zone === 'graveyard' && !obj.def.noCost && !!obj.def.cost); }
   harmonizeCands(obj) { return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.tapped && this.isCreature(o)); }
   /** Can the parts of an optional cost other than mana be paid `times` times for `obj`? (Life: 119.4, a total at least the payment.) */
   optPartsOk(spec, obj, times) {
@@ -7243,6 +7253,8 @@ class Game {
   }
   cast(obj, info, opts) {
     if (info.mode === 'faceup') return this.payFaceUp(info.opt);          // turning a face-down permanent up is not a spell
+    // T326 batch 12 (Hedonist's Trove): a spell cast from among the cards exiled with a permanent whose permission allows one a turn
+    if (obj.zone === 'exile' && obj.xwOnceSrc && !obj.def.isLand && (obj.exiledWith || obj.viaExiledWith) === obj.xwOnceSrc) { const s = obj.xwOnceSrc; (s.used = s.used || {}).xwSpell = this.turnKey; obj.xwOnceSrc = null; }
     // T39: the person chooses what to sacrifice for a sac_any line (read/cost.js); the cost and payment are figured again
     if (this.isHuman && obj.sacAny && this.pilot.chooseSacAny) {
       const cands = this.sacAnyCands(obj) || [], max = obj.sacAny.length;
@@ -8410,8 +8422,9 @@ class Game {
       case 'gy_exile': {
         // "Exile N cards from your graveyard" (of a kind; "…and this creature"; X, chosen as it is activated).
         const cands = this.you.graveyard.filter(o => o !== obj && gyKindOk(p.kind, o));
-        if (!p.x && cands.length < p.n) return null;
-        X({ gyExile: { n: p.n, x: !!p.x, kind: p.kind, cands }, exileSelf: p.self || (extra && extra.exileSelf) });
+        const pn = p.oppsN ? this.livingOpps().length : p.n;   // (T326 batch 12, Araumi: "equal to the number of opponents you have")
+        if (!p.x && cands.length < pn) return null;
+        X({ gyExile: { n: pn, x: !!p.x, kind: p.kind, cands }, exileSelf: p.self || (extra && extra.exileSelf) });
         break;
       }
       case 'exile_card': {
@@ -9905,6 +9918,7 @@ class Game {
       if (!p && kind === 'unearth') p = this.unearthGrant(obj);
       let pc = null;
       if (!p && kind === 'encore' && grantEnc.length && obj.def.isCreature) { p = encFor(obj.def); if (p && typeof p === 'object') { pc = p; p = '{'; } }   // (its mana cost, already parsed)
+      if (!p && kind === 'encore' && obj.def.isCreature && obj.encG === (this.table ? this.table.turnId() : this.turnKey) && !obj.def.noCost && obj.def.cost) { pc = obj.def.cost; p = '{'; }   // T326 batch 12 (Araumi): its mana cost, this turn
       if (!p || !(obj.def.isCreature || (kind === 'unearth' && obj.def.isPermanent)) || !/\{/.test(p)) continue;   // (T133: unearth returns any permanent card, 702.84a)
       const cost = pc || parseCost(p), plan = cost.x ? null : this.planPay(cost);
       if (plan) out.push(Object.assign({ obj, kind, cost, plan }, parts && parts.length ? { parts } : {}, energy ? { energy } : {}));

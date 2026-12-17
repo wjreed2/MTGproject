@@ -505,7 +505,7 @@ function buildDef(entry) {
   // Reminder text does not count: "(You may cast this card from your graveyard for its flashback cost…)" is flashback, with its own cost and exile.
   // T57: read/cost.js castSelf reads the whole line (a condition, a cost in addition or instead, "using its … ability"): a tail
   // it cannot run leaves the card not castable from there (was: castable for its mana cost whatever the line said).
-  { const cs = require('./read/cost').castSelf(def); def.castSelfFrom = cs && cs.zones && !cs.extra && !cs.via ? cs.zones : null; if (cs && cs.via) def.castSelfVia = cs.via; def.castSelfCond = cs && cs.cond ? cs.cond : null;
+  { const cs = require('./read/cost').castSelf(def); def.castSelfFrom = cs && cs.zones && !cs.extra && !cs.via ? cs.zones : null; if (cs && cs.via) def.castSelfVia = cs.via; def.castSelfCond = cs && cs.cond ? cs.cond : null; def.castSelfMore = (cs && cs.more) || undefined;
     if (cs && cs.extra) def.castSelfExtra = cs.extra; if (cs && cs.instead) def.castSelfMana = cs.instead; if (cs && cs.gyExile) def.castSelfGyExile = true; }   // (set only when there is one: every other card's reading stays as it was)   // T108: "by <costs> in addition to …": castable mode 'gyextra' only
   def.backDef = null;
   const TWO_HALVES = def.layout === 'split' || def.layout === 'adventure';   // either half may be cast: split cards, Rooms, adventures
@@ -1671,6 +1671,9 @@ function keywordTriggers(def) {
     // T326: "Turn target creature face down. It's a 2/2 Cyberman artifact creature." filed as set_pt (Cyber Conversion): a face-down
     // turn (read/transform_flip.js), its "it's a …" the face-down characteristics
     if (e && e.op === 'set_pt' && /^(?:you may )?turn target [a-z' ]+ face down\. it's an? \d+\/\d+ [a-z ]*creature\.?$/i.test(String(e.text || ''))) { e.op = 'transform_flip'; delete e.rd; delete e.n; }
+    // T326 batch 12: "{B}: Regenerate this creature." / "{1}{G}: Regenerate target Beast." filed as a grant_ability with the keyword
+    // Regenerate and no granted ability (Toxic Nim, Krosan Warchief, Savage Thallid): the regenerate action (read/regenerate.js)
+    if (e && z === 'activated' && e.op === 'grant_ability' && /^regenerate$/i.test(String(e.keyword || '')) && !(e.sub && e.sub.length) && !e.granted && /^[^:]+:\s*regenerate (?:this creature|target [a-z]+)\.?$/i.test(String(r.a.text || '').trim())) { e.op = 'regenerate'; delete e.keyword; delete e.rd; if (!e.text) e.text = String(r.a.text).trim().replace(/^[^:]+:\s*/, ''); }
     if (e && e.op === 'grant_ability' && e.keyword === 'monarch' && !(e.sub && e.sub.length) && /\byou become the monarch\b/i.test(String(r.a.text || ''))) { e.op = 'become_monarch'; delete e.keyword; delete e.rd; if (!e.text) e.text = 'you become the monarch'; }
   }
   // an instant or sorcery whose printed "Time travel." line the data left without any effect (All of History, All at Once):

@@ -6556,11 +6556,13 @@ const OPS = {
         return cs.length > 0;
       }
       case 'target_damage_mod': {   // e2 (Jeska, Thrice Reborn): the target creature's combat damage to an opponent, multiplied until your next turn
-        const tg = chosen(g, e, ctx, () => { const c = g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o, ctx)); return c.length ? (g.pilot.chooseOwnTargets(g, c, 1, { op: 'grant_ability', src: ctx.src }) || []).slice(0, 1) : []; });
+        const tg = chosen(g, e, ctx, () => { const c = g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (rd.anyPerm || (o.home || g).isCreature(o)) && legalTarget(g, o, ctx)); return c.length ? (g.pilot.chooseOwnTargets(g, c, 1, { op: 'grant_ability', src: ctx.src }) || []).slice(0, 1) : []; });
         if (ctx.announcing) return false;
         const o = (tg || []).find(x => x && x.zone === 'battlefield'); if (!o) return false;
-        (g.turnDamageMods = g.turnDamageMods || []).push(Object.assign({}, rd.mod, { obj: ctx.src || null, temp: true, until: 'next', seq: g.turnSeq || 0, srcObj: o, srcEntry: o.bfEntries || 0 }));
-        g.note(`    until ${g.name}'s next turn, ${o.def.name}'s combat damage to an opponent is ${rd.mod.mult === 3 ? 'tripled' : 'doubled'}`);
+        // (T326 batch 12, Overblaze: this turn, all its damage)
+        const eot = rd.mod.turn === 'eot';
+        (g.turnDamageMods = g.turnDamageMods || []).push(Object.assign({}, rd.mod, { obj: ctx.src || null, temp: true, until: eot ? (g.table ? g.table.turnId() : g.turnKey) : 'next', seq: g.turnSeq || 0, srcObj: o, srcEntry: o.bfEntries || 0 }));
+        g.note(eot ? `    this turn, ${o.def.name}'s damage is ${rd.mod.mult === 3 ? 'tripled' : 'doubled'}` : `    until ${g.name}'s next turn, ${o.def.name}'s combat damage to an opponent is ${rd.mod.mult === 3 ? 'tripled' : 'doubled'}`);
         return true;
       }
       case 'that_damage_mod': {   // T37 (Lightning's stagger): damage to that player and their permanents doubled until your next turn
@@ -6573,6 +6575,33 @@ const OPS = {
       }
       // "Target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to
       // its mana cost" (Snapcaster Mage, Flashback): castable from there this turn (Game#hasFlashback), for its mana cost.
+      case 'saddle_target': {   // T326 batch 12 (Guidelight Matrix): the target Mount becomes saddled until end of turn (702.171b)
+        const cands = g.bf.filter(o => o.zone === 'battlefield' && (o.home || g) === g && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, ctx.src));
+        const [o] = chosen(g, e, ctx, () => (cands.length ? [cands.find(x => !g.isSaddled(x)) || cands[0]] : []));
+        if (ctx.announcing || !o || o.zone !== 'battlefield') return false;
+        const h = o.home || g;
+        o.saddledKey = h.turnKeyOf(); o.saddledMoves = o.moves || 0; o.saddledBy = [];
+        h.dirty(); g.note(`    ${o.def.name} becomes saddled until end of turn`);
+        return true;
+      }
+      case 'unearth_group': {   // T326 batch 12 (Ghost Ark): each such card in your graveyard, unearth for that cost this turn
+        if (ctx.announcing) return false;
+        const f = Object.assign({}, e.target.object, { zone: null, controller: null, all: null });
+        const now = g.table ? g.table.turnId() : g.turnKey;
+        const hit = g.you.graveyard.filter(o => o.def.isPermanent && F.matches(g, f, o, ctx.src));
+        for (const o of hit) o.unearthG = { until: now, cost: rd.cost };
+        if (hit.length) g.note(`    ${hit.map(o => o.def.name).join(', ')} gain${hit.length === 1 ? 's' : ''} unearth ${rd.cost} until end of turn`);
+        return true;
+      }
+      case 'encore_target': case 'harmonize_target': {   // T326 batch 12 (Araumi, Songcrafter Mage): the card chosen, this turn
+        const enc = rd.form === 'encore_target';
+        const cands = g.you.graveyard.filter(o => o !== ctx.src && (enc ? o.def.isCreature : (o.def.types.has('instant') || o.def.types.has('sorcery'))) && !o.def.noCost && !!o.def.cost);
+        const [o] = chosen(g, e, ctx, () => { if (!cands.length) return []; const x = g.pilot.chooseFlashbackGrant ? g.pilot.chooseFlashbackGrant(g, cands, ctx.src, enc ? 'encore' : 'harmonize') : cands[0]; return x && cands.includes(x) ? [x] : []; });
+        if (ctx.announcing || !o || o.zone !== 'graveyard') return false;
+        o[enc ? 'encG' : 'harmG'] = g.table ? g.table.turnId() : g.turnKey;
+        g.note(`    ${o.def.name} gains ${enc ? 'encore' : 'harmonize'} until end of turn (its mana cost)`);
+        return true;
+      }
       case 'flashback': {
         // The card is the target: chosen as it goes on the stack (Snapcaster's trigger, the Flashback spell).
         const f = Object.assign({}, e.target.object, { zone: null, controller: null });
@@ -6823,7 +6852,11 @@ const OPS = {
         // another player's emblem (Ob Nixilis Reignited: "Target opponent gets an emblem with …")
         { const sd = side(e, ctx, 'you'); if (sd === 'opp1' || sd === 'opps') { const gr = require('./read/grant_ability'); for (const p of oppsFor(g, sd)) if (p && p.game) p.game.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], trigger: rd.how === 'trigger' ? { a: gr.grantedAbility(e, ctx.ability) } : null }, null); return true; } }
         if (side(e, ctx, 'you') !== 'you') break;
-        if (/^you have no maximum hand size\.?$/i.test(String(rd.text || '').trim())) g.you.noMaxHand = true;   // (402.2: for good; Game you.noMaxHand)
+        if (/^you have no maximum hand size\.?$/i.test(String(rd.text || '').trim())) g.you.noMaxHand = true;
+        // (T326 batch 12, Oko: "of the chosen type": the type the choice before it made; none chosen, no emblem)
+        if (rd.chosenType) { const t = ctx.chosenType; if (!t) return skip(g, ctx, 'emblem of the chosen type: no type was chosen');
+          g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [] }, rd.statics.map(x => Object.assign({}, x, { target: Object.assign({}, x.target, { object: Object.assign({}, x.target.object, { sub: [t], chosenSub: undefined }) }) })));
+          return true; }   // (402.2: for good; Game you.noMaxHand)
         g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], grant: rd.how === 'grant' ? (rd.grantE || e) : null, prev: rd.how === 'prevent' ? rd.prev : null, locks: rd.how === 'lock' ? rd.locks : null, untap: rd.how === 'untap' || undefined, trigger: rd.how === 'trigger' ? { a: require('./read/grant_ability').grantedAbility(e, ctx.ability) } : null }, rd.how === 'static' ? rd.statics || e.sub : null);   // effects: the emblem's own IR (coverage: Game#cast credits it when it is used)
         return true;
       }
@@ -9968,6 +10001,10 @@ function shapeOp(g, e, ctx, rdOver) {
   if (until.k === 'while_src' && !(src && src.zone === 'battlefield')) return false;
   if (until.k === 'while_tapped' && !(src && src.zone === 'battlefield' && src.tapped)) return false;   // 611.2b: it untapped (or left) before this resolved                    // 611.2b: the source already left
   for (const o of objs) {
+    // T326 batch 12 (Guidelight Matrix: "Target Vehicle you control becomes an artifact creature until end of turn"): a Vehicle is a
+    // creature only as Game#isCreature says (crewed this turn): this turn, as if crewed, until the cleanup step ends it (Table#cleanup
+    // shapeCrew; asked before the shape is laid on)
+    if ((o.shape ? o.shape.def0 : o.def).isVehicle && until === 'eot' && one.types && (one.types.add || one.types.set || []).includes('creature')) { o.crewedKey = (o.home || g).turnKey; o.shapeCrew = true; }
     LAY.add(g, o, one, until, src);
     (o.home || g).dirty();
   }

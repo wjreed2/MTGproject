@@ -397,6 +397,7 @@ function readAlt(a, def) {
   // T57: the card's own "You may cast this card from your graveyard [if …]" line (castSelf: def.castSelfFrom, Game#castSelfOk)
   if (/^you may cast this card from exile\.?$/i.test(t)) { const cs = castSelf(def); if (cs && cs.zones && cs.zones.includes('exile') && !cs.extra) return { kind: 'cast_self' }; }   // T214 (Eternal Scourge)
   { const vk = /^you may cast this card from your graveyard using its (mutate|blitz|warp) ability\.?$/i.exec(t); if (vk) { const cs = castSelf(def); if (cs && cs.via === vk[1].toLowerCase()) return { kind: 'cast_self', via: cs.via }; } }   // T214 (Brokkos); T326 blitz (Tenacious Underdog)   // e2: warp (Timeline Culler)
+  if (/^you may cast this creature from your graveyard if you pay \{1\} more\b/i.test(t)) { const cs = castSelf(def); if (cs && cs.more) return { kind: 'cast_self' }; }   // T326 batch 12 (Risen Executioner)
   if (/^you may cast this card from your graveyard\b/i.test(t)) { const cs = castSelf(def); if (cs && cs.zones && !cs.extra && !/\b(?:by|rather than|in addition)\b/i.test(t)) return { kind: 'cast_self' }; }
   // T108: "[Ability word —] You may cast this card from your graveyard by <costs> in addition to paying its other costs" (castSelf extra)
   if (/^(?:[a-z' ]+ [—-] )?you may cast this card from your graveyard by .+ in addition to paying its other costs\.?$/i.test(t)) { const cs = castSelf(def); if (cs && cs.extra) return { kind: 'cast_self', extra: true }; }
@@ -961,6 +962,9 @@ function readIncrease(e, a, def) {
     const RPZ = require('./play_from_zone');
     if (pz.length && pz.every(x => { const r = RPZ.read(x, a, def); return r && r.form === 'static' && r.st && r.st.extra; })) return { scope: 'by', by: 'play_from_zone' };
   }
+  // T326 batch 12 (Risen Executioner): "if you pay {1} more to cast it for each other creature card in your graveyard" is the
+  // card's own graveyard cast, read whole by castSelf (def.castSelfMore, Game#spellCost)
+  if (/^if you pay \{1\} more to cast it for each other creature card in your graveyard\.?$/i.test(trim(text))) { const cs = castSelf(def); if (cs && cs.more) return { scope: 'by', by: 'cast_self' }; }
   return { unread: 'cost increase: ' + (text || at).slice(0, 160) };
 }
 /** cards.js buildDef: read every cost line and every cost effect of the def once. */
@@ -1044,6 +1048,9 @@ function castSelf(def) {
   // e2 (Timeline Culler): warp too, only for its warp cost (def.castSelfVia 'warp'; live/legal.js offers warp from the graveyard)
   { const vk = /^using its (mutate|blitz|warp) ability$/i.exec(tail); if (vk && !m[1] && def && def.keywords && def.keywords.has && def.keywords.has(vk[1].toLowerCase())) return { zones: ['graveyard'], cond: null, via: vk[1].toLowerCase() }; }   // (T326: blitz, Tenacious Underdog / Sabin)
   if (/^using its [a-z-]+ ability$/i.test(tail)) return { unread: 'cast from the graveyard with a keyword: ' + tail };   // (no keyword is offered from the graveyard yet: Game#castable / legal.js)
+  // T326 batch 12: "You may cast this creature from your graveyard if you pay {1} more to cast it for each other creature card in your
+  // graveyard." (Risen Executioner): its mana cost and {1} more for each (cards.js def.castSelfMore, Game#spellCost)
+  if (!m[1] && /^if you pay \{1\} more to cast it for each other creature card in your graveyard$/i.test(tail)) return { zones: ['graveyard'], cond: null, more: 'creature' };
   const c = /^(?:if|as long as) (.+)$/i.exec(tail);
   if (c && condRead({ text: tail })) return { zones, cond: { text: tail } };
   // T326: "by paying {B}{B} and sacrificing two creatures rather than paying its mana cost" (Scourge of Nel Toth): mode 'gyextra'

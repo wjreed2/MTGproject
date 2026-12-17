@@ -30,7 +30,10 @@ function read(rec) {
   let rd;
   const h = lc(t).replace(/^(?:[a-z' ]+ — )/, '');
   if (/^whenever you roll a die,/.test(h)) rd = { hear: 'die_roll' };
-  else if (unlocksRoom(rec)) rd = { hear: 'room_unlocked' };   // P53c: Eerie's "whenever you fully unlock a Room" (Game#unlock)
+  else if (unlocksRoom(rec)) rd = { hear: 'room_unlocked' };
+  // (T326 batch 12, Ghost Ark: "Repair Barge — Whenever this Vehicle becomes crewed, …": P51 read/keyword.js crewedTriggers files it on
+  // 'becomes_crewed', which Game#crew emits)
+  else if (require('./keyword').BECOMES_CREWED.test(t)) rd = { hear: 'becomes_crewed' };   // P53c: Eerie's "whenever you fully unlock a Room" (Game#unlock)
   else { const n = NEEDS.find(([re]) => re.test(h) || re.test(lc(t))); rd = { unread: t.slice(0, 100), needs: n ? n[1] : 'its own event' }; }
   try { Object.defineProperty(rd, '_k', { value: t, enumerable: false }); tr.rdAwb = rd; } catch (_) { /* frozen */ }
   return rd;
