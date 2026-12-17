@@ -415,6 +415,11 @@ function classify(e, rd, w, at, def, a) {
   { const lm = /^(?:then )?(?:you may )?put up to (x|two|three|four|five) land cards from your (hand and\/or graveyard|graveyard and\/or hand) onto the battlefield( tapped)?$/.exec(w);
     if (lm && (!from || from === 'hand' || from === 'graveyard') && (!to || to === 'battlefield')) { rd.form = 'put'; rd.pool = 'land_hand_gy'; rd.zones = ['graveyard', 'hand']; rd.tapped = !!lm[3]; rd.upTo = true; rd.n = lm[1] === 'x' ? 'x' : num(lm[1]); return; } }
   if (from === 'exile' && to === 'battlefield' && /^then return (?:that card|it|them|those cards) to the battlefield\b/.test(w)) { rd.form = 'return'; return; }
+  // e2 (Cryptic Gateway): "Tap two untapped creatures you control: You may put a creature card from your hand that shares a creature
+  // type with each creature tapped this way onto the battlefield": the hand put, of a card sharing a type with each one the cost tapped
+  if (from === 'hand' && to === 'battlefield' && a && a.kind === 'activated' && /^tap (?:two|three|\w+) untapped creatures you control:/.test(at)
+    && /^you may put a creature card from your hand that shares a creature type with each creature tapped this way onto the battlefield$/.test(w)) {
+    rd.form = 'put'; rd.pool = 'hand'; rd.k = 1; rd.upTo = true; rd.sharesTapped = true; rd.condRead = true; return; }
   // T326: "Whenever Zara attacks, look at defending player's hand. You may put a creature card from it onto the battlefield under
   // your control tapped and attacking that player or a planeswalker they control." (Zara, Renegade Recruiter): from THAT
   // player's hand (effects.js pool 'defending_hand': ctx.evt.opp), not yours

@@ -584,5 +584,19 @@ for (const num of [3, 5]) row('Squall (number ' + num + ')', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Cryptic Gateway: tap two creatures; put a creature card from hand that shares a creature type with each of them');
+row('Cryptic Gateway', () => {
+  const H = mk({ me: ['Cryptic Gateway', 'Llanowar Elves', 'Fyndhorn Elves', 'Elvish Archdruid', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Cryptic Gateway'); const le = H.put('me:Llanowar Elves'), fe = H.put('me:Fyndhorn Elves');
+  const hg = H.put('me:Hill Giant', 'hand');
+  check('only a Giant in hand: nothing put', H.activate('me:Cryptic Gateway', 0) === true && hg.zone === 'hand' && le.tapped && fe.tapped, [hg.zone, le.tapped, fe.tapped]);
+  le.tapped = fe.tapped = false; H.G('me').bf.find(o => o.def.name === 'Cryptic Gateway').tapped = false;
+  const ad = H.put('me:Elvish Archdruid', 'hand');
+  H.activate('me:Cryptic Gateway', 0);
+  check('an Elf in hand: put onto the battlefield (shares Elf with both)', ad.zone === 'battlefield' && hg.zone === 'hand', [ad.zone, hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
