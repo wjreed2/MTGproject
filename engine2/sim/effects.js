@@ -12937,7 +12937,11 @@ function dmgSources(g, e, rd, ctx) {
     case 'self': return ctx.src ? [ctx.src] : [];
     case 'evt': return ev && ev.def ? [ev] : [];
     case 'host': { const h = ctx.src && ctx.src.attachedTo; return h && h.def ? [h] : ev && ev.def ? [ev] : []; }
-    case 'prev': return ctx.dmgFrom && ctx.dmgFrom.length ? ctx.dmgFrom : ctx.src ? [ctx.src] : [];
+    case 'prev':
+      // T326: "…the creature you control deals twice that much damage instead" (Chocobo Kick): the damage it replaces was not
+      // dealt, so what would have dealt it (that one's own source: its target creature) deals this
+      if (!(ctx.dmgFrom && ctx.dmgFrom.length) && rd.to === 'same' && rd.after && rd.after.op === 'damage') { const b = rd.after, br = dmgRead(b, ctx); if (br && br.from !== 'prev') return dmgSources(g, b, br, ctx); }
+      return ctx.dmgFrom && ctx.dmgFrom.length ? ctx.dmgFrom : ctx.src ? [ctx.src] : [];
     case 'last': return (ctx.last || []).filter(o => o && o.def).slice(0, 1);
     case 'chosen': return ctx.chosen && ctx.chosen.def ? [ctx.chosen] : [];
     case 'amassed': return ctx.amassed && ctx.amassed.def && ctx.amassed.zone === 'battlefield' ? [ctx.amassed] : [];   // T326 (read/damage.js)
@@ -12962,6 +12966,13 @@ function dmgSources(g, e, rd, ctx) {
       const picks = chosen(g, key, ctx, () => {
         const cs = cands();
         if (!cs.length) return [];
+        // T326 (Friendly Rivalry, fa.legend2): any one of mine, then up to one other that is legendary (the AI: its strongest
+        // legendary second, its strongest other first; the person's second pick dropped when it is not legendary)
+        if (fa.legend2) {
+          if (g.pilot.chooseAnyTarget || g.isHuman) { const p = (g.pilot.chooseCreatures(g, cs, 2, 'bite', ctx) || []).slice(0, 2); return p.length === 2 && !p[1].def.isLegendary ? (p[0].def.isLegendary ? [p[1], p[0]] : p.slice(0, 1)) : p; }
+          const lg = cs.find(o => o.def.isLegendary), first = cs.find(o => o !== lg);
+          return first && lg ? [first, lg] : [cs[0]];
+        }
         // the AI: its strongest (its own) / the biggest of theirs (an opponent's creature dealing damage to itself)
         if (g.pilot.chooseAnyTarget || g.isHuman) return g.pilot.chooseCreatures(g, cs, n, 'bite', ctx).slice(0, n);
         // T326: it deals the damage to its own controller (Enchanter's Bane, rd.player aim_ctl): an opponent's, the costliest first
@@ -12978,6 +12989,7 @@ function dmgSources(g, e, rd, ctx) {
 /** How much damage `src` deals: the data's amount with "it"/"its" being that source, or what the part before it counted. */
 function dmgAmount(g, e, rd, ctx, src, pl) {
   if (rd.amount === 'fixed') return rd.n;   // (T170: each source's own N, read/damage.js)
+  if (rd.amount === 'twice_prev') { const b = rd.after, v = b ? dmgAmount(g, b, dmgRead(b, ctx), ctx, src, pl) : null; return v == null ? null : 2 * v; }   // T326 (Chocobo Kick)
   if (rd.amount === 'that_much') {
     const v = rd.muchFrom === 'removed' ? ctx.removedCounters : rd.muchFrom === 'evt' ? (ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : ctx.amount) : (ctx.amount != null ? ctx.amount : ctx.evt && ctx.evt.amount);
     if (v != null) return v;
@@ -13295,6 +13307,12 @@ function dealDamage(g, e, ctx) {
     case 'volunteer': break;   // below: whoever takes it
     case 'aim': to = (ctx.dmgAimed || []).slice(); break;
     case 'per_opp': to = (ctx.dmgAimed || []).slice(); break;
+    case 'random_perm': {   // T326 (Cinderheart Giant, read/damage.js): one of the opponents' permanents of that type, at random
+      const ty = rd.randomPerm, c = (T ? g.livingOpps().flatMap(p => (p.game ? p.game.bf : [])) : []).filter(o => o.zone === 'battlefield' && (ty === 'permanent' || (ty === 'creature' ? (o.home || g).isCreature(o) : o.def.types.has(ty))));
+      const o = c.length ? randomPick(g, c, 1)[0] : null;
+      if (o) { g.note(`    ${cardName(ctx)}: chooses ${o.def.name} at random`); to = [{ pick: { obj: o } }]; }
+      break;
+    }
     case 'same': {
       // "…It deals 4 damage instead" (Burst Lightning): the targets of the damage it replaces
       const b = rd.after; to = [];

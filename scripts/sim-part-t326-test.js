@@ -9183,7 +9183,7 @@ row("on op's turn: op's Hill Giant attacks me (prevented, the Giant is dealt 3 a
 });
 
 console.log('Kicker that is not mana (read/keyword.js parts; Game#castable kickParts, #cast pays them; pilot.wantsOptional kicker)');
-for (const card of ["Vayne's Treachery", 'Final Flourish']) row(`${card}: with a Memnite to sacrifice, kicked: op's Craw Wurm (6/4) gets -6/-6 and dies; with none, -2/-2 (lives as 4/2)`, () => {
+for (const card of ["Vayne's Treachery", 'Final Flourish', 'Stomped by the Foot']) row(`${card}: with a Memnite to sacrifice, kicked: op's Craw Wurm (6/4) gets -6/-6 and dies; with none, -2/-2 (lives as 4/2)`, () => {
   for (const fodder of [true, false]) {
     const H = mk({ me: [card, 'Memnite'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
     const g = H.G('me');
@@ -9215,5 +9215,62 @@ row('Primal Growth: kicked by sacrificing a Memnite: two basic lands onto the ba
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('An instant\'s "If <condition>, … instead." filed as an ability of its own joins the ability before it (cards.js)');
+row('Chocobo Kick: my Hill Giant (3/3) at op\'s Craw Wurm (6/4): with seven Forests, kicked by returning one, 6 damage (dies); not kicked, 3 (lives)', () => {
+  for (const land of [true, false]) {
+    const H = mk({ me: ['Chocobo Kick', 'Hill Giant'].concat(Array(7).fill('Forest')), op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+    H.put('me:Hill Giant'); const fos = land ? Array.from({ length: 7 }, () => H.put('me:Forest')) : []; const cw = H.put('op:Craw Wurm'); H.settle();
+    const fo = { get zone() { return fos.some(f => f.zone === 'hand') ? 'hand' : 'battlefield'; } };
+    H.cast('me:Chocobo Kick', { pool: 'GC', aim: ['me:Hill Giant', 'op:Craw Wurm'] });
+    if (land) check('kicked: Forest to hand, Craw Wurm dead', fo.zone === 'hand' && cw.zone === 'graveyard', [fo.zone, cw.zone, cw.damage, H.log(/kick|Forest|Wurm|damage/i, 8)]);
+    else check('not kicked: Craw Wurm lives with 3 damage', cw.zone === 'battlefield' && cw.damage === 3, [cw.zone, cw.damage, H.log(/Wurm|damage/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row('Surtland Flinger attacks and sacrifices a 3/3 token: a Giant, 6 damage to op (twice the sacrificed power); a Bear, 3', () => {
+  const { tokenDef } = require('../engine2/sim/cards');
+  for (const [sub, n] of [['Giant', 6], ['Bear', 3]]) {
+    const H = mk({ me: ['Surtland Flinger'], op: [], op2: [] }, { ai: true, cards });
+    H.put('me:Surtland Flinger'); const g = H.G('me'); const t = g.createToken(tokenDef({ name: sub, types: 'Creature — ' + sub, pt: '3/3', colors: ['R'] })); H.settle();
+    const h = H.G('op'), l0 = h.you.life;
+    H.turn('me', { attack: [['me:Surtland Flinger', 'op']] });
+    check(`${sub}: sacrificed, op loses 4 (combat) + ${n}`, h.you.life === l0 - 4 - n, [l0, h.you.life, H.log(/Flinger|sacrific|damage/i, 8)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+console.log('"…damage to a creature an opponent controls chosen at random" (read/damage.js random_perm; effects.js the rng picks)');
+row('Cinderheart Giant dies: 7 damage to one of the opponents\' creatures at random (Craw Wurm or Hill Giant, never mine); with none, nothing', () => {
+  for (const theirs of [true, false]) {
+    const H = mk({ me: ['Cinderheart Giant', 'Grizzly Bears'], op: ['Craw Wurm'], op2: ['Hill Giant'] }, { ai: true, cards });
+    const g = H.G('me'); const cg = H.put('me:Cinderheart Giant'); const gb = H.put('me:Grizzly Bears');
+    const os = theirs ? [H.put('op:Craw Wurm'), H.put('op2:Hill Giant')] : []; H.settle();
+    g.destroy(cg); H.settle();
+    if (theirs) check('one of theirs died', os.filter(o => o.zone === 'graveyard').length === 1, [os.map(o => o.zone), H.log(/Cinderheart|random|damage/i, 6)]);
+    check('my Grizzly Bears untouched', gb.zone === 'battlefield' && !gb.damage, [gb.zone, gb.damage]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row('Friendly Rivalry: my Hill Giant (3/3) and legendary Isamaru (2/2) each deal their power to op\'s Craw Wurm (6/4): 5, it dies; with no Isamaru, 3 (lives)', () => {
+  for (const leg of [true, false]) {
+    const H = mk({ me: ['Friendly Rivalry', 'Hill Giant', 'Isamaru, Hound of Konda'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+    H.put('me:Hill Giant'); if (leg) H.put('me:Isamaru, Hound of Konda'); const cw = H.put('op:Craw Wurm'); H.settle();
+    H.cast('me:Friendly Rivalry', { pool: 'RG' });
+    if (leg) check('Craw Wurm dead (3 + 2)', cw.zone === 'graveyard', [cw.zone, cw.damage, H.log(/Rivalry|damage|target/i, 6)]);
+    else check('Craw Wurm lives with 3 damage', cw.zone === 'battlefield' && cw.damage === 3, [cw.zone, cw.damage, H.log(/Rivalry|damage|target/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row('Breaking Point: op takes the 6 damage: nothing destroyed; no one does: all creatures destroyed', () => {
+  for (const takes of [true, false]) {
+    const H = mk({ me: ['Breaking Point', 'Grizzly Bears'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+    const gb = H.put('me:Grizzly Bears'), cw = H.put('op:Craw Wurm'); H.settle();
+    for (const s of ['me', 'op', 'op2']) { const h = H.G(s); h.pilot = Object.assign(Object.create(h.pilot), { chooseUnlessDamage: () => takes && s === 'op' }); }
+    const h = H.G('op'), l0 = h.you.life;
+    H.cast('me:Breaking Point', { pool: 'RRC' });
+    if (takes) check('op 6 damage, creatures stay', h.you.life === l0 - 6 && gb.zone === 'battlefield' && cw.zone === 'battlefield', [l0, h.you.life, gb.zone, cw.zone, H.log(/Breaking|damage|destroy/i, 5)]);
+    else check('all creatures destroyed', h.you.life === l0 && gb.zone !== 'battlefield' && cw.zone === 'graveyard', [l0, h.you.life, gb.zone, cw.zone, H.log(/Breaking|damage|destroy/i, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

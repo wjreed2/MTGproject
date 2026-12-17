@@ -1306,6 +1306,15 @@ function finishDef(def) {
       const b = (a.effects || []).length === 1 ? a.effects[0] : null;
       if (b && b.op === 'branch' && b.condition && /^as long as\b/i.test(String(b.condition.text || '')) && Array.isArray(b.sub) && b.sub.length && !b.else && !b.then && !b.sub.some(x => !x || x.condition || x.op === 'branch'))
         rec.a = Object.assign({}, a, { effects: b.sub.map(x => Object.assign({}, x, { condition: b.condition })) });
+      // T326: an instant's or sorcery's "If <condition>, <it> <does the same thing> instead." the data filed as an ability of its own
+      // (Chocobo Kick's "If this spell was kicked, the creature you control deals twice that much damage instead."): it replaces
+      // the effect of the sentence before it, so it joins that ability (as Burst Lightning's is held), right after that effect
+      const pr = def.statics[def.statics.length - 1], pl = pr && pr.a && Array.isArray(pr.a.effects) ? pr.a.effects[pr.a.effects.length - 1] : null;
+      if (b && b.op === 'branch' && !def.isPermanent && pl && b.condition && /^if\b/i.test(String(b.condition.text || '')) && Array.isArray(b.sub) && b.sub.length === 1 && b.sub[0] && b.sub[0].op === pl.op && !b.else && !b.then
+        && /\binstead\.?$/i.test(String(b.sub[0].text || '').trim()) && /^if\b[^.]*\binstead\.$/i.test(String(a.text || '').trim()) && !pr.a.cost && !/\binstead\b/i.test(String(pr.a.text || ''))) {
+        pr.a = Object.assign({}, pr.a, { effects: pr.a.effects.concat([b]), text: String(pr.a.text || '').trim() + ' ' + String(a.text || '').trim() });
+        return;
+      }
       def.statics.push(rec);
     }
   });
@@ -1497,6 +1506,13 @@ function keywordTriggers(def) {
   // Timey-wimey; Time Beetle) and as the keyword action on others (Rotating Fireplace): the action, read by read/proliferate.js.
   if (kw.has('time travel')) for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
     if (e && e.op === 'put_counter' && e.counter_kind === 'time' && /^time travel\.?$/i.test(String(e.text || '').trim())) { e.op = 'proliferate'; e.keyword = 'Time Travel'; delete e.rd; delete e.target; delete e.counter_kind; }
+  }
+  // T326: the kicker's own cost filed as an effect ("optional kicker cost: sacrifice an artifact or creature", Stomped by the Foot):
+  // the cost is the kicker's (read/keyword.js parts, Game#cast kickParts), never an effect of the spell that sacrifices
+  if (def.keywords && def.keywords.has && def.keywords.has('kicker')) for (const r of def.statics || []) if (r.a && Array.isArray(r.a.effects) && r.a.effects.some(e => e && /^optional kicker cost:/i.test(String(e.text || '')))) {
+    const kr = require('./read/keyword').kw(def, 'kicker');
+    // (filed as the other kicker lines are: the cost_increase of the "Kicker—…" line, which the kicker keyword reads)
+    if (kr && !kr.unread && (kr.parts || []).length) r.a.effects = r.a.effects.map(e => (e && /^optional kicker cost:/i.test(String(e.text || '')) ? { op: 'cost_increase', target: { who: 'you' }, text: r.a.text } : e));
   }
   // T326 (Crimson Fleet Commodore): "you become the monarch" filed as a grant_ability with keyword 'monarch': the action (724,
   // read/become_monarch.js)
