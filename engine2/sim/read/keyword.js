@@ -155,7 +155,7 @@ const MANA = /^(?:\{[^}x]+\})+$/i;
 /** T190: a card with no plot cost whose ability exiles a spell that "becomes plotted" (Aven Interrupter; read/exile.js rd.plot). */
 function plotByExile(def) { return [].concat((def && def.abilities) || []).some(a => a && ((a.effects || []).some(e => e && e.op === 'exile' && /^exile target [a-z ]*spell\. it becomes plotted\.?$/i.test(String(e.text || '').trim()))
   // e2 (Kellan Joins Up): "you may exile a nonland card … from your hand. If you do, it becomes plotted" (read/play_from_zone.js 'plotted')
-  || /\byou may exile an? (?:nonland )?card (?:with mana value \d+ or less )?from your hand\. if you do, it becomes plotted\b/i.test(String(a.text || '')))); }
+  || /\byou may exile an? (?:nonland )?card (?:with mana value \d+ or less )?from (?:your hand|among them)\. if you do, it becomes plotted\b/i.test(String(a.text || '')))); }   // (e2, Make Your Own Luck: "from among them", read/grant_keyword.js 'plotted')
 function costOf(def, lines, name, manaOnly) {
   const p = String(def.keywords.get(name) || '').trim();
   let words = null, line = null;
@@ -1617,7 +1617,7 @@ SPECIAL.unearth = (def, lines) => { const r = kwCost(def, lines, 'unearth'); if 
   return n ? { param: null, restriction: null, cost: '{0}', energy: n, parts: [], n: 1, line: r.unread } : r; };
 SPECIAL.foretell = (def, lines) => {
   const own = lines.filter(l => /^foretell\b/i.test(l));
-  return own.length ? kwCost(def, own, 'foretell') : kwCost(def, lines, 'foretell');
+  return own.length ? kwCost(def, own, 'foretell', { x: true }) : kwCost(def, lines, 'foretell', { x: true });   // e2 (Starnheim Unleashed): "Foretell {X}{X}{W}", X chosen as it is cast from exile
 };
 SPECIAL.buyback = (def, lines) => {
   const r = kwCost(def, lines, 'buyback', { parts: true });

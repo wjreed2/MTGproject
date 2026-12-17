@@ -2120,6 +2120,40 @@ row('Ursine Monstrosity', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Starnheim Unleashed: one 4/4 Angel; foretold (Foretell {X}{X}{W}), X of them');
+row('Starnheim Unleashed: from hand, one Angel', () => {
+  const H = mk({ me: ['Starnheim Unleashed'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const n0 = g.bf.filter(o => o.isToken).length;
+  H.cast('me:Starnheim Unleashed', { pool: ['W', 'W', 'W', 'W', 'W'], x: 0 });
+  check('one Angel Warrior token', g.bf.filter(o => o.isToken && /Angel/.test(o.def.name)).length - n0 === 1, H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Starnheim Unleashed: foretold, X = 3: three Angels', () => {
+  const H = mk({ me: ['Starnheim Unleashed'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), m = H.find('me:Starnheim Unleashed', ['hand']) || H.put('me:Starnheim Unleashed', 'hand');
+  H.t.active = g; g.you.pool.push('C', 'C');
+  const fi = g.castable(m, 'foretell_exile'); check('foretold', !!fi, null); if (!fi) return;
+  g.cast(m, fi); g.you.pool.length = 0; H.settle();
+  H.t.round++; if (g.turnKey != null) g.turnKey++;
+  const ob = H.cast('me:Starnheim Unleashed', { from: 'exile', mode: 'foretell', x: 3, pool: ['W', 'C', 'C', 'C', 'C', 'C', 'C'] });
+  check('cast from exile for {3}{3}{W}', !!ob, H.z('me', 'exile'));
+  check('three Angel Warrior tokens', g.bf.filter(o => o.isToken && /Angel/.test(o.def.name)).length === 3, [H.bf('me'), H.log(/Starnheim|Angel|X/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Make Your Own Luck: look at the top three; you may exile a nonland card from among them, it becomes plotted; the rest to your hand');
+row('Make Your Own Luck', () => {
+  const H = mk({ me: ['Make Your Own Luck', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), L = g.you.library;
+  const hg = H.find('me:Hill Giant', ['library']) || H.put('me:Hill Giant', 'library'); L.splice(L.indexOf(hg), 1); L.unshift(hg);
+  const top3 = L.slice(0, 3), h0 = g.you.hand.length;
+  H.cast('me:Make Your Own Luck', { pool: ['G', 'U', 'C', 'C', 'C', 'C'] });
+  check('Hill Giant exiled and plotted; the other two to my hand', hg.zone === 'exile' && !!hg.plotted && top3.slice(1).every(o => o.zone === 'hand'), [hg.zone, !!hg.plotted, top3.map(o => o.zone)]);
+  let ok = null; H.turn('op', {}); H.turn('me', { main1: () => { ok = !!g.castable(hg, 'plot'); } });
+  check('my next turn: Hill Giant can be cast from exile (plot)', ok === true || hg.zone === 'battlefield', [ok, hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
