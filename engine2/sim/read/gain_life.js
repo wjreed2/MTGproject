@@ -88,6 +88,7 @@ const SUBJECTS = [
   // players chosen as it goes on the stack (rd.count; effects.js announceTargetPlayers), not one aimed player
   [TP_MULTI, 'target_players'],
   [/^(?:and |then )?(?:up to one )?target (?:player|opponent)\b/, 'aim'],
+  [/^(?:and |then )?the other chosen player\b/, 'that'],   // e2 (Sower of Discord): effects.js thatSeat thatIs 'chosen_other'
   [/^(?:and |then )?(?:that|the) (?:player|opponent)\b/, 'that'],
   [/^(?:and |then )?(?:they|he or she)\b/, 'that'],
   [/^(?:and |then )?(?:defending|enchanted) player\b/, 'that'],
@@ -207,6 +208,9 @@ function common(e, w, rd, at) {
   // "you may have target player lose 3 life", "you may gain 2 life"
   if (/^(?:and |then )?you may (?:gain|have|pay)\b/.test(w) || /^(?:and |then )?you may\b/.test(w)) { rd.may = true; const m = /^(?:and |then )?you may have (.+?) (?:lose|gain)\b/.exec(w); if (m) rd.who = subjectOf(m[1]) || rd.who; }
   if (rd.who === 'target_players') { rd.count = tpCount(w) || tpCount(lc(at || '')); if (!rd.count) rd.unread = 'which target players: ' + String(w).slice(0, 60); }
+  // e2 (Sower of Discord): "the other chosen player also loses that much life": of the two players its source chose as it
+  // entered (Game#_entered obj.chosenPlayers), the one the event is not about (effects.js thatSeat)
+  if (rd.who === 'that' && /^(?:and |then )?the other chosen player\b/.test(String(w || '').trim())) rd.thatIs = 'chosen_other';
   if (rd.who == null) rd.unread = 'who: ' + (w || JSON.stringify(e.target || null)).slice(0, 60);
   return rd;
 }

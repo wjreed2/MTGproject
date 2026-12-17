@@ -1824,6 +1824,7 @@ function apnap(g, seats) {
 /** "That player": the opponent the ability chose, the target player picked for it, the cursed player, else the event's player. */
 function thatSeat(g, e, ctx, rd) {
   if (rd.thatIs === 'chosen' && g.table) return chooseOppNow(g, e, ctx);
+  if (rd.thatIs === 'chosen_other') { const cp = (ctx.src && ctx.src.chosenPlayers) || [], v = ctx.evt && ctx.evt.victim; if (!v || !cp.includes(v)) return null; return seatOfGame(g, cp.find(h => h !== v)); }   // e2 (Sower of Discord: read/gain_life.js)
   if (rd.thatIs === 'defending') { const d = F.defendingGame(g, ctx.src, ctx.evt && ctx.evt.obj); if (d && d !== 'many') return seatOfGame(g, d); }   // T114 (read/lose_life.js)
   if (rd.thatIs === 'attacker') { const ev = ctx.evt; if (!ev) return null; if (ev.obj && ev.obj.home) return seatOfGame(g, ev.obj.home); return ev.controller === 'opp' ? (ev.opp && !ev.opp.dead ? ev.opp : null) : g; }   // "that attacking player" (Curse of Chaos)
   const pick = (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e));
@@ -6439,6 +6440,14 @@ const OPS = {
         for (const o of cs) if (!(o.home || g).hasSuspend(o)) { o.gainedSuspend = true; g.note(`    ${o.def.name} gains suspend`); }
         return cs.length > 0;
       }
+      case 'target_damage_mod': {   // e2 (Jeska, Thrice Reborn): the target creature's combat damage to an opponent, multiplied until your next turn
+        const tg = chosen(g, e, ctx, () => { const c = g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o, ctx)); return c.length ? (g.pilot.chooseOwnTargets(g, c, 1, { op: 'grant_ability', src: ctx.src }) || []).slice(0, 1) : []; });
+        if (ctx.announcing) return false;
+        const o = (tg || []).find(x => x && x.zone === 'battlefield'); if (!o) return false;
+        (g.turnDamageMods = g.turnDamageMods || []).push(Object.assign({}, rd.mod, { obj: ctx.src || null, temp: true, until: 'next', seq: g.turnSeq || 0, srcObj: o, srcEntry: o.bfEntries || 0 }));
+        g.note(`    until ${g.name}'s next turn, ${o.def.name}'s combat damage to an opponent is ${rd.mod.mult === 3 ? 'tripled' : 'doubled'}`);
+        return true;
+      }
       case 'that_damage_mod': {   // T37 (Lightning's stagger): damage to that player and their permanents doubled until your next turn
         if (ctx.announcing) return false;
         const that = (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (ctx.evt && ctx.evt.to && ctx.evt.to.you ? ctx.evt.to : null);
@@ -7574,6 +7583,7 @@ const OPS = {
       if (ctx.announcing) return false;
       if (rd.src === 'self') items = [{ kind: 'spell', g, obj: ctx.src, ctx, self: true }];
       else if (rd.src === 'cast_way') items = T ? T.stack.filter(x => x.kind === 'spell' && !x.copy && (ctx.castWayAll || []).includes(x.obj)) : [];   // T326 (Finale of Promise)
+      else if (rd.src === 'held') { const it = ctx.heldItem; items = it && T && T.stack.includes(it) ? [it] : []; }   // e2 (Wyll's Reversal: choose 'retarget' hold)
       else if (rd.src === 'tempted') { const it = ctx.temptItem; items = it && T && T.stack.includes(it) ? [it] : []; }   // T66: the spell the offer named
       else if (rd.src === 'all' && T) { const mine = k => rd.what.includes(k) ? T.stack.filter(x => x.g === g && x.ctx !== ctx && !x.manaAbility && x.kind === k) : []; items = mine('spell').concat(mine('ability')); }
       else if (rd.src === 'evt') {
@@ -9081,6 +9091,24 @@ const OPS = {
     { if (rd.form === 'retarget' && g.table) {
         const T = g.table, single = rd.single, kind = rd.kind, may = rd.may;
         const aims = it => retargetAims(g, it);
+        // e2 (Wyll's Reversal, read/choose.js): "Choose target spell or ability with one or more targets": only held for the rows
+        // after it (ctx.heldItem); "You may choose new targets for that spell or ability": that held item, not a new target
+        if (rd.hold) {
+          const [it] = chosen(g, e, ctx, () => { const cs = T.stack.slice().reverse().filter(x => stackObj(x) && x.ctx !== ctx && x.obj !== ctx.src && targetCount(x) >= 1); const o = cs.map(x => ({ it: x, aims: aims(x) })); const p = cs.length && g.pilot.chooseRetargetItem ? g.pilot.chooseRetargetItem(g, o, ctx.src, ctx.aim || null) : null; return p && cs.includes(p) ? [p] : cs.filter(x => x.g !== g).concat(cs).slice(0, 1); });
+          if (ctx.announcing) return false;
+          ctx.heldItem = it && T.stack.includes(it) ? it : null;
+          if (ctx.heldItem) g.note(`    chooses ${stackObj(ctx.heldItem).def.name}${ctx.heldItem.kind === 'ability' ? "'s ability" : ''}`);
+          return !!ctx.heldItem;
+        }
+        if (rd.held) {
+          if (ctx.announcing) return false;
+          const it = ctx.heldItem && T.stack.includes(ctx.heldItem) ? ctx.heldItem : null;
+          const o1 = it ? [{ it, aims: aims(it).filter(a => a.cands.length) }].filter(o => o.aims.length) : [];
+          if (!o1.length) return false;
+          const pick = g.pilot.chooseRetarget ? g.pilot.chooseRetarget(g, o1, ctx.src, it) : null;
+          if (!pick || !pick.to) return false;
+          setRetarget(g, pick); return true;
+        }
         const items = T.stack.filter(it => stackObj(it) && it.obj !== ctx.src && (it.kind === 'spell' || kind === 'spell or ability') && (kind !== 'instant or sorcery spell' || (it.kind === 'spell' && (it.obj.def.types.has('instant') || it.obj.def.types.has('sorcery')))) && (() => {
           const xs = aims(it); if (!xs.length) return false;
           if (single && targetCount(it) !== 1) return false;               // "with a single target" (115.7a): exactly one target, a player counted
@@ -10713,6 +10741,14 @@ function removal(g, e, ctx, act) {
     ctx.removed = o; act(o, g.isForeign(o) ? o.home : undefined);
     if (g.table) g.table.settle();
     return true;
+  }
+  // e2 (Lae'zel's Acrobatics): "Return those cards to the battlefield …, then exile them again": no object in the data; "them"
+  // is what the return before it put back (ctx.blinked)
+  if (!f && e.op === 'exile' && xr && xr.anaphor === 'it' && /^then exile them again\.?$/i.test(String(e.text || '').trim())) {
+    if (ctx.announcing) return false;
+    const back = (ctx.blinked || []).filter(o => o.zone === 'battlefield');
+    for (const o of back) act(o, o.home && o.home !== g ? o.home : undefined);
+    return back.length > 0;
   }
   // "Destroy that land" with no object in the data (Price of Glory): the trigger's event object, still on the battlefield.
   if (!f && ctx.trigger && ctx.evt && ctx.evt.obj && (xr ? !!xr.anaphor : /^(?:destroy|exile|return) that (land|creature|artifact|enchantment|permanent)\b/i.test(String(e.text || '').trim()))) {
@@ -12351,7 +12387,7 @@ function gyReturn(g, e, ctx) {
     if (rd.all) return cands.slice();
     // T103 (Afterlife from the Loam): up to rd.perSeat targets in EACH player's graveyard, of rd.perSeatType (the target's words,
     // "creature card in that player's graveyard", are these two fields: ff drops the text); each graveyard its own choice
-    if (rd.perSeat) return [].concat(...seats.map(h => { const c = cands.filter(o => h.you.graveyard.includes(o) && (!rd.perSeatType || o.def.types.has(rd.perSeatType))); return c.length ? ((!rd.perSeatAll && g.pilot.chooseUpTo || g.pilot.chooseCards).call(g.pilot, g, c, Math.min(rd.perSeat, c.length), where) || []).filter(o => c.includes(o)).slice(0, rd.perSeat) : []; }));
+    if (rd.perSeat) return [].concat(...seats.map(h => { const c = cands.filter(o => h.you.graveyard.includes(o) && (!rd.perSeatType || [].concat(rd.perSeatType).some(t => o.def.types.has(t)))); return c.length ? ((!rd.perSeatAll && g.pilot.chooseUpTo || g.pilot.chooseCards).call(g.pilot, g, c, Math.min(rd.perSeat, c.length), where) || []).filter(o => c.includes(o)).slice(0, rd.perSeat) : []; }));
     const k = Math.min(n, cands.length);
     // T126: "Target player returns a creature card from their graveyard to their hand" (Obscura Confluence, Donnie & April): that
     // player chooses the card (it is not targeted, 115.1), from their own graveyard; the person is asked when it is theirs
@@ -13627,7 +13663,7 @@ function refQty(e, ctx) {
 }
 const FOLLOW_OPS = new Set(['create_token', 'gain_life', 'search_library', 'lose_life']);
 // "…you may pay {1} and 3 life. If you do, …" in a triggered or activated ability.
-const MAY_PAY = /\b(?:you|its controller|that creature'?s controller) may pay ((?:\{[^}]+\})+)?(?: and )?(?:(\d+) life)?\.\s*(?:if|when) (?:you|they) do\b/i;
+const MAY_PAY = /\b(?:you|its controller|that creature'?s controller) may pay ((?:\{[^}]+\})+)?(?: and )?(?:(\d+) life)?( if this permanent is attached to a creature you control)?\.\s*(?:if|when) (?:you|they) do\b/i;   // (e2: Springheart Nantuko's bestow gate, m[3])
 // T85: "you may pay X life, where X is its power. If you do, draw X cards" (Mask of Griselbrand) with no pay effect of its own
 // in the data (only a branch on the words): X is the definition, paid as life (119.4), and the X that follows is that number.
 const MAY_PAY_XLIFE = /\byou may pay X life, where X is ([^.]+)\.\s*if you do\b/i;
@@ -13651,6 +13687,7 @@ function mayPay(g, ctx, list) {
   const m = MAY_PAY.exec(ctx.abilityText);
   if (!m || (!m[1] && !m[2])) return null;
   const out = { at: m.index, paid: false };
+  if (m[3]) { const h = ctx.src && ctx.src.zone === 'battlefield' ? ctx.src.attachedTo : null; if (!(h && h.zone === 'battlefield' && (h.home || g) === g && g.isCreature(h))) { g.note('    not attached to a creature you control: no payment'); return out; } }
   const cost = m[1] ? parseCost(m[1].toUpperCase()) : null, life = +m[2] || 0;
   // "Otherwise, you may pay {X}. When you do, …" (Rose Room Treasurer) is the other arm of a condition: runList reads it there.
   if (cost && cost.x && /\botherwise,\s*$/i.test(ctx.abilityText.slice(0, m.index))) return null;
@@ -13682,6 +13719,7 @@ function mayPay(g, ctx, list) {
 function afterMayPay(e, ctx) {
   if (e.rdMay && e.rdMay.gates === 'cost' && e.rdMay.ifDo && e.rdMay.verb === 'pay') return true;   // P37: the effect's own words hang it on the payment ("you may pay {1}. If you do, create …")
   if (e.condition && !!RB.flow(e.condition, 7)) return true;
+  if (e.condition && /^if you didn'?t\b/i.test(String(e.condition.text || '').trim())) return false;   // e2 (Springheart Nantuko): "If you didn't create a token this way" is the other arm
   const pos = e.text ? ctx.abilityText.toLowerCase().indexOf(String(e.text).toLowerCase().slice(0, 30)) : -1;
   return pos < 0 || pos > ctx.mayPay.at;
 }

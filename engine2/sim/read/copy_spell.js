@@ -317,6 +317,9 @@ function classify(e, rd, w0, a, def) {
       // "copy it" of a card that an earlier clause exiled / found, cast by the next clause: not a spell on the stack
       // (T288: also "… exile a nonland card at random from your graveyard. Copy it. You may cast the copy …", Wondrous Crucible)
       if (m[1] === 'it' && /\bcopy it,? and you may cast the copy\b|\bexile\b[^.]*\bcopy it\b|\bexile\b[^.]*\. copy it\. you may cast the copy\b/.test(at) && !/\bwhenever you cast\b|\bwhen you (?:next )?cast\b|\bwhen you cast your next\b/.test(at)) return /\byou may cast the copy\b/.test(at) ? set('by', { by: 'cast_copy' }) : unread(w0);
+      // e2 (Wyll's Reversal): "Choose target spell or ability with one or more targets. … Then copy it.": the spell or ability
+      // the choice held (effects.js choose 'retarget' hold: ctx.heldItem)
+      if (m[1] === 'it' && /^choose target spell or ability with one or more targets\./.test(at)) return set('copy', { src: 'held', what: 'spell_or_ability', spells: [{ types: [], notTypes: [], colours: [] }], abilities: { activated: true, triggered: true, from: null } });
       const ab = /ability/.test(m[1]) || (m[1] === 'it' && a && a.trigger && /^(?:activates_ability|activate)/.test(String(a.trigger.event || '')));
       const sp = /spell/.test(m[1]) || (m[1] === 'it' && !ab);
       return set('copy', { src: 'evt', what: ab && sp ? 'spell_or_ability' : ab ? 'ability' : 'spell', spells: sp ? [{ types: [], notTypes: [], colours: [] }] : null, abilities: ab ? { activated: true, triggered: true, from: null } : null });

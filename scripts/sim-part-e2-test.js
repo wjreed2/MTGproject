@@ -802,5 +802,169 @@ row('Turnabout', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Kaito, Bane of Nightmares: a 3/4 Ninja creature with hexproof during your turn while it has loyalty; +1 emblem; −2 tap and stun");
+row('Kaito, Bane of Nightmares', () => {
+  const H = mk({ me: ['Kaito, Bane of Nightmares'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const k = H.put('me:Kaito, Bane of Nightmares'); k.counters = { loyalty: 3 }; const hg = H.put('op:Hill Giant');
+  H.t.active = g; g.phase = 'main1';
+  check('my turn: a 3/4 Ninja creature with hexproof', g.isCreature(k) && g.chars(k).power === 3 && g.chars(k).toughness === 4 && F_sub(g, k, 'ninja') && g.hasKw(k, 'hexproof'), [g.isCreature(k), g.chars(k).power, g.chars(k).toughness, g.hasKw(k, 'hexproof')]);
+  H.t.active = o; o.phase = 'main1'; g.dirty(); o.dirty();
+  check("the opponent's turn: not a creature, no hexproof", !g.isCreature(k) && !g.hasKw(k, 'hexproof'), [g.isCreature(k), g.hasKw(k, 'hexproof')]);
+  H.t.active = g; g.dirty();
+  H.activate('me:Kaito, Bane of Nightmares', 0, { loyalty: true });
+  check('+1: emblem, Kaito (a Ninja) gets +1/+1: 4/5', g.chars(k).power === 4 && g.chars(k).toughness === 5 && k.counters.loyalty === 4, [g.chars(k).power, g.chars(k).toughness, k.counters]);
+  H.activate('me:Kaito, Bane of Nightmares', 2, { loyalty: true, aim: 'op:Hill Giant' });
+  check('−2: the Giant tapped with two stun counters', hg.tapped && (hg.counters || {}).stun === 2, [hg.tapped, hg.counters, k.counters, H.log(/stun|tap|Kaito/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Displaced Dinosaurs: a historic permanent you control enters as a 7/7 Dinosaur creature in addition to its other types");
+row('Displaced Dinosaurs', () => {
+  const H = mk({ me: ['Displaced Dinosaurs', 'Sol Ring', 'Hill Giant'], op: ['Sol Ring'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Displaced Dinosaurs');
+  const sr = H.cast('me:Sol Ring');
+  check('my Sol Ring: a 7/7 Dinosaur artifact creature', sr && sr.zone === 'battlefield' && g.isCreature(sr) && g.chars(sr).power === 7 && g.chars(sr).toughness === 7 && F_sub(g, sr, 'dinosaur') && sr.def.types.has('artifact'), [sr && sr.zone, g.isCreature(sr), g.chars(sr).power, H.log(/Dinosaur/, 2)]);
+  const hg = H.cast('me:Hill Giant');
+  check('a nonhistoric creature: unchanged 3/3', hg && g.chars(hg).power === 3 && !F_sub(g, hg, 'dinosaur'), [g.chars(hg).power]);
+  const osr = H.put('op:Sol Ring');
+  check("the opponent's Sol Ring: unchanged", !o.isCreature(osr), o.isCreature(osr));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Inquisitor's Flail: equipped creature deals double combat damage, and takes double combat damage from other creatures");
+row("Inquisitor's Flail", () => {
+  const H = mk({ me: ["Inquisitor's Flail", 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const hg = H.put('me:Hill Giant'); hg.sick = false; H.put("me:Inquisitor's Flail");
+  H.activate("me:Inquisitor's Flail", 0, { aim: 'me:Hill Giant', pool: ['C', 'C'] });
+  const life = o.you.life;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('the Giant connects for 6', o.you.life === life - 6, [life, o.you.life, H.log(/damage|Flail/i, 4)]);
+  const og = H.put('op:Gray Ogre'); og.sick = false; hg.tapped = false;
+  H.turn('op', { attack: [['op:Gray Ogre', 'me']] }, { me: { blocks: { 'me:Hill Giant': 'op:Gray Ogre' } } });
+  check('blocking the Ogre: the Giant takes 4 and dies; the Ogre takes 6 and dies', hg.zone === 'graveyard' && og.zone === 'graveyard', [hg.zone, og.zone, H.log(/damage/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Jeska, Thrice Reborn: 0: target creature's combat damage to an opponent is tripled until your next turn; −X: X damage to up to three targets");
+row('Jeska, Thrice Reborn', () => {
+  const H = mk({ me: ['Jeska, Thrice Reborn', 'Hill Giant'], op: ['Gray Ogre', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const j = H.put('me:Jeska, Thrice Reborn'); j.counters = { loyalty: 5 };
+  const hg = H.put('me:Hill Giant'); hg.sick = false;
+  let life = o.you.life;
+  H.turn('me', { main1: () => H.activate('me:Jeska, Thrice Reborn', 0, { loyalty: true, aim: 'me:Hill Giant', keepTurn: true }), attack: [['me:Hill Giant', 'op']] });
+  check('0 on the Giant, then it attacks: 9 to the opponent', o.you.life === life - 9, [life, o.you.life, H.log(/Jeska|tripled|damage/i, 5)]);
+  H.turn('op', {});
+  life = o.you.life; hg.tapped = false;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('my next turn: the replacement has ended, 3', o.you.life === life - 3, [life, o.you.life]);
+  const og = H.put('op:Gray Ogre'), el = H.put('op:Llanowar Elves'); life = o.you.life; H.t.active = g; g.phase = 'main1'; j.counters.loyalty = 5;
+  g.pilot.chooseLoyaltyX = () => 2;
+  H.activate('me:Jeska, Thrice Reborn', 1, { loyalty: true });
+  check('−2: two damage to each of up to three targets', j.counters.loyalty === 3 && [og.zone, el.zone].filter(z => z === 'graveyard').length + (o.you.life === life - 2 ? 1 : 0) >= 2, [j.counters, og.zone, el.zone, life, o.you.life, H.log(/Jeska|damage/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Sower of Discord: choose two players as it enters; damage dealt to one makes the other lose that much life");
+row('Sower of Discord', () => {
+  const H = mk({ me: ['Sower of Discord', 'Shock'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const sw = H.put('me:Sower of Discord'); H.settle();
+  const ch = sw.chosenPlayers || [];
+  check('two players chosen', ch.length === 2, [ch.map(h => h && h.name), H.log(/Sower|choose/i, 4)]);
+  const [a, b] = ch, la = a.you.life, lb = b.you.life;
+  H.cast('me:Shock', { aim: a === g ? 'me' : a === o ? 'op' : 'op2' });
+  check('Shock at one chosen player: they take 2, the other loses 2', a.you.life === la - 2 && b.you.life === lb - 2, [a.name, la, a.you.life, b.name, lb, b.you.life, H.log(/Sower|loses|Shock/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Springheart Nantuko: bestowed, landfall may pay {1}{G} for a token copy of the enchanted creature; otherwise a 1/1 Insect");
+row('Springheart Nantuko', () => {
+  const H = mk({ me: ['Springheart Nantuko', 'Hill Giant', 'Forest', 'Forest', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const hg = H.put('me:Hill Giant');
+  const sn = H.cast('me:Springheart Nantuko', { mode: 'bestow', aim: 'me:Hill Giant' });
+  check('bestowed on the Giant: 4/4', sn && sn.attachedTo === hg && g.chars(hg).power === 4, [sn && sn.attachedTo && sn.attachedTo.def.name, g.chars(hg).power]);
+  H.put('me:Forest'); H.put('me:Forest'); for (const l of g.bf.filter(o => o.def.name === 'Forest')) l.tapped = false;
+  const before = g.bf.filter(o => o.isToken).length;
+  H.put('me:Forest'); H.settle();
+  const toks = g.bf.filter(o => o.isToken);
+  check('a land enters, paid {1}{G}: a token copy of the Giant', toks.length === before + 1 && toks.some(t => t.def.name === 'Hill Giant'), [toks.map(t => t.def.name), H.log(/Springheart|token|copy/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Springheart Nantuko (a creature: an Insect)', () => {
+  const H = mk({ me: ['Springheart Nantuko', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Springheart Nantuko'); H.put('me:Forest'); H.settle();
+  check('not attached: a 1/1 Insect', g.bf.some(o => o.isToken && /Insect/.test(o.def.name)), [g.bf.filter(o => o.isToken).map(o => o.def.name), H.log(/Springheart|Insect/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Westvale Abbey: {5}, {T}, pay 1 life: a 1/1 white and black Human Cleric; sacrifice five creatures: transform into the black Ormendahl, untapped");
+row('Westvale Abbey', () => {
+  const H = mk({ me: ['Westvale Abbey', 'Hill Giant', 'Llanowar Elves', 'Elvish Mystic', 'Raging Goblin'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const wa = H.put('me:Westvale Abbey'); const life0 = g.you.life;
+  H.activate('me:Westvale Abbey', 0, { pool: ['C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const cl = g.bf.find(o => o.isToken);
+  check('a 1/1 white and black Human Cleric, 1 life paid', !!cl && g.chars(cl).power === 1 && ['W', 'B'].every(c => (g.chars(cl).colors || cl.def.colors || []).includes(c)) && g.you.life === life0 - 1, [cl && cl.def.name, cl && g.chars(cl).colors, g.you.life]);
+  for (const n of ['Hill Giant', 'Llanowar Elves', 'Elvish Mystic', 'Raging Goblin']) H.put('me:' + n);
+  wa.tapped = false; g.dirty();
+  H.activate('me:Westvale Abbey', 1, { pool: ['C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const ch = g.chars(wa);
+  check('transformed: Ormendahl, a black 9/7, untapped', wa.def.name === 'Ormendahl, Profane Prince' && ch.power === 9 && ch.toughness === 7 && (ch.colors || wa.def.colors || []).join('') === 'B' && !wa.tapped, [wa.def.name, ch.power, ch.toughness, wa.def.colors, wa.tapped, H.log(/Westvale|Ormendahl|transform|sacrific/i, 6)]);
+  check('five creatures sacrificed', g.bf.filter(o => o !== wa && g.isCreature(o)).length === 0, g.bf.filter(o => g.isCreature(o)).map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Lae'zel's Acrobatics: exile your nontoken creatures, roll a d20; 1-9 back at the next end step; 10-20 back, exiled again, back at the end step");
+for (const [r, lab, hi] of [[0.2, '5', false], [0.9, '19', true]]) row("Lae'zel's Acrobatics (rolls " + lab + ')', () => {
+  const H = mk({ me: ["Lae'zel's Acrobatics", 'Hill Giant', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const hg = H.put('me:Hill Giant'), le = H.put('me:Llanowar Elves');
+  let mid = null, enters = 0;
+  H.turn('me', { main1: () => {
+    for (const h of H.t.games) h.rng = () => r;
+    const mv = g.move.bind(g); g.move = (o, z, ...rest) => { if (z === 'battlefield' && o && o.def && o.def.name === 'Hill Giant') enters++; return mv(o, z, ...rest); };
+    H.cast("me:Lae'zel's Acrobatics", { keepTurn: true }); H.settle();
+    mid = [hg.zone, le.zone];
+  } });
+  const back = g.bf.filter(o => ['Hill Giant', 'Llanowar Elves'].includes(o.def.name));
+  check('after it resolves, both exiled', mid && mid.every(z => z === 'exile'), [mid, H.log(/Acrobatics|roll|exile|return/i, 8)]);
+  check(hi ? 'the 10-20 row: back, exiled again, back at the end step (two entries)' : 'the 1-9 row: back once, at the end step', enters === (hi ? 2 : 1), enters);
+  check('at the next end step both are back', back.length === 2, [g.bf.map(o => o.def.name), H.log(/Acrobatics|return|end step/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Wyll's Reversal: choose a spell or ability with targets, roll d20 + greatest power; 1-14 may retarget it; 15+ retarget and copy it");
+for (const [r, hi] of [[0.1, false], [0.9, true]]) row("Wyll's Reversal (" + (hi ? '15+' : '1-14') + ')', () => {
+  const H = mk({ me: ["Wyll's Reversal", 'Hill Giant'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  H.put('me:Hill Giant');
+  for (const h of H.t.games) h.rng = () => r;
+  H.respondWith('me', "Wyll's Reversal");
+  H.cast('op:Lightning Bolt', { aim: 'player:me' });
+  check('the Bolt no longer hits me', H.G('me').you.life === 40, [H.life(), H.log(/Wyll|Bolt|roll|target|cop/i, 8)]);
+  const dealt = 80 - H.G('op').you.life - H.G('op2').you.life;
+  check(hi ? 'the Bolt and its copy hit opponents: 6' : 'the Bolt hits an opponent: 3, no copy', dealt === (hi ? 6 : 3), [H.life(), H.log(/Wyll|Bolt|roll|cop/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Breach the Multiverse: each player mills ten; one creature or planeswalker card from every graveyard onto your battlefield; your creatures are Phyrexians");
+row('Breach the Multiverse', () => {
+  const H = mk({ me: ['Breach the Multiverse', 'Memnite'], op: ['Kaito, Bane of Nightmares'], op2: ['Forest'] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Memnite', 'graveyard'); H.put('op:Kaito, Bane of Nightmares', 'graveyard'); H.put('op2:Forest', 'graveyard');
+  H.cast('me:Breach the Multiverse');
+  const names = g.bf.map(o => o.def.name);
+  check('Memnite and the planeswalker Kaito come over; the Forest stays', names.includes('Memnite') && names.includes('Kaito, Bane of Nightmares') && H.z('op2', 'graveyard').includes('Forest'), [names, H.log(/Breach|mill|onto|put/i, 6)]);
+  const mem = g.bf.find(o => o.def.name === 'Memnite');
+  check('your creatures are Phyrexians', !!mem && F_sub(g, mem, 'phyrexian'), mem && g.chars(mem).subtypes);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

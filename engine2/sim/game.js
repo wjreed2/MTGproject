@@ -658,7 +658,7 @@ class Game {
     // toughness 3/3" — the colour and creature type it sets are not modelled.
     if (d.keywords.has('bestow') && /enchanted creature loses all abilities and is an? [a-z]+ [a-z]+ creature/i.test(d.text || '')) this.skip(name, 'bestow Aura that sets the colour and creature type of what it enchants: not modelled');
     // Springheart Nantuko: a payment offered only while attached, a copy of "that creature", else an Insect — not read.
-    if (d.keywords.has('bestow') && /you may pay [^.]* if this permanent is attached to a creature you control/i.test(d.text || '')) this.skip(name, 'trigger not read: "you may pay … if this permanent is attached to a creature you control. If you do, create a token that\'s a copy of that creature"');
+    // (e2: Springheart Nantuko's "you may pay … if this permanent is attached to a creature you control" is read: effects.js MAY_PAY m[3], read/copy_permanent.js 'enchanted')
     if (d.keywords.has('disturb') && disturbUnread(d.backDef)) this.skip(name, disturbUnread(d.backDef));
     { const w = K2_WRONG[d.formBase ? d.formBase.name : d.name]; if (w) this.skip(name, w); }
     // A static grant_keyword the reader left unread (engine2/sim/read/grant_keyword.js) grants nothing: a gap. "You may cast
@@ -887,6 +887,7 @@ class Game {
           : tw === 'chosen' ? !!m.obj && to === (m.obj.chosenPlayer && (m.obj.chosenPlayer.game || m.obj.chosenPlayer))
           : tw === 'that_side' ? !!m.that && to === m.that
           : tw === 'chosen_other' ? !!m.obj && !!to && to !== srcCtl && (m.obj.chosenPlayers || []).includes(to)   // T326 (Bitter Feud: the other of the two)
+          : tw === 'host' ? !!o.obj && !!m.obj && o.obj === m.obj.attachedTo   // e2 (Inquisitor's Flail): "to equipped creature"
           : tw === 'player_battle' ? toPlayer || (!!o.obj && o.obj.def.types.has('battle')) : false;
         if (ok) mods.push({ h, m });
       }
@@ -918,6 +919,7 @@ class Game {
     if (sp.self) return src === m.obj;
     if (sp.host) return !!m.obj && src === m.obj.attachedTo;
     if (sp.that) return src === m.that;
+    if (sp.thatObj) return src === m.srcObj && (src.bfEntries || 0) === (m.srcEntry || 0);   // e2 (Jeska): the creature the ability chose, the same object (400.7)
     if (sp.ctl === 'you' && ctl !== h) return false;
     if (sp.ctl === 'chosen2' && !(m.obj && (m.obj.chosenPlayers || []).includes(ctl))) return false;   // T326 (Bitter Feud)
     if (sp.other && src === m.obj) return false;
@@ -1798,6 +1800,13 @@ class Game {
         if (done.length) { this.note(`    ${d.name} devours ${done.length}`); entAdd('+1/+1', k * done.length); }
       }
     }
+    // e2 (Displaced Dinosaurs, read/change_type.js enteringBecomes): "As a historic permanent you control enters, it becomes a 7/7
+    // Dinosaur creature in addition to its other types" (614.1c, a lasting change from then on, layers.js add)
+    for (const src of this.bf) { if (src === obj || src.neutered || src.zone !== 'battlefield') continue; const eb = require('./read/change_type').enteringBecomes(src.def.text);
+      if (!eb) continue; const d0 = obj.def, fits = eb.who === 'historic permanent' ? (d0.isLegendary || d0.types.has('artifact') || (d0.subtypes || []).includes('Saga')) : eb.who === 'permanent' ? true : eb.who === 'nontoken creature' ? this.isCreature(obj) && !obj.isToken : eb.who === 'creature' ? this.isCreature(obj) : d0.types.has(eb.who);
+      if (!fits) continue;
+      LAY.add(this, obj, { types: { add: ['creature'] }, subs: { add: [eb.sub], kind: 'creature' }, pt: { p: eb.p, t: eb.t } }, 'perm', src); this.dirty();
+      this.note(`    ${d0.name} enters as a ${eb.p}/${eb.t} ${eb.sub.charAt(0).toUpperCase() + eb.sub.slice(1)} creature (${src.def.name})`); }
     this.putCounters(obj, ent, { entering: true, by: this });
     obj.pairedWith = null;   // K5: soulbond pairs by its trigger (cards.js keywordTriggers, 702.95a); a new object is unpaired (400.7)
     this.audit(obj);
@@ -3423,6 +3432,7 @@ class Game {
         if (rdE) {
           if (event !== 'etb' || !evt.obj) continue;
           if (rdE.unread) { this.skip(src.def.frontName || src.def.name, 'enters trigger not read: ' + rdE.unread); continue; }
+          if (rdE.asEnters) continue;   // e2 (Sower of Discord: read/trigger_etb.js): a choice made as it enters, not a trigger
           if (!onBf && evt.obj !== src && !src.emblem && !(rec.gy && src.zone === 'graveyard')) continue;          // off the battlefield: only its own arrival (an emblem's: any, P24; T151: a graveyard ability from there: Dragon Breath)
           if (!TE.fits(this, rdE, evt, src, F)) continue;
           if (rdE.door && !evt.obj.wasCast) continue;                      // 709.5h: the door it was cast as is unlocked as it enters

@@ -128,7 +128,8 @@ function classify(rec) {
   if (/^as this [a-z]+ enters(?: the battlefield)?, choose [a-z]+ or [a-z]+\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };
   if (/^as this (?:enchantment|artifact|permanent) enters, note your life total\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };   // T326 (Sigarda's Splendor): Game#enter notes it (obj.notedLife)   // Game#move (the Sieges' "choose Mardu or Jeskai"), Game#active
   if (/^if this [a-z]+ would enter(?: the battlefield)?, you may discard a land card instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#move (Mox Diamond)
-  if (/^if it'?s neither day nor night, it becomes day as /.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#move (Vadrik, The Celestus)
+  if (/^if it'?s neither day nor night, it becomes day as /.test(lc(a.text))) return { kind: 'read_elsewhere' };
+  if (require('./change_type').enteringBecomes(a.text)) return { kind: 'read_elsewhere' };   // e2: Game#move enteringBecomes (Displaced Dinosaurs)   // Game#move (Vadrik, The Celestus)
   if (/\beach other (non-?[a-z]+ )?([a-z]+ )?creature you control( of the chosen type)? enters with an additional \+1\/\+1 counter on it/.test(text)) return { kind: 'read_elsewhere' };   // Game#move
   if (/^as long as an opponent lost life this turn, each other [a-z]+ you control enters with an additional \+1\/\+1 counter on it\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };   // Game#move (Vampire Socialite)
   if (/\bother creatures you control enter with an additional \+1\/\+1 counter on them for each opponent who lost life this turn\b/.test(text)) return { kind: 'read_elsewhere' };   // Game#move (Gev)

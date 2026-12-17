@@ -405,6 +405,7 @@ function srcSpecOf(w, def) {
   const name = lc(String(def && def.name || '').split(' // ')[0]), short = name.split(',')[0];
   if (/^(?:this creature|~|it)$/.test(s) || (name && (s === name || s === short || s.split(' ').every(x => name.split(/[ ,]+/).includes(x))))) return { ctl: 'you', self: true };
   if (/^(?:equipped|enchanted) creature$/.test(s)) return { ctl: 'any', host: true };
+  if (/^that creature$/.test(s)) return { ctl: 'any', thatObj: true };   // e2 (Jeska): the creature the granting ability chose (effects.js target_damage_mod)
   if (/\byou control\b/.test(s)) { out.ctl = 'you'; s = s.replace(/\s*\byou control\b/, ''); }
   let m;
   if ((m = /\s*\bof the chosen type$/.exec(s))) { out.chosenType = true; s = s.slice(0, m.index); }
@@ -442,7 +443,8 @@ function toOf(w) {
   if (/^the chosen player or a permanent they control$/.test(s)) return 'chosen';
   if (/^that player or a permanent that player controls$/.test(s)) return 'that_side';
   if (/^the other chosen player or a permanent that player controls$/.test(s)) return 'chosen_other';   // T326 (Bitter Feud)
-  if (/^a player or battle$/.test(s)) return 'player_battle';   // Rankle and Torbran
+  if (/^a player or battle$/.test(s)) return 'player_battle';
+  if (/^(?:equipped|enchanted) creature$/.test(s)) return 'host';   // e2 (Inquisitor's Flail): the permanent the replacement's source is attached to   // Rankle and Torbran
   return null;
 }
 function modOf(e, a, W, def) {

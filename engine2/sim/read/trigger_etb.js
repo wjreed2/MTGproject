@@ -242,6 +242,9 @@ function read(rec, def) {
   // The data glued the card's "As this enchantment enters, choose a creature type." line (read/choose.js enterChoices, its own
   // line) onto the trigger after it (Molten Echoes): the trigger is the line after.
   else if (/^as (?:this [a-z]+|~) enters, choose [^\n]*\n\s*when/i.test(String(rec.a.text || '').trim())) rd = readHead(String(rec.a.text).trim().replace(/^[^\n]*\n\s*/, ''), def);
+  // e2 (Sower of Discord): the data files "As this creature enters, choose two players." as an enters trigger of its own; the
+  // choice is Game#_entered's (read/damage.js def.choosePlayer reads the same sentence, 614.12): never a trigger (Game#trigger asEnters)
+  else if (/^as (?:this [a-z]+|~) enters(?: the battlefield)?, choose (?:two players|a player|an opponent)\.?$/i.test(String(rec.a.text || '').trim()) && (rec.a.effects || []).every(e => e && e.op === 'branch' && !(e.sub && [].concat(e.sub).length))) rd = { asEnters: 'choose_player' };
   else if (/^as (?:this [a-z]+|~) enters\b/i.test(String(rec.a.text || '').trim())) rd = { unread: 'as this enters (a replacement, 614.12)' };
   // T326 (Theoretical Duplication): a spell's "Whenever <a creature …> enters this turn, …": a delayed trigger the spell makes as it
   // resolves (603.7c; Game#armLater kind 'etb', rd.later 'turn'); the data's condition "this turn" is that
@@ -261,6 +264,7 @@ function read(rec, def) {
 
 /** cards.js castOptions: read every enters trigger of the card (both faces). */
 function parse(def) {
+  for (const d of [def, def && def.backDef, def && def.frontDef].filter(Boolean)) if (d.choosePlayer && d.triggers) d.triggers = d.triggers.filter(rec => !(rec && rec.a && rec.a.trigger && rec.a.trigger.event === 'etb' && /^as (?:this [a-z]+|~) enters(?: the battlefield)?, choose (?:two players|a player|an opponent)\.?$/i.test(String(rec.a.text || '').trim()) && (rec.a.effects || []).every(e => e && e.op === 'branch' && !(e.sub && [].concat(e.sub).length))));
   for (const d of [def, def && def.backDef, def && def.frontDef].filter(Boolean)) for (const rec of d.triggers || []) if (rec.a && rec.a.trigger && rec.a.trigger.event === 'etb') read(rec, d);
 }
 

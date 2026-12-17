@@ -357,6 +357,9 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (rd.copy.of === 'chosen' && (/^\d+—\d+ \|/.test(t) || (a && /\broll a d\d+\b/i.test(String(a.text || '')) && /\n\d+—\d+ \| /.test(String(a.text || ''))))) rd.rollTarget = true;   // (T326: the row's range is the roll's now)
     // "Choose target enchantment you control …. Create a token that's a copy of it" (Yenna): "it" is that target
     if (rd.copy.of === 'evt' && /^choose target\b/.test(t) && e.target && e.target.n_targets) rd.copy = Object.assign({}, rd.copy, { of: 'target' });
+    // e2 (Springheart Nantuko): "you may pay {1}{G} if this permanent is attached to a creature you control. If you do, create a token
+    // that's a copy of that creature": the creature this Aura enchants (a landfall's land is not "that creature")
+    if (rd.copy.of === 'evt' && /\bcopy of that creature$/.test(t) && /\bif this permanent is attached to a creature you control\. if you do\b/.test(lc((a && a.text) || ''))) rd.copy = Object.assign({}, rd.copy, { of: 'enchanted' });
     rd.tapped = !!r.tapped || /\bcreate (?:a|\w+) tapped (?:and attacking )?token\b/.test(t); rd.attacking = r.attacking || null;
     if (/\btapped and attacking\b/.test(t) && !rd.attacking) { rd.tapped = true; rd.attacking = 'src'; }
     // who creates them
