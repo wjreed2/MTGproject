@@ -1771,5 +1771,17 @@ for (const lowLife of [false, true]) row('Temporal Extortion' + (lowLife ? ' (no
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Combustion Man: whenever he attacks, destroy target permanent unless its controller has him deal damage to them equal to his power');
+for (const low of [false, true]) row('Combustion Man' + (low ? ' (the controller can\'t spare the life)' : ''), () => {
+  const H = mk({ me: ['Combustion Man'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'); const cm = H.put('me:Combustion Man'); cm.sick = false; const cw = H.put('op:Craw Wurm');
+  if (low) a.you.life = 12;
+  const l0 = a.you.life, pw = g.chars(cm).power;
+  H.turn('me', { attack: [['me:Combustion Man', 'op2']] });
+  if (!low) check('op takes damage equal to his power instead: the Craw Wurm stays', cw.zone === 'battlefield' && l0 - a.you.life === pw, [cw.zone, l0 - a.you.life, pw, H.log(/Combustion|destroy|damage/, 5)]);
+  else check('op at 12 life declines: the Craw Wurm is destroyed, no damage', cw.zone === 'graveyard' && a.you.life === l0, [cw.zone, a.you.life, H.log(/Combustion|destroy|damage/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -280,6 +280,13 @@ function classify(e, rd, w0, at, def, a, own) {
   // object's controller may pay (effects.js removal unlessCtl); the condition is this reader's, not runList's tax
   { const um = / unless its controller pays (\{\d+\})$/.exec(w), cm = /^unless its controller pays (\{\d+\})$/.exec(cond);
     if (um || cm) { if (um) w = w.slice(0, um.index); rd.unlessCtl = (um || cm)[1]; rd.condRead = true; } }
+  // e2 (Combustion Man): "destroy target permanent unless its controller has ~ deal damage to them equal to his power": as it
+  // resolves, the object's controller may take that damage from the source instead (effects.js removal unlessDmg); the damage
+  // filed under it is this reading's
+  { const nm0 = def ? lc(String(def.name).split(' // ')[0]).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '~';
+    const dm = new RegExp(' unless its controller has (?:~|this creature|' + nm0 + ') deal damage to them equal to (?:his|her|its|this creature\'s) power$').exec(w);
+    if (dm) { w = w.slice(0, dm.index); rd.unlessDmg = 'power'; rd.condRead = true;
+      for (const x of [].concat(e.sub || [])) if (x && x.op === 'damage') Object.defineProperty(x, 'rdBy', { value: 'destroy', configurable: true, writable: true, enumerable: false }); } }
   rd.words = w;
 
   // "Destroy target nonland permanent and all other permanents with the same name as that permanent" (Maelstrom Pulse, Wake

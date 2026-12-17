@@ -10983,6 +10983,15 @@ function removal(g, e, ctx, act) {
       if (!g.table) return skip(g, ctx, 'unless its controller pays: no table');
       if (g.table.payTax(g, { game: og }, n, { kind: 'other', src: ctx.src, effect: e, obj: o, by: g })) return false;
       return act0(o, h); }; }
+  // e2 (Combustion Man, rd.unlessDmg): the object's controller may have the source deal it damage equal to the source's power
+  // (last known, 608.2h) instead; the AI takes it when it keeps 10 or more life, a person is asked
+  if (xr && xr.unlessDmg && !ctx.announcing) { const act0 = act;
+    act = (o, h) => { const og = (o && o.home) || h || g, src = ctx.src, n = Math.max(0, src ? ((src.home || g).chars(src).power | 0) : 0);
+      const yes = og.isHuman && og.pilot.chooseMay ? !!og.pilot.chooseMay(og, ctx, `take ${n} damage from ${src ? src.def.name : 'it'} instead`, { damage: n }) : og.you.life - n >= 10;
+      if (yes) { g.note(`    ${og.name} has ${src ? src.def.name : 'it'} deal ${n} damage to them instead`);
+        if (og === g) g.damageYou(n, src); else { const opp = (g.opps || []).find(p => p.game === og); if (opp) g.damageOpp(opp, n, { src, damage: true }); }
+        return false; }
+      return act0(o, h); }; }
   // T326 (Capricious Efreet, read/destroy.js rand_of): one target permanent you control and up to N an opponent controls; as it
   // resolves, one of those still legal is destroyed at random
   if (xr && xr.form === 'rand_of') {
