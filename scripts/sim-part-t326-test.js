@@ -17258,5 +17258,21 @@ row("Bend or Break: me 4 lands, op 2 lands, op2 none: half of each destroyed, th
   check("op's: one destroyed, one tapped", b[0] === 1 && b[1] === 1 && b[2] === 0, b);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Collision of Realms: "Each player shuffles all creatures they own into their library. Each player who shuffled a nontoken creature
+// into their library this way reveals cards from the top of their library until they reveal a creature card, then puts that card onto
+// the battlefield and the rest on the bottom of their library in a random order." (read/search_library.js 'collision'))
+console.log("Collision of Realms: creatures shuffled away; each player who lost a nontoken creature reveals until a creature and puts it in");
+row("Collision of Realms: my Hill Giant and op's Gray Ogre shuffled in; each comes back (the only creature in its library); op2 reveals nothing", () => {
+  const H = mk({ me: ['Collision of Realms', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const hg = H.put('me:Hill Giant'), go = H.put('op:Gray Ogre'); H.settle();
+  const cre = x => x.you.library.filter(c => c.def.types.has('creature')).length;
+  const pre = [cre(g), cre(o), cre(o2)], l2 = o2.you.library.length;
+  H.cast('me:Collision of Realms', { keepTurn: true, pool: ['R', 'G', 'C', 'C', 'C', 'C', 'C'] });
+  const bfc = x => x.bf.filter(c => x.isCreature(c)).map(c => c.def.name);
+  check('a creature of mine and of op back on the battlefield', bfc(g).length === 1 && bfc(o).length === 1, [pre, bfc(g), bfc(o), H.log(/Collision|reveals|shuffle/i, 8)]);
+  check('op2 revealed nothing, its library unchanged', bfc(o2).length === 0 && o2.you.library.length === l2 && !H.log(/op2 reveals/i, 8).length, [o2.you.library.length, l2, H.log(/reveals/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

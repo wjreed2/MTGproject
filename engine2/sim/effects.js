@@ -6348,6 +6348,25 @@ const OPS = {
     const rd = e.rd || RSL.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'search: ' + rd.unread);
     if (rd.form === 'part') return !ctx.announcing && !!ctx.searchDid;
+    if (rd.form === 'collision') {   // T326 (Collision of Realms; read/search_library.js): each owner of a nontoken creature the tuck took
+      if (ctx.announcing) return false;
+      const games = (g.table ? g.table.games : [g]).filter(h => h && !h.eliminated && !h.over), i = Math.max(0, games.indexOf(g)), order = games.slice(i).concat(games.slice(0, i));
+      const owners = new Set((ctx.removedAll || []).filter(o => o && !o.isToken && o.zone === 'library').map(o => games.find(h => h.you.library.includes(o))).filter(Boolean));
+      let did = false;
+      for (const h of order) {
+        if (!owners.has(h)) continue;
+        const L = h.you.library, k = L.findIndex(o => o.def.types && o.def.types.has('creature'));
+        const shown = k < 0 ? L.slice() : L.slice(0, k + 1), hit = k < 0 ? null : L[k];
+        h.revealed(shown, 'library');
+        if (hit) { h.move(hit, 'battlefield'); did = true; }
+        const rest = shown.filter(o => o !== hit && o.zone === 'library');
+        for (let j = rest.length - 1; j > 0; j--) { const r = Math.floor(h.rng() * (j + 1)); [rest[j], rest[r]] = [rest[r], rest[j]]; }
+        for (const o of rest) h.move(o, 'library', { bottom: true });
+        g.note(`    ${h.name} reveals ${shown.length}: ${hit ? hit.def.name + ' onto the battlefield' : 'no creature'}; ${rest.length} on the bottom`);
+      }
+      if (g.table) g.table.settle();
+      return did;
+    }
     if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to put into hand'); return false; }   // (T326: read/search_library.js)     // read and done with the search sentence before it
     if (rd.whose === 'aims' && ctx.announcing) { announceTargetPlayers(g, e, ctx, { count: { n: rd.tpN } }); return false; }
     // T138: "a card with the same name as target [nontoken] creature" (Pack Hunt, Mask of the Mimic, Bifurcate): the creature is
