@@ -569,5 +569,20 @@ for (const how of ['removed', 'died']) row('Churning Reservoir (' + how + ')', (
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Squall, Gunblade Duelist: creatures attack an opponent; if one has power or toughness equal to the chosen number, Squall deals its power to that player');
+for (const num of [3, 5]) row('Squall (number ' + num + ')', () => {
+  const H = mk({ me: ['Squall, Gunblade Duelist', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const sq = H.cast('me:Squall, Gunblade Duelist');
+  check('a number chosen as it entered', sq && sq.chosenNumber != null, sq && sq.chosenNumber);
+  sq.chosenNumber = num;
+  const hg = H.put('me:Hill Giant'); hg.sick = false;
+  const life = op.you.life, pw = g.chars(sq).power;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  if (num === 3) check('the 3/3 Giant attacks: Squall deals ' + pw + ' more', op.you.life === life - 3 - pw && H.log(/Squall, Gunblade Duelist triggers/).length === 1, [life, op.you.life]);
+  else check('no attacker with 5: no trigger', op.you.life === life - 3 && !H.log(/Squall, Gunblade Duelist triggers/).length, [life, op.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

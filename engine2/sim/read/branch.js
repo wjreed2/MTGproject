@@ -940,6 +940,9 @@ const READ_TAIL = [
   // T16: "if that opponent has more life than another of your opponents" (Breena, the Demagogue): the opponent the attack is
   // about (the attacked player) against the others
   [/^if that opponent has more life than another of your opponents$/, () => ({ k: 'attacked_more_life' })],
+  // e2 (Squall, Gunblade Duelist): "if any of those creatures have power or toughness equal to the chosen number": the attackers at
+  // that opponent, against the source's number chosen as it entered (filter.js 'those_pt_chosen')
+  [/^if any of those creatures have power or toughness equal to the chosen number$/, () => ({ k: 'those_pt_chosen' })],
   // T16: "if none of those creatures attacked you" (Firemane Commando): the attacking player's declared attackers
   [/^if none of those creatures attacked you$/, () => ({ k: 'none_attacked_you' })],
   // T16: "you draw a card if they didn't attack you that turn" (Faramir): the opponent chosen before (ctx.chosenOpp), in the

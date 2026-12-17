@@ -2129,6 +2129,11 @@ function evalRd(g, rd, ctx, src) {
       const others = g.livingOpps().map(p => p.game).filter(x => x && x !== h);
       return others.some(x => h.you.life > x.you.life);
     }
+    case 'those_pt_chosen': {   // e2 (Squall): the attacking player's creatures attacking the defender this event is about
+      const ev = (ctx && ctx.evt) || {}, ag = ev.controller === 'opp' ? ev.opp && ev.opp.game : g, dg = ev.controller === 'opp' ? ev.victim : ev.opp && ev.opp.game;
+      const n = src && src.chosenNumber; if (!ag || !ag.combat || !ag.attackPlan || n == null) return false;
+      return (ag.combat.declared || []).some(o => { const p = ag.attackPlan.get(o); if (!p || (dg && p.game !== dg)) return false; const c = (o.home || ag).chars(o); return c.power === n || c.toughness === n; });
+    }
     case 'none_attacked_you': {   // T16 (Firemane Commando): the attacking player's attackers (Game#attackPlan), none at this player
       const ev = (ctx && ctx.evt) || {}, ag = ev.controller === 'you' ? g : ev.opp && ev.opp.game;
       if (!ag || !ag.combat || !ag.attackPlan) return undefined;
