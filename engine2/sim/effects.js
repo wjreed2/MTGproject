@@ -7255,6 +7255,24 @@ const OPS = {
       g.note(`    put ${o.def.name} onto the battlefield attached to ${t.def.name}`);
       return o.attachedTo === t;
     }
+    if (rd.form === 'aura_any_self') {
+      // e2 (Bruna): any number of Aura cards from hand and/or graveyard that could enchant the source, onto the battlefield attached
+      // to it (not cast: 303.4f). The person picks any number; the AI each one its pilot would put on its own creature.
+      if (ctx.announcing) return false;
+      const t = ctx.src; if (!t || t.zone !== 'battlefield' || !g.isCreature(t)) return false;
+      const fits = () => g.you.hand.concat(g.you.graveyard).filter(o => o.def.isAura && g.enchantOk(o, t, { untargeted: true }) === true);
+      let picks;
+      if (g.isHuman) picks = (g.pilot.chooseCards(g, fits(), Infinity, 'battlefield') || []).filter(x => fits().includes(x));
+      else { picks = []; let left = fits(); for (let i = 0; i < 20; i++) { const o = g.pilot.chooseOwnAura ? g.pilot.chooseOwnAura(g, left, t) : null; if (!o) break; picks.push(o); left = left.filter(x => x !== o); } }
+      let did = false;
+      for (const o of picks) {
+        if (t.zone !== 'battlefield' || !(o.zone === 'hand' || o.zone === 'graveyard') || g.enchantOk(o, t, { untargeted: true }) !== true) continue;
+        g.move(o, 'battlefield'); if (o.zone !== 'battlefield') continue;
+        g._auraLand(o, { auraPick: { host: t } }); g.dirty();
+        g.note(`    put ${o.def.name} onto the battlefield attached to ${t.def.name}`); did = true;
+      }
+      return did;
+    }
     if (rd.form === 'aura_each_made') {
       // Liberated Livestock: for each token the ability made, may put an Aura card from hand and/or graveyard onto the battlefield
       // attached to it (one that could enchant it); the person is asked each time, the AI takes the first Aura that fits

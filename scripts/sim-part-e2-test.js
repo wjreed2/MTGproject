@@ -2690,6 +2690,20 @@ for (const win of [true, false]) row('Goblin Kaboomist: upkeep, flip ' + (win ? 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Bruna, Light of Alabaster: attacks or blocks: attach to it any number of Auras on the battlefield; put Aura cards from graveyard and/or hand onto it');
+row('Bruna attacks: Ethereal Armor moves off Hill Giant onto it; Awesome Presence comes from the graveyard; its Pacifism stays on the opponent\'s Gray Ogre', () => {
+  const H = mk({ me: ['Bruna, Light of Alabaster', 'Hill Giant', 'Ethereal Armor', 'Awesome Presence', 'Pacifism'], op: ['Gray Ogre', 'Pacifism'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), br = H.put('me:Bruna, Light of Alabaster'), hg = H.put('me:Hill Giant'), go = H.put('op:Gray Ogre');
+  const ea = H.put('me:Ethereal Armor'); ea.attachedTo = hg;
+  const pac = H.put('me:Pacifism'); pac.attachedTo = go; g.dirty();
+  const ap = H.put('me:Awesome Presence', 'graveyard');
+  H.turn('me', { attack: [['me:Bruna, Light of Alabaster', 'op']] });
+  check('Ethereal Armor moved onto Bruna', ea.attachedTo === br, ea.attachedTo && ea.attachedTo.def.name);
+  check('Awesome Presence from the graveyard onto Bruna', ap.zone === 'battlefield' && ap.attachedTo === br, [ap.zone, ap.attachedTo && ap.attachedTo.def.name]);
+  check('Pacifism stays on the Gray Ogre', pac.attachedTo === go, pac.attachedTo && pac.attachedTo.def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

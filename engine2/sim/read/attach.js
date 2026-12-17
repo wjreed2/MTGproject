@@ -80,6 +80,14 @@ function readWords(s, def, a) {
     if (host !== 'target' && host !== 'self' && !(a && a.kind === 'triggered') && !spellIt && !choseIt) return null;   // (a spell's "it" is a chosen object no field holds: Armed and Armored)
     return Object.assign({ form: 'any_to', wKinds: m[2].replace(/s\b/g, '').split(' and '), host, kind: m[3] ? m[3].replace(/ /g, '_') : 'creature', whose: m[4] ? 'you' : 'any', may }, m[1] === 'all' ? { all: true } : {}, spellIt || choseIt ? { spellIt: true } : {});
   }
+  // e2 (Bruna, Light of Alabaster): "[you may] attach to it any number of Auras on the battlefield": any_to as above, every seat's
+  // Auras (wAny), chosen as it resolves; "it" is the trigger's own creature (the ability's source: host 'self')
+  if (/^(?:you may )?attach to (?:it|~|this creature) any number of auras on the battlefield$/.test(s) && a && a.kind === 'triggered' && /^whenever (?:~|this creature) (?:attacks|blocks|attacks or blocks)\b/.test(lc(a.text).replace(new RegExp('^whenever ' + lc((def && def.name) || '').split(',')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b'), 'whenever ~')))
+    return { form: 'any_to', wKinds: ['aura'], host: 'self', kind: 'creature', whose: 'any', may, wAny: true };
+  // e2 (Bruna): "[you may] put onto the battlefield attached to it any number of Aura cards that could enchant it from your graveyard
+  // and/or hand": Aura cards of those zones onto the source, chosen as it resolves (effects.js aura_any_self)
+  if (/^(?:you may )?put onto the battlefield attached to (?:it|~|this creature) any number of aura cards that could enchant it from your (graveyard and\/or hand|hand and\/or graveyard)$/.test(s) && a && a.kind === 'triggered')
+    return { form: 'aura_any_self', may };
   // T314: "attach all Equipment on the battlefield to it" (Vulshok Battlemaster): every Equipment of every player that can go
   // there, nobody chooses; control does not change (701.3). any_to with all + wAny (the wearers of every seat)
   if ((m = /^attach all (equipment|auras) on the battlefield to (it|~|this creature)$/.exec(s)) && a && a.kind === 'triggered') return { form: 'any_to', wKinds: [m[1].replace(/s$/, '')], host: m[2] === 'it' ? 'it' : 'self', kind: 'creature', whose: 'any', may, all: true, wAny: true };
