@@ -2511,6 +2511,15 @@ row('Assimilation Aegis: exile a Serra Angel, equip the Hill Giant, move to the 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Cryptic Annelid: when it enters, scry 1, then scry 2, then scry 3');
+row('Cryptic Annelid enters: three scries, 1, 2 and 3', () => {
+  const H = mk({ me: ['Cryptic Annelid'], op: [], op2: [] }, { ai: true, cards });
+  H.cast('me:Cryptic Annelid', { pool: ['C', 'C', 'C', 'U'] }); H.settle();
+  const sc = H.log(/\bscry \d+:/, 10).map(l => +/scry (\d+):/.exec(l)[1]);
+  check('scry 1, scry 2, scry 3 in that order', JSON.stringify(sc.slice(-3)) === '[1,2,3]', [sc, H.log(/Annelid|scry/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
