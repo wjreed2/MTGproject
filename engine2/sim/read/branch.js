@@ -112,7 +112,7 @@ function turnWhen(once, h, raw) {
 // [pattern, builder(match, text) -> rd | null]. First match wins; a builder returning null passes on to the next.
 // T46: a text a WORDS pattern already reads (filter.js answers it by the pattern's index): a new READ entry leaves it alone
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
-const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage']);   // T55
+const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage', 'bounce', 'discard']);   // T55
 const READ = [
   // T211: "if that player attacked you during their last turn" (O-Kagachi): the player the event is about (dealt the damage),
   // Game#attackedMeLast; "if they attacked you and/or a planeswalker you control" (Ever-Watching Threshold): the attacking

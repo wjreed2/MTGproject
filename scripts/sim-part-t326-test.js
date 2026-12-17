@@ -9417,5 +9417,57 @@ row('The Ghoul, Gunslinger dies: two rad counters on the target player; on me, I
     check('no gaps', H.skips().length === 0, H.skips());
   }
 });
+row('Outpace Oblivion sacrificed: 2 damage to each player under max speed (me at 4: none; op at 2 and op2 at 0: 2 each)', () => {
+  const H = mk({ me: ['Outpace Oblivion'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Outpace Oblivion'); H.settle();
+  g.speed = 4; H.G('op').speed = 2; H.G('op2').speed = 0; g.dirty();
+  const L0 = ['me', 'op', 'op2'].map(s => H.G(s).you.life);
+  const r = H.activate('me:Outpace Oblivion', 0, { pool: 'CC' });
+  const L = ['me', 'op', 'op2'].map((s, i) => L0[i] - H.G(s).you.life);
+  check('activated', r === true, [r, H.skips()]);
+  check('me 0, op 2, op2 2', L.join() === '0,2,2', [L, H.log(/Oblivion|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Trove of Temptation: an opponent attacks me with at least one creature if able (none declared: one is sent; all at another player: one is sent at me instead; a spare creature: it comes at me)', () => {
+  for (const c of ['none', 'redirect', 'spare']) {
+    const H = mk({ me: ['Trove of Temptation'], op: ['Gray Ogre', 'Hill Giant'], op2: [] }, { cards });
+    H.put('me:Trove of Temptation'); const og = H.put('op:Gray Ogre'); og.sick = false;
+    if (c === 'spare') { const hg = H.put('op:Hill Giant'); hg.sick = false; }
+    H.settle();
+    const L0 = ['me', 'op2'].map(s => H.G(s).you.life);
+    H.turn('op', c === 'none' ? {} : { attack: [['op:Gray Ogre', 'op2']] });
+    const L = ['me', 'op2'].map((s, i) => L0[i] - H.G(s).you.life).join();
+    const want = c === 'spare' ? '3,2' : '2,0';
+    check(c + ': me/op2 lost ' + want, L === want, [L, H.log(/Trove|attack/i, 6)]);
+  }
+});
+row('Words of Wind: the next draw this turn is replaced: each player returns a permanent they control to its owner\'s hand; no card drawn', () => {
+  const H = mk({ me: ['Words of Wind', 'Gray Ogre', 'Hill Giant'], op: ['Gray Ogre', 'Hill Giant'], op2: ['Gray Ogre', 'Grizzly Bears'] }, { ai: true, cards });   // (each seat's first card is its commander)
+  const g = H.G('me'); H.put('me:Words of Wind'); H.put('me:Gray Ogre'); H.put('op:Hill Giant'); const bears = H.put('op2:Grizzly Bears'); H.settle();
+  const r = H.activate('me:Words of Wind', 0, { pool: 'C', keepTurn: true });
+  check('activated', r === true, [r, H.skips()]);
+  const hand0 = g.you.hand.length, bf0 = ['me', 'op', 'op2'].map(s => H.G(s).bf.length), oh0 = ['op', 'op2'].map(s => H.G(s).you.hand.length);
+  g.draw(1); H.settle();
+  const bf = ['me', 'op', 'op2'].map((s, i) => bf0[i] - H.G(s).bf.length).join(), oh = ['op', 'op2'].map((s, i) => H.G(s).you.hand.length - oh0[i]).join();
+  check('each player one permanent fewer', bf === '1,1,1', [bf, H.log(null, 14), H.skips()]);
+  check('my hand: the returned permanent, no card drawn', g.you.hand.length === hand0 + 1, [hand0, g.you.hand.map(c => c.def.name)]);
+  check('op: Hill Giant back in hand; op2: Grizzly Bears off the battlefield to hand (or, as the harness\'s commander, the command zone)', oh[0] === '1' && (bears.zone === 'hand' || bears.zone === 'command'), [oh, bears.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Words of Waste: the next draw this turn is replaced: each opponent discards a card; I draw nothing, nothing happens at activation', () => {
+  const H = mk({ me: ['Words of Waste', 'Gray Ogre'], op: ['Gray Ogre', 'Hill Giant'], op2: ['Gray Ogre', 'Grizzly Bears'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Words of Waste'); H.put('op:Hill Giant', 'hand'); H.put('op2:Grizzly Bears', 'hand'); H.settle();
+  const oh0 = ['op', 'op2'].map(s => H.G(s).you.hand.length);
+  const r = H.activate('me:Words of Waste', 0, { pool: 'C', keepTurn: true });
+  check('activated; no discard yet', r === true && ['op', 'op2'].every((s, i) => H.G(s).you.hand.length === oh0[i]), [r, H.skips()]);
+  const hand0 = g.you.hand.length;
+  g.draw(1); H.settle();
+  const oh = ['op', 'op2'].map((s, i) => oh0[i] - H.G(s).you.hand.length).join();
+  check('each opponent discarded one', oh === '1,1', [oh, H.log(/Words|discard/i, 6)]);
+  check('I drew nothing', g.you.hand.length === hand0, [hand0, g.you.hand.length]);
+  g.draw(1); H.settle();
+  check('only the next draw: the one after is drawn', g.you.hand.length === hand0 + 1, g.you.hand.length);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
