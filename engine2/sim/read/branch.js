@@ -236,7 +236,7 @@ const READ = [
   // battlefield (filter.js 'way' 'put': ctx.enteredWay / ctx.putWay / ctx.last, on the battlefield now)
   [/^if an? ([a-z ,-]+?) (?:is|was) put onto the battlefield this way$/, m => wayOf(m[1], 'put')],
   // ---- facts of how the spell was cast
-  [/^if (?:this (?:spell|creature)'?s|its) (freerunning|harmonize|impending|spectacle|surge|prowl) cost was paid$/, m => ({ k: 'paid', what: m[1] })],   // (K8b: spectacle, Rix Maadi Reveler: the permanent cast for it; POOLB: prowl, Morsel Theft)
+  [/^if (?:this (?:spell|creature)'?s|its) (freerunning|harmonize|impending|spectacle|surge|prowl|mayhem) cost was paid$/, m => ({ k: 'paid', what: m[1] })],   // (K8b: spectacle, Rix Maadi Reveler: the permanent cast for it; POOLB: prowl, Morsel Theft)
   [/^(?:then )?if (?:this spell|it|this creature|[a-z][a-z' ,-]*?) (?:was|is) bargained$|^if it'?s bargained$/, () => ({ k: 'paid', what: 'bargained' })],
   [/^(?:you may promise an opponent a gift as you cast this spell\. if you do|if the gift was promised|if the gift wasn'?t promised|if you promised a gift)$/, (m, t) => ({ k: 'paid', what: 'gift', neg: /wasn'?t/.test(t) })],
   [/^if (?:it|they|he|she|this (?:spell|creature)|[a-z][a-z' ,-]*?) (?:was|were) cast using web-slinging$/, () => ({ k: 'paid', what: 'web-slinging' })],   // POOLA (Spiders-Man, Heroic Horde)

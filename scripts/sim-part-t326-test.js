@@ -9392,5 +9392,16 @@ row('Extraction Integrant: my Bronze Sable (artifact creature) has menace and "w
   check('both blockers -1/-1: 1/1 each, the Sable\'s 2 damage (1 each) kills both', pts && pts.every(p => p !== 'battlefield' && !/\//.test(p)), [pts, H.log(/block|-1\/-1|Integrant|Sable/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row('Sandman\'s Quicksand: cast from hand, my Hill Giant and op\'s Hill Giant are both 1/1; cast for its mayhem cost (discarded this turn), only op\'s', () => {
+  for (const mayhem of [false, true]) {
+    const H = mk({ me: ["Sandman's Quicksand", 'Hill Giant'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:Hill Giant'); H.put('op:Hill Giant'); H.settle();
+    if (mayhem) { const q = H.put("me:Sandman's Quicksand", 'graveyard'); q.discardKey = g.table ? g.table.turnId() : g.turnKey; H.cast("me:Sandman's Quicksand", { pool: 'BCCC', mode: 'mayhem', from: 'graveyard' }); }
+    else H.cast("me:Sandman's Quicksand", { pool: 'BBCCC' });
+    const mine = H.pt('me:Hill Giant'), theirs = H.pt('op:Hill Giant');
+    check(mayhem ? 'mayhem: mine 3/3, theirs 1/1' : 'both 1/1', mayhem ? mine === '3/3' && theirs === '1/1' : mine === '1/1' && theirs === '1/1', [mine, theirs, H.log(/Quicksand|mayhem/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
