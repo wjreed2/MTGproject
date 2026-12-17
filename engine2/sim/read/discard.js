@@ -438,6 +438,10 @@ function walkAbility(a, def) {
     const e = ds[j];
     let c = null;
     if (!/\bdiscard/.test(lc(e.text))) { while (k < cl.length && used.has(k)) k++; if (k < cl.length) { used.add(k); c = cl[k++]; } else if (cl.length) c = cl[cl.length - 1]; }   // (a second copy of the same mode: "If it was kicked, choose both instead")
+    // T326 (Does Machines: "When this Class enters, mill two cards, draw two cards, then discard two cards."): a wordless discard
+    // after your own mill / draw steps of the same sentence is its last clause
+    { const tm = c && /, (?:mill|draw) [a-z0-9 ]+ cards?(?:, (?:mill|draw) [a-z0-9 ]+ cards?)*,? (?:and |then )(discard (?:a|an|one|two|three|four|x|\d+) cards?)\.?$/.exec(c);
+      if (tm && !e.text && list.slice(0, list.indexOf(e)).some(x => x && (x.op === 'mill' || x.op === 'draw'))) c = tm[1]; }
     // Masticore: "sacrifice this creature unless you discard a card" filed as a "may discard" AND a branch "unless you discard a
     // card": the branch's unless pays it (runList); this one does nothing of its own
     const nx = list[list.indexOf(e) + 1];

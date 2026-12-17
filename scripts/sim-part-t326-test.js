@@ -15537,5 +15537,16 @@ for (const [ai, who] of [[true, 'op2'], [false, 'op']]) row(`${ai ? 'AI' : 'pers
   check(`${who} separated them`, H.log(new RegExp('\\s' + who + ' separates them: \\d face down \\| face up: ')).length === 1, H.log(/separates|Favor|target/i, 4));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Does Machines: "When this Class enters, mill two cards, draw two cards, then discard two cards." the wordless discard is the last
+// clause (read/discard.js walkAbility))
+console.log('Does Machines: enters: mill two, draw two, then discard two');
+for (const ai of [true, false]) row(`${ai ? 'AI' : 'person'}: two milled, two drawn, two discarded`, () => {
+  const H = mk({ me: ['Does Machines', 'Hill Giant', 'Gray Ogre', 'Craw Wurm', 'Forest', 'Island', 'Grizzly Bears'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const lib0 = g.you.library.filter(o => o.def.name !== 'Does Machines').length, gy0 = g.you.graveyard.length;
+  H.cast('me:Does Machines', { pool: ['U', 'C', 'C'] }); H.settle();
+  check('library down four (two milled, two drawn)', g.you.library.length === lib0 - 4, [lib0, g.you.library.length]);
+  check('graveyard up four (two milled, two discarded)', g.you.graveyard.length === gy0 + 4, [gy0, g.you.graveyard.length, H.log(/mill|draw|discard/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
