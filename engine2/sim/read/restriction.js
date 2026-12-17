@@ -144,6 +144,11 @@ const LOCKS = [
   [/(?:^|\n)each spell a player casts costs \{(\d+)\} more to cast for each other spell that player has cast this turn\.?(?:$|\n)/i, m => ({ kind: 'spell_tax', n: 0, per: +m[1], perOther: true, types: [], all: true })],
   [/(?:^|\n)each spell costs \{(\d+)\} more to cast except during its controller'?s turn/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], all: true, onTurn: 'not_caster' })],
   [/(?:^|\n)spells your opponents cast from graveyards or from exile cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], from: ['graveyard', 'exile'] })],
+  // T326 (Anointed Peacekeeper): "Spells your opponents cast with the chosen name cost {2} more to cast." / "Activated abilities of
+  // sources with the chosen name cost {2} more to activate unless they're mana abilities.": the name its permanent chose (Table#spellTax,
+  // Table#actTax: the source's name)
+  [/(?:^|\n)spells your opponents cast with the chosen name cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], chosenName: true })],
+  [/(?:^|\n)activated abilities of sources with the chosen name cost \{(\d+)\} more to activate unless they'?re mana abilities\.?(?:$|\n)/i, m => ({ kind: 'act_tax', n: +m[1], nonmana: true, all: true, chosenName: true })],
   [/(?:^|\n)((?:[a-z]+(?:,? and [a-z]+)? )?)spells your opponents cast cost \{(\d+)\} more/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]) })],
   // T215: "Spells with the chosen name cost {N} more to cast" (Disruptor Flute): every player's, the name its permanent chose
   // as it entered (o.chosenName, read/choose.js; Table#spellTax)
@@ -850,7 +855,8 @@ function onceOf(e, a, at, t, def) {
   { const w = /^([a-z]+walk)$/.exec(lc(at).trim()); if (k === 'cant_be_blocked' && w && def && def.keywords && [...def.keywords.keys()].some(x => lc(x) === w[1])) return { form: 'by', by: 'keyword:' + w[1] }; }
   // P54e: suspect (701.60) filed as grant_keyword(menace) + this cant_block: the grant's 'suspect' form marks the creature
   // suspected and Table#canBlock refuses it; this half restates it.
-  if (k === 'cant_block' && a && require('./choose').oneOfTwo(a, def)) return { form: 'by', by: 'choose' };   // T326 (Trial of Agony: choose 'one_of_two' does it)
+  if (k === 'cant_block' && a && require('./choose').oneOfTwo(a, def)) return { form: 'by', by: 'choose' };
+  if (k === 'cant_attack' && a && /^only creatures in the pile of their choice can attack this turn\.?$/.test(lc(e.text || '').trim()) && require('./choose').PILE_ATTACK.test(lc(a.text || '').trim())) return { form: 'by', by: 'choose' };   // T326 (Fight or Flight: choose 'pile_attack')   // T326 (Trial of Agony: choose 'one_of_two' does it)
   if (k === 'cant_block' && /\bsuspect\b/i.test(at) && (!lc(t).trim() || /^suspect\b/.test(lc(t).trim()) || /^the suspected creature$/.test(lc(e.target && e.target.object && e.target.object.text)) || lc(t) === lc(at)) && sibOf(a, x => x.op === 'grant_keyword' && x.keyword === 'menace' && /\bsuspect\b/i.test(x.text || ''))) return { form: 'by', by: 'grant_keyword:suspect' };
   const kws = kwsFor(e, { text: at });
   // P54c: "All creatures able to block target creature this turn do so" filed with the blockers as its object (Bloodscent):

@@ -17204,5 +17204,44 @@ row("Magus of the Jar: my Hill Giant + Gray Ogre and op's Craw Wurm go to exile;
   check('end step: old hands back, the sevens discarded', H.z('me', 'hand').sort().join() === before && /Gray Ogre,Hill Giant/.test(before) && H.z('op', 'hand').join() === 'Craw Wurm' && o2.you.hand.length === 0 && o.you.graveyard.length >= 7, [before, H.z('me', 'hand'), H.z('op', 'hand'), o2.you.hand.length, o.you.graveyard.length]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Anointed Peacekeeper: "As this creature enters, look at an opponent's hand, then choose any card name. / Spells your opponents cast
+// with the chosen name cost {2} more to cast. / Activated abilities of sources with the chosen name cost {2} more to activate unless
+// they're mana abilities." (read/choose.js lookOpp; read/restriction.js spell_tax / act_tax chosenName; Table#actTax by source))
+console.log("Anointed Peacekeeper: names a card seen in op's hand; that spell costs op {2} more; abilities of that name cost {2} more");
+row("Anointed Peacekeeper enters: looks at op's hand (Craw Wurm), names it; op's Craw Wurm costs {2} more, Gray Ogre doesn't", () => {
+  const H = mk({ me: ['Anointed Peacekeeper'], op: ['Craw Wurm', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  for (const c of o.you.hand.slice()) o.move(c, 'library'); const cw = H.put('op:Craw Wurm', 'hand'), go = H.put('op:Gray Ogre', 'hand'); H.settle();
+  H.cast('me:Anointed Peacekeeper', { keepTurn: true, pool: ['W', 'C', 'C'] });
+  const pk = g.bf.find(x => x.def.name === 'Anointed Peacekeeper');
+  check('named Craw Wurm, having looked at op\'s hand', pk && pk.chosenName === 'Craw Wurm' && H.log(/looks at/i, 8).length > 0, [pk && pk.chosenName, H.log(/Peacekeeper|looks|name/i, 8)]);
+  check("op's Craw Wurm taxed {2}, Gray Ogre not; my own spells not", H.t.spellTax(o, cw) === 2 && H.t.spellTax(o, go) === 0, [H.t.spellTax(o, cw), H.t.spellTax(o, go)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Anointed Peacekeeper naming Magus of the Jar: its ability costs {2} more (op's and mine); Llanowar Elves' mana ability not", () => {
+  const H = mk({ me: ['Anointed Peacekeeper', 'Magus of the Jar'], op: ['Magus of the Jar', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const pk = H.put('me:Anointed Peacekeeper'); pk.chosenName = 'Magus of the Jar';
+  const mm = H.put('me:Magus of the Jar'), om = H.put('op:Magus of the Jar'), le = H.put('op:Llanowar Elves'); H.settle();
+  const ab = x => ((x.def.activated || [])[0] || {}).a, mab = x => ((x.def.manaAbilities || [])[0] || {}).a;
+  check("op's Magus ability taxed {2}", H.t.actTax(o, ab(om), om) === 2, H.t.actTax(o, ab(om), om));
+  check('my Magus ability taxed {2} too', H.t.actTax(g, ab(mm), mm) === 2, H.t.actTax(g, ab(mm), mm));
+  check("Llanowar Elves' mana ability not taxed", !!mab(le) && H.t.actTax(o, mab(le), le) === 0, H.t.actTax(o, mab(le), le));
+});
+// (Fight or Flight: "At the beginning of combat on each opponent's turn, separate all creatures that player controls into two piles.
+// Only creatures in the pile of their choice can attack this turn." (read/choose.js 'pile_attack'; the restriction is read by it))
+console.log("Fight or Flight: on op's turn their creatures are split; only the chosen pile may attack");
+row("Fight or Flight: op's Craw Wurm, Hill Giant, Gray Ogre split; the other pile can't attack; nothing on my own turn", () => {
+  const H = mk({ me: ['Fight or Flight'], op: ['Craw Wurm', 'Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Fight or Flight'); const cs = ['op:Craw Wurm', 'op:Hill Giant', 'op:Gray Ogre'].map(n => { const x = H.put(n); x.sick = false; return x; }); H.settle();
+  H.turn('me', {});
+  check('my turn: no piles', !H.log(/piles:/i, 20).length, H.log(/piles/i, 4));
+  let banned = null, why = null, tapped = null;
+  H.turn('op', { main2: () => { banned = cs.filter(x => o.hasKw(x, 'cant_attack')).map(x => x.def.name); why = cs.filter(x => banned.includes(x.def.name)).map(x => o.cantAttackWhy(x)); tapped = cs.filter(x => banned.includes(x.def.name)).map(x => x.tapped); } });
+  check("op's turn: the piles made, some creatures can't attack, some can", H.log(/piles:/i, 30).length === 1 && banned && banned.length >= 1 && banned.length < 3, [banned, H.log(/piles|Fight/i, 4)]);
+  check("the banned ones can't attack and stayed untapped (didn't attack)", why && why.every(Boolean) && tapped.every(t => !t), [why, tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

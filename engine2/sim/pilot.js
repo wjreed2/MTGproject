@@ -2467,6 +2467,7 @@ function makePilot(options) {
       if (ban || !(ctx && ctx.spell) || opps.length) {
         const seen = [];
         for (const h of opps) for (const o of h.bf.concat(h.you.command, h.you.graveyard, h.you.exile || [])) if (fits(o) && !mine.has(o.def.name)) seen.push(o);
+        for (const o of (ctx && ctx.seenHand) || []) if (fits(o) && !mine.has(o.def.name) && !o.def.isLand) seen.push(o);   // T326 (Anointed Peacekeeper): the hand it looked at
         const stops = o => !ban || ban.kind === 'no_cast_named' ? true : (o.def.activated || []).concat(o.def.loyaltyAbilities || []).length > 0 || (!ban.nonmana && (o.def.manaAbilities || []).length > 0);
         const pool = seen.filter(stops);
         if (ban && pool.length) return pool.sort((a, b) => worth(b) - worth(a))[0].def.name;

@@ -9742,6 +9742,25 @@ const OPS = {
     // it is cast; as it resolves that player chooses one (the AI: one that survives the damage, else the one it would sacrifice
     // first; the person is asked), it is dealt rd.dmg damage by this spell and the other can't block this turn. A target gone
     // or illegal: the one left is the only choice; none: nothing happens (608.2b)
+    // T326 (Fight or Flight; read/choose.js 'pile_attack'): you separate the active opponent's creatures into two piles (the AI: what
+    // pileSplit makes, for that player); that player chooses one (pilot.choosePile 'attack': the pile worth more); the others can't attack this turn
+    if (rd.form === 'pile_attack') {
+      if (ctx.announcing) return false;
+      const h = g.table && g.table.active && g.table.active !== g ? g.table.active : null;
+      if (!h || h.eliminated) return false;
+      const cs = h.bf.filter(o => h.isCreature(o));
+      if (!cs.length) return false;
+      // (pileSplit tries every split: past 14 creatures the strongest alternate between the piles)
+      const big = cs.length > 14, byPow = () => cs.slice().sort((x, y) => h.chars(y).power - h.chars(x).power).filter((_, i) => i % 2 === 0);
+      const sp = (g.isHuman && g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cs.slice(), h, ctx.src) : null) || (big ? byPow() : pileSplit(h, cs));
+      const a0 = (sp || []).filter(o => cs.includes(o)), b0 = cs.filter(o => !a0.includes(o));
+      const pick = h.pilot.choosePile ? h.pilot.choosePile(h, a0, b0, ctx.src, 'attack') : (pileValue(h, b0) > pileValue(h, a0) ? 1 : 0);
+      const keep = pick === 1 ? b0 : a0, out = pick === 1 ? a0 : b0;
+      for (const o of out) h.addMod(o, { kw: 'cant_attack', until: 'eot' });
+      if (g.table) g.table.crossDirty = true;
+      g.note(`    piles: ${a0.map(o => o.def.name).join(', ') || '(none)'} / ${b0.map(o => o.def.name).join(', ') || '(none)'}; ${h.name} keeps ${keep.map(o => o.def.name).join(', ') || 'the empty pile'} able to attack`);
+      return true;
+    }
     if (rd.form === 'one_of_two') {
       const two = chosen(g, e, ctx, () => {
         const c = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => h.isCreature(o) && (!rd.opp || h !== g) && legalTarget(g, o, ctx)));

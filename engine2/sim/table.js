@@ -713,10 +713,12 @@ class Table {
   spellFloor(g) { let f = 0; for (const { l } of this.locksOn(g)) if (l.kind === 'spell_floor') f = Math.max(f, l.n); return f; }
   /** T238: generic mana seat `g` pays more to activate ability `a` (read/restriction.js act_tax: Suppression Field, Tithe Taker
    *  during its controller's turn). Every form read spares mana abilities (605.1a). */
-  actTax(g, a) {
+  actTax(g, a, obj) {
     if (!a || require('./cards').isManaAbility(a)) return 0;
     let n = 0;
-    for (const { l, s } of this.locksOn(g)) { if (l.kind !== 'act_tax' || (l.onTurn === 'lock' && this.active !== s)) continue; n += l.n; }
+    for (const { l, s, o } of this.locksOn(g)) { if (l.kind !== 'act_tax' || (l.onTurn === 'lock' && this.active !== s)) continue;
+      if (l.chosenName && !(obj && o && o.chosenName && obj.def.name === o.chosenName)) continue;   // T326 (Anointed Peacekeeper): sources with the chosen name only
+      n += l.n; }
     return n;
   }
   /** T57: the coloured symbols spell taxes add ("White spells you cast cost {W} more to cast", the Leeches). */
