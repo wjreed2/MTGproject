@@ -186,6 +186,9 @@ function searchWords(s, rd, e) {
   let rest = s.slice(m[0].length);
   // "search the top four cards of your library for"
   const tn = /^the top (\w+) cards of /.exec(rest); if (tn) { rd.topN = numOf(tn[1]); rest = rest.slice(tn[0].length); }
+  // "your library, graveyard, and/or outside the game" (Invasion of Arcavios): a Commander game has no cards outside the game (the
+  // 'outside' form below), so the zones are the library and the graveyard
+  rest = rest.replace(/^your library, graveyard,? and\/or outside the game\b/, 'your library and/or graveyard');
   const z = ZONE_RE.exec(rest);
   if (!z) { rd.unread = 'search where: ' + rest.slice(0, 50); return rd; }
   const whoseW = z[1], zoneW = z[2];
@@ -263,6 +266,8 @@ function searchWords(s, rd, e) {
   // T101: "… search your library for up to three basic Forest cards instead of two" (Nissa's Pilgrimage's spell mastery): the
   // search before it again with this count; what is done with the cards is that search's (copied by walk: rd.insteadOfN)
   { const io = /^ instead of (one|two|three|four)$/.exec(f[5] || ''); if (io && rd.n !== 'all' && typeof rd.n === 'number') { rd.insteadOfN = numOf(io[1]); f[5] = ''; } }
+  // "… card you own" in your own zones: every card there is yours (Invasion of Arcavios)
+  if (whoseW === 'your' && /^ you own$/.test(f[5] || '')) f[5] = '';
   if (!qualOf(f[5] || '', find)) { rd.unread = 'search qualifier: ' + f[5].trim().slice(0, 50); return rd; }
   if (rd._byNameOnly) { delete rd._byNameOnly; if (!find.nameOf && !find.sameName) { rd.unread = 'search zones: ' + zoneW; return rd; } }
   if (each) find.each = each;

@@ -2781,6 +2781,15 @@ row('Bilbo, Birthday Celebrant', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Invasion of Arcavios: enters, an instant or sorcery card you own from your library or graveyard (nothing outside the game in Commander) into your hand');
+row('Invasion of Arcavios', () => {
+  const H = mk({ me: ['Invasion of Arcavios // Invocation of the Founders', 'Lightning Bolt', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const lb = H.put('me:Lightning Bolt', 'graveyard'); H.put('me:Craw Wurm', 'library');
+  H.cast('me:Invasion of Arcavios', { pool: ['U', 'U', 'U', 'U', 'U'] });
+  check('Lightning Bolt (graveyard) to hand', lb.zone === 'hand', [lb.zone, H.log(/./, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
