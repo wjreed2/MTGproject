@@ -7853,6 +7853,20 @@ const OPS = {
         g.cast(cp, ci);
         return true;
       }
+      // T326 batch E (Zethi, Arcane Blademaster; read/copy_spell.js of 'kick_own'): each card you own in exile with a kick counter
+      // on it stays there; a copy of each may be cast, paying its costs (707.12)
+      if (rd.of === 'kick_own') {
+        const cs = g.you.exile.filter(o => o && o.def && ((o.counters || {}).kick || 0) > 0 && !(o.owner && o.owner !== g));
+        if (!cs.length) { g.note('    no exiled card with a kick counter: nothing to copy'); return false; }
+        let any = false;
+        for (const c of cs) { if (g.over) break;
+          if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'You may cast a copy of ' + c.def.name)) continue;
+          const cp = g.newObj(require('./cards').copyFace(c.def), 'exile'); cp.isCopy = false; cp.castCopy = true; cp.copyOf = c;
+          const ci = g.castable(cp, 'hand');
+          if (!ci) { g._remove(cp); cp.zone = 'gone'; g.note(`    can't cast a copy of ${c.def.name} now`); continue; }
+          g.note(`    casts a copy of ${c.def.name}`); g.cast(cp, ci); any = true; }
+        return any;
+      }
       // of 'exiled_with': the card exiled with this permanent; of 'last': one the earlier clause exiled, each cast once
       const done = ctx.castCopied || (ctx.castCopied = new Set());
       const ex = rd.of === 'exiled' ? (ctx.exiled || []).filter(o => o && o.zone === 'exile' && !done.has(o)) : rd.of === 'carried' ? (ctx.carried ? (ctx.exiled || []).filter(o => o && o.zone === 'exile') : []) : rd.of === 'last' ? (ctx.last || []).filter(o => o && o.zone === 'exile' && !done.has(o)) : (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || ctx.src.imprinted === o);
@@ -10974,7 +10988,9 @@ function exileBy(g, e, ctx, rd) {
       // Target card(s) in a graveyard (115.1), chosen as the spell or ability goes on the stack (601.2c), still there as it
       // resolves (608.2b). `gy`: whose graveyards; "from a single graveyard": all from one.
       if (!f) return false;
-      const n = rd.anyNumber ? 99 : rd.nX ? Math.max(0, ctx.x || 0) : rd.n || 1, ff = Object.assign({}, f, { zone: null, controller: null, all: null });
+      // (T326 batch E, Zethi: "up to X …, where X is the number of times Zethi was kicked": the effect's own counted X, not a spell's paid X)
+      const xWhere = rd.nX && e.n && e.n.kind === 'variable' && !/^x$/i.test(String(e.n.formula || '').trim()) ? F.quantity(g, e.n, ctx, null) : null;
+      const n = rd.anyNumber ? 99 : rd.nX ? Math.max(0, xWhere != null ? xWhere : (ctx.x || 0)) : rd.n || 1, ff = Object.assign({}, f, { zone: null, controller: null, all: null });
       const games = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).filter(h => rd.gy === 'you' ? h === g : rd.gy === 'opp' ? h !== g : true);
       const picks = chosen(g, e, ctx, () => {
         let cands = games.flatMap(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, ctx.src)));

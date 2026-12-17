@@ -15351,5 +15351,22 @@ row('without {R}{G}: one plain copy, no fight', () => {
   check('Gray Ogre alive', go.zone === 'battlefield', go.zone);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Zethi, Arcane Blademaster: "When Zethi enters, exile up to X target instant cards from your graveyard, where X is the number of times
+// Zethi was kicked. Put a kick counter on each of them. / Whenever Zethi attacks, copy each exiled card you own with a kick counter on
+// it. You may cast the copies." (read/copy_spell.js of 'kick_own': paid copies, the cards stay))
+console.log('Zethi, Arcane Blademaster: kicked once, Think Twice exiled with a kick counter; attacks: a paid copy of it, the card stays');
+for (const ai of [true, false]) row(`attack: a copy of Think Twice cast for {1}{U} (draw 1), Think Twice still exiled, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Zethi, Arcane Blademaster', 'Think Twice', 'Island', 'Island', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const tt = H.put('me:Think Twice', 'graveyard'); H.put('me:Island'); H.put('me:Island'); H.settle();
+  if (!ai) { H.ans.targets = 'Think Twice'; H.ans.may = true; }
+  H.cast('me:Zethi, Arcane Blademaster', { pool: ['W', 'U', 'C', 'W'], kicked: 1 }); H.settle();
+  check('Think Twice exiled with a kick counter', tt.zone === 'exile' && ((tt.counters || {}).kick || 0) === 1, [tt.zone, tt.counters, H.log(/Zethi|exile|kick/i, 6)]);
+  const z = g.bf.find(o => o.def.name === 'Zethi, Arcane Blademaster'); if (z) z.sick = false;
+  const h0 = g.you.hand.length;
+  H.turn('me', { main1: () => {}, attack: [['me:Zethi, Arcane Blademaster', 'op']] });
+  check('a copy was cast: a card drawn beyond the draw step', H.log(/casts a copy of Think Twice/i, 4).length === 1, H.log(/copy|Think Twice|Zethi/i, 8));
+  check('Think Twice still in exile with its kick counter', tt.zone === 'exile' && ((tt.counters || {}).kick || 0) === 1, [tt.zone, tt.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

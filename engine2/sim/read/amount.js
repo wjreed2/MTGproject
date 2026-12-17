@@ -830,6 +830,8 @@ function moreFamily(s) {
   if (/^(?:greatest|highest|least|lowest|total) (?:power|toughness|mana value) among /.test(s)) { const f = family('the ' + s); if (f.what === 'among' && AMONG.test(f.among)) return f; }
   if (/^your speed$/.test(s)) return { what: 'speed' };   // T139: Momentum Breaker (Game#speed, start your engines!)
   // T139: 'for each time Spell Contortion was kicked' (its own name): the spell's kicks, as 'for each time it was kicked'
+  // T326 batch E (Zethi, Arcane Blademaster): "X is the number of times Zethi was kicked": the same count
+  if ((m = /^the number of times ([a-z0-9][a-z0-9 ,'-]*) was kicked$/.exec(s)) && (m[1] === 'it' || !PRONOUN_OR_GROUP.test(m[1]))) return { what: 'kicked' };
   if ((m = /^for each time ([a-z0-9][a-z0-9 ,'-]*) was kicked$/.exec(s)) && (m[1] === 'it' || !PRONOUN_OR_GROUP.test(m[1]))) return { what: 'kicked' };
   // T139: 'the number of attacking Zombies' (Varina: "whenever you attack with one or more Zombies"): attacking ones of that noun
   if ((m = /^(?:for each|the number of) (attacking [a-z ]+)$/.exec(s))) { PP_SUBS = PP_SUBS || new Set(require('../subtypes.json')); const nn = ppNoun(m[1].split(' ').map(w => (PP_SUBS.has(w.replace(/s$/, '')) ? w.replace(/s$/, '') : w)).join(' '));   /* ('zombies': ppNoun would make it 'zomby') */ if (nn && !nn.kw && !nn.alts) return { what: 'count', count: 'pp', zone: 'battlefield', who: 'all', noun: m[1], nn }; }
