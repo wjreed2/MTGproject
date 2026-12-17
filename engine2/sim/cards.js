@@ -1920,7 +1920,15 @@ function keywordTriggers(def) {
   // Prowess (702.108a): "Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn." A trigger on the
   // stack, once per noncreature spell cast (not a copy, 707.10); each instance triggers (702.108b; a granted one: Game#kwTrigRecs).
   if (kw.has('prowess')) {
-    add('cast_spell', null, 'Prowess', (g, ctx) => !!(ctx && ctx.evt && ctx.evt.obj && !ctx.evt.obj.def.isCreature && !ctx.evt.copy), (g, ctx) => {
+    // e2 (Thor Odinson: "Flying, vigilance, prowess, prowess"): one trigger per printed instance (702.108b); the data's copy glued to
+    // the keyword line ("Flying, vigilance, prowess, prowess (Whenever you cast … twice.)") goes
+    const kwLine = x => String((x && x.text) || '').replace(/\s*\([^)]*\)/g, '').trim();
+    let n = 1;
+    if (!def.kwStub) for (const x of def.abilities || []) { const t = kwLine(x); if (/^[a-z ,]+$/i.test(t)) n = Math.max(n, (t.match(/\bprowess\b/gi) || []).length); }
+    if (n > 1) { const glued = r => !r.keyword && /\bprowess\b/i.test(kwLine(r.a)) && /^[a-z ,]+$/i.test(kwLine(r.a)) && /\(whenever you cast a noncreature spell\b/i.test(String(r.a.text || ''));
+      def.triggers = def.triggers.filter(r => !glued(r));
+      (def.abilities || []).forEach((x, i) => { if (x && x.kind === 'triggered' && glued({ a: x })) (def.rdKwSwap || (def.rdKwSwap = new Map())).set(i, null); }); }
+    for (let i = 0; i < n; i++) add('cast_spell', null, 'Prowess', (g, ctx) => !!(ctx && ctx.evt && ctx.evt.obj && !ctx.evt.obj.def.isCreature && !ctx.evt.copy), (g, ctx) => {
       const s = ctx.src; if (!s || s.zone !== 'battlefield') return;
       g.addMod(s, { p: 1, t: 1, until: 'eot' }); g.note(`    prowess: ${s.def.name} gets +1/+1`);
     });

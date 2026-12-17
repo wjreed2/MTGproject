@@ -3631,6 +3631,32 @@ row('Convenient Target', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Thor Odinson: prowess, prowess — two triggers for each noncreature spell (702.108b), none for a creature spell');
+row('Thor Odinson', () => {
+  const H = mk({ me: ['Thor Odinson', 'Divination', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const th = H.put('me:Thor Odinson'); const base = g.chars(th);
+  H.cast('me:Grizzly Bears');
+  check('a creature spell: no prowess', g.chars(th).power === base.power, [base.power, g.chars(th).power]);
+  H.cast('me:Divination');
+  check('a noncreature spell: +2/+2 from two triggers', g.chars(th).power === base.power + 2 && g.chars(th).toughness === base.toughness + 2 && H.log(/prowess: Thor/, 6).length === 2, [base, g.chars(th), H.log(/prowess/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Nullstone Gargoyle: whenever the first noncreature spell of a turn is cast (any player's), counter that spell");
+row('Nullstone Gargoyle', () => {
+  const H = mk({ me: ['Nullstone Gargoyle', 'Grizzly Bears', 'Divination', 'Opt'], op: ['Preordain', 'Shock'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Nullstone Gargoyle');
+  H.cast('me:Grizzly Bears');
+  check('a creature spell first: not countered', H.G('me').bf.some(x => x.def.name === 'Grizzly Bears'), H.log(/Bears|counter/i, 3));
+  H.cast('me:Divination');
+  check('the first noncreature spell of the turn: countered', g.you.graveyard.some(x => x.def.name === 'Divination') && H.log(/counter/i, 4).length > 0 && !H.log(/draws? (?:two|2)/i, 4).length, H.log(/Divination|counter|draw/i, 5));
+  H.cast('op:Preordain', { keepTurn: true }); H.t.active = g;
+  check("the opponent's spell later this turn: the second, not countered", !H.log(/counter.*Preordain|Preordain.*counter/i, 6).length, H.log(/Preordain|counter|scry/i, 5));
+  H.cast('me:Opt');
+  check('my next noncreature spell: not countered', !H.log(/counter.*Opt\b|Opt\b.*counter/i, 6).length, H.log(/\bOpt\b|counter/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
