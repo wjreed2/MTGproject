@@ -348,7 +348,7 @@ function read(e, a, def, where, ptext, prev) {
     if (d) { rd.form = 'double'; rd.dblKinds = /each kind/i.test(d[1]) ? 'each' : d[1].toLowerCase().replace(/ counters$/, '');
       if (/\bon each (?:creature|permanent) that had an? \S+ counter put on it this way\b/i.test(formula + ' ' + t)) rd.thisWay = true;   // T20 (Fangs of Kalonia): the ones the put before it reached (ctx.last)
       if (!(e.target && e.target.object) && /\bcounters on (?:this [a-z]+|~|it)(?!\w)/i.test(formula + ' ' + t)) rd.tgt = { or_self: true };   // (P55c: the data gives no target: Paradox Zone)
-     rd.players = who === 'you' && !obj ? 'you' : null; return rd; } }
+     rd.players = who === 'you' && !obj && !rd.tgt ? 'you' : null; return rd; } }   // (house5: "… counters on this creature" is the permanent's, not the player's: Primordial Hydra)
   // ── "move any number of +1/+1 counters …" (the remove_counter before it chose) ──
   if (/^any number of\b/.test(formula) && kind) { rd.form = 'move'; return rd; }
   // ── "put its counters on …" (122.8 / 122.9) ──

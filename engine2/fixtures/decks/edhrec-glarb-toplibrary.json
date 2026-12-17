@@ -1,0 +1,368 @@
+{
+  "name": "Average Glarb, Calamity's Augur deck (EDHREC)",
+  "commander": "Glarb, Calamity's Augur",
+  "source": "edhrec-average",
+  "source_url": "https://json.edhrec.com/pages/average-decks/glarb-calamitys-augur.json",
+  "archetype_expected": "play from the top of the library",
+  "changed": [
+    "Thassa's Oracle -> Loot, Exuberant Explorer (the deck check never saw Thassa's Oracle work in this deck; it plays correctly on the seat harness)"
+  ],
+  "cards": [
+    {
+      "name": "Aesi, Tyrant of Gyre Strait",
+      "qty": 1
+    },
+    {
+      "name": "An Offer You Can't Refuse",
+      "qty": 1
+    },
+    {
+      "name": "Animate Dead",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Assassin's Trophy",
+      "qty": 1
+    },
+    {
+      "name": "Azusa, Lost but Seeking",
+      "qty": 1
+    },
+    {
+      "name": "Birds of Paradise",
+      "qty": 1
+    },
+    {
+      "name": "Bloom Tender",
+      "qty": 1
+    },
+    {
+      "name": "Boseiju, Who Endures",
+      "qty": 1
+    },
+    {
+      "name": "Breeding Pool",
+      "qty": 1
+    },
+    {
+      "name": "Colossal Grave-Reaver",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Conduit of Worlds",
+      "qty": 1
+    },
+    {
+      "name": "Counterbalance",
+      "qty": 1
+    },
+    {
+      "name": "Counterspell",
+      "qty": 1
+    },
+    {
+      "name": "Culling Ritual",
+      "qty": 1
+    },
+    {
+      "name": "Cultivate",
+      "qty": 1
+    },
+    {
+      "name": "Dark Ritual",
+      "qty": 1
+    },
+    {
+      "name": "Deadly Rollick",
+      "qty": 1
+    },
+    {
+      "name": "Deathrite Shaman",
+      "qty": 1
+    },
+    {
+      "name": "Delighted Halfling",
+      "qty": 1
+    },
+    {
+      "name": "Demonic Tutor",
+      "qty": 1
+    },
+    {
+      "name": "Dread Return",
+      "qty": 1
+    },
+    {
+      "name": "Dreamroot Cascade",
+      "qty": 1
+    },
+    {
+      "name": "Dryad of the Ilysian Grove",
+      "qty": 1
+    },
+    {
+      "name": "Elves of Deep Shadow",
+      "qty": 1
+    },
+    {
+      "name": "Enhanced Surveillance",
+      "qty": 1
+    },
+    {
+      "name": "Eternal Witness",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Exploration",
+      "qty": 1
+    },
+    {
+      "name": "Farseek",
+      "qty": 1
+    },
+    {
+      "name": "Fierce Guardianship",
+      "qty": 1
+    },
+    {
+      "name": "Flooded Strand",
+      "qty": 1
+    },
+    {
+      "name": "Force of Vigor",
+      "qty": 1
+    },
+    {
+      "name": "Force of Will",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 5
+    },
+    {
+      "name": "Grolnok, the Omnivore",
+      "qty": 1
+    },
+    {
+      "name": "Hedge Maze",
+      "qty": 1
+    },
+    {
+      "name": "Hedge Shredder",
+      "qty": 1
+    },
+    {
+      "name": "High Fae Trickster",
+      "qty": 1
+    },
+    {
+      "name": "Hinterland Harbor",
+      "qty": 1
+    },
+    {
+      "name": "Icetill Explorer",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 4
+    },
+    {
+      "name": "Jace, Wielder of Mysteries",
+      "qty": 1
+    },
+    {
+      "name": "Loot, Exuberant Explorer",
+      "qty": 1
+    },
+    {
+      "name": "Lotus Cobra",
+      "qty": 1
+    },
+    {
+      "name": "Lotus Petal",
+      "qty": 1
+    },
+    {
+      "name": "Lumra, Bellow of the Woods",
+      "qty": 1
+    },
+    {
+      "name": "Mindbreak Trap",
+      "qty": 1
+    },
+    {
+      "name": "Misty Rainforest",
+      "qty": 1
+    },
+    {
+      "name": "Muldrotha, the Gravetide",
+      "qty": 1
+    },
+    {
+      "name": "Mystic Remora",
+      "qty": 1
+    },
+    {
+      "name": "Mystical Tutor",
+      "qty": 1
+    },
+    {
+      "name": "Nature's Lore",
+      "qty": 1
+    },
+    {
+      "name": "Noxious Revival",
+      "qty": 1
+    },
+    {
+      "name": "Opulent Palace",
+      "qty": 1
+    },
+    {
+      "name": "Otawara, Soaring City",
+      "qty": 1
+    },
+    {
+      "name": "Overgrown Tomb",
+      "qty": 1
+    },
+    {
+      "name": "Poison Dart Frog",
+      "qty": 1
+    },
+    {
+      "name": "Polluted Delta",
+      "qty": 1
+    },
+    {
+      "name": "Pollywog Prodigy",
+      "qty": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "qty": 1
+    },
+    {
+      "name": "Ramunap Excavator",
+      "qty": 1
+    },
+    {
+      "name": "Reanimate",
+      "qty": 1
+    },
+    {
+      "name": "Rejuvenating Springs",
+      "qty": 1
+    },
+    {
+      "name": "Rhystic Study",
+      "qty": 1
+    },
+    {
+      "name": "Seedborn Muse",
+      "qty": 1
+    },
+    {
+      "name": "Sensei's Divining Top",
+      "qty": 1
+    },
+    {
+      "name": "Shifting Woodland",
+      "qty": 1
+    },
+    {
+      "name": "Six",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Spore Frog",
+      "qty": 1
+    },
+    {
+      "name": "Swamp",
+      "qty": 4
+    },
+    {
+      "name": "Swan Song",
+      "qty": 1
+    },
+    {
+      "name": "Tatyova, Benthic Druid",
+      "qty": 1
+    },
+    {
+      "name": "The Gitrog Monster",
+      "qty": 1
+    },
+    {
+      "name": "The One Ring",
+      "qty": 1
+    },
+    {
+      "name": "Three Visits",
+      "qty": 1
+    },
+    {
+      "name": "Toxic Deluge",
+      "qty": 1
+    },
+    {
+      "name": "Undercity Sewers",
+      "qty": 1
+    },
+    {
+      "name": "Underground Mortuary",
+      "qty": 1
+    },
+    {
+      "name": "Undergrowth Stadium",
+      "qty": 1
+    },
+    {
+      "name": "Valley Floodcaller",
+      "qty": 1
+    },
+    {
+      "name": "Vampiric Tutor",
+      "qty": 1
+    },
+    {
+      "name": "Verdant Catacombs",
+      "qty": 1
+    },
+    {
+      "name": "Watery Grave",
+      "qty": 1
+    },
+    {
+      "name": "Woodland Cemetery",
+      "qty": 1
+    },
+    {
+      "name": "Worldly Tutor",
+      "qty": 1
+    },
+    {
+      "name": "Zagoth Triome",
+      "qty": 1
+    }
+  ]
+}

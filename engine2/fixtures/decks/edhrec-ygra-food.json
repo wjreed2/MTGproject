@@ -1,0 +1,340 @@
+{
+  "name": "Average Ygra, Eater of All deck (EDHREC)",
+  "commander": "Ygra, Eater of All",
+  "source": "edhrec-average",
+  "source_url": "https://json.edhrec.com/pages/average-decks/ygra-eater-of-all.json",
+  "archetype_expected": "other creatures are Food: sacrifice and counters",
+  "changed": [
+    "Mirkwood Bats -> Warren Soultrader (the deck check never saw Mirkwood Bats work in this deck; it plays correctly on the seat harness)"
+  ],
+  "cards": [
+    {
+      "name": "Academy Manufactor",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Ashnod's Altar",
+      "qty": 1
+    },
+    {
+      "name": "Assassin's Trophy",
+      "qty": 1
+    },
+    {
+      "name": "Bane of Progress",
+      "qty": 1
+    },
+    {
+      "name": "Beast Within",
+      "qty": 1
+    },
+    {
+      "name": "Birds of Paradise",
+      "qty": 1
+    },
+    {
+      "name": "Blood Artist",
+      "qty": 1
+    },
+    {
+      "name": "Bojuka Bog",
+      "qty": 1
+    },
+    {
+      "name": "Braids, Arisen Nightmare",
+      "qty": 1
+    },
+    {
+      "name": "Camellia, the Seedmiser",
+      "qty": 1
+    },
+    {
+      "name": "Cauldron Familiar",
+      "qty": 1
+    },
+    {
+      "name": "Chatterfang, Squirrel General",
+      "qty": 1
+    },
+    {
+      "name": "Collective Resistance",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Creeping Corrosion",
+      "qty": 1
+    },
+    {
+      "name": "Cultivate",
+      "qty": 1
+    },
+    {
+      "name": "Dark Ritual",
+      "qty": 1
+    },
+    {
+      "name": "Deadly Dispute",
+      "qty": 1
+    },
+    {
+      "name": "Deathcap Glade",
+      "qty": 1
+    },
+    {
+      "name": "Doubling Season",
+      "qty": 1
+    },
+    {
+      "name": "Elanor Gardner",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Experimental Confectioner",
+      "qty": 1
+    },
+    {
+      "name": "Fade from History",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 11
+    },
+    {
+      "name": "Gilded Goose",
+      "qty": 1
+    },
+    {
+      "name": "Golgari Rot Farm",
+      "qty": 1
+    },
+    {
+      "name": "Greta, Sweettooth Scourge",
+      "qty": 1
+    },
+    {
+      "name": "Gyome, Master Chef",
+      "qty": 1
+    },
+    {
+      "name": "Hazel's Brewmaster",
+      "qty": 1
+    },
+    {
+      "name": "Heaped Harvest",
+      "qty": 1
+    },
+    {
+      "name": "Heroic Intervention",
+      "qty": 1
+    },
+    {
+      "name": "Honored Dreyleader",
+      "qty": 1
+    },
+    {
+      "name": "Kodama's Reach",
+      "qty": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "qty": 1
+    },
+    {
+      "name": "Llanowar Elves",
+      "qty": 1
+    },
+    {
+      "name": "Llanowar Wastes",
+      "qty": 1
+    },
+    {
+      "name": "Manglehorn",
+      "qty": 1
+    },
+    {
+      "name": "Many Partings",
+      "qty": 1
+    },
+    {
+      "name": "Marionette Apprentice",
+      "qty": 1
+    },
+    {
+      "name": "Moldervine Reclamation",
+      "qty": 1
+    },
+    {
+      "name": "Nature's Claim",
+      "qty": 1
+    },
+    {
+      "name": "Nature's Lore",
+      "qty": 1
+    },
+    {
+      "name": "Necroblossom Snarl",
+      "qty": 1
+    },
+    {
+      "name": "Night of the Sweets' Revenge",
+      "qty": 1
+    },
+    {
+      "name": "Ninja Pizza",
+      "qty": 1
+    },
+    {
+      "name": "Nuka-Cola Vending Machine",
+      "qty": 1
+    },
+    {
+      "name": "Overgrown Tomb",
+      "qty": 1
+    },
+    {
+      "name": "Peregrin Took",
+      "qty": 1
+    },
+    {
+      "name": "Pest Infestation",
+      "qty": 1
+    },
+    {
+      "name": "Pitiless Plunderer",
+      "qty": 1
+    },
+    {
+      "name": "Putrefy",
+      "qty": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "qty": 1
+    },
+    {
+      "name": "Rapacious Guest",
+      "qty": 1
+    },
+    {
+      "name": "Ravenous Squirrel",
+      "qty": 1
+    },
+    {
+      "name": "Restless Cottage",
+      "qty": 1
+    },
+    {
+      "name": "Revitalizing Repast",
+      "qty": 1
+    },
+    {
+      "name": "Rogue's Passage",
+      "qty": 1
+    },
+    {
+      "name": "Sakura-Tribe Elder",
+      "qty": 1
+    },
+    {
+      "name": "Savvy Hunter",
+      "qty": 1
+    },
+    {
+      "name": "Scavenger's Talent",
+      "qty": 1
+    },
+    {
+      "name": "Season of Gathering",
+      "qty": 1
+    },
+    {
+      "name": "Skullclamp",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Swamp",
+      "qty": 8
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "qty": 1
+    },
+    {
+      "name": "Tainted Wood",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Malady",
+      "qty": 1
+    },
+    {
+      "name": "The Shire",
+      "qty": 1
+    },
+    {
+      "name": "Thornvault Forager",
+      "qty": 1
+    },
+    {
+      "name": "Tireless Provisioner",
+      "qty": 1
+    },
+    {
+      "name": "Toxic Deluge",
+      "qty": 1
+    },
+    {
+      "name": "Trail of Crumbs",
+      "qty": 1
+    },
+    {
+      "name": "Twilight Mire",
+      "qty": 1
+    },
+    {
+      "name": "Undergrowth Stadium",
+      "qty": 1
+    },
+    {
+      "name": "Viridian Revel",
+      "qty": 1
+    },
+    {
+      "name": "Viscera Seer",
+      "qty": 1
+    },
+    {
+      "name": "Warren Soultrader",
+      "qty": 1
+    },
+    {
+      "name": "Witch's Oven",
+      "qty": 1
+    },
+    {
+      "name": "Woodland Cemetery",
+      "qty": 1
+    },
+    {
+      "name": "Zulaport Cutthroat",
+      "qty": 1
+    }
+  ]
+}
