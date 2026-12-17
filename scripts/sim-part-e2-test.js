@@ -2673,6 +2673,23 @@ row('Hexdrinker: level up {1} three times as a sorcery: 4/4', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Goblin Kaboomist: upkeep: a Land Mine ("{R}, Sacrifice: 2 damage to target attacking creature without flying"), then flip: lost, 2 damage to itself');
+for (const win of [true, false]) row('Goblin Kaboomist: upkeep, flip ' + (win ? 'won: the Mine hits an attacking Hill Giant, never a flier or a creature at home' : 'lost: 2 damage to itself, it dies'), () => {
+  const H = mk({ me: ['Goblin Kaboomist'], op: ['Hill Giant', 'Gray Ogre', 'Ornithopter'], op2: [] }, { ai: true, cards });
+  const kb = H.put('me:Goblin Kaboomist'), g = H.G('me'); g.rng = () => (win ? 0.1 : 0.9);
+  H.turn('me', {});
+  const mines = g.bf.filter(o => o.def.name === 'Land Mine' && o.isToken);
+  check('one Land Mine', mines.length === 1, H.log(/Land Mine/, 2));
+  check(win ? 'won: Kaboomist unhurt' : 'lost: Kaboomist dealt 2, dies', win ? kb.zone === 'battlefield' && !(kb.damage > 0) : kb.zone === 'graveyard', [kb.zone, H.log(/coin|damage/, 3)]);
+  if (win) {
+    const go = H.put('op:Gray Ogre'), orn = H.put('op:Ornithopter'); orn.attacking = true;
+    check('no target: Gray Ogre is at home, Ornithopter flies', !H.activate('me:Land Mine', 0, { pool: ['R'], aim: 'op:Gray Ogre' }) && mines[0].zone === 'battlefield' && !(go.damage > 0) && orn.zone === 'battlefield', [mines[0].zone, go.damage, orn.zone]);
+    const hg = H.put('op:Hill Giant'); hg.attacking = true;
+    check('the attacking Hill Giant is dealt 2; the Mine is sacrificed', H.activate('me:Land Mine', 0, { pool: ['R'], aim: 'op:Hill Giant' }) && hg.damage === 2 && mines[0].zone !== 'battlefield', [hg.damage, mines[0].zone]);
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

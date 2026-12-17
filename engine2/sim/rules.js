@@ -58,6 +58,8 @@ function compileEffect(c) {
   if ((m = /^each opponent loses (\d+) life and you gain (\d+) life$/.exec(c)) && m[1] === m[2]) return { op: 'drain', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' }, text: c };
   // T216: "it deals 1 damage to target player" (Wildfire Awakener's Elementals)
   if ((m = /^(?:it|this creature) deals (\d+) damage to target player$/.exec(c))) return { op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'target_player', n_targets: 1 }, text: c };
+  // e2 (Goblin Kaboomist's Land Mine): "this token deals 2 damage to target attacking creature without flying"
+  if ((m = /^(?:it|this creature|this token|this artifact) deals (\d+) damage to target ((?:attacking |blocking |tapped )?creature(?: without flying| with flying)?)$/.exec(c))) return { op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'any', n_targets: 1, object: { types: ['creature'], text: m[2] } }, text: c + '.' };
   // T304: "this creature deals N damage to any target" (Pink Horror's / Triskelavus's tokens): the card data's shape (Mogg Fanatic)
   if ((m = /^(?:it|this creature) deals (\d+) damage to any target$/.exec(c))) return { op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'any', n_targets: 1 }, text: c + '.' };
   // T304: "counter target noncreature spell unless its controller pays {N}" (Mage's Attendant's Cat): the card data's shape (Spell Pierce)
