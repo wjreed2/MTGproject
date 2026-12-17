@@ -1365,6 +1365,9 @@ function tokenForms(name, s, def) {
   // T213: a static's group named by the kind ("Each creature you control that's a Food or a Golem gets +2/+2 and has trample.",
   // Brenard, Ginger Sculptor): the static's own subject, where the card data holds that group (applies_to sub)
   if (!out.length && new RegExp("^each creature you control that['’]?s an? (?:[a-z]+ or an? )?" + N + "(?: or an? [a-z]+)? (?:gets|has)\\b").test(s) && def && tokenAbilityHas(def, x => x.kind === 'static' && x.applies_to && x.applies_to.controller === 'you' && (x.applies_to.sub || []).some(u => String(u).toLowerCase() === noun))) out.push('subject');
+  // e2 (Armed with Proof): "Clues you control are Equipment in addition to their other types and have "…" and equip {2}.": a static
+  // over the group read by read/change_type.js (shape) and the grant readers, only where every effect of that static is read
+  if (!out.length && new RegExp('^' + N + ' you control are [a-z ]+ in addition to their other types\\b').test(s) && def && tokenAbilityHas(def, x => x.kind === 'static' && String(x.text || '').toLowerCase().replace(/\.$/, '') === s.replace(/\.$/, '') && (x.effects || []).some(e => e && e.op === 'change_type' && e.rd && !e.rd.unread && e.rd.form === 'shape') && (x.effects || []).every(e => e && e.rd && !e.rd.unread))) out.push('grant');
   if (!out.length && new RegExp('^' + N + ' you control have all activated abilities of ').test(s) && def && def.inherits && def.inherits.holders && def.inherits.holders.sub === noun) out.push('grant');
   { const c = new RegExp('^(?:(?:\\{[^}]+\\})+, (?:\\{t\\}, )?|\\{t\\}, )?(tap (?:a|an|one|two|three|four|five|x|\\d+) untapped ' + N + ' you control): ').exec(s);   // (e2: after the mana and {T}, Apothecary White)
     if (!out.length && c && def && tokenAbilityHas(def, x => x.cost && String(x.cost.other || '').toLowerCase() === c[1])) out.push('cost_tap'); }

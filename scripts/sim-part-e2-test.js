@@ -2947,6 +2947,23 @@ row('Wall of Nets', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Armed with Proof: enters, investigate twice; Clues you control are Equipment with "Equipped creature gets +2/+0" and equip {2}');
+row('Armed with Proof', () => {
+  const H = mk({ me: ['Armed with Proof', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant');
+  H.cast('me:Armed with Proof', { pool: ['W', 'W', 'W'] });
+  const clues = g.bf.filter(o => o.def.name === 'Clue');
+  check('two Clues, each an Equipment', clues.length === 2 && clues.every(o => o.def.isEquipment), clues.map(o => o.def.isEquipment));
+  const rec = clues[0] && g.grantedAbilities(clues[0]).find(r => r.a && r.a.effects && r.a.effects.some(x => x.op === 'attach'));
+  H.aim(g, hg); H.t.active = g; g.you.pool.length = 0; g.you.pool.push('C', 'C');
+  const info = rec && g.activatable(clues[0], rec);
+  if (info) { g.activate(clues[0], rec, info); g.you.pool.length = 0; H.settle(); }
+  H.aim(g, null);
+  check('equip {2}: Hill Giant is 5/3', clues[0] && clues[0].attachedTo === hg && g.chars(hg).power === 5, [!!rec, !!info, clues[0] && clues[0].attachedTo && clues[0].attachedTo.def.name, g.chars(hg).power]);
+  check('the Clue keeps its draw ability', (clues[0].def.activated || []).some(r => /draw a card/i.test((r.a && r.a.text) || '')));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
