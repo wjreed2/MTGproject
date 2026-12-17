@@ -550,7 +550,7 @@ function equipFits(g, q, o) {
 //   craft:      { cost: '{2}{W}', spec: matSpec(materials), n }                         (rdKw.craft)
 const ROLE_KINDS = ['cursed', 'monster', 'royal', 'sorcerer', 'virtuous', 'wicked', 'young hero'];
 const ROLE_SENT = /\bcreate an? (cursed|monster|royal|sorcerer|virtuous|wicked|young hero) role token attached to ([^.;"]+)/i;
-const ROLE_TARGET = /^(up to one )?(another |other )?target creature( you control| an opponent controls| you don't control)?$/;
+const ROLE_TARGET = /^(up to one )?(another |other )?target (attacking )?creature( you control| an opponent controls| you don't control)?$/;   // e2 (Giant Inheritance): attacking
 /**
  * One sentence that makes a Role: { kind, host, ... } or { kind, unread }; null when the sentence makes no Role.
  *   host 'target'  "attached to [up to one] [another] target creature [you control | an opponent controls]": chosen as the
@@ -570,7 +570,7 @@ function roleSentence(s) {
   if (/(?:^|\.["”]? |, )(?:then )?for each creature your opponents control, $/.test(before) && to === 'that creature') return { kind, host: 'each', noun: 'creature', whose: 'opp' };   // e2 (Asinine Antics)
   if (/\bfor each\b/.test(before)) return { kind, unread: 'one Role for each: ' + s.slice(0, 110) };
   const t = ROLE_TARGET.exec(to);
-  if (t) return { kind, host: 'target', upTo: !!t[1], other: !!t[2], whose: !t[3] ? 'any' : t[3] === ' you control' ? 'you' : 'opp' };
+  if (t) { const r = { kind, host: 'target', upTo: !!t[1], other: !!t[2], whose: !t[4] ? 'any' : t[4] === ' you control' ? 'you' : 'opp' }; if (t[3]) r.attacking = true; return r; }
   if (/^(?:it|that creature)$/.test(to)) return { kind, host: 'that' };
   return { kind, unread: 'the creature the Role is attached to: ' + to };
 }

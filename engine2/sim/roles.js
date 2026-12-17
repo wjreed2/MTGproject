@@ -87,11 +87,12 @@ function create(g, e, ctx, role, E) {
   const te = role.host === 'target' ? (role.via === 'next' ? next : e) : null;
   if (role.host === 'target' && !te) { if (!ctx.announcing) g.skip(E.cardName(ctx), 'Role token: the attach clause with the target is missing'); return false; }
   if (te) {
-    const f = te.target.object;
+    // e2 (Giant Inheritance): the data's "; token attached to it" is a note on the Role, read above, not words of the host's filter
+    const f0 = te.target.object, f = f0 && /; token attached to it$/.test(f0.text || '') ? Object.assign({}, f0, { text: f0.text.replace(/; token attached to it$/, '') }) : f0;
     const harm = kind === 'cursed';
     const hosts = E.chosen(g, te, ctx, () => {
       const T = g.table, all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf;
-      const cands = all.filter(o => canHost(o) && E.legalTarget(g, o, ctx) && (!f || require('./filter').matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj)));
+      const cands = all.filter(o => canHost(o) && (!role.attacking || !!o.attacking) && E.legalTarget(g, o, ctx) && (!f || require('./filter').matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj)));
       if (!cands.length) return [];
       // The person is offered every legal creature. The AI puts a Cursed Role on an opponent's best creature (on its own
       // weakest when the card says "you control"), the others on its own best creature (an opponent's when it must).

@@ -2540,6 +2540,18 @@ row('Bristlebane Battler: two Memnites enter: three -1/-1 counters left; an oppo
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Giant Inheritance: the enchanted creature attacks: a Monster Role on up to one target attacking creature');
+row('Giant Inheritance: Hill Giant and Gray Ogre attack: the Role goes on an attacker, never the creature left home', () => {
+  const H = mk({ me: ['Hill Giant', 'Gray Ogre', 'Memnite', 'Giant Inheritance'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Hill Giant'); H.put('me:Gray Ogre'); H.put('me:Memnite');
+  H.cast('me:Giant Inheritance', { pool: ['G', 'C', 'C', 'C', 'C'], aim: 'me:Hill Giant' }); H.settle();
+  check('Hill Giant 8/8', H.pt('me:Hill Giant') === '8/8', H.pt('me:Hill Giant'));
+  H.turn('me', { attack: [['me:Hill Giant', 'op'], ['me:Gray Ogre', 'op']] });
+  const g = H.t.games[0], roles = g.bf.filter(o => o.def.name === 'Monster' && o.isToken);
+  check('one Monster Role on an attacker', roles.length === 1 && ['Hill Giant', 'Gray Ogre'].includes(roles[0].attachedTo && roles[0].attachedTo.def.name), [roles.map(r => r.attachedTo && r.attachedTo.def.name), H.log(/Role|attack/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
