@@ -14660,7 +14660,7 @@ function dealDamage(g, e, ctx) {
       if (!p && (rd.player === 'evt' || rd.player === 'defending') && ctx.evt && ctx.evt.opp && ctx.evt.opp.dead) { if (!ctx.announcing) g.note('    the player it names has left the game'); return false; }
       if (!p) return skip(g, ctx, 'damage: no player for "' + rd.player + '" here'); to = [{ pick: p }]; break; }
     case 'it': {
-      const objs = rd.it === 'aim' ? ((rd.after && ctx.picked && ctx.picked.get(rd.after)) || []) : rd.it === 'host' ? [ctx.src && ctx.src.attachedTo] : rd.it === 'last' ? (ctx.last || []) : [ctx.evt && ctx.evt.obj];
+      const objs = rd.it === 'picked' ? (ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(x => x && x.def))] : []).slice(0, 1) : rd.it === 'aim' ? ((rd.after && ctx.picked && ctx.picked.get(rd.after)) || []) : rd.it === 'host' ? [ctx.src && ctx.src.attachedTo] : rd.it === 'last' ? (ctx.last || []) : [ctx.evt && ctx.evt.obj];
       to = objs.filter(o => o && o.def && o.zone === 'battlefield').map(o => ({ pick: { obj: o } }));
       break;
     }
@@ -14690,6 +14690,16 @@ function dealDamage(g, e, ctx) {
     if (!to.length) { ctx.prevDid = false; return false; }
   }
   if (!to.length) return false;
+  // e2 (Requiem Monolith, read/damage.js mayCtl): "That creature's controller may have this artifact deal 1 damage to it": that
+  // creature's controller is asked (the person: yes / no; the AI takes it when the damage would not kill the creature)
+  if (rd.mayCtl && !ctx.announcing) {
+    const ob = to.map(x => x && ((x.pick && x.pick.obj) || x.obj || (x.def ? x : null))).find(Boolean), h = ob && (ob.home || g);
+    if (!ob || ob.zone !== 'battlefield' || !h) return false;
+    const n0 = dmgAmount(g, e, rd, ctx, srcs[0]), ch = h.chars(ob), lethal = (ob.damage || 0) + n0 >= ch.toughness;
+    const yes = h.isHuman ? (h.pilot.chooseMay ? h.pilot.chooseMay(h, ctx, 'have ' + srcs[0].def.name + ' deal ' + n0 + ' damage to ' + ob.def.name) !== false : true) : !lethal;
+    g.note(`    ${h.name} ${yes ? 'has' : 'does not have'} ${srcs[0].def.name} deal ${n0} damage to ${ob.def.name}`);
+    if (!yes) { ctx.prevDid = false; return false; }
+  }
   // the amounts: once per source; per player when the amount counts "they" ("…equal to the number of creatures they control")
   const perPlayer = rd.handOf === 'pl' || rd.amount === 'minus_disc' || e.n && (/\bthey control\b|\bthat player\b|\btheir hand\b|\bthey exiled\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || '')) || !!(e.n.rda && e.n.rda.perPlayer && e.n.rda.t47));   // (T79: a wordless count read from the effect's words, read/amount.js parse: Mjölnir)
   ctx.dmgFrom = srcs;

@@ -1967,5 +1967,29 @@ row('Asinine Antics flash', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Requiem Monolith: target creature gains 'dealt damage: you draw that many and lose that much life'; its controller may have the Monolith deal 1 damage to it");
+row('Requiem Monolith', () => {
+  const H = mk({ me: ['Requiem Monolith', 'Hill Giant', 'Gray Ogre'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op');
+  H.put('me:Requiem Monolith'); H.put('me:Hill Giant');
+  const hand0 = g.you.hand.length, life0 = g.you.life;
+  check('activated on my Hill Giant', H.activate('me:Requiem Monolith', 0, { aim: 'me:Hill Giant' }) === true, H.log(/Monolith/, 4));
+  check('I had the Monolith deal 1 to it: draw 1, lose 1', g.you.hand.length === hand0 + 1 && g.you.life === life0 - 1 && (H.ref('me:Hill Giant').o.damage || 0) === 1, [g.you.hand.length - hand0, g.you.life, H.log(/Monolith|Hill Giant|draw/, 6)]);
+  g.move(H.ref('me:Hill Giant').o, 'graveyard'); H.settle();
+  H.put('op:Craw Wurm'); const ah = a.you.hand.length, al = a.you.life, mh = g.you.hand.length;
+  H.ref('me:Requiem Monolith').o.tapped = false;
+  H.activate('me:Requiem Monolith', 0, { aim: 'op:Craw Wurm' });
+  check("on op's Craw Wurm: op (its controller) has it dealt 1; the gained trigger is op's: op draws 1 and loses 1", a.you.hand.length === ah + 1 && a.you.life === al - 1 && g.you.hand.length === mh, [a.you.hand.length - ah, a.you.life, g.you.hand.length - mh, H.log(/Monolith|Craw|draw/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Requiem Monolith: a 1-toughness creature', () => {
+  const H = mk({ me: ['Requiem Monolith'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Requiem Monolith');
+  const gb = H.put('me:Grizzly Bears'); gb.damage = 1; g.dirty();
+  H.activate('me:Requiem Monolith', 0, { aim: 'me:Grizzly Bears' });
+  check('the AI declines damage that would kill it', gb.zone === 'battlefield', [gb.zone, H.log(/Monolith/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
