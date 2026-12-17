@@ -81,7 +81,7 @@
    }
   },
   "edhrec-ghyrson-pingers": {
-   "hash": "ec6335e76aa900733214a13010cb9a9b1f6cdda2",
+   "hash": "ca3a88bae788dff430d32b7c1ad4626a07301561",
    "problems": {
     "Cast into the Fire": [
      "the deck check never saw this work: • Cast into the Fire deals 1 damage to each of up to two target creatures."
@@ -1878,9 +1878,6 @@
     "Hierophant Bio-Titan": [
      "the engine can't yet do: Frenzied Metabolism — As an additional cost to cast this spell, you may remove any number of +1/+1 counters from among creatures you control.",
      "the engine can't yet do: Titanic — This creature can't be blocked by creatures with power 2 or less."
-    ],
-    "Hormagaunt Horde": [
-     "the deck check never saw this work: Endless Swarm — Whenever a land you control enters, you may pay {2}{G}."
     ],
     "Lictor": [
      "the deck check never saw this work: Pheromone Trail — When this creature enters, if a creature entered the battlefield under an opponent's control this turn, create a 3/3 green Tyranid Warrior creature token with trample."

@@ -7,8 +7,7 @@
   "changed": [
     "Urabrask -> Young Pyromancer (the deck check never saw Urabrask work in this deck; it plays correctly on the seat harness)",
     "Spikefield Hazard -> Consider (the deck check never saw Spikefield Hazard work in this deck; it plays correctly on the seat harness)",
-    "Smash to Dust -> Fierce Guardianship (the deck check never saw Smash to Dust work in this deck; it plays correctly on the seat harness)",
-    "Scalding Viper -> Firespitter Whelp (the push gate's precheck credits Scalding Viper with another card's bounce clause in its targeted tier; the full lock passes it)"
+    "Smash to Dust -> Fierce Guardianship (the deck check never saw Smash to Dust work in this deck; it plays correctly on the seat harness)"
   ],
   "cards": [
     {
@@ -128,7 +127,7 @@
       "qty": 1
     },
     {
-      "name": "Firespitter Whelp",
+      "name": "Scalding Viper",
       "qty": 1
     },
     {

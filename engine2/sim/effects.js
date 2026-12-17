@@ -17200,6 +17200,22 @@ function runList0(g, list, ctx) {
  * to pick modes and decide whether an ability or spell is worth its cost. 0 = does nothing
  * observable here (interaction, hate, protection).
  */
+/** The life `n` cards drawn would cost through opponents' draw punishers: a trigger on "an opponent draws a card" (from its
+ *  controller's side) dealing fixed damage, or a fixed life loss, to a player (not a creature it picks: Orcish Bowmasters). */
+function drawPunish(g, n) {
+  if (!g || typeof g.foreignBf !== 'function') return 0;
+  let loss = 0;
+  for (const o of g.foreignBf()) for (const rec of (o.def && o.def.triggers) || []) {
+    const tr = rec.a && rec.a.trigger;
+    if (!tr || tr.event !== 'draw' || tr.controller_scope !== 'opponent' || tr.condition) continue;
+    for (const e of rec.a.effects || []) {
+      if ((e.op !== 'damage' && e.op !== 'lose_life') || !e.n || e.n.kind !== 'fixed' || (e.target && (e.target.object || e.target.who === 'you'))) continue;
+      loss += e.n.value * (tr.once_each_turn ? 1 : n);
+    }
+  }
+  return loss;
+}
+
 function estimate(g, list, ctx) {
   let v = 0;
   for (const e of list || []) {
@@ -17224,7 +17240,12 @@ function estimate(g, list, ctx) {
         // house5: a draw that would empty the library loses the game at the next check (704.5b): never worth it (Season of
         // Gathering's "draw cards equal to the greatest power" with Ygra at 132)
         let n = null; if (g.you && g.you.library) try { n = F.quantity(g, e.n || { kind: 'fixed', value: 1 }, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { n = null; }
-        const lib = g.you && g.you.library; v += lib && typeof n === 'number' && Number.isFinite(n) && n > lib.length ? -100 : 2; } break;
+        const lib = g.you && g.you.library;
+        if (lib && typeof n === 'number' && Number.isFinite(n) && n > lib.length) { v -= 100; break; }
+        // an opponent's "whenever an opponent draws a card, … damage to them / they lose life" (Razorkin Needlehead, Sheoldred):
+        // the life each card costs; a draw that would kill is never worth it, one that leaves little life is not worth it either
+        const k = typeof n === 'number' && Number.isFinite(n) ? n : 1, loss = drawPunish(g, k), life = g.you && g.you.life;
+        v += !loss || typeof life !== 'number' ? 2 : loss >= life ? -100 : 2 - loss * (life - loss <= 5 ? 3 : 0.25); } break;
       case 'search_library': case 'reanimate': case 'return_from_gy': v += 3; break;
       case 'damage': { const f = e.target && e.target.object; const w = e.target && e.target.who;
         if (f && f.all && f.controller !== 'opp' && (f.types || []).includes('creature')) v -= 50;      // sweeper: wrecks your own board

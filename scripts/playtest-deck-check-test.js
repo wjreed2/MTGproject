@@ -223,6 +223,24 @@ function fakeDb(o) {
     }
   }
 
+  {
+    console.log('\nA card proven by a play test (card-lock-proven.json) is not blocked by "never saw this work"; other reasons still block');
+    const PV = require('../lib/playtest/proven'), pv = PV.proven();
+    const card = 'Temur Sabertooth', test = pv.get(card);
+    check('Temur Sabertooth is proven (by a test in npm test that names it)', !!test, test);
+    const unseen = 'the deck check never saw this work: {1}{G}: You may return another creature you control to its owner\'s hand.';
+    const probs = [{ card, reasons: [unseen] }, { card: 'Not Proven Card', reasons: [unseen] }];
+    const a = DC.waiveProven(probs, pv);
+    check('the proven card is waived, naming its test', !a.all.some(p => p.card === card) && a.provenWaived.some(w => w.card === card && w.worksIn.includes(test)), a);
+    check('an unproven card with the same reason still blocks', a.all.some(p => p.card === 'Not Proven Card'), a.all);
+    const b = DC.waiveProven([{ card, reasons: [unseen, 'the engine stopped in a test game with this deck: boom'] }], pv);
+    check('a proven card with another kind of problem still blocks, on that reason only', b.all.length === 1 && b.all[0].reasons.length === 1 && /engine stopped/.test(b.all[0].reasons[0]), b.all);
+    const f = path.join(os.tmpdir(), 'proven-' + process.pid + '.json');
+    fs.writeFileSync(f, JSON.stringify({ cards: { [card]: { test: 'scripts/not-in-npm-test.js', why: 'x' }, 'Gray Ogre': { test: 'scripts/sim-part-house5-test.js', why: 'x' }, 'Nowhere Card': { test: 'scripts/sim-part-house5-test.js', why: 'x' } } }));
+    const c = PV.provenCards(f); fs.unlinkSync(f);
+    check('a proof whose test is not in npm test, or whose test never names the card, does not count', c.has('Gray Ogre') && !c.has(card) && !c.has('Nowhere Card'), [...c]);
+  }
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

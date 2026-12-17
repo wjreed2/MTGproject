@@ -94,6 +94,85 @@ row('person bounces Gray Ogre', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+// The AI (17 Dec, judge round): it never used the ability for value; a forced use with nothing worth returning declined it.
+const DECK_S = ['Temur Sabertooth', 'Wall of Omens', 'Gray Ogre', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest'];
+const aiMain = (other) => {
+  const H = mk({ me: DECK_S, op: DECK, op2: DECK }, { ai: true, cards });
+  H.put('me:Temur Sabertooth'); H.put('me:' + other); for (let i = 0; i < 4; i++) H.put('me:Forest');
+  const P0 = H.sim.makePilot({ interaction: 'fire' });
+  H.turn('me', { main1: () => P0.mainPhase(H.G('me')) });
+  return H;
+};
+row('AI: pays to return Wall of Omens (its enters draw again)', () => {
+  const H = aiMain('Wall of Omens');
+  check('activated', H.log(/activate Temur Sabertooth/, 3).length > 0, H.log(/Sabertooth|Wall/, 6));
+  check('Wall of Omens back in hand', H.z('me', 'hand').includes('Wall of Omens'), H.z('me', 'hand'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('AI: nothing worth returning (Gray Ogre): the ability is not used', () => {
+  const H = aiMain('Gray Ogre');
+  check('not activated', H.log(/activate Temur Sabertooth/, 3).length === 0, H.log(/Sabertooth/, 6));
+  check('Gray Ogre stays', H.bf('me').includes('Gray Ogre'), H.bf('me'));
+});
+
+console.log("The AI weighs an opponent's draw punisher (Razorkin Needlehead 1 damage, Sheoldred 2 life a card): no draw that kills or leaves it near dead");
+const DECK_D = ['Divination', 'Gray Ogre', 'Hill Giant', 'Opt'].concat(Array(30).fill('Island'));
+const drawTurn = (pun, life) => {
+  const H = mk({ me: DECK_D, op: DECK_D.concat(['Razorkin Needlehead', 'Sheoldred, the Apocalypse']), op2: DECK_D }, { ai: true, cards });
+  if (pun) H.put('op:' + pun); for (let i = 0; i < 6; i++) H.put('me:Island');
+  const g = H.G('me'); g.move(H.find('me:Divination'), 'hand'); g.you.life = life;
+  const P0 = H.sim.makePilot({ interaction: 'fire' }); H.turn('me', { main1: () => P0.mainPhase(g) });
+  return { cast: H.log(/cast Divination/, 2).length > 0, H, g };
+};
+for (const [pun, life, want] of [['Razorkin Needlehead', 2, false], ['Razorkin Needlehead', 5, false], ['Razorkin Needlehead', 20, true], ['Sheoldred, the Apocalypse', 5, false], ['Sheoldred, the Apocalypse', 20, true], [null, 2, true]]) {
+  row(`${pun || 'no punisher'} at ${life} life: Divination ${want ? 'cast' : 'held'}`, () => {
+    const r = drawTurn(pun, life);
+    check(want ? 'cast' : 'held', r.cast === want, [r.g.you.life, r.H.log(/Divination|draw|damage|lose/, 6)]);
+    check('no gaps', r.H.skips().length === 0, r.H.skips());
+  });
+}
+
+console.log('Skyclave Shade: "Landfall — … if this card is in your graveyard and it\'s your turn, you may cast it from your graveyard this turn"');
+row('AI: a land enters on its turn, the Shade is cast from the graveyard', () => {
+  const D = ['Skyclave Shade', 'Gray Ogre'].concat(Array(30).fill('Swamp'));
+  const H = mk({ me: D, op: D, op2: D }, { ai: true, cards }); const g = H.G('me');
+  for (let i = 0; i < 3; i++) H.put('me:Swamp'); g.move(H.find('me:Skyclave Shade'), 'graveyard');
+  const P0 = H.sim.makePilot({ interaction: 'fire' }); H.turn('me', { main1: () => P0.mainPhase(g) });
+  check('triggered', H.log(/Skyclave Shade triggers \(landfall\)/, 2).length > 0, H.log(/Shade|play /, 6));
+  check('on the battlefield', H.bf('me').includes('Skyclave Shade'), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Scalding Viper // Steam Clean: the Adventure half returns a nonland permanent and the card goes on an adventure');
+row('AI casts Steam Clean at an opponent\'s creature', () => {
+  const D = ['Scalding Viper', 'Gray Ogre', 'Hill Giant'].concat(Array(30).fill('Island'));
+  const H = mk({ me: D, op: D, op2: D }, { ai: true, cards }); const g = H.G('me'); const o = H.find('me:Scalding Viper');
+  H.put('op:Hill Giant'); g.move(o, 'hand'); g.you.pool = g.you.pool.concat(Array(6).fill('WUBRGC'));
+  const info = g.castable(o, 'back'); check('castable as Steam Clean', !!info && info.mode === 'back', info && info.mode);
+  if (info) { g.cast(o, info); H.settle(); }
+  check('Hill Giant returned', H.z('op', 'hand').includes('Hill Giant'), H.log(/Steam|bounce/, 4));
+  check('Viper on an adventure (exile, castable)', H.z('me', 'exile').includes('Scalding Viper') && o.onAdventure, H.z('me', 'exile'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Sephiroth list (17 Dec adds): Zulaport Cutthroat, Midnight Reaper, Pitiless Plunderer on a creature dying');
+row('a token and then Gray Ogre die', () => {
+  const D = ['Pitiless Plunderer', 'Midnight Reaper', 'Zulaport Cutthroat', 'Viscera Seer', 'Gray Ogre', 'Raise the Alarm', 'Shock'].concat(Array(30).fill('Swamp'));
+  const H = mk({ me: D, op: D, op2: D }, { ai: true, cards }); const g = H.G('me');
+  for (const n of ['Pitiless Plunderer', 'Midnight Reaper', 'Zulaport Cutthroat', 'Viscera Seer', 'Gray Ogre']) H.put('me:' + n);
+  H.cast('me:Raise the Alarm');
+  const opp = () => g.opps.map(p => p.game.you.life);
+  const l0 = g.you.life, h0 = g.you.hand.length, o0 = opp();
+  H.activate('me:Viscera Seer', 0);
+  check('a token: Zulaport drains 1, Plunderer makes a Treasure, the Reaper (nontoken only) does nothing',
+    g.you.life === l0 + 1 && g.you.hand.length === h0 && opp().every((v, i) => v === o0[i] - 1) && H.bf('me').filter(n => n === 'Treasure').length === 1, [g.you.life, g.you.hand.length, opp(), H.bf('me')]);
+  const l1 = g.you.life, h1 = g.you.hand.length, o1 = opp();
+  H.cast('me:Shock', { aim: 'me:Gray Ogre' });
+  check('Gray Ogre: the Reaper draws and costs 1 life, Zulaport gives it back, a second Treasure',
+    g.you.life === l1 && g.you.hand.length === h1 + 1 && opp().every((v, i) => v === o1[i] - 1) && H.bf('me').filter(n => n === 'Treasure').length === 2, [g.you.life, g.you.hand.length, opp(), H.log(/Reaper|Zulaport|Plunderer/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Mirkwood Bats: each opponent loses 1 life whenever you create or sacrifice a token');
 row('two tokens made, one sacrificed: 3 life from each opponent', () => {
   const H = M(true); H.put('me:Mirkwood Bats'); H.put('me:Viscera Seer'); H.cast('me:Raise the Alarm');
