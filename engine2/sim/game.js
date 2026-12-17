@@ -8566,6 +8566,7 @@ class Game {
       case 'gy_top': { const top = this.you.graveyard.filter(o => o !== obj && gyKindOk(p.kind, o)).pop(); if (!top) return null; X({ exileCard: top }); break; }
       case 'exile_top': if (this.you.library.length < p.n) return null; X({ exileTop: p.n }); break;
       case 'mill': if (this.you.library.length < p.n) return null; X({ mill: p.n }); break;
+      case 'roll': X({ roll: p.sides }); break;   // e2 (Clay Golem)
       case 'energy': if (((this.you.pcounters || {}).energy || 0) < p.n) return null; X({ energy: p.n }); break;
       case 'life': if (this.you.life < p.n || this.lifeFrozen() || (!this.isHuman && this.you.life <= p.n)) return null; X({ life: p.n }); break;
       // (P11b) "Pay half your life, rounded up": the amount as it is paid (119.4: always payable; 119.8: not while life can't change)
@@ -8934,6 +8935,7 @@ class Game {
     if (ex0 && ex0.energy) { this.you.pcounters.energy -= ex0.energy; this.note(`    pays ${ex0.energy} energy`); }
     if (ex0 && ex0.exileTop) { const top = this.you.library.slice(0, ex0.exileTop); this.note(`    exiles the top ${top.length === 1 ? 'card' : top.length + ' cards'} of the library`); for (const o of top) this.move(o, 'exile'); }
     if (ex0 && ex0.mill) for (const o of this.you.library.slice(0, ex0.mill)) this.move(o, 'graveyard');
+    if (ex0 && ex0.roll) { const [r] = require('./effects').rollDiceN(this, 1, ex0.roll, { src: obj }); obj.costRoll = r; this.note(`    rolls a d${ex0.roll} for the cost: ${r}`); }   // e2 (Clay Golem: read/activated.js roll; "X is the result")
     if (ex0 && ex0.counterSelfKind) this.addCounter(obj, ex0.counterSelfKind, 1, { cost: true, by: this });
     for (let k = 0; ex0 && ex0.returnOwn && k < ex0.returnOwn.n; k++) {
       // The person (or the AI) picks what is returned as the cost is paid: any of that kind they control, tapped or not, including

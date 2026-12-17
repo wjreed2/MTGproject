@@ -5018,7 +5018,7 @@ const OPS = {
     const rd = e.rd || RMON.read(e, ctx.rec && ctx.rec.a) || {};          // P26e: read/monstrosity.js
     if (rd.unread) return skip(g, ctx, 'monstrosity: ' + String(rd.unread).slice(0, 80));
     if (o.monstrous) { g.note(`    ${o.def.name} is already monstrous: nothing happens`); return false; }
-    const n = rd.n === 'x' ? (ctx.x || 0) : typeof rd.n === 'number' ? rd.n : F.quantity(g, { kind: 'variable', formula: rd.n && rd.n.formula }, ctx, null);
+    const n = rd.n === 'x' ? (ctx.x || 0) : rd.n === 'roll' ? o.costRoll : typeof rd.n === 'number' ? rd.n : F.quantity(g, { kind: 'variable', formula: rd.n && rd.n.formula }, ctx, null);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'monstrosity amount: ' + ((e.n && e.n.formula) || ''));
     const h = o.home || g;
     if (n > 0) h.addCounter(o, '+1/+1', n);

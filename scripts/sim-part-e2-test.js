@@ -3387,6 +3387,16 @@ row('Slumbering Dragon', () => {
   }
 });
 
+console.log('Clay Golem: {6}, Roll a d8: Monstrosity X, where X is the result; Berserk: when it becomes monstrous, destroy target permanent');
+row('Clay Golem', () => {
+  const H = mk({ me: ['Clay Golem'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cg = H.put('me:Clay Golem'), cw = H.put('op:Craw Wurm'); cg.sick = false;
+  g.rng = () => 4 / 8;   // the d8 comes up 5
+  H.activate('me:Clay Golem', 0, { pool: ['C', 'C', 'C', 'C', 'C', 'C'], aim: 'op:Craw Wurm' }); H.settle();
+  check('the d8 (5): 5 +1/+1 counters, monstrous; Berserk destroys Craw Wurm', ((cg.counters || {})['+1/+1'] || 0) === 5 && cg.monstrous && cw.zone === 'graveyard', [cg.counters, cg.monstrous, cw.zone, H.log(/Golem|roll|monstrous|destroy/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
