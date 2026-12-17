@@ -649,7 +649,9 @@ SPECIAL.spectacle = (def, lines) => {
 // POOLA: surge (702.117a): "Surge <mana cost>" (rd.cost), read as spectacle is; Game#castable's mode 'surge' pays the data's
 // alternative cost once you cast another spell this turn.
 SPECIAL.surge = (def, lines) => {
-  const r = costOf(def, lines, 'surge', true); if (r.unread) return r;
+  // e2 (Fall of the Titans): "Surge {X}{R}": an X in the surge cost is the spell's X, chosen as it is cast (601.2b, 107.3)
+  const xs = lines.map(l => /^surge\s+((?:\{[^}]+\})+)\.?$/i.exec(l)).find(Boolean), withX = xs && /\{x\}/i.test(xs[1]) && MANA.test(xs[1].replace(/\{x\}/ig, ''));
+  const r = withX ? { param: null, restriction: null, cost: xs[1].toUpperCase(), n: 1, x: true } : costOf(def, lines, 'surge', true); if (r.unread) return r;
   const alt = (def.alternative || []).find(a => a.name === 'surge');
   const dc = alt && String(alt.cost || '').replace(/\s+/g, '').toUpperCase();
   return alt && dc === r.cost ? r : { unread: lines.find(l => /^surge\b/i.test(l)) || '(no surge cost in the data)' };

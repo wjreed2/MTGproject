@@ -2552,6 +2552,20 @@ row('Giant Inheritance: Hill Giant and Gray Ogre attack: the Role goes on an att
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Fall of the Titans: Surge {X}{R}: cast for X=3 and {R} after another spell this turn, never before');
+row('Fall of the Titans: no surge before a spell; after Ornithopter, X=3 for four mana: 3 damage to each of up to two targets', () => {
+  const H = mk({ me: ['Fall of the Titans', 'Ornithopter'], op: ['Hill Giant'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  H.put('op:Hill Giant'); H.put('op2:Gray Ogre');
+  const g = H.G('me'), ft = H.put('me:Fall of the Titans', 'hand');
+  check('no surge before another spell', !g.castable(ft, 'surge'));
+  H.cast('me:Ornithopter', { pool: [] });
+  const r = H.cast('me:Fall of the Titans', { pool: ['R', 'C', 'C', 'C'], mode: 'surge', x: 3 });
+  check('cast by surge with X=3', !!r && H.log(/cast Fall of the Titans \(X=3\) from surge for 4/).length === 1, H.log(/Fall of the Titans/, 3));
+  const dead = ['op:Hill Giant', 'op2:Gray Ogre'].filter(s => H.pt(s) === 'gone').length;
+  check('3 damage to each target: at least one creature dies', dead >= 1, H.log(/damage/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
