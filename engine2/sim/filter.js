@@ -199,6 +199,12 @@ function interpretText(text) {
     if (m && (TY.includes(m[1]) || ALL_SUBS.has(m[1]))) { const t = m[1], k = m[2];
       eat(/\b(?:an? )?([a-z]+) cards? or (?:an? )?cards? with ([a-z]+)\b/g, (g, o, src, ref) => { const h = o.home || g;
         return (TY.includes(t) ? [...(h.chars(o).types || o.def.types || [])].includes(t) : hasSub(h, o, t)) || kwOf(g, o, k, ref); }); } }
+  // T326: "legendary or Rat card" (Nashi, Moon's Legacy): either the supertype or the subtype (or card type)
+  { const m = /\blegendary or ([a-z]+) cards?\b/.exec(rest);
+    const TY = ['artifact', 'creature', 'enchantment', 'instant', 'land', 'planeswalker', 'sorcery', 'battle', 'kindred'];
+    const t = m && (TY.includes(m[1]) ? m[1] : ALL_SUBS.has(m[1]) ? m[1] : ALL_SUBS.has(m[1].replace(/s$/, '')) ? m[1].replace(/s$/, '') : null);
+    if (t) eat(/\blegendary or ([a-z]+) cards?\b/g, (g, o) => { const h = o.home || g;
+      return !!o.def.isLegendary || (TY.includes(t) ? [...(h.chars(o).types || o.def.types || [])].includes(t) : hasSub(h, o, t)); }); }
   // Tameshi: "noncreature permanents returned to hand" (an ltb event; the permanent is in a hand now).
   eat(/\b(?:are |is )?returned to (?:their owners?'? |its owner'?s |your |a )?hands?\b/g, (g, o) => o.zone === 'hand');
   eat(/\b(?:a player )?casts? their second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);   // Lotho: the spell is its caster's second this turn

@@ -1449,6 +1449,9 @@ function finishDef(def) {
       // "you may pay {1}. If you do, copy …" filed under a branch whose condition is the head becomes Rings' shape)
       for (const e of a.effects || []) {
         if (e.condition && /^(?:whenever [^,]+, )?if it isn'?t a mana ability$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) e.condition = null;
+        // (an effect's condition that is the whole head again, "Whenever you activate an ability of an artifact or creature that
+        // isn't a mana ability" (Crackdown Construct): the trigger's own words)
+        else if (e.condition && /^whenever /i.test(String(e.condition.text || '').trim()) && String(a.text || '').trim().toLowerCase().startsWith(String(e.condition.text).trim().toLowerCase().replace(/[.,]$/, '') + ',')) e.condition = null;
         if (e.op === 'copy_spell' && /^whenever [^,]+, if it isn'?t a mana ability, (copy that ability\b.*)$/i.test(String(e.text || ''))) e.text = String(e.text).replace(/^whenever [^,]+, if it isn'?t a mana ability, /i, '').replace(/^c/, 'C');
         const s0 = e.op === 'branch' && e.condition === null && (e.sub || []).length === 1 ? e.sub[0] : null, pm = s0 && /^you may pay ((?:\{[^}]+\})+)\. if you do, (copy that ability\b.*)$/i.exec(String(s0.text || ''));
         if (pm) { e.condition = { text: 'you may pay ' + pm[1] }; s0.text = pm[2].replace(/^c/, 'C'); }

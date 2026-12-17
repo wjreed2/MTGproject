@@ -16750,5 +16750,72 @@ row("Kurkesh, Onakke Ancient: no {R}: no copy, gain 3", () => {
   check('gained 3', g.you.life - l0 === 3, [g.you.life - l0, H.log(/Kurkesh|Bottle|copy|life/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Crackdown Construct: "Whenever you activate an ability of an artifact or creature that isn't a mana ability, this creature gets
+// +1/+1 until end of turn." (cards.js: the effect's condition that is the head again is the trigger's))
+console.log("Crackdown Construct: +1/+1 until end of turn for each non-mana ability I activate of an artifact or creature");
+row("Crackdown Construct: my Bottle Gnomes sacrificed: 3/3 this turn, 2/2 the next; op's Bottle Gnomes: nothing", () => {
+  const H = mk({ me: ['Crackdown Construct', 'Bottle Gnomes'], op: ['Bottle Gnomes'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cc = H.put('me:Crackdown Construct'); H.put('me:Bottle Gnomes'); H.put('op:Bottle Gnomes'); H.settle();
+  H.activate('op:Bottle Gnomes', 0, { pool: [] });
+  check("op's activation: still 2/2", g.chars(cc).power === 2, [g.chars(cc).power, H.log(/Crackdown|Bottle/i, 4)]);
+  H.activate('me:Bottle Gnomes', 0, { keepTurn: true, pool: [] });
+  check('3/3 after my activation', g.chars(cc).power === 3 && g.chars(cc).toughness === 3, [g.chars(cc).power, g.chars(cc).toughness, H.log(/Crackdown|Bottle/i, 4)]);
+  H.turn('op', {});
+  check('2/2 the next turn', g.chars(cc).power === 2, g.chars(cc).power);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Nashi, Moon's Legacy: "Whenever Nashi attacks, exile up to one target legendary or Rat card from your graveyard and copy it. You
+// may cast the copy." (read/copy_permanent.js by 'cast_copy': read/play_from_zone.js copyAfter casts it))
+console.log("Nashi, Moon's Legacy: attacks: exile a legendary or Rat card from my graveyard, cast a copy of it (paying its costs)");
+for (const ai of [true, false]) row(`Isamaru in my graveyard, {W} open: Isamaru exiled, a token copy of it on the battlefield, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ["Nashi, Moon's Legacy", 'Isamaru, Hound of Konda', 'Plains'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const na = H.put("me:Nashi, Moon's Legacy"); na.sick = false; const is = H.put('me:Isamaru, Hound of Konda', 'graveyard'); H.settle();
+  if (!ai) { H.ans.targets = ['Isamaru, Hound of Konda']; H.ans.may = true; }
+  H.put('me:Plains'); H.settle();
+  H.turn('me', { attack: [["me:Nashi, Moon's Legacy", 'op']] });
+  const tok = g.bf.find(o => o.def.name === 'Isamaru, Hound of Konda');
+  check('Isamaru card exiled', is.zone === 'exile', [is.zone, H.log(/Nashi|Isamaru|cop/i, 8), H.asked]);
+  check('a token copy of Isamaru on the battlefield', !!tok && !!tok.isToken && tok !== is, [tok && tok.zone, tok && tok.isToken, H.bf('me')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Tajuru Paragon: "Tajuru Paragon is also a Cleric, Rogue, Warrior, and Wizard." (read/change_type.js: 'is also' adds, the comma
+// list is one description); "When this creature enters, if it was kicked, reveal the top six cards of your library. You may put a card
+// that shares a creature type with it from among them into your hand. ..." (read/reveal.js shareEvt: "with it" in a trigger))
+console.log("Tajuru Paragon: an Elf Cleric Rogue Warrior Wizard; kicked: one of the top six that shares a creature type into my hand");
+row("Tajuru Paragon: subtypes Elf, Cleric, Rogue, Warrior, Wizard", () => {
+  const H = mk({ me: ['Tajuru Paragon'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const tp = H.put('me:Tajuru Paragon'); H.settle();
+  const s = require('../engine2/sim/filter').subsOf(g, tp);
+  check('all five', ['elf', 'cleric', 'rogue', 'warrior', 'wizard'].every(x => s.includes(x)) && s.length === 5, s);
+});
+for (const kicked of [true, false]) row(`Tajuru Paragon cast ${kicked ? 'kicked: Llanowar Elves (Elf) into my hand, Gray Ogre and Hill Giant to the bottom' : 'unkicked: nothing revealed'}`, () => {
+  const H = mk({ me: ['Tajuru Paragon', 'Llanowar Elves', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const n of ['Hill Giant', 'Llanowar Elves', 'Gray Ogre']) top(H, 'me:' + n);
+  const le = H.find('me:Llanowar Elves', ['library']);
+  H.cast('me:Tajuru Paragon', { kicked, keepTurn: true, pool: kicked ? ['G', 'C', 'C', 'C', 'C', 'C', 'C'] : ['G', 'C', 'C', 'C'] });
+  if (kicked) {
+    check('Llanowar Elves in hand', le.zone === 'hand', [le.zone, H.log(/Tajuru|reveal|hand/i, 6)]);
+    check('Gray Ogre and Hill Giant not in hand', !g.you.hand.some(o => /Gray Ogre|Hill Giant/.test(o.def.name)), g.you.hand.map(o => o.def.name));
+  } else check('Llanowar Elves still in the library', le.zone === 'library', le.zone);
+  check('Paragon on the battlefield', H.bf('me').includes('Tajuru Paragon'), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Taster of Wares: "When this creature enters, target opponent reveals X cards from their hand, where X is the number of Goblins you
+// control. You choose one of those cards. That player exiles it. If an instant or sorcery card is exiled this way, you may cast it for
+// as long as you control this creature, ..." (read/exile.js revealN; read/reveal.js by 'exile'))
+console.log("Taster of Wares: op reveals X cards (X = my Goblins), I choose one, op exiles it; an instant or sorcery I may cast");
+for (const ai of [true, false]) row(`two Goblins (Taster + Goblin Piker), op holds Divination, Gray Ogre, Hill Giant: one of two revealed exiled, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Taster of Wares', 'Goblin Piker'], op: ['Divination', 'Gray Ogre', 'Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Goblin Piker');
+  for (const n of ['Divination', 'Gray Ogre', 'Hill Giant']) H.put('op:' + n, 'hand'); H.settle();
+  if (!ai) H.ans.targets = ['op'];
+  const h0 = o.you.hand.length;
+  H.cast('me:Taster of Wares', { keepTurn: true, pool: ['B', 'C', 'C'] });
+  const ex = o.you.exile.filter(c => ['Divination', 'Gray Ogre', 'Hill Giant'].includes(c.def.name));
+  check('one card exiled from op\'s hand', ex.length === 1 && h0 - o.you.hand.length === 1, [ex.map(c => c.def.name), h0 - o.you.hand.length, H.log(/Taster|reveal|exile/i, 6), H.asked]);
+  check('two revealed', H.log(/reveals/i, 6).some(l => (l.match(/Divination|Gray Ogre|Hill Giant/g) || []).length === 2), H.log(/reveals/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

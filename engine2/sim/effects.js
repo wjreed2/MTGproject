@@ -11416,7 +11416,14 @@ function exileBy(g, e, ctx, rd) {
       if (!hs.length && rd.whose !== 'you' && g.table) { const p = g.targetOpp && g.targetOpp(); if (p) hs.push(p.game); }
       ctx.last = [];
       for (const h of hs) {
-        const cands = h.you.hand.filter(o => F.matches(h, ff, o, ctx.src) && (!rd.nonland || !o.def.isLand));
+        let cands = h.you.hand.filter(o => F.matches(h, ff, o, ctx.src) && (!rd.nonland || !o.def.isLand));
+        if (rd.revealN !== undefined) {   // T326 (Taster of Wares): that player reveals that many (their pick), you choose among those
+          const rn = rd.revealN != null ? rd.revealN : Math.max(0, F.quantity(g, (ctx.prevEff && ctx.prevEff.n) || { kind: 'fixed', value: 1 }, ctx, 1) || 0);
+          const hand = h.you.hand.slice();
+          const shown = hand.length <= rn ? hand : (h.pilot.chooseReveal ? h.pilot.chooseReveal(h, rn, ctx.src) : hand.slice(0, rn)) || [];
+          h.revealed(shown, 'hand'); h.note(`    ${h.name} reveals ${shown.map(o => o.def.name).join(', ') || 'nothing'}`);
+          cands = cands.filter(o => shown.includes(o));
+        }
         if (!cands.length) continue;
         const n = rd.downTo != null ? Math.max(0, h.you.hand.length - rd.downTo) : rd.anyNumber || rd.all ? cands.length : Math.min(cands.length, F.quantity(g, e.n, ctx, rd.n || 1) || rd.n || 1);
         let picks;
@@ -12529,6 +12536,7 @@ function copyPermanent(g, e, ctx) {
   const rd = require('./read/copy_permanent').of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, ctx.src && ctx.src.def) || {};
   if (rd.unread) return ctx.announcing ? false : skip(g, ctx, e.op + ' not read: ' + String(rd.unread).slice(0, 100));
   if (rd.form === 'enter') return false;                                   // a replacement: Game#_entered makes it a copy as it enters
+  if (rd.form === 'by') return false;                                      // another clause's (the cast of the copy)
   if (rd.form === 'populate') { if (ctx.announcing) return false; let did = false; const times = rd.n === 'x' ? F.quantity(g, { kind: 'x' }, ctx, 0) : rd.n; for (let i = 0; i < times; i++) did = populate(g, ctx) || did; return did; }
   if (rd.form === 'each') {
     // "For each artifact you control, create a token that's a copy of it" (Saheeli, the Gifted): each one copied once (707.2)
