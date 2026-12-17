@@ -15815,5 +15815,28 @@ row('no Fungus card in any graveyard (only a Hill Giant): it cannot be activated
   H.put('me:Thelon of Havenwood'); H.put('me:Hill Giant', 'graveyard'); H.settle();
   check('not activatable', H.activate('me:Thelon of Havenwood', 0, { pool: ['B', 'G'] }) === null, H.log(/./, 3));
 });
+// (Key to the Side-Door: "{2}, {T}: Target creature can't be blocked this turn. {1}, {T}, Discard a legendary card with the same name as a
+// legendary permanent you control: Draw two cards." (read/activated.js discard_kind sameLegend))
+console.log('Key to the Side-Door: {2},{T}: unblockable; {1},{T}, discard a duplicate of a legend I control: draw two');
+row('Isamaru out, a second Isamaru in hand: discard it, draw two', () => {
+  const H = mk({ me: ['Key to the Side-Door', 'Isamaru, Hound of Konda', 'Isamaru, Hound of Konda x2'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const k = H.put('me:Key to the Side-Door'); H.put('me:Isamaru, Hound of Konda'); g.you.library.push(...g.you.hand.splice(0)); const dup = H.put('me:Isamaru, Hound of Konda', 'hand'); H.settle();
+  const h0 = g.you.hand.length;
+  check('activated', H.activate('me:Key to the Side-Door', 1, { pool: ['C'] }) === true, H.skips());
+  check('the second Isamaru discarded, two drawn', dup.zone === 'graveyard' && g.you.hand.length === h0 - 1 + 2 && k.tapped, [dup.zone, h0, g.you.hand.length, H.log(/discard|draw/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Isamaru out, Thalia (another legend) in hand: no activation', () => {
+  const H = mk({ me: ['Key to the Side-Door', 'Isamaru, Hound of Konda', 'Thalia, Guardian of Thraben'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Key to the Side-Door'); H.put('me:Isamaru, Hound of Konda'); g.you.library.push(...g.you.hand.splice(0)); H.put('me:Thalia, Guardian of Thraben', 'hand'); H.settle();
+  check('not activatable', H.activate('me:Key to the Side-Door', 1, { pool: ['C'] }) === null, H.log(/./, 3));
+});
+row("{2},{T}: my Isamaru can't be blocked this turn", () => {
+  const H = mk({ me: ['Key to the Side-Door', 'Isamaru, Hound of Konda'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Key to the Side-Door'); const is = H.put('me:Isamaru, Hound of Konda'); const hg = H.put('op:Hill Giant'); H.settle();
+  check('activated at Isamaru', H.activate('me:Key to the Side-Door', 0, { pool: ['C', 'C'], aim: is }) === true, H.skips());
+  check("Isamaru can't be blocked by the Giant", !H.t.canBlock(H.G('op'), hg, g, is), H.log(/blocked|Key/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

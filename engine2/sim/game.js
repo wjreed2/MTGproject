@@ -8518,7 +8518,7 @@ class Game {
       case 'discard_random': if (!this.you.hand.length) return null; X({ discardRandom: true }); break;
       case 'discard_kind': {
         // "Discard a land card" / "Discard a creature card" / "Discard two cards" (Lluwen, Survival of the Fittest).
-        const only = o => RA.cardWordsOk(p.words, o);
+        const only = o => RA.cardWordsOk(p.words, o) && (!p.sameLegend || this.bf.some(x => !x.phasedOut && x.def.isLegendary && x.def.name === o.def.name));   // (T326 sameLegend: Key to the Side-Door)
         if (this.you.hand.filter(only).length < p.n) return null;
         X({ discardN: p.n, discardOnly: p.words.length ? only : null });
         break;

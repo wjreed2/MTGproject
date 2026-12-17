@@ -149,6 +149,9 @@ function costPart(p, selfName) {
     const words = (m[2] || '').split(/\s+or\s+/).filter(Boolean);
     return { k: 'discard_kind', n, words };
   }
+  // T326: "Discard a legendary card with the same name as a legendary permanent you control" (Key to the Side-Door): a duplicate of a
+  // legend you have out (Game#activatable discard_kind sameLegend)
+  if (s === 'discard a legendary card with the same name as a legendary permanent you control') return { k: 'discard_kind', n: 1, words: ['legendary'], sameLegend: true };
   // (P11c) "Discard a Mountain card or a red card", "Discard a land card or Shrine card": one card that is either
   if ((m = /^discard (?:an?|one) ([a-z]+) card or (?:an? )?([a-z]+) card$/.exec(s))) return { k: 'discard_kind', n: 1, words: [m[1], m[2]] };
   // (P11c) "Exile the top card of your graveyard" (Alms), "…the top creature card …" (Necratog): the last card put there of that kind
@@ -650,7 +653,8 @@ const COLOUR_LETTER = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' 
 /** A card in hand against a discard cost's words ("a land card", "a creature card", "a red card", "a nonland card"). */
 function cardWordsOk(words, o) {
   if (!words || !words.length) return true;
-  return words.some(w => w === 'nonland' ? !o.def.isLand : w === 'land' ? o.def.isLand : /^non/.test(w) && COLOUR_LETTER[w.slice(3)] ? !(o.def.colors || []).includes(COLOUR_LETTER[w.slice(3)])
+  return words.some(w => w === 'nonland' ? !o.def.isLand : w === 'land' ? o.def.isLand : w === 'legendary' ? !!o.def.isLegendary :   // (T326 'legendary': Key to the Side-Door)
+    /^non/.test(w) && COLOUR_LETTER[w.slice(3)] ? !(o.def.colors || []).includes(COLOUR_LETTER[w.slice(3)])
     : COLOUR_LETTER[w] ? (o.def.colors || []).includes(COLOUR_LETTER[w]) : o.def.types.has(w) || o.def.subLc.includes(w) || (w === 'historic' && (o.def.isLegendary || o.def.types.has('artifact') || o.def.subLc.includes('saga'))));
 }
 
