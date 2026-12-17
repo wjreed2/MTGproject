@@ -11149,7 +11149,7 @@ function exileBy(g, e, ctx, rd) {
           const pk = (g.pilot.chooseCards ? g.pilot.chooseCards(g, seen, k, 'exile') || [] : []).filter((c, i, a) => seen.includes(c) && a.indexOf(c) === i).slice(0, k);
           for (const c of seen.filter(c => !c.def.isLand).sort((a, b) => b.def.mv - a.def.mv).concat(seen)) if (pk.length < k && !pk.includes(c)) pk.push(c);
           if (!pk.length) continue;
-          for (const c of seen) if (!pk.includes(c)) h.move(c, 'library', { bottom: true });
+          if (!rd.restTop) for (const c of seen) if (!pk.includes(c)) h.move(c, 'library', { bottom: true });   // (T326 restTop, Psychic Surgery: they stay on top)
           for (const best of pk) {
             if (h === g) { exileCard(g, best, rd); ctx.last.push(best); if (best.zone === 'exile') (ctx.exiled = ctx.exiled || []).push(best); continue; }   // (T326: ctx.exiled, "the exiled card": Discover the Impossible)
             const p = g.borrow(h, best, 'quiet'); if (p) { ctx.last.push(p); if (rd.faceDown) { p.exiledFaceDown = true; best.exiledFaceDown = true; } }

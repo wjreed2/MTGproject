@@ -15562,5 +15562,25 @@ for (const [n, want] of [[2, true], [1, false]]) row(`${n} opponent card${n === 
   check(`${want ? 3 : 0} Scions`, scions === (want ? 3 : 0), [scions]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Psychic Surgery: "Whenever an opponent shuffles their library, you may look at the top two cards of that library. You may exile one
+// of those cards. Then put the rest on top of that library in any order." (read/reveal.js: that library is the shuffler's))
+console.log('Psychic Surgery: an opponent shuffles: look at the top two of that library, may exile one, the rest back on top');
+row("op's Rampant Growth shuffles: I look at op's top two, exile one; the other stays on op's top; op2's library untouched", () => {
+  const H = mk({ me: ['Psychic Surgery'], op: ['Rampant Growth', 'Forest', 'Hill Giant', 'Craw Wurm', 'Gray Ogre'], op2: ['Island'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); H.put('me:Psychic Surgery'); H.settle();
+  const ex0 = o.you.exile.length, lib0 = o.you.library.length, o2lib = o2.you.library.slice(), mylib0 = g.you.library.length;
+  H.cast('op:Rampant Growth', { pool: ['G', 'C'] }); H.settle();
+  check('one card of op\'s exiled', o.you.exile.length === ex0 + 1, [o.you.exile.map(x => x.def.name), H.log(/Psychic Surgery|exile|look/i, 6)]);
+  check("op's library lost Rampant Growth (cast from it here), the Forest and the exiled card", o.you.library.length === lib0 - 3, [lib0, o.you.library.length]);
+  check('my library untouched', g.you.library.length === mylib0, [mylib0, g.you.library.length]);
+  check("op2's library untouched", o2.you.library.length === o2lib.length && o2.you.library.every((x, i) => x === o2lib[i]), []);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('I shuffle my own library: no trigger', () => {
+  const H = mk({ me: ['Psychic Surgery', 'Rampant Growth', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Psychic Surgery'); H.settle();
+  H.cast('me:Rampant Growth', { pool: ['G', 'C'] }); H.settle();
+  check('no trigger', !H.log(/Psychic Surgery triggers/).length, H.log(/Psychic Surgery/i, 4));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
