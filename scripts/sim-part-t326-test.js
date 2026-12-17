@@ -16108,5 +16108,22 @@ row("Infernal Kirin: a non-Spirit spell does not trigger", () => {
   H.cast('me:Gray Ogre', { keepTurn: true, pool: ['R', 'C', 'C'] });
   check('op keeps both', H.z('op', 'hand').length === 2, H.z('op', 'hand'));
 });
+console.log("End of the Hunt: target opponent exiles a creature or planeswalker they control with the greatest mana value among creatures and planeswalkers they control");
+for (const ai of [true, false]) row(`op has Jace Beleren (4), Hill Giant (4), Gray Ogre (3): one of the two 4s is exiled; op2's Craw Wurm stays, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['End of the Hunt'], op: ['Jace Beleren', 'Hill Giant', 'Gray Ogre'], op2: ['Craw Wurm'] }, { ai, cards });
+  const jb = H.put('op:Jace Beleren'), hg = H.put('op:Hill Giant'), go = H.put('op:Gray Ogre'), cw = H.put('op2:Craw Wurm'); jb.counters = { loyalty: 3 };
+  if (!ai) H.ans.target_player = 'op';
+  H.cast('me:End of the Hunt', { keepTurn: true, pool: ['B', 'C'], aim: 'player:op' });
+  const gone = [jb, hg].filter(o => o.zone === 'exile');
+  check('exactly one of Jace / Hill Giant exiled', gone.length === 1, [jb.zone, hg.zone, H.log(/Hunt|exile/i, 4), H.asked]);
+  check('Gray Ogre and op2 Craw Wurm stay', go.zone === 'battlefield' && cw.zone === 'battlefield', [go.zone, cw.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("End of the Hunt: only Gray Ogre (3) and Grizzly-sized creatures: the greatest is exiled", () => {
+  const H = mk({ me: ['End of the Hunt'], op: ['Gray Ogre', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const go = H.put('op:Gray Ogre'), le = H.put('op:Llanowar Elves');
+  H.cast('me:End of the Hunt', { keepTurn: true, pool: ['B', 'C'], aim: 'player:op' });
+  check('Gray Ogre exiled, Llanowar Elves stays', go.zone === 'exile' && le.zone === 'battlefield', [go.zone, le.zone]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

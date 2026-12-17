@@ -11361,6 +11361,7 @@ function exileBy(g, e, ctx, rd) {
         let cands = h.bf.filter(o => F.matches(h, ff, o, ctx.src));
         // T6: "… with the greatest power among creatures that player controls" (Olórin's Searing Light): among those only
         if (rd.greatest === 'power' && cands.length) { const top = Math.max(...cands.map(o => h.chars(o).power)); cands = cands.filter(o => h.chars(o).power === top); }
+        if (rd.greatest === 'mv' && cands.length) { const mv = o => (o.faceDown ? 0 : o.def.mv || 0); const top = Math.max(...cands.map(mv)); cands = cands.filter(o => mv(o) === top); }   // T326: End of the Hunt
         const picks = cands.length <= rd.n ? cands : (h.pilot.chooseSacrifice(h, cands, rd.n, ctx.src) || []).slice(0, rd.n);
         for (const o of picks) { h.move(o, 'exile', { commanderExile: true }); if (o.zone === 'exile' || o.zone === 'command') { did++; (ctx.exiled = ctx.exiled || []).push(o); g.note(`    ${h.name} exiles ${o.def.name}`); } }
       }
