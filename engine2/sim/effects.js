@@ -4250,6 +4250,7 @@ const OPS = {
       if (n && ctx.picked) for (const [k, v] of ctx.picked) if (Array.isArray(v) && v.includes(o)) ctx.picked.set(k, v.map(x => (x === o ? n : x)));
       if (n && ctx.aimed && ctx.aimed.includes(o)) ctx.aimed = ctx.aimed.map(x => (x === o ? n : x));
       if (n && Array.isArray(ctx.last) && ctx.last.includes(o)) ctx.last = ctx.last.map(x => (x === o ? n : x));   // T326: "… Sacrifice it" (Angrath)
+      if (n && rd.untap) (ctx.ctlUntapped || (ctx.ctlUntapped = new Set())).add(n);   // (the untap step that points back at it: effects.js untap)
       return n;
     };
     // T244: "gain control of those permanents" (read/gain_control.js 'spell_targets'): the permanents the spell that made this
@@ -4692,6 +4693,9 @@ const OPS = {
     if (rd.needsPrev && ctx.prevDid === false && !ctx.announcing) return false;
     const picks = tapPicks(g, e, ctx, rd, 'untap');
     if (ctx.announcing || !picks) return false;
+    // "Gain control of target creature until end of turn. Untap that creature." (Traitorous Greed): the control change before
+    // it untapped that creature already (read/gain_control.js untap, Game#takeControl): this step is done
+    if (picks.length && ctx.ctlUntapped && picks.every(o => ctx.ctlUntapped.has(o) && !o.tapped)) { ctx.last = picks; return true; }
     return tapUntap(g, e, ctx, rd, picks, 'untap');
   },
 

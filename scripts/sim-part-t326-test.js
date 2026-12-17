@@ -15446,5 +15446,18 @@ row('Rhys enters: Gray Ogre gains persist; destroyed, it returns with a -1/-1 co
   check('Gray Ogre back with a -1/-1 counter', !!back && (back.counters || {})['-1/-1'] === 1, [!!back, back && back.counters, H.log(/persist|Gray Ogre|Rhys/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Traitorous Greed: "Gain control of target creature until end of turn. Untap that creature." the control change untaps it
+// (read/gain_control.js untap); the untap step that points back at it is then done (effects.js untap ctlUntapped), no target of its own)
+console.log('Traitorous Greed: steal target creature until end of turn, untap it, haste, two mana of one colour');
+for (const tapped of [true, false]) row(`op's ${tapped ? 'tapped' : 'untapped'} Hill Giant: mine, untapped, haste; my tapped Gray Ogre stays tapped; two mana`, () => {
+  const H = mk({ me: ['Traitorous Greed', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('op:Hill Giant'); const og = H.put('me:Gray Ogre'); og.tapped = true; hg.tapped = tapped; H.settle();
+  H.cast('me:Traitorous Greed', { pool: ['R', 'C', 'C', 'C'], aim: 'op:Hill Giant' }); H.settle();
+  const sh = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('the Giant is mine, untapped, with haste', !!sh && !sh.tapped && g.chars(sh).keywords.has('haste'), [!!sh, sh && sh.tapped, H.log(/Greed|Giant/i, 6)]);
+  check('Gray Ogre still tapped', og.tapped, H.log(/untap/i, 4));
+  check('two mana of one colour', H.log(/2 mana of one colour: \{[WUBRG]\}/).length === 1, H.log(/mana/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
