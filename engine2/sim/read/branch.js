@@ -472,6 +472,9 @@ const READ = [
   // ---- this turn's history
   // T20: "during any turn you attacked with a token" (Neyali, Suns' Vanguard): a token among this turn's declared attackers (Game#declare)
   [/^if you attacked with (?:a|one or more) tokens? this turn$/, () => ({ k: 'turn', what: 'attacked_token' })],
+  // T326 batch 12: "during any turn you attacked with three or more creatures" (Boros Strike-Captain): this turn's declared attackers
+  // of yours (Game turnLog attackedWith)
+  [/^if you attacked with (two|three|four|five) or more creatures this turn$/, m => ({ k: 'turn', what: 'attacked_n', n: num(m[1]) })],
   [/^(unless|if) you attacked(?: with (?:a|one or more) creatures?)? this turn$/, m => ({ k: 'turn', what: 'attacked', neg: m[1] === 'unless' })],
   // Insubordination: "unless that creature attacked this turn", on an Aura or Equipment: the permanent it is attached to
   [/^(unless|if) (?:that|enchanted|equipped) creature attacked this turn$/, m => ({ k: 'turn', what: 'host_attacked', neg: m[1] === 'unless' })],

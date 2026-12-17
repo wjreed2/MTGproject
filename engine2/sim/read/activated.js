@@ -152,6 +152,9 @@ function costPart(p, selfName) {
   if ((m = /^discard (?:an?|one) ([a-z]+) card or (?:an? )?([a-z]+) card$/.exec(s))) return { k: 'discard_kind', n: 1, words: [m[1], m[2]] };
   // (P11c) "Exile the top card of your graveyard" (Alms), "…the top creature card …" (Necratog): the last card put there of that kind
   if ((m = /^exile the top (?:(creature|land|artifact|instant|sorcery|enchantment) )?card of your graveyard$/.exec(s))) return { k: 'gy_top', kind: m[1] || '' };
+  // T326 batch 12: "Exile cards from your graveyard equal to the number of opponents you have" (Araumi): n is counted as it is
+  // activated (Game#activatable gy_exile oppsN)
+  if (/^exile cards from your graveyard equal to the number of opponents you have$/.test(s)) return { k: 'gy_exile', n: 1, kind: '', self: false, oppsN: true };
   if ((m = GY_EXILE_COST.exec(s))) {
     const w = m[1].toLowerCase(), kind = (m[3] || '').toLowerCase();
     if (kind && !GY_KINDS.has(kind)) return null;

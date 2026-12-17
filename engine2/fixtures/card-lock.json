@@ -726,8 +726,7 @@
      "the deck check never saw this work: • Remove a lore counter from target Saga you control."
     ],
     "Historian's Boon": [
-     "the deck check never saw this work: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance.",
-     "the engine can't yet do: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance."
+     "the deck check never saw this work: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance."
     ],
     "Jugan Defends the Temple": [
      "the deck check never saw this work: As long as you control five or more modified creatures, this creature gets +5/+5 and has trample."
@@ -853,8 +852,7 @@
      "the engine can't yet do: Remove that counter from that permanent or card or put another of those counters on it."
     ],
     "Historian's Boon": [
-     "the deck check never saw this work: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance.",
-     "the engine can't yet do: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance."
+     "the deck check never saw this work: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance."
     ],
     "In the Darkness Bind Them": [
      "the deck check never saw this work: IV — For each opponent, gain control of up to one target creature that player controls until end of turn."
@@ -1306,9 +1304,6 @@
     ],
     "Grimoire of the Dead": [
      "the deck check never saw this work: {T}, Remove three study counters from Grimoire of the Dead and sacrifice it: Put all creature cards from all graveyards onto the battlefield under your control."
-    ],
-    "Hedonist's Trove": [
-     "the engine can't yet do: You may play lands from among cards exiled with this enchantment."
     ],
     "Ob Nixilis Reignited": [
      "the deck check never saw this work: −8: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\""
@@ -1916,9 +1911,6 @@
      "the deck check never saw this work: Then search your library for up to two basic land cards which have the same name as the chosen land, put them onto the battlefield tapped, then shuffle.",
      "the deck check never saw this work: Transdimensional Scout — When this creature deals combat damage to a player, you may pay {3} and sacrifice it.",
      "the engine can't yet do: Transdimensional Scout — When this creature deals combat damage to a player, you may pay {3} and sacrifice it."
-    ],
-    "Ghost Ark": [
-     "the engine can't yet do: Flying Repair Barge — Whenever this Vehicle becomes crewed, each artifact creature card in your graveyard gains unearth {3} until end of turn. Crew 2 (Tap any number of creatures you control with total power 2 or more: This Vehicle becomes an artifact creature until end of turn.)"
     ],
     "Triarch Praetorian": [
      "the deck check never saw this work: Dynastic Codes — When this creature enters from a graveyard, you draw two cards and you lose 2 life."
