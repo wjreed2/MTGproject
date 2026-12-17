@@ -1761,5 +1761,15 @@ row('Chaos Defiler', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Temporal Extortion: when you cast it, any player may pay half their life, rounded up; if a player does, counter it; take an extra turn');
+for (const lowLife of [false, true]) row('Temporal Extortion' + (lowLife ? ' (no one can spare the life)' : ''), () => {
+  const H = mk({ me: ['Temporal Extortion'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'), c = H.G('op2'); if (lowLife) { a.you.life = 15; c.you.life = 12; }
+  const te = H.cast('me:Temporal Extortion');
+  if (!lowLife) check('op pays half its life (20 of 40), the spell is countered: no extra turn', a.you.life === 20 && c.you.life === 40 && H.log(/Temporal Extortion is countered/).length === 1 && !H.log(/extra turn/).length, [a.you.life, c.you.life, H.log(/./, 4)]);
+  else check('no one pays: the extra turn', a.you.life === 15 && c.you.life === 12 && H.log(/you take an extra turn after this one/).length === 1, [a.you.life, c.you.life, H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

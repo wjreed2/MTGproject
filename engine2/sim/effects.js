@@ -13699,6 +13699,17 @@ function lifeOp(g, e, ctx) {
   const rd = rdLife(e, ctx);
   if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'life not read: ' + rd.unread);
   if (rd.form === 'replace' || rd.form === 'part') return false;           // Game#lifeAfter reads the mod; another effect does the rest
+  if (rd.form === 'any_pay_half') {   // e2 (Temporal Extortion; read/lose_life.js): each player in turn order (101.4) may pay
+    if (ctx.announcing) return false;
+    const T = g.table, all = T ? T.games.filter(h => !h.lost && !h.eliminated) : [g], i0 = Math.max(0, all.indexOf(T && T.active ? T.active : g));
+    for (let k = 0; k < all.length; k++) { const h = all[(i0 + k) % all.length]; const n = Math.ceil(Math.max(0, h.you.life) / 2);
+      if (n <= 0 || (T && T.costBanWhy && T.costBanWhy(h, 'life'))) continue;
+      // the AI pays to stop another player's spell when it keeps enough life (10 or more after paying); a person is asked
+      const yes = h.isHuman && h.pilot.chooseMay ? !!h.pilot.chooseMay(h, ctx, 'pay ' + n + ' life (half your life)', { life: n }) : h !== g && h.you.life - n >= 10;
+      if (yes) { h.loseLife(n, { pay: true }); h.note(`    ${h.name} pays ${n} life (half, rounded up)`); return true; }
+    }
+    return false;
+  }
   if (rd.form === 'bid_life') {   // T326 (Mages' Contest; read/lose_life.js)
     const T = g.table;
     // "target spell": chosen as it is cast (601.2c; the one it was aimed at, else the AI's pick among others' spells), kept for the
