@@ -9900,9 +9900,14 @@ const OPS = {
     if (!rd || rd.scope !== 'timed') return false;
     if (ctx.announcing || !g.table) return false;
     const T = g.table, ban = { types: rd.types.slice(), by: g, round: T.round, opps: true, only: null, tax: rd.n, src: cardName(ctx) };
+    if (rd.who === 'that') {   // T326 batch E (Academy Loremaster): the step's player only (read/cost.js who 'that')
+      const ev = ctx.evt, h = ev && STEP_EVT.has(ev.event) ? (ev.controller === 'opp' ? (ev.opp && !ev.opp.dead ? seatGame(g, ev.opp) : null) : g) : null;
+      if (!h) return skip(g, ctx, 'cost increase: no player for "they"');
+      ban.opps = false; ban.only = h;
+    }
     if (rd.until === 'next_turn') { ban.round = T.round - 1; ban.ends = 'start'; } else ban.turn = T.turnId();
     (T.castBans || (T.castBans = [])).push(ban);
-    g.note(`    ${rd.types.length ? rd.types.join(' ') + ' ' : ''}spells opponents cast cost {${rd.n}} more ${ban.turn ? 'this turn' : 'until ' + g.name + "'s next turn"}`);
+    g.note(`    ${rd.types.length ? rd.types.join(' ') + ' ' : ''}spells ${ban.only ? ban.only.name + ' casts' : 'opponents cast'} cost {${rd.n}} more ${ban.turn ? 'this turn' : 'until ' + g.name + "'s next turn"}`);
     return true;
   },
 };

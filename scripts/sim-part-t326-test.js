@@ -15164,5 +15164,47 @@ for (const ai of [true, false]) row(`op's Gray Ogre and Memnite: one each (perso
   if (!ai) check('one each: Memnite dead, Gray Ogre 0/1', mm.zone !== 'battlefield' && go.zone === 'battlefield' && c(go) === 1, [go.zone, mm.zone, c(go)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Catalyst Stone: "Flashback costs you pay cost {2} less. / Flashback costs your opponents pay cost {2} more." (read/cost.js
+// scope 'kwcost'; Game#spellCost mode 'flashback'))
+console.log('Catalyst Stone: flashback costs you pay cost {2} less; your opponents pay {2} more');
+for (const ai of [true, false]) row(`my Think Twice flashback for {U}, from hand still {1}{U}; op's flashback {4}{U}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Catalyst Stone', 'Think Twice', 'Think Twice'], op: ['Think Twice'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Catalyst Stone');
+  const gy = H.put('me:Think Twice', 'graveyard'), hd = H.put('me:Think Twice', 'hand'), og = H.put('op:Think Twice', 'graveyard'); H.settle();
+  const can = (h, x, mode, pool) => { h.you.pool.length = 0; h.you.pool.push(...pool); try { return !!h.castable(x, mode); } finally { h.you.pool.length = 0; } };
+  check('my flashback: {U} is enough', can(g, gy, 'flashback', ['U']), H.skips());
+  check('my cast from hand: {U} is not enough', !can(g, hd, 'hand', ['U']) && can(g, hd, 'hand', ['U', 'C']));
+  check("op's flashback: {2}{U} is not enough, {4}{U} is", !can(o, og, 'flashback', ['U', 'C', 'C']) && can(o, og, 'flashback', ['U', 'C', 'C', 'C', 'C']));
+  const hand0 = g.you.hand.length;
+  const r = H.cast('me:Think Twice', { from: 'graveyard', mode: 'flashback', pool: ['U'] }); H.settle();
+  check('flashed back for {U}: drew a card, exiled', !!r && g.you.hand.length === hand0 + 1 && H.z('me', 'exile').includes('Think Twice'), [r, g.you.hand.length, hand0, H.z('me', 'exile')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Academy Loremaster: "At the beginning of each player's draw step, that player may draw an additional card. If they do, spells
+// they cast this turn cost {2} more to cast." (read/cost.js scope 'timed' who 'that'; effects.js cost_increase))
+console.log("Academy Loremaster: each player's draw step, that player may draw an additional card; if they do, their spells cost {2} more this turn");
+for (const ai of [true, false]) row(`my turn: drew the extra card, Gray Ogre costs {4}{R} this turn, op's spells untaxed, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Academy Loremaster', 'Gray Ogre', 'Hill Giant', 'Memnite', 'Ornithopter'], op: ['Gray Ogre', 'Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Academy Loremaster'); const go = H.put('me:Gray Ogre', 'hand'), og = H.put('op:Gray Ogre', 'hand'); H.settle();
+  const can = (h, x, pool) => { h.you.pool.length = 0; h.you.pool.push(...pool); try { return !!h.castable(x, 'hand'); } finally { h.you.pool.length = 0; } };
+  if (!ai) H.ans.may = true;
+  const h0 = g.you.hand.length; let drew = null, mine = null, theirs = null;
+  H.turn('me', { main1: () => { drew = g.you.hand.length - h0; mine = [can(g, go, ['R', 'C', 'C']), can(g, go, ['R', 'C', 'C', 'C', 'C'])]; theirs = can(o, og, ['R', 'C', 'C']); } });
+  if (!ai) check('drew two in the draw step', drew === 2, [drew, H.log(/Loremaster|draw/i, 6)]);
+  if (drew === 2) check('my Gray Ogre: {2}{R} not enough, {4}{R} is', mine[0] === false && mine[1] === true, [mine, H.log(/Loremaster|more/i, 6)]);
+  else check('no extra card, no tax', drew === 1 && mine[0] === true, [drew, mine]);
+  check("op's Gray Ogre untaxed", theirs === true, theirs);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's turn: op draws the extra card (AI), op's spells taxed, mine not", () => {
+  const H = mk({ me: ['Academy Loremaster', 'Gray Ogre'], op: ['Gray Ogre', 'Hill Giant', 'Memnite', 'Ornithopter'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Academy Loremaster'); const go = H.put('me:Gray Ogre', 'hand'), og = H.put('op:Gray Ogre', 'hand'); H.settle();
+  const can = (h, x, pool) => { h.you.pool.length = 0; h.you.pool.push(...pool); try { return !!h.castable(x, 'hand'); } finally { h.you.pool.length = 0; } };
+  const h0 = o.you.hand.length; let drew = null, theirs = null;
+  H.turn('op', { main1: () => { drew = o.you.hand.length - h0; theirs = [can(o, og, ['R', 'C', 'C']), can(o, og, ['R', 'C', 'C', 'C', 'C'])]; } });
+  if (drew === 2) check("op's Gray Ogre: {2}{R} not enough, {4}{R} is", theirs[0] === false && theirs[1] === true, [theirs, H.log(/Loremaster|more/i, 6)]);
+  else check('no extra card, no tax', drew === 1 && theirs[0] === true, [drew, theirs]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

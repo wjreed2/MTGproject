@@ -6338,6 +6338,16 @@ class Game {
     // "The next spell you cast this turn costs {1} less" / "Artifact spells you cast this turn cost {1} less" (effects.js
     // cost_reduction, turnCuts): this turn's, of the spell's kind; a "next" one is used up as the spell is cast (Game#cast)
     for (const tc of this.turnCutsFor(obj)) cut += tc.n;
+    // T326 batch E (Catalyst Stone): "Flashback costs you pay cost {2} less" / "… your opponents pay cost {2} more" (read/cost.js
+    // scope 'kwcost'): only on a spell cast by that keyword
+    if (mode === 'flashback') for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) {
+      if (o.neutered) continue;
+      for (const rec of o.def.statics || []) for (const e of rec.a.effects || []) {
+        if (e.op !== 'cost_reduction' && e.op !== 'cost_increase') continue;
+        const rk = RC.read(e, rec.a, o.def); if (!rk || rk.scope !== 'kwcost' || rk.kw !== mode || !h.active(o, rec)) continue;
+        if (rk.who === 'you' && h === this) cut += rk.n; else if (rk.who === 'opp' && h !== this) cost.generic += rk.n;
+      }
+    }
     // Costs that follow what the spell targets (read/cost.js scope 'target': Terror of the Peaks, Esior, Killian, Strong Back):
     // a cut holds while a permanent it names is there, and the spell must then target one; a tax is not charged, and the
     // spell may not target what it names, unless the controller pays it. Both are the full-cost choice of targetIf (601.2f).
