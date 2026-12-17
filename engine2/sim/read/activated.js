@@ -74,6 +74,7 @@ function filterWords(words) {
     if (t === 'token' || t === 'tokens') { f.token = true; continue; }
     if (t === 'legendary') { f.legendary = true; continue; }
     if (t === 'snow') { f.snow = true; continue; }
+    if (t === 'attacking') { f.attacking = true; continue; }   // (T326 Templar Knight: "five untapped attacking creatures")
     if (/^non/.test(t)) { const b = sing(t.slice(3)); if (TYPES.includes(b)) { f.notTypes.push(b); continue; } return null; }
     if (COLOURS.includes(t)) { f.colours.push(t); continue; }
     const s = sing(t);
@@ -134,7 +135,7 @@ function costPart(p, selfName) {
   if ((m = /^put an? ([+-]\d+\/[+-]\d+) counter on this (creature|permanent)$/.exec(s))) return { k: 'counter_self', kind: m[1] };
   if ((m = /^exile this (creature|artifact|enchantment|permanent|card|land)$/.exec(s))) return { k: 'exile_self' };
   if ((m = /^sacrifice this (creature|artifact|enchantment|permanent|land|aura|equipment|vehicle)$/.exec(s))) return { k: 'sac_self' };
-  if ((m = /^return this (creature|artifact|enchantment|permanent|land|aura) to its owner'?s hand$/.exec(s))) return { k: 'return_self' };
+  if ((m = /^return (?:this (creature|artifact|enchantment|permanent|land|aura)|it) to its owner'?s hand$/.exec(s))) return { k: 'return_self' };   // (T326 Magosi: "… and return it to its owner's hand")
   // T215: "Put this creature on the bottom of its owner's library" (Timestream Navigator): Game#activate moves it there as the cost is paid
   if (/^put this (creature|artifact|enchantment|permanent|land) on the bottom of its owner'?s library$/.test(s)) return { k: 'bottom_self' };
   // T15: "Blight N" (put N -1/-1 counters on a creature you control; the reminder may follow), and the same written out
@@ -203,7 +204,8 @@ function costPart(p, selfName) {
   if ((m = /^tap x untapped (.+?) you control$/.exec(s))) { const f = filterWords(m[1]); if (!f || f.kw || f.token && f.nontoken) return null; return { k: 'tap_others', x: true, n: 0, another: false, f }; }
   // (P11b) "Tap enchanted creature" / "Tap enchanted land" (Veteran's Voice, Earthlore): the permanent this Aura is attached to
   if ((m = /^tap enchanted (creature|land|permanent|artifact)$/.exec(s))) return { k: 'tap_host', type: m[1] };
-  if ((m = new RegExp('^tap ' + N + '( other)? untapped (.+?) you control$').exec(s)) || (m = /^tap (another)( )?untapped (.+?) you control$/.exec(s))) {
+  const sT = s.replace(/^(tap \S+ (?:other )?untapped .+?) you control named this permanent$/, '$1 named this permanent you control');   // (Templar Knight: the name after "you control")
+  if ((m = new RegExp('^tap ' + N + '( other)? untapped (.+?) you control$').exec(sT)) || (m = /^tap (another)( )?untapped (.+?) you control$/.exec(s))) {
     const n = num(m[1]); const f = filterWords(m[3]);
     if (!n || n === 'x' || !f || f.kw || f.token && f.nontoken) return null;
     return { k: 'tap_others', n, another: !!(m[2] && m[2].trim()) || m[1] === 'another', f };
@@ -593,6 +595,7 @@ function fits(g, F, f, o) {
   if (f.token && !o.isToken) return false;
   if (f.legendary && !o.def.isLegendary) return false;
   if (f.namedSelf && (!f.name || ![o.def.name, o.def.frontName].some(x => x && String(x).toLowerCase() === f.name))) return false;
+  if (f.attacking && !o.attacking) return false;
   if (f.snow && !(o.def.supertypes && (o.def.supertypes.has ? o.def.supertypes.has('snow') : o.def.supertypes.includes('snow')))) return false;
   if (f.kw && !g.hasKw(o, f.kw)) return false;
   for (const t of f.notTypes) if (t === 'land' ? g.isLandObj(o) : t === 'creature' ? g.isCreature(o) : o.def.types.has(t)) return false;

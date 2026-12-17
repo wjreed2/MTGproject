@@ -15066,5 +15066,34 @@ for (const kicked of [false, true]) row(`${kicked ? 'kicked: Gray Ogre and Hill 
   check(`${back} Bird Soldier(s)`, birds === back, [birds, H.log(/Bird|Eagles/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Magosi, the Waterveil: "{T}, Remove an eon counter from this land and return it to its owner's hand: Take an extra turn after this
+// one." (read/activated.js return_self "it"))
+console.log("Magosi, the Waterveil: {T}, remove an eon counter and return it to hand: an extra turn");
+row('with an eon counter: back to my hand, an extra turn after this one; without one: not activatable', () => {
+  const H = mk({ me: ['Magosi, the Waterveil'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const m = H.put('me:Magosi, the Waterveil'); H.settle(); m.tapped = false;
+  const ab = (m.def.activated || []).findIndex(r => /extra turn/i.test(String(r.a.text || '')));
+  check('the ability found', ab >= 0, (m.def.activated || []).map(r => r.a.text));
+  const x0 = g.you.extraTurns || 0;
+  H.activate('me:Magosi, the Waterveil', ab, { keepTurn: true });
+  check('no eon counter: nothing happens', m.zone === 'battlefield' && (g.you.extraTurns || 0) === x0, [m.zone, g.you.extraTurns]);
+  m.tapped = false; m.counters = Object.assign({}, m.counters, { eon: 1 });
+  H.activate('me:Magosi, the Waterveil', ab, { keepTurn: true });
+  check('in my hand', m.zone === 'hand' || g.you.hand.some(x => x.def.name === 'Magosi, the Waterveil'), [m.zone, H.log(/Magosi|eon|extra/i, 6)]);
+  check('an extra turn', (g.you.extraTurns || 0) === x0 + 1, [g.you.extraTurns, H.log(/extra/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Templar Knight: "{W}, Tap five untapped attacking creatures you control named Templar Knight: Search your library for a legendary
+// artifact card, put it onto the battlefield, then shuffle." (read/activated.js filterWords attacking; the name after "you control"))
+console.log("Templar Knight: tap five untapped attacking Templar Knights: a legendary artifact from the library onto the battlefield");
+for (const n of [5, 4]) row(`${n} attacking Knights: ${n >= 5 ? 'Helm of Kaldra found' : 'cannot pay'}`, () => {
+  const H = mk({ me: ['Templar Knight', 'Templar Knight', 'Templar Knight', 'Templar Knight', 'Templar Knight', 'Templar Knight', 'Helm of Kaldra'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ks = []; for (let i = 0; i < 6; i++) ks.push(H.put('me:Templar Knight')); H.settle();
+  ks.forEach((k, i) => { k.attacking = i < n; k.tapped = false; });
+  H.activate('me:Templar Knight', 0, { pool: ['W'], keepTurn: true });
+  const helm = g.bf.some(x => x.def.name === 'Helm of Kaldra');
+  check(n >= 5 ? 'Helm of Kaldra on the battlefield, five Knights tapped' : 'no Helm, no Knight tapped', n >= 5 ? helm && ks.filter(k => k.tapped).length === 5 && ks.filter(k => k.tapped).every(k => k.attacking) : !helm && !ks.some(k => k.tapped), [helm, ks.map(k => [k.attacking, k.tapped]), H.log(/Templar|Helm|search/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
