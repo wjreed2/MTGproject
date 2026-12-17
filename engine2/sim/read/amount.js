@@ -69,6 +69,9 @@ function unwrap(s) {
     if ((m = /^half (x)$/.exec(s)) && ROUND_TEXT) { f.mult *= 0.5; f.round = ROUND_TEXT; s = m[1]; continue; }
     // P35b: "2 life for each creature destroyed this way", "1 damage for each …": N per thing counted
     if ((m = /^(\d+|two|three|four|five) (?:life|damage) (for each .+)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
+    // T326 day D (Truth or Consequences: "deals 3 damage to that player for each consequences vote"; the data keeps "3 damage ...
+    // for each consequences vote"): N per vote of the ability's own vote (read/vote.js)
+    if ((m = /^(\d+|two|three|four|five) damage \.\.\. (for each [a-z][a-z' -]*? votes?)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // P35b: "half X damage, rounded up" (Banshee): the noun after the amount
     if ((m = /^(x) (?:damage|life|cards?)$/.exec(s)) && f.mult !== 1) { s = m[1]; continue; }
     // T279: 'gets twice -X/-X' (Nuclear Fallout): the size is the pump's own (read/pump.js keeps the sign); X twice over
@@ -422,6 +425,12 @@ function family(s) {
   { const sw = /^(?:\d+ (?:life |damage )?)?(?:for each|the number of) ([a-z -]+?) (discarded|tapped|revealed|exiled) this way$/.exec(s);   // P35f: revealed (ctx.revealedWay), exiled (ctx.exiled)
     if (sw && STEP_NOUN(sw[1], sw[2]) !== null) return { what: 'count', count: 'step', step: sw[2], noun: sw[1], kindF: STEP_NOUN(sw[1], sw[2]) }; }
   if (/^(?:for each|the number of) spells? you'?ve cast this turn$/.test(s)) return { what: 'count', count: 'spells', whose: 'you', when: 'this turn' };
+  // T326 day D (Namor the Sub-Mariner: "create that many …" filed as "number of blue mana symbols in its mana cost"): the mana
+  // symbols of that colour in the triggering spell's mana cost (hybrid and Phyrexian symbols of that colour count, 107.4)
+  // T326 day D (Sengir, the Dark Baron): "that player's life total as the turn began": the player who lost the game (the player_lost
+  // event's player), their life as this turn began (Table#_beginTurn lifeTurnStart)
+  if (/^that player'?s life total as the turn began$/.test(s)) return { what: 'lostLifeStart' };
+  { const pm = /^(?:the )?number of (white|blue|black|red|green) mana symbols in (?:its|that spell'?s) mana cost$/.exec(s); if (pm) return { what: 'evtPips', col: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[pm[1]] }; }
   // T69: "for each strength vote", "the number of profit votes", "each death vote" (701.38: the votes of the ability's own vote,
   // effects.js runVote ctx.votes; read/vote.js)
   if ((m = /^(?:for each|each|the number of) ([a-z][a-z' -]*?) votes?$/.exec(s)) && !/\b(?:an?|the|that|those|this)\b/.test(m[1])) return { what: 'votes', opt: m[1] };
@@ -964,6 +973,8 @@ const OWN = [
   r => r.what === 'fixed' || (r.what === 'x' && !r.x),
   r => r.what === 'carry',
   r => r.what === 'votes',
+  r => r.what === 'evtPips',
+  r => r.what === 'lostLifeStart',
   r => r.what === 'chosenColoursOf',
   r => r.what === 'roll',
   r => /^(?:x is )?the number of (?:non-?land )?cards milled this way$/.test(r.base || core(r.words || '')),   // a mill trigger's own card (filter.js quantity0, one event per card)

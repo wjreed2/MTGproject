@@ -14865,5 +14865,83 @@ row("op finds its Hill Giant and puts it onto its battlefield; op2 has none", ()
   check('op2 searched, found nothing', H.log(/op2 searches library and finds nothing/).length === 1, H.log(/search/i, 4));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (T326 day D, Truth or Consequences: "deals 3 damage to that player for each consequences vote": read/amount.js N per vote)
+console.log('Truth or Consequences: secret council truth / consequences; draw per truth vote; 3 damage per consequences vote to a random opponent');
+for (const ai of [true, false]) row(`${ai ? 'AI' : 'person'} votes consequences: draws per truth vote, 3 per consequences vote to one random opponent`, () => {
+  const H = mk({ me: ['Truth or Consequences'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.settle(); H.ans.word = 'consequences';
+  const h0 = g.you.hand.length, l = ['op', 'op2'].map(s => H.G(s).you.life);   // (H.cast takes the spell from the deck)
+  H.cast('me:Truth or Consequences', { pool: ['U', 'R', 'C', 'C'] }); H.settle();
+  const nT = H.log(/votes for truth$/).length, nC = H.log(/votes for consequences$/).length, lost = ['op', 'op2'].map((s, i) => l[i] - H.G(s).you.life);
+  check('three votes', nT + nC === 3, H.log(/votes for/, 4));
+  check('drew one per truth vote', g.you.hand.length - h0 === nT, [g.you.hand.length - h0, nT]);
+  check('3 per consequences vote to one opponent only', lost.filter(x => x > 0).length <= 1 && lost[0] + lost[1] === 3 * nC, [lost, nC]);
+  check('the person voted consequences', ai || H.log(/me votes for consequences$/).length === 1, H.log(/votes/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (T326 day D, Namor the Sub-Mariner: "Whenever you cast a noncreature spell with one or more blue mana symbols in its mana cost,
+// create that many 1/1 blue Merfolk creature tokens": read/trigger_cast_spell.js adj.pipCol, read/amount.js evtPips)
+console.log("Namor the Sub-Mariner: power = Merfolk you control; a noncreature spell with blue symbols: that many 1/1 Merfolk");
+row('Ingenious Mastery (one {U}): one Merfolk, Namor 2 power; Vessel of Volatility (red) and Hill Giant (a creature): none', () => {
+  const H = mk({ me: ['Namor the Sub-Mariner', 'Ingenious Mastery', 'Vessel of Volatility', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const nm = H.put('me:Namor the Sub-Mariner'); H.settle();
+  const mf = () => g.bf.filter(o => o.isToken && o.def.name === 'Merfolk').length;
+  H.cast('me:Ingenious Mastery', { x: 1 }); H.settle();
+  check('one Merfolk', mf() === 1, [mf(), H.log(/Namor|Merfolk/i, 4)]);
+  check('Namor power 2 (itself a Merfolk, and the token)', g.chars(nm).power === 2, g.chars(nm).power);
+  H.cast('me:Vessel of Volatility', { pool: ['R', 'C'] }); H.settle();
+  H.cast('me:Hill Giant', { pool: ['R', 'C', 'C', 'C'] }); H.settle();
+  check('still one', mf() === 1, [mf(), H.log(/Namor triggers|Merfolk/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (T326 day D, Sengir, the Dark Baron: "Whenever another player loses the game, you gain life equal to that player's life total as
+// the turn began" (cards.js player_lost; read/amount.js lostLifeStart, Table#_beginTurn lifeTurnStart))
+console.log("Sengir, the Dark Baron: another player loses the game: gain their life total as the turn began");
+row('op at 5 as my turn begins, loses 5 in my main phase and is out: I gain 5 (not its 0 now); op2 untouched', () => {
+  const H = mk({ me: ['Sengir, the Dark Baron'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); H.put('me:Sengir, the Dark Baron'); o.you.life = 5; H.settle();
+  let l0 = 0, once = false; const l2 = o2.you.life;
+  H.turn('me', { main1: () => { if (once) return; once = true; l0 = g.you.life; o.loseLife(5); H.settle(); } });
+  check('op is out', !!o.eliminated);
+  check('I gained 5', g.you.life - l0 === 5, [g.you.life - l0, H.log(/Sengir|gain/i, 4)]);
+  check('op2 untouched', o2.you.life === l2, o2.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (T326 day D, Jace, Cunning Castaway: "−5: Create two tokens that are copies of Jace, except they're not legendary." with the data's
+// words only the exception (read/copy_permanent.js widens to the sentence; read/create_token.js copyOf: a name's first part);
+// "−2: … Illusion … "When this token becomes the target of a spell, sacrifice it."" (cards.js tokenDef))
+console.log("Jace, Cunning Castaway: −5 two non-legendary copies; −2 an Illusion sacrificed when a spell targets it");
+row('−5: two Jace tokens, not legendary, all three stay', () => {
+  const H = mk({ me: ['Jace, Cunning Castaway'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const j = H.put('me:Jace, Cunning Castaway', 'battlefield', { withCounters: { loyalty: 6 } }); H.settle();
+  H.activate('me:Jace, Cunning Castaway', 2, { loyalty: true }); H.settle();
+  const toks = g.bf.filter(o => o.isToken && /^Jace/.test(o.def.name));
+  check('two token copies', toks.length === 2, [H.bf('me'), H.log(/Jace|token/i, 6)]);
+  check('not legendary', toks.every(o => !/Legendary/.test(g.chars(o).supertypes ? g.chars(o).supertypes.join(' ') : String(g.chars(o).typeLine || g.chars(o).types || ''))), toks.map(o => g.chars(o).typeLine || g.chars(o).supertypes));
+  check('the original stays (no legend rule)', g.bf.includes(j), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('−2: an Illusion; an opponent Shocks it: sacrificed', () => {
+  const H = mk({ me: ['Jace, Cunning Castaway'], op: ['Shock'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Jace, Cunning Castaway'); H.settle();
+  H.activate('me:Jace, Cunning Castaway', 1, { loyalty: true }); H.settle();
+  const il = g.bf.find(o => o.isToken && o.def.name === 'Illusion');
+  check('an Illusion', !!il, H.bf('me'));
+  H.cast('op:Shock', { aim: 'me:Illusion', keepTurn: true }); H.settle();
+  check('sacrificed', !g.bf.some(o => o.isToken && o.def.name === 'Illusion'), [H.bf('me'), H.log(/Illusion|sacrific|Shock/i, 6)]);
+  check('by its trigger', H.log(/Illusion.*trigger|sacrific/i).length > 0, H.log(/Illusion|sacrific/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (T326 day D, The Notary Hobbits: "When The Notary Hobbits enter, if they're not a token, create two tokens that are copies of them,
+// except the tokens aren't legendary." (read/branch.js 116 "they're"; read/create_token.js exceptOf "it aren't"))
+console.log("The Notary Hobbits: enter, not a token: two non-legendary copies (which do not copy again)");
+row('cast: three Hobbits in all, two tokens, no fourth', () => {
+  const H = mk({ me: ['The Notary Hobbits'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.settle();
+  H.cast('me:The Notary Hobbits', { pool: ['G', 'G', 'C', 'C', 'C'] }); H.settle();
+  const all = g.bf.filter(o => o.def.name === 'The Notary Hobbits'), toks = all.filter(o => o.isToken);
+  check('three in all, two tokens', all.length === 3 && toks.length === 2, [H.bf('me'), H.log(/Hobbits|token/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

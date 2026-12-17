@@ -118,8 +118,11 @@ function read(e, a, def, where, ptext, prev, effs) {
   const key = e.op + '|' + text + '|' + at.length + '|' + ((e.target && e.target.who) || '');
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = e.rd = { key, form: null };
-  const t = lc(text).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:then |and )/, '').replace(/\.$/, '');
+  let t = lc(text).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:then |and )/, '').replace(/\.$/, '');
   const aw = lc(at).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  // T326 (Jace, Cunning Castaway): the data's words hold only the exception ("except they're not legendary") of the ability's one
+  // sentence "create two tokens that are copies of <this>, except …": the whole sentence is this copy's (707.9b)
+  if (/^except\b/.test(t)) { const m = /^(?:[^:]*: )?(create (?:a|an|one|two|three|four|five|x) tokens? that(?:'s| are) (?:a )?cop(?:y|ies) of [^,.]+), (except [^.]+)\.?$/.exec(aw); if (m && m[2] === t) { t = m[1] + ', ' + m[2]; rd.wide = t; } }
   const unread = w => { rd.unread = String(w).slice(0, 140); return rd; };
   where = where || (a && a.kind === 'replacement' ? 'replacement' : a && a.kind === 'triggered' ? 'triggered' : a ? a.kind : '');
   // ── T169: "[As long as this Equipment is attached to a creature, ]the first time you would create one or more tokens each turn,
@@ -332,8 +335,8 @@ function read(e, a, def, where, ptext, prev, effs) {
   if (/^(?:\d+—\d+ \| )?create one of those tokens\. you may roll again$/.test(t)) { rd.form = 'again'; return rd; }
   // ── a token copy: create_token's copy reading ──
   if (/\btokens? (?:that'?s|that are|which is) (?:a |an )?(?:tapped (?:and attacking )?)?cop(?:y|ies) of\b|\btoken cop(?:y|ies)\b|\bcopy of (?:it|that|this)\b/.test(t || aw) || (!t && /\bcreates? .*\bcop(?:y|ies)\b/.test(aw))) {
-    const sh = Object.assign({}, e, { op: 'create_token' });
-    delete sh.rd;
+    const sh = Object.assign({}, e, { op: 'create_token' }, rd.wide ? { text: rd.wide } : {});
+    delete sh.rd; delete rd.wide;
     // T82: "Create a token that's a copy of target creature you control, except it has haste and "At the beginning of the end
     // step, sacrifice this token."" (Electroduplicate) with the exception filed as the effects after this one (a grant_keyword,
     // a sacrifice_forced of the quoted words): the whole sentence is this copy's (707.9b: the exception is part of the copy),

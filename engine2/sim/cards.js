@@ -1333,6 +1333,9 @@ function finishDef(def) {
     // controlled, you win the game." filed as a combat-damage trigger: the player_lost event, the "if" its intervening condition
     { const rm = a.kind === 'triggered' && a.trigger && a.trigger.event === 'deal_combat_damage' && /^whenever a player loses the game, (if they were attacked this turn by an? ([a-z]+) you controlled), /i.exec(String(a.text || '').trim());
       if (rm) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: { text: rm[1] }, who: 'any' }; }
+    // T326 day D (Sengir, the Dark Baron): "Whenever another player loses the game, …" filed as a lifeloss trigger: the player_lost
+    // event (Table#eliminate: each other seat hears it, so "another" always holds)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'lifeloss' && /^whenever another player loses the game, /i.test(String(a.text || '').trim())) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'any' };
     if (a.kind === 'triggered' && !a.trigger && /^whenever (a player|an opponent) loses the game, /i.test(String(a.text || '').trim())) {
       const who = /^whenever an opponent/i.test(String(a.text).trim()) ? 'opp' : 'any';
       a.trigger = { event: 'player_lost', controller_scope: who === 'opp' ? 'opponent' : 'any', condition: null, who };
@@ -2153,6 +2156,11 @@ function tokenAbilities(text, name) {
   take(/whenever this (?:token|creature) blocks a creature, that creature doesn'?t untap during its controller'?s next untap step\.?/i, () => ({ kind: 'triggered',
     trigger: { event: 'block', subject: { or_self: true }, controller_scope: 'you' },
     effects: [{ op: 'restriction', restriction_kind: 'cant_untap', target: { who: 'any', object: { types: ['creature'], text: 'that creature (the creature blocked)' } }, duration: 'while_condition', text: "doesn't untap during its controller's next untap step" }] }));
+  // T326: "When this token becomes the target of a spell, sacrifice it." (Jace, Cunning Castaway's Illusion): the trigger the card
+  // data files for Labyrinth Guardian's same words
+  take(/when this (?:token|creature) becomes the target of a spell, sacrifice it\.?/i, m => ({ kind: 'triggered',
+    trigger: { event: 'becomes_target', subject: { or_self: true }, controller_scope: 'any', condition: { text: 'of a spell' } },
+    effects: [{ op: 'sacrifice_forced', target: { who: 'controller', object: { or_self: true } } }], text: m[0] }));
   // T87: Junk (111.10s): "{T}, Sacrifice this token: Exile the top card of your library. You may play that card this turn. Activate only as a sorcery."
   take(new RegExp(CP + ': exile the top card of your library\\. you may play that card this turn\\.(?: activate only as a sorcery\\.?)?', 'i'), m => ({ kind: 'activated', cost: cost(m[1]),
     effects: [{ op: 'exile', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, zone_from: 'library', zone_to: 'exile', text: 'Exile the top card of your library.' }, { op: 'play_from_zone', zone_from: 'exile', text: 'You may play that card this turn.' }] }));

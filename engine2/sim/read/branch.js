@@ -1476,7 +1476,7 @@ const WORDS = [
   /^if it'?s (white|blue|black|red|green)$/,   // 113
   /^if it'?s attacking$/,   // 114
   /^if (?:it'?s|it was|that card is|it is) an? (non)?(creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent)(?: card)?$/,   // 115
-  /^if it'?s not a token$/,   // 116
+  /^if (?:it'?s|they'?re) not a token$/,   // 116 (T326: a plural-named permanent, The Notary Hobbits: "if they're not a token")
   /^if it'?s a token$/,   // 117
   /^(?:if|as long as) (?:it'?s|this creature is|~ is) modified$/,   // 118 (Obstinate Gargoyle, Skyward Spider: "has flying as long as it's modified")
   /^if it had no counters on it$/,   // 119

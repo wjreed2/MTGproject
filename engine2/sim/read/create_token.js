@@ -66,6 +66,8 @@ const COPY = /\b(?:tokens?|token copy|tokens? copies) (?:that'?s|that is|that ar
 function copyOf(w, e, where, self) {
   w = w.replace(/^(?:a|an|one) /, '').trim();
   if (self && (w === self || w.startsWith(self + ' ') || w.startsWith(self + ','))) return 'self';
+  // T326 (Jace, Cunning Castaway: "copies of Jace"): a name with a title after its comma is named by its first part (201.5a)
+  if (self && /, /.test(self) && w === self.split(', ')[0]) return 'self';
   if (/^(?:another )?target\b/.test(w) || (e.target && e.target.n_targets && !/^(it|that|this|equipped|enchanted|the sacrificed|a card exiled|the exiled)\b/.test(w))) return 'target';   // (T29: "a copy of the exiled card" names no target: Mardu Siegebreaker)
   if (/^(this creature|this permanent|this artifact|this enchantment|this land|this card|this token|this vehicle|this equipment)\b/.test(w)) return 'self';
   if (/^(equipped creature)\b/.test(w)) return 'equipped';
@@ -85,7 +87,7 @@ function exceptOf(x) {
   const parts = t.split(/,? and (?=it |its |the token |their |they |it'?s |this token |has |have |is |are |loses )|, (?=it |its |the token |their |they |it'?s |is |has |loses )|,? and it /);
   const quoted = s => s.replace(/\u0001(\d+)\u0001/g, (_, i) => '"' + Q[+i] + '"');
   for (let p of parts) {
-    p = p.trim().replace(/^(?:the token|this token|they|each of them|those tokens|the tokens) /, 'it ').replace(/^(has|have|is|are|loses) /, 'it $1 ').replace(/^it have /, 'it has ').replace(/^it are /, 'it is ').replace(/^they(?:'re| are) /, "it's ").replace(/^it'?s not /, "it isn't ");
+    p = p.trim().replace(/^(?:the token|this token|they|each of them|those tokens|the tokens) /, 'it ').replace(/^(has|have|is|are|loses) /, 'it $1 ').replace(/^it have /, 'it has ').replace(/^it are /, 'it is ').replace(/^it aren'?t /, "it isn't ").replace(/^they(?:'re| are) /, "it's ").replace(/^it'?s not /, "it isn't ");
     let m;
     if (/^it (?:isn'?t|is not) legendary$/.test(p)) { out.notLegendary = true; continue; }
     if (/^(?:it'?s|it is) legendary$/.test(p)) { out.legendary = true; continue; }

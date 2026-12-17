@@ -55,7 +55,7 @@ function readSubject(s, rd) {
   // another event of the same head first ("this creature attacks, blocks, or", "this Aura enters or enchanted creature")
   s = s.replace(/^(this [a-z]+|~) (?:(?:enters|attacks|blocks),? )+or$/, '$1').replace(/^this aura enters or (enchanted creature)$/, '$1');
   let m;
-  if (/^(?:this (?:creature|permanent|enchantment|land|artifact|planeswalker)|~)$/.test(s)) { rd.self = true; return true; }
+  if (/^(?:this (?:creature|permanent|enchantment|land|artifact|planeswalker|token)|~)$/.test(s)) { rd.self = true; return true; }   // (T326: "this token", Jace's Illusion)
   if (/^enchanted (?:creature|permanent)$/.test(s)) { rd.enchanted = true; return true; }
   if (s === 'you') { rd.player = 'you'; return true; }
   if ((m = /^you (?:or|and\/or at least one) (another |a )?permanent you control$/.exec(s))) { rd.player = 'you'; rd.perm = { types: ['permanent'], whose: 'you' }; if (/another/.test(m[1])) rd.perm.other = true; if (/at least one/.test(s)) rd.some = true; return true; }
