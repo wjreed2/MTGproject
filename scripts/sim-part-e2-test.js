@@ -3156,6 +3156,16 @@ row('Marut', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Mana Web: a land an opponent controls is tapped for mana: tap all their lands that could produce a type of mana that land could');
+row('Mana Web', () => {
+  const H = mk({ me: ['Mana Web'], op: ['Forest', 'Island', 'Yavimaya Coast', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  H.put('me:Mana Web'); const fo = H.put('op:Forest'), is = H.put('op:Island'), yc = H.put('op:Yavimaya Coast');
+  H.put('op:Llanowar Elves', 'hand'); H.t.active = H.G('op');
+  const el = H.cast('op:Llanowar Elves', { noMana: true }); H.settle();
+  check('Forest tapped for the Elves: Yavimaya Coast (could make {G}) tapped, Island not', fo.tapped && yc.tapped && !is.tapped && el && el.zone === 'battlefield', [fo.tapped, yc.tapped, is.tapped, el && el.zone, H.log(/Mana Web|tap/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

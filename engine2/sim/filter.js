@@ -396,6 +396,10 @@ function interpretText(text) {
   eat(/\bthat attacked(?: this turn)?\b/g, (g, o) => o.attackedKey === g.turnKey);
   // T326: "each land your opponents control that could produce {C}" (Obsidian Charmaw): the mana its own abilities could make
   // (106.7; Game#landProduces)
+  // e2 (Mana Web): "lands that player controls that could produce any type of mana that land could produce": a land of theirs whose
+  // abilities could make a type of mana the event's land could (ref: the land tapped for mana)
+  eat(/\bthat could produce any type of mana that land could produce\b/g, (g, o, src, ref) => { if (!ref || !ref.def || !o.def || !o.def.isLand) return false;
+    const mine = (o.home || g).landProduces(o), its = (ref.home || g).landProduces(ref); return mine.some(c => its.includes(c)); });
   { const pm = /\bthat could produce \{([wubrgc])\}/i.exec(rest); if (pm) { const c = pm[1].toUpperCase(); eat(/\bthat could produce \{[wubrgc]\}/gi, (g, o) => !!o.def && o.def.isLand && (o.home || g).landProduces(o).includes(c)); } }
   eat(/\bthat didn'?t attack this turn\b/g, (g, o) => o.attackedKey !== (o.home || g).turnKey);   // T224: Angel's Trumpet
   // T2: "all creatures … except for Krakens, Leviathans, Octopuses, and Serpents" (Whelming Wave): none of those subtypes;
