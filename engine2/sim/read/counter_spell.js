@@ -207,6 +207,7 @@ function classify(e, rd, w0, a) {
       const t = c[1]; let mm;
       if ((mm = /^its mana value is (\d+) or (less|greater)$/.exec(t))) rd.onlyIf = { mv: { op: mm[2] === 'less' ? '<=' : '>=', n: +mm[1] } };
       else if ((mm = /^it'?s (white|blue|black|red|green)$/.exec(t))) rd.onlyIf = { colours: [COLOURS[mm[1]]] };
+      else if (/^its mana value is x$/.test(t)) rd.onlyIf = { mvX: true };   // e2 (Disrupting Shoal): the X paid or pitched (effects.js onlyIfWhy)
       // T326 batch 11: Corrupted Resolve, Unified Will, Dispersal Shield (effects.js onlyIfWhy)
       else if (/^its controller is poisoned$/.test(t)) rd.onlyIf = { poisoned: true };
       else if (/^you control more creatures than that spell'?s controller$/.test(t)) rd.onlyIf = { moreCreatures: true };

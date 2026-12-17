@@ -2154,6 +2154,22 @@ row('Make Your Own Luck', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Disrupting Shoal: counter target spell if its mana value is X; you may exile a blue card with mana value X from your hand rather than pay its mana cost");
+for (const [pitch, name, hit] of [['Divination', 'Hill Giant', false], ['Divination', 'Divination', true]]) row(`Disrupting Shoal pitching ${pitch} (X = 3) at op's ${name}: ${hit ? 'countered' : 'not countered (mana value 4)'}`, () => {
+  const H = mk({ me: ['Disrupting Shoal', 'Divination'], op: ['Hill Giant', 'Divination'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), P = require('../engine2/sim/pilot');
+  for (const l of g.bf.filter(o => o.def.isLand)) g.move(l, 'exile');
+  H.put('me:' + pitch, 'hand'); const sh = H.put('me:Disrupting Shoal', 'hand');
+  let used = false, info = null;
+  H.resp.me = (gg, v) => { if (used || gg !== g || !v.top || v.top.g === g) return null; used = true; info = P.pitchCast(g, sh); return info ? { obj: sh, info } : null; };
+  const pool = name === 'Hill Giant' ? ['R', 'R', 'R', 'R'] : ['U', 'U', 'U'];
+  const sp = H.find('op:' + name, ['hand']) || H.put('op:' + name, 'hand');
+  H.cast('op:' + name, { pool }); H.settle();
+  check('Shoal cast by exiling ' + pitch + ' (X = 3)', !!info && info.x === 3 && g.you.exile.some(o => o.def.name === pitch), [info && info.x, H.z('me', 'exile')]);
+  check(hit ? name + ' countered' : name + ' resolves', hit ? sp.zone === 'graveyard' && H.log(/is countered/, 20).length > 0 : sp.zone === 'battlefield' || (sp.zone === 'graveyard' && !H.log(/is countered/, 20).length), [sp.zone, H.log(/Shoal|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

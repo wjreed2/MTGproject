@@ -280,7 +280,7 @@ function payPart(p) {
   const kw = what.text && /^with flying$/i.test(trim(what.text)) ? 'flying' : null;
   // T135: "return a basic land you control to its owner's hand" (the Borderposts): the one supertype read here
   // T326 (the Kamigawa Shoals): "exile a red card with mana value X from your hand": X is the exiled card's mana value (Game#cast info.x)
-  const mvX = kind === 'exile' && what.text && /^(?:(?:white|blue|black|red|green) card )?with mana value x$/i.test(trim(what.text));
+  const mvX = kind === 'exile' && what.text && /^(?:(?:an? )?(?:white|blue|black|red|green) card )?with mana value x$/i.test(trim(what.text));
   const basic = kind === 'return' && what.text && /^basic(?: land)?$/i.test(trim(what.text)) && (what.types || []).length === 1 && String(what.types[0]).toLowerCase() === 'land';
   if (Object.keys(what).some(k => !['types', 'colors', 'token', 'sub', 'controller', 'other', 'zone', 'tapped'].includes(k) && !(k === 'text' && (kw || basic || mvX)))) return null;
   if (what.controller && what.controller !== 'you') return null;

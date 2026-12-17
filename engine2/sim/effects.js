@@ -1068,8 +1068,10 @@ function csFits(rd, it, g, ctx) {
   return true;
 }
 /** Why a counter's "… if <condition>" (rd.onlyIf) leaves spell item `it` alone, or null when it holds (g: the counter's controller). */
-function onlyIfWhy(rd, it, g) {
+function onlyIfWhy(rd, it, g, ctx) {
   const c = rd.onlyIf, d = it.obj.def, h = it.g || g;
+  // e2 (Disrupting Shoal): "if its mana value is X" (the X paid, or the pitched card's mana value: Game#cast info.x); a spell's X counts in its mana value
+  if (c.mvX) { const x = ctx && Number.isFinite(ctx.x) ? ctx.x : 0, mv = (d.mv || 0) + (it.obj.castX || 0); if (mv !== x) return `mana value ${mv}, X ${x}`; }
   if (c.mv && !cmpMv(d.mv || 0, c.mv.op, c.mv.n)) return `mana value ${d.mv || 0}`;
   if (c.colours && !c.colours.some(x => (d.colors || []).includes(x))) return 'not that colour';
   if (c.poisoned && !((h.you.poison || 0) > 0)) return 'its controller is not poisoned';
@@ -1081,7 +1083,7 @@ function onlyIfWhy(rd, it, g) {
 function counterLands(e, it, g, ctx) {
   const rd = RD_CS.read(e, null, null);
   if (!rd || rd.form !== 'target' || !csFits(rd, it, g, ctx)) return false;
-  if (rd.onlyIf && it.kind === 'spell' && it.obj && onlyIfWhy(rd, it, g)) return false;
+  if (rd.onlyIf && it.kind === 'spell' && it.obj && onlyIfWhy(rd, it, g, ctx)) return false;
   return true;
 }
 /** The stack item of a counter's "that spell / that ability" (rd.form 'that'): the event's spell, or the targeting spell or ability. */
@@ -4015,7 +4017,7 @@ const OPS = {
     if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'counter ' + items.map(it => (it.obj ? it.obj.def.name : it.label || 'that ability')).join(', '))) return false;
     let any = false;
     for (const it of items) {
-      if (rd.onlyIf && it.kind === 'spell') { const why = onlyIfWhy(rd, it, g); if (why) { g.note(`    ${it.obj.def.name} is not countered (${why})`); continue; } }
+      if (rd.onlyIf && it.kind === 'spell') { const why = onlyIfWhy(rd, it, g, ctx); if (why) { g.note(`    ${it.obj.def.name} is not countered (${why})`); continue; } }
       any = counterItem(g, T, it, rd, ctx) || any;
     }
     return any;
