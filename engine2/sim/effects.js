@@ -7975,6 +7975,15 @@ const OPS = {
     // the forms runList acts on itself (shares_type, colour_counter, removed_ctl_token) never reach here
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
     const sub0 = (e.sub || [])[0];
+    if (rd.form === 'coin_destroy') {                                             // e2 (Rakdos, the Showstopper: read/repeat_for_each.js)
+      if (ctx.announcing) return false;
+      const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
+      const all = seats.flatMap(h => h.bf.filter(o => h.isCreature(o) && !rd.not.some(t => F.hasSub(h, o, t))).map(o => [h, o]));
+      const tails = [];
+      for (const [h, o] of all) { const c = F.flipCoins(g, Object.assign({}, ctx), ctx.src, { until: false }); g.note(`    ${o.def.name}: ${c.lost ? 'tails' : 'heads'}`); if (c.lost) tails.push([h, o]); }
+      for (const [h, o] of tails) if (o.zone === 'battlefield') (o.home || h).destroy(o, { src: ctx.src });
+      return true;
+    }
     if (rd.form === 'gy_each_exile') {                                            // T326 (Mysterious Stranger: read/repeat_for_each.js)
       const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
       const fits = o => rd.types.some(t => o.def.types.has(t));

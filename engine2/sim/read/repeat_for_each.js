@@ -58,6 +58,14 @@ function readWords(s, e, a, kind, def) {
   // e2 (Topography Tracker): "instead it explores, then it explores again": the explore replacement (read/explore.js TWICE;
   // effects.js explore doubles each explore)
   if (require('./explore').TWICE.test(String((a && a.text) || '').trim())) return { form: 'by', by: 'explore' };
+  // e2 (Rakdos, the Showstopper): "flip a coin for each creature that isn't a Demon, Devil, or Imp. Destroy each creature whose
+  // coin comes up tails.": one flip per such creature (705), then the tails ones destroyed at once (effects.js 'coin_destroy');
+  // the flip under it and the destroy after it are this reading's (rdBy)
+  { const mm = /^(?:when [^,]+, )?flip a coin for each creature that isn'?t an? ([a-z]+(?:, [a-z]+)*,? or (?:an? )?[a-z]+)\. destroy each creature whose coin comes up tails\.?$/.exec(lc(a && a.text).trim());
+    if (mm && sub.length === 1 && sub0.op === 'flip_coin') {
+      const by = x => Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+      const ds = ((a && a.effects) || []).filter(x => x && x.op === 'destroy');
+      if (ds.length === 1) { by(sub0); by(ds[0]); return { form: 'coin_destroy', not: mm[1].split(/,? or |, /).map(w => w.replace(/^an? /, '').trim()).filter(Boolean) }; } } }
   // T326 (Mysterious Stranger): "for each graveyard with an instant or sorcery card in it, exile target instant or sorcery card from
   // that graveyard": one target per such graveyard, chosen as it goes on the stack (effects.js 'gy_each_exile'); the exile under it
   // is this reading's (rdBy)

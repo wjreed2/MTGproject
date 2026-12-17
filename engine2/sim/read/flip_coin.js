@@ -19,7 +19,8 @@ function readWords(s) {
   if (/^flip a coin(?:\. (?:if you (?:win|lose) the flip|for each flip you won).*)?$/.test(s)) return { form: 'one', may: false };
   if (/^you may flip a coin$/.test(s)) return { form: 'one', may: true };
   if (/^flip a coin until you lose a flip$/.test(s)) return { form: 'until', may: false };
-  if (/^flip a coin for each opponent you have$/.test(s)) return { form: 'one', may: false, perOpp: true };   // T326 (Mutalith Vortex Beast: read/repeat_for_each.js 'flip_per_opp' flips once per opponent)
+  if (/^flip a coin for each opponent you have$/.test(s)) return { form: 'one', may: false, perOpp: true };
+  if (/^flip a coin for each creature that isn'?t an? [a-z]+(?:, [a-z]+)*,? or (?:an? )?[a-z]+$/.test(s)) return { form: 'one', may: false, perCreature: true };   // e2 (Rakdos, the Showstopper: read/repeat_for_each.js 'coin_destroy' flips once per creature)   // T326 (Mutalith Vortex Beast: read/repeat_for_each.js 'flip_per_opp' flips once per opponent)
   return null;
 }
 

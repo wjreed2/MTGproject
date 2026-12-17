@@ -1736,5 +1736,17 @@ row('Shadow the Hedgehog', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Rakdos, the Showstopper: when it enters, flip a coin for each creature that isn\'t a Demon, Devil, or Imp; destroy each whose coin comes up tails');
+row('Rakdos, the Showstopper', () => {
+  const H = mk({ me: ['Rakdos, the Showstopper', 'Gray Ogre'], op: ['Hill Giant', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const go = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant'), cw = H.put('op:Craw Wurm');
+  const seq = [0.1, 0.9, 0.9]; g.rng = () => (seq.length ? seq.shift() : 0.1);   // heads, tails, tails
+  const rk = H.put('me:Rakdos, the Showstopper'); H.settle();
+  check('three flips (Rakdos, a Demon, gets none)', H.log(/coin flip:/).length === 3, H.log(/./, 8));
+  check('heads: the Gray Ogre stays; tails: the Hill Giant and the Craw Wurm are destroyed; Rakdos stays', rk.zone === 'battlefield' && go.zone === 'battlefield' && hg.zone === 'graveyard' && cw.zone === 'graveyard', [rk.zone, go.zone, hg.zone, cw.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
