@@ -1276,5 +1276,20 @@ row('Library of Leng', () => {
   check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
 });
 
+console.log('Norin the Wary: when a player casts a spell or a creature attacks, exile it; it returns at the next end step');
+row('Norin the Wary', () => {
+  const H = mk({ me: ['Norin the Wary', 'Hill Giant'], op: ['Mind Rot', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'); const no = H.put('me:Norin the Wary'); H.put('me:Hill Giant', 'hand');
+  const m0 = no.moves || 0;
+  H.cast('op:Mind Rot', { aim: 'player:me', keepTurn: true });
+  check('an opponent casts a spell: Norin is exiled', no.zone === 'exile' || (no.moves || 0) > m0, [no.zone, H.log(/Norin/, 6)]);
+  H.turn('me');
+  check('it returns at the beginning of the next end step', no.zone === 'battlefield' && (no.moves || 0) === m0 + 2, [no.zone, no.moves, m0, H.log(/Norin/, 8)]);
+  const og = H.put('op:Gray Ogre'); const m1 = no.moves || 0;
+  H.turn('op', { attack: [['op:Gray Ogre', 'me']] });
+  check('a creature attacks: Norin is exiled and back by the end step', no.zone === 'battlefield' && (no.moves || 0) === m1 + 2 && H.log(/Norin the Wary triggers \(attack\)/, 20).length >= 1, [no.zone, no.moves, m1, H.log(/Norin/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

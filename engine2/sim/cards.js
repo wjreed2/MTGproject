@@ -1373,6 +1373,25 @@ function finishDef(def) {
   for (const rec of def.triggers.slice()) { const h = require('./read/trigger_etb').missingAttackHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':attack' })); }
   for (const rec of def.triggers.slice()) { const h = require('./read/trigger_becomes_target').missingTargetHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':target' })); }   // T97 (Tectonic Giant)
   for (const rec of def.triggers.slice()) { const h = require('./block-events').missingBlockHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':block' })); }   // T126 (Sapphire Dragon)
+  // e2 (Norin the Wary): "When a player casts a spell or a creature attacks, exile Norin. Return it …" filed as the whole ability
+  // under the first event and a headless fragment ("a creature attacks, exile Norin.") with word-less effects under the second:
+  // each event its own ability with the whole effect (603.2: either event triggers it), the words split to match
+  for (const ra of def.triggers.slice()) {
+    const A = ra && ra.a, ta = String((A && A.text) || '').trim(), mw = /^(when(?:ever)?) /i.exec(ta);
+    if (!mw || !A.trigger || !Array.isArray(A.effects)) continue;
+    for (const rb of def.triggers.slice()) {
+      const B = rb && rb.a, tb = String((B && B.text) || '').trim(), k = tb.indexOf(', ');
+      if (!B || B === A || !B.trigger || B.trigger.event === A.trigger.event || /^when(?:ever)?\b/i.test(tb) || k < 0) continue;
+      const c2 = tb.slice(0, k), at = ta.toLowerCase().indexOf(' or ' + c2.toLowerCase() + ', ');
+      if (at < 0) continue;
+      const c1 = ta.slice(mw[0].length, at), rest = ta.slice(at + 4 + c2.length + 2);
+      if (!rest.toLowerCase().startsWith(tb.slice(k + 2).replace(/\.$/, '').toLowerCase())) continue;
+      const A2 = Object.assign({}, A, { text: mw[1] + ' ' + c1 + ', ' + rest }), B2 = Object.assign({}, B, { text: mw[1] + ' ' + c2 + ', ' + rest, effects: JSON.parse(JSON.stringify(A.effects)) });
+      ra.a = A2; rb.a = B2;
+      if (Array.isArray(def.abilities)) def.abilities = def.abilities.map(x => x === A ? A2 : x === B ? B2 : x);
+      break;
+    }
+  }
   // e2 (the Cases, 719): "To solve — <condition>. (If unsolved, solve at the beginning of your end step.)" is a triggered ability
   // (719.3b): at the beginning of your end step, if the Case is unsolved and the condition holds, it becomes solved. The data
   // files that line many ways (a static branch, an end-step trigger with a folded condition, a change_type): one record from
