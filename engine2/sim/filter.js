@@ -3374,7 +3374,7 @@ function condition(g, cond, ctx) {
     if (!!W(122)) return true;
     const pt = W(123) || W(124);
     if (pt && about) { const v = g.chars(about)[pt[1]]; return pt[3] === 'greater' ? v >= +pt[2] : v <= +pt[2]; }
-    if (!!W(125) && ctx && ctx.evt && ctx.evt.obj) return ctx.evt.obj.def.isCreature;
+    if (!!W(125) && ctx && ctx.evt && ctx.evt.obj) return ctx.evt.obj.def.isCreature && !ctx.evt.obj.wasNonCreature;   // (T326: not when it left as the noncreature it came back as)
   }
   if (src) {
     if (!!W(126)) return !!src.tapped;

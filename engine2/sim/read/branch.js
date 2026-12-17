@@ -1488,7 +1488,7 @@ const WORDS = [
   /^if it doesn'?t have a counter of that kind on it$/,   // 122
   /^if (?:its|that creature'?s) (power|toughness) is (\d+) or (greater|less)$/,   // 123
   /^if (?:it|that creature) has (power|toughness) (\d+) or (greater|less)$/,   // 124
-  /^if it was a creature$/,   // 125
+  /^if (?:it was|they were) a creature$/,   // 125 (T326: a plural-named card, Tom, Bert, and William)
   /^(if|as long as) (this [a-z]+|it|~) is tapped$/,   // 126
   /^(if|as long as) (this [a-z]+|it|~)(?: i|')s untapped$/,   // 127
   /^(if|as long as) (this creature|it|~) is equipped$/,   // 128

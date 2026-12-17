@@ -14943,5 +14943,20 @@ row('cast: three Hobbits in all, two tokens, no fourth', () => {
   check('three in all, two tokens', all.length === 3 && toks.length === 2, [H.bf('me'), H.log(/Hobbits|token/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (T326 day D, Tom, Bert, and William: "When Tom, Bert, and William die, if they were a creature, return them to the battlefield.
+// They're an artifact. (They're no longer a creature.)" (read/branch.js 125 "they were"; read/reanimate.js the Enduring cycle's
+// words with artifact))
+console.log("Tom, Bert, and William: die as a creature: back as an artifact, not a creature; destroyed again: stays in the graveyard");
+row('destroyed: back, an artifact and no creature; destroyed again: gone', () => {
+  const H = mk({ me: ['Tom, Bert, and William'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Tom, Bert, and William'); H.settle();
+  g.destroy(g.bf.find(o => o.def.name === 'Tom, Bert, and William')); H.settle();
+  const t = g.bf.find(o => o.def.name === 'Tom, Bert, and William');
+  check('back on the battlefield', !!t, [H.bf('me'), H.log(/Tom|return/i, 6)]);
+  check('an artifact, not a creature', t && !g.isCreature(t) && t.def.types.has('artifact'), t && [g.isCreature(t), [...t.def.types]]);
+  g.destroy(t); H.settle();
+  check('destroyed again: in the graveyard', !g.bf.some(o => o.def.name === 'Tom, Bert, and William') && g.you.graveyard.some(o => o.def.name === 'Tom, Bert, and William'), [H.bf('me'), H.log(/Tom|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

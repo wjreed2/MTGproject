@@ -12558,7 +12558,7 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   if (rd.addSub) (p.addedSubs = p.addedSubs || []).push({ sub: rd.addSub.toLowerCase(), entry: p.bfEntries || 0 });
   if (rd.addColour || rd.addSub) h.dirty();
   // "It's an enchantment. (It's not a creature.)" (the Enduring cycle)
-  if (rd.enchantment && p.def.isCreature) { p.notCreature = true; h.dirty(); g.note(`    ${p.def.name} is an enchantment now, not a creature`); }
+  if (rd.enchantment && p.def.isCreature) { p.notCreature = true; h.dirty(); g.note(`    ${p.def.name} is ${rd.addType ? 'an ' + rd.addType : 'an enchantment'} now, not a creature`); }
   if (p.zone === 'battlefield' && h.isCreature(p) && !hostOf) ctx.returnedCreature = p;   // (T29: "attached to that creature" after it)
   return p;
 }

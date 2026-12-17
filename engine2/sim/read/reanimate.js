@@ -185,6 +185,8 @@ const MODS = [
   // T313 (Reincarnation): "under the control of that creature's owner": the owner of the creature the delayed trigger is about
   [/^under the control of that creature'?s owner\b/, rd => { rd.control = 'evtOwner'; }],
   [/^it'?s an enchantment\b/, rd => { rd.enchantment = true; }],
+  // T326 (Tom, Bert, and William: "They're an artifact. (They're no longer a creature.)"): the Enduring cycle's words with artifact
+  [/^(?:it'?s|they'?re) an artifact$/, rd => { rd.enchantment = true; rd.addType = 'artifact'; }],
   [/^it'?s an? forest land\b/, rd => { rd.faceDownForest = true; }],
   // "… for each card discarded this way" / "for each opponent": the amount is the data's e.n (filter.quantity)
   [/^for each [^.]+$/, rd => { rd.perEach = true; }],
@@ -542,7 +544,7 @@ function classify(e, rd, w, at, def, a) {
   // T313 (Ghouls' Night Out): "They're black Zombies in addition to their other colors and types" after a return of several cards
   { const m = rd.to === 'battlefield' && /\bthey'?re (white|blue|black|red|green) ([a-z]+?)s in addition to their other colou?rs and types\b/.exec(at); if (m && !rd.addColour) { rd.addColour = COLOUR[m[1]]; rd.addSub = m[2][0].toUpperCase() + m[2].slice(1); } }
   if (/\bface down\b[^.]*\.\s*it'?s an? forest land\b/.test(w + '. ' + at)) rd.faceDownForest = true;
-  if (/\bif it was a creature\b/.test(at)) rd.wasCreature = true;
+  if (/\bif (?:it was|they were) a creature\b/.test(at)) rd.wasCreature = true;
   // "If it would leave the battlefield, exile it instead of putting it anywhere else" (Whip of Erebos, Gruesome Encore, Dreams
   // of the Dead): a replacement on the object this returned, for as long as it stays (the op after it that carries those words
   // is this, not one of its own)
