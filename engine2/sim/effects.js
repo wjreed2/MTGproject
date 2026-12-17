@@ -12490,8 +12490,20 @@ function copyPermanent(g, e, ctx) {
     else orig = ctx.copyPick && ctx.copyPick.zone === 'battlefield' ? ctx.copyPick : (() => { const p = lastPick(ctx); return p && p.zone === 'battlefield' && legalTarget(g, p, ctx) ? p : null; })();
     if (!orig) return false;
     const seats = rd.scope.you ? [g] : (g.table ? g.table.games.filter(h => !h.eliminated) : [g]);
-    const them = seats.flatMap(h => h.bf.filter(o => o !== orig && !o.phasedOut && (o.home || h) === h && (rd.scope.token ? o.isToken : rd.scope.types || rd.scope.subs ? kindOk(h, o, (rd.scope.types || []).concat(rd.scope.subs || []), rd.scope.non) : h.isCreature(o))));
+    // (e2 rd.scope.landType 'nonbasic' (March from Velis Vel): a nonbasic land type chosen as it resolves; the AI the one most of
+    // its lands have)
+    let lt = null;
+    if (rd.scope.landType) {
+      const BASIC = ['plains', 'island', 'swamp', 'mountain', 'forest'], cnt = new Map();
+      for (const o of g.bf) if (!o.phasedOut && !g.isForeign(o) && o.def.isLand) for (const x of F.subsOf(g, o)) if (!BASIC.includes(x)) cnt.set(x, (cnt.get(x) || 0) + 1);
+      const opts = [...cnt.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+      lt = opts.length ? (g.isHuman && g.pilot.chooseOption ? g.pilot.chooseOption(g, opts, 'choose a nonbasic land type') : null) || opts[0] : null;
+      if (!lt) { g.note('    no land you control has a nonbasic land type'); return false; }
+      g.note(`    chooses ${lt}`);
+    }
+    const them = seats.flatMap(h => h.bf.filter(o => o !== orig && !o.phasedOut && (o.home || h) === h && (rd.scope.token ? o.isToken : rd.scope.types || rd.scope.subs ? kindOk(h, o, (rd.scope.types || []).concat(rd.scope.subs || []), rd.scope.non) : h.isCreature(o)) && (!lt || F.hasSub(h, o, lt))));
     for (const o of them) becomeCopy(g, o, orig, rd, ctx);
+    if (rd.scope.landType) ctx.last = them.slice();
     if (them.length) g.note(`    ${them.length} ${rd.scope.token ? 'tokens' : 'permanents'} become copies of ${orig.def.name}${untilWords(rd.until)}`);
     return them.length > 0;
   }

@@ -3328,6 +3328,17 @@ row('Endless Whispers', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('March from Velis Vel: choose a nonbasic land type; each land you control of that type becomes a copy of target creature you control and gains haste until end of turn');
+row('March from Velis Vel', () => {
+  const H = mk({ me: ['March from Velis Vel', 'Craw Wurm', 'Azorius Guildgate', 'Boros Guildgate', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cw = H.put('me:Craw Wurm'), um = H.put('me:Azorius Guildgate'), ut = H.put('me:Boros Guildgate'), pl = H.put('me:Plains');
+  H.put('me:March from Velis Vel', 'hand'); H.cast('me:March from Velis Vel', { pool: ['U', 'C', 'C'], aim: 'me:Craw Wurm' }); H.settle();
+  const isCopy = o => /Craw Wurm/.test(o.def.name) && g.chars(o).power === 6 && g.isCreature(o);
+  check("chooses Gate: both Guildgates are copies of Craw Wurm; Plains (basic) is not", isCopy(um) && isCopy(ut) && !isCopy(pl), [um.def.name, ut.def.name, pl.def.name, H.log(/March|chooses|cop/, 6)]);
+  check('the copies have haste; Plains and Craw Wurm do not gain it', [um, ut].every(o => g.hasKw(o, 'haste')) && !g.hasKw(pl, 'haste') && !g.hasKw(cw, 'haste'), [[um, ut, pl, cw].map(o => g.hasKw(o, 'haste')), H.log(/haste|gain/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
