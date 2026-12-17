@@ -3397,6 +3397,17 @@ row('Clay Golem', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Dark Sphere: {T}, sacrifice it: the next time a source of your choice would deal damage to you this turn, prevent half that damage, rounded down');
+row('Dark Sphere', () => {
+  const H = mk({ me: ['Dark Sphere'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ds = H.put('me:Dark Sphere'); const l0 = g.you.life;
+  g.pilot.chooseSource = (gg, c) => c.find(x => x.def.name === 'Lightning Bolt') || c[0];
+  H.resp.me = (gg, v) => { if (!v.top || v.top.g === gg) return null; H.resp.me = null; H.activate('me:Dark Sphere', 0, { keepTurn: true, hold: true }); return null; };
+  H.put('op:Lightning Bolt', 'hand'); H.cast('op:Lightning Bolt', { aim: 'player:me', pool: ['R'], hold: true }); H.settle();
+  check('Lightning Bolt (3): 1 prevented (half, rounded down), I lose 2; Dark Sphere sacrificed', l0 - g.you.life === 2 && ds.zone === 'graveyard', [l0, g.you.life, ds.zone, H.log(/Sphere|prevent|Bolt|damage/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
