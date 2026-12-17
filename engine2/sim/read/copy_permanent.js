@@ -386,6 +386,10 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (/\bfor each (?:creature|opponent|of)\b/.test(t) && !rd.copy.eachOpp) return unread('token copy for each: ' + t);
     // T144: "a copy of up to one target creature" with one target the data marks up to one (Elminster's Simulacrum): none chosen, no copy
     const upOne = rd.copy.of === 'target' && /\bcopy of up to one target\b/.test(t) && !/\bup to (?:\w+) target\b[^]*\bup to\b/.test(t) && e.target && e.target.up_to && (e.target.n_targets || 1) === 1;
+    // T326 batch E (Mythos of Illuna): "If {R}{G} was spent to cast this spell, instead create a token that's a copy of that
+    // permanent, except …": the replacing copy (the branch's "instead", effects.js replaceNext) of the target the copy before it chose
+    // (samePick: no new target)
+    if (/^instead create a token that'?s a copy of that permanent\b/.test(t) && !/\binstead\b/.test(t.slice(8)) && ((a && a.effects) || []).some(x => x && x.op === 'copy_permanent' && x !== e && x.target && x.target.n_targets && /^create a token that'?s a copy of target permanent\.?$/.test(lc(x.text || '').trim()))) { rd.copy = Object.assign({}, rd.copy, { of: 'target' }); rd.samePick = true; return rd; }
     if (/\bn of (?:them|those)\b|\binstead\b|\bthat many\b|\bwhere n is\b/.test(t) || (!upOne && /\bup to (?:\w+) target\b/.test(t))) return unread('token copy: ' + t);
     return rd;
   }

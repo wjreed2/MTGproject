@@ -15328,5 +15328,28 @@ for (const ai of [true, false]) row(`enters: 1 Human, -1 life; White Knight dies
   check('a Human token dying: no trigger', toks().length === 1 && g.you.life === l0 - 2, [toks().length, g.you.life]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Mythos of Illuna: "Create a token that's a copy of target permanent. If {R}{G} was spent to cast this spell, instead create a token
+// that's a copy of that permanent, except the token has "When this token enters, if it's a creature, it fights up to one target creature
+// you don't control."" (read/copy_permanent.js samePick: the replacing copy of the same target; cards.js tokenDef: the fight trigger))
+console.log("Mythos of Illuna: a token copy of target permanent; with {R}{G} spent, instead a copy that fights on entering");
+for (const ai of [true, false]) row(`with {R}{G}: one copy of my Hill Giant, it fights op's Gray Ogre, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Mythos of Illuna', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Hill Giant'); const go = H.put('op:Gray Ogre'); H.settle();
+  if (!ai) H.ans.targets = { seq: [['Hill Giant'], ['Gray Ogre']] };
+  H.cast('me:Mythos of Illuna', { pool: ['U', 'U', 'R', 'G'], aim: 'me:Hill Giant' }); H.settle();
+  const cp = g.bf.filter(x => x.isToken && x.def.name === 'Hill Giant');
+  check('one Hill Giant token copy (not two), alive', cp.length === 1, [cp.length, H.log(/Mythos|copy|token/i, 8)]);
+  check("it fought op's Gray Ogre: the Ogre died", go.zone === 'graveyard', [go.zone, H.log(/fight|Gray Ogre/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('without {R}{G}: one plain copy, no fight', () => {
+  const H = mk({ me: ['Mythos of Illuna', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Hill Giant'); const go = H.put('op:Gray Ogre'); H.settle();
+  H.cast('me:Mythos of Illuna', { pool: ['U', 'U', 'C', 'C'], aim: 'me:Hill Giant' }); H.settle();
+  const cp = g.bf.filter(x => x.isToken && x.def.name === 'Hill Giant');
+  check('one Hill Giant token copy', cp.length === 1, [cp.length, H.log(/Mythos|copy|token/i, 8)]);
+  check('Gray Ogre alive', go.zone === 'battlefield', go.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
