@@ -2724,6 +2724,32 @@ const OPS = {
     const rd = rdDestroy(e, ctx);
     if (rd.form === 'unread') return skip(g, ctx, 'destroy not read: ' + rd.unread);
     if (rd.form === 'by') return false;                                     // totem armor's own words: Game#umbraSave does it
+    if (rd.form === 'bend_piles') {   // T326 (Bend or Break; read/destroy.js): each player's own two piles, an opponent of theirs picks the one destroyed, the other tapped
+      if (ctx.announcing) return false;
+      const games = (g.table ? g.table.games : [g]).filter(h => h && !h.eliminated && !h.over), i = Math.max(0, games.indexOf(g)), order = games.slice(i).concat(games.slice(0, i));
+      const doomed = [], spared = [];
+      for (const h of order) {
+        const ls = h.bf.filter(o => o.def.isLand && !o.isToken);
+        if (!ls.length) continue;
+        // the separating player: the AI makes the piles even (pileSplit; past 14 lands the best alternate), the person is asked
+        const greedy = () => { const v = o => Math.max(0.1, (h.pilot.cardValue ? h.pilot.cardValue(h, o) : 1) || 0.1); return ls.slice().sort((x, y) => v(y) - v(x)).filter((_, k) => k % 2 === 0); };
+        const sp = (h.isHuman && h.pilot.chooseSeparatePiles ? h.pilot.chooseSeparatePiles(h, ls.slice(), h, ctx.src) : null) || (ls.length > 14 ? greedy() : pileSplit(h, ls));
+        const a0 = (sp || []).filter(o => ls.includes(o)), b0 = ls.filter(o => !a0.includes(o));
+        const os = h.livingOpps ? h.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+        const p = os.length > 1 && h.isHuman && h.pilot.chooseNamedOpp ? h.pilot.chooseNamedOpp(h, os, 'chooses which of your piles is destroyed') || os[0] : os[0], c = p && p.game;
+        // the choosing opponent destroys the pile worth more to its owner (pilot.choosePile 'destroy'; the person is asked)
+        const pick = c ? (c.isHuman && c.pilot.choosePile ? c.pilot.choosePile(c, a0, b0, ctx.src, 'destroy', h) : (pileValue(h, b0) > pileValue(h, a0) ? 1 : 0)) : 0;
+        const kill = pick === 1 ? b0 : a0, keep = pick === 1 ? a0 : b0;
+        g.note(`    ${h.name}'s piles: ${a0.map(o => o.def.name).join(', ') || '(none)'} / ${b0.map(o => o.def.name).join(', ') || '(none)'}; ${c ? c.name : 'nobody'} chooses ${kill.map(o => o.def.name).join(', ') || 'the empty pile'}`);
+        for (const o of kill) doomed.push([h, o]); for (const o of keep) spared.push([h, o]);
+      }
+      { const T = g.table, LB = T || g, own = !LB.lookBack; if (own) LB.lookBack = [];   // destroyed at the same time (603.10a)
+        try { for (const [h, o] of doomed) if (o.zone === 'battlefield') h.destroy(o, { src: ctx.src }); } finally { if (own) LB.lookBack = null; } }
+      for (const [h, o] of spared) if (o.zone === 'battlefield' && !o.tapped) { o.tapped = true; h.dirty(); h.tappedNow([o], { tapper: g }); }
+      ctx.removedAll = (ctx.removedAll || []).concat(doomed.map(x => x[1]).filter(o => o.zone !== 'battlefield'));
+      g.sba(); if (g.table) g.table.settle();
+      return doomed.length + spared.length > 0;
+    }
     if (rd.form === 'granter') {                                            // T326 (read/destroy.js 'granter'): Heliod's Punishment
       const gr = ctx.granter;
       if (ctx.announcing) return !!gr;
@@ -6242,7 +6268,7 @@ const OPS = {
       for (const s of h.sources()) {
         const o = s.obj;
         if (!o || !o.def.isLand || o.tapped || s.oneShot || s.noTap || s.life || s.pain || s.hurts || s.extra || !(s.units || []).length) continue;
-        o.tapped = true;
+        o.tapped = true; h.tappedNow([o], { tapper: h });
         for (const u of s.units) h.you.pool.push(String(u).length > 1 && /^[WUBRGC]+$/.test(String(u)) ? String(u)[0] : u);
       }
       const lost = h.you.pool.slice(); h.you.pool = [];

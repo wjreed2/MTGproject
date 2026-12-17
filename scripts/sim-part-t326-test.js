@@ -17243,5 +17243,20 @@ row("Fight or Flight: op's Craw Wurm, Hill Giant, Gray Ogre split; the other pil
   check("the banned ones can't attack and stayed untapped (didn't attack)", why && why.every(Boolean) && tapped.every(t => !t), [why, tapped]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Bend or Break: "Each player separates all nontoken lands they control into two piles. For each player, one of their piles is chosen
+// by one of their opponents of their choice. Destroy all lands in the chosen piles. Tap all lands in the other piles."
+// (read/destroy.js 'bend_piles'; read/tap.js by destroy))
+console.log("Bend or Break: each player's lands split in two; an opponent picks the pile destroyed; the rest tapped");
+row("Bend or Break: me 4 lands, op 2 lands, op2 none: half of each destroyed, the rest tapped", () => {
+  const H = mk({ me: ['Bend or Break', 'Mountain', 'Mountain', 'Forest', 'Island'], op: ['Plains', 'Swamp'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const mine = ['me:Mountain', 'me:Mountain', 'me:Forest', 'me:Island'].map(n => H.put(n)), theirs = ['op:Plains', 'op:Swamp'].map(n => H.put(n)); H.settle();
+  H.cast('me:Bend or Break', { keepTurn: true, pool: ['R', 'C', 'C', 'C'] });
+  const st = L => [L.filter(x => x.zone !== 'battlefield').length, L.filter(x => x.zone === 'battlefield' && x.tapped).length, L.filter(x => x.zone === 'battlefield' && !x.tapped).length];
+  const a = st(mine), b = st(theirs);
+  check('mine: some destroyed, the rest tapped, none untapped', a[0] >= 1 && a[0] + a[1] === 4 && a[2] === 0, [a, H.log(/piles|Bend/i, 6)]);
+  check("op's: one destroyed, one tapped", b[0] === 1 && b[1] === 1 && b[2] === 0, b);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
