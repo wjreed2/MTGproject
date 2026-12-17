@@ -1689,7 +1689,8 @@ function quantity0(g, n, ctx, dflt) {
     if (of.allGy && of.zone === 'graveyard') { const sub = Object.assign({}, of, { allGy: undefined, controller: null, all: undefined }); return (g.table ? g.table.games : [g]).reduce((s, h) => s + h.you.graveyard.filter(o => matches(h, sub, o, ctx && ctx.src)).length, 0); }
     let k = select(g, of, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj).length;
     // "…for each creature on the battlefield": everyone's, at a table.
-    if (g.table && of.all && (!of.controller || of.controller === 'any') && (!of.zone || of.zone === 'battlefield')) k += g.foreignBf().filter(o => matches(g, Object.assign({}, of, { controller: null }), o, ctx && ctx.src)).length;
+    // (T326 day A: "face-down creatures on the battlefield", Ixidron: the words say every player's too)
+    if (g.table && (of.all || /\bon the battlefield$/i.test(String(of.text || '').trim())) && (!of.controller || of.controller === 'any') && (!of.zone || of.zone === 'battlefield')) k += g.foreignBf().filter(o => matches(g, Object.assign({}, of, { controller: null }), o, ctx && ctx.src)).length;
     return k;
   }
   // "Add {R} for each card in target opponent's hand" filed as a formula (Rousing Refrain): the chosen player's hand (effects handCountKey)

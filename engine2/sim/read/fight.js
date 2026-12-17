@@ -89,6 +89,8 @@ function readWords(s) {
   else if (/^that creature$/.test(head)) who = 'it';
   else if (/^(?:enchanted|equipped) creature$/.test(head)) who = 'attached';
   else if ((m = /^target ((?:[a-z]+ )*?)(?:creature )?you control( with a \+1\/\+1 counter on it)?$/.exec(head))) { who = 'target_own'; ownWords = (m[1] + (m[2] || '')).trim() || null; }
+  // T326 day A (Earth Rumble): "up to one target creature you control fights target creature an opponent controls" (none may be chosen: no fight)
+  else if ((m = /^up to one target ((?:[a-z]+ )*?)(?:creature )?you control$/.exec(head))) { who = 'target_own'; ownWords = m[1].trim() || null; return Object.assign({ who, mutual: 'fight', may, ownUpTo: true }, ownWords ? { ownWords } : {}, v); }
   // T326 (Tovolar's Packleader): "Another target Wolf or Werewolf you control fights target creature you don't control": not the source
   else if ((m = /^another target ((?:[a-z]+ )*?)(?:creature )?you control$/.exec(head))) { who = 'target_own'; ownWords = m[1].trim() || null; return Object.assign({ who, mutual: 'fight', may, otherOwn: true }, ownWords ? { ownWords } : {}, v); }
   else if (/^target creature$/.test(head) && v.vs === 'other') { who = 'target_any'; }

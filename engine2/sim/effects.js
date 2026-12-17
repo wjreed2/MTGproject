@@ -2229,7 +2229,7 @@ function connive(g, e, ctx, rd) {
     const f = rd.tgt || (e.target && e.target.object && (e.target.object.types || e.target.object.sub) ? e.target.object : null) || { types: ['creature'] };
     const n = rd.conniver === 'targets' ? Math.max(0, F.quantity(g, e.n, ctx, 1) || 0) : 1;
     const legal = () => g.bf.concat(g.table ? g.foreignBf() : []).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx));
-    objs = chosen(g, e, ctx, () => { const c = legal(); const own = c.filter(o => !g.isForeign(o)); return (g.pilot.chooseCreatures ? g.pilot.chooseCreatures(g, own.length ? own : c, Math.min(n, c.length), 'connive', ctx, 'connive', rd.conniver === 'targets' ? { min: Math.min(n, (own.length ? own : c).length) } : undefined) : (own.length ? own : c).slice(0, n)) || []; });
+    objs = chosen(g, e, ctx, () => { const c = legal(); const own = c.filter(o => !g.isForeign(o)); if (rd.upTo && !c.length) return []; return (g.pilot.chooseCreatures ? g.pilot.chooseCreatures(g, own.length ? own : c, Math.min(n, c.length), 'connive', ctx, 'connive', rd.conniver === 'targets' ? { min: Math.min(n, (own.length ? own : c).length) } : undefined) : (own.length ? own : c).slice(0, n)) || []; });
     if (ctx.announcing) return false;
   } else if (ctx.announcing) return false;
   else if (rd.conniver === 'self') objs = ctx.src ? [ctx.src] : [];
@@ -2293,6 +2293,7 @@ const RDI = require('./read/discard');
 function discardOp(g, e, ctx) {
   const rd = e.rd && e.rd.form ? e.rd : RDI.readIn(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, ctx.src && ctx.src.def);
   if (ctx.announcing && rd && rd.form !== 'unread' && rd.who === 'target_players') { announceTargetPlayers(g, e, ctx, rd); return false; }   // T75
+  if (rd && rd.form === 'connive') return connive(g, e, ctx, rd.connive);   // T326 day A (Unstable Experiment; read/discard.js)
   if (ctx.announcing) return false;                                  // a discard targets no object (player targets: chosenPlayer)
   if (!rd || rd.form === 'unread') return skip(g, ctx, 'discard not read: ' + ((rd && rd.unread) || e.text || ''));
   if (rd.form === 'by') return false;                               // connive / recruit / learn, a cost, a branch's "unless"
@@ -5283,6 +5284,13 @@ const OPS = {
     if (rd.unread) return skip(g, ctx, 'put_counter: ' + rd.unread);
     if (rd.form === 'suspect_made') { if (ctx.announcing) return false; const os = (ctx.last || []).filter(o => o && o.isToken && o.zone === 'battlefield'); for (const o of os) { o.suspected = true; (o.home || g).dirty(); g.note(`    suspect ${o.def.name}`); } return os.length > 0; }   // e2 (Case of the Stashed Skeleton)
     if (e.kwAct && e.kwAct.unread) return ctx.announcing ? false : skip(g, ctx, e.kwAct.name + ' not read: ' + e.kwAct.unread);   // K3: support X (read/keyword.js actions)
+    if (rd.form === 'votes_each') {   // T326 day A (Trap the Trespassers): that many counters on each permanent voted for
+      if (ctx.announcing) return false;
+      const per = (ctx.votes && ctx.votes.per) || new Map(), hit = [];
+      for (const [o, n] of per) if (o && o.zone === 'battlefield' && n > 0) { (o.home || g).putCounters(o, { [rd.kind]: n }, { by: g }); hit.push(o); g.note(`    ${n} ${rd.kind} counter${n === 1 ? '' : 's'} on ${o.def.name}`); }
+      if (rd.tapAfter) { const tp = hit.filter(o => o.zone === 'battlefield' && !o.tapped); for (const o of tp) o.tapped = true; if (tp.length) { g.dirty(); if (g.tappedNow) g.tappedNow(tp); } }
+      ctx.last = hit; return hit.length > 0;
+    }
     const kind = rd.kind || '+1/+1';
     const by = { by: g };
     if (rd.form === 'time_each') return ctx.announcing ? false : timeEach(g, ctx, rd.n, 1);   // T326: Dust of Moments
@@ -6535,6 +6543,13 @@ const OPS = {
       const o = objs[0];
       if (!o || o.zone !== 'battlefield' || o.faceDown || o.frontDef || !may()) return false;      // (a double-faced permanent can't be turned face down)
       (o.home || g).putFaceDown(o, 'turned', rd.as); return true;
+    }
+    if (rd.form === 'face_down' && sc.k === 'each') {   // T326 day A (Ixidron): every other nontoken creature, each player's
+      if (ctx.announcing) return false;
+      const os = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => o !== src && o.zone === 'battlefield' && !o.isToken && !o.faceDown && !o.frontDef && (o.home || g).isCreature(o));
+      for (const o of os) (o.home || g).putFaceDown(o, 'turned');
+      if (os.length) g.note(`    turns ${os.length} creature${os.length === 1 ? '' : 's'} face down`);
+      return os.length > 0;
     }
     if (rd.form === 'face_down') {
       if (ctx.announcing) return false;
@@ -7927,13 +7942,15 @@ const OPS = {
     if (rd.form === 'opp_punish') {   // T326 (Zoyowa Lava-Tongue): each opponent discards a card, sacrifices a permanent, or takes the damage
       if (ctx.announcing) return false;
       const opps = g.table ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+      const dmg = rd.dmg === 'power' ? (ctx.src && ctx.src.zone === 'battlefield' ? Math.max(0, g.chars(ctx.src).power) : Math.max(0, (ctx.src && ctx.src.lastPower) || 0)) : rd.dmg;   // (T326 day A: Osseous Sticktwister, its power as it resolves; gone: as it last existed)
+      const sacPool = h => h.bf.filter(o => !rd.nonland || !o.def.isLand);
       for (const p of opps) { const h = p.game;
-        let pick = h.pilot.choosePunisher ? h.pilot.choosePunisher(h, ['discard', 'sacrifice', 'damage'], ctx.src, rd.dmg) : null;
+        let pick = h.pilot.choosePunisher ? h.pilot.choosePunisher(h, ['discard', 'sacrifice', 'damage'], ctx.src, dmg) : null;
         if (!pick) { const cheap = h.you.hand.filter(o => o.def.isLand).length > 2 || h.you.hand.length > 4; const fod = h.bf.filter(o => o.isToken || (o.def.isLand && h.bf.filter(x => x.def.isLand).length > 5));
-          pick = h.you.life > rd.dmg * 4 ? 'damage' : cheap && h.you.hand.length ? 'discard' : fod.length ? 'sacrifice' : h.you.hand.length ? 'discard' : h.bf.length ? 'sacrifice' : 'damage'; }
+          pick = h.you.life > dmg * 4 ? 'damage' : cheap && h.you.hand.length ? 'discard' : fod.filter(o => sacPool(h).includes(o)).length ? 'sacrifice' : h.you.hand.length ? 'discard' : sacPool(h).length ? 'sacrifice' : 'damage'; }
         if (pick === 'discard' && h.you.hand.length) { const c = (h.pilot.chooseDiscard(h, 1, ctx.src) || [])[0] || h.you.hand[0]; if (c && h.discard(c, { by: g })) { g.note(`    ${h.name} discards ${c.def.name}`); continue; } }
-        if (pick === 'sacrifice' && h.bf.length) { const c = (h.pilot.chooseSacrifice(h, h.bf.slice(), 1, null) || [])[0] || h.bf[0]; if (c && h.sacrifice(c)) { g.note(`    ${h.name} sacrifices ${c.def.name}`); continue; } }
-        g.note(`    ${h.name} didn't: ${rd.dmg} damage`); g.damageOpp(p, rd.dmg, { damage: true, src: ctx.src });
+        if (pick === 'sacrifice' && sacPool(h).length) { const pool = sacPool(h); const c = (h.pilot.chooseSacrifice(h, pool.slice(), 1, null) || []).find(x => pool.includes(x)) || pool[0]; if (c && h.sacrifice(c)) { g.note(`    ${h.name} sacrifices ${c.def.name}`); continue; } }
+        g.note(`    ${h.name} didn't: ${dmg} damage`); if (dmg > 0) g.damageOpp(p, dmg, { damage: true, src: ctx.src });
       }
       return true;
     }
@@ -9972,6 +9989,16 @@ function shapeOp(g, e, ctx, rdOver) {
   }
   if (rd.form === 'by') return ctx.announcing ? false : shapeBy(g, e, ctx, rd);
   if (rd.form === 'cda') return false;
+  if (rd.form === 'face_down_targets') {   // T326 day A (Illithid Harvester; read/change_type.js): any number of target tapped nontoken creatures
+    const legal = () => (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && o.tapped && !o.isToken && !o.faceDown && !o.frontDef && legalTarget(g, o, ctx));
+    const objs = chosen(g, e, ctx, () => { const c = legal(); if (g.isHuman && g.pilot.chooseCreatures) return (g.pilot.chooseCreatures(g, c, c.length, 'turn face down') || []).filter(o => c.includes(o));
+      return c.filter(o => g.isForeign(o) && ((o.home || g).chars(o).power > 2 || (o.def.mv || 0) > 2)); });   // the AI: the opponents' creatures a 2/2 is worse than
+    if (ctx.announcing) return false;
+    const done = (objs || []).filter(o => o && o.zone === 'battlefield' && o.tapped && !o.faceDown && !o.frontDef);
+    for (const o of done) (o.home || g).putFaceDown(o, 'turned', rd.as);
+    (ctx.shapeDid = ctx.shapeDid || new Set()).add(e); ctx.last = done;
+    return done.length > 0;
+  }
   if (rd.form === 'text_change') {
     // 612: one creature type of the creature the step before took is replaced on its type line. A type its rules text
     // names is a change to that text the engine does not make (a gap).
@@ -12281,7 +12308,8 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   // Aura stays (303.4f), an Equipment enters unattached
   const tokHost = rd.attachedTo === 'that token' ? (ctx.thatToken && ctx.thatToken.zone === 'battlefield' ? ctx.thatToken : null) : undefined;
   if (tokHost !== undefined && tokHost && o.def.isAura && ctl.enchantOk(Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' }), tokHost, { untargeted: true }) !== true) { g.note(`    ${o.def.name} can't enchant ${tokHost.def.name}: it stays in the graveyard (303.4f)`); return null; }
-  const hostOf = tokHost !== undefined ? tokHost : rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : yoursHost !== undefined ? yoursHost : thatHost;
+  const tgtHost = rd.attachedTo === 'target creature' ? (ctx.tgtHost && ctx.tgtHost.zone === 'battlefield' ? ctx.tgtHost : null) : undefined;   // T326 day A (gyReturn 'self')
+  const hostOf = tgtHost !== undefined ? tgtHost : tokHost !== undefined ? tokHost : rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : yoursHost !== undefined ? yoursHost : thatHost;
   if (thatHost !== undefined && o.def.isAura && thatHost && (ctl.enchantOk(Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' }), thatHost, { untargeted: true }) !== true)) { g.note(`    ${o.def.name} can't enchant ${thatHost.def.name}: it stays in the graveyard (303.4f)`); return null; }
   if (thatHost === null && !o.def.isAura) { g.note(`    ${o.def.name}: the creature is gone, it is not returned attached`); }
   if (o.def.isAura && hostOf !== undefined) {
@@ -12613,6 +12641,17 @@ function gyReturn(g, e, ctx) {
     }
     case 'self': {
       // "Return this card from your graveyard …": only while it is in a graveyard
+      // T326 day A (Gryff's Boon): "… attached to target creature": the creature is targeted as the ability is put on the stack (an
+      // Aura: one it could enchant); no longer a legal target as it resolves, and the ability does nothing (608.2b)
+      if (rd.attachedTo === 'target creature') {
+        const me = ctx.src, cands = () => (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(x => x.zone === 'battlefield' && x !== me && (x.home || g).isCreature(x) && legalTarget(g, x, ctx)
+          && (!me || !me.def.isAura || (x.home || g).enchantOk(Object.assign({}, me, { home: g, attachedTo: null, zone: 'stack' }), x, { untargeted: true }) === true));
+        const pickF = () => { const cs = cands(); return cs.length ? ((g.pilot.chooseCreatures(g, cs, 1, 'attach', ctx) || []).filter(x => cs.includes(x)).slice(0, 1)) : []; };
+        if (ctx.announcing) { chosen(g, e, ctx, pickF); return false; }
+        const host = (chosen(g, e, ctx, pickF) || [])[0];
+        if (!host || !cands().includes(host)) { g.note(`    ${me ? me.def.name : 'it'}: its target is gone (608.2b)`); return false; }
+        ctx.tgtHost = host;
+      }
       if (ctx.announcing) return false;
       const o = ctx.src;
       if (!o || o.zone !== (rd.selfZone || 'graveyard')) return false;
@@ -12899,6 +12938,7 @@ function grant(g, o, rd, ctx, grp) {
   o.playGroup = grp || null;
   if (rd.anyMana) o.anyMana = true;
   o.playFree = !!rd.free;
+  o.playAffinity = rd.affinity || null;                          // T326 day A (Chiss-Goria): "If you do, it has affinity for artifacts"
   o.playUndaunted = !!rd.undaunted;                             // T326: "That spell has undaunted" (Durnan; Game#spellCost)
   o.playLess = rd.costLess || 0;                                 // T248: "Spells you cast this way cost {2} less" (Urianger Augurelt)
   if (rd.payLife) o.playLife = o.def.isLand ? false : true;      // T301: "pay life equal to that spell's mana value rather than pay its mana cost" (Xander's Pact)
@@ -13083,14 +13123,15 @@ function castNow(g, e, ctx, rd, ff) {
   if (rd.targeted && (rd.pool === 'gy' || rd.pool === 'opp_gy')) {
     const pw = () => (rd.pwCap && ctx.src ? g.chars(ctx.src).power : null);
     const cands = () => {
-      const zs = rd.pool === 'gy' ? [g] : (g.table ? g.livingOpps().map(p => p.game) : []);
+      const zs = rd.pool === 'gy' ? (rd.anyGy && g.table ? [g].concat(g.livingOpps().map(p => p.game)) : [g]) : (g.table ? g.livingOpps().map(p => p.game) : []);   // (T326 day A anyGy: "from a graveyard", Halo Forager)
+      const xv = rd.mvX ? (g._runX != null ? g._runX : ctx.x) : null; if (rd.mvX && xv == null) return [];   // (T326 day A mvX: "with mana value X", the X paid)
       const nm = rd.sameNameEvt ? (ctx.evt && ctx.evt.obj && ctx.evt.obj.def && ctx.evt.obj.def.name) || null : null;   // T326 (Harness the Storm)
       if (rd.sameNameEvt && !nm) return [];
       // T326 (Gale): the card of the other type than the spell the trigger is about (an instant and sorcery spell is both: none)
       const ev = rd.otherTypeEvt ? ctx.evt && ctx.evt.obj && ctx.evt.obj.def : null; if (rd.otherTypeEvt && !ev) return [];
       const other = ev ? (ev.types.has('instant') && !ev.types.has('sorcery') ? 'sorcery' : ev.types.has('sorcery') && !ev.types.has('instant') ? 'instant' : null) : null;
       if (rd.otherTypeEvt && !other) return [];
-      return zs.flatMap(h => h.you.graveyard.filter(o => o !== ctx.src && !o.def.isLand && F.matches(h, ff, o, ctx.src) && (!rd.permOnly || o.def.isPermanent) && (pw() == null || o.def.mv <= pw()) && (!nm || o.def.name === nm) && (!other || o.def.types.has(other))));
+      return zs.flatMap(h => h.you.graveyard.filter(o => o !== ctx.src && !o.def.isLand && F.matches(h, ff, o, ctx.src) && (!rd.permOnly || o.def.isPermanent) && (pw() == null || o.def.mv <= pw()) && (xv == null || (o.def.mv || 0) === xv) && (!nm || o.def.name === nm) && (!other || o.def.types.has(other))));
     };
     const pick = chosen(g, e, ctx, () => {
       const c = cands();
@@ -13100,7 +13141,7 @@ function castNow(g, e, ctx, rd, ff) {
     if (ctx.announcing) return false;
     const o = (pick || []).find(x => x && x.zone === 'graveyard');
     if (!o) return false;
-    if (rd.pool === 'gy') return rd.free ? castFreeNow(g, [o], 1, { exileAfter: rd.exileAfter && (!rd.exileKinds || rd.exileKinds.some(k => o.def.types.has(k))), force: true }) > 0 : castPaidNow(g, o, rd, ctx);   // (T326 exileKinds: Scholar of the Lost Trove)
+    if (rd.pool === 'gy' && (!o.home || o.home === g)) return rd.free ? castFreeNow(g, [o], 1, { exileAfter: rd.exileAfter && (!rd.exileKinds || rd.exileKinds.some(k => o.def.types.has(k))), force: true }) > 0 : castPaidNow(g, o, rd, ctx);   // (T326 exileKinds: Scholar of the Lost Trove)
     const h = o.home, p = g.borrow(h, o, 'quiet');
     if (!p) return false;
     p.anyMana = rd.anyMana;
@@ -14797,7 +14838,7 @@ function voteAt(g, ctx) {
   }
   if (hidden.length) { g.note(`    the ${V.round ? 'choices' : 'votes'} are revealed:`); for (const s of hidden) g.note(s); }
   const best = Math.max(0, ...per.values());
-  ctx.votes = { counts, top: best ? [...per].filter(([, v]) => v === best).map(([o]) => o) : [], byVoter };
+  ctx.votes = { counts, top: best ? [...per].filter(([, v]) => v === best).map(([o]) => o) : [], byVoter, per };   // (T326 day A per: the votes each permanent got)
   // T344: "Whenever players finish voting" (701.38: Erestor of the Council, Model of Unity, Grudge Keeper; cards.js votes_finished):
   // every seat hears it once the vote is done, with who voted for what (a choice round, "each opponent chooses", is no vote)
   if (!V.round && byVoter.length && g.table) for (const h of g.table.games) if (h && !h.eliminated && !h.over) h.emit('votes_finished', { controller: 'you', votes: ctx.votes });
@@ -15177,7 +15218,7 @@ function runList0(g, list, ctx) {
         // the AI pays the largest X with a legal target, none at all when no X has one (the person chooses X themselves)
         if (k > 0 && !g.isHuman) {
           const effsX = (leaf ? list.slice(list.indexOf(e)) : e.sub).map(x => (x === e && leaf ? Object.assign({}, x, { condition: null }) : x));
-          if (effsX.some(x => x && x.target && /\bmana value x\b/i.test(String((x.target.object && x.target.object.text) || '')))) {
+          if (effsX.some(x => x && ((x.target && /\bmana value x\b/i.test(String((x.target.object && x.target.object.text) || ''))) || (x.op === 'play_from_zone' && (RPZ.of(x, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def) || {}).mvX)))) {   // (T326 day A: Halo Forager's cast target, read/play_from_zone.js mvX)
             const was = g._runX; let j = k;
             try { for (; j > 0; j--) { g._runX = j; if (g.targetsAvailable(effsX, ctx.src)) break; } } finally { g._runX = was; }
             k = j;

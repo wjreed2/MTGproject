@@ -168,6 +168,12 @@ function classify(e, rd, w0, at, def, a) {
 
   // the keyword actions read/draw.js owns (connive / recruit / learn: their discard is done there)
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // T326 day A (Unstable Experiment): "…, then up to one target creature you control connives." filed as this discard (its
+  // reminder's +1/+1 counter as its sub): the connive itself (701.50; effects.js connive), the sub is its counter
+  if (/^(?:then )?up to one target creature you control connives$/.test(w || '')) {
+    for (const x of [].concat(e.sub || [])) if (x && (x.op === 'put_counter' || x.op === 'branch')) x.rdBy = 'connive';
+    return set('connive', { connive: { form: 'connive', conniver: 'target', upTo: true, tgt: { types: ['creature'], controller: 'you' }, n: { kind: 'fixed', value: 1 } } });
+  }
   // a replacement's "instead" (Mox Diamond's "discard a land card instead", Library of Leng): not a discard that runs here
   if (a && a.kind === 'replacement' && oppDiscardLine(at)) return set('by', { by: 'replacement' });   // Game#discard (oppDiscardOf)
   if (a && a.kind === 'replacement' && LENG.test(lc(at).trim())) return set('by', { by: 'replacement' });   // e2: Game#discard (lengOf)
