@@ -78,6 +78,10 @@ function turnWhen(once, h, raw) {
   if (once) { if (h === 'attack') event = 'you_attack'; else if (/^cast (?:an? )?[a-z{}' -]*spell\b/.test(h) && !/^cast an? [a-z]+(?: or [a-z]+)? spell$/.test(h) && !/\bor activate\b|\bcast an? [a-z]+ spell, cast\b/.test(h)) event = 'cast_spell'; }
   else if (/^(?:a|an|another|one or more) [a-z ]+? (?:you control )?enters?$/.test(h)) event = 'etb';
   else if (/^you cast (?:a|an) (?:[a-z]+ )?spell$/.test(h)) event = 'cast_spell';
+  // T326: "Whenever you cast a spell with mana value 5 or greater this turn" (Battle of Frost and Fire III), "Whenever a creature you
+  // control attacks alone this turn" (The Last Ronin III): heads read by read/trigger_cast_spell.js / trigger_attack.js
+  else if (/^you cast (?:a|an) (?:[a-z]+ )?spell with mana value \d+ or (?:greater|less)$/.test(h)) event = 'cast_spell';
+  else if (/^a creature you control attacks alone$/.test(h)) event = 'attack';
   else if (/^(?:a|an) (?:[a-z]+ )?(?:creature|[a-z]+ you control) attacks$/.test(h)) event = 'attack';
   else if (/^(?:a|an|another) (?:[a-z]+ )?creature (?:you control )?dies$/.test(h)) event = 'dies';   // (T211: "a creature you control dies", Waltz of Rage)
   // T265: "until your next turn / until end of turn, whenever a creature becomes tapped / is dealt damage, destroy it" (Don't
@@ -133,6 +137,7 @@ const READ = [
   [/^activate only (?:as a sorcery|as an instant|once each turn)(?: and only (?:as a sorcery|once each turn))*\.?$/, () => ({ k: 'act_timing' })],
   // T174: "If the {1}{B} cost was paid" (the Masteries): the spell was cast for that alternative cost (Game#cast obj.altPaid)
   [/^if the ((?:\{[^}]+\})+) cost was paid$/, m => ({ k: 'alt_paid', cost: m[1] })],
+  [/^if that cost wasn'?t paid$/, () => ({ k: 'alt_paid', cost: null, neg: true })],   // T326 Ingenious Mastery: the other arm of "If the {2}{U} cost was paid" (its mana cost was paid: no alternative cost)
   // T174: "If it's a creature card that shares a creature type with a creature you control" (Descendants' Path: the card revealed;
   // its type, and any creature you control, changeling sharing every type)
   [/^if it'?s an? (creature|[a-z]+ creature) card that shares a creature type with a creature you control$/, m => ({ k: 'shares_ctype', yours: true, type: m[1].split(' ')[0] })],
@@ -244,6 +249,12 @@ const READ = [
   [/^if (this spell'?s|its) madness cost was paid$/, () => ({ k: 'paid', what: 'madness' })],
   [/^if (?:you paid the offspring cost|it was cast with its offspring cost paid)$/, () => ({ k: 'paid', what: 'offspring' })],
   [/^if (?:this spell'?s additional cost was paid|evidence was collected)$/, () => ({ k: 'paid', what: 'additional' })],   // T246: an optional additional cost (Game#cast obj.addPaid; waterbend's own path in effects.js runList)
+  [/^pay ((?:\{[^}]+\})+)\. if you don'?t$/, m => readText("if you don't pay " + m[1])],   // T326 Intervention Pact: a pact's upkeep line with its payment first (as Pact of Negation's "If you don't pay {3}{U}{U}")
+  [/^if (?:this (?:creature|spell)'?s|its) emerge cost was paid$/, () => ({ k: 'paid', what: 'emerge' })],   // T326 Adipose Offspring (Game#cast obj.emerged)
+  // T326: a modal's "If <condition>, choose both instead." filed whole as a branch's condition (Pyrrhic Strike; read/modal.js moreBranch:
+  // the modal widens its choice, effects.js): the condition is its own words
+  [/^(if .+?), (?:you may )?choose (?:two|both|any number|one or more) instead$/, m => { const r = readText(m[1]); return r.k !== 'text' ? r : null; }],
+  [/^if the buyback cost was paid$/, () => ({ k: 'paid', what: 'buyback' })],   // T326 (Fanning the Flames: the keyword line filed as a branch; Game#cast obj.buyback)
   [/^if this spell was foretold$/, () => ({ k: 'paid', what: 'foretold' })],
   [/^if tribute (wasn'?t|was) paid$/, m => ({ k: 'paid', what: 'tribute', neg: /n/.test(m[1]) })],   // K5 tribute (702.104b): Game#_entered records obj.tributePaid
   [/^(unless|if) it escaped$/, m => ({ k: 'paid', what: 'escaped', neg: m[1] === 'unless' })],
@@ -579,6 +590,9 @@ const READ = [
   // player's side (effects.js runList, the opponent tax: per)
   [/^(?:that player|that opponent) may pay \{1\} for each (artifact|creature|land|enchantment) they control\. if they don'?t$/, m => ({ k: 'opp_tax', per: m[1] })],
   [/^(?:that player|that opponent) may pay \{x\}, where x is the number of cards in their hand\. if they don'?t$/, () => ({ k: 'opp_tax', per: 'hand' })],
+  // T326: a chain spell's payment by the player it acted on (Chain Lightning "that player or that permanent's controller may pay {R}{R}",
+  // String of Disappearances / Chain Stasis "that creature's controller may pay {U}{U}"): who 'about' (effects.js aboutPayer)
+  [/^(?:then )?(?:that player or that permanent'?s controller|that (?:creature|permanent)'?s controller) may pay ((?:\{(?:\d+|[wubrgc])\})+)(?:\. if the player does)?$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: 0, who: 'about' })],
   [/^that player may pay ((?:\{(?:\d+|[wubrgc])\})+)(?: or (\d+) life)?\. if the player does$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: m[2] ? +m[2] : 0 })],   // ("{R}{R} or 2 life": Emberwilde Djinn)
   [/^(?:that player|they) may pay \{(\d+)\}\. if (?:the player|they) (?:doesn'?t|don'?t)$/, m => ({ k: 'tax_may', n: +m[1] })],
   // P33h: "If the sacrificed creature was a Human" (Falkenrath Aristocrat), "was legendary" (Nasty End), "If the sacrificed
@@ -768,7 +782,8 @@ const READ_TAIL = [
   [/^if it isn'?t your main phase$/, () => ({ k: 'main_phase', neg: true })],
   [/^if it'?s a combat phase$/, () => ({ k: 'combat_phase' })],
   [/^if you have the initiative$/, () => ({ k: 'initiative' })],
-  [/^if (?:his|her|its|their|this creature'?s) sneak cost was paid$/, () => ({ k: 'sneak_paid' })],   // Leonardo, Leader in Blue
+  [/^if (?:his|her|its|their|this (?:creature|spell)'?s) sneak cost was paid( this turn)?$/, m => ({ k: 'sneak_paid', turn: !!m[1] || undefined })],   // Leonardo, Leader in Blue; T326: The Last Ronin's Technique (the spell), Karai (this turn: the turn it entered)
+  [/^if (?:that creature|it) was cast for its warp cost$/, () => ({ k: 'warp_cast' })],   // T326 Full Bore: the creature this effect acts on (Game#_resolveSpell obj.warpedIn)
   [/^if it enlisted a creature this combat$/, () => ({ k: 'enlisted' })],   // Aradesh, the Founder (Game#enlist)
   [/^if it (?:didn'?t|did not) die$/, () => ({ k: 'ltb_died', neg: true })],   // Taeko, the Patient Avalanche: the leaving was (not) a death
   [/^if you or a player you'?re attacking has the initiative$/, () => ({ k: 'initiative', orAttacked: true })],   // Undercellar Sweep
@@ -915,6 +930,7 @@ const READ_TAIL = [
   [/^if target (?:attacking )?creature (?:token )?is the chosen (?:creature )?type$/, () => ({ k: 'it_chosen_type' })],
   // T16: after a fight, the other creature's excess (effects.js fight records it: The Last Agni Kai)
   [/^if the creature (?:the|an) opponent controls is dealt excess damage this way$/, () => ({ k: 'excess_way' })],
+  [/^when excess damage is dealt to the creature (?:the|an) opponent controls this way$/, () => ({ k: 'excess_way' })],   // T326 (Rhino's Rampage: the fight's, as The Last Agni Kai's)
   // T5: "If it's a card of the chosen type" (Gathering Stone): the card just looked at / revealed, of the creature type its source chose
   [/^if it'?s a card of the chosen (?:creature )?type$/, () => ({ k: 'last_chosen' })],
   // T5: "If the player is your opponent and has four or more cards in hand" (Fevered Visions: each player's end step)
@@ -1356,7 +1372,7 @@ const FLOW = [
   [/^when you (?:next cast an?|cast your next) ([a-z]+)(?: or ([a-z]+))? spell this turn$/i, true],   // 24 (effects.js)
   [/^at the beginning of (the|your) next (end step|upkeep)$/i, true],   // 25 (effects.js)
   [/^if that'?s another creature$/i, true],   // 26 (effects.js)
-  [/^when that creature dies this turn$/i, true],   // 27 (effects.js)
+  [/^when(?:ever)? (?:that creature|it|this creature|a creature dealt damage this way) dies(?: under your control)? this turn$/i, true],   // 27 (effects.js; T326: "it … under your control" Desperate Measures, "this creature" Golden Guardian, "whenever a creature dealt damage this way" Ghired's Belligerence)
   [/^if (?:that|the|an? (?:permanent|artifact|creature|enchantment|planeswalker|battle|land|instant|sorcery)(?:(?:,|,? or) (?:artifact|creature|enchantment|planeswalker|battle|land|instant|sorcery))*) spell is countered this way$/i, true],   // 28 (effects.js; T171: "the spell", Delay)
   [/^at end of combat$/i, true],   // 29 (effects.js)
   [/^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep)$/i, true],   // 30 (effects.js)

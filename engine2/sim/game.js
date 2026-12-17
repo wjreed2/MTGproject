@@ -1385,7 +1385,7 @@ class Game {
       if (obj.frontDef) { backLeft = obj.def; obj.def = obj.frontDef; obj.frontDef = null; } obj.cloneUntil = null; obj.copyFx = null; obj.copyUnder = null; obj.flipped = false;       // a double-faced card is its front face everywhere else
       if (obj.def.formBase) obj.def = obj.def.formBase;                                               // bestowed / prototyped: the card's own characteristics elsewhere (718.4)
       obj.cloneOf = null;
-      obj.level = 0; obj.wasCast = false; obj.sneakPaid = false; obj.castFromHand = false; obj.crewedKey = null; obj.vehCreature = false; obj.unlocked = false;
+      obj.level = 0; obj.wasCast = false; obj.sneakPaid = false; obj.emerged = false; obj.castFromHand = false; obj.crewedKey = null; obj.vehCreature = false; obj.unlocked = false;
       if (wasCreature && to === 'graveyard') { this.diedThisTurn++; this.turnLog('died').push({ def: obj.def, obj, token: !!obj.isToken, sub: obj.lastAnimSub0 || null, mod: (!!obj.counters && Object.values(obj.counters).some(v => v > 0)) || this.bf.some(x => x.attachedTo === obj && (x.def.isEquipment || x.def.isAura)) }); }   // (T300 mod: modified as it died, 700.9)
       if (to === 'hand') this.toHandKey = this.turnKey;
       this.turnLog('left').push({ def: backLeft || obj.def, creature: !!wasCreature, land: !!((backLeft || obj.def).types && (backLeft || obj.def).types.has('land')) });   // T110: 'creatures that left the battlefield under your control this turn'
@@ -7194,6 +7194,8 @@ class Game {
     obj.buyback = !!info.buyback; obj.entwined = !!info.entwine; obj.replicated = info.replicate || 0;
     // Bargain: the permanent chosen with the cost (castable / the person's castIntent), else the pilot's pick now.
     obj.bargained = false; obj.addPaid = false;
+    obj.emerged = !!obj.emergePending; if (obj.emergePending) obj.sacrificedFor = obj.emergePending; obj.emergePending = null;   // T326: cast for its emerge cost (live/driver.js; Adipose Offspring: "if this creature's emerge cost was paid", "the sacrificed creature's toughness")
+    obj.sneakPaid = !!obj.sneakArrive; obj.sneakKey = obj.sneakArrive ? obj.sneakArrive.key : null;   // T326: the spell itself was cast for its sneak cost (The Last Ronin's Technique: "if this spell's sneak cost was paid")
     if (info.bargain && d.opt && d.opt.bargain) {
       const pick = info.bargainPick && info.bargainPick.zone === 'battlefield' && this.bf.includes(info.bargainPick) ? info.bargainPick : null;
       if (pick) { this.note(`    ${d.name} (bargain): sacrifices ${pick.def.name}`); this.sacrifice(pick); obj.bargained = true; }
@@ -7645,7 +7647,7 @@ class Game {
       obj.sneakPaid = !!sneak;   // (Leonardo: "if his sneak cost was paid")
       obj.wasCast = true;                // it was cast: its enters triggers see that as it enters (a Room's cast door, 709.5h)
       this.move(obj, 'battlefield', { x: info.x, attachTo: into, withCounters: imp ? { time: imp.n } : undefined, tapped: !!sneak });
-      obj.wasCast = true; obj.sneakPaid = !!sneak;
+      obj.wasCast = true; obj.sneakPaid = !!sneak; obj.sneakKey = sneak ? sneak.key : null;   // (T326 Karai: "if her sneak cost was paid this turn")
       // Sneak: tapped and attacking (the player or planeswalker the returned creature attacked), if still in that combat
       if (sneak && obj.zone === 'battlefield' && this.combat && sneak.key === this.turnKey) { obj.attacking = true; obj.ninjutsuKey = this.turnKey; this.combat.attackers.push(obj); if (sneak.at && this.attackPlan) { this.attackPlan.set(obj, sneak.at); this.noteDefending(obj); } }
       // 702.174b: "When this permanent enters, if its gift cost was paid, [effect]."
@@ -7662,6 +7664,7 @@ class Game {
       // for the person, Game#castFromOptions for the AI).
       else if ((info.mode === 'warp' || info.liveMode === 'warp') && !obj.castCopy) {
         const mv = obj.moves || 0;
+        obj.warpedIn = mv;   // T326: this permanent was cast for its warp cost (Full Bore: "if that creature was cast for its warp cost"); a later move ends it
         ((this.table && this.table.active) || this).endStep.push(this.delayed(() => {
           if (obj.zone !== 'battlefield' || (obj.moves || 0) !== mv) return;
           this.note(`${d.name} is exiled (warp); it may be cast from exile on a later turn`);
@@ -9780,6 +9783,7 @@ class Game {
       if (!info) { ninja.paidAs = null; this.note(`    ${ninja.def.name} cannot be cast`); this.dirty(); this.flush(); return true; }
       ninja.sneakArrive = { at, key: this.turnKey };
       this.cast(ninja, info);
+      if (!ninja.def.isPermanent) ninja.sneakArrive = null;   // (an instant cast for its sneak cost: cast() kept sneakPaid; nothing arrives)
       ninja.paidAs = null;
       this.dirty(); this.flush();
       return true;

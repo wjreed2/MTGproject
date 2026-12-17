@@ -59,6 +59,9 @@ function classify(e, rd, w0, at, a, def) {
   if (/^if that spell is countered this way\b/.test(cond) || / instead of into (?:that player'?s|its owner'?s|their|his or her) graveyard$/.test(w)) return set('countered');   // a countered spell's "instead" destination (runList)
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '');
+  // T326: a buyback line filed as "if the buyback cost was paid, put this spell into your hand as it resolves" (Fanning the Flames):
+  // the keyword's own (702.27a: Game#_resolveSpell returns a resolved spell with obj.buyback), as Capsize's replacement (read/replacement.js)
+  if (w === 'put this spell into your hand as it resolves' && /^buyback (?:\{[^}]*\})+\.?$/.test(at) && def && def.keywords && def.keywords.has && def.keywords.has('buyback')) return set('by', { by: 'keyword:buyback' });
   // "The next time you would draw a card this turn, each player returns … instead" (Words of Wind): the condition is the one-shot
   // draw replacement (read/branch.js next_draw, effects.js); the effect is what follows it
   if (cond === 'the next time you would draw a card this turn' && w.startsWith(cond + ', ')) w = w.slice(cond.length + 2);

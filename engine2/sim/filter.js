@@ -2200,7 +2200,7 @@ function evalRd(g, rd, ctx, src) {
       const h = o.home || g, i = (h.you.castLog || []).findIndex(e => e.def === o.def);
       return i >= 0 && i + 1 === rd.n;
     }
-    case 'alt_paid': { const o = src; return !!(o && o.altPaid && o.altPaid === rd.cost); }   // T174 (Game#cast obj.altPaid)
+    case 'alt_paid': { const o = src; if (rd.neg) return o ? !o.altPaid : undefined; return !!(o && o.altPaid && o.altPaid === rd.cost); }   // T174 (Game#cast obj.altPaid)
     case 'shares_ctype': {   // kinship: the card it is about shares a creature type with this creature (changeling: every type)
       if (rd.yours) {   // T174: shares one with any creature you control (Descendants' Path)
         const o = itOf(g, ctx, src); if (!o) return undefined;
@@ -2234,7 +2234,8 @@ function evalRd(g, rd, ctx, src) {
     case 'atk_sub': { const l = g.attackersKey === g.turnKey ? g.attackersList || [] : []; return l.filter(o => (o.def.subLc || []).includes(rd.sub) || (o.def.changeling)).length >= rd.n; }   // Game: attackersList
     case 'not_atk_you': { const ag = (ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.table && g.table.active) || null; if (!ag || ag === g) return undefined; const c = ag.combat; if (!c) return undefined; return !(c.declared || c.attackers || []).some(o => o.defending && o.defending.game === g); }
     case 'sub_bf_gy': { const has = o => (o.def.subLc || []).includes(rd.sub); return g.bf.filter(o => o !== src && has(o)).length + g.you.graveyard.filter(has).length >= rd.n; }   // 'other <sub>s you control plus <sub> cards in your graveyard'
-    case 'sneak_paid': return src ? !!src.sneakPaid : undefined;
+    case 'warp_cast': { const o = itOf(g, ctx, src); return o ? o.warpedIn != null && o.warpedIn === (o.moves || 0) : undefined; }   // T326 (Full Bore)
+    case 'sneak_paid': return src ? !!src.sneakPaid && (!rd.turn || src.sneakKey === (src.home || g).turnKey) : undefined;   // (T326 rd.turn: Karai)
     case 'enlisted': { const o = evo || itOf(g, ctx, src); if (!o) return undefined; const h = o.home || g; return o.enlistedKey === h.turnKey + ':' + (h.combat ? h.combat.index : 0); }
     case 'ltb_died': { const ev = ctx && ctx.evt; if (!ev || !ev.to) return undefined; const d = ev.to === 'graveyard' && !!(ev.obj && (ev.obj.lki ? ev.obj.lki.creature : true)); return rd.neg ? !d : d; }   // the 'ltb' event's destination
     case 'atk_opps': { const c = g.combat; if (!c) return false; return new Set((c.attackers || []).filter(o => o.zone === 'battlefield' && o.defending && o.defending.game).map(o => o.defending.game)).size >= rd.n; }   // the players being attacked
@@ -2324,6 +2325,8 @@ function evalRd(g, rd, ctx, src) {
         case 'offspring': return !!(src && src.kicked > 0);
         case 'additional': return !!(src && src.addPaid);   // T246
         case 'foretold': return !!src && src.castMode === 'foretell';
+        case 'buyback': return !!(src && src.buyback);   // T326
+        case 'emerge': return !!(src && src.emerged);   // T326 (Adipose Offspring)
         case 'tribute': { const t = !!(src && src.tributePaid); return rd.neg ? !t : t; }   // K5 (702.104b)
         case 'escaped': { const o = (ctx && ctx.obj) || src; return rd.neg ? !(o && o.escaped) : !!(o && o.escaped); }
         case 'kicked': {

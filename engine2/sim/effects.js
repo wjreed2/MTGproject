@@ -1856,6 +1856,16 @@ function givePlayerByRule(g, rd, o) {
   return !pick ? null : pick === g ? g : pick.game;
 }
 /** The permanent "its controller" / "its owner" is about: what the effect removed or targeted, the event's object, else the source. */
+/** T326: the player a chain spell acted on (Chain Lightning, String of Disappearances, Chain Stasis): the controller of the permanent
+ *  it targeted (as it last existed when it left: lki), else the player it targeted. Null when it targeted nothing. */
+function aboutPayer(g, ctx) {
+  let o = ctx.removed && ctx.removed.def ? ctx.removed : null;
+  if (!o && ctx.picked) for (const xs of ctx.picked.values()) if (xs && xs[0] && xs[0].def) { o = xs[0]; break; }
+  if (o) return o.zone === 'battlefield' ? o.home || g : (o.lki && o.lki.g) || o.home || null;
+  const pl = p => (!p ? null : p.self ? g : p.opp && !p.opp.dead ? p.opp.game || null : null);
+  const ap = ctx.anyPick ? [...ctx.anyPick.values()].filter(p => p && !p.obj).pop() : null;
+  return pl(ap) || pl(ctx.tpPick ? [...ctx.tpPick.values()].filter(Boolean).pop() : null) || pl(ctx.tpLast);
+}
 function aboutObj(ctx) { if (ctx.removed) return ctx.removed; if (ctx.picked) for (const xs of ctx.picked.values()) if (xs && xs[0] && xs[0].def) return xs[0]; return (ctx.evt && ctx.evt.obj) || ctx.src || null; }
 function controllerSeat(g, ctx) {
   if (ctx.thatController) return seatOfGame(g, ctx.thatController);
@@ -7167,8 +7177,14 @@ const OPS = {
       if (rd.did && !ctx.prevDid) return false;
       let h = null;
       if (rd.copier === 'that_player') { const p = ctx.tpLast || (ctx.tpPick && [...ctx.tpPick.values()].pop()); h = p ? (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null) : null; }
-      else { const o = aboutObj(ctx); h = o && o.def ? (o.zone === 'battlefield' ? o.home || g : (o.lki && o.lki.g) || o.home || null) : null; }
+      else { h = aboutPayer(g, ctx); if (!h) { const o = aboutObj(ctx); h = o && o.def ? (o.zone === 'battlefield' ? o.home || g : (o.lki && o.lki.g) || o.home || null) : null; } }
       if (!h || h.eliminated) { g.skip(cardName(ctx), 'copy: the copier (' + rd.copier + ') not found'); return false; }
+      // T326: an AI copier copies when the copy's own targets hurt only someone else (thatCopyWorth, as a tempting offer's), aimed so
+      if (!h.isHuman && h.table && items[0] && items[0].obj) {
+        const f = thatCopyWorth(h, items[0]);
+        if (!f) { g.note(`    ${h.name} does not copy ${cardName(ctx)}`); return false; }
+        return copyStackSpell(h, Object.assign({}, items[0], { g: h, ctx: Object.assign({}, items[0].ctx, { picked: f.picked, announced: f.announced, tpPick: f.tpPick, tpFollow: f.tpFollow || null, anyPick: f.anyPick, tpLast: undefined }) }), 1, null, { newTargets: 'keep' }) || false;
+      }
       if (!(h.pilot.chooseMay ? h.pilot.chooseMay(h, ctx, 'copy ' + cardName(ctx)) : false)) { g.note(`    ${h.name} does not copy ${cardName(ctx)}`); return false; }
       return copyStackSpell(h, items[0], 1, null, { newTargets: rd.newTargets }) || false;
     }
@@ -10669,6 +10685,10 @@ function makeTokens(g, def, n, rd, ctx, base) {
   }
   n *= g.tokenMultFor(def);
   if (n > MAX_TOKENS_PER_EFFECT) { n = MAX_TOKENS_PER_EFFECT; g.skip(cardName(ctx), 'token count capped at ' + MAX_TOKENS_PER_EFFECT); }
+  // T326: "Create three … tokens. If this spell's sneak cost was paid, they enter tapped and attacking." (The Last Ronin's
+  // Technique): the branch after it (its one tap sub, read/tap.js 'by' enters_tapped) says how these enter, when it holds
+  const nxIf = !rd.attacking && ctx.next && ctx.next.op === 'branch' && ctx.next.condition && Array.isArray(ctx.next.sub) && ctx.next.sub.length === 1 && ctx.next.sub[0] && ctx.next.sub[0].op === 'tap' && /^(?:they|it) enters? tapped and attacking\.?$/i.test(String(ctx.next.sub[0].text || '').trim()) && F.condition(g, ctx.next.condition, ctx) === true;
+  if (nxIf) rd = Object.assign({}, rd, { tapped: true, attacking: 'src' });
   const attacking = rd.attacking && g.combat ? rd.attacking : null;
   const last = ctx.last = ctx.last || [];
   if (n > 0) g.note(`    create ${n > 1 ? n + '× ' : ''}${def.name}${def.hasPT ? ` ${def.basePower}/${def.baseToughness}` : ''} token${n > 1 ? 's' : ''}${rd.tapped ? (attacking ? ', tapped and attacking' : ', tapped') : ''}`);
@@ -10705,7 +10725,8 @@ function makeTokens(g, def, n, rd, ctx, base) {
 // T165: "return target … card from your graveyard to your hand. If …, you may return that … card to the battlefield instead"
 // (Emeria Shepherd): the replacement moves the card the first one targeted (its own target is the anaphor "that … card")
 function SAME_GY_CARD(e, one) {
-  return e.op === 'return_from_gy' && one.op === 'reanimate' && !!(one.target && one.target.object && /^that\b/i.test(String(one.target.object.text || '')));
+  // (T326 Karai: no target in the data, only the words "instead return that card to the battlefield")
+  return e.op === 'return_from_gy' && one.op === 'reanimate' && (!!(one.target && one.target.object && /^that\b/i.test(String(one.target.object.text || ''))) || (!one.target && /^(?:instead )?return that (?:[a-z]+ )?card to the battlefield\.?$/i.test(String(one.text || '').trim())));
 }
 /** T315: reselect what attacking creature `o` attacks (506.4): any other player, planeswalker or battle its controller could
  * attack it at, chosen by `g` (pilot.chooseReattack: { p, w } or null to keep it). Not a new attack: no costs, no triggers. */
@@ -14010,7 +14031,8 @@ function runList0(g, list, ctx) {
     { const op = e.condition && RB.read(e.condition);
       if (op && op.k === 'other_pays') {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
-        const ev = ctx.evt || {}, h = (ev.opp && ev.opp.game) || (ev.player && ev.player.game) || g, tk = String(e.condition.text);
+        const ev = ctx.evt || {}, h = op.who === 'about' ? aboutPayer(g, ctx) : (ev.opp && ev.opp.game) || (ev.player && ev.player.game) || g, tk = String(e.condition.text);
+        if (!h) { ctx.prevDid = false; ctx.otherPaid = false; continue; }
         let yes;
         if (ctx.otherOnce && ctx.otherOnce.has(tk)) yes = ctx.otherOnce.get(tk);   // one payment for the sentence (two effects, one condition)
         else {
@@ -14019,6 +14041,9 @@ function runList0(g, list, ctx) {
           const byLife = !plan && op.life > 0 && h && !h.eliminated && h.you.life > op.life && !h.lifeFrozen();
           // (gaining control of what it already controls gets that player nothing: not paid)
           const gains = !(e.op === 'gain_control' && ctx.src && (ctx.src.home || g) === h);
+          // (T326: a chain spell's payment buys its copy: an AI payer pays only when it would copy, effects.js copy_spell that_ctl)
+          const chainIt = op.who === 'about' && !h.isHuman && g.table ? g.table.stack.find(x => x && x.obj === ctx.src) : null;
+          if (chainIt && !thatCopyWorth(h, chainIt)) { g.note(`    ${h.name} does not pay ${op.mana}`); (ctx.otherOnce = ctx.otherOnce || new Map()).set(tk, false); ctx.otherPaid = false; ctx.prevDid = false; continue; }
           yes = gains && (!!plan || byLife) && (h.pilot.chooseMayPay ? !!h.pilot.chooseMayPay(h, ctx, { mana: plan ? op.mana : null, life: plan ? 0 : op.life }) : (!!plan || h.you.life > op.life + 10));   // the AI pays for what it gets when it can (life only with plenty)
           if (yes && plan) { h.pay(h.livePlan ? h.livePlan(cost, plan) : plan); g.note(`    ${h.name} pays ${op.mana}`); }
           else if (yes) { h.loseLife(op.life, { pay: true }); g.note(`    ${h.name} pays ${op.life} life`); }
@@ -14387,13 +14412,26 @@ function runList0(g, list, ctx) {
       const permW = f40 && /^when the permanent\b/i.test(String(e.condition.text || '').trim());
       const before = list.slice(0, Math.max(0, list.indexOf(e))), crit = o => o && !o.kind && o.def && o.zone === 'battlefield' && (permW || (o.home || g).isCreature(o)) && (!f40 || (o.home || g) !== g);
       let that = null, gone = null;
+      // T326: FLOW 27's other subjects: "this creature" (Golden Guardian: the source), "a creature dealt damage this way" (Ghired's
+      // Belligerence: each creature this ability's damage was dealt to, every time one dies: 'whenever'), "under your control"
+      // (Desperate Measures: only when its controller as it died is this player)
+      const c27 = String(e.condition.text || '').trim(), selfW = /^when this creature dies\b/i.test(c27), dealtW = /^whenever a creature dealt damage this way dies\b/i.test(c27), mineW = /\bdies under your control this turn$/i.test(c27);
+      const thats = selfW ? [ctx.src].filter(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o)) : dealtW ? [...new Set((ctx.dealtTo || []).filter(o => o && o.def && o.zone === 'battlefield' && (o.home || g).isCreature(o)))] : null;
+      if (thats) {
+        const clipT = t => String(t || '').replace(/^when(?:ever)? (?:this creature|a creature dealt damage this way) dies this turn,\s*/i, '');
+        const keepT = (x, c) => { if (x.rd && !c.rd) try { Object.defineProperty(c, 'rd', { value: x.rd, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } return c; };
+        const laterT = e.op === 'branch' ? (e.sub || []).map(x => keepT(x, Object.assign({}, x, { text: clipT(x.text) }))) : [keepT(e, Object.assign({}, e, { condition: null, text: clipT(e.text) }))];
+        const tidT = g.table ? g.table.turnId() : g.turnKey, srcT = ctx.src, carryT = carryOf(ctx), textT = String(e.text || ctx.abilityText || '').trim();
+        for (const o of thats) (o.whenDies = o.whenDies || []).push({ turn: tidT, fn: dead => { if (g.eliminated || g.over || !srcT) return; g.queueDelayed(srcT, textT, { effects: laterT, carry: Object.assign({}, carryT, { last: [dead] }), evt: { obj: dead, opp: dead.home && dead.home !== g && g.opps ? g.opps.find(p => p.game === dead.home) : null } }); } });
+        ctx.prevDid = thats.length > 0; if (thats.length) any = true; continue;
+      }
       if (ctx.picked) for (const b of before) for (const o of ctx.picked.get(b) || []) { if (crit(o)) that = o; else if (o && !o.kind && o.def && o.def.isCreature && o.zone === 'graveyard') gone = o; }
       if (!that && /^choose target creature\b/i.test(String(e.text || ''))) { const all = [g, ...(g.table ? g.table.games.filter(x => x !== g && !x.eliminated) : [])].flatMap(x => x.bf.filter(o => x.isCreature(o)));
         that = all.length ? (g.pilot.chooseDelayedDies ? g.pilot.chooseDelayedDies(g, all, ctx.src) : null) : null; }
       if (!that && ctx.last) that = ctx.last.find(crit) || null;
       if (!that && ctx.picked && e.rd && e.rd.whenDies) that = (ctx.picked.get(e) || []).find(crit) || null;   // T226: the effect's own target (Cryptek)
       if (!that && !gone) { ctx.prevDid = false; continue; }
-      const clip = t => String(t || '').replace(/^(?:choose (?:another )?target [^.]*\.\s*)?when (?:that creature|the (?:creature|permanent) (?:an opponent controls|you don'?t control)) dies this turn,\s*/i, '');
+      const clip = t => String(t || '').replace(/^(?:choose (?:another )?target [^.]*\.\s*)?when (?:that creature|it|the (?:creature|permanent) (?:an opponent controls|you don'?t control)) dies(?: under your control)? this turn,\s*/i, '');
       const ifC = f40 && f40[1] ? { text: f40[1] } : null;
       // (each copy keeps its effect's reading, e.rd, which is not enumerable: the delayed trigger's ability has none of the words)
       const keepRd = (x, c) => { if (x.rd && !c.rd) try { Object.defineProperty(c, 'rd', { value: x.rd, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } return c; };
@@ -14403,6 +14441,7 @@ function runList0(g, list, ctx) {
       const fn = dead => {
         if (g.eliminated || g.over || !src) return;
         if (e.rd && e.rd.whenDiesOwn && (dead.zone !== 'graveyard' || g.ownerOf(dead) !== g)) return;   // T326 (Saffi Eriksdotter): "put into YOUR graveyard"
+        if (mineW && ((dead.lki && dead.lki.g) || dead.home || g) !== g) return;   // T326 (Desperate Measures): "dies under your control"
         g.queueDelayed(src, text, { effects: later, carry: Object.assign({}, carry, { last: [dead] }), evt: { obj: dead, opp: dead.home && dead.home !== g && g.opps ? g.opps.find(p => p.game === dead.home) : null } });
       };
       if (!that) fn(gone);                                       // it already died as this resolved (Searing Blood's 2 damage)
