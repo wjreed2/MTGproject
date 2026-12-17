@@ -12071,6 +12071,20 @@ function gyReturn(g, e, ctx) {
 
   if (!rd || rd.form === 'unread' || !rd.form) return skip(g, ctx, 'graveyard return not read: ' + String((rd && rd.unread) || e.text || '').slice(0, 100));
   if (rd.form === 'by') return false;
+  // e2 (O-Kagachi Made Manifest): the defending player picks a [nonland] card in your graveyard (as an opponent would: the
+  // the pilot's 'gift' choice, as Drana's opp_choose); it returns to your hand and is "that card" for the steps after (ctx.last)
+  if (rd.form === 'opp_choice') {
+    if (ctx.announcing) return false;
+    const a0 = ctx.evt && ctx.evt.obj, d = (a0 && a0.defending && a0.defending.game) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || null;
+    const cands = g.you.graveyard.filter(o => !rd.nonland || !o.def.isLand);
+    if (!d || !cands.length) { ctx.last = []; ctx.tookNone = true; return false; }
+    const pick = ((d.pilot && d.pilot.chooseCards ? d.pilot.chooseCards(d, cands.slice(), 1, 'gift') : null) || []).find(x => cands.includes(x)) || cands.slice().sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0))[0];
+    if (!pick || !cands.includes(pick)) { ctx.last = []; ctx.tookNone = true; return false; }
+    g.note(`    ${d.name} chooses ${pick.def.name}`);
+    g.move(pick, 'hand'); ctx.last = [pick]; ctx.that = pick;
+    g.note(`    return ${pick.def.name} to ${g.name}'s hand`);
+    return true;
+  }
   if (rd.form === 'each_type_hand') {   // T326 (Grave Sifter): each player a creature type, then any number of their own cards of it to hand
     if (ctx.announcing) return false;
     let did = false;

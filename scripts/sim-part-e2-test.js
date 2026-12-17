@@ -1517,5 +1517,20 @@ row('Maximum Carnage', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('The Kami War // O-Kagachi Made Manifest: on attack the defending player chooses a nonland card in your graveyard; it returns to your hand; +X/+0, X its mana value');
+row('The Kami War', () => {
+  const H = mk({ me: ['The Kami War', 'Hill Giant', 'Gray Ogre', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'); const k = H.put('me:The Kami War'); g.transform(k); H.settle(); k.sick = false;
+  const hg = H.put('me:Hill Giant', 'graveyard'), go = H.put('me:Gray Ogre', 'graveyard'), fo = H.put('me:Forest', 'graveyard');
+  H.turn('me', { attack: [['me:O-Kagachi Made Manifest', 'op']] });
+  check('op (the defending player) chooses: the cheaper Gray Ogre returns to my hand, the Giant and the Forest stay', H.log(/^\[1\]     op chooses Gray Ogre$/).length === 1 && go.zone === 'hand' && hg.zone === 'graveyard' && fo.zone === 'graveyard', H.log(/./, 6));
+  check('O-Kagachi is 9/6 (+3/+0): op takes 9', a.you.life === 31, [a.you.life]);
+  const H2 = mk({ me: ['The Kami War', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me'); const k2 = H2.put('me:The Kami War'); g2.transform(k2); H2.settle(); k2.sick = false; const f2 = H2.put('me:Forest', 'graveyard');
+  H2.turn('me', { attack: [['me:O-Kagachi Made Manifest', 'op2']] });
+  check('only a land in my graveyard: nothing returns, op2 takes 6', f2.zone === 'graveyard' && H2.G('op2').you.life === 34, [f2.zone, H2.G('op2').you.life]);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

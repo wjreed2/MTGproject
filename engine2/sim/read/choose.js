@@ -179,6 +179,12 @@ function readWords(w, e, a, def) {
     const r = nx && nx.op === 'restriction' ? require('./restriction').of(nx, a) : null;
     if (r && r.form === 'attack_at' && r.attackAt === 'random_opp') return { form: 'by', by: 'attack_at' };
   }
+  // e2 (O-Kagachi Made Manifest): "defending player chooses a nonland card in your graveyard" is the return's after it (reanimate 'opp_choice')
+  if (/^defending player chooses an? (?:nonland )?card in your graveyard$/.test(t) && a && Array.isArray(a.effects)) {
+    const nx = a.effects[a.effects.indexOf(e) + 1];
+    let r = null; try { r = nx && nx.op === 'return_from_gy' ? require('./reanimate').read(nx, a, def) : null; } catch (_) { r = null; }
+    if (r && r.form === 'opp_choice') return { form: 'by', by: 'return_from_gy' };
+  }
   // T11: "Each player chooses a creature or planeswalker they control, then sacrifices the rest" (Single Combat): the choice is
   // the next effect's, sacrifice_forced form 'rest' (it keeps one of each player's, chosen by that player)
   if (/^each player chooses an? [a-z]+(?: or [a-z]+)? they control$/.test(t) && a && Array.isArray(a.effects)) {

@@ -1216,7 +1216,7 @@ function ownAmount(g, r, ctx) {
   // T253: "where X is that creature's power" in a trigger whose ability has no earlier object (no target, nothing removed or made
   // yet): the creature the trigger event is about, as it last existed (One with the Kami's dies trigger)
   const thatEvt = r.what === 'stat' && r.of === 'that' && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.def && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && !(ctx.picked && ctx.picked.size)
-    && !ctx.sacrificed && !ctx.sacrificedAll && !ctx.discarded && !ctx.exiled && !ctx.exiledWay && !ctx.milled && !ctx.revealed;   // T297: the ability's own object (a sacrifice / discard, even of nothing) is "that creature", not the event's
+    && !ctx.sacrificed && !ctx.sacrificedAll && !ctx.discarded && !ctx.exiled && !ctx.exiledWay && !ctx.milled && !ctx.revealed && !ctx.tookNone;   // (e2: tookNone, a step whose own object was none: O-Kagachi's empty choice)   // T297: the ability's own object (a sacrifice / discard, even of nothing) is "that creature", not the event's
   if (r.what === 'stat' && (['died', 'exiledWay', 'thatPerm', 'beheld'].includes(r.of) || thatEvt)) {
     let o = null;
     if (r.of === 'beheld') o = ctx && ctx.src && (ctx.src.revealed || ctx.src.beheld);
@@ -1237,6 +1237,7 @@ function ownAmount(g, r, ctx) {
     const end = a => (a && a.length ? a[a.length - 1] : null), w = String(r.words || ''), c = ctx || {};
     const o = /\bmilled\b/.test(w) ? end(c.milled) : /\bexiled\b/.test(w) ? end(c.exiled) || (c.last && c.last[0])
       : (c.last && c.last[0]) || (c.revealed && c.revealed[0]) || end(c.milled) || end(c.exiled) || end(c.discarded) || c.removed || end(c.removedAll);
+    if ((!o || !o.def) && c.tookNone) return 0;   // e2: the step before took no card (O-Kagachi's empty choice): X is 0
     if (!o || !o.def) return null;
     if (r.stat === 'mv') return o.def.mv || 0;
     if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[r.stat] || 0);
