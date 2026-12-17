@@ -395,6 +395,9 @@ function classify(e, rd, w0, at, def, a) {
   // "cards equal to …" / "a card for each …" / "a number of cards equal to …": the data's amount
   if (/^(?:cards equal to|a number of cards equal to|that many cards|a card for each|x cards, where x is|cards? equal to)\b/.test(rest) && e.n && e.n.kind !== 'fixed') return set('n', { who, n: null });
   if ((m = /^(a|an|one|two|three) cards? for each\b/.exec(rest)) && e.n && e.n.kind !== 'fixed') return set('n', { who, n: null });
+  // T326 day B (Capital Punishment): "discards a card for each taxes vote" inside the repeat over those votes (read/repeat_for_each.js
+  // count): one card each time
+  if (/^a card for each [a-z][a-z' -]*? vote$/.test(rest) && e.n && e.n.kind === 'fixed' && e.n.value === 1 && a && /\bvotes for\b/i.test(String(a.text || ''))) return set('n', { who, n: 1 });
   return unread(w);
 }
 const own0 = e => lc(e.text);

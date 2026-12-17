@@ -89,6 +89,9 @@ function readWords0(s0, at, def) {
   if (/^you control your opponents while they'?re searching their libraries$/.test(s) && searchAgent(def)) return { form: 'by', by: 'search_agent' };
   // T344 (Tevesh Szat, Doom of Fools −10): "Gain control of all commanders": every commander on the battlefield (903.3), for good
   if (/^gain control of all commanders$/.test(s)) return { form: 'all_commanders', dur: 'perm', untap: false, haste: false };
+  // T326 day B (Geyadrone Dihada's −7): "Gain control of each permanent with a corruption counter on it": every such permanent
+  // another player controls (effects.js 'all_ctr')
+  { const mc = /^gain control of each permanent with an? ([a-z+\/0-9-]+) counter on it\.?$/.exec(s); if (mc) return { form: 'all_ctr', counter: mc[1], dur: 'perm', untap: false, haste: false }; }
   // T344 (Expropriate): "For each money vote, choose a permanent owned by the voter and gain control of it": the vote's voter
   // (read/vote.js vote_each, ctx.voter), the permanent chosen as it resolves by this ability's controller; for good
   { const V = /^for each [a-z][a-z' -]* vote, choose an? (?:creature|permanent) owned by the voter and gain control of it$/.test(s) && at ? require('./vote').of(at) : null;

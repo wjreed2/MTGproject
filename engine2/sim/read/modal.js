@@ -82,7 +82,9 @@ function count(w, n) {
   if (/^one at random$/.test(w)) return { min: 1, max: 1, chooser: 'random' };
   if (/^one that hasn'?t been chosen this turn$/.test(w)) return { min: 1, max: 1, unchosen: 'turn' };
   if (/^one that hasn'?t been chosen$/.test(w)) return { min: 1, max: 1, unchosen: 'ever' };
-  if (/^up to (?:x|that many)\b/.test(w) || /^x$/.test(w)) return { min: 0, max: n, maxX: true };
+  // T326 day B (Doomsday Confluence): "Choose X." exactly X modes, X as the spell was cast (107.3m; effects.js modeCount)
+  if (/^x$/.test(w)) return { min: 0, max: n, xExact: true };
+  if (/^up to (?:x|that many)\b/.test(w)) return { min: 0, max: n, maxX: true };
   return null;
 }
 const MORE = /^if (.+?), (you may )?choose (two|both|any number|one or more) instead$/;

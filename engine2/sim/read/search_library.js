@@ -338,6 +338,13 @@ function pickWords(s, rd) {
     const d = descOf(m[1]);
     if (d && !d.any) { rd.form = 'until'; rd.find = { alts: d.alts }; if (m[2]) rd.find.shareSac = true; rd.to = /hand/.test(m[3]) ? 'hand' : 'battlefield'; rd.tapped = /tapped/.test(m[3]); return rd; }
   }
+  // T326 day B (Kethek, Crucible Goliath): "If you do [sacrifice another creature], reveal cards … until you reveal a nonlegendary
+  // creature card with lesser mana value, put it onto the battlefield, then put the rest on the bottom of your library in a random
+  // order": lesser than the sacrificed creature's (find.lessSacMv, its last known mana value)
+  if ((m = /^reveal cards from the top of your library until you reveal an? ([a-z ]+?) card with lesser mana value, put it (into your hand|onto the battlefield(?: tapped)?), then put the rest on the bottom of your library in a random order$/.exec(s))) {
+    const d = descOf(m[1]);
+    if (d && !d.any) { rd.form = 'until'; rd.find = { alts: d.alts, lessSacMv: true }; rd.to = /hand/.test(m[2]) ? 'hand' : 'battlefield'; rd.tapped = /tapped/.test(m[2]); return rd; }
+  }
   // "Discover 4." (701.57a) filed as a search (Hidden Courtyard, Buried Treasure): the discover code in run() does it
   // (form 'discover', n); "Discover X, where …" and "discover again for the same value" stay unread
   if ((m = /^discover (\d+)$/.exec(s))) { rd.form = 'discover'; rd.n = +m[1]; return rd; }
