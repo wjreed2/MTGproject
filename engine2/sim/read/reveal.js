@@ -280,6 +280,9 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Vivien, Arkbow Ranger: "You may reveal a creature card you own from outside the game and put it into your hand"): a
   // Commander game has no cards outside the game (as read/search_library.js 'outside', Mastermind's Acquisition): never one
   if (/^reveal an? (?:[a-z]+ )?card you own from outside the game and put it into your hand$/.test(w)) return set('outside', {});
+  // T326 (Spy Network): "Look at target player's hand, the top card of that player's library, and any face-down creatures they control":
+  // the hand look (the rest is information only, as the hand is: nothing moves)
+  if (/^look at target player's hand, the top card of that player's library, and any face-down creatures they control$/.test(w)) return set('hand', { whose: WHOSE["target player's"], pub: false, more: true });
   // a whole hand
   if ((m = new RegExp('^(?:have )?(?:' + SUBJ_RE + ' )?(reveals?|looks? at) (?:their|his or her|your) hand$').exec(w)) || (m = /^(?:()(look at) )(target player's|target opponent's|that player's|an opponent's|each opponent's|its controller's|defending player's) hand$/.exec(w))) {
     const whose = m[3] ? WHOSE[m[3]] : m[1] ? SUBJ[m[1]] : 'you';

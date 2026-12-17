@@ -15137,5 +15137,18 @@ row('in my graveyard: third card of my library after', () => {
   check('third from the top', bw.zone === 'library' && g.you.library.indexOf(bw) === 2, [bw.zone, g.you.library.slice(0, 4).map(x => x.def.name), H.log(/Bookwurm/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Spy Network: "Look at target player's hand, the top card of that player's library, and any face-down creatures they control. Look
+// at the top four cards of your library, then put them back in any order." (read/reveal.js: the hand look, information only))
+console.log("Spy Network: look at a player's hand (and top card, face-down creatures); my top four back in any order");
+row("op's hand looked at, nothing moves; my top four stay my top four", () => {
+  const H = mk({ me: ['Spy Network', 'Gray Ogre', 'Hill Giant', 'Memnite', 'Ornithopter'], op: ['Shock'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('op:Shock', 'hand'); for (const n of ['Ornithopter', 'Memnite', 'Hill Giant', 'Gray Ogre']) top(H, 'me:' + n); H.settle();
+  const oh = o.you.hand.length, ol = o.you.library.length, four = g.you.library.slice(0, 4).map(x => x.def.name).sort().join();
+  H.cast('me:Spy Network', { pool: ['U'], aim: 'player:op' }); H.settle();
+  check("op's hand and library untouched", o.you.hand.length === oh && o.you.library.length === ol, [oh, o.you.hand.length]);
+  check('my top four the same cards', g.you.library.slice(0, 4).map(x => x.def.name).sort().join() === four, g.you.library.slice(0, 4).map(x => x.def.name));
+  check('looked at a hand', H.log(/hand/i).length > 0, H.log(/Spy|look|hand/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
