@@ -16355,5 +16355,24 @@ row("Bounty of the Hunt: one target: Grizzly Bears takes all three (5/5), back t
   H.turn('op', {});
   check('Bears back to 2/2', (gb.counters || {})['+1/+1'] === 0 || !(gb.counters || {})['+1/+1'], gb.counters);
 });
+// (Quest for the Holy Relic: "Remove five quest counters from this enchantment and sacrifice it: Search your library for an Equipment
+// card, put it onto the battlefield, attach it to a creature you control, then shuffle." (read/attach.js made_to_yours))
+console.log("Quest for the Holy Relic: a quest counter per creature spell (may); five off and sacrifice it: an Equipment from the library, onto a creature you control");
+for (const ai of [true, false]) row(`five counters: Bonesplitter from the library onto Grizzly Bears (4/2), Quest sacrificed, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Quest for the Holy Relic', 'Bonesplitter'], op: [], op2: [] }, { ai, cards });
+  const q = H.put('me:Quest for the Holy Relic'), gb = H.put('me:Grizzly Bears'); q.counters = { quest: 5 }; H.settle();
+  if (!ai) H.ans.search = { seq: [['Bonesplitter']] };
+  H.activate('me:Quest for the Holy Relic', 0, { keepTurn: true });
+  const bs = H.G('me').bf.find(o => o.def.name === 'Bonesplitter');
+  check('Bonesplitter on Grizzly Bears', !!bs && bs.attachedTo === gb && gb.home.chars(gb).power === 4, [bs && bs.attachedTo && bs.attachedTo.def.name, H.log(/Quest|Bonesplitter|attach|search/i, 6), H.asked]);
+  check('Quest sacrificed', q.zone === 'graveyard', q.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Quest for the Holy Relic: casting Gray Ogre puts a quest counter on it", () => {
+  const H = mk({ me: ['Quest for the Holy Relic', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const q = H.put('me:Quest for the Holy Relic'); H.settle();
+  H.cast('me:Gray Ogre', { keepTurn: true, pool: ['R', 'C', 'C'] });
+  check('one quest counter', (q.counters || {}).quest === 1, q.counters);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -151,6 +151,9 @@ function readWords(s, def, a) {
   // T11: "attach it to a creature you control" (Stonehewer Giant, Inventory Management): what the ability just put, onto a
   // creature its controller chooses as it resolves (no target, 701.3)
   if (/^(?:you may )?attach it to a creature you control$/.test(s) && !self) return { form: 'made_to_yours', wearer: 'made', may: may || /^you may\b/.test(s) };
+  // T326 (Quest for the Holy Relic): "search your library for an Equipment card, put it onto the battlefield, attach it to a creature
+  // you control, then shuffle": the shuffle is the search's own (effects.js search_library)
+  if (/^attach it to a creature you control, then shuffle$/.test(s) && !self && a && (a.effects || []).some(x => x && x.op === 'search_library')) return { form: 'made_to_yours', wearer: 'made', may };
   // "if it's an Equipment, attach it to ~ / this creature" (Thieving Skydiver): what the ability took, onto the card itself
   if (/^attach it to (?:this creature|~)$/.test(s) && !self) return { form: 'self_host', wearer: 'made', may };
   // T326 (Goblin Plate Mail): "amass Goblins 1, then attach this Equipment to the amassed Army": the Army the amass before it
