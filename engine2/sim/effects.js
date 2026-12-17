@@ -1696,6 +1696,9 @@ function ownTargets(g, e, ctx, opts) {
     return untargeted(host.concat(rest));
   }
   if (f && /\b(equipped|enchanted) (creature|permanent)\b/i.test(f.text || '')) return untargeted(ctx.src && ctx.src.attachedTo ? [ctx.src.attachedTo] : []);
+  // T326: the data's note "that creature (the blocker)" in a becomes-blocked trigger (Extraction Integrant's grant): the creature
+  // blocking it (block-events.js instances: evt.other), not the trigger's own creature
+  if (f && /^that creature \(the blocker\)$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.event === 'becomes_blocked') return untargeted(ctx.evt.other && ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : []);
   // "…on the creature that entered" (Tribute to the World Tree): the trigger's own creature, not a target.
   if (f && /^the (creature|permanent|artifact|land) that entered$/i.test(String(f.text || '').trim())) return untargeted(ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? [ctx.evt.obj] : []);
   // "…onto that planeswalker" in an ability that targets nothing: the permanent the trigger is about.

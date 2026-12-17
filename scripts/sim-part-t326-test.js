@@ -9352,13 +9352,16 @@ row('Cosmium Confluence, modes search / counters / counters: a Cave from the lib
   check('6 counters, a 6/6 creature', (cc.counters['+1/+1'] || 0) === 6 && g.isCreature(cc) && H.pt('me:Captivating Cave') === '6/6', [cc.counters, H.pt('me:Captivating Cave')]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
-row('Embermouth Sentinel enters: a basic land from the library; with a Dragon (Shivan Dragon) it goes onto the battlefield tapped, without one on top of the library', () => {
+row('Embermouth Sentinel enters: a basic land from the library; with a Dragon (Shivan Dragon) it goes onto the battlefield tapped, without one on top of the library (any basic land the search finds)', () => {
   for (const dragon of [true, false]) {
     const H = mk({ me: ['Embermouth Sentinel', 'Shivan Dragon', 'Mountain', 'Hill Giant', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
     const g = H.G('me'); if (dragon) H.put('me:Shivan Dragon'); const mt = H.put('me:Mountain', 'library'); H.settle();
+    const lands0 = g.bf.filter(o => o.def.isLand).length;
     H.put('me:Embermouth Sentinel'); H.settle();
-    if (dragon) check('Mountain onto the battlefield tapped', mt.zone === 'battlefield' && mt.tapped, [mt.zone, mt.tapped, H.log(/Sentinel|search|Mountain/i, 6)]);
-    else check('Mountain on top of the library', mt.zone === 'library' && g.you.library[0] === mt, [mt.zone, g.you.library.indexOf(mt), H.log(/Sentinel|search|Mountain/i, 6)]);
+    // (the harness pads the library with basic lands: the land found need not be this Mountain)
+    const newL = g.bf.filter(o => o.def.isLand), top = g.you.library[0];
+    if (dragon) check('a basic land onto the battlefield tapped', newL.length === lands0 + 1 && newL.some(o => o.tapped && o.def.supertypes.has('basic')), [lands0, newL.map(o => o.def.name + (o.tapped ? '(T)' : '')), H.log(/Sentinel|search|Mountain/i, 6)]);
+    else check('a basic land on top of the library, none onto the battlefield', newL.length === lands0 && !!top && top.def.isLand && top.def.supertypes.has('basic'), [lands0, newL.length, top && top.def.name, H.log(/Sentinel|search|Mountain/i, 6)]);
     check('no gaps', H.skips().length === 0, H.skips());
   }
 });
@@ -9380,6 +9383,37 @@ row('Hauntwoods Shrieker {1}{G}: reveals my face-down Hill Giant: a creature car
     H.activate('me:Hauntwoods Shrieker', 0, { pool: ['G', 'C'] });
     if (card === 'Hill Giant') check('face up, a 3/3 Hill Giant', !o.faceDown && o.def.name === 'Hill Giant', [!!o.faceDown, o.def.name, H.log(/Shrieker|reveal|face/i, 5)]);
     else check('still face down', !!o.faceDown && H.log(/reveals/i, 4).some(x => /Mountain/.test(x)), [!!o.faceDown, H.log(/Shrieker|reveal|face/i, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row('Extraction Integrant: my Bronze Sable (artifact creature) has menace and "whenever a creature blocks this creature, it gets -1/-1": op\'s Grizzly Bears and Gray Ogre (2/2s) block it: each 1/1, both die to its 2 damage', () => {
+  const H = mk({ me: ['Extraction Integrant', 'Bronze Sable'], op: ['Grizzly Bears', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  H.put('me:Extraction Integrant'); const bs = H.put('me:Bronze Sable'); const b1 = H.put('op:Grizzly Bears'), b2 = H.put('op:Gray Ogre'); H.settle();
+  check('Sable has menace', H.G('me').hasKw(bs, 'menace'), [H.kws('me:Bronze Sable')]);
+  let pts = null;
+  H.turn('me', { attack: [['me:Bronze Sable', 'op']], main2: () => { pts = [b1, b2].map(b => b.zone === 'battlefield' ? H.G('op').chars(b).power + '/' + H.G('op').chars(b).toughness : b.zone); } }, { op: { blocks: { 'op:Grizzly Bears': 'me:Bronze Sable', 'op:Gray Ogre': 'me:Bronze Sable' } } });
+  check('both blockers -1/-1: 1/1 each, the Sable\'s 2 damage (1 each) kills both', pts && pts.every(p => p !== 'battlefield' && !/\//.test(p)), [pts, H.log(/block|-1\/-1|Integrant|Sable/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Sandman\'s Quicksand: cast from hand, my Hill Giant and op\'s Hill Giant are both 1/1; cast for its mayhem cost (discarded this turn), only op\'s', () => {
+  for (const mayhem of [false, true]) {
+    const H = mk({ me: ["Sandman's Quicksand", 'Hill Giant'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:Hill Giant'); H.put('op:Hill Giant'); H.settle();
+    if (mayhem) { const q = H.put("me:Sandman's Quicksand", 'graveyard'); q.discardKey = g.table ? g.table.turnId() : g.turnKey; H.cast("me:Sandman's Quicksand", { pool: 'BCCC', mode: 'mayhem', from: 'graveyard' }); }
+    else H.cast("me:Sandman's Quicksand", { pool: 'BBCCC' });
+    const mine = H.pt('me:Hill Giant'), theirs = H.pt('op:Hill Giant');
+    check(mayhem ? 'mayhem: mine 3/3, theirs 1/1' : 'both 1/1', mayhem ? mine === '3/3' && theirs === '1/1' : mine === '1/1' && theirs === '1/1', [mine, theirs, H.log(/Quicksand|mayhem/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row('The Ghoul, Gunslinger dies: two rad counters on the target player; on me, I also get a Treasure; on op, no Treasure', () => {
+  for (const who of ['me', 'op']) {
+    const H = mk({ me: ['The Ghoul, Gunslinger'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), gh = H.put('me:The Ghoul, Gunslinger'); H.settle();
+    H.aim(g, 'player:' + who);
+    g.destroy(gh); H.settle();
+    const rads = (H.G(who).you.pcounters || {}).rad || 0, tr = g.bf.filter(o => o.def.name === 'Treasure').length;
+    check(`${who}: 2 rad counters; ${who === 'me' ? 'a Treasure' : 'no Treasure'}`, rads === 2 && tr === (who === 'me' ? 1 : 0), [rads, tr, H.log(/Ghoul|rad|Treasure/i, 6)]);
     check('no gaps', H.skips().length === 0, H.skips());
   }
 });
