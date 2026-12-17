@@ -2898,6 +2898,20 @@ row('Panoptic Mirror', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Indomitable Creativity: destroy X artifacts and/or creatures; each one\'s controller reveals until an artifact or creature card, exiles it; all go onto the battlefield, then shuffle');
+row('Indomitable Creativity', () => {
+  const H = mk({ me: ['Indomitable Creativity'], op: ['Craw Wurm', 'Craw Wurm', 'Forest'], op2: [] }, { ai: true, cards });
+  const op = H.G('op');
+  const cw1 = H.put('op:Craw Wurm');
+  const fo = H.put('op:Forest', 'library'), cw2 = H.put('op:Craw Wurm', 'library');
+  for (const c of [cw2, fo]) { op.you.library.splice(op.you.library.indexOf(c), 1); op.you.library.unshift(c); }
+  H.cast('me:Indomitable Creativity', { pool: ['R', 'R', 'R', 'C'], x: 1, aim: 'op:Craw Wurm' });
+  H.settle();
+  check('X = 1: op\'s Craw Wurm destroyed', cw1.zone === 'graveyard', [cw1.zone, H.log(/./, 6)]);
+  check('op revealed Forest, then Craw Wurm: that Craw Wurm onto op\'s battlefield; Forest still in the library', cw2.zone === 'battlefield' && cw2.home === op && fo.zone === 'library', [cw2.zone, fo.zone, H.log(/reveal|Craw Wurm/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

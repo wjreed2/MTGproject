@@ -16565,21 +16565,31 @@ function runList0(g, list, ctx) {
     // battlefield, the rest shuffled in or on the bottom in a random order
     if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'removed_ctl_reveal') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
-      const rdr = rfeOf(e, ctx), ctls = (ctx.removedCtls || []).slice(), sub = e.sub || [];
+      const rdr = rfeOf(e, ctx), sub = e.sub || [];
+      // (e2 rdr.destroyed, Indomitable Creativity: only the permanents that left; rdr.kinds: "an artifact or creature card";
+      // rdr.exileFirst: each hit exiled, then all onto the battlefield together)
+      const ctls = rdr.destroyed ? (ctx.removedAll || []).map((o, i) => o && o.zone !== 'battlefield' ? (ctx.removedCtls || [])[i] : null).filter(Boolean) : (ctx.removedCtls || []).slice();
+      const fitsKind = (h, c) => rdr.kinds ? rdr.kinds.some(t => c.def.types.has(t)) : (h.isCreatureCard ? h.isCreatureCard(c) : c.def.types.has('creature'));
+      const exiledHits = [];
       let didAll = false;
       for (const h of ctls) {
         if (!h || h.eliminated) continue;
         const step = (x, fn) => { const fr = COV.COV.on ? COV.enter(g, x, ctx) : null;   // (T289: the deck check measures from the card's own seat: fp sees every seat)
         let r = false; try { r = fn(); ctx.prevDid = !!r; } finally { if (fr) COV.leave(fr, ctx); } return r; };
         const lib = h.you.library, shown = []; let hit = null;
-        step(sub[0], () => { for (const c of lib.slice()) { shown.push(c); if (h.isCreatureCard ? h.isCreatureCard(c) : c.def.types.has('creature')) { hit = c; break; } } h.note(`    ${h.name} reveals ${shown.map(c => c.def.name).join(', ') || 'nothing'}`); return shown.length > 0; });
+        step(sub[0], () => { for (const c of lib.slice()) { shown.push(c); if (fitsKind(h, c)) { hit = c; break; } } h.note(`    ${h.name} reveals ${shown.map(c => c.def.name).join(', ') || 'nothing'}`); return shown.length > 0; });
+        if (rdr.exileFirst) { step(sub[1], () => { if (!hit || hit.zone !== 'library') return false; h.move(hit, 'exile'); if (hit.zone === 'exile') exiledHits.push([h, hit]); return hit.zone === 'exile'; }); didAll = didAll || !!hit; continue; }
         step(sub[1], () => { if (!hit || hit.zone !== 'library') return false; h.move(hit, 'battlefield'); return hit.zone === 'battlefield'; });
         const rest = shown.filter(c => c !== hit && c.zone === 'library');
         const putRest = () => { if (rdr.rest === 'shuffle') { h.shuffle(lib); return true; } for (const c of rest) lib.splice(lib.indexOf(c), 1); h.shuffle(rest); for (const c of rest) lib.push(c); return rest.length > 0; };
         if (sub[2]) { if (step(sub[2], putRest) && COV.COV.on) COV.paid(sub[2], g); } else putRest();   // (T289: a reorder changes no count the deck check sees)
         didAll = didAll || !!hit;
       }
-      if (!ctls.length) g.note('    no creature was exiled');
+      if (rdr.exileFirst && sub[2]) {
+        const fr = COV.COV.on ? COV.enter(g, sub[2], ctx) : null;
+        try { for (const [h, c] of exiledHits) if (c.zone === 'exile') h.move(c, 'battlefield'); for (const h of new Set(ctls)) if (!h.eliminated) h.shuffle(h.you.library); } finally { if (fr) COV.leave(fr, ctx); }
+      }
+      if (!ctls.length) g.note(rdr.destroyed ? '    no permanent was destroyed' : '    no creature was exiled');
       ctx.prevDid = didAll; any = any || didAll; continue;
     }
     // "For each creature exiled this way, its controller creates a 2/2 Boar" (Curse of the Swine).
