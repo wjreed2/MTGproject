@@ -647,7 +647,7 @@ function read(e, a, def, done) {
       for (const x of all) if (x.op === 'choose' && x.choice === 'card_name' && x.rd) x.rd.against = rd.whose;
     }
     // the found cards stay where they are and a later sentence has someone choose among them (Gifts Ungiven, Intuition): not read
-    { const later = ss.slice(i + 1).filter(x => !/^choose an? [a-z, ]*card name\.?$/.test(x));   // (Memoricide's name is chosen before the search)
+    { const later = ss.slice(i + 1).filter(x => !/^choose an? [a-z, ]*card name\.?$/.test(x) && !/^for each player, choose friend or foe\.?$/.test(x));   // (T326 Pir's Whim: the friend / foe choice is cards.js's)   // (Memoricide's name is chosen before the search)
       // T172: "Target opponent chooses N [of those cards]. Put the chosen cards / that card into your <zone> and the rest into
       // your <other zone>. Then shuffle." (Gifts Ungiven, Intuition): the found cards are revealed, the target opponent (chosen
       // as the spell is cast: the data's sibling effect that names target_opponent holds that pick) chooses N of them as it

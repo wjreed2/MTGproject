@@ -274,10 +274,9 @@
   },
   {
    "card": "Ramses, Assassin Lord",
-   "variation": "tail (unread): a trigger on a player losing the game",
+   "variation": "a player an Assassin you controlled attacked this turn loses the game (T326: player_lost, its play row in sim-part-t326-test.js)",
    "text": "Whenever a player loses the game, if they were attacked this turn by an Assassin you controlled, you win the game.",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   }
  ]
 }

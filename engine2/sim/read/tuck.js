@@ -161,6 +161,9 @@ function classify(e, rd, w0, at, a, def) {
   if (/^(?:then )?that player puts the rest on the bottom of their library in a random order$/.test(w) && a && Array.isArray(a.effects)
       && a.effects.some(x => x && x !== e && x.op === 'reveal' && (() => { try { const r = require('./reveal').read(x, a, def); return r && r.form === 'top' && (r.whose === 'aim' || r.whose === 'that'); } catch (_) { return false; } })()))
     return set('rest', { pos: 'bottom', order: 'random', lib: 'revealed' });
+  // T326 (Jace, Architect of Thought): "Put one pile into your hand and the other on the bottom of your library in any order" after
+  // the piles (read/draw.js piles puts the chosen one in hand): the revealed cards still in the library, in the order you choose
+  if (/^put one pile into your hand and the other on the bottom of your library in any order$/.test(w) && /\breveal the top \w+ cards of your library\. an opponent separates those cards into two piles\b/.test(at)) return set('rest', { pos: 'bottom', order: 'any' });
   if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bwhere x is\b|\bpiles?\b|\bnot cast\b|\bweren'?t cast\b|\bthat (?:player|opponent) puts\b|\beach opponent\b|\bexcept\b|\bshares?\b|\bmilled\b/.test(w)) return unread(w);
   // "Shuffle this creature and target creature with a stun counter on it into their owners' libraries" (Floodpits Drowner):
   // the data splits one clause in two; the second piece ("and target creature … into their owners' libraries") takes the
@@ -278,6 +281,8 @@ function classify(e, rd, w0, at, a, def) {
   // T198: "[they] shuffle another creature they own into their library" (This Is How It Ends' villainous choice, "they" the player
   // facing it): that player picks one creature they own on the battlefield (effects.js tuck 'they_own'); never a target
   if (/^(?:they )?shuffle another creature they own into their library$/.test(w) && (who === 'target_player' || who === 'target_opponent')) return set('they_own', { pos: 'shuffle', chooser: 'that', targeted: false, types: ['creature'] });
+  // T326 (Gandalf the Grey): "Put Gandalf on top of its owner's library": the card itself by the first word of its name
+  { const m = /^put (.+?) on top of its owner'?s library$/.exec(w); if (m && !isSpellDef(def) && !(e.target && e.target.object && e.target.object.types) && (selfName(m[1], def, true) || (def && m[1] === lc(def.name).split(' ')[0] && m[1].length >= 4))) return set('permanent', { anaphor: null, self: true, pos: 'top' }); }
   // a permanent
   if (/\bspell\b/.test(w) || (f.types || []).includes('spell')) return unread(w);
   const anaphor = /^(?:then )?(?:you may )?(?:put|shuffle) (?:that creature|that land|that artifact|that permanent)\b/.test(w) ? 'that'

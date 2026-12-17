@@ -1545,6 +1545,7 @@ class Game {
       else if (obj.chosenPlayer) this.note(`    ${obj.def.name}: chooses ${p === this ? this.name : p.game ? p.game.name : 'an opponent'}`);
     }
     if (obj.def.entersPrepared) obj.prepared = true;
+    if ((obj.def.replacements || []).some(r => r.a && /^as this (?:enchantment|artifact|permanent) enters, note your life total\.?$/i.test(String(r.a.text || '').trim()))) { obj.notedLife = this.you.life; this.note(`    ${obj.def.name}: notes ${this.you.life} life`); }   // T326 (Sigarda's Splendor, 614.12: as it enters)
     // "You may have this enter as a copy of a creature you control": it is that card while it stays.
     // T178: "The next time one or more creatures or planeswalkers enter this turn, they enter as copies of the chosen creature"
     // (Mystic Reflection, effects.js Table#nextEnterCopy): every one of those types entering in that one event (Table#settleSeq)
@@ -1966,6 +1967,18 @@ class Game {
       this.move(c, 'hand');
       c.drawnTid = this.table ? this.table.turnId() : this.turnKey;   // T115: "cards in your hand drawn this turn" (effects.js modal 'pay_or_top')
       if (!(opts && opts.silent)) this.emit('draw', { obj: c, index: ++this.you.drawnThisTurn, drawStep: !!(opts && opts.drawStep) && i === 0 });
+      // T326 (Keranos, God of Storms): "Reveal the first card you draw on each of your turns. Whenever you reveal a land card this
+      // way, …" (read/reveal.js static first_draw; read/trigger_draw.js revealWay): revealed as it is drawn, the matching trigger queued
+      if (!(opts && opts.silent) && this.you.drawnThisTurn === 1 && c.zone === 'hand') for (const o of this.bf) {
+        if (o.zone !== 'battlefield' || o.phasedOut) continue;
+        const fd = (o.def.statics || []).flatMap(r => r.a.effects || []).map(e => e && e.op === 'reveal' ? /^(you may )?reveal the first card you draw (on each of your turns|each turn as you draw it)\.?$/i.exec(String(e.text || '').trim()) : null).find(Boolean);
+        if (!fd || (/your turns/i.test(fd[2]) && this.table && this.table.active !== this)) continue;
+        const fits = rw => rw === 'land' ? !!c.def.isLand : rw === 'nonland' ? !c.def.isLand : c.def.types.has('instant') || c.def.types.has('sorcery');
+        const recs = (o.def.triggers || []).filter(rec => !rec.keyword && rec.a.trigger && rec.a.trigger.event === 'draw' && TDR.read(rec, o.def).revealWay);
+        if (fd[1] && !(recs.some(rec => fits(TDR.read(rec, o.def).revealWay)) && (!this.pilot.chooseMay || this.isHuman === false || this.pilot.chooseMay(this, { src: o }, 'reveal ' + c.def.name)))) continue;   // (Kefnet: "you may": the AI reveals when it sets off a trigger)
+        this.revealed([c], 'hand'); this.note(`    ${o.def.name}: reveals ${c.def.name}, the first card drawn this turn`);
+        for (const rec of recs) { const rw = TDR.read(rec, o.def).revealWay; if (fits(rw)) this.queueDelayed(o, `${o.def.name} — ${String(rec.a.text || '').replace(/^whenever you reveal an? [a-z]+ card this way,\s*/i, '')}`, { effects: rec.a.effects, evt: { obj: c, controller: 'you' } }); }
+      }
       // Miracle (702.94a, K6): the first card drawn this turn may be revealed as it is drawn; when it is, a trigger goes on the
       // stack and, as it resolves, its owner may cast it for its miracle cost (read/keyword.js rdKw.miracle; MIRACLE_REC).
       if (!(opts && opts.silent) && this.you.drawnThisTurn === 1 && c.zone === 'hand' && (RKW.kw(c.def, 'miracle') || this.miracleGrant(c)) && !this.over && this.castable(c, 'miracle')) {
@@ -2456,7 +2469,7 @@ class Game {
     if (ctx.clash) return ctx.clash.won;
     const aimed = ctx.picked ? [...ctx.picked.values()].flat().find(o => o && o.home && o.home !== this) : null;
     const opps = this.table && this.livingOpps ? this.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
-    const opp = (aimed && this.opps && this.opps.find(p => p.game === aimed.home))
+    const opp = (ctx.clashWith && this.opps && this.opps.find(p => p.game === ctx.clashWith)) || (aimed && this.opps && this.opps.find(p => p.game === aimed.home))
       || (this.table ? (opps.length > 1 && this.pilot.chooseNamedOpp ? this.pilot.chooseNamedOpp(this, opps, ((ctx.src && ctx.src.def.name) || 'Clash') + ': clash') || opps[0] : opps[0]) : this.targetOpp());
     const h = opp && opp.game, mine = this.you.library[0] || null, theirs = h ? h.you.library[0] || null : null;
     const won = !!mine && (h ? !theirs || mine.def.mv > theirs.def.mv : this.rng() < 0.5);
@@ -2465,6 +2478,9 @@ class Game {
     if (theirs) h.revealed([theirs], 'library');
     this.note(`    clash${h ? ' with ' + h.name : ''}: ${mine ? mine.def.name + ' (' + mine.def.mv + ')' : 'nothing'}${h ? ' against ' + (theirs ? theirs.def.name + ' (' + theirs.def.mv + ')' : 'nothing') : ''} — ${won ? 'won' : 'lost'}`);
     for (const [p, o] of [[this, mine], [h, theirs]]) if (p && o && o.zone === 'library' && !p.pilot.keepOnTop(p, o)) { const L = p.you.library; L.splice(L.indexOf(o), 1); L.push(o); p.dirty(); }
+    // T326 (Marvo, Deep Operative): "Whenever you win a clash, …" (read/trigger_attack.js clashWon: never heard as an attack)
+    if (won) for (const o of this.bf) if (o.zone === 'battlefield' && !o.phasedOut) for (const rec of o.def.triggers || []) if (!rec.keyword && rec.a.trigger && require('./read/trigger_attack').read(rec, o.def).clashWon)
+      this.queueDelayed(o, `${o.def.name} — ${String(rec.a.text || '').replace(/^whenever you win a clash,\s*/i, '')}`, { effects: rec.a.effects, evt: { obj: o, controller: 'you' } });
     return won;
   }
   /** May this player play `o` from exile now (a permission an effect gave: effects playTurn)? */
@@ -3116,7 +3132,7 @@ class Game {
     for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && !o.tapped) (o.home && o.home.you ? o.home : this).emit('becomes_untapped', Object.assign({ obj: o, controller: 'you' }, extra || {}));
   }
   /** What entered and what died under your control during the current turn (whoever's turn it is). */
-  turnLog(kind) { const k = this.table ? this.table.turnId() : this.turnKey; if (!this._tl || this._tl.k !== k) this._tl = { k, died: [], entered: [], perm: [], leftGy: [], gyPerm: [], gyBf: [], gyNotBf: [], discarded: [], sac: [], left: [], p11put: [], attackedWith: [], ctrRemoved: [], gyCtr: [] }; return this._tl[kind]; }
+  turnLog(kind) { const k = this.table ? this.table.turnId() : this.turnKey; if (!this._tl || this._tl.k !== k) this._tl = { k, died: [], entered: [], perm: [], leftGy: [], gyPerm: [], gyBf: [], gyNotBf: [], discarded: [], sac: [], left: [], p11put: [], attackedWith: [], ctrRemoved: [], gyCtr: [], attackedBySub: [] }; return this._tl[kind]; }
   /** Does any trigger at the table wait for this event? (Cheap gate for events most games never use.) */
   listens(ev) {
     // From the decks' cards, once a game (tokens and granted triggers aside: none use these events).
@@ -3180,6 +3196,7 @@ class Game {
       if (rdN && rdN.delayed && !rdN.unread) { if (phase !== 'pre') this.armStep(src, r, rdN, ctx); continue; }
       if (DMG_EVENTS.has(ev)) { const sp = DE.spec(r, src.def); if (sp && sp.later) { kind = 'dmg'; later = sp.later; bound = !!sp.bound; } }
       else if (TLV.EVENTS.has(ev) && !r.keyword) { const rd = TLV.read(r, src.def); if (rd && rd.later) { kind = 'leave'; later = rd.later; } }
+      else if (ev === 'etb' && !r.keyword && !src.def.isPermanent) { const rd = TE.read(r, src.def); if (rd && !rd.unread && rd.later) { kind = 'etb'; later = rd.later; } }   // T326 (Theoretical Duplication)
       if (!kind) { if (rec) break; continue; }
       // 'pre' (before the ability's effects): the unbound ones, so what the ability itself kills is seen (Massacre Girl);
       // 'post': the bound ones, once the ability has named its creatures
@@ -3300,6 +3317,12 @@ class Game {
     if (event === 'dies' && payload && payload.obj && this.etbLocked(payload.obj, true)) return;      // Hushbringer: "or dying"
     const evt = payload || {};
     evt.event = event; evt.controller = evt.controller || 'you';
+    // T326 (Jace, Architect of Thought +1; effects.js pump watchAttack): until this player's next turn, an opponent's attacker gets the bonus
+    if (event === 'attack' && evt.controller === 'opp' && evt.obj && this.oppAttackWatch && this.oppAttackWatch.length) {
+      this.oppAttackWatch = this.oppAttackWatch.filter(w => (this.turnSeq || 0) === w.s0);
+      const h = evt.obj.home || (evt.opp && evt.opp.game) || null;
+      for (const w of this.oppAttackWatch) if (h && h !== this && evt.obj.zone === 'battlefield') { h.addMod(evt.obj, { p: w.p, t: w.t, until: 'eot', by: this }); this.note(`    ${w.from}: ${evt.obj.def.name} gets ${w.p}/${w.t >= 0 ? '+' + w.t : w.t} until end of turn`); }
+    }
     if ((event === 'ltb' || event === 'dies') && evt.obj && evt.obj.destroyedByNow && evt.destroyedBy == null) evt.destroyedBy = evt.obj.destroyedByNow;   // T72 (Game#destroy)
     // P27: things leaving at the same time (603.10a; Table/Game lookBack): one batch, for "one or more" / "two or more" heads
     if (LEAVE_EVTS.has(event) && evt.obj && evt.objMoves == null) evt.objMoves = evt.obj.moves;   // P27: "return it" finds this object only (400.7)
@@ -3354,6 +3377,8 @@ class Game {
       this.untilEotWhen = this.untilEotWhen.filter(d => d.turn === now);
       for (const d of this.untilEotWhen) if (!d.kind && d.test(evt)) this.queue.push({ src: d.src, rec: d.rec, evt });
     }
+    // T326: a spell's delayed "whenever <a creature …> enters this turn" (Game#armLater kind 'etb'; read/trigger_etb.js rd.later)
+    if (event === 'etb' && evt.obj) for (const d of this.laterTrigs('etb')) { const rd = TE.read(d.rec, d.src.def); if (!rd || rd.unread || !TE.fits(this, rd, evt, d.src, F)) continue; this.queue.push({ src: d.src, rec: d.rec, evt }); }
     // Delayed "whenever a creature dies this turn" triggers an ability or spell made (Game#armLater; read/trigger_leave.js rd.later)
     if (LEAVE_EVTS.has(event === 'put_into_graveyard' ? 'to_graveyard' : event) && evt.obj) for (const d of this.laterTrigs('leave')) {
       const rd = TLV.read(d.rec, d.src.def), ev = event === 'put_into_graveyard' ? 'to_graveyard' : event;
@@ -7255,7 +7280,7 @@ class Game {
     }
     if (info.buyback && d.opt && d.opt.buyback) this.payOptParts(d.opt.buyback, obj, 1, `${d.name} (buyback)`);
     if (info.kicks && info.kickParts) this.payOptParts({ parts: info.kickParts }, obj, 1, `${d.name} (kicker)`);   // T326: a kicker that is not mana
-    { const ap = (info.mode === 'flashback' || info.mode === 'madness') && d.keywords.has(info.mode) && d.alternative.some(a => a.name === info.mode) ? RKW.altCost(d, info.mode) : K2_ALT.has(info.mode) && !obj.isCopy ? RKW.k2Cost(obj.frontDef || d, info.mode) : null; if (ap && ap.parts.length) this.payOptParts({ parts: ap.parts }, obj, 1, `${d.name} (${info.mode})`); }   // P50
+    { const ap = (info.mode === 'flashback' || info.mode === 'madness') && d.keywords.has(info.mode) && d.alternative.some(a => a.name === info.mode) ? RKW.altCost(d, info.mode) : K2_ALT.has(info.mode) && !obj.isCopy ? RKW.k2Cost(obj.frontDef || d, info.mode) : null; if (ap && ap.parts.length) { const xp = ap.parts.find(p => p.x && p.kind === 'exile_gy'); if (xp) { const max = this.you.graveyard.filter(o => o !== obj).length, c = this.pilot.chooseSpellCostX ? +this.pilot.chooseSpellCostX(this, obj, 'exile_gy', max, max) : max; info.x = Math.max(0, Math.min(max, Number.isFinite(c) ? c : max)); info.xChosen = true; } this.payOptParts({ parts: ap.parts.map(p => (p.x ? Object.assign({}, p, { n: info.x || 0 }) : p)) }, obj, 1, `${d.name} (${info.mode})`); } }   // P50 (T326: an X part, Summons of Saruman: X chosen here, that many paid)
     if (info.entwine && d.opt && d.opt.entwine) this.payOptParts(d.opt.entwine, obj, 1, `${d.name} (entwine)`);
     obj.escalated = info.escalate || 0;
     if (info.escalate && d.opt && d.opt.escalate) this.payOptParts(d.opt.escalate, obj, info.escalate, `${d.name} (escalate)`);
@@ -7447,6 +7472,10 @@ class Game {
     // T326 (lock hole, Scholar of the Lost Trove / Dreadhorde Arcanist): "If that spell would be put into your graveyard, exile it
     // instead" holds whenever it would go there from the stack: countered too, not only as it resolves (Game#move)
     obj.stackGyExile = !!info.exileAfter;
+    // T326 (The Ruinous Powers): the permission's source's "When you cast a spell this way, …" (read/trigger_cast_spell.js castWay)
+    { const ps = info.mode === 'exile' ? obj.permitSrc || (obj.stolen && obj.stolen.card && obj.stolen.card.permitSrc) : null;
+      if (ps && ps.def) for (const rec of ps.def.triggers || []) { if (rec.keyword || !rec.a.trigger || rec.a.trigger.event !== 'cast_spell') continue; let r = null; try { r = require('./read/trigger_cast_spell').read(rec, ps.def); } catch (_) { r = null; } if (r && r.castWay) { const own = (obj.stolen && obj.stolen.from) || this; this.queueDelayed(ps, `${ps.def.name} — ${String(rec.a.text || '').replace(/^when you cast a spell this way,\s*/i, '')}`, { effects: rec.a.effects, carry: own !== this ? { thatController: own, removed: obj } : { removed: obj }, evt: { obj, spell: obj, controller: 'you', event: 'cast_spell' } }); } }   // ("its owner": the card's owner, ctx.thatController)
+      obj.permitSrc = null; }
     if (info.mode === 'exile') obj.playableUntil = 0;                         // the permission is used up: it cannot be cast from exile again
     if (info.mode === 'exile' && obj.playGroup && obj.playGroup.slots) {
       // T177 (Aminatou's Augury): "for each nonland card type, you may cast a spell of that type": the spell uses up one of its
@@ -7771,6 +7800,7 @@ class Game {
       if (obj.castGains) { const gn = obj.castGains; obj.castGains = null;
         if (obj.zone === 'battlefield' && (obj.moves || 0) === gn.mv + 1) {
           if (gn.haste) { this.addMod(obj, { kw: 'haste' }); this.note(`    ${d.name} has haste`); }
+          if (gn.hasteEot) { this.addMod(obj, { kw: 'haste', until: 'eot' }); this.note(`    ${d.name} has haste until end of turn`); }
           if (gn.sacEnd) { const mv = obj.moves || 0; ((this.table && this.table.active) || this).endStep.push(this.delayed(() => { if (obj.zone === 'battlefield' && (obj.moves || 0) === mv && !obj.neutered) (obj.home || this).sacrifice(obj); }, obj, 'At the beginning of the end step, sacrifice this creature')); }
         } }
       if (d.isAura) this._auraLand(obj, ctx);
@@ -9222,6 +9252,7 @@ class Game {
     for (const c of chapters) if (!c.at.length) this.skip(obj.def.name, 'saga chapter not read: ' + String(c.r.a.text || '').slice(0, 80));   // P53
     const cs = obj.counters = obj.counters || {};
     const n = cs.lore = (cs.lore || 0) + 1; this.dirty();
+    obj.loreTid = this.table ? this.table.turnId() : this.turnKey;   // T326 (Summon: Brynhildr: "during any turn you put a lore counter on this Saga", filter.js lore_this_turn)
     const last = Math.max(...chapters.flatMap(c => c.at));
     for (const c of chapters) if (c.at.includes(n)) {
       this.note(`${obj.def.name} — chapter ${ROMAN[n]}`);
@@ -9332,6 +9363,13 @@ class Game {
    *  T342: paidAbil, the mana abilities whose mana paid for it (Game#pay plan.paidAbil). */
   actEvent(obj, kind, a, paidAbil) {
     const effs = (a && a.effects) || [];
+    // T326 (Neerdiv, Devious Diver): "whenever you … activate an ability of a card in your graveyard" (read/trigger_cast_spell.js gyAct)
+    if (obj && (obj.zone === 'graveyard' || this._actGy === obj)) for (const o of this.bf) if (o.zone === 'battlefield' && !o.phasedOut) for (const rec of o.def.triggers || []) {
+      if (rec.keyword || !rec.a.trigger || rec.a.trigger.event !== 'cast_spell') continue;
+      let r = null; try { r = require('./read/trigger_cast_spell').read(rec, o.def); } catch (_) { r = null; }
+      if (r && r.gyAct && !r.unread) this.queue.push({ src: o, rec, evt: { obj, controller: 'you', event: 'activates_ability' } });
+    }
+    this._actGy = null;
     this.emit('activates_ability', { obj, kind: kind || null, mana: effs.length > 0 && effs.every(e => e.op === 'add_mana'), tap: !!(a && a.cost && a.cost.tap), xCost: !!(a && a.cost && /\{X\}/i.test(String(a.cost.mana || ''))), controller: 'you', paidAbil: paidAbil || [] });
   }
   /**
@@ -9672,6 +9710,7 @@ class Game {
     else this.skip(obj.def.name, 'cost not paid: blight ' + n);
   }
   activateFromGraveyard(obj, rec, info) {
+    this._actGy = obj;   // T326: the card's ability is activated from the graveyard (Game#actEvent), whatever its cost does with it
     { const rdg = RA.read(rec.a, obj.def); obj.used = obj.used || {}; obj.used['a' + rec.idx] = this.turnKey; if (rdg.t.once) obj.used['once' + rec.idx] = true; }
     const where = RA.read(rec.a, obj.def).zone === 'command' ? 'command zone' : 'graveyard';
     this.note(`${rec.gyKeep ? 'activate' : 'exile'} ${obj.def.name} ${rec.gyKeep ? 'in' : 'from'} the ${where}: ${(rec.a.text || '').slice(0, 70)}`);
@@ -10440,6 +10479,7 @@ class Game {
       this.combat.attackers = attackers.slice(); this.combat.declared = attackers.slice();   // 506.5: tokens put onto the battlefield attacking were not declared
       for (const o of attackers) this.noteDefending(o);
       for (const o of attackers) if (o.defending && o.defending.game) (o.defending.game.attackedByTurn = o.defending.game.attackedByTurn || {})[this.seat] = this.turnSeq;
+      { const al = this.turnLog('attackedBySub'); for (const o of attackers) if (o.defending && o.defending.game) al.push({ who: o.defending.game, subs: F.subsOf(this, o).slice() }); }   // T326 (Ramses: "attacked this turn by an Assassin you controlled")
       this.enlist(attackers);
       // Myriad (702.116a): a trigger per instance, queued with the other attack triggers below (MYRIAD_REC).
       this.dirty();
@@ -11152,6 +11192,9 @@ function restatedCond(rec) {
   { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'state_trigger' && ST.read(rec, { name: '' }) && ST.condRead(rec)) return (rec._restated = true); }
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim().toLowerCase().replace(/[.,]$/, '');
   const head = String(rec.a.text || '').trim().toLowerCase().replace(/^(?:whenever|when) /, '');
+  // T326 (Sigarda's Splendor): "At the beginning of your upkeep, draw a card if <condition>. Then …": the data files the draw's own
+  // "if" as the trigger's condition too; it is no intervening "if" (603.4), the draw checks it (its effect condition) and the rest runs
+  if (t && !head.includes(', if ' + t) && (rec.a.effects || []).some(e => e && e.condition && String(e.condition.text || '').trim().toLowerCase().replace(/[.,]$/, '') === 'if ' + t) && head.includes(' if ' + t + '. then ')) return (rec._restated = true);
   // T140: "Whenever you scry" filed as the condition of a scry_or_surveil trigger whose head read/scry.js trigger reads whole
   // (Flamespeaker Adept, Knowledge and Power, Nimrodel Watcher): the condition is the head again, Game#_emit decides from it.
   { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'scry_or_surveil') { const r = require('./read/scry').trigger(rec); if (r && !r.unread && /^whenever you (?:scry|surveil|scry or surveil)$/.test(t) && String(rec.a.text || '').trim().toLowerCase().startsWith(t + ',')) return (rec._restated = true); } }

@@ -220,6 +220,14 @@ function readAll(e, text, def) {
       for (const x of [[].concat(o[0])[0], [].concat(o[1])[0]]) if (!x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
       return { form: 'pay_or_top', modes: null, n: NUM[m[1]], life: +m[2] };
     } }
+  // T326 (Zoyowa Lava-Tongue): "each opponent may discard a card or sacrifice a permanent of their choice. ~ deals 3 damage to each
+  // opponent who didn't." filed as two modes (discard, sacrifice_forced): each opponent's own choice, made as it resolves (effects.js
+  // modal 'opp_punish', the damage too: cards.js claims the damage effect); the modes are this reading's (rdBy)
+  { const o = e.modes.options;
+    if (/^each opponent may discard a card or sacrifice a permanent of their choice\.?$/.test(lc(et).trim()) && n === 2 && [].concat(o[0]).length === 1 && [].concat(o[0])[0].op === 'discard' && [].concat(o[1]).length === 1 && [].concat(o[1])[0].op === 'sacrifice_forced') {
+      const dm = /\. [a-z' ,-]+ deals (\d+) damage to each opponent who didn'?t\.?/.exec(lc(text));
+      if (dm) { for (const x of [[].concat(o[0])[0], [].concat(o[1])[0]]) if (!x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+        return { form: 'opp_punish', modes: null, dmg: +dm[1] }; } } }
   // T190 (Eladamri, Korvecdal): "Reveal a card from your hand or the top card of your library. If you reveal a creature card this
   // way, put it onto the battlefield." filed as two reveal modes and a branch after them: one choice (a card in hand or the top
   // card), made as it resolves (effects.js 'reveal_hand_or_top'); the modes and the branch are this reading's (rdBy, parse)

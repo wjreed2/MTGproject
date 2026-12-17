@@ -110,6 +110,12 @@ function classify(e, rd, w0, at, a, def) {
   if (!w && /^transmute\b/.test(lc(at)) && listOf(a && a.effects, []).some(x => x !== e && x.op === 'search_library')) { const k = require('./keyword').kw(def, 'transmute'); if (k && !k.unread) return set('by', { by: 'search' }); }
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:then|and|if you do),? /, '').replace(/^then /, '').replace(/^you (?=look at the top )/, '');   // (T326: "You look at the top four cards …", Witness the Future)
+  // T326 (Omnath, Locus of All): "If you don't reveal it, put it into your hand." filed as "put it into your hand, whether or not you
+  // reveal it": the looked-at card (ctx.last) to its owner's hand (effects.js reveal 'last_to_hand')
+  if (e.op === 'reveal' && /^put it into your hand, whether or not you reveal it$/.test(w)) return set('last_to_hand', { pub: false });
+  // T326 (Sigarda's Splendor): "note your life total": the life total kept on this permanent (effects.js look_at 'note_life';
+  // Game#enter notes it as the permanent enters; filter.js 'noted_life')
+  if (e.op === 'look_at' && /^note your life total$/.test(w)) return set('note_life', { pub: false });
   // T326 (Apple of Eden, Isu Relic): "Look at target opponent's hand and exile those cards face down. You may play those cards this
   // turn, and mana of any type can be spent to cast them. Until end of turn, whenever you play a land or cast a spell this way, its
   // owner draws a card. At the beginning of the next end step, return the exiled cards to their owner's hand.": all of it
@@ -157,10 +163,16 @@ function classify(e, rd, w0, at, a, def) {
   // P45b: clash (701.30): "clash with an opponent" (with or without its reminder) / "each clashing player reveals the top card
   // of their library, then puts it on top or bottom": Game#clash; the clash's other sentences filed as their own effects
   // (choose "Clash with an opponent.", tuck "each clashing player puts that card on …") are this one's (claimed)
+  // T326 (Marvo, Deep Operative): "Whenever Marvo attacks, clash with defending player": the player it attacks (Game#clash ctx.clashWith)
+  if (/^clash with defending player$/.test(w) && a && a.trigger && a.trigger.event === 'attack') return set('clash', { pub: true, defending: true });
   if (CLASH.test(w)) {
     for (const x of listOf(a && a.effects, [])) if (x !== e && x.op !== 'branch' && x.op !== 'modal' && CLASH.test(clean(x.text, def).replace(/\.$/, '').replace(/^(?:then|and),? /, ''))) claim(x);
     return set('clash', { pub: true });
   }
+  // T326 (Keranos, God of Storms): "Reveal the first card you draw on each of your turns": Game#draw reveals it and runs the
+  // card's "whenever you reveal a … card this way" (read/trigger_draw.js revealWay)
+  if (/^reveal the first card you draw on each of your turns$/.test(w) && a && !a.trigger) return set('static', { what: 'first_draw', yourTurn: true, pub: true });
+  if (/^you may reveal the first card you draw each turn as you draw it$/.test(w) && a && !a.trigger) return set('static', { what: 'first_draw', pub: true });   // (T326: God-Eternal Kefnet, any turn, optional)
   // information only
   if (/^(?:you may )?look at the top card of your library (?:at )?any time$/.test(w)) return set('static', { what: 'top_any_time', pub: false });
   if (/^(?:you |players )?play with the top card of (?:your|their) librar(?:y|ies) revealed$/.test(w)) return set('static', { what: 'top_revealed', pub: true });

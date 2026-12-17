@@ -494,7 +494,12 @@ const READ = [
   [/^(?:activate only )?(?:if|as long as) you'?ve cast (\w+) or more ([a-z]+) spells this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'cast_kind', kind: m[2], n: num(m[1]) })],
   [/^(?:activate only )?if you created a token this turn$/, () => ({ k: 'turn', what: 'token' })],
   [/^(?:if|as long as) you'?ve committed a crime this turn$/, () => ({ k: 'turn', what: 'crime' })],   // Omenport Vigilante, Slickshot Vault-Buster (Game crimeKey)
-  [/^(?:if|as long as) (?:it|this creature|~) has(?:n'?t| not) dealt damage yet$/, () => ({ k: 'never_dealt' })],   // Karakyk Guardian, Palladia-Mors (Game dealtKey: set by any damage it deals, cleared as it enters)
+  [/^if you put a lore counter on (?:this saga|~) this turn$/, () => ({ k: 'lore_this_turn' })],
+  [/^if it has (\w+) or more colou?red mana symbols in its mana cost$/, m => (num(m[1]) == null ? null : { k: 'last_pips', n: num(m[1]) })],   // T326 (Omnath, Locus of All: the looked-at card, ctx.last)
+  [/^if they were attacked this turn by an? ([a-z]+) you controlled$/, m => ({ k: 'lost_attacked_by_sub', sub: m[1] })],   // T326 (Ramses; Game#attack turnLog attackedBySub, the player_lost event's player)
+  [/^(?:if )?your life total is greater than or equal to the last noted life total for (?:this enchantment|~)$/, () => ({ k: 'noted_life' })],   // T326 (Sigarda's Splendor; obj.notedLife)   // T326 (Summon: Brynhildr; Game#_lore src.loreTid)
+  [/^(?:if|as long as) (?:it|this creature|~|ratonhnhak\S+ton) has(?:n'?t| not) dealt damage yet$/, () => ({ k: 'never_dealt' })],   // (T326: Ratonhnhaké꞉ton, a name the ~ swap misses: its U+A789 letter)
+     // Karakyk Guardian, Palladia-Mors (Game dealtKey: set by any damage it deals, cleared as it enters)
   [/^(?:if|as long as) enchanted land is an? (basic )?([a-z]+)$/, m => ({ k: 'host_is', basic: !!m[1], sub: m[2] })],   // Goblin Caves, Goblin Shrine: the Aura's land
   [/^if it shares a card type with the exiled card$/, () => ({ k: 'shares_exiled' })],
   // T326 (Amareth, the Lustrous): "look at the top card of your library. If it shares a card type with that permanent": the top

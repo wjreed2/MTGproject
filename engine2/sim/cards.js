@@ -707,6 +707,8 @@ function parseOptCost(raw) {
     // T326: "Exile a land you control" (Lunar Hatchling's escape): permanents of yours exiled as the cost
     if ((m = /^exile (a|an|one|two|three) (creature|artifact|land|enchantment|permanent)s? you control$/i.exec(p))) { const w = lc(m[2]); out.parts.push({ kind: 'exile_perm', n: NUMW[lc(m[1])], what: w === 'permanent' ? { controller: 'you' } : { types: [w], controller: 'you' } }); continue; }
     if ((m = /^exile (a|one|two|three|four|five|six) cards? from your graveyard$/i.exec(p))) { out.parts.push({ kind: 'exile_gy', n: NUMW[lc(m[1])] }); continue; }
+    // T326 (Summons of Saruman: "Flashback—{3}{U}{R}, Exile X cards from your graveyard"): X chosen as it is cast (601.2b), paid with that many (Game#cast)
+    if (/^exile x cards from your graveyard$/i.test(p)) { out.parts.push({ kind: 'exile_gy', n: 0, x: true }); continue; }
     if ((m = /^an opponent gains (\d+) life$/i.exec(p))) { out.parts.push({ kind: 'opp_life', n: +m[1] }); continue; }
     if ((m = /^tap (an|one|two|three|four|five) untapped (white|blue|black|red|green) creatures? you control$/i.exec(p))) { m = [m[0], m[2], m[1]]; out.parts.push({ kind: 'tap', n: NUMW[lc(m[2])], what: { types: ['creature'], colors: [COLOUR_LETTER[lc(m[1])]], controller: 'you' } }); continue; }
     if ((m = /^tap (an|one|two|three|four|five) untapped ([A-Za-z]+) you control$/i.exec(p))) {   // (T213: "Tap three untapped creatures you control", Group Project)
@@ -1281,6 +1283,10 @@ function finishDef(def) {
     if (a.kind === 'triggered' && (!a.trigger || a.trigger.event === 'gains_ability_word_bonus') && /^whenever players finish voting, /i.test(String(a.text || '').trim())) a.trigger = { event: 'votes_finished', controller_scope: 'any', condition: null };
     // T326: "Whenever a player loses the game, put five +1/+1 counters on this creature." (Blood Tyrant) filed with no trigger and the
     // head as a branch around the steps: the player_lost event each seat left in the game hears (Table#eliminate)
+    // T326 (Ramses, Assassin Lord): "Whenever a player loses the game, if they were attacked this turn by an Assassin you
+    // controlled, you win the game." filed as a combat-damage trigger: the player_lost event, the "if" its intervening condition
+    { const rm = a.kind === 'triggered' && a.trigger && a.trigger.event === 'deal_combat_damage' && /^whenever a player loses the game, (if they were attacked this turn by an? ([a-z]+) you controlled), /i.exec(String(a.text || '').trim());
+      if (rm) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: { text: rm[1] }, who: 'any' }; }
     if (a.kind === 'triggered' && !a.trigger && /^whenever (a player|an opponent) loses the game, /i.test(String(a.text || '').trim())) {
       const who = /^whenever an opponent/i.test(String(a.text).trim()) ? 'opp' : 'any';
       a.trigger = { event: 'player_lost', controller_scope: who === 'opp' ? 'opponent' : 'any', condition: null, who };
@@ -1305,6 +1311,23 @@ function finishDef(def) {
     // T326 (Night Shift of the Living Dead): "After you roll a die, you may pay 1 life. If you do, increase or decrease the result by
     // 1. Do this only once each turn." filed as a replacement whose branch has no effects: the roll's own adjustment (read/roll_die.js
     // 'adjust_life', def.diceLifeAdjust; effects.js rollDiceN)
+    // T326 (Zoyowa Lava-Tongue): "~ deals 3 damage to each opponent who didn't" is the punisher modal's (read/modal.js opp_punish)
+    if (a.kind === 'triggered' && /\beach opponent may discard a card or sacrifice a permanent of their choice\. [^.]+ deals \d+ damage to each opponent who didn'?t\./i.test(String(a.text || '')) && (a.effects || []).some(e => e && e.op === 'modal'))
+      for (const e of a.effects || []) if (e && e.op === 'damage' && e.condition && /^each opponent who didn'?t$/i.test(String(e.condition.text || '').trim())) try { Object.defineProperty(e, 'rdBy', { value: 'modal', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+    // T326 (Celebr-8000): "roll two six-sided dice. For each result of 1, this creature gets +1/+1 … For each other result, it gains the
+    // indicated ability … If you rolled doubles, it also gains double strike …" — the dice and their table are the pump's (read/pump.js
+    // celebr, effects.js pump); the table's rows filed as conditioned grants are its words (rdBy)
+    if (a.kind === 'triggered' && /\broll two six-sided dice\. for each result of 1, this creature gets \+1\/\+1 until end of turn\. for each other result, it gains the indicated ability until end of turn\. if you rolled doubles, it also gains double strike until end of turn\./i.test(String(a.text || ''))
+      && (a.effects || []).some(e => e && e.op === 'pump')) for (const e of a.effects || []) if (e && e.op === 'grant_keyword') try { Object.defineProperty(e, 'rdBy', { value: 'pump', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+    // T326 (Pir's Whim): "For each player, choose friend or foe. Each friend …. Each foe …." (Battlebond): the AI's choice is itself
+    // the friend and each opponent a foe (as Virtus's Maneuver, read/reanimate.js), so "each friend" is you and "each foe" each opponent
+    if (/^for each player, choose friend or foe\./i.test(String(a.text || '').trim())) for (const e of a.effects || []) {
+      const c = e && e.condition && String(e.condition.text || '').trim().toLowerCase();
+      if (c === 'each friend' && /^each friend searches their library for ([^,]+), puts it onto the battlefield( tapped)?, then shuffles\.?$/i.test(String(e.text || '').trim())) {
+        e.text = String(e.text).trim().replace(/^each friend searches their library/i, 'Search your library').replace(/, puts it onto/i, ', put it onto').replace(/, then shuffles/i, ', then shuffle');
+        e.target = Object.assign({}, e.target, { who: 'you' }); e.condition = null; }
+      if (c === 'each foe' && /^each foe sacrifices /i.test(String(e.text || '').trim())) { e.text = String(e.text).trim().replace(/^each foe/i, 'Each opponent'); e.target = Object.assign({}, e.target, { who: 'each_opponent' }); e.condition = null; }
+    }
     // T326 (Wheel of Potential): the data files "Each player may exile their hand and draw … paid this way." as a branch whose
     // condition is that whole sentence: no condition; its steps run (read/exile.js 'wheel_e')
     (function flat(L) { for (let i = 0; i < (L || []).length; i++) { const e = L[i]; if (e && e.op === 'branch' && e.condition && /^each player may exile their hand and draw a number of cards equal to the amount of \{e\} paid this way\.?$/i.test(String(e.condition.text || '').trim()) && (e.sub || []).length) { L.splice(i, 1, ...e.sub); i += e.sub.length - 1; } } })(a.effects);
@@ -1584,7 +1607,10 @@ function keywordTriggers(def) {
   for (const k of ['battle cry', 'mentor', 'training', 'myriad', 'living weapon', 'firebending']) if (kw.has(k)) def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^' + k + '\\b', 'i').test(String(r.a.text || '').trim()));
   if (kw.has('evolve')) {
     const bigger = (g, ctx) => { const o = ctx.evt && ctx.evt.obj, s = ctx.src; if (!o || !s || o.zone !== 'battlefield' || s.zone !== 'battlefield') return false; const a = g.chars(o), b = g.chars(s); return a.power > b.power || a.toughness > b.toughness; };
-    add('etb', { types: ['creature'], controller: 'you', other: true }, 'Evolve', bigger, (g, ctx) => { if (bigger(g, ctx)) g.addCounter(ctx.src, '+1/+1', 1); });
+    // T326 (Watchful Radstag): "Whenever this creature evolves, …" (702.100d; read/trigger_counter_placed.js form 'evolves'): on the stack after the counter
+    add('etb', { types: ['creature'], controller: 'you', other: true }, 'Evolve', bigger, (g, ctx) => { if (!bigger(g, ctx)) return; g.addCounter(ctx.src, '+1/+1', 1);
+      for (const rec of ctx.src.def.triggers || []) if (!rec.keyword && rec.a.trigger && rec.a.trigger.event === 'counter_placed' && require('./read/trigger_counter_placed').read(rec, ctx.src.def).form === 'evolves')
+        g.queueDelayed(ctx.src, `${ctx.src.def.name} — ${String(rec.a.text || '').replace(/^whenever (?:this creature|~|[^,]+) evolves,\s*/i, '')}`, { effects: rec.a.effects, evt: { obj: ctx.src, controller: 'you' } }); });
   }
   // Graft N (702.58a): it enters with N +1/+1 counters (the data's own enters-with replacement); "Whenever another creature
   // enters, you may move a +1/+1 counter from this permanent onto it" (pilot.chooseGraft; the person is asked). The data's

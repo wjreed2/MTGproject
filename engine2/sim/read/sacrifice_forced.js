@@ -291,6 +291,10 @@ function classify(e, rd, w0, at, def, a) {
   { const lm = /^(each opponent|each player) who lost life this turn /.exec(w);
     if (lm) { w = lm[1] + ' ' + w.slice(lm[0].length); rd.lostLife = true; if (/^who lost life this turn$/.test(cond)) rd.condRead = true; } }
   rd.words = w;
+  // T326 (Killing Wave): "For each creature, its controller sacrifices it unless they pay X life.": each controller, creature by
+  // creature, pays X life or sacrifices it (effects.js 'each_unless_life'); the unless is this reading's own
+  if (/^for each creature, its controller sacrifices it$/.test(w) && rd.unless && /^they pay (x|\d+) life$/.test(rd.unless)) {
+    const lm = /^they pay (x|\d+) life$/.exec(rd.unless); rd.condRead = true; return set('each_unless_life', { life: lm[1] === 'x' ? 'x' : +lm[1], who: 'each_player' }); }
 
   // ---- who ----
   const WHO = [

@@ -142,7 +142,10 @@ function readWords(s, def, a) {
     if (it && !self && m[1] === 'it') return null;
     // Necromancy: "attach this enchantment to it" — the enchantment has just become an Aura (its own enters trigger)
     const asAura = !self && /^attach this enchantment\b/.test(s) && !!def && !!def.types && def.types.has('enchantment');
-    return Object.assign({ form: 'host', wearer: it && !self ? 'made' : 'self', host: m[1] === 'that creature' ? 'that' : 'it', may }, asAura ? { asAura: true } : {});
+    // (T326, Ratonhnhaké꞉ton: "create a … token. When you do, return target Equipment card …, then attach it to that token": the
+    // token this ability made, a return between them; effects.js reads ctx.madeAll)
+    const hostToken = it && !self && m[1] === 'that token' && !!a && (a.effects || []).some(x => x && x.op === 'create_token') && (a.effects || []).some(x => x && x.op === 'reanimate');
+    return Object.assign({ form: 'host', wearer: it && !self ? 'made' : 'self', host: m[1] === 'that creature' ? 'that' : 'it', may }, asAura ? { asAura: true } : {}, hostToken ? { hostToken: true } : {});
   }
   // T326 (Liberated Livestock): "create a … Cat …, a … Bird … and a … Ox token. For each of those tokens, you may put an Aura card
   // from your hand and/or graveyard onto the battlefield attached to it": each token this ability made (ctx.madeAll), one Aura each

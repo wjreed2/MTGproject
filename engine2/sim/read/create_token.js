@@ -142,7 +142,10 @@ function leaveOf(e, aw, effs) {
   if (!lm) return null;
   // "… exile those tokens unless you have the city's blessing" (Tilonalli's Summoner): checked when it would happen
   const rest = aw.slice(aw.indexOf(lm[0]) + lm[0].length);
-  const unless = /^,? unless you have the city'?s blessing\b/.test(rest) ? 'blessing' : /^,? unless\b/.test(rest) ? 'other' : null;
+  // T326 (Sauron, the Necromancer): "… exile that token unless Sauron is your Ring-bearer": checked when it would happen (701.54)
+  const unless = /^,? unless you have the city'?s blessing\b/.test(rest) ? 'blessing' : /^,? unless (?:~|this creature|[a-z][a-z' -]*?) is your ring-bearer\.?$/.test(rest) ? 'ringbearer' : /^,? unless\b/.test(rest) ? 'other' : null;
+  // (the data's own exile effect of that sentence is this one's: claimed, effects.js runList skips it)
+  if (unless === 'ringbearer') for (const x of (effs || []).slice((effs || []).indexOf(e) + 1)) if (x && x.op === 'exile' && /^at the beginning of the next end step, exile (?:that token|it) unless [a-z][a-z' -]*? is your ring-bearer\.?$/.test(lc(x.text).trim())) { try { Object.defineProperty(x, 'rdBy', { value: 'create_token', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
   // "At the beginning of the next end step, sacrifice that token unless you pay an amount of {E} equal to its mana value"
   // (Satya): a later effect of the ability carries that as its own condition, and the flow does it (effects.js run, flow 21)
   if (unless === 'other' && /^,? unless you pay an amount of \{e\} equal to its mana value\b/.test(rest)
