@@ -434,6 +434,7 @@ function interpretText(text) {
   eat(/\bblocking\b/g, (g, o) => !!o.blocking && !!g.table && !!g.table.active && o.blocking === g.table.active.turnKey && !!g.table.active.combat);
   eat(/\buntapped\b/g, (g, o) => !o.tapped);
   eat(/\btapped\b/g, (g, o) => !!o.tapped);
+  eat(/\bsuspected\b/g, (g, o) => !!o.suspected);   // e2 (Case of the Stashed Skeleton: "you control no suspected Skeletons", 701.60)
   eat(/\b(shares?|sharing) (a|at least one) creature type with (it|that creature|your commander)\b/g, (g, o, src, ref) => {
     const r = /commander/.test(key) ? g.commander : (ref || src);
     if (!r) return false;
@@ -824,6 +825,8 @@ function controlClause(g, clause, src, not) {
     let ctr = false;
     let notOwn = false;
     if ((m = / (?:that )?you don'?t own$/.exec(t))) { notOwn = true; t = t.slice(0, m.index); }   // T20: "three or more permanents you don't own" (Arvinox)
+    let susp = false;
+    if ((m = /^suspected /.exec(t))) { susp = true; t = t.slice(m[0].length); }   // e2 (Case of the Stashed Skeleton: "no suspected Skeletons", 701.60)
     let atk = false;
     if ((m = / that attacked this turn$/.exec(t))) { atk = true; t = t.slice(0, m.index); }   // Warrior's Resolve
     if ((m = / with an? counter on it$/.exec(t))) { ctr = true; t = t.slice(0, m.index); }   // P33g: "a creature with a counter on it" (Celestial Regulator)
@@ -871,7 +874,7 @@ function controlClause(g, clause, src, not) {
       if (!ok) { const nm = a.replace(/^an? /, ''), sp = nm.replace(/-/g, ' '); if (!g.knownNames || !(g.knownNames.has(nm) || g.knownNames.has(sp))) return null; tests.push(o => lc(o.def.name) === nm || lc(o.def.name) === sp); }
       else tests.push(o => preds.every(p => p(o)));
     }
-    let objs = g.bf.filter(o => (!other || o !== src) && o !== not && tests.some(tf => tf(o)));
+    let objs = g.bf.filter(o => (!other || o !== src) && o !== not && (!susp || o.suspected) && tests.some(tf => tf(o)));
     if (pw) objs = objs.filter(o => g.isCreature(o) && cmp(g.chars(o)[pw.stat || 'power'], pw));
     if (kw) objs = objs.filter(o => g.hasKw(o, kw));
     if (ctr) objs = objs.filter(o => ctr === true ? Object.values(o.counters || {}).some(v => v > 0) : ((o.counters || {})[ctr.kind] || 0) >= ctr.n);
@@ -2183,6 +2186,11 @@ function evalRd(g, rd, ctx, src) {
       return others.some(x => h.you.life > x.you.life);
     }
     case 'evt_x_cost': { const ev = ctx && ctx.evt; if (!ev) return null; return ev.xCost != null ? !!ev.xCost : !!(ev.obj && ev.obj.def && ev.obj.def.cost && ev.obj.def.cost.x); }   // e2 (Unbound Flourishing)
+    // e2 (the Cases, 719): "Solved" (the Case's own designation: Game#caseSolve), and three solve conditions
+    case 'case_solved': return src ? !!src.solved : null;
+    case 'total_power': return g.bf.filter(o => g.isCreature(o) && !o.phasedOut).reduce((n, o) => n + Math.max(0, g.chars(o).power), 0) >= rd.n;
+    case 'colors_among': { const cs = new Set(); for (const o of g.bf) if (!o.phasedOut) for (const c of (g.chars(o).colors || o.def.colors || [])) cs.add(c); return cs.size >= rd.n; }
+    case 'n_attacked': { const T = g.table, hs = T ? T.games : [g]; return hs.reduce((n, h) => n + h.turnLog('attackedWith').length, 0) >= rd.n; }
     case 'no_token_way': return ctx ? ctx.prevDid === false || ctx.prevDid === undefined && !(ctx.last || []).some(o => o && o.isToken) : null;   // e2 (Springheart Nantuko)
     case 'those_pt_chosen': {   // e2 (Squall): the attacking player's creatures attacking the defender this event is about
       const ev = (ctx && ctx.evt) || {}, ag = ev.controller === 'opp' ? ev.opp && ev.opp.game : g, dg = ev.controller === 'opp' ? ev.victim : ev.opp && ev.opp.game;

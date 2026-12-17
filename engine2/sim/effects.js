@@ -5179,6 +5179,7 @@ const OPS = {
     // Every wording decision is read once by read/put_counter.js (e.rd); this reads the fields only.
     const rd = RD_PC.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {};
     if (rd.unread) return skip(g, ctx, 'put_counter: ' + rd.unread);
+    if (rd.form === 'suspect_made') { if (ctx.announcing) return false; const os = (ctx.last || []).filter(o => o && o.isToken && o.zone === 'battlefield'); for (const o of os) { o.suspected = true; (o.home || g).dirty(); g.note(`    suspect ${o.def.name}`); } return os.length > 0; }   // e2 (Case of the Stashed Skeleton)
     if (e.kwAct && e.kwAct.unread) return ctx.announcing ? false : skip(g, ctx, e.kwAct.name + ' not read: ' + e.kwAct.unread);   // K3: support X (read/keyword.js actions)
     const kind = rd.kind || '+1/+1';
     const by = { by: g };
@@ -6333,6 +6334,7 @@ const OPS = {
     const src = ctx.src;
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'transform_flip not read: ' + String(rd.unread).slice(0, 80));
     if (rd.afterMay && ctx.prevDid === false && !ctx.announcing) return false;   // T41: "you may remove those counters and transform it": the removal (asked) was declined
+    if (rd.form === 'solve') { if (ctx.announcing) return false; if (!src || src.zone !== 'battlefield' || src.solved) return false; src.solved = true; g.dirty(); g.note(`    ${src.def.name} is solved`); return true; }   // e2 (the Cases, 719.3b)
     if (rd.form === 'ct') return shapeOp(g, e, ctx, rd.ct);       // P23c: a type change filed as transform_flip (read/transform_flip.js)
     if (e.rdPrep) return ctx.announcing ? false : prepareSelf(g, ctx);   // T8: "this creature becomes prepared" filed as transform_flip (read/keyword.js SPECIAL.prepared)
     if (rd.form === 'by') return ctx.announcing ? false : (rd.by === 'daynight' || rd.by === 'keyword' || rd.by === 'rooms') ? false : skip(g, ctx, 'transform_flip (' + rd.by + ') not modelled');
@@ -6428,6 +6430,13 @@ const OPS = {
     switch (rd.form) {
       case 'in_shape': return ctx.announcing ? false : !!(ctx.shapeDid && ctx.shapeDid.size);   // T190: part of a change_type shape (layers.js)
       case 'by': return false;                                        // a copy's own words (Choreographed Sparks: copyStackSpell)
+      case 'gy_cast_now': {   // e2 (Case of the Uneaten Feast, read/grant_ability.js): the cards there now, castable this turn
+        if (ctx.announcing) return false;
+        const k = rd.kind, os = g.you.graveyard.filter(o => !o.def.isLand && (k === 'nonland' || k === 'permanent' ? (k === 'nonland' || o.def.isPermanent) : o.def.types.has(k)));
+        for (const o of os) { o.gyCastUntil = g.turnSeq; o.gyCastTurn = g.table ? g.table.turnId() : null; }
+        if (os.length) g.note(`    may cast ${os.map(o => o.def.name).join(', ')} from the graveyard this turn`);
+        return os.length > 0;
+      }
       case 'cost_part': return false;                                 // T326: the escape cost sentence of the grant before it (Desdemona)
       case 'escape_target': {   // T326: "target … card in your graveyard gains escape until end of turn" (Confession Dial, Desdemona)
         const fit = o => o.def.isCreature && (!rd.legendary || !!o.def.isLegendary) && (rd.orArtMv == null || o.def.types.has('artifact') || (o.def.mv || 0) <= rd.orArtMv) && !(o.def.alternative || []).some(a => a.name === 'escape');
@@ -10741,8 +10750,34 @@ function exileBy(g, e, ctx, rd) {
 // Permanents (removal() picks them): a commander goes to exile and its owner may then put it into the command zone (903.9a, a
 // state-based action) — not when it is blinked: it is back on the battlefield before any check. A permanent its controller
 // does not own: the card itself is what was exiled, in its owner's exile.
+const AIR_CR = new WeakMap();   // e2 (Aang, Swift Savior): the creature-only stand-in of "airbend … target creature or spell", one per effect
 function exilePermanents(g, e, ctx, rd, f) {
   const air = rd.form === 'airbend', blink = !!rd.blink;
+  // e2 (Aang, Swift Savior): "airbend up to one other target creature or spell": a spell on the stack is exiled the same way (it
+  // leaves the stack, not countered; its owner may cast it for {2} while it is exiled; a copy ceases to exist, 707.10a)
+  if (air && e.target && e.target.object && (e.target.object.types || []).includes('spell')) {
+    const T = g.table, okSpell = it => it && it.kind === 'spell' && it.obj && it.obj !== ctx.src;
+    if (T && ctx.announcing) {
+      if (ctx.aim && ctx.aim.kind === 'spell') { if (okSpell(ctx.aim)) ctx.picked.set(e, [ctx.aim]); return false; }
+      if (!ctx.aim) { const cands = T.stack.filter(it => okSpell(it) && it.g !== g); const it = cands.length ? (g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, cands, ctx.src) : cands[cands.length - 1]) : null; if (it && cands.includes(it)) { ctx.picked.set(e, [it]); return false; } }
+    } else if (T) {
+      const item = ctx.picked && (ctx.picked.get(e) || [])[0];
+      if (item && item.kind === 'spell') {
+        if (T.stack.indexOf(item) < 0) return false;
+        T.stack.splice(T.stack.indexOf(item), 1);
+        const sp = item.obj, owner = item.g;
+        if (item.copy) { owner.note(`    the copy of ${sp.def.name} leaves the stack and ceases to exist`); return true; }
+        if (sp.frontDef) { sp.def = sp.frontDef; sp.frontDef = null; }
+        owner.move(sp, 'exile');
+        if (sp.zone === 'exile') { sp.airbent = true; sp.playableUntil = Infinity; }
+        g.note(`    airbend ${sp.def.name} (a spell): exiled, ${owner.name} may cast it for {2}`); g.bend('air');
+        return sp.zone === 'exile';
+      }
+    }
+    let e2 = AIR_CR.get(e); if (!e2) { e2 = Object.assign({}, e, { target: Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { types: e.target.object.types.filter(t => t !== 'spell') }) }) }); AIR_CR.set(e, e2); }
+    if (ctx.picked && ctx.picked.has(e) && !ctx.picked.has(e2)) ctx.picked.set(e2, ctx.picked.get(e));
+    e = e2;
+  }
   const blown = o => { if (air && o.zone === 'exile' && !o.def.isLand) { o.airbent = true; o.playableUntil = Infinity; } };
   // "Choose up to one target creature, then airbend all other creatures": your own best creature stays.
   const spare = air && rd.spare && !ctx.announcing

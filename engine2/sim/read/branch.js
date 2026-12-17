@@ -121,6 +121,13 @@ function turnWhen(once, h, raw) {
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage', 'bounce', 'discard']);   // T55
 const READ = [
+  // e2 (the Cases, 719.3c): "Solved — …": works only while the Case is solved (Game#caseSolve, filter.js case_solved)
+  [/^(?:if (?:this case is )?)?solved$/, () => ({ k: 'case_solved' })],
+  // e2 (the Cases' solve conditions): "creatures you control have total power 8 or greater" (formidable's words too), "there are
+  // five colors among permanents you control", "three or more creatures attacked this turn" (every player's, declared: turnLog)
+  [/^(?:if|as long as) creatures you control have total power (\d+) or greater$/, m => ({ k: 'total_power', n: +m[1] })],
+  [/^(?:if|as long as) there are (\w+) colou?rs among permanents you control$/, m => (num(m[1]) ? { k: 'colors_among', n: num(m[1]) } : null)],
+  [/^if (\w+) or more creatures attacked this turn$/, m => (num(m[1]) ? { k: 'n_attacked', n: num(m[1]) } : null)],
   // e2 (Springheart Nantuko): "If you didn't create a token this way" after "you may pay …. If you do, create a token …": the
   // effect before it made none (ctx.prevDid false: not paid, or nothing copied)
   [/^if you didn'?t create a token this way$/, () => ({ k: 'no_token_way' })],

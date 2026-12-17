@@ -312,7 +312,7 @@ function unreadOf(def) {
 // when EVERY printed line that names it starts "<word> — " (a keyword with rules of its own is printed on its own line or with
 // a cost or number: "Banding", "Provoke", "Job select"), and it is not a keyword the engine runs (read/keyword.js DONE,
 // cards.js KEYWORDS_MODELLED / KEYWORDS_SPELLED / KEYWORDS_UNREAD) nor one of WORDS above (read by unreadLines).
-// LABEL_RULES: words in that form that DO have rules (Cases: "Solved —" works only once the Case is solved, 719.3c; not modelled).
+// LABEL_RULES: words in that form that DO have rules (Cases: "Solved —" works only once the Case is solved, 719.3c: Game#active, cards.js solve record).
 const LABEL_RULES = new Set(['solved', 'to solve', 'visit', 'companion']);   // companion (702.139): a deck-building condition and the companion's own play from outside the game
 const kwSets = () => { const C = require('../cards'), K = require('./keyword'); return [new Set(K.DONE), C.KEYWORDS_MODELLED, C.KEYWORDS_SPELLED, C.KEYWORDS_UNREAD]; };
 const REC_KINDS = ['triggers', 'activated', 'statics', 'manaAbilities', 'replacements', 'handAbilities', 'gyAbilities', 'loyaltyAbilities'];

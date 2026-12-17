@@ -448,11 +448,12 @@
 },
 {
 "card": "Katara, Water Tribe's Hope",
-"variation": "PARKED: an additional-cost / alternative-cost / X waterbend is unread",
+"variation": "read (e2): 'Waterbend {X}' (a mana X, X can't be 0; Game#activatable counts the helpers in X's reach)",
 "steps": [
 {
 "expect": {
-"unread": "kw:Katara, Water Tribe's Hope:waterbend:unread"
+"read": "kw:Katara, Water Tribe's Hope:waterbend:read",
+"no words": "part:Katara, Water Tribe's Hope:waterbend:not"
 }
 }
 ]
