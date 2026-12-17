@@ -293,5 +293,25 @@ row('Karn +1', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Curse of Hospitality: the damaging creature's controller may play the exiled card this turn, mana as any color");
+for (const att of ['me', 'op2']) row('Curse of Hospitality (' + att + ' attacks)', () => {
+  const H = mk({ me: ['Curse of Hospitality', 'Hill Giant'], op: ['Lightning Bolt'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const op = H.G('op'), A = H.G(att);
+  H.put('me:Curse of Hospitality').enchantsPlayer = op;
+  H.put(att + ':Hill Giant').sick = false;
+  const bolt = H.put('op:Lightning Bolt', 'library');
+  let offered = null, cast = false;
+  H.turn(att, { attack: [[att + ':Hill Giant', 'op']], main2: () => {
+    A.you.pool.length = 0; A.you.pool.push('G');
+    const o = A.you.exile.find(c => c.def.name === 'Lightning Bolt'), info = o && A.exilePlayable(o) && A.castable(o);
+    offered = !!info; if (info) { A.cast(o, info); H.settle(); cast = !A.you.pool.length; } } });
+  check('the top card of the enchanted player was exiled', bolt.zone !== 'library', bolt.zone);
+  check('the attacking player is offered it, with green mana', offered, H.log(/Bolt|may play/, 6));
+  check('and casts it, paying the G', cast && bolt.zone === 'graveyard', [cast, bolt.zone]);
+  const other = att === 'me' ? H.G('op2') : H.G('me');
+  check('no one else may play it', !other.you.exile.some(o => o.def.name === 'Lightning Bolt'), other.you.exile.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

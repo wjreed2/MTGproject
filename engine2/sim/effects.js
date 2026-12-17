@@ -6868,6 +6868,19 @@ const OPS = {
           return true;
         }
         // a card in another player's exile (Hostage Taker's creature) is played through a stand-in in this player's exile
+        // e2: "that creature's controller may play that card" (Curse of Hospitality; rd.holder): the damaging creature's controller
+        // holds it (damage-events.js evt.sourceCtl; a forwarded event's evt.opp)
+        if (rd.holder === 'evt_ctl') {
+          const P = ctx.evt && ctx.evt.sourceCtl !== undefined ? ctx.evt.sourceCtl : ctx.evt && ctx.evt.controller === 'opp' ? (ctx.evt.opp && ctx.evt.opp.game) : g;
+          if (P && P.eliminated) return false;
+          if (!P) return false;
+          if (P !== g) {
+            const theirs = pool.map(o => { const r = o.stolen && o.stolen.card ? o.stolen.card : o; if (r !== o) dropBorrow(g, o); return (r.home || g) !== P && r.zone === 'exile' ? P.borrow(r.home || g, r, 'quiet') : r; }).filter(Boolean);
+            for (const o of theirs) grant(P, o, rd, ctx);
+            g.note(`    ${P.name || 'that player'} may ${rd.verb} ${theirs.map(o => o.def.name).join(', ')} ${DUR_WORDS[rd.dur] || ''}`.trimEnd());
+            return true;
+          }
+        }
         const mine = pool.map(o => (o.home && o.home !== g && o.zone === 'exile' ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
         const grp = rd.oneOf ? {} : null;
         // P15d: "until you exile another card with this artifact" (Unstable Amulet): the earlier card's permission ends now

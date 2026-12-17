@@ -378,6 +378,12 @@ function classify(e, rd, w, at, def, a) {
   // e2 (Rocco, Street Chef): "each player exiles the top card of their library. Until your next end step, each player may play the
   // card they exiled this way": each card's permission is its owner's (rd.owner: effects.js grants it in the owner's game)
   if (from === 'exile' && who === 'each_player' && /^until your next end step, each player may play the card they exiled this way$/.test(w) && /\beach player exiles the top card of their library\. until your next end step, each player may play the card they exiled this way\b/.test(at)) { rd.form = 'permit'; rd.owner = true; rd.verb = 'play'; rd.dur = 'next_end_step'; return; }
+  // e2 (Curse of Hospitality): "Whenever a creature deals combat damage to enchanted player, that player exiles the top card of
+  // their library. Until end of turn, that creature's controller may play that card and they may spend mana as though it were
+  // mana of any color to cast that spell": the permission is the damaging creature's controller's (rd.holder 'evt_ctl':
+  // effects.js gives it in that player's game, through a stand-in when the card is another player's)
+  if (from === 'exile' && a && a.trigger && a.trigger.event === 'deal_combat_damage' && /^until end of turn, that creature's controller may play that card(?: and they may spend mana as though it were mana of any colou?r to cast that spell)?$/.test(w)) {
+    rd.form = 'permit'; rd.verb = 'play'; rd.dur = 'turn'; rd.free = false; rd.anyMana = /\bspend mana as though\b/.test(w); rd.holder = 'evt_ctl'; return; }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }
