@@ -383,6 +383,15 @@ const READ = [
     if (w[2] === 'fewer' && num(w[0]) != null) return { k: 'hand', cmp: '<=', n: num(w[0]) };
     return null;
   }],
+  // e2 (Churning Reservoir): "if an oil counter was removed from a permanent you controlled this turn or a permanent with an oil
+  // counter on it was put into a graveyard this turn": this player's removals, any player's permanent (filter.js 'ctr_moved')
+  [/^if an? ([a-z]+) counter was removed from a permanent you controlled this turn or a permanent with an? \1 counter on it was put into a graveyard this turn$/, m => ({ k: 'ctr_moved', kind: m[1] })],
+  // e2 (Monument to Perfection): "if there are nine or more lands with different names among the basic, Sphere, and Locus lands you
+  // control": the distinct names among your lands of those kinds (basic a supertype, the rest subtypes; filter.js 'distinct_lands')
+  [/^if there are (\w+) or more lands with different names among the ((?:[a-z]+, )+and [a-z]+|[a-z]+ and [a-z]+) lands you control$/, m => {
+    if (num(m[1]) == null) return null;
+    return { k: 'distinct_lands', n: num(m[1]), kinds: m[2].split(/, (?:and )?| and /).map(x => x.trim()).filter(Boolean) };
+  }],
   [/^if you control (\w+) or more ([a-z]+) and\/or ([a-z]+)$/, m => {
     if (num(m[1]) == null) return null;
     const sg = w => w.replace(/ves$/, 'f').replace(/ies$/, 'y').replace(/s$/, '');
@@ -963,6 +972,9 @@ const READ_TAIL = [
   // T16: "if that opponent has more life than another of your opponents" (Breena, the Demagogue): the opponent the attack is
   // about (the attacked player) against the others
   [/^if that opponent has more life than another of your opponents$/, () => ({ k: 'attacked_more_life' })],
+  // e2 (Squall, Gunblade Duelist): "if any of those creatures have power or toughness equal to the chosen number": the attackers at
+  // that opponent, against the source's number chosen as it entered (filter.js 'those_pt_chosen')
+  [/^if any of those creatures have power or toughness equal to the chosen number$/, () => ({ k: 'those_pt_chosen' })],
   // T16: "if none of those creatures attacked you" (Firemane Commando): the attacking player's declared attackers
   [/^if none of those creatures attacked you$/, () => ({ k: 'none_attacked_you' })],
   // T16: "you draw a card if they didn't attack you that turn" (Faramir): the opponent chosen before (ctx.chosenOpp), in the

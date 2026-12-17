@@ -519,6 +519,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     rd.form = 'replace';
     const mo = modOf(e, a, W, def);
     if (mo.unread) rd.unread = mo.unread; else rd.mod = mo;
+    // e2 (Isengard Unleashed): the data's condition is the replacement's own "if … would deal damage" head, which modOf read
+    if (!mo.unread && e.condition && /^if [^.]*\bwould deal damage\b/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
     return rd;
   }
   // "…excess damage is dealt to that creature's controller instead" (Ram Through's second sentence)

@@ -516,5 +516,87 @@ row('Storyweave', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Isengard Unleashed: this turn your sources deal triple damage to opponents and their permanents");
+row('Isengard Unleashed', () => {
+  const H = mk({ me: ['Isengard Unleashed', 'Lightning Bolt', 'Shock'], op: ['Lightning Bolt', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'), op = H.G('op');
+  const cw = H.put('op:Craw Wurm');
+  H.cast('me:Isengard Unleashed');
+  let life = op.you.life;
+  H.cast('me:Lightning Bolt', { aim: 'player:op' });
+  check('a Bolt at the opponent: 9', op.you.life === life - 9, [life, op.you.life]);
+  H.cast('me:Shock', { aim: cw });
+  check('a Shock at their 6/4: 6 damage, it dies', cw.zone === 'graveyard', [cw.zone, cw.damage]);
+  life = me.you.life;
+  H.cast('op:Lightning Bolt', { aim: 'player:me' });
+  check("the opponent's Bolt at you: 3", me.you.life === life - 3, [life, me.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Monument to Perfection: its {3} needs nine or more differently named basic, Sphere or Locus lands');
+row('Monument to Perfection', () => {
+  const SN = ['Snow-Covered Forest', 'Snow-Covered Island', 'Snow-Covered Plains', 'Snow-Covered Swamp'];
+  const H = mk({ me: ['Monument to Perfection', 'Wastes'].concat(SN), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const mo = H.put('me:Monument to Perfection');
+  for (const n of ['Forest', 'Plains', 'Island', 'Swamp'].concat(SN)) H.put('me:' + n);   // eight names
+  const rec = mo.def.activated[1];
+  g.you.pool.push('C', 'C', 'C');
+  check('eight names: not yet', !g.activatable(mo, rec), g.bf.filter(o => o.def.isLand).length);
+  H.put('me:Mountain');
+  check('nine: it may be activated', !!g.activatable(mo, rec));
+  H.activate('me:Monument to Perfection', 1, { pool: ['C', 'C', 'C'] });
+  check('a 9/9 Phyrexian Construct with indestructible', g.isCreature(mo) && g.chars(mo).power === 9 && g.hasKw(mo, 'indestructible'), [g.isCreature(mo), g.chars(mo).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Churning Reservoir: its Goblin only after an oil counter left one of your permanents, or an oiled permanent hit a graveyard, this turn');
+for (const how of ['removed', 'died']) row('Churning Reservoir (' + how + ')', () => {
+  const H = mk({ me: ['Churning Reservoir', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const cr = H.put('me:Churning Reservoir'), rec = cr.def.activated[0];
+  const hg = H.put('me:Hill Giant'), og = H.put('op:Gray Ogre');
+  H.t.active = g; g.phase = 'main1';
+  const pool = () => { g.you.pool.length = 0; g.you.pool.push('C', 'C'); };
+  pool(); check('not yet this turn', !g.activatable(cr, rec));
+  if (how === 'removed') { hg.counters = { oil: 1 }; H.settle(); hg.counters.oil = 0; g.counterCheck(); H.settle(); }
+  else { og.counters = { oil: 1 }; op.move(og, 'graveyard'); H.settle(); }
+  pool(); check(how === 'removed' ? 'an oil counter removed from your Giant: yes' : "the opponent's oiled Ogre to the graveyard: yes", !!g.activatable(cr, rec));
+  H.activate('me:Churning Reservoir', 0, { pool: ['C', 'C'] });
+  check('a 1/1 Phyrexian Goblin', g.bf.some(o => /Goblin/.test(o.def.name)), H.bf('me'));
+  H.turn('op', {}); H.t.active = g; cr.tapped = false;
+  pool(); check('another turn: not again', !g.activatable(cr, rec));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Squall, Gunblade Duelist: creatures attack an opponent; if one has power or toughness equal to the chosen number, Squall deals its power to that player');
+for (const num of [3, 5]) row('Squall (number ' + num + ')', () => {
+  const H = mk({ me: ['Squall, Gunblade Duelist', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const sq = H.cast('me:Squall, Gunblade Duelist');
+  check('a number chosen as it entered', sq && sq.chosenNumber != null, sq && sq.chosenNumber);
+  sq.chosenNumber = num;
+  const hg = H.put('me:Hill Giant'); hg.sick = false;
+  const life = op.you.life, pw = g.chars(sq).power;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  if (num === 3) check('the 3/3 Giant attacks: Squall deals ' + pw + ' more', op.you.life === life - 3 - pw && H.log(/Squall, Gunblade Duelist triggers/).length === 1, [life, op.you.life]);
+  else check('no attacker with 5: no trigger', op.you.life === life - 3 && !H.log(/Squall, Gunblade Duelist triggers/).length, [life, op.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Cryptic Gateway: tap two creatures; put a creature card from hand that shares a creature type with each of them');
+row('Cryptic Gateway', () => {
+  const H = mk({ me: ['Cryptic Gateway', 'Llanowar Elves', 'Fyndhorn Elves', 'Elvish Archdruid', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Cryptic Gateway'); const le = H.put('me:Llanowar Elves'), fe = H.put('me:Fyndhorn Elves');
+  const hg = H.put('me:Hill Giant', 'hand');
+  check('only a Giant in hand: nothing put', H.activate('me:Cryptic Gateway', 0) === true && hg.zone === 'hand' && le.tapped && fe.tapped, [hg.zone, le.tapped, fe.tapped]);
+  le.tapped = fe.tapped = false; H.G('me').bf.find(o => o.def.name === 'Cryptic Gateway').tapped = false;
+  const ad = H.put('me:Elvish Archdruid', 'hand');
+  H.activate('me:Cryptic Gateway', 0);
+  check('an Elf in hand: put onto the battlefield (shares Elf with both)', ad.zone === 'battlefield' && hg.zone === 'hand', [ad.zone, hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

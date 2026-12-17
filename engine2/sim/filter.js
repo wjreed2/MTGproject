@@ -2158,6 +2158,11 @@ function evalRd(g, rd, ctx, src) {
       const others = g.livingOpps().map(p => p.game).filter(x => x && x !== h);
       return others.some(x => h.you.life > x.you.life);
     }
+    case 'those_pt_chosen': {   // e2 (Squall): the attacking player's creatures attacking the defender this event is about
+      const ev = (ctx && ctx.evt) || {}, ag = ev.controller === 'opp' ? ev.opp && ev.opp.game : g, dg = ev.controller === 'opp' ? ev.victim : ev.opp && ev.opp.game;
+      const n = src && src.chosenNumber; if (!ag || !ag.combat || !ag.attackPlan || n == null) return false;
+      return (ag.combat.declared || []).some(o => { const p = ag.attackPlan.get(o); if (!p || (dg && p.game !== dg)) return false; const c = (o.home || ag).chars(o); return c.power === n || c.toughness === n; });
+    }
     case 'none_attacked_you': {   // T16 (Firemane Commando): the attacking player's attackers (Game#attackPlan), none at this player
       const ev = (ctx && ctx.evt) || {}, ag = ev.controller === 'you' ? g : ev.opp && ev.opp.game;
       if (!ag || !ag.combat || !ag.attackPlan) return undefined;
@@ -2473,6 +2478,8 @@ function evalRd(g, rd, ctx, src) {
     case 'opp_gy': return g.table ? g.livingOpps().some(p => p.game && p.game.you.graveyard.length >= rd.n) : false;
     case 'pool': return (g.you.pool || []).length >= rd.n;   // T31 (Ozai): unspent mana, each unit in the pool
     case 'hand': return CMP[rd.cmp](g.you.hand.length, rd.n);
+    case 'ctr_moved': return g.turnLog('ctrRemoved').some(x => x.kind === rd.kind) || (g.table ? g.table.games : [g]).some(h => h.turnLog('gyCtr').some(x => x.kinds.includes(rd.kind)));   // e2 (Churning Reservoir)
+    case 'distinct_lands': return new Set(g.bf.filter(o => g.isLandObj(o) && rd.kinds.some(k => (k === 'basic' ? o.def.supertypes && o.def.supertypes.has('basic') : hasSub(g, o, k)))).map(o => o.def.name)).size >= rd.n;   // e2 (Monument to Perfection)
     case 'control_or': return g.bf.filter(o => o.def.subLc.includes(rd.a) || o.def.subLc.includes(rd.b)).length >= rd.n;
     case 'control': {
       // T186 (rd.notThat): "other than that creature": the object the ability acted on (its target: when that target is gone the
