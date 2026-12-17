@@ -16658,5 +16658,20 @@ for (const ai of [true, false]) row(`aimed at op's Gray Ogre: op's and op2's Gra
   check('both back on the battlefield', a.zone === 'battlefield' && b.zone === 'battlefield' && H.bf('op').includes('Gray Ogre') && H.bf('op2').includes('Gray Ogre'), [a.zone, b.zone, H.bf('op'), H.bf('op2')]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Blood Scrivener: "If you would draw a card while you have no cards in hand, instead you draw two cards and you lose 1 life."
+// (read/replacement.js draw { lose }; read/lose_life.js by 'replacement'))
+console.log("Blood Scrivener: a draw with an empty hand: two cards and 1 life instead");
+row("Blood Scrivener: empty hand: one draw makes two cards and costs 1 life; with a card in hand: a normal draw", () => {
+  const H = mk({ me: ['Blood Scrivener', 'Hill Giant', 'Gray Ogre', 'Craw Wurm', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Blood Scrivener'); H.settle();
+  for (const o of g.you.hand.slice()) g.move(o, 'library');
+  const l0 = g.you.life;
+  g.draw(1); H.settle();
+  check('two cards, 1 life lost', g.you.hand.length === 2 && l0 - g.you.life === 1, [g.you.hand.length, l0 - g.you.life, H.log(/Scrivener|draw/i, 4)]);
+  g.draw(1); H.settle();
+  check('a normal draw with cards in hand', g.you.hand.length === 3 && l0 - g.you.life === 1, [g.you.hand.length, l0 - g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

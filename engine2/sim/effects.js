@@ -14454,7 +14454,7 @@ function oppIfOk(g, s, c, ctx) {
 function lifeOp(g, e, ctx) {
   const rd = rdLife(e, ctx);
   if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'life not read: ' + rd.unread);
-  if (rd.form === 'replace' || rd.form === 'part') return false;           // Game#lifeAfter reads the mod; another effect does the rest
+  if (rd.form === 'replace' || rd.form === 'part' || (rd.form === 'by' && rd.by === 'replacement')) return false;           // Game#lifeAfter reads the mod; another effect does the rest (T326 'by' replacement: Blood Scrivener's, Game#drawReplaced)
   if (rd.form === 'any_pay_half') {   // e2 (Temporal Extortion; read/lose_life.js): each player in turn order (101.4) may pay
     if (ctx.announcing) return false;
     const T = g.table, all = T ? T.games.filter(h => !h.lost && !h.eliminated) : [g], i0 = Math.max(0, all.indexOf(T && T.active ? T.active : g));
