@@ -533,5 +533,22 @@ row('Isengard Unleashed', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Monument to Perfection: its {3} needs nine or more differently named basic, Sphere or Locus lands');
+row('Monument to Perfection', () => {
+  const SN = ['Snow-Covered Forest', 'Snow-Covered Island', 'Snow-Covered Plains', 'Snow-Covered Swamp'];
+  const H = mk({ me: ['Monument to Perfection', 'Wastes'].concat(SN), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const mo = H.put('me:Monument to Perfection');
+  for (const n of ['Forest', 'Plains', 'Island', 'Swamp'].concat(SN)) H.put('me:' + n);   // eight names
+  const rec = mo.def.activated[1];
+  g.you.pool.push('C', 'C', 'C');
+  check('eight names: not yet', !g.activatable(mo, rec), g.bf.filter(o => o.def.isLand).length);
+  H.put('me:Mountain');
+  check('nine: it may be activated', !!g.activatable(mo, rec));
+  H.activate('me:Monument to Perfection', 1, { pool: ['C', 'C', 'C'] });
+  check('a 9/9 Phyrexian Construct with indestructible', g.isCreature(mo) && g.chars(mo).power === 9 && g.hasKw(mo, 'indestructible'), [g.isCreature(mo), g.chars(mo).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -358,6 +358,12 @@ const READ = [
     if (w[2] === 'fewer' && num(w[0]) != null) return { k: 'hand', cmp: '<=', n: num(w[0]) };
     return null;
   }],
+  // e2 (Monument to Perfection): "if there are nine or more lands with different names among the basic, Sphere, and Locus lands you
+  // control": the distinct names among your lands of those kinds (basic a supertype, the rest subtypes; filter.js 'distinct_lands')
+  [/^if there are (\w+) or more lands with different names among the ((?:[a-z]+, )+and [a-z]+|[a-z]+ and [a-z]+) lands you control$/, m => {
+    if (num(m[1]) == null) return null;
+    return { k: 'distinct_lands', n: num(m[1]), kinds: m[2].split(/, (?:and )?| and /).map(x => x.trim()).filter(Boolean) };
+  }],
   [/^if you control (\w+) or more ([a-z]+) and\/or ([a-z]+)$/, m => {
     if (num(m[1]) == null) return null;
     const sg = w => w.replace(/ves$/, 'f').replace(/ies$/, 'y').replace(/s$/, '');
