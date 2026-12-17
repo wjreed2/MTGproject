@@ -60,7 +60,9 @@ function clauses(text) {
 function norm(s, def) {
   let c = lc(s).replace(/[.!]+$/, '').replace(/\s+/g, ' ').trim();
   const nm = def ? lc(def.frontName || def.name).split(' // ')[0] : '', names = [nm, def ? lc(def.name) : ''].filter(Boolean);
-  for (const n of names) { c = c.split(n).join('~'); const sh = n.split(/,| the | of /)[0]; if (sh && sh.length > 2 && sh !== n) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
+  for (const n of names) { c = c.split(n).join('~'); const sh = n.split(/,| the | of /)[0]; if (sh && sh.length > 2 && sh !== n) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); 
+    // a legend called by its first name alone ("Transform Henrika.": Henrika Domnathi), the name a word of no other use
+    const fw = def && def.isLegendary && /^([a-z][a-z'-]{3,}) [a-z]/.exec(n); if (fw && !/^(?:the|this|that|lord|lady|king|queen|captain|general|sir|elder|great|high|grand)$/.test(fw[1])) c = c.replace(new RegExp('\\b' + fw[1] + '\\b(?!,)', 'g'), '~'); }
   return c;
 }
 const strip = c => c.replace(/^[^:]*: /, '').replace(/^(?:[ivx]+(?:, [ivx]+)* — )/, '').replace(/^(?:at the beginning of [^,]+|when(?:ever)? [^,]+|if [^,]+), /, '').replace(/^(?:if [^,]+|then if [^,]+), /, '').replace(/^then /, '').trim();

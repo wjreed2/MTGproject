@@ -465,7 +465,14 @@ function read(e, a, def, where, ptext, prev) {
   if (!t && !obj && !ptext && !rd.anaphor && a && Array.isArray(a.effects) && (aw.match(/\btarget\b/g) || []).length === 1 && /(?:^|[.:] )put an? [a-z+\/0-9-]+ counter on it\b/.test(aw)) {
     const i = a.effects.indexOf(e), te = i > 0 ? a.effects.slice(0, i).find(x => x && x.target && x.target.n_targets === 1 && !x.target.up_to && x.target.object) : null;
     if (te) { rd.anaphor = 'prev'; Object.defineProperty(rd, 'prevE', { value: te, enumerable: false, configurable: true }); }
+  }  // (Tezzeret, Cruel Captain: "Untap target artifact or creature. If it's an artifact creature, put a +1/+1 counter on it."): a
+  // branch's counter with no words of its own, the data's object only the condition's types: "it" is the ability's one target
+  // (before: a second target of its own, on another creature)
+  if (!t && ptext && !rd.anaphor && a && Array.isArray(a.effects) && (aw.match(/\btarget\b/g) || []).length === 1 && /^if it'?s [^,.]+, put an? [a-z+\/0-9-]+ counters? on it\.?$/.test(lc(norm(ptext)))) {
+    const te = a.effects.find(x => x && x !== e && x.op !== 'branch' && x.target && x.target.object && !x.target.up_to && /\btarget\b/.test(lc(x.text || '')));
+    if (te) { rd.anaphor = 'prev'; Object.defineProperty(rd, 'prevE', { value: te, enumerable: false, configurable: true }); }
   }
+
   // T209: "Whenever a creature token you control enters, put a +1/+1 counter on it." (Securitron Squadron; T223: "… on it for each
   // other Zombie that entered …", Geralf, the Fleshwright: the counters went on Geralf): the data files "it" as
   // a target of its own (n_targets 1) though the ability has no target: the permanent the trigger is about (the event's

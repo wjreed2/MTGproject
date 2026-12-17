@@ -11,6 +11,13 @@
 //                    graveyard, nothing entered and every revealed card was milled)
 //   countered        effects.js: Memory Lapse's "If that spell is countered this way, put it on top" — the countered spell on top
 //                    of its owner's library (and the deck check's coverage credits the branch: engine2/sim/coverage.js credit)
+//   Tezzeret         read/untap.js: "Untap target artifact or creature" filed as words with no types reads the types (before:
+//                    any permanent: a land was untapped); read/put_counter.js: "If it's an artifact creature, put a +1/+1 counter
+//                    on it" is the untapped target (before: a second target of its own)
+//   Manor Gargoyle   effects.js shapeBy: "this creature loses defender" filed as a change_type (by grant_keyword) is a loseKw mod
+//                    until end of turn (before: a gap, it never lost defender)
+//   Henrika          read/transform_flip.js: a legend named by its first name ("Transform Henrika.") is itself (before: unread);
+//                    filter.js: "with flying, deathtouch, and/or lifelink" is any of them (before: an unread qualifier)
 //   card pass        lib/playtest/card-pass.js (coverage, primed): "target attacking creature" is cast in a combat; the "itIs"
 //                    scenario (every creature legendary / an artifact); an artifact on each opponent for "destroy target artifact
 //                    that player controls"; X = 3 with a costlier card on top for "mana value X or less from among them"
@@ -81,6 +88,56 @@ row('Memory Lapse', () => {
   const lib = H.G('op').you.library;
   check('Lapse: Divination on top of its owner\'s library', lib[0] === div, [div.zone, lib.slice(0, 2).map(o => o.def.name)]);
   check('Lapse: not in the graveyard', !H.z('op', 'graveyard').includes('Divination'), H.z('op', 'graveyard'));
+});
+
+console.log('Tezzeret, Cruel Captain 0: untap target artifact or creature; a +1/+1 counter on it if it is an artifact creature');
+const tez = (me, setup) => { const H = mk({ me: ['Tezzeret, Cruel Captain'].concat(me), op: [], op2: [] }, { ai: true, cards }); const tz = H.put('me:Tezzeret, Cruel Captain'); tz.counters = { loyalty: 4 }; setup(H); return H; };
+row('Tezzeret, artifact creature', () => {
+  const H = tez(['Ornithopter', 'Llanowar Elves'], H => { H.put('me:Ornithopter').tapped = true; H.put('me:Llanowar Elves').tapped = true; });
+  { const orn = H.ref('me:Ornithopter').o; H.G('me').pilot.chooseUntap = (g, cands, n) => cands.filter(o => o === orn).slice(0, n); }   // (untap targets: pilot.chooseUntap)
+  H.activate('me:Tezzeret, Cruel Captain', 0, { loyalty: true });
+  check('Tezzeret: Ornithopter untapped with a +1/+1 counter', !H.ref('me:Ornithopter').o.tapped && H.ctr('me:Ornithopter') === 1, [H.bf('me'), H.ctr('me:Ornithopter')]);
+  check('Tezzeret: the Elves get no counter (one target)', H.ctr('me:Llanowar Elves') === 0, H.ctr('me:Llanowar Elves'));
+});
+row('Tezzeret, not an artifact', () => {
+  const H = tez(['Llanowar Elves'], H => { H.put('me:Llanowar Elves').tapped = true; });
+  H.activate('me:Tezzeret, Cruel Captain', 0, { loyalty: true, aim: 'me:Llanowar Elves' });
+  check('Tezzeret (Elves): untapped, no counter', !H.ref('me:Llanowar Elves').o.tapped && H.ctr('me:Llanowar Elves') === 0, [H.bf('me'), H.ctr('me:Llanowar Elves')]);
+});
+row('Tezzeret, not a land', () => {
+  const H = tez(['Llanowar Elves', 'Forest'], H => { H.put('me:Forest').tapped = true; H.put('me:Llanowar Elves').tapped = true; });
+  H.activate('me:Tezzeret, Cruel Captain', 0, { loyalty: true });
+  check('Tezzeret (AI): the Forest stays tapped, the Elves untap', H.ref('me:Forest').o.tapped && !H.ref('me:Llanowar Elves').o.tapped, H.bf('me'));
+});
+
+console.log('Manor Gargoyle: {1}: until end of turn, loses defender and gains flying');
+row('Manor Gargoyle', () => {
+  const H = mk({ me: ['Manor Gargoyle'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Manor Gargoyle');
+  check('Gargoyle: defender and indestructible to start', H.kws('me:Manor Gargoyle').includes('defender') && H.kws('me:Manor Gargoyle').includes('indestructible'), H.kws('me:Manor Gargoyle'));
+  H.activate('me:Manor Gargoyle', 0, { pool: ['C'] });
+  const k = H.kws('me:Manor Gargoyle');
+  check('Gargoyle: no defender (so no indestructible), flying', !k.includes('defender') && !k.includes('indestructible') && k.includes('flying'), k);
+  check('Gargoyle: no gap', !H.skips().length, H.skips());
+});
+
+console.log('Henrika Domnathi: "Transform Henrika." is read; Henrika, Infernal Seer pumps creatures with flying, deathtouch, and/or lifelink');
+const HEN = 'Henrika Domnathi // Henrika, Infernal Seer';
+row('Henrika, transform mode', () => {
+  const H = mk({ me: [HEN], op: [], op2: [] }, { ai: true, cards });
+  const RT = require('../engine2/sim/read/transform_flip'), d = H.def(HEN), a = d.abilities[0];
+  const tf = a.effects[0].modes.options[2][0], rd = RT.read(tf, a, d);
+  check('Henrika: mode 3 reads as a transform of itself', rd && rd.form === 'transform' && rd.scope && rd.scope.k === 'self' && !rd.unread, rd);
+});
+row('Henrika, Infernal Seer pump', () => {
+  const H = mk({ me: [HEN, 'Vampire Nighthawk', 'Typhoid Rats', 'Serra Angel', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const h = H.put('me:' + HEN); h.frontDef = h.def; h.def = h.def.backDef; H.G('me').dirty();
+  for (const n of ['Vampire Nighthawk', 'Typhoid Rats', 'Serra Angel', 'Llanowar Elves']) H.put('me:' + n);
+  const r = H.activate('me:Henrika, Infernal Seer', 0, { pool: ['C', 'B', 'B'] });
+  check('Seer: activated', r === true, r);
+  check('Seer: Nighthawk 3/3, Rats 2/1, Angel 5/4', H.pt('me:Vampire Nighthawk') === '3/3' && H.pt('me:Typhoid Rats') === '2/1' && H.pt('me:Serra Angel') === '5/4', [H.pt('me:Vampire Nighthawk'), H.pt('me:Typhoid Rats'), H.pt('me:Serra Angel')]);
+  check('Seer: Llanowar Elves (none of them) stays 1/1', H.pt('me:Llanowar Elves') === '1/1', H.pt('me:Llanowar Elves'));
+  check('Seer: no gap', !H.skips().length, H.skips());
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

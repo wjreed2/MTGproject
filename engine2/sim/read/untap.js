@@ -191,7 +191,10 @@ function classify(e, rd, w0, at, a, def) {
     if (/,|\band\b/.test(w) && /\btarget\b.*\btarget\b/.test(w)) return unread(w);   // "up to one target artifact, up to one target creature, and …"
     // T145: "target attacking creature" with no 'attacking' in the data's filter (Thaumatic Compass): only an attacker
     if (/\btarget attacking (?:creature|permanent)\b/.test(w) && f.types && !/\battacking\b/.test(lc(f.text))) return set('target', { whose, filter: Object.assign({}, f, { text: ((f.text ? f.text + ' ' : '') + 'attacking').trim() }) });
-    return set('target', { whose, filter: f.types || f.sub || f.text ? null : nounOf(w) });
+    // (Tezzeret, Cruel Captain: "Untap target artifact or creature"): the data's object is only the words "artifact or
+    // creature", no types: the types are the sentence's noun (before: any permanent, a land untapped)
+    const typeWords = !f.types && !f.sub && f.text && /^(?:artifact|creature|land|enchantment|planeswalker)(?:(?:, | or |, or )(?:artifact|creature|land|enchantment|planeswalker))+$/.test(lc(f.text));
+    return set('target', { whose, filter: typeWords ? nounOf(w) : f.types || f.sub || f.text ? null : nounOf(w) });
   }
   return unread(w);
 }

@@ -9100,6 +9100,17 @@ function shapeBy(g, e, ctx, rd) {
   if (rd.by === 'copy') { const a = (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a), cl = a && (a.effects || []).find(x => x && (x.op === 'clone' || x.op === 'copy_permanent')); const r = cl && require('./read/copy_permanent').of(cl, a, ctx.src && ctx.src.def); if (r && !r.unread && r.except && r.except.pt) return false; }
   if (rd.by === 'gain_life') return false;                                   // T326 (Evra): the gain_life exchange_stat beside it sets the power
   if (rd.by === 'amass') return true;                                        // T216: the amass action before it made the Army that subtype (701.47a, runList)
+  // Manor Gargoyle ("{1}: Until end of turn, this creature loses defender and gains flying", the loss filed as a change_type with
+  // the words "loses defender" on the permanent itself): a loseKw mod on it, until end of turn when the ability says so (else for good, 611.2a)
+  if (rd.by === 'grant_keyword' && !ctx.announcing) {
+    const lm = /^loses ([a-z ]+)$/.exec(String(e.text || '').toLowerCase().trim()), obj = (e.target && e.target.object) || {}, o = ctx.src;
+    if (lm && require('./cards').KEYWORDS_MODELLED.has(lm[1]) && obj.or_self && !obj.types && !obj.text && o && o.zone === 'battlefield') {
+      const eot = e.duration === 'eot' || /\buntil end of turn\b/i.test(String(ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || ''));
+      (o.home || g).addMod(o, { loseKw: [lm[1]], until: eot ? 'eot' : 'permanent' });
+      g.note(`    ${o.def.name} loses ${lm[1]}${eot ? ' until end of turn' : ''}`);
+      return true;
+    }
+  }
   return rd.parked ? false : skip(g, ctx, e.op + ' (' + rd.by + ') not modelled: ' + String(e.text || ctx.abilityText || '').slice(0, 70));
 }
 

@@ -165,6 +165,11 @@ function interpretText(text) {
   eat(/\battached to (a|an|that) (creature|permanent)\b/g, (g, o) => !!o.attachedTo);
   // Hearthborn Battler: "a player's second spell each turn" — the spell is its caster's second (third) this turn.
   { const m = /\ba player'?s (second|third) spell each turn\b/.exec(rest); if (m) { const k = m[1] === 'second' ? 2 : 3; eat(/\ba player'?s (second|third) spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === k); } }
+  // Henrika, Infernal Seer: "each creature you control with flying, deathtouch, and/or lifelink": any one of them (a list of
+  // two or more ending "and/or" / ", or")
+  { const K = '(?:flash|haste|flying|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike|indestructible|hexproof)';
+    const re = new RegExp('\\bwith (' + K + '(?:, ' + K + ')*,? (?:and/or|or) ' + K + ')\\b', 'g');
+    let m; while ((m = re.exec(rest))) { if (!/, /.test(m[1]) && !/and\/or/.test(m[1])) continue; const ks = m[1].split(/,? (?:and\/or|or) |, /).map(x => x.trim()); preds.push((g, o, src, ref) => ks.some(k => kwOf(g, o, k, ref))); rest = rest.replace(m[0], ' '); re.lastIndex = 0; } }
   // Sonic: "each creature you control with flash or haste".
   { const KW = '(flash|haste|flying|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike)';
     const m = new RegExp('\\bwith ' + KW + ' or ' + KW + '\\b').exec(rest);
@@ -2055,7 +2060,9 @@ function evalRd(g, rd, ctx, src) {
     case 'top_colour': { const c = g.you.library[0]; return !!c && (c.def.colors || []).includes(rd.c); }
     case 'self_equipped': return src ? (src.home || g).bf.some(o => o.attachedTo === src && o.def.isEquipment) : undefined;
     case 'any_control': { let any = false; for (const h of (g.table ? g.table.games : [g])) { const r = controlClause(h, rd.clause, src); if (r == null) return undefined; if (r) any = true; } return any; }
-    case 'self_kw': return src ? (src.home || g).hasKw(src, rd.kw) : undefined;
+    // (Manor Gargoyle: "has indestructible as long as it has defender": a loseKw mod on it, "loses defender until end of turn", is read
+    // first, as the keyword is asked while its characteristics are being made)
+    case 'self_kw': return src ? (!(src.mods || []).some(m => m && m.loseKw && m.loseKw.includes(rd.kw)) && (src.home || g).hasKw(src, rd.kw)) : undefined;
     case 'host_ctl_other': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const hg = h.home || g; const r = hg.bf.some(o => o !== h && hg.isCreature(o)); return rd.neg ? !r : r; }
     case 'host_gy': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; return (h.home || g).you.graveyard.length >= rd.n; }
     case 'host_auras': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const n = (g.table ? g.table.games : [g]).reduce((s, x) => s + x.bf.filter(o => o.attachedTo === h && o.def.isAura).length, 0); return CMP[rd.cmp](n, rd.n); }
