@@ -17103,5 +17103,76 @@ row("Creeping Dread: I discard Hill Giant; op discards Gray Ogre (creature): los
   check('op lost 3, op2 and I nothing', a0 - o.you.life === 3 && o2.you.life === b0 && g.you.life === m0, [a0 - o.you.life, b0 - o2.you.life, m0 - g.you.life]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Kamahl's Summons: "Each player may reveal any number of creature cards from their hand. Then each player creates a 2/2 green Bear
+// creature token for each card they revealed this way." (read/reveal.js from_hand whose 'each'; read/repeat_for_each.js removed_ctl_token revealed))
+console.log("Kamahl's Summons: each player reveals creature cards from hand; each makes that many Bears");
+row("Kamahl's Summons: me 2 creatures, op 1 creature, op2 only a sorcery: Bears 2 / 1 / 0", () => {
+  const H = mk({ me: ["Kamahl's Summons", 'Gray Ogre', 'Hill Giant'], op: ['Craw Wurm'], op2: ['Divination'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  for (const [x, ns] of [[g, ['me:Gray Ogre', 'me:Hill Giant']], [o, ['op:Craw Wurm']], [o2, ['op2:Divination']]]) { for (const c of x.you.hand.slice()) x.move(c, 'library'); for (const n of ns) H.put(n, 'hand'); }
+  H.settle();
+  H.cast("me:Kamahl's Summons", { keepTurn: true, pool: ['G', 'C', 'C', 'C'] });
+  const nb = x => (x.you.battlefield || x.bf || []).filter(c => c.isToken && /Bear/.test(c.def.name)).length;
+  check('Bears: me 2, op 1, op2 0', nb(g) === 2 && nb(o) === 1 && nb(o2) === 0, [nb(g), nb(o), nb(o2), H.log(/Kamahl|reveal|Bear/i, 8)]);
+  check('cards stay in hand', H.z('me', 'hand').includes('Gray Ogre') && H.z('op', 'hand').includes('Craw Wurm'), [H.z('me', 'hand'), H.z('op', 'hand')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Wake to Slaughter: "Choose up to two target creature cards in your graveyard. An opponent chooses one of them. Return that card to
+// your hand. Return the other to the battlefield under your control. It gains haste. Exile it at the beginning of the next end step."
+// (read/reanimate.js oppSplit / split_other; effects.js gyReturn ctx.splitOther))
+console.log("Wake to Slaughter: an opponent picks one target for my hand; the other comes back with haste, exiled at the end step");
+row("Wake to Slaughter: Craw Wurm and Gray Ogre targeted: one to hand, the other on the battlefield with haste, then exiled", () => {
+  const H = mk({ me: ['Wake to Slaughter', 'Craw Wurm', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cw = H.put('me:Craw Wurm', 'graveyard'), go = H.put('me:Gray Ogre', 'graveyard'); H.settle();
+  H.ans.targets = ['Craw Wurm', 'Gray Ogre'];
+  H.cast('me:Wake to Slaughter', { keepTurn: true, pool: ['B', 'R', 'C', 'C', 'C'] });
+  const inHand = [cw, go].filter(o => o.zone === 'hand'), onBf = g.bf.filter(o => /Craw Wurm|Gray Ogre/.test(o.def.name));
+  check('one in hand, the other on the battlefield', inHand.length === 1 && onBf.length === 1 && onBf[0].def.name !== inHand[0].def.name, [cw.zone, go.zone, onBf.map(o => o.def.name), H.log(/Wake|chooses|return/i, 8)]);
+  check('it has haste', onBf[0] && g.chars(onBf[0]).keywords.has ? g.chars(onBf[0]).keywords.has('haste') : JSON.stringify(g.chars(onBf[0] || {}).keywords || '').includes('haste'), onBf[0] && g.chars(onBf[0]).keywords);
+  H.turn('me', {});
+  check('exiled at the end step', !g.bf.some(o => o === onBf[0]) && H.z('me', 'exile').includes(onBf[0] && onBf[0].def.name), [H.z('me', 'exile'), H.z('me', 'battlefield')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Wake to Slaughter: one target only: it goes to my hand, nothing returns", () => {
+  const H = mk({ me: ['Wake to Slaughter', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cw = H.put('me:Craw Wurm', 'graveyard'); H.settle();
+  H.ans.targets = ['Craw Wurm'];
+  H.cast('me:Wake to Slaughter', { keepTurn: true, pool: ['B', 'R', 'C', 'C', 'C'] });
+  check('Craw Wurm in hand', cw.zone === 'hand', [cw.zone, H.log(/Wake|chooses|return/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Valiant Endeavor: "Roll two d6 and choose one result. Destroy each creature with power greater than or equal to that result. Then
+// create a number of 2/2 white Knight creature tokens with vigilance equal to the other result." (read/destroy.js powGeRoll; read/amount.js
+// endeavor; pilot.chooseEndeavor weighs the kills and the Knights))
+console.log("Valiant Endeavor: the chosen roll is the power floor of the sweep; the other roll is the Knights");
+for (const [dice, want] of [[[2, 3], { floor: 2, knights: 3 }], [[6, 4], { floor: 4, knights: 6 }]]) row(`Valiant Endeavor rolls ${dice.join(' and ')}: floor ${want.floor}, ${want.knights} Knights`, () => {
+  const EF = require('../engine2/sim/effects'), roll0 = EF.rollDiceN;
+  EF.rollDiceN = () => dice.slice();
+  try {
+    const H = mk({ me: ['Valiant Endeavor', 'Hill Giant'], op: ['Gray Ogre'], op2: ['Craw Wurm'] }, { ai: true, cards });
+    const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+    const hg = H.put('me:Hill Giant'), go = H.put('op:Gray Ogre'), cw = H.put('op2:Craw Wurm'); H.settle();
+    H.cast('me:Valiant Endeavor', { keepTurn: true, pool: ['W', 'W', 'C', 'C', 'C', 'C'] });
+    const kn = g.bf.filter(c => c.isToken && /Knight/.test(c.def.name));
+    const dead = c => c.zone !== 'battlefield';
+    check(`floor ${want.floor}: Craw Wurm destroyed; Gray Ogre and my Hill Giant (3/3) ${want.floor <= 2 ? 'too' : 'stay'}`, dead(cw) && dead(go) === (want.floor <= 2) && dead(hg) === (want.floor <= 3), [cw.zone, go.zone, hg.zone, H.log(/Endeavor|rolled|destroy/i, 8)]);
+    check(`${want.knights} Knights with vigilance`, kn.length === want.knights && kn.every(c => g.hasKw(c, 'vigilance')), [kn.length]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  } finally { EF.rollDiceN = roll0; }
+});
+// (Drain Power: "Target player activates a mana ability of each land they control. Then that player loses all unspent mana and you add
+// the mana lost this way." (read/tap.js by add_mana; read/add_mana.js 'drain_lands'))
+console.log("Drain Power: the target player's untapped lands are tapped for mana; all of it comes to my pool");
+row("Drain Power at op: op's Forest, Island, Swamp tapped; I add {G}{U}{B}; op's tapped Mountain gives nothing", () => {
+  const H = mk({ me: ['Drain Power'], op: ['Forest', 'Island', 'Swamp', 'Mountain'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const ls = ['op:Forest', 'op:Island', 'op:Swamp', 'op:Mountain'].map(n => H.put(n)); ls[3].tapped = true; H.settle();
+  H.ans.targets = ['op'];
+  H.cast('me:Drain Power', { keepTurn: true, keepPool: true, pool: ['U', 'U'] });
+  const pool = g.you.pool.map(String).sort().join('');
+  check("op's lands all tapped", ls.every(l => l.tapped), ls.map(l => l.tapped));
+  check('my pool is {B}{G}{U}, op has none', pool === 'BGU' && o.you.pool.length === 0, [pool, o.you.pool, H.log(/./, 12)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -477,6 +477,11 @@ function readWords(s, e, a, kind, def) {
       && /^those players put the exiled cards onto the battlefield, then shuffle\.?$/.test(lc(sub[2].text || '').trim())) {
       for (const x of sub) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, configurable: true, writable: true }); } catch (_) {} }
       return { form: 'removed_ctl_reveal', rest: 'shuffle', kinds: ['artifact', 'creature'], exileFirst: true, destroyed: true }; } }
+  // T326 (Kamahl's Summons): "Then each player creates a 2/2 … token for each card they revealed this way": one token per card, by the
+  // player who revealed it (the reveal before it read whose 'each': effects.js ctx.revealedEach)
+  { const L = (a && a.effects) || [], i = L.indexOf(e);
+    if (/^(?:then )?each player creates an? [^,]+? token for each card they revealed this way$/.test(s) && sub.length === 1 && sub0 && sub0.op === 'create_token' && i > 0 && L[i - 1] && L[i - 1].op === 'reveal'
+      && /^each player (?:may )?reveals? any number of [a-z ,]+ cards? from their hand\.?$/.test(lc(L[i - 1].text || '').trim())) return { form: 'removed_ctl_token', revealed: true }; }
   if (/^for each (?:creature|permanent) (?:exiled|destroyed|put into a graveyard|that died) this way, its controller creates\b/.test(s) && sub0 && sub0.op === 'create_token') return { form: 'removed_ctl_token' };
   // T326 (From the Ashes): "For each land destroyed this way, its controller may search their library for a basic land card and put it
   // onto the battlefield. Then each player who searched their library this way shuffles": one search per land, by the player who

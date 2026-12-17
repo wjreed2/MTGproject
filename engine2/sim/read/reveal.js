@@ -345,6 +345,13 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Retraced Image): "Reveal a card in your hand, then put that card onto the battlefield if it has the same name as a
   // permanent": any card (the pick prefers one with a permanent's name: effects.js from_hand sameName)
   if (/^reveal a card (?:from|in) your hand$/.test(w)) return set('from_hand', { find: { any: true }, n: 1, sameName: /\bif it has the same name as a permanent\b/.test(lc(at)) });
+  // T326 (Kamahl's Summons): "Each player may reveal any number of creature cards from their hand": every player shows what they
+  // choose from their own hand (whose 'each'; effects.js from_hand keeps each player's cards, ctx.revealedEach)
+  if ((m = /^each player (?:may )?reveals? any number of ([a-z ,]+?) cards? from their hand$/.exec(w))) {
+    const d = RSL.descOf(m[1]);
+    if (!d || d.any) return unread(w);
+    return set('from_hand', { find: { alts: d.alts }, n: 'any', whose: 'each' });
+  }
   // "you may reveal a Dinosaur card from your hand" / "reveal any number of blue cards in your hand"
   if ((m = /^reveal (a|an|one|two|three|any number of) ([a-z ,]+?) cards? (?:from|in) your hand$/.exec(w))) {
     const d = RSL.descOf(m[2]);

@@ -225,6 +225,10 @@ function classify(e, rd, w0, at, def, a, own) {
     if (ck && f.all) return set('chosen_kind', { kinds: ck[1].split(/, or |, | or /), targets: false }); }
   // "… Destroy all creatures except creatures chosen this way" (the choose op sets ctx.spared)
   if (/\bexcept creatures chosen this way\b/.test(w + ' ' + lc(f.text))) return set('except_chosen');
+  // T326 (Valiant Endeavor): "Roll two d6 and choose one result. Destroy each creature with power greater than or equal to that result":
+  // the chosen roll is the floor (read/amount.js endeavor: rolled once as it resolves, effects.js removal powGeRoll)
+  { const r = /^roll two d(\d+) and choose one result\. destroy each creature with power greater than or equal to that result$/.exec(w);
+    if (r && f.all && !f.text) return set('permanent', { powGeRoll: +r[1] }); }
   // Fell the Mighty
   if (f.all && /^with power greater than target creature'?s power$/.test(lc(f.text))) return set('power_floor');
   // T16: "Choose target creature you control. Destroy all creatures with power less than that creature's power." (Mandate of
