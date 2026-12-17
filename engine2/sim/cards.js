@@ -1306,6 +1306,15 @@ function finishDef(def) {
       const b = (a.effects || []).length === 1 ? a.effects[0] : null;
       if (b && b.op === 'branch' && b.condition && /^as long as\b/i.test(String(b.condition.text || '')) && Array.isArray(b.sub) && b.sub.length && !b.else && !b.then && !b.sub.some(x => !x || x.condition || x.op === 'branch'))
         rec.a = Object.assign({}, a, { effects: b.sub.map(x => Object.assign({}, x, { condition: b.condition })) });
+      // T326: an instant's or sorcery's "If <condition>, <it> <does the same thing> instead." the data filed as an ability of its own
+      // (Chocobo Kick's "If this spell was kicked, the creature you control deals twice that much damage instead."): it replaces
+      // the effect of the sentence before it, so it joins that ability (as Burst Lightning's is held), right after that effect
+      const pr = def.statics[def.statics.length - 1], pl = pr && pr.a && Array.isArray(pr.a.effects) ? pr.a.effects[pr.a.effects.length - 1] : null;
+      if (b && b.op === 'branch' && !def.isPermanent && pl && b.condition && /^if\b/i.test(String(b.condition.text || '')) && Array.isArray(b.sub) && b.sub.length === 1 && b.sub[0] && b.sub[0].op === pl.op && !b.else && !b.then
+        && /\binstead\.?$/i.test(String(b.sub[0].text || '').trim()) && /^if\b[^.]*\binstead\.$/i.test(String(a.text || '').trim()) && !pr.a.cost && !/\binstead\b/i.test(String(pr.a.text || ''))) {
+        pr.a = Object.assign({}, pr.a, { effects: pr.a.effects.concat([b]), text: String(pr.a.text || '').trim() + ' ' + String(a.text || '').trim() });
+        return;
+      }
       def.statics.push(rec);
     }
   });

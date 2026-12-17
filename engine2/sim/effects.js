@@ -12937,7 +12937,11 @@ function dmgSources(g, e, rd, ctx) {
     case 'self': return ctx.src ? [ctx.src] : [];
     case 'evt': return ev && ev.def ? [ev] : [];
     case 'host': { const h = ctx.src && ctx.src.attachedTo; return h && h.def ? [h] : ev && ev.def ? [ev] : []; }
-    case 'prev': return ctx.dmgFrom && ctx.dmgFrom.length ? ctx.dmgFrom : ctx.src ? [ctx.src] : [];
+    case 'prev':
+      // T326: "…the creature you control deals twice that much damage instead" (Chocobo Kick): the damage it replaces was not
+      // dealt, so what would have dealt it (that one's own source: its target creature) deals this
+      if (!(ctx.dmgFrom && ctx.dmgFrom.length) && rd.to === 'same' && rd.after && rd.after.op === 'damage') { const b = rd.after, br = dmgRead(b, ctx); if (br && br.from !== 'prev') return dmgSources(g, b, br, ctx); }
+      return ctx.dmgFrom && ctx.dmgFrom.length ? ctx.dmgFrom : ctx.src ? [ctx.src] : [];
     case 'last': return (ctx.last || []).filter(o => o && o.def).slice(0, 1);
     case 'chosen': return ctx.chosen && ctx.chosen.def ? [ctx.chosen] : [];
     case 'amassed': return ctx.amassed && ctx.amassed.def && ctx.amassed.zone === 'battlefield' ? [ctx.amassed] : [];   // T326 (read/damage.js)
@@ -12978,6 +12982,7 @@ function dmgSources(g, e, rd, ctx) {
 /** How much damage `src` deals: the data's amount with "it"/"its" being that source, or what the part before it counted. */
 function dmgAmount(g, e, rd, ctx, src, pl) {
   if (rd.amount === 'fixed') return rd.n;   // (T170: each source's own N, read/damage.js)
+  if (rd.amount === 'twice_prev') { const b = rd.after, v = b ? dmgAmount(g, b, dmgRead(b, ctx), ctx, src, pl) : null; return v == null ? null : 2 * v; }   // T326 (Chocobo Kick)
   if (rd.amount === 'that_much') {
     const v = rd.muchFrom === 'removed' ? ctx.removedCounters : rd.muchFrom === 'evt' ? (ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : ctx.amount) : (ctx.amount != null ? ctx.amount : ctx.evt && ctx.evt.amount);
     if (v != null) return v;

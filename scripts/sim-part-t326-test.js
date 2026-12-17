@@ -9215,5 +9215,28 @@ row('Primal Growth: kicked by sacrificing a Memnite: two basic lands onto the ba
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('An instant\'s "If <condition>, … instead." filed as an ability of its own joins the ability before it (cards.js)');
+row('Chocobo Kick: my Hill Giant (3/3) at op\'s Craw Wurm (6/4): with seven Forests, kicked by returning one, 6 damage (dies); not kicked, 3 (lives)', () => {
+  for (const land of [true, false]) {
+    const H = mk({ me: ['Chocobo Kick', 'Hill Giant'].concat(Array(7).fill('Forest')), op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+    H.put('me:Hill Giant'); const fos = land ? Array.from({ length: 7 }, () => H.put('me:Forest')) : []; const cw = H.put('op:Craw Wurm'); H.settle();
+    const fo = { get zone() { return fos.some(f => f.zone === 'hand') ? 'hand' : 'battlefield'; } };
+    H.cast('me:Chocobo Kick', { pool: 'GC', aim: ['me:Hill Giant', 'op:Craw Wurm'] });
+    if (land) check('kicked: Forest to hand, Craw Wurm dead', fo.zone === 'hand' && cw.zone === 'graveyard', [fo.zone, cw.zone, cw.damage, H.log(/kick|Forest|Wurm|damage/i, 8)]);
+    else check('not kicked: Craw Wurm lives with 3 damage', cw.zone === 'battlefield' && cw.damage === 3, [cw.zone, cw.damage, H.log(/Wurm|damage/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row('Surtland Flinger attacks and sacrifices a 3/3 token: a Giant, 6 damage to op (twice the sacrificed power); a Bear, 3', () => {
+  const { tokenDef } = require('../engine2/sim/cards');
+  for (const [sub, n] of [['Giant', 6], ['Bear', 3]]) {
+    const H = mk({ me: ['Surtland Flinger'], op: [], op2: [] }, { ai: true, cards });
+    H.put('me:Surtland Flinger'); const g = H.G('me'); const t = g.createToken(tokenDef({ name: sub, types: 'Creature — ' + sub, pt: '3/3', colors: ['R'] })); H.settle();
+    const h = H.G('op'), l0 = h.you.life;
+    H.turn('me', { attack: [['me:Surtland Flinger', 'op']] });
+    check(`${sub}: sacrificed, op loses 4 (combat) + ${n}`, h.you.life === l0 - 4 - n, [l0, h.you.life, H.log(/Flinger|sacrific|damage/i, 8)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
