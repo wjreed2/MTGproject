@@ -3208,6 +3208,20 @@ const OPS = {
       for (const [h, o] of toks) { h.note(`    exiles ${o.def.name} (made by ${s.def.name})`); h.move(o, 'exile'); }
       ctx.last = toks.map(([, o]) => o); return toks.length > 0;
     }
+    if (rd.form === 'allure') {   // T326 (Allure of the Unknown; read/exile.js): an opponent (you choose; the person is asked) exiles a nonland card of the revealed
+      if (ctx.announcing) return false;
+      const cs = (ctx.revealed || []).filter(o => o && o.zone === 'library' && g.you.library.includes(o) && !o.def.isLand);
+      const os = g.table ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+      if (!cs.length || !os.length) return false;
+      const p = (os.length > 1 && g.isHuman && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, os, 'exiles a card from among them') : null) || os[0], c = p.game;
+      // the AI opponent takes the card it would most like to cast (the costliest it can cast; else the costliest)
+      const pick = (c.isHuman ? (c.pilot.chooseCards(c, cs.slice(), 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a card to exile`) || []).find(o => cs.includes(o)) : null)
+        || cs.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
+      g.move(pick, 'exile'); ctx.revealed = (ctx.revealed || []).filter(o => o !== pick);
+      ctx.allure = pick.zone === 'exile' ? { card: pick, by: c } : null;
+      g.note(`    ${c.name} exiles ${pick.def.name}`);
+      return true;
+    }
     if (rd.form === 'jar') {   // T326 (Magus of the Jar; read/exile.js): each hand face down into exile, seven new cards; at the next end step those are discarded and the exiled cards come back
       if (ctx.announcing) return false;
       const games = (g.table ? g.table.games : [g]).filter(h => h && !h.eliminated && !h.over), i = Math.max(0, games.indexOf(g)), order = games.slice(i).concat(games.slice(0, i));
@@ -7619,6 +7633,15 @@ const OPS = {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
     if (rd.ifDidnt && !ctx.announcing && ctx.prevDid) return false;   // T326 (Spark of Creativity: "If you don't" after the may-damage)
     if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to cast'); return false; }   // (T326: read/play_from_zone.js)
+    if (rd.form === 'allure_cast') {   // T326 (Allure of the Unknown): the opponent who exiled it may cast it free now (608.2g), through a stand-in
+      if (ctx.announcing) return false;
+      const al = ctx.allure, card = al && al.card, c = al && al.by;
+      if (!card || card.zone !== 'exile' || !c || c.eliminated) return false;
+      const q = c.borrow(g, card); if (!q) return false;
+      const n = castFreeNow(c, [q], 1);
+      if (!(n > 0)) { unborrow(c, q); g.note(`    ${c.name} doesn't cast ${card.def.name}`); }
+      return n > 0;
+    }
     if (rd.form === 'plotted') {   // e2 (Kellan Joins Up: read/play_from_zone.js): the card the exile before it took from the hand
       if (ctx.announcing) return false;
       const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile' && !o.def.isLand);

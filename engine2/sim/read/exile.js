@@ -1,4 +1,5 @@
 'use strict';
+const ALLURE = /\ban opponent exiles a nonland card from among them, then you put the rest into your hand\. that opponent may cast the exiled card without paying its mana cost\.?$/;
 // Reader for the part exile (P10, 9 Dec): every wording decision about an exile effect is made here, once, when the card is
 // loaded. The handler (effects.js OPS.exile, its wrapper, removal() for an exile, and the exile cases of runList) reads only
 // the fields written under `e.rd`:
@@ -410,6 +411,10 @@ function classify(e, rd, w, at, def, a) {
       if (xLook) Object.defineProperty(out, 'xLook', { value: pv.n, enumerable: false, configurable: true });
       return out;
     }
+    // T326 (Allure of the Unknown): "Reveal the top six cards of your library. An opponent exiles a nonland card from among them, then
+    // you put the rest into your hand. That opponent may cast the exiled card without paying its mana cost.": the opponent's pick
+    // (effects.js 'allure'; read/play_from_zone.js 'allure_cast' is the cast)
+    if (/^an opponent exiles a nonland card from among them$/.test(w) && pvTop && ALLURE.test(at)) return set('allure', { dropText: true });
     if (/\bfrom among them$/.test(w) && !/^exile the top\b/.test(w)) { rd.unread = 'exile from among the cards looked at: ' + w; return set('unread'); } }
   // the top of a library
   if (from === 'library' || /\b(?:the )?top (?:\w+ )?(?:cards?|half) of (?:your|their|his or her|its owner's|that player's|target player's|target opponent's|each player's|each opponent's|an opponent's) library\b|\bcards from the top of (?:your|their|each player's) library\b/.test(w)) {
@@ -686,4 +691,4 @@ function untilTypeOf(w) {
   if (!any.length && !legendary && count === 1 && mvMax == null && !lessMv) return null;   // ("a nonland card": untilNonland)
   return Object.assign({ any: any.length ? any : null, legendary, nonland }, count !== 1 ? { count } : {}, mvMax != null ? { mvMax } : {}, lessMv ? { lessMv } : {});
 }
-module.exports = { convokeShare, parse, read, cardFacts, clausesOf, untilUnread };
+module.exports = { ALLURE, convokeShare, parse, read, cardFacts, clausesOf, untilUnread };

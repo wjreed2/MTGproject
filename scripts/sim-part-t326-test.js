@@ -17274,5 +17274,23 @@ row("Collision of Realms: my Hill Giant and op's Gray Ogre shuffled in; each com
   check('op2 revealed nothing, its library unchanged', bfc(o2).length === 0 && o2.you.library.length === l2 && !H.log(/op2 reveals/i, 8).length, [o2.you.library.length, l2, H.log(/reveals/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Allure of the Unknown: "Reveal the top six cards of your library. An opponent exiles a nonland card from among them, then you put the
+// rest into your hand. That opponent may cast the exiled card without paying its mana cost." (read/exile.js 'allure';
+// read/play_from_zone.js 'allure_cast'))
+console.log("Allure of the Unknown: an opponent exiles one of the six and may cast it free; the other five to my hand");
+row("Allure of the Unknown: top six with Craw Wurm, Gray Ogre, Divination: op takes Craw Wurm and casts it; five to my hand", () => {
+  const H = mk({ me: ['Allure of the Unknown', 'Craw Wurm', 'Gray Ogre', 'Divination', 'Forest', 'Island', 'Swamp'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const top = ['me:Craw Wurm', 'me:Gray Ogre', 'me:Divination', 'me:Forest', 'me:Island', 'me:Swamp'].map(n => H.put(n, 'library'));
+  for (const c of top.slice().reverse()) { const L = g.you.library; L.splice(L.indexOf(c), 1); L.unshift(c); }
+  H.settle();
+  const h0 = g.you.hand.length;
+  H.cast('me:Allure of the Unknown', { keepTurn: true, pool: ['B', 'R', 'C', 'C', 'C'] });
+  H.settle();
+  const cw = o.bf.find(x => x.def.name === 'Craw Wurm');
+  check("op cast my Craw Wurm: it's on op's battlefield", !!cw, [H.z('op', 'battlefield'), H.log(/Allure|exiles|cast|Craw/i, 8)]);
+  check('the other five in my hand', g.you.hand.length - h0 === 5 && ['Gray Ogre', 'Divination', 'Forest'].every(n => H.z('me', 'hand').includes(n)), [g.you.hand.length - h0, H.z('me', 'hand')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
