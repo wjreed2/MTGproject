@@ -3555,6 +3555,37 @@ row('Nemesis of Mortals', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Urborg Lhurgoyf: kicker {U} and/or {B}; as it enters, mill three for each time it was kicked (a replacement, not a trigger)');
+for (const [pool, kicks] of [['CG', 0], ['CGU', 1], ['CGUB', 2]]) row('Urborg Lhurgoyf, kicked ' + kicks, () => {
+  const H = mk({ me: ['Urborg Lhurgoyf', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Grizzly Bears', 'graveyard'); const gy0 = g.you.graveyard.length;
+  const ul = H.cast('me:Urborg Lhurgoyf', { pool: pool.split('') });
+  check('kicked ' + kicks, !!ul && (ul.kicked || 0) === kicks, ul && [ul.kicked, ul.kickedWith]);
+  check('milled ' + 3 * kicks, g.you.graveyard.length - gy0 === 3 * kicks, [gy0, g.you.graveyard.length, H.log(/mill/i, 3)]);
+  check('no enters trigger on the stack for it', !H.log(/Lhurgoyf triggers/, 4).length, H.log(/Lhurgoyf/, 4));
+  const cr = g.you.graveyard.filter(o => o.def.isCreature).length;
+  check('its P/T: creature cards in the graveyard (and +1)', H.pt('me:Urborg Lhurgoyf') === cr + '/' + (cr + 1), [H.pt('me:Urborg Lhurgoyf'), cr]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Obeka, Brute Chronologist: {T}: the player whose turn it is may end the turn (that player chooses)');
+row('Obeka, Brute Chronologist', () => {
+  { const H = mk({ me: ['Obeka, Brute Chronologist'], op: [], op2: [] }, { ai: true, cards });
+    const ob = H.put('me:Obeka, Brute Chronologist'); ob.sick = false;
+    H.activate('me:Obeka, Brute Chronologist', 0);
+    check('my turn: I end it', H.log(/the turn ends \(me\)/, 4).length > 0, H.log(/turn|Obeka/i, 4));
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  for (const yes of [false, true]) {
+    const H = mk({ me: ['Obeka, Brute Chronologist'], op: [], op2: [] }, { ai: true, cards });
+    const ob = H.put('me:Obeka, Brute Chronologist'); ob.sick = false; const o = H.G('op');
+    let asked = null; o.pilot.chooseMay = (gg, c, w) => { asked = w; return yes; };
+    H.t.active = o; H.activate('me:Obeka, Brute Chronologist', 0, { keepTurn: true });
+    check("the opponent's turn: the opponent is asked", asked === 'end the turn', asked);
+    check(yes ? 'they end it' : 'they decline: the turn goes on', yes ? H.log(/the turn ends/, 4).length > 0 : !H.log(/the turn ends/, 4).length && H.log(/declines to end the turn/, 4).length > 0, H.log(/turn|Obeka/i, 4));
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

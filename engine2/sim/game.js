@@ -1799,6 +1799,9 @@ class Game {
     { let rc; for (const rec of d.replacements) if (this._simpleReplacement(rec)) { const c = { src: obj, x: opts.x, entering: ent }; if (rc != null) c.removedCounters = rc; effects.run(this, rec.a.effects, c); if (c.removedCounters != null) rc = c.removedCounters; } }
     // a static the data filed for "This creature enters with X counters" (read/put_counter.js): the same replacement (614.1c)
     for (const rec of d.statics) if ((rec.a.effects || []).length && rec.a.effects.every(e => e.op === 'put_counter' && RPC.read(e, rec.a, d, 'static').form === 'enters_with')) effects.run(this, rec.a.effects, { src: obj, x: opts.x, entering: ent });
+    // e2 (Urborg Lhurgoyf): "As this creature enters, mill three cards for each time it was kicked." the data files as an enters
+    // trigger: a replacement (614.12, read/trigger_etb.js asEnters 'run'), done as it enters, before any trigger sees it
+    for (const rec of d.triggers || []) if (rec.a && rec.a.trigger && rec.a.trigger.event === 'etb' && !rec.keyword && TE.read(rec, d).asEnters === 'run') effects.run(this, rec.a.effects, { src: obj, x: opts.x, entering: ent, abilityText: rec.a.text });
     // A planeswalker enters with its printed loyalty (306.5b): counters put on as it enters.
     // A battle enters with its printed defense (310.4b): damage dealt to it removes them (120.3h)
     if (d.types.has('battle') && d.defense != null && parseInt(d.defense, 10) > 0) entAdd('defense', parseInt(d.defense, 10));

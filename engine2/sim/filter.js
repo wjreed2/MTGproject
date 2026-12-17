@@ -1938,6 +1938,8 @@ function quantity0(g, n, ctx, dflt) {
     const ft = f.trim().replace(/\.$/, '');
     const evt = ctx && ctx.evt;
     let q;
+    // e2 (Urborg Lhurgoyf): "mill three cards for each time it was kicked": the number times its kicks (702.33)
+    if ((q = /^(a|one|two|three|four|five|\d+) cards? for each time it was kicked$/.exec(ft))) return ({ a: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }[q[1]] || +q[1]) * ((src && src.kicked) || 0);
     // Devotion: mana symbols of that colour among the costs of your permanents ("that color": your best one).
     if ((q = /your devotion to (white|blue|black|red|green|that colou?r)/.exec(ft) || /^devotion to (white|blue|black|red|green)$/.exec(ft))) {   // T18: the data's bare 'devotion to green' (Renata)
       const dev = c => devotionOf(g, [c]);

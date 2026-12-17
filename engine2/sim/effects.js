@@ -9597,6 +9597,10 @@ const OPS = {
       if (ctx.announcing) return false;
       if (!g.table) return skip(g, ctx, 'skip_step: end the turn (no table)');
       if (rd.yourTurn && g.table.active !== g) return false;
+      // e2 (Obeka): the player whose turn it is may end it: theirs to choose (the AI: yes on its own turn only, as its activator)
+      if (rd.activeMay) { const act = g.table.active || g;
+        const yes = act.pilot && act.pilot.chooseMay ? !!act.pilot.chooseMay(act, ctx, 'end the turn') : act === g;
+        if (!yes) { act.note(`    ${act.name} declines to end the turn`); return false; } }
       g.table.endTurnReq = { by: g }; ctx.selfExile = true;
       g.note('    ends the turn');
       return true;
