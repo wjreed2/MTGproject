@@ -1577,5 +1577,20 @@ row('Undercover Operative', () => {
   }
 });
 
+console.log('Mole Man, Moloid Master: lands from your graveyard; landfall makes a Moloid token whose attack trigger may mill a card');
+row('Mole Man, Moloid Master', () => {
+  const H = mk({ me: ['Mole Man, Moloid Master', 'Forest', 'Island', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Mole Man, Moloid Master'); const fo = H.put('me:Forest', 'graveyard');
+  check('the Forest in my graveyard is a land I may play', g.gyLands().includes(fo), []);
+  g.playLand(fo, { played: true, from: 'graveyard' }); H.settle();
+  const tok = g.bf.find(o => o.isToken && o.def.name === 'Moloid');
+  check('played from the graveyard: landfall, a 1/1 green Moloid', fo.zone === 'battlefield' && !!tok && g.chars(tok).power === 1, H.log(/./, 4));
+  tok.sick = false; const may0 = g.pilot.chooseMay; g.pilot.chooseMay = (gg, ctx, w) => /mill a card/.test(String(w || '')) ? true : may0 ? may0.call(g.pilot, gg, ctx, w) : false;
+  const lib0 = g.you.library.length, gy0 = g.you.graveyard.length;
+  H.turn('me', { attack: [['me:Moloid', 'op']] });
+  check('the Moloid attacks: its trigger mills a card (said yes; one drawn, one milled)', g.you.library.length === lib0 - 2 && g.you.graveyard.length === gy0 + 1 && H.G('op').you.life === 39, [lib0, g.you.library.length, gy0, g.you.graveyard.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
