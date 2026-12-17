@@ -3116,6 +3116,16 @@ row('Scorpion, Seething Striker', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Tadeas, Juniper Ascendant: a reach creature of yours attacks: untap it, it can\'t be blocked by creatures with greater power this combat');
+row('Tadeas, Juniper Ascendant', () => {
+  const H = mk({ me: ['Tadeas, Juniper Ascendant'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const td = H.put('me:Tadeas, Juniper Ascendant'); td.sick = false; const cw = H.put('op:Craw Wurm');
+  const life0 = H.G('op').you.life, hand0 = g.you.hand.length;
+  H.turn('me', { attack: [['me:Tadeas, Juniper Ascendant', 'op']] }, { op: { blocks: { 'op:Craw Wurm': 'me:Tadeas, Juniper Ascendant' } } });
+  check('Tadeas untapped after attacking; Craw Wurm (greater power) could not block it; damage dealt and a card drawn', !td.tapped && td.zone === 'battlefield' && H.G('op').you.life < life0 && g.you.hand.length > hand0, [td.tapped, td.zone, life0 - H.G('op').you.life, g.you.hand.length - hand0, H.log(/Tadeas|block|draw/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
