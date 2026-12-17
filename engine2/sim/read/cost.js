@@ -796,6 +796,11 @@ function readReduction(e, a, def) {
     if (q) { const w = q[1].toLowerCase(), nm = String((def && def.name) || '').toLowerCase();
       const host = w === 'enchanted creature' ? 'enchanted' : w === 'this creature' || w === nm || w === nm.split(',')[0] ? 'self' : null;
       if (host) return { scope: 'ability', by: 'equip_target', host, n: +q[2] }; } }
+  // e2 (Bladegraft Aspirant): "Activated abilities of Equipment you control that target this creature cost {1} less to activate": the
+  // same cut for any activated ability of an Equipment of yours that attaches it to this creature (equip, reconfigure-style "attach to
+  // target creature"); an Equipment's other abilities never target a creature with the cards in the catalog (Game#equipHostCost anyEquip)
+  { const q = /^activated abilities of equipment you control that target (this creature|~) cost \{(\d+)\} less to activate\.?$/i.exec(trim(text || at));
+    if (q) return { scope: 'ability', by: 'equip_target', host: 'self', n: +q[2], anyEquip: true }; }
   const m = ABILITY_KIND.exec(EQUIP_ALT(trim(text || at)));   // ("Equip costs you pay cost {1} less.", Auriok Steelshaper: the same cut)
   if (m) return { scope: 'ability', by: 'activated', kind: m[1].toLowerCase(), n: +m[2] };
   { const mp = /^(boast|exhaust) abilities you activate cost \{(\d+)\} less to activate for each [a-z]+ you control\.?$/i.exec(trim(text || at));   // T312 (Dragonkin Berserker; read/activated.js othersCuts)

@@ -8683,7 +8683,7 @@ class Game {
     // "Equip abilities you activate that target this creature cost {2} less" (read/cost.js equip_target): the cost follows the
     // creature chosen as the target, as with Dragonfire Blade above (Game#equipHostCost). The AI's host: the cheapest to equip
     // (ties: the pilot's order); the person picks at a live table (driver activateIntent, with equipBase).
-    if (rd.equip && (a.effects || []).some(e => e.op === 'attach') && this.equipTargetCuts().length) {
+    if ((rd.equip || (obj.def && obj.def.isEquipment && this.equipTargetCuts().some(c => c.anyEquip))) && (a.effects || []).some(e => e.op === 'attach') && this.equipTargetCuts().length) {   // (e2 Bladegraft Aspirant: any ability of an Equipment that attaches it)
       const base = (extra && extra.equipBase) || cloneCost(cost);
       const att = (a.effects || []).find(e => e.op === 'attach'), f = att && att.target && att.target.object;
       const hosts = (extra && extra.equipHosts) || this.bf.filter(o => o !== obj && o !== obj.attachedTo && this.isCreature(o) && (!f || F.matches(this, Object.assign({}, f, { controller: null }), o, obj)));
@@ -9694,7 +9694,7 @@ class Game {
     for (const o of this.bf) if (!o.neutered) for (const rec of o.def.statics) for (const e of rec.a.effects || []) {
       if (e.op !== 'cost_reduction') continue;
       const rd = RC.read(e, rec.a, o.def);
-      if (rd.by === 'equip_target' && this.active(o, rec)) out.push({ o, host: rd.host, n: rd.n });
+      if (rd.by === 'equip_target' && this.active(o, rec)) out.push({ o, host: rd.host, n: rd.n, anyEquip: !!rd.anyEquip });
     }
     return out;
   }
@@ -9734,7 +9734,7 @@ class Game {
   equipHostCost(base, rd, h) {
     const k = cloneCost(base);
     const n = (rd && rd.cut && rd.cut.colours ? rd.cut.n * this.colorCount(h) : 0)
-      + this.equipTargetCuts().filter(c => (c.host === 'self' ? c.o === h : c.o.attachedTo === h)).reduce((s, c) => s + c.n, 0);
+      + this.equipTargetCuts().filter(c => (c.anyEquip || !rd || rd.equip) && (c.host === 'self' ? c.o === h : c.o.attachedTo === h)).reduce((s, c) => s + c.n, 0);
     k.generic = Math.max(0, k.generic - n);
     return k;
   }

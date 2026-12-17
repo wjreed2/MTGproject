@@ -1991,5 +1991,16 @@ row('Requiem Monolith: a 1-toughness creature', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Bladegraft Aspirant: abilities of your Equipment that target it cost {1} less (Loxodon Warhammer's equip {3} for {2}, only onto it)");
+row('Bladegraft Aspirant', () => {
+  const H = mk({ me: ['Bladegraft Aspirant', 'Loxodon Warhammer', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const ba = H.put('me:Bladegraft Aspirant'); const lw = H.put('me:Loxodon Warhammer');
+  check('equip for {2} onto the Aspirant', H.activate('me:Loxodon Warhammer', 0, { pool: ['C', 'C'] }) === true && lw.attachedTo === ba, [lw.attachedTo && lw.attachedTo.def.name, H.log(/Warhammer|equip/i, 4)]);
+  g.move(ba, 'graveyard'); H.settle(); H.put('me:Hill Giant');
+  check('onto another creature {2} is not enough', H.activate('me:Loxodon Warhammer', 0, { pool: ['C', 'C'] }) === null, H.log(/Warhammer/, 3));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
