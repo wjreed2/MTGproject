@@ -11535,7 +11535,7 @@ function gyReturn(g, e, ctx) {
       // "Put all land cards revealed this way into your hand" (Wrenn and Seven) filed as a return: the cards just revealed.
       if (ctx.announcing || !ctx.revealed) return false;
       const rv = ctx.revealed.filter(o => o.zone === 'library' && F.matches(g, f, o, ctx.src));
-      const picks = rd.all ? rv : g.pilot.chooseCards(g, rv, Math.min(F.quantity(g, e.n, ctx, 1) || 1, rv.length), where);
+      const picks = rd.all ? rv : g.pilot.chooseCards(g, rv, rd.any ? rv.length : Math.min(F.quantity(g, e.n, ctx, 1) || 1, rv.length), where).filter(o => rv.includes(o));
       for (const o of picks) g.move(o, where, rd.tapped && where === 'battlefield' ? { tapped: true } : undefined);
       ctx.last = picks;
       if (picks.length) g.note(`    ${picks.map(o => o.def.name).join(', ')} → ${where}`);
@@ -14415,6 +14415,8 @@ function runList0(g, list, ctx) {
       // card there); the rest run with the countered card as "it"
       const sub = e.op === 'branch' && (e.sub || e.subs || []);
       if (COV.COV.on) for (const s of (sub && sub.length ? sub : [e])) if (s.rdCtr) COV.paid(s, g);   // (done by the counter: Table#counter)
+      // (the branch itself was true and its clause done, by the counter: Memory Lapse's "If that spell is countered this way, put it on top")
+      if (COV.COV.on && (sub && sub.length ? sub : [e]).some(s => s.rdCtr)) COV.credit();
       const rest = (sub && sub.length ? sub : [e]).filter(s => !s.rdCtr).map(s => (s === e ? Object.assign({}, e, { op: e.op === 'branch' ? 'noop' : e.op, condition: null }) : s));
       ctx.last = [k.obj];
       if (rest.length) run(g, rest, Object.assign(ctx, { prevDid: undefined }));

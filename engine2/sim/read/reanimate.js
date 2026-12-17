@@ -422,6 +422,9 @@ function classify(e, rd, w, at, def, a) {
   // Angel of Serenity: "When this creature leaves the battlefield, return the exiled cards to their owners' hands" (607.2a)
   if (e.zone_from === 'exile' && /\bleaves the battlefield, return the exiled cards? to (?:their|its) owners?'?s?'? hands?\b/.test(at)) { rd.form = 'linked'; rd.to = 'hand'; return; }
   if (e.zone_from === 'exile' && /^(?:it|that card)$/.test(ft) && /\bis put into exile, return that card to the battlefield under your control\b/.test(at)) { rd.form = 'ghostform'; rd.control = 'you'; return; }
+  // Genesis Wave: "Reveal the top X cards of your library. You may put any number of permanent cards with mana value X or less from
+  // among them onto the battlefield": the revealed cards, any number of those that fit (effects.js reanimate 'revealed', rd.any)
+  if (e.zone_from === 'library' && /^(?:you may )?put any number of [a-z ]*?cards?\b[^.]*? from among them onto the battlefield$/.test(w) && /\breveal the top\b[^.]*\. you may put any number of\b/.test(at)) { rd.form = 'revealed'; rd.any = true; rd.all = false; rd.tapped = false; return; }
   if (e.zone_from === 'library' && /\brevealed this way\b/.test(w)) { rd.form = 'revealed'; rd.all = /^(?:put|return) (?:each|all)\b/.test(w) || !!f.all; rd.tapped = /\btapped\b/.test(w); return; }
   if (/^target player shuffles (?:their|his or her) graveyard into their library$|^(?:each player|you) shuffles? (?:their|your) graveyard into (?:their|your) library$/.test(w)) { rd.form = 'shuffle_gy'; rd.to = 'shuffle'; rd.who = /^target player/.test(w) ? 'target_player' : /^each/.test(w) ? 'each_player' : 'you'; return; }
   // the Ixalan Gods: from its own dies trigger, the card that died comes back with its back face up

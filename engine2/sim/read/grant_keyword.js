@@ -174,8 +174,9 @@ function read(e, a, def) {
   if (/^(it|that creature)\b/i.test(text.replace(/^[a-z][a-z' -]* — /i, '')) && !/\btarget\b/i.test(text)) rd.anaphor = true;
   // T303 (Coercive Recruiter: "gain control of target creature until end of turn. Untap that creature. Until end of turn, it gains
   // haste and becomes a Pirate …", the grant filed with no words and no object): the ability's sentence that gives this keyword
-  // says "it" / "that creature": the object an earlier clause targeted (was: the source, silently)
-  if (!text && !f && raw && /^[a-z ]+$/.test(raw) && /\btarget\b/i.test(at) && new RegExp('(?:^|[.:]\\s+)(?:until end of turn, )?(?:it|that creature) gains (?:[a-z ]+(?:, | and ))*' + raw + '\\b', 'i').test(at)) { rd.anaphor = true; rd.lastRef = true; }
+  // says "it" / "that creature": the object an earlier clause targeted (was: the source, silently). Also behind a condition on
+  // that object: "If it's an artifact creature, it gains trample" (Built to Smash), "If it's legendary, it also gains trample" (Gimli's Fury)
+  if (!text && !f && raw && /^[a-z ]+$/.test(raw) && /\btarget\b/i.test(at) && new RegExp('(?:^|[.:]\\s+)(?:until end of turn, )?(?:if it\'s [a-z ]+, )?(?:it|that creature) (?:also )?gains (?:[a-z ]+(?:, | and ))*' + raw + '\\b', 'i').test(at)) { rd.anaphor = true; rd.lastRef = true; }
   // T344 (Seize the Spotlight: "gain control of a creature that player controls … Untap those creatures and they gain haste until
   // end of turn", the grant filed with no words): "they" are those creatures, what the step before acted on (ctx.last)
   if (!text && raw && /^[a-z ]+$/.test(raw) && new RegExp('\\buntap those creatures and they gain (?:[a-z ]+(?:, | and ))*' + raw + '\\b', 'i').test(at)) rd.lastRef = true;
