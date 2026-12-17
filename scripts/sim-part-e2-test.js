@@ -1260,5 +1260,21 @@ row('Master of Ceremonies', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Library of Leng: no maximum hand size; a discard an effect makes may go on top of the library instead');
+row('Library of Leng', () => {
+  const H = mk({ me: ['Library of Leng', 'Hill Giant', 'Gray Ogre', 'Forest'], op: ['Mind Rot'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Library of Leng'); const hg = H.put('me:Hill Giant', 'hand'), og = H.put('me:Gray Ogre', 'hand');
+  g.you.hand.filter(o => o !== hg && o !== og).forEach(o => g.move(o, 'library'));
+  H.cast('op:Mind Rot', { aim: 'player:me' });
+  const lg = H.log(/discard|top of the library/i, 8);
+  check('an opponent\'s Mind Rot: both cards discarded, each put on top of the library instead (the last one on top)', hg.zone === 'library' && og.zone === 'library' && g.you.library[0] === og && g.you.library[1] === hg && lg.filter(l => /goes on top of the library instead/.test(l)).length === 2 && lg.some(l => /^\[1\] discard Hill Giant/.test(l)), [hg.zone, og.zone, g.you.library.slice(0, 2).map(o => o.def.name), lg]);
+  const H2 = mk({ me: ['Library of Leng', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me'); H2.put('me:Library of Leng');
+  g2.draw(9);
+  const n0 = g2.you.hand.length; H2.turn('me');
+  check('no maximum hand size: ' + n0 + ' cards kept through cleanup', n0 > 7 && g2.you.hand.length >= n0 && !H2.log(/discard/i, 30).length, [n0, g2.you.hand.length]);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

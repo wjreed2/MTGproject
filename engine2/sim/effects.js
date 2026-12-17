@@ -2234,7 +2234,7 @@ function connive(g, e, ctx, rd) {
     const picks = h.pilot.chooseDiscard(h, Math.min(n, h.you.hand.length)) || [];
     let nonland = 0;
     for (const c of picks) if (!c.def.isLand) nonland++;
-    h.discardAll(picks);   // P31d: one batch
+    h.discardAll(picks, { effect: true });   // P31d: one batch
     if (nonland && o.zone === 'battlefield') (o.home || g).putCounters(o, { '+1/+1': nonland }, { by: h });
     h.emit('connives', { obj: o, nonland, amount: n });
     any = true;
@@ -2252,7 +2252,7 @@ function rummage(g, e, ctx, rd, kind) {
     if (!g.you.hand.length || !g.pilot.wantsDiscard(g, 1)) { g.note('    learns nothing'); return false; }
     const d = (g.pilot.chooseDiscard(g, 1) || [])[0];
     if (!d) return false;
-    g.discard(d); g.note(`    learns: discards ${d.def.name} to draw a card`);
+    g.discard(d, { effect: true }); g.note(`    learns: discards ${d.def.name} to draw a card`);
     g.draw(1, { src: ctx.src });
     return true;
   }
@@ -2423,7 +2423,7 @@ function discardNow(g, e, ctx, rd) {
     }
     if (k > hand.length || (!picks.length && rd.form !== 'hand' && !rd.upTo && !rd.any && !rd.may)) { couldnt++; couldntWho.push(h); }
     const done = [];
-    done.push(...h.discardAll(picks.filter(o => o.zone === 'hand'), { by: g, random: !!rd.random }));   // P31d: one batch
+    done.push(...h.discardAll(picks.filter(o => o.zone === 'hand'), { by: g, random: !!rd.random, effect: true }));   // P31d: one batch
     if (done.length) g.note(`    ${h.name} discards ${done.length === 1 ? done[0].def.name : done.length + ' cards'}${rd.random ? ' at random' : ''}`);
     by.set(h, done); all.push(...done);
     h.flush && h !== g && h.flush();
@@ -7911,7 +7911,7 @@ const OPS = {
       for (let r = 0; r <= rd.times && !g.over; r++) {
         for (const p of g.livingOpps()) { const h = p.game; if (!h || p.dead || h.eliminated || h.over) continue;
           const c = h.you.hand.length && h.pilot.chooseDiscardOrLife ? h.pilot.chooseDiscardOrLife(h, rd.life, ctx.src) : null;
-          if (c && h.you.hand.includes(c)) { h.discardAll([c], { by: g }); } else h.loseLife(rd.life);
+          if (c && h.you.hand.includes(c)) { h.discardAll([c], { by: g, effect: true }); } else h.loseLife(rd.life);
           did = true; }
       }
       return did;
@@ -14457,7 +14457,7 @@ function payEither(g, ctx, ways) {
   const k = pick ? pick.way : -1, o = pick && pick.obj;
   if (k < 0 || !opts[k] || !opts[k].cands.includes(o)) { g.note(`    ${g.name} declines: ${ways.map(w => w.act + ' ' + w.kind).join(' or ')}`); return -1; }
   if (opts[k].act === 'sacrifice') { if (!g.sacrifice(o)) return -1; }
-  else { g.note(`    discards ${o.def.name}`); g.discard(o); }
+  else { g.note(`    discards ${o.def.name}`); g.discard(o, { effect: true }); }
   if (g.table) g.table.settle(); else if (g.sba) g.sba();
   return k;
 }
