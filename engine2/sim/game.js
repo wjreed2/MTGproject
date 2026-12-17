@@ -1262,7 +1262,8 @@ class Game {
     if (to === 'battlefield' && from !== 'battlefield' && obj.def && obj.def.rdReps && obj.def.rdReps.enterExile && obj.def.rdReps.enterExile.self && (from !== 'stack' || !(obj.manaSpent > 0))) { this.note(`    ${obj.def.name} is exiled instead of entering (${from === 'stack' ? 'no mana was spent to cast it' : "it wasn't cast"})`); return this.move(obj, 'exile', {}); }
     // last known information (608.2h): its power and toughness as it last existed on the battlefield (Fling: "the sacrificed creature's power")
     if (from === 'battlefield' && to !== 'battlefield' && obj.def && (obj.home || this).isCreature(obj)) { try { const c = (obj.home || this).chars(obj); obj.lkiPT = { power: c.power, toughness: c.toughness }; } catch (_) { obj.lkiPT = null; } }
-    if (obj.escaped && to !== 'stack' && to !== 'battlefield') obj.escaped = false;   // a new object: it no longer "escaped"
+    if (obj.escaped && to !== 'stack' && to !== 'battlefield') obj.escaped = false;
+    if (obj.storedDice && from === 'battlefield') obj.storedDice = null;   // T326 (Centaur of Attention): a new object   // a new object: it no longer "escaped"
     if (from === 'graveyard' && to !== 'graveyard') { const ow = [this].concat(this.table ? this.table.games : []).find(h => h.you.graveyard.includes(obj)); if (ow) ow.turnLog('leftGy').push({ def: obj.def }); obj.leftGyOf = ow || null; }   // P33b: "if a card left your graveyard this turn"
     if (from === 'graveyard' && to !== 'graveyard') { obj.gyCastUntil = 0; obj.gyAdvUntil = 0; }                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
     if (from === 'exile' && to !== 'exile') { obj.warpedAt = null; obj.exiledWith = null; obj.foretold = null; obj.playableUntil = 0; obj.playMore = 0; obj.playLess = 0; obj.playUndaunted = false; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
@@ -1460,7 +1461,8 @@ class Game {
     if (to === 'library') { if (opts.bottom) this.you.library.push(obj); else if (opts.fromTop > 0) this.you.library.splice(Math.min(opts.fromTop, this.you.library.length), 0, obj); else this.you.library.unshift(obj); if (opts.shuffleIn) this.shuffle(this.you.library); }   // (fromTop: "second from the top" = 1; shuffleIn: a replacement shuffled it in)
     else this.you[to].push(obj);
     if (gzCounter && to === 'exile') obj.counters = Object.assign({}, obj.counters, { [gzCounter]: 1 });
-    if (gz && gz.k && gz.k.link && gz.by && to === 'exile') obj.exiledWith = gz.by;   // T283: exiled by a replacement whose card plays "cards exiled with ~" (607.2a: Valgavoth)
+    if (gz && gz.k && gz.k.link && gz.by && to === 'exile') obj.exiledWith = gz.by;
+    if (to === 'exile' && obj.def) this.noteExiled(obj);   // T326 (Bell Borca)   // T283: exiled by a replacement whose card plays "cards exiled with ~" (607.2a: Valgavoth)
     if (to === 'graveyard' && obj.def.isPermanent && !obj.isToken && !obj.isCopy) this.turnLog('gyPerm').push({ def: obj.def });
     if (to === 'graveyard') this.turnLog(from === 'battlefield' ? 'gyBf' : 'gyNotBf').push({ def: obj.def, creature: !!(wasCreature || obj.def.isCreature), from, tok: !!obj.isToken });   // P33d: "an enchantment was put into your graveyard from the battlefield this turn" (Kami of Transience), "three or more cards … from anywhere other than the battlefield" (Dimir Strandcatcher)   // P33d: "if you descended this turn" (a permanent card put into your graveyard)
     if (to === 'graveyard') obj.gyKey = this.table ? this.table.turnId() : this.turnKey;   // T311: "put there … this turn" (filter.js)
@@ -2285,6 +2287,18 @@ class Game {
     return o;
   }
   /** Cards shown to every player (a reveal): the live table shows them face up (engine2/live/driver.js sets onReveal). */
+  /** T326 (Bell Borca, Spectral Sergeant): "Note the mana value of each card as it's put into exile": each such permanent on a
+   *  battlefield now keeps this turn's highest (read/amount.js notedMax). */
+  noteExiled(obj) {
+    const T = this.table, games = T ? T.games : [this], k = T && T.turnId ? T.turnId() : this.turnKey, mv = obj.def.mv || 0;
+    for (const h of games) for (const o of h.bf) {
+      if (o.zone !== 'battlefield' || o === obj || !o.def || o.def.notesExile === false) continue;
+      if (o.def.notesExile == null) o.def.notesExile = (o.def.abilities || []).some(a => a && /^note the mana value of each card as it'?s put into exile\b/i.test(String(a.text || '').trim()));
+      if (!o.def.notesExile) continue;
+      if (!o.noted || o.noted.k !== k) o.noted = { k, max: 0 };
+      if (mv > o.noted.max) o.noted.max = mv;
+    }
+  }
   revealed(cards, from) { const cs = (cards || []).filter(Boolean); for (const o of cs) o.knownTo = 'all'; if (this.onReveal && cs.length) this.onReveal(cs, from || 'library'); }
   /** Cards one player looks at (P45: a look, not a reveal): known to that player only (o.knownTo, a Set of seats; 'all' once revealed). */
   looked(cards, from, viewer) { const v = viewer || this; for (const o of (cards || []).filter(Boolean)) { if (o.knownTo === 'all') continue; if (!(o.knownTo instanceof Set)) o.knownTo = new Set(); o.knownTo.add(v.seat != null ? v.seat : v); } }

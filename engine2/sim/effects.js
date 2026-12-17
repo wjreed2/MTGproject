@@ -3338,6 +3338,12 @@ const OPS = {
     // hand) when the source leaves; at once if it has already left.
     const games = g.table ? g.table.games : [g], before = games.map(h => new Set(h.you.exile));
     const did = exileBy(g, e, ctx, rd);
+    // T326 (Banishment, rd.sameName 'opps'): every other nonland permanent its opponents control with the target's name, exiled here
+    // so they come back with it
+    if (rd.sameName === 'opps' && ctx.removed && ctx.removed.def) { const ref = ctx.removed, nm = ref.def.name;
+      const others = games.filter(h => h !== g && !h.eliminated).flatMap(h => h.bf.filter(o => o !== ref && o.zone === 'battlefield' && !o.phasedOut && o.def.name === nm && !o.def.isLand).map(o => [h, o]));
+      for (const [h, o] of others) { h.move(o, 'exile'); (ctx.removedAll = ctx.removedAll || []).push(o); }
+      if (others.length) g.note(`    every other ${nm} is exiled too: ${others.length}`); }
     const taken = [];
     games.forEach((h, i) => { for (const o of h.you.exile) if (!before[i].has(o) && o !== ctx.src) taken.push({ o, h, to: rd.form === 'hand' ? 'hand' : null }); });
     const src = holder || ctx.src;
@@ -5436,6 +5442,19 @@ const OPS = {
     // Every wording decision is read once by read/put_counter.js (e.rd); this reads the fields only.
     const rd = RD_PC.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {};
     if (rd.unread) return skip(g, ctx, 'put_counter: ' + rd.unread);
+    if (rd.form === 'store_dice' || rd.form === 'reroll_stored') {   // T326 (Centaur of Attention, read/put_counter.js)
+      if (ctx.announcing) return false;
+      const o = ctx.src; if (!o || o.zone !== 'battlefield') return false;
+      if (rd.form === 'store_dice') { o.storedDice = rollDiceN(g, rd.n, 6, ctx); g.note(`    ${o.def.name} stores ${o.storedDice.join(', ')}`); return true; }
+      const ds = o.storedDice || []; if (!ds.length) return false;
+      // reroll the dice off the most common value (the AI; a person is asked once for those); a tie: the higher value is kept
+      const cnt = new Map(); for (const d of ds) cnt.set(d, (cnt.get(d) || 0) + 1);
+      const keep = [...cnt].sort((x, y) => y[1] - x[1] || y[0] - x[0])[0][0], idx = ds.map((d, i) => d === keep ? -1 : i).filter(i => i >= 0);
+      if (!idx.length) return false;
+      if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Reroll the stored results ${idx.map(i => ds[i]).join(', ')} (keeping the ${keep}s)`)) return false;
+      const nr = rollDiceN(g, idx.length, 6, ctx); idx.forEach((i, j) => { ds[i] = nr[j]; }); o.storedDice = ds;
+      g.note(`    ${o.def.name} rerolls: stored ${ds.join(', ')}`); return true;
+    }
     if (rd.form === 'suspect_made') { if (ctx.announcing) return false; const os = (ctx.last || []).filter(o => o && o.isToken && o.zone === 'battlefield'); for (const o of os) { o.suspected = true; (o.home || g).dirty(); g.note(`    suspect ${o.def.name}`); } return os.length > 0; }   // e2 (Case of the Stashed Skeleton)
     if (e.kwAct && e.kwAct.unread) return ctx.announcing ? false : skip(g, ctx, e.kwAct.name + ' not read: ' + e.kwAct.unread);   // K3: support X (read/keyword.js actions)
     if (rd.form === 'votes_each') {   // T326 day A (Trap the Trespassers): that many counters on each permanent voted for
@@ -6821,6 +6840,15 @@ const OPS = {
         const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile');
         for (const o of cs) if (!(o.home || g).hasSuspend(o)) { o.gainedSuspend = true; g.note(`    ${o.def.name} gains suspend`); }
         return cs.length > 0;
+      }
+      case 'as_unblocked_targets': {   // T326 (Outmaneuver, read/grant_ability.js): up to N blocked attackers, as though unblocked this turn
+        const n = rd.n === 'x' ? (ctx.x || 0) : rd.n;
+        const isBl = o => { const h = o.home || g; return o.zone === 'battlefield' && !!o.attacking && !!h.combat && !!h.combat.blocked && h.combat.blocked.has(o); };
+        const tg = chosen(g, e, ctx, () => { const c = g.bf.concat(g.foreignBf()).filter(o => isBl(o) && legalTarget(g, o, ctx)); const mine = c.filter(o => !g.isForeign(o)); return mine.slice(0, n); });
+        if (ctx.announcing) return false;
+        const os = (tg || []).filter(isBl).slice(0, n);
+        for (const o of os) { (o.home || g).addMod(o, { kw: 'as_unblocked_must', until: 'eot' }); g.note(`    ${o.def.name} assigns its combat damage this turn as though it weren't blocked`); }
+        return os.length > 0;
       }
       case 'target_damage_mod': {   // e2 (Jeska, Thrice Reborn): the target creature's combat damage to an opponent, multiplied until your next turn
         const tg = chosen(g, e, ctx, () => { const c = g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (rd.anyPerm || (o.home || g).isCreature(o)) && legalTarget(g, o, ctx)); return c.length ? (g.pilot.chooseOwnTargets(g, c, 1, { op: 'grant_ability', src: ctx.src }) || []).slice(0, 1) : []; });
@@ -10406,6 +10434,14 @@ function shapeOp(g, e, ctx, rdOver) {
   }
   if (rd.form === 'by') return ctx.announcing ? false : shapeBy(g, e, ctx, rd);
   if (rd.form === 'cda') return false;
+  if (rd.form === 'pick_targets') {   // T326 (Sparkshaper Visionary; read/change_type.js): any number of target planeswalkers you control
+    const legal = () => g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && [...(g.chars(o).types || o.def.types || [])].includes(rd.kind) && legalTarget(g, o, ctx));
+    const objs = chosen(g, e, ctx, () => { const c = legal(); if (g.isHuman && g.pilot.chooseOwnTargets) return (g.pilot.chooseOwnTargets(g, c, c.length, { op: 'change_type', src: ctx.src }) || []).filter(o => c.includes(o));
+      return c; });   // the AI: every one (a 3/3 flying hexproof attacker this turn; its loyalty abilities stay usable)
+    if (ctx.announcing) return false;
+    ctx.last = (objs || []).filter(o => o && o.zone === 'battlefield');
+    return ctx.last.length > 0;
+  }
   if (rd.form === 'face_down_targets') {   // T326 day A (Illithid Harvester; read/change_type.js): any number of target tapped nontoken creatures
     const legal = () => (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && o.tapped && !o.isToken && !o.faceDown && !o.frontDef && legalTarget(g, o, ctx));
     const objs = chosen(g, e, ctx, () => { const c = legal(); if (g.isHuman && g.pilot.chooseCreatures) return (g.pilot.chooseCreatures(g, c, c.length, 'turn face down') || []).filter(o => c.includes(o));
@@ -14418,7 +14454,7 @@ function oppIfOk(g, s, c, ctx) {
 function lifeOp(g, e, ctx) {
   const rd = rdLife(e, ctx);
   if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'life not read: ' + rd.unread);
-  if (rd.form === 'replace' || rd.form === 'part') return false;           // Game#lifeAfter reads the mod; another effect does the rest
+  if (rd.form === 'replace' || rd.form === 'part' || (rd.form === 'by' && rd.by === 'replacement')) return false;           // Game#lifeAfter reads the mod; another effect does the rest (T326 'by' replacement: Blood Scrivener's, Game#drawReplaced)
   if (rd.form === 'any_pay_half') {   // e2 (Temporal Extortion; read/lose_life.js): each player in turn order (101.4) may pay
     if (ctx.announcing) return false;
     const T = g.table, all = T ? T.games.filter(h => !h.lost && !h.eliminated) : [g], i0 = Math.max(0, all.indexOf(T && T.active ? T.active : g));

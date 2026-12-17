@@ -591,6 +591,10 @@ function classify(e, rd, w, at, def, a) {
     // that permanent" (Detention Sphere): optional, the target's own words ("nonland", "not named <this card>") its filter's
     const d = /^(you may )?exile target (nonland )?([a-z]+) not named ([a-z0-9' ,-]+?) and all other ([a-z]+?)s? with the same name as that ([a-z]+)$/.exec(w);
     if (d && d[3] === d[5] && d[3] === d[6] && !f.all && def && d[4] === lc(def.name)) return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: false, thatPlayer: false, xTargets: false, sameName: 'all', sameKind: d[3], may: !!d[1] || undefined });
+    // T326 (Banishment): "exile target nonland permanent an opponent controls and all other nonland permanents your opponents control
+    // with the same name as that permanent until this enchantment leaves the battlefield": the same, the opponents' only, every one
+    // back when it leaves (effects.js exile: the until path exiles the others too, so they are its exileUntil)
+    if (/^exile target nonland permanent an opponent controls and all other nonland permanents your opponents control with the same name as that permanent until (?:this enchantment|~) leaves the battlefield$/.test(w) && rd.until === 'leaves' && !f.all) return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: true, thatPlayer: false, xTargets: false, sameName: 'opps', sameKind: 'nonland' });
     if (/^(?:you may )?exile target [^.]* and all other\b/.test(w)) { rd.unread = w; return set('unread'); } }
   // T323: "Exile enchanted creature and all Auras attached to it" (Flickerform): the host of this Aura and every Aura on it,
   // this one too (effects.js exile 'host_auras'); ctx.last = the host ("that card"), ctx.exiled = every card exiled this way
@@ -598,7 +602,8 @@ function classify(e, rd, w, at, def, a) {
   // T326 day D (Mysterio, Master of Illusion: "When Mysterio enters, create … tokens … Exile those tokens when Mysterio leaves the
   // battlefield."): the tokens this permanent's own abilities made while it was on the battlefield (Game#createToken madeBySrc;
   // effects.js exile 'src_tokens'), only in a leaves-the-battlefield trigger of a card that makes tokens
-  if (/^exile (?:those|the) tokens(?: when .+ leaves the battlefield)?$/.test(w) && a && a.trigger && a.trigger.event === 'ltb' && def && (def.abilities || []).some(x => x && x.trigger && x.trigger.event === 'etb' && (x.effects || []).some(y => y && y.op === 'create_token'))) return set('src_tokens');
+  // (T326, Dance of Many: "create a token that's a copy of target nontoken creature" … "exile the token": one token, a copy)
+  if (/^exile (?:those|the) tokens?(?: when .+ leaves the battlefield)?$/.test(w) && a && a.trigger && a.trigger.event === 'ltb' && def && (def.abilities || []).some(x => x && x.trigger && x.trigger.event === 'etb' && (x.effects || []).some(y => y && (y.op === 'create_token' || (y.op === 'copy_permanent' && /\bcreate an? token\b/i.test((y.text || '') + ' ' + (x.text || ''))))))) return set('src_tokens');
   // permanents on the battlefield
   const blinkWords = /\breturn (?:it|that card|those cards|them|the exiled cards?)\b[^.]*\bto the battlefield\b/.test(w);
   const anaphor = /^(?:you may )?exile (?:that creature|that land|that artifact|that enchantment|that permanent)\b/.test(w) ? 'that' : /^(?:you may )?exile (?:it|them)\b/.test(w) || /^then exile them again$/.test(w) ? 'it' : null;   // (e2: "then exile them again", Lae'zel's Acrobatics: what the return before it put back)

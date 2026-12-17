@@ -138,6 +138,9 @@ function words(e, a) {
 }
 
 function readWords(w, e, a, def) {
+  // T326 (Spellbook Seeker): "This creature enters prepared." filed as a choice holding its reminder ("…: while it's prepared, you may
+  // cast a copy of its spell"): cards.js def.entersPrepared, Game#move prepares it (722.3a); nothing resolves
+  if (def && def.prepDef && def.entersPrepared && /^(?:(?:~|this creature) )?enters prepared(?:$|:)/.test(w)) return { form: 'by', by: 'prepared' };
   // T326 (Gollum, Scheming Guide): "choose land or nonland. An opponent guesses whether the top card of your library is the chosen kind.":
   // the choice and the guess (effects.js choose 'guess_kind': ctx.guessedRight; read/branch.js 'guessed_right')
   if (/^choose land or nonland\. an opponent guesses whether the top card of your library is the chosen kind\.?$/.test(w)) return { form: 'guess_kind' };

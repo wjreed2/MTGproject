@@ -212,6 +212,9 @@ function readHead1(text, def, ev) {
   // T183: "Create a … token. When that token leaves the battlefield, …" (Ugin, the Ineffable): a delayed trigger the ability that
   // made the token links to it (effects.js linkTokenLeave: the token's whenLeaves; Game#_emit 'ltb'), never fired from the card
   if (subj === 'that token' && /leave/.test(verb) && !tail.trim() && def && TOKEN_LEAVE_MADE(def)) { rd.delayed = 'token'; rd.hear = ['ltb']; return rd; }
+  // T326 (Dance of Many: "When this enchantment enters, create a token that's a copy of target nontoken creature. … When the token leaves
+  // the battlefield, sacrifice this enchantment."): a token this permanent made while on the battlefield now (Game#createToken madeBySrc)
+  if (subj === 'the token' && /leave/.test(verb) && !tail.trim() && def && (def.abilities || []).some(x => x && x.trigger && x.trigger.event === 'etb' && (x.effects || []).some(y => y && (y.op === 'create_token' || y.op === 'copy_permanent')) && /\bcreate an? token\b/i.test(String(x.text || '')))) { rd.srcToken = true; rd.hear = ['ltb']; return rd; }
   if (/^(dies|die)$/.test(verb)) rd.hear = ['dies'];
   else if (/leave/.test(verb)) rd.hear = ['ltb'];
   else {
@@ -420,6 +423,7 @@ function fits(g, rd, evt, src, F, event) {
   if (rd.anyOf) return rd.anyOf.some(x => fits(g, x, evt, src, F, event));   // T253: either alternative (readOr)
   if (rd.linked) return (!rd.hear || rd.hear.includes(event)) && !!o.putWith && o.putWith.src === src && o.putWith.entry === ((src && src.bfEntries) || 0);   // e2 (Havengul Mystery)
   if (!rd.hear || !rd.hear.includes(event)) return false;
+  if (rd.srcToken) return !!o.isToken && !!src && o.madeBySrc === src && o.madeBySrcMoves === (src.moves || 0);   // T326 (Dance of Many)
   // put into a graveyard: a token reaches it from the battlefield (704.5d) and is heard as 'dies'; a card as 'to_graveyard'
   if (rd.from && rd.from !== 'battlefield' && event === 'dies' && !o.isToken) return false;
   if (rd.from === 'library' || rd.from === 'hand') { if (evt.from !== (rd.from === 'library' ? 'library' : 'hand')) return false; }

@@ -1458,7 +1458,7 @@ class Table {
     // P54j (510.1c): "you may have this creature assign its combat damage as though it weren't blocked" (keyword flag
     // as_unblocked): its controller chooses once per combat (block.asUnb); then all of its damage goes to the player or
     // planeswalker it attacks and none to its blockers, which still deal theirs. A prediction never asks the person.
-    const asUnb = ak.has('as_unblocked') && (block.asUnb != null ? block.asUnb : (apply ? (block.asUnb = !!(ag.pilot && ag.pilot.chooseAsUnblocked ? ag.pilot.chooseAsUnblocked(ag, att, block) : true)) : true));
+    const asUnb = ak.has('as_unblocked_must') || ak.has('as_unblocked') && (block.asUnb != null ? block.asUnb : (apply ? (block.asUnb = !!(ag.pilot && ag.pilot.chooseAsUnblocked ? ag.pilot.chooseAsUnblocked(ag, att, block) : true)) : true));
     if (asUnb && apply) ag.note(`    ${att.def.name} assigns its combat damage as though it weren't blocked`);
     const thr = { first: 0, regular: 0 }, dealt = [];       // trample damage and damage dealt, per combat damage step (damage events)
     // Shield counters (122.1c): all damage dealt to that permanent in one combat damage step is prevented and one counter is

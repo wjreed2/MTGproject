@@ -16491,5 +16491,187 @@ row("Gargantuan Slabhorn: a transformed Metzali gets trample and ward {2}; an un
   g.transform(p); H.settle();
   check('Metzali (transformed): trample and ward', g.hasKw(p, 'trample') && g.hasKw(p, 'ward'), [p.def.name, [...g.chars(p).keywords]]);
 });
+// (Cleansing Meditation: "Destroy all enchantments. Threshold — If there are seven or more cards in your graveyard, instead destroy all
+// enchantments, then return all cards in your graveyard destroyed this way to the battlefield." (read/branch.js insteadOf: the
+// restated step is the destroy before it; the return is added))
+console.log("Cleansing Meditation: destroy all enchantments; with threshold, my destroyed ones come back");
+for (const [gy, back] of [[7, true], [3, false]]) row(`${gy} cards in my graveyard: Glorious Anthem (mine) and op's Pacifism destroyed; Anthem ${back ? 'returns' : 'stays in the graveyard'}, Pacifism stays in op's graveyard`, () => {
+  const fill = ['Hill Giant', 'Gray Ogre', 'Craw Wurm', 'Llanowar Elves', 'Divination', 'Forest', 'Rancor'].slice(0, gy);
+  const H = mk({ me: ['Cleansing Meditation', 'Glorious Anthem'].concat(fill), op: ['Pacifism'], op2: [] }, { ai: true, cards });
+  for (const n of fill) H.put('me:' + n, 'graveyard');
+  const ga = H.put('me:Glorious Anthem'), pa = H.put('op:Pacifism'); H.settle();
+  H.cast('me:Cleansing Meditation', { keepTurn: true, pool: ['W', 'W', 'C'] }); H.settle();
+  check(back ? 'Glorious Anthem back on the battlefield' : 'Glorious Anthem in my graveyard', back ? ga.zone === 'battlefield' || H.bf('me').includes('Glorious Anthem') : ga.zone === 'graveyard', [ga.zone, H.bf('me'), H.log(/Meditation|destroy|return|Anthem/i, 6)]);
+  check("Pacifism in op's graveyard", H.z('op', 'graveyard').includes('Pacifism') && !H.bf('op').includes('Pacifism'), [H.z('op', 'graveyard'), H.bf('op')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Dance of Many: "When this enchantment enters, create a token that's a copy of target nontoken creature. / When this enchantment leaves
+// the battlefield, exile the token. / When the token leaves the battlefield, sacrifice this enchantment." (read/exile.js src_tokens;
+// read/trigger_leave.js srcToken: Game#createToken madeBySrc))
+console.log("Dance of Many: a token copy of target nontoken creature; the two leave together");
+for (const ai of [true, false]) row(`enters aimed at op's Craw Wurm: I get a Craw Wurm token; the Dance destroyed: the token exiled, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Dance of Many'], op: ['Craw Wurm'], op2: [] }, { ai, cards });
+  const g = H.G('me'); const cw = H.put('op:Craw Wurm'); H.settle();
+  if (!ai) H.ans.targets = ['Craw Wurm'];
+  H.cast('me:Dance of Many', { keepTurn: true, pool: ['U', 'U'], aim: cw });
+  const d = g.bf.find(o => o.def.name === 'Dance of Many'), tok = g.bf.find(o => o.isToken && o.def.name === 'Craw Wurm');
+  check('a Craw Wurm token is mine', !!d && !!tok, [H.bf('me'), H.log(/Dance|copy|token/i, 6)]);
+  g.destroy ? g.destroy(d) : g.move(d, 'graveyard'); H.settle();
+  check('the token is exiled', !!tok && tok.zone !== 'battlefield', [tok && tok.zone, H.log(/Dance|exile/i, 4)]);
+  check("op's Craw Wurm stays", cw.zone === 'battlefield', cw.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Dance of Many: the token dies: the Dance is sacrificed", () => {
+  const H = mk({ me: ['Dance of Many'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cw = H.put('op:Craw Wurm'); H.settle();
+  H.cast('me:Dance of Many', { keepTurn: true, pool: ['U', 'U'], aim: cw });
+  const d = g.bf.find(o => o.def.name === 'Dance of Many'), tok = g.bf.find(o => o.isToken && o.def.name === 'Craw Wurm');
+  g.move(tok, 'graveyard'); H.settle();
+  check('Dance of Many sacrificed', !!d && d.zone === 'graveyard', [d && d.zone, H.log(/Dance|sacrific/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Outmaneuver: "X target blocked creatures assign their combat damage this turn as though they weren't blocked." (read/grant_ability.js
+// as_unblocked_targets: the flag as_unblocked_must, no choice: Table#duel))
+console.log("Outmaneuver: X target blocked creatures deal their combat damage as though unblocked");
+for (const ai of [true, false]) row(`X=1 after op's Craw Wurm blocks my Hill Giant: op takes 3, Craw Wurm takes none, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Outmaneuver', 'Hill Giant'], op: ['Craw Wurm'], op2: [] }, { ai, cards });
+  const hg = H.put('me:Hill Giant'), cw = H.put('op:Craw Wurm'); hg.sick = false; H.settle();
+  const om = H.find('me:Outmaneuver'); H.G('me').move(om, 'hand');
+  let used = false;
+  H.resp.me = (g, v) => { if (used || v.step !== 'blockers' || v.top) return null; used = true; H.aim(g, hg); if (!ai) H.ans.targets = ['Hill Giant']; for (const m of ['R', 'C']) g.you.pool.push(m); const info = g.castable(om, 'hand'); if (info) info.x = 1; return info ? { obj: om, info } : null; };
+  const o = H.G('op'), o0 = o.you.life;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Craw Wurm': 'me:Hill Giant' } } });
+  check('Outmaneuver cast', used && om.zone === 'graveyard', [used, om.zone, H.asked]);
+  check('op took 3', o0 - o.you.life === 3, [o0 - o.you.life, H.log(/Outmaneuver|damage|blocked/i, 8)]);
+  check('Craw Wurm undamaged', !cw.damage, cw.damage);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Spellbook Seeker // Careful Study: "This creature enters prepared." filed as a choice holding the reminder (read/choose.js by
+// 'prepared': Game#move prepares it, 722.3a))
+console.log("Spellbook Seeker: enters prepared; casting a copy of Careful Study unprepares it");
+row("Spellbook Seeker enters prepared; the copy of Careful Study draws two, discards two, and it is unprepared", () => {
+  const H = mk({ me: ['Spellbook Seeker // Careful Study', 'Hill Giant', 'Gray Ogre', 'Craw Wurm', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const ss = H.put('me:Spellbook Seeker // Careful Study'); H.settle();
+  check('enters prepared', ss.prepared === true, ss.prepared);
+  const h0 = g.you.hand.length, gy0 = g.you.graveyard.length;
+  g.you.pool.push('U'); g.castPrepared(ss); H.settle();
+  check('unprepared, still on the battlefield', !ss.prepared && ss.zone === 'battlefield', [ss.prepared, ss.zone]);
+  check('two drawn, two discarded (hand size the same)', g.you.hand.length === h0 && g.you.graveyard.length - gy0 >= 2, [g.you.hand.length - h0, g.you.graveyard.length - gy0, H.log(/Careful|draw|discard/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Bell Borca, Spectral Sergeant: "Note the mana value of each card as it's put into exile. Bell Borca's power is equal to the greatest
+// number noted for it this turn." (Game#noteExiled; read/amount.js notedMax))
+console.log("Bell Borca: power is the greatest mana value of a card put into exile this turn while it was out");
+row("Bell Borca: power 0 at first; Craw Wurm (6) and Gray Ogre (3) exiled: 6; the next turn: 0 again", () => {
+  const H = mk({ me: ['Bell Borca, Spectral Sergeant'], op: ['Craw Wurm', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const bb = H.put('me:Bell Borca, Spectral Sergeant'); H.settle();
+  check('power 0', g.chars(bb).power === 0, g.chars(bb).power);
+  const cw = H.put('op:Craw Wurm'), go = H.put('op:Gray Ogre'); H.settle();
+  o.move(go, 'exile'); o.move(cw, 'exile'); H.settle();
+  check('power 6 after Craw Wurm and Gray Ogre are exiled', g.chars(bb).power === 6, g.chars(bb).power);
+  H.turn('op', {}); 
+  check('power back to 0 on a later turn (unless its upkeep exiled something: not mine)', g.chars(bb).power === 0, g.chars(bb).power);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bell Borca: my upkeep exiles the top card (Hill Giant, 4): power 4, and I may play it this turn", () => {
+  const H = mk({ me: ['Bell Borca, Spectral Sergeant', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const bb = H.put('me:Bell Borca, Spectral Sergeant'); H.settle();
+  const hg = H.find('me:Hill Giant'); g.you.library.splice(g.you.library.indexOf(hg), 1); g.you.library.unshift(hg);
+  let p = null;
+  H.turn('me', { main1: () => { p = g.chars(bb).power; } });
+  check('Hill Giant exiled at upkeep (or played from there)', hg.zone === 'exile' || hg.zone === 'battlefield', [hg.zone, H.log(/Borca|exile|Hill Giant/i, 5)]);
+  check('power 4 in the main phase', p === 4, p);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Centaur of Attention: "When this creature enters, roll five six-sided dice and store those results on it. / At the beginning of combat
+// on your turn, you may reroll any number of this creature's stored results. / This creature gets +X/+X, where X is the greatest number
+// of stored results on it of the same value." (read/put_counter.js store_dice / reroll_stored; read/amount.js storedMode))
+console.log("Centaur of Attention: five stored dice; +X/+X for the most of one value; reroll the others at combat");
+row("Centaur of Attention: rolls fixed to 3,3,5,1,3: three 3s, +3/+3; a reroll at combat that comes up all 3s: +5/+5", () => {
+  const H = mk({ me: ['Centaur of Attention'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const seq = [0.4, 0.4, 0.7, 0.05, 0.4]; let i = 0; g.rng = () => (i < seq.length ? seq[i++] : 0.4);
+  H.cast('me:Centaur of Attention', { keepTurn: true, pool: ['G', 'G', 'C', 'C', 'C'] }); H.settle();
+  const c = g.bf.find(o => o.def.name === 'Centaur of Attention');
+  const base = 3;
+  check('stored 3,3,5,1,3', !!c && JSON.stringify(c.storedDice) === JSON.stringify([3, 3, 5, 1, 3]), [c && c.storedDice, H.log(/Centaur|store/i, 4)]);
+  check('+3/+3', !!c && g.chars(c).power === base + 3, [c && g.chars(c).power, base]);
+  g.rng = () => 0.4;
+  H.turn('me', {});
+  check('rerolled the 5 and the 1 into 3s: +5/+5', !!c && JSON.stringify(c.storedDice) === JSON.stringify([3, 3, 3, 3, 3]) && g.chars(c).power === base + 5, [c && c.storedDice, c && g.chars(c).power, H.log(/Centaur|reroll/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Centaur of Attention, person: declines the reroll at combat: stored 3,3,5,1,3 kept, +3/+3", () => {
+  const H = mk({ me: ['Centaur of Attention'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const seq = [0.4, 0.4, 0.7, 0.05, 0.4]; let i = 0; g.rng = () => (i < seq.length ? seq[i++] : 0.4);
+  H.cast('me:Centaur of Attention', { keepTurn: true, pool: ['G', 'G', 'C', 'C', 'C'] }); H.settle();
+  const c = g.bf.find(o => o.def.name === 'Centaur of Attention');
+  H.ans.may = false;
+  H.turn('me', {});
+  check('kept 3,3,5,1,3 and +3/+3', !!c && JSON.stringify(c.storedDice) === JSON.stringify([3, 3, 5, 1, 3]) && g.chars(c).power === 6, [c && c.storedDice, c && g.chars(c).power, H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Sparkshaper Visionary: "At the beginning of combat on your turn, choose any number of target planeswalkers you control. Until end of
+// turn, they become 3/3 blue Bird creatures with flying, hexproof, and \"Whenever this creature deals combat damage to a player, scry
+// 1.\"" (read/change_type.js pick_targets: ctx.last for the shape))
+console.log("Sparkshaper Visionary: at combat, planeswalkers I choose become 3/3 flying hexproof Birds until end of turn");
+for (const ai of [true, false]) row(`Jace Beleren becomes a 3/3 flying hexproof Bird at combat; the Visionary itself unchanged; back to a planeswalker next turn, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Sparkshaper Visionary', 'Jace Beleren'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me');
+  const sv = H.put('me:Sparkshaper Visionary'), jb = H.put('me:Jace Beleren'); jb.counters = { loyalty: 3 }; H.settle();
+  if (!ai) H.ans.targets = ['Jace Beleren'];
+  let mid = null;
+  H.turn('me', { attack: [], main2: () => { const c = g.chars(jb); mid = { cr: g.isCreature(jb), p: c.power, t: c.toughness, fly: g.hasKw(jb, 'flying'), hex: g.hasKw(jb, 'hexproof'), pw: !!jb.def.isPlaneswalker }; } });
+  check('Jace a 3/3 flying hexproof creature, not a planeswalker, this turn', !!mid && mid.cr && mid.p === 3 && mid.t === 3 && mid.fly && mid.hex && !mid.pw, [mid, H.log(/Sparkshaper|Jace|become/i, 6), H.asked]);
+  check('Visionary itself not a 3/3 Bird', g.chars(sv).power !== 3 || !g.hasKw(sv, 'hexproof'), [g.chars(sv).power, [...g.chars(sv).keywords]]);
+  H.turn('op', {});
+  check('Jace a planeswalker again on the next turn', !g.isCreature(jb) && !!jb.def.isPlaneswalker && jb.zone === 'battlefield', [jb.zone, jb.counters, jb.def.isPlaneswalker, H.log(/Jace/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Sparkshaper Visionary: the Jace Bird attacks op: 3 damage, then its granted trigger scries 1", () => {
+  const H = mk({ me: ['Sparkshaper Visionary', 'Jace Beleren'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Sparkshaper Visionary'); const jb = H.put('me:Jace Beleren'); jb.counters = { loyalty: 3 }; jb.sick = false; H.settle();
+  const l0 = o.you.life;
+  H.turn('me', { attack: [['me:Jace Beleren', 'op']] });
+  check('op took 3', l0 - o.you.life === 3, [l0 - o.you.life, H.log(/Jace|attack|damage/i, 6)]);
+  check('scry 1 from the granted trigger', H.log(/scr(?:y|ies)/i, 20).length > 0, H.log(/Jace|scry/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Banishment: "When this enchantment enters, exile target nonland permanent an opponent controls and all other nonland permanents your
+// opponents control with the same name as that permanent until this enchantment leaves the battlefield." (read/exile.js sameName
+// 'opps'; effects.js exile: the until path))
+console.log("Banishment: exile an opponent's nonland permanent and every other one of that name the opponents control, until it leaves");
+for (const ai of [true, false]) row(`aimed at op's Gray Ogre: op's and op2's Gray Ogres exiled, mine stays; Banishment destroyed: both back, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Banishment', 'Gray Ogre'], op: ['Gray Ogre'], op2: ['Gray Ogre'] }, { ai, cards });
+  const g = H.G('me');
+  const mine = H.put('me:Gray Ogre'), a = H.put('op:Gray Ogre'), b = H.put('op2:Gray Ogre'); H.settle();
+  if (!ai) H.ans.targets = ['Gray Ogre'];
+  H.cast('me:Banishment', { keepTurn: true, pool: ['W', 'C', 'C', 'C'], aim: a });
+  check("op's and op2's Gray Ogres exiled", a.zone === 'exile' && b.zone === 'exile', [a.zone, b.zone, H.log(/Banishment|exile/i, 6), H.asked]);
+  check('my Gray Ogre stays', mine.zone === 'battlefield', mine.zone);
+  const bn = g.bf.find(o => o.def.name === 'Banishment');
+  g.move(bn, 'graveyard'); H.settle();
+  check('both back on the battlefield', a.zone === 'battlefield' && b.zone === 'battlefield' && H.bf('op').includes('Gray Ogre') && H.bf('op2').includes('Gray Ogre'), [a.zone, b.zone, H.bf('op'), H.bf('op2')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Blood Scrivener: "If you would draw a card while you have no cards in hand, instead you draw two cards and you lose 1 life."
+// (read/replacement.js draw { lose }; read/lose_life.js by 'replacement'))
+console.log("Blood Scrivener: a draw with an empty hand: two cards and 1 life instead");
+row("Blood Scrivener: empty hand: one draw makes two cards and costs 1 life; with a card in hand: a normal draw", () => {
+  const H = mk({ me: ['Blood Scrivener', 'Hill Giant', 'Gray Ogre', 'Craw Wurm', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Blood Scrivener'); H.settle();
+  for (const o of g.you.hand.slice()) g.move(o, 'library');
+  const l0 = g.you.life;
+  g.draw(1); H.settle();
+  check('two cards, 1 life lost', g.you.hand.length === 2 && l0 - g.you.life === 1, [g.you.hand.length, l0 - g.you.life, H.log(/Scrivener|draw/i, 4)]);
+  g.draw(1); H.settle();
+  check('a normal draw with cards in hand', g.you.hand.length === 3 && l0 - g.you.life === 1, [g.you.hand.length, l0 - g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
