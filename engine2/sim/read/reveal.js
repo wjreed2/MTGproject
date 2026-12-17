@@ -484,7 +484,10 @@ function classify(e, rd, w0, at, a, def) {
   // name" (Demonic Consultation, Spoils of the Vault): the name the choose effect before it chose (ctx.chosenName)
   if (/^reveal cards from the top of your library until you reveal a card with (?:the chosen name|that name)$/.test(w)) {
     const L = listOf(a && a.effects, []), i = L.indexOf(e);
-    if (!L.slice(0, i).some(x => x.op === 'choose' && x.rd && x.rd.kind === 'card_name' && !x.rd.unread) && !L.slice(0, i).some(x => x.op === 'choose' && /^choose a card name$/.test(clean(x.text || a.text, def).replace(/\..*$/, '')))) return unread(w);
+    // (T326, Divining Witch: "{1}{B}, {T}, Discard a card: Choose a card name. Exile the top six cards of your library, then reveal
+    // …": no choose effect filed: the name is chosen first as the ability resolves, effects.js nameNow, before the exile)
+    const nameNow = !L.slice(0, i).some(x => x.op === 'choose') && /^(?:[^.:]*: )?choose a card name\. /.test(lc(a && a.text).trim());
+    if (!nameNow && !L.slice(0, i).some(x => x.op === 'choose' && x.rd && x.rd.kind === 'card_name' && !x.rd.unread) && !L.slice(0, i).some(x => x.op === 'choose' && /^choose a card name$/.test(clean(x.text || a.text, def).replace(/\..*$/, '')))) return unread(w);
     // the card found and the rest, filed as the effects after it: "Put that card into your hand and exile all other cards
     // revealed this way" (read here: the exile part's reading took only one card)
     let j = i + 1, to = hitTo, restTo = null;
@@ -492,7 +495,7 @@ function classify(e, rd, w0, at, a, def) {
     if (wd(j) != null && /^(?:then )?put that card into your hand$/.test(wd(j))) { claim(L[j]); to = 'hand'; j++; }
     if (wd(j) != null && /^(?:and |then )?exile all other cards revealed this way$/.test(wd(j))) { claim(L[j]); restTo = 'exile'; }
     else if (L[j] && L[j].op === 'exile' && !L[j].text && /\bexile all other cards revealed this way\b/.test(at)) { claim(L[j]); restTo = 'exile'; }
-    return set('until', { whose: 'you', find: null, nameChosen: true, want: 1, pub: true, hitTo: to, restTo });
+    return set('until', Object.assign({ whose: 'you', find: null, nameChosen: true, want: 1, pub: true, hitTo: to, restTo }, nameNow ? { nameNow: true } : {}));
   }
   // T219: "Put target permanent you own on the bottom of your library. Reveal cards from the top of your library until you
   // reveal a card that shares a card type with that permanent." (Reality Scramble): the permanent the tuck before it targeted,

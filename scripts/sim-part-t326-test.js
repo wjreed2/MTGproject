@@ -16215,5 +16215,21 @@ row("op ventures twice in one turn: the second does nothing; I (its controller) 
   H.t.active = o; const e = DG.venture(o, null, { src: null });
   check('op ventures on a later turn', e !== false && o.dungeon.room > 0, [e, o.dungeon.room]);
 });
+console.log("Divining Witch: {1}{B}, {T}, discard a card: choose a card name; exile the top six, then reveal until a card with the chosen name; put it into your hand, exile the others revealed");
+for (const ai of [true, false]) row(`name Hill Giant (8th card): six exiled, Forest revealed and exiled, Hill Giant to hand; the card under it stays, ${ai ? 'AI' : 'person'}`, () => {
+  const lib = ['Mountain', 'Island', 'Swamp', 'Plains', 'Lightning Bolt', 'Mind Stone', 'Forest', 'Hill Giant', 'Craw Wurm'];
+  const H = mk({ me: ['Divining Witch', 'Gray Ogre'].concat(lib), op: [], op2: [] }, { ai, cards });
+  const dw = H.put('me:Divining Witch'); H.put('me:Gray Ogre', 'hand');
+  for (const n of lib.slice().reverse()) top(H, 'me:' + n);
+  const g = H.G('me');
+  if (ai) g.pilot.chooseCardName = () => 'Hill Giant'; else { H.ans.card_name = 'Hill Giant'; H.ans.discard = 'Gray Ogre'; }
+  H.activate('me:Divining Witch', 0, { keepTurn: true, pool: ['B', 'C'] });
+  const hand = H.z('me', 'hand'), ex = H.z('me', 'exile');
+  check('Hill Giant in hand, Gray Ogre discarded', hand.includes('Hill Giant') && H.z('me', 'graveyard').includes('Gray Ogre'), [hand, H.z('me', 'graveyard'), H.log(/Witch|name|exile|reveal/i, 8), H.asked]);
+  check('seven cards exiled (six, then Forest)', ex.length === 7 && ex.includes('Forest') && ex.includes('Mountain'), ex);
+  check('Craw Wurm still on top', g.you.library[0] && g.you.library[0].def.name === 'Craw Wurm', g.you.library.slice(0, 2).map(o => o.def.name));
+  { const L = H.log(/chooses the name|^\[\d+\]\s+exile /i, 20); check('the name was chosen before the six were exiled', L.length > 1 && /chooses the name/.test(L[0]) && /exile Mountain/.test(L[1]), L); }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

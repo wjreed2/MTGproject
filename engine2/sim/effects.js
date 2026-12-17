@@ -3158,6 +3158,8 @@ const OPS = {
   },
   exile(g, e, ctx) {
     // P10: every wording decision is read/exile.js's (e.rd); this reads fields only.
+    // T326 (Divining Witch): "Choose a card name." before everything the ability does (read/reveal.js 'until' nameNow on the reveal after this)
+    if (!ctx.announcing && !ctx.chosenName && ctx.next && ctx.next.op === 'reveal' && ctx.next.rd && ctx.next.rd.nameNow) nameNowFor(g, ctx);
     const rd = RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'replace' || rd.form === 'hideaway' || rd.form === 'stack_instead') return false;   // read and done elsewhere
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'exile: ' + rd.unread); }
@@ -11978,6 +11980,7 @@ function peek(g, e, ctx) {
       const lib = g.you.library, hits = [];
       let i = -1;
       const shareOf = rd.share === 'evt' && ctx.evt && ctx.evt.obj ? new Set(F.subsOf(g, ctx.evt.obj)) : null;   // "that shares a creature type with it" (Heirloom Blade)
+      if (rd.nameNow && !ctx.chosenName) nameNowFor(g, ctx);   // (made before an exile ahead of it: Divining Witch)
       const nm = rd.nameChosen ? ctx.chosenName || (ctx.src && ctx.src.chosenName) || null : null;   // P45b: "a card with the chosen name"
       if (rd.nameChosen && !nm) return skip(g, ctx, 'reveal until: no card name chosen');
       const ct = rd.chosenType ? ctx.chosenType || (ctx.src && ctx.src.chosenType) || null : null;   // T97 (Kindred Summons)
@@ -15030,6 +15033,11 @@ function exPre(h, o) { return h.isCreature(o) ? { cr: true, left: Math.max(0, h.
 function exPost(pre, d, ctx, g, src) {
   if (pre && d > 0 && ctx) { const need = pre.cr && pre.left > 0 && src && g.srcKw && g.srcKw(src).has('deathtouch') ? 1 : pre.left; if (d > need) { ctx.excessDealt = (ctx.excessDealt || 0) + (d - need); if (pre.cr) ctx.excessCr = (ctx.excessCr || 0) + (d - need); } }   // (T128 excessCr: to a creature)
   return d;
+}
+/** T326: "Choose a card name." as the ability resolves, with no choose effect filed (read/reveal.js nameNow): its controller names one. */
+function nameNowFor(g, ctx) {
+  ctx.chosenName = (g.pilot.chooseCardName ? g.pilot.chooseCardName(g, ctx.src, { kind: 'card_name' }, ctx) : null) || '(no name)';
+  g.note(`    ${cardName(ctx)}: chooses the name ${ctx.chosenName}`);
 }
 function dealOne(g, src, p, n, rd, ctx) {
   if (!(n > 0) || !p) return 0;
