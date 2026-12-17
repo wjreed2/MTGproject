@@ -325,6 +325,9 @@ function classify(e, rd, w, at, def, a) {
       for (const x of (a && a.effects) || []) if (x && x.op === 'put_counter' && x !== e && /^time$/i.test(String(x.counter || x.counter_kind || x.kind || 'time')) && x.target && x.target.object && x.target.object.or_self && (!x.text || lc(x.text).replace(/\.$/, '').trim() === w)) x.rdBy = 'exile';
       return set('self_spell', { time: num(tm[2] === 'an' ? 'a' : tm[2]) });
     } }
+  // e2 (Esper Origins): "If this spell was cast from a graveyard, exile it, then put it onto the battlefield transformed …": this
+  // spell, from the stack to exile now, as it resolves (the next step returns that card; effects.js exile 'self_spell_now')
+  if (isSpellCard && e.target && e.target.object && e.target.object.or_self && /^(?:if this spell was cast from a graveyard, )?exile it, then put it onto the battlefield transformed under (?:its owner's|your) control\b/.test(w)) { delete rd.withCtr; return set('self_spell_now'); }   // (the counter is the put_counter after the return)
   // a spell on the stack
   // T190: "Exile target spell. It becomes plotted." (Aven Interrupter): its owner may cast it as a sorcery on a later turn without
   // paying its mana cost (702.170d; effects.js exile 'spell' rd.plot -> Game#plot)

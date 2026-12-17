@@ -1532,5 +1532,38 @@ row('The Kami War', () => {
   check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
 });
 
+console.log('Aang, at the Crossroads: another creature of yours leaves: transform it at the beginning of the next upkeep (a delayed trigger; 400.7)');
+row('Aang, at the Crossroads', () => {
+  const H = mk({ me: ['Aang, at the Crossroads', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const a = H.put('me:Aang, at the Crossroads'), go = H.put('me:Gray Ogre'); H.settle();
+  g.move(go, 'graveyard'); H.settle();
+  check('the Ogre left: the delayed trigger is made, Aang has not transformed yet', /Crossroads/.test(a.def.name) && H.log(/delayed trigger: transform Aang/).length === 1, H.log(/./, 4));
+  H.turn('op', {});
+  check('the next upkeep (op\'s): Aang transforms into Aang, Destined Savior', a.zone === 'battlefield' && a.def.name === 'Aang, Destined Savior', [a.def.name]);
+  const H2 = mk({ me: ['Aang, at the Crossroads', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me'); const a2 = H2.put('me:Aang, at the Crossroads'), go2 = H2.put('me:Gray Ogre'); H2.settle();
+  g2.move(go2, 'graveyard'); H2.settle(); g2.move(a2, 'exile'); g2.move(a2, 'battlefield'); H2.settle();
+  H2.turn('op', {});
+  check('Aang left and came back before the upkeep: a new object, it does not transform (400.7)', a2.zone === 'battlefield' && /Crossroads/.test(a2.def.name), [a2.def.name]);
+  const H3 = mk({ me: ['Aang, at the Crossroads'], op: [], op2: [] }, { ai: true, cards });
+  const a3 = H3.put('me:Aang, at the Crossroads'); H3.settle(); H3.G('me').move(a3, 'graveyard'); H3.settle();
+  check('Aang itself leaving is not "another creature": no delayed trigger', H3.log(/delayed trigger: transform/).length === 0, []);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0 && H3.skips().length === 0, H.skips().concat(H2.skips(), H3.skips()));
+});
+
+console.log('Esper Origins: cast from a graveyard (flashback), it exiles itself and returns transformed (Summon: Esper Maduin) with a finality counter');
+row('Esper Origins', () => {
+  const H = mk({ me: ['Esper Origins'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const e = H.put('me:Esper Origins', 'graveyard'), l0 = g.you.life;
+  const r = H.cast('me:Esper Origins', { from: 'graveyard', mode: 'flashback' });
+  check('flashback: surveil 2, gain 2; then Summon: Esper Maduin on the battlefield with one finality counter', !!r && g.you.life === l0 + 2 && e.zone === 'battlefield' && /Esper Maduin/.test(H.log(/returns transformed/)[0] || '') && (e.counters || {}).finality === 1, [e.zone, e.counters, H.log(/./, 6)]);
+  g.move(e, 'graveyard'); H.settle();
+  check('the finality counter: it is exiled instead of going to the graveyard', e.zone === 'exile', [e.zone]);
+  const H2 = mk({ me: ['Esper Origins'], op: [], op2: [] }, { ai: true, cards });
+  const e2 = H2.put('me:Esper Origins', 'hand'); H2.cast('me:Esper Origins');
+  check('cast from the hand: no transform, it goes to the graveyard', e2.zone === 'graveyard' && H2.log(/returns transformed/).length === 0, [e2.zone]);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
