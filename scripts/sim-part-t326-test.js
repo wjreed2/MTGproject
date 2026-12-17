@@ -15616,5 +15616,19 @@ for (const ai of [true, false]) row(`${ai ? 'AI' : 'person'}: op's Hill Giant on
   check('Craw Wurm and Gray Ogre not on the battlefield', cs[1].zone === 'library' && cs[2].zone === 'library', cs.map(c => c.zone));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Murktide Regent: "Whenever an instant or sorcery card leaves your graveyard, put a +1/+1 counter on this creature."
+// (read/trigger_leaves_graveyard.js: "X or Y card", either type))
+console.log('Murktide Regent: an instant or sorcery card leaves your graveyard: a +1/+1 counter');
+row("my Lightning Bolt leaves my graveyard: +1; my Gray Ogre leaves: nothing; op's Bolt leaves op's: nothing", () => {
+  const H = mk({ me: ['Murktide Regent', 'Lightning Bolt', 'Gray Ogre'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const m = H.put('me:Murktide Regent'); H.settle();
+  const c0 = (m.counters || {})['+1/+1'] || 0;
+  const lb = H.find('me:Lightning Bolt', ['library', 'hand']); g.move(lb, 'graveyard'); H.settle(); g.move(lb, 'exile'); H.settle();
+  check('one counter for the Bolt', ((m.counters || {})['+1/+1'] || 0) === c0 + 1, [m.counters, H.log(/Murktide/i, 4)]);
+  const og = H.find('me:Gray Ogre', ['library', 'hand']); g.move(og, 'graveyard'); H.settle(); g.move(og, 'exile'); H.settle();
+  const ob = H.find('op:Lightning Bolt', ['library', 'hand']); o.move(ob, 'graveyard'); H.settle(); o.move(ob, 'exile'); H.settle();
+  check('no more for the Ogre or op\'s Bolt', ((m.counters || {})['+1/+1'] || 0) === c0 + 1, [m.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
