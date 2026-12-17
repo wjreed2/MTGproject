@@ -2312,6 +2312,21 @@ row('Staff Room: a manifested Hill Giant hits op and is turned face up; a Gray O
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Abaddon the Despoiler: during your turn, spells you cast from your hand with mana value X or less have cascade, X the life your opponents have lost this turn");
+row('Abaddon: op lost 3 this turn: Gray Ogre (3) cascades, Hill Giant (4) does not', () => {
+  const H = mk({ me: ['Abaddon the Despoiler', 'Gray Ogre', 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Abaddon the Despoiler'); H.settle();
+  H.t.active = g;
+  const p = g.opps.find(x => x.game === H.G('op')); g.damageOpp(p, 3, { damage: true }); H.settle();
+  const go = H.find('me:Gray Ogre', ['hand']) || H.put('me:Gray Ogre', 'hand'), hg = H.find('me:Hill Giant', ['hand']) || H.put('me:Hill Giant', 'hand');
+  check('Gray Ogre from hand has cascade, Hill Giant does not', g.spellKw(go, 'cascade') && !g.spellKw(hg, 'cascade'), [g.spellKw(go, 'cascade'), g.spellKw(hg, 'cascade')]);
+  H.cast('me:Gray Ogre', { pool: ['R', 'C', 'C'], keepTurn: true });
+  check('casting Gray Ogre cascades', H.log(/cascade/i, 20).length > 0, H.log(/cascade|Gray Ogre/i, 6));
+  const gb = H.find('me:Grizzly Bears', ['hand']) || H.put('me:Grizzly Bears', 'hand');
+  check('Grizzly Bears (2) has cascade on my turn, not on op\'s', g.spellKw(gb, 'cascade') && (() => { H.t.active = H.G('op'); const r = !g.spellKw(gb, 'cascade'); H.t.active = g; return r; })(), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

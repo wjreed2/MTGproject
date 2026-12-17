@@ -4785,6 +4785,8 @@ class Game {
     // T133: "the first instant or sorcery spell you cast each turn": no other spell of that kind cast before it this turn
     if (sp.firstKind) { const base = Object.assign({}, sp, { firstKind: false }); if ((this.you.castLog || []).some(c => c.obj !== obj && c.def && this.spellFits({ def: c.def, zone: c.from }, base, c.from))) return false; }
     if (sp.mvMin != null && !((d.mv || 0) >= sp.mvMin)) return false;
+    if (sp.mvMaxLoss && !((d.mv || 0) <= (this.table ? this.livingOpps().reduce((s, p) => s + (p.game ? p.game.lostThisTurn() : 0), 0) : (this.oppLossTurn || 0)))) return false;   // e2 (Abaddon the Despoiler): "with mana value X or less … X is the total amount of life your opponents have lost this turn"
+    if (sp.yourTurn && !(this.table ? this.table.active === this : true)) return false;
     // e2 (Shadow the Hedgehog): "if mana from an artifact was spent to cast it": a source of its payment (tapped or sacrificed,
     // Game#cast obj.paidWith; floating mana's maker, obj.paidAbil) was an artifact
     if (sp.artifactMana && ![].concat(obj.paidWith || [], (obj.paidAbil || []).map(p => p && p.obj)).some(o => o && o.def && o.def.types && o.def.types.has('artifact'))) return false;
