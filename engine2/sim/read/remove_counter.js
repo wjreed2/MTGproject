@@ -56,6 +56,12 @@ function readWords(s, e) {
   // T326: "put a charge counter on it or remove one from it" (Immard, the Stormcleaver; Jinxed Choker): one counter of the kind
   // the put half names (the data's counter_kind), from this permanent
   if (/^remove one from (?:it|~)$/.test(s) && e && e.counter_kind && e.target && e.target.object && e.target.object.or_self) return { form: 'kind', from: 'self', kind: lc(e.counter_kind), n: 1 };
+  // e2 (Sigurd, Jarl of Ravensthorpe): "Put a lore counter on target Saga you control or remove one from it": the other half of
+  // the choice, one counter of the kind the put half names, from that same target (the data's target)
+  if (/^remove one from it$/.test(s) && e && e.counter_kind && e.target && e.target.n_targets === 1 && e.target.object && !e.target.object.or_self) return { form: 'kind', from: 'target', kind: lc(e.counter_kind), n: 1 };
+  // e2 (Jace, Mirror Mage): "Remove a number of loyalty counters equal to that card's mana value from Jace": that many (the data's
+  // amount, the card the draw before it revealed), from this permanent
+  if ((m = new RegExp('^remove a number of ' + KIND + ' counters equal to that card\'s mana value from ' + SELF + '$').exec(s)) && e && e.n && e.n.kind === 'variable') return { form: 'kind', from: 'self', kind: m[1], n: 'that' };
   // T326: "you may remove a counter from this creature" (Slumbering Walker), "… from her" (Leatherhead): one counter of any kind
   // from this permanent, its controller choosing which
   if (/^remove (?:a|an|one) counter from (?:~|him|her|this (?:creature|artifact|enchantment|land|permanent|vehicle|planeswalker))$/.test(s)) return { form: 'any_kind', from: 'self', n: 1, upTo: false };

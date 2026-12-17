@@ -176,6 +176,8 @@ function lostMay(a) {
   if (!a || !Array.isArray(a.effects) || !a.effects.length || !['triggered', 'activated', 'loyalty'].includes(a.kind)) return;
   const at = lc(a.text);
   if (!/\bmay\b/.test(at) || HANDLED_MAY.test(at) || /\b(?:any player|only [a-z ]+?) may\b/.test(at) || hasMayField(a.effects)) return;
+  // a modal whose own reading asks the choice itself (read/modal.js rd.asksMay: "any opponent may have you …") already holds the ability's may
+  if (a.effects.some(x => x && x.op === 'modal' && x.rd && x.rd.asksMay && !x.rd.unread)) return;
   const e0 = a.effects[0];
   if (!e0 || typeof e0 !== 'object') return;
   let head = at.replace(/^[^—.:]{1,40}\s—\s*/, '');

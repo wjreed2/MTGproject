@@ -324,6 +324,7 @@ const READ = [
   [/^(if .+?), (?:you may )?choose (?:two|both|any number|one or more) instead$/, m => { const r = readText(m[1].replace(/ as you cast this spell$/, '')); return r.k !== 'text' ? r : null; }],   // (T326 Wail of the Forgotten: the modes are chosen as it is cast)
   [/^if the buyback cost was paid$/, () => ({ k: 'paid', what: 'buyback' })],   // T326 (Fanning the Flames: the keyword line filed as a branch; Game#cast obj.buyback)
   [/^if this spell was foretold$/, () => ({ k: 'paid', what: 'foretold' })],
+  [/^if an? [a-z]+ was beheld$/, () => ({ k: 'paid', what: 'beheld' })],   // e2 (Dispelling Exhale): the optional behold paid as it was cast (Game obj.beheldPick)
   [/^if tribute (wasn'?t|was) paid$/, m => ({ k: 'paid', what: 'tribute', neg: /n/.test(m[1]) })],   // K5 tribute (702.104b): Game#_entered records obj.tributePaid
   [/^(unless|if) it escaped$/, m => ({ k: 'paid', what: 'escaped', neg: m[1] === 'unless' })],
   [/^this [a-z]+ escapes with (?:an?|\w+) [^.]*counters? on it\.?$/, () => ({ k: 'paid', what: 'escaped' })],
@@ -542,6 +543,8 @@ const READ = [
   [/^(?:flip a coin\. )?if you (win|lose) (?:the|a|that) (?:coin )?flip$/, m => ({ k: 'flip', win: m[1] === 'win' })],
   [/^(?:flip a coin\. )?if you win (one|two|three) or more (?:coin )?flips$/, m => ({ k: 'flip', win: true, n: num(m[1]) })],
   // T326 (Two-Headed Giant): "flip two coins. If both coins come up heads / tails": two flips, no call (filter.js ctx.coins2)
+  [/^while you'?re activating a craft ability$/, () => ({ k: 'crafting' })],   // e2 (Market Gnome): exiled paying your craft cost (Game evt.crafting)
+  [/^if you win all the flips$/, () => ({ k: 'flip', win: true })],   // e2 (Squee's Revenge: flip until a loss or the chosen number)
   [/^(?:flip two coins\. )?if both coins come up (heads|tails)$/, m => ({ k: 'coins2', heads: m[1] === 'heads' })],
   // ---- connive and its kin: the card the discard just before took
   // P46: "if a land card is milled this way", "if at least one Zombie card is milled this way": the cards the mill before it took (ctx.milled)
@@ -1014,7 +1017,7 @@ const READ_TAIL = [
   // T31: "Unless any player pays {2}" (Rhystic Tutor, Rhystic Cave, Icy Prison, Wild Might): effects.js runList asks each opponent
   // in turn order; as a condition it holds (nobody paid)
   [/^unless any player pays ((?:\{[^}]+\})+)$/, m => ({ k: 'any_pay', mana: m[1] })],
-  [/^unless (they|that player|that opponent) sacrifices? (a|an|one|two|three) ([a-z]+) of their choice$/, m => ({ k: 'other_sac', who: m[1], n: num(m[2]), what: m[3] })],
+  [/^unless (they|that player|that opponent) sacrifices? (a|an|one|two|three) ((?:nontoken )?[a-z]+) of their choice$/, m => ({ k: 'other_sac', who: m[1], n: num(m[2]), what: m[3] })],
   // T5: "draw a card unless target opponent sacrifices a creature of their choice or pays 3 life" (Indulgent Tormentor): you
   // pick the opponent as it resolves; they choose sacrifice, life, or neither (effects.js runList, same block)
   // T101: "return it to your hand unless target opponent pays 3 life" (Athreos): the same, with no sacrifice to offer (n 0)
@@ -1400,7 +1403,7 @@ const WORDS = [
   /^whenever you (water|earth|fire|air)bend\b/,   // 37
   /^if you'?ve done all four this turn$/,   // 38
   /^whenever you copy an? (instant |instant or sorcery )?spell$/,   // 39
-  /^(?:if|as long as) this permanent is a creature$/,   // 40
+  /^(?:if|as long as) this (?:permanent|equipment|artifact) (is|isn'?t|is not) a creature$/,   // 40 (e2, Iron Man Armor: "if this Equipment isn't a creature")
   /^(?:if|as long as) this permanent is an aura$/,   // 41
   /^if ([a-z' ,-]+) is (un)?tapped$/,   // 42
   /^a card with two or more card types$/,   // 43

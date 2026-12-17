@@ -528,6 +528,13 @@ function read(e, a, def) {
         commander: w === 'commander', mvMin: m[3] ? +m[3] : null, from: zone(m[4]) };
       return (e.rd = rd);
     }
+    // e2 (Abaddon the Despoiler): "During your turn, spells you cast from your hand with mana value X or less have cascade, where X is
+    // the total amount of life your opponents have lost this turn" (Game#spellFits: mvMaxLoss, yourTurn)
+    if (kind === 'static' && (m = /^(?:[a-z][a-z' -]* — )?during your turn, spells you cast from your hand with mana value x or less have ([a-z]+), where x is the total amount of life your opponents have lost this turn\.?$/.exec(la)) && m[1] === K) {
+      rd.form = 'spell_kw'; rd.spell = { type: null, non: null, sub: null, commander: false, mvMin: null, from: 'hand', mvMaxLoss: true, yourTurn: true };
+      if (e.condition && /^during your turn\b/i.test(String(e.condition.text || '').trim())) rd.condRead = true;   // (the data's condition: this sentence, read here whole)
+      return (e.rd = rd);
+    }
     // "Colorless spells you cast from your hand with mana value 7 or greater have "Cascade, cascade."" (Zhulodok): two instances (times)
     if (kind === 'static' && (m = /^(colorless )?spells you cast from (your hand|exile|your graveyard) with mana value (\d+) or greater have "?([a-z]+)(, \4)?\.?"?\.?$/.exec(la)) && m[4] === K) {
       rd.form = 'spell_kw'; rd.spell = { type: null, non: null, sub: null, commander: false, mvMin: +m[3], from: zone(m[2]), colorless: !!m[1] }; if (m[5]) rd.times = 2; return (e.rd = rd);

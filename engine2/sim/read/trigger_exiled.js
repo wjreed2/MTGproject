@@ -45,6 +45,8 @@ function readHead(text, def) {
     return rd;
   }
   if (alt) return { unread: h };
+  // e2 (Market Gnome): "… is exiled from the battlefield while you're activating a craft ability": the trigger's condition (Game checks it, evt.crafting)
+  h = h.replace(/ while you'?re activating a craft ability$/, '');
   // a permanent leaving for exile: the same head as a dies head, read by read/trigger_leave.js
   let as = null;
   if ((x = /^(when(?:ever)? .+?) dies or is put into exile(?: from the battlefield)?( while its power is \w+ or (?:greater|less))?$/.exec(h))) as = x[1] + ' dies' + (x[2] || '');   // (T179: Syr Vondam's "while its power is N or greater", the data's lk_power condition, checked by Game)
@@ -71,7 +73,8 @@ function read(rec, def) {
   const c = lc(tr.condition && tr.condition.text).trim().replace(/[.,]$/, '').replace(/^(?:whenever|when) /, '');
   if (!rd.unread && c) {
     if (/^if\b/.test(c)) { if (!require('./branch').isRead(tr.condition)) rd.unread = 'condition: ' + c; }   // intervening if (603.4): Game checks it
-    else if (/^while its power is\b/.test(c) && rd.lv && rd.lv.whilePower) {}   // T179: a real condition (lk_power): Game checks it
+    else if (/^while its power is\b/.test(c) && rd.lv && rd.lv.whilePower) {}
+    else if (/^while you'?re activating a craft ability$/.test(c) && require('./branch').isRead(tr.condition)) {}   // e2 (Market Gnome): Game checks it   // T179: a real condition (lk_power): Game checks it
     else if (h.includes(c) || c === 'from the battlefield' || (c === 'during your turn' && rd.during)) rd.condRead = true;
     else rd.unread = 'condition: ' + c;
   }

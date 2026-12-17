@@ -55,7 +55,8 @@ for (const r of table) {
   check(`${r.card} [${f.text}]: ${r.read ? 'read' : 'unread'}`, !RF.qualifierUnread(f) === r.read, RF.read(f).left);
   if (!r.read) {
     // never ignored: its reader marks the effect, or (no reader for this effect type) matching records a gap and matches nothing
-    if (e.rd) check(`${r.card}: the ${r.op} effect is marked unread (${e.rd.unread})`, /qualifier/.test(String(e.rd.unread || '')), e.rd);
+    if (r.ownQual) check(`${r.card}: the ${r.op} effect's own reader reads the qualifier (rd.ownQual)`, !!(e.rd && e.rd.ownQual && !e.rd.unread), e.rd);
+    else if (e.rd) check(`${r.card}: the ${r.op} effect is marked unread (${e.rd.unread})`, /qualifier/.test(String(e.rd.unread || '')), e.rd);
     else { const any = me.bf.find(o => o !== src) || src; const was = (me.skips.get(src.def.name) || new Set()).size; const m = F.matches(me, f, any, src);
       check(`${r.card}: matching the unread words matches nothing and records a gap`, m === false && (me.skips.get(src.def.name) || new Set()).size > was, [...(me.skips.get(src.def.name) || [])]); }
     continue;

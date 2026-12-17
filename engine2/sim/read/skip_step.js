@@ -37,6 +37,8 @@ function readWords(s, kind, e) {
   if (/^end the combat phase$/.test(s)) return { form: 'end_combat' };   // T326 (Mandate of Peace): Table#run ends it after this resolves (Game#_endTheCombat)
   if ((m = /^(if it'?s your turn, )?end the turn$/.exec(s))) return m[1] ? { form: 'end_turn', yourTurn: true } : { form: 'end_turn' };   // (the condition: a branch, read again by the handler)
   if (/^skip the untap step of that turn$/.test(s)) return { form: 'next', who: 'you', step: 'untap', n: 1 };
+  // e2 (Ral Zarek, Guest Lecturer): "Target opponent skips their next X turns, where X is the number of coins that came up heads" (the flip before it: ctx.coinHeads)
+  if (/^target opponent skips their next x turns, where x is the number of coins that came up heads$/.test(s)) return { form: 'next', who: 'target_opponent', step: 'turn', n: 'heads' };
   if ((m = /^(?:(.*?) )?skips? (?:their|your) next (?:(two|three|four|five|\d+) )?(untap step|upkeep|draw step|combat phase|turn)s?( this turn)?$/.exec(s))) {
     const who = WHO.find(([re]) => re.test(m[1] || '')); if (!who) return null;
     let step = STEP[m[3]]; if (m[4]) { if (step !== 'combat') return null; step = 'combat_now'; }
@@ -56,6 +58,8 @@ function read(e, a, def, clause) {
   if (clause == null && a && a.text) { const own = lc(e.text).replace(/\.$/, ''); const hit = sentences(a.text).filter(x => VERB.test(x) && (!own || x.includes(own))); if (hit.length === 1) clause = hit[0]; }
   let s = lc(clause != null ? clause : e.text).replace(/\.$/, '');
   if (nm) s = s.split(nm).join('~');
+  // the data splits the X off at its comma ("... skips their next x turns"): the ability's own "where x is ..." finishes it
+  { const wx = /, where x is the number of coins that came up heads\b/.exec(lc(a && a.text)); if (wx && /\bnext x turns$/.test(s)) s += wx[0]; }
   const kind = (a && a.kind) || '';
   const key = s + '|' + kind + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;

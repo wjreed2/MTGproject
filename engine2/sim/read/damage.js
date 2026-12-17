@@ -98,7 +98,9 @@ function head(at, kind) {
 // end of the clause) }. "would deal" (a replacement or condition), "dealt damage" (an event) and prevention are not.
 function clauses(text) {
   const out = [];
-  const t = String(text || '').replace(/"[^"]*"/g, m => ' '.repeat(m.length)).replace(/“[^”]*”/g, m => ' '.repeat(m.length)).replace(/\([^)]*\)/g, m => ' '.repeat(m.length));
+  // (e2 Requiem Monolith: a quoted ability whose last sentence ends the outer one, '…lose that much life." That creature's …', keeps
+  // its full stop, so the next clause's subject starts after it)
+  const t = String(text || '').replace(/"[^"]*"/g, (m, i, all) => /\."$/.test(m) && /^\s+[A-Z]/.test(all.slice(i + m.length)) ? ' '.repeat(m.length - 1) + '.' : ' '.repeat(m.length)).replace(/“[^”]*”/g, m => ' '.repeat(m.length)).replace(/\([^)]*\)/g, m => ' '.repeat(m.length));
   const re = /\b(deals?|deal)\b(?=[^.;•\n]*\bdamage\b)|\bexcess damage is dealt\b|\bdamage is dealt to\b/gi; let m;
   while ((m = re.exec(t))) {
     const before = t.slice(Math.max(0, m.index - 160), m.index), after = t.slice(m.index, m.index + 260);
@@ -174,6 +176,9 @@ function walkAbility(effs, text, a, def, where) {
     walkAbility(g.sub, q[1], { kind: g.granted.kind, text: q[1], effects: g.sub }, def, g.granted.kind === 'triggered' ? 'triggered' : g.granted.kind === 'activated' ? 'activated' : 'static');
   }
   if (!list.length) return;
+  // e2 (Avacyn, the Purifier): "When this creature transforms into Avacyn, the Purifier, it deals …": a face name with a comma
+  // is one word for the head split ("~")
+  for (const nm of String((def && def.name) || '').split(' // ')) if (nm.includes(',') && String(text || '').includes(nm + ', ')) text = String(text).split(nm + ', ').join('~, ');
   const bodyText = body(text || '', where), cl = clauses(bodyText), used = new Set();
   // effects with words of their own claim the clause those words are in; the rest take the remaining clauses in order
   let lastCl = null;
@@ -336,6 +341,9 @@ function sourceOf(subj, def, hd, prev) {
   if (s !== name && !name.includes(',')) s = s.replace(/^.*,\s*/, ''); else if (s.startsWith(name)) s = name;
   s = s.replace(/^.*\s—\s*/, '').replace(/^(?:and|then|also|you may have|you may|have|instead,?)\s+/, '').trim();
   { const v = VOLUNTEER.exec(s); if (v) return { from: 'self', volunteer: v[1] === 'player' ? 'all' : 'opps' }; }
+  // e2 (Requiem Monolith): "That creature's controller may have this artifact deal 1 damage to it": this permanent, to the target
+  // creature, only if that creature's controller says so (effects.js dealDamage rd.mayCtl)
+  if (/^that creature's controller may have (?:~|this (?:artifact|creature|enchantment|permanent))$/.test(s)) return { from: 'self', mayCtl: true };
   // T224: "Target opponent may have Risk Factor deal 4 damage to them. If that player doesn't, ..." : only that player may, chosen
   // as a target on the stack (effects.js chosenPlayer)
   if (/^target (?:opponent|player) may have (?:~|it|this [a-z]+|[a-z ,'-]+?)$/.test(s) && (s.replace(/^target (?:opponent|player) may have /, '') === name || s.endsWith(' ' + short) || /^(?:~|it|this [a-z]+)$/.test(s.replace(/^target (?:opponent|player) may have /, '')) || name.startsWith(s.replace(/^target (?:opponent|player) may have /, '')))) return { from: 'self', volunteer: 'target' };
@@ -470,6 +478,7 @@ function modOf(e, a, W, def) {
     else if (/\bdouble\b|\btwice\b/.test(amt)) mod.mult = 2;
     else if ((m = /that (?:much )?damage plus (\d+|one|two|three)\b/.exec(amt))) mod.add = numOf(m[1]);
     else if (/that much damage plus x, where x is [^.]*'s power/.test(amt)) mod.addPower = true;
+    else if (/^it deals that much damage plus x instead$/.test(amt) && /^\{x\}/.test(lc(a && a.text))) mod.addX = true;   // e2 (Taii Wakeen): the X paid to activate it (effects.js damage 'replace')
     else if ((m = /that much damage plus an amount of damage equal to the number of ([a-z+\/-]+) counters on (?:this (?:enchantment|artifact|creature|permanent)|~)(?: instead)?$/.exec(amt))) mod.addCtr = m[1];   // T97 (Fated Firepower)
     else return { unread: 'damage replacement amount: ' + amt.slice(0, 60) };
   } else return { unread: 'damage replacement: ' + t.slice(0, 70) };
@@ -692,6 +701,7 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     rd.to = 'it';
     rd.it = /\bto (?:it|that creature|the creature)\b/.test(toW) && prev && prev.rd && prev.rd.to === 'aim' ? 'aim' : 'evt';
     if (/\bto (?:them|those creatures)\b/.test(toW)) rd.it = 'last';
+    if (rd.mayCtl && rd.it === 'evt' && /\bto it\b/.test(toW) && a && a.kind === 'activated' && (a.effects || []).filter(x => x && x.target && x.target.n_targets === 1).length === 1) rd.it = 'picked';   // (e2 Requiem Monolith: the ability's one target)
   } else {
     // a target
     // a subtype the data already holds ("target Spirit creature", Nine-Ringed Bo: object.sub) is the filter's, not a kind

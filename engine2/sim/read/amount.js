@@ -191,6 +191,7 @@ function STEP_NOUN(w, verb) {
 // a base's family (fields; no number yet)
 function family(s) {
   let m;
+  if (/^(?:equal to )?its base power$/.test(s)) return { what: 'basePow' };   // e2 (Curie): the source's base power (its copiable values, 208.4: a copy's own)
   if (/^(?:the number of cards|for each card) looked at while scrying this way$/.test(s)) return { what: 'scryN' };   // T93: a scry trigger's own event (Elvish Mariner; effects.js emits scry_or_surveil with n)
   if (ENERGY.test(s)) return { what: 'fixed', value: s.length / 3, energy: true };
   if ((m = /^(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty)$/.exec(s))) return { what: 'fixed', value: num(m[1]) };
@@ -222,6 +223,8 @@ function family(s) {
   // T326 (Goblin Traprunner): "flip three coins; for each flip you win": the wins of the flips the effect makes as it resolves
   // (effects.js create_token flips them, ctx.coinWins)
   if ((m = /^flip (two|three|four|five|\d+) coins[;.,] for each flip you win$/.exec(s))) return { what: 'coinWins', n: num(m[1]), t22: true };
+  // e2 (Squee's Revenge): "draw two cards for each flip" after "if you win all the flips": per flip of the flip_coin just made (ctx.coin)
+  if ((m = /^(two|three) cards for each flip$/.exec(s))) return { what: 'flipsAll', per: num(m[1]), t22: true };
   // T326 (Curse of Surveillance): "the number of Curses attached to that player": the player the source Aura enchants (filter.js)
   if (/^(?:the number of )?curses attached to (?:that|enchanted) player$/.test(s)) return { what: 'cursesOnEnch', t22: true };
   // T326 (Niv-Mizzet, Guildpact): "the number of different color pairs among permanents you control that are exactly two colors"
@@ -383,7 +386,10 @@ function family(s) {
   // T22: 'for each card put into your graveyard this way' (Dihada: "put … into your hand and the rest into your graveyard"):
   // the cards the step before it put there (ctx.toGyWay)
   if (/^for each card put into your graveyard this way$/.test(s)) return { what: 'count', count: 'toGyWay', t22: true };
-  if (/^for each card type among those cards$/.test(s)) return { what: 'count', count: 'batchTypes', t22: true };   // T222: a 'one or more cards put into your graveyard from your library' trigger's batch (Polluted Cistern: Game#move _gyBatch)
+  if (/^for each card type among those cards$/.test(s)) return { what: 'count', count: 'batchTypes', t22: true };
+  // e2 (Amzu, Swarm's Hunger): 'the greatest mana value among those cards' in a 'whenever one or more cards leave your graveyard'
+  // trigger: the cards of that batch (Game#move _glBatch); anywhere else unread (the post-pass below)
+  if (/^(?:equal to )?the greatest mana value among those cards$/.test(s)) return { what: 'gyLeftMaxMv', t22: true };   // T222: a 'one or more cards put into your graveyard from your library' trigger's batch (Polluted Cistern: Game#move _gyBatch)
   if (/^any number of (?:them|those cards)$/.test(s)) return { what: 'count', count: 'lookedLeft', t22: true };   // T222: "you may put any number of them into your hand" (Search for Blex): up to all the cards looked at still in the library (drawToHand: the chooser may take fewer)
   if (/^for each card you put into your hand this way$/.test(s)) return { what: 'count', count: 'toHandWay', t22: true };   // T222: the put into your hand before it (effects.js drawToHand ctx.toHandWay; Search for Blex)
   if (/^for each card returned to your hand this way$/.test(s)) return { what: 'count', count: 'handWay', t22: true };
@@ -1009,6 +1015,7 @@ const OWN = [
   r => r.what === 'endeavor',
   r => r.what === 't274' || !!r.t274,   // T274 (filter.js ownAmount)   // T6 (Reckless Endeavor)
   r => r.what === 'stillExiled',   // T6 (Dragonhawk)
+  r => r.what === 'basePow',   // e2 (Curie: filter.js quantity)
   r => /^for each card in target (?:opponent|player)'s hand$/.test(core(r.words || '')),   // T6: Rousing Refrain (effects.js handCountKey: the player is a target, chosen on the stack; filter.js quantity0)
   r => r.what === 'diff' && (r.of === 'spentMv' || r.of === 'powerGap' || r.of === 'baseGap' || r.of === 'ptGap' || r.of === 'lostGap'),   // T6 (T85 ptGap)
   r => r.what === 'among' && /^creatures? sacrificed this way$/.test(r.among || ''),   // T6 (Shadowgrange Archfiend)
@@ -1123,6 +1130,7 @@ function parse(def) {
   // T222: "choose any number of target … cards in graveyards. … the total mana value of those cards. Put them onto the battlefield"
   // (Command the Dreadhorde): the targets the return before it moved (ctx.last), as they are now
   each(def, (e, r, k) => { if (r && r.among === 'milledThose' && !r.unread && /\btarget [a-z /-]+ cards in graveyards\b[^.]*\.[^.]*\btotal mana value of those cards\.\s*put them onto the battlefield\b/.test(t)) r.among = 'lastThose'; });
+  each(def, (e, r, k) => { if (r && r.what === 'gyLeftMaxMv' && !r.unread && !/(?:^|\n)whenever one or more cards leave your graveyard, [^.]*\bthe greatest mana value among those cards\b/.test(t)) r.unread = 'the greatest mana value among those cards'; });   // (e2 Amzu)
   each(def, (e, r, k) => { if (r && r.among === 'milledThose' && !r.unread && !/\bmill (?:a|one|two|three|four|five|x|\d+) cards?, then [^.]*\btotal mana value of those cards\b/.test(t)) r.unread = 'the total mana value of those cards'; });
   // T173: "Put a +1/+1 counter on this creature for each creature card exiled this way" filed as a count with no words (types,
   // zone exile: Malanthrope counted creature cards in its controller's exile, 0): the effect's own words, what the step before
@@ -1220,6 +1228,13 @@ function parse(def) {
     each(def, (e, r, k) => { if (k !== 'n' || !r || r.what !== 'special') return; const f = lc(e.n.formula).trim();
       if (e.op === 'damage' && /^that result(?: \(chosen d12 roll\))?$/.test(f)) e.n.rda = { what: 'endeavor', which: 'chosen', sides: 12, words: e.n.formula, lock: r.lock };
       if (e.op === 'create_token' && /^the other result(?: \(unchosen d12 roll\))?$/.test(f)) e.n.rda = { what: 'endeavor', which: 'other', sides: 12, words: e.n.formula, lock: r.lock }; });
+  // e2 (Grave Endeavor): the same two dice for any other pair of amounts ("… +1/+1 counters on it equal to that result. Then each
+  // opponent loses X life …, where X is the other result"): "that result" the chosen roll, "the other result" the other one
+  { const gm = /^roll two d(\d+) and choose one result\. /.exec(t);
+    if (gm && /\bthat result\b/.test(t) && /\bthe other result\b/.test(t) && !/^roll two d12 and choose one result\. [^.]* deals damage equal to that result to each creature\./.test(t))
+      each(def, (e, r, k) => { if (k !== 'n' || !e.n || (e.n.rda && e.n.rda.what === 'endeavor')) return; const f = lc(e.n.formula).trim();
+        if (/^(?:a number of [^ ]+ counters )?(?:equal to )?that result$/.test(f)) e.n.rda = { what: 'endeavor', which: 'chosen', sides: +gm[1], words: e.n.formula, lock: r && r.lock };
+        else if (/^(?:equal to )?the other result$/.test(f)) e.n.rda = { what: 'endeavor', which: 'other', sides: +gm[1], words: e.n.formula, lock: r && r.lock }; }); }
   // T6: "Whenever a creature … is dealt excess [noncombat] damage, <it> deals damage equal to the excess …" (Toralf): the
   // trigger's own amount (read/trigger_damage.js excess form: damage-events.js gives the event the excess as its amount)
   if (/^whenever [^.]* is dealt excess (?:noncombat |combat )?damage, [^.]*\bdeals damage equal to the excess\b/.test(t))

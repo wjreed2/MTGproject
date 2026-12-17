@@ -1152,6 +1152,9 @@ function readCore(e, a, def, nested) {
   // T344 (Tevesh Szat, Doom of Fools −10): "Put all commanders from the command zone onto the battlefield under your control":
   // every player's commanders in the command zone (903.6), each onto your battlefield as its owner's card (effects.js)
   if (e.zone_from === 'command' && /(?:^|\. )put all commanders from the command zone onto the battlefield under your control\.?$/.test(own || at)) { rd.form = 'commanders_in'; return rd; }
+  // e2 (Kellan Joins Up): "you may exile a nonland card with mana value 3 or less from your hand. If you do, it becomes plotted": the
+  // card just exiled is plotted (Game#plot, 702.170), as read/grant_keyword.js 'plotted' (effects.js)
+  if (/^it becomes plotted$/.test(own) && /\byou may exile an? (?:nonland )?card (?:with mana value \d+ or less )?from your hand\. if you do, it becomes plotted\b/.test(at)) { rd.form = 'plotted'; return rd; }
   const isStatic = a && a.kind === 'static' && !nested;
   // T28: "You may cast creature spells from your graveyard using their sneak abilities" (Ninja Teen, level 3; the sneak itself is
   // granted by the sentence before it, cards.js def.gySneak): the graveyard sneak cast is Game#ninjutsuOptions' (702.190a, cast
@@ -1189,6 +1192,8 @@ function readCore(e, a, def, nested) {
     if (cm && (!ct || ct === cm[1]) && (!own || own === cm[2])) { const RB = require('./branch'), c = RB.read({ text: cm[1] }); let st = c && !c.unread ? staticOf(cm[2], cm[2], lc(def && def.text)) : null;
       if (st && st.kind === 'lands_from_top') st = { kind: 'cast_from', zone: 'library', lands: true, words: [] };
       if (st && st.kind === 'cast_from' && st.zone === 'library') { rd.form = 'static'; rd.st = Object.assign({}, st, { when: { text: e.condition && lc(e.condition.text).replace(/^level \d+; /, '') === cm[1] ? String(e.condition.text).replace(/^level \d+; /i, '') : cm[1] } }); rd.from = e.zone_from || null; if (e.condition && c.k !== 'text') rd.condRead = true; return rd; } } }
+  // e2 (Uba Mask): the permission its draw replacement gives each card it exiles (read/replacement.js EACH_PLAY, Game#drawReplaced play 'while')
+  if (isStatic && require('./replacement').EACH_PLAY.test(own || at) && /\bif a player would draw a card, that player exiles that card face up instead\b/.test(lc(def && def.text))) { rd.form = 'by'; rd.by = 'replacement'; return rd; }
   if (isStatic) { const st = staticOf(own, at, lc(def && def.text)); if (st) { rd.form = 'static'; rd.st = st; rd.from = e.zone_from || null; return rd; } }
   if (isStatic && (/^you may play lands from the top of your library\.?$/.test(own || at) || /you may play lands from the top of your library\.?$/.test(at) && !own)) { rd.form = 'static'; rd.st = { kind: 'lands_from_top' }; return rd; }
   if (isStatic && /^you may play a land from your graveyard$/.test(own)) { rd.form = 'static'; rd.st = { kind: 'lands_from_graveyard', once: true }; return rd; }

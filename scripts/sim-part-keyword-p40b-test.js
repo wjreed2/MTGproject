@@ -80,7 +80,7 @@ for (const r of table.reader) {
 { // the lock's parts
   const ps = n => [...L.partsOf(defOf(n))];
   check('Faunsbane Troll: part keyword:role, no words:keyword:role', ps('Faunsbane Troll').includes('keyword:role') && !ps('Faunsbane Troll').includes('words:keyword:role'), ps('Faunsbane Troll'));
-  check('Asinine Antics (one Role for each creature): words:keyword:role', ps('Asinine Antics').includes('words:keyword:role'), ps('Asinine Antics'));
+  check('Asinine Antics (one Role for each creature your opponents control, read since e2; played in sim-part-e2-test.js): no words:keyword:role', !ps('Asinine Antics').includes('words:keyword:role'), ps('Asinine Antics'));
   check('Monstrous Rage: the split-off "attached to it" is the Role\'s (no words:attach)', !ps('Monstrous Rage').includes('words:attach'), ps('Monstrous Rage'));
   const lo = ps('Lodestone Needle // Guidestone Compass');
   check('Lodestone Needle: the data\'s own craft ability is keyword:craft\'s (no words:transform_flip)', lo.includes('keyword:craft') && !lo.includes('words:transform_flip'), lo);

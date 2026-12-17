@@ -51,7 +51,9 @@ function parse(def) {
     const a = rec && (rec.a || rec); if (a) walk(a.effects, a, def);
   }
   const t = lc(def.text);
-  if (/\broom abilities of dungeons you own trigger an additional time\b/.test(t)) def.rdRoomTwice = true;
+  // e2 (Dungeon Delver): 'Commander creatures you own have "Room abilities … trigger an additional time."': one more per such commander (dungeons.js)
+  if (/\bcommander creatures you own have "room abilities of dungeons you own trigger an additional time\.?"/.test(t)) def.rdRoomTwiceCmdr = true;
+  else if (/\broom abilities of dungeons you own trigger an additional time\b/.test(t)) def.rdRoomTwice = true;
   if (/\b(?:you'?ve completed a dungeon|you complete a dungeon|completed a dungeon)\b/.test(t)) def.rdDungeonPayoff = true;
   return def;
 }

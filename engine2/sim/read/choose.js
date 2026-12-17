@@ -249,6 +249,12 @@ function readWords(w, e, a, def) {
     const nx = a.effects[a.effects.indexOf(e) + 1];
     if (nx && nx.op === 'prevent_damage' && /\bis dealt to (?:the chosen creature|that creature) instead\b/.test(lc(nx.text))) return { form: 'own_pick', targeted: m[1] === 'target' };
   }
+  // e2 (Armed and Armored): "Choose a Dwarf you control. Attach any number of Equipment you control to it.": one creature of yours of
+  // that subtype, chosen as it resolves (not a target); the attach after it is to that one (read/attach.js any_to, ctx.last)
+  if ((m = /^choose an? ([a-z]+) you control$/.exec(t)) && m[1] !== 'creature' && a && Array.isArray(a.effects)) {
+    const nx = a.effects[a.effects.indexOf(e) + 1];
+    if (nx && nx.op === 'attach' && new RegExp('\\bchoose an? ' + m[1] + ' you control\\. attach any number of equipment you control to it\\b').test(lc(a.text || ''))) return { form: 'own_pick', targeted: false, sub: m[1], forEquip: true };
+  }
   // T315: "you may choose new targets for any number of other spells and/or abilities" (Boltbender): every other item on the stack
   if (/^you may choose new targets for any number of other spells and\/or abilities$/.test(t)) return { form: 'retarget_all', may: true };
   if (/change the target of target instant or sorcery spell with a single target to this creature/.test(t)) return { form: 'to_self' };

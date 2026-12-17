@@ -161,6 +161,8 @@ function anySelector(phrase, def, role) {
 function readSpec(h, def) {
   h = h.replace(/^(.+?) becomes tapped or (is dealt)\b/, '$1 $2');    // Cryoshatter: the dealt-damage half (becomes_tapped is its own trigger)
   const out = { head: h, combat: null, min: null, exact: null, firstTime: false, bySource: false, from: null, to: null };
+  // e2 (Taii Wakeen): "deals noncombat damage to a creature equal to that creature's toughness": the amount is its toughness then
+  if (/ to an? creature equal to that creature's toughness$/.test(h)) { out.eqTough = true; h = h.replace(/ equal to that creature's toughness$/, ''); }
   if (/ for the first time each turn$/.test(h)) { out.firstTime = true; h = h.replace(/ for the first time each turn$/, ''); }
   // "is dealt excess [noncombat] damage" (120.4a; Game#noteDealt r.excess): the recipient form, on the records with excess
   if (/\bexcess\b/.test(h)) { const x = h.replace(/\bdealt excess /, 'dealt '); if (x === h) return null; out.excess = true; h = x; }

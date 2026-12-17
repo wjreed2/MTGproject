@@ -231,6 +231,12 @@ function rider(g, sh, take, src, rec) {
     require('./coverage').alias(x, t.eff);
     require('./effects').run(h, [x], { src: sh.obj || null, abilityText: '' });
   }
+  else if (t.k === 'shuffle_that') {   // e2 (Weeping Angel): "that creature's owner shuffles it into their library"
+    const on = rec.obj || sh.toObj; if (!on || on.zone !== 'battlefield') return;
+    const hc = ctlOf(g, on); hc.move(on, 'library');
+    const lh = (g.table ? g.table.games : [g]).find(x => x.you.library.includes(on)); if (lh) lh.shuffle(lh.you.library);
+    g.note(`    ${on.def.name} is shuffled into its owner's library`);
+  }
   else if (t.k === 'exile_top') { for (let i = 0; i < take && h.you.library.length; i++) h.move(h.you.library[0], 'exile'); }
 }
 // the order the AI applies them in: a standing "all" first (nothing is used up), then partial ones, then pools

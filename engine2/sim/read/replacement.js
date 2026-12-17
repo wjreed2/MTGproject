@@ -80,7 +80,8 @@ function classify(rec) {
   // "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead" (Wilt-Leaf
   // Liege): read/discard.js oppDiscardOf; Game#discard applies it.
   if (require('./discard').oppDiscardLine(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
-  if (require('./discard').LENG.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };   // e2 (Library of Leng): read/discard.js lengOf, Game#discard
+  if (require('./discard').LENG.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };
+  if (require('./discard').NEPH.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };   // e2 (Nephalia Academy): read/discard.js nephOf, Game#discard   // e2 (Library of Leng): read/discard.js lengOf, Game#discard
   if (/if you would copy a spell one or more times, instead copy it that many times plus an additional time/.test(text)) return { kind: 'read_elsewhere' };
   if (/if you would gain life, you gain twice that much life instead/.test(text)) return { kind: 'read_elsewhere' };
   if (require('./explore').TWICE.test(String(a.text || '').trim())) return { kind: 'read_elsewhere' };   // e2 (Topography Tracker): effects.js explore
@@ -197,6 +198,7 @@ const GY = [
 // (T283: "… when you do, you may pay {2}. if you do, create …" (Valentin): the reflexive trigger's payment, effects.js mayPay over the
 // rider's words; the token may carry quoted words with their own periods)
 const RIDER = /^if (a|another) (nontoken )?(creature|permanent)( an opponent controls| you control)? would die, (?:instead exile (?:it|that card) and (create [^.]+|you gain \w+ life|put a number of [+-]\d+\/[+-]\d+ counters equal to that creature's power on ~)|exile it instead\. when you do, (?:you may pay ((?:\{\d+\})+)\. if you do, )?(create (?:[^."]|"[^"]*")+|you gain \w+ life))$/;
+const EACH_PLAY = /\beach player may play lands and cast spells from among cards they exiled with this (?:artifact|permanent) this turn\b/;
 const DRAW = [
   // T215: "If you would draw a card, exile the top card of your library face down instead" (Asmodeus: the cards are exiled with it),
   // "… exile the top two cards of your library instead. You may play those cards this turn." (Eruth): Game#drawReplaced
@@ -207,6 +209,10 @@ const DRAW = [
   // T283: "[As long as ~ has N or more <kind> counters on it, ]if you would draw a card, you may instead search your library for a card,
   // put that card into your hand, then shuffle" (Archmage Ascension): Game#drawReplaced 'tutor' (selfCtr: checked at each draw)
   [/^(?:as long as ~ has (\w+) or more ([a-z]+) counters on it, )?if you would draw a card, you may instead search your library for a card, put that card into your hand, then shuffle$/, m => (m[1] && !num(m[1]) ? null : Object.assign({ who: 'you', cond: null, may: true, effect: 'tutor' }, m[1] ? { selfCtr: { kind: m[2], min: num(m[1]) } } : {}))],
+  // e2 (Uba Mask): "If a player would draw a card, that player exiles that card face up instead." (the top card, exiled with it);
+  // its static "Each player may play lands and cast spells from among cards they exiled with this artifact this turn" is the
+  // permission (play 'while': that turn, while this permanent stays; read/play_from_zone.js reads it as this one's)
+  [/^if a player would draw a card, that player exiles that card face up instead$/, () => ({ who: 'any', cond: null, may: false, effect: 'exile_top', n: 1, faceDown: false, playEach: true })],
   [/^if you would draw a card, you may skip that draw instead$/, () => ({ who: 'you', cond: null, may: true, effect: 'skip' })],
   [/^if a player would draw a card, that player skips that draw instead$/, () => ({ who: 'any', cond: null, may: false, effect: 'skip' })],
   // T19: "If an opponent would draw two or more cards, instead you and that player each draw a card" (Alms Collector): the whole
@@ -322,7 +328,7 @@ function one(rec, def) {
     const ok = extra.length && extra.every(x => (x.op === 'create_token' && (!x.target || x.target.who === 'you')) || (x.op === 'gain_life' && x.n && x.n.kind === 'fixed' && (!x.target || x.target.who === 'you')) || (x.op === 'extra_turn' && (!x.target || x.target.who === 'you') && /^take an extra turn after this one$/i.test(String(x.text || '').trim().replace(/\.$/, ''))));
     if (ok && effs.some(x => x && x.op === 'exile')) return { form: 'gy', gy: { what: 'self', from: 'battlefield', to: 'exile', rider: 'now' }, cls: { kind: 'read_elsewhere' } };
   }
-  for (const [re, f] of DRAW) if ((m = re.exec(t))) { const draw = f(m); if (draw) return { form: 'draw', draw, cls: { kind: 'read_elsewhere' } }; }
+  for (const [re, f] of DRAW) if ((m = re.exec(t))) { const draw = f(m); if (draw && draw.playEach) { if (EACH_PLAY.test(lc(def && def.text))) draw.play = 'while'; delete draw.playEach; } if (draw) return { form: 'draw', draw, cls: { kind: 'read_elsewhere' } }; }
   // P22b: "if a creature [dealt damage this way / by ~ this turn] / that creature would die [this turn], exile it instead"
   // T92: "if a creature an opponent controls would die this turn, exile it instead" (Malicious Eclipse): 'all', opponents' only
   // T147: "that creature or planeswalker" (Blitz of the Thunder-Raptor, Bouncer's Beatdown), "a permanent dealt damage this way"
@@ -356,6 +362,12 @@ function one(rec, def) {
   // chosen by its controller as it enters (614.12; the modal op asks the person). Not "escapes with" (only when escaped).
   if (effs.length === 1 && effs[0].op === 'modal' && /^~ enters with your choice of (?:an? [a-z+/0-9 ]+?(?:, an? [a-z+/0-9 ]+?)*,? or an? [a-z+/0-9 ]+? counter|an? [+/0-9]+, [a-z ]+, or [a-z ]+ counter|two different counters on it from among [a-z ,]+)\b/.test(t)
     && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2 && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'put_counter' && L[0].counter_kind && (!L[0].n || (L[0].n.kind === 'fixed' && L[0].n.value === 1)) && selfTgt(L[0]); }))
+    return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  // e2 (Corrupted Shapeshifter): "As this creature enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with
+  // vigilance, or a 0/12 creature with defender": a choice of its controller's as it enters (614.12), each option a base size on
+  // itself (read/set_pt.js) and that keyword (read/grant_keyword.js plain, on itself, for as long as it stays)
+  if (effs.length === 1 && effs[0].op === 'modal' && require('./set_pt').SHAPE_CHOICE.test(t) && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2
+    && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 2 && L[0] && L[0].op === 'set_pt' && L[1] && L[1].op === 'grant_keyword' && selfTgt(L[1]); }))
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // T316: "As ~ enters, remove all counters from all permanents. ~ enters with a +1/+1 counter on it for each counter removed
   // this way" (Thief of Blood): the data files the two sentences as two records of the same line; both run as it enters (614.1c,
@@ -532,4 +544,4 @@ function readRow(row) {
   return read({ a }, def);
 }
 
-module.exports = { read, parse, unreadOf, readRow, classify, OPENING };
+module.exports = { EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING };

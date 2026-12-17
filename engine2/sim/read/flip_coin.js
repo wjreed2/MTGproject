@@ -13,12 +13,16 @@
 const { lc, sentences } = require('./clauses');
 const VERB = /\bflips? (?:a|two|three|four|five|that many|\d+) coins?\b|\bflip a coin\b/;
 
-function readWords(s) {
+function readWords(s, at) {
   s = s.replace(/^then /, '').replace(/^.*?(?:,|\band) then (?=flip a coin\b)/, '').replace(/^.*?, (?=flip a coin\b)/, '').trim();
   if (/^if you would flip a coin, instead flip two coins and ignore one$/.test(s)) return { form: 'thumb' };
   if (/^flip a coin(?:\. (?:if you (?:win|lose) the flip|for each flip you won).*)?$/.test(s)) return { form: 'one', may: false };
   if (/^you may flip a coin$/.test(s)) return { form: 'one', may: true };
   if (/^flip a coin until you lose a flip$/.test(s)) return { form: 'until', may: false };
+  // e2 (Ral Zarek, Guest Lecturer): "Flip five coins. Target opponent skips their next X turns, where X is the number of coins that came up heads" (no call: ctx.coinHeads)
+  { const hm = /^flip (two|three|four|five|six|seven) coins$/.exec(s); if (hm && /\bwhere x is the number of coins that came up heads\b/.test(String(at || ''))) return { form: 'heads', may: false, n: { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }[hm[1]] }; }
+  // e2 (Squee's Revenge): "Choose a number. Flip a coin that many times or until you lose a flip, whichever comes first" (the chosen number caps the wins)
+  if (/^flip a coin that many times or until you lose a flip, whichever comes first$/.test(s)) return { form: 'until', may: false, max: 'chosen' };
   if (/^flip a coin for each opponent you have$/.test(s)) return { form: 'one', may: false, perOpp: true };
   if (/^flip a coin for each creature that isn'?t an? [a-z]+(?:, [a-z]+)*,? or (?:an? )?[a-z]+$/.test(s)) return { form: 'one', may: false, perCreature: true };   // e2 (Rakdos, the Showstopper: read/repeat_for_each.js 'coin_destroy' flips once per creature)   // T326 (Mutalith Vortex Beast: read/repeat_for_each.js 'flip_per_opp' flips once per opponent)
   return null;
@@ -34,7 +38,7 @@ function read(e, a, def) {
   if (!s && !lc(a && a.text) && !own) s = 'flip a coin';                      // no words anywhere: the data's fields alone
   const key = s + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
-  let rd = (s && readWords(s)) || null;
+  let rd = (s && readWords(s, lc(a && a.text))) || null;
   // T326 (Mana Clash): "You and target opponent each flip a coin. ~ deals 1 damage to each player whose coin comes up tails. Repeat
   // this process until both players' coins come up heads on the same flip.": the whole loop (effects.js flip_coin 'clash'); the
   // damage and the repeat after it are its words (rdBy)

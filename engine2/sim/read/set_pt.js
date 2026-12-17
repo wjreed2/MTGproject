@@ -16,6 +16,7 @@ const put = (e, rd) => { Object.defineProperty(e, 'rd', { value: rd, enumerable:
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
 
 const CDA = /^(?:[a-z' ,-]+? — )?(?:~|this (?:creature|card|token|permanent|vehicle))'s (power and toughness are each|power is|toughness is) equal to (.+?)(?: and its toughness is equal to that number(?: plus (\d+|[a-z]+))?)?\.?$/;
+const SHAPE_CHOICE = /^as (?:this creature|~) enters, it becomes your choice of (?:an? \d+\/\d+ creature with [a-z]+, )+(?:or )?an? \d+\/\d+ creature with [a-z]+\.?$/;   // (e2 Corrupted Shapeshifter)
 const quantityOf = (e, words) => {
   let w = words.trim(), plus = 0;
   const pm = /^(\d+|[a-z]+) plus (.+)$/.exec(w);
@@ -48,6 +49,11 @@ function early(e, a, def) {
     if (m && (!c || /^as long as a card exiled with (?:~|this creature) is a creature card$/.test(c.split(nm || '\u0000').join('~').trim()))) {
       put(e, { form: 'by', by: 'imprint', still: m[1] || null, condRead: true, _t: t }); return true;   // (parse: def.rdImprint)
     } }
+  // e2 (Corrupted Shapeshifter): "As this creature enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with
+  // vigilance, or a 0/12 creature with defender": one choice's base size (613.4b, layer 7b) on itself for as long as it stays, set
+  // as it enters (read/replacement.js runs the choice then, 614.12); the keyword beside it is grant_keyword's
+  { const pm = /^an? (\d+)\/(\d+) creature$/.exec(own.trim());
+    if (pm && a.kind === 'replacement' && SHAPE_CHOICE.test(whole.trim())) { put(e, { form: 'shape', scope: { k: 'self' }, dur: { k: 'perm' }, sp: { pt: { p: +pm[1], t: +pm[2] }, harm: false, quoted: null }, _t: t }); return true; } }
   if (/^level \d|^\d+\+? \|/m.test(whole) && !own) { put(e, { form: 'by', by: 'keyword', _t: t }); return true; }      // level up / station boxes (k7d, k7e)
   // a characteristic-defining ability: the card's own static sentence about its own size
   if (a.kind === 'static' || a.kind === 'cda') {
@@ -91,4 +97,4 @@ function parse(def) {
 }
 function read(e, a, def) { return require('./change_type').read(e, a, def); }
 
-module.exports = { parse, read, of: read, early, CDA };
+module.exports = { SHAPE_CHOICE, parse, read, of: read, early, CDA };
