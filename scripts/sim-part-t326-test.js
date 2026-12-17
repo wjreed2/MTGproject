@@ -16184,5 +16184,22 @@ row("Faces of the Past: the person picks untap: my tapped Elvish Mystic untaps, 
   check('my Elvish Mystic untapped', !mine.tapped, [mine.tapped, H.log(/Faces|tap/i, 4)]);
   check('Hill Giant untapped still', !hg.tapped);
 });
+console.log("Etched Slith: whenever it deals combat damage to a player, a +1/+1 counter on it; when you do, you may remove a counter from another target permanent or opponent");
+for (const ai of [true, false]) row(`Slith hits op: it gets a +1/+1 counter; op's Hill Giant loses one of its two +1/+1 counters, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Etched Slith'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const es = H.put('me:Etched Slith'), hg = H.put('op:Hill Giant'); hg.counters = { '+1/+1': 2 }; hg.tapped = true; H.settle();
+  if (!ai) { H.ans.may = true; H.ans.targets = ['Hill Giant']; }
+  H.turn('me', { attack: [['me:Etched Slith', 'op']] });
+  check('Slith has a +1/+1 counter', (es.counters || {})['+1/+1'] === 1, [es.counters, H.log(/Slith|counter/i, 6)]);
+  check('Hill Giant has one +1/+1 counter left', (hg.counters || {})['+1/+1'] === 1, [hg.counters, H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Etched Slith (AI): no permanent with counters, op has 3 energy: one energy removed", () => {
+  const H = mk({ me: ['Etched Slith'], op: [], op2: [] }, { ai: true, cards });
+  const es = H.put('me:Etched Slith'); const o = H.G('op'); o.you.pcounters = { energy: 3 };
+  H.turn('me', { attack: [['me:Etched Slith', 'op']] });
+  check('op has 2 energy', o.you.pcounters.energy === 2, [o.you.pcounters, H.log(/Slith|counter|energy/i, 6)]);
+  check('Slith keeps its new counter', (es.counters || {})['+1/+1'] === 1, es.counters);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

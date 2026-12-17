@@ -79,6 +79,9 @@ function readWords(s, e) {
   if ((m = new RegExp('^remove (up to )?' + NW + ' counters? from (' + TGT + ')$').exec(s))) return { form: 'any_kind', from: 'target', n: m[2] === 'x' ? 'x' : num(m[2]), upTo: !!m[1] || /^up to one /.test(m[3]) };
   if ((m = new RegExp('^remove all counters from (' + TGT + ')$').exec(s))) return { form: 'any_kind', from: 'target', n: 'all', upTo: /^up to one /.test(m[1]) };
   // "remove all counters from up to one target permanent or opponent" (Mutated Cultist): a permanent or an opponent (rd.orOpp)
+  // T326: "When you do, you may remove a counter from another target permanent or opponent." (Etched Slith): one counter of any
+  // kind, from a permanent other than this one or from an opponent (rd.orOpp, n 1: effects.js takes one counter that player has)
+  if ((m = /^(?:when you do, )?(you may )?remove (?:a|one) counter from another target permanent or opponent$/.exec(s))) return { form: 'any_kind', from: 'target', n: 1, upTo: !!m[1], orOpp: true };
   if ((m = /^remove all counters from up to one target permanent or opponent$/.exec(s))) return { form: 'any_kind', from: 'target', n: 'all', upTo: true, orOpp: true };
   if ((m = new RegExp('^remove all counters from (?:all|each) (?:permanents?|creatures?)$').exec(s))) return { form: 'any_kind', from: 'each', n: 'all' };
   if ((m = new RegExp('^remove all counters from ' + IT + '$').exec(s))) return { form: 'any_kind', from: 'it', n: 'all' };
