@@ -1854,5 +1854,18 @@ row('Ringwraiths', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Fractal Harness: enters: a 0/0 Fractal with X +1/+1 counters, the Harness attached to it; equipped creature attacks: double the +1/+1 counters on it (no target)');
+row('Fractal Harness', () => {
+  const H = mk({ me: ['Fractal Harness', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const go = H.put('me:Gray Ogre'); g.addCounter(go, '+1/+1', 3);
+  const fh = H.cast('me:Fractal Harness', { x: 2 });
+  const fr = g.bf.find(o => o.def.name === 'Fractal');
+  check('X=2: a Fractal with two +1/+1 counters, the Harness on it', !!fr && g.chars(fr).power === 2 && fh.attachedTo === fr, [!!fr, fr && g.chars(fr).power, fh.attachedTo && fh.attachedTo.def.name]);
+  fr.sick = false; H.turn('me', { attack: [['me:Fractal', 'op']] });
+  check('it attacks: its counters double (4); the Gray Ogre\'s 3 stay 3; nothing targeted', (fr.counters || {})['+1/+1'] === 4 && (go.counters || {})['+1/+1'] === 3 && !H.log(/targeting Fractal/).length, [fr.counters, go.counters, H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
