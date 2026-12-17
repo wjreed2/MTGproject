@@ -8560,6 +8560,16 @@ const OPS = {
     const rd = e.rd || RCH.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'choice not read: ' + String(rd.unread).slice(0, 80)); }
     if (rd.form === 'by') return false;   // T50: another part's code makes this choice (change_type's 'of your choice')
+    // "double the value of X" (read/choose.js 'double_x'): the X of the spell the trigger heard, still on the stack (its stack item's
+    // X: what it resolves with, its "enters with X" included; its mana value on the stack)
+    if (rd.form === 'double_x') {
+      if (ctx.announcing) return false;
+      const o = ctx.evt && ctx.evt.obj, T = g.table, it = o && o.zone === 'stack' && T ? T.stack.find(x => x.kind === 'spell' && x.obj === o) : null;
+      if (!it || !it.info || !(it.info.x > 0)) return false;
+      const was = it.info.x; it.info.x = was * 2; if (it.ctx) it.ctx.x = it.info.x; o.paidX = it.info.x; if (o.castX) o.castX *= 2;
+      g.note(`    ${o.def.name}: X ${was} → ${it.info.x}`);
+      return true;
+    }
     // "As this enters, choose …": made by Game#_entered (def.rdChoose) as it entered
     if (rd.form === 'enters') return true;
     if (rd.form === 'spell_each') return !ctx.announcing && !!(ctx.src && ctx.src.chosenTypes);   // T20: runList made it (read/choose.js spellChoice each)

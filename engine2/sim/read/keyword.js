@@ -2421,6 +2421,7 @@ function dblRead(e, a, def) {
     if (a.kind === 'replacement' && a.rdRep) return a.rdRep.form === 'damage_mod' && a.rdRep.cls && a.rdRep.cls.mult === 2 && !a.rdRep.unread ? 'yes' : 'no';
     return rd && !rd.unread && rd.form === 'replace' && rd.mod && rd.mod.mult === 2 ? 'yes' : (own || (rd && /double/i.test(String(rd.key || '')))) ? 'no' : null;
   }
+  if (e.op === 'choose') { const r = rd || require('./choose').read(e, a, def); return r && !r.unread && r.form === 'double_x' ? 'yes' : own ? 'no' : null; }   // e2: "double the value of X" (read/choose.js, Unbound Flourishing)
   if (e.op === 'add_mana') return rd && !rd.unread && rd.colours === 'double_pool' ? 'yes' : own ? 'no' : null;   // T342: mana (701.10f, Doubling Cube: read/add_mana.js)
   if (e.op === 'grant_ability' || e.op === 'branch' || e.op === 'modal') return null;   // the effects inside are walked
   return own ? 'no' : null;

@@ -254,6 +254,9 @@ function readHead(text, def) {
   // "whenever you cast a black spell or a Swamp you control enters", "… and whenever a permanent you control enters from exile"
   if ((x = /^(whenever you cast .+?) (?:or|and whenever) (?:an?|another) [a-z ]+ you control enters(?: from exile)?$/.exec(head))) { rd.pair = 'etb'; head = x[1]; }
   // "whenever you play a land or cast a spell", "whenever a player plays a land from exile or casts a spell from exile"
+  // "whenever you cast an instant or sorcery spell or activate an ability" (Unbound Flourishing): the activation half is the data's
+  // activates_ability record of the same words (read/trigger_activates_ability.js)
+  if ((x = /^(whenever you cast .+?) or activate an ability$/.exec(head))) { rd.pair = 'activates_ability'; head = x[1]; }
   if ((x = /^whenever (you|a player) plays? an? (?:legendary )?land(?: from exile)? or (casts? .+)$/.exec(head))) { rd.pair = 'landfall'; head = 'whenever ' + x[1] + ' ' + x[2]; }
   // the data files these as cast triggers; their event is another one, decided by Game#_emit's aliasOf
   if (/^whenever a spell or ability you control counters a spell$/.test(head)) return { alias: 'countered_spell', adj: {} };

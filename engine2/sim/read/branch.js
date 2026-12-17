@@ -961,6 +961,9 @@ const READ_TAIL = [
   // e2 (Squall, Gunblade Duelist): "if any of those creatures have power or toughness equal to the chosen number": the attackers at
   // that opponent, against the source's number chosen as it entered (filter.js 'those_pt_chosen')
   [/^if any of those creatures have power or toughness equal to the chosen number$/, () => ({ k: 'those_pt_chosen' })],
+  // "Whenever you cast an instant or sorcery spell or activate an ability, if that spell's mana cost or that ability's activation
+  // cost contains {X}" (Unbound Flourishing): the event's spell's printed cost, or the activated ability's cost (Game#actEvent xCost)
+  [/^if that spell'?s mana cost or that ability'?s activation cost contains \{x\}$/, () => ({ k: 'evt_x_cost' })],
   // T16: "if none of those creatures attacked you" (Firemane Commando): the attacking player's declared attackers
   [/^if none of those creatures attacked you$/, () => ({ k: 'none_attacked_you' })],
   // T16: "you draw a card if they didn't attack you that turn" (Faramir): the opponent chosen before (ctx.chosenOpp), in the

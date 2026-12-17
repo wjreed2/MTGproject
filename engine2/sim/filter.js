@@ -2158,6 +2158,7 @@ function evalRd(g, rd, ctx, src) {
       const others = g.livingOpps().map(p => p.game).filter(x => x && x !== h);
       return others.some(x => h.you.life > x.you.life);
     }
+    case 'evt_x_cost': { const ev = ctx && ctx.evt; if (!ev) return null; return ev.xCost != null ? !!ev.xCost : !!(ev.obj && ev.obj.def && ev.obj.def.cost && ev.obj.def.cost.x); }   // e2 (Unbound Flourishing)
     case 'those_pt_chosen': {   // e2 (Squall): the attacking player's creatures attacking the defender this event is about
       const ev = (ctx && ctx.evt) || {}, ag = ev.controller === 'opp' ? ev.opp && ev.opp.game : g, dg = ev.controller === 'opp' ? ev.victim : ev.opp && ev.opp.game;
       const n = src && src.chosenNumber; if (!ag || !ag.combat || !ag.attackPlan || n == null) return false;

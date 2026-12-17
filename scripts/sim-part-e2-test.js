@@ -738,5 +738,21 @@ row('Armageddon Clock', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Unbound Flourishing: a permanent spell's X doubled; an instant/sorcery or ability with {X} in its cost copied");
+row('Unbound Flourishing', () => {
+  const H = mk({ me: ['Unbound Flourishing', 'Endless One', 'Blaze', 'Crypt Rats'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Unbound Flourishing');
+  const eo = H.cast('me:Endless One', { x: 2, pool: ['C', 'C'] });
+  check('Endless One X=2: X doubled, enters with four +1/+1 counters', eo && eo.zone === 'battlefield' && ((eo.counters || {})['+1/+1'] || 0) === 4, [eo && eo.zone, eo && eo.counters, H.log(/Endless|X /, 4)]);
+  let life = o.you.life;
+  H.cast('me:Blaze', { aim: 'op', x: 2, pool: ['R', 'C', 'C'] });
+  check('Blaze X=2: copied, 4 to the opponent', o.you.life === life - 4, [life, o.you.life, H.log(/Blaze|cop/i, 5)]);
+  H.put('me:Crypt Rats'); life = o.you.life;
+  H.activate('me:Crypt Rats', 0, { x: 1, pool: ['B'] });
+  check('Crypt Rats X=1: copied, 2 to each player', o.you.life === life - 2, [life, o.you.life, H.log(/Crypt|cop/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

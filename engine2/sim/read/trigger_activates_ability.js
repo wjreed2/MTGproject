@@ -54,6 +54,9 @@ function readHead(h) {
   // creature this permanent is attached to is its source
   if (/^when you spend this mana to activate an ability$/.test(h)) return { hear: 'activates_ability', who: 'you', kinds: null, noMana: false, noTap: false, src: null, paidBySrc: true };
   if (/^whenever an ability of (?:equipped|enchanted) creature is activated$/.test(h)) return { hear: 'activates_ability', who: 'any', kinds: null, noMana: false, noTap: false, src: { enchanted: true } };
+  // "whenever you cast an instant or sorcery spell or activate an ability" (Unbound Flourishing): the cast half is the data's
+  // cast_spell record of the same words (read/trigger_cast_spell.js pair)
+  { const cm = /^whenever you cast (?:an? )?[a-z ]*?spells? or activate (an ability)$/.exec(h); if (cm) h = 'whenever you activate ' + cm[1]; }
   x = /^whenever (you|an opponent|a player) activates? (.+)$/.exec(h);
   if (!x) return { unread: h };
   const rd = { hear: 'activates_ability', who: x[1] === 'you' ? 'you' : x[1] === 'a player' ? 'any' : 'opp', kinds: null, noMana: false, noTap: false, src: null };
