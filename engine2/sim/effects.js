@@ -6485,6 +6485,7 @@ const OPS = {
     if (e.rd && e.rd.form === 'by' && e.rd.by === 'tuck') return !ctx.announcing;   // e2 (Vendilion Clique: read/tuck.js hand_pick reveals the chosen card; the may's first step, so the steps after it run)
     if (e.rd && e.rd.form === 'bid') return bidOp(g, ctx);
     if (e.rd && e.rd.form === 'roll') return false;   // T326 (read/reveal.js: runList rolled it)
+    if (e.rd && e.rd.form === 'by' && e.rd.by === 'opening') return false;   // T326 (Chancellor of the Spires: game.js openingHandActions revealed it)
     if (e.rd && e.rd.form === 'vote') return !ctx.announcing && !!ctx.votes;   // T326 (Vault 11: voteAt held the vote)
     if (e.rd && e.rd.form === 'feud') {   // T326 (Guild Feud, read/reveal.js)
       const p = chosenPlayer(g, e, ctx);

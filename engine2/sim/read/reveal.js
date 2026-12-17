@@ -137,6 +137,9 @@ function classify(e, rd, w0, at, a, def) {
   w = w.replace(/^(?:then|and|if you do),? /, '').replace(/^then /, '').replace(/^you (?=look at the top )/, '');   // (T326: "You look at the top four cards …", Witness the Future)
   // T326 (Omnath, Locus of All): "If you don't reveal it, put it into your hand." filed as "put it into your hand, whether or not you
   // reveal it": the looked-at card (ctx.last) to its owner's hand (effects.js reveal 'last_to_hand')
+  // T326 (Chancellor of the Spires): "You may reveal this card from your opening hand. If you do, at the beginning of the first
+  // upkeep, …": the reveal is made before the game (game.js openingHandActions, read/trigger_phase.js rd.opening), not by the trigger
+  if (e.op === 'reveal' && /^(?:you may )?reveal this card from your opening hand$/.test(w) && /^you may reveal this card from your opening hand\. if you do, at the beginning of the first upkeep, /.test(lc(at || ''))) return set('by', { by: 'opening', pub: true });
   if (e.op === 'reveal' && /^put it into your hand, whether or not you reveal it$/.test(w)) return set('last_to_hand', { pub: false });
   // T326 (Sigarda's Splendor): "note your life total": the life total kept on this permanent (effects.js look_at 'note_life';
   // Game#enter notes it as the permanent enters; filter.js 'noted_life')

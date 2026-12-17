@@ -16304,5 +16304,33 @@ row("Goblin Plate Mail: an Army is already there: it gets the counter and the Eq
   const armies = H.G("me").bf.filter(o => /Army/.test(o.def.name)), pms = H.G("me").bf.filter(o => o.def.name === 'Goblin Plate Mail');
   check('one Army, two counters, both Plate Mails on it', armies.length === 1 && (army.counters || {})['+1/+1'] === 2 && pms.length === 2 && pms.every(p => p.attachedTo === army), [armies.length, army && army.counters, pms.map(p => p.attachedTo && p.attachedTo.def.name)]);
 });
+// (Chancellor of the Spires: "You may reveal this card from your opening hand. If you do, at the beginning of the first upkeep, each
+// opponent mills seven cards." (read/reveal.js by 'opening'; Game#openingHandActions); "When this creature enters, you may cast target
+// instant or sorcery card from an opponent's graveyard without paying its mana cost.")
+console.log("Chancellor of the Spires: revealed from the opening hand, each opponent mills seven at the first upkeep; enters: cast an opponent's instant or sorcery free");
+for (const ai of [true, false]) row(`revealed: op and op2 each mill seven at the first upkeep only, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Chancellor of the Spires'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), o1 = H.G('op'), o2 = H.G('op2'); H.put('me:Chancellor of the Spires', 'hand'); H.settle();
+  if (!ai) H.ans.may = true;
+  g.openingHandActions(true);
+  const l1 = o1.you.library.length, l2 = o2.you.library.length, g1 = o1.you.graveyard.length, me0 = g.you.graveyard.length;
+  H.turn('me', {});
+  check('op and op2 each milled seven', l1 - o1.you.library.length === 7 && l2 - o2.you.library.length === 7 && o1.you.graveyard.length - g1 === 7, [l1 - o1.you.library.length, l2 - o2.you.library.length, H.log(/Chancellor|mill|reveal/i, 6)]);
+  check('I milled nothing', g.you.graveyard.length === me0, g.you.graveyard.length);
+  const l1b = o1.you.library.length;
+  H.turn('op', {}); H.turn('me', {});
+  check('no mill a turn later (first upkeep only)', l1b - o1.you.library.length <= 1, [l1b, o1.you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const ai of [true, false]) row(`enters with Divination in op's graveyard: cast it free, draw two, it goes to op's graveyard, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Chancellor of the Spires'], op: ['Divination'], op2: [] }, { ai, cards });
+  const g = H.G('me'); const dv = H.put('op:Divination', 'graveyard'); H.settle();
+  if (!ai) { H.ans.may = true; H.ans.targets = ['Divination']; }
+  const h0 = g.you.hand.length;
+  H.cast('me:Chancellor of the Spires', { keepTurn: true, pool: ['U', 'U', 'U', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('drew two', g.you.hand.length - h0 === 2, [g.you.hand.length - h0, H.log(/Chancellor|Divination|draw|cast/i, 6), H.asked]);
+  check("Divination back in op's graveyard", dv.zone === 'graveyard' && H.z('op', 'graveyard').includes('Divination'), [dv.zone, H.z('op', 'graveyard')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
