@@ -630,6 +630,10 @@ function formOf(a, e, def) {
     const q = /^if (?:a|any) source would deal damage to that player or a permanent that player controls, it deals (double|triple) that damage instead\.?$/i.exec(text.trim());
     if (q) return { form: 'that_damage_mod', mod: { mult: lc(q[1]) === 'triple' ? 3 : 2, add: 0, to: 'that_side', src: {}, turn: 'next' } };
   }
+  // T326 (Outmaneuver): "X target blocked creatures assign their combat damage this turn as though they weren't blocked": not a may
+  // (510.1c): the flag as_unblocked_must on each target this turn (Table#duel)
+  { const q = /^(x|one|two|three|\d+) target blocked creatures? assigns? (?:its|their) combat damage this turn as though (?:it|they) weren'?t blocked\.?$/i.exec(String(text || '').trim());
+    if (q && e && e.target) return { form: 'as_unblocked_targets', n: lc(q[1]) === 'x' ? 'x' : ({ one: 1, two: 2, three: 3 })[lc(q[1])] || +q[1] }; }
   // T326 batch 12: "Each time target permanent would deal damage to a permanent or player this turn, it deals double that damage to
   // that permanent or player instead." (Overblaze): a damage replacement this turn about the permanent chosen (Game#modDamage
   // turnDamageMods, src.thatObj, to 'any')

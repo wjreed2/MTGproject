@@ -6822,6 +6822,15 @@ const OPS = {
         for (const o of cs) if (!(o.home || g).hasSuspend(o)) { o.gainedSuspend = true; g.note(`    ${o.def.name} gains suspend`); }
         return cs.length > 0;
       }
+      case 'as_unblocked_targets': {   // T326 (Outmaneuver, read/grant_ability.js): up to N blocked attackers, as though unblocked this turn
+        const n = rd.n === 'x' ? (ctx.x || 0) : rd.n;
+        const isBl = o => { const h = o.home || g; return o.zone === 'battlefield' && !!o.attacking && !!h.combat && !!h.combat.blocked && h.combat.blocked.has(o); };
+        const tg = chosen(g, e, ctx, () => { const c = g.bf.concat(g.foreignBf()).filter(o => isBl(o) && legalTarget(g, o, ctx)); const mine = c.filter(o => !g.isForeign(o)); return mine.slice(0, n); });
+        if (ctx.announcing) return false;
+        const os = (tg || []).filter(isBl).slice(0, n);
+        for (const o of os) { (o.home || g).addMod(o, { kw: 'as_unblocked_must', until: 'eot' }); g.note(`    ${o.def.name} assigns its combat damage this turn as though it weren't blocked`); }
+        return os.length > 0;
+      }
       case 'target_damage_mod': {   // e2 (Jeska, Thrice Reborn): the target creature's combat damage to an opponent, multiplied until your next turn
         const tg = chosen(g, e, ctx, () => { const c = g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (rd.anyPerm || (o.home || g).isCreature(o)) && legalTarget(g, o, ctx)); return c.length ? (g.pilot.chooseOwnTargets(g, c, 1, { op: 'grant_ability', src: ctx.src }) || []).slice(0, 1) : []; });
         if (ctx.announcing) return false;

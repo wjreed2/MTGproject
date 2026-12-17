@@ -16530,5 +16530,21 @@ row("Dance of Many: the token dies: the Dance is sacrificed", () => {
   check('Dance of Many sacrificed', !!d && d.zone === 'graveyard', [d && d.zone, H.log(/Dance|sacrific/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Outmaneuver: "X target blocked creatures assign their combat damage this turn as though they weren't blocked." (read/grant_ability.js
+// as_unblocked_targets: the flag as_unblocked_must, no choice: Table#duel))
+console.log("Outmaneuver: X target blocked creatures deal their combat damage as though unblocked");
+for (const ai of [true, false]) row(`X=1 after op's Craw Wurm blocks my Hill Giant: op takes 3, Craw Wurm takes none, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Outmaneuver', 'Hill Giant'], op: ['Craw Wurm'], op2: [] }, { ai, cards });
+  const hg = H.put('me:Hill Giant'), cw = H.put('op:Craw Wurm'); hg.sick = false; H.settle();
+  const om = H.find('me:Outmaneuver'); H.G('me').move(om, 'hand');
+  let used = false;
+  H.resp.me = (g, v) => { if (used || v.step !== 'blockers' || v.top) return null; used = true; H.aim(g, hg); if (!ai) H.ans.targets = ['Hill Giant']; for (const m of ['R', 'C']) g.you.pool.push(m); const info = g.castable(om, 'hand'); if (info) info.x = 1; return info ? { obj: om, info } : null; };
+  const o = H.G('op'), o0 = o.you.life;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Craw Wurm': 'me:Hill Giant' } } });
+  check('Outmaneuver cast', used && om.zone === 'graveyard', [used, om.zone, H.asked]);
+  check('op took 3', o0 - o.you.life === 3, [o0 - o.you.life, H.log(/Outmaneuver|damage|blocked/i, 8)]);
+  check('Craw Wurm undamaged', !cw.damage, cw.damage);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
