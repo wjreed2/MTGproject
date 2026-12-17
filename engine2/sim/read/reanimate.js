@@ -112,11 +112,20 @@ function read(e, a, def, cl) {
     if (km) wd = km[1].replace(/\.$/, '').trim();
   }
   words = wd;
+  // T326 batch E (Deliver Unto Evil): "Choose up to four target cards in your graveyard. If you control …, return those cards to your
+  // hand.": those cards are the targets chosen as it is cast (601.2c), the return a targeted one
+  { const ch = /^choose (up to (?:two|three|four|five)) target cards in your graveyard\. if you control [^.]+, return those cards to your hand\b/.exec(lc(a && a.text).trim());
+    if (ch && words === 'return those cards to your hand' && e.target && e.target.n_targets) words = 'return ' + ch[1] + ' target cards from your graveyard to your hand'; }
   const rd = { key, own, words, form: null, gy: true };
   // "… creature cards from their graveyard that weren't put there this way" (Bringer of the Last Gift): every other one (effects.js
   // gyReturn notThisWay); the data's condition is these words
   if (/\bthat weren'?t put there this way\b/.test(lc(words))) { rd.notThisWay = true; if (e.condition && /^that weren'?t put there this way\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }
   e.rd = rd;
+  // T326 batch E (Deliver Unto Evil): "Choose up to four target cards in your graveyard. If you control a Bolas planeswalker, return
+  // those cards to your hand. Otherwise, an opponent chooses two of them. Leave the chosen cards in your graveyard and put the rest into
+  // your hand.": the targets are the first return's; an opponent (not targeted) chooses two of them to stay (effects.js gyReturn opp_keeps)
+  if (e.op === 'return_from_gy' && words === 'put the rest into your hand' && /\bchoose up to (?:two|three|four|five) target cards in your graveyard\b[^]*\botherwise, an opponent chooses (one|two|three) of them\. leave the chosen cards in your graveyard and put the rest into your hand\b/.test(lc((a && a.text) || (def && def.text) || ''))) {
+    const m = /\botherwise, an opponent chooses (one|two|three) of them\b/.exec(lc((a && a.text) || (def && def.text) || '')); Object.assign(rd, { form: 'opp_keeps', n: { one: 1, two: 2, three: 3 }[m[1]], to: 'hand' }); return rd; }
   // T224: "Put all commanders you own from the command zone and from your graveyard into your hand" (Campfire), filed as one
   // record per zone (zone_from 'command' / 'graveyard'): each moves the commanders its owner has in that zone (903.9 asks nothing:
   // effects.js gyReturn passes commanderChoice so the move to the hand stands)

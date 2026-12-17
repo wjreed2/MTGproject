@@ -15409,5 +15409,19 @@ for (const ai of [true, false]) row(`Hill Giant paid with {R} and the Apprentice
   check('Apprentice sacrificed, Memnite discarded', ap.zone === 'graveyard' && mm.zone === 'graveyard', [ap.zone, mm.zone]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Deliver Unto Evil: "Choose up to four target cards in your graveyard. If you control a Bolas planeswalker, return those cards to your
+// hand. Otherwise, an opponent chooses two of them. Leave the chosen cards in your graveyard and put the rest into your hand."
+// (read/reanimate.js opp_keeps))
+console.log('Deliver Unto Evil: up to four target cards in your graveyard; no Bolas: an opponent keeps two there, the rest to your hand');
+for (const ai of [true, false]) row(`four targeted: two stay, two to my hand; the spell exiled, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Deliver Unto Evil', 'Hill Giant', 'Gray Ogre', 'Memnite', 'Shock'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const cs = ['Hill Giant', 'Gray Ogre', 'Memnite', 'Shock'].map(n => H.put('me:' + n, 'graveyard')); H.settle();
+  if (!ai) H.ans.targets = ['Hill Giant', 'Gray Ogre', 'Memnite', 'Shock'];
+  H.cast('me:Deliver Unto Evil', { pool: ['B', 'C', 'C'] }); H.settle();
+  const hand = cs.filter(o => o.zone === 'hand'), gy = cs.filter(o => o.zone === 'graveyard');
+  check('two to my hand, two stay', hand.length === 2 && gy.length === 2, [cs.map(o => o.def.name + ':' + o.zone), H.log(/Deliver|chooses|stay/i, 6)]);
+  check('Deliver Unto Evil exiled', H.find('me:Deliver Unto Evil', ['exile']) != null, H.log(/Deliver/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

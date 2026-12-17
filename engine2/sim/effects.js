@@ -12716,6 +12716,21 @@ function gyReturn(g, e, ctx) {
 
   if (!rd || rd.form === 'unread' || !rd.form) return skip(g, ctx, 'graveyard return not read: ' + String((rd && rd.unread) || e.text || '').slice(0, 100));
   if (rd.form === 'by') return false;
+  // T326 batch E (Deliver Unto Evil; read/reanimate.js opp_keeps): the cards the return before it targeted; an opponent chooses n of
+  // them to stay in the graveyard (as Gifts Ungiven's chooser: pilot.chooseForOther), the rest still there go to the hand
+  if (rd.form === 'opp_keeps') {
+    if (ctx.announcing) return false;
+    const pk = [...((ctx.picked && ctx.picked.entries()) || [])].find(([k]) => k && k !== e && k.op === 'return_from_gy' && k.target && k.target.n_targets > 1);
+    const cards = pk ? [].concat(pk[1] || []).filter(o => o && o.zone === 'graveyard' && g.you.graveyard.includes(o)) : [];
+    if (!cards.length) { g.note('    no targeted card left: nothing returns'); return false; }
+    const op = g.livingOpps ? g.livingOpps().filter(p => !p.dead)[0] : null, ch = op ? seatGame(g, op) : null;
+    const k = Math.min(rd.n, cards.length);
+    let keep = k >= cards.length ? cards.slice() : ch && ch.pilot.chooseForOther ? (ch.pilot.chooseForOther(ch, cards.slice(), k, g, 'graveyard', ctx.src) || []) : cards.slice(0, k);
+    keep = [...new Set(keep)].filter(o => cards.includes(o)).slice(0, k); for (const o of cards) if (keep.length < k && !keep.includes(o)) keep.push(o);
+    g.note(`    ${ch ? ch.name : 'an opponent'} chooses ${keep.map(o => o.def.name).join(', ') || 'nothing'} to stay; the rest to the hand`);
+    let did = false; for (const o of cards) if (!keep.includes(o)) { g.move(o, 'hand'); did = true; }
+    return did;
+  }
   // e2 (O-Kagachi Made Manifest): the defending player picks a [nonland] card in your graveyard (as an opponent would: the
   // the pilot's 'gift' choice, as Drana's opp_choose); it returns to your hand and is "that card" for the steps after (ctx.last)
   if (rd.form === 'opp_choice') {
