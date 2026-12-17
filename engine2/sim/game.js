@@ -5167,9 +5167,9 @@ class Game {
     return p && this.mayAttackAt(o, p) ? p : null;
   }
   /** T326 (Gideon Jura +2): the planeswalker this player's creatures must attack this turn if able ({ walker, p: its controller's opp entry }), or null. */
-  walkerReqNow() {
+  walkerReqNow(o) {
     const T = this.table; if (!T || T.active !== this) return null;
-    for (const x of this.walkerReq || []) if (x.seq === (this.turnSeq || 0) && x.walker.zone === 'battlefield' && !x.walker.phasedOut) {
+    for (const x of this.walkerReq || []) if (x.seq === (this.turnSeq || 0) && x.walker.zone === 'battlefield' && !x.walker.phasedOut && (!x.obj || x.obj === o)) {   // (T326: an entry of one creature, Gideon, Battle-Forged)
       const w = x.walker, wg = w.home || T.games.find(h => h.bf.includes(w)), p = wg && this.livingOpps().find(q => q.game === wg);
       if (p && this.attackable(w)) return { walker: w, p };
     }
@@ -5197,7 +5197,7 @@ class Game {
     if (this.sameNameGoader(o)) return true;                                   // T326 Mocking Doppelganger
     if (this.gambitNow(o) || (o.mustAttackAfter != null && this.combatsBegun > o.mustAttackAfter)) return true;
     if (this.attackAtNow(o)) return true;                                       // P54g: "attacks that player / you ... if able"
-    { const wr = this.walkerReqNow(); if (wr && this.isCreature(o) && this.mayAttackAt(o, wr.p, wr.walker)) return true; }   // T326 Gideon Jura
+    { const wr = this.walkerReqNow(o); if (wr && this.isCreature(o) && this.mayAttackAt(o, wr.p, wr.walker)) return true; }   // T326 Gideon Jura
     if (this.cardMust(o).some(x => !x.ifOther)) return true;                   // P44d: "attacks each combat if able" printed (read/restriction.js mustCard)
     return this.hasKw(o, 'must_attack');
   }
@@ -5269,7 +5269,7 @@ class Game {
     for (const o of enc) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, o.encoreAt); }
     for (const o of goaded) {
       { const at = this.attackAtNow(o); if (at) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, at); if (this.walkerPlan) this.walkerPlan.delete(o); continue; } }   // P54g: that player
-      { const wr = this.walkerReqNow(); if (wr && this.mayAttackAt(o, wr.p, wr.walker)) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, wr.p); this.walkerPlan = this.walkerPlan || new Map(); this.walkerPlan.set(o, wr.walker); continue; } }   // T326: Gideon Jura
+      { const wr = this.walkerReqNow(o); if (wr && this.mayAttackAt(o, wr.p, wr.walker)) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, wr.p); this.walkerPlan = this.walkerPlan || new Map(); this.walkerPlan.set(o, wr.walker); continue; } }   // T326: Gideon Jura
       const gb = this.gambitNow(o), eq = (T && T.games.find(h => h !== this && h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped'))) || this.sameNameGoader(o);   // (T326: or a same-name goad)
       const gd = o.goad ? o.goad : eq ? { by: eq } : null, by = gb ? gb.by : gd ? gd.by : null;
       const living = this.livingOpps(), others = living.filter(p => p.game !== by);

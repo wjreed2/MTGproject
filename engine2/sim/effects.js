@@ -8945,6 +8945,19 @@ const OPS = {
       g.note(`    during ${h.name}'s next turn, ${h.name}'s creatures attack ${ctx.src.def.name} if able`);
       return true;
     }
+    if (rd.form === 'attack_walker_one' && g.table) {   // T326 (Gideon, Battle-Forged): that creature attacks this planeswalker in its controller's next turn
+      const f = (e.target && e.target.object) || {};
+      const [o] = chosen(g, e, ctx, () => {
+        const cands = g.foreignBf().filter(x => (x.home || g).isCreature(x) && !hexBars(g, x) && !(x.home || g).hasKw(x, 'shroud') && F.matches(g, Object.assign({}, f, { controller: null }), x, ctx.src));
+        return cands.length && g.pilot.chooseMustAttackTarget ? [g.pilot.chooseMustAttackTarget(g, cands)].filter(Boolean) : cands.slice(0, 1);
+      });
+      if (ctx.announcing) return true;   // (up to one: none is a legal choice)
+      if (!o || o.zone !== 'battlefield' || !ctx.src) return false;
+      const h = o.home || g; if (h === g) return false;
+      h.walkerReq = (h.walkerReq || []).filter(x => x.walker.zone === 'battlefield').concat({ walker: ctx.src, ctl: g, seq: (h.turnSeq || 0) + 1, obj: o });
+      g.note(`    during ${h.name}'s next turn, ${o.def.name} attacks ${ctx.src.def.name} if able`);
+      return true;
+    }
     if (rd.form === 'attack_next_combat' && g.table) {
       const f = (e.target && e.target.object) || {};
       const [o] = chosen(g, e, ctx, () => {

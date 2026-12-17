@@ -1695,6 +1695,13 @@ function keywordTriggers(def) {
   }
   // T326 (Crimson Fleet Commodore): "you become the monarch" filed as a grant_ability with keyword 'monarch': the action (724,
   // read/become_monarch.js)
+  // T326 (Kytheon, Hero of Akros): "exile Kytheon, then return him to the battlefield transformed under his owner's control" filed as
+  // an exile, a play_from_zone of the return's words and a wordless transform_flip: the return is the transform_flip's (read/
+  // transform_flip.js 'return', from the card the exile moved), as the data files Chandra, Fire of Kaladesh's same words
+  for (const z of ['triggers', 'activated']) for (const r of def[z] || []) { const es = r.a && r.a.effects; if (!Array.isArray(es)) continue;
+    for (let i = 1; i + 1 < es.length; i++) { const p = es[i], q = es[i + 1];
+      if (p && q && p.op === 'play_from_zone' && q.op === 'transform_flip' && !q.text && es[i - 1] && es[i - 1].op === 'exile' && /^return (?:him|her|it|them) to the battlefield transformed under (?:his|her|its|their) owner'?s control\.?$/i.test(String(p.text || '').trim())) {
+        es.splice(i, 2, Object.assign({}, q, { text: p.text })); } } }
   for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
     // T326: a cleave card's bracketed "with <keyword>" the data dropped from what it counts or aims at (Winged Portent: "for each
     // creature you control [with flying]" filed as every creature): the printed spell's words keep it (cleaveDef removes it)

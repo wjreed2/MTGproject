@@ -2599,6 +2599,9 @@ function evalRd(g, rd, ctx, src) {
         case 'attacked_token': return !!g.attackedThisTurn && g.attackedTokenKey === g.turnKey && (!g.table || g.table.active === g);   // T20 (Neyali)
         // P33c: the active player is the only one who attacks; each seat's counters are reset at every turn (Table)
         case 'any_attacked': { const a = g.table ? g.table.active : g; const did = !!(a && a.attackedThisTurn); return rd.neg ? !did : did; }
+        case 'self_and_attacked': { if (!src) return undefined; const h0 = src.home || g, tk = h0.turnKey; if (src.attackedKey !== tk) return false;
+          const xs = new Set(((h0.combat && h0.combat.attackers) || []).concat(h0.bf.filter(o => o.attackedKey === tk))); xs.delete(src);
+          return [...xs].filter(o => o.attackedKey === tk).length >= rd.n; }
         case 'self_attacked': { if (!src) return undefined; const did = src.attackedKey === (src.home || g).turnKey; return rd.neg ? !did : did; }
         case 'you_hurt': return g.you.hurtKey === g.dmgKey() && (g.you.hurtN || 0) >= rd.n;
         case 'pl_cmb': { const k = g.dmgKey(), ps = g.table ? g.table.games.map(h => h.you) : [g.you]; return ps.some(r => r.cmbKey === k && (r.cmbN || 0) >= rd.n); }   // Sidequest: Play Blitzball

@@ -1134,6 +1134,9 @@ const READ_TAIL = [
   // T21: "as long as it attacked this turn" (Agent Frank Horrigan: a static of its own), "if you've lost life this turn" /
   // "as long as you've lost life this turn" (Essence Channeler): the controller lost any life this turn (Game#lostThisTurn)
   [/^as long as (?:it|this creature) attacked this turn$/, () => ({ k: 'turn', what: 'self_attacked', neg: false })],
+  // T326 (Kytheon, Hero of Akros): "At end of combat, if Kytheon and at least two other creatures attacked this combat" (the data's
+  // trigger condition holds the head): it attacked, and N others did (filter.js self_and_attacked: this combat's attackers)
+  [/^(?:at end of combat, )?if (?!(?:a|an|that|target|another|no)\b)([a-z][a-z ,'-]*?) and at least (two|three|four|\d+) other creatures attacked this combat$/, (m, t, raw) => (/^(?:it|this creature)$/.test(m[1]) || nameWord(m[1].split(' ')[0], raw) ? { k: 'turn', what: 'self_and_attacked', n: num(m[2]), neg: false } : null)],
   [/^if (?!(?:a|an|that|target|another|no)\b)([a-z][a-z ,'-]*?) attacked this combat$/, (m, t, raw) => (/^(?:it|this creature)$/.test(m[1]) || nameWord(m[1].split(' ')[0], raw) ? { k: 'turn', what: 'self_attacked', neg: false } : null)],   // Tolsimir (one combat a turn, as a rule)
   [/^if this (creature|permanent|artifact|enchantment) is still on the battlefield$/, m => ({ k: 'self_zone', name: 'this ' + m[1], zones: ['battlefield'] })],   // T326 (Auratouched Mage)
   [/^if (?!(?:a|an|that|target|another|no|it)\b)([a-z][a-z ,'-]*?) is still on the battlefield$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) ? { k: 'self_zone', name: m[1], zones: ['battlefield'] } : null)],   // Shirei

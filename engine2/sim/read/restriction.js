@@ -1038,6 +1038,11 @@ function read(e, a, def, where) {
   { const nm = lc(String((def && def.name) || '').split(' // ')[0]);
     const wm = /^during target opponent'?s next turn, creatures that player controls attack (.+?) if able\.?$/i.exec(lc(e.text || '').trim());
     if (!rd.form && rd.k === 'must_attack' && wm && (wm[1] === nm || wm[1] === 'this planeswalker') && def && def.isPlaneswalker && e.target && e.target.who === 'target_opponent') { rd.form = 'attack_walker_next'; delete rd.unread; } }
+  // T326 (Gideon, Battle-Forged +2): "Up to one target creature an opponent controls attacks Gideon during its controller's next turn
+  // if able" (508.1d): that one creature, in each combat of its controller's next turn (Game#walkerReqNow, the entry's obj)
+  { const fn = String((def && def.name) || '').split(' // ').map(x => lc(x).trim()).filter(Boolean), ns = fn.concat(fn.map(x => x.split(', ')[0]));
+    const wm = /^attacks (.+?) during its controller'?s next turn if able\.?$/i.exec(lc(e.text || '').trim());
+    if (!rd.form && rd.k === 'must_attack' && wm && (ns.includes(wm[1]) || wm[1] === 'this planeswalker') && def && (def.isPlaneswalker || /\bplaneswalker\b/i.test(String((def.back && def.back.typeLine) || def.backTypeLine || ''))) && e.target && e.target.n_targets === 1 && e.target.object && e.target.object.controller === 'opp') { rd.form = 'attack_walker_one'; delete rd.unread; } }
   const r = !rd.form && (onResolution(e, at, ot) || onceOf(e, a, at, String(e.text || at), def));
   if (r) { Object.assign(rd, r); if (where === 'static' && (rd.st || readByPrinted(e, a, def))) delete rd.unread; }   // a static is read by its class, not by a resolution form
   // T288 (detector): "each creature attacks each combat if able and attacks a player other than you if able" (Maximum Carnage)

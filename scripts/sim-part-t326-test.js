@@ -14974,5 +14974,37 @@ for (const ai of [true, false]) row(`op Shocks me: prevented; op takes 2, I draw
   check('I drew 2', g.you.hand.length - h0 === 2, [h0, g.you.hand.length]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (T326 day D, Kytheon, Hero of Akros: "At end of combat, if Kytheon and at least two other creatures attacked this combat, exile
+// Kytheon, then return him to the battlefield transformed under his owner's control." (cards.js the return as transform_flip;
+// read/branch.js self_and_attacked); Gideon, Battle-Forged +2: "Up to one target creature an opponent controls attacks Gideon during
+// its controller's next turn if able." (read/restriction.js attack_walker_one; Game#walkerReqNow, that one creature))
+{ const KY = 'Kytheon, Hero of Akros // Gideon, Battle-Forged';
+console.log("Kytheon, Hero of Akros: end of combat, he and two others attacked: Gideon, Battle-Forged; Gideon +2: that creature attacks Gideon next turn");
+for (const n of [2, 1]) row(`Kytheon attacks with ${n} other(s): ${n >= 2 ? 'transformed' : 'stays Kytheon'}`, () => {
+  const others = ['Hill Giant', 'Gray Ogre'].slice(0, n);
+  const H = mk({ me: [KY].concat(others), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ky = H.put('me:' + KY); for (const x of others) H.put('me:' + x); H.settle();
+  for (const x of g.bf) { x.sick = false; x.summonSick = false; x.enteredTurn = -1; }
+  H.turn('me', { attack: [KY].concat(others).map(x => ['me:' + x, 'op']) });
+  const nm = (g.bf.find(x => /Kytheon|Gideon/.test(x.def.name)) || {}).def;
+  check(n >= 2 ? 'Gideon, Battle-Forged now' : 'still Kytheon', nm && (n >= 2 ? nm.name === 'Gideon, Battle-Forged' : /Kytheon/.test(nm.name)), [nm && nm.name, H.log(/Kytheon|Gideon|attack|exile|transform/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Gideon +2 on op's Hill Giant: on op's next turn it attacks Gideon; op's Gray Ogre is not forced", () => {
+  const H = mk({ me: [KY], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const ky = H.put('me:' + KY); const hg = H.put('op:Hill Giant'), go = H.put('op:Gray Ogre'); H.settle();
+  g.transform(ky); H.settle(); const gd = g.bf.find(x => x.def.name === 'Gideon, Battle-Forged'); if (gd) gd.counters = Object.assign({}, gd.counters, { loyalty: 3 });   // (transformed on the battlefield: no loyalty of its own, 712.14)
+  check('Gideon, Battle-Forged', !!gd, H.bf('me'));
+  for (const x of o.bf) x.sick = false;
+  const l0 = gd.counters.loyalty;
+  H.activate('me:Gideon, Battle-Forged', 0, { loyalty: true, aim: 'op:Hill Giant' });
+  check('+2', gd.counters.loyalty === l0 + 2, [l0, gd.counters.loyalty, H.log(/Gideon/i, 4)]);
+  const l1 = gd.counters.loyalty, life = g.you.life;
+  H.turn('op', {});
+  check('Hill Giant attacked Gideon (3 loyalty)', hg.attackedKey === o.turnKey && l1 - gd.counters.loyalty === 3, [hg.attackedKey === o.turnKey, gd.counters.loyalty, H.log(/attack|Gideon/i, 8)]);
+  check('Gray Ogre not forced', go.attackedKey !== o.turnKey, H.log(/attack/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
