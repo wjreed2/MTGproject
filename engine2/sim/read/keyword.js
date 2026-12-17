@@ -1928,9 +1928,7 @@ SPECIAL.saddle = (def, lines) => {
   if (!n) return { unread: lines.find(l => /\bsaddle\b/i.test(l)) || '(no printed line)' };
   const wants = lines.some(l => !/^saddle \d+$/i.test(l.trim()) && /\bsaddled\b/i.test(l));
   // "a creature that saddled it this turn" (Giant Beaver, Fortune, Calamity, The Gitrog, Rambling Possum): Game#saddle keeps
-  // mount.saddledBy, but no filter reads it yet: unread
-  const riders = lines.find(l => /\bthat saddled (?:it|this|~)\b/i.test(l));
-  if (riders) return { unread: riders };
+  // mount.saddledBy; filter.js reads the words (e2), and each line's own effect reader says what it can't read
   return { param, restriction: null, cost: null, n, wants };
 };
 DONE.push('saddle');

@@ -2238,7 +2238,7 @@ function connive(g, e, ctx, rd) {
     const picks = h.pilot.chooseDiscard(h, Math.min(n, h.you.hand.length)) || [];
     let nonland = 0;
     for (const c of picks) if (!c.def.isLand) nonland++;
-    h.discardAll(picks);   // P31d: one batch
+    h.discardAll(picks, { effect: true });   // P31d: one batch
     if (nonland && o.zone === 'battlefield') (o.home || g).putCounters(o, { '+1/+1': nonland }, { by: h });
     h.emit('connives', { obj: o, nonland, amount: n });
     any = true;
@@ -2256,7 +2256,7 @@ function rummage(g, e, ctx, rd, kind) {
     if (!g.you.hand.length || !g.pilot.wantsDiscard(g, 1)) { g.note('    learns nothing'); return false; }
     const d = (g.pilot.chooseDiscard(g, 1) || [])[0];
     if (!d) return false;
-    g.discard(d); g.note(`    learns: discards ${d.def.name} to draw a card`);
+    g.discard(d, { effect: true }); g.note(`    learns: discards ${d.def.name} to draw a card`);
     g.draw(1, { src: ctx.src });
     return true;
   }
@@ -2427,7 +2427,7 @@ function discardNow(g, e, ctx, rd) {
     }
     if (k > hand.length || (!picks.length && rd.form !== 'hand' && !rd.upTo && !rd.any && !rd.may)) { couldnt++; couldntWho.push(h); }
     const done = [];
-    done.push(...h.discardAll(picks.filter(o => o.zone === 'hand'), { by: g, random: !!rd.random }));   // P31d: one batch
+    done.push(...h.discardAll(picks.filter(o => o.zone === 'hand'), { by: g, random: !!rd.random, effect: true }));   // P31d: one batch
     if (done.length) g.note(`    ${h.name} discards ${done.length === 1 ? done[0].def.name : done.length + ' cards'}${rd.random ? ' at random' : ''}`);
     by.set(h, done); all.push(...done);
     h.flush && h !== g && h.flush();
@@ -6979,8 +6979,9 @@ const OPS = {
     if (rd.form === 'found_aura') {   // T326 (Auratouched Mage, read/attach.js): the Aura card the search found, from the library onto the source
       if (ctx.announcing) return false;
       const t = ctx.src, o = [].concat(ctx.last || []).find(x => x && x.def && x.def.isAura && x.zone === 'library' && g.you.library.includes(x));
-      if (!o || !t || t.zone !== 'battlefield' || g.enchantOk(Object.assign({}, o, { home: g, attachedTo: null, zone: 'stack' }), t, { untargeted: true }) !== true) return false;
-      g.move(o, 'battlefield');
+      const mix = () => { if (rd.shuffle) g.shuffle(g.you.library); };   // (e2: "…, then shuffle": the library after the card is put)
+      if (!o || !t || t.zone !== 'battlefield' || g.enchantOk(Object.assign({}, o, { home: g, attachedTo: null, zone: 'stack' }), t, { untargeted: true }) !== true) { mix(); return false; }
+      g.move(o, 'battlefield'); mix();
       if (o.zone !== 'battlefield') return false;
       g._auraLand(o, { auraPick: { host: t } }); g.dirty();
       g.note(`    put ${o.def.name} onto the battlefield attached to ${t.def.name}`);
@@ -7784,6 +7785,19 @@ const OPS = {
     }
     // T144 (read/modal.js 'villain', 701.56): each player facing the villainous choice picks one option as it resolves (each
     // opponent in turn order); the option runs with that player as "that player" / "they"
+    // e2 (read/modal.js chose_modes, Master of Ceremonies): after the choice round (voteAt), each option's step for you and for
+    // each player who chose it ("you and that player each …"), options in printed order, choosers in turn order
+    if (rd.form === 'chose_modes') {
+      if (ctx.announcing) return false;
+      const V = ctx.votes; if (!V || !V.byVoter) return skip(g, ctx, 'no choices were made: ' + rd.opts.join(', '));
+      let did = false;
+      rd.opts.forEach((opt, i) => { for (const { voter: h } of V.byVoter.filter(x => x.vote === opt)) {
+        if (!h || h.eliminated) continue;
+        did = run(g, [rd.each[i]], ctx) || did;
+        if (h !== g) { const p = g.opps.find(x => x.game === h) || null; did = run(h, [rd.each[i]], Object.assign(Object.create(ctx), { voter: h, tpLast: p ? { opp: p } : { self: true } })) || did; }
+      } });
+      return did;
+    }
     if (rd.form === 'villain') {
       if (ctx.announcing) return false;
       // T198: 'target' the opponent chosen as it was cast (announce), 'owner' the owner of what the effect before it targeted (you
@@ -8014,7 +8028,7 @@ const OPS = {
       for (let r = 0; r <= rd.times && !g.over; r++) {
         for (const p of g.livingOpps()) { const h = p.game; if (!h || p.dead || h.eliminated || h.over) continue;
           const c = h.you.hand.length && h.pilot.chooseDiscardOrLife ? h.pilot.chooseDiscardOrLife(h, rd.life, ctx.src) : null;
-          if (c && h.you.hand.includes(c)) { h.discardAll([c], { by: g }); } else h.loseLife(rd.life);
+          if (c && h.you.hand.includes(c)) { h.discardAll([c], { by: g, effect: true }); } else h.loseLife(rd.life);
           did = true; }
       }
       return did;
@@ -10793,6 +10807,11 @@ function exilePermanents(g, e, ctx, rd, f) {
     blown(o);
   });
   if (air && did && !ctx.announcing) g.bend('air');
+  if (did && rd.withSaddler && !ctx.announcing && ctx.src) {   // e2 (Fortune): the creature that saddled it, up to one
+    const src = ctx.src, home = src.home || g;
+    const rider = src.saddledKey === home.turnKeyOf() ? (src.saddledBy || []).filter(o => o.zone === 'battlefield' && o !== src)[0] : null;
+    if (rider) { const hh = rider.home && rider.home !== g ? rider.home : g; if (hh.move(rider, 'exile', opts) || rider.zone === 'exile') (ctx.exiled = ctx.exiled || []).push(rider); else ownCard(rider); }
+  }
   if (did && !ctx.announcing && !blink && (ctx.exiled || []).length) ctx.last = ctx.exiled.filter(o => o.zone === 'exile');   // "that card" next (Hostage Taker's "you may cast that card")
   return did;
 }
@@ -14438,7 +14457,7 @@ const RVOTE = require('./read/vote');
 function voteAt(g, ctx) {
   if (ctx.announcing || ctx.votes !== undefined) return;
   const text = String(ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def && ctx.src.def.text) || '');
-  if (!/\bvotes for\b|\bchooses [a-z][a-z' -]* or\b/i.test(text)) return;   // (T344: a choice round, read/vote.js CHOICE)
+  if (!/\bvotes for\b|\bchooses [a-z][a-z' ,-]* or\b/i.test(text)) return;   // (e2: "money, friends, or secrets")   // (T344: a choice round, read/vote.js CHOICE)
   const V = RVOTE.of(text);
   if (!V) return;
   if (V.unread) { ctx.votes = null; skip(g, ctx, 'vote not read: ' + V.unread); return; }
@@ -14605,7 +14624,7 @@ function payEither(g, ctx, ways) {
   const k = pick ? pick.way : -1, o = pick && pick.obj;
   if (k < 0 || !opts[k] || !opts[k].cands.includes(o)) { g.note(`    ${g.name} declines: ${ways.map(w => w.act + ' ' + w.kind).join(' or ')}`); return -1; }
   if (opts[k].act === 'sacrifice') { if (!g.sacrifice(o)) return -1; }
-  else { g.note(`    discards ${o.def.name}`); g.discard(o); }
+  else { g.note(`    discards ${o.def.name}`); g.discard(o, { effect: true }); }
   if (g.table) g.table.settle(); else if (g.sba) g.sba();
   return k;
 }
