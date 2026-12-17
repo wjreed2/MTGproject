@@ -76,8 +76,9 @@ function readWords(s, def, a) {
     const host = m[5] ? (m[5] === 'that creature' ? 'that' : m[5] === 'it' ? 'it' : 'self') : 'target';
     const aText = lc(a && a.text);
     const spellIt = host === 'it' && /^target creature\b/.test(aText) && !/\bchoose\b/.test(aText) && (aText.match(/\btarget\b/g) || []).length === 1;
-    if (host !== 'target' && host !== 'self' && !(a && a.kind === 'triggered') && !spellIt) return null;   // (a spell's "it" is a chosen object no field holds: Armed and Armored)
-    return Object.assign({ form: 'any_to', wKinds: m[2].replace(/s\b/g, '').split(' and '), host, kind: m[3] ? m[3].replace(/ /g, '_') : 'creature', whose: m[4] ? 'you' : 'any', may }, m[1] === 'all' ? { all: true } : {}, spellIt ? { spellIt: true } : {});
+    const choseIt = host === 'it' && /\bchoose an? [a-z]+ you control\. attach any number of equipment you control to it\b/.test(aText) && !/\btarget\b/.test(aText);   // (e2 Armed and Armored: read/choose.js own_pick, ctx.last)
+    if (host !== 'target' && host !== 'self' && !(a && a.kind === 'triggered') && !spellIt && !choseIt) return null;   // (a spell's "it" is a chosen object no field holds: Armed and Armored)
+    return Object.assign({ form: 'any_to', wKinds: m[2].replace(/s\b/g, '').split(' and '), host, kind: m[3] ? m[3].replace(/ /g, '_') : 'creature', whose: m[4] ? 'you' : 'any', may }, m[1] === 'all' ? { all: true } : {}, spellIt || choseIt ? { spellIt: true } : {});
   }
   // T314: "attach all Equipment on the battlefield to it" (Vulshok Battlemaster): every Equipment of every player that can go
   // there, nobody chooses; control does not change (701.3). any_to with all + wAny (the wearers of every seat)

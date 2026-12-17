@@ -2055,5 +2055,23 @@ row('Eumidian Wastewaker', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
+row('Armed and Armored', () => {
+  const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const dw = H.put('me:Dwarven Blastminer'); H.put('me:Hill Giant'); const bs = H.put('me:Bonesplitter'), lw = H.put('me:Loxodon Warhammer'), sc = H.put("me:Smuggler's Copter");
+  H.cast('me:Armed and Armored');
+  check('both Equipment attached to the Dwarf (not the Hill Giant)', bs.attachedTo === dw && lw.attachedTo === dw, [bs.attachedTo && bs.attachedTo.def.name, lw.attachedTo && lw.attachedTo.def.name, H.log(/Armed|chooses|attach/i, 6)]);
+  check("Smuggler's Copter is an artifact creature this turn", g.isCreature(sc), g.chars(sc).types && [...g.chars(sc).types]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Armed and Armored: no Dwarf', () => {
+  const H = mk({ me: ['Armed and Armored', 'Bonesplitter', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Hill Giant'); const bs = H.put('me:Bonesplitter');
+  H.cast('me:Armed and Armored');
+  check('no Dwarf: nothing attached', !bs.attachedTo, bs.attachedTo && bs.attachedTo.def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -9361,8 +9361,8 @@ const OPS = {
     // so), for the damage redirect after it (ctx.last / ctx.aimed). The AI takes the one best able to take it: indestructible, then
     // the greatest toughness.
     if (rd.form === 'own_pick') {
-      const cands = () => g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && (!rd.targeted || legalTarget(g, o, ctx)));
-      const val = o => (g.hasKw(o, 'indestructible') ? 1000 : 0) + (g.chars(o).toughness || 0);
+      const cands = () => g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o) && (!rd.sub || F.hasSub(g, o, rd.sub)) && (!rd.targeted || legalTarget(g, o, ctx)));   // (e2 Armed and Armored: rd.sub, a Dwarf)
+      const val = o => rd.forEquip ? (g.hasKw(o, 'summoning sickness') ? 0 : 0) + (g.chars(o).power || 0) * 2 + (g.chars(o).toughness || 0) : (g.hasKw(o, 'indestructible') ? 1000 : 0) + (g.chars(o).toughness || 0);
       const pickOne = () => { const c = cands().sort((x, y) => val(y) - val(x)); if (!c.length) return []; return ((g.isHuman && g.pilot.chooseCreatures ? g.pilot.chooseCreatures(g, c, 1, 'redirect', ctx) : null) || c).filter(o => c.includes(o)).slice(0, 1); };   // (the person chooses; the AI the first)
       let o = null;
       if (rd.targeted) { const p = chosen(g, e, ctx, pickOne); if (ctx.announcing) return false; o = (p || [])[0] || null; if (o && (o.zone !== 'battlefield' || !legalTarget(g, o, ctx))) o = null; }
