@@ -136,6 +136,8 @@ function interpretText(text) {
           if (!/^(?:this creature|it|~|a legendary creature)$/.test(who) && !(src && (lc(src.def.name) === who || lc(src.def.name).split(',')[0] === who))) { if (src) g.skip(src.def.frontName || src.def.name, 'filter: blocked by ' + who); return false; }
           return paired(g, o).some(x => who === 'a legendary creature' ? !!x.def.isLegendary : x === src); }); } }
     eat(/\b(?:that |which )?blocked or (?:was|were) blocked this turn\b/g, (g, o) => paired(g, o).length > 0);
+    // e2 (Wall of Nets): "all creatures blocked by this creature" (at end of combat): the attackers it blocked this combat
+    eat(/\b(?:that (?:are|were) )?blocked by (?:this creature|~)$/g, (g, o, src) => !!src && paired(g, o).includes(src) && !!o.attacking);
     // "target creature it's blocking" (Wall of Vipers), "creature this creature is blocking" (Wall of Corpses): an attacker the source blocks now
     eat(/\b(?:that )?(?:it'?s|it is|this creature is) blocking\b/g, (g, o, src) => !!src && !!o.attacking && paired(g, o).includes(src) && inCombat(g, src));
     // "; it can't be regenerated" folded into a filter's words (Molder, Toxin Sliver): the destroy's rider (read/destroy.js noRegen)

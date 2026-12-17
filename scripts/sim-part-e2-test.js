@@ -2936,6 +2936,17 @@ row("Teferi's Veil", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Wall of Nets: at end of combat, exile all creatures it blocked; when it leaves, they return');
+row('Wall of Nets', () => {
+  const H = mk({ me: ['Wall of Nets'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const W = H.put('me:Wall of Nets'); const hg = H.put('op:Hill Giant'); hg.sick = false;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Wall of Nets': 'op:Hill Giant' } } });
+  check('Wall of Nets blocked Hill Giant; at end of combat it is exiled', hg.zone === 'exile', [hg.zone, H.log(/Wall of Nets|Hill Giant|block/, 8)]);
+  g.destroy(W); H.settle();
+  check('Wall of Nets leaves: Hill Giant returns under op\'s control', hg.zone === 'battlefield' && hg.home === H.G('op'), [hg.zone, H.log(/Hill Giant|return/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
