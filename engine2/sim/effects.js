@@ -13300,6 +13300,12 @@ function dealDamage(g, e, ctx) {
     case 'volunteer': break;   // below: whoever takes it
     case 'aim': to = (ctx.dmgAimed || []).slice(); break;
     case 'per_opp': to = (ctx.dmgAimed || []).slice(); break;
+    case 'random_perm': {   // T326 (Cinderheart Giant, read/damage.js): one of the opponents' permanents of that type, at random
+      const ty = rd.randomPerm, c = (T ? g.livingOpps().flatMap(p => (p.game ? p.game.bf : [])) : []).filter(o => o.zone === 'battlefield' && (ty === 'permanent' || (ty === 'creature' ? (o.home || g).isCreature(o) : o.def.types.has(ty))));
+      const o = c.length ? randomPick(g, c, 1)[0] : null;
+      if (o) { g.note(`    ${cardName(ctx)}: chooses ${o.def.name} at random`); to = [{ pick: { obj: o } }]; }
+      break;
+    }
     case 'same': {
       // "…It deals 4 damage instead" (Burst Lightning): the targets of the damage it replaces
       const b = rd.after; to = [];

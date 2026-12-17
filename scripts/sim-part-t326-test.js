@@ -9238,5 +9238,17 @@ row('Surtland Flinger attacks and sacrifices a 3/3 token: a Giant, 6 damage to o
     check('no gaps', H.skips().length === 0, H.skips());
   }
 });
+console.log('"…damage to a creature an opponent controls chosen at random" (read/damage.js random_perm; effects.js the rng picks)');
+row('Cinderheart Giant dies: 7 damage to one of the opponents\' creatures at random (Craw Wurm or Hill Giant, never mine); with none, nothing', () => {
+  for (const theirs of [true, false]) {
+    const H = mk({ me: ['Cinderheart Giant', 'Grizzly Bears'], op: ['Craw Wurm'], op2: ['Hill Giant'] }, { ai: true, cards });
+    const g = H.G('me'); const cg = H.put('me:Cinderheart Giant'); const gb = H.put('me:Grizzly Bears');
+    const os = theirs ? [H.put('op:Craw Wurm'), H.put('op2:Hill Giant')] : []; H.settle();
+    g.destroy(cg); H.settle();
+    if (theirs) check('one of theirs died', os.filter(o => o.zone === 'graveyard').length === 1, [os.map(o => o.zone), H.log(/Cinderheart|random|damage/i, 6)]);
+    check('my Grizzly Bears untouched', gb.zone === 'battlefield' && !gb.damage, [gb.zone, gb.damage]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
