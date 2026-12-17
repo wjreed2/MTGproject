@@ -889,6 +889,22 @@ function castOrCycle(def) {
     i++;
   }
 }
+// e2 (Pippin's Bravery): "You may sacrifice a Food. If you do, A. Otherwise, B." filed as two modes whose first holds only A
+// (its words the whole may sentence and A): the may's sacrifice put back in front of A, each its own words, as the data files
+// the same line elsewhere (Insatiable Appetite; read/modal.js T58 mayElse)
+function mayMissingSac(def) {
+  const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3 };
+  for (const a of def.abilities || []) for (const e of (a && a.effects) || []) {
+    const opts = e && e.op === 'modal' && e.modes && Array.isArray(e.modes.options) && e.modes.options.length === 2 ? e.modes.options : null;
+    if (!opts) continue;
+    const o0 = [].concat(opts[0]);
+    if (o0.length !== 1 || !o0[0] || o0[0].op === 'sacrifice_forced') continue;
+    const m = /^you may sacrifice (a|an|one|two|three) ([A-Z][a-z]+?)s?\. (if you do, .+)$/i.exec(String(o0[0].text || '').trim());
+    if (!m || !/^otherwise, /i.test(String(([].concat(opts[1])[0] || {}).text || '').trim())) continue;
+    const sac = { op: 'sacrifice_forced', n: { kind: 'fixed', value: NUM[m[1].toLowerCase()] }, target: { who: 'you', object: { sub: [m[2]], controller: 'you' } }, text: 'You may sacrifice ' + m[1] + ' ' + m[2] + (NUM[m[1].toLowerCase()] > 1 ? 's' : '') + '.' };
+    opts[0] = [sac, Object.assign({}, o0[0], { text: m[3] })];
+  }
+}
 // e2 (Umori, the Collector): "As <this> enters, choose a card type.\nSpells you cast of the chosen type cost {1} less to cast."
 // filed as one replacement holding the cost reduction: the choice (read/choose.js, Game#_entered) and a static of its own
 function enterChoiceStatic(def) {
@@ -1283,6 +1299,7 @@ function finishDef(def) {
   if (def.keywords.has('devoid') && require('./read/keyword').kw1(def, 'devoid')) def.colors = [];
   enterChoiceStatic(def);                       // e2 (Umori): before the abilities are sorted by kind
   castOrCycle(def);                             // e2 (Drownyard Lurker): "When you cast or cycle ~" is two triggers
+  mayMissingSac(def);                           // e2 (Pippin's Bravery): the may's sacrifice the data left out
   flashPermStatic(def);                         // e2 (Hypersonic Dragon): a cast permission filed only as a restriction record
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
   def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; def.ninjutsu = null;

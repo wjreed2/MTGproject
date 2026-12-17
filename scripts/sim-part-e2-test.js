@@ -3031,6 +3031,29 @@ row('Fated Clash', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Agrus Kos, Wojek Veteran: when it attacks, attacking red creatures get +2/+0 and attacking white creatures get +0/+2');
+row('Agrus Kos, Wojek Veteran', () => {
+  const H = mk({ me: ['Agrus Kos, Wojek Veteran', 'Hill Giant', 'Savannah Lions'], op: [], op2: [] }, { ai: true, cards });
+  for (const n of ['Agrus Kos, Wojek Veteran', 'Hill Giant', 'Savannah Lions']) H.put('me:' + n);
+  const op = H.G('op').you, l0 = op.life;
+  H.turn('me', { attack: [['me:Agrus Kos, Wojek Veteran', 'op'], ['me:Hill Giant', 'op'], ['me:Savannah Lions', 'op']] });
+  check('Agrus 5, Hill Giant 5, Lions 2 power: 12 damage', l0 - op.life === 12, [l0 - op.life, H.log(/Agrus|gets/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Pippin's Bravery: you may sacrifice a Food; if you do, target creature gets +4/+4, otherwise +2/+2");
+row("Pippin's Bravery", () => {
+  for (const food of [true, false]) {
+    const H = mk({ me: ["Pippin's Bravery", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:Hill Giant');
+    const fd = food ? g.createToken(require('../engine2/sim').cards.tokenDef({ name: 'Food', types: 'Artifact — Food', predefined: true })) : null; H.settle();
+    H.put("me:Pippin's Bravery", 'hand'); H.cast("me:Pippin's Bravery", { pool: ['G'], aim: 'me:Hill Giant' }); H.settle();
+    const want = food ? '7/7' : '5/5';
+    check((food ? 'a Food: sacrificed, ' : 'no Food: ') + 'Hill Giant ' + want, H.pt('me:Hill Giant') === want && (!fd || fd.zone !== 'battlefield'), [H.pt('me:Hill Giant'), fd && fd.zone, H.log(/Pippin|Food|gets/, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
