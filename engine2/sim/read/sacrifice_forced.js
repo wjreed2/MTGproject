@@ -529,6 +529,8 @@ const PROTECT = [
   [/^(?:this (?:artifact|creature|permanent|enchantment|land)|~) can'?t be sacrificed\.?$/, () => ({ self: true })],
   [/\bcan'?t be sacrificed\b/, (s, nm) => (nm && [nm, short(nm)].some(x => x && new RegExp('^' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b[^."]*\\bcan\'?t be sacrificed\\b').test(s)) ? { self: true } : null)],
   [/^spells and abilities your opponents control can'?t cause you to sacrifice permanents\.?$/, () => ({ fromOpps: true })],
+  // T326 (Quark, Humble Proprietor): "You can't sacrifice Treasure tokens." (Game#cantSacYours: neither as a cost nor to an effect)
+  [/^you can'?t sacrifice treasure tokens\.?$/, () => ({ yourTreasures: true })],
   // T36: "Triggered abilities you control can't cause you to sacrifice or exile creature tokens you control." (The Master,
   // Multiplied): Game#trigTokenSafe (Game#sacrifice, Game#move to exile, myriad's end-of-combat exile)
   [/^triggered abilities you control can'?t cause you to sacrifice or exile creature tokens you control\.?$/, () => ({ trigTokens: true })],

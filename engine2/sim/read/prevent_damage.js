@@ -283,10 +283,10 @@ function readSentence(s0, rest) {
     if (out.amount === undefined || !setFrom(m[1]) || !setTo(m[4]) || !tail(m[6])) return fail();
     return out;
   }
-  if ((m = /^if (combat |noncombat )?damage would be dealt to (.+?)( while (?:it|he|she) has an? ([+-]\d+\/[+-]\d+|[a-z]+) counter on (?:it|him|her))?(?: by (.+?))?, prevent ([^.]*?damage(?:, rounded (?:up|down))?)((?: and |\. |, ).+)?$/.exec(s))
+  if ((m = /^if (combat |noncombat )?damage would be dealt to (.+?)( while (?:it|he|she) has an? ([+-]\d+\/[+-]\d+|[a-z]+) counter on (?:it|him|her)| while you'?re the monarch)?(?: by (.+?))?, prevent ([^.]*?damage(?:, rounded (?:up|down))?)((?: and |\. |, ).+)?$/.exec(s))
     || (m = /^if ()(~|equipped creature|enchanted creature) would be dealt damage()()(), prevent ([^.]*?damage)((?: and |\. |, ).+)?$/.exec(s))) {
     out.combat = comb(m[1]); out.amount = readAmount(m[6]);
-    if (m[3]) out.cond = 'counter:' + m[4];
+    if (m[3]) out.cond = /monarch/.test(m[3]) ? 'monarch' : 'counter:' + m[4];   // (T326 Jared Carthalion: "while you're the monarch")
     if (out.amount === undefined || !setTo(m[2]) || !setFrom(m[5] || '') || !tail(m[7])) return fail();
     // T316: "If equipped creature would be dealt damage, prevent that damage and put that many +1/+1 counters on it" (Panther
     // Habit): "it" is the creature the damage would be dealt to (the host), not the Equipment

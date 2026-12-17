@@ -156,6 +156,15 @@ const LOCKS = [
   // Thalia, Heretic Cathar: "Creatures and nonbasic lands your opponents control enter tapped" (one lock, both kinds: landsNonbasic).
   [/((?:artifacts and )?creatures)( and nonbasic lands)? your opponents control enter (?:the battlefield )?tapped/i, m => ({ kind: 'enter_tapped', types: /artifact/i.test(m[1]) ? ['artifact', 'creature'] : ['creature'], landsNonbasic: !!m[2] })],
   // Archon of Emeria: "Nonbasic lands your opponents control enter tapped." (Game#move)
+  // T326 (Archelos, Lagoon Mystic): "As long as Archelos is tapped, other permanents enter tapped. As long as Archelos is untapped,
+  // other permanents enter untapped." (every player's; by the source's state: Game#_entered, the untapped one applied last)
+  [/(?:^|\n|\. )as long as [a-z ,'~-]+? is tapped, other permanents enter (?:the battlefield )?tapped\.?(?:$|\n| )/i, () => ({ kind: 'enter_tapped', types: ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'], all: true, whileSrc: 'tapped' })],
+  [/(?:^|\n|\. )as long as [a-z ,'~-]+? is untapped, other permanents enter (?:the battlefield )?untapped\.?(?:$|\n)/i, () => ({ kind: 'enter_untapped', all: true, whileSrc: 'untapped' })],
+  // T326 (Ashling's Prerogative): "Each creature without mana value of the chosen quality enters tapped." (every player's; the
+  // source's chosenParity, Game#_entered: none chosen, none tapped)
+  [/(?:^|\n|\. )each creature without mana value of the chosen quality enters (?:the battlefield )?tapped\.?(?:$|\n)/i, () => ({ kind: 'enter_tapped', types: ['creature'], all: true, notParity: true })],
+  // T326 (Uphill Battle): "Creatures played by your opponents enter tapped." (cast: Game#_entered from the stack)
+  [/(?:^|\n|\. )creatures played by your opponents enter (?:the battlefield )?tapped\.?(?:$|\n)/i, () => ({ kind: 'enter_tapped', types: ['creature'], played: true })],
   [/(nonbasic |snow )?lands your opponents control enter (?:the battlefield )?tapped/i, m => ({ kind: 'enter_tapped', types: ['land'], nonbasic: /nonbasic/i.test(m[1] || ''), snow: /snow/i.test(m[1] || '') })],
   // P44: Orb of Dreams, "Permanents enter tapped." (every player's, not the Orb itself: it is not on the battlefield yet).
   [/(?:^|\n|\. )permanents enter (?:the battlefield )?tapped\.?(?:$|\n)/i, () => ({ kind: 'enter_tapped', types: ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'], all: true })],
@@ -213,6 +222,9 @@ const LOCKS = [
   // opponents' creatures; effects.js legalTarget asks Table#hexOk. "Your opponents and ..." (Kaya, Detection Tower: players too)
   // is not this (player hexproof has no caster): unread.
   [/(?:^|\n|\. )creatures your opponents control (?:with hexproof )?can be the targets of spells and abilities( you control)? as though they didn'?t have hexproof\./i, m => ({ kind: 'hex_ok', mine: !!m[1], words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
+  // T326 (Kaya, Bane of the Dead): "Your opponents and permanents your opponents control with hexproof can be the targets of spells
+  // and abilities you control as though they didn't have hexproof.": players too (Game#playerHexproof asks the lock, players)
+  [/(?:^|\n|\. )your opponents and permanents your opponents control with hexproof can be the targets of spells and abilities you control as though they didn'?t have hexproof\./i, m => ({ kind: 'hex_ok', mine: true, players: true, words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
   // P54k: "Ward abilities of those creatures don't trigger." after Nowhere to Run's sentence (those = creatures your opponents
   // control): ward.js trigger asks Table#locked(no_ward).
   // (the printed rules are read sentence by sentence: "those creatures" is the sentence before's; only Nowhere to Run has it)
@@ -253,6 +265,13 @@ const LOCKS = [
   // P54d: "Players can't play lands." (Worms of the Earth, Territorial Dispute), "You can't play lands." (Aggressive Mining):
   // Game#landBanWhy (no land play; the person is refused with the card's name).
   [/(?:^|\n|\. )players can'?t play lands\.?(?:$|\n)/i, () => ({ kind: 'no_land', all: true })],
+  // T326 (Mana Maze): "Players can't cast spells that share a color with the spell most recently cast this turn." (Table#lastCast)
+  [/(?:^|\n|\. )players can'?t cast spells that share a colou?r with the spell most recently cast this turn\.?(?:$|\n)/i, () => ({ kind: 'no_cast_recent_colour', all: true })],
+  // T326 (Ward of Bones): "Each opponent who controls more lands than you can't play lands." (Game#landBanWhy: counted as they
+  // would play one) and "Each opponent who controls more creatures than you can't cast creature spells. The same is true for
+  // artifacts and enchantments." (Table#cantCastWhy: each kind on its own, counted as the spell is cast)
+  [/(?:^|\n|\. )each opponent who controls more lands than you can'?t play lands\.?(?:$|\n)/i, () => ({ kind: 'no_land', moreLands: true })],
+  [/(?:^|\n|\. )each opponent who controls more creatures than you can'?t cast creature spells\.(?: |\n)the same is true for artifacts and enchantments\.?(?:$|\n)/i, () => ({ kind: 'no_cast_more', types: ['creature', 'artifact', 'enchantment'] })],
   [/(?:^|\n|\. )you can'?t play lands\.?(?:$|\n)/i, () => ({ kind: 'no_land', you: true })],
   // "You can't play lands or cast spells from your hand." (Experimental Frenzy): Table#cantCastWhy for a spell in hand,
   // Game#handPlayBanWhy for a land in hand (pilot playLand, live legal.js)
@@ -283,6 +302,10 @@ const LOCKS = [
   [/each player can'?t cast more than one ((?:non-?[a-z]+ |[a-z]+ )?)spells? each turn/i, m => ({ kind: 'max_one', all: true, types: oneSpellTypes(m[1]) })],
   // P44c: Moderation, Colfenor's Plans: "You can't cast more than one spell each turn." (binds only its controller: Table#locksOn)
   [/(?:^|\n|\. )you can'?t cast more than one spell each turn/i, () => ({ kind: 'max_one', you: true, types: [] })],
+  // T326 (Fires of Invention): "You can cast spells only during your turn and you can cast no more than two spells each turn."
+  // (its controller only: own_turn and a cap of two, Table#cantCastWhy)
+  [/(?:^|\n|\. )you can cast spells only during your turn and you can cast no more than two spells each turn/i, () => ({ kind: 'own_turn', you: true })],
+  [/(?:^|\n|\. )you can cast spells only during your turn and you can cast no more than two spells each turn/i, () => ({ kind: 'max_one', you: true, types: [], n: 2 })],
   [/each opponent can'?t cast more than one ((?:non-?[a-z]+ |[a-z]+ )?)spells? each turn/i, m => ({ kind: 'max_one', types: oneSpellTypes(m[1]) })],
   [/each player who has cast a nonartifact spell this turn can'?t cast additional nonartifact spells/i, () => ({ kind: 'max_one', all: true, types: ['nonartifact'] })],
   // P8: "Activated abilities of creatures/artifacts [your opponents control] can't be activated" (Linvala, Keeper of Silence, Karn,
@@ -483,7 +506,7 @@ const LURE_ONE = new RegExp('(?:^|[.\\n]\\s*|: |— |, and |\\band |, )(?:' + LU
 const LURE_BY = new RegExp('(?:^|[.\\n]\\s*|: |— |, and |\\band |, )(?:' + LURE_SUBJ + ' )?must be blocked by an? ([a-z]+)(?: this turn)? if able(?:[.,;"]|$)');
 function lureKw(t) { t = lc(t).trim(); if (!t) return null; if (LURE_ALL.test(t)) return ['lure_all']; if (LURE_ONE.test(t)) return ['lure_one']; const b = LURE_BY.exec(t), sb = b && subOf(b[1]); return sb ? ['lure_one_by:' + sb] : null; }
 const DETAIN = /\bdetain\b/;
-const ACT_BAN = /(?:^|[.,;] |\band )(?:its|their|enchanted (?:creature|permanent|artifact)'s) activated abilities can'?t be activated( this turn| until your next turn)?( unless they'?re mana abilities)?(?:[.,;"]|$)/;
+const ACT_BAN = /(?:^|[.,;] |\band )(?:its|their|enchanted (?:creature|permanent|artifact)'s) activated abilities can'?t be activated( this turn| until your next turn| for as long as it remains tapped)?( unless they'?re mana abilities)?(?:[.,;"]|$)/;
 function actBanKw(e, a) {
   const f = e.target && e.target.object, at = lc(a && a.text).trim(), et = lc(e.text).trim();
   // (T326: "detain each nonland permanent your opponents control …" (Lavinia of the Tenth): every one the filter names, whoever's)
@@ -804,6 +827,9 @@ function onceOf(e, a, at, t, def) {
   // T326: "Players can't search libraries this turn." (Shadow of Doubt): every player, this turn only (Table searchBans; effects.js
   // search_ban, the search_library step asks it as it asks a no_search lock)
   if (k === 'cant_search' && /(?:^|\n|\. )players can'?t search libraries this turn\.(?:\n|$| )/.test(lc(at) + ' ') && (e.duration === 'eot' || /\bthis turn\b/.test(lc(at)))) return { form: 'search_ban' };
+  // T326: "Your opponents can't cast spells or activate planeswalkers' loyalty abilities this turn." (Revel in Silence): the cast ban
+  // is its own effect; this one bans each opponent's loyalty abilities this turn (Table actBans loyalty, Table#cantActivateWhy)
+  if (k === 'cant_activate' && /^your opponents can'?t cast spells or activate planeswalkers'? loyalty abilities this turn\.?$/.test(lc(at).trim())) return { form: 'act_ban', loyalty: true };
   if (k === 'cant_activate' && e.target && e.target.who === 'target_player' && /\b(?:target|that) player can'?t activate abilities that aren'?t mana abilities\b/.test(lc(at))
     && (e.duration === 'eot' || /\buntil end of turn\b|\bthis turn\b/.test(lc(at))) && !/\buntil (?:your|their) next turn\b/.test(lc(at))) return { form: 'act_ban', nonmana: true };
   // P54f: a combat permission until end of turn (or for as long as the effect says): defender_ok / by_toughness on what it names.
@@ -832,7 +858,7 @@ function onceOf(e, a, at, t, def) {
   switch (k) {
     // T123: "can't untap more than <N> <kind>" is a cap the untap step reads from the printed rules (rdr.untapCaps), never a
     // freeze of everything the effect names; a wording the printed reader missed stays unread.
-    case 'cant_untap': if (/\buntap more than\b/i.test(t + ' ' + at)) return def && (rdr(def).untapCaps || []).length ? { form: 'by', by: 'untapCaps' } : null;
+    case 'cant_untap': if (/\buntap more than\b/i.test(t + ' ' + at)) return (def && (rdr(def).untapCaps || []).length) || (def && untapCapsOf(at) && lc(def.text).includes('you get an emblem with "' + lc(at).trim())) ? { form: 'by', by: 'untapCaps' } : null;   // (T326: an emblem's, Dovin Baan: read/grant_ability.js how 'untap')
       return {
       form: 'untap',
       // "Tap target creature. It doesn't untap during its controller's next untap step": the tap already froze it.
@@ -859,7 +885,8 @@ function onceOf(e, a, at, t, def) {
       // by its class instead: the unread is dropped for it below)
       const kinds = /^(?:non)?(?:creature|artifact|enchantment|instant|sorcery|planeswalker|land)(?: (?:or|and) (?:non)?(?:creature|artifact|enchantment|instant|sorcery|planeswalker))*(?: spells?)?$/;
       const known = !ot || kinds.test(ot.split(';')[0].trim()) || /^defending player$/.test(ot) || /^(?:spells )?from anywhere other than their hands?$/.test(ot)
-        || (/^with the same name as that creature$/.test(ot) && e.target && e.target.who === 'owner') || /^additional spells$/.test(ot);
+        || (/^with the same name as that creature$/.test(ot) && e.target && e.target.who === 'owner') || /^additional spells$/.test(ot)
+        || (/^with the same mana value as that spell$/.test(ot) && /^whenever you cast a spell, your opponents can'?t cast spells with the same mana value as that spell until your next turn\.?$/.test(lc(at).trim()));   // T326 (Living Breakthrough)
       // T326 (Azor, the Lawbringer): "each opponent can't cast instant or sorcery spells during that player's next turn": each
       // opponent, for their own next turn only (effects.js ban.nextOf, Table#_beginTurn); the data's condition is those words
       if (known && e.target && e.target.who === 'each_opponent' && e.condition && /^during (?:that player'?s|their) next turn\.?$/i.test(String(e.condition.text || '').trim()) && /\bduring (?:that player'?s|their) next turn\b/.test(lc(at)))
@@ -935,6 +962,8 @@ function read(e, a, def, where) {
   rd.etSelf = /enters? (the battlefield )?tapped/.test(lc(at)) && !/\b(opponents?|players?) control enter/.test(lc(at)) && !othersEnterTapped(at);
   rd.freezeNext = e.restriction_kind === 'cant_untap' && !e.condition && untapsNot(at);
   rd.st = staticOf(e, a);
+  // T326 (Jared Carthalion, True Heir): "You can't become the monarch this turn." (effects.js: Game#becomeMonarch refuses until the turn ends)
+  if (/^you can'?t become the monarch this turn\.?$/.test(lc(e.text).trim())) { rd.form = 'no_monarch_turn'; return (e.rd = rd); }
   // P54b: "Tap target permanent. Its activated abilities can't be activated" / "detain target creature" (two effects, one
   // target): the ban falls on what the earlier effect targeted, not a second choice (rd.pickOf: that effect).
   // (T326: "It can't be blocked this turn except by …" after "Target creature gains haste" (Fast // Furious): the same, a blocker filter)
@@ -1101,6 +1130,7 @@ function readByPrinted(e, a, def) {
     if (r.entersTapped && /enters? (the battlefield )?tapped/.test(t)) return true;
     if (r.noLegendRule && /legend rule/.test(t)) return true;
     if (r.maxHand != null && /maximum hand size is/.test(t)) return true;
+    if (r.maxHandCounter && /maximum hand size is equal to the number of [a-z]+ counters on this\b/.test(t)) return true;
     if (r.maxHandDelta && /^your maximum hand size is (?:reduced|increased) by \w+\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.keepsAura && /doesn'?t remove/.test(t)) return true;
     if (r.selfInstantLoyalty && /loyalty abilities may be activated on any player'?s turn at instant speed|activate loyalty abilities of .* on any player'?s turn/.test(t)) return true;
@@ -1242,7 +1272,7 @@ function printed(def) {
     mayNotUntap: mnu || undefined,
     // (a sentence under "As long as …" is a conditional lock: not read here, so Conqueror's Flail no longer silences opponents unequipped)
     locks: (() => { const lines = (staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')).split(/\n|(?<=\.) /);
-      const ls = locksIn(lines.filter(x => (!/^as long as\b/i.test(x.trim()) || /^as long as you'?re the monarch, [^.]* can'?t attack you\b/i.test(x.trim()) || /^as long as (?:this creature|~) is attacking, defending player can'?t cast spells\.?$/i.test(x.trim()) || SELF_STATE_TAX.test(x.trim()) || SELF_FLOOR.test(x.trim()) || selfTappedCap(x.trim(), def))).join('\n'));
+      const ls = locksIn(lines.filter(x => (!/^as long as\b/i.test(x.trim()) || /^as long as [a-z ,'~-]+? is (?:tapped|untapped), other permanents enter (?:tapped|untapped)\.?$/i.test(x.trim()) || /^as long as you'?re the monarch, [^.]* can'?t attack you\b/i.test(x.trim()) || /^as long as (?:this creature|~) is attacking, defending player can'?t cast spells\.?$/i.test(x.trim()) || SELF_STATE_TAX.test(x.trim()) || SELF_FLOOR.test(x.trim()) || selfTappedCap(x.trim(), def))).join('\n'));
       // T73: "As long as this Equipment is attached to a creature, <lock>" (Conqueror's Flail): the lock with `attached`, which
       // Table#locksOn applies only while the Equipment is attached
       for (const x of lines) if (ATTACHED_LOCK.test(x.trim())) for (const l of locksIn(x.trim().replace(ATTACHED_LOCK, ''))) ls.push(Object.assign({}, l, { attached: true }));
@@ -1310,6 +1340,7 @@ function printed(def) {
     // Necrodominance: "Your maximum hand size is five" (Game#maxHandSize).
     // P54d: "Your maximum hand size is reduced / increased by N" (Thought Eater, Trusted Advisor): added after the set size (Game#maxHandSize)
     maxHandDelta: (re => { let n = 0, m; while ((m = re.exec(text))) { const k = NUM[m[2].toLowerCase()] != null ? NUM[m[2].toLowerCase()] : +m[2]; if (Number.isFinite(k)) n += m[1].toLowerCase() === 'reduced' ? -k : k; } return n || undefined; })(/(?:^|\n)your maximum hand size is (reduced|increased) by (\w+)\.(?:\n|$)/gi),
+    maxHandCounter: (/\byour maximum hand size is equal to the number of ([a-z]+) counters on this (?:enchantment|artifact|creature)\b/i.exec(text) || [])[1] || undefined,   // T326 (Midnight Oil): Game#maxHandSize
     maxHand: (m => (m ? (NUM[m[1].toLowerCase()] != null ? NUM[m[1].toLowerCase()] : /^\d+$/.test(m[1]) ? +m[1] : null) : null))(/\byour maximum hand size is (\w+)\b/i.exec(text)),
     // T18 (606.3): Oath of Teferi, "You may activate the loyalty abilities of planeswalkers you control twice each turn rather than
     // only once." (Game#loyaltyOptions)

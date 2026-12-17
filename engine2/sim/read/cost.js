@@ -691,6 +691,9 @@ function readReduction(e, a, def) {
   // Omniscience: spells from your hand for nothing (Game#spellCost); Darksteel Monolith's {0} once each turn (Game#monolithPick);
   // Aluren (a table rule: read/restriction.js lock 'aluren').
   if (/^you may cast spells from your hand without paying their mana costs\.?$/i.test(trim(at || text))) return { scope: 'omni' };
+  // T326 (Fires of Invention): "You may cast spells with mana value less than or equal to the number of lands you control without
+  // paying their mana costs": Omniscience for any spell (hand or command zone) with mana value up to your land count (Game#spellCost)
+  if (/^you may cast spells with mana value less than or equal to the number of lands you control without paying their mana costs\.?$/i.test(trim(at || text))) return { scope: 'omni', kinds: { types: [], subs: [] }, mvLands: true };
   // "You may cast Dragon spells without paying their mana costs" (Dracogenesis), "You may pay {0} rather than pay the mana cost
   // for Zombie creature spells you cast" (Rooftop Storm): Omniscience for spells of a kind, from any zone they may be cast from
   { const q = /^you may (?:cast ([a-z ]+?) spells without paying their mana costs|pay \{0\} rather than pay the mana cost for ([a-z ]+?) spells you cast)\.?$/i.exec(trim(at || text));

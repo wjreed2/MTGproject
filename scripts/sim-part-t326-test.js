@@ -12809,5 +12809,188 @@ for (const nm of ['Mass Polymorph']) row(nm, () => { const H = mk({ me: [nm, 'Gr
 });
 }
 }
+// ── T326 batch 9: 14 related-ish restriction cards (Treasure sacrifice ban, land / cast caps, monarch ban, hand-size counters, player hexproof off, played-creature enter tapped, own-turn casting, last-colour cast ban, emblem untap cap, parity and while-tapped enter rules, same-mana-value cast ban, while-tapped activation ban, loyalty ban) ──
+{
+const F = require('../engine2/sim/filter');
+{
+row('Quark, Humble Proprietor', () => { const H = mk({ me: ['Quark, Humble Proprietor', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Quark, Humble Proprietor'); H.settle();
+  H.turn('me');
+  const tr = g.bf.filter(o => o.isToken && o.def.name === 'Treasure');
+  check('Quark: an upkeep Treasure is made', tr.length >= 1, H.log(/./, 6));
+  const before = g.sources().length;
+  const made = g.sources().some(s => s.obj === tr[0] || s.o === tr[0]);
+  check('Quark: the Treasure makes no mana (it can\'t be sacrificed)', !made, [before]);
+  const t0 = tr[0];
+  check('Quark: Game#sacrifice refuses the Treasure', t0 && !g.sacrifice(t0) && t0.zone === 'battlefield');
+  check('Quark: the Ogre can still be sacrificed', g.sacrifice(H.put('me:Gray Ogre')));
+});
+}
+{
+row('Ward of Bones', () => { const H = mk({ me: ['Ward of Bones', 'Stalwart Valkyrie'], op: ['Gray Ogre', 'Runeclaw Bear', 'Forest', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Ward of Bones'); H.put('op:Gray Ogre'); H.put('op:Forest');
+  const T = H.t;
+  const rb = H.put('op:Runeclaw Bear', 'hand');
+  check('Ward of Bones: the opponent with more creatures can\'t cast a creature spell', !!T.cantCastWhy(o, rb), [T.cantCastWhy(o, rb)]);
+  check('Ward of Bones: more lands: they can\'t play a land', !!o.landBanWhy(), [o.landBanWhy()]);
+  check('Ward of Bones: you are not bound', !T.cantCastWhy(g, H.put('me:Stalwart Valkyrie', 'hand')) && !g.landBanWhy());
+  o.move(o.bf.find(x => x.def.name === 'Gray Ogre'), 'graveyard'); o.move(o.bf.find(x => x.def.name === 'Forest'), 'graveyard');
+  check('Ward of Bones: equal counts: free again', !T.cantCastWhy(o, rb) && !o.landBanWhy(), [T.cantCastWhy(o, rb), o.landBanWhy()]);
+});
+}
+{
+row('Jared Carthalion, True Heir', () => { const H = mk({ me: ['Jared Carthalion, True Heir'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.cast('me:Jared Carthalion, True Heir', { pool: 'WUBRG', aim: 'player:op' });
+  const j = g.bf.find(x => x.def.name === 'Jared Carthalion, True Heir');
+  check('Jared: the opponent becomes the monarch', o.you.monarch && !g.you.monarch, H.log(/./, 6));
+  g.becomeMonarch();
+  check("Jared: you can't become the monarch this turn", !g.you.monarch && o.you.monarch);
+  g.noMonarchKey = 'old'; g.becomeMonarch();
+  check('Jared: monarch now', g.you.monarch);
+  const ogre = H.put('op:Gray Ogre');
+  g.damageCreature(j, 2, ogre); H.settle();
+  check('Jared: as the monarch, damage to it is prevented and becomes +1/+1 counters', !(j.damage > 0) && ((j.counters || {})['+1/+1'] || 0) === 2 && j.zone === 'battlefield', [j.damage, j.counters, H.log(/./, 6)]);
+});
+}
+{
+row('Midnight Oil', () => { const H = mk({ me: ['Midnight Oil'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const mo = H.put('me:Midnight Oil'); mo.counters = Object.assign(mo.counters || {}, { hour: 7 });
+  check('Midnight Oil: maximum hand size is the hour counters (7)', g.maxHandSize() === 7, [g.maxHandSize()]);
+  const h0 = g.you.hand.length, l0 = g.you.life;
+  H.turn('me');
+  check('Midnight Oil: draw step: an extra card, two hour counters removed (5 left), hand size 5', mo.counters.hour === 5 && g.maxHandSize() === 5, [mo.counters, g.maxHandSize(), g.you.hand.length - h0, H.log(/./, 8)]);
+});
+}
+{
+row('Kaya, Bane of the Dead', () => { const H = mk({ me: ['Kaya, Bane of the Dead'], op: ['Gladecover Scout', 'Leyline of Sanctity'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), T = H.t;
+  const sc = H.put('op:Gladecover Scout'); H.put('op:Leyline of Sanctity');
+  const opp = g.livingOpps().find(p => p.game === o);
+  check('Kaya: without her, the Scout and the player are hexproof to you', !T.hexOk(g, sc) && o.playerHexproof(g));
+  H.put('me:Kaya, Bane of the Dead'); T.epoch = (T.epoch || 0) + 1;
+  check('Kaya: with her, the Scout and the opponent can be your targets', T.hexOk(g, sc) && !o.playerHexproof(g), [T.hexOk(g, sc), o.playerHexproof(g)]);
+  check('Kaya: another opponent still can\'t target the hexproof player', o.playerHexproof(H.G('op2')) && !T.hexOk(H.G('op2'), sc));
+});
+}
+{
+row('Uphill Battle', () => { const H = mk({ me: ['Uphill Battle', 'Runeclaw Bear'], op: ['Gray Ogre', 'Kozilek\'s Predator'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Uphill Battle'); H.t.epoch = (H.t.epoch || 0) + 1;
+  const go = H.cast('op:Gray Ogre', { pool: 'RRR' });
+  check("Uphill Battle: an opponent's cast creature enters tapped", go && go.zone === 'battlefield' && go.tapped, [go && go.zone, go && go.tapped, H.log(/./, 4)]);
+  const kp = H.put("op:Kozilek's Predator");
+  check('Uphill Battle: one put onto the battlefield (not played) enters untapped', !kp.tapped);
+  const rb = H.cast('me:Runeclaw Bear', { pool: 'GG' });
+  check('Uphill Battle: your own cast creature enters untapped', rb && rb.zone === 'battlefield' && !rb.tapped);
+});
+}
+{
+row('Fires of Invention', () => { const H = mk({ me: ['Fires of Invention', 'Gray Ogre', 'Runeclaw Bear', 'Stalwart Valkyrie', 'Forest', 'Mountain', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), T = H.t;
+  H.put('me:Fires of Invention'); H.put('me:Forest'); H.put('me:Mountain'); H.put('me:Island'); T.epoch = (T.epoch || 0) + 1;
+  T.active = g;
+  const go = H.cast('me:Gray Ogre', { noMana: true });
+  check('Fires of Invention: mana value 3 with three lands: cast for free', go && go.zone === 'battlefield', H.log(/./, 4));
+  const rb = H.cast('me:Runeclaw Bear', { noMana: true });
+  check('Fires of Invention: a second spell', rb && rb.zone === 'battlefield');
+  const sv = H.put('me:Stalwart Valkyrie', 'hand');
+  check('Fires of Invention: no third spell this turn', !!T.cantCastWhy(g, sv), [T.cantCastWhy(g, sv)]);
+  T.active = o;
+  check("Fires of Invention: not during an opponent's turn", /only during your own turn/.test(T.cantCastWhy(g, sv) || ''), [T.cantCastWhy(g, sv)]);
+});
+}
+{
+row('Mana Maze', () => { const H = mk({ me: ['Mana Maze', 'Gray Ogre', 'Runeclaw Bear'], op: ['Gray Ogre', 'Stalwart Valkyrie'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), T = H.t;
+  H.put('me:Mana Maze'); T.epoch = (T.epoch || 0) + 1;
+  const go = H.cast('me:Gray Ogre', { pool: 'RRR' });
+  const kp = H.put('op:Gray Ogre', 'hand'), sv = H.put('op:Stalwart Valkyrie', 'hand'), rb = H.put('me:Runeclaw Bear', 'hand');
+  check('Mana Maze: after a red spell, another red spell can\'t be cast', go && go.zone === 'battlefield' && !!T.cantCastWhy(o, kp), [kp.def.colors, T.cantCastWhy(o, kp)]);
+  check('Mana Maze: a white spell can', !T.cantCastWhy(o, sv), [T.cantCastWhy(o, sv)]);
+  check('Mana Maze: a green spell can (no shared colour)', !T.cantCastWhy(g, rb), [rb.def.colors, T.cantCastWhy(g, rb)]);
+});
+}
+{
+row('Dovin Baan', () => { const H = mk({ me: ['Dovin Baan', 'Forest', 'Island', 'Mountain'], op: ['Forest', 'Island', 'Mountain'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const dv = H.put('me:Dovin Baan'); dv.counters = Object.assign(dv.counters || {}, { loyalty: 7 });
+  const ls = ['Forest', 'Island', 'Mountain'].map(n => H.put('op:' + n)); for (const l of ls) l.tapped = true;
+  H.activate('me:Dovin Baan', 2, { loyalty: true });
+  check('Dovin Baan: −7: an emblem', (g.emblems || []).length === 1, H.log(/./, 4));
+  H.turn('op');
+  check('Dovin Baan: the opponent untaps only two permanents', ls.filter(l => l.tapped).length === 1, [ls.map(l => l.tapped), H.log(/untaps only/, 4)]);
+  const my = ['Forest', 'Island', 'Mountain'].map(n => H.put('me:' + n)); for (const l of my) l.tapped = true;
+  H.turn('me');
+  check('Dovin Baan: your own untap step is not capped', my.every(l => !l.tapped), my.map(l => l.tapped));
+});
+}
+{
+row("Ashling's Prerogative", () => { const H = mk({ me: ["Ashling's Prerogative", 'Gray Ogre', 'Runeclaw Bear'], op: ['Kozilek\'s Predator'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), T = H.t;
+  g.pilot.chooseParity = () => 'odd';
+  const ap = H.put("me:Ashling's Prerogative"); T.epoch = (T.epoch || 0) + 1;
+  check("Ashling's Prerogative: odd chosen", ap.chosenParity === 'odd', [ap.chosenParity, H.log(/./, 3)]);
+  const go = H.cast('me:Gray Ogre', { pool: 'RRR' }), rb = H.cast('me:Runeclaw Bear', { pool: 'GG' });
+  check("Ashling's Prerogative: mana value 3 (odd) enters untapped with haste; mana value 2 (even) enters tapped", go && !go.tapped && g.hasKw(go, 'haste') && rb && rb.tapped, [go && go.tapped, go && g.hasKw(go, 'haste'), rb && rb.tapped]);
+  const kp = H.put("op:Kozilek's Predator");
+  check("Ashling's Prerogative: an opponent's even creature enters tapped too", kp.tapped);
+});
+}
+{
+row('Archelos, Lagoon Mystic', () => { const H = mk({ me: ['Archelos, Lagoon Mystic', 'Gray Ogre', 'Uphill Battle'], op: ['Kozilek\'s Predator', 'Runeclaw Bear'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), T = H.t;
+  const ar = H.put('me:Archelos, Lagoon Mystic'); T.epoch = (T.epoch || 0) + 1;
+  ar.tapped = true;
+  const kp = H.put("op:Kozilek's Predator");
+  check('Archelos: tapped: other permanents enter tapped', kp.tapped);
+  ar.tapped = false;
+  H.put('me:Uphill Battle'); T.epoch = (T.epoch || 0) + 1;
+  const rb = H.cast('op:Runeclaw Bear', { pool: 'GG' });
+  check("Archelos: untapped: other permanents enter untapped (over Uphill Battle's enters tapped)", rb && rb.zone === 'battlefield' && !rb.tapped, [rb && rb.tapped]);
+  const go = H.put('me:Gray Ogre');
+  check('Archelos: untapped: yours too', !go.tapped);
+});
+}
+{
+row('Inventive Iteration // Living Breakthrough', () => { const H = mk({ me: ['Inventive Iteration // Living Breakthrough', 'Runeclaw Bear'], op: ['Gray Ogre', 'Runeclaw Bear'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), T = H.t;
+  const ii = H.put('me:Inventive Iteration // Living Breakthrough'); g.transform(ii); H.settle();
+  check('Living Breakthrough: transformed', /Living Breakthrough/.test(g.chars ? (g.chars(ii).name || ii.def.name) : ii.def.name) || ii.transformed, [ii.def.name, ii.transformed]);
+  H.cast('me:Runeclaw Bear', { pool: 'GG' });
+  const sv = H.put('op:Runeclaw Bear', 'hand'), go = H.put('op:Gray Ogre', 'hand');
+  check('Living Breakthrough: after a mana value 2 spell, opponents can\'t cast mana value 2 spells', !!T.cantCastWhy(o, sv) && !T.cantCastWhy(o, go), [sv.def.mv, T.cantCastWhy(o, sv), go.def.mv, T.cantCastWhy(o, go), H.log(/./, 5)]);
+});
+}
+{
+row('Braided Net // Braided Quipu', () => { const H = mk({ me: ['Braided Net // Braided Quipu'], op: ['Prodigal Sorcerer'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), T = H.t;
+  const net = H.put('me:Braided Net // Braided Quipu'), ps = H.put('op:Prodigal Sorcerer');
+  check('Braided Net: enters with three net counters', (net.counters || {}).net === 3, net.counters);
+  H.activate('me:Braided Net // Braided Quipu', 0, { aim: 'op:Prodigal Sorcerer' });
+  check('Braided Net: taps the Sorcerer and spends a counter', ps.tapped && net.counters.net === 2, [ps.tapped, net.counters]);
+  check('Braided Net: its activated abilities can\'t be activated while tapped', !!T.actBanWhy(o, ps), T.actBanWhy(o, ps));
+  H.turn('op');
+  check('Braided Net: the ban ends once it untaps', !T.actBanWhy(o, ps), T.actBanWhy(o, ps));
+});
+}
+{
+row('Flamescroll Celebrant // Revel in Silence', () => { const H = mk({ me: ['Flamescroll Celebrant // Revel in Silence'], op: ['Liliana of the Veil', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), T = H.t;
+  const rv = H.put('me:Flamescroll Celebrant // Revel in Silence', 'hand'); rv.def = rv.def.backDef;
+  const li = H.put('op:Liliana of the Veil'), go = H.put('op:Gray Ogre', 'hand');
+  check('Revel in Silence: before it, Liliana has loyalty options', o.loyaltyOptions(li).length > 0);
+  H.cast('me:Revel in Silence', {});
+  check('Revel in Silence: opponents can\'t cast spells this turn', !!T.cantCastWhy(o, go), T.cantCastWhy(o, go));
+  check('Revel in Silence: opponents can\'t activate loyalty abilities this turn', o.loyaltyOptions(li).length === 0 && /loyalty/.test(T.cantActivateWhy(o, li, li.def.loyaltyAbilities[0].a) || ''), T.cantActivateWhy(o, li, li.def.loyaltyAbilities[0].a));
+  check('Revel in Silence: you still can', !T.playerActBanWhy(g, null, true));
+  H.turn('op');
+  check('Revel in Silence: next turn the loyalty ban is gone', !T.cantActivateWhy(o, li, li.def.loyaltyAbilities[0].a));
+});
+}
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
