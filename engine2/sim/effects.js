@@ -1999,6 +1999,8 @@ function announceTargetPlayers(g, e, ctx, rd) {
 const perPlayerAmt = q => { if (!q || typeof q !== 'object' || q.kind === 'fixed') return false; let r = null; try { r = require('./read/amount').read(q); } catch (_) { r = null; } return !!(r && r.what === 'cmdMv' && r.perPlayer); };
 function drawCount(g, e, ctx, rd, seat) {
   const h = seatGame(g, seat) || g, hand = x => (x && x.you ? x.you.hand.length : (x && x.hand) || 0);
+  // T326 (read/draw.js chooseToxic, Goliath Hatchery): a creature of the controller's, chosen now; its total toxic value (0 with none)
+  if (rd.chooseToxic) { const cs = g.bf.filter(o => !o.phasedOut && g.isCreature(o)); if (!cs.length) return 0; const pk = (g.pilot.chooseCreatures ? g.pilot.chooseCreatures(g, cs, 1, 'stat_toxic', ctx) : [])[0] || cs[0]; const n = g.toxicTotal(pk); g.note(`    chooses ${pk.def.name} (toxic ${n})`); return n; }
   if (rd.diff) {
     const d = rd.diff;
     if (d.vs === 'k') return Math.max(0, d.k - hand(h));
@@ -2539,6 +2541,14 @@ function millOp(g, e, ctx) {
     const cands = []; for (const h of (g.table ? g.table.games : [g])) if (h !== g) for (const o of h.you.exile) if (!o.stolen) cands.push([o, h]);
     if (!cands.length || (rd.may && g.pilot.chooseMay && ctx.mayAsked !== e && !g.pilot.chooseMay(g, ctx, rd.words))) return false;
     const objs = cands.map(x => x[0]);
+    // T326 (Blight Herder, read/mill.js n 2): that many or none
+    if ((rd.n || 1) > 1) {
+      if (objs.length < rd.n) { g.note(`    fewer than ${rd.n} cards your opponents own in exile: none put`); return false; }
+      let ps = (g.pilot.chooseCards ? g.pilot.chooseCards(g, objs, rd.n, 'graveyard', `Choose ${rd.n} cards your opponents own in exile to put into their owners' graveyards`) || [] : []).filter(o => objs.includes(o));
+      ps = [...new Set(ps)]; for (const o of objs) if (ps.length < rd.n && !ps.includes(o)) ps.push(o);
+      for (const o of ps.slice(0, rd.n)) { const h = cands.find(x => x[0] === o)[1]; h.move(o, 'graveyard'); g.note(`    ${o.def.name} from exile into ${h.name}'s graveyard`); }
+      return true;
+    }
     const pick = (g.pilot.chooseCards ? (g.pilot.chooseCards(g, objs, 1, 'graveyard', 'Choose a card an opponent owns in exile to put into their graveyard') || [])[0] : null) || objs[0];
     const h = cands.find(x => x[0] === pick)[1]; h.move(pick, 'graveyard'); g.note(`    ${pick.def.name} from exile into ${h.name}'s graveyard`);
     return true;
@@ -4114,7 +4124,8 @@ const OPS = {
       : rd.vs === 'token' ? all().filter(o => o.isToken)
       : rd.vs === 'other' ? all().filter(o => o !== ref) : all()).filter(canAim)
       .filter(o => !rd.sameMv || (!!ref && (o.def.mv || 0) === (ref.def.mv || 0)))   // T326 batch 11 (Boxing Ring): "with the same mana value"
-      .filter(o => !rd.notSub || !F.subsOf(o.home || g, o).includes(rd.notSub));   // T326 (Ulrich: "target non-Werewolf creature …")
+      .filter(o => !rd.notSub || !F.subsOf(o.home || g, o).includes(rd.notSub))   // T326 (Ulrich: "target non-Werewolf creature …")
+      .filter(o => !rd.vsKw || (o.home || g).hasKw(o, rd.vsKw));   // T326 (read/fight.js vsKw, Kraul Harpooner: "with flying")
     const lethal = o => !!ref && (ref.home || g).chars(ref).keywords.has('deathtouch') ? pw(ref) > 0 : !!ref && (o.home || g).chars(o).toughness - o.damage <= pw(ref);
     // T326 (read/fight.js 'random_player', Strax): a player chosen at random as it resolves, then the reflexive trigger's target:
     // another creature that player controls (one must be chosen when there is one)
@@ -4131,6 +4142,9 @@ const OPS = {
       const c = cands(), foe = c.filter(o => (o.home || g) !== g);
       let p = (g.pilot.chooseEnemyTargets(g, (g.isHuman ? c : foe.filter(lethal)), 1, 'damage', () => (g.isHuman ? c : foe.length ? foe : c)) || []).filter(o => c.includes(o)).slice(0, 1);
       if (!p.length && !rd.upTo && !rd.may && c.length && !g.isHuman) p = [(foe.length ? foe : c).slice().sort((a, b) => pw(a) - pw(b))[0]];
+      // T326 (Kraul Harpooner: the target chosen before a pump, the fight a may): the AI takes the foe most easily killed (it may
+      // still decline the fight as it resolves)
+      if (!p.length && rd.may && rd.upTo && foe.length && !g.isHuman) { const left = o => (o.home || g).chars(o).toughness - (o.damage || 0); p = [foe.slice().sort((a, b) => left(a) - left(b))[0]]; }
       return p;
     });
     if (ctx.announcing) return false;
@@ -4142,6 +4156,7 @@ const OPS = {
     // the state-based actions to the end of the resolution, the loser's death hid the repeat
     if ((ctx.fought || (ctx.fought = [])).some(x => x[0] === mine && x[1] === o && x[2] !== e && (!e.text || !x[3] || x[3] === e.text))) return false;
     ctx.fought.push([mine, o, e, e.text || '']);
+    if (rd.may && !g.isHuman && !lethal(o)) { g.note(`    ${mine.def.name} does not fight ${o.def.name}`); return false; }   // T326: the AI fights when it kills
     if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `${mine.def.name} fights ${o.def.name}`)) return false;
     const back = pw(o), fwd = pw(mine);
     g.note(`    ${mine.def.name} fights ${(o.home || g) !== g ? o.home.name + "'s " : ''}${o.def.name}`);
@@ -5995,6 +6010,7 @@ const OPS = {
       g.note(`    removes ${done.length ? done.map(([k, m]) => m + ' ' + k).join(', ') + ' counter' + (done.reduce((a, d) => a + d[1], 0) === 1 ? '' : 's') : 'no counters'} from ${o.def.name}`);
       if (done.length) did = true;
     }
+    ctx.amount = ctx.removedCounters;   // T326 (Give // Take: "Draw that many cards"): what was really removed
     return did;
   },
   /**
@@ -7816,6 +7832,8 @@ const OPS = {
     const rd = e.rd || RCL.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text), kind: 'static' }, ctx.src && ctx.src.def) || {};
     if (ctx.announcing) return false;
     if (rd.unread) return skip(g, ctx, "can't lose the game: " + String(rd.unread).slice(0, 80));
+    // T326 (Angel of Grace): the floor for this turn (read/cant_lose.js floor_turn), as Angel's Grace's (prevent_damage)
+    if (rd.form === 'floor_turn') { if (!g.table) return false; g.floorTurn = { key: g.table.turnId(), floor: rd.floor, src: ctx.src }; g.note(`    until end of turn, damage can't reduce ${g.name}'s life total below ${rd.floor}`); return true; }
     if (rd.form !== 'static' || !rd.turn || !g.table) return false;
     const seats = w => new Set(w === 'you' ? [g.seat] : w === 'opps' ? g.table.living().filter(h => h !== g).map(h => h.seat) : w === 'all' ? g.table.living().map(h => h.seat) : []);
     (g.table.loseBans = g.table.loseBans || []).push({ turn: g.table.turnId(), lose: seats(rd.who), win: seats(rd.noWin), name: cardName(ctx) });
@@ -11141,7 +11159,7 @@ function exileBy(g, e, ctx, rd) {
           const pk = (g.pilot.chooseCards ? g.pilot.chooseCards(g, seen, k, 'exile') || [] : []).filter((c, i, a) => seen.includes(c) && a.indexOf(c) === i).slice(0, k);
           for (const c of seen.filter(c => !c.def.isLand).sort((a, b) => b.def.mv - a.def.mv).concat(seen)) if (pk.length < k && !pk.includes(c)) pk.push(c);
           if (!pk.length) continue;
-          for (const c of seen) if (!pk.includes(c)) h.move(c, 'library', { bottom: true });
+          if (!rd.restTop) for (const c of seen) if (!pk.includes(c)) h.move(c, 'library', { bottom: true });   // (T326 restTop, Psychic Surgery: they stay on top)
           for (const best of pk) {
             if (h === g) { exileCard(g, best, rd); ctx.last.push(best); if (best.zone === 'exile') (ctx.exiled = ctx.exiled || []).push(best); continue; }   // (T326: ctx.exiled, "the exiled card": Discover the Impossible)
             const p = g.borrow(h, best, 'quiet'); if (p) { ctx.last.push(p); if (rd.faceDown) { p.exiledFaceDown = true; best.exiledFaceDown = true; } }
@@ -11690,6 +11708,7 @@ function pickLooked(g, e, rd, ctx) {
     let lmv = null;
     if (rd.find && rd.find.mv) { const m = rd.find.mv; if (m.ref) return skip(g, ctx, 'pick: mana value of "' + m.ref + '" not read for cards looked at'); lmv = m.amt ? (F.quantity(g, m.amt, ctx, 0) || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n; }
     const cands = looked.filter(o => RSL.fits(rd.find, o.def, { mv: lmv, selfName: ctx.src ? ctx.src.def.name : '', yourTypes, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) }) && (!rd.chosenType || (ctx.chosenCardType ? o.def.types.has(String(ctx.chosenCardType).toLowerCase()) : (!!ct && ((o.def.subLc || []).includes(ct) || o.def.changeling))))   // (T326 day D, Alrund: a card type chosen by this ability, read/choose.js card_type)
+      && (!(rd.find && rd.find.sameNamePerm) || (g.table ? g.table.games : [g]).some(h => !h.eliminated && h.bf.some(p => p.def && p.def.name === o.def.name)))   // T326 (read/search_library.js sameNamePerm, Mitotic Manipulation)
       && (!rd.shareEvt || (!!shareE && (o.def.changeling || (ctx.evt.obj.def && ctx.evt.obj.def.changeling && (o.def.subLc || []).length > 0) || (o.def.subLc || []).some(t => shareE.has(t))))));   // T245 (Conjurer's Mantle)
     const n = rd.n === 'all' ? cands.length : rd.n;
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'pick: how many');
@@ -13243,7 +13262,34 @@ function downPiles(g, e, ctx, rd) {
   // T344 (Sauron's Ransom; read/reveal.js piles_down): the chosen opponent looks at the top N of your library and separates them
   // into a face-down pile and a face-up pile (pilot.chooseSeparatePiles, 'facedown': the first pile is face down); you choose one
   // without seeing the face-down cards (pilot.choosePile 'hand_facedown'); it goes to your hand, the other to your graveyard
+  // T326 (Fortune's Favor; read/reveal.js piles_down who 'target_opponent'): that opponent, chosen as the spell is cast (601.2c)
+  if (rd.who === 'target_opponent') {
+    const tp = chosenPlayer(g, e, ctx, () => { const o = g.targetOpp(); return o ? { opp: o } : null; });
+    if (ctx.announcing) return !!tp;
+    const q = tp === undefined ? (g.targetOpp() ? { opp: g.targetOpp() } : null) : tp;
+    if (!q || !q.opp || !playerLegal(g, q, ctx.src) || !q.opp.game || q.opp.game.eliminated) return false;
+    ctx.oppChoices = ctx.oppChoices || new Map(); ctx.oppChoices.set(e, q.opp);
+  }
   if (ctx.announcing) return false;
+  // T326 (Riddles in the Dark; read/reveal.js piles_down who 'opp_picks'): you separate them, face-down pile first; an opponent you
+  // choose picks the pile for your hand not seeing the face-down cards (pilot.choosePile 'other_hand_facedown'); the other to your graveyard
+  if (rd.who === 'opp_picks') {
+    const cards = g.you.library.slice(0, rd.n);
+    if (!cards.length) return false;
+    const os = g.table ? g.livingOpps().filter(q => q.game && !q.game.eliminated) : [];
+    if (!os.length) return skip(g, ctx, 'piles: an opponent chooses, and there is none');
+    const h = ((os.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, os, 'chooses the pile for your hand') : os[0]) || os[0]).game;
+    let down = g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cards, g, ctx.src, 'facedown') : pileSplit(g, cards);
+    if (!Array.isArray(down)) down = [];
+    down = cards.filter(o => down.includes(o)); const up = cards.filter(o => !down.includes(o));
+    const k = h.pilot.choosePile ? h.pilot.choosePile(h, down, up, ctx.src, 'other_hand_facedown', g) : 0;
+    const take = k === 1 ? up : down, rest = k === 1 ? down : up;
+    g.note(`    ${g.name} separates them: ${down.length} face down | face up: ${up.map(o => o.def.name).join(', ') || 'nothing'}; ${h.name} gives ${g.name} the ${k === 1 ? 'face-up' : 'face-down'} pile`);
+    for (const o of take) g.move(o, 'hand');
+    for (const o of rest) g.move(o, 'graveyard');
+    ctx.last = take;
+    return true;
+  }
   const p = g.table ? chooseOppNow(g, e, ctx) : null, h = p && p.game;
   const cards = g.you.library.slice(0, rd.n);
   if (!cards.length) return false;
@@ -14316,7 +14362,9 @@ function lifeOp(g, e, ctx) {
       for (const s of seats) {
         const n = lifeAmount(g, e, ctx, rd, s);
         if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'drain amount: ' + ((e.n && e.n.formula) || e.text || ''));
-        said = said || n; lost += seatLose(g, s, n);
+        said = said || n;
+        if (rd.dmg) { if (s !== g) lost += g.damageOpp(s, n, { damage: true, src: ctx.src }) || 0; }   // T326 (Syphon Soul): damage dealt
+        else lost += seatLose(g, s, n);
       }
       if (!seats.length) said = lifeAmount(g, e, ctx, Object.assign({}, rd, { amount: rd.amount === 'half' || rd.amount === 'third' || rd.amount === 'life' ? null : rd.amount }), g) || 0;
       // "you gain 1 life": the amount, once; "you gain life equal to the life lost this way" / "that much": what was really lost
@@ -14653,6 +14701,8 @@ function dmgSources(g, e, rd, ctx) {
         if (g.pilot.chooseAnyTarget || g.isHuman) return g.pilot.chooseCreatures(g, cs, n, 'bite', ctx).slice(0, n);
         // T326: it deals the damage to its own controller (Enchanter's Bane, rd.player aim_ctl): an opponent's, the costliest first
         if (rd.to === 'player' && rd.player === 'aim_ctl' && rd.from === 'aim') { const th = cs.filter(o => (o.home || g) !== g).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)); return (th.length ? th : cs).slice(0, n); }
+        // T326 (read/damage.js aim.srcCtl, Mutiny): the other target is that player's: a source whose controller has another creature
+        if (rd.aim && rd.aim.srcCtl) { const two = cs.filter(o => (o.home || g).bf.some(x => x !== o && (o.home || g).isCreature(x) && legalTarget(g, x, ctx))); return two.slice(0, n); }
         return cs.slice(0, n);
       });
       if (ctx.announcing) { if (ctx.picked.has(key)) ctx.announced.add(key); return ctx.picked.get(key) || []; }
@@ -14748,7 +14798,9 @@ function dmgAims(g, e, rd, ctx, srcs) {
   const players = !!a.player, perms = !!(a.creature || a.planeswalker || a.battle);
   // T144: a target the effect's own filter narrows to one player's permanents (read/repeat_for_each.js per_opp: "for each
   // opponent, ~ deals 3 damage to up to one target creature that player controls"): only that player's
-  const tp = e.target && e.target.object && e.target.object.pred, predOk = o => !tp || !!tp(g, o, ctx.src);
+  const tp = e.target && e.target.object && e.target.object.pred, predOk0 = o => !tp || !!tp(g, o, ctx.src);
+  // T326 (read/damage.js srcCtl, Mutiny): "another target creature that player controls": the source creature's controller's
+  const predOk = o => predOk0(o) && (!a.srcCtl || (!!src && src.def && (o.home || g) === (src.home || g)));
   const taken0 = a.another ? otherDmgPicks(g, e, ctx) : null;   // T134: "another target" is none an earlier part chose
   const permCands = () => (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(o => !(taken0 && taken0.objs.has(o))).filter(o => predOk(o) && (o !== src && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx) || (o === src && a.creature && !a.another && rd.to === 'aim' && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx))));
   const playerCands = () => (a.player === 'opps' ? g.livingOpps().map(p => ({ opp: p })) : [{ self: true }].concat(g.livingOpps().map(p => ({ opp: p })))).filter(p => !T || playerLegal(g, p, ctx.src));   // a goldfish opponent has no game to ask
@@ -14916,7 +14968,7 @@ function exPost(pre, d, ctx, g, src) {
 function dealOne(g, src, p, n, rd, ctx) {
   if (!(n > 0) || !p) return 0;
   const xNow = ctx && (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid);
-  const info = { src, damage: true, noPrevent: !!rd.noPrevent || (rd.noPreventX != null && xNow >= rd.noPreventX) };   // T24: Banefire's X >= 5
+  const info = { src, damage: true, noPrevent: !!rd.noPrevent || (rd.noPreventX != null && xNow >= rd.noPreventX) || (!!rd.noPreventIf && (() => { try { return F.condition(g, { text: rd.noPreventIf }, ctx) === true; } catch (_) { return false; } })()) };   // T326: Demonfire's hellbent   // T24: Banefire's X >= 5
   const by = src && ctx && src !== ctx.src && src.def ? src.def.name + ' deals ' : '';   // another object is the source (Ram Through's creature): say which
   // T162: "you gain life equal to the damage dealt, but not more life than the player's life total before the damage was dealt,
   // the planeswalker's loyalty before the damage was dealt, or the creature's toughness" (Drain Life): ctx.dealtCapN adds, per
@@ -15327,13 +15379,20 @@ function turnWhen(g, e, ctx, rd) {
  * read/optional.js payEither. The controller chooses a way it can pay and what to pay with, or none (pilot.choosePayEither;
  * the person is asked, live/human.js). Returns the index of the way paid, or -1.
  */
-function payEither(g, ctx, ways) {
+function payEither(g, ctx, ways, must) {
   const src = ctx && ctx.src;
   const opts = ways.map(w => Object.assign({}, w, { cands: w.act === 'sacrifice'
     ? g.bf.filter(o => !(o.home && o.home !== g) && (!w.types.length || w.types.some(t => F.matches(g, { types: [t] }, o, src))))
     : g.you.hand.filter(o => !w.types.length || w.types.some(t => o.def.types.has(t))) }));
   if (!opts.some(w => w.cands.length)) { g.note(`    ${g.name} has nothing to ${ways.map(w => w.act + ' (' + w.kind + ')').join(' or ')}`); return -1; }
-  const pick = g.pilot.choosePayEither ? g.pilot.choosePayEither(g, opts, src) : null;
+  let pick = g.pilot.choosePayEither ? g.pilot.choosePayEither(g, opts, src, must) : null;
+  // T326 ("sacrifice a permanent unless you discard a card", read/modal.js must): one of them is done; declined, the least costly
+  // way that can be: a card from hand (the pilot's discard), else the permanent its sacrifice pick gives up
+  if (must && !(pick && opts[pick.way] && opts[pick.way].cands.includes(pick.obj))) {
+    const di = opts.findIndex(w => w.act === 'discard' && w.cands.length), si = opts.findIndex(w => w.act === 'sacrifice' && w.cands.length);
+    if (di >= 0) pick = { way: di, obj: (g.pilot.chooseDiscard ? (g.pilot.chooseDiscard(g, 1, null, { only: x => opts[di].cands.includes(x) }) || []).find(x => opts[di].cands.includes(x)) : null) || opts[di].cands[0] };
+    else if (si >= 0) pick = { way: si, obj: (g.pilot.chooseSacrifice ? g.pilot.chooseSacrifice(g, opts[si].cands, 1, src)[0] : null) || opts[si].cands[0] };
+  }
   const k = pick ? pick.way : -1, o = pick && pick.obj;
   if (k < 0 || !opts[k] || !opts[k].cands.includes(o)) { g.note(`    ${g.name} declines: ${ways.map(w => w.act + ' ' + w.kind).join(' or ')}`); return -1; }
   if (opts[k].act === 'sacrifice') { if (!g.sacrifice(o)) return -1; }
@@ -16420,7 +16479,7 @@ function runList0(g, list, ctx) {
     // one optional payment either way, asked as it resolves (608.2d); declined or nothing to pay, the steps after it that
     // ride on it do not happen (608.2c); paid, the chosen option's own later steps run, then the rest of the list
     if (e.op === 'modal' && e.rd && e.rd.form === 'pay_either' && !ctx.announcing) {
-      const k = payEither(g, ctx, e.rd.ways);
+      const k = payEither(g, ctx, e.rd.ways, e.rd.must);
       if (k < 0) { ctx.prevDid = false; break; }
       const rest = [].concat(e.modes.options[k] || []).slice(1);
       if (rest.length) runList(g, rest, ctx);

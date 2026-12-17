@@ -86,6 +86,23 @@ function read(e, a, def, cl) {
       if (nx && nx.op === 'branch' && /^put one pile into your hand and the other into your graveyard\.?$/i.test(String((nx.condition && nx.condition.text) || '').trim())) {
         try { Object.defineProperty(nx, 'rdBy', { value: 'look_at', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }
         rd.form = 'piles_down'; rd.who = 'chosen_opp'; rd.n = ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 })[pm[1]] || +pm[1]; return rd; } } }
+  // T326 (Riddles in the Dark): "Look at the top four cards of your library and separate them into a face-down pile and a face-up
+  // pile. An opponent chooses one of the piles. Put that pile into your hand and the other into your graveyard.": you separate them,
+  // an opponent you choose picks the pile for your hand not seeing the face-down one's cards (effects.js downPiles 'opp_picks'); the
+  // hand and graveyard steps after it are its words (claimed)
+  { const pm = e.op === 'look_at' && /^look at the top (one|two|three|four|five|six|seven|\d+) cards? of your library and separate them into a face-down pile and a face-up pile$/.exec(words);
+    if (pm && /\bseparate them into a face-down pile and a face-up pile\. an opponent chooses one of the piles\. put that pile into your hand and the other into your graveyard\.?$/.test(lc(a && a.text) + ' ' + lc(def && def.text).replace(/\s+/g, ' '))) {
+      const effs = (a && a.effects) || [], i = effs.indexOf(e), rest = effs.slice(i + 1);
+      if (rest.length && rest.every(x => x && (x.op === 'draw' || x.op === 'mill'))) { for (const x of rest) claim(x);
+        rd.form = 'piles_down'; rd.who = 'opp_picks'; rd.n = ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 })[pm[1]] || +pm[1]; return rd; } } }
+  // T326 (Fortune's Favor): "Target opponent looks at the top four cards of your library and separates them into a face-down pile and a
+  // face-up pile. Put one pile into your hand and the other into your graveyard.": Sauron's Ransom's piles with a target opponent
+  // (effects.js downPiles 'target_opponent', chosenPlayer); the hand and graveyard steps after it are its words (claimed)
+  { const pm = e.op === 'look_at' && /^target opponent looks at the top (one|two|three|four|five|six|seven|\d+) cards? of your library and separates them into a face-down pile and a face-up pile$/.exec(words);
+    if (pm && /\bseparates them into a face-down pile and a face-up pile\. put one pile into your hand and the other into your graveyard\.?$/.test(lc(a && a.text) + ' ' + lc(def && def.text).replace(/\s+/g, ' '))) {
+      const effs = (a && a.effects) || [], i = effs.indexOf(e), rest = effs.slice(i + 1);
+      if (rest.length && rest.every(x => x && (x.op === 'draw' || x.op === 'mill'))) { for (const x of rest) claim(x);
+        rd.form = 'piles_down'; rd.who = 'target_opponent'; rd.n = ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 })[pm[1]] || +pm[1]; return rd; } } }
   // T344 (Wheel of Misfortune): a secret bid, each player a number 0 or more, revealed together (effects.js bidOp: ctx.bids)
   if (e.op === 'reveal' && /^each player secretly chooses a number (?:0|zero) or greater, then all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way$/.test(words)) { rd.form = 'bid'; return rd; }
   // T20: "Destroy target creature. Its controller manifests dread." (Unwanted Remake), "counter target spell. Its controller
@@ -318,6 +335,9 @@ function classify(e, rd, w0, at, a, def) {
     if (a && a.kind === 'replacement') return set('by', { by: 'cost' });
     return set('from_hand', { find: { alts: d.alts }, n: m[1] === 'any number of' ? 'any' : num(m[1]) });
   }
+  // T326 (Psychic Surgery: "Whenever an opponent shuffles their library, you may look at the top two cards of that library."): that
+  // library is the shuffling player's (the event's player: 'that')
+  if (/^(?:you may )?look at the top (?:card|\w+ cards) of that library$/.test(w) && a && a.trigger && /^whenever an opponent shuffles their library\b/.test(lc(a.text))) w = w.replace(/of that library$/, "of that player's library");
   // the top N of a library
   { const re = new RegExp('^(?:' + SUBJ_RE + ' )?(?:(?:shuffles? (?:your|their) library, then )?)(reveals?|looks? at) the top (card|(\\w+) cards) of (your|their|target player\'s|target opponent\'s|that player\'s|that opponent\'s|each player\'s|each opponent\'s|an opponent\'s|defending player\'s|its owner\'s) library(.*)$');
     if ((m = re.exec(w))) {

@@ -24,9 +24,10 @@ function readHead(text) {
   if (!m) return { unread: l.slice(0, 120) || '(no text)' };
   const h = m[1].trim();
   let x;
-  if ((x = /^(one or more|a|an) (?:([a-z]+(?: and\/or [a-z]+)?) )?cards? (?:leaves?|are put into exile from) (your|an opponent's) graveyard( during your turn)?$/.exec(h))) {
+  if ((x = /^(one or more|a|an) (?:([a-z]+(?: (?:and\/)?or [a-z]+)?) )?cards? (?:leaves?|are put into exile from) (your|an opponent's) graveyard( during your turn)?$/.exec(h))) {
     const rd = { whose: x[3] === 'your' ? 'you' : 'opp', types: null, some: x[1] === 'one or more' };
-    if (x[2]) { const ts = x[2].split(' and/or '); if (!ts.every(t => TYPES.has(t))) return { unread: h }; rd.types = ts; }   // T149: "artifact and/or creature cards"
+    if (x[2]) { const ts = x[2].split(/ (?:and\/)?or /);   // (T326, Murktide Regent: "an instant or sorcery card": either type)
+       if (!ts.every(t => TYPES.has(t))) return { unread: h }; rd.types = ts; }   // T149: "artifact and/or creature cards"
     if (/are put into exile/.test(h)) rd.to = 'exile';
     if (x[4]) rd.during = 'your_turn';
     if (/are put into exile/.test(h) && !rd.some) return { unread: h };

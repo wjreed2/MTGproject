@@ -136,7 +136,7 @@ const WORDN = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, sev
  * graveyard and this creature" as an ability cost: { n | x, kind, self }. null = not this shape; { bad } = a kind of
  * card it cannot read (stays flagged).
  */
-const gyKindOk = (kind, o) => !kind || (kind === 'legendary' ? !!o.def.isLegendary : o.def.types.has(kind));
+const gyKindOk = (kind, o) => !kind || (kind === 'legendary' ? !!o.def.isLegendary : kind.startsWith('sub:') ? (o.def.subLc || []).includes(kind.slice(4)) || !!o.def.changeling : o.def.types.has(kind));   // (T326 'sub:': Thelon of Havenwood)
 
 /**
  * An activation cost "Remove N <kind> counters from this permanent" (cost.remove_counter: "charge counter", "+1/+1",
@@ -454,8 +454,9 @@ class Game {
       if (rd.insteadBy && (ce.holder ? F.condition(this, rd.insteadBy.condition, { src: obj, obj }) : F.condition(sg, rd.insteadBy.condition, { src: ce.src, obj })) === true) continue;   // read/pump.js: replaced by an "instead" pump (So Tiny)
       let pt;
       // (T85: "you" in a counted amount is the static's controller (sg): an Aura on another player's creature, Song of Stupefaction)
+      // (T326 rd.nOnObj, Thelon of Havenwood: "for each spore counter on it" counted on another player's creature itself, not the source)
       if (rd.xs) { pt = PUMP.twoValues(sg, rd, { src: ce.src, obj, staticSrc: ce.src }, obj, ch.toughness); if (!pt) continue; }
-      else { let k = 0; if (rd.amount) { k = F.quantity(sg || this, rd.n || e.n, { src: obj, obj, staticSrc: ce.src }, null); if (k == null || !Number.isFinite(k)) continue; } pt = PUMP.amounts(rd, k); }
+      else { let k = 0; if (rd.amount) { k = F.quantity(sg || this, rd.n || e.n, rd.nOnObj ? { src: obj, obj } : { src: obj, obj, staticSrc: ce.src }, null); if (k == null || !Number.isFinite(k)) continue; } pt = PUMP.amounts(rd, k); }
       if (base.sw) { ch.power += pt.t; ch.toughness += pt.p; } else { ch.power += pt.p; ch.toughness += pt.t; }   // 7c before a 7d switch
     }
     { const lostW = []; for (const k of [...ch.keywords]) if (/^lose:/.test(k)) { ch.keywords.delete(k); ch.keywords.delete(k.slice(5)); lostW.push(k.slice(5)); } RKW.dropLostWalks(obj.def, ch, lostW.filter(k => /walk$/.test(k))); }      // P54d: another player's 'loses flying' (Grounded, Archetype of Imagination)
@@ -1544,6 +1545,12 @@ class Game {
         obj.chosenKws = ks; this.note(`    ${obj.def.name}: chooses ${ks.join(' and ')}`); continue;
       }
       if (c.kind === 'card_type') { obj.chosenCardType = this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, c.opts || CARD_TYPES, null, { own: !!c.own }) : 'creature'; this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); }
+      else if (c.kind === 'creature_type' && c.byOpp) {   // T326 (read/choose.js byOpp, Callous Oppressor): the opponent chosen picks (the AI: its own most common type)
+        const os = this.livingOpps ? this.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+        const p = os.length > 1 && this.pilot.chooseNamedOpp ? this.pilot.chooseNamedOpp(this, os, 'chooses a creature type') || os[0] : os[0];
+        const h = p && p.game;
+        obj.chosenType = h && h.pilot.chooseCreatureType ? h.pilot.chooseCreatureType(h, obj, c) : null;
+        if (obj.chosenType) this.note(`    ${h.name} chooses ${obj.chosenType} for ${obj.def.name}`); }
       else if (c.kind === 'creature_type') { obj.chosenType = this.pilot.chooseCreatureType ? this.pilot.chooseCreatureType(this, obj, c) : null; if (obj.chosenType) this.note(`    ${obj.def.name}: chooses ${obj.chosenType}`); }
       else if (c.kind === 'color' && c.n === 2) {   // T326 day B (Tablet of the Guilds): two different colors, kept as obj.chosenColors
         const ks = [];
@@ -5453,6 +5460,7 @@ class Game {
           this.note(`    ${obj.def.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard for mana`); for (const o of picks) this.move(o, 'exile'); });
         continue;
       }
+      if (p.k === 'tap_others' && p.power) return null;   // T326: a total-power tap cost (Mossbridge Troll) is no mana ability's
       if (p.k === 'tap_others') {
         // "Tap an untapped creature you control" / "Tap two untapped Foods you control": tapping as a cost (not {T}) ignores summoning
         // sickness; the AI keeps its other mana sources out of it.
@@ -8436,6 +8444,14 @@ class Game {
         const all = this.bf.filter(o => !o.tapped && !o.phasedOut && o.zone === 'battlefield' && (o !== obj || (!p.another && !c.tap)) && RA.fits(this, F, p.f, o));
         // (P11b) "Tap X untapped artifacts you control": X chosen below (the AI: those that are no mana source; the person: up to all)
         if (p.x) { const spare = this.isHuman ? all : all.filter(o => o !== obj && !o.def.manaAbilities.length && !o.def.tokenMana); X({ tapX: { all, cands: spare, dflt: spare.length } }); break; }
+        // T326: "… with total power 10 or greater" (Mossbridge Troll): the AI taps the fewest (the strongest first) that reach it
+        if (p.power) {
+          const pw0 = o => (this.isCreature(o) ? Math.max(0, this.chars(o).power) : 0), pick = []; let sum = 0;
+          for (const o of all.filter(o => o !== obj).sort((x, y) => pw0(y) - pw0(x))) { if (sum >= p.power) break; pick.push(o); sum += pw0(o); }
+          if (sum < p.power) return null;
+          tapOther = [].concat(tapOther || [], pick); tapCands = { n: pick.length, cands: all.filter(o => o !== obj), power: p.power };
+          break;
+        }
         let cands = all;
         if (rd.station && !this.isHuman) {
           // The AI stations (K7d): not past its highest striation; before combat only with creatures that would not attack
@@ -8502,7 +8518,7 @@ class Game {
       case 'discard_random': if (!this.you.hand.length) return null; X({ discardRandom: true }); break;
       case 'discard_kind': {
         // "Discard a land card" / "Discard a creature card" / "Discard two cards" (Lluwen, Survival of the Fittest).
-        const only = o => RA.cardWordsOk(p.words, o);
+        const only = o => RA.cardWordsOk(p.words, o) && (!p.sameLegend || this.bf.some(x => !x.phasedOut && x.def.isLegendary && x.def.name === o.def.name));   // (T326 sameLegend: Key to the Side-Door)
         if (this.you.hand.filter(only).length < p.n) return null;
         X({ discardN: p.n, discardOnly: p.words.length ? only : null });
         break;
@@ -9948,6 +9964,7 @@ class Game {
     let tapOther = null;
     for (const p of (rd.parts || []).filter(x => x.k === 'tap_others')) {
       if (p.x) { this.skip(obj.def.name, 'ability cost not modelled from the graveyard: tap X'); return null; }
+      if (p.power) { this.skip(obj.def.name, 'ability cost not modelled from the graveyard: tap total power'); return null; }
       const cands = this.bf.filter(o => !o.tapped && !o.phasedOut && o.zone === 'battlefield' && !(tapOther || []).includes(o) && RA.fits(this, F, p.f, o));
       if (cands.length < p.n) return null;
       const pw = o => this.isCreature(o) ? this.chars(o).power : -1;
@@ -11435,7 +11452,7 @@ function attachedAway(g, src, filter) { return !!(src.attachedTo && src.attached
 /** "…, you may have ~ deal that much damage to any target. Do this only once each turn." (She-Hulk): the limit is on doing it. */
 function doOnceEachTurn(rec) { return !!(rec.a && /\bdo this only once each turn\b/i.test(rec.a.text || '')); }
 /** EV2 step 3: cards whose explore, exploit or "searches their library" parts a kernel scenario has played (scripts/sim-playtest-ev2-test.js). */
-const ACTION_VERIFIED = new Set(['Amalia Benavides Aguirre', "Prishe's Wanderings" /* T326: scripts/sim-part-t326-test.js */, 'Subterranean Schooner' /* T326 day B: scripts/sim-part-t326-test.js */, 'Over the Edge' /* T222: scripts/sim-part-t222-test.js */, 'Hakbal of the Surging Soul' /* T96: scripts/sim-playtest-ev2-actions-test.js */, 'Overcharged Amalgam' /* T104: scripts/sim-playtest-ev2-actions-test.js */, 'Merfolk Branchwalker', 'Jadelight Ranger', 'Jadelight Spelunker', 'Wildgrowth Walker', 'Merfolk Cave-Diver',
+const ACTION_VERIFIED = new Set(['Amalia Benavides Aguirre', 'Profaner of the Dead' /* T326: scripts/sim-part-t326-test.js */, "Prishe's Wanderings" /* T326: scripts/sim-part-t326-test.js */, 'Subterranean Schooner' /* T326 day B: scripts/sim-part-t326-test.js */, 'Over the Edge' /* T222: scripts/sim-part-t222-test.js */, 'Hakbal of the Surging Soul' /* T96: scripts/sim-playtest-ev2-actions-test.js */, 'Overcharged Amalgam' /* T104: scripts/sim-playtest-ev2-actions-test.js */, 'Merfolk Branchwalker', 'Jadelight Ranger', 'Jadelight Spelunker', 'Wildgrowth Walker', 'Merfolk Cave-Diver',
   'Astrid Peth' /* T213: scripts/sim-part-t213-test.js */, 'Lurking Chupacabra', 'Nicanzil, Current Conductor', 'Path of Discovery', 'Captain Kathryn Janeway', 'Enter the Unknown', "Miner's Guidewing",
   'Seeker of Sunlight', 'River Herald Scout', 'Pathfinding Axejaw', "Ixalli's Diviner", "Queen's Agent", "Tishana's Wayfinder", 'Siren Lookout',
   "Seekers' Squire", "Kinjalli's Dawnrunner", 'River Herald Guide', 'Brazen Buccaneers', 'Sunrise Seeker', 'Emissary of Sunrise', 'Cenote Scout',

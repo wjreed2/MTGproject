@@ -218,6 +218,13 @@ function drawMoves(e, a, face, oracle) {
   try { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'draw')).read(JSON.parse(JSON.stringify(e)), a && JSON.parse(JSON.stringify(a)), { name: face && face.face_name, text: oracle || '' });
     const w = String(e.text || (a && a.text) || '').toLowerCase();   // into YOUR hand: drawToHand moves to the controller's hand
     if (rd && !rd.unread && rd.form === 'by' && rd.by === 'reveal') return true;   // T175: the reveal that holds it puts them into the hand, not a draw (read/reveal.js each_top_pick)
+    // T326 (Goblin Guide: "defending player reveals the top card … that player puts it into their hand"): the card into its owner's
+    // hand (toOwner), the revealing player's (scripts/sim-part-t326-test.js)
+    // T326 (Riddles in the Dark, Fortune's Favor): the look_at before it reads the piles and claims this step (read/reveal.js piles_down)
+    if (a && (a.effects || []).some(x => x && x.op === 'look_at')) { try { const b = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e), lk = b.effects.find(x => x && x.op === 'look_at');
+      const lr = require(path.join(ROOT, 'engine2', 'sim', 'read', 'reveal')).read(lk, b, { name: face && face.face_name, text: oracle || '' });
+      if (lr && lr.form === 'piles_down' && (lr.who === 'opp_picks' || lr.who === 'target_opponent') && i >= 0 && b.effects[i] && b.effects[i].rdBy === 'reveal') return true; } catch (_) { /* flagged */ } }
+    if (rd && !rd.unread && rd.form === 'to_hand' && rd.toOwner && rd.zone === 'library' && /^that player puts (?:it|that card) into their hand\.?$/.test(w.trim())) return true;
     return !!rd && !rd.unread && (rd.form === 'to_hand' || (rd.form === 'piles' && (rd.shape === 'fof' || rd.shape === 'opp_picks'))) && rd.who === 'you' && /\binto your hand\b/.test(w) && !/\b(?:their|its owner's|that player's) hand\b/.test(w); } catch (_) { return false; }
 }
 // t14 (11 Dec), trigger_event: two wordings the engine reads from the words, whatever the data's event says.
@@ -367,6 +374,9 @@ function notATarget(e, a) {
     // scripts/sim-part-t202-test.js (three seats, either opponent, a planeswalker of the chosen one).
     if (e.op === 'damage' && /\bchoose an opponent at random\b/i.test(String(a.text || ''))) { const rd = RDMG.read(x, b, {}, a.kind, null, String(a.text || '').toLowerCase(), null, ''); return !!rd && !rd.unread && rd.player === 'random_opp'; }
     if (e.op === 'extra_turn') { const rd = RXT.read(x, b, {}); return !!rd && !rd.unread && rd.form === 'gift'; }
+    // T326: "As this creature enters, an opponent chooses a creature type." (Callous Oppressor): read/choose.js enterChoices byOpp,
+    // the controller names the opponent who picks (Game#_entered), never a target. Proven: scripts/sim-part-t326-test.js.
+    if (e.op === 'choose' && /^as (?:this creature|~) enters, an opponent chooses a creature type\.?$/i.test(String(a.text || '').trim())) return require('../engine2/sim/read/choose').enterChoices({ name: '\u0000', text: String(a.text || '') }).some(c => c.byOpp);
     if (EFF().laterChosenText(a.text) && a.kind === 'triggered') return true;
     if (e.op === 'add_mana') { const rd = RMANA.read(x, String(a.text || '')); return !!rd && !rd.unread && rd.to === 'chosen' && !/\btarget\b/i.test(String(a.text || '')); }
   } catch (_) { return false; }
@@ -580,6 +590,9 @@ function whoChooses(e, a, leaves) {
     // RF3: the same inside a granted trigger ('gains "Whenever this creature deals damage to an opponent, … that player
     // controls"': Arm with Aether, Commando Raid): Game#_damageTriggers / _emit run it with the damaged player bound
     if (m && (a.effects || []).some(g => g && g.op === 'grant_ability' && g.granted && g.granted.kind === 'triggered' && /^(deal_combat_damage|deals_damage)$/.test(g.granted.event || '') && (g === e || (g.sub || []).includes(e)) && /\bdeals? (?:combat )?damage to (?:a player|an opponent)\b/i.test(g.text || '') && (g.sub || []).some(x => x && x.target && x.target.object && /\b(?:that player|they) controls?\b/i.test(String(x.target.object.text || '') + ' ' + (g.text || ''))))) return null;
+    // T326 (Mutiny): "target creature an opponent controls deals damage … to another target creature that player controls": read/damage.js
+    // aim.srcCtl, the source target's controller's (effects.js dmgAims). Proven: scripts/sim-part-t326-test.js (three seats)
+    if (m && e.op === 'damage') { try { const b = JSON.parse(JSON.stringify(a)), x = b.effects[(a.effects || []).indexOf(e)]; RDMG.parse({ text: String(a.text || ''), [{ static: 'statics', triggered: 'triggers', activated: 'activated' }[a.kind] || 'statics']: [{ a: b }] }); const rd = x.rd; if (rd && !rd.unread && rd.aim && rd.aim.srcCtl) return null; } catch (_) { /* flagged below */ } }
     if (m) return `"${m[0]}": one player's, but the filter is ${(e.target.object && e.target.object.controller) || 'any'} (every opponent's at a table)`;
   }
   if (CHOOSER_OPS.has(e.op)) {

@@ -1938,6 +1938,7 @@ function makePilot(options) {
     },
     chooseCreatures(g, cands, n, purpose, ctx, op) {
       // T326 (effects.js lifeOp aimStat): "life equal to target creature's power": the greatest, an opponent's first on a tie
+      if (purpose === 'stat_toxic') return cands.slice().sort((a, b) => g.toxicTotal(b) - g.toxicTotal(a)).slice(0, n);   // T326 (Goliath Hatchery: the most toxic)
       if (/^stat_(?:power|toughness)$/.test(purpose || '')) { const st = o => (o.home || g).chars(o)[purpose.slice(5)] || 0; return cands.slice().sort((a, b) => st(b) - st(a) || (g.isForeign(b) ? 1 : 0) - (g.isForeign(a) ? 1 : 0)).slice(0, n); }
       // "Return up to one target nonland permanent" (Psychic Pickpocket) with nothing of an opponent's to take: none (it may
       // choose no target), never a permanent of its own
@@ -2392,6 +2393,9 @@ function makePilot(options) {
      */
     chooseCreatureType(g, obj, c) {
       const n = new Map(), not = c && c.not;   // P48: "a creature type other than Wall" (read/choose.js)
+      // T326 (Callous Oppressor, c.byOpp: another player's permanent steals creatures not of the type this player chooses): the type
+      // that keeps the most of this player's creatures on the battlefield, by value
+      if (c && c.byOpp) { const b = new Map(); for (const o of g.bf) if (g.isCreature(o)) for (const s of F.subsOf(g, o)) if (s !== not) b.set(s, (b.get(s) || 0) + 1 + (o.def.mv || 0) / 10); const top = [...b].sort((x, y) => y[1] - x[1])[0]; if (top) return top[0]; }
       // a sweeper of every other type (Kindred Dominance, Raise the Palisade): the type that keeps the most of ours and the fewest of theirs
       if (c && c.spare && g.foreignBf) { for (const o of g.bf) if (g.isCreature(o)) for (const s of F.subsOf(g, o)) if (s !== not) n.set(s, (n.get(s) || 0) + 1 + threat(g, o) / 10); for (const o of g.foreignBf()) if ((o.home || g).isCreature(o)) for (const s of o.def.subLc) if (n.has(s)) n.set(s, n.get(s) - 1); const best = [...n].sort((a, b) => b[1] - a[1])[0]; if (best && best[1] > 0) return best[0]; n.clear(); }
       if (c && c.harm && g.foreignBf) { for (const o of g.foreignBf()) if ((o.home || g).isCreature(o)) for (const s of o.def.subLc) if (s !== not) n.set(s, (n.get(s) || 0) + 1 + threat(g, o) / 10); for (const o of g.bf) if (g.isCreature(o)) for (const s of o.def.subLc) if (n.has(s)) n.set(s, n.get(s) - 1); const best = [...n].sort((a, b) => b[1] - a[1])[0]; if (best && best[1] > 0) return best[0]; n.clear(); }
@@ -2865,7 +2869,11 @@ function makePilot(options) {
      */
     chooseDevour(g, cands, ctx) {
       const rd = (ctx && ctx.rd) || {}, k = typeof rd.param === 'number' ? rd.param : 1;
-      if (rd.what === 'creature') return cands.filter(o => o.isToken && !o.isCommander && g.chars(o).power < Math.max(k, rd.param === 'devoured' ? 2 : k) && !(o.def.manaAbilities || []).length);
+      if (rd.what === 'creature') { const c = cands.filter(o => o.isToken && !o.isCommander && g.chars(o).power < Math.max(k, rd.param === 'devoured' ? 2 : k) && !(o.def.manaAbilities || []).length);
+        // T326 (Thromok the Insatiable, 0/0): with none of those, a creature that would die as it enters devours the weakest one
+        const src = ctx && ctx.src, t0 = src && src.def ? +(src.def.baseToughness != null ? src.def.baseToughness : src.def.toughness) : NaN;
+        if (!c.length && Number.isFinite(t0) && t0 <= 0) { const w = cands.filter(o => !o.isCommander).sort((a, b) => (g.chars(a).power + g.chars(a).toughness) - (g.chars(b).power + g.chars(b).toughness))[0]; return w ? [w] : []; }
+        return c; }
       if (rd.what === 'food') return cands.slice();
       if (rd.what === 'artifact') return cands.filter(o => o.isToken && !g.isCreature(o));
       if (rd.what === 'land') { const lands = g.bf.filter(o => o.def.isLand).length; return cands.filter(o => o.tapped).slice(0, Math.max(0, lands - 6)); }
@@ -3408,7 +3416,9 @@ function makePilot(options) {
      *  cards that serve forG least: its worst N when they go to its hand, its best N when they go elsewhere (graveyard). */
     chooseForOther(g, cards, n, forG, to, src) { const ranked = forG.pilot.chooseCards(forG, cards.slice(), cards.length, 'hand') || cards.slice(); return to === 'hand' ? ranked.slice(-n) : ranked.slice(0, n); },
     /** T19: which pile goes to the hand: 0 or 1, the more valuable. */
-    choosePile(g, a, b, src, purpose) { const E = require('./effects');
+    choosePile(g, a, b, src, purpose, forG) { const E = require('./effects');
+      // T326 'other_hand_facedown' (Riddles in the Dark): forG's piles, a face down; the pile for forG's hand: the one forG would not take
+      if (purpose === 'other_hand_facedown') return 1 - this.choosePile(forG || g, a, b, src, 'hand_facedown');
       // T344 'hand_facedown' (Sauron's Ransom): pile a is face down: worth its count at the face-up pile's average card (unseen)
       if (purpose === 'hand_facedown') { const per = b.length ? E.pileValue(g, b) / b.length : 1; return E.pileValue(g, b) >= a.length * per && b.length >= a.length ? 1 : 0; }
       const more = E.pileValue(g, b) > E.pileValue(g, a) ? 1 : 0; return purpose === 'sacrifice' ? 1 - more : more; },   // ('they_sacrifice', Make an Example: the pile worth more, so the opponent loses it)   // T40: 'sacrifice': the pile worth less

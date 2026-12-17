@@ -1035,6 +1035,8 @@ class Table {
     { const u = item.g.uncounterableBy; if (u && u.key === this.turnId() && bySpell && bySpell.def && (bySpell.def.colors || []).some(c => u.colours.includes(c))) return true; }
     if (item.obj.uncounterable || (item.g.uncounterableKey && item.g.uncounterableKey === this.turnId())) return true;   // a v7 one-shot cant_be_countered
     if (RS.rdr(d).uncounterable) return true;
+    // T326: "Hellbent — If you have no cards in hand, this spell can't be countered …" (Demonfire): its condition as the counter tries it
+    { const c = RS.rdr(d).uncounterableIf; if (c) { let ok = null; try { ok = F.condition(item.g, { text: c }, { src: item.obj }); } catch (_) { ok = null; } if (ok === true) return true; } }
     for (const o of item.g.bf) {
       const ts = RS.rdr(o.def).spellsUncounterable;
       if (!ts || ts.unread || o.neutered || o.faceDown) continue;

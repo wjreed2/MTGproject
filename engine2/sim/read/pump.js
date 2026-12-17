@@ -211,7 +211,8 @@ function readOne(e, abilityText) {
   if (rd.amount && /^for each \{e\} paid this way$/i.test(String(((rd.n || e.n) && (rd.n || e.n).formula) || '').trim()) && /\bpay any amount of \{e\}/i.test(at || own)) rd.payE = true;
   // T249 (Clamavus: "Each creature you control gets +1/+1 for each +1/+1 counter on it"): "it" after a plural "each / all …"
   // subject is each creature the static covers (Game#_chars counts on that creature), not the source
-  if (rd.n && /^for each [a-z0-9+\/-]+ counters? on it$/i.test(String(rd.n.formula || '').trim()) && /^(?:each|all) (?:other )?[a-z ]*creatures?\b[^.]*\bgets? [+-]\d+\/[+-]\d+ for each /i.test(String(sentence || '').replace(/^[^—]*—\s*/, '').trim())) rd.nOnObj = true;
+  // (T326 Thelon of Havenwood: the data's own n when the words gave none: "Each Fungus creature gets +1/+1 for each spore counter on it")
+  if ((rd.n || e.n) && /^for each [a-z0-9+\/-]+ counters? on it$/i.test(String((rd.n || e.n).formula || '').trim()) && /^(?:each|all) (?:other )?[a-z ]*creatures?\b[^.]*\bgets? [+-]\d+\/[+-]\d+ for each /i.test(String(sentence || '').replace(/^[^—]*—\s*/, '').trim())) rd.nOnObj = true;
   // T303 (Coat of Arms, Alpha Status, Stoneforge Masterwork): "<each creature / enchanted / equipped creature> gets +1/+1 for each
   // other creature … that shares (at least one) a creature type with it": "it" is the creature the static pumps, counted on it
   // (Game#_chars nOnObj; filter.js "that shares a creature type with this creature" = the counted-on object). The data's

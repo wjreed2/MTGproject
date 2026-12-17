@@ -528,6 +528,9 @@ function interpretText(text) {
   eat(/\b(?:with )?power less than (?!or equal)[a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && (o.home || g).chars(o).power < g.chars(src).power);
   eat(/\bwith mana value less than (?!or equal)[a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv < g.chars(src).power);
   // Loot, Exuberant Explorer: "…with mana value less than or equal to the number of lands you control"
+  // T326 (Profaner of the Dead): "with toughness less than the exploited creature's toughness": its last known stat on the
+  // 'exploits' event the resolving trigger is about (Game EXPLOIT_REC otherPower / otherToughness; effects.js run: holder.runCtx)
+  eat(/\bwith (power|toughness) less than the exploited creature's (power|toughness)\b/g, (g, o) => { const m = /\bwith (power|toughness) less than the exploited creature's (power|toughness)\b/.exec(key), c = (g.table || g).runCtx, ev = c && c.evt; if (!m || !ev || ev.event !== 'exploits') return false; const v = ev[m[2] === 'power' ? 'otherPower' : 'otherToughness']; return v != null && (o.home || g).chars(o)[m[1]] < v; });
   // T326 day C (Argentum Masticore): "with mana value less than or equal to the mana value of the discarded card" (effects.js: the table's _runDiscard)
   eat(/\b(?:with )?mana value less than or equal to the mana value of the discarded card\b/g, (g, o) => { const d = (g.table || g)._runDiscard; return !!d && (o.def.mv || 0) <= (d.def.mv || 0); });
   eat(/\b(?:with )?mana value less than or equal to the number of lands you control\b/g, (g, o) => o.def.mv <= (g.landCount ? g.landCount() : g.bf.filter(x => x.def.isLand).length));
@@ -1150,7 +1153,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'oppsHurtTurn') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hurtKey === g.dmgKey() && (h.you.hurtN || 0) > 0).length;   // T304
   if (r.what === 'cmdCasts' && r.it) { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.isCommander) return null; return g.commander2 ? o.cmdCasts || 0 : g.you.commanderCasts || 0; }   // T319 (Study Hall)
   if (r.what === 'cmdCasts') { const p = !r.you && ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : g; if (!h) return null; return (r.xPlus ? (ctx && ctx.x != null ? ctx.x : 0) : 0) + (h.you.commanderCasts || 0); }   // T222
-  if (r.what === 'spentSelf') { const o = ctx && ctx.src; return o && o.def ? (o.wasCast ? o.manaSpent || 0 : 0) : undefined; }   // T326 (Kurbis)
+  if (r.what === 'spentSelf') { const o = ctx && ctx.src; return o && o.def ? (o.wasCast || (o.zone === 'stack' && !o.castCopy) ? o.manaSpent || 0 : 0) : undefined; }   // T326 (Kurbis; Abby's cast trigger: the spell still on the stack)
   if (r.what === 'spentThat') { const o = ctx && ctx.evt && ctx.evt.obj; return o && o.def ? (o.manaSpent || 0) : undefined; }   // T212 (Manaform Hellkite; no cast event: the older reading, Mana Sculpt's countered spell)
   if (r.what === 'flipsAll') return ctx && ctx.coin ? (ctx.coin.lost ? 0 : r.per * ctx.coin.w) : null;   // e2 (Squee's Revenge)
   if (r.what === 'coinWins') return ctx && ctx.coinWins != null ? ctx.coinWins : null;   // T326 (Goblin Traprunner: effects.js create_token)
@@ -2789,7 +2792,8 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'card_type': {
       // the card just handled; with cards revealed, the one revealed (the reveal is what "it" is)
-      const has = o => (rd.sub ? (o.def.subLc || []).includes(rd.sub) || [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === rd.sub) : rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));
+      const has0 = o => (rd.sub ? (o.def.subLc || []).includes(rd.sub) || [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === rd.sub) : rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));
+      const has = o => has0(o) && (!rd.mv || (rd.mv.cmp === 'le' ? (o.def.mv || 0) <= rd.mv.n : (o.def.mv || 0) >= rd.mv.n));   // T326 (Kellan: "with mana value 3 or less")
       // (T74: ctx.cardIt, the card a one-card move named for the rest of its ability: a token made in between is not "it")
       if (ctx && ctx.cardIt === false) return false;   // (that move found no card: there is no "it")
       const it = (ctx && ctx.cardIt) || (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.obj) || evo || src;

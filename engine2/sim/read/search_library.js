@@ -419,6 +419,9 @@ function restOf(t, rd) {
   // "If this spell was kicked, put two of those cards into your hand instead" (Consult the Star Charts): the branch's
   // condition replaces the pick before it (effects.js run: RB.insteadOf); this pick itself is the plain one
   if (s === 'instead') { rd.rest = null; return rd; }
+  // T326 (Mitotic Manipulation: "You may put one of those cards onto the battlefield if it has the same name as a permanent."): only a
+  // card named as a permanent on the battlefield, any player's (effects.js pickLooked sameNamePerm)
+  if (s === 'if it has the same name as a permanent' && rd.find) { rd.find = Object.assign({}, rd.find, { sameNamePerm: true }); rd.rest = null; return rd; }
   let m;
   // (T201: or the next sentence, glued on by the data: ". Put the rest on the bottom of your library in any order", Adventurous Impulse)
   if (/^(?:,\s*)?(?:and |, )?then shuffle(?: your library)?$/.test(s)) { rd.rest = 'shuffle'; return rd; }   // T226: "…, then shuffle" (Through the Forest Gate): the rest stay, the library shuffled

@@ -88,6 +88,10 @@ function enterChoices(def) {
   if (!def) return [];
   if (def.rdChoose !== undefined) return def.rdChoose || [];
   const out = [];
+  // T326 (Callous Oppressor: "As this creature enters, an opponent chooses a creature type."): an opponent of its controller's choice
+  // picks (Game#_entered byOpp)
+  { const nm0 = lc(def.name || '');
+    for (const line of String(def.text || '').split('\n')) { const l = lc(line).trim().split(nm0).join('~'); if (/^as (?:this creature|~) enters, an opponent chooses a creature type\.?$/.test(l)) out.push({ kind: 'creature_type', byOpp: true }); } }
   for (const l of enterLines(def)) {
     const m = ENTERS.exec(l);
     const w = m ? m[1].split(/\. /)[0] : null;   // the choice ends its sentence ("… choose a creature type. This artifact enters with …": the rest is another effect's)
@@ -184,6 +188,9 @@ function readWords(w, e, a, def) {
     const r = nx && nx.op === 'restriction' ? require('./restriction').of(nx, a) : null;
     if (r && r.form === 'attack_at' && r.attackAt === 'random_opp') return { form: 'by', by: 'attack_at' };
   }
+  // T326 (Abby, Merciless Soldier): "Abby enters under the control of an opponent of your choice." filed as a choose in the
+  // replacement: read/replacement.js enter_under_opp (rdReps.enterUnderOpp, Game#move) does it
+  if (a && a.kind === 'replacement' && /^(?:~|this (?:creature|permanent)|[a-z][a-z0-9,' -]*?) enters(?: the battlefield)? under the control of an opponent of your choice$/.test(t) && (() => { try { const R = require('./replacement'); const r = R.read({ a: JSON.parse(JSON.stringify(a)) }, def); return !!r && r.form === 'enter_under_opp'; } catch (_) { return false; } })()) return { form: 'by', by: 'replacement' };
   // e2 (O-Kagachi Made Manifest): "defending player chooses a nonland card in your graveyard" is the return's after it (reanimate 'opp_choice')
   if (/^defending player chooses an? (?:nonland )?card in your graveyard$/.test(t) && a && Array.isArray(a.effects)) {
     const nx = a.effects[a.effects.indexOf(e) + 1];

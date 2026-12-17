@@ -405,11 +405,13 @@ function readAll(e, text, def) {
   // (effects.js runList 'pay_either'; read/optional.js payEither). The payment ops are this reading's (rdBy); an option's
   // later steps run after its payment; the steps after the modal ride on it (608.2c).
   if (!ws && n === 2) {
-    const ways = require('./optional').payEither(et || text), o = e.modes.options.map(x => [].concat(x));
+    const OPT = require('./optional'), w0 = OPT.payEither(et || text), wu = w0 ? null : OPT.payUnless(et || text), o = e.modes.options.map(x => [].concat(x));
     const OP = { sacrifice: 'sacrifice_forced', discard: 'discard' };
+    // (T326 "unless": Bebop & Rocksteady; the ways in the data's option order, and no declining: rd.must)
+    let ways = w0 || wu; if (ways && !ways.every((w, i) => o[i][0] && o[i][0].op === OP[w.act]) && wu) ways = ways.slice().reverse();
     if (ways && ways.every((w, i) => o[i][0] && o[i][0].op === OP[w.act])) {
       for (const l of o) { const x = l[0]; try { Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
-      return { form: 'pay_either', ways, modes: null, at: 'resolve', chooser: 'you' };
+      return Object.assign({ form: 'pay_either', ways, modes: null, at: 'resolve', chooser: 'you' }, wu ? { must: true } : {});
     }
   }
   if (!ws) {

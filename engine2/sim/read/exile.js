@@ -300,6 +300,13 @@ function classify(e, rd, w, at, def, a) {
   // (Plunge into Darkness): the looked-at cards not put into the hand (effects.js 'looked_rest': ctx.revealedWay still in the
   // library); read before as one card off the top
   if (/^(?:and |then )?exile the rest$/.test(w) && /\blook at (?:the top \w+|that many) cards? (?:from the top )?of your library\. put (?:one|two) of (?:those|them|the) cards? into your hand and exile the rest\b/.test(at)) return set('looked_rest', { whose: 'you' });
+  // T326 (Psychic Surgery: "Whenever an opponent shuffles their library, you may look at the top two cards of that library. You may
+  // exile one of those cards. Then put the rest on top of that library in any order."): one of the looked-at cards of the shuffler's
+  // library; the rest stay on top (restTop: the tuck after it orders them)
+  if (/^(?:you may )?exile one of those cards$/.test(w) && /^whenever an opponent shuffles their library, you may look at the top (\w+) cards of that library\. you may exile one of those cards\. then put the rest on top of that library in any order\.?$/.test(at)) {
+    const m = /look at the top (\w+) cards/.exec(at);
+    return set('library', { whose: 'that', look: num(m[1]) || 2, pick: 1, untilNonland: false, restTop: true });
+  }
   // (T326: "exile two of them face down", Black Cat, Cunning Thief: pick 2)
   if (/^exile (?:one|two|three) of them(?: face down)?$/.test(w) && /\blook at the top (\w+) cards? of (?:your|target opponent's|target player's|that player's|each opponent's) library\b/.test(at)) {
     const m = /\blook at the top (\w+) cards? of (your|target opponent's|target player's|that player's|each opponent's) library\b/.exec(at);

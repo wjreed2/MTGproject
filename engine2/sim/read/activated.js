@@ -149,6 +149,9 @@ function costPart(p, selfName) {
     const words = (m[2] || '').split(/\s+or\s+/).filter(Boolean);
     return { k: 'discard_kind', n, words };
   }
+  // T326: "Discard a legendary card with the same name as a legendary permanent you control" (Key to the Side-Door): a duplicate of a
+  // legend you have out (Game#activatable discard_kind sameLegend)
+  if (s === 'discard a legendary card with the same name as a legendary permanent you control') return { k: 'discard_kind', n: 1, words: ['legendary'], sameLegend: true };
   // (P11c) "Discard a Mountain card or a red card", "Discard a land card or Shrine card": one card that is either
   if ((m = /^discard (?:an?|one) ([a-z]+) card or (?:an? )?([a-z]+) card$/.exec(s))) return { k: 'discard_kind', n: 1, words: [m[1], m[2]] };
   // (P11c) "Exile the top card of your graveyard" (Alms), "…the top creature card …" (Necratog): the last card put there of that kind
@@ -169,6 +172,9 @@ function costPart(p, selfName) {
   // T324: "Exile an artifact card with mana value X from your graveyard" (Osgir, the Reconstructor): X is that card's mana value
   // (with {X} in the mana cost the same X); "the exiled card" is that card (ctx.exiledWay)
   if ((m = /^exile an? (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) )?card with mana value x from your graveyard$/.exec(s))) return { k: 'gy_mv_x', kind: m[1] || '' };
+  // T326: "Exile a Fungus card from a graveyard" (Thelon of Havenwood): one card of that creature type from any graveyard (the
+  // single-graveyard cost with n 1; Game gyKindOk 'sub:<type>')
+  if ((m = /^exile an? ([a-z]+) card from a graveyard$/.exec(s)) && require('../subtypes.json').includes(m[1])) return { k: 'gy_exile_single', n: 1, kind: 'sub:' + m[1] };
   // T324: "Exile two creature cards from a single graveyard" (Night Soil): n cards of that kind, all from one player's graveyard
   if ((m = new RegExp('^exile ' + N + ' (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) )?cards? from a single graveyard$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'gy_exile_single', n, kind: m[2] || '' }; }
   // T324: "Put a creature card exiled with this permanent into its owner's graveyard" (Shelob, Dread Weaver): a card this permanent
@@ -200,6 +206,9 @@ function costPart(p, selfName) {
   if (/^exile one or more other artifacts you control with total mana value x$/.test(s)) return { k: 'exile_art_x' };
   // Tapping other permanents you control as a cost (no summoning sickness for them: 302.6 applies only to {T}/{Q}).
   if ((m = /^tap (an untapped|another untapped|another) (creature) you control$/.exec(s))) return { k: 'tap_others', n: 1, another: true, f: filterWords('creature'), station: false };
+  // T326: "Tap any number of untapped creatures you control other than this creature with total power 10 or greater" (Mossbridge
+  // Troll): other creatures, together that much power (Game#activatable: the AI's fewest, strongest first; live: the person's pick)
+  if ((m = /^tap any number of untapped creatures you control other than (?:this creature|~) with total power (\d+) or (?:greater|more)$/.exec(s))) return { k: 'tap_others', n: 0, power: +m[1], another: true, f: filterWords('creature') };
   // (P11b) "Tap X untapped artifacts you control" (Secluded Starforge, Necron Overlord, Merchant's Dockhand): X chosen as it is activated
   if ((m = /^tap x untapped (.+?) you control$/.exec(s))) { const f = filterWords(m[1]); if (!f || f.kw || f.token && f.nontoken) return null; return { k: 'tap_others', x: true, n: 0, another: false, f }; }
   // (P11b) "Tap enchanted creature" / "Tap enchanted land" (Veteran's Voice, Earthlore): the permanent this Aura is attached to
@@ -644,7 +653,8 @@ const COLOUR_LETTER = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' 
 /** A card in hand against a discard cost's words ("a land card", "a creature card", "a red card", "a nonland card"). */
 function cardWordsOk(words, o) {
   if (!words || !words.length) return true;
-  return words.some(w => w === 'nonland' ? !o.def.isLand : w === 'land' ? o.def.isLand : /^non/.test(w) && COLOUR_LETTER[w.slice(3)] ? !(o.def.colors || []).includes(COLOUR_LETTER[w.slice(3)])
+  return words.some(w => w === 'nonland' ? !o.def.isLand : w === 'land' ? o.def.isLand : w === 'legendary' ? !!o.def.isLegendary :   // (T326 'legendary': Key to the Side-Door)
+    /^non/.test(w) && COLOUR_LETTER[w.slice(3)] ? !(o.def.colors || []).includes(COLOUR_LETTER[w.slice(3)])
     : COLOUR_LETTER[w] ? (o.def.colors || []).includes(COLOUR_LETTER[w]) : o.def.types.has(w) || o.def.subLc.includes(w) || (w === 'historic' && (o.def.isLegendary || o.def.types.has('artifact') || o.def.subLc.includes('saga'))));
 }
 
