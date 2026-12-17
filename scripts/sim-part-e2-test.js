@@ -1414,5 +1414,23 @@ row('Olivia, Crimson Bride', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Victor, Valgavoth's Seneschal: eerie: 1st resolution this turn surveil 2, 2nd each opponent discards, 3rd a creature card from a graveyard to you");
+row("Victor, Valgavoth's Seneschal", () => {
+  const H = mk({ me: ["Victor, Valgavoth's Seneschal", 'Ghostly Prison', 'Ghostly Prison', 'Ghostly Prison', 'Ghostly Prison', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'), b = H.G('op2'); H.put("me:Victor, Valgavoth's Seneschal"); const hg = H.find('me:Hill Giant'); g.move(hg, 'graveyard');
+  a.draw(2); b.draw(2); const ha = a.you.hand.length, hb = b.you.hand.length;
+  const ps = g.you.library.filter(o => o.def.name === 'Ghostly Prison');
+  g.move(ps[0], 'battlefield'); H.settle();
+  check('1st: surveil 2 only', H.log(/surveil 2/, 4).length === 1 && a.you.hand.length === ha && hg.zone === 'graveyard', H.log(/./, 4));
+  g.move(ps[1], 'battlefield'); H.settle();
+  check('2nd: each opponent discards a card; no surveil', a.you.hand.length === ha - 1 && b.you.hand.length === hb - 1 && H.log(/surveil 2/, 12).length === 1, [a.you.hand.length, b.you.hand.length]);
+  g.move(ps[2], 'battlefield'); H.settle();
+  const back = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('3rd: the Hill Giant from your graveyard onto the battlefield under your control', !!back && a.you.hand.length === ha - 1, [!!back, H.log(/./, 3)]);
+  g.move(ps[3], 'battlefield'); H.settle();
+  check('4th: nothing', H.log(/surveil 2/, 30).length === 1 && a.you.hand.length === ha - 1, H.log(/./, 3));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

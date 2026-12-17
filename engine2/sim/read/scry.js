@@ -49,7 +49,10 @@ function read(e, a, def) {
   const vre = op === 'scry' ? /\bscr(?:y|ies)\b/ : /\bsurveils?\b/;
   let cl = null;
   if (!vre.test(own) && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) { const got = assign(a, op, vre).get(e); cl = got ? got.clause : null; }
-  const words = (vre.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
+  let words = (vre.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
+  // e2 (Victor, Valgavoth's Seneschal): "surveil 2 if this is the first time this ability has resolved this turn": the trailing
+  // words are the effect's own condition (e.condition, read and checked by the branch reader / runList), not the surveil's
+  { const ct = lc(e.condition && e.condition.text).replace(/\.$/, '').trim(); if (ct && /^if /.test(ct) && words.endsWith(' ' + ct)) words = words.slice(0, -ct.length - 1); }
   const rd = { key, words, form: null };
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   let r = words ? readWords(words, op, e, a) : null;
