@@ -19,7 +19,11 @@ function readAbility(text) {
   if (!m) return null;
   const n = m[2] === 'x' ? (m[3] ? { kind: 'variable', formula: m[3].trim() } : { kind: 'x' }) : { kind: 'fixed', value: +m[2] };
   const rd = { n: n.kind === 'x' ? 'x' : n.kind === 'fixed' ? n.value : { formula: n.formula } };
-  if (m[4].trim()) rd.unread = m[4].trim();                                   // "This ability costs {1} less ..."
+  // "This ability costs {1} less to activate for each …" (Grim Giganotosaurus): the ability's own cost cut, read with its cost
+  // (read/activated.js cutOf, rd.cut; Game#activatable takes it off); any other words after the keyword are not read
+  const cutLine = /^\s*this ability costs \{\d+\} less to activate\b[^.]*\.?\s*$/.test(m[4]) && require('./activated').cutOf(m[4].trim());
+  if (cutLine) rd.cut = true;
+  else if (m[4].trim()) rd.unread = m[4].trim();
   else if (n.kind === 'variable') {
     const F = require('../filter');
     // (e2 Clay Golem: "{6}, Roll a d8: Monstrosity X, where X is the result": the die the cost rolled, Game#activate obj.costRoll)

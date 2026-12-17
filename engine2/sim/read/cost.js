@@ -434,6 +434,14 @@ function taxLife(def) {
   return null;
 }
 /** T214: the mana "You may cast this spell as though it had flash if you pay {N} more" adds, or null. */
+/** e2 (Hurkyl's Final Meditation): "During turns other than yours, this spell costs {3} more to cast." — the card's own tax,
+ *  { mana, notYours } (Game#spellCost adds it on another player's turn, 601.2f), or null. */
+const SELF_MORE = /^during turns other than yours, this spell costs ((?:\{\d+\})+) more to cast\.?$/i;
+function selfMore(def) {
+  for (const r of (def && def.statics) || []) { const m = SELF_MORE.exec(trim(String((r.a || r).text || ''))); if (m) return { mana: m[1], notYours: true }; }
+  for (const a of (def && def.abilities) || []) { const m = a && a.kind === 'static' && SELF_MORE.exec(trim(String(a.text || '').split('\n')[0])); if (m) return { mana: m[1], notYours: true }; }
+  return null;
+}
 function flashMore(def) {
   for (const a of (def && def.alternative) || []) { const rd = alternative(a, def); if (rd.kind === 'flash_more') return rd.mana; }
   return null;
@@ -993,6 +1001,7 @@ function readIncrease(e, a, def) {
   // T326 batch 12 (Risen Executioner): "if you pay {1} more to cast it for each other creature card in your graveyard" is the
   // card's own graveyard cast, read whole by castSelf (def.castSelfMore, Game#spellCost)
   if (/^if you pay \{1\} more to cast it for each other creature card in your graveyard\.?$/i.test(trim(text))) { const cs = castSelf(def); if (cs && cs.more) return { scope: 'by', by: 'cast_self' }; }
+  if (a.kind === 'static' && SELF_MORE.test(trim(text || at)) && selfMore(def)) return { scope: 'by', by: 'self_more' };   // e2: Game#spellCost
   return { unread: 'cost increase: ' + (text || at).slice(0, 160) };
 }
 /** cards.js buildDef: read every cost line and every cost effect of the def once. */
@@ -1139,4 +1148,4 @@ function energyAlt(text) {
   const m = /^you may pay (one|two|three|four|five|six|seven|eight|nine|ten) \{e\} rather than pay the mana cost for (permanent )?spells you cast\.?$/i.exec(String(text || '').trim().replace(/\s+/g, ' '));
   return m ? { energy: NUMW[m[1].toLowerCase()], perm: !!m[2] } : null;
 }
-module.exports = { energyAlt, taxLife, flashMore, castSelf, gyExtraParts, defilerOf, otherManaAlt, aimOf, aimFits, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };
+module.exports = { selfMore, energyAlt, taxLife, flashMore, castSelf, gyExtraParts, defilerOf, otherManaAlt, aimOf, aimFits, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };

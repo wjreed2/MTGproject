@@ -6442,6 +6442,8 @@ class Game {
     // time a sorcery could not be and nothing else lets it (read/cost.js flashMore)
     { const fm = (mode == null || mode === 'hand' || mode === 'command') && RC.flashMore(d);
       if (fm && !this.sorceryTime() && !d.types.has('instant') && !RKW.hasFlash(d) && !this.flashOk(d, obj, true)) { const fc = parseCost(fm); cost.generic += fc.generic; cost.pips.push(...fc.pips); } }
+    // e2: "During turns other than yours, this spell costs {3} more to cast" (read/cost.js selfMore): on another player's turn
+    { const sm = RC.selfMore(d); if (sm && sm.notYours && this.table && this.table.active !== this) { const fc = parseCost(sm.mana); cost.generic += fc.generic; cost.pips.push(...fc.pips); } }
     // "{U} (or {1})" (pipOr): a pip of that colour the other cuts leave, else {1} of the generic
     if (pipOr.length) { const left = cost.pips.slice(), take = p => { let i = left.indexOf(p); if (i < 0) i = left.findIndex(x => x.length > 1 && x.includes(p)); if (i >= 0) left.splice(i, 1); return i >= 0; };
       for (const p of pipCut) take(p);
