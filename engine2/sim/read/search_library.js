@@ -363,7 +363,7 @@ function pickWords(s, rd) {
     rd.form = 'that'; const z = zoneOf(m[1]); rd.to = z.to; rd.tapped = !!z.tapped; rd.may = /you may/.test(s);
     rd.rest = m[2] ? (/random/.test(m[2]) ? 'bottom_random' : 'bottom_any') : null; return rd;
   }
-  if ((m = /^(?:and )?the rest (?:on the bottom of your library in (a random|any) order|into your graveyard|into your hand)\.?$/.exec(s))) {
+  if ((m = /^(?:and |then )?(?:put )?the rest (?:on the bottom of your library in (a random|any) order|into your graveyard|into your hand)\.?$/.exec(s))) {
     rd.form = 'rest'; rd.rest = m[1] ? (m[1] === 'a random' ? 'bottom_random' : 'bottom_any') : /graveyard/.test(s) ? 'graveyard' : 'hand'; return rd;
   }
   // "put one of them into your hand", "put two of those cards into your hand"

@@ -2598,6 +2598,18 @@ for (const left of [3, 6]) row('Stillness in Motion: ' + left + ' cards left in 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Nahiri, Heir of the Ancients: -2: look at six, an Equipment into hand, put the rest on the bottom in a random order');
+row('Nahiri, Heir of the Ancients: -2 with Bonesplitter on top: it goes to hand, the other five to the bottom', () => {
+  const H = mk({ me: ['Nahiri, Heir of the Ancients', 'Bonesplitter', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Nahiri, Heir of the Ancients');
+  const lib = g.you.library, b = H.find('me:Bonesplitter'); lib.splice(lib.indexOf(b), 1); lib.unshift(b);
+  const top6 = lib.slice(0, 6);
+  H.activate('me:Nahiri, Heir of the Ancients', 1, { loyalty: true });
+  check('Bonesplitter into hand', b.zone === 'hand', b.zone);
+  check('the other five on the bottom', lib.slice(-5).every(o => top6.includes(o)) && H.log(/5 on the bottom in a random order/).length === 1, H.log(/bottom|hand/, 3));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
