@@ -3284,6 +3284,23 @@ row('Augmenter Pugilist', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Spirit of Resilience: cards leave your graveyard: a +1/+1 counter, then it may become a copy of an artifact or creature card among them until end of turn');
+row('Spirit of Resilience', () => {
+  const H = mk({ me: ['Spirit of Resilience', 'Craw Wurm', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sp = H.put('me:Spirit of Resilience');
+  const cw = H.put('me:Craw Wurm', 'graveyard'), is = H.put('me:Island', 'graveyard');
+  g.move(is, 'exile'); g.move(cw, 'exile'); H.settle();
+  check('a +1/+1 counter, and it is a copy of Craw Wurm (the creature card; not Island)', (sp.counters['+1/+1'] || 0) === 1 && /Craw Wurm/.test(g.chars(sp).name || sp.def.name) && g.chars(sp).power === 7 && g.chars(sp).toughness === 5, [sp.counters, sp.def.name, g.chars(sp).power, g.chars(sp).toughness, H.log(/Spirit|copy|Craw/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+{ const H = mk({ me: ['Spirit of Resilience', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  row('Spirit of Resilience, only a land left', () => {
+    const g = H.G('me'); const sp = H.put('me:Spirit of Resilience'); const is = H.put('me:Island', 'graveyard');
+    g.move(is, 'exile'); H.settle();
+    check('a counter, no copy (no artifact or creature card among them)', (sp.counters['+1/+1'] || 0) === 1 && !/Island/.test(g.chars(sp).name || sp.def.name), [sp.counters, sp.def.name]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }); }
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
