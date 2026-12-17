@@ -1394,6 +1394,7 @@ function ownAmount(g, r, ctx) {
   }
   // T26 (read/amount.js t26 families)
   if (r.t26 && r.count === 'libYou') return g.you.library.length;
+  if (r.t26 && r.count === 'treasureSpent') { const o = ctx && ctx.src; return o && o.wasCast ? o.treasureMana || 0 : 0; }   // e2 (Marut: read/amount.js)
   if (r.t26 && r.count === 'snowSpent') { const o = ctx && ctx.src; return o && o.spentSnow ? o.spentSnow.length : 0; }
   // T22 (read/amount.js t22 families)
   if (r.t22) {

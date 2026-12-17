@@ -3144,6 +3144,18 @@ row('Syr Gwyn, Hero of Ashvale', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Marut: when it enters, if mana from a Treasure was spent to cast it, a Treasure for each such mana');
+row('Marut', () => {
+  const H = mk({ me: ['Marut', 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Sol Ring');
+  const TD = require('../engine2/sim').cards.tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true });
+  const old = [1, 2, 3, 4, 5, 6].map(() => g.createToken(TD)); H.settle();
+  H.put('me:Marut', 'hand'); const m = H.cast('me:Marut', { noMana: true }); H.settle();
+  const spent = old.filter(o => o.zone !== 'battlefield').length, made = g.bf.filter(o => o.def.name === 'Treasure' && !old.includes(o)).length;
+  check('Marut on the battlefield; as many new Treasures as Treasure mana spent (6 for {8} with Sol Ring)', m && m.zone === 'battlefield' && spent === 6 && made === spent, [m && m.zone, spent, made, m && m.treasureMana, H.log(/Marut|Treasure/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
