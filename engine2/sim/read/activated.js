@@ -200,6 +200,9 @@ function costPart(p, selfName) {
   if (/^exile one or more other artifacts you control with total mana value x$/.test(s)) return { k: 'exile_art_x' };
   // Tapping other permanents you control as a cost (no summoning sickness for them: 302.6 applies only to {T}/{Q}).
   if ((m = /^tap (an untapped|another untapped|another) (creature) you control$/.exec(s))) return { k: 'tap_others', n: 1, another: true, f: filterWords('creature'), station: false };
+  // T326: "Tap any number of untapped creatures you control other than this creature with total power 10 or greater" (Mossbridge
+  // Troll): other creatures, together that much power (Game#activatable: the AI's fewest, strongest first; live: the person's pick)
+  if ((m = /^tap any number of untapped creatures you control other than (?:this creature|~) with total power (\d+) or (?:greater|more)$/.exec(s))) return { k: 'tap_others', n: 0, power: +m[1], another: true, f: filterWords('creature') };
   // (P11b) "Tap X untapped artifacts you control" (Secluded Starforge, Necron Overlord, Merchant's Dockhand): X chosen as it is activated
   if ((m = /^tap x untapped (.+?) you control$/.exec(s))) { const f = filterWords(m[1]); if (!f || f.kw || f.token && f.nontoken) return null; return { k: 'tap_others', x: true, n: 0, another: false, f }; }
   // (P11b) "Tap enchanted creature" / "Tap enchanted land" (Veteran's Voice, Earthlore): the permanent this Aura is attached to

@@ -5459,6 +5459,7 @@ class Game {
           this.note(`    ${obj.def.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard for mana`); for (const o of picks) this.move(o, 'exile'); });
         continue;
       }
+      if (p.k === 'tap_others' && p.power) return null;   // T326: a total-power tap cost (Mossbridge Troll) is no mana ability's
       if (p.k === 'tap_others') {
         // "Tap an untapped creature you control" / "Tap two untapped Foods you control": tapping as a cost (not {T}) ignores summoning
         // sickness; the AI keeps its other mana sources out of it.
@@ -8442,6 +8443,14 @@ class Game {
         const all = this.bf.filter(o => !o.tapped && !o.phasedOut && o.zone === 'battlefield' && (o !== obj || (!p.another && !c.tap)) && RA.fits(this, F, p.f, o));
         // (P11b) "Tap X untapped artifacts you control": X chosen below (the AI: those that are no mana source; the person: up to all)
         if (p.x) { const spare = this.isHuman ? all : all.filter(o => o !== obj && !o.def.manaAbilities.length && !o.def.tokenMana); X({ tapX: { all, cands: spare, dflt: spare.length } }); break; }
+        // T326: "… with total power 10 or greater" (Mossbridge Troll): the AI taps the fewest (the strongest first) that reach it
+        if (p.power) {
+          const pw0 = o => (this.isCreature(o) ? Math.max(0, this.chars(o).power) : 0), pick = []; let sum = 0;
+          for (const o of all.filter(o => o !== obj).sort((x, y) => pw0(y) - pw0(x))) { if (sum >= p.power) break; pick.push(o); sum += pw0(o); }
+          if (sum < p.power) return null;
+          tapOther = [].concat(tapOther || [], pick); tapCands = { n: pick.length, cands: all.filter(o => o !== obj), power: p.power };
+          break;
+        }
         let cands = all;
         if (rd.station && !this.isHuman) {
           // The AI stations (K7d): not past its highest striation; before combat only with creatures that would not attack
@@ -9954,6 +9963,7 @@ class Game {
     let tapOther = null;
     for (const p of (rd.parts || []).filter(x => x.k === 'tap_others')) {
       if (p.x) { this.skip(obj.def.name, 'ability cost not modelled from the graveyard: tap X'); return null; }
+      if (p.power) { this.skip(obj.def.name, 'ability cost not modelled from the graveyard: tap total power'); return null; }
       const cands = this.bf.filter(o => !o.tapped && !o.phasedOut && o.zone === 'battlefield' && !(tapOther || []).includes(o) && RA.fits(this, F, p.f, o));
       if (cands.length < p.n) return null;
       const pw = o => this.isCreature(o) ? this.chars(o).power : -1;

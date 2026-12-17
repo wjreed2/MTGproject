@@ -15769,5 +15769,21 @@ row('from the graveyard at 3 life: {4}{W}{W}, exile it: my life total becomes 10
   check('activated: 10 life, the Angel exiled', !!info && g.you.life === 10 && an.zone === 'exile', [!!info, g.you.life, an.zone, H.log(/Angel|life total/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Mossbridge Troll: "Tap any number of untapped creatures you control other than this creature with total power 10 or greater:
+// This creature gets +20/+20 until end of turn." (read/activated.js tap_others power; Game#activatable: the fewest, strongest first))
+console.log('Mossbridge Troll: tap other creatures with total power 10 or more: +20/+20 until end of turn');
+row('two Craw Wurms (6 each) and Grizzly Bears: the Wurms tapped, the Bears not; the Troll 25/25', () => {
+  const H = mk({ me: ['Mossbridge Troll', 'Craw Wurm', 'Craw Wurm', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const tr = H.put('me:Mossbridge Troll'), w1 = H.put('me:Craw Wurm'), w2 = H.put('me:Craw Wurm'), gb = H.put('me:Grizzly Bears'); H.settle();
+  check('activated', H.activate('me:Mossbridge Troll', 0, {}) === true, H.skips());
+  check('Wurms tapped, Bears and the Troll untapped', w1.tapped && w2.tapped && !gb.tapped && !tr.tapped, [w1.tapped, w2.tapped, gb.tapped, tr.tapped]);
+  check('the Troll is 25/25', g.chars(tr).power === 25 && g.chars(tr).toughness === 25, [g.chars(tr).power, g.chars(tr).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only 8 power besides the Troll (a Craw Wurm and Grizzly Bears): it cannot be activated', () => {
+  const H = mk({ me: ['Mossbridge Troll', 'Craw Wurm', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const tr = H.put('me:Mossbridge Troll'), w1 = H.put('me:Craw Wurm'), gb = H.put('me:Grizzly Bears'); H.settle();
+  check('not activatable, nothing tapped', H.activate('me:Mossbridge Troll', 0, {}) === null && !w1.tapped && !gb.tapped && g.chars(tr).power === 5, [w1.tapped, gb.tapped, g.chars(tr).power]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
