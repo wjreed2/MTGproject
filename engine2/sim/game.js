@@ -758,6 +758,7 @@ class Game {
         if (e.op === 'transform_flip' && (RKW.kw(d, 'daybound') || RKW.kw(d, 'nightbound')) && /^if a player casts (?:no spells|at least two spells) during their own turn, it becomes (?:night|day) next turn\.?$/i.test(String(e.text || '').trim())) continue;
         // T344 (Opposition Agent): its three lines are one rule effects.js search_library plays (read/gain_control.js searchAgent)
         if (['gain_control', 'exile', 'play_from_zone', 'cost_reduction'].includes(e.op) && require('./read/gain_control').searchAgent(d) && e.rd && (e.rd.by === 'search_agent' || e.rd.by === 'play_from_zone' || e.rd.scope === 'by')) continue;
+        if (e.op === 'play_from_zone' && e.rd && e.rd.form === 'by' && e.rd.by === 'replacement') continue;   // e2 (Uba Mask): its draw replacement gives the permission (Game#drawReplaced)
         if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'gy_mirror') continue;   // T326: Game#gyMirror (Cairn Wanderer)
         if (e.op === 'gain_control' && e.rd && e.rd.form === 'aura' && !e.rd.unread && d.rdSteal) continue;   // T326: Game#controlEnds (def.rdSteal: Mind Control, Fealty to the Realm)
         // T326 (Brass Herald): "As this creature enters, choose a creature type." filed as an empty branch: the choice is
@@ -2181,7 +2182,7 @@ class Game {
         if (d.effect === 'exile_top') {
           const top = this.you.library.slice(0, d.n), T = this.table;
           for (const c of top) { this.move(c, 'exile'); c.exiledWith = o; if (d.faceDown) c.exiledFaceDown = true;
-            if (d.play) { c.playableUntil = this.turnSeq || 0; c.playTurn = T ? T.turnId() : null; } }
+            if (d.play) { c.playableUntil = this.turnSeq || 0; c.playTurn = T ? T.turnId() : null; if (d.play === 'while') c.playWhile = { src: o, entry: o.bfEntries || 0 }; } }
           this.note(`    ${o.def.name}: ${this.name} exiles the top ${top.length === 1 ? 'card' : top.length + ' cards'} of their library${d.faceDown ? ' face down' : ''} instead of drawing${d.play ? ' (they may play them this turn)' : ''}`);
           return 'skip';
         }

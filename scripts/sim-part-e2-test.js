@@ -2410,6 +2410,23 @@ for (const cmdrOut of [false, true]) row(`Dungeon Delver: Fates' Reversal ventur
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Uba Mask: if a player would draw a card, that player exiles it face up instead; each player may play cards they exiled with it this turn');
+row('Uba Mask: the opponent draws a Forest into exile and plays it; my drawn card is playable only this turn', () => {
+  const H = mk({ me: ['Uba Mask', 'Hill Giant'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op'); const um = H.put('me:Uba Mask');
+  const fo = H.find('op:Forest'); h.you.library.splice(h.you.library.indexOf(fo), 1); h.you.library.unshift(fo);
+  const hand0 = h.you.hand.length;
+  let ok = null;
+  H.turn('op', { main1: () => { ok = h.exilePlayable(fo); if (ok) h.playLand(fo, { from: 'exile' }); } });
+  check('the Forest was exiled with Uba Mask (not drawn), playable that turn, played from exile', ok === true && fo.zone === 'battlefield' && h.you.hand.length === hand0, [ok, fo.zone, h.you.hand.length - hand0, H.log(/Uba|Forest/i, 6)]);
+  const hg = H.find('me:Hill Giant'); g.you.library.splice(g.you.library.indexOf(hg), 1); g.you.library.unshift(hg);
+  H.turn('me', { main1: () => {}, main2: () => {} });
+  check('my Hill Giant was exiled instead of drawn', hg.zone === 'exile' && hg.exiledWith === um, [hg.zone]);
+  H.t.active = h;
+  check("not playable on another turn", !g.exilePlayable(hg), hg.playableUntil);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

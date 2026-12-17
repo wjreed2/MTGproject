@@ -198,6 +198,7 @@ const GY = [
 // (T283: "… when you do, you may pay {2}. if you do, create …" (Valentin): the reflexive trigger's payment, effects.js mayPay over the
 // rider's words; the token may carry quoted words with their own periods)
 const RIDER = /^if (a|another) (nontoken )?(creature|permanent)( an opponent controls| you control)? would die, (?:instead exile (?:it|that card) and (create [^.]+|you gain \w+ life|put a number of [+-]\d+\/[+-]\d+ counters equal to that creature's power on ~)|exile it instead\. when you do, (?:you may pay ((?:\{\d+\})+)\. if you do, )?(create (?:[^."]|"[^"]*")+|you gain \w+ life))$/;
+const EACH_PLAY = /\beach player may play lands and cast spells from among cards they exiled with this (?:artifact|permanent) this turn\b/;
 const DRAW = [
   // T215: "If you would draw a card, exile the top card of your library face down instead" (Asmodeus: the cards are exiled with it),
   // "… exile the top two cards of your library instead. You may play those cards this turn." (Eruth): Game#drawReplaced
@@ -208,6 +209,10 @@ const DRAW = [
   // T283: "[As long as ~ has N or more <kind> counters on it, ]if you would draw a card, you may instead search your library for a card,
   // put that card into your hand, then shuffle" (Archmage Ascension): Game#drawReplaced 'tutor' (selfCtr: checked at each draw)
   [/^(?:as long as ~ has (\w+) or more ([a-z]+) counters on it, )?if you would draw a card, you may instead search your library for a card, put that card into your hand, then shuffle$/, m => (m[1] && !num(m[1]) ? null : Object.assign({ who: 'you', cond: null, may: true, effect: 'tutor' }, m[1] ? { selfCtr: { kind: m[2], min: num(m[1]) } } : {}))],
+  // e2 (Uba Mask): "If a player would draw a card, that player exiles that card face up instead." (the top card, exiled with it);
+  // its static "Each player may play lands and cast spells from among cards they exiled with this artifact this turn" is the
+  // permission (play 'while': that turn, while this permanent stays; read/play_from_zone.js reads it as this one's)
+  [/^if a player would draw a card, that player exiles that card face up instead$/, () => ({ who: 'any', cond: null, may: false, effect: 'exile_top', n: 1, faceDown: false, playEach: true })],
   [/^if you would draw a card, you may skip that draw instead$/, () => ({ who: 'you', cond: null, may: true, effect: 'skip' })],
   [/^if a player would draw a card, that player skips that draw instead$/, () => ({ who: 'any', cond: null, may: false, effect: 'skip' })],
   // T19: "If an opponent would draw two or more cards, instead you and that player each draw a card" (Alms Collector): the whole
@@ -323,7 +328,7 @@ function one(rec, def) {
     const ok = extra.length && extra.every(x => (x.op === 'create_token' && (!x.target || x.target.who === 'you')) || (x.op === 'gain_life' && x.n && x.n.kind === 'fixed' && (!x.target || x.target.who === 'you')) || (x.op === 'extra_turn' && (!x.target || x.target.who === 'you') && /^take an extra turn after this one$/i.test(String(x.text || '').trim().replace(/\.$/, ''))));
     if (ok && effs.some(x => x && x.op === 'exile')) return { form: 'gy', gy: { what: 'self', from: 'battlefield', to: 'exile', rider: 'now' }, cls: { kind: 'read_elsewhere' } };
   }
-  for (const [re, f] of DRAW) if ((m = re.exec(t))) { const draw = f(m); if (draw) return { form: 'draw', draw, cls: { kind: 'read_elsewhere' } }; }
+  for (const [re, f] of DRAW) if ((m = re.exec(t))) { const draw = f(m); if (draw && draw.playEach) { if (EACH_PLAY.test(lc(def && def.text))) draw.play = 'while'; delete draw.playEach; } if (draw) return { form: 'draw', draw, cls: { kind: 'read_elsewhere' } }; }
   // P22b: "if a creature [dealt damage this way / by ~ this turn] / that creature would die [this turn], exile it instead"
   // T92: "if a creature an opponent controls would die this turn, exile it instead" (Malicious Eclipse): 'all', opponents' only
   // T147: "that creature or planeswalker" (Blitz of the Thunder-Raptor, Bouncer's Beatdown), "a permanent dealt damage this way"
@@ -534,4 +539,4 @@ function readRow(row) {
   return read({ a }, def);
 }
 
-module.exports = { read, parse, unreadOf, readRow, classify, OPENING };
+module.exports = { EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING };
