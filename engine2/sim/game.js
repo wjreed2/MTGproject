@@ -983,7 +983,7 @@ class Game {
     }
     // T244: a static ability another part reads from its source's fields: a standing prevention (prevent.js standing, def.rdPrev)
     // or a cast ban (Table#locksOn, em.locks); the emblem is that source in the command zone
-    if (!em.obj && (em.prev || em.locks || em.untap)) {   // (T326 untap: Dovin Baan's untap cap, read from the emblem's text)
+    if (!em.obj && (em.prev || em.locks || em.untap || em.cantLose)) {   // (e2 cantLose: Gideon of the Trials, Table#_cantStatic)   // (T326 untap: Dovin Baan's untap cap, read from the emblem's text)
       const name = 'Emblem (' + (em.from || '') + ')';
       em.obj = { id: 'em' + this.name + ':' + ((this.emblems || []).length), emblem: true, zone: 'command', home: this, ts: BLANK.stamp ? BLANK.stamp(this) : 0, counters: {},
         def: { name, frontName: name, text: em.text, statics: [], triggers: [], activated: [], manaAbilities: [], replacements: [], keywords: new Map(), types: new Set(), subtypes: [], subLc: [], colors: [], isPermanent: false, rdPrev: em.prev ? [em.prev] : undefined } };

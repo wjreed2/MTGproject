@@ -2867,6 +2867,23 @@ row('River Song', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Gideon of the Trials: 0: a 4/4 indestructible creature this turn; 0: an emblem: while you control a Gideon planeswalker, you can\'t lose and opponents can\'t win');
+row('Gideon of the Trials', () => {
+  const H = mk({ me: ['Gideon of the Trials'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), T = H.t;
+  const G = H.put('me:Gideon of the Trials'); G.counters = Object.assign({}, G.counters, { loyalty: 3 }); G.loyalty = 3;
+  check('0 (creature): activated', H.activate('me:Gideon of the Trials', 1, { loyalty: true }) === true);
+  check('Gideon is a 4/4 indestructible creature', g.isCreature(G) && g.chars(G).power === 4 && g.chars(G).toughness === 4 && H.kws('me:Gideon of the Trials').includes('indestructible'), [g.isCreature(G), g.chars(G).power, H.kws('me:Gideon of the Trials')]);
+  H.turn('op'); H.turn('me', {});
+  check('next turn: not a creature', !g.isCreature(G));
+  check('before the emblem: can lose', !T.cantLose(g, 'life total 0'));
+  check('0 (emblem): activated', H.activate('me:Gideon of the Trials', 2, { loyalty: true }) === true);
+  check('with Gideon: you can\'t lose; op can\'t win', !!T.cantLose(g, 'life total 0') && T.cantWin(H.G('op')) && !T.cantLose(H.G('op'), 'life total 0'), [!!T.cantLose(g, 'life total 0'), T.cantWin(H.G('op'))]);
+  g.move(G, 'graveyard');
+  check('no Gideon planeswalker: the emblem does nothing', !T.cantLose(g, 'life total 0') && !T.cantWin(H.G('op')));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

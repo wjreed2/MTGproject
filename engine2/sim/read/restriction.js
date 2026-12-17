@@ -1011,6 +1011,9 @@ function read(e, a, def, where) {
   // Angel, Angel's Grace, Abyssal Persecutor, Everybody Lives!): read/cant_lose.js reads the whole sentence (rd.noWin, Table#cantWin);
   // read here only when that effect is read and stops the same win. A granted one (Cloudsteel Kirin) stays unread there and here.
   if (!rd.form && NO_WIN.test(lc(e.text).trim()) && a && sibOf(a, x => x.op === 'cant_lose' && !/"[^"]*can'?t win the game[^"]*"/i.test(String(def && def.text || '')) && (() => { const c = require('./cant_lose').read(Object.assign({}, x), a, def); return c && !c.unread && c.noWin === NO_WHO[NO_WIN.exec(lc(e.text).trim())[1]]; })())) { rd.form = 'by'; rd.by = 'cant_lose'; }
+  // e2 (Gideon of the Trials): the emblem 'As long as you control a Gideon planeswalker, you can't lose the game and your opponents
+  // can't win the game': the emblem is read whole (read/grant_ability.js how 'cantlose', Table#_cantStatic)
+  if (!rd.form && /^your opponents can'?t win the game\.?$/.test(lc(e.text).trim()) && /\byou get an emblem with "as long as you control an? [a-z]+ planeswalker, you can'?t lose the game and your opponents can'?t win the game\.?"/.test(lc(def && def.text))) { rd.form = 'by'; rd.by = 'grant_ability'; }
   // T31: a conditional self rule the card-level entry reads (condRule above): Game#cardAttackWhy / Table#cardRules honour it,
   // condition included; not a granted keyword
   // T129: a self "can't be the target of ..." static that addCondRules made the card-level entry of (effects.js cardTgtBlocks)

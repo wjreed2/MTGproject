@@ -99,7 +99,7 @@ function durationOf(c, whole, a, def, e) {
 function scopeOf(subj, e, a, def) {
   const s = subj.trim().replace(/^(then|and|if you do,|instead,?) /, '');
   const f = (a && a.applies_to) || (e.target && e.target.object) || null;
-  const nm = def ? lc(def.name).split(' // ')[0] : '', short = nm.split(/,| the /)[0];
+  const nm = def ? lc(def.name).split(' // ')[0] : '', short = nm.split(/,| of the | the /)[0];   // (e2: "Gideon" of Gideon of the Trials)
   if (/^(this (creature|land|artifact|permanent|enchantment|vehicle|equipment|token|card|aura|class|saga|planeswalker)|~|it|he|she)$/.test(s) && (!f || f.or_self) && !/^(it|he|she)$/.test(s)) return { k: 'self' };
   if (nm && (s === nm || s === short)) return { k: 'self' };
   if (/^(it|he|she|they|that (creature|land|permanent|artifact|token|card|enchantment)|those (creatures|permanents|lands|tokens)|the (token|creature|chosen permanents?)|each of (them|those creatures))$/.test(s)) return (f && f.or_self && !f.types && /^(it|he|she)$/.test(s) && !/\btarget\b/.test(lc(a && a.text))) ? { k: 'self' } : { k: 'it' };
@@ -161,7 +161,7 @@ function parentCond(list, e) {
 function readClause(c0, quotes, e, a, def, whole) {
   let c = lc(c0).replace(/[.!]+$/, '').replace(/\bit's\b/g, 'it is').replace(/\bthey're\b/g, 'they are').replace(/\b(he|she)'s\b/g, '$1 is').replace(/\bthat's\b/g, 'that is').replace(/\s+/g, ' ').trim();
   const nm = def ? lc(def.name).split(' // ')[0] : '';
-  if (nm) c = c.split(nm).join('~'); { const sh = nm.split(/,| the /)[0]; if (sh && sh.length > 3 && sh !== nm) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
+  if (nm) c = c.split(nm).join('~'); { const sh = nm.split(/,| of the | the /)[0]; if (sh && sh.length > 3 && sh !== nm) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
   const sp = {}; let still = false;
   // the cost, the trigger's head and the chapter number are not the sentence
   c = c.replace(/^(?:[ivx]+(?:, [ivx]+)* — )/, '').replace(/^[a-z' ]{3,30} — /, '');

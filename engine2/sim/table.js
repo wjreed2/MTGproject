@@ -277,6 +277,14 @@ class Table {
     const RCL = require('./read/cant_lose'), F = require('./filter');
     for (const h of this.games) {
       if (h.eliminated) continue;
+      // e2 (Gideon of the Trials' emblem): "As long as you control a <subtype> planeswalker, you can't lose the game and your
+      // opponents can't win the game": its holder is "you"
+      for (const em of h.emblems || []) {
+        if (!em.cantLose || !em.obj || !h.bf.some(o => !o.phasedOut && o.def.types.has('planeswalker') && (o.def.subLc || []).includes(em.cantLose.pwSub))) continue;
+        const cl = { who: 'you', noWin: 'opps', life0: false };
+        const w = whoOf(cl);
+        if ((w === 'all' || (w === 'you' && h === g) || (w === 'opps' && h !== g)) && ok(cl)) return em.obj;
+      }
       for (const o of h.bf) {
         if (o.neutered || o.phasedOut || o.faceDown) continue;
         for (const { rd, e } of RCL.statics(o.def)) {
