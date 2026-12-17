@@ -1182,7 +1182,7 @@ const wordsSayNoTarget = ctx => { const t = ctx && ((ctx.rec && ctx.rec.a && ctx
 // own words leave out the "target opponent" the ability says (and no earlier effect chose a player): that player is its target
 const restrictAllTp = (e, ctx) => !!(e && e.op === 'restriction' && playerWho(e) && e.target.object && e.target.object.all && ctx && ctx.tpLast === undefined && TP_TEXT.test(String(ctxText(ctx))) && !TP_TEXT.test(e.text || ''));
 // (T180: an effect read as several target players each doing it, rd.tpEach, is chosen by announceTargetPlayers instead)
-const playerTargeted = (e, ctx) => !!playerWho(e) && !(e.rd && e.rd.tpEach) && !drawNotPlayerTarget(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (!e.text && (!ctx || ctx.tpLast === undefined) && !wordsSayNoTarget(ctx)));
+const playerTargeted = (e, ctx) => !!playerWho(e) && !(e.rd && e.rd.tpEach) && !drawNotPlayerTarget(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (e.op === 'reanimate' && rdGy(e, ctx).control === 'tp') /* e2 (Endless Whispers' grant: "choose target opponent" is the ability's, not the effect's words) */ || (!e.text && (!ctx || ctx.tpLast === undefined) && !wordsSayNoTarget(ctx)));
 // An opponent with hexproof (702.11b) is not a legal target of this player's spells and abilities, on choice or on resolution.
 const playerLegal = (g, p, src) => !!p && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() && !(src && g.playerProtFrom(src)) : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof(g) && !(src && p.opp.game.playerProtFrom(src)) && !(src && p.opp.game.playerHexFrom && p.opp.game.playerHexFrom(src)));   // protection from everything (702.16b), shroud (702.18): no target
 /** The player an effect targets: chosen on announce (`ai` gives the AI's pick), read back on resolution. */
@@ -16257,8 +16257,10 @@ function runList0(g, list, ctx) {
         if (later.rd && later.rd.delay) later.rd = Object.assign({}, later.rd, { delay: null, leadDelay: false });   // drawn / returned then, not delayed again
         // T326 day A (Plague Reaver): "Choose target opponent. Return this creature … under that player's control at the beginning of
         // their next upkeep": that opponent (chosen now, ctx.tpNow) is who controls it then; the delayed trigger targets nothing
-        const tpG = dl[1] === 'tp' ? ((ctx.tpNow && ctx.tpNow.opp && ctx.tpNow.opp.game) || null) : undefined;
-        if (dl[1] === 'tp') { if (!tpG || tpG.eliminated) { ctx.prevDid = false; continue; } later.target = null; later.rd = Object.assign({}, later.rd, { ctlG: tpG }); }
+        // (e2 Endless Whispers: the same at the next end step, rd.control 'tp')
+        const tpC = dl[1] === 'tp' || ((e.op === 'reanimate' || e.op === 'return_from_gy') && rdGy(e, ctx).control === 'tp');
+        const tpG = tpC ? ((ctx.tpNow && ctx.tpNow.opp && ctx.tpNow.opp.game) || null) : undefined;
+        if (tpC) { if (!tpG || tpG.eliminated) { ctx.prevDid = false; continue; } later.target = null; later.rd = Object.assign({}, later.rd, { ctlG: tpG }); }
         if (later.rd && /end step/i.test(dl[2]) && /^(?:end|yourEnd)$/.test(later.rd.when || '')) later.rd = Object.assign({}, later.rd, { when: 'now' });   // T29: sacrificed then, not at the end step after (Mardu Siegebreaker)
         const src = ctx.src, carry = carryOf(ctx), text = String(e.text || ctx.abilityText || '').trim();
         const evt0 = later.rd && later.rd.gy && ctx.evt ? ctx.evt : undefined;

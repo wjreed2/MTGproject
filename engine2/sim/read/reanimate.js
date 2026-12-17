@@ -540,6 +540,11 @@ function classify(e, rd, w, at, def, a) {
   if (rd.perSeatOne) Object.assign(rd, { from: 'any', perSeat: 1, perSeatType: rd.perSeatOne, perSeatAll: true });   // T313: every player's, one each
   // T313 (Reincarnation): "a creature card from its owner's graveyard … under the control of that creature's owner": the owner of the
   // creature the delayed dies trigger is about; anything else naming its owner's graveyard is not read
+  // e2 (Endless Whispers' grant: "choose target opponent. That player puts this card from its owner's graveyard onto the battlefield
+  // under their control at the beginning of the next end step"): this card, in its own owner's graveyard (where it went as it
+  // died), under the chosen opponent's control (rd.control 'tp', as Plague Reaver's; effects.js runList hands it the opponent)
+  if (rd.fromEvtOwner && rd.obj === 'self' && rd.who === 'that_player' && rd.controlUnread && why === 'after: under their control' && e.target && e.target.who === 'target_opponent' && /^that player puts this card from its owner'?s graveyard onto the battlefield under their control\b/.test(w)) {
+    rd.control = 'tp'; rd.controlUnread = false; rd.fromEvtOwner = false; why = null; }
   if (rd.fromEvtOwner) { if (rd.control === 'evtOwner' && !why) rd.from = 'evtOwner'; else { rd.form = 'unread'; rd.unread = "from its owner's graveyard: " + w.slice(0, 100); return; } }
   else if (rd.control === 'evtOwner' && !why) { rd.form = 'unread'; rd.unread = "under the control of that creature's owner: " + w.slice(0, 100); return; }
   if ((rd.who === 'each_player' || rd.who === 'each_opponent') && /\btheir graveyard\b/.test(w)) rd.from = 'own';

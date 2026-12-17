@@ -3316,6 +3316,18 @@ row('Blade of Shared Souls', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Endless Whispers: each creature has "when it dies, choose target opponent; that player puts this card onto the battlefield under their control at the next end step"');
+row('Endless Whispers', () => {
+  const H = mk({ me: ['Endless Whispers', 'Hill Giant'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); H.put('me:Endless Whispers'); const hg = H.put('me:Hill Giant');
+  g.move(hg, 'graveyard'); H.settle();
+  check('it died: in my graveyard, not back yet', hg.zone === 'graveyard', [hg.zone, H.log(/Whispers|Hill Giant|end step/, 6)]);
+  H.turn('me');
+  const back = [o, o2].find(h => h.bf.some(y => y.def.name === 'Hill Giant'));
+  check('at the end step: Hill Giant is on an opponent\'s battlefield, under that opponent\'s control; not on mine', !!back && !g.bf.some(y => y.def.name === 'Hill Giant'), [back && back.name, H.log(/Whispers|Hill Giant|returns|puts/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
