@@ -632,6 +632,12 @@ function turnCutWords(e, text) {
     if (fm) { const words = lc(fm[1] || '').trim(); const out = { scope: 'turn', next: true, kind: null, n: 0, free: true, fromExile: false };
       if (words) { const f = require('./trigger_cast_spell').readSpellWords(words); if (!f || f.unread) return { unread: 'turn cost cut spells: ' + words }; out.spellWords = words; }
       return out; } }
+  // T326 batch 13: "Until end of turn, you may cast spells from your hand without paying their mana costs." (Chandra, Flame's
+  // Catalyst −8): a turn-long Omniscience, every spell from the hand free this turn (turnCuts free, fromHand; Game#spellCost)
+  // T326 batch 13 (Marshland Bloodcaster): "Rather than pay the mana cost of the next spell you cast this turn, you may pay life
+  // equal to that spell's mana value.": the next spell's mana cost becomes that much life (turnCuts free + lifeMv; Game#spellCost)
+  if (/^rather than pay the mana cost of the next spell you cast this turn, you may pay life equal to that spell's mana value\.?$/i.test(s)) return { scope: 'turn', next: true, kind: null, n: 0, free: true, lifeMv: true, fromExile: false };
+  if (/^until end of turn, you may cast spells from your hand without paying their mana costs\.?$/i.test(s)) return { scope: 'turn', next: false, kind: null, n: 0, free: true, fromExile: false, fromHand: true };
   const m = TURN_CUT.exec(s); if (!m) return null;
   const words = lc([m[2] || m[3] || '', m[5] || ''].join(' ').trim()).replace(/\band\/or\b/g, 'or').replace(/^instant and sorcery$/, 'instant or sorcery');
   const out = { scope: 'turn', next: !!m[1], kind: null, n: null, fromExile: !!m[4] };
@@ -690,11 +696,17 @@ function readReduction(e, a, def) {
     const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects);
     if (pz.some(x => x.rd && x.rd.undaunted && !x.rd.unread)) return { scope: 'by', by: 'play_from_zone' };
   }
+  // T326 batch 13 (Saheeli, Filigree Master −4): "You get an emblem with "Artifact spells you cast cost {1} less to cast."": the
+  // emblem's static (Game#addEmblem statics), read as one
+  if ((a.kind === 'activated' || a.kind === 'loyalty') && text && /you get an emblem with "/i.test(at) && lc(at).includes(lc(trim(text)).replace(/\.$/, ''))) { const r = readReduction(e, { kind: 'static', text, effects: [e] }, def); if (r && !r.unread) return r; }
   if (a.kind === 'activated' || a.kind === 'mana') return /this ability costs/i.test(both) || !text ? { scope: 'ability', by: 'activated' } : { unread: 'reduction in an activated ability: ' + (text || at).slice(0, 160) };
   if (a.kind !== 'static') return { unread: 'reduction made by a ' + (a.kind || 'one-shot') + ' ability: ' + (text || at).slice(0, 160) };
   // Omniscience: spells from your hand for nothing (Game#spellCost); Darksteel Monolith's {0} once each turn (Game#monolithPick);
   // Aluren (a table rule: read/restriction.js lock 'aluren').
   if (/^you may cast spells from your hand without paying their mana costs\.?$/i.test(trim(at || text))) return { scope: 'omni' };
+  // T326 batch 13 (Weftwalking): "The first spell each player casts during each of their turns may be cast without paying its mana
+  // cost.": every player's first spell of their own turn, free (Game#spellCost, from any player's copy)
+  if (/^the first spell each player casts during each of their turns may be cast without paying its mana cost\.?$/i.test(trim(at || text))) return { scope: 'omni_first' };
   // T326 (Fires of Invention): "You may cast spells with mana value less than or equal to the number of lands you control without
   // paying their mana costs": Omniscience for any spell (hand or command zone) with mana value up to your land count (Game#spellCost)
   if (/^you may cast spells with mana value less than or equal to the number of lands you control without paying their mana costs\.?$/i.test(trim(at || text))) return { scope: 'omni', kinds: { types: [], subs: [] }, mvLands: true };
@@ -813,8 +825,8 @@ function readReduction(e, a, def) {
   // T159: the same group cut on cards in your graveyard under "As long as <condition the reading owns>" (Convergence of
   // Dominion: the floor sentence says "that ability's activation cost"; an ability-word label before an em dash is dropped):
   // type 'gycard', Game#graveyardActivatable
-  { const g3 = /^(?:[^—]{1,40} — )?(?:as long as ([^,]+), )?activated abilities of cards in your graveyard cost \{(\d+)\} less to activate\.?( this effect can'?t reduce the mana in that (?:ability'?s activation )?cost to less than one mana\.?)?$/i.exec(trim(at || text).replace(/\s+/g, ' '));
-    if (g3 && (!g3[1] || (e.condition && condRead(e.condition)))) return Object.assign({ scope: 'ability', by: 'group', types: ['gycard'], mine: true, n: +g3[2], floor: g3[3] ? 1 : 0 }, g3[1] ? { cond: true } : {}); }
+  { const g3 = /^(?:[^—]{1,40} — )?(?:as long as ([^,]+), )?activated abilities of (creature )?cards in your graveyard cost \{(\d+)\} less to activate\.?( this effect can'?t reduce the mana in that (?:ability'?s activation )?cost to less than one mana\.?)?$/i.exec(trim(at || text).replace(/\s+/g, ' '));
+    if (g3 && (!g3[1] || (e.condition && condRead(e.condition)))) return Object.assign({ scope: 'ability', by: 'group', types: [g3[2] ? 'gycard:creature' : 'gycard'], mine: true, n: +g3[3], floor: g3[4] ? 1 : 0 }, g3[1] ? { cond: true } : {}); }   // T326 batch 13: "creature cards" (Embalmer's Tools)
   // T18: "[As long as <cond>, ]you may pay {0} rather than pay the equip cost of the first equip ability you activate each turn /
   // during each of your turns" (Bruenor Battlehammer, Kíli the Resourceful / Forge Anew): Game#equipFreeNow, Game#activate
   // records the first equip of the turn (forgeTid) or of your turn (forgeKey)

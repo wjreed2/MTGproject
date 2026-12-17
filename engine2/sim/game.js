@@ -3078,7 +3078,7 @@ class Game {
       for (const o of this.bf.slice()) {
         if (o.zone !== 'battlefield') continue;
         const d = o.def;
-        if (d.isLegendary && !(o.isToken && RS.notLegendTok(d)) && !(lrs.length && lrFree(o))) {   // (T215: "Aeve isn't legendary if it's a token")
+        if ((d.isLegendary || (!d.isLand && F.legendNow(o))) && !(o.isToken && RS.notLegendTok(d)) && !(lrs.length && lrFree(o))) {   // (T326 batch 13: Leyline of Singularity, F.legendNow)   // (T215: "Aeve isn't legendary if it's a token")
           if (!seen) seen = new Map();
           if (seen.has(d.name)) {
             // the legend rule (704.5j): of all the legendary permanents with that name a player controls, that player keeps
@@ -3086,7 +3086,7 @@ class Game {
             // choice among the six, not five). A live pilot chooses; otherwise the one there first stays.
             const first = seen.get(d.name);
             if (first.zone !== 'battlefield') { seen.set(d.name, o); continue; }
-            const all = this.bf.filter(x => x.zone === 'battlefield' && x.def.isLegendary && !(x.isToken && RS.notLegendTok(x.def)) && x.def.name === d.name && !(lrs.length && lrFree(x)));
+            const all = this.bf.filter(x => x.zone === 'battlefield' && (x.def.isLegendary || (!x.def.isLand && F.legendNow(x))) && !(x.isToken && RS.notLegendTok(x.def)) && x.def.name === d.name && !(lrs.length && lrFree(x)));
             if (first === o || all.length < 2) { seen.set(d.name, o); continue; }   // the one already kept, met again: nothing to choose
             const keep = (this.pilot.chooseLegend ? this.pilot.chooseLegend(this, all) : null) || first;
             changed = true;
@@ -6221,10 +6221,15 @@ class Game {
     if ((mode === 'hand' || mode === 'command' || mode == null || (mode === 'exile' && !obj.playFree && !obj.playLife)) && this.freeOnceSrc(obj)) base = parseCost('');
     // Dracogenesis / Rooftop Storm: spells of a kind for nothing, cast from hand or the command zone (commander tax is still owed)
     if ((mode === 'hand' || mode === 'command' || mode == null) && this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => { if (e.op !== 'cost_reduction') return false; const rk = RC.read(e, r.a, o.def); return rk.scope === 'omni' && rk.kinds && (!rk.mvLands || (d.mv || 0) <= this.bf.filter(x => x.def.isLand && !x.phasedOut).length) && rk.kinds.types.every(t => d.types.has(t)) && rk.kinds.subs.every(x => (d.subLc || []).includes(x) || (d.subLc || []).includes(x.replace(/s$/, '')) || !!d.changeling); }) && this.active(o, r)))) base = parseCost('');
-    if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && (this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => e.op === 'cost_reduction' && RC.read(e, r.a, o.def).scope === 'omni' && !RC.read(e, r.a, o.def).kinds) && this.active(o, r))) || (this.bf.length && this._rulesText('omni', /\byou may cast spells from your hand without paying their mana costs\b/i, true)) || (this.emblems || []).some(em => /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')))) base = parseCost('');   // Omniscience, Tamiyo's emblem
+    if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && (this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => e.op === 'cost_reduction' && RC.read(e, r.a, o.def).scope === 'omni' && !RC.read(e, r.a, o.def).kinds) && this.active(o, r))) || (this.bf.length && this._rulesText('omni', /(?<!until end of turn, )\byou may cast spells from your hand without paying their mana costs\b/i, true)) || (this.emblems || []).some(em => /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')))) base = parseCost('');   // Omniscience, Tamiyo's emblem (T326 batch 13: not Chandra, Flame's Catalyst's −8, a turn's: turnCuts fromHand)
     // T259: "the next … spell you cast this turn can be cast without paying its mana cost" (read/cost.js turnCutWords free):
     // instead of its mana cost only (118.9a: not with another alternative cost); used up as it is cast (Game#cast)
-    if (base === d.cost && mode !== 'free' && this.turnCutsFor(obj).some(t => t.free)) base = parseCost('');
+    // (T326 batch 13, Marshland Bloodcaster: a lifeMv cut is life equal to the mana value instead, taken while life stays well above it)
+    if (base === d.cost && mode !== 'free' && this.turnCutsFor(obj).some(t => t.free && !t.lifeMv)) base = parseCost('');
+    if (base === d.cost && mode !== 'free' && (d.mv || 0) > 0 && this.you.life > (d.mv || 0) + 5 && this.turnCutsFor(obj).some(t => t.free && t.lifeMv)) { base = parseCost(''); base.life = d.mv || 0; }
+    // T326 batch 13 (Weftwalking): the first spell of each player's own turn, free (read/cost.js omni_first, any player's permanent)
+    if (base === d.cost && (mode === 'hand' || mode === 'command' || mode == null) && !(this.you.spellsThisTurn || 0) && (!this.table || this.table.active === this)
+      && (this.table ? this.table.games.filter(h => !h.eliminated) : [this]).some(h => h.bf.some(o => !o.neutered && o.def.statics.some(r => (r.a.effects || []).some(e => e.op === 'cost_reduction' && RC.read(e, r.a, o.def).scope === 'omni_first') && h.active(o, r))))) base = parseCost('');
     if (mode === 'exile' && obj.airbent) base = parseCost('{2}');
     if (mode === 'exile' && (obj.playFree || obj.playLife)) base = parseCost('');
     if (mode === 'exile' && obj.playLess && base && !obj.playFree) { base = cloneCost(base); base.generic = Math.max(0, base.generic - obj.playLess); }   // T248: "Spells you cast this way cost {2} less" (Urianger Augurelt; generic only, 601.2f)
@@ -9652,7 +9657,7 @@ class Game {
     let n = 0;
     // T159 'gycard': an ability of a card in its controller's graveyard (Convergence of Dominion), only from
     // Game#graveyardActivatable (gyOnly); rd.cond: the static's "As long as ..." checked on its own controller
-    const fits = t => (gyOnly ? t === 'gycard' && obj.zone === 'graveyard' : t === 'any' ? true : t === 'gycard' ? false : t === 'creature' ? this.isCreature(obj) : t === 'land' ? this.isLandObj(obj) : /^sub:/.test(t) ? F.hasSub(this, obj, t.slice(4)) : obj.def.types.has(t));   // T36 'any': Zirda   // T247 'sub:food': Sam, Loyal Attendant
+    const fits = t => (gyOnly ? (t === 'gycard' || (t === 'gycard:creature' && !!obj.def.isCreature)) && obj.zone === 'graveyard' : t === 'any' ? true : t === 'gycard' || t === 'gycard:creature' ? false : t === 'creature' ? this.isCreature(obj) : t === 'land' ? this.isLandObj(obj) : /^sub:/.test(t) ? F.hasSub(this, obj, t.slice(4)) : obj.def.types.has(t));   // T36 'any': Zirda   // T247 'sub:food': Sam, Loyal Attendant
     for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) {
       if (o.neutered) continue;
       for (const r of o.def.statics) for (const e of r.a.effects || []) {
@@ -9672,7 +9677,7 @@ class Game {
     const ty = d.types || new Set(), fits = k => !k || (k === 'noncreature' ? !ty.has('creature') : k === 'instant or sorcery' ? ty.has('instant') || ty.has('sorcery') : ty.has(k));
     const CS = require('./read/trigger_cast_spell');   // T107: spell words ("historic", "black or red") and "from exile"
     const wordsFit = w => { if (!w) return true; const f = CS.readSpellWords(w); return !f.unread && CS.spellFits(this, f, obj, null, F); };
-    return this.turnCuts.filter(t => fits(t.kind) && wordsFit(t.words) && (!t.fromExile || obj.zone === 'exile'));
+    return this.turnCuts.filter(t => fits(t.kind) && wordsFit(t.words) && (!t.fromExile || obj.zone === 'exile') && (!t.fromHand || obj.zone === 'hand'));
   }
   /** The equip cuts that follow the target (read/cost.js equip_target) on our permanents: [{ o, host, n }]. */
   equipTargetCuts() {

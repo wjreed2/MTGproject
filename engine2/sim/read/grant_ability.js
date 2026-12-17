@@ -707,6 +707,10 @@ function formOf(a, e, def) {
         if (st && st.some(x => x.target.object.chosenSub) && ((a && a.effects) || []).some(x => x && x.op === 'choose')) return { form: 'emblem', text: em[1], how: 'static', statics: st, chosenType: true }; }
       if (gr && gr.kind === 'static' && sub.length && sub.every(x => ((x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword && !x.keyword_param)) && !x.condition && x.target && x.target.object && x.target.object.all && !x.target.object.text))
         return { form: 'emblem', text: em[1], how: 'static' };
+      // T326 batch 13 (Saheeli, Filigree Master): group pumps beside a spell cost cut of your own (cards.js emblemWrap), the quotes
+      // the emblem's statics (Game#addEmblem; read/cost.js reads the cut as a static)
+      if (gr && gr.kind === 'static' && sub.length && sub.some(x => x.op === 'cost_reduction') && sub.every(x => ((x.op === 'pump' && x.pump) || x.op === 'cost_reduction') && !x.condition && x.target && x.target.object && x.target.object.all && !x.target.object.text))
+        return { form: 'emblem', text: (src.slice(em.index).match(/"[^"]+"/g) || []).map(x => x.slice(1, -1)).join(' '), how: 'static' };
       // the group on the grant, not on each effect ('You get an emblem with "Lands you control have indestructible."', Nissa,
       // Who Shakes the World): the same pumps and keywords, aimed at the grant's group
       { const go = e.target && e.target.object;

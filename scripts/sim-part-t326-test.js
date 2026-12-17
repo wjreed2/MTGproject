@@ -13835,5 +13835,128 @@ row('Risen Executioner', () => { const H = mk({ me: ['Risen Executioner', 'Hill 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 }
+// T326 batch 13 (2026-12-17): Chandra, Flame's Catalyst, Saheeli, Filigree Master, Embalmer's Tools, Weftwalking, Lost in
+// Memories, Ashes of the Fallen, Marshland Bloodcaster, Leyline of Singularity, Gríma Wormtongue
+{
+const F = require('../engine2/sim/filter');
+row('Chandra, Flame\'s Catalyst', () => { const H = mk({ me: ['Chandra, Flame\'s Catalyst', 'Hill Giant', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const ch = H.put('me:Chandra, Flame\'s Catalyst'); ch.counters.loyalty = 9; g.phase = 'main1';
+  const r = g.activateLoyalty(ch, ch.def.loyaltyAbilities[2]); H.settle();
+  const hg = H.find('me:Hill Giant', ['hand', 'library']);
+  if (hg.zone !== 'hand') { const L = g.you.library; L.splice(L.indexOf(hg), 1); hg.zone = 'hand'; g.you.hand.push(hg); }
+  const c = g.spellCost(hg, 'hand');
+  check('Chandra, Flame\'s Catalyst −8: spells from your hand cost nothing this turn', r !== false && c && c.generic === 0 && c.pips.length === 0, [r, c, H.log(/./, 4)]);
+  H.turn('op');
+  const c2 = g.spellCost(hg, 'hand');
+  check('Chandra, Flame\'s Catalyst −8: only until end of turn', c2 && c2.generic + c2.pips.length === 4, c2);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Saheeli, Filigree Master', () => { const H = mk({ me: ['Saheeli, Filigree Master', 'Mind Stone'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const sa = H.put('me:Saheeli, Filigree Master'); sa.counters.loyalty = 5; g.phase = 'main1';
+  const ms = H.find('me:Mind Stone', ['hand', 'library']);
+  if (ms.zone !== 'hand') { const L = g.you.library; L.splice(L.indexOf(ms), 1); ms.zone = 'hand'; g.you.hand.push(ms); }
+  const c0 = g.spellCost(ms, 'hand');
+  const r = g.activateLoyalty(sa, sa.def.loyaltyAbilities[2]); H.settle();
+  const c = g.spellCost(ms, 'hand');
+  check('Saheeli, Filigree Master −4: the emblem cuts artifact spells by {1}', c0.generic === 2 && c.generic === 1, [r, c0, c, (g.emblems || []).length, H.log(/./, 8), H.skips()]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Embalmer\'s Tools', () => { const H = mk({ me: ['Embalmer\'s Tools', 'Reassembling Skeleton'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), me = g.you;
+  const sk = H.find('me:Reassembling Skeleton', ['hand', 'library']); { const z = me[sk.zone]; z.splice(z.indexOf(sk), 1); sk.zone = 'graveyard'; me.graveyard.push(sk); }
+  g.phase = 'main1';
+  const rec = sk.def.gyAbilities[0]; g.you.pool.push('B', 'C');
+  const a0 = g.graveyardActivatable(sk, rec);
+  H.put('me:Embalmer\'s Tools');
+  g.you.pool.length = 0; g.you.pool.push('B', 'C'); const a1 = g.graveyardActivatable(sk, rec);
+  const cost = x => x && (x.cost || x);
+  check('Embalmer\'s Tools: a creature card\'s graveyard ability costs {1} less', cost(a0).generic === 1 && cost(a1).generic === 0, [cost(a0), cost(a1)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Weftwalking', () => { const H = mk({ me: ['Weftwalking', 'Hill Giant', 'Gravedigger'], op: ['Divination'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Weftwalking'); g.phase = 'main1';
+  const hand = (G, n) => { const x = H.find((G === g ? 'me:' : 'op:') + n, ['hand', 'library']); if (x.zone !== 'hand') { const L = G.you.library; L.splice(L.indexOf(x), 1); x.zone = 'hand'; G.you.hand.push(x); } return x; };
+  const hg = hand(g, 'Hill Giant'), gb = hand(g, 'Gravedigger');
+  const c0 = g.spellCost(hg, 'hand');
+  check('Weftwalking: the first spell of your turn costs nothing', c0 && c0.generic === 0 && c0.pips.length === 0, c0);
+  H.cast('me:Hill Giant', { keepTurn: true });
+  const c1 = g.spellCost(gb, 'hand');
+  check('Weftwalking: only the first', c1 && c1.generic + c1.pips.length === 4, [c1, g.you.spellsThisTurn]);
+  const dv = hand(o, 'Divination');
+  const c2 = o.spellCost(dv, 'hand');
+  check('Weftwalking: not on another player\'s turn', c2 && c2.generic + c2.pips.length === 3, c2);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Lost in Memories', () => { const H = mk({ me: ['Lost in Memories', 'Hill Giant', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), me = g.you;
+  const gb = H.put('me:Hill Giant'); gb.sick = false;
+  const dv = H.find('me:Divination', ['hand', 'library']); { const z = me[dv.zone]; z.splice(z.indexOf(dv), 1); dv.zone = 'graveyard'; me.graveyard.push(dv); }
+  const lm = H.find('me:Lost in Memories', ['hand', 'library']); { const z = me[lm.zone]; z.splice(z.indexOf(lm), 1); lm.zone = 'hand'; me.hand.push(lm); }
+  g.phase = 'main1';
+  const rc = H.cast('me:Lost in Memories', { aim: gb }); H.settle();
+  check('Lost in Memories: +1/+1', !!rc && lm.attachedTo === gb && g.chars(gb).power === 4, [lm.zone, g.chars(gb)]);
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('Lost in Memories: combat damage gives an instant or sorcery card in your graveyard flashback', !!g.hasFlashback(dv), [dv.fbGrant, H.log(/flashback|Lost|Hill Giant/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Ashes of the Fallen', () => { const H = mk({ me: ['Ashes of the Fallen', 'Hill Giant', 'Gravedigger'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), me = g.you;
+  const hg = H.find('me:Hill Giant', ['hand', 'library']); { const z = me[hg.zone]; z.splice(z.indexOf(hg), 1); hg.zone = 'graveyard'; me.graveyard.push(hg); }
+  check('Ashes of the Fallen: not before', !F.hasSub(g, hg, 'zombie'), null);
+  const as = H.put('me:Ashes of the Fallen'); as.chosenType = as.chosenType || 'Zombie';
+  check('Ashes of the Fallen: a creature card in your graveyard has the chosen type', F.hasSub(g, hg, String(as.chosenType).toLowerCase()) && F.hasSub(g, hg, 'giant'), [as.chosenType]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Marshland Bloodcaster', () => { const H = mk({ me: ['Marshland Bloodcaster', 'Hill Giant', 'Swamp', 'Swamp'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const mb = H.put('me:Marshland Bloodcaster'); mb.sick = false; g.phase = 'main1';
+  const r = H.activate('me:Marshland Bloodcaster', 0, { pool: ['B', 'C'] });
+  const hg = H.find('me:Hill Giant', ['hand', 'library']); if (hg.zone !== 'hand') { const L = g.you.library; L.splice(L.indexOf(hg), 1); hg.zone = 'hand'; g.you.hand.push(hg); }
+  const c = g.spellCost(hg, 'hand');
+  check('Marshland Bloodcaster: the next spell costs life equal to its mana value', r === true && c && c.generic === 0 && c.pips.length === 0 && c.life === 4, [r, c, H.log(/./, 3)]);
+  const life0 = g.you.life;
+  H.cast('me:Hill Giant', { keepTurn: true });
+  check('Marshland Bloodcaster: the life is paid', g.you.life === life0 - 4 && hg.zone === 'battlefield', [g.you.life, life0, hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Leyline of Singularity', () => { const H = mk({ me: ['Leyline of Singularity', 'Hill Giant', 'Hill Giant', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const b1 = H.put('me:Hill Giant'), b2 = H.put('me:Hill Giant'), f1 = H.put('me:Forest'), f2 = H.put('me:Forest');
+  H.settle();
+  check('Leyline of Singularity: not before', b1.zone === 'battlefield' && b2.zone === 'battlefield', null);
+  H.put('me:Leyline of Singularity');
+  check('Leyline of Singularity: a nonland permanent is legendary', F.legendNow(b1) && !F.legendNow(f1), null);
+  H.settle();
+  check('Leyline of Singularity: the legend rule takes the second Hill Giant, not the second Forest', [b1, b2].filter(o => o.zone === 'battlefield').length === 1 && f1.zone === 'battlefield' && f2.zone === 'battlefield', [b1.zone, b2.zone, H.log(/legend/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Gríma Wormtongue', () => { const H = mk({ me: ['Gríma Wormtongue', 'Isamaru, Hound of Konda', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const gr = H.put('me:Gríma Wormtongue'); gr.sick = false; const hg = H.put('me:Hill Giant');
+  g.phase = 'main1'; g.pilot.chooseSacrifice = (gg, list) => [list.find(x => x === hg) || list[0]];
+  const l0 = o.you.life;
+  const r = H.activate('me:Gríma Wormtongue', 0, { aim: o });
+  const army = () => g.bf.find(x => /army/i.test(x.def.name || ''));
+  check('Gríma Wormtongue: a creature sacrificed, the target loses 1 life, no Army for a nonlegendary one', r === true && o.you.life === l0 - 1 && hg.zone === 'graveyard' && !army(), [r, o.you.life, l0, hg.zone, H.log(/./, 4)]);
+  H.turn('op'); H.turn('me');
+  const is = H.put('me:Isamaru, Hound of Konda');
+  g.pilot.chooseSacrifice = (gg, list) => [list.find(x => x === is) || list[0]];
+  const r2 = H.activate('me:Gríma Wormtongue', 0, { aim: o });
+  const a = army();
+  check('Gríma Wormtongue: a legendary one, amass Orcs 2', r2 === true && is.zone === 'graveyard' && !!a && (a.counters['+1/+1'] || 0) === 2 && F.hasSub(g, a, 'orc'), [r2, is.zone, a && a.counters, H.log(/./, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
