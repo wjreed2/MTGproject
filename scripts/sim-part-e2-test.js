@@ -2080,6 +2080,46 @@ row('Sin Prodder: a big card goes to my hand', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Popular Entertainer: commander creatures you own have "whenever one or more creatures you control deal combat damage to a player, goad target creature that player controls"');
+row('Popular Entertainer', () => {
+  const H = mk({ me: ['Popular Entertainer'], op: ['Hill Giant'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Popular Entertainer');
+  const cmd = g.you.command.find(o => o.isCommander); g.move(cmd, 'battlefield'); cmd.sick = false; H.settle();
+  const hg = H.put('op:Hill Giant'), go = H.put('op2:Gray Ogre');
+  H.turn('me', { attack: [['me:Grizzly Bears', 'op']] });
+  check('the commander hit op: op\'s Hill Giant is goaded by me, op2\'s Gray Ogre is not', !!hg.goad && hg.goad.by === g && !go.goad, [!!hg.goad, !!go.goad, H.log(/Entertainer|goad/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Mind Funeral: target opponent reveals cards from the top of their library until four land cards are revealed, then puts them all into their graveyard');
+row('Mind Funeral', () => {
+  const H = mk({ me: ['Mind Funeral'], op: ['Forest', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const a = H.G('op');
+  { const hg = H.find('op:Hill Giant', ['library']) || H.put('op:Hill Giant', 'library'), L0 = a.you.library; L0.splice(L0.indexOf(hg), 1); L0.splice(2, 0, hg); }
+  const lib = a.you.library.slice();
+  let k = -1; for (let i = 0, seen = 0; i < lib.length; i++) if (lib[i].def.isLand && ++seen === 4) { k = i + 1; break; }
+  const gy0 = a.you.graveyard.length, n0 = lib.length;
+  H.cast('me:Mind Funeral', { pool: ['U', 'B', 'B', 'B'], aim: 'player:op' });
+  check('op milled through the fourth land card (' + k + ' cards)', k > 4 && a.you.graveyard.length - gy0 === k && a.you.library.length === n0 - k && lib.slice(0, k).every(o => o.zone === 'graveyard'), [k, a.you.graveyard.length - gy0, H.log(/Mind Funeral|graveyard/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Ursine Monstrosity: beginning of combat on your turn, mill a card and choose an opponent at random; it attacks that player if able; indestructible and +1/+1 per card type in your graveyard until end of turn');
+row('Ursine Monstrosity', () => {
+  const H = mk({ me: ['Ursine Monstrosity', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const u = H.put('me:Ursine Monstrosity'); u.sick = false;
+  H.put('me:Hill Giant', 'graveyard');
+  const gy0 = g.you.graveyard.length, life = [H.G('op').you.life, H.G('op2').you.life];
+  let pt = null, ind = null;
+  H.turn('me', { attack: [], main2: () => { pt = H.pt('me:Ursine Monstrosity'); ind = g.hasKw(u, 'indestructible'); } });
+  const types = new Set(g.you.graveyard.flatMap(o => [...o.def.types].filter(t => ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].includes(t))));
+  const lost = [life[0] - H.G('op').you.life, life[1] - H.G('op2').you.life];
+  check('milled one card', g.you.graveyard.length === gy0 + 1, [gy0, g.you.graveyard.length]);
+  check('it attacked though I chose no attackers: exactly one opponent was hit', lost.filter(x => x > 0).length === 1, [lost, H.log(/Ursine|attack/i, 6)]);
+  check('indestructible and +1/+1 per card type in my graveyard (base 3/3)', ind === true && pt === (3 + types.size) + '/' + (3 + types.size), [pt, ind, [...types]]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

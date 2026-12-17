@@ -56,6 +56,9 @@ function readWords(s, xOk) {
     if (m[2] === 'x' && !xOk) return null;   // X from words elsewhere (Galvanizing Tenor)
     if (m[2] === 'x') return { form: 'target', whose, n: 'x', upTo: !!m[1], may, forever };   // T60: the monstrosity X (701.37b; Game ctx.x from evt.monstrousX): Death Kiss
     const n = m[2] ? num(m[2]) : 1;
+    // e2: "target creature that player controls" read whole here (the handler's whoseOk); the data's rewording of it ("creature
+    // that damaged player controls") is this reading's own qualifier, not one filter.js must read
+    if (whose === 'that_player' && m[3]) return { form: 'target', whose, n, upTo: !!m[1], may, forever, ownQual: true };
     return { form: 'target', whose, n, upTo: !!m[1], may, forever };
   }
   if (/^goad (?:it|them|that creature|those creatures)$/.test(s) || /^(?:tap|untap|put a \+1\/\+1 counter on) (?:(?:up to one )?target creature(?: [a-z' ]+)?|that creature) and goad (?:it|them)$/.test(s)

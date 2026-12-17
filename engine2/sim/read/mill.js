@@ -93,6 +93,8 @@ function classify(e, rd, w0, a, def) {
   if (!w) return unread('(no words)');
   // the leading glue the data keeps: "then", "and", "if you do,", an "if …," the data holds as the effect's condition
   for (let i = 0; i < 3; i++) w = w.replace(/^(?:then|and|if you do,)\s+/, '').replace(/^if [^,]+, (?=(?:you may )?(?:put|mill))/, m => (e.condition ? '' : m));
+  // e2 (Ursine Monstrosity): "mill a card and choose an opponent at random": the choice is the choose effect beside it
+  if (/ and choose an opponent at random$/.test(w) && ((a && a.effects) || []).some(x => x && x.op === 'choose' && /^choose an opponent at random\.?$/i.test(String(x.text || '').trim()))) w = w.replace(/ and choose an opponent at random$/, '');
   // T326 (Helm of Obedience): "target opponent mills a card, then repeats this process until a creature card or X cards have been
   // put into their graveyard this way, whichever comes first": one card at a time, at most the data's amount, stopping after
   // one of that type (effects.js millOp rd.untilType)
@@ -135,11 +137,11 @@ function classify(e, rd, w0, a, def) {
   // "<who> reveals cards from the top of their library until they reveal a land card, then puts those cards into their graveyard"
   // T50: "until they reveal X / four land cards" (Mind Grind, Mirko Vosk): `lands` is how many land cards end it ('x': the spell's X);
   // "then puts all cards revealed this way into their graveyard" (Mind Grind) is the same mill
-  { const um = /^until (?:they|you) reveal (a|x|two|three|four|five) land cards?$/.exec(lc(e.n && e.n.formula)) || (/^(?:then )?puts? all cards revealed this way into (?:their|your) graveyard$/.test(w) ? /\breveals? cards from the top of (?:their|your) library until (?:they|you) reveal (a|x|two|three|four|five) land cards?(?:,|\.|$)/.exec(lc(a && a.text)) : null);
-    if (um && /^(?:then )?puts? (?:those cards|all cards revealed this way) into (?:their|your) graveyard$/.test(w)) {
+  { const um = /^until (?:they|you) reveal (a|x|two|three|four|five) land cards?$/.exec(lc(e.n && e.n.formula)) || (/^(?:then |that player )?puts? all cards revealed this way into (?:their|your) graveyard$/.test(w) ? /\breveals? cards from the top of (?:their|your) library until (?:(?:they|you) reveal (a|x|two|three|four|five) land cards?|(a|x|two|three|four|five) land cards? (?:is|are) revealed)(?:,|\.|$)/.exec(lc(a && a.text)) : null);
+    if (um && /^(?:then |that player )?puts? (?:those cards|all cards revealed this way) into (?:their|your) graveyard$/.test(w)) {
       const who = whoOf(lc(revealSubject(a)) || '') || ({ target_player: 'target_player', target_opponent: 'target_opponent', each_opponent: 'each_opponent', each_player: 'each_player', controller: 'controller', you: 'you' })[(e.target && e.target.who) || ''];
       if (!who) return unread(w);
-      const lands = um[1] === 'x' ? 'x' : ({ a: 1, two: 2, three: 3, four: 4, five: 5 })[um[1]];
+      const un = um[1] || um[2]; const lands = un === 'x' ? 'x' : ({ a: 1, two: 2, three: 3, four: 4, five: 5 })[un];   // e2 (Mind Funeral): "until four land cards are revealed"
       return set('until', lands === 1 ? { who, until: 'land' } : { who, until: 'land', lands });
     } }
   // the looked-at / revealed cards left in the library ("otherwise, you may put it into your graveyard" under its branch)

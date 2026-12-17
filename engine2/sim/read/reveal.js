@@ -106,8 +106,8 @@ const SA_PILES = /\breveal the top (?:[a-z]+|\d+) cards of your library and sepa
 function classify(e, rd, w0, at, a, def) {
   let w = w0, m0;
   // (T326, Tezzeret, Master of Metal: the data's condition "until you reveal an artifact card" only restates the reveal's own words)
-  const untilOwn = e.condition && /^until you reveal an? [a-z ]+? card$/i.test(String(e.condition.text || '').trim().replace(/\.$/, '')) && lc(e.text || w0 || "").includes(lc(e.condition.text).trim().replace(/\.$/, ""));
-  const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); if (form === 'until' && untilOwn) rd.condRead = true; return rd; };
+  const untilOwn = e.condition && /^until (?:you reveal an? [a-z ]+? card|(?:x|two|three|four|five) land cards are revealed)$/i.test(String(e.condition.text || '').trim().replace(/\.$/, '')) && lc(e.text || w0 || "").includes(lc(e.condition.text).trim().replace(/\.$/, ""));
+  const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); if ((form === 'until' || (form === 'by' && rd.by === 'mill')) && untilOwn) rd.condRead = true; return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   // T225: the transmute ability's own reveal step, filed with no words beside its search (Perplex): the search reveals what it
   // finds (read/search_library.js reads the keyword's reminder)
@@ -194,7 +194,7 @@ function classify(e, rd, w0, at, a, def) {
   if (/^(?:each opponent|target player|target opponent|its controller) reveals cards from the top of their library until they reveal a land card(?:, then puts those cards into their graveyard)?$/.test(w) && listOf(a && a.effects, []).some(x => x.op === 'mill')) return set('by', { by: 'mill' });
   // T50: "… until they reveal X / four land cards" and "that player reveals …" (Mind Grind, Mirko Vosk): only when the mill
   // beside it reads the same until (read/mill.js lands)
-  if (/^(?:each opponent|target player|target opponent|its controller|that player) reveals cards from the top of their library until they reveal (?:a land card|(?:x|two|three|four|five) land cards)$/.test(w)) {
+  if (/^(?:each opponent|target player|target opponent|its controller|that player) reveals cards from the top of their library until (?:they reveal (?:a land card|(?:x|two|three|four|five) land cards)|(?:x|two|three|four|five) land cards are revealed)$/.test(w)) {
     const ml = listOf(a && a.effects, []).find(x => x.op === 'mill'); let mr = null; try { mr = ml ? require('./mill').read(ml, a, def) : null; } catch (_) { mr = null; }
     if (mr && mr.form === 'until') return set('by', { by: 'mill' });
   }
