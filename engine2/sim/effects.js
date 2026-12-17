@@ -5292,6 +5292,15 @@ const OPS = {
         if (!sc || !sc.givePlayerCounter) return skip(g, ctx, 'no damage source controller for: ' + (e.text || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || ''));
         return !sc.eliminated && sc.givePlayerCounter(kind, n, by) > 0;
       }
+      // "until the end of defending player's next turn, that player gets two rad counters whenever they cast a spell": armed on
+      // the defending player (Game#cast reads castCtrWatch), live through the end of their next turn
+      if (rd.castWatch) {
+        const d = ctx.evt && ctx.evt.opp, D = d && d.game && !d.dead ? d.game : null;
+        if (!D) return skip(g, ctx, 'no defending player for: ' + (e.text || ''));
+        (D.castCtrWatch = D.castCtrWatch || []).push({ kind, n, by, src: ctx.src, seq: D.turnSeq || 0, name: cardName(ctx) });
+        g.note(`    until the end of ${D.name}'s next turn, ${D.name} gets ${n} ${kind} counter${n !== 1 ? 's' : ''} whenever they cast a spell`);
+        return true;
+      }
       const dflt = rd.players === 'each_opponent' ? 'opps' : rd.players === 'each_player' ? 'all' : rd.players === 'you' ? 'you' : 'opp1';
       const s = rd.players === 'you' && !(e.target && e.target.who && e.target.who !== 'you') ? 'you' : side(e, ctx, dflt);
       let any = false;

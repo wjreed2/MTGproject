@@ -7428,6 +7428,12 @@ class Game {
       const take = this.nextCastCounters.filter(fits); this.nextCastCounters = this.nextCastCounters.filter(w => w.key === this.turnKey && !take.includes(w));
       if (take.length) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : {}); for (const w of take) c[w.kind] = (c[w.kind] || 0) + w.n; obj.castCounters = { key: this.turnKey, c, src: take.map(w => w.src).join(', ') }; }
     }
+    // a delayed trigger on this player's casts until the end of their next turn (effects.js put_counter castWatch, Nuka-Nuke Launcher)
+    if (this.castCtrWatch && this.castCtrWatch.length) {
+      const T = this.table, seq = this.turnSeq || 0, mine = T && T.active === this;
+      this.castCtrWatch = this.castCtrWatch.filter(w => seq === w.seq || (seq === w.seq + 1 && mine));
+      for (const w of this.castCtrWatch) { const k = this.givePlayerCounter(w.kind, w.n, w.by); if (k > 0) this.note(`    ${w.name}: ${this.name} gets ${w.n} ${w.kind} counter${w.n !== 1 ? 's' : ''} (cast a spell)`); }
+    }
     this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: aimed, nTargets: pre ? effects.targetCount({ ctx: pre }) : aimed.length, castLog: this.you.castLog.slice(), expend });   // (T289 nTargets: a player counted, 115.7a)
     // Volo's Journal: "Whenever you cast a creature spell, note one of its creature types that hasn't been noted" — kept on the Journal.
     // A triggered ability: it goes on the stack above the spell and the type is chosen as it resolves.

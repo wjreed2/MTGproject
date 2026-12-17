@@ -429,6 +429,10 @@ function read(e, a, def, where, ptext, prev) {
     if (/^(?:defending player|that player|its controller) gets?\b/.test(t)) rd.players = 'that';
     // T19: "Whenever one or more creatures an opponent controls deal combat damage to you, that opponent gets a poison
     // counter" (Norn's Decree): the player is the damage source's controller (damage-events.js evt.sourceCtl), never you.
+    // "until the end of defending player's next turn, that player gets two rad counters whenever they cast a spell" (Nuka-Nuke
+    // Launcher): a delayed trigger of the defending player's casts (Game#castCtrWatch), the data's condition its "whenever" words
+    { const cw = /\buntil the end of (defending player|that player)'s next turn, that player gets? [^.]*? counters? whenever they cast a spell\b/.exec(aw);
+      if (cw && e.condition && /^whenever they cast a spell\.?$/.test(lc(String(e.condition.text || '').trim()))) { rd.players = 'defending'; rd.castWatch = 'their_next_turn'; rd.condRead = true; return rd; } }
     if (who !== 'you' && /\b(?:deals?|dealt) (?:combat )?damage to you\b[^.]*?, (?:that (?:opponent|player)|its controller|that creature's controller) gets?\b/.test(aw)) rd.players = 'source_ctl';
     return rd;
   }

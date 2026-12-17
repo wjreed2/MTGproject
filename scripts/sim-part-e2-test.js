@@ -637,5 +637,27 @@ row('Marchesa, Resolute Monarch', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Nuka-Nuke Launcher: the defending player gets two rad counters per spell until the end of their next turn");
+row('Nuka-Nuke Launcher', () => {
+  const H = mk({ me: ['Nuka-Nuke Launcher', 'Hill Giant'], op: ['Llanowar Elves', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const hg = H.put('me:Hill Giant'); hg.sick = false; const ln = H.put('me:Nuka-Nuke Launcher');
+  H.activate('me:Nuka-Nuke Launcher', 0, { aim: 'me:Hill Giant', pool: ['C', 'C', 'C'] }); H.settle();
+  check('equipped', ln.attachedTo === hg, H.log(/Nuka|equip/i, 3));
+  const rad = () => ((o.you.pcounters || {}).rad || 0);
+  check('no rad yet', rad() === 0);
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('armed on the defending player', (o.castCtrWatch || []).length === 1, H.log(/whenever they cast/, 2));
+  H.put('op:Llanowar Elves', 'hand'); const ogre = H.put('op:Gray Ogre', 'hand');
+  H.turn('op', { main1: () => H.cast('op:Llanowar Elves') });
+  check('a spell in their next turn: two rad', rad() === 2, [rad(), H.log(/Elves|rad/, 5)]);
+  check('me: none', !((g.you.pcounters || {}).rad));
+  H.turn('me', {});
+  o.you.pcounters.rad = 0;
+  H.turn('op', { main1: () => H.cast('op:Gray Ogre') });
+  check('past the end of their next turn: no more rad', rad() === 0 && ogre.zone === 'battlefield', [rad(), ogre.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
