@@ -81,6 +81,13 @@ function readWords(s, e, a, kind, def) {
       const by = x => Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
       const ds = ((a && a.effects) || []).filter(x => x && x.op === 'destroy');
       if (ds.length === 1) { by(sub0); by(ds[0]); return { form: 'coin_destroy', not: mm[1].split(/,? or |, /).map(w => w.replace(/^an? /, '').trim()).filter(Boolean) }; } } }
+  // T326 (Fighting Chance): "For each blocking creature, flip a coin. If you win the flip, prevent all combat damage that would be dealt
+  // by that creature this turn.": one flip per blocking creature (705), the prevention under the flip for each one won, with that
+  // creature as ctx.last (effects.js 'coin_prevent'); the flip and the prevention are this reading's (rdBy)
+  if (/^for each blocking creature, flip a coin\. if you win the flip, prevent all combat damage that would be dealt by that creature this turn\.?$/.test(lc(a && a.text).trim()) && sub.length === 1 && sub0.op === 'flip_coin') {
+    const ps = []; (function walk(L) { for (const x of L || []) { if (!x) continue; if (x.op === 'prevent_damage') ps.push(x); walk(x.sub); walk(x.then); walk(x.else); } })(sub0.sub);
+    if (ps.length === 1) { for (const x of [sub0, ps[0]]) Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+      return { form: 'coin_prevent' }; } }
   // T326 (Hamlet Vanguard): "This creature enters with two +1/+1 counters on it for each other nontoken Human you control": the
   // enters-with counters (its put_counter) once per such permanent as it enters (effects.js 'enters_each'; read/replacement.js simple)
   if ((m = /^(?:this creature|~) enters with (?:a|one|two|three) \+1\/\+1 counters? on it for each other (nontoken )?([a-z]+) you control$/.exec(s)) && sub.length === 1 && sub0.op === 'put_counter') return { form: 'enters_each', nontoken: !!m[1], sub: m[2] };

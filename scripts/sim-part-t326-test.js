@@ -17174,5 +17174,35 @@ row("Drain Power at op: op's Forest, Island, Swamp tapped; I add {G}{U}{B}; op's
   check('my pool is {B}{G}{U}, op has none', pool === 'BGU' && o.you.pool.length === 0, [pool, o.you.pool, H.log(/./, 12)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Fighting Chance: "For each blocking creature, flip a coin. If you win the flip, prevent all combat damage that would be dealt by that
+// creature this turn." (read/repeat_for_each.js coin_prevent; read/prevent_damage.js from that))
+console.log("Fighting Chance: a flip per blocker; a won flip prevents that blocker's combat damage");
+for (const win of [true, false]) row(`Fighting Chance after op's Hill Giant blocks my Gray Ogre: flip ${win ? 'won: Gray Ogre lives' : 'lost: Gray Ogre dies'}`, () => {
+  const H = mk({ me: ['Fighting Chance', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const go = H.put('me:Gray Ogre'); go.sick = false; const hg = H.put('op:Hill Giant'); const fc = H.put('me:Fighting Chance', 'hand'); H.settle();
+  let cast = false; const r0 = g.rng;
+  H.resp.me = (gg, v) => { if (cast || v.step !== 'blockers' || v.top) return null; cast = true; gg.rng = () => (win ? 0 : 0.99); gg.you.pool.push('R'); const info = gg.castable(fc, 'hand'); return info ? { obj: fc, info } : null; };
+  try { H.turn('me', { attack: [['me:Gray Ogre', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Gray Ogre' } } }); } finally { g.rng = r0; }
+  check('Fighting Chance cast', cast && fc.zone === 'graveyard', [cast, fc.zone]);
+  check(win ? 'Gray Ogre lives' : 'Gray Ogre died', (go.zone === 'battlefield') === win, [go.zone, H.log(/Fighting|flip|prevent/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Magus of the Jar: "{T}, Sacrifice this creature: Each player exiles all cards from their hand face down and draws seven cards. At the
+// beginning of the next end step, each player discards their hand and returns to their hand each card they exiled this way."
+// (read/exile.js 'jar'))
+console.log("Magus of the Jar: hands exiled face down, seven drawn; at the end step those are discarded and the old hands return");
+row("Magus of the Jar: my Hill Giant + Gray Ogre and op's Craw Wurm go to exile; 7 each; at the end step they come back", () => {
+  const H = mk({ me: ['Magus of the Jar', 'Hill Giant', 'Gray Ogre'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const mj = H.put('me:Magus of the Jar'); mj.sick = false;
+  for (const [x, ns] of [[g, ['me:Hill Giant', 'me:Gray Ogre']], [o, ['op:Craw Wurm']], [o2, []]]) { for (const c of x.you.hand.slice()) x.move(c, 'library'); for (const n of ns) H.put(n, 'hand'); }
+  H.settle();
+  let mid = null, before = null;
+  H.turn('me', { main1: () => { before = H.z('me', 'hand').sort().join(); H.activate('me:Magus of the Jar', 0, { keepTurn: true }); }, main2: () => { mid = { me: g.you.hand.length, op: o.you.hand.length, op2: o2.you.hand.length, ex: H.z('me', 'exile').concat(H.z('op', 'exile')) }; } });
+  check('after it: 7 cards each, the old hands in exile', mid && mid.me === 7 && mid.op === 7 && mid.op2 === 7 && ['Hill Giant', 'Gray Ogre', 'Craw Wurm'].every(n => mid.ex.includes(n)), [mid, H.log(/Jar|exiles|draws/i, 6)]);
+  check('Magus sacrificed', mj.zone === 'graveyard', mj.zone);
+  check('end step: old hands back, the sevens discarded', H.z('me', 'hand').sort().join() === before && /Gray Ogre,Hill Giant/.test(before) && H.z('op', 'hand').join() === 'Craw Wurm' && o2.you.hand.length === 0 && o.you.graveyard.length >= 7, [before, H.z('me', 'hand'), H.z('op', 'hand'), o2.you.hand.length, o.you.graveyard.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

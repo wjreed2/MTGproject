@@ -3182,6 +3182,19 @@ const OPS = {
       for (const [h, o] of toks) { h.note(`    exiles ${o.def.name} (made by ${s.def.name})`); h.move(o, 'exile'); }
       ctx.last = toks.map(([, o]) => o); return toks.length > 0;
     }
+    if (rd.form === 'jar') {   // T326 (Magus of the Jar; read/exile.js): each hand face down into exile, seven new cards; at the next end step those are discarded and the exiled cards come back
+      if (ctx.announcing) return false;
+      const games = (g.table ? g.table.games : [g]).filter(h => h && !h.eliminated && !h.over), i = Math.max(0, games.indexOf(g)), order = games.slice(i).concat(games.slice(0, i));
+      const kept = new Map();
+      for (const h of order) { const hand = h.you.hand.slice(), out = []; for (const o of hand) { exileCard(h, o, { faceDown: true }); if (o.zone === 'exile') out.push(o); } kept.set(h, out); g.note(`    ${h.name} exiles their hand face down (${out.length})`); }
+      for (const h of order) h.draw(rd.n || 7);
+      later(g, ctx, 'end', () => {
+        for (const h of order) { if (h.eliminated || h.over) continue; const hand = h.you.hand.slice(); for (const o of hand) h.discard(o, { by: g }); }
+        for (const h of order) { if (h.eliminated || h.over) continue; const back = (kept.get(h) || []).filter(o => o.zone === 'exile' && h.you.exile.includes(o)); for (const o of back) { o.exiledFaceDown = false; h.move(o, 'hand'); } g.note(`    ${h.name} discards their hand and returns ${back.length} exiled card${back.length === 1 ? '' : 's'}`); }
+      });
+      ctx.prevDid = true;
+      return true;
+    }
     if (rd.form === 'wheel_e') {   // T326 (Wheel of Potential; read/exile.js)
       if (ctx.announcing) return false;
       // "then you may pay any amount of {E}": paid now if not yet (the AI pays all it has)
@@ -8535,6 +8548,16 @@ const OPS = {
       for (const [h, o] of all) { const c = F.flipCoins(g, Object.assign({}, ctx), ctx.src, { until: false }); g.note(`    ${o.def.name}: ${c.lost ? 'tails' : 'heads'}`); if (c.lost) tails.push([h, o]); }
       for (const [h, o] of tails) if (o.zone === 'battlefield') (o.home || h).destroy(o, { src: ctx.src });
       return true;
+    }
+    if (rd.form === 'coin_prevent') {   // T326 (Fighting Chance: read/repeat_for_each.js): a flip per blocking creature, the prevention for each won
+      if (ctx.announcing) return false;
+      const pe = []; (function walk(L) { for (const x of L || []) { if (!x) continue; if (x.op === 'prevent_damage') pe.push(x); walk(x.sub); walk(x.then); walk(x.else); } })(sub0 && sub0.sub);
+      const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
+      const all = seats.flatMap(h => h.bf.filter(o => h.isCreature(o) && o.blocking).map(o => [h, o]));
+      let won = 0;
+      for (const [, o] of all) { const c = F.flipCoins(g, Object.assign({}, ctx), ctx.src, { until: false }); g.note(`    ${o.def.name}: ${c.lost ? 'lost' : 'won'} the flip`);
+        if (!c.lost && pe[0]) { won++; OPS.prevent_damage(g, pe[0], Object.assign(Object.create(ctx), { last: [o], aimed: null, evt: null })); } }
+      return won > 0;
     }
     if (rd.form === 'enters_each') {   // T326 (Hamlet Vanguard): the enters-with counters once per other such permanent you control
       if (ctx.announcing || !sub0) return false;

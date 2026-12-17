@@ -503,6 +503,13 @@ function classify(e, rd, w, at, def, a) {
       if (br && r) Object.defineProperty(r, 'permitBr', { value: br, configurable: true, writable: true, enumerable: false });
       return r;
       }
+    // T326 (Magus of the Jar): "Each player exiles all cards from their hand face down and draws seven cards. At the beginning of the
+    // next end step, each player discards their hand and returns to their hand each card they exiled this way.": the whole ability
+    // (effects.js 'jar'); the data's draw, discard and return are this one's (rdBy)
+    if (/^each player exiles all cards from their hand face down$/.test(w) && /\beach player exiles all cards from their hand face down and draws seven cards\. at the beginning of the next end step, each player discards their hand and returns to their hand each card they exiled this way\.?$/.test(at)) {
+      const L = ((a && a.effects) || []).filter(y => y && y !== e), dr = L.find(y => y.op === 'draw'), dc = L.find(y => y.op === 'discard'), rt = L.find(y => y.op === 'return_from_gy');
+      if (dr && dc && rt && L.length === 3) { for (const y of L) Object.defineProperty(y, 'rdBy', { value: 'exile', configurable: true, writable: true, enumerable: false });
+        return set('jar', { dropText: true, faceDown: true, n: 7 }); } }
     if (whose === 'you' && /^(?!you\b)[a-z' ]+? exiles?\b[^.]*\btheir hand\b/.test(w)) { rd.form = 'unread'; rd.unread = 'who exiles from their hand: ' + w; return rd; }
     if (/\bat random\b/.test(w)) { rd.form = 'unread'; rd.unread = 'exile from a hand at random: ' + w; return rd; }
     // T326 (Taster of Wares): "target opponent reveals X cards from their hand … You choose one of those cards. That player exiles
