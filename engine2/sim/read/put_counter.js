@@ -474,7 +474,9 @@ function read(e, a, def, where, ptext, prev) {
   // T186: no words, no target and no sentence of its own, in an ability with ONE target ("Gain control of target creature. It becomes a
   // Vampire ... Put a lifelink counter on it if ...": Sorin, Ravenous Neonate): "it" is that one target (the effect that chose it:
   // ctx.picked), never the source (the counter went on Sorin)
-  if (!t && !obj && !ptext && !rd.anaphor && a && Array.isArray(a.effects) && (aw.match(/\btarget\b/g) || []).length === 1 && /(?:^|[.:] )put an? [a-z+\/0-9-]+ counter on it\b/.test(aw)) {
+  // (e2: Kaito's "−2: Tap target creature. Put two stun counters on it.": the data's object is only the word "it")
+  const itObj = obj && /^it$/i.test(String(obj.text || '').trim()) && !(e.target && e.target.n_targets);
+  if (!t && (!obj || itObj) && !ptext && !rd.anaphor && a && Array.isArray(a.effects) && (aw.match(/\btarget\b/g) || []).length === 1 && /(?:^|[.:] )put (?:an?|one|two|three|four|five|\d+) [a-z+\/0-9-]+ counters? on it\b/.test(aw)) {
     const i = a.effects.indexOf(e), te = i > 0 ? a.effects.slice(0, i).find(x => x && x.target && x.target.n_targets === 1 && !x.target.up_to && x.target.object) : null;
     if (te) { rd.anaphor = 'prev'; Object.defineProperty(rd, 'prevE', { value: te, enumerable: false, configurable: true }); }
   }  // (Tezzeret, Cruel Captain: "Untap target artifact or creature. If it's an artifact creature, put a +1/+1 counter on it."): a

@@ -802,5 +802,22 @@ row('Turnabout', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Kaito, Bane of Nightmares: a 3/4 Ninja creature with hexproof during your turn while it has loyalty; +1 emblem; −2 tap and stun");
+row('Kaito, Bane of Nightmares', () => {
+  const H = mk({ me: ['Kaito, Bane of Nightmares'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const k = H.put('me:Kaito, Bane of Nightmares'); k.counters = { loyalty: 3 }; const hg = H.put('op:Hill Giant');
+  H.t.active = g; g.phase = 'main1';
+  check('my turn: a 3/4 Ninja creature with hexproof', g.isCreature(k) && g.chars(k).power === 3 && g.chars(k).toughness === 4 && F_sub(g, k, 'ninja') && g.hasKw(k, 'hexproof'), [g.isCreature(k), g.chars(k).power, g.chars(k).toughness, g.hasKw(k, 'hexproof')]);
+  H.t.active = o; o.phase = 'main1'; g.dirty(); o.dirty();
+  check("the opponent's turn: not a creature, no hexproof", !g.isCreature(k) && !g.hasKw(k, 'hexproof'), [g.isCreature(k), g.hasKw(k, 'hexproof')]);
+  H.t.active = g; g.dirty();
+  H.activate('me:Kaito, Bane of Nightmares', 0, { loyalty: true });
+  check('+1: emblem, Kaito (a Ninja) gets +1/+1: 4/5', g.chars(k).power === 4 && g.chars(k).toughness === 5 && k.counters.loyalty === 4, [g.chars(k).power, g.chars(k).toughness, k.counters]);
+  H.activate('me:Kaito, Bane of Nightmares', 2, { loyalty: true, aim: 'op:Hill Giant' });
+  check('−2: the Giant tapped with two stun counters', hg.tapped && (hg.counters || {}).stun === 2, [hg.tapped, hg.counters, k.counters, H.log(/stun|tap|Kaito/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -356,6 +356,13 @@ function readAbility(a, def) {
     if (e.op === 'set_pt' && require('./set_pt').early(e, a, def)) continue;
     // a card that is something else off the battlefield or only on its controller's turn: another part's tail (filter.js keeps its play)
     { const at = lc(a.text || ''); const pk = /\bisn'?t on the battlefield, it'?s an? \d+\/\d+ [a-z]+ creature\b/.test(at) ? 'off_battlefield' : /^during your turn, as long as [^,]+ has one or more loyalty counters on (?:him|her|it|them), (?:he|she|it|they)'?(?:s|re) an? \d+\/\d+\b/.test(at.trim()) ? 'turn_creature' : null;
+      // (e2: Kaito's "during your turn, … loyalty counters …, he's a 3/4 Ninja creature": filter.js yourTurnCreature makes it a
+      //  creature, its P/T Game#chars, its subtype filter.js subtypes; read when that reader finds it on the card)
+      if (pk === 'turn_creature' && def && require('../filter').yourTurnCreature(def)) { put(e, { form: 'by', by: 'your_turn_creature', _t: (a.text || '').length });
+        // ("… and has hexproof": the keyword the data filed beside it holds under the same "during your turn, as long as …")
+        const cond = e.condition || (a.effects || []).map(x => x && x.condition).find(Boolean);
+        if (cond) for (const x of a.effects || []) if (x && x.op === 'grant_keyword' && !x.condition) x.condition = cond;
+        continue; }
       if (pk) { put(e, { unread: (a.text || '').slice(0, 120), parked: pk, _t: (a.text || '').length }); continue; } }
     // T326 (Diligent Farmhand: "If this card is in a graveyard, effects from spells named Muscle Burst count it as a card named
     // Muscle Burst."): no change of its own; filter.js quantity (count 'named') counts it in a graveyard for that spell's count
