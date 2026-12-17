@@ -340,6 +340,11 @@ const BY = [
   [/\bsticker\b/, 'sticker'],
 ];
 
+/** e2: "As a historic permanent you control enters, it becomes an N/M <Sub> creature in addition to its other types": { who, p, t, sub } */
+function enteringBecomes(text) {
+  const m = /^as an? (historic permanent|nontoken creature|artifact|creature|permanent) you control enters(?: the battlefield)?, it becomes an? (\d+)\/(\d+) ([a-z]+) creature in addition to its other types\.?(?: \([^)]*\))?$/.exec(lc(text || '').trim());
+  return m ? { who: m[1], p: +m[2], t: +m[3], sub: m[4] } : null;
+}
 function walk(effs, fn) { for (const e of effs || []) { if (!e) continue; fn(e); walk(e.sub, fn); walk([].concat(e.then || []), fn); walk([].concat(e.else || []), fn); if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), fn); } }
 const put = (e, rd) => { Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; };
 
@@ -364,6 +369,9 @@ function readAbility(a, def) {
         if (cond) for (const x of a.effects || []) if (x && x.op === 'grant_keyword' && !x.condition) x.condition = cond;
         continue; }
       if (pk) { put(e, { unread: (a.text || '').slice(0, 120), parked: pk, _t: (a.text || '').length }); continue; } }
+    // e2 (Displaced Dinosaurs): "As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its
+    // other types": a replacement on the entering permanent (Game#move enteringBecomes, module enteringBecomes below)
+    if (enteringBecomes(a.text)) { put(e, { form: 'by', by: 'entering_becomes', _t: (a.text || '').length }); continue; }
     // T326 (Diligent Farmhand: "If this card is in a graveyard, effects from spells named Muscle Burst count it as a card named
     // Muscle Burst."): no change of its own; filter.js quantity (count 'named') counts it in a graveyard for that spell's count
     if (/^if this card is in a graveyard, effects from spells named ([a-z' ,-]+) count it as a card named \1\.?$/.test(lc(a.text || '').trim())) { put(e, { form: 'by', by: 'counts_as_name', _t: (a.text || '').length }); continue; }
@@ -618,4 +626,4 @@ function lostAddition(a) {
   delete e.rd;   // read again with the card (its duration: a permanent's static)
   return b;
 }
-module.exports = { lostAddition, loseShape, parse, read, of, readClause, sentences, describe, subKind, BASIC, LAND_SUBS, ART_SUBS, ENCH_SUBS, KWS };
+module.exports = { enteringBecomes, lostAddition, loseShape, parse, read, of, readClause, sentences, describe, subKind, BASIC, LAND_SUBS, ART_SUBS, ENCH_SUBS, KWS };

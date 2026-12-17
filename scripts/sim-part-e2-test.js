@@ -819,5 +819,19 @@ row('Kaito, Bane of Nightmares', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Displaced Dinosaurs: a historic permanent you control enters as a 7/7 Dinosaur creature in addition to its other types");
+row('Displaced Dinosaurs', () => {
+  const H = mk({ me: ['Displaced Dinosaurs', 'Sol Ring', 'Hill Giant'], op: ['Sol Ring'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Displaced Dinosaurs');
+  const sr = H.cast('me:Sol Ring');
+  check('my Sol Ring: a 7/7 Dinosaur artifact creature', sr && sr.zone === 'battlefield' && g.isCreature(sr) && g.chars(sr).power === 7 && g.chars(sr).toughness === 7 && F_sub(g, sr, 'dinosaur') && sr.def.types.has('artifact'), [sr && sr.zone, g.isCreature(sr), g.chars(sr).power, H.log(/Dinosaur/, 2)]);
+  const hg = H.cast('me:Hill Giant');
+  check('a nonhistoric creature: unchanged 3/3', hg && g.chars(hg).power === 3 && !F_sub(g, hg, 'dinosaur'), [g.chars(hg).power]);
+  const osr = H.put('op:Sol Ring');
+  check("the opponent's Sol Ring: unchanged", !o.isCreature(osr), o.isCreature(osr));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

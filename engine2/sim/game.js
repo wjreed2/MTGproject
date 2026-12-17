@@ -1796,6 +1796,13 @@ class Game {
         if (done.length) { this.note(`    ${d.name} devours ${done.length}`); entAdd('+1/+1', k * done.length); }
       }
     }
+    // e2 (Displaced Dinosaurs, read/change_type.js enteringBecomes): "As a historic permanent you control enters, it becomes a 7/7
+    // Dinosaur creature in addition to its other types" (614.1c, a lasting change from then on, layers.js add)
+    for (const src of this.bf) { if (src === obj || src.neutered || src.zone !== 'battlefield') continue; const eb = require('./read/change_type').enteringBecomes(src.def.text);
+      if (!eb) continue; const d0 = obj.def, fits = eb.who === 'historic permanent' ? (d0.isLegendary || d0.types.has('artifact') || (d0.subtypes || []).includes('Saga')) : eb.who === 'permanent' ? true : eb.who === 'nontoken creature' ? this.isCreature(obj) && !obj.isToken : eb.who === 'creature' ? this.isCreature(obj) : d0.types.has(eb.who);
+      if (!fits) continue;
+      LAY.add(this, obj, { types: { add: ['creature'] }, subs: { add: [eb.sub], kind: 'creature' }, pt: { p: eb.p, t: eb.t } }, 'perm', src); this.dirty();
+      this.note(`    ${d0.name} enters as a ${eb.p}/${eb.t} ${eb.sub.charAt(0).toUpperCase() + eb.sub.slice(1)} creature (${src.def.name})`); }
     this.putCounters(obj, ent, { entering: true, by: this });
     obj.pairedWith = null;   // K5: soulbond pairs by its trigger (cards.js keywordTriggers, 702.95a); a new object is unpaired (400.7)
     this.audit(obj);
