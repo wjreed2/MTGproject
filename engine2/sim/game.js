@@ -5250,11 +5250,11 @@ class Game {
     return null;
   }
   /** T263: one choice per mana value among `cands` (the AI's: the least worth of each; Game#sources tries the smallest first). */
-  varyBy(obj, cands, ctxOf, pay) {
+  varyBy(obj, cands, ctxOf, pay, keyOf) {   // (e2 keyOf: what tells the options apart, mana value unless given)
     const by = new Map();
     const worth = o => (o.isToken ? -1 : 0) + (o.def.manaAbilities.length ? 3 : 0) + (o.isCommander ? 50 : 0);
-    for (const o of cands) { const k = o.def.mv || 0, b = by.get(k); if (!b || worth(o) < worth(b)) by.set(k, o); }
-    return [...by.keys()].sort((a, b) => a - b).slice(0, 12).map(k => { const o = by.get(k); return { ctx: ctxOf(o), what: o.def.name, obj: o, extra: () => pay(o) }; });
+    for (const o of cands) { const k = keyOf ? keyOf(o) : o.def.mv || 0, b = by.get(k); if (!b || worth(o) < worth(b)) by.set(k, o); }
+    return [...by.keys()].sort((a, b) => (keyOf ? String(a).localeCompare(String(b)) : a - b)).slice(0, 12).map(k => { const o = by.get(k); return { ctx: ctxOf(o), what: o.def.name, obj: o, extra: () => pay(o) }; });
   }
   manaExtra(obj, cost, rec) {
     const rd = RA.read(rec.a, obj.def);
@@ -5434,6 +5434,10 @@ class Game {
         && (!am.mono || (o.def.colors || []).filter(c => /[WUBRG]/.test(c)).length === 1)).map(cols).join('');
     } else if (rd.colours === 'could_produce') {
       const homes = rd.whose === 'opp' ? (this.table ? this.table.games.filter(h => h !== this && !h.eliminated) : []) : [this];
+      // e2 (Squandered Resources): "the sacrificed land": the land the cost sacrificed (obj.sacrificedFor, kept as it was), or before
+      // the cost is paid (planning) any land it could sacrifice
+      if (rd.of === 'sacrificed') { const s = (obj && obj.sacrificedFor) || this._varySac; const ls = s && s.def && s.def.isLand ? [s] : this.bf.filter(o => this.isLandObj(o) && o !== obj);
+        env.could = [...new Set(ls.flatMap(o => this.landProduces(o)).join('').split(''))].join(''); return env; }
       const lands = homes.flatMap(h => h.bf.filter(o => h.isLandObj(o) && (rd.of !== 'basic' || (o.def.supertypes && o.def.supertypes.has('basic'))) && (rd.of !== 'gate' || o.def.subLc.includes('gate'))).map(o => [h, o]));
       env.could = [...new Set(lands.flatMap(([h, o]) => h.landProduces(o)).join('').split(''))].join('');
     }
@@ -5609,7 +5613,8 @@ class Game {
           const kind = String(sac.text || [].concat(sac.sub || [], sac.types || []).join(' ')).replace(/^an? /i, '');
           // T263: "Add an amount of {B} equal to the sacrificed artifact's mana value" (Priest of Yawgmoth): one option per mana value
           // among the permanents it may sacrifice, each sacrificing its own (ctx.sacrificed)
-          if (manaNeeds(rec.a).has('sacrificed')) { vary = this.varyBy(obj, fod(), o => ({ sacrificed: o }), o => { if (o.zone === 'battlefield') { this.note(`    ${d.name}: sacrifices ${o.def.name}`); this.sacrifice(o); } else this.skip(d.name, 'mana ability: ' + o.def.name + ' is gone'); }); extra = vary[0].extra; sac = null; }
+          const sacLand = (rec.a.effects || []).some(e => e && e.op === 'add_mana' && (RM.kindOf(e, rec.a.text), e.rd) && e.rd.colours === 'could_produce' && e.rd.of === 'sacrificed');   // e2 (Squandered Resources): one option per kind of mana a land could make
+          if (manaNeeds(rec.a).has('sacrificed') || sacLand) { vary = this.varyBy(obj, fod(), o => ({ sacrificed: o }), o => { if (o.zone === 'battlefield') { this.note(`    ${d.name}: sacrifices ${o.def.name}`); this.sacrifice(o); } else this.skip(d.name, 'mana ability: ' + o.def.name + ' is gone'); }, sacLand ? o => this.landProduces(o).sort().join('') : undefined); extra = vary[0].extra; sac = null; }
           else extra = () => { const cs = fod(); const [o] = cs.length ? this.pilot.chooseSacrifice(this, cs, 1, obj) || [] : []; if (o) { this.note(`    ${d.name}: sacrifices ${o.def.name}`); this.sacrifice(o); } else this.skip(d.name, 'mana ability: no ' + kind + ' left to sacrifice'); };
           sac = null;
         }
@@ -5626,6 +5631,7 @@ class Game {
         const rm = RM.ability(rec.a) || {};
         for (const vv of vary || [null]) {
         if (vv) extra = vv.extra;
+        this._varySac = vv && vv.ctx ? vv.ctx.sacrificed || null : null;   // (e2: Game#manaEnv's "the sacrificed land" for this option)
         let units = [];
         let ok = true, only = rm.only ? spendOnly(rm.only, obj) : null, pain = 0, doublePool = false, oneCol = false, perColour = null; const hurts = []; let modeAlts = null;
         if (rm.only && rm.only.unread) this.skip(d.name, 'spend restriction not read: ' + rm.only.unread);

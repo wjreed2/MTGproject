@@ -1350,5 +1350,18 @@ row('The Legend of Kyoshi', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Squandered Resources: sacrifice a land: one mana of any type the sacrificed land could produce');
+row('Squandered Resources', () => {
+  const H = mk({ me: ['Squandered Resources', 'Island', 'Forest', 'Rancor', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Squandered Resources'); H.put('me:Hill Giant'); const is = H.put('me:Island'), fo = H.put('me:Forest'); is.tapped = true; fo.tapped = true;
+  const r = H.cast('me:Rancor', { aim: 'me:Hill Giant', noMana: true });
+  check('Rancor ({G}) paid by sacrificing the Forest (it makes {G}), not the Island', !!r && fo.zone === 'graveyard' && is.zone === 'battlefield' && H.log(/Squandered Resources: sacrifices Forest/, 6).length === 1, [!!r, fo.zone, is.zone, H.log(/./, 5)]);
+  const H2 = mk({ me: ['Squandered Resources', 'Island', 'Rancor', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me'); H2.put('me:Squandered Resources'); H2.put('me:Hill Giant'); const i2 = H2.put('me:Island'); i2.tapped = true;
+  const r2 = H2.cast('me:Rancor', { aim: 'me:Hill Giant', noMana: true });
+  check('only an Island to sacrifice: no {G}, Rancor not cast, the Island kept', !r2 && i2.zone === 'battlefield', [!!r2, i2.zone]);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
