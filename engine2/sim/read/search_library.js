@@ -482,6 +482,20 @@ function read(e, a, def, done) {
       return rd;
     }
   }
+  // T326: "…search your library for a basic land card, reveal it, then shuffle and put that card on top. If you control a Dragon,
+  // put that card onto the battlefield tapped instead." (Embermouth Sentinel): the branch's lone step is the same search, its card
+  // onto the battlefield (effects.js runList: an "instead" branch whose condition holds runs in place of the search before it)
+  if (/^put that card onto the battlefield( tapped)? instead$/.test(own) && a) {
+    let br = null; const fb = xs => { for (const x of xs || []) if (x && !br) { if (x.op === 'branch' && (x.sub || []).length === 1 && x.sub[0] === e) br = x; else fb(x.sub); } };
+    fb(a.effects);
+    const p0 = br && (a.effects || []).find(x => x && x !== e && x.op === 'search_library' && x.text);
+    const r0 = p0 && read(p0, a, def);
+    if (r0 && !r0.unread && r0.form === 'search' && r0.n === 1 && br.condition && require('./branch').isRead(br.condition)) {
+      for (const k of Object.keys(r0)) if (k !== 'key' && k !== 'form') rd[k] = r0[k];
+      rd.to = 'battlefield'; rd.tapped = /\btapped\b/.test(own); delete rd.top; delete rd.pos;
+      return rd;
+    }
+  }
   if (i < 0 && !own) return Object.assign(rd, { unread: 'no words' });
   let s = i >= 0 ? strip(ss[i]) : own;
   if (/^if you search your library this way, shuffle$/.test(s) || /^if you search your library this way, shuffle$/.test(own)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }

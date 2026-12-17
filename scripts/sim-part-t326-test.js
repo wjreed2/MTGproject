@@ -9352,5 +9352,15 @@ row('Cosmium Confluence, modes search / counters / counters: a Cave from the lib
   check('6 counters, a 6/6 creature', (cc.counters['+1/+1'] || 0) === 6 && g.isCreature(cc) && H.pt('me:Captivating Cave') === '6/6', [cc.counters, H.pt('me:Captivating Cave')]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row('Embermouth Sentinel enters: a basic land from the library; with a Dragon (Shivan Dragon) it goes onto the battlefield tapped, without one on top of the library', () => {
+  for (const dragon of [true, false]) {
+    const H = mk({ me: ['Embermouth Sentinel', 'Shivan Dragon', 'Mountain', 'Hill Giant', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); if (dragon) H.put('me:Shivan Dragon'); const mt = H.put('me:Mountain', 'library'); H.settle();
+    H.put('me:Embermouth Sentinel'); H.settle();
+    if (dragon) check('Mountain onto the battlefield tapped', mt.zone === 'battlefield' && mt.tapped, [mt.zone, mt.tapped, H.log(/Sentinel|search|Mountain/i, 6)]);
+    else check('Mountain on top of the library', mt.zone === 'library' && g.you.library[0] === mt, [mt.zone, g.you.library.indexOf(mt), H.log(/Sentinel|search|Mountain/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
