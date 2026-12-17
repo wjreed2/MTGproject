@@ -1685,5 +1685,17 @@ row('Zimone, Mystery Unraveler', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('They Came from the Pipes: when it enters, manifest dread twice; whenever a face-down creature you control enters, draw a card');
+row('They Came from the Pipes', () => {
+  const H = mk({ me: ['They Came from the Pipes', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const h0 = g.you.hand.length;
+  H.put('me:They Came from the Pipes'); H.settle();
+  check('manifest dread twice: two face-down 2/2s, two cards into the graveyard', g.bf.filter(x => x.faceDown).length === 2 && g.you.graveyard.length === 2, [g.bf.filter(x => x.faceDown).length, g.you.graveyard.length]);
+  check('each face-down creature entering: draw a card (two)', g.you.hand.length - h0 === 2, [g.you.hand.length - h0, H.log(/./, 6)]);
+  const h1 = g.you.hand.length; H.put('me:Hill Giant'); H.settle();
+  check('a face-up creature entering: no draw', g.you.hand.length === h1, [g.you.hand.length, h1]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

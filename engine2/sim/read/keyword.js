@@ -1754,6 +1754,8 @@ function manifestDreadEffects(def) {
       for (const e of effs) if (e && e.op === 'branch' && /^manifest dread if /.test(lc1(e)) && steps1(e.sub)) { e.sub = [MD_EFFECT()]; try { Object.defineProperty(a, 'rdMd', { value: true, enumerable: false }); } catch (_) { /* frozen */ } } }
     if (a.rdMd) continue;
     if (/^manifest dread\.?$/.test(t)) a.effects = [MD_EFFECT()];
+    // e2 (They Came from the Pipes): "manifest dread twice": the keyword action, done two times in a row (701.62)
+    else if (/^manifest dread twice\.?$/.test(t)) a.effects = [MD_EFFECT(), MD_EFFECT()];
     else if (/^manifest dread, then attach this equipment to that creature\.?$/.test(t)) { const at = effs.find(e => e && e.op === 'attach'); if (!at) continue; a.effects = [MD_EFFECT(), Object.assign({}, at, { keyword: null, text: 'then attach this Equipment to that creature' })]; }
     else if (/^manifest the top (card|two cards) of your library\.?$/.test(t) && effs.length === 1) a.effects = [M_EFFECT(t)];
     else {
