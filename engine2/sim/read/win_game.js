@@ -35,7 +35,7 @@ function read(e, a, def, hasCond, pc) {
   let rd = null;
   // "Whenever a player loses the game, if ..." (Ramses): the data files the head as another event; a trigger on a player
   // losing is not modelled (a tail)
-  if (m && /^whenever a player loses the game\b/.test(lc(a && a.text))) rd = null;
+  if (m && /^whenever a player loses the game\b/.test(lc(a && a.text)) && !(a.trigger && a.trigger.event === 'player_lost')) rd = null;
   else if (m && s.indexOf(m[0], m.index + 1) < 0) {
     const sent = s.slice(0, m.index), cut = Math.max(sent.lastIndexOf('. '), sent.lastIndexOf(': '), sent.lastIndexOf('— '));
     rd = readWords(cut < 0 ? sent : sent.slice(cut + 2), s.slice(m.index + m[0].length).replace(/\.$/, ''), cond);

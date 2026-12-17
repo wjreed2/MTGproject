@@ -246,9 +246,14 @@ function read(rec, def) {
   // choice is Game#_entered's (read/damage.js def.choosePlayer reads the same sentence, 614.12): never a trigger (Game#trigger asEnters)
   else if (/^as (?:this [a-z]+|~) enters(?: the battlefield)?, choose (?:two players|a player|an opponent)\.?$/i.test(String(rec.a.text || '').trim()) && (rec.a.effects || []).every(e => e && e.op === 'branch' && !(e.sub && [].concat(e.sub).length))) rd = { asEnters: 'choose_player' };
   else if (/^as (?:this [a-z]+|~) enters\b/i.test(String(rec.a.text || '').trim())) rd = { unread: 'as this enters (a replacement, 614.12)' };
+  // T326 (Theoretical Duplication): a spell's "Whenever <a creature …> enters this turn, …": a delayed trigger the spell makes as it
+  // resolves (603.7c; Game#armLater kind 'etb', rd.later 'turn'); the data's condition "this turn" is that
+  else if (def && !def.isPermanent && /^whenever [^,]+? enters this turn,/i.test(String(rec.a.text || '').trim()) && (!tr.condition || /^this turn$/i.test(String(tr.condition.text || '').trim()))) {
+    rd = readHead(String(rec.a.text).trim().replace(/ enters this turn,/i, ' enters,'), def);
+    if (!rd.unread) { rd.later = 'turn'; rd.laterCond = !!tr.condition; } }
   else rd = readHead(rec.a.text, def);
   if (!rd.unread) {
-    rd.condRead = condRestated(rd, tr.condition);
+    rd.condRead = condRestated(rd, tr.condition) || !!rd.laterCond;
     // "whenever one or more … enter, … that many / those": the effect counts the permanents; one instance each.
     if (rd.n === 'some' && /\b(?:that many|those|them|they|each of them|that much|for each|the number)\b/i.test(String(rec.a.text || '').replace(/^[^,]*,/, ''))) rd.perObject = true;
   }

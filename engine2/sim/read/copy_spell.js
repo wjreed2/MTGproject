@@ -107,6 +107,10 @@ function classify(e, rd, w0, a, def) {
   if (/^then copy all other activated and triggered abilities you control$/.test(w)) return set('noop');
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // T326 (Repeated Reverberation): "When you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn,
+  // copy that spell or ability twice …": one delayed trigger (effects.js form 'next_rr'); the data's condition is its head
+  if (/^when you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn, copy that spell or ability twice\. you may choose new targets for the copies\.?$/.test(at.trim()) && (!e.condition || /^when you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn$/.test(lc(String(e.condition.text || '')).trim().replace(/[.,]$/, ''))))
+    return set('next_rr', { what: 'spell_or_ability', condRead: !!e.condition });
   // T326 (Dig Up the Body): the data filed the Casualty line, reminder and all, as a branch of the spell's own ability with a
   // wordless copy under it: casualty's (def.casualty: Game#castable / cast copy the spell), never a copy of this ability's own
   if (!w && !lc(e.text).trim() && def && def.casualty && /^casualty (?:\d+|x)\b/.test(lc(a && a.text).trim())) return set('by', { by: 'casualty' });
@@ -163,6 +167,14 @@ function classify(e, rd, w0, a, def) {
   rd.copier = 'you'; rd.may = false; rd.once = /\bdo this only once each turn\b/.test(w) || /\bdo this only once each turn\b/.test(at); rd.except = null; rd.n = { k: 'fixed', n: 1 };
   // (T326 Gandalf, Westward Voyager: "…, and each opponent draws a card" is the draw beside it in the data)
   if (/, and each opponent draws a card$/.test(w) && a && (a.effects || []).some(b => b && b.op === 'branch' && (b.sub || []).includes(e) && b.sub.some(x => x && x !== e && x.op === 'draw'))) w = w.replace(/, and each opponent draws a card$/, '');
+  // T326 (Spider-Verse): "you may copy it. If you do, you may choose new targets for the copy. If the copy is a permanent spell, it
+  // gains haste. Do this only once each turn.": the token a permanent spell's copy becomes has haste (rd.gains: copyStackSpell); the
+  // grant filed beside it is this copy's words (by: 'copy_spell')
+  if (/^(?:you may )?copy it\. if you do, you may choose new targets for the copy$/.test(w) && /\. if the copy is a permanent spell, it gains haste\. do this only once each turn\.?$/.test(at)) {
+    w = /^you may /.test(w) ? 'you may copy it' : 'copy it'; rd.newTargets = 'may'; rd.once = true; rd.gains = { haste: true };
+    for (const x of require('./clauses').listOf((a && a.effects) || [], [])) if (x && x !== e && x.op === 'grant_keyword' && /^it gains haste$/.test(lc(x.text || '').replace(/\.$/, '')) && x.condition && /^if the copy is a permanent spell$/i.test(String(x.condition.text || '').trim()))
+      Object.defineProperty(x, 'rd', { value: { kw: 'haste', until: null, form: 'read_elsewhere', where: 'copy_spell', by: 'copy_spell', condRead: true }, enumerable: false, writable: true, configurable: true });
+  }
   w = w.replace(/\.\s*(?:you may choose new targets for the cop(?:y|ies)|do this only once each turn)\b.*$/, '')
     .replace(/,? (?:and )?(?:you )?may choose (?:a )?new targets? for (?:the|that|their) cop(?:y|ies)$/, '')
     .replace(/\. do this only once each turn$/, '').trim();
@@ -423,6 +435,17 @@ function walkAbility(a, def) {
       Object.defineProperty(nx, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
     } else if (/^(?:you may )?copy the exiled card$/.test(w)) { e.rd.form = 'unread'; e.rd.unread = 'cast a copy: ' + w + (said ? '; ' + said : ''); }
     // (other "copy it, and you may cast the copy" wordings: the cast is play_from_zone's, form 'by' as read)
+  }
+  // T326 (God-Eternal Kefnet): "Whenever you reveal an instant or sorcery card this way, copy that card and you may cast the
+  // copy. That copy costs {2} less to cast.": the revealed card (the trigger's event card) is copied and the copy may be cast,
+  // paying for it less {2} generic (601.2f); the cost clause is this one's (rdBy)
+  for (const e of es) {
+    const i = list.indexOf(e), nx = i >= 0 ? list[i + 1] : null;
+    if (!e.rd || e.rd.form !== 'by' || lc(e.text || '').replace(/\.$/, '') !== 'copy that card and you may cast the copy' || !a.trigger || a.trigger.event !== 'draw') continue;
+    const m = nx && nx.op === 'cost_reduction' && /^that copy costs \{(\d+)\} less to cast\.?$/.exec(lc(nx.text || ''));
+    if (!m) continue;
+    Object.assign(e.rd, { form: 'cast_copy', of: 'drawn', paid: true, less: +m[1] }); delete e.rd.by;
+    try { Object.defineProperty(nx, 'rdBy', { value: 'copy_spell', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
   }
   // T26: "Then copy each card exiled with this enchantment. You may cast any number of the copies without paying their mana
   // costs." (Arcane Bombardment): every card exiled with this permanent is copied, and each copy may be cast (form

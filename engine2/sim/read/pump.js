@@ -80,6 +80,12 @@ function readOne(e, abilityText) {
   const own = String(e.text || '').trim(), at = String(abilityText || '').trim();
   const words = own || at;
   const rd = { key: keyOf(e), p: [0, 0], t: [0, 0], amount: false, double: null, until: untilOf(e, words), onePlayer: false, targetWord: false, youControl: false, aura: null };
+  // T326 (Celebr-8000, cards.js): the two dice and their table: effects.js pump rd.celebr
+  if (/^for each result of 1, this creature gets \+1\/\+1 until end of turn\.?$/i.test(own) && /\broll two six-sided dice\. for each result of 1\b[^]*\bif you rolled doubles, it also gains double strike until end of turn\.[^]*• 2 — menace[^]*• 3 — vigilance[^]*• 4 — lifelink[^]*• 5 — flying[^]*• 6 — indestructible/i.test(at)) { rd.celebr = true; if (e.condition && /^for each result of 1$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; return rd; }
+  // T326 (Jace, Architect of Thought +1): "Until your next turn, whenever a creature an opponent controls attacks, it gets -1/-0
+  // until end of turn": a watch on the opponents' attacks until your next turn (effects.js pump; Game#_emit oppAttackWatch)
+  { const wm = /^until your next turn, whenever a creature an opponent controls attacks, it gets ([+\-−–]\d+)\/([+\-−–]\d+) until end of turn\.?$/i.exec(own);
+    if (wm) { const n = x => +String(x).replace(/[−–]/, '-'); rd.watchAttack = { p: n(wm[1]), t: n(wm[2]) }; if (e.condition && /^whenever a creature an opponent controls attacks$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; return rd; } }
   rd.onePlayer = (e.target && e.target.who === 'target_opponent') || /defending player|target (opponent|player) controls/i.test(own + ' ' + at);
   rd.targetWord = /\btarget creature\b/i.test(words);
   // T303 (Jazal Goldmane: "Attacking creatures you control get +X/+X …", filed with no 'all'): a plural subject with no "target"

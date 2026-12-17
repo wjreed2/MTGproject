@@ -114,7 +114,8 @@ row('Kang Dynasty I: a draws when one of THOSE goaded creatures deals combat dam
   const H = mk({ me: ALL, op: ALL, op2: ALL }, { ai: true, cards });
   const bry = H.def('Summon: Brynhildr'), dm = H.def("Don't Move"), td = H.def('Tamiyo Meets the Story Circle');
   const g = W.cardGaps(bry);
-  check("Summon: Brynhildr II: 'When you next cast a creature spell this turn' is not in its data: words:condition", g.some(x => x.part === 'words:condition' && /when you next cast a creature spell this turn/.test(x.reason)) && L.partsOf(bry).has('words:condition'), g);
+  // (T326: Brynhildr II's delayed head is now held by read/grant_keyword.js next_gains: the detector finds nothing to report)
+  check("Summon: Brynhildr II: 'When you next cast a creature spell this turn' is read (grant_keyword next_gains): no detector gap", !g.some(x => /when you next cast a creature spell this turn/.test(x.reason)) && !L.partsOf(bry).has('words:condition'), g);
   check("Don't Move / Tamiyo Meets the Story Circle hold their delayed heads: no detector gap", !W.cardGaps(dm).length && !W.cardGaps(td).length, [W.cardGaps(dm), W.cardGaps(td)]);
   for (const n of ["Don't Move", 'Green Dragon', 'Tamiyo Meets the Story Circle', 'Electric Seaweed', 'Kang Dynasty'])
     check(n + ': no words:condition part', !L.partsOf(H.def(n)).has('words:condition'), [...L.partsOf(H.def(n))]);

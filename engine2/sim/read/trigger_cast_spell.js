@@ -257,6 +257,8 @@ function readHead(text, def) {
   // "whenever you cast an instant or sorcery spell or activate an ability" (Unbound Flourishing): the activation half is the data's
   // activates_ability record of the same words (read/trigger_activates_ability.js)
   if ((x = /^(whenever you cast .+?) or activate an ability$/.exec(head))) { rd.pair = 'activates_ability'; head = x[1]; }
+  // T326 (Neerdiv, Devious Diver): "… or activate an ability of a card in your graveyard": that half is heard from Game#actEvent (rd.gyAct)
+  if ((x = /^(whenever you cast a spell from your graveyard) or activate an ability of a card in your graveyard$/.exec(head))) { rd.gyAct = true; head = x[1]; }
   if ((x = /^whenever (you|a player) plays? an? (?:legendary )?land(?: from exile)? or (casts? .+)$/.exec(head))) { rd.pair = 'landfall'; head = 'whenever ' + x[1] + ' ' + x[2]; }
   // the data files these as cast triggers; their event is another one, decided by Game#_emit's aliasOf
   if (/^whenever a spell or ability you control counters a spell$/.test(head)) return { alias: 'countered_spell', adj: {} };
@@ -348,9 +350,19 @@ function read(rec, def) {
   const key = String(rec.a.text || '') + '\u0001' + ((tr.condition && tr.condition.text) || '');
   if (tr.rdCast && tr.rdCast.key === key && !(tr.rdCopyWatch && !tr.rdCast.copyWatch)) return tr.rdCast;
   let rd;
+  // T326 (The Ruinous Powers): "When you cast a spell this way, …" after the ability's play permission (effects.js grant
+  // o.permitSrc): Game#cast queues it for the card that permission let you cast (rd.castWay); never heard as a cast
+  if (/^when you cast a spell this way,/i.test(String(rec.a.text || '').trim()) && (!tr.condition || /^cast this way$/i.test(String(tr.condition.text || '').trim()))) {
+    rd = { castWay: true, who: 'you', adj: {}, condRead: !!tr.condition };
+    Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
+    Object.defineProperty(tr, 'rdCast', { value: rd, enumerable: false, configurable: true, writable: true });
+    return rd; }
   if (tr.rdCopyWatch) rd = { copyWatch: true, adj: {} };
   else rd = readHead(rec.a.text, def);
   if (!rd.unread) rd.condRead = condRestated(rd, tr.condition, headOf(rec.a.text, def));
+  // T326 (Gandalf the Grey): the data filed the modal head "choose one that hasn't been chosen" as the trigger's condition (read/modal.js unchosen)
+  if (!rd.unread && !rd.condRead && tr.condition && /^choose one that hasn'?t been chosen(?: this turn)?$/i.test(String(tr.condition.text || '').trim()) && /, choose one that hasn'?t been chosen(?: this turn)? —/i.test(String(rec.a.text || ''))) rd.condRead = true;
+  if (!rd.unread && rd.gyAct && tr.condition && /^you cast a spell from your graveyard or activate an ability of a card in your graveyard$/i.test(String(tr.condition.text || '').trim())) rd.condRead = true;
   if (rd.paidBySrc && tr.spentFrom) rd.spentText = tr.spentFrom;   // T342: that one of its mana abilities (cards.js splitSpentRider)
   Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
   Object.defineProperty(tr, 'rdCast', { value: rd, enumerable: false, configurable: true, writable: true });
@@ -444,6 +456,7 @@ function nthOk(G, rd, evt, src, F) {
 function fits(g, rd, evt, src, F) {
   const o = evt.obj; if (!o) return false;
   if (rd.copyWatch) return false;                                  // queued by copyStackSpell, never by a cast
+  if (rd.castWay) return false;                                    // T326: queued by Game#cast (the permission's source), never heard
   if (evt.copy && !rd.copy) return false;                          // 707.10: a copy is not cast
   const mine = evt.controller !== 'opp';
   const caster = mine ? g : ((evt.opp && evt.opp.game) || o.home || g);

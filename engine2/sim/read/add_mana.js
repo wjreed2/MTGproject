@@ -64,6 +64,7 @@ const KINDS = [
   [/\bchoose a colou?r\b/, () => ({ colours: 'choose', oneColour: true })],
   [/\{([wubrg])\} or (?:one mana of )?(?:the )?chosen colou?r/, m => ({ colours: 'chosen', orFixed: m[1].toUpperCase() })],
   [/\bchosen colou?r\b|colou?r of your choice from/, () => ({ colours: 'chosen' })],
+  [/\bin any combination of its colou?rs\b/, () => ({ colours: 'looked_card' })],   // T326 (Omnath, Locus of All): the card the ability looked at (effects.js add_mana, ctx.last)
   [/((?:\{[wubrg]\},? (?:and\/or |or )?)+\{[wubrg]\}),? in any combination|in any combination of ((?:\{[wubrg]\},? ?(?:and\/or |or )?)+)/, m => ({ colours: 'combo', once: [((m[1] || m[2]).match(/\{([wubrg])\}/g) || []).map(x => x[1].toUpperCase()).join('')] })],
   [/\bany (?:one )?colou?rs?\b|any combination of colou?rs|\bdifferent colou?rs\b/, () => ({ colours: 'any' })],
 ];
@@ -100,6 +101,9 @@ function read(e, words) {
   // T326: "Mana of any type can be spent to cast spells this way." (Black Cat, Cunning Thief) filed as an add: the rider of the
   // ability's play permission (read/play_from_zone.js anyMana, from the ability's words); it adds nothing itself
   if (!m && /^mana of any type can be spent to cast (?:spells this way|those spells|them)\.?$/.test(w)) { rd.colours = 'by'; rd.by = 'play_from_zone'; return rd; }
+  // T326 (Omnath, Locus of All): "If you would lose unspent mana, that mana becomes black instead." filed as an add: the
+  // replacement's own (read/replacement.js mana_persists into; Game rules().manaInto), it adds nothing itself
+  if (!m && /^that mana becomes (?:colorless|white|blue|black|red|green) instead\.?$/.test(w)) { rd.colours = 'by'; rd.by = 'replacement'; return rd; }
   if (m && (FIXED.test(m) || /^[wubrgc]+$/.test(m)) && !/in any combination/.test(w)) { rd.colours = 'fixed'; rd.once = fixedOnce(e.mana); }
   else {
     let hit = null;

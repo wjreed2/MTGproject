@@ -224,7 +224,11 @@ function read(rec, def) {
   const k = String(rec.a.text || '') + '|' + ((def && def.name) || '');
   if (tr[RDKEY] && tr[RDKEY].k === k) return tr[RDKEY].v;
   let v;
-  try { v = readHead(rec.a.text, def, tr.event, !!rec.keyword); } catch (e) { v = { unread: 'reader error: ' + e.message }; }
+  // T326 (Marvo, Deep Operative): "Whenever you win a clash, …" the data files under attack: Game#clash runs it (clashWon); never
+  // heard as an attack (no hear); the data's condition is the head
+  if (/^whenever you win a clash,/i.test(String(rec.a.text || '').trim()) && (!tr.condition || /^whenever you win a clash$/i.test(String(tr.condition.text || '').trim()))) v = { clashWon: true, hear: [], condRead: !!tr.condition, n: 1, adj: {} };
+  else try { v = readHead(rec.a.text, def, tr.event, !!rec.keyword); } catch (e) { v = { unread: 'reader error: ' + e.message }; }
+
   // the data often files the head again as the trigger's condition ("attacks alone", "this creature and at least two other
   // creatures attack"): read here when every word of it is in the head (a real "if …" never is)
   if (v && !v.unread && !v.kw && tr.condition && tr.condition.text) {

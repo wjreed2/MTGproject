@@ -74,7 +74,7 @@ console.log('reader: wordings');
     ['Whenever you draw your first card during each of your draw steps, draw a card.', { whose: 'you', onlyDS: true }],
   ];
   for (const [text, want] of cases) { const rd = R(text); const ok = !rd.unread && Object.keys(want).every(k => JSON.stringify(rd[k]) === JSON.stringify(want[k])); check(`"${text.slice(0, 80)}" -> ${JSON.stringify(want)}`, ok, rd); }
-  check('"you reveal a land card this way" -> unread (tail)', !!R('Whenever you reveal a land card this way, draw a card.').unread);
+  check('"you reveal a creature card this way" -> unread (tail)', !!R('Whenever you reveal a creature card this way, draw a card.').unread);
 }
 
 function act(t, g, o, a) {

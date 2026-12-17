@@ -765,6 +765,12 @@ function classify(e, rd, w, at, def, a) {
         if (tw) { if (tw[1]) rd.notTypes = [tw[2]]; else rd.types = [tw[2]]; } }
       // P15d: "… any number of spells with mana value X or less from among them …": X of this spell (Villainous Wealth), or
       // "where X is the amount of damage dealt" (Kotis: the trigger's damage)
+      // (T326, Epic Experiment: "instant and sorcery spells with mana value X or less": any number, of those types; the data's
+      // condition restates the qualifier)
+      if (rd.form === 'cast_now' && /^you may cast instant and sorcery spells with mana value x or less from among them without paying their mana costs$/.test(w)) {
+        rd.mvCap = 'x'; rd.max = Infinity; rd.castTypes = ['instant', 'sorcery'];
+        if (e.condition && /^instant and sorcery spells with mana value x or less$/.test(lc(e.condition.text))) rd.condRead = true;
+        return; }
       if (rd.form === 'cast_now' && /^you may cast (?:any number of spells|an? spell) with mana value x or less from among them without paying (?:its|their) mana costs?$/.test(w)) {
         rd.mvCap = /where x is the amount of damage dealt\b/.test(at) ? 'damage' : /\bwhere x is\b/.test(at) ? null : 'x';
         if (rd.mvCap && e.condition && /^mana value x or less$/.test(lc(e.condition.text))) rd.condRead = true;
@@ -833,6 +839,9 @@ function classify(e, rd, w, at, def, a) {
     // exiled, on each turn the condition holds (rd.when, asked by Game#exilePlayable)
     { const dm = /^during any turn you attacked with an? ([a-z]+), you may play (?:that card|it)$/.exec(w);
       if (dm && !rd.dur) { const RB = require('./branch'), c = RB.read({ text: 'if you attacked with a ' + dm[1] + ' this turn' }); if (c && !c.unread && c.k !== 'text') { rd.dur = 'exiled'; rd.when = { text: 'if you attacked with a ' + dm[1] + ' this turn' }; return; } } }
+    // T326 (Summon: Brynhildr): "Exile the top card of your library. During any turn you put a lore counter on this Saga, you may
+    // play that card.": for as long as it is exiled, on each turn a lore counter went on this Saga (rd.when; Game#_lore src.loreTid)
+    if (!rd.dur && /\bexile the top card of your library\. during any turn you put a lore counter on this saga, you may play that card\b/.test(w || lc(rd.words || '') || lc(def && def.text).replace(/\n/g, ' ').replace(/\s+/g, ' '))) { rd.dur = 'exiled'; rd.when = { text: 'if you put a lore counter on this saga this turn' }; if (e.condition && /^during any turn you put a lore counter on this saga$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; return; }
     // T214: "For as long as they remain exiled, you may play them if you control a Wizard" (Gandalf, Goblins' Bane): for as long as
     // they are exiled, while the condition holds (rd.when, read/branch.js; Game#exilePlayable asks it each time)
     { const cm = /^for as long as (?:they|it|that card|those cards) remains? exiled, you may play (?:them|it|that card|those cards) (if [^,.]+)$/.exec(w);
@@ -1081,7 +1090,15 @@ function staticOf(w, at, dt) {
   return null;
 }
 
+/** T326 (Summons of Saruman): the data filed a piece of this effect's own words as its condition ("an instant or sorcery spell with
+ *  mana value X or less from among them"): no condition, the words already read (rd.condRead) */
 function read(e, a, def, nested) {
+  const r = readCore(e, a, def, nested);
+  const c = e && e.condition && lc(String(e.condition.text || '').trim()).replace(/\.$/, '');
+  if (r && r.form && r.form !== 'unread' && !r.unread && c && c.length > 12 && !/^(?:if|when|whenever|unless|as long as|during|only)\b/.test(c) && lc(e.text).includes(c)) r.condRead = true;
+  return r;
+}
+function readCore(e, a, def, nested) {
   if (!e || e.op !== 'play_from_zone') return null;
   const own = lc(e.text).replace(/\.$/, '');
   const at = lc(a && a.text);

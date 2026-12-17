@@ -2129,6 +2129,10 @@ function evalRd(g, rd, ctx, src) {
     case 'gy_any': return (g.table ? g.table.games : [g]).some(h => h.you.graveyard.length >= rd.n);
     case 'opp_exile': return (g.table ? g.table.games : []).some(h => h !== g && !h.dead && h.you.exile.length > 0);
     case 'never_dealt': return src ? !src.dealtKey : undefined;
+    case 'noted_life': return src ? src.notedLife == null || g.you.life >= src.notedLife : undefined;   // T326 (Sigarda's Splendor: none noted yet reads as met)
+    case 'lost_attacked_by_sub': { const p = ctx && ctx.evt && ctx.evt.player; if (!p) return undefined; return g.turnLog('attackedBySub').some(x => x.who === p && x.subs.includes(rd.sub)); }   // T326 (Ramses)
+    case 'last_pips': { const c = [].concat((ctx && ctx.last) || []).find(o => o && o.def); if (!c) return false; return ((c.def.cost && c.def.cost.pips) || []).filter(p => /[WUBRG]/.test(p)).length >= rd.n; }   // T326 (Omnath, Locus of All)
+    case 'lore_this_turn': return src ? src.loreTid != null && src.loreTid === (g.table ? g.table.turnId() : g.turnKey) : undefined;   // T326 (Summon: Brynhildr)
     case 'opp_half': return g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) * 2 < STARTING_LIFE);
     case 'either': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === true) ? true : vs.every(v => v === false) ? false : undefined; }   // read/branch.js: "A or B"
     case 'both': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === false) ? false : vs.every(v => v === true) ? true : undefined; }   // T46: "during your turn, as long as …"

@@ -75,8 +75,15 @@ function read(rec, def) {
   if (!tr) return { unread: '(no trigger)' };
   const key = String(rec.a.text || '') + '\u0001' + ((tr.condition && tr.condition.text) || '');
   if (tr.rdDiscard && tr.rdDiscard.key === key) return tr.rdDiscard;
-  const rd = readHead(rec.a.text, def && (def.frontName || def.name));
   const c = tr.condition && tr.condition.text;
+  // T326 (The Ancient One): "When you discard a card this way, …" after the ability's own discard: a reflexive trigger (603.12)
+  // OPS.discard queues (effects.js discardOp); never heard as an event (fits); the data's condition "this way" is the head's
+  if (/^when you discard a card this way,/.test(lc(rec.a.text).trim()) && (!c || /^this way$/.test(lc(c).trim()))) {
+    const rd = { whose: 'you', thisWay: true, condRead: !!c };
+    Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
+    Object.defineProperty(tr, 'rdDiscard', { value: rd, enumerable: false, configurable: true, writable: true });
+    return rd; }
+  const rd = readHead(rec.a.text, def && (def.frontName || def.name));
   // an intervening "if" (603.4) stays the trigger's condition (checked on trigger and on resolution), when it is read
   if (!rd.unread && c && /^if\b/.test(lc(c).trim()) && !require('./branch').isRead(tr.condition)) rd.unread = 'condition: ' + lc(c);
   else if (!rd.unread && c && !/^if\b/.test(lc(c).trim())) { if (condRestated(tr, rd.head)) rd.condRead = true; else rd.unread = 'condition: ' + lc(c); }
@@ -94,7 +101,7 @@ const kindFits = (rd, o) => !rd.kind || require('./discard').fits(o, rd.kind);
 function batchCount(rd, evt) { const b = evt.dBatch; return b ? b.objs.filter(o => kindFits(rd, o)).length : (evt.obj && kindFits(rd, evt.obj) ? 1 : 0); }
 /** G: the trigger's controller; evt.controller 'you' = G discarded, 'opp' = evt.opp.game did. */
 function fits(G, rd, evt, src) {
-  if (!evt.obj) return false;
+  if (!evt.obj || rd.thisWay) return false;
   const mine = evt.controller !== 'opp', who = mine ? G : (evt.opp && evt.opp.game) || null;
   if (rd.whose === 'you' && !mine) return false;
   if (rd.whose === 'opp' && mine) return false;
