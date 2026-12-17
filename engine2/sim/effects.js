@@ -3620,6 +3620,23 @@ const OPS = {
     const rd = e.rd && e.rd.form ? e.rd : RSF.read(e, (ctx.rec && ctx.rec.a) || null, ctx.src && ctx.src.def, ctx.effText ? undefined : null);
     // T326 (Bloodcrazed Socialite, read/sacrifice_forced.js ifDoSub): "… If you do, <its sub>": the sub only after a sacrifice
     if (rd.ifDoSub && !SF_SUB.has(e)) { let did = false; SF_SUB.add(e); try { did = OPS.sacrifice_forced(g, e, ctx); } finally { SF_SUB.delete(e); } if (ctx.announcing) return did; if (did) { ctx.prevDid = true; run(g, e.sub, ctx); } return did; }
+    // e2 (Winnowing, read/sacrifice_forced.js 'winnow'): you choose one creature of each player's; then each player sacrifices
+    // the others that share no creature type with that one (a creature with no creature type shares none). The AI keeps the most
+    // of its own and the fewest of an opponent's.
+    if (rd.form === 'winnow') {
+      if (ctx.announcing) return false;
+      const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
+      const shares = (h, x, y) => { const a = new Set(F.subsOf(h, x)); return F.subsOf(h, y).some(t => a.has(t)); };
+      const plan = [];
+      for (const h of seats) { const cs = h.bf.filter(o => h.isCreature(o)); if (!cs.length) continue;
+        const kept = c => cs.filter(o => o === c || shares(h, c, o)).length;
+        const pick = cs.slice().sort((x, y) => h === g ? kept(y) - kept(x) : kept(x) - kept(y))[0];
+        g.note(`    chooses ${pick.def.name}${h === g ? '' : ` (${h.name})`}`);
+        plan.push([h, cs.filter(o => o !== pick && !shares(h, pick, o))]); }
+      let any = false;
+      for (const [h, list] of plan) for (const o of list) if (o.zone === 'battlefield' && h.bf.includes(o)) { h.sacrifice(o); any = true; }
+      return any;
+    }
     // T326 (Killing Wave, read/sacrifice_forced.js 'each_unless_life'): each player, in turn order from the active player, for each
     // creature they control pays X life or sacrifices it (the AI pays for its best creatures while it keeps more than X + 5 life)
     if (rd.form === 'each_unless_life') {

@@ -626,7 +626,7 @@ console.log('reading check');
   check('so only the read one is verified', L.cleanState(odd, new Set(['keyword:threshold']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:threshold']), new Set(), true) === 'verified');
   const st = (ev, text, cond) => [...L.partsOf({ name: 'Test Saga', abilities: [{ kind: 'triggered', text, trigger: { event: ev, condition: cond ? { text: cond } : null }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
   check('a read saga chapter: trigger:saga_chapter only', st('saga_chapter', 'I, II \u2014 Draw a card.', 'I, II') === 'draw,trigger:saga_chapter', st('saga_chapter', 'I, II \u2014 Draw a card.', 'I, II'));
-  check('a chapter with no number adds words:trigger:saga_chapter', st('saga_chapter', 'Whenever the final chapter ability of a Saga you control triggers, draw a card.', 'the final chapter ability of a Saga you control triggers') === 'draw,trigger:saga_chapter,words:trigger:saga_chapter');
+  check('a chapter with no number adds words:trigger:saga_chapter', st('saga_chapter', 'Whenever a chapter ability of a Saga you control triggers, draw a card.', 'a chapter ability of a Saga you control triggers') === 'draw,trigger:saga_chapter,words:trigger:saga_chapter');
   check('"whenever you roll a die" is read', st('gains_ability_word_bonus', 'Whenever you roll a die, draw a card.') === 'draw,trigger:gains_ability_word_bonus');
   // P53b: corrupted (a condition), enrage / constellation (trigger words): unread lines give words:keyword:<word>
   const cor = t => L.partsOf({ name: 'Test Apostle', keywords: new Map([['corrupted', null]]), text: t, abilities: [] });

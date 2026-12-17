@@ -3497,8 +3497,10 @@ class Game {
         if (tr.event === 'block' || tr.event === 'becomes_blocked') continue;     // Game#dispatchBlocks (block-events.js)
         // T326: "Whenever the final chapter ability of a Saga you control resolves" (Narci): the event saga_final (Game#_ability,
         // ctx.sagaFinal), heard by that reading only; a Saga's own chapter abilities never hear it
-        { const fin = tr.event === 'saga_chapter' && !!require('./read/trigger_saga_chapter').read(rec).final;
-          if (event === 'saga_final' || fin) { if (event === 'saga_final' && fin && onBf && evt.controller === 'you' && evt.obj) this.queue.push({ src, rec, evt }); continue; } }
+        { const rdF = tr.event === 'saga_chapter' ? require('./read/trigger_saga_chapter').read(rec) : null, fin = !!(rdF && rdF.final);
+          // e2 (Historian's Boon): "… triggers" hears saga_final_trig (Game#_lore), "… resolves" saga_final
+          const want = fin && rdF.on === 'trig' ? 'saga_final_trig' : 'saga_final';
+          if (event === 'saga_final' || event === 'saga_final_trig' || fin) { if (event === want && fin && onBf && evt.controller === 'you' && evt.obj) this.queue.push({ src, rec, evt }); continue; } }
         // P12: an enters trigger decides from its reading only (read/trigger_etb.js): who, what, how many, from where, when.
         const rdE = tr.event === 'etb' && !rec.keyword ? TE.read(rec, src.def) : null;
         if (rdE) {
@@ -9427,6 +9429,8 @@ class Game {
     const n = cs.lore = (cs.lore || 0) + 1; this.dirty();
     obj.loreTid = this.table ? this.table.turnId() : this.turnKey;   // T326 (Summon: Brynhildr: "during any turn you put a lore counter on this Saga", filter.js lore_this_turn)
     const last = Math.max(...chapters.flatMap(c => c.at));
+    // e2 (Historian's Boon): the final chapter ability triggers (714.2b; "whenever the final chapter ability … triggers")
+    if (n === last && chapters.some(c => c.at.includes(n))) this.emit('saga_final_trig', { obj, controller: 'you' });
     for (const c of chapters) if (c.at.includes(n)) {
       this.note(`${obj.def.name} — chapter ${ROMAN[n]}`);
       this._ability(obj, obj.def.name, c.r.a.effects, { src: obj, abilityText: c.r.a.text || '', sagaChapter: obj, sagaFinal: n === last || undefined });
@@ -11426,7 +11430,7 @@ function aliasOf(rec) {
   else if (/^whenever you venture into the dungeon\b/i.test(String(rec.a.text || '').trim())) a = 'venture';
   else if (/^whenever one or more cards are put into exile from your hand\b/i.test(String(rec.a.text || '').trim())) a = 'exiled_from_hand';
   else if (/^whenever you foretell a card\b/i.test(String(rec.a.text || '').trim())) a = 'foretold';
-  else if (/^whenever the ring tempts you\b/i.test(String(rec.a.text || '').trim())) a = 'ring_tempts';
+  else if (/^when(?:ever)? the ring tempts you\b/i.test(String(rec.a.text || '').trim())) a = 'ring_tempts';   // (e2: Ringwraiths' graveyard "When …")
   else if (/^(?:[a-z ]+ — )?whenever you roll (a die|one or more dice|a \d+|dice|a natural)/i.test(String(rec.a.text || '').trim()) || /^whenever you roll\b/.test(t.trim())) a = 'die_roll';
   else if (/^whenever you attack\b/.test(t.trim()) || /^(?:[a-z ]+ — )?whenever you attack\b/i.test(String(rec.a.text || '').trim())) a = 'you_attack';
   else if (/^whenever combat damage is dealt to you\b/i.test(String(rec.a.text || '').trim())) a = 'combat_damage_to_you';      // Risona

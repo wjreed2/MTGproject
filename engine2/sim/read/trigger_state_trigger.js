@@ -60,7 +60,7 @@ function readEvent(t, cond, def) {
     if (c && !/^(?:you|an opponent|a player) becomes? the monarch$/.test(c) && c !== (m[2] || '-')) return { unread: 'condition: ' + cond, foreign: true };
     return { form: 'monarch', hear: 'becomes_monarch', who, wasMonarch: !!m[2], condRead: true };
   }
-  if ((m = /^whenever the ring tempts you(?:, if you chose a creature other than (.+?) as your ring-bearer)?, /.exec(t))) {
+  if ((m = /^when(?:ever)? the ring tempts you(?:, if you chose a creature other than (.+?) as your ring-bearer)?, /.exec(t))) {
     if (m[1] && !selfWord(m[1], def)) return { unread: t.split(',').slice(0, 2).join(','), foreign: true };
     return { form: 'ring', hear: 'ring_tempts', bearer: !!m[1], other: !!m[1], condRead: true };
   }
@@ -102,7 +102,7 @@ function parse(def) {
     if (rec.a && rec.a.trigger && rec.a.trigger.event === 'becomes_untapped' && !rec.keyword && /^whenever (?:this equipment|~) becomes unattached from an? (?:permanent|creature), /.test(lc(String(rec.a.text || '').split('\n')[0]).trim())) rec.a.trigger.event = 'state_trigger';
     // T236: "Whenever the Ring tempts you, …" filed under gains_ability_word_bonus (Galadriel of Lothlorien): this reader's 'ring'
     // head (readEvent), moved to state_trigger; "When the Ring tempts you, return this card from your graveyard" stays (a graveyard trigger)
-    if (rec.a && rec.a.trigger && rec.a.trigger.event === 'gains_ability_word_bonus' && !rec.keyword && /^whenever the ring tempts you(?:, if you chose a creature other than [^,]+? as your ring-bearer)?, /.test(lc(String(rec.a.text || '').split('\n')[0]).replace(/\([^)]*\)/g, '').trim())) rec.a.trigger.event = 'state_trigger';
+    if (rec.a && rec.a.trigger && rec.a.trigger.event === 'gains_ability_word_bonus' && !rec.keyword && /^when(?:ever)? the ring tempts you(?:, if you chose a creature other than [^,]+? as your ring-bearer)?, /.test(lc(String(rec.a.text || '').split('\n')[0]).replace(/\([^)]*\)/g, '').trim())) rec.a.trigger.event = 'state_trigger';
     if (!rec.a || !rec.a.trigger || !EVENTS.has(rec.a.trigger.event) || rec.keyword) continue;
     // T73: "When you unlock this door, …" filed as state_trigger (Mirror Room): the door's own trigger the etb reader reads
     // (read/trigger_etb.js door: Game#unlock, and a door cast as the Room enters, 709.5h); the record is moved to that event

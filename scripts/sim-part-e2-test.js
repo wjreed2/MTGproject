@@ -1811,5 +1811,48 @@ row('Oversimplify', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Historian\'s Boon: it or another nontoken enchantment you control enters: a 1/1 Soldier; the final chapter ability of a Saga you control triggers: a 4/4 flying, vigilance Angel');
+row("Historian's Boon", () => {
+  const H = mk({ me: ["Historian's Boon", 'History of Benalia'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const toks = n => g.bf.filter(o => o.isToken && o.def.name === n);
+  H.put("me:Historian's Boon"); H.settle();
+  check('it enters: a Soldier', toks('Soldier').length === 1, g.bf.map(o => o.def.name));
+  const hb = H.put('me:History of Benalia'); H.settle();
+  check('a Saga (a nontoken enchantment) enters: another Soldier', toks('Soldier').length === 2 && toks('Knight').length === 1, g.bf.map(o => o.def.name));
+  g._lore(hb); H.settle();
+  check('chapter II: no Angel', toks('Angel').length === 0, g.bf.map(o => o.def.name));
+  g._lore(hb); H.settle();
+  const an = toks('Angel')[0];
+  check('chapter III, the final one, triggers: a 4/4 Angel with flying and vigilance', !!an && g.chars(an).power === 4 && g.hasKw(an, 'flying') && g.hasKw(an, 'vigilance') && toks('Soldier').length === 2, [g.bf.map(o => o.def.name), H.log(/./, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Winnowing: for each player, you choose a creature they control; each player sacrifices the others that share no creature type with it');
+row('Winnowing', () => {
+  const H = mk({ me: ['Winnowing', 'Llanowar Elves', 'Elvish Mystic', 'Hill Giant'], op: ['Llanowar Elves', 'Elvish Mystic', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const m = [H.put('me:Llanowar Elves'), H.put('me:Elvish Mystic'), H.put('me:Hill Giant')], o = [H.put('op:Llanowar Elves'), H.put('op:Elvish Mystic'), H.put('op:Craw Wurm')];
+  H.cast('me:Winnowing');
+  check('mine: an Elf chosen; the other Elf (shares Elf) stays, the Hill Giant is sacrificed', m[0].zone === 'battlefield' && m[1].zone === 'battlefield' && m[2].zone === 'graveyard', m.map(x => x.zone));
+  check("op's: the Craw Wurm chosen (fewest kept): both Elves sacrificed", o[0].zone === 'graveyard' && o[1].zone === 'graveyard' && o[2].zone === 'battlefield', [o.map(x => x.zone), H.log(/chooses/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Ringwraiths: enters: target opponent\'s creature gets -3/-3, a legendary one\'s controller loses 3 life; when the Ring tempts you, return it from your graveyard to your hand');
+row('Ringwraiths', () => {
+  const H = mk({ me: ['Ringwraiths', 'Claim the Precious', 'Hill Giant'], op: ['Craw Wurm', 'Isamaru, Hound of Konda'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op');
+  const cw = H.put('op:Craw Wurm'); const rw = H.put('me:Ringwraiths'); H.settle();
+  check('enters: the Craw Wurm gets -3/-3 (not legendary: no life lost)', a.chars(cw).power === 3 && a.you.life === 40, [a.chars(cw).power, a.you.life]);
+  g.destroy(rw); H.settle();
+  const is = H.put('op:Isamaru, Hound of Konda'); g.pilot.chooseEnemyTargets = (gg, c) => c.filter(o => o === is);
+  const rw2 = H.put('me:Ringwraiths', 'hand'); H.cast('me:Ringwraiths');
+  check('a legendary target (Isamaru): -3/-3 (dies) and its controller loses 3', is.zone === 'graveyard' && a.you.life === 37, [is.zone, a.you.life, H.log(/./, 5)]);
+  g.destroy(rw2); H.settle();
+  H.put('me:Hill Giant');
+  H.cast('me:Claim the Precious', { aim: 'op:Craw Wurm' });
+  check('the Ring tempts you: Ringwraiths returns from the graveyard to your hand', rw2.zone === 'hand' && H.log(/return Ringwraiths → hand/).length === 1, [rw2.zone, H.log(/./, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
