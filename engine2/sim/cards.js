@@ -1498,6 +1498,13 @@ function keywordTriggers(def) {
   if (kw.has('time travel')) for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
     if (e && e.op === 'put_counter' && e.counter_kind === 'time' && /^time travel\.?$/i.test(String(e.text || '').trim())) { e.op = 'proliferate'; e.keyword = 'Time Travel'; delete e.rd; delete e.target; delete e.counter_kind; }
   }
+  // T326: the kicker's own cost filed as an effect ("optional kicker cost: sacrifice an artifact or creature", Stomped by the Foot):
+  // the cost is the kicker's (read/keyword.js parts, Game#cast kickParts), never an effect of the spell that sacrifices
+  if (def.keywords && def.keywords.has && def.keywords.has('kicker')) for (const r of def.statics || []) if (r.a && Array.isArray(r.a.effects) && r.a.effects.some(e => e && /^optional kicker cost:/i.test(String(e.text || '')))) {
+    const kr = require('./read/keyword').kw(def, 'kicker');
+    // (filed as the other kicker lines are: the cost_increase of the "Kicker—…" line, which the kicker keyword reads)
+    if (kr && !kr.unread && (kr.parts || []).length) r.a.effects = r.a.effects.map(e => (e && /^optional kicker cost:/i.test(String(e.text || '')) ? { op: 'cost_increase', target: { who: 'you' }, text: r.a.text } : e));
+  }
   // T326 (Crimson Fleet Commodore): "you become the monarch" filed as a grant_ability with keyword 'monarch': the action (724,
   // read/become_monarch.js)
   for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {

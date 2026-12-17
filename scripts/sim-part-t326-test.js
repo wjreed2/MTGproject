@@ -9183,7 +9183,7 @@ row("on op's turn: op's Hill Giant attacks me (prevented, the Giant is dealt 3 a
 });
 
 console.log('Kicker that is not mana (read/keyword.js parts; Game#castable kickParts, #cast pays them; pilot.wantsOptional kicker)');
-for (const card of ["Vayne's Treachery", 'Final Flourish']) row(`${card}: with a Memnite to sacrifice, kicked: op's Craw Wurm (6/4) gets -6/-6 and dies; with none, -2/-2 (lives as 4/2)`, () => {
+for (const card of ["Vayne's Treachery", 'Final Flourish', 'Stomped by the Foot']) row(`${card}: with a Memnite to sacrifice, kicked: op's Craw Wurm (6/4) gets -6/-6 and dies; with none, -2/-2 (lives as 4/2)`, () => {
   for (const fodder of [true, false]) {
     const H = mk({ me: [card, 'Memnite'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
     const g = H.G('me');
