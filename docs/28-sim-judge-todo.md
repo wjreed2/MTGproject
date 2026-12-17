@@ -1680,8 +1680,8 @@ list). Each fixture lists its swap under `changed`:
 
 - Atla Palani: Marauding Raptor → Hulking Raptor
 - Glarb: Thassa's Oracle → Loot, Exuberant Explorer
-- Ghyrson Starn: Smash to Dust → Fierce Guardianship, Spikefield Hazard → Consider, Urabrask // The Great Work → Young Pyromancer,
-  and Scalding Viper → Firespitter Whelp (see the precheck item under Still open)
+- Ghyrson Starn: Smash to Dust → Fierce Guardianship, Spikefield Hazard → Consider, Urabrask // The Great Work → Young Pyromancer
+  (Scalding Viper → Firespitter Whelp at first; Viper went back in after the fixes below)
 - Chatterfang: Verdant Command → Tear Asunder
 - Ygra: Mirkwood Bats → Warren Soultrader (Ygra passed as fetched while the 27 trial lists were in the folder; with the
   pool as it ships the sweep no longer reaches Mirkwood Bats' trigger)
@@ -1723,13 +1723,30 @@ Glorious Sunrise, Unbound Flourishing, Sunbird's Invocation, Mirkwood Bats (each
 
 ### Still open
 
-- Temur Sabertooth: the AI pays {1}{G} and then declines to bounce, even a Wall of Omens (a person's answer works).
-- Drawing into an opponent's Razorkin Needlehead at low life (The One Ring, Idol of Oblivion) killed two pilots.
 - Frantic Search discarding the creatures it then had mana to cast.
-- The deck check does not read `card-lock-proven.json`: a card proven by a play row still blocks a deck when its sweep
-  never reaches it (a policy question, not changed here).
-- **The push gate's precheck misattributes a coverage record in its targeted tier** (`precheck-cards.js`, card pass with
-  `opt.only`): Scalding Viper in the Ghyrson list got "never saw this work: Return target nonland permanent to its owner's
-  hand" (Hullbreaker Horror's clause, a sparring deck's card); the full lock passes Viper. Viper was swapped out to ship.
+
+### Fixed after the round (17 Dec, Will: "cards proven by tests shouldn't block decks … fix these")
+
+- **The deck check honours `card-lock-proven.json`** (`lib/playtest/proven.js`, shared with the card lock): a proven
+  card's "never saw this work" no longer blocks a deck (it shows as waived, "in a play test (<script>)"); any other kind
+  of record still blocks. The proven file is part of the deck check's engine revision, so a new proof re-checks decks.
+  Marauding Raptor, Thassa's Oracle, Temur Sabertooth, Mirkwood Bats and Spikefield Hazard are proven by the house5 rows.
+- **Temur Sabertooth**: the AI never used the ability (its effects estimate to 0); the "pays and declines" seen was a
+  forced activation on a table with no lands. An ability that returns your own permanent is now worth the best one it
+  would return (its enters-trigger, less half its mana value; nothing if you could not recast it): it returns Wall of
+  Omens and leaves a vanilla creature alone. Same scorer as the target pick (pilot.js rebuyWorth).
+- **Scalding Viper is back in the Ghyrson list** (Firespitter Whelp out). It is "Scalding Viper // Steam Clean", an
+  Adventure; the precheck's record ("Return target nonland permanent …") was Steam Clean's own, not a misattribution as
+  first reported here. The card pass cast Steam Clean at an opponent's Apex Altisaur, which the deck's own pingers and
+  the Altisaur's fights killed before it resolved, so it fizzled every time. The card pass now casts an other-face spell
+  that lost its target once more, at a noncreature permanent (card-pass.js, "other faces as spells").
+- **Skyclave Shade** (Will's Sephiroth list): "Landfall — … if this card is in your graveyard and it's your turn, you may
+  cast it from your graveyard this turn" was never seen. The card pass now puts a card with a graveyard landfall trigger
+  (cards.js rec.gy) into the graveyard and plays a land on its owner's turn. The prod Sephiroth list (17 Dec, with
+  Pitiless Plunderer, Midnight Reaper and Zulaport Cutthroat added) passes the whole deck check, every card verified;
+  the three new cards have play rows in the house5 test.
+- **Draw punishers**: a draw's worth counts the life an opponent's "whenever an opponent draws a card" trigger takes
+  (fixed damage or life loss to that player: Razorkin Needlehead, Sheoldred). A draw that would kill is never made; one
+  that leaves 5 life or less is not worth it. Activated draws, may-draws and draw spells all go through the estimate.
 - Testing note: a pool snapshot written after a deck was loaded carries the old readings (`e.rd` is kept on the IR);
   re-snapshot after any reader change before sweeping or judging.

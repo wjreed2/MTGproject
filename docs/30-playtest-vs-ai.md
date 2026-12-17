@@ -78,13 +78,16 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
      guard only stops a runaway, with a log line), so one deck version always gets the same verdict. Approximations
      made on purpose (token and copy caps, a halved pile), the kept P/T table, and the engine's own safety caps (mana
      from one source, the permanent count, multipliers, repeat counts) do not block; a cap is logged as a note. A
-     trigger loop still blocks. Every "can't yet do" reason is a whole sentence of the card's oracle text (a double-
+     trigger loop still blocks. A card whose only record is "the deck check never saw this work" does not block when it
+     works in another deck (its pass again in a sparring deck with the card added) or is proven by a play test
+     (`engine2/fixtures/card-lock-proven.json`, read through `lib/playtest/proven.js` as the card lock reads it: a test in
+     `npm test` that names the card); the result lists it as waived. Every "can't yet do" reason is a whole sentence of the card's oracle text (a double-
      faced card's from its faces): an engine record's fragment gives the sentence that holds it, and a record with no
      matching sentence gives the card's whole text, never an engine label. 422 `{ reason: 'cards', problems:
      [{ card, reasons }] }`; the deck menu lists every card with its reasons. Each blocking record also goes to the
      not-read worklist (`lib/sim-unread.js`, source `playtest`). The result is kept in `playtest_deck_checks` per
      (account, deck) with the deck's list hash (`listHash`: sha1 of its sorted "qty name" lines and commander) and the
-     engine revision (`engineRev`: a hash of `engine2/sim`, `engine2/live`, `deck-check.js` and `card-pass.js`), so it
+     engine revision (`engineRev`: a hash of `engine2/sim`, `engine2/live`, `deck-check.js`, `card-pass.js`, `proven.js` and the proven list), so it
      runs once per deck version and again after an engine change: about 3–4 s for a 100-card deck (the per-card pass
      about 1–1.7 s of it, the sweep about 1.4–2.5 s). The sweep stays: it finds what only happens over whole games
      (combat between many creatures, long turn sequences, loops) that one card on a stocked table does not. The same check runs alone from the deck menu,

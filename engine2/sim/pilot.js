@@ -231,6 +231,20 @@ function makePilot(options) {
     return v;
   }
   const bestEtb = g => g.bf.reduce((m, o) => Math.max(m, etbValue(g, o)), 0);
+  // Returning a permanent of your own to hand to cast it again: its enters-trigger, less the mana to recast it (a card you
+  // could not recast with your lands is a loss). chooseOwnTargets' pick for a bounce, and what such an ability is worth.
+  const rebuyWorth = (g, o, src) => (o.isToken ? -100 : etbValue(g, o) - o.def.mv * 0.5 - (o.def.mv > landsInPlay(g) ? 50 : 0) - (o === src ? 0.25 : 0));
+  // "{1}{G}: You may return another creature you control to its owner's hand" (Temur Sabertooth): worth the best creature
+  // it would return (none worth it: 0, and the ability is not used just to decline it)
+  function ownBounceWorth(g, effs, src) {
+    let best = 0;
+    for (const e of effs) {
+      const f = e.op === 'bounce' && (!e.zone_from || e.zone_from === 'battlefield') && e.target && e.target.object;
+      if (!f || f.controller !== 'you' || f.all) continue;
+      for (const o of g.bf) if (o.blinkKey !== g.turnKey && !(f.other && o === src) && F.matches(g, f, o, src)) best = Math.max(best, rebuyWorth(g, o, src));
+    }
+    return best;
+  }
 
   // Mana to keep open in the first main phase so a ninja can swap in during combat.
   // ── responses: counterspells and protection, held for the other players' turns ───
@@ -1316,6 +1330,7 @@ function makePilot(options) {
           if (untapUses(g, obj, rec) >= 2) continue;
         }
         let v = isAttach ? 2 : effects.estimate(g, effs, { src: obj });
+        if (!isAttach && v <= 0) v = Math.max(v, ownBounceWorth(g, effs, obj));
         if (v <= 0 || !effects.graveyardReady(g, effs, { src: obj })) continue;
         // Tapping an attacker to mill instead: only when it mills far more than it would hit for.
         if (c.tap && g.isCreature(obj) && effs.every(e => e.op === 'mill')) {
@@ -2041,10 +2056,9 @@ function makePilot(options) {
         picks = others.sort((a, b) => (b.tapped ? 1 : 0) - (a.tapped ? 1 : 0) || colours(a) - colours(b)).slice(0, max);
         if (!picks.length && !info.optional) picks = cands.slice(0, 1);
       } else {
-        const lands = landsInPlay(g);
         // a blink also sets off your own "whenever a creature is exiled" (Soulherder's counter)
         const fed = o => (info.op === 'exile' ? g.bf.reduce((n, s) => n + s.def.triggers.filter(r => r.a.trigger.event === 'exiled' && (!r.a.trigger.subject || F.matches(g, r.a.trigger.subject, o, s, o))).length, 0) : 0);
-        const worth = o => (o.isToken ? -100 : etbValue(g, o) + fed(o) - (info.op === 'bounce' ? o.def.mv * 0.5 + (o.def.mv > lands ? 50 : 0) : 0) - (o === info.src ? 0.25 : 0));
+        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : etbValue(g, o) + fed(o) - (o === info.src ? 0.25 : 0));
         const good = fresh.filter(o => worth(o) > 0).sort((a, b) => worth(b) - worth(a));
         picks = good.slice(0, max);
         if (!picks.length && !info.optional && cands.length) {
