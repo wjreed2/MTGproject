@@ -1658,5 +1658,32 @@ row('Ivy, Gleeful Spellthief', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Dowsing Device: whenever it or another artifact you control enters, up to one creature gets +1/+0 and haste; then transform it if you control four or more artifacts');
+row('Dowsing Device', () => {
+  const H = mk({ me: ['Dowsing Device', 'Ornithopter', 'Ornithopter', 'Ornithopter', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); hg.sick = true;
+  const dd = H.put('me:Dowsing Device'); H.settle();
+  check('it enters: the Hill Giant gets +1/+0 and haste; one artifact, no transform', g.chars(hg).power === 4 && g.hasKw(hg, 'haste') && dd.def.name === 'Dowsing Device', [g.chars(hg).power, dd.def.name]);
+  H.put('me:Ornithopter'); H.settle(); H.put('me:Ornithopter'); H.settle();
+  check('three artifacts: still Dowsing Device (+1/+0 twice more)', dd.def.name === 'Dowsing Device' && g.chars(hg).power === 6, [dd.def.name, g.chars(hg).power]);
+  H.put('me:Ornithopter'); H.settle();
+  check('the fourth artifact: it transforms into Geode Grotto', dd.def.name === 'Geode Grotto' && H.log(/transforms into Geode Grotto/).length === 1, [dd.def.name, H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Zimone, Mystery Unraveler: landfall: manifest dread the first time it resolves each turn; otherwise you may turn a permanent you control face up');
+row('Zimone, Mystery Unraveler', () => {
+  const H = mk({ me: ['Zimone, Mystery Unraveler', 'Hill Giant', 'Gray Ogre', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Zimone, Mystery Unraveler');
+  H.put('me:Hill Giant', 'library'); H.put('me:Gray Ogre', 'library');   // the top two: Gray Ogre, Hill Giant
+  g.pilot.chooseMay = () => true;
+  H.put('me:Forest'); H.settle();
+  const fd = g.bf.filter(x => x.faceDown);
+  check('the first land: manifest dread (one face down as a 2/2, the other into the graveyard)', fd.length === 1 && g.you.graveyard.length === 1 && g.chars(fd[0]).power === 2, [fd.length, g.you.graveyard.map(x => x.def.name)]);
+  H.put('me:Forest'); H.settle();
+  check('the second land this turn: no manifest; the face-down Gray Ogre is turned face up', g.bf.filter(x => x.faceDown).length === 0 && g.bf.some(x => x.def.name === 'Gray Ogre') && H.log(/manifest a card/).length === 1, [g.bf.filter(x => x.faceDown).length, H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
