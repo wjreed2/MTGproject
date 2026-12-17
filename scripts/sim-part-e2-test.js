@@ -1245,5 +1245,20 @@ row('Fortune, Loyal Steed', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Master of Ceremonies: upkeep: each opponent chooses money, friends, or secrets; you and each chooser get that reward');
+row('Master of Ceremonies', () => {
+  const H = mk({ me: ['Master of Ceremonies'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'), b = H.G('op2'); H.put('me:Master of Ceremonies');
+  a.pilot.chooseVote = () => 'secrets'; b.pilot.chooseVote = () => 'money';
+  H.turn('op'); H.turn('op2');
+  const h0 = [g, a, b].map(h => h.you.hand.length);
+  H.turn('me', { main1: () => {} });
+  const lg = H.log(/chooses|Treasure|Citizen|draw/i, 12), n = (h, nm) => h.bf.filter(o => o.def.name === nm).length;
+  check('op chose secrets: op draws one (besides the turn draw)', lg.some(l => /op chooses secrets/.test(l)) && a.you.hand.length === h0[1] + 1, [a.you.hand.length, h0, lg]);
+  check('op2 chose money: op2 a Treasure, no draw', n(b, 'Treasure') === 1 && b.you.hand.length === h0[2], [n(b, 'Treasure'), b.you.hand.length, h0]);
+  check('you: a Treasure and a draw (one per chooser), no Citizen', n(g, 'Treasure') === 1 && n(g, 'Citizen') === 0 && n(a, 'Treasure') === 0, [n(g, 'Treasure'), n(g, 'Citizen'), lg]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

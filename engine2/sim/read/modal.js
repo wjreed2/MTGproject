@@ -211,6 +211,14 @@ function readAll(e, text, def) {
   const diffNames = !!(def && /tokens with different names/i.test(def.text || ''));
   if (e.rdUnless || e.rdOnly != null) return { form: 'by', modes: null, by: e.rdUnless ? 'damage' : 'discard' };
   const et = String(e.text || '');
+  // e2 (Master of Ceremonies): "Each opponent chooses money, friends, or secrets. For each player who chose money, you and that
+  // player each create a Treasure token. …" filed as one mode per option: a choice round (read/vote.js, effects.js voteAt), then
+  // each option's mode for you and once more for each player who chose it (effects.js modal 'chose_modes')
+  { const V = require('./vote').of(text), ls = e.modes.options.map(o => [].concat(o));
+    const RE = /^for each (?:player|opponent) who chose ([a-z][a-z' -]*?), you and that player each (?=create |draw |gain |put |scry |investigate)/i;
+    if (V && V.round && !V.unread && V.opts && V.opts.length === n && ls.every((l, i) => l.length === 1 && l[0] && (m => m && lc(m[1]) === V.opts[i])(RE.exec(String(l[0].text || '').trim()))))
+      return { form: 'chose_modes', opts: V.opts, modes: null, at: 'resolve', chooser: 'you',
+        each: ls.map(l => { const t = String(l[0].text || '').trim().replace(RE, ''); return Object.assign({}, l[0], { target: { who: 'you' }, text: t.charAt(0).toUpperCase() + t.slice(1) }); }) }; }
   // T115: "Choose two cards in your hand drawn this turn. For each of those cards, pay 4 life or put the card on top of your
   // library." (Sylvan Library) filed as two modes (lose_life, tuck): one choice per card, made as it resolves (effects.js modal
   // 'pay_or_top'; Game#draw marks drawnTid). The modes are this reading's (rdBy).

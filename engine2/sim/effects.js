@@ -7668,6 +7668,19 @@ const OPS = {
     }
     // T144 (read/modal.js 'villain', 701.56): each player facing the villainous choice picks one option as it resolves (each
     // opponent in turn order); the option runs with that player as "that player" / "they"
+    // e2 (read/modal.js chose_modes, Master of Ceremonies): after the choice round (voteAt), each option's step for you and for
+    // each player who chose it ("you and that player each …"), options in printed order, choosers in turn order
+    if (rd.form === 'chose_modes') {
+      if (ctx.announcing) return false;
+      const V = ctx.votes; if (!V || !V.byVoter) return skip(g, ctx, 'no choices were made: ' + rd.opts.join(', '));
+      let did = false;
+      rd.opts.forEach((opt, i) => { for (const { voter: h } of V.byVoter.filter(x => x.vote === opt)) {
+        if (!h || h.eliminated) continue;
+        did = run(g, [rd.each[i]], ctx) || did;
+        if (h !== g) { const p = g.opps.find(x => x.game === h) || null; did = run(h, [rd.each[i]], Object.assign(Object.create(ctx), { voter: h, tpLast: p ? { opp: p } : { self: true } })) || did; }
+      } });
+      return did;
+    }
     if (rd.form === 'villain') {
       if (ctx.announcing) return false;
       // T198: 'target' the opponent chosen as it was cast (announce), 'owner' the owner of what the effect before it targeted (you
@@ -14277,7 +14290,7 @@ const RVOTE = require('./read/vote');
 function voteAt(g, ctx) {
   if (ctx.announcing || ctx.votes !== undefined) return;
   const text = String(ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def && ctx.src.def.text) || '');
-  if (!/\bvotes for\b|\bchooses [a-z][a-z' -]* or\b/i.test(text)) return;   // (T344: a choice round, read/vote.js CHOICE)
+  if (!/\bvotes for\b|\bchooses [a-z][a-z' ,-]* or\b/i.test(text)) return;   // (e2: "money, friends, or secrets")   // (T344: a choice round, read/vote.js CHOICE)
   const V = RVOTE.of(text);
   if (!V) return;
   if (V.unread) { ctx.votes = null; skip(g, ctx, 'vote not read: ' + V.unread); return; }
