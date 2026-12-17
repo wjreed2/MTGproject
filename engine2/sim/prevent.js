@@ -227,7 +227,7 @@ function rider(g, sh, take, src, rec) {
   }
   else if (t.k === 'create_token') {   // T115 (Inkshield): the card's own token effect, that many, for the shield's player, now
     if (!t.eff) { h.skip(sh.obj && sh.obj.def ? sh.obj.def.name : '(shield)', 'prevention rider: no token effect'); return; }
-    const x = Object.assign({}, t.eff, { n: { kind: 'fixed', value: take }, text: 'create ' + take + ' tokens' });
+    const x = Object.assign({}, t.eff, { n: { kind: 'fixed', value: take }, text: 'create ' + take + ' tokens', condition: null });   // (e2 Ria Ivor: its "if damage is prevented this way" is this)
     require('./coverage').alias(x, t.eff);
     require('./effects').run(h, [x], { src: sh.obj || null, abilityText: '' });
   }

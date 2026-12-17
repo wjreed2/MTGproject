@@ -2633,6 +2633,18 @@ for (const win of [true, false]) row('Impulsive Maneuvers: Hill Giant attacks, f
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Ria Ivor, Bane of Bladehold: beginning of combat: the next combat damage target creature would deal to players this combat is prevented; that many Mites');
+row('Ria Ivor: the AI aims at its own attacker; Ria and Hill Giant attack: Ria\'s 3 prevented for three Mites, Hill Giant (battle cry) deals 4', () => {
+  const H = mk({ me: ['Ria Ivor, Bane of Bladehold', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Ria Ivor, Bane of Bladehold'); H.put('me:Hill Giant');
+  const g = H.G('me'), op = H.G('op'), l0 = op.you.life;
+  H.turn('me', { attack: [['me:Ria Ivor, Bane of Bladehold', 'op'], ['me:Hill Giant', 'op']] });
+  const mites = g.bf.filter(o => o.isToken && /Mite/.test(o.def.name));
+  check('the shield is on its own creature', H.log(/the next combat damage from (Ria Ivor|Hill Giant)/).length === 1, H.log(/targeting|next combat/, 3));
+  check('3 prevented: three Mites; 4 dealt', mites.length === 3 && l0 - op.you.life === 4, [mites.length, l0 - op.you.life, H.log(/prevented|Mite/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
