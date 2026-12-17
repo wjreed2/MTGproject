@@ -15368,5 +15368,22 @@ for (const ai of [true, false]) row(`attack: a copy of Think Twice cast for {1}{
   check('Think Twice still in exile with its kick counter', tt.zone === 'exile' && ((tt.counters || {}).kick || 0) === 1, [tt.zone, tt.counters]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Over the Top: "Each player reveals a number of cards from the top of their library equal to the number of nonland permanents they
+// control, puts all permanent cards they revealed this way onto the battlefield, and puts the rest into their graveyard." (read/reveal.js
+// each_top_perms))
+console.log('Over the Top: each player reveals as many as their nonland permanents; permanents onto the battlefield, the rest to the graveyard');
+row('me: two nonland permanents (Gray Ogre, Memnite): Hill Giant and Shock revealed; op: one (Gray Ogre): Ornithopter revealed', () => {
+  const H = mk({ me: ['Over the Top', 'Gray Ogre', 'Memnite', 'Hill Giant', 'Shock', 'Forest'], op: ['Gray Ogre', 'Ornithopter', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  H.put('me:Gray Ogre'); H.put('me:Memnite'); H.put('me:Forest'); H.put('op:Gray Ogre'); H.put('op:Island'); H.settle();
+  const sh = top(H, 'me:Shock'), hg = top(H, 'me:Hill Giant');
+  top(H, 'op:Ornithopter');
+  const n2 = o2.bf.filter(x => !x.def.isLand).length, l2 = o2.you.library.length;
+  H.cast('me:Over the Top', { pool: ['R', 'R', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('my Hill Giant onto the battlefield, Shock into my graveyard', hg.zone === 'battlefield' && sh.zone === 'graveyard', [hg.zone, sh.zone, H.log(/reveals|Over the Top/i, 6)]);
+  check("op's Ornithopter onto op's battlefield", o.bf.some(x => x.def.name === 'Ornithopter'), o.bf.map(x => x.def.name));
+  check('op2 revealed as many as its nonland permanents', l2 - o2.you.library.length === Math.min(n2, l2), [n2, l2, o2.you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

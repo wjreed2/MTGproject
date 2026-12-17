@@ -11748,6 +11748,18 @@ function peek(g, e, ctx) {
   if (rd.form === 'pick') return ctx.announcing ? false : pickLooked(g, e, Object.assign({}, rd, { form: rd.pick, may: rd.pickMay }), ctx);
   // T175 (Explore the Vastlands): each player, in turn order from the active player, looks at the top N of their library, may
   // reveal up to one card of each kind, puts those into their hand and the rest on the bottom in a random order
+  if (rd.form === 'each_top_perms') {   // T326 batch E (Over the Top; read/reveal.js)
+    if (ctx.announcing) return false;
+    const T = g.table, all = T ? T.games.filter(h => !h.eliminated) : [g], at = T ? Math.max(0, all.indexOf(T.active)) : 0, order = all.slice(at).concat(all.slice(0, at));
+    // each player's count first (nonland permanents they control as it resolves), then every reveal, then the puts together
+    const counts = new Map(order.map(h => [h, h.bf.filter(o => o.zone === 'battlefield' && !o.def.isLand).length]));
+    const shown = new Map();
+    for (const h of order) { const top = h.you.library.slice(0, counts.get(h)); shown.set(h, top); if (top.length) h.revealed(top, 'library'); g.note(`    ${h.name} reveals ${top.length}: ${top.map(o => o.def.name).join(', ') || 'nothing'}`); }
+    for (const h of order) for (const o of shown.get(h)) if (o.def.isPermanent && o.zone === 'library') h.move(o, 'battlefield');
+    for (const h of order) for (const o of shown.get(h)) if (o.zone === 'library') h.move(o, 'graveyard');
+    for (const h of order) if (h !== g && h.flush) h.flush();
+    return true;
+  }
   if (rd.form === 'each_top_pick') {
     if (ctx.announcing) return false;
     const T = g.table, all = T ? T.games.filter(h => !h.eliminated) : [g], at = T ? Math.max(0, all.indexOf(T.active)) : 0;

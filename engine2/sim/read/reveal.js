@@ -159,6 +159,13 @@ function classify(e, rd, w0, at, a, def) {
     if (/^(?:may )?reveal a land card and\/or an instant or sorcery card from among them$/.test(w)) return set('each_top_pick', { n: 5, kinds: [['land'], ['instant', 'sorcery']], covers: ((a && a.effects) || []).filter(x => x && x !== e && (x.op === 'draw' || x.op === 'tuck')) });   // (T284: the pieces it does, credited to coverage)
     if (/^each player looks at the top five cards of their library$/.test(w)) return set('by', { by: 'reveal' });
   }
+  // T326 batch E (Over the Top): "Each player reveals a number of cards from the top of their library equal to the number of nonland
+  // permanents they control, puts all permanent cards they revealed this way onto the battlefield, and puts the rest into their
+  // graveyard.": all of it here, for each player (effects.js reveal 'each_top_perms'); the put and the rest are this one's (rdBy)
+  if (e.op === 'reveal' && /^each player reveals a number of cards from the top of their library equal to the number of nonland permanents they control$/.test(w) && /^each player reveals a number of cards from the top of their library equal to the number of nonland permanents they control, puts all permanent cards they revealed this way onto the battlefield, and puts the rest into their graveyard\.?$/.test(lc(at).trim())) {
+    for (const x of listOf(a && a.effects, [])) if (x && x !== e && (x.op === 'reanimate' || x.op === 'mill')) Object.defineProperty(x, 'rdBy', { value: 'reveal', configurable: true, writable: true, enumerable: false });
+    return set('each_top_perms', { pub: true });
+  }
   // T175: "Discover 10" filed as a reveal (Hit the Mother Lode): the discover (701.57) effects.js runList plays (rd.form 'discover')
   if ((m0 = /^discover (\d+)$/.exec(w)) && e.op === 'reveal') return set('discover', { n: +m0[1], by: 'discover' });
   // the search reveals what it finds (701.23a; read/search_library.js rd.reveal); explore reveals its own card (701.44a)
