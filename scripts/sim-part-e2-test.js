@@ -1363,5 +1363,16 @@ row('Squandered Resources', () => {
   check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
 });
 
+console.log('Shelob, Child of Ungoliant: another creature a Spider you controlled damaged this turn dies: a Food-artifact copy of it');
+row('Shelob, Child of Ungoliant', () => {
+  const H = mk({ me: ['Shelob, Child of Ungoliant', 'Hill Giant'], op: ['Gray Ogre', 'Memnite'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'); const sh = H.put('me:Shelob, Child of Ungoliant'), hg = H.put('me:Hill Giant'); const og = H.put('op:Gray Ogre'), mn = H.put('op:Memnite');
+  a.damageCreature(og, 1, sh); a.damageCreature(mn, 3, hg); H.settle();
+  const tok = g.bf.filter(o => o.isToken);
+  check('the Ogre (1 deathtouch damage from Shelob, a Spider) dies: one trigger; the Memnite (killed by the Giant) none', og.zone === 'graveyard' && mn.zone === 'graveyard' && H.log(/Shelob, Child of Ungoliant triggers \(dies\)/, 10).length === 1, H.log(/./, 6));
+  check('a token copy of Gray Ogre that is a Food artifact and no creature', tok.length === 1 && tok[0].def.name === 'Gray Ogre' && tok[0].def.types.has('artifact') && !g.isCreature(tok[0]) && (tok[0].def.subLc || []).includes('food'), tok.map(o => [o.def.name, [...o.def.types], o.def.subLc]));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -232,6 +232,10 @@ function interpretText(text) {
       if (!ok) { g.skip(src.def.frontName || src.def.name, 'filter: dealt damage by ' + who + ' this turn'); return false; }
       return (o.hurtBy || []).some(h => h.src === src && h.entry === (src.bfEntries || 0));
     });
+    // e2 (Shelob, Child of Ungoliant): "dealt damage this turn by a Spider you controlled": a source of that subtype on your side
+    // as it dealt the damage (Game#noteDamage hurtBy keeps the source; its subtypes as it is or last was)
+    { const sm = /\b(?:was |were )?dealt damage this turn by an? ([a-z]+) you controlled\b/.exec(rest), sub = sm && sm[1];
+      if (sm) eat(/\b(?:was |were )?dealt damage this turn by an? [a-z]+ you controlled\b/g, (g, o) => o.hurtKey === turnOf(g) && (o.hurtBy || []).some(h => h.src && (h.src.home || g) === g && (h.src.def.subLc || []).includes(sub))); }
     eat(/\b(?:that|which) dealt damage this turn\b/g, (g, o) => o.dealtKey === turnOf(g));                       // "creature that dealt damage this turn"
     eat(/\b(?:(?:that|which) )?(?:was |were )?dealt damage this turn\b/g, (g, o) => o.hurtKey === turnOf(g)); }   // "creature that was dealt damage this turn"
   // Combat (506): "defending player controls" is whoever the attacking creature (or the creature the Equipment is on) is attacking.
