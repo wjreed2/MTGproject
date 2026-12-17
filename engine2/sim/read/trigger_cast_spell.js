@@ -176,6 +176,8 @@ function readTargets(s) {
   if ((m = /^that targets (only )?(?:this creature|this permanent|~)$/.exec(s))) return { k: 'self', only: !!m[1] };
   if ((m = /^with a single target$/.exec(s))) return { k: 'any', single: true, only: true };
   if ((m = /^with (\w+) or more targets$/.exec(s)) && num(m[1])) return { k: 'any', min: num(m[1]) };
+  // e2 (Ivy, Gleeful Spellthief): "… a single creature other than ~": not this permanent (rd notSelf)
+  { const os = /^(that targets .+?) other than (?:~|this creature)$/.exec(s); if (os) { const r = readTargets(os[1]); return r && r.k !== 'self' ? Object.assign(r, { notSelf: true }) : null; } }
   // "that targets [only] [a single | one or more | N or more] <nouns> [you control | you don't control | an opponent controls]"
   if (!(m = /^that targets (only )?(a single |one or more |an? |(\w+) or more )?(.+?)( you control| you don'?t control| an opponent controls?)?$/.exec(s))) return null;
   if (m[3] && !num(m[3])) return null;
@@ -511,6 +513,7 @@ function fits(g, rd, evt, src, F) {
       if (tk.single && evt.nTargets !== 1) return false;
       return true;
     }
+    if (tk.notSelf) hits = hits.filter(x => x !== src);   // e2 (Ivy)
     if (!hits.length) return false;
     if (tk.min && hits.length < tk.min) return false;
     if (tk.only && hits.length !== tg.length) return false;

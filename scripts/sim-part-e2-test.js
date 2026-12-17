@@ -1645,5 +1645,18 @@ row('Entropic Battlecruiser', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Ivy, Gleeful Spellthief: whenever a player casts a spell that targets only a single creature other than Ivy, you may copy that spell; the copy targets Ivy');
+row('Ivy, Gleeful Spellthief', () => {
+  const H = mk({ me: ['Ivy, Gleeful Spellthief'], op: ['Hill Giant', 'Giant Growth', 'Giant Growth'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'); const iv = H.put('me:Ivy, Gleeful Spellthief'), hg = H.put('op:Hill Giant');
+  g.pilot.chooseMay = () => true;
+  const p0 = g.chars(iv).power;
+  H.cast('op:Giant Growth', { aim: 'op:Hill Giant' });
+  check('op\'s Giant Growth on its Hill Giant: Ivy copies it, the copy targets Ivy (+3/+3 each)', g.chars(iv).power === p0 + 3 && a.chars(hg).power === 6, [p0, g.chars(iv).power, a.chars(hg).power, H.log(/./, 6)]);
+  H.cast('op:Giant Growth', { aim: 'me:Ivy, Gleeful Spellthief' });
+  check('a spell that targets Ivy herself: no copy (+3 once, not +6)', g.chars(iv).power === p0 + 6, [g.chars(iv).power, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
