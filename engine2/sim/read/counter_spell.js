@@ -207,7 +207,12 @@ function classify(e, rd, w0, a) {
       const t = c[1]; let mm;
       if ((mm = /^its mana value is (\d+) or (less|greater)$/.exec(t))) rd.onlyIf = { mv: { op: mm[2] === 'less' ? '<=' : '>=', n: +mm[1] } };
       else if ((mm = /^it'?s (white|blue|black|red|green)$/.exec(t))) rd.onlyIf = { colours: [COLOURS[mm[1]]] };
+      // T326 batch 11: Corrupted Resolve, Unified Will, Dispersal Shield (effects.js onlyIfWhy)
+      else if (/^its controller is poisoned$/.test(t)) rd.onlyIf = { poisoned: true };
+      else if (/^you control more creatures than that spell'?s controller$/.test(t)) rd.onlyIf = { moreCreatures: true };
+      else if (/^its mana value is less than or equal to the greatest mana value among permanents you control$/.test(t)) rd.onlyIf = { mvLeBest: true };
       else return unread('if ' + t);
+      if (lc(e.condition && e.condition.text).trim().replace(/[.,]$/, '') === 'if ' + t) rd.condRead = true;   // T326 batch 11: the data's condition is this check (runList leaves it to onlyIf)
       rest = rest.slice(0, c.index);
     } }
   // "spell that targets you / a creature / a permanent you control" (before the controller words: "… a permanent you control")

@@ -116,6 +116,9 @@ function readHead1(text, def, ev) {
   let t = String(text || '').replace(/\s*\([^)]*\)?/g, '').trim();
   { const ls = t.split('\n'); t = ls.find(x => /\bwhen(?:ever)?\b/i.test(x)) || ls[0]; }
   let l = lc(t).replace(/\band\/or\b/g, 'or').trim();
+  // T326 batch 11 (Portcullis): "Return that card to the battlefield under its owner's control when this artifact leaves the
+  // battlefield.": the head at the end of the sentence
+  l = l.replace(/^(return [^.]+?) (when (?:this [a-z]+|~) leaves the battlefield)\.?$/, '$2, $1.');
   // a keyword's own trigger ("Soulshift 2", "Afterlife 1", "Modular", "Recover {2}{B}", "Haunt"): its keyword part decides
   for (const k of KW) if (l === k || new RegExp('^' + k + '(?:\\s+(?:\\d+|x|\\{.*)|\\s*$|\\s*—)').test(l)) return { kw: k, n: 1, adj: {} };
   l = l.replace(/^[^—]{1,60}—\s*(?=when)/, '');                // ability word ("Morbid — When …")

@@ -216,6 +216,7 @@ function fromOf(s, e) {
 function objectOf(rd, o) {
   let m;
   if ((m = /^(?:this card|this creature|this permanent|this artifact|this enchantment|this land|this aura|this vehicle|this saga|~)$/.exec(o))) { rd.obj = 'self'; return true; }
+  if (/^the first card$/.test(o)) { rd.obj = 'that'; return true; }   // T326 batch 11 (Lifeline): "the first card" is the creature that died, the event's card
   if (/^(?:it|them|the card|each of them|her|him)$/.test(o) || !/^that many /.test(o) && /^(?:that|those) (?:[a-z-]+ )*(?:card|cards|creature|creatures|permanent|permanents|land|lands|artifact|artifacts|aura|enchantment|vampire|spirit)$/.test(o)) { rd.obj = 'that'; return true; }
   if (/^(?:one|two) of (?:them|those cards)(?: with mana value \d+ or less)?$/.test(o)) { rd.obj = 'pick'; rd.n = num(o.split(' ')[0]); rd.milled = true; return fil(rd, o.replace(/^\w+ of (?:them|those cards) ?/, '')); }
   if (/^(?:the exiled card|the exiled cards|the exiled permanent|that exiled card|each card exiled with (?:it|this [a-z]+)|all cards exiled with (?:it|this [a-z]+)|the card exiled with (?:it|this [a-z]+)|each other card exiled with this [a-z]+|all (?:other )?cards exiled with [a-z ,'-]+)$/.test(o)) { rd.obj = 'exiled'; return true; }
@@ -420,6 +421,7 @@ function grammar(rd, w) {
   // T326 (Spirit-Sister's Call): "… and it gains "If this permanent would leave the battlefield, exile it instead of putting it
   // anywhere else."": the grant is its own op (read/grant_ability.js leave_exile on the returned card)
   if (/^(?:and )?it gains "if this permanent would leave the battlefield, exile it instead of putting it anywhere else\.?"$/.test(after)) after = '';
+  if (/^when this [a-z]+ leaves the battlefield$/.test(after) && rd.obj === 'that' && rd.fromExile !== false) after = '';   // T326 batch 11 (Portcullis): the leave trigger's own head (read/trigger_leave.js), the card its linked exile holds
   if (after) return 'after: ' + after;
   if (rd.controlUnread) return 'after: under their control';
   return null;

@@ -99,6 +99,7 @@ const AT = [
   [/^you or one or more planeswalkers you control$/, 'youOrPw'],
   [/^one or more planeswalkers you control$/, 'pwYou'],   // T326 (Mila, Crafty Companion): a planeswalker of yours, not you
   [/^one or more players$/, 'player'], [/^the player who has the initiative$/, 'initiative'],
+  [/^a player who has more life than you$/, 'moreLife'],   // T326 batch 11 (Namor, Atlantean King)
   [/^one or more of your opponents$/, 'yourOpp'], [/^another one of your opponents$/, 'yourOpp'],   // K5 (Jolene, Karazikar)
 ];
 const atOf = s => { for (const [re, v] of AT) if (re.test(s)) return v; return null; };
@@ -270,6 +271,7 @@ function atFits(g, rd, ag, o, D, src) {
     case 'ctrlN': return !pw && D.bf.filter(x => x.zone === 'battlefield' && (rd.atType === 'land' ? D.isLandObj(x) : rd.atType === 'creature' ? D.isCreature(x) : !!(x.def.types && x.def.types.has(rd.atType)))).length >= rd.atN;
     case 'yourOpp': return D !== g;
     case 'initiative': return !pw && !!g.table && g.table.initiative === D;
+    case 'moreLife': return !pw && D !== g && D.you.life > g.you.life;
   }
   return false;
 }
@@ -357,7 +359,7 @@ function fits(g, rd, evt, src, F, event) {
     else if (rd.at === 'yourOpp') { if (D === g) return false; }
     else if (rd.at === 'initiative') { if (!(g.table && g.table.initiative === D) || !atD.some(x => !pwOf(ag, x))) return false; }
     else if (rd.at === 'monarch') { if (!D.you.monarch || !atD.some(x => !pwOf(ag, x))) return false; }
-    else if (rd.at === 'mostLife') { if (!atFits(g, rd, ag, atD.find(x => !pwOf(ag, x)), D, src)) return false; }
+    else if (rd.at === 'mostLife' || rd.at === 'moreLife') { if (!atFits(g, rd, ag, atD.find(x => !pwOf(ag, x)), D, src)) return false; }
     if ((typeof rd.n === 'number' && rd.n > 1) || rd.alts) {   // (K5: "with one or more equipped creatures": n 1 with a filter)
       const n = atD.filter(x => (rd.at === 'you' || rd.at === 'player' ? !pwOf(ag, x) : true) && (!rd.alts || objOk(ag, rd, x, src, F))).length;
       if (n < (typeof rd.n === 'number' ? rd.n : 1)) return false;

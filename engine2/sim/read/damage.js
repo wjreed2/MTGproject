@@ -401,6 +401,8 @@ function sourceOf(subj, def, hd, prev) {
 const COLOURS = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 function srcSpecOf(w, def) {
   let s = lc(w).trim();
+  // T326 (Pyromancer's Gauntlet): "a red instant or sorcery spell you control or a red planeswalker you control": either (Game#dmgSrcFits alts)
+  { const al = /^(an? [a-z ]+? you control) or (an? [a-z ]+? you control)$/.exec(s); if (al) { const x = srcSpecOf(al[1], def), y = srcSpecOf(al[2], def); return x && y ? { ctl: 'you', alts: [x, y] } : null; } }
   const out = { ctl: 'any' };
   const name = lc(String(def && def.name || '').split(' // ')[0]), short = name.split(',')[0];
   if (/^(?:this creature|~|it)$/.test(s) || (name && (s === name || s === short || s.split(' ').every(x => name.split(/[ ,]+/).includes(x))))) return { ctl: 'you', self: true };
@@ -436,6 +438,7 @@ function toOf(w) {
   if (!s || /^(?:a permanent or player|any permanent or player|a player or permanent)$/.test(s)) return 'any';
   if (/^an opponent or a permanent an opponent controls$|^one of your opponents or a permanent (?:one of )?your opponents control$/.test(s)) return 'opp_side';
   if (/^(?:an opponent|one of your opponents)$/.test(s)) return 'opp';
+  if (/^(?:a player|that player)$/.test(s)) return 'player';   // T326 (Charging Tuskodon: "combat damage to a player")
   if (/^you$/.test(s)) return 'you';
   if (/^(?:this creature|~)$/.test(s)) return 'self_perm';
   if (/^(?:a )?creature$/.test(s)) return 'creature';

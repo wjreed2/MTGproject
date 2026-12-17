@@ -377,6 +377,9 @@ function readAlt(a, def) {
   // T326: "You may cast this creature from your graveyard by paying {B}{B} and sacrificing two creatures rather than paying its
   // mana cost." (Scourge of Nel Toth): castSelf's line (mode 'gyextra' with def.castSelfMana), never a cost from the hand
   if (a.zone_cast_from === 'graveyard' && /^you may cast this (?:card|creature) from your graveyard by paying /i.test(t)) { const cs = castSelf(def); if (cs && cs.instead) return { kind: 'cast_self', extra: true }; }
+  // (T326 Glimpse the Cosmos: "As long as you control a Giant, you may cast this card from your graveyard by paying {U} rather than …":
+  // the same, under castSelf's condition)
+  if (/^as long as [^,]+, you may cast this card from your graveyard by paying /i.test(t)) { const cs = castSelf(def); if (cs && cs.instead && cs.cond) return { kind: 'cast_self', extra: true }; }
   // T214: "Rather than pay {2} for each previous time you've cast this spell from the command zone this game, pay 2 life that many
   // times." (Liesa, Shroud of Dusk): the commander tax paid in life (903.8; Game#spellCost via taxLife)
   { const tl = /^rather than pay \{2\} for each previous time you'?ve cast this spell from the command zone this game, pay (\d+) life that many times\.?$/i.exec(t.replace(/’/g, "'"));
@@ -1030,6 +1033,11 @@ function castSelf(def) {
   const m = /(?:you may cast this card|(?<=^|\n|\.\s)you may cast this creature) from your graveyard( or from exile)?([^.\n]*)\.?/i.exec(own);   // (T326: "this creature" as its own sentence, Scourge of Nel Toth; not a trigger's "…, you may cast this creature": Sproutback Trudge)
   if (!m) { const xm = /(?:^|\n|\. )you may cast this card from exile\.?(?:\n|$)/i.exec(own); return xm ? { zones: ['exile'], cond: null } : null; }   // T214: "You may cast this card from exile." (Eternal Scourge)
   const zones = m[1] ? ['graveyard', 'exile'] : ['graveyard'], tail = trim(m[2]).replace(/^,\s*/, '');
+  // T326 (Glimpse the Cosmos): "As long as you control a Giant, you may cast this card from your graveyard by paying {U} rather than
+  // paying its mana cost. If you cast this card this way and it would be put into your graveyard, exile it instead.": the leading
+  // condition (Game#gyExtraOk) and the exile (Game#cast stackGyExile)
+  const preM = /(?:^|\n|\.\s)(as long as [^,.\n]+), $/i.exec(own.slice(0, m.index)), pre = preM && condRead({ text: preM[1] }) ? { text: preM[1] } : null;
+  const gyExile = pre && /\bif you cast this card this way and it would be put into your graveyard, exile it instead\b/i.test(own) ? true : undefined;
   if (!tail || /^but not from anywhere else$/i.test(tail)) return { zones, cond: null };
   // T214: "You may cast this card from your graveyard using its mutate ability" (Brokkos): only for its mutate cost (cards.js
   // def.castSelfVia; Game#castable 'mutate' from the graveyard, legal.js / Game#castFromOptions offer it)
@@ -1043,7 +1051,7 @@ function castSelf(def) {
   const rb = /^by paying ((?:\{[wubrgc0-9]\})+)(?:,? and (.+?))? rather than paying its mana cost$/i.exec(tail);
   if (rb && !m[1]) {
     const parts = rb[2] ? gyExtraParts(rb[2], def && def.name) : [];
-    if (!parts.unread) return { zones: ['graveyard'], cond: null, extra: parts, instead: rb[1].toUpperCase() };
+    if (!parts.unread) return Object.assign({ zones: ['graveyard'], cond: pre, extra: parts, instead: rb[1].toUpperCase() }, gyExile ? { gyExile } : {});
     return { unread: 'cast this card from your graveyard by: ' + parts.unread };
   }
   // T108: "by <costs> in addition to paying its other costs" (Quilled Greatwurm, Rona, Helbrute, Wickerfolk Indomitable):

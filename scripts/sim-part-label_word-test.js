@@ -40,7 +40,7 @@ console.log('reader: which words are labels, and whether the lines under them ar
     ["Council's Judgment", 'will of the council', 'read', 'an object vote (701.38, T69 read/vote.js: the play is in sim-part-vote-test.js)'],
     ['Expropriate', "council's dilemma", 'read', 'a choice vote; "owned by the voter" and "for each time / money vote" read (T344: the play is in sim-part-vote-test.js)'],
     ["Selvala's Stampede", "council's dilemma", 'read', 'a choice vote (T69); its reveal is not'],
-    ['Captain Mar-Vell, Space-Born', 'cosmic awareness', 'unread', 'the condition "an opponent has cast a spell this turn" is not read'],
+    ['Captain Mar-Vell, Space-Born', 'cosmic awareness', 'read', 'the condition "an opponent has cast a spell this turn" is read (T326 batch 11, filter.js opp_cast_any; played in sim-part-t326-test.js)'],
     ['Gyruda, Doom of Depths', 'companion', 'not a label', 'companion has rules (702.139)'],
     ['Case of the Stashed Skeleton', 'solved', 'not a label', 'a Case is solved (719.3c)'],
     ['Dalek Drone', 'flying', 'not a label', 'a keyword on its own line'],

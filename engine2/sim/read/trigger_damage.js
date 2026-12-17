@@ -161,6 +161,8 @@ function readSpec(h, def) {
   if (/ for the first time each turn$/.test(h)) { out.firstTime = true; h = h.replace(/ for the first time each turn$/, ''); }
   // "is dealt excess [noncombat] damage" (120.4a; Game#noteDealt r.excess): the recipient form, on the records with excess
   if (/\bexcess\b/.test(h)) { const x = h.replace(/\bdealt excess /, 'dealt '); if (x === h) return null; out.excess = true; h = x; }
+  // T326 batch 11: "Whenever a creature you control fights" (Foe-Razer Regent): the damage a fight deals (Game#noteDealt r.fight), by that creature
+  { const m = /^(.+?) fights$/.exec(h); if (m && !/\b(excess|lethal)\b/.test(h)) { out.form = 'source'; out.fight = true; out.from = anySelector(m[1], def, 'from'); return out.from ? out : null; } }
   if (/\b(excess|lethal|fights?)\b/.test(h)) return null;
   const amt = s => { if (!s) return; const e = /^exactly (\w+) $/.exec(s), m = /^(\w+) or more $/.exec(s); if (e) out.exact = num(e[1]); if (m) out.min = num(m[1]); };
   const cmb = s => { if (s) out.combat = s.trim() === 'combat'; };

@@ -231,6 +231,10 @@ function readSentence(s0, rest) {
   const turn = /\bthis turn\b/.test(s) || /^until end of turn, /.test(s);
   if (turn) { out.dur = 'turn'; s = s.replace(/^until end of turn, /, '').replace(/ this turn\b/g, '').trim(); }
   if (/^until your next turn, /.test(s)) { out.dur = 'next'; s = s.replace(/^until your next turn, /, ''); }
+  // T326 (Shield of the Avatar): "…, prevent X of that damage, where X is the number of creatures you control": X counted as the
+  // damage would be dealt (prevent.js takes: amount { count })
+  let xCount = null;
+  { const xm = /^(if .+?, prevent x of that damage), where x is the number of creatures you control$/.exec(s); if (xm) { xCount = 'creature'; s = xm[1]; } }
   const cm = /^as long as ~ is untapped, /.exec(s) || /^as long as you'?re the monarch, /.exec(s) || /^as long as you have a full party, /.exec(s) || /^during your turn, /.exec(s) || new RegExp('^as long as ~ has an? ' + KIND + ' counter on it, ').exec(s);
   if (cm) { out.cond = /untapped/.test(cm[0]) ? 'untapped' : /monarch/.test(cm[0]) ? 'monarch' : /full party/.test(cm[0]) ? 'party' : /^during your turn/.test(cm[0]) ? 'your_turn' : 'counter:' + cm[1]; s = s.slice(cm[0].length); }
   else if (/ during your turn$/.test(s)) { out.cond = 'your_turn'; s = s.replace(/ during your turn$/, ''); }   // T215: the same at the end (Gideon Blackblade)
@@ -279,6 +283,7 @@ function readSentence(s0, rest) {
   // ── a standing "if … would deal damage to …, prevent …" ──
   if ((m = /^if (.+?) would deal (combat |noncombat )?(?:(\w+) or less )?damage to (.+?), prevent ([^.]*?damage(?:, rounded (?:up|down))?)((?: and |\. |, ).+)?$/.exec(s))) {
     out.combat = comb(m[2]); out.amount = readAmount(m[5]);
+    if (out.amount === 'x') { if (!xCount) return fail(); out.amount = { count: xCount }; }
     if (m[3]) { out.atMost = num(m[3]); if (out.atMost == null) return fail(); }
     if (out.amount === undefined || !setFrom(m[1]) || !setTo(m[4]) || !tail(m[6])) return fail();
     return out;

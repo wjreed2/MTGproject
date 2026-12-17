@@ -33,6 +33,8 @@ function headOf(text, def) {
   for (const l0 of String(text || '').split('\n')) {
     let l = lc(l0).trim().replace(/^(?:[^—|]*[—|]\s*)/, (m) => (/\bwhen(?:ever)?\b/.test(m) ? m : ''));
     for (const n of names(def)) l = l.split(n).join('~');
+    const c = /\bwhenever ((?:this creature|~) (?:saddles a mount or )?crews a vehicle(?: during your main phase)?),/.exec(l);   // T326 batch 11
+    if (c) return c[1].trim();
     const m = /\bwhen(?:ever)? ([^,.]*?\b(?:become?s? (?:un)?tapped|is tapped for mana|taps? [^,.]* for mana)[^,.]*|you tap (?:an?|one or more) untapped [^,.]*)/.exec(l);
     if (m) return m[1].trim();
   }
@@ -75,6 +77,13 @@ function readHead(text, def, ev) {
   if (!h) return { unread: lc(text).slice(0, 120) || '(no text)' };
   const rd = { ev, hear: [ev] };
   let r = h, x;
+  // T326 batch 11: "Whenever this creature crews a Vehicle" (Speedway Fanatic), "saddles a Mount or crews a Vehicle during your main
+  // phase" (Canyon Vaulter): Game#crew / #saddle emit 'crews' { obj: the Vehicle or Mount ("that Vehicle"), crewer, kind } as it taps
+  if (ev === 'becomes_tapped' && (x = /^(this creature|~) (saddles a mount or )?crews a vehicle( during your main phase)?$/.exec(r))) {
+    rd.self = true; rd.hear = ['crews']; rd.crews = { saddle: !!x[2], main: !!x[3] };
+    Object.defineProperty(rd, 'head', { value: h, enumerable: false, configurable: true });
+    return rd;
+  }
   if ((x = / during your (turn|untap step)$/.exec(r))) { rd.during = x[1] === 'turn' ? 'your_turn' : 'untap_step'; r = r.slice(0, x.index); }
   if (ev === 'tapped_for_mana') {
     if ((x = /^(you|an opponent|a player) taps? (.+) for mana$/.exec(r))) {
@@ -159,6 +168,7 @@ function objFits(G, rd, o, src, F) {
 function fits(G, rd, evt, src, F, event) {
   if (!rd.hear.includes(event)) return false;
   if (event === 'etb' || event === 'ltb') return evt.obj === src;
+  if (event === 'crews') return !!rd.crews && evt.crewer === src && (evt.kind === 'crew' || rd.crews.saddle) && (!rd.crews.main || (/^main/.test(G.phase || '') && (!G.table || G.table.active === G)));
   const o = evt.obj, H = (o && o.home) || G;
   if (rd.by === 'you' && H !== G) return false;
   if (rd.by === 'opp' && H === G) return false;

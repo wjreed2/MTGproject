@@ -638,10 +638,9 @@
  },
   {
    "card": "Exquisite Archangel",
-   "variation": "tail (unread)",
+   "variation": "read (T326 batch 10: read/replacement.js lose_instead, life 'start'; played in scripts/sim-part-t326-test.js)",
    "text": "\u2026",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Lich's Mirror",

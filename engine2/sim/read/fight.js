@@ -37,7 +37,9 @@ const VS = [
 ];
 
 function vsOf(w) {
-  let up = false;
+  let up = false, same = false;
+  w = w.replace(/ with the same mana value$/, () => { same = true; return ''; });   // T326 batch 11 (Boxing Ring): the fighter's mana value (effects.js fight)
+  if (same) { const v = vsOf(w); return v ? Object.assign(v, { sameMv: true }) : null; }
   w = w.replace(/^up to one /, () => { up = true; return ''; }).replace(/^(?:up to one )?other target/, 'other target');
   if (/^up to one other target creature$/.test(w)) return { vs: 'other', upTo: true };
   for (const [re, k] of VS) if (re.test(w)) return { vs: k, upTo: up };

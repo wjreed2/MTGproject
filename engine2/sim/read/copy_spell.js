@@ -136,8 +136,11 @@ function classify(e, rd, w0, a, def) {
   if (/^(?:you may|each of those players may) choose (?:a )?new targets? for (?:the|that|their) cop(?:y|ies)$/.test(w)) {
     // "Whenever you cast …, copy that spell. You may choose new targets for the copy." with the copy itself missing from the data
     // (Sevinne, the Chronoclasm: only this piece was filed): this piece is the copy (before: nothing was copied)
-    if (a && a.trigger && a.trigger.event === 'cast_spell' && /, copy that spell\. you may choose new targets for the copy\.?$/.test(at) && !((a.effects || []).some(x => x && x !== e && x.op === 'copy_spell'))) {
-      classify(e, rd, 'copy that spell', a, def);
+    // (T326 batch 11, Ancestral Communion: "When you cast this spell while you control your commander, copy this spell. You may choose a
+    // new target for the copy.": the same, the spell itself)
+    const cm = a && a.trigger && a.trigger.event === 'cast_spell' && /, copy (that|this) spell\. you may choose (?:a )?new targets? for the copy\.?$/.exec(at);
+    if (cm && !((a.effects || []).some(x => x && x !== e && x.op === 'copy_spell'))) {
+      classify(e, rd, 'copy ' + cm[1] + ' spell', a, def);
       if (rd.form === 'copy' && rd.newTargets !== 'may') rd.newTargets = 'may';
       return rd;
     }

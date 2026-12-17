@@ -90,7 +90,7 @@ function readSpellWords(s0) {
     // T223 (Dragonlord Kolaghan): "with the same name as a card in their graveyard": the caster's graveyard as it is cast
     // T223 (Mizzix of the Izmagnus): "with mana value greater than the number of experience counters you have": the caster's counters
     else if ((m = /\s+with mana value greater than the number of ([a-z]+) counters you have$/.exec(s))) out.adj.mvGtPctr = m[1];
-    else if ((m = /\s+with the same name as a card in (?:their|your|that player'?s) graveyard$/.exec(s))) out.adj.nameInGy = true;
+    else if ((m = /\s+(?:with|that has) the same name as a card in (?:their|your|that player'?s) graveyard$/.exec(s))) out.adj.nameInGy = true;   // (T326 batch 11: "that has", Pyromancer Ascension)
     else if ((m = /\s+with a mana cost that contains \{x\}$/.exec(s))) out.adj.xCost = true;
     else if ((m = /\s+(?:with|that has) ([a-z]+)$/.exec(s)) && SPELL_KWS.has(m[1])) (out.adj.kws = out.adj.kws || []).push(m[1]);
     else if ((m = /\s+that has an adventure$/.exec(s))) out.adj.hasAdventure = true;   // T148: a card with an Adventure (715.1; Edgewall Innkeeper)
@@ -99,6 +99,7 @@ function readSpellWords(s0) {
     // T180 (Talion, the Kindly Lord): "a spell with mana value, power, or toughness equal to the chosen number" (the source's
     // number chosen as it entered, Game#_entered obj.chosenNumber; power and toughness only a creature spell has, 208.1)
     else if ((m = /\s+with mana value, power, or toughness equal to the chosen number$/.exec(s))) out.adj.chosenNumStat = true;
+    else if ((m = /\s+with power, toughness, or mana value (\d+)$/.exec(s))) out.adj.anyStatN = +m[1];   // T326 batch 11 (The Fantastic Four)
     else if ((m = /\s+(?:you|they) don'?t own$/.exec(s))) out.adj.notOwned = true;
     else if ((m = /\s+that doesn'?t share a creature type with a creature you control or a creature card in your graveyard$/.exec(s))) out.adj.newType = true;
     else if ((m = /\s+that'?s both ([a-z]+) and ([a-z]+)$/.exec(s)) && COLOURS[m[1]] && COLOURS[m[2]]) out.adj.both = [COLOURS[m[1]], COLOURS[m[2]]];
@@ -210,9 +211,13 @@ const TAILS = [
   [/ this turn$/, rd => { rd.thisTurn = true; }],
   // T23 (Fire Lord Azula): "whenever you cast a spell while ~ is attacking": the trigger's own permanent is attacking as it is cast
   [/ while (?:~|this creature) is attacking$/, rd => { rd.srcAttacking = true; }],
+  [/ while you control your commander$/, rd => { rd.ctlCommander = true; }],   // T326 batch 11 (Ancestral Communion)
+  // T326 batch 11 (Pyromancer Ascension): "while this enchantment has two or more quest counters on it": the source's counters as it is cast
+  [/ while (?:~|this [a-z]+) has (\w+) or more ([a-z+\/0-9-]+) counters on it$/, (rd, m) => { if (num(m[1]) != null) rd.srcCtr = { n: num(m[1]), kind: m[2] }; }],
   // T23 (Pollywog Prodigy): "a noncreature spell with mana value less than this creature's power": the source's power now
   [/ with mana value less than or equal to (?:this creature'?s|~'?s) power$/, rd => { rd.mvVsPower = '<='; }],   // T326 (Loki Laufeyson's delayed trigger: read/branch.js turn_when powerSrc)
   [/ with mana value (less|greater) than (?:this creature'?s|~'?s) power$/, (rd, m) => { rd.mvVsPower = m[1] === 'less' ? '<' : '>'; }],
+  [/ with mana value equal to (?:this creature'?s|~'?s) power$/, rd => { rd.mvVsPower = '='; }],   // T326 batch 11 (Jackal, Genius Geneticist)
   // "a spell that shares a creature type with this creature" (Folk Hero's granted trigger): the trigger's source, as it is now
   [/ that shares a creature type with (?:this creature|~)$/, rd => { rd.adj.sharesSrc = true; }],
   // T67 (Tecutlan, the Searing Rift; Barracks of the Thousand): "whenever you cast a permanent spell using mana produced by ~": the
@@ -229,11 +234,13 @@ function headLine(text, def) {
   // T73: a station striation's "N+ |" in front of its trigger (Uthros Research Craft): k7d.js gates the record (rec.stationN)
   if (def && def.keywords && def.keywords.has && def.keywords.has('station')) l = l.replace(/^\d+\+ \|\s*/, '');
   for (let i = 0; i < 3; i++) l = l.replace(/^[^—|]{1,60}—\s*(?=[^—]*\bwhen)/, '');      // ability words ("{TK}{TK}{TK} — Magecraft — Whenever …")
+  // T326 batch 11 (The Fantastic Four): "When ~ enter and whenever you cast …": the enters half is the etb record's (read/trigger_etb.js)
+  if (def && def.name) { const nm = lc(def.name.split(' // ')[0]); l = l.replace(new RegExp('^when (?:' + esc(nm) + '|~|this [a-z]+) enters? and (?=whenever )'), ''); }
   return l;
 }
 // "whenever you cast an Aura, Equipment, or Vehicle spell, draw a card": the head runs to the comma after the list
 // (T180: the list "mana value, power, or toughness" is not a comma of the head)
-function cutHead(l) { const ps = l.replace(/\bmana value, power, or toughness\b/g, 'mana value\u0001 power\u0001 or toughness').split(/,\s/).map(p => p.replace(/\u0001/g, ',')); let k = 0; for (let j = 1; j <= 3 && j < ps.length; j++) if (/^or (?:an? )?[a-z'-]+(?: [a-z'-]+)? spells?\b/.test(ps[j]) && ps.slice(1, j).every(p => /^(?:an? )?[a-z'-]+$/.test(p))) { k = j; break; }
+function cutHead(l) { const ps = l.replace(/\bmana value, power, or toughness\b/g, 'mana value\u0001 power\u0001 or toughness').replace(/\bpower, toughness, or mana value\b/g, 'power\u0001 toughness\u0001 or mana value').split(/,\s/).map(p => p.replace(/\u0001/g, ',')); let k = 0; for (let j = 1; j <= 3 && j < ps.length; j++) if (/^or (?:an? )?[a-z'-]+(?: [a-z'-]+)? spells?\b/.test(ps[j]) && ps.slice(1, j).every(p => /^(?:an? )?[a-z'-]+$/.test(p))) { k = j; break; }
   return (k ? ps.slice(0, k).join(', ') + ', ' + ps[k] : ps[0]).replace(/[.:]$/, '').trim(); }
 function headOf(text, def) { let l = headLine(text, def); for (const n of names(def)) l = l.replace(new RegExp('(^|\\s)' + esc(n) + '(?![a-z])', 'g'), '$1~'); l = require('./compound_head').clause(l, /^casts? /) || l; return cutHead(l); }
 function readHead(text, def) {
@@ -335,10 +342,13 @@ function condRestated(rd, cond, head) {
   if (rd.paidBySrc && /\bmana (?:is )?spent to cast\b|\bspend this mana\b/.test(c)) return true;
   if (rd.paidBySrc && /^using mana (?:produced by|from) /.test(c) && head && / using mana (?:produced by|from) (?:~|this [a-z]+)$/.test(head)) return true;   // T67
   if (rd.srcAttacking && /^while (?:~|this creature|[a-z0-9' ,-]+) is attacking$/.test(c)) return true;   // T23
-  if (rd.mvVsPower && /^with mana value (?:less|greater) than (?:or equal to )?(?:this creature'?s|~'?s|[a-z0-9' ,-]+'s) power$/.test(c)) return true;   // T23 (T326: "or equal to")
+  if (rd.ctlCommander && /^while you control your commander$/.test(c)) return true;   // T326 batch 11
+  if (rd.srcCtr && /^while (?:~|this [a-z]+) has \w+ or more [a-z+\/0-9-]+ counters on it$/.test(c)) return true;   // T326 batch 11
+  if (rd.mvVsPower && /^with mana value (?:(?:less|greater) than (?:or equal to )?|equal to )(?:this creature'?s|~'?s|[a-z0-9' ,-]+'s) power$/.test(c)) return true;   // T23 (T326: "or equal to")
   if (rd.from && /^(?:if you cast it )?from (?:anywhere other than )?(?:your|their|a) (?:hand|graveyard)$/.test(c)) return true;
   if (rd.expend && c.replace(/^(?:whenever|when|if) /, '') === 'you expend ' + rd.expend) return true;
   if (rd.adj && rd.adj.chosenNumStat && /^(?:if it has |with )?mana value, power, or toughness equal to the chosen number$/.test(c)) return true;   // T180
+  if (rd.adj && rd.adj.anyStatN != null && c === 'with power, toughness, or mana value ' + rd.adj.anyStatN) return true;   // T326 batch 11
   if (rd.during && /^during (?:your turn|an opponent'?s turn|combat|their turn|your main phase)$/.test(c)) return true;
   return false;
 }
@@ -419,6 +429,7 @@ function adjFits(a, o, src, G) {
   if (a.kws && !a.kws.some(k => d.keywords && d.keywords.has(k))) return false;
   if (a.chosenColour && !(src && src.chosenColor && cols.includes(String(src.chosenColor)[0] === 'b' && /blue/i.test(src.chosenColor) ? 'U' : (COLOURS[lc(src.chosenColor)] || src.chosenColor)))) return false;
   if (a.chosenType && !(src && src.chosenType && subs.includes(lc(src.chosenType)))) return false;
+  if (a.anyStatN != null) { const n = a.anyStatN, cr = d.isCreature || (d.types && d.types.has('creature')); if (!(mv === n || (cr && ((d.basePower != null ? d.basePower : d.power) === n || (d.baseToughness != null ? d.baseToughness : d.toughness) === n)))) return false; }   // T326 batch 11: printed power / toughness of a creature spell (208.3)
   if (a.chosenNumStat) { const n = src ? src.chosenNumber : null; if (n == null) return false; const cr = d.isCreature || (d.types && d.types.has('creature')); if (!(mv === n || (cr && ((d.basePower != null ? d.basePower : d.power) === n || (d.baseToughness != null ? d.baseToughness : d.toughness) === n)))) return false; }   // T180
   if (a.notOwned && !(o.stolen || o.ownerCard || o.borrowed)) return false;
   if (a.newType && G && subs.some(s => G.bf.some(x => G.isCreature(x) && F0.hasSub(G, x, s)) || G.you.graveyard.some(x => x.def.isCreature && (x.def.subLc || []).includes(s)))) return false;   // Volo: none of its types is among them
@@ -477,9 +488,11 @@ function fits(g, rd, evt, src, F) {
   if (rd.minTypes && ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].filter(t => o.def.types && o.def.types.has(t)).length < rd.minTypes) return false;   // Rendmaw
   if (evt.event === 'play_card' && !rd.playCard) return false;
   if (rd.srcAttacking && !(src && src.zone === 'battlefield' && src.attacking)) return false;   // T23
+  if (rd.ctlCommander && !g.bf.some(x => x.isCommander && (x.owner || g) === g)) return false;   // T326 batch 11 (903.3: your commander, on the battlefield under your control)
+  if (rd.srcCtr && !(src && src.zone === 'battlefield' && ((src.counters && src.counters[rd.srcCtr.kind]) || 0) >= rd.srcCtr.n)) return false;   // T326 batch 11
   if (rd.mvVsPower) {   // T23 (T326: a delayed trigger's maker, effects.js turnWhen powerSrc: its power now, else as it last was on the battlefield, 608.2h)
     const ps = src && src.powerSrc, p = ps ? (ps.zone === 'battlefield' && (ps.moves || 0) === src.powerSrcMoves ? (ps.home || g).chars(ps).power : ps.lastKwMove === src.powerSrcMoves + 1 ? ps.lastPower : null) : src && src.zone === 'battlefield' ? (src.home || g).chars(src).power : null;
-    const mv = o.def.mv || 0; if (p == null || (rd.mvVsPower === '<' ? !(mv < p) : rd.mvVsPower === '<=' ? !(mv <= p) : !(mv > p))) return false; }
+    const mv = o.def.mv || 0; if (p == null || (rd.mvVsPower === '<' ? !(mv < p) : rd.mvVsPower === '<=' ? !(mv <= p) : rd.mvVsPower === '=' ? mv !== p : !(mv > p))) return false; }
   if (rd.from) {
     const fr = evt.from || 'hand';
     if (rd.from === 'not_hand' ? fr === 'hand' || evt.copy : rd.from === 'not_exile' ? fr === 'exile' : fr !== rd.from) return false;

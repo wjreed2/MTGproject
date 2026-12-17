@@ -86,7 +86,7 @@ function attack(t, ag, atts, onDeclared) {
 console.log('the reader: each keyword\'s printed wording, read into def.rdKw');
 const READER = [
   ['Mire Boa', 'heal', { n: 1 }], ['Drudge Skeletons', 'heal', { n: 1 }], ['Asceticism', 'heal', { n: 1 }], ['Regenerate', 'heal', { n: 1 }], ['Knight of the Holy Nimbus', 'heal', { n: 1 }],
-  ['Wolverine, Fierce Fighter', 'heal', null],
+  ['Wolverine, Fierce Fighter', 'heal', { n: 1 }],   // (T326 batch 10: the heal replacement line read, read/keyword.js SPECIAL.heal; Game#markDamage)
   ['Ozai, the Phoenix King', 'firebending', { param: 4, x: null }], ['Zuko, Exiled Prince', 'firebending', { param: 3, x: null }], ['Uncle Iroh', 'firebending', { param: 1, x: null }],
   ['Firebending Student', 'firebending', { param: null, x: "this creature's power" }], ['Sun Warriors', 'firebending', { param: null, x: 'the number of creatures you control' }], ['Zuko, Firebending Master', 'firebending', { param: null, x: 'the number of experience counters you have' }],
   ['District Mascot', 'saddle', { param: 1, wants: true }], ['Bulwark Ox', 'saddle', { param: 1, wants: true }], ['Seraphic Steed', 'saddle', { param: 4, wants: true }], ['Alacrian Jaguar', 'saddle', { param: 1, wants: true }],

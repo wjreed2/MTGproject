@@ -780,6 +780,15 @@ function classify(e, rd, w, at, def, a) {
       // Mirror): the one card just exiled, a fixed cap (the data's condition restates it)
       { const fc = /^you may cast (?:the exiled card|that card|it) without paying its mana cost if (?:that spell'?s|its) mana value is (\d+) or less$/.exec(w);
         if (rd.form === 'cast_now' && fc && (!e.condition || /^(?:if )?(?:that spell'?s|its) mana value is \d+ or less$/.test(lc(e.condition.text)))) { rd.max = 1; rd.mvCap = 'fixed'; rd.mvMax = +fc[1]; if (e.condition) rd.condRead = true; return; } }
+      // T326 batch 11 (Ryan Sinclair): "… if it's a spell with mana value less than or equal to <this creature>'s power": the source's
+      // power as it resolves (effects.js mvCapOf 'src_power')
+      { const nm = lc((def && def.name) || '').split(' // ')[0], short = nm.split(',')[0];
+        const pc = /^you may cast (?:the exiled card|that card|it) without paying its mana cost if it'?s a spell with mana value less than or equal to (.+?)'?s power$/.exec(w);
+        const who = pc && pc[1].replace(/'$/, '');
+        if (rd.form === 'cast_now' && pc && (who === 'this creature' || who === '~' || who === nm || who === short || (short.split(' ')[0] && who === short.split(' ')[0]))) {
+          rd.max = 1; rd.mvCap = 'src_power';
+          if (e.condition && /^(?:if )?it'?s a spell with mana value less than or equal to .+'?s power$/.test(lc(e.condition.text).trim())) rd.condRead = true;
+          return; } }
       if (/mana value (?:x|less than or equal to)|if (?:that spell'?s|its) mana value/.test(w)) { rd.form = 'unread'; rd.unread = 'free cast, mana value cap: ' + w; }
       return;
     }

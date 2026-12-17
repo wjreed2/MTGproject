@@ -1912,6 +1912,11 @@ function otherCard(r, def) {
     // ... or filed here, with no replacement ability (Leyline Axe, Leyline of Sanctity): read/replacement.js parse reads this
     // entry into def.rdReps.openingHand (Game#openingHandActions) with the same pattern.
     if (require('./replacement').OPENING.test(lc(text).trim().replace(/\.$/, ''))) return { form: 'by', by: 'replacement' }; }
+  // T326 batch 11 (Hazoret, Godseeker: "Hazoret can't attack or block unless you have max speed."): the same words as a static of the
+  // card whose restriction effect reads as keywords under its condition (Game#audit, the card lock's static unless check)
+  { const same = x => lc(x).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, '') === w;
+    if ([].concat(def && def.abilities || []).some(a => a && a.kind === 'static' && same(a.text) && (a.effects || []).some(e => { if (!e || e.op !== 'restriction' || !e.condition) return false; let rr = null; try { rr = of(e, a, 'static'); } catch (_) { rr = null; } return !!(rr && rr.kws && rr.kws.length && !rr.unread); })
+      && /^(?:this creature|~) can'?t (?:attack|block|attack or block) unless /.test(t))) return { form: 'by', by: 'restriction' }; }
   // "… your opponents can't win the game" split from a static the card's cant_lose effect reads whole, can't-win and all
   // (Herald of Eternal Dawn: read/cant_lose.js noWin; Table#cantWin)
   if (/^(?:you can'?t lose the game and )?your opponents can'?t win the game$/.test(t) && [].concat(def && def.abilities || []).some(a => a && a.kind === 'static' && lc(a.text).includes(t) && (a.effects || []).some(e => e && e.op === 'cant_lose' && e.rd && !e.rd.unread && e.rd.noWin === 'opps'))) return { form: 'by', by: 'cant_lose' };

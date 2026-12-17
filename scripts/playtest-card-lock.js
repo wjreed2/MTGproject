@@ -223,6 +223,7 @@ function useGaps(def) {
   for (const a of def.abilities) {
     if (!a || (a.kind !== 'activated' && a.kind !== 'triggered' && a.kind !== 'mana' && !spellStatic(a))) continue;
     if (require('../engine2/sim/read/keyword').ownRecord(def, a)) continue;   // T4: a keyword's own data copy (never run: Restoration Seminar's 'Paradigm' static)
+    if (def.rdKwSwap && def.rdKwSwap.get(def.abilities.indexOf(a)) === null) continue;   // T326 batch 11: a record the keyword dropped (cards.js kwOwnCopies: champion's reminder sentences) never runs, as partsOne
     if (a.kind === 'activated') { let rd = null; try { rd = RA.read(a, def); } catch (_) { rd = null; }
       for (const c of (rd && rd.t && rd.t.conds) || []) if (nul({ text: 'Activate only ' + c })) out.push({ part: 'words:condition', reason: 'activation condition not read: Activate only ' + c }); }
     // A "this way" condition with a step before it in the same list is answered only from that step's record (effects.js
