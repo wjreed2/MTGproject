@@ -15248,5 +15248,29 @@ for (const ai of [true, false]) row(`op's Hill Giant stolen with Bonesplitter on
   check('Hill Giant back under op', o.bf.some(x => x.def.name === 'Hill Giant'), o.bf.map(x => x.def.name));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Chancellor of the Forge: "You may reveal this card from your opening hand. If you do, at the beginning of the first upkeep, create a
+// 1/1 red Phyrexian Goblin creature token with haste." (read/trigger_phase.js rd.opening; Game#openingHandActions))
+console.log('Chancellor of the Forge: revealed from the opening hand, a 1/1 hasty Goblin at the first upkeep; enters: X Goblins');
+for (const ai of [true, false]) row(`revealed: one Goblin at the first upkeep only, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Chancellor of the Forge', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Chancellor of the Forge', 'hand'); H.settle();
+  if (!ai) H.ans.may = true;
+  g.openingHandActions(true);
+  const gob = () => g.bf.filter(o => o.isToken && /Goblin/.test(o.def.name)).length;
+  check('no Goblin before the upkeep', gob() === 0, gob());
+  H.turn('me', {});
+  check('one Goblin after the first upkeep', gob() === 1, [gob(), H.log(/Chancellor|Goblin|reveal/i, 6)]);
+  H.turn('op', {}); H.turn('me', {});
+  check('still one Goblin a turn later (first upkeep only)', gob() === 1, gob());
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Chancellor enters with Gray Ogre out: two Goblins (X counts itself and Gray Ogre)', () => {
+  const H = mk({ me: ['Chancellor of the Forge', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre'); H.settle();
+  H.cast('me:Chancellor of the Forge', { pool: ['R', 'R', 'R', 'C', 'C', 'C', 'C'] }); H.settle();
+  const gob = g.bf.filter(o => o.isToken && /Goblin/.test(o.def.name));
+  check('two hasty Goblins', gob.length === 2, [gob.length, H.log(/Chancellor|Goblin/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

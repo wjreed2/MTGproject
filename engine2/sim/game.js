@@ -10424,6 +10424,16 @@ class Game {
    * after mulligans, before the first turn. The pilot says whether (pilot.beginWithWanted; the person, at a live table).
    */
   openingHandActions(starting) {
+    // T326 batch E (Chancellor of the Forge): "You may reveal this card from your opening hand. If you do, at the beginning of the
+    // first upkeep, …" (read/trigger_phase.js rd.opening): revealed (no cost; the person is asked), the trigger made for the first upkeep
+    for (const o of this.you.hand.slice()) for (const r of o.def.triggers || []) {
+      const st = STEP[r.a && r.a.trigger && r.a.trigger.event], rd = st && !r.keyword ? st.read(r, o.def) : null;
+      if (!rd || !rd.opening || rd.unread) continue;
+      if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: o }, `Reveal ${o.def.name} from your opening hand`)) continue;
+      this.note(`${o.def.name} is revealed from the opening hand`);
+      const g = this, effs = r.a.effects || [], text = r.a.text, f = () => { if (!g.eliminated && !g.over) g.queueDelayed(o, text, { effects: effs }); };
+      (this.table ? this.table.nextUpkeep : (this.atUpkeep = this.atUpkeep || [])).push(f);
+    }
     for (const o of this.you.hand.slice()) {
       const oh = o.def.rdReps && o.def.rdReps.openingHand;   // read/replacement.js 'opening_hand'
       if (!oh || o.zone !== 'hand') continue;
