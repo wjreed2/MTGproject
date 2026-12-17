@@ -16231,5 +16231,22 @@ for (const ai of [true, false]) row(`name Hill Giant (8th card): six exiled, For
   { const L = H.log(/chooses the name|^\[\d+\]\s+exile /i, 20); check('the name was chosen before the six were exiled', L.length > 1 && /chooses the name/.test(L[0]) && /exile Mountain/.test(L[1]), L); }
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Bag of Devouring: whenever you sacrifice another nontoken artifact or creature, exile it; {2},{T}, sacrifice another: draw; {3},{T}, sacrifice it: roll a d10, return up to X cards exiled with it to their owners' hands");
+for (const ai of [true, false]) for (const roll of [1, 10]) row(`Gray Ogre and Mind Stone sacrificed to it and exiled; d10 = ${roll}: ${roll === 1 ? 'one' : 'both'} back to hand, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Bag of Devouring', 'Gray Ogre', 'Mind Stone', 'Island', 'Forest'], op: [], op2: [] }, { ai, cards });
+  const bag = H.put('me:Bag of Devouring'), go = H.put('me:Gray Ogre'), ms = H.put('me:Mind Stone');
+  const g = H.G('me');
+  g.pilot.chooseSacrifice = (gg, c, n) => [go, ms].filter(x => c.includes(x) && x.zone === 'battlefield').slice(0, 1);
+  if (!ai) H.ans.sacrifice = { seq: ['Gray Ogre', 'Mind Stone'] };
+  H.activate('me:Bag of Devouring', 0, { keepTurn: true, pool: ['C', 'C'] }); bag.tapped = false;
+  H.activate('me:Bag of Devouring', 0, { keepTurn: true, pool: ['C', 'C'] }); bag.tapped = false;
+  check('Gray Ogre and Mind Stone exiled with the Bag', go.zone === 'exile' && ms.zone === 'exile' && go.exiledWith === bag && ms.exiledWith === bag, [go.zone, ms.zone, H.log(/Bag|exile|sacrific/i, 8), H.asked]);
+  g.rng = () => (roll - 1) / 10 + 0.01;
+  if (!ai) H.ans.hand = ['Gray Ogre'];
+  H.activate('me:Bag of Devouring', 1, { keepTurn: true, pool: ['C', 'C', 'C'] });
+  const back = [go, ms].filter(o => o.zone === 'hand');
+  check(`${roll === 1 ? 'one card' : 'both cards'} returned to hand`, back.length === (roll === 1 ? 1 : 2) && bag.zone === 'graveyard', [go.zone, ms.zone, bag.zone, H.log(/Bag|roll|returns/i, 6), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

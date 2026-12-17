@@ -3028,6 +3028,8 @@ const OPS = {
           : ((ctx.src && ctx.src.linkedExile) || []).filter(x => x.entry === (ctx.src.bfEntries || 0) && x.o.zone === 'exile' && (x.o.moves || 0) === x.moves).map(x => [x.h, x.o])).filter(([h]) => h);
       if (rd.linkMay && cards.length && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'put ' + cards[0][1].def.name + ' into its owner\'s hand')) return false;   // T219
       // T134: "a card exiled with this creature" (rd.one): this ability's controller chooses one of them (the person is asked)
+      // T326 (Bag of Devouring, rd.upToDie): up to the die's result of them, chosen by this ability's controller
+      if (rd.upToDie) { const n = Math.max(0, ctx.dieResult || 0); if (cards.length > n) { const picks = (g.pilot.chooseCards(g, cards.map(x => x[1]), n, 'hand') || []).filter(o => cards.some(x => x[1] === o)).slice(0, n); const keep = picks.length ? picks : cards.slice(0, n).map(x => x[1]); cards.splice(0, cards.length, ...cards.filter(x => keep.includes(x[1]))); } }
       if (rd.one && cards.length > 1) { const pick = (g.pilot.chooseCards(g, cards.map(x => x[1]), 1, 'hand') || [])[0] || cards[0][1]; cards.splice(0, cards.length, ...cards.filter(x => x[1] === pick).slice(0, 1)); }
       for (const [h, o] of cards) { h.note(`    ${o.def.name} returns to ${h.name}'s hand`); h.move(o, 'hand'); }
       return cards.length > 0;
