@@ -2470,7 +2470,7 @@ function dblRead(e, a, def) {
     if (a.kind === 'replacement' && a.rdRep) return a.rdRep.form === 'damage_mod' && a.rdRep.cls && a.rdRep.cls.mult === 2 && !a.rdRep.unread ? 'yes' : 'no';
     if (rd && !rd.unread && rd.doubleIfHit) return 'yes';   // T326 (Goblin Charbelcher: read/damage.js doubleIfHit; the branch's damage is 'by' it)
     if (rd && !rd.unread && rd.form === 'by' && rd.by === 'damage' && /double that damage instead/i.test(String(rd.key || ''))) return null;
-    return rd && !rd.unread && rd.form === 'replace' && rd.mod && rd.mod.mult === 2 ? 'yes' : (own || (rd && /double/i.test(String(rd.key || '')))) ? 'no' : null;
+    return rd && !rd.unread && (rd.form === 'replace' || rd.form === 'next_mod') && rd.mod && rd.mod.mult === 2 ? 'yes' : (own || (rd && /double/i.test(String(rd.key || '')))) ? 'no' : null;
   }
   if (e.op === 'choose') { const r = rd || require('./choose').read(e, a, def); return r && !r.unread && r.form === 'double_x' ? 'yes' : own ? 'no' : null; }   // e2: "double the value of X" (read/choose.js, Unbound Flourishing)
   if (e.op === 'add_mana') return rd && !rd.unread && rd.colours === 'double_pool' ? 'yes' : own ? 'no' : null;   // T342: mana (701.10f, Doubling Cube: read/add_mana.js)

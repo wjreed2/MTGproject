@@ -14738,6 +14738,13 @@ function dealDamage(g, e, ctx) {
   if (rd.form === 'excess') return !!ctx.dmgDid;   // dealt by the damage effect before it (what it did is what this did)
   if (rd.form === 'part') return !!ctx.dmgDid;
   if (rd.form === 'by') return false;   // T218: another part plays these words (Game#combatPower)
+  if (rd.form === 'next_mod') {   // e2 (Impulsive Maneuvers, read/damage.js): the trigger's creature's next (combat) damage this turn, doubled once
+    if (ctx.announcing) return false;
+    const o = ctx.evt && ctx.evt.obj; if (!o || o.zone !== 'battlefield') return false;
+    (g.turnDamageMods = g.turnDamageMods || []).push(Object.assign({}, rd.mod, { obj: ctx.src || null, temp: true, until: g.table ? g.table.turnId() : g.turnKey, seq: g.turnSeq || 0, srcObj: o, srcEntry: o.bfEntries || 0 }));
+    g.note(`    the next time ${o.def.name} would deal ${rd.mod.combat ? 'combat ' : ''}damage this turn, it deals ${rd.mod.mult === 3 ? 'triple' : 'double'} that damage instead`);
+    return true;
+  }
   if (rd.form === 'shield_of') return !ctx.announcing;   // T163: the redirect half of a shield the prevent_damage effect beside it makes
   if (rd.form === 'shield' && rd.pv) {
     // T163 (read/damage.js): a redirection shield the data filed as a damage replacement only (Reflect Damage, General's Regalia)

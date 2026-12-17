@@ -899,6 +899,8 @@ class Game {
       }
     }
     if (!mods.length) return n;
+    // e2 (Impulsive Maneuvers): a "next time" replacement is used up by the damage event it applies to (not by a prediction)
+    if (!o.peek) for (const { h, m } of mods) if (m.once && h.turnDamageMods) h.turnDamageMods = h.turnDamageMods.filter(x => x !== m);
     // a floor first ("…less than Ojer Axonil's power … deals damage equal to its power instead"): to opponents only
     for (const { m } of mods) if (m.floorPower && toPlayer && m.obj && m.obj.zone === 'battlefield') n = Math.max(n, (m.obj.home || this).chars(m.obj).power);
     let add = 0, mult = 1;

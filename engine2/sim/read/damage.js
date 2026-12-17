@@ -497,6 +497,10 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   const t = e.target || {}, o = t.object || {}, who = t.who, types = o.types || [], at = lc(a && a.text);
   e.rd = rd;
   if (e.rdBy === 'flip_coin') { rd.form = 'by'; return rd; }   // T326 (Mana Clash: read/flip_coin.js clash deals it)
+  // e2 (Impulsive Maneuvers): "[If you win the flip,] the next time that creature would deal combat damage this turn, it deals
+  // double that damage instead": a one-shot replacement (614.1a) of the trigger's creature, used up by the next damage event it applies to
+  { const nx = /^(?:if you win the flip, )?the next time that creature would deal (combat )?damage this turn, it deals (double|triple) that damage instead\.?$/.exec(own.trim());
+    if (nx) { rd.form = 'next_mod'; rd.mod = { mult: nx[2] === 'triple' ? 3 : 2, add: 0, to: 'any', src: { thatObj: true }, combat: nx[1] ? true : undefined, turn: 'eot', once: true }; return rd; } }
   // T326 (Goblin Charbelcher): "If the revealed land card was a Mountain, this artifact deals double that damage instead": not a
   // replacement of every damage (614.1a) but the amount of the damage before it, doubled when the reveal-until's hit has that
   // subtype (effects.js dealDamage rd.doubleIfHit); the branch's own damage is that one's (by)

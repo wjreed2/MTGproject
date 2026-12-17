@@ -2622,6 +2622,17 @@ row('Invoke Justice: Hill Giant returns; four +1/+1 counters among the AI\'s own
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Impulsive Maneuvers: whenever a creature attacks, flip: won, its next combat damage this turn is doubled; lost, prevented');
+for (const win of [true, false]) row('Impulsive Maneuvers: Hill Giant attacks, flip ' + (win ? 'won: 6 damage, the doubler used up' : 'lost: no damage'), () => {
+  const H = mk({ me: ['Impulsive Maneuvers', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Impulsive Maneuvers'); H.put('me:Hill Giant');
+  const g = H.G('me'), op = H.G('op'), l0 = op.you.life; g.rng = () => (win ? 0.1 : 0.9);
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check(win ? 'won: 6 damage' : 'lost: prevented', l0 - op.you.life === (win ? 6 : 0) && H.log(win ? /coin flip: won/ : /coin flip: lost/).length === 1, [l0 - op.you.life, H.log(/coin|next time|prevent/i, 4)]);
+  if (win) check('the one-shot doubler is gone', !(g.turnDamageMods || []).some(m => m.once), g.turnDamageMods);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
