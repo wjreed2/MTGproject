@@ -1813,7 +1813,9 @@ function reflexSplit(a) {
 function joinWhenYouDoAt(abilities, i) {
   const b = abilities && abilities[i], a = i > 0 ? abilities[i - 1] : null;
   if (!a || !b || b.kind !== 'triggered' || a.kind !== 'triggered' || !/^when (?:you|they) do,/i.test(String(b.text || '').trim())) return null;
-  if (!/\byou may [^.]+\.$/i.test(String(a.text || '').trim()) || /\bwhen (?:you|they) do\b/i.test(String(a.text || ''))) return null;
+  // (e2: a mandatory sentence too — Diregraf Horde's "create two … tokens with decayed." then "When you do, exile …": the
+  // reflexive trigger of a thing done, 603.12; reflexSplit still pairs the verbs)
+  if (!/\.$/.test(String(a.text || '').trim()) || /\bwhen (?:you|they) do\b/i.test(String(a.text || ''))) return null;
   if (!Array.isArray(a.effects) || !a.effects.length || !Array.isArray(b.effects) || !b.effects.length) return null;
   const j = Object.assign({}, a, { text: String(a.text).trim() + ' ' + String(b.text).trim(), effects: a.effects.concat(b.effects) });
   return reflexSplit(j) === a.effects.length ? j : null;

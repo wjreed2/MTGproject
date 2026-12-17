@@ -30,6 +30,8 @@ function readWords(s, kind, e) {
   if (/^that player gets an additional upkeep step after this step$/.test(s)) return { form: 'extra_upkeep', who: 'that_player' };
   if (kind === 'static') {
     if ((m = /^skip your (untap|upkeep|draw) steps?$/.exec(s))) return { form: 'static', who: 'you', step: m[1] };
+    // hellbent (Gibbering Descent): "Skip your upkeep step if you have no cards in hand" — checked as the step would begin (Game#skipsStep)
+    if ((m = /^skip your (untap|upkeep|draw) steps? if you have no cards in hand$/.exec(s))) return { form: 'static', who: 'you', step: m[1], emptyHand: true };
     if ((m = /^(?:players|each player) skips? their (untap|upkeep|draw) steps?$/.exec(s))) return { form: 'static', who: 'all', step: m[1] };
   }
   // a replacement (614.10): "if a player / an opponent would begin an extra turn, that player skips that turn instead"
@@ -82,7 +84,7 @@ function parse(def) {
       // the data's own words are often a fragment ("untap steps", "draw step"): the ability's clause says it whole
       const own = c.own, cl = c.clause || own;
       read(e, a, def, cl && VERB.test(cl) ? cl : own);
-      if (k === 'statics' && e.rd && e.rd.form === 'static') (def.skipStatic = def.skipStatic || []).push({ who: e.rd.who, step: e.rd.step });
+      if (k === 'statics' && e.rd && e.rd.form === 'static') (def.skipStatic = def.skipStatic || []).push(Object.assign({ who: e.rd.who, step: e.rd.step }, e.rd.emptyHand ? { emptyHand: true } : {}));
       if (e.rd && e.rd.form === 'skip_extra') (def.skipStatic = def.skipStatic || []).push({ who: e.rd.who, step: 'extra_turn' });
     }
   }
