@@ -1938,6 +1938,7 @@ function makePilot(options) {
     },
     chooseCreatures(g, cands, n, purpose, ctx, op) {
       // T326 (effects.js lifeOp aimStat): "life equal to target creature's power": the greatest, an opponent's first on a tie
+      if (purpose === 'stat_toxic') return cands.slice().sort((a, b) => g.toxicTotal(b) - g.toxicTotal(a)).slice(0, n);   // T326 (Goliath Hatchery: the most toxic)
       if (/^stat_(?:power|toughness)$/.test(purpose || '')) { const st = o => (o.home || g).chars(o)[purpose.slice(5)] || 0; return cands.slice().sort((a, b) => st(b) - st(a) || (g.isForeign(b) ? 1 : 0) - (g.isForeign(a) ? 1 : 0)).slice(0, n); }
       // "Return up to one target nonland permanent" (Psychic Pickpocket) with nothing of an opponent's to take: none (it may
       // choose no target), never a permanent of its own

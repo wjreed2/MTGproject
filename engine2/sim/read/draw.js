@@ -233,6 +233,9 @@ function read(e, a, def, where, cl, bw, effs) {
       Object.defineProperty(e, 'rdTpOf', { value: p, enumerable: false, configurable: true, writable: true });
       rd.who = 'target_players'; rd.count = { any: true, opps: /opponents/.test(lc(p.text)) }; return rd;
     } }
+  // T326 (Goliath Hatchery): "choose a creature you control, then draw cards equal to its total toxic value" (702.164b): the
+  // controller chooses one as it resolves (pilot chooseCreatures 'stat_toxic'), the count its Game#toxicTotal (effects.js drawCount)
+  if (t === 'choose a creature you control, then draw cards equal to its total toxic value') { rd.who = 'you'; rd.chooseToxic = true; return rd; }
   const dataWho = (e.target && e.target.who) || 'you';
   const formula = lc(e.n && e.n.formula);
   bw = bw || '';

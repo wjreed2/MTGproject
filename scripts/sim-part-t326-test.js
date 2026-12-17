@@ -15838,5 +15838,20 @@ row("{2},{T}: my Isamaru can't be blocked this turn", () => {
   check("Isamaru can't be blocked by the Giant", !H.t.canBlock(H.G('op'), hg, g, is), H.log(/blocked|Key/i, 4));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Goliath Hatchery: two 3/3 toxic 1 Beasts; "Corrupted — At the beginning of your upkeep, if an opponent has three or more poison
+// counters, choose a creature you control, then draw cards equal to its total toxic value." (read/draw.js chooseToxic, drawCount))
+console.log('Goliath Hatchery: two 3/3 toxic 1 Beasts; upkeep, an opponent at 3+ poison: choose a creature, draw its total toxic value');
+for (const poison of [3, 2]) row(`op at ${poison} poison: my upkeep ${poison >= 3 ? 'draws 1 (a Beast, toxic 1, over Hill Giant)' : 'does nothing'}`, () => {
+  const H = mk({ me: ['Goliath Hatchery', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Hill Giant');
+  H.cast('me:Goliath Hatchery', { pool: ['G', 'G', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('two Phyrexian Beasts', g.bf.filter(x => x.def.name === 'Phyrexian Beast').length === 2 && g.bf.filter(x => x.def.name === 'Phyrexian Beast').every(x => g.toxicTotal(x) === 1), g.bf.map(x => x.def.name));
+  o.you.poison = poison;
+  const h0 = g.you.hand.length;
+  H.turn('me', {});
+  const drawn = g.you.hand.length - h0 - 1;   // the draw step's own card
+  check(poison >= 3 ? 'one more card than the draw step' : 'only the draw step', drawn === (poison >= 3 ? 1 : 0), [drawn, H.log(/Hatchery|chooses|draws/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
