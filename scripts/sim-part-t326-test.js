@@ -9260,5 +9260,17 @@ row('Friendly Rivalry: my Hill Giant (3/3) and legendary Isamaru (2/2) each deal
     check('no gaps', H.skips().length === 0, H.skips());
   }
 });
+row('Breaking Point: op takes the 6 damage: nothing destroyed; no one does: all creatures destroyed', () => {
+  for (const takes of [true, false]) {
+    const H = mk({ me: ['Breaking Point', 'Grizzly Bears'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+    const gb = H.put('me:Grizzly Bears'), cw = H.put('op:Craw Wurm'); H.settle();
+    for (const s of ['me', 'op', 'op2']) { const h = H.G(s); h.pilot = Object.assign(Object.create(h.pilot), { chooseUnlessDamage: () => takes && s === 'op' }); }
+    const h = H.G('op'), l0 = h.you.life;
+    H.cast('me:Breaking Point', { pool: 'RRC' });
+    if (takes) check('op 6 damage, creatures stay', h.you.life === l0 - 6 && gb.zone === 'battlefield' && cw.zone === 'battlefield', [l0, h.you.life, gb.zone, cw.zone, H.log(/Breaking|damage|destroy/i, 5)]);
+    else check('all creatures destroyed', h.you.life === l0 && gb.zone !== 'battlefield' && cw.zone === 'graveyard', [l0, h.you.life, gb.zone, cw.zone, H.log(/Breaking|damage|destroy/i, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

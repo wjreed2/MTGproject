@@ -251,6 +251,8 @@ function walkAbility(effs, text, a, def, where) {
     // "Any opponent may have it deal 4 damage to them. If a player does, sacrifice this creature." (Vexing Devil): the branch
     // holding it has the volunteer words as its condition (the handler asks each player: rdCond); what follows "if a player
     // does" is conditional on someone taking it (ctx.prevDid)
+    // T326: the volunteer words filed as the damage effect's own condition (Breaking Point): the handler asks each player
+    if (rd && rd.volunteer && e.condition && /\bmay have\b[^.]*\bdeal\b[^.]*\bdamage to them\.?$/i.test(String(e.condition.text || ''))) rd.condRead = true;
     if (rd && rd.volunteer) {
       const par = holders.find(x => x[0].op === 'branch' && (x[0].sub === h[1] || (Array.isArray(x[0].sub) && x[0].sub.includes(e))));
       if (par && par[0].condition && /\bmay have\b.*\bdeal\b.*\bdamage to them\b/.test(lc(par[0].condition.text))) par[0].rdCond = true;
