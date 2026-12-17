@@ -1857,6 +1857,7 @@ function apnap(g, seats) {
 function thatSeat(g, e, ctx, rd) {
   if (rd.thatIs === 'chosen' && g.table) return chooseOppNow(g, e, ctx);
   if (rd.thatIs === 'chosen_other') { const cp = (ctx.src && ctx.src.chosenPlayers) || [], v = ctx.evt && ctx.evt.victim; if (!v || !cp.includes(v)) return null; return seatOfGame(g, cp.find(h => h !== v)); }   // e2 (Sower of Discord: read/gain_life.js)
+  if (rd.thatIs === 'combat_attacker') { const T = g.table, h = T ? T.active : g; return h ? seatOfGame(g, h) : null; }   // T326 (read/lose_life.js: Souls of the Faultless)
   if (rd.thatIs === 'defending') { const d = F.defendingGame(g, ctx.src, ctx.evt && ctx.evt.obj); if (d && d !== 'many') return seatOfGame(g, d); }   // T114 (read/lose_life.js)
   if (rd.thatIs === 'attacker') { const ev = ctx.evt; if (!ev) return null; if (ev.obj && ev.obj.home) return seatOfGame(g, ev.obj.home); return ev.controller === 'opp' ? (ev.opp && !ev.opp.dead ? ev.opp : null) : g; }   // "that attacking player" (Curse of Chaos)
   const pick = (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e));
@@ -2176,6 +2177,26 @@ function drawToHand(g, e, ctx, rd) {
     return cs.length > 0;
   }
   if (!ctx.revealed) return skip(g, ctx, 'put into your hand: no cards were looked at');
+  // T326 (read/draw.js eachOppPick, Manifold Insights): each opponent from the next in turn order picks a different card of that kind
+  // for your hand (an AI opponent the one worth least to you; a person opponent is asked); the rest to the bottom in a random order
+  if (rd.eachOppPick) {
+    const left = ctx.revealed.filter(o => o.zone === 'library' && g.you.library.includes(o)), picked = [];
+    const fit = o => !picked.includes(o) && (rd.eachOppPick !== 'nonland' || !o.def.isLand);
+    const order = g.table ? g.table.orderFrom(g).filter(h => h !== g) : [];
+    for (const h of order) {
+      const cs = left.filter(fit); if (!cs.length) break;
+      const worst = (g.pilot.ai || g.pilot).chooseCards(g, cs, cs.length, 'hand').slice().reverse();
+      const pk = (h.isHuman ? (h.pilot.chooseCards(h, cs, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the card ${g.name} puts into their hand`) || []).find(o => cs.includes(o)) : null) || worst[0];
+      picked.push(pk); g.note(`    ${h.name} chooses ${pk.def.name}`);
+    }
+    for (const o of picked) g.move(o, 'hand');
+    const rest = left.filter(o => !picked.includes(o) && g.you.library.includes(o)), L = g.you.library; g.shuffle(rest);
+    for (const o of rest) L.splice(L.indexOf(o), 1);
+    L.push(...rest); g.dirty();
+    if (rest.length) g.note(`    ${g.name} puts the rest (${rest.length}) on the bottom of their library in a random order`);
+    ctx.last = picked; ctx.toHandWay = picked.slice(); ctx.revealed = null;
+    return picked.length > 0;
+  }
   let cands = ctx.revealed.filter(o => o.zone === 'library');
   let n;
   if (e.n && e.n.kind === 'count') { cands = cands.filter(o => F.matches(g, Object.assign({}, e.n.of, { zone: null }), o, ctx.src)); n = cands.length; }
@@ -2701,6 +2722,13 @@ const OPS = {
     const rd = rdDestroy(e, ctx);
     if (rd.form === 'unread') return skip(g, ctx, 'destroy not read: ' + rd.unread);
     if (rd.form === 'by') return false;                                     // totem armor's own words: Game#umbraSave does it
+    if (rd.form === 'granter') {                                            // T326 (read/destroy.js 'granter'): Heliod's Punishment
+      const gr = ctx.granter;
+      if (ctx.announcing) return !!gr;
+      if (!gr || gr.zone !== 'battlefield') return false;
+      const h = gr.home || g; if (!h.destroy(gr, rd.noRegen ? { noRegen: true } : undefined)) return false;
+      (ctx.died = ctx.died || []).push(gr); return true;
+    }
     // T326 (read/destroy.js 'linked_to_gy', Bronzebeak Foragers): a target card this permanent exiled, of mana value X, chosen
     // as the ability is put on the stack, to its owner's graveyard (still there and still of that value as it resolves)
     // T326 (read/destroy.js 'exiled_to_gy', Pull from Eternity): a target face-up card in any exile, to its owner's graveyard. The
@@ -5939,7 +5967,8 @@ const OPS = {
       objs = picks.slice(0, 1);
     } else {
       if (ctx.announcing) return false;
-      if (rd.from === 'self') objs = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : (ctx.src && rd.kind === 'time' && ctx.src.zone === 'exile' ? [ctx.src] : []);
+      if (rd.from === 'granter') {  const gr = ctx.granter; objs = gr && gr.zone === 'battlefield' ? [gr] : []; }   // T326: Heliod's Punishment
+      else if (rd.from === 'self') objs = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : (ctx.src && rd.kind === 'time' && ctx.src.zone === 'exile' ? [ctx.src] : []);
       else if (rd.from === 'each') { const tf = (e.target && e.target.object) || {}; const T = g.table; const all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf; objs = all.filter(o => (tf.controller !== 'you' || (o.home || g) === g) && F.matches(o.home || g, Object.assign({}, tf, { controller: null, all: null, types: tf.types && tf.types.length ? tf.types : null }), o, ctx.src)); }
       else if (rd.from === 'own_one') {   // T218 (Sanctuary Warden): one of its controller's permanents of rd.types with a counter, chosen
         const typeOk = o => rd.types.some(t => t === 'permanent' || o.def.types.has(t) || (t === 'creature' && g.isCreature(o)));
@@ -9546,6 +9575,35 @@ const OPS = {
     const rd = e.rd || RCH.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'choice not read: ' + String(rd.unread).slice(0, 80)); }
     if (rd.form === 'by') return false;   // T50: another part's code makes this choice (change_type's 'of your choice')
+    // T326 (Trial of Agony; read/choose.js 'one_of_two'): two target creatures one player (an opponent: rd.opp) controls, chosen as
+    // it is cast; as it resolves that player chooses one (the AI: one that survives the damage, else the one it would sacrifice
+    // first; the person is asked), it is dealt rd.dmg damage by this spell and the other can't block this turn. A target gone
+    // or illegal: the one left is the only choice; none: nothing happens (608.2b)
+    if (rd.form === 'one_of_two') {
+      const two = chosen(g, e, ctx, () => {
+        const c = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => h.isCreature(o) && (!rd.opp || h !== g) && legalTarget(g, o, ctx)));
+        const by = new Map(); for (const o of c) { const h = o.home || g; if (!by.has(h)) by.set(h, []); by.get(h).push(o); }
+        const ok = c.filter(o => by.get(o.home || g).length > 1);
+        const pick = g.pilot.chooseEnemyTargets(g, ok.filter(o => (o.home || g) !== g), 2, 'damage', () => ok) || [];
+        const h0 = pick[0] && (pick[0].home || g); const out = pick.filter(o => (o.home || g) === h0).slice(0, 2);
+        return out.length === 2 ? out : [];
+      });
+      if (ctx.announcing) return two.length === 2;
+      const live = two.filter(o => o.zone === 'battlefield' && legalTarget(g, o, ctx));
+      if (!live.length) { g.note(`    ${cardName(ctx)}: no target is still legal`); return false; }
+      const h = live[0].home || g, n = rd.dmg;
+      let one = live[0];
+      if (live.length > 1) {
+        if (h.isHuman && h.pilot.chooseCards) one = [].concat(h.pilot.chooseCards(h, live, 1, null, `${cardName(ctx)}: choose which of your creatures is dealt ${n} damage (the other can't block this turn)`) || []).find(x => live.includes(x)) || live[0];
+        else { const lasts = live.filter(o => h.chars(o).toughness - (o.damage || 0) > n && !(g.srcKw && ctx.src && g.srcKw(ctx.src).has('deathtouch')));
+          one = lasts[0] || [].concat((h.pilot.chooseSacrifice ? h.pilot.chooseSacrifice(h, live, 1, ctx.src) : null) || []).find(x => live.includes(x)) || live[0]; }
+      }
+      const other = two.find(o => o !== one && live.includes(o) && (o.home || g) === h) || null;
+      g.note(`    ${h.name} chooses ${one.def.name}${other ? `; ${other.def.name} can't block this turn` : ''}`);
+      dealOne(g, ctx.src, { obj: one }, n, {}, ctx);
+      if (other && other.zone === 'battlefield') { (other.home || g).addMod(other, { kw: 'cant_block', until: 'eot' }); if (g.table) g.table.crossDirty = true; }
+      return true;
+    }
     if (rd.form === 'attack_dir') {   // e2 (Teyo, read/choose.js): left is the next seat in turn order, right the one before
       if (ctx.announcing) return false;
       const T = g.table; if (!T) return false;
@@ -16449,7 +16507,11 @@ function runList0(g, list, ctx) {
       const otherwise = RB.isOtherwise(e.condition);
       const r = ctx.mayPay && ctx.mayPay.paid && RB.isDid(e.condition, ['you', 'they']) ? true
         : adaptFreeNow(g, e, ctx) ? true   // T36: Biomancer's Familiar's mark (rd.form 'adapt_free'): this adapt as though no counters
-        : otherwise ? (ctx.lastCond == null ? null : !ctx.lastCond) : F.condition(g, e.condition, ctx);
+        : otherwise ? (ctx.lastCond == null ? null : !ctx.lastCond)
+        // T326: a granted ability's clause about the permanent granting it ("… Then if it has no task counters on it, destroy
+        // Heliod's Punishment."): its "it" is that permanent (read/destroy.js 'granter')
+        : e.rd && e.rd.form === 'granter' && ctx.granter ? F.condition(g, e.condition, Object.assign({}, ctx, { src: ctx.granter }))
+        : F.condition(g, e.condition, ctx);
       if (!otherwise) ctx.lastCond = r;
       if (r === null) { g.skip(cardName(ctx), 'condition: ' + e.condition.text); ctx.prevDid = false; continue; }
       if (!r) { ctx.prevDid = false; continue; }

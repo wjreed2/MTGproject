@@ -297,6 +297,11 @@ function read(e, a, def, where, cl, bw, effs) {
   // T19: a wordless draw after "look at the top card of your library. If it's a <kind> card, you may reveal it and put it into
   // your hand" (Sarinth Steelseeker): that card, put into the hand, not drawn
   if (!t && e.n && e.n.kind === 'fixed' && e.n.value === 1 && /\blook at the top card of your library\. if it'?s an? [a-z ]+? card, you may reveal it and put it into your hand\b/.test(lc(at))) { rd.form = 'to_hand'; rd.who = 'you'; rd.zone = 'library'; rd.anaphor = 'it'; rd.afterReveal = true; return rd; }
+  // T326 (Manifold Insights): "Starting with the next opponent in turn order, each opponent chooses a different nonland card from
+  // among them. Put the chosen cards into your hand and the rest on the bottom of your library in a random order." (effects.js
+  // drawToHand eachOppPick: one card each, opponents in turn order; the rest to the bottom, shuffled)
+  if (/^starting with the next opponent in turn order, each opponent chooses a different nonland card from among them\. put the chosen cards into your hand and the rest on the bottom of your library in a random order$/.test(t)) {
+    rd.form = 'to_hand'; rd.who = 'you'; rd.zone = 'library'; rd.eachOppPick = 'nonland'; return rd; }
   if (e.zone_from === 'library' || e.zone_from === 'exile' || TO_HAND.test(t) || /^(?:the rest|one pile|that pile)$/.test(formula)) {
     rd.form = 'to_hand'; rd.who = 'you'; rd.zone = e.zone_from || 'library';
     // T326 (lock hole, Goblin Guide: "defending player reveals the top card of their library. If it's a land card, that player
