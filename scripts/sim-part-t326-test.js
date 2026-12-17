@@ -15582,5 +15582,27 @@ row('I shuffle my own library: no trigger', () => {
   H.cast('me:Rampant Growth', { pool: ['G', 'C'] }); H.settle();
   check('no trigger', !H.log(/Psychic Surgery triggers/).length, H.log(/Psychic Surgery/i, 4));
 });
+// (Kraul Harpooner: "choose up to one target creature you don't control with flying. This creature gets +X/+0 …, then you may have this
+// creature fight that creature." (read/fight.js vsKw: a flier, chosen as the trigger goes on the stack; the fight after the pump))
+console.log('Kraul Harpooner: enters: up to one target flier you don\'t control; +X/+0 (creature cards in your graveyard); may fight it');
+row("op's Serra Angel (4/4 flier) is fought after +2/+0: dead (3 power alone would not kill it); op's Hill Giant (no flying) untouched", () => {
+  const H = mk({ me: ['Kraul Harpooner', 'Gray Ogre', 'Craw Wurm'], op: ['Serra Angel', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const wd = H.put('op:Serra Angel'), hg = H.put('op:Hill Giant');
+  for (const n of ['Gray Ogre', 'Craw Wurm']) g.move(H.find('me:' + n, ['library', 'hand']), 'graveyard');
+  H.settle();
+  H.cast('me:Kraul Harpooner', { pool: ['G', 'C'] }); H.settle();
+  const k = g.bf.find(o => o.def.name === 'Kraul Harpooner');
+  check('Serra Angel died', wd.zone === 'graveyard', [wd.zone, H.log(/Harpooner|Drake|fight/i, 6)]);
+  check('Hill Giant untouched', hg.zone === 'battlefield' && !hg.damage, [hg.zone, hg.damage]);
+  check('the Angel dealt 4 back: the Harpooner died too', !k, [!!k]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no flier: no target, no fight; the pump still', () => {
+  const H = mk({ me: ['Kraul Harpooner', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('op:Hill Giant'); g.move(H.find('me:Gray Ogre', ['library', 'hand']), 'graveyard'); H.settle();
+  H.cast('me:Kraul Harpooner', { pool: ['G', 'C'] }); H.settle();
+  const k = g.bf.find(o => o.def.name === 'Kraul Harpooner');
+  check('Hill Giant untouched, Harpooner 4/2', hg.zone === 'battlefield' && !hg.damage && !!k && g.chars(k).power === 4, [hg.damage, k && g.chars(k).power, H.log(/Harpooner|fight/i, 6)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

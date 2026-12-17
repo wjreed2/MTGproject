@@ -4122,7 +4122,8 @@ const OPS = {
       : rd.vs === 'token' ? all().filter(o => o.isToken)
       : rd.vs === 'other' ? all().filter(o => o !== ref) : all()).filter(canAim)
       .filter(o => !rd.sameMv || (!!ref && (o.def.mv || 0) === (ref.def.mv || 0)))   // T326 batch 11 (Boxing Ring): "with the same mana value"
-      .filter(o => !rd.notSub || !F.subsOf(o.home || g, o).includes(rd.notSub));   // T326 (Ulrich: "target non-Werewolf creature …")
+      .filter(o => !rd.notSub || !F.subsOf(o.home || g, o).includes(rd.notSub))   // T326 (Ulrich: "target non-Werewolf creature …")
+      .filter(o => !rd.vsKw || (o.home || g).hasKw(o, rd.vsKw));   // T326 (read/fight.js vsKw, Kraul Harpooner: "with flying")
     const lethal = o => !!ref && (ref.home || g).chars(ref).keywords.has('deathtouch') ? pw(ref) > 0 : !!ref && (o.home || g).chars(o).toughness - o.damage <= pw(ref);
     // T326 (read/fight.js 'random_player', Strax): a player chosen at random as it resolves, then the reflexive trigger's target:
     // another creature that player controls (one must be chosen when there is one)
@@ -4139,6 +4140,9 @@ const OPS = {
       const c = cands(), foe = c.filter(o => (o.home || g) !== g);
       let p = (g.pilot.chooseEnemyTargets(g, (g.isHuman ? c : foe.filter(lethal)), 1, 'damage', () => (g.isHuman ? c : foe.length ? foe : c)) || []).filter(o => c.includes(o)).slice(0, 1);
       if (!p.length && !rd.upTo && !rd.may && c.length && !g.isHuman) p = [(foe.length ? foe : c).slice().sort((a, b) => pw(a) - pw(b))[0]];
+      // T326 (Kraul Harpooner: the target chosen before a pump, the fight a may): the AI takes the foe most easily killed (it may
+      // still decline the fight as it resolves)
+      if (!p.length && rd.may && rd.upTo && foe.length && !g.isHuman) { const left = o => (o.home || g).chars(o).toughness - (o.damage || 0); p = [foe.slice().sort((a, b) => left(a) - left(b))[0]]; }
       return p;
     });
     if (ctx.announcing) return false;
@@ -4150,6 +4154,7 @@ const OPS = {
     // the state-based actions to the end of the resolution, the loser's death hid the repeat
     if ((ctx.fought || (ctx.fought = [])).some(x => x[0] === mine && x[1] === o && x[2] !== e && (!e.text || !x[3] || x[3] === e.text))) return false;
     ctx.fought.push([mine, o, e, e.text || '']);
+    if (rd.may && !g.isHuman && !lethal(o)) { g.note(`    ${mine.def.name} does not fight ${o.def.name}`); return false; }   // T326: the AI fights when it kills
     if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `${mine.def.name} fights ${o.def.name}`)) return false;
     const back = pw(o), fwd = pw(mine);
     g.note(`    ${mine.def.name} fights ${(o.home || g) !== g ? o.home.name + "'s " : ''}${o.def.name}`);
