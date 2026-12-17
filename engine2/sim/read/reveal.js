@@ -67,6 +67,9 @@ function read(e, a, def, cl) {
   const words = clean(VERB[e.op].test(own) || !cl || (own && /\bthe rest\b/.test(own)) ? own : cl, def).replace(/\.$/, '');
   const rd = { key, own, words, form: null, pub: e.op === 'reveal' };
   e.rd = rd;
+  // T326 (Vault 11: Voter's Dilemma): "Each player secretly votes for …, then those votes are revealed." filed as a reveal: the vote
+  // itself (read/vote.js; effects.js voteAt casts and reveals it as the ability starts to resolve)
+  if (e.op === 'reveal' && /\bsecretly votes for\b.*\bthen those votes are revealed$/.test(words)) { const V = require('./vote').of(a && a.text); if (V && !V.unread && V.secret) { rd.form = 'vote'; return rd; } }
   // T344 (Sauron's Ransom): "Choose an opponent. They look at the top four cards of your library and separate them into a
   // face-down pile and a face-up pile. Put one pile into your hand and the other into your graveyard.": that opponent (chosen as
   // it resolves, no target) separates them; you choose a pile not seeing the face-down one's cards (effects.js downPiles). The
@@ -380,6 +383,15 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Expert-Level Safe): "You and target opponent each secretly choose 1, 2, or 3. Then those choices are revealed.": the target
   // chosen as it is activated, the numbers as it resolves (effects.js reveal 'secret_num': ctx.secretMatch; read/branch.js 'secret_match')
   if (/^you and target opponent each secretly choose 1, 2, or 3\. then those choices are revealed$/.test(w)) return set('secret_num', { pub: true });
+  // T326 (Tunnel Vision): "Choose a card name. Target player reveals cards from the top of their library until a card with that name
+  // is revealed. If it is, that player puts the rest of the revealed cards into their graveyard and puts the card with the chosen
+  // name on top of their library. Otherwise, the player shuffles.": all of it (effects.js reveal 'name_until'; the branch after it
+  // is its words, claimed)
+  if (/^target player reveals cards from the top of their library until a card with that name is revealed$/.test(w) && /^choose a card name\. target player reveals cards from the top of their library until a card with that name is revealed\. if it is, that player puts the rest of the revealed cards into their graveyard and puts the card with the chosen name on top of their library\. otherwise, the player shuffles\.?$/.test(at || '')) {
+    const L = (a && a.effects) || [], i = L.indexOf(e);
+    if (i >= 0) for (const x of L.slice(i + 1)) if (x && x.op === 'branch') claim(x);
+    return set('name_until', { pub: true });
+  }
   // T326 (Conundrum Sphinx): "each player chooses a card name. Then each player reveals the top card of their library. If the card a
   // player revealed has the name they chose, that player puts it into their hand. If it doesn't, that player puts it on the bottom of
   // their library.": all of it (effects.js reveal 'name_top_each'); the two branches after it are its words (claimed)

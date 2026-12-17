@@ -364,8 +364,11 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (/\btapped and attacking\b/.test(t) && !rd.attacking) { rd.tapped = true; rd.attacking = 'src'; }
     // who creates them
     if (/^its controller creates\b/.test(t)) rd.who = 'controller';
+    // T326 (Lucy MacLean, Positively Armed): "you may have target player other than its controller create a token that's a copy of it":
+    // a player other than the entering token's controller makes the copy (effects.js tokenCopies 'target_other'; the AI: see there)
+    else if (/^you may have target player other than its controller create a token that'?s a copy of it\b/.test(t) && rd.copy.of === 'evt') { rd.who = 'target_other'; rd.may = true; }
     else if (/^(?:each opponent|target opponent|target player|each player|each of your teammates|each friend|you may have target player)\b/.test(t) && !['each_opponent', 'target_opponent', 'target_player', 'each_player'].includes(e.target && e.target.who)) return unread('who creates the copy: ' + t);
-    else if (/^(?:each of your teammates|each friend|you may have target player other than)\b/.test(t)) return unread('who creates the copy: ' + t);
+    else if (/^(?:each of your teammates|each friend|you may have target player other than)\b/.test(t) && rd.who !== 'target_other') return unread('who creates the copy: ' + t);
     // words create_token's copy reading leaves to other effects of the ability ("attached to …", "that attacks …")
     if (/\battached to\b/.test(t)) return unread('token copy attached: ' + t);
     if (/\bfor each (?:creature|opponent|of)\b/.test(t) && !rd.copy.eachOpp) return unread('token copy for each: ' + t);

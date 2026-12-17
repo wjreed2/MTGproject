@@ -48,7 +48,7 @@ function interpretText(text) {
   // T21: "that's one or more colors" / "that are one or more colors" (Ugin, the Spirit Dragon; Ugin, the Ineffable): colored (105.2)
   // T69: "each permanent with the most votes or tied for most votes" (Council's Judgment): the objects the ability's own vote
   // put on top (effects.js runVote ctx.votes.top), as the effect resolves
-  eat(/\b(?:with )?the most votes or tied for (?:the )?most votes\b/g, (g, o) => { const rc = (g.table || g).runCtx; return !!(rc && rc.votes && rc.votes.top && rc.votes.top.includes(o)); });
+  eat(/\b(?:with )?(?:the )?most votes or tied for (?:the )?most votes\b/g, (g, o) => { const rc = (g.table || g).runCtx; return !!(rc && rc.votes && rc.votes.top && rc.votes.top.includes(o)); });
   eat(/\b(?:that's|that is|that are) one or more colou?rs\b/g, (g, o) => (o.def.colors || []).length > 0);
   eat(/\bwhose power and toughness (?:aren'?t|are not) equal\b/g, (g, o) => { const ch = (o.home || g).chars(o); return ch.power !== ch.toughness; });   // T326 (Gilt-Leaf Winnower)
   eat(/\b(?:that|which) (?:isn'?t|is not|aren'?t|are not) all colou?rs\b/g, (g, o) => (o.def.colors || []).length < 5);   // T306 (Iridian Maelstrom)
@@ -1152,6 +1152,8 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'devoured') { const o = src || (ctx && ctx.obj); if (!o) return null; return (o.devoured || []).filter(x => r.kind === 'permanent' || (x.def && x.def.types && x.def.types.has(r.kind))).length; }   // T255 (Skullmulcher: Game#_entered obj.devoured, the permanents as they were sacrificed)
   if (r.what === 'count' && r.count === 'convoked') { const o = src || (ctx && ctx.obj); return o && Array.isArray(o.convokedWith) ? o.convokedWith.length : (o ? 0 : null); }   // T213 (Ancient Imperiosaur)
   if (r.what === 'speed') return g.speed || 0;   // T139: 'your speed' (Momentum Breaker)
+  if (r.what === 'guessed_num') return ctx && typeof ctx.guessedNum === 'number' ? ctx.guessedNum : null;   // T326 (The Toymaker's Trap)
+  if (r.what === 'cond_diff') return ctx && typeof ctx.condDiff === 'number' ? ctx.condDiff : null;   // T326 (Waking the Trolls)
   if (r.what === 'land_gap') { const lands = h => (h.landCount ? h.landCount() : h.bf.filter(x => x.def.isLand).length), mine = lands(g); return Math.max(0, ...(g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).map(h => lands(h) - mine)); }   // T326 (Boreas Charger): the opponent chosen is the one who leads by the most
   if (r.what === 'kicked') return (src && src.kicked) || 0;   // T139: 'for each time <its name> was kicked' (Spell Contortion)
   // T139: the base of a wrapped player count ('1 life for each player': Benediction of Moons): the players still in the game
@@ -2265,10 +2267,20 @@ function evalRd(g, rd, ctx, src) {
     case 'searched_not_named': { const c = ctx && [].concat(ctx.last || [])[0]; if (!c || !c.def || !ctx.tpName) return false; return c.def.types.has(rd.type) && c.def.name !== ctx.tpName; }   // T326 (Sphinx Ambassador)
     case 'bid_won': if (ctx && ctx.announcing) return true; return ctx && ctx.bidWon != null ? !!ctx.bidWon : undefined;   // T326 (Mages' Contest: as it is cast, the counter's target is chosen, 601.2c)
     case 'secret_match': return ctx && ctx.secretMatch != null ? !!ctx.secretMatch : undefined;   // T326 (Expert-Level Safe)
-    case 'guessed_right': return ctx && ctx.guessedRight != null ? !!ctx.guessedRight : undefined;   // T326 (Gollum)
+    case 'self_dealt': { const o = src || (ctx && ctx.src); if (!o) return undefined; const k = g.dmgKey(); return (o.dealtAmtKey === k ? o.dealtAmt || 0 : 0) >= rd.n; }   // T326 (Chandra, Fire of Kaladesh)
+    case 'revealed_shares_type': { if (!ctx || ctx.announcing) return undefined; const sp = ctx.evt && ctx.evt.obj; if (!sp) return false;   // T326 (Gandalf, Westward Voyager)
+      const CT = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'], st = CT.filter(t => sp.def.types.has(t));
+      return [].concat(ctx.revealed || []).some(o => o && o.def && st.some(t => o.def.types.has(t))); }
+    case 'friend_foe': return true;   // T326 (Virtus's Maneuver: the choice is read into the effects under it)
+    case 'opp_made_way': return ctx && !ctx.announcing ? (ctx.copyMakers || []).some(h => h !== g) : undefined;   // T326 (Lucy MacLean)
+    case 'evt_targets': { if (!ctx || !ctx.evt || !ctx.evt.obj) return undefined; const sp = ctx.evt.obj, it = (g.casting && g.casting.obj === sp && g.casting) || (g.table ? g.table.stack : []).find(x => x.obj === sp); if (!it) return false; return stackTargets(it).some(x => x && (x.you || (x.def && x.zone === 'battlefield'))); }   // T326 (Shiko and Narset: a player (a seat) or a permanent)
+    case 'top_lesser_mv': { if (!ctx || ctx.announcing) return undefined; const c = [].concat(ctx.revealed || []).find(o => o && o.zone === 'library') || g.you.library[0], sp = ctx.evt && ctx.evt.obj; if (!c || !sp) return false; return !c.def.isLand && (c.def.mv || 0) < ((sp.def && sp.def.mv) || 0) + (sp.castX || 0); }   // T326 (Rashmi)
+    case 'moved_way': return ctx && !ctx.announcing ? (ctx.movedWay || 0) > 0 : undefined;   // T326 (Black Panther)
+    case 'guessed_right': return ctx && ctx.guessedRight != null ? !!ctx.guessedRight !== !!rd.neg : (ctx && ctx.guessedRight === null && !ctx.announcing ? false : undefined);   // (null: no guess was made, neither branch)   // T326 (Gollum)
     case 'mv_guess': return false;   // T326 (Master of Predicaments): effects.js runList plays the choice, the guess and the cast
     case 'die_parity': return false;   // T326 (Attempted Murder): effects.js repeat 'dice_parity' runs these steps itself
-    case 'die_result': { const r = ctx && (ctx.dieResult != null ? ctx.dieResult : ctx.evt && ctx.evt.event === 'die_roll' ? ctx.evt.amount : null); if (r == null) return undefined;   // (T326 Monoxa: in a "whenever you roll" trigger, that roll)
+    case 'die_result': { if (rd.any) { const ev = ctx && ctx.evt; if (!ev || ev.event !== 'die_roll') return undefined; const rs = ev.batch && ev.batch.events ? ev.batch.events.map(x => x.amount) : [ev.amount]; return rs.some(r => typeof r === 'number' && r >= rd.n); }   // T326 (Farideh: any die of the roll)
+      const r = ctx && (ctx.dieResult != null ? ctx.dieResult : ctx.evt && ctx.evt.event === 'die_roll' ? ctx.evt.amount : null); if (r == null) return undefined;   // (T326 Monoxa: in a "whenever you roll" trigger, that roll)
       if (rd.gtDmg) { const d = ctx.evt && ctx.evt.amount; return r === rd.orIs || (d != null && r > d); }   // T326 (Sword of Hours)
       if (rd.eqMv) { const o = src || ctx.src; return !!o && r === ((o.def && o.def.mv) || 0); }   // T326 (Captain Rex Nebula)
       return rd.op === '=' ? r === rd.n : rd.op === '<=' ? r <= rd.n : r >= rd.n; }   // effects.js roll_die (rd.mod)
@@ -2458,6 +2470,16 @@ function evalRd(g, rd, ctx, src) {
       const used = new Set(), ok = rd.want.every(c => { const i = o.spentAs.findIndex((u, j) => !used.has(j) && String(u).includes(c)); if (i < 0) return false; used.add(i); return true; });
       return rd.neg ? !ok : ok; }
     case 'mana_spent': { const o = evo || src; if (!o) return undefined; const ok = (o.manaSpent || 0) >= rd.n; return rd.neg ? !ok : ok; }
+    // T326 (Promising Stairs): the names of the unlocked doors of the Rooms this player controls (709.5): a fully unlocked Room's
+    // two halves; else the door it was cast as (its def)
+    case 'energy_paid': return ctx && ctx.energyPaid != null ? ctx.energyPaid >= rd.n : undefined;   // T326 (Wheel of Potential)
+    case 'no_votes': return ctx && ctx.votes ? ctx.votes.top.length === 0 : undefined;   // T326 (Vault 11)
+    case 'exiled_with_mvs': { const o = src || (ctx && ctx.src); if (!o) return undefined; const mvs = new Set();   // T326 (Azor's Gateway)
+      for (const h of (g.table ? g.table.games : [g])) for (const x of h.you.exile) if (x.exiledWith === o) mvs.add((x.def && x.def.mv) || 0);
+      return mvs.size >= rd.n; }
+    case 'room_door_names': { const ns = new Set(); const half = d => String((d && d.name) || '').split(' // ')[0];
+      for (const o of g.bf) { if (!o.def || !(o.def.isRoom || (o.unlocked && o.frontDef && o.frontDef.isRoom)) || o.phasedOut) continue; if (o.unlocked) { const f = o.frontDef || o.def; ns.add(half(f)); if (f.backDef) ns.add(half(f.backDef)); } else ns.add(half(o.def)); }
+      return ns.size >= rd.n; }
     case 'gy_count': {
       const one = (o, w) => w === 'permanent' ? o.def.isPermanent : w === 'historic' ? (o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'))
         : w === 'nonland' ? !o.def.isLand : o.def.types.has(w) || o.def.subLc.includes(w) || o.def.subLc.includes(w.replace(/s$/, ''));
@@ -2479,7 +2501,7 @@ function evalRd(g, rd, ctx, src) {
     case 'gy_mvs': { const r = new Set(g.you.graveyard.map(o => o.def.mv || 0)).size >= rd.n; return rd.neg ? !r : r; }
     case 'opp_gy': return g.table ? g.livingOpps().some(p => p.game && p.game.you.graveyard.length >= rd.n) : false;
     case 'pool': return (g.you.pool || []).length >= rd.n;   // T31 (Ozai): unspent mana, each unit in the pool
-    case 'hand': return CMP[rd.cmp](g.you.hand.length, rd.n);
+    case 'hand': return CMP[rd.cmp](rd.type ? g.you.hand.filter(o => o.def.types.has(rd.type)).length : g.you.hand.length, rd.n);   // (T326 rd.type: Sasaya)
     case 'ctr_moved': return g.turnLog('ctrRemoved').some(x => x.kind === rd.kind) || (g.table ? g.table.games : [g]).some(h => h.turnLog('gyCtr').some(x => x.kinds.includes(rd.kind)));   // e2 (Churning Reservoir)
     case 'no_cdmg_since_turn': return g.cdmgSeq == null || g.cdmgSeq < (g.turnSeq || 0) - 1;   // e2 (Marchesa): hit during or after your last turn: no
     case 'distinct_lands': return new Set(g.bf.filter(o => g.isLandObj(o) && rd.kinds.some(k => (k === 'basic' ? o.def.supertypes && o.def.supertypes.has('basic') : hasSub(g, o, k)))).map(o => o.def.name)).size >= rd.n;   // e2 (Monument to Perfection)
@@ -2492,6 +2514,7 @@ function evalRd(g, rd, ctx, src) {
     case 'and': { let all = true; for (const p of rd.parts) { const v = evalRd(g, p, ctx, src); if (v == null) return undefined; if (!v) all = false; } return all; }   // T5 (read/branch.js: a Siege mode + its own "if")
     case 'spent_gt_power': { const o = evo; if (!o || o.manaSpent == null || !src) return undefined; return o.manaSpent > (src.home || g).chars(src).power; }   // T5 (Liberator)
     case 'opp_more': { const mine = g.bf.filter(o => o.def.isLand).length;
+      if (rd.target && rd.fewer) { const p = ctx && ctx.tpNow; if (!p) return false; const h = p.self ? g : p.opp && p.opp.game; if (!h) return false; const th = h.bf.filter(o => o.def.isLand).length; ctx.condDiff = Math.max(0, mine - th); return th < mine; }   // T326 (Waking the Trolls; ctx.condDiff: "equal to the difference")
       if (rd.target) { const p = ctx && ctx.tpNow; if (!p) return false; const h = p.self ? g : p.opp && p.opp.game; return !!h && h.bf.filter(o => o.def.isLand).length > mine; }   // T211 (Tithe)
       return g.livingOpps().some(p => p.lands > mine); }
     // each mana symbol of the colour(s) among the mana costs of the permanents you control, a hybrid symbol of both colours once (700.5)
@@ -2969,7 +2992,7 @@ function condition(g, cond, ctx) {
   const mm = /^([a-z0-9_+\/]+)(>=|<=|==|=|>|<)(\d+)$/.exec(metric);
   // (T27: the data's metric counts the caster's own; a reading that names another player ("if its controller has three or
   // more poison counters", Bring the Ending) is evaluated from its words)
-  if (mm && !(RB.read(cond) && (RB.read(cond).k === 'poison' || RB.read(cond).k === 'that_pl' || RB.read(cond).k === 'any_gy' || RB.read(cond).k === 'zone_any'))) {   // (T117 zone_any: "if a graveyard has twenty or more cards in it" is any player's)   // (T79: the metric counts the caster's own hand / life; 'that player has …' is another player's (Davriel, Misers' Cage))
+  if (mm && !(RB.read(cond) && (RB.read(cond).k === 'poison' || RB.read(cond).k === 'that_pl' || RB.read(cond).k === 'any_gy' || RB.read(cond).k === 'zone_any' || RB.read(cond).k === 'room_door_names'))) {   // (T117 zone_any: "if a graveyard has twenty or more cards in it" is any player's)   // (T79: the metric counts the caster's own hand / life; 'that player has …' is another player's (Davriel, Misers' Cage))
     const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   { const rd = RB.read(cond); if (rd && rd.k !== 'text') { const r = evalRd(g, rd, ctx, src); if (r !== undefined) return r; } }
   // T326: "Whenever you cast an instant or sorcery spell, if it targets one or more other permanents you control" (Orvar, the

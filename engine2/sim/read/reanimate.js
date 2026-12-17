@@ -359,6 +359,9 @@ function grammar(rd, w) {
   // Shepherd): the object after the destination; which cards is the data's qualifier (filter.js gyFromBf)
   s = s.replace(/^(you may )?return to your hand (all [a-z ]+? cards) that were put into your graveyard from the battlefield this turn$/, (_, may, o) => (may || '') + 'return ' + o + ' from your graveyard to your hand');
   // the subject: "each player returns …", "that player returns …", "you return …"
+  // (T326 Virtus's Maneuver: "each friend" is you, as read/sacrifice_forced.js reads "each foe" as each opponent: friend or foe, 701.x)
+  s = s.replace(/^each friend (?=(?:returns?) an? [a-z]+ card from their graveyard to their hand$)/, 'you ').replace(/^you (?=returns an? [a-z]+ card from their graveyard to their hand$)/, 'you ');
+  s = s.replace(/^you returns (an? [a-z]+ card) from their graveyard to their hand$/, 'you return $1 from your graveyard to your hand');
   s = s.replace(/^(each player|that player|target player|each opponent|each other player|you) (?=(?:may )?(?:returns?|puts?|shuffles?)\b)/, (_, w) => { rd.who = w === 'you' ? 'you' : w === 'each other player' ? 'each_opponent' : w.replace(' ', '_'); return ''; });   // (T326: "each other player may return …", Enslaved Horror: each opponent, from their own graveyard)
   // T326: "Target opponent puts a creature card of their choice from their graveyard onto the battlefield under your control"
   // (Visions of Dread): that opponent chooses one from their own graveyard; it comes under your control (effects.js opp_choose)

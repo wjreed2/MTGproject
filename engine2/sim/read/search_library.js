@@ -146,6 +146,7 @@ function qualOf(q, find) {
   if ((m = eat(/\s+named ~/))) find.name = 'self';
   else if ((m = eat(/\s+named ([a-z0-9][a-z0-9 ,'-]*?)(?=$| with )/))) find.name = m[1].trim();
   if (eat(/\s+(?:with|that have) different names/)) find.diffNames = true;
+  if (eat(/\s+with different powers/)) find.diffPowers = true;   // T326 (Threats Undetected: effects.js search, one card for each power)
   // T326: "a creature card with the same total power and toughness" (Wild Pair): the trigger's creature's power plus toughness, as
   // it is on the battlefield (the handler's env.ptTotal); a card in the library by its printed numbers
   if (eat(/\s+with the same total power and toughness(?=$| )/)) find.samePT = true;
@@ -263,7 +264,7 @@ function searchWords(s, rd, e) {
   if (each) find.each = each;
   if (orKw) find.orKw = orKw;
   if (manaAlt) { find.alts = manaAlt.alts; desc.any = false; }
-  if (desc.any && !find.sameName && !find.nameOf && !find.kw && !find.mvIn && !find.statOr && !find.mv && !find.name && !find.basicType && !find.notNamesOf && !find.totalMv && !find.diffNames && !find.shareColour && !find.notSelf && !find.shareSac) find.any = true;
+  if (desc.any && !find.sameName && !find.nameOf && !find.kw && !find.mvIn && !find.statOr && !find.mv && !find.name && !find.basicType && !find.notNamesOf && !find.totalMv && !find.diffNames && !find.diffPowers && !find.shareColour && !find.notSelf && !find.shareSac) find.any = true;
   rd.find = find;
   return actions(rest.slice(f[0].length), rd, 'search');
 }
@@ -662,7 +663,9 @@ function read(e, a, def, done) {
         for (const x of xs) if (x.op === 'branch') Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); }
       // T326 (Realms Uncharted): "… and reveal them. An opponent chooses two of those cards. Put the chosen cards into your graveyard
       // and the rest into your hand. Then shuffle.": an opponent the controller picks as it resolves (oppSplit.anyOpp), as above
-      const os3 = !rd.unread && rd.to == null && rd.reveal && i >= 0 && /^an opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))\. put the chosen cards? into your (hand|graveyard) and the rest into your (hand|graveyard)\.(?: then shuffle\.?)?$/.exec(lj);
+      // (T326 Threats Undetected: "… Shuffle the chosen cards into your library and put the rest into your hand.": chosen 'library')
+      const os3 = !rd.unread && rd.to == null && rd.reveal && i >= 0 && (/^an opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))\. put the chosen cards? into your (hand|graveyard) and the rest into your (hand|graveyard)\.(?: then shuffle\.?)?$/.exec(lj)
+        || (m => m && [m[0], m[1], 'library', 'hand'])(/^an opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))\. shuffle the chosen cards? into your library and put the rest into your hand\.?$/.exec(lj)));
       if (os3 && os3[2] !== os3[3]) { rd.to = 'oppSplit'; rd.oppSplit = { n: numOf(os3[1]), chosen: os3[2], rest: os3[3], anyOpp: true }; rd.shuffle = true;
         const xs = []; const fl = ys => { for (const y of ys || []) if (y) { xs.push(y); fl(y.sub); } }; fl(a && a.effects);
         for (const x of xs) if (x !== e && x.op !== 'reveal' && x.op !== 'branch') { Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' }; }

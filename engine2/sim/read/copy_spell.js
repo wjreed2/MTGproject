@@ -111,6 +111,9 @@ function classify(e, rd, w0, a, def) {
   // wordless copy under it: casualty's (def.casualty: Game#castable / cast copy the spell), never a copy of this ability's own
   if (!w && !lc(e.text).trim() && def && def.casualty && /^casualty (?:\d+|x)\b/.test(lc(a && a.text).trim())) return set('by', { by: 'casualty' });
   if (!w) return unread('(no words)');
+  // T326 (Mysterious Stranger): "choose one of them at random and copy it. You may cast the copy without paying its mana cost.": one of
+  // the cards exiled this way at random (effects.js 'rand_pick' narrows ctx.last); the next clause casts its copy (read/play_from_zone.js copyAfter)
+  if (/^choose one of them at random and copy it$/.test(w) && /\. you may cast the copy without paying its mana cost\.?$/.test(lc(a && a.text))) return set('rand_pick');
   // T326: "copy it if you control a planeswalker, Cleric, Druid, Shaman, Warlock, or Wizard" (Mentor's Guidance): checked as it
   // resolves (rd.ifCtl: card types / subtypes, any one of them among the permanents you control)
   { const ic = /^(copy it) if you control (?:an? )?([a-z ,]+)$/.exec(w);
@@ -158,9 +161,14 @@ function classify(e, rd, w0, a, def) {
   w = w.replace(/^if you do,? /, '').replace(/, then return it to its owner'?s hand$/, '');
   rd.newTargets = NEW_T.test(w) || NEW_T.test(at) ? 'may' : 'keep';
   rd.copier = 'you'; rd.may = false; rd.once = /\bdo this only once each turn\b/.test(w) || /\bdo this only once each turn\b/.test(at); rd.except = null; rd.n = { k: 'fixed', n: 1 };
+  // (T326 Gandalf, Westward Voyager: "…, and each opponent draws a card" is the draw beside it in the data)
+  if (/, and each opponent draws a card$/.test(w) && a && (a.effects || []).some(b => b && b.op === 'branch' && (b.sub || []).includes(e) && b.sub.some(x => x && x !== e && x.op === 'draw'))) w = w.replace(/, and each opponent draws a card$/, '');
   w = w.replace(/\.\s*(?:you may choose new targets for the cop(?:y|ies)|do this only once each turn)\b.*$/, '')
     .replace(/,? (?:and )?(?:you )?may choose (?:a )?new targets? for (?:the|that|their) cop(?:y|ies)$/, '')
     .replace(/\. do this only once each turn$/, '').trim();
+  // T326 (Shiko and Narset, Unified): "copy that spell if it targets a permanent or player, and you may choose new targets": the data
+  // filed the condition as the branch around this copy (read/branch.js 'evt_targets')
+  if (/^copy that spell if it targets a permanent or player$/.test(w) && a && (a.effects || []).some(b => b && b.op === 'branch' && (b.sub || []).includes(e) && /^if it targets a permanent or player$/i.test(String((b.condition && b.condition.text) || '').trim()))) w = 'copy that spell';
   // T151: "copy the next [instant or sorcery] spell [with mana value N or less] you cast this turn when you cast it" (Flamehold
   // Grappler, Tzaangor Shaman), "When you next cast an instant or sorcery spell this turn, copy it" (Rimefire Torque): a delayed
   // trigger for the rest of the turn, once (603.7c; effects.js makes it: form 'next', kinds, mvLe). Not when the ability copies

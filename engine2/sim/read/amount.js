@@ -602,7 +602,8 @@ function readOf(n) {
   if (n.kind === 'x' && core(words) === 'x') return { what: 'x', from: 'paid', words };
   if (!words) return n.kind === 'x' ? { what: 'x', from: 'paid' } : { what: 'special', unread: '(no words)' };
   const s = core(words);
-  if (/^the difference between the number of lands the chosen opponent controls and the number of lands you control$/.test(s)) return { what: 'land_gap' };   // T326 (Boreas Charger: read/search_library.js landGap)
+  if (/^the difference between the number of lands the chosen opponent controls and the number of lands you control$/.test(s)) return { what: 'land_gap' };
+  if (/^(?:equal to )?the number (?:they|that player) guessed$/.test(s)) return { what: 'guessed_num', words };   // T326 (The Toymaker's Trap: effects.js choose 'guess_num', ctx.guessedNum)   // T326 (Boreas Charger: read/search_library.js landGap)
   // T47: '<count> plus <count>' (Ajani, Strength of the Pride; Hobbit's Sting; War Report): the sum; read only when each part is
   // read by a family of its own (the older branches read 'the number of creatures you control' out of the whole and dropped
   // the rest: a silent wrong number); otherwise unread
@@ -1159,6 +1160,10 @@ function parse(def) {
   // difference." (Hit the Mother Lode): N minus the discovered card's mana value (effects.js discover: ctx.discovered)
   { const dm = /\bdiscover (\d+)\. if the discovered card'?s mana value is less than (\d+), [^.]*\bequal to the difference\b/.exec(t);
     if (dm && dm[1] === dm[2]) each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && /^(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'diff', of: 'discoverGap', n: +dm[1], words: e.n.formula, lock: r.lock }; }); }
+  // T326 (Waking the Trolls): "If they control fewer lands than you, you create a number of … equal to the difference": the gap that
+  // condition measured (filter.js ctx.condDiff, set as the condition is checked)
+  if (/\bif they control fewer lands than you, [^.]*\bequal to the difference\b/.test(t))
+    each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && /^(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'cond_diff', words: e.n.formula, lock: r.lock }; });
   // T6: "if the amount of mana spent to cast it was less than its mana value, target opponent loses life equal to the difference"
   // (Ancient Cellarspawn): the spell's mana value minus the mana spent on it (the trigger's spell, Game#settleSpent manaSpent)
   if (/\bif the amount of mana spent to cast it was less than its mana value\b[^.]*\bequal to the difference\b/.test(t))

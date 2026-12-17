@@ -77,7 +77,8 @@ for (const name of ['Nesting Dovehawk', 'Securitron Squadron', 'Leonardo, the Ba
   check(`${name}: two tokens -> ${once ? 1 : 2}`, n(S) === (once ? 1 : 2), { got: n(S), skips: sk(P.g, name) });
   seen = []; take = P.take; alarm(P.o); settle(P.t);
   const any = /^Lucy/.test(name);
-  check(`${name}: an opponent's tokens -> ${any ? 2 : 0}`, n(S) === (any ? 2 : 0), n(S));
+  // (T326: Lucy has me make a copy of an opponent's token, once each turn: that copy entering is a third token, a third trigger)
+  check(`${name}: an opponent's tokens -> ${any ? 3 : 0}`, n(S) === (any ? 3 : 0), n(S));
 }
 // "whenever one or more tokens your opponents control enter" (Kambal): theirs only, once per batch
 { const P = P0(['Kambal, Profiteering Mayor', 'Raise the Alarm'], ['Hill Giant', 'Raise the Alarm']);

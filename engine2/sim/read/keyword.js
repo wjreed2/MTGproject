@@ -672,6 +672,17 @@ SPECIAL.escalate = (def, lines) => {
   if (!ls.length && def.kwStub) return { param: null, restriction: null, cost: null, n: 1 };
   return { unread: ls[0] || lines.find(l => /escalate/i.test(l)) || '(no printed line)' };
 };
+// T326: teamwork N ("Teamwork 5"): the data's additional cost "you may tap any number of creatures you control with total power N
+// or more" read by read/cost.js as opt_kw 'teamwork' with the same N (Game#cast taps them, obj.addPaid; branch.js 'paid'
+// reads "if this spell was cast using teamwork"). Any other wording, or no such cost line, is unread.
+SPECIAL.teamwork = (def, lines) => {
+  const ls = lines.filter(l => /^teamwork\b/i.test(l.trim()));
+  const m = ls.length === 1 && /^teamwork (\d+)\.?(?:\s*\(.*\))?$/i.exec(ls[0].trim());
+  const RC = require('./cost');
+  const ok = m && (def.additional || []).some(ac => { const r = RC.additional(ac, def); return r && r.kind === 'opt_kw' && r.act === 'teamwork' && r.n === +m[1]; });
+  return ok ? { param: +m[1], restriction: null, cost: null, n: 1 } : { unread: ls[0] || lines.find(l => /teamwork/i.test(l)) || '(no printed line)' };
+};
+DONE.push('teamwork');
 // K8b: casualty (702.153a): "Casualty N" (rd.param N), or Ob Nixilis's "Casualty X. The copy isn't legendary and has starting
 // loyalty X." (rd.param 'X'); it must agree with def.casualty (cards.js spliceCipherCasualty, which Game#castable / cast run).
 SPECIAL.casualty = (def, lines) => {
@@ -1146,6 +1157,9 @@ function ownRecord(def, a) {
   // K3: the data's own spelled-out copy of a read extort / myriad / mentor / living weapon (the rules' record runs instead:
   // cards.js keywordTriggers, Game#combatPhase, Game#_entered)
   if (def && def.keywords && def.keywords.has && a && a.kind === 'triggered') for (const k of ['extort', 'myriad', 'mentor', 'living weapon']) if (def.keywords.has(k) && new RegExp('^' + k + '\\b', 'i').test(String(a.text || '').trim()) && kw(def, k)) return true;
+  // T326 (Arcane Heist): the data's spelled-out cipher trigger ("Cipher (Then you may exile this spell card encoded on a creature you
+  // control. Whenever that creature deals combat damage …)"): cards.js spliceCipherCasualty drops it and def.cipher runs the keyword's own
+  if (def && def.cipher && a && a.kind === 'triggered' && /^cipher\b/i.test(String(a.text || '').trim())) return true;
   // K5: the data's own spelled-out cumulative upkeep (cards.js keywordTriggers drops it and runs the keyword's record from
   // rdKw; keyword:cumulative upkeep)
   if (def && def.keywords && def.keywords.has && def.keywords.has('cumulative upkeep') && a && a.kind === 'triggered' && /^cumulative upkeep\b/i.test(String(a.text || '').trim()) && kw(def, 'cumulative upkeep')) return true;
