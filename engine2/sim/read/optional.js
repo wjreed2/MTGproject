@@ -195,6 +195,11 @@ function lostMay(a) {
   const RIDER = /^(?:(?:if|when) (?:you|they) do\b|if you (?:win|lose) the flip\b|this mana\b|it's still a land\b)/;
   const sents = head.split(/\.\s+/);
   const one = /^you may [^.]+/.test(head) && sents.slice(1).every(x => RIDER.test(x));
+  // (e2 Chaotic Goo: "you may flip a coin. If you win the flip, … If you lose the flip, …": the data's first effect is the win
+  // branch; the choice covers the whole ability (span 'all': declined, neither branch runs, no coin is flipped)
+  if (one && e0.op === 'branch' && e0.condition && /^you may flip a coin$/.test(sents[0].replace(/\.$/, '')) && sents.slice(1).every(x => /^if you (?:win|lose) the flip\b/.test(x)) && a.effects.every(x => x && x.op === 'branch' && x.condition && /^if you (?:win|lose) the flip$/i.test(String(x.condition.text || '').trim()))) {
+    Object.defineProperty(e0, 'rdMay', { value: { who: 'you', gates: 'effect', words: 'you may flip a coin', verb: 'flip', ifDo: false, span: 'all' }, enumerable: false, configurable: true, writable: true });
+    return; }
   const m = one && !(e0.op === 'branch' && e0.condition) ? { who: 'you', gates: 'effect', words: sents[0].replace(/\.$/, ''), verb: (/^you may ((?:have )?[a-z']+)/.exec(head) || [])[1] || '', ifDo: sents.length > 1 && /^(?:if|when) (?:you|they) do\b/.test(sents[1]), ifDont: false, span: 'all' }
     : { unread: 'may not placed on an effect: ' + head.slice(0, 100), words: head };
   Object.defineProperty(e0, 'rdMay', { value: m, enumerable: false, configurable: true, writable: true });
