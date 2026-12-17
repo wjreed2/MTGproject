@@ -70,6 +70,9 @@ function readWords0(s0, at, def) {
   // T344: "For each player who chose fame, gain control of a creature that player controls until end of turn" (Seize the
   // Spotlight): inside a choice round's branch (read/vote.js chose_each) "that player" is the player the loop is at (g.thatOpp)
   const chose = /^for each (?:player|opponent) who chose [a-z' -]+, (?=gain control of an? (?:creature|permanent) that player controls\b)/.test(s); s = s.replace(/^for each (?:player|opponent) who chose [a-z' -]+, (?=gain control of an? )/, '');
+  // e2 (Aminatou, the Fateshifter −6): "Choose left or right. Each player gains control of all nonland permanents other than ~
+  // controlled by the next player in the chosen direction": every seat at once, each list fixed before any changes hands
+  if (/^choose left or right\. each player gains control of all nonland permanents other than (?:~|this planeswalker) controlled by the next player in the chosen direction$/.test(s)) return { form: 'rotate', dur: 'perm' };
   // T344 (Opposition Agent): the rule of the whole card (searchAgent; effects.js search_library)
   if (/^you control your opponents while they'?re searching their libraries$/.test(s) && searchAgent(def)) return { form: 'by', by: 'search_agent' };
   // T344 (Tevesh Szat, Doom of Fools −10): "Gain control of all commanders": every commander on the battlefield (903.3), for good

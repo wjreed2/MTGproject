@@ -1303,5 +1303,18 @@ row("Light-Paws, Emperor's Voice", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Aminatou, the Fateshifter: −6: choose left or right; each player gains control of the next player\'s nonland permanents (not Aminatou)');
+row('Aminatou, the Fateshifter', () => {
+  const H = mk({ me: ['Aminatou, the Fateshifter', 'Hill Giant'], op: ['Gray Ogre', 'Forest'], op2: ['Memnite'] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'), b = H.G('op2');
+  const am = H.put('me:Aminatou, the Fateshifter'); H.put('me:Hill Giant'); H.put('op:Gray Ogre'); H.put('op:Forest'); H.put('op2:Memnite');
+  am.counters = Object.assign({}, am.counters, { loyalty: 7 });
+  let r = null; H.turn('me', { main1: () => { r = H.activate('me:Aminatou, the Fateshifter', 2, { loyalty: true }); } });
+  const names = h => h.bf.map(o => o.def.name).sort().join(', ');
+  check('−6 activated: the AI chooses left (the richer side: op\'s Gray Ogre over op2\'s Memnite)', r === true && H.log(/me chooses left/, 12).length === 1, [r, H.log(/chooses|gain control/, 6)]);
+  check('each takes the next seat\'s nonland permanents: me gets Gray Ogre, op Memnite, op2 Hill Giant; Aminatou and the Forest stay', names(g) === 'Aminatou, the Fateshifter, Gray Ogre' && names(a) === 'Forest, Memnite' && names(b) === 'Hill Giant', [names(g), names(a), names(b)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

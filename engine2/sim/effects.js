@@ -3981,6 +3981,19 @@ const OPS = {
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'gain_control: ' + rd.unread); }
     if (!T) return false;
     if (rd.form === 'aura') return false;                                         // Game#controlEnds reads def.rdSteal
+    if (rd.form === 'rotate') {   // e2 (Aminatou, read/gain_control.js): left is the next seat in turn order (101.4), right the one before
+      if (ctx.announcing) return false;
+      const seats = T.games.filter(h => h && !h.eliminated && !h.over), n = seats.length;
+      if (n < 2) return false;
+      const val = list => list.reduce((k, o) => k + (o.def.mv || 0) + 1, 0), at = (h, d) => seats[(seats.indexOf(h) + d + n) % n];
+      const lists = d => new Map(seats.map(h => [h, at(h, d).bf.filter(o => !o.def.isLand && o !== ctx.src)]));
+      const L = lists(1), R = lists(-1);
+      const dir = g.pilot.chooseLeftRight ? g.pilot.chooseLeftRight(g, ctx.src) : (val(L.get(g)) >= val(R.get(g)) ? 'left' : 'right');
+      const M = dir === 'right' ? R : L; g.note(`    ${g.name} chooses ${dir}`);
+      let did = false;
+      for (const h of seats) for (const o of M.get(h)) { if (o.zone === 'battlefield' && h.takeControl(o, {})) did = true; }
+      return did;
+    }
     if (rd.form === 'vote_boss') { if (ctx.announcing) return false; T.voteBoss = { g, turn: T.turnId() }; g.note(`    ${g.name} chooses how each player votes this turn`); return true; }   // T326 (Illusion of Choice)
     // T72: "Gain control of target [noncreature] spell" (Commandeer, Aethersnatch, Invert Polarity): the spell is chosen as
     // this is cast (601.2c) and still has to be on the stack and legal as this resolves (608.2b)
