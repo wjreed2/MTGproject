@@ -2343,6 +2343,20 @@ for (const dragon of [true, false]) row(`Dispelling Exhale ${dragon ? 'beholding
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Indoraptor, the Perfect Hybrid: enrage, choose an opponent at random; it deals damage equal to its power to that player unless they sacrifice a nontoken creature of their choice");
+for (const spare of [false, true]) row(`Indoraptor is Bolted: ${spare ? 'each opponent has a Memnite to spare: the chosen one sacrifices it, no damage' : 'no creatures: the chosen opponent takes its power'}`, () => {
+  const H = mk({ me: ['Indoraptor, the Perfect Hybrid'], op: ['Lightning Bolt', 'Memnite'], op2: ['Memnite'] }, { ai: true, cards });
+  const g = H.G('me'); const ir = H.put('me:Indoraptor, the Perfect Hybrid'); g.addCounter(ir, '+1/+1', 4); H.settle();   // (it survives the Bolt)
+  if (spare) { H.put('op:Memnite'); H.put('op2:Memnite'); H.settle(); }
+  const life = [H.G('op').you.life, H.G('op2').you.life];
+  H.cast('op:Lightning Bolt', { aim: 'me:Indoraptor, the Perfect Hybrid', pool: ['R'] }); H.settle();
+  const lost = [life[0] - H.G('op').you.life, life[1] - H.G('op2').you.life], pw = ir.zone === 'battlefield' ? g.chars(ir).power : null;
+  const memn = H.bf('op').concat(H.bf('op2')).filter(n => n === 'Memnite').length;
+  if (spare) check('one Memnite sacrificed, nobody dealt damage', memn === 1 && lost.every(x => x === 0), [memn, lost, H.log(/Indoraptor|sacrifice|random/i, 6)]);
+  else check('one opponent dealt damage equal to its power', pw != null && lost.filter(x => x === pw).length === 1 && lost.filter(x => x !== 0 && x !== pw).length === 0, [pw, lost, H.log(/Indoraptor|random|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

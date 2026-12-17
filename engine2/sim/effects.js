@@ -15602,7 +15602,9 @@ function runList0(g, list, ctx) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         // "unless target opponent sacrifices … or pays N life" (Indulgent Tormentor): the opponent is picked as for any target opponent
         const tgt = os.who === 'target opponent' ? (g.targetOpp() || null) : null;
-        const opp = tgt || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp : null);
+        // e2 (Indoraptor): "choose an opponent at random. ~ deals damage … to that player unless they sacrifice …": the random opponent the damage is dealt to (ctx.randomOpp, chosen once)
+        if (!tgt && e.op === 'damage' && e.rd && e.rd.player === 'random_opp' && !ctx.randomOpp) { const opps = g.livingOpps(); if (opps.length) { ctx.randomOpp = randomPick(g, opps, 1)[0]; g.note(`    ${cardName(ctx)}: chooses ${ctx.randomOpp.game ? ctx.randomOpp.game.name : 'an opponent'} at random`); } }
+        const opp = tgt || (e.op === 'damage' && e.rd && e.rd.player === 'random_opp' ? ctx.randomOpp || null : null) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp : null);
         if (!opp || !g.table) { skip(g, ctx, 'unless they sacrifice: no opponent the ability is about'); ctx.prevDid = false; continue; }
         const amt = os.life != null ? os.life : (F.quantity(g, e.n, ctx, 0) || 0);
         if (os.n > 0 && g.table.sacInstead(g, opp, os.n, os.what, amt, ctx)) { ctx.prevDid = false; continue; }   // (T101: n 0, life only: Athreos)
