@@ -3247,6 +3247,18 @@ row('Tyrant of Discord', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Queen Kayla bin-Kroog: {4}, {T}: discard your hand, draw that many; up to one artifact or creature card of each mana value 1, 2, 3 discarded this way to the battlefield');
+row('Queen Kayla bin-Kroog', () => {
+  const H = mk({ me: ['Queen Kayla bin-Kroog', 'Llanowar Elves', 'Prodigal Sorcerer', 'Hill Giant', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const qk = H.put('me:Queen Kayla bin-Kroog'); qk.sick = false;
+  g.you.hand.splice(0); const hs = ['Llanowar Elves', 'Prodigal Sorcerer', 'Hill Giant', 'Island'].map(n => H.put('me:' + n, 'hand'));
+  H.activate('me:Queen Kayla bin-Kroog', 0, { pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  const [el, ps, hg, is] = hs;
+  check('Elves (mv 1) and Prodigal Sorcerer (mv 3) onto the battlefield; Hill Giant (mv 4) and Island stay in the graveyard', el.zone === 'battlefield' && ps.zone === 'battlefield' && hg.zone === 'graveyard' && is.zone === 'graveyard', [hs.map(o => o.zone), H.log(/Kayla|returns|discard/, 6)]);
+  check('drew four', g.you.hand.length === 4, g.you.hand.length);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

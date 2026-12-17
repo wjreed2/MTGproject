@@ -12627,6 +12627,18 @@ function gyReturn(g, e, ctx) {
 
   if (!rd || rd.form === 'unread' || !rd.form) return skip(g, ctx, 'graveyard return not read: ' + String((rd && rd.unread) || e.text || '').slice(0, 100));
   if (rd.form === 'by') return false;
+  // e2 (Queen Kayla bin-Kroog, read/reanimate.js 'mv_ladder'): up to one card of each mana value among those discarded this way
+  if (rd.form === 'mv_ladder') {
+    if (ctx.announcing) return false;
+    const pool = [].concat(ctx.discarded || []).filter(o => o && o.zone === 'graveyard' && (o.home || g) === g && rd.kinds.some(k => o.def.types.has(k)));
+    const picks = [];
+    for (const mv of rd.mvs) { const cs = pool.filter(o => (o.def.mv || 0) === mv && !picks.includes(o)); if (!cs.length) continue;
+      const k = g.pilot.chooseCards ? (g.pilot.chooseCards(g, cs.slice(), 1, 'return') || []).find(x => cs.includes(x)) : null; picks.push(k || cs[0]); }
+    ctx.last = [];
+    for (const o of picks) { const p = putBack(g, o, g, rd, ctx); if (p) ctx.last.push(p); }
+    if (picks.length) g.note(`    returns ${picks.map(o => o.def.name).join(', ')} to the battlefield`);
+    return ctx.last.length > 0;
+  }
   // e2 (O-Kagachi Made Manifest): the defending player picks a [nonland] card in your graveyard (as an opponent would: the
   // the pilot's 'gift' choice, as Drana's opp_choose); it returns to your hand and is "that card" for the steps after (ctx.last)
   if (rd.form === 'opp_choice') {

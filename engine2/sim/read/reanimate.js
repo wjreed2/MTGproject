@@ -110,6 +110,12 @@ function read(e, a, def, cl) {
   { const tm = /^(target [a-z]+ card)$/.exec(String(own || '').trim());
     if (tm && /^return those cards from your graveyard to your hand$/.test(lc(words || '')) && e.target && e.target.n_targets === 1) words = 'return ' + tm[1] + ' from your graveyard to your hand'; }
   const rd = { key, own, words, form: null, gy: true };
+  // e2 (Queen Kayla bin-Kroog): "You may choose an artifact or creature card with mana value 1 you discarded this way, then do the
+  // same for artifact or creature cards with mana values 2 and 3. Return those cards to the battlefield.": of the cards the discard
+  // before took (ctx.discarded), up to one of each of those mana values, onto the battlefield (effects.js gyReturn 'mv_ladder')
+  { const lw = lc(words || '').replace(/\s+/g, ' ');
+    const km = /^(?:you may )?choose an? (artifact or creature|creature|artifact) card with mana value (\d+) you discarded this way, then do the same for (?:artifact or creature|creature|artifact) cards with mana values (\d+) and (\d+)\. return those cards to the battlefield$/.exec(lw);
+    if (km && +km[3] === +km[2] + 1 && +km[4] === +km[3] + 1) { Object.assign(rd, { form: 'mv_ladder', kinds: km[1].split(' or '), mvs: [+km[2], +km[3], +km[4]], to: 'battlefield', may: /^you may /.test(lw) }); e.rd = rd; return rd; } }
   // "… creature cards from their graveyard that weren't put there this way" (Bringer of the Last Gift): every other one (effects.js
   // gyReturn notThisWay); the data's condition is these words
   if (/\bthat weren'?t put there this way\b/.test(lc(words))) { rd.notThisWay = true; if (e.condition && /^that weren'?t put there this way\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }
