@@ -64,6 +64,9 @@ function classify(e, rd, w0, at, a, def) {
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // T326 (Boneyard Parley): "… Put all cards from the pile of your choice onto the battlefield under your control and the rest
+  // into their owners' graveyards": the other pile (effects.js runList 'opp_piles' keeps it, ctx.pileRest) to the graveyards
+  if (/^(?:and )?the rest into their owners'? graveyards?$/.test(w) && /\bput all cards from the pile of your choice\b/.test(at || '')) return set('pile_rest');
   // T326 (Time Reaper): "Whenever this creature deals combat damage to a player, put target face-up card they own in exile on the
   // bottom of their library": a card of that player's own exile, face up, the target (effects.js tuck 'exile_target')
   if (/^put target face-up card (?:they own|that player owns) in exile on the bottom of their library$/.test(w) && a && a.trigger && /combat_damage|deal_combat_damage/.test(String(a.trigger.event || '')) && /\bto a player\b/.test(at)) return set('exile_target', { whose: 'damaged', pos: 'bottom' });
@@ -179,6 +182,9 @@ function classify(e, rd, w0, at, a, def) {
   // T2: this spell by its own name ("Shuffle Beacon of Immortality into its owner's library", "put Approach of the Second Sun
   // into its owner's library seventh from the top"): the spell itself as it finishes resolving (Game#cast reads rd.pos / nth)
   { const m = /^(?:put|shuffle) (.+?) (?:into|on the bottom of|on top of) its owner'?s library(?: (?:second|third|fourth|fifth|sixth|seventh) from the top)?$/.exec(w); if (m && isSpellDef(def) && selfName(m[1], def)) return set('self_spell'); }
+  // T326 (Fblthp, the Lost: "When Fblthp becomes the target of a spell, shuffle Fblthp into its owner's library"): a permanent's own
+  // trigger naming itself (its short name): this permanent, wherever it is (the data gives no object)
+  { const m = /^shuffle (.+?) into its owner'?s library$/.exec(w); if (m && !isSpellDef(def) && selfTrigger(a) && !(e.target && e.target.object) && selfName(m[1], def, true)) return set('permanent', { anaphor: null, self: true }); }
 
   // (T53: "on the bottom of its owner's library" too: Spell Crumple, Sanguine Sacrament)
   // the rest of the cards looked at / revealed
@@ -294,9 +300,10 @@ const SPELL_TYPES = ['creature', 'planeswalker', 'instant', 'sorcery', 'artifact
 const STEP_EVENTS = /^(?:upkeep|draw_step|begin_combat|end_step|precombat_main|postcombat_main|end_combat)$/;
 const isSpellDef = def => !!(def && def.types && typeof def.types.has === 'function' && (def.types.has('instant') || def.types.has('sorcery')));
 /** Is this the card's own name (or "this spell" / "~")? Split and double-faced cards: either face's name. */
-function selfName(n, def) {
+function selfName(n, def, short) {
   if (/^(?:~|this spell|this card)$/.test(n)) return true;
   const names = [def && def.name, def && def.frontName].filter(Boolean).flatMap(x => String(x).split(' // ')).map(x => lc(x));
+  if (short) for (const x of names.slice()) names.push(x.split(',')[0].trim());   // (T326: a legend's short name, "Fblthp")
   return names.includes(n);
 }
 /** A trigger on this object's own zone change (subject or_self: dies, leaves, is put into a graveyard / exile). */

@@ -225,6 +225,10 @@ function readWords0(s0, at, def) {
   }
   { const t = readTarget(sQ, d.dur, perOpp); if (t) return Object.assign(t, { untap, haste, may }); }
   s = s.replace(/^you gain control of all /, 'gain control of all ').replace(/^gain control of each (noncommander [a-z]+)$/, 'gain control of all $1s').replace(/ target player controls$/, ' target opponent controls');   // T217: "each noncommander creature with mana value 3 or less" (Subjugate the Hobbits; the mana value is the data's mv_cmp)
+  // T326 (Peer Pressure): "if you control more creatures of that type than each other player, you gain control of all creatures
+  // of that type": the condition is the branch's (read/branch.js most_of_type); the creatures are the chosen type's (the
+  // object's own words, filter.js "of the chosen type")
+  if (/^if you control more creatures of (?:that|the chosen) type than each other player, (?:you )?gain control of all creatures of (?:that|the chosen) type$/.test(s)) return { form: 'all', dur: d.dur, whose: 'any', untap, haste, ofChosen: true };
   if ((m = /^gain control of all ([a-z ]+?)(?: (target opponent controls|your opponents control|an opponent controls|you don't control|that player controls))?$/.exec(s))) {
     const noun = m[1].replace(/s$/, '').replace(/ tokens?$/, ' token');
     if (!new RegExp('^(?:non(?:land|creature|token|commander) |tapped |untapped |legendary |nonlegendary )*(?:' + PERM.slice(3, -1) + '|creature token|[a-z]+ token)s?$').test(noun) && !(/^[a-z]+$/.test(noun) && require('./filter').isSub(noun))) return null;   // (P25b: or a subtype: "all Dragons")

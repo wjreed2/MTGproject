@@ -59,6 +59,9 @@ function clausesOf(at) {
     s = s.replace(/^[ivx]+(?:, [ivx]+)* — /, '').replace(/^[+−-]?\d+: /, '').replace(/^[a-z' .-]+ — /, '').trim();
     if (/^[^"]*?:\s/.test(s)) s = s.replace(/^[^"]*?:\s+/, '');
     if (!RETURN_VERB.test(s) || !/\b(?:graveyard|battlefield|hand|library|exiled)\b/.test(s)) continue;
+    // T326 (Helm of Obedience): a passive "until a creature card or X cards have been put into their graveyard this way" names
+    // no return: the sentence is a mill's
+    if (!RETURN_VERB.test(s.replace(/\b(?:have|has|had) been put into\b|\b(?:were|was) put into\b/g, ''))) continue;
     // T226: a trigger's own event words ("whenever a creature is put into your graveyard from the battlefield, you may sacrifice
     // this enchantment", Angelic Renewal): the verb is the event's; the effect after the comma returns nothing
     { const tw = /^(?:whenever|when) [^,]+, (.+)$/.exec(s); if (tw && !RETURN_VERB.test(tw[1])) continue; }
@@ -163,7 +166,8 @@ const MODS = [
   // T326: "put it onto the battlefield from your graveyard instead" (Yidaro, Wandering Monster): the zone said after the destination
   [/^from your graveyard(?= instead\b)/, rd => { rd.fromWords = rd.fromWords || 'from your graveyard'; }],
   [/^instead(?: of putting it into your graveyard)?\b/, rd => { rd.instead = true; }],
-  [/^(?:and )?those creatures gain haste until end of turn\b/, () => {}],   // T326 (Legion's Initiative): the grant_keyword op after it
+  [/^(?:and )?those creatures gain haste until end of turn\b/, () => {}],
+  [/^when that token dies$/, () => {}],   // T326 (Tatsumasa): the branch's condition, read/branch.js FLOW 27 (effects.js whenDies)   // T326 (Legion's Initiative): the grant_keyword op after it
   [/^and you gain \d+ life\b/, () => {}],   // the gain_life op after it
   [/^(?:and )?you become the monarch\b/, () => {}],
   // T313 (Nim Deathmantle): "return that card to the battlefield and attach this Equipment to it": the data's attach after it is this
@@ -367,6 +371,10 @@ function grammar(rd, w) {
   // T226: "Choose another target artifact creature you control. When that creature dies this turn, return it to the battlefield
   // tapped under your control." (Cryptek): the delayed trigger is runList's (RB.flow 27, effects.js whenDies); "it" is the dead creature
   { const d = /^(?:choose (?:another )?target [^.]*\. )?when that creature dies this turn, (?=return (?:it|that card) to the battlefield\b)/.exec(s); if (d && rd.cond !== false) { s = s.slice(d[0].length); rd.whenDies = true; } }
+  // T326 (Helm of Obedience): "If one or more creature cards were put into that graveyard this way, sacrifice this artifact and
+  // put one of them onto the battlefield under your control": the condition is the branch's, the sacrifice its own effect;
+  // "one of them" the cards the mill before it put there (rd.milled)
+  s = s.replace(/^if one or more ([a-z]+) cards were put into that graveyard this way, sacrifice (?:this artifact|~) and (?=put one of them onto the battlefield under your control$)/, '');
   const m = SENTENCE.exec(s);
   if (!m) return 'no return sentence';
   if (m[1]) rd.may = true;
@@ -476,6 +484,8 @@ function classify(e, rd, w, at, def, a) {
   // T326: "If you do, return that card under your control with a finality counter on it." (The Meathook Massacre II, its Oracle
   // words naming no zone): the data's graveyard-to-battlefield return, read with "to the battlefield" before "under your control"
   if (e.op === 'reanimate' && e.zone_from === 'graveyard' && e.zone_to === 'battlefield' && /^(?:if (?:you|they) (?:do|don'?t), )?return (?:that card|it) under your control\b/.test(w)) w = w.replace(/ under your control\b/, ' to the battlefield under your control');
+  // T326 (Arden Angel, Tatsumasa): the card's own name as the object ("return Arden Angel from your graveyard"): this card (~)
+  if (def && def.name) { const full = lc(def.name), short = full.split(/,| \/\/ /)[0].trim(); for (const nm of [full, short]) if (nm && w.includes(' ' + nm + ' ')) { w = w.split(' ' + nm + ' ').join(' ~ '); break; } }
   const why = grammar(rd, w);
   // T313 (Deathmist Raptor): the data cut "you may" off the effect's own words ("… you may return this card from your graveyard …"):
   // read/optional.js sees no choice, so nobody asked; gyReturn asks (rd.mayLost)
@@ -608,6 +618,7 @@ function classify(e, rd, w, at, def, a) {
   if (rd.obj === 'exiled' && rd.to === 'graveyard') { rd.form = 'exiled_other'; return; }
   if (e.zone_from === 'exile' || rd.obj === 'exiled') {
     rd.form = 'blink'; rd.mine = rd.control === 'you';
+    if (/^put all cards from the pile of your choice onto the battlefield under your control$/.test(rd.words || '')) { rd.pile = true; rd.mine = false; }   // T326 (Boneyard Parley: effects.js runList 'opp_piles')
     // T215 (silent fault: Asmodeus, Safe Haven …): "return all / each card(s) exiled with <this permanent>" with no exile before it in
     // the same ability is not a blink's second half: every card in exile its source exiled (o.exiledWith), wherever it went in
     // between (effects.js blink rd.withSrc); with an exile before it, the blink pair as before

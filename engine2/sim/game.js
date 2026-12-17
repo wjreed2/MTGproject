@@ -756,6 +756,9 @@ class Game {
         if (['gain_control', 'exile', 'play_from_zone', 'cost_reduction'].includes(e.op) && require('./read/gain_control').searchAgent(d) && e.rd && (e.rd.by === 'search_agent' || e.rd.by === 'play_from_zone' || e.rd.scope === 'by')) continue;
         if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'gy_mirror') continue;   // T326: Game#gyMirror (Cairn Wanderer)
         if (e.op === 'gain_control' && e.rd && e.rd.form === 'aura' && !e.rd.unread && d.rdSteal) continue;   // T326: Game#controlEnds (def.rdSteal: Mind Control, Fealty to the Realm)
+        // T326 (Brass Herald): "As this creature enters, choose a creature type." filed as an empty branch: the choice is
+        // Game#move's (read/choose.js enterChoices)
+        if (e.op === 'branch' && !(e.sub || []).length && e.condition && require('./read/branch').kindOf(e.condition) === 'enter_choice' && RCH.enterChoices(d).length) continue;
         if (e.op === 'pump' && e.condition && PUMP.of(e, rec.a.text).crewBonus) continue;
         if (e.op === 'goad' && e.rd && e.rd.form === 'less_power' && d.goadsLessPower) continue;   // T326: Game#sameNameGoader (Baeloth Barrityl)   // T326 (Cloudspire Captain): the crew bonus is Game#crewPower's, its condition those words
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
@@ -882,6 +885,7 @@ class Game {
           : tw === 'enchanted' ? toPlayer && !!m.obj && to === m.obj.enchantsPlayer
           : tw === 'chosen' ? !!m.obj && to === (m.obj.chosenPlayer && (m.obj.chosenPlayer.game || m.obj.chosenPlayer))
           : tw === 'that_side' ? !!m.that && to === m.that
+          : tw === 'chosen_other' ? !!m.obj && !!to && to !== srcCtl && (m.obj.chosenPlayers || []).includes(to)   // T326 (Bitter Feud: the other of the two)
           : tw === 'player_battle' ? toPlayer || (!!o.obj && o.obj.def.types.has('battle')) : false;
         if (ok) mods.push({ h, m });
       }
@@ -914,6 +918,7 @@ class Game {
     if (sp.host) return !!m.obj && src === m.obj.attachedTo;
     if (sp.that) return src === m.that;
     if (sp.ctl === 'you' && ctl !== h) return false;
+    if (sp.ctl === 'chosen2' && !(m.obj && (m.obj.chosenPlayers || []).includes(ctl))) return false;   // T326 (Bitter Feud)
     if (sp.other && src === m.obj) return false;
     const d = src.def, sh = src.home || h, onBf = src.zone === 'battlefield';
     if (sp.spell && !(src.zone === 'stack' || src.zone === 'gone' || (!d.isPermanent && !onBf))) return false;
@@ -1521,7 +1526,16 @@ class Game {
       else if (c.kind !== 'opponent' && c.kind !== 'player' && c.kind !== 'named') this.skip(obj.def.name, 'choice as it enters not modelled: ' + c.kind);   // opponent / player: def.choosePlayer below; named: def._named
     }
     // "As this enters, choose a player / an opponent" (read/damage.js def.choosePlayer): remembered on the permanent
-    if (obj.def.choosePlayer) {
+    // T326 (Bitter Feud, read/damage.js choosePlayer 'two'): two players (pilot.chooseTwoPlayers; the AI: two opponents, so their
+    // sources hurt each other; with one opponent left, that opponent and itself)
+    if (obj.def.choosePlayer === 'two') {
+      const seats = [this].concat(this.livingOpps().map(p => p.game)).filter(h => h && !h.eliminated);
+      let two = this.pilot.chooseTwoPlayers ? this.pilot.chooseTwoPlayers(this, seats, obj) : null;
+      if (!Array.isArray(two) || two.length !== 2 || two[0] === two[1] || !two.every(h => seats.includes(h))) two = seats.length > 2 ? seats.slice(1, 3) : seats.slice(0, 2);
+      obj.chosenPlayers = two.length === 2 ? two : null;
+      if (obj.chosenPlayers) this.note(`    ${obj.def.name}: chooses ${two.map(h => h.name).join(' and ')}`);
+    }
+    else if (obj.def.choosePlayer) {
       const opps = this.livingOpps(), seats = (obj.def.choosePlayer === 'any' ? [this] : []).concat(opps);
       const p = seats.length && this.pilot.chooseDamagedPlayer ? this.pilot.chooseDamagedPlayer(this, seats, obj, RCH.enterChoices(obj.def).find(c => c.kind === 'opponent' || c.kind === 'player')) : opps[0];   // P48c: its purpose (c.prefer)
       obj.chosenPlayer = p === this ? this : p || null;
@@ -7391,7 +7405,8 @@ class Game {
       this.casting = { obj, ctx: pre };
     }
     if (info.mode === 'exile' && obj.playLife) { obj.playLife = false; if (d.mv) { this.note(`    pay ${d.mv} life`); this.loseLife(d.mv, { pay: true }); } }   // Valgavoth: life rather than its mana cost
-    if (info.mode === 'exile' && obj.playExileAfter) { info.exileAfter = true; obj.playExileAfter = false; }   // T194: the permission's own rider (effects.js grant)
+    if (info.mode === 'exile' && obj.playExileAfter) { info.exileAfter = true; obj.playExileAfter = false; }
+    if (info.mode === 'exile' && obj.playOwnerDraws) this.ownerDrawsPlayed(obj);   // T326 (Apple of Eden: effects.js appleOp)   // T194: the permission's own rider (effects.js grant)
     // T326 (lock hole, Scholar of the Lost Trove / Dreadhorde Arcanist): "If that spell would be put into your graveyard, exile it
     // instead" holds whenever it would go there from the stack: countered too, not only as it resolves (Game#move)
     obj.stackGyExile = !!info.exileAfter;
@@ -7780,7 +7795,7 @@ class Game {
       if (ctx.selfHand && obj.zone === 'stack' && !fizzled && !obj.isCopy && info.mode !== 'flashback' && info.mode !== 'escape' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to its owner's hand`); this.move(obj, 'hand'); }
       // Feather: exiled as it resolves, back to hand at the beginning of the next end step.
       // (T288: featherBack = { back, ctr }: "with a dream counter on it", no return (Goliath Daydreamer))
-      if (obj.featherBack && !obj.featherBack.back && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback') { const fb = obj.featherBack; obj.featherBack = false; this.move(obj, 'exile'); if (obj.zone === 'exile') { if (fb.ctr) obj.counters = Object.assign({}, obj.counters, { [fb.ctr]: ((obj.counters || {})[fb.ctr] || 0) + 1 }); this.note(`    ${d.name} is exiled${fb.ctr ? ' with a ' + fb.ctr + ' counter on it' : ''}`); } }
+      if (obj.featherBack && !obj.featherBack.back && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback') { const fb = obj.featherBack; obj.featherBack = false; this.move(obj, 'exile'); if (obj.zone === 'exile') { if (fb.ctr) obj.counters = Object.assign({}, obj.counters, { [fb.ctr]: ((obj.counters || {})[fb.ctr] || 0) + (fb.ctrN || 1) }); this.note(`    ${d.name} is exiled${fb.ctr ? ' with ' + ((fb.ctrN || 1) === 1 ? 'a ' + fb.ctr + ' counter' : fb.ctrN + ' ' + fb.ctr + ' counters') + ' on it' : ''}`); if (fb.suspend && !this.hasSuspend(obj)) { obj.gainedSuspend = true; this.note(`    ${d.name} gains suspend`); } } }   // (T326 ctrN, suspend: Gandalf of the Secret Fire)
       if (obj.featherBack && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback') { obj.featherBack = false; this.move(obj, 'exile'); if (obj.zone === 'exile') { this.note(`    ${d.name} is exiled; it returns to hand at the end step`); this.endStep.push(this.delayed(() => { if (obj.zone === 'exile') this.move(obj, 'hand'); }, obj, 'Return it to its owner\'s hand at the beginning of the next end step')); } }
       if (obj.zone === 'stack' && ctx.selfTuck && !fizzled) {   // (T2: read/tuck.js pos: shuffled in, or Nth from the top: Approach of the Second Sun)
         const tp = ctx.selfTuck.pos, nth = ctx.selfTuck.nth;
@@ -7945,7 +7960,14 @@ class Game {
   }
   /** The zones this player played a card from this turn (a land played or a spell cast): Visions of Phyrexia, Spider-Man 2099. */
   notePlayFrom(z, cast) { const k = this.dmgKey(); if (!this.playFrom || this.playFrom.k !== k) this.playFrom = { k, zones: new Set(), cast: new Set() }; this.playFrom.zones.add(z); if (cast) this.playFrom.cast.add(z); }
+  /** T326 (Apple of Eden, Isu Relic): "whenever you play a land or cast a spell this way, its owner draws a card": a trigger (603.2). */
+  ownerDrawsPlayed(obj) {
+    const ow = obj.playOwnerDraws; obj.playOwnerDraws = null;
+    if (!ow || ow.eliminated) return;
+    this.queueDelayed(obj, `${obj.def.name} (played this way) — its owner draws a card`, { run: () => { this.note(`    ${ow.name} draws a card`); ow.draw(1); } });
+  }
   playLand(obj, opts) {
+    if (obj && obj.zone === 'exile' && obj.playOwnerDraws) this.ownerDrawsPlayed(obj);   // T326 (Apple of Eden: effects.js appleOp)
     // A modal double-faced card played as its land face.
     if (opts && opts.back && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
     this.note(`play ${obj.def.name}${obj.zone !== 'hand' ? ' from ' + obj.zone : ''}`);
@@ -8522,6 +8544,11 @@ class Game {
     const spent = info.cost.generic + info.cost.pips.length;
     this.note(`activate ${obj.def.name}: ${(a.text || '').slice(0, 90)}`);
     if (info.plan && info.cost) info = this.spentRiderFirst(obj, info, 'activate', { abilityOf: obj, rec });   // T342
+    // T326 (Forsworn Paladin): how many units of mana from Treasures paid this activation ("If mana from a Treasure was spent to
+    // activate this ability": ctx.treasureMana, filter.js treasure_act), counted before the Treasures are sacrificed
+    let actTreasure = 0;
+    if (info.plan && (info.plan.spentUnits || []).length) { const byId = new Map(this.sources().map(s => [s.id, s.obj])), isT = o => !!(o && o.def && (o.def.subLc || []).includes('treasure'));
+      actTreasure = info.plan.spentUnits.filter(x => isT(x.src != null ? byId.get(x.src) : x.u && x.u.from)).length; }
     this.pay(info.plan);
     this.turnMana += spent;
     // T76: "Note the type of mana spent to pay this activation cost" (Jeweled Amulet; read/add_mana.js notesMana): the type of the
@@ -8768,7 +8795,7 @@ class Game {
     try {
     this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, removedCounters: info.rc && !info.rc.energy && (!info.rc.from || info.rc.oneOrMore) ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
       equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
-      equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned, exiledWay: costExiled, removedAll: sacWay, sacrificedAll: sacWay });
+      equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned, exiledWay: costExiled, removedAll: sacWay, sacrificedAll: sacWay, treasureMana: actTreasure });
     } finally { if (avoidNow) delete obj.abTargetAvoid; }
     if (rec.outlast) this.emit('outlast', { obj, controller: 'you' });   // "Whenever you activate this creature's outlast ability" (K7c)
     this.flush();
@@ -11109,7 +11136,7 @@ const KERNEL_EVENTS = new Set(['becomes_attached', 'counter_removed', 'outlast',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'energy', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_command', 'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'votes_finished', 'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked', 'becomes_monarch', 'coin_flip', 'last_time_counter', 'commits_crime']);   // T204: Game#becameTargets emits commits_crime (P31e); it was missing here, so every crime trigger read 'never happens in play'
+  'votes_finished', 'player_lost', 'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked', 'becomes_monarch', 'coin_flip', 'last_time_counter', 'commits_crime']);   // T204: Game#becameTargets emits commits_crime (P31e); it was missing here, so every crime trigger read 'never happens in play'
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();

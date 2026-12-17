@@ -38,7 +38,7 @@ function read(e, a, def, cl) {
   // (T326: an unread reading of an effect with no words of its own is not kept for another ability's words: a granted
   // ability's effects are read again with the quoted words, read/grant_ability.js readGranted; Aethermage's Touch)
   if (e.rd && (e.rd.key === key || (e.rd.form && (!own ? e.rd.form !== 'unread' : e.rd.own === own)))) return e.rd;
-  if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }   // P45b: read/reveal.js read these words as the reveal's
+  if (e.rdBy === 'reveal' || e.rdBy === 'exile') { e.rd = { key, form: 'by', by: e.rdBy }; return e.rd; }   // (T326 'exile': Abstract Performance)   // P45b: read/reveal.js read these words as the reveal's
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
@@ -84,6 +84,9 @@ function classify(e, rd, w0, at, a, def) {
   // T217: a mode of "choose odd or even" (read/modal.js): the mode's filter holds the quality (filter.js reads it)
   if (/\b(?:odd|even)\b/.test(lc(f.text)) && / with (?:mana value|power) of the chosen quality\b/.test(w)) w = w.replace(/ with (?:mana value|power) of the chosen quality\b/, '');
   if (/^if [^,]+, (?:instead )?(?:you may )?(?:return|put)\b/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
+  // T326 (Meticulous Excavation): "…, instead exile it, then return that card to its owner's hand": the card the exile before it
+  // exiled (effects.js 'exiled': still in exile)
+  if (e.zone_from === 'exile' && /^(?:if it has unearth, )?instead exile it, then return that card to its owner'?s hand$/.test(w)) return set('exiled');
   // T326: "Each player chooses a nonland permanent they control. Return all nonland permanents not chosen this way to their
   // owners' hands." (Consuming Tide): each player keeps one of their own, chosen by that player as it resolves (effects.js
   // bounce rd.eachKeeps: src.sparedNow, which "not chosen this way" reads, filter.js)
@@ -156,6 +159,9 @@ function classify(e, rd, w0, at, a, def) {
   // T39: "Put the exiled card into your hand if it wasn't cast this way." (Beseech the Mirror): the card this ability exiled,
   // if it is still in exile (a spell cast from there has left it; effects.js 'exiled' takes only cards still exiled)
   if (e.zone_from === 'exile' && /^put the exiled card into your hand if it wasn'?t cast this way$/.test(w) && /\byou may cast the exiled card\b/.test(at)) return set('exiled');
+  // T326 (Discover the Impossible): "You may cast the exiled card …. If you don't, put that card into your hand.": the card this
+  // ability exiled, if it is still in exile (one cast has left it: effects.js 'exiled' takes only cards still exiled)
+  if (e.zone_from === 'exile' && rd.branchLead && /^put that card into your hand$/.test(w) && /\byou may cast the exiled card\b[^.]*\. if you don'?t, put that card into your hand\b/.test(at)) return set('exiled');
   // a spell on the stack
   { const types = f.types || [];
     if (types.includes('spell') && /\bthat spell\b/.test(w + ' ' + lc(f.text))) return set('that_spell');

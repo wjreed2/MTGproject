@@ -2260,10 +2260,17 @@ function evalRd(g, rd, ctx, src) {
       const rec = (src.def.activated || []).find(r => r && r.a && (r.a.text || '') === (ctx.abilityText || '')); if (!rec) return undefined;
       return ((src.used || {})['n' + rec.idx + ':' + (src.home || g).turnKey] || 0) >= rd.n;
     }
-    case 'die_result': { const r = ctx && ctx.dieResult; if (r == null) return undefined;
+    case 'opp_piles': return !!(ctx && ctx.pileTake);   // T326 (Boneyard Parley): effects.js runList separated them
+    case 'searched_not_named': { const c = ctx && [].concat(ctx.last || [])[0]; if (!c || !c.def || !ctx.tpName) return false; return c.def.types.has(rd.type) && c.def.name !== ctx.tpName; }   // T326 (Sphinx Ambassador)
+    case 'bid_won': if (ctx && ctx.announcing) return true; return ctx && ctx.bidWon != null ? !!ctx.bidWon : undefined;   // T326 (Mages' Contest: as it is cast, the counter's target is chosen, 601.2c)
+    case 'secret_match': return ctx && ctx.secretMatch != null ? !!ctx.secretMatch : undefined;   // T326 (Expert-Level Safe)
+    case 'guessed_right': return ctx && ctx.guessedRight != null ? !!ctx.guessedRight : undefined;   // T326 (Gollum)
+    case 'mv_guess': return false;   // T326 (Master of Predicaments): effects.js runList plays the choice, the guess and the cast
+    case 'die_parity': return false;   // T326 (Attempted Murder): effects.js repeat 'dice_parity' runs these steps itself
+    case 'die_result': { const r = ctx && (ctx.dieResult != null ? ctx.dieResult : ctx.evt && ctx.evt.event === 'die_roll' ? ctx.evt.amount : null); if (r == null) return undefined;   // (T326 Monoxa: in a "whenever you roll" trigger, that roll)
       if (rd.gtDmg) { const d = ctx.evt && ctx.evt.amount; return r === rd.orIs || (d != null && r > d); }   // T326 (Sword of Hours)
       if (rd.eqMv) { const o = src || ctx.src; return !!o && r === ((o.def && o.def.mv) || 0); }   // T326 (Captain Rex Nebula)
-      return rd.op === '<=' ? r <= rd.n : r >= rd.n; }   // effects.js roll_die (rd.mod)
+      return rd.op === '=' ? r === rd.n : rd.op === '<=' ? r <= rd.n : r >= rd.n; }   // effects.js roll_die (rd.mod)
     case 'target_suspected': { const xs = ctx && ctx.picked ? [...ctx.picked.values()][0] : null; return xs && xs.length ? xs.some(o => o && o.suspected) : undefined; }
     case 'self_suspected': return !!(src && src.suspected);
     case 'first_combat_yours': return !!g.combat && g.combat.index === 0 && (g.table ? g.table.active === g : true);
@@ -2317,7 +2324,27 @@ function evalRd(g, rd, ctx, src) {
       return h.you.exile.filter(o => o && (o.counters || {})[rd.kind] > 0).length >= rd.n;   // (an exiled card is in its owner's exile)
     }
     case 'exiled_mv_total': { const L = ctx && ctx.exiled; if (!L) return undefined; const t = L.reduce((x, o) => x + ((o && o.def && o.def.mv) || 0), 0); return rd.less ? t <= rd.n : t >= rd.n; }   // T326 (Dance with Calamity)
+    case 'treasure_act': return !!(ctx && ctx.treasureMana > 0);   // T326 (Forsworn Paladin: Game#activate)
+    case 'by_stack_exile': return false;   // T326 (Gandalf of the Secret Fire: Game#cast featherBack.suspend)
+    case 'enter_choice': return false;   // T326 (Brass Herald: made as it enters, game.js enterChoices)
+    case 'by_dmg_double': return false;   // T326 (Goblin Charbelcher: the damage before it doubled itself, effects.js dealDamage)
+    case 'milled_type': { const L = ctx && ctx.milled; if (!L) return undefined; return L.some(o => o && o.def && o.zone === 'graveyard' && o.def.types.has(rd.type)); }   // T326 (Helm of Obedience)
+    case 'eoc_fought': { const ev = ctx && ctx.evt; if (!ev || !ev.fought) return undefined; return !!src && ev.fought.includes(src); }   // T326 (Daredevil Dragster)
+    case 'oath': {   // T326 (Oath of Lieges / Druids): the upkeep's player, and an opponent of theirs with more of the kind
+      const ev = ctx && ctx.evt; if (!ev) return undefined;
+      const h = ev.controller === 'opp' ? (ev.opp && (ev.opp.game || ev.opp)) : g; if (!h || !h.bf) return undefined;
+      const n = x => x.bf.filter(o => !o.phasedOut && (rd.kind === 'lands' ? !!o.def.isLand : x.isCreature(o))).length, mine = n(h);
+      return (g.table ? g.table.games : [g]).some(x => x !== h && !x.eliminated && n(x) > mine);
+    }
+    case 'same_name_perm': { const o = ctx && [].concat(ctx.last || [])[0]; if (!o || !o.def) return ctx && ctx.revealedWay ? false : undefined; return (g.table ? g.table.games : [g]).some(h => h.bf.some(x => x !== o && !x.phasedOut && x.def.name === o.def.name)); }   // T326 (Retraced Image)
+    case 'excess_reflex': return !!(ctx && ctx.excessDealt > 0);   // T326 (Unleash the Inferno)
+    case 'by_prevent': return false;   // T326 (Acolyte's Reward: the prevention's rider does it, prevent.js)
+    case 'disc_each': return true;   // T326 (Borderland Explorer: effects.js runList, once per player)
     case 'by_flip': return false;   // T326 (Mana Clash: read/flip_coin.js clash)
+    case 'from_library': { const o = (ctx && ctx.evt && ctx.evt.obj) || src; if (!o) return undefined; return o.enteredFrom === 'library' || (o.enteredFrom === 'stack' && o.castFrom === 'library'); }   // T326 (Fblthp: cast from the library, this entry)
+    case 'most_of_type': { const t = src && src.chosenType; if (!t) return undefined;   // T326 (Peer Pressure)
+      const n = h => h.bf.filter(o => !o.phasedOut && h.isCreature(o) && subsOf(h, o).includes(t)).length, me = n(g);
+      return (g.table ? g.table.games.filter(h => h !== g && !h.eliminated) : []).every(h => me > n(h)); }
     case 'each_may_wheel': return true;   // T326 (Turtles in Time: the draw's rd.wheel asks each player)
     case 'by_sub': return true;   // T326 (Call to the Void: the sub's own reading makes the choice)
     case 'cycled_named': return ((g.cycledNames || {})[String(rd.name).toLowerCase()] || 0) >= rd.n;   // T326 (Yidaro; Game#discard)
@@ -2384,7 +2411,7 @@ function evalRd(g, rd, ctx, src) {
       // P33h: "a creature you controlled [or a token] was destroyed this way": its controller as it was destroyed (603.10a)
       if (rd.yours) return rec.some(o => !!o && !!o.def && ((rd.orToken && o.isToken) || ((ctx.diedCtl && ctx.diedCtl.get(o)) || o.home || o.controller) === g) && (rd.orToken && o.isToken ? true : RDI.fits(o, rd.kind)));
       if (rd.min) return rec.filter(o => !!o && !!o.def && (!rd.card || !o.isToken) && RDI.fits(o, rd.kind)).length >= rd.min;   // T326 (Long Rest): "eight or more cards"
-      return rec.some(o => (rd.player ? !o.def : !!o.def && (!rd.card || !o.isToken) && RDI.fits(o, rd.kind)));
+      { const r = rec.some(o => (rd.player ? !o.def : !!o.def && (!rd.card || !o.isToken) && RDI.fits(o, rd.kind))); return rd.none ? !r : r; }   // (T326 rd.none: "if no creature cards were revealed this way", Haunting Imitation)
     }
     case 'named_mode': { const o = src || (ctx && ctx.src); return !!(o && o.chosenMode === rd.mode); }   // POOLA (Game#active gates the record too)
     case 'paid': {
@@ -2600,6 +2627,11 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'd20_roll': return true;   // T326 (Danse Macabre): "Roll a d20 and add …" on its own: the table's rows roll (d20Roll)
     case 'd20_row': { if (!ctx) return undefined; if (ctx.d20 == null) d20Roll(g, ctx, ctx.abilityText || (ctx.src && ctx.src.def.text) || ''); return rd.le ? ctx.d20 <= rd.n : ctx.d20 >= rd.n; }   // T326 (Revivify)
+    case 'it_spell_mv': {   // T326 (Discover the Impossible): the card the exile before it took, still in exile
+      const ex = ctx ? (ctx.exiled || []).filter(x => x && x.def && x.zone === 'exile') : [];
+      const o = ex.length ? ex[ex.length - 1] : null; if (!o) return ctx && ctx.exiled ? false : undefined;
+      return rd.types.some(t => o.def.types.has(t)) && (o.def.mv || 0) <= rd.n;
+    }
     case 'spell_mv_lt': {   // T326 (Rashmi and Ragavan)
       const ex = ctx ? (ctx.exiledBorrowed || []).concat(ctx.exiled || []).filter(x => x && x.def && x.zone === 'exile') : [];
       const o = ex.length ? ex[ex.length - 1] : ctx && ctx.last && ctx.last[0]; if (!o || !o.def) return ctx && ctx.prevDid === false ? false : undefined;
@@ -2789,7 +2821,8 @@ function evalRd(g, rd, ctx, src) {
     case 'self_suspended': return !!src && (src.home || g).suspendedNow(src);
     case 'own_exile': return g.you.exile.length > 0;
     case 'mv_q': { const o = itOf(g, ctx, src); if (!o || !o.def || o === src) return undefined; const k = quantity(g, { kind: 'variable', formula: rd.formula }, ctx, null); if (k == null) return undefined; return CMP[rd.cmp](o.def.mv || 0, k); }   // T242 (Solstice Revelations, Bre of Clan Stoutarm)
-    case 'self_zone': { const nm = lc(src && src.def && src.def.name); if (!src || !(nm === rd.name || nm.split(',')[0] === rd.name)) return undefined; return rd.zones.includes(src.zone) && (rd.zones.includes('battlefield') && src.zone === 'battlefield' ? (src.home || g) === g : true); }
+    // (T326 Auratouched Mage: 'this creature' is the source itself)
+    case 'self_zone': { const nm = lc(src && src.def && src.def.name); if (!src || !(nm === rd.name || nm.split(',')[0] === rd.name || /^this [a-z]+$/.test(rd.name))) return undefined; return rd.zones.includes(src.zone) && (rd.zones.includes('battlefield') && src.zone === 'battlefield' ? (src.home || g) === g : true); }
     case 'any_none': return (g.table ? g.table.games.filter(h => !h.over && !h.dead && !h.eliminated) : [g]).some(h => !h.bf.some(o => !o.phasedOut && (rd.what === 'creature' ? h.isCreature(o) : o.def.types.has(rd.what))));   // T117 (Sothera)
     case 'gy_kw': return g.you.graveyard.some(o => o.def.isCreature && o.def.keywords && o.def.keywords.has(rd.kw));   // T117 (Bleeding Effect): the card's own printed keyword
     case 'any_hand_empty': return (g.table ? g.table.games.filter(h => !h.over && !h.dead) : [g]).some(h => h.you.hand.length === 0);

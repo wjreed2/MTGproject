@@ -57,6 +57,7 @@ function phrase(p) {
   if (/^a card name other than a basic land card name$/.test(p)) return { kind: 'card_name', notBasicLand: true };
   if (/^an opponent$/.test(p)) return { kind: 'opponent' };
   if (/^a player$/.test(p)) return { kind: 'player' };
+  if (/^two players$/.test(p)) return { kind: 'player', two: true };   // T326 (Bitter Feud: Game#_entered, def.choosePlayer 'two')
   if (/^a number$/.test(p)) return { kind: 'number', lo: 0, hi: null };
   if ((m = /^a number between (\d+) and (\d+)$/.exec(p))) return { kind: 'number', lo: +m[1], hi: +m[2] };
   if (/^a card type$/.test(p)) return { kind: 'card_type', opts: CARD_TYPES.slice() };
@@ -128,6 +129,9 @@ function words(e, a) {
 }
 
 function readWords(w, e, a, def) {
+  // T326 (Gollum, Scheming Guide): "choose land or nonland. An opponent guesses whether the top card of your library is the chosen kind.":
+  // the choice and the guess (effects.js choose 'guess_kind': ctx.guessedRight; read/branch.js 'guessed_right')
+  if (/^choose land or nonland\. an opponent guesses whether the top card of your library is the chosen kind\.?$/.test(w)) return { form: 'guess_kind' };
   const at = lc(a && a.text), t = w;
   let m;
   // "Whenever you cast a permanent spell with a mana cost that contains {X}, double the value of X" (Unbound Flourishing): the

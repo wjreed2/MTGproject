@@ -314,8 +314,9 @@ function classify(e, rd, w0, at, def, a, own) {
   // a mana-value limit the data dropped: "with mana value less than or equal to the number of cards in its controller's
   // graveyard" (Drown in the Loch), "… the amount of {E} paid this way" (Wrath of the Skies; the payment is made as it
   // resolves, "then you may pay any amount of {E}")
-  { const mm = / with mana value less than or equal to (the number of cards in its controller'?s graveyard|the amount of \{e\} paid this way)$/.exec(w);
-    if (mm && !(f.mv_cmp)) { rd.mvMax = /graveyard/.test(mm[1]) ? 'controller_gy' : 'energy_paid'; w = w.slice(0, mm.index); } }
+  // (T326 Unleash the Inferno: "… that amount of excess damage": the excess the damage before it dealt, ctx.excessDealt)
+  { const mm = / with mana value less than or equal to (the number of cards in its controller'?s graveyard|the amount of \{e\} paid this way|that amount of excess damage)$/.exec(w);
+    if (mm && !(f.mv_cmp)) { rd.mvMax = /graveyard/.test(mm[1]) ? 'controller_gy' : /excess/.test(mm[1]) ? 'excess' : 'energy_paid'; w = w.slice(0, mm.index); } }
   // P13b: "destroy each nonland permanent with mana value equal to the number of charge counters on this artifact" (Ratchet
   // Bomb; the data's filter holds only "nonland"): the count is read/amount.js's (P35), counted as the destroy resolves
   { const me = / with mana value equal to (the number of [a-z0-9+\/-]+ counters on (?:this|~) ?[a-z]*)$/.exec(w);
@@ -401,6 +402,7 @@ function classify(e, rd, w0, at, def, a, own) {
   // T326: "Whenever this Equipment becomes unattached from a permanent, destroy that permanent." (Captain's Hook), the data's note
   // "that permanent it became unattached from": the trigger's event object (Game#unattachCheck evt.obj, the old host)
   if (f.text && !rd.targets && !f.all && /^that permanent it became unattached from$/.test(lc(f.text)) && /^destroy that permanent$/.test(w) && /\bbecomes unattached from a permanent\b/i.test(String((a && a.text) || ''))) rd.dropText = true;
+  if (rd.mvMax === 'excess' && /^(?:with )?mana value less than or equal to that amount of excess damage$/.test(lc(f.text).trim())) rd.dropText = true;   // T326 (Unleash the Inferno: the words are mvMax's)
   if (f.text && !rd.dropText) { const q = qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
   const anaphor = /^(?:then )?(?:you may )?destroy (?:that creature|that land|that artifact|that enchantment|that permanent|that planeswalker)\b/.test(w) ? 'that'
     : /^(?:then )?(?:you may )?destroy (?:it|them)\b/.test(w) ? 'it' : null;

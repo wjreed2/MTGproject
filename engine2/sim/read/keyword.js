@@ -1298,7 +1298,8 @@ function tokenForms(name, s, def) {
   if (name === 'incubate' && /\btransform (?:target|all|each) incubator tokens?\b/.test(s)) out.push('transform');   // P47: transform_flip turns it (an Incubator's back face, P49)
   if (name === 'treasure' && /\bfor each mana from a treasure spent to cast (?:it|them|that spell)\b/.test(s)) out.push('spent');   // T185 (Kalain: filter.js quantity, Game#cast obj.treasureMana)
   if (name === 'treasure' && /\bif mana from a treasure was spent to cast (?:it|that spell|this spell)(?=[,.])/.test(s)) out.push('spent');
-  if (name === 'treasure' && /^the first spell you cast each turn that mana from a treasure was spent to cast has [a-z]+\.?$/.test(s)) out.push('spent');   // T180 (Rain of Riches: read/grant_keyword.js treasureFirst)
+  if (name === 'treasure' && /^the first spell you cast each turn that mana from a treasure was spent to cast has [a-z]+\.?$/.test(s)) out.push('spent');
+  if (name === 'treasure' && /\bif mana from a treasure was spent to activate this ability(?=[,.])/.test(s)) out.push('spent');   // T326 (Forsworn Paladin: Game#activate ctx.treasureMana, filter.js treasure_act)   // T180 (Rain of Riches: read/grant_keyword.js treasureFirst)
   // T23 (Goldspan Dragon): "Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color."": read by
   // read/grant_ability.js (st 'treasure_double'; Game#sources rules.treasureDouble)
   if (name === 'treasure' && /^treasures you control have ["“]\{t\}, sacrifice this artifact: add two mana of any one color\.?["”]\.?$/.test(s)) out.push('grant');
@@ -2419,6 +2420,8 @@ function dblRead(e, a, def) {
   if (e.op === 'gain_life') return rd && !rd.unread && rd.form === 'double' ? 'yes' : own ? 'no' : null;
   if (e.op === 'damage') {
     if (a.kind === 'replacement' && a.rdRep) return a.rdRep.form === 'damage_mod' && a.rdRep.cls && a.rdRep.cls.mult === 2 && !a.rdRep.unread ? 'yes' : 'no';
+    if (rd && !rd.unread && rd.doubleIfHit) return 'yes';   // T326 (Goblin Charbelcher: read/damage.js doubleIfHit; the branch's damage is 'by' it)
+    if (rd && !rd.unread && rd.form === 'by' && rd.by === 'damage' && /double that damage instead/i.test(String(rd.key || ''))) return null;
     return rd && !rd.unread && rd.form === 'replace' && rd.mod && rd.mod.mult === 2 ? 'yes' : (own || (rd && /double/i.test(String(rd.key || '')))) ? 'no' : null;
   }
   if (e.op === 'choose') { const r = rd || require('./choose').read(e, a, def); return r && !r.unread && r.form === 'double_x' ? 'yes' : own ? 'no' : null; }   // e2: "double the value of X" (read/choose.js, Unbound Flourishing)
