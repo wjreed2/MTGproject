@@ -1717,6 +1717,9 @@ function mustCard(r, def) {
   // 508.1d: "Each opponent must attack with at least one creature each combat if able" (Seeker of Slaanesh): a requirement on
   // each opponent's declaration as a whole, not on any one creature: rd.mustOne (Game#forceGoaded).
   if (/^each opponent must attack with at least one creature each combat if able$/.test(t)) return { form: 'opps_one', mustOne: { who: 'opps' } };
+  // (Trove of Temptation: "…must attack you or a planeswalker you control with at least one creature…": at least one of its
+  // attackers attacks this permanent's controller or one of their planeswalkers: Game#mustAttackYou)
+  if (/^each opponent must attack you or a planeswalker you control with at least one creature each combat if able$/.test(t)) return { form: 'opps_one', mustOne: { who: 'opps', at: 'you' } };
   // "attacks that player this combat if able" (Raving Dead, Knight Rampager): the words of its own triggered ability's effect.
   if (/\battacks that player this combat if able$/.test(t)) {
     const w = lc(r.text).replace(/\.$/, '').trim().replace(/^this creature /, '');

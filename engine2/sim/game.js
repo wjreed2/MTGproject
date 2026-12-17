@@ -5034,7 +5034,7 @@ class Game {
     // 508.1d: "Each opponent must attack with at least one creature each combat if able" (Seeker of Slaanesh, rd.mustOne): with
     // nothing declared or required, one creature that can attack does; which one is this player's choice.
     if (!attackers.length && !goaded.length) {
-      const by = this.livingOpps().map(p => p.game).filter(Boolean).flatMap(h => h.bf.filter(s => !s.neutered && (s.def.restrictions || []).some(r => { const rd = RS.cardRead(r, s.def); return rd && !rd.unread && rd.mustOne; })))[0];
+      const by = this.livingOpps().map(p => p.game).filter(Boolean).flatMap(h => h.bf.filter(s => !s.neutered && (s.def.restrictions || []).some(r => { const rd = RS.cardRead(r, s.def); return rd && !rd.unread && rd.mustOne && !rd.mustOne.at; })))[0];
       const cands = by ? this.bf.filter(o => able(o) && this.livingOpps().some(p => this.mayAttackAt(o, p))) : [];
       const o = cands.length && (cands.length === 1 ? cands[0] : this.pilot.chooseForcedAttacker ? this.pilot.chooseForcedAttacker(this, cands, by) : cands[0]);
       if (o && cands.includes(o)) { goaded.push(o); this.note(`    ${by.def.name}: ${this.name} must attack with at least one creature`); }
@@ -5068,6 +5068,27 @@ class Game {
     }
     if (out.length > attackers.length) this.note(`    forced: ${out.length - attackers.length} creature${out.length - attackers.length > 1 ? 's' : ''} must attack`);
     return out;
+  }
+  /** 508.1d: "Each opponent must attack you or a planeswalker you control with at least one creature each combat if able"
+   *  (Trove of Temptation, rd.mustOne.at 'you'): for each such opponent no declared attacker goes at, one creature that can attack
+   *  them does: one not yet attacking if there is one (this player's choice), else one attacking elsewhere is sent at them. */
+  mustAttackYou(attackers) {
+    for (const p of this.livingOpps()) {
+      const h = p.game; if (!h) continue;
+      const by = h.bf.find(s => !s.neutered && (s.def.restrictions || []).some(r => { const rd = RS.cardRead(r, s.def); return rd && !rd.unread && rd.mustOne && rd.mustOne.at === 'you'; }));
+      if (!by) continue;
+      const plan = this.attackPlan || new Map(), wp = this.walkerPlan || new Map();
+      const atThem = o => { const w = wp.get(o); return w ? (w.home || null) === h || h.bf.includes(w) : plan.get(o) === p; };
+      if (attackers.some(atThem)) continue;
+      const able = o => this.isCreature(o) && !o.tapped && (!o.sick || this.hasKw(o, 'haste')) && !o.pacified && !this.cantAttackWhy(o) && this.mayAttackAt(o, p);
+      const fresh = this.bf.filter(o => !attackers.includes(o) && able(o));
+      const o = fresh.length ? (fresh.length > 1 && this.pilot.chooseForcedAttacker ? this.pilot.chooseForcedAttacker(this, fresh, by) || fresh[0] : fresh[0]) : attackers.find(x => this.mayAttackAt(x, p));
+      if (!o) continue;
+      if (!attackers.includes(o)) attackers = attackers.concat(o);
+      this.attackPlan = plan; plan.set(o, p); if (this.walkerPlan) this.walkerPlan.delete(o);
+      this.note(`    ${by.def.name}: ${o.def.name} must attack ${h.name}`);
+    }
+    return attackers;
   }
   /** Mutate: the best non-Human creature you own to merge with (the commander counts). */
   mutateHost(obj) { return this.mutateHosts(obj)[0] || null; }
@@ -10292,6 +10313,7 @@ class Game {
     // P55e (508.1b): each attacker's player is chosen as it is declared, not when damage is dealt: an attacker the pilot left
     // without one gets it now, so attack triggers ("whenever a creature attacks you", "the player it's attacking") see it
     if (this.table && attackers.length) { this.attackPlan = this.attackPlan || new Map(); for (const o of attackers) if (!this.attackPlan.get(o)) { const d = this.defenderFor(o, Math.max(0, this.combatPower(o))); const p = d && (d.game ? d : this.livingOpps().find(q => q.game === d)); if (p) this.attackPlan.set(o, p); } }
+    if (this.table) attackers = this.mustAttackYou(attackers);   // Trove of Temptation (508.1d)
     if (this.table) attackers = this.fixAttackTargets(attackers);
     if (this.table) attackers = this.table.capAttackers(this, attackers);     // P54g: "no more than N creatures can attack [you]"
     attackers = this.pruneAttackers(attackers);                                // P44d: "can't attack alone" … (508.1c)

@@ -106,6 +106,9 @@ function readSpec(rec, def) {
   let h = DE.headOf(text.replace(/\battacks, blocks, or becomes the target of a spell\b/i, 'attacks or blocks or becomes the target of a spell'));
   if (!h) return null;
   h = h.replace(/\bthis (vehicle|token)\b/g, 'this creature');
+  // T326: "Whenever a creature blocks this creature, that creature gets -1/-1" (Extraction Integrant's grant): the same event as
+  // "this creature becomes blocked by a creature" (509.3d: once for each creature blocking it), its "that creature" the blocker
+  if (ev === 'becomes_blocked') h = h.replace(/^(?:a|an) creature blocks this creature\b/, 'this creature becomes blocked by a creature');
   // the damage head runs on to its 'deals' (Giggling Skitterspike: "…becomes the target of a spell, it deals damage …"): the head ends at the comma
   h = h.replace(/^(.+? (?:attacks or blocks or becomes the target of a spell|attacks or blocks|blocks or becomes blocked)), (?:it|this creature|[a-z]+) (?:deals?|dealt)\b.*$/, '$1');
   // T148: any block head whose effect says "deal" / "dealt" (headOf runs on to it: "this creature becomes blocked by a creature,

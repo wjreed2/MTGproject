@@ -102,6 +102,8 @@ function abilityOf(gr, sub, text, kind, granterName) {
 const HOLDER_HEAD = /^(?:[a-z' -]+ — )?when(?:ever)? (?:this (?:creature|permanent|land|artifact|enchantment|equipment|vehicle|token|aura|saga)|it|that (?:creature|permanent)|either of those creatures|(?:equipped|enchanted) (?:creature|permanent|land))\b/;
 function aboutHolder(qt, def) {
   if (HOLDER_HEAD.test(qt)) return true;
+  // T326: "Whenever a creature blocks this creature, …" (Extraction Integrant): the holder's becomes-blocked head
+  if (/^when(?:ever)? (?:a|an|one or more) (?:[a-z]+ )?creatures? blocks? this creature\b/.test(qt)) return true;
   const nm = lc(def && def.name).split(/[ ,]/)[0];
   return !!nm && nm.length > 2 && (qt.startsWith('whenever ' + nm + ' ') || qt.startsWith('when ' + nm + ' '));
 }

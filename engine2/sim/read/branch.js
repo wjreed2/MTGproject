@@ -112,7 +112,7 @@ function turnWhen(once, h, raw) {
 // [pattern, builder(match, text) -> rd | null]. First match wins; a builder returning null passes on to the next.
 // T46: a text a WORDS pattern already reads (filter.js answers it by the pattern's index): a new READ entry leaves it alone
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
-const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage']);   // T55
+const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage', 'bounce', 'discard']);   // T55
 const READ = [
   // T211: "if that player attacked you during their last turn" (O-Kagachi): the player the event is about (dealt the damage),
   // Game#attackedMeLast; "if they attacked you and/or a planeswalker you control" (Ever-Watching Threshold): the attacking
@@ -236,7 +236,7 @@ const READ = [
   // battlefield (filter.js 'way' 'put': ctx.enteredWay / ctx.putWay / ctx.last, on the battlefield now)
   [/^if an? ([a-z ,-]+?) (?:is|was) put onto the battlefield this way$/, m => wayOf(m[1], 'put')],
   // ---- facts of how the spell was cast
-  [/^if (?:this (?:spell|creature)'?s|its) (freerunning|harmonize|impending|spectacle|surge|prowl) cost was paid$/, m => ({ k: 'paid', what: m[1] })],   // (K8b: spectacle, Rix Maadi Reveler: the permanent cast for it; POOLB: prowl, Morsel Theft)
+  [/^if (?:this (?:spell|creature)'?s|its) (freerunning|harmonize|impending|spectacle|surge|prowl|mayhem) cost was paid$/, m => ({ k: 'paid', what: m[1] })],   // (K8b: spectacle, Rix Maadi Reveler: the permanent cast for it; POOLB: prowl, Morsel Theft)
   [/^(?:then )?if (?:this spell|it|this creature|[a-z][a-z' ,-]*?) (?:was|is) bargained$|^if it'?s bargained$/, () => ({ k: 'paid', what: 'bargained' })],
   [/^(?:you may promise an opponent a gift as you cast this spell\. if you do|if the gift was promised|if the gift wasn'?t promised|if you promised a gift)$/, (m, t) => ({ k: 'paid', what: 'gift', neg: /wasn'?t/.test(t) })],
   [/^if (?:it|they|he|she|this (?:spell|creature)|[a-z][a-z' ,-]*?) (?:was|were) cast using web-slinging$/, () => ({ k: 'paid', what: 'web-slinging' })],   // POOLA (Spiders-Man, Heroic Horde)
@@ -863,6 +863,7 @@ const READ_TAIL = [
   // of the Accord), "if that player controls a Plains" (Spiritual Sanctuary), "if that player is the monarch" (M'Baku),
   // "if defending player is poisoned" (Septic Rats), "if defending player controls no Walls" (Siege Dragon)
   [/^if (that|defending) player has (\w+) or (fewer|less|more) (cards in hand|life)$/, m => (num(m[2]) == null ? null : { k: 'that_pl', who: m[1], stat: STAT[m[4]], cmp: m[3] === 'more' ? '>=' : '<=', n: num(m[2]) })],   // (T79: 'or more' too: Misers' Cage, Ebony Owl Netsuke)
+  [/^if that player is you$/, () => ({ k: 'that_pl', who: 'that', isYou: true })],   // T326: the target player the ability chose (The Ghoul, Gunslinger; filter.js ctx.tpLast)
   [/^if (that|defending) player controls more (lands|creatures) than (you|each other player)$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: m[3] === 'you' ? 'you' : 'each' })],
   // T5: "if that player has more cards in hand / more life than each other player" (Battle Angels of Tyr)
   // T5: "Mogis deals 2 damage to that player unless they sacrifice a creature of their choice" (Mogis, God of Slaughter): the

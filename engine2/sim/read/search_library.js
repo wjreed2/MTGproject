@@ -417,6 +417,12 @@ function read(e, a, def, done) {
   { const kc = /^(basic land|[a-z]+)cycling\b/.exec(at), tm = /^transmute\b/.test(at);
     if (kc && !/\bsearch\b/.test(at)) at = 'search your library for a' + (/^[aeiou]/.test(kc[1]) ? 'n ' : ' ') + kc[1] + ' card, reveal it, put it into your hand, then shuffle.';
     else if (tm) { const RK = require('./keyword'), r = RK.kw(def, 'transmute'); at = r ? RK.transmuteSearch(r) : 'search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle.'; } }   // K5: the read reminder (Tolaria West: mana value 0)
+  // T326: a mode of a modal ability ("• Search your library for a Cave card, put it onto the battlefield tapped, then shuffle. / •
+  // Put three +1/+1 counters on a Cave you control. …", Cosmium Confluence): its own bullet's words only, not the next mode's
+  if (own && a && /•/.test(String(a.text || '')) && (a.effects || []).some(x => x && x.op === 'modal' && x.modes && (x.modes.options || []).some(o => [].concat(o).includes(e)))) {
+    const ln = String(a.text).split(/\n|(?=•)/).map(x => x.replace(/^\s*•\s*/, '').trim()).filter(Boolean).map(x => clean(unbr(x), def)).filter(x => strip(x).includes(own) || own.includes(strip(x)));
+    if (ln.length === 1) at = ln[0];
+  }
   const key = [own, at.length, e.target && e.target.who, e.zone_to || ''].join('|');
   if (e.rd && e.rd.key === key) return e.rd;
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }   // P45b: read/reveal.js read these words as the reveal's
@@ -473,6 +479,20 @@ function read(e, a, def, done) {
     if (bt && r0 && !r0.unread && r0.form === 'search' && r0.to === 'hand' && r0.n === 1 && /^you may put that card onto the battlefield instead of putting it into your hand if [^.]+$/.test(bt) && br.condition && require('./branch').isRead(br.condition)) {
       for (const k of Object.keys(r0)) if (k !== 'key' && k !== 'form') rd[k] = r0[k];
       rd.to = 'battlefield'; rd.tapped = false;
+      return rd;
+    }
+  }
+  // T326: "…search your library for a basic land card, reveal it, then shuffle and put that card on top. If you control a Dragon,
+  // put that card onto the battlefield tapped instead." (Embermouth Sentinel): the branch's lone step is the same search, its card
+  // onto the battlefield (effects.js runList: an "instead" branch whose condition holds runs in place of the search before it)
+  if (/^put that card onto the battlefield( tapped)? instead$/.test(own) && a) {
+    let br = null; const fb = xs => { for (const x of xs || []) if (x && !br) { if (x.op === 'branch' && (x.sub || []).length === 1 && x.sub[0] === e) br = x; else fb(x.sub); } };
+    fb(a.effects);
+    const p0 = br && (a.effects || []).find(x => x && x !== e && x.op === 'search_library' && x.text);
+    const r0 = p0 && read(p0, a, def);
+    if (r0 && !r0.unread && r0.form === 'search' && r0.n === 1 && br.condition && require('./branch').isRead(br.condition)) {
+      for (const k of Object.keys(r0)) if (k !== 'key' && k !== 'form') rd[k] = r0[k];
+      rd.to = 'battlefield'; rd.tapped = /\btapped\b/.test(own); delete rd.top; delete rd.pos;
       return rd;
     }
   }

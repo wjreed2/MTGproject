@@ -2317,7 +2317,7 @@ function evalRd(g, rd, ctx, src) {
     case 'named_mode': { const o = src || (ctx && ctx.src); return !!(o && o.chosenMode === rd.mode); }   // POOLA (Game#active gates the record too)
     case 'paid': {
       switch (rd.what) {
-        case 'freerunning': case 'harmonize': case 'impending': case 'spectacle': case 'surge': case 'web-slinging': case 'prowl': return !!(src && src.castMode === rd.what);
+        case 'freerunning': case 'harmonize': case 'impending': case 'spectacle': case 'surge': case 'web-slinging': case 'prowl': case 'mayhem': return !!(src && src.castMode === rd.what);   // (T326 mayhem: Sandman's Quicksand)
         case 'bargained': return !!(src && src.bargained);
         case 'gift': { const p = !!(ctx && ctx.src && ctx.src.gift); return rd.neg ? !p : p; }
         case 'madness': { const o = (ctx && ctx.src) || about0; return !!(o && o.castMode === 'madness'); }
@@ -2566,6 +2566,7 @@ function evalRd(g, rd, ctx, src) {
       return r === undefined ? undefined : rd.neg ? !r : r;
     }
     case 'that_pl': {
+      if (rd.isYou) { const t = ctx && ctx.tpLast; return t ? !!t.self : undefined; }   // T326: "if that player is you": the player it targeted
       const ev = (ctx && ctx.evt) || {};
       // (T128: on a spell or ability no event names a player: "that player" is the player it targets, effects.js ctx.tpLast)
       const tp = rd.who === 'that' && ctx && ctx.tpLast ? (ctx.tpLast.self ? g : ctx.tpLast.opp) : null;
