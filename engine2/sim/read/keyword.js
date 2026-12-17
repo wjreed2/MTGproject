@@ -860,6 +860,8 @@ SPECIAL.behold = (def, lines) => {
   if (!ls.length) return { unread: '(no printed line)' };
   for (const l of ls) {
     if (/\byou may behold (?:a|an) [a-z]+\. if you do\b/i.test(l) && !/\bbeh[oe]ld\b[^.]*\bbeh[oe]ld\b/i.test(l.replace(/you may behold/i, '')) && hasBeholdMay(def)) continue;
+    // e2 (Dispelling Exhale): a line that only asks whether one was beheld ("If a Dragon was beheld, …": read/branch.js, the effect's own reading)
+    if (/\bif an? [a-z]+ was beheld\b/i.test(l) && !/\bbehold\b/i.test(l)) continue;
     if (!RC.BEHOLD.test(l)) return { unread: l };
     if (!(def.additional || []).some(ac => RC.BEHOLD.test(String(ac.text || '').trim()))) return { unread: l };
   }

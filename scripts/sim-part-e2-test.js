@@ -2327,6 +2327,22 @@ row('Abaddon: op lost 3 this turn: Gray Ogre (3) cascades, Hill Giant (4) does n
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Dispelling Exhale: you may behold a Dragon; counter target spell unless its controller pays {2}, or {4} if a Dragon was beheld");
+for (const dragon of [true, false]) row(`Dispelling Exhale ${dragon ? 'beholding Shivan Dragon: unless {4}' : 'with no Dragon: unless {2}'}; op has 3 untapped lands`, () => {
+  const H = mk({ me: ['Dispelling Exhale', 'Shivan Dragon'], op: ['Hill Giant', 'Mountain'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op');
+  if (dragon) H.put('me:Shivan Dragon');
+  for (const l of a.bf.filter(o => o.def.isLand)) a.move(l, 'exile');
+  while (a.bf.filter(o => o.def.isLand).length < 3) { const l = a.you.library.find(o => o.def.isLand && o.def.name === 'Mountain') || a.you.library.find(o => o.def.isLand); if (!l) break; a.move(l, 'battlefield'); }
+  for (const l of a.bf.filter(o => o.def.isLand)) l.tapped = false;
+  const ex = H.put('me:Dispelling Exhale', 'hand'); let used = false;
+  H.resp.me = (gg, v) => { if (used || gg !== g || !v.top || v.top.g === g) return null; used = true; g.you.pool.push('U', 'C'); const info = g.castable(ex, 'hand'); return info ? { obj: ex, info } : null; };
+  const hg = H.find('op:Hill Giant', ['hand']) || H.put('op:Hill Giant', 'hand');
+  H.cast('op:Hill Giant', { pool: ['R', 'R', 'R', 'R'] }); H.settle();
+  check(dragon ? 'Hill Giant countered (op could not pay {4})' : 'op paid {2}: Hill Giant resolves', dragon ? hg.zone === 'graveyard' : hg.zone === 'battlefield', [hg.zone, a.bf.filter(o => o.def.isLand && !o.tapped).length, H.log(/Exhale|behold|pays|counter/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

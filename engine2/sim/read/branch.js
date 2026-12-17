@@ -323,6 +323,7 @@ const READ = [
   [/^(if .+?), (?:you may )?choose (?:two|both|any number|one or more) instead$/, m => { const r = readText(m[1].replace(/ as you cast this spell$/, '')); return r.k !== 'text' ? r : null; }],   // (T326 Wail of the Forgotten: the modes are chosen as it is cast)
   [/^if the buyback cost was paid$/, () => ({ k: 'paid', what: 'buyback' })],   // T326 (Fanning the Flames: the keyword line filed as a branch; Game#cast obj.buyback)
   [/^if this spell was foretold$/, () => ({ k: 'paid', what: 'foretold' })],
+  [/^if an? [a-z]+ was beheld$/, () => ({ k: 'paid', what: 'beheld' })],   // e2 (Dispelling Exhale): the optional behold paid as it was cast (Game obj.beheldPick)
   [/^if tribute (wasn'?t|was) paid$/, m => ({ k: 'paid', what: 'tribute', neg: /n/.test(m[1]) })],   // K5 tribute (702.104b): Game#_entered records obj.tributePaid
   [/^(unless|if) it escaped$/, m => ({ k: 'paid', what: 'escaped', neg: m[1] === 'unless' })],
   [/^this [a-z]+ escapes with (?:an?|\w+) [^.]*counters? on it\.?$/, () => ({ k: 'paid', what: 'escaped' })],

@@ -7432,7 +7432,7 @@ class Game {
     // Optional costs (K2): the parts other than mana, paid with the rest of the cost (601.2h).
     obj.buyback = !!info.buyback; obj.entwined = !!info.entwine; obj.replicated = info.replicate || 0;
     // Bargain: the permanent chosen with the cost (castable / the person's castIntent), else the pilot's pick now.
-    obj.bargained = false; obj.addPaid = false;
+    obj.bargained = false; obj.addPaid = false; obj.beheldPick = null;   // (e2: a recast beholds anew, "if a Dragon was beheld")
     obj.emerged = !!obj.emergePending; if (obj.emergePending) obj.sacrificedFor = obj.emergePending; obj.emergePending = null;   // T326: cast for its emerge cost (live/driver.js; Adipose Offspring: "if this creature's emerge cost was paid", "the sacrificed creature's toughness")
     obj.sneakPaid = !!obj.sneakArrive; obj.sneakKey = obj.sneakArrive ? obj.sneakArrive.key : null;   // T326: the spell itself was cast for its sneak cost (The Last Ronin's Technique: "if this spell's sneak cost was paid")
     if (info.bargain && d.opt && d.opt.bargain) {
@@ -11001,7 +11001,7 @@ const COLOUR_WORD = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 // "Behold a/an <type> [and exile it]": choose a <type> you control or reveal a <type> card from your hand.
 function beholdCost(ac) {
   if (ac._behold !== undefined) return ac._behold;
-  const m = /^(?:as an additional cost to cast this spell, )?behold (?:a|an) ([a-z]+)( and exile it)?\.?$/i.exec(String(ac.text || '').trim());
+  const m = /^(?:as an additional cost to cast this spell, )?(you may )?behold (?:a|an) ([a-z]+)( and exile it)?\.?$/i.exec(String(ac.text || '').trim());
   // T326: "As an additional cost to cast this spell, you may reveal a Dragon card from your hand or choose a Dragon you control"
   // (Dragon's Fire; behold's older words, 701.66a): optional, and the one with the most power is worth it (its damage)
   const mm = !m && /^(?:as an additional cost to cast this spell, )?you may reveal (?:a|an) ([a-z]+) card from your hand or choose (?:a|an) ([a-z]+) you control\.?$/i.exec(String(ac.text || '').trim());
@@ -11012,7 +11012,7 @@ function beholdCost(ac) {
   // T326: "choose a creature you control or reveal a creature card from your hand" (Monstrous Emergence): behold a creature, the
   // one chosen kept for "the power of the creature you chose or the card you revealed" (obj.beheldPick, filter.js)
   if (/^(?:as an additional cost to cast this spell, )?choose a creature you control or reveal a creature card from your hand\.?$/i.test(String(ac.text || '').trim())) return (ac._behold = { sub: 'creature', exile: false });
-  return (ac._behold = m ? { sub: m[1].toLowerCase(), exile: !!m[2] } : null);
+  return (ac._behold = m ? Object.assign({ sub: m[2].toLowerCase(), exile: !!m[3] }, m[1] ? { may: true } : {}) : null);   // (e2, Dispelling Exhale: "you may behold a Dragon")
 }
 /** Additional costs in groups: entries that share one "X or Y" text are a choice of one (Bone Shards), the rest stand alone. */
 /** The statics of a card that are a read "spend mana as though it were mana of any color" rule: [{ rec, sp }] (read/spend_any.js). */

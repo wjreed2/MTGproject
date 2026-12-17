@@ -2496,6 +2496,7 @@ function evalRd(g, rd, ctx, src) {
         case 'offspring': return !!(src && src.kicked > 0);
         case 'additional': return !!(src && src.addPaid);   // T246
         case 'foretold': return !!src && src.castMode === 'foretell';
+        case 'beheld': return !!(src && src.beheldPick);   // e2 (Dispelling Exhale)
         case 'buyback': return !!(src && src.buyback);   // T326
         case 'emerge': return !!(src && src.emerged);   // T326 (Adipose Offspring)
         case 'tribute': { const t = !!(src && src.tributePaid); return rd.neg ? !t : t; }   // K5 (702.104b)
