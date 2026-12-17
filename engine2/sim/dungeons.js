@@ -63,6 +63,11 @@ const aiAsk = g => ({ pickOne: spec => (spec.what === 'dungeon' ? (g.pilot.choos
 function venture(g, which, ctx, ask) {
   const D = defs();
   ask = ask || aiAsk(g);
+  // T326: "Each opponent can't venture into the dungeon more than once each turn" (Keen-Eared Sentry; read/restriction.js lock
+  // 'venture_once'): a second venture this turn does nothing (a venture into Undercity too: 701.49d is still a venture)
+  const T = g.table, tid = T ? T.turnId() : g.turnKey;
+  if (T && g.venturedTid === tid && T.locksOn(g).some(x => x.l && x.l.kind === 'venture_once')) { g.note(`    can't venture into the dungeon more than once this turn`); return false; }
+  g.venturedTid = tid;
   let d = g.dungeon && g.dungeon.obj && D[g.dungeon.name] ? g.dungeon : null;
   if (d && atBottom(g, d)) { complete(g); d = null; }             // 701.49c
   let ix;

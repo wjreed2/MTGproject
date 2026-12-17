@@ -16201,5 +16201,19 @@ row("Etched Slith (AI): no permanent with counters, op has 3 energy: one energy 
   check('op has 2 energy', o.you.pcounters.energy === 2, [o.you.pcounters, H.log(/Slith|counter|energy/i, 6)]);
   check('Slith keeps its new counter', (es.counters || {})['+1/+1'] === 1, es.counters);
 });
+console.log("Keen-Eared Sentry: you have hexproof; each opponent can't venture into the dungeon more than once each turn");
+row("op ventures twice in one turn: the second does nothing; I (its controller) can venture twice; op ventures again next turn", () => {
+  const H = mk({ me: ['Keen-Eared Sentry'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Keen-Eared Sentry');
+  const DG = require('../engine2/sim/dungeons'), o = H.G('op'), g = H.G('me');
+  H.t.active = o;
+  const a = DG.venture(o, null, { src: null }), b = DG.venture(o, null, { src: null });
+  check('op: first venture enters a room, the second is refused', a !== false && b === false && o.dungeon && o.dungeon.room === 0, [a, b, o.dungeon && o.dungeon.room, H.log(/venture/i, 4)]);
+  const c = DG.venture(g, null, { src: null }), d = DG.venture(g, null, { src: null });
+  check('me: two ventures, second room', c !== false && d !== false && g.dungeon && g.dungeon.room > 0, [c, d, g.dungeon && g.dungeon.room]);
+  H.turn('op', {});
+  H.t.active = o; const e = DG.venture(o, null, { src: null });
+  check('op ventures on a later turn', e !== false && o.dungeon.room > 0, [e, o.dungeon.room]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

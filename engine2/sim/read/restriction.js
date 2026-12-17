@@ -70,6 +70,8 @@ function TAX_GROUPS(m, t) {
 const LOCKS = [
   [/your opponents can'?t cast spells during your turn|during your turn, your opponents can'?t cast spells/i, (m, t) => ({ kind: 'silence', acts: /during your turn, your opponents can'?t cast spells or activate abilities of ([a-z, ]+?)(?:\.|$)/i.test(t) ? permTypes(/activate abilities of ([a-z, ]+?)(?:\.|$)/i.exec(t)[1]) : null })],
   [/each opponent can cast spells only any time they could cast a sorcery/i, () => ({ kind: 'sorcery_only' })],
+  // T326: "Each opponent can't venture into the dungeon more than once each turn" (Keen-Eared Sentry): dungeons.js venture
+  [/(?:^|\n|\. )each opponent can'?t venture into the dungeon more than once each turn\.?(?:$|\n)/i, () => ({ kind: 'venture_once' })],
   // T73: casting barred from some zones (Table#cantCastWhy, asked while the card is still in the zone it is cast from):
   // "Players can't cast spells from graveyards [or libraries]" (Grafdigger's Cage, Kunoros, Weathered Runestone: every player),
   // "Your opponents can't cast spells from anywhere other than their hands" (Drannith Magistrate: opponents, commanders too)
