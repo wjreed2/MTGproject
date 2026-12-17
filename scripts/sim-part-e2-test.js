@@ -1154,5 +1154,36 @@ row('Case of the Uneaten Feast', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Aang, Swift Savior: flash; entering, airbend up to one other creature or spell (exiled, its owner may cast it for {2}); waterbend {8}: transform");
+row('Aang, Swift Savior (a spell)', () => {
+  const H = mk({ me: ['Aang, Swift Savior'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const o = H.G('op');
+  H.respondWith('me', 'Aang, Swift Savior');
+  H.cast('op:Craw Wurm');
+  const cw = o.you.exile.find(x => x.def.name === 'Craw Wurm');
+  check('the Wurm spell is airbent: in exile, not on the battlefield', !!cw && cw.airbent === true && !o.bf.some(x => x.def.name === 'Craw Wurm'), [cw && cw.zone, H.log(/Aang|airbend|Wurm/i, 6)]);
+  let cast = false;
+  H.turn('op', { main1: () => { for (const x of o.you.hand.slice()) o.move(x, 'library'); o.you.pool.push('G', 'G'); const info = cw && o.castable(cw, 'exile'); if (info) { o.cast(cw, info); H.settle(); cast = true; } } });
+  check('its owner casts it from exile for {2}', cast && o.bf.some(x => x.def.name === 'Craw Wurm'), [cast, H.log(/Wurm/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Aang, Swift Savior (a creature)', () => {
+  const H = mk({ me: ['Aang, Swift Savior'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const o = H.G('op');
+  const cw = H.put('op:Craw Wurm');
+  H.cast('me:Aang, Swift Savior');
+  check('an opponent creature is airbent', cw.zone === 'exile' && cw.airbent === true, [cw.zone, H.log(/Aang|airbend/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Aang, Swift Savior (waterbend: transform)', () => {
+  const H = mk({ me: ['Aang, Swift Savior'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const aa = H.put('me:Aang, Swift Savior'); H.settle();
+  H.activate('me:Aang, Swift Savior', 0, { pool: ['C', 'C', 'C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const ch = g.chars(aa);
+  check("transformed: Aang and La, a 5/5 with reach and trample", /Aang and La/.test(aa.def.name) && ch.power === 5 && ch.keywords.has('trample') && ch.keywords.has('reach'), [aa.def.name, ch.power, [...ch.keywords], H.log(/Aang|waterbend|transform/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -753,7 +753,7 @@ SPECIAL.airbend = (def, lines) => {
   let n = 0;
   for (const a of def.abilities || []) {
     if (!a || !/\bairbend/i.test(String(a.text || '').replace(/\([^)]*\)/g, ' '))) continue;
-    if (/\bairbend[^.]*\bor spell\b/i.test(String(a.text || ''))) return { unread: 'airbend a spell: ' + String(a.text || '').replace(/\([^)]*\)/g, '').trim().slice(0, 80) };   // (a spell on the stack: not played)
+    // (e2: "airbend … target creature or spell", Aang, Swift Savior: a spell is played too, effects.js exilePermanents)
     const effs = [];
     const walk = es => { for (const e of es || []) { if (!e) continue; effs.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
     walk(a.effects);

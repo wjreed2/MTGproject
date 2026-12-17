@@ -10450,8 +10450,34 @@ function exileBy(g, e, ctx, rd) {
 // Permanents (removal() picks them): a commander goes to exile and its owner may then put it into the command zone (903.9a, a
 // state-based action) — not when it is blinked: it is back on the battlefield before any check. A permanent its controller
 // does not own: the card itself is what was exiled, in its owner's exile.
+const AIR_CR = new WeakMap();   // e2 (Aang, Swift Savior): the creature-only stand-in of "airbend … target creature or spell", one per effect
 function exilePermanents(g, e, ctx, rd, f) {
   const air = rd.form === 'airbend', blink = !!rd.blink;
+  // e2 (Aang, Swift Savior): "airbend up to one other target creature or spell": a spell on the stack is exiled the same way (it
+  // leaves the stack, not countered; its owner may cast it for {2} while it is exiled; a copy ceases to exist, 707.10a)
+  if (air && e.target && e.target.object && (e.target.object.types || []).includes('spell')) {
+    const T = g.table, okSpell = it => it && it.kind === 'spell' && it.obj && it.obj !== ctx.src;
+    if (T && ctx.announcing) {
+      if (ctx.aim && ctx.aim.kind === 'spell') { if (okSpell(ctx.aim)) ctx.picked.set(e, [ctx.aim]); return false; }
+      if (!ctx.aim) { const cands = T.stack.filter(it => okSpell(it) && it.g !== g); const it = cands.length ? (g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, cands, ctx.src) : cands[cands.length - 1]) : null; if (it && cands.includes(it)) { ctx.picked.set(e, [it]); return false; } }
+    } else if (T) {
+      const item = ctx.picked && (ctx.picked.get(e) || [])[0];
+      if (item && item.kind === 'spell') {
+        if (T.stack.indexOf(item) < 0) return false;
+        T.stack.splice(T.stack.indexOf(item), 1);
+        const sp = item.obj, owner = item.g;
+        if (item.copy) { owner.note(`    the copy of ${sp.def.name} leaves the stack and ceases to exist`); return true; }
+        if (sp.frontDef) { sp.def = sp.frontDef; sp.frontDef = null; }
+        owner.move(sp, 'exile');
+        if (sp.zone === 'exile') { sp.airbent = true; sp.playableUntil = Infinity; }
+        g.note(`    airbend ${sp.def.name} (a spell): exiled, ${owner.name} may cast it for {2}`); g.bend('air');
+        return sp.zone === 'exile';
+      }
+    }
+    let e2 = AIR_CR.get(e); if (!e2) { e2 = Object.assign({}, e, { target: Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { types: e.target.object.types.filter(t => t !== 'spell') }) }) }); AIR_CR.set(e, e2); }
+    if (ctx.picked && ctx.picked.has(e) && !ctx.picked.has(e2)) ctx.picked.set(e2, ctx.picked.get(e));
+    e = e2;
+  }
   const blown = o => { if (air && o.zone === 'exile' && !o.def.isLand) { o.airbent = true; o.playableUntil = Infinity; } };
   // "Choose up to one target creature, then airbend all other creatures": your own best creature stays.
   const spare = air && rd.spare && !ctx.announcing
