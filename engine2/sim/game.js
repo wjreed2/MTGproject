@@ -2460,6 +2460,8 @@ class Game {
       if (k.when && F.condition(this, k.when, { src: k.src }) !== true) continue;   // T8: "if an opponent lost life this turn" (Theater of Horrors)
       if (o.def.isLand ? !k.lands : !k.test(o.def)) continue;
       if (k.ownOnly && o.stolen) continue;   // T225: "cards you own exiled with this creature" (Intrepid Paleontologist)
+      if (k.extra && !this.gyExtraOk(o, k.extra)) continue;   // e2: "by removing three counters … in addition to paying their other costs" (Dawnhand Dissident): payable now
+      o.gyExtraGrant = k.extra ? { parts: k.extra, src: k.src } : null;   // (paid by Game#cast)
       if (k.castCounters && (!k.castCountersType || o.def.types.has(k.castCountersType))) o.castCounters = { key: this.turnKey, c: k.castCounters, src: k.src.def.name };   // its rider: "that creature enters with a finality counter on it"
       if (k.anyMana) o.anyMana = true;
       // "pay life equal to its mana value rather than pay its mana cost" (Valgavoth): only with that much life (119.4)
@@ -6930,7 +6932,7 @@ class Game {
    */
   gyExtraOk(obj, given) {   // (T112: given = the parts of a permanent's grant, read/play_from_zone.js st.extra)
     const parts = given || (obj && obj.def.castSelfExtra);
-    if (!parts || (obj.zone !== 'graveyard' && !(given && obj.zone === 'library')) || obj.stolen) return false;   // (e2: a grant on the top of the library, Falco Spara)
+    if (!parts || (obj.zone !== 'graveyard' && !(given && (obj.zone === 'library' || obj.zone === 'exile'))) || obj.stolen) return false;   // (e2: a grant on the top of the library, Falco Spara; on cards exiled with it, Dawnhand Dissident)
     let life = 0, discard = 0, exile = 0;
     for (const p of parts) {
       if (p.k === 'life') life += p.n;
@@ -7315,7 +7317,7 @@ class Game {
     if (info.mode === 'gyextra') this.payGyExtra(obj);   // T108
     // T112: a permanent's grant "you may cast a <kind> spell from your graveyard by <costs> in addition …" (Game#castFromOptions
     // marks the card as it is chosen; the costs are paid here, after the mana, 601.2g-h)
-    { const px = obj.gyExtraGrant; obj.gyExtraGrant = null; if (px && (castFrom === 'graveyard' || castFrom === 'library')) { if (this.gyExtraOk(obj, px.parts)) { this.note(`    ${px.src.def.name}: casting ${d.name} from the ${castFrom === 'library' ? 'top of the library' : 'graveyard'}`); this.payGyExtra(obj, px.parts); } else this.skip(px.src.def.name, 'cast from the graveyard: the extra costs could not be paid as ' + d.name + ' was cast'); } }
+    { const px = obj.gyExtraGrant; obj.gyExtraGrant = null; if (px && (castFrom === 'graveyard' || castFrom === 'library' || castFrom === 'exile')) { if (this.gyExtraOk(obj, px.parts)) { this.note(`    ${px.src.def.name}: casting ${d.name} from ${castFrom === 'library' ? 'the top of the library' : castFrom === 'exile' ? 'exile' : 'the graveyard'}`); this.payGyExtra(obj, px.parts); } else this.skip(px.src.def.name, 'cast from the graveyard: the extra costs could not be paid as ' + d.name + ' was cast'); } }
     if (info.mode === 'command' || (COMMAND_MODES.has(info.mode) && castFrom === 'command')) { this.you.commanderCasts++; obj.cmdCasts = (obj.cmdCasts || 0) + 1; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
     // T183: Opal Palace's mana paid for your commander (read/add_mana.js grant 'cmd_counters'): it enters with that many more counters
     if (obj.cmdCounterMana) { const cm = obj.cmdCounterMana; obj.cmdCounterMana = null; const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts; if (n > 0) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : null); c[cm.counter] = (c[cm.counter] || 0) + n; obj.castCounters = { key: this.turnKey, c, src: cm.src }; } }

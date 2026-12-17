@@ -313,5 +313,32 @@ for (const att of ['me', 'op2']) row('Curse of Hospitality (' + att + ' attacks)
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Dawnhand Dissident: during your turn, cast creature cards you own exiled with it by removing three counters');
+row('Dawnhand Dissident', () => {
+  const H = mk({ me: ['Dawnhand Dissident', 'Craw Wurm', 'Hill Giant', 'Gray Ogre', 'Divination'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const d = H.put('me:Dawnhand Dissident'), w = H.put('me:Craw Wurm'), hg = H.put('me:Hill Giant', 'graveyard');
+  H.ans.blight = 'Craw Wurm';
+  H.activate('me:Dawnhand Dissident', 1, { aim: hg });
+  const dv = H.put('me:Divination', 'graveyard'), gb = H.put('op:Grizzly Bears', 'graveyard');
+  check('Blight 2 exiles the Giant with it', hg.zone === 'exile' && hg.exiledWith === d && (w.counters || {})['-1/-1'] === 2, [hg.zone, w.counters]);
+  for (const o of [dv, gb]) { (o === gb ? H.G('op') : g).move(o, 'exile'); o.exiledWith = d; }   // (as the Giant was: Dawnhand taps for each)
+  H.t.active = g; g.phase = 'main1';
+  check('two counters among your creatures: not yet', !g.exilePlayable(hg), w.counters);
+  const og = H.put('me:Gray Ogre'); og.counters = Object.assign(og.counters || {}, { '+1/+1': 1 });
+  check('three: the Giant may be cast', g.exilePlayable(hg));
+  check('not the sorcery (creature spells only)', !g.exilePlayable(dv));
+  g.syncExiledWith && g.syncExiledWith();
+  check("not the opponent's Bears (cards you own)", !g.you.exile.some(o => o.def.name === 'Grizzly Bears' && g.exilePlayable(o)), g.you.exile.map(o => o.def.name));
+  H.t.active = H.G('op');
+  check("not on another player's turn", !g.exilePlayable(hg));
+  H.t.active = g;
+  g.you.pool.push('R', 'R', 'R', 'R', 'R');
+  const info = g.castable(hg); if (info) { g.cast(hg, info); H.settle(); }
+  const cnt = o => Object.values(o.counters || {}).reduce((a, b) => a + b, 0);
+  check('cast, removing the three counters', hg.zone === 'battlefield' && cnt(w) + cnt(og) === 0, [hg.zone, w.counters, og.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

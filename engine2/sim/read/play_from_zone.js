@@ -1044,6 +1044,14 @@ function staticOf(w, at, dt) {
     if (!rider || rider.entersTapped) return null;
     return Object.assign({ kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: false, words: [m[1]], also: m[2], ownOnly: true, anyMana: false, life: false }, rider);
   }
+  // e2: "During your turn, you may cast creature spells from among cards you own exiled with this creature by removing three
+  // counters from among creatures you control in addition to paying their other costs" (Dawnhand Dissident): its owner's cards,
+  // of that type, with the extra costs read/cost.js gyExtraParts reads (Game#exilePlayable: payable now; Game#cast pays them)
+  if ((m = /^(during your turn, )?you may cast ((?:non)?(?:creature|artifact|enchantment|instant|sorcery|land|planeswalker)) spells from among cards you own exiled with (?:this [a-z]+|~) by (.+) in addition to paying their other costs\.?$/.exec(at.split(/\.(?: |$)/)[0] + '.')) && (!t || ((core) => [core, core.replace(/ in addition to paying their other costs$/, '')].includes(t.replace(/\.$/, '')))(m[0].replace(/\.$/, '').replace(/^during your turn, /, '')))) {
+    const extra = require('./cost').gyExtraParts(m[3]);
+    if (!extra || extra.unread) return null;
+    return { kind: 'cast_from', zone: 'exile_with', yourTurn: !!m[1], lands: false, words: [m[2]], ownOnly: true, anyMana: false, life: false, extra };
+  }
   if ((m = /^(during your turn, )?(?:(if|as long as) ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
     && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(m[3] ? at2.replace(m[2] + ' ' + m[3] + ',', '') : at2)) {
     let when = null;
