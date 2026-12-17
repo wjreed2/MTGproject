@@ -104,8 +104,8 @@ function readWords(s) {
 // other." (Tail Swipe, Blizzard Brawl, Longstalk Brawl, Hog-Monkey Rampage, Malamet Battle Glyph): the two targets named
 // in the ability's first sentence are the fight's own target and its second target.
 function readThose(s, a) {
-  if (!/^(?:then )?those creatures fight each other$/.test(s)) return null;
-  const m = /^choose target ((?:[a-z]+ )*?)creature you control and (target creature (?:you don'?t control|an opponent controls))\./.exec(lc(a && a.text));
+  if (!/^(?:then )?(?:those|the chosen) creatures fight each other$/.test(s)) return null;   // (T326: "the chosen creatures", Duel for Dominance)
+  const m = /^choose target ((?:[a-z]+ )*?)creature you control and (target creature (?:you don'?t control|an opponent controls))\./.exec(lc(a && a.text).replace(/^[a-z' ]+ \u2014 /, ''));   // (T326: an ability word first, "Coven — ")
   if (!m) return null;
   // the other effects must be ones that are known to act on the fight's own target as "the creature you control" (pump,
   // grant_keyword: rows in fight.json); a put_counter there (Hog-Monkey Rampage: "if it has power 4 or greater") did nothing,

@@ -15109,5 +15109,19 @@ row("op's Holy Strength onto my Hill Giant: 4/5, mine", () => {
   check('that creature +1/+2', !!host && g.chars(host).toughness === (host.def.name === 'Hill Giant' ? 5 : 4), host && [g.chars(host).power, g.chars(host).toughness]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Duel for Dominance: "Coven — Choose target creature you control and target creature you don't control. If you control three or
+// more creatures with different powers, put a +1/+1 counter on the chosen creature you control. Then the chosen creatures fight each
+// other." (read/fight.js readThose: "the chosen creatures", the ability word first))
+console.log("Duel for Dominance: my creature and theirs fight; coven: mine gets a +1/+1 counter first");
+for (const coven of [true, false]) for (const ai of [true, false]) row(`my Gray Ogre vs op's Gray Ogre, ${coven ? 'coven (Hill Giant 3, Ornithopter 0): mine 3/3 survives' : 'no coven: both die'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Duel for Dominance', 'Gray Ogre', 'Hill Giant', 'Ornithopter'], op: ['Gray Ogre'], op2: [] }, { ai, cards });
+  const g = H.G('me'); const mine = H.put('me:Gray Ogre'); if (coven) { H.put('me:Hill Giant'); H.put('me:Ornithopter'); } const theirs = H.put('op:Gray Ogre'); H.settle();
+  if (!ai) H.ans.targets = { seq: [['Gray Ogre'], ['Gray Ogre']] };
+  H.cast('me:Duel for Dominance', { pool: ['G', 'C'] }); H.settle();
+  check('theirs died', theirs.zone !== 'battlefield', [theirs.zone, H.log(/fight|Duel|counter/i, 8)]);
+  if (ai) check(coven ? 'one of mine fought, the counter on it' : 'mine fought', H.log(/fights/).length === 1, H.log(/fight|counter/i, 6));
+  else check(coven ? 'mine alive with a +1/+1 counter' : 'mine died', coven ? mine.zone === 'battlefield' && (mine.counters || {})['+1/+1'] === 1 : mine.zone !== 'battlefield', [mine.zone, mine.counters, H.log(/fight|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
