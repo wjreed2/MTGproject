@@ -7205,6 +7205,12 @@ const OPS = {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
     if (rd.ifDidnt && !ctx.announcing && ctx.prevDid) return false;   // T326 (Spark of Creativity: "If you don't" after the may-damage)
     if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to cast'); return false; }   // (T326: read/play_from_zone.js)
+    if (rd.form === 'plotted') {   // e2 (Kellan Joins Up: read/play_from_zone.js): the card the exile before it took from the hand
+      if (ctx.announcing) return false;
+      const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile' && !o.def.isLand);
+      for (const o of cs) g.plot(o, ctx.src && ctx.src.def.name);
+      return cs.length > 0;
+    }
     if (rd.form === 'commanders_in') {   // T344 (read/play_from_zone.js: Tevesh Szat's −10): every commander in a command zone, onto yours
       if (ctx.announcing) return false;
       const out = [];
@@ -16271,7 +16277,9 @@ function runList0(g, list, ctx) {
     // names as it resolves (fixed before any is made)
     if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'roles_each') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
-      const rdr = rfeOf(e, ctx), RO = require('./roles'), hosts = F.select(g, e.n.of, ctx.src, null).filter(o => o.zone === 'battlefield' && g.isCreature(o));
+      const rdr = rfeOf(e, ctx), RO = require('./roles'), hosts = (e.n.of.controller === 'opp'   // (e2 Asinine Antics: every opponent's creature, each seat's own battlefield)
+        ? (g.table ? g.table.games : [g]).filter(h => h !== g && !h.eliminated).flatMap(h => F.select(h, Object.assign({}, e.n.of, { controller: 'you' }), ctx.src, null).filter(o => o.zone === 'battlefield' && (o.home || h) === h && h.isCreature(o)))
+        : F.select(g, e.n.of, ctx.src, null).filter(o => o.zone === 'battlefield' && g.isCreature(o)));
       let made = false; const fr = COV.COV.on ? COV.enter(g, e.sub[0], ctx) : null;
       try { made = hosts.length ? !!RO.make(g, hosts, rdr.kind, ctx) : false; ctx.prevDid = made; } finally { if (fr) COV.leave(fr, ctx); }
       for (const x of e.sub.slice(1)) { const f2 = COV.COV.on ? COV.enter(g, x, ctx) : null; ctx.prevDid = made; if (f2) COV.leave(f2, ctx); }

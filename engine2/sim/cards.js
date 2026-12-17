@@ -501,6 +501,10 @@ function buildDef(entry) {
       if (lu.length) { def.abilities = def.abilities.filter(a => !lu.includes(a)); def.restrictions = def.restrictions.concat(lu.map(a => ({ kind: 'must_block', text: a.text }))); } }
     def.additional = (face.costs && face.costs.additional) || [];
     def.alternative = (face.costs && face.costs.alternative) || [];
+    // e2 (Asinine Antics): "You may cast this spell as though it had flash if you pay {2} more to cast it" filed only as a restriction
+    // (Rout's data also files it as an alternative cost): the same line read as Rout's (read/cost.js flash_more)
+    { const FM = /^you may cast this spell as though it had flash if you pay (?:\{[^}]+\})+ more to cast it\.?$/i, fr = (def.restrictions || []).find(r => r && FM.test(String(r.text || '').trim()));
+      if (fr && !def.alternative.some(a => a && FM.test(String(a.text || '').trim()))) def.alternative = def.alternative.concat([{ name: 'other', text: fr.text }]); }
     def.loyalty = face.loyalty != null ? face.loyalty : cf && cf.loyalty != null ? cf.loyalty : (!row.faces_json && !entry.isBack ? row.loyalty : null);
     def.defense = cf && cf.defense != null ? cf.defense : null;
     def.otherFaces = ir.faces.slice(1).filter(f => f && f.types && !(f.types.card || []).every(t => lc(t) === 'card'));

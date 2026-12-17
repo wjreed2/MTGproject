@@ -1928,5 +1928,44 @@ for (const [i, pt, kw] of [[0, '3/3', 'flying'], [1, '2/5', 'vigilance'], [2, '0
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Kellan Joins Up: enters, you may exile a nonland card with mana value 3 or less from your hand; it becomes plotted (cast free as a sorcery on a later turn)');
+row('Kellan Joins Up', () => {
+  const H = mk({ me: ['Kellan Joins Up', 'Gray Ogre', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const go = H.put('me:Gray Ogre', 'hand'), cw = H.put('me:Craw Wurm', 'hand');
+  H.cast('me:Kellan Joins Up');
+  check('Gray Ogre (mana value 3) exiled and plotted; Craw Wurm (6) stays in hand', go.zone === 'exile' && !!go.plotted && cw.zone === 'hand', [go.zone, !!go.plotted, cw.zone, H.log(/Kellan|plot|exile/, 6)]);
+  check('not castable the turn it was plotted', !g.castable(go, 'plot'));
+  H.turn('op'); H.turn('me', { main1: () => {} });
+  H.t.active = g; g.phase = 'main1'; g.you.pool.length = 0;
+  const info = g.castable(go, 'plot');
+  check('a later turn: cast free from exile', !!info, info);
+  if (info) { g.cast(go, info); H.settle(); }
+  check('Gray Ogre on the battlefield', go.zone === 'battlefield', [go.zone, H.log(/Gray Ogre/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Asinine Antics: a Cursed Role on each creature your opponents control (1/1); flash for {2} more');
+row('Asinine Antics', () => {
+  const H = mk({ me: ['Asinine Antics', 'Hill Giant'], op: ['Craw Wurm', 'Gray Ogre'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Hill Giant'); H.put('op:Craw Wurm'); H.put('op:Gray Ogre'); H.put('op2:Hill Giant');
+  H.cast('me:Asinine Antics');
+  check('every opponent creature is 1/1', H.pt('op:Craw Wurm') === '1/1' && H.pt('op:Gray Ogre') === '1/1' && H.pt('op2:Hill Giant') === '1/1', [H.pt('op:Craw Wurm'), H.pt('op:Gray Ogre'), H.pt('op2:Hill Giant'), H.log(/Role|Antics/, 6)]);
+  check('my own Hill Giant untouched', H.pt('me:Hill Giant') === '3/3', H.pt('me:Hill Giant'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Asinine Antics flash', () => {
+  const H = mk({ me: ['Asinine Antics'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const aa = H.put('me:Asinine Antics', 'hand');
+  H.t.active = H.G('op'); g.phase = 'opp';
+  for (const m of ['U', 'U', 'C', 'C', 'C', 'C']) g.you.pool.push(m);
+  check("on an opponent's turn with {2}{U}{U}+{2}: castable", !!g.castable(aa, 'hand'));
+  g.you.pool.length = 0; for (const m of ['U', 'U', 'C', 'C']) g.you.pool.push(m);
+  check('with only its mana cost: not castable then', !g.castable(aa, 'hand'));
+  g.you.pool.length = 0;
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -436,6 +436,11 @@ function readWords(s, e, a, kind, def) {
   if ((m = /^(?:then )?for each ([a-z]+) you control, create an? ([a-z]+) role token attached to that \1$/.exec(s)) && e.n && e.n.of && e.n.of.controller === 'you' && sub0 && sub0.op === 'create_token' && sub.slice(1).every(x => x && x.op === 'attach') && sub.length <= 2) {
     for (const x of sub.slice(1)) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
     return { form: 'roles_each', kind: m[2] }; }
+  // e2 (Asinine Antics): "For each creature your opponents control, create a Cursed Role token attached to that creature": the same,
+  // every opponent's creature as it resolves (the data's count filter, controller opp)
+  if ((m = /^for each creature your opponents control, create an? ([a-z]+) role token attached to that creature$/.exec(s)) && e.n && e.n.of && e.n.of.controller === 'opp' && sub0 && sub0.op === 'create_token' && sub.slice(1).every(x => x && x.op === 'attach') && sub.length <= 2) {
+    for (const x of sub.slice(1)) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
+    return { form: 'roles_each', kind: m[1] }; }
   // T222: "Exile two target creatures. For each of those creatures, its controller reveals cards from the top of their library until they
   // reveal a creature card, puts that card onto the battlefield, then shuffles the rest into their library." (Divergent Transformations;
   // Chaos Mutation: "for each creature exiled this way …, then puts the rest on the bottom of their library in a random order"): for the

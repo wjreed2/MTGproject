@@ -153,7 +153,9 @@ const plain = name => (def, lines) => {
 const MANA = /^(?:\{[^}x]+\})+$/i;
 /** "Squad {2}", "Squad—{1}, Discard a card.", "Offspring {1}{R}", "Outlast {W}", "Plot {2}{U}": the cost words after the name. */
 /** T190: a card with no plot cost whose ability exiles a spell that "becomes plotted" (Aven Interrupter; read/exile.js rd.plot). */
-function plotByExile(def) { return [].concat((def && def.abilities) || []).some(a => a && (a.effects || []).some(e => e && e.op === 'exile' && /^exile target [a-z ]*spell\. it becomes plotted\.?$/i.test(String(e.text || '').trim()))); }
+function plotByExile(def) { return [].concat((def && def.abilities) || []).some(a => a && ((a.effects || []).some(e => e && e.op === 'exile' && /^exile target [a-z ]*spell\. it becomes plotted\.?$/i.test(String(e.text || '').trim()))
+  // e2 (Kellan Joins Up): "you may exile a nonland card … from your hand. If you do, it becomes plotted" (read/play_from_zone.js 'plotted')
+  || /\byou may exile an? (?:nonland )?card (?:with mana value \d+ or less )?from your hand\. if you do, it becomes plotted\b/i.test(String(a.text || '')))); }
 function costOf(def, lines, name, manaOnly) {
   const p = String(def.keywords.get(name) || '').trim();
   let words = null, line = null;
@@ -563,6 +565,7 @@ function roleSentence(s) {
   // T222: "Then for each Rat you control, create a Wicked Role token attached to that Rat" (Twisted Sewer-Witch): one Role on each of
   // the creatures you control of that kind, counted as it resolves (read/repeat_for_each.js roles_each; effects.js runList)
   { const fe = /(?:^|\.["”]? |, )(?:then )?for each ([a-z]+) you control, $/.exec(before); if (fe && to === 'that ' + fe[1]) return { kind, host: 'each', noun: fe[1] }; }
+  if (/(?:^|\.["”]? |, )(?:then )?for each creature your opponents control, $/.test(before) && to === 'that creature') return { kind, host: 'each', noun: 'creature', whose: 'opp' };   // e2 (Asinine Antics)
   if (/\bfor each\b/.test(before)) return { kind, unread: 'one Role for each: ' + s.slice(0, 110) };
   const t = ROLE_TARGET.exec(to);
   if (t) return { kind, host: 'target', upTo: !!t[1], other: !!t[2], whose: !t[3] ? 'any' : t[3] === ' you control' ? 'you' : 'opp' };

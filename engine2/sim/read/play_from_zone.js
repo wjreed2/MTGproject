@@ -1139,6 +1139,9 @@ function readCore(e, a, def, nested) {
   // T344 (Tevesh Szat, Doom of Fools −10): "Put all commanders from the command zone onto the battlefield under your control":
   // every player's commanders in the command zone (903.6), each onto your battlefield as its owner's card (effects.js)
   if (e.zone_from === 'command' && /(?:^|\. )put all commanders from the command zone onto the battlefield under your control\.?$/.test(own || at)) { rd.form = 'commanders_in'; return rd; }
+  // e2 (Kellan Joins Up): "you may exile a nonland card with mana value 3 or less from your hand. If you do, it becomes plotted": the
+  // card just exiled is plotted (Game#plot, 702.170), as read/grant_keyword.js 'plotted' (effects.js)
+  if (/^it becomes plotted$/.test(own) && /\byou may exile an? (?:nonland )?card (?:with mana value \d+ or less )?from your hand\. if you do, it becomes plotted\b/.test(at)) { rd.form = 'plotted'; return rd; }
   const isStatic = a && a.kind === 'static' && !nested;
   // T28: "You may cast creature spells from your graveyard using their sneak abilities" (Ninja Teen, level 3; the sneak itself is
   // granted by the sentence before it, cards.js def.gySneak): the graveyard sneak cast is Game#ninjutsuOptions' (702.190a, cast
