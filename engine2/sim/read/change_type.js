@@ -161,7 +161,10 @@ function parentCond(list, e) {
 function readClause(c0, quotes, e, a, def, whole) {
   let c = lc(c0).replace(/[.!]+$/, '').replace(/\bit's\b/g, 'it is').replace(/\bthey're\b/g, 'they are').replace(/\b(he|she)'s\b/g, '$1 is').replace(/\bthat's\b/g, 'that is').replace(/\s+/g, ' ').trim();
   const nm = def ? lc(def.name).split(' // ')[0] : '';
-  if (nm) c = c.split(nm).join('~'); { const sh = nm.split(/,| the /)[0]; if (sh && sh.length > 3 && sh !== nm) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
+  // (T326 day C, Lizard, Connors's Curse: a short name that is also the subtype the effect gives, "becomes a green Lizard creature",
+  // stays a word)
+  const subWord = sh => !!(e && e.becomes && [].concat(e.becomes.sub || []).some(x => lc(x) === sh));
+  if (nm) c = c.split(nm).join('~'); { const sh = nm.split(/,| the /)[0]; if (sh && sh.length > 3 && sh !== nm && !subWord(sh)) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
   const sp = {}; let still = false;
   // the cost, the trigger's head and the chapter number are not the sentence
   c = c.replace(/^(?:[ivx]+(?:, [ivx]+)* — )/, '').replace(/^[a-z' ]{3,30} — /, '');

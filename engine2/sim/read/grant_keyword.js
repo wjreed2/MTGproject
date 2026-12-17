@@ -492,7 +492,10 @@ function read(e, a, def) {
     // does the same. Cards exiled this way that don't have suspend gain suspend.", every step in the ability's own list): each card
     // those exiles put there (ctx.exiledWay, effects.js exile), whoever owns it
     const ai = a && Array.isArray(a.effects) ? a.effects.indexOf(e) : -1;
-    if (/^cards exiled this way that don'?t have suspend gain suspend\.?$/i.test(String(text || '').trim()) && ai > 0 && a.effects.slice(0, ai).filter(x => x && x.op === 'exile').length >= 1 && a.effects.slice(0, ai).every(x => x && x.op !== 'branch')) { rd.form = 'card_suspend'; rd.way = true; rd.condRead = true; return (e.rd = rd); }
+    // (T326 day C, Sinister Concierge: "Each card exiled this way that doesn't have suspend gains suspend." after "you may exile it …
+    // If you do, exile up to one target creature …": an "if you do" branch runs in the same resolution, its exiles in ctx.exiled)
+    const ifDoOnly = x => x && x.op === 'branch' && x.condition && /^if you do$/i.test(String(x.condition.text || '').trim());
+    if (/^(?:each card|cards) exiled this way that (?:doesn'?t|don'?t) have suspend gains? suspend\.?$/i.test(String(text || '').trim()) && ai > 0 && a.effects.slice(0, ai).filter(x => x && (x.op === 'exile' || (ifDoOnly(x) && (x.sub || []).some(y => y && y.op === 'exile')))).length >= 1 && a.effects.slice(0, ai).every(x => x && (x.op !== 'branch' || ifDoOnly(x)))) { rd.form = 'card_suspend'; rd.way = true; rd.condRead = true; return (e.rd = rd); }
     if (/\b(?:each card|cards) exiled this way\b/i.test(text || at)) { rd.unread = 'suspend granted to the cards exiled this way: ' + (text || at); return (e.rd = rd); }
     rd.form = 'card_suspend';
     // T194: "If it doesn't have suspend, it gains suspend" (The Eleventh Doctor, The Parting of the Ways): a card that already has
@@ -734,7 +737,10 @@ function read(e, a, def) {
   if (rd.form === 'plain' && kind === 'static' && /^(?:[a-z]+ )*?spells you (?:control|cast) (?:have|has)\b/i.test(text)) rd.unread = 'keyword granted to spells, read as permanents: ' + text;
   // T237 detector: "The chosen creature gains indestructible" where the creature was chosen as the permanent entered (Dauntless
   // Bodyguard): 'plain' with the data's filter text "the chosen creature" (or none) gave it to nothing; no reader keeps that choice for a grant
-  if (rd.form === 'plain' && !rd.unread && (!f || /^the chosen (?:creature|permanent)$/i.test(norm(f.text))) && /\bthe chosen (?:creature|permanent) (?:gains|has|gets)\b/i.test(String(e.text || '') || at)) rd.unread = 'the chosen object of an "as it enters, choose" is not kept for this grant: ' + (e.text || at);
+  // (T326 day C: "choose another creature you control" as it enters (read/choose.js own_creature, Game#_entered obj.chosenPerm):
+  // that creature gets it (rd.chosenPerm, effects.js grant_keyword))
+  if (rd.form === 'plain' && !rd.unread && (!f || /^the chosen creature$/i.test(norm(f.text))) && /\bthe chosen creature (?:gains|has|gets)\b/i.test(String(e.text || '') || at) && def && require('./choose').enterChoices(def).some(c => c.kind === 'own_creature')) rd.chosenPerm = true;
+  if (rd.form === 'plain' && !rd.unread && !rd.chosenPerm && (!f || /^the chosen (?:creature|permanent)$/i.test(norm(f.text))) && /\bthe chosen (?:creature|permanent) (?:gains|has|gets)\b/i.test(String(e.text || '') || at)) rd.unread = 'the chosen object of an "as it enters, choose" is not kept for this grant: ' + (e.text || at);
   return (e.rd = rd);
 }
 

@@ -187,6 +187,9 @@ function readHead(text, def, ev, keyword) {
     }
     return { unread: head };
   }
+  // T326 day C (Party Dude): "whenever one or more of your opponents are attacked": once per combat (player_attacks), any player's
+  // attack with a creature attacking one of your opponents (not a planeswalker of theirs: the player is not attacked, 506.3c)
+  if (/^whenever one or more of your opponents are attacked$/.test(head)) { rd.hear = ['player_attacks']; rd.by = 'any'; rd.oppAttacked = true; return rd; }
   // ---- "whenever enchanted player is attacked"
   // the curse's rider "Each opponent attacking that player does the same" (filed as a trigger of its own): the same event
   if (/^each opponent attacking that player does the same\.?$/.test(head)) { rd.hear = ['player_attacked']; rd.at = 'enchanted'; rd.by = 'any'; rd.share = true; return rd; }
@@ -343,6 +346,7 @@ function fits(g, rd, evt, src, F, event) {
     if (rd.by === 'you' && !mine) return false;
     if ((rd.by === 'opp' || rd.by === 'other') && mine) return false;
     if (typeof rd.n === 'number' && rd.n > 1 && (evt.amount || declared(ag).length) < rd.n) return false;
+    if (rd.oppAttacked && !declared(ag).some(x => !pwOf(ag, x) && defOf(ag, x) && defOf(ag, x) !== g)) return false;   // T326 day C
     return true;
   }
   if (event === 'player_attacked') {

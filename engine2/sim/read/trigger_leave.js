@@ -132,13 +132,22 @@ function readHead1(text, def, ev) {
   // T27: "whenever this creature dies or another artifact you control is put into a graveyard from the battlefield" (Scrap
   // Trawler): "dies" is "is put into a graveyard from the battlefield" (700.4), so one subject "this creature or another …"
   l = l.replace(/^(when(?:ever)? )(this [a-z]+|~) dies or ((?:another|an?) [^,]+?) (?:is|are) put into (?:a|your|an opponent's) graveyard from the battlefield\b/, '$1$2 or $3 is put into a graveyard from the battlefield');
+  // T326 day C (Boneyard Scourge): "whenever a Dragon you control dies while this card is in your graveyard": the "while" is the
+  // trigger's condition (read/branch.js self_in_gy: cards.js makes it a graveyard trigger), not part of the head's subject
+  l = l.replace(/^((?:when|whenever) [^,]+? dies) while this card is in your graveyard(?=,)/, '$1');
   const rd = { n: 1, adj: {} };
   // "When you cycle this card and when this creature dies", "When this artifact enters and when you sacrifice it"
-  { const pm = /^(when(?:ever)?) (?:you cycle (?:this card|~)|you cast (?:this spell|~)|this [a-z]+ enters|~ enters) and when(?:ever)? (.*)$/.exec(l); if (pm) { rd.pair = /cycle/.test(l.slice(0, 30)) ? 'cycle' : /cast/.test(l.slice(0, 30)) ? 'cast' : 'etb'; l = pm[1] + ' ' + pm[2]; } }
+  // (T326 day C: "Whenever an opponent casts a spell during your turn and when this creature dies", Voice of Resurgence: the cast
+  // half is read/trigger_cast_spell.js's record)
+  { const pm = /^(when(?:ever)?) (?:you cycle (?:this card|~)|you cast (?:this spell|~)|this [a-z]+ enters|~ enters|an opponent casts a spell during your turn) and when(?:ever)? (.*)$/.exec(l); if (pm) { rd.pair = /cycle/.test(l.slice(0, 30)) ? 'cycle' : /an opponent casts/.test(l.slice(0, 30)) ? 'opp_cast' : /cast/.test(l.slice(0, 30)) ? 'cast' : 'etb'; l = pm[1] + ' ' + pm[2]; } }
   // the head ends at the first comma after its verb ("whenever another Goblin, Orc, or Army you control dies, …")
   let head; { const ps = l.split(/,\s/); let i = 0; head = ps[0]; while (!LEAVE_VERB.test(head) && i + 1 < ps.length) head += ', ' + ps[++i]; if (!LEAVE_VERB.test(head)) head = ps[0]; }
   // the reflexive "When you do" of "When this land enters, sacrifice it. When you do, …" (the data files it as a sacrifice)
   if (/^when you do$/.test(head)) { if (ev !== 'sacrifice') return { unread: head }; rd.self = true; rd.hear = ['sacrifice']; rd.who = 'you'; return rd; }
+  // T326 day C (Jaws, Relentless Predator): "whenever a noncreature artifact is sacrificed or destroyed": a sacrifice (any player's), or
+  // a destruction (Game#destroy: evt.destroyed on its leaving); one event each, never both (a sacrificed one is not destroyed)
+  { const sd = /^whenever (an? [a-z -]+?) is sacrificed or destroyed$/.exec(head);
+    if (sd) { rd.hear = ['sacrifice', 'ltb']; rd.sacOrDestroy = true; rd.who = 'any'; const r = readSubject(sd[1], rd); if (r.unread || rd.whose) return { unread: head }; return rd; } }
   // ---- sacrifice: "whenever you sacrifice a Clue", "whenever a player sacrifices a permanent", "when you sacrifice this Aura"
   let m = /^(when|whenever) (you|a player|an opponent|each player|one or more players) (?:create or )?sacrifices? (.+?)$/.exec(head);   // ("create or sacrifice a token": the create half is its own record)
   if (m) {
@@ -407,6 +416,7 @@ function fits(g, rd, evt, src, F, event) {
   const G = mine ? g : ((evt.opp && evt.opp.game) || g);
   if (rd.who) { if (rd.who === 'you' && !mine) return false; if (rd.who === 'opp' && mine) return false; }
   if (rd.withoutDying && evt.to === 'graveyard') return false;
+  if (rd.sacOrDestroy && event === 'ltb' && !evt.destroyed) return false;   // T326 day C: the leaving heard is a destruction only
   if (rd.byOpp && !(mine && evt.destroyedBy && evt.destroyedBy !== g)) return false;   // T72: destroyed by an opponent's spell or ability
   if (rd.toHand && evt.to !== 'hand') return false;
   if (event === 'to_command' ? !rd.toCommand : (rd.toCommand && evt.to !== 'command')) return false;   // to_command (a commander moved from the graveyard / exile) only for this form

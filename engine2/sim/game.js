@@ -1527,7 +1527,7 @@ class Game {
     if (obj.manaKw && obj.manaKw.length) { for (const kw of obj.manaKw) this.addMod(obj, { kw }); this.note(`    ${obj.def.name} gains ${obj.manaKw.join(', ')} (the mana spent on it)`); obj.manaKw = null; }
     // P48: "As this enters, choose a color / a creature type / a card name / a number / a card type" (614.12; read/choose.js
     // def.rdChoose): made as it enters, kept on this object while it stays (a new object chooses again, 400.7).
-    obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenParity = obj.chosenKws = obj.chosenColors = null;
+    obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenParity = obj.chosenKws = obj.chosenColors = obj.chosenPerm = null;
     obj.secret = null;   // T344: which of its choices are still secret (choose.js secret; read/activated.js reveal_choice shows one)
     for (const c of RCH.enterChoices(obj.def)) {
       if (c.unread) { this.skip(obj.def.name, 'choice as it enters not read: ' + String(c.unread).slice(0, 80)); continue; }
@@ -1547,6 +1547,11 @@ class Game {
       else if (c.kind === 'color') { const k = this.pilot.chooseColor ? this.pilot.chooseColor(this, obj, { choice: c }) : null; obj.chosenColor = /^[WUBRG]$/.test(k || '') && k !== c.not ? k : 'WUBRG'.split('').find(x => x !== c.not); this.note(`    ${obj.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[obj.chosenColor]}`); }
       else if (c.kind === 'card_name') { obj.chosenName = this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c) : null; if (obj.chosenName) this.note(`    ${obj.def.name}: chooses the name ${obj.chosenName}`); }
       else if (c.kind === 'basic_land_type') { const t = this.pilot.chooseBasicLandType ? this.pilot.chooseBasicLandType(this, c.whose === 'enchanted' ? obj.attachedTo || null : obj, { src: obj, own: c.whose !== 'enchanted' }) : null; obj.chosenLandType = t ? String(t).toLowerCase() : null; if (obj.chosenLandType) this.note(`    ${obj.def.name}: chooses ${obj.chosenLandType}`); else this.skip(obj.def.name, 'basic land type as it enters: none chosen'); }   // read by change_type (sp.chosenL 'src')
+      // T326 day C (Dauntless Bodyguard): "As this creature enters, choose another creature you control": that object, kept with the
+      // move count it had (a new object is not the chosen one, 400.7); the AI keeps its most valuable creature safe
+      else if (c.kind === 'own_creature') { const cands = this.bf.filter(o => o !== obj && !o.phasedOut && this.isCreature(o));
+        const pick = cands.length ? (this.pilot.chooseOwnCreature ? this.pilot.chooseOwnCreature(this, cands, obj) : cands.slice().sort((a, b) => ((b.def.mv || 0) + this.chars(b).power) - ((a.def.mv || 0) + this.chars(a).power))[0]) : null;
+        obj.chosenPerm = pick && cands.includes(pick) ? { o: pick, moves: pick.moves || 0 } : null; this.note(`    ${obj.def.name}: chooses ${obj.chosenPerm ? pick.def.name : 'no creature'}`); }
       else if (c.kind === 'parity') { const k = this.pilot.chooseParity ? this.pilot.chooseParity(this, obj, c) : null; obj.chosenParity = k === 'odd' || k === 'even' ? k : 'even'; this.note(`    ${obj.def.name}: chooses ${obj.chosenParity}`); }   // P48c
       else if (c.kind === 'number') { const hi = c.hi == null ? 20 : c.hi; obj.chosenNumber = this.pilot.chooseNumber ? this.pilot.chooseNumber(this, obj, c.lo, hi, { choice: c }) : c.lo; this.note(`    ${obj.def.name}: chooses ${obj.chosenNumber}`); }
       else if ((c.kind === 'opponent' || c.kind === 'player') && !obj.def.choosePlayer) this.skip(obj.def.name, 'player chosen as it enters: nothing keeps it (def.choosePlayer)');   // P48b: never a silent no-choice
@@ -2137,8 +2142,8 @@ class Game {
     if (!regen && obj.dmgShield && obj.dmgShield.n > 0 && this.regenerate(obj)) return false;   // Pyramids: not regeneration, so "can't be regenerated" doesn't stop it
     // T72: who destroyed it, for "whenever a spell or ability an opponent controls destroys …" (Karmic Justice): the controller
     // of the spell or ability resolving now (Table#resolving); a state-based destruction has none (Game#_emit evt.destroyedBy)
-    obj.destroyedByNow = (this.table && this.table.resolving && this.table.resolving.g) || null;
-    try { this.move(obj, 'graveyard', { commanderChoice: true }); } finally { obj.destroyedByNow = null; }
+    obj.destroyedByNow = (this.table && this.table.resolving && this.table.resolving.g) || null; obj.destroyingNow = true;   // (T326 day C: evt.destroyed, "is sacrificed or destroyed")
+    try { this.move(obj, 'graveyard', { commanderChoice: true }); } finally { obj.destroyedByNow = null; obj.destroyingNow = false; }
     return true;   // a commander: its owner may move it to the command zone (903.9a)
   }
   /**
@@ -3409,7 +3414,8 @@ class Game {
       const h = evt.obj.home || (evt.opp && evt.opp.game) || null;
       for (const w of this.oppAttackWatch) if (h && h !== this && evt.obj.zone === 'battlefield') { h.addMod(evt.obj, { p: w.p, t: w.t, until: 'eot', by: this }); this.note(`    ${w.from}: ${evt.obj.def.name} gets ${w.p}/${w.t >= 0 ? '+' + w.t : w.t} until end of turn`); }
     }
-    if ((event === 'ltb' || event === 'dies') && evt.obj && evt.obj.destroyedByNow && evt.destroyedBy == null) evt.destroyedBy = evt.obj.destroyedByNow;   // T72 (Game#destroy)
+    if ((event === 'ltb' || event === 'dies') && evt.obj && evt.obj.destroyedByNow && evt.destroyedBy == null) evt.destroyedBy = evt.obj.destroyedByNow;
+    if ((event === 'ltb' || event === 'dies') && evt.obj && evt.obj.destroyingNow && evt.destroyed == null) evt.destroyed = true;   // T326 day C (Jaws: "is sacrificed or destroyed")   // T72 (Game#destroy)
     // P27: things leaving at the same time (603.10a; Table/Game lookBack): one batch, for "one or more" / "two or more" heads
     if (LEAVE_EVTS.has(event) && evt.obj && evt.objMoves == null) evt.objMoves = evt.obj.moves;   // P27: "return it" finds this object only (400.7)
     if (LEAVE_EVTS.has(event) && evt.obj && !evt.fwd) { const T1 = this.table || this; if (T1.lookBack) { evt.batch = T1.lookBack; (T1.lookBack.events = T1.lookBack.events || []).push({ obj: evt.obj, event, g: this, to: evt.to, from: evt.from }); } }

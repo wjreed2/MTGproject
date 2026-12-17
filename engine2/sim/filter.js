@@ -528,6 +528,8 @@ function interpretText(text) {
   eat(/\b(?:with )?power less than (?!or equal)[a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && (o.home || g).chars(o).power < g.chars(src).power);
   eat(/\bwith mana value less than (?!or equal)[a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv < g.chars(src).power);
   // Loot, Exuberant Explorer: "…with mana value less than or equal to the number of lands you control"
+  // T326 day C (Argentum Masticore): "with mana value less than or equal to the mana value of the discarded card" (effects.js: the table's _runDiscard)
+  eat(/\b(?:with )?mana value less than or equal to the mana value of the discarded card\b/g, (g, o) => { const d = (g.table || g)._runDiscard; return !!d && (o.def.mv || 0) <= (d.def.mv || 0); });
   eat(/\b(?:with )?mana value less than or equal to the number of lands you control\b/g, (g, o) => o.def.mv <= (g.landCount ? g.landCount() : g.bf.filter(x => x.def.isLand).length));
   // Alesha: "…with mana value less than or equal to Alesha's power"
   // P26r: "with an even / odd mana value" (Desecrate Reality; 202.3: zero is even; a split card's combined value)
@@ -1417,7 +1419,7 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'oppsMoreHand') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hand.length > g.you.hand.length).length;
     if (r.what === 'stat' && r.of === 'castSpell') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; if (r.stat === 'mv') return o.def.mv || 0; const ch = (o.home || g).chars ? (o.home || g).chars(o) : null; return Math.max(0, (ch ? ch[r.stat] : r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }
     if (r.what === 'among' && r.among === 'exiledThisWay') { const L = ((ctx && ctx.exiled) || []).filter(o => o && o.zone === 'exile'); const vals = L.map(o => r.stat === 'mv' ? (o.def.mv || 0) : Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0)); return r.agg === 'total' ? vals.reduce((a, b) => a + b, 0) : vals.length ? Math.max(...vals) : 0; }   // T222
-    if (r.what === 'exiledWithSrc') { const sc = ctx && ctx.src; return sc ? all.reduce((k, h) => k + h.you.exile.filter(o => o.exiledWith === sc).length, 0) : 0; }   // T222
+    if (r.what === 'exiledWithSrc') { const sc = ctx && ctx.src; return sc ? all.reduce((k, h) => k + h.you.exile.filter(o => o.exiledWith === sc && (!r.kind || o.def.types.has(r.kind))).length, 0) : 0; }   // T222 (T326 day C: r.kind, of one card type)
     if (r.what === 'among' && r.among === 'lastThose') return ((ctx && ctx.last) || []).filter(o => !r.exiled || (o && o.zone === 'exile')).reduce((k, o) => k + ((o && o.def && o.def.mv) || 0), 0);   // T222 (Command the Dreadhorde)
     if (r.what === 'among' && r.among === 'revealedWay') { const cr = src && src.castRevealedWay && src.moves === src.castRevealedWay.moves + 1 ? src.castRevealedWay.cards : null, L = (ctx && ctx.revealedWay) || cr; if (!L) return null; return L.reduce((k, o) => k + ((o && o.def && o.def.mv) || 0), 0); }   // T326
     if (r.what === 'among' && r.among === 'milledThose') { if (!(ctx && ctx.milled)) return null; return ctx.milled.reduce((k, o) => k + (o.def.mv || 0), 0); }   // T184

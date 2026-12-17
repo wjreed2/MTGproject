@@ -196,7 +196,8 @@ const READ = [
   [/^if the exiled card doesn'?t have suspend$/, () => ({ k: 'by_stack_exile' })],
   // P19 (was E5): "if this card is in your graveyard [with three or more creature cards above it]" — the ability's own card,
   // where it is now (Nether Shadow, Ichorid, Loathsome Troll)
-  [/^(?:if|as long as) (?!(?:a|an|no|one|that|another|each|target|any)\b)(?:this card|this creature|[a-z0-9 ,'-]+?) is in your graveyard(?: with (\w+) or more (creature )?cards above it)?$/, m => ({ k: 'self_in_gy', above: m[1] ? num(m[1]) : null, aboveKind: m[2] ? 'creature' : null })],
+  // (T326 day C: "whenever a Dragon you control dies while this card is in your graveyard", Boneyard Scourge: the head's "while")
+  [/^(?:if|as long as|while) (?!(?:a|an|no|one|that|another|each|target|any)\b)(?:this card|this creature|[a-z0-9 ,'-]+?) is in your graveyard(?: with (\w+) or more (creature )?cards above it)?$/, m => ({ k: 'self_in_gy', above: m[1] ? num(m[1]) : null, aboveKind: m[2] ? 'creature' : null })],
   // ---- did / didn't
   [/^if this card is the only creature card in your graveyard$/, () => ({ k: 'self_in_gy', onlyCreature: true })],
   // T326: "This ability triggers only if Quakebringer is on the battlefield or if Quakebringer is in your graveyard and you control

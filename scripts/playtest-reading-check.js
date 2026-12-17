@@ -418,6 +418,10 @@ function spendAnyStatic(e, a) {
   if (!e || e.op !== 'cost_reduction' || !a || a.kind !== 'static' || !/^you may spend mana as though it were mana of any colou?r to cast [a-z ]+ spells\.?$/i.test(String(e.text || '').trim())) return false;
   try { const b = JSON.parse(JSON.stringify(a)), x = b.effects[(a.effects || []).indexOf(e)]; const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'cost')).read(x, b, {}); return !!rd && !rd.unread && rd.by === 'spend_any' && !!rd.spend && rd.spend.who === 'you'; } catch (_) { return false; }
 }
+function pfzOwnerExiled(e, a) {   // (a copy: reading the clone never caches on the card's own effect)
+  try { const b = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e), x = i >= 0 ? b.effects[i] : JSON.parse(JSON.stringify(e));
+    const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'play_from_zone')).read(x, b, {}); return !!rd && !rd.unread && rd.pool === 'owner_exiled_with'; } catch (_) { return false; }
+}
 function ctExiledOwner(e, a) {
   try { const b = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e), x = i >= 0 ? b.effects[i] : JSON.parse(JSON.stringify(e));
     const rd = RCT.read(x, b, {}); return !!rd && !rd.unread && rd.who === 'exiled_owner'; } catch (_) { return false; }
@@ -499,6 +503,9 @@ function whoOther(e, a, leaves) {
     // exiled with this permanent; Skyclave Apparition, scripts/fixtures/parts/who-t14.json, three seats). Not when the
     // effect's own words lost the subject (Severance Priest: "where X is …" only, the token goes to its controller).
     if (who === 'owner' && e.op === 'create_token' && /^the exiled card's owner$/.test(m[1]) && ctExiledOwner(e, a)) continue;
+    // T326 day C (Spell Queller): "the exiled card's owner may cast that card …" read by read/play_from_zone.js as pool
+    // 'owner_exiled_with' (P15d: the owner of the card exiled with the source casts it). Proven: scripts/sim-part-t326-test.js
+    if (who === 'owner' && e.op === 'play_from_zone' && /^the exiled card's owner$/.test(m[1]) && pfzOwnerExiled(e, a)) continue;
     // t19 (11 Dec): "the attacking player draws a card" in a trigger on any player's attack (Norn's Decree): who 'controller'
     // is the attack event's player (effects.js side 'controller' -> 'that' for an opponent's attack, you for yours).
     // "… deal combat damage to you, that opponent gets a poison counter": read/put_counter.js players 'source_ctl' (the
@@ -779,7 +786,9 @@ function checkFace(face, oracle, kwNames) {
       const exToGy = e.op === 'destroy' && (() => { try { const r = require('../engine2/sim/read/destroy').read(JSON.parse(JSON.stringify(e)), a, null); return !!r && r.form === 'exiled_to_gy'; } catch (_) { return false; } })();
       if (e.op === 'destroy' && !exToGy && !/\bdestroy/.test(al) && !grantedSays(e, a, /\bdestroy/) && !kwLine) W('effect_type', `destroy, but the words never destroy: ${at.trim().slice(0, 90)}`);
       if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && a.kind === 'activated' && /\bthis ability costs\b/.test(al) && !(e.op === 'cost_reduction' && RA.cutOf(a.text)) && !(e.op === 'cost_increase' && RA.moreOf(a.text) && !RA.moreOf(a.text).unread)) W('effect_type', `${e.op} as an effect of the ability whose own cost it changes: ${at.trim().slice(0, 90)}`);
-      if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && !anyManaRider(e, a) && !spendAnyStatic(e, a) && !grantedTargetTax(e, a) && !/\bcosts?\b|\bless\b|\bmore\b|\baffinity\b|\bconvoke\b|\bimprovise\b|\bdelve\b|\bundaunted\b|\bpays?\b|\bkicker\b|\bentwine\b|\bescalate\b|\bbuyback\b/.test(al)) W('effect_type', `${e.op}, but the words change no cost: ${at.trim().slice(0, 90)}`);
+      // (T326 day C, The Dominion Bracelet: a granted ability's own "This ability costs {X} less to activate" inside the quotes this
+      // check drops: read/activated.js T42 { power }, proven in scripts/sim-part-turn-control-test.js)
+      if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && !anyManaRider(e, a) && !spendAnyStatic(e, a) && !grantedTargetTax(e, a) && !(e.op === 'cost_reduction' && /\bthis ability costs \{x\} less to activate\b/i.test(String(e.text || '')) && /"[^"]*\bthis ability costs \{x\} less to activate\b/i.test(String(a.text || ''))) && !/\bcosts?\b|\bless\b|\bmore\b|\baffinity\b|\bconvoke\b|\bimprovise\b|\bdelve\b|\bundaunted\b|\bpays?\b|\bkicker\b|\bentwine\b|\bescalate\b|\bbuyback\b/.test(al)) W('effect_type', `${e.op}, but the words change no cost: ${at.trim().slice(0, 90)}`);
     }
     cur = a.effects[0] || null;
     // D7 (DET2, 11 Dec audit: Ancient Bronze Dragon): "… When you do, <… target …>" is a reflexive trigger (603.12), its target

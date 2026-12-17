@@ -1360,6 +1360,10 @@ function finishDef(def) {
     // T326 (Zoyowa Lava-Tongue): "~ deals 3 damage to each opponent who didn't" is the punisher modal's (read/modal.js opp_punish)
     if (a.kind === 'triggered' && /\beach opponent may discard a card or sacrifice a permanent of their choice\. [^.]+ deals \d+ damage to each opponent who didn'?t\./i.test(String(a.text || '')) && (a.effects || []).some(e => e && e.op === 'modal'))
       for (const e of a.effects || []) if (e && e.op === 'damage' && e.condition && /^each opponent who didn'?t$/i.test(String(e.condition.text || '').trim())) try { Object.defineProperty(e, 'rdBy', { value: 'modal', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+    // T326 day C (Alacrian Armory): "… that permanent becomes saddled if it's a Mount and becomes an artifact creature if it's a Vehicle"
+    // (the data's two branches) are the choose's own (read/choose.js mount_vehicle)
+    if (a.kind === 'triggered' && /\bchoose up to one target mount or vehicle you control\. until end of turn, that permanent becomes saddled if it'?s a mount and becomes an artifact creature if it'?s a vehicle\b/i.test(String(a.text || '')))
+      for (const e of a.effects || []) if (e && e.op === 'branch' && e.condition && /^if it'?s an? (?:mount|vehicle)$/i.test(String(e.condition.text || '').trim())) try { Object.defineProperty(e, 'rdBy', { value: 'choose', enumerable: false, configurable: true, writable: true }); } catch (_) {}
     // T326 day B (Etrata, Deadly Fugitive): the cloak reminder the data split after "cloak: put it onto the battlefield face down …":
     // "face-down creature is 2/2" (set_pt) and its ward {2} (grant_keyword): the cloak's own (Game#manifest cloak, 701.58a)
     if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && /^cloak: put it onto the battlefield face down\b/i.test(String(e.text || ''))))

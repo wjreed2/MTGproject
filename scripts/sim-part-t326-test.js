@@ -14378,6 +14378,256 @@ row('Doomsday Confluence', () => {
     check('Doomsday Confluence X=1 (AI): exactly one mode', g.you.graveyard.some(c => c.def.name === 'Doomsday Confluence'), [n]);
     check('no gaps', H.skips().length === 0, H.skips()); }
 });
+// (T326 day C, Spell Queller: "When this creature leaves the battlefield, the exiled card's owner may cast that card without paying
+// its mana cost" (read/play_from_zone.js P15d pool 'owner_exiled_with'): the owner (op), not Queller's controller, casts it
+row('Spell Queller', () => {
+  { const H = mk({ me: ['Spell Queller'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); H.settle();
+    const g = H.G('me'), o = H.G('op');
+    H.respondWith('me', 'Spell Queller', { pool: ['W', 'U', 'W'] }); H.cast('op:Hill Giant'); H.settle();
+    const q = g.bf.find(x => x.def.name === 'Spell Queller'), ex = o.you.exile.some(c => c.def.name === 'Hill Giant');
+    check('Spell Queller: flashed in, its trigger exiles the Hill Giant spell (mana value 4)', !!q && ex && !o.bf.some(x => x.def.name === 'Hill Giant'), [!!q, ex, H.bf('op'), H.log(/Queller|Hill Giant|exile/i, 6)]);
+    if (q) { g.destroy(q); H.settle(); }
+    check('Spell Queller leaves: Hill Giant\'s owner (op) casts it free; it is op\'s, not mine', o.bf.some(x => x.def.name === 'Hill Giant') && !g.bf.some(x => x.def.name === 'Hill Giant'), [H.bf('op'), H.bf('me'), H.log(/./, 14)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Spell Queller'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards }); H.settle();
+    const o = H.G('op');
+    H.respondWith('me', 'Spell Queller', { pool: ['W', 'U', 'W'] }); H.cast('op:Craw Wurm'); H.settle();
+    check('Spell Queller: a mana value 6 spell is not a legal target; Craw Wurm resolves', o.bf.some(x => x.def.name === 'Craw Wurm'), [H.bf('op'), H.log(/Queller|Craw|exile/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+});
+// (T326 day C, Seedtime: "Take an extra turn after this one if an opponent cast a blue spell this turn." (read/extra_turn.js ifCond,
+// read/branch.js opp_cast_colour, checked as it resolves)
+for (const blue of [true, false]) row('Seedtime: ' + (blue ? 'an opponent cast Opt this turn: an extra turn' : 'no blue spell from an opponent: no extra turn'), () => {
+  const H = mk({ me: ['Seedtime', 'Gray Ogre', 'Forest'], op: ['Opt', 'Island'], op2: [] }, { ai: ['op'], cards }); H.settle();
+  const g = H.G('me');
+  let once = false;
+  H.turn('me', { main1: () => { if (once) return; once = true;   // (the extra turn has a main phase of its own)
+    if (blue) H.respondWith('op', 'Opt', { pool: ['U'] });
+    H.cast('me:Gray Ogre', { pool: '{R}{R}{R}' }); H.settle();
+    H.cast('me:Seedtime', { pool: '{G}{G}' }); H.settle(); } });
+  check(blue ? 'Opt was cast by op during my turn; Seedtime gives me an extra turn' : 'Seedtime resolves, no extra turn', H.log(/\(extra turn\)|takes an extra turn|extra turn after/i, 10).length > 0 === blue, [H.log(/Opt|Seedtime|extra/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (T326 day C, Voice of Resurgence: "Whenever an opponent casts a spell during your turn and when this creature dies, create a … token
+// with 'This token's power and toughness are each equal to the number of creatures you control.'" (read/trigger_leave.js pair)
+row('Voice of Resurgence', () => {
+  { const H = mk({ me: ['Voice of Resurgence', 'Gray Ogre', 'Forest'], op: ['Opt', 'Island'], op2: [] }, { ai: ['op'], cards }); H.settle();
+    const g = H.G('me'); H.put('me:Voice of Resurgence'); let once = false;
+    H.turn('me', { main1: () => { if (once) return; once = true; H.respondWith('op', 'Opt', { pool: ['U'] }); H.cast('me:Gray Ogre', { pool: '{R}{R}{R}' }); H.settle(); } });
+    const tok = g.bf.find(x => x.def.name === 'Elemental' && x.isToken);
+    check('Voice: op casts Opt during my turn: an Elemental token; it is 3/3 (Voice, Gray Ogre, itself)', !!tok && g.chars(tok).power === 3 && g.chars(tok).toughness === 3, [!!tok, tok && [g.chars(tok).power, g.chars(tok).toughness], H.log(/Voice|Elemental|Opt/i, 8)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Voice of Resurgence'], op: ['Opt', 'Island'], op2: [] }, { ai: ['op'], cards }); H.settle();
+    const g = H.G('me'), o = H.G('op'); H.put('me:Voice of Resurgence');
+    H.cast('op:Opt', { pool: ['U'] }); H.settle();
+    check('Voice: op casts Opt during its own turn: no token', !g.bf.some(x => x.def.name === 'Elemental'), [H.log(/Voice|Elemental|Opt/i, 8)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Voice of Resurgence'], op: [], op2: [] }, { cards }); H.settle();
+    const g = H.G('me'); const v = H.put('me:Voice of Resurgence'); g.destroy(v); H.settle();
+    const tok = g.bf.find(x => x.def.name === 'Elemental' && x.isToken);
+    check('Voice dies: an Elemental token, 1/1 (itself the only creature)', !!tok && g.chars(tok).power === 1, [!!tok, tok && g.chars(tok).power, H.log(/Voice|Elemental/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+});
+// (T326 day C, Jaws, Relentless Predator: "Whenever a noncreature artifact is sacrificed or destroyed, Jaws deals 1 damage to each
+// opponent." (read/trigger_leave.js sacOrDestroy; Game#destroy evt.destroyed) and "create that many Blood tokens"
+row('Jaws, Relentless Predator', () => {
+  const setup = () => { const H = mk({ me: ['Jaws, Relentless Predator', 'Mind Stone'], op: ['Sol Ring', 'Ornithopter'], op2: [] }, { cards }); H.settle();
+    const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); const j = H.put('me:Jaws, Relentless Predator'); return { H, g, o, o2, j }; };
+  { const { H, g, o, o2 } = setup(); const ms = H.put('me:Mind Stone'); const l = [o.you.life, o2.you.life, g.you.life];
+    g.sacrifice(ms); H.settle();
+    check('Jaws: I sacrifice Mind Stone: 1 damage to each opponent, not me', o.you.life === l[0] - 1 && o2.you.life === l[1] - 1 && g.you.life === l[2], [l, o.you.life, o2.you.life, g.you.life, H.log(/Jaws|Mind Stone/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const { H, g, o, o2 } = setup(); const sr = H.put('op:Sol Ring'); const l = [o.you.life, o2.you.life];
+    o.destroy(sr); H.settle();
+    check('Jaws: op\'s Sol Ring destroyed: 1 damage to each opponent (once)', o.you.life === l[0] - 1 && o2.you.life === l[1] - 1, [l, o.you.life, o2.you.life, H.log(/Jaws|Sol Ring/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const { H, g, o, o2 } = setup(); const orn = H.put('op:Ornithopter'), sr = H.put('op:Sol Ring'); const l = [o.you.life, o2.you.life];
+    o.destroy(orn); o.move(sr, 'hand'); H.settle();
+    check('Jaws: an artifact creature destroyed, a noncreature artifact bounced: no damage', o.you.life === l[0] && o2.you.life === l[1], [l, o.you.life, o2.you.life, H.log(/Jaws/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const { H, g, o, o2, j } = setup(); const l = o.you.life;
+    H.turn('me', { attack: [['me:Jaws, Relentless Predator', 'op']] });
+    const blood = g.bf.filter(x => x.def.name === 'Blood' && x.isToken).length, dealt = l - o.you.life;
+    check('Jaws: combat damage to op: that many Blood tokens', dealt > 0 && blood === dealt, [dealt, blood, H.log(/Jaws|Blood/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+});
+// (T326 day C, Cursed Recording: "Whenever you cast an instant or sorcery spell, put a time counter on this artifact. Then if there are
+// seven or more time counters on it, remove those counters and it deals 20 damage to you." (read/remove_counter.js: the kind the
+// condition names) and "{T}: When you next cast an instant or sorcery spell this turn, copy that spell."
+row('Cursed Recording', () => {
+  { const H = mk({ me: ['Cursed Recording', 'Lightning Bolt'], op: [], op2: [] }, { cards }); H.settle();
+    const g = H.G('me'), o = H.G('op'); const cr = H.put('me:Cursed Recording'); cr.counters = Object.assign({}, cr.counters, { time: 5 });
+    const l = g.you.life, lo = o.you.life;
+    H.cast('me:Lightning Bolt', { aim: 'player:op', pool: ['R'], keepTurn: true }); H.settle();
+    check('Cursed Recording: 5 -> 6 time counters, no damage to me', (cr.counters.time || 0) === 6 && g.you.life === l && o.you.life === lo - 3, [cr.counters, g.you.life, o.you.life, H.log(/Recording|Bolt/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Cursed Recording', 'Lightning Bolt'], op: [], op2: [] }, { cards }); H.settle();
+    const g = H.G('me'); const cr = H.put('me:Cursed Recording'); cr.counters = Object.assign({}, cr.counters, { time: 6 }); g.you.life = 40;
+    H.cast('me:Lightning Bolt', { aim: 'player:op', pool: ['R'], keepTurn: true }); H.settle();
+    check('Cursed Recording: the seventh counter: all removed, 20 damage to me', (cr.counters.time || 0) === 0 && g.you.life === 20, [cr.counters, g.you.life, H.log(/Recording|20/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Cursed Recording', 'Lightning Bolt'], op: [], op2: [] }, { cards }); H.settle();
+    const g = H.G('me'), o = H.G('op'); const cr = H.put('me:Cursed Recording'); const lo = o.you.life;
+    H.activate('me:Cursed Recording', 0, { keepTurn: true }); H.settle();
+    H.cast('me:Lightning Bolt', { aim: 'player:op', pool: ['R'], keepTurn: true }); H.settle();
+    check('Cursed Recording {T}: the next instant (Lightning Bolt) is copied: 6 damage to op', o.you.life === lo - 6 && cr.tapped, [lo, o.you.life, cr.tapped, H.log(/Recording|Bolt|copy/i, 8)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+});
+// (T326 day C, Argentum Masticore: "At the beginning of your upkeep, sacrifice this creature unless you discard a card. When you discard a
+// card this way, destroy target nonland permanent an opponent controls with mana value less than or equal to the mana value of the
+// discarded card." (filter.js: the discarded card, effects.js discardedOf; read/destroy.js)
+row('Argentum Masticore', () => {
+  { const H = mk({ me: ['Argentum Masticore', 'Hill Giant'], op: ['Gray Ogre', 'Craw Wurm'], op2: [] }, { ai: ['me'], cards }); H.settle();
+    const g = H.G('me'), o = H.G('op'); const m = H.put('me:Argentum Masticore'); H.put('op:Gray Ogre'); H.put('op:Craw Wurm');
+    for (const c of g.you.hand.slice()) g.move(c, 'library');
+    const hg = H.find('me:Hill Giant'); g.move(hg, 'hand'); const L = g.you.library; const land = L.find(c => c.def.isLand); L.splice(L.indexOf(land), 1); L.unshift(land);
+    H.turn('me', { main1: () => {} });
+    const names = o.bf.map(x => x.def.name);
+    check('Masticore: discards Hill Giant (4): Gray Ogre (3) destroyed, Craw Wurm (6) is not a legal target and stays; Masticore stays', m.zone === 'battlefield' && hg.zone === 'graveyard' && !names.includes('Gray Ogre') && names.includes('Craw Wurm'), [m.zone, hg.zone, names, H.log(/Masticore|discard|destroy/i, 8)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Argentum Masticore'], op: ['Gray Ogre'], op2: [] }, { ai: ['me'], cards }); H.settle();
+    const g = H.G('me'), o = H.G('op'); const m = H.put('me:Argentum Masticore'); H.put('op:Gray Ogre');
+    for (const c of g.you.hand.slice()) g.move(c, 'library');
+    const L = g.you.library; const land = L.find(c => c.def.isLand); L.splice(L.indexOf(land), 1); L.unshift(land);
+    H.turn('me', { main1: () => {} });
+    check('Masticore: nothing to discard in upkeep: sacrificed; Gray Ogre stays', m.zone !== 'battlefield' && o.bf.some(x => x.def.name === 'Gray Ogre'), [m.zone, H.log(/Masticore|discard|sacrific/i, 8)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Argentum Masticore', 'Swamp'], op: ['Gray Ogre'], op2: [] }, { ai: ['me'], cards }); H.settle();
+    const g = H.G('me'), o = H.G('op'); const m = H.put('me:Argentum Masticore'); H.put('op:Gray Ogre');
+    for (const c of g.you.hand.slice()) g.move(c, 'library');
+    const sw = H.find('me:Swamp'); g.move(sw, 'hand'); const L = g.you.library; const land = L.find(c => c.def.isLand && c !== sw); L.splice(L.indexOf(land), 1); L.unshift(land);
+    H.turn('me', { main1: () => {} });
+    check('Masticore: discards a land (0): Gray Ogre (3) is too big, stays', o.bf.some(x => x.def.name === 'Gray Ogre'), [m.zone, sw.zone, H.log(/Masticore|discard|destroy/i, 8)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+});
+// (T326 day C, Boneyard Scourge: "Whenever a Dragon you control dies while this card is in your graveyard, you may pay {1}{B}. If you do,
+// return this card from your graveyard to the battlefield." (read/trigger_leave.js: the "while" is the condition, read/branch.js
+// self_in_gy: a graveyard trigger)
+row('Boneyard Scourge', () => {
+  for (const [what, ok] of [['my Shivan Dragon dies, Scourge in my graveyard, {1}{B} up: Scourge returns', true], ['my Gray Ogre dies (not a Dragon): Scourge stays', false], ['Scourge on the battlefield, Shivan Dragon dies: nothing (it is not in the graveyard)', null]]) {
+    const H = mk({ me: ['Boneyard Scourge', 'Shivan Dragon', 'Gray Ogre', 'Swamp'], op: [], op2: [] }, { ai: ['me'], cards }); H.settle();
+    const g = H.G('me'); const sc = H.find('me:Boneyard Scourge');
+    if (ok === null) H.put('me:Boneyard Scourge'); else g.move(sc, 'graveyard');
+    g.you.pool.push('B', 'B');
+    const victim = H.put(ok === false ? 'me:Gray Ogre' : 'me:Shivan Dragon'); g.destroy(victim); H.settle();
+    const sc2 = g.bf.filter(x => x.def.name === 'Boneyard Scourge').length;
+    check('Boneyard Scourge: ' + what, ok === true ? sc2 === 1 && g.you.pool.length === 0 : ok === false ? sc2 === 0 : sc2 === 1, [sc2, g.you.pool, H.log(/Scourge|Dragon|Ogre|pay/i, 8)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+// (T326 day C, Party Dude: level 3 "Whenever one or more of your opponents are attacked, up to one target attacking creature gets +X/+X
+// until end of turn, where X is the number of cards in your hand." (read/trigger_attack.js oppAttacked: once per combat); level 2
+// "Whenever an artifact an opponent controls is put into a graveyard from the battlefield, draw a card."
+row('Party Dude', () => {
+  { const H = mk({ me: ['Party Dude', 'Gray Ogre', 'Forest', 'Island'], op: [], op2: [] }, { cards }); H.settle();
+    const g = H.G('me'); const pd = H.put('me:Party Dude'); pd.level = 3; g.dirty(); const go = H.put('me:Gray Ogre');
+    for (const c of g.you.hand.slice()) g.move(c, 'library'); for (const n of ['Forest', 'Island']) g.move(H.find('me:' + n), 'hand');
+    const o = H.G('op'), l0 = o.you.life, hand = () => g.you.hand.length; let hn = null;
+    H.turn('me', { main1: () => { hn = hand(); }, attack: [['me:Gray Ogre', 'op']] });
+    check('Party Dude L3: I attack op: Gray Ogre gets +X/+X (X = cards in my hand): op takes 2 + X', H.log(/Party Dude triggers \(attack/i, 6).length === 1 && hn > 0 && l0 - o.you.life === 2 + hn, [hn, l0 - o.you.life, H.log(/./, 14)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Party Dude'], op: ['Gray Ogre'], op2: [] }, { cards }); H.settle();
+    const g = H.G('me'); const pd = H.put('me:Party Dude'); pd.level = 3; g.dirty(); H.put('op:Gray Ogre');
+    H.turn('op', { attack: [['op:Gray Ogre', 'me']] });
+    check('Party Dude L3: op attacks me (not one of my opponents): no trigger', H.log(/Party Dude triggers \(attack/i, 6).length === 0, [H.log(/Party|Ogre/i, 8)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Party Dude'], op: ['Sol Ring'], op2: [] }, { cards }); H.settle();
+    const g = H.G('me'), o = H.G('op'); const pd = H.put('me:Party Dude'); pd.level = 2; g.dirty(); const sr = H.put('op:Sol Ring'); const h0 = g.you.hand.length;
+    o.destroy(sr); H.settle();
+    check('Party Dude L2: op\'s Sol Ring goes to the graveyard: I draw a card', g.you.hand.length === h0 + 1, [h0, g.you.hand.length, H.log(/Party|Sol Ring|draw/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+});
+// (T326 day C, Lizard, Connors's Curse: "When Lizard, Connors's Curse enters, up to one other target creature loses all abilities and
+// becomes a green Lizard creature with base power and toughness 4/4." (read/change_type.js: "Lizard" is the subtype, not ~)
+row("Lizard, Connors's Curse", () => {
+  const H = mk({ me: ["Lizard, Connors's Curse"], op: ['Shivan Dragon'], op2: [] }, { cards }); H.settle();
+  const g = H.G('me'), o = H.G('op'); const sd = H.put('op:Shivan Dragon');
+  H.cast("me:Lizard, Connors's Curse", { keepTurn: true }); H.ans.targets = ['op:Shivan Dragon']; H.settle();
+  const F = require('../engine2/sim/filter'), ch = o.chars(sd), subs = F.subsOf(o, sd).map(x => String(x).toLowerCase()), green = F.matches(o, { colors: ['G'] }, sd, null), red = F.matches(o, { colors: ['R'] }, sd, null);
+  const liz = g.bf.find(x => x.def.name === "Lizard, Connors's Curse");
+  check("Lizard: Shivan Dragon is a green (not red) Lizard creature 4/4 with no flying, no Dragon; Lizard itself keeps trample", ch.power === 4 && ch.toughness === 4 && !o.hasKw(sd, 'flying') && green && !red && subs.includes('lizard') && !subs.includes('dragon') && !!liz && g.hasKw(liz, 'trample'), [ch.power, ch.toughness, o.hasKw(sd, 'flying'), green, red, subs, H.log(/Lizard|Shivan/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (T326 day C, Hostile Hostel // Creeping Inn: "{1}, {T}, Sacrifice a creature: Put a soul counter on this land. Then if there are three
+// or more soul counters on it, remove those counters, transform it, then untap it." and the Inn's "Whenever this creature attacks, you
+// may exile a creature card from your graveyard. If you do, each opponent loses X life and you gain X life, where X is the number of
+// creature cards exiled with this creature." (read/amount.js exiledWithSrc kind)
+row('Hostile Hostel // Creeping Inn', () => {
+  { const H = mk({ me: ['Hostile Hostel', 'Gray Ogre', 'Hill Giant', 'Llanowar Elves'], op: [], op2: [] }, { cards }); H.settle();
+    const g = H.G('me'); const hh = H.put('me:Hostile Hostel'); hh.counters = Object.assign({}, hh.counters, { soul: 2 }); H.put('me:Gray Ogre');
+    H.activate('me:Hostile Hostel', 0, { keepTurn: true, pool: ['C'] }); H.settle();
+    check('Hostile Hostel: the third soul counter: counters removed, transformed into Creeping Inn, untapped', hh.def.name === 'Creeping Inn' && g.isCreature(hh) && !hh.tapped && !((hh.counters || {}).soul), [hh.def.name, hh.tapped, hh.counters, H.log(/Hostel|Inn|soul|transform/i, 8)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Hostile Hostel', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { cards }); H.settle(); H.ans.may = true;
+    const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); const hh = H.put('me:Hostile Hostel'); hh.counters = Object.assign({}, hh.counters, { soul: 2 }); H.put('me:Gray Ogre');
+    H.activate('me:Hostile Hostel', 0, { keepTurn: true, pool: ['C'] }); H.settle(); hh.sick = false;
+    g.move(H.find('me:Hill Giant'), 'graveyard');
+    const l = [o.you.life, o2.you.life, g.you.life];
+    H.turn('me', { attack: [['me:Creeping Inn', 'op']] });
+    const ex = g.you.exile.filter(c => c.exiledWith === hh).map(c => c.def.name);
+    check('Creeping Inn attacks: exiles a creature card from my graveyard (linked to it); each opponent loses X, I gain X (X = creature cards exiled with it, 1)', ex.length === 1 && o2.you.life === l[1] - ex.length && g.you.life === l[2] + ex.length, [ex, l, o.you.life, o2.you.life, g.you.life, H.log(/./, 20)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+});
+// (T326 day C, Dauntless Bodyguard: "As this creature enters, choose another creature you control. Sacrifice this creature: The chosen
+// creature gains indestructible until end of turn." (read/choose.js own_creature, Game#_entered obj.chosenPerm, read/grant_keyword.js)
+row('Dauntless Bodyguard', () => {
+  { const H = mk({ me: ['Dauntless Bodyguard', 'Shivan Dragon', 'Gray Ogre'], op: [], op2: [] }, { cards }); H.settle();
+    const g = H.G('me'); const sd = H.put('me:Shivan Dragon'), go = H.put('me:Gray Ogre');
+    H.cast('me:Dauntless Bodyguard', { keepTurn: true }); H.settle();
+    const db = g.bf.find(x => x.def.name === 'Dauntless Bodyguard');
+    check('Bodyguard enters: chooses Shivan Dragon (the AI keeps its best creature)', !!db && db.chosenPerm && db.chosenPerm.o === sd, [db && db.chosenPerm && db.chosenPerm.o.def.name, H.log(/Bodyguard|chooses/i, 6)]);
+    H.activate('me:Dauntless Bodyguard', 0, { keepTurn: true }); H.settle();
+    check('Bodyguard sacrificed: Shivan Dragon gains indestructible until end of turn, Gray Ogre does not', db.zone === 'graveyard' && g.hasKw(sd, 'indestructible') && !g.hasKw(go, 'indestructible'), [db.zone, g.hasKw(sd, 'indestructible'), g.hasKw(go, 'indestructible'), H.log(/Bodyguard|indestructible/i, 6)]);
+    g.destroy(sd); H.settle();
+    check('the Dragon survives a destroy this turn', sd.zone === 'battlefield', [sd.zone]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Dauntless Bodyguard', 'Shivan Dragon'], op: [], op2: [] }, { cards }); H.settle();
+    const g = H.G('me'); const sd = H.put('me:Shivan Dragon');
+    H.cast('me:Dauntless Bodyguard', { keepTurn: true }); H.settle();
+    g.move(sd, 'hand'); H.put('me:Shivan Dragon');
+    const sd2 = g.bf.find(x => x.def.name === 'Shivan Dragon');
+    H.activate('me:Dauntless Bodyguard', 0, { keepTurn: true }); H.settle();
+    check('Bodyguard: the chosen Dragon left and came back (a new object, 400.7): no indestructible', !g.hasKw(sd2, 'indestructible'), [g.hasKw(sd2, 'indestructible'), H.log(/Bodyguard|indestructible/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+});
+// (T326 day C, Alacrian Armory: "At the beginning of combat on your turn, choose up to one target Mount or Vehicle you control. Until end
+// of turn, that permanent becomes saddled if it's a Mount and becomes an artifact creature if it's a Vehicle." (read/choose.js
+// mount_vehicle)
+row('Alacrian Armory', () => {
+  { const H = mk({ me: ['Alacrian Armory', "Smuggler's Copter"], op: [], op2: [] }, { cards }); H.settle();
+    const g = H.G('me'), o = H.G('op'); H.put('me:Alacrian Armory'); const sc = H.put("me:Smuggler's Copter"); const l = o.you.life;
+    H.turn('me', { attack: [["me:Smuggler's Copter", 'op']] });
+    check("Armory: Smuggler's Copter (uncrewed) becomes an artifact creature this combat and attacks (3/3 +0/+1)", l - o.you.life === 3 && !sc.tapped, [l - o.you.life, sc.tapped, H.log(/Armory|Copter|artifact creature/i, 8)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Alacrian Armory', 'Bulwark Ox'], op: [], op2: [] }, { cards }); H.settle();
+    const g = H.G('me'); H.put('me:Alacrian Armory'); const ox = H.put('me:Bulwark Ox'); let sad = null;
+    H.turn('me', { attack: [['me:Bulwark Ox', 'op']], afterAttack: () => {} });
+    check('Armory: Bulwark Ox (a Mount) becomes saddled at the beginning of combat', H.log(/Bulwark Ox becomes saddled/i, 8).length === 1, [H.log(/Armory|Ox|saddled/i, 8)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+});
+// (T326 day C, Sinister Concierge: "When this creature dies, you may exile it and put three time counters on it. If you do, exile up to one
+// target creature and put three time counters on it. Each card exiled this way that doesn't have suspend gains suspend."
+// (read/grant_keyword.js card_suspend way after an "if you do" branch)
+row('Sinister Concierge', () => {
+  { const H = mk({ me: ['Sinister Concierge'], op: ['Hill Giant'], op2: [] }, { cards }); H.settle(); H.ans.may = true; H.ans.targets = 'Hill Giant';
+    const g = H.G('me'), o = H.G('op'); const sc = H.put('me:Sinister Concierge'), hg = H.put('op:Hill Giant');
+    g.destroy(sc); H.settle();
+    const t1 = (sc.counters || {}).time || 0, t2 = (hg.counters || {}).time || 0;
+    check('Concierge dies: it and Hill Giant are exiled with three time counters each, and both have suspend', sc.zone === 'exile' && hg.zone === 'exile' && t1 === 3 && t2 === 3 && g.hasSuspend(sc) && o.hasSuspend(hg), [sc.zone, hg.zone, t1, t2, g.hasSuspend(sc), o.hasSuspend(hg), H.log(/Concierge|Hill Giant|suspend|time/i, 8)]);
+    H.turn('me', {});
+    check('my upkeep: a time counter comes off my Concierge (2 left)', ((sc.counters || {}).time || 0) === 2, [sc.counters, H.log(/Concierge|time/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Sinister Concierge'], op: [], op2: [] }, { cards }); H.settle(); H.ans.may = true;
+    const g = H.G('me'); const sc = H.put('me:Sinister Concierge');
+    g.destroy(sc); H.settle();
+    check('Concierge dies with no creature to target: exiled with three time counters (not six: "it" of the empty exile is nothing), suspended', sc.zone === 'exile' && ((sc.counters || {}).time || 0) === 3 && g.hasSuspend(sc), [sc.zone, sc.counters, g.hasSuspend(sc), H.log(/Concierge|time|suspend/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Sinister Concierge'], op: ['Hill Giant'], op2: [] }, { cards }); H.settle(); H.ans.may = false;
+    const g = H.G('me'); const sc = H.put('me:Sinister Concierge'), hg = H.put('op:Hill Giant');
+    g.destroy(sc); H.settle();
+    check('Concierge dies, I decline: it stays in the graveyard; Hill Giant stays', sc.zone === 'graveyard' && hg.zone === 'battlefield', [sc.zone, hg.zone, H.log(/Concierge|Hill Giant/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+});
 }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

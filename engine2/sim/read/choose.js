@@ -55,6 +55,7 @@ function phrase(p) {
   { const m = /^an? (artifact|enchantment|instant|sorcery|planeswalker) card name$/.exec(p); if (m) return { kind: 'card_name', type: m[1] }; }   // Dispossess
   if (/^a nonbasic land card name$/.test(p)) return { kind: 'card_name', land: true, nonbasic: true };
   if (/^a card name other than a basic land card name$/.test(p)) return { kind: 'card_name', notBasicLand: true };
+  if (/^another creature you control$/.test(p)) return { kind: 'own_creature' };   // T326 day C (Dauntless Bodyguard): Game#_entered obj.chosenPerm
   if (/^an opponent$/.test(p)) return { kind: 'opponent' };
   if (/^a player$/.test(p)) return { kind: 'player' };
   if (/^two players$/.test(p)) return { kind: 'player', two: true };   // T326 (Bitter Feud: Game#_entered, def.choosePlayer 'two')
@@ -195,6 +196,10 @@ function readWords(w, e, a, def) {
   // T11: a die result "1—9 | X is one." (Wand of Wonder): X for the rest of the ability
   if ((m = /^(?:\d+(?:—\d+|\+)? \| )?x is (one|two|three|four|five|\d+)$/.exec(t)))   // (T326: the row range may be the roll's, read/roll_die.js)
   return { form: 'set_x', n: { one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]] || +m[1] };
+  // T326 day C (Alacrian Armory): "Choose up to one target Mount or Vehicle you control. Until end of turn, that permanent becomes
+  // saddled if it's a Mount and becomes an artifact creature if it's a Vehicle." (702.171b saddled; a Vehicle a creature as if crewed:
+  // effects.js; the two branches after it are this form's, cards.js rdBy)
+  if (/^choose up to one target mount or vehicle you control$/.test(t) && /\bchoose up to one target mount or vehicle you control\. until end of turn, that permanent becomes saddled if it'?s a mount and becomes an artifact creature if it'?s a vehicle\b/.test(at) && e.target && e.target.up_to) return { form: 'mount_vehicle' };
   // T11: "Choose up to one target creature, then airbend all other creatures." (Avatar's Wrath): the target is the one the
   // airbend spares (exile rd.spare reads ctx.chosenSpare)
   if (/^choose up to one target creature, then airbend all other creatures\.?$/.test(t || (at.split(/\n/)[0] || '').trim()) && e.target && e.target.n_targets && e.target.up_to) return { form: 'spare_pick' };
