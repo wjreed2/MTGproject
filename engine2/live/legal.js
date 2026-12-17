@@ -316,6 +316,7 @@ function substCondition(g, cond) {
   const m = /^if you control an? (plains|island|swamp|mountain|forest)$/.exec(t);
   if (m) return g.bf.some(o => o.def.isLand && o.def.subLc.includes(m[1]));
   if (/^if you control a commander$/.test(t)) return g.bf.some(o => o.isCommander || o === g.commander);
+  if (/^if you have no land cards in hand$/.test(t)) return !g.you.hand.some(o => o.def.isLand);   // T326 (Land Grant)
   return false;
 }
 /** What may pay one part (the spell itself never pays for itself). */
@@ -326,6 +327,7 @@ function substCands(g, obj, part) {
   switch (part.kind) {
     case 'sacrifice': return g.bf.filter(o => o !== obj && o.zone === 'battlefield' && ok(o));
     case 'exile': case 'discard': return g.you.hand.filter(o => o !== obj && ok(o));
+    case 'exile_gy': return g.you.graveyard.filter(o => o !== obj && ok(o));   // T326 (Stalwart Valkyrie)
     case 'return': return g.bf.filter(o => o.zone === 'battlefield' && ok(o));
     case 'tap': return g.bf.filter(o => o.zone === 'battlefield' && !o.tapped && ok(o));
     case 'opp_gain': return g.table && g.livingOpps ? g.livingOpps().filter(p => p && p.game) : [];   // T29: the opponents who could gain the life (seat entries)
@@ -408,7 +410,7 @@ function altInfo(g, obj, mode, sac) {
   const one = s => {
     const base = altCost(a), front = obj.def;
     if (s) base.generic = Math.max(0, base.generic - (s.def.mv || 0));
-    const alt = Object.create(front); alt.cost = base;
+    const alt = Object.create(front); alt.cost = base; alt.noCost = false;   // (118.6: a card with no mana cost is cast by its alternative cost: Asmoranomardicadaistinaculdacar)
     obj.def = alt;
     let r;
     try { r = g.castable(obj, 'hand'); } finally { obj.def = front; }

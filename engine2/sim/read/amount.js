@@ -63,6 +63,8 @@ function unwrap(s) {
     if ((m = /^triple (.+)$/.exec(s))) { f.mult *= 3; s = m[1]; continue; }
     // P35b: "five times X", "two times X" (Crackle with Power, Debt to the Deathless)
     if ((m = /^(two|three|four|five|six|seven|eight|nine|ten|\d+) times (x)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
+    // T326 (Burn at the Stake): "three times the number of creatures tapped this way" (the cost's taps: filter.js, Game#cast obj.sacAnyDone)
+    if ((m = /^(two|three|four|five|\d+) times (the number of (?:creatures|artifacts) tapped this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // P35b: "half X" with its rounding in another sentence ("Round down each time.": Hydroid Krasis); none written: unread
     if ((m = /^half (x)$/.exec(s)) && ROUND_TEXT) { f.mult *= 0.5; f.round = ROUND_TEXT; s = m[1]; continue; }
     // P35b: "2 life for each creature destroyed this way", "1 damage for each …": N per thing counted

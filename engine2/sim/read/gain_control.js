@@ -58,12 +58,24 @@ function readWords0(s0, at, def) {
   let m;
   let s = s0.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().replace(/[.;]$/, '').trim();
   s = s.replace(/^(?:\{[^}]+\})+: /, '');                 // an activated ability's mana cost, filed in the clause
+  s = s.replace(/^(?:\{[^}]+\}, )+(?:discard|sacrifice|exile|pay) [a-z0-9 ]+: /, '');   // (T326, Chamber of Manipulation: "{T}, Discard a card: …")
   s = s.replace(/^\+ (?:\{[^}]+\})+ [—-] /, '');            // T201: a spree mode's own cost line ("+ {2} — Exchange control of …", Shifting Grift)
   s = s.replace(/^(?:then|and) /, '').replace(/^if you do, /, '');
   // T180: "that player draws three cards and gains control of this artifact" (Coveted Jewel): the draw is its own effect
   s = s.replace(/^(that player|they|that opponent) draws? (?:a|an|one|two|three|four|five|\d+) cards? and (?=gains? control of )/, '$1 ');
   // a trigger's own words filed in the clause ("whenever this creature blocks …, "), a reflexive "when you do, "
   s = s.replace(/^(?:whenever|when|at) [^,]+, (?=(?:[a-z ]+ gains? control|gain control|until end of turn, gain|you may gain|exchange))/, '');
+  // T326 (Sorin, Vampire Lord; Chamber of Manipulation): the quoted ability a grant gives ("each Vampire you control gains \"{T}:
+  // Gain control of target creature.\"", "enchanted land has \"…\""): the granted ability's own effect does it (read/grant_ability.js)
+  { const gq = /^(?:until end of turn, )?(?:each [a-z]+ you control gains?|enchanted (?:land|creature|permanent) has) "([^"]+)"$/.exec(s);
+    if (gq) { const inner = gq[1].replace(/\.$/, '').replace(/^[^:]+: /, ''); const r = /^gain control of |^at the beginning of your upkeep, target opponent gains control of /.test(inner) ? readWords(inner, at, def) : null; return r && !r.unread ? { form: 'by', by: 'grant_ability' } : null; } }
+  // T326 (Admiral Beckett Brass): "gain control of target nonland permanent controlled by a player who was dealt combat damage by
+  // three or more pirates this turn": the qualifier is filter.js's (rd.ftext, checked on the permanent)
+  if ((m = /^gain control of target (nonland permanent|creature|permanent) (controlled by a player who was dealt combat damage by (?:two|three|four|five|\d+) or more [a-z]+s this turn)$/.exec(s))) return { form: 'target', dur: 'perm', whose: 'opp', n: 1, upTo: false, untap: false, haste: false, may: false, noun: m[1], ftext: m[2], other: false };
+  // T326 (Jet's Brainwashing): the kicked branch's clause (read/branch.js paid), its untap and haste the control change's
+  if (/^(?:if this spell was kicked, )?gain control of that creature until end of turn, untap it, and it gains haste until end of turn$/.test(s)) return { form: 'it', of: 'that', dur: 'eot', untap: true, haste: true, may: false };
+  // T326 (Crown of Empires): "gain control of that creature instead if you control …": the branch's condition (read/branch.js), filed in the clause
+  s = s.replace(/^(gain control of that creature) instead if you control [^.]+$/, '$1');
   const may = /^you may /.test(s); s = s.replace(/^you may /, '');
   // P25b: "for each opponent, gain control of up to one target creature that player controls": a target per opponent
   const perOpp = /^for each opponent, (?=gain control of (?:up to one )?target [a-z ,-]+ that player controls\b)/.test(s); s = s.replace(/^for each opponent, (?=gain control)/, '');
@@ -96,6 +108,9 @@ function readWords0(s0, at, def) {
   // put any number of land cards that player owns from exile onto the battlefield under your control" (Oblivion Sower): of the
   // cards the exile before it exiled (ctx.last), not a target
   if ((m = /^put (a|an|any number of) (creature|land|artifact|enchantment|permanent) cards? (?:from among them|that player owns from exile) onto the battlefield under your control$/.exec(s))) return { form: 'put_exiled', n: m[1] === 'any number of' ? 'any' : 1, kind: m[2], may, dur: 'perm' };
+  // T326 (Fishing Gear): "exile the top card of that player's library. if it's a permanent card, you may put it onto the battlefield
+  // under your control": the card the exile before it exiled (ctx.last), the branch's condition its kind
+  if (/^put it onto the battlefield under your control$/.test(s) && /\bexile the top card of that player'?s library\. if it'?s a permanent card, you may put it onto the battlefield under your control\b/.test(at)) return { form: 'put_exiled', n: 1, kind: 'permanent', may, dur: 'perm' };
   // T326: "Target opponent reveals their hand. You may put a creature card from it onto the battlefield under your control"
   // (Treacherous Urge), "Target opponent mills eight cards. You may put an artifact card from that player's graveyard onto the
   // battlefield under your control" (Grasping Tentacles): a card of that player's (the player an earlier step targeted), from that zone
@@ -122,9 +137,14 @@ function readWords0(s0, at, def) {
   // T326: "Target opponent chooses a creature they control. You gain control of it." (Sakashima's Will): that opponent chooses
   // (an edict, no target creature), you gain control of it for good
   if ((m = /^target opponent chooses (?:a|an) (creature|artifact|enchantment|nonland permanent|permanent) they control\. you gain control of it$/.exec(s))) return { form: 'opp_chooses', noun: m[1], dur: 'perm' };
+  // T326 (Riches): "each opponent chooses a creature they control. you gain control of those creatures": every opponent's choice (no target)
+  if ((m = /^each opponent chooses (?:a|an) (creature|artifact|enchantment|nonland permanent|permanent) they control\. you gain control of those (?:creatures|artifacts|enchantments|permanents)$/.exec(s))) return { form: 'opp_chooses', noun: m[1], each: true, dur: 'perm' };
   // Twist Allegiance
   if (/^you and (?:target|that) opponent each gain control of all creatures the other controls until end of turn$/.test(s)) return { form: 'swap_all', dur: 'eot', untap, haste };
   // giving this permanent away
+  // T326 (Custody Battle's granted trigger): "target opponent gains control of this creature unless you sacrifice a land": the
+  // "unless" is the effect's condition (paid by the generic unless-cost step)
+  if (/^target opponent gains control of this creature unless you sacrifice a land$/.test(s)) return { form: 'give', to: 'target_opp', dur: 'perm' };
   if ((m = /^(an opponent|target opponent|an opponent of your choice) gains control of (?:it|this (?:creature|permanent|artifact|enchantment|equipment)|~)$/.exec(s))) return { form: 'give', to: m[1] === 'target opponent' ? 'target_opp' : 'chosen_opp', dur: 'perm' };
   // P25b: "that player gains control of this creature" (Drooling Ogre), "they gain control of this artifact" (Pumpkin Bombs),
   // "you may have that player gain control of ~ / equipped creature until end of turn" (Slicer, Assault Suit), "that player
@@ -169,6 +189,12 @@ function readWords0(s0, at, def) {
   if (/^that (?:spell or ability's|spell's|ability's) controller gains control of that creature$/.test(s)) return { form: 'give', to: 'aimer', of: 'evt', dur: 'perm' };
   // Confiscation Coup: the spell's target, paid for in energy equal to its mana value
   if (/^pay an amount of \{e\} equal to that permanent's mana value\. if you do, gain control of it$/.test(s)) return { form: 'target', dur: 'perm', whose: 'any', n: 1, upTo: false, untap, haste, may: true, noun: 'artifact or creature', other: false, pay: 'energy_mv' };
+  // T326 (Stardew Valley): "choose target permanent you control, then another player of your choice may gain control of that
+  // permanent": the player is chosen as it resolves (the AI's: the opponent it would target; a gift, accepted)
+  if (/^choose target permanent you control, then another player of your choice may gain control of that permanent$/.test(s)) return { form: 'give', to: 'target_opp', of: 'target', noun: 'permanent', dur: 'perm' };
+  // T326 (Discerning Financier): "choose another player. that player gains control of target treasure you control": the player is
+  // chosen as it resolves (not targeted); the AI's choice is the opponent it would target
+  if ((m = /^choose another player\. that player gains control of target (treasure|food|clue|blood) you control$/.exec(s))) return { form: 'give', to: 'target_opp', of: 'target', noun: m[1], dur: 'perm' };
   // "target opponent gains control of target permanent you control" (Zedruu)
   if ((m = /^target opponent gains control of target (permanent|creature|artifact|enchantment) you control$/.exec(s))) return { form: 'give', to: 'target_opp', of: 'target', noun: m[1], dur: 'perm' };
   // Donate / Harmless Offering / Rules of Acquisition / Blim: "target player" is the AI's opponent to give to (it is never
@@ -194,8 +220,8 @@ function readWords0(s0, at, def) {
   // "exchange control of two target permanents that share a card type" (Shifting Loyalties, Role Reversal), "… two target
   // creatures you don't control" (Visions of Duplicity), "… two target nonlegendary creatures" (Djinn of Infinite Deceits)
   // (T326: "two target nonbasic, noncreature permanents that share a card type" (The Trickster-God's Heist): rd.nonbasic, rd.noncreature)
-  if ((m = /^exchange control of two target (nonlegendary |nonbasic, noncreature )?(creatures|permanents|artifacts|lands|enchantments)( you don't control)?( that share a (?:card|permanent) type)?$/.exec(s)) && (m[2] !== 'creatures' || m[1] || m[3] || m[4]))
-    return { form: 'exchange', two: true, noun2: m[2].replace(/s$/, ''), nonleg: m[1] === 'nonlegendary ', nonbasic: m[1] === 'nonbasic, noncreature ' || undefined, noncreature: m[1] === 'nonbasic, noncreature ' || undefined, notYours: !!m[3], share: m[4] ? (/permanent type/.test(m[4]) ? 'permanent' : 'card') : null, dur: 'perm', ownQual: true };
+  if ((m = /^exchange control of two target (nonlegendary |nonbasic, noncreature |nonland )?(creatures|permanents|artifacts|lands|enchantments)( you don't control)?( that share a (?:card|permanent) type)?$/.exec(s)) && (m[2] !== 'creatures' || m[1] || m[3] || m[4]))
+    return { form: 'exchange', two: true, noun2: m[2].replace(/s$/, ''), nonleg: m[1] === 'nonlegendary ', nonbasic: m[1] === 'nonbasic, noncreature ' || undefined, noncreature: m[1] === 'nonbasic, noncreature ' || undefined, nonland: m[1] === 'nonland ' || undefined, notYours: !!m[3], share: m[4] ? (/permanent type/.test(m[4]) ? 'permanent' : 'card') : null, dur: 'perm', ownQual: true };
   if (/^exchange control of two (?:other )?target (?:creatures|permanents|artifacts)(?: controlled by different players)?$/.test(s)) return { form: 'exchange', two: true, dur: 'perm', other: /two other/.test(s) };
   // "until end of turn, gain control of …"
   const d = durOf(s); if (!d) return null;
@@ -209,6 +235,9 @@ function readWords0(s0, at, def) {
   s = s.replace(/^gain control of target ([a-z ]+?)(?:,| and) untap (?:it|that creature)(?:, and it gains haste| and it gains haste)?$/, 'gain control of target $1');
   // "untap all creatures and gain control of them" (Insurrection)
   if (/^untap all creatures and gain control of them$/.test(s)) return { form: 'all', dur: d.dur, whose: 'any', untap: true, haste };
+  // T326 (Charisma): "whenever enchanted creature deals damage to a creature, gain control of the other creature …": the creature
+  // the damage event was dealt to (evt.to)
+  if (/^gain control of the other creature$/.test(s) && /\bdeals damage to a creature, gain control of the other creature\b/.test(lc(at))) return { form: 'it', of: 'evt_to', dur: d.dur, untap, haste, may };
   if ((m = /^gain control of (it|that creature|that permanent|that artifact|those creatures|them|the token|equipped creature|enchanted (?:permanent|creature|land|artifact))$/.exec(s))) {
     if (m[1] === 'equipped creature') return null;
     if (/^enchanted /.test(m[1])) return { form: 'it', of: 'enchanted', dur: d.dur, untap, haste, may };   // P25b: what this Aura enchants (Frenzied Fugue)
@@ -231,6 +260,8 @@ function readWords0(s0, at, def) {
   if (/^if you control more creatures of (?:that|the chosen) type than each other player, (?:you )?gain control of all creatures of (?:that|the chosen) type$/.test(s)) return { form: 'all', dur: d.dur, whose: 'any', untap, haste, ofChosen: true };
   if ((m = /^gain control of all ([a-z ]+?)(?: (target opponent controls|your opponents control|an opponent controls|you don't control|that player controls))?$/.exec(s))) {
     const noun = m[1].replace(/s$/, '').replace(/ tokens?$/, ' token');
+    // T326 (Tezzeret, Master of Metal): "all artifacts and creatures …": either type (the data's filter has both)
+    if (/^(?:artifacts|creatures|enchantments|lands|planeswalkers) and (?:artifacts|creatures|enchantments|lands|planeswalkers)$/.test(m[1])) return { form: 'all', dur: d.dur, whose: m[2] === 'target opponent controls' ? 'target_opp' : m[2] === 'that player controls' ? 'that' : m[2] ? 'opp' : 'any', untap, haste, twoTypes: m[1].split(' and ').map(x => x.replace(/s$/, '')) };
     if (!new RegExp('^(?:non(?:land|creature|token|commander) |tapped |untapped |legendary |nonlegendary )*(?:' + PERM.slice(3, -1) + '|creature token|[a-z]+ token)s?$').test(noun) && !(/^[a-z]+$/.test(noun) && require('./filter').isSub(noun))) return null;   // (P25b: or a subtype: "all Dragons")
     return { form: 'all', dur: d.dur, whose: m[2] === 'target opponent controls' ? 'target_opp' : m[2] === 'that player controls' ? 'that' : m[2] ? 'opp' : 'any', untap, haste };
   }
@@ -334,6 +365,9 @@ function parse(def) {
 }
 
 function of(e, ctx) {
+  // (T326: an effect shared by a grant and the ability it grants, Sorin, Vampire Lord: read again in the granted ability's own words)
+  const gt = e.rd && e.rd.by === 'grant_ability' && ctx ? ((ctx.rec && ctx.rec.a && ctx.rec.a.text) || ctx.abilityText || '') : '';
+  if (gt && !/\b(?:gains?|has)\s+"/i.test(gt)) return read(e, { text: gt }, ctx.src && ctx.src.def, gt) || { unread: '(no reading)' };
   if (e.rd && e.rd.key != null) return e.rd;
   // a spell's effect with no words of its own, run without its ability's text (Call for Aid): its ability on the card, found by
   // the effect's place in it (the object's def is a copy of the card's: the reading made as it loaded is not on this effect)

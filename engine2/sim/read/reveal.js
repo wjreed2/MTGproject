@@ -103,7 +103,9 @@ const VASTLANDS = /\beach player looks at the top five cards of their library an
 const SA_PILES = /\breveal the top (?:[a-z]+|\d+) cards of your library and separate them into two piles\. an opponent chooses one of those piles\. put that pile into your hand and the other into your graveyard\b/;
 function classify(e, rd, w0, at, a, def) {
   let w = w0, m0;
-  const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // (T326, Tezzeret, Master of Metal: the data's condition "until you reveal an artifact card" only restates the reveal's own words)
+  const untilOwn = e.condition && /^until you reveal an? [a-z ]+? card$/i.test(String(e.condition.text || '').trim().replace(/\.$/, '')) && lc(e.text || w0 || "").includes(lc(e.condition.text).trim().replace(/\.$/, ""));
+  const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); if (form === 'until' && untilOwn) rd.condRead = true; return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   // T225: the transmute ability's own reveal step, filed with no words beside its search (Perplex): the search reveals what it
   // finds (read/search_library.js reads the keyword's reminder)

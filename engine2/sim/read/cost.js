@@ -25,7 +25,7 @@ const ADD_HEAD = /^(?:as an additional cost to cast this spell,\s*)/i;
 /** "reveal a Dinosaur card from your hand [or pay {1}]" (Game#castable revealCost). */
 const REVEAL = /^(?:as an additional cost to cast this spell, )?(?:you may )?reveal (?:a|an) ([a-z ]+?) card from your hand(?: or pay \{(\d+)\})?\.?$/i;
 /** "behold a Dragon [and exile it]" (Game#castable beholdCost). */
-const BEHOLD = /^(?:as an additional cost to cast this spell, )?(?:behold (?:a|an) ([a-z]+)( and exile it)?|you may choose a creature type and behold two creatures of that type)\.?$/i;   // (T326: the chosen-type pair, Celestial Reunion: Game beholdCost typeChoice)
+const BEHOLD = /^(?:as an additional cost to cast this spell, )?(?:behold (?:a|an) ([a-z]+)( and exile it)?|you may choose a creature type and behold two creatures of that type|choose a creature you control or reveal a creature card from your hand)\.?$/i;   // (T326: Monstrous Emergence, behold a creature in its older words)   // (T326: the chosen-type pair, Celestial Reunion: Game beholdCost typeChoice)
 /** "pay 5 life or pay {2}" (Redirect Lightning): a choice of the two (Game addlGroups). */
 const LIFE_OR_MANA = [/^(?:as an additional cost to cast this spell, )?pay (\d+) life or pay ((?:\{[^}]+\})+)\.?$/i, /^(?:as an additional cost to cast this spell, )?pay ((?:\{[^}]+\})+) or pay (\d+) life\.?$/i];
 const STRIVE = /^(?:strive\b.*|this spell )costs? ((?:\{[^}]+\})+) more to cast for each target beyond the first/i;   // P53c: the data drops "Strive —" (Kiora's Dismissal)
@@ -101,7 +101,7 @@ function costX(k, body, ac, def) {
 const PAYS = new Set(['sacrifice', 'discard', 'pay_life', 'tap_untapped', 'exile_gy', 'return_hand', 'cost_x']);
 function payOf(ac, out, t) {
   if (out.kind === 'life_or_mana') return 'group';
-  if (out.kind === 'reveal' || out.kind === 'behold') return out.kind;
+  if (out.kind === 'reveal' || out.kind === 'behold' || out.kind === 'blight' || out.kind === 'exile_bf') return out.kind;
   if (PAYS.has(out.kind)) return out.kind;
   if (out.kind) return 'none';
   if (ac.kind === 'kicker' || /\byou may\b/i.test(t) || /^gift\b/i.test(t)) return 'none';
@@ -118,6 +118,8 @@ function additional(ac, def) {
   hide(out, '_k', key);
   return hide(ac, 'rd', out);
 }
+/** The cut of a "sacrifice any number" line (read: sac_any; cost_reduction sacWay); T326: "{2} less for each" (no "to cast"), Dargo's second cut. */
+const SAC_CUT_RE = /^\s*\{\d+\} less (?:to cast )?for each (?:nonland )?(?:permanent|creature|artifact)s? sacrificed this way(?: and \{\d+\} less to cast for each other artifact or creature you'?ve sacrificed this turn)?$/i;
 function readAdd(ac, t, def) {
   const lt = lc(t);
   for (const re of LIFE_OR_MANA) if (re.test(t)) return { kind: 'life_or_mana' };
@@ -130,6 +132,10 @@ function readAdd(ac, t, def) {
   if (/^buyback\b/i.test(t)) return { kind: 'buyback' };                                        // def.opt.buyback
   if (/^(?:entwine|escalate|replicate|offspring|squad|bargain|casualty|splice|conspire)\b/i.test(t)) return { kind: lt.split(/\W/)[0] };   // def.opt (cards.js castOptions)
   if (STRIVE.test(t)) return { kind: 'strive', mana: STRIVE.exec(t)[1] };
+  // T326 (Illicit Shipment): casualty N's reminder ("you may sacrifice a creature with power N or greater") filed as the cost:
+  // the keyword's own (def.casualty; Game#casualtyOf / #cast) when the card has casualty N
+  { const cm = /^(?:as you cast this spell, )?you may sacrifice a creature with power (\d+) or greater\.?$/i.exec(t.trim());
+    if (cm && def && def.keywords && def.keywords.has && def.casualty && +def.casualty.n === +cm[1]) return { kind: 'casualty' }; }
   // T326: the squad reminder's "you may pay {2} any number of times" filed as a kicker (Zephyrim): the squad cost def.opt.squad
   // holds (cards.js castOptions), when it is that cost
   { const sq = /^you may pay ((?:\{[^}]+\})+) any number of times\.?$/i.exec(t.trim()); if (sq && def && def.opt && def.opt.squad && lc(def.opt.squad.text) === lc(sq[1])) return { kind: 'squad' }; }
@@ -149,11 +155,17 @@ function readAdd(ac, t, def) {
   // T39: "As an additional cost to cast this spell, you may sacrifice any number of nonland permanents." with "This spell costs
   // {1} less to cast for each permanent sacrificed this way" (Rottenmouth Viper, Torgaar): the picks are made with the cost
   // (601.2b, 601.2f; Game#castable sacAnyPicks, the person asked in Game#cast) and sacrificed as it is cast (601.2h)
-  { const sa = /^(?:as an additional cost to cast this spell, )?you may sacrifice any number of (nonland permanents|permanents|creatures|artifacts)\.?$/i.exec(t);
-    const SAC_CUT = /^\s*\{\d+\} less to cast for each (?:nonland )?(?:permanent|creature|artifact)s? sacrificed this way$/i;
-    if (sa && def && (def.statics || []).some(r => (r.a.effects || []).some(e => e && e.op === 'cost_reduction' && SAC_CUT.test((e.n && e.n.formula) || ''))) && !(def.additional || []).some(x => x !== ac && /\bsacrifice\b/i.test(x.text || ''))) {
-      const noun = sa[1].toLowerCase();
-      return { kind: 'sac_any', nonland: /^nonland/.test(noun), types: noun === 'creatures' ? ['creature'] : noun === 'artifacts' ? ['artifact'] : null };
+  // T326: "artifacts and/or creatures" with a second cut for the ones sacrificed earlier this turn (Dargo, the Shipwrecker); a cut
+  // written "{2} less for each …" (Awaken the Blood Avatar); a subtype with no cut, counted by the spell's own amount ("… plus 2
+  // life for each Spirit sacrificed this way", Devouring Greed: noCut, Game#cast obj.sacAnyDone)
+  { const sa = /^(?:as an additional cost to cast this spell, )?you may sacrifice any number of (nonland permanents|permanents|creatures|artifacts|artifacts and\/or creatures|[a-z]+s)\.?$/i.exec(t);
+    const SAC_CUT = SAC_CUT_RE;
+    const noun = sa ? sa[1].toLowerCase() : '';
+    const known = /^(?:nonland permanents|permanents|creatures|artifacts|artifacts and\/or creatures)$/.test(noun);
+    const cutSt = sa && def && (def.statics || []).some(r => (r.a.effects || []).some(e => e && e.op === 'cost_reduction' && SAC_CUT.test((e.n && e.n.formula) || '')));
+    const noCut = sa && !cutSt && def && new RegExp('\\bfor each ' + (known ? '(?:creature|artifact|permanent)' : noun.replace(/s$/, '')) + ' sacrificed this way\\b', 'i').test(String(def.text || ''));
+    if (sa && (cutSt || noCut) && !(def.additional || []).some(x => x !== ac && /\bsacrifice\b/i.test(x.text || ''))) {
+      return { kind: 'sac_any', nonland: /^nonland/.test(noun), types: noun === 'creatures' ? ['creature'] : noun === 'artifacts' ? ['artifact'] : noun === 'artifacts and/or creatures' ? ['artifact', 'creature'] : null, sub: known ? null : noun.replace(/s$/, ''), noCut: !!noCut && !cutSt };
     } }
   // T187: "you may sacrifice one or more creatures. When you do, copy this spell for each creature sacrificed this way" (Plumb
   // the Forbidden): picks with the cost (sac_any), one copy per creature sacrificed (Game#cast; cards.js drops the data's branch)
@@ -177,6 +189,14 @@ function readAdd(ac, t, def) {
   // tapped this way" (Explosive Singularity): the sac_any path (picks with the cost, Game#sacAnyCands), the picks tapped (601.2h)
   { const ta = /^(?:as an additional cost to cast this spell, )?you may tap any number of untapped (creatures|artifacts) you control\.?$/i.exec(t.trim());
     if (ta && def && (def.statics || []).some(r => (r.a.effects || []).some(e => e && e.op === 'cost_reduction' && /^\s*\{\d+\} less to cast for each (?:creature|artifact) tapped this way\.?$/i.test((e.n && e.n.formula) || (e.text || '').replace(/^this spell costs /i, ''))))) return { kind: 'sac_any', tapAny: true, nonland: false, types: [ta[1].toLowerCase().replace(/s$/, '')] }; }
+  // T326 (Hierophant Bio-Titan): "you may remove any number of +1/+1 counters from among creatures you control" with "{2} less …
+  // for each counter removed this way": the sac_any path, one pick per counter (Game#sacAnyCands removeAny), each pick a counter removed
+  { const rc = /^(?:as an additional cost to cast this spell, )?you may remove any number of \+1\/\+1 counters from among creatures you control\.?$/i.exec(t.trim());
+    if (rc && def && (def.statics || []).some(r => (r.a.effects || []).some(e => e && e.op === 'cost_reduction' && /\{\d+\}(?: less to cast)? for each counter removed this way\.?$/i.test(((e.n && e.n.formula) || e.text || '').trim())))) return { kind: 'sac_any', removeAny: true, counter: '+1/+1', nonland: false, types: ['creature'] }; }
+  // T326 (Burn at the Stake): "tap any number of untapped creatures you control" with no cut, the spell counting them ("three times
+  // the number of creatures tapped this way"): the tapAny path, every one tapped (Game#sacAnyPicks all; obj.sacAnyDone)
+  { const tn = /^(?:as an additional cost to cast this spell, )?tap any number of untapped (creatures|artifacts) you control\.?$/i.exec(t.trim());
+    if (tn && def && new RegExp('\\bthe number of ' + tn[1].toLowerCase() + ' tapped this way\\b', 'i').test(String(def.text || ''))) return { kind: 'sac_any', tapAny: true, nonland: false, types: [tn[1].toLowerCase().replace(/s$/, '')], noCut: true, all: true }; }
   // T246: "As an additional cost to cast this spell, you may blight N / collect evidence N." (Burning Curiosity, Analyze the
   // Pollen): a keyword action done as it is cast if its controller chooses (Game#cast: obj.addPaid; branch.js 'paid'
   // what 'additional' reads "if this spell's additional cost was paid" / "if evidence was collected")
@@ -193,6 +213,20 @@ function readAdd(ac, t, def) {
   // branch.js 'paid' what 'additional' reads "if this spell was cast using teamwork")
   { const tw = /^(?:as an additional cost to cast this spell, )?you may tap any number of (?:untapped )?creatures you control with total power (\d+) or more\.?$/i.exec(t.trim());
     if (tw) return { kind: 'opt_kw', act: 'teamwork', n: +tw[1] }; }
+  // T326: "As an additional cost to cast this spell, blight N [or pay {M}]" / "put a -1/-1 counter on a creature you control"
+  // (Bogslither's Embrace, Wild Unraveling, Lethal Sting): done as it is cast (601.2h; Game#cast payBlight), or the mana instead
+  // when there is no creature to blight or its controller would rather pay (Game#castable obj.blightWay)
+  { const bl = /^(?:as an additional cost to cast this spell, )?(?:blight (\d+)|put an? -1\/-1 counter on a creature you control)(?: or pay ((?:\{[^}]+\})+))?\.?$/i.exec(t.trim());
+    if (bl) return { kind: 'blight', n: bl[1] ? +bl[1] : 1, orPay: bl[2] || null }; }
+  // T326: "sacrifice any number of creatures" / "sacrifice all creatures you control" with the spell counting what went ("the total
+  // power of the sacrificed creatures": Corpse Cobble, Soulblast): the sac_any path (picks with the cost; all of them for "all"),
+  // the power kept as they go (Game#cast obj.sacAnyPower)
+  { const sm = /^(?:as an additional cost to cast this spell, )?sacrifice (any number of creatures|all creatures you control)\.?$/i.exec(t.trim());
+    if (sm && def && /\bthe total power of the sacrificed creatures\b/i.test(String(def.text || ''))) return { kind: 'sac_any', types: ['creature'], noCut: true, all: /^all/i.test(sm[1]) }; }
+  // T326: "As an additional cost to cast this spell, exile a creature you control." (Soul Exchange, Fear of Abduction): exiled as it
+  // is cast (601.2h; Game#cast obj.exiledFor), linked to this card (607.2a: "each card exiled with it")
+  { const xb = /^(?:as an additional cost to cast this spell, )?exile an? (creature|artifact|enchantment|permanent) you control\.?$/i.exec(t.trim());
+    if (xb) return { kind: 'exile_bf', n: 1, types: xb[1].toLowerCase() === 'permanent' ? null : [xb[1].toLowerCase()] }; }
   if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
   if (ac.alt && ac.kind === 'pay_mana') return { kind: 'pay_mana' };                            // T27: the mana way of an "or" line (Game#castable plans it)
   const p = plainAdd(ac, t, def);
@@ -224,15 +258,18 @@ function substPart(t) {
   if ((m = /^return (a|an|two|three) (\w+) you control to (?:its|their) owner'?s hand$/i.exec(t)) && LAND_SUB.test(m[2])) return { kind: 'return', n: NUM_WORD[m[1].toLowerCase()], sub: landSub(m[2]), text: t };
   if ((m = /^discard (a|an) (\w+) card$/i.exec(t)) && LAND_SUB.test(m[2])) return { kind: 'discard', n: 1, sub: landSub(m[2]), text: t };
   if (/^tap an untapped creature you control$/i.test(t)) return { kind: 'tap', n: 1, text: t };
+  if ((m = /^sacrifice (a|an|two|three|four|five|six) eldrazi spawn$/i.exec(t))) return { kind: 'sacrifice', n: NUM_WORD[m[1].toLowerCase()], sub: 'spawn', creature: true, text: t };   // T326 (Hand of Emrakul)
   return null;
 }
 /** One payment of a structured substitute cost (IR `alternative[].pay`), in substPart's shape; null when not read. */
-const PAY_KIND = { sacrifice: 'sacrifice', exile_from_hand: 'exile', return_to_hand: 'return', discard: 'discard', tap_untapped: 'tap', pay_life: 'life' };
+const PAY_KIND = { sacrifice: 'sacrifice', exile_from_hand: 'exile', exile_from_graveyard: 'exile_gy', return_to_hand: 'return', discard: 'discard', tap_untapped: 'tap', pay_life: 'life' };
 const COLOUR_LETTERS = new Set(['W', 'U', 'B', 'R', 'G']);
 function payPart(p) {
   // T29: "have an opponent gain 3 life" (Invigorate): the caster chooses an opponent, who gains that much life as the cost is paid
   // ("have each other player gain 6 life", Reverent Silence, Skyshroud Cutter: every other player, no choice; each)
   { const m = p && p.kind === 'other' && /^have (an opponent|each other player) gain (\d+) life$/i.exec(trim(p.text || '')); if (m) { const each = /each/i.test(m[1]); return { kind: 'opp_gain', n: each ? 0 : 1, each, life: +m[2], text: trim(p.text) }; } }
+  // T326 (Land Grant): "reveal your hand" paid instead: the hand shown (Game#cast substPay), nothing given up
+  if (p && p.kind === 'other' && /^reveal your hand$/i.test(trim(p.text || ''))) return { kind: 'reveal_hand', n: 0, text: trim(p.text) };
   const kind = p && PAY_KIND[p.kind];
   if (!kind) return null;
   const n = p.n == null ? 1 : +p.n;
@@ -242,8 +279,10 @@ function payPart(p) {
   // (T29: "… creatures you control with flying", Sephara: the one qualifier read here, kw)
   const kw = what.text && /^with flying$/i.test(trim(what.text)) ? 'flying' : null;
   // T135: "return a basic land you control to its owner's hand" (the Borderposts): the one supertype read here
+  // T326 (the Kamigawa Shoals): "exile a red card with mana value X from your hand": X is the exiled card's mana value (Game#cast info.x)
+  const mvX = kind === 'exile' && what.text && /^(?:(?:white|blue|black|red|green) card )?with mana value x$/i.test(trim(what.text));
   const basic = kind === 'return' && what.text && /^basic(?: land)?$/i.test(trim(what.text)) && (what.types || []).length === 1 && String(what.types[0]).toLowerCase() === 'land';
-  if (Object.keys(what).some(k => !['types', 'colors', 'token', 'sub', 'controller', 'other', 'zone', 'tapped'].includes(k) && !(k === 'text' && (kw || basic)))) return null;
+  if (Object.keys(what).some(k => !['types', 'colors', 'token', 'sub', 'controller', 'other', 'zone', 'tapped'].includes(k) && !(k === 'text' && (kw || basic || mvX)))) return null;
   if (what.controller && what.controller !== 'you') return null;
   const colours = what.colors || [];
   if (colours.length > 1 || colours.some(c => !COLOUR_LETTERS.has(c))) return null;
@@ -251,16 +290,16 @@ function payPart(p) {
   if (subs.length > 1) return null;
   const types = (what.types || []).map(t => String(t).toLowerCase());
   const cw = colours[0] ? Object.keys(COLOUR_WORD).find(k => COLOUR_WORD[k] === colours[0]) + ' ' : '';
-  const words = kind === 'life' ? `pay ${n} life` : kind === 'exile' ? `exile ${n > 1 ? n : 'a'} ${cw}card${n > 1 ? 's' : ''} from your hand`
+  const words = kind === 'exile_gy' ? `exile ${n > 1 ? n : 'a'} ${cw}${types.join(' ') || ''}${types.length ? ' ' : ''}card${n > 1 ? 's' : ''} from your graveyard` : kind === 'life' ? `pay ${n} life` : kind === 'exile' ? `exile ${n > 1 ? n : 'a'} ${cw}card${n > 1 ? 's' : ''} from your hand`
     : `${kind === 'return' ? 'return' : kind} ${n > 1 ? n : 'a'} ${what.token === false ? 'nontoken ' : ''}${cw}${subs[0] || types.join(' ') || (kind === 'discard' ? 'other' : 'permanent')}${kind === 'discard' ? ' card' : ''}${n > 1 ? 's' : ''}${kind === 'return' ? ' to hand' : ''}`;
-  return { kind, n, colour: colours[0] || null, nontoken: what.token === false, sub: subs[0] ? String(subs[0]).toLowerCase() : null, types: types.length ? types : null, text: p.text || words, kw, basic: !!basic };
+  return { kind, n, colour: colours[0] || null, nontoken: what.token === false, sub: subs[0] ? String(subs[0]).toLowerCase() : null, types: types.length ? types : null, text: p.text || words, mvX: mvX || undefined, kw, basic: !!basic };
 }
 const RATHER = /^(?:(if [^,]+),\s*)?(?:you may\s+)?(.+?)\s+rather than pay(?:ing)? (?:this spell['’]?s|its) mana cost\.?$/i;
 // T29: "If you control a Forest, rather than pay this spell's mana cost, you may have an opponent gain 3 life." (Invigorate): the same, the clauses the other way round
 const RATHER_FIRST = /^(if [^,]+),\s*rather than pay (?:this spell['’]?s|its) mana cost,\s*you may (.+?)\.?$/i;
 /** The conditions of a cost paid instead (legal.js substCondition / altCondition read them at the table). */
 const COND_READ = [/^if it'?s (?:not )?your turn$/, /^if you attacked this turn$/, /^if (?:exactly one|one or more|two or more|three or more|four or more|five or more) creatures? (?:is|are) attacking$/,
-  /^if an? (?:white|blue|black|red|green) creature (?:with flying )?is attacking$/, /^if an opponent cast (?:two|three|four) or more spells this turn$/, /^if you control an? (?:plains|island|swamp|mountain|forest)$/, /^if you control a commander$/];
+  /^if an? (?:white|blue|black|red|green) creature (?:with flying )?is attacking$/, /^if an opponent cast (?:two|three|four) or more spells this turn$/, /^if you control an? (?:plains|island|swamp|mountain|forest)$/, /^if you control a commander$/, /^if you have no land cards in hand$/];   // (T326: Land Grant)
 const substCondRead = c => !c || COND_READ.some(re => re.test(lc(c).replace(/’/g, "'").replace(/[.,]+$/, '').trim()));
 /** "Evoke—Exile a white card from your hand." (the MH2 Elementals): the evoke cost is a pitch. */
 const EVOKE_PITCH = /^evoke\s*[—–-]\s*(.+?)\.?(?:\s*\(.*)?$/i;
@@ -306,7 +345,7 @@ function freeAlt(a) {
  *  (Blasphemous Edict): the data's 'other' alternative, a mana cost with its condition written after. */
 function otherManaAlt(a) { const cost = trim(a.cost || ''); if (a.name === 'other' && /^(\{[^}]+\})+$/.test(cost) && !/^\{0\}$/.test(cost) && !(a.condition && a.condition.text) && /^you may pay (?:\{[^}]+\})+ rather than pay this spell'?s mana cost\.?$/i.test(trim(a.text || '').replace(/’/g, "'"))) return true;   // T174: no condition (Baleful Mastery, the Bringers)
   return otherManaAlt0(a); }
-function otherManaAlt0(a) { const cost = trim(a.cost || ''); return a.name === 'other' && /^(\{[^}]+\})+$/.test(cost) && !/^\{0\}$/.test(cost) && !!(a.condition && a.condition.text) && /^you may pay (?:\{[^}]+\})+ rather than pay this spell'?s mana cost if /i.test(trim(a.text || '').replace(/’/g, "'")); }
+function otherManaAlt0(a) { const cost = trim(a.cost || ''); return a.name === 'other' && /^(\{[^}]+\})+$/.test(cost) && !/^\{0\}$/.test(cost) && !!(a.condition && a.condition.text) && (/^you may pay (?:\{[^}]+\})+ rather than pay this spell'?s mana cost if /i.test(trim(a.text || '').replace(/’/g, "'")) || /^as long as [^,]+, you may pay (?:\{[^}]+\})+ to cast this spell\.?$/i.test(trim(a.text || '').replace(/’/g, "'"))); }   // (T326: "As long as you've discarded a card this turn, you may pay {B/R} to cast this spell", Asmoranomardicadaistinaculdacar)
 /** A Trap-like mana cost paid instead ("If …, you may pay {U} rather than pay this spell's mana cost"). */
 function manaAlt(a) {
   const cost = trim(a.cost || '');
@@ -354,12 +393,12 @@ function readAlt(a, def) {
   if (manaAlt(a)) return !a.condition || freeCondRead(a) ? { kind: 'alt_mana', cost: trim(a.cost), cond: (a.condition && a.condition.text) || null } : { unread: 'condition: ' + a.condition.text };
   // T57: the card's own "You may cast this card from your graveyard [if …]" line (castSelf: def.castSelfFrom, Game#castSelfOk)
   if (/^you may cast this card from exile\.?$/i.test(t)) { const cs = castSelf(def); if (cs && cs.zones && cs.zones.includes('exile') && !cs.extra) return { kind: 'cast_self' }; }   // T214 (Eternal Scourge)
-  if (/^you may cast this card from your graveyard using its mutate ability\.?$/i.test(t)) { const cs = castSelf(def); if (cs && cs.via === 'mutate') return { kind: 'cast_self', via: 'mutate' }; }   // T214 (Brokkos)
+  { const vk = /^you may cast this card from your graveyard using its (mutate|blitz) ability\.?$/i.exec(t); if (vk) { const cs = castSelf(def); if (cs && cs.via === vk[1].toLowerCase()) return { kind: 'cast_self', via: cs.via }; } }   // T214 (Brokkos); T326 blitz (Tenacious Underdog)
   if (/^you may cast this card from your graveyard\b/i.test(t)) { const cs = castSelf(def); if (cs && cs.zones && !cs.extra && !/\b(?:by|rather than|in addition)\b/i.test(t)) return { kind: 'cast_self' }; }
   // T108: "[Ability word —] You may cast this card from your graveyard by <costs> in addition to paying its other costs" (castSelf extra)
   if (/^(?:[a-z' ]+ [—-] )?you may cast this card from your graveyard by .+ in addition to paying its other costs\.?$/i.test(t)) { const cs = castSelf(def); if (cs && cs.extra) return { kind: 'cast_self', extra: true }; }
   if (/^you may cast this (?:card|creature) from your graveyard by paying (?:\{[wubrgc0-9]\})+(?:,? and .+?)? rather than paying its mana cost\.?$/i.test(t)) { const cs = castSelf(def); if (cs && cs.instead) return { kind: 'cast_self', extra: true }; }   // T326 (Scourge of Nel Toth)
-  if (/^you may begin the game with/i.test(t)) return { kind: 'opening' };                 // a Leyline: Game#openingHandActions
+  if (/^(?:if this card is in your opening hand(?:,? and you'?re not the starting player)?, )?you may begin the game with/i.test(t)) return { kind: 'opening' };   // (T326: Leyline of the Meek, the whole line)                 // a Leyline: Game#openingHandActions
   if (/^you may cast the [a-z]+ later from exile/i.test(t)) return { kind: 'keyword', kw: 'omen' };   // an adventure / omen card's reminder
   // T3: the data's other spellings of an Adventure card's reminder (715.3d: cast the Adventure, then the card from exile):
   // "You may cast <Adventure>, then later cast <card> from exile as its Adventure permanent", "Adventure: may cast <Adventure>
@@ -720,7 +759,9 @@ function readReduction(e, a, def) {
     out.per = per ? +per[1] : perA ? +perA[1] : 1;
     // T39: "This spell costs {1} less to cast for each permanent sacrificed this way" (Rottenmouth Viper): the picks of its
     // optional "sacrifice any number" line (additional kind sac_any; Game#spellCost counts obj.sacAny)
-    if (/^\s*\{\d+\} less to cast for each (?:nonland )?(?:permanent|creature|artifact)s? sacrificed this way$/i.test((e.n && e.n.formula) || '') && (def && def.additional || []).some(ac => additional(ac, def).kind === 'sac_any')) out.sacWay = true;
+    if (SAC_CUT_RE.test((e.n && e.n.formula) || '') && (def && def.additional || []).some(ac => additional(ac, def).kind === 'sac_any')) { out.sacWay = true; if (/sacrificed this turn$/i.test(e.n.formula)) out.sacTurn = true; }   // (T326: Dargo's "… and {2} less to cast for each other artifact or creature you've sacrificed this turn")
+    { const rc = /^\s*(?:this spell costs )?\{(\d+)\}(?: less to cast)? for each counter removed this way\.?$/i.exec(((e.n && e.n.formula) || e.text || '').trim());   // T326 (Hierophant Bio-Titan)
+      if (rc && (def && def.additional || []).some(ac => additional(ac, def).removeAny)) { out.sacWay = true; out.per = +rc[1]; } }
     if (/^\s*\{\d+\} less to cast for each card exiled this way\.?$/i.test((e.n && e.n.formula) || '') && (def && def.additional || []).some(ac => additional(ac, def).exileHand)) out.sacWay = true;   // T187 (the March cycle)
     if (/^(?:this spell costs )?\{\d+\} less to cast for each (?:creature|artifact) tapped this way\.?$/i.test(((e.n && e.n.formula) || e.text || '').trim()) && (def && def.additional || []).some(ac => additional(ac, def).tapAny)) out.sacWay = true;   // T214 (Explosive Singularity)
     if (e.n && e.n.kind === 'count' && e.n.of && /^party\b|\bin your party\b/i.test(String(e.n.of.text || ''))) out.party = true;   // Sea Gate Colossus (filter.js partySize, 700.8)
@@ -989,7 +1030,7 @@ function castSelf(def) {
   if (!tail || /^but not from anywhere else$/i.test(tail)) return { zones, cond: null };
   // T214: "You may cast this card from your graveyard using its mutate ability" (Brokkos): only for its mutate cost (cards.js
   // def.castSelfVia; Game#castable 'mutate' from the graveyard, legal.js / Game#castFromOptions offer it)
-  if (/^using its mutate ability$/i.test(tail) && !m[1] && def && def.keywords && def.keywords.has && def.keywords.has('mutate')) return { zones: ['graveyard'], cond: null, via: 'mutate' };
+  { const vk = /^using its (mutate|blitz) ability$/i.exec(tail); if (vk && !m[1] && def && def.keywords && def.keywords.has && def.keywords.has(vk[1].toLowerCase())) return { zones: ['graveyard'], cond: null, via: vk[1].toLowerCase() }; }   // (T326: blitz, Tenacious Underdog / Sabin)
   if (/^using its [a-z-]+ ability$/i.test(tail)) return { unread: 'cast from the graveyard with a keyword: ' + tail };   // (no keyword is offered from the graveyard yet: Game#castable / legal.js)
   const c = /^(?:if|as long as) (.+)$/i.exec(tail);
   if (c && condRead({ text: tail })) return { zones, cond: { text: tail } };

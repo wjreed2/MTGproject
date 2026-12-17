@@ -432,6 +432,7 @@ function makeDriver(c, port, hs) {
         subst = [];
         for (const part of sb.parts) {
           if (part.kind === 'life') continue;
+          if (part.kind === 'reveal_hand') { subst.push({ part, objs: [obj] }); continue; }   // T326 (Land Grant: Game#cast shows the hand)
           const cands = L.substCands(g, obj, part).filter(o => !used.has(o));
           // T29: "have an opponent gain 3 life" (Invigorate): which opponent, the caster's choice
           if (part.kind === 'opp_gain' && part.each) { subst.push({ part, objs: cands }); continue; }
@@ -716,6 +717,7 @@ function makeDriver(c, port, hs) {
       const plan = D.planFrom(g, ev, cost, obj, exclude);
       obj.planFaceDown = false; obj.planMode = pm0;
       if (!plan) { D.refuse(`${def.name}: ${ev.tap ? 'the sources you named do not pay ' + L.costText(cost) : 'needs ' + L.costText(cost) + ' and that cannot be paid'}`, ev); return null; }
+      { const mx = (subst || []).find(sp => sp.part && sp.part.mvX && sp.objs[0]); if (mx) x = mx.objs[0].def.mv || 0; }   // T326 (the Shoals): X is the exiled card's mana value
       const info = Object.assign({}, base, { cost, plan, x });
       delete info.sac; delete info.liveMode;
       if (a.mode === 'warp') info.liveMode = 'warp';   // K4: arms the end-step exile (Game#_resolve)
@@ -800,6 +802,7 @@ function makeDriver(c, port, hs) {
       for (const o of objs) {
         if (part.kind === 'sacrifice' && o.zone === 'battlefield') { g.note(`sacrifice ${o.def.name} instead of paying a mana cost`); g.sacrifice(o); }
         else if (part.kind === 'exile' && o.zone === 'hand') { g.note(`exile ${o.def.name} from hand instead of paying a mana cost`); g.move(o, 'exile'); }
+      else if (part.kind === 'exile_gy' && o.zone === 'graveyard') { g.note(`exile ${o.def.name} from graveyard as part of a cost paid instead of the mana cost`); g.move(o, 'exile'); }   // T326 (Stalwart Valkyrie)
         else if (part.kind === 'return' && o.zone === 'battlefield') { g.note(`return ${o.def.name} to hand instead of paying a mana cost`); g.move(o, 'hand'); }
         else if (part.kind === 'discard' && o.zone === 'hand') { g.note(`discard ${o.def.name} instead of paying a mana cost`); g.discard(o); }
         else if (part.kind === 'tap' && o.zone === 'battlefield') { o.tapped = true; g.dirty(); if (g.tappedNow) g.tappedNow([o]); g.note(`tap ${o.def.name} instead of paying a mana cost`); }
