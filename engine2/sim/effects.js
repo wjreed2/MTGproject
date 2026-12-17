@@ -7953,6 +7953,17 @@ const OPS = {
       if (c.def.isCreature) { g.move(c, 'battlefield', { from: c.zone }); g.note(`    ${c.def.name} is put onto the battlefield`); }
       return true;
     }
+    if (rd.form === 'faceup_or_counter') {   // e2 (Staff Room, read/modal.js): the creature that dealt the damage: face up, or a +1/+1 counter
+      if (ctx.announcing) return false;
+      const o = ctx.evt && ctx.evt.obj, h = o && (o.home || g);
+      if (!o || o.zone !== 'battlefield' || !h) return false;
+      // a face-down permanent turns face up; an instant or sorcery card stays face down (701.40g); the AI turns up a creature card
+      const fd = o.faceDown && o.faceDown.def, canUp = !!fd && !fd.types.has('instant') && !fd.types.has('sorcery') && (g.isHuman || !!fd.isCreature);
+      const up = canUp && (g.isHuman && g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, `turn ${o.faceDown.def.name} face up (otherwise a +1/+1 counter on it)`) !== false : true);
+      if (up && h.turnFaceUp(o)) return true;
+      h.addCounter(o, '+1/+1', 1); g.note(`    a +1/+1 counter on ${o.def.name}`);
+      return true;
+    }
     if (rd.form === 'hit_bf_or_hand') {   // e2 (Illuna, read/modal.js): the card the exile-until stopped on, onto the battlefield or into your hand
       if (ctx.announcing) return false;
       const c = rd.from === 'pick' ? ctx.revealPick : ctx.untilHit;

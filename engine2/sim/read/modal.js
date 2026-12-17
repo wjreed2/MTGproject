@@ -236,6 +236,13 @@ function readAll(e, text, def) {
       && o.flat().length === 2 && o.flat().some(x => x && x.op === 'play_from_zone') && o.flat().some(x => x && x.op === 'bounce')) {
       for (const x of o.flat()) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
       return { form: 'hit_bf_or_hand', modes: null }; } }
+  // e2 (Staff Room): "Whenever a creature you control deals combat damage to a player, turn that creature face up or put a +1/+1
+  // counter on it." filed as two modes (transform_flip, put_counter): the creature of the event (effects.js 'faceup_or_counter')
+  { const o = e.modes.options.map(x => [].concat(x));
+    if (/^whenever a creature you control deals combat damage to a player, turn that creature face up or put a \+1\/\+1 counter on it\.?$/.test(lc(et || text).trim()) && n === 2
+      && o.flat().length === 2 && o.flat().some(x => x && x.op === 'transform_flip') && o.flat().some(x => x && x.op === 'put_counter')) {
+      for (const x of o.flat()) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+      return { form: 'faceup_or_counter', modes: null }; } }
   // e2 (Whiskervale Forerunner): "You may put it onto the battlefield if it's your turn. If you don't put it onto the battlefield, put
   // it into your hand." after read/reveal.js 'pick_show': the card shown (ctx.revealPick), the same form from the library
   { const o = e.modes.options.map(x => [].concat(x));

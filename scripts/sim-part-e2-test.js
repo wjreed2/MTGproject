@@ -2292,6 +2292,26 @@ row("Weeping Angel blocks op's Hill Giant: no damage to the Giant, it is shuffle
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Staff Room: whenever a creature you control deals combat damage to a player, turn that creature face up or put a +1/+1 counter on it");
+row('Staff Room: a manifested Hill Giant hits op and is turned face up; a Gray Ogre gets a counter', () => {
+  const N = 'Experimental Lab // Staff Room';
+  const H = mk({ me: [N, 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const rm = H.put('me:' + N); H.settle();
+  for (let i = 0; i < 8; i++) g.you.pool.push('W', 'U', 'B', 'R', 'G');
+  H.t.active = g; g.phase = 'main1';
+  const os = (g.unlockOptions() || []).filter(o => o.obj === rm && /Staff Room/.test(o.locked.name));
+  if (os.length) g.unlock(os[0]); g.you.pool.length = 0; H.settle();
+  const hgC = H.find('me:Hill Giant', ['library']) || H.put('me:Hill Giant', 'library'); g.you.library.splice(g.you.library.indexOf(hgC), 1); g.you.library.unshift(hgC);
+  const mf = g.manifest(g.you.library[0]); H.settle();
+  const fd = g.bf.find(o => o.faceDown); if (fd) fd.sick = false;
+  const go = H.put('me:Gray Ogre'); go.sick = false;
+  check('Staff Room unlocked; a face-down creature', /Staff Room/.test(rm.def.name) || !!rm.unlocked, [rm.def.name, os.length, !!fd]);
+  H.turn('me', { attack: [['me:Hill Giant', 'op'], ['me:Gray Ogre', 'op']] });
+  check('the face-down Hill Giant is turned face up', !!fd && !fd.faceDown && fd.def.name === 'Hill Giant', [fd && fd.def.name, H.log(/Staff Room|face up|counter/i, 8)]);
+  check('Gray Ogre got a +1/+1 counter', (go.counters && go.counters['+1/+1']) === 1, go.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
