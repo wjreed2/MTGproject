@@ -235,6 +235,9 @@ function read(rec, def) {
   // T326 (Marvo, Deep Operative): "Whenever you win a clash, …" the data files under attack: Game#clash runs it (clashWon); never
   // heard as an attack (no hear); the data's condition is the head
   if (/^whenever you win a clash,/i.test(String(rec.a.text || '').trim()) && (!tr.condition || /^whenever you win a clash$/i.test(String(tr.condition.text || '').trim()))) v = { clashWon: true, hear: [], condRead: !!tr.condition, n: 1, adj: {} };
+  // T326 (Guardian of New Benalia): "Whenever this creature enlists a creature, …" the data files under attack: Game#enlist runs it as
+  // it enlists (enlistsSelf); never heard as an attack; the data's condition is the head
+  else if (/^whenever (?:this creature|~) enlists a creature,/i.test(String(rec.a.text || '').trim()) && (!tr.condition || /^whenever (?:this creature|~) enlists a creature$/i.test(String(tr.condition.text || '').trim()))) v = { enlistsSelf: true, hear: [], condRead: !!tr.condition, n: 1, adj: {} };
   else try { v = readHead(rec.a.text, def, tr.event, !!rec.keyword); } catch (e) { v = { unread: 'reader error: ' + e.message }; }
 
   // the data often files the head again as the trigger's condition ("attacks alone", "this creature and at least two other

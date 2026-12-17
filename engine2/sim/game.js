@@ -5003,6 +5003,9 @@ class Game {
         o.enlistedKey = this.turnKey + ':' + (this.combat ? this.combat.index : 0);   // (Aradesh: "if it enlisted a creature this combat")
         this.note(`    ${o.def.name} enlists ${c.def.name} (tapped)`);
         this.queue.push({ src: o, rec: ENLIST_REC, evt: { obj: o, controller: 'you', event: 'attack', enlisted: c } });
+        // T326 (Guardian of New Benalia, read/trigger_attack.js enlistsSelf): "Whenever this creature enlists a creature, …"
+        for (const rec of o.def.triggers || []) if (!rec.keyword && rec.a.trigger && require('./read/trigger_attack').read(rec, o.def).enlistsSelf)
+          this.queueDelayed(o, `${o.def.name} — ${String(rec.a.text || '').replace(/^whenever (?:this creature|~) enlists a creature,\s*/i, '')}`, { effects: rec.a.effects, evt: { obj: o, controller: 'you', enlisted: c } });
       }
     }
   }

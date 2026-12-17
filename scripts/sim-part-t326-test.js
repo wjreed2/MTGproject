@@ -17073,5 +17073,35 @@ row("Decoy Gambit: op's Llanowar Elves (1) bounced; op2's Craw Wurm (6) kept, I 
   check("op2's Craw Wurm stays, I drew one", cw.zone === 'battlefield' && g.you.hand.length - h0 === 1, [cw.zone, g.you.hand.length - h0]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Guardian of New Benalia: "Enlist / Whenever this creature enlists a creature, scry 2. / Discard a card: This creature gains
+// indestructible until end of turn. Tap it." (read/trigger_attack.js enlistsSelf; Game#enlist queues it))
+console.log("Guardian of New Benalia: enlists a creature: scry 2; not enlisting: no scry");
+for (const enl of [true, false]) row(`Guardian attacks ${enl ? 'and enlists Gray Ogre: scry 2, Guardian gets +2' : 'without enlisting: no scry'}`, () => {
+  const H = mk({ me: ['Guardian of New Benalia', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const gd = H.put('me:Guardian of New Benalia'); gd.sick = false; const go = H.put('me:Gray Ogre'); go.sick = false; H.settle();
+  g.pilot.chooseEnlist = (gg, a, cs) => (enl ? cs.find(x => x === go) : null);
+  const l0 = o.you.life, p0 = g.chars(gd).power;
+  H.turn('me', { attack: [['me:Guardian of New Benalia', 'op']] }, { op: { blocks: {} } });
+  const scr = H.log(/scr(?:y|ies)/i, 12).length > 0;
+  check(enl ? 'scried' : 'no scry', scr === enl, H.log(/Guardian|enlist|scry/i, 8));
+  check(enl ? 'op took Guardian + 2' : 'op took Guardian only', l0 - o.you.life === p0 + (enl ? 2 : 0), [l0 - o.you.life, p0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Creeping Dread: "At the beginning of your upkeep, each player discards a card. Each opponent who discarded a card that shares a card
+// type with the card you discarded loses 3 life." (read/lose_life.js oppIf discShareYours; the discard's ctx.discardedBy))
+console.log("Creeping Dread: upkeep: each player discards; opponents who discarded a card sharing a type with mine lose 3");
+row("Creeping Dread: I discard Hill Giant; op discards Gray Ogre (creature): loses 3; op2 discards Divination: nothing", () => {
+  const H = mk({ me: ['Creeping Dread', 'Hill Giant'], op: ['Gray Ogre'], op2: ['Divination'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  H.put('me:Creeping Dread'); H.settle();
+  for (const [x, n] of [[g, 'me:Hill Giant'], [o, 'op:Gray Ogre'], [o2, 'op2:Divination']]) { for (const c of x.you.hand.slice()) x.move(c, 'library'); H.put(n, 'hand'); }
+  for (const x of [g, o, o2]) x.you.library.sort((a, b) => (/Gray Ogre|Hill Giant|Divination/.test(a.def.name) ? 1 : 0) - (/Gray Ogre|Hill Giant|Divination/.test(b.def.name) ? 1 : 0));
+  H.settle();
+  const a0 = o.you.life, b0 = o2.you.life, m0 = g.you.life;
+  H.turn('me', {});
+  check('each discarded their card', H.z('me', 'graveyard').includes('Hill Giant') && H.z('op', 'graveyard').includes('Gray Ogre') && H.z('op2', 'graveyard').includes('Divination'), [H.z('me', 'graveyard'), H.z('op', 'graveyard'), H.z('op2', 'graveyard'), H.log(/Creeping|discard/i, 6)]);
+  check('op lost 3, op2 and I nothing', a0 - o.you.life === 3 && o2.you.life === b0 && g.you.life === m0, [a0 - o.you.life, b0 - o2.you.life, m0 - g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
