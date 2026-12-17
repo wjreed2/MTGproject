@@ -3188,6 +3188,19 @@ row('Feywild Trickster', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Firesong and Sunspeaker: red instants and sorceries have lifelink; a white instant or sorcery makes you gain life: 3 damage to any target');
+row('Firesong and Sunspeaker', () => {
+  const H = mk({ me: ['Firesong and Sunspeaker', 'Healing Salve', 'Lightning Bolt'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Firesong and Sunspeaker'); const cw = H.put('op:Craw Wurm');
+  const l0 = g.you.life, ol0 = H.G('op').you.life;
+  H.put('me:Lightning Bolt', 'hand'); H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'op' }); H.settle();
+  check('Lightning Bolt (red): lifelink, I gain 3; no trigger (not white)', g.you.life === l0 + 3 && !H.log(/Firesong and Sunspeaker deals/, 4).length, [g.you.life - l0, H.log(/Firesong|gains/, 4)]);
+  const ol1 = H.G('op').you.life;
+  H.put('me:Healing Salve', 'hand'); H.cast('me:Healing Salve', { pool: ['W'], modes: [0], aim: 'me' }); H.settle();
+  check('Healing Salve (white): I gain 3, then 3 damage to a target (the opponent or Craw Wurm)', g.you.life === l0 + 6 && ol0 - ol1 === 3 && (ol1 - H.G('op').you.life === 3 || cw.damage === 3), [g.you.life - l0, cw.damage, ol1 - H.G('op').you.life, H.log(/Firesong|deals/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

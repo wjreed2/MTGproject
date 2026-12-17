@@ -2896,7 +2896,7 @@ class Game {
     if (r.on === 'loss') { if (r.n > 0) this.note(`    ${this.name} loses ${r.n} life instead`); this.loseLife(r.n, { replaced: true }); return 0; }
     if (r.on === 'draw') { if (r.n > 0) { this.note(`    ${this.name} draws ${r.n} card${r.n === 1 ? '' : 's'} instead of gaining life`); this.draw(r.n); } return 0; }   // T326 (Nefarious Lich)
     n = r.n;
-    if (n > 0) { this.you.life += n; this.lifeGainTurn = (this.lifeGainTurn || 0) + n; this.emit('lifegain', { amount: n, nth: this.lifeNth('gain') }); }
+    if (n > 0) { this.you.life += n; this.lifeGainTurn = (this.lifeGainTurn || 0) + n; this.emit('lifegain', { amount: n, nth: this.lifeNth('gain'), src: (info && info.src && info.src.def ? info.src : null) || (this.table || this).runSrc || null }); }
     return n;
   }
   /**
@@ -4568,7 +4568,7 @@ class Game {
     let b;
     try { return fn(); } finally {
       b = T.dmgOpen; T.dmgOpen = null;
-      if (T.linkOpen) { const m = T.linkOpen; T.linkOpen = null; for (const byStep of m.values()) for (const e of byStep.values()) e.h.gainLife(e.n, { link: true }); }   // lifelink: one gain per source and event
+      if (T.linkOpen) { const m = T.linkOpen; T.linkOpen = null; for (const [k, byStep] of m) for (const e of byStep.values()) e.h.gainLife(e.n, { link: true, src: k && k.def ? k : null }); }   // lifelink: one gain per source and event
       if (b.length) this.dispatchDamage(b);
       if (T.sbaWanted && !T.resolveOpen) { T.sbaWanted = false; if (this.table) { for (const h of this.table.games) if (!h.eliminated) h.sba(); this.table.settle(); } else this.sba(); }
     }

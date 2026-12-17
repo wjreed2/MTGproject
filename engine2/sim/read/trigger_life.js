@@ -39,6 +39,11 @@ function readHead(text) {
   const mb = mx ? [h, mx[1], mx[2], mx[4]] : /^one or more (opponents|players) (lose|gain) life(.*)$/.exec(h);
   // T99: "an opponent who controls an artifact named Wedding Ring gains life" (read/trigger_draw.js ctlNamedFits)
   const hn = !mb && /^an opponent who controls an? (artifact|creature|enchantment|land|permanent) named ([a-z0-9][a-z0-9 ,'-]*?) ((?:gains?|loses?) life.*)$/.exec(h);
+  // e2 (Firesong and Sunspeaker): "a white instant or sorcery spell causes you to gain life": the gain's source is such a spell
+  // (evt.src, Game#gainLife: the resolving spell, or the lifelink source)
+  { const sm = /^an? (white|blue|black|red|green) (instant|sorcery|instant or sorcery) spell causes you to gain life$/.exec(h);
+    if (sm) { const r0 = { whose: 'you', hear: ['lifegain'], bySpell: { colors: [{ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[sm[1]]], types: sm[2].split(' or ') } };
+      Object.defineProperty(r0, 'head', { value: h, enumerable: false, configurable: true }); return r0; } }
   const m = mb ? [h, mb[1] === 'players' ? 'a player' : 'an opponent', mb[2], mb[3]] : hn ? [h, 'an opponent'].concat(/^(gains?|loses?) life(.*)$/.exec(hn[3]).slice(1)) : /^(you|an opponent|a player) (gains?|loses?|pays?|gain or lose) life(.*)$/.exec(h);
   if (!m) return { unread: h };
   const rd = { whose: m[1] === 'you' ? 'you' : m[1] === 'a player' ? 'any' : 'opp' };
@@ -98,6 +103,8 @@ function fits(G, rd, evt, src, F, event) {
   if (rd.during === 'your_turn' && A !== G) return false;
   if (rd.during === 'their_turn' && A !== who) return false;
   if (rd.first && evt.nth !== 1) return false;
+  if (rd.bySpell) { const o = evt.src, d = o && o.def; if (!d || !(o.zone === 'stack' || o.castFrom || d.types.has('instant') || d.types.has('sorcery'))) return false;
+    if (!rd.bySpell.types.some(t => d.types.has(t)) || !rd.bySpell.colors.every(c => (d.colors || []).includes(c))) return false; }
   return true;
 }
 
