@@ -16673,5 +16673,82 @@ row("Blood Scrivener: empty hand: one draw makes two cards and costs 1 life; wit
   check('a normal draw with cards in hand', g.you.hand.length === 3 && l0 - g.you.life === 1, [g.you.hand.length, l0 - g.you.life]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Noggle the Mind: "Flash / Enchant creature / Enchanted creature loses all abilities and is a colorless Noggle with base power and
+// toughness 1/1." (read/change_type.js shape with loseAbilities))
+console.log("Noggle the Mind: the enchanted creature is a colorless 1/1 Noggle with no abilities");
+for (const ai of [true, false]) row(`on op's Serra Angel: a colorless 1/1 Noggle without flying or vigilance; back when the Aura goes, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Noggle the Mind'], op: ['Serra Angel'], op2: [] }, { ai, cards });
+  const g = H.G('me'); const sa = H.put('op:Serra Angel'); H.settle();
+  if (!ai) H.ans.targets = ['Serra Angel'];
+  H.cast('me:Noggle the Mind', { keepTurn: true, pool: ['U', 'R', 'C'], aim: sa });
+  const c = g.chars(sa);
+  const subs = require('../engine2/sim/filter').subsOf(sa.home || g, sa);
+  check('1/1 Noggle, colorless, no flying or vigilance', c.power === 1 && c.toughness === 1 && !g.hasKw(sa, 'flying') && !g.hasKw(sa, 'vigilance') && (sa.def.colors || []).length === 0 && subs.includes('noggle') && !subs.includes('angel'), [c.power, c.toughness, [...c.keywords], sa.def.colors, subs, H.log(/Noggle|Serra/i, 4), H.asked]);
+  const ng = g.bf.find(o => o.def.name === 'Noggle the Mind');
+  check('Noggle attached to Serra Angel', !!ng && ng.attachedTo === sa, ng && ng.attachedTo && ng.attachedTo.def.name);
+  g.move(ng, 'graveyard'); H.settle();
+  const c2 = g.chars(sa);
+  check('a 4/4 flier again', c2.power === 4 && c2.toughness === 4 && g.hasKw(sa, 'flying'), [c2.power, c2.toughness, [...c2.keywords]]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Osseous Exhale: "As an additional cost to cast this spell, you may behold a Dragon. ... deals 5 damage to target attacking or
+// blocking creature. If a Dragon was beheld, you gain 2 life.")
+console.log("Osseous Exhale: 5 damage to an attacking or blocking creature; 2 life if a Dragon was beheld");
+for (const dragon of [false, true]) row(`op's Hill Giant attacks me; Osseous Exhale kills it${dragon ? '; Shivan Dragon beheld: I gain 2' : '; no Dragon: no life'}`, () => {
+  const H = mk({ me: ['Osseous Exhale'].concat(dragon ? ['Shivan Dragon'] : []), op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('op:Hill Giant'); hg.sick = false; if (dragon) H.put('me:Shivan Dragon'); H.settle();
+  H.ans.targets = ['Hill Giant']; H.ans.may = true;
+  const ex = H.find('me:Osseous Exhale'); g.move(ex, 'hand');
+  const l0 = g.you.life; let cast = false;
+  H.resp.me = (gg, v) => { if (cast || v.step !== 'blockers' || v.top) return null; cast = true; H.aim(gg, hg); gg.you.pool.push('W', 'C'); const info = gg.castable(ex, 'hand'); return info ? { obj: ex, info } : null; };
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('Hill Giant died', hg.zone === 'graveyard', [hg.zone, cast, H.log(/Osseous|Hill Giant|behold/i, 6), H.asked]);
+  check(dragon ? 'gained 2, took no combat damage' : 'no life gained, no combat damage', g.you.life - l0 === (dragon ? 2 : 0), [g.you.life - l0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Chancellor of the Dross: "You may reveal this card from your opening hand. If you do, at the beginning of the first upkeep, each
+// opponent loses 3 life, then you gain life equal to the life lost this way.")
+console.log("Chancellor of the Dross: revealed from the opening hand: each opponent loses 3 at the first upkeep, I gain what they lost");
+for (const ai of [true, false]) row(`revealed: op and op2 lose 3, I gain 6, at the first upkeep only, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Chancellor of the Dross'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), o1 = H.G('op'), o2 = H.G('op2'); H.put('me:Chancellor of the Dross', 'hand'); H.settle();
+  if (!ai) H.ans.may = true;
+  g.openingHandActions(true);
+  const m0 = g.you.life, a0 = o1.you.life, b0 = o2.you.life;
+  H.turn('me', {});
+  check('op and op2 lost 3 each, I gained 6', a0 - o1.you.life === 3 && b0 - o2.you.life === 3 && g.you.life - m0 === 6, [a0 - o1.you.life, b0 - o2.you.life, g.you.life - m0, H.log(/Chancellor|life/i, 6)]);
+  const a1 = o1.you.life;
+  H.turn('op', {}); H.turn('me', {});
+  check('nothing a turn later', o1.you.life === a1, [a1, o1.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Chancellor of the Dross: cast: a 4/4 flying lifelink", () => {
+  const H = mk({ me: ['Chancellor of the Dross'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Chancellor of the Dross', { keepTurn: true, pool: ['B', 'B', 'B', 'C', 'C', 'C', 'C'] });
+  const cd = g.bf.find(o => o.def.name === 'Chancellor of the Dross');
+  check('on the battlefield, flying and lifelink', !!cd && g.hasKw(cd, 'flying') && g.hasKw(cd, 'lifelink'), cd && [...g.chars(cd).keywords]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Kurkesh, Onakke Ancient: "Whenever you activate an ability of an artifact, if it isn't a mana ability, you may pay {R}. If you do,
+// copy that ability. You may choose new targets for the copy.")
+console.log("Kurkesh, Onakke Ancient: pay {R} to copy an artifact's non-mana activated ability");
+for (const ai of [true, false]) row(`Bottle Gnomes sacrificed with {R} open: gain 3 twice, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Kurkesh, Onakke Ancient', 'Bottle Gnomes'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Kurkesh, Onakke Ancient'); H.put('me:Bottle Gnomes'); H.settle();
+  if (!ai) H.ans.may = true;
+  const l0 = g.you.life;
+  H.activate('me:Bottle Gnomes', 0, { keepTurn: true, keepPool: true, pool: ['R'] });
+  check('gained 6', g.you.life - l0 === 6, [g.you.life - l0, H.log(/Kurkesh|Bottle|copy|life/i, 6), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Kurkesh, Onakke Ancient: no {R}: no copy, gain 3", () => {
+  const H = mk({ me: ['Kurkesh, Onakke Ancient', 'Bottle Gnomes'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Kurkesh, Onakke Ancient'); H.put('me:Bottle Gnomes'); H.settle();
+  const l0 = g.you.life;
+  H.activate('me:Bottle Gnomes', 0, { keepTurn: true, pool: [] });
+  check('gained 3', g.you.life - l0 === 3, [g.you.life - l0, H.log(/Kurkesh|Bottle|copy|life/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
