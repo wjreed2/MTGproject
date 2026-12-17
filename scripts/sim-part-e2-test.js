@@ -953,5 +953,18 @@ for (const [r, hi] of [[0.1, false], [0.9, true]]) row("Wyll's Reversal (" + (hi
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Breach the Multiverse: each player mills ten; one creature or planeswalker card from every graveyard onto your battlefield; your creatures are Phyrexians");
+row('Breach the Multiverse', () => {
+  const H = mk({ me: ['Breach the Multiverse', 'Memnite'], op: ['Kaito, Bane of Nightmares'], op2: ['Forest'] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Memnite', 'graveyard'); H.put('op:Kaito, Bane of Nightmares', 'graveyard'); H.put('op2:Forest', 'graveyard');
+  H.cast('me:Breach the Multiverse');
+  const names = g.bf.map(o => o.def.name);
+  check('Memnite and the planeswalker Kaito come over; the Forest stays', names.includes('Memnite') && names.includes('Kaito, Bane of Nightmares') && H.z('op2', 'graveyard').includes('Forest'), [names, H.log(/Breach|mill|onto|put/i, 6)]);
+  const mem = g.bf.find(o => o.def.name === 'Memnite');
+  check('your creatures are Phyrexians', !!mem && F_sub(g, mem, 'phyrexian'), mem && g.chars(mem).subtypes);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

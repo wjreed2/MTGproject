@@ -295,8 +295,8 @@ function grammar(rd, w) {
     if (r) { rd.oppChoose = 'own'; s = 'put each ' + r[1] + ' from your graveyard ' + r[2]; } }
   // T313 (Ghouls' Night Out): "for each player, choose a creature card in that player's graveyard. put those cards onto the
   // battlefield under your control": one card from each player's graveyard, chosen as it resolves (not targeted): rd.perSeat
-  { const r = /^for each player, choose an? ([a-z]+) card in that player's graveyard\. put those cards (onto the battlefield\b.*)$/.exec(s);
-    if (r) { rd.perSeatOne = r[1]; s = 'put a ' + r[1] + ' card from a graveyard ' + r[2]; } }
+  { const r = /^for each player, choose an? ([a-z]+)( or [a-z]+)? card in that player's graveyard\. put those cards (onto the battlefield\b.*)$/.exec(s);
+    if (r) { rd.perSeatOne = r[2] ? [r[1], r[2].slice(4)] : r[1]; s = 'put a ' + r[1] + (r[2] || '') + ' card from a graveyard ' + r[3]; } }   // (e2: "a creature or planeswalker card", Breach the Multiverse: either type, rd.perSeatType a list)
   // T313 (Sinister Waltz): "choose three target creature cards in your graveyard. return two of them at random to the battlefield
   // [and put the other on the bottom of your library]": the targets are chosen as it is cast; at random among them as it resolves
   { const r = /^choose (two|three|four|five) target ([a-z ]+? cards) in your graveyard\. return (one|two|three|four) of them at random (to the battlefield)$/.exec(s);
@@ -489,6 +489,9 @@ function classify(e, rd, w, at, def, a) {
   if (e.op === 'reanimate' && e.zone_from === 'graveyard' && e.zone_to === 'battlefield' && /^(?:if (?:you|they) (?:do|don'?t), )?return (?:that card|it) under your control\b/.test(w)) w = w.replace(/ under your control\b/, ' to the battlefield under your control');
   // T326 (Arden Angel, Tatsumasa): the card's own name as the object ("return Arden Angel from your graveyard"): this card (~)
   if (def && def.name) { const full = lc(def.name), short = full.split(/,| \/\/ /)[0].trim(); for (const nm of [full, short]) if (nm && w.includes(' ' + nm + ' ')) { w = w.split(' ' + nm + ' ').join(' ~ '); break; } }
+  // e2 (Breach the Multiverse): the data puts "For each player, choose a creature or planeswalker card in that player's graveyard"
+  // in the target's words and "Put those cards onto the battlefield …" as the effect's: the two sentences, as Ghouls' Night Out has them
+  { const ot = lc(e.target && e.target.object && e.target.object.text).trim(); if (/^put those cards onto the battlefield\b/.test(w) && /^for each player, choose an? [a-z]+(?: or [a-z]+)? card in that player's graveyard$/.test(ot)) { w = ot + '. ' + w; rd.ownQual = true; } }
   let why = grammar(rd, w);
   // e2 (Lae'zel's Acrobatics): "Return those cards to the battlefield …, then exile them again.": the data files the exile as the
   // effect after it (an exile of "them", the cards this returned); the return itself is the words before it
