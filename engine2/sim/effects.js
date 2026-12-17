@@ -8167,7 +8167,8 @@ const OPS = {
       if (!ctx.announcing) { if (!it || !legalTarget(g, it, ctx)) return false; sh.fromObj = it.obj; }
     } else if (f.target) {
       const fitsF = o => { const h = o.home || g; return (f.what === 'permanent' || h.isCreature(o)) && pvAdj(h, o, f.adj) && legalTarget(g, o, ctx); };
-      const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(fitsF), foes = all.filter(x => g.isForeign(x)); return g.isHuman ? g.pilot.chooseEnemyTargets(g, all, 1, 'tap', () => all) : (foes.length ? g.pilot.chooseEnemyTargets(g, foes, 1, 'tap') : []).slice(0, 1); });
+      // (T326 f.except, Terrifying Presence: the one creature whose damage is NOT prevented: the AI's own strongest)
+      const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(fitsF), foes = all.filter(x => g.isForeign(x)); if (f.except && !g.isHuman) { const own = all.filter(x => !g.isForeign(x)).sort((a, b) => g.chars(b).power - g.chars(a).power); return own.slice(0, 1); } return g.isHuman ? g.pilot.chooseEnemyTargets(g, all, 1, 'tap', () => all) : (foes.length ? g.pilot.chooseEnemyTargets(g, foes, 1, 'tap') : []).slice(0, 1); });
       if (!ctx.announcing) { if (!o) return false; sh.fromObj = o; }
     } else if (f.that) { if (!ctx.announcing) { sh.fromObj = that(); if (!sh.fromObj) return false; } }
     else if (f.self) sh.fromObj = ctx.src;

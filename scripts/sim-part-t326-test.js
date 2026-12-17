@@ -9336,5 +9336,13 @@ row('Energy Arc on my tapped Hill Giant: untapped; it attacks, op\'s Gray Ogre b
     check('no gaps', H.skips().length === 0, H.skips());
   }
 });
+row('Terrifying Presence (AI) on my Hill Giant: my Hill Giant and Grizzly Bears attack unblocked: op loses only the Giant\'s 3 (the Bears\' damage prevented)', () => {
+  const H = mk({ me: ['Terrifying Presence', 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Hill Giant'); H.put('me:Grizzly Bears'); H.settle();
+  const h = H.G('op'), l0 = h.you.life;
+  H.turn('me', { main1: () => H.cast('me:Terrifying Presence', { pool: 'GC', keepTurn: true }), attack: [['me:Hill Giant', 'op'], ['me:Grizzly Bears', 'op']], main2: () => {} });
+  check('op loses 3', h.you.life === l0 - 3, [l0, h.you.life, H.log(/Presence|prevent|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

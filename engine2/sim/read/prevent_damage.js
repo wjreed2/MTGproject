@@ -106,6 +106,8 @@ function readFrom(s) {
   if ((m = /^(attacking|blocking|unblocked) creatures?$/.exec(s))) return { creature: true, [m[1]]: true };
   if (s === 'creatures blocking it') return { creature: true, blocking: true };
   if ((m = /^non-?([a-z]+) creatures$/.exec(s))) return { creature: true, notSubs: [m[1]] };
+  // T326: "…dealt by creatures other than target creature" (Terrifying Presence): every creature's but the target's
+  if (s === 'creatures other than target creature') return { creature: true, target: true, what: 'creature', except: true };
   if ((m = /^creatures other than ([a-z]+(?: and [a-z]+)*)$/.exec(s))) return { creature: true, notSubs: m[1].split(' and ').map(single) };
   if ((m = new RegExp('^(' + COLRE + '|artifact) creatures?$').exec(s))) return COL[m[1]] ? { creature: true, colours: [COL[m[1]]] } : { creature: true, types: ['artifact'] };
   // P22b: more source qualities
