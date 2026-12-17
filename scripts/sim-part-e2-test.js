@@ -483,5 +483,22 @@ row('Welcome to . . . (the Saga leaves)', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Obsidian Fireheart: a blaze counter on target land; while it has one, its controller takes 1 at their upkeep');
+row('Obsidian Fireheart', () => {
+  const H = mk({ me: ['Obsidian Fireheart'], op: [], op2: [] }, { ai: true, cards });
+  const op = H.G('op');
+  H.put('me:Obsidian Fireheart');
+  const land = H.put('op:Mountain');
+  check('activated at the opponent\'s land', H.activate('me:Obsidian Fireheart', 0, { aim: land, pool: ['R', 'R', 'C'] }) === true && ((land.counters || {}).blaze || 0) === 1, [land.counters, H.log(/Fireheart|blaze/, 3)]);
+  H.G('me').move(H.ref('me:Obsidian Fireheart').o, 'graveyard'); H.settle();
+  let life = op.you.life;
+  H.turn('op', {});
+  check('their upkeep: 1 damage to them, after the Fireheart left', op.you.life === life - 1, [life, op.you.life]);
+  land.counters.blaze = 0; life = op.you.life;
+  H.turn('op', {});
+  check('no blaze counter: no damage', op.you.life === life, [life, op.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

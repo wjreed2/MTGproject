@@ -811,8 +811,11 @@ function formOf(a, e, def) {
     // about the permanent that has it; or about its controller's own step, on the permanent the effect before it handled
     // "For as long as that creature has a bounty counter on it, it has 'When this creature dies, …'" (Mathas, Fiend Seeker): the
     // grant lasts while the counter stays (611.2b); Game#_emit checks it (the dying creature's last known counters)
-    { const wc = hostIs === 'that' && e.condition && /^for as long as that creature has an? ([a-z]+) counter on it\.?$/i.exec(String(e.condition.text || '').trim());
-      if (wc && OBJECT_EVENTS[gr.event] && aboutHolder(qt, def)) return { form: 'trigger', event: gr.event, until: 'permanent', hostIs, targeted, whileCtr: wc[1].toLowerCase(), condRead: true }; }
+    { const wc = hostIs === 'that' && e.condition && /^for as long as that (?:creature|land|artifact|permanent) has an? ([a-z]+) counter on it\.?$/i.exec(String(e.condition.text || '').trim());
+      if (wc && OBJECT_EVENTS[gr.event] && aboutHolder(qt, def)) return { form: 'trigger', event: gr.event, until: 'permanent', hostIs, targeted, whileCtr: wc[1].toLowerCase(), condRead: true };
+      // e2 (Obsidian Fireheart): 'For as long as that land has a blaze counter on it, it has "At the beginning of your upkeep, this land
+      // deals 1 damage to you."': its controller's step, while the counter stays (Game#_emit)
+      if (wc && (gr.event === 'end_step' || gr.event === 'upkeep') && /^at the beginning of your (end step|upkeep), /.test(qt)) return { form: 'trigger', event: gr.event, until: 'permanent', hostIs, targeted, step: true, whileCtr: wc[1].toLowerCase(), condRead: true }; }
     if (OBJECT_EVENTS[gr.event] && aboutHolder(qt, def)) return { form: 'trigger', event: gr.event, until: held, hostIs, targeted };
     if ((gr.event === 'end_step' || gr.event === 'upkeep') && hostIs === 'that' && /^at the beginning of your (end step|upkeep), /.test(qt)) return { form: 'trigger', event: gr.event, until: held, hostIs, targeted, step: true };
     // T282: "… it becomes a 2/4 Wizard creature with 'Whenever you cast an instant or sorcery spell, this creature gets +1/+0 …'"

@@ -3788,6 +3788,7 @@ class Game {
       for (const o of this.bf) if (o.gained && o.gained.length) for (const k of o.gained) {
         if (k.event !== event || k.entry !== (o.bfEntries || 0) || (k.ts && this.lostSince(o, k.ts))) continue;
         if (!(k.until == null || k.until === now || (k.until.by && (k.until.by.turnSeq || 0) === k.until.seq))) continue;
+        if (k.whileCtr && !(((o.counters || {})[k.whileCtr] || 0) > 0)) continue;   // e2 (Obsidian Fireheart): while the counter stays
         this.queue.push({ src: o, rec: k.rec, evt });
       }
     }
