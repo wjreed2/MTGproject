@@ -2750,6 +2750,37 @@ row('Lilah, Undefeated Slickshot', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Bumi, Unleashed: enters, earthbend 4; combat damage to a player untaps your lands and adds a combat phase only land creatures attack in');
+row('Bumi, Unleashed', () => {
+  const H = mk({ me: ['Bumi, Unleashed', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const fs = [H.put('me:Forest'), H.put('me:Forest')];
+  H.cast('me:Bumi, Unleashed', { aim: 'me:Forest', pool: ['R', 'G', 'G', 'G', 'G', 'G'] });
+  const hit = fs.filter(o => g.isCreature(o));
+  check('enters: one Forest is a land creature with four +1/+1 counters', hit.length === 1 && hit[0].counters['+1/+1'] === 4, [fs.map(o => o.counters), H.log(/./, 5)]);
+  const B = g.bf.find(o => o.def.name === 'Bumi, Unleashed'); B.sick = false; fs.forEach(f => { f.tapped = true; });
+  const life0 = H.G('op').you.life;
+  H.turn('me', { attack: [['me:Bumi, Unleashed', 'op']] });
+  check('Bumi dealt combat damage to op', H.G('op').you.life < life0, [life0, H.G('op').you.life]);
+  const plain = fs.find(o => !g.isCreature(o));
+  check('lands untapped (the plain Forest) and an additional combat phase', !plain.tapped && H.log(/additional combat phase/i, 12).length > 0, [plain.tapped, H.log(/Bumi|combat|untap/i, 12)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Bilbo, Birthday Celebrant: life gain plus 1; with 111 or more life, exile him: any number of creature cards from your library onto the battlefield');
+row('Bilbo, Birthday Celebrant', () => {
+  const H = mk({ me: ['Bilbo, Birthday Celebrant', 'Craw Wurm', 'Lightning Helix'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const B = H.put('me:Bilbo, Birthday Celebrant'); B.sick = false;
+  const lh = H.put('me:Lightning Helix', 'hand'); const life0 = g.you.life;
+  H.cast('me:Lightning Helix', { pool: ['R', 'W'], aim: 'player:op' });
+  check('Lightning Helix: gain 3 plus 1', g.you.life === life0 + 4, [life0, g.you.life]);
+  const cw = H.put('me:Craw Wurm', 'library');
+  check('below 111 life: the search can\'t be activated', H.activate('me:Bilbo, Birthday Celebrant', 0, { pool: ['W', 'B', 'G', 'G', 'G'] }) !== true);
+  g.you.life = 111;
+  check('111 life: activated', H.activate('me:Bilbo, Birthday Celebrant', 0, { pool: ['W', 'B', 'G', 'G', 'G'] }) === true);
+  check('Bilbo exiled; Craw Wurm onto the battlefield', B.zone === 'exile' && cw.zone === 'battlefield', [B.zone, cw.zone, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
