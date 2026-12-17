@@ -347,6 +347,11 @@ function family(s) {
   // T326: "put a number of +1/+1 counters on it equal to the number of colors it is" (Jared Carthalion): each target's own colors
   // (filter.quantity ctx.obj; effects.js put_counter counts it per target, read/put_counter.js perObj)
   if (/^the number of colors it is$/.test(s)) return { what: 'colorsIt' };
+  // T326 (Bell Borca, Spectral Sergeant): "Note the mana value of each card as it's put into exile. …power is equal to the greatest number
+  // noted for it this turn": the highest mana value of a card put into exile this turn while it was on the battlefield (Game#noteExiled)
+  // T326 (Centaur of Attention): "the greatest number of stored results on it of the same value" (o.storedDice)
+  if (/^(?:the )?greatest number of stored results on (?:it|~|this creature) of the same value$/.test(s)) return { what: 'storedMode' };
+  if (/^(?:the )?greatest number noted for (?:it|~|this creature) this turn$/.test(s)) return { what: 'notedMax' };
   // T326: "create a Mutagen token for each creature dealt damage this way" (Shellshock): the creatures this ability's damage was
   // dealt to (effects.js ctx.dealtTo), each once, also those that died of it
   if (/^for each creature dealt damage this way$/.test(s)) return { what: 'dealtWay', noun: 'creature' };
@@ -363,6 +368,9 @@ function family(s) {
   // T26: 'for each {S} spent to cast this spell' (Search for Glory, Tundra Fumarole): the mana from snow sources spent on it
   // (Game#cast obj.spentSnow, one entry per unit)
   if (/^for each \{s\} spent to cast this spell$/.test(s)) return { what: 'count', count: 'snowSpent', t26: true };
+  // e2 (Marut): "create a Treasure token for each mana from a Treasure spent to cast it": its own payment's Treasure mana
+  // (Game#cast obj.treasureMana; filter.js treasureSpent)
+  if (/^(?:for each )?mana from a treasure spent to cast (?:it|this creature|this spell)$/.test(s)) return { what: 'count', count: 'treasureSpent', t26: true };
   // T201: "the number of opponents / players who control [at least two] more lands / creatures than you" (Priest of the Blessed
   // Graf, Heidegger, Oreskos Explorer, Surveyor's Scope): the living players whose count of that kind is at least yours plus N
   // (before this the words were counted as permanents and gave a wrong number silently)
@@ -487,6 +495,8 @@ function readOf(n) {
   // T326 (Multani, Maro-Sorcerer): "the total number of cards in all players' hands": every living player's hand (filter.js ownAmount)
   if (n.kind === 'variable' && /^the (?:total )?number of cards in all players'? hands$/i.test(String(n.formula || '').trim())) return { what: 'count', count: 'allHands', words: n.formula, t22: true };
   if (n.kind === 'fixed') return { what: 'fixed', value: n.value == null ? 1 : n.value };
+  // e2 (Marut): "for each mana from a Treasure spent to cast it" filed as a count of those words (filter.js treasureSpent)
+  if (n.kind === 'count' && n.of && /^mana from a treasure spent to cast (?:it|this creature|this spell)$/i.test(String(n.of.text || '').trim())) return { what: 'count', count: 'treasureSpent', words: n.of.text, t26: true };
   if (n.kind === 'destroyed_way') return n.unread ? { what: 'count', count: 'step', unread: 'destroyed this way' } : { what: 'count', count: 'step', words: 'destroyed this way' };
   if (n.kind === 'x' && !n.formula) return { what: 'x', from: 'paid' };
   // T326: "3, or 5 if you've drawn two or more cards this turn" (Galvanize's damage, its "instead" sentence filed as the amount):
@@ -1009,7 +1019,7 @@ const OWN = [
   r => (r.what === 'count' && (r.count === 'pp' || r.count === 'named' || r.count === 'distinct')) || r.what === 'colours' || (r.what === 'sum' && !r.unread),   // T47 (filter.js ownAmount)
   r => !!r.t22,   // T22 (filter.js ownAmount)
   r => r.what === 'dmgTurn' || r.what === 'diceDistinct',   // T220 (filter.js ownAmount)
-  r => r.what === 'maxDmgTurn' || r.what === 'colorsIt' || r.what === 'dealtWay',   // T326 (filter.js ownAmount)
+  r => r.what === 'maxDmgTurn' || r.what === 'colorsIt' || r.what === 'dealtWay' || r.what === 'notedMax' || r.what === 'storedMode',   // T326 (filter.js ownAmount)
   r => r.what === 'lifeMax' || (r.what === 'count' && (r.count === 'libSize' || r.count === 'attackingYou')) || (r.what === 'among' && r.attacking),   // T21
   r => r.what === 'castMv',   // T6
   r => r.what === 'castMaxMv',   // T326

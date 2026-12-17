@@ -114,6 +114,9 @@ function qualOf(q, find) {
   // (Pyre of Heroes): "that creature" is the sacrificed one (find.shareSac; the handler's env.sacTypes, 702.73a changelings)
   // T326 (Auratouched Mage): "an Aura card that could enchant it": one this ability's source could legally wear (effects.js find.enchantSrc)
   if (eat(/\s+that could enchant it$/)) find.enchantSrc = true;
+  // T326 (Evolving Door): "count the colors of the sacrificed creature, then search your library for a creature card that's exactly
+  // that many colors plus one": its color count, the sacrificed one's plus N (effects.js find.sacColorsPlus)
+  if ((m = eat(/\s+that'?s exactly that many colou?rs plus (one|two|\d+)$/))) find.sacColorsPlus = m[1] === 'one' ? 1 : m[1] === 'two' ? 2 : +m[1];
   if (eat(/\s+that shares a creature type with the sacrificed creature/)) {
     find.shareSac = true;
     if ((m = eat(/\s+and has mana value equal to (\d+) plus that creature'?s mana value/))) find.mv = { op: '=', ref: 'sac', plus: +m[1] };
@@ -419,6 +422,9 @@ function restOf(t, rd) {
   // "If this spell was kicked, put two of those cards into your hand instead" (Consult the Star Charts): the branch's
   // condition replaces the pick before it (effects.js run: RB.insteadOf); this pick itself is the plain one
   if (s === 'instead') { rd.rest = null; return rd; }
+  // T326 (Mitotic Manipulation: "You may put one of those cards onto the battlefield if it has the same name as a permanent."): only a
+  // card named as a permanent on the battlefield, any player's (effects.js pickLooked sameNamePerm)
+  if (s === 'if it has the same name as a permanent' && rd.find) { rd.find = Object.assign({}, rd.find, { sameNamePerm: true }); rd.rest = null; return rd; }
   let m;
   // (T201: or the next sentence, glued on by the data: ". Put the rest on the bottom of your library in any order", Adventurous Impulse)
   if (/^(?:,\s*)?(?:and |, )?then shuffle(?: your library)?$/.test(s)) { rd.rest = 'shuffle'; return rd; }   // T226: "…, then shuffle" (Through the Forest Gate): the rest stay, the library shuffled

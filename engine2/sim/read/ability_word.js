@@ -140,7 +140,8 @@ function lineUnread(def, word, line) {
     // search's own last step (read/search_library.js rd.shuffle), not a second step)
     const searchShuffle = e => { const s = [].concat(e.sub || []); return s.length === 1 && s[0] && s[0].op === 'search_library' && s[0].rd && s[0].rd.shuffle === true && !s[0].rd.unread; };
     if (br.length && /\binstead\b[^.]*,? then shuffle\.?$/i.test(body.trim()) && !/\binstead\b[^.]*,? then (?!shuffle\.?$)/i.test(body.trim()) && br.every(searchShuffle)) { /* one step */ }
-    else if (br.length && br.every(e => [].concat(e.sub || []).length < 2)) return 'instead … then: a step missing in the data: ' + body.slice(0, 80);
+    // (T326: a restated first step, read/branch.js insteadOf false: the effect before the branch is that step, Cleansing Meditation)
+    else if (br.length && br.every(e => [].concat(e.sub || []).length < 2) && !br.every(e => RB.insteadOf(e) === false)) return 'instead … then: a step missing in the data: ' + body.slice(0, 80);
   }
   // heroic: "Whenever you cast a spell that targets ~": the cast trigger's (or the becomes-target trigger's) head reader
   if (word === 'heroic') {
@@ -344,7 +345,7 @@ function labelOf(def, k) {
       if (!a || !(a.effects || []).some(e => e && e.op === 'modal' && e.modes && Array.isArray(e.modes.options))) continue;
       // the modes of a "Choose one / two / one or more / any number —" (700.2); a Siege's "choose Mardu or Jeskai" (a choice
       // as it enters, its options static abilities) is not a mode
-      if (!/\bchoose (?:one|two|three|one or more|any number|up to (?:one|two|three))(?: of them| that hasn't been chosen(?: this turn)?)?(?: at random)? ?—/i.test(String(a.text || ''))) continue;
+      if (!/\bchoose (?:one|two|three|one or more|one or both|any number|up to (?:one|two|three))(?: of them| that hasn't been chosen(?: this turn)?)?(?: at random)? ?—/i.test(String(a.text || ''))) continue;
       if (fullKey(a.text).includes(fullKey(w) + ' ' + k)) return true;
     }
     return false; };

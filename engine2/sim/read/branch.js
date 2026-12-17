@@ -189,6 +189,7 @@ const READ = [
   // P33g: "if you control the creature with the greatest power or tied for the greatest power" (Thickest in the Thicket, Triumph
   // of Cruelty): ahead of the generic "if you control <clause>" reading, which cannot count it
   [/^if you control the creature with the greatest power or tied for the greatest power$/, () => ({ k: 'greatest_power' })],
+  [/^if a creature is attacking and a creature is blocking$/, () => ({ k: 'combat_att_blk' })],   // e2 (Fated Clash's flash: filter.js, any player's)
   // P41: "If it doesn't have suspend, it gains suspend" — the card this ability just exiled (Game#hasSuspend)
   [/^if (?:it|that card) doesn'?t have suspend$/, () => ({ k: 'no_suspend' })],
   // T326 (Gandalf of the Secret Fire): "Then if the exiled card doesn't have suspend, it gains suspend" after a cast trigger's
@@ -251,6 +252,7 @@ const READ = [
   // T326 (Azor's Gateway): "If cards with five or more different mana values are exiled with Azor's Gateway": the cards this
   // permanent exiled (exiledWith), their mana values (filter.js)
   [/^if cards with (\w+) or more different mana values are exiled with (.+)$/, (m, t, raw) => (num(m[1]) == null || !(/^(?:~|this [a-z]+)$/.test(m[2]) || nameWord(m[2].split(/[ ,']/)[0], raw)) ? null : { k: 'exiled_with_mvs', n: num(m[1]) })],
+  [/^if you paid (\w+) or more \{e\} this way$/, m => (num(m[1]) == null ? null : { k: 'energy_paid', n: num(m[1]) })],   // e2 (Vault 112: read/remove_counter.js energy_any)
   [/^if (\w+) or more \{e\} (?:was|were) paid this way$/, m => (num(m[1]) == null ? null : { k: 'energy_paid', n: num(m[1]) })],   // T326 (Wheel of Potential: ctx.energyPaid, filter.js)
   [/^if no (?:creature|permanent) got votes$/, () => ({ k: 'no_votes' })],   // T326 (Vault 11: Voter's Dilemma: the ability's vote, ctx.votes; filter.js)
   [/^if there are (\w+) or more different names among unlocked doors of rooms you control$/, m => (num(m[1]) == null ? null : { k: 'room_door_names', n: num(m[1]) })],   // T326 (Promising Stairs: filter.js)
@@ -364,6 +366,8 @@ const READ = [
   // ability just handled (or revealed). ("If it's a land" with no "card" is a permanent's type: still the text path.)
   [/^if (it'?s|it was|that card is|it is) an? (non)?(creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent)( card)?$/, m => (!m[4] && m[1] !== 'it was' ? null : { k: 'card_type', type: m[3], neg: !!m[2] })],
   [/^if (?:it'?s|it was|that card is|it is) an? ([a-z]+) card$/, m => ({ k: 'card_type', sub: m[1] })],
+  // T326 (Kellan, Daring Traveler: "If it's a creature card with mana value 3 or less"): the card type and its mana value (filter.js card_type mv)
+  [/^if (?:it'?s|that card is|it is) an? (creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent) card with mana value (\w+) or (less|greater)$/, m => (num(m[2]) == null ? null : { k: 'card_type', type: m[1], neg: false, mv: { n: num(m[2]), cmp: m[3] === 'less' ? 'le' : 'ge' } })],
   // T326 (Tune Up: "Return target artifact card … If it's a Vehicle, it becomes an artifact creature."): a non-creature subtype of
   // the card just handled (the artifact / enchantment / land kinds: Vehicle, Equipment, Aura …)
   [/^if (?:it'?s|it is) an? (vehicle|equipment|aura|saga|class|shrine|cartouche|curse|fortification|treasure|clue|food|gate|cave|desert)$/, m => ({ k: 'card_type', sub: m[1] })],
@@ -1695,6 +1699,11 @@ function insteadOf(e) {
   // T326: "If …, instead counter that spell, scry 2, then draw a card" (Bane's Contingency): the replacement repeats the counter
   // before it word for word, so nothing is replaced: the rest is added
   if (/\binstead counter that spell, /i.test(e.text || '') && !/\binstead\b[^.]*\binstead\b/i.test(e.text || '')) { INSTEAD.set(e, false); return false; }
+  // T326 (Cleansing Meditation: "Destroy all enchantments. Threshold — If …, instead destroy all enchantments, then return all cards in
+  // your graveyard destroyed this way to the battlefield"): the data's branch holds only the step after "then"; the step before it
+  // repeats the mass effect the ability already did, so nothing is replaced: the rest is added
+  { const m = /\binstead (destroy|exile) all ([a-z ]+?), then\b/i.exec(e.text || '');
+    if (m && e.op === 'branch' && !/\binstead\b[^.]*\binstead\b/i.test(e.text || '') && ![].concat(e.sub || []).some(x => x && x.op === m[1].toLowerCase())) { INSTEAD.set(e, false); return false; } }
   const v = /\binstead\b/i.test((e.text || '') + ' ' + ((e.condition && e.condition.text) || '') + ' ' + one);
   INSTEAD.set(e, v);
   return v;

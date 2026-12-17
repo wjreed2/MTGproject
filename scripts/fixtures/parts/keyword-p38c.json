@@ -107,6 +107,6 @@
   {"eq": "Unstable Molecule Suit", "fits": "commander", "not": "Hill Giant", "qual": "commander"}
  ],
  "tails": [
-  ["Transmogrant's Crown", "equip"], ["Hand of Vecna", "equip"]
+  ["Hand of Vecna", "equip"]
  ]
 }

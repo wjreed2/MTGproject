@@ -59,6 +59,9 @@ function preStrip(s, rd) {
   if ((m = /\s+(?:that was )?dealt damage by (?:this creature|this permanent|~) this turn$/.exec(s))) { adj.dealtBy = 'self'; s = s.slice(0, m.index); }
   else if ((m = /\s+(?:that was )?dealt damage by equipped creature this turn$/.exec(s))) { adj.dealtBy = 'equipped'; s = s.slice(0, m.index); }
   else if ((m = /\s+(?:that was )?dealt damage this turn by an? ([a-z]+) you controlled$/.exec(s))) { adj.dealtBy = { sub: m[1] }; s = s.slice(0, m.index); }   // e2 (Shelob, Child of Ungoliant)
+  // e2 (Reckless Blaze: "Whenever a creature you control dealt damage this way dies this turn"): the creatures the spell's damage
+  // was dealt to; the trigger is armed bound to them (Game#armLater rd.dealtWay), so the words need no check of their own here
+  if (!adj.dealtBy && (m = /\s+dealt damage this way$/.exec(s))) { rd.dealtWay = true; s = s.slice(0, m.index); }
   if ((m = /\s+without ([a-z ]+)$/.exec(s)) && TE.KWS && m[1].split(/ or | and /).every(k => TE.KWS.has(k))) { adj.notKws = m[1].split(/ or | and /); s = s.slice(0, m.index); }
   // "an equipped creature you control", "an enchanted creature", "a modified creature" (700.9: counters, equipped, or
   // enchanted by an Aura its controller controls): what was attached to it as it left (snapshot)
@@ -212,6 +215,9 @@ function readHead1(text, def, ev) {
   // T183: "Create a … token. When that token leaves the battlefield, …" (Ugin, the Ineffable): a delayed trigger the ability that
   // made the token links to it (effects.js linkTokenLeave: the token's whenLeaves; Game#_emit 'ltb'), never fired from the card
   if (subj === 'that token' && /leave/.test(verb) && !tail.trim() && def && TOKEN_LEAVE_MADE(def)) { rd.delayed = 'token'; rd.hear = ['ltb']; return rd; }
+  // T326 (Dance of Many: "When this enchantment enters, create a token that's a copy of target nontoken creature. … When the token leaves
+  // the battlefield, sacrifice this enchantment."): a token this permanent made while on the battlefield now (Game#createToken madeBySrc)
+  if (subj === 'the token' && /leave/.test(verb) && !tail.trim() && def && (def.abilities || []).some(x => x && x.trigger && x.trigger.event === 'etb' && (x.effects || []).some(y => y && (y.op === 'create_token' || y.op === 'copy_permanent')) && /\bcreate an? token\b/i.test(String(x.text || '')))) { rd.srcToken = true; rd.hear = ['ltb']; return rd; }
   if (/^(dies|die)$/.test(verb)) rd.hear = ['dies'];
   else if (/leave/.test(verb)) rd.hear = ['ltb'];
   else {
@@ -246,6 +252,7 @@ function readHead1(text, def, ev) {
   }
   if (tail.trim()) return { unread: head.slice(0, 120) };
   const r = readSubject(subj, rd);
+  if (rd.dealtWay && rd.later !== 'turn') return { unread: head.slice(0, 120) };   // ("dealt damage this way": only as a delayed trigger of the spell)
   if (r.unread) return { unread: head.slice(0, 120) };
   if (!rd.whose) rd.whose = 'any';
   return rd;
@@ -420,6 +427,7 @@ function fits(g, rd, evt, src, F, event) {
   if (rd.anyOf) return rd.anyOf.some(x => fits(g, x, evt, src, F, event));   // T253: either alternative (readOr)
   if (rd.linked) return (!rd.hear || rd.hear.includes(event)) && !!o.putWith && o.putWith.src === src && o.putWith.entry === ((src && src.bfEntries) || 0);   // e2 (Havengul Mystery)
   if (!rd.hear || !rd.hear.includes(event)) return false;
+  if (rd.srcToken) return !!o.isToken && !!src && o.madeBySrc === src && o.madeBySrcMoves === (src.moves || 0);   // T326 (Dance of Many)
   // put into a graveyard: a token reaches it from the battlefield (704.5d) and is heard as 'dies'; a card as 'to_graveyard'
   if (rd.from && rd.from !== 'battlefield' && event === 'dies' && !o.isToken) return false;
   if (rd.from === 'library' || rd.from === 'hand') { if (evt.from !== (rd.from === 'library' ? 'library' : 'hand')) return false; }

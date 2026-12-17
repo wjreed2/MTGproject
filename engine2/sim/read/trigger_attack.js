@@ -145,7 +145,10 @@ function readHead(text, def, ev, keyword) {
   // T218: a plural name ("Whenever Aang and Katara enter or attack", 201.5: the name is one object): its attack half
   if ((m = /^whenever ~ enter or attack(,.*)$/.exec(l))) { rd.pair = 'etb'; l = 'whenever ~ attacks' + m[1]; }
   // the head ends at the first comma after its verb ("whenever a Samurai, Warrior, or Knight you control attacks, …")
-  let head; { const ps = l.split(/,\s/); let i = 0; head = ps[0]; while (!/\battacks?\b|\battacked\b/.test(head) && i + 1 < ps.length) head += ', ' + ps[++i]; if (!/\battack/.test(head)) head = ps[0]; }
+  let head; { const ps = l.split(/,\s/); let i = 0; head = ps[0]; while (!/\battacks?\b|\battacked\b/.test(head) && i + 1 < ps.length) head += ', ' + ps[++i]; if (!/\battack/.test(head)) head = ps[0];
+    // T326 (Path of Mettle): "… creatures that have first strike, double strike, vigilance, and/or haste, transform …": a keyword list
+    // is the head's own, not the effect's
+    else if (/\b(?:that have|with) (?:first strike|double strike|vigilance|haste|flying|trample|reach|menace|lifelink|deathtouch)$/.test(head)) while (i + 1 < ps.length && /^(?:(?:and\/or|or|and) )?(?:first strike|double strike|vigilance|haste|flying|trample|reach|menace|lifelink|deathtouch)$/.test(ps[i + 1])) head += ', ' + ps[++i]; }
   head = head.replace(/\.$/, '').replace(/\band\/or\b/g, 'or').trim();
   if ((m = /^(.*) for the first time each turn$/.exec(head))) { rd.first = true; head = m[1]; }
   // "whenever this creature attacks while saddled" (702.171c, Game#isSaddled): the Mount was saddled this turn

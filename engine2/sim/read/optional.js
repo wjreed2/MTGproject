@@ -118,6 +118,14 @@ function read(e, a, def) {
 const PE_TYPE = '(?:artifact|creature|land|enchantment|planeswalker|permanent)';
 const PE_WAY = '(sacrifice|discard) (?:an?|one) (' + PE_TYPE + '(?: card)?|card)';
 const PE_RE = new RegExp('(?:^|[,.:] )you may ' + PE_WAY + ' or ' + PE_WAY + '(?:\\.|$)');
+// T326: "sacrifice a permanent unless you discard a card" (Bebop & Rocksteady): the same two ways, one of them REQUIRED (no
+// declining: effects.js payEither ways.must); the "unless" way first
+const PU_RE = new RegExp('(?:^|[,.:] )' + PE_WAY + ' unless you ' + PE_WAY + '(?:\\.|$)');
+function payUnless(text) {
+  const m = PU_RE.exec(lc(text));
+  if (!m) return null;
+  return payEither('you may ' + m[3] + ' a ' + m[4] + ' or ' + m[1] + ' a ' + m[2] + '.');
+}
 function payEither(text) {
   const m = PE_RE.exec(lc(text));
   if (!m) return null;
@@ -210,4 +218,4 @@ function askedByRun(m) {
   return !!m && !m.unread && !m.implied && m.who === 'you' && (m.gates === 'effect') && (m.span === 'all' || !OWN_VERB.test(m.verb || ''));
 }
 
-module.exports = { payEither, read, parse, of, wordsOf, askedByRun };
+module.exports = { payEither, payUnless, read, parse, of, wordsOf, askedByRun };

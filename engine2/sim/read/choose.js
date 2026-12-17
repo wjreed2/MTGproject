@@ -88,6 +88,10 @@ function enterChoices(def) {
   if (!def) return [];
   if (def.rdChoose !== undefined) return def.rdChoose || [];
   const out = [];
+  // T326 (Callous Oppressor: "As this creature enters, an opponent chooses a creature type."): an opponent of its controller's choice
+  // picks (Game#_entered byOpp)
+  { const nm0 = lc(def.name || '');
+    for (const line of String(def.text || '').split('\n')) { const l = lc(line).trim().split(nm0).join('~'); if (/^as (?:this creature|~) enters, an opponent chooses a creature type\.?$/.test(l)) out.push({ kind: 'creature_type', byOpp: true }); } }
   for (const l of enterLines(def)) {
     const m = ENTERS.exec(l);
     const w = m ? m[1].split(/\. /)[0] : null;   // the choice ends its sentence ("… choose a creature type. This artifact enters with …": the rest is another effect's)
@@ -134,6 +138,9 @@ function words(e, a) {
 }
 
 function readWords(w, e, a, def) {
+  // T326 (Spellbook Seeker): "This creature enters prepared." filed as a choice holding its reminder ("…: while it's prepared, you may
+  // cast a copy of its spell"): cards.js def.entersPrepared, Game#move prepares it (722.3a); nothing resolves
+  if (def && def.prepDef && def.entersPrepared && /^(?:(?:~|this creature) )?enters prepared(?:$|:)/.test(w)) return { form: 'by', by: 'prepared' };
   // T326 (Gollum, Scheming Guide): "choose land or nonland. An opponent guesses whether the top card of your library is the chosen kind.":
   // the choice and the guess (effects.js choose 'guess_kind': ctx.guessedRight; read/branch.js 'guessed_right')
   if (/^choose land or nonland\. an opponent guesses whether the top card of your library is the chosen kind\.?$/.test(w)) return { form: 'guess_kind' };
@@ -184,6 +191,9 @@ function readWords(w, e, a, def) {
     const r = nx && nx.op === 'restriction' ? require('./restriction').of(nx, a) : null;
     if (r && r.form === 'attack_at' && r.attackAt === 'random_opp') return { form: 'by', by: 'attack_at' };
   }
+  // T326 (Abby, Merciless Soldier): "Abby enters under the control of an opponent of your choice." filed as a choose in the
+  // replacement: read/replacement.js enter_under_opp (rdReps.enterUnderOpp, Game#move) does it
+  if (a && a.kind === 'replacement' && /^(?:~|this (?:creature|permanent)|[a-z][a-z0-9,' -]*?) enters(?: the battlefield)? under the control of an opponent of your choice$/.test(t) && (() => { try { const R = require('./replacement'); const r = R.read({ a: JSON.parse(JSON.stringify(a)) }, def); return !!r && r.form === 'enter_under_opp'; } catch (_) { return false; } })()) return { form: 'by', by: 'replacement' };
   // e2 (O-Kagachi Made Manifest): "defending player chooses a nonland card in your graveyard" is the return's after it (reanimate 'opp_choice')
   if (/^defending player chooses an? (?:nonland )?card in your graveyard$/.test(t) && a && Array.isArray(a.effects)) {
     const nx = a.effects[a.effects.indexOf(e) + 1];
@@ -320,6 +330,10 @@ function read(e, a, def) {
   // e2 (Teyo, Geometric Tactician): "Choose left or right. Until your next turn, each player may attack only the nearest opponent
   // in the last chosen direction …": the direction, kept on the table until this player's next turn (Game#mayAttackAt)
   if (/^choose left or right\.?$/.test(w) && /\bchoose left or right\. until your next turn, each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent\.?$/.test(lc(a && a.text).replace(/^[^:]*:\s*/, ''))) { e.rd = { key, form: 'attack_dir' }; return e.rd; }
+  // T326 (Trial of Agony): "Choose two target creatures controlled by the same opponent. That player chooses one of those
+  // creatures. ~ deals N damage to that creature, and the other can't block this turn.": effects.js choose 'one_of_two' does the
+  // whole sentence (the damage and the restriction after it are read 'by' it)
+  { const o2 = oneOfTwo(a, def); if (o2) { e.rd = Object.assign({ key, form: 'one_of_two' }, o2); return e.rd; } }
   const rd = Object.assign(readWords(w, e, a, def), { key });
   // what the choice is for: an effect after it that harms what has the chosen quality (Sudden Demise, Kindred Dominance's
   // "aren't of": no) — the AI then names the opponents' colour or type (pilot.chooseColor / chooseCreatureType)
@@ -392,4 +406,11 @@ function nameFits(rd, d) {
   return true;
 }
 
-module.exports = { read, parse, afterShape, phrase, namedModes, enterChoices, cardParts, spellChoice, nameFits, CARD_TYPES, COLOUR };
+/** T326: the Trial of Agony sentence (the whole ability): { dmg: N, opp: bool } or null. */
+const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+function oneOfTwo(a, def) {
+  let t = lc(a && a.text); const nm = lc(def && def.name); if (nm) t = t.split(nm).join('~');
+  const m = /^choose two target creatures controlled by the same (opponent|player)\. that player chooses one of those creatures\. (?:~|this spell) deals (\d+|[a-z]+) damage to that creature, and the other can'?t block this turn\.?$/.exec(t.trim());
+  if (!m) return null; const n = /^\d+$/.test(m[2]) ? +m[2] : NUMW[m[2]]; return n ? { dmg: n, opp: m[1] === 'opponent' } : null;
+}
+module.exports = { oneOfTwo, read, parse, afterShape, phrase, namedModes, enterChoices, cardParts, spellChoice, nameFits, CARD_TYPES, COLOUR };

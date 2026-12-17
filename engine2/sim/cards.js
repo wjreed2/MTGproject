@@ -861,6 +861,82 @@ function enterChoiceBranch(def) {
     a.effects = [{ op: 'choose', choice: 'number' }];
   }
 }
+// e2 (Hypersonic Dragon): "You may cast sorcery spells as though they had flash." filed only as a cast_timing restriction of a
+// permanent: the static flash grant every other such card's data holds (read/grant_keyword.js cast_flash, Game#flashOk); the
+// restriction record is then that static's (read/restriction.js 'by')
+function flashPermStatic(def) {
+  if (!def || !Array.isArray(def.restrictions) || !def.types || !PERMANENT_TYPES.some(t => def.types.has(t))) return;
+  for (const r of def.restrictions) {
+    const t = String((r && r.text) || '').trim();
+    if (!r || r.kind !== 'cast_timing' || !/^you may cast (?:[a-z]+ )?spells as though they had flash\.?$/i.test(t)) continue;
+    if ((def.abilities || []).some(a => a && String(a.text || '').trim() === t)) continue;
+    (def.abilities = def.abilities || []).push({ kind: 'static', text: t, effects: [{ op: 'grant_keyword', keyword: 'flash', target: { who: 'you' }, text: t }] });
+    r.flashStatic = true;
+  }
+}
+// e2 (Drownyard Lurker): "When you cast or cycle <this>, <effect>" filed as one cast trigger: the cast trigger ("When you cast this
+// spell", read/trigger_cast_spell.js) and the cycle trigger ("When you cycle this card", read/trigger_discard.js), the same effects
+function castOrCycle(def) {
+  const abs = def.abilities || [];
+  const nm = String(def.name || '').split(' // ')[0].toLowerCase();
+  for (let i = 0; i < abs.length; i++) {
+    const a = abs[i];
+    if (!a || a.kind !== 'triggered' || !a.trigger || a.trigger.event !== 'cast_spell') continue;
+    const m = /^when you cast or cycle (.+?), (.+)$/i.exec(String(a.text || '').trim());
+    if (!m || !(m[1].toLowerCase() === nm || /^this (?:card|creature|spell)$/i.test(m[1]) || m[1] === '~')) continue;
+    abs[i] = Object.assign({}, a, { text: 'When you cast this spell, ' + m[2] });
+    abs.splice(i + 1, 0, { kind: 'triggered', trigger: { event: 'discard', subject: { or_self: true }, controller_scope: 'you' }, effects: JSON.parse(JSON.stringify(a.effects || [])), text: 'When you cycle this card, ' + m[2] });
+    i++;
+  }
+}
+// e2 (Pippin's Bravery): "You may sacrifice a Food. If you do, A. Otherwise, B." filed as two modes whose first holds only A
+// (its words the whole may sentence and A): the may's sacrifice put back in front of A, each its own words, as the data files
+// the same line elsewhere (Insatiable Appetite; read/modal.js T58 mayElse)
+function mayMissingSac(def) {
+  const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3 };
+  for (const a of def.abilities || []) for (const e of (a && a.effects) || []) {
+    const opts = e && e.op === 'modal' && e.modes && Array.isArray(e.modes.options) && e.modes.options.length === 2 ? e.modes.options : null;
+    if (!opts) continue;
+    const o0 = [].concat(opts[0]);
+    if (o0.length !== 1 || !o0[0] || o0[0].op === 'sacrifice_forced') continue;
+    const m = /^you may sacrifice (a|an|one|two|three) ([A-Z][a-z]+?)s?\. (if you do, .+)$/i.exec(String(o0[0].text || '').trim());
+    if (!m || !/^otherwise, /i.test(String(([].concat(opts[1])[0] || {}).text || '').trim())) continue;
+    const sac = { op: 'sacrifice_forced', n: { kind: 'fixed', value: NUM[m[1].toLowerCase()] }, target: { who: 'you', object: { sub: [m[2]], controller: 'you' } }, text: 'You may sacrifice ' + m[1] + ' ' + m[2] + (NUM[m[1].toLowerCase()] > 1 ? 's' : '') + '.' };
+    opts[0] = [sac, Object.assign({}, o0[0], { text: m[3] })];
+  }
+}
+// e2 (King of the Oathbreakers): "Whenever <this> or another Spirit you control phases in, …" filed as an enters trigger: phasing in
+// is no entering (702.26d); the phase-in event (Game#phaseIn 'phases_in', read/trigger_face.js)
+function phasesInTrigger(def) {
+  for (const a of def.abilities || []) if (a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'etb' && /^whenever [^,]+ phases? in, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'phases_in' });
+}
+// e2 (Scorpion, Seething Striker): "target creature you control connives." filed only as its reminder's +1/+1 counter ("If you
+// discarded a nonland card"): the connive itself (701.50), the draw read/draw.js reads as form 'connive' (it puts the counter)
+function conniveFromCounter(def) {
+  for (const a of def.abilities || []) {
+    const effs = a && a.effects;
+    if (!Array.isArray(effs)) continue;
+    for (let i = 0; i < effs.length; i++) {
+      const e = effs[i];
+      if (!e || e.op !== 'put_counter' || e.counter_kind !== '+1/+1' || !/^if you discarded a nonland card$/i.test(String((e.condition && e.condition.text) || '').trim())) continue;
+      if (!/^(?:then )?(?:target [a-z ]+|this creature|~) connives\.?$/i.test(String(e.text || '').trim())) continue;
+      effs[i] = { op: 'draw', n: { kind: 'fixed', value: 1 }, target: e.target, text: e.text };
+    }
+  }
+}
+// e2 (Umori, the Collector): "As <this> enters, choose a card type.\nSpells you cast of the chosen type cost {1} less to cast."
+// filed as one replacement holding the cost reduction: the choice (read/choose.js, Game#_entered) and a static of its own
+function enterChoiceStatic(def) {
+  const abs = def.abilities || [];
+  for (let i = 0; i < abs.length; i++) {
+    const a = abs[i];
+    if (!a || a.kind !== 'replacement' || !Array.isArray(a.effects) || !a.effects.length || !a.effects.every(e => e && e.op === 'cost_reduction')) continue;
+    const m = /^(as (?:this [a-z]+|[^,\n]+) enters(?: the battlefield)?, choose a card type\.?)\s*\n\s*(spells you cast of the chosen type cost \{\d+\} less to cast\.?)$/i.exec(String(a.text || '').trim());
+    if (!m) continue;
+    abs.splice(i + 1, 0, { kind: 'static', text: m[2], effects: a.effects.map(e => Object.assign({}, e, { condition: /^of the chosen type$/i.test(String((e.condition && e.condition.text) || '').trim()) ? null : e.condition })) });   // (the scope's words are the sentence's: read/cost.js scopeFromText)
+    abs[i] = Object.assign({}, a, { text: m[1], effects: [{ op: 'choose', choice: 'card_type', text: 'choose a card type' }] });
+  }
+}
 // T180: "Then target opponent may have you draw a card." filed as a branch on those words holding the draw (Palantír of
 // Orthanc): the draw effect with those words, as Shakedown Heavy's / Bane's data has it (read/draw.js chooser 'other')
 function mayHaveYouDrawBranch(def) {
@@ -1240,6 +1316,12 @@ function finishDef(def) {
   // P51: changeling (702.73a) and devoid (702.114a) from read/keyword.js (rdKw); "is every creature type" is a static of its own
   if ((def.keywords.has('changeling') && require('./read/keyword').kw1(def, 'changeling')) || /\b(this (creature|card|token) )?is every creature type\b/i.test(def.text || '')) { def.subLc = everyType(def.subLc); def.changeling = true; }
   if (def.keywords.has('devoid') && require('./read/keyword').kw1(def, 'devoid')) def.colors = [];
+  enterChoiceStatic(def);                       // e2 (Umori): before the abilities are sorted by kind
+  castOrCycle(def);                             // e2 (Drownyard Lurker): "When you cast or cycle ~" is two triggers
+  phasesInTrigger(def);                         // e2 (King of the Oathbreakers): a phase-in trigger filed as an enters trigger
+  conniveFromCounter(def);                      // e2 (Scorpion, Seething Striker): a connive filed as its counter
+  mayMissingSac(def);                           // e2 (Pippin's Bravery): the may's sacrifice the data left out
+  flashPermStatic(def);                         // e2 (Hypersonic Dragon): a cast permission filed only as a restriction record
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
   def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; def.ninjutsu = null;
   // T223: a Vehicle is a creature only while crewed (Game#isCreature) when it HAS crew (702.122); one with no crew keyword becomes a
@@ -1360,8 +1442,9 @@ function finishDef(def) {
     // T29: "Whenever you activate an ability, if it isn't a mana ability, …" / "Whenever an ability of equipped creature is
     // activated, …" filed as a static (Rings of Brighthearth, Illusionist's Bracers, Battlemage's Bracers): an activates_ability
     // trigger (read/trigger_activates_ability.js), not a static (a static never does it; it only recorded a gap when tried)
-    if (a.kind === 'static' && !a.trigger && /^whenever (?:(?:you|an opponent|a player) activates? an? |an ability of (?:equipped|enchanted) creature is activated\b)/i.test(String(a.text || '').trim())) {
+    if ((a.kind === 'static' || a.kind === 'triggered') && !a.trigger && /^whenever (?:(?:you|an opponent|a player) activates? an? |an ability of (?:equipped|enchanted) creature is activated\b)/i.test(String(a.text || '').trim())) {
       a.kind = 'triggered'; a.trigger = { event: 'activates_ability', controller_scope: 'you', condition: /^[^,]+, if it isn'?t a mana ability,/i.test(String(a.text || '').trim()) ? { text: "if it isn't a mana ability" } : null };
+      if (/\bthis ability triggers only once each turn\.?$/i.test(String(a.text || '').trim())) a.trigger.once_each_turn = true;   // e2 (Elrond, Moon-Reader: filed as a trigger with none)
       // (the head and its "if it isn't a mana ability" are now the trigger's: an effect keeps only its own words; Battlemage's
       // "you may pay {1}. If you do, copy …" filed under a branch whose condition is the head becomes Rings' shape)
       for (const e of a.effects || []) {
@@ -1372,7 +1455,7 @@ function finishDef(def) {
       } }
     // T326 (Farideh, Devil's Chosen): "Dark One's Own Luck — Whenever you roll one or more dice, …" filed under the data's catch-all
     // event: the dice trigger it is (read/trigger_state_trigger.js dice some: once per roll, the ability word dropped)
-    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'gains_ability_word_bonus' && /^(?:[a-z' ,-]+ \u2014 )?whenever you roll one or more dice, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', controller_scope: 'you', condition: null });
+    if (a.kind === 'triggered' && (!a.trigger || a.trigger.event === 'gains_ability_word_bonus') && /^(?:[a-z' ,-]+ \u2014 )?whenever you roll one or more dice, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger || {}, { event: 'state_trigger', controller_scope: 'you', condition: null });   // (e2 Feywild Trickster: no trigger at all)
     // T326 (Night Shift of the Living Dead): "After you roll a die, you may pay 1 life. If you do, increase or decrease the result by
     // 1. Do this only once each turn." filed as a replacement whose branch has no effects: the roll's own adjustment (read/roll_die.js
     // 'adjust_life', def.diceLifeAdjust; effects.js rollDiceN)
@@ -1450,7 +1533,12 @@ function finishDef(def) {
       if (om) {
         def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: om[1].toUpperCase(), other: null }), orCost: 1 }), idx });
         def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { other: om[2][0].toUpperCase() + om[2].slice(1) }), orCost: 2 }), idx });
-      } else def.activated.push(rec);
+      } else {
+        // (e2 Transmogrant's Crown: "Equip {2} or {B}", the cost words "{2} or {B}": two mana costs, one ability each)
+        const mm = a.cost && !a.cost.mana && /^((?:\{[^}]+\})+) or ((?:\{[^}]+\})+)$/i.exec(String(a.cost.other || '').trim());
+        if (mm) { def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: mm[1].toUpperCase(), other: null }), orCost: 1 }), idx }); def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: mm[2].toUpperCase(), other: null }), orCost: 2 }), idx }); }
+        else def.activated.push(rec);
+      }
     }
     else if (a.kind === 'replacement') def.replacements.push(rec);
     else {

@@ -56,6 +56,11 @@ function classify(e, rd, w0, at, a, def) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (!w) return unread('(no words)');
+  // T326 (Nissa, Genesis Mage +2: "Untap up to two target creatures and up to two target lands." filed as two untaps with the
+  // sentence each): each its own half, in order
+  { const hm = /^untap up to (one|two|three) target (creature|land|artifact)s? and up to (one|two|three) target (creature|land|artifact)s?$/.exec(w);
+    const us = hm && a ? (a.effects || []).filter(x => x && x.op === 'untap') : [];
+    if (hm && us.length === 2 && us.includes(e)) w = us.indexOf(e) === 0 ? 'untap up to ' + hm[1] + ' target ' + hm[2] + (hm[1] === 'one' ? '' : 's') : 'untap up to ' + hm[3] + ' target ' + hm[4] + (hm[3] === 'one' ? '' : 's'); }
   // T326 (Jet's Brainwashing): "… gain control of that creature until end of turn, untap it, and it gains haste …": the control
   // change untaps it (read/gain_control.js untap: Game#takeControl)
   if (/^(?:if this spell was kicked, )?gain control of that creature until end of turn, untap it, and it gains haste until end of turn$/.test(w)) return set('by', { by: 'gain_control' });
@@ -117,6 +122,10 @@ function classify(e, rd, w0, at, a, def) {
   if (/ and gain control of (?:them|it) until end of turn$/.test(w) && a && (a.effects || []).some(x => x !== e && x.op === 'gain_control')) w = w.replace(/ and gain control of (?:them|it) until end of turn$/, '');
   // "untap up to X lands, where X is the greatest power among those creatures" (Shriekwood Devourer): X is the effect's own
   // number (e.n, F.quantity), `xQty`
+  // e2 (Tadeas, Juniper Ascendant): "untap it and it can't be blocked by creatures with greater power this combat": the clause after
+  // "and" is another effect of the ability, with those words of its own (read there)
+  { const am = / and ((?:it|they) [^,]+)$/.exec(w);
+    if (am && a && (a.effects || []).some(x => x && x !== e && lc(String(x.text || '')).replace(/\.$/, '').trim() === am[1])) w = w.slice(0, am.index); }
   if (/, where x is [^,]+$/.test(w) && e.n && (e.n.kind === 'variable' || e.n.kind === 'x') && e.n.formula) { w = w.replace(/, where x is [^,]+$/, ''); rd.xQty = true; }
   // "Remove target attacking creature you control from combat and untap it" (Reconnaissance): the data's restriction effect is the
   // removal (read/restriction.js remove_combat); this one untaps the creature it targeted

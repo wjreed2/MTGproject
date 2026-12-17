@@ -70,6 +70,8 @@ function TAX_GROUPS(m, t) {
 const LOCKS = [
   [/your opponents can'?t cast spells during your turn|during your turn, your opponents can'?t cast spells/i, (m, t) => ({ kind: 'silence', acts: /during your turn, your opponents can'?t cast spells or activate abilities of ([a-z, ]+?)(?:\.|$)/i.test(t) ? permTypes(/activate abilities of ([a-z, ]+?)(?:\.|$)/i.exec(t)[1]) : null })],
   [/each opponent can cast spells only any time they could cast a sorcery/i, () => ({ kind: 'sorcery_only' })],
+  // T326: "Each opponent can't venture into the dungeon more than once each turn" (Keen-Eared Sentry): dungeons.js venture
+  [/(?:^|\n|\. )each opponent can'?t venture into the dungeon more than once each turn\.?(?:$|\n)/i, () => ({ kind: 'venture_once' })],
   // T73: casting barred from some zones (Table#cantCastWhy, asked while the card is still in the zone it is cast from):
   // "Players can't cast spells from graveyards [or libraries]" (Grafdigger's Cage, Kunoros, Weathered Runestone: every player),
   // "Your opponents can't cast spells from anywhere other than their hands" (Drannith Magistrate: opponents, commanders too)
@@ -848,6 +850,7 @@ function onceOf(e, a, at, t, def) {
   { const w = /^([a-z]+walk)$/.exec(lc(at).trim()); if (k === 'cant_be_blocked' && w && def && def.keywords && [...def.keywords.keys()].some(x => lc(x) === w[1])) return { form: 'by', by: 'keyword:' + w[1] }; }
   // P54e: suspect (701.60) filed as grant_keyword(menace) + this cant_block: the grant's 'suspect' form marks the creature
   // suspected and Table#canBlock refuses it; this half restates it.
+  if (k === 'cant_block' && a && require('./choose').oneOfTwo(a, def)) return { form: 'by', by: 'choose' };   // T326 (Trial of Agony: choose 'one_of_two' does it)
   if (k === 'cant_block' && /\bsuspect\b/i.test(at) && (!lc(t).trim() || /^suspect\b/.test(lc(t).trim()) || /^the suspected creature$/.test(lc(e.target && e.target.object && e.target.object.text)) || lc(t) === lc(at)) && sibOf(a, x => x.op === 'grant_keyword' && x.keyword === 'menace' && /\bsuspect\b/i.test(x.text || ''))) return { form: 'by', by: 'grant_keyword:suspect' };
   const kws = kwsFor(e, { text: at });
   // P54c: "All creatures able to block target creature this turn do so" filed with the blockers as its object (Bloodscent):
@@ -1011,6 +1014,9 @@ function read(e, a, def, where) {
   // Angel, Angel's Grace, Abyssal Persecutor, Everybody Lives!): read/cant_lose.js reads the whole sentence (rd.noWin, Table#cantWin);
   // read here only when that effect is read and stops the same win. A granted one (Cloudsteel Kirin) stays unread there and here.
   if (!rd.form && NO_WIN.test(lc(e.text).trim()) && a && sibOf(a, x => x.op === 'cant_lose' && !/"[^"]*can'?t win the game[^"]*"/i.test(String(def && def.text || '')) && (() => { const c = require('./cant_lose').read(Object.assign({}, x), a, def); return c && !c.unread && c.noWin === NO_WHO[NO_WIN.exec(lc(e.text).trim())[1]]; })())) { rd.form = 'by'; rd.by = 'cant_lose'; }
+  // e2 (Gideon of the Trials): the emblem 'As long as you control a Gideon planeswalker, you can't lose the game and your opponents
+  // can't win the game': the emblem is read whole (read/grant_ability.js how 'cantlose', Table#_cantStatic)
+  if (!rd.form && /^your opponents can'?t win the game\.?$/.test(lc(e.text).trim()) && /\byou get an emblem with "as long as you control an? [a-z]+ planeswalker, you can'?t lose the game and your opponents can'?t win the game\.?"/.test(lc(def && def.text))) { rd.form = 'by'; rd.by = 'grant_ability'; }
   // T31: a conditional self rule the card-level entry reads (condRule above): Game#cardAttackWhy / Table#cardRules honour it,
   // condition included; not a granted keyword
   // T129: a self "can't be the target of ..." static that addCondRules made the card-level entry of (effects.js cardTgtBlocks)
@@ -1314,6 +1320,9 @@ function printed(def) {
     // (or only in the data's restriction: Howlpack Piper's front-face line is missing from its text)
     uncounterable: new RegExp("(?:^|\\n|\\. )(?:this spell|" + name + ") can'?t be countered", 'i').test(text) || (def.restrictions || []).some(r => r.kind === 'cant_be_countered' && /^this spell can'?t be countered\.?(?:\s*\([^)]*\))?$/i.test(String(r.text || '').trim())),
     spellsUncounterable: ucm ? uncSpec(ucm[1]) : null,
+    // T326: "Hellbent — If you have no cards in hand, this spell can't be countered and the damage can't be prevented." (Demonfire):
+    // the condition (read/branch.js), asked as a counter tries it (Table#uncounterable); the damage's half is read/damage.js noPreventIf
+    uncounterableIf: (m => { if (!m) return undefined; const c = { text: 'if ' + m[1].toLowerCase() }, B = require('./branch'); return B.isRead(c) && B.read(c).k !== 'text' ? c.text : undefined; })(/(?:^|\n)(?:[a-z ]+ — )?if ([^,.]+), this spell can'?t be countered(?: and the damage can'?t be prevented)?\.?(?=\n|$)/i.exec(text)),
     // Leyline of Lifeforce: "Creature spells can't be countered." (every player's spells of that kind; Table#uncounterable)
     spellsUncounterableAll: (m => (m ? uncSpec(m[1]) : null))(/(?:^|\n|\. )((?:[a-z]+(?:,? (?:and|or) [a-z]+)* )?)spells can'?t be countered\.?(?:$|\n)/i.exec(text)),
     // T99: "Spells and abilities can't be countered." (Spider-Punk): every player's spells AND activated / triggered abilities
@@ -1444,6 +1453,7 @@ function etCard(r, def) {
 function uncCard(r, def) {
   const t = selfWords(r.text, def).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''), p = rdr(def);
   if (/^(?:this spell|~) can'?t be countered$/.test(t) && p.uncounterable) return { form: 'self' };
+  if (/^(?:[a-z ]+ — )?if [^,.]+, this spell can'?t be countered(?: and the damage can'?t be prevented)?$/.test(t) && p.uncounterableIf) return { form: 'self_if', cond: p.uncounterableIf };   // T326 (Demonfire)
   if (/^[a-z ,]*spells you control can'?t be countered$/.test(t) && p.spellsUncounterable && !p.spellsUncounterable.unread) return { form: 'yours', spec: p.spellsUncounterable };
   if (/^[a-z ,]*spells can'?t be countered$/.test(t) && p.spellsUncounterableAll && !p.spellsUncounterableAll.unread) return { form: 'all', spec: p.spellsUncounterableAll };
   if (/^spells and abilities can'?t be countered$/.test(t) && p.allUncounterable) return { form: 'all_abilities' };
@@ -1650,6 +1660,8 @@ function condOf(w, on) {
   if ((m = /^you control more (creatures|lands) than (?:attacking|defending) player$/.exec(w))) return { on, more: m[1].replace(/s$/, '') };
   if (/^(?:it'?s|it is) enchanted$/.test(w)) return { on, enchanted: true };
   if (/^(?:it'?s|it is) equipped$/.test(w)) return { on, equipped: true };
+  // e2 (Slumbering Dragon: "can't attack or block unless it has five or more +1/+1 counters on it"): its own counters
+  if ((m = /^it has (\w+) or more ([a-z0-9+\/-]+) counters on it$/.exec(w)) && !Number.isNaN(numW(m[1]))) return { on, ctrGe: { kind: m[2], n: numW(m[1]) } };
   if ((m = /^(?:her|his|its) power is (\w+) or less$/.exec(w)) && !Number.isNaN(numW(m[1]))) return { on, powerLe: numW(m[1]) };
   if (/\b(?:defending|attacking) player\b/.test(w)) return { unread: w };          // never the controller's own condition
   const B = require('./branch'), c = { text: 'if ' + w.replace(/^there are/, 'there are') };
@@ -1953,6 +1965,8 @@ function otherCard(r, def) {
   // X may be 0, and anything else stay unread.
   if (/^x can'?t be 0$/.test(t)) {
     if (def && def.cost && def.cost.x) return { form: 'x_min', xMin: 1 };
+    // "Suspend X—{X}…. X can't be 0." (Aeon Chronicler): the suspend keyword's own (read/keyword.js xMin; Game#castable takes X ≥ 1)
+    if (def && (def.alternative || []).some(a => a && a.name === 'suspend' && /\{x\}/i.test(a.cost || '') && /\bx can'?t be 0\b/i.test(a.text || ''))) return { form: 'by', by: 'keyword:suspend' };
     const acts = [].concat(def && def.abilities || []).map(a => a && (a.a || a)).filter(a => a && a.kind === 'activated');
     const xCost = a => { const c = lc(String(a.text || '').split(':')[0]); return /\{x\}|\bsacrifice x\b/.test(c) && !/\bexile x\b|\bremove x\b/.test(c) && (!/waterbend/.test(c) || /^(?:exhaust — )?waterbend \{x\}$/.test(c)); };   // (e2: "Waterbend {X}", Katara: a mana X, helpers or not)
     if (acts.length && acts.some(a => lc(a.text).includes(w)) && acts.filter(a => lc(a.text).includes(w)).every(xCost)) return { form: 'by', by: 'activated' };
@@ -2056,6 +2070,8 @@ function cardRead(r, def) {
   // T129: "You may choose not to untap this <permanent> during your untap step" filed as an entry (cant_untap / other): the
   // printed flag def.rdr.mayNotUntap holds the same sentence (Game#untapStep asks pilot.chooseKeepTapped).
   const mnu = /^you may choose not to untap\b[^.]* during your untap step\.?$/i.test(String(r.text || '').trim()) && rdr(def).mayNotUntap;
+  // e2 (Hypersonic Dragon): a cast permission cards.js flashPermStatic made the static of (read/grant_keyword.js cast_flash)
+  if (k === 'cast_timing' && r.flashStatic) { const rd = { key, k, form: 'by', by: 'grant_keyword' }; Object.defineProperty(r, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // T158: Well of Knowledge's "Any player may activate this ability but only during their draw step" is filed as cast_timing
   if (k === 'cast_timing' && /^any player may activate this ability\b/i.test(String(r.text || '').trim()) && require('./any_activate').ofDef(def)) { const rd = { key, k, form: 'by', by: 'any_activate' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
   // T214: "You may cast this card from your graveyard, but not from anywhere else." (Haakon): the graveyard cast is read/cost.js

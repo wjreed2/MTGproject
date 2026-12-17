@@ -27,8 +27,8 @@ const effects = require('./effects');
 
 const MAX_TRIGGERS = 20000;
 
-const FORWARDED = new Set(['creature_card_gy', 'player_attacks', 'player_attacked', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
-  'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'lifeloss', 'mill', 'becomes_tapped', 'tapped_for_mana', 'becomes_untapped', 'ltb', 'searches_library', 'becomes_target', 'to_graveyard', 'precombat_main', 'postcombat_main',
+const FORWARDED = new Set(['to_library' /* T326 (Wan Shi Tong) */, 'creature_card_gy', 'player_attacks', 'player_attacked', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
+  'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'lifeloss', 'mill', 'becomes_tapped', 'tapped_for_mana', 'becomes_untapped', 'ltb', 'searches_library', 'scry_or_surveil', 'becomes_target', 'to_graveyard', 'precombat_main', 'postcombat_main',
   'turned_face_up', 'transforms', 'counter_placed', 'leaves_gy', 'commits_crime', 'token_created', 'exiled', 'activates_ability', 'shuffles', 'end_combat', 'becomes_monarch', 'coin_flip', 'becomes_attached']);   // T227: becomes_attached   // P31i   // P31f   // P47: "whenever a permanent is turned face up" hears other players' (Aphetto Runecaster)   // P31e: main phases (each player's first main phase)
 const UNBLOCKABLE = ['unblockable'];   // shadow, horsemanship, fear, intimidate: blockable by some creatures (canBlock)
 
@@ -277,6 +277,14 @@ class Table {
     const RCL = require('./read/cant_lose'), F = require('./filter');
     for (const h of this.games) {
       if (h.eliminated) continue;
+      // e2 (Gideon of the Trials' emblem): "As long as you control a <subtype> planeswalker, you can't lose the game and your
+      // opponents can't win the game": its holder is "you"
+      for (const em of h.emblems || []) {
+        if (!em.cantLose || !em.obj || !h.bf.some(o => !o.phasedOut && o.def.types.has('planeswalker') && (o.def.subLc || []).includes(em.cantLose.pwSub))) continue;
+        const cl = { who: 'you', noWin: 'opps', life0: false };
+        const w = whoOf(cl);
+        if ((w === 'all' || (w === 'you' && h === g) || (w === 'opps' && h !== g)) && ok(cl)) return em.obj;
+      }
       for (const o of h.bf) {
         if (o.neutered || o.phasedOut || o.faceDown) continue;
         for (const { rd, e } of RCL.statics(o.def)) {
@@ -1035,6 +1043,8 @@ class Table {
     { const u = item.g.uncounterableBy; if (u && u.key === this.turnId() && bySpell && bySpell.def && (bySpell.def.colors || []).some(c => u.colours.includes(c))) return true; }
     if (item.obj.uncounterable || (item.g.uncounterableKey && item.g.uncounterableKey === this.turnId())) return true;   // a v7 one-shot cant_be_countered
     if (RS.rdr(d).uncounterable) return true;
+    // T326: "Hellbent — If you have no cards in hand, this spell can't be countered …" (Demonfire): its condition as the counter tries it
+    { const c = RS.rdr(d).uncounterableIf; if (c) { let ok = null; try { ok = F.condition(item.g, { text: c }, { src: item.obj }); } catch (_) { ok = null; } if (ok === true) return true; } }
     for (const o of item.g.bf) {
       const ts = RS.rdr(o.def).spellsUncounterable;
       if (!ts || ts.unread || o.neutered || o.faceDown) continue;
@@ -1307,6 +1317,7 @@ class Table {
     else if (c.more) { const n = h => h.bf.filter(p => c.more === 'creature' ? h.isCreature(p) : p.def.types.has(c.more)).length; v = !!vg && n(og) > n(vg); }
     else if (c.enchanted || c.equipped) { const sub = c.enchanted ? 'aura' : 'equipment'; v = this.games.some(h => h.bf.some(p => (p.attachedTo === o || p.pacifies === o) && (p.def.subLc || []).includes(sub))); }
     else if (c.powerLe != null) v = og.chars(o).power <= c.powerLe;
+    else if (c.ctrGe) v = ((o.counters || {})[c.ctrGe.kind] || 0) >= c.ctrGe.n;   // e2 (Slumbering Dragon)
     else return false;
     return c.on ? v : !v;
   }
@@ -1448,7 +1459,7 @@ class Table {
     // P54j (510.1c): "you may have this creature assign its combat damage as though it weren't blocked" (keyword flag
     // as_unblocked): its controller chooses once per combat (block.asUnb); then all of its damage goes to the player or
     // planeswalker it attacks and none to its blockers, which still deal theirs. A prediction never asks the person.
-    const asUnb = ak.has('as_unblocked') && (block.asUnb != null ? block.asUnb : (apply ? (block.asUnb = !!(ag.pilot && ag.pilot.chooseAsUnblocked ? ag.pilot.chooseAsUnblocked(ag, att, block) : true)) : true));
+    const asUnb = ak.has('as_unblocked_must') || ak.has('as_unblocked') && (block.asUnb != null ? block.asUnb : (apply ? (block.asUnb = !!(ag.pilot && ag.pilot.chooseAsUnblocked ? ag.pilot.chooseAsUnblocked(ag, att, block) : true)) : true));
     if (asUnb && apply) ag.note(`    ${att.def.name} assigns its combat damage as though it weren't blocked`);
     const thr = { first: 0, regular: 0 }, dealt = [];       // trample damage and damage dealt, per combat damage step (damage events)
     // Shield counters (122.1c): all damage dealt to that permanent in one combat damage step is prevented and one counter is

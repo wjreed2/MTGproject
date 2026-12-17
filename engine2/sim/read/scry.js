@@ -87,6 +87,11 @@ function read(e, a, def) {
   // stays on top, the others go to the bottom (no scry, 701.22); effects.js scryLike 'keep_one'
   if (!r && op === 'scry' && /^put one of (?:those cards|them) on top of your library and the rest on the bottom of your library in any order$/.test(words)
     && a && /\blook at the top (?:\w+) cards of your library\b/.test(lc(a.text))) r = { form: 'keep_one', who: 'you' };
+  // e2 (Gutless Plunderer): "look at the top three cards of your library. You may put one of those cards back on top of your
+  // library. Put the rest into your graveyard." filed as a surveil: no surveil (701.25), the look's cards (ctx.revealed), one of
+  // them may stay on top and the others go to the graveyard (effects.js scryLike 'keep_one' with rest 'graveyard')
+  if (!r && op === 'surveil' && /^you may put one of (?:those cards|them) back on top of your library\. put the rest into your graveyard$/.test(words)
+    && a && /\blook at the top (?:\w+) cards of your library\b/.test(lc(a.text))) r = { form: 'keep_one', who: 'you', may: true, rest: 'graveyard' };
   // T326: "then an opponent creates two Treasure tokens and they scry 2" (Ingenious Mastery, the scry filed with no words and the
   // data's target opponent): "they" are the opponent the clause before chose (effects.js announce: the same player, tpChain)
   if (!r && op === 'scry' && !own && e.target && e.target.who === 'target_opponent' && a && /\ban opponent creates [^.]*? and they scry (?:\d+|one|two|three)\b/.test(lc(a.text))) r = { form: op, who: 'target_opponent', n: 'data', may: false };
@@ -108,6 +113,7 @@ function parse(def, op) {
 
 // The triggers on event 'scry_or_surveil' (Game#_emit reads these fields only, P46):
 //   kinds  ['scry'] | ['surveil'] | ['scry', 'surveil']   "whenever you scry", "whenever you surveil", "… scry or surveil"
+//   opp true: an opponent's (River Song); search true: their search of their own library too
 //   bottom true: "whenever you choose to put one or more cards on the bottom of your library while scrying" (The Temporal Anchor)
 //   unread the words, when not understood
 function trigger(rec) {
@@ -119,6 +125,9 @@ function trigger(rec) {
   else if (/^whenever you scry$/.test(head)) r = { kinds: ['scry'] };
   else if (/^whenever you surveil$/.test(head)) r = { kinds: ['surveil'] };
   else if (/^whenever you (scry|surveil) for the first time each turn$/.test(head)) r = { kinds: [head.split(' ')[2]], first: true };   // T326 batch 11 (Whispering Snitch: Game#_emit, effects.js h.scryTurn)
+  // "Whenever an opponent scries, surveils, or searches their library" (River Song): an opponent's own (opp), and their search of
+  // their own library (event 'searches_library', Game#_emit)
+  else if (/^whenever an opponent scries$/.test(head) && /^(?:[^—]*— )?whenever an opponent scries, surveils, or searches their library,/.test(lc(a.text).trim())) r = { kinds: ['scry', 'surveil'], opp: true, search: true };
   else if (/^whenever you choose to put one or more cards on the bottom of your library while scrying$/.test(head)) r = { kinds: ['scry'], bottom: true };
   else r = { unread: head || '(no words)' };
   Object.defineProperty(a, '_rdScryT', { value: r, enumerable: false, writable: true, configurable: true });

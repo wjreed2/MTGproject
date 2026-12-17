@@ -130,6 +130,11 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    a copy while it stays attached (copy-fx.js until.attachedBy); the data's condition is the duration (condRead) ──
   if (/^that creature becomes a copy of a creature card exiled with (?:this equipment|~)$/.test(t) && /^whenever (?:this equipment|~) becomes attached to a creature, for as long as (?:this equipment|~) remains attached to it, that creature becomes a copy\b/.test(aw)) {
     rd.form = 'become_attached'; rd.condRead = true; return rd; }
+  // (e2 Blade of Shared Souls: "…, for as long as this Equipment remains attached to it, you may have that creature become a copy
+  // of another target creature you control": the same duration, of the effect's own target (chosen as the trigger goes on the
+  // stack; 115.1), the creature it is attached to asked first)
+  if (/^for as long as (?:this equipment|~) remains attached to it, you may have that creature become a copy of another target creature you control$/.test(t) && /^whenever (?:this equipment|~) becomes attached to a creature,/.test(aw) && e.target && e.target.n_targets === 1) {
+    rd.form = 'become_attached'; rd.condRead = true; rd.ofTarget = true; rd.may = true; return rd; }
   // ── T169: "[As long as this Equipment is attached to a creature, ]the first time you would create one or more tokens each turn,
   //    you may instead create that many tokens that are copies of equipped creature / enchanted permanent" (Mirrormind Crown,
   //    Moonlit Meditation; 614.1a): form 'first_tokens' (Game#rules tokenCopyFirst, effects.js makeTokens) ──
@@ -239,12 +244,21 @@ function read(e, a, def, where, ptext, prev, effs) {
     //   of target non-Aura permanent." (Mirrorform); "Shards you control become copies of it until the next end step." (Niko,
     //   Light of Hope: what the effect before it chose, as it last existed if it has left: 608.2h)
     const K = '(creature|artifact|enchantment|land|permanent)';
-    const ca = new RegExp('^choose (target|an?) ' + K + ' you control\\. each other \\2 you control becomes a copy of that \\2( until end of turn)?$').exec(t);
-    if (ca && (ca[1] === 'target') === !!(e.target && e.target.n_targets === 1)) {
+    // (e2 Augmenter Pugilist // Echoing Equation: "… becomes a copy of it until end of turn, except those creatures aren't legendary
+    // [if the chosen creature is legendary]": not legendary (when the chosen one is not, the copies are not either))
+    const ca = new RegExp('^choose (target|an?) ' + K + ' you control\\. each other \\2 you control becomes a copy of (?:that \\2|it)( until end of turn)?(, except those [a-z]+s aren\'t legendary(?: if the chosen [a-z]+ is legendary)?)?$').exec(t);
+    const scopeOnly = !!(e.target && !e.target.n_targets && e.target.object && e.target.object.all && e.target.object.other);   // (Echoing Equation: the data filed the "each other" scope as the target; the chosen one is the effect's own target)
+    if (ca && (ca[1] === 'target' ? !!(e.target && (e.target.n_targets === 1 || scopeOnly)) : !(e.target && e.target.n_targets === 1))) {
       rd.form = 'each_become'; rd.scope = { you: true, types: [ca[2]] }; rd.until = ca[3] ? 'eot' : null;
+      if (ca[4]) rd.except = { notLegendary: true };
       if (ca[1] === 'target') rd.ownTarget = { types: [ca[2]] }; else rd.choose = { types: [ca[2]] };
       return rd;
     }
+    // (e2 March from Velis Vel: "Choose a nonbasic land type. Each land you control of that type becomes a copy of target creature
+    // you control until end of turn": the type chosen as it resolves (effects.js scope.landType), the copies' haste the next
+    // effect's (read/grant_keyword.js lastRef))
+    const mv = /^choose a nonbasic land type\. each land you control of that type becomes a copy of target creature you control( until end of turn)?$/.exec(t);
+    if (mv && e.target && e.target.n_targets === 1) { rd.form = 'each_become'; rd.scope = { you: true, types: ['land'], landType: 'nonbasic' }; rd.until = mv[1] ? 'eot' : null; rd.ownTarget = { types: ['creature'] }; return rd; }
     const cm = new RegExp('^each ((?:non[a-z]+ )*)' + K + ' you control becomes a copy of target ((?:non-?[a-z]+ )*)' + K + '( until end of turn)?$').exec(t);
     if (cm && e.target && e.target.n_targets === 1) {
       rd.form = 'each_become'; rd.scope = { you: true, types: [cm[2]], non: cm[1].trim() ? cm[1].trim().split(' ').map(x => x.slice(3)) : [], self: true }; rd.until = cm[5] ? 'eot' : null;
@@ -418,7 +432,7 @@ function becomeOf(s0, def, e, prev, src) {
   if (/^if you do, /.test(s) && ((e && e.condition && /^if you do$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) || (prev && /^you may /i.test(String(prev.text || '').trim())))) s = s.slice(11);   // (T326: Identity Thief, the branch's "if you do")
   let pre = null; { const u = /^until (end of turn|your next turn), /.exec(s); if (u) { pre = u[1]; s = s.slice(u[0].length); } }
   // (T234: "you may have ~ become a copy of that creature" after an effect that chose it: Kimahri)
-  const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non-?[a-z]+ )?(?:(?:non-?[a-z]+ )?[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?(?: of the chosen (?:creature )?type| with an? counter on it)?|(it|that creature|that card|another creature you control|the sacrificed creature|the exiled creature))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
+  const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non-?[a-z]+ )?(?:(?:non-?[a-z]+ )?[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?(?: of the chosen (?:creature )?type| with an? counter on it)?|(it|that creature|that card|another creature you control|the sacrificed creature|the exiled creature|an? (?:[a-z]+ or )?[a-z]+ card from among those cards))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
   if (!m) return null;
   const dur = pre || (m[9] ? m[9].trim().replace(/^until /, '') : null);
   const rd = { form: 'become', may: /^(?:then )?you may\b/.test(s), other: !!m[3], until: dur === 'end of turn' ? 'eot' : dur === 'your next turn' ? 'next_turn' : null, upTo: !!m[2] };
@@ -436,6 +450,14 @@ function becomeOf(s0, def, e, prev, src) {
   // (T326: "Then you may have it become a copy of another creature you control until end of turn" (Deepfathom Echo): not a target,
   // chosen as it resolves)
   else if (m[8] === 'another creature you control') rd.of = 'own_other';
+  // (e2 Spirit of Resilience: "Whenever one or more cards leave your graveyard, … you may have this creature become a copy of an
+  // artifact or creature card from among those cards until end of turn": one of the cards that left in the trigger's batch
+  // (evt.gyList), chosen as it resolves, as it last existed (608.2h))
+  else if (/ card from among those cards$/.test(m[8] || '')) {
+    if (!/\bwhenever one or more cards leave your graveyard\b/.test(lc(src || ''))) return { unread: 'becomes a copy of a card from among those cards: no batch of cards: ' + s };
+    const ts = m[8].replace(/^an? /, '').replace(/ card from among those cards$/, '').split(' or ');
+    if (!ts.every(x => TYPES.has(x))) return { unread: 'becomes a copy of: ' + m[8] };
+    rd.of = 'gyList'; rd.gyTypes = ts; }
   // (T326: "{1}, Sacrifice another creature: ~ becomes a copy of the sacrificed creature, except it has this ability" (The
   // Ever-Changing 'Dane): the creature the cost sacrificed, as it last existed (608.2h))
   else if (m[8] === 'the sacrificed creature') { if (!/\bsacrifice (?:another|a) creature\b/.test(lc(src || ''))) return { unread: 'becomes a copy of the sacrificed creature: no sacrifice: ' + s }; rd.of = 'sacrificed'; }

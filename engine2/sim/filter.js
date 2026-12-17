@@ -136,6 +136,8 @@ function interpretText(text) {
           if (!/^(?:this creature|it|~|a legendary creature)$/.test(who) && !(src && (lc(src.def.name) === who || lc(src.def.name).split(',')[0] === who))) { if (src) g.skip(src.def.frontName || src.def.name, 'filter: blocked by ' + who); return false; }
           return paired(g, o).some(x => who === 'a legendary creature' ? !!x.def.isLegendary : x === src); }); } }
     eat(/\b(?:that |which )?blocked or (?:was|were) blocked this turn\b/g, (g, o) => paired(g, o).length > 0);
+    // e2 (Wall of Nets): "all creatures blocked by this creature" (at end of combat): the attackers it blocked this combat
+    eat(/\b(?:that (?:are|were) )?blocked by (?:this creature|~)$/g, (g, o, src) => !!src && paired(g, o).includes(src) && !!o.attacking);
     // "target creature it's blocking" (Wall of Vipers), "creature this creature is blocking" (Wall of Corpses): an attacker the source blocks now
     eat(/\b(?:that )?(?:it'?s|it is|this creature is) blocking\b/g, (g, o, src) => !!src && !!o.attacking && paired(g, o).includes(src) && inCombat(g, src));
     // "; it can't be regenerated" folded into a filter's words (Molder, Toxin Sliver): the destroy's rider (read/destroy.js noRegen)
@@ -394,6 +396,10 @@ function interpretText(text) {
   eat(/\bthat attacked(?: this turn)?\b/g, (g, o) => o.attackedKey === g.turnKey);
   // T326: "each land your opponents control that could produce {C}" (Obsidian Charmaw): the mana its own abilities could make
   // (106.7; Game#landProduces)
+  // e2 (Mana Web): "lands that player controls that could produce any type of mana that land could produce": a land of theirs whose
+  // abilities could make a type of mana the event's land could (ref: the land tapped for mana)
+  eat(/\bthat could produce any type of mana that land could produce\b/g, (g, o, src, ref) => { if (!ref || !ref.def || !o.def || !o.def.isLand) return false;
+    const mine = (o.home || g).landProduces(o), its = (ref.home || g).landProduces(ref); return mine.some(c => its.includes(c)); });
   { const pm = /\bthat could produce \{([wubrgc])\}/i.exec(rest); if (pm) { const c = pm[1].toUpperCase(); eat(/\bthat could produce \{[wubrgc]\}/gi, (g, o) => !!o.def && o.def.isLand && (o.home || g).landProduces(o).includes(c)); } }
   eat(/\bthat didn'?t attack this turn\b/g, (g, o) => o.attackedKey !== (o.home || g).turnKey);   // T224: Angel's Trumpet
   // T2: "all creatures … except for Krakens, Leviathans, Octopuses, and Serpents" (Whelming Wave): none of those subtypes;
@@ -418,6 +424,8 @@ function interpretText(text) {
     eat(/\bnon-?outlaws?\b/g, (g, o) => !isO(o));
     eat(/(?<!-)\boutlaws?\b/g, (g, o) => isO(o)); }
   eat(/\bthat attacked this turn\b/g, (g, o) => o.attackedKey === g.turnKey);
+  // T326 (Invasion of Pyrulea): "other transformed permanents you control": a double-faced permanent showing its back face (712.8e)
+  eat(/(?<!\benters )\btransformed\b(?! (?:this|into|by)\b)/g, (g, o) => !!o.frontDef && o.def === o.frontDef.backDef);
   eat(/\bthat saddled (?:it|this creature|~) this turn\b/g, (g, o, src) => !!src && (src.saddledBy || []).includes(o) && src.saddledKey === (src.home || g).turnKeyOf());   // e2 (The Gitrog, Giant Beaver, Fortune, Calamity: Game#saddle mount.saddledBy, 702.171)
   // (T326: "Creatures that were blocked by that creature this combat gain trample" (Ride Down): the attackers that creature
   // blocked (table.js blockingAtts, kept as it left: its last known information)
@@ -528,6 +536,9 @@ function interpretText(text) {
   eat(/\b(?:with )?power less than (?!or equal)[a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && (o.home || g).chars(o).power < g.chars(src).power);
   eat(/\bwith mana value less than (?!or equal)[a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv < g.chars(src).power);
   // Loot, Exuberant Explorer: "…with mana value less than or equal to the number of lands you control"
+  // T326 (Profaner of the Dead): "with toughness less than the exploited creature's toughness": its last known stat on the
+  // 'exploits' event the resolving trigger is about (Game EXPLOIT_REC otherPower / otherToughness; effects.js run: holder.runCtx)
+  eat(/\bwith (power|toughness) less than the exploited creature's (power|toughness)\b/g, (g, o) => { const m = /\bwith (power|toughness) less than the exploited creature's (power|toughness)\b/.exec(key), c = (g.table || g).runCtx, ev = c && c.evt; if (!m || !ev || ev.event !== 'exploits') return false; const v = ev[m[2] === 'power' ? 'otherPower' : 'otherToughness']; return v != null && (o.home || g).chars(o)[m[1]] < v; });
   // T326 day C (Argentum Masticore): "with mana value less than or equal to the mana value of the discarded card" (effects.js: the table's _runDiscard)
   eat(/\b(?:with )?mana value less than or equal to the mana value of the discarded card\b/g, (g, o) => { const d = (g.table || g)._runDiscard; return !!d && (o.def.mv || 0) <= (d.def.mv || 0); });
   eat(/\b(?:with )?mana value less than or equal to the number of lands you control\b/g, (g, o) => o.def.mv <= (g.landCount ? g.landCount() : g.bf.filter(x => x.def.isLand).length));
@@ -567,6 +578,10 @@ function interpretText(text) {
   { const reNo = new RegExp('\\bwithout (' + KW96 + '(?:(?:,? (?:or|and)|,) ' + KW96 + ')+)\\b', 'g'); let mm;
     while ((mm = reNo.exec(rest))) { const ks = mm[1].split(/,? (?:or|and) |, /); preds.push((g, o, src, ref) => !ks.some(k => kwOf(g, o, k, ref))); }
     rest = rest.replace(reNo, ' '); }
+  // T326 (Path of Mettle): "each creature that doesn't have first strike, double strike, vigilance, or haste": none of them
+  { const reDh = new RegExp("\\bthat (?:doesn'?t|don'?t) have (" + KW96 + '(?:(?:,? (?:or|and)|,) ' + KW96 + ')*)\\b', 'g'); let mm;
+    while ((mm = reDh.exec(rest))) { const ks = mm[1].split(/,? (?:or|and) |, /); preds.push((g, o, src, ref) => !ks.some(k => kwOf(g, o, k, ref))); }
+    rest = rest.replace(reDh, ' '); }
   const kwNo = /\bwithout (flying|haste|defender)\b/g;
   while ((m = kwNo.exec(key))) { const k = m[1]; preds.push((g, o, src, ref) => !kwOf(g, o, k, ref)); }
   rest = rest.replace(kwNo, ' ');
@@ -1150,7 +1165,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'oppsHurtTurn') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hurtKey === g.dmgKey() && (h.you.hurtN || 0) > 0).length;   // T304
   if (r.what === 'cmdCasts' && r.it) { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.isCommander) return null; return g.commander2 ? o.cmdCasts || 0 : g.you.commanderCasts || 0; }   // T319 (Study Hall)
   if (r.what === 'cmdCasts') { const p = !r.you && ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : g; if (!h) return null; return (r.xPlus ? (ctx && ctx.x != null ? ctx.x : 0) : 0) + (h.you.commanderCasts || 0); }   // T222
-  if (r.what === 'spentSelf') { const o = ctx && ctx.src; return o && o.def ? (o.wasCast ? o.manaSpent || 0 : 0) : undefined; }   // T326 (Kurbis)
+  if (r.what === 'spentSelf') { const o = ctx && ctx.src; return o && o.def ? (o.wasCast || (o.zone === 'stack' && !o.castCopy) ? o.manaSpent || 0 : 0) : undefined; }   // T326 (Kurbis; Abby's cast trigger: the spell still on the stack)
   if (r.what === 'spentThat') { const o = ctx && ctx.evt && ctx.evt.obj; return o && o.def ? (o.manaSpent || 0) : undefined; }   // T212 (Manaform Hellkite; no cast event: the older reading, Mana Sculpt's countered spell)
   if (r.what === 'flipsAll') return ctx && ctx.coin ? (ctx.coin.lost ? 0 : r.per * ctx.coin.w) : null;   // e2 (Squee's Revenge)
   if (r.what === 'coinWins') return ctx && ctx.coinWins != null ? ctx.coinWins : null;   // T326 (Goblin Traprunner: effects.js create_token)
@@ -1396,6 +1411,7 @@ function ownAmount(g, r, ctx) {
   }
   // T26 (read/amount.js t26 families)
   if (r.t26 && r.count === 'libYou') return g.you.library.length;
+  if (r.t26 && r.count === 'treasureSpent') { const o = ctx && ctx.src; return o && o.wasCast ? o.treasureMana || 0 : 0; }   // e2 (Marut: read/amount.js)
   if (r.t26 && r.count === 'snowSpent') { const o = ctx && ctx.src; return o && o.spentSnow ? o.spentSnow.length : 0; }
   // T22 (read/amount.js t22 families)
   if (r.t22) {
@@ -1440,6 +1456,8 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'dmgTurn') { const o = ctx && ctx.src; if (!o) return null; const h = o.home || g; return o.dmgAmtKey === (h.dmgKey ? h.dmgKey() : g.dmgKey()) ? o.dmgAmt || 0 : 0; }   // T220 (Tangled Colony)
   if (r.what === 'lifeMax' && r.opp) { const os = g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []; return os.length ? Math.max(...os.map(h => h.you.life)) : 0; }   // T216
   if (r.what === 'dealtWay') return new Set(((ctx && ctx.dealtTo) || []).filter(x => x && x.def && (x.def.isCreature || (x.lki && x.lki.types && x.lki.types.includes && x.lki.types.includes('creature'))))).size;   // T326 (Shellshock)
+  if (r.what === 'storedMode') { const o = (ctx && (ctx.obj || ctx.src)) || null; const ds = (o && o.storedDice) || []; const c = new Map(); for (const d of ds) c.set(d, (c.get(d) || 0) + 1); return ds.length ? Math.max(...c.values()) : 0; }   // T326 (Centaur of Attention)
+  if (r.what === 'notedMax') { const o = (ctx && (ctx.obj || ctx.src)) || null; const k = g.table && g.table.turnId ? g.table.turnId() : g.turnKey; return o && o.noted && o.noted.k === k ? o.noted.max : 0; }   // T326 (Bell Borca: Game#noteExiled)
   if (r.what === 'colorsIt') { const o = ctx && ctx.obj; return o && o.def ? new Set(((o.home || g).chars(o).colors || o.def.colors || [])).size : 0; }   // T326 (Jared Carthalion)
   if (r.what === 'maxDmgTurn') { const T = g.table || g, k = g.table ? g.table.turnId() : g.turnKey; return T.maxDmg && T.maxDmg.key === k ? T.maxDmg.n : 0; }   // T326 (Impact Resonance)
   if (r.what === 'lifeMax') return Math.max(...(g.table ? g.table.games.filter(h => !h.eliminated) : [g]).map(h => h.you.life));
@@ -2284,6 +2302,10 @@ function evalRd(g, rd, ctx, src) {
     }
     // ---- P33g (read/branch.js)
     case 'votes': { const V = ctx && ctx.votes; if (!V) return undefined; const mine = V.counts[rd.opt] || 0, best = Math.max(0, ...Object.entries(V.counts).filter(([k]) => k !== rd.opt).map(([, v]) => v)); return mine > best || (rd.tie && mine === best); }   // T69: 'if <opt> gets more votes [or the vote is tied]' (701.38)
+    case 'combat_att_blk': {   // e2 (Fated Clash): some creature attacking and some creature blocking now, any player's
+      const T = g.table, act = T && T.active, all = T ? T.games.flatMap(h => h.bf) : g.bf;
+      return all.some(o => !!o.attacking) && all.some(o => !!o.blocking && !!act && o.blocking === act.turnKey && !!act.combat);
+    }
     case 'greatest_power': {   // you control a creature whose power is the greatest on the battlefield, or tied for it
       const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o)).map(o => [h, o]));
       if (!all.length) return false;
@@ -2789,7 +2811,8 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'card_type': {
       // the card just handled; with cards revealed, the one revealed (the reveal is what "it" is)
-      const has = o => (rd.sub ? (o.def.subLc || []).includes(rd.sub) || [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === rd.sub) : rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));
+      const has0 = o => (rd.sub ? (o.def.subLc || []).includes(rd.sub) || [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === rd.sub) : rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));
+      const has = o => has0(o) && (!rd.mv || (rd.mv.cmp === 'le' ? (o.def.mv || 0) <= rd.mv.n : (o.def.mv || 0) >= rd.mv.n));   // T326 (Kellan: "with mana value 3 or less")
       // (T74: ctx.cardIt, the card a one-card move named for the rest of its ability: a token made in between is not "it")
       if (ctx && ctx.cardIt === false) return false;   // (that move found no card: there is no "it")
       const it = (ctx && ctx.cardIt) || (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.obj) || evo || src;

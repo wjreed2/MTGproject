@@ -10,7 +10,7 @@
 //          'move'      the first half of "move … counters from A onto B" (read/put_counter.js marks it e.rdMove)
 //          'move_any'  "move any number of +1/+1 counters from this creature onto other creatures" (Forgotten Ancient)
 //          'by'        words another part acts on (rd.by: 'prevent_damage' for "prevent that damage and remove a counter")
-//   from   'self' (this permanent) | 'it' (the permanent the ability already names: the data's target) | 'target' |
+//   from   'self' (this permanent) | 'granter' (the permanent granting this ability) | 'it' (the permanent the ability already names: the data's target) | 'target' |
 //          'each' (every permanent the data's filter matches) | 'own_one' (one of its controller's permanents of rd.types
 //          with a counter, chosen) | 'own_n' (exactly rd.count of its controller's rd.noun with such a counter) | 'each_any' (any number of its controller's permanents of rd.noun,
 //          chosen as it resolves)
@@ -53,6 +53,9 @@ function readWords(s, e) {
   let m;
   s = s.replace(/[.;]$/, '').replace(/^(?:then )?(?:you may )?/, '').trim();
   const may = /^you may /.test(s);
+  // T326 (Bounty of the Hunt): "For each +1/+1 counter you put on a creature this way, remove a +1/+1 counter from that creature at the
+  // beginning of the next cleanup step": the counters the distribute before it put, each creature its own (effects.js ctx.putEach)
+  if ((m = /^remove an? ([+-]\d\/[+-]\d) counter from that creature at the beginning of the next cleanup step$/.exec(s))) return { form: 'undo_put', kind: m[1], when: 'cleanup' };
   // T326: "put a charge counter on it or remove one from it" (Immard, the Stormcleaver; Jinxed Choker): one counter of the kind
   // the put half names (the data's counter_kind), from this permanent
   if (/^remove one from (?:it|~)$/.test(s) && e && e.counter_kind && e.target && e.target.object && e.target.object.or_self) return { form: 'kind', from: 'self', kind: lc(e.counter_kind), n: 1 };
@@ -69,6 +72,9 @@ function readWords(s, e) {
   if ((m = new RegExp('^remove ' + NW + ' time counters? from each permanent and each suspended card$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'time_each', kind: 'time', n: num(m[1]) };
   // T326: "Remove two time counters from target permanent or suspended card" (Shivan Sand-Mage, Fury Charm): effects.js timeTarget
   if ((m = new RegExp('^remove ' + NW + ' time counters? from target permanent or suspended card$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'time_target', kind: 'time', n: num(m[1]), ownQual: true };
+  // e2 (Vault 112: Sadistic Simulation): "Pay any amount of {E}.": as many of their energy counters as the player chooses (107.14;
+  // effects.js 'energy_any': ctx.energyPaid / ctx.amount, "if you paid one or more {E} this way", "that many")
+  if (/^pay any amount of \{e\}$/.test(s) && e && lc(e.counter_kind) === 'energy') return { form: 'energy_any', anyNumber: true };   // (anyNumber: the amount is the payer's choice, never filter.quantity)
   const n0 = energyN(s);
   if (n0) return { form: 'energy', n: n0 };
   // T97: "remove a hit counter from a card that player owns in exile" (Mari, the Killing Quill's granted trigger): one card of that
@@ -79,12 +85,18 @@ function readWords(s, e) {
   if ((m = new RegExp('^remove (up to )?' + NW + ' counters? from (' + TGT + ')$').exec(s))) return { form: 'any_kind', from: 'target', n: m[2] === 'x' ? 'x' : num(m[2]), upTo: !!m[1] || /^up to one /.test(m[3]) };
   if ((m = new RegExp('^remove all counters from (' + TGT + ')$').exec(s))) return { form: 'any_kind', from: 'target', n: 'all', upTo: /^up to one /.test(m[1]) };
   // "remove all counters from up to one target permanent or opponent" (Mutated Cultist): a permanent or an opponent (rd.orOpp)
+  // T326: "When you do, you may remove a counter from another target permanent or opponent." (Etched Slith): one counter of any
+  // kind, from a permanent other than this one or from an opponent (rd.orOpp, n 1: effects.js takes one counter that player has)
+  if ((m = /^(?:when you do, )?(you may )?remove (?:a|one) counter from another target permanent or opponent$/.exec(s))) return { form: 'any_kind', from: 'target', n: 1, upTo: !!m[1], orOpp: true };
   if ((m = /^remove all counters from up to one target permanent or opponent$/.exec(s))) return { form: 'any_kind', from: 'target', n: 'all', upTo: true, orOpp: true };
   if ((m = new RegExp('^remove all counters from (?:all|each) (?:permanents?|creatures?)$').exec(s))) return { form: 'any_kind', from: 'each', n: 'all' };
   if ((m = new RegExp('^remove all counters from ' + IT + '$').exec(s))) return { form: 'any_kind', from: 'it', n: 'all' };
   if ((m = new RegExp('^remove (?:all|those|all of the) ' + KIND + ' counters from ' + IT + '$').exec(s))) return { form: 'kind', from: 'it', kind: m[1], n: 'all' };
   // "you may remove a slumber counter" (Arixmethes): from the permanent itself
   if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters?$').exec(s)) && e.target && e.target.object && e.target.object.or_self) return { form: 'kind', from: 'self', kind: m[2], n: num(m[1]) };
+  // T326: a granted ability naming the permanent that grants it ("Enchanted creature … has '{T}: Remove a task counter from
+  // Heliod's Punishment …'", the data's target "the granting Aura"): from the granter (Game#grantedAbilities rec.granter)
+  if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from ~$').exec(s)) && e && e.target && e.target.object && /^the granting (?:aura|equipment|permanent)$/i.test(String(e.target.object.text || '').trim())) return { form: 'kind', from: 'granter', kind: m[2], n: m[1] === 'x' ? 'x' : num(m[1]) };
   // a named kind
   if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from ' + SELF + '$').exec(s))) return { form: 'kind', from: /^(?:it|him|her)$/.test(s.split(' from ').pop()) ? 'it' : 'self', kind: m[2], n: m[1] === 'x' ? 'x' : num(m[1]) };
   // T326: "remove all but one +1/+1 counter from it" (Lily Bowen, Raging Grandma): all of that kind but one (rd.keep)
@@ -92,6 +104,10 @@ function readWords(s, e) {
   if ((m = new RegExp('^remove all ' + KIND + ' counters from ' + SELF + '$').exec(s))) return { form: 'kind', from: /^(?:it|him|her)$/.test(s.split(' from ').pop()) ? 'it' : 'self', kind: m[1], n: 'all' };
   if ((m = /^remove (?:all of them|them all|them|those counters|all of those counters)(?: from (?:it|~))?$/.exec(s)) && e.counter_kind) return { form: 'kind', from: 'self', kind: lc(e.counter_kind), n: 'all' };
   if ((m = new RegExp('^remove that many ' + KIND + ' counters from ' + SELF + '$').exec(s))) return { form: 'kind', from: 'self', kind: m[1], n: 'that' };
+  // T326 (Give // Take: "Remove all +1/+1 counters from target creature you control. Draw that many cards."): every counter of that kind on the target
+  if ((m = new RegExp('^remove all ' + KIND + ' counters from (' + TGT + ')$').exec(s))) return { form: 'kind', from: 'target', kind: m[1], n: 'all', upTo: /^up to one /.test(m[2]) };
+  // T326: "Remove twice X loyalty counters from target planeswalker an opponent controls" (Confront the Past): n 'x2' (effects.js)
+  if ((m = new RegExp('^remove twice x ' + KIND + ' counters from (' + TGT + ')$').exec(s))) return { form: 'kind', from: 'target', kind: m[1], n: 'x2', upTo: /^up to one /.test(m[2]) };
   if ((m = new RegExp('^remove (up to )?' + NW + ' ' + KIND + ' counters? from (' + TGT + ')$').exec(s))) return { form: 'kind', from: 'target', kind: m[3], n: m[2] === 'x' ? 'x' : num(m[2]), upTo: !!m[1] || /^up to one /.test(m[4]) };
   if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from each (?:creature|permanent|planeswalker)(?: you control)?$').exec(s))) return { form: 'kind', from: 'each', kind: m[2], n: num(m[1]) };
   // T191: "remove a lore counter from each of any number of Sagas you control" (Garnet): its controller chooses which of their

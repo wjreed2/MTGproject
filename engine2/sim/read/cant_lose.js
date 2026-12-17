@@ -46,6 +46,9 @@ function read(e, a, def) {
   if (e.rd && e.rd.key === key) return e.rd;
   let rd = null;
   if (/^(?:until end of turn, )?damage that would reduce your life total to less than \d+ reduces it to \d+ instead$/.test(own) && a && (a.kind === 'static' || a.kind === 'replacement')) rd = { form: 'by', by: 'prevent_damage' };
+  // T326: a trigger's / an activation's "until end of turn, damage that would reduce your life total to less than 1 reduces it to 1
+  // instead" (Angel of Grace's enters trigger): the controller's floor for this turn (effects.js cant_lose sets g.floorTurn, prevent.js floor)
+  else if ((m0 => m0 && a && (a.kind === 'triggered' || a.kind === 'activated') && m0[1] === m0[2] ? (rd = { form: 'floor_turn', floor: +m0[1] }) : null)(/^until end of turn, damage that would reduce your life total to less than (\d+) reduces it to (\d+) instead$/.exec(own))) {}
   else if (s && !/\bwould lose the game\b/.test(s)) {
     let w = s, cond = false;
     const m = /^(?:if [^,]+|as long as [^,]+), /.exec(w);
@@ -70,7 +73,8 @@ function parse(def) {
   if (!def) return def;
   // a "can't lose" inside a granted ability (Cloudsteel Kirin's equipped creature, The Book of Exalted Deeds' Angel) belongs to
   // the permanent it is granted to: the grant part's, unread here
-  const walk = (effs, a, granted) => { for (const e of [].concat(effs || [])) { if (!e || typeof e !== 'object') continue; if (e.op === 'cant_lose') { if (granted) { const rd = { unread: 'granted: ' + lc(e.text || a.text), key: 'granted' }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); } else read(e, a, def); } walk(e.sub, a, granted || e.op === 'grant_ability'); walk(e.then, a, granted); walk(e.else, a, granted); if (e.modes && e.modes.options) for (const o of e.modes.options) walk(o, a, granted); } };
+  const walk = (effs, a, granted) => { for (const e of [].concat(effs || [])) { if (!e || typeof e !== 'object') continue; if (e.op === 'cant_lose') { if (granted) { const rd = /\byou get an emblem with "as long as you control an? [a-z]+ planeswalker, you can'?t lose the game and your opponents can'?t win the game\.?"/.test(lc(a.text)) ? { form: 'by', by: 'grant_ability', key: 'granted' } : { unread: 'granted: ' + lc(e.text || a.text), key: 'granted' };   // (e2 Gideon of the Trials' emblem: read/grant_ability.js how 'cantlose')
+ Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); } else read(e, a, def); } walk(e.sub, a, granted || e.op === 'grant_ability'); walk(e.then, a, granted); walk(e.else, a, granted); if (e.modes && e.modes.options) for (const o of e.modes.options) walk(o, a, granted); } };
   for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
     walk(a.effects, k === 'statics' ? a : Object.assign({}, a, { kind: a.kind || k }), false);

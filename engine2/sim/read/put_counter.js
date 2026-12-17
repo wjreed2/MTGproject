@@ -201,6 +201,11 @@ function read(e, a, def, where, ptext, prev) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = e.rd = { key, form: 'put', kind: null };
   const t0 = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
+  // T326 (Centaur of Attention): "roll five six-sided dice and store those results on it" (o.storedDice, no counter) and "you may reroll
+  // any number of this creature's stored results" (effects.js put_counter store_dice / reroll_stored; read/amount.js storedMode)
+  { const m = /^roll (one|two|three|four|five|six|\d+) six-sided dice and store those results on it$/.exec(t0);
+    if (m) { rd.form = 'store_dice'; rd.n = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }[m[1]] || +m[1]; return rd; } }
+  if (/^(?:you may )?reroll any number of this creature'?s stored results$/.test(t0)) { rd.form = 'reroll_stored'; return rd; }
   // e2 (Case of the Stashed Skeleton): "create a 2/1 black Skeleton creature token and suspect it" filed as a put_counter of kind
   // 'suspect': no counter, the suspect designation (701.60) on the token the step before it made (effects.js put_counter 'suspect_made')
   if (lc(e.counter_kind) === 'suspect' && /^suspect (?:it|them)$/.test(t0) && ((prev || (a && Array.isArray(a.effects) ? a.effects[a.effects.indexOf(e) - 1] : null)) || {}).op === 'create_token') { rd.form = 'suspect_made'; return rd; }
@@ -224,6 +229,9 @@ function read(e, a, def, where, ptext, prev) {
   // T326: infect / wither's own reminder (Blight Mamba: the data filed "Infect" as a replacement with its two counters): the keyword
   // is the engine's (Game damage: -1/-1 and poison counters, 702.90 / 702.80), not these effects
   if (a && a.kind === 'replacement' && /^(infect|wither)\.?$/.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has(lc(at).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''))) { rd.form = 'by'; rd.by = 'keyword:' + lc(at).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''); return rd; }
+  // T326 (Thromok the Insatiable: "Devour X, where X is the number of creatures devoured this way" filed as a replacement with its
+  // reminder's counters): the keyword's (read/keyword.js devour param 'devoured', Game#_entered: X times X), not this effect
+  if (a && a.kind === 'replacement' && /^devour x, where x is the number of creatures devoured this way\.?$/.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has('devour')) { const K = require('./keyword').kw(def, 'devour'); if (K && K.param === 'devoured') { rd.form = 'by'; rd.by = 'keyword:devour'; return rd; } }
   // T227: "put two +1/+1 counters on it at the beginning of the next end step" (Protean Hydra) with no condition of the data's to
   // delay it: a delayed trigger (603.7) made as this resolves, rd.later 'end' | 'yourEnd' (effects.js put_counter later())
   const lm = !e.condition && / at the beginning of (the|your) next end step$/.exec(t0);

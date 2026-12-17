@@ -284,6 +284,10 @@ function classify(e, rd, w, at, def, a) {
   // exile's (whose each_player, whole); this one is "exile all creatures"
   { const m4 = /^(exile all [a-z ]+?) and (?:all )?graveyards$/.exec(w), L = m4 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
     if (m4 && !lc(e.text) && nx && nx.op === 'exile' && nx.target && nx.target.who === 'each_player' && nx.target.object && nx.target.object.all && nx.target.object.zone === 'graveyard') w = m4[1]; }
+  // T326: "Exile this artifact and all cards from all graveyards" (Silent Gravestone) with no words of its own: the graveyards
+  // are the next exile's (whose each_player, whole); this one is the permanent itself
+  { const m5 = /^exile this (?:artifact|creature|enchantment|permanent) and all cards from all graveyards$/.exec(w), L = m5 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
+    if (m5 && !lc(e.text) && f.or_self && nx && nx.op === 'exile' && nx.target && nx.target.who === 'each_player' && nx.target.object && nx.target.object.all && nx.target.object.zone === 'graveyard') return set('it', { it: 'self', alsoBattlefield: true }); }
   if (/^(?:you may )?exile (?:it|that card|that creature)(?: from (?:your|its owner'?s|their) graveyard)?$/.test(w) && from !== 'library' && from !== 'hand' && from !== 'stack') {
     if (f.or_self) return set('it', { it: 'self', alsoBattlefield: true });
     // T189: a trigger about this permanent alone ("When this permanent is put into a graveyard from the battlefield, exile it"):
@@ -300,6 +304,13 @@ function classify(e, rd, w, at, def, a) {
   // (Plunge into Darkness): the looked-at cards not put into the hand (effects.js 'looked_rest': ctx.revealedWay still in the
   // library); read before as one card off the top
   if (/^(?:and |then )?exile the rest$/.test(w) && /\blook at (?:the top \w+|that many) cards? (?:from the top )?of your library\. put (?:one|two) of (?:those|them|the) cards? into your hand and exile the rest\b/.test(at)) return set('looked_rest', { whose: 'you' });
+  // T326 (Psychic Surgery: "Whenever an opponent shuffles their library, you may look at the top two cards of that library. You may
+  // exile one of those cards. Then put the rest on top of that library in any order."): one of the looked-at cards of the shuffler's
+  // library; the rest stay on top (restTop: the tuck after it orders them)
+  if (/^(?:you may )?exile one of those cards$/.test(w) && /^whenever an opponent shuffles their library, you may look at the top (\w+) cards of that library\. you may exile one of those cards\. then put the rest on top of that library in any order\.?$/.test(at)) {
+    const m = /look at the top (\w+) cards/.exec(at);
+    return set('library', { whose: 'that', look: num(m[1]) || 2, pick: 1, untilNonland: false, restTop: true });
+  }
   // (T326: "exile two of them face down", Black Cat, Cunning Thief: pick 2)
   if (/^exile (?:one|two|three) of them(?: face down)?$/.test(w) && /\blook at the top (\w+) cards? of (?:your|target opponent's|target player's|that player's|each opponent's) library\b/.test(at)) {
     const m = /\blook at the top (\w+) cards? of (your|target opponent's|target player's|that player's|each opponent's) library\b/.exec(at);
@@ -450,6 +461,8 @@ function classify(e, rd, w, at, def, a) {
       const nb = pl && a && Array.isArray(a.effects) ? a.effects[a.effects.indexOf(e) + 1] : null;
       const cm = nb && nb.condition && /^if the total mana value of the cards exiled this way is (\d+) or less$/i.exec(String(nb.condition.text || '').trim());
       if (pl) return set('library', { all: undefined, bottom: undefined, whose, untilNonland: false, look: null, pick: null, pushLuck: { cap: cm ? +cm[1] : null } }); }
+    // e2 (Vault 112): "shuffle your library, then exile that many cards from the top": the shuffle first (effects.js rd.shuffleFirst)
+    if (/^shuffle your library, then exile\b/.test(w) && whose === 'you') rd.shuffleFirst = true;
     const out = set('library', Object.assign({ all, bottom, whose, untilNonland: /\buntil (?:you|they) exile a nonland card\b/.test(w) || /until they exile a nonland card/i.test(String((e.n && e.n.formula) || '')), look, pick: look ? 1 : null }, um ? { untilMv: +um[1] } : {}));
     // T56 (silent-fault detector): words that exile or reveal "until <something>" with no until reading, or "the top X cards" with
     // no amount, would exile ONE card whatever it is and say nothing: a gap instead (the lock counts the card words:exile)
@@ -548,6 +561,10 @@ function classify(e, rd, w, at, def, a) {
   // your hand"): not one zone's exile
   if (/\b(?:graveyard|hand|library),? (?:hand,? )?(?:and|or) (?:library|hand|graveyard)\b|\bor a (?:card|permanent)\b[^.]*\b(?:hand|graveyard|control)\b|\bfrom (?:the battlefield|exile) and\b|\band (?:all )?(?:cards from )?(?:all )?graveyards\b/.test(w)) { rd.unread = w; return set('unread'); }
   if (/^(?:you may )?exile (?:all |each |target |up to \w+ target |\w+ )?[^.]*\bcards?\b[^.]*\bfrom\b[^.]*\b(?:graveyards?|hand|library)\b/.test(w)) { rd.unread = w; return set('unread'); }
+  // T326: "Target opponent exiles a creature or planeswalker they control with the greatest mana value among creatures and
+  // planeswalkers they control" (End of the Hunt): an edict among their creatures and planeswalkers of greatest mana value
+  { const m = /^(target opponent|target player|each opponent|each player) exiles a creature or planeswalker they control with the greatest mana value among creatures and planeswalkers they control$/.exec(w);
+    if (m && (f.types || []).slice().sort().join() === 'creature,planeswalker') return set('edict', { whose: /^each opponent/.test(m[1]) ? 'each_opponent' : /^each player/.test(m[1]) ? 'each_player' : 'target', n: 1, greatest: 'mv', ownQual: true }); }
   // "Target opponent exiles a creature they control" / "each opponent exiles …": that player chooses which (an edict)
   { const m = /^(target opponent|target player|each opponent|each player|that player|defending player) exiles (a|an|one|two|three) ([a-z ,]+?)(?: they control| of their choice)+$/.exec(w);
     if (m) return set('edict', { whose: /^each opponent/.test(m[1]) ? 'each_opponent' : /^each player/.test(m[1]) ? 'each_player' : /^target/.test(m[1]) ? 'target' : 'that', n: num(m[2]) || 1 }); }
@@ -574,6 +591,10 @@ function classify(e, rd, w, at, def, a) {
     // that permanent" (Detention Sphere): optional, the target's own words ("nonland", "not named <this card>") its filter's
     const d = /^(you may )?exile target (nonland )?([a-z]+) not named ([a-z0-9' ,-]+?) and all other ([a-z]+?)s? with the same name as that ([a-z]+)$/.exec(w);
     if (d && d[3] === d[5] && d[3] === d[6] && !f.all && def && d[4] === lc(def.name)) return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: false, thatPlayer: false, xTargets: false, sameName: 'all', sameKind: d[3], may: !!d[1] || undefined });
+    // T326 (Banishment): "exile target nonland permanent an opponent controls and all other nonland permanents your opponents control
+    // with the same name as that permanent until this enchantment leaves the battlefield": the same, the opponents' only, every one
+    // back when it leaves (effects.js exile: the until path exiles the others too, so they are its exileUntil)
+    if (/^exile target nonland permanent an opponent controls and all other nonland permanents your opponents control with the same name as that permanent until (?:this enchantment|~) leaves the battlefield$/.test(w) && rd.until === 'leaves' && !f.all) return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: true, thatPlayer: false, xTargets: false, sameName: 'opps', sameKind: 'nonland' });
     if (/^(?:you may )?exile target [^.]* and all other\b/.test(w)) { rd.unread = w; return set('unread'); } }
   // T323: "Exile enchanted creature and all Auras attached to it" (Flickerform): the host of this Aura and every Aura on it,
   // this one too (effects.js exile 'host_auras'); ctx.last = the host ("that card"), ctx.exiled = every card exiled this way
@@ -581,13 +602,16 @@ function classify(e, rd, w, at, def, a) {
   // T326 day D (Mysterio, Master of Illusion: "When Mysterio enters, create … tokens … Exile those tokens when Mysterio leaves the
   // battlefield."): the tokens this permanent's own abilities made while it was on the battlefield (Game#createToken madeBySrc;
   // effects.js exile 'src_tokens'), only in a leaves-the-battlefield trigger of a card that makes tokens
-  if (/^exile (?:those|the) tokens(?: when .+ leaves the battlefield)?$/.test(w) && a && a.trigger && a.trigger.event === 'ltb' && def && (def.abilities || []).some(x => x && x.trigger && x.trigger.event === 'etb' && (x.effects || []).some(y => y && y.op === 'create_token'))) return set('src_tokens');
+  // (T326, Dance of Many: "create a token that's a copy of target nontoken creature" … "exile the token": one token, a copy)
+  if (/^exile (?:those|the) tokens?(?: when .+ leaves the battlefield)?$/.test(w) && a && a.trigger && a.trigger.event === 'ltb' && def && (def.abilities || []).some(x => x && x.trigger && x.trigger.event === 'etb' && (x.effects || []).some(y => y && (y.op === 'create_token' || (y.op === 'copy_permanent' && /\bcreate an? token\b/i.test((y.text || '') + ' ' + (x.text || ''))))))) return set('src_tokens');
   // permanents on the battlefield
   const blinkWords = /\breturn (?:it|that card|those cards|them|the exiled cards?)\b[^.]*\bto the battlefield\b/.test(w);
   const anaphor = /^(?:you may )?exile (?:that creature|that land|that artifact|that enchantment|that permanent)\b/.test(w) ? 'that' : /^(?:you may )?exile (?:it|them)\b/.test(w) || /^then exile them again$/.test(w) ? 'it' : null;   // (e2: "then exile them again", Lae'zel's Acrobatics: what the return before it put back)
   if (f.types || f.or_self || f.all || f.sub || f.controller || f.text || who === 'any' || from === 'battlefield' || anaphor || /^(?:you may )?exile (?:target|another target|other target|up to|all|each|any number|two target|three target|x target)\b/.test(w))
     // e2 (Fortune, Velvet Repo Man): "exile it and up to one creature that saddled it this turn": this permanent and, at your
     // choice, one of the creatures that saddled it this turn (702.171b), the two exiled together (effects.js exilePermanents)
+    // T326 (Lagrella, the Magpie): "exile any number of other target creatures …": as many as the chooser likes (effects.js nT; set only so)
+    if (/^(?:you may )?exile any number of (?:other )?target\b/.test(w) && !e.target.n_targets) rd.anyNumber = true;
     return set('permanent', { blinkWords, anaphor, withSaddler: anaphor === 'it' && /^(?:you may )?exile it and up to one creature that saddled (?:it|this creature|~) this turn\b/.test(w) || undefined, targets: /\btarget\b/.test(at), theirs: f.controller === 'opp' || /\bopponent|you don'?t control\b/.test(lc(f.text)), thatPlayer: /\bthat player exiles\b/.test(w), xTargets: /\bx target\b/.test(w),
       // T326 (King Solomon's Frogs): "for each opponent, exile up to one target permanent that player controls …": one target
       // among each opponent's permanents, each its own choice (115.1; effects.js removeTargets)

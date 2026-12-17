@@ -111,6 +111,10 @@ function classify(e, rd, w0, a, def) {
   // copy that spell or ability twice …": one delayed trigger (effects.js form 'next_rr'); the data's condition is its head
   if (/^when you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn, copy that spell or ability twice\. you may choose new targets for the copies\.?$/.test(at.trim()) && (!e.condition || /^when you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn$/.test(lc(String(e.condition.text || '')).trim().replace(/[.,]$/, ''))))
     return set('next_rr', { what: 'spell_or_ability', condRead: !!e.condition });
+  // e2 (Pit Automaton): "When you next activate an exhaust ability that isn't a mana ability this turn, copy it. You may choose new
+  // targets for the copy.": one delayed trigger for the rest of the turn, used once (603.7c; effects.js form 'next_kind')
+  { const nk = /^when you next activate an? (exhaust|boast|loyalty) ability( that isn't a mana ability)? this turn, copy it\. you may choose new targets for the copy$/.exec(w);
+    if (nk) return set('next_kind', { kind: nk[1], noMana: !!nk[2], newTargets: 'may' }); }
   // T326 (Dig Up the Body): the data filed the Casualty line, reminder and all, as a branch of the spell's own ability with a
   // wordless copy under it: casualty's (def.casualty: Game#castable / cast copy the spell), never a copy of this ability's own
   if (!w && !lc(e.text).trim() && def && def.casualty && /^casualty (?:\d+|x)\b/.test(lc(a && a.text).trim())) return set('by', { by: 'casualty' });
@@ -335,7 +339,8 @@ function classify(e, rd, w0, a, def) {
   // copies if able without paying their mana costs." (Spelltwine): every card this ability exiled (ctx.exiled), each copy cast,
   // not optional ("if able": must, 608.2g / 117.1)
   if (/^copy those cards\. cast the copies if able without paying their mana costs$/.test(w) && a && (a.effects || []).filter(x => x && x.op === 'exile' && x !== e && x.target && x.target.n_targets).length >= 2) return set('cast_copy', { of: 'exiled', all: true, free: true, must: true });
-  if (/^copy (?:that|the exiled|those exiled|the) cards?\b|^copy each card exiled\b|^copy the card\b/.test(w)) return /\bcast the copy\b|\bmay cast (?:it|them|the copies)\b/.test(at) ? set('by', { by: 'cast_copy' }) : unread(w0);
+  // (e2: Panoptic Mirror: "you may copy a card exiled with this artifact", one of the cards it imprinted)
+  if (/^copy (?:that|the exiled|those exiled|the) cards?\b|^copy each card exiled\b|^copy the card\b|^(?:you may )?copy a card exiled with this (?:artifact|permanent|creature|enchantment)$/.test(w)) return /\bcast the copy\b|\bmay cast (?:it|them|the copies)\b/.test(at) ? set('by', { by: 'cast_copy' }) : unread(w0);
   // a target
   const m = /^copy (?:(any number of) )?target (.+)$/.exec(w);
   if (!m) return unread(w0);
@@ -432,7 +437,11 @@ function walkAbility(a, def) {
     const w = lc(e.text || '').replace(/\.$/, '');
     const subs = nx && nx.op === 'branch' && /^if you do$/i.test(String((nx.condition && nx.condition.text) || '').trim()) ? (nx.sub || []) : null;
     const said = subs && subs.map(x => lc(x.text || '').replace(/\.$/, '')).join(' ');
-    if (subs && /^(?:you may )?copy the exiled card$/.test(w) && said === 'you may cast the copy without paying its mana cost') {
+    if (subs && /^(?:you may )?copy (?:the exiled card|a card exiled with this (?:artifact|permanent|creature|enchantment))$/.test(w) && said === 'you may cast the copy without paying its mana cost') {
+      Object.assign(e.rd, { form: 'cast_copy', of: 'exiled_with', free: true }); delete e.rd.by;
+      Object.defineProperty(nx, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
+    } else if (/^(?:you may )?copy a card exiled with this (?:artifact|permanent|creature|enchantment)$/.test(w) && nx && nx.op === 'play_from_zone' && /^if you do$/i.test(String((nx.condition && nx.condition.text) || '').trim()) && /^you may cast the copy without paying its mana cost\.?$/.test(lc(nx.text || ''))) {
+      // e2 (Panoptic Mirror): the "if you do" filed on the cast itself; one card exiled with it (chosen), copied and cast
       Object.assign(e.rd, { form: 'cast_copy', of: 'exiled_with', free: true }); delete e.rd.by;
       Object.defineProperty(nx, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
     } else if (/^copy the exiled card$/.test(w) && nx && nx.op === 'play_from_zone' && /^you may cast the copy without paying its mana cost\.?$/.test(lc(nx.text || '')) && a.kind === 'triggered' && /\bthis turn\b/.test(lc(a.text || '')) && def && !def.isPermanent) {

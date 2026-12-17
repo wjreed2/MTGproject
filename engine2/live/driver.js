@@ -905,6 +905,8 @@ function makeDriver(c, port, hs) {
             const picks = named.length === n ? named : D.choose({ what: 'tap', purpose: 'cost', source: obj, cands, min: n, max: n, dflt,
               text: `${obj.def.name}: tap ${n === 1 ? 'which one' : 'which ' + n}${tapWords(rd, n)} to pay?${station ? ' (it gets charge counters equal to that creature\'s power)' : ''}` });
             info.tapOther = n === 1 ? picks[0] || dflt[0] : (picks.length === n ? picks : dflt);
+            // T326 (Mossbridge Troll): a total-power cost: a pick short of that power keeps the default
+            if (info.tapCands.power) { const pwr = [].concat(info.tapOther || []).reduce((t, o) => t + Math.max(0, (o.home || g).chars(o).power || 0), 0); if (pwr < info.tapCands.power) info.tapOther = dflt; }
           }
           // "Untap two tapped creatures you control" (Halo Fountain): the person picks which.
           if (info.extra && info.extra.untapCands && info.extra.untapCands.cands.length > info.extra.untapCands.n) {

@@ -99,7 +99,7 @@ function durationOf(c, whole, a, def, e) {
 function scopeOf(subj, e, a, def) {
   const s = subj.trim().replace(/^(then|and|if you do,|instead,?) /, '');
   const f = (a && a.applies_to) || (e.target && e.target.object) || null;
-  const nm = def ? lc(def.name).split(' // ')[0] : '', short = nm.split(/,| the /)[0];
+  const nm = def ? lc(def.name).split(' // ')[0] : '', short = nm.split(/,| of the | the /)[0];   // (e2: "Gideon" of Gideon of the Trials)
   if (/^(this (creature|land|artifact|permanent|enchantment|vehicle|equipment|token|card|aura|class|saga|planeswalker)|~|it|he|she)$/.test(s) && (!f || f.or_self) && !/^(it|he|she)$/.test(s)) return { k: 'self' };
   if (nm && (s === nm || s === short)) return { k: 'self' };
   if (/^(it|he|she|they|that (creature|land|permanent|artifact|token|card|enchantment)|those (creatures|permanents|lands|tokens)|the (token|creature|chosen permanents?)|each of (them|those creatures))$/.test(s)) return (f && f.or_self && !f.types && /^(it|he|she)$/.test(s) && !/\btarget\b/.test(lc(a && a.text))) ? { k: 'self' } : { k: 'it' };
@@ -164,7 +164,7 @@ function readClause(c0, quotes, e, a, def, whole) {
   // (T326 day C, Lizard, Connors's Curse: a short name that is also the subtype the effect gives, "becomes a green Lizard creature",
   // stays a word)
   const subWord = sh => !!(e && e.becomes && [].concat(e.becomes.sub || []).some(x => lc(x) === sh));
-  if (nm) c = c.split(nm).join('~'); { const sh = nm.split(/,| the /)[0]; if (sh && sh.length > 3 && sh !== nm && !subWord(sh)) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
+  if (nm) c = c.split(nm).join('~'); { const sh = nm.split(/,| of the | the /)[0]; if (sh && sh.length > 3 && sh !== nm && !subWord(sh)) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
   const sp = {}; let still = false;
   // the cost, the trigger's head and the chapter number are not the sentence
   c = c.replace(/^(?:[ivx]+(?:, [ivx]+)* — )/, '').replace(/^[a-z' ]{3,30} — /, '');
@@ -370,6 +370,9 @@ function readAbility(a, def) {
     if (e.rd && e.rd.form && e.rd._t === (a.text || '').length) continue;
     const own = lc(e.text || '').replace(/[.]+$/, '').trim();
     if (e.op === 'set_pt' && require('./set_pt').early(e, a, def)) continue;
+    // T326 (Sparkshaper Visionary): "choose any number of target planeswalkers you control. Until end of turn, they become 3/3 …": the
+    // pick step (its targets the shape after it acts on: effects.js 'pick_targets' ctx.last)
+    if (e.op === 'change_type' && /^choose any number of target planeswalkers you control$/.test(own) && e.target && e.target.object && e.target.object.controller === 'you' && list.some(x => x !== e && x.op === 'set_pt')) { put(e, { form: 'pick_targets', kind: 'planeswalker', whose: 'you', _t: (a.text || '').length }); continue; }
     // T326 day A (Illithid Harvester): "turn any number of target tapped nontoken creatures face down. They're 2/2 Horror creatures."
     // filed as a change_type and a set_pt: the targets turned face down (701.40) as the effect says they are (708.2a), the set_pt
     // its second half (form 'part')

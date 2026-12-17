@@ -28,6 +28,9 @@ function read(e, a, def, where) {
     // T326 batch 11 (Elderscale Wurm): "[as long as you have N or more life, ]damage that would reduce your life total to less than N
     // reduces it to N instead": read/prevent_damage.js's floor (def.rdPrev, prevent.js floor), its condition with it
     { const pr = require('./prevent_damage').readLine(at, def || {}); if (pr && pr.form === 'floor') { rd.form = 'by'; rd.by = 'prevent_damage'; rd.condRead = true; return rd; } }
+    // T326 (Blood Scrivener): "If you would draw a card while you have no cards in hand, instead you draw two cards and you lose 1 life":
+    // the draw replacement's own loss (read/replacement.js draw { lose }, Game#drawReplaced)
+    if (/^if you would draw a card while you have no cards in hand, instead you draw \w+ cards and you lose \w+ life\.?$/.test(lc(at).trim())) { rd.form = 'by'; rd.by = 'replacement'; return rd; }
     rd.form = 'replace'; rd.unread = 'replacement: ' + lc(at).slice(0, 70); return rd;
   }
   if ((m = /\bexchange (your|target opponent's) life total with (?:this creature|~|[a-z ,'-]+?)'s (toughness|power)\b/.exec(all + ' ' + lc(at)))) { rd.form = 'exchange_stat'; rd.who = m[1] === 'your' ? 'you' : 'aim'; rd.stat = m[2]; return rd; }
@@ -70,6 +73,13 @@ function read(e, a, def, where) {
   if (atkTrig && /^(?:and |then )?the attacking player loses (?:\w+|x) life$/.test(w.replace(/\.$/, ''))) {
     G.common(e, w, rd, at); if (rd.unread && !/^who: /.test(rd.unread)) return rd;
     delete rd.unread; rd.who = 'that'; rd.thatIs = 'attacker'; return rd;
+  }
+  // T326: "Whenever this creature is dealt combat damage, you gain that much life and attacking player loses that much life"
+  // (Souls of the Faultless): the attacking player is the active player in combat (506.2; effects.js thatSeat 'combat_attacker'),
+  // never a target, whoever the data names
+  if (!atkTrig && /\bcombat damage\b/.test(lc(at)) && /^(?:and |then )?(?:the )?attacking player loses (?:\w+|x|that much) life$/.test(w.replace(/\.$/, ''))) {
+    G.common(e, w, rd, at); if (rd.unread && !/^who: /.test(rd.unread)) return rd;
+    delete rd.unread; rd.who = 'that'; rd.thatIs = 'combat_attacker'; return rd;
   }
   // T114: "defending player loses N life" on an attack trigger: the player the attacking creature attacks (effects.js thatSeat,
   // rd.thatIs 'defending': F.defendingGame), never the event's other player (a forwarded attack's `opp` is the ATTACKING

@@ -22,7 +22,9 @@ function readAbility(text) {
   if (m[4].trim()) rd.unread = m[4].trim();                                   // "This ability costs {1} less ..."
   else if (n.kind === 'variable') {
     const F = require('../filter');
-    if (/\broll a d\d+\b/.test(m[1]) || !F.countable(n)) rd.unread = 'monstrosity x, where x is ' + n.formula;
+    // (e2 Clay Golem: "{6}, Roll a d8: Monstrosity X, where X is the result": the die the cost rolled, Game#activate obj.costRoll)
+    if (/\broll a d\d+\b/.test(m[1]) && /^the result$/.test(n.formula.trim())) rd.n = 'roll';
+    else if (/\broll a d\d+\b/.test(m[1]) || !F.countable(n)) rd.unread = 'monstrosity x, where x is ' + n.formula;
   }
   return { rd, n, words: 'Monstrosity ' + m[2].toUpperCase() + (m[3] ? ', where X is ' + m[3].trim() : '') };
 }

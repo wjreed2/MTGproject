@@ -12,6 +12,7 @@
 //            'rest'         "Each player chooses a creature they control. Destroy the rest." (each player keeps one)
 //            'except_chosen' "Destroy all creatures except creatures chosen this way" (the choose before it set ctx.spared)
 //            'power_floor'  "Destroy each creature with power greater than target creature's power" (Fell the Mighty)
+//            'granter'      the permanent granting this ability (the data's "the granting Aura"; effects.js ctx.rec.granter)
 //            'by'           another part's code does this clause (`by`: 'umbra' = totem armor's own replacement, Game#umbraSave)
 //            'unread'       not understood: the handler records a gap and does nothing
 //   may      the controller chooses on resolution whether to destroy ("you may destroy")
@@ -90,6 +91,10 @@ function nounFilter(n) {
   if (T[w]) return { types: [T[w]] };
   const m = /^non(land|creature|artifact) (permanent|creature)$/.exec(w);
   if (m) return { types: [m[2]], text: 'non' + m[1] };
+  // e2 (Deadly Vanity): "creature or planeswalker", "creatures and planeswalkers": either card type (filter.js types: any of them)
+  const two = /^([a-z]+?)(?:ies|s)? (?:or|and) ([a-z]+)$/.exec(w);
+  if (two) { const a = T[two[1]], b = T[two[2]];
+    if (a && b && a !== 'permanent' && b !== 'permanent' && a !== b) return { types: [a, b] }; }
   return null;
 }
 
@@ -129,6 +134,9 @@ function classify(e, rd, w0, at, def, a, own) {
     if (om && ty && (ty === om[1] || ty === om[2]) && (w === 'destroy all ' + om[1] + 's or all ' + om[2] + 's' || /^[a-z]+s destroyed this way can'?t be regenerated$/.test(w))) w = 'destroy all ' + ty + 's' + (ty === om[3] ? ". they can't be regenerated" : ''); }
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // T326: a granted ability naming the permanent that grants it ("Enchanted creature … has '{T}: … destroy Heliod's
+  // Punishment.'", the data's target "the granting Aura"): that permanent (Game#grantedAbilities rec.granter)
+  if (/^the granting (?:aura|equipment|permanent)$/.test(lc(f.text)) && def && def.name && w.replace(/[."]+$/, '').replace(/^(?:then )?/, '').replace(e.condition && e.condition.text ? lc(e.condition.text) + ', ' : '\u0000', '') === 'destroy ' + lc(def.name)) return set('granter');
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   rd.may = /^(?:then )?you may (?:\w+ )?destroy\b/.test(w) || /^(?:then )?you may destroy\b/.test(own);
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of (?:other )?target\b/.test(w);
@@ -146,6 +154,9 @@ function classify(e, rd, w0, at, def, a, own) {
   if (/^(?:then )?destroy that permanent$/.test(w) && /\ba permanent'?s ability is countered this way,? destroy that permanent\b/.test(at)) return set('countered', { targets: false, anaphor: 'that' });
   rd.thatPlayer = /\bthat player destroys\b/.test(w);
   rd.anyNumber = /\bany number of (?:other )?target\b/.test(w);
+  // T326 (Path of Mettle // Metzali): "Choose a creature at random that attacked this turn. Destroy that creature.": not a target;
+  // one of every player's creatures that attacked this turn, at random (effects.js destroy rand_attacked)
+  if (/^choose a creature at random that attacked this turn\.? destroy that creature$/.test(w)) return set('rand_attacked', { targets: false });
   // T326: "choose target nonland permanent you control and up to two target nonland permanents you don't control. Destroy one of
   // them at random." (Capricious Efreet): the targets, then one of those still legal at random (effects.js destroy rand_of)
   { const m = /^choose target (nonland )?permanent you control and up to (\w+) target (nonland )?permanents you don'?t control; one of them at random$/.exec(lc(f.text || '').trim());

@@ -232,13 +232,16 @@ function classify(e, rd, w0, a) {
   if (xIs) { if (!rd.mv || rd.mv.n !== 'x') return unread(w0); rd.mv.n = { q: amt(xIs) }; }
   rest = rest.replace(/ with \{x\} in its mana cost$/, () => { rd.hasX = true; return ''; });
   rest = rest.replace(/ \[?that wasn'?t cast from its owner'?s hand\]?$/, () => { rd.notFromHand = true; return ''; });
+  // T326: "Counter target spell with the chosen name" (Declaration of Naught: "As this enchantment enters, choose a card name"):
+  // the name this permanent chose (obj.chosenName; effects.js csFits)
+  rest = rest.replace(/ with the chosen name$/, () => { rd.chosenName = true; return ''; });
   rest = rest.replace(/ (you don'?t control|an opponent controls|your opponents control|you control)$/, (x, c) => { rd.ctl = c === 'you control' ? 'you' : 'opp'; return ''; });
   // "spell that targets you / a creature / a permanent you control"
   { const t = / that targets (.+)$/.exec(rest);
     if (t) { const v = AIMS[t[1]]; if (!v) return unread(w0); rd.aimsAt = [].concat(v); rest = rest.slice(0, t.index); } }
   if (/\b(?:that|which|whose|with|without|cast|wasn'?t|named|of the chosen|chosen)\b/.test(rest)) return unread(w0);
   if (!nounList(rest.trim(), rd)) return unread(w0);
-  if (!rd.spells && (rd.mv || rd.ptMax != null || rd.aimsAt || rd.onlyIf || rd.hasX || rd.notFromHand)) return unread(w0);
+  if (!rd.spells && (rd.mv || rd.ptMax != null || rd.aimsAt || rd.onlyIf || rd.hasX || rd.notFromHand || rd.chosenName)) return unread(w0);
   return set('target');
 }
 

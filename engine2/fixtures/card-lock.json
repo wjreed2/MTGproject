@@ -196,8 +196,7 @@
    "hash": "74617ff446bab436140f19036e620c7b8e7f08b1",
    "problems": {
     "Aeon Chronicler": [
-     "the deck check never saw this work: Whenever a time counter is removed from this card while it's exiled, draw a card.",
-     "the engine can't yet do: Aeon Chronicler's power and toughness are each equal to the number of cards in your hand. Suspend X—{X}{3}{U}. X can't be 0. Whenever a time counter is removed from this card while it's exiled, draw a card."
+     "the deck check never saw this work: Whenever a time counter is removed from this card while it's exiled, draw a card."
     ],
     "Aminatou's Augury": [
      "the deck check never saw this work: Until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost."
@@ -1544,9 +1543,7 @@
      "the deck check never saw this work: When this creature is turned face up, destroy target artifact or enchantment an opponent controls."
     ],
     "Ashcloud Phoenix": [
-     "the deck check never saw this work: Morph {4}{R}{R} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)",
-     "the deck check never saw this work: When this creature is turned face up, it deals 2 damage to each player.",
-     "the engine can't yet do: Morph {4}{R}{R} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)"
+     "the deck check never saw this work: Morph {4}{R}{R} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)"
     ],
     "Boltbender": [
      "the deck check never saw this work: When this creature is turned face up, you may choose new targets for any number of other spells and/or abilities."
@@ -1582,10 +1579,6 @@
     ],
     "Nervous Gardener": [
      "the deck check never saw this work: When this creature is turned face up, search your library for a land card with a basic land type, reveal it, put it into your hand, then shuffle."
-    ],
-    "Obscuring Aether": [
-     "the deck check never saw this work: {1}{G}: Turn this enchantment face down.",
-     "the engine can't yet do: {1}{G}: Turn this enchantment face down."
     ],
     "Printlifter Ooze": [
      "the deck check never saw this work: Whenever this creature or another creature you control is turned face up, create a 0/0 green Ooze creature token with trample."
@@ -1845,11 +1838,6 @@
     "Arcane Endeavor": [
      "the deck check never saw this work: Then you may cast an instant or sorcery spell with mana value less than or equal to the other result from your hand without paying its mana cost.",
      "the engine can't yet do: Then you may cast an instant or sorcery spell with mana value less than or equal to the other result from your hand without paying its mana cost."
-    ],
-    "Clay Golem": [
-     "the deck check never saw this work: {6}, Roll a d8: Monstrosity X, where X is the result.",
-     "the engine can't yet do: {6}, Roll a d8: Monstrosity X, where X is the result.",
-     "the engine can't yet do: {6}, Roll a d8: Monstrosity X, where X is the result. Berserk — When this creature becomes monstrous, destroy target permanent."
     ],
     "Extract Brain": [
      "the deck check never saw this work: You may cast a spell from among them without paying its mana cost.",

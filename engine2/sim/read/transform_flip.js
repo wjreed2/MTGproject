@@ -46,7 +46,7 @@ const RULES = [
   // T326 day A (Ixidron): "As this creature enters, turn all other nontoken creatures face down." (every player's; 2/2 face-down
   // creatures, 708.2a; a double-faced one can't be, 708.2b)
   [/^turn all other nontoken creatures face down$/, () => ({ form: 'face_down', may: false, scope: { k: 'each', other: true, nontoken: true } })],
-  [/^(you may )?turn (this creature|it|this permanent) face down$/, m => ({ form: 'face_down', may: !!m[1], scope: { k: m[2] === 'it' ? 'it' : 'self' } })],
+  [/^(you may )?turn (this creature|it|this permanent|this enchantment|this artifact|~) face down$/, m => ({ form: 'face_down', may: !!m[1], scope: { k: m[2] === 'it' ? 'it' : 'self' } })],   // (e2 Obscuring Aether: this enchantment)
   // T326: "Turn target creature face down. It's a 2/2 Cyberman artifact creature." (Cyber Conversion): a target turned face down
   // (701.40) with the characteristics the effect gives it (708.2a: those, not the plain 2/2's); it is turned face up only by
   // its own morph / disguise cost (Game#faceUpCost)
@@ -85,6 +85,10 @@ function readOne(e, a, def) {
   const own = norm(e.text || '', def), whole = lc(a.text || '');
   if (/^this (?:case|~) becomes solved$/.test(own) && def && (def.subtypes || []).includes('Case')) return { form: 'solve', _t: t };   // e2 (the Cases: cards.js's solve record, 719.3b)
   for (const [re, by] of BY) if (re.test(own) || (!own && re.test(whole))) return { form: 'by', by, _t: t };
+  // e2 (Ashcloud Phoenix): the bare keyword line "Morph {4}{R}{R}" filed as an activated transform_flip: the keyword's (its own
+  // face-up cost, read/keyword.js faceUpKw; Game#faceUpCost)
+  { const km = /^(morph|megamorph|disguise) ((?:\{[^}]+\})+)$/i.exec(String(a.text || '').trim().replace(/\.$/, ''));
+    if (km && def) { const fu = require('./keyword').faceUpKw(def); if (fu && fu.cost && fu.kind === km[1].toLowerCase() && String(fu.cost).toUpperCase().replace(/\s/g, '') === km[2].toUpperCase()) return { form: 'by', by: 'keyword', _t: t }; } }
   // T39: "This creature enters prepared." filed as a transform_flip holding its reminder (Emeritus of Woe): a prepare card's
   // own designation as it enters (cards.js def.entersPrepared, Game#move; 722.3a)
   if (def && def.prepDef && def.entersPrepared && /^(?:(?:~|this creature) )?enters prepared(?:$|:)/.test(own)) return { form: 'by', by: 'keyword', _t: t };
