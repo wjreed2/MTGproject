@@ -1412,9 +1412,6 @@
   "precon-brimaz-battles": {
    "hash": "a2b38113cc55138d9498cc2f922ca6152800a879",
    "problems": {
-    "Blight Titan": [
-     "the deck check never saw this work: Whenever this creature enters or attacks, mill two cards, then incubate X, where X is the number of creature cards in your graveyard."
-    ],
     "Coveted Jewel": [
      "the deck check never saw this work: Untap it."
     ],
