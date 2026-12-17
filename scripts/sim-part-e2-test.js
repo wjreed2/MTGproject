@@ -516,5 +516,22 @@ row('Storyweave', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Isengard Unleashed: this turn your sources deal triple damage to opponents and their permanents");
+row('Isengard Unleashed', () => {
+  const H = mk({ me: ['Isengard Unleashed', 'Lightning Bolt', 'Shock'], op: ['Lightning Bolt', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'), op = H.G('op');
+  const cw = H.put('op:Craw Wurm');
+  H.cast('me:Isengard Unleashed');
+  let life = op.you.life;
+  H.cast('me:Lightning Bolt', { aim: 'player:op' });
+  check('a Bolt at the opponent: 9', op.you.life === life - 9, [life, op.you.life]);
+  H.cast('me:Shock', { aim: cw });
+  check('a Shock at their 6/4: 6 damage, it dies', cw.zone === 'graveyard', [cw.zone, cw.damage]);
+  life = me.you.life;
+  H.cast('op:Lightning Bolt', { aim: 'player:me' });
+  check("the opponent's Bolt at you: 3", me.you.life === life - 3, [life, me.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
