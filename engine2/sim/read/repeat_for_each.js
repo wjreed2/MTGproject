@@ -58,6 +58,15 @@ function readWords(s, e, a, kind, def) {
   // e2 (Topography Tracker): "instead it explores, then it explores again": the explore replacement (read/explore.js TWICE;
   // effects.js explore doubles each explore)
   if (require('./explore').TWICE.test(String((a && a.text) || '').trim())) return { form: 'by', by: 'explore' };
+  // e2 (Oversimplify): "Exile all creatures. Each player creates a 0/0 green and blue Fractal creature token and puts a number of
+  // +1/+1 counters on it equal to the total power of creatures they controlled that were exiled this way.": one reading of both
+  // sentences (effects.js 'oversimplify': each player's total, last known power as they left, 608.2h); the exile before it and
+  // the steps under it are this reading's
+  if (/^exile all creatures\. each player creates a 0\/0 [a-z ]+ fractal creature token and puts a number of \+1\/\+1 counters on it equal to the total power of creatures they controlled that were exiled this way\.?$/.test(lc(a && a.text).trim())
+    && sub.length === 2 && sub0.op === 'create_token' && sub0.token && sub[1].op === 'put_counter') {
+    const ex = ((a && a.effects) || []).filter(x => x && x.op === 'exile');
+    if (ex.length === 1) { for (const x of [ex[0], sub0, sub[1]]) Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+      return { form: 'oversimplify' }; } }
   // e2 (Chaos Defiler): "for each opponent, choose a nonland permanent that player controls. Destroy one of them chosen at
   // random.": a choice (not a target) among each opponent's nonland permanents, then one of the chosen destroyed at random
   // (effects.js 'choose_destroy_random'); the destroy under it is this reading's

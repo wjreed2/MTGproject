@@ -7975,6 +7975,17 @@ const OPS = {
     // the forms runList acts on itself (shares_type, colour_counter, removed_ctl_token) never reach here
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
     const sub0 = (e.sub || [])[0];
+    if (rd.form === 'oversimplify') {                                             // e2 (Oversimplify: read/repeat_for_each.js)
+      if (ctx.announcing) return false;
+      const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
+      const sum = new Map(seats.map(h => [h, 0]));
+      // (their powers as they all were before any left: one exile of all at once)
+      const all = seats.flatMap(h => h.bf.filter(o => h.isCreature(o)).map(o => [h, o, (o.home || h).chars(o).power | 0]));
+      for (const [h, o, pw] of all) if (o.zone === 'battlefield') { (o.home || h).move(o, 'exile'); if (o.zone === 'exile') { sum.set(h, sum.get(h) + Math.max(0, pw)); (ctx.exiled = ctx.exiled || []).push(o); } }
+      const td = tokenDef(sub0.token);
+      for (const h of seats) { const t = h.createToken(td, {}); if (!t) continue; const n = sum.get(h); if (n > 0) h.addCounter(t, '+1/+1', n); h.note(`    ${h.name} creates a Fractal with ${n} +1/+1 counter${n === 1 ? '' : 's'}`); }
+      return true;
+    }
     if (rd.form === 'choose_destroy_random') {                                    // e2 (Chaos Defiler: read/repeat_for_each.js)
       if (ctx.announcing) return false;
       const picks = [];

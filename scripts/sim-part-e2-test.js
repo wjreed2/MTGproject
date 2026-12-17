@@ -1798,5 +1798,18 @@ row('Skullport Merchant', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Oversimplify: exile all creatures; each player creates a 0/0 Fractal with +1/+1 counters equal to the total power of their creatures exiled this way');
+row('Oversimplify', () => {
+  const H = mk({ me: ['Oversimplify', 'Hill Giant'], op: ['Craw Wurm', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'), c = H.G('op2');
+  const hg = H.put('me:Hill Giant'), cw = H.put('op:Craw Wurm'), go = H.put('op:Gray Ogre');
+  H.cast('me:Oversimplify');
+  const fr = h => h.bf.filter(o => h.isCreature(o));
+  check('all three creatures exiled', [hg, cw, go].every(o => o.zone === 'exile'), [hg.zone, cw.zone, go.zone]);
+  check('me: a Fractal with 3 counters (the Hill Giant); op: 8 (Craw Wurm 6 + Gray Ogre 2)', fr(g).length === 1 && g.chars(fr(g)[0]).power === 3 && fr(a).length === 1 && a.chars(fr(a)[0]).power === 8, [fr(g).map(o => g.chars(o).power), fr(a).map(o => a.chars(o).power)]);
+  check('op2 (nothing exiled): a 0/0 Fractal, which dies', fr(c).length === 0 && H.log(/op2 creates a Fractal with 0/).length === 1, [fr(c).length, H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
