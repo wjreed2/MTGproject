@@ -6748,6 +6748,16 @@ const OPS = {
         return OPS.reanimate(g, Object.assign({}, e, { op: 'reanimate', zone_from: 'exile' }), ctx);
       case 'put': return putOf(g, e, ctx, rd, f);
       case 'owner_put': case 'each_put_hand': return false;   // runList does these (the other player acts)
+      case 'own_exile_hand': {
+        // e2 (read/play_from_zone.js, Karn, the Great Creator −2): a face-up card of that type you own in your exile, chosen, into your hand
+        if (ctx.announcing) return false;
+        const cands = g.you.exile.filter(o => !o.faceDown && !o.stolen && (rd.types || []).some(t => o.def.types.has(t)));
+        if (!cands.length) { g.note('    no face-up card of that kind in exile'); return false; }
+        const pick = ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, 1, 'hand') : g.pilot.chooseCards(g, cands, 1, 'hand')) || []).find(o => cands.includes(o));
+        if (!pick) return false;
+        g.note(`    puts ${pick.def.name} from exile into the hand`); g.move(pick, 'hand'); ctx.last = [pick];
+        return true;
+      }
       case 'search_instead': {
         // e2 (read/play_from_zone.js, From Father to Son): the search before it, its card onto the battlefield instead of the hand
         const p0 = rd.searchEff; if (!p0) return skip(g, ctx, 'search instead: no search');

@@ -364,6 +364,13 @@ function classify(e, rd, w, at, def, a) {
       const r0 = p0 && require('./search_library').read(p0, a, def);
       if (r0 && !r0.unread && r0.form === 'search' && r0.n === 1 && r0.to === 'hand' && br.condition && require('./branch').isRead(br.condition)) {
         rd.form = 'search_instead'; rd.tapped = !!sm[1]; Object.defineProperty(rd, 'searchEff', { value: p0, enumerable: false, configurable: true, writable: true }); return; } } }
+  // e2 (Karn, the Great Creator −2: "You may reveal an artifact card you own from outside the game or choose a face-up artifact card you
+  // own in exile. Put that card into your hand."): a Commander game has no cards outside the game (read/reveal.js 'outside'), so one
+  // face-up card of that type you own in your exile, chosen (may), into your hand ('own_exile_hand'); the reveal before it is this
+  { const om = /(?:^|[.:] )you may reveal an? ([a-z]+) card you own from outside the game or choose a face-up ([a-z]+) card you own in exile\. put that card into your hand\.?$/.exec(at);
+    if (om && om[1] === om[2] && /^put that card into your hand$/.test(w) && ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'land'].includes(om[1])) {
+      for (const x of listOf(a && a.effects, [])) if (x !== e && x.op === 'reveal' && /\bfrom outside the game or choose a face-up\b/i.test(String(x.text || ''))) try { Object.defineProperty(x, 'rdBy', { value: 'play_from_zone', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }
+      rd.form = 'own_exile_hand'; rd.types = [om[1]]; rd.may = true; return; } }
   // e2 (Eureka): "Starting with you, each player may put a permanent card from their hand onto the battlefield. Repeat this process
   // until no one puts a card onto the battlefield": Show and Tell's put (pool 'each_hand'), one card each in turn order from you,
   // each entering as it is put, round after round until a whole round puts none (rd.repeat)

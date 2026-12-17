@@ -273,5 +273,25 @@ row('Pigment Wrangler', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Karn, the Great Creator: −2 a face-up artifact card you own in exile into your hand (no cards outside the game); +1');
+row('Karn −2', () => {
+  const H = mk({ me: ['Karn, the Great Creator', 'Ornithopter', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const k = H.put('me:Karn, the Great Creator');
+  const orn = H.put('me:Ornithopter', 'exile'), ogre = H.put('me:Gray Ogre', 'exile');
+  const r = H.activate('me:Karn, the Great Creator', 1, { loyalty: true });
+  check('−2 activated', r === true && k.counters && k.counters.loyalty === 3, [r, k.counters]);
+  check('Ornithopter (an artifact card) from exile into hand', orn.zone === 'hand', [orn.zone, H.log(/Karn|Ornithopter|exile/, 6)]);
+  check('Gray Ogre (not an artifact) stays in exile', ogre.zone === 'exile', ogre.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Karn +1', () => {
+  const H = mk({ me: ['Karn, the Great Creator', 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Karn, the Great Creator'); H.put('me:Sol Ring');
+  H.activate('me:Karn, the Great Creator', 0, { loyalty: true, aim: 'me:Sol Ring' });
+  check('+1: Sol Ring an artifact creature 1/1', H.G('me').isCreature(H.ref('me:Sol Ring').o) && H.pt('me:Sol Ring') === '1/1', [H.pt('me:Sol Ring'), H.log(/Karn|Sol Ring/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
