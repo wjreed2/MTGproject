@@ -16421,5 +16421,26 @@ for (const [two, want] of [[true, true], [false, false]]) row(`Path of Mettle: a
   check(want ? 'transformed' : 'not transformed', (p.def.name === 'Metzali, Tower of Triumph') === want, [p.def.name, H.log(/attack|transform|Path/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Evolving Door: "{1}, {T}, Sacrifice a creature: Count the colors of the sacrificed creature, then search your library for a creature
+// card that's exactly that many colors plus one. Exile that card, then shuffle. You may cast the exiled card." (read/search_library.js
+// find.sacColorsPlus))
+console.log("Evolving Door: sacrifice a creature: search for a creature card of exactly its color count plus one, exile it, you may cast it");
+for (const ai of [true, false]) row(`sacrifice Gray Ogre (one color): Watchwolf (two) is found and exiled, Hill Giant (one) and Craw Wurm are not, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Evolving Door', 'Gray Ogre', 'Watchwolf', 'Hill Giant', 'Craw Wurm'], op: [], op2: [] }, { ai, cards });
+  const d = H.put('me:Evolving Door'), gb = H.put('me:Gray Ogre'); H.settle();
+  const ww = H.find('me:Watchwolf');
+  if (!ai) { H.ans.sacrifice = { seq: [['Gray Ogre']] }; H.ans.search = { seq: [['Watchwolf']] }; H.ans.may = false; }
+  H.activate('me:Evolving Door', 0, { keepTurn: true, pool: ['C'] });
+  check('Gray Ogre sacrificed', gb.zone === 'graveyard', gb.zone);
+  check('Watchwolf left the library (exiled, or cast from exile)', ww.zone === 'exile' || ww.zone === 'battlefield', [ww.zone, H.log(/Door|Watchwolf|search|exile/i, 6), H.asked]);
+  check('Hill Giant and Craw Wurm still in the library', H.z('me', 'library').includes('Hill Giant') && H.z('me', 'library').includes('Craw Wurm'), H.z('me', 'library'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Evolving Door: sacrifice Watchwolf (two colors): no three-color creature in the library: nothing found", () => {
+  const H = mk({ me: ['Evolving Door', 'Watchwolf', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Evolving Door'); const ww = H.put('me:Watchwolf'); H.settle();
+  H.activate('me:Evolving Door', 0, { keepTurn: true, pool: ['C'] });
+  check('Watchwolf sacrificed, Hill Giant stays in the library', ww.zone === 'graveyard' && H.z('me', 'library').includes('Hill Giant'), [ww.zone, H.z('me', 'library'), H.log(/Door|search/i, 4)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

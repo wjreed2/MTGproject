@@ -6405,6 +6405,9 @@ const OPS = {
       if (rd.zones.includes('graveyard')) pool = pool.concat(lib.you.graveyard);
       if (rd.zones.includes('hand')) pool = pool.concat(lib.you.hand);
       let cands = pool.filter(o => RSL.fits(rd.find, defNow(g, o), env));
+      // T326 (Evolving Door, find.sacColorsPlus): exactly the sacrificed creature's number of colors (as it is now: in the graveyard) plus N
+      if (rd.find && rd.find.sacColorsPlus != null) { const so = ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor); if (!so || !so.def) { g.skip(cardName(ctx), 'search: no sacrificed creature on record'); cands = []; } else {
+        const nc = o => new Set((((o.home || g).chars ? (o.home || g).chars(o).colors : null) || o.def.colors || [])).size, want = nc(so) + rd.find.sacColorsPlus; cands = cands.filter(o => nc(o) === want); } }
       // T326 (Auratouched Mage, find.enchantSrc): an Aura the source could wear (303.4; it gone, any Aura card of the kind)
       if (rd.find && rd.find.enchantSrc && ctx.src && ctx.src.zone === 'battlefield') { const host = ctx.src, hh = host.home || g; cands = cands.filter(o => o.def.isAura && hh.enchantOk(Object.assign({}, o, { home: g, attachedTo: null, zone: 'stack' }), host, { untargeted: true }) === true); }
       let n = rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n === 'amt' ? F.quantity(g, rd.nAmt, ctx, null) : rd.n;
