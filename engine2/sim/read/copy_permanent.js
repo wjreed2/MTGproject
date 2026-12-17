@@ -122,6 +122,11 @@ function read(e, a, def, where, ptext, prev, effs) {
   const aw = lc(at).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
   const unread = w => { rd.unread = String(w).slice(0, 140); return rd; };
   where = where || (a && a.kind === 'replacement' ? 'replacement' : a && a.kind === 'triggered' ? 'triggered' : a ? a.kind : '');
+  // ── e2 (Assimilation Aegis): "Whenever this Equipment becomes attached to a creature, for as long as this Equipment remains
+  //    attached to it, that creature becomes a copy of a creature card exiled with this Equipment": the creature it is attached to,
+  //    a copy while it stays attached (copy-fx.js until.attachedBy); the data's condition is the duration (condRead) ──
+  if (/^that creature becomes a copy of a creature card exiled with (?:this equipment|~)$/.test(t) && /^whenever (?:this equipment|~) becomes attached to a creature, for as long as (?:this equipment|~) remains attached to it, that creature becomes a copy\b/.test(aw)) {
+    rd.form = 'become_attached'; rd.condRead = true; return rd; }
   // ── T169: "[As long as this Equipment is attached to a creature, ]the first time you would create one or more tokens each turn,
   //    you may instead create that many tokens that are copies of equipped creature / enchanted permanent" (Mirrormind Crown,
   //    Moonlit Meditation; 614.1a): form 'first_tokens' (Game#rules tokenCopyFirst, effects.js makeTokens) ──

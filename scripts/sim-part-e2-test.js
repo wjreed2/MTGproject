@@ -2495,6 +2495,22 @@ row('Symbiote Spider-Man finds a Hill Giant: it connects and looks at that many 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Assimilation Aegis: exiles a creature until it leaves; the creature it is attached to is a copy of the exiled card while attached');
+row('Assimilation Aegis: exile a Serra Angel, equip the Hill Giant, move to the Gray Ogre, then lose the Aegis', () => {
+  const H = mk({ me: ['Assimilation Aegis', 'Hill Giant', 'Gray Ogre'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre'), sa = H.put('op:Serra Angel'); H.settle();
+  const ae = H.cast('me:Assimilation Aegis', { pool: ['C', 'W', 'U'], aim: 'op:Serra Angel' }); H.settle();
+  check('Serra Angel exiled with the Aegis', sa.zone === 'exile' && sa.exiledWith === ae, [sa.zone, H.log(/Aegis|Serra/i, 6)]);
+  g.pilot.chooseEquipTarget = () => hg;
+  const r1 = H.activate('me:Assimilation Aegis', 0, { pool: ['C', 'C'], aim: 'me:Hill Giant' }); H.settle();
+  check('equipped Hill Giant is a Serra Angel 4/4 with flying', r1 === true && ae.attachedTo === hg && hg.def.name === 'Serra Angel' && g.chars(hg).power === 4 && g.hasKw(hg, 'flying'), [r1, ae.attachedTo && ae.attachedTo.def.name, hg.def.name, H.log(/Aegis|copy|equip/i, 6)]);
+  const r2 = H.activate('me:Assimilation Aegis', 0, { pool: ['C', 'C'], aim: 'me:Gray Ogre' }); H.settle();
+  check('moved: the Hill Giant is itself again, the Gray Ogre a Serra Angel', r2 === true && ae.attachedTo === go && hg.def.name === 'Hill Giant' && go.def.name === 'Serra Angel', [r2, hg.def.name, go.def.name]);
+  g.move(ae, 'graveyard'); g.flush(); H.settle();
+  check('the Aegis left: the Ogre is itself, the Serra Angel returns', go.def.name === 'Gray Ogre' && sa.zone === 'battlefield', [go.def.name, sa.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

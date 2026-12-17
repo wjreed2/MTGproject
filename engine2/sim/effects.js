@@ -12309,6 +12309,19 @@ function copyPermanent(g, e, ctx) {
     g.note(`    the next ${rd.types.join(' or ')} to enter this turn will be copies of ${orig.def.name}`);
     return true;
   }
+  if (rd.form === 'become_attached') {   // e2 (Assimilation Aegis, read/copy_permanent.js): the equipped creature, while it stays equipped
+    if (ctx.announcing) return false;
+    const eq = ctx.src, host = eq && eq.zone === 'battlefield' ? eq.attachedTo : null, h = host && (host.home || g);
+    if (!host || host.zone !== 'battlefield') return false;
+    const cands = [].concat(...(g.table ? g.table.games : [g]).map(x => x.you.exile)).filter(o => o.exiledWith === eq && o.def.isCreature);
+    if (!cands.length) { g.note(`    no creature card exiled with ${eq.def.name}`); return false; }
+    const orig = (g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, cands, 1, 'copy', `${eq.def.name}: the card ${host.def.name} becomes a copy of`) || []).find(o => cands.includes(o)) : null) || cands.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0];
+    const base = copiableOf(orig);
+(g.table || g).attachedCopies = true;
+    require('./copy-fx').apply(h, host, Object.create(base), base, { attachedBy: eq, entry: eq.bfEntries || 0, host }, g);
+    g.note(`    ${host.def.name} becomes a copy of ${orig.def.name} for as long as ${eq.def.name} stays attached to it`);
+    return true;
+  }
   if (rd.form === 'become') {
     // "This creature becomes a copy of [another] target creature [until end of turn][, except its name is ~ and it has this
     // ability]" (707.2 on itself; 707.9b: the exception is part of it). Its own card comes back when the copy ends (cleanup).

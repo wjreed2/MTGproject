@@ -75,4 +75,6 @@ function endStep(g) {
   return sweep(g, x => x.until === 'next_end' && !(x.tid === tid && x.ph === 'end'));
 }
 
-module.exports = { apply, end, sweep, endTurn, endNextTurn, endStep };
+/** e2 (Assimilation Aegis): "for as long as this Equipment remains attached to it": ends once it is not (left, or moved on). */
+const endUnattached = g => sweep(g, x => !!(x.until && x.until.attachedBy) && (x.until.attachedBy.zone !== 'battlefield' || (x.until.attachedBy.bfEntries || 0) !== x.until.entry || x.until.attachedBy.attachedTo !== x.until.host));
+module.exports = { apply, end, sweep, endTurn, endNextTurn, endStep, endUnattached };
