@@ -1653,6 +1653,8 @@ function condOf(w, on) {
   if ((m = /^you control more (creatures|lands) than (?:attacking|defending) player$/.exec(w))) return { on, more: m[1].replace(/s$/, '') };
   if (/^(?:it'?s|it is) enchanted$/.test(w)) return { on, enchanted: true };
   if (/^(?:it'?s|it is) equipped$/.test(w)) return { on, equipped: true };
+  // e2 (Slumbering Dragon: "can't attack or block unless it has five or more +1/+1 counters on it"): its own counters
+  if ((m = /^it has (\w+) or more ([a-z0-9+\/-]+) counters on it$/.exec(w)) && !Number.isNaN(numW(m[1]))) return { on, ctrGe: { kind: m[2], n: numW(m[1]) } };
   if ((m = /^(?:her|his|its) power is (\w+) or less$/.exec(w)) && !Number.isNaN(numW(m[1]))) return { on, powerLe: numW(m[1]) };
   if (/\b(?:defending|attacking) player\b/.test(w)) return { unread: w };          // never the controller's own condition
   const B = require('./branch'), c = { text: 'if ' + w.replace(/^there are/, 'there are') };

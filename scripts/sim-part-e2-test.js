@@ -3354,6 +3354,39 @@ row('Pit Automaton', () => {
   }
 });
 
+console.log('Flash Thompson, Spider-Fan: when it enters, choose one or both: Heckle (tap target creature), Hero Worship (untap target creature)');
+row('Flash Thompson', () => {
+  for (const modes of [[0, 1], [0], [1]]) {
+    const H = mk({ me: ['Flash Thompson, Spider-Fan', 'Hill Giant'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const hg = H.put('me:Hill Giant'), cw = H.put('op:Craw Wurm'); hg.tapped = true;
+    g.pilot.chooseModes = () => modes.slice();
+    H.put('me:Flash Thompson, Spider-Fan', 'hand'); H.cast('me:Flash Thompson, Spider-Fan', { pool: ['W', 'C'], modes });
+    H.settle();
+    check('modes ' + modes.join('+') + ': Craw Wurm ' + (modes.includes(0) ? 'tapped' : 'untapped') + ', Hill Giant ' + (modes.includes(1) ? 'untapped' : 'still tapped'), cw.tapped === modes.includes(0) && hg.tapped === !modes.includes(1), [cw.tapped, hg.tapped, H.log(/Flash|tap|Heckle|Hero/, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Slumbering Dragon: can't attack or block unless it has five or more +1/+1 counters on it; a counter whenever a creature attacks you");
+row('Slumbering Dragon', () => {
+  for (const n of [0, 5]) {
+    const H = mk({ me: ['Slumbering Dragon'], op: [], op2: [] }, { ai: true, cards });
+    const sd = H.put('me:Slumbering Dragon'); sd.sick = false; if (n) H.G('me').addCounter(sd, '+1/+1', n);
+    const o = H.G('op'), l0 = o.you.life;
+    H.turn('me', { attack: [['me:Slumbering Dragon', 'op']] });
+    check(n + ' counters: ' + (n ? 'attacks' : 'cannot attack'), n ? o.you.life < l0 : o.you.life === l0, [l0, o.you.life, H.log(/Dragon|attack/, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+  for (const n of [3, 4]) {
+    const H = mk({ me: ['Slumbering Dragon'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    const sd = H.put('me:Slumbering Dragon'), hg = H.put('op:Hill Giant'); sd.sick = false; hg.sick = false; H.G('me').addCounter(sd, '+1/+1', n);
+    const g = H.G('me'), l0 = g.you.life;
+    H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Slumbering Dragon': 'op:Hill Giant' } } });
+    check(n + ' counters, Hill Giant attacks: the trigger makes it ' + (n + 1) + (n + 1 >= 5 ? ': it blocks (no damage to me)' : ': it cannot block (3 damage to me)'), ((sd.counters || {})['+1/+1'] || 0) === n + 1 && (n + 1 >= 5 ? g.you.life === l0 : g.you.life === l0 - 3), [sd.counters, l0, g.you.life, H.log(/Dragon|block|Giant/, 8)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
