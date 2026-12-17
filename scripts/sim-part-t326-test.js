@@ -9282,5 +9282,16 @@ row('Profane Transfusion (AI), me 10, op 40: we exchange (me 40, op 10) and I ge
   check('a 30/30 Horror', !!hz && g.chars(hz).power === 30 && g.chars(hz).toughness === 30, [hz && g.chars(hz).power, H.log(/Transfusion|Horror|exchange/i, 5)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row('Captain\'s Hook: on my Hill Giant (5/3 menace Pirate); re-equipped to Serra Angel, the Giant is destroyed; the Hook destroyed, the Angel is destroyed', () => {
+  const H = mk({ me: ["Captain's Hook", 'Hill Giant', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant'), sa = H.put('me:Serra Angel'), hk = H.put("me:Captain's Hook"); H.G('me').phase = 'main1'; H.settle();
+  H.activate("me:Captain's Hook", 0, { pool: ['C'], aim: 'me:Hill Giant' });
+  check('Giant 5/3 with menace', hk.attachedTo === hg && H.pt('me:Hill Giant') === '5/3' && H.G('me').hasKw(hg, 'menace'), [hk.attachedTo && hk.attachedTo.def.name, H.pt('me:Hill Giant')]);
+  H.activate("me:Captain's Hook", 0, { pool: ['C'], aim: 'me:Serra Angel' }); H.settle();
+  check('re-equipped: the Giant destroyed', hk.attachedTo === sa && hg.zone === 'graveyard', [hk.attachedTo && hk.attachedTo.def.name, hg.zone, H.log(/Hook|destroy|unattached/i, 5)]);
+  H.G('me').destroy(hk); H.settle();
+  check('Hook gone: the Angel destroyed', sa.zone === 'graveyard', [sa.zone, H.log(/Hook|destroy|unattached/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
