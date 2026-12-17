@@ -3303,7 +3303,7 @@ class Game {
       const rdN = STEP[ev] && !r.keyword ? STEP[ev].read(r, src.def) : null;
       if (rdN && rdN.delayed && !rdN.unread) { if (phase !== 'pre') this.armStep(src, r, rdN, ctx); continue; }
       if (DMG_EVENTS.has(ev)) { const sp = DE.spec(r, src.def); if (sp && sp.later) { kind = 'dmg'; later = sp.later; bound = !!sp.bound; } }
-      else if (TLV.EVENTS.has(ev) && !r.keyword) { const rd = TLV.read(r, src.def); if (rd && rd.later) { kind = 'leave'; later = rd.later; } }
+      else if (TLV.EVENTS.has(ev) && !r.keyword) { const rd = TLV.read(r, src.def); if (rd && rd.later) { kind = 'leave'; later = rd.later; bound = !!rd.dealtWay; } }   // (e2 Reckless Blaze: bound to what its damage was dealt to)
       else if (ev === 'etb' && !r.keyword && !src.def.isPermanent) { const rd = TE.read(r, src.def); if (rd && !rd.unread && rd.later) { kind = 'etb'; later = rd.later; } }   // T326 (Theoretical Duplication)
       if (!kind) { if (rec) break; continue; }
       // 'pre' (before the ability's effects): the unbound ones, so what the ability itself kills is seen (Massacre Girl);
@@ -3313,7 +3313,8 @@ class Game {
       if (bound) {
         objs = new Map();
         const add = o => { if (o && o.def && !o.kind && o.zone === 'battlefield') objs.set(o, o.moves || 0); };
-        if (ctx && ctx.picked) for (const v of ctx.picked.values()) for (const o of [].concat(v || [])) add(o);
+        if (kind === 'leave' && ctx) for (const o of [].concat(ctx.dealtTo || [])) add(o);   // (e2: "dealt damage this way")
+        if (!(kind === 'leave') && ctx && ctx.picked) for (const v of ctx.picked.values()) for (const o of [].concat(v || [])) add(o);
         if (!objs.size && ctx) for (const o of [].concat(ctx.last || [])) add(o);
         if (!objs.size && ctx && ctx.evt && ctx.evt.attackers) for (const o of ctx.evt.attackers) add(o);
         if (!objs.size) continue;
@@ -3492,7 +3493,7 @@ class Game {
     if (LEAVE_EVTS.has(event === 'put_into_graveyard' ? 'to_graveyard' : event) && evt.obj) for (const d of this.laterTrigs('leave')) {
       const rd = TLV.read(d.rec, d.src.def), ev = event === 'put_into_graveyard' ? 'to_graveyard' : event;
       if (!rd || rd.unread || !TLV.fits(this, rd, evt, d.src, F, ev)) continue;
-      if (d.bound && !d.bound.has(evt.obj)) continue;
+      if (d.bound && !(d.bound.has(evt.obj) && d.bound.get(evt.obj) === (evt.obj.moves || 0) - 1)) continue;   // (400.7: the object it was bound to, leaving now (Game#move counted this move already); e2 Reckless Blaze)
       this.queue.push({ src: d.src, rec: d.rec, evt });
     }
     const c = this._refresh();

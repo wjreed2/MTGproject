@@ -3421,6 +3421,19 @@ row("Transmogrant's Crown", () => {
   }
 });
 
+console.log('Reckless Blaze: 5 damage to each creature; whenever a creature you control dealt damage this way dies this turn, add {R}');
+row('Reckless Blaze', () => {
+  const H = mk({ me: ['Reckless Blaze', 'Hill Giant', 'Gray Ogre', 'Craw Wurm'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre'), cw = H.put('me:Craw Wurm'), oh = H.put('op:Hill Giant');
+  H.put('me:Reckless Blaze', 'hand'); H.cast('me:Reckless Blaze', { pool: ['R', 'R', 'C', 'C', 'C'], hold: true, keepPool: true }); H.settle();
+  const reds = g.you.pool.filter(m => m === 'R').length;
+  check('Hill Giant, Gray Ogre and the opponent\'s Hill Giant die; Craw Wurm (6/4) dies too: {R} for each of my three, none for theirs', [hg, go, cw, oh].every(o => o.zone === 'graveyard') && reds === 3, [[hg, go, cw, oh].map(o => o.zone), g.you.pool, H.log(/Blaze|add|dies/, 10)]);
+  g.you.pool.length = 0;
+  const later = H.put('me:Hill Giant'); g.move(later, 'graveyard'); H.settle();
+  check('a creature not dealt damage this way dies: no {R}', g.you.pool.filter(m => m === 'R').length === 0, g.you.pool);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
