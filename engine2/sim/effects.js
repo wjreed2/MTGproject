@@ -7335,6 +7335,14 @@ const OPS = {
       }
       return did;
     }
+    if (rd.form === 'eq_each') {   // T326 batch E (Reckless Crew; read/attach.js): each token just made, as repeat_for_each 'each_token' does
+      if (ctx.announcing) return false;
+      const toks = (ctx.last || []).filter(o => o && o.isToken && o.zone === 'battlefield');
+      const one = Object.assign({}, e); Object.defineProperty(one, 'rd', { value: { form: 'eq_to_host', host: 'it', may: true, key: (rd.key || '') + '|each' }, enumerable: false, writable: true, configurable: true });
+      let did = false; const l0 = ctx.last, t0 = ctx.eqTaken; ctx.eqTaken = new Set();
+      try { for (const o of toks) { ctx.last = [o]; did = OPS.attach(g, one, ctx) || did; } } finally { ctx.last = l0; ctx.eqTaken = t0; }
+      return did;
+    }
     if (rd.form === 'eq_to_host') {
       // "you may attach an Equipment you control to it": the creature the ability just made or named; the Equipment is this
       // player's choice as it resolves (the one doing the most where it is now: an unattached one first)
@@ -7364,7 +7372,10 @@ const OPS = {
       const w = eqs.filter(o => !o.attachedTo)[0] || eqs[0];
       if (!host || !w || !fits(w, host)) return false;
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
-      return put(w, host);
+      const did = put(w, host);
+      // T326 batch E (Unexpected Request): "If you do, unattach it at the beginning of the next end step." (read/attach.js unattachEnd)
+      if (did && rd.unattachEnd) later(g, ctx, 'end', () => { if (w.zone === 'battlefield' && w.attachedTo === host) { w.attachedTo = null; g.dirty(); g.note(`    ${w.def.name} is unattached`); } });
+      return did;
     }
     return skip(g, ctx, 'attach: form ' + rd.form);
   },

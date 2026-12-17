@@ -15219,5 +15219,34 @@ for (const ai of [true, false]) row(`Witch dies: Curse of Opulence enters attach
   check('attached to an opponent', !!cu && !!cu.enchantsPlayer && cu.enchantsPlayer !== g, cu && cu.enchantsPlayer && cu.enchantsPlayer.name);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Reckless Crew: "Create X 2/1 red Dwarf Berserker creature tokens, where X is the number of Vehicles you control plus the number of
+// Equipment you control. For each of those tokens, you may attach an Equipment you control to it." (read/attach.js eq_each))
+console.log('Reckless Crew: X Dwarf Berserkers (Vehicles plus Equipment); each may get an Equipment of yours');
+for (const ai of [true, false]) row(`Bonesplitter and Short Sword: two Dwarves, one Equipment on each, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Reckless Crew', 'Bonesplitter', 'Short Sword'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const b = H.put('me:Bonesplitter'), sw = H.put('me:Short Sword'); H.settle();
+  if (!ai) { H.ans.may = true; H.ans.cards = { seq: [['Bonesplitter'], ['Short Sword']] }; }
+  H.cast('me:Reckless Crew', { pool: ['R', 'C', 'C', 'C'] }); H.settle();
+  const dw = g.bf.filter(o => o.isToken && /Dwarf/.test(o.def.name));
+  check('two Dwarf Berserkers', dw.length === 2, [dw.length, H.log(/Reckless|Dwarf|attach/i, 8)]);
+  check('Bonesplitter and Short Sword on different Dwarves', dw.includes(b.attachedTo) && dw.includes(sw.attachedTo) && b.attachedTo !== sw.attachedTo, [b.attachedTo && b.attachedTo.def.name, sw.attachedTo && sw.attachedTo.def.name, H.log(/attach/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Unexpected Request: "Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn. You
+// may attach an Equipment you control to that creature. If you do, unattach it at the beginning of the next end step." (read/attach.js
+// eq_to_host unattachEnd))
+console.log("Unexpected Request: steal target creature this turn, untap it, haste; you may attach an Equipment of yours; unattach at the next end step");
+for (const ai of [true, false]) row(`op's Hill Giant stolen with Bonesplitter on it, unattached at the end step, back to op, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Unexpected Request', 'Bonesplitter'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); const b = H.put('me:Bonesplitter'), hg = H.put('op:Hill Giant'); hg.tapped = true; H.settle();
+  H.ans.may = true; if (!ai) H.ans.targets = 'Hill Giant';
+  let mid = null;
+  H.turn('me', { main1: () => { H.cast('me:Unexpected Request', { pool: ['R', 'C', 'C'], aim: 'op:Hill Giant', keepTurn: true }); H.settle();
+    const x = g.bf.find(q => q.def.name === 'Hill Giant'); mid = { mine: !!x, untapped: !!x && !x.tapped, eq: !!x && b.attachedTo === x }; } });
+  check('Hill Giant mine, untapped, Bonesplitter on it', mid && mid.mine && mid.untapped && mid.eq, [mid, H.log(/Request|attach|control/i, 8)]);
+  check('Bonesplitter unattached after the end step, still mine', b.zone === 'battlefield' && !b.attachedTo && g.bf.includes(b), [b.zone, b.attachedTo && b.attachedTo.def.name]);
+  check('Hill Giant back under op', o.bf.some(x => x.def.name === 'Hill Giant'), o.bf.map(x => x.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
