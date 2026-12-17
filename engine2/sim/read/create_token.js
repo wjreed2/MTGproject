@@ -439,6 +439,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   // T326: "Whenever … deal combat damage to a player, that player creates …" (Nettling Nuisance): the player dealt the damage (the
   // event's opp), not you (the data files it as target_player)
   else if ((t ? /^that player creates\b/.test(t) : /^when(?:ever)? [^,]+, that player creates\b/.test(aw)) && (e.target && e.target.who) === 'target_player' && a && a.trigger && /^(?:deal_combat_damage|deals_damage)$/.test(a.trigger.event || '') && !/\btarget\b/.test(aw)) rd.who = 'damaged';
+  // T326: "… then an opponent creates two Treasure tokens and they scry 2" (Ingenious Mastery): an opponent the controller
+  // chooses as it resolves (not a target, 115.1; the data files it as target_opponent); effects.js chooseOppNow
+  else if ((t ? /^an opponent creates\b/.test(t) : /(?:^|[,.] |then )an opponent creates\b/.test(aw)) && (e.target && e.target.who) === 'target_opponent' && !/\btarget\b/.test(aw)) rd.who = 'chosen_opp';
   else if (/^enchanted (?:opponent|player) creates\b/.test(t) || /^enchanted (?:opponent|player)$/.test(String((e.target && e.target.object && e.target.object.text) || '').toLowerCase())) rd.who = 'enchanted';
   // ── how many: "X, the number of …" (the data keeps the X in front): the amount itself ──
   { const f = norm(e.n && e.n.formula); const m = /^x,? (?:where x is )?(the number of .+|the amount of .+|equal to .+)$/i.exec(f); if (e.n && e.n.kind === 'variable' && m) rd.n = { kind: 'variable', formula: m[1] }; }

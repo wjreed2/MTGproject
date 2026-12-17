@@ -1346,6 +1346,10 @@ function isTargeted(e) {
   // ("that entered the battlefield this turn" / "that was dealt damage this turn" is a relative clause on a target of its own, Octomancer)
   const ot = String((t.object && t.object.text) || '').trim();
   if (/^(?:those|that|these|this|the|it|them)\b/i.test(ot) && !/^that (?:entered|was|were|is|are|has|had|dealt|attacked|blocked|died|came)\b/i.test(ot)) return false;
+  // T326 day D (The Beast, Deathless Prince: "gain control of target creature until end of turn. Untap it. It gains menace and haste
+  // until end of turn."): own words that point back ("Untap it.", "It gains …") with no object words of their own name no target
+  // (115.1), whatever the data's n_targets: the step before's target (pointsBack / isAnaphor on resolution)
+  if (!ot && /^(?:untap (?:it|that creature)\.?$|(?:it|that creature) (?:gains|gets|has)\b)/i.test(String(e.text || '').trim())) return false;
   return !!t.n_targets;
 }
 /** An effect whose sentence starts "It …" / "That creature …" and names no target of its own. */
@@ -1686,6 +1690,12 @@ function ownTargets(g, e, ctx, opts) {
   // an explicit list (f.among: 'those creatures', radiance's sharers) may hold other players' permanents: those, wherever they are
   const pool = () => (f && f.among ? f.among.filter(o => o.zone === 'battlefield') : g.bf).filter(o => (!creatureOnly || (o.home || g).isCreature(o)));
   const untargeted = list => (ctx.announcing ? [] : list);
+  // T326 day D (read/trigger_attack.js attackersAtOpps, Frenzied Gorespawn): "those creatures" of a "one or more creatures attack
+  // one of your opponents" trigger: the attackers at your opponents, whoever controls them
+  { const tr = ctx.rec || ctx.triggerRec;
+  if (f && f.all && /^those creatures$/i.test(String(f.text || '').trim()) && ctx.trigger && tr && tr.a && tr.a.trigger && tr.a.trigger.event === 'attack' && ctx.src) {
+    const TA = require('./read/trigger_attack'), L = TA.attackersAtOpps(g, TA.read(tr, ctx.src.def), ctx.evt);
+    if (L) return untargeted(L.filter(o => (o.home || g).isCreature(o))); } }
   if (f && f.controller === 'opp') return [];
   // "They gain first strike" / "attacking creatures get…" with no "target": every one of them.
   const everyOne = f && !f.all && !isBolster(e) && !(e.target && e.target.n_targets) && !/\btarget\b/i.test(e.text || '') && (/^(they|those creatures)\b/i.test((e.text || '').trim()) || (/\bcreatures\b/i.test(f.text || '') && !/\btarget\b/i.test(f.text || '')));
@@ -2340,6 +2350,7 @@ function discardSeats(g, e, ctx, rd) {
     case 'each_opponent': return order(g.livingOpps().map(p => p.game));
     case 'target_players': return order(((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null)));   // T75: chosen on announcement, rechecked now
     case 'couldnt': return order((ctx.couldntWho || []).filter(h => rd.couldntOpps ? h !== g : true));
+    case 'chosen_opp': { const p = T ? chooseOppNow(g, e, ctx) : null; return p && p.game && !p.dead ? [p.game] : []; }   // T326 day D (read/discard.js)
     case 'those': return order(attackedSeats(g, ctx).map(p => p.game));   // the players the attack was aimed at (read/discard.js: Zurzoth)
     case 'defending': { const d = ctx.evt && ctx.evt.opp; return d && d.game && !d.dead ? [d.game] : oppsFor(g, 'opp1').map(p => p.game); }
     case 'controller': {                                               // the controller of the object the ability is about
@@ -3105,6 +3116,16 @@ const OPS = {
     const rd = RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'replace' || rd.form === 'hideaway' || rd.form === 'stack_instead') return false;   // read and done elsewhere
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'exile: ' + rd.unread); }
+    // T326 day D (read/exile.js 'src_tokens', Mysterio): the tokens this source made during the stint on the battlefield that
+    // just ended (its last known information's moves, one before the move that took it away)
+    if (rd.form === 'src_tokens') {
+      if (ctx.announcing) return false;
+      const s = ctx.src, was = s && s.lki ? s.lki.moves - 1 : null;
+      if (was == null) return false;
+      const toks = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.isToken && o.madeBySrc === s && o.madeBySrcMoves === was).map(o => [h, o]));
+      for (const [h, o] of toks) { h.note(`    exiles ${o.def.name} (made by ${s.def.name})`); h.move(o, 'exile'); }
+      ctx.last = toks.map(([, o]) => o); return toks.length > 0;
+    }
     if (rd.form === 'wheel_e') {   // T326 (Wheel of Potential; read/exile.js)
       if (ctx.announcing) return false;
       // "then you may pay any amount of {E}": paid now if not yet (the AI pays all it has)
@@ -4069,7 +4090,8 @@ const OPS = {
       : rd.vs === 'other_yours' ? own.filter(o => o !== ref)
       : rd.vs === 'token' ? all().filter(o => o.isToken)
       : rd.vs === 'other' ? all().filter(o => o !== ref) : all()).filter(canAim)
-      .filter(o => !rd.sameMv || (!!ref && (o.def.mv || 0) === (ref.def.mv || 0)));   // T326 batch 11 (Boxing Ring): "with the same mana value"
+      .filter(o => !rd.sameMv || (!!ref && (o.def.mv || 0) === (ref.def.mv || 0)))   // T326 batch 11 (Boxing Ring): "with the same mana value"
+      .filter(o => !rd.notSub || !F.subsOf(o.home || g, o).includes(rd.notSub));   // T326 (Ulrich: "target non-Werewolf creature …")
     const lethal = o => !!ref && (ref.home || g).chars(ref).keywords.has('deathtouch') ? pw(ref) > 0 : !!ref && (o.home || g).chars(o).toughness - o.damage <= pw(ref);
     // T326 (read/fight.js 'random_player', Strax): a player chosen at random as it resolves, then the reflexive trigger's target:
     // another creature that player controls (one must be chosen when there is one)
@@ -5193,6 +5215,9 @@ const OPS = {
     const abT = (ctx.rec && ctx.rec.a && ctx.rec.a.text) || ctx.abilityText || '';
     const noAim = rd.lastRef && rd.anaphor && !!abT && !/\btarget\b/i.test(String(abT)) && /^(?:and )?it gains\b/i.test(String(e.text || '').trim());
     if (noAim && ctx.announcing) return false;
+    // T326 day D (The Beast, Deathless Prince: "… Untap it. It gains menace and haste until end of turn."): "it" with no target of
+    // its own (isTargeted) is the step before's, chosen by that step: nothing to choose as it is announced
+    if (ctx.announcing && rd.anaphor && e.target && e.target.n_targets && !isTargeted(e)) return false;
     // T300 (Aven Mimeomancer): "… has flying for as long as it has a feather counter on it": "it" is what the step before acted
     // on (ctx.last), never a choice of its own (the data's target is the earlier one); only while it has the counter (611.2b)
     if (rd.whileCtr) { if (ctx.announcing) return false;
@@ -9631,7 +9656,8 @@ const OPS = {
       return true;
     }
     if (rd.kind === 'card_type') {
-      keep('chosenCardType', g.pilot.chooseCardType ? g.pilot.chooseCardType(g, src, rd.opts, null) : rd.opts[0]);
+      const libNext = (ctx.rec && ctx.rec.a ? ctx.rec.a.effects || [] : []).concat(ctx.triggerRec && ctx.triggerRec.a ? ctx.triggerRec.a.effects || [] : []).some(x => x && x.op === 'reveal' && x.zone_from === 'library');   // (T326 day D, Alrund)
+      keep('chosenCardType', g.pilot.chooseCardType ? g.pilot.chooseCardType(g, src, rd.opts, null, libNext ? { lib: true } : undefined) : rd.opts[0]);
       g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenCardType}`);
       return true;
     }
@@ -11451,7 +11477,7 @@ function pickLooked(g, e, rd, ctx) {
     // was always null here, so no card ever fitted and the pick did nothing, silently)
     let lmv = null;
     if (rd.find && rd.find.mv) { const m = rd.find.mv; if (m.ref) return skip(g, ctx, 'pick: mana value of "' + m.ref + '" not read for cards looked at'); lmv = m.amt ? (F.quantity(g, m.amt, ctx, 0) || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n; }
-    const cands = looked.filter(o => RSL.fits(rd.find, o.def, { mv: lmv, selfName: ctx.src ? ctx.src.def.name : '', yourTypes, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) }) && (!rd.chosenType || (!!ct && ((o.def.subLc || []).includes(ct) || o.def.changeling)))
+    const cands = looked.filter(o => RSL.fits(rd.find, o.def, { mv: lmv, selfName: ctx.src ? ctx.src.def.name : '', yourTypes, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) }) && (!rd.chosenType || (ctx.chosenCardType ? o.def.types.has(String(ctx.chosenCardType).toLowerCase()) : (!!ct && ((o.def.subLc || []).includes(ct) || o.def.changeling))))   // (T326 day D, Alrund: a card type chosen by this ability, read/choose.js card_type)
       && (!rd.shareEvt || (!!shareE && (o.def.changeling || (ctx.evt.obj.def && ctx.evt.obj.def.changeling && (o.def.subLc || []).length > 0) || (o.def.subLc || []).some(t => shareE.has(t))))));   // T245 (Conjurer's Mantle)
     const n = rd.n === 'all' ? cands.length : rd.n;
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'pick: how many');

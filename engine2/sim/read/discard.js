@@ -148,6 +148,9 @@ const WHO = [
   [/^any number of target (?:players|opponents) each (may )?discards? /, 'target_players'],
   [/^target player (may )?discards? /, 'target_player'],
   [/^target opponent (may )?discards? /, 'target_opponent'],
+  // T326 day D (Fervent Mastery: "an opponent discards any number of cards, then draws that many cards"): chosen as it resolves, not
+  // a target (effects.js discardSeats -> chooseOppNow)
+  [/^an opponent (may )?discards? /, 'chosen_opp'],
   [/^(?:that player|they|the player|that opponent|the chosen player|that attacking player|that player or that planeswalker'?s controller) (may )?discards? /, 'that_player'],
   [/^defending player (may )?discards? /, 'defending'],
   [/^(?:its controller|that creature'?s controller|that spell'?s controller|enchanted creature'?s controller) (may )?discards? /, 'controller'],

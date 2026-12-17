@@ -49,6 +49,9 @@ function selector(phrase, def, role) {
   if (/^(you|your)$/.test(p)) return pl((g, src, x) => x === g);
   if (/^(an opponent|opponents|your opponents|each opponent|one of your opponents|another player|defending player)$/.test(p)) { if (/^(opponents|your opponents)$/.test(p)) plural = true; return pl((g, src, x) => x !== g); }
   if (/^(a player|players)$/.test(p)) return pl(() => true);
+  // T326 day D (The Beast, Deathless Prince: "Whenever a creature deals combat damage to its owner"): the player who owns the
+  // creature that dealt it (a stolen one's owner: stolen.from; damage-events.js side's dealer)
+  if (role === 'to' && /^its owner$/.test(p)) return { player: true, plural: false, test: (g, src, s) => { const d = s.dealer; if (s.pl == null || !d) return false; const ow = d.owner || (d.stolen && d.stolen.from) || d.home || g; return s.pl === ow || s.pl.game === ow || (ow && ow.game === s.pl); } };
   // e2 (Sower of Discord): "one of the chosen players": the two its source chose as it entered (Game#_entered obj.chosenPlayers)
   if (/^one of the chosen players$/.test(p)) return pl((g, src, x) => (src.chosenPlayers || []).includes(x));
   // T23 (Cartographer's Hawk): "a player who controls more lands than you"

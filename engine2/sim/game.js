@@ -2246,7 +2246,8 @@ class Game {
     // exiled instead and ceases to exist (111.7)
     { const T = this.table, ext = T && T.enterExileTurn; if (ext && !ext.nontoken && ext.key === T.turnId() && def.types && def.types.has('creature')) { this.note(`    ${def.name} token is exiled instead of entering (${ext.src ? ext.src.def.name : 'a replacement'})`); return o; } }
     // The card that made it (the table shows that card's own token: Vren's Rat, not another set's 1/1 Rat).
-    { const by = (this.table || this).runSrc; const bd = by && (by.frontDef || by.def); if (bd && bd.name && !bd.isToken) o.madeBy = bd.name; }
+    { const by = (this.table || this).runSrc; const bd = by && (by.frontDef || by.def); if (bd && bd.name && !bd.isToken) o.madeBy = bd.name;
+      if (by && by.zone === 'battlefield') { o.madeBySrc = by; o.madeBySrcMoves = by.moves || 0; } }   // T326 day D (effects.js exile 'src_tokens')
     this.you.battlefield.push(o); o.zone = 'battlefield'; this.dirty();
     this.tokFirstKey = this.turnKey;   // T169: "the first time you would create one or more tokens each turn" (effects.js makeTokens)
     this._entered(o, opts || {});
@@ -5735,7 +5736,10 @@ class Game {
           if (!obj.tapped || (this.isCreature(obj) && obj.sick && !this.hasKw(obj, 'haste') && !this._hasteActs())) continue;
           extra = () => { obj.tapped = false; this.dirty(); this.untappedNow([obj]); this.note(`    ${d.name}: untaps ({Q}) for mana`); };
         }
-        if ((cost.discard && !discardOne) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ && !vary)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
+        // T326 (Vessel of Volatility): "{1}{R}, Sacrifice this enchantment: Add {R}{R}{R}{R}": no {T}, a mana input, the source
+        // itself sacrificed (as Lotus Petal's sacrifice, a Signet's input): used once, like a Treasure
+        const sacSelfIn = !!mc && !mc.x && !mc.life && mc.mv > 0 && !cost.tap && !cost.untap_symbol && !cost.discard && !cost.life && !cost.other && !cost.remove_counter && !extra && !!cost.sacrifice && (/^(?:this|~)\b/i.test(cost.sacrifice.text || '') || /\bsacrifice (?:this|~)\b/i.test(rec.a.text || ''));
+        if ((cost.discard && !discardOne) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ && !vary && !sacSelfIn)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
         const input = mc ? mc.generic : 0, inputPips = mc ? mc.pips : [];
         if (cost.life && (this.you.life <= 12 + cost.life || (this.table && this.table.costBanWhy(this, 'life', true)))) continue;
         let sac = cost.sacrifice;
@@ -9135,7 +9139,7 @@ class Game {
         if (k.exileAfter) info.exileAfter = true;                          // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess)
         if (k.life && (this.isHuman ? this.you.life < (o.def.mv || 0) : this.you.life <= o.def.mv + 8)) continue;   // (T29: the person may pay down to 0, 119.4; the AI keeps a margin)
         if (k.extra && !this.gyExtraOk(o, k.extra)) continue;              // T112: "by <costs> in addition to paying its other costs": payable now
-        out.push({ obj: o, info, extra: k.extra || null, mark: () => { if (k.extra) o.gyExtraGrant = { parts: k.extra, src: k.src }; if (key) src.used[key] = this.turnKey; if (k.hasteEot && o.def.isCreature) o.castHasteKey = this.turnKey; if (k.entersTapped) o.castTappedKey = this.turnKey; if (k.gainRec) o.castGain = { key: this.turnKey, rec: k.gainRec, src: src.def.name }; if (k.castCounters && (!k.castCountersType || o.def.types.has(k.castCountersType))) o.castCounters = { key: this.turnKey, c: k.castCounters, src: src.def.name }; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } } });
+        out.push({ obj: o, info, extra: k.extra || null, mark: () => { if (k.extra) o.gyExtraGrant = { parts: k.extra, src: k.src }; if (key) src.used[key] = this.turnKey; if (k.hasteEot && o.def.isCreature) o.castHasteKey = this.turnKey; if (k.entersTapped) o.castTappedKey = this.turnKey; if (k.gainRec && (!k.gainSub || (o.def.subLc || []).includes(k.gainSub))) o.castGain = { key: this.turnKey, rec: k.gainRec, src: src.def.name }; if (k.castCounters && (!k.castCountersType || o.def.types.has(k.castCountersType))) o.castCounters = { key: this.turnKey, c: k.castCounters, src: src.def.name }; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } } });
       }
     }
     // "You may cast target Zombie creature card from your graveyard this turn" (Zul Ashur): that card, this turn, for its cost.

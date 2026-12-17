@@ -40,6 +40,8 @@ function vsOf(w) {
   let up = false, same = false;
   w = w.replace(/ with the same mana value$/, () => { same = true; return ''; });   // T326 batch 11 (Boxing Ring): the fighter's mana value (effects.js fight)
   if (same) { const v = vsOf(w); return v ? Object.assign(v, { sameMv: true }) : null; }
+  // T326 (Ulrich, Uncontested Alpha): "target non-Werewolf creature you don't control": that creature type excluded (effects.js fight)
+  { const nm = /^(up to one )?target non-([a-z]+) creature\b(.*)$/.exec(w); if (nm && !/^(?:token|legendary|artifact|enchantment|land)$/.test(nm[2])) { const v = vsOf((nm[1] || '') + 'target creature' + nm[3]); return v ? Object.assign(v, { notSub: nm[2] }) : null; } }
   w = w.replace(/^up to one /, () => { up = true; return ''; }).replace(/^(?:up to one )?other target/, 'other target');
   if (/^up to one other target creature$/.test(w)) return { vs: 'other', upTo: true };
   for (const [re, k] of VS) if (re.test(w)) return { vs: k, upTo: up };

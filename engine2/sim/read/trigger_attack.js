@@ -373,4 +373,12 @@ function fits(g, rd, evt, src, F, event) {
   return false;
 }
 
-module.exports = { read, parse, fits, EVENTS };
+// T326 day D (Frenzied Gorespawn: "Whenever one or more creatures attack one of your opponents, those creatures gain menace"):
+// the creatures declared attacking g's opponents (players, not planeswalkers) this combat, the attacking player's (evt)
+function attackersAtOpps(g, rd, evt) {
+  if (!rd || rd.at !== 'yourOpp' || rd.n !== 'some' || !evt) return null;
+  const ag = evt.controller !== 'opp' ? g : ((evt.opp && evt.opp.game) || null);
+  if (!ag) return null;
+  return declared(ag).filter(x => !pwOf(ag, x) && defOf(ag, x) && defOf(ag, x) !== g);
+}
+module.exports = { read, parse, fits, EVENTS, attackersAtOpps };

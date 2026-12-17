@@ -96,6 +96,9 @@ function read(e, a, def, cl) {
   const own = lc(e.text).replace(/\.$/, '');
   const ownOk = RETURN_VERB.test(own) && /\b(?:graveyard|battlefield|hand|library|exiled)\b/.test(own);
   let words = (ownOk ? own : lc(cl || own)).replace(/\s*\([^)]*\)/g, '').replace(/\.$/, '').trim();
+  // T326 day D (Avatar Destiny: "Return this card to its owner's hand and up to one creature card milled this way to the battlefield
+  // under your control."): the data's second object of the same "Return", its own words with no verb: that return, read alone
+  if (!ownOk && /^and (?:up to (?:one|two|three) |an? |target )[^.]*? (?:to|onto) (?:the battlefield|your hand)\b/.test(own) && /^(?:then )?return\b/.test(lc(cl || '').trim())) words = 'return ' + own.slice(4);
   // "Soulshift 4 (When this creature dies, you may return target Spirit card …)", "Recover {1}{G} (When a creature is put into
   // your graveyard …)": a keyword the engine has no rule of its own for; its reminder text is the sentence
   let wd = words;

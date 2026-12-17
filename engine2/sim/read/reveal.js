@@ -64,7 +64,10 @@ function read(e, a, def, cl) {
     if (e.rd && e.rd.key === key) return e.rd;
   }
   const at = clean(a && a.text, def);
-  const words = clean(VERB[e.op].test(own) || !cl || (own && /\bthe rest\b/.test(own)) ? own : cl, def).replace(/\.$/, '');
+  let words = clean(VERB[e.op].test(own) || !cl || (own && /\bthe rest\b/.test(own)) ? own : cl, def).replace(/\.$/, '');
+  // T326 day D (Alrund, God of the Cosmos: "choose a card type, then reveal the top two cards of your library"): the choice is the
+  // data's choose effect before this one (read/choose.js card_type), the reveal its own words
+  if (e.op === 'reveal' && /^choose a card type, then reveal the top /.test(words) && a && (a.effects || []).some(x => x && x.op === 'choose' && x.choice === 'card_type')) words = words.replace(/^choose a card type, then /, '');
   const rd = { key, own, words, form: null, pub: e.op === 'reveal' };
   e.rd = rd;
   // T326 (Vault 11: Voter's Dilemma): "Each player secretly votes for …, then those votes are revealed." filed as a reveal: the vote
@@ -156,6 +159,10 @@ function classify(e, rd, w0, at, a, def) {
   // the search reveals what it finds (701.23a; read/search_library.js rd.reveal); explore reveals its own card (701.44a)
   if (/\bsearch(?:es)? (?:your|their|its owner's|target player's|that player's) library\b/.test(w) || (/^reveal (?:it|them|that card|those cards)\b/.test(w) && /\bsearch (?:your|their) library\b/.test(at) && !/\btop\b/.test(w))) return set('by', { by: 'search' });
   if (/\bexplores?\b/.test(w)) return set('by', { by: 'explore' });
+  // T326 day D (Boldwyr Heavyweights: "each opponent may search their library for a creature card and put it onto the battlefield.
+  // Then each player who searched their library this way shuffles."): the search's own shuffle (read/search_library.js shuffle,
+  // each searcher's library), filed again as this effect
+  if (/^(?:then )?each player who searched their library this way shuffles$/.test(w) && listOf(a && a.effects, []).some(x => { if (!x || x.op !== 'search_library') return false; let r = null; try { r = require('./search_library').read(x, a, def); } catch (_) { return false; } return !!r && !r.unread && r.shuffle === true && r.may === true; })) return set('by', { by: 'search' });
   // T183: "Exile the top card of your library face down and look at it" (Ugin, the Ineffable): the exile beside it does the move
   // face down (read/exile.js faceDown); its controller looking at the card it exiled is information, nothing of its own
   if (e.op === 'look_at' && /^exile the top (?:card|\w+ cards) of your library face down and look at (?:it|them)$/.test(w) && listOf(a && a.effects, []).some(x => x !== e && x.op === 'exile' && /\bface down\b/i.test(String(x.text || '')))) return set('by', { by: 'exile' });

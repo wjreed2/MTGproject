@@ -413,6 +413,9 @@ function read(e, a, def, where, cl, bw, effs) {
   // "Choose an opponent. You and that player each draw …" (Intellectual Offering): "that player" is the opponent chosen as
   // it resolves (not a target; the data files it as target_opponent)
   if (/(?:^|\. )choose an opponent\b/.test(bw) && !/\btarget (?:player|opponent)\b/.test(bw) && (rd.who === 'that' || rd.who === 'target_opponent' || (rd.who === 'you_and' && rd.also === 'that'))) { if (rd.who !== 'you_and') rd.who = 'that'; rd.thatIs = 'chosen'; }
+  // T326 day D (Fervent Mastery: "an opponent discards any number of cards, then draws that many cards"): the opponent chosen as
+  // it resolves for the discard (read/discard.js who 'chosen_opp'; effects.js thatSeat -> chooseOppNow), not a target
+  if (rd.who === 'target_opponent' && rd.fromAmount === 'last' && /\ban opponent discards [^.]*?, then draws that many cards\b/.test(bw) && !/\btarget\b/.test(bw)) { rd.who = 'that'; rd.thatIs = 'chosen'; }
   // "Whenever a player casts their first multicolored spell each turn, each other player draws a card" (Zenith Chronicler):
   // other than the player the event is about; "each other player" of your own action (Words of Wisdom) is other than you
   if (rd.who === 'each_other' && (/\bplayer other than that player\b/.test(bw) || (where === 'triggered' && /^(?:whenever|when) (?:a|another) player\b/.test(lc(a && a.text))))) rd.otherThan = 'that';
