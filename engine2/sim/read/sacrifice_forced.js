@@ -152,6 +152,23 @@ function classify(e, rd, w0, at, def, a) {
   // still legal as this ability resolves, that player simultaneously sacrifices the artifact and returns the artifact card to the
   // battlefield." (Goblin Welder): both targets this effect's own (effects.js 'swap'); the reanimate beside it is this one's
   { const m = SWAP.exec(at.replace(/\s+/g, ' ').trim()); if (m) return set('swap', { type: m[1] }); }
+  // T326 (Fatal Grudge): "each opponent chooses a permanent they control that … and sacrifices it": the same as "each opponent sacrifices a permanent that …"
+  w = w.replace(/^each opponent chooses (an? [a-z]+) they control( that shares a card type with the sacrificed permanent) and sacrifices it$/, 'each opponent sacrifices $1$2');
+  // T326 (Goblin Assassin): "each player flips a coin. each player whose coin comes up tails sacrifices a creature of their choice":
+  // every player flips (F.flipCoins, their own), those who lose sacrifice (effects.js rd.coinTails)
+  if (/\beach player flips a coin\. each player whose coin comes up tails sacrifices a creature of their choice$/.test(w)) return set('choose', { who: 'each_player', n: 1, any: false, half: null, f: { types: ['creature'], controller: null }, coinTails: true, condRead: true });
+  // T326 (Greed's Gambit): "… you discard a card, lose 2 life, and sacrifice a creature" / "you discard three cards, lose 6
+  // life, and sacrifice three creatures": the sacrifice is the list's last part (the discard and the life loss are their own effects)
+  { const gm = who0 === 'you' && /\byou discard (?:a card|[a-z]+ cards), lose \d+ life, and sacrifice (a creature|(two|three|four|five) creatures)$/.exec(w);
+    if (gm) return set('choose', { who: 'you', n: gm[2] ? ({ two: 2, three: 3, four: 4, five: 5 })[gm[2]] : 1, any: false, half: null, f: { types: ['creature'], controller: 'you' } }); }
+  // T326 (Political Triumph): "When the fourth plan counter is put on this enchantment, sacrifice it, draw a card, and …": the
+  // sacrifice's clause is "sacrifice it" (the draw and the counters are their own effects); "it" is this permanent
+  if (who0 === 'you' && /^when the (?:first|second|third|fourth|fifth|sixth) [a-z]+ counter is put on (?:this [a-z]+|~), sacrifice it, draw a card\b/.test(w)) return set('self', { who: 'you' });
+  // T326 (Blood Spatter Analysis): "… put a bloodstain counter on this enchantment. Then sacrifice it if it has five or more
+  // bloodstain counters on it.": a branch's lone step, the words with its condition; "it" is this permanent (the branch gates it)
+  if (who0 === 'you' && /^(?:then )?sacrifice it if it has (?:two|three|four|five|six|seven|\d+) or more [a-z]+ counters on it$/.test(w) && /\bput an? [a-z]+ counter on this (?:enchantment|artifact|creature)\. then sacrifice it if it has\b/.test(at)) return set('self', { who: 'you' });
+  // T326 (Doom Foretold): "If that player can't, they discard a card, …, then you sacrifice this enchantment": the list's last part
+  if (/^if that player can'?t, they discard a card, [^.]*, then you sacrifice this enchantment$/.test(w)) return set('self', { who: 'you' });
   // Braids, Arisen Nightmare (effects.js braidsEnd reads the whole ability)
   if (/each opponent may sacrifice a permanent (?:of their choice )?that shares a card type with it/.test(at)) return set('braids');
   // T40: "Separate all permanents target player controls into two piles. That player sacrifices all permanents in the pile of
@@ -191,7 +208,10 @@ function classify(e, rd, w0, at, def, a) {
   // but this one (rd.other), each player's own
   if (/^(?:then )?each player sacrifices all other creatures they control$/.test(w) && !/\bchooses?\b/.test(at)) return set('all', { who: 'each_player', n: null, any: false, half: false, f: { types: ['creature'], controller: null }, other: true });
   // ---- "… then sacrifices the rest" (each chooser keeps something, the rest of the kind goes) ----
-  { const src = /\bthe rest\b|\ball other creatures they control\b/.test(w) ? (/\bchooses?\b/.test(w) ? w : at) : null;
+  // T326 (Mythos of Snapdax): "If {B}{R} was spent to cast this spell, you choose the permanents for each player instead": the
+  // same sacrifice, you choosing what each player keeps (the branch runs it in place of the one before)
+  const yourChoice = /^you choose the permanents for each player instead$/.test(w) && /\beach player chooses (?:an? [a-z, ]+?) from among the nonland permanents they control, then sacrifices the rest\b/.test(at);
+  { const src = yourChoice ? at : /\bthe rest\b|\ball other creatures they control\b/.test(w) ? (/\bchooses?\b/.test(w) ? w : at) : null;
     const n = e.n && e.n.formula && /^the rest$/i.test(String(e.n.formula).trim());
     if (src || n) {
       const s = src || at;
@@ -201,7 +221,14 @@ function classify(e, rd, w0, at, def, a) {
       if ((m = /each player chooses (an? [a-z, ]+?) from among the nonland permanents they control, then sacrifices the rest/.exec(s))) {
         const kinds = m[1].split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.replace(/^an?\s+/, '').trim()).filter(Boolean);
         if (!kinds.every(k => TYPES.includes(k))) return unread(s);
-        return set('rest', { who: 'each_player', keep: { kinds }, f: { types: ['permanent'], text: 'nonland' } });
+        return set('rest', { who: 'each_player', keep: { kinds, chooser: yourChoice ? 'you' : undefined }, f: { types: ['permanent'], text: 'nonland' } });
+      }
+      // T326 (Cataclysm): "each player chooses from among the permanents they control an artifact, a creature, an enchantment, and a
+      // land, then sacrifices the rest": one of each kind kept, every other permanent sacrificed
+      if ((m = /each player chooses from among the permanents they control (an? [a-z, ]+?), then sacrifices the rest/.exec(s))) {
+        const kinds = m[1].split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.replace(/^an?\s+/, '').trim()).filter(Boolean);
+        if (!kinds.every(k => TYPES.includes(k))) return unread(s);
+        return set('rest', { who: 'each_player', keep: { kinds }, f: { types: ['permanent'] } });
       }
       if ((m = /each player chooses an? (creature|planeswalker)(?: or (creature|planeswalker))? they control, then sacrifices the rest/.exec(s)))
         return set('rest', { who: 'each_player', keep: { n: 1, oneOf: true }, f: { types: [m[1], m[2]].filter(Boolean) } });
@@ -338,6 +365,9 @@ function classify(e, rd, w0, at, def, a) {
 
   // ---- what ----
   rest = rest.replace(/ (?:of their choice|of his or her choice)\b/, '').replace(/,$/, '').trim();
+  // T326 (Labyrinth Raptor): "defending player sacrifices a creature of their choice that's blocking it": one of the creatures
+  // blocking the trigger's attacker (effects.js candsOf rd.blockingEvt)
+  if (who === 'defending' && /^a creature that'?s blocking it$/.test(rest) && a && a.trigger && /blocked/.test(String(a.trigger.event || ''))) return set('choose', { who, n: 1, any: false, half: null, f: { types: ['creature'], controller: null }, blockingEvt: true });
   // the source / an anaphor
   const nm = def && def.name ? lc(String(def.name).split(' // ')[0]) : null, short = nm ? nm.split(/,| the | of /)[0].trim() : null;
   if (SELF_NOUN.test(rest) || /^(?:her|him)$/.test(rest) || (nm && (rest === nm || rest === short))) return set('self', { who });
@@ -402,10 +432,16 @@ function classify(e, rd, w0, at, def, a) {
   rest = rest.replace(/ (?:they|you|that player) controls?$/, '').replace(/ (?:they|you) control (?:but don'?t own)$/, () => { rd.notOwn = true; return ''; }).trim();
   if (/ that are one or more colors$/.test(rest) && f0 && (f0.colors || []).length === 5) rest = rest.replace(/ that are one or more colors$/, '');
   if (/ that shares a card type with it$/.test(rest)) { rd.sharesWith = 'evt'; rest = rest.replace(/ that shares a card type with it$/, ''); }
+  // T326 (Fatal Grudge): "… that shares a card type with the sacrificed permanent": the permanent sacrificed to cast it (sacrificedFor)
+  // T326 (Spirit-Sister's Call): "a permanent that shares a card type with the chosen card" (the ability's target, a card in a graveyard)
+  if (/ that shares a card type with the chosen card$/.test(rest) && /\bchoose target [a-z ]*card in your graveyard\b/.test(at)) { rd.sharesWith = 'chosen'; rest = rest.replace(/ that shares a card type with the chosen card$/, ''); }
+  if (/ that shares a card type with the sacrificed permanent$/.test(rest)) { rd.sharesWith = 'sac'; rest = rest.replace(/ that shares a card type with the sacrificed permanent$/, ''); }
   if (/ other than /.test(rest)) {
-    const om = / other than (this creature|this artifact|~|it|enchanted creature)$/.exec(rest);
+    const om = / other than (this creature|this artifact|~|it|enchanted creature|that creature or this equipment)$/.exec(rest);
     if (!om) return unread(w);
-    if (om[1] === 'enchanted creature') rd.notHost = true; else rd.other = true;
+    // (T326, Saw: "other than that creature or this Equipment": neither the equipped creature the trigger is about nor the Equipment)
+    if (om[1] === 'that creature or this equipment') { if (!(a && a.trigger && /\bequipped creature\b/.test(at))) return unread(w); rd.notHost = true; rd.other = true; }
+    else if (om[1] === 'enchanted creature') rd.notHost = true; else rd.other = true;
     rest = rest.slice(0, om.index);
   }
   if (/\b(?:at random|chosen|named|with the same|that shares?|that'?s blocking|blocking it|with flying|with power|with mana value|with toughness|that (?:was|were|is|are|attacked|dealt|entered))\b/.test(rest)) {

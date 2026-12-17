@@ -417,6 +417,9 @@ function grammar(rd, w) {
   // T101: "return it to your hand unless target opponent pays 3 life" (Athreos, God of Passage): the opponent's choice is the
   // condition's (read/branch.js other_sac with life; effects.js runList asks that opponent before the return)
   if (/^unless target opponent pays \w+ life$/.test(after) && ((require('./branch').read({ text: after }) || {}).k === 'other_sac')) after = '';
+  // T326 (Spirit-Sister's Call): "… and it gains "If this permanent would leave the battlefield, exile it instead of putting it
+  // anywhere else."": the grant is its own op (read/grant_ability.js leave_exile on the returned card)
+  if (/^(?:and )?it gains "if this permanent would leave the battlefield, exile it instead of putting it anywhere else\.?"$/.test(after)) after = '';
   if (after) return 'after: ' + after;
   if (rd.controlUnread) return 'after: under their control';
   return null;

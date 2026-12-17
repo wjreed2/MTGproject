@@ -12594,5 +12594,220 @@ row('Stardew Valley', () => { const H = mk({ me: ['Stardew Valley', 'Vampire Nig
 });
 }
 }
+// ── T326 batch 8: 21 related-ish tuck / forced-sacrifice cards (library shuffles, exiled cards to libraries, hands and revealed cards to the bottom, keep-the-rest sacrifices, may-sacrifice triggers, Sway of the Stars, Mass Polymorph) ──
+{
+const F = require('../engine2/sim/filter');
+{
+row('Ancestral Knowledge', () => { const H = mk({ me: ['Ancestral Knowledge'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const a = H.put('me:Ancestral Knowledge');
+  g.move(a, 'graveyard'); H.settle();
+  check('Ancestral Knowledge: it leaves the battlefield: its controller shuffles their library', H.log(/shuffles their library/, 3).length >= 1, H.log(/./, 6));
+});
+}
+{
+row('Riftsweeper', () => { const H = mk({ me: ['Riftsweeper'], op: ['Enigma Thief'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const t = H.put('op:Enigma Thief', 'exile');
+  H.cast('me:Riftsweeper');
+  check("Riftsweeper: enters: op's face-up exiled Enigma Thief shuffled into op's library", t.zone === 'library' && o.you.library.includes(t), [t.zone, H.log(/./, 6)]);
+});
+}
+{
+row('Political Triumph', () => { const H = mk({ me: ['Political Triumph', 'Vampire Nighthawk'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const p = H.put('me:Political Triumph'); g.addCounter(p, 'plan', 3); H.settle();
+  const h0 = g.you.hand.length; const v = H.put('me:Vampire Nighthawk');
+  H.settle();
+  check('Political Triumph: the fourth plan counter: it is sacrificed, a card drawn, a +1/+1 counter on the Nighthawk', p.zone === 'graveyard' && g.you.hand.length === h0 + 1 && ((v.counters || {})['+1/+1'] || 0) === 1, [p.zone, p.counters, g.you.hand.length - h0, v.counters, H.log(/./, 8)]);
+});
+}
+{
+row('Labyrinth Raptor', () => { const H = mk({ me: ['Labyrinth Raptor'], op: ['Hill Giant', 'Gray Ogre', 'Runeclaw Bear'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const r = H.put('me:Labyrinth Raptor'); r.enteredTid = 'older';
+  const hg = H.put('op:Hill Giant'), go = H.put('op:Gray Ogre'), rb = H.put('op:Runeclaw Bear');
+  H.turn('me', { attack: [['me:Labyrinth Raptor', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Labyrinth Raptor', 'op:Gray Ogre': 'me:Labyrinth Raptor' } } });
+  const gone = [hg, go].filter(x => x.zone === 'graveyard').length;
+  check('Labyrinth Raptor: blocked by Hill Giant and Gray Ogre: op sacrifices one of the blockers (the Bear stays)', H.log(/sacrifice (?:Hill Giant|Gray Ogre)/, 3).length >= 1 && rb.zone === 'battlefield', [gone, rb.zone, H.log(/./, 10)]);
+});
+}
+{
+row("Greed's Gambit", () => { const H = mk({ me: ["Greed's Gambit", 'Island x4'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (let i = 0; i < 4; i++) H.put('me:Island', 'hand');
+  const gg = H.put("me:Greed's Gambit"); H.settle();
+  const bats = () => g.bf.filter(x => x.isToken && /Bat/.test(x.def.name)).length;
+  check("Greed's Gambit enters: three Bats", bats() === 3, H.log(/./, 8));
+  const l0 = g.you.life, h0 = g.you.hand.length;
+  g.move(gg, 'graveyard'); H.settle();
+  check("Greed's Gambit leaves: three cards discarded, 6 life lost, three creatures (the Bats) sacrificed", bats() === 0 && g.you.life === l0 - 6 && g.you.hand.length === h0 - 3, [bats(), l0 - g.you.life, h0 - g.you.hand.length, H.log(/./, 8)]);
+});
+}
+{
+row('Fatal Grudge', () => { const H = mk({ me: ['Fatal Grudge', 'Gray Ogre'], op: ['Hill Giant', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Gray Ogre'); const hg = H.put('op:Hill Giant'), isl = H.put('op:Island');
+  H.cast('me:Fatal Grudge');
+  check('Fatal Grudge: Gray Ogre sacrificed to cast it: op sacrifices a creature (Hill Giant), not the Island', g.you.graveyard.some(x => x.def.name === 'Gray Ogre') && hg.zone === 'graveyard' && isl.zone === 'battlefield', [hg.zone, isl.zone, H.log(/./, 8)]);
+});
+}
+{
+row('Cataclysm', () => { const H = mk({ me: ['Cataclysm', 'Island x3'], op: ['Hill Giant', 'Gray Ogre', 'Island x2'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Island'); H.put('me:Island'); H.put('me:Island');
+  H.put('op:Hill Giant'); H.put('op:Gray Ogre'); H.put('op:Island'); H.put('op:Island');
+  H.cast('me:Cataclysm', { pool: 'WW' });
+  const cnt = (h, n) => h.bf.filter(x => x.def.name === n).length;
+  check('Cataclysm: each player keeps one land and one creature (and one artifact / enchantment): op keeps 1 Island and 1 creature, I keep 1 Island', cnt(g, 'Island') === 1 && cnt(o, 'Island') === 1 && cnt(o, 'Hill Giant') + cnt(o, 'Gray Ogre') === 1, [cnt(g, 'Island'), cnt(o, 'Island'), cnt(o, 'Hill Giant'), cnt(o, 'Gray Ogre'), H.log(/./, 8)]);
+});
+}
+{
+row('Goblin Assassin', () => { const H = mk({ me: ['Goblin Assassin', 'Gray Ogre'], op: ['Hill Giant'], op2: ['Runeclaw Bear'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const go = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant'), rb = H.put('op2:Runeclaw Bear');
+  g.rng = () => 0.1; o.rng = () => 0.9; o2.rng = () => 0.1;   // me heads, op tails, op2 heads
+  H.cast('me:Goblin Assassin');
+  check('Goblin Assassin enters: each player flips; only op (tails) sacrifices a creature', hg.zone === 'graveyard' && go.zone === 'battlefield' && rb.zone === 'battlefield', [hg.zone, go.zone, rb.zone, H.log(/./, 8)]);
+});
+}
+{
+row('Saw', () => { const H = mk({ me: ['Saw', 'Gray Ogre', 'Runeclaw Bear'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const go = H.put('me:Gray Ogre'); go.enteredTid = 'older'; const sw = H.put('me:Saw'); sw.attachedTo = go; const rb = H.put('me:Runeclaw Bear');
+  g.pilot.chooseMay = () => true;
+  g.pilot.chooseSacrifice = (h, cs) => cs.filter(x => x.def.name === 'Runeclaw Bear').slice(0, 1);
+  const h0 = g.you.hand.length;
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  check('Saw: equipped Gray Ogre attacks: the Bear sacrificed (never the Ogre or the Saw), a card drawn (2 with the draw step)', rb.zone === 'graveyard' && go.zone === 'battlefield' && sw.zone === 'battlefield' && g.you.hand.length - h0 === 2, [rb.zone, g.you.hand.length - h0, H.log(/./, 10)]);
+});
+}
+{
+row('Credit Voucher', () => { const H = mk({ me: ['Credit Voucher', 'Island', 'Forest', 'Runeclaw Bear'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Credit Voucher'); const i = H.put('me:Island', 'hand'), f = H.put('me:Forest', 'hand'), rb = H.put('me:Runeclaw Bear', 'hand');
+  g.pilot.chooseDiscardUpTo = (h) => h.you.hand.filter(x => x === i || x === f);
+  const n0 = g.you.hand.length, l0 = g.you.library.length;
+  H.activate('me:Credit Voucher', 0, { pool: ['C', 'C'] });
+  check('Credit Voucher: two lands shuffled into the library, two cards drawn (hand size the same, the Bear kept)', g.you.hand.length === n0 && g.you.library.length === l0 && rb.zone === 'hand' && g.you.graveyard.some(x => x.def.name === 'Credit Voucher'), [n0, g.you.hand.length, l0, g.you.library.length, H.log(/./, 6)]);
+});
+}
+{
+row('Sway of the Stars', () => { const H = mk({ me: ['Sway of the Stars', 'Runeclaw Bear', 'Island'], op: ['Gray Ogre', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const rb = H.put('me:Runeclaw Bear'), go = H.put('op:Gray Ogre'), fo = H.put('op:Forest', 'graveyard'), is = H.put('me:Island', 'hand');
+  H.cast('me:Sway of the Stars', { pool: 'UUUUUUUUUU' });
+  check('Sway of the Stars: both players shuffle hand, graveyard and permanents into the library, draw seven, life 7', rb.zone !== 'battlefield' && go.zone !== 'battlefield' && fo.zone !== 'graveyard' && g.you.hand.length === 7 && o.you.hand.length === 7 && g.you.life === 7 && o.you.life === 7 && g.you.graveyard.length === 1, [rb.zone, go.zone, fo.zone, g.you.hand.length, o.you.hand.length, g.you.life, o.you.life, g.you.graveyard.map(x => x.def.name), H.log(/./, 8)]);
+});
+}
+{
+row('Head Games', () => { const H = mk({ me: ['Head Games'], op: ['Gray Ogre', 'Forest', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const a = H.put('op:Gray Ogre', 'hand'), b = H.put('op:Forest', 'hand'); H.put('op:Island', 'library');
+  const n0 = o.you.hand.length;
+  H.cast('me:Head Games', { pool: 'BBBBB', aim: 'op' });
+  check('Head Games: the opponent\'s hand goes on top of their library, then that many cards are searched into their hand', o.you.hand.length === n0, [n0, o.you.hand.length, a.zone, b.zone, H.log(/./, 8)]);
+});
+}
+{
+for (const n of [4, 1]) row('Blood Spatter Analysis (' + n + ' counters)', () => { const H = mk({ me: ['Blood Spatter Analysis', 'Runeclaw Bear', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const bs = H.put('me:Blood Spatter Analysis'); bs.counters = Object.assign(bs.counters || {}, { bloodstain: n });
+  const go = H.put('me:Gray Ogre', 'graveyard'); const rb = H.put('me:Runeclaw Bear');
+  g.destroy ? g.destroy(rb) : g.move(rb, 'graveyard'); H.settle();
+  if (n === 4) check('Blood Spatter Analysis: the fifth counter: it is sacrificed, then a creature card returns to the hand', bs.zone === 'graveyard' && (go.zone === 'hand' || rb.zone === 'hand'), [bs.zone, bs.counters, go.zone, rb.zone, H.log(/./, 8)]);
+  else check('Blood Spatter Analysis: the second counter: it stays', bs.zone === 'battlefield' && bs.counters.bloodstain === 2 && go.zone === 'graveyard', [bs.zone, bs.counters, go.zone, H.log(/./, 8)]);
+});
+}
+{
+row('Doom Foretold', () => { const H = mk({ me: ['Doom Foretold'], op: ['Forest', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const df = H.put('me:Doom Foretold'); H.put('op:Forest'); const go = H.put('op:Gray Ogre', 'hand');
+  const ol = o.you.life, ml = g.you.life, mh = g.you.hand.length;
+  H.turn('op');
+  check('Doom Foretold: the opponent has no nonland nontoken permanent: they discard, lose 2; you draw, gain 2, get a Knight, sacrifice it', df.zone === 'graveyard' && go.zone === 'graveyard' && o.you.life === ol - 2 && g.you.life === ml + 2 && g.you.hand.length === mh + 1 && g.bf.some(x => x.isToken && x.def.name === 'Knight'), [df.zone, go.zone, o.you.life - ol, g.you.life - ml, g.you.hand.length - mh, H.log(/./, 12)]);
+});
+row('Doom Foretold (can sacrifice)', () => { const H = mk({ me: ['Doom Foretold'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const df = H.put('me:Doom Foretold'); const go = H.put('op:Gray Ogre');
+  const ol = o.you.life;
+  H.turn('op');
+  check('Doom Foretold: the opponent sacrifices the Ogre; nothing else happens', go.zone === 'graveyard' && df.zone === 'battlefield' && o.you.life === ol && !g.bf.some(x => x.isToken), [df.zone, go.zone, o.you.life - ol, H.log(/./, 8)]);
+});
+}
+{
+for (const br of [true, false]) row('Mythos of Snapdax' + (br ? ' ({B}{R} spent)' : ''), () => { const H = mk({ me: ['Mythos of Snapdax'], op: ['Gray Ogre', 'Runeclaw Bear'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const go = H.put('op:Gray Ogre'), rb = H.put('op:Runeclaw Bear');
+  H.cast('me:Mythos of Snapdax', { pool: br ? 'WWBR' : 'WWWW' });
+  if (br) check('Mythos of Snapdax: {B}{R} spent: you choose: the opponent keeps the Bear, the Ogre is sacrificed', rb.zone === 'battlefield' && go.zone === 'graveyard', [rb.zone, go.zone, H.log(/./, 6)]);
+  else check('Mythos of Snapdax: the opponent chooses: keeps the Ogre, the Bear is sacrificed', go.zone === 'battlefield' && rb.zone === 'graveyard', [rb.zone, go.zone, H.log(/./, 6)]);
+});
+}
+{
+row("Spirit-Sister's Call", () => { const H = mk({ me: ["Spirit-Sister's Call", 'Gray Ogre', 'Runeclaw Bear', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put("me:Spirit-Sister's Call"); const go = H.put('me:Gray Ogre', 'graveyard'); const rb = H.put('me:Runeclaw Bear'); H.put('me:Forest');
+  g.pilot.chooseMay = () => true;
+  H.aim(g, go);
+  H.turn('me');
+  H.aim(g, null);
+  const back = go.zone === 'battlefield' || g.bf.some(x => x.def.name === 'Gray Ogre');
+  check("Spirit-Sister's Call: end step: the Bear (a creature, like the Ogre) sacrificed, the Ogre returned", rb.zone === 'graveyard' && back, [rb.zone, go.zone, H.log(/./, 8), H.skips ? H.skips() : null]);
+  const o2 = g.bf.find(x => x.def.name === 'Gray Ogre');
+  if (o2) { g.destroy ? g.destroy(o2) : g.move(o2, 'graveyard'); H.settle(); }
+  check("Spirit-Sister's Call: the returned Ogre would leave: exiled instead", g.you.exile.some(x => x.def.name === 'Gray Ogre') && !g.you.graveyard.some(x => x.def.name === 'Gray Ogre'), [g.you.exile.map(x => x.def.name), g.you.graveyard.map(x => x.def.name)]);
+});
+}
+{
+row('Marchesa, Dealer of Death', () => { const H = mk({ me: ['Marchesa, Dealer of Death', 'Head Games', 'Island', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Marchesa, Dealer of Death'); const a = H.put('me:Island', 'library'), b = H.put('me:Gray Ogre', 'library');
+  const L = g.you.library; L.splice(L.indexOf(a), 1); L.splice(L.indexOf(b), 1); L.unshift(a, b);
+  g.pilot.chooseMay = () => true;
+  H.cast('me:Head Games', { pool: 'BBBBBB', aim: 'op', keepPool: true });
+  check('Marchesa: a crime (Head Games at an opponent), {1} paid: one of the top two into the hand, the other into the graveyard', (a.zone === 'hand' && b.zone === 'graveyard') || (b.zone === 'hand' && a.zone === 'graveyard'), [a.zone, b.zone, H.log(/./, 8)]);
+});
+}
+{
+row('Sentinel of Lost Lore', () => { const H = mk({ me: ['Sentinel of Lost Lore'], op: ['Bonecrusher Giant // Stomp', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const bg = H.put('op:Bonecrusher Giant // Stomp', 'exile'), go = H.put('op:Gray Ogre', 'exile');
+  g.pilot.chooseModes = () => [1];
+  H.cast('me:Sentinel of Lost Lore', { pool: 'GGWWW', modes: [1] });
+  check("Sentinel of Lost Lore: the opponent's exiled Adventure card goes to the bottom of their library (not the Ogre)", bg.zone === 'library' && o.you.library[o.you.library.length - 1] === bg && go.zone === 'exile', [bg.zone, go.zone, H.log(/./, 8)]);
+});
+}
+{
+row('Psychotic Episode', () => { const H = mk({ me: ['Psychotic Episode'], op: ['Gray Ogre', 'Forest', 'Runeclaw Bear'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const go = H.put('op:Gray Ogre', 'hand'), fo = H.put('op:Forest', 'hand'), rb = H.put('op:Runeclaw Bear', 'library');
+  const L = o.you.library; L.splice(L.indexOf(rb), 1); L.unshift(rb);
+  H.cast('me:Psychotic Episode', { pool: 'BBBB', aim: 'player:op' });
+  check('Psychotic Episode: you choose from the hand and the top card: the Ogre (most mana value) to the bottom of their library', go.zone === 'library' && L[L.length - 1] === go && fo.zone === 'hand' && L[0] === rb, [go.zone, fo.zone, L[0] && L[0].def.name, H.log(/./, 8)]);
+});
+}
+{
+row('Mirror of Fate', () => { const H = mk({ me: ['Mirror of Fate', 'Gray Ogre', 'Runeclaw Bear', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Mirror of Fate'); const go = H.put('me:Gray Ogre', 'exile'), rb = H.put('me:Runeclaw Bear', 'exile'); const fo = H.put('me:Forest', 'library');
+  H.activate('me:Mirror of Fate', 0, {});
+  const L = g.you.library;
+  check('Mirror of Fate: the library exiled; the Ogre and the Bear (exiled before) are now the whole library', L.length === 2 && L.includes(go) && L.includes(rb) && fo.zone === 'exile', [L.map(x => x.def.name), fo.zone, H.log(/./, 6)]);
+});
+}
+{
+for (const nm of ['Mass Polymorph']) row(nm, () => { const H = mk({ me: [nm, 'Gray Ogre', 'Runeclaw Bear', 'Kozilek\'s Predator', 'Stalwart Valkyrie'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const go = H.put('me:Gray Ogre'), rb = H.put('me:Runeclaw Bear');
+  const kp = H.put("me:Kozilek's Predator", 'library'), sv = H.put('me:Stalwart Valkyrie', 'library');
+  const L = g.you.library; for (const o of [kp, sv]) L.splice(L.indexOf(o), 1); L.splice(3, 0, kp); L.splice(6, 0, sv);
+  const n0 = L.length;
+  H.cast('me:' + nm, { pool: 'UUUUUUU' });
+  const on = x => g.bf.some(o => o.def.name === x);
+  check(nm + ': two creatures exiled, then the first two creature cards revealed enter; the rest shuffled back', go.zone === 'exile' && rb.zone === 'exile' && on("Kozilek's Predator") && on('Stalwart Valkyrie') && g.you.library.length >= n0 - 3, [go.zone, rb.zone, on("Kozilek's Predator"), on('Stalwart Valkyrie'), n0, g.you.library.length, H.log(/./, 8)]);
+});
+}
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

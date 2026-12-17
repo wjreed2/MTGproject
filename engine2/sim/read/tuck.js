@@ -64,12 +64,27 @@ function classify(e, rd, w0, at, a, def) {
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // T326 (Ancestral Knowledge): "shuffle your library" on its own: nothing put into it, the library shuffled
+  if (/^shuffle your library$/.test(w)) return set('shuffle_lib', { pos: 'shuffle' });
   // T326 (Boneyard Parley): "… Put all cards from the pile of your choice onto the battlefield under your control and the rest
   // into their owners' graveyards": the other pile (effects.js runList 'opp_piles' keeps it, ctx.pileRest) to the graveyards
   if (/^(?:and )?the rest into their owners'? graveyards?$/.test(w) && /\bput all cards from the pile of your choice\b/.test(at || '')) return set('pile_rest');
   // T326 (Time Reaper): "Whenever this creature deals combat damage to a player, put target face-up card they own in exile on the
   // bottom of their library": a card of that player's own exile, face up, the target (effects.js tuck 'exile_target')
   if (/^put target face-up card (?:they own|that player owns) in exile on the bottom of their library$/.test(w) && a && a.trigger && /combat_damage|deal_combat_damage/.test(String(a.trigger.event || '')) && /\bto a player\b/.test(at)) return set('exile_target', { whose: 'damaged', pos: 'bottom' });
+  // T326 (Riftsweeper): "choose target face-up exiled card. its owner shuffles it into their library": anyone's face-up exiled card
+  // T326 (Sentinel of Lost Lore): "put target card you don't own in exile that has an Adventure on the bottom of its owner's library"
+  if (/^put target card you don'?t own in exile that has an adventure on the bottom of its owner'?s library$/.test(w)) return set('exile_target', { whose: 'any', pos: 'bottom', notMine: true, adventure: true });
+  if (/^(?:its owner shuffles it into their library)$/.test(w) && /\bchoose target face-up exiled card\. its owner shuffles it into their library\b/.test(lc(at))) return set('exile_target', { whose: 'any', pos: 'shuffle' });
+  // T326 (Marchesa, Dealer of Death): "look at the top two cards of your library. Put one of them into your hand and the other
+  // into your graveyard": filed as a tuck with the hand part's words; one of the looked-at cards into your hand (the mill takes the other)
+  if (/^put one of them into your hand$/.test(own0(e)) && /\blook at the top two cards of your library\. put one of them into your hand and the other into your graveyard\b/.test(lc(at))) return set('looked_hand', { n: 1 });
+  // T326 (Psychotic Episode): "You choose a card revealed this way. That player puts the chosen card on the bottom of their
+  // library." after "target player reveals their hand and the top card of their library": that player's hand and top card, you choose
+  if (/^you choose a card revealed this way\. that player puts the chosen card on the bottom of their library$/.test(w) && /^target player reveals their hand and the top card of their library\. /.test(lc(at))) return set('hand_top', { pos: 'bottom' });
+  // T326 (Mirror of Fate): "Choose up to seven face-up exiled cards you own. Exile all the cards from your library, then put the
+  // chosen cards on top of your library": the chosen cards were in exile before the library went there (effects.js: not ctx.exiled)
+  if (/^choose up to seven face-up exiled cards you own\.\.\. put the chosen cards on top of your library$/.test(w) && /\bexile all the cards from your library, then put the chosen cards on top of your library\b/.test(lc(at))) return set('mirror', { n: 7, pos: 'top' });
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
   // T326: "… exile it and the top six cards of your library in a face-down pile. If you do, shuffle that pile and put it back on
@@ -194,7 +209,7 @@ function classify(e, rd, w0, at, a, def) {
   if (/\b(?:the rest|the others?|the other cards?|all other cards revealed this way|the revealed cards|those cards|the remaining cards|all the cards revealed this way|the cards revealed this way)\b/.test(w)
       || /^the rest$/.test(lc(f.text)) || (e.zone_from === 'library' && !f.types)) {
     // T2: "Then shuffle the rest into your library" (Genesis Hydra): the cards left are still in the library: it is shuffled
-    if (rd.pos === 'shuffle' && /^shuffle the rest into your library$/.test(w)) return set('rest', { order: null });
+    if (rd.pos === 'shuffle' && /^shuffle the rest(?: of the revealed cards)? into your library$/.test(w)) return set('rest', { order: null });   // (T326: "the rest of the revealed cards", Mass Polymorph)
     if (rd.pos !== 'bottom' && rd.pos !== 'top') return unread(w);
     if (/\bfrom your hand\b|\bgraveyard\b|\bexiled?\b/.test(w)) return unread(w);
     // T326 (Arcane Investigator, filed inside a d20 row): "Put one of them into your hand and the rest on the bottom …" as this
@@ -212,10 +227,12 @@ function classify(e, rd, w0, at, a, def) {
   // from a hand
   if (e.zone_from === 'hand' || /\bfrom (?:your|their) hands?\b|\b(?:shuffles?|put) (?:the cards from |all the cards in |the cards in )?(?:your|their) hands?\b|\bshuffle your hand\b/.test(w)) {
     const gy = /^(?:each player )?shuffles? (?:your|their) hands? and graveyards? into (?:your|their) librar(?:y|ies)\b/.test(w);
+    // T326 (Sway of the Stars): "each player shuffles their hand, graveyard, and all permanents they own into their library"
+    if (/^each player shuffles their hand, graveyard, and all permanents they own into their library$/.test(w)) return set('hand', { n: 'all', who: 'each', gy: true, perms: true, pos: 'shuffle' });
     if (/\bgraveyard\b/.test(w) && !gy) return unread(w);
     if (gy) { const each = who === 'each_player' || /\beach player\b/.test(w + ' ' + at.slice(0, 40)); return set('hand', { n: 'all', who: each ? 'each' : 'you', gy: true }); }
     const each = who === 'each_player' || /\beach player\b/.test(w + ' ' + at.slice(0, 40));
-    const m = /\bputs? (\w+|any number of|x) cards? from (?:your|their) hand\b/.exec(w);   // ("target opponent puts a card from their hand": Chittering Rats)
+    const m = /\b(?:puts?|shuffles?) (?!the\b)(\w+|any number of|x) cards? from (?:your|their) hand\b/.exec(w);   // (T326: "shuffle any number of cards from your hand into your library", Credit Voucher)   // ("target opponent puts a card from their hand": Chittering Rats)
     const all = !m && /\b(?:the cards from|all the cards in|the cards in|cards in) (?:your|their) hands?\b|\bshuffles? (?:your|their) hands?\b|\bput (?:your|their) hands?\b/.test(w);
     const n = all ? 'all' : m ? (m[1] === 'any number of' ? 'any' : m[1] === 'x' ? 'x' : num(m[1])) : (e.n && e.n.kind === 'fixed' ? e.n.value : null);
     if (n == null) return unread(w);
