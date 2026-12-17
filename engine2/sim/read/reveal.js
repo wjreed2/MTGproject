@@ -58,6 +58,8 @@ function read(e, a, def, cl) {
   if (e.rdBy && e.rdBy !== 'reveal' && e.rd && e.rd.form === 'by') return e.rd;   // T222: another reader's effect does this clause (read/repeat_for_each.js removed_ctl_reveal)
   const own = lc(e.text).replace(/\.$/, '');
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_to || '');
+  // e2 (Vendilion Clique): "that player reveals the chosen card, puts it on the bottom of their library": read/tuck.js hand_pick shows it
+  if (/^that player reveals the chosen card$/.test(own) && /\byou may choose a nonland card from it\. if you do, that player reveals the chosen card, puts it on the bottom of their library\b/.test(lc((a && a.text) || '') + ' ' + lc((def && def.text) || '').replace(/\s+/g, ' '))) { const r = { key, own, form: 'by', by: 'tuck' }; Object.defineProperty(e, 'rd', { value: r, enumerable: false, configurable: true, writable: true }); return r; }
   if (e.rd && e.rd.key === key) return e.rd;
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
@@ -66,6 +68,7 @@ function read(e, a, def, cl) {
   const at = clean(a && a.text, def);
   const words = clean(VERB[e.op].test(own) || !cl || (own && /\bthe rest\b/.test(own)) ? own : cl, def).replace(/\.$/, '');
   const rd = { key, own, words, form: null, pub: e.op === 'reveal' };
+  if (a && a.kind === 'replacement' && require('./discard').NEPH.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return (e.rd = rd); }   // e2 (Nephalia Academy): Game#discard (nephOf)
   e.rd = rd;
   // T326 (Vault 11: Voter's Dilemma): "Each player secretly votes for …, then those votes are revealed." filed as a reveal: the vote
   // itself (read/vote.js; effects.js voteAt casts and reveals it as the ability starts to resolve)
@@ -104,8 +107,8 @@ const SA_PILES = /\breveal the top (?:[a-z]+|\d+) cards of your library and sepa
 function classify(e, rd, w0, at, a, def) {
   let w = w0, m0;
   // (T326, Tezzeret, Master of Metal: the data's condition "until you reveal an artifact card" only restates the reveal's own words)
-  const untilOwn = e.condition && /^until you reveal an? [a-z ]+? card$/i.test(String(e.condition.text || '').trim().replace(/\.$/, '')) && lc(e.text || w0 || "").includes(lc(e.condition.text).trim().replace(/\.$/, ""));
-  const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); if (form === 'until' && untilOwn) rd.condRead = true; return rd; };
+  const untilOwn = e.condition && /^until (?:you reveal an? [a-z ]+? card|(?:x|two|three|four|five) land cards are revealed)$/i.test(String(e.condition.text || '').trim().replace(/\.$/, '')) && lc(e.text || w0 || "").includes(lc(e.condition.text).trim().replace(/\.$/, ""));
+  const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); if ((form === 'until' || (form === 'by' && rd.by === 'mill')) && untilOwn) rd.condRead = true; return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   // T225: the transmute ability's own reveal step, filed with no words beside its search (Perplex): the search reveals what it
   // finds (read/search_library.js reads the keyword's reminder)
@@ -192,7 +195,7 @@ function classify(e, rd, w0, at, a, def) {
   if (/^(?:each opponent|target player|target opponent|its controller) reveals cards from the top of their library until they reveal a land card(?:, then puts those cards into their graveyard)?$/.test(w) && listOf(a && a.effects, []).some(x => x.op === 'mill')) return set('by', { by: 'mill' });
   // T50: "… until they reveal X / four land cards" and "that player reveals …" (Mind Grind, Mirko Vosk): only when the mill
   // beside it reads the same until (read/mill.js lands)
-  if (/^(?:each opponent|target player|target opponent|its controller|that player) reveals cards from the top of their library until they reveal (?:a land card|(?:x|two|three|four|five) land cards)$/.test(w)) {
+  if (/^(?:each opponent|target player|target opponent|its controller|that player) reveals cards from the top of their library until (?:they reveal (?:a land card|(?:x|two|three|four|five) land cards)|(?:x|two|three|four|five) land cards are revealed)$/.test(w)) {
     const ml = listOf(a && a.effects, []).find(x => x.op === 'mill'); let mr = null; try { mr = ml ? require('./mill').read(ml, a, def) : null; } catch (_) { mr = null; }
     if (mr && mr.form === 'until') return set('by', { by: 'mill' });
   }
@@ -213,6 +216,8 @@ function classify(e, rd, w0, at, a, def) {
   // Thicket): rd.find
   if ((m = /^reveal up to one ([a-z ]+?) card from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at)) {
     const d = RSL.descOf(m[1]); if (d && !d.any && !/ and |,/.test(m[1])) return set('pick_show', { find: { alts: d.alts } }); }
+  // e2 (Whiskervale Forerunner): "you may reveal a creature card with mana value 3 or less from among them" (the may is up to one)
+  if ((m = /^(?:you may )?reveal an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card with mana value (\d+) or less from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at)) return set('pick_show', { kind: m[1], mvMax: +m[2] });
   // T226: "Look at the top card of your library. You may reveal it if it's a land card. Create … if you revealed it this way."
   // (Fisher's Talent): the card looked at, shown only when it is of that type (read/branch.js 'revealed_you')
   if ((m = /^reveal it if it'?s an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card$/.exec(w)) && /\blook at the top card of your library\b/.test(at)) return set('shown', { plural: false, ifKind: m[1] });

@@ -758,6 +758,7 @@ class Game {
         if (e.op === 'transform_flip' && (RKW.kw(d, 'daybound') || RKW.kw(d, 'nightbound')) && /^if a player casts (?:no spells|at least two spells) during their own turn, it becomes (?:night|day) next turn\.?$/i.test(String(e.text || '').trim())) continue;
         // T344 (Opposition Agent): its three lines are one rule effects.js search_library plays (read/gain_control.js searchAgent)
         if (['gain_control', 'exile', 'play_from_zone', 'cost_reduction'].includes(e.op) && require('./read/gain_control').searchAgent(d) && e.rd && (e.rd.by === 'search_agent' || e.rd.by === 'play_from_zone' || e.rd.scope === 'by')) continue;
+        if (e.op === 'play_from_zone' && e.rd && e.rd.form === 'by' && e.rd.by === 'replacement') continue;   // e2 (Uba Mask): its draw replacement gives the permission (Game#drawReplaced)
         if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'gy_mirror') continue;   // T326: Game#gyMirror (Cairn Wanderer)
         if (e.op === 'gain_control' && e.rd && e.rd.form === 'aura' && !e.rd.unread && d.rdSteal) continue;   // T326: Game#controlEnds (def.rdSteal: Mind Control, Fealty to the Realm)
         // T326 (Brass Herald): "As this creature enters, choose a creature type." filed as an empty branch: the choice is
@@ -1461,7 +1462,8 @@ class Game {
     if (obj.def.isCreature && to === 'graveyard' && from !== 'battlefield') this.emit('creature_card_gy', { obj });
     if (obj.def.isCreature && from === 'graveyard' && to !== 'graveyard') this._emit('creature_leaves_gy', { obj });
     // P31e: each card leaving a graveyard is heard (read/trigger_leaves_graveyard.js): the cards that leave between two settles are one batch (603.2c)
-    if (from === 'graveyard' && to !== 'graveyard') this.emit('leaves_gy', { obj, to, gyBatch: (this.table ? this.table.settleSeq || 0 : 0) + ':' + (this.table ? this.table.turnId() : this.turnKey) });
+    // (e2 Amzu: every card of one batch on one list, shared by the batch's events: "among those cards")
+    if (from === 'graveyard' && to !== 'graveyard') { const gk = (this.table ? this.table.settleSeq || 0 : 0) + ':' + (this.table ? this.table.turnId() : this.turnKey); if (!this._glBatch || this._glBatch.key !== gk) this._glBatch = { key: gk, list: [] }; this._glBatch.list.push(obj); this.emit('leaves_gy', { obj, to, gyBatch: gk, gyList: this._glBatch.list }); }
     if (from === 'battlefield') { const real = obj.def; if (fdLeft || blankLeft || backLeft) obj.def = fdLeft || blankLeft || backLeft; if (to === 'graveyard' || (to === 'command' && askedTo === 'graveyard')) this.emit('dies', { obj }); this.emit('ltb', { obj, to });   // a commander put into the command zone instead of a graveyard still died (903.9a)
       if (fdLeft || blankLeft || backLeft) obj.def = real; if (transformedLeft) { obj.def = transformedLeft; obj.transformedDef = null; } }
     // A permanent that returns is a new object: what was attached to it before no longer sees it (Kaya's Ghostform returned it once).
@@ -2045,6 +2047,13 @@ class Game {
     const by = opts && opts.by;
     const mad = obj.def.alternative.some(a => a.name === 'madness');
     const opp = by && by !== this && !mad ? RDI.oppDiscardOf(obj.def) : null;
+    // e2 (Nephalia Academy, read/discard.js nephOf): an opponent's spell or ability makes you discard: you may reveal the card and put it
+    // on top of your library instead (614.1a: it is not discarded). The AI keeps a nonland card that way (a land when it has few)
+    if (!mad && !opp && by && by !== this && obj.zone === 'hand' && this.bf.some(o => RDI.nephOf(o.def))) {
+      const yes = this.isHuman && this.pilot.chooseMay ? !!this.pilot.chooseMay(this, { src: this.bf.find(o => RDI.nephOf(o.def)) }, `reveal ${obj.def.name} and put it on top of your library instead of discarding it`)
+        : (!obj.def.isLand || this.bf.filter(o => o.def.isLand).length < 5);
+      if (yes) { this.note(`reveals ${obj.def.name} and puts it on top of the library instead of discarding it`); this.revealed && this.revealed([obj], 'hand'); this.move(obj, 'library'); return false; }
+    }
     this.note(`discard ${obj.def.name}${mad ? ' (madness: into exile)' : opp ? ' (an opponent made them: onto the battlefield instead)' : ''}`);
     // e2 (Library of Leng, read/discard.js lengOf): a discard an effect makes may go on top of the library instead
     const leng = !mad && !opp && opts && opts.effect && this.bf.some(o => RDI.lengOf(o.def))
@@ -2178,7 +2187,7 @@ class Game {
         if (d.effect === 'exile_top') {
           const top = this.you.library.slice(0, d.n), T = this.table;
           for (const c of top) { this.move(c, 'exile'); c.exiledWith = o; if (d.faceDown) c.exiledFaceDown = true;
-            if (d.play) { c.playableUntil = this.turnSeq || 0; c.playTurn = T ? T.turnId() : null; } }
+            if (d.play) { c.playableUntil = this.turnSeq || 0; c.playTurn = T ? T.turnId() : null; if (d.play === 'while') c.playWhile = { src: o, entry: o.bfEntries || 0 }; } }
           this.note(`    ${o.def.name}: ${this.name} exiles the top ${top.length === 1 ? 'card' : top.length + ' cards'} of their library${d.faceDown ? ' face down' : ''} instead of drawing${d.play ? ' (they may play them this turn)' : ''}`);
           return 'skip';
         }
@@ -3394,7 +3403,7 @@ class Game {
     const by = (this.table && this.table.resolving && this.table.resolving.g) || null;
     if (!T.exList || T.exList.key !== key) T.exList = { key, list: [] };
     T.exList.list.push({ obj, from, g: this, by });
-    this.emit('exiled', { obj, from, by, exBatch: key });
+    this.emit('exiled', Object.assign({ obj, from, by, exBatch: key }, this.crafting ? { crafting: this } : {}));   // (e2: exiled to pay a craft cost: "while you're activating a craft ability", Market Gnome)
   }
   _emit(event, payload) {
     if (this.over && event !== 'dies') return;
@@ -4519,6 +4528,7 @@ class Game {
     if (to && to.zone === 'battlefield') {
       const h = to.home || this, ch = h.chars(to), before = (T.dmgOpen || []).filter(x => x.to === to).reduce((n, x) => n + x.amount, 0);
       const needs = [];
+      if (h.isCreature(to)) r.tough = ch.toughness;   // e2 (Taii Wakeen): "damage to a creature equal to that creature's toughness" (damage-events.js eqTough)
       if (h.isCreature(to)) { const left = Math.max(0, ch.toughness - (to.damage || 0) - before); needs.push(to.deathtouched || !left ? 0 : this.srcKw(src).has('deathtouch') ? 1 : left); }
       if (to.def.isPlaneswalker && to.counters && to.counters.loyalty != null) needs.push(Math.max(0, to.counters.loyalty - before));
       if (to.def.types && to.def.types.has('battle') && to.counters && to.counters.defense != null) needs.push(Math.max(0, to.counters.defense - before));
@@ -4783,6 +4793,8 @@ class Game {
     // T133: "the first instant or sorcery spell you cast each turn": no other spell of that kind cast before it this turn
     if (sp.firstKind) { const base = Object.assign({}, sp, { firstKind: false }); if ((this.you.castLog || []).some(c => c.obj !== obj && c.def && this.spellFits({ def: c.def, zone: c.from }, base, c.from))) return false; }
     if (sp.mvMin != null && !((d.mv || 0) >= sp.mvMin)) return false;
+    if (sp.mvMaxLoss && !((d.mv || 0) <= (this.table ? this.livingOpps().reduce((s, p) => s + (p.game ? p.game.lostThisTurn() : 0), 0) : (this.oppLossTurn || 0)))) return false;   // e2 (Abaddon the Despoiler): "with mana value X or less … X is the total amount of life your opponents have lost this turn"
+    if (sp.yourTurn && !(this.table ? this.table.active === this : true)) return false;
     // e2 (Shadow the Hedgehog): "if mana from an artifact was spent to cast it": a source of its payment (tapped or sacrificed,
     // Game#cast obj.paidWith; floating mana's maker, obj.paidAbil) was an artifact
     if (sp.artifactMana && ![].concat(obj.paidWith || [], (obj.paidAbil || []).map(p => p && p.obj)).some(o => o && o.def && o.def.types && o.def.types.has('artifact'))) return false;
@@ -6578,6 +6590,7 @@ class Game {
     if (mode === 'mutate' && (!this.mutateHost(obj) || !(RKW.kw(d, 'mutate') && RKW.kw(d, 'mutate').cost))) return null;   // mutate: onto a non-Human creature you own; K6b: its cost read (read/keyword.js)
     // Escape: from the graveyard, for the escape cost and exiling N other cards from the graveyard.
     let escapeN = 0;
+    if (mode === 'escape' && escapeTypes(d) && escapeTypesPick(this.you.graveyard.filter(o => o !== obj), escapeTypes(d)) == null) return null;   // e2 (Nethergoyf)
     if (mode === 'escape') { escapeN = escapeExile(d); if (escapeN == null) { const eg = this.escapeGrant(obj); if (eg) escapeN = eg.n; } if (obj.zone !== 'graveyard' || escapeN == null || this.you.graveyard.filter(o => o !== obj).length < escapeN) return null; }
     // An Aura spell targets what it will enchant (303.4a, 601.2c): with no legal object it can't be cast. "Enchant opponent"
     // (Tenuous Truce): an opponent it can target. An enchant line not read (rdKw.enchant.unread: Game#audit records it): never cast.
@@ -7450,7 +7463,7 @@ class Game {
     // Optional costs (K2): the parts other than mana, paid with the rest of the cost (601.2h).
     obj.buyback = !!info.buyback; obj.entwined = !!info.entwine; obj.replicated = info.replicate || 0;
     // Bargain: the permanent chosen with the cost (castable / the person's castIntent), else the pilot's pick now.
-    obj.bargained = false; obj.addPaid = false;
+    obj.bargained = false; obj.addPaid = false; obj.beheldPick = null;   // (e2: a recast beholds anew, "if a Dragon was beheld")
     obj.emerged = !!obj.emergePending; if (obj.emergePending) obj.sacrificedFor = obj.emergePending; obj.emergePending = null;   // T326: cast for its emerge cost (live/driver.js; Adipose Offspring: "if this creature's emerge cost was paid", "the sacrificed creature's toughness")
     obj.sneakPaid = !!obj.sneakArrive; obj.sneakKey = obj.sneakArrive ? obj.sneakArrive.key : null;   // T326: the spell itself was cast for its sneak cost (The Last Ronin's Technique: "if this spell's sneak cost was paid")
     if (info.bargain && d.opt && d.opt.bargain) {
@@ -7488,6 +7501,7 @@ class Game {
       const n = escapeExile(d) != null ? escapeExile(d) : ((info.escapeGrant || this.escapeGrant(obj) || {}).n || 0), cands = this.you.graveyard.filter(o => o !== obj);
       const picks = (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n);
       for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
+      if (escapeTypes(d)) for (const o of escapeTypesPick(cands, escapeTypes(d)) || []) if (!picks.includes(o)) picks.push(o);   // e2 (Nethergoyf): cards with N card types among them
       this.note(`    escape: exiles ${picks.map(o => o.def.name).join(', ')}`);
       for (const o of picks) this.move(o, 'exile');
       obj.escaped = true;
@@ -8711,7 +8725,7 @@ class Game {
     // "Equip abilities you activate that target this creature cost {2} less" (read/cost.js equip_target): the cost follows the
     // creature chosen as the target, as with Dragonfire Blade above (Game#equipHostCost). The AI's host: the cheapest to equip
     // (ties: the pilot's order); the person picks at a live table (driver activateIntent, with equipBase).
-    if (rd.equip && (a.effects || []).some(e => e.op === 'attach') && this.equipTargetCuts().length) {
+    if ((rd.equip || (obj.def && obj.def.isEquipment && this.equipTargetCuts().some(c => c.anyEquip))) && (a.effects || []).some(e => e.op === 'attach') && this.equipTargetCuts().length) {   // (e2 Bladegraft Aspirant: any ability of an Equipment that attaches it)
       const base = (extra && extra.equipBase) || cloneCost(cost);
       const att = (a.effects || []).find(e => e.op === 'attach'), f = att && att.target && att.target.object;
       const hosts = (extra && extra.equipHosts) || this.bf.filter(o => o !== obj && o !== obj.attachedTo && this.isCreature(o) && (!f || F.matches(this, Object.assign({}, f, { controller: null }), o, obj)));
@@ -9035,8 +9049,8 @@ class Game {
       pick = pick.filter(o => live.includes(o));
       if (!K7D.craftOk(this, ex0.craftSpec, pick)) pick = K7D.craftDefault(this, ex0.craftSpec, live) || [];
       this.note(`    craft: exiles ${obj.def.name} and ${pick.map(o => o.def.name).join(', ')}`);
-      for (const o of pick) this.move(o, 'exile');
-      this.move(obj, 'exile');
+      this.crafting = true;
+      try { for (const o of pick) this.move(o, 'exile'); this.move(obj, 'exile'); } finally { this.crafting = false; }
       obj.craftedWith = pick.slice();
     }
     if (ex0 && ex0.exileArtX) {
@@ -9722,7 +9736,7 @@ class Game {
     for (const o of this.bf) if (!o.neutered) for (const rec of o.def.statics) for (const e of rec.a.effects || []) {
       if (e.op !== 'cost_reduction') continue;
       const rd = RC.read(e, rec.a, o.def);
-      if (rd.by === 'equip_target' && this.active(o, rec)) out.push({ o, host: rd.host, n: rd.n });
+      if (rd.by === 'equip_target' && this.active(o, rec)) out.push({ o, host: rd.host, n: rd.n, anyEquip: !!rd.anyEquip });
     }
     return out;
   }
@@ -9762,7 +9776,7 @@ class Game {
   equipHostCost(base, rd, h) {
     const k = cloneCost(base);
     const n = (rd && rd.cut && rd.cut.colours ? rd.cut.n * this.colorCount(h) : 0)
-      + this.equipTargetCuts().filter(c => (c.host === 'self' ? c.o === h : c.o.attachedTo === h)).reduce((s, c) => s + c.n, 0);
+      + this.equipTargetCuts().filter(c => (c.anyEquip || !rd || rd.equip) && (c.host === 'self' ? c.o === h : c.o.attachedTo === h)).reduce((s, c) => s + c.n, 0);
     k.generic = Math.max(0, k.generic - n);
     return k;
   }
@@ -10997,6 +11011,19 @@ function cardWordFits(d, w) {
 }
 const bestowHosts = (g, obj) => g.bf.concat(g.foreignBf()).filter(o => { const h = o.home || g; return o !== obj && o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && !h.hasKw(o, 'shroud') && effects.legalTarget(g, o, { src: obj }); });
 const escapeExile = d => { const a = (d.alternative || []).find(x => x.name === 'escape'); if (!a) return null; const kc = RKW.k2Cost(d, 'escape'); if (kc) return kc.exileN; /* K2: read/keyword.js (unread: the old reading, the lock keeps the card out) */ const m = /exile (\w+) other cards? from your graveyard/i.exec(a.cost || a.text || ''); if (!m) return null; const W = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 }; return W[m[1].toLowerCase()] || +m[1] || null; };
+const escapeTypes = d => { const kc = (d.alternative || []).some(x => x.name === 'escape') ? RKW.k2Cost(d, 'escape') : null; return (kc && kc.exileTypes) || null; };
+/** e2 (Nethergoyf): the fewest cards (each adding a card type not yet among them, fewest types first) with n card types among them, or null. */
+function escapeTypesPick(cands, n) {
+  const tys = o => CARD_TYPES.filter(t => o.def.types && o.def.types.has(t));
+  const have = new Set(), picks = [];
+  while (have.size < n) {
+    let best = null, gain = 0;
+    for (const o of cands) { if (picks.includes(o)) continue; const k = tys(o).filter(t => !have.has(t)).length; if (k > gain || (k === gain && k && best && (o.def.mv || 0) < (best.def.mv || 0))) { best = o; gain = k; } }
+    if (!best || !gain) return null;
+    picks.push(best); for (const t of tys(best)) have.add(t);
+  }
+  return picks;
+}
 /** "As this enchantment enters, choose Mardu or Jeskai." with "• Mardu — …" abilities: the names, lower case, or null. */
 const namedModes = d => require('./read/choose').namedModes(d);
 const RCH = require('./read/choose');   // P48: read/choose.js reads the words
@@ -11026,7 +11053,7 @@ const COLOUR_WORD = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 // "Behold a/an <type> [and exile it]": choose a <type> you control or reveal a <type> card from your hand.
 function beholdCost(ac) {
   if (ac._behold !== undefined) return ac._behold;
-  const m = /^(?:as an additional cost to cast this spell, )?behold (?:a|an) ([a-z]+)( and exile it)?\.?$/i.exec(String(ac.text || '').trim());
+  const m = /^(?:as an additional cost to cast this spell, )?(you may )?behold (?:a|an) ([a-z]+)( and exile it)?\.?$/i.exec(String(ac.text || '').trim());
   // T326: "As an additional cost to cast this spell, you may reveal a Dragon card from your hand or choose a Dragon you control"
   // (Dragon's Fire; behold's older words, 701.66a): optional, and the one with the most power is worth it (its damage)
   const mm = !m && /^(?:as an additional cost to cast this spell, )?you may reveal (?:a|an) ([a-z]+) card from your hand or choose (?:a|an) ([a-z]+) you control\.?$/i.exec(String(ac.text || '').trim());
@@ -11037,7 +11064,7 @@ function beholdCost(ac) {
   // T326: "choose a creature you control or reveal a creature card from your hand" (Monstrous Emergence): behold a creature, the
   // one chosen kept for "the power of the creature you chose or the card you revealed" (obj.beheldPick, filter.js)
   if (/^(?:as an additional cost to cast this spell, )?choose a creature you control or reveal a creature card from your hand\.?$/i.test(String(ac.text || '').trim())) return (ac._behold = { sub: 'creature', exile: false });
-  return (ac._behold = m ? { sub: m[1].toLowerCase(), exile: !!m[2] } : null);
+  return (ac._behold = m ? Object.assign({ sub: m[2].toLowerCase(), exile: !!m[3] }, m[1] ? { may: true } : {}) : null);   // (e2, Dispelling Exhale: "you may behold a Dragon")
 }
 /** Additional costs in groups: entries that share one "X or Y" text are a choice of one (Bone Shards), the rest stand alone. */
 /** The statics of a card that are a read "spend mana as though it were mana of any color" rule: [{ rec, sp }] (read/spend_any.js). */

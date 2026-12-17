@@ -684,8 +684,9 @@ const settleAll = (t, me) => { me.flush(); t.settle(); me.flush(); };
 {
   // The deck check: the Role sentences the kernel does not read are recorded, not passed.
   const aud = n => require('../engine2/sim/read/keyword').unreadOf(require('../engine2/sim/cards').buildDef(row(n))), flagged = n => aud(n).some(x => x[0] === 'role token');   // P40b: read/keyword.js rdKw['role token']
-  check('Role audit: "for each" Roles (Asinine Antics, Become Brutes) and Giant Inheritance\'s granted attack trigger are flagged',
-    ['Asinine Antics', 'Become Brutes', 'Giant Inheritance'].every(flagged), ['Asinine Antics', 'Become Brutes', 'Giant Inheritance'].map(aud));
+  check('Role audit: "for each" Roles (Become Brutes) and Giant Inheritance\'s granted attack trigger are flagged',
+    ['Become Brutes', 'Giant Inheritance'].every(flagged), ['Become Brutes', 'Giant Inheritance'].map(aud));
+  check('…Asinine Antics\' "for each creature your opponents control" Roles are read (e2; played in sim-part-e2-test.js)', !flagged('Asinine Antics'), aud('Asinine Antics'));
   check('…Twisted Sewer-Witch\'s "for each Rat you control" Roles are read (T222; played at three seats in sim-part-t222-test.js)', !flagged('Twisted Sewer-Witch'), aud('Twisted Sewer-Witch'));
   check('…Unassuming Sage ("If you do, create … attached to it") and Curse of the Werefox are read', !flagged('Unassuming Sage') && !flagged('Curse of the Werefox'));
 }

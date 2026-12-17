@@ -232,7 +232,7 @@ console.log('card lock');
     check('a read crime trigger: trigger:commits_crime only', st('commits_crime', 'Whenever you commit a crime, draw a card.') === 'draw,trigger:commits_crime');   // P31e
     check('P31f: a read token trigger: trigger:token_created only', st('token_created', 'Whenever one or more tokens you control enter, draw a card.') === 'draw,trigger:token_created');
     check('P31f: an unread token trigger: words:trigger:token_created', st('token_created', 'Whenever you investigate for the first time each turn, draw a card.').includes('words:trigger:token_created'));
-    check('P31f: an unread exile trigger: words:trigger:exiled', st('exiled', 'When this creature is exiled from the battlefield while you\'re activating a craft ability, draw a card.').includes('words:trigger:exiled'));
+    check('P31f: an unread exile trigger: words:trigger:exiled', st('exiled', 'Whenever a card is put into exile from an opponent\'s library, draw a card.').includes('words:trigger:exiled'));   // (e2: Market Gnome's craft wording is read now)
     check('P31f: a read activation trigger: trigger:activates_ability only', st('activates_ability', 'Whenever you activate an exhaust ability, draw a card.') === 'draw,trigger:activates_ability');
     check('P31f: an unread activation trigger: words:trigger:activates_ability', st('activates_ability', 'Whenever you face a dilemma, draw a card.').includes('words:trigger:activates_ability'));
     check('P31g: a read state trigger: trigger:state_trigger only', st('state_trigger', 'When you control no Islands, draw a card.') === 'draw,trigger:state_trigger', st('state_trigger', 'When you control no Islands, draw a card.'));
@@ -518,7 +518,7 @@ console.log('reading check');
     // T326: two kicker costs ("Kicker {1}{U} and/or {B}") and a kicker of parts cards.js reads are read now (below); one it does not read is still not
     ['kicker', { name: 'Test Odd Kicker', keywords: new Map([['kicker', null]]), text: 'Draw a card.\nKicker—Reveal a Dragon card from your hand.', abilities: [] }, { name: 'Test Rite', keywords: new Map([['kicker', '{5}']]), text: 'Kicker {5}\nDraw a card.', abilities: [] }],
     ['flashback', { name: 'Test Odd Screech', keywords: new Map([['flashback', null]]), text: 'Draw a card.\nFlashback—Tap X untapped white creatures you control.', abilities: [] }, { name: 'Test Looting', keywords: new Map([['flashback', '{2}{R}']]), text: 'Draw a card.\nFlashback {2}{R}', abilities: [] }],
-    ['foretell', { name: 'Test Starnheim', keywords: new Map([['foretell', '{X}{X}{W}']]), text: 'Draw a card.\nForetell {X}{X}{W}', abilities: [] }, { name: 'Test Bolt', keywords: new Map([['foretell', '{R}']]), text: 'Draw a card.\nForetell {R}', abilities: [] }],
+    ['foretell', { name: 'Test Starnheim', keywords: new Map([['foretell', '{1}{W}']]), text: 'Draw a card.\nForetell {1}{W}. It costs {1} less for each Angel you control.', abilities: [] }, /* (e2: Foretell {X}{X}{W} is read now, Starnheim Unleashed) */ { name: 'Test Bolt', keywords: new Map([['foretell', '{R}']]), text: 'Draw a card.\nForetell {R}', abilities: [] }],
     ['madness', { name: 'Test Mad', keywords: new Map([['madness', null]]), text: 'Draw a card.\nMadness—Sacrifice X creatures.', abilities: [] }, { name: 'Test Temper', keywords: new Map([['madness', '{R}']]), text: 'Draw a card.\nMadness {R}', abilities: [] }],
     ['unearth', { name: 'Test Odd Unearth', keywords: new Map([['unearth', '{X}']]), text: 'Unearth {X}', abilities: [] }, { name: 'Test Gatekeeper', keywords: new Map([['unearth', '{R}']]), text: 'Unearth {R}', abilities: [] }],
     ['buyback', { name: 'Test Odd Buyback', keywords: new Map([['buyback', null]]), text: 'Draw a card.\nBuyback—Exile two cards from your hand.', abilities: [] }, { name: 'Test Whispers', keywords: new Map([['buyback', '{5}']]), text: 'Buyback {5}\nDraw a card.', abilities: [] }],
@@ -701,7 +701,7 @@ console.log('reading check');
   // P40b: the data's keyword 'role token' is the part keyword:role; a Role sentence read/keyword.js leaves unread gives words:keyword:role
   const rOdd = { name: 'Test Antics', keywords: new Map([['role token', null]]), text: 'For each creature your opponents control, create a Cursed Role token attached to that creature.', abilities: [] };
   const rPlain = { name: 'Test Troll', keywords: new Map([['role token', null]]), text: 'When this creature enters, create a Monster Role token attached to it. (Enchanted creature gets +1/+1 and has trample.)', abilities: [] };
-  check('one Role for each creature is words:keyword:role', L.partsOf(rOdd).has('words:keyword:role') && L.partsOf(rOdd).has('keyword:role'), [...L.partsOf(rOdd)]);
+  check('one Role for each creature your opponents control is read now (e2, Asinine Antics): plain keyword:role', !L.partsOf(rOdd).has('words:keyword:role') && L.partsOf(rOdd).has('keyword:role'), [...L.partsOf(rOdd)]);
   check('a Role attached to it is plain keyword:role (not keyword:role token)', !L.partsOf(rPlain).has('words:keyword:role') && L.partsOf(rPlain).has('keyword:role') && !L.partsOf(rPlain).has('keyword:role token'), [...L.partsOf(rPlain)]);
   // craft: the materials read, or words:keyword:craft; the data's own spelled-out craft ability counts under keyword:craft only
   const cOdd = { name: 'Test Altar', keywords: new Map([['craft', null]]), text: 'Craft with a creature that has flying {3}', abilities: [] };
@@ -840,7 +840,7 @@ async function poolTests() {
   const L = require('./playtest-card-lock');
   const mk = (name, k, line) => ({ name, keywords: new Map([[k, null]]), text: line, abilities: [], statics: [] });
   // (T326: a plain overload cost with X, Street Spasm's "Overload {X}{X}{R}{R}", is read now: the unread case adds a non-mana part)
-  const CASES = [['escape', 'Escape—{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them.', 'Escape—{3}{B}{B}, Exile four other cards from your graveyard.'],
+  const CASES = [['escape', 'Escape—{2}{B}, Exile any number of other cards from your graveyard with total mana value 10 or greater.' /* (Nethergoyf's types wording is read now: e2) */, 'Escape—{3}{B}{B}, Exile four other cards from your graveyard.'],
     ['overload', 'Overload {X}{X}{R}{R}, Discard a card.', 'Overload {6}{U}'], ['blitz', 'Blitz—{2}{R}, Exile a creature card from your graveyard.', 'Blitz—{2}{B}{B}, Pay 2 life.'],
     ['entwine', 'Entwine {X}', 'Entwine—Sacrifice two lands.'], ['splice', 'Splice onto Arcane—Discard two cards and pay {X}.', 'Splice onto Arcane {1}{R}'],
     ['dash', 'Dash {X}{R}', 'Dash {1}{R}'], ['disturb', 'Disturb {X}', 'Disturb {1}{W}'], ['encore', 'Encore—{X}, Exile a creature card.', 'Encore {5}{R}'], ['embalm', 'Embalm—{1}, Exile a creature card from your graveyard.', 'Embalm {W}']];

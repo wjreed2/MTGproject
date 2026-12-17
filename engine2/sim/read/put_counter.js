@@ -204,6 +204,10 @@ function read(e, a, def, where, ptext, prev) {
   // e2 (Case of the Stashed Skeleton): "create a 2/1 black Skeleton creature token and suspect it" filed as a put_counter of kind
   // 'suspect': no counter, the suspect designation (701.60) on the token the step before it made (effects.js put_counter 'suspect_made')
   if (lc(e.counter_kind) === 'suspect' && /^suspect (?:it|them)$/.test(t0) && ((prev || (a && Array.isArray(a.effects) ? a.effects[a.effects.indexOf(e) - 1] : null)) || {}).op === 'create_token') { rd.form = 'suspect_made'; return rd; }
+  // e2 (Elrond, Master of Healing): "put a +1/+1 counter on each of up to X target creatures, where X is the number of cards looked at
+  // while scrying this way": one counter each, X the number of targets (the triggering scry's; effects.js put_counter rd.nTargets)
+  { const m = /^put an? ([a-z0-9+/\-]+) counter on each of up to x target creatures, where x is the number of cards looked at while scrying this way$/.exec(t0);
+    if (m) { rd.form = 'targets_x'; rd.kind = m[1]; rd.n = { kind: 'fixed', value: 1 }; rd.nTargets = { kind: 'variable', formula: 'the number of cards looked at while scrying this way' }; return rd; } }
   // T326 (lock hole, Dust of Moments): "Put two time counters on each permanent with a time counter on it and each suspended
   // card": the suspended cards too (every player's, in exile); the permanents alone were read before
   { const m = /^put (one|two|three|four|five|a|an|\d+) time counters? on each permanent with a time counter on it and each suspended card$/.exec(t0);

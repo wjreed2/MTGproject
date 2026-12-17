@@ -687,7 +687,8 @@ function flipCoins(g, ctx, src, opts) {
   // "until you lose a flip": the reader's form when an op flips (opts.until); a bare condition's own words otherwise
   const until = opts ? !!opts.until : /flip a coin until you lose a flip/i.test(ctx.abilityText || (src && src.def.text) || '');
   let w = 0, lost = false;
-  do { if (g.rng() < p) w++; else { lost = true; break; } } while (until && w < 60);   // "until you lose a flip": every win counts (705)
+  const max = opts && opts.max != null ? Math.min(60, opts.max) : 60;   // e2 (Squee's Revenge): "that many times or until you lose a flip"
+  if (max > 0) do { if (g.rng() < p) w++; else { lost = true; break; } } while (until && w < max);   // "until you lose a flip": every win counts (705)
   ctx.coin = { w, lost };
   if (g.emit) { for (let i = 0; i < w; i++) g.emit('coin_flip', { won: true, controller: 'you' }); if (lost) g.emit('coin_flip', { won: false, controller: 'you' }); }   // P31i: "whenever you / a player win(s) a coin flip" (each flip)
   g.note(`    coin flip: ${lost ? (w ? w + ' won, then lost' : 'lost') : 'won' + (w > 1 ? ' ' + w : '')}`);
@@ -1149,11 +1150,13 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'cmdCasts') { const p = !r.you && ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : g; if (!h) return null; return (r.xPlus ? (ctx && ctx.x != null ? ctx.x : 0) : 0) + (h.you.commanderCasts || 0); }   // T222
   if (r.what === 'spentSelf') { const o = ctx && ctx.src; return o && o.def ? (o.wasCast ? o.manaSpent || 0 : 0) : undefined; }   // T326 (Kurbis)
   if (r.what === 'spentThat') { const o = ctx && ctx.evt && ctx.evt.obj; return o && o.def ? (o.manaSpent || 0) : undefined; }   // T212 (Manaform Hellkite; no cast event: the older reading, Mana Sculpt's countered spell)
+  if (r.what === 'flipsAll') return ctx && ctx.coin ? (ctx.coin.lost ? 0 : r.per * ctx.coin.w) : null;   // e2 (Squee's Revenge)
   if (r.what === 'coinWins') return ctx && ctx.coinWins != null ? ctx.coinWins : null;   // T326 (Goblin Traprunner: effects.js create_token)
   if (r.what === 'ownExGy') { const mine = o => !o.stolen && !(o.home && o.home !== g); return g.you.exile.concat(g.you.graveyard).filter(o => mine(o) && r.kinds.some(k => o.def.types.has(k))).length; }   // T326 (Beacon Bolt)
   if (r.what === 'cursesOnEnch') { const pl = src && src.enchantsPlayer; if (!pl) return 0; const all = g.table ? g.table.games.flatMap(v => v.bf) : g.bf; return all.filter(o => o.enchantsPlayer === pl && (o.def.subLc || []).includes('curse')).length; }   // T326 (Curse of Surveillance)
   if (r.what === 'colourPairs') { const ps = new Set(); for (const o of g.bf) { const cs = [...new Set(g.chars(o).colors || o.def.colors || [])]; if (cs.length === 2) ps.add(cs.sort().join('')); } return ps.size; }   // T326 (Niv-Mizzet, Guildpact)
   if (r.what === 'discSumMv') { const L = (ctx && ctx.discarded && ctx.discarded.length ? ctx.discarded : src && src.discardedFor) || []; return L.reduce((k, o) => k + ((o && o.def && o.def.mv) || 0), 0); }   // T326 (Nahiri's Wrath)
+  if (r.what === 'gyLeftMaxMv') { const ev = ctx && ctx.evt, L = ev && ev.gyBatch && ev.gyList ? ev.gyList : ev && ev.obj ? [ev.obj] : []; return L.reduce((k, o) => Math.max(k, ((o.frontDef || o.def) && (o.frontDef || o.def).mv) || 0), 0); }   // e2 (Amzu: the batch that left the graveyard, Game#move)
   if (r.what === 'discMaxMv') { const L = ctx && ctx.discarded; return L ? L.reduce((k, o) => Math.max(k, (o.def && o.def.mv) || 0), 0) : 0; }   // T212 (Ill-Timed Explosion)
   if (r.what === 'count' && r.count === 'notAttacked') {   // T212 (Kratos): that player's creatures with no attack this turn
     const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp ? ctx.evt.opp.game : g.table ? g.table.active : g;
@@ -1170,6 +1173,7 @@ function ownAmount(g, r, ctx) {
     return h.bf.filter(o => o.attacking && o.zone === 'battlefield' && h.isCreature(o) && matches(h, subj, o, src)).reduce((k, o) => k + Math.max(0, h.chars(o).power), 0);
   }
   if (r.what === 'count' && r.count === 'attackingSub') return (g.table ? g.table.games : [g]).reduce((k, h) => k + h.bf.filter(o => o.attacking && h.isCreature(o) && hasSub(h, o, r.sub)).length, 0);   // T212 (Varina)
+  if (r.what === 'basePow') { const o = ctx && ctx.src; return o && o.def ? Math.max(0, o.def.basePower || 0) : null; }   // e2 (Curie): its base power (a copy's: Game copy-fx def)
   if (r.what === 'scryN') { const ev = ctx && ctx.evt; return ev && ev.kind === 'scry' && ev.n != null ? ev.n : null; }   // T93: the cards the triggering scry looked at
   if (r.what === 'count' && r.count === 'spells') return g.you.spellsThisTurn || 0;
   if (r.what === 'count' && r.count === 'party') return partySize(g);
@@ -2498,6 +2502,7 @@ function evalRd(g, rd, ctx, src) {
         case 'offspring': return !!(src && src.kicked > 0);
         case 'additional': return !!(src && src.addPaid);   // T246
         case 'foretold': return !!src && src.castMode === 'foretell';
+        case 'beheld': return !!(src && src.beheldPick);   // e2 (Dispelling Exhale)
         case 'buyback': return !!(src && src.buyback);   // T326
         case 'emerge': return !!(src && src.emerged);   // T326 (Adipose Offspring)
         case 'tribute': { const t = !!(src && src.tributePaid); return rd.neg ? !t : t; }   // K5 (702.104b)
@@ -2689,6 +2694,7 @@ function evalRd(g, rd, ctx, src) {
       const b = g.ascendCheck ? g.ascendCheck() : !!g.you.blessing; return rd.neg ? !b : b;
     }
     case 'party': return partySize(g) === 4;
+    case 'crafting': return !!(ctx && ctx.evt && ctx.evt.crafting === g);   // e2 (Market Gnome)
     case 'dungeon': if (rd.name) { const did = (g.dungeonsCompleted || []).some(n => n.toLowerCase() === rd.name); return rd.neg ? !did : did; } return (g.dungeonsDone || 0) > 0;
     case 'x': return ctx && ctx.x != null ? CMP[rd.cmp](ctx.x, rd.n) : ctx && ctx.xWhere != null ? CMP[rd.cmp](ctx.xWhere, rd.n) : undefined;   // T110: an X the ability defines by its words ('where X is …', filter.js quantity ctx.xWhere)
     case 'flip': {
@@ -3162,7 +3168,7 @@ function condition(g, cond, ctx) {
     if (!!W(38)) return g.bentAll();
     if (!!W(39)) return false;      // fired by the copy itself (effects.copy_spell)
     // Bestow cards: "as long as this permanent is a creature" (Triton Wavebreaker), "if this permanent is an Aura" (Erebos's Emissary).
-    if (!!W(40) && src) return src.zone === 'battlefield' && (src.home || g).isCreature(src);
+    { const m = W(40); if (m && src) { const is = src.zone === 'battlefield' && (src.home || g).isCreature(src); return m[1] === 'is' ? is : !is; } }
     if (!!W(41) && src) return src.zone === 'battlefield' && !!src.def.isAura;
     { const m = W(42); if (m && src && /^(?:enchanted|equipped) (?:creature|land|permanent|artifact)$/.test(m[1])) { const h = src.attachedTo; return !!h && h.zone === 'battlefield' && !!h.tapped === !m[2]; } }   // P33c: the Aura's host (Veteran's Voice, Earthlore: 'Activate only if enchanted creature/land is untapped')
     { const m = W(42); if (m && src && (/^(this creature|this permanent|it)$/.test(m[1]) || lc(src.def.name).startsWith(m[1]))) return !!src.tapped === !m[2]; }

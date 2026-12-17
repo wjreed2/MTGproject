@@ -457,6 +457,16 @@ function oppDiscardLine(text) { const m = OPP_DISCARD.exec(lc(text)); return m ?
 // of into your graveyard": a discard an effect makes (not a cost, not the cleanup's, 514.1) may go on top of the library; the card
 // is still discarded (its "whenever you discard" triggers see it). Game#discard (opts.effect) asks lengOf of each permanent.
 const LENG = /^if an effect causes you to discard a card, discard it, but you may put it on top of your library instead of into your graveyard\.?$/;
+// e2 (Nephalia Academy): "If a spell or ability an opponent controls causes you to discard a card, you may reveal that card and put it
+// on top of your library instead of putting it anywhere else": that discard does not happen (614.1a); Game#discard asks nephOf.
+const NEPH = /^if a spell or ability an opponent controls causes you to discard a card, you may reveal that card and put it on top of your library instead of putting it anywhere else\.?$/;
+function nephOf(def) {
+  if (!def) return false;
+  if (def.rdNeph !== undefined) return def.rdNeph;
+  const out = (def.replacements || []).some(r => NEPH.test(lc(String((r.a && r.a.text) || '')).trim()));
+  try { def.rdNeph = out; } catch (_) { /* frozen */ }
+  return out;
+}
 function lengOf(def) {
   if (!def) return false;
   if (def.rdLeng !== undefined) return def.rdLeng;
@@ -492,4 +502,4 @@ function markAttacker(def) {
   }
 }
 const parse0 = parse;
-module.exports = { readIn,  parse: def => { const r = parse0(def); markAttacker(def); return r; }, read, clausesOf, cardKind, fits, oppDiscardOf, oppDiscardLine, lengOf, LENG };
+module.exports = { readIn,  parse: def => { const r = parse0(def); markAttacker(def); return r; }, read, clausesOf, cardKind, fits, oppDiscardOf, oppDiscardLine, lengOf, LENG, nephOf, NEPH };

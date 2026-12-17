@@ -154,8 +154,10 @@ const MANA = /^(?:\{[^}x]+\})+$/i;
 /** "Squad {2}", "Squad—{1}, Discard a card.", "Offspring {1}{R}", "Outlast {W}", "Plot {2}{U}": the cost words after the name. */
 /** T190: a card with no plot cost whose ability exiles a spell that "becomes plotted" (Aven Interrupter; read/exile.js rd.plot). */
 function plotByExile(def) { return [].concat((def && def.abilities) || []).some(a => a && ((a.effects || []).some(e => e && e.op === 'exile' && /^exile target [a-z ]*spell\. it becomes plotted\.?$/i.test(String(e.text || '').trim()))
+  // e2 (Kellan Joins Up): "you may exile a nonland card … from your hand. If you do, it becomes plotted" (read/play_from_zone.js 'plotted')
+  || /\byou may exile an? (?:nonland )?card (?:with mana value \d+ or less )?from (?:your hand|among them)\. if you do, it becomes plotted\b/i.test(String(a.text || ''))
   // T326 day A (Jace Reawakened): "You may exile a nonland card … from your hand. If you do, it becomes plotted." (read/grant_keyword.js form 'plotted')
-  || ((a.effects || []).some(e => e && e.op === 'exile') && (a.effects || []).some(e => e && e.op === 'grant_keyword' && /^it becomes plotted\.?$/i.test(String(e.text || '').trim()))))); }
+  || ((a.effects || []).some(e => e && e.op === 'exile') && (a.effects || []).some(e => e && e.op === 'grant_keyword' && /^it becomes plotted\.?$/i.test(String(e.text || '').trim()))))); }   // (e2, Make Your Own Luck: "from among them", read/grant_keyword.js 'plotted')
 function costOf(def, lines, name, manaOnly) {
   const p = String(def.keywords.get(name) || '').trim();
   let words = null, line = null;
@@ -565,6 +567,7 @@ function roleSentence(s) {
   // T222: "Then for each Rat you control, create a Wicked Role token attached to that Rat" (Twisted Sewer-Witch): one Role on each of
   // the creatures you control of that kind, counted as it resolves (read/repeat_for_each.js roles_each; effects.js runList)
   { const fe = /(?:^|\.["”]? |, )(?:then )?for each ([a-z]+) you control, $/.exec(before); if (fe && to === 'that ' + fe[1]) return { kind, host: 'each', noun: fe[1] }; }
+  if (/(?:^|\.["”]? |, )(?:then )?for each creature your opponents control, $/.test(before) && to === 'that creature') return { kind, host: 'each', noun: 'creature', whose: 'opp' };   // e2 (Asinine Antics)
   if (/\bfor each\b/.test(before)) return { kind, unread: 'one Role for each: ' + s.slice(0, 110) };
   const t = ROLE_TARGET.exec(to);
   if (t) return { kind, host: 'target', upTo: !!t[1], other: !!t[2], whose: !t[3] ? 'any' : t[3] === ' you control' ? 'you' : 'opp' };
@@ -859,6 +862,8 @@ SPECIAL.behold = (def, lines) => {
   if (!ls.length) return { unread: '(no printed line)' };
   for (const l of ls) {
     if (/\byou may behold (?:a|an) [a-z]+\. if you do\b/i.test(l) && !/\bbeh[oe]ld\b[^.]*\bbeh[oe]ld\b/i.test(l.replace(/you may behold/i, '')) && hasBeholdMay(def)) continue;
+    // e2 (Dispelling Exhale): a line that only asks whether one was beheld ("If a Dragon was beheld, …": read/branch.js, the effect's own reading)
+    if (/\bif an? [a-z]+ was beheld\b/i.test(l) && !/\bbehold\b/i.test(l)) continue;
     if (!RC.BEHOLD.test(l)) return { unread: l };
     if (!(def.additional || []).some(ac => RC.BEHOLD.test(String(ac.text || '').trim()))) return { unread: l };
   }
@@ -1319,6 +1324,7 @@ function tokenForms(name, s, def) {
   // e2 (Skullport Merchant): "Sacrifice another creature or a Treasure": the cost's filter takes either (filter.js interpretText)
   else if (new RegExp('\\bsacrific(?:e|es|ed|ing) (?:another |an? )?(?:creature|artifact|enchantment|land|planeswalker) or an? ' + N + '\\b').test(s)) out.push('sacrifice');
   if (new RegExp('\\b(?:for each|number of|the number of) (?:[a-z]+ )?' + N + '\\b').test(s)) out.push('count');
+  if (new RegExp('\\bif you sacrificed (?:one|two|three|four|five|\\d+) or more ' + N + ' this turn\\b').test(s)) out.push('count');   // e2 (Havengul Laboratory): the trigger's condition (read/branch.js) counts them
   if (new RegExp('\\bif you control (?:\\w+ or more|at least \\w+) ' + N + '\\b').test(s)) out.push('count');
   // (P47: 'incubate 3 X times' (Progenitor Exarch) was unread, X not carried to the trigger; T326 day B: effects.js repeat_for_each
   //  takes the X paid to cast it, 107.3m, read as 'make')
@@ -1617,7 +1623,7 @@ SPECIAL.unearth = (def, lines) => { const r = kwCost(def, lines, 'unearth'); if 
   return n ? { param: null, restriction: null, cost: '{0}', energy: n, parts: [], n: 1, line: r.unread } : r; };
 SPECIAL.foretell = (def, lines) => {
   const own = lines.filter(l => /^foretell\b/i.test(l));
-  return own.length ? kwCost(def, own, 'foretell') : kwCost(def, lines, 'foretell');
+  return own.length ? kwCost(def, own, 'foretell', { x: true }) : kwCost(def, lines, 'foretell', { x: true });   // e2 (Starnheim Unleashed): "Foretell {X}{X}{W}", X chosen as it is cast from exile
 };
 SPECIAL.buyback = (def, lines) => {
   const r = kwCost(def, lines, 'buyback', { parts: true });
@@ -2645,17 +2651,20 @@ function k2Cost(words, name) {
   if (mana) return /\{X\}/i.test(mana) && name !== 'overload' ? null : { cost: mana, parts: [] };
   const bits = w.split(/,\s*/), ms = bits.filter(s => /^(?:\{[^}]+\})+$/.test(s.trim())), rest = bits.filter(s => !/^(?:\{[^}]+\})+$/.test(s.trim()));
   if (ms.some(s => /\{X\}/i.test(s))) return null;
-  let exileN = null;
+  let exileN = null, exileTypes = null;
   const other = [];
   for (const p of rest) {
     const m = name === 'escape' && /^exile (\w+) other cards? from your graveyard$/i.exec(p.trim());
     if (m && (K2_NUMW[m[1].toLowerCase()] || /^\d+$/.test(m[1])) && exileN == null) { exileN = K2_NUMW[m[1].toLowerCase()] || +m[1]; continue; }
+    // e2 (Nethergoyf): "Exile any number of other cards from your graveyard with four or more card types among them" (Game#escapeTypesPick)
+    const mt = name === 'escape' && /^exile any number of other cards from your graveyard with (\w+) or more card types among them$/i.exec(p.trim());
+    if (mt && K2_NUMW[mt[1].toLowerCase()] && exileN == null) { exileN = 0; exileTypes = K2_NUMW[mt[1].toLowerCase()]; continue; }
     other.push(p.trim());
   }
   let parts = [];
   if (other.length) { const pc = require('../cards').parseOptCost(other.join(', ')); if (!pc || pc.mana.generic || pc.mana.pips.length) return null; parts = pc.parts; }
   if (name === 'escape' && exileN == null) return null;   // 702.138a: an escape cost always exiles other cards
-  return Object.assign({ cost: ms.length ? ms.join('').toUpperCase() : '{0}', parts }, exileN != null ? { exileN } : {});
+  return Object.assign({ cost: ms.length ? ms.join('').toUpperCase() : '{0}', parts }, exileN != null ? { exileN } : {}, exileTypes ? { exileTypes } : {});
 }
 function k2Read(name) {
   return (def, lines) => {
@@ -2722,7 +2731,7 @@ module.exports.overloadWhy = overloadWhy;
 function spliceWhy(def) { return null; }
 for (const k of K2_KW) { DONE.push(k); SPECIAL[k] = k2Read(k); if (k === 'splice') { const b1 = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = b1(def, lines), why = !r.unread && !r.notPrinted && spliceWhy(def); return why ? { unread: why } : r; }; } if (k === 'overload') { const b0 = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = b0(def, lines), why = !r.unread && !r.notPrinted && overloadWhy(def); return why ? { unread: why } : r; }; } if (k === 'disturb') { const base = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = base(def, lines), why = !r.unread && !r.notPrinted && disturbFaceUnread(def.backDef); return why ? { unread: why } : r; }; } module.exports.KEEP_PLAY_KW.add(k); }
 /** K2: the read cost of one of these keywords, { mana, parts, exileN?, onto? }, or null (absent, unread, or not the card's own). */
-module.exports.k2Cost = function (def, name) { const r = kw(def, name); return r && !r.notPrinted && r.cost ? { mana: r.cost, parts: r.parts || [], exileN: r.exileN, onto: r.onto, words: r.words } : null; };
+module.exports.k2Cost = function (def, name) { const r = kw(def, name); return r && !r.notPrinted && r.cost ? { mana: r.cost, parts: r.parts || [], exileN: r.exileN, exileTypes: r.exileTypes, onto: r.onto, words: r.words } : null; };
 module.exports.K2_KW = K2_KW;
 module.exports.actions = actions;   // K3
 // ---------------------------------------------------------------------------------------------------------------------

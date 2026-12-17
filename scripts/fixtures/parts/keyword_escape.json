@@ -448,12 +448,11 @@
   {
    "card": "Nethergoyf",
    "text": "Escape—{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them.",
-   "variation": "unread escape wording (a tail: words:keyword:escape, never verified)",
+   "variation": "escape with four or more card types among the exiled cards: read (played in sim-part-e2-test.js)",
    "steps": [
     {
      "expect": {
-      "unread": "kw:Nethergoyf:escape:unread",
-      "the lock keeps it out": "part:Nethergoyf:escape:has"
+      "read": "kw:Nethergoyf:escape:read"
      }
     }
    ]

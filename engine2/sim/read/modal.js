@@ -209,6 +209,7 @@ function readModal(e, text, def) {
   try { e.rd = Object.assign(e.rd || {}, rd); } catch (_) { /* frozen: read again next time */ }
   return rd.modes;
 }
+const WASTEWAKER = /\bwhenever this creature attacks, you and defending player each discard a card or sacrifice a permanent\. you draw a card for each land card put into a graveyard this way\b/;
 const REVEAL_HAND_TOP = /\breveal a card from your hand or the top card of your library\. if you reveal a creature card this way, put it onto the battlefield\./;
 function readAll(e, text, def) {
   const n = e.modes.options.length;
@@ -233,6 +234,43 @@ function readAll(e, text, def) {
       for (const x of [[].concat(o[0])[0], [].concat(o[1])[0]]) if (!x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
       return { form: 'pay_or_top', modes: null, n: NUM[m[1]], life: +m[2] };
     } }
+  // e2 (Illuna, Apex of Wishes): "exile cards from the top of your library until you exile a nonland permanent card. Put that card onto
+  // the battlefield or into your hand." filed as two modes (play_from_zone, bounce): the card the exile stopped on (effects.js 'hit_bf_or_hand')
+  { const o = e.modes.options.map(x => [].concat(x));
+    if (/\bexile cards from the top of your library until you exile an? [a-z ]+? card\. put that card onto the battlefield or into your hand\.?$/.test(lc(et || text).trim()) && n === 2
+      && o.flat().length === 2 && o.flat().some(x => x && x.op === 'play_from_zone') && o.flat().some(x => x && x.op === 'bounce')) {
+      for (const x of o.flat()) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+      return { form: 'hit_bf_or_hand', modes: null }; } }
+  // e2 (Staff Room): "Whenever a creature you control deals combat damage to a player, turn that creature face up or put a +1/+1
+  // counter on it." filed as two modes (transform_flip, put_counter): the creature of the event (effects.js 'faceup_or_counter')
+  { const o = e.modes.options.map(x => [].concat(x));
+    if (/^whenever a creature you control deals combat damage to a player, turn that creature face up or put a \+1\/\+1 counter on it\.?$/.test(lc(et || text).trim()) && n === 2
+      && o.flat().length === 2 && o.flat().some(x => x && x.op === 'transform_flip') && o.flat().some(x => x && x.op === 'put_counter')) {
+      for (const x of o.flat()) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+      return { form: 'faceup_or_counter', modes: null }; } }
+  // e2 (Whiskervale Forerunner): "You may put it onto the battlefield if it's your turn. If you don't put it onto the battlefield, put
+  // it into your hand." after read/reveal.js 'pick_show': the card shown (ctx.revealPick), the same form from the library
+  { const o = e.modes.options.map(x => [].concat(x));
+    if (/^you may put it onto the battlefield if it'?s your turn\. if you don'?t put it onto the battlefield, put it into your hand\.?$/.test(lc(et).trim()) && n === 2 && o.flat().length === 2
+      && /\byou may reveal an? [a-z]+ card with mana value \d+ or less from among them\. you may put it onto the battlefield if it'?s your turn\./.test(lc(text))) {
+      for (const x of o.flat()) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+      return { form: 'hit_bf_or_hand', modes: null, from: 'pick', yourTurn: true }; } }
+  // e2 (Sin Prodder): "reveal the top card of your library. Any opponent may have you put that card into your graveyard. If a player
+  // does, this creature deals damage to that player equal to that card's mana value. Otherwise, put that card into your hand." filed
+  // as two modes (mill + damage, hand): each opponent in turn order may; the first who does is dealt it (effects.js 'opp_gy_dmg')
+  { const o = e.modes.options.map(x => [].concat(x));
+    if (/^any opponent may have you put that card into your graveyard\. if a player does, this creature deals damage to that player equal to that card'?s mana value\. otherwise, put that card into your hand\.?$/.test(lc(et).trim()) && n === 2
+      && o.flat().length === 3 && o.flat().some(x => x && x.op === 'mill') && o.flat().some(x => x && x.op === 'damage') && o.flat().some(x => x && x.op === 'draw')) {
+      for (const x of o.flat()) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+      return { form: 'opp_gy_dmg', modes: null, asksMay: true }; } }
+  // e2 (Eumidian Wastewaker): "Whenever this creature attacks, you and defending player each discard a card or sacrifice a permanent. You
+  // draw a card for each land card put into a graveyard this way." filed as two modals (one for you, one for the defending player),
+  // each discard / sacrifice: each player's own choice as it resolves, then the draw (effects.js modal 'disc_or_sac_both' does both
+  // players and the draw: read/draw.js marks the draw 'by'); the second modal is the first's
+  { const o = e.modes.options, at = lc(text).replace(/\s+/g, ' ');
+    if (WASTEWAKER.test(at) && n === 2 && [].concat(o[0]).length === 1 && [].concat(o[0])[0].op === 'discard' && [].concat(o[1]).length === 1 && [].concat(o[1])[0].op === 'sacrifice_forced') {
+      for (const x of [[].concat(o[0])[0], [].concat(o[1])[0]]) if (!x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+      return { form: 'disc_or_sac_both', modes: null, second: !/^you\b/.test(lc(et).trim()) }; } }
   // T326 (Zoyowa Lava-Tongue): "each opponent may discard a card or sacrifice a permanent of their choice. ~ deals 3 damage to each
   // opponent who didn't." filed as two modes (discard, sacrifice_forced): each opponent's own choice, made as it resolves (effects.js
   // modal 'opp_punish', the damage too: cards.js claims the damage effect); the modes are this reading's (rdBy)
@@ -439,4 +477,4 @@ function moreBranch(br) {
 /** The card lock's reader protocol: read(e, a, def). */
 function read(e, a, def) { readModal(e, (a && a.text) || '', def); return e.rd; }
 
-module.exports = { tierCosts, moreBranch, modeWords, plusWords, readMode, readHead, readModal, read, of, legal, another, wordsOf, blocked, escalates, parse };
+module.exports = { WASTEWAKER, tierCosts, moreBranch, modeWords, plusWords, readMode, readHead, readModal, read, of, legal, another, wordsOf, blocked, escalates, parse };

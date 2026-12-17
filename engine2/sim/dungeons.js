@@ -83,7 +83,8 @@ function venture(g, which, ctx, ask) {
   }
   const room = D[d.name].rooms[ix];
   g.note(`    ventures into ${d.name}: ${room.name} (${room.text})`);
-  const times = 1 + g.bf.filter(o => !o.neutered && o.def.rdRoomTwice).length;
+  const cmdrs = g.bf.filter(o => o.isCommander && g.isCreature(o) && (o.owner || g) === g).length;   // (Dungeon Delver: each one has the ability)
+  const times = 1 + g.bf.filter(o => !o.neutered && o.def.rdRoomTwice).length + cmdrs * g.bf.filter(o => !o.neutered && o.def.rdRoomTwiceCmdr).length;
   for (let k = 0; k < times && !g.over; k++) {
     if (!room.rec) { g.skip(d.name, 'room ability not found: ' + room.name); break; }
     // "When you move your venture marker into this room, [effect]" (309.4c): on the stack, its targets chosen then
