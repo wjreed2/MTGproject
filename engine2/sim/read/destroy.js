@@ -394,6 +394,9 @@ function classify(e, rd, w0, at, def, a, own) {
   // ability: the anaphor below is the event's object (removal), the note is no filter
   { const tm = /^that (creature|permanent|land|artifact|enchantment)(?: \([^)]*\))?$/.exec(lc(f.text));
     if (tm && !rd.targets && !f.all && new RegExp('^(?:you may )?destroy that ' + tm[1] + '$').test(w)) rd.dropText = true; }
+  // T326: "Whenever this Equipment becomes unattached from a permanent, destroy that permanent." (Captain's Hook), the data's note
+  // "that permanent it became unattached from": the trigger's event object (Game#unattachCheck evt.obj, the old host)
+  if (f.text && !rd.targets && !f.all && /^that permanent it became unattached from$/.test(lc(f.text)) && /^destroy that permanent$/.test(w) && /\bbecomes unattached from a permanent\b/i.test(String((a && a.text) || ''))) rd.dropText = true;
   if (f.text && !rd.dropText) { const q = qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
   const anaphor = /^(?:then )?(?:you may )?destroy (?:that creature|that land|that artifact|that enchantment|that permanent|that planeswalker)\b/.test(w) ? 'that'
     : /^(?:then )?(?:you may )?destroy (?:it|them)\b/.test(w) ? 'it' : null;

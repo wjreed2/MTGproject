@@ -9272,5 +9272,57 @@ row('Breaking Point: op takes the 6 damage: nothing destroyed; no one does: all 
     check('no gaps', H.skips().length === 0, H.skips());
   }
 });
+row('Profane Transfusion (AI), me 10, op 40: we exchange (me 40, op 10) and I get a 30/30 Horror', () => {
+  const H = mk({ me: ['Profane Transfusion'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  g.you.life = 10; op.you.life = 40; op2.you.life = 25;
+  H.cast('me:Profane Transfusion', { pool: 'BBBCCCCCC' });
+  const hz = g.bf.find(o => o.def.name === 'Horror');
+  check('me 40, op 10', g.you.life === 40 && op.you.life === 10 && op2.you.life === 25, [g.you.life, op.you.life, op2.you.life]);
+  check('a 30/30 Horror', !!hz && g.chars(hz).power === 30 && g.chars(hz).toughness === 30, [hz && g.chars(hz).power, H.log(/Transfusion|Horror|exchange/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Captain\'s Hook: on my Hill Giant (5/3 menace Pirate); re-equipped to Serra Angel, the Giant is destroyed; the Hook destroyed, the Angel is destroyed', () => {
+  const H = mk({ me: ["Captain's Hook", 'Hill Giant', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant'), sa = H.put('me:Serra Angel'), hk = H.put("me:Captain's Hook"); H.G('me').phase = 'main1'; H.settle();
+  H.activate("me:Captain's Hook", 0, { pool: ['C'], aim: 'me:Hill Giant' });
+  check('Giant 5/3 with menace', hk.attachedTo === hg && H.pt('me:Hill Giant') === '5/3' && H.G('me').hasKw(hg, 'menace'), [hk.attachedTo && hk.attachedTo.def.name, H.pt('me:Hill Giant')]);
+  H.activate("me:Captain's Hook", 0, { pool: ['C'], aim: 'me:Serra Angel' }); H.settle();
+  check('re-equipped: the Giant destroyed', hk.attachedTo === sa && hg.zone === 'graveyard', [hk.attachedTo && hk.attachedTo.def.name, hg.zone, H.log(/Hook|destroy|unattached/i, 5)]);
+  H.G('me').destroy(hk); H.settle();
+  check('Hook gone: the Angel destroyed', sa.zone === 'graveyard', [sa.zone, H.log(/Hook|destroy|unattached/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Sway of Illusion: my Grizzly Bears and Hill Giant both become the chosen color until end of turn; I draw a card', () => {
+  const H = mk({ me: ['Sway of Illusion', 'Grizzly Bears', 'Hill Giant', 'Island'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const gb = H.put('me:Grizzly Bears'), hg = H.put('me:Hill Giant'); H.put('me:Island', 'library'); const cw = H.put('op:Craw Wurm'); H.settle();
+  const h0 = g.you.hand.length;
+  H.cast('me:Sway of Illusion', { pool: 'UC', aim: ['me:Grizzly Bears', 'me:Hill Giant'] });
+  const col = o => [...(g.chars(o).colors || o.def.colors || [])].join('');
+  check('both one color, the same', col(gb).length === 1 && col(gb) === col(hg), [col(gb), col(hg), col(cw), H.log(/Sway|color|becomes/i, 5)]);
+  check('drew a card', g.you.hand.length === h0 + 1, [h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Favored Hoplite: my Giant Growth on it: a +1/+1 counter and all damage to it prevented this turn (a Lightning Bolt later this turn does nothing)', () => {
+  const H = mk({ me: ['Favored Hoplite', 'Giant Growth', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const fh = H.put('me:Favored Hoplite'); H.settle();
+  H.cast('me:Giant Growth', { pool: 'G', aim: 'me:Favored Hoplite' });
+  check('a +1/+1 counter', (fh.counters['+1/+1'] || 0) === 1, [fh.counters, H.log(/Hoplite|Heroic|counter|prevent/i, 5)]);
+  H.cast('me:Lightning Bolt', { pool: 'R', aim: 'me:Favored Hoplite' });
+  check('the Bolt prevented: alive, no damage', fh.zone === 'battlefield' && !fh.damage, [fh.zone, fh.damage, H.log(/Bolt|prevent|Hoplite/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Barbed Wire: at op\'s upkeep its trigger deals 1 to op; I answer with {2}: the next 1 damage by it is prevented (op keeps their life); unanswered, op loses 1', () => {
+  for (const answer of [true, false]) {
+    const H = mk({ me: ['Barbed Wire'], op: [], op2: [] }, { ai: true, cards });
+    const bw = H.put('me:Barbed Wire'); H.settle();
+    const h = H.G('op'), l0 = h.you.life; let used = false;
+    H.resp.me = (gg, v) => { if (!answer || used || !v.top || (v.top.src !== bw && v.top.obj !== bw)) return null; used = true; gg.you.pool.push('C', 'C'); const rec = bw.def.activated[0], info = gg.activatable(bw, rec); return info ? { obj: bw, rec, info } : null; };
+    H.turn('op', {});
+    if (answer) check('answered: op keeps their life', used && h.you.life === l0, [used, l0, h.you.life, H.log(/Barbed|prevent|damage/i, 6)]);
+    else check('op loses 1', h.you.life === l0 - 1, [l0, h.you.life, H.log(/Barbed|damage/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

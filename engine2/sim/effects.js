@@ -12712,6 +12712,7 @@ function lifeOp(g, e, ctx) {
         const ps = ((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp));
         if (ps.length !== 2 || ps[0] === ps[1]) return false;
         if (!may('have two target players exchange life totals')) return false;
+        ctx.exchanged = ps;   // T326: "the difference between those players' life totals" after it (Profane Transfusion)
         const [x, y] = ps, a = lifeOf(g, x), b = lifeOf(g, y), nm = s => (s === g ? g.name : lifeGame(g, s) ? lifeGame(g, s).name : 'opponent');
         if (a === b) return false;
         if (!lifeCan(g, x, b > a) || !lifeCan(g, y, a > b)) { g.note('    the life totals can\'t be exchanged'); return false; }

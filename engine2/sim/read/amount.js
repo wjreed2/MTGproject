@@ -648,6 +648,9 @@ function readOf(n) {
   // gap of the event's creature (filter.js ptGap reads ctx.evt.obj first)
   // "the difference between that spell's mana value and that nonland card's mana value" (Lady Loki): the triggering spell's and
   // the nonland card the exile-until just found (filter.js spellCardMv)
+  // T326: "…where X is the difference between those players' life totals" (Profane Transfusion): the two target players of the
+  // exchange before it (effects.js life_total exchange sets ctx.exchanged; filter.js lifePair)
+  if (/^the difference between those players'? life totals$/.test(s)) return { what: 'diff', of: 'lifePair', words };
   if (/^the difference between that spell'?s mana value and that nonland card'?s mana value$/.test(s)) return { what: 'diff', of: 'spellCardMv', words };
   if (/^the difference between (?:its|that creature's) power and (?:its )?toughness$/.test(s)) return Object.assign({ what: 'diff', of: 'ptGap', words }, n.kind === 'x' ? { x: true, from: 'words' } : {});
   const w = unwrap(s);
