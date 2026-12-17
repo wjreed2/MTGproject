@@ -11854,6 +11854,7 @@ function exceptDef(d, ex, orig, g) {
   if (ex.name) nd.name = ex.name;
   if (ex.notLegendary) { nd.isLegendary = false; nd.supertypes = new Set([...(d.supertypes || [])].filter(s => s !== 'legendary')); }
   if (ex.legendary) { nd.isLegendary = true; nd.supertypes = new Set([...(d.supertypes || []), 'legendary']); }
+  if (ex.loyalty != null) nd.loyalty = String(ex.loyalty);   // (e2 Jace, Mirror Mage: "its starting loyalty is 1")
   if (ex.noManaCost) { nd.cost = parseCost(''); nd.mv = 0; nd.noCost = true; }
   let types = new Set(d.types);
   if (ex.types) types = ex.onlyTypes ? new Set(ex.types) : new Set([...ex.types, ...d.types]);

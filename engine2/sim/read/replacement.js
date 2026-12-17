@@ -357,6 +357,12 @@ function one(rec, def) {
   if (effs.length === 1 && effs[0].op === 'modal' && /^~ enters with your choice of (?:an? [a-z+/0-9 ]+?(?:, an? [a-z+/0-9 ]+?)*,? or an? [a-z+/0-9 ]+? counter|an? [+/0-9]+, [a-z ]+, or [a-z ]+ counter|two different counters on it from among [a-z ,]+)\b/.test(t)
     && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2 && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'put_counter' && L[0].counter_kind && (!L[0].n || (L[0].n.kind === 'fixed' && L[0].n.value === 1)) && selfTgt(L[0]); }))
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  // e2 (Corrupted Shapeshifter): "As this creature enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with
+  // vigilance, or a 0/12 creature with defender": a choice of its controller's as it enters (614.12), each option a base size on
+  // itself (read/set_pt.js) and that keyword (read/grant_keyword.js plain, on itself, for as long as it stays)
+  if (effs.length === 1 && effs[0].op === 'modal' && require('./set_pt').SHAPE_CHOICE.test(t) && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2
+    && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 2 && L[0] && L[0].op === 'set_pt' && L[1] && L[1].op === 'grant_keyword' && selfTgt(L[1]); }))
+    return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // T316: "As ~ enters, remove all counters from all permanents. ~ enters with a +1/+1 counter on it for each counter removed
   // this way" (Thief of Blood): the data files the two sentences as two records of the same line; both run as it enters (614.1c,
   // Game#_entered), the removal first, and the count carries to the second (ctx.removedCounters)

@@ -378,7 +378,10 @@ function family(s) {
   // T22: 'for each card put into your graveyard this way' (Dihada: "put … into your hand and the rest into your graveyard"):
   // the cards the step before it put there (ctx.toGyWay)
   if (/^for each card put into your graveyard this way$/.test(s)) return { what: 'count', count: 'toGyWay', t22: true };
-  if (/^for each card type among those cards$/.test(s)) return { what: 'count', count: 'batchTypes', t22: true };   // T222: a 'one or more cards put into your graveyard from your library' trigger's batch (Polluted Cistern: Game#move _gyBatch)
+  if (/^for each card type among those cards$/.test(s)) return { what: 'count', count: 'batchTypes', t22: true };
+  // e2 (Amzu, Swarm's Hunger): 'the greatest mana value among those cards' in a 'whenever one or more cards leave your graveyard'
+  // trigger: the cards of that batch (Game#move _glBatch); anywhere else unread (the post-pass below)
+  if (/^(?:equal to )?the greatest mana value among those cards$/.test(s)) return { what: 'gyLeftMaxMv', t22: true };   // T222: a 'one or more cards put into your graveyard from your library' trigger's batch (Polluted Cistern: Game#move _gyBatch)
   if (/^any number of (?:them|those cards)$/.test(s)) return { what: 'count', count: 'lookedLeft', t22: true };   // T222: "you may put any number of them into your hand" (Search for Blex): up to all the cards looked at still in the library (drawToHand: the chooser may take fewer)
   if (/^for each card you put into your hand this way$/.test(s)) return { what: 'count', count: 'toHandWay', t22: true };   // T222: the put into your hand before it (effects.js drawToHand ctx.toHandWay; Search for Blex)
   if (/^for each card returned to your hand this way$/.test(s)) return { what: 'count', count: 'handWay', t22: true };
@@ -1106,6 +1109,7 @@ function parse(def) {
   // T222: "choose any number of target … cards in graveyards. … the total mana value of those cards. Put them onto the battlefield"
   // (Command the Dreadhorde): the targets the return before it moved (ctx.last), as they are now
   each(def, (e, r, k) => { if (r && r.among === 'milledThose' && !r.unread && /\btarget [a-z /-]+ cards in graveyards\b[^.]*\.[^.]*\btotal mana value of those cards\.\s*put them onto the battlefield\b/.test(t)) r.among = 'lastThose'; });
+  each(def, (e, r, k) => { if (r && r.what === 'gyLeftMaxMv' && !r.unread && !/(?:^|\n)whenever one or more cards leave your graveyard, [^.]*\bthe greatest mana value among those cards\b/.test(t)) r.unread = 'the greatest mana value among those cards'; });   // (e2 Amzu)
   each(def, (e, r, k) => { if (r && r.among === 'milledThose' && !r.unread && !/\bmill (?:a|one|two|three|four|five|x|\d+) cards?, then [^.]*\btotal mana value of those cards\b/.test(t)) r.unread = 'the total mana value of those cards'; });
   // T173: "Put a +1/+1 counter on this creature for each creature card exiled this way" filed as a count with no words (types,
   // zone exile: Malanthrope counted creature cards in its controller's exile, 0): the effect's own words, what the step before

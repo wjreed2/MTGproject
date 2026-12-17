@@ -1867,5 +1867,66 @@ row('Fractal Harness', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Jace, Mirror Mage: kicked, a token copy that is not legendary with starting loyalty 1; 0: draw and reveal, remove loyalty equal to its mana value');
+row('Jace, Mirror Mage', () => {
+  const H = mk({ me: ['Jace, Mirror Mage', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Jace, Mirror Mage', { kicked: true });
+  const js = g.bf.filter(o => o.def.name === 'Jace, Mirror Mage');
+  const tok = js.find(o => o.isToken), orig = js.find(o => !o.isToken);
+  check('kicked: the original and a token copy both stay (not legendary)', js.length === 2 && !!tok && !!orig, [H.bf('me'), H.log(/Jace|legend/, 6)]);
+  check('the token entered with loyalty 1, the card with 4', tok && tok.counters.loyalty === 1 && orig && orig.counters.loyalty === 4, [tok && tok.counters, orig && orig.counters]);
+  const hg = H.find('me:Hill Giant', ['library']); g.you.library.splice(g.you.library.indexOf(hg), 1); g.you.library.unshift(hg);
+  check('0 activated', g.activateLoyalty(orig, orig.def.loyaltyAbilities[1]) !== false); H.settle();
+  check('drew Hill Giant (mana value 4) and removed 4 loyalty: Jace is gone', hg.zone === 'hand' && orig.zone !== 'battlefield', [hg.zone, orig.zone, orig.counters, H.log(/Jace|reveal|loyalty/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Jace, Mirror Mage not kicked', () => {
+  const H = mk({ me: ['Jace, Mirror Mage'], op: [], op2: [] }, { ai: true, cards });
+  H.cast('me:Jace, Mirror Mage', { pool: ['U', 'U', 'U'] });
+  check('not kicked: no copy', H.bf('me').filter(n => n === 'Jace, Mirror Mage').length === 1, H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Sigurd, Jarl of Ravensthorpe: boast, put a lore counter on target Saga you control or remove one from it');
+row('Sigurd', () => {
+  const H = mk({ me: ['Sigurd, Jarl of Ravensthorpe', 'History of Benalia'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const sg = H.put('me:Sigurd, Jarl of Ravensthorpe'); const hb = H.put('me:History of Benalia');
+  const lore0 = hb.counters.lore || 0;
+  sg.attackedKey = g.turnKey; g.pilot.chooseMode = null;
+  g.pilot.chooseModes = () => [1];
+  check('boast activated', H.activate('me:Sigurd, Jarl of Ravensthorpe', 0, { aim: 'me:History of Benalia', pool: ['C'] }) === true, H.log(/Sigurd|lore/, 5));
+  check('remove: one lore counter off the Saga', (hb.counters.lore || 0) === lore0 - 1, [lore0, hb.counters, H.log(/lore|Sigurd/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Amzu, Swarm's Hunger: one or more cards leave your graveyard: an Insect with +1/+1 counters equal to the greatest mana value among those cards, once each turn");
+row('Amzu', () => {
+  const H = mk({ me: ["Amzu, Swarm's Hunger", 'Craw Wurm', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put("me:Amzu, Swarm's Hunger");
+  const cw = H.put('me:Craw Wurm', 'graveyard'), go = H.put('me:Gray Ogre', 'graveyard'), hg = H.put('me:Hill Giant', 'graveyard');
+  g.move(go, 'exile'); g.move(cw, 'exile'); H.settle();
+  const ins = g.bf.filter(o => o.isToken && /Insect/.test(o.def.name));
+  check('one Insect, with 6 counters (Craw Wurm, the greatest of the two)', ins.length === 1 && (ins[0].counters['+1/+1'] || 0) === 6, [H.bf('me'), ins.map(o => o.counters), H.log(/Insect|Amzu|counter/, 6)]);
+  g.move(hg, 'exile'); H.settle();
+  check('only once each turn: no second Insect', g.bf.filter(o => o.isToken && /Insect/.test(o.def.name)).length === 1, H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Corrupted Shapeshifter: as it enters, your choice of a 3/3 flier, a 2/5 vigilance or a 0/12 defender');
+for (const [i, pt, kw] of [[0, '3/3', 'flying'], [1, '2/5', 'vigilance'], [2, '0/12', 'defender']]) row('Corrupted Shapeshifter ' + pt, () => {
+  const H = mk({ me: ['Corrupted Shapeshifter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  g.pilot.chooseModes = () => [i];
+  H.cast('me:Corrupted Shapeshifter');
+  check('it is ' + pt + ' with ' + kw, H.pt('me:Corrupted Shapeshifter') === pt && H.kws('me:Corrupted Shapeshifter').includes(kw), [H.pt('me:Corrupted Shapeshifter'), H.kws('me:Corrupted Shapeshifter'), H.log(/Shapeshifter|choose|becomes/, 5)]);
+  check('and none of the other keywords', ['flying', 'vigilance', 'defender'].filter(k => k !== kw).every(k => !H.kws('me:Corrupted Shapeshifter').includes(k)), H.kws('me:Corrupted Shapeshifter'));
+  H.turn('me'); H.turn('op');
+  check('still ' + pt + ' two turns later', H.pt('me:Corrupted Shapeshifter') === pt && H.kws('me:Corrupted Shapeshifter').includes(kw), [H.pt('me:Corrupted Shapeshifter'), H.kws('me:Corrupted Shapeshifter')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
