@@ -16915,5 +16915,65 @@ row("Woolly Razorback blocks op's Hill Giant with three ice counters: no damage 
   check('attacks for 7', l0 - o.you.life === 7, [l0 - o.you.life, H.log(/Razorback|damage/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Cemetery Desecrator: "When this creature enters or dies, exile another card from a graveyard. When you do, choose one — • Remove X
+// counters from target permanent, where X is the mana value of the exiled card. • Target creature an opponent controls gets -X/-X until
+// end of turn, where X is the mana value of the exiled card." (read/remove_counter.js n 'that'; read/modal.js: the dies copy's
+// bullets from the card text))
+console.log("Cemetery Desecrator: enters or dies: exile a graveyard card; remove X counters or -X/-X, X its mana value");
+row("Cemetery Desecrator enters, Craw Wurm (6) in op's graveyard: Craw Wurm exiled, op's Serra Angel -6/-6 dies", () => {
+  const H = mk({ me: ['Cemetery Desecrator'], op: ['Craw Wurm', 'Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cw = H.put('op:Craw Wurm', 'graveyard'); const sa = H.put('op:Serra Angel'); H.settle();
+  H.cast('me:Cemetery Desecrator', { keepTurn: true, pool: ['B', 'B', 'C', 'C', 'C', 'C'] });
+  check('Craw Wurm exiled', cw.zone === 'exile', [cw.zone, H.log(/Desecrator|exile|Serra/i, 8)]);
+  check('Serra Angel died', sa.zone === 'graveyard', [sa.zone, sa.damage]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Cemetery Desecrator dies, Hill Giant (4) in my graveyard, op's Gray Ogre with three +1/+1 counters: remove-counters mode takes three", () => {
+  const H = mk({ me: ['Cemetery Desecrator', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cd = H.put('me:Cemetery Desecrator'); const hg = H.put('me:Hill Giant', 'graveyard'); const go = H.put('op:Gray Ogre'); go.counters = { '+1/+1': 3 }; H.G('op').dirty(); H.settle();
+  g.pilot.chooseModes = () => [0];
+  H.ans.targets = ['Gray Ogre'];
+  g.move(cd, 'graveyard'); H.settle();
+  check('Hill Giant exiled', hg.zone === 'exile', [hg.zone, H.log(/Desecrator|exile|counter/i, 8)]);
+  check("Gray Ogre's counters removed", !((go.counters || {})['+1/+1']), go.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Blim, Comedic Genius: "Whenever Blim deals combat damage to a player, that player gains control of target permanent you control.
+// Then each player loses life and discards cards equal to the number of permanents they control but don't own." (read/amount.js
+// ctlNotOwn, per player; read/discard.js: "loses life and" is the lose_life's))
+console.log("Blim, Comedic Genius: combat damage to op: op gains control of my permanent; each player loses life and discards per permanent they control but don't own");
+for (const ai of [true, false]) row(`Blim hits op, my Gray Ogre given: op loses 4 (Blim) + 1 and discards 1; I lose nothing more, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Blim, Comedic Genius', 'Gray Ogre'], op: ['Divination', 'Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); const bl = H.put('me:Blim, Comedic Genius'); bl.sick = false; const go = H.put('me:Gray Ogre');
+  for (const n of ['Divination', 'Hill Giant']) H.put('op:' + n, 'hand'); H.settle();
+  H.ans.targets = ['Gray Ogre'];
+  const l0 = o.you.life, m0 = g.you.life, h0 = o.you.hand.length, mh0 = g.you.hand.length;
+  H.turn('me', { attack: [['me:Blim, Comedic Genius', 'op']] }, { op: { blocks: {} } });
+  check('op controls my Gray Ogre', o.bf.some(x => x.def.name === 'Gray Ogre') && !g.bf.some(x => x.def.name === 'Gray Ogre'), [H.bf('op'), H.bf('me'), H.log(/Blim|control|Gray Ogre/i, 8), H.asked]);
+  check('op lost 4 + 1 and discarded one', l0 - o.you.life === 5 && h0 - o.you.hand.length === 1, [l0 - o.you.life, h0 - o.you.hand.length, H.log(/lose|discard/i, 6)]);
+  check('I lost nothing, discarded nothing', g.you.life === m0 && g.you.hand.length >= mh0, [m0 - g.you.life, mh0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Fang-Druid Summoner: "When this creature enters, you may search your library and/or graveyard for a creature card with no abilities,
+// reveal it, and put it into your hand. If you search your library this way, shuffle." (read/search_library.js find.noAbil;
+// read/reanimate.js: the data's graveyard half is the search's))
+console.log("Fang-Druid Summoner: enters: a creature card with no abilities from my library or graveyard into my hand");
+for (const where of ['graveyard', 'library']) row(`Fang-Druid enters, Gray Ogre (no abilities) in my ${where}, Llanowar Elves in the other: Gray Ogre to hand`, () => {
+  const H = mk({ me: ['Fang-Druid Summoner', 'Gray Ogre', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const go = H.find('me:Gray Ogre', ['library']); const le = H.find('me:Llanowar Elves', ['library']);
+  if (where === 'graveyard') g.move(go, 'graveyard'); else g.move(le, 'graveyard');
+  H.settle(); H.ans.may = true;
+  H.cast('me:Fang-Druid Summoner', { keepTurn: true, pool: ['G', 'C', 'C', 'C'] });
+  check('Gray Ogre in hand, Llanowar Elves not', go.zone === 'hand' && le.zone !== 'hand', [go.zone, le.zone, H.log(/Fang-Druid|search|hand|reveal/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Fang-Druid enters with only Llanowar Elves (an ability) around: nothing to hand", () => {
+  const H = mk({ me: ['Fang-Druid Summoner', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const le = H.find('me:Llanowar Elves', ['library']); g.move(le, 'graveyard'); H.settle();
+  const h0 = g.you.hand.length;
+  H.cast('me:Fang-Druid Summoner', { keepTurn: true, pool: ['G', 'C', 'C', 'C'] });
+  check('Llanowar Elves still in the graveyard', le.zone === 'graveyard' && g.you.hand.length === h0, [le.zone, h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

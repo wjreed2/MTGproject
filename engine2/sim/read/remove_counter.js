@@ -82,6 +82,9 @@ function readWords(s, e) {
   if ((m = new RegExp('^remove (?:a|an|one) ' + KIND + ' counter from a card that player owns in exile$').exec(s))) return { form: 'exile_card', kind: m[1], n: 1, owner: 'that', ownQual: true };
   if ((m = /^(target opponent|target player|each opponent) loses all (?:([a-z]+) )?counters$/.exec(s))) return { form: 'player', who: m[1].replace(/ /g, '_'), kind: m[2] || null, n: 'all' };
   // "remove all counters from target creature" / "remove up to three counters from target permanent" (no kind named)
+  // (T326, Cemetery Desecrator: "remove X counters from target permanent, where X is the mana value of the exiled card": X is the
+  // data's amount, counted as it resolves (rd.n 'that'))
+  if ((m = new RegExp('^remove x counters from (' + TGT + '), where x is .+$').exec(s)) && e && e.n && e.n.kind === 'variable') return { form: 'any_kind', from: 'target', n: 'that', upTo: /^up to one /.test(m[1]) };
   if ((m = new RegExp('^remove (up to )?' + NW + ' counters? from (' + TGT + ')$').exec(s))) return { form: 'any_kind', from: 'target', n: m[2] === 'x' ? 'x' : num(m[2]), upTo: !!m[1] || /^up to one /.test(m[3]) };
   if ((m = new RegExp('^remove all counters from (' + TGT + ')$').exec(s))) return { form: 'any_kind', from: 'target', n: 'all', upTo: /^up to one /.test(m[1]) };
   // "remove all counters from up to one target permanent or opponent" (Mutated Cultist): a permanent or an opponent (rd.orOpp)

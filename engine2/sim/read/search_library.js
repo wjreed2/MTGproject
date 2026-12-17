@@ -114,6 +114,7 @@ function qualOf(q, find) {
   // (Pyre of Heroes): "that creature" is the sacrificed one (find.shareSac; the handler's env.sacTypes, 702.73a changelings)
   // T326 (Auratouched Mage): "an Aura card that could enchant it": one this ability's source could legally wear (effects.js find.enchantSrc)
   if (eat(/\s+that could enchant it$/)) find.enchantSrc = true;
+  if (eat(/\s+with no abilities$/)) find.noAbil = true;   // T326 (Fang-Druid Summoner): filter.js hasAbilities (effects.js find.noAbil)
   // T326 (Evolving Door): "count the colors of the sacrificed creature, then search your library for a creature card that's exactly
   // that many colors plus one": its color count, the sacrificed one's plus N (effects.js find.sacColorsPlus)
   if ((m = eat(/\s+that'?s exactly that many colou?rs plus (one|two|\d+)$/))) find.sacColorsPlus = m[1] === 'one' ? 1 : m[1] === 'two' ? 2 : +m[1];

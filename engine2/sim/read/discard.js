@@ -351,6 +351,10 @@ function classify(e, rd, w0, at, def, a) {
       const br = a && (a.effects || []).find(b => b && b.op === 'branch' && Array.isArray(b.sub) && b.sub[0] === e && b.sub.length >= 2 && b.condition && /^you may pay /i.test(String(b.condition.text || '')));
       if (!br) return unread(w);
       rd.payFirst = pm[1].toUpperCase(); w = 'you ' + pm[2]; } }
+  // T326 (Blim, Comedic Genius): "then each player loses life and discards cards equal to …": the life is the ability's lose_life
+  // (the same amount); the discard is the rest
+  { const lm = /^(?:then )?each player loses life and (discards cards equal to .+)$/.exec(w);
+    if (lm && a && listOf(a.effects || [], []).some(x => x && x !== e && x.op === 'lose_life')) w = 'each player ' + lm[1]; }
   // ---- who
   let who = null, rest = null;
   // T219: "Choose target player. They may discard up to X cards." (Mishra's Command): that target player, up to X (the spell's X),

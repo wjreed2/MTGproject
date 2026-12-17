@@ -94,6 +94,9 @@ function read(e, a, def, cl) {
     if (e.rd && e.rd.key === key) return e.rd;
   }
   const own = lc(e.text).replace(/\.$/, '');
+  // T326 (Fang-Druid Summoner): "search your library and/or graveyard for …" filed again as a return of its graveyard half ("and/or
+  // graveyard for …"): the search's (read/search_library.js zones library + graveyard)
+  if (/^and\/or graveyard for\b/.test(own) && a && listOf(a.effects || [], []).some(x => x && x !== e && x.op === 'search_library' && /\bsearch your library and\/or graveyard\b/i.test(String(x.text || '')))) { const r = { key, form: 'by', by: 'search_library' }; e.rd = r; return r; }
   const ownOk = RETURN_VERB.test(own) && /\b(?:graveyard|battlefield|hand|library|exiled)\b/.test(own);
   let words = (ownOk ? own : lc(cl || own)).replace(/\s*\([^)]*\)/g, '').replace(/\.$/, '').trim();
   // T326 day D (Avatar Destiny: "Return this card to its owner's hand and up to one creature card milled this way to the battlefield

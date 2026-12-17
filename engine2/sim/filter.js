@@ -1184,6 +1184,9 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'notAttacked') {   // T212 (Kratos): that player's creatures with no attack this turn
     const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp ? ctx.evt.opp.game : g.table ? g.table.active : g;
     if (!h) return null; return h.bf.filter(o => h.isCreature(o) && o.attackedKey !== h.turnKey).length; }
+  if (r.what === 'count' && r.count === 'ctlNotOwn') {   // T326 (Blim, read/amount.js): that player's permanents they don't own
+    const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : g;
+    if (!h) return null; return h.bf.filter(o => o.zone === 'battlefield' && !!o.stolen).length; }
   if (r.what === 'count' && r.count === 'hostCtlTapped') {   // T212 (Observed Stasis): tapped creatures the enchanted creature's controller controls
     const host = ctx && ctx.src && ctx.src.attachedTo; if (!host || host.zone !== 'battlefield') return null; const h = host.home || g; return h.bf.filter(o => o.tapped && h.isCreature(o)).length; }
   if (r.what === 'pctr' && r.whose === 'player') { const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; return h ? playerCounters(h, r.kind) : null; }   // T326 (read/amount.js: Whispering Specter)
