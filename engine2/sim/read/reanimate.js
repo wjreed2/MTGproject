@@ -139,7 +139,8 @@ const MODS = [
   [/^at the beginning of your next end step\b/, rd => { rd.delay = 'yourEnd'; }],   // T80: the controller's own end step
   [/^at the beginning of your next upkeep\b/, rd => { rd.delay = 'yourUpkeep'; }],   // Obzedat, Kaya, Breathkeeper Seraph, Nahiri's Resolve
   [/^at the beginning of the next upkeep\b/, rd => { rd.delay = 'upkeep'; }],
-  [/^at the beginning of their next upkeep\b/, rd => { if (rd.control === 'owner') rd.delay = 'ownerUpkeep'; else rd.controlUnread = true; }],   // T219: the owner's (Phytotitan)
+  [/^under that player'?s control\b/, rd => { if (rd.tpChoose) rd.control = 'tp'; else rd.controlUnread = true; }],   // T326 day A (Plague Reaver)
+  [/^at the beginning of their next upkeep\b/, rd => { if (rd.control === 'owner') rd.delay = 'ownerUpkeep'; else if (rd.control === 'tp') rd.delay = 'tpUpkeep'; else rd.controlUnread = true; }],   // T219: the owner's (Phytotitan); T326 day A: the chosen opponent's   // T219: the owner's (Phytotitan)
   [/^under (?:her|his) owner'?s control\b/, rd => { rd.control = 'owner'; }],   // Hellcat
   // "return target permanent card in an opponent's graveyard to the battlefield under their control" (Jailbreak): "their" is
   // that card's owner; from your own graveyard it would be another player's control (The Beamtown Bullies: not read here)
@@ -284,6 +285,9 @@ function grammar(rd, w) {
   // a leading timing phrase: "at the beginning of the next end step, return …"
   s = s.replace(/^at the beginning of the next combat, /, () => { rd.nextCombat = true; return ''; });   // T326 (Legion's Initiative: the branch's condition, effects.js runList next_combat)
   s = s.replace(/^at the beginning of (the|your) next end step, /, (m0, w) => { rd.delay = w === 'your' ? 'yourEnd' : 'end'; rd.leadDelay = true; return ''; });
+  // T326 day A (Plague Reaver): "Choose target opponent. Return this creature to the battlefield under that player's control …": the
+  // opponent is the effect's target (the data's target.who, ctx.tpNow), "that player" below is that opponent (rd.control 'tp')
+  s = s.replace(/^choose target opponent\. (?=return this (?:creature|card)\b[^.]*\bunder that player'?s control\b)/, () => { rd.tpChoose = true; return ''; });
   s = s.replace(/^(?:you may (?:pay [^.]+?|sacrifice [^.]+?|exile [^.]+?)\. if you do, )/, () => { rd.paid = true; return ''; });
   // the trigger's head and an intervening "if" the data holds as the trigger / condition: not the sentence's own words
   s = s.replace(/^∞ — /, '');

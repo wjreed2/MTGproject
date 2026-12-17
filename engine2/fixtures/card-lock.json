@@ -335,8 +335,7 @@
    "hash": "50aff3805e111f3ed05478469b578dd84af13bcd",
    "problems": {
     "Gryff's Boon": [
-     "the deck check never saw this work: {3}{W}: Return this card from your graveyard to the battlefield attached to target creature.",
-     "the engine can't yet do: {3}{W}: Return this card from your graveyard to the battlefield attached to target creature."
+     "the deck check never saw this work: {3}{W}: Return this card from your graveyard to the battlefield attached to target creature."
     ],
     "Karametra's Blessing": [
      "the deck check never saw this work: If it's an enchanted creature or enchantment creature, it also gains hexproof and indestructible until end of turn.",
@@ -582,14 +581,6 @@
     ],
     "Danse Macabre": [
      "the deck check never saw this work: Roll a d20 and add the toughness of the creature you sacrificed this way."
-    ],
-    "Grave Endeavor": [
-     "the deck check never saw this work: Return a creature card from your graveyard to the battlefield with a number of +1/+1 counters on it equal to that result.",
-     "the deck check never saw this work: Roll two d10 and choose one result.",
-     "the deck check never saw this work: Then each opponent loses X life and you gain X life, where X is the other result.",
-     "the engine can't yet do: Return a creature card from your graveyard to the battlefield with a number of +1/+1 counters on it equal to that result.",
-     "the engine can't yet do: Roll two d10 and choose one result.",
-     "the engine can't yet do: Then each opponent loses X life and you gain X life, where X is the other result."
     ],
     "Hoarding Ogre": [
      "the deck check never saw this work: 20 | Create three Treasure tokens.",
@@ -882,8 +873,7 @@
     ],
     "Sigurd, Jarl of Ravensthorpe": [
      "the deck check never saw this work: Boast — {1}: Put a lore counter on target Saga you control or remove one from it.",
-     "the deck check never saw this work: Whenever you put a lore counter on a Saga you control, put a +1/+1 counter on up to one other target creature.",
-     "the engine can't yet do: Boast — {1}: Put a lore counter on target Saga you control or remove one from it."
+     "the deck check never saw this work: Whenever you put a lore counter on a Saga you control, put a +1/+1 counter on up to one other target creature."
     ],
     "Summon: Bahamut": [
      "the deck check never saw this work: III — Draw two cards.",
@@ -1263,10 +1253,6 @@
     "Court of Cunning": [
      "the deck check never saw this work: At the beginning of your upkeep, any number of target players each mill two cards."
     ],
-    "Mind Funeral": [
-     "the deck check never saw this work: That player puts all cards revealed this way into their graveyard.",
-     "the engine can't yet do: Target opponent reveals cards from the top of their library until four land cards are revealed."
-    ],
     "Sphinx's Tutelage": [
      "the deck check never saw this work: If two nonland cards that share a color were milled this way, repeat this process."
     ],
@@ -1614,10 +1600,7 @@
      "the deck check never saw this work: Whenever this Vehicle attacks, if defending player controls more lands than you, search your library for a basic Plains card, put it onto the battlefield tapped, then shuffle."
     ],
     "Armed and Armored": [
-     "the deck check never saw this work: Choose a Dwarf you control.",
-     "the deck check never saw this work: Vehicles you control become artifact creatures until end of turn.",
-     "the engine can't yet do: Attach any number of Equipment you control to it.",
-     "the engine can't yet do: Choose a Dwarf you control."
+     "the deck check never saw this work: Vehicles you control become artifact creatures until end of turn."
     ],
     "Imperial Recovery Unit": [
      "the deck check never saw this work: Whenever this Vehicle attacks, return target creature or Vehicle card with mana value 2 or less from your graveyard to your hand."
@@ -1824,9 +1807,7 @@
    "hash": "681c6a305e6a0089949465ae3f45fe6fe55f22b0",
    "problems": {
     "Arcane Endeavor": [
-     "the deck check never saw this work: Roll two d8 and choose one result.",
      "the deck check never saw this work: Then you may cast an instant or sorcery spell with mana value less than or equal to the other result from your hand without paying its mana cost.",
-     "the engine can't yet do: Draw cards equal to that result.",
      "the engine can't yet do: Then you may cast an instant or sorcery spell with mana value less than or equal to the other result from your hand without paying its mana cost."
     ],
     "Clay Golem": [
@@ -1838,14 +1819,6 @@
      "the deck check never saw this work: You may cast a spell from among them without paying its mana cost.",
      "the engine can't yet do: Target opponent chooses X cards from their hand.",
      "the engine can't yet do: You may cast a spell from among them without paying its mana cost."
-    ],
-    "Grave Endeavor": [
-     "the deck check never saw this work: Return a creature card from your graveyard to the battlefield with a number of +1/+1 counters on it equal to that result.",
-     "the deck check never saw this work: Roll two d10 and choose one result.",
-     "the deck check never saw this work: Then each opponent loses X life and you gain X life, where X is the other result.",
-     "the engine can't yet do: Return a creature card from your graveyard to the battlefield with a number of +1/+1 counters on it equal to that result.",
-     "the engine can't yet do: Roll two d10 and choose one result.",
-     "the engine can't yet do: Then each opponent loses X life and you gain X life, where X is the other result."
     ],
     "Nihiloor": [
      "the deck check never saw this work: When Nihiloor enters, for each opponent, tap up to one untapped creature you control.",
@@ -2026,9 +1999,7 @@
      "the deck check never saw this work: −8: Each opponent may discard a card."
     ],
     "Ursine Monstrosity": [
-     "the deck check never saw this work: At the beginning of combat on your turn, mill a card and choose an opponent at random.",
-     "the engine can't yet do: At the beginning of combat on your turn, mill a card and choose an opponent at random.",
-     "the engine can't yet do: Trample At the beginning of combat on your turn, mill a card and choose an opponent at random. This creature attacks that player this combat if able. Until end of turn, this creature gains indestructible and gets +1/+1 for each card type among cards in your graveyard."
+     "the deck check never saw this work: At the beginning of combat on your turn, mill a card and choose an opponent at random."
     ],
     "Whip of Erebos": [
      "the deck check never saw this work: If it would leave the battlefield, exile it instead of putting it anywhere else."

@@ -1331,7 +1331,8 @@ function tokenForms(name, s, def) {
   if (new RegExp('\\b(?:for each|number of|the number of) (?:[a-z]+ )?' + N + '\\b').test(s)) out.push('count');
   if (new RegExp('\\bif you sacrificed (?:one|two|three|four|five|\\d+) or more ' + N + ' this turn\\b').test(s)) out.push('count');   // e2 (Havengul Laboratory): the trigger's condition (read/branch.js) counts them
   if (new RegExp('\\bif you control (?:\\w+ or more|at least \\w+) ' + N + '\\b').test(s)) out.push('count');
-  if (name === 'incubate' && /\bincubates? (?:\d+|x) x times\b/.test(s)) return [];   // P47: 'incubate 3 X times' (Progenitor Exarch): X is not carried to the trigger
+  // (P47: 'incubate 3 X times' (Progenitor Exarch) was unread, X not carried to the trigger; T326 day B: effects.js repeat_for_each
+  //  takes the X paid to cast it, 107.3m, read as 'make')
   if (name === 'incubate' && /\btransform (?:target|all|each) incubator tokens?\b/.test(s)) out.push('transform');   // P47: transform_flip turns it (an Incubator's back face, P49)
   if (name === 'treasure' && /\bfor each mana from a treasure spent to cast (?:it|them|that spell)\b/.test(s)) out.push('spent');   // T185 (Kalain: filter.js quantity, Game#cast obj.treasureMana)
   if (name === 'treasure' && /\bif mana from a treasure was spent to cast (?:it|that spell|this spell)(?=[,.])/.test(s)) out.push('spent');
@@ -1849,7 +1850,7 @@ const PROT_Q = [/^(?:white|blue|black|red|green)$/, /^(?:everything|creatures|ar
   /^mana value \d+ or (?:less|greater)$/, /^(?:odd|even) mana values$/, /^non-[a-z]+ creatures$/, /^(?:legendary|[a-z]+) creatures$/, /^[a-z-]+$/];
 const PROT_NOT = new Set(['spells', 'permanents', 'players', 'abilities', 'tokens', 'sources']);
 // T190: "from spells" (a spell on the stack) and "from permanents that were cast this turn" (Emrakul, the World Anew): table.js protHits
-const PROT_SPECIAL = new Set(['spells', 'permanents that were cast this turn']);
+const PROT_SPECIAL = new Set(['spells', 'permanents that were cast this turn', 'permanents with corruption counters on them']);   // (T326 day B: Geyadrone Dihada, table.js protHits)
 function protKnown(q) { return PROT_SPECIAL.has(q) || (!PROT_NOT.has(q) && PROT_Q.some(re => re.test(q))); }
 /** "protection from black and from red" → ['black', 'red'], or null when a quality is not known. */
 function protQualities(words) {

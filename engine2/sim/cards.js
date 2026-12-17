@@ -1376,6 +1376,11 @@ function finishDef(def) {
     // T326 (Zoyowa Lava-Tongue): "~ deals 3 damage to each opponent who didn't" is the punisher modal's (read/modal.js opp_punish)
     if (a.kind === 'triggered' && /\beach opponent may discard a card or sacrifice a permanent of their choice\. [^.]+ deals \d+ damage to each opponent who didn'?t\./i.test(String(a.text || '')) && (a.effects || []).some(e => e && e.op === 'modal'))
       for (const e of a.effects || []) if (e && e.op === 'damage' && e.condition && /^each opponent who didn'?t$/i.test(String(e.condition.text || '').trim())) try { Object.defineProperty(e, 'rdBy', { value: 'modal', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+    // T326 day B (Etrata, Deadly Fugitive): the cloak reminder the data split after "cloak: put it onto the battlefield face down …":
+    // "face-down creature is 2/2" (set_pt) and its ward {2} (grant_keyword): the cloak's own (Game#manifest cloak, 701.58a)
+    if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && /^cloak: put it onto the battlefield face down\b/i.test(String(e.text || ''))))
+      for (const e of a.effects || []) if (e && ((e.op === 'set_pt' && /^face-down creature is 2\/2\.?$/i.test(String(e.text || '').trim())) || (e.op === 'grant_keyword' && !e.text && /^ward$/i.test(String(e.keyword || '')) && e.keyword_param === '{2}')))
+        try { Object.defineProperty(e, 'rdBy', { value: 'manifest', enumerable: false, configurable: true, writable: true }); } catch (_) {}
     // (T326 day A: Osseous Sticktwister's "Then this creature deals damage equal to its power to each opponent who didn't sacrifice a
     //  permanent or discard a card this way", the punisher's too)
     if (a.kind === 'triggered' && /\beach opponent may sacrifice a nonland permanent of their choice or discard a card\. then (?:this creature|~) deals damage equal to its power to each opponent who didn'?t sacrifice a permanent or discard a card this way\./i.test(String(a.text || '')) && (a.effects || []).some(e => e && e.op === 'modal'))

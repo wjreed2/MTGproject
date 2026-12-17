@@ -429,6 +429,9 @@ function family(s) {
   // T69: "for each strength vote", "the number of profit votes", "each death vote" (701.38: the votes of the ability's own vote,
   // effects.js runVote ctx.votes; read/vote.js)
   if ((m = /^(?:for each|each|the number of) ([a-z][a-z' -]*?) votes?$/.exec(s)) && !/\b(?:an?|the|that|those|this)\b/.test(m[1])) return { what: 'votes', opt: m[1] };
+  // T326 day B (Tablet of the Guilds): "1 life for each of the chosen colors it is": how many of the source's two chosen colors
+  // (obj.chosenColors) the cast spell (the trigger's event object) is (filter.js quantity)
+  if (/^(?:1 life )?for each of the chosen colou?rs it is$/.test(s)) return { what: 'chosenColoursOf' };
   { const t = turnTally(s); if (t) return t; }   // P35d: '<x> this turn' (the turn's own record, Game#lostThisTurn / drawnThisTurn / turnLog)
   if ((m = /^(?:\d+ (?:life |damage )?)?(?:for each|the number of|the amount of) (.+)$/.exec(s))) {
     const w = m[1];
@@ -965,6 +968,7 @@ const OWN = [
   r => r.what === 'fixed' || (r.what === 'x' && !r.x),
   r => r.what === 'carry',
   r => r.what === 'votes',
+  r => r.what === 'chosenColoursOf',
   r => r.what === 'roll',
   r => /^(?:x is )?the number of (?:non-?land )?cards milled this way$/.test(r.base || core(r.words || '')),   // a mill trigger's own card (filter.js quantity0, one event per card)
   r => r.base === 'x',

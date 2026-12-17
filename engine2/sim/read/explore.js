@@ -16,7 +16,7 @@ const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function readBody(def, list, r) {
   const nm = lc(String(def.name || '').split(' // ')[0]), first = nm.split(/,| of | the /)[0].trim();
   const self = new RegExp('^(it|he|she|this creature|this permanent|that creature|' + esc(nm) + (first && first !== nm ? '|' + esc(first) : '') + ') explores' + TIMES + '\\.$');
-  const tgt = new RegExp('^target creature you control explores' + TIMES + '\\.$');
+  const tgt = new RegExp('^target creature (you control|that crewed it this turn) explores' + TIMES + '\\.$');   // T326: "that crewed it this turn" (Subterranean Schooner; filter.js eats it, Game#crew)
   const t = lc(String(r.a.text || '').replace(/\([^)]*\)/g, ' '));
   let body = t;
   if (list === 'triggers') { const h = /^(?:[^—,]+ — )?(?:when|whenever|at)\b[^,]*, (.*)$/.exec(t); if (h) body = h[1]; }
@@ -45,7 +45,7 @@ function readBody(def, list, r) {
   const times = /explores again/.test(body) ? 2 : / x times/.test(body) ? 'x' : 1;
   const sub = list === 'triggers' && r.a.trigger && r.a.trigger.subject;
   const who = tm ? 'target' : m[1] === 'that creature' || (m[1] === 'it' && list === 'triggers' && sub && !sub.or_self && /^(?:[^—,]+ — )?whenever (?:a|an|another) [^,]*\benters\b/.test(t)) ? 'evt' : 'self';
-  return { who, times, body };
+  return Object.assign({ who, times, body }, tm && tm[1] === 'that crewed it this turn' ? { crewed: true } : {});
 }
 
 function parse(def) {
@@ -66,7 +66,7 @@ function parse(def) {
       continue; }
     if (rd.unread) { def.exploreUnread.push(rd.unread); for (const e of r.a.effects || []) if (e && e.op === 'explore') Object.defineProperty(e, 'rd', { value: { unread: rd.unread }, enumerable: false, writable: true, configurable: true }); continue; }
     const e = { op: 'explore', who: rd.who, times: rd.times === 'x' ? { kind: 'x' } : { kind: 'fixed', value: rd.times }, text: rd.body };
-    if (rd.who === 'target') e.target = { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 };
+    if (rd.who === 'target') e.target = rd.crewed ? { who: 'any', object: { types: ['creature'], text: 'that crewed it this turn' }, n_targets: 1 } : { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 };
     Object.defineProperty(e, 'rd', { value: Object.assign({ who: rd.who, times: rd.times }, rd.who === 'each' ? { sub: rd.sub } : {}), enumerable: false, writable: true, configurable: true });
     if (rd.keepBefore) {
       const effs = [].concat(r.a.effects || []), i = effs.findIndex(x => x && x.op === rd.keepBefore);

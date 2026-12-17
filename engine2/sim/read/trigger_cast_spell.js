@@ -372,6 +372,9 @@ function read(rec, def) {
   if (tr.rdCopyWatch) rd = { copyWatch: true, adj: {} };
   else rd = readHead(rec.a.text, def);
   if (!rd.unread) rd.condRead = condRestated(rd, tr.condition, headOf(rec.a.text, def));
+  // T326 day B (Tablet of the Guilds): "Whenever you cast a spell, if it's at least one of the chosen colors, …": the spell shares a
+  // color with the source's two chosen colors (Game#_entered obj.chosenColors); checked as it triggers and as it resolves alike
+  if (!rd.unread && !rd.condRead && tr.condition && /^if it'?s at least one of the chosen colou?rs$/i.test(String(tr.condition.text || '').trim())) { rd.adj = Object.assign({}, rd.adj, { chosenColours: true }); rd.condRead = true; }
   // T326 (Gandalf the Grey): the data filed the modal head "choose one that hasn't been chosen" as the trigger's condition (read/modal.js unchosen)
   if (!rd.unread && !rd.condRead && tr.condition && /^choose one that hasn'?t been chosen(?: this turn)?$/i.test(String(tr.condition.text || '').trim()) && /, choose one that hasn'?t been chosen(?: this turn)? —/i.test(String(rec.a.text || ''))) rd.condRead = true;
   if (!rd.unread && rd.gyAct && tr.condition && /^you cast a spell from your graveyard or activate an ability of a card in your graveyard$/i.test(String(tr.condition.text || '').trim())) rd.condRead = true;
@@ -431,6 +434,7 @@ function adjFits(a, o, src, G) {
   if (a.kws && !a.kws.some(k => d.keywords && d.keywords.has(k))) return false;
   if (a.chosenColour && !(src && src.chosenColor && cols.includes(String(src.chosenColor)[0] === 'b' && /blue/i.test(src.chosenColor) ? 'U' : (COLOURS[lc(src.chosenColor)] || src.chosenColor)))) return false;
   if (a.chosenType && !(src && src.chosenType && subs.includes(lc(src.chosenType)))) return false;
+  if (a.chosenColours && !(src && src.chosenColors && src.chosenColors.some(c => cols.includes(c)))) return false;   // T326 day B (Tablet of the Guilds)
   if (a.anyStatN != null) { const n = a.anyStatN, cr = d.isCreature || (d.types && d.types.has('creature')); if (!(mv === n || (cr && ((d.basePower != null ? d.basePower : d.power) === n || (d.baseToughness != null ? d.baseToughness : d.toughness) === n)))) return false; }   // T326 batch 11: printed power / toughness of a creature spell (208.3)
   if (a.chosenNumStat) { const n = src ? src.chosenNumber : null; if (n == null) return false; const cr = d.isCreature || (d.types && d.types.has('creature')); if (!(mv === n || (cr && ((d.basePower != null ? d.basePower : d.power) === n || (d.baseToughness != null ? d.baseToughness : d.toughness) === n)))) return false; }   // T180
   if (a.notOwned && !(o.stolen || o.ownerCard || o.borrowed)) return false;

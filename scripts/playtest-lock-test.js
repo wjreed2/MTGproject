@@ -606,7 +606,7 @@ console.log('reading check');
 {
   console.log('P52: protection / landwalk wordings read/keyword.js leaves unread give words:keyword:<name>');
   const L = require('./playtest-card-lock');
-  const pOdd = { name: 'Test Dihada', keywords: new Map([['protection', 'from permanents with corruption counters on them']]), text: 'Protection from permanents with corruption counters on them', abilities: [] };
+  const pOdd = { name: 'Test Dihada', keywords: new Map([['protection', 'from permanents with the chosen name']]), text: 'Protection from permanents with the chosen name', abilities: [] };   // (T326 day B: Geyadrone's corruption-counter quality is read now: table.js protHits)
   const pPlain = { name: 'Test Knight', keywords: new Map([['protection', 'from white']]), text: 'First strike, protection from white', abilities: [] };
   check('an unknown protection quality is words:keyword:protection; "protection from white" is not', L.partsOf(pOdd).has('words:keyword:protection') && !L.partsOf(pPlain).has('words:keyword:protection') && L.partsOf(pPlain).has('keyword:protection'), [[...L.partsOf(pOdd)], [...L.partsOf(pPlain)]]);
   check('so only the plain one is verified', L.cleanState(pOdd, new Set(['keyword:protection']), new Set(), true) === 'ran' && L.cleanState(pPlain, new Set(['keyword:protection', 'keyword:first strike']), new Set(), true) === 'verified');
