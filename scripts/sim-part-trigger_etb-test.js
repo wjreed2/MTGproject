@@ -61,8 +61,11 @@ console.log('reader: wordings');
   check('"two or more other creatures" → n 2, other', r3.n === 2 && r3.other, r3);
   const r4 = R('When Captain Archer enters, draw a card.', 'Captain Jonathan Archer');
   check('"When Captain Archer enters" (a short name) → self', r4.self === true, r4);
-  const r5 = R('As this creature enters, choose two players.');
+  const r5 = R('As this creature enters, choose a color.');
   check('"As this creature enters" → not a trigger (614.12): unread', !!r5.unread, r5);
+  // e2 (Sower of Discord): the player choice Game#_entered makes (read/damage.js def.choosePlayer) is read, never fires
+  const r5b = R('As this creature enters, choose two players.');
+  check('"As this creature enters, choose two players" → the as-enters choice (asEnters)', r5b.asEnters === 'choose_player' && !r5b.unread, r5b);
   const r6 = R('When you unlock this door, draw a card.');
   check('"When you unlock this door" → its own door (709.5h)', r6.door === true && r6.self, r6);
   const r7 = R('Whenever a creature an opponent controls enters, you gain 1 life.');
