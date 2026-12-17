@@ -15654,5 +15654,27 @@ row('three tapped creatures and three tapped lands of mine: two of each untapped
   check('two lands untapped', ld.filter(o => !o.tapped).length === 2, [ld.map(o => o.tapped)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Thromok the Insatiable: "Devour X, where X is the number of creatures devoured this way": X times X +1/+1 counters, the keyword's
+// (read/keyword.js devour 'devoured'); the reminder's put_counter is the keyword's (read/put_counter.js by))
+{ const CD = require('../engine2/sim/cards');
+console.log('Thromok the Insatiable: devour X, X the number devoured: X squared +1/+1 counters');
+row('two 1/1 tokens devoured: four counters', () => {
+  const H = mk({ me: ['Thromok the Insatiable'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (let i = 0; i < 2; i++) { const o = g.newObj(CD.tokenDef({ name: 'Soldier', types: 'Creature — Soldier', pt: '1/1' }), 'gone'); o.isToken = true; g.you.battlefield.push(o); o.zone = 'battlefield'; g.dirty(); }
+  H.settle();
+  H.cast('me:Thromok the Insatiable', { pool: ['R', 'G', 'C', 'C', 'C'] }); H.settle();
+  const t = g.bf.find(o => o.def.name === 'Thromok the Insatiable');
+  check('devoured two, four counters', !!t && (t.devoured || []).length === 2 && ((t.counters || {})['+1/+1'] || 0) === 4, [t && t.devoured && t.devoured.length, t && t.counters, H.log(/devour|Thromok/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only nontoken creatures: the AI devours the weakest one rather than let the 0/0 die: one counter', () => {
+  const H = mk({ me: ['Thromok the Insatiable', 'Gray Ogre', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const og = H.put('me:Gray Ogre'), el = H.put('me:Llanowar Elves'); H.settle();
+  H.cast('me:Thromok the Insatiable', { pool: ['R', 'G', 'C', 'C', 'C'] }); H.settle();
+  const t = g.bf.find(o => o.def.name === 'Thromok the Insatiable');
+  check('Thromok alive with one counter; the Elves devoured, the Ogre kept', !!t && ((t.counters || {})['+1/+1'] || 0) === 1 && el.zone === 'graveyard' && og.zone === 'battlefield', [t && t.counters, el.zone, og.zone]);
+});
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

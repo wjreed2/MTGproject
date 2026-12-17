@@ -2865,7 +2865,11 @@ function makePilot(options) {
      */
     chooseDevour(g, cands, ctx) {
       const rd = (ctx && ctx.rd) || {}, k = typeof rd.param === 'number' ? rd.param : 1;
-      if (rd.what === 'creature') return cands.filter(o => o.isToken && !o.isCommander && g.chars(o).power < Math.max(k, rd.param === 'devoured' ? 2 : k) && !(o.def.manaAbilities || []).length);
+      if (rd.what === 'creature') { const c = cands.filter(o => o.isToken && !o.isCommander && g.chars(o).power < Math.max(k, rd.param === 'devoured' ? 2 : k) && !(o.def.manaAbilities || []).length);
+        // T326 (Thromok the Insatiable, 0/0): with none of those, a creature that would die as it enters devours the weakest one
+        const src = ctx && ctx.src, t0 = src && src.def ? +(src.def.baseToughness != null ? src.def.baseToughness : src.def.toughness) : NaN;
+        if (!c.length && Number.isFinite(t0) && t0 <= 0) { const w = cands.filter(o => !o.isCommander).sort((a, b) => (g.chars(a).power + g.chars(a).toughness) - (g.chars(b).power + g.chars(b).toughness))[0]; return w ? [w] : []; }
+        return c; }
       if (rd.what === 'food') return cands.slice();
       if (rd.what === 'artifact') return cands.filter(o => o.isToken && !g.isCreature(o));
       if (rd.what === 'land') { const lands = g.bf.filter(o => o.def.isLand).length; return cands.filter(o => o.tapped).slice(0, Math.max(0, lands - 6)); }
