@@ -275,6 +275,9 @@ function classify(e, rd, w, at, def, a) {
   // T326: "Reveal the top card of your library. You may cast it without paying its mana cost if its mana value is odd." (Yennett):
   // the same free cast of the top card, gated by the branch it sits in (read/branch.js reads "if its mana value is odd / even")
   if (from === 'library' && /^you may cast it without paying its mana cost$/.test(w) && /(?:^|[.,] )(?:reveal|look at) the top card of your library\. you may cast it without paying its mana cost if its mana value is (?:odd|even)\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'top'; rd.max = 1; rd.free = true; rd.types = null; return; }
+  // T326 (Rashmi, Eternities Crafter): "… reveal the top card of your library. You may cast it without paying its mana cost if it's a
+  // spell with lesser mana value." the same, gated by the branch it sits in (read/branch.js 'top_lesser_mv')
+  if (from === 'library' && /^you may cast it without paying its mana cost$/.test(w) && /(?:^|[.,] )reveal the top card of your library\. you may cast it without paying its mana cost if it'?s a spell with lesser mana value\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'top'; rd.max = 1; rd.free = true; rd.types = null; return; }
   // T214: "Whenever you scry or surveil, look at the top card of your library. You may cast that card without paying its mana cost.
   // Do this only once each turn." (Planetarium of Wan Shi Tong): the top card, free, cast at most once a turn per source (rd.onceTurn)
   if (from === 'library' && /^you may cast (?:that card|it) without paying its mana cost\. do this only once each turn$/.test(w) && /\blook at the top card of your library\. you may cast that card without paying its mana cost\. do this only once each turn\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'top'; rd.max = 1; rd.free = true; rd.types = null; rd.onceTurn = true; return; }
@@ -700,6 +703,11 @@ function classify(e, rd, w, at, def, a) {
   // from your graveyard" (Harness the Storm): the same, the target named as the spell the trigger is about (sameNameEvt)
   if (from === 'graveyard' && !rd.free && a && a.kind === 'triggered' && /^you may cast target card with the same name as that spell from your graveyard$/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'gy'; rd.max = 1; rd.sameNameEvt = true; rd.exileAfter = /exile it instead|exile that card instead/.test(at); return;
+  }
+  // T326 (Gale, Waterdeep Prodigy): "Whenever you cast an instant or sorcery spell from your hand, you may cast up to one target card of
+  // the other type from your graveyard": an instant for a sorcery and a sorcery for an instant (otherTypeEvt)
+  if (from === 'graveyard' && !rd.free && a && a.kind === 'triggered' && /^you may cast up to one target card of the other type from your graveyard$/.test(w) && /^whenever you cast an instant or sorcery spell\b/.test(lc(a.text))) {
+    rd.form = 'cast_now'; rd.pool = 'gy'; rd.max = 1; rd.otherTypeEvt = true; rd.exileAfter = /exile it instead|exile that card instead/.test(at); return;
   }
   if (from === 'graveyard' && !rd.free && /^you may cast target [a-z ]*card(?: with mana value \d+ or less)? from your graveyard$/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'gy'; rd.max = 1; rd.exileAfter = /exile it instead|exile that card instead/.test(at); return;

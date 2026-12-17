@@ -115,6 +115,9 @@ function readHead(head, n) {
     // "Each mode must target a different player." (Balor, Shadrix Silverquill): announce keeps each mode's player apart
     if (/^each mode must target a different player$/.test(s)) { out.diffPlayer = true; continue; }                                    // the activated reader's (read/activated.js)
     if ((m = MORE.exec(s))) {
+      // (T326 Wail of the Forgotten: "If there are eight or more permanent cards in your graveyard as you cast this spell": the modes
+      // are chosen as it is cast (601.2b), so the condition is checked then anyway)
+      if (!CONTROL.exec(m[1])) m[1] = m[1].replace(/ as you cast this spell$/, '');   // ("if you control a commander as you cast this spell": CONTROL's own)
       const max = m[3] === 'two' || m[3] === 'both' ? 2 : n, min = m[3] === 'any number' ? 0 : m[3] === 'one or more' ? 1 : max;
       const cm = CONTROL.exec(m[1]);
       out.more = cm ? { control: cm[1], min, max, may: !!m[2] } : { cond: 'if ' + m[1], min, max, may: !!m[2] };

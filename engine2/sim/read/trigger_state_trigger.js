@@ -68,6 +68,7 @@ function readEvent(t, cond, def) {
   if (/^whenever you roll one or more dice, /.test(t)) return { form: 'dice', hear: 'die_roll', some: true, condRead: true };
   if (/^whenever you roll a die's highest natural result, /.test(t)) return { form: 'dice', hear: 'die_roll', highest: true, condRead: true };
   if ((m = /^whenever you roll an? (\d+) or higher, /.exec(t))) return { form: 'dice', hear: 'die_roll', min: +m[1], condRead: true };   // T326 (Monoxa, Midway Manager: the branch on these words checks the roll, filter.js)
+  if ((m = /^whenever you roll an? (\d+), /.exec(t))) return { form: 'dice', hear: 'die_roll', exact: +m[1], condRead: true };   // T326 (Night Shift of the Living Dead: the branch on these words checks the roll, filter.js)
   if ((m = /^when(?:ever)? you roll a natural (\d+), /.exec(t))) return { form: 'dice', hear: 'die_roll', natural: +m[1], condRead: true };   // T326 (Critical Hit)
   if ((m = /^whenever (you|a player) wins? a coin flip, /.exec(t))) return { form: 'coin', hear: 'coin_flip', who: m[1] === 'you' ? 'you' : 'any', condRead: true };
   if (/^whenever you complete a dungeon, /.test(t)) return { form: 'dungeon', hear: 'dungeon_completed', condRead: true };

@@ -92,6 +92,8 @@ function readOne(e, a, def) {
     for (const s2 of clauses(a.text)) { const c = norm(s2, def); const mm = /^then if there are [a-z]+ or more [a-z]+ counters on (?:it|~|this [a-z]+), (you may )?remove (?:those counters|all of them|them)(?:,| and) transform it(?:$|,| and )/.exec(c); if (mm && new RegExp('\\bcounter on ' + SELF).test(norm(a.text, def))) return { form: 'transform', may: false, afterMay: !!mm[1], scope: { k: 'self' }, then: null, _t: t }; }
     if (hits.length === 1 && hits[0]) return hits[0][2] === 'flip' ? { form: 'flip', may: !!hits[0][1], scope: { k: 'self' }, _t: t } : { form: 'transform', may: !!hits[0][1], scope: { k: 'self' }, then: null, _t: t };
   }
+  // T326 (Azor's Gateway): "…, you gain 5 life, untap ~, and transform it.": "it" is the card the list untapped, itself
+  if (!/\btransform (?!it\b)/.test(own)) for (const s2 of clauses(a.text)) { if (/, untap ~,? and transform it$/.test(norm(s2, def))) return { form: 'transform', may: false, scope: { k: 'self' }, then: null, _t: t }; }
   // P23c: a "becomes" sentence the card data filed as transform_flip (Liquimetal Coating, Opal Acrolith, Thundersteel
   // Colossus's crew line, Shimmering Mirage): no transform / flip / face words, so it is a type change; read/change_type.js
   // reads it as it reads its own (form 'ct': the change_type reading the handler applies), else it stays unread

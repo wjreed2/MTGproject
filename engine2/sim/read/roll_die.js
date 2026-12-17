@@ -54,6 +54,8 @@ function readWords(s) {
   if (/^reroll one or more dice you rolled$/.test(s)) return { form: 'reroll' };
   // "increase or decrease the result by 1" after removing a +1/+1 counter (Xenosquirrels): def.diceAdjust
   if (/^increase or decrease the result by 1$/.test(s)) return { form: 'adjust' };
+  // (T326 Night Shift of the Living Dead: "after you roll a die, you may pay 1 life. if you do, …" once each turn: def.diceLifeAdjust)
+  if (/^after you roll a die, you may pay 1 life\. if you do, increase or decrease the result by 1\. do this only once each turn$/.test(s)) return { form: 'adjust_life' };
   // Squid Fire Knight: one more die for that player's next roll this turn; the Knight's controller ignores one
   if (/^the next time target player would roll one or more dice this turn, instead they roll that many dice plus one, then you choose one of those rolls to ignore$/.test(s)) return { form: 'next_extra' };
   return null;
@@ -120,7 +122,7 @@ function parse(def) {
   def.diceAdvantage = false; def.planarAdvantage = false; def.diceReroll = false; def.diceAdjust = false;
   for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
-    for (const e of listOf(a.effects, [])) if (e.op === 'roll_die') { const rd = read(e, a, def); if (rd && rd.form === 'advantage') def.diceAdvantage = true; if (rd && rd.form === 'planar_advantage') def.planarAdvantage = true; if (rd && rd.form === 'reroll') def.diceReroll = true; if (rd && rd.form === 'adjust') def.diceAdjust = true; }
+    for (const e of listOf(a.effects, [])) if (e.op === 'roll_die') { const rd = read(e, a, def); if (rd && rd.form === 'advantage') def.diceAdvantage = true; if (rd && rd.form === 'planar_advantage') def.planarAdvantage = true; if (rd && rd.form === 'reroll') def.diceReroll = true; if (rd && rd.form === 'adjust') def.diceAdjust = true; if (rd && rd.form === 'adjust_life') def.diceLifeAdjust = true; }
   }
   return def;
 }

@@ -274,9 +274,7 @@
     ],
     "Karplusan Minotaur": [
      "the deck check never saw this work: Whenever you lose a coin flip, this creature deals 1 damage to any target of an opponent's choice.",
-     "the deck check never saw this work: Whenever you win a coin flip, this creature deals 1 damage to any target.",
-     "the engine can't yet do: Whenever you lose a coin flip, this creature deals 1 damage to any target of an opponent's choice.",
-     "the engine can't yet do: Whenever you win a coin flip, this creature deals 1 damage to any target."
+     "the engine can't yet do: Whenever you lose a coin flip, this creature deals 1 damage to any target of an opponent's choice."
     ],
     "Krark, the Thumbless": [
      "the deck check never saw this work: If you lose the flip, return that spell to its owner's hand."
@@ -625,10 +623,6 @@
     "Luck Bobblehead": [
      "the deck check never saw this work: If you rolled 6 exactly seven times, you win the game.",
      "the deck check never saw this work: {1}, {T}: Roll X six-sided dice, where X is the number of Bobbleheads you control."
-    ],
-    "Night Shift of the Living Dead": [
-     "the engine can't yet do: After you roll a die, you may pay 1 life.",
-     "the engine can't yet do: Whenever you roll a 6, create a 2/2 black Zombie Employee creature token."
     ],
     "Recruitment Drive": [
      "the deck check never saw this work: 1—9 | Create two 1/1 white Soldier creature tokens.",
@@ -1439,22 +1433,14 @@
      "the deck check never saw this work: Whenever you roll a 4 or higher, create a 3/3 colorless Robot artifact creature token."
     ],
     "Mysterious Stranger": [
-     "the deck check never saw this work: If two or more cards are exiled this way, choose one of them at random and copy it.",
-     "the deck check never saw this work: When this creature enters, for each graveyard with an instant or sorcery card in it, exile target instant or sorcery card from that graveyard.",
-     "the deck check never saw this work: You may cast the copy without paying its mana cost.",
-     "the engine can't yet do: If two or more cards are exiled this way, choose one of them at random and copy it.",
-     "the engine can't yet do: When this creature enters, for each graveyard with an instant or sorcery card in it, exile target instant or sorcery card from that graveyard."
+     "the deck check never saw this work: When this creature enters, for each graveyard with an instant or sorcery card in it, exile target instant or sorcery card from that graveyard."
     ],
     "Paladin Elizabeth Taggerdy": [
      "the deck check never saw this work: Battalion — Whenever Paladin Elizabeth Taggerdy and at least two other creatures attack, draw a card, then you may put a creature card with mana value X or less from your hand onto the battlefield tapped and attacking, where X is Paladin Elizabeth Taggerdy's power."
     ],
     "Vault 11: Voter's Dilemma": [
      "the deck check never saw this work: II, III — Each player secretly votes for up to one creature, then those votes are revealed.",
-     "the deck check never saw this work: If no creature got votes, each player draws a card.",
-     "the deck check never saw this work: Otherwise, destroy each creature with the most votes or tied for most votes.",
-     "the engine can't yet do: II, III — Each player secretly votes for up to one creature, then those votes are revealed.",
-     "the engine can't yet do: If no creature got votes, each player draws a card.",
-     "the engine can't yet do: Otherwise, destroy each creature with the most votes or tied for most votes."
+     "the deck check never saw this work: If no creature got votes, each player draws a card."
     ],
     "Yes Man, Personal Securitron": [
      "the deck check never saw this work: Wild Card — When Yes Man leaves the battlefield, its owner creates a tapped 1/1 white Soldier creature token for each quest counter on it."
@@ -1567,10 +1553,6 @@
      "the deck check never saw this work: This creature becomes a copy of that card until end of turn.",
      "the engine can't yet do: This creature becomes a copy of that card until end of turn.",
      "the engine can't yet do: Whenever this creature attacks or blocks, target opponent reveals cards from the top of their library until they reveal a creature card."
-    ],
-    "Rashmi, Eternities Crafter": [
-     "the deck check never saw this work: You may cast it without paying its mana cost if it's a spell with lesser mana value.",
-     "the engine can't yet do: You may cast it without paying its mana cost if it's a spell with lesser mana value."
     ],
     "Ravenous Gigantotherium": [
      "the deck check never saw this work: Each of those creatures deals damage equal to its power to this creature.",
@@ -2040,12 +2022,6 @@
     "Mog, Moogle Warrior": [
      "the deck check never saw this work: Dance — At the beginning of your end step, each player may discard a card.",
      "the deck check never saw this work: If a creature card was discarded this way, you create a 1/2 white Moogle creature token with lifelink."
-    ],
-    "Setzer, Wandering Gambler": [
-     "the deck check never saw this work: Whenever a Vehicle you control deals combat damage to a player, flip a coin.",
-     "the deck check never saw this work: Whenever you win a coin flip, create two tapped Treasure tokens.",
-     "the engine can't yet do: Whenever a Vehicle you control deals combat damage to a player, flip a coin.",
-     "the engine can't yet do: Whenever you win a coin flip, create two tapped Treasure tokens."
     ],
     "Snort": [
      "the deck check never saw this work: Each player may discard their hand and draw five cards.",

@@ -18,9 +18,12 @@ const VERB = /\badditional combat phases?\b/;
 function readWords(s) {
   let m, onlyIn = null;
   s = s.replace(/^then /, '').replace(/^if you (?:do|pay), /, '').replace(/^.*?\band (?=after this phase\b)/, '').trim();
-  let yours = false;
+  let yours = false, untapSelf = false;
+  // T326 (The Incredible Hulk): "If he's attacking, untap him and there is an additional combat phase after this phase.": the branch's
+  // condition is the attack test; this effect untaps the source too (rd.untapSelf; effects.js OPS.extra_combat)
+  if ((m = /^if (?:he|she|it)(?:'s| is) attacking, untap (?:him|her|it) and (?=there is )/.exec(s))) { untapSelf = true; s = s.slice(m[0].length); }
   if ((m = /^if it'?s (your main phase|your combat phase|the first combat phase of (?:the|your) turn), /.exec(s))) { onlyIn = /main/.test(m[1]) ? 'main' : /first/.test(m[1]) ? 'first_combat' : 'combat'; yours = /\byour\b/.test(m[1]); s = s.slice(m[0].length); }
-  const r = readWords2(s, onlyIn); if (r && yours) r.yours = true;   // (T5: "your" phase: the controller's own turn)
+  const r = readWords2(s, onlyIn); if (r && yours) r.yours = true; if (r && untapSelf) r.untapSelf = true;   // (T5: "your" phase: the controller's own turn)
   return r;
 }
 function readWords2(s, onlyIn) {
