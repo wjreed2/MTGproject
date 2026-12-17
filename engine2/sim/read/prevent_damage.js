@@ -205,6 +205,9 @@ function readThen(r) {
   // T103: "When damage is prevented this way, ~ deals that much damage to any [other] target" (Phyrexian Vindicator): a
   // reflexive trigger (603.12), its target chosen as it goes on the stack (prevent.js rider queues it)
   if ((m = /^when damage is prevented this way, ~ deals that much damage to any (other )?target$/.exec(r))) return { k: 'reflex_damage', other: !!m[1] };
+  // T326 (Acolyte's Reward): "If damage is prevented this way, ~ deals that much damage to any target": the spell's second
+  // target, chosen as it is cast (effects.js prevent_damage sh.aimTo; prevent.js rider)
+  if (/^if damage is prevented this way, ~ deals that much damage to any target$/.test(r)) return { k: 'damage_aim' };
   return undefined;
 }
 const AMT = /^(?:that damage|(\w+) of that damage|all but (\w+) of that damage|half that damage, rounded (up|down))$/;
@@ -307,6 +310,8 @@ function readSentence(s0, rest) {
     return restThen();
   }
   // ── "Prevent the next N damage that would be dealt to …" ──
+  // T326 (Acolyte's Reward): "…, where X is your devotion to white": X is the data's amount (e.n), read as it resolves
+  if (/^prevent the next x /.test(s)) s = s.replace(/, where x is [^,]+$/, '');
   if ((m = /^prevent the next (\w+) (?:(combat |noncombat ))?damage that would be dealt to (.+?)(?: by (.+))?$/.exec(s)) || (m = /^prevent the next (\w+) (?:(combat |noncombat ))?damage that would be dealt()()$/.exec(s))) {
     m = [m[0], m[1], m[3], m[4]]; out.combat = comb(/^prevent the next \w+ (combat |noncombat )/.exec(s) && /^prevent the next \w+ (combat |noncombat )/.exec(s)[1]);
     out.pool = true; out.amount = num(m[1]) != null ? num(m[1]) : m[1] === 'x' ? 'x' : undefined;

@@ -19,6 +19,7 @@ function readWords(s) {
   if (/^flip a coin(?:\. (?:if you (?:win|lose) the flip|for each flip you won).*)?$/.test(s)) return { form: 'one', may: false };
   if (/^you may flip a coin$/.test(s)) return { form: 'one', may: true };
   if (/^flip a coin until you lose a flip$/.test(s)) return { form: 'until', may: false };
+  if (/^flip a coin for each opponent you have$/.test(s)) return { form: 'one', may: false, perOpp: true };   // T326 (Mutalith Vortex Beast: read/repeat_for_each.js 'flip_per_opp' flips once per opponent)
   return null;
 }
 

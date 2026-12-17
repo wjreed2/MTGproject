@@ -2390,6 +2390,15 @@ function makePilot(options) {
       // a sweeper of every other type (Kindred Dominance, Raise the Palisade): the type that keeps the most of ours and the fewest of theirs
       if (c && c.spare && g.foreignBf) { for (const o of g.bf) if (g.isCreature(o)) for (const s of F.subsOf(g, o)) if (s !== not) n.set(s, (n.get(s) || 0) + 1 + threat(g, o) / 10); for (const o of g.foreignBf()) if ((o.home || g).isCreature(o)) for (const s of o.def.subLc) if (n.has(s)) n.set(s, n.get(s) - 1); const best = [...n].sort((a, b) => b[1] - a[1])[0]; if (best && best[1] > 0) return best[0]; n.clear(); }
       if (c && c.harm && g.foreignBf) { for (const o of g.foreignBf()) if ((o.home || g).isCreature(o)) for (const s of o.def.subLc) if (s !== not) n.set(s, (n.get(s) || 0) + 1 + threat(g, o) / 10); for (const o of g.bf) if (g.isCreature(o)) for (const s of o.def.subLc) if (n.has(s)) n.set(s, n.get(s) - 1); const best = [...n].sort((a, b) => b[1] - a[1])[0]; if (best && best[1] > 0) return best[0]; n.clear(); }
+      // T326 (Peer Pressure): "if you control more creatures of that type than each other player, you gain control of all creatures
+      // of that type": a type we lead every other player in, the one that takes the most of theirs
+      if (obj && obj.def && /more creatures of that type than each other player/i.test(obj.def.text || '') && g.foreignBf) {
+        const cnt = (bf, gg) => { const m = new Map(); for (const o of bf) if (gg(o).isCreature(o)) for (const s of F.subsOf(gg(o), o)) if (s !== not) m.set(s, (m.get(s) || 0) + 1); return m; };
+        const mine = cnt(g.bf, () => g), opps = g.table ? g.livingOpps().map(p => cnt(p.game.bf, () => p.game)) : [];
+        let pick = null, pv = -1;
+        for (const [s, v] of mine) { if (!opps.every(m => (m.get(s) || 0) < v)) continue; const take = opps.reduce((a, m) => a + (m.get(s) || 0), 0) + v / 100; if (take > pv) { pv = take; pick = s; } }
+        if (pick) return pick;
+      }
       // T120: "returns all creature cards of a type chosen this way from their graveyard" (Patriarch's Bidding): the type most of our graveyard's creature cards share
       if (c && c.gy) { for (const o of g.you.graveyard) if (o.def.isCreature) for (const s of o.def.subLc) if (s !== not) n.set(s, (n.get(s) || 0) + 1 + (o.def.mv || 0) / 100); const best = [...n].sort((a, b) => b[1] - a[1])[0]; if (best) return best[0]; }
       const add = (o, w) => { if (o.def.isCreature) for (const s of o.def.subLc) if (s !== not && (!c || !c.opts || c.opts.includes(s))) n.set(s, (n.get(s) || 0) + w); };

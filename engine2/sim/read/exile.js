@@ -118,10 +118,14 @@ function read(e, a, def, cl) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
   }
-  const words = own || lc(cl || '').replace(/\.$/, '');
+  // T326 (Meticulous Excavation): "If it has unearth, instead exile it, then return that card to its owner's hand.": the branch's
+  // exile has no words of its own (the walk gave the clause to the return after it): "exile it", the target of the return before
+  const ux = !own && (!cl || /^if it has unearth, instead exile it, then return that card\b/.test(lc(cl))) && /\bif it has unearth, instead exile it, then return that card to its owner'?s hand\b/.test(at);
+  const words = ux ? 'exile it' : own || lc(cl || '').replace(/\.$/, '');
   const rd = { key, words, form: null };
   e.rd = rd;
   classify(e, rd, words, at, def, a);
+  if (ux && rd.form === 'it') { rd.it = 'aim_prev'; delete rd.anaphor; }   // (T326 Meticulous Excavation: the return's target, effects.js)
   // T326 (Disorienting Choice): "For each opponent, choose up to one target … that player controls. For each permanent chosen this
   // way, its controller may exile it": each target's controller decides (effects.js exile rd.ctlMay)
   if (rd.form === 'permanent' && /^for each opponent, choose up to one target [a-z ]+ that player controls\. for each permanent chosen this way, its controller may exile it$/.test(words)) rd.ctlMay = true;
@@ -129,6 +133,17 @@ function read(e, a, def, cl) {
 }
 
 function classify(e, rd, w, at, def, a) {
+  // T326 (Abstract Performance): "Exile the top four cards of your library in a face-down pile, then exile the top four cards of your
+  // library in a face-up pile. An opponent chooses one of those piles. Put that pile into your graveyard. Look at the cards in the
+  // other pile. You may cast a spell from among them without paying its mana cost. Put the rest into your hand.": the whole ability
+  // (effects.js exile 'perf_piles'); the steps after it are its words (rdBy 'exile', runList passes over them)
+  { const m = /^exile the top (two|three|four|five|\d+) cards of your library in a face-down pile,?$/.exec(w);
+    if (m && /\bthen exile the top \w+ cards of your library in a face-up pile\. an opponent chooses one of those piles\. put that pile into your graveyard\. look at the cards in the other pile\. you may cast a spell from among them without paying its mana cost\. put the rest into your hand\.?$/.test(at || '')) {
+      const L = listOf(a && a.effects, []), i = L.indexOf(e);
+      if (i >= 0) for (const x of L.slice(i + 1)) { try { Object.defineProperty(x, 'rdBy', { value: 'exile', configurable: true, enumerable: false, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:exile', form: 'by', by: 'exile' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
+      const n = num(m[1]) || 4; const up = /\bthen exile the top (\w+) cards of your library in a face-up pile\b/.exec(at);
+      rd.form = 'perf_piles'; rd.nDown = n; rd.nUp = (up && num(up[1])) || n; return rd;
+    } }
   // T189: "exile it and you gain 2 life" as one clause for an exile with no words of its own (Serra Paragon's granted trigger):
   // the exile is "exile it"; the life gain is the gain_life effect right after it in the same ability
   { const m = /^((?:you may )?exile (?:it|that card)) and you gain (?:\d+|x) life$/.exec(w), L = m && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
@@ -199,7 +214,12 @@ function classify(e, rd, w, at, def, a) {
   if (a && a.kind === 'replacement') return set('replace');
   // (T288: "back" only when the ability says "return it to your hand at the beginning of the next end step" (Feather); "exile that
   // card with a dream counter on it instead …" (Goliath Daydreamer) puts that counter on it and leaves it in exile)
-  if (from === 'stack' && /\binstead of putting it into (?:your|its owner's) graveyard as it resolves\b/.test(w)) { const ct = /\bwith an? ([a-z+\/-]+) counter on it instead\b/.exec(w); return set('stack_instead', { back: /\breturn (?:it|that card) to (?:your|its owner'?s) hand\b/.test(at), ctr: ct ? ct[1] : null }); }
+  // T326 (Gandalf of the Secret Fire): a cast trigger's "exile that card with three time counters on it instead of …" (no zone
+  // filed: the spell the trigger is about), that many counters (ctrN); "Then if the exiled card doesn't have suspend, it gains
+  // suspend" (suspend: Game#cast as it is exiled)
+  if ((from === 'stack' || (a && a.trigger && a.trigger.event === 'cast_spell' && /^exile (?:that card|it) /.test(w))) && /\binstead of putting it into (?:your|its owner's) graveyard as it resolves\b/.test(w)) {
+    const ct = /\bwith (an?|one|two|three|four|five|\d+) ([a-z+\/-]+) counters? on it instead\b/.exec(w);
+    return set('stack_instead', { back: /\breturn (?:it|that card) to (?:your|its owner'?s) hand\b/.test(at), ctr: ct ? ct[2] : null, ctrN: ct ? (num(ct[1] === 'an' ? 'a' : ct[1]) || 1) : 1, suspend: /\bif the exiled card doesn'?t have suspend, it gains suspend\b/.test(at) }); }
   // a spell's replacement for the rest of the turn (Cosmic Intervention, 614.1 + 611.2): nothing applies one yet
   // a replacement for the rest of the turn, made by a spell (Cosmic Intervention, 614.1a + 611.2a): what it catches is read
   // here; the effect runs once, as the spell resolves, and the move (Game#move) applies it. `back`: "return it … at the
@@ -375,6 +395,9 @@ function classify(e, rd, w, at, def, a) {
       : /\b(?:that player|defending player|an opponent)'?s? library\b|^(?:that player|defending player) exiles\b|\btheir library\b/.test(w) || (/exile one of them/.test(w) && /target opponent'?s library/.test(at)) ? 'that'
       : 'you';
     if (whose === 'that' && /\btarget (?:opponent|player)'?s library\b/.test(at)) whose = 'target';
+    // T326 (Breeches, Brazen Plunderer): "Whenever one or more Pirates you control deal damage to your opponents, exile the top card of
+    // each of those opponents' libraries": only the opponents that damage was dealt to (effects.js exilePlayers 'damaged')
+    if (/\beach of those opponents'? libraries\b/.test(w) && /\bdeals? (?:combat )?damage to (?:your opponents|one or more (?:of your )?opponents)\b/.test(at)) whose = 'damaged';
     const look = /exile one of them/.test(w) ? (num((/\bthe top (\w+) cards\b/.exec(at) || [])[1]) || 4) : null;
     // (T2: "Exile all cards from target player's library", Jace, the Mind Sculptor's -12: every card, not one)
     const all = /^(?:then )?(?:you may )?exile all cards from (?:your|their|target (?:player|opponent)'?s|that player'?s|each (?:player|opponent)'?s) library$/.test(w) || undefined;

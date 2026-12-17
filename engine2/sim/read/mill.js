@@ -93,6 +93,11 @@ function classify(e, rd, w0, a, def) {
   if (!w) return unread('(no words)');
   // the leading glue the data keeps: "then", "and", "if you do,", an "if …," the data holds as the effect's condition
   for (let i = 0; i < 3; i++) w = w.replace(/^(?:then|and|if you do,)\s+/, '').replace(/^if [^,]+, (?=(?:you may )?(?:put|mill))/, m => (e.condition ? '' : m));
+  // T326 (Helm of Obedience): "target opponent mills a card, then repeats this process until a creature card or X cards have been
+  // put into their graveyard this way, whichever comes first": one card at a time, at most the data's amount, stopping after
+  // one of that type (effects.js millOp rd.untilType)
+  { const m = /^(target opponent|target player|each opponent|you) mills? a card, then repeats? this process until an? ([a-z]+) card or x cards have been put into (?:their|your) graveyard this way, whichever comes first$/.exec(w);
+    if (m) { const who = whoOf(m[1]); if (who) return set('mill', { who, n: 'data', may: false, untilType: m[2] }); } }
   // a replacement of opponents' mills (Bruvac the Grandiloquent, The Water Crystal): Game#mill reads def.rdMillRep
   if (/^if an opponent would mill one or more cards, they mill twice that many cards instead$/.test(w)) return set('replace', { mult: 2 });
   if ((m0 = /^if an opponent would mill one or more cards, they mill that many cards plus (\w+) instead$/.exec(w)) && num(m0[1]) != null) return set('replace', { plus: num(m0[1]) });
@@ -177,6 +182,7 @@ function read(e, a, def, cl) {
   // T172: the zones of "Target opponent chooses two of those cards. Put the chosen cards into your graveyard and the rest …"
   // are a search's (read/search_library.js rd.to 'oppSplit'), also for the copy of the effect runList makes (no e.rd)
   // (a copy of the effect has no rdBy and the ability passed with it no effects: the ability's words then)
+  if (e.rdBy === 'exile' || e.rdBy === 'reveal') return { key, form: 'by', by: e.rdBy };   // T326 (Abstract Performance: read/exile.js perf_piles)
   if (e.rdBy === 'search_library' || (/^(?:target opponent chooses|(?:and )?the rest into your)\b/.test(own) && OPP_SPLIT.test(lc(a && a.text)))) return { key, form: 'by', by: 'search_library' };
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     const m = assign(a, 'mill', /\bmills?\b|\binto (?:your|their|that player's) graveyard\b/);

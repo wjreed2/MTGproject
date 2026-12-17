@@ -51,7 +51,10 @@ const plainScope = s => !s || Object.keys(s).every(k => k === 'controller' || s[
 
 /** The forms read before P22 (moved here whole from rules.js): { kind, … } | null. */
 function classify(rec) {
-  const a = rec.a, effs = a.effects || [], e = effs[0] || {};
+  const a = rec.a, effs0 = a.effects || [];
+  // T326 (Bitter Feud): the data files "As this enchantment enters, choose two players." as a branch around the replacement's
+  // own step: the choice is Game#_entered's (read/damage.js choosePlayer 'two'), the step is the replacement
+  const effs = effs0.length === 1 && effs0[0] && effs0[0].op === 'branch' && /^as this [a-z]+ enters(?: the battlefield)?, choose two players\.?$/i.test(String((effs0[0].condition && effs0[0].condition.text) || '').trim()) ? effs0[0].sub || [] : effs0, e = effs[0] || {};
   const ev = lc(a.replaces && a.replaces.event);
   const scope = a.replaces && a.replaces.scope;
   const text = lc(a.text) + ' ' + lc(e.text);

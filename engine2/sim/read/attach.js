@@ -147,6 +147,9 @@ function readWords(s, def, a) {
   // T326 (Liberated Livestock): "create a … Cat …, a … Bird … and a … Ox token. For each of those tokens, you may put an Aura card
   // from your hand and/or graveyard onto the battlefield attached to it": each token this ability made (ctx.madeAll), one Aura each
   if (/^for each of those tokens, you may put an aura card from your hand and\/or graveyard onto the battlefield attached to it$/.test(s) && a && (a.effects || []).some(x => x && x.op === 'create_token')) return { form: 'aura_each_made' };
+  // T326 (Auratouched Mage): "search your library for an Aura card that could enchant it. If this creature is still on the battlefield,
+  // put that Aura card onto the battlefield attached to it": the source wears the card found (ctx.last)
+  if (/^put that aura card onto the battlefield attached to it$/.test(s) && /\bsearch your library for an aura card that could enchant it\. if this creature is still on the battlefield, put that aura card onto the battlefield attached to it\b/.test(lc(a && a.text))) return { form: 'found_aura' };
   // "… onto the battlefield attached to this creature / to ~": the card with the ability wears what was put
   if (/(?:^|\b)attached to (?:this creature|~)$/.test(s) && def && !self) return { form: 'self_host', wearer: 'made', may };
   // T326: "Whenever equipped creature deals combat damage, you may put an Aura card from your hand onto the battlefield attached

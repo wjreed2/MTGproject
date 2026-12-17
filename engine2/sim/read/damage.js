@@ -148,6 +148,8 @@ function parse(def) {
   // "As this creature enters, choose a player / an opponent" (Stuffy Doll, Sawhorn Nemesis, The Lord of Pain, Saskia): the player
   // its damage goes to ("the chosen player"); Game#_entered asks for it (pilot.chooseDamagedPlayer)
   { const m = /\bas (?:this|~|[a-z ,'-]+?) enters(?: the battlefield)?, (?:secretly )?choose (a player|an opponent)\b/.exec(lc(def.text || ''));   /* (T344: secretly, Guardian Archon) */ if (m) def.choosePlayer = m[1] === 'a player' ? 'any' : 'opp'; }
+  // T326 (Bitter Feud): "As this enchantment enters, choose two players": Game#_entered keeps both (obj.chosenPlayers)
+  if (/\bas (?:this|~|[a-z ,'-]+?) enters(?: the battlefield)?, choose two players\b/.test(lc(def.text || ''))) def.choosePlayer = 'two';
   // "This creature has protection from the chosen player" (True-Name Nemesis): the data files it with the choice, as a
   // replacement; it is a static of the permanent (read/grant_keyword.js protChosenPlayer, Game#chars)
   if (def.choosePlayer && def.replacements && def.statics) for (const r of def.replacements.slice()) {
@@ -439,6 +441,7 @@ function toOf(w) {
   if (/^enchanted player$/.test(s)) return 'enchanted';
   if (/^the chosen player or a permanent they control$/.test(s)) return 'chosen';
   if (/^that player or a permanent that player controls$/.test(s)) return 'that_side';
+  if (/^the other chosen player or a permanent that player controls$/.test(s)) return 'chosen_other';   // T326 (Bitter Feud)
   if (/^a player or battle$/.test(s)) return 'player_battle';   // Rankle and Torbran
   return null;
 }
@@ -466,7 +469,7 @@ function modOf(e, a, W, def) {
     else return { unread: 'damage replacement amount: ' + amt.slice(0, 60) };
   } else return { unread: 'damage replacement: ' + t.slice(0, 70) };
   if (to == null) return { unread: 'damage replacement to: ' + t.slice(0, 70) };
-  const sp = srcSpecOf(src, def);
+  const sp = /^a source controlled by one of the chosen players$/.test(lc(src).trim()) ? { ctl: 'chosen2' } : srcSpecOf(src, def);   // T326 (Bitter Feud: Game#modDamage 'chosen_other')
   if (!sp) return { unread: 'damage replacement source: ' + src };
   mod.src = sp; mod.to = to;
   if (!mod.mult) mod.mult = 1; if (!mod.add) mod.add = 0;
@@ -480,6 +483,14 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   const t = e.target || {}, o = t.object || {}, who = t.who, types = o.types || [], at = lc(a && a.text);
   e.rd = rd;
   if (e.rdBy === 'flip_coin') { rd.form = 'by'; return rd; }   // T326 (Mana Clash: read/flip_coin.js clash deals it)
+  // T326 (Goblin Charbelcher): "If the revealed land card was a Mountain, this artifact deals double that damage instead": not a
+  // replacement of every damage (614.1a) but the amount of the damage before it, doubled when the reveal-until's hit has that
+  // subtype (effects.js dealDamage rd.doubleIfHit); the branch's own damage is that one's (by)
+  { const dm = /\bif the revealed land card was an? ([a-z]+), (?:this artifact|this creature|~) deals double that damage instead\b/.exec(at);
+    if (dm && !/\bwould deal\b/.test(at)) {
+      if (/^(?:deals )?double that damage instead$/.test(lc(own || '').trim()) || (!lc(own || '').trim() && /\bdouble that damage instead\b/.test(lc(words || '')))) { rd.form = 'by'; rd.by = 'damage'; return rd; }
+      rd.doubleIfHit = dm[1];
+    } }
   // the damage effect before it in the same ability ("…to target creature and 2 damage to that creature's controller", "…It
   // deals 4 damage instead"): a link, not a field (the handler reads that effect's targets)
   if (prev) Object.defineProperty(rd, 'after', { value: prev, enumerable: false, configurable: true });
@@ -503,7 +514,7 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     }
   }
   // a replacement ("would deal … instead", "double all damage")
-  if (where === 'replacement' || /\bwould deal\b[^.]*\binstead\b|^double all damage\b|\bdeals? (?:double|triple|twice|three times) (?:that|the) damage\b/.test(at + ' ' + own)) {
+  if (where === 'replacement' || (!rd.doubleIfHit && /\bwould deal\b[^.]*\binstead\b|^double all damage\b|\bdeals? (?:double|triple|twice|three times) (?:that|the) damage\b/.test(at + ' ' + own))) {
     if (/\bexcess damage\b/.test(own + ' ' + ((e.n && lc(e.n.formula)) || ''))) { rd.form = 'excess'; return rd; }
     rd.form = 'replace';
     const mo = modOf(e, a, W, def);

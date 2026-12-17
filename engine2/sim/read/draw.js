@@ -299,7 +299,8 @@ function read(e, a, def, where, cl, bw, effs) {
     if (/^(?:that player|they) puts? (?:it|that card) into their hand$/.test(t)) rd.toOwner = true;
     if (/^put that many cards from the top of your library into your hand$/.test(t) && e.n && /^that many$/i.test(String(e.n.formula || '').trim())) rd.top = true;   // T69 (Scroll Rack): the top cards, not looked at first
     if (formula === 'the rest') rd.rest = true;                    // "put the rest into your hand": every card left
-    if (/^all cards revealed this way$/.test(formula)) rd.rest = true;   // "put all cards revealed this way into your hand" (Treasure Hunt)
+    if (/^all cards revealed this way$/.test(formula)) rd.rest = true;
+    if (/^all creature cards of the chosen type revealed this way$/.test(formula)) { rd.rest = true; rd.ofChosenType = true; }   // T326 (Brass Herald): those of them (effects.js draw to_hand)   // "put all cards revealed this way into your hand" (Treasure Hunt)
     if (/^each of those cards$/.test(formula) && /\bput each of those cards into your hand\b/.test(lc(at))) rd.rest = true;   // T326 (Accumulate Wisdom): every card still looked at
     // T326: "Put an artifact card revealed this way into your hand and the rest into your graveyard" (Glint Raker): one card of
     // that type among those revealed, chosen (effects.js draw to_hand rd.oneOf), none when there is none

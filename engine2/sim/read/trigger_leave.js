@@ -78,6 +78,7 @@ function preStrip(s, rd) {
 const SELF = /^(?:this(?: [a-z]+(?: [a-z]+)?)?|~|it)$/;
 function readSubject(subj, rd) {
   let s = subj, x;
+  s = s.replace(/^(?:a|an) ([a-z ]+?) other than (?:this [a-z]+|~)$/, 'another $1');   // T326 (Last Laugh): "a permanent other than this enchantment"
   if (SELF.test(s)) { rd.self = true; return rd; }
   if ((x = /^(enchanted|equipped) ([a-z]+)$/.exec(s))) { rd.attached = x[1]; rd.alts = [{ noun: x[2] === 'permanent' ? 'permanent' : x[2], all: [] }]; return rd; }
   if (/^a commander an opponent controls$/.test(s)) { rd.alts = [{ noun: 'permanent', all: [] }]; rd.adj.commander = true; rd.whose = 'opp'; return rd; }   // Sauron, Lord of the Rings
