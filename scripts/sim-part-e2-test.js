@@ -3093,6 +3093,17 @@ row('Call Damage Control', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Point the Way: {3}{G}, sacrifice it: search for up to X basic land cards (X your speed), onto the battlefield tapped, then shuffle');
+row('Point the Way', () => {
+  const H = mk({ me: ['Point the Way', 'Island', 'Forest', 'Swamp', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const pw = H.put('me:Point the Way'); const lands = ['Island', 'Forest', 'Swamp'].map(n => H.put('me:' + n, 'library'));
+  g.speed = 2;
+  H.activate('me:Point the Way', 0, { pool: ['G', 'C', 'C', 'C'] }); H.settle();
+  const got = g.bf.filter(o => /^(?:Island|Forest|Swamp)$/.test(o.def.name));
+  check('speed 2: two basic lands onto the battlefield tapped; Point the Way sacrificed', got.length === 2 && got.every(o => o.tapped) && pw.zone === 'graveyard', [H.bf('me'), pw.zone, H.log(/Point|search/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

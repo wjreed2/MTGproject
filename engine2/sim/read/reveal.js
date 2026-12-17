@@ -159,6 +159,12 @@ function classify(e, rd, w0, at, a, def) {
   // the search reveals what it finds (701.23a; read/search_library.js rd.reveal); explore reveals its own card (701.44a)
   if (/\bsearch(?:es)? (?:your|their|its owner's|target player's|that player's) library\b/.test(w) || (/^reveal (?:it|them|that card|those cards)\b/.test(w) && /\bsearch (?:your|their) library\b/.test(at) && !/\btop\b/.test(w))) return set('by', { by: 'search' });
   if (/\bexplores?\b/.test(w)) return set('by', { by: 'explore' });
+  // e2 (Point the Way): "Search your library for up to X basic land cards … Put those cards onto the battlefield tapped, then
+  // shuffle." the second sentence filed as a reveal of its own: the search before it read it (its rd.to / rd.tapped)
+  { const pm = e.op === 'reveal' && /^put (?:those cards|them|that card|it) onto the battlefield( tapped)?,? then shuffle$/.exec(w);
+    const sx = pm && listOf(a && a.effects, []).find(x => x !== e && x.op === 'search_library');
+    const sr = sx && RSL.read(sx, a, def);
+    if (sr && !sr.unread && sr.form === 'search' && sr.to === 'battlefield' && !!sr.tapped === !!pm[1]) return set('by', { by: 'search' }); }
   // T183: "Exile the top card of your library face down and look at it" (Ugin, the Ineffable): the exile beside it does the move
   // face down (read/exile.js faceDown); its controller looking at the card it exiled is information, nothing of its own
   if (e.op === 'look_at' && /^exile the top (?:card|\w+ cards) of your library face down and look at (?:it|them)$/.test(w) && listOf(a && a.effects, []).some(x => x !== e && x.op === 'exile' && /\bface down\b/i.test(String(x.text || '')))) return set('by', { by: 'exile' });
