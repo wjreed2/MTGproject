@@ -41,6 +41,10 @@ function readBody(def, list, r) {
   // creature that effect targeted (who 'it': OPS.explore takes it from ctx.aimed)
   const im = !m && !tm && list === 'triggers' && /^(target [^.]+)\. it explores\.$/.exec(body);
   if (im) return { who: 'it', times: 1, body, keepBefore: 'reveal' };
+  // T326 (Defossilize): "Return target creature card from your graveyard to the battlefield. That creature explores, then it explores
+  // again.": the creature that return put onto the battlefield (who 'returned': OPS.explore takes it from ctx.last); the return stays
+  { const rm = list === 'statics' && /^return target creature card from your graveyard to the battlefield\. that creature explores(, then it explores again)?\.$/.exec(body);
+    if (rm && (r.a.effects || []).some(x => x && x.op === 'reanimate')) return { who: 'returned', times: rm[1] ? 2 : 1, body: 'that creature explores' + (rm[1] || ''), keepBefore: 'reveal' }; }
   if (!m && !tm) return { unread: t };
   const times = /explores again/.test(body) ? 2 : / x times/.test(body) ? 'x' : 1;
   const sub = list === 'triggers' && r.a.trigger && r.a.trigger.subject;
@@ -70,9 +74,9 @@ function parse(def) {
     Object.defineProperty(e, 'rd', { value: Object.assign({ who: rd.who, times: rd.times }, rd.who === 'each' ? { sub: rd.sub } : {}), enumerable: false, writable: true, configurable: true });
     if (rd.keepBefore) {
       const effs = [].concat(r.a.effects || []), i = effs.findIndex(x => x && x.op === rd.keepBefore);
-      if (effs.some(x => x && x.op === 'explore' && x.rd && x.rd.who === 'it')) continue;   // read already (a def parsed twice)
+      if (effs.some(x => x && x.op === 'explore' && x.rd && (x.rd.who === 'it' || x.rd.who === 'returned'))) continue;   // read already (a def parsed twice)
       if (i < 1) { const un = { unread: lc(r.a.text) }; def.exploreUnread.push(un.unread); continue; }
-      e.text = 'it explores';
+      e.text = rd.who === 'returned' ? rd.body : 'it explores';
       r.a.effects = effs.slice(0, i).concat([e]);
       continue;
     }

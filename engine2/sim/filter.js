@@ -522,6 +522,9 @@ function interpretText(text) {
     if (bm) { const k = +bm[1]; eat(/\b(?:each )?with base power or toughness \d+ or less\b/g, (g, o) => (o.def.basePower != null && o.def.basePower <= k) || (o.def.baseToughness != null && o.def.baseToughness <= k)); } }
   eat(/\bdeals? combat damage to a player\b/g, null);
   // "exile target creature an opponent controls with greater power" (Éowyn, Fearless Knight): greater than the source's, now
+  // T326 (Triumph of Gerrard): "target creature you control with the greatest power": the greatest (or tied for it) among the creatures
+  // its controller controls (the filter's own controller words say whose)
+  eat(/^with the greatest power$/g, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false; const p = h.chars(o).power; return h.bf.filter(x => (x.home || h) === h && h.isCreature(x)).every(x => h.chars(x).power <= p); });
   eat(/\bwith greater power\b/g, (g, o, src) => !!src && (o.home || g).chars(o).power > (src.home || g).chars(src).power);
   eat(/\bwith lesser power\b(?! than\b)/g, (g, o, src) => !!src && (o.home || g).chars(o).power < (src.home || g).chars(src).power);
   // a grant's subject repeated as its filter ("You and permanents you control gain hexproof from …": Veil of Summer): the player half is read with the grant

@@ -342,6 +342,9 @@ function read(e, a, def) {
   // piles. Only creatures in the pile of their choice can attack this turn.": effects.js choose 'pile_attack' does both sentences (the
   // restriction after it is read 'by' it)
   if (/^separate all creatures that player controls into two piles\.?$/.test(w) && PILE_ATTACK.test(lc(a && a.text))) { e.rd = { key, form: 'pile_attack' }; return e.rd; }
+  // T326 (Prismatic Strands): "Prevent all damage that sources of the color of your choice would deal this turn.": the colour is the
+  // prevention's own, chosen as its shield is made (read/prevent_damage.js from colourNow; effects.js sh.colour)
+  if (/^prevent all damage that sources of the colou?r of your choice would deal this turn\.?$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage')) { e.rd = { key, form: 'by', by: 'prevent_damage' }; return e.rd; }
   const rd = Object.assign(readWords(w, e, a, def), { key });
   // what the choice is for: an effect after it that harms what has the chosen quality (Sudden Demise, Kindred Dominance's
   // "aren't of": no) — the AI then names the opponents' colour or type (pilot.chooseColor / chooseCreatureType)

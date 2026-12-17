@@ -2578,6 +2578,7 @@ function millOp(g, e, ctx) {
   }
   const ask = (h, text) => !(h.pilot && h.pilot.chooseMay) || ctx.mayAsked === e || !!h.pilot.chooseMay(h, ctx, text);
   if (rd.form === 'mill') {
+    if (rd.upTo && !ctx.announcing && g.isHuman && g.pilot.chooseMay && !g.pilot.chooseMay(g, { src: ctx.src }, 'have the target player mill')) return false;   // T326 (read/mill.js upTo: no player chosen)
     const seats = millSeats(g, e, ctx, rd);
     if (!seats) return skip(g, ctx, 'mill: who mills, ' + rd.who);
     const all = [], by = new Map();
@@ -5178,7 +5179,8 @@ const OPS = {
     } else {
       if (ctx.announcing) return false;
       // T63 'it': the creature an earlier effect of the ability targeted (Seasoned Dungeoneer); gone or illegal: it does not explore
-      if (rd.who === 'it') { who = (ctx.aimed || []).find(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o)); if (!who) { g.note('    no creature to explore'); return false; } }
+      if (rd.who === 'returned') { who = (ctx.last || []).find(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o)); if (!who) { g.note('    no creature to explore'); return false; } }   // T326 (Defossilize; read/explore.js)
+      else if (rd.who === 'it') { who = (ctx.aimed || []).find(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o)); if (!who) { g.note('    no creature to explore'); return false; } }
       else who = rd.who === 'evt' ? ctx.evt && ctx.evt.obj : ctx.src;
       if (!who) return skip(g, ctx, 'explore: no exploring creature on record');
     }
@@ -9606,6 +9608,15 @@ const OPS = {
       if (!ctx.announcing) { if (!o) return false; sh.fromObj = o; }
     } else if (f.that) { if (!ctx.announcing) { sh.fromObj = that(); if (!sh.fromObj) return false; } }
     else if (f.self) sh.fromObj = ctx.src;
+    else if (f.colourNow && !ctx.announcing) {
+      // T326 (Prismatic Strands): the colour chosen as it resolves: the AI names the colour with the most power among the opponents' creatures
+      // (prevent.js sh.colour); the person is asked
+      const pow = {}; for (const h of (g.table ? g.table.games.filter(x => x !== g && !x.eliminated) : [])) for (const o of h.bf.filter(x => h.isCreature(x))) for (const c of require('./table').colourNow(o)) pow[c] = (pow[c] || 0) + Math.max(1, h.chars(o).power);
+      const best = 'WUBRG'.split('').sort((x, y) => (pow[y] || 0) - (pow[x] || 0))[0];
+      const k = g.isHuman && g.pilot.chooseColor ? g.pilot.chooseColor(g, ctx.src, { choice: { kind: 'color' } }) : best;
+      sh.colour = /^[WUBRG]$/.test(k || '') ? k : best;
+      g.note(`    chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[sh.colour]}`);
+    }
     // ── where redirected damage goes ──
     if (rd.redirect === 'target') {
       const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(x => (x.home || g).isCreature(x) && legalTarget(g, x, ctx) && (!rd.redirectYou || (x.home || g) === g)), own = all.filter(x => (x.home || g) === g); return g.isHuman ? g.pilot.chooseCreatures(g, all, 1, 'damage', ctx).slice(0, 1) : own.sort((x, y) => g.chars(y).toughness - g.chars(x).toughness).slice(0, 1); });

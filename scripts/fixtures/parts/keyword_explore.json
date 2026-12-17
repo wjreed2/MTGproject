@@ -386,13 +386,13 @@
   },
   {
    "card": "Defossilize",
-   "variation": "keyword:explore tail: an 'explores' wording no reader reads is unread and the lock keeps the card out of verified",
+   "variation": "keyword:explore: 'return target creature card ... That creature explores, then it explores again' is read (T326 batch I: who 'returned'; played in scripts/sim-part-t326-test.js)",
    "text": "",
    "steps": [
     {
      "expect": {
-      "keyword:explore unread": "kw:Defossilize:explore:unread",
-      "words:keyword:explore": "part:Defossilize:explore:has"
+      "keyword:explore read": "kw:Defossilize:explore:read",
+      "no words:keyword:explore": "part:Defossilize:explore:not"
      }
     }
    ]

@@ -17292,5 +17292,75 @@ row("Allure of the Unknown: top six with Craw Wurm, Gray Ogre, Divination: op ta
   check('the other five in my hand', g.you.hand.length - h0 === 5 && ['Gray Ogre', 'Divination', 'Forest'].every(n => H.z('me', 'hand').includes(n)), [g.you.hand.length - h0, H.z('me', 'hand')]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Veteran Ice Climber: "Whenever this creature attacks, up to one target player mills cards equal to this creature's power."
+// (read/mill.js upTo))
+console.log("Veteran Ice Climber: attacks: the target player mills its power");
+row("Veteran Ice Climber attacks: op mills cards equal to its power", () => {
+  const H = mk({ me: ['Veteran Ice Climber'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const vc = H.put('me:Veteran Ice Climber'); vc.sick = false; H.settle();
+  H.ans.targets = ['op'];
+  const p = g.chars(vc).power, l0 = o.you.library.length + o2.you.library.length, gy0 = o.you.graveyard.length + o2.you.graveyard.length;
+  H.turn('me', { attack: [['me:Veteran Ice Climber', 'op']] }, { op: { blocks: {} } });
+  check(`an opponent milled ${p}`, o.you.graveyard.length + o2.you.graveyard.length - gy0 === p && p > 0, [p, o.you.graveyard.length, o2.you.graveyard.length, H.log(/Climber|mills/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Defossilize: "Return target creature card from your graveyard to the battlefield. That creature explores, then it explores again."
+// (read/explore.js who 'returned'))
+console.log("Defossilize: the returned creature explores twice");
+row("Defossilize returns Gray Ogre; it explores twice: Forest to hand, then Hill Giant: a +1/+1 counter", () => {
+  const H = mk({ me: ['Defossilize', 'Gray Ogre', 'Forest', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const go = H.put('me:Gray Ogre', 'graveyard');
+  const top = ['me:Forest', 'me:Hill Giant'].map(n => H.put(n, 'library'));
+  for (const c of top.slice().reverse()) { const L = g.you.library; L.splice(L.indexOf(c), 1); L.unshift(c); }
+  H.settle();
+  H.ans.targets = ['Gray Ogre'];
+  H.cast('me:Defossilize', { keepTurn: true, pool: ['B', 'C', 'C', 'C', 'C'] });
+  check('Gray Ogre on the battlefield with one +1/+1 counter', go.zone === 'battlefield' && ((go.counters || {})['+1/+1'] || 0) === 1, [go.zone, go.counters, H.log(/explores|Defossil/i, 6)]);
+  check('Forest went to my hand', top[0].zone === 'hand', top[0].zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Prismatic Strands: "Prevent all damage that sources of the color of your choice would deal this turn." (read/prevent_damage.js from
+// colourNow; read/choose.js by prevent_damage))
+console.log("Prismatic Strands: a colour chosen as it resolves; damage from sources of that colour is prevented this turn");
+row("Prismatic Strands during op's attack (Craw Wurm, green; Hill Giant, red): green chosen; only Hill Giant's 3 gets through", () => {
+  const H = mk({ me: ['Prismatic Strands'], op: ['Craw Wurm', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ps = H.put('me:Prismatic Strands', 'hand');
+  for (const n of ['op:Craw Wurm', 'op:Hill Giant']) { const x = H.put(n); x.sick = false; } H.settle();
+  let cast = false;
+  H.resp.me = (gg, v) => { if (cast || v.step !== 'blockers' || v.top) return null; cast = true; gg.you.pool.push('W', 'C', 'C'); const info = gg.castable(ps, 'hand'); return info ? { obj: ps, info } : null; };
+  const l0 = g.you.life;
+  H.turn('op', { attack: [['op:Craw Wurm', 'me'], ['op:Hill Giant', 'me']] }, { me: { blocks: {} } });
+  check('Prismatic Strands cast, green chosen', cast && H.log(/chooses green/i, 20).length > 0, [cast, H.log(/Strands|chooses/i, 6)]);
+  check('I took only 3 (Hill Giant)', l0 - g.you.life === 3, l0 - g.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Triumph of Gerrard: "I, II — Put a +1/+1 counter on target creature you control with the greatest power. / III — Target creature you
+// control with the greatest power gains flying, first strike, and lifelink until end of turn." (filter.js "with the greatest power"))
+console.log("Triumph of Gerrard: only my creature with the greatest power is a legal target");
+row("Triumph of Gerrard chapter I: Hill Giant (3) gets the counter, not Gray Ogre (2)", () => {
+  const H = mk({ me: ['Triumph of Gerrard', 'Hill Giant', 'Gray Ogre'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre'); H.put('op:Craw Wurm'); H.settle();
+  H.cast('me:Triumph of Gerrard', { keepTurn: true, pool: ['W', 'C'] });
+  check('Hill Giant got a +1/+1 counter, Gray Ogre none', ((hg.counters || {})['+1/+1'] || 0) === 1 && !((go.counters || {})['+1/+1']), [hg.counters, go.counters, H.log(/Triumph|counter/i, 6)]);
+  const F = require('../engine2/sim/filter'), f = { types: ['creature'], controller: 'you', text: 'with the greatest power' };
+  check('the filter: Hill Giant fits, Gray Ogre does not', F.matches(g, f, hg, null) && !F.matches(g, f, go, null), [F.matches(g, f, hg, null), F.matches(g, f, go, null)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Recycle / Null Profusion: "Skip your draw step. / Whenever you play a card, draw a card. / Your maximum hand size is two." (the data's
+// cast and landfall halves; cards.js drops their head-restating conditions))
+console.log("Recycle, Null Profusion: a land played draws a card; a spell cast draws a card");
+for (const nm of ['Recycle', 'Null Profusion']) row(`${nm}: playing a Forest draws 1, casting Gray Ogre draws 1`, () => {
+  const H = mk({ me: [nm, 'Forest', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:' + nm); const fo = H.put('me:Forest', 'hand'); H.put('me:Gray Ogre', 'hand'); H.settle();
+  H.t.active = g; g.you.landsPlayed = 0;
+  const h0 = g.you.hand.length;
+  g.playLand(fo); H.settle();
+  check('land played: drew one', g.you.hand.length === h0 - 1 + 1, [h0, g.you.hand.length, H.log(/draws?|Recycle|Profusion/i, 6)]);
+  const h1 = g.you.hand.length;
+  H.cast('me:Gray Ogre', { keepTurn: true, pool: ['R', 'C', 'C'] });
+  check('spell cast: drew one', g.you.hand.length === h1 - 1 + 1, [h1, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

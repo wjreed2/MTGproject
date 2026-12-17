@@ -84,6 +84,7 @@ function readFrom(s) {
   if (!s || s === 'source') return null;
   if (s === 'source you control') return { ctl: 'you' };
   if (s === 'source an opponent controls' || s === 'source your opponents control') return { ctl: 'opp' };
+  if (/^source of the colou?r of your choice$/.test(s)) return { colourNow: true };   // T326 (Prismatic Strands): a colour chosen as it resolves (effects.js sh.colour)
   if (s === 'source of your choice') return { chosen: true };
   if (s === 'source of your choice of the chosen color') return { chosen: true, chosenColour: true };
   if ((m = new RegExp('^((?:' + COLRE + ')(?:(?:,? and/or |,? or |, |,? and )(?:' + COLRE + '))*) source( of your choice)?$').exec(s))) return Object.assign({ colours: colours(m[1]) }, m[2] ? { chosen: true } : {});

@@ -1440,6 +1440,12 @@ function finishDef(def) {
     // controlled, you win the game." filed as a combat-damage trigger: the player_lost event, the "if" its intervening condition
     { const rm = a.kind === 'triggered' && a.trigger && a.trigger.event === 'deal_combat_damage' && /^whenever a player loses the game, (if they were attacked this turn by an? ([a-z]+) you controlled), /i.exec(String(a.text || '').trim());
       if (rm) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: { text: rm[1] }, who: 'any' }; }
+    // T326 (Recycle, Null Profusion): "Whenever you play a card" filed as a cast trigger and a landfall one, each with a condition that
+    // only restates which half it is ("Whenever you play a card (casting a card)", "you play a land card"): the event says it already
+    if (a.kind === 'triggered' && a.trigger && a.trigger.condition && /^whenever you play a card, /i.test(String(a.text || '').trim())) {
+      const ct = String(a.trigger.condition.text || '').trim().toLowerCase().replace(/[.,]$/, '');
+      if ((a.trigger.event === 'cast_spell' && /^whenever you play a card \(casting a card\)$/.test(ct)) || (a.trigger.event === 'landfall' && /^(?:whenever you play a card \(playing a land\)|you play a land card)$/.test(ct))) a.trigger = Object.assign({}, a.trigger, { condition: null });
+    }
     // T326 day D (Sengir, the Dark Baron): "Whenever another player loses the game, …" filed as a lifeloss trigger: the player_lost
     // event (Table#eliminate: each other seat hears it, so "another" always holds)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'lifeloss' && /^whenever another player loses the game, /i.test(String(a.text || '').trim())) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'any' };

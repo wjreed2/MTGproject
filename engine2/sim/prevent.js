@@ -108,6 +108,7 @@ function fromFits(g, sh, src) {
   if (f.ctl === 'opp' && sc === h) return false;
   if (f.spell && src.zone === 'battlefield') return false;
   if (f.colours && !f.colours.some(c => coloursOf(src).includes(c))) return false;
+  if (f.colourNow && !(sh.colour && coloursOf(src).includes(sh.colour))) return false;   // T326 (Prismatic Strands: the colour chosen as it resolved)
   if (f.chosenColour && !(sh.obj && sh.obj.chosenColor && coloursOf(src).includes(sh.obj.chosenColor))) return false;
   if (f.types && !f.types.some(t => hasType(sc, src, t))) return false;
   if (f.creature && !hasType(sc, src, 'creature')) return false;

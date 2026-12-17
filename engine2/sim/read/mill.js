@@ -76,12 +76,16 @@ function whoOf(s) { for (const [re, w] of SUBJ) if (re.test(s)) return w; return
 function plain(w) {
   let m = /^(?:(you may have) )?(.*?)\s*\b(may )?mills? (.+)$/.exec(w);
   if (!m) return null;
-  const subj = m[2].trim(), amt = m[4].trim(), who = whoOf(subj);
+  // T326 (Veteran Ice Climber): "up to one target player mills …": a target player who may be none (rd.upTo: a person may decline as it
+  // resolves, effects.js millOp; the AI always names one)
+  const upTo = /^up to one target (?:player|opponent)$/.test(m[2].trim());
+  const subj = m[2].trim().replace(/^up to one (?=target )/, ''), amt = m[4].trim(), who = whoOf(subj);
   if (!who) return null;
   const a = AMOUNT.exec(amt);
   if (!a) return null;
   const rd = { form: 'mill', who, n: 'data', may: !!(m[1] || m[3]) || /^you may$/.test(subj) };
   if (m[1]) rd.chooser = 'self';
+  if (upTo) rd.upTo = true;
   if (a[1]) { rd.half = a[1]; delete rd.n; }
   return rd;
 }
