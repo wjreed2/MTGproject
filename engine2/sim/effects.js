@@ -1341,6 +1341,9 @@ function isTargeted(e) {
   const t = e && e.target;
   if (!t) return false;
   if (e.rd && e.rd.gy && e.rd.form) return !!e.rd.targeted;      // P19: graveyard returns read once (read/reanimate.js)
+  // e2 (Convenient Target: "When this Aura enters, suspect enchanted creature"): the source's host is no target (115.1), whatever
+  // the data's n_targets; filter.js reads "enchanted creature" as the permanent the source is attached to
+  if (/^(?:enchanted|equipped|fortified) (?:creature|permanent|land|artifact)$/i.test(String((t.object && t.object.text) || '').trim()) && !/\btargets?\b/i.test(e.text || '')) return false;
   const words = (e.text || '') + ' ' + ((t.object && t.object.text) || '');
   if (/\btargets?\b/i.test(words)) return true;
   // "Mill four cards, then put up to two land cards from among them into your hand" (Silvan Rally): chosen on resolution

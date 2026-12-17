@@ -3609,6 +3609,28 @@ for (const [tgt, pre, dies] of [['Hill Giant', 2, true], ['Craw Wurm', 0, false]
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Zagoth Mamba: whenever this creature mutates, target creature an opponent controls gets -2/-2 until end of turn');
+row('Zagoth Mamba', () => {
+  const H = mk({ me: ['Zagoth Mamba', 'Gemrazer'], op: ['Grizzly Bears', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const zm = H.put('me:Zagoth Mamba'); const gb = H.put('op:Grizzly Bears'); const hg = H.put('op:Hill Giant'); H.settle();
+  check('no trigger as it merely sits there', gb.zone === 'battlefield' && hg.zone === 'battlefield');
+  const r = H.cast('me:Gemrazer', { mode: 'mutate', aim: ['me:Zagoth Mamba', 'op:Grizzly Bears'] });
+  check('mutated: the Bears get -2/-2 and die', !!r && gb.zone !== 'battlefield', [!!r, gb.zone, H.log(/mutate|Mamba|-2\/-2|dies/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Convenient Target: enchant creature; enters, suspect enchanted creature; +1/+1; {2}{R}: return it from the graveyard to hand');
+row('Convenient Target', () => {
+  const H = mk({ me: ['Convenient Target', 'Gray Ogre'], op: ['Grizzly Bears', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const go = H.put('me:Gray Ogre'); const gb = H.put('op:Grizzly Bears'); const hg = H.put('op:Hill Giant');
+  g.pilot.chooseAuraHost = () => gb;
+  const ct = H.cast('me:Convenient Target', { aim: 'op:Grizzly Bears' });
+  check('on the Bears', !!ct && ct.attachedTo === gb, [ct && ct.attachedTo && ct.attachedTo.def.name]);
+  check('the enchanted creature is suspected (menace, can\'t block), nothing else', !!gb.suspected && !hg.suspected && !go.suspected && H.G('op').hasKw(gb, 'menace'), [gb.suspected, hg.suspected, go.suspected, H.log(/suspect/i, 3)]);
+  check('+1/+1', H.pt('op:Grizzly Bears') === '3/3', H.pt('op:Grizzly Bears'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
