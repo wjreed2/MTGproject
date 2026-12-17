@@ -5259,6 +5259,7 @@ const OPS = {
       : foeF ? chosen(g, e, ctx, () => { const c = g.foreignBf().filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && F.matches(o.home || g, foeF, o, ctx.src) && legalTarget(g, o, { src: ctx.src }));
           return c.length ? (g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, c, Math.min(foeN, c.length), 'grant_keyword', () => c) : c).filter(o => c.includes(o)).slice(0, foeN) : []; })
       : suspFoe.length ? chosen(g, e, ctx, () => (ctx.aimed = suspFoe.slice(0, (e.target && e.target.n_targets) || 1)))
+      : rd.anaphor && e.target && e.target.n_targets && !isTargeted(e) && ctx.aimed && ctx.aimed.length ? ctx.aimed.filter(o => o.zone === 'battlefield')   // (T326 day D: "it" with no target of its own, isTargeted: the step before's target, not chosen again)
       : (rd.afterPump || (rd.anaphor && !e.target)) && ctx.aimed && ctx.aimed.length ? chosen(g, e, ctx, () => ctx.aimed.filter(o => o.zone === 'battlefield'))
       : ownTargets(g, e, ctx, Object.assign(permWide(e) ? { creatures: false } : {}, { anyController: true }));
     if (ctx.announcing) return targets.length > 0;
