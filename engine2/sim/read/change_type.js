@@ -384,8 +384,9 @@ function readAbility(a, def) {
       if (/^it becomes an aura with "enchant creature put onto the battlefield with [^"]+\.?"$/.test(own) && sib0.some(x => x.op === 'reanimate') && sib0.some(x => x.op === 'attach' && /^attach this enchantment to it\b/i.test(String(x.text || '').trim()))) { put(e, { form: 'by', by: 'aura_swap', _t: T0 }); continue; }
       // T216: amass's "It's also an Orc" / "The amassed Army becomes an Orc if it isn't one" filed as its own change_type after the
       // amass's create / counters (Corsairs of Umbar, Sauron): the amass keyword action does it (701.47a, effects.js runList)
+      // (T326 batch 13, Gríma Wormtongue: the amass inside a branch, "If the sacrificed creature was legendary, amass Orcs 2")
       { const bs = (e.becomes && e.becomes.sub) || [], ts = (e.target && e.target.object && e.target.object.sub) || [], RK = require('./keyword');
-        if (bs.length === 1 && e.becomes.in_addition && ts.some(x => /^army$/i.test(x)) && a.effects.some(x => x !== e && (x.op === 'create_token' || x.op === 'branch' || x.op === 'put_counter') && (RK.amassOf(x, a) || {}).sub === String(bs[0]).toLowerCase())) { put(e, { form: 'by', by: 'amass', _t: T0 }); continue; } }
+        if (bs.length === 1 && e.becomes.in_addition && ts.some(x => /^army$/i.test(x)) && (() => { const all = []; walk(a.effects, x => all.push(x)); return all; })().some(x => x !== e && (x.op === 'create_token' || x.op === 'branch' || x.op === 'put_counter') && (RK.amassOf(x, a) || {}).sub === String(bs[0]).toLowerCase())) { put(e, { form: 'by', by: 'amass', _t: T0 }); continue; } }
       // New Blood: one creature type of the creature just taken is replaced on its type line (612)
       if ((m0 = /^change the text of (?:that creature|it) by replacing all instances of one creature type with ([a-z]+)$/.exec(own))) { put(e, { form: 'text_change', to: m0[1], _t: T0 }); continue; }
       // Moonbow Illusionist: the basic land type chosen as the ability resolves (the `choose` effect beside it), 305.7
@@ -423,6 +424,10 @@ function readAbility(a, def) {
       const first = prevs[prevs.length - 1], sp = first && first.rd.sp;
       if (first && first.rd.dur.k === 'static' && first.rd.scope.k === 'each' && first.rd.scope.whose === 'you' && JSON.stringify((sp.types || {}).add) === '["artifact"]' && !sp.subs) { sp.offBfTypes = { types: ['artifact'], of: 'nonland' }; put(e, { form: 'part', of: first, _t: T }); continue; }
     }
+    // T326 batch 13 (Ashes of the Fallen): "Each creature card in your graveyard has the chosen creature type in addition to its
+    // other types.": the type chosen as it entered, on those cards (def.rdGyChosen; filter.js extraSubs)
+    if (sents.length === 1 && /^each creature card in your graveyard has the chosen creature type in addition to its other types\.?$/i.test(sents[0].trim()) && def) {
+      Object.defineProperty(def, 'rdGyChosen', { value: true, enumerable: false, writable: true, configurable: true }); put(e, { form: 'gy_chosen', _t: T }); continue; }
     if (sents.length === 1 && /^the same is true for creature spells you control and creature cards you own that aren't on the battlefield\.?$/i.test(sents[0].trim()) && def && !sibs.some(x => x !== e && x.rd && x.rd.form === 'shape')) {
       const prevs = []; for (const rec of def.statics || []) { if (rec.a === a) break; walk((rec.a && rec.a.effects) || [], x => { if (OPS.has(x.op) && x.rd && x.rd.form === 'shape') prevs.push(x); }); }
       const first = prevs[prevs.length - 1], sp = first && first.rd.sp, okScope = first && first.rd.dur.k === 'static' && first.rd.scope.k === 'each' && first.rd.scope.whose === 'you' && JSON.stringify((first.rd.scope.filter || {}).types) === '["creature"]';

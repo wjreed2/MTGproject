@@ -83,9 +83,10 @@ function abilityOf(gr, sub, text, kind, granterName) {
     // as a printed ability's data has them: "Sacrifice a creature" (cost.sacrifice), "Pay 1 life" (cost.life)
     const rest = [];
     for (const p of other.split(/,\s*/)) {
-      const sm = /^sacrifice (a|an|another) (creature|artifact|land|enchantment|permanent)$/i.exec(p.trim()), lm = /^pay (\d+) life$/i.exec(p.trim());
+      // (T326 batch 12: "another creature or an artifact", Street Urchin: either type, as a printed cost's data has it)
+      const sm = /^sacrifice (a|an|another) (creature|artifact|land|enchantment|permanent)(?: or (?:an? )?(creature|artifact|land|enchantment))?$/i.exec(p.trim()), lm = /^pay (\d+) life$/i.exec(p.trim());
       if (/^\{q\}$/i.test(p.trim())) cost.untap_symbol = true;   // {Q} (107.6): untap this permanent, as a printed cost's data has it
-      else if (sm && !cost.sacrifice) cost.sacrifice = Object.assign({ types: sm[2].toLowerCase() === 'permanent' ? [] : [sm[2].toLowerCase()], controller: 'you' }, /^another$/i.test(sm[1]) ? { other: true } : {});
+      else if (sm && !cost.sacrifice) cost.sacrifice = Object.assign({ types: sm[2].toLowerCase() === 'permanent' ? [] : [sm[2].toLowerCase()].concat(sm[3] ? [sm[3].toLowerCase()] : []), controller: 'you' }, /^another$/i.test(sm[1]) ? { other: true } : {}, sm[3] ? { text: p.trim().replace(/^sacrifice /i, '') } : {});
       else if (lm && cost.life == null) cost.life = +lm[1];
       else rest.push(p);
     }
@@ -568,9 +569,11 @@ const OPP_BLOCK_HEAD = /^whenever a creature an opponent controls blocks, /i;
 const SCOPE_HEAD = /^whenever (a player|an opponent|a creature an opponent controls|you) /i;
 /** "Creatures you control get +N/+N[ and have <keyword>[ and <keyword>]]." → the pump and keyword effects, or null. */
 function groupStatic(words) {
-  const m = /^creatures you control get \+(\d+)\/\+(\d+)(?: and have ([a-z ,]+?))?\.?$/.exec(lc(words).trim());
+  // (T326 batch 12: "… of the chosen type …", Oko, Shadowmoor Scion's emblem: the type chosen as it resolves, effects.js emblem chosenType)
+  const m = /^creatures you control( of the chosen type)? get \+(\d+)\/\+(\d+)(?: and have ([a-z ,]+?))?\.?$/.exec(lc(words).trim());
   if (!m) return null;
-  const tg = () => ({ who: 'you', object: { types: ['creature'], controller: 'you', all: true } });
+  const chosen = !!m[1]; m.splice(1, 1);
+  const tg = () => ({ who: 'you', object: Object.assign({ types: ['creature'], controller: 'you', all: true }, chosen ? { chosenSub: true } : {}) });
   const out = [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, target: tg() }];
   for (const k of m[3] ? m[3].split(/, and |, | and /) : []) { if (!/^(flying|trample|haste|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike|indestructible|hexproof)$/.test(k.trim())) return null; out.push({ op: 'grant_keyword', keyword: k.trim(), target: tg() }); }
   return out;
@@ -625,6 +628,13 @@ function formOf(a, e, def) {
   if (a && a.kind === 'triggered' && gr && gr.kind === 'replacement' && sub.length === 1 && sub[0].op === 'damage' && e.duration === 'until_your_next_turn') {
     const q = /^if (?:a|any) source would deal damage to that player or a permanent that player controls, it deals (double|triple) that damage instead\.?$/i.exec(text.trim());
     if (q) return { form: 'that_damage_mod', mod: { mult: lc(q[1]) === 'triple' ? 3 : 2, add: 0, to: 'that_side', src: {}, turn: 'next' } };
+  }
+  // T326 batch 12: "Each time target permanent would deal damage to a permanent or player this turn, it deals double that damage to
+  // that permanent or player instead." (Overblaze): a damage replacement this turn about the permanent chosen (Game#modDamage
+  // turnDamageMods, src.thatObj, to 'any')
+  if (gr && gr.kind === 'replacement' && !sub.length && e.duration === 'eot' && e.target && e.target.n_targets === 1 && /^each time target (permanent|creature) would deal damage to a permanent or player this turn, it deals (double|triple) that damage to that permanent or player instead\.?$/i.test(text.trim())) {
+    const q = /^each time target (permanent|creature) would deal damage to a permanent or player this turn, it deals (double|triple)/i.exec(text.trim());
+    return { form: 'target_damage_mod', anyPerm: lc(q[1]) === 'permanent', mod: { mult: lc(q[2]) === 'triple' ? 3 : 2, add: 0, to: 'any', src: { thatObj: true }, turn: 'eot' } };
   }
   // e2: "Choose target creature. Until your next turn, if that creature would deal combat damage to one of your opponents, it deals
   // triple that damage to that player instead." (Jeska, Thrice Reborn): a damage replacement held until your next turn about the
@@ -691,8 +701,16 @@ function formOf(a, e, def) {
     if (em && toOpp && !(gr && gr.kind === 'triggered' && gr.event && sub.length)) return null;
     if (em && (/\bemblem\b/i.test(text) || (text.trim() && lc(em[1]).includes(lc(text).trim().replace(/\.$/, ''))))) {
       if (EMBLEMS_READ.some(re => re.test(em[1]))) return { form: 'emblem', text: em[1], how: 'kernel' };
+      // T326 batch 12 (Oko, Shadowmoor Scion −6): "Choose a creature type. You get an emblem with "Creatures you control of the chosen
+      // type get +3/+3 and have vigilance and hexproof."": the group static on the type the choice before it made (effects.js)
+      { const st = /\bof the chosen type\b/i.test(em[1]) ? groupStatic(em[1]) : null;
+        if (st && st.some(x => x.target.object.chosenSub) && ((a && a.effects) || []).some(x => x && x.op === 'choose')) return { form: 'emblem', text: em[1], how: 'static', statics: st, chosenType: true }; }
       if (gr && gr.kind === 'static' && sub.length && sub.every(x => ((x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword && !x.keyword_param)) && !x.condition && x.target && x.target.object && x.target.object.all && !x.target.object.text))
         return { form: 'emblem', text: em[1], how: 'static' };
+      // T326 batch 13 (Saheeli, Filigree Master): group pumps beside a spell cost cut of your own (cards.js emblemWrap), the quotes
+      // the emblem's statics (Game#addEmblem; read/cost.js reads the cut as a static)
+      if (gr && gr.kind === 'static' && sub.length && sub.some(x => x.op === 'cost_reduction') && sub.every(x => ((x.op === 'pump' && x.pump) || x.op === 'cost_reduction') && !x.condition && x.target && x.target.object && x.target.object.all && !x.target.object.text))
+        return { form: 'emblem', text: (src.slice(em.index).match(/"[^"]+"/g) || []).map(x => x.slice(1, -1)).join(' '), how: 'static' };
       // the group on the grant, not on each effect ('You get an emblem with "Lands you control have indestructible."', Nissa,
       // Who Shakes the World): the same pumps and keywords, aimed at the grant's group
       { const go = e.target && e.target.object;
@@ -736,6 +754,22 @@ function formOf(a, e, def) {
       const ot = lc(obj.text || '').trim(), q = /^that'?s an artifact or that has mana value (\d+) or less$/.exec(ot);
       if (!ot || q || /^(?:legendary )?(?:creature )?cards?$/.test(ot)) return { form: 'escape_target', targeted: true, n: EN[lc(cm[1])], orArtMv: q ? +q[1] : null, legendary: /^legendary\b/.test(ot) }; }
     if (kw === 'escape' && cm && !obj && /^the escape cost is equal to its mana cost plus exile (?:one|two|three|four|five) other cards? from your graveyard\.?$/i.test(text.trim()) && /\bgains escape until end of turn\b/i.test(at)) return { form: 'cost_part' }; }
+  // T326 batch 12: "{2}, {T}: Target Mount you control becomes saddled until end of turn." (Guidelight Matrix; 702.171b): the Mount
+  // chosen is saddled this turn (Game#isSaddled), with no creature that saddled it
+  if (/^becomes saddled$/i.test(text.trim()) && obj && (obj.sub || []).length === 1 && /^mount$/i.test(obj.sub[0]) && e.target && e.target.n_targets === 1 && e.duration === 'eot' && /:\s*target mount you control becomes saddled until end of turn\.(?:\s*activate only as a sorcery\.)?$/i.test(at.trim())) return { form: 'saddle_target', targeted: true };
+  // T326 batch 12: "each artifact creature card in your graveyard gains unearth {3} until end of turn" (Ghost Ark's Repair Barge): each
+  // such card there as it resolves has unearth for that cost this turn (obj.unearthG, Game#unearthGrant)
+  { const um = kw === 'unearth' && obj && obj.zone === 'graveyard' && obj.all && e.duration === 'eot' && /^(?:\{[0-9wubrgc]\})+$/i.test(String(e.keyword_param || '')) && /\bcards? in your graveyard gains? unearth ((?:\{[0-9wubrgc]\})+) until end of turn\.?$/i.exec(at.trim());
+    if (um && lc(um[1]) === lc(e.keyword_param)) return { form: 'unearth_group', cost: String(e.keyword_param).toUpperCase() }; }
+  // T326 batch 12: "Target creature card in your graveyard gains encore until end of turn. The encore cost is equal to its mana cost."
+  // (Araumi): the card chosen has encore for its mana cost this turn (obj.encG, Game#graveyardKeywordOptions)
+  if (kw === 'encore' && obj && obj.zone === 'graveyard' && e.duration === 'eot' && /^target creature card in your graveyard gains encore until end of turn\. the encore cost is equal to its mana cost\.?$/i.test(text.trim())) return { form: 'encore_target', targeted: true };
+  // T326 batch 12: "target instant or sorcery card in your graveyard gains harmonize until end of turn. Its harmonize cost is equal to
+  // its mana cost." (Songcrafter Mage): the card chosen has harmonize for its mana cost this turn (obj.harmG, Game#hasHarmonize)
+  if (kw === 'harmonize' && obj && obj.zone === 'graveyard' && e.duration === 'eot' && /^target instant or sorcery card in your graveyard gains harmonize until end of turn\. its harmonize cost is equal to its mana cost\.?$/i.test(text.trim())) return { form: 'harmonize_target', targeted: true };
+  // T326 batch 12: "Corrupted — As long as an opponent has three or more poison counters and this card is in your graveyard, it has
+  // flashback {2}{G}." (Viral Spawning): the card's own flashback with that condition (def.alternative, Game#hasFlashback)
+  if (kw === 'flashback' && e.condition && def && (def.alternative || []).some(x => x && x.name === 'flashback' && x.condition && x.condition.text === e.condition.text) && require('./branch').isRead(e.condition)) return { form: 'by', by: 'alternative' };
   // T326: "target instant or sorcery card in your graveyard gains flashback {2}{R}{G} until end of turn" (The Fugitive Doctor):
   // its flashback cost is the one written (obj.fbGrantCost, Game#spellCost)
   { const fm = kw === 'flashback' && obj && obj.zone === 'graveyard' && /\btarget [a-z ]*cards? in your graveyard gains flashback ((?:\{[0-9wubrgc]\})+) until end of turn\b/i.exec(text + ' ' + at);
@@ -904,7 +938,10 @@ function read(e, a, def, where) {
   // T244: the emblem inside a granted loyalty ability (Teferi's Talent): the outer grant's reading holds it (staticOf grant_loyalty,
   // its own copy read as an emblem), so it is no ability of this card's own
   if (where && a.effects && a.effects.some(x => x && x !== e && x.op === 'grant_ability' && (x.sub || []).includes(e))) { const outer = a.effects.find(x => x && x.op === 'grant_ability' && (x.sub || []).includes(e)); let so = null; try { so = staticOf(a, outer, def); } catch (_) { so = null; }
-    if (so && so.kind === 'grant_loyalty') { const rd = { key, standing: false, st: null, form: 'by', by: 'grant_loyalty', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
+    if (so && so.kind === 'grant_loyalty') { const rd = { key, standing: false, st: null, form: 'by', by: 'grant_loyalty', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+    // T326 batch 12: 'Creatures you control have haste and \'{T}: …\'' (Arlinn's emblem): the quoted ability is the outer grant's
+    // (staticOf grant_activated with kws, T323: its effects are this inner grant's), no ability of this card's own
+    if (so && so.kind === 'grant_activated' && so.kws && (e.sub || []).length && so.effects === e.sub) { const rd = { key, standing: false, st: null, form: 'by', by: 'grant_ability', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
   // e2 (Case of the Uneaten Feast): 'Creature cards in your graveyard gain "You may cast this card from your graveyard" until end of
   // turn.': the cards there as it resolves (611.2c), each castable from the graveyard this turn (effects.js gy_cast_now; the
   // quoted play_from_zone is this grant's)
@@ -921,12 +958,17 @@ function read(e, a, def, where) {
   try { st = staticOf(a, e, def); } catch (_) { st = null; }
   try { fm = formOf(a, e, def); } catch (_) { fm = null; }
   rd.st = st;
+  // T326 batch 12: "This creature enters prepared." filed as a replacement's grant (Maelstrom Artisan): cards.js def.entersPrepared,
+  // Game#move prepares it (722.3a); nothing resolves
+  if (!fm && !standing && st && st.kind === 'enters_prepared') fm = { form: 'by', by: 'prepared' };
   if (fm) Object.assign(rd, fm);
   else if (/emblem/i.test(String(e.text || ''))) rd.unreadKind = 'emblem';
   if (standing ? !st : !fm) rd.unread = String(e.text || a.text || '(no words)').slice(0, 200);
   // Parked (PLAYBOOK, Tails): words the kernel acts on somewhere else, or not at all, that no row of this part's table
   // checks. What the kernel does with them is unchanged (st / form stay); the card is not counted verified.
-  else if (standing ? (st.kind === 'moot' || st.kind === 'read_elsewhere') : fm.parked) { rd.unread = String(e.text || a.text || '(no words)').slice(0, 200); rd.parked = standing ? st.kind + (st.by ? ':' + st.by : '') : fm.form; }
+  // (T326 batch 12: 'Enchanted land has "Untap this land during each other player's untap step."' (Urban Burgeoning): Game#_othersUntap
+  // plays it, a row checks it: not parked)
+  else if (standing ? (st.kind === 'moot' || (st.kind === 'read_elsewhere' && st.by !== 'untap_step')) : fm.parked) { rd.unread = String(e.text || a.text || '(no words)').slice(0, 200); rd.parked = standing ? st.kind + (st.by ? ':' + st.by : '') : fm.form; }
   // (T247's soulbond-pair leave-grant detector is gone: T268 Game#snapLeaveGrants looks back, 603.10a; scripts/sim-part-t268-test.js)
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;

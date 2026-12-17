@@ -383,11 +383,17 @@ function read(e, a, def) {
   // graveyard has flashback" (Lier): 'card_grant' (Game#hasFlashback); "… gains flashback until end of turn" (Past in Flames,
   // Will of the Jeskai): 'fb_turn' (the cards there as it resolves get obj.fbGrant); "target … card … gains flashback" (Sphinx of Forgotten Lore):
   // 'fb_target' (obj.fbGrant, as Snapcaster's). Any other cost is not read.
+  // T326 batch 13: "All nonland permanents are legendary." (Leyline of Singularity): a supertype for every player's nonland
+  // permanents while it is there (def.rdAllLegendary; filter.js legendNow, the legend rule in Game#sba)
+  if (rd.kw === 'legendary' && kind === 'static' && /^all nonland permanents are legendary\.?$/i.test(String(at || '').trim())) { if (def) Object.defineProperty(def, 'rdAllLegendary', { value: true, enumerable: false, writable: true, configurable: true }); rd.form = 'all_legendary'; return (e.rd = rd); }
   if (rd.kw === 'flashback') {
     const la = String(at || '').toLowerCase();
     if (!/\b(?:the|its) flashback cost is equal to (?:its|that card's|their) mana cost\b/.test(la)) { rd.unread = 'granted flashback: its cost not read: ' + la.slice(0, 120); return (e.rd = rd); }
     if (kind === 'static' && /\bcards? in your graveyard ha(?:s|ve) flashback\b/.test(la)) { rd.form = 'card_grant'; rd.zone = 'graveyard'; return (e.rd = rd); }
     if ((kind !== 'static' || (def && !def.isPermanent)) && /\btarget [a-z ]*cards? in your graveyard gains flashback until end of turn\b/.test(la)) { rd.form = 'fb_target'; return (e.rd = rd); }
+    // T326 batch 13 (Lost in Memories): the same inside a triggered ability an Aura grants ("Enchanted creature … has "Whenever this
+    // creature deals combat damage to a player, target … card in your graveyard gains flashback …""): the granted trigger's, as it resolves
+    if (kind === 'static' && /\bhas "whenever [^"]*\btarget [a-z ]*cards? in your graveyard gains flashback until end of turn\b/.test(la)) { rd.form = 'fb_target'; return (e.rd = rd); }
     if (/\beach [a-z ]*cards? in your graveyard gains? flashback until end of turn\b/.test(la)) { rd.form = 'fb_turn'; return (e.rd = rd); }
     rd.unread = 'granted flashback: ' + la.slice(0, 120); return (e.rd = rd);
   }

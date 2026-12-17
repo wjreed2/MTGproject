@@ -193,6 +193,20 @@ function nextGainsRefile(abilities) {
  * data files it at a target player, so it was asked as a target as the trigger went on the stack, from anyone's permanents.
  * Refiled at the trigger's player (target.who 'controller': effects.js bounce, "that player returns …").
  */
+/**
+ * T326 batch 13 (Saheeli, Filigree Master −4: "You get an emblem with "Artifact creatures you control get +1/+1" and "Artifact
+ * spells you cast cost {1} less to cast.""): the data filed the emblem's statics as the ability's own one-shot effects. Refiled
+ * under one grant_ability (read/grant_ability.js emblem 'static': Game#addEmblem holds them as statics), only when every effect is
+ * a group pump or a spell cost cut of your own.
+ */
+function emblemWrap(a) {
+  if (!a || a.kind !== 'activated' || !/^[+−-]?\d+: you get an emblem with "[^"]+"(?: and "[^"]+")?\.?"?$/i.test(String(a.text || '').trim())) return null;
+  const effs = a.effects || [];
+  if (!effs.length || !effs.some(e => e && e.op === 'cost_reduction')) return null;
+  if (!effs.every(e => e && !e.condition && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you' && ((e.op === 'pump' && e.pump) || e.op === 'cost_reduction'))) return null;
+  const text = String(a.text).replace(/^[+−-]?\d+:\s*/, '');
+  return Object.assign({}, a, { effects: [{ op: 'grant_ability', target: { who: 'you' }, granted: { kind: 'static' }, text, sub: effs }] });
+}
 function theyReturnOwn(a) {
   if (!a || a.kind !== 'triggered' || !a.trigger || a.trigger.controller_scope !== 'any' || !/^at the beginning of each player'?s upkeep, that player\b/i.test(String(a.text || ''))) return null;
   let hit = false;
@@ -476,7 +490,7 @@ function buildDef(entry) {
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
     def.abilities = spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(splitSpentRider(face.abilities || []))))), face);   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
-    def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
+    def.abilities = def.abilities.map(a => emblemWrap(a) || a).map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];
@@ -505,7 +519,7 @@ function buildDef(entry) {
   // Reminder text does not count: "(You may cast this card from your graveyard for its flashback cost…)" is flashback, with its own cost and exile.
   // T57: read/cost.js castSelf reads the whole line (a condition, a cost in addition or instead, "using its … ability"): a tail
   // it cannot run leaves the card not castable from there (was: castable for its mana cost whatever the line said).
-  { const cs = require('./read/cost').castSelf(def); def.castSelfFrom = cs && cs.zones && !cs.extra && !cs.via ? cs.zones : null; if (cs && cs.via) def.castSelfVia = cs.via; def.castSelfCond = cs && cs.cond ? cs.cond : null;
+  { const cs = require('./read/cost').castSelf(def); def.castSelfFrom = cs && cs.zones && !cs.extra && !cs.via ? cs.zones : null; if (cs && cs.via) def.castSelfVia = cs.via; def.castSelfCond = cs && cs.cond ? cs.cond : null; def.castSelfMore = (cs && cs.more) || undefined;
     if (cs && cs.extra) def.castSelfExtra = cs.extra; if (cs && cs.instead) def.castSelfMana = cs.instead; if (cs && cs.gyExile) def.castSelfGyExile = true; }   // (set only when there is one: every other card's reading stays as it was)   // T108: "by <costs> in addition to …": castable mode 'gyextra' only
   def.backDef = null;
   const TWO_HALVES = def.layout === 'split' || def.layout === 'adventure';   // either half may be cast: split cards, Rooms, adventures
@@ -1671,6 +1685,9 @@ function keywordTriggers(def) {
     // T326: "Turn target creature face down. It's a 2/2 Cyberman artifact creature." filed as set_pt (Cyber Conversion): a face-down
     // turn (read/transform_flip.js), its "it's a …" the face-down characteristics
     if (e && e.op === 'set_pt' && /^(?:you may )?turn target [a-z' ]+ face down\. it's an? \d+\/\d+ [a-z ]*creature\.?$/i.test(String(e.text || ''))) { e.op = 'transform_flip'; delete e.rd; delete e.n; }
+    // T326 batch 12: "{B}: Regenerate this creature." / "{1}{G}: Regenerate target Beast." filed as a grant_ability with the keyword
+    // Regenerate and no granted ability (Toxic Nim, Krosan Warchief, Savage Thallid): the regenerate action (read/regenerate.js)
+    if (e && z === 'activated' && e.op === 'grant_ability' && /^regenerate$/i.test(String(e.keyword || '')) && !(e.sub && e.sub.length) && !e.granted && /^[^:]+:\s*regenerate (?:this creature|target [a-z]+)\.?$/i.test(String(r.a.text || '').trim())) { e.op = 'regenerate'; delete e.keyword; delete e.rd; if (!e.text) e.text = String(r.a.text).trim().replace(/^[^:]+:\s*/, ''); }
     if (e && e.op === 'grant_ability' && e.keyword === 'monarch' && !(e.sub && e.sub.length) && /\byou become the monarch\b/i.test(String(r.a.text || ''))) { e.op = 'become_monarch'; delete e.keyword; delete e.rd; if (!e.text) e.text = 'you become the monarch'; }
   }
   // an instant or sorcery whose printed "Time travel." line the data left without any effect (All of History, All at Once):

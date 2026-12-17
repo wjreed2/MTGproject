@@ -2461,6 +2461,8 @@ function dblRead(e, a, def) {
   }
   if (e.op === 'choose') { const r = rd || require('./choose').read(e, a, def); return r && !r.unread && r.form === 'double_x' ? 'yes' : own ? 'no' : null; }   // e2: "double the value of X" (read/choose.js, Unbound Flourishing)
   if (e.op === 'add_mana') return rd && !rd.unread && rd.colours === 'double_pool' ? 'yes' : own ? 'no' : null;   // T342: mana (701.10f, Doubling Cube: read/add_mana.js)
+  // (T326 batch 12, Overblaze: a granted damage replacement that doubles, read/grant_ability.js target_damage_mod / that_damage_mod)
+  if (e.op === 'grant_ability') { let r = null; try { r = require('./grant_ability').of(e, a, def); } catch (_) { r = null; } if (r && !r.unread && /^(?:target|that)_damage_mod$/.test(r.form || '') && r.mod && r.mod.mult === 2) return 'yes'; }
   if (e.op === 'grant_ability' || e.op === 'branch' || e.op === 'modal') return null;   // the effects inside are walked
   return own ? 'no' : null;
 }
