@@ -417,6 +417,12 @@ function read(e, a, def, done) {
   { const kc = /^(basic land|[a-z]+)cycling\b/.exec(at), tm = /^transmute\b/.test(at);
     if (kc && !/\bsearch\b/.test(at)) at = 'search your library for a' + (/^[aeiou]/.test(kc[1]) ? 'n ' : ' ') + kc[1] + ' card, reveal it, put it into your hand, then shuffle.';
     else if (tm) { const RK = require('./keyword'), r = RK.kw(def, 'transmute'); at = r ? RK.transmuteSearch(r) : 'search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle.'; } }   // K5: the read reminder (Tolaria West: mana value 0)
+  // T326: a mode of a modal ability ("• Search your library for a Cave card, put it onto the battlefield tapped, then shuffle. / •
+  // Put three +1/+1 counters on a Cave you control. …", Cosmium Confluence): its own bullet's words only, not the next mode's
+  if (own && a && /•/.test(String(a.text || '')) && (a.effects || []).some(x => x && x.op === 'modal' && x.modes && (x.modes.options || []).some(o => [].concat(o).includes(e)))) {
+    const ln = String(a.text).split(/\n|(?=•)/).map(x => x.replace(/^\s*•\s*/, '').trim()).filter(Boolean).map(x => clean(unbr(x), def)).filter(x => strip(x).includes(own) || own.includes(strip(x)));
+    if (ln.length === 1) at = ln[0];
+  }
   const key = [own, at.length, e.target && e.target.who, e.zone_to || ''].join('|');
   if (e.rd && e.rd.key === key) return e.rd;
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }   // P45b: read/reveal.js read these words as the reveal's

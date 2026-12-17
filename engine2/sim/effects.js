@@ -5279,7 +5279,10 @@ const OPS = {
     }
     if (rd.form === 'with_return' && !(e.target && e.target.object) && !(ctx.last && ctx.last.length)) return false;
     // +1/+1 counters go on creatures unless the card names another kind of permanent ("noncreature land you control", Nissa, Who Shakes the World)
-    const tyF = e.target && e.target.object && e.target.object.types, crOnly = isPT && !(tyF && tyF.length && !tyF.includes('creature') && !tyF.includes('permanent'));
+    // (T326: or names only a noncreature subtype: "Put three +1/+1 counters on a Cave you control" (Cosmium Confluence): a land)
+    const tyF = e.target && e.target.object && e.target.object.types, sbF = e.target && e.target.object && e.target.object.sub;
+    const subNonCr = !(tyF && tyF.length) && Array.isArray(sbF) && sbF.length > 0 && sbF.every(x => require('./read/change_type').subKind(String(x).toLowerCase()) !== 'creature');
+    const crOnly = isPT && !subNonCr && !(tyF && tyF.length && !tyF.includes('creature') && !tyF.includes('permanent'));
     // T262 rd.onPrev ("Put a stun counter on each of them"): the targets the effect before it chose, still legal; none of its own
     if (rd.onPrev && ctx.announcing) return false;
     const targets = rd.onPrev ? ((ctx.picked && ctx.prevEff && ctx.picked.get(ctx.prevEff)) || []).filter(o => o && o.def && o.zone === 'battlefield' && legalTarget(g, o, ctx)) : wideCounterTargets(g, e, ctx, kind, crOnly) || ownTargets(g, e, ctx, { creatures: crOnly, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)

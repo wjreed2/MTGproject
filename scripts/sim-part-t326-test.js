@@ -9344,5 +9344,13 @@ row('Terrifying Presence (AI) on my Hill Giant: my Hill Giant and Grizzly Bears 
   check('op loses 3', h.you.life === l0 - 3, [l0, h.you.life, H.log(/Presence|prevent|damage/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row('Cosmium Confluence, modes search / counters / counters: a Cave from the library onto the battlefield tapped, then six +1/+1 counters on a Cave (a 6/6 haste Elemental land)', () => {
+  const H = mk({ me: ['Cosmium Confluence', 'Captivating Cave'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cc = H.put('me:Captivating Cave', 'library'); H.settle();
+  H.cast('me:Cosmium Confluence', { pool: 'GCCCC', modes: [0, 1, 1] });
+  check('the Cave on the battlefield', cc.zone === 'battlefield', [cc.zone, H.log(/Confluence|Cave|search/i, 6)]);
+  check('6 counters, a 6/6 creature', (cc.counters['+1/+1'] || 0) === 6 && g.isCreature(cc) && H.pt('me:Captivating Cave') === '6/6', [cc.counters, H.pt('me:Captivating Cave')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
