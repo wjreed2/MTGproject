@@ -374,7 +374,11 @@ function read(e, a, def) {
   if (rd.to && rd.to.k === 'those') {
     const sib = listOf((a && a.effects) || [], []), at = sib.indexOf(e);
     const prev = sib.slice(0, Math.max(0, at)).reverse().find(x => x.target && x.target.object && x.target.object.all && !/^those\b/.test(lc(x.target.object.text)));
-    if (prev) rd.to = { k: 'those', group: prev.target.object }; else { rd.unread = (pick && pick.x) || own || 'those permanents'; rd.form = 'unread'; }
+    // T326: "Untap any number of target creatures. Prevent all combat damage that would be dealt to and dealt by those creatures
+    // this turn." (Energy Arc): "those" are the targets of the effect just before it (effects.js prevent_damage: its picks)
+    const pa = !prev && at > 0 ? sib[at - 1] : null;
+    if (pa && pa.target && pa.target.object && (pa.target.n_targets || pa.target.up_to) && /\btarget\b/.test(lc(pa.target.object.text || pa.text || '')) && !pa.target.object.all) { rd.to = { k: 'those', aimed: true }; Object.defineProperty(rd.to, 'src', { value: pa, enumerable: false }); }
+    else if (prev) rd.to = { k: 'those', group: prev.target.object }; else { rd.unread = (pick && pick.x) || own || 'those permanents'; rd.form = 'unread'; }
   }
   // an effect of a spell or of an ability that resolves is for the turn only when its words say so
   if (rd.form === 'shield' && rd.dur !== 'turn' && rd.dur !== 'next' && !rd.pool && !rd.once) { rd.unread = (pick && pick.x) || own; rd.form = 'unread'; }

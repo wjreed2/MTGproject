@@ -9324,5 +9324,17 @@ row('Barbed Wire: at op\'s upkeep its trigger deals 1 to op; I answer with {2}: 
     check('no gaps', H.skips().length === 0, H.skips());
   }
 });
+console.log('"…those creatures" after an effect with targets: its targets (read/prevent_damage.js to those aimed)');
+row('Energy Arc on my tapped Hill Giant: untapped; it attacks, op\'s Gray Ogre blocks: no combat damage to or by the Giant (both live); without it the Ogre dies', () => {
+  for (const arc of [true, false]) {
+    const H = mk({ me: ['Energy Arc', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+    const hg = H.put('me:Hill Giant'), go = H.put('op:Gray Ogre'); H.settle();
+    let untapped = null;
+    H.turn('me', { main1: () => { if (!arc) return; hg.tapped = true; H.cast('me:Energy Arc', { pool: 'WU', aim: 'me:Hill Giant', keepTurn: true }); untapped = !hg.tapped; }, attack: [['me:Hill Giant', 'op']], main2: () => {} }, { op: { blocks: { 'op:Gray Ogre': 'me:Hill Giant' } } });
+    if (arc) check('untapped; both live, no damage', untapped && hg.zone === 'battlefield' && go.zone === 'battlefield' && !hg.damage && !go.damage, [untapped, hg.zone, go.zone, hg.damage, go.damage, H.log(/Arc|prevent|damage|untap/i, 6)]);
+    else check('the Ogre dies', go.zone === 'graveyard', [go.zone, H.log(/damage/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
