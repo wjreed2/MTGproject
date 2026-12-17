@@ -15630,5 +15630,16 @@ row("my Lightning Bolt leaves my graveyard: +1; my Gray Ogre leaves: nothing; op
   check('no more for the Ogre or op\'s Bolt', ((m.counters || {})['+1/+1'] || 0) === c0 + 1, [m.counters]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Give // Take: "Remove all +1/+1 counters from target creature you control. Draw that many cards." (read/remove_counter.js kind, target, all))
+console.log('Give // Take: Take: remove all +1/+1 counters from target creature you control, draw that many');
+row('Take on my Gray Ogre with three +1/+1 counters: none left, three cards drawn; its stun counter stays', () => {
+  const H = mk({ me: ['Give // Take', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const og = H.put('me:Gray Ogre'); og.counters = { '+1/+1': 3, stun: 1 }; H.settle();
+  const h0 = g.you.hand.length;
+  H.cast('me:Give // Take', { pool: ['U', 'C', 'C'], mode: 'back', aim: 'me:Gray Ogre' }); H.settle();
+  check('no +1/+1 counters; the stun counter stays', !(og.counters || {})['+1/+1'] && (og.counters || {}).stun === 1, [og.counters, H.log(/Take|counter|draw/i, 6)]);
+  check('three cards drawn', g.you.hand.length === h0 + 3, [g.you.hand.length - h0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

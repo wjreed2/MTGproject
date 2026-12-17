@@ -6008,6 +6008,7 @@ const OPS = {
       g.note(`    removes ${done.length ? done.map(([k, m]) => m + ' ' + k).join(', ') + ' counter' + (done.reduce((a, d) => a + d[1], 0) === 1 ? '' : 's') : 'no counters'} from ${o.def.name}`);
       if (done.length) did = true;
     }
+    ctx.amount = ctx.removedCounters;   // T326 (Give // Take: "Draw that many cards"): what was really removed
     return did;
   },
   /**
