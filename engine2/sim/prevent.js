@@ -62,6 +62,7 @@ function condOk(sh) {
   if (c === 'your_turn') return !h.table || h.table.active === h;
   if (c.startsWith('counter:')) return !!o && !!o.counters && o.counters[c.slice(8)] > 0;
   if (c.startsWith('life>=')) return h.you.life >= +c.slice(6);
+  if (c === 'each_colour') return ['W', 'U', 'B', 'R', 'G'].every(k => h.bf.some(x => !x.phasedOut && (h.chars(x).colors || x.def.colors || []).includes(k)));   // T326 (Spirit of Resistance)
   return false;
 }
 /** Is the recipient (rec.obj a permanent, rec.pl a player's game) one this shield protects? */

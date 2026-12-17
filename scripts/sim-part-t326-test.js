@@ -15727,5 +15727,16 @@ for (const hb of [true, false]) row(`op Counterspells Demonfire: ${hb ? "hellben
   check(hb ? "can't be countered, op lost 2" : 'countered, op lost nothing', o.you.life === l0 - (hb ? 2 : 0) && (H.log(/Demonfire is countered/, 20).length > 0) === !hb, [l0 - o.you.life, H.log(/Demonfire|counter/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Spirit of Resistance: "As long as you control a permanent of each color, prevent all damage that would be dealt to you."
+// (read/prevent_damage.js cond 'each_colour', prevent.js condOk: asked as the damage would be dealt))
+console.log('Spirit of Resistance: with a permanent of each color, prevent all damage to me');
+for (const all of [true, false]) row(`op Bolts me; I control ${all ? 'white, blue, black, red and green permanents: prevented' : 'no blue permanent: 3 dealt'}`, () => {
+  const H = mk({ me: ['Spirit of Resistance', 'Wind Drake', 'Walking Corpse', 'Hill Giant', 'Llanowar Elves'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Spirit of Resistance'); if (all) H.put('me:Wind Drake'); H.put('me:Walking Corpse'); H.put('me:Hill Giant'); H.put('me:Llanowar Elves'); H.settle();
+  const l0 = g.you.life;
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me' }); H.settle();
+  check(all ? 'no life lost' : 'lost 3', g.you.life === l0 - (all ? 0 : 3), [l0 - g.you.life, H.log(/Bolt|prevent|damage/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
