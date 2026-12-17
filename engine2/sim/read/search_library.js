@@ -661,6 +661,8 @@ function read(e, a, def, done) {
         const rv = before.filter(x => x.op === 'reveal').pop(), rw = rv ? String(rv.text || at).toLowerCase() : '';
         const hp = rv && rv.rd && rv.rd.form === 'hand' && rv.rd.rider === 'search_library' && /\byou choose (a|an) (nonland card|card other than a basic land card|card) from it\b/.exec(rw);
         if (hp) { rd.sameRef = 'handPick'; rd.handPick = { nonland: hp[2] === 'nonland card', notBasicLand: hp[2] === 'card other than a basic land card' }; }
+        // T326 (Infernal Tutor): "Reveal a card from your hand." just before: the searcher picks and reveals one of their own hand
+        else if (rv && /^reveal a card from your hand\.?$/i.test(String(rv.text || '').trim())) rd.sameRef = 'ownReveal';
         else rd.unread = 'search qualifier: with the same name as that card (no record of that card)';
       }
     }

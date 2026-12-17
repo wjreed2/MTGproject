@@ -165,6 +165,9 @@ function classify(e, rd, w0, at, def, a) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   rd.when = 'now';
+  // T326 (Harness Infinity): "Exchange your hand and graveyard." filed as a discard and a return: the return does the exchange (no
+  // card is discarded: read/reanimate.js 'exchange_zones')
+  if (/^exchange your (?:hand|graveyard|library) and (?:hand|graveyard|library)\.?$/.test(lc(e.text).trim()) && a && (a.effects || []).some(x => x && x !== e && x.op === 'return_from_gy' && /^exchange your\b/i.test(String(x.text || '').trim()))) return set('by', { by: 'exchange_zones' });
   // "The next time you would draw a card this turn, each opponent discards a card instead" (Words of Waste): the condition is the
   // one-shot draw replacement (read/branch.js next_draw, effects.js); the effect is what follows it
   if (cond === 'the next time you would draw a card this turn' && w && w.startsWith(cond + ', ')) w = w.slice(cond.length + 2).replace(/ instead$/, '');

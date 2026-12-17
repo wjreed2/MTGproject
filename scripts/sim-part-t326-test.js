@@ -16975,5 +16975,51 @@ row("Fang-Druid enters with only Llanowar Elves (an ability) around: nothing to 
   check('Llanowar Elves still in the graveyard', le.zone === 'graveyard' && g.you.hand.length === h0, [le.zone, h0, g.you.hand.length]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Harness Infinity: "Exchange your hand and graveyard. Exile Harness Infinity."; Morality Shift: "Exchange your graveyard and library.
+// Then shuffle your library." (read/reanimate.js exchange_zones: the data's discard / mill copies are its; nothing discarded or milled))
+console.log("Harness Infinity / Morality Shift: the two zones swap at once");
+row("Harness Infinity: hand (Gray Ogre, Hill Giant) and graveyard (Craw Wurm) swap; no discard; the spell exiled", () => {
+  const H = mk({ me: ['Harness Infinity', 'Gray Ogre', 'Hill Giant', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const o of g.you.hand.slice()) g.move(o, 'library');
+  const go = H.put('me:Gray Ogre', 'hand'), hg = H.put('me:Hill Giant', 'hand'), cw = H.put('me:Craw Wurm', 'graveyard'); H.settle();
+  H.cast('me:Harness Infinity', { keepTurn: true, pool: ['B', 'B', 'B', 'G', 'G', 'G', 'C'] });
+  const hi = [...g.you.exile, ...g.you.graveyard, ...g.you.hand].find(o => o.def.name === 'Harness Infinity');
+  check('Craw Wurm in hand; Gray Ogre and Hill Giant in the graveyard', cw.zone === 'hand' && go.zone === 'graveyard' && hg.zone === 'graveyard' && g.you.hand.length === 1, [cw.zone, go.zone, hg.zone, g.you.hand.map(o => o.def.name), H.log(/Harness|exchange/i, 4)]);
+  check('Harness Infinity exiled', hi && hi.zone === 'exile', hi && hi.zone);
+  check('nothing discarded', !H.log(/discard/i, 8).length, H.log(/discard/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Morality Shift: graveyard (Craw Wurm) and library swap; the library is the old graveyard plus nothing else", () => {
+  const H = mk({ me: ['Morality Shift', 'Craw Wurm', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cw = H.put('me:Craw Wurm', 'graveyard'); H.settle();
+  const lib0 = g.you.library.slice();
+  H.cast('me:Morality Shift', { keepTurn: true, pool: ['B', 'B', 'B', 'C', 'C', 'C', 'C', 'C'] });
+  check('Craw Wurm the only library card; the old library in the graveyard', g.you.library.length === 1 && g.you.library[0] === cw && lib0.every(o => o.zone === 'graveyard'), [g.you.library.map(o => o.def.name), lib0.map(o => o.zone), H.log(/Morality|exchange/i, 4)]);
+  check('nothing milled', !H.log(/\bmill/i, 8).length, H.log(/mill/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Infernal Tutor: "Reveal a card from your hand. Search your library for a card with the same name as that card, reveal it, put it
+// into your hand, then shuffle. Hellbent — If you have no cards in hand, instead search your library for a card, ..." (read/reveal.js
+// by 'search_library'; read/search_library.js sameRef 'ownReveal'))
+console.log("Infernal Tutor: reveal a card from hand, fetch another of that name; hellbent: any card");
+for (const ai of [true, false]) row(`Gray Ogre in hand, another Gray Ogre in the library: it comes to hand, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Infernal Tutor', 'Gray Ogre', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me');
+  for (const o of g.you.hand.slice()) g.move(o, 'library');
+  const [a, b] = g.you.library.filter(o => o.def.name === 'Gray Ogre'); g.move(a, 'hand'); H.settle();
+  if (!ai) H.ans.cards = ['Gray Ogre'];
+  H.cast('me:Infernal Tutor', { keepTurn: true, pool: ['B', 'C'] });
+  check('both Gray Ogres in hand', a.zone === 'hand' && b.zone === 'hand', [a.zone, b.zone, g.you.hand.map(o => o.def.name), H.log(/Infernal|reveal|search/i, 6), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Infernal Tutor hellbent (empty hand): any card from the library", () => {
+  const H = mk({ me: ['Infernal Tutor', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const o of g.you.hand.slice()) g.move(o, 'library'); H.settle();
+  H.cast('me:Infernal Tutor', { keepTurn: true, pool: ['B', 'C'] });
+  check('one card in hand', g.you.hand.length === 1, [g.you.hand.map(o => o.def.name), H.log(/Infernal|search|hellbent/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

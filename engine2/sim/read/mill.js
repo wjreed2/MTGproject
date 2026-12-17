@@ -90,6 +90,8 @@ function classify(e, rd, w0, a, def) {
   let w = w0.replace(/\s+/g, ' ').trim().replace(/^[+−–-]?(?:\d+|x): /, ''), m0;   // (a loyalty ability's cost)
   const set = (form, extra) => Object.assign(rd, { form }, extra || {});
   const unread = why => set('unread', { unread: why || w || '(no words)' });
+  // T326 (Morality Shift): "Exchange your graveyard and library." filed as a mill and a return: the return does the exchange (read/reanimate.js 'exchange_zones')
+  if (/^exchange your (?:hand|graveyard|library) and (?:hand|graveyard|library)\.?$/.test(String(e.text || '').toLowerCase().trim()) && a && (a.effects || []).some(x => x && x !== e && x.op === 'return_from_gy' && /^exchange your\b/i.test(String(x.text || '').trim()))) return set('by', { by: 'exchange_zones' });
   if (!w) return unread('(no words)');
   // the leading glue the data keeps: "then", "and", "if you do,", an "if …," the data holds as the effect's condition
   for (let i = 0; i < 3; i++) w = w.replace(/^(?:then|and|if you do,)\s+/, '').replace(/^if [^,]+, (?=(?:you may )?(?:put|mill))/, m => (e.condition ? '' : m));

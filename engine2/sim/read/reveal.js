@@ -293,6 +293,9 @@ function classify(e, rd, w0, at, a, def) {
     if (dr && !dr.unread && dr.revealN !== undefined) return set('by', { by: 'discard' });
     let xr = null; try { xr = nx && nx.op === 'exile' ? require('./exile').read(nx, a, def) : null; } catch (_) { xr = null; }
     if (xr && !xr.unread && xr.form === 'hand' && xr.revealN !== undefined) return set('by', { by: 'exile' });
+    // T326 (Infernal Tutor): "Reveal a card from your hand. Search your library for a card with the same name as that card": the
+    // search picks and reveals it (read/search_library.js sameRef 'ownReveal')
+    if (/^reveal a card from your hand$/.test(w) && nx && nx.op === 'search_library' && /\bwith the same name as that card\b/i.test(String(nx.text || ''))) return set('by', { by: 'search_library' });
     return unread(w);
   }
   // T326 (Psychotic Episode): "Target player reveals their hand and the top card of their library. You choose a card revealed

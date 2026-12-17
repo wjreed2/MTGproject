@@ -6393,6 +6393,14 @@ const OPS = {
           const pk = pool.length ? ((g.pilot.chooseFromHand ? g.pilot.chooseFromHand(g, lib, pool, 1, { src: ctx.src, forName: true }) : pool.slice(0, 1)) || [])[0] : null;
           if (!pk) { g.note(`    no card chosen from ${lib.name}'s hand: nothing to search for`); continue; }
           g.note(`    ${g.name} chooses ${pk.def.name} from ${lib.name}'s hand`); env.sameName = (pk.frontDef || pk.def).name;
+        } else if (rd.sameRef === 'ownReveal') {   // T326 (Infernal Tutor): a card of the searcher's own hand, revealed; its name
+          const pool = g.you.hand.filter(o => o && o.def && o !== ctx.src);
+          const nm = o => (o.frontDef || o.def).name, inLib = o => g.you.library.some(x => (x.frontDef || x.def).name === nm(o));
+          // the AI: one with a copy left in the library, the one it most wants to draw again; a person chooses
+          const pk = !pool.length ? null : g.isHuman ? ((g.pilot.chooseFromHand ? g.pilot.chooseFromHand(g, g, pool, 1, { src: ctx.src, forName: true }) : pool.slice(0, 1)) || [])[0]
+            : (g.pilot.chooseCards ? g.pilot.chooseCards(g, pool.filter(inLib).length ? pool.filter(inLib) : pool, 1, 'hand') || [] : pool)[0];
+          if (!pk) { g.note('    no card in hand to reveal: nothing to search for'); continue; }
+          g.revealed([pk], 'hand'); g.note(`    reveals ${pk.def.name} from hand`); env.sameName = nm(pk);
         } else if (rd.sameRef === 'all') { env.sameNames = new Set(prior.filter(o => o && o.def).map(o => (o.frontDef || o.def).name)); if (!env.sameNames.size) { g.note('    nothing was exiled: nothing to search for'); continue; } }
         else {
           if (!sameRef || !sameRef.def) { g.skip(cardName(ctx), 'search: no "that card" on record for the same name'); continue; }
@@ -12974,6 +12982,15 @@ function gyReturn(g, e, ctx) {
 
   if (!rd || rd.form === 'unread' || !rd.form) return skip(g, ctx, 'graveyard return not read: ' + String((rd && rd.unread) || e.text || '').slice(0, 100));
   if (rd.form === 'by') return false;
+  if (rd.form === 'exchange_zones') {   // T326 (Harness Infinity, Morality Shift: read/reanimate.js): the two zones swap at once
+    if (ctx.announcing) return false;
+    const [z1, z2] = rd.z, a1 = g.you[z1].filter(o => o !== ctx.src), a2 = g.you[z2].filter(o => o !== ctx.src);
+    for (const o of a1) g.move(o, z2);
+    for (const o of a2) if (o.zone === z2) g.move(o, z1);
+    if (rd.shuffle) g.shuffle(g.you.library);
+    g.note(`    exchanges ${z1} (${a1.length}) and ${z2} (${a2.length})`);
+    return a1.length + a2.length > 0;
+  }
   // e2 (Queen Kayla bin-Kroog, read/reanimate.js 'mv_ladder'): up to one card of each mana value among those discarded this way
   if (rd.form === 'mv_ladder') {
     if (ctx.announcing) return false;

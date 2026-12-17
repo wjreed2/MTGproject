@@ -94,6 +94,11 @@ function read(e, a, def, cl) {
     if (e.rd && e.rd.key === key) return e.rd;
   }
   const own = lc(e.text).replace(/\.$/, '');
+  // T326 (Harness Infinity, Morality Shift): "Exchange your hand and graveyard." / "Exchange your graveyard and library. Then shuffle
+  // your library.": every card of each zone goes to the other at once, nothing discarded or milled (effects.js gyReturn
+  // 'exchange_zones'); the data's discard / mill of the same words is this one's
+  { const xm = /^exchange your (hand|graveyard|library) and (hand|graveyard|library)(\. then shuffle your library)?$/.exec(own);
+    if (xm && xm[1] !== xm[2] && (xm[1] === 'graveyard' || xm[2] === 'graveyard')) { const r = { key, form: 'exchange_zones', z: [xm[1], xm[2]], shuffle: !!xm[3] || xm[1] === 'library' || xm[2] === 'library' }; e.rd = r; return r; } }
   // T326 (Fang-Druid Summoner): "search your library and/or graveyard for …" filed again as a return of its graveyard half ("and/or
   // graveyard for …"): the search's (read/search_library.js zones library + graveyard)
   if (/^and\/or graveyard for\b/.test(own) && a && listOf(a.effects || [], []).some(x => x && x !== e && x.op === 'search_library' && /\bsearch your library and\/or graveyard\b/i.test(String(x.text || '')))) { const r = { key, form: 'by', by: 'search_library' }; e.rd = r; return r; }
