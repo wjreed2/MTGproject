@@ -550,5 +550,24 @@ row('Monument to Perfection', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Churning Reservoir: its Goblin only after an oil counter left one of your permanents, or an oiled permanent hit a graveyard, this turn');
+for (const how of ['removed', 'died']) row('Churning Reservoir (' + how + ')', () => {
+  const H = mk({ me: ['Churning Reservoir', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const cr = H.put('me:Churning Reservoir'), rec = cr.def.activated[0];
+  const hg = H.put('me:Hill Giant'), og = H.put('op:Gray Ogre');
+  H.t.active = g; g.phase = 'main1';
+  const pool = () => { g.you.pool.length = 0; g.you.pool.push('C', 'C'); };
+  pool(); check('not yet this turn', !g.activatable(cr, rec));
+  if (how === 'removed') { hg.counters = { oil: 1 }; H.settle(); hg.counters.oil = 0; g.counterCheck(); H.settle(); }
+  else { og.counters = { oil: 1 }; op.move(og, 'graveyard'); H.settle(); }
+  pool(); check(how === 'removed' ? 'an oil counter removed from your Giant: yes' : "the opponent's oiled Ogre to the graveyard: yes", !!g.activatable(cr, rec));
+  H.activate('me:Churning Reservoir', 0, { pool: ['C', 'C'] });
+  check('a 1/1 Phyrexian Goblin', g.bf.some(o => /Goblin/.test(o.def.name)), H.bf('me'));
+  H.turn('op', {}); H.t.active = g; cr.tapped = false;
+  pool(); check('another turn: not again', !g.activatable(cr, rec));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

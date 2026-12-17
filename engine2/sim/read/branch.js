@@ -358,6 +358,9 @@ const READ = [
     if (w[2] === 'fewer' && num(w[0]) != null) return { k: 'hand', cmp: '<=', n: num(w[0]) };
     return null;
   }],
+  // e2 (Churning Reservoir): "if an oil counter was removed from a permanent you controlled this turn or a permanent with an oil
+  // counter on it was put into a graveyard this turn": this player's removals, any player's permanent (filter.js 'ctr_moved')
+  [/^if an? ([a-z]+) counter was removed from a permanent you controlled this turn or a permanent with an? \1 counter on it was put into a graveyard this turn$/, m => ({ k: 'ctr_moved', kind: m[1] })],
   // e2 (Monument to Perfection): "if there are nine or more lands with different names among the basic, Sphere, and Locus lands you
   // control": the distinct names among your lands of those kinds (basic a supertype, the rest subtypes; filter.js 'distinct_lands')
   [/^if there are (\w+) or more lands with different names among the ((?:[a-z]+, )+and [a-z]+|[a-z]+ and [a-z]+) lands you control$/, m => {
