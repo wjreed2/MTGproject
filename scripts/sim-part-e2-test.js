@@ -679,5 +679,17 @@ row('Sygg, Wanderwine Wisdom', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Mysterious Egg: whenever this creature mutates, a +1/+1 counter on it");
+row('Mysterious Egg', () => {
+  const H = mk({ me: ['Mysterious Egg', 'Gemrazer'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const egg = H.put('me:Mysterious Egg'); H.settle();
+  check('no counter as it enters', !((egg.counters || {})['+1/+1']));
+  const r = H.cast('me:Gemrazer', { mode: 'mutate', aim: 'me:Mysterious Egg' });
+  const host = g.bf.find(o => o.mutated || (o.merged && o.merged.length)) || egg;
+  check('mutated onto the Egg: a +1/+1 counter', !!r && ((host.counters || {})['+1/+1'] || 0) === 1, [!!r, host.def.name, host.counters, H.log(/mutate|counter/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
