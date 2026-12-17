@@ -3027,6 +3027,12 @@ const OPS = {
     const rd = RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'replace' || rd.form === 'hideaway' || rd.form === 'stack_instead') return false;   // read and done elsewhere
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'exile: ' + rd.unread); }
+    if (rd.form === 'enter_exile_turn') {   // e2 (read/exile.js, Mistcaller): the rest of this turn (Game#move reads Table#enterExileTurn)
+      if (ctx.announcing) return false;
+      const T = g.table; if (!T) return skip(g, ctx, 'exile: a creature entering without being cast, with no table');
+      T.enterExileTurn = { key: T.turnId(), nontoken: !!rd.nontoken, src: ctx.src || null };
+      g.note(`    this turn, ${rd.nontoken ? 'nontoken ' : ''}creatures that would enter without being cast are exiled instead`); return true;
+    }
     if (rd.form === 'looked_rest') {   // T326 (Plunge into Darkness): the cards looked at that are still on the library
       if (ctx.announcing) return false;
       const rest = (ctx.revealedWay || []).filter(o => o && o.zone === 'library' && g.you.library.includes(o));
@@ -7817,6 +7823,14 @@ const OPS = {
     const rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
     // "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): read/prevent_damage.js readUnprev, prevent.js
     // Call for Aid (read/restriction.js): "You can't attack that player this turn" / "You can't sacrifice those creatures this turn"
+    if (rd.form === 'attack_tax_turn') {   // e2 (War Tax, Sivitri; read/restriction.js rd.tax): a cost to attack, this turn or until your next turn
+      if (ctx.announcing) return false;
+      const T = g.table, tx = rd.tax || {}, n = tx.x ? Math.max(0, ctx.x || 0) : 0; if (!T) return false;
+      if (!n && !tx.life) return true;
+      T.attackTaxTurn = (T.attackTaxTurn || []).filter(t => T.taxLive(t)).concat({ n, life: tx.life || 0, vs: tx.you ? g : null, src: ctx.src, turn: tx.dur === 'turn' ? T.turnId() : null, seq: g.turnSeq || 0 });
+      T.epoch = (T.epoch || 0) + 1;
+      g.note(`    ${tx.dur === 'turn' ? 'this turn' : 'until your next turn'}, creatures can't attack ${tx.you ? 'you ' : ''}unless their controller pays ${n ? '{' + n + '}' : tx.life + ' life'} for each`); return true;
+    }
     if (rd.form === 'block_tax_turn') {   // T326 (War Cadence, read/restriction.js): {X} to block with each creature, the rest of this turn
       if (ctx.announcing) return false;
       const T = g.table, n = Math.max(0, ctx.x || 0); if (!T || !n) return !!T;

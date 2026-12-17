@@ -340,5 +340,78 @@ row('Dawnhand Dissident', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Mistcaller: sacrifice: until end of turn, a nontoken creature that would enter without being cast is exiled instead");
+row('Mistcaller', () => {
+  const H = mk({ me: ['Mistcaller'], op: ['Raise Dead', 'Hill Giant', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const op = H.G('op');
+  H.put('me:Mistcaller');
+  check('activated (sacrificed)', H.activate('me:Mistcaller', 0) === true && H.ref('me:Mistcaller').o == null, H.log(/Mistcaller/, 3));
+  const bears = H.put('op:Hill Giant', 'graveyard');
+  op.move(bears, 'battlefield'); H.settle();
+  check('a creature put onto the battlefield from a graveyard is exiled', bears.zone === 'exile', bears.zone);
+  const elves = H.cast('op:Llanowar Elves');
+  check('a cast creature enters', elves && elves.zone === 'battlefield', elves && elves.zone);
+  const tok = op.createToken(require('../engine2/sim').cards.tokenDef({ name: 'Soldier', types: 'Creature — Soldier', pt: '1/1', colors: ['W'] })); H.settle();
+  check('a creature token enters (nontoken only)', op.bf.some(o => o.def.name === 'Soldier'), op.bf.map(o => o.def.name));
+  H.turn('op', {});
+  op.move(bears, 'graveyard'); const b2 = H.put('op:Hill Giant', 'battlefield');
+  check('next turn: it enters', b2.zone === 'battlefield', b2.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("War Tax: this turn, creatures can't attack unless their controller pays {X} for each attacking creature");
+row('War Tax', () => {
+  const H = mk({ me: ['War Tax'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'), me = H.G('me');
+  H.put('me:War Tax');
+  H.t.active = op;
+  check('activated for X=2 on their turn', H.activate('me:War Tax', 0, { x: 2, pool: ['U', 'C', 'C'], keepTurn: true }) === true, H.log(/War Tax/, 3));
+  H.put('op:Hill Giant').sick = false; H.put('op:Gray Ogre').sick = false;
+  const life = me.you.life;
+  op.you.pool.length = 0; op.you.pool.push('C', 'C');
+  const att = H.t.payAttackTax(op, (() => { op.attackPlan = new Map([[H.ref('op:Hill Giant').o, op.opps.find(p => p.game === me)], [H.ref('op:Gray Ogre').o, op.opps.find(p => p.game === me)]]); return [...op.attackPlan.keys()]; })());
+  check('two mana pays for one attacker only', att.length === 1 && op.you.pool.length === 0, [att.map(o => o.def.name), op.you.pool]);
+  H.turn('op2', {});
+  check('next turn: no tax', H.t.attackTax(op, me) === 0, H.t.attackTax(op, me));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Sivitri, Dragon Master +1: until your next turn, creatures attacking you cost 2 life each");
+row('Sivitri', () => {
+  const H = mk({ me: ['Sivitri, Dragon Master'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'), me = H.G('me'), op2 = H.G('op2');
+  H.put('me:Sivitri, Dragon Master');
+  check('+1 activated', H.activate('me:Sivitri, Dragon Master', 0, { loyalty: true }) === true, H.log(/Sivitri/, 3));
+  H.put('op:Hill Giant').sick = false; H.put('op:Gray Ogre').sick = false;
+  check('attacks on op2 untaxed', H.t.attackTax(op, op2) === 0);
+  const life = op.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me'], ['op:Gray Ogre', 'me']] });
+  check('each attacker on you costs 2 life', op.you.life === life - 4, [life, op.you.life, H.log(/life|attack/, 6)]);
+  op.you.life = 3; op.you.pool.length = 0;
+  H.turn('op', { attack: [['op:Hill Giant', 'me'], ['op:Gray Ogre', 'me']] });
+  check('with 3 life: only one attacks', op.you.life === 1, [op.you.life, H.log(/life|attack/, 6)]);
+  H.turn('me', {});
+  check('your next turn: over', H.t.attackTax(op, me) === 0, H.t.attackTax(op, me));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Awesome Presence: enchanted creature can't be blocked unless defending player pays {3} for each creature blocking it");
+for (const paid of [true, false]) row('Awesome Presence (' + (paid ? 'paid' : 'not paid') + ')', () => {
+  const H = mk({ me: ['Awesome Presence', 'Hill Giant'], op: ['Gray Ogre', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const op = H.G('op');
+  const hg = H.put('me:Hill Giant'); hg.sick = false;
+  H.ans.aura = 'Hill Giant'; H.aim(H.G('me'), hg);
+  const ap = H.cast('me:Awesome Presence', { aim: hg });
+  check('attached to the Giant', ap && ap.attachedTo === hg, ap && ap.attachedTo && ap.attachedTo.def.name);
+  check('not made unblockable', !H.G('me').hasKw(hg, 'unblockable'));
+  H.put('op:Gray Ogre'); H.put('op:Llanowar Elves');
+  if (paid) for (const l of ['Forest', 'Plains', 'Island', 'Swamp', 'Mountain']) H.put('op:' + l);   // five lands and the Elves: {6}
+  const life = op.you.life;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] }, { op: { blocks: paid ? { 'op:Gray Ogre': 'me:Hill Giant' } : { 'op:Gray Ogre': 'me:Hill Giant', 'op:Llanowar Elves': 'me:Hill Giant' } } });
+  if (paid) check('paid {3}: the Ogre blocks, no damage through', op.you.life === life && /pay \{3\} to block Hill Giant/.test(H.log(/pay/, 4).join(' ')), [op.you.life, H.log(/pay|block/, 6)]);
+  else check('unpaid: the Giant is not blocked', op.you.life === life - 3, [op.you.life, H.log(/pay|block/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

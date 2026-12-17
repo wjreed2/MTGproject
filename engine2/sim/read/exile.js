@@ -133,6 +133,10 @@ function classify(e, rd, w, at, def, a) {
   // T326 (Selective Obliteration): "Each player chooses a color. Then exile each permanent unless it's colorless or it's only the
   // color its controller chose." (effects.js: each player's choice, then the permanents that are some other colour)
   if (/^each player chooses a colou?r\. then exile each permanent unless it'?s colou?rless or it'?s only the colou?r its controller chose$/.test(w)) { rd.form = 'colour_keep'; rd.ownQual = true; return; }
+  // e2 (Mistcaller): an ability's "Until end of turn, if a nontoken creature would enter and it wasn't cast, exile it instead":
+  // the replacement for the rest of the turn (effects.js: Table#enterExileTurn, as a spell's is: Game#move), its condition and all
+  { const m = /^until end of turn, if a (nontoken )?creature would enter(?: the battlefield)? and it wasn'?t cast, exile it instead$/.exec(w);
+    if (m && a && a.kind !== 'replacement' && def && def.isPermanent !== false) { rd.form = 'enter_exile_turn'; rd.nontoken = !!m[1]; rd.condRead = true; return; } }
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
   // T167: "exile target player's graveyard" filed with no zone (Grey Host Reinforcements): the whole graveyard, not a permanent
   const from = e.zone_from || f.zone || (/^exile (?:target (?:player|opponent)|that player|each opponent)'?s? graveyards?$/.test(w) ? 'graveyard' : null);

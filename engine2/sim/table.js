@@ -714,12 +714,17 @@ class Table {
     return out;
   }
   /** Mana per creature seat `ag` must pay to attack seat `dg` (Propaganda, Ghostly Prison). */
-  attackTax(ag, dg) { let n = 0; for (const { l, s, o } of this.locksOn(ag)) if (l.kind === 'attack_tax' && s === dg) n += l.n + this.taxX(l, s, o) + (l.phy || []).length; return n; }
+  attackTax(ag, dg) { let n = 0; for (const { l, s, o } of this.locksOn(ag)) if (l.kind === 'attack_tax' && s === dg) n += l.n + this.taxX(l, s, o) + (l.phy || []).length; for (const t of this.taxesTurn(dg)) n += t.n + (t.life ? 1 : 0); return n; }
+  /** e2 (War Tax, Sivitri; effects.js attack_tax_turn): the attack costs made by abilities still in force, on attacks against `dg`. */
+  taxLive(t) { return t.turn ? t.turn === this.turnId() : !!t.vs && !t.vs.eliminated && (t.vs.turnSeq || 0) === t.seq; }
+  taxesTurn(dg) { return (this.attackTaxTurn || []).filter(t => this.taxLive(t) && (!t.vs || t.vs === dg)); }
+  /** e2: the life per attacker those cost (Sivitri: "pays 2 life for each of those creatures"). */
+  attackTaxLife(ag, dg) { return this.taxesTurn(dg).reduce((a, t) => a + (t.life || 0), 0); }
   /** T45: a tax's X counted on the lock owner's side ("where X is the number of enchantments you control", Sphere of Safety). */
   taxX(l, s, o) { if (l.xDomain) return ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => s.bf.some(b => s.isLandObj(b) && F.hasSub(s, b, t))).length;   // T215: domain (Collective Restraint)
     return l.xCount ? s.bf.filter(b => F.matches(s, { types: [l.xCount] }, b, o)).length : 0; }
   /** T34: the tax per attacker as a cost: generic {N}s and Phyrexian pips (Norn's Annex {W/P}: Game#phyChoice, {W} or 2 life). */
-  attackTaxCost(ag, dg) { let s = ''; for (const { l, s: o, o: x } of this.locksOn(ag)) if (l.kind === 'attack_tax' && o === dg) { const n = l.n + this.taxX(l, o, x); if (n) s += '{' + n + '}'; for (const c of l.phy || []) s += '{' + c + '/P}'; } return parseCost(s); }
+  attackTaxCost(ag, dg) { let s = ''; for (const { l, s: o, o: x } of this.locksOn(ag)) if (l.kind === 'attack_tax' && o === dg) { const n = l.n + this.taxX(l, o, x); if (n) s += '{' + n + '}'; for (const c of l.phy || []) s += '{' + c + '/P}'; } for (const t of this.taxesTurn(dg)) if (t.n) s += '{' + t.n + '}'; return parseCost(s); }
   /**
    * T28: mana seat `dg` pays for each creature it blocks with (509.1d): Archangel of Tithes' "As long as this creature is
    * attacking, creatures can't block unless their controller pays {1} for each of those creatures" (lock block_tax, read/
@@ -788,6 +793,34 @@ class Table {
     }
     return out;
   }
+  /** e2 (Awesome Presence; read/restriction.js 'blocked_tax'): the mana per blocker to block attacker `a`, and what asks it. */
+  blockedTaxOf(a) {
+    let n = 0; const srcs = [];
+    const RSx = require('./read/restriction');
+    const look = (o, who) => { for (const ab of (o.def.abilities || [])) if (ab && ab.kind === 'static') for (const e of ab.effects || []) if (e && e.op === 'restriction') { const rd = RSx.of(e, ab, 'static'); if (rd && rd.form === 'blocked_tax' && rd.who === who) { n += rd.n; srcs.push(o); } } };
+    if (!a.neutered) look(a, 'self');
+    for (const s of this.games) if (!s.eliminated) for (const o of s.bf) if (o.attachedTo === a && !o.neutered && !o.phasedOut) look(o, o.def.subLc && o.def.subLc.includes('equipment') ? 'equipped' : 'enchanted');
+    return { n, srcs };
+  }
+  /** e2: the defending player pays it for each creature blocking such an attacker (509.1d), or those blockers do not block it. */
+  payBlockedTax(dg, ag, plan) {
+    let out = plan;
+    for (const [a, bl] of plan) {
+      const { n, srcs } = this.blockedTaxOf(a); if (!n || !bl.length) continue;
+      const pp = planPayment({ generic: n * bl.length, pips: [] }, dg.you.pool, dg.sourcesFor(null).filter(x => !bl.includes(x.obj)));
+      const want = pp && (dg.pilot.payBlockSelfTax ? dg.pilot.payBlockSelfTax(dg, a, n * bl.length) !== false : true);
+      const name = srcs.map(o => o.def.name).join(', ');
+      if (want) { dg.pay(pp); dg.dirty(); dg.note(`  pay {${n * bl.length}} to block ${a.def.name} (${name})`); continue; }
+      dg.note(`  ${bl.map(b => b.def.name).join(', ')} do${bl.length > 1 ? '' : 'es'} not block ${a.def.name}: {${n * bl.length}} not paid (${name})`);
+      out = out.filter(p => p[0] !== a);
+    }
+    if (out === plan) return plan;
+    for (let guard = 0; guard < 20; guard++) {
+      const x = this.blockAllBad(dg, ag, [...new Set([].concat(...out.map(p => p[1])))]); if (!x) break;
+      out = out.map(([a, bl]) => [a, bl.filter(b => b !== x.b)]).filter(([a, bl]) => bl.length && !this.blockSetWhy(ag, a, bl));
+    }
+    return out;
+  }
   /** Pay the attack taxes, attacker by attacker; a creature whose tax cannot be paid stays home. */
   /**
    * P54g: attack caps (read/restriction.js lock attack_cap): "No more than N creatures can attack [you] each combat". `plan`
@@ -832,6 +865,8 @@ class Table {
       if (!n && !self) { out.push(a); continue; }
       const srcs = g.sourcesFor(null).filter(x => x.obj !== a), withSelf = c => c && self ? Object.assign({}, c, { generic: (c.generic || 0) + self }) : c;
       const cost = withSelf(n ? g.phyChoice(this.attackTaxCost(g, p.game), a, c => planPayment(withSelf(c), g.you.pool, srcs)) : { generic: 0, pips: [] });
+      const lifeTax = n ? this.attackTaxLife(g, p.game) : 0;   // e2 (Sivitri): life, payable only with that much (119.4)
+      if (lifeTax && cost) { cost.life = (cost.life || 0) + lifeTax; if (g.you.life < cost.life || g.lifeFrozen()) { g.note(`  ${a.def.name} does not attack: ${cost.life} life not paid`); g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; } }
       const plan = cost && planPayment(cost, g.you.pool, srcs);
       if (!plan) { if (self) g.note(`  ${a.def.name} does not attack: {${self}} not paid (its own rule)`); g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
       g.pay(plan);
@@ -1378,6 +1413,7 @@ class Table {
       { const kept = this.payBlockTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
       // T155: a blocker's own "can't block unless you pay {N} [for each +1/+1 counter on it]" (Qal Sisma Behemoth, Myr Prototype)
       { const kept = this.payBlockSelfTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
+      { const kept = this.payBlockedTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
       for (const [att, legal] of plan) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; b.foughtTurn = this.turnId(); (b.blockingAtts = b.blockingAtts || []).push(att); b.blockSplit = null; } dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
     }
     return out;
