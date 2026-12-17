@@ -15785,5 +15785,16 @@ row('only 8 power besides the Troll (a Craw Wurm and Grizzly Bears): it cannot b
   const g = H.G('me'); const tr = H.put('me:Mossbridge Troll'), w1 = H.put('me:Craw Wurm'), gb = H.put('me:Grizzly Bears'); H.settle();
   check('not activatable, nothing tapped', H.activate('me:Mossbridge Troll', 0, {}) === null && !w1.tapped && !gb.tapped && g.chars(tr).power === 5, [w1.tapped, gb.tapped, g.chars(tr).power]);
 });
+// (Profaner of the Dead: "When this creature exploits a creature, return to their owners' hands all creatures your opponents control
+// with toughness less than the exploited creature's toughness." (filter.js: the 'exploits' event's otherToughness, the run's ctx))
+console.log("Profaner of the Dead: exploit; when it exploits, bounce opponents' creatures with toughness less than the exploited one's");
+row("exploits Walking Corpse (toughness 2): op's Llanowar Elves (1) bounced, op2's Ornithopter (2) and op's Hill Giant (3) stay", () => {
+  const H = mk({ me: ['Profaner of the Dead', 'Walking Corpse'], op: ['Llanowar Elves', 'Hill Giant'], op2: ['Ornithopter'] }, { ai: true, cards });
+  const g = H.G('me'); const gb = H.put('me:Walking Corpse'), oe = H.put('op:Llanowar Elves'), hg = H.put('op:Hill Giant'), orn = H.put('op2:Ornithopter'); H.settle();
+  H.cast('me:Profaner of the Dead', { pool: ['U', 'U', 'C', 'C', 'C'] }); H.settle();
+  check('the Corpse sacrificed (exploited)', gb.zone === 'graveyard', [gb.zone, H.log(/exploit|sacrific/i, 4)]);
+  check("op's Elves in hand; the Giant and the Ornithopter stay", oe.zone === 'hand' && hg.zone === 'battlefield' && orn.zone === 'battlefield', [oe.zone, hg.zone, orn.zone, H.log(/return|hand|Profaner/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
