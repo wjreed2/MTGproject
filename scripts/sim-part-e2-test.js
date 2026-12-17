@@ -1783,5 +1783,20 @@ for (const low of [false, true]) row('Combustion Man' + (low ? ' (the controller
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Skullport Merchant: when it enters, create a Treasure; {1}{B}, sacrifice another creature or a Treasure: draw a card');
+row('Skullport Merchant', () => {
+  const H = mk({ me: ['Skullport Merchant', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sm = H.put('me:Skullport Merchant'); H.settle();
+  const tr = g.bf.find(x => /Treasure/.test(x.def.name));
+  check('it enters: a Treasure', !!tr, g.bf.map(x => x.def.name));
+  let h = g.you.hand.length; let r = H.activate('me:Skullport Merchant', 0, { pool: ['B', 'C'] });
+  check('sacrifice the Treasure: draw a card', r === true && g.you.hand.length === h + 1 && tr.zone !== 'battlefield', [r, g.you.hand.length - h]);
+  const hg = H.put('me:Hill Giant'); h = g.you.hand.length; r = H.activate('me:Skullport Merchant', 0, { pool: ['B', 'C'] });
+  check('sacrifice another creature (the Hill Giant): draw a card', r === true && g.you.hand.length === h + 1 && hg.zone === 'graveyard' && sm.zone === 'battlefield', [r, hg.zone, sm.zone]);
+  r = H.activate('me:Skullport Merchant', 0, { pool: ['B', 'C'] });
+  check('nothing else to sacrifice (not itself): it can\'t be activated', r === null && sm.zone === 'battlefield', [r, sm.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

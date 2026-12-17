@@ -1314,6 +1314,8 @@ function tokenForms(name, s, def) {
   // counters on (amount.js 'amassed', effects.js ctx.amassed), not a token of its own
   if (name === 'amass' && /\bwhere x is the amassed army'?s power\b/.test(s)) out.push('amassed');
   if (new RegExp('\\bsacrific(?:e|es|ed|ing) ' + NUMWORD + '?\\s?(?:untapped |tapped )?(?:[a-z]+ )?' + N + '\\b').test(s)) out.push('sacrifice');
+  // e2 (Skullport Merchant): "Sacrifice another creature or a Treasure": the cost's filter takes either (filter.js interpretText)
+  else if (new RegExp('\\bsacrific(?:e|es|ed|ing) (?:another |an? )?(?:creature|artifact|enchantment|land|planeswalker) or an? ' + N + '\\b').test(s)) out.push('sacrifice');
   if (new RegExp('\\b(?:for each|number of|the number of) (?:[a-z]+ )?' + N + '\\b').test(s)) out.push('count');
   if (new RegExp('\\bif you control (?:\\w+ or more|at least \\w+) ' + N + '\\b').test(s)) out.push('count');
   if (name === 'incubate' && /\bincubates? (?:\d+|x) x times\b/.test(s)) return [];   // P47: 'incubate 3 X times' (Progenitor Exarch): X is not carried to the trigger
