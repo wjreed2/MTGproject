@@ -3069,6 +3069,21 @@ row('Gutless Plunderer', () => {
   }
 });
 
+console.log('Selfless Glyphweaver // Deadly Vanity: exile it, your creatures gain indestructible; choose a creature or planeswalker, destroy all other creatures and planeswalkers');
+row('Selfless Glyphweaver', () => {
+  { const H = mk({ me: ['Selfless Glyphweaver', 'Hill Giant', 'Sol Ring'], op: ['Craw Wurm', 'Hill Giant'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const mine = H.put('me:Hill Giant'), sr = H.put('me:Sol Ring'), cw = H.put('op:Craw Wurm'), oh = H.put('op:Hill Giant');
+    H.put('me:Selfless Glyphweaver', 'hand'); H.cast('me:Selfless Glyphweaver', { mode: 'back', pool: ['B', 'B', 'B', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+    const left = [mine, cw, oh].filter(o => o.zone === 'battlefield');
+    check('Deadly Vanity: exactly one creature survives; Sol Ring (no creature or planeswalker) stays', left.length === 1 && sr.zone === 'battlefield', [left.map(o => o.def.name), sr.zone, H.log(/Vanity|keeps|destroy/, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Selfless Glyphweaver', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+    const gw = H.put('me:Selfless Glyphweaver'); H.put('me:Hill Giant'); gw.sick = false;
+    H.activate('me:Selfless Glyphweaver', 0, {}); H.settle();
+    check('exile it: it is exiled and Hill Giant gains indestructible', gw.zone === 'exile' && H.kws('me:Hill Giant').includes('indestructible'), [gw.zone, H.kws('me:Hill Giant')]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
