@@ -15312,5 +15312,21 @@ for (const ai of [true, false]) row(`X=2: three cards split, the fourth stays on
   check('an opponent chose (logged)', H.log(/separates: .*gives me/i, 4).length > 0, H.log(/separates/i, 4));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Jerren, Corrupted Bishop: "Whenever Jerren enters or another nontoken Human you control dies, you lose 1 life and create a 1/1 white
+// Human creature token." (read/trigger_leave.js: the dies half's own subject))
+console.log('Jerren, Corrupted Bishop: enters, or another nontoken Human of yours dies: lose 1 life, a 1/1 Human');
+for (const ai of [true, false]) row(`enters: 1 Human, -1 life; White Knight dies: another; the Human token dying: nothing, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Jerren, Corrupted Bishop // Ormendahl, the Corrupter', 'White Knight'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const wk = H.put('me:White Knight'); H.settle();
+  const toks = () => g.bf.filter(o => o.isToken && /Human/.test(o.def.name));
+  const l0 = g.you.life;
+  H.cast('me:Jerren, Corrupted Bishop // Ormendahl, the Corrupter', { pool: ['B', 'B', 'C'] }); H.settle();
+  check('enters: one Human token, 1 life lost', toks().length === 1 && g.you.life === l0 - 1, [toks().length, l0, g.you.life, H.log(/Jerren|Human/i, 6)]);
+  g.destroy(wk); H.settle();
+  check('White Knight dies: two Human tokens, 2 life lost', toks().length === 2 && g.you.life === l0 - 2, [toks().length, g.you.life, H.log(/Jerren|Human|White Knight/i, 6)]);
+  g.destroy(toks()[0]); H.settle();
+  check('a Human token dying: no trigger', toks().length === 1 && g.you.life === l0 - 2, [toks().length, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
