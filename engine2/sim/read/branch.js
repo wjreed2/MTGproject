@@ -1848,6 +1848,9 @@ function parse(def) {
         // T158: "Any player may activate this ability [but only during …]" filed as the effect's condition (Armageddon Clock): who
         // may activate it and when (read/any_activate.js, Game#activatable), read when that reader finds the ability it is about
         if (!e.rdCond && /^any player may activate this ability\b/i.test(String(e.condition.text || '').trim()) && ab && ab.kind === 'activated') { const r = require('./any_activate').of(ab, def); if (r && !r.oppsOnly) { try { Object.defineProperty(e, 'rdCond', { value: 'any_activate', enumerable: false, configurable: true, writable: true }); } catch (_) {} } }
+        // e2: "Create … token … . When that token leaves the battlefield, …" with the delayed trigger's effects filed under that
+        // condition (Mechtitan Core): the token's delayed trigger (effects.js create_token wrapper), not a test now
+        if (!e.rdCond && /^when that token leaves the battlefield$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, '')) && effs.slice(0, i).some(x => x && x.op === 'create_token')) { try { Object.defineProperty(e, 'rdCond', { value: 'token_leaves', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         if (read(e.condition).k === 'turn_when' && !e.rdCond) { try { Object.defineProperty(e, 'rdCond', { value: 'turn_when', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         if (e.op === 'branch' && e.condition.text && !e.text && !insteadOf(e) && insteadInSentence(e)) INSTEAD.set(e, true);
         // A branch whose condition no reader understands: e.rd.unread, so the card lock keeps the card out of "verified"

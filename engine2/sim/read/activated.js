@@ -418,6 +418,12 @@ function readWith(a, line, selfName) {
         // permanent of that kind (602.2b: two different permanents; the same pieces FIX5 builds from a data sacrifice)
         { const sm2 = !c.sacrifice && /^sacrifice this permanent and (?:an?|another) ([a-z ]+)$/.exec(p), f2 = sm2 && filterWords(sm2[1]);
           if (f2 && !f2.kw && (f2.types.length || f2.subs.length)) { f2.other = true; rd.parts.push({ k: 'sac_self', paidHere: true }, { k: 'sac_n', n: 1, f: f2 }); continue; } }
+        // e2 (Mechtitan Core): "Exile this Vehicle and four other artifact creatures and/or Vehicles you control": this permanent and
+        // N others of those kinds (exile_self + exile_own; "A and/or B": either, f.alts)
+        { const em = /^exile this (?:creature|artifact|vehicle|permanent) and (a|an|one|two|three|four|five|six|\d+) other (.+?) you control$/.exec(p);
+          if (em) { const N2 = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }[em[1]] || +em[1];
+            const alts = em[2].split(/,?\s+and\/or\s+|,\s+/).map(x => filterWords(x.replace(/s$/, '').replace(/ies$/, 'y')));
+            if (N2 > 0 && alts.length && alts.every(f => f && !f.kw && !f.anyOf && (f.types.length || f.subs.length))) { rd.parts.push({ k: 'exile_self' }, { k: 'exile_own', n: N2, another: true, f: { types: [], subs: [], colours: [], notTypes: [], alts } }); continue; } } }
         // T326 (Helm of Obedience): "X can't be 0." filed in the cost's words with a mana {X}: Game#activatable never takes X = 0
         // for a mana X (read/restriction.js 'by' activated); not a cost to pay
         if (/^x can'?t be 0\.?$/.test(p) && /\{x\}/i.test(String(c.mana || ''))) continue;
@@ -577,6 +583,7 @@ function readRow(row) { return readWith({ kind: row.kind, text: row.text, cost: 
 /** filterWords' filter against a permanent (g = its controller's Game, F = filter.js). */
 function fits(g, F, f, o) {
   if (!f) return false;
+  if (f.alts) return f.alts.some(x => fits(g, F, x, o));   // e2: "artifact creatures and/or Vehicles": either kind
   if (f.nontoken && o.isToken) return false;
   if (f.token && !o.isToken) return false;
   if (f.legendary && !o.def.isLegendary) return false;

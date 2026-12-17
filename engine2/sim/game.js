@@ -8646,7 +8646,9 @@ class Game {
       const live = ex.exileOwn.cands.filter(o => o.zone === 'battlefield' && (o.home || this) === this), n = ex.exileOwn.n;
       const picks = ((this.pilot.chooseCostCards ? this.pilot.chooseCostCards(this, live, n, obj, 'exile') : null) || []).filter(o => live.includes(o)).slice(0, n);
       for (const o of live) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
-      for (const o of picks) { this.note(`    exiles ${o.def.name} to pay`); this.move(o, 'exile'); }
+      // (607.2a: "cards exiled with this <permanent>" in the ability's words are the ones its cost exiled: Mechtitan Core)
+      const link = /\bexiled with (?:this|~)\b/i.test(String((a && a.text) || ''));
+      for (const o of picks) { this.note(`    exiles ${o.def.name} to pay`); this.move(o, 'exile'); if (link && o.zone === 'exile') o.exiledWith = obj; }
       costExiled = picks;   // T263: "the exiled creature's mana value" (Food Chain: ctx.exiledWay)
     }
     if (ex && ex.processOpp) {   // T54: "Put a card an opponent owns from exile into that player's graveyard"

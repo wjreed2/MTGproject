@@ -773,5 +773,19 @@ row('Bringer of the Last Gift (not cast)', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Mechtitan Core: exile it and four artifact creatures: a 10/10 Mechtitan; when that token leaves, the others return tapped");
+row('Mechtitan Core', () => {
+  const H = mk({ me: ['Mechtitan Core', 'Ornithopter', 'Memnite', 'Myr Enforcer', 'Frogmite'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const core = H.put('me:Mechtitan Core'), arts = ['Ornithopter', 'Memnite', 'Myr Enforcer', 'Frogmite'].map(n => H.put('me:' + n));
+  const r = H.activate('me:Mechtitan Core', 0, { pool: ['C', 'C', 'C', 'C', 'C'] });
+  const tok = g.bf.find(o => o.isToken && /Mechtitan/.test(o.def.name));
+  check('activated: Mechtitan, a 10/10 with flying, vigilance, trample, lifelink and haste', !!r && !!tok && g.chars(tok).power === 10 && ['flying', 'vigilance', 'trample', 'lifelink', 'haste'].every(k => g.hasKw(tok, k)), [r, tok && tok.def.name, H.log(/Mechtitan|exile/i, 4)]);
+  check('the Core and the four are exiled', core.zone === 'exile' && arts.every(o => o.zone === 'exile'), [core.zone].concat(arts.map(o => o.zone)));
+  g.move(tok, 'graveyard'); H.settle();
+  check('the token left: the four return tapped, the Core stays exiled', arts.every(o => o.zone === 'battlefield' && o.tapped) && core.zone === 'exile', arts.map(o => o.zone + (o.tapped ? '/T' : '')).concat([core.zone, H.log(/return|Mechtitan/i, 4)]));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

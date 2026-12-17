@@ -15337,6 +15337,7 @@ function runList0(g, list, ctx) {
     const restOf = x => x && /\bthe rest\b/i.test((x.text || '') + ' ' + ((x.target && x.target.object && x.target.object.text) || '') + ' ' + ((x.n && x.n.formula) || ''));
     // (a sacrifice of "the rest" reads its own choice: read/sacrifice_forced.js form 'rest'; the choose before it is its)
     if (e.op === 'choose' && e.rdBy === 'sacrifice_forced') { ctx.prevDid = true; continue; }
+    if (e.rdCond === 'token_leaves') continue;   // e2: "When that token leaves the battlefield, …" filed as the effect's condition: the token's delayed trigger (create_token wrapper)
     const chooseRest = e.op === 'choose' && ctx.next && ctx.next.op === 'destroy' && restOf(ctx.next)
       ? (e.text || '').replace(/\.\s*$/, '') + (ctx.next.op === 'destroy' ? '. Destroy the rest' : ', then sacrifices the rest') : null;
     if (chooseRest) { e = Object.assign({}, e, { op: ctx.next.op, text: chooseRest }); ctx.skipNext = true; }
@@ -15803,10 +15804,16 @@ for (const op of require('./read/branch').DUR_OPS) { const f0 = OPS[op]; OPS[op]
     const TLV = require('./read/trigger_leave');
     const rec = (ctx.src.def.triggers || []).find(t => t.a && t.a.trigger && TLV.EVENTS.has(t.a.trigger.event) && !t.keyword && (TLV.read(t, ctx.src.def) || {}).delayed === 'token' && String(ctx.abilityText).toLowerCase().includes(String(t.a.text || '').toLowerCase().replace(/\.$/, '')));
     const made = [].concat(ctx.last || []).filter(o => o && o.def && o.isToken && o.zone === 'battlefield');
-    if (!rec) g.skip(cardName(ctx), 'create_token: "when that token leaves the battlefield" has no trigger in the data');
+    // e2 (Mechtitan Core): the data filed the delayed trigger's effects in the ability itself, under the condition "When that token
+    // leaves the battlefield" (read/branch.js rdCond 'token_leaves'): those effects, after this one
+    let own = null;
+    if (!rec) { const d = ctx.src.def, abs = [].concat(d.activated || [], d.triggers || [], d.statics || []).map(r => r && (r.a || r)).filter(Boolean).concat(d.isPermanent ? [] : [{ effects: d.effects || d.spellEffects || [] }]);
+      const ab = abs.find(a => (a.effects || []).includes(e)); const effs = ab ? ab.effects.slice(ab.effects.indexOf(e) + 1).filter(x => x && x.rdCond === 'token_leaves') : [];
+      if (effs.length) own = { text: 'When that token leaves the battlefield, ' + effs.map(x => String(x.text || '').replace(/^when that token leaves the battlefield, /i, '')).join(' '), effects: effs.map(x => Object.assign({}, x, { condition: null })) }; }
+    if (!rec && !own) g.skip(cardName(ctx), 'create_token: "when that token leaves the battlefield" has no trigger in the data');
     else if (made.length) {
-      const src = ctx.src, carry = carryOf(ctx);
-      for (const tok of made) (tok.whenLeaves = tok.whenLeaves || []).push({ fn: () => { if (!g.eliminated && !g.over) g.queueDelayed(src, rec.a.text, { effects: rec.a.effects, carry: Object.assign({}, carry, { last: [tok] }), evt: { obj: tok } }); } });
+      const src = ctx.src, carry = carryOf(ctx), text = rec ? rec.a.text : own.text, effs = rec ? rec.a.effects : own.effects;
+      for (const tok of made) (tok.whenLeaves = tok.whenLeaves || []).push({ fn: () => { if (!g.eliminated && !g.over) g.queueDelayed(src, text, { effects: effs, carry: Object.assign({}, carry, { last: [tok] }), evt: { obj: tok } }); } });
     }
   }
   return r;
