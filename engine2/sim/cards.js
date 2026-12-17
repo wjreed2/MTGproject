@@ -864,6 +864,14 @@ function enterChoiceBranch(def) {
 // e2 (Hypersonic Dragon): "You may cast sorcery spells as though they had flash." filed only as a cast_timing restriction of a
 // permanent: the static flash grant every other such card's data holds (read/grant_keyword.js cast_flash, Game#flashOk); the
 // restriction record is then that static's (read/restriction.js 'by')
+// e2 (Temporal Isolation: "Flash\nEnchant creature" filed as one static, its effect the attach): the keyword line before it is
+// the keyword's own (def.keywords); the static is the enchant line alone, as the data files it on other Auras
+function enchantLineAlone(def) {
+  for (const a of def.abilities || []) {
+    const m = a && a.kind === 'static' && (a.effects || []).length && a.effects.every(e => e && e.op === 'attach') && /^(flash|split second)\s*\n\s*(enchant [a-z ,'-]+\.?)$/i.exec(String(a.text || '').trim());
+    if (m && def.keywords && def.keywords.has && def.keywords.has(m[1].toLowerCase())) a.text = m[2];
+  }
+}
 function flashPermStatic(def) {
   if (!def || !Array.isArray(def.restrictions) || !def.types || !PERMANENT_TYPES.some(t => def.types.has(t))) return;
   for (const r of def.restrictions) {
@@ -1322,6 +1330,7 @@ function finishDef(def) {
   conniveFromCounter(def);                      // e2 (Scorpion, Seething Striker): a connive filed as its counter
   mayMissingSac(def);                           // e2 (Pippin's Bravery): the may's sacrifice the data left out
   flashPermStatic(def);                         // e2 (Hypersonic Dragon): a cast permission filed only as a restriction record
+  enchantLineAlone(def);                        // e2 (Temporal Isolation): "Flash\nEnchant creature" filed as one static
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
   def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; def.ninjutsu = null;
   // T223: a Vehicle is a creature only while crewed (Game#isCreature) when it HAS crew (702.122); one with no crew keyword becomes a

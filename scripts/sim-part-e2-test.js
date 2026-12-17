@@ -3434,6 +3434,33 @@ row('Reckless Blaze', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Temporal Isolation: flash, enchant creature; it has shadow; prevent all damage it would deal');
+row('Temporal Isolation', () => {
+  const H = mk({ me: ['Temporal Isolation'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cw = H.put('op:Craw Wurm'); cw.sick = false;
+  const ti = H.put('me:Temporal Isolation', 'hand'); H.cast('me:Temporal Isolation', { pool: ['W', 'C'], aim: 'op:Craw Wurm' }); H.settle();
+  check('attached to Craw Wurm; it has shadow', ti && ti.attachedTo === cw && H.kws('op:Craw Wurm').includes('shadow'), [ti && ti.attachedTo && ti.attachedTo.def.name, H.kws('op:Craw Wurm')]);
+  const l0 = g.you.life; H.turn('op', { attack: [['op:Craw Wurm', 'me']] });
+  check('Craw Wurm attacks: its damage is prevented', g.you.life === l0, [l0, g.you.life, H.log(/Wurm|prevent|damage/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Chaotic Goo: at the beginning of your upkeep, you may flip a coin: win, a +1/+1 counter; lose, remove one');
+row('Chaotic Goo', () => {
+  const seen = new Set();
+  for (const [may, r] of [[false, 0.1], [true, 0.1], [true, 0.9], [true, 0.1], [true, 0.9]]) {
+    const H = mk({ me: ['Chaotic Goo'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const cg = H.put('me:Chaotic Goo'); g.addCounter(cg, '+1/+1', 3 - ((cg.counters || {})['+1/+1'] || 0));
+    g.pilot.chooseMay = () => may; g.rng = () => r;
+    H.turn('me');
+    const n = (cg.counters || {})['+1/+1'] || 0;
+    if (!may) check('declined: no flip, still 3 counters', n === 3 && !H.log(/coin flip:/i, 3).length, [n, H.log(/Goo|flip/i, 4)]);
+    else { check('flipped: 4 (won) or 2 (lost) counters', n === 4 || n === 2, [n, H.log(/Goo|flip|counter/i, 6)]); seen.add(n); }
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+  check('both outcomes happen', seen.has(4) && seen.has(2), [...seen]);
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
