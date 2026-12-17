@@ -1351,6 +1351,25 @@ function finishDef(def) {
   for (const rec of def.triggers.slice()) { const h = require('./read/trigger_etb').missingAttackHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':attack' })); }
   for (const rec of def.triggers.slice()) { const h = require('./read/trigger_becomes_target').missingTargetHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':target' })); }   // T97 (Tectonic Giant)
   for (const rec of def.triggers.slice()) { const h = require('./block-events').missingBlockHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':block' })); }   // T126 (Sapphire Dragon)
+  // e2 (the Cases, 719): "To solve — <condition>. (If unsolved, solve at the beginning of your end step.)" is a triggered ability
+  // (719.3b): at the beginning of your end step, if the Case is unsolved and the condition holds, it becomes solved. The data
+  // files that line many ways (a static branch, an end-step trigger with a folded condition, a change_type): one record from
+  // the printed line instead (Game#active: never once solved; effects.js transform_flip 'solve'); "Solved — …" lines work only
+  // while it is solved (Game#active, read/branch.js case_solved)
+  if ((def.subtypes || []).includes('Case')) {
+    const line = String(def.text || '').split('\n').map(l => l.trim()).find(l => /^to solve — /i.test(l));
+    const m = line && /^to solve — (.+?)\.?\s*(?:\(if unsolved, solve at the beginning of your end step\.\))?$/i.exec(line);
+    if (m) {
+      const own = r => r && r.a && /^to solve\b/i.test(String(r.a.text || '').trim());
+      for (const k of ['triggers', 'statics', 'activated', 'replacements']) if (Array.isArray(def[k])) def[k] = def[k].filter(r => !own(r));
+      if (Array.isArray(def.abilities)) def.abilities = def.abilities.filter(x => !own({ a: x }));   // (the lock reads the card's abilities: the record below stands in)
+      const cond = 'If ' + m[1][0].toLowerCase() + m[1].slice(1);
+      const a = { kind: 'triggered', trigger: { event: 'end_step', controller_scope: 'you', condition: null }, text: 'At the beginning of your end step, if this Case is unsolved and ' + m[1][0].toLowerCase() + m[1].slice(1) + ', this Case becomes solved.',
+        effects: [{ op: 'branch', condition: { text: cond }, sub: [{ op: 'transform_flip', text: 'this Case becomes solved' }], text: cond }] };
+      def.triggers.push({ a, idx: 'case_solve', caseSolve: true });
+      if (Array.isArray(def.abilities)) def.abilities.push(a);
+    }
+  }
   // K8b: reconfigure <mana> (702.151a): "[Cost]: Attach this permanent to another target creature you control. Activate only as a
   // sorcery." and "[Cost]: Unattach this permanent. Activate only if this permanent is attached to a creature and only as a
   // sorcery." Both made here from read/keyword.js rdKw.reconfigure; the data's own (often missing: The Reality Chip, Rabbit

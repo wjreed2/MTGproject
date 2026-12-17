@@ -307,6 +307,9 @@ class Game {
   }
   active(obj, rec) {
     if (obj.neutered || (rec.minLevel && (obj.level || 1) < rec.minLevel)) return false;
+    // e2 (the Cases, 719): the solve trigger only while unsolved; a "Solved — …" line only once solved (719.3c)
+    if (rec.caseSolve && obj.solved) return false;
+    if (!obj.solved && rec.a && /^solved —/i.test(String(rec.a.text || '').trim())) return false;
     if (rec.stationN && !K7D.charged(obj, rec.stationN)) return false;          // station symbol {N+} (721.2a)
     if (rec.levelBand && !K7E.inBand(obj, rec.levelBand)) return false;         // level symbol {LEVEL N1-N2} / {LEVEL N3+} (711.2)
     // (POOLA: the data's records drop the bullet, Hollowmurk Siege: matched without it)

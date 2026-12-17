@@ -201,6 +201,9 @@ function read(e, a, def, where, ptext, prev) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = e.rd = { key, form: 'put', kind: null };
   const t0 = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
+  // e2 (Case of the Stashed Skeleton): "create a 2/1 black Skeleton creature token and suspect it" filed as a put_counter of kind
+  // 'suspect': no counter, the suspect designation (701.60) on the token the step before it made (effects.js put_counter 'suspect_made')
+  if (lc(e.counter_kind) === 'suspect' && /^suspect (?:it|them)$/.test(t0) && ((prev || (a && Array.isArray(a.effects) ? a.effects[a.effects.indexOf(e) - 1] : null)) || {}).op === 'create_token') { rd.form = 'suspect_made'; return rd; }
   // T326 (lock hole, Dust of Moments): "Put two time counters on each permanent with a time counter on it and each suspended
   // card": the suspended cards too (every player's, in exile); the permanents alone were read before
   { const m = /^put (one|two|three|four|five|a|an|\d+) time counters? on each permanent with a time counter on it and each suspended card$/.exec(t0);

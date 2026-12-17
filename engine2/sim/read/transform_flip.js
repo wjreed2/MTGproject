@@ -72,6 +72,7 @@ function stepsBefore(a, e) { const flat = []; const walk = es => { for (const x 
 function readOne(e, a, def) {
   const t = (a.text || '').length;
   const own = norm(e.text || '', def), whole = lc(a.text || '');
+  if (/^this (?:case|~) becomes solved$/.test(own) && def && (def.subtypes || []).includes('Case')) return { form: 'solve', _t: t };   // e2 (the Cases: cards.js's solve record, 719.3b)
   for (const [re, by] of BY) if (re.test(own) || (!own && re.test(whole))) return { form: 'by', by, _t: t };
   // T39: "This creature enters prepared." filed as a transform_flip holding its reminder (Emeritus of Woe): a prepare card's
   // own designation as it enters (cards.js def.entersPrepared, Game#move; 722.3a)

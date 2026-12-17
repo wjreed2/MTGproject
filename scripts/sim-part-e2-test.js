@@ -966,5 +966,193 @@ row('Breach the Multiverse', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+// e2 (the Cases, 719): "To solve — …" checked at the beginning of your end step (cards.js's solve record); "Solved — …" only once solved
+console.log('Case of the Stashed Skeleton: a suspected Skeleton; solved at your end step once you control none; then {1}{B}, sacrifice: tutor');
+row('Case of the Stashed Skeleton', () => {
+  const H = mk({ me: ['Case of the Stashed Skeleton', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  let cs = null;
+  H.turn('me', { main1: () => { H.cast('me:Case of the Stashed Skeleton', { keepTurn: true }); cs = g.bf.find(o => o.def.name === 'Case of the Stashed Skeleton'); } });
+  const sk = g.bf.find(o => o.isToken && /Skeleton/.test(o.def.name));
+  check('a suspected 2/1 Skeleton', !!sk && g.chars(sk).power === 2 && (g.chars(sk).keywords.has('menace')), [sk && sk.def.name, sk && [...g.chars(sk).keywords]]);
+  check('its end step with the Skeleton around: unsolved', !!cs && !cs.solved, cs && cs.solved);
+  check('unsolved: its Solved ability cannot be activated', !g.activatable || !(() => { try { return g.activatable(cs, 0); } catch (_) { return false; } })(), null);
+  g.move(sk, 'graveyard'); g.dirty();
+  H.turn('me', {});
+  check('no suspected Skeleton at its end step: solved', cs.solved === true, H.log(/Case|solved/i, 5));
+  H.put('me:Hill Giant', 'library');
+  let h0 = 0, h1 = 0;
+  H.turn('me', { main1: () => { h0 = g.you.hand.length; H.activate('me:Case of the Stashed Skeleton', 0, { pool: ['B', 'B'], keepTurn: true }); H.settle(); h1 = g.you.hand.length; } });
+  check('solved: {1}{B}, sacrifice it: a card from the library to hand', cs.zone !== 'battlefield' && h1 === h0 + 1, [cs.zone, h0, h1, H.log(/Case|search|Giant/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Case of the Ransacked Lab: four instants and sorceries in a turn solve it; solved, each instant or sorcery you cast draws");
+row('Case of the Ransacked Lab', () => {
+  const H = mk({ me: ['Case of the Ransacked Lab', 'Shock', 'Shock', 'Shock', 'Shock', 'Lightning Bolt', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const cs = H.put('me:Case of the Ransacked Lab');
+  H.put('me:Hill Giant', 'library'); H.put('me:Gray Ogre', 'library');
+  H.turn('me', { main1: () => { for (let i = 0; i < 3; i++) H.cast('me:Shock', { aim: 'player:op', keepTurn: true }); } });
+  check('three in a turn: unsolved', !cs.solved, cs.solved);
+  H.turn('me', { main1: () => { for (let i = 0; i < 4; i++) { const sh = g.you.hand.find(o => o.def.name === 'Shock') || H.put('me:Shock', 'hand'); H.cast('me:Shock', { aim: 'player:op', keepTurn: true }); } } });
+  check('four in a turn: solved at the end step', cs.solved === true, H.log(/Case|solved|Shock/i, 6));
+  H.t.active = g; g.dirty(); const d0 = g.you.drawnThisTurn || 0;
+  H.cast('me:Lightning Bolt', { aim: 'player:op', keepTurn: true });
+  check('solved: casting an instant draws a card', (g.you.drawnThisTurn || 0) === d0 + 1, [d0, g.you.drawnThisTurn, H.log(/Case|draw/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Case of the Gateway Express: three or more creatures attacked this turn solve it; solved, your creatures get +1/+0');
+row('Case of the Gateway Express', () => {
+  const H = mk({ me: ['Case of the Gateway Express', 'Hill Giant', 'Gray Ogre', 'Raging Goblin'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const cs = H.put('me:Case of the Gateway Express');
+  const hg = H.put('me:Hill Giant'); H.put('me:Gray Ogre'); H.put('me:Raging Goblin');
+  check('unsolved: no +1/+0', g.chars(hg).power === 3, g.chars(hg).power);
+  H.turn('me', { attack: [['me:Hill Giant', 'op'], ['me:Gray Ogre', 'op']] });
+  check('two attacked: unsolved', !cs.solved, cs.solved);
+  H.turn('me', { attack: [['me:Hill Giant', 'op'], ['me:Gray Ogre', 'op'], ['me:Raging Goblin', 'op']] });
+  check('three attacked: solved, creatures get +1/+0', cs.solved === true && g.chars(hg).power === 4, [cs.solved, g.chars(hg).power, H.log(/Case|solved|attack/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Case of the Shattered Pact: five colors among your permanents solve it; solved, at the beginning of combat a creature gains flying, double strike and vigilance');
+row('Case of the Shattered Pact', () => {
+  const H = mk({ me: ['Case of the Shattered Pact', 'Serra Angel', 'Mistcaller', 'Crypt Rats', 'Hill Giant', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const cs = H.put('me:Case of the Shattered Pact');
+  for (const n of ['Serra Angel', 'Mistcaller', 'Crypt Rats', 'Hill Giant']) H.put('me:' + n);
+  H.turn('me', {});
+  check('four colors: unsolved', !cs.solved, cs.solved);
+  H.put('me:Llanowar Elves');
+  H.turn('me', {});
+  check('five colors: solved', cs.solved === true, H.log(/Case|solved/i, 3));
+  let ds = null;
+  H.turn('me', { main2: () => { ds = g.bf.filter(o => g.isCreature(o) && g.chars(o).keywords.has('double strike')).map(o => o.def.name); } });
+  check('solved: a creature gains double strike at the beginning of combat', ds && ds.length === 1, [ds, H.log(/Case|double|gains/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Case of the Crimson Pulse: no cards in hand at your end step solves it; solved, at your upkeep discard your hand and draw two');
+row('Case of the Crimson Pulse', () => {
+  const H = mk({ me: ['Case of the Crimson Pulse'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const cs = H.put('me:Case of the Crimson Pulse');
+  H.turn('me', { main2: () => { for (const o of g.you.hand.slice()) g.move(o, 'graveyard'); } });
+  check('an empty hand at the end step: solved', cs.solved === true, H.log(/Case|solved/i, 3));
+  let up = null; const keep = g.you.library[0]; g.move(keep, 'hand');
+  H.turn('me', { main1: () => { up = g.you.drawnThisTurn; } });
+  check('solved: at the upkeep, discard the hand, draw two (then the draw step)', up === 3 && keep.zone === 'graveyard', [up, keep.zone, H.log(/Crimson|discard|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Case of the Trampled Garden: total power 8 or greater solves it; solved, whenever you attack, a +1/+1 counter and trample on an attacker');
+row('Case of the Trampled Garden', () => {
+  const H = mk({ me: ['Case of the Trampled Garden', 'Craw Wurm', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const cs = H.put('me:Case of the Trampled Garden');
+  const cw = H.put('me:Craw Wurm');
+  H.turn('me', {});
+  check('total power 6: unsolved', !cs.solved, cs.solved);
+  H.put('me:Gray Ogre');
+  H.turn('me', {});
+  check('total power 8: solved', cs.solved === true, H.log(/Case|solved/i, 3));
+  let tr = null;
+  H.turn('me', { attack: [['me:Craw Wurm', 'op']], main2: () => { tr = g.chars(cw).keywords.has('trample'); } });
+  check('solved: attacking, a +1/+1 counter and trample on the attacker', (cw.counters || {})['+1/+1'] === 1 && tr === true, [cw.counters, tr, H.log(/Garden|counter|trample/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Case of the Filched Falcon: three or more artifacts solve it; solved, {2}{U}, sacrifice: four +1/+1 counters on a noncreature artifact, a 0/0 flying Bird');
+row('Case of the Filched Falcon', () => {
+  const H = mk({ me: ['Case of the Filched Falcon', 'Sol Ring', 'Mind Stone', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const cs = H.put('me:Case of the Filched Falcon');
+  const sr = H.put('me:Sol Ring');
+  H.turn('me', {});
+  check('two artifacts (Sol Ring and its Clue): unsolved', !cs.solved && g.bf.filter(o => o.def.types.has('artifact')).length === 2, [cs.solved, g.bf.map(o => o.def.name)]);
+  H.put('me:Mind Stone');
+  H.turn('me', {});
+  check('three artifacts: solved', cs.solved === true, H.log(/Case|solved/i, 3));
+  H.t.active = g; g.dirty();
+  H.activate('me:Case of the Filched Falcon', 0, { aim: 'me:Sol Ring', pool: ['U', 'U', 'U'] }); H.settle();
+  const ch = g.chars(sr);
+  check('Sol Ring: a 4/4 flying Bird artifact creature', cs.zone !== 'battlefield' && g.isCreature(sr) && ch.power === 4 && ch.toughness === 4 && ch.keywords.has('flying') && F_sub(g, sr, 'bird'), [cs.zone, g.isCreature(sr), ch.power, ch.toughness, [...ch.keywords], H.log(/Falcon|Sol Ring|counter/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Case of the Locked Hothouse: seven lands solve it; solved, play lands and cast creature and enchantment spells from the top of your library');
+row('Case of the Locked Hothouse', () => {
+  const H = mk({ me: ['Case of the Locked Hothouse', 'Forest', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const cs = H.put('me:Case of the Locked Hothouse');
+  for (let i = 0; i < 6; i++) H.put('me:Forest');
+  let top0 = null;
+  H.turn('me', { main1: () => { for (const o of g.you.hand.filter(o => o.def.isLand)) g.move(o, 'library'); H.put('me:Hill Giant', 'library'); g.you.pool.push('R', 'R', 'R', 'R', 'R'); top0 = g.castFromOptions().some(c => c.obj.zone === 'library'); } });
+  check('six lands: unsolved, nothing from the top', !cs.solved && !top0, [cs.solved, top0]);
+  H.put('me:Forest');
+  H.turn('me', {});
+  check('seven lands: solved', cs.solved === true, H.log(/Case|solved/i, 3));
+  let top1 = null;
+  H.turn('me', { main1: () => { const gi = H.put('me:Hill Giant', 'library'); const L = g.you.library; L.splice(L.indexOf(gi), 1); L.unshift(gi); g.you.pool.push('R', 'R', 'R', 'R', 'R'); top1 = g.castFromOptions().filter(c => c.obj.zone === 'library').map(c => c.obj.def.name); } });
+  check('solved: the creature on top can be cast', !!top1 && top1.includes('Hill Giant'), top1);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Case of the Shifting Visage: fifteen cards in your graveyard solve it; solved, each nonlegendary creature spell you cast is copied');
+row('Case of the Shifting Visage', () => {
+  const H = mk({ me: ['Case of the Shifting Visage', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const cs = H.put('me:Case of the Shifting Visage');
+  for (let i = 0; i < 10; i++) g.move(g.you.library[0], 'graveyard');
+  H.turn('me', {});
+  check('about ten cards: unsolved', g.you.graveyard.length < 15 && !cs.solved, [g.you.graveyard.length, cs.solved]);
+  for (let i = 0; i < 6; i++) g.move(g.you.library[0], 'graveyard');
+  H.turn('me', {});
+  check('fifteen or more: solved', cs.solved === true, [g.you.graveyard.length, H.log(/Case|solved/i, 3)]);
+  H.t.active = g; g.dirty();
+  H.cast('me:Hill Giant', { keepTurn: true });
+  check('solved: a nonlegendary creature spell is copied (a token Hill Giant too)', g.bf.filter(o => o.def.name === 'Hill Giant').length === 2 && g.bf.some(o => o.def.name === 'Hill Giant' && o.isToken), [g.bf.map(o => o.def.name), H.log(/Visage|cop/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Case of the Pilfered Proof: a Detective entering gets a +1/+1 counter; three Detectives solve it; solved, your token creations add a Clue');
+row('Case of the Pilfered Proof', () => {
+  const H = mk({ me: ['Case of the Pilfered Proof', 'Novice Inspector', 'Novice Inspector', 'Novice Inspector', 'Novice Inspector'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const cs = H.put('me:Case of the Pilfered Proof');
+  const ni = H.put('me:Novice Inspector'); H.settle();
+  H.turn('me', {});
+  check('a Detective entering: a +1/+1 counter', (ni.counters || {})['+1/+1'] === 1, ni.counters);
+  check('one or two Detectives: unsolved', !cs.solved, cs.solved);
+  H.put('me:Novice Inspector'); H.put('me:Novice Inspector'); H.settle();
+  const clues0 = g.bf.filter(o => /Clue/.test(o.def.name)).length;
+  H.turn('me', {});
+  check('three Detectives: solved', cs.solved === true, H.log(/Case|solved/i, 3));
+  check('solved: no extra Clues by itself', g.bf.filter(o => /Clue/.test(o.def.name)).length === clues0, null);
+  H.t.active = g; g.dirty();
+  const c1 = g.bf.filter(o => /Clue/.test(o.def.name)).length;
+  H.cast('me:Novice Inspector', { keepTurn: true }); H.settle();
+  check('solved: investigating makes its Clue plus a Clue', g.bf.filter(o => /Clue/.test(o.def.name)).length === c1 + 2, [c1, g.bf.filter(o => /Clue/.test(o.def.name)).length, H.log(/Clue|Proof|investigate/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Case of the Uneaten Feast: a creature entering gains 1; 5 life in a turn solves it; solved, sacrifice: creature cards in your graveyard castable this turn');
+row('Case of the Uneaten Feast', () => {
+  const H = mk({ me: ['Case of the Uneaten Feast', 'Memnite', 'Ornithopter', 'Frogmite', 'Myr Enforcer', 'Llanowar Elves', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const cs = H.put('me:Case of the Uneaten Feast');
+  const l0 = g.you.life;
+  H.turn('me', { main1: () => { for (const n of ['Memnite', 'Ornithopter', 'Frogmite', 'Myr Enforcer']) H.put('me:' + n); H.settle(); } });
+  check('four creatures entered: 4 life, unsolved', g.you.life === l0 + 4 && !cs.solved, [g.you.life - l0, cs.solved]);
+  H.turn('me', { main1: () => { for (const o of g.bf.filter(o => g.isCreature(o)).slice(0, 4)) g.move(o, 'graveyard'); for (const n of ['Memnite', 'Ornithopter', 'Frogmite', 'Myr Enforcer', 'Llanowar Elves']) H.put('me:' + n); H.settle(); } });
+  check('five in a turn: solved', cs.solved === true, H.log(/Case|solved|life/i, 4));
+  let opts = null;
+  H.turn('me', { main1: () => { const hg = H.put('me:Hill Giant', 'graveyard'); H.activate('me:Case of the Uneaten Feast', 0, { keepTurn: true }); H.settle(); g.you.pool.push('R', 'R', 'R', 'R'); opts = g.castFromOptions().filter(c => c.obj.zone === 'graveyard').map(c => c.obj.def.name); } });
+  check('solved, sacrificed: Hill Giant castable from the graveyard this turn', cs.zone !== 'battlefield' && !!opts && opts.includes('Hill Giant'), [cs.zone, opts, H.log(/Feast|graveyard/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
