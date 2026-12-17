@@ -236,7 +236,7 @@ function readAll(e, text, def) {
     if (/^any opponent may have you put that card into your graveyard\. if a player does, this creature deals damage to that player equal to that card'?s mana value\. otherwise, put that card into your hand\.?$/.test(lc(et).trim()) && n === 2
       && o.flat().length === 3 && o.flat().some(x => x && x.op === 'mill') && o.flat().some(x => x && x.op === 'damage') && o.flat().some(x => x && x.op === 'draw')) {
       for (const x of o.flat()) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
-      return { form: 'opp_gy_dmg', modes: null }; } }
+      return { form: 'opp_gy_dmg', modes: null, asksMay: true }; } }
   // e2 (Eumidian Wastewaker): "Whenever this creature attacks, you and defending player each discard a card or sacrifice a permanent. You
   // draw a card for each land card put into a graveyard this way." filed as two modals (one for you, one for the defending player),
   // each discard / sacrifice: each player's own choice as it resolves, then the draw (effects.js modal 'disc_or_sac_both' does both
