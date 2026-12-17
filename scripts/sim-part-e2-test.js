@@ -73,5 +73,80 @@ row('Federation Resupply', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Splicer's Skill: splice onto instant or sorcery {3}{W}: the spell also makes a 3/3 Golem; the card stays in hand");
+row("Splicer's Skill", () => {
+  const H = mk({ me: ["Splicer's Skill", 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  H.put("me:Splicer's Skill", 'hand');
+  const life0 = H.G('op').you.life;
+  H.cast('me:Lightning Bolt', { aim: 'player:op' });
+  check('Lightning Bolt dealt 3 to op', H.G('op').you.life === life0 - 3, H.life());
+  check('a 3/3 Phyrexian Golem made by the spliced text', H.bf('me').some(n => /Golem/.test(n)), [H.bf('me'), H.log(/splice|Golem/i, 6)]);
+  check("Splicer's Skill still in hand", H.z('me', 'hand').includes("Splicer's Skill"), H.z('me', 'hand'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Splicer's Skill: cast itself", () => {
+  const H = mk({ me: ["Splicer's Skill"], op: [], op2: [] }, { ai: true, cards });
+  H.cast("me:Splicer's Skill");
+  check('a 3/3 Phyrexian Golem', H.bf('me').filter(n => /Golem/.test(n)).length === 1 && H.pt('me:Phyrexian Golem') === '3/3', [H.bf('me')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('The Belligerent: attacks: a Treasure, and until end of turn play lands and cast spells from the top of your library');
+row('The Belligerent', () => {
+  const H = mk({ me: ['The Belligerent', 'Hill Giant', 'Gray Ogre', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const b = H.put('me:The Belligerent');
+  const top = n => { const o = H.find('me:' + n, ['library']); const L = g.you.library; L.splice(L.indexOf(o), 1); L.unshift(o); return o; };
+  let before = null, during = null, land = null;
+  H.turn('me', { main1: () => { b.crewedKey = g.turnKey; top('Gray Ogre'); g.you.pool.push('R', 'R', 'R'); before = g.castFromOptions().filter(c => c.obj.zone === 'library').map(c => c.obj.def.name); },
+    attack: [['me:The Belligerent', 'op']],
+    main2: () => { g.you.pool.push('R', 'R', 'R'); during = g.castFromOptions().filter(c => c.obj.zone === 'library').map(c => c.obj.def.name);
+      const o = g.castFromOptions().find(c => c.obj.def.name === 'Gray Ogre'); if (o) { if (o.mark) o.mark(); g.cast(o.obj, o.info); H.settle(); }
+      top('Mountain'); land = g.topLand ? !!g.topLand() : null; } });
+  check('before it attacked: nothing offered from the library', !before.length, before);
+  check('a Treasure token made', H.bf('me').some(n => /^Treasure/.test(n)), H.bf('me'));
+  check('after it attacked: the top card (Gray Ogre) offered', during.includes('Gray Ogre'), during);
+  check('Gray Ogre cast from the top of the library', H.bf('me').some(n => /^Gray Ogre/.test(n)), [H.bf('me'), H.log(/Ogre|Belligerent/, 6)]);
+  check('a land on top may be played this turn', land !== false, land);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Parallax Wave: remove a fade counter: exile target creature; when it leaves, each player returns the cards they own exiled with it');
+row('Parallax Wave', () => {
+  const H = mk({ me: ['Parallax Wave', 'Gray Ogre'], op: ['Hill Giant', 'Disenchant'], op2: [] }, { ai: true, cards });
+  const w = H.put('me:Parallax Wave');
+  w.counters = Object.assign({}, w.counters, { fade: 5 });
+  const giant = H.put('op:Hill Giant'), ogre = H.put('me:Gray Ogre');
+  H.activate('me:Parallax Wave', 0, { aim: 'op:Hill Giant' });
+  H.activate('me:Parallax Wave', 0, { aim: 'me:Gray Ogre' });
+  check('both creatures exiled, two fade counters used', giant.zone === 'exile' && ogre.zone === 'exile' && w.counters.fade === 3, [giant.zone, ogre.zone, w.counters]);
+  H.cast('op:Disenchant', { aim: 'me:Parallax Wave' });
+  check('Parallax Wave destroyed', w.zone === 'graveyard', w.zone);
+  check("Hill Giant back under op's control", H.bf('op').some(n => /^Hill Giant/.test(n)), [H.bf('op'), H.log(/Parallax|Giant|Ogre/, 8)]);
+  check("Gray Ogre back under me's control", H.bf('me').some(n => /^Gray Ogre/.test(n)), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Rocco, Street Chef: your end step: each player exiles their top card and may play it until your next end step; plays from exile feed Rocco');
+row('Rocco, Street Chef', () => {
+  const H = mk({ me: ['Rocco, Street Chef', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('me:Rocco, Street Chef');
+  const ontop = (seat, n) => { const o = H.find(seat + ':' + n, ['library']); const L = H.G(seat).you.library; L.splice(L.indexOf(o), 1); L.unshift(o); return o; };
+  let ogre = null, giant = null;
+  H.turn('me', { main2: () => { ogre = ontop('me', 'Gray Ogre'); giant = ontop('op', 'Hill Giant'); } });
+  check('end step: Gray Ogre and Hill Giant exiled by their owners', ogre.zone === 'exile' && giant.zone === 'exile' && op.you.exile.includes(giant), [ogre.zone, giant.zone]);
+  check("Gray Ogre still playable after Rocco's end step (until the next one)", g.exilePlayable(ogre), [ogre.playableUntil, g.turnSeq, g.phase]);
+  let cast = null;
+  H.turn('op', { main1: () => { op.you.pool.push('R', 'R', 'R', 'R', 'R'); const info = op.castable(giant, 'exile'); if (info) { op.cast(giant, info); H.settle(); cast = true; } } });
+  check("op casts its own Hill Giant from exile on its turn", cast && H.bf('op').some(n => /^Hill Giant/.test(n)), [cast, H.bf('op'), H.log(/Giant|Rocco/, 6)]);
+  check('Rocco: a Food token for me and a +1/+1 counter', H.bf('me').some(n => /^Food/.test(n)) && (H.ctr('me:Rocco, Street Chef') + H.ctr('op:Hill Giant')) === 1, [H.bf('me'), H.log(/Rocco|Food|counter/, 6)]);
+  let mine = null;
+  H.turn('me', { main1: () => { mine = g.exilePlayable(ogre); } });
+  check("my next turn: Gray Ogre playable before my next end step", mine === true, mine);
+  check('after my next end step: no longer playable', !g.exilePlayable(ogre) || ogre.zone !== 'exile', [ogre.zone, ogre.playableUntil, g.turnSeq]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

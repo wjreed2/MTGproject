@@ -11777,8 +11777,9 @@ const DUR_WORDS = { turn: 'this turn', next_turn: 'until the end of your next tu
 function grant(g, o, rd, ctx, grp) {
   const T = g.table, mine = !T || T.active === g;
   const seq = g.turnSeq || 0;
-  o.playableUntil = rd.dur === 'exiled' ? Infinity : rd.dur === 'until_next_turn' ? seq : rd.dur === 'next_turn' || rd.dur === 'next_combat' ? seq + 1 : rd.dur === 'next_end_step' ? (mine ? seq : seq + 1) : rd.dur === 'next_upkeep' ? seq + 0.5 : seq;
+  o.playableUntil = rd.dur === 'exiled' ? Infinity : rd.dur === 'until_next_turn' ? seq : rd.dur === 'next_turn' || rd.dur === 'next_combat' ? seq + 1 : rd.dur === 'next_end_step' ? (mine && g.phase !== 'end' ? seq : seq + 1) : rd.dur === 'next_upkeep' ? seq + 0.5 : seq;
   playTurn(g, o);
+  // (e2: granted in your own end step, "until your next end step" runs through your next turn: Rocco, Street Chef)
   if (rd.dur === 'until_next_turn') o.playTurn = null;              // P15e: through the other players' turns, until your next turn
   o.playCombatEnd = rd.dur === 'next_combat' ? seq + 1 : null;      // T326 (Brazen Cannonade): ends with the combat of your next turn (Game#exilePlayable)
   o.playGroup = grp || null;

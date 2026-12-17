@@ -196,6 +196,9 @@ function classify(e, rd, w, at, def, a) {
   // owner." (Trove Warden): every linked card of that kind, each under its owner's control (rd.each, rd.ownerCtl)
   { const m = /^(?:then )?(?:return|put) (?:each|all) (permanent|creature|artifact|enchantment|land) cards? exiled with (?:it|this (?:artifact|creature|enchantment|permanent)|~) (?:on)?to the battlefield under (?:the control of that card'?s owner|its owner'?s control|their owners'? control)$/.exec(w);
     if (m && from === 'exile' && linkedExiles(def)) { rd.form = 'put'; rd.pool = 'exiled_with'; rd.types = [m[1]]; rd.each = true; rd.ownerCtl = true; rd.who = 'owner'; return; } }
+  // e2 (Parallax Wave): "When this enchantment leaves the battlefield, each player returns to the battlefield all cards they own
+  // exiled with it": Trove Warden's put, every card linked to the source (607.2a), each under its owner's control
+  if (from === 'exile' && to === 'battlefield' && (who === 'each_player' || !who) && /^each player returns to the battlefield all cards they own exiled with (?:it|this (?:artifact|creature|enchantment|permanent)|~)$/.test(w) && linkedExiles(def)) { rd.form = 'put'; rd.pool = 'exiled_with'; rd.types = null; rd.each = true; rd.ownerCtl = true; rd.who = 'owner'; return; }
   // T301: "Choose a nonland card exiled this way. You may cast that card for as long as it remains exiled, and you may spend mana
   // as though it were mana of any type to cast that spell." (Author of Shadows): one card of those just exiled, chosen now
   // (rd.chooseOne, rd.nonland), a permission for as long as it stays exiled
@@ -226,6 +229,9 @@ function classify(e, rd, w, at, def, a) {
   // e2 (Federation Resupply): the data's spelled-out beam me up reminder under the keyword's own line ("Beam me up {3}{W}"):
   // read/keyword.js 'beam me up' (Game#castable RETURN_ALT) casts it from the graveyard
   if (/^beam me up (?:\{[^}]+\})+$/.test(String(at).trim()) && /^cast from graveyard for (?:\{[^}]+\})+ if you also return a creature you control to its owner'?s hand$/.test(w)) { const k = def && require('./keyword').kw(def, 'beam me up'); if (k && !k.unread && !k.notPrinted) { rd.form = 'by'; rd.by = 'keyword:beam me up'; return; } }
+  // e2 (Splicer's Skill): the data's spelled-out splice reminder under the keyword's own line ("Splice onto instant or sorcery
+  // {3}{W}"): read/keyword.js 'splice' (cards.js def.splice; Game#cast splicedDef)
+  if (/^splice onto (?:arcane|instant or sorcery) (?:\{[^}]+\})+$/.test(String(at).trim()) && /^as you cast an? (?:arcane|instant or sorcery) spell, you may reveal this card from your hand and pay its splice cost\. if you do, add this card'?s effects to that spell$/.test(w)) { const k = def && require('./keyword').kw(def, 'splice'); if (k && !k.unread && !k.notPrinted && def.splice) { rd.form = 'by'; rd.by = 'keyword:splice'; return; } }
   if (/\bdiscover (\d+|x)\b/.test(w)) { const m = /\bdiscover (\d+|x)\b/.exec(w); rd.form = 'by'; rd.by = 'discover'; rd.n = m[1] === 'x' ? 'x' : +m[1]; if (rd.n === 'x' && /^(?:x,? where x is )?(?:that creature|it)'?s toughness$/i.test(String((e.n && e.n.formula) || '').trim())) rd.nOf = 'evt_toughness'; return; }   // K4: the entering / dying creature's toughness (Pantlaza, Dinosaur Egg)
   if (/exile cards from the top of your library until you exile a nonland card that costs less/.test(w)) { rd.form = 'by'; rd.by = 'cascade'; return; }
   // T244: "Exchange your hand and library, then shuffle." (Mordenkainen; 701.12a-like exchange of two zones' cards): every card in
@@ -245,6 +251,10 @@ function classify(e, rd, w, at, def, a) {
   // the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost."
   // (Gwenom, Remorseless): a permission for the rest of the turn (form 'top_turn', Game#rules castFrom via g.topTurn; `life`:
   // spells cast this way are paid with life, 119.4; the "pay life" sibling is this one's: read/cost.js 'by')
+  // e2 (The Belligerent: "Until end of turn, you may look at the top card of your library any time, and you may play lands and cast
+  // spells from the top of your library"; the data kept no words of its own): the same permission for the rest of the turn, paid
+  if (from === 'library' && !w && e.duration === 'eot' && /(?:^|\.\s)until end of turn, you may look at the top card of your library any time, and you may play lands and cast spells from the top of your library\.?$/.test(at)) {
+    rd.form = 'top_turn'; rd.dur = 'turn'; rd.lands = true; rd.life = false; return; }
   if (from === 'library' && /^you may play cards from the top of your library$/.test(w) && /\buntil end of turn, you may look at the top card of your library any time and you may play cards from the top of your library\b/.test(at)) {
     rd.form = 'top_turn'; rd.dur = 'turn'; rd.lands = true; rd.life = /\bif you cast a spell this way, pay life equal to its mana value rather than pay its mana cost\b/.test(at); return; }
   // P15e: "You may cast it without paying its mana cost if it's an instant or sorcery spell" (Galvanoth): the top card of your
@@ -328,6 +338,9 @@ function classify(e, rd, w, at, def, a) {
   // (Spell Queller): no duration, so now, during resolution (608.2g), by its OWNER, from the cards exiled with the source
   if (from === 'exile' && (who === 'owner' || !who) && /^the exiled card'?s owner may cast (?:that card|it)( without paying its mana cost)?$/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'owner_exiled_with'; rd.max = 1; rd.free = FREE.test(w); return; }
+  // e2 (Rocco, Street Chef): "each player exiles the top card of their library. Until your next end step, each player may play the
+  // card they exiled this way": each card's permission is its owner's (rd.owner: effects.js grants it in the owner's game)
+  if (from === 'exile' && who === 'each_player' && /^until your next end step, each player may play the card they exiled this way$/.test(w) && /\beach player exiles the top card of their library\. until your next end step, each player may play the card they exiled this way\b/.test(at)) { rd.form = 'permit'; rd.owner = true; rd.verb = 'play'; rd.dur = 'next_end_step'; return; }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }
