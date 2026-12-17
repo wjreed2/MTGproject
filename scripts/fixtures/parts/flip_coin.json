@@ -358,14 +358,9 @@
   },
   {
    "card": "Mana Clash",
-   "variation": "tail: unread",
+   "variation": "T326: read ('you and target opponent each flip a coin … until both … heads'; played in scripts/sim-part-t326-test.js)",
    "text": "",
-   "steps": [
-    {
-     "put": "me:Mana Clash"
-    }
-   ],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Rakdos, the Showstopper",

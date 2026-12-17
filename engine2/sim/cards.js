@@ -1288,6 +1288,11 @@ function finishDef(def) {
     // die-roll trigger (read/trigger_state_trigger.js dice natural), heard from the graveyard (below)
     if (a.kind === 'static' && !a.trigger && /^when(?:ever)? you roll a natural \d+, /i.test(String(a.text || '').trim())) { a.kind = 'triggered'; a.trigger = { event: 'state_trigger', controller_scope: 'you', condition: null };
       for (const e of a.effects || []) if (e && e.condition && /^when(?:ever)? you roll a natural \d+$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) e.condition = null; }   // (the head is the trigger's)
+    // T326: "When this creature has flying, sacrifice it." filed as a static whose one effect is a branch on its head (Floodgate):
+    // a state trigger (603.8; state-triggers.js reads the head), the branch's effects its own
+    if (a.kind === 'static' && !a.trigger && /^when (?!ever\b)[^,]+, /i.test(String(a.text || '').trim()) && (a.effects || []).length === 1 && a.effects[0].op === 'branch' && a.effects[0].condition
+      && lc(String(a.text).trim()).startsWith(lc(String(a.effects[0].condition.text || '')).trim().replace(/[.,]$/, '') + ',') && require('./state-triggers').read({ a: { text: a.text } }, def)) {
+      a.kind = 'triggered'; a.trigger = { event: 'state_trigger', subject: { or_self: true }, controller_scope: 'you', condition: null }; a.effects = a.effects[0].sub || []; }
     if (a.kind === 'triggered' && a.trigger && /\b(return|put|exile) this card from your graveyard\b/i.test(a.text || '')) { rec.gy = true; def.hasGyTrigger = true; }   // T93: exile too (Council's Deliberation, Kozilek's Return, Ugin's Binding)
     // "Enchantment creatures" is both types at once, not either.
     // (a modal ability's modes too: "target artifact creature you control" in Mirage Mockery's first mode)

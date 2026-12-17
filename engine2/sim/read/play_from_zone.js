@@ -425,6 +425,9 @@ function classify(e, rd, w, at, def, a) {
   if (from === 'hand' && to === 'battlefield') {
     const upTo = /\bup to (two|three|four|five|seven|\d+)\b/.exec(w);
     rd.form = 'put'; rd.pool = 'hand'; rd.anyNum = /\bany number of\b/.test(w); rd.k = upTo ? (num(upTo[1]) || ({ seven: 7 })[upTo[1]]) : 1; rd.upTo = !!upTo;
+    // T326: "put that card onto the battlefield instead of putting it into your hand" (Celestial Reunion): the card the search before
+    // it put into the hand (ctx.last), not one chosen from the hand (effects.js play_from_zone thatCard)
+    if (/^put that card onto the battlefield instead of putting it into your hand$/.test(w)) rd.thatCard = true;
     rd.tapped = /\btapped\b/.test(w) || /onto the battlefield tapped/.test(at);
     // "You may put a permanent card from your hand onto the battlefield for each free vote" (Selvala's Stampede): one per such vote
     // (read/amount.js 'votes'; effects.js runVote ctx.votes), each one a may

@@ -455,6 +455,7 @@ const NOT_CARRIED = new Set(['mayYesFor', 'mayYesSeat', 'mayPre', 'tpNow', 'pick
 /** T10: is a 'kwact' choice followed by "When you do" (a reflexive trigger)? The data sometimes keeps only "you may forage". */
 const kwactWhen = (ka, ctx) => !!(ka.when || new RegExp('\\b' + ka.words + '\\. when you do\\b', 'i').test(String((ctx && ctx.abilityText) || '')));
 const TSRCH = require('./read/trigger_searches_library');   // T326 (thisWay: a spell's reflexive search trigger)
+const REFLEX_IF = new Set(['power_becomes', 'attached_way']);   // T326: reflexive triggers on what the step before did (read/branch.js)
 const reflexLeaf = e => !!(e && e.op !== 'branch' && (e.rdReflex || (e.condition && (RB.isReflexive(e.condition) || !!RB.reflexPay(e.condition)))));   // (rdReflex: RB.reflexSplit, no condition in the data)
 /** RF3: "you may pay {2}. When you do" (RB.reflexPay) as an effect's or a branch's condition. */
 const reflexPayOf = e => RB.reflexPayEff(e);
@@ -883,7 +884,7 @@ function announce(g, list, ctx) {
         // "If …, [target]": the target is chosen as it is cast all the same (its condition is checked on resolution), except
         // a clause the spell's own cost decides — "if this spell was kicked" — which has no target unless that was paid.
         // "When you do, …": a reflexive trigger (603.12), its targets chosen when it goes on the stack (runList queues it)
-        if (e.op === 'branch' && e.sub && e.condition && RB.isReflexive(e.condition)) continue;
+        if (e.op === 'branch' && e.sub && e.condition && (RB.isReflexive(e.condition) || REFLEX_IF.has((RB.read(e.condition) || {}).k) || PAID_TIMES.test(String(e.condition.text || '').trim()))) continue;   // (T326: Inferno of the Star Mounts, Thorin: chosen as it triggers)
         if (e.op === 'branch' && e.sub && e.condition && (RB.read(e.condition) || {}).k === 'kwact' && kwactWhen(RB.read(e.condition), ctx)) continue;   // T10: its reflexive trigger chooses later
         // RF3: the same when "When you do" is the condition of an effect itself (Gastal Blockbuster, Mount Velus Manticore):
         // it and the rest of the ability are the reflexive trigger, chosen for later (runList queues them, reflexLeaf)
@@ -1088,6 +1089,8 @@ function counterItem(g, T, it, rd, ctx) {
   if (it.g) ctx.counteredCtl = it.g;   // T20: "Its controller manifests dread" (Fear of Impostors): its controller, whoever that is
   if (it.g && it.g !== g) { ctx.thatController = it.g; ctx.removed = it.obj; }      // "its controller creates a 2/2 Bird" (Swan Song)
   const miss = !!(rd.destIf && it.obj && !require('./read/counter_spell').destFits(rd, it.obj.def));   // T326: Thranduil's Decree
+  // T326: "If that spell targets a commander you control" (Bane's Contingency; read/branch.js spell_aims): what it targeted
+  ctx.counteredAims = it.ctx ? g.aimedBy(it.ctx) : [];
   const ok = T.counter(it, g, { dest: miss ? 'graveyard' : rd.dest, notCounter: !!rd.notCounter, bySpell: ctx.spell && ctx.src && ctx.src.zone === 'stack' ? ctx.src : null });
   // "If that spell is countered this way, …" (Memory Lapse, Dissipate, Remand): the card it was, where it went.
   if (ok && !it.copy && it.obj) ctx.countered = { obj: it.obj, g: it.g, miss: miss || undefined };
@@ -2418,6 +2421,8 @@ function discardNow(g, e, ctx, rd) {
   // what the effects after it read: "that many" (each seat's own count, ctx.amountBy keyed as draw.js reads it), "a card
   // discarded this way" (ctx.discarded), "if fewer than two cards were discarded this way" (ctx.discardedN), "each opponent who
   // can't" (ctx.couldntDiscard / couldntDiscardWho)
+  // (T326, Cait: "if you discarded the card with the greatest mana value among those cards": every discard of this ability, each player's)
+  ctx.discardsAll = (ctx.discardsAll || []).concat([...by].flatMap(([h, xs]) => xs.map(o => ({ h, o }))));
   ctx.discarded = all; ctx.discardedN = all.length; ctx.discardedBy = by;   // ("each opponent who didn't discard a nonland card this way": lifeOp rd.oppIf)
   ctx.amountBy = new Map(); for (const [h, xs] of by) ctx.amountBy.set(seatOfGame(g, h) || h, xs.length);
   ctx.amount = seats.length === 1 ? all.length : (by.get(g) || all).length;
@@ -2673,7 +2678,12 @@ const OPS = {
         }
       } else {
         const order = rd.first === 'next_opp' ? opps.concat([g]) : seats;
-        for (const h of order) {
+        // (T326 rd.pair, Call to the Void: one of its own and one it doesn't control, chosen secretly: all of them at once)
+        if (rd.pair) for (const h of order) {
+          const cs = seats.flatMap(s2 => s2.bf.filter(o => alive(o) && F.matches(s2, rd.kind, o, ctx.src)));
+          for (const own of [true, false]) { const c2 = cs.filter(o => ((o.home || g) === h) === own); const o = pickOne(h, c2, false); if (o) { chosenOnes.push(o); g.note(`    ${h.name} chose ${o.def.name}`); } }
+        }
+        if (!rd.pair) for (const h of order) {
           const cs = seats.flatMap(s2 => s2.bf.filter(o => alive(o) && F.matches(s2, rd.kind, o, ctx.src)))
             .filter(o => !(rd.notCtl === 'you' && (o.home || g) === g) && !(rd.notCtl === 'chooser' && (o.home || g) === h) && !(rd.unique && chosenOnes.includes(o)));
           const o = pickOne(h, cs, rd.spare); if (o) { chosenOnes.push(o); g.note(`    ${h.name} chooses ${o.def.name}`); }
@@ -3095,6 +3105,19 @@ const OPS = {
     if (rd.may && !ctx.announcing && ctx.mayAsked !== e && ctx.mayAskedRd !== rd && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, rd.words || 'exile')) return false;
     // T323 rd.ctlMay (Livio): "Its controller may exile it with a <kind> counter on it": the target's controller decides (the
     // person is asked; an AI seat agrees only to its own ability's choice), the counter goes on as it is exiled
+    // T326 (Disorienting Choice): "For each opponent, choose up to one target … that player controls. For each permanent chosen this
+    // way, its controller may exile it": a target per opponent (chosen as it is cast), each controller decides as it resolves
+    if (rd.ctlMay && e.target && e.target.who === 'each_opponent') {
+      const f = (e.target && e.target.object) || {};
+      const picks = chosen(g, e, ctx, () => g.livingOpps().map(p => p.game).flatMap(h => { const cands = h.bf.filter(o => !o.phasedOut && F.matches(h, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, ctx)); if (!cands.length) return []; const p = g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, cands, 1, 'exile') : cands.slice(0, 1); return (p || []).filter(o => cands.includes(o)).slice(0, 1); }));
+      if (ctx.announcing) return false;
+      let any = false;
+      for (const o of picks) { if (o.zone !== 'battlefield') continue; const c = o.home || g;
+        const yes = c.pilot.chooseMay ? c.pilot.chooseMay(c, Object.assign(Object.create(ctx), { mayYesFor: null }), `exile ${o.def.name} (${ctx.src ? ctx.src.def.name : 'an ability'})`) : c === g;
+        if (!yes) { g.note(`    ${c.name} does not exile ${o.def.name}`); continue; }
+        c.move(o, 'exile', { commanderExile: true }); if (o.zone === 'exile') { (ctx.exiled = ctx.exiled || []).push(o); any = true; g.note(`    ${c.name} exiles ${o.def.name}`); } }
+      return any;
+    }
     if (rd.ctlMay && !ctx.announcing) return removal(g, e, ctx, (o, h) => { const c = h || o.home || g;
       const yes = c.pilot.chooseMay ? c.pilot.chooseMay(c, Object.assign(Object.create(ctx), { mayYesFor: null }), `exile ${o.def.name}${rd.withCtr ? ' with a' + (/^[aeiou]/.test(rd.withCtr) ? 'n ' : ' ') + rd.withCtr + ' counter on it' : ''} (${ctx.src ? ctx.src.def.name : 'an ability'})`) : c === g;
       if (!yes) { g.note(`    ${c.name} does not exile ${o.def.name}`); return; }
@@ -4733,6 +4756,16 @@ const OPS = {
     if (rd.unread) { if (!ctx.announcing) skip(g, ctx, 'grant_keyword: ' + rd.unread); return false; }
     // a keyword that is part of what a permanent becomes ("becomes a 3/3 creature with haste", read/change_type.js): that change gave it
     if (e.inShape) return ctx.announcing ? false : !!(ctx.shapeDid && ctx.shapeDid.size);
+    if (rd.form === 'animate_lands') {   // T326 (Primal Adversary): up to "that many" (the times paid) of your lands, chosen as it goes on the stack
+      const k = Math.max(0, ctx.amount | 0);
+      const lands = chosen(g, e, ctx, () => { const c = g.bf.filter(o => g.isLandObj(o) && !o.animated && legalTarget(g, o, ctx)); if (!c.length || !k) return []; const p = g.pilot.chooseOwnTargets ? g.pilot.chooseOwnTargets(g, c, Math.min(k, c.length), 'animate', ctx) : c.slice(0, k); return (p || []).filter(o => c.includes(o)).slice(0, k); });
+      if (ctx.announcing) return false;
+      let any = false;
+      for (const land of lands) { if (land.zone !== 'battlefield' || (land.home || g) !== g || !g.isLandObj(land)) continue;
+        land.animated = { p: rd.p, t: rd.t, kw: rd.kws.slice(), until: null, sub: rd.sub }; (land.addedSubs = land.addedSubs || []).push({ sub: rd.sub, entry: land.bfEntries || 0, until: null }); g.dirty(); any = true;
+        g.note(`    ${land.def.name} becomes a ${rd.p}/${rd.t} ${rd.sub[0].toUpperCase() + rd.sub.slice(1)} creature with ${rd.kws.join(', ')} (still a land)`); }
+      return any;
+    }
     if (rd.by === 'copy_spell' || rd.by === 'play_from_zone') return false;   // "The copy gains haste" (Choreographed Sparks): copyStackSpell; T326 the spell cast this way (Strago and Relm): Game#resolve castGains
     if (rd.form === 'spell_gains') return spellGains(g, ctx, rd.kw, rd.n, rd.both);   // T24: Taigam's "that spell gains rebound"
     // T326 (Sigarda's Vanguard, read/grant_keyword.js pick_distinct): any number of creatures, no two with the same power, chosen as
@@ -5959,7 +5992,10 @@ const OPS = {
       else if (rd.to === 'oppSplit') {
         // T172 (Gifts Ungiven, Intuition): the target opponent chosen on casting chooses N of the revealed cards (all of them
         // when fewer were found); those go to rd.oppSplit.chosen, the rest to rd.oppSplit.rest
-        const pk = ctx.tpPick && rd.oppEff ? ctx.tpPick.get(rd.oppEff) : null, ch = pk && pk.opp && !pk.opp.dead ? seatGame(g, pk.opp) : null;
+        const pk = ctx.tpPick && rd.oppEff ? ctx.tpPick.get(rd.oppEff) : null;
+        // (T326 anyOpp, Burning-Rune Demon: "an opponent chooses": one this player picks as it resolves, not targeted)
+        const ao = rd.oppSplit.anyOpp ? g.livingOpps().filter(p => !p.dead)[0] || null : null;
+        const ch = ao ? seatGame(g, ao) : pk && pk.opp && !pk.opp.dead ? seatGame(g, pk.opp) : null;
         if (!ch || ch === g || ch.eliminated) { if (picks.length) g.skip(cardName(ctx), 'search: no target opponent to choose among the found cards'); }
         else {
           const k = Math.min(rd.oppSplit.n, picks.length);
@@ -5970,7 +6006,14 @@ const OPS = {
           for (const o of picks) put(o, pickd.includes(o) ? rd.oppSplit.chosen : rd.oppSplit.rest, false);
         }
       }
-      else if (to && to !== 'top' && to !== 'choice' && to !== 'byType' && to !== 'oppSplit') for (const o of picks) put(o, to, !!rd.tapped);
+      else if (rd.to === 'randDiff') {
+        // T326 (Signal the Clans; read/search_library.js randDiff): all of them found with different names, one of them at random
+        // into the hand; the rest stay in the library (shuffled below)
+        const names = new Set(picks.map(o => o.def.name));
+        if (picks.length === rd.n && names.size === picks.length) { const o = picks[Math.floor(g.rng() * picks.length)]; g.note(`    at random: ${o.def.name}`); put(o, 'hand', false); }
+        else if (picks.length) g.note(`    not ${rd.n} cards with different names: none put into the hand`);
+      }
+      else if (to && to !== 'top' && to !== 'choice' && to !== 'byType' && to !== 'oppSplit' && to !== 'randDiff') for (const o of picks) put(o, to, !!rd.tapped);
       if (rd.shuffle) {
         const L = lib.you.library, keep = to === 'top' ? picks.filter(o => L.includes(o)) : [];
         for (const o of keep) L.splice(L.indexOf(o), 1);
@@ -6527,6 +6570,7 @@ const OPS = {
       if (!wear.length) return false;
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${wear.map(o => o.def.name).join(', ')} to ${host.def.name}`)) return false;
       let any = false; for (const w of wear) any = put(w, host) || any;
+      if (any) ctx.attachedHost = host;   // T326 (Thorin, Mountain-king): "When one or more Equipment become attached to that creature this way"
       return any;
     }
     if (rd.form === 'any_to') {
@@ -6740,6 +6784,12 @@ const OPS = {
     const from = e.zone_from, to = e.zone_to;
     // what this puts is the "it" of the effects after it: when it puts nothing, nothing earlier is "it" (Cauldron Dance's
     // "Its controller sacrifices it" after an empty "you may put a creature card from your hand")
+    if (rd.thatCard && rd.form === 'put') {   // T326 (Celestial Reunion; read/play_from_zone.js thatCard)
+      if (ctx.announcing) return false;
+      const c = [].concat(ctx.last || []).find(o => o && o.def && o.zone === 'hand' && g.you.hand.includes(o));
+      if (!c) return false;
+      g.note(`    put ${c.def.name} onto the battlefield instead`); g.move(c, 'battlefield'); ctx.last = [c]; return true;
+    }
     if (!ctx.announcing && to === 'battlefield' && from === 'hand' && rd.form === 'put') ctx.last = [];
     switch (rd.form) {
       case 'none': return false;
@@ -8797,6 +8847,22 @@ const OPS = {
     const rd = e.rd || RFC.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'flip_coin: ' + String(rd.unread).slice(0, 80)); }
     if (ctx.announcing || rd.form === 'thumb') return false;   // Krark's Thumb: a replacement flipCoins reads (def.coinThumb)
+    // T326 (Mana Clash; read/flip_coin.js clash): you and the target opponent each flip; this deals N damage to each whose coin
+    // came up tails; again until both come up heads on the same flip
+    if (rd.form === 'clash') {
+      const opp = (ctx.tpNow && ctx.tpNow.opp) || (ctx.tpNow && ctx.tpNow.game ? g.opps.find(p => p.game === ctx.tpNow.game) : null) || g.livingOpps()[0];
+      const h = opp && opp.game; if (!h) return false;
+      const thumb = x => (x.bf.some(o => !o.neutered && o.def.coinThumb) ? 0.75 : 0.5);   // (Krark's Thumb: the player keeps the coin they want, heads)
+      for (let r = 0; r < 200 && !g.over && !g.eliminated && !h.eliminated; r++) {
+        const mine = g.rng() < thumb(g), theirs = h.rng() < thumb(h);
+        g.note(`    flips: ${g.name} ${mine ? 'heads' : 'tails'}, ${h.name} ${theirs ? 'heads' : 'tails'}`);
+        if (mine && theirs) break;
+        if (!mine) g.damageYou(rd.n, ctx.src);
+        if (!theirs) g.damageOpp(opp, rd.n, { src: ctx.src, damage: true });
+        g.sba(); if (g.table) g.table.settle();
+      }
+      return true;
+    }
     if (rd.may && g.pilot.chooseMay && g.isHuman && !g.pilot.chooseMay(g, ctx, 'flip a coin')) return false;
     const c = F.flipCoins(g, ctx, ctx.src, { until: rd.form === 'until' });
     if (!c.lost && (e.sub || []).length) run(g, e.sub, ctx);
@@ -9880,6 +9946,18 @@ function exileBy(g, e, ctx, rd) {
     }
     case 'library': {
       if (ctx.announcing) return false;
+      // T326 (Dance with Calamity; read/exile.js pushLuck): shuffle, then one at a time while the player chooses (the AI stops while
+      // the cap is still four away, the person is asked before each)
+      if (rd.pushLuck) {
+        g.shuffle(g.you.library); ctx.last = []; let tot = 0; const cap = rd.pushLuck.cap;
+        for (let k = 0; k < 200 && g.you.library.length; k++) {
+          const more = g.isHuman && g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, `exile the top card of your library (total mana value so far ${tot})`) : cap == null ? k < 1 : cap - tot >= 4;
+          if (!more) break;
+          const c = g.you.library[0]; exileCard(g, c, rd); ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); tot += c.def.mv || 0;
+        }
+        g.note(`    exiles ${ctx.last.length} card${ctx.last.length === 1 ? '' : 's'} (total mana value ${tot})${ctx.last.length ? ': ' + ctx.last.slice(0, 6).map(o => o.def.name).join(', ') : ''}`);
+        return ctx.last.length > 0;
+      }
       let ps = exilePlayers(g, e, ctx, rd.whose === 'that' || rd.whose === 'target' ? 'that' : rd.whose);
       if (rd.poisonMin != null) { ps = ps.filter(h => (h.you.poison || 0) >= rd.poisonMin); if (!ps.length) return false; }   // T211 (Ixhel)
       if (!ps.length && rd.whose !== 'you' && g.table) {          // no player named yet: the opponent with the most cards in library
@@ -10501,7 +10579,11 @@ function peek(g, e, ctx) {
       const cs = [].concat(ctx.last || []).filter(o => o && o.def);
       if (rd.ifKind) { ctx.revealedYou = false; if (cs.length !== 1 || !cs[0].def.types.has(rd.ifKind)) return false; }   // T226 (Fisher's Talent): only a card of that type
       if (!cs.length) return false;
-      if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, { src: ctx.src }, 'reveal ' + name(cs))) return false;
+      if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, { src: ctx.src }, 'reveal ' + name(cs))) {
+        // T326 (Amareth): "you may reveal that card and put it into your hand", the put filed as a draw after it: declined, not that either
+        if (ctx.next && ctx.next.op === 'draw' && !String(ctx.next.text || '').trim() && /\bmay reveal (?:it|that card) and put (?:it|that card) into your hand\b/i.test(String(rd.words || e.text || ''))) ctx.skipNext = true;
+        return false;
+      }
       g.revealed(cs, cs[0].zone); if (rd.ifKind) ctx.revealedYou = true;
       if (rd.toHand) { for (const o of cs) if (o.zone === 'library' && g.you.library.includes(o)) g.move(o, 'hand'); ctx.revealMoved = true; }
       return true;
@@ -11710,13 +11792,17 @@ function gyReturn(g, e, ctx) {
     : [g];
   let pool;
   if (rd.form === 'aura') pool = ctx.src && ctx.src.enchantsCard ? (ctx.src.enchantsCard.zone === 'graveyard' ? [ctx.src.enchantsCard] : []) : [].concat(...seats.map(h => h.you.graveyard));
-  else if (rd.form === 'this_way') pool = (ctx.wentToGy || []).filter(o => o.zone === 'graveyard' && (!rd.yours || g.you.graveyard.includes(o)));
+  // (T326 Danse Macabre: the sacrifice before it, "put into a graveyard this way")
+  else if (rd.form === 'this_way') pool = (ctx.wentToGy || (ctx.sacrificedAll && [].concat(ctx.sacrificedAll)) || []).filter(o => o.zone === 'graveyard' && (!rd.yours || g.you.graveyard.includes(o)));
   else pool = [].concat(...seats.map(h => h.you.graveyard));
   if (rd.milled) { const ev = ctx.evt && ctx.evt.batch && ctx.evt.batch.events; pool = pool.filter(o => (ctx.milled || (ev ? ev.map(x => x.obj) : [])).includes(o)); }   // (P46: in a "whenever one or more cards are put into your graveyard from your library" trigger, the cards of that event)
   const ff = Object.assign({}, f, { text: rd.form === 'this_way' || rd.form === 'aura' || rd.perSeat || rd.greatest ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });
   // T326 (Long Rest): "with different mana values" is the pick's rule (rd.differentMv below), not a quality of each card
+  if (rd.ofChosen && !/\bchosen type\b/i.test(String(ff.text || ''))) ff.text = ((ff.text ? ff.text + ' ' : '') + 'of the chosen type').trim();   // T326 (Creeping Renaissance)
   if (rd.differentMv && ff.text) ff.text = String(ff.text).replace(/,?\s*(?:(?:with )?different mana values|that each have a different mana value)\b/i, '').trim() || null;
   const cands = pool.filter(o => o !== ctx.src && (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(o.home || holderOf(g, o) || g, ff, o, ctx.src, ctx.evt && ctx.evt.obj));
+  // T326 (Sparring Dummy): "You may put a land card milled this way into your hand": the person is asked (only with such a card to put)
+  if (rd.may && rd.milled && !ctx.announcing && cands.length && g.isHuman && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, rd.words || 'put a card into your hand')) return false;
   let n = rd.n != null ? rd.n : (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
   // "for each <opt> vote, return a card …" (read/reanimate.js perEach): no such votes, none returned
   if (rd.n == null && rd.perEach && !(e.target && e.target.n_targets) && F.quantity(g, e.n, ctx, null) === 0) n = 0;
@@ -12137,6 +12223,9 @@ function castNow(g, e, ctx, rd, ff) {
     }
     case 'last': {
       let cands = (ctx.last || []).filter(o => o && (o.zone === 'exile' || o.zone === 'library'));
+      // (T326, Rashmi and Ragavan: "… and create a Treasure token. Then you may cast the exiled card": a step between made something
+      // else "last"; the card is what this ability exiled)
+      if (!cands.length && rd.verb === 'cast' && /\bthe exiled card\b/.test(String(rd.words || rd.own || ''))) cands = (ctx.exiledBorrowed || []).concat(ctx.exiled || []).filter(o => o && o.zone === 'exile').slice(-1);
       if (!cands.length) return false;
       // another player's card ("that player exiles cards from the top of their library …": Bismuth Mindrender): cast through a stand-in
       // T326 (Nathan Drake): paying for it, the first of them (most mana value first) that can be cast now; another player's card is
@@ -13171,6 +13260,7 @@ function dmgSources(g, e, rd, ctx) {
 /** How much damage `src` deals: the data's amount with "it"/"its" being that source, or what the part before it counted. */
 function dmgAmount(g, e, rd, ctx, src, pl) {
   if (rd.amount === 'fixed') return rd.n;   // (T170: each source's own N, read/damage.js)
+  if (rd.amount === 'words' && rd.nWords) return F.quantity(g, rd.nWords, ctx, 0);   // T326 (Dragon's Fire: read/damage.js)
   if (rd.amount === 'twice_prev') { const b = rd.after, v = b ? dmgAmount(g, b, dmgRead(b, ctx), ctx, src, pl) : null; return v == null ? null : 2 * v; }   // T326 (Chocobo Kick)
   if (rd.amount === 'that_much') {
     const v = rd.muchFrom === 'removed' ? ctx.removedCounters : rd.muchFrom === 'evt' ? (ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : ctx.amount) : (ctx.amount != null ? ctx.amount : ctx.evt && ctx.evt.amount);
@@ -13777,6 +13867,8 @@ function turnWhen(g, e, ctx, rd) {
   const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: rd.until || 'eot', bound,
     trigger: { a: { kind: 'triggered', trigger: { event: rd.event, subject: { or_self: true }, controller_scope: /\byou\b/i.test(rd.head) ? 'you' : 'any' }, effects: [eff], text } } }, null);   // ("whenever a creature attacks / dies": anyone's)
   if (rd.powerSrc && em && em.obj) { if (!ctx.src || !ctx.src.def) return skip(g, ctx, "when you next cast …: no creature for its power"); em.obj.powerSrc = ctx.src; em.obj.powerSrcMoves = ctx.src.moves || 0; }   // T326 (Loki Laufeyson: read/trigger_cast_spell.js mvVsPower)
+  // (T326 The Clone Saga: "with the chosen name" in its head is the name its source chose: filter.js reads src.chosenName)
+  if (ctx.src && ctx.src.chosenName && em && em.obj) em.obj.chosenName = ctx.src.chosenName;
   const rec = em.obj.def.triggers[0]; rec.carry = carryOf(ctx); if (boundOpp) rec.boundOpp = boundOpp;   // what the effect knew (Song of Blood's milled cards)
   if (rd.once) rec.once = true;
   // T265: the source of a delayed triggered ability is the source of the ability that made it (603.7d): "this creature deals 1
@@ -13910,6 +14002,17 @@ function runList0(g, list, ctx) {
     // T140: "You may pay {1}{W} any number of times. When you pay this cost one or more times, put that many valor counters on
     // this creature" (Intrepid Adversary, Tainted Adversary): the times chosen and paid as the ability resolves (the AI pays all
     // it can, the person is asked), then the reflexive trigger (603.12) with the rest of the ability, "that many" = the times paid.
+    // (T326, Primal Adversary: the data files it as a branch on "When you pay this cost one or more times": its effects are the trigger's)
+    if (e.op === 'branch' && e.sub && e.condition && PAID_TIMES.test(String(e.condition.text || '').trim()) && !ctx.announcing) {
+      const pm = /\byou may pay ((?:\{[^}]+\})+) any number of times\b/i.exec(String(ctx.abilityText || '') + ' ' + String(e.text || ''));
+      if (!pm) { skip(g, ctx, 'condition: ' + e.condition.text); ctx.prevDid = false; continue; }
+      let max = 0; while (max < 20 && g.planPay(parseCost(pm[1].repeat(max + 1)))) max++;
+      const k = max && g.pilot.choosePayTimes ? Math.max(0, Math.min(max, g.pilot.choosePayTimes(g, ctx.src, pm[1], max) | 0)) : 0;
+      if (!k) { ctx.prevDid = false; continue; }
+      { const c = parseCost(pm[1].repeat(k)), pl = g.planPay(c); g.pay(g.livePlan ? g.livePlan(c, pl) : pl); g.note(`    pays ${pm[1]} × ${k}`); }
+      g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you pay this cost one or more times`, { effects: e.sub, carry: Object.assign(carryOf(ctx), { amount: k, reflexRun: true }), evt: ctx.evt });
+      ctx.prevDid = true; any = true; continue;
+    }
     if (e.op !== 'branch' && e.condition && PAID_TIMES.test(String(e.condition.text || '').trim()) && !ctx.announcing && list.indexOf(e) >= 0) {
       const pm = /\byou may pay ((?:\{[^}]+\})+) any number of times\b/i.exec(String(ctx.abilityText || '') + ' ' + String(e.text || ''));
       if (!pm) { skip(g, ctx, 'condition: ' + e.condition.text); ctx.prevDid = false; break; }
@@ -14071,6 +14174,16 @@ function runList0(g, list, ctx) {
       g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${what || 'its reflexive trigger'}`, { effects: effs, carry: Object.assign(carryOf(ctx), { reflexRun: true }), evt: ctx.evt });
       ctx.prevDid = true; any = true; if (leaf) break; continue;
     }
+    // T326 (Inferno of the Star Mounts): "When its power becomes 20 this way, …": the pump before it made it that number; a
+    // reflexive trigger (603.12), its target chosen as it goes on the stack
+    // (Thorin, Mountain-king: "When one or more Equipment become attached to that creature this way, that creature deals …": the
+    // attach before it attached one; "that creature" is the event's object)
+    if (e.op === 'branch' && e.sub && e.sub.length && e.condition && REFLEX_IF.has((RB.read(e.condition) || {}).k) && !ctx.announcing) {
+      if (!ctx.prevDid || F.condition(g, e.condition, ctx) !== true) { ctx.prevDid = false; continue; }
+      const rk = RB.read(e.condition), host = rk.k === 'attached_way' ? ctx.attachedHost : null;
+      g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — ${String(e.condition.text || '').replace(/\.$/, '').toLowerCase()}, ${String(e.text || '').replace(/^.*?this way,\s*/i, '') || 'its reflexive trigger'}`, { effects: e.sub, carry: carryOf(ctx), evt: host ? { obj: host, controller: 'you' } : ctx.evt });
+      ctx.prevDid = true; any = true; continue;
+    }
     if (e.op === 'branch' && e.sub && e.sub.length && e.condition && RB.isReflexive(e.condition) && !ctx.announcing) {
       if (!ctx.prevDid) { ctx.prevDid = false; continue; }
       const what = String(ctx.abilityText || e.text || '').replace(/^.*?\bwhen (?:you|they|that player) do(?:es)?,\s*/i, '');
@@ -14090,6 +14203,59 @@ function runList0(g, list, ctx) {
       const dmg = Object.assign({}, e.sub[0], { n: { kind: 'fixed', value: k }, text: `this creature deals ${k} damage to any target` });
       COV.alias(dmg, e.sub[0]);
       g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, it deals ${k} damage to any target`, { effects: [dmg], carry: carryOf(ctx) });
+      ctx.prevDid = true; any = true; continue;
+    }
+    // T326 (The Clone Saga III; read/branch.js choose_name_then): a card name, chosen now (the AI: its own creature most able to deal
+    // combat damage, else one in hand), kept on the source (src.chosenName), then the branch's effects
+    if (e.op === 'branch' && e.condition && RB.kindOf(e.condition) === 'choose_name_then') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      if (!ctx.src || !(e.sub || []).length) { skip(g, ctx, 'choose a card name: nothing to keep it on'); ctx.prevDid = false; continue; }
+      let nm = null;
+      if (g.isHuman && g.pilot.chooseCardName) nm = g.pilot.chooseCardName(g, ctx.src, {}, ctx);
+      if (!nm) { const bf = g.bf.filter(o => g.isCreature(o) && !o.phasedOut).sort((a, b) => g.chars(b).power - g.chars(a).power), hd = g.you.hand.filter(o => o.def.isCreature).sort((a, b) => (b.def.basePower || 0) - (a.def.basePower || 0));
+        nm = (bf[0] || hd[0] || g.you.library.find(o => o.def.isCreature) || {}).def; nm = nm ? nm.name : null; }
+      if (!nm) { ctx.prevDid = false; continue; }
+      ctx.src.chosenName = nm; g.note(`    chooses the name ${nm}`);
+      const did = run(g, e.sub, ctx); any = any || did; ctx.prevDid = did; continue;
+    }
+    // T326 (Pia's Revolution; read/branch.js unless_tp_dmg): the target opponent chooses: this source deals them N damage (the
+    // branch's damage), or the effect after it happens
+    if (e.op === 'branch' && e.condition && RB.kindOf(e.condition) === 'unless_tp_dmg') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const nx = list[list.indexOf(e) + 1], dmg = (e.sub || [])[0];
+      if (!nx || !dmg || dmg.op !== 'damage' || !ctx.src || !g.table) { skip(g, ctx, 'unless target opponent has it deal damage: no effect to stop'); ctx.prevDid = false; continue; }
+      const pk = (ctx.tpPick && (ctx.tpPick.get(dmg) || ctx.tpPick.get(e))) || null, opp = (pk && pk.opp) || (pk && pk.game ? g.opps.find(p => p.game === pk.game) : null) || g.livingOpps()[0];
+      const h = opp && opp.game, n = RB.read(e.condition).n;
+      if (!h) { ctx.prevDid = false; continue; }
+      const card = ctx.evt && ctx.evt.obj && ctx.evt.obj.def ? ctx.evt.obj : null;
+      const took = h.isHuman && h.pilot.chooseMay ? !!h.pilot.chooseMay(h, ctx, `have ${ctx.src.def.name} deal ${n} damage to you`) : !!(h.pilot.chooseUnlessDamage && h.pilot.chooseUnlessDamage(h, ctx, { n, src: ctx.src, card }));
+      if (took) { g.note(`    ${h.name} has ${ctx.src.def.name} deal ${n} damage to them`); g.damageOpp(opp, n, { src: ctx.src, damage: true }); ctx.skipNext = true; ctx.prevDid = false; any = true; continue; }
+      ctx.prevDid = true; continue;
+    }
+    // T326 (Celestial Judgment; read/branch.js each_stat_choose): for each different power among creatures, one creature with it,
+    // this ability's controller's choice (its own first, else the opponents' least threatening); spared by "not chosen this way"
+    if (e.op === 'branch' && e.condition && RB.kindOf(e.condition) === 'each_stat_choose') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      if (!/^choose an? creature with that (power|toughness|mana value)\.?$/i.test(String(e.text || '').trim()) || !ctx.src) { skip(g, ctx, 'for each different power: words not read'); ctx.prevDid = false; continue; }
+      const st = RB.read(e.condition).stat, val = o => (st === 'mana value' ? (o.def.mv || 0) : (o.home || g).chars(o)[st]);
+      const all = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => !o.phasedOut && (o.home || h).isCreature(o)));
+      const by = new Map(); for (const o of all) { const v = val(o); if (!by.has(v)) by.set(v, []); by.get(v).push(o); }
+      const kept = [];
+      for (const [v, cands] of by) {
+        let pick;
+        if (g.isHuman && g.pilot.chooseSpared && cands.length > 1) pick = g.pilot.chooseSpared(g, g, cands, ctx.src);
+        if (!cands.includes(pick)) { const mine = cands.filter(o => (o.home || g) === g); pick = mine.length ? mine.sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0] : cands.slice().sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0))[0]; }
+        kept.push(pick); g.note(`    chooses ${pick.def.name} (${st} ${v})`);
+      }
+      ctx.src.sparedNow = kept; ctx.prevDid = true; any = true; continue;
+    }
+    // T326: "At the beginning of the next combat, return those cards to the battlefield …" (Legion's Initiative; read/branch.js
+    // next_combat): a delayed trigger (603.7) at the next beginning of combat, whoever's turn it is (Game#combatPhase nextCombat)
+    if (e.op === 'branch' && e.condition && RB.kindOf(e.condition) === 'next_combat') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const T = g.table, carry = carryOf(ctx), src = ctx.src, text = String(e.text || e.condition.text || '').trim();
+      (T ? (T.nextCombat = T.nextCombat || []) : (g.nextCombat = g.nextCombat || [])).push({ g, src, run: () => { if (!g.eliminated && !g.over && src) g.queueDelayed(src, `${src.def ? src.def.name + ' — ' : ''}at the beginning of the next combat, ${text.replace(/^at the beginning of the next combat,\s*/i, '')}`, { effects: e.sub || [], carry }); } });
+      g.note(`    at the beginning of the next combat: ${text.replace(/^at the beginning of the next combat,\s*/i, '').slice(0, 80)}`);
       ctx.prevDid = true; any = true; continue;
     }
     // Full Throttle: "At the beginning of each combat this turn, untap all creatures that attacked this turn." — run at each
@@ -14501,6 +14667,26 @@ function runList0(g, list, ctx) {
       const did = run(g, [capped], ctx); any = any || did; ctx.prevDid = did;
       continue;
     }
+    // T326: "Note a creature type that hasn't been noted for this Saga. When you next cast a creature spell of that type this turn,
+    // that creature enters with an additional +1/+1 counter on it" (Long List of the Ents; read/branch.js note_next): the type is
+    // noted on the Saga (one not noted yet), then the next creature spell of it this turn takes the counters (Game#cast nextCastCounters)
+    if (e.op === 'branch' && e.condition && RB.kindOf(e.condition) === 'note_next') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const nm = /^note a creature type that hasn'?t been noted for this saga\. /i.test(String(e.text || '').trim());
+      const pc = (e.sub || []).length === 1 && e.sub[0].op === 'put_counter' ? /^that creature enters with (an additional|one|two|three|(\d+) additional) ([+-]\d\/[+-]\d|[a-z]+) counters? on it\.?$/i.exec(String(e.sub[0].text || '').trim()) : null;
+      if (!nm || !pc || !ctx.src) { skip(g, ctx, 'note a creature type: words not read'); ctx.prevDid = false; continue; }
+      const noted = ctx.src.noted = ctx.src.noted || [], have = new Set();
+      for (const o of [...g.you.hand, ...g.you.library, ...g.bf, ...g.you.command]) if (o.def && o.def.isCreature) for (const t of o.def.subLc || []) if (!noted.includes(t)) have.add(t);
+      const opts = [...have]; let t = opts.length ? g.pilot.chooseCreatureType(g, ctx.src, { opts }) : null;
+      if (!t || noted.includes(t)) t = opts[0] || null;
+      if (!t) { g.note(`    ${ctx.src.def.name}: no creature type left to note`); ctx.prevDid = false; continue; }
+      noted.push(t);
+      const n = /^\d+$/.test(pc[2] || '') ? +pc[2] : ({ 'an additional': 1, one: 1, two: 2, three: 3 })[pc[1].toLowerCase()] || 1;
+      const T = t.charAt(0).toUpperCase() + t.slice(1);
+      (g.nextCastCounters = g.nextCastCounters || []).push({ key: g.turnKey, type: 'creature', words: T + ' creature', kind: pc[3].toLowerCase(), n, src: ctx.src.def.name });
+      g.note(`    ${ctx.src.def.name} notes ${T} (${noted.length}); the next ${T} creature spell this turn enters with ${n} additional ${pc[3]} counter${n === 1 ? '' : 's'}`);
+      any = true; ctx.prevDid = true; continue;
+    }
     // "When you next cast an instant or sorcery spell this turn, copy that spell": a delayed trigger, set up now (Game#_emit).
     // Same trigger worded "When you cast your next instant or sorcery spell this turn" (Twinferno).
     { const nx = e.condition && RB.flow(e.condition, 24);
@@ -14544,6 +14730,8 @@ function runList0(g, list, ctx) {
       // T326: FLOW 27's other subjects: "this creature" (Golden Guardian: the source), "a creature dealt damage this way" (Ghired's
       // Belligerence: each creature this ability's damage was dealt to, every time one dies: 'whenever'), "under your control"
       // (Desperate Measures: only when its controller as it died is this player)
+      // (T326, Xira, the Golden Sting: "When that creature dies, if it has an egg counter on it": no "this turn", so whenever it dies; ctrW the counter it must have)
+      const ctrW = (/^when that creature dies, if it has an? ([a-z0-9+\/-]+) counter on it$/i.exec(String(e.condition.text || '').trim()) || [])[1] || null;
       const c27 = String(e.condition.text || '').trim(), selfW = /^when this creature dies\b/i.test(c27), dealtW = /^whenever a creature dealt damage this way dies\b/i.test(c27), mineW = /\bdies under your control this turn$/i.test(c27);
       const thats = selfW ? [ctx.src].filter(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o)) : dealtW ? [...new Set((ctx.dealtTo || []).filter(o => o && o.def && o.zone === 'battlefield' && (o.home || g).isCreature(o)))] : null;
       if (thats) {
@@ -14571,10 +14759,11 @@ function runList0(g, list, ctx) {
         if (g.eliminated || g.over || !src) return;
         if (e.rd && e.rd.whenDiesOwn && (dead.zone !== 'graveyard' || g.ownerOf(dead) !== g)) return;   // T326 (Saffi Eriksdotter): "put into YOUR graveyard"
         if (mineW && ((dead.lki && dead.lki.g) || dead.home || g) !== g) return;   // T326 (Desperate Measures): "dies under your control"
+        if (ctrW && !(((dead.zone === 'battlefield' ? dead.counters : dead.lastCounters) || {})[ctrW] > 0)) return;   // T326 (Xira): "if it has an egg counter on it" (603.4, as it last existed)
         g.queueDelayed(src, text, { effects: later, carry: Object.assign({}, carry, { last: [dead] }), evt: { obj: dead, opp: dead.home && dead.home !== g && g.opps ? g.opps.find(p => p.game === dead.home) : null } });
       };
       if (!that) fn(gone);                                       // it already died as this resolved (Searing Blood's 2 damage)
-      else (that.whenDies = that.whenDies || []).push({ turn: tid, fn });
+      else (that.whenDies = that.whenDies || []).push({ turn: ctrW ? 'any' : tid, fn });
       ctx.prevDid = true; any = true; continue;
     }
     // "If that spell is countered this way, put it on top of its owner's library / exile it / return it to its owner's hand
@@ -14870,7 +15059,8 @@ function runList0(g, list, ctx) {
       ctx.prevDid = did; any = any || did; continue;
     }
     // Dice: "roll a six-sided die", "roll X six-sided dice", "roll a six-sided die for each Bobblehead you control".
-    { const rm = e.op !== 'modal' && e.op !== 'branch' && e.op !== 'roll_die' && !ctx.dice && DICE.exec(e.text || '');
+    // (T326, Captain Rex Nebula: not the words of an ability it grants, "… gains 'Whenever this Vehicle deals damage, roll a six-sided die …'")
+    { const rm = e.op !== 'modal' && e.op !== 'branch' && e.op !== 'roll_die' && e.op !== 'grant_ability' && !ctx.dice && DICE.exec(e.text || '');
       if (rm) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         rollDice(g, rm, ctx);
