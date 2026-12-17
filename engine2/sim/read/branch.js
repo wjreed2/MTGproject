@@ -1399,7 +1399,7 @@ const WORDS = [
   /^whenever you (water|earth|fire|air)bend\b/,   // 37
   /^if you'?ve done all four this turn$/,   // 38
   /^whenever you copy an? (instant |instant or sorcery )?spell$/,   // 39
-  /^(?:if|as long as) this permanent is a creature$/,   // 40
+  /^(?:if|as long as) this (?:permanent|equipment|artifact) (is|isn'?t|is not) a creature$/,   // 40 (e2, Iron Man Armor: "if this Equipment isn't a creature")
   /^(?:if|as long as) this permanent is an aura$/,   // 41
   /^if ([a-z' ,-]+) is (un)?tapped$/,   // 42
   /^a card with two or more card types$/,   // 43

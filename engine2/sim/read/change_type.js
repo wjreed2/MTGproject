@@ -172,6 +172,9 @@ function readClause(c0, quotes, e, a, def, whole) {
   // the Manse): the branch checks it (read/branch.js), only when that reading holds it
   { const pc = e && a && parentCond(a.effects, e); const w = pc && pc.text ? 'if ' + lc(pc.text).replace(/^if /, '').replace(/[.,]+$/, '').trim() + ', ' : null;
     if (w && c.startsWith(w) && require('./branch').isRead(pc)) c = c.slice(w.length); }
+  // e2 (Iron Man Armor): the effect's own condition ("{2}: If this Equipment isn't a creature, it becomes …"), checked by runList
+  { const ec = e && e.condition; const w = ec && ec.text ? 'if ' + lc(ec.text).replace(/^if /, '').replace(/[.,]+$/, '').trim() + ', ' : null;
+    if (w && c.startsWith(w) && require('./branch').isRead(ec)) c = c.slice(w.length); }
   // P23b: the trigger's intervening "if" (603.4), which the card data keeps as the trigger's condition and Game checks
   // ("When an opponent casts a creature spell, if this permanent is an enchantment, it becomes a 4/4 Giant creature")
   { const tc = a && a.trigger && a.trigger.condition; const w = tc && tc.text ? 'if ' + lc(tc.text).replace(/^if /, '').replace(/[.,]+$/, '').trim() + ', ' : null;

@@ -2170,6 +2170,16 @@ for (const [pitch, name, hit] of [['Divination', 'Hill Giant', false], ['Divinat
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Iron Man Armor: {2}: if this Equipment isn\'t a creature, it becomes a 0/0 Construct Hero artifact creature with flying and "+1/+1 for each artifact you control" until end of turn');
+row('Iron Man Armor', () => {
+  const H = mk({ me: ['Iron Man Armor', 'Bonesplitter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ar = H.put('me:Iron Man Armor'); H.put('me:Bonesplitter'); H.settle();
+  check('not a creature at first', !g.isCreature(ar), null);
+  H.activate('me:Iron Man Armor', 0, { pool: ['C', 'C'] }); H.settle();
+  check('a 2/2 (two artifacts) flying artifact creature', g.isCreature(ar) && H.pt('me:Iron Man Armor') === '2/2' && g.hasKw(ar, 'flying'), [g.isCreature(ar), H.pt('me:Iron Man Armor'), g.hasKw(ar, 'flying'), H.log(/Iron Man|becomes/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

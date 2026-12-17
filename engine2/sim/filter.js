@@ -3158,7 +3158,7 @@ function condition(g, cond, ctx) {
     if (!!W(38)) return g.bentAll();
     if (!!W(39)) return false;      // fired by the copy itself (effects.copy_spell)
     // Bestow cards: "as long as this permanent is a creature" (Triton Wavebreaker), "if this permanent is an Aura" (Erebos's Emissary).
-    if (!!W(40) && src) return src.zone === 'battlefield' && (src.home || g).isCreature(src);
+    { const m = W(40); if (m && src) { const is = src.zone === 'battlefield' && (src.home || g).isCreature(src); return m[1] === 'is' ? is : !is; } }
     if (!!W(41) && src) return src.zone === 'battlefield' && !!src.def.isAura;
     { const m = W(42); if (m && src && /^(?:enchanted|equipped) (?:creature|land|permanent|artifact)$/.test(m[1])) { const h = src.attachedTo; return !!h && h.zone === 'battlefield' && !!h.tapped === !m[2]; } }   // P33c: the Aura's host (Veteran's Voice, Earthlore: 'Activate only if enchanted creature/land is untapped')
     { const m = W(42); if (m && src && (/^(this creature|this permanent|it)$/.test(m[1]) || lc(src.def.name).startsWith(m[1]))) return !!src.tapped === !m[2]; }
