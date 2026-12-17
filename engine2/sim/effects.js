@@ -3627,6 +3627,11 @@ const OPS = {
       if (ctx.announcing) return false;
       if (rd.what === 'self') hit = [ctx.src];
       else if (rd.what === 'attached') hit = [ctx.src && ctx.src.attachedTo];
+      else if (rd.what === 'evt' && rd.later === 'combat') {   // e2 (Teferi's Veil): at end of combat, that creature if still the same object
+        const o = ctx.evt && ctx.evt.obj; if (!onBf(o)) return false; const at = o.bfEntries || 0;
+        later(g, ctx, 'combat', () => { if (onBf(o) && (o.bfEntries || 0) === at) { g.note(`    ${o.def.name} phases out (end of combat)`); phase([o]); } });
+        return true;
+      }
       else if (rd.what === 'evt') hit = [ctx.evt && ctx.evt.obj];
       else if (rd.what === 'proliferated') {   // T115: any number of those of yours that are still on the battlefield, chosen now
         const cands = (ctx.proliferated || []).filter(o => onBf(o) && (o.home || g) === g);

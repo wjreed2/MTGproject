@@ -2912,6 +2912,30 @@ row('Indomitable Creativity', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Seismic Tutelage: enters, a +1/+1 counter on enchanted creature; whenever it attacks, double its +1/+1 counters');
+row('Seismic Tutelage', () => {
+  const H = mk({ me: ['Seismic Tutelage', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant'); hg.sick = false;
+  H.cast('me:Seismic Tutelage', { pool: ['G', 'G', 'G', 'G'], aim: 'me:Hill Giant' });
+  check('enchanted Hill Giant has one +1/+1 counter', ((hg.counters || {})['+1/+1'] || 0) === 1, [hg.counters, H.log(/Tutelage|counter/, 5)]);
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('attacks: doubled to two', ((hg.counters || {})['+1/+1'] || 0) === 2, [hg.counters, H.log(/Tutelage|double|counter/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Teferi's Veil: whenever a creature you control attacks, it phases out at end of combat (back at your next untap)");
+row("Teferi's Veil", () => {
+  const H = mk({ me: ["Teferi's Veil", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put("me:Teferi's Veil"); const hg = H.put('me:Hill Giant'); hg.sick = false;
+  const l0 = H.G('op').you.life;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  const mid = hg.zone === 'phased';
+  check('Hill Giant dealt its damage, then phased out at end of combat', H.G('op').you.life === l0 - 3 && mid === true, [l0, H.G('op').you.life, mid, H.log(/phase|Veil/, 5)]);
+  H.turn('op'); H.turn('me', {});
+  check('phased back in at my next untap step', hg.zone === 'battlefield', hg.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

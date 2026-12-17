@@ -53,6 +53,9 @@ function readWords(e, s, def, a) {
   // T326: "Each of X target creatures you control connive. You may have any number of them phase out." (Change of Plans): the
   // creatures the effect before it targeted, any number of them chosen as it resolves (effects.js 'them_choice')
   if (/^you may have any number of them phase out$/.test(body) && /\b(?:x|\w+) target creatures you control\b/.test(at)) return { what: 'them_choice' };
+  // e2 (Teferi's Veil): "Whenever a creature you control attacks, it phases out at end of combat.": that attacking creature, at the
+  // end of this combat (effects.js: a delayed phasing, the same object still)
+  if (/^it phases out at end of combat$/.test(body) && a && a.trigger && a.trigger.event === 'attack') return { what: 'evt', later: 'combat' };
   for (const re of UNREAD) if (re.test(body)) return { unread: s };
   if (/\bcan'?t phase in\b/.test(at)) return { unread: s + " (can't phase in)" };
   const tail = body.replace(/^.*? phases? out/, '');
