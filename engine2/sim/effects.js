@@ -10428,6 +10428,14 @@ function shapeOp(g, e, ctx, rdOver) {
   }
   if (rd.form === 'by') return ctx.announcing ? false : shapeBy(g, e, ctx, rd);
   if (rd.form === 'cda') return false;
+  if (rd.form === 'pick_targets') {   // T326 (Sparkshaper Visionary; read/change_type.js): any number of target planeswalkers you control
+    const legal = () => g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && [...(g.chars(o).types || o.def.types || [])].includes(rd.kind) && legalTarget(g, o, ctx));
+    const objs = chosen(g, e, ctx, () => { const c = legal(); if (g.isHuman && g.pilot.chooseOwnTargets) return (g.pilot.chooseOwnTargets(g, c, c.length, { op: 'change_type', src: ctx.src }) || []).filter(o => c.includes(o));
+      return c; });   // the AI: every one (a 3/3 flying hexproof attacker this turn; its loyalty abilities stay usable)
+    if (ctx.announcing) return false;
+    ctx.last = (objs || []).filter(o => o && o.zone === 'battlefield');
+    return ctx.last.length > 0;
+  }
   if (rd.form === 'face_down_targets') {   // T326 day A (Illithid Harvester; read/change_type.js): any number of target tapped nontoken creatures
     const legal = () => (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && o.tapped && !o.isToken && !o.faceDown && !o.frontDef && legalTarget(g, o, ctx));
     const objs = chosen(g, e, ctx, () => { const c = legal(); if (g.isHuman && g.pilot.chooseCreatures) return (g.pilot.chooseCreatures(g, c, c.length, 'turn face down') || []).filter(o => c.includes(o));

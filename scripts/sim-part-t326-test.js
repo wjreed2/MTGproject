@@ -16614,5 +16614,32 @@ row("Centaur of Attention, person: declines the reroll at combat: stored 3,3,5,1
   check('kept 3,3,5,1,3 and +3/+3', !!c && JSON.stringify(c.storedDice) === JSON.stringify([3, 3, 5, 1, 3]) && g.chars(c).power === 6, [c && c.storedDice, c && g.chars(c).power, H.asked]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Sparkshaper Visionary: "At the beginning of combat on your turn, choose any number of target planeswalkers you control. Until end of
+// turn, they become 3/3 blue Bird creatures with flying, hexproof, and \"Whenever this creature deals combat damage to a player, scry
+// 1.\"" (read/change_type.js pick_targets: ctx.last for the shape))
+console.log("Sparkshaper Visionary: at combat, planeswalkers I choose become 3/3 flying hexproof Birds until end of turn");
+for (const ai of [true, false]) row(`Jace Beleren becomes a 3/3 flying hexproof Bird at combat; the Visionary itself unchanged; back to a planeswalker next turn, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Sparkshaper Visionary', 'Jace Beleren'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me');
+  const sv = H.put('me:Sparkshaper Visionary'), jb = H.put('me:Jace Beleren'); jb.counters = { loyalty: 3 }; H.settle();
+  if (!ai) H.ans.targets = ['Jace Beleren'];
+  let mid = null;
+  H.turn('me', { attack: [], main2: () => { const c = g.chars(jb); mid = { cr: g.isCreature(jb), p: c.power, t: c.toughness, fly: g.hasKw(jb, 'flying'), hex: g.hasKw(jb, 'hexproof'), pw: !!jb.def.isPlaneswalker }; } });
+  check('Jace a 3/3 flying hexproof creature, not a planeswalker, this turn', !!mid && mid.cr && mid.p === 3 && mid.t === 3 && mid.fly && mid.hex && !mid.pw, [mid, H.log(/Sparkshaper|Jace|become/i, 6), H.asked]);
+  check('Visionary itself not a 3/3 Bird', g.chars(sv).power !== 3 || !g.hasKw(sv, 'hexproof'), [g.chars(sv).power, [...g.chars(sv).keywords]]);
+  H.turn('op', {});
+  check('Jace a planeswalker again on the next turn', !g.isCreature(jb) && !!jb.def.isPlaneswalker && jb.zone === 'battlefield', [jb.zone, jb.counters, jb.def.isPlaneswalker, H.log(/Jace/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Sparkshaper Visionary: the Jace Bird attacks op: 3 damage, then its granted trigger scries 1", () => {
+  const H = mk({ me: ['Sparkshaper Visionary', 'Jace Beleren'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Sparkshaper Visionary'); const jb = H.put('me:Jace Beleren'); jb.counters = { loyalty: 3 }; jb.sick = false; H.settle();
+  const l0 = o.you.life;
+  H.turn('me', { attack: [['me:Jace Beleren', 'op']] });
+  check('op took 3', l0 - o.you.life === 3, [l0 - o.you.life, H.log(/Jace|attack|damage/i, 6)]);
+  check('scry 1 from the granted trigger', H.log(/scr(?:y|ies)/i, 20).length > 0, H.log(/Jace|scry/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
