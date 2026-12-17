@@ -2580,6 +2580,24 @@ for (const bless of [false, true]) row("Tilonalli's Summoner: three Mountains, X
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Stillness in Motion: upkeep mill 3; with the library empty, exile it and put five graveyard cards on top of the library in any order');
+for (const left of [3, 6]) row('Stillness in Motion: ' + left + ' cards left in the library' + (left === 3 ? ': emptied, five back on top, exiled' : ': nothing more'), () => {
+  const H = mk({ me: ['Stillness in Motion', 'Hill Giant', 'Gray Ogre', 'Memnite'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), sm = H.put('me:Stillness in Motion');
+  while (g.you.library.length > left) g.move(g.you.library[0], 'graveyard');
+  const gy0 = g.you.graveyard.length;
+  H.turn('me', {});
+  if (left === 3) {
+    check('exiled', sm.zone === 'exile', sm.zone);
+    check('five on top, one drawn: four left', g.you.library.length === 4, g.you.library.length);
+    check('graveyard: +3 milled, -5 put back', g.you.graveyard.length === gy0 + 3 - 5, [gy0, g.you.graveyard.length]);
+  } else {
+    check('stays', sm.zone === 'battlefield', sm.zone);
+    check('milled three, drew one: two left', g.you.library.length === 2 && g.you.graveyard.length === gy0 + 3, [g.you.library.length, g.you.graveyard.length - gy0]);
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
