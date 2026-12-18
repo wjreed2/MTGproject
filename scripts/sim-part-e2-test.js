@@ -5003,6 +5003,41 @@ row('Elspeth Resplendent', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Out of Time: enters, untaps every creature and phases them out until it leaves; a time counter per creature phased out; bare vanishing');
+row('Out of Time', () => {
+  const H = mk({ me: ['Out of Time', 'Grizzly Bears'], op: ['Hill Giant', 'Sol Ring'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const gb = H.put('me:Grizzly Bears'), hg = H.put('op:Hill Giant'), sr = H.put('op:Sol Ring'); hg.tapped = true;
+  H.cast('me:Out of Time');
+  const ot = g.bf.find(o => o.def.name === 'Out of Time');
+  check('both creatures (mine and op\'s) phase out, the Sol Ring stays', gb.zone === 'phased' && hg.zone === 'phased' && sr.zone === 'battlefield', [gb.zone, hg.zone, sr.zone]);
+  check('the tapped Giant was untapped first', !hg.tapped, hg.tapped);
+  check('two time counters (one per creature phased out)', ot && (ot.counters || {}).time === 2, ot && ot.counters);
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('my upkeep: one comes off; they stay phased out', ot.zone === 'battlefield' && ot.counters.time === 1 && gb.zone === 'phased' && hg.zone === 'phased', [ot.zone, ot.counters, gb.zone, hg.zone]);
+  check('one vanishing trigger per upkeep (the data\'s copy of the keyword not run as well)', H.log(/Out of Time triggers \(vanishing\)/).length === 1, H.log(/vanishing/i, 4));
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('the last one: Out of Time is sacrificed; both creatures phase in', ot.zone === 'graveyard' && gb.zone === 'battlefield' && hg.zone === 'battlefield', [ot.zone, gb.zone, hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Fang, Roku's Companion: attacks: another legendary creature you control gets +X/+0 (X its power); dies: if he wasn't a Spirit, returns as a Spirit");
+row("Fang, Roku's Companion", () => {
+  const H = mk({ me: ["Fang, Roku's Companion", 'Rocco, Street Chef'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), F = require('../engine2/sim/filter');
+  const f = H.put("me:Fang, Roku's Companion"), rc = H.put('me:Rocco, Street Chef');
+  H.turn('me', { attack: [["me:Fang, Roku's Companion", 'op2']] });
+  check('attack trigger aimed at Rocco (another legendary creature)', H.log(/targeting Rocco/).length === 1, H.log(/Fang|Rocco/, 4));
+  g.move(f, 'graveyard'); H.settle();
+  const f2 = g.bf.find(o => o.def.name === "Fang, Roku's Companion");
+  check('dies (not a Spirit): back on the battlefield, now a Spirit too', !!f2 && F.subsOf(g, f2).includes('spirit') && F.subsOf(g, f2).includes('dragon'), f2 && F.subsOf(g, f2));
+  g.move(f2, 'graveyard'); H.settle();
+  check('dies again as a Spirit: stays in the graveyard', !g.bf.some(o => o.def.name === "Fang, Roku's Companion") && g.you.graveyard.some(o => o.def.name === "Fang, Roku's Companion"), g.you.graveyard.map(o => o.def.name));
+  check('one return only', H.log(/return Fang, Roku's Companion/).length === 1, H.log(/Fang/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+  void rc;
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

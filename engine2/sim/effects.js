@@ -3890,6 +3890,7 @@ const OPS = {
         if (rd.until === 'source_leaves' && ctx.src) o.phaseUntil = { src: ctx.src, tapIn: !!rd.tapIn };
         else if (rd.until === 'source_held' && ctx.src) o.phaseUntil = { src: ctx.src, held: ctx.src.home || g };   // e2 (The Phasing of Zhalfir)
       }
+      ctx.phasedWay = hit.filter(o => o.zone === 'phased');   // (e2 Out of Time: "for each creature that phased out this way", filter.js step 'phased')
       if (hit.length) { g.dirty(); if (g.table) g.table.crossDirty = true; }
       return hit.length > 0;
     };
@@ -3934,6 +3935,8 @@ const OPS = {
       else if (rd.what === 'it') {
         const picked = [...((ctx.picked && ctx.picked.entries()) || [])].filter(([k]) => k !== e).flatMap(([, v]) => v || []).filter(o => o && o.def);
         hit = [].concat(ctx.last || []).filter(onBf); if (!hit.length) hit = picked.filter(onBf);
+      } else if (rd.what === 'all' && rd.whose === 'each') {   // e2 (Out of Time): every creature on every battlefield
+        hit = [g].concat(g.table ? g.table.games.filter(h => h !== g && !h.eliminated) : []).flatMap(h => h.bf.filter(o => onBf(o) && (o.home || h) === h && h.isCreature(o)));
       } else if (rd.what === 'all') {
         const who = rd.whose === 'you' ? g : (() => { const p = g.table ? chosenPlayer(g, e, ctx) : { self: true }; return p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null); })();
         if (!who) return false;
@@ -11455,6 +11458,7 @@ function shapeBy(g, e, ctx, rd) {
   // copy effect beside it when its reading holds it (exceptDef); a copy that left it unread still records its own gap
   if (rd.by === 'copy') { const a = (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a), cl = a && (a.effects || []).find(x => x && (x.op === 'clone' || x.op === 'copy_permanent')); const r = cl && require('./read/copy_permanent').of(cl, a, ctx.src && ctx.src.def); if (r && !r.unread && r.except && r.except.pt) return false; }
   if (rd.by === 'gain_life') return false;                                   // T326 (Evra): the gain_life exchange_stat beside it sets the power
+  if (rd.by === 'reanimate') return false;                                   // e2 (Fang, Roku's Companion): the return beside it adds the subtype (read/reanimate.js addSub)
   if (rd.by === 'amass') return true;                                        // T216: the amass action before it made the Army that subtype (701.47a, runList)
   // Manor Gargoyle ("{1}: Until end of turn, this creature loses defender and gains flying", the loss filed as a change_type with
   // the words "loses defender" on the permanent itself): a loseKw mod on it, until end of turn when the ability says so (else for good, 611.2a)

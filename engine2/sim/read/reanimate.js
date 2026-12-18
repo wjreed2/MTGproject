@@ -618,7 +618,7 @@ function classify(e, rd, w, at, def, a) {
   // "That creature is a black Zombie in addition to its other colors and types" (Dread Slaver, Grave Betrayal)
   { const m = /\b(?:that creature|it) is an? (white|blue|black|red|green) ([a-z]+) in addition to its other colou?rs and types\b/.exec(at); if (m) { rd.addColour = COLOUR[m[1]]; rd.addSub = m[2][0].toUpperCase() + m[2].slice(1); } }
   // T326: "That creature is a Vampire in addition to its other types" (Sorin, Vengeful Bloodlord): the subtype alone (a real one)
-  { const m = !rd.addSub && /\b(?:that creature|it)(?: is|'s) an? ([a-z]+) in addition to its other (?:creature )?types\b/.exec(at); if (m && SUBS_RA().has(m[1])) rd.addSub = m[1][0].toUpperCase() + m[1].slice(1); }
+  { const m = !rd.addSub && /\b(?:that creature|it|he|she)(?: is|'s) an? ([a-z]+) in addition to (?:its|his|her) other (?:creature )?types\b/.exec(at); if (m && SUBS_RA().has(m[1])) rd.addSub = m[1][0].toUpperCase() + m[1].slice(1); }   // (e2 Fang, Roku's Companion: "He's a Spirit …")
   // T313 (Ghouls' Night Out): "They're black Zombies in addition to their other colors and types" after a return of several cards
   { const m = rd.to === 'battlefield' && /\bthey'?re (white|blue|black|red|green) ([a-z]+?)s in addition to their other colou?rs and types\b/.exec(at); if (m && !rd.addColour) { rd.addColour = COLOUR[m[1]]; rd.addSub = m[2][0].toUpperCase() + m[2].slice(1); } }
   if (/\bface down\b[^.]*\.\s*it'?s an? forest land\b/.test(w + '. ' + at)) rd.faceDownForest = true;

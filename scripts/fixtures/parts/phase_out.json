@@ -638,10 +638,9 @@
   },
   {
    "card": "Out of Time",
-   "variation": "unread: a tail",
+   "variation": "e2: untap all creatures, then those creatures phase out until this enchantment leaves (read/phase_out.js what all, whose each); play row in sim-part-e2-test.js",
    "text": "",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Spectral Adversary",

@@ -1538,6 +1538,7 @@ function ownAmount(g, r, ctx) {
   }
   // T6: 'for each card drawn this way': what the draw before it drew (effects.js drawOp ctx.drawnWay); no draw ran: none
   if (r.what === 'count' && r.count === 'step' && r.step === 'drawn') return ctx && ctx.drawnWay != null ? ctx.drawnWay : 0;
+  if (r.what === 'count' && r.count === 'step' && r.step === 'phased') return ctx && ctx.phasedWay ? ctx.phasedWay.length : 0;   // e2 (Out of Time)
   // T326 (Glamdring: "cost {X} less, where X is equipped creature's power"): the source's host as it is (as it last existed if
   // it has left, 608.2h); an Equipment / Aura attached to nothing: 0
   if (r.what === 'stat' && r.of === 'host' && (r.stat === 'power' || r.stat === 'toughness')) { const o0 = (ctx && ctx.staticSrc) || src; if (!o0) return null; const o = o0.attachedTo; if (!o || !o.def) return 0;
@@ -2457,6 +2458,7 @@ function evalRd(g, rd, ctx, src) {
     case 'gy_act': return g.gyActKey === g.dmgKey();   // Game#activate
     case 'played_from': { const pf = g.playFrom && g.playFrom.k === g.dmgKey() ? [...g.playFrom[rd.cast ? 'cast' : 'zones']] : []; const r = rd.zone ? pf.includes(rd.zone) : pf.some(z => z !== rd.notZone); return rd.neg ? !r : r; }   // Game#notePlayFrom
     case 'class_lvl': { const o = (ctx && ctx.staticSrc) || src; return o ? (o.level || 1) >= rd.n : undefined; }   // a Class at that level or higher
+    case 'lki_not_sub': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const subs = o.zone === 'battlefield' ? subsOf(o.home || g, o) : (o.lki && o.lki.subs); if (!subs) return undefined; return !subs.map(x => String(x).toLowerCase()).includes(rd.sub); }   // e2 (Fang)
     case 'lki_ctr': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) return undefined; return Object.values(v.counters || {}).some(n => n > 0); }   // TLV.snapshot
     case 'lki_pow_diff': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) return undefined; return v.power !== o.def.basePower; }   // TLV.snapshot
     case 'lost_last_turn': return g.table ? (rd.opp ? g.livingOpps().some(p => p.game && (p.game.lostLastTurn || 0) > 0) : (g.lostLastTurn || 0) > 0) : undefined;   // P33d (Table#_beginTurn)

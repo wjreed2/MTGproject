@@ -386,6 +386,8 @@ const READ = [
   // T326: "If it's a noncreature, nonland card" (Narset Transcendent): neither card type
   [/^if (?:it'?s|that card is|it is) a non(creature|planeswalker|land|artifact|enchantment|instant|sorcery), non(creature|planeswalker|land|artifact|enchantment|instant|sorcery) card$/, m => ({ k: 'and', parts: [{ k: 'card_type', type: m[1], neg: true }, { k: 'card_type', type: m[2], neg: true }] })],   // Oathkeeper, Takeno's Daisho: "if it's a Samurai card" (a subtype; the card types above)
   [/^if it had (?:a counter|counters|one or more counters) on it$/, () => ({ k: 'lki_ctr' })],   // Leader's Talent: as it last existed
+  // e2 (Fang, Roku's Companion: "When Fang dies, if he wasn't a Spirit, …"): a subtype it had, as it last existed (filter.js)
+  [/^if (?:he|she|it|they) (?:wasn'?t|was not|weren'?t) an? ([a-z]+)$/, m => (require('./filter').isSub(m[1]) ? { k: 'lki_not_sub', sub: m[1] } : null)],
   [/^level (\d+); (if .+)$/, (m, t, raw) => { const r = readText(String(raw).replace(/^level \d+;\s*/i, '')); return r.k === 'text' ? null : { k: 'and', parts: [{ k: 'class_lvl', n: +m[1] }, r] }; }],   // a Class level's trigger, its level filed with the condition (Leader's Talent)
   // T287: the data's other order, "<if …>; Class level N" (Hunter's Talent level 3): the same Class level filed with the condition
   [/^(if .+); class level (\d+)(?: or higher)?$/, (m, t, raw) => { const r = readText(String(raw).replace(/;\s*class level \d+(?: or higher)?$/i, '')); return r.k === 'text' ? null : { k: 'and', parts: [{ k: 'class_lvl', n: +m[2] }, r] }; }],
