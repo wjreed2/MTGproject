@@ -180,6 +180,7 @@ function classify(e, rd, w0, a, def) {
   // T74: "put a card exiled with this artifact into its owner's graveyard" (Currency Converter): ONE of the cards its own exile
   // marked, its controller choosing; that card is "it" for what follows ("If it's a land card", ctx.last)
   if (/^put a card exiled with (?:this \w+|~) into its owner'?s graveyard$/.test(w)) return set('exiled', { one: true });
+  if (/^put each card exiled with (?:this \w+|~) into its owner'?s graveyard$/.test(w)) return set('exiled', { ownQual: true });   // T326 (Pinnacle Starcage): all of them (ctx.toGyWay counts them)
   // T326 (Epic Experiment): "Then put all cards exiled this way that weren't cast into your graveyard" after an exile from the top
   // of your library and a cast from among them: the cards this ability exiled still in exile (a card cast left it)
   if (/^(?:then )?put all cards exiled this way that weren'?t cast into your graveyard$/.test(w) && listOf(a && a.effects, []).some(x => x.op === 'exile' && x !== e) && listOf(a && a.effects, []).some(x => x.op === 'play_from_zone')) return set('exiled_way');

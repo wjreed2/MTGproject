@@ -17589,5 +17589,19 @@ for (const bg of [true, false]) row(`Thunderous Debut ${bg ? 'bargained: the two
   check(bg ? 'both onto the battlefield, the Treasure gone' : 'both into hand', got.length === 2 && (!bg || !g.bf.some(o => o.def.name === 'Treasure')), [got, H.log(/Debut|bargain|reveals|puts/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Pinnacle Starcage: enters, exiles each artifact and creature with mana value 2 or less until it leaves; "{6}{W}{W}: Put each card
+// exiled with this artifact into its owner's graveyard, then create a 2/2 … Robot … for each card put into a graveyard this way.
+// Sacrifice this artifact." (read/mill.js exiled; amount toGyWay))
+console.log("Pinnacle Starcage: exiles Llanowar Elves and Bonesplitter, not Gray Ogre; activated: both to graveyards, two Robots, and they stay there");
+row('Pinnacle Starcage: exile the small ones, then trade them for Robots', () => {
+  const H = mk({ me: ['Pinnacle Starcage'], op: ['Llanowar Elves', 'Bonesplitter', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const le = H.put('op:Llanowar Elves'), bs = H.put('op:Bonesplitter'), go = H.put('op:Gray Ogre'); H.settle();
+  H.cast('me:Pinnacle Starcage', { keepTurn: true });
+  check('Elves and Bonesplitter exiled, Gray Ogre stays', le.zone === 'exile' && bs.zone === 'exile' && go.zone === 'battlefield', [le.zone, bs.zone, go.zone, H.log(/Starcage|exile/i, 6)]);
+  H.activate('me:Pinnacle Starcage', 0, { keepTurn: true, pool: ['W', 'W', 'C', 'C', 'C', 'C', 'C', 'C'] });
+  const robots = g.bf.filter(c => c.isToken && /Robot/.test(c.def.name)).length;
+  check('both in the graveyard, two Robots, Starcage gone', o.you.graveyard.some(c => c.def.name === 'Llanowar Elves') && o.you.graveyard.some(c => c.def.name === 'Bonesplitter') && robots === 2 && !g.bf.some(c => c.def.name === 'Pinnacle Starcage'), [robots, o.you.graveyard.map(c => c.def.name), H.log(/Starcage|Robot|graveyard/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

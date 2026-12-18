@@ -2672,7 +2672,7 @@ function millOp(g, e, ctx) {
       return true;
     }
     for (const h of (g.table ? g.table.games : [g])) for (const o of h.you.exile.slice()) if (o.exiledWith && o.exiledWith === ctx.src) { h.move(o, 'graveyard'); n++; }
-    ctx.amount = n; if (n) g.note(`    ${n} card${n === 1 ? '' : 's'} from exile into the graveyard`);
+    ctx.amount = n; ctx.toGyWay = n; if (n) g.note(`    ${n} card${n === 1 ? '' : 's'} from exile into the graveyard`);
     return n > 0;
   }
   if (rd.form === 'exiled_way') {   // T326 (Epic Experiment, read/mill.js): the cards this ability exiled that are still in exile
