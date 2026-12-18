@@ -689,9 +689,12 @@ function makePilot(options) {
       if (require('./cards').isManaAbility(r.a)) continue;
       const q = (RA.read(r.a, o.def).parts || []).find(x => x.k === 'tap_others' && !x.x && !x.power && x.n >= 3 && (x.f.subs.length || x.f.types.length));
       if (!q) continue;
-      // a search with nothing left to find is no reason to hold the creatures back
+      // only a tutor (a search for the card that wins): a repeatable payoff such as Lathril's "each opponent loses 10 life" is
+      // better fed by attacking with the swarm (measured: Lathril 55 -> 43 wins in 320 games with her Elves held back); a search
+      // with nothing left to find is no reason to hold the creatures back either
       const srch = (r.a.effects || []).find(e => e.op === 'search_library');
-      if (srch) { const rd = srch.rd || require('./read/search_library').read(srch, null, null); if (rd && rd.find && !g.you.library.some(c => require('./read/search_library').fits(rd.find, c.def, {}))) continue; }
+      if (!srch) continue;
+      { const rd = srch.rd || require('./read/search_library').read(srch, null, null); if (rd && rd.find && !g.you.library.some(c => require('./read/search_library').fits(rd.find, c.def, {}))) continue; }
       g._tapNKind = { host: o, n: q.n, fits: x => x !== o && g.isCreature(x) && RA.fits(g, F, q.f, x) };
       return g._tapNKind;
     }

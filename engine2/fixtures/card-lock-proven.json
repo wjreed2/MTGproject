@@ -1,7 +1,6 @@
 {
   "about": "Cards whose \"the deck check never saw this work\" in the card lock is answered by a table test that plays the card by name (scripts/playtest-card-lock.js). An entry counts only while its test (and fixture, if named) is in the npm test chain.",
   "cards": {
-    "Elderfang Venom": { "test": "scripts/sim-part-t194-test.js", "why": "picard: Lathril's Elves are now kept for her tap-ten ability (pilot tapnhome), so the deck check sees fewer Elf attacks; the deathtouch static is played by name in T194 (attacking Elves have it, the others do not)" },
     "Angelic Aberration": { "test": "scripts/sim-part-picard-test.js", "why": "picard: played by name (enters: sacrifices the 1/1 and the 0/0, keeps the 3/3; two 4/4 flying vigilance Eldrazi Angels)" },
     "Conquest Mission": { "test": "scripts/sim-part-picard-test.js", "why": "picard: played by name (a nontoken artifact enters: quest counter and a Borg; at six counters two; a token entering adds nothing)" },
     "Decree of Justice": { "test": "scripts/sim-part-picard-test.js", "why": "picard: played by name (cast for X=2: two 4/4 flying Angels; cycled, then {X} paid: 1/1 Soldiers)" },
