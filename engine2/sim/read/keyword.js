@@ -1337,6 +1337,9 @@ function tokenForms(name, s, def) {
   if (new RegExp('\\bsacrific(?:e|es|ed|ing) ' + NUMWORD + '?\\s?(?:untapped |tapped )?(?:[a-z]+ )?' + N + '\\b').test(s)) out.push('sacrifice');
   // e2 (Skullport Merchant): "Sacrifice another creature or a Treasure": the cost's filter takes either (filter.js interpretText)
   else if (new RegExp('\\bsacrific(?:e|es|ed|ing) (?:another |an? )?(?:creature|artifact|enchantment|land|planeswalker) or an? ' + N + '\\b').test(s)) out.push('sacrifice');
+  // T326 batch K (Courier of Comestibles): "you may search your library for a Food card, reveal it, put it into your hand": a card
+  // with that subtype (search_library's own filter), not a token
+  if (new RegExp('\\bsearch(?:es)? (?:your|their) library for an? ' + noun + ' card\\b').test(s) && tokenAbilityHas(def, a => (a.effects || []).some(e => e && e.op === 'search_library'))) out.push('search');
   if (new RegExp('\\b(?:for each|number of|the number of) (?:[a-z]+ )?' + N + '\\b').test(s)) out.push('count');
   if (new RegExp('\\bif you sacrificed (?:one|two|three|four|five|\\d+) or more ' + N + ' this turn\\b').test(s)) out.push('count');   // e2 (Havengul Laboratory): the trigger's condition (read/branch.js) counts them
   if (new RegExp('\\bif you control (?:\\w+ or more|at least \\w+) ' + N + '\\b').test(s)) out.push('count');
@@ -2141,7 +2144,9 @@ SPECIAL.endure = (def) => {
   const RM = require('./modal'); let n = 0;
   for (const a of def.abilities || []) {
     if (!/\bendures?\b/i.test(String((a && a.text) || ''))) continue;
-    const ms = (a.effects || []).filter(e => e && e.op === 'modal');
+    // (T326 batch K, Descendant of Storms: "you may pay {1}{W}. If you do, it endures 1.": the modal under the branch's)
+    const flat = []; (function walk(xs) { for (const e of xs || []) { if (!e) continue; flat.push(e); if (e.op === 'branch') walk([].concat(e.sub || [], e.then || [], e.else || [])); } })(a.effects);
+    const ms = flat.filter(e => e && e.op === 'modal');
     if (ms.length !== 1) return { unread: String(a.text).slice(0, 120) };
     const rd = RM.read(ms[0], a, def);
     if (!rd || rd.form !== 'choice' || !rd.endure) return { unread: String(a.text).slice(0, 120) };
@@ -2273,6 +2278,9 @@ SPECIAL['cumulative upkeep'] = (def, lines) => {
     // of the two, a hybrid pip (mana.js parseCost '{W/U}')
     m = /^cumulative upkeep\s*\{([wubrg])\} or \{([wubrg])\}\.?$/i.exec(t);
     if (m) return { param: null, restriction: null, cost: '{' + m[1].toUpperCase() + '/' + m[2].toUpperCase() + '}', n: 1 };
+    // T326 batch K (Infernal Darkness): "Cumulative upkeep—Pay {B} and 1 life.": both, once for each age counter (cards.js lifeEach)
+    m = /^cumulative upkeep\s*[—–-]\s*pay ((?:\{[wubrgc0-9]\})+) and (\d+) life\.?$/i.exec(t);
+    if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), lifeEach: +m[2], n: 1 };
     m = /^cumulative upkeep\s*[—–-]\s*pay (\d+) life\.?$/i.exec(t);
     if (m) return { param: null, restriction: null, cost: null, life: +m[1], n: 1 };
     // T192: a payment that is an action, once for each age counter (702.24a; cards.js keywordTriggers pays it): act 'sac'

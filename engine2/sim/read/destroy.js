@@ -150,7 +150,7 @@ function classify(e, rd, w0, at, def, a, own) {
   // target among the cards this permanent exiled (607.2a, o.exiledWith) whose mana value is the X paid, to its owner's graveyard
   // T326: "Put target face-up exiled card into its owner's graveyard." (Pull from Eternity): any player's exile, not face down
   if (/^put target face-up exiled card into its owner'?s graveyard$/.test(w)) return set('exiled_to_gy', { targets: true });
-  if (/^put target card with mana value x exiled with (?:it|this (?:permanent|creature|artifact|enchantment|vehicle)|~) into its owner'?s graveyard$/.test(w)) return set('linked_to_gy', { mvX: true, targets: true });
+  { const lm = /^put target (creature |artifact )?card with mana value x exiled with (?:it|this (?:permanent|creature|artifact|enchantment|vehicle)|~) into its owner'?s graveyard$/.exec(w); if (lm) return set('linked_to_gy', Object.assign({ mvX: true, targets: true }, lm[1] ? { kind: lm[1].trim() } : {})); }   // (T326 batch K: "target creature card", Gelatinous Cube)
   // P33h: "If a permanent's ability is countered this way, destroy that permanent" (Green Slime, Teferi's Response): the source
   // of the ability the counter before it countered (effects.js counterItem ctx.counteredAb), not a target
   if (/^(?:then )?destroy that permanent$/.test(w) && /\ba permanent'?s ability is countered this way,? destroy that permanent\b/.test(at)) return set('countered', { targets: false, anaphor: 'that' });
@@ -159,6 +159,9 @@ function classify(e, rd, w0, at, def, a, own) {
   // T326 (Path of Mettle // Metzali): "Choose a creature at random that attacked this turn. Destroy that creature.": not a target;
   // one of every player's creatures that attacked this turn, at random (effects.js destroy rand_attacked)
   if (/^choose a creature at random that attacked this turn\.? destroy that creature$/.test(w)) return set('rand_attacked', { targets: false });
+  // T326 batch K (Saproling Burst): "When this enchantment leaves the battlefield, destroy all tokens created with this enchantment.
+  // They can't be regenerated.": the tokens it made during the stint that just ended (effects.js destroy 'src_tokens')
+  if (/^destroy all tokens created with (?:this (?:enchantment|artifact|creature|permanent)|~)(?:\. they can'?t be regenerated)?$/.test(w) && a && a.trigger && a.trigger.event === 'ltb') return set('src_tokens', { targets: false, noRegen: /\bcan'?t be regenerated\b/.test(w) || rd.noRegen });
   // T326: "choose target nonland permanent you control and up to two target nonland permanents you don't control. Destroy one of
   // them at random." (Capricious Efreet): the targets, then one of those still legal at random (effects.js destroy rand_of)
   { const m = /^choose target (nonland )?permanent you control and up to (\w+) target (nonland )?permanents you don'?t control; one of them at random$/.exec(lc(f.text || '').trim());

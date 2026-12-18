@@ -524,7 +524,11 @@ class Game {
     c.chars.set(obj.id, ch);                                   // set early: guards recursion from count-based statics
     if (obj.zone !== 'battlefield') return ch;
     // A token whose size is "the number of Spirits you control".
-    if (d.starPT) { const k = F.quantity(this, { kind: 'variable', formula: d.starPT }, { src: obj }, null); if (k != null && Number.isFinite(k)) { ch.power = ch.toughness = k; if (d.starTPlus) ch.toughness += d.starTPlus; } }   // (T216: "that number plus N")
+    // T326 batch K (Saproling Burst's token: "… each equal to the number of fade counters on Saproling Burst"): a token naming the
+    // permanent that made it (createToken madeBySrc) counts that permanent's counters, as it last existed once it has left
+    const mbm = d.starPT && obj.isToken && obj.madeBySrc && obj.madeBy && /^the number of ([a-z+/0-9-]+) counters on (.+)$/i.exec(String(d.starPT).trim());
+    if (mbm && mbm[2].toLowerCase() === String(obj.madeBy).toLowerCase() && mbm[2].toLowerCase() !== String(d.name || '').toLowerCase()) { const s = obj.madeBySrc, cs = s.zone !== 'battlefield' && s.lastCounters ? s.lastCounters : s.counters; ch.power = ch.toughness = (cs || {})[mbm[1].toLowerCase()] || 0; }
+    else if (d.starPT) { const k = F.quantity(this, { kind: 'variable', formula: d.starPT }, { src: obj }, null); if (k != null && Number.isFinite(k)) { ch.power = ch.toughness = k; if (d.starTPlus) ch.toughness += d.starTPlus; } }   // (T216: "that number plus N")
     if (obj.counters) for (const k in obj.counters) if (obj.counters[k] > 0 && KEYWORD_COUNTERS.has(k) && !(blk && blk.ctrs.has(k))) ch.keywords.add(k);   // flying counter, trample counter…
     // P/T counters (122.1a): +1/+1, -1/-1, and the older +2/+2, +1/+0, -0/-1… each kind adds its own numbers.
     let plusP = 0, plusT = 0;
@@ -4529,6 +4533,9 @@ class Game {
   /** T326 (Nefarious Lich; read/replacement.js def.rdReps.dmgExileGy): damage to this player is replaced: exile that many cards from
    *  their graveyard, or lose the game when they can't. True when it applied (no damage is dealt). */
   dmgExileGyInstead(n) {
+    // T326 (Delaying Shield; def.rdReps.dmgCounters): "…put that many K counters on this enchantment instead"
+    const ds = this.bf.find(o => o.def.rdReps && o.def.rdReps.dmgCounters && !o.neutered && !o.phasedOut);
+    if (ds) { const k = ds.def.rdReps.dmgCounters; this.putCounters(ds, { [k]: n }, { by: this }); this.note(`    ${ds.def.name}: ${n} ${k} counter${n === 1 ? '' : 's'} instead of ${n} damage to ${this.name}`); return true; }
     const nl = this.bf.find(o => o.def.rdReps && o.def.rdReps.dmgExileGy && !o.neutered && !o.phasedOut);
     if (!nl) return false;
     if (this.you.graveyard.length >= n) { for (const c of this.you.graveyard.slice(0, n)) this.move(c, 'exile'); this.note(`    ${nl.def.name}: ${this.name} exiles ${n} card${n === 1 ? '' : 's'} from their graveyard instead of being dealt ${n} damage`); }
@@ -10555,6 +10562,16 @@ class Game {
       const g = this, effs = r.a.effects || [], text = r.a.text, f = () => { if (!g.eliminated && !g.over) g.queueDelayed(o, text, { effects: effs }); };
       (this.table ? this.table.nextUpkeep : (this.atUpkeep = this.atUpkeep || [])).push(f);
     }
+    // T326 (Chancellor of the Tangle): "…at the beginning of your first main phase of the game, …" (read/trigger_main_phase.js
+    // rd.opening): the trigger made for this player's first precombat main phase (g.atMain, key null: due at the first one)
+    for (const o of this.you.hand.slice()) for (const r of o.def.triggers || []) {
+      const rd = r.a && r.a.trigger && TMAIN.EVENTS.has(r.a.trigger.event) && !r.keyword ? TMAIN.read(r, o.def) : null;
+      if (!rd || !rd.opening) continue;
+      if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: o }, `Reveal ${o.def.name} from your opening hand`)) continue;
+      this.note(`${o.def.name} is revealed from the opening hand`);
+      const g = this, effs = r.a.effects || [], text = r.a.text;
+      (this.atMain = this.atMain || []).push({ key: null, f: () => { if (!g.eliminated && !g.over) g.queueDelayed(o, text, { effects: effs }); } });
+    }
     for (const o of this.you.hand.slice()) {
       const oh = o.def.rdReps && o.def.rdReps.openingHand;   // read/replacement.js 'opening_hand'
       if (!oh || o.zone !== 'hand') continue;
@@ -11547,7 +11564,7 @@ function attachedAway(g, src, filter) { return !!(src.attachedTo && src.attached
 /** "…, you may have ~ deal that much damage to any target. Do this only once each turn." (She-Hulk): the limit is on doing it. */
 function doOnceEachTurn(rec) { return !!(rec.a && /\bdo this only once each turn\b/i.test(rec.a.text || '')); }
 /** EV2 step 3: cards whose explore, exploit or "searches their library" parts a kernel scenario has played (scripts/sim-playtest-ev2-test.js). */
-const ACTION_VERIFIED = new Set(['Defossilize' /* T326 batch I: scripts/sim-part-t326-test.js, the returned creature explores twice */, 'Amalia Benavides Aguirre', 'Profaner of the Dead' /* T326: scripts/sim-part-t326-test.js */, "Prishe's Wanderings" /* T326: scripts/sim-part-t326-test.js */, 'Subterranean Schooner' /* T326 day B: scripts/sim-part-t326-test.js */, 'Over the Edge' /* T222: scripts/sim-part-t222-test.js */, 'Hakbal of the Surging Soul' /* T96: scripts/sim-playtest-ev2-actions-test.js */, 'Overcharged Amalgam' /* T104: scripts/sim-playtest-ev2-actions-test.js */, 'Merfolk Branchwalker', 'Jadelight Ranger', 'Jadelight Spelunker', 'Wildgrowth Walker', 'Merfolk Cave-Diver',
+const ACTION_VERIFIED = new Set(['Deadeye Tracker' /* T326 batch K: scripts/sim-part-t326-test.js, explores after its exile */, 'Defossilize' /* T326 batch I: scripts/sim-part-t326-test.js, the returned creature explores twice */, 'Amalia Benavides Aguirre', 'Profaner of the Dead' /* T326: scripts/sim-part-t326-test.js */, "Prishe's Wanderings" /* T326: scripts/sim-part-t326-test.js */, 'Subterranean Schooner' /* T326 day B: scripts/sim-part-t326-test.js */, 'Over the Edge' /* T222: scripts/sim-part-t222-test.js */, 'Hakbal of the Surging Soul' /* T96: scripts/sim-playtest-ev2-actions-test.js */, 'Overcharged Amalgam' /* T104: scripts/sim-playtest-ev2-actions-test.js */, 'Merfolk Branchwalker', 'Jadelight Ranger', 'Jadelight Spelunker', 'Wildgrowth Walker', 'Merfolk Cave-Diver',
   'Astrid Peth' /* T213: scripts/sim-part-t213-test.js */, 'Lurking Chupacabra', 'Nicanzil, Current Conductor', 'Path of Discovery', 'Captain Kathryn Janeway', 'Enter the Unknown', "Miner's Guidewing",
   'Seeker of Sunlight', 'River Herald Scout', 'Pathfinding Axejaw', "Ixalli's Diviner", "Queen's Agent", "Tishana's Wayfinder", 'Siren Lookout',
   "Seekers' Squire", "Kinjalli's Dawnrunner", 'River Herald Guide', 'Brazen Buccaneers', 'Sunrise Seeker', 'Emissary of Sunrise', 'Cenote Scout',

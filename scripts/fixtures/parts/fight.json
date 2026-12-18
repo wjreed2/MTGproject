@@ -862,10 +862,9 @@
   },
   {
    "card": "Grim Contest",
-   "variation": "tail: unread",
+   "variation": "read (T326 batch K: read/fight.js mutual, stat toughness): played in scripts/sim-part-t326-test.js",
    "text": "Each of those creatures deals damage equal to its toughness to the other.",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Tail Swipe",

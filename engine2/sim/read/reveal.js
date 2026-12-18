@@ -626,7 +626,9 @@ function classify(e, rd, w0, at, a, def) {
   }
   // T326 (Mass Polymorph): "… until you reveal that many creature cards" after "exile all creatures you
   // control": that many is the count the exile before it took (ctx.amount)
-  if ((m = /^(?:then )?reveal cards from the top of your library until you reveal that many (creature) cards$/.exec(w)) && /\bexile all creatures you control\b/.test(lc(at))) {
+  // (T326, Synthetic Destiny: "Exile all creatures you control. At the beginning of the next end step, reveal …": the rest of the
+  // spell is a delayed trigger, effects.js runList 'next end step', with this resolution's count)
+  if ((m = /^(?:then |at the beginning of the next end step, )?reveal cards from the top of your library until you reveal that many (creature) cards$/.exec(w)) && /\bexile all creatures you control\b/.test(lc(at)) && (!/^at the beginning of the next end step, /.test(w) || /\bexile all creatures you control\. at the beginning of the next end step, reveal\b/.test(lc(at)))) {
     const d = RSL.descOf(m[1]);
     if (!d || d.any) return unread(w);
     return set('until', { whose: 'you', find: { alts: d.alts }, want: 'words', wantWords: 'that many', pub: true });

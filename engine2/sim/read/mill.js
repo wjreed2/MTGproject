@@ -108,7 +108,11 @@ function classify(e, rd, w0, a, def) {
     if (m) { const who = whoOf(m[1]); if (who) return set('mill', { who, n: 'data', may: false, untilType: m[2] }); } }
   // e2 (Grenzo, Dungeon Warden): "Put the bottom card of your library into your graveyard." (not a mill, 701.17: the top): the
   // bottom card moved (effects.js millOp rd.bottom; ctx.milled / ctx.last the card, "it" after it)
+  if (/^put target (?:creature |artifact )?card with mana value x exiled with (?:it|this (?:permanent|creature|artifact|enchantment|vehicle)|~) into its owner'?s graveyard$/.test(w)) return set('by', { by: 'linked_to_gy' });   // T326 batch K (Gelatinous Cube: effects.js millOp hands it to read/destroy.js 'linked_to_gy')
   if (/^put the bottom card of your library into your graveyard$/.test(w)) return set('mill', { who: 'you', n: 1, may: false, bottom: true });
+  // T326 batch K (Cellar Door): "Target player puts the bottom card of their library into their graveyard": the same, that player's
+  { const m = /^(target player|target opponent|each opponent|each player) puts? the bottom card of their library into their graveyard$/.exec(w);
+    if (m && whoOf(m[1])) return set('mill', { who: whoOf(m[1]), n: 1, may: false, bottom: true }); }
   // a replacement of opponents' mills (Bruvac the Grandiloquent, The Water Crystal): Game#mill reads def.rdMillRep
   if (/^if an opponent would mill one or more cards, they mill twice that many cards instead$/.test(w)) return set('replace', { mult: 2 });
   if ((m0 = /^if an opponent would mill one or more cards, they mill that many cards plus (\w+) instead$/.exec(w)) && num(m0[1]) != null) return set('replace', { plus: num(m0[1]) });

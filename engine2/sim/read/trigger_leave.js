@@ -56,6 +56,9 @@ function preStrip(s, rd) {
   const adj = {};
   if ((m = /\s+with (?:a|an|one or more) ([+-]\d\/[+-]\d|[a-z]+) counters? on (?:it|them)$/.exec(s))) { adj.counter = m[1]; s = s.slice(0, m.index); }
   else if ((m = /\s+with (?:a|an) counter on it$|\s+with (?:one or more )?counters on (?:it|them)$/.exec(s))) { adj.counter = 'any'; s = s.slice(0, m.index); }
+  // T326 batch K (Kraven the Hunter): "a creature an opponent controls with the greatest power among creatures that player controls":
+  // as it left, no other creature of that player's had more power (fits: greatestPow)
+  if ((m = /\s+with the greatest power among creatures (?:that player|its controller) controls$/.exec(s))) { adj.greatestPow = true; s = s.slice(0, m.index); }
   if ((m = /\s+(?:that was )?dealt damage by (?:this creature|this permanent|~) this turn$/.exec(s))) { adj.dealtBy = 'self'; s = s.slice(0, m.index); }
   else if ((m = /\s+(?:that was )?dealt damage by equipped creature this turn$/.exec(s))) { adj.dealtBy = 'equipped'; s = s.slice(0, m.index); }
   else if ((m = /\s+(?:that was )?dealt damage this turn by an? ([a-z]+) you controlled$/.exec(s))) { adj.dealtBy = { sub: m[1] }; s = s.slice(0, m.index); }   // e2 (Shelob, Child of Ungoliant)
@@ -329,7 +332,7 @@ function viewOf(g, o, F) {
 }
 const CARD_TYPES = new Set(['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent', 'kindred', 'tribal', 'instant', 'sorcery']);
 // T39: every qualifier lkiFits tests (keep in step with it)
-const LKI_ADJ = new Set(['token', 'card', 'legendary', 'snow', 'basic', 'historic', 'outlaw', 'commander', 'named', 'untapped', 'tapped', 'colours', 'notColours', 'colourless', 'multicolour', 'notTypes', 'notSubs', 'kws', 'notKws', 'mv', 'power', 'toughness', 'pt', 'tGtP', 'pEqT', 'powOrTough', 'basePT', 'basePower', 'counter', 'attacking', 'blocking', 'goaded', 'inCombat', 'state', 'dealtBy', 'faceDown', 'chosenType']);
+const LKI_ADJ = new Set(['greatestPow', 'token', 'card', 'legendary', 'snow', 'basic', 'historic', 'outlaw', 'commander', 'named', 'untapped', 'tapped', 'colours', 'notColours', 'colourless', 'multicolour', 'notTypes', 'notSubs', 'kws', 'notKws', 'mv', 'power', 'toughness', 'pt', 'tGtP', 'pEqT', 'powOrTough', 'basePT', 'basePower', 'counter', 'attacking', 'blocking', 'goaded', 'inCombat', 'state', 'dealtBy', 'faceDown', 'chosenType']);
 // T253: a head of two alternatives joined by "or", each with its own controller and qualifiers (603.2: it triggers when either
 // happens): "an attacking creature you control or a blocking creature an opponent controls dies" (one verb, two subjects) and
 // "a creature dies or a creature card is put into a graveyard from a library" (two clauses). Each half is read as a head of its
@@ -468,6 +471,7 @@ function fits(g, rd, evt, src, F, event) {
       if (rd.owner === 'not_you' && owner === g) return false;
     }
     if (!lkiFits(viewOf(G, o, F), rd.adj || {}, rd.alts, src, g)) return false;
+    if (rd.adj && rd.adj.greatestPow) { const v = viewOf(G, o, F); if (G.bf.some(x => x !== o && !x.phasedOut && G.isCreature(x) && (G.chars(x).power || 0) > (v.power || 0))) return false; }
   }
   if (rd.during) {
     const T = g.table, ag = T ? T.active : g, inCombat = !!(ag && ag.phase === 'combat' && ag.combat);

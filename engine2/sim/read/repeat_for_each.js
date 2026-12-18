@@ -537,6 +537,11 @@ function readWords(s, e, a, kind, def) {
   // discard before it discarded (ctx.discarded), each time every opponent sacrifices one of their own (the sub's own reading)
   if (/^each opponent sacrifices an? [a-z]+ of their choice for each card discarded this way$/.test(s) && sub.length === 1 && sub0.op === 'sacrifice_forced' && !sub0.condition
     && sub0.target && sub0.target.who === 'each_opponent' && a && (a.effects || []).some(x => x && x.op === 'discard' && x !== e)) return { form: 'count', among: 'discarded', kinds: [] };
+  // T326 batch K (Delaying Shield): "Remove all delay counters from this enchantment. For each delay counter removed this way, you lose 1
+  // life unless you pay {1}{W}.": the counters the removal before it removed (ctx.removedCounters), the sub once each, its own
+  // "unless you pay" asked each time
+  if (/^for each [a-z+/0-9-]+ counters? removed this way, you lose \w+ life unless you pay (?:\{[0-9wubrgc]\})+$/.test(s) && sub.length === 1 && sub0.op === 'lose_life'
+    && sub0.condition && /^unless you pay (?:\{[0-9wubrgc]\})+$/i.test(String(sub0.condition.text || '').trim()) && a && (a.effects || []).some(x => x && x.op === 'remove_counter' && x !== e)) return { form: 'count', removedWay: true };
   // T309: "For each card drawn this way, discard a card unless you sacrifice a permanent" (Read the Runes): the cards the draw
   // before it drew (ctx.drawnWay), the sub once each, its own "unless" asked each time (read/discard.js, condition unless_pick)
   if (/^for each card drawn this way, discard an? card unless you sacrifice an? [a-z]+$/.test(s) && sub.length === 1 && sub0.op === 'discard'

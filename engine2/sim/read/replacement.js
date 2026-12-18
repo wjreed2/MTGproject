@@ -249,6 +249,8 @@ function one(rec, def) {
   if (def && def.name && / the /.test(def.name) && (def.isLegendary || (def.supertypes && def.supertypes.has && def.supertypes.has('legendary')))) { const sh = lc(String(def.frontName || def.name).split(' // ')[0].split(' the ')[0]); if (sh.length > 2 && !/,/.test(sh)) t = t.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
   const ev = lc(a.replaces && a.replaces.event);
   let m;
+  // T326 (Delaying Shield): "If damage would be dealt to you, put that many delay counters on this enchantment instead." (Game#dmgExileGyInstead)
+  { const m = /^if damage would be dealt to you, put that many ([a-z]+) counters on (?:this (?:enchantment|artifact|permanent)|~) instead$/.exec(t); if (m && def && def.isPermanent !== false) return { form: 'dmg_self_counters', dmgCounters: m[1], cls: { kind: 'read_elsewhere' } }; }
   // T215: replacements another part already plays, whose record the data also keeps: Krark's Thumb (read/flip_coin.js def.coinThumb,
   // filter.js flipCoins), "If a player / an opponent would begin an extra turn, that player skips that turn instead" (Gerrard's
   // Hourglass Pendant, Ugin's Nexus: read/skip_step.js def.skipStatic, Table#seatTurn), a buyback line (keyword:buyback, K2)
@@ -344,7 +346,7 @@ function one(rec, def) {
   if (/\bas (?:~|it) is turned face up\b/.test(t)) return { form: 'face_up', cls: { kind: 'read_elsewhere' } };
   // run as it enters: the hideaway exile, "enters with N counters", "enters tapped"
   if (/^hideaway \d+\b/.test(t) && effs.some(e => e.op === 'exile')) return { form: 'hideaway', simple: true, cls: { kind: 'read_elsewhere' } };
-  if (effs.length > 0 && (/etb|enter/.test(ev) || effs.some(e => e.op === 'put_counter' || (e.op === 'branch' && (e.sub || []).some(x => x && x.op === 'put_counter')))) && effs.every(e => (e.op === 'put_counter' && RPC.read(e, a, null, 'replacement').form === 'enters_with') || e.op === 'tap'
+  if (effs.length > 0 && (/etb|enter/.test(ev) || effs.some(e => e.op === 'put_counter' || (e.op === 'branch' && (e.sub || []).some(x => x && x.op === 'put_counter')))) && effs.every(e => (e.op === 'put_counter' && /^enters_(?:with|on)$/.test(RPC.read(e, a, null, 'replacement').form)) || e.op === 'tap'
     // P53 (raid, revolt, morbid): "enters with … counters on it if <condition>" filed as a branch around the enters-with; the branch part reads the condition
     || (e.op === 'branch' && e.condition && RB.isRead(e.condition) && (e.sub || []).length && e.sub.every(x => x && x.op === 'put_counter' && RPC.read(x, a, null, 'replacement').form === 'enters_with'))
     // T326 (Dragon's Disciple): "As ~ enters, you may reveal a Dragon card from your hand. If you do or if you control a Dragon, ~ enters
@@ -504,6 +506,7 @@ function parse(def) {
     else if (rd.form === 'pay_life_exile') { out.payLifeExile = true; for (const e of rec.a.effects || []) if (e && e.op === 'exile') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Ashiok)
     else if (rd.form === 'dmg_heal') { out.dmgHeal = true; for (const e of rec.a.effects || []) if (e && e.op === 'regenerate') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Wolverine)
     else if (rd.form === 'dmg_spirits') { out.dmgSpirits = true; for (const e of rec.a.effects || []) if (e && (e.op === 'remove_counter' || e.op === 'create_token' || e.op === 'prevent_damage')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Sekki)
+    else if (rd.form === 'dmg_self_counters') { out.dmgCounters = rd.dmgCounters; for (const e of rec.a.effects || []) if (e && e.op === 'put_counter') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Delaying Shield)
     else if (rd.form === 'dmg_to_counters') { out.dmgToCounters = rd.dmgToCounters; for (const e of rec.a.effects || []) if (e && (e.op === 'put_counter' || e.op === 'mill')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Szadek)
     else if (rd.form === 'lose_instead') { out.loseInstead = { exileSelf: true, life: rd.life === 'start' ? 40 : 1 }; for (const e of rec.a.effects || []) if (e && (e.op === 'exile' || e.op === 'cant_lose')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }
     else if (rd.form === 'scry_plus') { out.scryPlus = (out.scryPlus || 0) + rd.scryPlus; for (const e of rec.a.effects || []) if (e && e.op === 'scry') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }
@@ -535,7 +538,7 @@ function parse(def) {
     }
   }
   if (out.toStatics) { for (const rec of out.toStatics) { def.replacements.splice(def.replacements.indexOf(rec), 1); (def.statics = def.statics || []).push(rec); } delete out.toStatics; }
-  def.rdReps = out.drawPlus || out.dmgExileGy || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
+  def.rdReps = out.drawPlus || out.dmgExileGy || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
   return def;
 }
 /** The unread replacement abilities of a card (the lock: words:replacement). */

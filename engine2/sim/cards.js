@@ -1045,6 +1045,17 @@ function condCopiedTarget(def) {
     if (m && c.toLowerCase() === ('as long as ' + f.text).toLowerCase()) e.target = Object.assign({}, e.target, { object: Object.assign({}, f, { text: m[1].toLowerCase() }) });
   }
 }
+// T326 batch K: "As long as enchanted creature is black, it gets +1/+1 and has wither." (Fists of the Demigod) filed with the
+// condition's words as the static's subject ("enchanted creature is black", colors B) and no condition: the subject is the host;
+// the colour is each effect's condition (read/branch.js 'is', host)
+function hostColourSubject(def) {
+  for (const a of def.abilities || []) {
+    const f = a && a.kind === 'static' && a.applies_to, m = f && /^((?:equipped|enchanted) creature) is (white|blue|black|red|green)$/i.exec(String(f.text || '').trim());
+    if (!m || !new RegExp('^as long as ' + m[0] + ', ', 'i').test(String(a.text || '').trim()) || !Array.isArray(a.effects) || a.effects.some(e => e && e.condition)) continue;
+    const g = Object.assign({}, f, { text: m[1].toLowerCase() }); delete g.colors; a.applies_to = g;
+    a.effects = a.effects.map(e => (e ? Object.assign({}, e, { condition: { text: 'as long as ' + m[0].toLowerCase() } }) : e));
+  }
+}
 // T194: "Attacking tokens you control have flying." (Starry-Eyed Skyrider) filed with the whole subject as the grant's condition
 // ("attacking tokens you control", which filter.condition cannot answer): the condition is the object's state "Attacking", as
 // Elderfang Venom's data has it (Game#_chars asks it of each object; the subject's other words are the static's filter)
@@ -1064,6 +1075,7 @@ function castOptions(def, entry) {
   payWhenBranch(def);
   shareHostAll(def);
   condCopiedTarget(def);
+  hostColourSubject(def);
   for (const a of def.abilities || []) if (a && Array.isArray(a.effects)) a.effects = splitCtlDamage(a.effects);
   // T187: "As an additional cost to cast this spell, you may sacrifice one or more creatures. When you do, copy this spell for each
   // creature sacrificed this way." (Plumb the Forbidden): the copies are the cost line's own (read/cost.js sac_any copyEach,
@@ -1856,14 +1868,15 @@ function keywordTriggers(def) {
     if (!def.kwStub) (def.abilities || []).forEach((a, i) => { if (a && a.kind === 'triggered' && own.test(String(a.text || '').trim())) (def.rdKwSwap || (def.rdKwSwap = new Map())).set(i, null); });
     def.triggers.push({ a: { kind: 'triggered', trigger: { event, subject, controller_scope: 'you' }, effects: [], text }, idx: idx++, check, run, keyword: true });
   };
-  const payOrSacrifice = (g, src, cost, what, kind) => {
+  const payOrSacrifice = (g, src, cost, what, kind, life) => {
     if (src.zone !== 'battlefield') return;
     // T342: what the mana pays for ({ upkeepOf, kind }: "Spend this mana only to pay cumulative upkeep costs", Game spendOnly)
     const on = kind ? { upkeepOf: src, kind } : null;
     let plan = cost ? (g.livePlan ? g.livePlan(cost, null, on) : g.planPay(cost, on)) : null;
     // Live play: the person decides whether to pay (only a live pilot has chooseMayPay).
     if (plan && g.pilot.chooseMayPay && !g.pilot.chooseMayPay(g, { src }, { mana: (cost.generic ? '{' + cost.generic + '}' : '') + cost.pips.map(p => '{' + p + '}').join('') + ' (' + what + ')' })) plan = null;
-    if (plan) { g.pay(plan); g.note(`    pay ${what} for ${src.def.name}`); } else { g.note(`    ${what} not paid`); g.sacrifice(src); }
+    if (plan && life && g.you.life < life) plan = null;   // (T326 batch K: mana and life together, Infernal Darkness: 119.4)
+    if (plan) { g.pay(plan); if (life) g.loseLife(life, { pay: true }); g.note(`    pay ${what}${life ? ' and ' + life + ' life' : ''} for ${src.def.name}`); } else { g.note(`    ${what} not paid`); g.sacrifice(src); }
   };
   // Exalted (702.83): Game#combatPhase puts one trigger per instance on the stack (granted ones too); the card data's own
   // "Exalted" trigger (which pumped the exalted permanent) is dropped.
@@ -2280,7 +2293,14 @@ function keywordTriggers(def) {
   if (kw.has('cumulative upkeep')) {
     const rc = require('./read/keyword').kw1(def, 'cumulative upkeep');
     const each = parseCost((rc && rc.cost) || (rc ? '' : kw.get('cumulative upkeep')) || '');
+    // T326 (Hibernation's End): "Whenever you pay this enchantment's cumulative upkeep, …" (read/trigger_phase.js rd.cuPaid): put on
+    // the stack once the upkeep is paid, i.e. the permanent is still there after it (not paying sacrifices it)
     add('upkeep', null, 'Cumulative upkeep', (g, ctx) => ctx.src.zone === 'battlefield', (g, ctx) => {
+      const s0 = ctx.src, was = s0.zone === 'battlefield'; cuPay(g, ctx);
+      if (!was || s0.zone !== 'battlefield') return;
+      for (const r of s0.def.triggers || []) { const st = r.a && r.a.trigger && r.a.trigger.event === 'upkeep' && !r.keyword ? require('./read/trigger_upkeep').read(r, s0.def) : null; if (st && st.cuPaid) g.queueDelayed(s0, r.a.text, { effects: r.a.effects || [] }); }
+    });
+    const cuPay = (g, ctx) => {
       const s = ctx.src; if (s.zone !== 'battlefield') return;
       g.addCounter(s, 'age', 1);
       const c = s.counters = s.counters || {}; g.dirty();
@@ -2376,8 +2396,9 @@ function keywordTriggers(def) {
       const total = { generic: each.generic * c.age, pips: [], mv: each.mv * c.age };
       for (let i = 0; i < c.age; i++) total.pips.push(...each.pips);
       // Kept while it is cheap: up to two mana a turn.
-      payOrSacrifice(g, s, each.mv > 0 && (g.isHuman || g.pilot.chooseMayPay || total.generic + total.pips.length <= 2) ? total : null, `cumulative upkeep (${total.generic + total.pips.length})`, 'cumulative');
-    });
+      const life = rc && rc.lifeEach ? rc.lifeEach * c.age : 0;   // (T326 batch K: "Pay {B} and 1 life", the AI keeps more than 10 life)
+      payOrSacrifice(g, s, each.mv > 0 && (g.isHuman || g.pilot.chooseMayPay || (total.generic + total.pips.length <= 2 && (!life || g.you.life - life > 10))) ? total : null, `cumulative upkeep (${total.generic + total.pips.length})`, 'cumulative', life);
+    };
   }
 }
 
@@ -2690,6 +2711,7 @@ function tokenDef(spec) {
       if (!ab && !/\n/.test(rem)) { const kwFree = selfName(rem.replace(/^["“]|["”]\.?$/g, '').trim(), spec.name), cg = require('./rules').compileGranted(kwFree);
         if (cg && cg.trigger) ab = [{ kind: 'triggered', trigger: Object.assign({}, cg.trigger, cg.holder ? {} : { subject: { or_self: true } }), effects: cg.effects, text: kwFree }];
         else if (cg && cg.cost) ab = [{ kind: 'activated', cost: cg.cost, effects: cg.effects, text: kwFree }]; }
+      if (!ab) ab = oppCastUncreature(rem);   // (T326, Blink's Alien Angel)
       if (ab) tokAbs = ab; else kwUnbuilt = rem;
     }
   }
@@ -2731,6 +2753,15 @@ function tokenDef(spec) {
   if (def.unmodelledText && /^(?:hexproof\.\s*)?whenever you cast a creature spell, note one of its creature types that hasn'?t been noted for [^.]+\.$/i.test(String(def.unmodelledText).trim())) def.unmodelledText = null;
   tokenCache.set(key, def);
   return def;
+}
+
+// T326 (Blink's Alien Angel): a token's "Whenever an opponent casts a creature spell, this token isn't a creature until end of
+// turn.": the trigger and the type change as the card data files them on a card (read/change_type.js loseTypes, eot)
+function oppCastUncreature(text) {
+  const t = String(text || '').replace(/^["“]|["”]\.?$/g, '').trim();
+  if (!/^whenever an opponent casts a creature spell, this (?:token|creature) isn'?t a creature until end of turn\.?$/i.test(t)) return null;
+  return [{ kind: 'triggered', trigger: { event: 'cast_spell', subject: { types: ['creature', 'spell'], controller: 'opp' }, controller_scope: 'opponent', condition: null },
+    effects: [{ op: 'change_type', target: { who: 'you', object: { or_self: true } }, duration: 'eot', text: "this creature isn't a creature until end of turn" }], text: t }];
 }
 
 // T326 cleave (702.148): the spell cast for its cleave cost, "remove the words in square brackets": the same card with its

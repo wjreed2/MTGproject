@@ -97,7 +97,7 @@ const AT = [
   [/^a planeswalker$/, 'pw'], [/^the monarch$/, 'monarch'], [/^the player with the most life or tied for (?:the )?most life$/, 'mostLife'],
   [/^enchanted player$/, 'enchanted'], [/^one of your opponents$/, 'yourOpp'], [/^one of your opponents or a planeswalker (?:they control|an opponent controls)$/, 'yourOpp'],
   [/^you or one or more planeswalkers you control$/, 'youOrPw'],
-  [/^one or more planeswalkers you control$/, 'pwYou'],   // T326 (Mila, Crafty Companion): a planeswalker of yours, not you
+  [/^(?:one or more planeswalkers|a planeswalker) you control$/, 'pwYou'],   // T326 (Mila, Crafty Companion; batch K Oath of Kaya: "an opponent attacks a planeswalker you control"): a planeswalker of yours, not you
   [/^one or more players$/, 'player'], [/^the player who has the initiative$/, 'initiative'],
   [/^a player who has more life than you$/, 'moreLife'],   // T326 batch 11 (Namor, Atlantean King)
   [/^one or more of your opponents$/, 'yourOpp'], [/^another one of your opponents$/, 'yourOpp'],   // K5 (Jolene, Karazikar)
@@ -170,8 +170,12 @@ function readHead(text, def, ev, keyword) {
     if (!rest) { rd.hear = ['you_attack']; return rd; }
     let x;
     if ((x = /^with (?:(\w+) or more|at least (\w+)|exactly (\w+)) (.+?)$/.exec(rest)) && num(x[1] || x[2] || x[3])) {
-      const f = TE.readFilter(x[4].replace(/^creatures that have (.+)$/, 'creatures with $1'));
+      // T326 batch K (Metropolis Angel): "with one or more creatures with counters on them": attackers with any counter (objOk adj.counter)
+      let fw = x[4].replace(/^creatures that have (.+)$/, 'creatures with $1'), ctr = null;
+      { const cm = /^(.+?) with (?:(?:a|an|one or more) )?(?:([+-]\d\/[+-]\d) )?counters? on (?:it|them)$/.exec(fw); if (cm) { ctr = cm[2] || 'any'; fw = cm[1]; } }
+      const f = TE.readFilter(fw);
       if (f.unread || f.whose) return { unread: head };
+      if (ctr) rd.adj.counter = ctr;
       rd.hear = ['you_attack']; rd.n = num(x[1] || x[2] || x[3]); if (x[3]) rd.exact = true; rd.alts = f.alts; Object.assign(rd.adj, f.adj); return rd;
     }
     let r2 = rest; for (const n of names(def)) r2 = r2.replace(new RegExp('^with ' + esc(n) + '(?![a-z])'), 'with ~');

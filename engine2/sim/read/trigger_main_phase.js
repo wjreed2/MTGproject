@@ -55,6 +55,15 @@ function read(rec, def) {
   if (tr.rdMain && tr.rdMain.key === key) return tr.rdMain;
   // "Untap each creature you control … during each other player's untap step" filed as a turn_begins trigger: a static rule
   // (502.3) that read/untap.js moves to the statics (Game#_othersUntap): not a trigger at all
+  // T326 (Chancellor of the Tangle): "You may reveal this card from your opening hand. If you do, at the beginning of your first
+  // main phase of the game, …": a delayed trigger made before the game (Game#openingHandActions rd.opening, g.atMain), never a
+  // main phase trigger of its own (it hears nothing); the data's condition is the head itself
+  if (/^you may reveal this card from your opening hand\. if you do, at the beginning of your first main phase of the game, /i.test(String(rec.a.text || '').trim())) {
+    const rd = { opening: true, hear: [], whose: 'you', condRead: true };
+    Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
+    Object.defineProperty(tr, 'rdMain', { value: rd, enumerable: false, configurable: true, writable: true });
+    return rd;
+  }
   const rd = /^untap [^.]* during each other player's untap step\.?$/i.test(String(rec.a.text || '').trim()) ? { staticRule: true } : readHead(rec.a.text);
   let c = tr.condition && tr.condition.text;
   // T326: a Siege's mode record ("• Khans — At the beginning of each of your main phases, …", Frontier Siege): the data's

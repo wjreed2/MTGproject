@@ -104,6 +104,7 @@ function convokeShare(e) {
   const o = e && e.op === 'exile' && e.target && e.target.object;
   return !!o && !!o.all && JSON.stringify(o.types || []) === '["creature"]' && (!o.text || o.text === CONVOKE_SHARE_TEXT) && /^exile all creatures except those that share a creature type with a creature that convoked this spell\.?$/i.test(String(e.text || '').trim());
 }
+const DOG = /^separate all creature cards in your graveyard into two piles\. exile the pile of an opponent'?s choice and return the other to the battlefield\.?$/;
 function read(e, a, def, cl) {
   if (!e || e.op !== 'exile') return null;
   // T195 (Everything Comes to Dust): "Exile all creatures except those that share a creature type with a creature that convoked
@@ -207,6 +208,9 @@ function classify(e, rd, w, at, def, a) {
   // o.exiledWith), its controller's choice, to its owner's graveyard; "If you do" after it is whether one went (effects.js)
   { const m = /^put an? (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) )?card exiled with (?:it|this (?:permanent|creature|artifact|enchantment|vehicle)|~) into its owner'?s graveyard$/.exec(w);
     if (m) return set('linked_to_gy', { kind: m[1] || '' }); }
+  // T326 (Death or Glory): "Separate all creature cards in your graveyard into two piles. Exile the pile of an opponent's choice and
+  // return the other to the battlefield.": both halves are the return's (read/reanimate.js 'gy_piles')
+  if (/^exile the pile of an opponent'?s choice$/.test(w) && DOG.test(at)) return set('by', { by: 'reanimate' });
   // T344 (Opposition Agent): "While an opponent is searching their library, they exile each card they find": the card's search rule
   // (read/gain_control.js searchAgent, effects.js search_library)
   if (/^while an opponent is searching their library, they exile each card they find$/.test(w) && require('./gain_control').searchAgent(def)) return set('by', { by: 'search_agent' });

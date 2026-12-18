@@ -45,6 +45,9 @@ function readBody(def, list, r) {
   // again.": the creature that return put onto the battlefield (who 'returned': OPS.explore takes it from ctx.last); the return stays
   { const rm = list === 'statics' && /^return target creature card from your graveyard to the battlefield\. that creature explores(, then it explores again)?\.$/.exec(body);
     if (rm && (r.a.effects || []).some(x => x && x.op === 'reanimate')) return { who: 'returned', times: rm[1] ? 2 : 1, body: 'that creature explores' + (rm[1] || ''), keepBefore: 'reveal' }; }
+  // T326 batch K (Deadeye Tracker): "{1}{B}, {T}: Exile two target cards from an opponent's graveyard. This creature explores.": the
+  // effects before it stay; the source explores after them
+  if (!m && !tm && list === 'activated' && /^[^.]+\. (?:this creature|~|it) explores\.$/.test(body.replace(new RegExp(esc(nm), 'g'), '~')) && !/\bexplores?\b/.test(body.replace(/[^.]+\.\s*$/, '').replace(/\. [^.]*$/, ''))) return { who: 'self', times: 1, body: 'this creature explores', keepBefore: 'reveal' };
   if (!m && !tm) return { unread: t };
   const times = /explores again/.test(body) ? 2 : / x times/.test(body) ? 'x' : 1;
   const sub = list === 'triggers' && r.a.trigger && r.a.trigger.subject;
@@ -74,9 +77,9 @@ function parse(def) {
     Object.defineProperty(e, 'rd', { value: Object.assign({ who: rd.who, times: rd.times }, rd.who === 'each' ? { sub: rd.sub } : {}), enumerable: false, writable: true, configurable: true });
     if (rd.keepBefore) {
       const effs = [].concat(r.a.effects || []), i = effs.findIndex(x => x && x.op === rd.keepBefore);
-      if (effs.some(x => x && x.op === 'explore' && x.rd && (x.rd.who === 'it' || x.rd.who === 'returned'))) continue;   // read already (a def parsed twice)
+      if (effs.some(x => x && x.op === 'explore' && x.rd && (x.rd.who === 'it' || x.rd.who === 'returned' || (list === 'activated' && x.rd.who === 'self')))) continue;   // read already (a def parsed twice)
       if (i < 1) { const un = { unread: lc(r.a.text) }; def.exploreUnread.push(un.unread); continue; }
-      e.text = rd.who === 'returned' ? rd.body : 'it explores';
+      e.text = rd.who === 'returned' || rd.who === 'self' ? rd.body : 'it explores';
       r.a.effects = effs.slice(0, i).concat([e]);
       continue;
     }

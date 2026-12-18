@@ -68,7 +68,10 @@ function read(e, a, def, clause) {
   const key = s + '|' + kind + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
   const isPerm = !!(def && def.isPermanent);
-  const rd = (s && readWords(s, kind === 'static' && isPerm ? 'static' : kind, e)) || { unread: s || lc(a && a.text) || '(no words)' };
+  let rd = (s && readWords(s, kind === 'static' && isPerm ? 'static' : kind, e)) || { unread: s || lc(a && a.text) || '(no words)' };
+  // T326 batch K (Elfhame Sanctuary): "At the beginning of your upkeep, … If you do, you skip your draw step this turn": made in
+  // your upkeep, this turn's draw step is your next one
+  if (rd.unread && /^(?:if you do, )?(?:you )?skip your draw step this turn$/.test(s) && /^at the beginning of your upkeep, /.test(lc(a && a.text))) rd = { form: 'next', who: 'you', step: 'draw', n: 1 };
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;

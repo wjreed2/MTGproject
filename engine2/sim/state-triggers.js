@@ -40,6 +40,8 @@ function readState(rec, def) {
   let m;
   // e2 (Olivia, Crimson Bride's grant): "you don't control a legendary Vampire" is "you control no legendary Vampires"
   if ((m = /^you don'?t control an? ((?:snow|basic|legendary|other) )?([a-z]+)$/.exec(s))) s = 'you control no ' + (m[1] || '') + m[2] + 's';
+  // T326 batch K (Phylactery Lich): "you control no permanents with phylactery counters on them"
+  if ((m = /^you control no permanents with ([^ ]+) counters on them$/.exec(s))) { const k = m[1]; return g => !g.bf.some(o => !o.phasedOut && ((o.counters || {})[k] || 0) > 0); }
   // "you control no Islands" / "you control no other creatures"
   if ((m = /^you control no (other )?([a-z]+)$/.exec(s))) { const k = kindTest(m[2]); if (!k) return null; const other = !!m[1]; return (g, src) => !g.bf.some(o => (!other || o !== src) && !o.phasedOut && k(g, o)); }
   // T148: "you control no snow lands" (Ronom Serpent): a supertype before the kind
