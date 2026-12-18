@@ -6405,7 +6405,7 @@ const OPS = {
       if (ctx.announcing) return false;
       if (rd.from === 'granter') {  const gr = ctx.granter; objs = gr && gr.zone === 'battlefield' ? [gr] : []; }   // T326: Heliod's Punishment
       else if (rd.from === 'self') objs = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : (ctx.src && rd.kind === 'time' && ctx.src.zone === 'exile' ? [ctx.src] : []);
-      else if (rd.from === 'each') { const tf = (e.target && e.target.object) || {}; const T = g.table; const all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf; objs = all.filter(o => (tf.controller !== 'you' || (o.home || g) === g) && F.matches(o.home || g, Object.assign({}, tf, { controller: null, all: null, types: tf.types && tf.types.length ? tf.types : null }), o, ctx.src)); }
+      else if (rd.from === 'each') { const tf = (e.target && e.target.object) || {}; const T = g.table; const all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf; objs = all.filter(o => (tf.controller !== 'you' || (o.home || g) === g) && F.matches(o.home || g, Object.assign({}, tf, { controller: null, all: null, types: tf.types && tf.types.length ? tf.types : null }, rd.them ? { text: null } : {}), o, ctx.src)); }   // (T326 rd.them: the data's text is the counters' words, not a filter)
       else if (rd.from === 'own_one') {   // T218 (Sanctuary Warden): one of its controller's permanents of rd.types with a counter, chosen
         const typeOk = o => rd.types.some(t => t === 'permanent' || o.def.types.has(t) || (t === 'creature' && g.isCreature(o)));
         const cands = g.bf.filter(o => (o.home || g) === g && !o.phasedOut && typeOk(o) && Object.values(o.counters || {}).some(k => k > 0));

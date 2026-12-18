@@ -2221,6 +2221,7 @@ function evalRd(g, rd, ctx, src) {
     case 'ctl_commander': return g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.isCommander || !!(o.stolen && o.stolen.card && o.stolen.card.isCommander)) && rd.types.some(ty => ty === 'creature' ? g.isCreature(o) : o.def.types.has(ty)));
     case 'ctr_kinds': return new Set(g.bf.filter(o => g.isCreature(o)).flatMap(o => Object.entries(o.counters || {}).filter(([, v]) => v > 0).map(([k]) => k))).size >= rd.n;
     case 'ctr_total': return g.bf.filter(o => rd.types.some(t => t === 'permanent' || (t === 'creature' ? g.isCreature(o) : (g.chars(o).types || o.def.types).has(t)))).reduce((n, o) => n + Object.values(o.counters || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0), 0) >= rd.n;   // T195 (read/branch.js)
+    case 'all_bf_sub': return (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).every(h => h.bf.filter(o => !o.phasedOut && (rd.type === 'creature' ? h.isCreature(o) : (h.chars(o).types || o.def.types).has(rd.type))).every(o => hasSub(h, o, rd.sub)));   // T326 (Quicksilver Fountain)
     case 'exile_adventure': return g.you.exile.some(o => o.def.layout === 'adventure');   // a player's exile holds the cards they own
     case 'eq_named': return g.bf.some(o => o.def.isEquipment && lc(o.def.name) === rd.name && o.attachedTo && g.isCreature(o.attachedTo) && (o.attachedTo.home || g) === g);
     case 'p11_by': return g.p11ByKey === g.dmgKey();

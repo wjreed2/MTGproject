@@ -116,6 +116,9 @@ function readWords(s, e) {
   // T191: "remove a lore counter from each of any number of Sagas you control" (Garnet): its controller chooses which of their
   // permanents of that kind (none is allowed), one counter from each (effects.js 'each_any', pilot.chooseUpTo / the person asked)
   if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from each of any number of ([a-z]+?)s you control$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'each_any', kind: m[2], n: num(m[1]), noun: m[3] };
+  // T326 (Quicksilver Fountain): "if all lands on the battlefield are Islands, remove all flood counters from them": "them" is every
+  // permanent the data's filter names (target.object.all with its types)
+  if ((m = new RegExp('^remove all ' + KIND + ' counters from them$').exec(s)) && e && e.target && e.target.object && e.target.object.all && (e.target.object.types || []).length) return { form: 'kind', from: 'each', kind: m[1], n: 'all', them: true };
   if ((m = new RegExp('^remove all ' + KIND + ' counters from (?:all|each) (?:creatures|permanents|lands)$').exec(s))) return { form: 'kind', from: 'each', kind: m[1], n: 'all' };
   // T218: "remove a counter from a creature or planeswalker you control" (Sanctuary Warden): one of its controller's permanents of
   // those types that has a counter, chosen as it resolves (not a target), one counter of any kind ('own_one', rd.types)

@@ -20389,5 +20389,18 @@ row('face down with Opt and Shock in my graveyard: the face-up cost is {3}{R}; t
   check('two Forests discarded', g.you.graveyard.filter(o => o.def.name === 'Forest').length === 2, g.you.graveyard.map(o => o.def.name));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Quicksilver Fountain: each upkeep that player floods a non-Island land of theirs (an Island while flooded); each end step, if all lands are Islands, the flood counters come off');
+for (const extra of [false, true]) row(`Quicksilver Fountain: op floods its Forest; ${extra ? "op2's Mountain is not an Island, so the counter stays" : 'every land is then an Island, so at the end step the counter comes off'}`, () => {
+  const H = mk({ me: ['Quicksilver Fountain'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Quicksilver Fountain'); H.put('me:Island'); const fo = H.put('op:Forest'); H.put('op2:Island'); if (extra) H.put('op2:Mountain');
+  const opg = H.G('op'); let mid = null;
+  const orig = opg.emit.bind(opg); opg.emit = function (ev, ...r) { if (ev === 'end_step' && mid === null) mid = { n: (fo.counters || {}).flood || 0, isl: require('../engine2/sim/filter').subsOf(opg, fo).join(',') }; return orig(ev, ...r); };
+  H.turn('op', {});
+  check('the Forest got a flood counter and was an Island', mid && mid.n === 1 && /island/i.test(mid.isl), [mid, H.log(/Fountain|flood/i, 6)]);
+  if (extra) check('counter stays: Forest is still an Island', ((fo.counters || {}).flood || 0) === 1 && /island/i.test(require('../engine2/sim/filter').subsOf(opg, fo).join(',')), [fo.counters, require('../engine2/sim/filter').subsOf(opg, fo)]);
+  else check('counter removed: Forest is a Forest again', !((fo.counters || {}).flood) && !/island/i.test(require('../engine2/sim/filter').subsOf(opg, fo).join(',')), [fo.counters, require('../engine2/sim/filter').subsOf(opg, fo)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
