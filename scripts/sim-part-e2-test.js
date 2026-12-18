@@ -3695,6 +3695,31 @@ for (const decline of [false, true]) row("Lim-Dûl's Hex" + (decline ? ', the op
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Curator of Destinies: enters, look at the top five, a face-down and a face-up pile; an opponent chooses the pile for your hand, the other to your graveyard');
+for (const k of [0, 1]) row('Curator of Destinies, the opponent gives the ' + (k ? 'face-up' : 'face-down') + ' pile', () => {
+  const H = mk({ me: ['Curator of Destinies'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); let asked = null;
+  H.G('op').pilot.choosePile = (h, a, b, src, why) => { asked = why; return k; };
+  H.G('op2').pilot.choosePile = H.G('op').pilot.choosePile;
+  const top5 = g.you.library.slice(0, 5), h0 = g.you.hand.length, gy0 = g.you.graveyard.length;
+  H.cast('me:Curator of Destinies');
+  const inHand = top5.filter(o => o.zone === 'hand'), inGy = top5.filter(o => o.zone === 'graveyard');
+  check('an opponent chose (not seeing the face-down cards)', asked === 'other_hand_facedown', asked);
+  check('the five split between hand and graveyard', inHand.length + inGy.length === 5, [inHand.length, inGy.length, H.log(/separates|pile/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Truth or Tale: reveal five, two piles; an opponent chooses one; a card from it to your hand, the other four to the bottom');
+row('Truth or Tale', () => {
+  const H = mk({ me: ['Truth or Tale'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Truth or Tale', 'hand'); const L0 = g.you.library.length, top5 = g.you.library.slice(0, 5);
+  H.cast('me:Truth or Tale');
+  const inHand = top5.filter(o => o.zone === 'hand'), lib = g.you.library;
+  check('one of the five to hand', inHand.length === 1, [inHand.map(o => o.def.name), H.log(/separates|gives|puts/i, 4)]);
+  check('the other four on the bottom of the library', top5.filter(o => o !== inHand[0]).every(o => o.zone === 'library' && lib.indexOf(o) >= lib.length - 4) && lib.length === L0 - 1, [lib.length, L0, top5.map(o => lib.indexOf(o))]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

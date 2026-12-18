@@ -2265,7 +2265,7 @@ function drawPiles(g, e, ctx, rd) {
     const k = g.pilot.choosePile ? g.pilot.choosePile(g, pa, pb, ctx.src) : 0;
     picked = k === 1 ? pb : pa;
     g.note(`    ${h.name} separates: ${pa.map(o => o.def.name).join(', ') || 'nothing'} | ${pb.map(o => o.def.name).join(', ') || 'nothing'}; ${g.name} takes ${picked.map(o => o.def.name).join(', ') || 'nothing'}`);
-  } else if (rd.shape === 'opp_picks') {
+  } else if (rd.shape === 'opp_picks' || rd.shape === 'opp_picks_one') {
     // T326 (Steam Augury): you separate them (pilot.chooseSeparatePiles; the person is asked), then an opponent you choose picks
     // the pile for your hand: an AI opponent the pile worth less to you, a person opponent is asked
     const os = g.table ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
@@ -2277,6 +2277,9 @@ function drawPiles(g, e, ctx, rd) {
     const k = h.isHuman && h.pilot.choosePile ? h.pilot.choosePile(h, pa, pb, ctx.src, 'other_hand', g) : (pileValue(g, pb) < pileValue(g, pa) ? 1 : 0);
     picked = k === 1 ? pb : pa;
     g.note(`    ${g.name} separates: ${pa.map(o => o.def.name).join(', ') || 'nothing'} | ${pb.map(o => o.def.name).join(', ') || 'nothing'}; ${h.name} gives ${g.name} ${picked.map(o => o.def.name).join(', ') || 'nothing'}`);
+    // e2 (Truth or Tale): one card of the chosen pile (yours to pick: the person is asked; the AI its best), the rest stay revealed
+    if (rd.shape === 'opp_picks_one' && picked.length) { const one = g.pilot.chooseFromPile ? g.pilot.chooseFromPile(g, picked, ctx.src) : picked.slice().sort((x, y) => pileValue(g, [y]) - pileValue(g, [x]))[0];
+      picked = [picked.includes(one) ? one : picked[0]]; g.note(`    ${g.name} puts ${picked[0].def.name} from that pile into their hand`); }
   } else picked = factOrFiction(g, cands);
   for (const o of picked) g.move(o, 'hand');
   ctx.last = picked; ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
