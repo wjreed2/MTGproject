@@ -20717,5 +20717,24 @@ for (const bg of [true, false]) row(`Farsight Ritual ${bg ? 'bargained with a Tr
   if (!bg) check('cards 5 to 8 now on top', top.slice(4, 8).every((o, i) => L[i] === o));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Living Conundrum: if you would draw a card while your library has no cards in it, skip that draw instead; with no cards in your library, base 10/10 with flying and vigilance');
+row("Living Conundrum, my library empty: my draw step draws nothing and I don't lose; it is a 10/10 with flying and vigilance; one card in the library: printed size, no flying", () => {
+  const H = mk({ me: ['Living Conundrum'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), lc = H.put('me:Living Conundrum', 'battlefield'); H.settle();
+  const keep = g.you.library[0]; g.you.library.length = 0; g.dirty(); H.settle();
+  check('10/10, flying, vigilance', g.chars(lc).power === 10 && g.chars(lc).toughness === 10 && g.hasKw(lc, 'flying') && g.hasKw(lc, 'vigilance'), [g.chars(lc).power, g.chars(lc).toughness]);
+  const h0 = g.you.hand.length;
+  H.turn('me', {}); H.settle();
+  check('no draw, no loss', g.you.hand.length === h0 && !g.eliminated && !g.drewEmpty, [g.you.hand.length - h0, g.eliminated, g.drewEmpty, H.log(/draw|empty|skip/i, 6)]);
+  g.you.library.push(keep); keep.zone = 'library'; g.dirty(); H.settle();
+  check('a card in the library: printed size, no flying', g.chars(lc).power === lc.def.basePower && !g.hasKw(lc, 'flying'), [g.chars(lc).power, lc.def.basePower]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("without Living Conundrum the same empty draw loses the game", () => {
+  const H = mk({ me: ['Living Conundrum'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.you.library.length = 0; g.dirty(); H.settle();
+  H.turn('me', {}); H.settle();
+  check('tried to draw from an empty library: lost', g.drewEmpty || g.eliminated, [g.drewEmpty, g.eliminated]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

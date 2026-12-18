@@ -28,6 +28,8 @@ function sacGroupsPay(g, groups, obj) {
 const RB = require('./read/branch');   // P7: conditions read once (cond.rd)
 // T46: the condition "Otherwise" on a static effect, as the negation of the static's first condition (filter.js evalRd 'not'), made once
 const notCond = (c, of) => c._not || Object.defineProperty(c, '_not', { value: { text: c.text, rd: { k: 'not', of, _key: String(c.text == null ? '' : c.text) } } })._not;
+// T326 (Living Conundrum): does this condition head the static's one sentence ("As long as …, <everything else>.")?
+const headsSentence = (at, ct) => { const t = String(at || '').trim(), c = String(ct || '').trim().replace(/[.,]$/, ''); if (!c || !t.toLowerCase().startsWith(c.toLowerCase() + ',')) return false; return !/[.!?]\s+\S/.test(t.replace(/"[^"]*"/g, '').replace(/\([^)]*\)/g, '')); };
 const RM = require('./read/add_mana');
 const RMODAL = require('./read/modal');   // P43: modal effects read once (e.rd)
 // engine2/sim — the goldfish kernel: one player ("you") against three silent opponents.
@@ -363,6 +365,10 @@ class Game {
         if (e.inShape) continue;                                 // part of what a permanent is made (layers.js has it)
         // "…, he's a 3/4 Ninja creature and has hexproof": one condition, filed on the first effect only (Kaito).
         if (!e.condition && sibCond && e.duration === 'while_condition' && /^during your turn\b/i.test(sibCond.text || '')) e = Object.assign({}, e, { condition: sibCond });
+        // T326 (Living Conundrum: "As long as there are no cards in your library, this creature has base power and toughness 10/10 and
+        // has flying and vigilance."): a condition that heads a one-sentence static is every effect's of it, not the first one's only
+        // (the keywords were always on)
+        else if (!e.condition && sibCond && e.duration === 'while_condition' && /^as long as /i.test(sibCond.text || '') && headsSentence(a.text, sibCond.text)) e = Object.assign({}, e, { condition: sibCond });
         // T46 (Evolved Spinoderm: "This creature has trample as long as it has two or fewer oil counters on it. Otherwise, it has
         // hexproof"): a static effect whose condition is "Otherwise" holds while the static's first condition does NOT (read/branch.js
         // k 'otherwise' is a flow word: asked plainly it answered true, so the hexproof was always on)
@@ -2069,6 +2075,10 @@ class Game {
         // Laboratory Maniac / Jace, Wielder of Mysteries: a replacement, the game is won instead of the draw (614.1a)
         const lab = this.rules().labman;
         if (lab) { this.win(lab + ': drew from an empty library'); return; }
+        // T326 (Living Conundrum, read/skip_step.js empty_draw): "If you would draw a card while your library has no cards in it, skip
+        // that draw instead": no draw attempted, no loss
+        { const RSS = require('./read/skip_step'), lc0 = this.bf.find(o => !o.phasedOut && !o.neutered && (o.def.replacements || []).some(r => (r.a.effects || []).some(e => e && e.op === 'skip_step' && (() => { try { return RSS.read(e, r.a, o.def).form === 'empty_draw'; } catch (_) { return false; } })())));
+          if (lc0) { this.note(`    ${lc0.def.name}: skips the draw (empty library)`); continue; } }
         // 704.5b: a player who attempted to draw from an empty library since the last check loses at the next one; the
         // effect goes on (the draw simply doesn't happen)
         if (!this.drewEmpty) this.note(`    ${this.name} tries to draw from an empty library`);
