@@ -17693,5 +17693,21 @@ row("The Wondrous Wasp: the target tapped, its abilities gone until the Wasp lea
   check('the Wasp gone: flying back', h.hasKw(sa, 'flying') && h.hasKw(sa, 'vigilance'));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Futurist Operative: "As long as this creature is tapped, it's a Human Citizen with base power and toughness 1/1 and can't be
+// blocked." (read/change_type.js: the "can't be blocked" the restriction filed beside it))
+console.log('Futurist Operative: its own size untapped; tapped (attacking), a 1/1 Human Citizen that cannot be blocked');
+row('Futurist Operative: tapped, a 1/1 Human Citizen that cannot be blocked; untapped, its own size', () => {
+  const H = mk({ me: ['Futurist Operative'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op'); const fo = H.put('me:Futurist Operative'); fo.sick = false; const gb = H.put('op:Grizzly Bears'); H.settle();
+  const base = fo.def.basePower;
+  check('untapped: its own power, not a Citizen', g.chars(fo).power === base && !require('../engine2/sim/filter').hasSub(g, fo, 'citizen'), [g.chars(fo).power]);
+  fo.tapped = true; g.dirty(); H.settle();
+  check('tapped: 1/1 Human Citizen', g.chars(fo).power === 1 && g.chars(fo).toughness === 1 && require('../engine2/sim/filter').hasSub(g, fo, 'citizen') && require('../engine2/sim/filter').hasSub(g, fo, 'human'), [g.chars(fo).power]);
+  fo.tapped = false; g.dirty(); H.settle();
+  const l0 = h.you.life;
+  H.turn('me', { attack: [['me:Futurist Operative', 'op']] }, { op: { blocks: { 'op:Grizzly Bears': 'me:Futurist Operative' } } });
+  check('attacking (tapped): not blocked, 1 damage', h.you.life === l0 - 1, [l0, h.you.life, H.log(/Futurist|block/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
