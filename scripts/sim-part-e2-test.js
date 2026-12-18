@@ -4189,6 +4189,19 @@ row("Sailors' Bane", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Frodo, Determined Hero: enters or attacks, you may attach target Equipment you control with mana value 2 or 3 to Frodo');
+row('Frodo, Determined Hero', () => {
+  const H = mk({ me: ['Frodo, Determined Hero', 'Short Sword', 'Lightning Greaves', 'Sword of Fire and Ice'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ss = H.put('me:Short Sword'), lg = H.put('me:Lightning Greaves'), sf = H.put('me:Sword of Fire and Ice'); H.settle();
+  const offered = []; g.pilot.chooseMay = () => true;
+  g.pilot.chooseWearers = (gg, c, n) => { offered.push(c.map(o => o.def.name).sort().join(',')); return [c.find(o => o === sf) || c[0]]; };
+  const fr = H.put('me:Frodo, Determined Hero'); H.settle();
+  check('on entering: offered only the mana value 2 and 3 Equipment', offered[0] === 'Lightning Greaves,Sword of Fire and Ice', offered);
+  check('Sword of Fire and Ice attached to Frodo', sf.attachedTo === fr, [sf.attachedTo && sf.attachedTo.def.name, H.log(/Frodo|attach/i, 6)]);
+  check('Short Sword never', ss.attachedTo !== fr, ss.attachedTo && ss.attachedTo.def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -7587,7 +7587,7 @@ const OPS = {
       // creature or a named one (the card itself, "that creature", "it"). Each target is checked again on resolution
       // (608.2b); a wearer that can't go there stays where it is (701.3b). The wearer's controller does not change.
       const wk = rd.wKey || (rd.wKey = Object.freeze({ op: 'attach', part: 'wearer' }));
-      const kindOk = o => rd.wKinds.some(k => (k === 'equipment' ? o.def.isEquipment : o.def.isAura));
+      const kindOk = o => rd.wKinds.some(k => (k === 'equipment' ? o.def.isEquipment : o.def.isAura)) && (!rd.wMv || rd.wMv.includes(o.def.mv || 0));   // (e2 wMv: Frodo, Determined Hero)
       const wPool = rd.wWhose === 'you' ? g.bf : g.bf.concat(g.foreignBf());
       const onOk = o => rd.wOn !== 'your_creature' || !!(o.attachedTo && o.attachedTo.zone === 'battlefield' && (o.attachedTo.home || g) === g && g.isCreature(o.attachedTo));   // T65 (Halvar)
       const wc = () => wPool.filter(o => o.zone === 'battlefield' && kindOk(o) && onOk(o) && legalTarget(g, o, ctx));
