@@ -17616,5 +17616,18 @@ row('Mirror-Mad Phantasm: back onto the battlefield, the cards above it milled',
   check('back on the battlefield, the library lost exactly the milled cards', back && g.you.library.length === lib0 - milled && g.you.graveyard.every(c => c.def.name !== 'Mirror-Mad Phantasm'), [back, lib0, g.you.library.length, milled, H.log(/Phantasm|reveals|graveyard/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Vivien's Stampede: "… At the beginning of the next main phase this turn, draw a card for each player who was dealt combat damage
+// this turn." (read/branch.js next_main_turn: Game#atMain; amount playersCmbTurn))
+console.log("Vivien's Stampede in main 1: Gray Ogre hits op, Hill Giant hits op2: two cards drawn at the postcombat main");
+row("Vivien's Stampede: a card for each player dealt combat damage, drawn in the next main phase", () => {
+  const H = mk({ me: ["Vivien's Stampede", 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const go = H.put('me:Gray Ogre'), hg = H.put('me:Hill Giant'); go.sick = false; hg.sick = false; H.settle();
+  let h0 = null, h1 = null, tramp = null;
+  H.turn('me', { main1: () => { H.cast("me:Vivien's Stampede", { keepTurn: true, pool: ['G', 'G', 'G', 'C', 'C', 'C'] }); h0 = g.you.hand.length; tramp = g.hasKw(go, 'trample') && g.hasKw(go, 'vigilance'); },
+    attack: [['me:Gray Ogre', 'op'], ['me:Hill Giant', 'op2']], main2: () => { h1 = g.you.hand.length; } }, { op: { blocks: {} }, op2: { blocks: {} } });
+  check('trample and vigilance granted', tramp === true, tramp);
+  check('two cards drawn at the postcombat main', h0 != null && h1 === h0 + 2, [h0, h1, H.log(/Stampede|draw|main phase/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1264,6 +1264,9 @@ const READ_TAIL = [
   [/^for each different (power|toughness|mana value) among creatures on the battlefield$/, m => ({ k: 'each_stat_choose', stat: m[1] })],
   // T326 (Call to the Void): the secret choice is the destroy's own reading (read/destroy.js each_chooses pair): the branch runs it
   [/^each player secretly chooses (?:a|an) [a-z ]+ they control and (?:a|an) [a-z ]+ they don'?t control\. then those choices are revealed\.?$/, () => ({ k: 'by_sub' })],
+  // T326 (Vivien's Stampede): "At the beginning of the next main phase this turn, draw …": a delayed trigger made as it resolves, the
+  // effect then (effects.js runList next_main_turn: Game#atMain, run at this turn's postcombat main)
+  [/^at the beginning of the next main phase this turn$/, () => ({ k: 'next_main_turn' })],
   // T326 (Pia's Revolution): "return that card to your hand unless target opponent has this enchantment deal 3 damage to them":
   // the branch (its sub the damage) before the return it stops (effects.js runList unless_tp_dmg)
   [/^unless target opponent has this (?:enchantment|creature|artifact|permanent) deal (\d+|one|two|three|four|five|six|seven) damage to them$/, m => (num(m[1]) ? { k: 'unless_tp_dmg', n: num(m[1]) } : null)],
@@ -1777,6 +1780,8 @@ const DUR_OPS = new Set(['pump', 'grant_keyword', 'restriction', 'grant_ability'
 /** Mark each duration condition on a DUR_OPS effect: e.rdDur (the kind), e.rdCond (the op owns its condition). */
 function durations(def) {
   const walk = effs => { for (const e of effs || []) { if (!e || typeof e !== 'object') continue;
+    // T326 (Vivien's Stampede): "At the beginning of the next main phase this turn, <effect>": runList delays the effect (next_main_turn)
+    if (e.condition && e.op !== 'branch' && /^at the beginning of the next main phase this turn$/i.test(String(e.condition.text || '').trim())) { try { Object.defineProperty(e, 'rdCond', { value: true, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } }
     if (e.condition && DUR_OPS.has(e.op) && e.duration === 'while_condition' && (e.op !== 'grant_ability' || (e.granted && e.granted.kind === 'activated'))) { const k = durOf(e.condition); if (k) { try { Object.defineProperty(e, 'rdDur', { value: k, enumerable: false, configurable: true, writable: true }); Object.defineProperty(e, 'rdCond', { value: true, enumerable: false, configurable: true, writable: true }); } catch (_) {} } }
     if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk(Array.isArray(o) ? o : [o]);
     for (const k of ['sub', 'subs', 'then', 'else']) if (Array.isArray(e[k])) walk(e[k]); } };

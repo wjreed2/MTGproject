@@ -613,6 +613,7 @@ function readOf(n) {
     // T326: "draw cards equal to the number of opponents who were dealt combat damage this turn" (Moonshae Pixie): each opponent's
     // combat damage taken this turn (Game#noteDealt you.cmbKey / cmbN; filter.js quantity)
     if (/^(?:who were )?dealt combat damage this turn$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsCmbTurn', words: of.text, t22: true };
+    if (/^players (?:who were )?dealt combat damage this turn$/i.test(String(of.text || '').trim()) && (!of.controller || of.controller === 'any')) return { what: 'count', count: 'playersCmbTurn', words: of.text, t22: true };   // T326 (Vivien's Stampede): every player's, you too
     // T22: "investigate once for each opponent who has more cards in hand than you" (Wojek Investigator)
     if (/^(?:who )?has more cards in hand than you$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsMoreHand', words: of.text, t22: true };
     // T22: "equal to the number of creatures target player controls" (Will of the Mardu): that player, a target of its own

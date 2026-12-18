@@ -16363,6 +16363,17 @@ function runList0(g, list, ctx) {
         g.thatOpp = p; did = run(g, e.sub || [], c2) || did; } } finally { g.thatOpp = tw; }
       any = any || did; ctx.prevDid = did; continue;
     }
+    // T326 (Vivien's Stampede; read/branch.js next_main_turn): the effect at the beginning of this turn's next main phase (its postcombat
+    // main, Game#runAtMain); none is left after it
+    if (e.op !== 'branch' && e.condition && RB.kindOf(e.condition) === 'next_main_turn') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      if (g.phase === 'main2' || g.phase === 'end' || g.phase === 'cleanup') { g.note(`    ${cardName(ctx)}: no main phase left this turn`); ctx.prevDid = false; continue; }
+      const it = Object.assign({}, e, { condition: null }); COV.alias(it, e);
+      const later = Object.assign({}, ctx, { announcing: false });
+      (g.atMain = g.atMain || []).push({ key: g.turnKey, f: g.delayed(() => { run(g, [it], later); }) });
+      g.note(`    at the beginning of the next main phase this turn: ${String(e.text || e.op).slice(0, 60)}`);
+      ctx.prevDid = true; any = true; continue;
+    }
     // T326 (Pia's Revolution; read/branch.js unless_tp_dmg): the target opponent chooses: this source deals them N damage (the
     // branch's damage), or the effect after it happens
     if (e.op === 'branch' && e.condition && RB.kindOf(e.condition) === 'unless_tp_dmg') {
