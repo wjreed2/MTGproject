@@ -6950,6 +6950,21 @@ const OPS = {
     return peek(g, e, ctx);
   },   // (T344: read at load with its ability, read/reveal.js bid)
   look_at(g, e, ctx) { if (e.rd && e.rd.form === 'apple') return appleOp(g, e, ctx);
+    if (e.rd && e.rd.form === 'top_split') {   // T326 (Zimone's Experiment; read/reveal.js): up to k of the two kinds revealed, the rest to the bottom at random, one kind onto the battlefield tapped, the other to hand
+      const rd = e.rd, top = g.you.library.slice(0, rd.n); g.looked(top, 'library', g);
+      // (the AI takes one of each kind in turn, the battlefield's first, the costliest first)
+      const byKind = [rd.bf, rd.hand].map(k => top.filter(o => o.def.types.has(k)).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))), cands = [];
+      for (let i = 0; i < rd.n; i++) for (const ks of byKind) if (ks[i] && !cands.includes(ks[i])) cands.push(ks[i]);
+      const picks = (g.pilot.chooseCards && g.isHuman ? (g.pilot.chooseCards(g, cands, rd.k, null, `${cardName(ctx)}: reveal up to ${rd.k} ${rd.kinds.join(' and/or ')} cards`, { min: 0 }) || []) : cands).filter(o => cands.includes(o)).slice(0, rd.k);
+      if (picks.length) g.revealed(picks, 'library');
+      const rest = top.filter(o => !picks.includes(o) && g.you.library.includes(o)), L = g.you.library;
+      for (const o of rest) L.splice(L.indexOf(o), 1);
+      for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(g.rng() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+      L.push(...rest); g.dirty();
+      for (const o of picks) if (o.def.types.has(rd.bf)) g.move(o, 'battlefield', { tapped: true }); else g.move(o, 'hand');
+      g.note(`    looks at ${top.length}, reveals ${picks.map(o => o.def.name).join(', ') || 'nothing'}; ${rest.length} on the bottom`);
+      ctx.last = picks; return true;
+    }
     // T326 (Glimpse the Cosmos): the data files "Put one of them into your hand" after the look as a second look_at: the draw op's
     // to_hand (one of the cards looked at), as Impulse's record has it
     if (/^put one of them into your hand\.?$/i.test(String(e.text || '').trim())) { if (!e._asDraw) { const de = Object.assign({}, e, { op: 'draw', n: { kind: 'fixed', value: 1 }, zone_from: 'library', target: { who: 'you' } }); delete de.rd; Object.defineProperty(e, '_asDraw', { value: de, enumerable: false }); } return drawOp(g, e._asDraw, ctx); } if (e.rd && e.rd.form === 'note_life') { if (ctx.announcing || !ctx.src) return false; ctx.src.notedLife = g.you.life; g.note(`    ${ctx.src.def.name}: notes ${g.you.life} life`); return true; }   /* T326 (Sigarda's Splendor) */ const rd = e.rd && e.rd.form === 'piles_down' ? e.rd : null; if (rd) return downPiles(g, e, ctx, rd); return peek(g, e, ctx); },   // (T344: read at load with its ability, read/reveal.js piles_down)

@@ -19028,5 +19028,17 @@ for (const ai of [true, false]) row(`partner with Virtus the Veiled: cast Gorm f
   check('Virtus into the hand', H.z('me', 'hand').includes('Virtus the Veiled'), [H.z('me', 'hand'), H.log(/Virtus|partner/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Zimone's Experiment: look at the top five; reveal up to two creature and/or land cards; the rest to the bottom at random; lands onto the battlefield tapped, creatures to hand");
+for (const ai of [true, false]) row(`top five: Forest, Hill Giant, Lightning Bolt, Gray Ogre, Island: ${ai ? 'AI' : 'person'} reveals two`, () => {
+  const H = mk({ me: ["Zimone's Experiment", 'Forest', 'Hill Giant', 'Lightning Bolt', 'Gray Ogre', 'Island'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me');
+  for (const n of ['Island', 'Gray Ogre', 'Lightning Bolt', 'Hill Giant', 'Forest']) top(H, 'me:' + n);
+  if (!ai) H.ans.cards = ['Forest', 'Hill Giant'];
+  H.cast("me:Zimone's Experiment", { pool: ['G', 'C', 'C', 'C'] });
+  const fo = g.bf.find(o => o.def.name === 'Forest');
+  check('two revealed; a land on the battlefield tapped and a creature in hand', g.bf.filter(o => o.def.name === 'Forest' || o.def.name === 'Island').length === 1 && fo && fo.tapped !== false && g.you.hand.filter(o => /Hill Giant|Gray Ogre/.test(o.def.name)).length === 1, [H.bf('me'), H.z('me', 'hand'), H.log(/looks|reveal/i, 4)]);
+  check('the other three on the bottom (last in the library)', g.you.library.slice(-3).every(o => ['Lightning Bolt', 'Gray Ogre', 'Island', 'Hill Giant', 'Forest'].includes(o.def.name)) && H.log(/3 on the bottom/, 1).length === 1, [g.you.library.map(o => o.def.name), H.log(/bottom/, 2)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
