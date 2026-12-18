@@ -18312,5 +18312,16 @@ row("Blink: chapter I tucks and the owner investigates; chapter II's Alien Angel
   check('not a creature after op casts Grizzly Bears (op\'s turn), a creature again after it', during === false && ang.zone === 'battlefield' && g.isCreature(ang), [during, ang && g.isCreature(ang), H.log(/Alien|Angel|Grizzly/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Death or Glory: "Separate all creature cards in your graveyard into two piles. Exile the pile of an opponent's choice and return the
+// other to the battlefield." (read/reanimate.js 'gy_piles', read/exile.js 'by'))
+console.log('Death or Glory: Hill Giant, Gray Ogre, Ornithopter, Memnite and a Forest in my graveyard: two piles; op exiles one, the other returns; the Forest stays');
+row('Death or Glory: piles, one exiled, the other returned', () => {
+  const H = mk({ me: ['Death or Glory', 'Hill Giant', 'Gray Ogre', 'Ornithopter', 'Memnite', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cs = ['Hill Giant', 'Gray Ogre', 'Ornithopter', 'Memnite'].map(n => H.put('me:' + n, 'graveyard')); const fo = H.put('me:Forest', 'graveyard'); H.settle();
+  H.cast('me:Death or Glory', { pool: ['W', 'C', 'C', 'C', 'C'] }); H.settle();
+  const bf = cs.filter(o => g.bf.some(x => x.def.name === o.def.name)).length, ex = g.you.exile.filter(o => cs.some(c => c.def.name === o.def.name)).length;
+  check('every creature card exiled or returned, both piles non-empty, the Forest stays', bf + ex === 4 && bf > 0 && ex > 0 && fo.zone === 'graveyard', [bf, ex, fo.zone, H.log(/Death or Glory|piles|returns|exile/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
