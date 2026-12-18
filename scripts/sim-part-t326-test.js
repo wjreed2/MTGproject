@@ -18493,5 +18493,19 @@ row('Council Guardian: protection from the colours the vote chose', () => {
   check('protected from red exactly when red had the most votes or tied', !!cg && TB.protectedFrom(g, cg, red) === (n('red') === best), [votes, H.log(/protection/i, 3)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Custodi Squire: "Will of the council — When this creature enters, starting with you, each player votes for an artifact, creature, or
+// enchantment card in your graveyard. Return each card with the most votes or tied for most votes to your hand." (read/vote.js f.gy;
+// read/reanimate.js voted_gy))
+console.log('Custodi Squire: Hill Giant, Ornithopter, Pacifism and a Forest in my graveyard; three votes among the first three; each card with the most votes (or tied) returns to hand; the Forest stays');
+row('Custodi Squire: the voted graveyard cards return to hand', () => {
+  const H = mk({ me: ['Custodi Squire', 'Hill Giant', 'Ornithopter', 'Pacifism', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cs = ['Hill Giant', 'Ornithopter', 'Pacifism'].map(n => H.put('me:' + n, 'graveyard')); const fo = H.put('me:Forest', 'graveyard'); H.settle();
+  H.cast('me:Custodi Squire', { pool: ['W', 'C', 'C', 'C', 'C'] }); H.settle();
+  const votes = H.log(/votes for/i, 6), n = c => votes.filter(l => l.includes('votes for ' + c)).length, best = Math.max(...cs.map(o => n(o.def.name)));
+  check('three votes, each for an artifact, creature or enchantment card in my graveyard', votes.length === 3 && votes.every(l => cs.some(o => l.includes(o.def.name))), votes);
+  check('each card with the most votes in hand, the others still in the graveyard', cs.every(o => o.zone === (n(o.def.name) === best ? 'hand' : 'graveyard')), [votes, cs.map(o => o.def.name + ':' + o.zone)]);
+  check('the Forest stays', fo.zone === 'graveyard');
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

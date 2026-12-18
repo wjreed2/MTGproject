@@ -13459,6 +13459,14 @@ function gyReturn(g, e, ctx) {
     h.move(o, 'hand'); g.note(`    ${o.def.name} (chosen at random) is put into its owner's hand`);
     ctx.last = [o]; return true;
   }
+  // T326 (Custodi Squire; read/reanimate.js 'voted_gy'): each card the vote before it put on top (runVote ctx.votes.top), still in the graveyard, to the hand
+  if (rd.form === 'voted_gy') {
+    if (ctx.announcing) return false;
+    const cs = ((ctx.votes && ctx.votes.top) || []).filter(o => o.zone === 'graveyard');
+    for (const o of cs) (o.home || g).move(o, 'hand');
+    if (cs.length) g.note(`    returns ${cs.map(o => o.def.name).join(', ')} to hand`);
+    ctx.last = cs; return cs.length > 0;
+  }
   // T326 batch E (Deliver Unto Evil; read/reanimate.js opp_keeps): the cards the return before it targeted; an opponent chooses n of
   // them to stay in the graveyard (as Gifts Ungiven's chooser: pilot.chooseForOther), the rest still there go to the hand
   if (rd.form === 'opp_keeps') {
@@ -15999,7 +16007,8 @@ function voteAt(g, ctx) {
   const games = g.table ? g.table.games : [g], i = Math.max(0, games.indexOf(V.round && g.table && g.table.active && !g.table.active.eliminated ? g.table.active : g));   // (T344: choices start with the active player, 101.4; votes with the caster, 701.38a)
   const order = games.slice(i).concat(games.slice(0, i)).filter(h => h && !h.eliminated && !h.over && (V.voters === 'each_player' || h !== g));
   let cands = null;
-  if (V.kind === 'object') {
+  if (V.kind === 'object' && V.f.gy) cands = g.you.graveyard.filter(o => V.f.types.some(t => o.def.types.has(t)));   // T326 (Custodi Squire)
+  else if (V.kind === 'object') {
     const all = [...new Set(games.filter(h => h && !h.eliminated).flatMap(h => h.bf))];
     cands = all.filter(o => (V.f.notYours === false || (o.home || g) !== g) && (!V.f.nonland || !o.def.isLand) && (V.f.types[0] !== 'creature' || (o.home || g).isCreature(o)));
   }

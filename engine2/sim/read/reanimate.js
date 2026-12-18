@@ -147,6 +147,9 @@ function read(e, a, def, cl) {
   if (e.op === 'reanimate' && /^return the other to the battlefield$/.test(lc(words)) && /^separate all creature cards in your graveyard into two piles\. exile the pile of an opponent'?s choice and return the other to the battlefield\.?$/.test(lc(a && a.text))) { Object.assign(rd, { form: 'gy_piles', to: 'battlefield' }); return rd; }
   // T326 (Skyship Weatherlight): "Choose a card at random that was exiled with <this>. Put that card into its owner's hand.": one of
   // the cards linked to this source (607.2a, obj.exiledWith: read/search_library.js rd.link), at random (effects.js gyReturn 'exiled_random')
+  // T326 (Custodi Squire): "… each player votes for an? <types> card in your graveyard. Return each card with the most votes or tied for
+  // most votes to your hand": the cards the vote chose (read/vote.js f.gy; effects.js gyReturn 'voted_gy')
+  if (e.op === 'return_from_gy' && /^starting with you, each player votes for an? [a-z, ]+ card in your graveyard\. return each card with the most votes or tied for most votes to your hand\.?$/.test(lc(words).trim())) { Object.assign(rd, { form: 'voted_gy', to: 'hand' }); return rd; }
   if (e.op === 'return_from_gy' && def && def.name && /^choose a card at random that was exiled with (?:~|this (?:artifact|creature|enchantment|permanent))\. put that card into its owner'?s hand$/.test(lc(words).split(lc(def.name)).join('~'))) { Object.assign(rd, { form: 'exiled_random', to: 'hand' }); return rd; }
   // T326 batch E (Deliver Unto Evil): "Choose up to four target cards in your graveyard. If you control a Bolas planeswalker, return
   // those cards to your hand. Otherwise, an opponent chooses two of them. Leave the chosen cards in your graveyard and put the rest into

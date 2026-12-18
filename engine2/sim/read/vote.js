@@ -31,6 +31,9 @@ function objOf(w) {
   // T326 (Vault 11: Voter's Dilemma): "up to one creature": any creature, and a voter may vote for none (f.upTo; effects.js voteAt)
   const u = /^up to one (nonland permanent|creature|permanent)$/.exec(w);
   if (u) return { types: [u[1] === 'creature' ? 'creature' : 'permanent'], nonland: /^nonland/.test(u[1]), notYours: false, upTo: true };
+  // T326 (Custodi Squire): "an artifact, creature, or enchantment card in your graveyard": a card in the caster's graveyard (f.gy)
+  const gy = /^an? ([a-z]+(?:, [a-z]+)*,? (?:or [a-z]+)?) card in your graveyard$/.exec(w);
+  if (gy) return { types: gy[1].replace(/,? or /, ', ').split(/, /).map(x => x.trim()).filter(Boolean), gy: true, notYours: false };
   const m = /^an? (nonland permanent|creature|permanent) you don'?t control$/.exec(w);
   return m ? { types: [m[1] === 'creature' ? 'creature' : 'permanent'], nonland: /^nonland/.test(m[1]), notYours: true } : null;
 }
