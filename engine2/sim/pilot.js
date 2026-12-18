@@ -2843,6 +2843,18 @@ function makePilot(options) {
     },
     /** Hydroelectric Specimen's trigger as it goes on the stack: the spell it targets. */
     chooseRedirectItem(g, items) { return this.chooseRedirect(g, items); },
+    /** T326 (Mizzium Meddler): move one target of an opponent's spell or ability to `me` when it was aimed at something of ours
+     *  worth more (or at us): { it, k, was, to: me } or null. */
+    chooseRetargetSelf(g, opts, me) {
+      const ctl = o => (o.player ? o.player : (o.home || g));
+      const val = o => (o.player ? 2.5 : threat(g, o));
+      let best = null;
+      for (const { it, aims } of opts) {
+        if (it.g === g) continue;
+        for (const a of aims) if (ctl(a.was) === g && val(a.was) > val(me) && (!best || val(a.was) > val(best.was))) best = { it, k: a.k, was: a.was, to: me };
+      }
+      return best;
+    },
     chooseRetarget(g, opts, src, aim) {
       // a target is a permanent or { player } (effects.retargetAims)
       const ctl = o => (o.player ? o.player : (o.home || g)), mine = o => ctl(o) === g;

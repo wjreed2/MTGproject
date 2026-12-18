@@ -9748,6 +9748,25 @@ const OPS = {
     const rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
     // "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): read/prevent_damage.js readUnprev, prevent.js
     // Call for Aid (read/restriction.js): "You can't attack that player this turn" / "You can't sacrifice those creatures this turn"
+    // T326 (Mizzium Meddler, read/restriction.js retarget_self): "you may change a target of target spell or ability to this
+    // creature": the item is the trigger's target, one whose targets this creature could take (retargetAims: the item's own
+    // filter, hexproof, 115.7); on resolution the controller may move one of them here (pilot.chooseRetargetSelf; the person is asked)
+    if (rd.form === 'retarget_self') {
+      const T = g.table, me = ctx.src; if (!T || !me) return false;
+      const optsOf = it => { const as = retargetAims(g, it).filter(a => a.was !== me && a.cands.includes(me)).map(a => Object.assign({}, a, { cands: [me] })); return as.length ? { it, aims: as } : null; };
+      const live = () => T.stack.filter(it => it.ctx !== ctx && stackObj(it) !== me).map(optsOf).filter(Boolean);
+      const [aimed] = chosen(g, e, ctx, () => { const opts = live(); if (!opts.length) return [];
+        const p = g.isHuman && g.pilot.chooseRetargetItem ? g.pilot.chooseRetargetItem(g, opts, me) : ((g.pilot.chooseRetargetSelf && g.pilot.chooseRetargetSelf(g, opts, me)) || {}).it || opts[0].it;
+        return p ? [p] : []; });
+      if (ctx.announcing) return false;
+      if (!aimed || me.zone !== 'battlefield' || !T.stack.includes(aimed)) return false;
+      const o = optsOf(aimed); if (!o) return false;
+      const pick = g.isHuman ? (g.pilot.chooseRetarget ? g.pilot.chooseRetarget(g, [o], me, aimed) : null) : (g.pilot.chooseRetargetSelf ? g.pilot.chooseRetargetSelf(g, [o], me) : null);
+      if (!pick || pick.it !== aimed || pick.to !== me) { g.note(`    ${me.def.name}: keeps ${(aimed.obj || aimed.src).def.name}'s targets`); return false; }
+      setRetarget(g, pick);
+      g.note(`    ${(aimed.obj || aimed.src).def.name} now targets ${me.def.name}`);
+      return true;
+    }
     if (rd.form === 'draw_game') { if (ctx.announcing) return false; if (g.table) g.table.drawGame((ctx.src ? ctx.src.def.name : 'an effect') + ': the game is a draw'); return true; }   // T326 (Divine Intervention; read/restriction.js)
     if (rd.form === 'attack_tax_turn') {   // e2 (War Tax, Sivitri; read/restriction.js rd.tax): a cost to attack, this turn or until your next turn
       if (ctx.announcing) return false;

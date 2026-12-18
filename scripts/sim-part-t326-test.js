@@ -20822,5 +20822,26 @@ row("Torrent of Souls, a person paid R: aims it at the opponent: op's Craw Wurm 
   check('my Hill Giant unchanged', g.chars(hg).power === 3 && !g.hasKw(hg, 'haste'), [g.chars(hg).power]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Mizzium Meddler: flash; enters: you may change a target of target spell or ability to this creature');
+for (const ai of [true, false]) row(`op's Murder at my Serra Angel, I flash in Mizzium Meddler: Murder now targets the Meddler, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Mizzium Meddler', 'Serra Angel'], op: ['Murder'], op2: [] }, { ai, cards });
+  const sa = H.put('me:Serra Angel'); H.settle();
+  if (!ai) { H.ans.may = true; H.ans.yesno = true; }
+  H.respondWith('me', 'Mizzium Meddler');
+  H.cast('op:Murder', { aim: 'me:Serra Angel', pool: ['B', 'B', 'C'] }); H.settle();
+  const mm = H.find('me:Mizzium Meddler');
+  check('Serra Angel survives', sa.zone === 'battlefield', [sa.zone, H.log(/Meddler|Murder|targets/i, 10), H.asked.map(q => JSON.stringify(q).slice(0, 100))]);
+  check('the Meddler took the Murder', mm.zone === 'graveyard', [mm.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's Murder at my Llanowar Elves (worth less than the Meddler): the AI keeps the target", () => {
+  const H = mk({ me: ['Mizzium Meddler', 'Llanowar Elves'], op: ['Murder'], op2: [] }, { ai: true, cards });
+  const le = H.put('me:Llanowar Elves'); H.settle();
+  H.respondWith('me', 'Mizzium Meddler');
+  H.cast('op:Murder', { aim: 'me:Llanowar Elves', pool: ['B', 'B', 'C'] }); H.settle();
+  const mm = H.G('me').bf.find(o => o.def.name === 'Mizzium Meddler') || H.find('me:Mizzium Meddler');
+  check('Llanowar Elves dies, the Meddler stays', le.zone === 'graveyard' && mm.zone === 'battlefield', [le.zone, mm.zone, H.log(/Meddler|Murder|targets|keeps/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
