@@ -2769,6 +2769,7 @@ class Game {
       if (e.op !== 'grant_keyword' && e.op !== 'grant_ability') continue;
       const rd = e.op === 'grant_ability' ? (GA.of(e, rec.a, o.def).st || {}) : RD_GK.read(e, rec.a, o.def);   // T18: Absolute Virtue (grant_ability st player_prot)
       if ((e.op === 'grant_ability' ? rd.kind : rd.form) !== 'player_prot' || o.neutered || o.blank || !this.active(o, rec)) continue;
+      if (rd.protChosenName) { if (o.chosenName && (src.def.name === o.chosenName || String(src.def.name).split(' // ').includes(o.chosenName))) return true; continue; }   // T326 (Runed Halo)
       const q = rd.protChosenType ? (o.chosenCardType ? TYPE_PLURAL[o.chosenCardType] : null) : String(rd.prot || '').replace(/^from /, '');
       if (q && TB.protHits(this, q.toLowerCase(), src, TB.colourNow ? TB.colourNow(src) : (src.def.colors || []), { home: this })) return true;   // (the player: 'each of your opponents' is judged from its seat)
     }

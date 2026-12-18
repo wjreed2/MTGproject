@@ -248,6 +248,8 @@ function read(e, a, def) {
   }
   // "You … have protection from the chosen card type" (Serra's Emissary): the player (Game#playerProtFrom), a static
   if (rd.kw === 'protection' && kind === 'static' && who === 'you' && !f && /^you\b/i.test(text || at)) {
+    // T326 (Runed Halo): "You have protection from the chosen card name": the name its source chose as it entered (Game#playerProtFrom)
+    if (/^you have protection from the chosen (?:card )?name\.?$/i.test(String(text || at).trim()) && def && /\bas [^,]+ enters, choose a card name\b/i.test(def.text || '')) { rd.form = 'player_prot'; rd.protChosenName = true; return (e.rd = rd); }
     const q = protQuality(param || (/protection (from [^.;]+)/i.exec(text || at) || [])[1] || '');
     if (!q || q.protChoose) { rd.unread = 'player protection quality not read: ' + (param || text || at); return (e.rd = rd); }
     rd.form = 'player_prot'; Object.assign(rd, q); return (e.rd = rd);

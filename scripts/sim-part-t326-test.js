@@ -21327,5 +21327,42 @@ row('Magnigoth Treefolk with only Forests attacks a player with only an Island: 
   H.turn('me', { attack: [['me:Magnigoth Treefolk', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Magnigoth Treefolk' } } });
   check('blocked: op takes nothing', H.G('op').you.life === life, [H.G('op').you.life, H.log(/block/i, 4)]);
 });
+console.log('Runed Halo: you have protection from the chosen card name');
+const rhOn = (H, name) => { const o = H.put('me:Runed Halo'); o.chosenName = name; H.settle(); return o; };
+row('Runed Halo naming Lightning Bolt: op\'s Bolt cannot target me (it goes elsewhere); my life is untouched', () => {
+  const H = mk({ me: ['Runed Halo'], op: ['Lightning Bolt', 'Shock'], op2: [] }, { ai: true, cards });
+  rhOn(H, 'Lightning Bolt'); const g = H.G('me');
+  const bolt = H.find('op:Lightning Bolt'), shock = H.find('op:Shock');
+  check('protected from Lightning Bolt, not from Shock', g.playerProtFrom(bolt) === true && g.playerProtFrom(shock) === false);
+  const life = g.you.life;
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me' }); H.settle();
+  check('Bolt did not hit me', g.you.life === life, [g.you.life, H.log(/Bolt|target/i, 4)]);
+  H.cast('op:Shock', { pool: ['R'], aim: 'player:me' }); H.settle();
+  check('Shock hits me for 2', g.you.life === life - 2, [g.you.life, H.log(/Shock/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Runed Halo naming Hill Giant: combat damage from a Hill Giant to me is prevented', () => {
+  const H = mk({ me: ['Runed Halo'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  rhOn(H, 'Hill Giant'); H.put('op:Hill Giant'); H.settle();
+  const life = H.G('me').you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('no damage to me', H.G('me').you.life === life, [H.G('me').you.life, H.log(/Giant|damage|protection/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Runed Halo naming Hill Giant: a Gray Ogre still deals its damage', () => {
+  const H = mk({ me: ['Runed Halo'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  rhOn(H, 'Hill Giant'); H.put('op:Gray Ogre'); H.settle();
+  const life = H.G('me').you.life;
+  H.turn('op', { attack: [['op:Gray Ogre', 'me']] });
+  check('2 damage to me', H.G('me').you.life === life - 2, [H.G('me').you.life]);
+});
+row('Runed Halo: the AI names a card as it enters', () => {
+  const H = mk({ me: ['Runed Halo'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('op:Hill Giant');
+  H.cast('me:Runed Halo', { pool: ['W', 'W'] }); H.settle();
+  const o = H.G('me').bf.find(x => x.def.name === 'Runed Halo');
+  check('a name chosen', !!o && !!o.chosenName, [o && o.chosenName, H.log(/Halo|name/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
