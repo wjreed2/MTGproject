@@ -18971,5 +18971,24 @@ row("Drizzt Do'Urden: counters for the power gap", () => {
   check('Hill Giant (3) died against a 6-power Drizzt: still 3', ctr() === 3, ctr());
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Fear of Infinity: "Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, you may return this
+// card from your graveyard to your hand." (read/branch.js self_in_gy with no "if"; read/trigger_gains_ability_word_bonus.js
+// unlocksRoom with the graveyard condition))
+console.log('Fear of Infinity in my graveyard: Glorious Anthem enters: back to my hand; the Room enters while it is in hand; again in the graveyard, the Room other door unlocked (fully unlocked): back to my hand');
+row('Fear of Infinity: eerie from the graveyard', () => {
+  const N = 'Experimental Lab // Staff Room';
+  const H = mk({ me: ['Fear of Infinity', 'Glorious Anthem', N], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.chooseMay = () => true;
+  const fi = H.put('me:Fear of Infinity', 'graveyard'); H.settle();
+  H.put('me:Glorious Anthem'); H.settle();
+  check('Anthem entered: Fear of Infinity back in hand', fi.zone === 'hand', [fi.zone, H.log(/Fear|eerie/i, 4)]);
+  const rm = H.put('me:' + N); H.settle();
+  H.t.active = g; g.phase = 'main1';
+  const door = () => { for (let i = 0; i < 8; i++) g.you.pool.push('W', 'U', 'B', 'R', 'G'); const os = (g.unlockOptions() || []).filter(o => o.obj === rm); if (os.length) g.unlock(os[0]); g.you.pool.length = 0; H.settle(); return os.length > 0; };
+  g.move(fi, 'graveyard'); H.settle();
+  const d2 = door();
+  check('the other door: the Room fully unlocked, Fear of Infinity back in hand', d2 && fi.zone === 'hand', [d2, fi.zone, H.log(/Fear|unlock|eerie/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

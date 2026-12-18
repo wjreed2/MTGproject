@@ -21,7 +21,8 @@ function unlocksRoom(rec) {
   const a = rec && (rec.a || rec), tr = (a && a.trigger) || {};
   if (tr.event !== 'gains_ability_word_bonus' && tr.event !== 'state_trigger') return false;
   const c = lc(tr.condition && tr.condition.text).trim();
-  return /^(?:whenever )?you fully unlock a room$/.test(c) && /^eerie — whenever .* and whenever you fully unlock a room, /.test(lc(a.text));
+  return /^(?:whenever )?you fully unlock a room(?:; this card is in your graveyard)?$/.test(c) &&   // (T326, Fear of Infinity: from the graveyard, cards.js rec.gy)
+    /^eerie — whenever .* and whenever you fully unlock a room, /.test(lc(a.text));
 }
 function read(rec) {
   const a = rec && (rec.a || rec), tr = (a && a.trigger) || {};
