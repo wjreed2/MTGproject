@@ -8389,7 +8389,8 @@ const OPS = {
       h = p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null);
     } else if (ctx.announcing) return false;
     if (!h || h.eliminated) return false;
-    const n = rd.n === 'data' ? F.quantity(g, e.n, ctx, 1) : rd.n === 'removedPer' ? (Number.isFinite(ctx.removedCounters) ? Math.floor(ctx.removedCounters / rd.per) : null) : rd.n;
+    if (rd.n === 'flips') { let k = 0; for (let i = 0; i < rd.flips; i++) if (g.rng() < 0.5) k++; ctx.coinHeads = k; g.note(`    flips ${rd.flips} coins: ${k} heads`); }   // e2 (Ral Zarek)
+    const n = rd.n === 'flips' ? ctx.coinHeads : rd.n === 'data' ? F.quantity(g, e.n, ctx, 1) : rd.n === 'removedPer' ? (Number.isFinite(ctx.removedCounters) ? Math.floor(ctx.removedCounters / rd.per) : null) : rd.n;
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'extra turn count: ' + ((e.n && e.n.formula) || ''));
     if (rd.form === 'upkeep' && rd.after === 'phase') { const k = Math.min(n, 30); if (k <= 0) return false; if (!g.addPhases(Array(k).fill('upkeep'))) return skip(g, ctx, 'extra upkeep steps: outside the turn\'s phase list'); g.note(`    ${k > 1 ? k + ' additional upkeep steps' : 'an additional upkeep step'} after this phase`); return true; }
     if (rd.form === 'upkeep') { for (let i = 0; i < Math.min(n, 60) && !g.over; i++) { g.note('    an additional upkeep step'); g.emit('upkeep'); } return n > 0; }
@@ -10914,7 +10915,9 @@ function restrictOnce(g, e, ctx, rd) {
     if (pk && ctx.announcing) return false;
     // (a spell's effects may be copies of the parsed ones: the earlier effect is found by its op and target words)
     const pkey = pk && ctx.picked ? (ctx.picked.has(pk) ? pk : [...ctx.picked.keys()].find(k => k && k !== e && k.op === pk.op && JSON.stringify(k.target) === JSON.stringify(pk.target))) : null;
-    const hit = rd.dealtWay ? [...new Set((ctx.dealtTo || []).filter(x => x && x.def && x.zone === 'battlefield' && (x.home || g).isCreature(x)))]   // T100: "each creature dealt damage this way"
+    if (rd.counteredWay && ctx.announcing) return false;
+    const hit = rd.counteredWay ? [...new Set((ctx.counteredAb || []).filter(x => x && x.def && x.zone === 'battlefield'))]   // e2 (Trickbind): the countered ability's permanent
+      : rd.dealtWay ? [...new Set((ctx.dealtTo || []).filter(x => x && x.def && x.zone === 'battlefield' && (x.home || g).isCreature(x)))]   // T100: "each creature dealt damage this way"
       : pk ? ((pkey && ctx.picked.get(pkey)) || []).filter(x => x && x.zone === 'battlefield' && legalTarget(g, x, ctx)) : restrictionTargets(g, e, ctx, rd.harm, (f0.types || []).some(t => t !== 'creature'));   // P54c: detain of a nonland permanent
     if (ctx.announcing) return false;
     const u0 = rd.lasting && untilOf(e) === 'eot' ? 'permanent' : untilOf(e);   // T292 rd.lasting (611.2a)
@@ -16081,7 +16084,9 @@ function dmgAims(g, e, rd, ctx, srcs) {
   if (N === 1 && g.pilot.chooseAnyTarget && T && (players && perms || !players)) {
     // the person (or a test's pilot): one target of any kind the words allow
     // T106: "any other target" (aim.another) is any target but the source dealing the damage (Pain for All's enchanted creature)
-    const p = g.pilot.chooseAnyTarget(g, ctx, { n: amount, text: '', playersOnly: !perms, who: a.player === 'opps' ? 'target_opponent' : players ? 'any' : 'creature', filter: a.filter || null, aim: a, exclude: a.another ? src : null });
+    // (e2: the legal permanents, w.cands, so a person is offered only those: Mutiny's "another target creature that player controls" is
+    // the first target's controller's other creatures, not any opponent's)
+    const p = g.pilot.chooseAnyTarget(g, ctx, { n: amount, text: '', playersOnly: !perms, who: a.player === 'opps' ? 'target_opponent' : players ? 'any' : 'creature', filter: a.filter || null, aim: a, exclude: a.another ? src : null, cands: perms ? permCands() : null });
     const taken = a.another ? otherDmgPicks(g, e, ctx) : null;   // T134: nor a target an earlier part of the ability chose
     if (p && p.obj && ((a.another && (p.obj === src || taken.objs.has(p.obj))) || !predOk(p.obj) || !(aimFits(g, a, p.obj, ctx.src) && legalTarget(g, p.obj, ctx)))) picks = [];
     else if (p && (p.opp || p.self) && (!(players && playerLegal(g, p, ctx.src) && (a.player !== 'opps' || p.opp)) || (taken && taken.games.has(p.self ? g : p.opp.game)))) picks = [];
