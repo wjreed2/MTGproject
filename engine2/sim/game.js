@@ -1443,7 +1443,7 @@ class Game {
       obj.leftHost = obj.attachedTo || null; obj.raisedBy = null;                                   // last known: what this Aura enchanted ("that creature's controller sacrifices it", Animate Dead)
       obj.lastAttacking = !!obj.attacking; obj.lastBlocking = !!obj.blocking;   // T96 last known: "draw a card if it was attacking" (Zurgo Stormrender)
       const keepC = obj.counters && to !== 'hand' && to !== 'library' && !obj.neutered && !obj.blank && !obj.faceDown && RS.rdr(obj.def).keepCounters ? Object.assign({}, obj.counters) : null;   // T326 Skullbriar (its ability, so not when it lost it)
-      obj.attachedTo = null; obj.tapped = false; obj.damage = 0; obj.deathtouched = false; obj.mods = null; obj.counters = keepC; obj.attacking = false; obj.sick = false; obj.used = null; obj.suspected = false;
+      obj.attachedTo = null; obj.tapped = false; obj.damage = 0; obj.deathtouched = false; obj.mods = null; obj.counters = keepC; obj.attacking = false; obj.sick = false; obj.used = null; obj.suspected = false; obj.bounceUntap = false;   // (T326: Undiscovered Paradise's return is the old object's)
       if (this.combat) { const i = this.combat.attackers.indexOf(obj); if (i >= 0) this.combat.attackers.splice(i, 1); }
     }
     if ((to === 'hand' || to === 'library') && obj.counters && RS.rdr(obj.def).keepCounters) obj.counters = null;   // T326 Skullbriar: not to a hand or a library (from any zone)
@@ -6260,6 +6260,8 @@ class Game {
   manaTapped(s) {
     if (s.bonusFrom) this.note(`    ${s.bonusFrom.join(', ')}: more mana as ${s.obj.def.name} is tapped`);
     if (s.freeze && !s.obj.frozen) { s.obj.frozen = true; this.note(`    ${s.obj.def.name} doesn't untap during its controller's next untap step`); }
+    // T326 (Undiscovered Paradise, read/trigger_tap.js bounceUntap): returned to its owner's hand during its controller's next untap step
+    if (s.obj && !s.obj.bounceUntap && (s.obj.def.triggers || []).some(r => r && r.a && r.a.trigger && r.a.trigger.event === 'becomes_untapped' && require('./read/trigger_tap').read(r, s.obj.def).bounceUntap)) s.obj.bounceUntap = true;
     // "Whenever you tap this land for mana, target opponent creates a 1/1 Spirit" (Forbidden Orchard), Manabarbs, War's Toll:
     // a trigger that adds no mana is an ordinary triggered ability (605.1b), on the stack when a player next gets priority.
     // (Those that add mana are the source's manaBonus, cards.js; an unread one is flagged by Game#audit.)
@@ -9456,6 +9458,8 @@ class Game {
    */
   untapStep() {
     if (this.table) for (const p of this.opps) if (!p.dead && p.game !== this) p.game._othersUntap(this);
+    // T326 (Undiscovered Paradise: Game#manaTapped obj.bounceUntap): "as you untap your permanents, return this land to its owner's hand"
+    for (const o of this.bf.filter(x => x.bounceUntap && x.zone === 'battlefield')) { o.bounceUntap = false; this.note(`    ${o.def.name} returns to its owner's hand`); this.move(o, 'hand'); }
     const held0 = this._untapLocks();
     // P54d: "You may choose not to untap this <permanent> during your untap step" (read/restriction.js printed mayNotUntap): the controller chooses
     const kept = new Set(this.bf.filter(o => o.tapped && !o.frozen && !held0(o) && !o.neutered && !o.faceDown && RS.rdr(o.def).mayNotUntap && this.pilot && this.pilot.chooseKeepTapped && this.pilot.chooseKeepTapped(this, o)));

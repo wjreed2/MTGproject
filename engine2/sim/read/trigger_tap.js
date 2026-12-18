@@ -134,6 +134,15 @@ function read(rec, def) {
   if (!tr) return { unread: '(no trigger)' };
   const key = String(rec.a.text || '') + '\u0001' + ((tr.condition && tr.condition.text) || '');
   if (tr.rdTap && tr.rdTap.key === key) return tr.rdTap;
+  // T326 (Undiscovered Paradise: "{T}: Add one mana of any color. During your next untap step, as you untap your permanents, return
+  // this land to its owner's hand."): set up as it is tapped for mana (Game#manaTapped obj.bounceUntap), done by Game#untapStep;
+  // the data's split-off record hears nothing
+  if (tr.event === 'becomes_untapped' && /^during your next untap step, as you untap your permanents, return (?:this land|~) to its owner'?s hand\.?$/i.test(String(rec.a.text || '').trim()) && def && (def.manaAbilities || []).length === 1 && /^\{t\}: add [^.\n]+\. during your next untap step, as you untap your permanents, return (?:this land|~) to its owner'?s hand\.?$/im.test(String(def.text || ''))) {
+    const rd0 = { ev: 'becomes_untapped', hear: [], bounceUntap: true, condRead: true };
+    Object.defineProperty(rd0, 'key', { value: key, enumerable: false, configurable: true });
+    Object.defineProperty(tr, 'rdTap', { value: rd0, enumerable: false, configurable: true, writable: true });
+    return rd0;
+  }
   const rd = readHead(rec.a.text, def, tr.event);
   // an intervening "if" (603.4) stays the trigger's condition: Game#_triggerCtx / _resolveTrigger check it on trigger and resolution
   if (!rd.unread && tr.condition && tr.condition.text && /^if\b/.test(lc(tr.condition.text).trim()) && !require('./branch').isRead(tr.condition)) rd.unread = 'condition: ' + lc(tr.condition.text);

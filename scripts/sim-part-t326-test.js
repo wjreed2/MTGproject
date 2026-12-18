@@ -18918,5 +18918,21 @@ row('Izzet Staticaster: the target and every other creature with its name', () =
   check('Memnite and the Staticaster untouched', mm.zone === 'battlefield' && !(mm.damage) && is.zone === 'battlefield' && !(is.damage), [mm.zone, mm.damage, is.damage]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Undiscovered Paradise: "{T}: Add one mana of any color. During your next untap step, as you untap your permanents, return this
+// land to its owner's hand." (read/trigger_tap.js bounceUntap; Game#manaTapped, Game#untapStep))
+console.log("Undiscovered Paradise: tapped for Lightning Bolt's {R}: back in my hand at my next untap step; untapped all turn: it stays");
+row('Undiscovered Paradise: returns after it is tapped for mana', () => {
+  const H = mk({ me: ['Undiscovered Paradise', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const up = H.put('me:Undiscovered Paradise'); H.settle();
+  H.turn('op', {});
+  check('not tapped: still on the battlefield after my untap step', (H.turn('me', {}), up.zone === 'battlefield'), up.zone);
+  const lb = H.cast('me:Lightning Bolt', { noMana: true, aim: 'player:op' });
+  check('Bolt paid with Paradise', !!lb && up.tapped, [!!lb, up.tapped, H.log(/Paradise|Bolt/i, 4)]);
+  H.turn('op', {});
+  check("op's untap step: not mine, it stays", up.zone === 'battlefield', up.zone);
+  H.turn('me', {});
+  check('my next untap step: back in my hand', H.z('me', 'hand').includes('Undiscovered Paradise') && !g.bf.some(o => o.def.name === 'Undiscovered Paradise'), [H.z('me', 'hand'), H.log(/Paradise/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
