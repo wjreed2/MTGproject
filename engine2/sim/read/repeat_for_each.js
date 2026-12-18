@@ -362,6 +362,12 @@ function readWords(s, e, a, kind, def) {
     if (m3 && sub.length === 1 && sub0.op === OPF[m3[1][0]] && sub0.target && sub0.target.up_to && sub0.target.object && (sub0.target.n_targets || 1) === 1
       && (sub0.op !== 'clone' || (() => { const c = Object.assign({}, sub0, { text: s.replace(/^for each opponent, /, '') }); delete c.rd; let r = null; try { r = require('./copy_permanent').read(c, a, def); } catch (_) {} return !!(r && !r.unread && r.form === 'token' && r.copy && r.copy.of === 'target' && !r.copy.except); })()))
       return { form: 'per_opp', subText: s.replace(/^for each opponent, /, '') }; }
+  // e2 (Tolarian Contempt): "for each opponent, choose up to one target creature they control with a rejection counter on it. That
+  // creature's owner puts it on their choice of the top or bottom of their library": one target per opponent among that player's
+  // (perOppSubs), the tuck's own words read by read/tuck.js (pos 'choice', chooser 'owner')
+  if (/^for each opponent, choose up to one target creature (?:they|that player) controls? with an? [a-z0-9+\/-]+ counter on it\. that creature'?s owner puts it on their choice of the top or bottom of their library$/.test(s)
+    && sub.length === 1 && sub0.op === 'tuck' && sub0.text && sub0.target && sub0.target.up_to && sub0.target.object && (sub0.target.n_targets || 1) === 1)
+    return { form: 'per_opp', subText: s.replace(/^for each opponent, /, '') };
   // T144: "For each nontoken creature you control, create a token that's a copy of that creature, except it isn't legendary"
   // (Multiversal Incursion), "For each other nonland permanent you control, create a token that's a copy of that permanent"
   // (Oko, the Ringleader), "for each attacking modified creature you control, create a tapped and attacking token that's a copy
@@ -526,6 +532,14 @@ function readWords(s, e, a, kind, def) {
   // did not, nor one a replacement exiled); each was that player's, so each controller makes the sub's number of tokens
   if (/^for each creature that died this way, that player creates\b/.test(s) && sub.length === 1 && sub0.op === 'create_token' && sub0.n && sub0.n.kind === 'fixed'
     && /\b(?:destroy|sacrifices?) all creatures (?:target|that) player controls\b/.test(lc(a && a.text))) return { form: 'removed_ctl_token', died: true, n: sub0.n.value };
+  // e2 (Acererak the Archlich): "for each opponent, you create a 2/2 black Zombie creature token unless that player sacrifices a
+  // creature of their choice": each opponent in turn chooses whether to sacrifice one (a choice, no target); if not, you create
+  // the token (effects.js 'opp_unless_sac'); the sacrifice and the token under it are this reading's
+  { const um = /^for each opponent, you create (?:a|an|one|two|\d+) [^,]+? tokens? unless that player sacrifices an? ([a-z]+) of their choice$/.exec(s);
+    const ct = sub.find(x => x && x.op === 'create_token'), sc = sub.find(x => x && x.op === 'sacrifice_forced');
+    if (um && ct && sc && sub.length === 2) {
+      for (const x of [sc]) Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+      return { form: 'opp_unless_sac', what: um[1] }; } }
   // T39: "Then for each blight counter on it, each opponent loses 4 life unless that player sacrifices a nonland permanent of
   // their choice or discards a card" (Rottenmouth Viper): the counters on the source (as for Eumidian Hatchery, below), each
   // time a whole "each opponent … unless that player …" step: "that player" is the opponent of that step, asked each time

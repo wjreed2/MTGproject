@@ -308,6 +308,14 @@ function classify(e, rd, w0, at, a, def) {
   // condition game.js reads (read/restriction.js entersTapped 'reveal')
   if (/^as (?:this [a-z]+|~) enters(?: the battlefield)?, (?:you may )?reveal\b/.test(w)) return set('by', { by: 'cost' });
   // no subject in the words: the data's player ("… then reveals the top card of their library", Chaos Warp)
+  // e2 (Duskmantle Seer): "each player reveals the top card of their library, loses life equal to that card's mana value, then
+  // puts it into their hand": each player in turn, with their own card (effects.js reveal 'top_each_lose_hand'); the lose_life and
+  // the "puts it into their hand" filed after it are its words (claimed)
+  if (/^each player reveals the top card of their library$/.test(w) && /\beach player reveals the top card of their library, loses life equal to that card'?s mana value, then puts it into their hand\.?$/.test(at || '')) {
+    const L = (a && a.effects) || [], i = L.indexOf(e);
+    if (i >= 0) for (const x of L.slice(i + 1, i + 3)) if (x && (x.op === 'lose_life' || x.op === 'draw')) claim(x);
+    return set('top_each_lose_hand', { pub: true });
+  }
   if (/^reveals\b/.test(w)) { const who = e.target && e.target.who; const sj = { owner: 'its owner', controller: 'its controller', target_player: 'target player', target_opponent: 'target opponent', each_player: 'each player', each_opponent: 'each opponent' }[who]; if (!sj) return unread(w); w = sj + ' ' + w; }
   rd.may = /^you may\b/.test(w);
   w = w.replace(/^you may /, '');
