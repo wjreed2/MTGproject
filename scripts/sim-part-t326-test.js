@@ -18278,5 +18278,22 @@ row("Tamiyo's Compleation on a creature: tapped, doesn't untap", () => {
   check('still tapped after its untap step', hg.tapped, [hg.tapped, H.log(/Hill Giant|untap/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Skyship Weatherlight: "When Skyship Weatherlight enters, search your library for any number of artifact and/or creature cards,
+// exile them, then shuffle. / {4}, {T}: Choose a card at random that was exiled with Skyship Weatherlight. Put that card into its
+// owner's hand." (read/search_library.js rd.link; read/reanimate.js 'exiled_random'))
+console.log('Skyship Weatherlight: enters: Gray Ogre and Hill Giant exiled with it (Forest stays); {4},{T}: one of them at random to my hand');
+row('Skyship Weatherlight: linked exile, then a random linked card to hand', () => {
+  const H = mk({ me: ['Skyship Weatherlight', 'Gray Ogre', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (const n of ['Gray Ogre', 'Hill Giant', 'Forest']) H.put('me:' + n, 'library'); H.settle();
+  H.cast('me:Skyship Weatherlight', { pool: ['C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const sw = g.bf.find(o => o.def.name === 'Skyship Weatherlight');
+  const ex = g.you.exile.filter(o => o.exiledWith === sw).map(o => o.def.name).sort();
+  check('Gray Ogre and Hill Giant exiled with it; Forest in the library', sw && ex.join() === 'Gray Ogre,Hill Giant' && g.you.library.some(o => o.def.name === 'Forest'), [ex, H.log(/Skyship|exile|search/i, 6)]);
+  sw.sick = false; const h0 = g.you.hand.length;
+  H.activate('me:Skyship Weatherlight', 0, { pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  const inHand = g.you.hand.filter(o => o.def.name === 'Gray Ogre' || o.def.name === 'Hill Giant');
+  check('one of them in my hand, the other still exiled with it', inHand.length === 1 && g.you.hand.length === h0 + 1 && g.you.exile.filter(o => o.exiledWith === sw).length === 1, [inHand.map(o => o.def.name), H.log(/Skyship|random|hand/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -139,6 +139,9 @@ function read(e, a, def, cl) {
   // gyReturn notThisWay); the data's condition is these words
   if (/\bthat weren'?t put there this way\b/.test(lc(words))) { rd.notThisWay = true; if (e.condition && /^that weren'?t put there this way\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }
   e.rd = rd;
+  // T326 (Skyship Weatherlight): "Choose a card at random that was exiled with <this>. Put that card into its owner's hand.": one of
+  // the cards linked to this source (607.2a, obj.exiledWith: read/search_library.js rd.link), at random (effects.js gyReturn 'exiled_random')
+  if (e.op === 'return_from_gy' && def && def.name && /^choose a card at random that was exiled with (?:~|this (?:artifact|creature|enchantment|permanent))\. put that card into its owner'?s hand$/.test(lc(words).split(lc(def.name)).join('~'))) { Object.assign(rd, { form: 'exiled_random', to: 'hand' }); return rd; }
   // T326 batch E (Deliver Unto Evil): "Choose up to four target cards in your graveyard. If you control a Bolas planeswalker, return
   // those cards to your hand. Otherwise, an opponent chooses two of them. Leave the chosen cards in your graveyard and put the rest into
   // your hand.": the targets are the first return's; an opponent (not targeted) chooses two of them to stay (effects.js gyReturn opp_keeps)

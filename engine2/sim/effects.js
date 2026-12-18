@@ -13390,6 +13390,15 @@ function gyReturn(g, e, ctx) {
     if (picks.length) g.note(`    returns ${picks.map(o => o.def.name).join(', ')} to the battlefield`);
     return ctx.last.length > 0;
   }
+  // T326 (Skyship Weatherlight; read/reanimate.js 'exiled_random'): a card at random among those exiled with this source, to its owner's hand
+  if (rd.form === 'exiled_random') {
+    if (ctx.announcing) return false;
+    const cs = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src));
+    if (!cs.length) { ctx.last = []; return false; }
+    const rng = (g.table && g.table.rng) || g.rng || Math.random, o = cs[Math.floor(rng() * cs.length)], h = o.home || g;
+    h.move(o, 'hand'); g.note(`    ${o.def.name} (chosen at random) is put into its owner's hand`);
+    ctx.last = [o]; return true;
+  }
   // T326 batch E (Deliver Unto Evil; read/reanimate.js opp_keeps): the cards the return before it targeted; an opponent chooses n of
   // them to stay in the graveyard (as Gifts Ungiven's chooser: pilot.chooseForOther), the rest still there go to the hand
   if (rd.form === 'opp_keeps') {
