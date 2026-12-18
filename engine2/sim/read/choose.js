@@ -55,7 +55,8 @@ function phrase(p) {
   { const m = /^an? (artifact|enchantment|instant|sorcery|planeswalker) card name$/.exec(p); if (m) return { kind: 'card_name', type: m[1] }; }   // Dispossess
   if (/^a nonbasic land card name$/.test(p)) return { kind: 'card_name', land: true, nonbasic: true };
   if (/^a card name other than a basic land card name$/.test(p)) return { kind: 'card_name', notBasicLand: true };
-  if (/^another creature you control$/.test(p)) return { kind: 'own_creature' };   // T326 day C (Dauntless Bodyguard): Game#_entered obj.chosenPerm
+  if (/^another creature you control$/.test(p)) return { kind: 'own_creature' };
+  if (/^a creature$/.test(p)) return { kind: 'any_creature' };   // T326 (Metamorphic Alteration): Game#_entered obj.chosenPerm, obj.chosenCopyBase (enterChoices keeps it only for a copy of the chosen creature)   // T326 day C (Dauntless Bodyguard): Game#_entered obj.chosenPerm
   if (/^an opponent$/.test(p)) return { kind: 'opponent' };
   if (/^a player$/.test(p)) return { kind: 'player' };
   if (/^two players$/.test(p)) return { kind: 'player', two: true };   // T326 (Bitter Feud: Game#_entered, def.choosePlayer 'two')
@@ -111,6 +112,7 @@ function enterChoices(def) {
     // player controls" (Canker Abomination): the opponent with the fewest creatures; "… for each creature you control of the
     // chosen type" (Banner of Kinship): the type with the most creatures on our battlefield now.
     if (r && (r.kind === 'opponent' || r.kind === 'player')) { const cm = /\benters with an? ([+-]1\/[+-]1|[a-z]+) counters? on it for each creature (?:that player|the chosen (?:player|opponent)) controls\b/.exec(lc(def.text)); if (cm) r.prefer = cm[1] === '-1/-1' ? 'fewest_creatures' : 'most_creatures'; }
+    if (r && r.kind === 'any_creature' && !/\benchanted creature is a copy of the chosen creature\b/.test(lc(def.text))) r = null;   // (T326: only the Aura's copy reads it)
     if (r && r.kind === 'parity') r.own = /\bwith mana value of the chosen quality ha(?:s|ve)\b/.test(lc(def.text));   // P48c: a benefit to that quality (Ashling's Prerogative's haste): our own creatures' parity; else the opponents'
     if (r && r.kind === 'creature_type' && /\benters with an? [a-z+\/1-]+ counters? on it for each creature you control of the chosen type\b/.test(lc(def.text))) r.count = 'battlefield';
     // T344: "secretly choose an opponent" (Guardian Archon, Emissary of Grudges): the same choice, kept hidden from the other

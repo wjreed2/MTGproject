@@ -174,7 +174,8 @@ function walk(effs, a, def, where, ptext, before) {
     if (!e) continue;
     // K8 (Constrictor Sage): "Tap target creature an opponent controls and put a stun counter on it": the data's counter effect
     // has no words and no target count, so nothing was put; it is the same one target as the effect before it
-    if (e.op === 'put_counter' && !e.text && prev && prev.target && prev.target.n_targets === 1 && !prev.target.up_to && e.target && e.target.who === 'any' && !e.target.n_targets
+    // (T326, Zygon Infiltrator: the same with the words "and put a stun counter on it.")
+    if (e.op === 'put_counter' && (!e.text || /^and put an? [^.]*?counters? on it\.?$/i.test(String(e.text).trim())) && prev && prev.target && prev.target.n_targets === 1 && !prev.target.up_to && e.target && e.target.who === 'any' && !e.target.n_targets
       && JSON.stringify(e.target.object || null) === JSON.stringify(prev.target.object || null) && /\band put an? [^.]*?counters? on it\b/i.test(String((a && a.text) || ''))) e.target.n_targets = 1;
     if (e.op === 'put_counter') read(e, a, def, where, ptext, prev);
     const before = prev; prev = e;

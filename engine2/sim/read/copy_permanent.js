@@ -152,6 +152,10 @@ function read(e, a, def, where, ptext, prev, effs) {
     Object.assign(rd, r, { key });
     return rd;
   }
+  // ── T326 (Metamorphic Alteration): "As this Aura enters, choose a creature. Enchanted creature is a copy of the chosen creature."
+  //    the choice made as it enters (read/choose.js any_creature: obj.chosenCopyBase, its copiable values then); Game#sba makes the
+  //    enchanted creature a copy while the Aura stays attached to it (copy-fx.js attachedBy) ──
+  if (a && a.kind === 'static' && t === 'enchanted creature is a copy of the chosen creature' && require('./choose').enterChoices(def).some(c => c && c.kind === 'any_creature')) { rd.form = 'aura_chosen'; return rd; }
   if (/\benters? (?:tapped )?as a copy of\b/.test(t || aw)) return unread('enter as a copy (not a replacement of this card): ' + (t || aw));
   // ── T178: "Choose target nonlegendary creature. The next time one or more creatures or planeswalkers enter this turn, they
   //    enter as copies of the chosen creature." (Mystic Reflection; 614.1c, 707.2): form 'next_enter', rd.types what entering is
@@ -444,11 +448,16 @@ function becomeOf(s0, def, e, prev, src) {
   s = s.replace(/^(?:[a-z' ]+ — )?(?:at the beginning of|whenever|when) [^,]+, (?=(?:you may have |until (?:end of turn|your next turn), )?(?:this [a-z]+|it|~) become)/, '');
   if (/^if you do, /.test(s) && ((e && e.condition && /^if you do$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) || (prev && /^you may /i.test(String(prev.text || '').trim())))) s = s.slice(11);   // (T326: Identity Thief, the branch's "if you do")
   let pre = null; { const u = /^until (end of turn|your next turn), /.exec(s); if (u) { pre = u[1]; s = s.slice(u[0].length); } }
+  // T326 (Zygon Infiltrator): "… becomes a copy of that creature for as long as that creature remains tapped": until 'tapped'
+  // (copy-fx.js endUntapped: it ends once that creature untaps or leaves the battlefield, 611.2b)
+  let tapDur = false; { const u = / for as long as that creature remains tapped$/.exec(s); if (u && /\bcopy of that creature for/.test(s)) { tapDur = true; s = s.slice(0, u.index); } }
   // (T234: "you may have ~ become a copy of that creature" after an effect that chose it: Kimahri)
   const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non-?[a-z]+ )?(?:(?:non-?[a-z]+ )?[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?(?: of the chosen (?:creature )?type| with an? counter on it)?|(it|that creature|that card|another creature you control|the sacrificed creature|the exiled creature|an? (?:[a-z]+ or )?[a-z]+ card from among those cards))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
   if (!m) return null;
   const dur = pre || (m[9] ? m[9].trim().replace(/^until /, '') : null);
-  const rd = { form: 'become', may: /^(?:then )?you may\b/.test(s), other: !!m[3], until: dur === 'end of turn' ? 'eot' : dur === 'your next turn' ? 'next_turn' : null, upTo: !!m[2] };
+  const rd = { form: 'become', may: /^(?:then )?you may\b/.test(s), other: !!m[3], until: tapDur ? (dur ? 'unread' : 'tapped') : dur === 'end of turn' ? 'eot' : dur === 'your next turn' ? 'next_turn' : null, upTo: !!m[2] };
+  if (rd.until === 'unread') return { unread: 'two durations: ' + s };
+  if (tapDur && m[8] !== 'that creature') return { unread: 'for as long as that creature remains tapped: ' + s };
   // T326: "you may exile another target nontoken creature. If you do, this creature becomes a copy of that creature" (Identity
   // Thief): the creature the exile took, now a card in exile (608.2h: its copiable values as it last existed): 'moved'
   if (m[8] === 'that creature' && prev && prev.op === 'exile' && prev.target && prev.target.n_targets) rd.of = 'moved';
@@ -458,6 +467,9 @@ function becomeOf(s0, def, e, prev, src) {
     // ("Whenever a creature dies, you may pay {1}. If you do, this creature becomes a copy of that creature, except it has this
     // ability" (Cemetery Puca): the creature that died, as it last existed (608.2h))
     if (prev && prev.target && prev.target.n_targets) rd.of = 'prev';
+    // (T326, Zygon Infiltrator: "Tap another target creature and put a stun counter on it. This creature becomes a copy of that
+    // creature": the counter step names the target again ("on it"); the ability's one target)
+    else if (prev && prev.op === 'put_counter' && /\bon it\.?$/.test(lc(prev.text || '')) && String(src || '').split('\n').map(lc).some(l => (l.match(/\btarget\b/g) || []).length === 1 && /^(?:[a-z' -]+ — )?(?:\{[^:]*: )?tap (?:another )?target creature and put an? [^ ]+ counter on it\. /.test(l))) rd.of = 'prev';
     else if (/\bwhenever (?:another|a) (?:nontoken )?creature(?: you control)? (?:enters|dies)\b/.test(lc(src || ''))) rd.of = 'evt';
     else return { unread: 'becomes a copy of that creature: no creature chosen before: ' + s }; }
   // (T326: "Then you may have it become a copy of another creature you control until end of turn" (Deepfathom Echo): not a target,

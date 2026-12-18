@@ -397,6 +397,12 @@ function one(rec, def) {
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
     if (RCH && RCH.enterChoices && (RCH.enterChoices(def) || []).some(c => c && c.kind === 'card_name' && c.lookOpp)) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }
+  // T326 (Metamorphic Alteration): "As this Aura enters, choose a creature." the data files the choice as a reveal step: read/choose.js
+  // any_creature (Game#_entered obj.chosenCopyBase)
+  if (/^as (?:~|this aura) enters, choose a creature$/.test(t) && def && effs.length && effs.every(x => x && (x.op === 'choose' || x.op === 'reveal') && /^choose a creature\.?$/i.test(String(x.text || '').trim()))) {
+    let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
+    if (RCH && (RCH.enterChoices(def) || []).some(c => c && c.kind === 'any_creature')) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
+  }
   // T2: wordings another reader already plays; the data's replacement record is that reader's copy
   // "As this creature enters, choose a player" (Stuffy Doll): read/choose.js def.rdChoose, made as it enters (614.12)
   // T316: with "~ has protection from the chosen player" on the same line (True-Name Nemesis): read/grant_keyword.js protChosenPlayer plays it

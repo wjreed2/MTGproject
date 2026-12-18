@@ -2564,7 +2564,7 @@ function evalRd(g, rd, ctx, src) {
         case 'gift': { const p = !!(ctx && ctx.src && ctx.src.gift); return rd.neg ? !p : p; }
         case 'madness': { const o = (ctx && ctx.src) || about0; return !!(o && o.castMode === 'madness'); }
         case 'offspring': return !!(src && src.kicked > 0);
-        case 'additional': return !!(src && src.addPaid);   // T246
+        case 'additional': { const p = !!(src && src.addPaid); return rd.neg ? !p : p; }   // T246 (T326: neg, "unless her additional cost was paid")
         case 'foretold': return !!src && src.castMode === 'foretell';
         case 'beheld': return !!(src && src.beheldPick);   // e2 (Dispelling Exhale)
         case 'buyback': return !!(src && src.buyback);   // T326

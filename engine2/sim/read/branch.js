@@ -323,7 +323,8 @@ const READ = [
   [/^([a-z]+) (?:was |is )?chosen$/, m => ({ k: 'named_mode', mode: m[1] })],   // POOLA: a Siege's "Sultai chosen" (the data's condition on its mode's record)
   [/^if (this spell'?s|its) madness cost was paid$/, () => ({ k: 'paid', what: 'madness' })],
   [/^if (?:you paid the offspring cost|it was cast with its offspring cost paid)$/, () => ({ k: 'paid', what: 'offspring' })],
-  [/^if (?:this spell'?s additional cost was paid|evidence was collected|this spell was cast using teamwork)$/, () => ({ k: 'paid', what: 'additional' })],   // T246: an optional additional cost (Game#cast obj.addPaid; waterbend's own path in effects.js runList)
+  [/^if (?:this spell'?s additional cost was paid|evidence was collected|this spell was cast using teamwork)$/, () => ({ k: 'paid', what: 'additional' })],
+  [/^unless (?:her|his|its|this spell'?s) additional cost was paid$/, () => ({ k: 'paid', what: 'additional', neg: true })],   // T326 (Katara, Seeking Revenge: the permanent's spell, obj.addPaid)   // T246: an optional additional cost (Game#cast obj.addPaid; waterbend's own path in effects.js runList)
   [/^pay ((?:\{[^}]+\})+)\. if you don'?t$/, m => readText("if you don't pay " + m[1])],   // T326 Intervention Pact: a pact's upkeep line with its payment first (as Pact of Negation's "If you don't pay {3}{U}{U}")
   [/^if (?:this (?:creature|spell)'?s|its) emerge cost was paid$/, () => ({ k: 'paid', what: 'emerge' })],   // T326 Adipose Offspring (Game#cast obj.emerged)
   // T326: a modal's "If <condition>, choose both instead." filed whole as a branch's condition (Pyrrhic Strike; read/modal.js moreBranch:

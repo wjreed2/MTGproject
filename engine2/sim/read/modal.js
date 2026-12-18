@@ -122,6 +122,11 @@ function readHead(head, n) {
     if (/^create an? [a-z ]+ creature token with those characteristics$/.test(s)) continue;
     // "Each mode must target a different player." (Balor, Shadrix Silverquill): announce keeps each mode's player apart
     if (/^each mode must target a different player$/.test(s)) { out.diffPlayer = true; continue; }                                    // the activated reader's (read/activated.js)
+    // T326 (Typhoid Mary, Fractured): "Choose one at random. If you discarded a card this turn, you choose one instead." the random
+    // choice is the controller's while the condition holds (effects.js modes: rd.youIf, read by read/branch.js)
+    if (out.chooser === 'random' && (m = /^if (.+?), you choose one instead$/.exec(s))) {
+      if (!require('./branch').isRead({ text: 'if ' + m[1] })) return { unread: head, part: 'condition (P33): ' + m[1] };
+      out.youIf = 'if ' + m[1]; continue; }
     if ((m = MORE.exec(s))) {
       // (T326 Wail of the Forgotten: "If there are eight or more permanent cards in your graveyard as you cast this spell": the modes
       // are chosen as it is cast (601.2b), so the condition is checked then anyway)

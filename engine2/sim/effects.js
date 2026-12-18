@@ -308,7 +308,7 @@ function pickModes(g, e, ctx) {
     }
     // exactly N: a short choice is filled up with the cheapest mode that still adds up
     for (let k = 0; rd.exact && k < 20 && left > 0; k++) { const i = legal.filter(fits).sort((a, b) => rd.paw[a] - rd.paw[b])[0]; if (i == null) break; picks.push(i); left -= rd.paw[i]; }
-  } else if (rd.chooser === 'random') {
+  } else if (rd.chooser === 'random' && !(rd.youIf && F.condition(g, { text: rd.youIf }, ctx) === true)) {   // (T326 Typhoid Mary: rd.youIf, the controller chooses instead)
     const rng = (g.table && g.table.rng) || g.rng || Math.random;
     const pool = legal.slice(); picks = [];
     while (picks.length < max && pool.length) picks.push(rd.repeat ? pool[Math.floor(rng() * pool.length)] : pool.splice(Math.floor(rng() * pool.length), 1)[0]);
@@ -13388,8 +13388,10 @@ function copyPermanent(g, e, ctx) {
     let nd = Object.create(base);
     if (rd.keepName) nd.name = own.name;
     if (rd.thisAbility) { const own0 = r => ['triggers', 'activated', 'statics'].some(k => (own[k] || []).includes(r)), rec = (ctx.reflexOf && !own0(ctx.rec || ctx.triggerRec) && own0(ctx.reflexOf) ? ctx.reflexOf : null) /* T240: a reflexive trigger's "this ability" is the ability that made it (Aurora Shifter) */ || ctx.rec || ctx.triggerRec || (ctx.activated ? (own.activated || []).find(r => r && r.a && r.a.text === ctx.abilityText) : null); const kind = (rec && rec.a && rec.a.kind === 'activated') || (ctx.activated && !ctx.rec && !ctx.triggerRec) ? 'activated' : 'triggers'; if (rec) nd[kind] = (base[kind] || []).concat([rec]); else return skip(g, ctx, 'becomes a copy: "this ability" not found on ' + own.name); }
-    require('./copy-fx').apply(g, self, nd, base, rd.until, g);      // T234: layer 1 with its duration (copy-fx.js)
-    g.note(`    ${own.name} becomes a copy of ${orig.def.name}${untilWords(rd.until)}`);
+    // (T326 rd.until 'tapped': for as long as that creature remains tapped, copy-fx.js endUntapped)
+    const until = rd.until === 'tapped' ? { tappedOf: orig, entry: orig.bfEntries || 0 } : rd.until; if (rd.until === 'tapped') (g.table || g).tappedCopies = true;
+    require('./copy-fx').apply(g, self, nd, base, until, g);      // T234: layer 1 with its duration (copy-fx.js)
+    g.note(`    ${own.name} becomes a copy of ${orig.def.name}${rd.until === 'tapped' ? ' for as long as it remains tapped' : untilWords(rd.until)}`);
     return true;
   }
   return ctx.announcing ? false : skip(g, ctx, e.op + ' not read');
@@ -16962,7 +16964,9 @@ function runList0(g, list, ctx) {
       const ct = String(e.condition.text || '').trim();
       const wb = /^unless you waterbend \{(\d+)\}/i.exec(ct);
       const kw = ctx.src && ctx.src.def.keywords.get('waterbend');
-      const add = !wb && /^if this spell'?s additional cost was paid$/i.test(ct) && kw && /^\{(\d+)\}$/.exec(kw);
+      // (T326: an additional cost line read/cost.js reads as opt_kw waterbend is paid as the spell is cast, Game#cast obj.addPaid)
+      const castPaid = () => ((ctx.src && ctx.src.def.additional) || []).some(ac => { const r = require('./read/cost').additional(ac, ctx.src.def); return r && r.kind === 'opt_kw' && r.act === 'waterbend'; });
+      const add = !wb && /^if this spell'?s additional cost was paid$/i.test(ct) && kw && !castPaid() && /^\{(\d+)\}$/.exec(kw);
       if (wb || add) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         const n = +(wb || add)[1];
@@ -18362,4 +18366,4 @@ for (const op of Object.keys(OPS)) {
     return true;
   };
 }
-module.exports = { handCountKey, targetCount, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
+module.exports = { copiableOf, handCountKey, targetCount, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };

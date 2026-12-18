@@ -19278,5 +19278,161 @@ for (const ai of [true, false]) row(`The Cloning of Shredder ${ai ? 'AI' : 'pers
   check('the Saga is sacrificed after III', !g.bf.some(x => x.def.name === 'The Cloning of Shredder'));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Zygon Infiltrator: Body-print, tap another target creature and stun it; this becomes a copy of it for as long as it remains tapped');
+for (const ai of [true, false]) row(`Zygon Infiltrator ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Zygon Infiltrator'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), zy = H.put('me:Zygon Infiltrator'), hg = H.put('op:Hill Giant'); H.settle();
+  H.activate('me:Zygon Infiltrator', 0, { pool: ['U', 'C', 'C'], aim: 'op:Hill Giant' });
+  check('Hill Giant tapped with a stun counter', hg.tapped && (hg.counters || {}).stun === 1, [hg.tapped, hg.counters]);
+  check('Zygon Infiltrator is a copy of Hill Giant (3/3)', g.chars(zy).name === 'Hill Giant' || zy.def.name === 'Hill Giant', [zy.def.name, g.chars(zy).power, g.chars(zy).toughness]);
+  check('the copy is 3/3', g.chars(zy).power === 3 && g.chars(zy).toughness === 3, [g.chars(zy).power, g.chars(zy).toughness]);
+  H.turn('op', {});
+  check("op's first untap step: the stun counter comes off, Hill Giant stays tapped", hg.tapped && !((hg.counters || {}).stun > 0), [hg.tapped, hg.counters]);
+  check('still a copy while Hill Giant stays tapped', zy.def.name === 'Hill Giant', zy.def.name);
+  H.turn('me', {});
+  H.turn('op', {});
+  check("op's next untap step: Hill Giant untaps", !hg.tapped);
+  check('Zygon Infiltrator is itself again (2/1)', zy.def.name === 'Zygon Infiltrator', [zy.def.name, g.chars(zy).power, g.chars(zy).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Zygon Infiltrator: the copy ends when that creature leaves the battlefield', () => {
+  const H = mk({ me: ['Zygon Infiltrator'], op: ['Hill Giant'], op2: [] }, { cards });
+  const g = H.G('me'), zy = H.put('me:Zygon Infiltrator'), hg = H.put('op:Hill Giant'); H.settle();
+  H.activate('me:Zygon Infiltrator', 0, { pool: ['U', 'C', 'C'], aim: 'op:Hill Giant' });
+  check('a copy of Hill Giant', zy.def.name === 'Hill Giant', zy.def.name);
+  H.G('op').move(hg, 'graveyard'); H.settle();
+  check('Hill Giant gone: Zygon Infiltrator is itself again', zy.def.name === 'Zygon Infiltrator', zy.def.name);
+});
+row('Zygon Infiltrator: activate only as a sorcery', () => {
+  const H = mk({ me: ['Zygon Infiltrator'], op: ['Hill Giant'], op2: [] }, { cards });
+  const g = H.G('me'), zy = H.put('me:Zygon Infiltrator'); H.put('op:Hill Giant'); H.settle();
+  g.phase = 'upkeep'; g.you.pool.push('U', 'C', 'C');
+  const ok = g.activatable(zy, zy.def.activated[0]); g.you.pool.length = 0;
+  check('not in the upkeep', !ok, ok);
+  g.phase = 'main1'; g.you.pool.push('U', 'C', 'C'); const ok2 = g.activatable(zy, zy.def.activated[0]); g.you.pool.length = 0;
+  check('in the main phase', !!ok2);
+});
+
+console.log('Conspiracy Unraveler: you may collect evidence 10 rather than pay the mana cost for spells you cast');
+for (const ai of [true, false]) row(`Conspiracy Unraveler: Shivan Dragon for evidence 10, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Conspiracy Unraveler', 'Shivan Dragon', 'Craw Wurm', 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Conspiracy Unraveler'); H.put('me:Shivan Dragon', 'hand');
+  for (const n of ['Craw Wurm', 'Hill Giant', 'Grizzly Bears']) H.put('me:' + n, 'graveyard'); H.settle();
+  if (!ai) H.ans.cards = ['Craw Wurm', 'Hill Giant'];
+  H.cast('me:Shivan Dragon', { mode: 'granted', noMana: true });
+  check('Shivan Dragon cast for no mana', g.bf.some(o => o.def.name === 'Shivan Dragon'), H.log(/Shivan|evidence/i, 6));
+  const ex = H.z('me', 'exile'), mv = ex.reduce((s, n) => s + ({ 'Craw Wurm': 6, 'Hill Giant': 4, 'Grizzly Bears': 2 })[n], 0);
+  check('cards with total mana value 10 or more exiled from the graveyard', mv >= 10, ex);
+  check('logged', H.log(/collecting evidence 10/).length > 0, H.log(/Shivan|evidence/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Conspiracy Unraveler: too little evidence (mana value 6), not offered', () => {
+  const H = mk({ me: ['Conspiracy Unraveler', 'Shivan Dragon', 'Craw Wurm'], op: [], op2: [] }, { cards });
+  const g = H.G('me'); H.put('me:Conspiracy Unraveler'); const sd = H.put('me:Shivan Dragon', 'hand'); H.put('me:Craw Wurm', 'graveyard'); H.settle();
+  check('no granted way', g.grantedAlts(sd).length === 0, g.grantedAlts(sd).length);
+  check('not castable that way', !g.castable(sd, 'granted'));
+});
+row('Conspiracy Unraveler: the AI with no mana picks the evidence (pilot handCast)', () => {
+  const H = mk({ me: ['Conspiracy Unraveler', 'Shivan Dragon', 'Craw Wurm', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Conspiracy Unraveler'); const sd = H.put('me:Shivan Dragon', 'hand'); H.put('me:Craw Wurm', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); H.settle();
+  const i = require(process.cwd() + '/engine2/sim/pilot.js').handCast(g, sd);
+  check('handCast picks the evidence', i && i.mode === 'granted' && i.grant && i.grant.cost.evidence === 10, i && i.mode);
+});
+
+console.log('Typhoid Mary, Fractured: whenever it attacks, choose one at random; if you discarded a card this turn, you choose one instead');
+for (const [r, want] of [[0.1, 'treasure'], [0.5, 'draw'], [0.9, 'drain']]) row(`Typhoid Mary: random roll ${r} -> ${want}`, () => {
+  const H = mk({ me: ['Typhoid Mary, Fractured'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), tm = H.put('me:Typhoid Mary, Fractured'); tm.sick = false; H.settle();
+  g.rng = () => r; if (g.table) g.table.rng = () => r;
+  const hand0 = g.you.hand.length, l0 = H.G('op').you.life, l2 = H.G('op2').you.life, me0 = g.you.life;
+  g.pilot.chooseModes = () => { throw new Error('asked to choose'); };
+  let h1 = null;
+  H.turn('me', { main1: () => { h1 = g.you.hand.length; }, main2: () => { h1 = g.you.hand.length - h1; }, attack: [['me:Typhoid Mary, Fractured', 'op']] });
+  const tr = g.bf.filter(o => o.def.name === 'Treasure').length;
+  const drained = H.G('op2').you.life === l2 - 2 && g.you.life >= me0 + 2 - 0;
+  check(`mode: ${want}`, want === 'treasure' ? tr === 1 : want === 'draw' ? h1 === 1 && tr === 0 : drained && tr === 0, [tr, h1, H.G('op2').you.life, g.you.life, H.log(/Mary|Treasure|draw|loses|gains/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const ai of [true, false]) row(`Typhoid Mary: discarded a card this turn, you choose (${ai ? 'AI' : 'person'})`, () => {
+  const H = mk({ me: ['Typhoid Mary, Fractured', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), tm = H.put('me:Typhoid Mary, Fractured'); tm.sick = false; const gb = H.put('me:Hill Giant', 'hand'); H.settle();
+  let asked = 0; const was = g.pilot.chooseModes; g.pilot.chooseModes = (gg, sub, ctx) => { asked++; return ai ? was.call(g.pilot, gg, sub, ctx) : [2]; };
+  g.rng = () => 0.1; if (g.table) g.table.rng = () => 0.1;
+  const l2 = H.G('op2').you.life;
+  H.turn('me', { main1: () => { g.discard(gb); H.settle(); }, attack: [['me:Typhoid Mary, Fractured', 'op']] });
+  check('Hill Giant discarded', H.z('me', 'graveyard').includes('Hill Giant'), [gb.zone, H.z('me', 'graveyard')]);
+  check('the controller was asked to choose', asked === 1, asked);
+  if (!ai) check('person picked Bloody Mary: op2 lost 2 (no Treasure)', H.G('op2').you.life === l2 - 2 && !g.bf.some(o => o.def.name === 'Treasure'), [H.G('op2').you.life, H.bf('me')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Metamorphic Alteration: as this Aura enters, choose a creature; enchanted creature is a copy of the chosen creature');
+for (const ai of [true, false]) row(`Metamorphic Alteration on Grizzly Bears, Craw Wurm chosen (${ai ? 'AI' : 'person'})`, () => {
+  const H = mk({ me: ['Metamorphic Alteration', 'Hill Giant'], op: ['Craw Wurm'], op2: [] }, { ai, cards });
+  const g = H.G('me'), hg = H.put('me:Hill Giant'), cw = H.put('op:Craw Wurm'); H.settle();
+  if (!ai) { g.pilot.chooseCreatures = (gg, c) => c.filter(o => o === cw); }
+  H.cast('me:Metamorphic Alteration', ai ? { pool: ['U', 'C'], aim: 'me:Hill Giant' } : { pool: ['U', 'C'] });
+  const ma = g.bf.find(o => o.def.name === 'Metamorphic Alteration');
+  check('the Aura is on Hill Giant', ma && ma.attachedTo === hg, ma && ma.attachedTo && ma.attachedTo.def.name);
+  check('chose Craw Wurm', ma && ma.chosenPerm && ma.chosenPerm.o === cw, H.log(/chooses|Metamorphic/, 5));
+  check('Hill Giant is a copy of Craw Wurm (6/4)', hg.def.name === 'Craw Wurm' && g.chars(hg).power === 6 && g.chars(hg).toughness === 4, [hg.def.name, g.chars(hg).power, g.chars(hg).toughness]);
+  H.G('op').move(cw, 'graveyard'); H.settle();
+  check('Craw Wurm leaves: still a copy of it', hg.def.name === 'Craw Wurm', hg.def.name);
+  g.move(ma, 'graveyard'); H.settle();
+  check('the Aura leaves: Hill Giant is itself again', hg.def.name === 'Hill Giant' && g.chars(hg).power === 3, [hg.def.name, g.chars(hg).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Ruinous Waterbending: you may waterbend {4} as you cast it; all creatures get -2/-2; if it was paid, whenever a creature dies this turn, you gain 1 life");
+for (const ai of [true, false]) row(`Ruinous Waterbending paid (3 creatures tapped to help, ${ai ? 'AI' : 'person'})`, () => {
+  const H = mk({ me: ['Ruinous Waterbending', 'Hill Giant x2', 'Craw Wurm'], op: ['Grizzly Bears', 'Llanowar Elves'], op2: ['Llanowar Elves'] }, { ai, cards });
+  const g = H.G('me'); const hs = [H.put('me:Hill Giant'), H.put('me:Hill Giant'), H.put('me:Craw Wurm')]; for (const o of hs) o.sick = true;
+  H.put('op:Llanowar Elves'); H.put('op2:Llanowar Elves'); H.settle();
+  if (!ai) H.ans.may = true;
+  const life0 = g.you.life;
+  H.cast('me:Ruinous Waterbending', { pool: ['B', 'B', 'C', 'C'] });
+  check('waterbent {4}: three creatures tapped to help', hs.every(o => o.tapped) && H.log(/waterbends \{4\}/).length > 0, [hs.map(o => o.tapped), H.log(/waterbend|Ruinous/i, 5)]);
+  const died = H.log(/Llanowar Elves.*(?:dies|graveyard)|dies/i, 20).length;
+  check('both Llanowar Elves died', H.z('op', 'graveyard').includes('Llanowar Elves') && H.z('op2', 'graveyard').includes('Llanowar Elves'), [H.z('op', 'graveyard'), H.z('op2', 'graveyard')]);
+  check('gained 1 life for each (2)', g.you.life === life0 + 2, [life0, g.you.life]);
+  H.G('op').move(H.put('op:Grizzly Bears'), 'battlefield'); H.settle();
+  const gb = H.G('op').bf.find(o => o.def.name === 'Grizzly Bears'); if (gb) { H.G('op').destroy ? H.G('op').destroy(gb) : H.G('op').move(gb, 'graveyard'); H.settle(); }
+  check('a later death this turn: 1 more life', g.you.life === life0 + 3, [life0, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Ruinous Waterbending not paid (no mana or helpers to spare): no life', () => {
+  const H = mk({ me: ['Ruinous Waterbending'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Llanowar Elves'); H.settle();
+  const life0 = g.you.life;
+  H.cast('me:Ruinous Waterbending', { pool: ['B', 'B', 'C'] });
+  check('Llanowar Elves died', H.z('op', 'graveyard').includes('Llanowar Elves'));
+  check('no life gained', g.you.life === life0, [life0, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Ruinous Waterbending: the person declines the waterbend: no life', () => {
+  const H = mk({ me: ['Ruinous Waterbending', 'Hill Giant x2', 'Craw Wurm'], op: ['Llanowar Elves'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); const hs = [H.put('me:Hill Giant'), H.put('me:Hill Giant'), H.put('me:Craw Wurm')]; for (const o of hs) o.sick = true;
+  H.put('op:Llanowar Elves'); H.settle();
+  H.ans.may = false; const life0 = g.you.life;
+  H.cast('me:Ruinous Waterbending', { pool: ['B', 'B', 'C', 'C'] });
+  check('nothing tapped to help', hs.every(o => !o.tapped));
+  check('Llanowar Elves died, no life', H.z('op', 'graveyard').includes('Llanowar Elves') && g.you.life === life0, [g.you.life]);
+});
+
+console.log("Katara, Seeking Revenge: you may waterbend {2} as you cast it; when it enters, draw a card, then discard a card unless her additional cost was paid");
+for (const [ai, pay] of [[true, true], [false, true], [false, false]]) row(`Katara, Seeking Revenge ${ai ? 'AI' : 'person'}, waterbend ${pay ? 'paid' : 'declined'}`, () => {
+  const H = mk({ me: ['Katara, Seeking Revenge', 'Hill Giant x2'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const hs = [H.put('me:Hill Giant'), H.put('me:Hill Giant')]; for (const o of hs) o.sick = true; H.settle();
+  if (!ai) H.ans.may = pay;
+  const h0 = g.you.hand.length, gy0 = g.you.graveyard.length;
+  H.cast('me:Katara, Seeking Revenge', { pool: ['U', 'C', 'C', 'C'] });
+  check('Katara on the battlefield', g.bf.some(o => o.def.name === 'Katara, Seeking Revenge'));
+  check(`helpers tapped: ${pay}`, hs.every(o => !!o.tapped === pay), hs.map(o => o.tapped));
+  const discarded = g.you.graveyard.length - gy0;
+  check(pay ? 'drew, no discard (paid)' : 'drew, then discarded one (not paid)', discarded === (pay ? 0 : 1), [discarded, H.log(/draw|discard|waterbend/i, 6)]);
+  check('hand: one card drawn (the discard, when not paid, took it back)', g.you.hand.length - h0 === (pay ? 1 : 0), [h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

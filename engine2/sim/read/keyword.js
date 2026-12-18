@@ -818,6 +818,9 @@ SPECIAL.waterbend = (def, lines) => {
     }
     if (/^ward—waterbend \{\d+\}\.?$/i.test(l)) { forms.push('ward'); continue; }
     if (/\bunless you waterbend \{\d+\}\.?$/i.test(l)) { forms.push('unless'); continue; }
+    // T326 (Ruinous Waterbending): "As an additional cost to cast this spell, you may waterbend {N}." (read/cost.js opt_kw waterbend:
+    // Game#cast pays it with Game#payWaterbend as the spell is cast, 601.2h)
+    if (/^as an additional cost to cast this spell, you may waterbend \{\d+\}\.?$/i.test(l) && (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'opt_kw' && r.act === 'waterbend'; })) { forms.push('opt_cost'); continue; }
     return { unread: l };
   }
   return { param: null, restriction: null, cost: null, n: 1, forms };
@@ -2222,6 +2225,9 @@ function kwActLines(name) {
         const optEv = (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'opt_kw' && r.act === 'evidence'; });
         if (optEv && /^as an additional cost to cast this spell, you may collect evidence \d+\.?$/.test(t)) continue;
         if (optEv && !/\bcollect evidence\b/.test(t.replace(/\bif evidence was collected\b/g, '')) && /\bif evidence was collected\b/.test(t)) continue;
+        // T326 (Conspiracy Unraveler): "You may collect evidence N rather than pay the mana cost for spells you cast." (read/cost.js
+        // by 'granted' evidence: Game#grantedAlts)
+        if (/^you may collect evidence \d+ rather than pay the mana cost for spells you cast\b/.test(t) && (def.statics || []).some(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'cost_reduction' && (require('./cost').read(e, r.a, def) || {}).evidence))) continue;
       }
       // T326 (Corpseberry Cultivator): "whenever you forage, …" (read/trigger_gains_ability_word_bonus.js hears 'forages') and a lone
       // "<head>, you may forage." the data files as a modal (read/modal.js 'kwact')

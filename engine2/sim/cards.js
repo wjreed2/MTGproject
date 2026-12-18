@@ -583,6 +583,15 @@ function buildDef(entry) {
     def.entersPrepared = /enters prepared/i.test(def.text || '');
     def.replacements = def.replacements.filter(r => !/enters prepared/i.test(r.a.text || ''));
   }
+  // T326 (Ruinous Waterbending): "If this spell's additional cost was paid, whenever a creature dies this turn, you gain 1 life." the
+  // data files the delayed trigger's head inside the step's words ("whenever a creature dies this turn, you gain 1 life"): the head
+  // becomes the step's condition (read/branch.js turn_when; effects.js turnWhen makes the delayed trigger, 603.7c)
+  { const W = /^(whenever (?:a|an|another) [a-z ]+? this turn), (.+)$/i;
+    const fix = es => { for (let i = 0; i < (es || []).length; i++) { const e = es[i]; if (!e) continue;
+      for (const k of ['sub', 'then', 'else']) if (Array.isArray(e[k])) fix(e[k]);
+      const m = !e.condition && e.op !== 'branch' && e.op !== 'modal' && W.exec(String(e.text || '').trim());
+      if (m && require('./read/branch').read({ text: m[1] }).k === 'turn_when') es[i] = Object.assign({}, e, { condition: { text: m[1].charAt(0).toUpperCase() + m[1].slice(1) }, text: m[2].charAt(0).toUpperCase() + m[2].slice(1) }); } };
+    for (const a of def.abilities || []) if (a && a.kind !== 'triggered' && Array.isArray(a.effects) && /\bwhenever (?:a|an|another) [a-z ]+? this turn, /i.test(String(a.text || ''))) fix(a.effects); }
   // T326 (The Cloning of Shredder): a Saga's reminder "(As this Saga enters and after your draw step, add a lore counter. Sacrifice
   // after III.)" filed as a chapter ability of its own: the Saga's rules (714.3, 714.4: Game#_lore and the state-based check), not an ability
   if (def.subLc && def.subLc.includes('saga')) { const rem = a => !!a && a.trigger && a.trigger.event === 'saga_chapter' && /^\(as this saga enters and after your draw step, add a lore counter\. sacrifice after [ivx]+\.\)$/i.test(String(a.text || '').trim());

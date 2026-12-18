@@ -58,6 +58,8 @@ function read(e, a, def, cl) {
   if (e.rdBy && e.rdBy !== 'reveal' && e.rd && e.rd.form === 'by') return e.rd;   // T222: another reader's effect does this clause (read/repeat_for_each.js removed_ctl_reveal)
   const own = lc(e.text).replace(/\.$/, '');
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_to || '');
+  // T326 (Metamorphic Alteration): "As this Aura enters, choose a creature." filed as a reveal: read/choose.js any_creature's choice
+  if (/^choose a creature$/.test(own) && a && a.kind === 'replacement' && /^as (?:this aura|~) enters, choose a creature\.?$/.test(lc(a.text).split(lc(def && def.name || '\u0000')).join('~').trim()) && require('./choose').enterChoices(def).some(c => c && c.kind === 'any_creature')) return (e.rd = { key, form: 'by', by: 'choose' });
   // e2 (Vendilion Clique): "that player reveals the chosen card, puts it on the bottom of their library": read/tuck.js hand_pick shows it
   if (/^that player reveals the chosen card$/.test(own) && /\byou may choose a nonland card from it\. if you do, that player reveals the chosen card, puts it on the bottom of their library\b/.test(lc((a && a.text) || '') + ' ' + lc((def && def.text) || '').replace(/\s+/g, ' '))) { const r = { key, own, form: 'by', by: 'tuck' }; Object.defineProperty(e, 'rd', { value: r, enumerable: false, configurable: true, writable: true }); return r; }
   if (e.rd && e.rd.key === key) return e.rd;
