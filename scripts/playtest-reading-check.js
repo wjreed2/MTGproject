@@ -354,6 +354,10 @@ const EFF = () => require(path.join(ROOT, 'engine2', 'sim', 'effects'));
 // largest X with a target, Game#targetsAvailable). Proven: scripts/sim-part-t326-test.js (AI X = 3; the person's X offers only that card).
 function mvXCast(x, a, face) {
   try { const b = JSON.parse(JSON.stringify(a)); const i = (a.effects || []).indexOf(x); const bx = b.effects[i];
+    // e2 (17 Dec): "you may pay {X}. When you do, return target creature card with mana value X from your graveyard …" (Isareth the
+    // Awakener) filed as the reanimate itself: read/reanimate.js payX (X paid first, then only a card of that mana value is
+    // offered). Proven: scripts/sim-part-t326-test.js (AI and person rows: X=3 offers only the Ogre).
+    if (bx && bx.op === 'reanimate') { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'reanimate')).read(bx, b, { name: face && face.face_name }); if (rd && !rd.unread && rd.payX === true) return true; }
     return (bx && bx.sub || []).some(y => y.op === 'play_from_zone' && (() => { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'play_from_zone')).of(y, b, { name: face && face.face_name }); return !!rd && rd.mvX === true; })()); } catch (_) { return false; }
 }
 function rfeWhenDo(a, face) {

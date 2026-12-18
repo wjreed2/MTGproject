@@ -4102,6 +4102,20 @@ for (const yes of [true, false]) row('Weapons Vendor, ' + (yes ? 'pays' : 'decli
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('The Fugitive Doctor: attacks; you may sacrifice a Clue; when you do, target instant or sorcery card in your graveyard gains flashback {2}{R}{G} until end of turn');
+for (const yes of [true, false]) row('The Fugitive Doctor, ' + (yes ? 'sacrifices the Clue' : 'declines'), () => {
+  const H = mk({ me: ['The Fugitive Doctor', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const d = H.put('me:The Fugitive Doctor'); d.sick = false; H.settle();
+  const clue = () => g.bf.filter(o => o.def.name === 'Clue').length, c0 = clue();
+  const bolt = H.put('me:Lightning Bolt', 'graveyard');
+  g.pilot.chooseMay = () => yes;
+  H.turn('me', { attack: [['me:The Fugitive Doctor', 'op']] });
+  check('investigated on entering: a Clue', c0 === 1, c0);
+  check(yes ? 'the Clue sacrificed' : 'the Clue kept', clue() === (yes ? 0 : 1), [clue(), H.log(/Clue|Doctor|sacrific/i, 6)]);
+  check(yes ? 'then Lightning Bolt gains flashback {2}{R}{G}' : 'no flashback', yes ? !!bolt.fbGrant && /\{2\}\{R\}\{G\}/i.test(String(bolt.fbGrantCost)) : !bolt.fbGrant, [bolt.fbGrant, bolt.fbGrantCost, H.log(/flashback/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
