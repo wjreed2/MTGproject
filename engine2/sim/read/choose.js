@@ -105,8 +105,11 @@ function enterChoices(def) {
     // one grant per ability, each only while it is among obj.chosenKws)
     if (!r && w) { const km = /^(one|two|three|an?) abilit(?:y|ies) from among ([a-z ,]+?)$/.exec(w); if (km) { const opts = km[2].split(/,? and |, /).map(x => x.trim()).filter(Boolean); const n = { a: 1, an: 1, one: 1, two: 2, three: 3 }[km[1]]; if (opts.length > n) r = { kind: 'keywords', n, opts }; } }
     if (!r && w && def.chooseCardType && /^a card type\b/.test(w)) r = { kind: 'card_type', opts: CARD_TYPES.slice() };
+    // T326 (Traveler's Cloak): "choose a land type" for "has landwalk of the chosen type": one of the basic land types (the walk
+    // that matters against the opponents' lands; Game#_entered asks with walk, the pilot names the opponents' most common one)
+    if (!r && w && /^a land type$/.test(w) && /\bhas landwalk of the chosen type\b/.test(lc(def.text))) r = { kind: 'basic_land_type', whose: 'walk' };
     // the land type chosen as it enters: whose land takes it ("this land is / lands you control are the chosen type": ours; an Aura: the enchanted land's)
-    if (r && r.kind === 'basic_land_type') r = /\benchanted land is the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'enchanted' }) : /\b(?:this land is|lands you control are) the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'yours' }) : { unread: l };
+    if (r && r.kind === 'basic_land_type' && r.whose !== 'walk') r = /\benchanted land is the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'enchanted' }) : /\b(?:this land is|lands you control are) the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'yours' }) : { unread: l };
     if (r && r.kind === 'card_type' && /\bspells you cast of the chosen type\b/.test(lc(def.text))) r.own = true;   // the choice is for our own spells (the AI names our most common type)
     // P48c: what the choice counts as it enters (the AI's purpose). "enters with a -1/-1 counter on it for each creature that
     // player controls" (Canker Abomination): the opponent with the fewest creatures; "… for each creature you control of the

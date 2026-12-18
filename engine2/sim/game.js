@@ -168,6 +168,8 @@ const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment:
 function grantStatic(ch, rd, src) {
   if (!rd || offPermanent(rd)) return;
   if (rd.form === 'hexproof_from') { const c = rd.hexFrom === 'chosen' ? src && src.chosenColor : rd.hexFrom; if (c) (ch.hexFrom = ch.hexFrom || []).push(c); return; }
+  // T326 (Traveler's Cloak): landwalk of the land type its source chose (none chosen: nothing)
+  if (rd.walkChosen) { const t = src && src.chosenLandType; if (t) ch.keywords.add(String(t).toLowerCase() + 'walk'); return; }
   ch.keywords.add(rd.kw);
   if (rd.form === 'protection') {
     const plural = t => (/(?:f|fe)$/.test(t) ? t.replace(/fe?$/, 'ves') : /(?:s|x|ch|sh)$/.test(t) ? t + 'es' : t + 's');      // table.protHits reads "from <Type>s" as a creature type
@@ -666,6 +668,8 @@ class Game {
       if ((d.abilities || []).some(ab => String(ab.text || '').toLowerCase().startsWith(k + ' —'))) continue;   // an ability word: the ability itself is in the data
       if ((d.restrictions || []).some(r => String((r && r.text) || '').toLowerCase().startsWith(k + ' —')) && (() => { const l = require('./read/ability_word').labelOf(d, k); return !!l && !l.unread; })()) continue;   // e2 (Galactus): a card-level rule under it
       if (require('./read/ability_word').WORDS.includes(k) && !require('./read/ability_word').unreadLines(d, k)) continue;   // K8: an ability word whose every line is read (read/ability_word.js), wherever the data put it (a spell's branch: Foolish Fate)
+      // (T326, Seven of Nine: a label word, 207.2c/d, whose every line read/ability_word.js labelOf finds in the data's records)
+      { const lab = require('./read/ability_word').labelOf(d, k); if (lab && !lab.unread) continue; }
       if (new RegExp('(?:^|\\n)\\s*•\\s*' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' —', 'i').test(d.text || '')) continue;   // a mode's name ("• Pray for Protection — …"): the mode is in the data
       this.skip(name, 'keyword: ' + k);
     }
@@ -780,6 +784,7 @@ class Game {
         if (e.op === 'pump' && e.condition && PUMP.of(e, rec.a.text).crewBonus) continue;
         if (e.op === 'goad' && e.rd && e.rd.form === 'less_power' && d.goadsLessPower) continue;   // T326: Game#sameNameGoader (Baeloth Barrityl)   // T326 (Cloudspire Captain): the crew bonus is Game#crewPower's, its condition those words
         if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'spell_kw' && e.rd.condRead) continue;
+        if (e.op === 'cost_reduction' && e.condition && RC.read(e, rec.a, d).firstSpell) continue;   // picard (Momo): the condition is the reduction's firstSpell (read/cost.js), Game#spellCost
         // T326 batch E (Xenosquirrels): the die adjust's counter cost and its "if you do" are effects.js adjustDie's (def.diceAdjust)
         if (d.diceAdjust && ((e.op === 'remove_counter' && (require('./read/remove_counter').read(e, rec.a, d) || {}).by === 'roll_die') || (e.op === 'branch' && (e.sub || []).length && e.sub.every(x => x && x.op === 'roll_die')))) continue;   // e2 (Shadow the Hedgehog): the condition is the spell filter's (Game#spellFits artifactMana)
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
@@ -1588,7 +1593,7 @@ class Game {
         if (h) { this.looked(h.you.hand.slice(), 'hand', this); this.note(`    ${obj.def.name}: looks at ${h.name}'s hand (${h.you.hand.length})`); }
         obj.chosenName = this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c, h ? { nameFrom: h, seenHand: h.you.hand.slice() } : undefined) : null; if (obj.chosenName) this.note(`    ${obj.def.name}: chooses the name ${obj.chosenName}`); }
       else if (c.kind === 'card_name') { obj.chosenName = this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c) : null; if (obj.chosenName) this.note(`    ${obj.def.name}: chooses the name ${obj.chosenName}`); }
-      else if (c.kind === 'basic_land_type') { const t = this.pilot.chooseBasicLandType ? this.pilot.chooseBasicLandType(this, c.whose === 'enchanted' ? obj.attachedTo || null : obj, { src: obj, own: c.whose !== 'enchanted' }) : null; obj.chosenLandType = t ? String(t).toLowerCase() : null; if (obj.chosenLandType) this.note(`    ${obj.def.name}: chooses ${obj.chosenLandType}`); else this.skip(obj.def.name, 'basic land type as it enters: none chosen'); }   // read by change_type (sp.chosenL 'src')
+      else if (c.kind === 'basic_land_type') { const t = this.pilot.chooseBasicLandType ? this.pilot.chooseBasicLandType(this, c.whose === 'enchanted' ? obj.attachedTo || null : c.whose === 'walk' ? null : obj, c.whose === 'walk' ? { src: obj, walk: true } : { src: obj, own: c.whose !== 'enchanted' }) : null; obj.chosenLandType = t ? String(t).toLowerCase() : null; if (obj.chosenLandType) this.note(`    ${obj.def.name}: chooses ${obj.chosenLandType}`); else this.skip(obj.def.name, 'basic land type as it enters: none chosen'); }   // read by change_type (sp.chosenL 'src')
       // T326 day C (Dauntless Bodyguard): "As this creature enters, choose another creature you control": that object, kept with the
       // move count it had (a new object is not the chosen one, 400.7); the AI keeps its most valuable creature safe
       else if (c.kind === 'own_creature') { const cands = this.bf.filter(o => o !== obj && !o.phasedOut && this.isCreature(o));
@@ -2288,9 +2293,11 @@ class Game {
       return true;
     }
     if (!shield && !(obj.def.rdReps && obj.def.rdReps.regenAuto && !obj.neutered)) return false;
+    const thenCtl = shield && obj.regen.thenCtl && obj.regen.thenCtl.length ? obj.regen.thenCtl.shift() : null;   // T326 (Debt of Loyalty)
     if (shield) obj.regen.n--;
     obj.tapped = true; obj.damage = 0; obj.deathtouched = false; obj.attacking = false; obj.blocking = null; this.dirty();
     this.note(`    ${obj.def.name} regenerates`);
+    if (thenCtl && !thenCtl.eliminated && (obj.home || this) !== thenCtl && obj.zone === 'battlefield') thenCtl.takeControl(obj, {});
     return true;
   }
   /** How many tokens are created for each one of `def` an effect would create: the token multipliers in play (616.1; a
@@ -4520,6 +4527,11 @@ class Game {
       h.note(`    ${o.def.name}: ${n} damage prevented, ${off} +1/+1 counter${off === 1 ? '' : 's'} removed, ${n} Spirit${n === 1 ? '' : 's'} created`);
       return 0;
     }
+    // T326 (Lymph Sliver; 702.64): absorb N prevents N of the damage each time a source would deal damage to it (each instance its own)
+    if (this.hasKw(o, 'absorb') && !(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, !!(info && info.combat), src))) {
+      const ab = this.kwParams(o, 'absorb').reduce((t, v) => t + (v > 0 ? v : 0), 0);
+      if (ab > 0) { const cut = Math.min(ab, n); n -= cut; this.note(`    ${o.def.name}: absorb prevents ${cut} damage`); if (!(n > 0)) return 0; }
+    }
     if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, !!(info && info.combat), src)) && this.shieldCounter(o, 'damage')) return 0;   // a shield counter (122.1c)
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
@@ -4886,6 +4898,8 @@ class Game {
     if (sp.all && !sp.all.every(t => d.types.has(t))) return false;
     if ((sp.type && !ty(sp.type)) || (sp.non && ty(sp.non)) || (sp.from && z !== sp.from) || (sp.notFrom && z === sp.notFrom)) return false;
     if (sp.sub && !(d.subLc || []).includes(sp.sub)) return false;
+    if (sp.nonSub && (d.subLc || []).includes(sp.nonSub)) return false;   // picard (Momo): "non-Lemur"
+    if (sp.kw && !(d.keywords && d.keywords.has(sp.kw))) return false;   // picard (Momo): "… spell with flying"
     if (sp.commander && !obj.isCommander) return false;
     if (sp.multi && !((d.colors || []).length > 1)) return false;
     if (sp.colorless && (d.colors || []).length) return false;
@@ -4923,6 +4937,8 @@ class Game {
    * though they had flash" (Alchemist's Refuge), "Until your next turn, you may cast sorcery spells …" (Teferi): g.flashTurn
    * (read/grant_keyword.js 'flash_turn'). A static's permission is read by live/legal.js instantSpell.
    */
+  /** T326 (Tegwyll's Scouring): the untapped creatures this player controls with that keyword (read/restriction.js flashTap). */
+  flashTapCands(ft) { return this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && !o.tapped && this.isCreature(o) && this.hasKw(o, ft.kw)); }
   flashOk(def, obj, noMore) {
     if (!def) return false;
     if (!noMore && RC.flashMore(def) && (!obj || obj.zone === 'hand' || obj.zone === 'command')) return true;   // T214: "as though it had flash if you pay {2} more" (Game#spellCost adds it)
@@ -4934,6 +4950,7 @@ class Game {
       if (rd.flashTarget === 'commander') { if (obj && this.enchantHosts(obj).some(o => o.isCommander)) return true; continue; }   // T175 (Timely Ward)
       if (rd.flashTarget === 'yours') { if (this.bf.some(o => !this.hasKw(o, 'shroud'))) return true; continue; }   // e2 (Flash Photography)
       if (rd.flashBehold) { if (this.beholdCands(rd.flashBehold, obj).length) return true; continue; }   // T326 (Molten Exhale)
+      if (rd.flashTap) { if (this.flashTapCands(rd.flashTap).length >= rd.flashTap.n) return true; continue; }   // T326 (Tegwyll's Scouring)
       if (rd.flashX != null) return true;   // T221 (Silver Scrutiny): X is capped as it is cast (Game#castable)
       let ok = null; try { ok = F.condition(this, { text: rd.flashCond }, { src: obj || null }); } catch (_) { ok = null; }
       if (ok === true) return true; if (ok === null) this.skip(def.name, 'flash condition: ' + rd.flashCond); }
@@ -6436,6 +6453,7 @@ class Game {
       if (rd.unread) { if (/^(?:cost reduction|coloured|first|reduction by)/.test(rd.unread)) this.skip(src.def.name, rd.unread); continue; }
       if (rd.cond) { ctx.src = src; const r = F.condition(this, rd.cond, ctx); if (r !== true) { if (r === null) this.skip(src.def.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
       if (rd.nth && (this.you.spellsThisTurn || 0) !== rd.nth - 1) continue;   // "the second spell you cast each turn" (read/cost.js nth)
+      if (rd.firstSpell && !this.spellFits(obj, rd.firstSpell, obj.zone)) continue;   // picard (Momo): the first spell of that description this turn (read/cost.js firstSpell)
       if (rd.firstX && (!(d.cost && d.cost.x) || (this.you.castLog || []).some(c => c.obj !== obj && c.def && c.def.cost && c.def.cost.x))) continue;   // T326 (Zimone): the first spell with {X} each turn
       if (rd.hadEnter && !this.bf.some(o => o !== src && o.enteredTurn === this.turn && (!this.table || this.table.active === this) && this.isCreature(o) && F.hasSub(this, o, rd.hadEnter))) continue;
       if (!F.matches(this, rd.filter, obj, src)) continue;
@@ -7819,13 +7837,21 @@ class Game {
         }
         if (bc.orPay != null && obj.beholdWay === 'pay') { this.note(`    ${d.name}: pays {${bc.orPay}} instead of beholding ${/^[aeiou]/.test(bc.sub) ? 'an' : 'a'} ${bc.sub}`); continue; }
         const pick = this.beholdPick(bc, obj, true);
-        if (pick) { this.note(`    beholds ${pick.def.name}${bc.exile ? ' and exiles it' : ''}`); obj.beheldPick = pick; obj.beheldPower = pick.zone === 'battlefield' && this.isCreature(pick) ? this.chars(pick).power : (pick.def.basePower != null ? pick.def.basePower : +pick.def.power || 0); if (bc.exile) { this.move(pick, 'exile'); obj.beheld = pick; } else obj.revealed = pick; }   // (T326 beheldPower: Monstrous Emergence)
+        // (T326, Hulk's Thunderclap: "If this spell's additional cost was paid": a behold done is the additional cost paid, obj.addPaid)
+        if (pick) { this.note(`    beholds ${pick.def.name}${bc.exile ? ' and exiles it' : ''}`); obj.beheldPick = pick; obj.addPaid = true; obj.beheldPower = pick.zone === 'battlefield' && this.isCreature(pick) ? this.chars(pick).power : (pick.def.basePower != null ? pick.def.basePower : +pick.def.power || 0); if (bc.exile) { this.move(pick, 'exile'); obj.beheld = pick; } else obj.revealed = pick; }   // (T326 beheldPower: Monstrous Emergence)
       }
     }
     // T326 (Molten Exhale): "as though it had flash if you behold a Dragon as an additional cost": cast at a time a sorcery could
     // not be, it beholds one (read/restriction.js flashBehold; Game#flashOk let it be cast only with one to behold)
     if (!d.types.has('instant') && !RKW.hasFlash(d) && !this.sorceryTime()) for (const r of d.restrictions || []) { if (r.kind !== 'cast_timing') continue; const rd = RS.cardRead(r, d);
       if (!rd || !rd.flashBehold) continue; const pick = this.beholdPick({ sub: rd.flashBehold, exile: false }, obj, true); if (pick) { this.note(`    beholds ${pick.def.name}`); obj.revealed = pick; obj.beheldPick = pick; } }
+    // T326 (Tegwyll's Scouring): "as though it had flash by tapping three untapped creatures you control with flying": cast at a time a
+    // sorcery could not be, it taps them (read/restriction.js flashTap; Game#flashOk let it be cast only with that many)
+    if (!d.types.has('instant') && !RKW.hasFlash(d) && !this.sorceryTime()) for (const r of d.restrictions || []) { if (r.kind !== 'cast_timing') continue; const rd = RS.cardRead(r, d);
+      if (!rd || !rd.flashTap) continue; const cs = this.flashTapCands(rd.flashTap);
+      let pick = this.isHuman && this.pilot.chooseCards ? (this.pilot.chooseCards(this, cs, rd.flashTap.n, null, `${d.name}: tap ${rd.flashTap.n} creatures with ${rd.flashTap.kw}`) || []).filter(o => cs.includes(o)).slice(0, rd.flashTap.n) : [];
+      for (const o of cs.slice().sort((a, b) => this.chars(a).power - this.chars(b).power)) if (pick.length < rd.flashTap.n && !pick.includes(o)) pick.push(o);
+      for (const o of pick) o.tapped = true; if (pick.length) { this.dirty(); this.note(`    taps ${pick.map(o => o.def.name).join(', ')} to cast it as though it had flash`); } }
     obj.spreePicks = info.spree ? info.spree.picks : null;
     obj.striveTargets = striveCost(d) ? 1 + (info.strive || 0) : null;
     if (info.mode === 'retrace') { const land = this.pilot.chooseDiscard(this, 1, obj, { only: o => o.def.isLand }); for (const o of land) this.discard(o); }
@@ -8940,7 +8966,12 @@ class Game {
         const best = hosts.slice().sort((p, q) => this.colorCount(q) - this.colorCount(p))[0];
         X({ equipBase: cloneCost(cost), equipHosts: hosts, equipHost: best });
         cost.generic = Math.max(0, cost.generic - rd.cut.n * this.colorCount(best));
-      } else cost.generic = Math.max(0, cost.generic - this.abilityCutOf(obj, rd.cut));
+      } else {
+        const k = this.abilityCutOf(obj, rd.cut);
+        cost.generic = Math.max(0, cost.generic - k);
+        // T326 (Kami of Jealous Thirst): "{4}{B} less": each coloured symbol off one equal symbol (one the cost lacks reduces nothing, 118.7c)
+        if (rd.cut.pips && k > 0) for (const p of rd.cut.pips) { const i = cost.pips.indexOf(p); if (i >= 0) cost.pips.splice(i, 1); }
+      }
     }
     // T319: "This ability costs {1} more to activate for each card in your hand" (Loreseeker's Stone; read/activated.js moreOf):
     // the hand as the cost is figured (601.2f via 602.2b)
@@ -10071,7 +10102,7 @@ class Game {
     if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the hand is not paid'); return null; }
     // Channel: "This ability costs {1} less to activate for each legendary creature you control" (Sokenzan, Eiganjo…): rd.cut.
     // Cycling: "Cycling abilities you activate cost {1} less" (Fluctuator) — the other card's static, abilityCut.
-    if (rd.cut) cost.generic = Math.max(0, cost.generic - this.abilityCutOf(obj, rd.cut));
+    if (rd.cut) { const k = this.abilityCutOf(obj, rd.cut); cost.generic = Math.max(0, cost.generic - k); if (rd.cut.pips && k > 0) for (const p of rd.cut.pips) { const i = cost.pips.indexOf(p); if (i >= 0) cost.pips.splice(i, 1); } }
     if (rd.cycling) cost.generic = Math.max(0, cost.generic - this.abilityCut('cycling'));
     // T326: {0} rather than the cycling cost, for the first card cycled this turn (Gavi): a may; only a cost of mana alone
     if (rd.cycling && !(rec.cycInst && (rec.cycInst.cost.life || rec.cycInst.cost.parts)) && this.cycleFreeNow()) { cost.generic = 0; cost.pips = []; cost.x = 0; }
@@ -11334,7 +11365,7 @@ const COLOUR_WORD = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 // "Behold a/an <type> [and exile it]": choose a <type> you control or reveal a <type> card from your hand.
 function beholdCost(ac) {
   if (ac._behold !== undefined) return ac._behold;
-  const m = /^(?:as an additional cost to cast this spell, )?(you may )?behold (?:a|an) ([a-z]+)( and exile it)?(?: or pay \{(\d+)\})?\.?$/i.exec(String(ac.text || '').trim());
+  const m = /^(?:as an additional cost to cast this spell, )?(you may )?behold (?:a|an) ([a-z]+)(?: creature)?( and exile it)?(?: or pay \{(\d+)\})?\.?$/i.exec(String(ac.text || '').trim());
   // T326: "As an additional cost to cast this spell, you may reveal a Dragon card from your hand or choose a Dragon you control"
   // (Dragon's Fire; behold's older words, 701.66a): optional, and the one with the most power is worth it (its damage)
   const mm = !m && /^(?:as an additional cost to cast this spell, )?you may reveal (?:a|an) ([a-z]+) card from your hand or choose (?:a|an) ([a-z]+) you control\.?$/i.exec(String(ac.text || '').trim());
@@ -11346,6 +11377,7 @@ function beholdCost(ac) {
   // one chosen kept for "the power of the creature you chose or the card you revealed" (obj.beheldPick, filter.js)
   if (/^(?:as an additional cost to cast this spell, )?choose a creature you control or reveal a creature card from your hand\.?$/i.test(String(ac.text || '').trim())) return (ac._behold = { sub: 'creature', exile: false });
   // (T326, Kinsbaile Aspirant: "behold a Kithkin or pay {2}": orPay, paid in generic mana when there is nothing to behold)
+  // (T326, Hulk's Thunderclap: "you may behold a Gamma creature": the type, a creature of it)
   return (ac._behold = m ? Object.assign({ sub: m[2].toLowerCase(), exile: !!m[3] }, m[1] ? { may: true } : {}, m[4] != null ? { orPay: +m[4] } : {}) : null);   // (e2, Dispelling Exhale: "you may behold a Dragon")
 }
 /** Additional costs in groups: entries that share one "X or Y" text are a choice of one (Bone Shards), the rest stand alone. */

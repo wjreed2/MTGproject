@@ -466,6 +466,8 @@ function classify(e, rd, w, at, def, a) {
     { const fv = !upTo && /^(?:you may )?put an? [a-z ]+? card from your hand onto the battlefield (?:tapped )?(for each [a-z][a-z' -]*? votes?)$/.exec(w); if (fv) { rd.kWords = fv[1]; rd.upTo = true; } }
     // T165: "... onto the battlefield tapped and attacking [that opponent]" (Kaalia of the Vast): it joins the combat (508.4)
     if (/\bonto the battlefield tapped and attacking\b/.test(w)) rd.attacking = 'src';
+    // picard (Nick Fury, Spymaster): "… from your hand onto the battlefield. It enters tapped and attacking": the same (508.4)
+    else if (/\bfrom your hand onto the battlefield\. it enters tapped and attacking\b/.test(w)) { rd.attacking = 'src'; rd.tapped = true; }
     // T326: "… put a creature card from your hand onto the battlefield. If that card is an enchantment card, it enters tapped and
     // attacking." (Summoner's Grimoire): only a card of that type joins the combat (the restriction's words are this put's)
     { const ai = !rd.attacking && /\bif that card is an? (artifact|creature|enchantment|land|legendary) card, it enters tapped and attacking\b/.exec(at); if (ai) rd.attackIf = ai[1]; }
@@ -483,7 +485,7 @@ function classify(e, rd, w, at, def, a) {
   // …, put it onto the battlefield. Otherwise, put it into your hand." after a reveal-until (Part in Friendship): the one card the
   // reveal showed / found, still in the library (the branch's condition is its own)
   if (from === 'library' && to === 'hand' && /^put it into your hand$/.test(w) && a && (a.effects || []).some(x => x && x.op === 'reveal')
-    && /\b(?:if an? [a-z ]+ card is revealed this way|otherwise), put it into your hand\b/.test(at)) { rd.form = 'put'; rd.pool = 'revealed_it_hand'; return; }
+    && /\b(?:if an? [a-z ]+ card is revealed this way|otherwise|if it'?s an? [a-z ]+ card), put it into your hand\b/.test(at)) { rd.form = 'put'; rd.pool = 'revealed_it_hand'; return; }   // (T326 Garruk, Savage Herald: "If it's a creature card, put it into your hand")
   if (from === 'library' && to === 'battlefield') {
     rd.form = 'put'; rd.pool = 'revealed'; rd.tapped = /\bonto the battlefield tapped\b/.test(w);
     // T326 (Isolated Watchtower: "If a basic land card is revealed this way, put it onto the battlefield tapped", the data's words
@@ -668,6 +670,13 @@ function classify(e, rd, w, at, def, a) {
   // exiled with Ashiok …" (mvX), "Put a creature card exiled with Sisters of Stone Death …" (one, chosen), "choose a card at
   // random exiled with this enchantment and put it onto the battlefield tapped" (Omenpath Journey: random). From any
   // player's exile (pool 'exiled_with'); `types` the card types it must have.
+  // T326 (The Creation of Avacyn III): "You may put the exiled card onto the battlefield if it's a creature card. If you don't put it onto
+  // the battlefield, put it into its owner's hand.": the card exiled with this permanent, done by the second sentence (effects.js put
+  // 'exiled_with' elseHand; the first, under its branch "if it's a creature card", is that one's: form 'by')
+  { const AV = /(?:^|[—.] )you may put the exiled card onto the battlefield if it'?s a creature card\. if you don'?t put it onto the battlefield, put it into its owner'?s hand\.?$/;
+    if (AV.test(lc(String(at || '')).trim())) {
+      if (/^(?:if you don'?t put it onto the battlefield, )?put it into its owner'?s hand$/.test(w)) { rd.form = 'put'; rd.pool = 'exiled_with'; rd.types = ['creature']; rd.elseHand = true; rd.targeted = false; rd.random = false; rd.mvX = false; rd.tapped = false; return; }
+      if (from === 'exile' && to === 'battlefield') { rd.form = 'by'; rd.by = 'play_from_zone'; return; } } }
   if (from === 'exile' && to === 'battlefield') {
     const short = nm ? nm.split(',')[0] : null;
     let w2 = w; if (nm) w2 = w2.split(nm).join('~'); if (short) w2 = w2.split(short).join('~');

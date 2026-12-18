@@ -1792,6 +1792,8 @@ function manifestDreadEffects(def) {
     if (!a || a.rdMd) continue;
     let t = String(a.text || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
     if (a.kind === 'triggered') t = t.replace(/^(?:[a-z' ]+ — )?(?:when|whenever|at)\b[^,]*, /, '');
+    // (T326, Defiant Survivor: "…, if this creature is tapped, manifest dread": the intervening if is the trigger's own condition)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.condition) { const ci = /^if ([^,]+), (?=manifest dread\.?$)/.exec(t); if (ci && String(a.trigger.condition.text || '').toLowerCase().includes('if ' + ci[1])) t = t.slice(ci[0].length); }
     const effs = a.effects || [];
     // T213: a mode "• Manifest dread." whose option the data spelled out as the reminder's steps (look at the top two, put one
     // face down as a 2/2, the other into the graveyard: Twist Reality, Break Down the Door): the keyword's own effect

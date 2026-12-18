@@ -128,6 +128,7 @@ const KEYS = ['station', 'craft'];
 // Cards a kernel scenario has played sentence by sentence (scripts/sim-playtest-k7d-test.js).
 const VERIFIED = new Set([
   'Entropic Battlecruiser',   // e2: scripts/sim-part-e2-test.js (station, its 1+ discard trigger, 8+ flying and attack)
+  'U.S.S. Enterprise-A, Free Spirit', 'Rescue Skiff',   // picard: scripts/sim-part-picard-test.js (station by tapping, the 6+ / 10+ creature, flying, lifelink)
   'Wedgelight Rammer', 'Lumen-Class Frigate', 'Galvanizing Sawship', 'Uthros Scanship', 'Suurok-Class Science Vessel', 'Atmospheric Greenhouse',
   'Pinnacle Kill-Ship', 'Warmaker Gunship', 'Extinguisher Battleship', 'Class-4 Tactical Cube', 'Debris Field Crusher', 'Sledge-Class Seedship',
   // H1 (Helga deck): scripts/sim-playtest-h1-test.js

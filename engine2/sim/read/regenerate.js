@@ -62,6 +62,9 @@ function read(e, a, def) {
   // umbra armor / totem armor filed as a regenerate effect: the keyword's own code (Game#umbraSave)
   if (!rd && /\b(?:umbra|totem) armor\b|instead remove all damage (?:marked on|from) it and destroy ~/.test(PD.norm((a && a.text) || '', def))) rd = { who: 'by', by: 'umbra_armor' };
   if (!rd) rd = { unread: pick || own || lc(a && a.text) || '(no words)' };
+  // T326 (Debt of Loyalty): "Regenerate target creature. You gain control of that creature if it regenerates this way.": the shield
+  // carries the control change (Game#regenerate, as it is used; read/gain_control.js 'by')
+  if (rd.who === 'target' && /^regenerate target creature\. you gain control of that creature if it regenerates this way\.?$/.test(PD.norm((a && a.text) || '', def).trim())) rd.thenControl = true;
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;

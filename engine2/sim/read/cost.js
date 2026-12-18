@@ -25,7 +25,7 @@ const ADD_HEAD = /^(?:as an additional cost to cast this spell,\s*)/i;
 /** "reveal a Dinosaur card from your hand [or pay {1}]" (Game#castable revealCost). */
 const REVEAL = /^(?:as an additional cost to cast this spell, )?(?:you may )?reveal (?:a|an) ([a-z ]+?) card from your hand(?: or pay \{(\d+)\})?\.?$/i;
 /** "behold a Dragon [and exile it]" (Game#castable beholdCost); T326 (Kinsbaile Aspirant): "behold a Kithkin or pay {2}" (orPay). */
-const BEHOLD = /^(?:as an additional cost to cast this spell, )?(?:(?:you may )?behold (?:a|an) ([a-z]+)( and exile it)?(?: or pay \{\d+\})?|you may choose a creature type and behold two creatures of that type|choose a creature you control or reveal a creature card from your hand)\.?$/i;   // (T326: Monstrous Emergence, behold a creature in its older words)   // (T326: the chosen-type pair, Celestial Reunion: Game beholdCost typeChoice)
+const BEHOLD = /^(?:as an additional cost to cast this spell, )?(?:(?:you may )?behold (?:a|an) ([a-z]+)(?: creature)?( and exile it)?(?: or pay \{\d+\})?|you may choose a creature type and behold two creatures of that type|choose a creature you control or reveal a creature card from your hand)\.?$/i;   // (T326: Monstrous Emergence, behold a creature in its older words)   // (T326: the chosen-type pair, Celestial Reunion: Game beholdCost typeChoice)
 /** "pay 5 life or pay {2}" (Redirect Lightning): a choice of the two (Game addlGroups). */
 const LIFE_OR_MANA = [/^(?:as an additional cost to cast this spell, )?pay (\d+) life or pay ((?:\{[^}]+\})+)\.?$/i, /^(?:as an additional cost to cast this spell, )?pay ((?:\{[^}]+\})+) or pay (\d+) life\.?$/i];
 const STRIVE = /^(?:strive\b.*|this spell )costs? ((?:\{[^}]+\})+) more to cast for each target beyond the first/i;   // P53c: the data drops "Strive —" (Kiora's Dismissal)
@@ -124,6 +124,9 @@ function readAdd(ac, t, def) {
   const lt = lc(t);
   for (const re of LIFE_OR_MANA) if (re.test(t)) return { kind: 'life_or_mana' };
   if (ac.alt && ac.kind === 'forage' && /^forage$/i.test(t.trim())) return { kind: 'forage', n: 1 };   // T326 day A: one way of an "or" line (Game#addlPayable, #cast)
+  // T326 (Tegwyll's Scouring): "tapping three untapped creatures you control with flying" of "You may cast this spell as though it had
+  // flash by tapping …": paid only when it is cast at a time a sorcery could not be (read/restriction.js flashTap; Game#cast taps them)
+  if (ac.kind === 'tap_untapped' && def && /\bas though it had flash by tapping (?:two|three|four|five|\d+) untapped creatures you control with [a-z]+ in addition to paying its other costs\b/i.test(String(def.text || ''))) return { kind: 'flash_tap' };
   if (/^gift\b/i.test(t)) return { kind: 'gift' };                                              // promised or not as it is cast
   if (/^spree\b/i.test(t)) return { kind: 'spree' };                                            // each mode's own cost (P43)
   if (/^\+?\s*(?:\{[^}]+\})+\s*(?:[\u2014-]|$)/.test(t.trim()) && def && def.keywords && def.keywords.has && def.keywords.has('spree')) return { kind: 'spree' };   // K8b: a spree mode's "+ {2}{B} — …" / "{1} — …" / "+ {1}" line the data files as a cost (or kicker) of its own (Unfortunate Accident: never cast)
@@ -219,6 +222,9 @@ function readAdd(ac, t, def) {
   // branch.js 'paid' what 'additional' reads "if this spell was cast using teamwork")
   { const tw = /^(?:as an additional cost to cast this spell, )?you may tap any number of (?:untapped )?creatures you control with total power (\d+) or more\.?$/i.exec(t.trim());
     if (tw) return { kind: 'opt_kw', act: 'teamwork', n: +tw[1] }; }
+  // (T326, Repulsor Blast: the data's text is the keyword alone, "Teamwork 2", with the keyword on the card)
+  { const tk = /^teamwork (\d+)$/i.exec(t.trim());
+    if (tk && def && (def.keywords && def.keywords.has ? def.keywords.has('teamwork') : /\bteamwork \d+\b/i.test(String(def.text || '')))) return { kind: 'opt_kw', act: 'teamwork', n: +tk[1] }; }
   // T326: "As an additional cost to cast this spell, blight N [or pay {M}]" / "put a -1/-1 counter on a creature you control"
   // (Bogslither's Embrace, Wild Unraveling, Lethal Sting): done as it is cast (601.2h; Game#cast payBlight), or the mana instead
   // when there is no creature to blight or its controller would rather pay (Game#castable obj.blightWay)
@@ -910,6 +916,13 @@ function readReduction(e, a, def) {
   if (!filter) { const sc = scopeFromText(text || at); if (sc) filter = sc.filter; }
   if (!filter) return { unread: 'cost reduction with no readable scope: ' + (text || at).slice(0, 160) };
   const out = { scope: 'spells', filter };
+  // picard (Momo, Friendly Flier): "The first non-Lemur creature spell with flying you cast during each of your turns costs {1}
+  // less": the first spell this turn that fits the whole description (not of the subtype, with the keyword; Game#spellFits
+  // firstKind), on your own turn when it says so. Only these wider wordings: "the first creature spell you cast each turn" is below.
+  { const fm = /\bthe first (?:non-?([a-z]+) )?(creature|artifact|enchantment|instant|sorcery|planeswalker) spell (?:with (flying|haste|trample|vigilance|lifelink|deathtouch|reach|menace|first strike|defender) )?you cast (each turn|during each of your turns)\b/i.exec(String((e.condition && e.condition.text) || '') + ' ' + text + ' ' + at);
+    if (fm && (fm[1] || fm[3] || /your turns/i.test(fm[4])) && (!fm[1] || subOk(lc(fm[1])))) {
+      out.filter = {}; out.firstSpell = { type: lc(fm[2]), nonSub: fm[1] ? lc(fm[1]) : null, kw: fm[3] ? lc(fm[3]) : null, yourTurn: /your turns/i.test(fm[4]) || undefined, firstKind: true };
+      const cs0 = cutSymbols(e, at); if (cs0) out.cut = cs0; return out; } }   // (a generic amount is the effect's n, as for every reduction)
   // "The second spell you cast each turn costs {1} less" (Uthros Psionicist): Game#spellCost asks you.spellsThisTurn
   // T100: the same words as the scope itself, no condition (Alisaie Leveilleur: applies_to "the second spell you cast each turn")
   const NTH = /^the second spell you cast each turn\.?$/i;
@@ -1017,7 +1030,8 @@ function readIncrease(e, a, def) {
   if (/^if you pay \{1\} more to cast it for each other creature card in your graveyard\.?$/i.test(trim(text))) { const cs = castSelf(def); if (cs && cs.more) return { scope: 'by', by: 'cast_self' }; }
   // T326 (Vanish into Eternity): "This spell costs {3} more to cast if it targets a creature.": the tax is not charged and the
   // spell may not target one unless its controller pays it (Game#spellCost targetIf / targetIfCut, the full-cost choice, 601.2f)
-  { const q = a.kind === 'static' && /^this spell costs \{(\d+)\} more to cast if it targets (an? [a-z ]+?)\.?$/i.exec(trim(at || text)), aim = q && aimOf(q[2], def);
+  // (T326, Dragon's Prey: the static's text also holds the spell's next line; the tax is its own line)
+  { const q = a.kind === 'static' && (/^this spell costs \{(\d+)\} more to cast if it targets (an? [a-z ]+?)\.?$/i.exec(trim(at || text)) || /^this spell costs \{(\d+)\} more to cast if it targets (an? [a-z ]+?)\.?$/i.exec(trim(String(at || '').split('\n')[0]))), aim = q && aimOf(q[2], def);
     if (aim && !aim.self && !aim.host) return { scope: 'self_target_tax', aim, n: +q[1], condRead: true }; }
   if (a.kind === 'static' && SELF_MORE.test(trim(text || at)) && selfMore(def)) return { scope: 'by', by: 'self_more' };   // e2: Game#spellCost
   return { unread: 'cost increase: ' + (text || at).slice(0, 160) };

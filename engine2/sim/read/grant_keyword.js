@@ -61,6 +61,7 @@ const GRANT_READ = new Set([
   'provoke',     // T133: granted provoke (Hunter Sliver: Game#kwTrigRecs builds the same trigger cards.js makes for a printed one)
   'bloodthirst', // T114: granted bloodthirst N (Twins of Discord): its number in kwParam, read as the creature enters
   'fabricate',   // T37: granted fabricate N (Cayth: k7c.js entered, one trigger per granted instance, its N from kwParam)
+  'absorb',      // T326 (Lymph Sliver): granted absorb N, its N in kwParam (Game#damageCreature prevents N of each damage event)
   'islandwalk', 'swampwalk', 'forestwalk', 'mountainwalk', 'plainswalk', 'landwalk', 'desertwalk', 'nonbasic landwalk', 'snow landwalk', 'legendary landwalk',
 ]);
 const ALIAS = { "can't be blocked": 'unblockable', 'cant be blocked': 'unblockable' };
@@ -195,6 +196,10 @@ function read(e, a, def) {
   // and gains haste until end of turn", the grant filed on every land: the permanents that just became copies (ctx.last; after
   // the copy they are lands no more))
   if (text && raw && /^[a-z ]+$/.test(raw) && /^and gains [a-z ]+ until end of turn\.?$/i.test(text.trim()) && new RegExp('\\beach land you control of that type becomes a copy of target creature you control until end of turn and gains ' + raw + ' until end of turn\\b', 'i').test(at)) rd.lastRef = true;
+  // picard (Nick Fury, Spymaster): "… you may put a creature card … from your hand onto the battlefield. It enters tapped and attacking
+  // and gains indestructible until end of turn": the grant filed as "gains indestructible until end of turn" is about the card put
+  // (effects.js play_from_zone pool 'hand': ctx.last), never the source
+  if (!rd.lastRef && text && raw && /^[a-z ]+$/.test(raw) && /^gains [a-z ]+ until end of turn\.?$/i.test(text.trim()) && new RegExp('\\bonto the battlefield\\. it enters tapped and attacking and gains ' + raw + ' until end of turn\\b', 'i').test(at)) rd.lastRef = true;
   // "Create five 2/2 red Rebel creature tokens. They gain haste until end of turn." (Goldwardens' Gambit, the grant filed with no
   // words and a token object): "they" are the tokens just made (ctx.last; was: nothing gained haste, silently)
   if (!text && raw && /^[a-z ]+$/.test(raw) && (!f || f.token) && new RegExp('\\bcreate\\b[^.]*\\btokens?\\b[^.]*\\.\\s*they gain (?:[a-z ]+(?:, | and ))*' + raw + '\\b', 'i').test(at)) rd.lastRef = true;
@@ -217,6 +222,9 @@ function read(e, a, def) {
   // "… gain flying until end of turn if a creature you control has flying. The same is true for … landwalk, protection, …"
   // (Concerted Effort): every landwalk / every protection quality a creature you control has (effects.js form 'family')
   if ((rd.kw === 'landwalk' || rd.kw === 'protection') && !param && e.condition && new RegExp('^(?:if a creature you control has|the same is true for) ' + rd.kw + '\\.?$', 'i').test(norm(e.condition.text))) { rd.form = 'family'; return (e.rd = rd); }
+  // T326 (Traveler's Cloak): "Enchanted creature has landwalk of the chosen type": the land type its source chose as it entered
+  // (read/choose.js whose 'walk', obj.chosenLandType; Game grantStatic adds that walk)
+  if (rd.kw === 'landwalk' && (!param || /^(?:the )?chosen type$/i.test(param)) && kind === 'static' && /\bhas landwalk of the chosen type\b/i.test(at)) { rd.walkChosen = true; return (e.rd = rd); }
   if (rd.kw === 'goad') { rd.form = 'goad'; return (e.rd = rd); }
   if (rd.kw === 'regenerate') { rd.form = 'regenerate'; rd.anyPermanent = !!(f && (f.types || []).length && !f.types.some(x => /^creature$/i.test(x))); return (e.rd = rd); }
   // T39: "Target creature becomes prepared." (Skycoach Waypoint): the designation on the chosen creature (effects.js; 722.3a:
@@ -736,7 +744,7 @@ function read(e, a, def) {
     if (!c) { rd.unread = 'outlast cost not read: ' + (param || at); return (e.rd = rd); }
     rd.n = c[1].toUpperCase().replace(/\s+/g, '');
   }
-  if (rd.kw === 'afterlife' || rd.kw === 'bloodthirst' || rd.kw === 'fabricate' || rd.kw === 'afflict' ||rd.kw === 'crew' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'renown' || rd.kw === 'frenzy') { const n = parseInt(param, 10);
+  if (rd.kw === 'afterlife' || rd.kw === 'bloodthirst' || rd.kw === 'fabricate' || rd.kw === 'afflict' ||rd.kw === 'crew' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'renown' || rd.kw === 'frenzy' || rd.kw === 'absorb') { const n = parseInt(param, 10);
     // P1b: "Ulamog has annihilator X, where X is the number of +1/+1 counters on it", "Fumiko has bushido X, where X is the number
     // of attacking creatures": `nX` ('counters' | 'attacking'), counted by Game#kwParams as the instance triggers
     const wx = /^x$/i.test(String(param || '').trim()) || /\b(?:has|gains?) [a-z]+ X\b/.test(at) ? /\bwhere X is the number of (\+1\/\+1 counters on (?:it|him|her|this creature|~)|attacking creatures)(?!\w)/i.exec(at + ' ' + text) : null;
