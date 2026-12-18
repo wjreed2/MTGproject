@@ -235,6 +235,12 @@ class Table {
     }
     // T215: "If you would lose the game, instead exile The Golden Throne and your life total becomes 1" (read/replacement.js
     // loseInstead): a permanent its controller controls; a concession is not replaced (104.3a)
+    // e2 (Stunning Reversal, Game#cast loseNext): this turn's one-shot "the next time you would lose the game this turn, instead draw
+    // seven cards and your life total becomes 1", used up as it applies
+    if (!/conced/i.test(String(reason || '')) && g.loseNext && g.loseNext.key === this.turnId()) {
+      const ln = g.loseNext; g.loseNext = null; this.note(`  ${g.name} would lose the game (${reason}): ${ln.by ? ln.by.def.name : 'a replacement'} instead`);
+      g.draw(ln.draw); const dl = ln.life - g.you.life; if (dl > 0) g.gainLife(dl); else if (dl < 0) g.loseLife(-dl); g.dirty(); return;
+    }
     if (!/conced/i.test(String(reason || ''))) { const th = g.bf.find(o => o.def.rdReps && o.def.rdReps.loseInstead && !o.neutered && !o.phasedOut);
       // T326 (Lich's Mirror): its owner's hand, graveyard and every permanent they own (wherever controlled) into their library, shuffled,
       // then seven cards drawn and the life total 20 (119.5)

@@ -4782,6 +4782,43 @@ row('Sovereigns of Lost Alara', () => {
   check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
 });
 
+console.log('Stunning Reversal: the next time you would lose the game this turn, instead draw seven cards and your life total becomes 1; exile it');
+row('Stunning Reversal', () => {
+  const H = mk({ me: ['Stunning Reversal'].concat(Array(10).fill('Plains')), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const sr = H.cast('me:Stunning Reversal'); H.settle();
+  check('it resolves: the shield is set for this turn; the card is exiled', !!g.loseNext && sr.zone === 'exile', [!!g.loseNext, sr.zone, H.log(/./, 4)]);
+  const hand0 = g.you.hand.length; g.you.life = 0; g.sba(); H.settle();
+  check('life 0: instead of losing, draws seven and the life total becomes 1', !g.eliminated && g.you.life === 1 && g.you.hand.length - hand0 === 7, [g.eliminated, g.you.life, g.you.hand.length - hand0, H.log(/./, 3)]);
+  g.you.life = 0; g.sba(); H.settle();
+  check('the next time: used up; it loses', g.eliminated === true, g.eliminated);
+  const H2 = mk({ me: ['Stunning Reversal'].concat(Array(10).fill('Plains')), op: [], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me'); H2.cast('me:Stunning Reversal'); H2.settle();
+  H2.turn('op');
+  g2.you.life = 0; g2.sba(); H2.settle();
+  check('another turn: it no longer applies', g2.eliminated === true, [g2.eliminated, g2.you.life]);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
+
+console.log("Craig Boone, Novac Guard: whenever you attack with two or more creatures, two quest counters; when you do, damage equal to them to up to one target creature unless that creature's controller has it deal that much damage to them");
+row('Craig Boone, Novac Guard', () => {
+  const play = take => {
+    const H = mk({ me: ['Craig Boone, Novac Guard', 'Gray Ogre', 'Plains'], op: ['Hill Giant', 'Memnite'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), o = H.G('op');
+    const cb = H.put('me:Craig Boone, Novac Guard'); const go = H.put('me:Gray Ogre'); const hg = H.put('op:Hill Giant'); const mn = H.put('op:Memnite'); H.settle(); cb.sick = go.sick = false;
+    if (take != null) o.pilot.chooseUnlessDamage = (h, c, w) => { H.w = w; return take; };
+    const l0 = o.you.life, m0 = g.you.life;
+    H.turn('me', { attack: [['me:Craig Boone, Novac Guard', 'op'], ['me:Gray Ogre', 'op']] });
+    return { H, g, o, cb, hg, mn, l0, m0 };
+  };
+  let r = play(false);
+  check('two attackers: two quest counters; the reflexive trigger targets a creature (Memnite); its controller declines: 2 damage to it', (r.cb.counters || {}).quest === 2 && r.mn.zone === 'graveyard' && r.H.log(/targeting op's Memnite/).length === 1 && r.H.log(/has Craig Boone, Novac Guard deal/).length === 0, [r.cb.counters, r.mn.zone, r.H.log(/./, 8)]);
+  check('no gaps', r.H.skips().length === 0, r.H.skips());
+  r = play(true);
+  check('its controller takes it instead: Memnite lives; op is dealt 2 by Craig Boone', r.mn.zone === 'battlefield' && r.H.log(/op has Craig Boone, Novac Guard deal 2 damage to them/).length === 1 && r.H.w && r.H.w.n === 2 && r.H.w.card === r.mn, [r.mn.zone, r.H.w && r.H.w.n, r.H.log(/./, 8)]);
+  check('no gaps (taken)', r.H.skips().length === 0, r.H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -1285,6 +1285,9 @@ const READ_TAIL = [
   // the branch (its sub the damage) before the return it stops (effects.js runList unless_tp_dmg)
   [/^unless target opponent has this (?:enchantment|creature|artifact|permanent) deal (\d+|one|two|three|four|five|six|seven) damage to them$/, m => (num(m[1]) ? { k: 'unless_tp_dmg', n: num(m[1]) } : null)],
   // T326 (Mana Clash): its coin loop's own words (read/flip_coin.js clash: the flip_coin op runs the loop; these effects are rdBy)
+  // e2 (Craig Boone, Novac Guard): "… deals damage … to up to one target creature unless that creature's controller has ~ deal that
+  // much damage to them": that controller chooses: the same amount to them instead (effects.js runList unless_ctl_much)
+  [/^unless that creature'?s controller has (?:this creature|~|[a-z][a-z0-9' ,-]*?) deal that much damage to them$/, () => ({ k: 'unless_ctl_much' })],
   [/^each player who discarded a card this way$/, () => ({ k: 'disc_each' })],
   [/^if damage is prevented this way$/, () => ({ k: 'by_prevent' })],
   [/^when it deals excess damage this way$/, () => ({ k: 'excess_reflex' })],   // T326 (Unleash the Inferno): a reflexive trigger on the damage before it (effects.js REFLEX_IF, ctx.excessDealt)

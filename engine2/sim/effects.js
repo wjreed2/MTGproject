@@ -17024,7 +17024,10 @@ function runList0(g, list, ctx) {
       }
       if (!did) { ctx.prevDid = false; if (leaf) break; continue; }
       // (the effects after it that repeat the same "When you do" (Lockjaw's two creatures) belong to the same trigger)
-      const effs = leaf ? list.slice(list.indexOf(e)).map(x => { if (!reflexLeaf(x)) return x; const c = Object.assign({}, x, { condition: null }); COV.alias(c, x); return c; }) : e.sub;
+      // (e2 Craig Boone: an effect the data split off as reflexive (rdReflex) keeps a condition of its own that is not the "when you do":
+      // read/branch.js unless_ctl_much)
+      const ownCond = x => !!(x.rdReflex && x.condition && RB.kindOf(x.condition) === 'unless_ctl_much');
+      const effs = leaf ? list.slice(list.indexOf(e)).map(x => { if (!reflexLeaf(x)) return x; const c = Object.assign({}, x, { condition: ownCond(x) ? x.condition : null }); COV.alias(c, x); return c; }) : e.sub;
       const what = String(ctx.abilityText || e.text || '').replace(/^.*?\bwhen (?:you|they|that player) do(?:es)?,\s*/i, '');
       g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${what || 'its reflexive trigger'}`, { effects: effs, carry: Object.assign(carryOf(ctx), { reflexRun: true }), evt: ctx.evt });
       ctx.prevDid = true; any = true; if (leaf) break; continue;
@@ -17155,6 +17158,22 @@ function runList0(g, list, ctx) {
       const took = h.isHuman && h.pilot.chooseMay ? !!h.pilot.chooseMay(h, ctx, `have ${ctx.src.def.name} deal ${n} damage to you`) : !!(h.pilot.chooseUnlessDamage && h.pilot.chooseUnlessDamage(h, ctx, { n, src: ctx.src, card }));
       if (took) { g.note(`    ${h.name} has ${ctx.src.def.name} deal ${n} damage to them`); g.damageOpp(opp, n, { src: ctx.src, damage: true }); ctx.skipNext = true; ctx.prevDid = false; any = true; continue; }
       ctx.prevDid = true; continue;
+    }
+    // e2 (Craig Boone, Novac Guard; read/branch.js unless_ctl_much): "… deals N damage to up to one target creature unless that
+    // creature's controller has ~ deal that much damage to them": the target chosen as it goes on the stack; as it resolves, that
+    // creature's controller chooses: N damage to them from the source, or the damage to the creature
+    if (e.op === 'damage' && e.condition && RB.kindOf(e.condition) === 'unless_ctl_much') {
+      if (!e._noCond) { const it = Object.assign({}, e, { condition: null }); COV.alias(it, e); Object.defineProperty(e, '_noCond', { value: it, enumerable: false }); }
+      const it = e._noCond;
+      if (ctx.announcing) { if (!reflexLeaf(e)) run(g, [it], ctx); ctx.prevDid = false; continue; }   // (a reflexive one: its target chosen as that trigger goes on the stack)
+      if (ctx.picked && !ctx.picked.has(it) && ctx.picked.has(e)) ctx.picked.set(it, ctx.picked.get(e));   // (chosen for this effect as it went on the stack: the announce walk)
+      const tg = ((ctx.picked && ctx.picked.get(it)) || [])[0], h = tg && tg.zone === 'battlefield' && legalTarget(g, tg, ctx) ? tg.home || g : null;
+      const n = h && ctx.src ? Math.max(0, F.quantity(g, e.n, ctx, null) | 0) : 0;
+      if (h && n > 0 && !h.eliminated) {
+        const took = h.isHuman && h.pilot.chooseMay ? !!h.pilot.chooseMay(h, ctx, `have ${ctx.src.def.name} deal ${n} damage to you (instead of to ${tg.def.name})`) : !!(h.pilot.chooseUnlessDamage && h.pilot.chooseUnlessDamage(h, ctx, { n, src: ctx.src, card: tg }));
+        if (took) { g.note(`    ${h.name} has ${ctx.src.def.name} deal ${n} damage to them`); if (h === g) g.damageYou(n, ctx.src); else g.damageOpp(g.opps.find(p => p.game === h), n, { src: ctx.src, damage: true }); ctx.prevDid = true; any = true; continue; }
+      }
+      if (run(g, [it], ctx)) any = true; continue;
     }
     // e2 (Krenko's Buzzcrusher; read/branch.js each_died): the effect once for each permanent of the kind the destroy before it put
     // into a graveyard, with that permanent's controller as it was destroyed as "its controller" (ctx.thatController)

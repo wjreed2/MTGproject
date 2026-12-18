@@ -2559,6 +2559,7 @@ function evalRd(g, rd, ctx, src) {
     case 'tax_may': return true;
     case 'died_way': return !!(ctx && ctx.died && ctx.died.length);
     case 'revealed_you': return !!(ctx && ctx.revealedYou);   // T226
+    case 'unless_ctl_much': return false;   // e2 (Craig Boone): the choice is effects.js runList's; nobody has chosen to take it
     case 'each_died': { if (!ctx) return undefined; const kd = rd.kind; return (ctx.died || []).some(o => o && o.def && (kd === 'permanent' || (o.def.types && o.def.types.has && o.def.types.has(kd)))); }   // e2 (Krenko's Buzzcrusher): any to do it for (effects.js runList runs it once each)
     case 'way': {   // P33f: what the step before recorded, of the kind named (read/branch.js wayOf)
       if (!ctx) return undefined;

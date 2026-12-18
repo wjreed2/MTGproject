@@ -530,7 +530,9 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   // the damage effect before it in the same ability ("…to target creature and 2 damage to that creature's controller", "…It
   // deals 4 damage instead"): a link, not a field (the handler reads that effect's targets)
   if (prev) Object.defineProperty(rd, 'after', { value: prev, enumerable: false, configurable: true });
-  const W = words || own;
+  // e2 (Craig Boone): "… to up to one target creature unless that creature's controller has ~ deal that much damage to them": the
+  // way out is the condition's (read/branch.js unless_ctl_much; effects.js runList), not this damage's amount
+  const W = (words || own).replace(/ unless that creature'?s controller has [a-z0-9' ,-]+? deal that much damage to them\.?$/, '');
   // T218: the static "... assigns combat damage equal to its toughness rather than its power" filed as damage (Ancient
   // Lumberknot): Game#combatPower plays it (read/restriction.js byToughness / byToughnessGt)
   if (/\bassigns combat damage equal to its toughness rather than its power\b/.test(own + ' ' + at) && /^(?:each creature you control(?: with toughness greater than its power)?|each creature) assigns\b/.test(at)) { rd.form = 'by'; rd.by = 'combat'; return rd; }
