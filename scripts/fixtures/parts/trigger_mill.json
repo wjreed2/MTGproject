@@ -38,7 +38,7 @@
 {"card":"Nihilith","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Nihilith:mill:read"}}]},
 {"card":"Vulturous Zombie","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Vulturous Zombie:mill:read"}}]},
 {"card":"Quest for Ancient Secrets","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Quest for Ancient Secrets:mill:read"}}]},
-{"card":"Lo and Li, Royal Advisors","variation":"its mill-event head is not read: words:trigger:mill (a tail)","steps":[{"expect":{"read":"trig:Lo and Li, Royal Advisors:mill:unread"}}]},
+{"card":"Lo and Li, Royal Advisors","variation":"its mill-event head is read: the mill half of 'discards a card or mills one or more cards' (the discard half is read/trigger_discard.js's)","steps":[{"expect":{"read":"trig:Lo and Li, Royal Advisors:mill:read"}}]},
 {"card":"Creeping Chill","variation":"its mill-event head is not read: words:trigger:mill (a tail)","steps":[{"expect":{"read":"trig:Creeping Chill:mill:unread"}}]},
 {"card":"Countryside Crusher","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Countryside Crusher:mill:read"}}]},
 {"card":"Soulcipher Board // Cipherbound Spirit","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Soulcipher Board // Cipherbound Spirit:mill:read"}}]}]}

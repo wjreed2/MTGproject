@@ -606,7 +606,8 @@ function actionKw(name) {
       if (k === 'triggers' && a.trigger && (a.trigger.event === 'mill' ? name === 'mill' : a.trigger.event === 'scry_or_surveil' && name !== 'mill')) {
         const head = String(a.text || '').split(',')[0];
         if (!verb.test(head) && !/from (?:your|their|a) library/i.test(head)) continue;   // the data's event label for another head ("from anywhere")
-        const t = R.trigger(rec, def); if (!t || t.unread) return { unread: head };
+        // (T326, Lo and Li: a mill head the trigger reader reads beyond P46's forms, read/trigger_mill.js: "discards a card or mills one or more cards")
+        const t = R.trigger(rec, def); if ((!t || t.unread) && !(name === 'mill' && (() => { const tm = require('./trigger_mill').read(rec); return tm && !tm.unread; })())) return { unread: head };
         n++;
       }
     }

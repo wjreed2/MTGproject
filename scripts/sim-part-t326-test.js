@@ -17709,5 +17709,20 @@ row('Futurist Operative: tapped, a 1/1 Human Citizen that cannot be blocked; unt
   check('attacking (tapped): not blocked, 1 damage', h.you.life === l0 - 1, [l0, h.you.life, H.log(/Futurist|block/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Lo and Li, Royal Advisors: "Whenever an opponent discards a card or mills one or more cards, put a +1/+1 counter on each Advisor
+// you control." (the data's two records: read/trigger_discard.js and read/trigger_mill.js, the mill half once per batch))
+console.log('Lo and Li: an opponent mills four (one counter), discards a card (one more)');
+row('Lo and Li, Royal Advisors: a counter for an opponent\'s mill and for a discard', () => {
+  const H = mk({ me: ['Lo and Li, Royal Advisors'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op'); const ll = H.put('me:Lo and Li, Royal Advisors'); ll.sick = false; H.settle();
+  const cnt = () => (ll.counters && ll.counters['+1/+1']) || 0;
+  const r = H.activate('me:Lo and Li, Royal Advisors', 0, { pool: ['U', 'C', 'C'], aim: 'player:op' });
+  const opMilled = h.you.graveyard.length >= 4;
+  check('op milled four: one counter', !!r && opMilled && cnt() === 1, [r, h.you.graveyard.length, cnt(), H.log(/./, 6)]);
+  const c = h.you.hand[0] || h.you.library[0]; if (c.zone !== 'hand') { h.move(c, 'hand'); h.flush(); }
+  h.discard(c); H.settle();
+  check('op discards a card: one more', cnt() === 2, [cnt(), H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
