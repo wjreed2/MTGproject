@@ -18080,5 +18080,18 @@ for (const mana of [true, false]) row('Descendant of Storms: ' + (mana ? 'paid: 
   else check('nothing', ctr === 0 && !spirit, [ctr, spirit]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Deadeye Tracker: "{1}{B}, {T}: Exile two target cards from an opponent's graveyard. This creature explores." (read/explore.js:
+// the exile, then the source explores))
+console.log("Deadeye Tracker: exiles Hill Giant and Gray Ogre from op's graveyard; explores: the top Forest to hand");
+row("Deadeye Tracker: two cards from op's graveyard exiled, then it explores", () => {
+  const H = mk({ me: ['Deadeye Tracker', 'Forest'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const dt = H.put('me:Deadeye Tracker'); dt.sick = false;
+  const hg = H.put('op:Hill Giant', 'graveyard'), og = H.put('op:Gray Ogre', 'graveyard');
+  const f = H.find('me:Forest'); if (f.zone !== 'library') g.move(f, 'library'); g.you.library.splice(g.you.library.indexOf(f), 1); g.you.library.unshift(f); H.settle();
+  H.activate('me:Deadeye Tracker', 0, { pool: ['B', 'C'] });
+  check("both exiled from op's graveyard", hg.zone === 'exile' && og.zone === 'exile', [hg.zone, og.zone, H.log(/Deadeye|exile/i, 6)]);
+  check('explored: the Forest to hand', f.zone === 'hand', [f.zone, H.log(/explore|reveal/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
