@@ -168,6 +168,8 @@ const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment:
 function grantStatic(ch, rd, src) {
   if (!rd || offPermanent(rd)) return;
   if (rd.form === 'hexproof_from') { const c = rd.hexFrom === 'chosen' ? src && src.chosenColor : rd.hexFrom; if (c) (ch.hexFrom = ch.hexFrom || []).push(c); return; }
+  // T326 (Traveler's Cloak): landwalk of the land type its source chose (none chosen: nothing)
+  if (rd.walkChosen) { const t = src && src.chosenLandType; if (t) ch.keywords.add(String(t).toLowerCase() + 'walk'); return; }
   ch.keywords.add(rd.kw);
   if (rd.form === 'protection') {
     const plural = t => (/(?:f|fe)$/.test(t) ? t.replace(/fe?$/, 'ves') : /(?:s|x|ch|sh)$/.test(t) ? t + 'es' : t + 's');      // table.protHits reads "from <Type>s" as a creature type
@@ -1589,7 +1591,7 @@ class Game {
         if (h) { this.looked(h.you.hand.slice(), 'hand', this); this.note(`    ${obj.def.name}: looks at ${h.name}'s hand (${h.you.hand.length})`); }
         obj.chosenName = this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c, h ? { nameFrom: h, seenHand: h.you.hand.slice() } : undefined) : null; if (obj.chosenName) this.note(`    ${obj.def.name}: chooses the name ${obj.chosenName}`); }
       else if (c.kind === 'card_name') { obj.chosenName = this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c) : null; if (obj.chosenName) this.note(`    ${obj.def.name}: chooses the name ${obj.chosenName}`); }
-      else if (c.kind === 'basic_land_type') { const t = this.pilot.chooseBasicLandType ? this.pilot.chooseBasicLandType(this, c.whose === 'enchanted' ? obj.attachedTo || null : obj, { src: obj, own: c.whose !== 'enchanted' }) : null; obj.chosenLandType = t ? String(t).toLowerCase() : null; if (obj.chosenLandType) this.note(`    ${obj.def.name}: chooses ${obj.chosenLandType}`); else this.skip(obj.def.name, 'basic land type as it enters: none chosen'); }   // read by change_type (sp.chosenL 'src')
+      else if (c.kind === 'basic_land_type') { const t = this.pilot.chooseBasicLandType ? this.pilot.chooseBasicLandType(this, c.whose === 'enchanted' ? obj.attachedTo || null : c.whose === 'walk' ? null : obj, c.whose === 'walk' ? { src: obj, walk: true } : { src: obj, own: c.whose !== 'enchanted' }) : null; obj.chosenLandType = t ? String(t).toLowerCase() : null; if (obj.chosenLandType) this.note(`    ${obj.def.name}: chooses ${obj.chosenLandType}`); else this.skip(obj.def.name, 'basic land type as it enters: none chosen'); }   // read by change_type (sp.chosenL 'src')
       // T326 day C (Dauntless Bodyguard): "As this creature enters, choose another creature you control": that object, kept with the
       // move count it had (a new object is not the chosen one, 400.7); the AI keeps its most valuable creature safe
       else if (c.kind === 'own_creature') { const cands = this.bf.filter(o => o !== obj && !o.phasedOut && this.isCreature(o));

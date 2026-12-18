@@ -20248,5 +20248,24 @@ for (const land of [false, true]) row(`Seven of Nine with only ${land ? 'Islands
   check(`Seven of Nine: Mind Stone has ${land ? 'no' : 'two'} charge counters`, ((ms.counters || {}).charge || 0) === (land ? 0 : 2), [ms.counters, H.log(/Seven|charge|counter/i, 6)]);
   check('Seven of Nine: no gaps', H.skips().length === 0, H.skips());
 });
+
+// (Traveler's Cloak: "As this Aura enters, choose a land type. / When this Aura enters, draw a card. / Enchanted creature has
+// landwalk of the chosen type." read/choose.js whose 'walk' (the AI names the type the opponents' lands have most), read/
+// grant_keyword.js walkChosen, Game grantStatic: that walk.)
+console.log("Traveler's Cloak: choose a land type as it enters, draw a card; enchanted creature has landwalk of the chosen type");
+row("Traveler's Cloak on my Gray Ogre, op with two Swamps: swamp chosen, a card drawn, op's Hill Giant can't block it, op2's can", () => {
+  const H = mk({ me: ["Traveler's Cloak", 'Gray Ogre', 'Island', 'Island'], op: ['Hill Giant', 'Swamp', 'Swamp'], op2: ['Hill Giant', 'Forest'] }, { ai: true, cards });
+  const ogre = H.put('me:Gray Ogre'); H.put('op:Swamp'); H.put('op:Swamp'); const hg = H.put('op:Hill Giant'); H.put('op2:Forest'); const hg2 = H.put('op2:Hill Giant');
+  const hand0 = H.G('me').you.hand.length;
+  H.cast("me:Traveler's Cloak", { aim: ogre, pool: ['U', 'C', 'C'] }); H.settle();
+  const cl = H.G('me').bf.find(o => o.def.name === "Traveler's Cloak");
+  check("Traveler's Cloak: on Gray Ogre", !!cl && cl.attachedTo === ogre, [cl && cl.attachedTo && cl.attachedTo.def.name]);
+  check("Traveler's Cloak: swamp chosen", !!cl && cl.chosenLandType === 'swamp', cl && cl.chosenLandType);
+  check("Traveler's Cloak: a card drawn", H.G('me').you.hand.length === hand0 + 1, [hand0, H.G('me').you.hand.length]);
+  check('Gray Ogre has swampwalk', H.G('me').chars(ogre).keywords.has('swampwalk'), [...H.G('me').chars(ogre).keywords]);
+  check("op's Hill Giant (Swamps) can't block it", !H.t.canBlock(H.G('op'), hg, H.G('me'), ogre));
+  check("op2's Hill Giant (no Swamp) can", !!H.t.canBlock(H.G('op2'), hg2, H.G('me'), ogre));
+  check("Traveler's Cloak: no gaps", H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
