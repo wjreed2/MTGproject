@@ -4617,9 +4617,16 @@ const OPS = {
           if (o === ctx.src) ctx.src = n;
           ctx.last = [n]; T.settle(); return true;
         }
+        // T326 (Fateful Handoff): the spell's own target ("target artifact or creature you control"), chosen as it is cast; the draw
+        // before it counts its mana value (filter.js stat of 'target'), so this effect owns the choice
+        if (rd.of === 'picked' && ctx.announcing) {
+          const f = (e.target && e.target.object) || { types: ['creature'] };
+          chosen(g, e, ctx, () => g.bf.filter(o => o.zone === 'battlefield' && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx)).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0)).slice(0, 1));
+          return false;
+        }
         if (ctx.announcing) return false;
         // P25b: "equipped creature" (the creature this Equipment is attached to), "it" (what the ability acted on)
-        const o = rd.of === 'evt' ? ctx.evt && ctx.evt.obj : (rd.of === 'equipped' || rd.of === 'enchanted') ? src && src.zone === 'battlefield' && src.attachedTo && src.attachedTo.zone === 'battlefield' ? src.attachedTo : null : rd.of === 'last' ? (ctx.last || [])[0] : src;
+        const o = rd.of === 'evt' ? ctx.evt && ctx.evt.obj : (rd.of === 'equipped' || rd.of === 'enchanted') ? src && src.zone === 'battlefield' && src.attachedTo && src.attachedTo.zone === 'battlefield' ? src.attachedTo : null : rd.of === 'picked' ? [...((ctx.picked && ctx.picked.values()) || [])].flat().find(x => x && x.def && !x.kind) || null : rd.of === 'last' ? (ctx.last || [])[0] : src;
         if (!o || o.zone !== 'battlefield') return false;
         const from = o.home || g;
         let to = null;

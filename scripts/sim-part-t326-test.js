@@ -19880,5 +19880,31 @@ for (const ai of [true, false]) row(`Sphinx of Foresight: revealed, scry 3 at yo
   check('scried 3 at your first upkeep', H.log(/scr(?:y|ies) 3|scry 3/i, 8).length >= 1, H.log(/scr|Sphinx/i, 8));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Jwari Shapeshifter: you may have it enter as a copy of any Ally creature on the battlefield');
+row('Jwari Shapeshifter: copies an Ally, not a bigger non-Ally', () => {
+  const H = mk({ me: ['Jwari Shapeshifter'], op: ['Kazandu Blademaster', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('op:Kazandu Blademaster'); H.put('op:Craw Wurm'); H.settle();
+  H.cast('me:Jwari Shapeshifter', { pool: ['U', 'C'] }); H.settle();
+  const j = me.bf.find(o => /Kazandu Blademaster|Jwari/.test(o.def.name));
+  check('entered as a copy of Kazandu Blademaster', !!j && j.def.name === 'Kazandu Blademaster', [H.bf('me'), H.log(/copy|Jwari/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Jwari Shapeshifter: no Ally on the battlefield: itself, a 0/0, dies', () => {
+  const H = mk({ me: ['Jwari Shapeshifter'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('op:Craw Wurm'); H.settle();
+  H.cast('me:Jwari Shapeshifter', { pool: ['U', 'C'] }); H.settle();
+  check('not a Craw Wurm; the 0/0 died', !H.bf('me').includes('Craw Wurm') && H.z('me', 'graveyard').includes('Jwari Shapeshifter'), [H.bf('me'), H.z('me', 'graveyard')]);
+});
+console.log('Fateful Handoff: draw cards equal to the mana value of target artifact or creature you control; an opponent gains control of it');
+row('Fateful Handoff', () => {
+  const H = mk({ me: ['Fateful Handoff', 'Craw Wurm', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('me:Craw Wurm'); H.settle();
+  for (let i = 0; i < 8; i++) H.put('me:Hill Giant', 'library');
+  const l0 = me.you.library.length;
+  H.cast('me:Fateful Handoff', { pool: ['B', 'C', 'C', 'C'], aim: 'me:Craw Wurm' }); H.settle();
+  check('drew six (Craw Wurm\'s mana value; the Handoff itself also leaves the library to be cast)', l0 - me.you.library.length === 7, [l0, me.you.library.length]);
+  check('an opponent controls Craw Wurm', !me.bf.some(o => o.def.name === 'Craw Wurm') && (H.bf('op').includes('Craw Wurm') || H.bf('op2').includes('Craw Wurm')), [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

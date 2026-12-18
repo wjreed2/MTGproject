@@ -431,7 +431,7 @@ function family(s) {
   if ((m = /^(.+?) (power|toughness|mana value)$/.exec(s)) && whoOf(m[1].trim())) { const of = whoOf(m[1].trim()); return { what: 'stat', stat: STAT[m[2]], of, lki: of !== 'target' }; }
   // "Elenda's power": the card's own name (no article, not a player, not a group)
   if ((m = /^([a-z0-9][a-z0-9 ,.-]*)'s (power|toughness)$/.exec(s)) && !/^(?:each|target|another|an?|the|that|those|this|defending|attacking|equipped|enchanted|its|their|your|his|her)\b/.test(m[1])) return { what: 'stat', stat: STAT[m[2]], of: 'self', named: true, lki: true };
-  if ((m = /^the (power|toughness|mana value) of (.+)$/.exec(s))) { const w = m[2].replace(/^the /, ''); const of = /^discarded card$/.test(w) ? 'discarded' : /^target creature/.test(w) ? 'target' : /^(?:sacrificed|exiled|that) /.test(w) ? 'that' : null; if (of) return { what: 'stat', stat: STAT[m[1]], of, lki: of !== 'target' }; }
+  if ((m = /^the (power|toughness|mana value) of (.+)$/.exec(s))) { const w = m[2].replace(/^the /, ''); const of = /^discarded card$/.test(w) ? 'discarded' : /^target (?:creature|artifact or creature|creature or artifact)\b/.test(w) ? 'target' : /^(?:sacrificed|exiled|that) /.test(w) ? 'that' : null; if (of) return { what: 'stat', stat: STAT[m[1]], of, lki: of !== 'target' }; }
   // T303 (Inscription of Abundance: "Target player gains X life, where X is the greatest power among creatures they control"): the
   // player the effect is about (perPlayer: effects.js lifeAmount gives ctx.tpNow per seat; filter.js counts that player's)
   if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness|mana value) among ((?:other )?[a-z ,\/-]+?) (?:they control|that player controls)$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: m[3] + ' you control', tpAmong: true, perPlayer: true, t22: true };
@@ -1013,6 +1013,7 @@ const OWN = [
   r => r.what === 'evtPips',
   r => r.what === 'lostLifeStart',
   r => r.what === 'enterLifePaid',
+  r => r.what === 'stat' && r.of === 'target' && r.stat === 'mv',   // T326 (Fateful Handoff: filter.js quantity, the chosen target's mana value)
   r => r.what === 'chosenColoursOf',
   r => r.what === 'roll',
   r => /^(?:x is )?the number of (?:non-?land )?cards milled this way$/.test(r.base || core(r.words || '')),   // a mill trigger's own card (filter.js quantity0, one event per card)

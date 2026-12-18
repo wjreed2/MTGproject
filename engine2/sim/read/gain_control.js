@@ -94,6 +94,9 @@ function readWords0(s0, at, def) {
   // e2 (Aminatou, the Fateshifter −6): "Choose left or right. Each player gains control of all nonland permanents other than ~
   // controlled by the next player in the chosen direction": every seat at once, each list fixed before any changes hands
   if (/^choose left or right\. each player gains control of all nonland permanents other than (?:~|this planeswalker) controlled by the next player in the chosen direction$/.test(s)) return { form: 'rotate', dur: 'perm' };
+  // T326 (Fateful Handoff): "Draw cards equal to the mana value of target artifact or creature you control. An opponent gains control
+  // of that permanent.": the spell's target, to an opponent chosen as it resolves (not a target)
+  if (/^an opponent gains control of that permanent$/.test(s) && /^draw cards equal to the mana value of target [a-z ]+ you control\. an opponent gains control of that permanent\.?$/.test(lc(at).trim())) return { form: 'give', to: 'chosen_opp', of: 'picked', dur: 'perm', ownQual: true };
   // T326 (Desertion): "If an artifact or creature spell is countered this way, put that card onto the battlefield under your control
   // instead of into its owner's graveyard": the counter's destination (read/counter_spell.js dest 'bf_you', Table#counter)
   if (/^put that card onto the battlefield under your control instead of into its owner'?s graveyard$/.test(s) && /\bspell is countered this way, put that card onto the battlefield under your control instead\b/.test(lc(at))) return { form: 'by', by: 'counter_spell' };
