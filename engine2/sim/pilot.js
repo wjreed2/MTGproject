@@ -1831,6 +1831,8 @@ function makePilot(options) {
     chooseBottom(g, n) { return g.you.hand.slice().sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n); },
     /** "Pay any amount of life. If you do, draw that many cards" (Necrodominance): fill the hand to its maximum, keeping 15 life and half of it. */
     chooseLifeToPay(g, ctx) {
+      // T326: "As this artifact enters, pay any amount of life" (Phyrexian Processor: the token's size): down to 20 life, at most 10
+      if (ctx && ctx.entering) return Math.max(0, Math.min(10, g.you.life - 20));
       const want = Math.max(0, (g.maxHandSize ? g.maxHandSize() : 7) - g.you.hand.length);
       const spare = Math.max(0, Math.min(g.you.life - 15, Math.floor(g.you.life / 2)));
       return Math.min(want, spare, Math.max(0, g.you.library.length - 3));

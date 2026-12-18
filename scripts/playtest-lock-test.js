@@ -665,7 +665,10 @@ console.log('reading check');
   check('"when this creature is turned face up" (filed as transforms) is read', st('transforms', 'When this creature is turned face up, draw a card.') === 'draw,trigger:transforms');
   check('"whenever a permanent you control is turned face up" is read', st('turned_face_up', 'Whenever a permanent you control is turned face up, draw a card.') === 'draw,trigger:turned_face_up');
   check('"when equipped creature transforms" is read', st('transforms', 'When equipped creature transforms, draw a card.') === 'draw,trigger:transforms');
-  check('"transforms or enters transformed" adds words:trigger:transforms', st('transforms', 'Whenever a permanent you control transforms or a permanent you control enters transformed, draw a card.') === 'draw,trigger:transforms,words:trigger:transforms');
+  // (T326: "a permanent you control transforms or a permanent you control enters transformed" is read, read/trigger_face.js entersTf,
+  // played in scripts/sim-part-t326-test.js Corruption of Towashi; "this creature enters transformed" alone is still not)
+  check('"transforms or enters transformed" (the same subject twice) is read', st('transforms', 'Whenever a permanent you control transforms or a permanent you control enters transformed, draw a card.') === 'draw,trigger:transforms');
+  check('"this creature enters transformed" adds words:trigger:transforms', st('transforms', 'Whenever this creature enters transformed, draw a card.') === 'draw,trigger:transforms,words:trigger:transforms');
   check('two heads joined by "and whenever" add words:trigger:turned_face_up', st('turned_face_up', 'Whenever another Detective you control enters and whenever a Detective you control is turned face up, draw a card.') === 'draw,trigger:turned_face_up,words:trigger:turned_face_up');
 }
 {

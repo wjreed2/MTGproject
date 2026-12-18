@@ -25,7 +25,8 @@
 //   mv.n      may also be { q: amount } ("with mana value X or less, where X is the number of Faeries you control")
 //   hasX      "spell with {X} in its mana cost"; notFromHand "spell that wasn't cast from its owner's hand"
 //   dest      where the countered card goes: 'graveyard' (default) | 'exile' | 'top' | 'bottom' | 'choice' (top or
-//             bottom, its owner's library, chosen by the counterspell's controller) | 'hand'
+//             bottom, its owner's library, chosen by the counterspell's controller) | 'hand' | 'bf_you' (T326 Desertion:
+//             onto the battlefield under the counterspell's controller's control)
 //   notCounter true for "exile target spell" filed as a counter (Mindbreak Trap): the spell is exiled, not countered
 //             (701.6), so "can't be countered" does not stop it
 //   unread    the words, when not understood
@@ -249,6 +250,7 @@ function classify(e, rd, w0, a) {
 function destOf(t) {
   t = lc(t);
   if (!/\binstead\b/.test(t)) return null;
+  if (/^put (?:that card|it) onto the battlefield under your control instead of into its owner'?s graveyard\.?$/.test(t)) return 'bf_you';   // T326 (Desertion: Table#counter)
   if (/\bexile\b/.test(t)) return 'exile';
   if (/\bhand\b/.test(t)) return 'hand';
   if (/\btop or bottom\b|\bon the top or bottom\b/.test(t)) return 'choice';

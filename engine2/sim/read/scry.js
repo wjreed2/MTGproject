@@ -26,6 +26,9 @@ function readWords(w, op, e, a) {
     if (vm) return { form: op, who: 'you_and_voted', voted: require('./vote').votedWords(w), n: 'data', may: !!vm[1] }; }
   // e2 (Boing!): "scry a number of cards equal to the result": the die just rolled (filter.js the result, ctx.dice)
   if (op === 'scry' && /^scry a number of cards equal to the result$/.test(String(w || '').trim().replace(/\.$/, ''))) return { form: op, who: 'you', n: 'data', may: false };
+  // T326 (Sphinx of Foresight): "You may reveal this card from your opening hand. If you do, scry 3 at the beginning of your first
+  // upkeep.": a delayed scry made before the game (Game#openingHandActions: its branch's sub at your first upkeep)
+  if (op === 'scry' && /^if you do, scry (?:\d+|one|two|three|four|five) at the beginning of your first upkeep$/.test(String(w || '').trim().replace(/\.$/, '')) && /^you may reveal this card from your opening hand\. if you do, scry \w+ at the beginning of your first upkeep\.?$/.test(lc(a && a.text).trim())) return { form: op, who: 'you', n: 'data', may: false, opening: true };
   let s = require('./mill').clauseOf(w, new RegExp('\\b' + verb + '\\b'), e, a);
   if (s == null) return null;
   s = s.replace(/,$/, '');

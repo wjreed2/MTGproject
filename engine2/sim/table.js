@@ -1100,7 +1100,14 @@ class Table {
     if (by && !nc) by._emit('countered_spell', { obj, controller: 'you' });
     if (item.copy) return true;                                   // a copy just ceases to exist
     const dest = (opts && opts.dest) || 'graveyard';
-    let to = dest, bottom = false;
+    // T326 (Desertion): "put that card onto the battlefield under your control instead": the counterspell's controller's, a
+    // permanent card only (a copy is gone above); another player's card comes over as Game#borrow's stand-in
+    if (dest === 'bf_you' && by && obj.def.isPermanent) {
+      if (by === g) g.move(obj, 'battlefield'); else { const p = by.borrow(g, obj, 'quiet'); if (p) by.move(p, 'battlefield'); }
+      g.note(`    ${obj.def.name} enters the battlefield under ${by.name}'s control instead`);
+      return true;
+    }
+    let to = dest === 'bf_you' ? 'graveyard' : dest, bottom = false;
     if (dest === 'top' || dest === 'bottom' || dest === 'choice') { to = 'library'; bottom = dest === 'bottom' || (dest === 'choice' && !(by && by.pilot.tuckOnTop ? by.pilot.tuckOnTop(by, obj, g) : by === g)); }
     // a commander: to the graveyard first, its owner then chooses (903.9a, commanderChoice); to exile, a hand or a library its
     // owner may put it into the command zone instead (903.9a/b: Game#move, commanderInstead)

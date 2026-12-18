@@ -888,6 +888,7 @@ function announce(g, list, ctx) {
         if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'as_is') { walk(e.sub || [], depth + 1); continue; }   // T326 (Band Together): its damage's targets
         if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'lead') { walk(leadSubs(e), depth + 1); continue; }   // P25b
         if (e.op === 'repeat_for_each' && e.rdReflex) break;   // T34: the reflexive trigger's own repeat (The Balrog of Moria): chosen later
+        if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'per_counter') { walk(perCounterSubs(g, e, ctx), depth + 1); continue; }   // T326 (Quarantine Field)
         if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'per_opp') { const tw = g.thatOpp; try { for (const [p, l] of perOppSubs(g, e, ctx)) { g.thatOpp = p; walk(l, depth + 1); } } finally { g.thatOpp = tw; } continue; }
         // T226: "Choose another target artifact creature you control. When that creature dies this turn, return it …" (Cryptek):
         // the effect's own target, a creature on the battlefield, chosen now (runList's whenDies takes it from ctx.picked)
@@ -2307,6 +2308,10 @@ function connive(g, e, ctx, rd) {
   for (const o of objs) {
     const h = (o.zone === 'battlefield' && o.home) || (o.stolen && o.stolen.from) || g;
     if (h.eliminated) continue;
+    // T326 (Leader, Super-Genius): "If a creature you control would connive, instead you draw a card, then that creature connives":
+    // one card first for each such permanent its controller has (each replaces the connive once, 616.1)
+    { const pre = h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && !x.neutered && !x.faceDown && require('./read/draw').connivePre(x.def)).length;
+      if (pre) { g.note(`    ${h.name} draws ${pre} first (would connive)`); h.draw(pre, { src: ctx.src }); } }
     g.note(`    ${o.def.name} connives${n !== 1 ? ' ' + n : ''}`);
     h.draw(n, { src: ctx.src }); if (h !== g) h.flush();
     const picks = h.pilot.chooseDiscard(h, Math.min(n, h.you.hand.length)) || [];
@@ -4408,6 +4413,29 @@ const OPS = {
       if (n < 2) return false;
       const val = list => list.reduce((k, o) => k + (o.def.mv || 0) + 1, 0), at = (h, d) => seats[(seats.indexOf(h) + d + n) % n];
       const lists = d => new Map(seats.map(h => [h, at(h, d).bf.filter(o => !o.def.isLand && o !== ctx.src)]));
+      // T326 (rd.one: Inniaz, Order of Succession): one permanent of that kind from the next seat's, chosen by each player (the
+      // best for themselves) or all by you (the best for you, the least for the others); then they all change hands at once
+      if (rd.one) {
+        const fit = o => o.zone === 'battlefield' && !o.phasedOut && (rd.one === 'creature' ? (o.home || g).isCreature(o) : !o.def.isLand);
+        const pool = d => new Map(seats.map(h => [h, at(h, d).bf.filter(fit)]));
+        const worth = o => (o.def.mv || 0) + ((o.home || g).isCreature(o) ? Math.max(0, (o.home || g).chars(o).power) : 0);
+        const best = l => l.slice().sort((x, y) => worth(y) - worth(x))[0] || null, least = l => l.slice().sort((x, y) => worth(x) - worth(y))[0] || null;
+        const dir = rd.dir === 'right' ? 'right' : g.pilot.chooseLeftRight ? g.pilot.chooseLeftRight(g, ctx.src) : (worth(best(pool(1).get(g)) || { def: {} }) >= worth(best(pool(-1).get(g)) || { def: {} }) ? 'left' : 'right');
+        if (rd.dir === 'choose') g.note(`    ${g.name} chooses ${dir}`);
+        const P = pool(dir === 'right' ? -1 : 1), picks = [];
+        const order = rd.chooser === 'each' ? seats.slice(seats.indexOf(g)).concat(seats.slice(0, seats.indexOf(g))) : seats;
+        const ordered = rd.chooser === 'each' && dir === 'right' ? [g].concat(order.slice(1).reverse()) : order;
+        for (const h of ordered) {
+          const l = P.get(h); if (!l.length) continue;
+          const who = rd.chooser === 'you' ? g : h, dflt = who === h ? best(l) : least(l);
+          const prompt = `${cardName(ctx)}: choose ${rd.one === 'creature' ? 'a creature' : 'a nonland permanent'} ${h.name} gains control of`;
+          const o = (who.isHuman && who.pilot.chooseCards ? [].concat(who.pilot.chooseCards(who, l, 1, null, prompt) || []).find(x => l.includes(x)) : null) || dflt;
+          if (o) { picks.push([h, o]); g.note(`    ${who.name} chooses ${o.def.name} for ${h.name}`); }
+        }
+        let did = false;
+        for (const [h, o] of picks) if (o.zone === 'battlefield' && (o.home || g) !== h && h.takeControl(o, {})) did = true;
+        return did;
+      }
       const L = lists(1), R = lists(-1);
       const dir = g.pilot.chooseLeftRight ? g.pilot.chooseLeftRight(g, ctx.src) : (val(L.get(g)) >= val(R.get(g)) ? 'left' : 'right');
       const M = dir === 'right' ? R : L; g.note(`    ${g.name} chooses ${dir}`);
@@ -9214,6 +9242,7 @@ const OPS = {
       const list = e._once || Object.defineProperty(e, '_once', { value: (e.sub || []).map(x => { const c = Object.assign({}, x, { text: x.text || e.text }, x.target && x.target.object ? { target: Object.assign({}, x.target, { object: Object.assign({}, x.target.object, { all: true }) }) } : {}); COV.alias(c, x); return c; }), enumerable: false })._once;
       return run(g, list, ctx);
     }
+    if (rd.form === 'per_counter') { ctx.parentText = e.text || ctx.parentText; return run(g, perCounterSubs(g, e, ctx), ctx); }   // T326 (Quarantine Field)
     if (rd.form === 'per_opp') {
       // T6: "… you may exile it. When you do, for each opponent, …" (The Balrog of Moria; the data gives no branch): only if the
       // action before it was done (603.12)
@@ -11339,6 +11368,27 @@ function leadSubs(e) {
   const l = (e.sub || []).map((x, i) => { if (i) { if (x.target && x.target.object && x.target.object.text) return x; const c = Object.assign({}, x, { target: { who: 'any', object: { types: ['creature'], text: 'those creatures' } } }); COV.alias(c, x); return c; } const c = Object.assign({}, x, { text: e.rd.subText }); delete c.rd; COV.alias(c, x); return c; });
   Object.defineProperty(e, '_lead', { value: l, enumerable: false });
   return l;
+}
+/**
+ * T326 read/repeat_for_each.js 'per_counter' ("for each isolation counter on it, exile up to one target …", Quarantine Field): the sub
+ * once per such counter on the source as the ability goes on the stack (fixed then: ctx.perCounterN), each copy its own "up to one
+ * target", none a permanent an earlier copy chose. The copies are kept on the effect, so resolution finds their targets again.
+ */
+function perCounterSubs(g, e, ctx) {
+  const memo = e._perCtr || Object.defineProperty(e, '_perCtr', { value: [], enumerable: false })._perCtr;
+  const nm = ctx.perCounterN = ctx.perCounterN || new Map();
+  if (!nm.has(e)) { const src = ctx.src; nm.set(e, src && src.zone === 'battlefield' ? ((src.counters || {})[e.rd.kind] || 0) : 0); }
+  const n = nm.get(e);
+  Object.defineProperty(e, '_pcCtx', { value: ctx, enumerable: false, writable: true, configurable: true });
+  while (memo.length < n) {
+    const i = memo.length, x = (e.sub || [])[0], f0 = x.target.object;
+    const f1 = Object.assign({}, f0, { pred: (gg, o, s2) => { const c = e._pcCtx, pk = c && c.picked; if (pk) for (let j = 0; j < i; j++) if ([].concat(pk.get(memo[j]) || []).includes(o)) return false; return !f0.pred || f0.pred(gg, o, s2); } });
+    const c = Object.assign({}, x, { target: Object.assign({}, x.target, { object: f1 }) });
+    if (x.rd) Object.defineProperty(c, 'rd', { value: x.rd, enumerable: false, writable: true, configurable: true }); else delete c.rd;
+    COV.alias(c, x);
+    memo.push(c);
+  }
+  return memo.slice(0, n);
 }
 function perOppSubs(g, e, ctx) {
   const memo = e._perOpp || Object.defineProperty(e, '_perOpp', { value: new Map(), enumerable: false })._perOpp;
@@ -15369,8 +15419,10 @@ function lifeOp(g, e, ctx) {
     }
     case 'any_amount': {
       // "You may pay any amount of life. If you do, draw that many cards." (Necrodominance): the pilot names it (the person, at a live table)
+      // (T326 rd.entering, Phyrexian Processor: the amount stays with the permanent; pilot.chooseLifeToPay names it)
       const k = Math.max(0, Math.min(g.lifeFrozen() ? 0 : g.you.life, Math.floor(g.pilot.chooseLifeToPay ? g.pilot.chooseLifeToPay(g, ctx) : 0)));
       ctx.amount = k;
+      if (rd.entering && ctx.src) ctx.src.enterLifePaid = k;
       if (k <= 0) { g.note('    pays no life'); return false; }
       g.loseLife(k, { pay: true }); g.note(`    pays ${k} life`);
       return true;

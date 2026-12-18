@@ -3814,6 +3814,7 @@ class Game {
           if (rdFc.unread) { if (TFACE.EVENTS.has(event)) this.skip(src.def.frontName || src.def.name, 'transform / face-up trigger not read: ' + rdFc.unread); continue; }
           if (!rdFc.hear.includes(event)) continue;
           if (!onBf && !(rec.gy && src.zone === 'graveyard')) continue;   // T313: a graveyard trigger (Deathmist Raptor) hears it from there
+          if (rdFc.entersTf && event === 'etb' && !(evt.obj && evt.obj.frontDef)) continue;   // T326: "enters transformed": its back face up (712.14a)
           if (!TFACE.fits(this, rdFc, evt, src, F)) continue;
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
@@ -10633,6 +10634,16 @@ class Game {
       this.note(`${o.def.name} is revealed from the opening hand`);
       const g = this, effs = r.a.effects || [], text = r.a.text, f = () => { if (!g.eliminated && !g.over) g.queueDelayed(o, text, { effects: effs }); };
       (this.table ? this.table.nextUpkeep : (this.atUpkeep = this.atUpkeep || [])).push(f);
+    }
+    // T326 (Sphinx of Foresight): "You may reveal this card from your opening hand. If you do, scry 3 at the beginning of your first
+    // upkeep." (a static the data files around a branch; read/scry.js opening): revealed, its scry made for this player's first upkeep
+    for (const o of this.you.hand.slice()) for (const r of o.def.statics || []) {
+      const br = r.a && (r.a.effects || []).length === 1 && r.a.effects[0].op === 'branch' ? r.a.effects[0] : null, sub = br && br.sub || [];
+      if (!sub.length || !sub.every(x => x && x.op === 'scry' && (x.rd || require('./read/scry').read(x, r.a, o.def) || {}).opening)) continue;
+      if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: o }, `Reveal ${o.def.name} from your opening hand`)) continue;
+      this.note(`${o.def.name} is revealed from the opening hand`);
+      const g = this, text = r.a.text;
+      (this.atUpkeep = this.atUpkeep || []).push(() => { if (!g.eliminated && !g.over) g.queueDelayed(o, text, { effects: sub }); });
     }
     // T326 (Chancellor of the Tangle): "…at the beginning of your first main phase of the game, …" (read/trigger_main_phase.js
     // rd.opening): the trigger made for this player's first precombat main phase (g.atMain, key null: due at the first one)

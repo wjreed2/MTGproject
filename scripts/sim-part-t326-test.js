@@ -19632,5 +19632,253 @@ row('Grim Harvest: no mana for the recover cost: exiled', () => {
   check('exiled', H.z('me', 'exile').includes('Grim Harvest'), [H.z('me', 'exile'), H.z('me', 'graveyard'), H.log(/recover/, 3)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Heirloom Mirror // Inherited Fiend: draw, mill, a ritual counter; with three or more, remove them and transform; the Fiend exiles creature cards from graveyards');
+row('Heirloom Mirror', () => {
+  const H = mk({ me: ['Heirloom Mirror // Inherited Fiend', 'Hill Giant', 'Craw Wurm'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); const hm = H.put('me:Heirloom Mirror // Inherited Fiend'); H.settle();
+  for (let i = 0; i < 6; i++) H.put('me:Hill Giant', 'library');
+  H.put('me:Craw Wurm', 'hand'); me.phase = 'main1';
+  const life = me.you.life, hand = me.you.hand.length;
+  H.activate('me:Heirloom Mirror // Inherited Fiend', 0, { pool: ['C'] }); H.settle();
+  check('paid 1 life, discarded, drew, milled, one ritual counter', me.you.life === life - 1 && me.you.hand.length === hand && H.z('me', 'graveyard').length >= 2 && (hm.counters || {}).ritual === 1, [life, me.you.life, hand, me.you.hand.length, H.z('me', 'graveyard'), hm.counters]);
+  check('not transformed yet', /Heirloom Mirror/.test(hm.def.name), hm.def.name);
+  hm.counters.ritual = 2; hm.tapped = false; H.put('me:Craw Wurm', 'hand');
+  H.activate('me:Heirloom Mirror // Inherited Fiend', 0, { pool: ['C'] }); H.settle();
+  check('third counter: removed and transformed into Inherited Fiend', /^Inherited Fiend/.test(hm.def.name) && !(hm.counters || {}).ritual && me.isCreature(hm), [hm.def.name, hm.counters, H.log(/transform/i, 3)]);
+  const og = H.put('op:Hill Giant', 'graveyard'); me.you.pool.length = 0; hm.sick = false;
+  H.activate('me:Inherited Fiend', 0, { pool: ['B', 'C', 'C'], aim: 'op:Hill Giant' }); H.settle();
+  check('the Fiend exiled the creature card and got a +1/+1 counter', H.z('op', 'exile').includes('Hill Giant') && (hm.counters || {})['+1/+1'] === 1, [H.z('op', 'exile'), hm.counters, H.log(null, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Heirloom Mirror: sorcery speed', () => {
+  const H = mk({ me: ['Heirloom Mirror // Inherited Fiend', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); const hm = H.put('me:Heirloom Mirror // Inherited Fiend'); H.settle(); H.put('me:Craw Wurm', 'hand'); me.you.pool.push('C');
+  me.phase = 'upkeep';
+  check('not in the upkeep', !me.activatable(hm, hm.def.activated[0]));
+});
+console.log('Corruption of Towashi: incubate 4; a permanent you control transforms (or enters transformed): you may draw, once each turn');
+row('Corruption of Towashi', () => {
+  const H = mk({ me: ['Corruption of Towashi', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me');
+  for (let i = 0; i < 5; i++) H.put('me:Hill Giant', 'library');
+  H.cast('me:Corruption of Towashi', { pool: ['U', 'U', 'U', 'U', 'U'] }); H.settle();
+  const inc = me.bf.find(o => o.isToken && /Incubator/.test(o.def.name));
+  check('an Incubator token with four +1/+1 counters', !!inc && (inc.counters || {})['+1/+1'] === 4, [H.bf('me'), inc && inc.counters]);
+  const hand0 = me.you.hand.length;
+  H.put('me:Hill Giant'); H.settle();
+  check('a permanent entering (not transformed): no draw', me.you.hand.length === hand0, [hand0, me.you.hand.length]);
+  me.you.pool.length = 0; for (const m of ['C', 'C']) me.you.pool.push(m);
+  const info = me.activatable(inc, inc.def.activated[0]); if (info) { me.activate(inc, inc.def.activated[0], info); H.settle(); }
+  check('the Incubator transformed into a Phyrexian; drew a card', me.isCreature(inc) && me.you.hand.length === hand0 + 1, [inc.def.name, me.you.hand.length, H.log(/Corruption|transform/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Corruption of Towashi: only once each turn', () => {
+  const H = mk({ me: ['Corruption of Towashi', 'Corruption of Towashi', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me');
+  for (let i = 0; i < 5; i++) H.put('me:Hill Giant', 'library');
+  H.cast('me:Corruption of Towashi', { pool: ['U', 'U', 'U', 'U', 'U'] }); H.settle();
+  H.cast('me:Corruption of Towashi', { pool: ['U', 'U', 'U', 'U', 'U'] }); H.settle();
+  const incs = me.bf.filter(o => o.isToken && /Incubator/.test(o.def.name)), hand0 = me.you.hand.length;
+  for (const inc of incs) { me.you.pool.length = 0; me.you.pool.push('C', 'C'); const info = me.activatable(inc, inc.def.activated[0]); if (info) { me.activate(inc, inc.def.activated[0], info); H.settle(); } }
+  check('two transformed, two Corruptions: each draws once (2 cards, not 4)', incs.length === 2 && incs.every(o => me.isCreature(o)) && me.you.hand.length === hand0 + 2, [incs.length, me.you.hand.length - hand0, H.log(/draw/i, 6)]);
+});
+row('Corruption of Towashi: a permanent entering transformed (back face up) draws', () => {
+  const H = mk({ me: ['Corruption of Towashi', 'Hill Giant', 'Heirloom Mirror // Inherited Fiend'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me');
+  for (let i = 0; i < 5; i++) H.put('me:Hill Giant', 'library');
+  H.put('me:Corruption of Towashi'); H.settle();
+  const hm = H.put('me:Heirloom Mirror // Inherited Fiend', 'graveyard'); H.settle();
+  const hand0 = me.you.hand.length;
+  hm.frontDef = hm.def; hm.def = hm.def.backDef; me.move(hm, 'battlefield'); H.settle();
+  check('Inherited Fiend entered transformed: drew a card', /Inherited Fiend/.test(hm.def.name) && hm.zone === 'battlefield' && me.you.hand.length === hand0 + 1, [hm.def.name, hm.zone, me.you.hand.length - hand0]);
+});
+console.log('Quarantine Field: enters with X isolation counters; for each, exile up to one target nonland permanent an opponent controls until it leaves');
+row('Quarantine Field: X=2 exiles two different permanents; they return when it leaves', () => {
+  const H = mk({ me: ['Quarantine Field'], op: ['Hill Giant', 'Craw Wurm', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'), op = H.G('op'); H.put('op:Hill Giant'); H.put('op:Craw Wurm'); H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Quarantine Field', { x: 2, pool: ['W', 'W', 'W', 'W', 'W', 'W'] }); H.settle();
+  const qf = me.bf.find(o => o.def.name === 'Quarantine Field');
+  check('two isolation counters', !!qf && (qf.counters || {}).isolation === 2, qf && qf.counters);
+  const ex = H.z('op', 'exile');
+  check('two permanents exiled, one left', ex.length === 2 && H.bf('op').length === 1, [ex, H.bf('op')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+  me.move(qf, 'graveyard'); H.settle();
+  check('they returned when it left', H.z('op', 'exile').length === 0 && H.bf('op').length === 3, [H.z('op', 'exile'), H.bf('op')]);
+});
+row('Quarantine Field: X=3 with only one opponent permanent: one exiled', () => {
+  const H = mk({ me: ['Quarantine Field'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Quarantine Field', { x: 3, pool: ['W', 'W', 'W', 'W', 'W', 'W', 'W', 'W'] }); H.settle();
+  check('Hill Giant exiled', H.z('op', 'exile').join() === 'Hill Giant', [H.z('op', 'exile'), H.bf('op')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Quarantine Field: X=1 across two opponents', () => {
+  const H = mk({ me: ['Quarantine Field'], op: ['Hill Giant'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const me = H.G('me'); H.put('op:Hill Giant'); H.put('op2:Craw Wurm'); H.settle();
+  H.cast('me:Quarantine Field', { x: 1, pool: ['W', 'W', 'W', 'W'] }); H.settle();
+  check('one exiled', H.z('op', 'exile').length + H.z('op2', 'exile').length === 1, [H.z('op', 'exile'), H.z('op2', 'exile')]);
+});
+console.log("Ulamog's Despoiler: as it enters, you may put two cards your opponents own from exile into their graveyards; if you do, four +1/+1 counters");
+row("Ulamog's Despoiler: two exiled opponent cards: processed, enters with four counters", () => {
+  const H = mk({ me: ["Ulamog's Despoiler"], op: ['Hill Giant', 'Craw Wurm', 'Shock'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('op:Hill Giant', 'exile'); H.put('op:Craw Wurm', 'exile'); H.put('op:Shock', 'exile'); H.settle();
+  H.cast("me:Ulamog's Despoiler", { pool: ['C', 'C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const ud = me.bf.find(o => o.def.name === "Ulamog's Despoiler");
+  check('two of op\'s exiled cards went to op\'s graveyard', H.z('op', 'graveyard').length === 2 && H.z('op', 'exile').length === 1, [H.z('op', 'graveyard'), H.z('op', 'exile')]);
+  check('four +1/+1 counters', !!ud && (ud.counters || {})['+1/+1'] === 4, ud && ud.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Ulamog's Despoiler: only one exiled opponent card: none processed, no counters", () => {
+  const H = mk({ me: ["Ulamog's Despoiler", 'Hill Giant'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('op:Hill Giant', 'exile'); H.put('me:Hill Giant', 'exile'); H.settle();
+  H.cast("me:Ulamog's Despoiler", { pool: ['C', 'C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const ud = me.bf.find(o => o.def.name === "Ulamog's Despoiler");
+  check('nothing processed (your own exiled card does not count)', H.z('op', 'exile').length === 1 && H.z('me', 'exile').length === 1, [H.z('op', 'exile'), H.z('me', 'exile')]);
+  check('no counters', !!ud && !(ud.counters || {})['+1/+1'], ud && ud.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Cryptid Inspector: a face-down permanent you control enters, or it or another permanent you control is turned face up: a +1/+1 counter on it');
+row('Cryptid Inspector', () => {
+  const H = mk({ me: ['Cryptid Inspector', 'Fathom Seer', 'Hill Giant', 'Island x2'], op: ['Fathom Seer'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ci = H.put('me:Cryptid Inspector'); H.settle();
+  const c0 = () => (ci.counters || {})['+1/+1'] || 0;
+  H.put('me:Hill Giant'); H.settle();
+  check('a face-up permanent entering: no counter', c0() === 0, ci.counters);
+  const fs = g.you.library.find(o => o.def.name === 'Fathom Seer') || g.you.hand.find(o => o.def.name === 'Fathom Seer');
+  g.putFaceDown(fs, 'morph'); g.move(fs, 'battlefield'); H.settle();
+  check('a face-down permanent of yours entered: one counter', c0() === 1, [ci.counters, H.log(/Cryptid/, 4)]);
+  g.turnFaceUp(fs, 'morph'); H.settle();
+  check('another permanent of yours turned face up: two counters', c0() === 2, [ci.counters, H.log(/Cryptid|face up/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Cryptid Inspector: an opponent's face-down permanent entering does not count", () => {
+  const H = mk({ me: ['Cryptid Inspector'], op: ['Fathom Seer'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const ci = H.put('me:Cryptid Inspector'); H.settle();
+  const fs = op.you.library.find(o => o.def.name === 'Fathom Seer') || op.you.hand.find(o => o.def.name === 'Fathom Seer');
+  op.putFaceDown(fs, 'morph'); op.move(fs, 'battlefield'); H.settle();
+  check('no counter', !(ci.counters || {})['+1/+1'], ci.counters);
+});
+console.log('Order of Succession: choose left or right; each player chooses a creature controlled by the next player in that direction and gains control of it');
+row('Order of Succession: each takes one creature from the next seat, all at once', () => {
+  const H = mk({ me: ['Order of Succession', 'Hill Giant'], op: ['Craw Wurm', 'Serra Angel'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const me = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  H.put('me:Hill Giant'); H.put('op:Craw Wurm'); H.put('op:Serra Angel'); H.put('op2:Hill Giant'); H.settle();
+  me.pilot.chooseLeftRight = () => 'left';
+  H.cast('me:Order of Succession', { pool: ['U', 'U', 'U', 'U'] }); H.settle();
+  const seats = me.table.games.filter(h => !h.eliminated), nx = seats[(seats.indexOf(me) + 1) % seats.length];
+  check('left: you took a creature from the next seat in turn order', me.bf.some(o => o.home === me && (o.stolen && o.stolen.from === nx)), [nx.name, H.bf('me'), H.log(/chooses|Order/, 6)]);
+  check('every player has gained one', [me, op, op2].every(h => h.bf.filter(o => o.stolen).length === 1), [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Order of Succession: the next player controls no creature: that player gets nothing from them', () => {
+  const H = mk({ me: ['Order of Succession', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('me:Hill Giant'); H.settle(); me.pilot.chooseLeftRight = () => 'right';
+  H.cast('me:Order of Succession', { pool: ['U', 'U', 'U', 'U'] }); H.settle();
+  check('one opponent took your Hill Giant, you took nothing', !H.bf('me').includes('Hill Giant') && (H.bf('op').includes('Hill Giant') || H.bf('op2').includes('Hill Giant')), [H.bf('me'), H.bf('op'), H.bf('op2')]);
+});
+console.log('Inniaz, the Gale Force: three or more of your fliers attack: each player gains control of a nonland permanent of your choice controlled by the player to their right');
+row('Inniaz, the Gale Force', () => {
+  const H = mk({ me: ['Inniaz, the Gale Force', 'Serra Angel x2', 'Shock'], op: ['Craw Wurm', 'Hill Giant'], op2: ['Hill Giant', 'Craw Wurm'] }, { ai: true, cards });
+  const me = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  const iz = H.put('me:Inniaz, the Gale Force'); const a1 = H.put('me:Serra Angel'); const a2 = H.put('me:Serra Angel');
+  H.put('op:Craw Wurm'); H.put('op:Hill Giant'); H.put('op2:Hill Giant'); H.put('op2:Craw Wurm'); H.settle();
+  for (const o of [iz, a1, a2]) o.sick = false;
+  H.turn('me', { attack: [['me:Inniaz, the Gale Force', 'op'], ['me:Serra Angel', 'op'], ['me:Serra Angel', 'op']] });
+  const seats = me.table.games.filter(h => !h.eliminated), right = h => seats[(seats.indexOf(h) - 1 + seats.length) % seats.length];
+  check('you took a Craw Wurm (the best) from the player to your right', me.bf.some(o => o.stolen && o.stolen.from === right(me) && o.def.name === 'Craw Wurm'), [right(me).name, H.bf('me'), H.log(/chooses/, 6)]);
+  check('each player gained one', [me, op, op2].every(h => h.bf.filter(o => o.stolen).length === 1), [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Inniaz: two fliers attacking: nothing', () => {
+  const H = mk({ me: ['Inniaz, the Gale Force', 'Serra Angel'], op: ['Craw Wurm'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const me = H.G('me'); const iz = H.put('me:Inniaz, the Gale Force'); const a1 = H.put('me:Serra Angel'); H.put('op:Craw Wurm'); H.put('op2:Hill Giant'); H.settle();
+  iz.sick = false; a1.sick = false;
+  H.turn('me', { attack: [['me:Inniaz, the Gale Force', 'op'], ['me:Serra Angel', 'op']] });
+  check('nobody gained control', ![H.G('me'), H.G('op'), H.G('op2')].some(h => h.bf.some(o => o.stolen)), [H.bf('me'), H.bf('op')]);
+});
+console.log("Desertion: counter target spell; an artifact or creature spell countered this way enters under your control instead");
+row('Desertion: a creature spell countered: it enters under your control', () => {
+  const H = mk({ me: ['Desertion'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.t.running = true;
+  const hg = H.cast('op:Hill Giant', { hold: true });
+  H.cast('me:Desertion', { aim: hg, keepTurn: true, hold: true, pool: ['U', 'U', 'C', 'C', 'C'] });
+  H.t.running = false; H.settle();
+  check('Hill Giant is on your battlefield, owned by op', g.bf.some(x => x.def.name === 'Hill Giant' && x.stolen && x.stolen.from === o) && !o.bf.some(x => x.def.name === 'Hill Giant'), [H.bf('me'), H.bf('op'), H.z('op', 'graveyard')]);
+  check('not in op\'s graveyard', !H.z('op', 'graveyard').includes('Hill Giant'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Desertion: an instant countered goes to the graveyard', () => {
+  const H = mk({ me: ['Desertion'], op: ['Shock'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.t.running = true;
+  const sh = H.cast('op:Shock', { hold: true, aim: 'me:Grizzly Bears', pool: ['R'] });
+  H.cast('me:Desertion', { aim: sh, keepTurn: true, hold: true, pool: ['U', 'U', 'C', 'C', 'C'] });
+  H.t.running = false; H.settle();
+  check('Shock countered into op\'s graveyard', H.z('op', 'graveyard').includes('Shock'), [H.z('op', 'graveyard'), H.log(/Shock|Desertion/, 5)]);
+});
+console.log('Phyrexian Processor: as it enters, pay any amount of life; {4}, {T}: an X/X Minion, X the life paid');
+row('Phyrexian Processor: the AI pays 10 of 40; the token is 10/10', () => {
+  const H = mk({ me: ['Phyrexian Processor'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); const l0 = me.you.life;
+  H.cast('me:Phyrexian Processor', { pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  const pp = me.bf.find(o => o.def.name === 'Phyrexian Processor');
+  check('paid 10 life as it entered', me.you.life === l0 - 10 && pp && pp.enterLifePaid === 10, [l0, me.you.life, pp && pp.enterLifePaid]);
+  H.activate('me:Phyrexian Processor', 0, { pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  const t = me.bf.find(o => o.isToken && /Minion/.test(o.def.name));
+  check('a 10/10 Minion', !!t && me.chars(t).power === 10 && me.chars(t).toughness === 10, t && [me.chars(t).power, me.chars(t).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Phyrexian Processor: the person names 3', () => {
+  const H = mk({ me: ['Phyrexian Processor'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); const l0 = me.you.life; me.pilot.chooseLifeToPay = () => 3;
+  H.cast('me:Phyrexian Processor', { pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  H.activate('me:Phyrexian Processor', 0, { pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  const t = me.bf.find(o => o.isToken && /Minion/.test(o.def.name));
+  check('paid 3; a 3/3', me.you.life === l0 - 3 && !!t && me.chars(t).power === 3, [me.you.life, t && me.chars(t).power]);
+});
+row('Phyrexian Processor: at 20 life the AI pays nothing', () => {
+  const H = mk({ me: ['Phyrexian Processor'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); me.you.life = 20;
+  H.cast('me:Phyrexian Processor', { pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  check('no life paid', me.you.life === 20, me.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Leader, Super-Genius: a creature you control would connive: you draw a card first; at the beginning of combat on your turn, target creature you control connives');
+row('Leader, Super-Genius', () => {
+  const H = mk({ me: ['Leader, Super-Genius', 'Hill Giant', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); const ld = H.put('me:Leader, Super-Genius'); H.settle();
+  for (let i = 0; i < 6; i++) H.put('me:Hill Giant', 'library');
+  H.put('me:Craw Wurm', 'hand');
+  const lib0 = me.you.library.length;
+  H.turn('me', {});
+  // draw step 1 + Leader's replacement 1 + connive 1
+  check('drew three this turn (draw step, the replacement, the connive)', lib0 - me.you.library.length === 3, [lib0, me.you.library.length, H.log(/connive|draws/, 6)]);
+  check('connived: one discard', H.z('me', 'graveyard').length === 1, H.z('me', 'graveyard'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Leader: an opponent's creature conniving: no extra draw for you", () => {
+  const H = mk({ me: ['Leader, Super-Genius', 'Hill Giant'], op: ['Leader, Super-Genius', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'), op = H.G('op'); H.put('me:Leader, Super-Genius'); H.settle();
+  for (let i = 0; i < 4; i++) { H.put('me:Hill Giant', 'library'); H.put('op:Hill Giant', 'library'); }
+  H.put('op:Leader, Super-Genius'); H.settle();
+  const lm = me.you.library.length, lo = op.you.library.length;
+  H.turn('op', {});
+  check('op drew three; you drew none', lo - op.you.library.length === 3 && me.you.library.length === lm, [lo - op.you.library.length, lm - me.you.library.length]);
+});
+console.log('Sphinx of Foresight: revealed from the opening hand: scry 3 at the beginning of your first upkeep; your upkeep: scry 1');
+for (const ai of [true, false]) row(`Sphinx of Foresight: revealed, scry 3 at your first upkeep, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Sphinx of Foresight', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Sphinx of Foresight', 'hand'); H.settle();
+  for (let i = 0; i < 6; i++) H.put('me:Hill Giant', 'library');
+  if (!ai) H.ans.may = true;
+  g.openingHandActions(true);
+  check('revealed', H.log(/revealed from the opening hand/, 2).length === 1, H.log(/Sphinx/, 3));
+  H.turn('op', {});
+  check('no scry on an opponent\'s turn', !H.log(/scr(?:y|ies)/i, 5).length, H.log(/scr/i, 5));
+  H.turn('me', {});
+  check('scried 3 at your first upkeep', H.log(/scr(?:y|ies) 3|scry 3/i, 8).length >= 1, H.log(/scr|Sphinx/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
