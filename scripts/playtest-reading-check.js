@@ -371,6 +371,9 @@ function chosenPlayer(e, a) {
     if (e.op === 'scry' || e.op === 'draw' || e.op === 'discard') { const twin = (es, bs) => { for (let k = 0; k < (es || []).length; k++) { if (es[k] === e) return bs[k]; for (const f of ['sub', 'then', 'else']) { const r = Array.isArray(es[k] && es[k][f]) ? twin(es[k][f], bs[k][f]) : null; if (r) return r; } } return null; };
       const y = twin(a.effects, b.effects) || x, rs = require(path.join(ROOT, 'engine2', 'sim', 'read', e.op)).read(y, b, {});
       if (!!rs && !rs.unread && ((rs.who === 'that' && rs.thatIs === 'chosen') || (e.op === 'discard' && rs.who === 'chosen_opp'))) return true; }
+    // (T326, 18 Dec: Multiple Choice "you may choose a player. They return a creature they control to its owner's hand":
+    // read/bounce.js chosenPl, effects.js bounce: named as it resolves, no target; scripts/sim-part-t326-test.js)
+    if (e.op === 'bounce') { const rb = require(path.join(ROOT, 'engine2', 'sim', 'read', 'bounce')).read(x, b, null); if (rb && !rb.unread && rb.chosenPl) return true; }
     return chosenOpp(e, a, b, x); } catch (_) { return false; }
 }
 // t34 (12 Dec), target_invented: "Choose an opponent. You and that player each create an X/X green Treefolk creature token."

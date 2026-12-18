@@ -105,6 +105,9 @@ function classify(e, rd, w0, at, a, def) {
   rd.theirs = f.controller === 'opp' || /\bopponent|you don'?t control\b/.test(lc(f.text));
   rd.targets = /\btarget\b/.test(at);
   rd.thatPlayer = /\bthat player returns\b|\bthey return\b/.test(w);
+  // T326: "you may choose a player. They return a creature they control to its owner's hand" (Multiple Choice): no target; the
+  // caster names a player as it resolves (or no one), who returns one of their own, their choice (effects.js bounce chosenPl)
+  { const m = /^you may choose a player\. they return an? (creature|permanent|nonland permanent|artifact|enchantment|land) they control to its owner'?s? hand$/.exec(w); if (m) rd.chosenPl = m[1]; }
   { const m = /\breturn (?:up to )?(\w+) (?:other )?target\b/.exec(w); rd.n = (e.target && e.target.n_targets) || (m ? num(m[1]) : null) || null; }
   if (/\binstead\b/.test(w) && !(e.condition || rd.branchLead)) return unread(w);
   // "return three creatures you control to their owner's hand" (Dust Elemental): no target; that many of yours, chosen as it

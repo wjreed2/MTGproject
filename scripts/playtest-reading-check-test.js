@@ -409,5 +409,16 @@ console.log('T42: an opponent chosen, not targeted, by a reader that reads the s
   check('…an exile no reader reads that way: still target_invented', codes(ot, OT).split(',').includes('target_invented'), codes(ot, OT));
 }
 
+console.log('T43: a player chosen as it resolves for a bounce they make (target_invented)');
+{
+  const MC = "If X is 2, you may choose a player. They return a creature they control to its owner's hand.";
+  const bn = w => ({ op: 'bounce', target: { who: 'target_player', object: { types: ['creature'] }, n_targets: 1 }, zone_to: 'hand', text: w });
+  const mc = [ab(MC, [{ op: 'branch', condition: { text: 'If X is 2' }, sub: [bn("you may choose a player. They return a creature they control to its owner's hand.")], text: MC }])];
+  check('Multiple Choice: read/bounce.js chosenPl: not target_invented', !codes(mc, MC).split(',').includes('target_invented'), codes(mc, MC));
+  const TR = "They return a creature they control to its owner's hand.";
+  const tr = [ab(TR, [bn(TR)])];
+  check('…a bounce no player is chosen for: still target_invented', codes(tr, TR).split(',').includes('target_invented'), codes(tr, TR));
+}
+
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

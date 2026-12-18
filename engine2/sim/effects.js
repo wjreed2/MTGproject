@@ -9081,6 +9081,19 @@ const OPS = {
     // Spring): the branch held, so the plain effect after it does not happen too.
     const nx = ctx.next;
     if (nx && !nx.condition && /\binstead\b/i.test(e.text || '') && (e.sub || []).some(x => x.op === nx.op)) { const r = (ctx.parentText = e.text || ctx.parentText, run(g, e.sub || [], ctx)); ctx.skipNext = true; return r; }
+    // T326 (Multiple Choice): "If X is 4 or more, do all of the above.": every branch before it in its list, in order, each
+    // as if its own condition held (no sub of its own in the data)
+    if (!(e.sub || []).length && /,\s*do all of the above\.?$/i.test(String(e.text || '').trim())) {
+      if (ctx.announcing) return false;
+      const d = ctx.src && ctx.src.def, lists = [(ctx.rec && ctx.rec.a && ctx.rec.a.effects) || []].concat(d ? [d.effects || [], d.spellEffects || []].concat((d.abilities || []).map(a => (a && a.effects) || [])) : []);
+      const list = lists.find(l => l.includes(e));
+      if (!list) return skip(g, ctx, 'do all of the above: no list');
+      const before = list.slice(0, list.indexOf(e)).filter(x => x && x.op === 'branch' && x.condition);
+      if (!before.length) return skip(g, ctx, 'do all of the above: nothing above');
+      let did = false; ctx.parentText = e.text || ctx.parentText;
+      for (const b of before) did = run(g, b.sub || [], ctx) || did;
+      return did;
+    }
     ctx.parentText = e.text || ctx.parentText; return run(g, e.sub || [], ctx);
   },
   repeat_for_each(g, e, ctx) {
@@ -12556,6 +12569,26 @@ function removal(g, e, ctx, act) {
     return ctx.returnedWay.length > 0;
   }
   if (f.or_self && !f.types && !f.sub) { if (ctx.announcing) return false; if (ctx.src && ctx.src.zone === 'battlefield') { act(ctx.src); return true; } return false; }
+  // T326 (read/bounce.js chosenPl, Multiple Choice): the caster may name a player as it resolves; the AI names the opponent whose
+  // least such permanent is worth the most (no one when no opponent has one), the person is asked. That player returns one of
+  // their own, their choice (an AI gives up its least: tapped first, then the cheapest; the person is asked).
+  if (xr && xr.chosenPl) {
+    if (ctx.announcing) return false;
+    const own = Object.assign({}, f, { controller: null });
+    const least = h => h.bf.filter(o => o.zone === 'battlefield' && F.matches(h, own, o, null)).sort((x, y) => (y.tapped ? 1 : 0) - (x.tapped ? 1 : 0) || x.def.mv - y.def.mv);
+    const opps = (g.livingOpps ? g.livingOpps() : []).filter(p => p.game && !p.game.eliminated && least(p.game).length);
+    if (!opps.length) { g.note('    chooses no player'); return false; }
+    const worth = p => { const c = least(p.game)[0]; return c ? c.def.mv || 0 : -1; };
+    const ai = opps.slice().sort((a, b) => worth(b) - worth(a))[0];
+    const pick = g.isHuman && opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, cardName(ctx)) || ai : ai;
+    const og = pick.game, cands = least(og);
+    g.note(`    chooses ${og.name}`);
+    const c = cands.length > 1 && og.isHuman && og.pilot.chooseOwnTargets ? (og.pilot.chooseOwnTargets(og, cands, 1, { op: e.op, optional: false, src: ctx.src }) || [])[0] || cands[0] : cands[0];
+    if (!c) return false;
+    g.note(`    ${og.name} returns ${c.def.name}`);
+    act(c, og);
+    return true;
+  }
   // e2 (Blizzard Specter: "Whenever this creature deals combat damage to a player, … That player returns a permanent they control to
   // its owner's hand"): the data's target_player is the damaged player (thatOppOf), never a target (read/bounce.js thatPlayer)
   const dmgThat = e.target.who === 'target_player' && ctx.trigger && ctx.evt && xr && xr.thatPlayer && !xr.targets && /^(?:deal_combat_damage|deals_damage)$/.test(String((ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.trigger && ctx.triggerRec.a.trigger.event) || ''));

@@ -20736,5 +20736,42 @@ row("without Living Conundrum the same empty draw loses the game", () => {
   H.turn('me', {}); H.settle();
   check('tried to draw from an empty library: lost', g.drewEmpty || g.eliminated, [g.drewEmpty, g.eliminated]);
 });
+console.log('Multiple Choice: X=2: you may choose a player, they return a creature they control (their choice); X=4: all of the above');
+row("Multiple Choice X=2: I choose op, op returns its own least creature (Hill Giant, not Craw Wurm); nothing of mine", () => {
+  const H = mk({ me: ['Multiple Choice', 'Gray Ogre'], op: ['Hill Giant', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), go = H.put('me:Gray Ogre', 'battlefield'), hg = H.put('op:Hill Giant', 'battlefield'), cw = H.put('op:Craw Wurm', 'battlefield'); H.settle();
+  H.cast('me:Multiple Choice', { pool: ['U', 'C', 'C'], x: 2 }); H.settle();
+  check("op's Hill Giant back in op's hand, Craw Wurm stays", og.you.hand.includes(hg) && cw.zone === 'battlefield', [hg.zone, cw.zone, H.log(/Multiple|return|chooses/i, 6)]);
+  check('my Gray Ogre stays', go.zone === 'battlefield');
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Multiple Choice X=4: scry 1 and draw, op returns a creature, a 4/4 blue and red Elemental", () => {
+  const H = mk({ me: ['Multiple Choice'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), hg = H.put('op:Hill Giant', 'battlefield'); H.settle();
+  { const mc = H.find('me:Multiple Choice'); if (mc.zone !== 'hand') g.move(mc, 'hand'); } const h0 = g.you.hand.length;
+  H.cast('me:Multiple Choice', { pool: ['U', 'C', 'C', 'C', 'C'], x: 4 }); H.settle();
+  const el = g.bf.find(x => x.isToken && /Elemental/.test(x.def.name));
+  check('drew one', g.you.hand.length - h0 === 0, [g.you.hand.length - h0]);
+  check('Hill Giant returned', og.you.hand.includes(hg), [hg.zone]);
+  check('a 4/4 Elemental', !!el && g.chars(el).power === 4 && g.chars(el).toughness === 4, [el && g.chars(el).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Multiple Choice X=3: only a 4/4 Elemental (no draw, no bounce)", () => {
+  const H = mk({ me: ['Multiple Choice'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), hg = H.put('op:Hill Giant', 'battlefield'); H.settle();
+  { const mc = H.find('me:Multiple Choice'); if (mc.zone !== 'hand') g.move(mc, 'hand'); } const h0 = g.you.hand.length;
+  H.cast('me:Multiple Choice', { pool: ['U', 'C', 'C', 'C'], x: 3 }); H.settle();
+  const el = g.bf.filter(x => x.isToken && /Elemental/.test(x.def.name));
+  check('one 4/4 Elemental', el.length === 1 && g.chars(el[0]).power === 4, [el.length]);
+  check('no draw, Hill Giant stays', g.you.hand.length - h0 === -1 && hg.zone === 'battlefield', [g.you.hand.length - h0, hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Multiple Choice X=2 with no opposing creature: no player chosen, my Gray Ogre stays", () => {
+  const H = mk({ me: ['Multiple Choice', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.put('me:Gray Ogre', 'battlefield'); H.settle();
+  H.cast('me:Multiple Choice', { pool: ['U', 'C', 'C'], x: 2 }); H.settle();
+  check('Gray Ogre stays', go.zone === 'battlefield', [go.zone, H.log(/chooses|return/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
