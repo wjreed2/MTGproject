@@ -291,6 +291,8 @@ function classify(e, rd, w0, at, a, def) {
     const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1];
     let dr = null; try { dr = nx && nx.op === 'discard' ? require('./discard').read(nx, a, def) : null; } catch (_) { dr = null; }
     if (dr && !dr.unread && dr.revealN !== undefined) return set('by', { by: 'discard' });
+    let xr = null; try { xr = nx && nx.op === 'exile' ? require('./exile').read(nx, a, def) : null; } catch (_) { xr = null; }
+    if (xr && !xr.unread && xr.form === 'hand' && xr.revealN !== undefined) return set('by', { by: 'exile' });
     return unread(w);
   }
   // T326 (Psychotic Episode): "Target player reveals their hand and the top card of their library. You choose a card revealed
@@ -592,8 +594,9 @@ function classify(e, rd, w0, at, a, def) {
     const chosen = / cards? of the chosen type\b/.test(w);
     // T245: "a card that shares a creature type with that creature from among them" (Conjurer's Mantle): with the trigger's
     // creature (ctx.evt.obj), effects.js shareEvt
-    const shareEvt = / cards? that shares a creature type with that creature\b/.test(w) && !!(a && a.kind === 'triggered');
-    if (shareEvt) w = w.replace(/ (cards?) that shares a creature type with that creature\b/, ' $1');
+    // (T326: "… with it" in an enters trigger, Tajuru Paragon: the creature that entered, the event's too)
+    const shareEvt = / cards? that shares a creature type with (?:that creature|it)\b/.test(w) && !!(a && a.kind === 'triggered');
+    if (shareEvt) w = w.replace(/ (cards?) that shares a creature type with (?:that creature|it)\b/, ' $1');
     const w2 = w.replace(/ (cards?) of the chosen type\b/, ' $1').replace(/ and put the revealed cards into your hand$/, ' and put them into your hand');
     let p; try { p = RSL.pickWords((rd.may ? 'you may ' : '') + w2, {}); } catch (_) { p = { unread: w }; }
     if (chosen && p && !p.unread) { p.chosenType = true; if (p.find && p.find.any) p.find = { alts: [{ types: [], notTypes: [], subs: [], supers: [], notSupers: [], colours: [] }] }; }

@@ -591,7 +591,9 @@ function parse(def) {
     // ability's effects or a static of its line); none found, the cut is not read.
     if (rd.cut && (rd.cut.each || rd.cut.cond) && !rd.cut.eff && !rd.cut.f && !rd.cut.pc && !rd.cut.selfCtr) {
       const own = (a.effects || []).find(e => e && e.op === 'cost_reduction');
-      const st = own || all.filter(x => x && x !== a && x.kind !== 'activated').flatMap(x => x.effects || []).find(e => e && e.op === 'cost_reduction' && /^this ability costs/i.test(String(e.text || '')) && String(e.text || '').toLowerCase().includes((rd.cut.each || rd.cut.cond).slice(0, 20)));
+      // (T326, Thaumaton Torpedo: the data's effect holds "This ability costs {3} less to activate" and its condition the "if …":
+      // the static's whole line is matched)
+      const st = own || all.filter(x => x && x !== a && x.kind !== 'activated').flatMap(x => (x.effects || []).map(e => [e, x])).filter(([e, x]) => e && e.op === 'cost_reduction' && /^this ability costs/i.test(String(e.text || '') || String(x.text || '')) && (String(e.text || '') + ' ' + String((e.condition && e.condition.text) || '') + ' ' + String(x.text || '')).toLowerCase().includes((rd.cut.each || rd.cut.cond).slice(0, 20))).map(([e]) => e)[0];
       if (st) rd.cut.eff = st;
       else if (!rd.unread) rd.unread = 'this ability costs less: ' + (rd.cut.each || rd.cut.cond);
     }

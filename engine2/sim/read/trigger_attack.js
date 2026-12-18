@@ -144,6 +144,7 @@ function readHead(text, def, ev, keyword) {
   else if ((m = /^when (?:this [a-z]+|~) enters and (whenever .*\battacks?\b.*)$/.exec(l))) { rd.pair = 'etb'; l = m[1]; }
   // T218: a plural name ("Whenever Aang and Katara enter or attack", 201.5: the name is one object): its attack half
   if ((m = /^whenever ~ enter or attack(,.*)$/.exec(l))) { rd.pair = 'etb'; l = 'whenever ~ attacks' + m[1]; }
+  if ((m = /^whenever ~ attack(,.*)$/.exec(l))) l = 'whenever ~ attacks' + m[1];   // T326 (The Neutrinos: a plural name, one object)
   // the head ends at the first comma after its verb ("whenever a Samurai, Warrior, or Knight you control attacks, …")
   let head; { const ps = l.split(/,\s/); let i = 0; head = ps[0]; while (!/\battacks?\b|\battacked\b/.test(head) && i + 1 < ps.length) head += ', ' + ps[++i]; if (!/\battack/.test(head)) head = ps[0];
     // T326 (Path of Mettle): "… creatures that have first strike, double strike, vigilance, and/or haste, transform …": a keyword list

@@ -231,6 +231,11 @@ function readClause(c0, quotes, e, a, def, whole) {
   // (the name first: "… creature with haste named Vitu-Ghazi" (Awakening of Vitu-Ghazi), not a keyword's words)
   if ((m = /\bnamed ([^,.]+)$/.exec(rest))) { sp.named = c0.slice(c0.toLowerCase().lastIndexOf('named ') + 6).replace(/[.]+$/, '').replace(/,\s*it'?s still an? [a-z]+$/i, '').trim(); rest = rest.replace(m[0], ' '); }
   if (/\bin addition to (?:its|their|his|her) other (?:colors and |creature |land |card )?types\b/.test(rest)) addition = true;
+  // T326 (Tajuru Paragon: "~ is also a Cleric, Rogue, Warrior, and Wizard."): "is also" keeps its other types (205.1b), and the
+  // comma list of single type words is one description
+  { const al = /\b(is|are) also (an? )?([a-z'-]+(?:, [a-z'-]+)*,? and [a-z'-]+)$/.exec(rest.trim().replace(/[.]+$/, ''));
+    if (al) { addition = true; rest = rest.trim().replace(/[.]+$/, '').slice(0, al.index) + al[1] + ' also ' + (al[2] || '') + al[3].replace(/,? and /, ' ').replace(/, /g, ' '); } }
+  if (/\b(?:is|are) also\b/.test(rest)) addition = true;
   const colAdd = /\bin addition to (?:its|their|his|her) other colors\b/.test(rest);
   // loses all abilities (613.1f), with the types that go with them
   if ((m = /\b(?:and )?(?:it |they )?loses? all (other )?(?:abilities|card types and abilities|abilities, card types, and creature types|land types and abilities)\b/.exec(rest))) {

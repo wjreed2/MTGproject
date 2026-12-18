@@ -303,6 +303,11 @@ function readAll(e, text, def) {
   // the modes' words: bullets in the effect's own text or the ability's, whichever lines up
   let ws = null, head = '', cost = null;
   for (const t of [text, et]) { if (!ws && /•/.test(t)) { ws = modeWords(t, n); if (ws) head = t.split(/\s*•/)[0]; } }
+  // T326 (Cemetery Desecrator): the data files "When this creature enters or dies, …" twice, the bullets only on the enters copy: the
+  // card's text, when it holds one bulleted block and the effect's words start with that block's "choose …" head
+  if (!ws && def && def.text && (String(def.text).match(/\bchoose (?:one|two|one or both|one or more|up to one)\s*—/gi) || []).length === 1) {
+    const hm = /\b(choose (?:one|two|one or both|one or more|up to one)\s*—)/i.exec(String(def.text));
+    if (hm && lc(et).trim().startsWith(lc(hm[1]))) { const t = String(def.text).slice(hm.index); const w = /•/.test(t) ? modeWords(t, n) : null; if (w) { ws = w; head = t.split(/\s*•/)[0]; } } }
   if (!ws) for (const t of [text, et, def && def.text]) { const p = !ws && plusWords(t, n); if (p) { ws = p.words; head = p.head; cost = kws.has('tiered') || /\btiered\b/i.test(p.head) ? 'tiered' : 'spree'; } }
   // Seasons (pawprints): "Choose up to five {P} worth of modes. You may choose the same mode more than once." then "{P}{P} — …" lines
   if (!ws) { for (const t of [text, et, def && def.text]) { if (ws) break; const ls = String(t || '').split(/\n/).map(x => x.trim()).filter(x => /^(?:\{P\})+\s*[—–-]\s*/i.test(x)); const hm = /choose up to (one|two|three|four|five|six|seven|eight) \{P\} worth of modes\. you may choose the same mode more than once\./i.exec(String(t || ''));

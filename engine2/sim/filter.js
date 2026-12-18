@@ -199,6 +199,12 @@ function interpretText(text) {
     if (m && (TY.includes(m[1]) || ALL_SUBS.has(m[1]))) { const t = m[1], k = m[2];
       eat(/\b(?:an? )?([a-z]+) cards? or (?:an? )?cards? with ([a-z]+)\b/g, (g, o, src, ref) => { const h = o.home || g;
         return (TY.includes(t) ? [...(h.chars(o).types || o.def.types || [])].includes(t) : hasSub(h, o, t)) || kwOf(g, o, k, ref); }); } }
+  // T326: "legendary or Rat card" (Nashi, Moon's Legacy): either the supertype or the subtype (or card type)
+  { const m = /\blegendary or ([a-z]+) cards?\b/.exec(rest);
+    const TY = ['artifact', 'creature', 'enchantment', 'instant', 'land', 'planeswalker', 'sorcery', 'battle', 'kindred'];
+    const t = m && (TY.includes(m[1]) ? m[1] : ALL_SUBS.has(m[1]) ? m[1] : ALL_SUBS.has(m[1].replace(/s$/, '')) ? m[1].replace(/s$/, '') : null);
+    if (t) eat(/\blegendary or ([a-z]+) cards?\b/g, (g, o) => { const h = o.home || g;
+      return !!o.def.isLegendary || (TY.includes(t) ? [...(h.chars(o).types || o.def.types || [])].includes(t) : hasSub(h, o, t)); }); }
   // Tameshi: "noncreature permanents returned to hand" (an ltb event; the permanent is in a hand now).
   eat(/\b(?:are |is )?returned to (?:their owners?'? |its owner'?s |your |a )?hands?\b/g, (g, o) => o.zone === 'hand');
   eat(/\b(?:a player )?casts? their second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);   // Lotho: the spell is its caster's second this turn
@@ -1181,6 +1187,9 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'notAttacked') {   // T212 (Kratos): that player's creatures with no attack this turn
     const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp ? ctx.evt.opp.game : g.table ? g.table.active : g;
     if (!h) return null; return h.bf.filter(o => h.isCreature(o) && o.attackedKey !== h.turnKey).length; }
+  if (r.what === 'count' && r.count === 'ctlNotOwn') {   // T326 (Blim, read/amount.js): that player's permanents they don't own
+    const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : g;
+    if (!h) return null; return h.bf.filter(o => o.zone === 'battlefield' && !!o.stolen).length; }
   if (r.what === 'count' && r.count === 'hostCtlTapped') {   // T212 (Observed Stasis): tapped creatures the enchanted creature's controller controls
     const host = ctx && ctx.src && ctx.src.attachedTo; if (!host || host.zone !== 'battlefield') return null; const h = host.home || g; return h.bf.filter(o => o.tapped && h.isCreature(o)).length; }
   if (r.what === 'pctr' && r.whose === 'player') { const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; return h ? playerCounters(h, r.kind) : null; }   // T326 (read/amount.js: Whispering Specter)
@@ -2387,7 +2396,8 @@ function evalRd(g, rd, ctx, src) {
     case 'no_suspend': { const o = [].concat((ctx && ctx.last) || [], (ctx && ctx.exiled) || []).find(x => x && x.zone === 'exile'); return o ? !(o.home || g).hasSuspend(o) : undefined; }
     case 'cr_entered_last': return g.table ? (g.crEnteredLast || []).some(o => !rd.other || o !== src) : undefined;   // Table#_beginTurn
     case 'had_to_atk': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const h = o.home || g; return !!h.mustAttackNow(o); }
-    case 'atk_sub': { const l = g.attackersKey === g.turnKey ? g.attackersList || [] : []; return l.filter(o => (o.def.subLc || []).includes(rd.sub) || (o.def.changeling)).length >= rd.n; }   // Game: attackersList
+    // (T326, Thaumaton Torpedo: a changeling has every creature type only (702.73a), not an artifact type such as Spacecraft or Vehicle)
+    case 'atk_sub': { const l = g.attackersKey === g.turnKey ? g.attackersList || [] : []; const notCr = /^(?:spacecraft|vehicle|equipment|treasure|food|clue|aura|saga|planet)$/.test(rd.sub); return l.filter(o => (o.def.subLc || []).includes(rd.sub) || (o.def.changeling && !notCr)).length >= rd.n; }   // Game: attackersList
     case 'not_atk_you': { const ag = (ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.table && g.table.active) || null; if (!ag || ag === g) return undefined; const c = ag.combat; if (!c) return undefined; return !(c.declared || c.attackers || []).some(o => o.defending && o.defending.game === g); }
     case 'sub_bf_gy': { const has = o => (o.def.subLc || []).includes(rd.sub); return g.bf.filter(o => o !== src && has(o)).length + g.you.graveyard.filter(has).length >= rd.n; }   // 'other <sub>s you control plus <sub> cards in your graveyard'
     case 'warp_cast': { const o = itOf(g, ctx, src); return o ? o.warpedIn != null && o.warpedIn === (o.moves || 0) : undefined; }   // T326 (Full Bore)
