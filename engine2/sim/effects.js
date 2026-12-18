@@ -10226,7 +10226,7 @@ const OPS = {
       if (list.length) g.note(`    ${list.map(o => o.def.name).join(', ')}: the next time it would be destroyed this turn, its damage is removed instead`);
       return list.length > 0;
     }
-    for (const o of list) { o.regen = o.regen && o.regen.key === key ? { key, n: o.regen.n + 1 } : { key, n: 1 }; }
+    for (const o of list) { o.regen = o.regen && o.regen.key === key ? { key, n: o.regen.n + 1, thenCtl: o.regen.thenCtl } : { key, n: 1 }; if (rd.thenControl) (o.regen.thenCtl = (o.regen.thenCtl || []).slice()).push(g); }   // (T326 thenControl: Debt of Loyalty)
     if (list.length) g.note(`    regeneration shield on ${list.map(o => o.def.name).join(', ')}`);
     return list.length > 0;
   },

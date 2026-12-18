@@ -20098,5 +20098,23 @@ for (const life of [40, 12]) row(`Molten Influence on an opponent's Divination, 
   else check('countered: no damage, no cards', op.you.life === 12 && op.you.hand.length === h0 && op.you.graveyard.some(o => o.def.name === 'Divination'), [op.you.life, op.you.hand.length, h0, H.log(/Molten|Divination|damage|counter/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Debt of Loyalty: "Regenerate target creature. You gain control of that creature if it regenerates this way." (read/regenerate.js
+// thenControl; read/gain_control.js 'by'; Game#regenerate gives control as the shield is used))
+console.log('Debt of Loyalty: regenerate target creature; gain control of it if it regenerates this way');
+row("Debt of Loyalty (a person) on an opponent's Hill Giant, then Doom Blade: it regenerates and I gain control", () => {
+  const H = mk({ me: ['Debt of Loyalty', 'Doom Blade'], op: ['Hill Giant'], op2: [] }, { ai: false, cards });
+  const me = H.G('me'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Debt of Loyalty', { pool: ['W', 'W', 'C'], aim: 'op:Hill Giant' }); H.settle();
+  check('not mine yet', !me.bf.some(o => o.def.name === 'Hill Giant'), me.bf.map(o => o.def.name));
+  H.cast('me:Doom Blade', { pool: ['B', 'C'], aim: 'op:Hill Giant' }); H.settle();
+  check('it regenerated and is mine (tapped)', me.bf.some(o => o.def.name === 'Hill Giant' && o.tapped) && !H.G('op').bf.some(o => o.def.name === 'Hill Giant'), [hg.zone, me.bf.map(o => o.def.name), H.log(/Hill Giant|regenerat|control/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Debt of Loyalty: the shield never used: no control change', () => {
+  const H = mk({ me: ['Debt of Loyalty'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Debt of Loyalty', { pool: ['W', 'W', 'C'], aim: 'op:Hill Giant' }); H.settle();
+  check('still the opponent\'s', H.G('op').bf.some(o => o.def.name === 'Hill Giant') && !me.bf.some(o => o.def.name === 'Hill Giant'), me.bf.map(o => o.def.name));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
