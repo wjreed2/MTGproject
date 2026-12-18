@@ -1491,6 +1491,9 @@ function finishDef(def) {
     // the votes_finished event every seat hears when a vote ends (effects.js voteAt)
     // (Grudge Keeper, Model of Unity: filed as gains_ability_word_bonus)
     if (a.kind === 'triggered' && (!a.trigger || a.trigger.event === 'gains_ability_word_bonus') && /^whenever players finish voting, /i.test(String(a.text || '').trim())) a.trigger = { event: 'votes_finished', controller_scope: 'any', condition: null };
+    // T326 (Shrewd Storyteller): "Survival — At the beginning of your second main phase, if this creature is tapped, …" filed as
+    // gains_ability_word_bonus: the main phase trigger survival is (read/trigger_main_phase.js which 'second'; read/ability_word.js)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'gains_ability_word_bonus' && /^survival — at the beginning of your second main phase, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'main_phase', subject: null });
     // T326: "Whenever a player loses the game, put five +1/+1 counters on this creature." (Blood Tyrant) filed with no trigger and the
     // head as a branch around the steps: the player_lost event each seat left in the game hears (Table#eliminate)
     // T326 (Ramses, Assassin Lord): "Whenever a player loses the game, if they were attacked this turn by an Assassin you

@@ -18404,5 +18404,16 @@ for (const top of ['Hill Giant', 'Forest']) row(`Believe with ${top} on top`, ()
   check('Believe exiled', rb.zone === 'exile', rb.zone);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Shrewd Storyteller: "Survival — At the beginning of your second main phase, if this creature is tapped, put a +1/+1 counter on target
+// creature." filed as gains_ability_word_bonus (cards.js: the main_phase trigger))
+console.log('Shrewd Storyteller: attacked (tapped): a +1/+1 counter in my second main phase; stayed home (untapped): none');
+for (const attack of [true, false]) row(`Shrewd Storyteller ${attack ? 'attacked' : 'stayed home'}`, () => {
+  const H = mk({ me: ['Shrewd Storyteller'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ss = H.put('me:Shrewd Storyteller'); ss.sick = false; H.settle();
+  H.turn('me', attack ? { attack: [['me:Shrewd Storyteller', 'op']] } : { attack: [] });
+  const n = g.bf.reduce((k, o) => k + ((o.counters || {})['+1/+1'] || 0), 0);
+  check(attack ? 'one +1/+1 counter' : 'no counter', n === (attack ? 1 : 0), [n, ss.tapped, H.log(/Storyteller|counter|main/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
