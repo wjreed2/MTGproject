@@ -5641,6 +5641,11 @@ const OPS = {
     // Every wording decision is read once by read/put_counter.js (e.rd); this reads the fields only.
     const rd = RD_PC.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {};
     if (rd.unread) return skip(g, ctx, 'put_counter: ' + rd.unread);
+    if (rd.form === 'evt_obj') {   // T326 (Aegis of the Legion, read/put_counter.js): on the event's creature
+      if (ctx.announcing) return false;
+      const o = ctx.evt && ctx.evt.obj; if (!o || o.zone !== 'battlefield') return false;
+      const n = F.quantity(g, e.n, ctx, 1) || 1; (o.home || g).addCounter(o, rd.kind, n); g.note(`    ${n} ${rd.kind} counter${n > 1 ? 's' : ''} on ${o.def.name}`); return true;
+    }
     if (rd.form === 'enters_on') {   // T326 batch K (Phylactery Lich, read/put_counter.js): a permanent of that type you control, chosen as it enters
       if (ctx.announcing) return false;
       const cands = g.bf.filter(o => o !== ctx.src && !o.phasedOut && (rd.onType === 'permanent' || (rd.onType === 'creature' ? g.isCreature(o) : o.def.types.has(rd.onType))));
@@ -6052,6 +6057,7 @@ const OPS = {
     if (!o) return false;
     (o.home || g).addCounter(o, '+1/+1', 1);
     g.note(`    mentor: a +1/+1 counter on ${o.def.name}`);
+    g.emit('mentors', { obj: o, by: src, controller: 'you' });   // T326 (Aegis of the Legion: "whenever equipped creature mentors a creature")
     return true;
   },
   modular(g, e, ctx) {

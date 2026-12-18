@@ -18990,5 +18990,19 @@ row('Fear of Infinity: eerie from the graveyard', () => {
   check('the other door: the Room fully unlocked, Fear of Infinity back in hand', d2 && fi.zone === 'hand', [d2, fi.zone, H.log(/Fear|unlock|eerie/i, 5)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Aegis of the Legion: "Equipped creature gets +1/+1 and has mentor. / Whenever equipped creature mentors a creature, put a shield
+// counter on that creature." (read/trigger_attack.js mentorsHost; effects.js mentor emits 'mentors'))
+console.log('Aegis of the Legion on Hill Giant (4/4): it attacks with Memnite: mentor puts a +1/+1 counter on Memnite, then a shield counter');
+row('Aegis of the Legion: a shield counter on the mentored creature', () => {
+  const H = mk({ me: ['Aegis of the Legion', 'Hill Giant', 'Memnite'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const ae = H.put('me:Aegis of the Legion'), hg = H.put('me:Hill Giant'), mm = H.put('me:Memnite'); hg.sick = mm.sick = false;
+  ae.attachedTo = hg; g.dirty(); H.settle();
+  check('Hill Giant 4/4 with mentor', g.chars(hg).power === 4 && g.hasKw(hg, 'mentor'), [g.chars(hg).power]);
+  H.turn('me', { attack: [['me:Hill Giant', 'op2'], ['me:Memnite', 'op2']] });
+  check('Memnite: a +1/+1 counter and a shield counter', ((mm.counters || {})['+1/+1'] || 0) === 1 && ((mm.counters || {}).shield || 0) === 1, [mm.counters, H.log(/mentor|shield|Aegis/i, 5)]);
+  check('Hill Giant: no shield counter', !((hg.counters || {}).shield), hg.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

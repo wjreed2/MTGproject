@@ -201,6 +201,9 @@ function read(e, a, def, where, ptext, prev) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = e.rd = { key, form: 'put', kind: null };
   const t0 = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
+  // T326 (Aegis of the Legion: "Whenever equipped creature mentors a creature, put a shield counter on that creature."): the
+  // mentored creature (the 'mentors' event's object), not a target (effects.js put_counter evt_obj)
+  if (a && a.kind === 'triggered' && /^whenever equipped creature mentors a creature, put an? [a-z0-9+\/-]+ counter on that creature\.?$/.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim())) { rd.form = 'evt_obj'; rd.kind = lc(e.counter_kind); return rd; }
   // T326 (Centaur of Attention): "roll five six-sided dice and store those results on it" (o.storedDice, no counter) and "you may reroll
   // any number of this creature's stored results" (effects.js put_counter store_dice / reroll_stored; read/amount.js storedMode)
   { const m = /^roll (one|two|three|four|five|six|\d+) six-sided dice and store those results on it$/.exec(t0);
