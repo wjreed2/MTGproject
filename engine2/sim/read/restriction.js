@@ -1870,6 +1870,8 @@ function mblkCard(r, def) {
   const body = t.replace(new RegExp('^' + SUBJ + ' '), '');
   if (/^blocks each combat if able$/.test(body)) return { form: 'each', mblk: { who: 'self' } };
   if (/^must be blocked if able$/.test(body)) return { form: 'one', mblk: { lure: 'one' } };
+  // e2 (Nacatl War-Pride): "must be blocked by exactly one creature if able": one blocker if able, never more (Table#declareBlocks x.exact)
+  if (/^must be blocked by exactly one creature if able$/.test(body)) return { form: 'exactly_one', mblk: { lure: 'one', exact: 1 } };
   // T326: "<it> must be blocked if able, and <it> must be blocked by two or more creatures if able" (Gorm the Great): n blockers
   // if able, one if only one is able (Table#declareBlocks)
   if ((m = /^must be blocked if able, and (?:~|this creature|it) must be blocked by (two|three) or more creatures if able$/.exec(body))) return { form: 'one_n', mblk: { lure: 'one', n: m[1] === 'two' ? 2 : 3 } };

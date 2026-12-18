@@ -3518,6 +3518,21 @@ const OPS = {
       ctx.revealed = ctx.revealed.filter(o => o !== pk); ctx.last = [pk];
       return true;
     }
+    if (rd.form === 'opp_found_shuffle') {   // e2 (Emergent Ultimatum; read/tuck.js): an opponent picks one of the cards the search exiled; it is shuffled in
+      if (ctx.announcing) return false;
+      const cs = [...new Set(ctx.exiled || [])].filter(o => o && o.zone === 'exile' && g.you.exile.includes(o));
+      if (!cs.length) return false;
+      if (!ctx.chosenOpp) { const os = g.livingOpps ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : []; if (!os.length) return false;
+        ctx.chosenOpp = (os.length > 1 && g.isHuman && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, os, 'chooses a card to shuffle into your library') : null) || os[0]; g.note(`    chooses ${ctx.chosenOpp.game.name}`); }
+      const h = ctx.chosenOpp.game;
+      // the opponent's pick: the card worth most to this player (the person is asked)
+      const pk = (h.isHuman && h.pilot.chooseCards ? (h.pilot.chooseCards(h, cs, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a card to shuffle into ${g.name}'s library`) || []).find(o => cs.includes(o)) : null)
+        || ((g.pilot.ai || g.pilot).chooseCards(g, cs, 1, 'hand') || []).find(o => cs.includes(o)) || cs[0];
+      g.move(pk, 'library'); g.shuffle(g.you.library); g.dirty();
+      g.note(`    ${h.name} chooses ${pk.def.name}: shuffled into ${g.name}'s library`);
+      ctx.last = cs.filter(o => o !== pk); ctx.exiled = ctx.last.slice();
+      return true;
+    }
     if (rd.form === 'shuffle_lib') { if (ctx.announcing) return false; g.shuffle(g.you.library); g.note('    shuffles their library'); return true; }   // T326 (Ancestral Knowledge; read/tuck.js)
     if (rd.form === 'pile_rest') {   // T326 (Boneyard Parley; read/tuck.js)
       if (ctx.announcing) return false;
@@ -13875,6 +13890,16 @@ function gyReturn(g, e, ctx) {
 
   if (!rd || rd.form === 'unread' || !rd.form) return skip(g, ctx, 'graveyard return not read: ' + String((rd && rd.unread) || e.text || '').slice(0, 100));
   if (rd.form === 'by') return false;
+  if (rd.form === 'those_one_bf') {   // e2 (Back for Seconds; read/reanimate.js): one card the return before it took (still in the hand it went to), onto the battlefield instead
+    if (ctx.announcing) return false;
+    const cs = (ctx.last || []).filter(o => o && o.def && o.zone === 'hand' && g.you.hand.includes(o) && (o.def.mv || 0) <= rd.mvLe && (o.def.isPermanent !== false));
+    if (!cs.length) return false;
+    const pk = g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, cs, 1, null, `${ctx.src ? ctx.src.def.name + ': y' : 'Y'}ou may put one onto the battlefield instead of into your hand`) || []).find(o => cs.includes(o))
+      : (g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'put one onto the battlefield instead') : true) ? cs.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] : null;
+    if (!pk) return false;
+    g.move(pk, 'battlefield'); if (pk.zone !== 'battlefield') return false;
+    g.note(`    ${pk.def.name} onto the battlefield instead of into the hand`); ctx.last = [pk]; return true;
+  }
   if (rd.form === 'exchange_zones') {   // T326 (Harness Infinity, Morality Shift: read/reanimate.js): the two zones swap at once
     if (ctx.announcing) return false;
     const [z1, z2] = rd.z, a1 = g.you[z1].filter(o => o !== ctx.src), a2 = g.you[z2].filter(o => o !== ctx.src);
@@ -17262,7 +17287,9 @@ function runList0(g, list, ctx) {
     // (damage dealt as one clause split in two effects, "…to each creature without flying" + "and each player" (Breath of
     // Darigaaz): the first deals all of it, so the "instead" after the second replaces the first too)
     // (T326, Spirit-Sister's Call: a granted "… exile it instead of putting it anywhere else" (leave_exile) is the returned card's, never an "instead" of this)
-    { const nx = ctx.next && ctx.next.rd && ctx.next.rd.form === 'part' && e.rd && e.rd.form === 'deal' ? list[list.indexOf(e) + 2] || null : ctx.next; if (nx && nx.condition && !nx.rdBy && !(nx.op === 'grant_ability' && nx.rd && nx.rd.form === 'leave_exile') && !moreModesOf(nx) && RB.insteadOf(nx) && !RB.isOtherwise(nx.condition) && F.condition(g, nx.condition, ctx) === true) {
+    // (e2, Back for Seconds: "you may put one of those cards … onto the battlefield instead of putting it into your hand": one card's
+    // way, after the return (read/reanimate.js those_one_bf), never an "instead" of the whole return)
+    { const nx = ctx.next && ctx.next.rd && ctx.next.rd.form === 'part' && e.rd && e.rd.form === 'deal' ? list[list.indexOf(e) + 2] || null : ctx.next; if (nx && nx.condition && !nx.rdBy && !(nx.op === 'grant_ability' && nx.rd && nx.rd.form === 'leave_exile') && !moreModesOf(nx) && ![].concat(nx.sub || []).some(y => y && y.op === 'reanimate' && y.rd && y.rd.form === 'those_one_bf') && RB.insteadOf(nx) && !RB.isOtherwise(nx.condition) && F.condition(g, nx.condition, ctx) === true) {
         // "Target creature gets +2/+2. If …, that creature gets +4/+4 instead" (Might of Old Krosa): the replacement, with no
         // target of its own, acts on what this one chose.
         const picks = ctx.picked && ctx.picked.get(e), one = nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0] : nx;

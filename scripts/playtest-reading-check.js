@@ -430,7 +430,10 @@ function notATarget(e, a) {
     // e2 (18 Dec): "Then choose an opponent. They put one on the bottom of your library." (Memories Returning): read/tuck.js
     // 'opp_revealed_bottom', the opponent chosen as it resolves (ctx.chosenOpp, effects.js tuck), never a target. Proven:
     // scripts/sim-part-e2-test.js (three seats: one opponent chosen, no target announced, that opponent picks both bottom cards).
-    if (e.op === 'tuck') { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'tuck')).read(x, b, {}); if (rd && !rd.unread && rd.form === 'opp_revealed_bottom') return true; }
+    // (e2 18 Dec: "An opponent chooses one of those cards. Shuffle that card into your library." (Emergent Ultimatum): read/tuck.js
+    // 'opp_found_shuffle', the same chosen opponent. Proven: scripts/sim-part-e2-test.js (three seats: no target announced, the
+    // chosen opponent picks; the other cards cast free)
+    if (e.op === 'tuck') { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'tuck')).read(x, b, {}); if (rd && !rd.unread && (rd.form === 'opp_revealed_bottom' || rd.form === 'opp_found_shuffle')) return true; }
     // e2 (18 Dec): "{T}: The player whose turn it is may end the turn." (Obeka, Brute Chronologist): read/skip_step.js end_turn
     // activeMay, the active player asked as it resolves (effects.js), never a target. Proven: scripts/sim-part-e2-test.js (my turn:
     // I end it; an opponent's turn: that opponent is asked, both answers).

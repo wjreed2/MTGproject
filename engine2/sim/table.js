@@ -1450,7 +1450,8 @@ class Table {
         let legal = bl.filter(b => this.canBlock(dg, b, ag, att) && (nBlocked.get(b) || 0) < this.blockCap(dg, b));
         // "can't be blocked by more than N creatures" / "except by N or more creatures" (read/restriction.js 'blim:')
         { const A = ag.chars(att).keywords; for (const k of A) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); if (rule === 'max_n' && legal.length > n) legal = legal.slice(0, n); if (rule === 'min_n' && legal.length < n) legal = []; }
-          for (const { x } of this.cardRules(att, 'att')) if (x.max && legal.length > x.max && this.ruleOn(x, att, ag, dg)) legal = legal.slice(0, x.max); }
+          for (const { x } of this.cardRules(att, 'att')) if (x.max && legal.length > x.max && this.ruleOn(x, att, ag, dg)) legal = legal.slice(0, x.max);
+          for (const { x } of this.lures(att)) if (x.exact && legal.length > x.exact) { dg.note(`  ${att.def.name} must be blocked by exactly ${x.exact}: ${legal.slice(x.exact).map(b => b.def.name).join(', ')} don't block`); legal = legal.slice(0, x.exact); } }   // e2 (Nacatl War-Pride, mblk.exact)
         if (one && legal.length) { legal = legal.slice(0, 1); one = 'used'; }
         if (legal.length && this.blockSetWhy(ag, att, legal)) { dg.note(`  block of ${att.def.name} refused: ${this.blockSetWhy(ag, att, legal)}`); legal = []; }
         if (legal.length) { plan.push([att, legal]); for (const b of legal) nBlocked.set(b, (nBlocked.get(b) || 0) + 1); }

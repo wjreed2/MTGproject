@@ -781,7 +781,7 @@ function read(e, a, def, done) {
           if (x !== tgt[0]) Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false });
           if (x.op === 'mill' || x.op === 'choose') x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' };   // (read before this search)
         }
-      } else if (!rd.unread && rd.to !== 'oppSplit' && rd.to !== 'randDiff' && later.some(x => /\bchooses?\b|\bthe chosen cards?\b/.test(x))) rd.unread = 'a player chooses among the found cards: ' + (later.find(x => /\bchooses?\b/.test(x)) || '').slice(0, 50); }
+      } else if (!rd.unread && rd.to !== 'oppSplit' && rd.to !== 'randDiff' && !(rd.to === 'exile' && later.join(' ').startsWith('an opponent chooses one of those cards. shuffle that card into your library.')) && later.some(x => /\bchooses?\b|\bthe chosen cards?\b/.test(x))) rd.unread = 'a player chooses among the found cards: ' + (later.find(x => /\bchooses?\b/.test(x)) || '').slice(0, 50); }
     // T219: "search your library for an artifact card, exile it" with another ability of the card about "the exiled card" (Hoarding
     // Dragon, 607.2a): the card exiled is linked to this source (effects.js marks exiledWith; read/bounce.js 'exiled_with')
     if (rd.to === 'exile' && !rd.unread && def && (def.abilities || []).some(b => b !== a && (/\bthe exiled card\b/.test(lc(b.text)) || (def.name && lc(b.text).includes('that was exiled with ' + lc(def.name)))))) rd.link = true;   // (T326: "…a card at random that was exiled with <name>", Skyship Weatherlight)

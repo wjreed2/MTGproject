@@ -4819,6 +4819,72 @@ row('Craig Boone, Novac Guard', () => {
   check('no gaps (taken)', r.H.skips().length === 0, r.H.skips());
 });
 
+console.log('Emergent Ultimatum: search for up to three monocolored cards with different names and exile them; an opponent chooses one, shuffled into your library; you may cast the others free; exile it');
+row('Emergent Ultimatum', () => {
+  const H = mk({ me: ['Emergent Ultimatum', 'Craw Wurm', 'Hill Giant', 'Divination', 'Plains', 'Forest'], op: ['Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('op:Gray Ogre'); H.settle();
+  const eu = H.cast('me:Emergent Ultimatum'); H.settle();
+  const pick = /op2? chooses (.+): shuffled into me's library/.exec(H.log(/chooses .+: shuffled into/).join('\n') || '');
+  check('three monocolored cards exiled; no target announced; one opponent chooses one of them', H.log(/searches library: 3 cards/).length === 1 && !H.log(/targeting/).length && !!pick, H.log(/./, 10));
+  const chosen = pick && g.you.library.find(x => x.def.name === pick[1]);
+  check('the chosen card is shuffled into the library', !!chosen, [pick && pick[1], g.you.library.map(x => x.def.name)]);
+  const others = ['Craw Wurm', 'Hill Giant', 'Divination'].filter(n => !pick || n !== pick[1]);
+  check('the other two are cast without paying their mana costs', others.every(n => H.log(new RegExp('cast ' + n + ' without paying its mana cost')).length === 1), [others, H.log(/without paying/)]);
+  check('Emergent Ultimatum is exiled', eu.zone === 'exile', eu.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Back for Seconds: return up to two target creature cards to your hand; bargained, you may put one of those with mana value 4 or less onto the battlefield instead');
+row('Back for Seconds', () => {
+  const play = barg => {
+    const H = mk({ me: ['Back for Seconds', 'Hill Giant', 'Craw Wurm', 'Sol Ring', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    const hg = H.put('me:Hill Giant'), cw = H.put('me:Craw Wurm'); g.move(hg, 'graveyard'); g.move(cw, 'graveyard'); H.put('me:Sol Ring'); H.settle();
+    g.pilot.wantsOptional = (gg, o, k) => k === 'bargain' ? barg : false;
+    H.cast('me:Back for Seconds'); H.settle();
+    return { H, g, hg, cw };
+  };
+  let r = play(true);
+  check('bargained (Sol Ring sacrificed): both return; the Hill Giant (mana value 4) goes onto the battlefield instead; the Craw Wurm (6) stays in hand', r.H.log(/\(bargain\): sacrifices Sol Ring/).length === 1 && r.hg.zone === 'battlefield' && r.cw.zone === 'hand', [r.hg.zone, r.cw.zone, r.H.log(/./, 6)]);
+  check('no gaps (bargained)', r.H.skips().length === 0, r.H.skips());
+  r = play(false);
+  check('not bargained: both to hand', r.hg.zone === 'hand' && r.cw.zone === 'hand', [r.hg.zone, r.cw.zone]);
+  check('no gaps', r.H.skips().length === 0, r.H.skips());
+});
+
+console.log("Spirit Water Revival: draw two; if its additional cost (waterbend {6}) was paid, instead shuffle your graveyard into your library, draw seven, and no maximum hand size");
+row('Spirit Water Revival', () => {
+  const play = paid => {
+    const H = mk({ me: ['Spirit Water Revival'].concat(Array(12).fill('Plains')), op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    for (const p of g.you.library.filter(x => x.def.name === 'Plains').slice(0, 3)) g.move(p, 'graveyard');
+    g.pilot.wantsOptional = () => paid;
+    const gy0 = g.you.graveyard.length, h0 = g.you.hand.length;
+    const sw = H.cast('me:Spirit Water Revival'); H.settle();
+    return { H, g, sw, gy0, h0 };
+  };
+  let r = play(true);
+  check('waterbent: the graveyard shuffled into the library, seven drawn (not two), no maximum hand size', r.gy0 > 0 && r.g.you.graveyard.length === 0 && r.H.log(/me draws 7/).length === 1 && !r.H.log(/me draws 2/).length && r.H.log(/no maximum hand size/).length === 1 && r.sw.zone === 'exile', [r.gy0, r.g.you.graveyard.length, r.H.log(/./, 6)]);
+  check('no gaps (paid)', r.H.skips().length === 0, r.H.skips());
+  r = play(false);
+  check('not paid: draw two; the graveyard stays', r.H.log(/me draws 2/).length === 1 && !r.H.log(/me draws 7/).length && r.g.you.graveyard.length === r.gy0, [r.g.you.graveyard.length, r.H.log(/./, 4)]);
+  check('no gaps', r.H.skips().length === 0, r.H.skips());
+});
+
+console.log('Nacatl War-Pride: it must be blocked by exactly one creature if able; attacking, X tapped and attacking token copies (X: creatures defending player controls)');
+row('Nacatl War-Pride', () => {
+  const H = mk({ me: ['Nacatl War-Pride', 'Plains'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const nw = H.put('me:Nacatl War-Pride'); H.put('op:Hill Giant'); H.put('op:Gray Ogre'); H.settle(); nw.sick = false;
+  let plan = null; const T = H.t, db = T.declareBlocks.bind(T); T.declareBlocks = (gg, as) => { const r = db(gg, as); if (r && !plan) plan = r; return r; };
+  H.turn('me', { attack: [['me:Nacatl War-Pride', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Nacatl War-Pride', 'op:Gray Ogre': 'me:Nacatl War-Pride' } } });
+  const per = plan ? [...plan].map(([, v]) => v.blockers.length) : [];
+  check('two token copies attack too', H.log(/create 2 token copies of Nacatl War-Pride/).length === 1, H.log(/./, 8));
+  check('both op creatures asked onto the original: each Nacatl is blocked by at most one, both blockers block', per.length === 2 && per.every(n => n === 1), per);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
