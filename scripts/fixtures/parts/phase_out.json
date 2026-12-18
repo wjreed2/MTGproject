@@ -645,10 +645,9 @@
   },
   {
    "card": "Spectral Adversary",
-   "variation": "unread: a tail",
+   "variation": "e2: up to that many (the times paid) other target artifacts, creatures, and/or enchantments (read/phase_out.js n 'amount'; cards.js the paid-times condition); play row in sim-part-e2-test.js",
    "text": "",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Temporal Firestorm",
