@@ -485,7 +485,13 @@ function classify(e, rd, w0, at, a, def) {
       const kw = lc(m[3] || m[5]).trim();
       const toGyNon = k => L[k] && L[k].op === 'mill' && wd(k) === 'that player puts all non' + kw + ' cards revealed this way into their graveyard';
       const midThen = k => L[k] && L[k].op === 'reanimate' && wd(k) === 'then you put the ' + kw + ' card onto the battlefield under your control';
-      if (!shareRemoved && i >= 0 && (whose === 'aim' || whose === 'that') && /^[a-z]+$/.test(kw) && toGyNon(i + 1) && midThen(i + 2)) return set('until', { whose, find: { alts: d.alts }, want: 1, pub: true }); }
+      if (!shareRemoved && i >= 0 && (whose === 'aim' || whose === 'that') && /^[a-z]+$/.test(kw) && toGyNon(i + 1) && midThen(i + 2)) return set('until', { whose, find: { alts: d.alts }, want: 1, pub: true });
+      // T326 (Nascent Metamorph: "… target opponent reveals cards … until they reveal a creature card. This creature becomes a copy of that
+      // card until end of turn. Then that player puts all cards revealed this way on the bottom of their library in a random order."): the
+      // found card is the copy's (read/copy_permanent.js of 'revealHit'); every revealed card goes to the bottom (read/tuck.js)
+      const cloneHit = k => L[k] && L[k].op === 'clone' && wd(k) === 'this creature becomes a copy of that card until end of turn';
+      const allBottom = k => L[k] && L[k].op === 'tuck' && /^(?:then )?(?:that player )?puts all cards revealed this way on the bottom of their library in a random order$/.test(wd(k));
+      if (!shareRemoved && i >= 0 && (whose === 'aim' || whose === 'that') && kw === 'creature' && cloneHit(i + 1) && allBottom(i + 2)) return set('until', { whose, find: { alts: d.alts }, want: 1, pub: true }); }
     if (whose === 'defending') return unread(w);
     const restOf = s => (/^(?:then )?shuffles? (?:all other cards revealed this way|the rest|all the other revealed cards) into (?:their|its owner's) library$/.test(s) ? 'shuffle'
       : /^(?:then |and )?(?:puts? )?the rest on the bottom of their library in any order$/.test(s) ? 'bottom_any'

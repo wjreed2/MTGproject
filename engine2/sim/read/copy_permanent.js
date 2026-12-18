@@ -480,6 +480,9 @@ function becomeOf(s0, def, e, prev, src) {
     if (prev && prev.op === 'reveal' && /\bif you reveal an? (?:[a-z]+ )?card this way\b/.test(lc(src || '')) && /\breveal the top card of your library\b/.test(lc(src || ''))) { rd.of = 'revealed'; const ty = /\bif you reveal an? ([a-z]+) card this way\b/.exec(lc(src || '')); if (ty) { if (!TYPES.has(ty[1])) return { unread: 'becomes a copy of the revealed card: ' + ty[1] }; rd.revType = ty[1]; } }
     // (T326: "Whenever a creature card is put into an opponent's graveyard from anywhere, you may have ~ become a copy of that
     // card" (Lazav, Dimir Mastermind): the card the trigger is about, in that graveyard)
+    // (T326 Nascent Metamorph: "target opponent reveals cards … until they reveal a creature card. This creature becomes a copy of that
+    // card until end of turn": the card the reveal found, still in that library (effects.js ctx.revealHit))
+    else if (prev && prev.op === 'reveal' && /\breveals cards from the top of their library until they reveal a creature card\. this creature becomes a copy of that card until end of turn\b/.test(lc(src || ''))) rd.of = 'revealHit';
     else if (!prev && /\bwhenever an? (?:[a-z]+ )?card is put into (?:an opponent's|a|your) graveyard\b/.test(lc(src || ''))) rd.of = 'evt';
     else {
     if (!(prev && ((prev.op === 'search_library' && /^(?:graveyard|exile)$/.test(prev.zone_to || '')) || prev.op === 'exile'))) return { unread: 'becomes a copy of that card: no card moved before: ' + s };

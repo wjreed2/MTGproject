@@ -18507,5 +18507,22 @@ row('Custodi Squire: the voted graveyard cards return to hand', () => {
   check('the Forest stays', fo.zone === 'graveyard');
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Nascent Metamorph: "Whenever this creature attacks or blocks, target opponent reveals cards from the top of their library until they
+// reveal a creature card. This creature becomes a copy of that card until end of turn. Then that player puts all cards revealed this
+// way on the bottom of their library in a random order." (read/reveal.js until + clone; read/copy_permanent.js of 'revealHit'))
+console.log('Nascent Metamorph: attacks; op reveals Forest, Island, Hill Giant; Metamorph is a Hill Giant until end of turn; the three go to the bottom; it is a Metamorph again next turn');
+row('Nascent Metamorph: a copy of the creature card revealed', () => {
+  const H = mk({ me: ['Nascent Metamorph'], op: ['Forest', 'Island', 'Hill Giant', 'Ornithopter', 'Memnite'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const nm = H.put('me:Nascent Metamorph'); nm.sick = false;
+  const L = o.you.library; const below = ['Ornithopter', 'Memnite'].map(n => H.put('op:' + n, 'library'));
+  const top = ['Hill Giant', 'Island', 'Forest'].map(n => H.put('op:' + n, 'library'));
+  for (const c of top) { L.splice(L.indexOf(c), 1); L.unshift(c); }
+  H.settle();
+  H.turn('me', { main1: () => {}, attack: [['me:Nascent Metamorph', 'op']] });
+  check('Metamorph became a copy of Hill Giant until end of turn', H.log(/becomes a copy of Hill Giant until end of turn/, 10).length === 1, H.log(/Metamorph|Hill Giant|reveal|copy/i, 10));
+  check('the three revealed cards on the bottom of op\'s library', top.every(c => c.zone === 'library' && L.indexOf(c) >= L.length - 3), [top.map(c => c.def.name + ':' + c.zone + ':' + L.indexOf(c)), L.length]);
+  check('Metamorph is itself again after the turn', nm.zone === 'battlefield' && nm.def.name === 'Nascent Metamorph', [nm.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
