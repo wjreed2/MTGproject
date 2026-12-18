@@ -298,6 +298,9 @@ function classify(e, rd, w, at, def, a) {
     if (m5 && !lc(e.text) && f.or_self && nx && nx.op === 'exile' && nx.target && nx.target.who === 'each_player' && nx.target.object && nx.target.object.all && nx.target.object.zone === 'graveyard') return set('it', { it: 'self', alsoBattlefield: true }); }
   // T326 (Diabolic Servitude: "When this enchantment leaves the battlefield, exile the creature put onto the battlefield with this
   // enchantment."): the one its own return put there this time on the battlefield (effects.js reanimate putWith; read/trigger_leave.js linked)
+  // T326 (Coffin Queen): "When this creature becomes untapped or you lose control of this creature, exile that creature.": the creature its
+  // own activated return put onto the battlefield (the data's "that creature (put onto the battlefield with this ability)")
+  if (/^exile that creature$/.test(w) && f && /^that creature \(put onto the battlefield with this ability\)$/.test(lc(f.text || '')) && a && a.trigger && /^(?:becomes_untapped|state_trigger)$/.test(String(a.trigger.event || ''))) return set('put_with', {});
   if (/^exile the creature put onto the battlefield with (?:this (?:enchantment|artifact|creature|permanent)|~)$/.test(w) && a && a.trigger && /^(?:leaves_battlefield|ltb|leave_battlefield)$/.test(String(a.trigger.event || ''))) return set('put_with', {});
   // T326 (Diabolic Servitude: "… dies, exile it and return this enchantment to its owner's hand"): the return is the bounce filed
   // beside this exile (read/bounce.js self); this step is the exile of the card that died

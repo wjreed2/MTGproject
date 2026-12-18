@@ -65,6 +65,9 @@ function readEvent(t, cond, def) {
     return { form: 'ring', hear: 'ring_tempts', bearer: !!m[1], other: !!m[1], condRead: true };
   }
   if (/^whenever you choose a creature as your ring-bearer, /.test(t)) return { form: 'ring', hear: 'ring_tempts', bearer: true, other: false, condRead: true };
+  // T326 (Coffin Queen): "When this creature becomes untapped or you lose control of this creature, …": the control half (Game#takeControl
+  // emits 'lost_control' about the permanent as it leaves its controller; the untap half is read/trigger_tap.js)
+  if (/^when (?:this creature|~) becomes untapped or you lose control of (?:this creature|~), /.test(t) && /^you lose control of (?:this creature|~)$/.test(cond.replace(/^when /, ''))) return { form: 'lost_control', hear: 'lost_control', condRead: true };
   if (/^whenever you roll one or more dice, /.test(t)) return { form: 'dice', hear: 'die_roll', some: true, condRead: true };
   if (/^whenever you roll a die's highest natural result, /.test(t)) return { form: 'dice', hear: 'die_roll', highest: true, condRead: true };
   if ((m = /^whenever you roll an? (\d+) or (\d+), /.exec(t))) return { form: 'dice', hear: 'die_roll', oneOf: [+m[1], +m[2]], condRead: true };   // T326 (Atomwheel Acrobats: that roll, either result; fits)
@@ -132,6 +135,7 @@ function fits(g, rd, evt, src) {
     const b = evt.batch; if (!b) return true;                                                // one or more dice: once per roll (706.2)
     b.heard = b.heard || []; if (b.heard.some(([s, r]) => s === src && r === rd)) return false; b.heard.push([src, rd]); return true;
   }
+  if (rd.form === 'lost_control') return evt.obj === src;   // T326 (Coffin Queen)
   if (rd.form === 'coin') return !!evt.won && (rd.who === 'any' || evt.controller !== 'opp');
   if (rd.form === 'dungeon') return evt.controller !== 'opp';
   if (rd.form === 'prevented') return evt.controller !== 'opp' && evt.amount > 0;

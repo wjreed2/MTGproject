@@ -18618,5 +18618,27 @@ row('Hypergenesis: rounds of puts until no one puts', () => {
   check('the instant stays in hand', bolt.zone === 'hand', bolt.zone);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Coffin Queen: "You may choose not to untap this creature during your untap step. / {2}{B}, {T}: Put target creature card from a
+// graveyard onto the battlefield under your control. When this creature becomes untapped or you lose control of this creature, exile
+// that creature." (read/exile.js put_with; read/trigger_tap.js; read/trigger_state_trigger.js lost_control; pilot chooseKeepTapped))
+console.log("Coffin Queen: op's Hill Giant from their graveyard onto my battlefield; the AI keeps the Queen tapped and the Giant stays; the Queen untaps: the Giant is exiled; or op gains control of the Queen: the Giant is exiled");
+for (const how of ['untap', 'control']) row(`Coffin Queen: the returned creature exiled on ${how === 'untap' ? 'the Queen untapping' : 'losing control of the Queen'}`, () => {
+  const H = mk({ me: ['Coffin Queen'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const cq = H.put('me:Coffin Queen'); cq.sick = false; const hg = H.put('op:Hill Giant', 'graveyard');
+  H.activate('me:Coffin Queen', 0, { pool: ['B', 'C', 'C'], aim: hg }); H.settle();
+  const mine = g.bf.find(x => x.def.name === 'Hill Giant');
+  check('Hill Giant is on my battlefield, the Queen tapped', !!mine && cq.tapped, [hg.zone, cq.tapped, H.log(/Coffin|Hill Giant/i, 6)]);
+  if (how === 'untap') {
+    H.turn('me', {});
+    check('the AI kept the Queen tapped: the Giant stays', cq.tapped && g.bf.includes(mine), [cq.tapped, mine && mine.zone]);
+    g.pilot.chooseKeepTapped = () => false;
+    H.turn('me', {});
+    check('the Queen untapped: the Giant is exiled', !cq.tapped && !g.bf.some(x => x.def.name === 'Hill Giant') && o.you.exile.some(x => x.def.name === 'Hill Giant'), [cq.tapped, H.log(/exile|Coffin/i, 6)]);
+  } else {
+    o.takeControl(cq, {}); H.settle();
+    check('control of the Queen lost: the Giant is exiled', !g.bf.some(x => x.def.name === 'Hill Giant') && o.you.exile.some(x => x.def.name === 'Hill Giant'), [H.log(/exile|Coffin|control/i, 6)]);
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
