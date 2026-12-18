@@ -67,10 +67,20 @@ function read(e, a, def) {
   // e2 (Boing!): the scry under a branch whose condition leads its words ("if the result is 3 or less, scry a number of cards equal
   // to the result"): the branch checks the condition (runList), the scry is the rest
   if (a && Array.isArray(a.effects)) { const par = listOf(a.effects, []).find(x => x && x.op === 'branch' && Array.isArray(x.sub) && x.sub.includes(e) && x.condition);
-    const ct = par && lc(par.condition.text).replace(/\.$/, '').trim(); if (ct && /^if /.test(ct) && words.startsWith(ct + ', ') && vre.test(words.slice(ct.length + 2).split(/[ ,]/).slice(0, 2).join(' '))) words = words.slice(ct.length + 2); }
+    const ct = par && lc(par.condition.text).replace(/\.$/, '').trim(); if (ct && /^if /.test(ct) && words.startsWith(ct + ', ') && vre.test(words.slice(ct.length + 2).split(/[ ,]/).slice(0, 2).join(' '))) words = words.slice(ct.length + 2);
+    // T326 (Plan the Heist: "Surveil 3 if you have no cards in hand."): the branch's condition trails the words
+    else if (ct && /^if /.test(ct) && words.endsWith(' ' + ct) && vre.test(words.slice(0, -ct.length - 1))) words = words.slice(0, -ct.length - 1); }
+  // T326 (Precognitive Perception: "Draw three cards. / Addendum — If you cast this spell during your main phase, instead scry 3,
+  // then draw three cards."): the branch replaces the effect before it (effects.js runList "instead"); the scry, then that
+  // effect again (rd.thenPrev: effects.js scryLike)
+  let thenPrev = false;
+  if (a && Array.isArray(a.effects)) { const bi = a.effects.findIndex(x => x && x.op === 'branch' && Array.isArray(x.sub) && x.sub.length === 1 && x.sub[0] === e && x.condition);
+    const prev = bi > 0 ? a.effects[bi - 1] : null, im = new RegExp('^instead (' + (op === 'scry' ? 'scry' : 'surveil') + ' (?:\\d+|one|two|three|four|five)), then (.+)$').exec(words);
+    if (im && prev && prev.op !== 'branch' && lc(prev.text).replace(/\.$/, '').trim() === im[2]) { words = im[1]; thenPrev = true; } }
   const rd = { key, words, form: null };
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   let r = words ? readWords(words, op, e, a) : null;
+  if (r && thenPrev) r = Object.assign({}, r, { thenPrev: true });
   // e2 (Cryptic Annelid): "scry 1, then scry 2, then scry 3": one sentence over three scry effects of the ability, each its own
   // number in order (the data's n)
   if (!r && op === 'scry' && /^scry (\w+)(?:, then scry \w+)+$/.test(words) && a && Array.isArray(a.effects)) {

@@ -259,7 +259,8 @@ function classify(e, rd, w0, at, a, def) {
   if (/^(?:you may )?look at the top card of your library (?:at )?any time$/.test(w)) return set('static', { what: 'top_any_time', pub: false });
   // T326 (Lens of Clarity): "… and at face-down creatures you don't control any time": information only (the pilot never reasons
   // about another player's face-down identities, so nothing in play changes)
-  if (/^(?:you may )?look at face-down creatures you don'?t control (?:at )?any time$/.test(w)) return set('static', { what: 'face_down_any_time', pub: false });
+  // (T326, Found Footage: "… face-down creatures your opponents control any time")
+  if (/^(?:you may )?look at face-down creatures (?:you don'?t control|your opponents control) (?:at )?any time$/.test(w)) return set('static', { what: 'face_down_any_time', pub: false });
   if (/^(?:you |players )?play with the top card of (?:your|their) librar(?:y|ies) revealed$/.test(w)) return set('static', { what: 'top_revealed', pub: true });
   if (/^(?:players|your opponents|each player|each opponent) plays? with (?:their|his or her) hands? revealed$/.test(w)) return set('static', { what: 'hands_revealed', pub: true });
   if (/^(?:you may )?look at (?:the )?cards? exiled with (?:this [a-z]+|~)$|^you may look at (?:it|that card|those cards|them) for as long as (?:it|they) remains? exiled$/.test(w)) return set('static', { what: 'exiled', pub: false });

@@ -18734,5 +18734,111 @@ row('Curse of Leeches: transforming into the curse attaches it to a player', () 
   check('their upkeep: they lose 1, I gain 1', v.you.life === v0 - 1 && g.you.life === l0 + 1, [v0, v.you.life, l0, g.you.life, cl.def.name, H.log(/Leeches|night|day|upkeep/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Plan the Heist: "Surveil 3 if you have no cards in hand. Then draw three cards." (read/scry.js: the branch's condition trails
+// the words))
+console.log('Plan the Heist: an empty hand: surveil 3, then draw 3; with a card in hand: no surveil, draw 3');
+row('Plan the Heist: surveil only with an empty hand', () => {
+  for (const empty of [true, false]) {
+    const H = mk({ me: ['Plan the Heist', 'Memnite'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    g.you.hand.length = 0; H.put('me:Plan the Heist', 'hand'); if (!empty) H.put('me:Memnite', 'hand');
+    const h0 = g.you.hand.length - 1, n0 = g.you.library.length;
+    H.cast('me:Plan the Heist', { from: 'hand', pool: ['U', 'U', 'C', 'C'] }); H.settle();
+    const surv = H.log(/surveil/i, 4);
+    check(`${empty ? 'empty hand' : 'a card in hand'}: ${empty ? 'surveil 3' : 'no surveil'}, 3 cards drawn`, (empty ? surv.length > 0 : surv.length === 0) && g.you.hand.length === h0 + 3, [surv, h0, g.you.hand.length, n0 - g.you.library.length]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+// (Precognitive Perception: "Draw three cards. / Addendum — If you cast this spell during your main phase, instead scry 3, then
+// draw three cards." (read/scry.js thenPrev: the draw the branch replaced runs after the scry))
+console.log('Precognitive Perception: main phase: scry 3, then draw 3 (3 cards, not 6); combat: draw 3, no scry');
+row('Precognitive Perception: the addendum scries before the three draws', () => {
+  for (const main of [true, false]) {
+    const H = mk({ me: ['Precognitive Perception'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); g.phase = main ? 'main1' : 'combat'; H.put('me:Precognitive Perception', 'hand');
+    const h0 = g.you.hand.length - 1, n0 = g.you.library.length;
+    H.cast('me:Precognitive Perception', { pool: ['U', 'U', 'C', 'C', 'C'] }); H.settle();
+    const sc = H.log(/scr(?:y|ies)/i, 4);
+    check(`${main ? 'main phase' : 'combat'}: ${main ? 'scry 3 then' : 'no scry,'} 3 cards drawn`, (main ? sc.length > 0 : sc.length === 0) && n0 - g.you.library.length === 3 && g.you.hand.length === h0 + 3, [sc, h0, g.you.hand.length, n0 - g.you.library.length]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+// (Flotsam // Jetsam — Jetsam: "Each opponent mills three cards, then you may cast a spell from each opponent's graveyard without
+// paying its mana cost. If a spell cast this way would be put into a graveyard, exile it instead." (read/mill.js: the data's words
+// end at the comma))
+console.log("Jetsam: each opponent mills 3; I cast op's milled Divination free (I draw 2); it is exiled, not put in op's graveyard");
+row('Jetsam: each opponent mills three, then a free spell from their graveyards', () => {
+  const H = mk({ me: ['Flotsam // Jetsam'], op: ['Divination', 'Memnite', 'Hill Giant'], op2: ['Ornithopter', 'Gray Ogre', 'Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); g.pilot.chooseMay = () => true;
+  top(H, 'op:Divination'); const og0 = o.you.graveyard.length, o2g0 = o2.you.graveyard.length;
+  H.put('me:Flotsam // Jetsam', 'hand'); const h0 = g.you.hand.length - 1;
+  const r = H.cast('me:Flotsam // Jetsam', { mode: 'back', pool: ['U', 'B', 'G', 'C', 'C', 'C'] }); H.settle();
+  check('Jetsam cast', !!r, H.log(/cast|Jetsam/i, 4));
+  check('op2 milled 3', o2.you.graveyard.length - o2g0 === 3, [o2.you.graveyard.length - o2g0]);
+  const dv = H.find('op:Divination', ['exile', 'graveyard', 'library', 'hand']);
+  check('Divination cast free by me: I drew 2, it is in exile', g.you.hand.length === h0 + 2 && dv && dv.zone === 'exile', [h0, g.you.hand.length, dv && dv.zone, H.log(/Divination/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Found Footage: "You may look at face-down creatures your opponents control any time. / {2}, Sacrifice this artifact: Surveil 2,
+// then draw a card." (read/reveal.js 'static' face_down_any_time: information only))
+console.log('Found Footage: out through a turn each: nothing moves; {2}, sacrifice: surveil 2, then draw a card');
+row('Found Footage: information only; sacrificed: surveil 2 and a card', () => {
+  const H = mk({ me: ['Found Footage'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ff = H.put('me:Found Footage'); H.settle();
+  H.turn('op', {});
+  check('Found Footage stays', ff.zone === 'battlefield');
+  const h0 = g.you.hand.length;
+  H.activate('me:Found Footage', 0, { pool: ['C', 'C'] }); H.settle();
+  check('sacrificed, surveilled 2, drew 1', ff.zone === 'graveyard' && H.log(/surveil 2/i, 3).length > 0 && g.you.hand.length === h0 + 1, [ff.zone, H.log(/surveil/i, 3), h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Binding Negotiation: "Target opponent reveals their hand. You may choose a nonland card from it. If you do, they discard it.
+// Otherwise, you may put a face-up exiled card they own into their graveyard." (read/mill.js exiled_opp whoThat / faceUp))
+console.log("Binding Negotiation at op: a nonland card in op's hand: discarded; only lands: op's face-up exiled card into op's graveyard (not op2's, not a face-down one)");
+row('Binding Negotiation: discard, otherwise the exiled card', () => {
+  for (const nonland of [true, false]) {
+    const H = mk({ me: ['Binding Negotiation'], op: ['Hill Giant', 'Craw Wurm', 'Forest', 'Gray Ogre'], op2: ['Serra Angel'] }, { ai: true, cards });
+    const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); g.pilot.chooseMay = () => true;
+    o.you.hand.length = 0; H.put('op:Forest', 'hand'); if (nonland) H.put('op:Hill Giant', 'hand');
+    const cw = H.put('op:Craw Wurm', 'exile'), go = H.put('op:Gray Ogre', 'exile'); go.faceDown = true; const sa = H.put('op2:Serra Angel', 'exile');
+    H.cast('me:Binding Negotiation', { pool: ['B', 'C'], aim: 'player:op' }); H.settle();
+    if (nonland) check('Hill Giant discarded; Craw Wurm stays in exile', H.z('op', 'graveyard').includes('Hill Giant') && cw.zone === 'exile', [H.z('op', 'graveyard'), cw.zone, H.log(/Negotiation|discard/i, 5)]);
+    else check("only a land: op's Craw Wurm into op's graveyard; the face-down Ogre and op2's Angel stay", cw.zone === 'graveyard' && go.zone === 'exile' && sa.zone === 'exile', [cw.zone, go.zone, sa.zone, H.log(/exile|Negotiation/i, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+// (Hurl into History: "Counter target artifact or creature spell. Discover X, where X is that spell's mana value." (read/exile.js
+// by 'discover' runs n 'x': the countered spell's mana value))
+console.log("Hurl into History on op's Hill Giant (MV 4): countered; discover 4 skips Craw Wurm (MV 6) and finds Gray Ogre (MV 3)");
+row('Hurl into History: counter, then discover the spell\'s mana value', () => {
+  const H = mk({ me: ['Hurl into History', 'Craw Wurm', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  top(H, 'me:Gray Ogre'); top(H, 'me:Craw Wurm');
+  H.t.running = true;
+  const hg = H.cast('op:Hill Giant', { hold: true });
+  H.cast('me:Hurl into History', { aim: hg, keepTurn: true, hold: true, pool: ['U', 'U', 'C', 'C', 'C'] });
+  H.t.running = false; H.settle();
+  check('Hill Giant countered', !o.bf.some(x => x.def.name === 'Hill Giant') && H.z('op', 'graveyard').includes('Hill Giant'), [H.bf('op'), H.z('op', 'graveyard')]);
+  check('discover 4: Gray Ogre cast or in hand; Craw Wurm on the bottom', (H.bf('me').includes('Gray Ogre') || H.z('me', 'hand').includes('Gray Ogre')) && g.you.library[g.you.library.length - 1].def.name === 'Craw Wurm', [H.bf('me'), H.z('me', 'hand'), H.log(/discover/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Barbed Sextant: "{1}, {T}, Sacrifice this artifact: Add one mana of any color. Draw a card at the beginning of the next turn's
+// upkeep." (read/add_mana.js extras: the delayed draw a rider; effects.js runList's delayed effect))
+console.log("Barbed Sextant: a Forest pays its {1}; its red mana casts Lightning Bolt at op; I draw a card at op's upkeep, not before");
+row('Barbed Sextant: colour fixing now, a card at the next upkeep', () => {
+  const H = mk({ me: ['Barbed Sextant', 'Lightning Bolt', 'Memnite', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const bs = H.put('me:Barbed Sextant'); H.put('me:Forest'); H.settle();
+  const ol = o.you.life;
+  const lb = H.cast('me:Lightning Bolt', { noMana: true, aim: 'player:op' });
+  check('Bolt cast off the Sextant: op at -3, the Sextant sacrificed', !!lb && o.you.life === ol - 3 && bs.zone === 'graveyard', [!!lb, ol - o.you.life, bs.zone, H.log(/Sextant|Bolt/i, 5)]);
+  const h0 = g.you.hand.length;
+  H.settle();
+  check('no card yet', g.you.hand.length === h0, [h0, g.you.hand.length]);
+  top(H, 'me:Memnite');
+  H.turn('op', {});
+  check("op's upkeep: I drew a card", g.you.hand.length === h0 + 1, [h0, g.you.hand.length, H.log(/draw|Sextant/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

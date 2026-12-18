@@ -2570,7 +2570,10 @@ function millOp(g, e, ctx) {
     return k > 0;
   }
   if (rd.form === 'exiled_opp') {
-    const cands = []; for (const h of (g.table ? g.table.games : [g])) if (h !== g) for (const o of h.you.exile) if (!o.stolen) cands.push([o, h]);
+    // (T326, Binding Negotiation: rd.whoThat: the spell's target opponent only; rd.faceUp: no face-down card)
+    let only = rd.whoThat ? (millSeats(g, e, ctx, Object.assign({}, rd, { who: rd.whoThat })) || []).map(s => seatGame(g, s)).filter(Boolean) : null;
+    if (only && !only.length) { const ps = ctx.tpPick ? [...new Set([...ctx.tpPick.values()].filter(p => p && p.opp && !p.self).map(p => p.opp))] : []; only = ps.length === 1 ? [seatGame(g, ps[0])].filter(Boolean) : []; }   // (the one player the spell targeted: "they")
+    const cands = []; for (const h of (g.table ? g.table.games : [g])) if (h !== g && (!only || only.includes(h))) for (const o of h.you.exile) if (!o.stolen && !(rd.faceUp && o.faceDown)) cands.push([o, h]);
     if (!cands.length || (rd.may && g.pilot.chooseMay && ctx.mayAsked !== e && !g.pilot.chooseMay(g, ctx, rd.words))) return false;
     const objs = cands.map(x => x[0]);
     // T326 (Blight Herder, read/mill.js n 2): that many or none
@@ -6944,8 +6947,8 @@ const OPS = {
     // T326 (Glimpse the Cosmos): the data files "Put one of them into your hand" after the look as a second look_at: the draw op's
     // to_hand (one of the cards looked at), as Impulse's record has it
     if (/^put one of them into your hand\.?$/i.test(String(e.text || '').trim())) { if (!e._asDraw) { const de = Object.assign({}, e, { op: 'draw', n: { kind: 'fixed', value: 1 }, zone_from: 'library', target: { who: 'you' } }); delete de.rd; Object.defineProperty(e, '_asDraw', { value: de, enumerable: false }); } return drawOp(g, e._asDraw, ctx); } if (e.rd && e.rd.form === 'note_life') { if (ctx.announcing || !ctx.src) return false; ctx.src.notedLife = g.you.life; g.note(`    ${ctx.src.def.name}: notes ${g.you.life} life`); return true; }   /* T326 (Sigarda's Splendor) */ const rd = e.rd && e.rd.form === 'piles_down' ? e.rd : null; if (rd) return downPiles(g, e, ctx, rd); return peek(g, e, ctx); },   // (T344: read at load with its ability, read/reveal.js piles_down)
-  scry(g, e, ctx) { return scryLike(g, e, ctx, 'library'); },
-  surveil(g, e, ctx) { return scryLike(g, e, ctx, 'graveyard'); },
+  scry(g, e, ctx) { const did = scryLike(g, e, ctx, 'library'); return scryThenPrev(g, e, ctx) || did; },
+  surveil(g, e, ctx) { const did = scryLike(g, e, ctx, 'graveyard'); return scryThenPrev(g, e, ctx) || did; },
   // P19: both read by read/reanimate.js (e.rd); gyReturn reads the fields (the Enduring cycle filed as return_from_gy, a
   // blink's second half filed as a return from exile: the same sentence, the same reading)
   return_from_gy(g, e, ctx) { return gyReturn(g, e, ctx); },
@@ -12732,6 +12735,14 @@ const RSC = require('./read/scry');   // P46: scry / surveil wordings read once 
  * cards there are. Each player's action is one event (one 'scry_or_surveil' emit, `kind` 'scry' | 'surveil', `bottom` /
  * `gone` how many went away).
  */
+/** T326 (Precognitive Perception, read/scry.js thenPrev): "instead scry 3, then draw three cards": the effect the branch replaced, after the scry */
+function scryThenPrev(g, e, ctx) {
+  if (!e.rd || !e.rd.thenPrev || ctx.announcing) return false;
+  const d = ctx.src && ctx.src.def, lists = [(ctx.rec && ctx.rec.a && ctx.rec.a.effects) || []].concat(d ? [d.effects || [], d.spellEffects || []].concat((d.abilities || []).map(a => (a && a.effects) || [])) : []);
+  let prev = null;
+  for (const list of lists) { const bi = list.findIndex(x => x && x.op === 'branch' && Array.isArray(x.sub) && x.sub.includes(e)); if (bi > 0) { prev = list[bi - 1]; break; } }
+  return prev ? !!runList(g, [prev], ctx) : false;
+}
 function scryLike(g, e, ctx, away) {
   const rd = e.rd || RSC.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
   if (!rd) return false;
@@ -17352,6 +17363,9 @@ function runList0(g, list, ctx) {
       const otherwise = RB.isOtherwise(e.condition);
       const r = ctx.mayPay && ctx.mayPay.paid && RB.isDid(e.condition, ['you', 'they']) ? true
         : adaptFreeNow(g, e, ctx) ? true   // T36: Biomancer's Familiar's mark (rd.form 'adapt_free'): this adapt as though no counters
+        // (T326, Binding Negotiation: "You may choose a nonland card from it. If you do, they discard it. Otherwise, …": the arm
+        // before is "you may … if you do": "otherwise" is whether it was done (a yes with nothing to choose is not done))
+        : otherwise && (p => p && p.op === 'branch' && p.condition && (RB.read(p.condition) || {}).k === 'may' && /\bif you do$/i.test(String(p.condition.text || '').trim()))(list[list.indexOf(e) - 1]) ? !ctx.prevDid
         : otherwise ? (ctx.lastCond == null ? null : !ctx.lastCond)
         // T326: a granted ability's clause about the permanent granting it ("… Then if it has no task counters on it, destroy
         // Heliod's Punishment."): its "it" is that permanent (read/destroy.js 'granter')

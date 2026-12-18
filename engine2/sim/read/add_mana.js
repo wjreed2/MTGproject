@@ -595,6 +595,9 @@ function extras(a, rd) {
     if (RIDER_OPS.has(e.op) && /^when you do, /i.test(String(e.text || '').trim()) && !e.condition && !DELAYED.test(String(e.text || '').trim().replace(/^when you do, /i, ''))) { riders.push(e); continue; }
     if (e.op === 'branch' && condOk(e.condition) && (e.sub || []).length && e.sub.every(plain)) { riders.push(e); continue; }
     if (plain(e)) { riders.push(e); continue; }
+    // T326 (Barbed Sextant: "Add one mana of any color. Draw a card at the beginning of the next turn's upkeep."): a delayed draw
+    // set up as the mana is made (effects.js runList's delayed effect, as Mishra's Bauble's)
+    if (e.op === 'draw' && !e.condition && /^at the beginning of the next turn'?s upkeep\.?$/i.test(String(e.text || '').trim()) && /\bdraw a card at the beginning of the next turn'?s upkeep\.?$/.test(txt)) { riders.push(e); continue; }
     unreadRider = unreadRider || (e.op + ': ' + String(e.text || a.text || '').slice(0, 120));
   }
   return { branches, riders, unreadRider, freeze };

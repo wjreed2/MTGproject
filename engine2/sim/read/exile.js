@@ -399,6 +399,9 @@ function classify(e, rd, w, at, def, a) {
         return set('by', { by: 'discover', runs: true, n: +dm[1] });
       }
     } }
+  // T326 (Hurl into History: "Counter target artifact or creature spell. Discover X, where X is that spell's mana value."): the
+  // keyword filed as an exile from the library; this exile runs the discover (effects.js rd.runs) with X the countered spell's
+  if (/^discover x, where x is that spell'?s mana value$/.test(w.trim()) && a && Array.isArray(a.effects) && a.effects.indexOf(e) > 0 && a.effects[a.effects.indexOf(e) - 1].op === 'counter_spell' && e.n && e.n.kind === 'variable') return set('by', { by: 'discover', runs: true, n: 'x' });
   if (/\buntil you exile a nonland card (?:that costs less|with (?:lesser )?mana value)\b/.test(w)) return set('by', { by: /costs less/.test(w) ? 'cascade' : 'discover' });
 
   // T322 (silent-fault class): "Exile that card [with three time counters on it] [and put the rest on the bottom of your library in
