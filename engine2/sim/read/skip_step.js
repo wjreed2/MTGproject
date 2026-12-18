@@ -36,6 +36,8 @@ function readWords(s, kind, e) {
   }
   // a replacement (614.10): "if a player / an opponent would begin an extra turn, that player skips that turn instead"
   if ((m = /^if (a player|an opponent) would begin an extra turn, that player skips that turn instead$/.exec(s))) return { form: 'skip_extra', who: m[1] === 'a player' ? 'all' : 'opp' };
+  // e2 (Obeka, Brute Chronologist): "The player whose turn it is may end the turn." — that player chooses (effects.js activeMay)
+  if (/^the player whose turn it is may end the turn$/.test(s)) return { form: 'end_turn', activeMay: true };
   if (/^end the combat phase$/.test(s)) return { form: 'end_combat' };   // T326 (Mandate of Peace): Table#run ends it after this resolves (Game#_endTheCombat)
   if ((m = /^(if it'?s your turn, )?end the turn$/.exec(s))) return m[1] ? { form: 'end_turn', yourTurn: true } : { form: 'end_turn' };   // (the condition: a branch, read again by the handler)
   if (/^skip the untap step of that turn$/.test(s)) return { form: 'next', who: 'you', step: 'untap', n: 1 };
