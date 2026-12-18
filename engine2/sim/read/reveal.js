@@ -60,6 +60,12 @@ function read(e, a, def, cl) {
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_to || '');
   // e2 (Vendilion Clique): "that player reveals the chosen card, puts it on the bottom of their library": read/tuck.js hand_pick shows it
   if (/^that player reveals the chosen card$/.test(own) && /\byou may choose a nonland card from it\. if you do, that player reveals the chosen card, puts it on the bottom of their library\b/.test(lc((a && a.text) || '') + ' ' + lc((def && def.text) || '').replace(/\s+/g, ' '))) { const r = { key, own, form: 'by', by: 'tuck' }; Object.defineProperty(e, 'rd', { value: r, enumerable: false, configurable: true, writable: true }); return r; }
+  // e2 (Vault 21: House Gambit): "Reveal up to five nonland cards from your hand. For each of those cards that has the same mana value
+  // as another card revealed this way, …": the reveal is the count's own (read/repeat_for_each.js 'reveal_same_mv')
+  if (/^reveal up to \w+ nonland cards from your hand$/.test(own) && /\breveal up to \w+ nonland cards from your hand\. for each of those cards that has the same mana value as another card revealed this way\b/.test(lc(a && a.text))) { e.rd = { key, own, words: own, form: 'by', by: 'repeat_for_each' }; return e.rd; }
+  // e2 (Pyxis of Pandemonium): "Each player turns face up all cards they own exiled with this artifact, then puts all permanent cards
+  // among them onto the battlefield.": the turning face up is the put's own (read/play_from_zone.js 'exiled_with_perms')
+  if (/^each player turns face up all cards they own exiled with this (?:artifact|enchantment|creature|permanent),?$/.test(own) && /\beach player turns face up all cards they own exiled with this (?:artifact|enchantment|creature|permanent), then puts all permanent cards among them onto the battlefield\b/.test(lc(a && a.text))) { e.rd = { key, own, words: own, form: 'by', by: 'play_from_zone' }; return e.rd; }
   if (e.rd && e.rd.key === key) return e.rd;
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);

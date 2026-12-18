@@ -1564,6 +1564,15 @@ function finishDef(def) {
           { op: 'tuck', target: { who: 'you' }, zone_to: 'library', text: "If you don't put it into your hand, you may put it on the bottom of your library" }], a.effects.slice(bi + 1));
       }
     }
+    // e2 (Archnemesis): "Whenever you attack enchanted player, …" filed with "enchanted player is the player being attacked" as the
+    // trigger's condition: it only restates the head (read/trigger_attack.js at 'enchanted')
+    if (a.kind === 'triggered' && a.trigger && a.trigger.condition && /^whenever you attack enchanted (?:player|opponent), /i.test(String(a.text || '').trim()) && /^enchanted (?:player|opponent) is the player being attacked\.?$/i.test(String(a.trigger.condition.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { condition: null });
+    // e2 (Curse of Vengeance): "When enchanted player loses the game, you gain X life and draw X cards, …" filed with each effect gated
+    // by the head as a condition: the player_lost event (Table#eliminate), for the enchanted player only (Game enchantsPlayer gate)
+    if (a.kind === 'triggered' && /^when enchanted player loses the game, /i.test(String(a.text || '').trim()) && (!a.trigger || a.trigger.event !== 'player_lost')) {
+      a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'any' };
+      a.effects = (a.effects || []).map(x => x && x.condition && /^when enchanted player loses the game$/i.test(String(x.condition.text || '').trim()) ? Object.assign({}, x, { condition: null }) : x);
+    }
     if (a.kind === 'triggered' && !a.trigger && /^whenever (a player|an opponent) loses the game, /i.test(String(a.text || '').trim())) {
       const who =/^whenever an opponent/i.test(String(a.text).trim()) ? 'opp' : 'any';
       a.trigger = { event: 'player_lost', controller_scope: who === 'opp' ? 'opponent' : 'any', condition: null, who };

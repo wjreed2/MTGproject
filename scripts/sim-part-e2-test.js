@@ -4320,6 +4320,117 @@ row('Curse of Echoes on op: op casts Divination; I and op2 each copy it and draw
     check('no gaps', H.skips().length === 0, H.skips());
   }
 });
+// (Pyxis of Pandemonium: "{T}: Each player exiles the top card of their library face down. / {7}, {T}, Sacrifice this artifact: Each
+// player turns face up all cards they own exiled with this artifact, then puts all permanent cards among them onto the battlefield."
+// (read/play_from_zone.js 'exiled_with_perms'))
+console.log('Pyxis of Pandemonium: each player exiles their top card; later each puts the permanent cards among theirs onto the battlefield');
+row('Pyxis: I exile Hill Giant, op exiles Divination; sacrificed: Hill Giant enters under me, Divination stays in exile', () => {
+  const H = mk({ me: ['Pyxis of Pandemonium', 'Hill Giant'], op: ['Divination'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const px = H.put('me:Pyxis of Pandemonium');
+  const hg = H.put('me:Hill Giant', 'library'), dv = H.put('op:Divination', 'library');
+  g.you.library.splice(g.you.library.indexOf(hg), 1); g.you.library.unshift(hg); o.you.library.splice(o.you.library.indexOf(dv), 1); o.you.library.unshift(dv);
+  H.settle();
+  H.activate('me:Pyxis of Pandemonium', 0, { keepTurn: true }); H.settle();
+  check('both exiled, linked to the Pyxis', hg.zone === 'exile' && dv.zone === 'exile' && hg.exiledWith === px && dv.exiledWith === px, [hg.zone, dv.zone, hg.exiledWith === px, dv.exiledWith === px, H.log(/Pyxis|exile/i, 6)]);
+  px.tapped = false;
+  H.activate('me:Pyxis of Pandemonium', 1, { keepTurn: true, pool: ['C', 'C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('Pyxis sacrificed', px.zone === 'graveyard', px.zone);
+  check('Hill Giant onto my battlefield; Divination stays in exile', hg.zone === 'battlefield' && g.bf.includes(hg) && dv.zone === 'exile', [hg.zone, dv.zone, H.log(/Pyxis|face up|battlefield/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Undead Alchemist: "If a Zombie you control would deal combat damage to a player, instead that player mills that many cards. /
+// Whenever a creature card is put into an opponent's graveyard from their library, exile that card and create a 2/2 black Zombie
+// creature token." (read/replacement.js 'dmg_mill_sub': Game's combat damage step))
+console.log('Undead Alchemist: my Zombie\'s combat damage to a player is a mill instead; each creature card milled makes a Zombie');
+row('Undead Alchemist (4/2 Zombie) attacks op: op loses no life, mills 4 (Hill Giant among them: exiled, a Zombie token for me); Gray Ogre still deals damage', () => {
+  const H = mk({ me: ['Undead Alchemist', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const ua = H.put('me:Undead Alchemist'), go = H.put('me:Gray Ogre'); ua.sick = false; go.sick = false;
+  const hg = H.put('op:Hill Giant', 'library'); o.you.library.splice(o.you.library.indexOf(hg), 1); o.you.library.unshift(hg);
+  H.settle();
+  const l0 = o.you.life, n0 = o.you.library.length;
+  H.turn('me', { attack: [['me:Undead Alchemist', 'op'], ['me:Gray Ogre', 'op']] }, { op: { blocks: {} } });
+  check('op lost only Gray Ogre\'s 2', l0 - o.you.life === 2, [l0 - o.you.life, H.log(/Alchemist|mills/i, 6)]);
+  check('op milled 4', n0 - o.you.library.length === 4, n0 - o.you.library.length);
+  check('Hill Giant exiled, a Zombie token for me', hg.zone === 'exile' && g.bf.some(x => x.def.name === 'Zombie'), [hg.zone, g.bf.map(x => x.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Raggadragga, Goreguts Boss: "Each creature you control with a mana ability gets +2/+2. / Whenever a creature you control with a mana
+// ability attacks, untap it." (filter.js / read/trigger_attack.js "with a mana ability"))
+console.log('Raggadragga, Goreguts Boss: my creatures with a mana ability get +2/+2 and untap as they attack');
+row('Raggadragga: Llanowar Elves is 3/3 and untaps as it attacks; Gray Ogre (no mana ability) stays 2/2 and tapped', () => {
+  const H = mk({ me: ['Raggadragga, Goreguts Boss', 'Llanowar Elves', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Raggadragga, Goreguts Boss'); const le = H.put('me:Llanowar Elves'), go = H.put('me:Gray Ogre'); le.sick = false; go.sick = false; H.settle();
+  check('Llanowar Elves 3/3, Gray Ogre 2/2', g.chars(le).power === 3 && g.chars(le).toughness === 3 && g.chars(go).power === 2, [g.chars(le).power, g.chars(le).toughness, g.chars(go).power]);
+  H.turn('me', { attack: [['me:Llanowar Elves', 'op'], ['me:Gray Ogre', 'op']] }, { op: { blocks: {} } });
+  check('Llanowar Elves untapped by the trigger', H.log(/untap.*Llanowar Elves|Llanowar Elves.*untap/i, 30).length > 0, H.log(/Raggadragga|untap/i, 6));
+  check('after combat: Llanowar Elves untapped, Gray Ogre tapped', !le.tapped && go.tapped, [le.tapped, go.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Curse of Vengeance: "Enchant player / Whenever enchanted player casts a spell, put a spite counter on this Aura. / When enchanted
+// player loses the game, you gain X life and draw X cards, where X is the number of spite counters on this Aura." (cards.js player_lost,
+// Game's enchanted-player gate))
+console.log('Curse of Vengeance: a spite counter per spell the enchanted player casts; as they lose, I gain and draw that many');
+row('Curse of Vengeance on op: op casts Divination and Opt (2 counters); op loses: I gain 2 and draw 2; op2 losing does nothing', () => {
+  const H = mk({ me: ['Curse of Vengeance'], op: ['Divination', 'Opt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); const cv = H.put('me:Curse of Vengeance'); cv.enchantsPlayer = o; H.settle();
+  H.cast('op:Divination', { keepTurn: true, pool: ['U', 'C', 'C'] }); H.settle();
+  H.cast('op:Opt', { keepTurn: true, pool: ['U'] }); H.settle();
+  check('two spite counters', ((cv.counters || {}).spite || 0) === 2, [cv.counters, H.log(/Curse|spite/i, 6)]);
+  const l0 = g.you.life, h0 = g.you.hand.length;
+  o.you.life = 0; o.sba(); H.settle();
+  check('op is out', o.eliminated, o.eliminated);
+  check('I gained 2 and drew 2', g.you.life - l0 === 2 && g.you.hand.length - h0 === 2, [g.you.life - l0, g.you.hand.length - h0, H.log(/Curse|gain|draw/i, 8)]);
+  const l1 = g.you.life; o2.you.life = 0; o2.sba(); H.settle();
+  check('op2 losing: nothing more', g.you.life === l1, [g.you.life - l1]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Vault 21: House Gambit: "III — Reveal up to five nonland cards from your hand. For each of those cards that has the same mana value as
+// another card revealed this way, create a Treasure token." (read/repeat_for_each.js 'reveal_same_mv'))
+console.log('Vault 21: House Gambit III: up to five nonland cards revealed; a Treasure for each sharing a mana value with another');
+row('Vault 21 III with Shock, Lightning Bolt, Opt (1), Divination, Gray Ogre (3), Hill Giant (4) in hand: five revealed, five Treasures', () => {
+  const H = mk({ me: ['Vault 21: House Gambit', 'Shock', 'Lightning Bolt', 'Opt', 'Divination', 'Gray Ogre', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const v = H.put('me:Vault 21: House Gambit'); v.counters = Object.assign({}, v.counters, { lore: 2 });
+  for (const n of ['Shock', 'Lightning Bolt', 'Opt', 'Divination', 'Gray Ogre', 'Hill Giant']) H.put('me:' + n, 'hand');
+  const fo = H.put('me:Forest', 'library'); g.you.library.splice(g.you.library.indexOf(fo), 1); g.you.library.unshift(fo);
+  let tre = -1; H.turn('me', { main1: () => { tre = g.bf.filter(o => o.def.name === 'Treasure').length; } });
+  check('five Treasures', tre === 5, [tre, H.log(/Vault|reveals|share/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (The Long Reach of Night: "I, II — Each opponent sacrifices a creature of their choice unless they discard a card." (read/sacrifice_forced.js
+// 'sac_unless_discard'))
+console.log('The Long Reach of Night I: each opponent sacrifices a creature unless they discard a card');
+row('Long Reach chapter I: op (Craw Wurm, a card in hand) discards; op2 (Llanowar Elves) sacrifices it', () => {
+  const H = mk({ me: ["The Long Reach of Night // Animus of Night's Reach"], op: ['Craw Wurm', 'Shock'], op2: ['Llanowar Elves', 'Opt'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const cw = H.put('op:Craw Wurm'), sh = H.put('op:Shock', 'hand'), le = H.put('op2:Llanowar Elves'), op = H.put('op2:Opt', 'hand'); H.settle();
+  H.cast("me:The Long Reach of Night // Animus of Night's Reach", { keepTurn: true, pool: ['B', 'B', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('op discarded Shock, kept Craw Wurm', sh.zone === 'graveyard' && cw.zone === 'battlefield', [sh.zone, cw.zone, H.log(/Long Reach|discard|sacrifice/i, 8)]);
+  check('op2 sacrificed Llanowar Elves, kept Opt', le.zone === 'graveyard' && op.zone === 'hand', [le.zone, op.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Long Reach chapter I, op is a person and declines to discard: Craw Wurm is sacrificed, Shock kept', () => {
+  const H = mk({ me: ["The Long Reach of Night // Animus of Night's Reach"], op: ['Craw Wurm', 'Shock'], op2: [] }, { ai: true, cards });
+  const o = H.G('op'); const cw = H.put('op:Craw Wurm'), sh = H.put('op:Shock', 'hand'); H.settle();
+  o.isHuman = true; o.pilot.chooseUnless = () => false; o.pilot.chooseCards = (gg, pool) => [pool[0]];
+  H.cast("me:The Long Reach of Night // Animus of Night's Reach", { keepTurn: true, pool: ['B', 'C', 'C', 'C'] }); H.settle();
+  check('Craw Wurm sacrificed, Shock still in hand', cw.zone === 'graveyard' && sh.zone === 'hand', [cw.zone, sh.zone, H.log(/Long Reach|discard|sacrifice/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Archnemesis: "Enchant opponent / Whenever you attack enchanted player, that player loses 2 life. You draw a card and gain 2 life. /
+// Whenever a player attacks you, you may attach this Aura to that player." (read/trigger_attack.js at 'enchanted'; read/attach.js
+// 'player_attacker'))
+console.log('Archnemesis: attacking the enchanted player drains 2 and draws; whoever attacks me may get it attached');
+row('Archnemesis on op: I attack op (drain 2, draw 1); op2 attacks me: it moves to op2', () => {
+  const H = mk({ me: ['Archnemesis', 'Gray Ogre'], op: [], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); const ar = H.put('me:Archnemesis'); ar.enchantsPlayer = o;
+  const go = H.put('me:Gray Ogre'); go.sick = false; const hg = H.put('op2:Hill Giant'); hg.sick = false; H.settle();
+  const l0 = o.you.life, m0 = g.you.life, h0 = g.you.hand.length, n0 = g.you.library.length;
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] }, { op: { blocks: {} } });
+  check('op lost 2 + 2 combat, I gained 2 and drew 1 (plus the draw step)', l0 - o.you.life === 4 && g.you.life - m0 === 2 && n0 - g.you.library.length === 2, [l0 - o.you.life, g.you.life - m0, n0 - g.you.library.length, H.log(/Archnemesis|drain|loses/i, 6)]);
+  H.turn('op2', { attack: [['op2:Hill Giant', 'me']] }, { me: { blocks: {} } });
+  check('Archnemesis now enchants op2', ar.enchantsPlayer === o2, [ar.enchantsPlayer && ar.enchantsPlayer.name, H.log(/Archnemesis/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

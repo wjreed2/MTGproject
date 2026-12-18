@@ -349,6 +349,13 @@ function readWords(s, e, a, kind, def) {
     if (m3 && sub.length === 1 && sub0.op === OPF[m3[1][0]] && sub0.target && sub0.target.up_to && sub0.target.object && (sub0.target.n_targets || 1) === 1
       && (sub0.op !== 'clone' || (() => { const c = Object.assign({}, sub0, { text: s.replace(/^for each opponent, /, '') }); delete c.rd; let r = null; try { r = require('./copy_permanent').read(c, a, def); } catch (_) {} return !!(r && !r.unread && r.form === 'token' && r.copy && r.copy.of === 'target' && !r.copy.except); })()))
       return { form: 'per_opp', subText: s.replace(/^for each opponent, /, '') }; }
+  // e2 (Vault 21: House Gambit): "Reveal up to five nonland cards from your hand. For each of those cards that has the same mana value
+  // as another card revealed this way, create a Treasure token.": the reveal is this one's (read/reveal.js 'by'): effects.js
+  // 'reveal_same_mv' chooses the cards (the AI the most sharing a mana value) and counts those sharing one
+  if (/^for each of those cards that has the same mana value as another card revealed this way, create an? [a-z]+ token$/.test(s)
+    && sub.length === 1 && sub0.op === 'create_token' && /\breveal up to (\w+) nonland cards from your hand\. for each of those cards that has the same mana value as another card revealed this way\b/.test(lc(a && a.text))) {
+    const m = /\breveal up to (\w+) nonland cards from your hand\b/.exec(lc(a.text)); const n = ({ two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 })[m[1]] || parseInt(m[1], 10);
+    if (n > 0) return { form: 'reveal_same_mv', n }; }
   // e2 (Hurkyl, Master Wizard): "For each card type among noncreature spells you've cast this turn, you may put a card of that type
   // from among the revealed cards into your hand": the card types of this turn's cast log (Game#cast castLog), one revealed card
   // of each, never the same card twice (effects.js 'type_pick_revealed'; the reveal before it, the tuck after it)

@@ -140,6 +140,12 @@ function read(e, a, def, cl) {
     if (br) { try { Object.defineProperty(br.sub[0], 'rdBy', { value: 'sacrifice_forced', enumerable: false, configurable: true, writable: true }); } catch (_) {}
       e.rd = { key, own, words: own, form: 'random_repeat', who: 'target_opponent' }; return e.rd; }
   }
+  // e2 (The Long Reach of Night): "Each opponent sacrifices a creature of their choice unless they discard a card." filed as two modes
+  // (the sacrifice and the discard): each opponent chooses which (effects.js 'sac_unless_discard'); the modal runs this one only
+  // (read/discard.js: the discard is its words)
+  if (/(?:^|— )each opponent sacrifices an? (creature|artifact|enchantment|nonland permanent|permanent) of their choice unless they discard a card\.?$/.test(at.trim()) && e.target && e.target.who === 'each_opponent') {
+    const k = /each opponent sacrifices an? ([a-z ]+?) of their choice unless/.exec(at)[1];
+    e.rd = { key, own, words: own, form: 'sac_unless_discard', who: 'each_opponent', kind: k }; return e.rd; }
   // e2 (Malik, Grim Manipulator): "you and target opponent each secretly choose a creature that player controls. Then those choices
   // are revealed, and that player sacrifices those creatures.": the data splits it into a 'you' part and a 'target_opponent' part;
   // the target opponent's part does both choices (effects.js 'secret_pair'), the other is its words ('by')

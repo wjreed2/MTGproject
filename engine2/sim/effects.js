@@ -3903,6 +3903,26 @@ const OPS = {
         if (h !== g && h.flush) h.flush(); });
       return any;
     }
+    if (rd.form === 'sac_unless_discard') {                           // e2 (The Long Reach of Night: read/sacrifice_forced.js)
+      if (ctx.announcing) return false;
+      let any = false;
+      for (const p of apnap(g, g.livingOpps())) {
+        const h = p && (p.game || p); if (!h || h.eliminated) continue;
+        const fit = o => o.zone === 'battlefield' && !o.phasedOut && (rd.kind === 'creature' ? h.isCreature(o) : rd.kind === 'permanent' ? true : rd.kind === 'nonland permanent' ? !o.def.isLand : o.def.types.has(rd.kind));
+        const cs = h.bf.filter(fit);
+        const worth = o => { const c = h.chars(o); return (c.power || 0) + (c.toughness || 0) + (o.def.mv || 0); };
+        const least = cs.slice().sort((x, y) => worth(x) - worth(y))[0] || null;
+        // the person is asked; the AI discards (a land first, else its cheapest card) when what it would sacrifice is worth keeping
+        const canDiscard = h.you.hand.length > 0;
+        const disc = canDiscard && (h.isHuman && h.pilot.chooseUnless ? !!h.pilot.chooseUnless(h, ctx, { life: 0, mana: null, discard: 1, text: 'unless they discard a card' }) : !!least && worth(least) >= 4);
+        if (disc) { const pick = (h.pilot.chooseDiscard ? h.pilot.chooseDiscard(h, 1) : null) || [h.you.hand.slice().sort((x, y) => (y.def.isLand ? 1 : 0) - (x.def.isLand ? 1 : 0) || (x.def.mv || 0) - (y.def.mv || 0))[0]]; for (const o of pick) if (o && h.you.hand.includes(o)) { h.note(`    ${h.name} discards ${o.def.name} instead`); h.discard(o); any = true; } continue; }
+        if (!cs.length) continue;
+        const pick = h.isHuman && h.pilot.chooseCards ? ((h.pilot.chooseCards(h, cs, 1, 'graveyard', 'Sacrifice a ' + rd.kind) || [])[0]) : least;
+        if (h.sacrifice(cs.includes(pick) ? pick : least)) any = true;
+        if (h.flush) h.flush();
+      }
+      return any;
+    }
     if (rd.form === 'secret_pair') {                                  // e2 (Malik, Grim Manipulator: read/sacrifice_forced.js)
       const tp = chosenPlayer(g, e, ctx);
       if (ctx.announcing) return false;
@@ -7722,6 +7742,16 @@ const OPS = {
       g.note(`    ${w.def.name} enchants ${w.enchantsPlayer === g ? 'its controller' : w.enchantsPlayer.name || 'an opponent'}`);
       return true;
     }
+    if (rd.form === 'player_attacker') {                               // e2 (Archnemesis: read/attach.js)
+      const w = ctx.src;
+      if (ctx.announcing || !w || w.zone !== 'battlefield' || !w.enchantsPlayer) return false;
+      const st = thatSeat(g, e, ctx, { thatIs: 'attacker' }), to = st && (st.game || (st === g ? g : null));
+      if (!to || to === g || to.eliminated || to === w.enchantsPlayer) return false;   // (Enchant opponent: never its controller)
+      if (rd.may && g.isHuman && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'attach ' + w.def.name + ' to ' + to.name)) return false;
+      w.enchantsPlayer = to; g.dirty();
+      g.note(`    ${w.def.name} now enchants ${to.name}`);
+      return true;
+    }
     if (rd.form === 'player_random') {
       // a curse moves to another opponent of its controller's, at random (not a target)
       const w = ctx.src;
@@ -7894,6 +7924,17 @@ const OPS = {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
     if (rd.ifDidnt && !ctx.announcing && ctx.prevDid) return false;   // T326 (Spark of Creativity: "If you don't" after the may-damage)
     if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to cast'); return false; }   // (T326: read/play_from_zone.js)
+    if (rd.form === 'exiled_with_perms') {                            // e2 (Pyxis of Pandemonium: read/play_from_zone.js)
+      if (ctx.announcing) return false;
+      const games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+      let n = 0;
+      for (const h of games) for (const o of h.you.exile.filter(x => x.exiledWith && x.exiledWith === ctx.src)) {
+        o.faceDown = false;
+        if (!o.def.isPermanent) { h.note(`    ${h.name} turns ${o.def.name} face up; it stays in exile`); continue; }
+        h.note(`    ${h.name} turns ${o.def.name} face up and puts it onto the battlefield`); h.move(o, 'battlefield'); if (o.zone === 'battlefield') n++;
+      }
+      return n > 0;
+    }
     if (rd.form === 'allure_cast') {   // T326 (Allure of the Unknown): the opponent who exiled it may cast it free now (608.2g), through a stand-in
       if (ctx.announcing) return false;
       const al = ctx.allure, card = al && al.card, c = al && al.by;
@@ -9146,6 +9187,20 @@ const OPS = {
         if (paid) { g.note(`    ${h.name} pays ${paid}`); continue; }
         did = run(g, sub, Object.assign(Object.create(ctx), { onlySeats: [h] })) || did;
       }
+      return did;
+    }
+    if (rd.form === 'reveal_same_mv') {                                           // e2 (Vault 21: House Gambit: read/repeat_for_each.js)
+      if (ctx.announcing) return false;
+      const pool = g.you.hand.filter(o => !o.def.isLand);
+      let shown;
+      if (g.isHuman && g.pilot.chooseCards) shown = (g.pilot.chooseCards(g, pool, Math.min(rd.n, pool.length), null, `${cardName(ctx)}: reveal up to ${rd.n} nonland cards`, { min: 0 }) || []).filter(o => pool.includes(o)).slice(0, rd.n);
+      else {   // the AI: the mana values most cards share first, two or more of each
+        const by = new Map(); for (const o of pool) { const k = o.def.mv || 0; by.set(k, (by.get(k) || []).concat([o])); }
+        shown = []; for (const grp of [...by.values()].filter(x => x.length > 1).sort((x, y) => y.length - x.length)) { const room = rd.n - shown.length; if (room < 2) break; shown.push(...grp.slice(0, room)); }
+      }
+      const n = shown.filter(o => shown.some(x => x !== o && (x.def.mv || 0) === (o.def.mv || 0))).length;
+      g.note(`    reveals ${shown.map(o => o.def.name).join(', ') || 'nothing'}: ${n} share a mana value`);
+      let did = false; for (let i = 0; i < n; i++) did = run(g, e.sub || [], ctx) || did;
       return did;
     }
     if (rd.form === 'type_pick_revealed') {                                       // e2 (Hurkyl, Master Wizard: read/repeat_for_each.js)
