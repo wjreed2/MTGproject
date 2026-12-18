@@ -1760,6 +1760,15 @@ function payWhen(e, a) {
 const reflexAct = e => { if (!e || e.op !== 'branch' || !e.condition || !Array.isArray(e.sub) || e.sub.length < 2) return null;
   const m = /^you may (.+?)\. when you do,?$/i.exec(norm(e.condition.text)); if (!m || /\bpay\b|\bor\b/.test(m[1])) return null;
   const v = REFLEX_VERB[e.sub[0] && e.sub[0].op]; return v && v.test(m[1]) && !e.sub[0].condition ? m[1] : null; };
+function actWhen(e, a) {
+  if (!e || e.op !== 'branch' || !e.condition || !Array.isArray(e.sub) || e.sub.length < 2 || !a || !a.text) return false;
+  const c = norm(e.condition.text); if (!/^you may [^.]+$/.test(c) || /\bpay\b|\bor\b/.test(c)) return false;
+  const t = lc(String(a.text).replace(/\([^)]*\)/g, ' ')).replace(/\s+/g, ' ');
+  const i = t.indexOf(c + '. when you do,'); if (i < 0 || t.indexOf(c, i + 1) >= 0) return false;
+  const v = REFLEX_VERB[e.sub[0] && e.sub[0].op]; if (!v || !v.test(c.slice(8)) || e.sub[0].condition) return false;
+  e.condition = Object.assign({}, e.condition, { text: String(e.condition.text).replace(/[.,\s]+$/, '') + '. When you do' }); if (e.condition.rd) delete e.condition.rd;
+  return true;
+}
 const isReflexive = cond => { const rd = read(cond); return !!rd && rd.k === 'did' && rd.when && !rd.neg && ['you', 'they', 'that'].includes(rd.who) && /^when (?:you do|they do|that player does)(?:$|, )/.test(norm(cond.text)); };   // (T326: the data may keep the whole sentence, "When you do, destroy …" (Dimension X Pizzasaur))
 
 /**
@@ -1803,12 +1812,12 @@ function durations(def) {
 // whose verb is in the words after "when you do" while the effect before it does what the sentence before says. Read from
 // the verbs only where both sides agree; anything else is left as it is (the reading check keeps the card flagged).
 const REFLEX_VERB = {
-  roll_die: /\broll/, sacrifice_forced: /\bsacrific/, exile: /\bexile/, mill: /\bmill/, put_counter: /\bput\b[^.]*\bcounters?\b|\bdistribute\b/,
+  roll_die: /\broll/, sacrifice_forced: /\bsacrific/, exile: /\bexile/, mill: /\bmill/, put_counter: /\bput\b[^.]*\bcounters?\b|\bdistribute\b|\bblight \d+\b/,
   draw: /\bdraws?\b/, create_token: /\bcreates?\b/, tap: /\btap\b/, discard: /\bdiscard/, surveil: /\bsurveil/, destroy: /\bdestroy/,
   damage: /\bdeals?\b[^.]*\bdamage\b/, reanimate: /\breturn\b|\bput\b[^.]*\bonto the battlefield\b/, play_from_zone: /\bcast\b|\bplay\b/, return_from_gy: /\breturn\b/, bounce: /\breturn\b/, pump: /\bgets?\b/,
   restriction: /\bcan(?:'|no)t (?:be blocked|block)\b/, grant_keyword: /\bgains?\b/, lose_life: /\bloses?\b/, gain_life: /\bgains?\b[^.]*\blife\b/, remove_counter: /\bremove/, search_library: /\bsearch/,
   reveal: /\breveals?\b/,
-  grant_ability: /\bearthbend (?:\d+|x)\b/, fight: /\bfights?\b/,   // T326 day A (Earth Rumble): "Earthbend 2. When you do, … fights …"   // T202: "When you do, that player reveals their hand and you choose …" (Biting-Palm Ninja)
+  grant_ability: /\bearthbend (?:\d+|x)\b|\bgains? flashback\b/, fight: /\bfights?\b/,   // T326 day A (Earth Rumble): "Earthbend 2. When you do, … fights …"   // T202: "When you do, that player reveals their hand and you choose …" (Biting-Palm Ninja)
 };
 const WHEN_DO = /\bwhen (?:you|they|that player) do(?:es)?,/;
 const hasReflexMark = effs => (effs || []).some(function m(x) { return !!x && ((x.condition && (isReflexive(x.condition) || reflexPay(x.condition) || /\bwhen (?:you|they|that player) do/i.test(x.condition.text || ''))) || (x.op === 'branch' && /\bwhen (?:you|they|that player) do/i.test(x.text || '')) || (Array.isArray(x.sub) && x.sub.some(m))); });
@@ -1866,6 +1875,9 @@ function parse(def) {
     // T34: "−2: Sacrifice a creature. When you do, <… any target …>" (Minsc & Boo) with the sacrifice filed as the ability's
     // cost: the effects from "When you do" on are the reflexive trigger (603.12), done once the creature was sacrificed
     // (rdReflex 'cost': effects.js runList reads ctx.sacrificed), their targets chosen then
+    // e2 (Warren Torchmaster, Weapons Vendor): a branch whose condition is only the action ("you may blight 1") while the ability's
+    // words go on ". When you do," (once): the same reflexive trigger as reflexAct's one condition; the condition gets its words
+    for (const x of a.effects || []) actWhen(x, a);
     for (const x of a.effects || []) { const w = !(x && x.rdPayWhen) && payWhen(x, a); if (w) { try { Object.defineProperty(x, 'rdPayWhen', { value: w, enumerable: false, configurable: true }); } catch (_) {} } }
     if (reflexCost(a) && !a.effects[0].rdReflex) { try { Object.defineProperty(a.effects[0], 'rdReflex', { value: 'cost', enumerable: false, configurable: true }); } catch (_) {} }
   }
@@ -2010,4 +2022,4 @@ function unlessPick(text) {
   if ((m = /^unless you exile the top (creature )?card of your graveyard$/.exec(t))) return { act: 'exile_gy', n: 1, top: true, type: m[1] ? 'creature' : null };
   return null;
 }
-module.exports = { d20Mod, joinWhenYouDo, joinWhenYouDoAt, reflexCost, unlessPick, UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, reflexPay, reflexPayEff, reflexAct, reflexSplit, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };
+module.exports = { actWhen, d20Mod, joinWhenYouDo, joinWhenYouDoAt, reflexCost, unlessPick, UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, reflexPay, reflexPayEff, reflexAct, reflexSplit, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };

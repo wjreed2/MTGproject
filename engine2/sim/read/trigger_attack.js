@@ -78,6 +78,7 @@ function readSubject(s, rd) {
   if (/^(?:your commander|commanders? you control|your commanders)$/.test(s)) { rd.alts = [{ noun: 'creature', all: [] }]; rd.adj.commander = true; rd.whose = 'you'; return true; }
   // qualifiers read/trigger_etb.js readFilter does not know: "equipped", "with a +1/+1 counter on it", "without flying"
   if ((x = /^equipped (.+)$/.exec(s))) { rd.adj.equipped = true; s = x[1]; }
+  if ((x = /^enchanted (creature.*)$/.exec(s))) { rd.adj.enchanted = true; s = x[1]; }   // e2 (Mazzy, Truesword Paladin): an Aura (anyone's) is attached to it
   if ((x = /^(.+) with (?:a|an|one or more) (?:([+-]\d\/[+-]\d) )?counters? on (?:it|them)( you control)?$/.exec(s))) { rd.adj.counter = x[2] || 'any'; s = x[1] + (x[3] || ''); }
   if ((x = /^(.+) without (flying|trample|haste|reach|vigilance|deathtouch|lifelink|menace|defender)( you control)?$/.exec(s))) { rd.adj.notKws = [x[2]]; s = x[1] + (x[3] || ''); }
   if (/\bmodified\b|\bsuspected\b|\bgoaded\b|\bthat\b|\bwith (?:a|an|one or more) .*counter/.test(s)) return false;
@@ -303,6 +304,7 @@ function objOk(G, rd, o, src, F) {
   if (rd.other && o === src) return false;
   const a = rd.adj || {};
   if (a.equipped && !(G.bf || []).some(x => x.attachedTo === o && x.def.isEquipment)) return false;
+  if (a.enchanted && !(G.table ? G.table.games.flatMap(h => h.bf) : G.bf || []).some(x => x.attachedTo === o && x.def.isAura)) return false;   // e2
   if (a.goaded && !(o.goad && o.goad.by !== G && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) return false;   // K5
   if (a.modified && !((o.counters && Object.values(o.counters).some(v => v > 0)) || (G.bf || []).some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura)))) return false;   // 700.9
   if (a.enchOrEquip && !(G.table ? G.table.games.flatMap(h => h.bf) : G.bf || []).some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura))) return false;

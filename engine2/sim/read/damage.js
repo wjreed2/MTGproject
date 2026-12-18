@@ -758,8 +758,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
       if (/\banother target\b|\bother target\b|\ba third target\b/.test(toW)) aim.another = true;   // (T134: Cone of Flame's "a third target")
       // T326 (Mutiny: "Target creature an opponent controls deals damage equal to its power to another target creature that player
       // controls"): the data's two targets count the source's; this one is one, among the source's controller's (effects.js dmgAims srcCtl)
-      if (rd.from === 'aim' && rd.fromAim && aim.another && t && t.n_targets === 2 && aim.n === 2 && /^(?:[a-z' ]+ )?to another target creature that player controls$/.test(toW.trim())) {
-        aim.n = 1; aim.min = 1; if (rd.fromAim.theirs) aim.srcCtl = true; }
+      if (rd.from === 'aim' && rd.fromAim && aim.another && ((t && t.n_targets === 2 && aim.n === 2) || aim.n === 1) && /^(?:[a-z' ]+ )?to another target creature that player controls$/.test(toW.trim())) {
+        aim.n = 1; aim.min = 1; if (rd.fromAim.theirs) aim.srcCtl = true; }   // (e2: Breaking of the Fellowship's data counts this one alone: n 1)
       rd.aim = aim;
     } else if (who === 'any' && !Object.keys(o).length && t.n_targets === 1 && !W.trim()) {
       rd.to = 'aim'; rd.aim = { player: 'all', creature: true, planeswalker: true, battle: true, n: 1, min: 1 };

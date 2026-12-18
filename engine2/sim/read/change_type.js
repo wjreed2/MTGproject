@@ -651,7 +651,24 @@ const of = read;
  *  form 'shape', scope host), or null. Only an Aura's / Equipment's host sentence ending in "is a <Subtype> in addition to its
  *  other types", one capitalised word, and no change_type anywhere in the ability. Never mutates the data. */
 function lostAddition(a) {
-  if (!a || a.kind !== 'static' || !Array.isArray(a.effects) || !a.effects.length) return null;
+  if (!a || !Array.isArray(a.effects) || !a.effects.length) return null;
+  const has0 = es => (es || []).some(x => x && (x.op === 'change_type' || has0(x.sub)));
+  const at0 = String(a.text || '').trim().replace(/\s*\([^()]*\)\s*$/, '');
+  // e2 (Invasion Submersible): "Exhaust — Waterbend {3}: This Vehicle becomes an artifact creature. Put three +1/+1 counters on it."
+  // whose first sentence the data lost: put back as its own change_type, first (read with the card: 'veh_creature')
+  if (a.kind === 'activated' && /^[^:]+: this vehicle becomes an artifact creature\.(?:\s|$)/i.test(at0) && !has0(a.effects)) {
+    const e = { op: 'change_type', text: 'This Vehicle becomes an artifact creature.' };
+    return Object.assign({}, a, { effects: [e].concat(a.effects) });
+  }
+  // e2 (Thunderbolts Conspiracy): "… return it to the battlefield … That creature is a Hero in addition to its other types." whose
+  // last sentence the data lost after a reanimate: put back as its own change_type, last (scope 'it': the returned creature)
+  { const m = /\. (That creature|It) is an? ([A-Z][a-z]+) in addition to its other types\.?$/.exec(at0);
+    if (m && a.kind === 'triggered' && a.effects.some(x => x && x.op === 'reanimate') && !has0(a.effects)) {
+      const e = { op: 'change_type', text: m[1] + ' is a ' + m[2] + ' in addition to its other types.' };
+      const b = Object.assign({}, a, { effects: a.effects.concat([e]) });
+      try { const rd = read(e, b, {}); if (!rd || rd.unread || rd.form !== 'shape' || !rd.scope || rd.scope.k !== 'it') return null; } catch (_) { return null; }
+      delete e.rd; return b; } }
+  if (a.kind !== 'static') return null;
   const m = /^(Enchanted|Equipped) creature [^.]*?,? and is an? ([A-Z][a-z]+) in addition to its other types\.?$/.exec(String(a.text || '').trim());
   if (!m) return null;
   const has = es => (es || []).some(x => x && (x.op === 'change_type' || has(x.sub)));

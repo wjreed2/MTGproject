@@ -6801,6 +6801,18 @@ const OPS = {
       if (rd.to === 'choice' && picks.length) { const z = who.pilot.chooseZone ? who.pilot.chooseZone(who, picks[0], rd.choices, ctx.src) : rd.choices[0]; to = rd.choices.includes(z) ? z : rd.choices[0]; g.note(`    ${picks[0].def.name} → ${to}`);
         // (the data's other option of this one search, filed as a mode with that zone, Dina's Guidance's "or graveyard": it is what happened)
         for (const o of ctx.byOptions || []) { const x = [].concat(o)[0]; if (x && x !== e && x.op === 'search_library' && x.zone_to === to) COV.paid(x, g); } }
+      // e2 (Verdant Mastery: read/search_library.js oppGive): one found card first onto the battlefield under an opponent's control,
+      // the searcher's choice of card and of opponent (not a target), when the named alternative cost was paid
+      if (rd.oppGive && picks.length && ctx.src && String(ctx.src.altPaid || '').toLowerCase() === rd.oppGive.ifAlt.toLowerCase()) {
+        const opps = g.livingOpps ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+        const op = opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, cardName(ctx) + ": the opponent who gets a land") || opps[0] : opps[0];
+        const T = op && op.game;
+        if (T) {
+          const c = (g.isHuman && g.pilot.chooseCards ? ((g.pilot.chooseCards(g, picks.slice(), 1, null, `${cardName(ctx)}: the card ${T.name} gets`) || []).filter(o => picks.includes(o)))[0] : null) || picks[picks.length - 1];
+          picks.splice(picks.indexOf(c), 1);
+          const pz = T.borrow(lib, c, 'quiet'); if (pz) { T.move(pz, 'battlefield', { tapped: rd.oppGive.tapped }); g.note(`    ${c.def.name} enters under ${T.name}'s control`); if (T.flush) T.flush(); }
+        }
+      }
       // T27: "Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand." (read/search_library.js byType)
       if (rd.to === 'byType') { for (const o of picks) put(o, o.def.types.has(rd.byType.type) ? 'battlefield' : 'hand', !!rd.byType.tapped); for (const x of ctx.byTypeClaimed || []) if (COV.COV.on) COV.paid(x, g); }
       else if (rd.to === 'split') { picks.slice(0, rd.split.n).forEach(o => put(o, rd.split.to, rd.split.tapped)); picks.slice(rd.split.n).forEach(o => put(o, rd.split.rest, rd.split.restTapped)); }
@@ -6940,6 +6952,20 @@ const OPS = {
       ctx.secretMatch = a1 === b1;
       g.note(`    ${g.name} chose ${a1}, ${h.name} chose ${b1}: ${ctx.secretMatch ? 'they match' : "they don't match"}`);
       return true;
+    }
+    if (e.rd && e.rd.form === 'top_each_lose_hand') {   // e2 (Duskmantle Seer, read/reveal.js)
+      if (ctx.announcing) return false;
+      // each player, in turn order from you, reveals their top card, loses life equal to its mana value, and puts it into their hand
+      const seats = apnap(g, [g].concat(g.livingOpps())).map(s => seatGame(g, s) || g).filter(h => h && !h.eliminated && h.you);
+      let any = false;
+      for (const h of seats) {
+        const c = h.you.library[0]; if (!c) continue;
+        h.revealed([c], 'library'); any = true;
+        const n = c.def.mv || 0; g.note(`    ${h.name} reveals ${c.def.name}, loses ${n} life, puts it into their hand`);
+        if (n > 0) h.loseLife(n);
+        h.move(c, 'hand');
+      }
+      return any;
     }
     if (e.rd && e.rd.form === 'name_top_each') {   // T326 (Conundrum Sphinx, read/reveal.js)
       if (ctx.announcing) return false;
@@ -7635,7 +7661,7 @@ const OPS = {
       // creature or a named one (the card itself, "that creature", "it"). Each target is checked again on resolution
       // (608.2b); a wearer that can't go there stays where it is (701.3b). The wearer's controller does not change.
       const wk = rd.wKey || (rd.wKey = Object.freeze({ op: 'attach', part: 'wearer' }));
-      const kindOk = o => rd.wKinds.some(k => (k === 'equipment' ? o.def.isEquipment : o.def.isAura));
+      const kindOk = o => rd.wKinds.some(k => (k === 'equipment' ? o.def.isEquipment : o.def.isAura)) && (!rd.wMv || rd.wMv.includes(o.def.mv || 0));   // (e2 wMv: Frodo, Determined Hero)
       const wPool = rd.wWhose === 'you' ? g.bf : g.bf.concat(g.foreignBf());
       const onOk = o => rd.wOn !== 'your_creature' || !!(o.attachedTo && o.attachedTo.zone === 'battlefield' && (o.attachedTo.home || g) === g && g.isCreature(o.attachedTo));   // T65 (Halvar)
       const wc = () => wPool.filter(o => o.zone === 'battlefield' && kindOk(o) && onOk(o) && legalTarget(g, o, ctx));
@@ -9165,6 +9191,27 @@ const OPS = {
           for (const c of rd.pays) { const plan = h.planPay(parseCost(c)); if (plan) { h.pay(plan); paid = c; break; } }
         if (paid) { g.note(`    ${h.name} pays ${paid}`); continue; }
         did = run(g, sub, Object.assign(Object.create(ctx), { onlySeats: [h] })) || did;
+      }
+      return did;
+    }
+    if (rd.form === 'opp_unless_sac') {                                           // e2 (Acererak the Archlich: read/repeat_for_each.js)
+      if (ctx.announcing) return false;
+      const ct = (e.sub || []).find(x => x && x.op === 'create_token'); if (!ct) return false;
+      const tok = Object.assign({}, ct, { condition: null }); if (ct.rd) Object.defineProperty(tok, 'rd', { value: ct.rd, enumerable: false, writable: true, configurable: true }); COV.alias(tok, ct);
+      const opps = (g.livingOpps ? g.livingOpps() : []).map(p => p.game).filter(h => h && !h.eliminated);
+      const kind = rd.what === 'permanent' ? null : rd.what;
+      let did = false;
+      for (const h of opps) {
+        const own = h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || h) === h && (!kind || (kind === 'creature' ? h.isCreature(o) : o.def.types.has(kind))));
+        // (that player chooses; the AI gives up its least creature when it is worth no more than the token it would hand over)
+        const worth = o => { const c = (o.home || h).chars(o); return (c.power || 0) + (c.toughness || 0) + (o.def.mv || 0); };
+        const least = own.slice().sort((x, y) => worth(x) - worth(y))[0] || null;
+        let paid = false;
+        if (least && h.pilot.chooseUnless) paid = !!h.pilot.chooseUnless(h, ctx, { discard: 0, mana: null, life: 0, sacrifice: own, sacKind: rd.what, text: 'unless you sacrifice a ' + rd.what + ', ' + g.name + ' creates the token' });
+        else if (least && worth(least) <= 5) { h.sacrifice(least); g.note(`    ${h.name} sacrifices ${least.def.name}`); paid = true; }
+        if (paid) { did = true; continue; }
+        g.note(`    ${h.name} sacrifices nothing`);
+        did = run(g, [tok], Object.create(ctx)) || did;
       }
       return did;
     }
@@ -12232,10 +12279,14 @@ function removal(g, e, ctx, act) {
     return ctx.returnedWay.length > 0;
   }
   if (f.or_self && !f.types && !f.sub) { if (ctx.announcing) return false; if (ctx.src && ctx.src.zone === 'battlefield') { act(ctx.src); return true; } return false; }
-  if (e.target.who === 'controller' && ctx.trigger && ctx.evt && (xr ? !!xr.thatPlayer : /\bthat player (returns|sacrifices|exiles)\b/i.test(e.text || ''))) {
+  // e2 (Blizzard Specter: "Whenever this creature deals combat damage to a player, … That player returns a permanent they control to
+  // its owner's hand"): the data's target_player is the damaged player (thatOppOf), never a target (read/bounce.js thatPlayer)
+  const dmgThat = e.target.who === 'target_player' && ctx.trigger && ctx.evt && xr && xr.thatPlayer && !xr.targets && /^(?:deal_combat_damage|deals_damage)$/.test(String((ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.trigger && ctx.triggerRec.a.trigger.event) || ''));
+  if ((e.target.who === 'controller' || dmgThat) && ctx.trigger && ctx.evt && (xr ? !!xr.thatPlayer : /\bthat player (returns|sacrifices|exiles)\b/i.test(e.text || ''))) {
     // "Whenever a player casts a spell, that player returns a land they control" (Mana Breach): whoever cast it, from their own side.
     if (ctx.announcing) return false;
-    const og = ctx.evt.controller === 'opp' && ctx.evt.opp ? ctx.evt.opp.game : g;
+    const og = dmgThat ? ((thatOppOf(g, ctx) || {}).game || null) : ctx.evt.controller === 'opp' && ctx.evt.opp ? ctx.evt.opp.game : g;
+    if (!og || og.eliminated) return false;
     const any0 = Object.assign({}, f, { controller: null });
     const cands = og.bf.filter(o => F.matches(og, any0, o, null)).sort((x, y) => (y.tapped ? 1 : 0) - (x.tapped ? 1 : 0) || x.def.mv - y.def.mv);
     // that player chooses (the person is asked; an AI gives up its least: tapped first, then the cheapest)

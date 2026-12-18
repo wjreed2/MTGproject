@@ -984,7 +984,10 @@ function moreRead(n) {
     const of = n.of || {}, txt = lc(of.text).trim(); if (!txt) return null;
     const ty = (of.types || []).map(lc).filter(t => T274_CT[t]), noun = ty.length === 1 ? ty[0] : null;
     const ctl = of.controller === 'you' ? ' you control' : of.controller === 'opp' ? ' your opponents control' : '';
-    if (noun && /^(?:with |on the battlefield |that |entered )/.test(txt)) words = 'for each ' + noun + (/^entered /.test(txt) ? ' ' + txt : ctl + ' ' + txt);
+    // e2 (Sailors' Bane): "for each card you own in exile and in your graveyard that's an instant card, a sorcery card, or a card
+    // that has an Adventure" filed as graveyard instants and sorceries with the rest as words: Candlekeep Inspiration's count
+    if (of.zone === 'graveyard' && String((of.types || []).map(lc)) === 'instant,sorcery' && /^and cards you own in exile that are instant, sorcery, or have an adventure$/.test(txt)) { const r = readOf({ kind: 'variable', formula: 'the number of cards you own in exile and in your graveyard that are instant cards, are sorcery cards, and/or have an adventure' }); return r && !r.unread ? r : null; }
+    else if (noun && /^(?:with |on the battlefield |that |entered )/.test(txt)) words = 'for each ' + noun + (/^entered /.test(txt) ? ' ' + txt : ctl + ' ' + txt);
     else if (noun && /^[a-z]+$/.test(txt)) words = 'for each ' + txt + ' ' + noun + ctl;
     else if (!ty.length && of.controller === 'opp' && /^[a-z]+ counters?$/.test(txt)) words = 'for each ' + txt + ' your opponents have';
     else if (!ty.length && of.controller === 'opp' && /^whose /.test(txt)) words = 'for each opponent ' + txt;
