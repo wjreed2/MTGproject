@@ -21148,5 +21148,29 @@ row('Dutiful Knowledge Seeker: Opt (a scry within the library, a draw) is no tri
   H.cast('me:Opt', { pool: ['U'] }); H.settle();
   check('no counter from Opt\'s scry and draw', dkc(dk) === 0, [dk.counters, H.log(/Opt|scry|Dutiful/i, 6)]);
 });
+console.log("Triton Tactics: +0/+3 and untap up to two; at this turn's next end of combat, tap what they blocked, frozen a turn");
+const ttBlock = (H, seat, aimAt) => { let used = false; H.resp[seat] = (gg, v) => { if (used || v.step !== 'blockers' || v.top) return null; used = true; H.aim(gg, aimAt); const ob = H.find(seat + ':Triton Tactics', ['hand']); gg.you.pool.push('U'); const info = gg.castable(ob, 'hand'); return info ? { obj: ob, info } : null; }; };
+row('Triton Tactics on a blocking Gray Ogre: the Ogre lives (+0/+3), Hill Giant tapped and frozen through my next untap', () => {
+  const H = mk({ me: ['Hill Giant'], op: ['Gray Ogre', 'Triton Tactics'], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant'), og = H.put('op:Gray Ogre'); H.put('op:Triton Tactics', 'hand'); H.settle();
+  ttBlock(H, 'op', og);
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Gray Ogre': 'me:Hill Giant' } } });
+  check('Triton Tactics cast', H.log(/cast Triton Tactics/, 2).length > 0, H.log(/Triton|block|Ogre|Giant/i, 10));
+  check('Gray Ogre survives the block', og.zone === 'battlefield', [og.zone, H.log(/Ogre/i, 6)]);
+  check('Gray Ogre not frozen (the freeze is the delayed tap\'s)', !og.frozen, og.frozen);
+  check('Hill Giant tapped and frozen', hg.tapped && !!hg.frozen, [hg.tapped, hg.frozen, H.log(/Giant|Triton/i, 6)]);
+  H.turn('op'); H.turn('op2'); H.turn('me');
+  check("Hill Giant still tapped after my next untap step", hg.tapped, [hg.tapped, H.log(/Giant/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Triton Tactics on a creature that did not block: nothing tapped at end of combat', () => {
+  const H = mk({ me: ['Hill Giant'], op: ['Gray Ogre', 'Grizzly Bears', 'Triton Tactics'], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant'), og = H.put('op:Gray Ogre'), gb = H.put('op:Grizzly Bears'); H.put('op:Triton Tactics', 'hand'); H.settle();
+  ttBlock(H, 'op', gb);
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Gray Ogre': 'me:Hill Giant' } } });
+  check('Triton Tactics cast', H.log(/cast Triton Tactics/, 2).length > 0, H.log(/Triton/i, 4));
+  check('Hill Giant not frozen', !hg.frozen, [hg.frozen, H.log(/Giant|Triton/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

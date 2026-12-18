@@ -79,6 +79,10 @@ function classify(e, rd, w0, at, a, def) {
   rd.may = /\byou may tap\b/.test(w);
   rd.toggle = /\btap or untap\b/.test(w);
   rd.freeze = FREEZE.test(w);
+  // T326 (Triton Tactics): "At this turn's next end of combat, tap each creature that was blocked by one of those creatures this turn
+  // and it doesn't untap during its controller's next untap step": a delayed tap (603.7) of the attackers the spell's targets blocked
+  // this turn (Table blockedThisTurn; effects.js tap 'blocked_by_those')
+  if (/^at this turn'?s next end of combat, tap each creature that was blocked by one of those creatures this turn(?: and it doesn'?t untap during its controller'?s next untap step)?$/.test(w) && /\btarget creatures?\b/.test(at)) return set('blocked_by_those', { condRead: true });
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?(?:target|untapped)\b|\bany number of (?:other )?target\b/.test(w);
   { const tc = require('./target_count').range(w); if (tc && tc.min > 0) { rd.upTo = false; rd.min = tc.min; } }   // T262: "one or two target" is at least one (601.2c), not "up to two"
   rd.x = /\btap (?:up to )?x target\b/.test(w);

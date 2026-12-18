@@ -5072,6 +5072,17 @@ const OPS = {
       ctx.last = picks;
       return picks.length > 0;
     }
+    if (rd.form === 'blocked_by_those') {   // T326 (Triton Tactics, read/tap.js): at this turn's next end of combat, the attackers those creatures blocked this turn
+      if (ctx.announcing) return false;
+      const those = ((ctx.aimed && ctx.aimed.length) ? ctx.aimed : g.aimedBy(ctx)).slice(), tid = g.table ? g.table.turnId() : g.turnKey;
+      later(g, ctx, 'combat', () => {
+        const hit = [...new Set(those.flatMap(b => (b.blockedThisTurn && b.blockedThisTurn.turn === tid ? b.blockedThisTurn.atts : [])))].filter(o => o && o.zone === 'battlefield');
+        if (!hit.length) { g.note(`    ${cardName(ctx)}: no creature was blocked by those creatures this turn`); return; }
+        tapUntap(g, e, ctx, rd, hit, 'tap');
+      });
+      if (rd.freeze) ctx.tapFroze = true;   // ("and it doesn't untap …": the delayed tap's own, not the targets' now)
+      return true;
+    }
     if (rd.form === 'keep_one') {   // T326 (Regna's Sanction): each such player keeps one untapped (their strongest, the AI's pick), the rest tap
       if (ctx.announcing) return false;
       const seats = g.table ? g.table.games.filter(h => !h.eliminated && (rd.whose === 'any' || h !== g)) : [g];
