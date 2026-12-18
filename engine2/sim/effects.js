@@ -4141,6 +4141,7 @@ const OPS = {
       if (rd.anyOf) cs = cs.filter(o => rd.anyOf.some(x => F.matches(h, Object.assign({ types: ['permanent'] }, x), o, ctx.src)));   // "a Plains or a white permanent" (Omen of Fire)
       if (rd.other && ctx.src) cs = cs.filter(o => o !== ctx.src);
       if (rd.notHost && ctx.src) cs = cs.filter(o => o !== ctx.src.attachedTo);
+      if (rd.notGrantor && ctx.grantor) cs = cs.filter(o => o !== ctx.grantor);   // e2 (Dire Blunderbuss: read/sacrifice_forced.js)
       if (rd.notOwn) cs = cs.filter(o => o.owner && o.owner !== h);
       if (rd.blockingEvt) { const at = ctx.evt && ctx.evt.obj; const bl = at ? (at.home || g).blockersOf(at) : []; cs = cs.filter(o => bl.includes(o)); }   // T326 (Labyrinth Raptor)
       if (rd.sharesWith) { const it = rd.sharesWith === 'sac' ? (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || null) : rd.sharesWith === 'chosen' ? ([].concat(ctx.aimed || [], ...[...(ctx.picked ? ctx.picked.values() : [])]).find(o => o && o.def && o.zone === 'graveyard') || null) : ctx.evt && ctx.evt.obj; const ts = it ? [...it.def.types].filter(t => ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'kindred'].includes(t)) : []; cs = cs.filter(o => ts.some(t => t === 'creature' ? h.isCreature(o) : o.def.types.has(t))); }

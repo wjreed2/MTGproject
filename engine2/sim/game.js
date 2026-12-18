@@ -3990,7 +3990,7 @@ class Game {
             if (tr.your_turn && this.table && this.table.active !== this) continue;
             if (tr.once_each_turn) { const u = h.used || (h.used = {}), key = 'gt:' + k.rec.idx, now = this.table ? this.table.turnId() : this.turnKey; if (u[key] === now) continue; u[key] = now; }
           }
-          this.queue.push({ src: h, rec: k.rec, evt });
+          this.queue.push({ src: h, rec: k.rec, evt, grantor: k.src });
         }
       }
     }
@@ -4042,7 +4042,7 @@ class Game {
           if (tr.once_each_turn) { const u = evt.obj.used || (evt.obj.used = {}), key = 'gt:' + k.rec.idx, now = this.table ? this.table.turnId() : this.turnKey; if (u[key] === now) continue; u[key] = now; } }
         if (evt.copy && !CS.hearsCopy(k.rec, k.src.def)) continue;
         const on = lg && lg.includes(k) ? true : k.attached ? (k.src.attachedTo === evt.obj || (event === 'dies' && k.src.lastHost === evt.obj && k.src.lastHostKey === this.turnKey && k.src.lastHostEntry === (evt.obj.bfEntries || 0))) : F.matches(k.g || this, k.filter, evt.obj, k.src);
-        if (on && !this.lostSince(evt.obj, k.src.ts)) this.queue.push({ src: evt.obj, rec: k.rec, evt });
+        if (on && !this.lostSince(evt.obj, k.src.ts)) this.queue.push({ src: evt.obj, rec: k.rec, evt, grantor: k.src });
       }
       // What a Role (any player's) attached to it says in quotation marks: Sorcerer's and Young Hero's "Whenever this
       // creature attacks" (roles.js). Young Hero's "if its toughness is 3 or less" is checked now and as it resolves.
@@ -4102,6 +4102,7 @@ class Game {
     // trigger about a spell with {X} in its mana cost: X is that spell's X (107.3, the value chosen as it was cast)
     if (evt && evt.obj && rec.a.trigger.event === 'cast_spell' && ctx.x == null && evt.obj.zone === 'stack') { const rc = rec.a.trigger.rdCast; if (rc && !rc.unread && rc.adj && rc.adj.xCost) ctx.x = evt.obj.castX || 0; }
     if (evt && evt.cycled && evt.cycleX != null && evt.obj === src) ctx.x = evt.cycleX;   // P50: "when you cycle this card, … X" (Shark Typhoon): the X of its cycling cost
+    if (q.grantor) ctx.grantor = q.grantor;   // e2 (Dire Blunderbuss): the object that grants this trigger ("other than <its name>")
     { const cy = q.carry || rec.carry; if (cy) { ctx.carried = true; for (const k of Object.keys(cy)) if (ctx[k] === undefined) ctx[k] = cy[k]; } }   // a delayed trigger: what its maker knew (T16: a "whenever … this turn" one, on its record)
     // "Whenever you copy a spell" (read/copy_spell.js rdCopyWatch): its words are the event, queued only by copyStackSpell
     if (rec.a.trigger.rdCopyWatch && !(evt && evt.copyWatch)) return null;
@@ -4679,7 +4680,7 @@ class Game {
     for (const k of this.grants('grantTriggers')) {
       if (k.holder || !isDmg(k.event) || k.src.neutered) continue;
       const holders = k.attached ? (k.src.attachedTo && k.src.attachedTo.zone === 'battlefield' && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(this, k.filter, o, k.src));
-      for (const h of holders) if (!this.lostSince(h, k.src.ts)) for (const evt of DE.instances(this, h, k.rec, b)) { evt.event = k.event; this.queue.push({ src: h, rec: k.rec, evt }); }
+      for (const h of holders) if (!this.lostSince(h, k.src.ts)) for (const evt of DE.instances(this, h, k.rec, b)) { evt.event = k.event; this.queue.push({ src: h, rec: k.rec, evt, grantor: k.src }); }
     }
     // …and one a spell gave it in quotation marks, for a while (Arm with Aether: 'creatures you control gain "Whenever this
     // creature deals damage to an opponent, …" until end of turn'). "deals combat damage" is heard by _emit (obj.gained).
@@ -4726,7 +4727,7 @@ class Game {
     for (const k of this.grants('grantTriggers')) {
       if (!isBlk(k.event) || k.src.neutered) continue;
       const holders = k.attached ? (k.src.attachedTo && k.src.attachedTo.zone === 'battlefield' && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(this, k.filter, o, k.src));
-      for (const h of holders) if (!this.lostSince(h, k.src.ts)) for (const evt of BE.instances(this, h, k.rec, info)) { evt.event = k.event; this.queue.push({ src: h, rec: k.rec, evt }); }
+      for (const h of holders) if (!this.lostSince(h, k.src.ts)) for (const evt of BE.instances(this, h, k.rec, info)) { evt.event = k.event; this.queue.push({ src: h, rec: k.rec, evt, grantor: k.src }); }
     }
     // Keyword triggers of this player's creatures.
     const mineNow = o => o.zone === 'battlefield' && this.bf.includes(o);

@@ -453,8 +453,16 @@ function classify(e, rd, w0, at, def, a) {
   if (/ that shares a card type with the chosen card$/.test(rest) && /\bchoose target [a-z ]*card in your graveyard\b/.test(at)) { rd.sharesWith = 'chosen'; rest = rest.replace(/ that shares a card type with the chosen card$/, ''); }
   if (/ that shares a card type with the sacrificed permanent$/.test(rest)) { rd.sharesWith = 'sac'; rest = rest.replace(/ that shares a card type with the sacrificed permanent$/, ''); }
   if (/ other than /.test(rest)) {
+    // e2 (Dire Blunderbuss): an ability an Equipment grants, "… other than Dire Blunderbuss": by a face's own name, neither the
+    // object it is on nor the card that grants it (ctx.grantor: Game queues a granted trigger with its granting object)
+    { const names = def && def.name ? [...new Set([def.name, def.frontName].concat(String(def.name).split(' // ')).filter(Boolean).map(x => lc(x)))] : [];
+      const nmHit = names.find(n => rest.endsWith(' other than ' + n));
+      if (nmHit) { rd.notGrantor = true; rest = rest.slice(0, rest.length - (' other than ' + nmHit).length); } }
+    const om = !rd.notGrantor && / other than (this creature|this artifact|~|it|enchanted creature|that creature or this equipment)$/.exec(rest);
+    if (!rd.notGrantor && !om) return unread(w);
+  }
+  if (!rd.notGrantor && / other than /.test(rest)) {
     const om = / other than (this creature|this artifact|~|it|enchanted creature|that creature or this equipment)$/.exec(rest);
-    if (!om) return unread(w);
     // (T326, Saw: "other than that creature or this Equipment": neither the equipped creature the trigger is about nor the Equipment)
     if (om[1] === 'that creature or this equipment') { if (!(a && a.trigger && /\bequipped creature\b/.test(at))) return unread(w); rd.notHost = true; rd.other = true; }
     else if (om[1] === 'enchanted creature') rd.notHost = true; else rd.other = true;

@@ -3949,6 +3949,34 @@ row('Toluz, Clever Conductor', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Dire Blunderbuss: the equipped creature attacks; you may sacrifice an artifact other than Dire Blunderbuss; when you do, it deals damage equal to its power to target creature');
+row('Dire Flail: equipped +2/+0; craft with an artifact ({3}{R}{R}): Dire Blunderbuss', () => {
+  const H = mk({ me: ['Dire Flail // Dire Blunderbuss', 'Hill Giant', 'Sol Ring', 'Mind Stone'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), df = H.put('me:Dire Flail // Dire Blunderbuss'), hg = H.put('me:Hill Giant'), sr = H.put('me:Sol Ring', 'graveyard');
+  df.attachedTo = hg; g.dirty();
+  check('equipped Hill Giant 5 power', g.chars(hg).power === 5, g.chars(hg).power);
+  df.attachedTo = null; g.dirty();
+  H.t.active = g; g.phase = 'main1';
+  const k = H.def('Dire Flail // Dire Blunderbuss').activated.findIndex(x => /craft/i.test(((x.a && x.a.cost && x.a.cost.other) || '') + ' ' + ((x.a && x.a.text) || '')));
+  check('craft activates', H.activate('me:Dire Flail // Dire Blunderbuss', k, { pool: ['R', 'R', 'C', 'C', 'C'] }) === true, H.log(/Dire|craft/i, 6));
+  check('Dire Blunderbuss on the battlefield; Sol Ring (an artifact card) exiled', df.zone === 'battlefield' && df.def.name === 'Dire Blunderbuss' && sr.zone === 'exile', [df.zone, df.def.name, sr.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const may of [true, false]) row('Dire Blunderbuss' + (may ? '' : ', declined'), () => {
+  const H = mk({ me: ['Dire Flail // Dire Blunderbuss', 'Hill Giant', 'Sol Ring'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), df = H.put('me:Dire Flail // Dire Blunderbuss'), hg = H.put('me:Hill Giant'), sr = H.put('me:Sol Ring'), cw = H.put('op:Craw Wurm');
+  hg.sick = false; hg.enteredTurn = -1;
+  g.transform(df); H.settle(); df.attachedTo = hg; g.dirty();
+  g.pilot.chooseMay = () => may;
+  check('Hill Giant 6 power with Dire Blunderbuss', g.chars(hg).power === 6, g.chars(hg).power);
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  if (may) {
+    check('Sol Ring sacrificed (not Dire Blunderbuss)', sr.zone === 'graveyard' && df.zone === 'battlefield', [sr.zone, df.zone, H.log(/Blunderbuss|sacrific|Sol Ring/i, 8)]);
+    check('Hill Giant deals 6 to Craw Wurm: it dies', cw.zone === 'graveyard', [cw.zone, H.log(/Craw|damage/i, 8)]);
+  } else check('declined: nothing sacrificed, no damage', sr.zone === 'battlefield' && cw.zone === 'battlefield', [sr.zone, cw.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
