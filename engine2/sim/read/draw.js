@@ -376,6 +376,10 @@ function read(e, a, def, where, cl, bw, effs) {
   // T284: "Draw cards equal to the number of cards in target opponent's hand" (Recurring Insight): an imperative draw with no
   // subject is yours; the data's target player is the amount's (before: that opponent drew)
   if (!w && !pre.trim() && /^draw\b/.test(words.trim()) && /^target_/.test(dataWho || '') && /\btarget (?:player|opponent)\b/.test(words) && !/\btarget (?:player|opponent)\b/.test(lc(at).split(/\bdraw\b/)[0])) w = { who: 'you' };
+  // T326 (Hold for Ransom: an Aura's granted '{7}: Hold for Ransom's controller sacrifices it and draws a card'): the elided subject
+  // is the Aura's controller, not whoever activates it (effects.js: ctx.granter's controller)
+  { const nm = String((def && def.name) || '').toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (nm && /^this (?:aura|equipment)'s controller draws\b/.test(lc(text).trim()) && new RegExp('(?:^|: )' + nm + "'s controller sacrifices it,? (?:and|then) draws\\b").test(lc(at))) w = { who: 'granter_ctl' }; }
   if (w === undefined) { rd.unread = 'who draws: ' + (pre + ' ' + words).trim().slice(0, 100); return rd; }
   rd.who = (w && w.who) || (dataWho === 'any' ? 'you' : dataWho);
   for (const k of ['whoDid', 'also', 'count', 'of', 'fewest', 'upToOne', 'other', 'distinct']) if (w && w[k] != null) rd[k] = w[k];

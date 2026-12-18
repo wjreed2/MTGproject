@@ -156,6 +156,11 @@ function read(e, a, def, cl) {
   // the target opponent's part does both choices (effects.js 'secret_pair'), the other is its words ('by')
   if (/\byou and target opponent each secretly choose a creature that player controls\. then those choices are revealed, and that player sacrifices those creatures\b/.test(at) && e.target && (e.target.who === 'you' || e.target.who === 'target_opponent')) {
     e.rd = e.target.who === 'you' ? { key, own, words: own, form: 'by', by: 'sacrifice_forced' } : { key, own, words: own, form: 'secret_pair', who: 'target_opponent' }; return e.rd; }
+  // T326 (Hold for Ransom: an Aura's granted '{7}: Hold for Ransom's controller sacrifices it and draws a card'): "it" is the Aura,
+  // sacrificed by its own controller whoever activates it (effects.js: ctx.granter); the data says "this Aura, sacrificed by its controller"
+  { const nm = lc(def && def.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (nm && f0 && f0.or_self && /^this aura, sacrificed by its controller$/.test(lc(f0.text).trim()) && new RegExp('(?:^|: )' + nm + "'s controller sacrifices it,? (?:and|then) draws\\b").test(at)) {
+      e.rd = { key, own, words: own || (nm + "'s controller sacrifices it"), form: 'granter', who: 'granter_ctl' }; return e.rd; } }
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;

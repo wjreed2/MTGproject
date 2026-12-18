@@ -7806,7 +7806,7 @@ for (const [r, n] of [[0, 1], [0.5, 2], [0.99, 7]]) row(`dies, rolls ${r === 0 ?
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
-console.log('Landfall — If you had a land enter the battlefield under your control this turn, … instead (Groundswell, Rest for the Weary; Searing Blaze stays unread: two steps replaced)');
+console.log('Landfall — If you had a land enter the battlefield under your control this turn, … instead (Groundswell, Rest for the Weary; Searing Blaze: two steps replaced step for step, below)');
 for (const lf of [false, true]) {
   row(`Groundswell on my Craw Wurm, ${lf ? 'a Forest entered this turn: +4/+4' : 'no land this turn: +2/+2'}`, () => {
     const H = mk({ me: ['Groundswell', 'Craw Wurm', 'Forest'], op: [], op2: [] }, { ai: true, cards });
@@ -20608,6 +20608,133 @@ row('Ruthless Ripper face down: no option without a black card in hand; with Doo
   check('face up, Doom Blade revealed and kept', !rr.faceDown && db.zone === 'hand' && H.log(/reveals Doom Blade/).length === 1, [rr.faceDown, db.zone, H.log(/reveal/i, 3)]);
   check('op lost 2', op.you.life === l0 - 2, op.you.life - l0);
   check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Searing Blaze: 1 damage to target player or planeswalker and 1 to target creature that player (or that planeswalker's controller) controls; landfall: 3 and 3 to them instead");
+for (const lf of [false, true]) {
+  row(`Searing Blaze at op and op's Hill Giant${lf ? ', a Mountain entered this turn: 3 and 3' : ': 1 and 1'}; op2's Craw Wurm is not that player's`, () => {
+    const H = mk({ me: ['Searing Blaze', 'Mountain'], op: ['Hill Giant'], op2: ['Craw Wurm'] }, { ai: true, cards });
+    const g = H.G('me'), og = H.G('op'), o2 = H.G('op2'), hg = H.put('op:Hill Giant', 'battlefield'), cw = H.put('op2:Craw Wurm', 'battlefield'); H.settle();
+    if (lf) { H.put('me:Mountain', 'battlefield'); H.settle(); }
+    const l0 = og.you.life, l2 = o2.you.life;
+    H.cast('me:Searing Blaze', { pool: 'RR', aim: 'player:op' }); H.settle();
+    check(`op lost ${lf ? 3 : 1}`, l0 - og.you.life === (lf ? 3 : 1) && o2.you.life === l2, [l0 - og.you.life, l2 - o2.you.life, H.log(/Searing|damage/i, 6)]);
+    check(lf ? 'Hill Giant died' : 'Hill Giant has 1 damage', lf ? hg.zone === 'graveyard' : (hg.zone === 'battlefield' && hg.damage === 1), [hg.zone, hg.damage]);
+    check('Craw Wurm untouched', cw.zone === 'battlefield' && !cw.damage, [cw.zone, cw.damage]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+row("Searing Blaze at op, who has no creature: op2's Craw Wurm is not a legal second target", () => {
+  const H = mk({ me: ['Searing Blaze'], op: [], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const og = H.G('op'), cw = H.put('op2:Craw Wurm', 'battlefield'); H.settle();
+  const l0 = og.you.life;
+  H.cast('me:Searing Blaze', { pool: 'RR', aim: 'player:op' }); H.settle();
+  check('Craw Wurm untouched', cw.zone === 'battlefield' && !cw.damage, [cw.damage, H.log(/Searing|damage/i, 6)]);
+});
+console.log('Down in the Valley: II — this Saga gains "Landfall — Whenever a land you control enters, create a 1/1 green Elf creature token."');
+row("chapter II, then my Forest and op's Forest enter: one Elf (mine only); a land before chapter II made none", () => {
+  const H = mk({ me: ['Down in the Valley', 'Forest', 'Mountain'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const s = H.put('me:Down in the Valley'); H.settle();
+  const elves = () => g.bf.filter(x => x.isToken && /Elf/.test(x.def.name)).length;
+  H.put('me:Mountain', 'battlefield'); H.settle();
+  check('no Elf before chapter II', elves() === 0, [elves()]);
+  g.addCounter(s, 'lore', 1); H.settle();
+  H.put('op:Forest', 'battlefield'); H.settle();
+  check("op's land: no Elf", elves() === 0, [elves(), H.log(/Elf|gains|Landfall/i, 6)]);
+  H.put('me:Forest', 'battlefield'); H.settle();
+  check('my Forest: one 1/1 green Elf', elves() === 1 && (() => { const e = g.bf.find(x => x.isToken && /Elf/.test(x.def.name)); return g.chars(e).power === 1 && g.chars(e).toughness === 1; })(), [elves(), H.log(/Elf|gains|Landfall/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Hold for Ransom: enchanted creature can\'t attack or block and has "{7}: Hold for Ransom\'s controller sacrifices it and draws a card. Activate only as a sorcery."');
+row("my Hold for Ransom on op's Hill Giant; op pays {7} on op's turn: the Aura goes to my graveyard, I draw, op doesn't", () => {
+  const H = mk({ me: ['Hold for Ransom'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), hg = H.put('op:Hill Giant', 'battlefield'); H.settle();
+  H.cast('me:Hold for Ransom', { pool: 'W1', aim: hg }); H.settle();
+  const hr = g.bf.find(x => x.def.name === 'Hold for Ransom');
+  check('the Aura is on Hill Giant', !!hr && hr.attachedTo === hg, [hr && hr.attachedTo && hr.attachedTo.def.name]);
+  const rec = og.grantedAbilities(hg).find(r => /sacrifices it and draws/i.test((r.a && r.a.text) || ''));
+  check('Hill Giant has the ability', !!rec);
+  H.t.active = og; for (const m of ['C', 'C', 'C', 'C', 'C', 'C', 'C']) og.you.pool.push(m);
+  const mh = g.you.hand.length, oh = og.you.hand.length;
+  const info = rec && og.activatable(hg, rec);
+  check('op can activate it on op\'s turn', !!info);
+  if (info) { og.activate(hg, rec, info); og.you.pool.length = 0; H.settle(); }
+  check('Hold for Ransom in my graveyard', g.you.graveyard.some(x => x.def.name === 'Hold for Ransom') && !g.bf.some(x => x.def.name === 'Hold for Ransom'), [H.log(/Ransom|sacrific|draw/i, 6)]);
+  check('I drew one, op drew none', g.you.hand.length - mh === 1 && og.you.hand.length === oh, [g.you.hand.length - mh, og.you.hand.length - oh]);
+  check('Hill Giant stays', hg.zone === 'battlefield');
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Cheering Fanatic: whenever this creature attacks, choose a card name; spells with the chosen name cost {1} less to cast this turn (every player\'s)');
+row("attacks with Craw Wurm in my hand: the AI names Craw Wurm; it (and op's) cost {1} less in main 2; next turn full price", () => {
+  const H = mk({ me: ['Cheering Fanatic', 'Craw Wurm'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), cf = H.put('me:Cheering Fanatic', 'battlefield'); cf.sick = false;
+  g.you.hand.length = 0; const cw = H.find('me:Craw Wurm'); g.move(cw, 'hand'); const ocw = H.find('op:Craw Wurm'); og.move(ocw, 'hand'); H.settle();
+  const costOf = (h, o) => { const c = h.spellCost ? h.spellCost(o, 'hand') : null; return c ? c.generic + c.pips.length : null; };
+  const before = costOf(g, cw);
+  let mine = null, theirs = null;
+  H.turn('me', { attack: [['me:Cheering Fanatic', 'op']], main2: () => { mine = costOf(g, cw); theirs = costOf(og, ocw); } });
+  check('Craw Wurm named', /names? Craw Wurm|name Craw Wurm/.test(H.log(/name/i, 6).join(' ')), H.log(/name|less/i, 6));
+  check('mine 6 -> 5, op\'s 5 too', before === 6 && mine === 5 && theirs === 5, [before, mine, theirs]);
+  H.turn('op', {});
+  check('next turn: 6 again', costOf(g, cw) === 6, [costOf(g, cw)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Fishing Pole: equipped creature has "{1}, {T}, Tap Fishing Pole: Put a bait counter on Fishing Pole."; whenever it becomes untapped, remove a bait counter; if you do, a 1/1 blue Fish');
+row("Hill Giant with Fishing Pole: pay {1}, tap both: a bait counter on the Pole; my next untap: the counter goes, a Fish; untapped again with none: no Fish", () => {
+  const H = mk({ me: ['Fishing Pole', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), fp = H.put('me:Fishing Pole', 'battlefield'), hg = H.put('me:Hill Giant', 'battlefield'); hg.sick = false;
+  fp.attachedTo = hg; g.dirty(); H.settle();
+  const rec = g.grantedAbilities(hg).find(r => /bait counter/i.test((r.a && r.a.text) || ''));
+  check('Hill Giant has the ability', !!rec);
+  H.t.active = g; g.you.pool.push('C');
+  const info = rec && g.activatable(hg, rec);
+  check('activatable', !!info);
+  if (info) { g.activate(hg, rec, info); g.you.pool.length = 0; H.settle(); }
+  check('Hill Giant and the Pole tapped, a bait counter on the Pole', hg.tapped && fp.tapped && ((fp.counters || {}).bait || 0) === 1 && !((hg.counters || {}).bait), [hg.tapped, fp.tapped, fp.counters, hg.counters, H.log(/bait|tap|Pole/i, 6)]);
+  g.you.pool.push('C'); check('not again while the Pole is tapped', !g.activatable(hg, rec)); g.you.pool.length = 0;
+  const fish = () => g.bf.filter(x => x.isToken && /Fish/.test(x.def.name)).length;
+  H.turn('me', {}); H.settle();
+  check('untapped: the counter is gone, one Fish', !hg.tapped && !((fp.counters || {}).bait) && fish() === 1, [hg.tapped, fp.counters, fish(), H.log(/bait|Fish/i, 6)]);
+  hg.tapped = true; g.dirty(); H.turn('me', {}); H.settle();
+  check('untapped with no bait counter: still one Fish', fish() === 1, [fish()]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Farsight Ritual: look at the top four (bargained: eight instead); two into hand, the rest on the bottom in a random order');
+for (const bg of [true, false]) row(`Farsight Ritual ${bg ? 'bargained with a Treasure: eight looked at, six to the bottom' : 'not bargained: four looked at, two to the bottom'}`, () => {
+  const H = mk({ me: ['Farsight Ritual', 'Craw Wurm', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  if (bg) g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }));
+  for (let i = 0; i < 6; i++) { const f = g.you.library.find(o => o.def.name === 'Forest'); if (f) g.move(f, 'battlefield'); }   // (lands out: the AI wants spells)
+  { const fr = H.find('me:Farsight Ritual'); if (fr.zone !== 'hand') g.move(fr, 'hand'); }
+  for (const [n, i] of [['Craw Wurm', 5], ['Hill Giant', 6]]) { const o = H.find('me:' + n); if (o.zone !== 'library') g.move(o, 'library'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.splice(i, 0, o); }
+  H.settle();
+  const top = g.you.library.slice(0, 8), h0 = g.you.hand.length, L0 = g.you.library.length;
+  H.cast('me:Farsight Ritual', { keepTurn: true, pool: ['U', 'U', 'C', 'C'] });
+  const k = bg ? 8 : 4, seen = top.slice(0, k), L = g.you.library;
+  const got = seen.filter(o => g.you.hand.includes(o)), bottom = L.slice(L.length - (k - 2));
+  check(`two of the top ${k} into hand${bg ? ': Craw Wurm and Hill Giant (cards 6 and 7)' : ''}`, got.length === 2 && g.you.hand.length - h0 === 1 && (!bg || ['Craw Wurm', 'Hill Giant'].every(n => got.some(o => o.def.name === n))), [got.map(o => o.def.name), g.you.hand.length - h0]);
+  check(`the other ${k - 2} on the bottom`, seen.filter(o => !got.includes(o)).every(o => bottom.includes(o)) && L.length === L0 - 2, [bottom.map(o => o.def.name), H.log(/Farsight|look|bargain/i, 6)]);
+  if (!bg) check('cards 5 to 8 now on top', top.slice(4, 8).every((o, i) => L[i] === o));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Living Conundrum: if you would draw a card while your library has no cards in it, skip that draw instead; with no cards in your library, base 10/10 with flying and vigilance');
+row("Living Conundrum, my library empty: my draw step draws nothing and I don't lose; it is a 10/10 with flying and vigilance; one card in the library: printed size, no flying", () => {
+  const H = mk({ me: ['Living Conundrum'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), lc = H.put('me:Living Conundrum', 'battlefield'); H.settle();
+  const keep = g.you.library[0]; g.you.library.length = 0; g.dirty(); H.settle();
+  check('10/10, flying, vigilance', g.chars(lc).power === 10 && g.chars(lc).toughness === 10 && g.hasKw(lc, 'flying') && g.hasKw(lc, 'vigilance'), [g.chars(lc).power, g.chars(lc).toughness]);
+  const h0 = g.you.hand.length;
+  H.turn('me', {}); H.settle();
+  check('no draw, no loss', g.you.hand.length === h0 && !g.eliminated && !g.drewEmpty, [g.you.hand.length - h0, g.eliminated, g.drewEmpty, H.log(/draw|empty|skip/i, 6)]);
+  g.you.library.push(keep); keep.zone = 'library'; g.dirty(); H.settle();
+  check('a card in the library: printed size, no flying', g.chars(lc).power === lc.def.basePower && !g.hasKw(lc, 'flying'), [g.chars(lc).power, lc.def.basePower]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("without Living Conundrum the same empty draw loses the game", () => {
+  const H = mk({ me: ['Living Conundrum'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.you.library.length = 0; g.dirty(); H.settle();
+  H.turn('me', {}); H.settle();
+  check('tried to draw from an empty library: lost', g.drewEmpty || g.eliminated, [g.drewEmpty, g.eliminated]);
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -174,6 +174,13 @@ function classify(e, rd, w0, at, a, def) {
   if (!w && /^transmute\b/.test(lc(at)) && listOf(a && a.effects, []).some(x => x !== e && x.op === 'search_library')) { const k = require('./keyword').kw(def, 'transmute'); if (k && !k.unread) return set('by', { by: 'search' }); }
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:then|and|if you do),? /, '').replace(/^then /, '').replace(/^you (?=look at the top )/, '');
+  // T326 (Farsight Ritual: "If this spell was bargained, look at the top eight cards of your library instead."): the one step of an
+  // "instead" branch, its words with the branch's own condition: the look itself (effects.js runList: the look before it is replaced)
+  if (e.op === 'look_at' && !e.text && a && Array.isArray(a.effects)) {
+    const par = a.effects.find(x => x && x.op === 'branch' && Array.isArray(x.sub) && x.sub.length === 1 && x.sub[0] === e && x.condition && x.condition.text);
+    const ct = par && lc(par.condition.text).trim().replace(/[.,]$/, '');
+    if (ct && w.startsWith(ct + ', ') && /\binstead$/.test(w) && require('./branch').isRead(par.condition)) w = w.slice(ct.length + 2).replace(/\s+instead$/, '');
+  }
   // T326 (Mesmeric Sliver): "fateseal N" (701.29a: look at the top N cards of an opponent's library, any number to the bottom, the rest on
   // top): the look at the target opponent's library the data files (read/tuck.js "put that card on the bottom of that library")
   if (e.op === 'look_at' && e.target && e.target.who === 'target_opponent') w = w.replace(/^fateseal (?:1|one): look at the top card of an opponent's library$/, "look at the top card of target opponent's library");   // (T326: "You look at the top four cards …", Witness the Future)

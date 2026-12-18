@@ -73,7 +73,8 @@ function abilityOf(gr, sub, text, kind, granterName) {
   let other = String(gr.cost_other || '').trim();
   // "Sacrifice Blazing Torch" / "Unattach this Equipment": the permanent that gives the ability, not the one that has it
   { const nm = String(granterName || '').toLowerCase(), first = nm.split(',')[0].trim();
-    other = other.split(/,\s*/).map(p => { const m = /^(sacrifice|unattach|exile) (.+)$/i.exec(p.trim()); if (!m) return p; const w = m[2].toLowerCase(); return (w === nm || w === first || /^(?:this|the granting) (equipment|aura)$/.test(w)) ? m[1].toLowerCase() + ' the granting permanent' : p; }).join(', '); }
+    other = other.split(/,\s*/).map(p => { const m = /^(sacrifice|unattach|exile|tap) (.+)$/i.exec(p.trim());   // (T326 Fishing Pole: "Tap Fishing Pole")
+     if (!m) return p; const w = m[2].toLowerCase(); return (w === nm || w === first || /^(?:this|the granting) (equipment|aura)$/.test(w)) ? m[1].toLowerCase() + ' the granting permanent' : p; }).join(', '); }
   const cost = {};
   const mana = String(gr.cost_mana || '').replace(/\{T\}/gi, '').toUpperCase();
   if (mana) cost.mana = mana;
@@ -895,6 +896,16 @@ function formOf(a, e, def) {
         // (T286: the general rule, held)
         const u2 = e.duration || /\b(?:until end of turn|this turn|until your next turn)\b/i.test(lc(at).split('"')[0]) ? until : 'permanent';
         return { form: 'trigger', event: 'cast_spell', cast: true, until: held === 'permanent' ? held : u2, hostIs, targeted };
+      }
+    }
+    // T326 (Down in the Valley: 'II — This Saga gains "Landfall — Whenever a land you control enters, create a 1/1 green Elf creature
+    // token."'): its controller's land entering, heard by the permanent that has it (obj.gained land, Game#_emit); the head is
+    // read/trigger_landfall.js's, the reading a printed landfall trigger takes
+    if (gr.event === 'landfall' && /^(?:landfall — )?whenever an? land you control enters\b/.test(qt) && !sub.some(x => x.condition)) {
+      const rl = require('./trigger_landfall').readHead(quoted(text));
+      if (!rl.unread && rl.whose === 'you' && !rl.other) {
+        const u2 = e.duration || /\b(?:until end of turn|this turn|until your next turn)\b/i.test(lc(at).split('"')[0]) ? until : 'permanent';
+        return { form: 'trigger', event: 'landfall', land: true, until: held === 'permanent' ? held : u2, hostIs, targeted };
       }
     }
     return null;

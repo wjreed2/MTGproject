@@ -72,6 +72,9 @@ function read(e, a, def, clause) {
   // T326 (Possessed Portal): "If a player would draw a card, that player skips that draw instead": the replacement's own (read/
   // replacement.js effect 'skip', Game#drawReplaced)
   if (rd.unread && kind === 'replacement' && /^(?:if (?:a player|you) would draw a card, )?(?:that player skips|you may skip) that draw instead$/.test(s) && /^if (?:a player|you) would draw a card, (?:that player skips|you may skip) that draw instead\.?$/.test(lc(a && a.text).trim())) rd = { form: 'by', by: 'replacement' };
+  // T326 (Living Conundrum): "If you would draw a card while your library has no cards in it, skip that draw instead.": a draw
+  // from an empty library does not happen (no loss, 704.5b; Game#draw)
+  if (rd.unread && kind === 'replacement' && /^(?:if you would draw a card while your library has no cards in it, )?skip that draw instead$/.test(s) && /^if you would draw a card while your library has no cards in it, skip that draw instead\.?$/.test(lc(a && a.text).trim())) rd = { form: 'empty_draw', who: 'you', condRead: true };
   // T326 batch K (Elfhame Sanctuary): "At the beginning of your upkeep, … If you do, you skip your draw step this turn": made in
   // your upkeep, this turn's draw step is your next one
   if (rd.unread && /^(?:if you do, )?(?:you )?skip your draw step this turn$/.test(s) && /^at the beginning of your upkeep, /.test(lc(a && a.text))) rd = { form: 'next', who: 'you', step: 'draw', n: 1 };

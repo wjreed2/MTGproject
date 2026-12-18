@@ -1538,7 +1538,7 @@ const WORDS = [
   /^if that player controls more lands than you$/,   // 138
   /^if (?:one or more )?(?:of the )?players? being attacked (?:are|is) poisoned$/,   // 139
   /^if this creature hasn'?t been exerted this turn$/,   // 140
-  /^if your library has no cards in it$/,   // 141
+  /^(?:if|as long as|while) (?:your library has no cards in it|there are no cards in your library)$/,   // 141 (T326 Living Conundrum: "as long as there are no cards in your library", "while your library has no cards in it")
   /^if it'?s your main phase$/,   // 142
   /^if it'?s the first combat phase of the turn$/,   // 143
   /^(?:(?:as long as|if) you have )?max speed$/,   // 144 (T326 batch 11: Hazoret, Godseeker's "unless you have max speed")

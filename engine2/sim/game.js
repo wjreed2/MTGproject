@@ -28,6 +28,8 @@ function sacGroupsPay(g, groups, obj) {
 const RB = require('./read/branch');   // P7: conditions read once (cond.rd)
 // T46: the condition "Otherwise" on a static effect, as the negation of the static's first condition (filter.js evalRd 'not'), made once
 const notCond = (c, of) => c._not || Object.defineProperty(c, '_not', { value: { text: c.text, rd: { k: 'not', of, _key: String(c.text == null ? '' : c.text) } } })._not;
+// T326 (Living Conundrum): does this condition head the static's one sentence ("As long as …, <everything else>.")?
+const headsSentence = (at, ct) => { const t = String(at || '').trim(), c = String(ct || '').trim().replace(/[.,]$/, ''); if (!c || !t.toLowerCase().startsWith(c.toLowerCase() + ',')) return false; return !/[.!?]\s+\S/.test(t.replace(/"[^"]*"/g, '').replace(/\([^)]*\)/g, '')); };
 const RM = require('./read/add_mana');
 const RMODAL = require('./read/modal');   // P43: modal effects read once (e.rd)
 // engine2/sim — the goldfish kernel: one player ("you") against three silent opponents.
@@ -363,6 +365,10 @@ class Game {
         if (e.inShape) continue;                                 // part of what a permanent is made (layers.js has it)
         // "…, he's a 3/4 Ninja creature and has hexproof": one condition, filed on the first effect only (Kaito).
         if (!e.condition && sibCond && e.duration === 'while_condition' && /^during your turn\b/i.test(sibCond.text || '')) e = Object.assign({}, e, { condition: sibCond });
+        // T326 (Living Conundrum: "As long as there are no cards in your library, this creature has base power and toughness 10/10 and
+        // has flying and vigilance."): a condition that heads a one-sentence static is every effect's of it, not the first one's only
+        // (the keywords were always on)
+        else if (!e.condition && sibCond && e.duration === 'while_condition' && /^as long as /i.test(sibCond.text || '') && headsSentence(a.text, sibCond.text)) e = Object.assign({}, e, { condition: sibCond });
         // T46 (Evolved Spinoderm: "This creature has trample as long as it has two or fewer oil counters on it. Otherwise, it has
         // hexproof"): a static effect whose condition is "Otherwise" holds while the static's first condition does NOT (read/branch.js
         // k 'otherwise' is a flow word: asked plainly it answered true, so the hexproof was always on)
@@ -2072,6 +2078,10 @@ class Game {
         // Laboratory Maniac / Jace, Wielder of Mysteries: a replacement, the game is won instead of the draw (614.1a)
         const lab = this.rules().labman;
         if (lab) { this.win(lab + ': drew from an empty library'); return; }
+        // T326 (Living Conundrum, read/skip_step.js empty_draw): "If you would draw a card while your library has no cards in it, skip
+        // that draw instead": no draw attempted, no loss
+        { const RSS = require('./read/skip_step'), lc0 = this.bf.find(o => !o.phasedOut && !o.neutered && (o.def.replacements || []).some(r => (r.a.effects || []).some(e => e && e.op === 'skip_step' && (() => { try { return RSS.read(e, r.a, o.def).form === 'empty_draw'; } catch (_) { return false; } })())));
+          if (lc0) { this.note(`    ${lc0.def.name}: skips the draw (empty library)`); continue; } }
         // 704.5b: a player who attempted to draw from an empty library since the last check loses at the next one; the
         // effect goes on (the draw simply doesn't happen)
         if (!this.drewEmpty) this.note(`    ${this.name} tries to draw from an empty library`);
@@ -4070,6 +4080,18 @@ class Game {
         if (k.event !== event || k.entry !== (o.bfEntries || 0) || (k.ts && this.lostSince(o, k.ts))) continue;
         if (!(k.until == null || k.until === now || (k.until.by && (k.until.by.turnSeq || 0) === k.until.seq))) continue;
         if (k.whileCtr && !(((o.counters || {})[k.whileCtr] || 0) > 0)) continue;   // e2 (Obsidian Fireheart): while the counter stays
+        this.queue.push({ src: o, rec: k.rec, evt });
+      }
+    }
+    // T326 (Down in the Valley; read/grant_ability.js land): a landfall trigger a permanent gained from an effect: its controller's
+    // lands entering, read as a printed one (read/trigger_landfall.js)
+    if (event === 'landfall' && evt.obj) {
+      const now = this.table ? this.table.turnId() : this.turnKey;
+      for (const o of this.bf) if (o.gained && o.gained.length) for (const k of o.gained) {
+        if (!k.land || k.event !== event || k.entry !== (o.bfEntries || 0) || (k.ts && this.lostSince(o, k.ts))) continue;
+        if (!(k.until == null || k.until === now || (k.until.by && (k.until.by.turnSeq || 0) === k.until.seq))) continue;
+        const rl = TLF.read(k.rec, o.def);
+        if (rl.unread || !TLF.fits(this, rl, evt, o, F)) continue;
         this.queue.push({ src: o, rec: k.rec, evt });
       }
     }
@@ -8736,6 +8758,8 @@ class Game {
       // named (Kyscu Drake: "…and a creature named Spitting Drake") this one is paid in addition to it.
       case 'sac_self': if (p.paidHere || (c.sacrifice && !rd.sacSelf)) X({ sacSelfToo: true }); break;
       // a granted ability's cost that names the permanent giving it ("{T}, Sacrifice Blazing Torch: …", "Unattach Heartseeker")
+      // T326 (Fishing Pole: "{1}, {T}, Tap Fishing Pole: …"): the granting permanent, untapped, tapped as the cost (another than this one)
+      case 'tap_granter': { const gr = rec.granter; if (!gr || gr.zone !== 'battlefield' || gr.tapped || gr === obj) return null; X({ tapGranter: gr }); break; }
       case 'sac_granter': case 'unattach_granter': case 'exile_granter': { const gr = rec.granter; if (!gr || gr.zone !== 'battlefield' || (p.k === 'unattach_granter' && gr.attachedTo !== obj)) return null; X(p.k === 'sac_granter' ? { sacGranter: gr } : p.k === 'exile_granter' ? { exileGranter: gr } : { unattachGranter: gr }); break; }
       case 'sac_n': {
         const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o) && !((c.tap || p.f.other) && o === obj));
@@ -9330,6 +9354,7 @@ class Game {
       if (ex.sacWay) { sacWay = gone.slice(); info.x = undefined; info.xChosen = false; }   // T263: no X in its words; "for each artifact sacrificed this way" (ctx.removedAll)
     }
     if (ex && ex.sacSelfToo) this.sacrifice(obj);
+    if (ex && ex.tapGranter && ex.tapGranter.zone === 'battlefield' && !ex.tapGranter.tapped) { const h = ex.tapGranter.home || this; ex.tapGranter.tapped = true; h.dirty(); if (h.tappedNow) h.tappedNow([ex.tapGranter], { tapper: this }); this.note(`    taps ${ex.tapGranter.def.name} (cost)`); }
     if (ex && ex.sacGranter && ex.sacGranter.zone === 'battlefield') (ex.sacGranter.home || this).sacrifice(ex.sacGranter);
     if (ex && ex.exileGranter && ex.exileGranter.zone === 'battlefield') { (ex.exileGranter.home || this).move(ex.exileGranter, 'exile'); this.note(`    ${ex.exileGranter.def.name} is exiled (cost)`); }
     if (ex && ex.unattachGranter) { ex.unattachGranter.attachedTo = null; this.note(`    ${ex.unattachGranter.def.name} is unattached`); this.dirty(); }
@@ -10035,7 +10060,8 @@ class Game {
     const ty = d.types || new Set(), fits = k => !k || (k === 'noncreature' ? !ty.has('creature') : k === 'instant or sorcery' ? ty.has('instant') || ty.has('sorcery') : ty.has(k));
     const CS = require('./read/trigger_cast_spell');   // T107: spell words ("historic", "black or red") and "from exile"
     const wordsFit = w => { if (!w) return true; const f = CS.readSpellWords(w); return !f.unread && CS.spellFits(this, f, obj, null, F); };
-    return this.turnCuts.filter(t => fits(t.kind) && wordsFit(t.words) && (!t.fromExile || obj.zone === 'exile') && (!t.fromHand || obj.zone === 'hand'));
+    const named = nm => !nm || d.name === nm || String(d.name || '').split(' // ').includes(nm);   // T326 (Cheering Fanatic)
+    return this.turnCuts.filter(t => named(t.name) && fits(t.kind) && wordsFit(t.words) && (!t.fromExile || obj.zone === 'exile') && (!t.fromHand || obj.zone === 'hand'));
   }
   /** The equip cuts that follow the target (read/cost.js equip_target) on our permanents: [{ o, host, n }]. */
   equipTargetCuts() {
@@ -11477,7 +11503,6 @@ const K2_WRONG = {
   'Overpowering Attack': '"If it\'s your main phase, there is an additional combat phase after this phase, followed by an additional main phase": none is given in the second main phase (only before combat)',
   'Glacial Dragonhunt': '"When you discard a nonland card this way, … deals 3 damage to target creature": a reflexive trigger, its target chosen after the discard; here the target is chosen as the spell is cast',
   // K7 (bargain cards): sentences other than bargain that the kernel does not play right
-  'Farsight Ritual': '"Look at the top four (bargained: eight) cards … Put two of them into your hand": the top two are drawn, with no choice among those looked at, so bargaining changes nothing',
   "Kellan's Lightblades": '"Deals 3 damage to target attacking or blocking creature. If this spell was bargained, destroy that creature instead": not verified (in a kernel scenario aimed at an attacking creature neither happened)',
   // Kernel scenarios (scripts/sim-playtest-sonnet-b-test.js) check every sentence of these three, but the card pass cannot yet reach one part, so by the coverage rule they stay flagged
   'Subira, Tulzidi Caravanner': 'every sentence is checked by a kernel scenario, but the card pass never reaches the "draw a card" part (needs a creature that deals combat damage to a player), so it is not proved to run there',

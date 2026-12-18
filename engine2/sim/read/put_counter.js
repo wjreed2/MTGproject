@@ -317,6 +317,10 @@ function read(e, a, def, where, ptext, prev) {
     if (!(e.target && e.target.object && e.target.object.all)) { rd.unread = 'each creature target player controls: ' + text; return rd; }
   }
 
+  // T326 (Fishing Pole: a granted '{1}, {T}, Tap Fishing Pole: Put a bait counter on Fishing Pole.'; the data's object "the Equipment
+  // granting this ability"): the permanent that grants it (ctx.granter), not the one that has it
+  if (!rd.anaphor && obj && /^the (?:equipment|aura|permanent) granting this ability$/i.test(String(obj.text || '').trim())) rd.anaphor = 'granter';
+
   // T79: "Tap target creature defending player controls and put a stun counter on it" (Mjölnir): the data gave the counter a
   // target of its own (the AI put it on another player's creature): "it" is the one target of the effect before it
   if (prev && /^put (?:a|an|one|two|three|four|\d+) [^.]*?counters? on it$/.test(t) && prev.target && prev.target.n_targets === 1 && !prev.target.up_to && prev.target.object && /\btarget\b/.test(lc(prev.text))

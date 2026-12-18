@@ -94,7 +94,8 @@ function costPart(p, selfName) {
   // (P24) a granted ability's cost naming the permanent that gives it (read/grant_ability.js abilityOf words it so)
   if (/^sacrifice the granting permanent$/.test(String(p).trim())) return { k: 'sac_granter' };
   if (/^unattach the granting permanent$/.test(String(p).trim())) return { k: 'unattach_granter' };
-  if (/^exile the granting permanent$/.test(String(p).trim())) return { k: 'exile_granter' };   // T42: The Dominion Bracelet
+  if (/^exile the granting permanent$/.test(String(p).trim())) return { k: 'exile_granter' };
+  if (/^tap the granting permanent$/.test(String(p).trim())) return { k: 'tap_granter' };   // T326 (Fishing Pole: "Tap Fishing Pole")   // T42: The Dominion Bracelet
   const s = p.toLowerCase().replace(/[.]+$/, '').trim();
   let m;
   if (!s) return { k: 'none' };

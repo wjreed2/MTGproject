@@ -361,5 +361,53 @@ console.log('T37: a permission read as free from a conditional sentence (free_co
   check('Ignite the Future: the permission is no longer read free (read/play_from_zone.js), the conditional half is read/cost.js by play_free: not free_conditional', !codes([IG], IG.text).split(',').includes('free_conditional'), codes([IG], IG.text));
 }
 
+console.log('T38: a delayed bounce set up by a tap for mana is a trigger without "when" (trigger_event)');
+{
+  const UP = "{T}: Add one mana of any color. During your next untap step, as you untap your permanents, return this land to its owner's hand.";
+  const mana = ab('{T}: Add one mana of any color.', [{ op: 'add_mana', text: 'Add one mana of any color' }], 'mana');
+  const bounce = t => ab(t, [{ op: 'bounce', target: { who: 'you', object: { self: true } }, text: "return this land to its owner's hand" }], 'triggered', { trigger: { event: 'becomes_untapped' } });
+  const up = [mana, bounce("During your next untap step, as you untap your permanents, return this land to its owner's hand.")];
+  check('Undiscovered Paradise: read/trigger_tap.js reads it as bounceUntap: not trigger_event', !codes(up, UP).split(',').includes('trigger_event'), codes(up, UP));
+  const OT = "{T}: Add one mana of any color. During your next untap step, as you untap your permanents, sacrifice this land.";
+  const ot = [mana, ab('During your next untap step, as you untap your permanents, sacrifice this land.', [{ op: 'sacrifice_forced', target: { who: 'you', object: { self: true } } }], 'triggered', { trigger: { event: 'becomes_untapped' } })];
+  check('…another delayed action the reader does not set up: still trigger_event', codes(ot, OT).split(',').includes('trigger_event'), codes(ot, OT));
+}
+
+console.log('T39: "you add the mana lost this way" after "that player loses all unspent mana" (who_other)');
+{
+  const DP = 'Target player activates a mana ability of each land they control. Then that player loses all unspent mana and you add the mana lost this way.';
+  const dp = [ab(DP, [{ op: 'tap', target: { who: 'target_player', object: { types: ['land'] } }, text: 'Target player activates a mana ability of each land they control.' }, { op: 'add_mana', target: { who: 'you' }, text: 'Then that player loses all unspent mana and you add the mana lost this way.' }])];
+  check('Drain Power: read/add_mana.js drain_lands, the mana is yours: not who_other', !codes(dp, DP).split(',').includes('who_other'), codes(dp, DP));
+  const OT = 'Target player taps their lands. Then that player adds {G}.';
+  const ot = [ab(OT, [{ op: 'add_mana', target: { who: 'you' }, text: 'Then that player adds {G}.' }])];
+  check('…"that player adds" with the data\'s who you: still who_other', codes(ot, OT).split(',').includes('who_other'), codes(ot, OT));
+}
+
+console.log('T40: "whenever this creature trains" on a card with training (trigger_unread)');
+{
+  const SO = 'Whenever this creature trains, exile up to one other target creature until this creature leaves the battlefield.';
+  const so = [ab(SO, [{ op: 'exile', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1, up_to: true } }], 'triggered', { trigger: { event: 'attack', subject: { or_self: true }, condition: { text: 'whenever this creature trains' } } })];
+  check('Savior of Ollenbock (training): read/trigger_attack.js trains: not trigger_unread', !codes(so, 'Training\n' + SO, { keywords: [{ name: 'Training' }] }).split(',').includes('trigger_unread'), codes(so, 'Training\n' + SO, { keywords: [{ name: 'Training' }] }));
+  check('…without training: still trigger_unread', codes(so, SO).split(',').includes('trigger_unread'), codes(so, SO));
+}
+
+console.log('T41: "An opponent chooses one of the exiled cards" read whole by reanimate coin_split (target_invented)');
+{
+  const CF = '{3}{W}, {T}, Exile two creature cards from your graveyard, Sacrifice this artifact: An opponent chooses one of the exiled cards. You put that card on the bottom of your library and return the other to the battlefield tapped. You become the monarch.';
+  const effs = rean => [{ op: 'choose', choice: 'other', target: { who: 'target_opponent' }, text: 'An opponent chooses one of the exiled cards.' }, { op: 'tuck', library_position: 'bottom', zone_from: 'exile', zone_to: 'library', text: 'You put that card on the bottom of your library' }].concat(rean ? [{ op: 'reanimate', zone_from: 'exile', zone_to: 'battlefield', target: { who: 'you', object: { types: ['creature'], zone: 'exile', text: 'the other exiled card' } }, text: 'return the other to the battlefield tapped' }] : []);
+  check('Coin of Fate: not target_invented', !codes([ab(CF, effs(true), 'activated')], CF).split(',').includes('target_invented'), codes([ab(CF, effs(true), 'activated')], CF));
+  check('…without the coin_split reanimate: still target_invented', codes([ab(CF, effs(false), 'activated')], CF).split(',').includes('target_invented'), codes([ab(CF, effs(false), 'activated')], CF));
+}
+
+console.log('T42: an opponent chosen, not targeted, by a reader that reads the sentence whole (target_invented)');
+{
+  const AL = 'Reveal the top six cards of your library. An opponent exiles a nonland card from among them, then you put the rest into your hand. That opponent may cast the exiled card without paying its mana cost.';
+  const al = [ab(AL, [{ op: 'reveal', n: { kind: 'fixed', value: 6 }, target: { who: 'you' }, text: 'Reveal the top six cards of your library.' }, { op: 'exile', target: { who: 'target_opponent' }, text: 'An opponent exiles a nonland card from among them' }, { op: 'draw', n: { kind: 'variable', formula: 'the rest' }, target: { who: 'you' }, text: 'then you put the rest into your hand' }, { op: 'play_from_zone', zone_from: 'exile', target: { who: 'target_opponent' }, text: 'That opponent may cast the exiled card without paying its mana cost.' }])];
+  check('Allure of the Unknown: read/exile.js allure, read/play_from_zone.js allure_cast: not target_invented', !codes(al, AL).split(',').includes('target_invented'), codes(al, AL));
+  const OT = 'An opponent exiles a creature card from your graveyard.';
+  const ot = [ab(OT, [{ op: 'exile', target: { who: 'target_opponent' }, zone_from: 'graveyard', text: 'An opponent exiles a creature card from your graveyard.' }])];
+  check('…an exile no reader reads that way: still target_invented', codes(ot, OT).split(',').includes('target_invented'), codes(ot, OT));
+}
+
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

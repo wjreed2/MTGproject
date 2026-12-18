@@ -668,6 +668,10 @@ function turnCutWords(e, text) {
   // equal to that spell's mana value.": the next spell's mana cost becomes that much life (turnCuts free + lifeMv; Game#spellCost)
   if (/^rather than pay the mana cost of the next spell you cast this turn, you may pay life equal to that spell's mana value\.?$/i.test(s)) return { scope: 'turn', next: true, kind: null, n: 0, free: true, lifeMv: true, fromExile: false };
   if (/^until end of turn, you may cast spells from your hand without paying their mana costs\.?$/i.test(s)) return { scope: 'turn', next: false, kind: null, n: 0, free: true, fromExile: false, fromHand: true };
+  // T326 (Cheering Fanatic): "Whenever this creature attacks, choose a card name. Spells with the chosen name cost {1} less to cast
+  // this turn.": every player's spells of that name (no "you cast"); the name is the choose step's (ctx.chosenName; effects.js)
+  { const cn = /^(?:(?:whenever|when) [^,]+, )?choose a card name\. spells with the chosen name cost \{(\d+)\} less to cast this turn\.?$/i.exec(s);
+    if (cn) return { scope: 'turn', next: false, kind: null, n: +cn[1], fromExile: false, chosenName: true, everyone: true }; }
   const m = TURN_CUT.exec(s); if (!m) return null;
   const words = lc([m[2] || m[3] || '', m[5] || ''].join(' ').trim()).replace(/\band\/or\b/g, 'or').replace(/^instant and sorcery$/, 'instant or sorcery');
   const out = { scope: 'turn', next: !!m[1], kind: null, n: null, fromExile: !!m[4] };
