@@ -17273,6 +17273,7 @@ function runList0(g, list, ctx) {
         const D = dm.who === 'tucked_owner' ? ((tk && (g.table ? g.table.games : [g]).find(h => h.you.library.includes(tk))) || null) : g;
         if (!D) { ctx.prevDid = false; continue; }
         let n = dm.n === 'x' ? (dm.nOf === 'tucked_mv' ? (tk ? tk.def.mv || 0 : null) : F.quantity(g, e.n, ctx, null)) : dm.n;
+        if (dm.nOf === 'cost_exiled_mv') n = ctx.costGyExiled && ctx.costGyExiled.length === 1 ? ctx.costGyExiled[0].def.mv || 0 : null;   // T326 (Ellie and Alan): the card the cost exiled (Game#activate)
         if (dm.nOf === 'evt_toughness') n = ctx.evt && ctx.evt.obj ? (ctx.evt.obj.zone === 'battlefield' ? g.chars(ctx.evt.obj).toughness : ((ctx.evt.obj.lki && ctx.evt.obj.lki.toughness) != null ? ctx.evt.obj.lki.toughness : g.chars(ctx.evt.obj).toughness)) : null;   // K4: read/play_from_zone.js rd.nOf
         if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'discover amount'); ctx.prevDid = false; continue; }
         const seen = []; let hit = null;

@@ -8964,7 +8964,7 @@ class Game {
     if (c.life) this.loseLife(c.life, { pay: true });
     if (info.cost && info.cost.life) { this.note(`    pays ${info.cost.life} life (Phyrexian mana)`); this.loseLife(info.cost.life, { pay: true }); }
     const ex0 = info.extra;
-    let costDiscarded = null, costReturned = null;
+    let costDiscarded = null, costReturned = null, costGyExiled = null;
     // "Exile N cards from your graveyard": the cards the pilot (the person) picks, exiled for real as the ability is activated.
     if (ex0 && ex0.gyExile) {
       const gy = ex0.gyExile, n = gy.x ? Math.max(0, info.x || 0) : gy.n, cands = gy.cands.filter(o => o.zone === 'graveyard');
@@ -8973,6 +8973,7 @@ class Game {
       for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
       if (picks.length) this.note(`    exile ${picks.map(o => o.def.name).join(', ')} from the graveyard`);
       for (const o of picks) this.move(o, 'exile');
+      costGyExiled = picks.filter(o => o.zone === 'exile');   // T326 (Ellie and Alan): "the exiled card" of a discover X (effects.js ctx.costGyExiled)
     }
     if (ex0 && ex0.discardHand) this.discardAll(this.you.hand.slice());
     if (ex0 && ex0.discardRandom) {
@@ -9196,7 +9197,7 @@ class Game {
     this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, removedCounters: info.rc && !info.rc.energy && (!info.rc.from || info.rc.oneOrMore) ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
       granter: (rec.granted && rec.granter) || undefined,   // T326: the permanent granting this ability (effects.js 'granter' forms: Heliod's Punishment)
       equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
-      equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned, exiledWay: costExiled, removedAll: sacWay, sacrificedAll: sacWay, treasureMana: actTreasure });
+      equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned, exiledWay: costExiled, costGyExiled: costGyExiled || undefined, removedAll: sacWay, sacrificedAll: sacWay, treasureMana: actTreasure });
     } finally { if (avoidNow) delete obj.abTargetAvoid; }
     if (rec.outlast) this.emit('outlast', { obj, controller: 'you' });   // "Whenever you activate this creature's outlast ability" (K7c)
     this.flush();

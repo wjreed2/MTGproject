@@ -17534,5 +17534,20 @@ row('Yasova Dragonclaw takes the smaller creature for the turn', () => {
   check('Gray Ogre back with its owner after the turn', o.bf.some(x => x.def.name === 'Gray Ogre') && !g.bf.some(x => x.def.name === 'Gray Ogre'), o.bf.map(x => x.def.name));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Ellie and Alan, Paleontologists: "{T}, Exile a creature card from your graveyard: Discover X, where X is the mana value of the exiled
+// card." (read/search_library.js nOf cost_exiled_mv; ctx.exiledWay))
+console.log("Ellie and Alan: exiles Hill Giant (4) from the graveyard: discover 4 passes Craw Wurm (6), finds Gray Ogre (3)");
+row('Ellie and Alan: discover X by the exiled card\'s mana value', () => {
+  const H = mk({ me: ['Ellie and Alan, Paleontologists', 'Hill Giant', 'Craw Wurm', 'Gray Ogre', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ea = H.put('me:Ellie and Alan, Paleontologists'); ea.sick = false;
+  const hg = H.put('me:Hill Giant', 'graveyard');
+  for (const n of ['Gray Ogre', 'Craw Wurm']) { const o = H.find('me:' + n); if (o.zone !== 'library') g.move(o, 'library'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); }
+  H.settle();
+  H.activate('me:Ellie and Alan, Paleontologists', 0, { keepTurn: true });
+  const go = g.bf.find(c => c.def.name === 'Gray Ogre') || g.you.hand.find(c => c.def.name === 'Gray Ogre');
+  check('Hill Giant exiled to pay', hg.zone === 'exile', [hg.zone]);
+  check('discover 4: Gray Ogre cast or taken, Craw Wurm to the bottom', !!go && g.you.library[g.you.library.length - 1].def.name === 'Craw Wurm', [!!go, g.you.library.slice(-1).map(o => o.def.name), H.log(/discover|Ellie|exile/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
