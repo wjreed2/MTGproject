@@ -20083,5 +20083,20 @@ for (const rich of [false, true]) row(`Dragon's Prey with ${rich ? 'five mana: d
   check(rich ? 'Shivan Dragon destroyed' : 'Hill Giant destroyed, Shivan Dragon stays', rich ? sd.zone === 'graveyard' : (hg.zone === 'graveyard' && sd.zone === 'battlefield'), [sd.zone, hg.zone, H.log(/Prey|destroy/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Molten Influence: "Counter target instant or sorcery spell unless its controller has Molten Influence deal 4 damage to them."
+// (read/counter_spell.js unless act 'damage'; Table#unlessAct; pilot: damage only with 10 life left after it))
+console.log('Molten Influence: counter target instant or sorcery spell unless its controller takes 4 damage from it');
+for (const life of [40, 12]) row(`Molten Influence on an opponent's Divination, the opponent at ${life} life: ${life === 40 ? 'takes 4, Divination resolves' : 'countered'}`, () => {
+  const H = mk({ me: ['Molten Influence'], op: ['Divination'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); op.you.life = life; H.settle();
+  const h0 = op.you.hand.length;
+  H.t.running = true;
+  const x = H.cast('op:Divination', { hold: true, pool: ['U', 'C', 'C'] });
+  H.cast('me:Molten Influence', { aim: x, keepTurn: true, hold: true, pool: ['R', 'C'] });
+  H.t.running = false; H.settle();
+  if (life === 40) check('4 damage taken, Divination drew two', op.you.life === 36 && op.you.graveyard.some(o => o.def.name === 'Divination') && op.you.hand.length === h0 + 2, [op.you.life, op.you.hand.length, h0, H.log(/Molten|Divination|damage|counter/i, 8)]);
+  else check('countered: no damage, no cards', op.you.life === 12 && op.you.hand.length === h0 && op.you.graveyard.some(o => o.def.name === 'Divination'), [op.you.life, op.you.hand.length, h0, H.log(/Molten|Divination|damage|counter/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

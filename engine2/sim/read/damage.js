@@ -511,6 +511,9 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   const t = e.target || {}, o = t.object || {}, who = t.who, types = o.types || [], at = lc(a && a.text);
   e.rd = rd;
   if (e.rdBy === 'flip_coin') { rd.form = 'by'; return rd; }
+  // T326 (Molten Influence): "Counter target … spell unless its controller has <this spell> deal 4 damage to them": the counter's choice
+  // (read/counter_spell.js unless act 'damage'; Table#unlessAct deals it)
+  if (/^(?:[a-z',-]+ ){0,4}deals? (\d+) damage to them\.?$/.test(own.trim()) && /^counter target [a-z ]*spell unless its controller has [a-z',-]+(?: [a-z',-]+){0,4} deal \d+ damage to them\.?$/.test(at.trim())) { rd.form = 'by'; rd.by = 'counter_spell'; return rd; }
   if (a && require('./choose').oneOfTwo(a, def)) { rd.form = 'by'; rd.by = 'choose'; return rd; }   // T326 (Trial of Agony: choose 'one_of_two' deals it)   // T326 (Mana Clash: read/flip_coin.js clash deals it)
   // e2 (Impulsive Maneuvers): "[If you win the flip,] the next time that creature would deal combat damage this turn, it deals
   // double that damage instead": a one-shot replacement (614.1a) of the trigger's creature, used up by the next damage event it applies to

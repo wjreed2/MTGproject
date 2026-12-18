@@ -3506,7 +3506,8 @@ function makePilot(options) {
     // T15: "loses N life unless they discard": the table's policy (Table#discardInstead) decides for the AI
     chooseDiscardInstead(g, cards, life, dflt) { return !!dflt; },
     // T151: "counter that spell unless its controller discards a card / exiles their graveyard": keep the spell
-    chooseUnlessAct(g, act, info) { return true; },
+    // (T326 Molten Influence: damage instead only with 10 life left after it)
+    chooseUnlessAct(g, act, info) { if (act && act.act === 'damage') return g.you.life - act.n >= 10; return true; },
     // T27: "loses N life unless they sacrifice a nonland permanent or discard a card": Table#punishInstead's choice ('life' | 'sacrifice' | 'discard')
     choosePunish(g, ways, w, dflt) { return ways.includes(dflt) ? dflt : ways[0]; },
     chooseEnergyPay(g, have, ctx, w) {

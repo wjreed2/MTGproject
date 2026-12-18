@@ -118,6 +118,9 @@ function unlessOf(w, rd) {
   // T225: "… discards their hand" (Perplex): rd.unless { act: 'discard_hand' } (all the cards in it; an empty hand can be discarded)
   { const am = /\s*unless (?:its controller|that player|that spell'?s controller) (discards (a|one|two|three) cards?|discards their hand|exiles all cards from their graveyard)$/.exec(w);
     if (am) { rd.unless = am[1] === 'discards their hand' ? { act: 'discard_hand' } : /^discards/.test(am[1]) ? { act: 'discard', n: num(am[2]) } : { act: 'exile_gy' }; return { w: w.slice(0, am.index), ok: true }; } }
+  // T326 (Molten Influence): "… unless its controller has <this spell> deal 4 damage to them": rd.unless { act: 'damage', n } (Table#unlessAct)
+  { const dm = /\s*unless (?:its controller|that player|that spell'?s controller) has (?:~|this spell|[a-z',-]+(?: [a-z',-]+){0,4}) deal (\d+) damage to them$/.exec(w);
+    if (dm) { rd.unless = { act: 'damage', n: +dm[1] }; return { w: w.slice(0, dm.index), ok: true }; } }
   const m = /\s*unless (?:its controller|that player|they|that spell'?s controller|its owner) pays? (.+)$/.exec(w);
   if (!m) return { w, ok: true };
   const rest = w.slice(0, m.index), u = m[1].replace(/\.$/, '').trim();
