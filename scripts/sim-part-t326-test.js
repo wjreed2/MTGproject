@@ -18015,5 +18015,19 @@ row('Mine Layer: leaves the battlefield: all mine counters removed', () => {
   check('tapped later: it stays', f.zone === 'battlefield');
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Kraven the Hunter: "Whenever a creature an opponent controls with the greatest power among creatures that player controls dies,
+// draw a card and put a +1/+1 counter on Kraven the Hunter." (read/trigger_leave.js adj.greatestPow))
+console.log("Kraven the Hunter: op's Hill Giant (3 power, op's greatest) dies: draw, a +1/+1 counter; op's Gray Ogre (2, Hill Giant bigger) dies: nothing");
+for (const big of [true, false]) row('Kraven the Hunter: ' + (big ? "op's greatest-power creature dies: draw and a counter" : 'a smaller one dies: nothing'), () => {
+  const H = mk({ me: ['Kraven the Hunter'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const kr = H.put('me:Kraven the Hunter'); const hg = H.put('op:Hill Giant'), og = H.put('op:Gray Ogre'); H.settle();
+  const h0 = g.you.hand.length;
+  o.destroy(big ? hg : og); H.settle();
+  if (big) {
+    check('drew a card', g.you.hand.length === h0 + 1, [h0, g.you.hand.length, H.log(/Kraven|draw/i, 6)]);
+    check('a +1/+1 counter on Kraven', ((kr.counters || {})['+1/+1'] || 0) === 1, kr.counters);
+  } else check('no trigger', g.you.hand.length === h0 && !((kr.counters || {})['+1/+1'] > 0), [g.you.hand.length, H.log(/Kraven/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
