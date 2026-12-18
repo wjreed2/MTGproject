@@ -224,6 +224,8 @@ function read(e, a, def) {
   if ((rd.kw === 'landwalk' || rd.kw === 'protection') && !param && e.condition && new RegExp('^(?:if a creature you control has|the same is true for) ' + rd.kw + '\\.?$', 'i').test(norm(e.condition.text))) { rd.form = 'family'; return (e.rd = rd); }
   // T326 (Traveler's Cloak): "Enchanted creature has landwalk of the chosen type": the land type its source chose as it entered
   // (read/choose.js whose 'walk', obj.chosenLandType; Game grantStatic adds that walk)
+  // T326 (Magnigoth Treefolk): "For each basic land type among lands you control, this creature has landwalk of that type" (Game grantStatic)
+  if (rd.kw === 'landwalk' && kind === 'static' && /^(?:domain — )?for each basic land type among lands you control, (?:this creature|~) has landwalk of that type\.?$/i.test(String(at).trim())) { rd.walkAmong = true; return (e.rd = rd); }
   if (rd.kw === 'landwalk' && (!param || /^(?:the )?chosen type$/i.test(param)) && kind === 'static' && /\bhas landwalk of the chosen type\b/i.test(at)) { rd.walkChosen = true; return (e.rd = rd); }
   if (rd.kw === 'goad') { rd.form = 'goad'; return (e.rd = rd); }
   if (rd.kw === 'regenerate') { rd.form = 'regenerate'; rd.anyPermanent = !!(f && (f.types || []).length && !f.types.some(x => /^creature$/i.test(x))); return (e.rd = rd); }

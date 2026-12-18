@@ -167,7 +167,9 @@ const KW_NUM_READ = new Set(['rampage', 'annihilator', 'afterlife', 'hideaway'])
 const KW_TRIG = new Set(['annihilator', 'extort', 'evolve', 'melee', 'dethrone', 'vanishing', 'renown', 'frenzy', 'prowess', 'provoke']);   // (T133: granted provoke, Hunter Sliver)
 const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'card_suspend' || rd.form === 'spell_next' || rd.form === 'spell_turn' || rd.form === 'fb_turn' || rd.form === 'fb_target' || rd.form === 'plotted' || rd.form === 'cast_flash' || rd.form === 'flash_turn' || rd.form === 'all_wither_static');   // (T326: Game#damageAsWither)
 const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
-function grantStatic(ch, rd, src) {
+function grantStatic(ch, rd, src, g) {
+  // T326 (Magnigoth Treefolk): a walk for each basic land type among its controller's lands
+  if (rd && rd.walkAmong) { const h = (src && src.home) || g; if (h) for (const t of ['plains', 'island', 'swamp', 'mountain', 'forest']) if (h.bf.some(o => !o.phasedOut && h.isLandObj(o) && F.hasSub(h, o, t))) ch.keywords.add(t === 'plains' ? 'plainswalk' : t + 'walk'); return; }
   if (!rd || offPermanent(rd)) return;
   if (rd.form === 'hexproof_from') { const c = rd.hexFrom === 'chosen' ? src && src.chosenColor : rd.hexFrom; if (c) (ch.hexFrom = ch.hexFrom || []).push(c); return; }
   // T326 (Traveler's Cloak): landwalk of the land type its source chose (none chosen: nothing)
@@ -458,7 +460,7 @@ class Game {
       if (!F.matches(sg, ce.filter, obj, ce.src, null, { basePT: true })) continue;
       if (e.condition && (ce.holder ? F.condition(this, e.condition, { src: obj, obj }) : F.condition(sg, e.condition, { src: ce.src, obj })) !== true) continue;
       if (COV.COV.on) COV.staticHit(ce.src, ce.rec, sg);
-      if (e.op === 'grant_keyword') { if (e.keyword && !(obj.blank && (ce.src.ts || 0) < obj.blank.ts)) grantStatic(ch, RD_GK.read(e, ce.rec && ce.rec.a, ce.src.def), ce.src); continue; }
+      if (e.op === 'grant_keyword') { if (e.keyword && !(obj.blank && (ce.src.ts || 0) < obj.blank.ts)) grantStatic(ch, RD_GK.read(e, ce.rec && ce.rec.a, ce.src.def), ce.src, this); continue; }
       if (e.op !== 'pump') continue;
       const rd = e.rd && e.rd.key === 'each' ? e.rd : PUMP.of(e, ce.rec && ce.rec.a.text);    // read/pump.js
       if (rd.unread || rd.covered || rd.double || rd.switch || rd.colour || rd.crewBonus) continue;
@@ -553,7 +555,7 @@ class Game {
       if (e.condition) { ctx.src = ce.holder ? obj : src; const cr = ce.holder ? F.condition(this, e.condition, { src: obj, obj }) : this._staticCond(c, e.condition, ctx); if (cr == null && e.op === 'grant_keyword') this.skip(src.def.frontName || src.def.name, 'grant_keyword: condition not read: ' + (e.condition.text || '(no words)')); if (cr !== true) continue; }
       ctx.src = src;
       if (COV.COV.on) COV.staticHit(src, ce.rec, this);
-      if (e.op === 'grant_keyword') { if (e.keyword && !(blk && (src.ts || 0) < blk.ts) && !(e.chosenOnly && !(src.chosenKws || []).includes(String(e.keyword).toLowerCase()))) grantStatic(ch, RD_GK.read(e, ce.rec && ce.rec.a, src.def), src); continue; }   // (e2 chosenOnly: Greymond's chosen abilities)
+      if (e.op === 'grant_keyword') { if (e.keyword && !(blk && (src.ts || 0) < blk.ts) && !(e.chosenOnly && !(src.chosenKws || []).includes(String(e.keyword).toLowerCase()))) grantStatic(ch, RD_GK.read(e, ce.rec && ce.rec.a, src.def), src, this); continue; }   // (e2 chosenOnly: Greymond's chosen abilities)
       if (e.op !== 'pump') continue;
       const rd = e.rd && e.rd.key === 'each' ? e.rd : PUMP.of(e, ce.rec && ce.rec.a.text);    // read/pump.js
       if (rd.unread || rd.covered || rd.double || rd.switch || rd.colour || rd.crewBonus) continue;

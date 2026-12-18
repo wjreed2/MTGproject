@@ -1221,6 +1221,9 @@ function castOptions(def, entry) {
   }
   require('./copies').parse(def);             // "enter as a copy of …, except it has "…"" (Copycrook)
   require('./read/pump').parse(def);          // P2: what each "gets +N/+N" says (e.rd), read once
+  // T326 (Magnigoth Treefolk): "For each basic land type among lands you control, this creature has landwalk of that type." filed as a
+  // static repeat_for_each of one landwalk grant: the grant itself (read/grant_keyword.js walkAmong; Game grantStatic adds each walk)
+  for (const a of def.abilities || []) if (a && a.kind === 'static' && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'repeat_for_each' && (a.effects[0].sub || []).length === 1 && a.effects[0].sub[0].op === 'grant_keyword' && /^(?:domain — )?for each basic land type among lands you control, (?:this creature|~) has landwalk of that type\.?$/i.test(String(a.text || '').trim())) a.effects = [Object.assign({}, a.effects[0].sub[0], { rd: undefined })];
   require('./read/repeat_for_each').parse(def);   // P26b: what a "for each" / "N times" effect repeats (e.rd; after read/pump.js turned counted pumps into pumps)
   require('./read/fight').parse(def);             // P26b: who fights whom (e.rd)
   require('./read/proliferate').parse(def);       // P26b: how many times (e.rd)

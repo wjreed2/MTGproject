@@ -21303,5 +21303,29 @@ row('Mercurial Transformation, a person: chooses Octopus for an opponent\'s Serr
   check('asked which', H.asked.some(q => /becomes which/.test(String(q))), H.asked);
   check('a 4/4 Octopus', c.pt === '4/4' && /Octopus/.test(c.subs), c);
 });
+console.log('Magnigoth Treefolk: landwalk of each basic land type among lands you control');
+row('Magnigoth Treefolk with a Forest and an Island: forestwalk and islandwalk only', () => {
+  const H = mk({ me: ['Magnigoth Treefolk'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Magnigoth Treefolk'); H.put('me:Forest'); H.put('me:Island'); H.settle();
+  const k = H.kws('me:Magnigoth Treefolk');
+  check('forestwalk and islandwalk, no swampwalk / mountainwalk / plainswalk', k.includes('forestwalk') && k.includes('islandwalk') && !k.includes('swampwalk') && !k.includes('mountainwalk') && !k.includes('plainswalk'), k);
+  H.put('me:Swamp'); H.settle();
+  check('a Swamp added: swampwalk too', H.kws('me:Magnigoth Treefolk').includes('swampwalk'), H.kws('me:Magnigoth Treefolk'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Magnigoth Treefolk with an Island attacks a player with an Island: their Hill Giant cannot block it', () => {
+  const H = mk({ me: ['Magnigoth Treefolk'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const mg = H.put('me:Magnigoth Treefolk'); H.put('me:Island'); H.put('op:Island'); H.put('op:Hill Giant'); H.settle();
+  const life = H.G('op').you.life;
+  H.turn('me', { attack: [['me:Magnigoth Treefolk', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Magnigoth Treefolk' } } });
+  check('unblocked: op takes 2', H.G('op').you.life === life - 2, [H.G('op').you.life, H.log(/block|Magnigoth|walk/i, 6)]);
+});
+row('Magnigoth Treefolk with only Forests attacks a player with only an Island: it can be blocked', () => {
+  const H = mk({ me: ['Magnigoth Treefolk'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Magnigoth Treefolk'); H.put('me:Forest'); H.put('op:Island'); H.put('op:Hill Giant'); H.settle();
+  const life = H.G('op').you.life;
+  H.turn('me', { attack: [['me:Magnigoth Treefolk', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Magnigoth Treefolk' } } });
+  check('blocked: op takes nothing', H.G('op').you.life === life, [H.G('op').you.life, H.log(/block/i, 4)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
