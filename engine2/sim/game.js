@@ -6341,7 +6341,7 @@ class Game {
         const sp = (plan.spentUnits || []).filter(u => u.src === s.id), pip = sp.length ? sp[0].pip : null;
         const pays = cs => pip == null || [...String(pip)].some(c => cs.includes(c));
         if (!(s.freeColours && pays(s.freeColours))) { const o = s.painOpts.find(x => pays(x.colours)) || s.painOpts[0]; hurt.push({ e: o.hurts, src: s.obj }); }
-      } if (s.extra) s.extra(); if (s.riders) riders.push(s); if (s.oneShot && !s.handCard) this.sacrifice(s.obj); else if (s.handCard) { /* exiled from hand by its extra */ } else if (!s.noTap) { s.obj.tapped = true; this.tappedNow(s.obj); this.manaTapped(s); } }
+      } if (s.extra) s.extra(); if (s.riders) { s.madeColour = this.madeColour(s, (plan.spentUnits || []).filter(u => u.src === s.id)); riders.push(s); } if (s.oneShot && !s.handCard) this.sacrifice(s.obj); else if (s.handCard) { /* exiled from hand by its extra */ } else if (!s.noTap) { s.obj.tapped = true; this.tappedNow(s.obj); this.manaTapped(s); } }
     this._payObjs = null;
     if (life) this.loseLife(life, { pay: true });
     // "This land deals 1 damage to you" (painlands, Ancient Tomb, the Talismans): damage, dealt as the mana ability resolves (605.3)
@@ -6350,13 +6350,19 @@ class Game {
     this.manaRiders(riders);
     this.dirty();
   }
+  /** T326 (Foraging Wickermaw): the one colour source `s`'s mana was made in, from the units it paid (a coloured pip it paid,
+   *  else the first colour it could be): what "becomes that color" reads (Game#manaRiders ctx.chosenColor). */
+  madeColour(s, spent) {
+    const can = [...String((s.units || [])[0] || '')].filter(c => 'WUBRG'.includes(c)), pip = spent.length ? String(spent[0].pip || '') : '';
+    return [...pip].find(c => can.includes(c)) || can[0] || null;
+  }
   /** (P9c) What else the mana abilities just used do as they resolve (read/add_mana.js rm.riders): "You gain 2 life", a counter, a draw. */
   manaRiders(list) {
     // (e2 Shaun & Rebecca: a "When you do, …" rider is a reflexive trigger (603.12): queued, not done with the mana)
     const refl = e => e && /^when you do, /i.test(String(e.text || '').trim());
     for (const s of list) {
       const now = s.riders.filter(e => !refl(e)), later = s.riders.filter(refl);
-      if (now.length) { this.note(`    ${s.obj.def.name}: ${now.map(e => e.op.replace(/_/g, ' ')).join(', ')} with its mana`); effects.run(this, now, { src: s.obj, abilityText: '' }); }
+      if (now.length) { this.note(`    ${s.obj.def.name}: ${now.map(e => e.op.replace(/_/g, ' ')).join(', ')} with its mana`); effects.run(this, now, Object.assign({ src: s.obj, abilityText: '' }, s.madeColour ? { chosenColor: s.madeColour } : {})); }   // (T326 Foraging Wickermaw: the colour made)
       for (const e of later) { this.note(`    ${s.obj.def.name}: its reflexive trigger (${e.op.replace(/_/g, ' ')})`); this.queueDelayed(s.obj, String(e.text || '').trim(), { effects: [e] }); }
     }
   }

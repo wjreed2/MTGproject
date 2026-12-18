@@ -21075,5 +21075,48 @@ row('Light Up the Night from hand: X from mana, the walkers untouched', () => {
   check('op loses 2, Jace at 3', !!r && H.G('op').you.life === life - 2 && ws[0].counters.loyalty === 3, [H.G('op').you.life, ws[0].counters.loyalty]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+const fwCol = (g, o) => { g.dirty(); return (g.chars(o).colors || o.def.colors || []).slice(); };
+console.log('Foraging Wickermaw: {1}: add one mana of any color; it becomes that color until end of turn; once each turn');
+row('Foraging Wickermaw, AI pays {1}{G} for Grizzly Bears from two Mountains: makes {G}, becomes green', () => {
+  const H = mk({ me: ['Foraging Wickermaw', 'Mountain', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), fw = H.put('me:Foraging Wickermaw'); H.put('me:Mountain'); H.put('me:Mountain'); H.settle();
+  check('Wickermaw starts colourless', fwCol(g, fw).length === 0, fwCol(g, fw));
+  const r = H.cast('me:Grizzly Bears', { noMana: true }); H.settle();
+  check('Grizzly Bears cast', !!r && g.bf.some(o => o.def.name === 'Grizzly Bears'), H.log(/Bears|Wickermaw/i, 6));
+  check('Wickermaw is green', JSON.stringify(fwCol(g, fw)) === '["G"]', [fwCol(g, fw), H.log(/Wickermaw/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Foraging Wickermaw: green only until end of turn', () => {
+  const H = mk({ me: ['Foraging Wickermaw', 'Mountain', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), fw = H.put('me:Foraging Wickermaw'); H.put('me:Mountain'); H.put('me:Mountain'); H.settle();
+  H.cast('me:Grizzly Bears', { noMana: true }); H.settle();
+  check('green now', JSON.stringify(fwCol(g, fw)) === '["G"]', fwCol(g, fw));
+  H.turn('op'); H.settle();
+  check('colourless after the turn', fwCol(g, fw).length === 0, fwCol(g, fw));
+});
+row('Foraging Wickermaw: a red spell paid through it makes it red', () => {
+  const H = mk({ me: ['Foraging Wickermaw', 'Island', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), fw = H.put('me:Foraging Wickermaw'); H.put('me:Island'); H.settle();
+  const life = H.G('op').you.life;
+  const r = H.cast('me:Lightning Bolt', { noMana: true, aim: 'player:op' }); H.settle();
+  check('Lightning Bolt cast (Island into Wickermaw for {R})', !!r && H.G('op').you.life === life - 3, H.log(/Bolt|Wickermaw/i, 6));
+  check('Wickermaw is red', JSON.stringify(fwCol(g, fw)) === '["R"]', fwCol(g, fw));
+});
+row('Foraging Wickermaw: once each turn', () => {
+  const H = mk({ me: ['Foraging Wickermaw', 'Island', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), fw = H.put('me:Foraging Wickermaw'); H.put('me:Island'); H.put('me:Island'); H.settle();
+  H.cast('me:Lightning Bolt', { noMana: true, aim: 'player:op' }); H.settle();
+  H.put('me:Lightning Bolt', 'hand');
+  const r2 = H.cast('me:Lightning Bolt', { noMana: true, aim: 'player:op' });
+  check('a second Bolt cannot be paid through it this turn', !r2, H.log(/Bolt|Wickermaw/i, 6));
+});
+row('Foraging Wickermaw, a person pays {1}{G} through it: it becomes green', () => {
+  const H = mk({ me: ['Foraging Wickermaw', 'Mountain', 'Grizzly Bears'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), fw = H.put('me:Foraging Wickermaw'); H.put('me:Mountain'); H.put('me:Mountain'); H.settle();
+  const r = H.cast('me:Grizzly Bears', { noMana: true }); H.settle();
+  check('Grizzly Bears cast', !!r && g.bf.some(o => o.def.name === 'Grizzly Bears'), H.log(/Bears|Wickermaw/i, 6));
+  check('Wickermaw is green', JSON.stringify(fwCol(g, fw)) === '["G"]', fwCol(g, fw));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

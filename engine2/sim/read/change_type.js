@@ -540,7 +540,9 @@ function readAbility(a, def) {
       // "Vehicle creatures you control": a crewed Vehicle is a creature by Game#crew (crewedKey), not by a type change layers.js sees
       // (T326: not "target creature or Vehicle" (Suit Up): filter.js reads that "or" (RF3), a Vehicle that is no creature included)
       if (r.scope.filter && (r.scope.filter.sub || []).some(x => /^vehicle$/i.test(x)) && (r.scope.filter.types || []).includes('creature') && !/\b(?:creature|artifact)s? or vehicles?\b/i.test(String(r.scope.filter.text || ''))) { firstWords = firstWords || c; used.delete(idx); continue; }
-      if ((r.sp.chosen === 'that' || r.sp.chosenC === 'that') && !sibs.some(x => x.op === 'choose')) { firstWords = firstWords || c; used.delete(idx); continue; }
+      // (T326 Foraging Wickermaw: "{1}: Add one mana of any color. This creature becomes that color until end of turn.": in a mana
+      // ability, the colour the one mana was made in; Game#pay / #tapForMana give it to the rider as ctx.chosenColor, manaColourOf)
+      if ((r.sp.chosen === 'that' || r.sp.chosenC === 'that') && !sibs.some(x => x.op === 'choose') && !(r.sp.chosenC === 'that' && !r.sp.chosen && r.scope.k === 'self' && r.dur.k === 'eot' && manaColourOf(a))) { firstWords = firstWords || c; used.delete(idx); continue; }
       // P23c: "As long as enchanted permanent is a Vehicle, it's a creature …" (Siege Modification): in a static, the "it" of a
       // condition about the host is the host (the condition is the effect's own, evaluated by layers.js as it applies)
       if (r.dur.k === 'static' && r.scope.k === 'it' && e.condition && /^as long as (?:enchanted|equipped) (?:creature|permanent|artifact|land|vehicle) (?:is|has)\b(?! not)[^,]*, (?:it's|it is|it has)\b/i.test(c.trim())) r.scope = { k: 'host' };
@@ -679,4 +681,10 @@ function lostAddition(a) {
   delete e.rd;   // read again with the card (its duration: a permanent's static)
   return b;
 }
-module.exports = { enteringBecomes, lostAddition, loseShape, parse, read, of, readClause, sentences, describe, subKind, BASIC, LAND_SUBS, ART_SUBS, ENCH_SUBS, KWS };
+/** T326 (Foraging Wickermaw): a mana ability whose only mana is "Add one mana of any color." followed by "becomes that color". */
+function manaColourOf(a) {
+  if (!a || a.kind !== 'mana') return false;
+  const adds = (a.effects || []).filter(x => x && x.op === 'add_mana');
+  return adds.length === 1 && /\badd one mana of any colou?r\. this (?:creature|artifact|permanent) becomes that colou?r until end of turn\b/i.test(String(a.text || ''));
+}
+module.exports = { manaColourOf, enteringBecomes, lostAddition, loseShape, parse, read, of, readClause, sentences, describe, subKind, BASIC, LAND_SUBS, ART_SUBS, ENCH_SUBS, KWS };
