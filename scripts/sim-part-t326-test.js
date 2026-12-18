@@ -17563,5 +17563,17 @@ row('Coin of Fate: the opponent splits the two exiled cards', () => {
   check('Coin of Fate sacrificed, you the monarch', !g.bf.some(c => c.def.name === 'Coin of Fate') && !!g.you.monarch, [g.you.monarch]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Dwarven Driller: "{T}: Destroy target land unless its controller has this creature deal 2 damage to them." (read/destroy.js
+// unlessDmg N; effects.js removal: the AI takes it while it keeps 10 or more life))
+console.log("Dwarven Driller at the opponent's Forest: at 40 life they take 2 and keep it; at 5 life the Forest is destroyed");
+for (const hi of [true, false]) row(`Dwarven Driller: opponent at ${hi ? 40 : 5} life ${hi ? 'takes 2 damage, Forest stays' : 'loses the Forest'}`, () => {
+  const H = mk({ me: ['Dwarven Driller'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const dd = H.put('me:Dwarven Driller'); dd.sick = false; const fo = H.put('op:Forest'); o.you.life = hi ? 40 : 5; H.settle();
+  H.ans.targets = ['Forest'];
+  H.activate('me:Dwarven Driller', 0, { keepTurn: true });
+  if (hi) check('Forest stays, 2 damage taken', fo.zone === 'battlefield' && o.you.life === 38, [fo.zone, o.you.life, H.log(/Driller|damage|destroy/i, 6)]);
+  else check('Forest destroyed, no damage', fo.zone === 'graveyard' && o.you.life === 5, [fo.zone, o.you.life, H.log(/Driller|damage|destroy/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
