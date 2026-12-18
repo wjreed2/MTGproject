@@ -130,6 +130,9 @@ function lineUnread(def, word, line) {
       for (const a of def.abilities || []) walk(a && a.effects);
       if (own.length && own.every(e => e.rd && !e.rd.unread)) continue;
     }
+    // T326 (Clara Oswald: "Impossible Girl — If ~ is your commander, choose a color before the game begins. ~ is the chosen color."):
+    // the pregame choice's own gate (read/choose.js pregame_colour: only a commander is offered it, Game#openingHandActions)
+    if (kind === 'if' && nameRe && new RegExp('^' + esc(nm) + ' is your commander$', 'i').test(words) && (def.statics || []).some(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'choose' && (e.rd || require('./choose').read(e, r.a, def) || {}).form === 'pregame_colour'))) continue;
     let t = (kind === 'activate only if' ? 'if' : kind) + ' ' + words.replace(/ and only (?:once\b.*|as a sorcery|during your turn)$/i, '');
     if (nameRe) t = t.replace(nameRe, 'this creature');
     // T326 (Biophagus: "Genomic Enhancement — {T}: Add one mana of any color. If this mana is spent to cast a creature spell, …"):

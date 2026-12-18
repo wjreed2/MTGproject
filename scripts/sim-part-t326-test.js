@@ -18672,5 +18672,29 @@ row('Infinite Reflection: my nontoken creatures are copies of the enchanted one'
   check('Gray Ogre enters as a copy of Slippery Bogle', !!og && og.def.name === 'Slippery Bogle', [g.bf.map(o => o.def.name), H.log(/enters as a copy/, 3)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Clara Oswald: "Impossible Girl — If Clara Oswald is your commander, choose a color before the game begins. Clara Oswald is the chosen
+// color." (read/choose.js pregame_colour; Game#openingHandActions obj.chosenColor; the change_type beside it))
+console.log('Clara Oswald: my commander: a colour chosen before the game begins; on the battlefield she is that colour; in my deck (not a commander) nothing is chosen and she stays colourless');
+row('Clara Oswald: the commander is the colour chosen before the game', () => {
+  const TB = require('../engine2/sim/table');
+  const H = mk({ me: ['Clara Oswald'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cl = H.find('me:Clara Oswald');
+  g.you.library.splice(g.you.library.indexOf(cl), 1); cl.zone = 'command'; cl.isCommander = true; g.you.command.push(cl); g.commander2 = cl;
+  g.pilot.chooseColor = () => 'U';
+  g.openingHandActions(true);
+  check('blue chosen before the game begins', cl.chosenColor === 'U', [cl.chosenColor, H.log(/Clara/, 3)]);
+  H.cast('me:Clara Oswald', { from: 'command', mode: 'command', pool: ['C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const on = g.bf.find(o => o.def.name === 'Clara Oswald');
+  check('on the battlefield she is blue', !!on && JSON.stringify(TB.colourNow(on)) === '["U"]', [on && on.zone, on && TB.colourNow(on), cl.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Clara Oswald: not a commander: no colour chosen', () => {
+  const TB = require('../engine2/sim/table');
+  const H = mk({ me: ['Clara Oswald'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.openingHandActions(true);
+  const cl = H.put('me:Clara Oswald');
+  check('no colour chosen; colourless', cl.chosenColor == null && TB.colourNow(cl).length === 0, [cl.chosenColor, TB.colourNow(cl)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

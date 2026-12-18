@@ -10039,6 +10039,7 @@ const OPS = {
     const rd = e.rd || RCH.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'choice not read: ' + String(rd.unread).slice(0, 80)); }
     if (rd.form === 'by') return false;   // T50: another part's code makes this choice (change_type's 'of your choice')
+    if (rd.form === 'pregame_colour') return false;   // T326 (Clara Oswald): chosen before the game begins (Game#openingHandActions)
     // T326 (Trial of Agony; read/choose.js 'one_of_two'): two target creatures one player (an opponent: rd.opp) controls, chosen as
     // it is cast; as it resolves that player chooses one (the AI: one that survives the damage, else the one it would sacrifice
     // first; the person is asked), it is dealt rd.dmg damage by this spell and the other can't block this turn. A target gone

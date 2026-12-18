@@ -56,6 +56,7 @@ const K7D = require('./k7d');
 const K7E = require('./k7e');
 const GIFT = require('./gift');
 const COPIES = require('./copies');
+const RCHOOSE = require('./read/choose');
 const BLANK = require('./blank');
 const LAY = require('./layers');           // P23: types, colours, abilities lost and base size, by layer and timestamp (613)
 const PUMP = require('./read/pump');
@@ -1552,6 +1553,7 @@ class Game {
     // P48: "As this enters, choose a color / a creature type / a card name / a number / a card type" (614.12; read/choose.js
     // def.rdChoose): made as it enters, kept on this object while it stays (a new object chooses again, 400.7).
     obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenParity = obj.chosenKws = obj.chosenColors = obj.chosenPerm = null;
+    if (obj.pregameColor) obj.chosenColor = obj.pregameColor;   // T326 (Clara Oswald): chosen before the game began, for the whole game (Game#openingHandActions)
     obj.secret = null;   // T344: which of its choices are still secret (choose.js secret; read/activated.js reveal_choice shows one)
     for (const c of RCH.enterChoices(obj.def)) {
       if (c.unread) { this.skip(obj.def.name, 'choice as it enters not read: ' + String(c.unread).slice(0, 80)); continue; }
@@ -10562,6 +10564,12 @@ class Game {
    * after mulligans, before the first turn. The pilot says whether (pilot.beginWithWanted; the person, at a live table).
    */
   openingHandActions(starting) {
+    // T326 (Clara Oswald, read/choose.js pregame_colour): "If ~ is your commander, choose a color before the game begins": the commander's
+    // colour, chosen once (pilot.chooseColor; the person is asked), kept on its object (obj.chosenColor: the change_type beside it)
+    for (const c of [this.commander, this.commander2]) if (c && c.pregameColor == null && (c.def.statics || []).some(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'choose' && (e.rd || RCHOOSE.read(e, r.a, c.def) || {}).form === 'pregame_colour'))) {
+      const col = this.pilot && this.pilot.chooseColor ? this.pilot.chooseColor(this, c, { choice: 'color' }) : null;
+      if (col) { c.chosenColor = c.pregameColor = col; this.note(`${c.def.name}: ${this.name} chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[col] || col} before the game begins`); }
+    }
     // T326 batch E (Chancellor of the Forge): "You may reveal this card from your opening hand. If you do, at the beginning of the
     // first upkeep, …" (read/trigger_phase.js rd.opening): revealed (no cost; the person is asked), the trigger made for the first upkeep
     for (const o of this.you.hand.slice()) for (const r of o.def.triggers || []) {
