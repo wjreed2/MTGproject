@@ -102,6 +102,8 @@ function protQuality(words) {
   if (/^(?:from )?the colou?r of its controller'?s choice$/.test(w)) return { protChoose: 'colour', chooser: 'controller' };
   // "creatures of the chosen type" (Riders of Gavony): the type chosen as the source entered (obj.chosenType)
   if (/^(?:from )?creatures of the chosen type$/.test(w)) return { protChosenCreatureType: true };
+  // T326 (Haktos the Unscarred): "from each mana value other than the chosen number" (the number chosen as it entered, obj.chosenNumber; table.js protHits)
+  if (/^(?:from )?each mana value other than the chosen number$/.test(w)) return { prot: 'from each mana value other than the chosen number' };
   const t = /^from /.test(w) ? w : 'from ' + w;
   // creature types are capitalised in the printed words ("from Wizards", "from Elves"): table.protHits reads them as subtypes
   const capital = new Set(raw.split(/[^A-Za-z-]+/).filter(x => /^[A-Z][a-z-]+s$/.test(x)).map(x => x.toLowerCase()));

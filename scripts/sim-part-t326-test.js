@@ -18444,5 +18444,20 @@ row('The War Games: Warriors goaded while the Saga stays', () => {
   check('the Saga gone: none must attack', ws.every(x => !(x.home || g).mustAttackNow(x)), ws.map(x => (x.home || g).mustAttackNow(x)));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Haktos the Unscarred: "As Haktos enters, choose 2, 3, or 4 at random. / Haktos has protection from each mana value other than the chosen
+// number." (read/choose.js random number; table.js protHits))
+console.log('Haktos the Unscarred: a number 2-4 at random as it enters; protection from every other mana value (Grizzly Bears 2, Gray Ogre 3, Hill Giant 4, Craw Wurm 6)');
+row('Haktos: random number, protection from the other mana values', () => {
+  const TB = require('../engine2/sim/table');
+  const H = mk({ me: ['Haktos the Unscarred'], op: ['Grizzly Bears', 'Gray Ogre', 'Hill Giant', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const srcs = ['Gray Ogre', 'Hill Giant', 'Craw Wurm'].map(n => H.put('op:' + n));
+  H.cast('me:Haktos the Unscarred', { pool: ['R', 'R', 'W', 'W'] }); H.settle();
+  const hk = g.bf.find(o => o.def.name === 'Haktos the Unscarred');
+  check('a number 2, 3 or 4 chosen', !!hk && [2, 3, 4].includes(hk.chosenNumber), [hk && hk.chosenNumber, H.log(/Haktos|random|chooses/i, 5)]);
+  const got = srcs.map(o => [o.def.name, TB.protectedFrom(g, hk, o)]);
+  check('protected from each source whose mana value is not the number', srcs.every(o => TB.protectedFrom(g, hk, o) === ((o.def.mv || 0) !== hk.chosenNumber)), [hk && hk.chosenNumber, got]);
+  check('Haktos must attack', g.mustAttackNow(hk));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

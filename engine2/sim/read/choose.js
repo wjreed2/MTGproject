@@ -60,6 +60,7 @@ function phrase(p) {
   if (/^a player$/.test(p)) return { kind: 'player' };
   if (/^two players$/.test(p)) return { kind: 'player', two: true };   // T326 (Bitter Feud: Game#_entered, def.choosePlayer 'two')
   if (/^a number$/.test(p)) return { kind: 'number', lo: 0, hi: null };
+  if ((m = /^(\d+), (\d+),? or (\d+) at random$/.exec(p))) return { kind: 'number', lo: Math.min(+m[1], +m[2], +m[3]), hi: Math.max(+m[1], +m[2], +m[3]), opts: [+m[1], +m[2], +m[3]], random: true };   // T326 (Haktos the Unscarred: Game#_entered picks at random)
   if ((m = /^a number between (\d+) and (\d+)$/.exec(p))) return { kind: 'number', lo: +m[1], hi: +m[2] };
   if (/^a card type$/.test(p)) return { kind: 'card_type', opts: CARD_TYPES.slice() };
   if (/^a basic land type$/.test(p)) return { kind: 'basic_land_type' };
