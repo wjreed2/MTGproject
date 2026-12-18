@@ -5611,6 +5611,14 @@ const OPS = {
     // Every wording decision is read once by read/put_counter.js (e.rd); this reads the fields only.
     const rd = RD_PC.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {};
     if (rd.unread) return skip(g, ctx, 'put_counter: ' + rd.unread);
+    if (rd.form === 'enters_on') {   // T326 batch K (Phylactery Lich, read/put_counter.js): a permanent of that type you control, chosen as it enters
+      if (ctx.announcing) return false;
+      const cands = g.bf.filter(o => o !== ctx.src && !o.phasedOut && (rd.onType === 'permanent' || (rd.onType === 'creature' ? g.isCreature(o) : o.def.types.has(rd.onType))));
+      if (!cands.length) return false;
+      const pick = (g.pilot.chooseCards ? (g.pilot.chooseCards(g, cands.slice().sort((a, b) => (a.isToken ? 1 : 0) - (b.isToken ? 1 : 0) || (b.def.mv || 0) - (a.def.mv || 0)), 1, 'counter', `Choose ${/^[aeiou]/.test(rd.onType) ? 'an' : 'a'} ${rd.onType} to put a ${rd.kind} counter on`) || [])[0] : null) || cands[0];
+      g.addCounter(pick, rd.kind, 1); g.dirty(); g.note(`    puts a ${rd.kind} counter on ${pick.def.name}`);
+      return true;
+    }
     if (rd.form === 'store_dice' || rd.form === 'reroll_stored') {   // T326 (Centaur of Attention, read/put_counter.js)
       if (ctx.announcing) return false;
       const o = ctx.src; if (!o || o.zone !== 'battlefield') return false;

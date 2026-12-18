@@ -460,6 +460,10 @@ function read(e, a, def, where, ptext, prev) {
   // (a static the data filed for "This creature enters with X +1/+1 counters on it", Hangarback Walker: the same replacement)
   // (T100: "This creature escapes with two +1/+1 counters on it" (Woe Strider, 702.138c): the same, its condition read as 'escaped')
   const selfEnters = where === 'static' && (/^this [a-z]+(?: [a-z]+)? enters with (?!an? additional\b)/.test(aw) || (/^this [a-z]+ escapes with (?:an?|\w+) [^.]*counters? on it\.?$/.test(aw) && !!e.condition && require('./branch').readText(String(e.condition.text || '')).k === 'paid'));
+  // T326 batch K (Phylactery Lich): "As this creature enters, put a phylactery counter on an artifact you control.": as it enters
+  // (614.12), one of its controller's permanents of that type gets the counter (effects.js put_counter 'enters_on')
+  { const om = where === 'replacement' && /^as (?:this creature|this permanent|~) enters, put an? ([a-z]+) counter on an? (artifact|creature|land|enchantment|permanent) you control\.?$/.exec(aw.trim());
+    if (om && om[1] === kind) { rd.form = 'enters_on'; rd.onType = om[2]; return rd; } }
   if (where === 'replacement' || selfEnters) {
     const x = extraOf(at) || (text && extraOf(text));
     if (x && x.unread) { rd.unread = 'enters with additional counters, ' + x.unread; return rd; }

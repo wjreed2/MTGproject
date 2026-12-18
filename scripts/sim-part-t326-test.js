@@ -18133,5 +18133,26 @@ for (const red of [true, false]) row('Fists of the Demigod: on a ' + (red ? 'red
   check('the other creature untouched', g.chars(other).power === o0 && !g.hasKw(other, 'wither') && !g.hasKw(other, 'first strike'));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Phylactery Lich: "As this creature enters, put a phylactery counter on an artifact you control. / When you control no permanents
+// with phylactery counters on them, sacrifice this creature." (state-triggers.js: a state trigger, 603.8))
+console.log('Phylactery Lich: enters with Sol Ring: a phylactery counter on it, the Lich stays; Sol Ring destroyed: the Lich is sacrificed');
+row('Phylactery Lich: sacrificed once no permanent of yours has a phylactery counter', () => {
+  const H = mk({ me: ['Phylactery Lich', 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sr = H.put('me:Sol Ring'); H.settle();
+  H.cast('me:Phylactery Lich', { pool: ['B', 'B', 'B'] }); H.settle();
+  const pl = g.bf.find(o => o.def.name === 'Phylactery Lich');
+  check('a phylactery counter on Sol Ring', ((sr.counters || {}).phylactery || 0) === 1, [sr.counters, H.log(/Lich|phylactery/i, 6)]);
+  check('the Lich stays', !!pl);
+  g.destroy(sr); H.settle();
+  check('the Lich sacrificed', !g.bf.some(o => o.def.name === 'Phylactery Lich') && g.you.graveyard.some(o => o.def.name === 'Phylactery Lich'), [g.bf.map(o => o.def.name), H.log(/Lich|sacrific/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Phylactery Lich: no artifact as it enters: no counter, sacrificed at once', () => {
+  const H = mk({ me: ['Phylactery Lich'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.settle();
+  H.cast('me:Phylactery Lich', { pool: ['B', 'B', 'B'] }); H.settle();
+  check('the Lich sacrificed', !g.bf.some(o => o.def.name === 'Phylactery Lich') && g.you.graveyard.some(o => o.def.name === 'Phylactery Lich'), [g.bf.map(o => o.def.name), H.log(/Lich|sacrific/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
