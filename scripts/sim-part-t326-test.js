@@ -18459,5 +18459,21 @@ row('Haktos: random number, protection from the other mana values', () => {
   check('Haktos must attack', g.mustAttackNow(hk));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Divine Intervention: "This enchantment enters with two intervention counters on it. / At the beginning of your upkeep, remove an
+// intervention counter from this enchantment. / When you remove the last intervention counter from this enchantment, the game is a
+// draw." (read/trigger_counter_removed.js last; read/restriction.js draw_game))
+console.log('Divine Intervention: two counters; first upkeep: one left, the game goes on; second upkeep: the last removed, the game is a draw');
+row('Divine Intervention: the game is a draw at the second upkeep', () => {
+  const H = mk({ me: ['Divine Intervention'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Divine Intervention', { pool: ['W', 'W', 'C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const di = g.bf.find(o => o.def.name === 'Divine Intervention');
+  check('enters with two intervention counters', !!di && (di.counters || {}).intervention === 2, di && di.counters);
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('first upkeep: one left, the game goes on', (di.counters || {}).intervention === 1 && !H.t.over, [di.counters, H.t.over]);
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('second upkeep: the game is a draw', H.t.over && !H.t.winner && /draw/.test(String(H.t.reason)), [H.t.over, H.t.winner && H.t.winner.name, H.t.reason, H.log(/Divine|intervention|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -975,6 +975,8 @@ function read(e, a, def, where) {
   rd.st = staticOf(e, a);
   // T326 (Jared Carthalion, True Heir): "You can't become the monarch this turn." (effects.js: Game#becomeMonarch refuses until the turn ends)
   if (/^you can'?t become the monarch this turn\.?$/.test(lc(e.text).trim())) { rd.form = 'no_monarch_turn'; return (e.rd = rd); }
+  // T326 (Divine Intervention): "the game is a draw" (104.4a: effects.js Table#drawGame)
+  if (/^the game is a draw\.?$/.test(lc(e.text).trim())) { rd.form = 'draw_game'; return (e.rd = rd); }
   // P54b: "Tap target permanent. Its activated abilities can't be activated" / "detain target creature" (two effects, one
   // target): the ban falls on what the earlier effect targeted, not a second choice (rd.pickOf: that effect).
   // (T326: "It can't be blocked this turn except by …" after "Target creature gains haste" (Fast // Furious): the same, a blocker filter)

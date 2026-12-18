@@ -19,11 +19,13 @@ function headOf(text, def) {
   const m = /^((?:whenever|when) [^,.]*)/.exec(l);
   return m ? m[1].trim() : l.slice(0, 120);
 }
-const HEAD = /^whenever (?:(?:one or more|an?) [^,.]*counters? (?:is|are) removed from|you remove an? [^,.]*counter from)\b/;
+const HEAD = /^whenever (?:(?:one or more|an?) [^,.]*counters? (?:is|are) removed from|you remove an? [^,.]*counter from)\b|^when you remove the last [a-z+\/0-9-]+ counter from\b/;
 const SELF = '(?:this card|this creature|this permanent|this enchantment|this artifact|~)';
 function readHead(h) {
   let m = new RegExp('^whenever (one or more|an?) (\\+1/\\+1|time|loyalty|[a-z]+) counters? (?:is|are) removed from ' + SELF + "( while it's exiled)?$").exec(h);
   if (!m) { m = new RegExp('^whenever you remove (an?) (\\+1/\\+1|time|[a-z]+) counter from ' + SELF + "( while it's exiled)?$").exec(h); }
+  // T326 (Divine Intervention): "When you remove the last intervention counter from this enchantment": the removal that leaves none (fits)
+  if (!m) { const l = new RegExp('^when you remove the last (\\+1/\\+1|[a-z]+) counter from ' + SELF + '$').exec(h); if (l) return { kind: l[1], each: false, zone: 'battlefield', last: true }; }
   if (!m || m[2] === 'counter') return { unread: h };
   return { kind: m[2], each: m[1] !== 'one or more', zone: m[3] ? 'exile' : 'battlefield' };
 }
@@ -58,6 +60,7 @@ function fits(G, rd, evt, src) {
   if (evt.controller === 'opp' || evt.obj !== src) return false;
   if (src.zone !== rd.zone) return false;
   if (rd.kind && lc(evt.kind) !== rd.kind) return false;
+  if (rd.last && ((src.counters || {})[rd.kind] || 0) > 0) return false;   // (T326: "the last": none of that kind left)
   return evt.amount > 0;
 }
 /** How many times one event sets it off: "a time counter is removed" once per counter. */
