@@ -2141,7 +2141,9 @@ SPECIAL.endure = (def) => {
   const RM = require('./modal'); let n = 0;
   for (const a of def.abilities || []) {
     if (!/\bendures?\b/i.test(String((a && a.text) || ''))) continue;
-    const ms = (a.effects || []).filter(e => e && e.op === 'modal');
+    // (T326 batch K, Descendant of Storms: "you may pay {1}{W}. If you do, it endures 1.": the modal under the branch's)
+    const flat = []; (function walk(xs) { for (const e of xs || []) { if (!e) continue; flat.push(e); if (e.op === 'branch') walk([].concat(e.sub || [], e.then || [], e.else || [])); } })(a.effects);
+    const ms = flat.filter(e => e && e.op === 'modal');
     if (ms.length !== 1) return { unread: String(a.text).slice(0, 120) };
     const rd = RM.read(ms[0], a, def);
     if (!rd || rd.form !== 'choice' || !rd.endure) return { unread: String(a.text).slice(0, 120) };

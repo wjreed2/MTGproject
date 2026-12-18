@@ -18067,5 +18067,18 @@ row('Infernal Darkness: at 1 life it cannot be paid: sacrificed', () => {
   check('sacrificed, life unchanged', id.zone === 'graveyard' && g.you.life === 1, [id.zone, g.you.life, H.log(/Infernal|upkeep/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Descendant of Storms: "Whenever this creature attacks, you may pay {1}{W}. If you do, it endures 1." (read/keyword.js endure: the
+// modal under the "if you do" branch))
+console.log('Descendant of Storms: attacks with {1}{W} open: pays, endures 1 (a +1/+1 counter or a 1/1 Spirit); no mana: nothing');
+for (const mana of [true, false]) row('Descendant of Storms: ' + (mana ? 'paid: it endures 1' : 'not paid: nothing'), () => {
+  const H = mk({ me: ['Descendant of Storms', 'Plains', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ds = H.put('me:Descendant of Storms'); if (mana) { H.put('me:Plains'); H.put('me:Plains'); } H.settle();
+  const n0 = g.bf.length;
+  H.turn('me', { attack: [['me:Descendant of Storms', 'op']] });
+  const ctr = (ds.counters || {})['+1/+1'] || 0, spirit = g.bf.some(o => o.isToken && /Spirit/.test(o.def.name));
+  if (mana) check('endured: a +1/+1 counter or a Spirit', (ctr === 1) !== spirit, [ctr, spirit, H.log(/Descendant|endure|Spirit|counter/i, 8)]);
+  else check('nothing', ctr === 0 && !spirit, [ctr, spirit]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
