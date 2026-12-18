@@ -124,6 +124,8 @@ function readWords(s, def, a) {
   // T326: "As this permanent transforms into Curse of Leeches, attach it to a player." (read/replacement.js as_transform)
   if (/^(?:as (?:this permanent|~) transforms into ~, )?attach it to a player\.?$/.test(s) && a && a.kind === 'replacement' && /^as (?:this permanent|.+?) transforms into [^,]+, attach it to a player\.?$/i.test(String(a.text || ''))) return { form: 'player_choose', wearer: 'self', may: false };
   // a curse that moves on: "attach this Aura to another one of your opponents chosen at random" (Maddening Hex)
+  // e2 (Archnemesis): "Whenever a player attacks you, you may attach this Aura to that player.": the attacking player (effects.js player_attacker)
+  if (/^(?:you may )?attach this aura to that player$/.test(s) && /^whenever a player attacks you, (?:you may )?attach this aura to that player\.?$/.test(lc(a && a.text).trim())) return { form: 'player_attacker', wearer: 'self', may: /^you may\b/.test(s) || may };
   if (/^attach this aura to another one of your opponents chosen at random$/.test(s)) return { form: 'player_random', wearer: 'self', may };
   // "attach [it / this Equipment] to target creature [you control]"
   if ((m = new RegExp('^attach (?:' + SELF + ' )?to (?:(up to one|one) )?target ((?:legendary |nontoken |untapped |tapped |attacking )?[a-z]+)( you control| an opponent controls)?$').exec(s))) {

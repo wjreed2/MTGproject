@@ -446,6 +446,15 @@ function walkAbility(a, def) {
       o0[0].text = o0[0].text || (um ? subj + (subj === 'you' ? ' discard ' : ' discards ') + um[1] + ' cards unless ' + um[2] + ' discard ' + um[3] + ' ' + um[4] + ' card' : '');
     }
   }
+  // e2 (The Long Reach of Night): "Each opponent sacrifices a creature of their choice unless they discard a card" filed as two modes:
+  // not modes; the sacrifice reads both (read/sacrifice_forced.js 'sac_unless_discard'), this discard is its words
+  for (const e of list) {
+    if (e.op !== 'modal' || !e.modes || !e.modes.options || e.modes.options.length !== 2) continue;
+    const [o0, o1] = e.modes.options.map(o => [].concat(o));
+    if (o0.length === 1 && o1.length === 1 && o0[0].op === 'sacrifice_forced' && o1[0].op === 'discard' && /^unless they discard a card\.?$/.test(lc(o1[0].text).trim()) && /(?:^|— )each opponent sacrifices an? [a-z ]+ of their choice unless they discard a card\.?$/.test(at.trim())) {
+      e.rdOnly = 0; o1[0].rdBy = 'unless'; o1[0].rd = { key: keyOf(o1[0], a), form: 'by', by: 'unless', words: lc(e.text) };
+    }
+  }
   // "That player loses 5 life unless they discard a card" (Painful Quandary) filed as two modes: the loss reads its own "unless"
   // (read/lose_life.js unlessDiscard: Game#oppDiscardsInstead); not modes, and this discard does nothing of its own
   for (const e of list) {
