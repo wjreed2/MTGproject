@@ -4116,6 +4116,18 @@ for (const yes of [true, false]) row('The Fugitive Doctor, ' + (yes ? 'sacrifice
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Breaking of the Fellowship: an opponent\'s creature deals damage equal to its power to another creature that player controls; the Ring tempts you');
+for (const ai of [true]) row(`Breaking of the Fellowship, ${ai ? 'AI' : 'person'}: op's Hill Giant hits op's Gray Ogre; op2's Craw Wurm untouched`, () => {
+  const H = mk({ me: ['Breaking of the Fellowship'], op: ['Hill Giant', 'Gray Ogre'], op2: ['Craw Wurm'] }, { ai, cards });
+  const hg = H.put('op:Hill Giant'), og = H.put('op:Gray Ogre'), cw = H.put('op2:Craw Wurm'); H.settle();
+  if (!ai) H.ans.targets = ['Hill Giant', 'Gray Ogre'];
+  H.cast('me:Breaking of the Fellowship', { pool: ['R', 'C'] }); H.settle();
+  check('Gray Ogre died', og.zone === 'graveyard', [og.zone, og.damage, H.log(/Breaking|damage|Ogre|Giant|Wurm/i, 6)]);
+  check('Hill Giant and Craw Wurm unhurt', hg.zone === 'battlefield' && !hg.damage && cw.zone === 'battlefield' && !cw.damage, [hg.damage, cw.damage]);
+  check('the Ring tempted me', H.log(/Ring tempts|ring-bearer|Ring/i, 10).length > 0, H.log(/Ring/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
