@@ -20630,5 +20630,20 @@ row("Searing Blaze at op, who has no creature: op2's Craw Wurm is not a legal se
   H.cast('me:Searing Blaze', { pool: 'RR', aim: 'player:op' }); H.settle();
   check('Craw Wurm untouched', cw.zone === 'battlefield' && !cw.damage, [cw.damage, H.log(/Searing|damage/i, 6)]);
 });
+console.log('Down in the Valley: II — this Saga gains "Landfall — Whenever a land you control enters, create a 1/1 green Elf creature token."');
+row("chapter II, then my Forest and op's Forest enter: one Elf (mine only); a land before chapter II made none", () => {
+  const H = mk({ me: ['Down in the Valley', 'Forest', 'Mountain'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const s = H.put('me:Down in the Valley'); H.settle();
+  const elves = () => g.bf.filter(x => x.isToken && /Elf/.test(x.def.name)).length;
+  H.put('me:Mountain', 'battlefield'); H.settle();
+  check('no Elf before chapter II', elves() === 0, [elves()]);
+  g.addCounter(s, 'lore', 1); H.settle();
+  H.put('op:Forest', 'battlefield'); H.settle();
+  check("op's land: no Elf", elves() === 0, [elves(), H.log(/Elf|gains|Landfall/i, 6)]);
+  H.put('me:Forest', 'battlefield'); H.settle();
+  check('my Forest: one 1/1 green Elf', elves() === 1 && (() => { const e = g.bf.find(x => x.isToken && /Elf/.test(x.def.name)); return g.chars(e).power === 1 && g.chars(e).toughness === 1; })(), [elves(), H.log(/Elf|gains|Landfall/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

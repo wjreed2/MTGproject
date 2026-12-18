@@ -4070,6 +4070,18 @@ class Game {
         this.queue.push({ src: o, rec: k.rec, evt });
       }
     }
+    // T326 (Down in the Valley; read/grant_ability.js land): a landfall trigger a permanent gained from an effect: its controller's
+    // lands entering, read as a printed one (read/trigger_landfall.js)
+    if (event === 'landfall' && evt.obj) {
+      const now = this.table ? this.table.turnId() : this.turnKey;
+      for (const o of this.bf) if (o.gained && o.gained.length) for (const k of o.gained) {
+        if (!k.land || k.event !== event || k.entry !== (o.bfEntries || 0) || (k.ts && this.lostSince(o, k.ts))) continue;
+        if (!(k.until == null || k.until === now || (k.until.by && (k.until.by.turnSeq || 0) === k.until.seq))) continue;
+        const rl = TLF.read(k.rec, o.def);
+        if (rl.unread || !TLF.fits(this, rl, evt, o, F)) continue;
+        this.queue.push({ src: o, rec: k.rec, evt });
+      }
+    }
     // T282: a cast trigger a permanent gained from an effect (Great Hall of the Biblioplex's "becomes … with 'Whenever you cast
     // …'"): its controller's casts, read with that permanent as the source (read/trigger_cast_spell.js)
     if (event === 'cast_spell' && evt.controller === 'you') {

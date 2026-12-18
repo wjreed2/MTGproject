@@ -895,6 +895,16 @@ function formOf(a, e, def) {
         return { form: 'trigger', event: 'cast_spell', cast: true, until: held === 'permanent' ? held : u2, hostIs, targeted };
       }
     }
+    // T326 (Down in the Valley: 'II — This Saga gains "Landfall — Whenever a land you control enters, create a 1/1 green Elf creature
+    // token."'): its controller's land entering, heard by the permanent that has it (obj.gained land, Game#_emit); the head is
+    // read/trigger_landfall.js's, the reading a printed landfall trigger takes
+    if (gr.event === 'landfall' && /^(?:landfall — )?whenever an? land you control enters\b/.test(qt) && !sub.some(x => x.condition)) {
+      const rl = require('./trigger_landfall').readHead(quoted(text));
+      if (!rl.unread && rl.whose === 'you' && !rl.other) {
+        const u2 = e.duration || /\b(?:until end of turn|this turn|until your next turn)\b/i.test(lc(at).split('"')[0]) ? until : 'permanent';
+        return { form: 'trigger', event: 'landfall', land: true, until: held === 'permanent' ? held : u2, hostIs, targeted };
+      }
+    }
     return null;
   }
   if (gr && (gr.kind === 'mana' || gr.kind === 'activated') && sub.length && obj && obj.or_self && until === 'permanent') {
