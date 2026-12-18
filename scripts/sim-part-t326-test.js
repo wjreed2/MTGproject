@@ -18370,5 +18370,22 @@ row('Memories Returning: three to hand, two to the bottom by the opponent', () =
   check('the other two on the bottom', bottom.every(o => five.includes(o)), [bottom.map(o => o.def.name), H.log(/Memories|bottom|hand|chooses/i, 10)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Tocasia, Dig Site Mentor: 'Creatures you control have vigilance and "{T}: Surveil 1."' (read/scry.js: the granted ability's words past
+// its cost))
+console.log("Tocasia, Dig Site Mentor: Gray Ogre has vigilance and taps to surveil 1 (the AI puts a land into the graveyard)");
+row('Tocasia: a creature taps to surveil 1', () => {
+  const H = mk({ me: ['Tocasia, Dig Site Mentor', 'Gray Ogre', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Tocasia, Dig Site Mentor'); const og = H.put('me:Gray Ogre'); og.sick = false;
+  const fo = H.put('me:Forest', 'library'); const L = g.you.library; L.splice(L.indexOf(fo), 1); L.unshift(fo); H.settle();
+  check('Gray Ogre has vigilance', g.hasKw(og, 'vigilance'));
+  const rec = g.grantedAbilities(og).find(r => /surveil 1/i.test((r.a && r.a.text) || ''));
+  check('Gray Ogre has the ability', !!rec);
+  H.t.active = g;
+  const info = rec && g.activatable(og, rec);
+  check('activatable', !!info);
+  if (info) { g.activate(og, rec, info); H.settle(); }
+  check('Gray Ogre tapped; the top card looked at (surveil)', og.tapped && /surveil/i.test(H.log(/surveil/i, 3).join(' ')), [og.tapped, fo.zone, H.log(/Gray Ogre|surveil|Forest/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
