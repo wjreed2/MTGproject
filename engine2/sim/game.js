@@ -665,6 +665,8 @@ class Game {
       if (k === 'meld') { const pm = /a creature named ([^,.]+?) (?:are|is) attacking|and (?:a creature named )?([^,.]+?), and you both own and control them/i.exec(d.text || ''); const partner = pm && (pm[1] || pm[2]); if (partner && !['library', 'hand', 'graveyard', 'exile', 'command'].some(z => (this.you[z] || []).some(o => o.def.name === partner)) && !this.bf.some(o => o.def.name === partner)) continue; }
       if ((d.abilities || []).some(ab => String(ab.text || '').toLowerCase().startsWith(k + ' —'))) continue;   // an ability word: the ability itself is in the data
       if (require('./read/ability_word').WORDS.includes(k) && !require('./read/ability_word').unreadLines(d, k)) continue;   // K8: an ability word whose every line is read (read/ability_word.js), wherever the data put it (a spell's branch: Foolish Fate)
+      // (T326, Seven of Nine: a label word, 207.2c/d, whose every line read/ability_word.js labelOf finds in the data's records)
+      { const lab = require('./read/ability_word').labelOf(d, k); if (lab && !lab.unread) continue; }
       if (new RegExp('(?:^|\\n)\\s*•\\s*' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' —', 'i').test(d.text || '')) continue;   // a mode's name ("• Pray for Protection — …"): the mode is in the data
       this.skip(name, 'keyword: ' + k);
     }
@@ -7814,7 +7816,8 @@ class Game {
         }
         if (bc.orPay != null && obj.beholdWay === 'pay') { this.note(`    ${d.name}: pays {${bc.orPay}} instead of beholding ${/^[aeiou]/.test(bc.sub) ? 'an' : 'a'} ${bc.sub}`); continue; }
         const pick = this.beholdPick(bc, obj, true);
-        if (pick) { this.note(`    beholds ${pick.def.name}${bc.exile ? ' and exiles it' : ''}`); obj.beheldPick = pick; obj.beheldPower = pick.zone === 'battlefield' && this.isCreature(pick) ? this.chars(pick).power : (pick.def.basePower != null ? pick.def.basePower : +pick.def.power || 0); if (bc.exile) { this.move(pick, 'exile'); obj.beheld = pick; } else obj.revealed = pick; }   // (T326 beheldPower: Monstrous Emergence)
+        // (T326, Hulk's Thunderclap: "If this spell's additional cost was paid": a behold done is the additional cost paid, obj.addPaid)
+        if (pick) { this.note(`    beholds ${pick.def.name}${bc.exile ? ' and exiles it' : ''}`); obj.beheldPick = pick; obj.addPaid = true; obj.beheldPower = pick.zone === 'battlefield' && this.isCreature(pick) ? this.chars(pick).power : (pick.def.basePower != null ? pick.def.basePower : +pick.def.power || 0); if (bc.exile) { this.move(pick, 'exile'); obj.beheld = pick; } else obj.revealed = pick; }   // (T326 beheldPower: Monstrous Emergence)
       }
     }
     // T326 (Molten Exhale): "as though it had flash if you behold a Dragon as an additional cost": cast at a time a sorcery could
@@ -8942,7 +8945,12 @@ class Game {
         const best = hosts.slice().sort((p, q) => this.colorCount(q) - this.colorCount(p))[0];
         X({ equipBase: cloneCost(cost), equipHosts: hosts, equipHost: best });
         cost.generic = Math.max(0, cost.generic - rd.cut.n * this.colorCount(best));
-      } else cost.generic = Math.max(0, cost.generic - this.abilityCutOf(obj, rd.cut));
+      } else {
+        const k = this.abilityCutOf(obj, rd.cut);
+        cost.generic = Math.max(0, cost.generic - k);
+        // T326 (Kami of Jealous Thirst): "{4}{B} less": each coloured symbol off one equal symbol (one the cost lacks reduces nothing, 118.7c)
+        if (rd.cut.pips && k > 0) for (const p of rd.cut.pips) { const i = cost.pips.indexOf(p); if (i >= 0) cost.pips.splice(i, 1); }
+      }
     }
     // T319: "This ability costs {1} more to activate for each card in your hand" (Loreseeker's Stone; read/activated.js moreOf):
     // the hand as the cost is figured (601.2f via 602.2b)
@@ -10072,7 +10080,7 @@ class Game {
     if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the hand is not paid'); return null; }
     // Channel: "This ability costs {1} less to activate for each legendary creature you control" (Sokenzan, Eiganjo…): rd.cut.
     // Cycling: "Cycling abilities you activate cost {1} less" (Fluctuator) — the other card's static, abilityCut.
-    if (rd.cut) cost.generic = Math.max(0, cost.generic - this.abilityCutOf(obj, rd.cut));
+    if (rd.cut) { const k = this.abilityCutOf(obj, rd.cut); cost.generic = Math.max(0, cost.generic - k); if (rd.cut.pips && k > 0) for (const p of rd.cut.pips) { const i = cost.pips.indexOf(p); if (i >= 0) cost.pips.splice(i, 1); } }
     if (rd.cycling) cost.generic = Math.max(0, cost.generic - this.abilityCut('cycling'));
     // T326: {0} rather than the cycling cost, for the first card cycled this turn (Gavi): a may; only a cost of mana alone
     if (rd.cycling && !(rec.cycInst && (rec.cycInst.cost.life || rec.cycInst.cost.parts)) && this.cycleFreeNow()) { cost.generic = 0; cost.pips = []; cost.x = 0; }
@@ -11335,7 +11343,7 @@ const COLOUR_WORD = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 // "Behold a/an <type> [and exile it]": choose a <type> you control or reveal a <type> card from your hand.
 function beholdCost(ac) {
   if (ac._behold !== undefined) return ac._behold;
-  const m = /^(?:as an additional cost to cast this spell, )?(you may )?behold (?:a|an) ([a-z]+)( and exile it)?(?: or pay \{(\d+)\})?\.?$/i.exec(String(ac.text || '').trim());
+  const m = /^(?:as an additional cost to cast this spell, )?(you may )?behold (?:a|an) ([a-z]+)(?: creature)?( and exile it)?(?: or pay \{(\d+)\})?\.?$/i.exec(String(ac.text || '').trim());
   // T326: "As an additional cost to cast this spell, you may reveal a Dragon card from your hand or choose a Dragon you control"
   // (Dragon's Fire; behold's older words, 701.66a): optional, and the one with the most power is worth it (its damage)
   const mm = !m && /^(?:as an additional cost to cast this spell, )?you may reveal (?:a|an) ([a-z]+) card from your hand or choose (?:a|an) ([a-z]+) you control\.?$/i.exec(String(ac.text || '').trim());
@@ -11347,6 +11355,7 @@ function beholdCost(ac) {
   // one chosen kept for "the power of the creature you chose or the card you revealed" (obj.beheldPick, filter.js)
   if (/^(?:as an additional cost to cast this spell, )?choose a creature you control or reveal a creature card from your hand\.?$/i.test(String(ac.text || '').trim())) return (ac._behold = { sub: 'creature', exile: false });
   // (T326, Kinsbaile Aspirant: "behold a Kithkin or pay {2}": orPay, paid in generic mana when there is nothing to behold)
+  // (T326, Hulk's Thunderclap: "you may behold a Gamma creature": the type, a creature of it)
   return (ac._behold = m ? Object.assign({ sub: m[2].toLowerCase(), exile: !!m[3] }, m[1] ? { may: true } : {}, m[4] != null ? { orPay: +m[4] } : {}) : null);   // (e2, Dispelling Exhale: "you may behold a Dragon")
 }
 /** Additional costs in groups: entries that share one "X or Y" text are a choice of one (Bone Shards), the rest stand alone. */

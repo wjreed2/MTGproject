@@ -20116,5 +20116,137 @@ row('Debt of Loyalty: the shield never used: no control change', () => {
   H.cast('me:Debt of Loyalty', { pool: ['W', 'W', 'C'], aim: 'op:Hill Giant' }); H.settle();
   check('still the opponent\'s', H.G('op').bf.some(o => o.def.name === 'Hill Giant') && !me.bf.some(o => o.def.name === 'Hill Giant'), me.bf.map(o => o.def.name));
 });
+
+// (Kami of Jealous Thirst: "{4}{B}: Each opponent loses 2 life and you gain 2 life. This ability costs {4}{B} less to activate if
+// you've drawn three or more cards this turn. Activate only once each turn." read/activated.js cutOf { n: 4, pips: ['B'], cond }:
+// the generic part and each coloured symbol off one of the cost's own (Game#activatable).)
+console.log('Kami of Jealous Thirst: the ability costs {4}{B} less if you have drawn three or more cards this turn');
+row('Kami of Jealous Thirst with no mana: no draws, it cannot be activated; three draws, it is free and drains each opponent', () => {
+  const H = mk({ me: ['Kami of Jealous Thirst'], op: ['Hill Giant'], op2: ['Hill Giant'] }, { ai: true, cards });
+  H.put('me:Kami of Jealous Thirst'); H.G('me').you.drawnThisTurn = 0;
+  check('Kami: no draws, no mana: not activatable', H.activate('me:Kami of Jealous Thirst', 0) === null);
+  H.G('me').draw(2);
+  check('Kami: two draws, no mana: not activatable', H.activate('me:Kami of Jealous Thirst', 0) === null);
+  H.G('me').draw(1);
+  const a = H.G('me').you.life, b = H.G('op').you.life, c = H.G('op2').you.life;
+  check('Kami: three draws, no mana: activated', H.activate('me:Kami of Jealous Thirst', 0) === true);
+  check('Kami: each opponent loses 2, I gain 2 once', H.G('op').you.life === b - 2 && H.G('op2').you.life === c - 2 && H.G('me').you.life === a + 2, [H.G('me').you.life - a, H.G('op').you.life - b, H.G('op2').you.life - c]);
+});
+row('Kami of Jealous Thirst with three draws and only {B}{B}: the cost is {0}, the mana stays', () => {
+  const H = mk({ me: ['Kami of Jealous Thirst'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Kami of Jealous Thirst'); H.G('me').you.drawnThisTurn = 0; H.G('me').draw(3);
+  const b = H.G('op').you.life;
+  check('Kami: activated with {B}{B} floating', H.activate('me:Kami of Jealous Thirst', 0, { pool: ['B', 'B'], keepPool: true }) === true);
+  check('Kami: no mana spent', H.G('me').you.pool.length === 2, H.G('me').you.pool);
+  check('Kami: the opponent loses 2', H.G('op').you.life === b - 2);
+});
+row('Kami of Jealous Thirst with no draws and {4}{B}: the full cost is paid', () => {
+  const H = mk({ me: ['Kami of Jealous Thirst'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Kami of Jealous Thirst'); H.G('me').you.drawnThisTurn = 0;
+  const b = H.G('op').you.life;
+  check('Kami: activated for {4}{B}', H.activate('me:Kami of Jealous Thirst', 0, { pool: ['B', 'C', 'C', 'C', 'C'], keepPool: true }) === true);
+  check('Kami: all five mana spent', H.G('me').you.pool.length === 0, H.G('me').you.pool);
+  check('Kami: the opponent loses 2', H.G('op').you.life === b - 2);
+});
+
+// (Szadek, Lord of Secrets: "If Szadek would deal combat damage to a player, instead put that many +1/+1 counters on Szadek and
+// that player mills that many cards.": a replacement of its own combat damage to a player; "that player" is the one it would
+// have damaged, no target.)
+console.log('Szadek, Lord of Secrets: combat damage to a player becomes +1/+1 counters on it and that many cards milled');
+row('Szadek attacks an opponent unblocked: no life lost, five +1/+1 counters, five cards milled', () => {
+  const H = mk({ me: ['Szadek, Lord of Secrets'], op: ['Hill Giant', 'Hill Giant', 'Hill Giant', 'Hill Giant', 'Hill Giant', 'Hill Giant', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const sz = H.put('me:Szadek, Lord of Secrets'); sz.sick = false; sz.enteredTid = -1;
+  const life = H.G('op').you.life, gy = H.G('op').you.graveyard.length, lib = H.G('op').you.library.length;
+  H.turn('me', { attack: [['me:Szadek, Lord of Secrets', 'op']] });
+  check('Szadek: the opponent loses no life', H.G('op').you.life === life, [life, H.G('op').you.life]);
+  check('Szadek: five +1/+1 counters', ((sz.counters || {})['+1/+1'] || 0) === 5, sz.counters);
+  check('Szadek: the opponent milled five', H.G('op').you.graveyard.length === gy + 5 && H.G('op').you.library.length === lib - 5, [gy, H.G('op').you.graveyard.length, lib, H.G('op').you.library.length]);
+});
+
+// (Visions of Dread, 18 Dec: the target opponent is the chooser (read/reanimate.js opp_choose, oppChoose 'target'; effects.js asks
+// that player with chooseCards 'gift'): with two creature cards in its graveyard an AI opponent gives the weaker one.)
+row("Visions of Dread at op with Gray Ogre and Craw Wurm in op's graveyard: op chooses, the Gray Ogre comes under my control", () => {
+  const H = mk({ me: ['Visions of Dread'], op: ['Gray Ogre', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('op:Gray Ogre', 'graveyard'); H.put('op:Craw Wurm', 'graveyard'); H.settle();
+  H.cast('me:Visions of Dread', { pool: ['B', 'B', 'C', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  check('Visions: op chose (the log)', H.log(/Opp\w* chooses Gray Ogre|chooses Gray Ogre/i, 8).length > 0, [H.log(/Visions|return|choose/i, 8)]);
+  check('Visions: Gray Ogre mine, Craw Wurm still in op’s graveyard', g.bf.some(o => o.def.name === 'Gray Ogre') && H.G('op').you.graveyard.some(o => o.def.name === 'Craw Wurm'), [g.bf.map(o => o.def.name)]);
+});
+
+// (Sorcerous Spyglass: "As this artifact enters, look at an opponent's hand, then choose any card name. / Activated abilities of
+// sources with the chosen name can't be activated unless they're mana abilities.": the opponent is chosen as it enters, never
+// targeted (a replacement); the name is chosen then (o.chosenName).)
+console.log("Sorcerous Spyglass: as it enters, look at an opponent's hand and choose a card name; that name's abilities can't be activated");
+row("Sorcerous Spyglass against op's Prodigal Sorcerer: op's hand looked at, Prodigal Sorcerer named, its ability can't be activated", () => {
+  const H = mk({ me: ['Sorcerous Spyglass'], op: ['Prodigal Sorcerer', 'Sol Ring'], op2: [] }, { ai: true, cards });
+  const ps = H.put('op:Prodigal Sorcerer'); ps.sick = false; ps.enteredTid = -1;
+  check('Spyglass: Prodigal Sorcerer can be activated before', H.G('op').activatable(ps, ps.def.activated[0]) != null);
+  H.cast('me:Sorcerous Spyglass', { pool: ['C', 'C'] }); H.settle();
+  const sg = H.G('me').bf.find(o => o.def.name === 'Sorcerous Spyglass');
+  check("Spyglass: looks at an opponent's hand", H.log(/Sorcerous Spyglass: looks at op's hand/, 6).length > 0, H.log(/Spyglass/, 6));
+  check('Spyglass: Prodigal Sorcerer named', !!sg && sg.chosenName === 'Prodigal Sorcerer', sg && sg.chosenName);
+  check('Spyglass: Prodigal Sorcerer can no longer be activated', H.activate('op:Prodigal Sorcerer', 0, { aim: 'player:me' }) === null);
+  check('Spyglass: no gaps', H.skips().length === 0, H.skips());
+});
+
+// (Repulsor Blast: "Teamwork 2 … / Repulsor Blast deals 5 damage to target creature. If this spell was cast using teamwork, it also
+// deals 2 damage to that creature's controller." The data's additional cost text is the keyword alone ("Teamwork 2"): read/cost.js
+// reads it as the teamwork opt_kw.)
+console.log("Repulsor Blast: teamwork 2; 5 damage to target creature, and 2 to its controller if cast using teamwork");
+for (const tw of [true, false]) row(`Repulsor Blast at op's Craw Wurm ${tw ? 'with Gray Ogre to tap: teamwork, op takes 2' : 'with no creature: no teamwork, op takes none'}`, () => {
+  const H = mk({ me: ['Repulsor Blast', 'Gray Ogre'], op: ['Craw Wurm'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const ogre = tw ? H.put('me:Gray Ogre') : null; const cw = H.put('op:Craw Wurm');
+  const life = H.G('op').you.life, life2 = H.G('op2').you.life;
+  H.cast('me:Repulsor Blast', { aim: cw, pool: ['R', 'C', 'C', 'C'] }); H.settle();
+  check('Repulsor Blast: Craw Wurm dies', cw.zone === 'graveyard', [cw.zone, H.log(/Repulsor|teamwork/, 6)]);
+  check(`Repulsor Blast: ${tw ? 'Gray Ogre tapped for teamwork' : 'no teamwork'}`, tw ? ogre.tapped && H.log(/for teamwork/, 1).length === 1 : H.log(/for teamwork/, 1).length === 0, H.log(/Repulsor|teamwork/, 6));
+  check(`Repulsor Blast: op loses ${tw ? 2 : 0}`, H.G('op').you.life === life - (tw ? 2 : 0) && H.G('op2').you.life === life2, [life - H.G('op').you.life, life2 - H.G('op2').you.life]);
+  check('Repulsor Blast: no gaps', H.skips().length === 0, H.skips());
+});
+
+// (Hulk's Thunderclap: "As an additional cost to cast this spell, you may behold a Gamma creature. / Target creature you control
+// deals damage equal to its power to another target creature. If this spell's additional cost was paid, destroy target noncreature
+// artifact or noncreature enchantment." read/cost.js BEHOLD and Game beholdCost read "a Gamma creature" as the type Gamma.)
+console.log("Hulk's Thunderclap: may behold a Gamma creature; my creature deals damage equal to its power to another creature; beheld: destroy a noncreature artifact or enchantment");
+for (const gamma of [true, false]) row(`Hulk's Thunderclap with ${gamma ? 'a Gamma (Hulk, Strongest There Is)' : 'no Gamma (Craw Wurm)'}: op's Hill Giant dealt damage${gamma ? ', op’s Sol Ring destroyed' : ', Sol Ring stays'}`, () => {
+  const H = mk({ me: ["Hulk's Thunderclap", 'Hulk, Strongest There Is', 'Craw Wurm'], op: ['Hill Giant', 'Sol Ring'], op2: [] }, { ai: true, cards });
+  const mine = H.put(gamma ? 'me:Hulk, Strongest There Is' : 'me:Craw Wurm'); const hg = H.put('op:Hill Giant'), sr = H.put('op:Sol Ring');
+  H.cast("me:Hulk's Thunderclap", { pool: ['R', 'G', 'C', 'C', 'C'] }); H.settle();
+  check("Thunderclap: Hill Giant dies", hg.zone === 'graveyard', [hg.zone, H.log(/Thunderclap|behold|damage|destroy/i, 8)]);
+  check(`Thunderclap: ${gamma ? 'beheld a Gamma' : 'nothing beheld'}`, (H.log(/behold/i, 4).length > 0) === gamma, H.log(/behold/i, 4));
+  check(`Thunderclap: Sol Ring ${gamma ? 'destroyed' : 'stays'}`, (sr.zone === 'graveyard') === gamma, [sr.zone]);
+  check('Thunderclap: my creature survives', mine.zone === 'battlefield');
+  check('Thunderclap: no gaps', H.skips().length === 0, H.skips());
+});
+
+// (Defiant Survivor: "Survival — At the beginning of your second main phase, if this creature is tapped, manifest dread.")
+console.log('Defiant Survivor: survival: at the beginning of your second main phase, if it is tapped, manifest dread');
+for (const att of [true, false]) row(`Defiant Survivor ${att ? 'attacks (tapped)' : 'stays home (untapped)'}: ${att ? 'manifest dread at the second main phase' : 'nothing'}`, () => {
+  const H = mk({ me: ['Defiant Survivor', 'Craw Wurm', 'Hill Giant', 'Gray Ogre', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const ds = H.put('me:Defiant Survivor'); ds.sick = false; ds.enteredTid = -1;
+  const g = H.G('me'), bf0 = g.bf.length, gy0 = g.you.graveyard.length;
+  H.turn('me', att ? { attack: [['me:Defiant Survivor', 'op']] } : {});
+  const fd = g.bf.filter(o => o.faceDown);
+  check(`Defiant Survivor: ${att ? 'one face-down 2/2' : 'no face-down creature'}`, fd.length === (att ? 1 : 0) && (!att || (g.chars(fd[0]).power === 2 && g.chars(fd[0]).toughness === 2)), [fd.length, H.log(/Survivor|manifest|dread/i, 8)]);
+  check(`Defiant Survivor: ${att ? 'one card' : 'no card'} into the graveyard`, g.you.graveyard.length === gy0 + (att ? 1 : 0), [gy0, g.you.graveyard.map(o => o.def.name)]);
+  check('Defiant Survivor: no gaps', H.skips().length === 0, H.skips());
+});
+
+// (Seven of Nine, Tertiary Adjunct: "That Is Irrelevant — {T}: Draw a card, then discard a card. When you discard a nonland card
+// this way, put two charge counters on up to one target artifact." read/trigger_discard.js thisWay nonland: a reflexive trigger
+// of the ability's own discard, only for a nonland card (effects.js discardThisWay).)
+console.log('Seven of Nine, Tertiary Adjunct: {T}: draw, then discard; a nonland card discarded this way: two charge counters on up to one artifact');
+for (const land of [false, true]) row(`Seven of Nine with only ${land ? 'Islands' : 'Craw Wurms'} to draw and discard: ${land ? 'a land discarded, no counters' : 'a nonland card discarded, two charge counters on Mind Stone'}`, () => {
+  const H = mk({ me: ['Seven of Nine, Tertiary Adjunct', 'Mind Stone', land ? 'Island' : 'Craw Wurm', land ? 'Island' : 'Craw Wurm'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const s9 = H.put('me:Seven of Nine, Tertiary Adjunct'); s9.sick = false; s9.enteredTid = -1; const ms = H.put('me:Mind Stone');
+  for (const o of g.you.hand.slice()) g.you.library.push(g.you.hand.splice(g.you.hand.indexOf(o), 1)[0]);
+  const c = H.find('me:' + (land ? 'Island' : 'Craw Wurm'), ['library']); g.you.library.splice(g.you.library.indexOf(c), 1); g.you.hand.push(c); c.zone = 'hand';
+  check('Seven of Nine: activated', H.activate('me:Seven of Nine, Tertiary Adjunct', 0) === true);
+  const disc = g.you.graveyard.filter(o => o.def.name === (land ? 'Island' : 'Craw Wurm')).length;
+  check(`Seven of Nine: ${land ? 'an Island' : 'a Craw Wurm'} discarded`, disc === 1, [g.you.graveyard.map(o => o.def.name), H.log(/Seven|discard|draw/i, 6)]);
+  check(`Seven of Nine: Mind Stone has ${land ? 'no' : 'two'} charge counters`, ((ms.counters || {}).charge || 0) === (land ? 0 : 2), [ms.counters, H.log(/Seven|charge|counter/i, 6)]);
+  check('Seven of Nine: no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

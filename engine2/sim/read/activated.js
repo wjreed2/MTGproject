@@ -355,6 +355,10 @@ function cutOf(line) {
   // T126: "This ability costs {X} less to activate, where X is the number of differently named lands you control" (strange new
   // worlds: Survey Mechan, Warp Speed, Suus Mahna Practitioner, Astute Terraformer): the distinct names among your lands (Game#abilityCutOf)
   if (/\bthis ability costs \{x\} less to activate, where x is the number of differently named lands you control\b/i.test(String(line || ''))) return { landNames: true };
+  // T326: "This ability costs {4}{B} less to activate if you've drawn three or more cards this turn" (Kami of Jealous Thirst): a
+  // generic part and coloured symbols (pips), each symbol off one equal symbol of the cost (Game#activatable), only with "if …"
+  { const cm = /\bthis ability costs \{(\d+)\}((?:\{[wubrg]\})+) less to activate (if [^.]+?)(?:\.|$)/i.exec(String(line || '').replace(/\s*\([^()]*\)/g, ''));
+    if (cm && +cm[1] > 0) return { n: +cm[1], pips: cm[2].toUpperCase().match(/[WUBRG]/g), cond: cm[3].toLowerCase() }; }
   const m = CUT.exec(String(line || '').replace(/\s*\([^()]*\)/g, ''));   // (rf1) reminder text after it: Voldaren Estate's Blood token
   if (!m) return null;
   const tail = (m[2] || '').toLowerCase();

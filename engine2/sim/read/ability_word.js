@@ -402,6 +402,10 @@ function labelOf(def, k) {
       for (const kind of REC_KINDS) for (const r of d[kind] || []) { const ls = String((r && r.a && r.a.text) || '').split('\n'); if (ls.length > 1 && normKey(ls[0].replace(head, '')) === key && /\broll a d\d+\.?$/i.test(ls[0].trim()) && ls.slice(1).every(x => require('./roll_die').rangeOf(x))) hit = true; }
       for (const a of d.abilities || []) if (a && normKey(String(a.text || '').replace(head, '')) === key) hit = true;
       for (const r of d.restrictions || []) if (r && normKey(String(r.text || '').replace(head, '')) === key) hit = true;   // a card-level rule ("Wraith can't be blocked"): read/restriction.js
+      // T326 (Seven of Nine, Tertiary Adjunct: "That Is Irrelevant — {T}: Draw a card, then discard a card. When you discard a nonland
+      // card this way, …"): the line held as two records in a row, an ability and its reflexive trigger (each read on its own)
+      if (!hit) { const fb = fullKey(body), ts = (d.abilities || []).map(a => fullKey(String((a && a.text) || '').replace(head, ''))).filter(Boolean);
+        for (let i = 0; i + 1 < ts.length && !hit; i++) if (fb === ts[i] + ' ' + ts[i + 1]) hit = true; }
     }
     if (!hit) { unread = w + ': no ability record for: ' + body.slice(0, 80); break; }
   }

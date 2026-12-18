@@ -78,11 +78,13 @@ function read(rec, def) {
   const c = tr.condition && tr.condition.text;
   // T326 (The Ancient One): "When you discard a card this way, …" after the ability's own discard: a reflexive trigger (603.12)
   // OPS.discard queues (effects.js discardOp); never heard as an event (fits); the data's condition "this way" is the head's
-  if (/^when you discard a card this way,/.test(lc(rec.a.text).trim()) && (!c || /^this way$/.test(lc(c).trim()))) {
-    const rd = { whose: 'you', thisWay: true, condRead: !!c };
+  // (T326, Seven of Nine, Tertiary Adjunct: "When you discard a nonland card this way, …": only a nonland card discarded, rd.nonland)
+  { const tw = /^when you discard a (nonland )?card this way,/.exec(lc(rec.a.text).trim());
+  if (tw && (!c || /^(?:a (?:nonland )?card )?this way$/.test(lc(c).trim()))) {
+    const rd = Object.assign({ whose: 'you', thisWay: true, condRead: !!c }, tw[1] ? { nonland: true } : {});
     Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
     Object.defineProperty(tr, 'rdDiscard', { value: rd, enumerable: false, configurable: true, writable: true });
-    return rd; }
+    return rd; } }
   // e2 (Paranormal Analyst): "Whenever you manifest dread, …" (701.62) filed as a discard trigger: no discard event; effects.js
   // manifestOf queues it as manifest dread happens (the card it put into your graveyard: ctx.wentToGy); never heard here (thisWay)
   if (/^whenever you manifest dread,/.test(lc(rec.a.text).trim()) && (!c || /^whenever you manifest dread$/.test(lc(c).trim()))) {

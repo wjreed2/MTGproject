@@ -2540,8 +2540,12 @@ function discardNow(g, e, ctx, rd) {
  *  it made (OPS.discard; T326 day C: an "unless you discard a card" payment, Argentum Masticore), "it" the card discarded (evt.obj). */
 function discardThisWay(g, ctx, mineD) {
   if (mineD.length && ctx.src && !ctx.announcing) for (const rec of ctx.src.def.triggers || []) {
-    if (!(rec.a.trigger && rec.a.trigger.event === 'discard' && TDISC.read(rec, ctx.src.def).thisWay)) continue;
-    g.queueDelayed(ctx.src, `${ctx.src.def.name} — ${String(rec.a.text || '').replace(/^when you discard a card this way,\s*/i, '')}`, { effects: rec.a.effects, carry: carryOf(ctx), evt: { event: 'discard', obj: mineD[0], controller: 'you' } });
+    const td = rec.a.trigger && rec.a.trigger.event === 'discard' ? TDISC.read(rec, ctx.src.def) : null;
+    if (!(td && td.thisWay)) continue;
+    // (T326, Seven of Nine: "When you discard a nonland card this way": a land discarded triggers nothing)
+    const hit = td.nonland ? mineD.find(o => !(o.def.types && o.def.types.has('land'))) : mineD[0];
+    if (!hit) continue;
+    g.queueDelayed(ctx.src, `${ctx.src.def.name} — ${String(rec.a.text || '').replace(/^.*?when you discard a (?:nonland )?card this way,\s*/i, '')}`, { effects: rec.a.effects, carry: carryOf(ctx), evt: { event: 'discard', obj: hit, controller: 'you' } });
   }
 }
 
