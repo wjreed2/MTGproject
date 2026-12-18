@@ -132,6 +132,9 @@ function readAdd(ac, t, def) {
   if (def && def.keywords && def.keywords.has && def.keywords.has('tiered') && /^[a-z0-9' ,!-]+ [\u2014-] (?:\{[^}]+\})+$/i.test(t.trim())) return { kind: 'tiered' };
   if (/^buyback\b/i.test(t)) return { kind: 'buyback' };                                        // def.opt.buyback
   if (/^(?:entwine|escalate|replicate|offspring|squad|bargain|casualty|splice|conspire)\b/i.test(t)) return { kind: lt.split(/\W/)[0] };   // def.opt (cards.js castOptions)
+  // T326 (Vanish into Eternity): "This spell costs {3} more to cast if it targets a creature." also filed as an additional cost:
+  // the static's tax (cost_increase 'self_target_tax', Game#spellCost), nothing paid here
+  if (/^this spell costs \{\d+\} more to cast if it targets an? [a-z ]+?\.?$/i.test(t) && def && (def.abilities || []).some(a => a && a.kind === 'static' && trim(a.text || '') === t)) return { kind: 'self_target_tax' };
   if (STRIVE.test(t)) return { kind: 'strive', mana: STRIVE.exec(t)[1] };
   // T326 (Illicit Shipment): casualty N's reminder ("you may sacrifice a creature with power N or greater") filed as the cost:
   // the keyword's own (def.casualty; Game#casualtyOf / #cast) when the card has casualty N
@@ -228,6 +231,10 @@ function readAdd(ac, t, def) {
   // is cast (601.2h; Game#cast obj.exiledFor), linked to this card (607.2a: "each card exiled with it")
   { const xb = /^(?:as an additional cost to cast this spell, )?exile an? (creature|artifact|enchantment|permanent) you control\.?$/i.exec(t.trim());
     if (xb) return { kind: 'exile_bf', n: 1, types: xb[1].toLowerCase() === 'permanent' ? null : [xb[1].toLowerCase()] }; }
+  // T326 (Voltage Surge): "As an additional cost to cast this spell, you may sacrifice an artifact." done as it is cast if its
+  // controller chooses (Game#cast obj.addPaid, 601.2h); branch.js 'paid' what 'additional' reads "if this spell's additional cost was paid"
+  { const sc = /^(?:as an additional cost to cast this spell, )?you may sacrifice an? (artifact|creature|enchantment|land|permanent)\.?$/i.exec(t.trim());
+    if (sc) return { kind: 'opt_kw', act: 'sac', type: sc[1].toLowerCase() === 'permanent' ? null : sc[1].toLowerCase(), n: 1 }; }
   if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
   if (ac.alt && ac.kind === 'pay_mana') return { kind: 'pay_mana' };                            // T27: the mana way of an "or" line (Game#castable plans it)
   const p = plainAdd(ac, t, def);
@@ -1003,6 +1010,10 @@ function readIncrease(e, a, def) {
   // T326 batch 12 (Risen Executioner): "if you pay {1} more to cast it for each other creature card in your graveyard" is the
   // card's own graveyard cast, read whole by castSelf (def.castSelfMore, Game#spellCost)
   if (/^if you pay \{1\} more to cast it for each other creature card in your graveyard\.?$/i.test(trim(text))) { const cs = castSelf(def); if (cs && cs.more) return { scope: 'by', by: 'cast_self' }; }
+  // T326 (Vanish into Eternity): "This spell costs {3} more to cast if it targets a creature.": the tax is not charged and the
+  // spell may not target one unless its controller pays it (Game#spellCost targetIf / targetIfCut, the full-cost choice, 601.2f)
+  { const q = a.kind === 'static' && /^this spell costs \{(\d+)\} more to cast if it targets (an? [a-z ]+?)\.?$/i.exec(trim(at || text)), aim = q && aimOf(q[2], def);
+    if (aim && !aim.self && !aim.host) return { scope: 'self_target_tax', aim, n: +q[1], condRead: true }; }
   if (a.kind === 'static' && SELF_MORE.test(trim(text || at)) && selfMore(def)) return { scope: 'by', by: 'self_more' };   // e2: Game#spellCost
   return { unread: 'cost increase: ' + (text || at).slice(0, 160) };
 }

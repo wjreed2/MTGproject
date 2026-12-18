@@ -525,6 +525,9 @@ function interpretText(text) {
     if (bm) { const k = +bm[1]; eat(/\b(?:each )?with base power or toughness \d+ or less\b/g, (g, o) => (o.def.basePower != null && o.def.basePower <= k) || (o.def.baseToughness != null && o.def.baseToughness <= k)); } }
   eat(/\bdeals? combat damage to a player\b/g, null);
   // "exile target creature an opponent controls with greater power" (Éowyn, Fearless Knight): greater than the source's, now
+  // T326 (Triumph of Gerrard): "target creature you control with the greatest power": the greatest (or tied for it) among the creatures
+  // its controller controls (the filter's own controller words say whose)
+  eat(/^with the greatest power$/g, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false; const p = h.chars(o).power; return h.bf.filter(x => (x.home || h) === h && h.isCreature(x)).every(x => h.chars(x).power <= p); });
   eat(/\bwith greater power\b/g, (g, o, src) => !!src && (o.home || g).chars(o).power > (src.home || g).chars(src).power);
   eat(/\bwith lesser power\b(?! than\b)/g, (g, o, src) => !!src && (o.home || g).chars(o).power < (src.home || g).chars(src).power);
   // a grant's subject repeated as its filter ("You and permanents you control gain hexproof from …": Veil of Summer): the player half is read with the grant
@@ -1445,6 +1448,7 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'manifestedWay') return ctx && ctx.manifestedWay != null ? ctx.manifestedWay : 0;   // T180
     if (r.count === 'enteredTurn') return g.turnLog('perm').filter(x => (!r.nontoken || !(x.obj && x.obj.isToken)) && r.types.some(t => x.def.types.has(t))).length;
     if (r.count === 'discardedPlayers') return (g.table ? g.table.games : [g]).filter(h => !h.eliminated && h.turnLog('discarded').length > 0).length;   // T326 (Azula, Ruthless Firebender)
+    if (r.count === 'playersCmbTurn') { const k = g.dmgKey(); return (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).filter(h => h.you && h.you.cmbKey === k && (h.you.cmbN || 0) > 0).length; }   // T326 (Vivien's Stampede)
     if (r.count === 'oppsCmbTurn') { const k = g.dmgKey(); return g.livingOpps().filter(p => { const h = p.game || p; return h.you && h.you.cmbKey === k && (h.you.cmbN || 0) > 0; }).length; }   // T326 (Moonshae Pixie)
     if (r.count === 'oppsDealt') { const rs = (ctx && ctx.evt && ctx.evt.records) || []; const seen = new Set(); for (const x of rs) { const pl = x.to ? null : x.pl; const h = pl && (pl.game || pl); if (h && h !== g) seen.add(h); } return seen.size; }
     if (r.count === 'oppsCtlLast') { const L = ((ctx && ctx.last) || []).filter(o => o && o.zone === 'battlefield'); return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => L.some(o => h.bf.includes(o))).length; }   // T326 (Sudden Salvation)
@@ -3016,6 +3020,7 @@ function evalRd(g, rd, ctx, src) {
         case 'blocked': return !!o.attacking && !!h.combat && !!h.combat.blocked && h.combat.blocked.has(o);
         case 'equipped': return all.some(x => x.bf.some(e => e.attachedTo === o && e.def.isEquipment));
         case 'enchanted': return all.some(x => x.bf.some(e => e.attachedTo === o && e.def.isAura));
+        case 'ench_or_equip': return all.some(x => x.bf.some(e => e.attachedTo === o && (e.def.isAura || e.def.isEquipment)));   // T326 (Warchanter Skald)
       }
       return undefined;
     }

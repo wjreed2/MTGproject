@@ -397,6 +397,7 @@ function family(s) {
   // T22: 'for each card put into your graveyard this way' (Dihada: "put … into your hand and the rest into your graveyard"):
   // the cards the step before it put there (ctx.toGyWay)
   if (/^for each card put into your graveyard this way$/.test(s)) return { what: 'count', count: 'toGyWay', t22: true };
+  if (/^for each card put into a graveyard this way$/.test(s)) return { what: 'count', count: 'toGyWay', t22: true };   // T326 (Pinnacle Starcage: the cards exiled with it, effects.js mill 'exiled')
   if (/^for each card type among those cards$/.test(s)) return { what: 'count', count: 'batchTypes', t22: true };
   // e2 (Amzu, Swarm's Hunger): 'the greatest mana value among those cards' in a 'whenever one or more cards leave your graveyard'
   // trigger: the cards of that batch (Game#move _glBatch); anywhere else unread (the post-pass below)
@@ -612,6 +613,7 @@ function readOf(n) {
     // T326: "draw cards equal to the number of opponents who were dealt combat damage this turn" (Moonshae Pixie): each opponent's
     // combat damage taken this turn (Game#noteDealt you.cmbKey / cmbN; filter.js quantity)
     if (/^(?:who were )?dealt combat damage this turn$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsCmbTurn', words: of.text, t22: true };
+    if (/^players (?:who were )?dealt combat damage this turn$/i.test(String(of.text || '').trim()) && (!of.controller || of.controller === 'any')) return { what: 'count', count: 'playersCmbTurn', words: of.text, t22: true };   // T326 (Vivien's Stampede): every player's, you too
     // T22: "investigate once for each opponent who has more cards in hand than you" (Wojek Investigator)
     if (/^(?:who )?has more cards in hand than you$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsMoreHand', words: of.text, t22: true };
     // T22: "equal to the number of creatures target player controls" (Will of the Mardu): that player, a target of its own

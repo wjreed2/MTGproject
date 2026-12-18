@@ -872,6 +872,23 @@ function enchantLineAlone(def) {
     if (m && def.keywords && def.keywords.has && def.keywords.has(m[1].toLowerCase())) a.text = m[2];
   }
 }
+// T326 (Prison Sentence): "Enchanted creature can't attack or block, and its activated abilities can't be activated." filed only as
+// restriction records (cant_attack, cant_block, other), no static: built as the static the data files the same line with elsewhere
+// (Arrest: cant_attack_or_block and cant_activate on the enchanted creature), the records it stands for taken off
+function auraLockStatic(def) {
+  if (!def || !Array.isArray(def.restrictions) || !def.types || !def.types.has('enchantment')) return;
+  // only with the activated-abilities tail: the plain "can't attack or block" record is read (read/restriction cant_attack/cant_block)
+  const RE = /^enchanted creature can'?t attack or block(, and its activated abilities can'?t be activated)\.?$/i;
+  const r0 = def.restrictions.find(r => r && RE.test(String(r.text || '').trim()));
+  if (!r0) return;
+  const t = String(r0.text).trim(), m = RE.exec(t);
+  if ((def.abilities || []).some(a => a && String(a.text || '').trim() === t)) return;
+  const obj = { types: ['creature'], text: 'enchanted creature' };
+  const effects = [{ op: 'restriction', restriction_kind: 'cant_attack_or_block', target: { who: 'any', object: obj }, duration: 'while_condition' }];
+  effects.push({ op: 'restriction', restriction_kind: 'cant_activate', target: { who: 'any', object: { types: ['creature'], text: "enchanted creature's activated abilities" } }, duration: 'while_condition' });
+  (def.abilities = def.abilities || []).push({ kind: 'static', applies_to: obj, effects, text: t });
+  def.restrictions = def.restrictions.filter(r => !r || String(r.text || '').trim() !== t);
+}
 function flashPermStatic(def) {
   if (!def || !Array.isArray(def.restrictions) || !def.types || !PERMANENT_TYPES.some(t => def.types.has(t))) return;
   for (const r of def.restrictions) {
@@ -1330,6 +1347,7 @@ function finishDef(def) {
   conniveFromCounter(def);                      // e2 (Scorpion, Seething Striker): a connive filed as its counter
   mayMissingSac(def);                           // e2 (Pippin's Bravery): the may's sacrifice the data left out
   flashPermStatic(def);                         // e2 (Hypersonic Dragon): a cast permission filed only as a restriction record
+  auraLockStatic(def);                          // T326 (Prison Sentence): an Aura's attack/block/activate lock filed only as restriction records
   enchantLineAlone(def);                        // e2 (Temporal Isolation): "Flash\nEnchant creature" filed as one static
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
   def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; def.ninjutsu = null;
@@ -1440,6 +1458,26 @@ function finishDef(def) {
     // controlled, you win the game." filed as a combat-damage trigger: the player_lost event, the "if" its intervening condition
     { const rm = a.kind === 'triggered' && a.trigger && a.trigger.event === 'deal_combat_damage' && /^whenever a player loses the game, (if they were attacked this turn by an? ([a-z]+) you controlled), /i.exec(String(a.text || '').trim());
       if (rm) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: { text: rm[1] }, who: 'any' }; }
+    // T326 (Voltage Surge): "<damage>. If this spell's additional cost was paid, ~ deals 4 damage instead." filed with the "instead"
+    // branch before the damage it replaces: it goes after it (the replacement reads the damage before it: read/damage.js 'same')
+    if (Array.isArray(a.effects) && a.effects.length === 2 && a.effects[0] && a.effects[0].op === 'branch' && a.effects[1] && a.effects[1].op === 'damage'
+      && /\binstead\.?$/i.test(String(a.effects[0].text || '')) && (a.effects[0].sub || []).length === 1 && a.effects[0].sub[0].op === 'damage'
+      && /^if this spell'?s additional cost was paid$/i.test(String((a.effects[0].condition && a.effects[0].condition.text) || '').trim())
+      && String(a.text || '').toLowerCase().indexOf(String(a.effects[1].text || '').toLowerCase().slice(0, 20)) < String(a.text || '').toLowerCase().indexOf('if this spell')) a.effects = [a.effects[1], a.effects[0]];
+    // T326 (Lamplight Phoenix): "When this creature dies, you may exile it and collect evidence N. If you do, <effect>." filed as a may
+    // exile of it, an exile from the graveyard and the "If you do" branch: one choice (701.59b: none if the evidence can't be
+    // collected) read as read/branch.js 'kwact' exileIt (kwaction.js exiles it with the evidence), then the branch's effects
+    { const ev = a.kind === 'triggered' && /^when this creature dies, you may exile it and collect evidence (\d+)\. if you do, /i.exec(String(a.text || '').trim());
+      const es = a.effects || [];
+      if (ev && es.length === 3 && es[0] && es[0].op === 'exile' && es[1] && es[1].op === 'exile' && /^and collect evidence \d+$/i.test(String(es[1].text || '').trim())
+        && es[2] && es[2].op === 'branch' && /^if you do$/i.test(String((es[2].condition && es[2].condition.text) || '').trim()) && (es[2].sub || []).length)
+        a.effects = [Object.assign({}, es[2], { condition: Object.assign({}, es[2].condition, { text: 'you may exile it and collect evidence ' + ev[1] + '. If you do' }) })]; }
+    // T326 (Recycle, Null Profusion): "Whenever you play a card" filed as a cast trigger and a landfall one, each with a condition that
+    // only restates which half it is ("Whenever you play a card (casting a card)", "you play a land card"): the event says it already
+    if (a.kind === 'triggered' && a.trigger && a.trigger.condition && /^whenever you play a card, /i.test(String(a.text || '').trim())) {
+      const ct = String(a.trigger.condition.text || '').trim().toLowerCase().replace(/[.,]$/, '');
+      if ((a.trigger.event === 'cast_spell' && /^whenever you play a card \(casting a card\)$/.test(ct)) || (a.trigger.event === 'landfall' && /^(?:whenever you play a card \(playing a land\)|you play a land card)$/.test(ct))) a.trigger = Object.assign({}, a.trigger, { condition: null });
+    }
     // T326 day D (Sengir, the Dark Baron): "Whenever another player loses the game, …" filed as a lifeloss trigger: the player_lost
     // event (Table#eliminate: each other seat hears it, so "another" always holds)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'lifeloss' && /^whenever another player loses the game, /i.test(String(a.text || '').trim())) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'any' };
@@ -1523,6 +1561,23 @@ function finishDef(def) {
         e.text = String(e.text).trim().replace(/^each friend searches their library/i, 'Search your library').replace(/, puts it onto/i, ', put it onto').replace(/, then shuffles/i, ', then shuffle');
         e.target = Object.assign({}, e.target, { who: 'you' }); e.condition = null; }
       if (c === 'each foe' && /^each foe sacrifices /i.test(String(e.text || '').trim())) { e.text = String(e.text).trim().replace(/^each foe/i, 'Each opponent'); e.target = Object.assign({}, e.target, { who: 'each_opponent' }); e.condition = null; }
+    }
+    // T326 (Regna's Sanction, Zndrsplt's Judgment): the same friend-or-foe line filed as a modal (under a repeat_for_each or not)
+    // whose two modes are "Each friend …" and "Each foe …": the friend's mode as yours ("Put …/Create … you control"), the foe's
+    // as each opponent's ("Each opponent …"), in that order
+    if (/^for each player, choose friend or foe\. each friend [^.]+\. each foe [^.]+\.?$/i.test(String(a.text || '').trim())) {
+      let es = a.effects || [];
+      if (es.length === 1 && es[0] && es[0].op === 'repeat_for_each' && (es[0].sub || []).length === 1) es = es[0].sub;
+      const md = es.length === 1 && es[0] && es[0].op === 'modal' && es[0].modes && es[0].modes.options;
+      const fr = md && md.length === 2 && md.map(o => [].concat(o)).find(o => o.length === 1 && /^each friend /i.test(String(o[0].text || '')));
+      const fo = md && md.length === 2 && md.map(o => [].concat(o)).find(o => o.length === 1 && /^each foe /i.test(String(o[0].text || '')));
+      const VB = { puts: 'Put', creates: 'Create', draws: 'Draw', gains: 'Gain', returns: 'Return', untaps: 'Untap' };
+      const fm = fr && /^each friend (puts|creates|draws|gains|returns|untaps) (.+)$/i.exec(String(fr[0].text).trim());
+      if (fm && fo) {
+        const f1 = Object.assign({}, fr[0], { text: VB[fm[1].toLowerCase()] + ' ' + fm[2].replace(/\bthey control\b/g, 'you control').replace(/\btheir\b/g, 'your'), target: Object.assign({}, fr[0].target, { who: 'you' }) });
+        const f2 = Object.assign({}, fo[0], { text: String(fo[0].text).trim().replace(/^each foe/i, 'Each opponent'), target: Object.assign({}, fo[0].target, { who: 'each_opponent' }) });
+        a.effects = [f1, f2];
+      }
     }
     // T326 (Wheel of Potential): the data files "Each player may exile their hand and draw … paid this way." as a branch whose
     // condition is that whole sentence: no condition; its steps run (read/exile.js 'wheel_e')

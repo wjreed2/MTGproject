@@ -84,6 +84,7 @@ function readFrom(s) {
   if (!s || s === 'source') return null;
   if (s === 'source you control') return { ctl: 'you' };
   if (s === 'source an opponent controls' || s === 'source your opponents control') return { ctl: 'opp' };
+  if (/^source of the colou?r of your choice$/.test(s)) return { colourNow: true };   // T326 (Prismatic Strands): a colour chosen as it resolves (effects.js sh.colour)
   if (s === 'source of your choice') return { chosen: true };
   if (s === 'source of your choice of the chosen color') return { chosen: true, chosenColour: true };
   if ((m = new RegExp('^((?:' + COLRE + ')(?:(?:,? and/or |,? or |, |,? and )(?:' + COLRE + '))*) source( of your choice)?$').exec(s))) return Object.assign({ colours: colours(m[1]) }, m[2] ? { chosen: true } : {});
@@ -98,7 +99,8 @@ function readFrom(s) {
   // the stack chosen as the shield is announced (effects.js OPS.prevent_damage f.spell)
   if (s === 'target spell') return { target: true, spell: true };
   if (s === 'target instant or sorcery spell') return { target: true, spell: true, types: ['instant', 'sorcery'] };
-  if ((m = /^target (.+?)$/.exec(s))) { const tw = tgtWords(m[1]); if (tw && (tw.noun === 'creature' || tw.noun === 'permanent')) return { target: true, what: tw.noun, adj: tw.adj }; return undefined; }
+  // (T326 Old Fat Spider Can't See Me: "up to one target creature": none chosen, nothing prevented)
+  if ((m = /^(up to one )?target (.+?)$/.exec(s))) { const tw = tgtWords(m[2]); if (tw && (tw.noun === 'creature' || tw.noun === 'permanent')) return Object.assign({ target: true, what: tw.noun, adj: tw.adj }, m[1] ? { upTo: true } : {}); return undefined; }
   if (s === 'that creature') return { that: true };
   if (s === 'creature of your choice') return { chosen: true, creature: true };
   if (s === 'creature' || s === 'creatures') return { creature: true };
@@ -236,6 +238,8 @@ function readSentence(s0, rest) {
   const turn = /\bthis turn\b/.test(s) || /^until end of turn, /.test(s);
   if (turn) { out.dur = 'turn'; s = s.replace(/^until end of turn, /, '').replace(/ this turn\b/g, '').trim(); }
   if (/^until your next turn, /.test(s)) { out.dur = 'next'; s = s.replace(/^until your next turn, /, ''); }
+  // T326 (Old Fat Spider Can't See Me): "… for as long as this Saga remains on the battlefield": a shield while its source stays (prevent.js, F.whileFn src_bf)
+  { const SB = / for as long as (?:this (?:saga|creature|artifact|enchantment|permanent)|~) remains on the battlefield$/; if (SB.test(s)) { out.dur = 'src_bf'; s = s.replace(SB, ''); } }
   // e2 (Ria Ivor): "the next time … would deal combat damage … this combat": a once shield that ends with the turn's combat (the
   // turn, here: it is used up by that combat's damage event, and a later combat this turn is rare)
   if (/^the next time .+ would deal combat damage .*\bthis combat, /.test(s)) { out.dur = 'turn'; s = s.replace(/ this combat\b/, ''); }
@@ -404,7 +408,7 @@ function read(e, a, def) {
   if (!rd && pick && a && /^for each blocking creature, flip a coin\./.test(lc(a.text))) { const m = /^if you win the flip, (prevent all combat damage that would be dealt by that creature this turn)\.?$/.exec(pick.x);
     if (m) rd = readSentence(m[1], ''); }
   if (!rd) rd = { form: 'unread', unread: (pick && pick.x) || own || lc(a && a.text) || '(no words)' };
-  else if (!rd.form) rd.form = rd.dur === 'turn' || rd.dur === 'next' || (a && (a.kind === 'activated' || a.kind === 'triggered' || (def && def.isPermanent === false))) ? 'shield' : 'static';
+  else if (!rd.form) rd.form = rd.dur === 'turn' || rd.dur === 'next' || rd.dur === 'src_bf' || (a && (a.kind === 'activated' || a.kind === 'triggered' || (def && def.isPermanent === false))) ? 'shield' : 'static';
   // (e2 Dark Sphere: the data's condition is the shield's own "The next time … would deal damage …" head, read with the shield)
   if (rd && rd.once && !rd.unread && e.condition && /^the next time .+ would deal (?:combat |noncombat )?damage\b/i.test(String(e.condition.text || '').trim()) && lc(a && a.text).includes(lc(String(e.condition.text).trim().replace(/[.,]$/, '')))) rd.condRead = true;
   // "to those permanents" (Mutational Advantage): the group is the one the effect before it was filed with
@@ -418,7 +422,9 @@ function read(e, a, def) {
     else if (prev) rd.to = { k: 'those', group: prev.target.object }; else { rd.unread = (pick && pick.x) || own || 'those permanents'; rd.form = 'unread'; }
   }
   // an effect of a spell or of an ability that resolves is for the turn only when its words say so
-  if (rd.form === 'shield' && rd.dur !== 'turn' && rd.dur !== 'next' && !rd.pool && !rd.once) { rd.unread = (pick && pick.x) || own; rd.form = 'unread'; }
+  // (the duration the data also filed as the effect's condition is this reading's: "for as long as this Saga remains on the battlefield")
+  if (rd.dur === 'src_bf' && e.condition && /^for as long as (?:this [a-z]+|~) remains on the battlefield\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+  if (rd.form === 'shield' && rd.dur !== 'turn' && rd.dur !== 'next' && rd.dur !== 'src_bf' && !rd.pool && !rd.once) { rd.unread = (pick && pick.x) || own; rd.form = 'unread'; }
   // the data's free words on the target ("attacking creature; damage dealt by it"): the part after ';' is this reader's
   if (!rd.unread && e.target && e.target.object && typeof e.target.object.text === 'string' && e.target.object.text.includes(';')) e.target.object.text = e.target.object.text.split(';')[0].trim();
   rd.key = key;

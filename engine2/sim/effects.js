@@ -2584,6 +2584,7 @@ function millOp(g, e, ctx) {
   }
   const ask = (h, text) => !(h.pilot && h.pilot.chooseMay) || ctx.mayAsked === e || !!h.pilot.chooseMay(h, ctx, text);
   if (rd.form === 'mill') {
+    if (rd.upTo && !ctx.announcing && g.isHuman && g.pilot.chooseMay && !g.pilot.chooseMay(g, { src: ctx.src }, 'have the target player mill')) return false;   // T326 (read/mill.js upTo: no player chosen)
     const seats = millSeats(g, e, ctx, rd);
     if (!seats) return skip(g, ctx, 'mill: who mills, ' + rd.who);
     const all = [], by = new Map();
@@ -2677,7 +2678,7 @@ function millOp(g, e, ctx) {
       return true;
     }
     for (const h of (g.table ? g.table.games : [g])) for (const o of h.you.exile.slice()) if (o.exiledWith && o.exiledWith === ctx.src) { h.move(o, 'graveyard'); n++; }
-    ctx.amount = n; if (n) g.note(`    ${n} card${n === 1 ? '' : 's'} from exile into the graveyard`);
+    ctx.amount = n; ctx.toGyWay = n; if (n) g.note(`    ${n} card${n === 1 ? '' : 's'} from exile into the graveyard`);
     return n > 0;
   }
   if (rd.form === 'exiled_way') {   // T326 (Epic Experiment, read/mill.js): the cards this ability exiled that are still in exile
@@ -4834,6 +4835,38 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'by') { if (rd.by === 'add_mana' && ctx.announcing && playerWho(e)) { const p = chosenPlayer(g, e, ctx); if (p) { ctx.tpPick = ctx.tpPick || new Map(); ctx.tpPick.set(e, p); ctx.drainPl = e; } } else if (rd.by === 'add_mana' && !ctx.announcing) ctx.drainPl = e; return false; }   // T326 (Drain Power): its player is chosen as it goes on the stack, for the add_mana after it
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'tap: ' + rd.unread); }
+    if (rd.form === 'opp_choice') {   // T326 (Fell Beast's Shriek): each opponent chooses a creature they control (the AI: its weakest), each tapped
+      if (ctx.announcing) return false;
+      const picks = [];
+      for (const h of (g.table ? g.table.games.filter(x => x !== g && !x.eliminated) : [])) {
+        const cs = h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o));
+        if (!cs.length) continue;
+        const p = (h.isHuman && h.pilot.chooseCards ? (h.pilot.chooseCards(h, cs, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a creature you control`) || [])[0] : null)
+          || cs.slice().sort((x, y) => (h.chars(x).power || 0) - (h.chars(y).power || 0))[0];
+        picks.push(p); g.note(`    ${h.name} chooses ${p.def.name}`);
+      }
+      const now = picks.filter(o => !o.tapped);
+      for (const o of now) { o.tapped = true; (o.home || g).dirty(); }
+      for (const h of new Set(now.map(o => o.home || g))) h.tappedNow(now.filter(o => (o.home || g) === h));
+      ctx.last = picks;
+      return picks.length > 0;
+    }
+    if (rd.form === 'keep_one') {   // T326 (Regna's Sanction): each such player keeps one untapped (their strongest, the AI's pick), the rest tap
+      if (ctx.announcing) return false;
+      const seats = g.table ? g.table.games.filter(h => !h.eliminated && (rd.whose === 'any' || h !== g)) : [g];
+      const tapped = [];
+      for (const h of seats) {
+        const cs = h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && !o.tapped && (rd.type === 'permanent' || (rd.type === 'creature' ? h.isCreature(o) : F.matches(h, { types: [rd.type] }, o, null))));
+        if (!cs.length) continue;
+        const keep = (h.pilot.chooseCards && h.isHuman ? (h.pilot.chooseCards(h, cs, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose one untapped ${rd.type} to keep untapped`) || [])[0] : null)
+          || cs.slice().sort((x, y) => (h.chars(y).power || 0) - (h.chars(x).power || 0))[0];
+        const rest = cs.filter(o => o !== keep);
+        for (const o of rest) o.tapped = true;
+        if (rest.length) { h.dirty(); h.tappedNow(rest); tapped.push(...rest); g.note(`    ${h.name} keeps ${keep.def.name} untapped and taps ${rest.map(o => o.def.name).join(', ')}`); }
+      }
+      ctx.last = tapped;
+      return tapped.length > 0;
+    }
     const picks = tapPicks(g, e, ctx, rd, 'tap');
     if (ctx.announcing || !picks) return false;
     return tapUntap(g, e, ctx, rd, picks, 'tap');
@@ -5035,6 +5068,20 @@ const OPS = {
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'pump not read: ' + String(rd.unread).slice(0, 120));
     if (rd.covered) return false;
     if (rd.double) return doublePT(g, e, ctx, rd);
+    if (rd.pickDistinct) {   // T326 (Sigardian Zealot, read/pump.js): any number of creatures, no two with the same power; the AI its own, attackers first then the strongest of each power
+      if (ctx.announcing) return false;
+      const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => h.isCreature(o) && !o.phasedOut));
+      const pw = o => (o.home || g).chars(o).power;
+      const picks = g.isHuman ? (g.pilot.chooseCreatures(g, all, all.length, undefined, ctx, 'pump', { min: 0 }) || [])
+        : all.filter(o => !g.isForeign(o)).sort((a, b) => (b.attacking ? 1 : 0) - (a.attacking ? 1 : 0) || pw(b) - pw(a));
+      const seen = new Set(), out = [];
+      for (const o of picks) { if (!all.includes(o) || seen.has(pw(o))) continue; seen.add(pw(o)); out.push(o); }
+      const src = ctx.src, X = src && src.zone === 'battlefield' ? Math.max(0, (src.home || g).chars(src).power) : Math.max(0, (src && src.lki && src.lki.power) || 0);
+      for (const o of out) (o.home || g).addMod(o, { p: X, t: X, until: 'eot' });
+      ctx.distinctPicks = out;
+      if (out.length) g.note(`    ${out.map(o => o.def.name).join(', ')} get${out.length === 1 ? 's' : ''} +${X}/+${X}`);
+      return out.length > 0;
+    }
     if (rd.crewBonus) return false;                                                     // a static rule (Game#crewPower), nothing to do here
     if (rd.celebr) {   // T326 (Celebr-8000): two d6; each 1 is +1/+1, each other result its row's keyword, doubles double strike (until end of turn)
       if (ctx.announcing) return false;
@@ -5200,7 +5247,8 @@ const OPS = {
     } else {
       if (ctx.announcing) return false;
       // T63 'it': the creature an earlier effect of the ability targeted (Seasoned Dungeoneer); gone or illegal: it does not explore
-      if (rd.who === 'it') { who = (ctx.aimed || []).find(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o)); if (!who) { g.note('    no creature to explore'); return false; } }
+      if (rd.who === 'returned') { who = (ctx.last || []).find(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o)); if (!who) { g.note('    no creature to explore'); return false; } }   // T326 (Defossilize; read/explore.js)
+      else if (rd.who === 'it') { who = (ctx.aimed || []).find(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o)); if (!who) { g.note('    no creature to explore'); return false; } }
       else who = rd.who === 'evt' ? ctx.evt && ctx.evt.obj : ctx.src;
       if (!who) return skip(g, ctx, 'explore: no exploring creature on record');
     }
@@ -5248,6 +5296,13 @@ const OPS = {
     if (rd.form === 'spell_gains') return spellGains(g, ctx, rd.kw, rd.n, rd.both);   // T24: Taigam's "that spell gains rebound"
     // T326 (Sigarda's Vanguard, read/grant_keyword.js pick_distinct): any number of creatures, no two with the same power, chosen as
     // it resolves; the AI takes its own (attacking first, then the strongest of each power)
+    if (rd.form === 'pick_distinct' && rd.samePicks) {   // T326 (Sigardian Zealot): the creatures the pump beside it chose
+      if (ctx.announcing) return false;
+      const out = (ctx.distinctPicks || []).filter(o => o.zone === 'battlefield');
+      for (const o of out) (o.home || g).addMod(o, { kw: rd.kw, until: rd.until });
+      if (out.length) g.note(`    ${out.map(o => o.def.name).join(', ')} gain${out.length === 1 ? 's' : ''} ${rd.kw}`);
+      return out.length > 0;
+    }
     if (rd.form === 'pick_distinct') {
       if (ctx.announcing) return false;
       const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => h.isCreature(o) && !o.phasedOut));
@@ -6400,6 +6455,15 @@ const OPS = {
       if (picks.length) g.note(`    ${first.map(o => o.def.name).join(', ')} → ${z1}${rest.length ? '; ' + rest.map(o => o.def.name).join(', ') + ' → ' + rd.split.rest : ''}`);
       g.shuffle(L); g.dirty(); ctx.revealed = null; ctx.last = picks.slice(); ctx.searchDid = picks.length > 0;
       return picks.length > 0;
+    }
+    if (rd.form === 'revealed_to') {   // T326 (Thunderous Debut; read/search_library.js): the cards its reveal picked to that zone, then shuffle
+      if (ctx.announcing) return false;
+      const ps = (ctx.revealPicks || []).filter(o => o.zone === 'library' && g.you.library.includes(o));
+      for (const o of ps) g.move(o, rd.to);
+      if (ps.length) g.note(`    puts ${ps.map(o => o.def.name).join(', ')} ${rd.to === 'battlefield' ? 'onto the battlefield' : 'into hand'}`);
+      ctx.last = ps; ctx.revealPicks = [];
+      g.shuffle(g.you.library); g.dirty();
+      return ps.length > 0;
     }
     if (rd.form === 'collision') {   // T326 (Collision of Realms; read/search_library.js): each owner of a nontoken creature the tuck took
       if (ctx.announcing) return false;
@@ -9660,6 +9724,15 @@ const OPS = {
       if (!ctx.announcing) { if (!o) return false; sh.fromObj = o; }
     } else if (f.that) { if (!ctx.announcing) { sh.fromObj = that(); if (!sh.fromObj) return false; } }
     else if (f.self) sh.fromObj = ctx.src;
+    else if (f.colourNow && !ctx.announcing) {
+      // T326 (Prismatic Strands): the colour chosen as it resolves: the AI names the colour with the most power among the opponents' creatures
+      // (prevent.js sh.colour); the person is asked
+      const pow = {}; for (const h of (g.table ? g.table.games.filter(x => x !== g && !x.eliminated) : [])) for (const o of h.bf.filter(x => h.isCreature(x))) for (const c of require('./table').colourNow(o)) pow[c] = (pow[c] || 0) + Math.max(1, h.chars(o).power);
+      const best = 'WUBRG'.split('').sort((x, y) => (pow[y] || 0) - (pow[x] || 0))[0];
+      const k = g.isHuman && g.pilot.chooseColor ? g.pilot.chooseColor(g, ctx.src, { choice: { kind: 'color' } }) : best;
+      sh.colour = /^[WUBRG]$/.test(k || '') ? k : best;
+      g.note(`    chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[sh.colour]}`);
+    }
     // ── where redirected damage goes ──
     if (rd.redirect === 'target') {
       const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(x => (x.home || g).isCreature(x) && legalTarget(g, x, ctx) && (!rd.redirectYou || (x.home || g) === g)), own = all.filter(x => (x.home || g) === g); return g.isHuman ? g.pilot.chooseCreatures(g, all, 1, 'damage', ctx).slice(0, 1) : own.sort((x, y) => g.chars(y).toughness - g.chars(x).toughness).slice(0, 1); });
@@ -11808,7 +11881,7 @@ function removal(g, e, ctx, act) {
   // e2 (Combustion Man, rd.unlessDmg): the object's controller may have the source deal it damage equal to the source's power
   // (last known, 608.2h) instead; the AI takes it when it keeps 10 or more life, a person is asked
   if (xr && xr.unlessDmg && !ctx.announcing) { const act0 = act;
-    act = (o, h) => { const og = (o && o.home) || h || g, src = ctx.src, n = Math.max(0, src ? ((src.home || g).chars(src).power | 0) : 0);
+    act = (o, h) => { const og = (o && o.home) || h || g, src = ctx.src, n = typeof xr.unlessDmg === 'number' ? xr.unlessDmg : Math.max(0, src ? ((src.home || g).chars(src).power | 0) : 0);   // (T326 Dwarven Driller: a fixed N)
       const yes = og.isHuman && og.pilot.chooseMay ? !!og.pilot.chooseMay(og, ctx, `take ${n} damage from ${src ? src.def.name : 'it'} instead`, { damage: n }) : og.you.life - n >= 10;
       if (yes) { g.note(`    ${og.name} has ${src ? src.def.name : 'it'} deal ${n} damage to them instead`);
         if (og === g) g.damageYou(n, src); else { const opp = (g.opps || []).find(p => p.game === og); if (opp) g.damageOpp(opp, n, { src, damage: true }); }
@@ -12168,6 +12241,54 @@ function peek(g, e, ctx) {
   if (rd.form === 'exile_until') return ctx.announcing ? false : exileUntilTheirs(g, e, rd, ctx);   // T177: Tibalt's Trickery
   if (rd.form === 'duel') return duelReveal(g, e, rd, ctx);   // T217: Keen Duelist, Parker Luck
   if (rd.form === 'pick') return ctx.announcing ? false : pickLooked(g, e, Object.assign({}, rd, { form: rd.pick, may: rd.pickMay }), ctx);
+  if (rd.form === 'until_named_self') {   // T326 (Mirror-Mad Phantasm; read/reveal.js): its owner reveals from the top until a card with its name, that card onto the battlefield
+    if (ctx.announcing || !ctx.src) return false;
+    const nm = ctx.src.def.name, H = (g.table ? g.table.games : [g]).find(h => h.you.library.includes(ctx.src)) || null;
+    if (!H) return false;   // (not shuffled in: "if that player does")
+    const shown = []; let hit = null;
+    for (const c of H.you.library.slice()) { shown.push(c); if (c.def.name === nm) { hit = c; break; } }
+    H.revealed(shown, 'library');
+    H.note(`    reveals ${shown.length} card${shown.length === 1 ? '' : 's'}${hit ? ', to ' + hit.def.name : ''}`);
+    if (hit) H.move(hit, 'battlefield');
+    ctx.revealed = shown.filter(o => o !== hit); ctx.revealHit = hit; ctx.last = hit ? [hit] : [];
+    return true;
+  }
+  if (rd.form === 'pick_reveal') {   // T326 (Thunderous Debut; read/reveal.js): up to k of the type among the top n, revealed; the put after it moves them
+    if (ctx.announcing) return false;
+    const seen = g.you.library.slice(0, rd.n); g.looked(seen, 'library', g);
+    const cands = seen.filter(o => o.def.types.has(rd.type)).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0));
+    const picks = (g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, cands, rd.k, null, `Reveal up to ${rd.k} ${rd.type} cards`) || []).filter(o => cands.includes(o)) : cands).slice(0, rd.k);
+    if (picks.length) g.revealed(picks, 'library');
+    g.note(`    looks at ${seen.length}${picks.length ? ', reveals ' + picks.map(o => o.def.name).join(', ') : ', reveals nothing'}`);
+    ctx.revealPicks = picks; ctx.revealed = picks;
+    return true;
+  }
+  if (rd.form === 'convoke_pick') {   // T326 (Knight-Errant of Eos; read/reveal.js): of the cards the look saw, up to k of the type with mana value <= the convoke count, to hand; shuffle
+    if (ctx.announcing) return false;
+    const X = ctx.src && Array.isArray(ctx.src.convokedWith) ? ctx.src.convokedWith.length : 0;
+    const seen = g.you.library.slice(0, rd.n);
+    const cands = seen.filter(o => o.def.types.has(rd.type) && (o.def.mv || 0) <= X).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0));
+    const picks = (g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, cands, rd.k, null, `Reveal up to ${rd.k} ${rd.type} cards with mana value ${X} or less`) || []).filter(o => cands.includes(o)) : cands).slice(0, rd.k);
+    if (picks.length) { g.revealed(picks, 'library'); for (const o of picks) g.move(o, 'hand'); }
+    g.note(`    ${picks.length ? 'reveals ' + picks.map(o => o.def.name).join(', ') + ' (mana value ' + X + ' or less) and puts them into hand' : 'reveals nothing (mana value ' + X + ' or less)'}; shuffles`);
+    g.shuffle(g.you.library); g.dirty();
+    ctx.revealed = picks; ctx.last = picks;
+    return true;
+  }
+  if (rd.form === 'keep_top') {   // T326 (Munda, Ambush Leader; read/reveal.js): look at the top N if wanted; the cards of the kind on top, the rest on the bottom
+    if (ctx.announcing) return false;
+    const top = g.you.library.slice(0, rd.n); if (!top.length) return false;
+    if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `look at the top ${rd.n} cards of your library`)) { ctx.prevDid = false; return false; }
+    g.looked(top, 'library', g);
+    const fits = o => (o.def.subLc || []).includes(rd.sub) || o.def.types.has(rd.sub);
+    const keep = top.filter(fits), rest = top.filter(o => !fits(o));
+    if (keep.length) g.revealed(keep, 'library');
+    const lib = g.you.library.filter(o => !top.includes(o));
+    g.you.library.length = 0; g.you.library.push(...keep, ...lib, ...rest); g.dirty();
+    g.note(`    looks at ${top.length}: ${keep.length ? 'reveals ' + keep.map(o => o.def.name).join(', ') + ' and keeps them on top, ' : ''}${rest.length} to the bottom`);
+    ctx.revealed = keep; ctx.prevDid = true;
+    return true;
+  }
   // T175 (Explore the Vastlands): each player, in turn order from the active player, looks at the top N of their library, may
   // reveal up to one card of each kind, puts those into their hand and the rest on the bottom in a random order
   if (rd.form === 'each_top_perms') {   // T326 batch E (Over the Top; read/reveal.js)
@@ -13286,6 +13407,21 @@ function gyReturn(g, e, ctx) {
       return !!p;
     }
     case 'keyword': return false;   // a keyword's reminder text: the keyword does it (Game: unearth)
+    case 'coin_split': {   // T326 (Coin of Fate, read/reanimate.js): of the cards the cost exiled, an opponent's pick to the bottom of your library, the other back
+      if (ctx.announcing) return false;
+      const two = (ctx.costGyExiled || []).filter(o => o.zone === 'exile');
+      if (!two.length) return false;
+      const opp = g.table ? g.table.games.filter(h => h !== g && !h.eliminated).sort((x, y) => y.you.life - x.you.life)[0] : null;
+      const val = o => (o.def.mv || 0) * 10 + (o.def.basePower || 0);
+      const pick = (opp && opp.isHuman && opp.pilot.chooseCards ? (opp.pilot.chooseCards(opp, two, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the card that goes to the bottom of the library`) || [])[0] : null)
+        || two.slice().sort((x, y) => val(y) - val(x))[0];
+      g.note(`    ${opp ? opp.name : 'an opponent'} chooses ${pick.def.name}: to the bottom of the library`);
+      g.move(pick, 'library'); { const L = g.you.library, i = L.indexOf(pick); if (i >= 0) { L.splice(i, 1); L.push(pick); } }
+      ctx.last = [];
+      for (const o of two.filter(x => x !== pick)) { const q = putBack(g, o, g, Object.assign({}, rd, { control: 'you' }), ctx); if (q) ctx.last.push(q); }
+      if (ctx.last.length) g.note(`    return ${ctx.last.map(o => o.def.name).join(', ')} → ${rd.to}`);
+      return ctx.last.length > 0;
+    }
     case 'split_other': {   // T326 (Wake to Slaughter): "return the other …": the target the opponent did not choose (ctx.splitOther)
       if (ctx.announcing) return false;
       ctx.last = [];
@@ -16282,6 +16418,17 @@ function runList0(g, list, ctx) {
         g.thatOpp = p; did = run(g, e.sub || [], c2) || did; } } finally { g.thatOpp = tw; }
       any = any || did; ctx.prevDid = did; continue;
     }
+    // T326 (Vivien's Stampede; read/branch.js next_main_turn): the effect at the beginning of this turn's next main phase (its postcombat
+    // main, Game#runAtMain); none is left after it
+    if (e.op !== 'branch' && e.condition && RB.kindOf(e.condition) === 'next_main_turn') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      if (g.phase === 'main2' || g.phase === 'end' || g.phase === 'cleanup') { g.note(`    ${cardName(ctx)}: no main phase left this turn`); ctx.prevDid = false; continue; }
+      const it = Object.assign({}, e, { condition: null }); COV.alias(it, e);
+      const later = Object.assign({}, ctx, { announcing: false });
+      (g.atMain = g.atMain || []).push({ key: g.turnKey, f: g.delayed(() => { run(g, [it], later); }) });
+      g.note(`    at the beginning of the next main phase this turn: ${String(e.text || e.op).slice(0, 60)}`);
+      ctx.prevDid = true; any = true; continue;
+    }
     // T326 (Pia's Revolution; read/branch.js unless_tp_dmg): the target opponent chooses: this source deals them N damage (the
     // branch's damage), or the effect after it happens
     if (e.op === 'branch' && e.condition && RB.kindOf(e.condition) === 'unless_tp_dmg') {
@@ -17238,6 +17385,7 @@ function runList0(g, list, ctx) {
         const D = dm.who === 'tucked_owner' ? ((tk && (g.table ? g.table.games : [g]).find(h => h.you.library.includes(tk))) || null) : g;
         if (!D) { ctx.prevDid = false; continue; }
         let n = dm.n === 'x' ? (dm.nOf === 'tucked_mv' ? (tk ? tk.def.mv || 0 : null) : F.quantity(g, e.n, ctx, null)) : dm.n;
+        if (dm.nOf === 'cost_exiled_mv') n = ctx.costGyExiled && ctx.costGyExiled.length === 1 ? ctx.costGyExiled[0].def.mv || 0 : null;   // T326 (Ellie and Alan): the card the cost exiled (Game#activate)
         if (dm.nOf === 'evt_toughness') n = ctx.evt && ctx.evt.obj ? (ctx.evt.obj.zone === 'battlefield' ? g.chars(ctx.evt.obj).toughness : ((ctx.evt.obj.lki && ctx.evt.obj.lki.toughness) != null ? ctx.evt.obj.lki.toughness : g.chars(ctx.evt.obj).toughness)) : null;   // K4: read/play_from_zone.js rd.nOf
         if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'discover amount'); ctx.prevDid = false; continue; }
         const seen = []; let hit = null;

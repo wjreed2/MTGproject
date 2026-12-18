@@ -312,6 +312,12 @@ function classify(e, rd, w0, at, def, a, own) {
     const dm = new RegExp(' unless its controller has (?:~|this creature|' + nm0 + ') deal damage to them equal to (?:his|her|its|this creature\'s) power$').exec(w);
     if (dm) { w = w.slice(0, dm.index); rd.unlessDmg = 'power'; rd.condRead = true;
       for (const x of [].concat(e.sub || [])) if (x && x.op === 'damage') Object.defineProperty(x, 'rdBy', { value: 'destroy', configurable: true, writable: true, enumerable: false }); } }
+  // T326 (Dwarven Driller): "destroy target land unless its controller has this creature deal 2 damage to them": the same choice, a
+  // fixed amount (effects.js removal unlessDmg)
+  { const dn = / unless its controller has (?:~|this creature) deal (\d+) damage to them$/.exec(w), dc = /^unless its controller has (?:~|this creature) deal (\d+) damage to them$/.exec(cond);
+    if (dn) { w = w.slice(0, dn.index); rd.unlessDmg = +dn[1]; rd.condRead = true;
+      for (const x of [].concat(e.sub || [])) if (x && x.op === 'damage') Object.defineProperty(x, 'rdBy', { value: 'destroy', configurable: true, writable: true, enumerable: false }); }
+    else if (dc) { rd.unlessDmg = +dc[1]; rd.condRead = true; } }
   rd.words = w;
 
   // "Destroy target nonland permanent and all other permanents with the same name as that permanent" (Maelstrom Pulse, Wake

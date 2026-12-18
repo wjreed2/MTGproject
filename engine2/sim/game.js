@@ -6403,6 +6403,16 @@ class Game {
       if (rd.targetIf && obj.targetIf) obj.targetIfCut = { generic: amt * (rd.per || 1), pips: [] };
       cut += amt * (rd.per || 1);
     }
+    // T326 (Vanish into Eternity): "This spell costs {3} more to cast if it targets a creature" (read/cost.js 'self_target_tax'):
+    // not charged, and the spell may not target one, unless its controller pays it (the full-cost choice, Game#_castable fullCost)
+    for (const rec of d.statics) for (const e of rec.a.effects || []) {
+      if (e.op !== 'cost_increase') continue;
+      const rd = RC.read(e, rec.a, d); if (!rd || rd.scope !== 'self_target_tax' || obj.payFull) continue;
+      const fits = x => RC.aimFits(rd.aim, x, this, obj, this), was = obj.targetIf, wasCut = obj.targetIfCut;
+      obj.targetIf = { fits: x => (!was || was.fits(x)) && !fits(x), perm: true, tax: true };
+      obj.targetIfCut = { generic: rd.n + ((wasCut && wasCut.generic) || 0), pips: ((wasCut && wasCut.pips) || []).slice(), life: (wasCut && wasCut.life) || 0 };
+      obj._tgtCost = true;
+    }
     // "The next spell you cast this turn costs {1} less" / "Artifact spells you cast this turn cost {1} less" (effects.js
     // cost_reduction, turnCuts): this turn's, of the spell's kind; a "next" one is used up as the spell is cast (Game#cast)
     for (const tc of this.turnCutsFor(obj)) cut += tc.n;
@@ -7646,6 +7656,12 @@ class Game {
           const cands = this.you.graveyard.filter(o => !ard.type || o.def.types.has(ard.type));
           const pick = want && cands.length ? ((this.pilot.chooseExileFromGraveyard ? this.pilot.chooseExileFromGraveyard(this, cands, 1) : null) || []).find(o => cands.includes(o)) || null : null;
           if (pick) { this.move(pick, 'exile'); if (pick.zone === 'exile') { pick.exiledWith = obj; obj.addPaid = true; this.note(`    ${d.name}: exiles ${pick.def.name} from the graveyard as its additional cost`); } }
+          continue;
+        }
+        if (ard.act === 'sac') {   // T326 (Voltage Surge): "you may sacrifice an artifact" (read/cost.js opt_kw 'sac')
+          const cands = this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && (o.home || this) === this && (!ard.type || F.matches(this, { types: [ard.type] }, o, obj)));
+          const pick = want && cands.length ? (this.pilot.chooseSacrifice(this, cands, 1) || []).find(o => cands.includes(o)) : null;
+          if (pick) { obj.sacrificedFor = pick; this.sacrifice(pick); obj.addPaid = true; this.note(`    ${d.name}: sacrifices ${pick.def.name} as its additional cost`); }
           continue;
         }
         if (ard.act === 'teamwork') {   // T326 (teamwork N, 702.xxx): tap untapped creatures you control with total power N or more
@@ -8955,7 +8971,7 @@ class Game {
     if (c.life) this.loseLife(c.life, { pay: true });
     if (info.cost && info.cost.life) { this.note(`    pays ${info.cost.life} life (Phyrexian mana)`); this.loseLife(info.cost.life, { pay: true }); }
     const ex0 = info.extra;
-    let costDiscarded = null, costReturned = null;
+    let costDiscarded = null, costReturned = null, costGyExiled = null;
     // "Exile N cards from your graveyard": the cards the pilot (the person) picks, exiled for real as the ability is activated.
     if (ex0 && ex0.gyExile) {
       const gy = ex0.gyExile, n = gy.x ? Math.max(0, info.x || 0) : gy.n, cands = gy.cands.filter(o => o.zone === 'graveyard');
@@ -8964,6 +8980,7 @@ class Game {
       for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
       if (picks.length) this.note(`    exile ${picks.map(o => o.def.name).join(', ')} from the graveyard`);
       for (const o of picks) this.move(o, 'exile');
+      costGyExiled = picks.filter(o => o.zone === 'exile');   // T326 (Ellie and Alan): "the exiled card" of a discover X (effects.js ctx.costGyExiled)
     }
     if (ex0 && ex0.discardHand) this.discardAll(this.you.hand.slice());
     if (ex0 && ex0.discardRandom) {
@@ -9187,7 +9204,7 @@ class Game {
     this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, removedCounters: info.rc && !info.rc.energy && (!info.rc.from || info.rc.oneOrMore) ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
       granter: (rec.granted && rec.granter) || undefined,   // T326: the permanent granting this ability (effects.js 'granter' forms: Heliod's Punishment)
       equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
-      equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned, exiledWay: costExiled, removedAll: sacWay, sacrificedAll: sacWay, treasureMana: actTreasure });
+      equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned, exiledWay: costExiled, costGyExiled: costGyExiled || undefined, removedAll: sacWay, sacrificedAll: sacWay, treasureMana: actTreasure });
     } finally { if (avoidNow) delete obj.abTargetAvoid; }
     if (rec.outlast) this.emit('outlast', { obj, controller: 'you' });   // "Whenever you activate this creature's outlast ability" (K7c)
     this.flush();
@@ -11249,7 +11266,6 @@ const K2_WRONG = {
   // K7 (bargain cards): sentences other than bargain that the kernel does not play right
   'Farsight Ritual': '"Look at the top four (bargained: eight) cards … Put two of them into your hand": the top two are drawn, with no choice among those looked at, so bargaining changes nothing',
   'Back for Seconds': '"If this spell was bargained, you may put one of those cards with mana value 4 or less onto the battlefield instead": the other returned card does not reach the hand (bargained, Hill Giant and Serra Angel targeted: only the Giant came back)',
-  'Thunderous Debut': '"You may reveal up to two creature cards … If this spell was bargained, put the revealed cards onto the battlefield": one creature is searched for, not up to two revealed from the top twenty',
   "Kellan's Lightblades": '"Deals 3 damage to target attacking or blocking creature. If this spell was bargained, destroy that creature instead": not verified (in a kernel scenario aimed at an attacking creature neither happened)',
   // Kernel scenarios (scripts/sim-playtest-sonnet-b-test.js) check every sentence of these three, but the card pass cannot yet reach one part, so by the coverage rule they stay flagged
   'Subira, Tulzidi Caravanner': 'every sentence is checked by a kernel scenario, but the card pass never reaches the "draw a card" part (needs a creature that deals combat damage to a player), so it is not proved to run there',
@@ -11514,7 +11530,7 @@ function attachedAway(g, src, filter) { return !!(src.attachedTo && src.attached
 /** "…, you may have ~ deal that much damage to any target. Do this only once each turn." (She-Hulk): the limit is on doing it. */
 function doOnceEachTurn(rec) { return !!(rec.a && /\bdo this only once each turn\b/i.test(rec.a.text || '')); }
 /** EV2 step 3: cards whose explore, exploit or "searches their library" parts a kernel scenario has played (scripts/sim-playtest-ev2-test.js). */
-const ACTION_VERIFIED = new Set(['Amalia Benavides Aguirre', 'Profaner of the Dead' /* T326: scripts/sim-part-t326-test.js */, "Prishe's Wanderings" /* T326: scripts/sim-part-t326-test.js */, 'Subterranean Schooner' /* T326 day B: scripts/sim-part-t326-test.js */, 'Over the Edge' /* T222: scripts/sim-part-t222-test.js */, 'Hakbal of the Surging Soul' /* T96: scripts/sim-playtest-ev2-actions-test.js */, 'Overcharged Amalgam' /* T104: scripts/sim-playtest-ev2-actions-test.js */, 'Merfolk Branchwalker', 'Jadelight Ranger', 'Jadelight Spelunker', 'Wildgrowth Walker', 'Merfolk Cave-Diver',
+const ACTION_VERIFIED = new Set(['Defossilize' /* T326 batch I: scripts/sim-part-t326-test.js, the returned creature explores twice */, 'Amalia Benavides Aguirre', 'Profaner of the Dead' /* T326: scripts/sim-part-t326-test.js */, "Prishe's Wanderings" /* T326: scripts/sim-part-t326-test.js */, 'Subterranean Schooner' /* T326 day B: scripts/sim-part-t326-test.js */, 'Over the Edge' /* T222: scripts/sim-part-t222-test.js */, 'Hakbal of the Surging Soul' /* T96: scripts/sim-playtest-ev2-actions-test.js */, 'Overcharged Amalgam' /* T104: scripts/sim-playtest-ev2-actions-test.js */, 'Merfolk Branchwalker', 'Jadelight Ranger', 'Jadelight Spelunker', 'Wildgrowth Walker', 'Merfolk Cave-Diver',
   'Astrid Peth' /* T213: scripts/sim-part-t213-test.js */, 'Lurking Chupacabra', 'Nicanzil, Current Conductor', 'Path of Discovery', 'Captain Kathryn Janeway', 'Enter the Unknown', "Miner's Guidewing",
   'Seeker of Sunlight', 'River Herald Scout', 'Pathfinding Axejaw', "Ixalli's Diviner", "Queen's Agent", "Tishana's Wayfinder", 'Siren Lookout',
   "Seekers' Squire", "Kinjalli's Dawnrunner", 'River Herald Guide', 'Brazen Buccaneers', 'Sunrise Seeker', 'Emissary of Sunrise', 'Cenote Scout',

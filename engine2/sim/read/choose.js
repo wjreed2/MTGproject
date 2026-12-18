@@ -231,6 +231,11 @@ function readWords(w, e, a, def) {
   // T215: "… gains your choice of vigilance, lifelink, or indestructible …" (Gideon Blackblade): the grant_keyword beside it reads
   // the choice (read/grant_keyword.js form 'choice': effects.js asks the pilot or the person); this restates it
   if ((m0 => m0 && a && Array.isArray(a.effects) && a.effects.some(x => x && x.op === 'grant_keyword' && (x.rd || require('./grant_keyword').read(x, a, def)) && x.rd.form === 'choice' && !x.rd.unread && x.rd.choice.length === m0[1].split(/,? or |, /).length && m0[1].split(/,? or |, /).every(k => x.rd.choice.some(c => c.kw === k.trim()))))(/^your choice of ([a-z, ]+?)\.?$/.exec(t))) return { form: 'by', by: 'grant_keyword' };
+  // T326 (Coin of Fate): "An opponent chooses one of the exiled cards." the reanimate's choice (read/reanimate.js coin_split)
+  if (/^an opponent chooses one of the exiled cards$/.test(t) && /\ban opponent chooses one of the exiled cards\. you put that card on the bottom of your library and return the other to the battlefield tapped\b/.test(at)) return { form: 'by', by: 'reanimate' };
+  // T326 (Fell Beast's Shriek): "Each opponent chooses a creature they control. Tap and goad the chosen creatures.": the tap's
+  // own reading makes the choices (read/tap.js 'opp_choice'; the goad acts on what it tapped)
+  if (/^each opponent chooses a creature they control$/.test(t) && /\beach opponent chooses a creature they control\. tap and goad the chosen creatures\b/.test(at)) return { form: 'by', by: 'tap' };
   // T72: "You may choose new targets for it." after "Gain control of target … spell." (Commandeer): the gain_control's own
   // reading asks it (read/gain_control.js form 'spell', newTargets 'may'; effects.js stealSpell)
   if (/^you may choose new targets for it$/.test(t) && a && Array.isArray(a.effects) && /\bgain control of target (?:[a-z]+ )?spell\b/.test(at)) {
@@ -345,6 +350,9 @@ function read(e, a, def) {
   // piles. Only creatures in the pile of their choice can attack this turn.": effects.js choose 'pile_attack' does both sentences (the
   // restriction after it is read 'by' it)
   if (/^separate all creatures that player controls into two piles\.?$/.test(w) && PILE_ATTACK.test(lc(a && a.text))) { e.rd = { key, form: 'pile_attack' }; return e.rd; }
+  // T326 (Prismatic Strands): "Prevent all damage that sources of the color of your choice would deal this turn.": the colour is the
+  // prevention's own, chosen as its shield is made (read/prevent_damage.js from colourNow; effects.js sh.colour)
+  if (/^prevent all damage that sources of the colou?r of your choice would deal this turn\.?$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage')) { e.rd = { key, form: 'by', by: 'prevent_damage' }; return e.rd; }
   const rd = Object.assign(readWords(w, e, a, def), { key });
   // what the choice is for: an effect after it that harms what has the chosen quality (Sudden Demise, Kindred Dominance's
   // "aren't of": no) — the AI then names the opponents' colour or type (pilot.chooseColor / chooseCreatureType)

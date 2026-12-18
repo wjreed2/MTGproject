@@ -66,6 +66,8 @@ function classify(e, rd, w0, at, a, def) {
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // T326 (Coin of Fate): "You put that card on the bottom of your library and return the other …": the reanimate's (read/reanimate.js coin_split)
+  if (/^you put that card on the bottom of your library$/.test(w) && /\ban opponent chooses one of the exiled cards\. you put that card on the bottom of your library and return the other to the battlefield tapped\b/.test(lc(at || ''))) return set('by', { by: 'reanimate' });
   // T326 (Ancestral Knowledge): "shuffle your library" on its own: nothing put into it, the library shuffled
   if (/^shuffle your library$/.test(w)) return set('shuffle_lib', { pos: 'shuffle' });
   // T326 (The Three Seasons): "Choose three cards in each graveyard. Their owners shuffle those cards into their libraries.": not

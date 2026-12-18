@@ -130,6 +130,35 @@ function classify(e, rd, w0, at, a, def) {
   const untilOwn = e.condition && /^until (?:you reveal an? [a-z ]+? card|(?:x|two|three|four|five) land cards are revealed)$/i.test(String(e.condition.text || '').trim().replace(/\.$/, '')) && lc(e.text || w0 || "").includes(lc(e.condition.text).trim().replace(/\.$/, ""));
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); if ((form === 'until' || (form === 'by' && rd.by === 'mill')) && untilOwn) rd.condRead = true; return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // T326 (Mirror-Mad Phantasm): "… shuffles it into their library. If that player does, they reveal cards from the top of that library
+  // until a card named <this card> is revealed. The player puts that card onto the battlefield and all other cards revealed this way into
+  // their graveyard.": the owner reveals until a card with this card's name, puts it onto the battlefield (effects.js peek
+  // 'until_named_self'); the rest are the mill's ('looked'), the put the play_from_zone's words for this one
+  { const nm = /\bshuffles it into their library\. if that player does, they reveal cards from the top of that library until a card named ([a-z0-9' ,-]+|~) is revealed\. the player puts that card onto the battlefield and all other cards revealed this way into their graveyard\b/.exec(lc(at || ''));
+    if (nm && def && (lc(String(def.name)) === nm[1] || nm[1] === '~') && /^if that player does, they reveal cards from the top of that library until a card named (?:[a-z0-9' ,-]+|~) is revealed$/.test(lc(w0 || '').replace(/\.$/, '').trim())) return set('until_named_self'); }
+  // T326 (Thunderous Debut): "Look at the top twenty cards … You may reveal up to two creature cards from among them. If this spell was
+  // bargained, put the revealed cards onto the battlefield. Otherwise, put the revealed cards into your hand. Then shuffle.": the
+  // picks kept for the put after it (effects.js peek 'pick_reveal', ctx.revealPicks; read/search_library.js revealed_to)
+  { const dm = /\blook at the top (\w+) cards of your library\. you may reveal up to (one|two|three) (creature|artifact|land) cards from among them\. if this spell was bargained, put the revealed cards onto the battlefield\. otherwise, put the revealed cards into your hand\. then shuffle\b/.exec(lc(at || ''));
+    const N = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, ten: 10, twenty: 20 };
+    if (dm && N[dm[1]] && /^(?:you may )?reveal up to (?:one|two|three) [a-z]+ cards from among them$/.test(lc(w0 || '').replace(/\.$/, '').trim())) return set('pick_reveal', { n: N[dm[1]], k: N[dm[2]], type: dm[3] }); }
+  // T326 (Knight-Errant of Eos): "You may reveal up to two creature cards with mana value X or less from among them, where X is the
+  // number of creatures that convoked this creature. Put the revealed cards into your hand, then shuffle." after "look at the top N":
+  // the picks to hand, the library shuffled (effects.js peek 'convoke_pick'; obj.convokedWith from Game#cast)
+  { const cm = /^(?:you may )?reveal up to (one|two|three) (creature|artifact|land) cards? with mana value x or less from among them, where x is the number of creatures that convoked this creature\. put the revealed cards? into your hand, then shuffle$/.exec(lc(w0 || '').replace(/\.$/, '').trim());
+    const tm = cm && /\blook at the top (\w+) cards of your library\./.exec(lc(at || ''));
+    const N = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
+    if (cm && tm && N[tm[1]]) return set('convoke_pick', { n: N[tm[1]], k: N[cm[1]], type: cm[2] }); }
+  // T326 (Munda, Ambush Leader): "you may look at the top four cards of your library. If you do, reveal any number of Ally cards from
+  // among them, then put those cards on top of your library in any order and the rest on the bottom in any order.": one step,
+  // the reveal's (effects.js peek 'keep_top': the look asked, the cards of the kind kept on top, the rest to the bottom); its other parts by it
+  { const km = /\byou may look at the top (\w+) cards of your library\. if you do, reveal any number of ([a-z]+) cards from among them, then put those cards on top of your library in any order and the rest on the bottom in any order\b/.exec(lc(at || ''));
+    const nn = km && ({ two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 })[km[1]];
+    if (nn) {
+      const ww = lc(w0 || '').replace(/\.$/, '').trim();
+      if (e.op === 'reveal' && new RegExp('^reveal any number of ' + km[2] + ' cards from among them$').test(ww)) return set('keep_top', { n: nn, sub: km[2], may: true });
+      if (e.op === 'look_at' && /^(?:you may look at the top \w+ cards of your library|put those cards on top of your library in any order|(?:and )?the rest on the bottom in any order)$/.test(ww)) return set('by', { by: 'reveal' });
+    } }
   // T225: the transmute ability's own reveal step, filed with no words beside its search (Perplex): the search reveals what it
   // finds (read/search_library.js reads the keyword's reminder)
   if (!w && /^transmute\b/.test(lc(at)) && listOf(a && a.effects, []).some(x => x !== e && x.op === 'search_library')) { const k = require('./keyword').kw(def, 'transmute'); if (k && !k.unread) return set('by', { by: 'search' }); }

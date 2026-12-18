@@ -2199,7 +2199,7 @@ function kwActLines(name) {
         if (optEv && /^as an additional cost to cast this spell, you may collect evidence \d+\.?$/.test(t)) continue;
         if (optEv && !/\bcollect evidence\b/.test(t.replace(/\bif evidence was collected\b/g, '')) && /\bif evidence was collected\b/.test(t)) continue;
       }
-      const m = new RegExp('\\byou may (' + word + '(?: (\\d+))?)\\. (?:if|when) you do\\b').exec(t);
+      const m = new RegExp('\\byou may (?:exile it and )?(' + word + '(?: (\\d+))?)\\. (?:if|when) you do\\b').exec(t);   // (T326: Lamplight Phoenix's "exile it and")
       if (m && !/\bevidence was collected\b|\bwhenever you (?:forage|collect evidence)\b/.test(t)) {
         RB = RB || require('./branch');
         if (branches.some(e => { const rd = RB.read(e.condition); return rd && rd.k === 'kwact' && rd.act === act && (act === 'forage' || rd.n === +m[2]); })) continue;
@@ -2400,6 +2400,8 @@ function convokedRefsRead(def, lines) {
   const effs = effectsOf(def);
   for (const l of refs) {
     if (/\beach creature that convoked this spell connives\b/i.test(l)) continue;
+    // T326 (Knight-Errant of Eos): "… with mana value X or less …, where X is the number of creatures that convoked this creature" (read/reveal.js convoke_pick)
+    if (/\bwhere x is the number of creatures that convoked this creature\b/i.test(l) && effs.some(e => e.op === 'reveal' && e.rd && e.rd.form === 'convoke_pick')) continue;
     if (/\bexile all creatures except those that share a creature type with a creature that convoked this spell\b/i.test(l) && effs.some(e => require('./exile').convokeShare(e))) continue;   // T195: read/exile.js, filter.js
     // T213: "This creature enters with two +1/+1 counters on it for each creature that convoked it." (Ancient Imperiosaur): the
     // amount reader's 'convoked' count (filter.js, obj.convokedWith), where the data's put_counter carries that amount

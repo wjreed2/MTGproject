@@ -25,7 +25,7 @@ const hasSub = (h, o, s) => (o.zone === 'battlefield' ? F.hasSub(h, o, s) : (o.d
 /** The turn shields still in force. */
 function temp(g) {
   const S = store(g), k = turnOf(g);
-  const live = s => !s.gone && (s.untilSeq != null ? (s.h.turnSeq || 0) === s.untilSeq : s.until === k);   // 'next': until its maker's next turn
+  const live = s => !s.gone && (s.whileSrc ? s.whileSrc() : s.untilSeq != null ? (s.h.turnSeq || 0) === s.untilSeq : s.until === k);   // (T326: src_bf, while its source stays)   // 'next': until its maker's next turn
   if (S.shields && S.shields.some(s => !live(s))) S.shields = S.shields.filter(live);
   return S.shields || [];
 }
@@ -34,6 +34,7 @@ function add(g, sh) {
   const S = store(g);
   sh.until = turnOf(g); sh.temp = true;
   if (sh.rd && sh.rd.dur === 'next') sh.untilSeq = g.turnSeq || 0;
+  if (sh.rd && sh.rd.dur === 'src_bf') sh.whileSrc = F.whileFn(g, 'src_bf', sh.obj);
   S.shields = temp(g).concat([sh]);
   return sh;
 }
@@ -108,6 +109,7 @@ function fromFits(g, sh, src) {
   if (f.ctl === 'opp' && sc === h) return false;
   if (f.spell && src.zone === 'battlefield') return false;
   if (f.colours && !f.colours.some(c => coloursOf(src).includes(c))) return false;
+  if (f.colourNow && !(sh.colour && coloursOf(src).includes(sh.colour))) return false;   // T326 (Prismatic Strands: the colour chosen as it resolved)
   if (f.chosenColour && !(sh.obj && sh.obj.chosenColor && coloursOf(src).includes(sh.obj.chosenColor))) return false;
   if (f.types && !f.types.some(t => hasType(sc, src, t))) return false;
   if (f.creature && !hasType(sc, src, 'creature')) return false;
