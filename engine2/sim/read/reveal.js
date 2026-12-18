@@ -478,7 +478,14 @@ function classify(e, rd, w0, at, a, def) {
       const toGy = k => L[k] && L[k].op === 'mill' && /^that player puts the (?:rest of the )?revealed cards into their graveyard$/.test(wd(k));
       const mid = k => L[k] && ((L[k].op === 'reanimate' && /^put that card onto the battlefield under your control$/.test(wd(k)))
         || (L[k].op === 'pump' && /^the creature gets \+\d+\/\+\d+ until end of turn for each card revealed this way$/.test(wd(k))));
-      if (!shareRemoved && i >= 0 && (whose === 'that' || whose === 'defending') && mid(i + 1) && toGy(i + 2)) return set('until', { whose, find: { alts: d.alts }, want: 1, pub: true }); }
+      if (!shareRemoved && i >= 0 && (whose === 'that' || whose === 'defending') && mid(i + 1) && toGy(i + 2)) return set('until', { whose, find: { alts: d.alts }, want: 1, pub: true });
+      // T326 (Telemin Performance: "Target opponent reveals cards … until they reveal a creature card. That player puts all noncreature
+      // cards revealed this way into their graveyard, then you put the creature card onto the battlefield under your control."): the
+      // other order, the graveyard step naming every card but the found one (read/mill.js 'rest_but_hit'; read/reanimate.js 'reveal_hit')
+      const kw = lc(m[3] || m[5]).trim();
+      const toGyNon = k => L[k] && L[k].op === 'mill' && wd(k) === 'that player puts all non' + kw + ' cards revealed this way into their graveyard';
+      const midThen = k => L[k] && L[k].op === 'reanimate' && wd(k) === 'then you put the ' + kw + ' card onto the battlefield under your control';
+      if (!shareRemoved && i >= 0 && (whose === 'aim' || whose === 'that') && /^[a-z]+$/.test(kw) && toGyNon(i + 1) && midThen(i + 2)) return set('until', { whose, find: { alts: d.alts }, want: 1, pub: true }); }
     if (whose === 'defending') return unread(w);
     const restOf = s => (/^(?:then )?shuffles? (?:all other cards revealed this way|the rest|all the other revealed cards) into (?:their|its owner's) library$/.test(s) ? 'shuffle'
       : /^(?:then |and )?(?:puts? )?the rest on the bottom of their library in any order$/.test(s) ? 'bottom_any'

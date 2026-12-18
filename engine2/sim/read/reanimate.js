@@ -258,7 +258,8 @@ function fromOf(s, e) {
 function objectOf(rd, o) {
   let m;
   if ((m = /^(?:this card|this creature|this permanent|this artifact|this enchantment|this land|this aura|this vehicle|this saga|~)$/.exec(o))) { rd.obj = 'self'; return true; }
-  if (/^the first card$/.test(o)) { rd.obj = 'that'; return true; }   // T326 batch 11 (Lifeline): "the first card" is the creature that died, the event's card
+  if (/^the first card$/.test(o)) { rd.obj = 'that'; return true; }
+  if ((m = /^the (creature|artifact|enchantment|land|planeswalker|instant|sorcery) card$/.exec(o))) { rd.obj = 'that'; rd.theKind = m[1]; return true; }   // T326 (Telemin Performance): read only after its reveal-until (below, 'reveal_hit')   // T326 batch 11 (Lifeline): "the first card" is the creature that died, the event's card
   if (/^(?:it|them|the card|each of them|her|him)$/.test(o) || !/^that many /.test(o) && /^(?:that|those) (?:[a-z-]+ )*(?:card|cards|creature|creatures|permanent|permanents|land|lands|artifact|artifacts|aura|enchantment|vampire|spirit)$/.test(o)) { rd.obj = 'that'; return true; }
   if (/^(?:one|two) of (?:them|those cards)(?: with mana value \d+ or less)?$/.test(o)) { rd.obj = 'pick'; rd.n = num(o.split(' ')[0]); rd.milled = true; return fil(rd, o.replace(/^\w+ of (?:them|those cards) ?/, '')); }
   if (/^(?:the exiled card|the exiled cards|the exiled permanent|that exiled card|each card exiled with (?:it|this [a-z]+)|all cards exiled with (?:it|this [a-z]+)|the card exiled with (?:it|this [a-z]+)|each other card exiled with this [a-z]+|all (?:other )?cards exiled with [a-z ,'-]+)$/.test(o)) { rd.obj = 'exiled'; return true; }
@@ -682,6 +683,13 @@ function classify(e, rd, w, at, def, a) {
 
   // ── which form ──
   const anaph = rd.obj === 'that';
+  // T326 (Telemin Performance): "then you put the creature card onto the battlefield under your control" after the reveal-until a
+  // creature card and the graveyard step for the others (read/reveal.js 'until'): the card found
+  { const tm = /^then you put the ([a-z]+) card onto the battlefield under your control$/.exec(w);
+    if (tm) { const L = listOf(a && a.effects, []), i = L.indexOf(e), p = i > 1 ? L[i - 2] : null, q = i > 0 ? L[i - 1] : null;
+      if (rd.theKind === tm[1] && p && p.op === 'reveal' && q && q.op === 'mill' && new RegExp('^(?:target opponent|target player|that player) reveals cards from the top of their library until they reveal an? ' + tm[1] + ' card\\.?$').test(lc(p.text).trim())) { rd.form = 'reveal_hit'; rd.control = 'you'; return; } }
+    // ("the <type> card" read nowhere else: no other card's step to stand for)
+    if (rd.theKind) { rd.form = 'unread'; rd.unread = 'object: the ' + rd.theKind + ' card'; return; } }
   if (rd.obj === 'self' || (f.or_self && !f.types && !f.sub && !f.text && rd.obj !== 'that')) {
     rd.form = 'self';
     // T89: "exile this creature. Return this creature to the battlefield … at the beginning of the next end step" (Saltskitter):

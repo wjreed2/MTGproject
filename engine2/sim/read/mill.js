@@ -161,6 +161,10 @@ function classify(e, rd, w0, a, def) {
   w = w.replace(/^(?:that player|the player|they) puts /, 'put ').replace(/^puts /, 'put ').replace(/^put (?:one|two|a card|up to (?:one|two)) of (?:them|those cards) into your hand and (?=the rest |the other )/, 'put ');
   let m;
   if ((m = /^(?:(you may) )?(?:put |puts )?(all other cards revealed this way|all cards revealed this way|all cards revealed this way that weren't put onto the battlefield|the revealed cards|the rest(?: of the revealed cards)?|the other(?: pile)?|the others|the rest of them) into (?:your|their|that player's|its owner's|their owners') graveyards?$/.exec(w))) return set('looked', { which: 'rest', may: !!m[1] });
+  // T326 (Telemin Performance): "That player puts all noncreature cards revealed this way into their graveyard" right after a
+  // reveal-until a creature card: every revealed card but the one found (that one is the next step's)
+  if ((m = /^put all non([a-z]+) cards revealed this way into their graveyard$/.exec(w))) { const same = y => y === e || (y && y.op === e.op && y.text === e.text), own = a && listOf(a.effects, []).some(same) ? a : ((def && def.abilities) || []).find(x => x && listOf(x.effects, []).some(same)), L = listOf(own && own.effects, []), p = L[L.findIndex(same) - 1];   // (a spell's step read as it resolves: its ability from the card)
+    if (p && p.op === 'reveal' && new RegExp('^(?:target opponent|target player|that player) reveals cards from the top of their library until they reveal an? ' + m[1] + ' card\\.?$').test(lc(p.text).trim())) return set('looked', { which: 'rest_but_hit', may: false }); }
   if ((m = /^(?:(you may) )?put (it|that card|them|those cards) into (?:your|their|that player's|its owner's) graveyard$/.exec(w)) && !(e.zone_from === 'exile')) return set('looked', { which: m[2] === 'it' || m[2] === 'that card' ? 'it' : 'rest', may: !!m[1] });
   // "put one back and the rest into that player's graveyard" (Dimir Charm): the looker keeps `n` on top, the rest go
   if ((m = /^put (one|two) back and the rest into (?:your|their|that player's) graveyard$/.exec(w))) return set('looked', { which: 'keep', n: num(m[1]), may: false });

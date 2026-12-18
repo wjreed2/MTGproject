@@ -17743,5 +17743,22 @@ for (const mode of [0, 1]) row(`Tetsuo, Imperial Champion: equipped with a mana 
   }
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Telemin Performance: "Target opponent reveals cards from the top of their library until they reveal a creature card. That player
+// puts all noncreature cards revealed this way into their graveyard, then you put the creature card onto the battlefield under your
+// control." (read/reveal.js 'until' aim; read/mill.js 'rest_but_hit'; read/reanimate.js 'reveal_hit'))
+console.log("Telemin Performance: op's Shock and Island to the graveyard, op's Grizzly Bears onto my battlefield");
+row("Telemin Performance: the noncreature cards to op's graveyard, the creature under my control", () => {
+  const H = mk({ me: ['Telemin Performance'], op: ['Shock', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op');
+  const lib = h.you.library, take = n => { const o = H.find('op:' + n); if (o.zone !== 'library') { h.move(o, 'library'); h.flush(); } lib.splice(lib.indexOf(o), 1); return o; };
+  const sh = take('Shock'), gb = take('Grizzly Bears'), isl = lib.find(x => x.def.isLand); lib.splice(lib.indexOf(isl), 1);
+  lib.unshift(sh, isl, gb);
+  const gy0 = h.you.graveyard.length;
+  H.cast('me:Telemin Performance', { pool: ['U', 'U', 'U', 'C', 'C'], aim: 'player:op' });
+  check('Grizzly Bears on my battlefield', g.bf.some(o => o.def.name === 'Grizzly Bears'), H.log(/./, 10));
+  check("Shock and the land in op's graveyard", h.you.graveyard.length === gy0 + 2 && h.you.graveyard.some(o => o.def.name === 'Shock'), [gy0, h.you.graveyard.map(o => o.def.name)]);
+  check("op's library two cards shorter plus the Bears", !h.you.library.includes(gb) && !h.you.library.includes(sh));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
