@@ -16587,8 +16587,9 @@ function runList0(g, list, ctx) {
       ctx.prevDid = true; any = true; break;
     }
     // T326 (Synthetic Destiny): "<effects>. At the beginning of the next end step, <the rest>" on a spell: the rest (this effect on)
-    // is one delayed trigger (603.7) run then with this ctx (the count the effects before it took: ctx.amount)
-    if (!ctx.announcing && !ctx.laterNext && list.indexOf(e) > 0 && /^at the beginning of the next end step, /i.test(String(e.text || '')) && /\. at the beginning of the next end step, [^.]*\.?$/i.test(String(ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || (ctx.spell && ctx.src && ctx.src.def && ctx.src.def.text) || ''))) {   // (the rest of the ability is that one sentence)
+    // is one delayed trigger (603.7) run then with this ctx (the count the effects before it took: ctx.amount). (One effect alone:
+    // the delayed effect below.)
+    if (!ctx.announcing && !ctx.laterNext && list.indexOf(e) > 0 && list.indexOf(e) < list.length - 1 && /^at the beginning of the next end step, /i.test(String(e.text || '')) && /\. at the beginning of the next end step, [^.]*\.?$/i.test(String(ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || (ctx.spell && ctx.src && ctx.src.def && ctx.src.def.text) || ''))) {   // (the rest of the ability is that one sentence)
       const now = e, rest = list.slice(list.indexOf(e) + 1);   // (its reading keeps the timing words: read/reveal.js)
       g.note('    at the beginning of the next end step: ' + String(e.text).replace(/^at the beginning of the next end step, /i, '').slice(0, 80));
       later(g, ctx, 'end', () => { ctx.prevDid = undefined; ctx.laterNext = true; run(g, [now].concat(rest), ctx); });
