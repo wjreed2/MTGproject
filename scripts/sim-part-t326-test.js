@@ -18029,5 +18029,22 @@ for (const big of [true, false]) row('Kraven the Hunter: ' + (big ? "op's greate
   } else check('no trigger', g.you.hand.length === h0 && !((kr.counters || {})['+1/+1'] > 0), [g.you.hand.length, H.log(/Kraven/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Invader Parasite: "Imprint — When this creature enters, exile target land. / Whenever a land an opponent controls with the same name
+// as the exiled card enters, this creature deals 2 damage to that player." (read/trigger_etb.js adj.sameExiled))
+console.log("Invader Parasite: exiles op's Forest; another Forest enters for op: 2 damage to op; a Plains: nothing");
+row('Invader Parasite: a land with the exiled land\'s name enters: 2 damage to its controller', () => {
+  const H = mk({ me: ['Invader Parasite'], op: ['Forest', 'Forest', 'Plains'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const f1 = H.put('op:Forest'); H.settle();
+  H.cast('me:Invader Parasite', { pool: ['R', 'R', 'C', 'C', 'C'], aim: 'op:Forest' }); H.settle();
+  check("op's Forest exiled", f1.zone === 'exile', [f1.zone, H.log(/Parasite|exile/i, 6)]);
+  const l0 = o.you.life;
+  const pl = o.you.library.find(x => x.def.name === 'Plains') || H.find('op:Plains'); o.move(pl, 'battlefield'); H.settle();
+  check('a Plains: no damage', o.you.life === l0, [l0, o.you.life]);
+  const f2 = o.you.library.find(x => x.def.name === 'Forest' && x !== f1) || o.you.hand.find(x => x.def.name === 'Forest');
+  check('another Forest available', !!f2);
+  if (f2) { o.move(f2, 'battlefield'); H.settle(); }
+  check('a Forest: op took 2', o.you.life === l0 - 2, [l0, o.you.life, H.log(/Parasite|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

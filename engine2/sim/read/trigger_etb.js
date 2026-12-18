@@ -207,6 +207,9 @@ function readHead(text, def) {
   else if (/^(?:your commander|a commander you control|one or more commanders you control)$/.test(s)) { rd.alts = [{ noun: 'permanent', all: [] }]; rd.adj.commander = true; rd.whose = 'you'; if (/one or more/.test(s)) rd.n = 'some'; return rd; }
   else return { unread: (m[1] + ' ' + subj + ' enters').slice(0, 120) };
   if (/^(?:your commander|a commander)$/.test(s.replace(/ you control$/, ''))) { rd.alts = [{ noun: 'permanent', all: [] }]; rd.adj.commander = true; rd.whose = 'you'; return rd; }
+  // T326 batch K (Invader Parasite): "a land an opponent controls with the same name as the exiled card": the card exiled with
+  // this permanent (imprint; objFits1 sameExiled)
+  { const sm = /^(.+?) with the same name as the exiled card$/.exec(s); if (sm) { s = sm[1]; rd.adj.sameExiled = true; } }
   const f = readFilter(s);
   if (f.unread) return { unread: (m[1] + ' ' + subj + ' enters').slice(0, 120) };
   rd.alts = f.alts; Object.assign(rd.adj, f.adj);
@@ -313,6 +316,7 @@ function objFits1(G, rd, o, src, F) {
   if (a.dfc && !d.backDef && !o.frontDef) return false;
   if (a.commander && !o.isCommander) return false;
   if (a.named && lc(d.name) !== a.named && lc(d.name).split(',')[0] !== a.named) return false;
+  if (a.sameExiled) { if (!src) return false; const ex = (G.table ? G.table.games : [G]).flatMap(h => h.you.exile.filter(x => x.exiledWith === src)).concat(src.imprinted && src.imprinted.zone === 'exile' ? [src.imprinted] : []); if (!ex.some(x => x.def.name === d.name)) return false; }
   if (a.untapped && o.tapped) return false;
   if (a.tapped && !o.tapped) return false;
   const cols = (G.chars(o).colors) || d.colors || [];
