@@ -653,7 +653,10 @@ console.log('reading check');
   const L = require('./playtest-card-lock');
   const morph = (line) => ({ name: 'Test Morph', keywords: new Map([['morph', null]]), text: line, abilities: [] });
   check('Morph {2}{U} is keyword:morph only', !L.partsOf(morph('Morph {2}{U}')).has('words:keyword:morph') && L.partsOf(morph('Morph {2}{U}')).has('keyword:morph'), [...L.partsOf(morph('Morph {2}{U}'))]);
-  check('Morph\u2014Reveal a blue card is words:keyword:morph', L.partsOf(morph('Morph\u2014Reveal a blue card in your hand.')).has('words:keyword:morph'));
+  // T326 (Temur Charger, Dragon's Eye Savants): a coloured card revealed from the hand is a cost part (cards.js parseOptCost 'reveal';
+  // sim-part-t326 rows turn them face up); a card of a creature type revealed is not
+  check('Morph\u2014Reveal a blue card is keyword:morph only', !L.partsOf(morph('Morph\u2014Reveal a blue card in your hand.')).has('words:keyword:morph'), [...L.partsOf(morph('Morph\u2014Reveal a blue card in your hand.'))]);
+  check('Morph\u2014Reveal a Dragon card is words:keyword:morph', L.partsOf(morph('Morph\u2014Reveal a Dragon card in your hand.')).has('words:keyword:morph'));
   check('Morph {X}{B}{B} is words:keyword:morph', L.partsOf(morph('Morph {X}{B}{B}')).has('words:keyword:morph'));
   const dis = { name: 'Test Disguise', keywords: new Map([['disguise', null]]), text: 'Disguise {5}{R}. This cost is reduced by {1} for each instant and sorcery card in your graveyard.', abilities: [] };
   check('a reduced disguise cost is words:keyword:disguise', L.partsOf(dis).has('words:keyword:disguise'));
