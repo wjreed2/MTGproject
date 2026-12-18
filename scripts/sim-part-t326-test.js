@@ -17603,5 +17603,18 @@ row('Pinnacle Starcage: exile the small ones, then trade them for Robots', () =>
   check('both in the graveyard, two Robots, Starcage gone', o.you.graveyard.some(c => c.def.name === 'Llanowar Elves') && o.you.graveyard.some(c => c.def.name === 'Bonesplitter') && robots === 2 && !g.bf.some(c => c.def.name === 'Pinnacle Starcage'), [robots, o.you.graveyard.map(c => c.def.name), H.log(/Starcage|Robot|graveyard/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Mirror-Mad Phantasm: "{1}{U}: This creature's owner shuffles it into their library. If that player does, they reveal cards from the
+// top of that library until a card named Mirror-Mad Phantasm is revealed. The player puts that card onto the battlefield and all
+// other cards revealed this way into their graveyard." (read/reveal.js until_named_self; mill 'looked'))
+console.log("Mirror-Mad Phantasm: shuffled in, back onto the battlefield, every card revealed before it into the graveyard");
+row('Mirror-Mad Phantasm: back onto the battlefield, the cards above it milled', () => {
+  const H = mk({ me: ['Mirror-Mad Phantasm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Mirror-Mad Phantasm'); H.settle();
+  const lib0 = g.you.library.length, gy0 = g.you.graveyard.length;
+  H.activate('me:Mirror-Mad Phantasm', 0, { keepTurn: true, pool: ['U', 'C'] });
+  const back = g.bf.some(c => c.def.name === 'Mirror-Mad Phantasm'), milled = g.you.graveyard.length - gy0;
+  check('back on the battlefield, the library lost exactly the milled cards', back && g.you.library.length === lib0 - milled && g.you.graveyard.every(c => c.def.name !== 'Mirror-Mad Phantasm'), [back, lib0, g.you.library.length, milled, H.log(/Phantasm|reveals|graveyard/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

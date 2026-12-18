@@ -12187,6 +12187,18 @@ function peek(g, e, ctx) {
   if (rd.form === 'exile_until') return ctx.announcing ? false : exileUntilTheirs(g, e, rd, ctx);   // T177: Tibalt's Trickery
   if (rd.form === 'duel') return duelReveal(g, e, rd, ctx);   // T217: Keen Duelist, Parker Luck
   if (rd.form === 'pick') return ctx.announcing ? false : pickLooked(g, e, Object.assign({}, rd, { form: rd.pick, may: rd.pickMay }), ctx);
+  if (rd.form === 'until_named_self') {   // T326 (Mirror-Mad Phantasm; read/reveal.js): its owner reveals from the top until a card with its name, that card onto the battlefield
+    if (ctx.announcing || !ctx.src) return false;
+    const nm = ctx.src.def.name, H = (g.table ? g.table.games : [g]).find(h => h.you.library.includes(ctx.src)) || null;
+    if (!H) return false;   // (not shuffled in: "if that player does")
+    const shown = []; let hit = null;
+    for (const c of H.you.library.slice()) { shown.push(c); if (c.def.name === nm) { hit = c; break; } }
+    H.revealed(shown, 'library');
+    H.note(`    reveals ${shown.length} card${shown.length === 1 ? '' : 's'}${hit ? ', to ' + hit.def.name : ''}`);
+    if (hit) H.move(hit, 'battlefield');
+    ctx.revealed = shown.filter(o => o !== hit); ctx.revealHit = hit; ctx.last = hit ? [hit] : [];
+    return true;
+  }
   if (rd.form === 'pick_reveal') {   // T326 (Thunderous Debut; read/reveal.js): up to k of the type among the top n, revealed; the put after it moves them
     if (ctx.announcing) return false;
     const seen = g.you.library.slice(0, rd.n); g.looked(seen, 'library', g);

@@ -130,6 +130,12 @@ function classify(e, rd, w0, at, a, def) {
   const untilOwn = e.condition && /^until (?:you reveal an? [a-z ]+? card|(?:x|two|three|four|five) land cards are revealed)$/i.test(String(e.condition.text || '').trim().replace(/\.$/, '')) && lc(e.text || w0 || "").includes(lc(e.condition.text).trim().replace(/\.$/, ""));
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); if ((form === 'until' || (form === 'by' && rd.by === 'mill')) && untilOwn) rd.condRead = true; return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // T326 (Mirror-Mad Phantasm): "… shuffles it into their library. If that player does, they reveal cards from the top of that library
+  // until a card named <this card> is revealed. The player puts that card onto the battlefield and all other cards revealed this way into
+  // their graveyard.": the owner reveals until a card with this card's name, puts it onto the battlefield (effects.js peek
+  // 'until_named_self'); the rest are the mill's ('looked'), the put the play_from_zone's words for this one
+  { const nm = /\bshuffles it into their library\. if that player does, they reveal cards from the top of that library until a card named ([a-z0-9' ,-]+|~) is revealed\. the player puts that card onto the battlefield and all other cards revealed this way into their graveyard\b/.exec(lc(at || ''));
+    if (nm && def && (lc(String(def.name)) === nm[1] || nm[1] === '~') && /^if that player does, they reveal cards from the top of that library until a card named (?:[a-z0-9' ,-]+|~) is revealed$/.test(lc(w0 || '').replace(/\.$/, '').trim())) return set('until_named_self'); }
   // T326 (Thunderous Debut): "Look at the top twenty cards … You may reveal up to two creature cards from among them. If this spell was
   // bargained, put the revealed cards onto the battlefield. Otherwise, put the revealed cards into your hand. Then shuffle.": the
   // picks kept for the put after it (effects.js peek 'pick_reveal', ctx.revealPicks; read/search_library.js revealed_to)
