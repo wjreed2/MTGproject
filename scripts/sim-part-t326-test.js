@@ -17724,5 +17724,24 @@ row('Lo and Li, Royal Advisors: a counter for an opponent\'s mill and for a disc
   check('op discards a card: one more', cnt() === 2, [cnt(), H.log(/./, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Tetsuo, Imperial Champion: "Whenever Tetsuo attacks, if it's equipped, choose one — • Tetsuo deals damage equal to the greatest
+// mana value among Equipment attached to it to any target. • You may cast an instant or sorcery spell from your hand with mana
+// value less than or equal to the greatest mana value among Equipment attached to Tetsuo without paying its mana cost."
+// (read/amount.js equipMaxMv; read/play_from_zone.js mvAmt))
+console.log('Tetsuo with Loxodon Warhammer (mana value 3): 3 damage; or Divination (3) cast free');
+for (const mode of [0, 1]) row(`Tetsuo, Imperial Champion: equipped with a mana value 3 Equipment, mode ${mode + 1}`, () => {
+  const H = mk({ me: ['Tetsuo, Imperial Champion', 'Loxodon Warhammer', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op'); const te = H.put('me:Tetsuo, Imperial Champion'); te.sick = false; const wh = H.put('me:Loxodon Warhammer'); wh.attachedTo = te; g.dirty();
+  H.put('me:Divination', 'hand'); H.settle();
+  g.pilot.chooseModes = () => [mode];
+  const hand0 = g.you.hand.length, l0 = h.you.life, pw = g.chars(te).power;
+  H.turn('me', { attack: [['me:Tetsuo, Imperial Champion', 'op']] }, { op: { blocks: {} } });
+  if (mode === 0) check('3 damage from the trigger to op (and the combat damage)', h.you.life === l0 - pw - 3, [l0, pw, h.you.life]);
+  else {
+    check('Divination cast without paying its mana cost', H.log(/cast Divination/, 30).length === 1 && g.you.graveyard.some(o => o.def.name === 'Divination'), H.log(/Divination|Tetsuo/, 10));
+    check('two cards drawn for it', g.you.hand.length >= hand0 - 1 + 2, [hand0, g.you.hand.length]);
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
