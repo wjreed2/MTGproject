@@ -133,10 +133,11 @@ function namedModes(d) {
 
 // The words of one choose effect: its own text, else the ability's first "choose …" sentence that is not a target or mode.
 function words(e, a) {
-  const own = lc(e.text).trim();
+  // (e2 The Rise of Sozin: a Saga chapter's "II — " before the choice is the chapter's number, not its words)
+  const own = lc(e.text).trim().replace(/^[ivx]+(?:,\s*[ivx]+)*\s*[—–-]\s*/u, '');
   if (own) return own.replace(/\.$/, '');
   const at = lc(a && a.text);
-  const s = at.split(/(?<=\.)\s+|\n/).map(x => x.replace(/^[^:]*:\s*/, '').replace(/^(?:when|whenever|at)\b[^,]*, /, '').trim()).find(x => /\bchoose\b|of your choice/.test(x) && !/\bchoose (?:one|two|three|up to|any number)\b/.test(x));
+  const s = at.split(/(?<=\.)\s+|\n/).map(x => x.replace(/^[^:]*:\s*/, '').replace(/^(?:when|whenever|at)\b[^,]*, /, '').replace(/^[ivx]+(?:,\s*[ivx]+)*\s*[—–-]\s*/u, '').trim()).find(x => /\bchoose\b|of your choice/.test(x) && !/\bchoose (?:one|two|three|up to|any number)\b/.test(x));
   return s ? s.replace(/\.$/, '') : '';
 }
 

@@ -3895,6 +3895,19 @@ for (const [bot, back] of [['Runeclaw Bear', true], ['Craw Wurm', false], ['Isla
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("The Rise of Sozin II: choose a card name; search target opponent's graveyard, hand, and library for up to four cards with that name and exile them");
+row('The Rise of Sozin, chapter II', () => {
+  const H = mk({ me: ['The Rise of Sozin // Fire Lord Sozin'], op: ['Hill Giant', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), sz = H.put('me:The Rise of Sozin // Fire Lord Sozin');
+  sz.counters = Object.assign({}, sz.counters, { lore: 1 });
+  const hg = H.put('op:Hill Giant', 'graveyard'), cw = H.put('op:Craw Wurm', 'hand');
+  g.pilot.chooseCardName = () => 'Hill Giant'; H.aim(g, 'player:op');
+  g.addCounter(sz, 'lore', 1); H.settle();
+  check('chapter II: Hill Giant named, exiled from their graveyard', hg.zone === 'exile', [hg.zone, H.log(/Sozin|name|exile|search/i, 8)]);
+  check('another name is not', cw.zone === 'hand', cw.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
