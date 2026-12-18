@@ -19450,5 +19450,28 @@ for (const ai of [true, false]) row(`First Day of Class (${ai ? 'AI' : 'person'}
   check('a creature entering on a later turn: no counter', !((le.counters || {})['+1/+1'] > 0));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Lluwen, Exchange Student // Pest Friend: enters prepared; exile a creature card from your graveyard: it becomes prepared (sorcery speed)');
+row('Lluwen, Exchange Student', () => {
+  const H = mk({ me: ['Lluwen, Exchange Student // Pest Friend', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ll = H.put('me:Lluwen, Exchange Student // Pest Friend'); H.settle();
+  check('enters prepared', ll.prepared === true, ll.prepared);
+  for (const m of ['B', 'G', 'C']) g.you.pool.push(m);
+  g.castPrepared(ll); H.settle(); g.you.pool.length = 0;
+  check('cast a copy of Pest Friend: unprepared, a Pest token', !ll.prepared && g.bf.some(o => o.isToken && /Pest/.test(o.def.name)), [ll.prepared, H.bf('me')]);
+  const rec = ll.def.activated[0];
+  g.phase = 'upkeep';
+  H.put('me:Hill Giant', 'graveyard'); H.settle();
+  check('not in the upkeep (sorcery speed)', !g.activatable(ll, rec));
+  g.phase = 'main1';
+  H.activate('me:Lluwen, Exchange Student // Pest Friend', 0, {});
+  check('exiled Hill Giant from the graveyard, prepared again', ll.prepared === true && H.z('me', 'exile').includes('Hill Giant'), [ll.prepared, H.z('me', 'exile')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Lluwen: no creature card in the graveyard, cannot activate', () => {
+  const H = mk({ me: ['Lluwen, Exchange Student // Pest Friend'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ll = H.put('me:Lluwen, Exchange Student // Pest Friend'); H.settle(); ll.prepared = false;
+  check('not activatable', !g.activatable(ll, ll.def.activated[0]));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
