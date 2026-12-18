@@ -20371,5 +20371,23 @@ row("Dralnu, Lich Lord blocks op's Hill Giant: the 3 combat damage is three perm
   const blocked = H.log(/Dralnu.*sacrifices/i, 8).length > 0;
   check('Dralnu: combat damage replaced', blocked && !(dr.damage > 0) && g.bf.length <= n0 - 3, [blocked, dr.damage, n0, g.bf.length, H.log(/Dralnu|block|sacrifice/i, 8)]);
 });
+
+console.log('Fugitive Codebreaker: Disguise {5}{R}, reduced by {1} for each instant and sorcery card in my graveyard; turned up: discard hand, draw three');
+row('face down with Opt and Shock in my graveyard: the face-up cost is {3}{R}; turned up it discards my hand and draws three', () => {
+  const H = mk({ me: ['Fugitive Codebreaker', 'Opt', 'Shock', 'Hill Giant', 'Forest x8'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const L = g.you.library;
+  const fc = H.put('me:Fugitive Codebreaker'); g.putFaceDown(fc, 'disguise'); H.settle();
+  const c0 = g.faceUpCost(fc);
+  check('no cut with an empty graveyard: {5}{R}', c0 && c0.cost.generic === 5, c0 && c0.cost);
+  g.move(L.find(o => o.def.name === 'Opt'), 'graveyard'); g.move(L.find(o => o.def.name === 'Shock'), 'graveyard'); g.move(L.find(o => o.def.name === 'Hill Giant'), 'graveyard'); H.settle();
+  const c1 = g.faceUpCost(fc);
+  check('two instants/sorceries (not the creature): {3}{R}', c1 && c1.cost.generic === 3 && (c1.cost.pips || []).join('') === 'R', c1 && c1.cost);
+  for (let i = 0; i < 2; i++) g.move(L.find(o => o.def.name === 'Forest'), 'hand');
+  g.turnFaceUp(fc, 'disguise'); H.settle();
+  check('face up', !fc.faceDown && fc.def.name === 'Fugitive Codebreaker');
+  check('hand is three new cards', g.you.hand.length === 3, g.you.hand.map(o => o.def.name));
+  check('two Forests discarded', g.you.graveyard.filter(o => o.def.name === 'Forest').length === 2, g.you.graveyard.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

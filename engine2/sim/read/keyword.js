@@ -1712,6 +1712,13 @@ for (const name of FACE_KW) {
   SPECIAL[name] = (def, lines) => {
     for (const l of lines) for (const it of keywordItems(l) || [l.toLowerCase()]) {
       if (!it.startsWith(name)) continue;
+      // T326 (Fugitive Codebreaker): "Disguise {5}{R}. This cost is reduced by {1} for each instant and sorcery card in your
+      // graveyard." The second sentence is the line's cost_reduction effect (read/cost.js by 'face_up'; Game#faceUpCost)
+      const cutS = /^(.+?)\. this cost is reduced by \{\d+\} for each [a-z ]+ card in your graveyard\.?$/.exec(it);
+      if (cutS && (def.abilities || []).some(a => (a.effects || []).some(e => e && e.op === 'cost_reduction' && (() => { try { const r = require('./cost').read(e, a, def); return r && r.by === 'face_up'; } catch (_) { return false; } })()))) {
+        const mc = new RegExp('^' + name + ' ((?:\\{[^}x]+\\})+)$').exec(cutS[1]);
+        if (mc) return { param: null, restriction: null, cost: mc[1].toUpperCase(), kind: name, n: 1 };
+      }
       const m = new RegExp('^' + name + ' ((?:\\{[^}x]+\\})+)$').exec(it);
       if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), kind: name, n: 1 };
       // T326 (Fathom Seer: "Morph—Return two Islands you control to their owner's hand"): a cost of parts other than mana (cards.js

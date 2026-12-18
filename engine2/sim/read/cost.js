@@ -677,6 +677,10 @@ function turnCutWords(e, text) {
 function readReduction(e, a, def) {
   const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
   if (a.kind === 'static') { const df = defilerOf(at); if (df) return df; }
+  // T326 (Fugitive Codebreaker): "Disguise {5}{R}. This cost is reduced by {1} for each instant and sorcery card in your graveyard."
+  // (the keyword's line): the turn-face-up cost, generic mana off for each such card (Game#faceUpCost, 702.168)
+  { const fu = a.kind === 'static' && /^(?:disguise|morph|megamorph) (?:\{[^}]+\})+\. this cost is reduced by \{(\d+)\} for each (instant and sorcery|instant or sorcery|creature|land|artifact|enchantment) cards? in your graveyard\.?$/i.exec(trim(at.replace(/\s*\([^)]*\)/g, '')));
+    if (fu) return { scope: 'by', by: 'face_up', n: +fu[1], gyTypes: /instant/i.test(fu[2]) ? ['instant', 'sorcery'] : [lc(fu[2])] }; }
   // T200: "Unlock costs you pay cost {1} less." (Inquisitive Glimmer): a cut on unlocking a Room's door (709.5), not on a spell.
   // Game#unlockOptions takes it off the locked door's generic mana.
   { const ul = a.kind === 'static' && /^unlock costs you pay cost \{(\d+)\} less\.?$/i.exec(trim(text)); if (ul) return { scope: 'unlock', generic: +ul[1] }; }

@@ -10563,7 +10563,9 @@ class Game {
     if (!fd || obj.zone !== 'battlefield') return null;
     if (this.faceUpBanned(obj)) return null;
     const m = morphOf(fd.def);
-    if (m) return m;
+    // T326 (Fugitive Codebreaker; read/cost.js by 'face_up'): "This cost is reduced by {1} for each instant and sorcery card in your graveyard"
+    if (m) { const cut = faceUpCutOf(fd.def); if (!cut) return m; const k = cut.n * this.you.graveyard.filter(o => cut.gyTypes.some(t => o.def.types.has(t))).length;
+      return k > 0 ? Object.assign({}, m, { cost: Object.assign({}, m.cost, { generic: Math.max(0, (m.cost.generic || 0) - k), pips: (m.cost.pips || []).slice() }) }) : m; }
     // A manifested or cloaked creature card: for its mana cost.
     if ((fd.how === 'manifest' || fd.how === 'cloak') && fd.def.isCreature && !fd.def.noCost) {
       const cost = fd.def.cost.x ? Object.assign({}, fd.def.cost, { x: 0 }) : fd.def.cost; // 107.3g: X is zero off the stack.
@@ -11851,6 +11853,15 @@ function faceDownForestDef() {
   return FD_FOREST;
 }
 // Morph / megamorph / disguise: { kind, cost } of turning it face up, from the keyword or the card's own costs.
+/** T326: a face-down card's own cut on its turn-face-up cost (read/cost.js by 'face_up'), or null. */
+function faceUpCutOf(def) {
+  if (!def) return null;
+  if (def._fuCut !== undefined) return def._fuCut;
+  let out = null;
+  for (const a of def.abilities || []) for (const e of (a && a.effects) || []) if (e && e.op === 'cost_reduction') { const r = require('./read/cost').read(e, a, def); if (r && r.by === 'face_up') out = r; }
+  try { Object.defineProperty(def, '_fuCut', { value: out, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
+  return out;
+}
 function morphOf(def) {
   if (!def || def._morph !== undefined) return def ? def._morph : null;
   // P47: the cost is read/keyword.js's (rdKw.morph / megamorph / disguise); an unread cost is never offered
