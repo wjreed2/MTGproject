@@ -3935,6 +3935,20 @@ row('Clone Shell', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Toluz, Clever Conductor: discarded cards exiled from your graveyard; when Toluz dies, the cards exiled with it into their owner's hand");
+row('Toluz, Clever Conductor', () => {
+  const H = mk({ me: ['Toluz, Clever Conductor', 'Hill Giant', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), tz = H.put('me:Toluz, Clever Conductor');
+  const hg = H.put('me:Hill Giant', 'hand'), cw = H.put('me:Craw Wurm', 'hand');
+  g.discard(hg); H.settle();
+  check('a discarded card is exiled from my graveyard, linked to Toluz', hg.zone === 'exile' && hg.exiledWith === tz, [hg.zone, H.log(/Toluz|exile|discard/i, 6)]);
+  g.discard(cw); H.settle();
+  check('a second one too', cw.zone === 'exile', cw.zone);
+  g.destroy(tz); H.settle();
+  check('Toluz dies: both into my hand', hg.zone === 'hand' && cw.zone === 'hand', [hg.zone, cw.zone, H.log(/Toluz|hand/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
