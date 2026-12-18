@@ -4158,6 +4158,23 @@ for (const mode of [0, 1]) row('Blizzard Specter, ' + (mode ? 'discard' : 'bounc
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Mazzy, Truesword Paladin: whenever an enchanted creature attacks one of your opponents, it gets +2/+0 and gains trample');
+row('Mazzy, Truesword Paladin', () => {
+  const H = mk({ me: ['Mazzy, Truesword Paladin', 'Runeclaw Bear', 'Hill Giant', 'Holy Strength'], op: ['Gray Ogre', 'Holy Strength'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Mazzy, Truesword Paladin');
+  const rb = H.put('me:Runeclaw Bear'), hg = H.put('me:Hill Giant'); rb.sick = hg.sick = false;
+  const hs = H.put('me:Holy Strength'); hs.attachedTo = rb; g.dirty();
+  const og = H.put('op:Gray Ogre'), hs2 = H.put('op:Holy Strength'); hs2.attachedTo = og; og.sick = false; H.G('op').dirty();
+  let seen = null; const em = g.note.bind(g);
+  const l0 = H.G('op').you.life;
+  H.turn('me', { attack: [['me:Runeclaw Bear', 'op'], ['me:Hill Giant', 'op']] });
+  check('the enchanted Bear hit for 2+1+2 = 5, the Giant for 3 (no blockers)', H.G('op').you.life === l0 - 8, [l0, H.G('op').you.life, H.log(/Mazzy|\+2|trample|damage/i, 8)]);
+  const lm = g.you.life;
+  H.turn('op', { attack: [['op:Gray Ogre', 'me']] });
+  check('an opponent\'s enchanted creature attacking me: no trigger', !H.log(/Mazzy, Truesword Paladin triggers/, 30).some(l => /^\[2\]/.test(l)), H.log(/Mazzy/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

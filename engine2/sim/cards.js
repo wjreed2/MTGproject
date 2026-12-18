@@ -1140,6 +1140,13 @@ function castOptions(def, entry) {
   require('./k7c').parse(def);                // K7c: fabricate, mobilize, offspring, squad …
   require('./k7d').parse(def);                // K7d: station …
   require('./k7e').parse(def);                // K7e: level up …
+  // e2 (Mazzy, Truesword Paladin): "Whenever an enchanted creature attacks one of your opponents, it gets +2/+0 and gains trample"
+  // with the subject's words ("enchanted creature") copied onto the effects' object, which reads as the creature this permanent
+  // enchants (none): "it" is the attacking creature, as an effect with no object of its own (Shared Animosity's)
+  for (const r of def.triggers || []) { const tr = r.a && r.a.trigger, sub = tr && tr.subject; if (!tr || tr.event !== 'attack' || !sub || !/^(?:enchanted|equipped) creature$/i.test(sub.text || '')) continue;
+    const hm = /^whenever an? (?:enchanted|equipped) creature attacks[^,]*, it gets ([+-]\d+\/[+-]\d+)(?: and gains ([a-z ]+?))? until end of turn\.?$/i.exec(String(r.a.text || '').trim()); if (!hm) continue;
+    for (const e of r.a.effects || []) { const ob = e && e.target && e.target.object; if (e && (e.op === 'pump' || (e.op === 'grant_keyword' && hm[2])) && ob && ob.text === sub.text && !e.text) {
+      delete e.target; if (e.rd) delete e.rd; e.text = e.op === 'pump' ? 'It gets ' + hm[1] + ' until end of turn.' : 'It gains ' + hm[2] + ' until end of turn.'; } } }
   // T308: "Whenever a creature you control with base power and toughness 2/2 attacks, it gets +3/+3" (Duskana): the data copied
   // the subject's size onto the effect's object without its words, so "it" was checked against its size now (filter.js reads
   // the words as the base size): the effect's object keeps the subject's words
