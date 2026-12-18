@@ -2199,7 +2199,7 @@ function kwActLines(name) {
         if (optEv && /^as an additional cost to cast this spell, you may collect evidence \d+\.?$/.test(t)) continue;
         if (optEv && !/\bcollect evidence\b/.test(t.replace(/\bif evidence was collected\b/g, '')) && /\bif evidence was collected\b/.test(t)) continue;
       }
-      const m = new RegExp('\\byou may (' + word + '(?: (\\d+))?)\\. (?:if|when) you do\\b').exec(t);
+      const m = new RegExp('\\byou may (?:exile it and )?(' + word + '(?: (\\d+))?)\\. (?:if|when) you do\\b').exec(t);   // (T326: Lamplight Phoenix's "exile it and")
       if (m && !/\bevidence was collected\b|\bwhenever you (?:forage|collect evidence)\b/.test(t)) {
         RB = RB || require('./branch');
         if (branches.some(e => { const rd = RB.read(e.condition); return rd && rd.k === 'kwact' && rd.act === act && (act === 'forage' || rd.n === +m[2]); })) continue;

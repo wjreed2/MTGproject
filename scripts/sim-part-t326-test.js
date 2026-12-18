@@ -17388,5 +17388,63 @@ for (const art of [true, false]) row(`Voltage Surge at Hill Giant ${art ? 'sacri
   check(art ? 'Hill Giant dies' : 'Hill Giant has 2 damage', art ? hg.zone !== 'battlefield' : (hg.zone === 'battlefield' && hg.damage === 2), [hg.zone, hg.damage, H.log(/Voltage|Giant/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Prison Sentence: the lock line filed only as restriction records, built as Arrest's static (cards.js auraLockStatic))
+console.log("Prison Sentence: cast on Hill Giant: it can't attack or block and its abilities can't be activated; you scry 2");
+row("Prison Sentence enchants Hill Giant: can't attack, block or activate", () => {
+  const H = mk({ me: ['Prison Sentence'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant'); hg.sick = false; H.settle();
+  H.ans.targets = ['Hill Giant'];
+  H.cast('me:Prison Sentence', { keepTurn: true, pool: ['W', 'C', 'C'] });
+  const ps = g.bf.find(c => c.def.name === 'Prison Sentence');
+  check('attached to Hill Giant', !!ps && ps.attachedTo === hg, [ps && ps.attachedTo && ps.attachedTo.def.name, H.log(/Prison|Giant/i, 6)]);
+  check("Hill Giant can't attack, block or activate", o.hasKw(hg, 'cant_attack') && o.hasKw(hg, 'cant_block') && o.hasKw(hg, 'no_activate'), [o.hasKw(hg, 'cant_attack'), o.hasKw(hg, 'cant_block'), o.hasKw(hg, 'no_activate')]);
+  check('scry 2 logged', H.log(/scr(y|ies)/i, 9).length > 0, H.log(/Prison|scry/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Vanish into Eternity: "This spell costs {3} more to cast if it targets a creature." (read/cost.js self_target_tax; Game#spellCost
+// targetIf / targetIfCut: not charged and no creature targeted unless paid))
+console.log("Vanish into Eternity: with {2}{W} only Bonesplitter can be its target; with {5}{W} it pays the tax and exiles Hill Giant");
+for (const rich of [false, true]) row(`Vanish into Eternity with ${rich ? 'six mana: exiles Hill Giant' : 'three mana: exiles Bonesplitter, not Hill Giant'}`, () => {
+  const H = mk({ me: ['Vanish into Eternity'], op: ['Hill Giant', 'Bonesplitter'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'), bs = H.put('op:Bonesplitter'); H.settle();
+  H.cast('me:Vanish into Eternity', { keepTurn: true, pool: rich ? ['W', 'C', 'C', 'C', 'C', 'C'] : ['W', 'C', 'C'] });
+  check(rich ? 'Hill Giant exiled' : 'Bonesplitter exiled, Hill Giant stays', rich ? hg.zone === 'exile' : (bs.zone === 'exile' && hg.zone === 'battlefield'), [hg.zone, bs.zone, H.log(/Vanish|exile/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Lamplight Phoenix: "When this creature dies, you may exile it and collect evidence 4. If you do, return this card to the
+// battlefield tapped." (cards.js one kwact choice; read/branch.js exileIt; kwaction.js exiles it, not as evidence))
+console.log("Lamplight Phoenix: dies with Hill Giant (4) in the graveyard: back tapped, Hill Giant exiled; with only Gray Ogre (3): stays dead");
+for (const enough of [true, false]) row(`Lamplight Phoenix dies ${enough ? 'with Hill Giant in the graveyard: returns tapped' : 'with only Gray Ogre in the graveyard: stays in the graveyard'}`, () => {
+  const ev = enough ? 'Hill Giant' : 'Gray Ogre';
+  const H = mk({ me: ['Lamplight Phoenix', ev], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const lp = H.put('me:Lamplight Phoenix'); const gy = H.put('me:' + ev, 'graveyard'); H.settle();
+  g.sacrifice(lp); H.settle();
+  const back = g.bf.find(c => c.def.name === 'Lamplight Phoenix');
+  if (enough) check('Phoenix back tapped, Hill Giant exiled', !!back && back.tapped && gy.zone === 'exile' && !g.you.exile.some(c => c.def.name === 'Lamplight Phoenix'), [!!back, back && back.tapped, gy.zone, H.log(/Phoenix|evidence|exile/i, 8)]);
+  else check('Phoenix stays in the graveyard, Gray Ogre too', !back && g.you.graveyard.some(c => c.def.name === 'Lamplight Phoenix') && gy.zone === 'graveyard', [!!back, gy.zone, H.log(/Phoenix|evidence/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Old Fat Spider Can't See Me: I hexproof and II "Prevent all damage that would be dealt by up to one target creature" each "for as
+// long as this Saga remains on the battlefield" (read/branch.js src_bf with a Saga; read/prevent_damage.js dur src_bf, prevent.js whileSrc))
+console.log("Old Fat Spider Can't See Me: I Gray Ogre hexproof, II Hill Giant's damage prevented; both end when the Saga goes");
+row("Old Fat Spider Can't See Me: hexproof and Hill Giant's damage prevented while the Saga stays", () => {
+  const H = mk({ me: ["Old Fat Spider Can't See Me", 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const go = H.put('me:Gray Ogre'); const hg = H.put('op:Hill Giant'); hg.sick = false; H.settle();
+  H.ans.targets = ['Gray Ogre'];
+  H.cast("me:Old Fat Spider Can't See Me", { keepTurn: true, pool: ['U', 'C', 'C'] });
+  const saga = g.bf.find(c => c.def.name === "Old Fat Spider Can't See Me");
+  check('Gray Ogre has hexproof', g.hasKw(go, 'hexproof'), H.log(/Spider|hexproof/i, 6));
+  H.ans.targets = ['Hill Giant'];
+  saga.loreTid = 'an earlier turn'; g._lore(saga); H.settle();
+  const life0 = g.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: {} } });
+  check('Hill Giant deals no damage', g.you.life === life0, [life0, g.you.life, H.log(/Giant|prevent/i, 8)]);
+  g.sacrifice(saga); H.settle();
+  check('hexproof gone with the Saga', !g.hasKw(go, 'hexproof'), g.hasKw(go, 'hexproof'));
+  const life1 = g.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: {} } });
+  check('Hill Giant deals 3 after the Saga is gone', g.you.life === life1 - 3, [life1, g.you.life, H.log(/Giant|prevent/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -15,13 +15,15 @@ const sacCands = (g, act, src) => g.bf.filter(o => o.zone === 'battlefield' && !
 function can(g, act, src) {
   if (act.act === 'sac') return sacCands(g, act, src).length > 0;   // T202
   if (act.act === 'forage') return g.you.graveyard.length >= 3 || foods(g).length > 0;
+  // T326 (Lamplight Phoenix): "exile it and collect evidence N": it must still be in the graveyard, and is not evidence itself
+  if (act.act === 'evidence' && act.exileIt) return !!src && g.you.graveyard.includes(src) && gyMv(g) - (src.def.mv || 0) >= act.n;
   if (act.act === 'evidence') return gyMv(g) >= act.n;
   return false;
 }
 
 /** The AI's pick for collect evidence N: the fewest, cheapest graveyard cards whose mana values add up to N. */
-function evidencePick(g, n) {
-  const gy = g.you.graveyard.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0));
+function evidencePick(g, n, not) {
+  const gy = g.you.graveyard.filter(c => c !== not).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0));
   const out = []; let s = 0;
   for (const c of gy) { if (s >= n) break; out.push(c); s += c.def.mv || 0; }
   return out;
@@ -54,9 +56,11 @@ function perform(g, act, src) {
     return true;
   }
   if (act.act === 'evidence') {
-    let picks = (g.pilot.chooseEvidence ? g.pilot.chooseEvidence(g, act.n) : null) || evidencePick(g, act.n);
-    picks = picks.filter(c => g.you.graveyard.includes(c));
-    if (picks.reduce((s, c) => s + (c.def.mv || 0), 0) < act.n) picks = evidencePick(g, act.n);   // 701.59a: N or more
+    const not = act.exileIt ? src : null;
+    let picks = (g.pilot.chooseEvidence ? g.pilot.chooseEvidence(g, act.n, not) : null) || evidencePick(g, act.n, not);
+    picks = picks.filter(c => g.you.graveyard.includes(c) && c !== not);
+    if (picks.reduce((s, c) => s + (c.def.mv || 0), 0) < act.n) picks = evidencePick(g, act.n, not);   // 701.59a: N or more
+    if (not) { g.move(not, 'exile'); g.note(`    exiles ${not.def.name}`); }
     for (const c of picks) g.move(c, 'exile');
     g.note(`    collects evidence ${act.n}: exiles ${picks.map(c => c.def.name).join(', ')}`);
     return true;

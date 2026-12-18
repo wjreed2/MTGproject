@@ -2745,9 +2745,9 @@ function makePilot(options) {
       return [cands.slice().sort((a, b) => (lives(b) ? 1 : 0) - (lives(a) ? 1 : 0) || threat(g, a) - threat(g, b))[0]].filter(Boolean);
     },
     /** Collect evidence N: graveyard cards adding up to N, the fewest of the least wanted (no flashback/escape cards first). */
-    chooseEvidence(g, n) {
+    chooseEvidence(g, n, not) {
       const keep = c => (c.def.castSelfFrom || (c.def.alternative || []).some(a => /flashback|escape|unearth|embalm|eternalize|disturb/i.test(a.name || '')) ? 1 : 0);
-      const gy = g.you.graveyard.slice().sort((a, b) => keep(a) - keep(b) || (b.def.mv || 0) - (a.def.mv || 0));
+      const gy = g.you.graveyard.filter(c => c !== not).sort((a, b) => keep(a) - keep(b) || (b.def.mv || 0) - (a.def.mv || 0));   // (T326: not the card exiled with it, Lamplight Phoenix)
       const out = []; let s = 0;
       for (const c of gy) { if (s >= n) break; out.push(c); s += c.def.mv || 0; }
       return out;

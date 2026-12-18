@@ -182,6 +182,8 @@ const READ = [
   // Capenna) with the sacrifice only in the branch's condition: asked, the permanent chosen and sacrificed (kwaction.js 'sac'),
   // then the reflexive trigger (603.12); nothing when declined or there is nothing to sacrifice
   [/^you may sacrifice (an?|another) ((?:artifact|creature|enchantment|land|planeswalker)(?:(?:,| or|, or) (?:an? )?(?:artifact|creature|enchantment|land|planeswalker))*)\. (when) you do$/, m => ({ k: 'kwact', act: 'sac', types: m[2].split(/,? or |, /).map(x => x.replace(/^an? /, '').trim()), other: m[1] === 'another', when: m[3] === 'when', words: 'you may sacrifice ' + m[1] + ' ' + m[2] })],
+  // T326 (Lamplight Phoenix): "you may exile it and collect evidence 4. If you do": the dead card exiled with the evidence (kwaction.js exileIt)
+  [/^you may exile it and collect evidence (\d+)\. if you do$/, m => ({ k: 'kwact', act: 'evidence', n: +m[1], exileIt: true, when: false, words: 'you may exile it and collect evidence ' + m[1] })],
   [/^you may (forage|collect evidence (\d+))(?:\. (if|when) you do)?$/, m => ({ k: 'kwact', act: m[1] === 'forage' ? 'forage' : 'evidence', n: m[2] ? +m[2] : null, when: m[3] === 'when', words: 'you may ' + m[1] })],
   // T69: "If time gets more votes", "If knowledge gets more votes or the vote is tied" (701.38: the ability's own vote, ctx.votes)
   [/^if ([a-z][a-z' -]*?) gets more votes( or the vote is tied)?$/, m => ({ k: 'votes', opt: m[1], tie: !!m[2] })],
@@ -1768,7 +1770,7 @@ function thoseTargets(e, prev) {
 const DUR_RE = [
   [/^for as long as you control (?:this (?:creature|artifact|enchantment|permanent|saga|land|equipment|vehicle)|~|[a-z][a-z' ,-]*)$/, 'control_src'],
   [/^for as long as (?:this (?:creature|artifact|enchantment|permanent|land)|~|[a-z][a-z' ,-]*?) remains tapped$/, 'src_tapped'],
-  [/^for as long as (?:this (?:creature|artifact|enchantment|permanent|land|equipment)|~|[a-z][a-z' ,-]*?) remains on the battlefield$/, 'src_bf'],
+  [/^for as long as (?:this (?:creature|artifact|enchantment|permanent|land|equipment|saga)|~|[a-z][a-z' ,-]*?) remains on the battlefield$/, 'src_bf'],   // (T326: a Saga, Old Fat Spider Can't See Me)
 ];
 const durOf = cond => { const t = norm(cond && cond.text); for (const [re, k] of DUR_RE) if (re.test(t)) return k; return null; };
 const DUR_OPS = new Set(['pump', 'grant_keyword', 'restriction', 'grant_ability']);   // grant_ability: a granted activated ability only (effects.js case 'activated', Game#grantedAbilities)

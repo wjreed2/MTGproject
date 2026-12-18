@@ -132,6 +132,9 @@ function readAdd(ac, t, def) {
   if (def && def.keywords && def.keywords.has && def.keywords.has('tiered') && /^[a-z0-9' ,!-]+ [\u2014-] (?:\{[^}]+\})+$/i.test(t.trim())) return { kind: 'tiered' };
   if (/^buyback\b/i.test(t)) return { kind: 'buyback' };                                        // def.opt.buyback
   if (/^(?:entwine|escalate|replicate|offspring|squad|bargain|casualty|splice|conspire)\b/i.test(t)) return { kind: lt.split(/\W/)[0] };   // def.opt (cards.js castOptions)
+  // T326 (Vanish into Eternity): "This spell costs {3} more to cast if it targets a creature." also filed as an additional cost:
+  // the static's tax (cost_increase 'self_target_tax', Game#spellCost), nothing paid here
+  if (/^this spell costs \{\d+\} more to cast if it targets an? [a-z ]+?\.?$/i.test(t) && def && (def.abilities || []).some(a => a && a.kind === 'static' && trim(a.text || '') === t)) return { kind: 'self_target_tax' };
   if (STRIVE.test(t)) return { kind: 'strive', mana: STRIVE.exec(t)[1] };
   // T326 (Illicit Shipment): casualty N's reminder ("you may sacrifice a creature with power N or greater") filed as the cost:
   // the keyword's own (def.casualty; Game#casualtyOf / #cast) when the card has casualty N
@@ -999,6 +1002,10 @@ function readIncrease(e, a, def) {
   // T326 batch 12 (Risen Executioner): "if you pay {1} more to cast it for each other creature card in your graveyard" is the
   // card's own graveyard cast, read whole by castSelf (def.castSelfMore, Game#spellCost)
   if (/^if you pay \{1\} more to cast it for each other creature card in your graveyard\.?$/i.test(trim(text))) { const cs = castSelf(def); if (cs && cs.more) return { scope: 'by', by: 'cast_self' }; }
+  // T326 (Vanish into Eternity): "This spell costs {3} more to cast if it targets a creature.": the tax is not charged and the
+  // spell may not target one unless its controller pays it (Game#spellCost targetIf / targetIfCut, the full-cost choice, 601.2f)
+  { const q = a.kind === 'static' && /^this spell costs \{(\d+)\} more to cast if it targets (an? [a-z ]+?)\.?$/i.exec(trim(at || text)), aim = q && aimOf(q[2], def);
+    if (aim && !aim.self && !aim.host) return { scope: 'self_target_tax', aim, n: +q[1], condRead: true }; }
   return { unread: 'cost increase: ' + (text || at).slice(0, 160) };
 }
 /** cards.js buildDef: read every cost line and every cost effect of the def once. */

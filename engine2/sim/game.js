@@ -6393,6 +6393,16 @@ class Game {
       if (rd.targetIf && obj.targetIf) obj.targetIfCut = { generic: amt * (rd.per || 1), pips: [] };
       cut += amt * (rd.per || 1);
     }
+    // T326 (Vanish into Eternity): "This spell costs {3} more to cast if it targets a creature" (read/cost.js 'self_target_tax'):
+    // not charged, and the spell may not target one, unless its controller pays it (the full-cost choice, Game#_castable fullCost)
+    for (const rec of d.statics) for (const e of rec.a.effects || []) {
+      if (e.op !== 'cost_increase') continue;
+      const rd = RC.read(e, rec.a, d); if (!rd || rd.scope !== 'self_target_tax' || obj.payFull) continue;
+      const fits = x => RC.aimFits(rd.aim, x, this, obj, this), was = obj.targetIf, wasCut = obj.targetIfCut;
+      obj.targetIf = { fits: x => (!was || was.fits(x)) && !fits(x), perm: true, tax: true };
+      obj.targetIfCut = { generic: rd.n + ((wasCut && wasCut.generic) || 0), pips: ((wasCut && wasCut.pips) || []).slice(), life: (wasCut && wasCut.life) || 0 };
+      obj._tgtCost = true;
+    }
     // "The next spell you cast this turn costs {1} less" / "Artifact spells you cast this turn cost {1} less" (effects.js
     // cost_reduction, turnCuts): this turn's, of the spell's kind; a "next" one is used up as the spell is cast (Game#cast)
     for (const tc of this.turnCutsFor(obj)) cut += tc.n;
