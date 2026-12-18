@@ -20349,5 +20349,27 @@ row("Prince of Thralls: my own Hill Giant dying does not trigger it", () => {
   H.cast('op:Doom Blade', { aim: hg, pool: ['B', 'C'] }); H.settle();
   check('Prince: my Hill Giant stays in my graveyard', hg.zone === 'graveyard' && H.G('me').you.graveyard.includes(hg), [hg.zone]);
 });
+
+// (Dralnu, Lich Lord: "If damage would be dealt to Dralnu, sacrifice that many permanents instead." read/replacement.js dmg_sac,
+// Game#dmgSacNow from damageCreature and combat's markDamage: no damage; its controller sacrifices that many permanents.)
+console.log('Dralnu, Lich Lord: damage that would be dealt to it is replaced by sacrificing that many permanents');
+row("Dralnu, Lich Lord hit by op's Lightning Bolt: no damage marked, three of my permanents sacrificed", () => {
+  const H = mk({ me: ['Dralnu, Lich Lord', 'Island', 'Island', 'Swamp', 'Swamp'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const dr = H.put('me:Dralnu, Lich Lord'); for (const l of ['Island', 'Island', 'Swamp', 'Swamp']) H.put('me:' + l);
+  const n0 = g.bf.length;
+  H.cast('op:Lightning Bolt', { aim: dr, pool: ['R'] }); H.settle();
+  check('Dralnu: no damage on it', !(dr.damage > 0), dr.damage);
+  check('Dralnu: three permanents sacrificed', g.bf.length === n0 - 3, [n0, g.bf.length, H.log(/Dralnu|sacrifice/i, 8)]);
+  check('Dralnu: no gaps', H.skips().length === 0, H.skips());
+});
+row("Dralnu, Lich Lord blocks op's Hill Giant: the 3 combat damage is three permanents sacrificed instead", () => {
+  const H = mk({ me: ['Dralnu, Lich Lord', 'Island', 'Island', 'Swamp', 'Swamp'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const dr = H.put('me:Dralnu, Lich Lord'); for (const l of ['Island', 'Island', 'Swamp', 'Swamp']) H.put('me:' + l);
+  const hg = H.put('op:Hill Giant'); hg.sick = false; hg.enteredTid = -1;
+  const n0 = g.bf.length;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Dralnu, Lich Lord': 'op:Hill Giant' } } });
+  const blocked = H.log(/Dralnu.*sacrifices/i, 8).length > 0;
+  check('Dralnu: combat damage replaced', blocked && !(dr.damage > 0) && g.bf.length <= n0 - 3, [blocked, dr.damage, n0, g.bf.length, H.log(/Dralnu|block|sacrifice/i, 8)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

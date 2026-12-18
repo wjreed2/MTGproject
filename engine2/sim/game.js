@@ -4516,6 +4516,7 @@ class Game {
     // prevention shields and redirection (prevent.js: fields read by read/prevent_damage.js); unpreventable damage is still redirected
     n = PV.apply(this, n, src, { obj: o }, info || (info = {}));
     if (!(n > 0)) return 0;
+    if (this.dmgSacNow(o, n)) return 0;   // T326 (Dralnu, Lich Lord)
     // T326 (Sekki, Seasons' Guide; read/replacement.js def.rdReps.dmgSpirits): the damage is prevented, that many +1/+1 counters come
     // off it (as many as it has) and its controller creates that many 1/1 colorless Spirits (615: a prevention, so not unpreventable damage)
     if (o.def.rdReps && o.def.rdReps.dmgSpirits && !o.neutered && !(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, !!(info && info.combat), src))) {
@@ -4546,9 +4547,23 @@ class Game {
    * the creature is destroyed at the next state-based check (704.5h) whatever the amount. how.by: the Game of the source's
    * controller (the counters are put by them); default `this`, the Game this is called on.
    */
+  /** T326 (Dralnu, Lich Lord; read/replacement.js def.rdReps.dmgSac): "If damage would be dealt to ~, sacrifice that many permanents
+   *  instead" (614.1a): no damage; its controller sacrifices n permanents of their choice (as many as they have). true when replaced. */
+  dmgSacNow(o, n) {
+    if (!(n > 0) || !o || !o.def.rdReps || !o.def.rdReps.dmgSac || o.neutered || o.zone !== 'battlefield') return false;
+    const h = o.home || this, cands = h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut);
+    const k = Math.min(n, cands.length);
+    const picks = k ? [].concat((h.pilot.chooseSacrifice ? h.pilot.chooseSacrifice(h, cands.slice(), k, o) : null) || []).filter(x => cands.includes(x)).slice(0, k) : [];
+    for (const x of cands) { if (picks.length >= k) break; if (!picks.includes(x)) picks.push(x); }
+    h.note(`    ${o.def.name}: ${n} damage would be dealt to it; its controller sacrifices ${k} permanent${k === 1 ? '' : 's'} instead`);
+    for (const x of picks) h.sacrifice(x);
+    h.dirty();
+    return true;
+  }
   markDamage(o, n, how) {
     if (!(n > 0) || !o || o.zone !== 'battlefield') return;
     const h = o.home || this;
+    if (!(how && how.noReplace) && h.dmgSacNow(o, n)) return;   // T326 (Dralnu, Lich Lord): combat damage too
     if (o.def.rdReps && o.def.rdReps.dmgHeal && !o.neutered && (o.damage || o.deathtouched)) { o.damage = 0; o.deathtouched = false; h.note(`    ${o.def.name}: the damage already dealt to it is healed`); }   // T326 (Wolverine, Fierce Fighter)
     if (how && how.counters) h.addCounter(o, '-1/-1', n, { by: how.by || this }); else   // 122.6a: the source's controller puts them (Nest of Scarabs)
     o.damage = (o.damage || 0) + n;
