@@ -20679,5 +20679,25 @@ row("attacks with Craw Wurm in my hand: the AI names Craw Wurm; it (and op's) co
   check('next turn: 6 again', costOf(g, cw) === 6, [costOf(g, cw)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Fishing Pole: equipped creature has "{1}, {T}, Tap Fishing Pole: Put a bait counter on Fishing Pole."; whenever it becomes untapped, remove a bait counter; if you do, a 1/1 blue Fish');
+row("Hill Giant with Fishing Pole: pay {1}, tap both: a bait counter on the Pole; my next untap: the counter goes, a Fish; untapped again with none: no Fish", () => {
+  const H = mk({ me: ['Fishing Pole', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), fp = H.put('me:Fishing Pole', 'battlefield'), hg = H.put('me:Hill Giant', 'battlefield'); hg.sick = false;
+  fp.attachedTo = hg; g.dirty(); H.settle();
+  const rec = g.grantedAbilities(hg).find(r => /bait counter/i.test((r.a && r.a.text) || ''));
+  check('Hill Giant has the ability', !!rec);
+  H.t.active = g; g.you.pool.push('C');
+  const info = rec && g.activatable(hg, rec);
+  check('activatable', !!info);
+  if (info) { g.activate(hg, rec, info); g.you.pool.length = 0; H.settle(); }
+  check('Hill Giant and the Pole tapped, a bait counter on the Pole', hg.tapped && fp.tapped && ((fp.counters || {}).bait || 0) === 1 && !((hg.counters || {}).bait), [hg.tapped, fp.tapped, fp.counters, hg.counters, H.log(/bait|tap|Pole/i, 6)]);
+  g.you.pool.push('C'); check('not again while the Pole is tapped', !g.activatable(hg, rec)); g.you.pool.length = 0;
+  const fish = () => g.bf.filter(x => x.isToken && /Fish/.test(x.def.name)).length;
+  H.turn('me', {}); H.settle();
+  check('untapped: the counter is gone, one Fish', !hg.tapped && !((fp.counters || {}).bait) && fish() === 1, [hg.tapped, fp.counters, fish(), H.log(/bait|Fish/i, 6)]);
+  hg.tapped = true; g.dirty(); H.turn('me', {}); H.settle();
+  check('untapped with no bait counter: still one Fish', fish() === 1, [fish()]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

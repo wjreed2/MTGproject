@@ -8730,6 +8730,8 @@ class Game {
       // named (Kyscu Drake: "…and a creature named Spitting Drake") this one is paid in addition to it.
       case 'sac_self': if (p.paidHere || (c.sacrifice && !rd.sacSelf)) X({ sacSelfToo: true }); break;
       // a granted ability's cost that names the permanent giving it ("{T}, Sacrifice Blazing Torch: …", "Unattach Heartseeker")
+      // T326 (Fishing Pole: "{1}, {T}, Tap Fishing Pole: …"): the granting permanent, untapped, tapped as the cost (another than this one)
+      case 'tap_granter': { const gr = rec.granter; if (!gr || gr.zone !== 'battlefield' || gr.tapped || gr === obj) return null; X({ tapGranter: gr }); break; }
       case 'sac_granter': case 'unattach_granter': case 'exile_granter': { const gr = rec.granter; if (!gr || gr.zone !== 'battlefield' || (p.k === 'unattach_granter' && gr.attachedTo !== obj)) return null; X(p.k === 'sac_granter' ? { sacGranter: gr } : p.k === 'exile_granter' ? { exileGranter: gr } : { unattachGranter: gr }); break; }
       case 'sac_n': {
         const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o) && !((c.tap || p.f.other) && o === obj));
@@ -9324,6 +9326,7 @@ class Game {
       if (ex.sacWay) { sacWay = gone.slice(); info.x = undefined; info.xChosen = false; }   // T263: no X in its words; "for each artifact sacrificed this way" (ctx.removedAll)
     }
     if (ex && ex.sacSelfToo) this.sacrifice(obj);
+    if (ex && ex.tapGranter && ex.tapGranter.zone === 'battlefield' && !ex.tapGranter.tapped) { const h = ex.tapGranter.home || this; ex.tapGranter.tapped = true; h.dirty(); if (h.tappedNow) h.tappedNow([ex.tapGranter], { tapper: this }); this.note(`    taps ${ex.tapGranter.def.name} (cost)`); }
     if (ex && ex.sacGranter && ex.sacGranter.zone === 'battlefield') (ex.sacGranter.home || this).sacrifice(ex.sacGranter);
     if (ex && ex.exileGranter && ex.exileGranter.zone === 'battlefield') { (ex.exileGranter.home || this).move(ex.exileGranter, 'exile'); this.note(`    ${ex.exileGranter.def.name} is exiled (cost)`); }
     if (ex && ex.unattachGranter) { ex.unattachGranter.attachedTo = null; this.note(`    ${ex.unattachGranter.def.name} is unattached`); this.dirty(); }

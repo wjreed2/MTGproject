@@ -6138,6 +6138,12 @@ const OPS = {
     if (ctx.enteredWith && ctx.enteredWith.e === e) { if (ctx.announcing) return false; const ew = ctx.enteredWith; ctx.enteredWith = null; return ew.objs.some(o => o.zone === 'battlefield' && ((o.counters || {})[ew.kind] || 0) > 0); }
     // A blink's own counter: "If it's a Spirit, put a +1/+1 counter on it" (Essence Flux): the permanent that came back,
     // whoever controls it now.
+    if (rd.anaphor === 'granter') {   // T326 (Fishing Pole, read/put_counter.js): the permanent granting this ability
+      if (ctx.announcing) return false;
+      const gr = ctx.granter; if (!gr || gr.zone !== 'battlefield') return false;
+      (gr.home || g).addCounter(gr, kind, n, by); g.note(`    ${n > 1 ? n + ' ' : 'a '}${kind} counter${n > 1 ? 's' : ''} on ${gr.def.name}`);
+      return true;
+    }
     if (rd.anaphor === 'blinked' && ctx.blinked && !(e.target && e.target.object)) {
       if (ctx.announcing) return false;
       const back = ctx.blinked.filter(o => o.zone === 'battlefield');
