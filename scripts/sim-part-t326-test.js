@@ -21172,5 +21172,36 @@ row('Triton Tactics on a creature that did not block: nothing tapped at end of c
   check('Hill Giant not frozen', !hg.frozen, [hg.frozen, H.log(/Giant|Triton/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Doubling Chant: for each creature you control, a creature card of its name from your library onto the battlefield');
+const dcN = (g, n) => g.bf.filter(o => o.def.name === n).length;
+row('Doubling Chant, AI: two Gray Ogres and a Hill Giant out; library has three Ogres, a Giant, a Craw Wurm: two Ogres and the Giant come', () => {
+  const H = mk({ me: ['Doubling Chant', 'Gray Ogre x5', 'Hill Giant x2', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre'); H.put('me:Gray Ogre'); H.put('me:Hill Giant'); H.settle();
+  H.cast('me:Doubling Chant', { pool: ['G', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('four Gray Ogres (two found), two Hill Giants, no Craw Wurm', dcN(g, 'Gray Ogre') === 4 && dcN(g, 'Hill Giant') === 2 && dcN(g, 'Craw Wurm') === 0, [dcN(g, 'Gray Ogre'), dcN(g, 'Hill Giant'), dcN(g, 'Craw Wurm'), H.log(/Doubling|search|onto/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Doubling Chant: no creature: nothing found', () => {
+  const H = mk({ me: ['Doubling Chant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.settle();
+  H.cast('me:Doubling Chant', { pool: ['G', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('no Gray Ogre put onto the battlefield', dcN(g, 'Gray Ogre') === 0, H.log(/Doubling|search/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Doubling Chant: an opponent's creatures are not mine: no copies of theirs", () => {
+  const H = mk({ me: ['Doubling Chant', 'Gray Ogre x2', 'Hill Giant'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre'); H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Doubling Chant', { pool: ['G', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('a second Gray Ogre, no Hill Giant of mine', dcN(g, 'Gray Ogre') === 2 && dcN(g, 'Hill Giant') === 0, [g.bf.map(o => o.def.name)]);
+});
+row('Doubling Chant, a person: two Ogres out, two in the library: asked, gets at most two', () => {
+  const H = mk({ me: ['Doubling Chant', 'Gray Ogre x4'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre'); H.put('me:Gray Ogre'); H.settle();
+  H.ans.may = true;
+  H.cast('me:Doubling Chant', { pool: ['G', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const n = dcN(g, 'Gray Ogre');
+  check('three or four Gray Ogres', n >= 3 && n <= 4, [n, H.asked.slice(-2)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
