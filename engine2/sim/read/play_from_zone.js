@@ -483,7 +483,7 @@ function classify(e, rd, w, at, def, a) {
   // …, put it onto the battlefield. Otherwise, put it into your hand." after a reveal-until (Part in Friendship): the one card the
   // reveal showed / found, still in the library (the branch's condition is its own)
   if (from === 'library' && to === 'hand' && /^put it into your hand$/.test(w) && a && (a.effects || []).some(x => x && x.op === 'reveal')
-    && /\b(?:if an? [a-z ]+ card is revealed this way|otherwise), put it into your hand\b/.test(at)) { rd.form = 'put'; rd.pool = 'revealed_it_hand'; return; }
+    && /\b(?:if an? [a-z ]+ card is revealed this way|otherwise|if it'?s an? [a-z ]+ card), put it into your hand\b/.test(at)) { rd.form = 'put'; rd.pool = 'revealed_it_hand'; return; }   // (T326 Garruk, Savage Herald: "If it's a creature card, put it into your hand")
   if (from === 'library' && to === 'battlefield') {
     rd.form = 'put'; rd.pool = 'revealed'; rd.tapped = /\bonto the battlefield tapped\b/.test(w);
     // T326 (Isolated Watchtower: "If a basic land card is revealed this way, put it onto the battlefield tapped", the data's words

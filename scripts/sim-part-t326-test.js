@@ -20267,5 +20267,87 @@ row("Traveler's Cloak on my Gray Ogre, op with two Swamps: swamp chosen, a card 
   check("op2's Hill Giant (no Swamp) can", !!H.t.canBlock(H.G('op2'), hg2, H.G('me'), ogre));
   check("Traveler's Cloak: no gaps", H.skips().length === 0, H.skips());
 });
+
+// (Battletide Alchemist: "If a source would deal damage to a player, you may prevent X of that damage, where X is the number of
+// Clerics you control." read/prevent_damage.js amount { count: 'sub:cleric' }, may: prevent.js asks the shield's controller; the
+// AI prevents damage to itself only.)
+console.log('Battletide Alchemist: may prevent X of the damage a source would deal to a player, X the Clerics you control');
+row("Battletide Alchemist (one Cleric): op's Lightning Bolt at me deals 2; at op2, 3 (the AI does not prevent it); mine at op, 3", () => {
+  const H = mk({ me: ['Battletide Alchemist', 'Lightning Bolt'], op: ['Lightning Bolt', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  H.put('me:Battletide Alchemist');
+  const life = s => H.G(s).you.life; const a = life('me'), b = life('op'), c = life('op2');
+  H.cast('op:Lightning Bolt', { aim: 'player:me', pool: ['R'] }); H.settle();
+  check('Battletide: I take 2 of 3', life('me') === a - 2, [a - life('me'), H.log(/prevent|Bolt/i, 6)]);
+  H.cast('op:Lightning Bolt', { aim: 'player:op2', pool: ['R'] }); H.settle();
+  check('Battletide: op2 takes all 3', life('op2') === c - 3, [c - life('op2')]);
+  H.cast('me:Lightning Bolt', { aim: 'player:op', pool: ['R'] }); H.settle();
+  check('Battletide: op takes all 3 from mine', life('op') === b - 3, [b - life('op')]);
+  check('Battletide: no gaps', H.skips().length === 0, H.skips());
+});
+row("Battletide Alchemist with me a person: op's Lightning Bolt at op2: I'm asked; yes prevents 1", () => {
+  const H = mk({ me: ['Battletide Alchemist'], op: ['Lightning Bolt'], op2: [] }, { ai: false, cards });
+  H.put('me:Battletide Alchemist');
+  const c = H.G('op2').you.life;
+  H.cast('op:Lightning Bolt', { aim: 'player:op2', pool: ['R'] }); H.settle();
+  check('Battletide (person): asked', H.asked.some(q => /prevent 1 of the 3 damage/.test(JSON.stringify(q))), H.asked.map(q => JSON.stringify(q).slice(0, 120)));
+  check('Battletide (person): op2 takes 2', H.G('op2').you.life === c - 2, [c - H.G('op2').you.life]);
+});
+
+// (Garruk, Savage Herald +1: "Reveal the top card of your library. If it's a creature card, put it into your hand. Otherwise, put it
+// on the bottom of your library." read/play_from_zone.js revealed_it_hand, read/tuck.js 'rest' (the one card, if still there).)
+console.log("Garruk, Savage Herald +1: reveal the top card; a creature card into the hand, otherwise on the bottom");
+for (const cr of [true, false]) row(`Garruk, Savage Herald +1 with ${cr ? 'Craw Wurm' : 'an Island'} on top: ${cr ? 'into my hand' : 'to the bottom'}`, () => {
+  const H = mk({ me: ['Garruk, Savage Herald', 'Craw Wurm', 'Island', 'Gray Ogre', 'Hill Giant'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const gk = H.put('me:Garruk, Savage Herald');
+  const c = top(H, 'me:' + (cr ? 'Craw Wurm' : 'Island'));
+  const lib0 = g.you.library.length;
+  check('Garruk +1: activated', H.activate('me:Garruk, Savage Herald', 0, { loyalty: true }) === true);
+  check(`Garruk +1: ${cr ? 'Craw Wurm in hand' : 'Island at the bottom'}`, cr ? c.zone === 'hand' && g.you.library.length === lib0 - 1 : g.you.library[g.you.library.length - 1] === c && g.you.library.length === lib0, [c.zone, g.you.library.indexOf(c), g.you.library.length, H.log(/Garruk|reveal|hand|bottom/i, 6)]);
+  check('Garruk +1: loyalty up by one', (gk.counters || {}).loyalty === (+gk.def.loyalty || 0) + 1, [gk.counters, gk.loyalty, gk.def.loyalty]);
+  check('Garruk: no gaps', H.skips().length === 0, H.skips());
+});
+
+// (Blood Clock: "At the beginning of each player's upkeep, that player returns a permanent they control to its owner's hand unless
+// they pay 2 life." read/bounce.js unlessLife: that player may pay the life instead (effects.js removal; the AI pays while it keeps
+// 10 or more life, a person is asked).)
+console.log("Blood Clock: at each player's upkeep, that player returns a permanent they control unless they pay 2 life");
+for (const life of [30, 11]) row(`Blood Clock at op's upkeep, op at ${life} life: ${life > 11 ? 'pays 2 life, keeps its Hill Giant' : 'returns a permanent, life kept'}`, () => {
+  const H = mk({ me: ['Blood Clock'], op: ['Hill Giant', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Blood Clock'); const hg = H.put('op:Hill Giant');
+  H.G('op').you.life = life;
+  H.turn('op', {});
+  const opg = H.G('op');
+  if (life > 11) check('Blood Clock: op paid 2 life, Hill Giant stays', opg.you.life === life - 2 && hg.zone === 'battlefield', [opg.you.life, hg.zone, H.log(/Blood Clock|pays|return/i, 6)]);
+  else check('Blood Clock: op returned Hill Giant, life unchanged', opg.you.life === life && hg.zone === 'hand', [opg.you.life, hg.zone, H.log(/Blood Clock|pays|return/i, 6)]);
+  check("Blood Clock: my side untouched", H.G('me').bf.some(o => o.def.name === 'Blood Clock'));
+  check('Blood Clock: no gaps', H.skips().length === 0, H.skips());
+});
+row("Blood Clock with me a person at my upkeep: asked; yes pays 2 life", () => {
+  const H = mk({ me: ['Blood Clock'], op: [], op2: [] }, { ai: false, cards });
+  const bc = H.put('me:Blood Clock'); const life = H.G('me').you.life;
+  H.turn('me', {});
+  check('Blood Clock (person): asked', H.asked.some(q => /pay 2 life rather than return/.test(JSON.stringify(q))), H.asked.map(q => JSON.stringify(q).slice(0, 120)));
+  check('Blood Clock (person): paid 2, Blood Clock stays', H.G('me').you.life === life - 2 && bc.zone === 'battlefield', [H.G('me').you.life, bc.zone]);
+});
+
+// (Prince of Thralls: "Whenever a permanent an opponent controls is put into a graveyard, put that card onto the battlefield under
+// your control unless that opponent pays 3 life." read/gain_control.js 'gy_evt_put': the event's card from that graveyard; that
+// opponent may pay instead (the AI while it keeps 10 or more life, a person is asked).)
+console.log('Prince of Thralls: an opponent\'s permanent put into a graveyard comes back under my control unless that opponent pays 3 life');
+for (const life of [30, 12]) row(`Prince of Thralls, Doom Blade on op's Hill Giant with op at ${life}: ${life > 12 ? 'op pays 3, Hill Giant stays in its graveyard' : 'Hill Giant mine'}`, () => {
+  const H = mk({ me: ['Prince of Thralls', 'Doom Blade'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Prince of Thralls'); const hg = H.put('op:Hill Giant'); H.G('op').you.life = life;
+  H.cast('me:Doom Blade', { aim: hg, pool: ['B', 'C'] }); H.settle();
+  const mine = H.G('me').bf.find(o => o.def.name === 'Hill Giant');
+  if (life > 12) check('Prince: op paid 3, Hill Giant in its graveyard', H.G('op').you.life === life - 3 && !mine && H.G('op').you.graveyard.some(o => o.def.name === 'Hill Giant'), [H.G('op').you.life, !!mine, H.log(/Prince|pays|battlefield/i, 6)]);
+  else check('Prince: Hill Giant on my battlefield, op paid nothing', !!mine && H.G('op').you.life === life, [H.G('op').you.life, !!mine, H.log(/Prince|pays|battlefield/i, 6)]);
+  check('Prince: no gaps', H.skips().length === 0, H.skips());
+});
+row("Prince of Thralls: my own Hill Giant dying does not trigger it", () => {
+  const H = mk({ me: ['Prince of Thralls', 'Doom Blade', 'Hill Giant'], op: ['Doom Blade'], op2: [] }, { ai: true, cards });
+  H.put('me:Prince of Thralls'); const hg = H.put('me:Hill Giant');
+  H.cast('op:Doom Blade', { aim: hg, pool: ['B', 'C'] }); H.settle();
+  check('Prince: my Hill Giant stays in my graveyard', hg.zone === 'graveyard' && H.G('me').you.graveyard.includes(hg), [hg.zone]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

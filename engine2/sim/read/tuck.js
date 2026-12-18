@@ -122,6 +122,9 @@ function classify(e, rd, w0, at, a, def) {
   // (Descendants' Path): the data gave no words; the one card seen, if it is still in the library (form 'rest')
   { const m = /\bif you don'?t (?:cast|play) (?:it|that card), put (?:it|that card) on (?:the )?(bottom|top) of your library\b/.exec(at);
     if (!own0(e) && m && /\b(?:reveal|look at) the top card of your library\b/.test(at) && sibling(a, e, 'reveal')) return set('rest', { pos: m[1], n: 1, order: null, words: m[0] }); }
+  // T326 (Garruk, Savage Herald): "Reveal the top card of your library. If it's a creature card, put it into your hand. Otherwise,
+  // put it on the bottom of your library.": the one card revealed, if it is still in the library (form 'rest')
+  if (/^otherwise, put it on the bottom of your library$/.test(w) && /\breveal the top card of your library\. if it'?s an? [a-z ]+ card, put it into your hand\. otherwise, put it on the bottom of your library\b/.test(lc(at)) && sibling(a, e, 'reveal')) return set('rest', { pos: 'bottom', n: 1, order: null, words: 'put it on the bottom of your library' });
   // e2 (Bucolic Ranch; cards.js): "If you don't put it into your hand, you may put it on the bottom of your library" after "look at
   // the top card of your library": the card looked at, if it is still in the library (the hand took it: nothing), you choose
   if (/^if you don'?t put it into your hand, you may put it on the bottom of your library$/.test(own0(e)) && /\blook at the top card of your library\b/.test(lc(at))) return set('rest', { pos: 'bottom', n: 1, order: null, may: true, words: 'put it on the bottom of your library' });

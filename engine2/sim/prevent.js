@@ -148,6 +148,7 @@ function takes(sh, n) {
   if (typeof a === 'number') return Math.min(n, a);
   if (a && a.allBut != null) return Math.max(0, n - a.allBut);
   if (a && a.count === 'creature') { const h = sh.h; return Math.min(n, h ? h.bf.filter(o => !o.phasedOut && h.isCreature(o)).length : 0); }   // T326 (Shield of the Avatar)
+  if (a && /^sub:/.test(a.count || '')) { const h = sh.h, t = a.count.slice(4); return Math.min(n, h ? h.bf.filter(o => !o.phasedOut && h.isCreature(o) && require('./filter').hasSub(h, o, t)).length : 0); }   // T326 (Battletide Alchemist: Clerics)
   if (a === 'half_up') return Math.ceil(n / 2);
   if (a === 'half_down') return Math.floor(n / 2);
   return 0;
@@ -161,7 +162,7 @@ const nameOf = (g, rec) => (rec.obj ? rec.obj.def.name : rec.pl ? rec.pl.name : 
 function label(sh) {
   const rd = sh.rd, who = sh.obj && sh.obj.def ? sh.obj.def.name : 'a shield';
   const a = sh.amt != null ? sh.amt : rd.amount;
-  const amt = rd.pool ? `the next ${sh.left != null ? sh.left : a}` : a === 'all' ? 'all of it' : typeof a === 'number' ? String(a) : a && a.allBut != null ? `all but ${a.allBut}` : a && a.count ? 'one for each creature its controller controls' : 'half';
+  const amt = rd.pool ? `the next ${sh.left != null ? sh.left : a}` : a === 'all' ? 'all of it' : typeof a === 'number' ? String(a) : a && a.allBut != null ? `all but ${a.allBut}` : a && /^sub:/.test(a.count || '') ? `one for each ${a.count.slice(4)} its controller controls` : a && a.count ? 'one for each creature its controller controls' : 'half';
   return `${who}: ${rd.redirect ? 'deal ' + amt + ' to another instead' : 'prevent ' + amt}`;
 }
 /** Where a redirecting shield sends the damage: { obj } | { pl } | null. */
@@ -289,6 +290,8 @@ function apply(g, n, src, rec, info) {
     }
     if (unprev) { if (!peek) rider(g, sh, 0, src, rec); continue; }
     if (!(take > 0)) continue;
+    // T326 (Battletide Alchemist: "you may prevent"): the shield's controller chooses; the AI prevents damage to itself and its own
+    if (rd.may) { const ctl = sh.h, mine = !!ctl && affected === ctl; const yes = peek || !ctl || !ctl.pilot || !ctl.pilot.chooseMay ? mine : !!ctl.pilot.chooseMay(ctl, {}, `prevent ${take} of the ${n} damage to ${nameOf(g, rec)}${sh.obj && sh.obj.def ? ' (' + sh.obj.def.name + ')' : ''}`); if (!yes) continue; }
     if (peek) { n -= take; continue; }
     used(sh, take);
     g.note(`    ${take === n ? 'the' : take} damage to ${nameOf(g, rec)} is prevented${sh.obj && sh.obj.def ? ' (' + sh.obj.def.name + ')' : ''}`);

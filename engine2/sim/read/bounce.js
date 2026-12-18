@@ -119,6 +119,10 @@ function classify(e, rd, w0, at, a, def) {
   // object's controller may pay (effects.js removal unlessCtl); the condition is this reader's, not runList's tax
   { const um = / unless its controller pays (\{\d+\})$/.exec(w), cm = /^unless its controller pays (\{\d+\})$/.exec(cond);
     if (um || cm) { if (um) w = w.slice(0, um.index); rd.unlessCtl = (um || cm)[1]; rd.condRead = true; } }
+  // T326 (Blood Clock): "that player returns a permanent they control to its owner's hand unless they pay 2 life": that player
+  // may pay the life instead (effects.js removal unlessLife; the AI pays while it keeps 10 or more life, a person is asked)
+  { const ul = /^(that player returns an? [a-z ]+ they control to its owner'?s hand) unless they pay (\w+) life$/.exec(w), cl = /^unless they pay (\w+) life$/.exec(cond);
+    if (ul && num(ul[2]) > 0 && (!cond || (cl && cl[1] === ul[2]))) { w = ul[1]; rd.unlessLife = num(ul[2]); rd.condRead = true; } }
   rd.words = w;
 
   // Command Beacon
