@@ -117,6 +117,12 @@ function read(e, a, def, where) {
   }
   // "… unless they sacrifice that many permanents / a creature of their choice" (Archfiend of Spite, Tomb Blade): Table#sacInstead
   else if ((m = /\bunless (?:they|that player|he or she|its controller) sacrifices? (that many|a|an|one|two|three|\d+) ((?:nontoken )?(?:permanents?|creatures?|artifacts?|lands?))(?: of their choice)?\b/.exec(w))) rd.unlessSac = { n: m[1] === 'that many' ? 'same' : numOf(m[1]), what: m[2].replace(/s$/, '') };   // (T326: 'nontoken creature', Bellowing Mauler: Table#sacInstead)
+  // T326 batch K (Withercrown's granted "At the beginning of your upkeep, you lose 1 life unless you sacrifice this creature"): the
+  // way out is that very permanent (effects.js lifeOp: Table#punishInstead with sac.only the source)
+  else if (/^you lose \w+ life unless you sacrifice (?:this (?:creature|permanent|artifact|enchantment)|~)$/.test(w.trim().replace(/\.$/, ''))) {
+    rd.unlessEither = { sac: { n: 1, what: 'self', other: false }, discard: 0 };
+    if (/^unless you sacrifice (?:this (?:creature|permanent|artifact|enchantment)|~)\.?$/.test(String((e && e.condition && e.condition.text) || '').trim().toLowerCase())) rd.condRead = true;
+  }
   else if (/\bunless (?:they|that player|he or she|its controller|you) (?:sacrifices?|exiles?|returns?|puts?|reveals?|has|have)\b/.test(w)) rd.unread = 'unless: ' + w.slice(w.indexOf('unless'), w.indexOf('unless') + 60);
   // A condition on each player it names, judged as it resolves (lifeOp): `oppIf` = { didntDiscard: { nonland } } "each
   // opponent who didn't discard a nonland card this way" (Kroxa; the discard before it records ctx.discardedBy), { poisonMin }

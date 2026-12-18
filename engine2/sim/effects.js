@@ -15002,7 +15002,9 @@ function lifeOp(g, e, ctx) {
         if (rd.unlessEither || ctx.punishEither) {   // T27: either way out, that player chooses (Table#punishInstead)
           const hg = s === g ? g : lifeGame(g, s);
           if (!g.table || !hg) return skip(g, ctx, 'lose life unless they sacrifice or discard: no table seat for that player');
-          if (n > 0 && g.table.punishInstead(g, hg, n, rd.unlessEither || ctx.punishEither, ctx)) continue;
+          let pe = rd.unlessEither || ctx.punishEither;
+          if (pe.sac && pe.sac.what === 'self') { if (!ctx.src || ctx.src.zone !== 'battlefield') pe = null; else pe = Object.assign({}, pe, { sac: { n: 1, what: 'permanent', other: false, only: ctx.src } }); }   // (Withercrown: "unless you sacrifice this creature")
+          if (pe && n > 0 && g.table.punishInstead(g, hg, n, pe, ctx)) continue;
         }
         else if (rd.unlessDiscard && s !== g && g.oppDiscardsInstead(s, rd.unlessDiscard, n)) continue;
         if (rd.unlessSac && g.table && n > 0 && lifeGame(g, s) && g.table.sacInstead(g, g.opps.find(p => p.game === lifeGame(g, s)) || { game: lifeGame(g, s) }, rd.unlessSac.n === 'same' ? n : rd.unlessSac.n, rd.unlessSac.what, n, ctx)) continue;

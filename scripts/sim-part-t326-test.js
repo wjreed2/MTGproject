@@ -17912,5 +17912,27 @@ row('Elfhame Sanctuary: searched in the upkeep: the draw step skipped', () => {
   check('no card drawn: the library is one card smaller (the Forest)', !!seen && seen.lib === lib0 - 1, [lib0, seen]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Withercrown: "Enchanted creature has base power 0 and has "At the beginning of your upkeep, you lose 1 life unless you sacrifice
+// this creature."" (read/lose_life.js unlessEither sac 'self': Table#punishInstead with that creature only))
+console.log("Withercrown on op's Hill Giant: power 0; op's upkeep: op loses 1 life, or at 1 life sacrifices Hill Giant instead");
+row("Withercrown: the enchanted creature's controller loses 1 life in their upkeep", () => {
+  const H = mk({ me: ['Withercrown'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Withercrown', { pool: ['B', 'C'], aim: 'op:Hill Giant' }); H.settle();
+  check('Hill Giant has power 0', o.chars(hg).power === 0, o.chars(hg));
+  const l0 = o.you.life;
+  H.turn('op', { main1: () => {} });
+  check('op lost 1 life, Hill Giant stays', o.you.life === l0 - 1 && hg.zone === 'battlefield', [l0, o.you.life, hg.zone, H.log(/Withercrown|life|sacrific/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Withercrown: at 1 life, the creature is sacrificed instead", () => {
+  const H = mk({ me: ['Withercrown'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Withercrown', { pool: ['B', 'C'], aim: 'op:Hill Giant' }); H.settle();
+  o.you.life = 1;
+  H.turn('op', { main1: () => {} });
+  check('Hill Giant sacrificed, op still at 1', hg.zone === 'graveyard' && o.you.life === 1, [hg.zone, o.you.life, H.log(/Withercrown|life|sacrific/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
