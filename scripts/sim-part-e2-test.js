@@ -3840,6 +3840,74 @@ row('Shaun & Rebecca, Agents', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Sanar, Innovative First-Year: first main phase, reveal until X nonland cards (X = colors among your permanents); for each of those colors, you may exile a card of it; cast them this turn');
+for (const decline of [false, true]) row('Sanar, Innovative First-Year' + (decline ? ', declined' : ''), () => {
+  const H = mk({ me: ['Sanar, Innovative First-Year', 'Grizzly Bears', 'Island', 'Serra Angel', 'Forest', 'Hill Giant', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Sanar, Innovative First-Year'); H.put('me:Grizzly Bears');
+  const top = ['Island', 'Serra Angel', 'Forest', 'Hill Giant', 'Craw Wurm'].map(n => g.you.library.find(o => o.def.name === n));
+  for (const o of top) g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(...top);
+  if (decline) g.pilot.chooseMay = () => false;
+  const [, sa, , hg, cw] = top;
+  H.turn('me');
+  const ex = g.you.exile.map(o => o.def.name);
+  if (!decline) {
+    check('blue, red, green among my permanents: the red and the green card exiled', hg.zone === 'exile' && cw.zone === 'exile', [ex, H.log(/Sanar|reveal|exile/i, 8)]);
+    check('the white one not', sa.zone !== 'exile', sa.zone);
+    check('and they may be cast this turn', H.log(/may cast Hill Giant, Craw Wurm this turn/, 30).length > 0, H.log(/Sanar|exile|cast/i, 8));
+  } else check('declined: nothing exiled', !ex.length, ex);
+  check('the rest shuffled back (none left aside)', [sa].every(o => o.zone === 'library' || o.zone === 'hand' || o.zone === 'battlefield' || o.zone === 'stack' || o.zone === 'graveyard'), sa.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Rowan Kenrith −8: target player gets an emblem "Whenever you activate an ability that isn\'t a mana ability, copy it"');
+for (const ai of [true, false]) row(`Rowan Kenrith cast from hand: partner with Will Kenrith, searched into the hand once, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Rowan Kenrith', 'Will Kenrith'], op: [], op2: [] }, { ai, cards });
+  if (!ai) { H.ans.may = true; H.ans.target_player = 'me'; }
+  H.cast('me:Rowan Kenrith', { pool: ['R', 'R', 'C', 'C', 'C', 'C'] });
+  check('Rowan on the battlefield', H.z('me', 'battlefield').includes('Rowan Kenrith'), H.z('me', 'battlefield'));
+  check('Will into the hand', H.z('me', 'hand').includes('Will Kenrith'), [H.z('me', 'hand'), H.log(/Will|partner/i, 6)]);
+  check('one partner trigger', H.log(/triggers/i, 20).filter(l => /Rowan Kenrith triggers/.test(l)).length === 1, H.log(/triggers/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Rowan Kenrith −8', () => {
+  const H = mk({ me: ['Rowan Kenrith', 'Prodigal Pyromancer', 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), rk = H.put('me:Rowan Kenrith'); rk.counters = Object.assign({}, rk.counters, { loyalty: 9 });
+  const pp = H.put('me:Prodigal Pyromancer'); pp.sick = false; pp.enteredTurn = -1; H.put('me:Sol Ring');
+  const r = H.activate('me:Rowan Kenrith', 2, { loyalty: true, aim: 'player:me' });
+  check('−8 activated: I get the emblem', r === true && (g.emblems || []).length === 1, [r, rk.counters, (g.emblems || []).length, H.log(/Rowan|emblem/i, 6)]);
+  const op = H.G('op'), l0 = op.you.life;
+  const k = H.def('Prodigal Pyromancer').activated.findIndex(x => /damage/i.test((x.a && x.a.text) || x.text || ''));
+  check('Prodigal Pyromancer pings', H.activate('me:Prodigal Pyromancer', k, { aim: 'player:op' }) === true, H.log(/Pyromancer|copy/i, 6));
+  check('copied: the opponent takes 2', op.you.life === l0 - 2, [l0, op.you.life, H.log(/Pyromancer|cop(y|ies)|Emblem/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Grenzo, Dungeon Warden: {2}: the bottom card of your library into your graveyard; a creature card with power up to Grenzo's onto the battlefield");
+for (const [bot, back] of [['Runeclaw Bear', true], ['Craw Wurm', false], ['Island', false]]) row('Grenzo, Dungeon Warden, bottom card ' + bot, () => {
+  const H = mk({ me: ['Grenzo, Dungeon Warden', 'Runeclaw Bear', 'Craw Wurm', 'Island', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), gz = H.put('me:Grenzo, Dungeon Warden');
+  const b = g.you.library.find(o => o.def.name === bot); g.you.library.splice(g.you.library.indexOf(b), 1); g.you.library.push(b);
+  const top = g.you.library[0];
+  const k = H.def('Grenzo, Dungeon Warden').activated.findIndex(x => /bottom card/i.test((x.a && x.a.text) || x.text || ''));
+  check('{2} activates', H.activate('me:Grenzo, Dungeon Warden', k, { pool: ['C', 'C'] }) === true, H.log(/Grenzo|bottom/i, 6));
+  check('Grenzo is ' + g.chars(gz).power + ' power; ' + bot + (back ? ' onto the battlefield' : ' stays in the graveyard'), b.zone === (back ? 'battlefield' : 'graveyard'), [b.zone, g.chars(gz).power, H.log(/Grenzo|bottom|battlefield/i, 6)]);
+  check('the top card untouched', top.zone === 'library' && g.you.library[0] === top, top.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("The Rise of Sozin II: choose a card name; search target opponent's graveyard, hand, and library for up to four cards with that name and exile them");
+row('The Rise of Sozin, chapter II', () => {
+  const H = mk({ me: ['The Rise of Sozin // Fire Lord Sozin'], op: ['Hill Giant', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), sz = H.put('me:The Rise of Sozin // Fire Lord Sozin');
+  sz.counters = Object.assign({}, sz.counters, { lore: 1 });
+  const hg = H.put('op:Hill Giant', 'graveyard'), cw = H.put('op:Craw Wurm', 'hand');
+  g.pilot.chooseCardName = () => 'Hill Giant'; H.aim(g, 'player:op');
+  g.addCounter(sz, 'lore', 1); H.settle();
+  check('chapter II: Hill Giant named, exiled from their graveyard', hg.zone === 'exile', [hg.zone, H.log(/Sozin|name|exile|search/i, 8)]);
+  check('another name is not', cw.zone === 'hand', cw.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

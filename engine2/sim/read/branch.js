@@ -370,6 +370,9 @@ const READ = [
   [/^if (?:it'?s|it was|that card is|it is) an? ([a-z]+) card$/, m => ({ k: 'card_type', sub: m[1] })],
   // T326 (Kellan, Daring Traveler: "If it's a creature card with mana value 3 or less"): the card type and its mana value (filter.js card_type mv)
   [/^if (?:it'?s|that card is|it is) an? (creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent) card with mana value (\w+) or (less|greater)$/, m => (num(m[2]) == null ? null : { k: 'card_type', type: m[1], neg: false, mv: { n: num(m[2]), cmp: m[3] === 'less' ? 'le' : 'ge' } })],
+  // e2 (Grenzo, Dungeon Warden): "If it's a creature card with power less than or equal to Grenzo's power": the card just handled,
+  // its power against this creature's (by its name, capitalised in the card's words, or "this creature's"; filter.js card_type powLeSelf)
+  [/^if (?:it'?s|that card is|it is) a creature card with power less than or equal to ([a-z][a-z' ,-]*?)'s power$/, (m, t, raw) => { const nm = (/equal to ([A-Z][^']*?)'s power$/.exec(String(raw).trim()) || [])[1]; return nm || m[1] === 'this creature' ? { k: 'card_type', type: 'creature', neg: false, powLeSelf: true } : null; }],
   // T326 (Tune Up: "Return target artifact card … If it's a Vehicle, it becomes an artifact creature."): a non-creature subtype of
   // the card just handled (the artifact / enchantment / land kinds: Vehicle, Equipment, Aura …)
   [/^if (?:it'?s|it is) an? (vehicle|equipment|aura|saga|class|shrine|cartouche|curse|fortification|treasure|clue|food|gate|cave|desert)$/, m => ({ k: 'card_type', sub: m[1] })],

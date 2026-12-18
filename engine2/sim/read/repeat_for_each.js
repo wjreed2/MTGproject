@@ -81,6 +81,13 @@ function readWords(s, e, a, kind, def) {
       const by = x => Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
       const ds = ((a && a.effects) || []).filter(x => x && x.op === 'destroy');
       if (ds.length === 1) { by(sub0); by(ds[0]); return { form: 'coin_destroy', not: mm[1].split(/,? or |, /).map(w => w.replace(/^an? /, '').trim()).filter(Boolean) }; } } }
+  // e2 (Sanar, Innovative First-Year): "reveal cards … until you reveal X nonland cards, where X is the number of colors among
+  // permanents you control. For each of those colors, you may exile a card of that color from among the revealed cards. Then
+  // shuffle.": one card of each such color (a different one each), from what the reveal turned over (effects.js 'color_exile');
+  // the exile under it is this reading's
+  if (/^for each of those colors, you may exile a card of that color from among the revealed cards\. then shuffle$/.test(s) && /\bwhere x is the number of colors among permanents you control\. for each of those colors, /.test(lc(a && a.text)) && sub.length === 1 && sub0.op === 'exile') {
+    Object.defineProperty(sub0, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+    return { form: 'color_exile' }; }
   // T326 (Fighting Chance): "For each blocking creature, flip a coin. If you win the flip, prevent all combat damage that would be dealt
   // by that creature this turn.": one flip per blocking creature (705), the prevention under the flip for each one won, with that
   // creature as ctx.last (effects.js 'coin_prevent'); the flip and the prevention are this reading's (rdBy)

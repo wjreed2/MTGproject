@@ -2833,12 +2833,16 @@ function evalRd(g, rd, ctx, src) {
       // the card just handled; with cards revealed, the one revealed (the reveal is what "it" is)
       const has0 = o => (rd.sub ? (o.def.subLc || []).includes(rd.sub) || [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === rd.sub) : rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));
       const has = o => has0(o) && (!rd.mv || (rd.mv.cmp === 'le' ? (o.def.mv || 0) <= rd.mv.n : (o.def.mv || 0) >= rd.mv.n));   // T326 (Kellan: "with mana value 3 or less")
+      // e2 (Grenzo): "with power less than or equal to <this creature>'s power": the card's printed power (a card in a graveyard or a
+      // library) against this creature's now; with this creature gone, its last known power (608.2h)
+      const selfPow = () => src ? (src.zone === 'battlefield' ? (src.home || g).chars(src).power : src.lastPower) : null;
+      const hasP = rd.powLeSelf ? (o => { const p = Number(o.def.basePower), sp = selfPow(); return has(o) && Number.isFinite(p) && sp != null && p <= sp; }) : has;
       // (T74: ctx.cardIt, the card a one-card move named for the rest of its ability: a token made in between is not "it")
       if (ctx && ctx.cardIt === false) return false;   // (that move found no card: there is no "it")
       const it = (ctx && ctx.cardIt) || (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.obj) || evo || src;
-      if (it && !(ctx && ctx.revealed && ctx.revealed.length)) return rd.neg ? !has(it) : has(it);
+      if (it && !(ctx && ctx.revealed && ctx.revealed.length)) return rd.neg ? !hasP(it) : hasP(it);
       const last = (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.revealed && ctx.revealed.length === 1 && ctx.revealed[0]) || null;
-      return last ? (rd.neg ? !has(last) : has(last)) : undefined;
+      return last ? (rd.neg ? !hasP(last) : hasP(last)) : undefined;
     }
     case 'pt': {
       if (rd.parity) { if (!src || src.zone !== 'battlefield') return undefined; const v = (src.home || g).chars(src)[rd.stat]; return (Math.abs(v) % 2 === 0) === (rd.parity === 'even'); }   // T326: "as long as Kianne's power is even / odd"

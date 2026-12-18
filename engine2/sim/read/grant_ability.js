@@ -725,8 +725,9 @@ function formOf(a, e, def) {
       // read from its words into the same pump and keyword effects
       if (!sub.length) { const st = groupStatic(em[1]); if (st) return { form: 'emblem', text: em[1], how: 'static', statics: st }; }
       // a triggered ability: the emblem is a trigger source (Game#addEmblem); its head and effects are their own readers'
-      // (not "Whenever you activate an ability …, copy it" (Rowan Kenrith): an emblem's copy of an ability is not heard; unread)
-      if (gr && gr.kind === 'triggered' && gr.event && gr.event !== 'activates_ability' && sub.length) return { form: 'emblem', text: em[1], how: 'trigger' };
+      // (e2 Rowan Kenrith: "Whenever you activate an ability that isn't a mana ability, copy it. …": heard from the command zone
+      // (Game#trigger: an emblem's), the copy the newest ability of that source on the stack, as Rings of Brighthearth's)
+      if (gr && gr.kind === 'triggered' && gr.event && sub.length) return { form: 'emblem', text: em[1], how: 'trigger' };
       // a standing grant to a group of your permanents ("Islands you control have '{T}: Draw a card.'": Mu Yanling, Koth, Arlinn)
       if (!toOpp) { let st2 = null; try { st2 = staticOf(a, e, def); } catch (_) { st2 = null; } if (st2 && /^grant_(activated|mana|trigger)$/.test(st2.kind) && !st2.attached) return { form: 'emblem', text: em[1], how: 'grant' }; }
       // T24: a standing permission to play from your graveyard ('You get an emblem with "You may play lands and cast permanent

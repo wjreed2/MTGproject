@@ -1519,6 +1519,16 @@ function finishDef(def) {
       const e0 = a.effects[0], t0 = String(e0.text || ''), cut = /^.*?\bwhen you pay this cost one or more times, /i.exec(t0);
       a.effects[0] = Object.assign({}, e0, { condition: { text: 'When you pay this cost one or more times' }, text: cut ? t0.slice(cut[0].length).replace(/,\s*$/, '') : t0 });
     }
+    // e2 (Grenzo, Dungeon Warden): "If it's a creature card with power …, put it onto the battlefield." filed as a branch whose
+    // lone return holds no words (its reader took the ability's first "put" sentence, the step before's): the words after the
+    // condition in the ability's own sentence
+    if (Array.isArray(a.effects)) for (const b of a.effects) {
+      const r0 = b && b.op === 'branch' && b.condition && b.condition.text && Array.isArray(b.sub) && b.sub.length === 1 && b.sub[0] && b.sub[0].op === 'reanimate' && !b.sub[0].text ? b.sub[0] : null;
+      if (!r0) continue;
+      const at = String(a.text || ''), ct = String(b.condition.text).trim(), i = at.indexOf(ct + ', ');
+      const cl = i >= 0 ? /^([^.]+)\./.exec(at.slice(i + ct.length + 2)) : null;
+      if (cl && /^put it onto the battlefield\b/i.test(cl[1])) b.sub = [Object.assign({}, r0, { text: cl[1] })];
+    }
     // e2 (Bucolic Ranch): "Look at the top card of your library. If it's a <type> card, you may reveal it and put it into your
     // hand. If you don't put it into your hand, you may put it on the bottom of your library." filed with the second sentence as a
     // modal inside the type branch: that sentence is the whole ability's (a card of another type is offered the bottom too), a

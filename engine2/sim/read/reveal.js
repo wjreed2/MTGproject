@@ -592,6 +592,10 @@ function classify(e, rd, w0, at, a, def) {
     const want = m[1] === 'x' ? 'x' : num(m[1]);
     if (want === 'x' && !e.n) return unread(w);
     if ((mvTail || kwAlt) && want !== 1) return unread(w);
+    // e2 (Sanar, Innovative First-Year): the data's amount is the whole "until you reveal X …, where X is <amount>": X is that amount
+    { const wx = want === 'x' && /^until you reveal x [^,]+, where x is (.+)$/i.exec(String(e.n && e.n.formula || '').trim());
+      if (wx) { const q = require('./amount').read({ kind: 'variable', formula: wx[1] }); if (!q || q.unread) return unread(w);
+        return set('until', { whose: 'you', find: Object.assign({ alts: d.alts }, mvTail ? { mv: mvTail } : {}, kwAlt ? { orKw: kwAlt } : {}), want: 'words', wantWords: wx[1], pub: true, shuffleFirst: /^shuffle/.test(w), share, hitTo }); } }
     return set('until', { whose: 'you', find: Object.assign({ alts: d.alts }, mvTail ? { mv: mvTail } : {}, kwAlt ? { orKw: kwAlt } : {}), want, pub: true, shuffleFirst: /^shuffle/.test(w), share, hitTo });
   }
   if (mvTail || kwAlt) return unread(wMv);

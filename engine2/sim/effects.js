@@ -2602,7 +2602,8 @@ function millOp(g, e, ctx) {
       if (rd.may && !ask(rd.chooser === 'self' ? g : (h || g), rd.words)) { by.set(s, []); continue; }
       if (!h) { s.library = Math.max(0, (s.library || 0) - n); g.checkOpp(s); continue; }
       let got;
-      if (rd.untilType) { got = []; for (let i = 0; i < n && h.you.library.length; i++) { const c = h.mill(1); got.push(...c); if (c.some(o => o.def.types.has(rd.untilType))) break; } }   // T326 (Helm of Obedience)
+      if (rd.bottom) { const L = h.you.library, c = L[L.length - 1]; got = []; if (c) { h.move(c, 'graveyard'); if (c.zone === 'graveyard') { got.push(c); g.note(`    puts ${c.def.name} (the bottom card) into the graveyard`); } } ctx.last = got.slice(); }   // e2 (Grenzo; read/mill.js)
+      else if (rd.untilType) { got = []; for (let i = 0; i < n && h.you.library.length; i++) { const c = h.mill(1); got.push(...c); if (c.some(o => o.def.types.has(rd.untilType))) break; } }   // T326 (Helm of Obedience)
       else got = h.mill(n);
       if (h !== g || seats.length > 1) g.note(`    ${h.name} mills ${got.length}`);
       by.set(s, got); all.push(...got);
@@ -8727,6 +8728,24 @@ const OPS = {
       for (const [h, o] of all) { const c = F.flipCoins(g, Object.assign({}, ctx), ctx.src, { until: false }); g.note(`    ${o.def.name}: ${c.lost ? 'tails' : 'heads'}`); if (c.lost) tails.push([h, o]); }
       for (const [h, o] of tails) if (o.zone === 'battlefield') (o.home || h).destroy(o, { src: ctx.src });
       return true;
+    }
+    if (rd.form === 'color_exile') {   // e2 (Sanar, Innovative First-Year: read/repeat_for_each.js)
+      if (ctx.announcing) return false;
+      const colsOf = o => [].concat((o.zone === 'battlefield' ? (o.home || g).chars(o).colors : null) || o.def.colors || []);
+      const have = new Set(g.bf.filter(o => !o.phasedOut).flatMap(colsOf));
+      const L = g.you.library, rev = (ctx.revealed || []).filter(o => o.zone === 'library' && L.includes(o)), took = [];
+      const NAME = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+      for (const c of 'WUBRG') {
+        if (!have.has(c)) continue;
+        const cands = rev.filter(o => !took.includes(o) && colsOf(o).includes(c)); if (!cands.length) continue;
+        if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `exile a ${NAME[c]} card from among the revealed cards`)) continue;
+        const o = (g.isHuman && g.pilot.chooseCards ? ((g.pilot.chooseCards(g, cands.slice(), 1, null, `${cardName(ctx)}: a ${NAME[c]} card to exile`) || []).filter(x => cands.includes(x)))[0] : null)
+          || cands.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
+        g.move(o, 'exile'); if (o.zone === 'exile') { took.push(o); g.note(`    exiles ${o.def.name} (${NAME[c]})`); }
+      }
+      g.shuffle(L); g.dirty(); ctx.revealed = null;
+      ctx.exiled = (ctx.exiled || []).concat(took); ctx.last = took.slice();
+      return took.length > 0;
     }
     if (rd.form === 'coin_prevent') {   // T326 (Fighting Chance: read/repeat_for_each.js): a flip per blocking creature, the prevention for each won
       if (ctx.announcing) return false;
