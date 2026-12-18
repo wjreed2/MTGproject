@@ -1508,8 +1508,20 @@ function finishDef(def) {
       const e0 = a.effects[0], t0 = String(e0.text || ''), cut = /^.*?\bwhen you pay this cost one or more times, /i.exec(t0);
       a.effects[0] = Object.assign({}, e0, { condition: { text: 'When you pay this cost one or more times' }, text: cut ? t0.slice(cut[0].length).replace(/,\s*$/, '') : t0 });
     }
+    // e2 (Bucolic Ranch): "Look at the top card of your library. If it's a <type> card, you may reveal it and put it into your
+    // hand. If you don't put it into your hand, you may put it on the bottom of your library." filed with the second sentence as a
+    // modal inside the type branch: that sentence is the whole ability's (a card of another type is offered the bottom too), a
+    // tuck after the branch (read/tuck.js 'rest': the card looked at, if it is still in the library)
+    if (Array.isArray(a.effects) && /\. if you don'?t put it into your hand, you may put it on the bottom of your library\.?$/i.test(String(a.text || '').trim())) {
+      const bi = a.effects.findIndex(x => x && x.op === 'branch' && Array.isArray(x.sub) && x.sub.some(s => s && s.op === 'modal' && s.modes && (s.modes.options || []).some(o => (o || []).some(y => y && y.op === 'tuck'))));
+      if (bi > 0 && a.effects.slice(0, bi).some(x => x && x.op === 'look_at')) {
+        const b = a.effects[bi];
+        a.effects = a.effects.slice(0, bi).concat([Object.assign({}, b, { sub: b.sub.filter(s => !(s && s.op === 'modal')) }),
+          { op: 'tuck', target: { who: 'you' }, zone_to: 'library', text: "If you don't put it into your hand, you may put it on the bottom of your library" }], a.effects.slice(bi + 1));
+      }
+    }
     if (a.kind === 'triggered' && !a.trigger && /^whenever (a player|an opponent) loses the game, /i.test(String(a.text || '').trim())) {
-      const who = /^whenever an opponent/i.test(String(a.text).trim()) ? 'opp' : 'any';
+      const who =/^whenever an opponent/i.test(String(a.text).trim()) ? 'opp' : 'any';
       a.trigger = { event: 'player_lost', controller_scope: who === 'opp' ? 'opponent' : 'any', condition: null, who };
       if (a.effects && a.effects.length === 1 && a.effects[0].op === 'branch' && /^whenever (?:a player|an opponent) loses the game$/i.test(String((a.effects[0].condition && a.effects[0].condition.text) || '').trim())) a.effects = a.effects[0].sub || [];
     }
