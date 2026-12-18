@@ -20645,5 +20645,24 @@ row("chapter II, then my Forest and op's Forest enter: one Elf (mine only); a la
   check('my Forest: one 1/1 green Elf', elves() === 1 && (() => { const e = g.bf.find(x => x.isToken && /Elf/.test(x.def.name)); return g.chars(e).power === 1 && g.chars(e).toughness === 1; })(), [elves(), H.log(/Elf|gains|Landfall/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Hold for Ransom: enchanted creature can\'t attack or block and has "{7}: Hold for Ransom\'s controller sacrifices it and draws a card. Activate only as a sorcery."');
+row("my Hold for Ransom on op's Hill Giant; op pays {7} on op's turn: the Aura goes to my graveyard, I draw, op doesn't", () => {
+  const H = mk({ me: ['Hold for Ransom'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), hg = H.put('op:Hill Giant', 'battlefield'); H.settle();
+  H.cast('me:Hold for Ransom', { pool: 'W1', aim: hg }); H.settle();
+  const hr = g.bf.find(x => x.def.name === 'Hold for Ransom');
+  check('the Aura is on Hill Giant', !!hr && hr.attachedTo === hg, [hr && hr.attachedTo && hr.attachedTo.def.name]);
+  const rec = og.grantedAbilities(hg).find(r => /sacrifices it and draws/i.test((r.a && r.a.text) || ''));
+  check('Hill Giant has the ability', !!rec);
+  H.t.active = og; for (const m of ['C', 'C', 'C', 'C', 'C', 'C', 'C']) og.you.pool.push(m);
+  const mh = g.you.hand.length, oh = og.you.hand.length;
+  const info = rec && og.activatable(hg, rec);
+  check('op can activate it on op\'s turn', !!info);
+  if (info) { og.activate(hg, rec, info); og.you.pool.length = 0; H.settle(); }
+  check('Hold for Ransom in my graveyard', g.you.graveyard.some(x => x.def.name === 'Hold for Ransom') && !g.bf.some(x => x.def.name === 'Hold for Ransom'), [H.log(/Ransom|sacrific|draw/i, 6)]);
+  check('I drew one, op drew none', g.you.hand.length - mh === 1 && og.you.hand.length === oh, [g.you.hand.length - mh, og.you.hand.length - oh]);
+  check('Hill Giant stays', hg.zone === 'battlefield');
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

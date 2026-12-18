@@ -456,7 +456,7 @@ function later(g, ctx, when, fn) {
 const RL = require('./read/gain_life');   // P14: life wordings read once (e.rd)
 const RB = require('./read/branch');   // P7: conditions read once (cond.rd): "otherwise", "instead", "if you do", reflexive "when you do"
 const RSF = require('./read/sacrifice_forced');   // P16: who sacrifices what, when (e.rd)
-const NOT_CARRIED = new Set(['mayYesFor', 'mayYesSeat', 'mayPre', 'tpNow', 'picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'insteadSkip', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick', 'triggerRec']);
+const NOT_CARRIED = new Set(['mayYesFor', 'mayYesSeat', 'mayPre', 'tpNow', 'picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'insteadSkip', 'granterCtl', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick', 'triggerRec']);
 /** RF3: an effect (not a branch) whose own condition is a reflexive "when you do" (603.12). */
 /** T10: is a 'kwact' choice followed by "When you do" (a reflexive trigger)? The data sometimes keeps only "you may forage". */
 const kwactWhen = (ka, ctx) => !!(ka.when || new RegExp('\\b' + ka.words + '\\. when you do\\b', 'i').test(String((ctx && ctx.abilityText) || '')));
@@ -1978,6 +1978,8 @@ function drawSeats(g, e, ctx, rd) {
   const all = () => apnap(g, [g].concat(g.livingOpps()));
   const one = s => (s ? [s] : []);
   switch (rd.who) {
+    // T326 (Hold for Ransom, read/draw.js granter_ctl): the controller of the permanent granting this ability (as the sacrifice before saw it)
+    case 'granter_ctl': { const gr = ctx.granter, h = ctx.granterCtl || (gr && (gr.home || g)); if (!h || h.eliminated) return []; return h === g ? [g] : one(g.opps.find(p => p.game === h)); }
     case 'you': return [g];
     case 'target_player': case 'target_opponent':
       if (pick !== undefined) return fromPick(pick);
@@ -3932,6 +3934,14 @@ const OPS = {
     // e2 (Winnowing, read/sacrifice_forced.js 'winnow'): you choose one creature of each player's; then each player sacrifices
     // the others that share no creature type with that one (a creature with no creature type shares none). The AI keeps the most
     // of its own and the fewest of an opponent's.
+    // T326 (Hold for Ransom, read/sacrifice_forced.js 'granter'): the permanent granting this ability, by its own controller
+    if (rd.form === 'granter') {
+      const gr = ctx.granter;
+      if (ctx.announcing) return false;
+      if (!gr || gr.zone !== 'battlefield') return false;
+      const h = gr.home || g; ctx.granterCtl = h;
+      return !!h.sacrifice(gr);
+    }
     if (rd.form === 'three_piles') {                                  // e2 (Whims of the Fates: read/sacrifice_forced.js)
       if (ctx.announcing) return false;
       const T = g.table, all = T ? T.games.filter(h => h && !h.eliminated) : [g], i0 = Math.max(0, all.indexOf(g));
