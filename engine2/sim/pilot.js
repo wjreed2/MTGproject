@@ -675,6 +675,28 @@ function makePilot(options) {
     }
     return null;
   }
+  /**
+   * (ex('tapnhome')) A non-mana ability of ours whose cost taps N (3 or more) untapped creatures of a kind: Captain Jean-Luc
+   * Picard's "Tap seven untapped Officers you control: Search your library for a Spacecraft card ...". Its creatures are the
+   * deck's way to the ability, so while it can still find something they stay out of fights they don't win outright (attacks
+   * that are not free or lethal, trades and spare-token chumps). { host, n, fits(o) } or null; read once a turn.
+   */
+  function tapNKind(g) {
+    if (!ex('tapnhome')) return null;
+    if (g._tapNKey === g.turnKey) return g._tapNKind;
+    g._tapNKey = g.turnKey; g._tapNKind = null;
+    for (const o of g.bf) for (const r of (o.def.activated || [])) {
+      if (require('./cards').isManaAbility(r.a)) continue;
+      const q = (RA.read(r.a, o.def).parts || []).find(x => x.k === 'tap_others' && !x.x && !x.power && x.n >= 3 && (x.f.subs.length || x.f.types.length));
+      if (!q) continue;
+      // a search with nothing left to find is no reason to hold the creatures back
+      const srch = (r.a.effects || []).find(e => e.op === 'search_library');
+      if (srch) { const rd = srch.rd || require('./read/search_library').read(srch, null, null); if (rd && rd.find && !g.you.library.some(c => require('./read/search_library').fits(rd.find, c.def, {}))) continue; }
+      g._tapNKind = { host: o, n: q.n, fits: x => x !== o && g.isCreature(x) && RA.fits(g, F, q.f, x) };
+      return g._tapNKind;
+    }
+    return null;
+  }
   /** Once on the battlefield, can this card get itself into the graveyard? Its own "-1/-1 counter on it" cost (toughness 2 or
    *  less), a sacrifice-itself ability, or a creature sacrifice outlet already in play; and nothing in hand discards it. */
   function selfBins(g, d) {
@@ -2961,7 +2983,14 @@ function makePilot(options) {
     chooseExileHandAny(g, cands, src) { return []; },
     /** T214: "you may tap any number of untapped creatures you control" for a cut (Explosive Singularity): the ones that are not attacking or blocking. */
     chooseTapAny(g, cands, src) { return cands.filter(o => !o.attacking && !o.blocking); },
-    chooseSacAny(g, cands, src, max) { if (cands.length && cands.every(o => o.def.isLand)) return cands.slice(0, max || Infinity); return cands.filter(o => o !== src && !o.isCommander && o.isToken && (!g.isCreature(o) || g.chars(o).power <= 1)).slice(0, max || Infinity); },
+    // back: the token each one sacrificed pays back ("create that many 4/4 … tokens", Angelic Aberration): then any creature
+    // clearly smaller than it (a token, or a cheap nontoken creature with no mana ability) goes too
+    chooseSacAny(g, cands, src, max, back) {
+      if (cands.length && cands.every(o => o.def.isLand)) return cands.slice(0, max || Infinity);
+      const worth = back ? back.power + back.toughness : 0;
+      const small = o => back && g.isCreature(o) && g.chars(o).power + g.chars(o).toughness <= worth - 2 && (o.isToken || ((o.def.mv || 0) <= 2 && !o.def.manaAbilities.length));
+      return cands.filter(o => o !== src && !o.isCommander && ((o.isToken && (!g.isCreature(o) || g.chars(o).power <= 1)) || small(o))).slice(0, max || Infinity);
+    },
     /** K5 soulbond (702.95a): the creature to pair `src` with (cands: the unpaired creatures the trigger allows), or null.
      *  The AI pairs with the creature with the most power (both share the bonus). */
     chooseSoulbond(g, src, cands) { return cands.slice().sort((a, b) => g.chars(b).power - g.chars(a).power)[0] || null; },
@@ -3938,6 +3967,7 @@ function makePilot(options) {
       const stat = a => { const c = ag.chars(a); return { p: Math.max(0, ag.combatPower(a)) * (c.keywords.has('double strike') ? 2 : 1), t: c.toughness - a.damage, k: c.keywords }; };
       const order = attackers.slice().sort((a, b) => stat(b).p - stat(a).p);
       const able = a => free.filter(b => !used.has(b) && T.canBlock(g, b, ag, a));
+      const tapN = tapNKind(g);   // (ex('tapnhome')) the creatures a "tap N <kind>" ability waits on: no trades, no spare chumps (blocks that keep us alive still)
       for (const a of order) {
         const A = stat(a);
         if (A.k.has('menace')) continue;                                   // two blockers for one attacker: only as a chump, below
@@ -3947,6 +3977,7 @@ function makePilot(options) {
           const bp = g.combatPower(b); const kills = bp >= A.t || (B.keywords.has('deathtouch') && bp > 0);
           const dies = (A.p >= B.toughness - b.damage || (A.k.has('deathtouch') && A.p > 0)) && !B.keywords.has('indestructible');
           const firstStrikeSaves = (B.keywords.has('first strike') || B.keywords.has('double strike')) && kills && !(A.k.has('first strike') || A.k.has('double strike'));
+          if (tapN && dies && !firstStrikeSaves && tapN.fits(b)) continue;
           let score = -Infinity;
           if (kills && (!dies || firstStrikeSaves)) score = 100 - threat(g, b);                    // eat it for free: cheapest blocker that does
           else if (kills && dies && !b.isCommander && threat(ag, a) >= threat(g, b) * P.blockTrade) score = 50 + threat(ag, a) - threat(g, b);   // a good trade
@@ -4001,7 +4032,7 @@ function makePilot(options) {
           const inc = incoming();
           if (inc < 4 || g.you.life - inc > P.chump) break;
           if (out.has(a) || stat(a).p < 3 || stat(a).k.has('menace') || stat(a).k.has('trample')) continue;
-          const bl = able(a).filter(b => b.isToken && !hasTapAbility(g, b) && Math.max(0, g.chars(b).power) <= 1);
+          const bl = able(a).filter(b => b.isToken && !hasTapAbility(g, b) && Math.max(0, g.chars(b).power) <= 1 && !(tapN && tapN.fits(b)));
           if (bl.length) { out.set(a, [bl[0]]); used.add(bl[0]); }
         }
       }
@@ -4013,7 +4044,18 @@ function makePilot(options) {
         if (g._loopTurn === g.turnKey && g._loopKit && g._loopPumped !== g.turnKey) { g._loopPumped = g.turnKey; COMBO.pumpAttackers(g, g._loopKit); }
         return comboAttacks(g, ex('attack') ? expertAttack(g) : null);
       }
-      if (g.table && ex('attack')) return expertAttack(g);
+      if (g.table && ex('attack')) {
+        const list = expertAttack(g), k = tapNKind(g);
+        if (!k) return list;
+        // (ex('tapnhome')) the creatures a "tap N <kind>" ability is waiting on attack only where no blocker can meet them or the hit finishes the player
+        const T = g.table, plan = g.attackPlan || new Map();
+        return list.filter(a => {
+          if (!k.fits(a)) return true;
+          const p = plan.get(a); if (!p || !p.game) return false;
+          const ap = Math.max(0, g.combatPower(a));
+          return p.life <= ap || !p.game.bf.some(b => p.game.isCreature(b) && p.game.blockReady(b) && T.canBlock(p.game, b, g, a));
+        });
+      }
       if (g.table) {
         // Send each creature at the opponent it gets through best; keep home what would only die.
         const T = g.table, plan = g.attackPlan = new Map();

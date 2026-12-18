@@ -195,6 +195,10 @@ function read(e, a, def) {
   // and gains haste until end of turn", the grant filed on every land: the permanents that just became copies (ctx.last; after
   // the copy they are lands no more))
   if (text && raw && /^[a-z ]+$/.test(raw) && /^and gains [a-z ]+ until end of turn\.?$/i.test(text.trim()) && new RegExp('\\beach land you control of that type becomes a copy of target creature you control until end of turn and gains ' + raw + ' until end of turn\\b', 'i').test(at)) rd.lastRef = true;
+  // picard (Nick Fury, Spymaster): "… you may put a creature card … from your hand onto the battlefield. It enters tapped and attacking
+  // and gains indestructible until end of turn": the grant filed as "gains indestructible until end of turn" is about the card put
+  // (effects.js play_from_zone pool 'hand': ctx.last), never the source
+  if (!rd.lastRef && text && raw && /^[a-z ]+$/.test(raw) && /^gains [a-z ]+ until end of turn\.?$/i.test(text.trim()) && new RegExp('\\bonto the battlefield\\. it enters tapped and attacking and gains ' + raw + ' until end of turn\\b', 'i').test(at)) rd.lastRef = true;
   // "Create five 2/2 red Rebel creature tokens. They gain haste until end of turn." (Goldwardens' Gambit, the grant filed with no
   // words and a token object): "they" are the tokens just made (ctx.last; was: nothing gained haste, silently)
   if (!text && raw && /^[a-z ]+$/.test(raw) && (!f || f.token) && new RegExp('\\bcreate\\b[^.]*\\btokens?\\b[^.]*\\.\\s*they gain (?:[a-z ]+(?:, | and ))*' + raw + '\\b', 'i').test(at)) rd.lastRef = true;
