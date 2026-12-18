@@ -2555,6 +2555,9 @@ function millSeats(g, e, ctx, rd) {
 function millOp(g, e, ctx) {
   const rd = e.rd || RML.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
   if (!rd) return false;
+  // T326 batch K (Gelatinous Cube): "Put target creature card with mana value X exiled with this creature into its owner's graveyard"
+  // filed as a mill: read/destroy.js 'linked_to_gy' does it (one stand-in effect for this one, its target kept between announce and resolution)
+  if (rd.form === 'by' && rd.by === 'linked_to_gy') { if (!e._asDestroy) Object.defineProperty(e, '_asDestroy', { value: Object.assign({}, e, { op: 'destroy' }), enumerable: false }); const r = OPS.destroy(g, e._asDestroy, ctx); if (ctx.picked && ctx.picked.has(e._asDestroy)) ctx.picked.set(e, ctx.picked.get(e._asDestroy)); return r; }
   if (rd.unread) return skip(g, ctx, 'mill not read: ' + rd.unread);
   if (rd.who === 'target_players' && ctx.announcing) { announceTargetPlayers(g, e, ctx, rd); return false; }
   if (ctx.announcing || rd.form === 'replace' || rd.form === 'by') return false;     // (a replacement: Game#mill applies def.rdMillRep; dredge: Game#draw)
@@ -2796,7 +2799,7 @@ const OPS = {
     }
     if (rd.form === 'linked_to_gy') {
       const src = ctx.src, games = g.table ? g.table.games : [g];
-      const fits = o => o.zone === 'exile' && !!src && o.exiledWith === src && !o.viaExiledWith && (o.def.mv || 0) === (+ctx.x || 0);
+      const fits = o => o.zone === 'exile' && !!src && o.exiledWith === src && !o.viaExiledWith && (o.def.mv || 0) === (+ctx.x || 0) && (!rd.kind || o.def.types.has(rd.kind));
       const [c] = chosen(g, e, ctx, () => { const cands = games.flatMap(h => h.you.exile.filter(fits)); if (!cands.length) return []; return [].concat((g.isHuman && g.pilot.chooseCards ? g.pilot.chooseCards(g, cands, 1, null, `${cardName(ctx)}: a card of mana value ${+ctx.x || 0} exiled with it, to its owner's graveyard`) : null) || cands).filter(o => cands.includes(o)).slice(0, 1); });
       if (ctx.announcing) return !!c;
       if (!c || !fits(c)) return false;

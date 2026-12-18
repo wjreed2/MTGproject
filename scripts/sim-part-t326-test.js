@@ -18178,5 +18178,25 @@ row('Prismabasher: up to X targets, +X/+X each', () => {
   check('no other bonus', [[og, 2], [hg, 3], [pb, pb ? pb.def.basePower : 0]].every(([o, p]) => !o || g.chars(o).power === p || g.chars(o).power === p + 2));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Gelatinous Cube: "Engulf — When this creature enters, exile target non-Ooze creature an opponent controls until this creature
+// leaves the battlefield. / Dissolve — {X}{B}: Put target creature card with mana value X exiled with this creature into its owner's
+// graveyard." (read/mill.js by 'linked_to_gy': read/destroy.js does it))
+console.log("Gelatinous Cube: engulfs op's Hill Giant; Dissolve X=3: nothing (mana value 4); X=4: Hill Giant to op's graveyard; the Cube leaves: nothing returns");
+row('Gelatinous Cube: Dissolve puts the engulfed card of mana value X into its owner\'s graveyard', () => {
+  const H = mk({ me: ['Gelatinous Cube'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Gelatinous Cube', { pool: ['B', 'B', 'C', 'C'], aim: 'op:Hill Giant' }); H.settle();
+  const gc = g.bf.find(x => x.def.name === 'Gelatinous Cube');
+  check('Hill Giant exiled', hg.zone === 'exile', [hg.zone, H.log(/Cube|exile/i, 6)]);
+  if (!gc) return;
+  H.activate('me:Gelatinous Cube', 0, { pool: ['B', 'C', 'C', 'C'], x: 3 });
+  check('X=3: Hill Giant still exiled', hg.zone === 'exile', [hg.zone, H.log(/Cube|graveyard/i, 6)]);
+  gc.tapped = false;
+  H.activate('me:Gelatinous Cube', 0, { pool: ['B', 'C', 'C', 'C', 'C'], x: 4 });
+  check("X=4: Hill Giant in op's graveyard", hg.zone === 'graveyard' && o.you.graveyard.includes(hg), [hg.zone, H.log(/Cube|graveyard/i, 6)]);
+  g.destroy(gc); H.settle();
+  check('the Cube leaves: Hill Giant stays in the graveyard', hg.zone === 'graveyard');
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

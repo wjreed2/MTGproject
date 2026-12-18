@@ -150,7 +150,7 @@ function classify(e, rd, w0, at, def, a, own) {
   // target among the cards this permanent exiled (607.2a, o.exiledWith) whose mana value is the X paid, to its owner's graveyard
   // T326: "Put target face-up exiled card into its owner's graveyard." (Pull from Eternity): any player's exile, not face down
   if (/^put target face-up exiled card into its owner'?s graveyard$/.test(w)) return set('exiled_to_gy', { targets: true });
-  if (/^put target card with mana value x exiled with (?:it|this (?:permanent|creature|artifact|enchantment|vehicle)|~) into its owner'?s graveyard$/.test(w)) return set('linked_to_gy', { mvX: true, targets: true });
+  { const lm = /^put target (creature |artifact )?card with mana value x exiled with (?:it|this (?:permanent|creature|artifact|enchantment|vehicle)|~) into its owner'?s graveyard$/.exec(w); if (lm) return set('linked_to_gy', Object.assign({ mvX: true, targets: true }, lm[1] ? { kind: lm[1].trim() } : {})); }   // (T326 batch K: "target creature card", Gelatinous Cube)
   // P33h: "If a permanent's ability is countered this way, destroy that permanent" (Green Slime, Teferi's Response): the source
   // of the ability the counter before it countered (effects.js counterItem ctx.counteredAb), not a target
   if (/^(?:then )?destroy that permanent$/.test(w) && /\ba permanent'?s ability is countered this way,? destroy that permanent\b/.test(at)) return set('countered', { targets: false, anaphor: 'that' });
