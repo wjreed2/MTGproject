@@ -239,6 +239,8 @@ const VERIFIED = new Set([
   "Jacob Frye",
   // e2: partner with Will Kenrith, a planeswalker cast from hand (its controller searches Will into the hand): scripts/sim-part-e2-test.js (person and AI)
   "Rowan Kenrith",
+  // T326: partner with Virtus the Veiled, cast from hand (its controller searches Virtus into the hand): scripts/sim-part-t326-test.js (person and AI)
+  "Gorm the Great",
   // T326: squad paid once (the data files its reminder as a kicker, read/cost.js), miracle, flying, vigilance: scripts/sim-part-t326-test.js (person and AI)
   "Zephyrim",
 ]);

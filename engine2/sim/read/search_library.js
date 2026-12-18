@@ -114,7 +114,8 @@ function qualOf(q, find) {
   // (Pyre of Heroes): "that creature" is the sacrificed one (find.shareSac; the handler's env.sacTypes, 702.73a changelings)
   // T326 (Auratouched Mage): "an Aura card that could enchant it": one this ability's source could legally wear (effects.js find.enchantSrc)
   if (eat(/\s+that could enchant it$/)) find.enchantSrc = true;
-  if (eat(/\s+with no abilities$/)) find.noAbil = true;   // T326 (Fang-Druid Summoner): filter.js hasAbilities (effects.js find.noAbil)
+  if (eat(/\s+with no abilities$/)) find.noAbil = true;
+  if ((m = eat(/\s+that'?s exactly (two|three|four|five) colou?rs$/))) find.nColors = ({ two: 2, three: 3, four: 4, five: 5 })[m[1]];   // T326 (Guildpact Paragon): fits nColors   // T326 (Fang-Druid Summoner): filter.js hasAbilities (effects.js find.noAbil)
   // T326 (Evolving Door): "count the colors of the sacrificed creature, then search your library for a creature card that's exactly
   // that many colors plus one": its color count, the sacrificed one's plus N (effects.js find.sacColorsPlus)
   if ((m = eat(/\s+that'?s exactly that many colou?rs plus (one|two|\d+)$/))) find.sacColorsPlus = m[1] === 'one' ? 1 : m[1] === 'two' ? 2 : +m[1];
@@ -122,7 +123,8 @@ function qualOf(q, find) {
     find.shareSac = true;
     if ((m = eat(/\s+and has mana value equal to (\d+) plus that creature'?s mana value/))) find.mv = { op: '=', ref: 'sac', plus: +m[1] };
   }
-  if ((m = eat(/\s+with mana value (\d+|x) or (less|greater)(?:, where x is (\d+) plus the sacrificed creature'?s mana value)?/))) find.mv = { op: m[2] === 'less' ? '<=' : '>=', n: m[3] ? null : (m[1] === 'x' ? 'x' : +m[1]), ref: m[3] ? 'sac' : undefined, plus: m[3] ? +m[3] : undefined };
+  // (T326 Ecological Appreciation: "with different names that each have mana value X or less")
+  if ((m = eat(/\s+(?:with|that each have) mana value (\d+|x) or (less|greater)(?:, where x is (\d+) plus the sacrificed creature'?s mana value)?/))) find.mv = { op: m[2] === 'less' ? '<=' : '>=', n: m[3] ? null : (m[1] === 'x' ? 'x' : +m[1]), ref: m[3] ? 'sac' : undefined, plus: m[3] ? +m[3] : undefined };
   else if ((m = eat(/\s+with mana value (?:less than or )?equal to (?:(\d+) plus )?(?:the sacrificed (?:creature|artifact|enchantment)'?s|that (?:aura|creature|card|enchantment|artifact)'?s?|the (?:exiled|destroyed) creature'?s)(?: mana value)?/))) find.mv = { op: /less than/.test(m[0]) ? '<=' : '=', ref: /sacrificed/.test(m[0]) ? 'sac' : 'evt', plus: m[1] ? +m[1] : 0 };
   else if ((m = eat(/\s+with mana value less than or equal to that (aura|creature|card)\b/))) find.mv = { op: '<=', ref: 'evt', plus: 0 };
   else if ((m = eat(/\s+with (?:the same mana value as|mana value equal to) (?:this card|~|this creature)(?:'s mana value)?/))) find.mv = { op: '=', ref: 'self', plus: 0 };
@@ -400,7 +402,7 @@ function pickWords(s, rd) {
   const pm = /^(?:then )?(you may )?(reveal |put )(.*)$/.exec(s.replace(/^and (up to (?:one|two|three|\w+) )/, 'put $1'));
   if (pm) {
     const body2 = pm[3];
-    const f = new RegExp('^' + COUNT + ' (?:(.*?) )??(cards?)((?: (?:that|with) [^,]*?)?)( from among them| from among (?:those cards|the revealed cards)| revealed this way)(.*)$').exec(body2);
+    const f = new RegExp('^' + COUNT + ' (?:(.*?) )??(cards?)((?: (?:that|that\'s|with) [^,]*?)?)( from among them| from among (?:those cards|the revealed cards)| revealed this way)(.*)$').exec(body2);   // (T326 Guildpact Paragon: "that's exactly two colors")
     if (f) {
       rd.form = 'among'; rd.may = !!pm[1]; rd.reveal = pm[2] === 'reveal ';
       rd.upTo = !!f[1] || f[2] === 'any number of'; rd.n = f[2] === 'any number of' || f[2] === 'all' ? 'all' : numOf(f[2]);
@@ -743,10 +745,10 @@ function read(e, a, def, done) {
       // and the rest into your hand. Then shuffle.": an opponent the controller picks as it resolves (oppSplit.anyOpp), as above
       // (T326 Threats Undetected: "… Shuffle the chosen cards into your library and put the rest into your hand.": chosen 'library')
       const os3 = !rd.unread && rd.to == null && rd.reveal && i >= 0 && (/^an opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))\. put the chosen cards? into your (hand|graveyard) and the rest into your (hand|graveyard)\.(?: then shuffle\.?)?$/.exec(lj)
-        || (m => m && [m[0], m[1], 'library', 'hand'])(/^an opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))\. shuffle the chosen cards? into your library and put the rest into your hand\.?$/.exec(lj)));
+        || (m => m && [m[0], m[1], 'library', m[2] === 'onto the battlefield' ? 'battlefield' : 'hand'])(/^an opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))\. shuffle the chosen cards? into your library and put the rest (into your hand|onto the battlefield)\.?(?: exile (?:~|this spell|[a-z' ,-]+)\.?)?$/.exec(lj)));   // (T326 Ecological Appreciation: the rest onto the battlefield)
       if (os3 && os3[2] !== os3[3]) { rd.to = 'oppSplit'; rd.oppSplit = { n: numOf(os3[1]), chosen: os3[2], rest: os3[3], anyOpp: true }; rd.shuffle = true;
         const xs = []; const fl = ys => { for (const y of ys || []) if (y) { xs.push(y); fl(y.sub); } }; fl(a && a.effects);
-        for (const x of xs) if (x !== e && x.op !== 'reveal' && x.op !== 'branch') { Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' }; }
+        for (const x of xs) if (x !== e && x.op !== 'reveal' && x.op !== 'branch' && !(x.op === 'exile' && def && new RegExp('^exile (?:~|this spell|' + lc(String(def.name || '')).replace(/[^a-z0-9 ]/g, '.') + ')\\.?$').test(lc(x.text || '').trim()))) { Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' }; }
         for (const x of xs) if (x.op === 'branch') Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); }
       // (T326 Signal the Clans: "If you reveal three cards with different names, choose one of them at random and put that card into
       // your hand. Shuffle the rest into your library.": rd.to 'randDiff'; the search finds cards with different names)
@@ -828,6 +830,7 @@ function parse(def) {
 // ---------------------------------------------------------------------------------------------------- matching (for the handler)
 /** Does card definition `d` fit `find`? env: { mv (the number a ref / X resolved to), selfName, notNames: Set }. */
 function fits(find, d, env) {
+  if (find && find.nColors != null && (d.colors || []).filter(c => 'WUBRG'.includes(c)).length !== find.nColors) return false;   // T326 (Guildpact Paragon): "a card that's exactly two colors" (105.2)
   if (!find || find.any) return true;
   const hasKw = k => { const [n, p] = k.split(':'); const kws = d.keywords || new Map(); return p ? kws.has(n) && lc(kws.get(n)) === p : kws.has(n); };
   if (find.alts && !find.alts.some(a => altFits(a, d)) && !(find.orKw && find.orKw.some(hasKw))) return false;

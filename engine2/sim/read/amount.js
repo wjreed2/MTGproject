@@ -523,6 +523,9 @@ function readOf(n) {
   // as it entered (obj.chosenPlayer), counted by filter.js quantity
   // T326: the data's count of "the chosen player's hand" (Nyxathid: zone hand, controller opp; the sum of every opponent's
   // hand, unless read so): the one player its source chose
+  // T326 (Journey to the Lost City): "for each creature card among those cards" after "exile the top four cards of your library": the
+  // cards that exile put there (ctx.exiledWay, filter.js step 'exiled')
+  if (n.kind === 'count' && n.of && /^among those cards$/i.test(String(n.of.text || '').trim()) && String(n.of.zone || '').toLowerCase() === 'exile' && Array.isArray(n.of.types) && n.of.types.length === 1 && STEP_NOUN(n.of.types[0] + ' cards', 'exiled')) return { what: 'count', count: 'step', step: 'exiled', noun: n.of.types[0] + ' cards', kindF: STEP_NOUN(n.of.types[0] + ' cards', 'exiled'), words: 'for each ' + n.of.types[0] + ' card among those cards' };
   if (n.kind === 'count' && n.of && !n.of.types && /^the chosen (?:player|opponent)'s (graveyard|hand|library)$/i.test(String(n.of.text || '').trim()) && String(n.of.zone || '').toLowerCase() === /'s (\w+)$/.exec(String(n.of.text).trim().toLowerCase())[1])
     return { what: 'count', count: 'chosenCards', zone: String(n.of.zone).toLowerCase(), cardType: null, words: n.of.text };
   // (T326: "for each card in the chosen player's hand" (Nyxathid): the same count)
@@ -1216,6 +1219,10 @@ function parse(def) {
   // difference." (Hit the Mother Lode): N minus the discovered card's mana value (effects.js discover: ctx.discovered)
   { const dm = /\bdiscover (\d+)\. if the discovered card'?s mana value is less than (\d+), [^.]*\bequal to the difference\b/.exec(t);
     if (dm && dm[1] === dm[2]) each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && /^(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'diff', of: 'discoverGap', n: +dm[1], words: e.n.formula, lock: r.lock }; }); }
+  // T326 (Drizzt Do'Urden): "if it had power greater than Drizzt's power, put a number of +1/+1 counters on Drizzt equal to the
+  // difference": the dying creature's power minus this one's (filter.js evtPowGap)
+  if (/\bif it had power greater than [a-z0-9' .-]+?'s power, [^.]*\bequal to the difference\b/.test(t))
+    each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && /^(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'diff', of: 'evtPowGap', words: e.n.formula, lock: r.lock }; });
   // T326 (Waking the Trolls): "If they control fewer lands than you, you create a number of … equal to the difference": the gap that
   // condition measured (filter.js ctx.condDiff, set as the condition is checked)
   if (/\bif they control fewer lands than you, [^.]*\bequal to the difference\b/.test(t))

@@ -435,6 +435,12 @@ function readAll(e, text, def) {
     const words = et || text;
     const ch = readChoice(e, words);
     if (ch) return Object.assign({ modes: null, at: 'resolve', chooser: 'you', diffNames }, ch);
+    // T326 (Corpseberry Cultivator): a lone "you may forage" (701.61a) filed as two modes (exile three / sacrifice a Food): the keyword
+    // action, asked and performed (effects.js modal 'kwact', engine2/sim/kwaction.js); its two ways are the action's (rdBy)
+    if (/^you may forage\.?$/.test(lc(words || '').trim()) && n === 2) {
+      for (const o of e.modes.options) for (const x of [].concat(o)) if (x) try { Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); } catch (_) {}
+      return { form: 'kwact', act: 'forage', words: 'you may forage', modes: null, at: 'resolve', chooser: 'you' };
+    }
     const part = otherPart(words);
     // modal wordings of its own the engine would play wrong (Seasons' pawprints, "modes that total N"): a gap, not a guess
     return { form: 'unread', modes: null, unread: words || '(no words)', part, parked: !/^modal: /.test(part) };

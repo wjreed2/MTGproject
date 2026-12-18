@@ -156,6 +156,9 @@ function readWords0(s0, at, def) {
   if (/^target opponent gains control of this creature unless you sacrifice a land$/.test(s)) return { form: 'give', to: 'target_opp', dur: 'perm' };
   // (T326 Vislor Turlough: "you may have an opponent gain control of it": the same, "you may" read above)
   if ((m = /^(?:have (?=an opponent gain ))?(an opponent|target opponent|an opponent of your choice) gains? control of (?:it|this (?:creature|permanent|artifact|enchantment|equipment)|~)$/.exec(s))) return { form: 'give', to: m[1] === 'target opponent' ? 'target_opp' : 'chosen_opp', dur: 'perm' };
+  // T326 (Goblin Festival: "If you lose the flip, choose one of your opponents. That player gains control of this enchantment."):
+  // the opponent chosen as it resolves (read/choose.js player; effects.js chooseOppNow)
+  if (/^that player gains control of (?:this (?:creature|permanent|artifact|enchantment)|~)$/.test(s) && /\bchoose one of your opponents\. that player gains control of\b/.test(String(at || ''))) return { form: 'give', to: 'chosen_opp', of: 'self', dur: 'perm' };
   // P25b: "that player gains control of this creature" (Drooling Ogre), "they gain control of this artifact" (Pumpkin Bombs),
   // "you may have that player gain control of ~ / equipped creature until end of turn" (Slicer, Assault Suit), "that player
   // untaps ~ and gains control of it" (Karona): to the player the ability names (its trigger's player, else the one chosen)

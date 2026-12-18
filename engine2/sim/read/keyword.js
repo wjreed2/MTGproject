@@ -1194,6 +1194,9 @@ function ownRecord(def, a) {
   // K3: the data's own spelled-out copy of a read extort / myriad / mentor / living weapon (the rules' record runs instead:
   // cards.js keywordTriggers, Game#combatPhase, Game#_entered)
   if (def && def.keywords && def.keywords.has && a && a.kind === 'triggered') for (const k of ['extort', 'myriad', 'mentor', 'living weapon']) if (def.keywords.has(k) && new RegExp('^' + k + '\\b', 'i').test(String(a.text || '').trim()) && kw(def, k)) return true;
+  // T326 (Lukka, Bound to Ruin): the data's spelled-out compleated replacement ("Compleated" + "If life was paid, this planeswalker
+  // enters with two fewer loyalty counters"): Game#_entered runs the keyword's (obj.phyLife, 702.150a)
+  if (def && a && a.kind === 'replacement' && /^compleated\b/i.test(String(a.text || '').trim()) && kw(def, 'compleated') && (a.effects || []).every(x => x && x.op === 'remove_counter')) return true;
   // T326 (Arcane Heist): the data's spelled-out cipher trigger ("Cipher (Then you may exile this spell card encoded on a creature you
   // control. Whenever that creature deals combat damage …)"): cards.js spliceCipherCasualty drops it and def.cipher runs the keyword's own
   if (def && def.cipher && a && a.kind === 'triggered' && /^cipher\b/i.test(String(a.text || '').trim())) return true;
@@ -2218,6 +2221,10 @@ function kwActLines(name) {
         if (optEv && /^as an additional cost to cast this spell, you may collect evidence \d+\.?$/.test(t)) continue;
         if (optEv && !/\bcollect evidence\b/.test(t.replace(/\bif evidence was collected\b/g, '')) && /\bif evidence was collected\b/.test(t)) continue;
       }
+      // T326 (Corpseberry Cultivator): "whenever you forage, …" (read/trigger_gains_ability_word_bonus.js hears 'forages') and a lone
+      // "<head>, you may forage." the data files as a modal (read/modal.js 'kwact')
+      if (name === 'forage' && /^whenever you forage, /.test(t)) continue;
+      if (name === 'forage' && /(?:^|, )you may forage\.?(?: \([^)]*\))?\.?$/.test(t)) { const ms = []; const w2 = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'modal' && /^you may forage\.?$/i.test(String(e.text || '').trim())) ms.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) w2([].concat(e[k])); } }; for (const r of def.triggers || []) w2(r.a && r.a.effects); if (ms.length) continue; }
       const m = new RegExp('\\byou may (?:exile it and )?(' + word + '(?: (\\d+))?)\\. (?:if|when) you do\\b').exec(t);   // (T326: Lamplight Phoenix's "exile it and")
       if (m && !/\bevidence was collected\b|\bwhenever you (?:forage|collect evidence)\b/.test(t)) {
         RB = RB || require('./branch');

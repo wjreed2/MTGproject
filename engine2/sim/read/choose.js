@@ -314,6 +314,9 @@ function readWords(w, e, a, def) {
   }
   if (/\bthe ring tempts you\b/.test(t + ' ' + at) && /ring-bearer|ring tempts you/.test(t)) return { form: 'ring' };
   // "Choose a color. …" / "you may choose a color" / "Choose a creature type other than Wall." (resolution)
+  // T326 (Triarch Stalker): "Targeting Relay — At the beginning of combat on your turn, choose an opponent." with "… attacking the last
+  // chosen player …": kept on the permanent, each choice replacing the last (obj.chosenPlayer, filter.js)
+  if (/^(?:[a-z' ]+ — )?at the beginning of combat on your turn, choose an opponent$/.test(t) && a && a.kind === 'triggered' && ((def && def.abilities) || []).some(b => b && b !== a && /\bthe last chosen player\b/i.test(String(b.text || '')))) return { form: 'player', kind: 'opponent', keep: true, secret: false };
   { const s = /^(?:then )?(?:you may )?(secretly )?choose (.+)$/.exec(t); const r = s ? phrase(s[2]) : null;
     // T344: "When this creature enters, secretly choose an opponent." (Stalking Leonin): the permanent keeps the player for its
     // other abilities ("the chosen player", "Reveal the player you chose"), chosen as the trigger resolves (608.2d, not a target)
@@ -329,6 +332,9 @@ function readWords(w, e, a, def) {
   if (/^choose another target player$/.test(t) && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'cast_spell' && e.target && e.target.who === 'target_player') return { form: 'player', kind: 'player', target: true, another: 'evt_player' };
   // no words of its own: the ability's "Choose a color. …" sentence (the data gave the effect only e.choice)
   if (!lc(e.text).trim()) {
+    // T326 (Goblin Festival: "If you lose the flip, choose one of your opponents. That player gains control of this enchantment."):
+    // an opponent chosen as it resolves (not a target), for the gain_control after it ("that player")
+    if (e.choice === 'opponent' && /\bchoose one of your opponents\. that player gains control of (?:this [a-z]+|~)\b/.test(at)) return { form: 'player', kind: 'opponent' };
     const lead = /(?:^|[.:,]\s*|\n)(?:you may )?choose (a colou?r|a creature type(?: other than [a-z-]+)?|a (?:nonland |creature |land |nonbasic land )?card name|a card type|a number between \d+ and \d+)(?:\.|,| and\b)/.exec(at);
     const r = lead ? phrase(lead[1]) : null;
     if (r && (r.kind === e.choice || (e.choice === 'card_name' && r.kind === 'card_name'))) return Object.assign({ form: 'value' }, r);
@@ -350,6 +356,8 @@ function read(e, a, def) {
   // e2 (Teyo, Geometric Tactician): "Choose left or right. Until your next turn, each player may attack only the nearest opponent
   // in the last chosen direction …": the direction, kept on the table until this player's next turn (Game#mayAttackAt)
   if (/^choose left or right\.?$/.test(w) && /\bchoose left or right\. until your next turn, each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent\.?$/.test(lc(a && a.text).replace(/^[^:]*:\s*/, ''))) { e.rd = { key, form: 'attack_dir' }; return e.rd; }
+  // T326 (Mystic Barrier): "When this enchantment enters and at the beginning of your upkeep, choose left or right." + the static: the direction, for as long as it is on the battlefield
+  if (/^choose left or right\.?$/.test(w) && /^when this enchantment enters and at the beginning of your upkeep, choose left or right\.?$/.test(lc(a && a.text).trim()) && require('./restriction').MB_DIR.test(lc(def && def.text))) { e.rd = { key, form: 'attack_dir', static: true }; return e.rd; }
   // T326 (Trial of Agony): "Choose two target creatures controlled by the same opponent. That player chooses one of those
   // creatures. ~ deals N damage to that creature, and the other can't block this turn.": effects.js choose 'one_of_two' does the
   // whole sentence (the damage and the restriction after it are read 'by' it)
@@ -358,6 +366,8 @@ function read(e, a, def) {
   // piles. Only creatures in the pile of their choice can attack this turn.": effects.js choose 'pile_attack' does both sentences (the
   // restriction after it is read 'by' it)
   if (/^separate all creatures that player controls into two piles\.?$/.test(w) && PILE_ATTACK.test(lc(a && a.text))) { e.rd = { key, form: 'pile_attack' }; return e.rd; }
+  // T326 (Do or Die): the destroy after it does the piles (read/destroy.js 'pile_destroy')
+  if (/^separate all creatures target player controls into two piles\.?$/.test(w) && require('./destroy').PILE_DESTROY && require('./destroy').PILE_DESTROY.test(lc(a && a.text))) { e.rd = { key, form: 'by', by: 'destroy' }; return e.rd; }
   // T326 (Prismatic Strands): "Prevent all damage that sources of the color of your choice would deal this turn.": the colour is the
   // prevention's own, chosen as its shield is made (read/prevent_damage.js from colourNow; effects.js sh.colour)
   if (/^prevent all damage that sources of the colou?r of your choice would deal this turn\.?$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage')) { e.rd = { key, form: 'by', by: 'prevent_damage' }; return e.rd; }

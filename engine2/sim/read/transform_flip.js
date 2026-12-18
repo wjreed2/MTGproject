@@ -13,7 +13,10 @@
 //   form 'by'         another part's or a keyword's business (prepared, solved, daybound, doors, meld)
 //   { unread: '<the words>' }
 const lc = s => String(s == null ? '' : s).toLowerCase();
-const put = (e, rd) => { Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; };
+const put = (e, rd) => { Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
+  // (T326 Showstopping Surprise: "turn it face up if it's face down": the step owns its condition, a face-up one stays as it is)
+  if (rd && rd.form === 'face_up' && rd.scope && rd.scope.k === 'aim' && e.condition && /^if it'?s face down\.?$/i.test(String(e.condition.text || '').trim())) try { Object.defineProperty(e, 'rdCond', { value: 'face_down', enumerable: false, writable: true, configurable: true }); } catch (_) {}
+  return rd; };
 
 const SELF = "(?:~|this (?:creature|land|artifact|permanent|enchantment|equipment|saga|vehicle|aura|planeswalker|card|battle|siege))";
 const RULES = [
@@ -43,6 +46,9 @@ const RULES = [
   // e2 (Zimone, Mystery Unraveler): "you may turn a permanent you control face up": only a face-down one can be (708.2)
   [/^(you may )?turn (?:(up to one) )?(?:target|a) (?:face-down (attacking )?(creature|permanent)(?: you control)?|(?:()(creature|permanent)) you control) face up$/,   // T41: 'a face-down creature you control' (Ugin's Mastery): the same pick among yours, not a target
   (m, c) => ({ form: 'face_up', may: !!m[1], scope: { k: 'target', attacking: !!m[3], yours: /you control/.test(c), upTo: !!m[2] } })],
+  // T326 (Showstopping Surprise): "Choose target creature you control. Turn it face up if it's face down.": the target (any creature
+  // of yours; a face-up one stays as it is), the damage after it its (aim_prev); the "if it's face down" is this step's (rdCond)
+  [/^choose target (?:creature|permanent) you control\. turn it face up if it'?s face down$/, (m, c, e) => (e.target && e.target.object ? { form: 'face_up', may: false, scope: { k: 'aim', filter: e.target.object, n: 1 } } : null)],
   // T326 day A (Ixidron): "As this creature enters, turn all other nontoken creatures face down." (every player's; 2/2 face-down
   // creatures, 708.2a; a double-faced one can't be, 708.2b)
   [/^turn all other nontoken creatures face down$/, () => ({ form: 'face_down', may: false, scope: { k: 'each', other: true, nontoken: true } })],

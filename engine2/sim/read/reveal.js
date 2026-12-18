@@ -185,6 +185,28 @@ function classify(e, rd, w0, at, a, def) {
     if (i >= 0) for (const x of L.slice(i + 1)) claim(x);
     return set('apple', { pub: false });
   }
+  // T326 (Guided Passage): "Reveal the cards in your library. An opponent chooses from among them a creature card, a land card, and a
+  // noncreature, nonland card. You put the chosen cards into your hand. Then shuffle.": all of it (effects.js reveal 'opp_kinds');
+  // the steps after it are its words (claimed)
+  if (e.op === 'reveal' && /^reveal the cards in your library$/.test(w) && /\breveal the cards in your library\. an opponent chooses from among them a creature card, a land card, and a noncreature, nonland card\. you put the chosen cards into your hand\. then shuffle\b/.test(lc(at || '').replace(/\s+/g, ' '))) {
+    const L = (a && a.effects) || [], i = L.indexOf(e);
+    if (i >= 0) for (const x of L.slice(i + 1)) claim(x);
+    return set('opp_kinds', { pub: true });
+  }
+  // T326 (Zimone's Experiment): "Look at the top five cards of your library. You may reveal up to two creature and/or land cards from
+  // among them, then put the rest on the bottom of your library in a random order. Put all land cards revealed this way onto the
+  // battlefield tapped and put all creature cards revealed this way into your hand.": all of it (effects.js look_at 'top_split');
+  // the steps after the look are its words (claimed)
+  { const zm = TOP_SPLIT.exec(lc(at || '').replace(/\s+/g, ' '));
+    if (zm && e.op === 'look_at' && /^look at the top \w+ cards of your library$/.test(w)) {
+      const N = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }, L = (a && a.effects) || [], i = L.indexOf(e);
+      if (N[zm[1]] && N[zm[2]] && [zm[3], zm[4]].includes(zm[5]) && [zm[3], zm[4]].includes(zm[6]) && zm[5] !== zm[6]) {
+        if (i >= 0) for (const x of L.slice(i + 1)) claim(x);
+        return set('top_split', { pub: false, n: N[zm[1]], k: N[zm[2]], kinds: [zm[3], zm[4]], bf: zm[5], hand: zm[6] });
+      }
+    }
+    if (zm && e.op === 'reveal' && e.rdBy === 'reveal') return set('by', { by: 'reveal' });
+  }
   // T326 (Guild Feud): "target opponent reveals the top three cards of their library, may put a creature card from among them onto the
   // battlefield, then puts the rest into their graveyard. You do the same with the top three cards of your library. If two creatures
   // are put onto the battlefield this way, those creatures fight each other.": all of it (effects.js reveal 'feud'); the steps after
@@ -701,6 +723,8 @@ function classify(e, rd, w0, at, a, def) {
 // P45b: an effect whose words this reader read as part of the reveal (its destination, the rest of the revealed cards, the
 // clash's other sentences): marked `rdBy = 'reveal'` (runList passes over it) and given a 'by' reading (the lock reads it)
 // T217: the duel's first sentence (read/draw.js asks it too: the 'put into hand' after it is this reveal's)
+// T326 (Zimone's Experiment): look_at 'top_split'
+const TOP_SPLIT = /\blook at the top (\w+) cards of your library\. you may reveal up to (\w+) (creature|land|artifact) and\/or (creature|land|artifact) cards from among them, then put the rest on the bottom of your library in a random order\. put all (creature|land|artifact) cards revealed this way onto the battlefield tapped and put all (creature|land|artifact) cards revealed this way into your hand\b/;
 const DUEL_W = /^(you and target opponent|two target players) each reveal the top card of (?:your|their) library$/;
 const DUEL = /\b(?:you and target opponent|two target players) each reveal the top card of (?:your|their) library\. (?:you|they) each lose life equal to the mana value of the card revealed by the other player\b/;
 function claim(x) {

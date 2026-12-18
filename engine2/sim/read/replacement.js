@@ -181,6 +181,9 @@ const GY = [
   // T283: "If a card you didn't control would be put into an opponent's graveyard from anywhere, exile it instead" (Valgavoth): not a
   // card its controller controlled last (a stolen permanent, a spell it cast from an opponent's exile); Game#gyReplace notCtl
   [new RegExp("^if a card you didn'?t control would be put into (a|an opponent's) graveyard from anywhere, " + DEST + ' instead$'), m => ({ what: 'card', tokens: false, notCtl: true, whose: m[1] === 'a' ? 'any' : 'opp', from: 'anywhere', to: dest(m[2]) })],
+  // T326 (Wheel of Sun and Moon): "If a card would be put into enchanted player's graveyard from anywhere, instead that card is revealed
+  // and put on the bottom of that player's library": the player this Aura enchants (Game#gyReplace whose 'enchanted'), shown
+  [/^if a card would be put into enchanted player'?s graveyard from anywhere, instead that card is revealed and put on the bottom of that player'?s library$/, () => ({ what: 'card', tokens: false, whose: 'enchanted', from: 'anywhere', to: 'bottom', reveal: true })],
   // T326 (Dryad Militant): "If an instant or sorcery card would be put into a graveyard from anywhere, exile it instead": those types
   [/^if an instant or sorcery card would be put into a graveyard from anywhere, exile it instead$/, () => ({ what: 'card', tokens: false, whose: 'any', from: 'anywhere', to: 'exile', types: ['instant', 'sorcery'] })],
   // T326 (Sanctifier en-Vec): "If a black or red permanent, spell, or card not on the battlefield would be put into a graveyard,

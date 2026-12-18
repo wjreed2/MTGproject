@@ -125,6 +125,8 @@ const READ = [
   [/^(?:if (?:this case is )?)?solved$/, () => ({ k: 'case_solved' })],
   // T326 (Clara Oswald): "If ~ is your commander": this card is its owner's commander (its object: Game#commander / commander2)
   [/^if (?:this creature|[a-z][a-z0-9' .-]*?) is your commander$/, () => ({ k: 'self_commander' })],
+  // T326 (Drizzt Do'Urden: "Whenever a creature dies, if it had power greater than Drizzt's power, …"): the dying creature's last power over this one's
+  [/^if it had power greater than (?:this creature|[a-z][a-z0-9' .-]*?)'s power$/, () => ({ k: 'evt_pow_gt_self' })],
   // e2 (the Cases' solve conditions): "creatures you control have total power 8 or greater" (formidable's words too), "there are
   // five colors among permanents you control", "three or more creatures attacked this turn" (every player's, declared: turnLog)
   [/^(?:if|as long as) creatures you control have total power (\d+) or greater$/, m => ({ k: 'total_power', n: +m[1] })],
@@ -205,6 +207,8 @@ const READ = [
   [/^(?:if|as long as|while) (?!(?:a|an|no|one|that|another|each|target|any)\b)(?:this card|this creature|[a-z0-9 ,'-]+?) is in your graveyard(?: with (\w+) or more (creature )?cards above it)?$/, m => ({ k: 'self_in_gy', above: m[1] ? num(m[1]) : null, aboveKind: m[2] ? 'creature' : null })],
   // ---- did / didn't
   [/^if this card is the only creature card in your graveyard$/, () => ({ k: 'self_in_gy', onlyCreature: true })],
+  // T326 (Fear of Infinity: the data's trigger condition "this card is in your graveyard" with no "if": where its eerie trigger works from)
+  [/^this card is in your graveyard$/, () => ({ k: 'self_in_gy', above: null })],
   // T326: "This ability triggers only if Quakebringer is on the battlefield or if Quakebringer is in your graveyard and you control
   // a Giant." (Quakebringer): on the battlefield, or in your graveyard while you control a permanent of that subtype (cards.js
   // marks the trigger as heard from the graveyard too)
