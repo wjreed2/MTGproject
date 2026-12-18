@@ -2293,7 +2293,14 @@ function keywordTriggers(def) {
   if (kw.has('cumulative upkeep')) {
     const rc = require('./read/keyword').kw1(def, 'cumulative upkeep');
     const each = parseCost((rc && rc.cost) || (rc ? '' : kw.get('cumulative upkeep')) || '');
+    // T326 (Hibernation's End): "Whenever you pay this enchantment's cumulative upkeep, …" (read/trigger_phase.js rd.cuPaid): put on
+    // the stack once the upkeep is paid, i.e. the permanent is still there after it (not paying sacrifices it)
     add('upkeep', null, 'Cumulative upkeep', (g, ctx) => ctx.src.zone === 'battlefield', (g, ctx) => {
+      const s0 = ctx.src, was = s0.zone === 'battlefield'; cuPay(g, ctx);
+      if (!was || s0.zone !== 'battlefield') return;
+      for (const r of s0.def.triggers || []) { const st = r.a && r.a.trigger && r.a.trigger.event === 'upkeep' && !r.keyword ? require('./read/trigger_upkeep').read(r, s0.def) : null; if (st && st.cuPaid) g.queueDelayed(s0, r.a.text, { effects: r.a.effects || [] }); }
+    });
+    const cuPay = (g, ctx) => {
       const s = ctx.src; if (s.zone !== 'battlefield') return;
       g.addCounter(s, 'age', 1);
       const c = s.counters = s.counters || {}; g.dirty();
@@ -2391,7 +2398,7 @@ function keywordTriggers(def) {
       // Kept while it is cheap: up to two mana a turn.
       const life = rc && rc.lifeEach ? rc.lifeEach * c.age : 0;   // (T326 batch K: "Pay {B} and 1 life", the AI keeps more than 10 life)
       payOrSacrifice(g, s, each.mv > 0 && (g.isHuman || g.pilot.chooseMayPay || (total.generic + total.pips.length <= 2 && (!life || g.you.life - life > 10))) ? total : null, `cumulative upkeep (${total.generic + total.pips.length})`, 'cumulative', life);
-    });
+    };
   }
 }
 

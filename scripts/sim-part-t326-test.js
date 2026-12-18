@@ -18228,5 +18228,33 @@ for (const ai of [true, false]) row(`Chancellor of the Tangle revealed: {G} in t
   check('none a turn later', second === 0, [second, g.you.pool]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Hibernation's End: "Cumulative upkeep {1} / Whenever you pay this enchantment's cumulative upkeep, you may search your library
+// for a creature card with mana value equal to the number of age counters on this enchantment, put it onto the battlefield, then
+// shuffle." (read/trigger_phase.js rd.cuPaid; cards.js cumulative upkeep))
+console.log("Hibernation's End: paid upkeep fetches a creature whose mana value is the age counters (1: not Memnite; 2: Grizzly Bears, not Gray Ogre); not paid: sacrificed, no search");
+row("Hibernation's End: paid upkeep searches out a creature with mana value = age counters", () => {
+  const H = mk({ me: ["Hibernation's End", 'Ornithopter', 'Memnite', 'Gray Ogre', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const he = H.put("me:Hibernation's End"); H.put('me:Forest'); H.put('me:Gray Ogre', 'library'); H.put('me:Memnite', 'library'); H.settle();
+  H.turn('me', {});
+  const onBf = n => g.bf.some(o => o.def.name === n);
+  check('upkeep paid, still there with 1 age counter', he.zone === 'battlefield' && (he.counters || {}).age === 1, [he.zone, he.counters, H.log(/Hibernation|cumulative|age/i, 6)]);
+  check('Memnite (mana value 0) not fetched with 1 age counter', !onBf('Memnite'), H.log(/Hibernation|search|Memnite/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Hibernation's End: two age counters fetch the mana value 2 creature", () => {
+  const H = mk({ me: ["Hibernation's End", 'Grizzly Bears', 'Gray Ogre', 'Forest', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const he = H.put("me:Hibernation's End"); he.counters = { age: 1 }; H.put('me:Forest'); H.put('me:Plains');
+  H.put('me:Gray Ogre', 'library'); H.put('me:Grizzly Bears', 'library'); H.settle();
+  H.turn('me', {});
+  const onBf = n => g.bf.some(o => o.def.name === n);
+  check('paid: 2 age counters, Grizzly Bears onto the battlefield, Gray Ogre stays', he.zone === 'battlefield' && he.counters.age === 2 && onBf('Grizzly Bears') && !onBf('Gray Ogre'), [he.zone, he.counters, onBf('Grizzly Bears'), onBf('Gray Ogre'), H.log(/Hibernation|cumulative|search|Bears|Ogre/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Hibernation's End: not paid (no mana): sacrificed, no search", () => {
+  const H = mk({ me: ["Hibernation's End", 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const he = H.put("me:Hibernation's End"); he.counters = { age: 1 }; H.put('me:Grizzly Bears', 'library'); H.settle();
+  H.turn('me', {});
+  check('sacrificed, Grizzly Bears still in the library', he.zone !== 'battlefield' && !g.bf.some(o => o.def.name === 'Grizzly Bears'), [he.zone, H.log(/Hibernation|cumulative|search/i, 6)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
