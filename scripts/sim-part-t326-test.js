@@ -18354,5 +18354,21 @@ row('Diminishing Returns: hand and graveyard shuffled in, ten exiled, draw up to
   check('each drew some, at most seven', g.you.hand.length > 0 && g.you.hand.length <= 7 && o.you.hand.length > 0 && o.you.hand.length <= 7, [g.you.hand.length, o.you.hand.length, H.log(/Diminishing|shuffles|exile|draw/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Memories Returning: "Reveal the top five cards of your library. Put one of them into your hand. Then choose an opponent. They put one
+// on the bottom of your library. Then you put one into your hand. Then they put one on the bottom of your library. Put the other into
+// your hand." (read/tuck.js 'opp_revealed_bottom'))
+console.log('Memories Returning: of the top five, three to my hand, two on the bottom (the chosen opponent picks those)');
+row('Memories Returning: three to hand, two to the bottom by the opponent', () => {
+  const H = mk({ me: ['Memories Returning', 'Hill Giant', 'Gray Ogre', 'Memnite', 'Ornithopter', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const five = ['Craw Wurm', 'Ornithopter', 'Memnite', 'Gray Ogre', 'Hill Giant'].map(n => H.put('me:' + n, 'library'));
+  const lib = g.you.library; for (const o of five) { lib.splice(lib.indexOf(o), 1); lib.unshift(o); } H.settle();
+  const h0 = g.you.hand.length;
+  H.cast('me:Memories Returning', { pool: ['U', 'U', 'C', 'C'] }); H.settle();
+  const inHand = five.filter(o => o.zone === 'hand'), bottom = g.you.library.slice(-2);
+  check('three of them in my hand', inHand.length === 3 && g.you.hand.length === h0 + 3, [inHand.map(o => o.def.name), g.you.hand.length, h0]);
+  check('the other two on the bottom', bottom.every(o => five.includes(o)), [bottom.map(o => o.def.name), H.log(/Memories|bottom|hand|chooses/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

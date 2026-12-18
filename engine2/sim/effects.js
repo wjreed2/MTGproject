@@ -3445,6 +3445,21 @@ const OPS = {
     // ("… and graveyard into their library": the hand clause before it moved the graveyards, so coverage credits this part too)
     if (rd.form === 'by') { if (rd.by === 'hand_gy' && ctx.handGyDone && !ctx.announcing) COV.paid(e, g); return false; }
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'tuck: ' + rd.unread); }
+    if (rd.form === 'opp_revealed_bottom') {   // T326 (Memories Returning; read/tuck.js): the chosen opponent picks one revealed card for the bottom
+      if (ctx.announcing) return false;
+      const cs = (ctx.revealed || []).filter(o => o.zone === 'library' && g.you.library.includes(o));
+      if (!cs.length) return false;
+      if (!ctx.chosenOpp) { const os = g.livingOpps ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : []; if (!os.length) return false;
+        ctx.chosenOpp = (os.length > 1 && g.isHuman && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, os, 'puts cards on the bottom of your library') : null) || os[0]; g.note(`    chooses ${ctx.chosenOpp.game.name}`); }
+      const h = ctx.chosenOpp.game;
+      // the opponent's pick: the card worth most to this player (the person is asked)
+      const pk = (h.isHuman && h.pilot.chooseCards ? (h.pilot.chooseCards(h, cs, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a card to put on the bottom of ${g.name}'s library`) || []).find(o => cs.includes(o)) : null)
+        || ((g.pilot.ai || g.pilot).chooseCards(g, cs, 1, 'hand') || []).find(o => cs.includes(o)) || cs[0];
+      const L = g.you.library; L.splice(L.indexOf(pk), 1); L.push(pk); g.dirty();
+      g.note(`    ${h.name} puts ${pk.def.name} on the bottom of ${g.name}'s library`);
+      ctx.revealed = ctx.revealed.filter(o => o !== pk); ctx.last = [pk];
+      return true;
+    }
     if (rd.form === 'shuffle_lib') { if (ctx.announcing) return false; g.shuffle(g.you.library); g.note('    shuffles their library'); return true; }   // T326 (Ancestral Knowledge; read/tuck.js)
     if (rd.form === 'pile_rest') {   // T326 (Boneyard Parley; read/tuck.js)
       if (ctx.announcing) return false;
