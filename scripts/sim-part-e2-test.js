@@ -4175,6 +4175,20 @@ row('Mazzy, Truesword Paladin', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Sailors' Bane: costs {1} less for each card you own in exile and in your graveyard that's an instant, a sorcery, or has an Adventure");
+row("Sailors' Bane", () => {
+  const H = mk({ me: ["Sailors' Bane", 'Lightning Bolt', 'Divination', 'Bonecrusher Giant', 'Hill Giant'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), sb = H.put("me:Sailors' Bane", 'hand');
+  const cost = () => { const c = g.spellCost(sb); return '{' + c.generic + '}' + c.pips.map(p => '{' + p + '}').join(''); };
+  const c0 = cost();
+  H.put('me:Lightning Bolt', 'graveyard'); H.put('me:Bonecrusher Giant', 'graveyard'); H.put('me:Hill Giant', 'graveyard');
+  const dv = H.put('me:Divination', 'graveyard'); g.move(dv, 'exile');
+  H.put('op:Lightning Bolt', 'graveyard');
+  check('{7}{U}{U} with none', c0 === '{7}{U}{U}', c0);
+  check('Bolt (graveyard), Bonecrusher Giant (an Adventure), Divination (exile): {4}{U}{U}; the Hill Giant and op\'s Bolt do not count', cost() === '{4}{U}{U}', [cost(), H.z('me', 'graveyard'), H.z('me', 'exile')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
