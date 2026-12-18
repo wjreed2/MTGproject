@@ -434,5 +434,13 @@ console.log('T44: an opponent chosen as it resolves for a sacrifice and a reanim
   check('…no opponent chosen: still target_invented', codes(tr, TR).split(',').includes('target_invented'), codes(tr, TR));
 }
 
+console.log("T45: each player's upkeep, that player returns a permanent they control (who_chooses)");
+{
+  const BC = "At the beginning of each player's upkeep, that player returns a permanent they control to its owner's hand unless they pay 2 life.";
+  const bc = ev => [ab(BC, [{ op: 'bounce', target: { who: 'each_player', object: { controller: 'any', text: 'a permanent they control' } }, zone_to: 'hand', condition: { text: 'unless they pay 2 life' }, text: "that player returns a permanent they control to its owner's hand unless they pay 2 life." }], 'triggered', { trigger: { event: ev } })];
+  check('Blood Clock: upkeep, effects.js bounce upkThat: not who_chooses', !codes(bc('upkeep'), BC).split(',').includes('who_chooses'), codes(bc('upkeep'), BC));
+  check('…the same words on an end-step trigger: still who_chooses', codes(bc('end_step'), BC).split(',').includes('who_chooses'), codes(bc('end_step'), BC));
+}
+
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
