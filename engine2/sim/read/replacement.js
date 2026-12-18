@@ -280,6 +280,9 @@ function one(rec, def) {
   // riders (choose an opponent, attach, become a copy) stay unread.
   if (/^as ~ transforms into ~, you get an emblem with "[^"]+"$/.test(t) && effs.length && effs.every(e => { if (!e || e.op !== 'grant_ability') return false; let r = null; try { r = require('./grant_ability').read(e, a, def); } catch (_) { r = null; } return !!r && r.form === 'emblem' && !r.unread; }))
     return { form: 'as_transform', cls: { kind: 'read_elsewhere' } };
+  // T326: "As this permanent transforms into Curse of Leeches, attach it to a player." (a daybound Curse): Game#transform runs the
+  // attach (read/attach.js player_choose) as the Aura face turns up; the player is chosen like a cast curse's (not targeted)
+  if ((m => m && (m[1] === '~' || m[1] === String(def && def.name || '').split(' // ')[0].toLowerCase()))(/^as (?:this permanent|~) transforms into ([^,]+), attach it to a player$/.exec(t)) && effs.length === 1 && effs[0] && effs[0].op === 'attach' && def && def.isAura) return { form: 'as_transform', cls: { kind: 'read_elsewhere' } };
   // T326: "As this Equipment becomes attached to a creature, choose a color. Equipped creature gets +2/+0 and has protection from
   // the last chosen color." (Sanctuary Blade): the choice is made as it becomes attached (Game#attachCheck o.chosenColor); the
   // sentences after it are a static ability (parse moves the record to def.statics; read/grant_keyword.js protChoose)

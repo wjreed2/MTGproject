@@ -10416,6 +10416,7 @@ class Game {
     }
     else { if (shaped) LAY.sync(this); return false; }
     obj.tfCount = (obj.tfCount || 0) + 1;
+    if (obj.enchantsPlayer && !obj.def.isAura) obj.enchantsPlayer = null;   // T326: a curse that turns into a creature is attached to no one (303.4d)
     obj.ts = BLANK.stamp(this);                                   // 613.7g: a new timestamp each time it transforms
     this.dirty();
     LAY.sync(this);

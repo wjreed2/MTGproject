@@ -7643,6 +7643,17 @@ const OPS = {
       return put(w, host);
     }
     if (ctx.announcing) return false;
+    if (rd.form === 'player_choose') {
+      // T326: "As this permanent transforms into Curse of Leeches, attach it to a player" (Game#transform): chosen, not targeted
+      const w = ctx.src;
+      if (!w || w.zone !== 'battlefield') return false;
+      const who = g.pilot.choosePlayerForAura ? g.pilot.choosePlayerForAura(g, w) : g;
+      w.enchantsPlayer = who || g; w.attachedTo = null;
+      if (g.table) g.table.curses = true;
+      g.dirty();
+      g.note(`    ${w.def.name} enchants ${w.enchantsPlayer === g ? 'its controller' : w.enchantsPlayer.name || 'an opponent'}`);
+      return true;
+    }
     if (rd.form === 'player_random') {
       // a curse moves to another opponent of its controller's, at random (not a target)
       const w = ctx.src;

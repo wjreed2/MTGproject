@@ -119,6 +119,8 @@ function readWords(s, def, a) {
   if (/^for each of those (?:creature )?tokens, (?:you may )?attach an equipment you control to it$/.test(s) && a && (a.effects || []).some(x => x && x.op === 'create_token')) return { form: 'eq_each', may: true };
   // T220: "then you may attach an Equipment you control to ~" (Yuffie): onto the card itself
   if (/^attach an equipment you control to (?:~|this creature)$/.test(s)) return { form: 'eq_to_host', host: 'self', may };
+  // T326: "As this permanent transforms into Curse of Leeches, attach it to a player." (read/replacement.js as_transform)
+  if (/^(?:as (?:this permanent|~) transforms into ~, )?attach it to a player\.?$/.test(s) && a && a.kind === 'replacement' && /^as (?:this permanent|.+?) transforms into [^,]+, attach it to a player\.?$/i.test(String(a.text || ''))) return { form: 'player_choose', wearer: 'self', may: false };
   // a curse that moves on: "attach this Aura to another one of your opponents chosen at random" (Maddening Hex)
   if (/^attach this aura to another one of your opponents chosen at random$/.test(s)) return { form: 'player_random', wearer: 'self', may };
   // "attach [it / this Equipment] to target creature [you control]"

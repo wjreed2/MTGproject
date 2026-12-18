@@ -18717,5 +18717,22 @@ row('Lwaxana Troi: the chosen creature triggers twice while she stays tapped', (
   check('Hill Giant enters: 1 life', g.you.life === l0 + 1, [l0, g.you.life]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Curse of Leeches // Leeching Lurker: "Enchant player / As this permanent transforms into Curse of Leeches, attach it to a player. /
+// At the beginning of enchanted player's upkeep, they lose 1 life and you gain 1 life." (read/replacement.js as_transform;
+// read/attach.js player_choose; Game#transform))
+console.log('Curse of Leeches: night turns it into Leeching Lurker (attached to no one); day turns it back: the AI attaches it to an opponent; their upkeep drains 1');
+row('Curse of Leeches: transforming into the curse attaches it to a player', () => {
+  const H = mk({ me: ['Curse of Leeches // Leeching Lurker'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const cl = H.put('me:Curse of Leeches // Leeching Lurker'); H.settle();
+  g.table.setDayNight('night'); H.settle();
+  check('Leeching Lurker: a creature, attached to no one', cl.def.name === 'Leeching Lurker' && !cl.enchantsPlayer, [cl.def.name, cl.enchantsPlayer && cl.enchantsPlayer.name]);
+  g.table.setDayNight('day'); H.settle();
+  check('back to the curse, attached to an opponent', /^Curse of Leeches/.test(cl.def.name) && cl.enchantsPlayer && cl.enchantsPlayer !== g, [cl.def.name, cl.enchantsPlayer && cl.enchantsPlayer.name, H.log(/enchants/i, 3)]);
+  g.you.spellsThisTurn = 1;   // a spell cast this turn: it stays day
+  const v = cl.enchantsPlayer, l0 = g.you.life, v0 = v.you.life;
+  H.turn(v === o ? 'op' : 'op2', {});
+  check('their upkeep: they lose 1, I gain 1', v.you.life === v0 - 1 && g.you.life === l0 + 1, [v0, v.you.life, l0, g.you.life, cl.def.name, H.log(/Leeches|night|day|upkeep/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
