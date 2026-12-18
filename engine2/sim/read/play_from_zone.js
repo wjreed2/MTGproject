@@ -647,6 +647,14 @@ function classify(e, rd, w, at, def, a) {
   { const um = /^put (that card|those ([a-z]+ )?cards) onto the battlefield( tapped)?$/.exec(w);
     if (um && from === 'exile' && to === 'battlefield' && /\bexile cards from the top of your library until you exile (?:an?|x|one|two|three) [a-z]+ cards?\b[^.]*\. put (?:that card|those [a-z ]*cards) onto the battlefield\b/.test(at)) {
       rd.form = 'put'; rd.pool = 'until_hit'; rd.many = um[1] !== 'that card'; rd.tapped = !!um[3]; return; } }
+  // T326 (Journey to the Lost City): "you may put a land card from among those cards onto the battlefield" after an exile of the top
+  // cards of your library: one of the cards that exile put there, of the type (effects.js put 'exiled_way', rd.one)
+  { const pm = /^(?:you may )?put an? (land|creature|artifact|enchantment|permanent) card from among those cards onto the battlefield( tapped)?$/.exec(w);
+    if (pm && from === 'exile' && to === 'battlefield' && /\bexile the top (?:\w+) cards of your library\b/.test(at)) { rd.form = 'put'; rd.pool = 'exiled_way'; rd.one = pm[1]; rd.may = /^you may\b/.test(w); rd.tapped = !!pm[2]; return; } }
+  // T326 (Journey to the Lost City): "put all permanent cards exiled with this enchantment onto the battlefield": every one exiled with
+  // the source (effects.js put 'exiled_with', rd.all)
+  { const pa = /^put all permanent cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~) onto the battlefield$/.exec(w);
+    if (pa && from === 'exile' && to === 'battlefield') { rd.form = 'put'; rd.pool = 'exiled_with'; rd.types = ['permanent']; rd.all = true; rd.targeted = false; rd.random = false; rd.mvX = false; rd.tapped = false; return; } }
   { const pm = /^put (?:all|each|every) ([a-z ]*?)cards? exiled this way onto the battlefield( tapped)?\.?$/.exec(w);
     if (pm && from === 'exile' && to === 'battlefield') { rd.form = 'put'; rd.pool = 'exiled_way'; rd.tapped = !!pm[2]; return; } }
   // T48: cards you own exiled with the source into your hand: "you may put a card you own exiled with this enchantment into

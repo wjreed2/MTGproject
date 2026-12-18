@@ -14887,6 +14887,14 @@ function putOf(g, e, ctx, rd, f) {
       }
       return n > 0;
     }
+    // T326 (Journey to the Lost City; read/play_from_zone.js rd.all): every permanent card exiled with it, under your control
+    if (rd.all) {
+      if (ctx.announcing) return false;
+      const c = all(); let n = 0;
+      for (const o of c) { const h = o.home || g, it = h === g ? o : g.borrow(h, o, 'quiet'); if (!it) continue; g.move(it, 'battlefield', { tapped }); if (it.zone === 'battlefield') n++; }
+      if (c.length) g.note(`    put onto the battlefield: ${c.map(o => o.def.name).join(', ')}`);
+      return n > 0;
+    }
     let one = null;
     if (rd.targeted) {
       const pick = chosen(g, e, ctx, () => { const c = all(); return c.length ? (g.pilot.chooseCards(g, c, 1, 'battlefield') || []).filter(o => c.includes(o)).slice(0, 1) : []; });
@@ -15029,6 +15037,17 @@ function putOf(g, e, ctx, rd, f) {
   if (rd.pool === 'exiled_way') {
     // "Put all permanent cards exiled this way onto the battlefield" (Deep Space 9): only the cards this effect exiled.
     const fx = Object.assign({}, f, { all: null, text: null });
+    // (T326 Journey to the Lost City, rd.one: "you may put a land card from among those cards": one of that type, of the cards the
+    // exile before it put there, ctx.exiledWay; the AI takes the costliest, the person is asked)
+    if (rd.one) {
+      if (ctx.announcing) return false;
+      const c = (ctx.exiledWay || []).filter(o => o.zone === 'exile' && o.def.isPermanent && (rd.one === 'permanent' || o.def.types.has(rd.one)));
+      if (!c.length) return false;
+      const p = g.isHuman ? (g.pilot.chooseCards(g, c, 1, 'battlefield', `${cardName(ctx)}: put a ${rd.one} card onto the battlefield (or none)`, { min: 0 }) || []).filter(o => c.includes(o))[0] : c.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
+      if (!p) return false;
+      g.move(p, 'battlefield', { tapped }); g.note(`    put onto the battlefield: ${p.def.name}`);
+      return p.zone === 'battlefield';
+    }
     const picks = (ctx.last || []).filter(o => o.zone === 'exile' && o.def.isPermanent && F.matches(g, fx, o, ctx.src));
     for (const o of picks) g.move(o, 'battlefield', { tapped });
     if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);

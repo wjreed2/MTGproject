@@ -19099,5 +19099,19 @@ row('X=4: Llanowar Elves, Runeclaw Bear, Gray Ogre in the library, Hill Giant (4
   check('the spell exiled', H.z('me', 'exile').includes('Ecological Appreciation'), [H.z('me', 'exile'), H.z('me', 'graveyard')]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Journey to the Lost City: upkeep: exile the top four, roll a d20; 1-9 a land from among them; 10-19 a Wolf with a +1/+1 counter per creature card among them; 20 all permanent cards exiled with it, then sacrifice it');
+for (const [r, lbl] of [[0.1, '1-9'], [0.6, '10-19'], [0.99, '20']]) row(`roll ${lbl}: top four Forest, Hill Giant, Gray Ogre, Lightning Bolt`, () => {
+  const H = mk({ me: ['Journey to the Lost City', 'Forest', 'Hill Giant', 'Gray Ogre', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const jl = H.put('me:Journey to the Lost City'); H.settle();
+  for (const n of ['Lightning Bolt', 'Gray Ogre', 'Hill Giant', 'Forest']) top(H, 'me:' + n);
+  g.rng = () => r;
+  H.turn('op'); H.turn('op2'); H.turn('me');
+  const ex = H.z('me', 'exile');
+  if (lbl === '1-9') check('Forest onto the battlefield; the other three stay exiled', g.bf.some(o => o.def.name === 'Forest' && !o.isToken) && ['Hill Giant', 'Gray Ogre', 'Lightning Bolt'].every(n => ex.includes(n)), [H.bf('me'), ex, H.log(/roll|put onto|exile/i, 6)]);
+  if (lbl === '10-19') { const w = g.bf.find(o => o.def.name === 'Wolf'); check('a Wolf with two +1/+1 counters (Hill Giant, Gray Ogre)', w && (w.counters || {})['+1/+1'] === 2 && ex.length >= 4, [H.bf('me'), w && w.counters, H.log(/roll|Wolf|counter/i, 6)]); }
+  if (lbl === '20') check('Forest, Hill Giant, Gray Ogre onto the battlefield; Bolt stays; Journey sacrificed', ['Forest', 'Hill Giant', 'Gray Ogre'].every(n => H.bf('me').some(x => x.startsWith(n))) && ex.includes('Lightning Bolt') && jl.zone === 'graveyard', [H.bf('me'), ex, jl.zone, H.log(/roll|put onto|sacrific/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

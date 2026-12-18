@@ -523,6 +523,9 @@ function readOf(n) {
   // as it entered (obj.chosenPlayer), counted by filter.js quantity
   // T326: the data's count of "the chosen player's hand" (Nyxathid: zone hand, controller opp; the sum of every opponent's
   // hand, unless read so): the one player its source chose
+  // T326 (Journey to the Lost City): "for each creature card among those cards" after "exile the top four cards of your library": the
+  // cards that exile put there (ctx.exiledWay, filter.js step 'exiled')
+  if (n.kind === 'count' && n.of && /^among those cards$/i.test(String(n.of.text || '').trim()) && String(n.of.zone || '').toLowerCase() === 'exile' && Array.isArray(n.of.types) && n.of.types.length === 1 && STEP_NOUN(n.of.types[0] + ' cards', 'exiled')) return { what: 'count', count: 'step', step: 'exiled', noun: n.of.types[0] + ' cards', kindF: STEP_NOUN(n.of.types[0] + ' cards', 'exiled'), words: 'for each ' + n.of.types[0] + ' card among those cards' };
   if (n.kind === 'count' && n.of && !n.of.types && /^the chosen (?:player|opponent)'s (graveyard|hand|library)$/i.test(String(n.of.text || '').trim()) && String(n.of.zone || '').toLowerCase() === /'s (\w+)$/.exec(String(n.of.text).trim().toLowerCase())[1])
     return { what: 'count', count: 'chosenCards', zone: String(n.of.zone).toLowerCase(), cardType: null, words: n.of.text };
   // (T326: "for each card in the chosen player's hand" (Nyxathid): the same count)
