@@ -110,6 +110,9 @@ function readHead(text, def, ev) {
     // a pair head of the source itself: "this creature enters or becomes tapped", "this artifact leaves the battlefield or becomes untapped"
     if ((x = new RegExp('^(this [a-z]+|~) (enters|leaves the battlefield) or become?s? ' + word + '$').exec(r))) { rd.self = true; pair(rd, x[2] === 'enters' ? 'etb' : 'ltb', text, def); }
     else if ((x = new RegExp('^(this [a-z]+|~) become?s? ' + word + ' or leaves the battlefield$').exec(r))) { rd.self = true; pair(rd, 'ltb', text, def); }
+    // T326 (Coffin Queen): "When this creature becomes untapped or you lose control of this creature": the control half is the data's
+    // state_trigger record (read/trigger_state_trigger.js lost_control)
+    else if (ev === 'becomes_untapped' && /^(this creature|~) becomes untapped or you lose control of (this creature|~)$/.test(r)) rd.self = true;
     // T178: "one or more nontoken Merfolk you control become tapped" (Deeproot Pilgrimage): once for each batch of them (603.2c)
     else if ((x = new RegExp('^one or more (.+?) become ' + word + '$').exec(r))) { const p = readPerm('a ' + x[1]); if (!p) return { unread: h }; rd.perm = p; rd.some = true; }
     else if ((x = new RegExp('^(.+?) become?s? ' + word + '(?: or is dealt damage)?$').exec(r))) { if (!readSubj(x[1], rd, def)) return { unread: h }; }   // Cryoshatter: its dealt-damage half is its own trigger (read/trigger_damage.js)

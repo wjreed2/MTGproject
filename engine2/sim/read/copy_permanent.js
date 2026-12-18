@@ -140,6 +140,11 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    Moonlit Meditation; 614.1a): form 'first_tokens' (Game#rules tokenCopyFirst, effects.js makeTokens) ──
   { const ft = a && a.kind === 'replacement' && /^(as long as this equipment is attached to a creature, )?the first time you would create one or more tokens each turn, you may instead create that many tokens that are copies of (equipped creature|enchanted permanent)\.?$/.exec(aw);
     if (ft) { rd.form = 'first_tokens'; rd.may = true; rd.hostCreature = !!ft[1] || ft[2] === 'equipped creature'; return rd; } }
+  // ── T326 (Infinite Reflection): "When this Aura enters attached to a creature, each other nontoken creature you control becomes a copy
+  //    of that creature." (effects.js others_into_host: the creature it is attached to, 707.2 for good) and "Nontoken creatures you control
+  //    enter as a copy of enchanted creature." (614.1c on every other nontoken creature of yours entering: Game#_entered, othersEnterHost) ──
+  if (a && a.kind === 'triggered' && t === 'each other nontoken creature you control becomes a copy of that creature' && /^when (?:this aura|~) enters attached to a creature, /.test(aw)) { rd.form = 'others_into_host'; return rd; }
+  if (a && a.kind === 'replacement' && t === 'enter as a copy of enchanted creature' && aw.replace(/\.$/, '') === 'nontoken creatures you control enter as a copy of enchanted creature') { rd.form = 'others_enter_host'; return rd; }
   // ── "enter as a copy of" (a replacement, 614.1c) ──
   if ((a && a.kind === 'replacement') && /\benters? (?:tapped )?as a copy of\b|\bas [^,]+ enters[^,]*, you may have it become a copy of\b/.test(aw)) {
     const line = String(a.text || '').split('\n').find(l => /\benters? (?:tapped )?as a copy of\b|you may have it become a copy of\b/i.test(l)) || a.text;
@@ -538,4 +543,10 @@ function parse(def) {
 /** The reading of an effect (lazily, for effects made at run time). */
 function of(e, a, def) { return (e.rd && e.rd.form !== undefined && e.rd.key && e.rd.key.startsWith(e.op + '|')) ? e.rd : read(e, a, def); }
 
-module.exports = { parse, read, of, enterOf };
+/** T326 (Infinite Reflection): does this permanent say "Nontoken creatures you control enter as a copy of enchanted creature"? */
+function othersEnterHost(def) {
+  if (!def) return false;
+  if (def._oeh === undefined) Object.defineProperty(def, '_oeh', { value: (def.replacements || []).some(r => { const a = r && (r.a || r); return a && a.kind === 'replacement' && (a.effects || []).some(e => e && e.op === 'clone' && (read(e, a, def) || {}).form === 'others_enter_host'); }), enumerable: false, configurable: true, writable: true });
+  return def._oeh;
+}
+module.exports = { parse, read, of, enterOf, othersEnterHost };

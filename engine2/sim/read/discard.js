@@ -253,6 +253,10 @@ function classify(e, rd, w0, at, def, a) {
       const who = /\btarget opponent reveals\b/.test(at) ? 'target_opponent' : /\btarget player reveals\b/.test(at) ? 'target_player' : 'that_player';
       return set('n', { who, n: 1, caster: true, cf: Object.keys(cf).length ? cf : null }); }
   }
+  // T326 (Binding Negotiation: "Target opponent reveals their hand. You may choose a nonland card from it. If you do, they discard
+  // it."): the data's branch holds the choice ("you may … if you do", read/branch.js may), its discard is the caster's pick
+  { const bm = /\btarget (opponent|player) reveals their hand\. you may choose (an?|one) ([a-z -]+?) card from it\. if you do, they discard it\b/.exec(at);
+    if (bm && /^(?:if you do, )?they discard it$/.test(w)) { const cf = cardKind(bm[3].trim()); if (cf != null) return set('n', { who: 'target_' + bm[1], n: 1, caster: true, cf: Object.keys(cf).length ? cf : null, may: false }); } }
   // ---- the caster looks at / sees the hand and chooses ("You choose a nonland card from it. That player discards that card.")
   { const MV = '(?: with mana value (\\d+|x) or (less|greater))?';
     const cmre = new RegExp('^(?:you )?(may )?choose (up to )?(an|a|one|two|three|\\d+|x) ?([a-z ,-]*?) ?cards?' + MV + ' from (?:it|their hand)' + MV + '(?: for each [^.]+)?(?:\\.|,)? (?:if you do, |and |then )?(?:that|the) player discards (?:that card|those cards|it|them)$|^(?:you )?(may )?choose (up to )?(an|a|one|two|three|\\d+|x) ?([a-z ,-]*?) ?cards?' + MV + ' from (?:it|their hand)' + MV + '(?:,? and they discard that card)?$');

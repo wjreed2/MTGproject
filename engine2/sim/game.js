@@ -56,6 +56,7 @@ const K7D = require('./k7d');
 const K7E = require('./k7e');
 const GIFT = require('./gift');
 const COPIES = require('./copies');
+const RCHOOSE = require('./read/choose');
 const BLANK = require('./blank');
 const LAY = require('./layers');           // P23: types, colours, abilities lost and base size, by layer and timestamp (613)
 const PUMP = require('./read/pump');
@@ -1552,6 +1553,7 @@ class Game {
     // P48: "As this enters, choose a color / a creature type / a card name / a number / a card type" (614.12; read/choose.js
     // def.rdChoose): made as it enters, kept on this object while it stays (a new object chooses again, 400.7).
     obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenParity = obj.chosenKws = obj.chosenColors = obj.chosenPerm = null;
+    if (obj.pregameColor) obj.chosenColor = obj.pregameColor;   // T326 (Clara Oswald): chosen before the game began, for the whole game (Game#openingHandActions)
     obj.secret = null;   // T344: which of its choices are still secret (choose.js secret; read/activated.js reveal_choice shows one)
     for (const c of RCH.enterChoices(obj.def)) {
       if (c.unread) { this.skip(obj.def.name, 'choice as it enters not read: ' + String(c.unread).slice(0, 80)); continue; }
@@ -1624,6 +1626,12 @@ class Game {
         obj.frontDef = obj.def; obj.cloneOf = base; obj.def = base;
         this.note(`    ${obj.frontDef.name} enters as a copy of ${base.name}`);
       } }
+    // T326 (Infinite Reflection, read/copy_permanent.js othersEnterHost): "Nontoken creatures you control enter as a copy of enchanted
+    // creature" (614.1c): the creature that Aura of this player's is attached to, as it is now
+    if (!obj.frontDef && !obj.isToken && obj.def.isCreature) { const RCP = require('./read/copy_permanent');
+      const ir = this.bf.find(x => x !== obj && x.attachedTo && x.attachedTo !== obj && x.attachedTo.zone === 'battlefield' && !x.neutered && !x.phasedOut && RCP.othersEnterHost(x.def));
+      if (ir) { const o2 = ir.attachedTo, base = copyFace(o2.blank && o2.blank.def0 ? o2.blank.def0 : o2.frontDef && !o2.def.isBack && !o2.cloneOf ? o2.frontDef : LAY.own(o2));
+        obj.frontDef = obj.def; obj.cloneOf = base; obj.def = base; this.note(`    ${obj.frontDef.name} enters as a copy of ${base.name} (${ir.def.name})`); } }
     if (!obj.frontDef && !obj.isToken) for (const rec of obj.def.replacements) {
       const k = R.classifyReplacement(rec);
       if (!k || k.kind !== 'clone') continue;
@@ -3270,6 +3278,12 @@ class Game {
     this.note(`    ${o.def.name}: a shield counter is removed instead${why === 'damage' ? ' (the damage is prevented)' : ' (not destroyed)'}`);
     return true;
   }
+  /** T326 (Lwaxana Troi): how many "while <source> remains tapped" doublers hold for this permanent's triggers (effects.js extra_trigger). */
+  tapLinkExtra(src) {
+    if (!src || !src.trigExtraWhile || !src.trigExtraWhile.length) return 0;
+    src.trigExtraWhile = src.trigExtraWhile.filter(l => l.by.zone === 'battlefield' && l.by.tapped && (l.by.bfEntries || 0) === l.entry && (l.by.untaps || 0) === l.untaps);
+    return src.trigExtraWhile.length;
+  }
   untappedNow(list, extra) {
     // A stun counter (122.1d): "If a permanent with a stun counter on it would become untapped, instead remove a stun counter
     // from it." Every untap calls this right after untapping, so the permanent stays tapped and nothing triggers.
@@ -3281,6 +3295,7 @@ class Game {
       o.tapped = true; if (!keep) o.counters.stun--; ctl.dirty(); this.note(`    ${o.def.name} stays tapped: ${keep ? 'its stun counter can\'t be removed' : 'a stun counter is removed'}`);
       return false;
     });
+    for (const o of list) if (o && o.zone === 'battlefield' && !o.tapped) o.untaps = (o.untaps || 0) + 1;   // T326 (Lwaxana Troi): "for as long as it remains tapped" ends here (Game#tapLinkExtra)
     if (!this.listens('becomes_untapped')) return;
     for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && !o.tapped) (o.home && o.home.you ? o.home : this).emit('becomes_untapped', Object.assign({ obj: o, controller: 'you' }, extra || {}));
   }
@@ -3960,6 +3975,7 @@ class Game {
         // Veyran: an instant or sorcery you cast makes your permanents' triggers happen again.
         if (event === 'cast_spell' && onBf && CS.extraFits(this, evt)) for (let i = this.rules().spellTrigExtra || 0; i > 0; i--) this.queue.push({ src, rec, evt });
         // Harmonic Prodigy, Wizard's Staff, Delney: this source's triggers happen again.
+        if (onBf) for (let i = this.tapLinkExtra(src); i > 0; i--) this.queue.push({ src, rec, evt });   // T326 (Lwaxana Troi)
         if ((onBf || src.zone === 'stack') && this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {   // (P55d: a spell's own triggers, Echoes of Eternity; XT.srcFits)
           if (x.f || x.attached || x.selfOr) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
           if (!onBf || (x.another && x.src === src)) continue;
@@ -4660,6 +4676,7 @@ class Game {
             const mine = evt.records.some(r => r.combat && !r.to && r.pl && r.srcCtl === this && r.src && this.isCreature(r.src));
             for (let i = (mine ? this.rules().cdmgTrigExtra || 0 : 0) + (this.rules().cdmgTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });
           }
+          for (let i = this.tapLinkExtra(src); i > 0; i--) this.queue.push({ src, rec, evt });   // T326 (Lwaxana Troi)
           // Harmonic Prodigy, Wizard's Staff, Delney: this source's triggers happen again.
           if (this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {
             if (x.f || x.attached || x.selfOr) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
@@ -4725,6 +4742,7 @@ class Game {
         for (const evt of BE.instances(this, src, rec, info)) {
           evt.event = ev;
           this.queue.push({ src, rec, evt });
+          for (let i = this.tapLinkExtra(src); i > 0; i--) this.queue.push({ src, rec, evt });   // T326 (Lwaxana Troi)
           if (this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {
             if (x.f || x.attached || x.selfOr) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
             if (x.another && x.src === src) continue;
@@ -9516,6 +9534,7 @@ class Game {
     }
     if (!h || h === this || o.zone !== 'battlefield' || o.stolen) return null;
     this.note(`    gain control of ${h.name}'s ${o.def.name}${opts.temp ? ' until end of turn' : ''}`);
+    h.emit('lost_control', { controller: 'you', obj: o });   // T326 (Coffin Queen: "when you lose control of this creature", read/trigger_state_trigger.js)
     h._remove(o); o.zone = 'limbo';
     h.dirty();
     const n = this.newObj(o.def, 'gone');
@@ -10397,6 +10416,7 @@ class Game {
     }
     else { if (shaped) LAY.sync(this); return false; }
     obj.tfCount = (obj.tfCount || 0) + 1;
+    if (obj.enchantsPlayer && !obj.def.isAura) obj.enchantsPlayer = null;   // T326: a curse that turns into a creature is attached to no one (303.4d)
     obj.ts = BLANK.stamp(this);                                   // 613.7g: a new timestamp each time it transforms
     this.dirty();
     LAY.sync(this);
@@ -10555,6 +10575,12 @@ class Game {
    * after mulligans, before the first turn. The pilot says whether (pilot.beginWithWanted; the person, at a live table).
    */
   openingHandActions(starting) {
+    // T326 (Clara Oswald, read/choose.js pregame_colour): "If ~ is your commander, choose a color before the game begins": the commander's
+    // colour, chosen once (pilot.chooseColor; the person is asked), kept on its object (obj.chosenColor: the change_type beside it)
+    for (const c of [this.commander, this.commander2]) if (c && c.pregameColor == null && (c.def.statics || []).some(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'choose' && (e.rd || RCHOOSE.read(e, r.a, c.def) || {}).form === 'pregame_colour'))) {
+      const col = this.pilot && this.pilot.chooseColor ? this.pilot.chooseColor(this, c, { choice: 'color' }) : null;
+      if (col) { c.chosenColor = c.pregameColor = col; this.note(`${c.def.name}: ${this.name} chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[col] || col} before the game begins`); }
+    }
     // T326 batch E (Chancellor of the Forge): "You may reveal this card from your opening hand. If you do, at the beginning of the
     // first upkeep, …" (read/trigger_phase.js rd.opening): revealed (no cost; the person is asked), the trigger made for the first upkeep
     for (const o of this.you.hand.slice()) for (const r of o.def.triggers || []) {

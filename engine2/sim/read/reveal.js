@@ -163,7 +163,10 @@ function classify(e, rd, w0, at, a, def) {
   // finds (read/search_library.js reads the keyword's reminder)
   if (!w && /^transmute\b/.test(lc(at)) && listOf(a && a.effects, []).some(x => x !== e && x.op === 'search_library')) { const k = require('./keyword').kw(def, 'transmute'); if (k && !k.unread) return set('by', { by: 'search' }); }
   if (!w) return unread('(no words)');
-  w = w.replace(/^(?:then|and|if you do),? /, '').replace(/^then /, '').replace(/^you (?=look at the top )/, '');   // (T326: "You look at the top four cards …", Witness the Future)
+  w = w.replace(/^(?:then|and|if you do),? /, '').replace(/^then /, '').replace(/^you (?=look at the top )/, '');
+  // T326 (Mesmeric Sliver): "fateseal N" (701.29a: look at the top N cards of an opponent's library, any number to the bottom, the rest on
+  // top): the look at the target opponent's library the data files (read/tuck.js "put that card on the bottom of that library")
+  if (e.op === 'look_at' && e.target && e.target.who === 'target_opponent') w = w.replace(/^fateseal (?:1|one): look at the top card of an opponent's library$/, "look at the top card of target opponent's library");   // (T326: "You look at the top four cards …", Witness the Future)
   // T326 (Omnath, Locus of All): "If you don't reveal it, put it into your hand." filed as "put it into your hand, whether or not you
   // reveal it": the looked-at card (ctx.last) to its owner's hand (effects.js reveal 'last_to_hand')
   // T326 (Chancellor of the Spires): "You may reveal this card from your opening hand. If you do, at the beginning of the first
@@ -256,7 +259,8 @@ function classify(e, rd, w0, at, a, def) {
   if (/^(?:you may )?look at the top card of your library (?:at )?any time$/.test(w)) return set('static', { what: 'top_any_time', pub: false });
   // T326 (Lens of Clarity): "… and at face-down creatures you don't control any time": information only (the pilot never reasons
   // about another player's face-down identities, so nothing in play changes)
-  if (/^(?:you may )?look at face-down creatures you don'?t control (?:at )?any time$/.test(w)) return set('static', { what: 'face_down_any_time', pub: false });
+  // (T326, Found Footage: "… face-down creatures your opponents control any time")
+  if (/^(?:you may )?look at face-down creatures (?:you don'?t control|your opponents control) (?:at )?any time$/.test(w)) return set('static', { what: 'face_down_any_time', pub: false });
   if (/^(?:you |players )?play with the top card of (?:your|their) librar(?:y|ies) revealed$/.test(w)) return set('static', { what: 'top_revealed', pub: true });
   if (/^(?:players|your opponents|each player|each opponent) plays? with (?:their|his or her) hands? revealed$/.test(w)) return set('static', { what: 'hands_revealed', pub: true });
   if (/^(?:you may )?look at (?:the )?cards? exiled with (?:this [a-z]+|~)$|^you may look at (?:it|that card|those cards|them) for as long as (?:it|they) remains? exiled$/.test(w)) return set('static', { what: 'exiled', pub: false });

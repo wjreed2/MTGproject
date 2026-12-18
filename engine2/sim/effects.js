@@ -2570,7 +2570,10 @@ function millOp(g, e, ctx) {
     return k > 0;
   }
   if (rd.form === 'exiled_opp') {
-    const cands = []; for (const h of (g.table ? g.table.games : [g])) if (h !== g) for (const o of h.you.exile) if (!o.stolen) cands.push([o, h]);
+    // (T326, Binding Negotiation: rd.whoThat: the spell's target opponent only; rd.faceUp: no face-down card)
+    let only = rd.whoThat ? (millSeats(g, e, ctx, Object.assign({}, rd, { who: rd.whoThat })) || []).map(s => seatGame(g, s)).filter(Boolean) : null;
+    if (only && !only.length) { const ps = ctx.tpPick ? [...new Set([...ctx.tpPick.values()].filter(p => p && p.opp && !p.self).map(p => p.opp))] : []; only = ps.length === 1 ? [seatGame(g, ps[0])].filter(Boolean) : []; }   // (the one player the spell targeted: "they")
+    const cands = []; for (const h of (g.table ? g.table.games : [g])) if (h !== g && (!only || only.includes(h))) for (const o of h.you.exile) if (!o.stolen && !(rd.faceUp && o.faceDown)) cands.push([o, h]);
     if (!cands.length || (rd.may && g.pilot.chooseMay && ctx.mayAsked !== e && !g.pilot.chooseMay(g, ctx, rd.words))) return false;
     const objs = cands.map(x => x[0]);
     // T326 (Blight Herder, read/mill.js n 2): that many or none
@@ -6970,8 +6973,8 @@ const OPS = {
     // T326 (Glimpse the Cosmos): the data files "Put one of them into your hand" after the look as a second look_at: the draw op's
     // to_hand (one of the cards looked at), as Impulse's record has it
     if (/^put one of them into your hand\.?$/i.test(String(e.text || '').trim())) { if (!e._asDraw) { const de = Object.assign({}, e, { op: 'draw', n: { kind: 'fixed', value: 1 }, zone_from: 'library', target: { who: 'you' } }); delete de.rd; Object.defineProperty(e, '_asDraw', { value: de, enumerable: false }); } return drawOp(g, e._asDraw, ctx); } if (e.rd && e.rd.form === 'note_life') { if (ctx.announcing || !ctx.src) return false; ctx.src.notedLife = g.you.life; g.note(`    ${ctx.src.def.name}: notes ${g.you.life} life`); return true; }   /* T326 (Sigarda's Splendor) */ const rd = e.rd && e.rd.form === 'piles_down' ? e.rd : null; if (rd) return downPiles(g, e, ctx, rd); return peek(g, e, ctx); },   // (T344: read at load with its ability, read/reveal.js piles_down)
-  scry(g, e, ctx) { return scryLike(g, e, ctx, 'library'); },
-  surveil(g, e, ctx) { return scryLike(g, e, ctx, 'graveyard'); },
+  scry(g, e, ctx) { const did = scryLike(g, e, ctx, 'library'); return scryThenPrev(g, e, ctx) || did; },
+  surveil(g, e, ctx) { const did = scryLike(g, e, ctx, 'graveyard'); return scryThenPrev(g, e, ctx) || did; },
   // P19: both read by read/reanimate.js (e.rd); gyReturn reads the fields (the Enduring cycle filed as return_from_gy, a
   // blink's second half filed as a return from exile: the same sentence, the same reading)
   return_from_gy(g, e, ctx) { return gyReturn(g, e, ctx); },
@@ -7669,6 +7672,17 @@ const OPS = {
       return put(w, host);
     }
     if (ctx.announcing) return false;
+    if (rd.form === 'player_choose') {
+      // T326: "As this permanent transforms into Curse of Leeches, attach it to a player" (Game#transform): chosen, not targeted
+      const w = ctx.src;
+      if (!w || w.zone !== 'battlefield') return false;
+      const who = g.pilot.choosePlayerForAura ? g.pilot.choosePlayerForAura(g, w) : g;
+      w.enchantsPlayer = who || g; w.attachedTo = null;
+      if (g.table) g.table.curses = true;
+      g.dirty();
+      g.note(`    ${w.def.name} enchants ${w.enchantsPlayer === g ? 'its controller' : w.enchantsPlayer.name || 'an opponent'}`);
+      return true;
+    }
     if (rd.form === 'player_random') {
       // a curse moves to another opponent of its controller's, at random (not a target)
       const w = ctx.src;
@@ -8792,6 +8806,7 @@ const OPS = {
     // the forms runList acts on itself (shares_type, colour_counter, removed_ctl_token) never reach here
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
     const sub0 = (e.sub || [])[0];
+    if (rd.form === 'sub_repeats') return OPS[sub0.op](g, sub0, ctx);   // T326 (Hypergenesis): the put repeats itself (rd.repeat)
     if (rd.form === 'oversimplify') {                                             // e2 (Oversimplify: read/repeat_for_each.js)
       if (ctx.announcing) return false;
       const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
@@ -10079,12 +10094,26 @@ const OPS = {
     if (list.length) g.note(`    regeneration shield on ${list.map(o => o.def.name).join(', ')}`);
     return list.length > 0;
   },
-  extra_trigger(g, e, ctx) { return skip(g, ctx, 'extra trigger on resolution not modelled: ' + (e.text || ctx.abilityText || '').slice(0, 80)); },
+  extra_trigger(g, e, ctx) {
+    // T326 (Lwaxana Troi, Charming Guest; read/extra_trigger.js 'tapped_target'): another target creature you control; while this source
+    // stays tapped (the same untap count, Game#untappedNow), that creature's triggered abilities trigger an additional time
+    const rd = e.rd || require('./read/extra_trigger').read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText }, ctx.src && ctx.src.def);
+    if (rd && rd.form === 'tapped_target') {
+      const t = chosen(g, e, ctx, () => { const c = g.bf.filter(o => o !== ctx.src && g.isCreature(o) && legalTarget(g, o, ctx)); const best = c.slice().sort((a, b) => (b.def.triggers || []).length - (a.def.triggers || []).length || (b.def.mv || 0) - (a.def.mv || 0)); return best.slice(0, 1); }) || [];
+      if (ctx.announcing) return false;
+      const o = t.find(x => x && x.zone === 'battlefield' && g.bf.includes(x)), by = ctx.src;
+      if (!o || !by) return false;
+      (o.trigExtraWhile = o.trigExtraWhile || []).push({ by, entry: by.bfEntries || 0, untaps: by.untaps || 0 });
+      g.note(`    while ${by.def.name} stays tapped, ${o.def.name}'s triggered abilities trigger an additional time`); return true;
+    }
+    return skip(g, ctx, 'extra trigger on resolution not modelled: ' + (e.text || ctx.abilityText || '').slice(0, 80));
+  },
   choose(g, e, ctx) {
     // P48: the reader's form (read/choose.js e.rd); no words are read here.
     const rd = e.rd || RCH.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'choice not read: ' + String(rd.unread).slice(0, 80)); }
     if (rd.form === 'by') return false;   // T50: another part's code makes this choice (change_type's 'of your choice')
+    if (rd.form === 'pregame_colour') return false;   // T326 (Clara Oswald): chosen before the game begins (Game#openingHandActions)
     // T326 (Trial of Agony; read/choose.js 'one_of_two'): two target creatures one player (an opponent: rd.opp) controls, chosen as
     // it is cast; as it resolves that player chooses one (the AI: one that survives the damage, else the one it would sacrifice
     // first; the person is asked), it is dealt rd.dmg damage by this spell and the other can't block this turn. A target gone
@@ -12757,6 +12786,14 @@ const RSC = require('./read/scry');   // P46: scry / surveil wordings read once 
  * cards there are. Each player's action is one event (one 'scry_or_surveil' emit, `kind` 'scry' | 'surveil', `bottom` /
  * `gone` how many went away).
  */
+/** T326 (Precognitive Perception, read/scry.js thenPrev): "instead scry 3, then draw three cards": the effect the branch replaced, after the scry */
+function scryThenPrev(g, e, ctx) {
+  if (!e.rd || !e.rd.thenPrev || ctx.announcing) return false;
+  const d = ctx.src && ctx.src.def, lists = [(ctx.rec && ctx.rec.a && ctx.rec.a.effects) || []].concat(d ? [d.effects || [], d.spellEffects || []].concat((d.abilities || []).map(a => (a && a.effects) || [])) : []);
+  let prev = null;
+  for (const list of lists) { const bi = list.findIndex(x => x && x.op === 'branch' && Array.isArray(x.sub) && x.sub.includes(e)); if (bi > 0) { prev = list[bi - 1]; break; } }
+  return prev ? !!runList(g, [prev], ctx) : false;
+}
 function scryLike(g, e, ctx, away) {
   const rd = e.rd || RSC.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
   if (!rd) return false;
@@ -13195,6 +13232,16 @@ function copyPermanent(g, e, ctx) {
     for (const o of them) becomeCopy(g, o, orig, rd, ctx);
     if (rd.scope.landType) ctx.last = them.slice();
     if (them.length) g.note(`    ${them.length} ${rd.scope.token ? 'tokens' : 'permanents'} become copies of ${orig.def.name}${untilWords(rd.until)}`);
+    return them.length > 0;
+  }
+  if (rd.form === 'others_enter_host') return false;   // T326 (Infinite Reflection): a replacement Game#_entered applies
+  if (rd.form === 'others_into_host') {
+    // T326 (Infinite Reflection): each other nontoken creature you control becomes a copy of the creature this Aura is attached to (707.2)
+    if (ctx.announcing) return false;
+    const host = ctx.src && ctx.src.attachedTo;
+    if (!host || host.zone !== 'battlefield') return false;
+    const them = g.bf.filter(o => o !== host && o !== ctx.src && !o.isToken && !o.phasedOut && g.isCreature(o));
+    for (const o of them) { const was = o.def.name; becomeCopy(g, o, host, rd, ctx); g.note(`    ${was} becomes a copy of ${host.def.name}`); }
     return them.length > 0;
   }
   if (rd.form === 'into_this') {
@@ -14869,7 +14916,7 @@ function putOf(g, e, ctx, rd, f) {
       for (let round = 0; round < 60; round++) {
         let put = 0;
         for (const h of order) {
-          const cands = h.you.hand.filter(o => o.def.isPermanent);
+          const cands = h.you.hand.filter(o => o.def.isPermanent && (!rd.types || rd.types.includes('permanent') || rd.types.some(t => o.def.types.has(t))));   // (T326 Hypergenesis: its types)
           if (!cands.length) continue;
           const one = ((h.pilot.chooseUpTo ? h.pilot.chooseUpTo(h, cands, 1, 'battlefield') : h.pilot.chooseCards(h, cands, 1, 'battlefield')) || []).find(o => cands.includes(o));
           if (!one) continue;
@@ -17367,6 +17414,9 @@ function runList0(g, list, ctx) {
       const otherwise = RB.isOtherwise(e.condition);
       const r = ctx.mayPay && ctx.mayPay.paid && RB.isDid(e.condition, ['you', 'they']) ? true
         : adaptFreeNow(g, e, ctx) ? true   // T36: Biomancer's Familiar's mark (rd.form 'adapt_free'): this adapt as though no counters
+        // (T326, Binding Negotiation: "You may choose a nonland card from it. If you do, they discard it. Otherwise, …": the arm
+        // before is "you may … if you do": "otherwise" is whether it was done (a yes with nothing to choose is not done))
+        : otherwise && (p => p && p.op === 'branch' && p.condition && (RB.read(p.condition) || {}).k === 'may' && /\bif you do$/i.test(String(p.condition.text || '').trim()))(list[list.indexOf(e) - 1]) ? !ctx.prevDid
         : otherwise ? (ctx.lastCond == null ? null : !ctx.lastCond)
         // T326: a granted ability's clause about the permanent granting it ("… Then if it has no task counters on it, destroy
         // Heliod's Punishment."): its "it" is that permanent (read/destroy.js 'granter')

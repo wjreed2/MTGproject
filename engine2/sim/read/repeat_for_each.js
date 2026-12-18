@@ -58,6 +58,9 @@ function readWords(s, e, a, kind, def) {
   // e2 (Topography Tracker): "instead it explores, then it explores again": the explore replacement (read/explore.js TWICE;
   // effects.js explore doubles each explore)
   if (require('./explore').TWICE.test(String((a && a.text) || '').trim())) return { form: 'by', by: 'explore' };
+  // T326 (Hypergenesis): "… each player may put … from their hand onto the battlefield. Repeat this process until no one puts a card onto
+  // the battlefield.": the put does its own rounds (read/play_from_zone.js rd.repeat); this runs it once (effects.js sub_repeats)
+  if (sub.length === 1 && sub0.op === 'play_from_zone' && /^repeat this process until no one puts a card onto the battlefield$/.test(s)) return { form: 'sub_repeats' };
   // e2 (Oversimplify): "Exile all creatures. Each player creates a 0/0 green and blue Fractal creature token and puts a number of
   // +1/+1 counters on it equal to the total power of creatures they controlled that were exiled this way.": one reading of both
   // sentences (effects.js 'oversimplify': each player's total, last known power as they left, 608.2h); the exile before it and

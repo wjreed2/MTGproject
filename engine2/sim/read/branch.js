@@ -123,6 +123,8 @@ const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage', 'bounce', 
 const READ = [
   // e2 (the Cases, 719.3c): "Solved — …": works only while the Case is solved (Game#caseSolve, filter.js case_solved)
   [/^(?:if (?:this case is )?)?solved$/, () => ({ k: 'case_solved' })],
+  // T326 (Clara Oswald): "If ~ is your commander": this card is its owner's commander (its object: Game#commander / commander2)
+  [/^if (?:this creature|[a-z][a-z0-9' .-]*?) is your commander$/, () => ({ k: 'self_commander' })],
   // e2 (the Cases' solve conditions): "creatures you control have total power 8 or greater" (formidable's words too), "there are
   // five colors among permanents you control", "three or more creatures attacked this turn" (every player's, declared: turnLog)
   [/^(?:if|as long as) creatures you control have total power (\d+) or greater$/, m => ({ k: 'total_power', n: +m[1] })],

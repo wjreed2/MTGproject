@@ -23,7 +23,7 @@ const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'ph
   // P40b
   'role token', 'craft',
   // P46: the keyword actions (SPECIAL actionKw)
-  'mill', 'scry', 'surveil',
+  'mill', 'scry', 'surveil', 'fateseal',
   // P55: toxic N (702.164; NUMBERED)
   'toxic',
   // P55e: exalted (702.83), shroud (702.18), storm (702.40), exert (701.43)
@@ -1124,6 +1124,17 @@ SPECIAL.bargain = (def, lines) => {
   return Object.assign(r, { cut });
 };
 SPECIAL.mill = actionKw('mill'); SPECIAL.scry = actionKw('scry'); SPECIAL.surveil = actionKw('surveil');
+// T326 (Mesmeric Sliver): the keyword action fateseal (701.29): read when every look the data files under it ("fateseal N: look at the
+// top … of an opponent's library", in a granted ability too) is read (read/reveal.js), and the tuck beside it
+SPECIAL.fateseal = (def) => {
+  const { listOf } = require('./clauses'); let n = 0;
+  const walk = (a, effs) => { for (const e of listOf(effs, [])) { if (!e) continue;
+    if (e.op === 'look_at' && /^fateseal /i.test(String(e.text || ''))) { const rd = e.rd || require('./look_at').read(e, a, def); if (!rd || rd.unread) return { unread: String(e.text) }; n++; }
+    if (e.sub) { const r = walk(a, e.sub); if (r) return r; } } return null; };
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec); if (!a) continue; const r = walk(a, a.effects); if (r) return r; }
+  return n ? { param: null, restriction: null, cost: null, n } : { unread: 'fateseal with no look in the data' };
+};
 SPECIAL['role token'] = (def, lines) => {
   const roles = [];
   for (const l of lines) for (const s of l.split(/(?<=[.!])\s+/)) {

@@ -2264,6 +2264,7 @@ function evalRd(g, rd, ctx, src) {
     case 'evt_x_cost': { const ev = ctx && ctx.evt; if (!ev) return null; return ev.xCost != null ? !!ev.xCost : !!(ev.obj && ev.obj.def && ev.obj.def.cost && ev.obj.def.cost.x); }   // e2 (Unbound Flourishing)
     // e2 (the Cases, 719): "Solved" (the Case's own designation: Game#caseSolve), and three solve conditions
     case 'case_solved': return src ? !!src.solved : null;
+    case 'self_commander': return src ? !!src.isCommander : null;   // T326 (Clara Oswald)
     case 'total_power': return g.bf.filter(o => g.isCreature(o) && !o.phasedOut).reduce((n, o) => n + Math.max(0, g.chars(o).power), 0) >= rd.n;
     case 'colors_among': { const cs = new Set(); for (const o of g.bf) if (!o.phasedOut) for (const c of (g.chars(o).colors || o.def.colors || [])) cs.add(c); return cs.size >= rd.n; }
     case 'n_attacked': { const T = g.table, hs = T ? T.games : [g]; return hs.reduce((n, h) => n + h.turnLog('attackedWith').length, 0) >= rd.n; }

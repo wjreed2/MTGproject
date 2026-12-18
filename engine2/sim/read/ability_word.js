@@ -130,6 +130,9 @@ function lineUnread(def, word, line) {
       for (const a of def.abilities || []) walk(a && a.effects);
       if (own.length && own.every(e => e.rd && !e.rd.unread)) continue;
     }
+    // T326 (Clara Oswald: "Impossible Girl — If ~ is your commander, choose a color before the game begins. ~ is the chosen color."):
+    // the pregame choice's own gate (read/choose.js pregame_colour: only a commander is offered it, Game#openingHandActions)
+    if (kind === 'if' && nameRe && new RegExp('^' + esc(nm) + ' is your commander$', 'i').test(words) && (def.statics || []).some(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'choose' && (e.rd || require('./choose').read(e, r.a, def) || {}).form === 'pregame_colour'))) continue;
     let t = (kind === 'activate only if' ? 'if' : kind) + ' ' + words.replace(/ and only (?:once\b.*|as a sorcery|during your turn)$/i, '');
     if (nameRe) t = t.replace(nameRe, 'this creature');
     // T326 (Biophagus: "Genomic Enhancement — {T}: Add one mana of any color. If this mana is spent to cast a creature spell, …"):
@@ -148,6 +151,8 @@ function lineUnread(def, word, line) {
     const searchShuffle = e => { const s = [].concat(e.sub || []); return s.length === 1 && s[0] && s[0].op === 'search_library' && s[0].rd && s[0].rd.shuffle === true && !s[0].rd.unread; };
     if (br.length && /\binstead\b[^.]*,? then shuffle\.?$/i.test(body.trim()) && !/\binstead\b[^.]*,? then (?!shuffle\.?$)/i.test(body.trim()) && br.every(searchShuffle)) { /* one step */ }
     // (T326: a restated first step, read/branch.js insteadOf false: the effect before the branch is that step, Cleansing Meditation)
+    // (T326: the one step's reader runs the effect before the branch after it, read/scry.js thenPrev: Precognitive Perception)
+    else if (br.length && br.every(e => { const s = [].concat(e.sub || []); if (s.length !== 1 || !s[0] || (s[0].op !== 'scry' && s[0].op !== 'surveil')) return false; const ab = (def.abilities || []).find(a => a && (a.effects || []).includes(e)); let r = s[0].rd; if (!r && ab) { try { r = require('./scry').read(s[0], ab, def); } catch (_) { r = null; } } return !!(r && r.thenPrev); })) { /* both steps */ }
     else if (br.length && br.every(e => [].concat(e.sub || []).length < 2) && !br.every(e => RB.insteadOf(e) === false)) return 'instead … then: a step missing in the data: ' + body.slice(0, 80);
   }
   // heroic: "Whenever you cast a spell that targets ~": the cast trigger's (or the becomes-target trigger's) head reader
