@@ -372,6 +372,13 @@ const RXT = require(path.join(ROOT, 'engine2', 'sim', 'read', 'extra_turn'));
 const RMANA = require(path.join(ROOT, 'engine2', 'sim', 'read', 'add_mana'));
 function notATarget(e, a) {
   try { const b = JSON.parse(JSON.stringify(a)), x = JSON.parse(JSON.stringify(e));
+    // e2 (17 Dec): a static ability of an Aura with "Enchant player" about "creatures enchanted player controls" (Curse of the
+    // Nightly Hunt): filter.js reads the words as the permanents of the player the Aura enchants (src.enchantsPlayer), chosen as
+    // it was attached, never a target. Proven: scripts/sim-part-e2-test.js (three seats: only that player's creature must attack).
+    // e2 (17 Dec): "Clash with an opponent." (Research the Deep): read/reveal.js form 'clash', Game#clash chooses the opponent
+    // as it resolves (701.30, the person asked: chooseNamedOpp), never a target. Proven: scripts/sim-part-e2-test.js (three seats).
+    if (e.op === 'reveal' && /\bclash with an opponent\b/i.test(String(e.text || ''))) { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'reveal')).read(x, b, {}); return !!rd && !rd.unread && rd.form === 'clash'; }
+    if (a.kind === 'static' && /\b(?:creatures?|permanents?|lands?|artifacts?) enchanted player controls\b/i.test(String(a.text || '')) && !/\btarget\b/i.test(String(a.text || ''))) return true;
     if (e.op === 'create_token' && a.kind === 'triggered' && /^whenever (?:this creature|~) attacks, for each opponent, you create [^.]*\btoken that'?s tapped and attacking that opponent\.?$/i.test(String(a.text || '').trim())) { const rd = RCT.read(x, b, {}); return !!rd && !rd.unread && !!rd.attacking; }
     if (e.op === 'create_token') { const rd = RCT.read(x, b, {}); return !!rd && !rd.unread && !!rd.copy && rd.copy.eachOpp === 'attacking' && /\bfor each opponent\b[^.]*\battacking that opponent\b/i.test(String(a.text || '')); }
     // T202: "choose an opponent at random. ~ deals damage … to that player or a planeswalker that player controls" (Vial Smasher):

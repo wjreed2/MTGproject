@@ -3993,6 +3993,33 @@ for (const person of [false, true]) row('Acererak the Archlich' + (person ? ', a
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Curse of the Nightly Hunt: creatures enchanted player controls attack each combat if able');
+row('Curse of the Nightly Hunt', () => {
+  const H = mk({ me: ['Curse of the Nightly Hunt', 'Craw Wurm'], op: ['Runeclaw Bear'], op2: ['Runeclaw Bear'] }, { ai: true, cards });
+  H.put('me:Craw Wurm'); H.put('me:Curse of the Nightly Hunt').enchantsPlayer = H.G('op');
+  const b1 = H.put('op:Runeclaw Bear'), b2 = H.put('op2:Runeclaw Bear');
+  H.turn('op'); const a1 = H.log(/attack with Runeclaw Bear|forced/, 10).length;
+  H.turn('op2'); const a2 = H.log(/attack with Runeclaw Bear|forced/, 10).length;
+  check('the enchanted player\'s bear is forced to attack (into a 6/4)', a1 === 2, [a1, H.log(/attack|forced/i, 8)]);
+  check('the other opponent\'s bear does not have to', a2 === a1, [a2, H.log(/attack|forced/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Research the Deep: draw a card; clash with an opponent (chosen, not a target); if you win, return it to its owner\'s hand');
+for (const pick of ['op', 'op2']) row('Research the Deep, clash with ' + pick, () => {
+  const H = mk({ me: ['Research the Deep', 'Craw Wurm'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), top = s => H.G(s).you.library;
+  const wurm = top('me').find(o => o.def.name === 'Craw Wurm'); top('me').splice(top('me').indexOf(wurm), 1); top('me').splice(1, 0, wurm);   // (the clash reveals the card after the draw)
+  const ow = top('op').find(o => o.def.name === 'Craw Wurm'); top('op').splice(top('op').indexOf(ow), 1); top('op').unshift(ow);
+  let offered = null; g.pilot.chooseNamedOpp = (h, opps, why) => { offered = opps.map(p => p.game.name); return opps.find(p => p.game === H.G(pick)); };
+  const h0 = g.you.hand.length;
+  check('cast', !!H.cast('me:Research the Deep', { pool: ['U', 'U', 'C'] }), H.log(/Research|clash/i, 6));
+  const rd = g.you.hand.some(o => o.def.name === 'Research the Deep');
+  check('the clashing opponent was chosen among both', !!offered && offered.length === 2, offered);
+  check(pick === 'op' ? 'a tie with the 6-drop: lost, to the graveyard' : 'the 6-drop beats a land: won, back to hand', pick === 'op' ? !rd && g.you.graveyard.some(o => o.def.name === 'Research the Deep') : rd, [rd, H.log(/clash|wins|Research/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
