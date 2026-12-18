@@ -3828,6 +3828,18 @@ row('Lazav, the Multifarious', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Shaun & Rebecca, Agents: {T}: Add {C}. When you do, mill two cards (a reflexive trigger, not with the mana)');
+row('Shaun & Rebecca, Agents', () => {
+  const H = mk({ me: ['Shaun & Rebecca, Agents', 'Sol Ring', 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), sr = H.put('me:Shaun & Rebecca, Agents'); H.put('me:Sol Ring', 'hand');
+  const gy0 = g.you.graveyard.length, lib0 = g.you.library.length;
+  const ring = H.cast('me:Sol Ring', { noMana: true });
+  check('Sol Ring cast with its {C}', ring && ring.zone === 'battlefield' && sr.tapped, [ring && ring.zone, sr.tapped, H.log(/Shaun|Sol Ring/, 6)]);
+  check('then two cards milled', g.you.graveyard.length === gy0 + 2 && g.you.library.length === lib0 - 2, [gy0, g.you.graveyard.length, lib0, g.you.library.length, H.log(/Shaun|mill/i, 6)]);
+  check('as a trigger of its own', H.log(/reflexive trigger/, 8).length > 0, H.log(/Shaun/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

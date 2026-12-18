@@ -6217,7 +6217,13 @@ class Game {
   }
   /** (P9c) What else the mana abilities just used do as they resolve (read/add_mana.js rm.riders): "You gain 2 life", a counter, a draw. */
   manaRiders(list) {
-    for (const s of list) { this.note(`    ${s.obj.def.name}: ${s.riders.map(e => e.op.replace(/_/g, ' ')).join(', ')} with its mana`); effects.run(this, s.riders, { src: s.obj, abilityText: '' }); }
+    // (e2 Shaun & Rebecca: a "When you do, …" rider is a reflexive trigger (603.12): queued, not done with the mana)
+    const refl = e => e && /^when you do, /i.test(String(e.text || '').trim());
+    for (const s of list) {
+      const now = s.riders.filter(e => !refl(e)), later = s.riders.filter(refl);
+      if (now.length) { this.note(`    ${s.obj.def.name}: ${now.map(e => e.op.replace(/_/g, ' ')).join(', ')} with its mana`); effects.run(this, now, { src: s.obj, abilityText: '' }); }
+      for (const e of later) { this.note(`    ${s.obj.def.name}: its reflexive trigger (${e.op.replace(/_/g, ' ')})`); this.queueDelayed(s.obj, String(e.text || '').trim(), { effects: [e] }); }
+    }
   }
   /** After a source with extra mana from the rules is tapped: say where the mana came from; Vorinclex keeps the land from untapping. */
   manaTapped(s) {
