@@ -17760,5 +17760,23 @@ row("Telemin Performance: the noncreature cards to op's graveyard, the creature 
   check("op's library two cards shorter plus the Bears", !h.you.library.includes(gb) && !h.you.library.includes(sh));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Boneyard Mycodrax: "Scavenge {4}{B}" printed, no graveyard ability in the card data: cards.js scavengeRecord builds it)
+console.log("Boneyard Mycodrax: in the graveyard with three other creature cards: scavenge puts three +1/+1 counters");
+row('Boneyard Mycodrax: scavenge {4}{B} from the graveyard, counters equal to its power (other creature cards there)', () => {
+  const H = mk({ me: ['Boneyard Mycodrax', 'Grizzly Bears', 'Hill Giant', 'Gray Ogre', 'Memnite'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mm = H.put('me:Memnite');
+  for (const n of ['Grizzly Bears', 'Hill Giant', 'Gray Ogre']) H.put('me:' + n, 'graveyard');
+  const bm = H.put('me:Boneyard Mycodrax', 'graveyard'); H.settle();
+  const rec = (bm.def.gyAbilities || [])[0]; check('a scavenge ability in the graveyard', !!rec);
+  if (!rec) return;
+  const was = H.t.active; H.t.active = g; for (const m of 'BCCCC') g.you.pool.push(m);
+  H.ans.target = 'Memnite'; const info = g.graveyardActivatable(bm, rec); check('activatable', !!info);
+  if (info) { g.activateFromGraveyard(bm, rec, info); H.settle(); }
+  g.you.pool.length = 0; H.t.active = was;
+  check('Boneyard Mycodrax exiled', bm.zone === 'exile', bm.zone);
+  const n = g.bf.filter(o => (o.counters || {})['+1/+1']).map(o => o.counters['+1/+1']);
+  check('three +1/+1 counters went on a creature', n.includes(3), g.bf.filter(o => o.counters).map(o => o.def.name + ' ' + JSON.stringify(o.counters)));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

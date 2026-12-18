@@ -892,6 +892,18 @@ function auraLockStatic(def) {
   (def.abilities = def.abilities || []).push({ kind: 'static', applies_to: obj, effects, text: t });
   def.restrictions = def.restrictions.filter(r => !r || String(r.text || '').trim() !== t);
 }
+// T326 (Boneyard Mycodrax): "Scavenge {4}{B}" printed, the keyword in the data, and no graveyard ability for it: built as the record
+// the data files for every other scavenge card (Deadbridge Goliath: {cost}, exile this card from your graveyard, sorcery speed, a
+// number of +1/+1 counters equal to this card's power on target creature, 702.97a); the power read as Game#move keeps it (lastPower)
+function scavengeRecord(def) {
+  if (!def || !def.keywords || !def.keywords.has || !def.keywords.has('scavenge') || !def.isCreature) return;
+  if ((def.abilities || []).some(a => a && /^scavenge\b/i.test(String(a.text || '').trim()))) return;
+  const m = /(?:^|\n)scavenge ((?:\{[0-9WUBRGC]\})+)(?: \(|\s*$|\n)/i.exec(String(def.text || ''));
+  if (!m) return;
+  (def.abilities = def.abilities || []).push({ kind: 'activated', cost: { mana: m[1].toUpperCase(), other: 'Exile this card from your graveyard' }, activation_limit: 'sorcery_only',
+    effects: [{ op: 'put_counter', n: { kind: 'variable', formula: "this card's power" }, target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, counter_kind: '+1/+1', text: "Put a number of +1/+1 counters equal to this card's power on target creature." }],
+    text: 'Scavenge ' + m[1].toUpperCase() });
+}
 function flashPermStatic(def) {
   if (!def || !Array.isArray(def.restrictions) || !def.types || !PERMANENT_TYPES.some(t => def.types.has(t))) return;
   for (const r of def.restrictions) {
@@ -1351,6 +1363,7 @@ function finishDef(def) {
   mayMissingSac(def);                           // e2 (Pippin's Bravery): the may's sacrifice the data left out
   flashPermStatic(def);                         // e2 (Hypersonic Dragon): a cast permission filed only as a restriction record
   auraLockStatic(def);                          // T326 (Prison Sentence): an Aura's attack/block/activate lock filed only as restriction records
+  scavengeRecord(def);                          // T326 (Boneyard Mycodrax): a printed "Scavenge {cost}" with no graveyard ability in the data
   enchantLineAlone(def);                        // e2 (Temporal Isolation): "Flash\nEnchant creature" filed as one static
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
   def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; def.ninjutsu = null;
