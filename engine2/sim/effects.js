@@ -2864,7 +2864,8 @@ const OPS = {
       // T11 (Dismantling Wave): up to one target per player in rd.scope, among that player's permanents of the target's kind
       const f = (e.target && e.target.object) || {};
       const seats = rd.scope === 'all' ? [g].concat(g.livingOpps().map(p => p.game)) : g.livingOpps().map(p => p.game);
-      const picks = chosen(g, e, ctx, () => seats.flatMap(h => { const cands = h.bf.filter(o => !o.phasedOut && F.matches(h, Object.assign({}, f, { controller: null }, rd.dropText ? { text: null } : {}), o, ctx.src) && legalTarget(g, o, ctx)); if (!cands.length) return []; const p = h === g ? g.pilot.chooseOwnTargets ? g.pilot.chooseOwnTargets(g, cands, 1, 'destroy', ctx) : [] : g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, cands, 1, 'destroy') : cands.slice(0, 1); return (p || []).filter(o => cands.includes(o)).slice(0, 1); }));
+      if (!rd.targets && ctx.announcing) return false;   // e2 (Krenko's Buzzcrusher): no target, chosen as it resolves
+      const picks = (rd.targets ? (fn => chosen(g, e, ctx, fn)) : (fn => fn()))(() => seats.flatMap(h => { const cands = h.bf.filter(o => !o.phasedOut && F.matches(h, Object.assign({}, f, { controller: null }, rd.dropText ? { text: null } : {}), o, ctx.src) && (!rd.targets || legalTarget(g, o, ctx))); if (!cands.length) return []; if (!rd.targets && h === g) return g.isHuman && g.pilot.chooseUpTo ? (g.pilot.chooseUpTo(g, cands, 1, null) || []).filter(o => cands.includes(o)).slice(0, 1) : [];   /* (e2: no target: the person may pick one of their own, the AI spares its own) */ const p = h === g ? g.pilot.chooseOwnTargets ? g.pilot.chooseOwnTargets(g, cands, 1, 'destroy', ctx) : [] : g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, cands, 1, 'destroy') : cands.slice(0, 1); return (p || []).filter(o => cands.includes(o)).slice(0, 1); }));
       if (ctx.announcing) return false;
       let n = 0;
       for (const o of picks) { if (o.zone !== 'battlefield') continue; const h = o.home || g; if (h.destroy(o, rd.noRegen ? { noRegen: true } : undefined)) { n++; (ctx.died = ctx.died || []).push(o); (ctx.diedCtl = ctx.diedCtl || new Map()).set(o, h); } }   // (T29: whose it was, Demonic Junker's "a creature you controlled")
@@ -5201,6 +5202,7 @@ const OPS = {
       for (const p of oppsFor(g, sd)) {
         const h = p.game; if (!h || h.eliminated) continue;
         if (rd.holdTypes && !holdsType(h, rd.holdTypes)) continue;     // T5 (Fade from History): "each player who controls an artifact or enchantment"
+        if (rd.eachMay) { const yes = h.pilot && h.pilot.chooseMay ? !!h.pilot.chooseMay(h, ctx, rd.eachMay) : true; (ctx.madeBy = ctx.madeBy || new Map()).set(h, yes); if (!yes) { g.note(`    ${h.name} declines to ${rd.eachMay}`); continue; } }   // e2 (Wernog): each opponent's choice
         // T47 (Inscription of Insight: "target player creates an X/X … token, where X is the number of cards in their hand"): the
         // X/X is sized for that player (ctx.tpNow), one token unless a number is written; it used to make X tokens of 0/0
         let d2 = td, n2 = n;
@@ -6237,6 +6239,7 @@ const OPS = {
       k = Math.max(0, Math.min(have, Math.floor(+k || 0)));
       if (k) { pc.energy = have - k; g.note(`    pays ${k} energy`); g.dirty(); }
       ctx.energyPaid = k; ctx.amount = k;
+      if (!k && rd.min1) { g.note(`    pays no energy`); ctx.skipNext = true; }   // e2 (Aether Refinery): "one or more": none paid, the step it gates ("if you do") does not happen
       return k > 0;
     }
     if (rd.form === 'energy') {
@@ -10001,6 +10004,14 @@ const OPS = {
         for (const o of ctx.vowed) o.vowAgainst = { by: g, counter: vc[1].toLowerCase() };
         return ctx.vowed.length > 0;
       } }
+    // e2 (Web of Inertia): "that player may exile a card from their graveyard. If the player doesn't, creatures they control can't
+    // attack you this turn": the player who declined (ctx.declinedBy, the exile above) is barred from attacking this player this
+    // turn (Game#mayAttackAt attackBar)
+    if (rd.form === 'vow' && rd.dur === 'eot' && g.table && ctx.declinedBy && /^creatures they control can'?t attack you$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) {
+      if (ctx.announcing) return false;
+      for (const h of ctx.declinedBy) if (h !== g && !h.eliminated) { (h.attackBar = (h.attackBar || []).filter(b => b.turn === h.turnKey)).push({ by: g, turn: h.turnKey }); g.note(`    ${h.name}'s creatures can't attack ${g.name} this turn`); }
+      return ctx.declinedBy.length > 0;
+    }
     // T160: "If a player does, creatures that player controls can't attack you or planeswalkers you control until your next
     // turn" (Orzhov Advokist): every player who put the counters is barred, creatures entering later too, until this
     // player's next turn begins (Game#mayAttackAt vowBar). Before, nothing held it (a silent no-op).
@@ -12165,6 +12176,7 @@ function exileBy(g, e, ctx, rd) {
         const cands = h.you.graveyard.filter(c => F.matches(h, ff, c, null));
         // RF3: "target player exiles a card from their graveyard": that player chooses (read/exile.js chooser 'owner')
         if (rd.random) { takeFrom(h, randomPick(g, cands, Math.min(count, cands.length))); continue; }   // T26: at random (Kefka: from each opponent's)
+        if (rd.mayThat && h.pilot && h.pilot.chooseMay && !h.pilot.chooseMay(h, ctx, rd.words || 'exile a card from your graveyard')) { g.note(`    ${h.name} does not exile`); (ctx.declinedBy = ctx.declinedBy || []).push(h); continue; }   // e2 (Web of Inertia): that player's choice
         if (rd.chooser === 'owner' && !rd.whole) { const k = Math.min(count, cands.length); takeFrom(h, (h.pilot.chooseExileFromGraveyard(h, cands, k) || []).filter(c => cands.includes(c)).slice(0, k)); continue; }
         takeFrom(h, rd.whole ? cands : choose(cands, count));
       }
@@ -15461,6 +15473,7 @@ function oppIfOk(g, s, c, ctx) {
     return !xs.some(o => d.any || (d.nonland ? !o.def.isLand : d.type ? o.def.types.has(d.type) : true));
   }
   if (c.didntSac) { if (!ctx.sacrificedBy || !h) return null; return !(ctx.sacrificedBy.get(h) || []).length; }   // T185 (Fandaniel)
+  if (c.didntMake) { if (!ctx.madeBy || !h) return null; return ctx.madeBy.get(h) === false; }   // e2 (Wernog: "each opponent who doesn't" investigate)
   if (c.poisonMin != null) return ((s === g ? g.you.poison : s.poison) || 0) >= c.poisonMin;
   if (c.voted) { const V = (ctx.evt && ctx.evt.votes) || ctx.votes; if (!V || !h) return null; return RVOTE.votedWith(V, g, h, c.voted === 'same'); }   // T344 (Grudge Keeper)
   if (c.discShareYours) {   // T326 (Creeping Dread, read/lose_life.js): a card type of theirs among the card types of mine
@@ -17071,6 +17084,16 @@ function runList0(g, list, ctx) {
       const took = h.isHuman && h.pilot.chooseMay ? !!h.pilot.chooseMay(h, ctx, `have ${ctx.src.def.name} deal ${n} damage to you`) : !!(h.pilot.chooseUnlessDamage && h.pilot.chooseUnlessDamage(h, ctx, { n, src: ctx.src, card }));
       if (took) { g.note(`    ${h.name} has ${ctx.src.def.name} deal ${n} damage to them`); g.damageOpp(opp, n, { src: ctx.src, damage: true }); ctx.skipNext = true; ctx.prevDid = false; any = true; continue; }
       ctx.prevDid = true; continue;
+    }
+    // e2 (Krenko's Buzzcrusher; read/branch.js each_died): the effect once for each permanent of the kind the destroy before it put
+    // into a graveyard, with that permanent's controller as it was destroyed as "its controller" (ctx.thatController)
+    if (e.op !== 'branch' && e.condition && RB.kindOf(e.condition) === 'each_died') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const kd = RB.read(e.condition).kind, it = Object.assign({}, e, { condition: null }); COV.alias(it, e);
+      const died = (ctx.died || []).filter(o => o && o.def && (kd === 'permanent' || (o.def.types && o.def.types.has && o.def.types.has(kd))));
+      const was = ctx.thatController; let did = false;
+      for (const o of died) { const h = (ctx.diedCtl && ctx.diedCtl.get(o)) || null; if (!h || h.eliminated) continue; ctx.thatController = h; if (run(g, [it], ctx)) did = true; }
+      ctx.thatController = was; ctx.prevDid = did; if (did) any = true; continue;
     }
     // T326 (Celestial Judgment; read/branch.js each_stat_choose): for each different power among creatures, one creature with it,
     // this ability's controller's choice (its own first, else the opponents' least threatening); spared by "not chosen this way"

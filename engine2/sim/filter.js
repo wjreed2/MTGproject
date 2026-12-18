@@ -1195,6 +1195,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'ownExGy') { const mine = o => !o.stolen && !(o.home && o.home !== g); return g.you.exile.concat(g.you.graveyard).filter(o => mine(o) && r.kinds.some(k => o.def.types.has(k))).length; }   // T326 (Beacon Bolt)
   if (r.what === 'cursesOnEnch') { const pl = src && src.enchantsPlayer; if (!pl) return 0; const all = g.table ? g.table.games.flatMap(v => v.bf) : g.bf; return all.filter(o => o.enchantsPlayer === pl && (o.def.subLc || []).includes('curse')).length; }   // T326 (Curse of Surveillance)
   if (r.what === 'colourPairs') { const ps = new Set(); for (const o of g.bf) { const cs = [...new Set(g.chars(o).colors || o.def.colors || [])]; if (cs.length === 2) ps.add(cs.sort().join('')); } return ps.size; }   // T326 (Niv-Mizzet, Guildpact)
+  if (r.what === 'madeByYes') { if (!ctx || !ctx.madeBy) return null; let k = 0; for (const v of ctx.madeBy.values()) if (v) k++; return k; }   // e2 (Wernog)
   if (r.what === 'discSumMv') { const L = (ctx && ctx.discarded && ctx.discarded.length ? ctx.discarded : src && src.discardedFor) || []; return L.reduce((k, o) => k + ((o && o.def && o.def.mv) || 0), 0); }   // T326 (Nahiri's Wrath)
   if (r.what === 'gyLeftMaxMv') { const ev = ctx && ctx.evt, L = ev && ev.gyBatch && ev.gyList ? ev.gyList : ev && ev.obj ? [ev.obj] : []; return L.reduce((k, o) => Math.max(k, ((o.frontDef || o.def) && (o.frontDef || o.def).mv) || 0), 0); }   // e2 (Amzu: the batch that left the graveyard, Game#move)
   if (r.what === 'discMaxMv') { const L = ctx && ctx.discarded; return L ? L.reduce((k, o) => Math.max(k, (o.def && o.def.mv) || 0), 0) : 0; }   // T212 (Ill-Timed Explosion)
@@ -1338,6 +1339,13 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'stillExiled') return ((ctx && ctx.exiled) || []).filter(o => o && o.zone === 'exile').length * r.per;
   // T6: "Roll two dN and choose one result … that result … the other result" (Reckless Endeavor): rolled once as it resolves
   // (effects.js rollDiceN: roll triggers, advantage), its controller choosing which is "that result" (pilot.chooseEndeavor)
+  // e2 (Pair o' Dice Lost): the dice rolled once as it resolves (effects.js rollDiceN: roll triggers), their total
+  if (r.what === 'diceSum') {
+    if (!ctx || ctx.announcing) return null;
+    let base = ctx; while (Object.getPrototypeOf(base) && Object.getPrototypeOf(base) !== Object.prototype) base = Object.getPrototypeOf(base);
+    if (base.diceSum == null) { const pre = Array.isArray(ctx.dice) && ctx.dice.length === r.n ? ctx.dice : null; const rs = pre || require('./effects').rollDiceN(g, r.n, r.sides, ctx); base.diceSum = rs.reduce((k, v) => k + v, 0); if (!pre) g.note(`    rolled ${rs.join(' and ')}: ${base.diceSum}`); }   // (the ability's own roll before it, ctx.dice, when there is one)
+    return base.diceSum;
+  }
   if (r.what === 'endeavor') {
     if (!ctx || ctx.announcing) return null;
     let base = ctx; while (Object.getPrototypeOf(base) && Object.getPrototypeOf(base) !== Object.prototype) base = Object.getPrototypeOf(base);   // (the resolution's own ctx: the amount may be worked out on a child of it)
@@ -2544,6 +2552,7 @@ function evalRd(g, rd, ctx, src) {
     case 'tax_may': return true;
     case 'died_way': return !!(ctx && ctx.died && ctx.died.length);
     case 'revealed_you': return !!(ctx && ctx.revealedYou);   // T226
+    case 'each_died': { if (!ctx) return undefined; const kd = rd.kind; return (ctx.died || []).some(o => o && o.def && (kd === 'permanent' || (o.def.types && o.def.types.has && o.def.types.has(kd)))); }   // e2 (Krenko's Buzzcrusher): any to do it for (effects.js runList runs it once each)
     case 'way': {   // P33f: what the step before recorded, of the kind named (read/branch.js wayOf)
       if (!ctx) return undefined;
       const rec = rd.v === 'gy' ? ctx.wentToGy || (ctx.died && ctx.died.filter(o => o.zone === 'graveyard')) : rd.v === 'died' ? ctx.died

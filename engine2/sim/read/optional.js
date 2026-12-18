@@ -173,7 +173,7 @@ function hasMayField(effs) {
   for (const e of effs || []) {
     if (!e || typeof e !== 'object') continue;
     const m = e.rdMay; if (m && !m.reminder) return true;
-    const rd = e.rd; if (rd && typeof rd === 'object' && (rd.may || rd.youMay || rd.mayElse || rd.mayCaster || rd.mayShuffle || rd.mayWords || (rd.sp && rd.sp.may))) return true;
+    const rd = e.rd; if (rd && typeof rd === 'object' && (rd.may || rd.youMay || rd.mayElse || rd.mayCaster || rd.mayShuffle || rd.mayWords || rd.mayThat || (rd.sp && rd.sp.may))) return true;
     if (e.may || /\bmay\b/i.test(String((e.condition && e.condition.text) || ''))) return true;
     if (hasMayField(e.sub) || hasMayField(e.then && [].concat(e.then)) || hasMayField(e.else && [].concat(e.else))) return true;
     if (e.modes && Array.isArray(e.modes.options) && e.modes.options.some(o => hasMayField([].concat(o)))) return true;

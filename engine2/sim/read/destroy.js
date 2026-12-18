@@ -201,6 +201,11 @@ function classify(e, rd, w0, at, def, a, own) {
     const ft = lc(f.text), whole = !!ft && /^for each (?:opponent|player), up to one target [a-z ]+ that player controls$/.test(ft);
     const qual = !!ft && !whole && pp && (' ' + pp[2] + ' ').includes(' ' + ft + ' ') && !qualifierUnread(f);
     if (pp && e.target && e.target.n_targets && (!f.text || whole || qual)) return set('per_player', { scope: pp[1] === 'player' ? 'all' : 'opps', upTo: true, targets: true, dropText: whole }); }
+  // e2 (Krenko's Buzzcrusher): "for each player, destroy up to one nonbasic land that player controls" (no target): one per player,
+  // this ability's controller's choice as it resolves (effects.js per_player, rd.targets false)
+  { const pn = /^for each (opponent|player), destroy up to one ([a-z ]+?) that player controls$/.exec(own ? w : w.replace(/^(?:when|whenever) [^,]+, (?=for each (?:opponent|player), )/, ''));
+    const ft = lc(f.text), qual = !!ft && pn && (' ' + pn[2] + ' ').includes(' ' + ft + ' ') && !qualifierUnread(f);
+    if (pn && !/\btarget\b/.test(pn[2]) && (!f.text || qual)) return set('per_player', { scope: pn[1] === 'player' ? 'all' : 'opps', upTo: true, targets: false }); }
   // T306: "For each opponent, choose a creature with the greatest power among creatures that player controls. Destroy those
   // creatures." (Highcliff Felidar), "for each opponent, choose an artifact or land that player controls. Destroy the chosen
   // permanents." (Ultimate Magic: Meteor): no target; the controller chooses one per opponent as it resolves, then all go at once

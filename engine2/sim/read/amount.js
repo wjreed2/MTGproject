@@ -220,6 +220,10 @@ function family(s) {
   // T326: "damage equal to the total mana value of the discarded cards" (Nahiri's Wrath: the cards its additional cost discarded,
   // obj.discardedFor; or the discard before it, ctx.discarded)
   if (/^(?:the )?total mana value of (?:the discarded cards|the cards discarded this way|cards discarded this way)$/.test(s)) return { what: 'discSumMv', t22: true };
+  // e2 (Pair o' Dice Lost): "X, where X is the total of two six-sided dice rolled": rolled once as it resolves (filter.js diceSum)
+  { const dm = /^(?:x, where x is )?the total of (two|three) (six|four|eight|ten|twelve|twenty)-sided dice rolled$/.exec(s); if (dm) return { what: 'diceSum', n: dm[1] === 'two' ? 2 : 3, sides: { four: 4, six: 6, eight: 8, ten: 10, twelve: 12, twenty: 20 }[dm[2]] }; }
+  // e2 (Wernog, Rider's Chaplain): "the number of opponents who investigated this way": the opponents who said yes (ctx.madeBy)
+  if (/^the number of opponents who investigated this way$/.test(s)) return { what: 'madeByYes' };
   // T326 (Goblin Traprunner): "flip three coins; for each flip you win": the wins of the flips the effect makes as it resolves
   // (effects.js create_token flips them, ctx.coinWins)
   if ((m = /^flip (two|three|four|five|\d+) coins[;.,] for each flip you win$/.exec(s))) return { what: 'coinWins', n: num(m[1]), t22: true };

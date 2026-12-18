@@ -141,6 +141,8 @@ function read(e, a, def, where) {
     // T185: "Each opponent may sacrifice a nontoken creature of their choice. Each opponent who doesn't loses 2 life …" (Fandaniel):
     // didn't sacrifice (the sacrifice before it records ctx.sacrificedBy)
     else if (/\beach (?:player|opponent) who doesn'?t loses\b/.test(w) && /\beach (player|opponent) may sacrifice an? [a-z ]+?(?: of their choice)?\. each \1 who doesn'?t loses\b/.test(lc(at))) rd.oppIf = { didntSac: true };
+    // e2 (Wernog, Rider's Chaplain): "each opponent may investigate. Each opponent who doesn't loses 1 life": didn't (ctx.madeBy)
+    else if (/\beach opponent who doesn'?t loses\b/.test(w) && /\beach opponent may investigate\. each opponent who doesn'?t loses\b/.test(lc(at))) rd.oppIf = { didntMake: true };
     else if ((m = /\beach opponent who has (one|two|three|four|five|six|seven|eight|nine|ten|\d+) or more poison counters\b/.exec(w))) rd.oppIf = { poisonMin: numOf(m[1]) };
     else if ((m = /\beach opponent who doesn'?t control an? ([a-z]+)\b/.exec(w)) && !/\b(?:card|permanent)$/.test(m[1])) rd.oppIf = { notControls: m[1] };
     // T344: "each opponent who voted for a choice you didn't vote for loses 2 life" (Grudge Keeper, after a vote: read/vote.js)

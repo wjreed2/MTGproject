@@ -595,6 +595,11 @@ function classify(e, rd, w, at, def, a) {
       if (q) { rd.unread = 'qualifier: ' + q; return set('unread'); }
       rd.qual = qt || null; rd.ownQual = true;
     }
+    // e2 (Web of Inertia): "that player may exile a card from their graveyard" with the whole sentence as the filter's words: any
+    // card, that player's choice and that player's yes or no (rd.mayThat; effects.js asks them; declined, nothing is exiled and
+    // "if the player doesn't" goes on)
+    if (rd.mayThat && !rd.ownQual && !whole && /^(?:that player|they) may exile (?:a|an|one) card from their graveyard$/.test(lc(f.text)) && /^(?:that player|they) may exile (?:a|an|one) card from their graveyard$/.test(w)) {
+      rd.qual = null; rd.ownQual = true; return set('graveyard', { whose, whole, chooser: 'owner' }); }
     return set('graveyard', Object.assign(chooser ? { whose, whole, chooser } : { whose, whole }, random ? { random } : {}));
   }
 

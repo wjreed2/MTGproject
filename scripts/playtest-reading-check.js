@@ -416,6 +416,10 @@ function notATarget(e, a) {
     // "As this creature enters, choose two players" (Sower of Discord): read/gain_life.js thatIs 'chosen_other' (of the two its
     // source chose as it entered, Game#_entered), never a target. Proven: scripts/sim-part-e2-test.js (Shock at one: the other loses 2).
     if (e.op === 'lose_life' && /\bthe other chosen player\b/i.test(String(e.text || a.text || ''))) { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'gain_life')).read(x, b, {}); if (rd && !rd.unread && rd.who === 'that' && rd.thatIs === 'chosen_other') return true; }
+    // e2 (18 Dec): "Then choose an opponent. They put one on the bottom of your library." (Memories Returning): read/tuck.js
+    // 'opp_revealed_bottom', the opponent chosen as it resolves (ctx.chosenOpp, effects.js tuck), never a target. Proven:
+    // scripts/sim-part-e2-test.js (three seats: one opponent chosen, no target announced, that opponent picks both bottom cards).
+    if (e.op === 'tuck') { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'tuck')).read(x, b, {}); if (rd && !rd.unread && rd.form === 'opp_revealed_bottom') return true; }
     // e2 (18 Dec): "{T}: The player whose turn it is may end the turn." (Obeka, Brute Chronologist): read/skip_step.js end_turn
     // activeMay, the active player asked as it resolves (effects.js), never a target. Proven: scripts/sim-part-e2-test.js (my turn:
     // I end it; an opponent's turn: that opponent is asked, both answers).

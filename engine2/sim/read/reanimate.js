@@ -446,7 +446,10 @@ function grammar(rd, w) {
   // card is chosen as it resolves, not targeted: one return of a card from your graveyard
   s = s.replace(/^you may choose (an? [a-z ]+? card) in your graveyard\. if you do, return it (to the battlefield\b.*)$/, 'you may return $1 from your graveyard $2');
   s = s.replace(/^(?:if you do|when you do|if you can'?t|otherwise),? /, '');
-  s = s.replace(/^roll two d\d+ and choose one result\. (?=return\b)/, '');   // e2 (Grave Endeavor): the dice are the amount's (read/amount.js endeavor)
+  s = s.replace(/^roll two d\d+ and choose one result\. (?=return\b)/, '');
+  // e2 (Pair o' Dice Lost): "Roll two six-sided dice. Return any number of cards with total mana value X or less …, where X is the total
+  // of those results": the dice are the amount's (read/amount.js diceSum, the data's X)
+  if (/^roll two six-sided dice\. return any number of cards with total mana value x or less from your graveyard to your hand, where x is the total of those results$/.test(s)) s = s.replace(/^roll two six-sided dice\. /, '').replace(/, where x is the total of those results$/, '');   // e2 (Grave Endeavor): the dice are the amount's (read/amount.js endeavor)
   // T226: "Choose another target artifact creature you control. When that creature dies this turn, return it to the battlefield
   // tapped under your control." (Cryptek): the delayed trigger is runList's (RB.flow 27, effects.js whenDies); "it" is the dead creature
   { const d = /^(?:choose (?:another )?target [^.]*\. )?when that creature dies this turn, (?=return (?:it|that card) to the battlefield\b)/.exec(s); if (d && rd.cond !== false) { s = s.slice(d[0].length); rd.whenDies = true; } }

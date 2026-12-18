@@ -1272,6 +1272,10 @@ const READ_TAIL = [
   // T326 (Celestial Judgment): "For each different power among creatures on the battlefield, choose a creature with that power.":
   // one creature of each power, chosen by this ability's controller; "not chosen this way" spares them (effects.js runList)
   [/^for each different (power|toughness|mana value) among creatures on the battlefield$/, m => ({ k: 'each_stat_choose', stat: m[1] })],
+  // e2 (Krenko's Buzzcrusher): "For each land destroyed this way, its controller may search …": the effect under it once for each
+  // permanent of that kind the destroy before it put into a graveyard, "its controller" the player who controlled it (ctx.diedCtl;
+  // effects.js runList each_died)
+  [/^for each (land|creature|artifact|enchantment|permanent) destroyed this way$/, m => ({ k: 'each_died', kind: m[1] })],
   // T326 (Call to the Void): the secret choice is the destroy's own reading (read/destroy.js each_chooses pair): the branch runs it
   [/^each player secretly chooses (?:a|an) [a-z ]+ they control and (?:a|an) [a-z ]+ they don'?t control\. then those choices are revealed\.?$/, () => ({ k: 'by_sub' })],
   // T326 (Vivien's Stampede): "At the beginning of the next main phase this turn, draw …": a delayed trigger made as it resolves, the
