@@ -80,6 +80,10 @@ function readOne(e, abilityText) {
   const own = String(e.text || '').trim(), at = String(abilityText || '').trim();
   const words = own || at;
   const rd = { key: keyOf(e), p: [0, 0], t: [0, 0], amount: false, double: null, until: untilOf(e, words), onePlayer: false, targetWord: false, youControl: false, aura: null };
+  // T326 (Sigardian Zealot): "choose any number of creatures with different powers. Each of them gets +X/+X, where X is this creature's
+  // power": chosen as it resolves, no two with the same power (effects.js pump pickDistinct, as grant_keyword pick_distinct); the
+  // grant beside it ("and gains vigilance") takes the same creatures (ctx.distinctPicks)
+  if (/^choose any number of creatures with different powers\. each of them gets \+x\/\+x, where x is (?:this creature|~)'s power\.?$/i.test(own)) { rd.pickDistinct = 'power'; rd.selfPower = true; rd.ownQual = true; return rd; }
   // T326 (Celebr-8000, cards.js): the two dice and their table: effects.js pump rd.celebr
   if (/^for each result of 1, this creature gets \+1\/\+1 until end of turn\.?$/i.test(own) && /\broll two six-sided dice\. for each result of 1\b[^]*\bif you rolled doubles, it also gains double strike until end of turn\.[^]*• 2 — menace[^]*• 3 — vigilance[^]*• 4 — lifelink[^]*• 5 — flying[^]*• 6 — indestructible/i.test(at)) { rd.celebr = true; if (e.condition && /^for each result of 1$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; return rd; }
   // T326 (Jace, Architect of Thought +1): "Until your next turn, whenever a creature an opponent controls attacks, it gets -1/-0

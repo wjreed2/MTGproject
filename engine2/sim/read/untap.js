@@ -64,6 +64,9 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Jet's Brainwashing): "… gain control of that creature until end of turn, untap it, and it gains haste …": the control
   // change untaps it (read/gain_control.js untap: Game#takeControl)
   if (/^(?:if this spell was kicked, )?gain control of that creature until end of turn, untap it, and it gains haste until end of turn$/.test(w)) return set('by', { by: 'gain_control' });
+  // T326 (Yasova Dragonclaw): "gain control of target creature … until end of turn, untap that creature, and it gains haste until end of
+  // turn" filed with the whole sentence: the control change untaps it (read/gain_control.js untap) when the gain_control beside it reads so
+  if (/^(?:if you do, )?gain control of target creature [a-z' ,-]+ until end of turn, untap that creature, and it gains haste until end of turn$/.test(w) && a && (a.effects || []).concat(...(a.effects || []).map(x => (x && x.sub) || [])).some(x => x && x !== e && x.op === 'gain_control' && x.duration !== 'permanent' && x.target && x.target.n_targets === 1)) return set('by', { by: 'gain_control' });   // (no reader call here: a reading made without its clause would be cached wrong)
   // T326 day B (Geyadrone Dihada's −3): "Gain control of target … until end of turn. Untap it and put a corruption counter on it.":
   // the control change untaps it (read/gain_control.js untap); the counter is the put_counter beside it
   if (/^untap it and put an? [a-z+\/0-9-]+ counter on it$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'gain_control' && x.duration === 'eot' && x.target && x.target.n_targets === 1 && /\bgain control of target [a-z ]+ until end of turn\. untap it and put an? [a-z+\/0-9-]+ counter on it\b/.test(lc(a.text)))) return set('by', { by: 'gain_control' });   // (the gain_control's own reading has untap: read/gain_control.js)

@@ -17507,5 +17507,32 @@ row('Knight-Errant of Eos convoked by three: two cheap creatures to hand', () =>
   check('Llanowar Elves and Elvish Mystic in hand, Serra Angel not', hand.includes('Llanowar Elves') && hand.includes('Elvish Mystic') && !hand.includes('Serra Angel'), [hand, H.log(/reveals|Knight/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Sigardian Zealot: "At the beginning of combat on your turn, choose any number of creatures with different powers. Each of them gets
+// +X/+X and gains vigilance until end of turn, where X is this creature's power." (read/pump.js pickDistinct; grant_keyword samePicks))
+console.log("Sigardian Zealot: of Zealot, Hill Giant (both 3), Gray Ogre (2), Llanowar Elves (1): three pumped, one per power, with vigilance");
+row('Sigardian Zealot: one creature of each power pumped by its power and given vigilance', () => {
+  const H = mk({ me: ['Sigardian Zealot', 'Hill Giant', 'Gray Ogre', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sz = H.put('me:Sigardian Zealot'), hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre'), le = H.put('me:Llanowar Elves'); H.settle();
+  const X = g.chars(sz).power;
+  let got = null;
+  H.turn('me', { attack: [], main2: () => { got = [sz, hg, go, le].map(o => [o.def.name, g.chars(o).power - o.def.basePower, g.hasKw(o, 'vigilance')]); } }, { op: { blocks: {} } });
+  const up = (got || []).filter(r => r[1] === X && r[2]);
+  check('three pumped by X with vigilance, one per power', !!got && up.length === 3 && got.filter(r => r[1] === 0).length === 1 && up.some(r => r[0] === 'Gray Ogre') && up.some(r => r[0] === 'Llanowar Elves'), [X, got, H.log(/Zealot|gets|vigilance/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Yasova Dragonclaw: "you may pay {1}{U/R}{U/R}. If you do, gain control of target creature an opponent controls with power less than
+// Yasova Dragonclaw's power until end of turn, untap that creature, and it gains haste" (read/gain_control.js the one-sentence tail;
+// untap.js by gain_control; filter.js power less than the source's))
+console.log("Yasova Dragonclaw: pays {1}{U/R}{U/R} and takes Gray Ogre (2), not Craw Wurm (6), until end of turn; it is back after the turn");
+row('Yasova Dragonclaw takes the smaller creature for the turn', () => {
+  const H = mk({ me: ['Yasova Dragonclaw', 'Island', 'Mountain', 'Forest'], op: ['Gray Ogre', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const ya = H.put('me:Yasova Dragonclaw'); ya.sick = false; for (const n of ['Island', 'Mountain', 'Forest']) H.put('me:' + n);
+  const go = H.put('op:Gray Ogre'), cw = H.put('op:Craw Wurm'); go.tapped = true; H.settle();
+  let mid = null;
+  H.turn('me', { attack: [['me:Yasova Dragonclaw', 'op']], main2: () => { const t = g.bf.find(x => x.def.name === 'Gray Ogre'); mid = { mine: !!t, untapped: !!t && !t.tapped, haste: !!t && g.hasKw(t, 'haste'), cw: g.bf.some(x => x.def.name === 'Craw Wurm'), lands: g.bf.filter(x => x.def.isLand && x.tapped).length }; } }, { op: { blocks: {} } });
+  check('Gray Ogre taken (untapped, haste), Craw Wurm not, three lands paid', !!mid && mid.mine && mid.untapped && mid.haste && !mid.cw && mid.lands === 3, [mid, H.log(/Yasova|control|pays/i, 8)]);
+  check('Gray Ogre back with its owner after the turn', o.bf.some(x => x.def.name === 'Gray Ogre') && !g.bf.some(x => x.def.name === 'Gray Ogre'), o.bf.map(x => x.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -5046,6 +5046,20 @@ const OPS = {
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'pump not read: ' + String(rd.unread).slice(0, 120));
     if (rd.covered) return false;
     if (rd.double) return doublePT(g, e, ctx, rd);
+    if (rd.pickDistinct) {   // T326 (Sigardian Zealot, read/pump.js): any number of creatures, no two with the same power; the AI its own, attackers first then the strongest of each power
+      if (ctx.announcing) return false;
+      const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => h.isCreature(o) && !o.phasedOut));
+      const pw = o => (o.home || g).chars(o).power;
+      const picks = g.isHuman ? (g.pilot.chooseCreatures(g, all, all.length, undefined, ctx, 'pump', { min: 0 }) || [])
+        : all.filter(o => !g.isForeign(o)).sort((a, b) => (b.attacking ? 1 : 0) - (a.attacking ? 1 : 0) || pw(b) - pw(a));
+      const seen = new Set(), out = [];
+      for (const o of picks) { if (!all.includes(o) || seen.has(pw(o))) continue; seen.add(pw(o)); out.push(o); }
+      const src = ctx.src, X = src && src.zone === 'battlefield' ? Math.max(0, (src.home || g).chars(src).power) : Math.max(0, (src && src.lki && src.lki.power) || 0);
+      for (const o of out) (o.home || g).addMod(o, { p: X, t: X, until: 'eot' });
+      ctx.distinctPicks = out;
+      if (out.length) g.note(`    ${out.map(o => o.def.name).join(', ')} get${out.length === 1 ? 's' : ''} +${X}/+${X}`);
+      return out.length > 0;
+    }
     if (rd.crewBonus) return false;                                                     // a static rule (Game#crewPower), nothing to do here
     if (rd.celebr) {   // T326 (Celebr-8000): two d6; each 1 is +1/+1, each other result its row's keyword, doubles double strike (until end of turn)
       if (ctx.announcing) return false;
@@ -5260,6 +5274,13 @@ const OPS = {
     if (rd.form === 'spell_gains') return spellGains(g, ctx, rd.kw, rd.n, rd.both);   // T24: Taigam's "that spell gains rebound"
     // T326 (Sigarda's Vanguard, read/grant_keyword.js pick_distinct): any number of creatures, no two with the same power, chosen as
     // it resolves; the AI takes its own (attacking first, then the strongest of each power)
+    if (rd.form === 'pick_distinct' && rd.samePicks) {   // T326 (Sigardian Zealot): the creatures the pump beside it chose
+      if (ctx.announcing) return false;
+      const out = (ctx.distinctPicks || []).filter(o => o.zone === 'battlefield');
+      for (const o of out) (o.home || g).addMod(o, { kw: rd.kw, until: rd.until });
+      if (out.length) g.note(`    ${out.map(o => o.def.name).join(', ')} gain${out.length === 1 ? 's' : ''} ${rd.kw}`);
+      return out.length > 0;
+    }
     if (rd.form === 'pick_distinct') {
       if (ctx.announcing) return false;
       const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => h.isCreature(o) && !o.phasedOut));
