@@ -3747,6 +3747,18 @@ for (const [pick, mTapped] of [[null, false], ['creature', false], [null, true]]
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Murdock's Crusade: teamwork 4; choose one (exile a creature with toughness 4+ / an enchantment with mana value 4+), both if cast using teamwork");
+for (const team of [false, true]) row("Murdock's Crusade" + (team ? ', teamwork' : ', no teamwork'), () => {
+  const H = mk({ me: ["Murdock's Crusade", 'Hill Giant', 'Grizzly Bears'], op: ['Craw Wurm', 'Gibbering Descent', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  if (team) { H.put('me:Hill Giant'); H.put('me:Grizzly Bears'); }
+  const cw = H.put('op:Craw Wurm'), gd = H.put('op:Gibbering Descent'), go = H.put('op:Gray Ogre');
+  H.cast("me:Murdock's Crusade", { pool: ['W', 'C'] });
+  const gone = [cw, gd].filter(o => o.zone === 'exile');
+  check(team ? 'teamwork paid' : 'no teamwork', team ? H.log(/for teamwork/, 8).length > 0 : !H.log(/for teamwork/, 8).length, H.log(/teamwork|Crusade/i, 4));
+  check(team ? 'both modes: the Wurm and the Descent exiled' : 'one mode: one of them exiled', gone.length === (team ? 2 : 1) && go.zone === 'battlefield', [gone.map(o => o.def.name), H.log(/exile/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
