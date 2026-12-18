@@ -59,4 +59,12 @@ function assign(a, op, verb) {
   return out;
 }
 
-module.exports = { lc, num, NUM, listOf, sentences, clausesOf, assign };
+// T326 (Duelist's Flame): an effect inside a grant_ability's quoted ability ('… gains "Whenever this creature deals combat damage to a
+// player, look at that many cards …"'): the ability it belongs to is the quoted one (read/grant_ability.js rec.a: its text, the sub
+// effects), not the granting one; null when `e` is no such effect
+function grantedAbility(e, a) {
+  if (!e || !a || !Array.isArray(a.effects) || !/"/.test(String(a.text || ''))) return null;
+  const ga = a.effects.find(x => x && x.op === 'grant_ability' && Array.isArray(x.sub) && x.sub.includes(e) && /^(?:whenever|when|at the beginning of) /i.test(String(x.text || '').trim()));
+  return ga ? { kind: 'triggered', text: String(ga.text).trim(), effects: ga.sub } : null;
+}
+module.exports = { lc, num, NUM, listOf, sentences, clausesOf, assign, grantedAbility };

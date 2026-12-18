@@ -108,6 +108,7 @@ function convokeShare(e) {
 const DOG = /^separate all creature cards in your graveyard into two piles\. exile the pile of an opponent'?s choice and return the other to the battlefield\.?$/;
 function read(e, a, def, cl) {
   if (!e || e.op !== 'exile') return null;
+  { const ga = require('./clauses').grantedAbility(e, a); if (ga) { a = ga; cl = undefined; } }   // T326 (Duelist's Flame): a granted quoted ability's own
   // T195 (Everything Comes to Dust): "Exile all creatures except those that share a creature type with a creature that convoked
   // this spell": the exception the data left in the words only goes on the filter (filter.js reads it with the spell's
   // convokedWith; read/keyword.js convoke counts the line read)
@@ -419,12 +420,15 @@ function classify(e, rd, w, at, def, a) {
   // Before, the 'library' form below exiled the top card of the library whatever it was. Any other "… from among them" left
   // to that form is unread (the lock counts the card words:exile)
   { const L = a ? listOf(a.effects, []) : [], i = L.indexOf(e), pv = i > 0 ? L.slice(0, i).reverse().find(x => x.op !== 'branch') : null;
-    const m = /^(you may )?exile (a|an|one|up to one|up to two|two) ([a-z ]+?) cards?(?: with mana value x or less)? from among them$/.exec(w);
+    // (T326, Duelist's Flame: "… from among them and put the rest on the bottom of your library in a random order": the rest is the
+    // tuck after it, read/tuck.js)
+    const wA = L.some(x => x && x.op === 'tuck' && L.indexOf(x) > i) ? w.replace(/ and put the rest on the bottom of your library in a random order$/, '') : w;
+    const m = /^(you may )?exile (a|an|one|up to one|up to two|two) ([a-z ]+?) cards?(?: with mana value x or less)? from among them$/.exec(wA);
     const ot = lc((e.target && e.target.object && e.target.object.text) || '').trim();
     const xLook = /\bwith mana value x or less\b/.test(w);
-    const pvTop = pv && (pv.op === 'look_at' || pv.op === 'reveal') && /\b(?:the top (?:\w+ )?cards?|(?:\w+ |that many )?cards? from the top) of your library\b/.test(lc(pv.text));
+    const pvTop = pv && (pv.op === 'look_at' || pv.op === 'reveal') && /\b(?:the top (?:\w+ )?cards?|(?:\w+ |that many )?cards? from the top) of your library\b/.test(lc(pv.text || ((pv.rd || (!pv.text && (pv.op === 'look_at' || pv.op === 'reveal') ? require('./reveal').read(pv, a, def) : null) || {}).words) || ''));   // (T326: a granted ability's look has no words of its own: its reading's)
     // (the target's own words, when the filter reads them whole once "a …" and "… from among them" are off: rd.ffText)
-    const ffText = ot.replace(/^(?:a|an|one) /, '').replace(/ from among them$/, '').trim();
+    const ffText = ot.replace(/^(?:a|an|one|up to one) /, '').replace(/ from among them$/, '').trim();
     const ffOk = !ot || (xLook && /^with mana value x or less$/.test(ot)) || (!xLook && !require('./filter').qualifierUnread(Object.assign({}, e.target.object, { text: ffText, zone: null })));
     // e2 (Clone Shell): "look at the top four cards of your library, exile one face down, then put the rest on the bottom": one of
     // the cards looked at (any), face down (the imprint's: marks)

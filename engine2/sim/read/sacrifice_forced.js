@@ -146,6 +146,11 @@ function read(e, a, def, cl) {
   if (/(?:^|— )each opponent sacrifices an? (creature|artifact|enchantment|nonland permanent|permanent) of their choice unless they discard a card\.?$/.test(at.trim()) && e.target && e.target.who === 'each_opponent') {
     const k = /each opponent sacrifices an? ([a-z ]+?) of their choice unless/.exec(at)[1];
     e.rd = { key, own, words: own, form: 'sac_unless_discard', who: 'each_opponent', kind: k }; return e.rd; }
+  // T326 (Possessed Portal): "At the beginning of each end step, each player sacrifices a permanent of their choice unless they
+  // discard a card.": every player, the same choice (rd.who 'each_player')
+  if (/^at the beginning of each end step, each player sacrifices an? (creature|artifact|enchantment|nonland permanent|permanent) of their choice unless they discard a card\.?$/.test(at.trim()) && e.target && e.target.who === 'each_player') {
+    const k = /each player sacrifices an? ([a-z ]+?) of their choice unless/.exec(at)[1];
+    e.rd = { key, own, words: own, form: 'sac_unless_discard', who: 'each_player', kind: k, condRead: true }; return e.rd; }
   // e2 (Malik, Grim Manipulator): "you and target opponent each secretly choose a creature that player controls. Then those choices
   // are revealed, and that player sacrifices those creatures.": the data splits it into a 'you' part and a 'target_opponent' part;
   // the target opponent's part does both choices (effects.js 'secret_pair'), the other is its words ('by')
@@ -180,6 +185,9 @@ function classify(e, rd, w0, at, def, a) {
   // T326 (Goblin Assassin): "each player flips a coin. each player whose coin comes up tails sacrifices a creature of their choice":
   // every player flips (F.flipCoins, their own), those who lose sacrifice (effects.js rd.coinTails)
   if (/\beach player flips a coin\. each player whose coin comes up tails sacrifices a creature of their choice$/.test(w)) return set('choose', { who: 'each_player', n: 1, any: false, half: null, f: { types: ['creature'], controller: null }, coinTails: true, condRead: true });
+  // T326 (Desolation): "each player who tapped a land for mana this turn sacrifices a land of their choice": only those players
+  // (effects.js rd.landMana: Game#manaTapped landManaKey)
+  if (/^each player who tapped a land for mana this turn sacrifices a land of their choice$/.test(w)) return set('choose', { who: 'each_player', n: 1, any: false, half: null, f: { types: ['land'], controller: null }, landMana: true, condRead: true });
   // T326 (Greed's Gambit): "… you discard a card, lose 2 life, and sacrifice a creature" / "you discard three cards, lose 6
   // life, and sacrifice three creatures": the sacrifice is the list's last part (the discard and the life loss are their own effects)
   { const gm = who0 === 'you' && /\byou discard (?:a card|[a-z]+ cards), lose \d+ life, and sacrifice (a creature|(two|three|four|five) creatures)$/.exec(w);

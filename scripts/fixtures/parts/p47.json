@@ -21,6 +21,8 @@
   {"variation": "cast face down for {3} (708.2)", "kind": "facedown", "card": "Grim Haruspex", "how": "morph", "cost": "{B}"},
   {"variation": "cast face down for {3} (708.2)", "kind": "facedown", "card": "Rattleclaw Mystic", "how": "morph", "cost": "{2}"},
   {"variation": "cast face down for {3} (708.2)", "kind": "facedown", "card": "Den Protector", "how": "megamorph", "cost": "{1}{G}"},
+  {"variation": "cast face down for {3} (708.2)", "kind": "facedown", "card": "Ruthless Ripper", "how": "morph", "cost": "{0}"},
+  {"variation": "cast face down for {3} (708.2)", "kind": "facedown", "card": "Fugitive Codebreaker", "how": "disguise", "cost": "{5}{R}"},
   {"variation": "cast face down for {3} (708.2)", "kind": "facedown", "card": "Hooded Hydra", "how": "morph", "cost": "{3}{G}{G}"},
   {"variation": "cast face down for {3} (708.2)", "kind": "facedown", "card": "Ainok Survivalist", "how": "megamorph", "cost": "{1}{G}"},
   {"variation": "cast face down for {3} (708.2)", "kind": "facedown", "card": "Deathmist Raptor", "how": "megamorph", "cost": "{4}{G}"},
@@ -66,8 +68,6 @@
   {"variation": "the person sees their own face-down cards, not the opponents'", "kind": "privacy", "card": "Bayek of Siwa", "theirs": "Hunted Bonebrute"},
   {"variation": "the person sees their own face-down cards, not the opponents'", "kind": "privacy", "card": "Grim Haruspex", "theirs": "Hooded Hydra"},
   {"variation": "transform target Incubator token (P49 tail)", "kind": "incubator", "card": "Elvish Vatkeeper", "n": 2, "pt": "4/4"},
-  {"variation": "unread (tail)", "kind": "unread", "card": "Ruthless Ripper", "kw": "morph", "noFaceDown": true},
-  {"variation": "unread (tail)", "kind": "unread", "card": "Fugitive Codebreaker", "kw": "disguise", "noFaceDown": true},
   {"variation": "unread (tail)", "kind": "unread", "card": "Archangel Avacyn", "kw": "transform"}
  ]
 }

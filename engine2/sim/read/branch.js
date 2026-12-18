@@ -466,6 +466,8 @@ const READ = [
   [/^activate only if enchanted creature is (white|blue|black|red|green) and (un)?tapped$/, m => ({ k: 'and', parts: [{ k: 'host_col', c: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] }, { k: 'host_tapped', neg: !!m[2] }] })],   // Nature's Chosen
   [/^(?:activate only )?(?:if|as long as) you control (an? [a-z]+) or there is (an? [a-z]+) card in your graveyard$/, m => { const a = readText('if you control ' + m[1]), b = readText('if there is ' + m[2] + ' card in your graveyard'); return a && b && a.k !== 'text' && b.k !== 'text' ? { k: 'either', parts: [a, b] } : null; }],
   [/^if you control a land of each basic land type and a creature of each colou?r$/, () => ({ k: 'coalition' })],   // Coalition Victory
+  // T326 (Quicksilver Fountain): "if all lands on the battlefield are Islands": every player's permanents of that type have the subtype
+  [/^if all (lands|creatures|artifacts|enchantments) on the battlefield are ([a-z]+?)s$/, m => ({ k: 'all_bf_sub', type: m[1].replace(/s$/, ''), sub: m[2] })],
   [/^(?:if|as long as) you control (an? [a-z +\/0-9-]+? that attacked this turn)$/, m => ({ k: 'control', clause: m[1] })],   // Warrior's Resolve (filter.js controlClause: "that attacked this turn")
   // T186: "if you control a white permanent other than that creature or Sorin" (Sorin, Ravenous Neonate's -6): neither the creature
   // the ability acted on (filter.js evalRd: ctx.last / the target picked) nor the source counts (controlClause "other than ~")
@@ -1160,6 +1162,7 @@ const READ_TAIL = [
   [/^if (?!(?:a|an|that|target|another|no|it)\b)([a-z][a-z ,'-]*?) is still on the battlefield$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) ? { k: 'self_zone', name: m[1], zones: ['battlefield'] } : null)],   // Shirei
   [/^if (?!(?:a|an|that|target|another|no)\b)([a-z][a-z ,'-]*?) is in the command zone$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) ? { k: 'self_zone', name: m[1], zones: ['command'] } : null)],   // Oloro
   [/^if (?:it|this creature) dealt combat damage to a player this turn$/, () => ({ k: 'self_cdmg' })],
+  [/^if (?:it|this creature) regenerated this turn$/, () => ({ k: 'self_regen' })],   // T326 (Spiny Starfish: Game#regenerate obj.regenLog)
   // e2 (Marchesa, Resolute Monarch): at your upkeep, no combat damage to you since your last turn (Game#noteDealt cdmgSeq)
   [/^if you haven'?t been dealt combat damage since your last turn$/, () => ({ k: 'no_cdmg_since_turn' })],   // Wave of Rats (Game cdmgTo)
   [/^if you'?ve cast a spell with mana value (\w+) or greater this turn$/, m => (num(m[1]) == null ? null : { k: 'mv_cast', n: num(m[1]) })],   // Rhino, Barreling Brute

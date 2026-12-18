@@ -236,6 +236,13 @@ function readAll(e, text, def) {
     if (V && V.round && !V.unread && V.opts && V.opts.length === n && ls.every((l, i) => l.length === 1 && l[0] && (m => m && lc(m[1]) === V.opts[i])(RE.exec(String(l[0].text || '').trim()))))
       return { form: 'chose_modes', opts: V.opts, modes: null, at: 'resolve', chooser: 'you',
         each: ls.map(l => { const t = String(l[0].text || '').trim().replace(RE, ''); return Object.assign({}, l[0], { target: { who: 'you' }, text: t.charAt(0).toUpperCase() + t.slice(1) }); }) }; }
+  // T326 (Choice of Damnations): "Target opponent chooses a number. You may have that player lose that much life. If you don't, that
+  // player sacrifices all but that many permanents of their choice." filed as two modes: that opponent names a number as it resolves,
+  // then you choose the life loss or the sacrifice (effects.js modal 'damnation'); the target is chosen as it is cast (faces 'target')
+  if (n === 2 && /^target opponent chooses a number\. you may have that player lose that much life\. if you don'?t, that player sacrifices all but that many permanents of their choice\.?$/.test(lc(et).trim())) {
+    for (const o of e.modes.options) for (const x of [].concat(o)) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+    return { form: 'damnation', faces: 'target', modes: null };
+  }
   // T115: "Choose two cards in your hand drawn this turn. For each of those cards, pay 4 life or put the card on top of your
   // library." (Sylvan Library) filed as two modes (lose_life, tuck): one choice per card, made as it resolves (effects.js modal
   // 'pay_or_top'; Game#draw marks drawnTid). The modes are this reading's (rdBy).

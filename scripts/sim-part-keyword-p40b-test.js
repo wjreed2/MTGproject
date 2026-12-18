@@ -199,12 +199,12 @@ console.log('Role tokens: Aura Role enchantment tokens with their own abilities,
   const q = asked.find(x => x.what === 'targets');
   check("person's seat: asked for the creature, offered Hill Giant and Llanowar Elves, picks the Elves: the Role is there", !!q && q.cands.includes(hg) && q.cands.includes(el) && rolesOn(me, el).length === 1 && !rolesOn(me, hg).length, q && q.cands.map(c => c.def.name));
 }
-{ // a parked wording does nothing and records the gap (never a guess)
+{ // T326: "For each of those creatures, create a Monster Role token attached to it" (Become Brutes, read/repeat_for_each.js roles_aims): one on each target
   const { g, put } = pod([['Become Brutes', 'Hill Giant'], []]);
   const me = g[0]; lands(me, put, 'Mountain', 2);
   const hg = put(me, 'Hill Giant');
   cast(me, 'Become Brutes', [hg]);
-  check('Become Brutes (one Role for each, parked): no Role made, the gap recorded', !rolesOn(me, hg).length && skipsOf(me, 'Become Brutes').some(r => /role/i.test(r)), skipsOf(me, 'Become Brutes'));
+  check('Become Brutes on the Giant: a Monster Role on it, nothing flagged', rolesOn(me, hg).length === 1 && !skipsOf(me, 'Become Brutes').length, [rolesOn(me, hg).length, skipsOf(me, 'Become Brutes')]);
 }
 
 console.log('Craft (702.167): exile it and the materials (permanents you control and/or graveyard cards), sorcery speed, return transformed');

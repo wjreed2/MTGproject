@@ -500,6 +500,11 @@ function readWords(s, e, a, kind, def) {
   if ((m = /^(?:then )?for each ([a-z]+) you control, create an? ([a-z]+) role token attached to that \1$/.exec(s)) && e.n && e.n.of && e.n.of.controller === 'you' && sub0 && sub0.op === 'create_token' && sub.slice(1).every(x => x && x.op === 'attach') && sub.length <= 2) {
     for (const x of sub.slice(1)) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
     return { form: 'roles_each', kind: m[2] }; }
+  // T326 (Become Brutes): "One or two target creatures each gain haste until end of turn. For each of those creatures, create a Monster
+  // Role token attached to it.": one Role on each creature the effect before it targeted (effects.js runList 'roles_aims')
+  if ((m = /^for each of those creatures, create an? ([a-z]+) role token attached to it$/.exec(s)) && sub0 && sub0.op === 'create_token' && sub.slice(1).every(x => x && x.op === 'attach') && sub.length <= 2 && a && (a.effects || []).slice(0, (a.effects || []).indexOf(e)).some(x => x && x.target && x.target.n_targets)) {
+    for (const x of sub.slice(1)) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
+    return { form: 'roles_aims', kind: m[1] }; }
   // e2 (Asinine Antics): "For each creature your opponents control, create a Cursed Role token attached to that creature": the same,
   // every opponent's creature as it resolves (the data's count filter, controller opp)
   if ((m = /^for each creature your opponents control, create an? ([a-z]+) role token attached to that creature$/.exec(s)) && e.n && e.n.of && e.n.of.controller === 'opp' && sub0 && sub0.op === 'create_token' && sub.slice(1).every(x => x && x.op === 'attach') && sub.length <= 2) {

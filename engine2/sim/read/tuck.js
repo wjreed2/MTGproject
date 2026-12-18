@@ -29,6 +29,7 @@ const NTH = { second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7 };
 
 function read(e, a, def, cl) {
   if (!e || e.op !== 'tuck') return null;
+  { const ga = require('./clauses').grantedAbility(e, a); if (ga) { a = ga; cl = undefined; } }   // T326 (Duelist's Flame): a granted quoted ability's own
   const own = lc(e.text).replace(/\.$/, '');
   const f = (e.target && e.target.object) || {};
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (f.text || '') + '|' + (e.zone_from || '') + '|' + (e.library_position || '') + '|' + lc(e.condition && e.condition.text) + '|' + (e.rdBy || '');
@@ -41,7 +42,8 @@ function read(e, a, def, cl) {
   const rd = { key, own, words, form: null };
   e.rd = rd;
   if (a && a.kind === 'replacement' && /^if (?:~|this creature) would deal combat damage to a creature, prevent that damage and that creature'?s owner shuffles it into their library\.?$/.test(lc(a.text).replace(lc(def && def.name || '~'), '~').trim())) { rd.form = 'by'; rd.by = 'prevent_damage'; return rd; }   // e2 (Weeping Angel): read/prevent_damage.js then 'shuffle_that' (prevent.js)
-  if (a && a.kind === 'replacement' && require('./discard').NEPH.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return rd; }   // e2 (Nephalia Academy): Game#discard (nephOf)
+  if (a && a.kind === 'replacement' && require('./discard').NEPH.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return rd; }   
+  if (a && a.kind === 'replacement' && require('./replacement').LOOK_DRAW.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return rd; }   // T326 (Tomorrow, Azami's Familiar): Game#drawReplaced 'look_pick'   // e2 (Nephalia Academy): Game#discard (nephOf)
   classify(e, rd, words, lc(a && a.text), a, def);
   return rd;
 }
@@ -162,6 +164,9 @@ function classify(e, rd, w0, at, a, def) {
   if (/^instead shuffle your graveyard into your library$/.test(w) && /^draw (?:a card|\w+ cards)\. if this spell'?s additional cost was paid, instead shuffle your graveyard into your library, draw \w+ cards\b/.test(lc(at).trim())) w = w.replace(/^instead /, '');
   if (/\binstead\b/.test(w) && !(e.condition || rd.branchLead)) return unread(w);
   w = w.replace(/^instead /, '').replace(/ instead$/, '');
+  // T326 (Duelist's Flame): "exile up to one nonland card from among them and put the rest on the bottom …": the exile is the
+  // sibling exile's own; this is the rest
+  if (/^exile up to one [a-z ]+? from among them and put the rest on the bottom of your library in a random order$/.test(w) && sibling(a, e, 'exile')) w = w.replace(/^exile up to one [a-z ]+? from among them and /, '');
   rd.words = w;
   // "… into its owner's library just beneath the top X cards of that library, where X is the result" (Underdark Rift): X + 1
   // from the top, X the effect's number (F.quantity: the die's result)

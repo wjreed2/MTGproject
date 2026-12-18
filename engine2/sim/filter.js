@@ -1233,6 +1233,8 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'speed') return g.speed || 0;   // T139: 'your speed' (Momentum Breaker)
   if (r.what === 'guessed_num') return ctx && typeof ctx.guessedNum === 'number' ? ctx.guessedNum : null;   // T326 (The Toymaker's Trap)
   if (r.what === 'cond_diff') return ctx && typeof ctx.condDiff === 'number' ? ctx.condDiff : null;   // T326 (Waking the Trolls)
+  if (r.what === 'goaded_n') return ctx && ctx.goadedAll ? new Set(ctx.goadedAll).size : 0;   // T326 (Kaima)
+  if (r.what === 'self_regen_n') { const o = src || (ctx && ctx.src); if (!o) return null; const k = g.table ? g.table.turnId() : g.turnKey; return o.regenLog && o.regenLog.key === k ? o.regenLog.n : 0; }   // T326 (Spiny Starfish)
   if (r.what === 'land_gap') { const lands = h => (h.landCount ? h.landCount() : h.bf.filter(x => x.def.isLand).length), mine = lands(g); return Math.max(0, ...(g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).map(h => lands(h) - mine)); }   // T326 (Boreas Charger): the opponent chosen is the one who leads by the most
   if (r.what === 'kicked') return (src && src.kicked) || 0;   // T139: 'for each time <its name> was kicked' (Spell Contortion)
   // T139: the base of a wrapped player count ('1 life for each player': Benediction of Moons): the players still in the game
@@ -2234,6 +2236,7 @@ function evalRd(g, rd, ctx, src) {
     case 'ctl_commander': return g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.isCommander || !!(o.stolen && o.stolen.card && o.stolen.card.isCommander)) && rd.types.some(ty => ty === 'creature' ? g.isCreature(o) : o.def.types.has(ty)));
     case 'ctr_kinds': return new Set(g.bf.filter(o => g.isCreature(o)).flatMap(o => Object.entries(o.counters || {}).filter(([, v]) => v > 0).map(([k]) => k))).size >= rd.n;
     case 'ctr_total': return g.bf.filter(o => rd.types.some(t => t === 'permanent' || (t === 'creature' ? g.isCreature(o) : (g.chars(o).types || o.def.types).has(t)))).reduce((n, o) => n + Object.values(o.counters || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0), 0) >= rd.n;   // T195 (read/branch.js)
+    case 'all_bf_sub': return (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).every(h => h.bf.filter(o => !o.phasedOut && (rd.type === 'creature' ? h.isCreature(o) : (h.chars(o).types || o.def.types).has(rd.type))).every(o => hasSub(h, o, rd.sub)));   // T326 (Quicksilver Fountain)
     case 'exile_adventure': return g.you.exile.some(o => o.def.layout === 'adventure');   // a player's exile holds the cards they own
     case 'eq_named': return g.bf.some(o => o.def.isEquipment && lc(o.def.name) === rd.name && o.attachedTo && g.isCreature(o.attachedTo) && (o.attachedTo.home || g) === g);
     case 'p11_by': return g.p11ByKey === g.dmgKey();
@@ -2247,6 +2250,7 @@ function evalRd(g, rd, ctx, src) {
     case 'cycled': { const tk = g.table ? g.table.turnId() : g.turnKey; return ((g.dTurn && g.dTurn.key === tk) ? g.dTurn.cycles : 0) >= rd.n; }
     case 'nth_creature_spell': { const tk = g.table ? g.table.turnId() : g.turnKey; return (g.you.castLog || []).filter(e => e.def && e.def.isCreature && e.turn === tk).length === rd.n; }
     case 'share_type': { const cs = g.bf.filter(o => g.isCreature(o)), subs = new Set(cs.flatMap(o => subsOf(g, o))); return [...subs].some(s => cs.filter(o => hasSub(g, o, s)).length >= rd.n); }   // (a changeling shares every type: subsOf)
+    case 'self_regen': { if (!src) return undefined; const k = g.table ? g.table.turnId() : g.turnKey; return !!(src.regenLog && src.regenLog.key === k && src.regenLog.n > 0); }   // T326 (Spiny Starfish)
     case 'self_idle': return src ? !src.attacking && !src.blocking : undefined;
     case 'lib_any': return (g.table ? g.table.games.filter(h => !h.dead) : [g]).some(h => h.you.library.length <= rd.n);
     case 'gy_any': return (g.table ? g.table.games : [g]).some(h => h.you.graveyard.length >= rd.n);

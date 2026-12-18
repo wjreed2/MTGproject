@@ -20349,5 +20349,265 @@ row("Prince of Thralls: my own Hill Giant dying does not trigger it", () => {
   H.cast('op:Doom Blade', { aim: hg, pool: ['B', 'C'] }); H.settle();
   check('Prince: my Hill Giant stays in my graveyard', hg.zone === 'graveyard' && H.G('me').you.graveyard.includes(hg), [hg.zone]);
 });
+
+// (Dralnu, Lich Lord: "If damage would be dealt to Dralnu, sacrifice that many permanents instead." read/replacement.js dmg_sac,
+// Game#dmgSacNow from damageCreature and combat's markDamage: no damage; its controller sacrifices that many permanents.)
+console.log('Dralnu, Lich Lord: damage that would be dealt to it is replaced by sacrificing that many permanents');
+row("Dralnu, Lich Lord hit by op's Lightning Bolt: no damage marked, three of my permanents sacrificed", () => {
+  const H = mk({ me: ['Dralnu, Lich Lord', 'Island', 'Island', 'Swamp', 'Swamp'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const dr = H.put('me:Dralnu, Lich Lord'); for (const l of ['Island', 'Island', 'Swamp', 'Swamp']) H.put('me:' + l);
+  const n0 = g.bf.length;
+  H.cast('op:Lightning Bolt', { aim: dr, pool: ['R'] }); H.settle();
+  check('Dralnu: no damage on it', !(dr.damage > 0), dr.damage);
+  check('Dralnu: three permanents sacrificed', g.bf.length === n0 - 3, [n0, g.bf.length, H.log(/Dralnu|sacrifice/i, 8)]);
+  check('Dralnu: no gaps', H.skips().length === 0, H.skips());
+});
+row("Dralnu, Lich Lord blocks op's Hill Giant: the 3 combat damage is three permanents sacrificed instead", () => {
+  const H = mk({ me: ['Dralnu, Lich Lord', 'Island', 'Island', 'Swamp', 'Swamp'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const dr = H.put('me:Dralnu, Lich Lord'); for (const l of ['Island', 'Island', 'Swamp', 'Swamp']) H.put('me:' + l);
+  const hg = H.put('op:Hill Giant'); hg.sick = false; hg.enteredTid = -1;
+  const n0 = g.bf.length;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Dralnu, Lich Lord': 'op:Hill Giant' } } });
+  const blocked = H.log(/Dralnu.*sacrifices/i, 8).length > 0;
+  check('Dralnu: combat damage replaced', blocked && !(dr.damage > 0) && g.bf.length <= n0 - 3, [blocked, dr.damage, n0, g.bf.length, H.log(/Dralnu|block|sacrifice/i, 8)]);
+});
+
+console.log('Fugitive Codebreaker: Disguise {5}{R}, reduced by {1} for each instant and sorcery card in my graveyard; turned up: discard hand, draw three');
+row('face down with Opt and Shock in my graveyard: the face-up cost is {3}{R}; turned up it discards my hand and draws three', () => {
+  const H = mk({ me: ['Fugitive Codebreaker', 'Opt', 'Shock', 'Hill Giant', 'Forest x8'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const L = g.you.library;
+  const fc = H.put('me:Fugitive Codebreaker'); g.putFaceDown(fc, 'disguise'); H.settle();
+  const c0 = g.faceUpCost(fc);
+  check('no cut with an empty graveyard: {5}{R}', c0 && c0.cost.generic === 5, c0 && c0.cost);
+  g.move(L.find(o => o.def.name === 'Opt'), 'graveyard'); g.move(L.find(o => o.def.name === 'Shock'), 'graveyard'); g.move(L.find(o => o.def.name === 'Hill Giant'), 'graveyard'); H.settle();
+  const c1 = g.faceUpCost(fc);
+  check('two instants/sorceries (not the creature): {3}{R}', c1 && c1.cost.generic === 3 && (c1.cost.pips || []).join('') === 'R', c1 && c1.cost);
+  for (let i = 0; i < 2; i++) g.move(L.find(o => o.def.name === 'Forest'), 'hand');
+  g.turnFaceUp(fc, 'disguise'); H.settle();
+  check('face up', !fc.faceDown && fc.def.name === 'Fugitive Codebreaker');
+  check('hand is three new cards', g.you.hand.length === 3, g.you.hand.map(o => o.def.name));
+  check('two Forests discarded', g.you.graveyard.filter(o => o.def.name === 'Forest').length === 2, g.you.graveyard.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Quicksilver Fountain: each upkeep that player floods a non-Island land of theirs (an Island while flooded); each end step, if all lands are Islands, the flood counters come off');
+for (const extra of [false, true]) row(`Quicksilver Fountain: op floods its Forest; ${extra ? "op2's Mountain is not an Island, so the counter stays" : 'every land is then an Island, so at the end step the counter comes off'}`, () => {
+  const H = mk({ me: ['Quicksilver Fountain'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Quicksilver Fountain'); H.put('me:Island'); const fo = H.put('op:Forest'); H.put('op2:Island'); if (extra) H.put('op2:Mountain');
+  const opg = H.G('op'); let mid = null;
+  const orig = opg.emit.bind(opg); opg.emit = function (ev, ...r) { if (ev === 'end_step' && mid === null) mid = { n: (fo.counters || {}).flood || 0, isl: require('../engine2/sim/filter').subsOf(opg, fo).join(',') }; return orig(ev, ...r); };
+  H.turn('op', {});
+  check('the Forest got a flood counter and was an Island', mid && mid.n === 1 && /island/i.test(mid.isl), [mid, H.log(/Fountain|flood/i, 6)]);
+  if (extra) check('counter stays: Forest is still an Island', ((fo.counters || {}).flood || 0) === 1 && /island/i.test(require('../engine2/sim/filter').subsOf(opg, fo).join(',')), [fo.counters, require('../engine2/sim/filter').subsOf(opg, fo)]);
+  else check('counter removed: Forest is a Forest again', !((fo.counters || {}).flood) && !/island/i.test(require('../engine2/sim/filter').subsOf(opg, fo).join(',')), [fo.counters, require('../engine2/sim/filter').subsOf(opg, fo)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Spiteful Repossession: damage to each opponent with more lands than me equal to the difference; then that many Treasures');
+row('me 2 lands, op 5, op2 1: op takes 3, op2 none, and I create 3 Treasures', () => {
+  const H = mk({ me: ['Spiteful Repossession'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Mountain'); H.put('me:Mountain'); for (let i = 0; i < 5; i++) H.put('op:Forest'); H.put('op2:Island'); H.settle();
+  const op = H.G('op'), op2 = H.G('op2'), g = H.G('me'), l1 = op.you.life, l2 = op2.you.life;
+  H.cast('me:Spiteful Repossession', { pool: 'RCCCC' }); H.settle();
+  check('op lost 3', op.you.life === l1 - 3, op.you.life - l1);
+  check('op2 untouched', op2.you.life === l2, op2.you.life - l2);
+  check('3 Treasures', g.bf.filter(o => o.def.name === 'Treasure').length === 3, g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no opponent has more lands: no damage, no Treasures', () => {
+  const H = mk({ me: ['Spiteful Repossession'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Mountain'); H.put('me:Mountain'); H.put('op:Forest'); H.put('op:Forest'); H.settle();
+  const op = H.G('op'), g = H.G('me'), l1 = op.you.life;
+  H.cast('me:Spiteful Repossession', { pool: 'RCCCC' }); H.settle();
+  check('op untouched', op.you.life === l1, op.you.life - l1);
+  check('no Treasures', !g.bf.some(o => o.def.name === 'Treasure'), g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Desolation: each end step, each player who tapped a land for mana this turn sacrifices a land; 2 damage to each who sacrificed a Plains');
+for (const land of ['Plains', 'Forest']) row(`op taps its ${land} to cast Savannah Lions: at the end step op sacrifices it${land === 'Plains' ? ' and takes 2' : ', no damage'}; untapped players keep their lands`, () => {
+  const H = mk({ me: ['Desolation'], op: ['Savannah Lions'], op2: [] }, { ai: true, cards });
+  H.put('me:Desolation'); const mi = H.put('me:Island'); const ln = H.put('op:' + land); const f2 = H.put('op2:Forest');
+  const op = H.G('op'); if (land === 'Forest') H.put('op:Plains');
+  const sl = op.you.library.find(o => o.def.name === 'Savannah Lions'); op.move(sl, 'hand');
+  const l0 = op.you.life;
+  H.turn('op', { main1: () => { if (sl.zone === 'hand') H.cast('op:Savannah Lions', { noMana: true, keepTurn: true }); } });
+  const lands = op.bf.filter(o => o.def.isLand);
+  check('Savannah Lions cast', op.bf.some(o => o.def.name === 'Savannah Lions'), [H.log(/Lions|Desolation|sacrific/i, 8)]);
+  check('op sacrificed one land', lands.length === (land === 'Forest' ? 1 : 0), lands.map(o => o.def.name));
+  check(land === 'Plains' ? 'op took 2' : 'op took nothing', op.you.life === l0 - (land === 'Plains' ? 2 : 0), op.you.life - l0);
+  check("my Island and op2's Forest stay", mi.zone === 'battlefield' && f2.zone === 'battlefield', [mi.zone, f2.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Duelist's Flame: target blocked creature gets +X/+0, trample and \"whenever it deals combat damage to a player, look at that many cards, exile up to one nonland card, rest on the bottom, cast it free\"");
+row("Duelist's Flame X=2 on a blocked Hill Giant, then it hits op for 5: looks at 5, exiles Lightning Bolt (not a Forest) and casts it free; the other 4 go to the bottom", () => {
+  const H = mk({ me: ["Duelist's Flame", 'Hill Giant', 'Lightning Bolt', 'Forest x4', 'Island x10'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const hg = H.put('me:Hill Giant'); hg.sick = false; H.settle();
+  const L = g.you.library; const lb = L.find(o => o.def.name === 'Lightning Bolt'); const fs = L.filter(o => o.def.name === 'Forest').slice(0, 4);
+  let fl = null;
+  const isl = L.find(o => o.def.name === 'Island');
+  for (const o of [lb].concat(fs, [isl])) { L.splice(L.indexOf(o), 1); L.unshift(o); }   // top: an Island (the draw), 4 Forests, then the Bolt
+  const l0 = op.you.life, l20 = H.G('op2').you.life;
+  H.turn('me', { main1: () => {
+    if (fl) return;
+    hg.attacking = true; const was = g.combat; g.combat = { blocked: new Set([hg]) };
+    fl = H.cast("me:Duelist's Flame", { pool: 'RRCC', x: 2, aim: hg, keepTurn: true });
+    hg.attacking = false; g.combat = was;
+  }, attack: [['me:Hill Giant', 'op']] });
+  check('cast', !!fl);
+  check('op took 5 combat damage', op.you.life === l0 - 5, [op.you.life - l0, H.log(/Duelist|Bolt|look|exile/i, 10)]);
+  check('the Bolt was cast free and dealt 3', H.log(/cast Lightning Bolt without paying its mana cost/).length === 1 && H.log(/^\[1\]\s+3 damage to /).length >= 1, H.log(/Bolt|3 damage/, 6));
+  check('Bolt cast from exile into the graveyard', lb.zone === 'graveyard', lb.zone);
+  check('the four Forests are on the bottom', L.slice(-4).every(o => o.def.name === 'Forest'), L.slice(-5).map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Possessed Portal: players skip draws; each end step each player sacrifices a permanent unless they discard a card');
+row("Possessed Portal: op skips its draw; at op's end step op (only a Forest) sacrifices it, op2 (a Craw Wurm, a card in hand) discards", () => {
+  const H = mk({ me: ['Possessed Portal', 'Island x6'], op: ['Forest x6'], op2: ['Craw Wurm', 'Island x6'] }, { ai: true, cards });
+  H.put('me:Possessed Portal'); const fo = H.put('op:Forest'); const cw = H.put('op2:Craw Wurm');
+  const op = H.G('op'), op2 = H.G('op2'), me = H.G('me');
+  op.move(op.you.library[0], 'hand'); op2.move(op2.you.library[0], 'hand'); me.move(me.you.library[0], 'hand');
+  const h0 = op.you.hand.length, lib0 = op.you.library.length;
+  H.turn('op', {});
+  check('op drew nothing in its draw step', op.you.library.length === lib0 && H.log(/skips a draw/).length >= 1, [lib0, op.you.library.length, H.log(/skips a draw/, 4)]);
+  check('op sacrificed a land (worth less than a card)', op.bf.filter(o => o.def.isLand).length === op.bf.filter(o => o.def.isLand && o !== fo).length + (fo.zone === 'battlefield' ? 1 : 0) && op.you.graveyard.some(o => o.def.isLand), [fo.zone, op.you.graveyard.map(o => o.def.name)]);
+  check('op2 kept its Craw Wurm and discarded', cw.zone === 'battlefield' && op2.you.graveyard.length === 1, [cw.zone, op2.you.graveyard.map(o => o.def.name)]);
+  check('Portal stays (I discarded)', me.bf.some(o => o.def.name === 'Possessed Portal') && me.you.graveyard.length === 1, [me.bf.map(o => o.def.name), me.you.graveyard.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Choice of Damnations: target opponent chooses a number; that player loses that much life, or sacrifices all but that many permanents');
+for (const nF of [3, 10]) row(`Choice of Damnations at op with ${nF} Forests: op names ${nF === 3 ? 2 : 8}; I have it ${nF === 3 ? 'sacrifice all but 2' : 'lose 8 life'}`, () => {
+  const H = mk({ me: ['Choice of Damnations'], op: ['Forest x12'], op2: [] }, { ai: true, cards });
+  for (let i = 0; i < nF; i++) H.put('op:Forest');
+  const op = H.G('op'), op2 = H.G('op2'), l0 = op.you.life, l2 = op2.you.life;
+  H.cast('me:Choice of Damnations', { pool: 'BCCCCC', aim: 'op' });
+  const fs = op.bf.filter(o => o.def.name === 'Forest').length;
+  check('op chose ' + (nF === 3 ? 2 : 8), H.log(new RegExp('chooses ' + (nF === 3 ? 2 : 8) + '$')).length === 1, H.log(/chooses|loses|sacrific/, 6));
+  if (nF === 3) check('op sacrificed one Forest, life kept', fs === 2 && op.you.life === l0, [fs, op.you.life - l0]);
+  else check('op lost 8 life, Forests kept', fs === 10 && op.you.life === l0 - 8, [fs, op.you.life - l0]);
+  check('op2 untouched', op2.you.life === l2);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Choice of Damnations with op a person: op is asked the number (says 1); I (AI) have it sacrifice all but 1', () => {
+  const H = mk({ me: ['Choice of Damnations'], op: ['Forest x12'], op2: [] }, { ai: true, cards });
+  for (let i = 0; i < 4; i++) H.put('op:Forest');
+  const op = H.G('op'); op.isHuman = true; let asked = null; op.pilot.chooseNumber = (h, src, lo, hi) => { asked = [lo, hi]; return 1; };
+  const l0 = op.you.life;
+  H.cast('me:Choice of Damnations', { pool: 'BCCCCC', aim: 'op' });
+  check('op asked for a number 0..', !!asked && asked[0] === 0, asked);
+  check('op keeps one Forest', op.bf.filter(o => o.def.name === 'Forest').length === 1 && op.you.life === l0, [op.bf.map(o => o.def.name), op.you.life - l0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Scholarship Sponsor: each player with fewer lands than the most searches for up to the difference in basic lands, onto the battlefield tapped');
+row('me 1 land, op 4, op2 2: I fetch 3 tapped basics, op2 fetches 2, op does not search', () => {
+  const H = mk({ me: ['Scholarship Sponsor', 'Forest x8'], op: ['Island x8'], op2: ['Swamp x8'] }, { ai: true, cards });
+  H.put('me:Forest'); for (let i = 0; i < 4; i++) H.put('op:Island'); H.put('op2:Swamp'); H.put('op2:Swamp');
+  const me = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  H.cast('me:Scholarship Sponsor', { pool: 'WCCC' });
+  const lands = h => h.bf.filter(o => o.def.isLand);
+  check('me: 4 lands, 3 new tapped', lands(me).length === 4 && lands(me).filter(o => o.tapped).length === 3, lands(me).map(o => o.def.name + (o.tapped ? '(T)' : '')));
+  check('op2: 4 lands', lands(op2).length === 4, lands(op2).map(o => o.def.name));
+  check('op: still 4, no search', lands(op).length === 4 && !H.log(/\bop searches/).length, [lands(op).length, H.log(/search/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Spiny Starfish: {U}: regenerate; at each end step, a 0/1 Starfish token for each time it regenerated this turn');
+for (const k of [0, 2]) row(`Spiny Starfish regenerated ${k} time(s) this turn: ${k} Starfish token(s) at the end step`, () => {
+  const H = mk({ me: ['Spiny Starfish'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sf = H.put('me:Spiny Starfish');
+  H.turn('me', { main1: () => { for (let i = 0; i < k; i++) { H.activate('me:Spiny Starfish', 0, { pool: ['U'], keepTurn: true }); g.destroy(sf); H.settle(); } } });
+  const toks = g.bf.filter(o => o.isToken && /Starfish/.test(o.def.name));
+  check('Spiny Starfish survived', sf.zone === 'battlefield', sf.zone);
+  check(k + ' tokens, 0/1', toks.length === k && toks.every(o => g.chars(o).power === 0 && g.chars(o).toughness === 1), [toks.length, H.log(/regenerat|Starfish/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Tomorrow, Azami's Familiar: if I would draw, look at the top three instead; one into my hand, the rest on the bottom");
+row("Tomorrow: a draw becomes look at three, keep one, two on the bottom; library down by one", () => {
+  const H = mk({ me: ["Tomorrow, Azami's Familiar", 'Hill Giant', 'Lightning Bolt', 'Island x8'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put("me:Tomorrow, Azami's Familiar"); const L = g.you.library;
+  const t3 = L.slice(0, 3), h0 = g.you.hand.length, n0 = L.length;
+  g.draw(1); H.settle();
+  const got = g.you.hand.filter(o => t3.includes(o));
+  check('one of the top three into my hand', g.you.hand.length === h0 + 1 && got.length === 1, [g.you.hand.length - h0, got.map(o => o.def.name)]);
+  check('the other two on the bottom', L.length === n0 - 1 && t3.filter(o => o !== got[0]).every(o => L.indexOf(o) >= L.length - 2), t3.map(o => L.indexOf(o)));
+  check('looked, not drawn', H.log(/looks at the top 3 instead of drawing/).length === 1, H.log(/Tomorrow/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Tomorrow with two draws: each replaced (six cards seen, two kept)", () => {
+  const H = mk({ me: ["Tomorrow, Azami's Familiar", 'Island x12'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put("me:Tomorrow, Azami's Familiar"); const h0 = g.you.hand.length, n0 = g.you.library.length;
+  g.draw(2); H.settle();
+  check('hand +2, library -2', g.you.hand.length === h0 + 2 && g.you.library.length === n0 - 2, [g.you.hand.length - h0, n0 - g.you.library.length]);
+  check('two looks', H.log(/looks at the top 3 instead of drawing/).length === 2);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Temur Charger / Dragon's Eye Savants: Morph—Reveal a green / blue card in your hand");
+for (const card of ['Temur Charger', "Dragon's Eye Savants"]) row(`${card} face down: no face-up option without a card of its colour in hand; with one, revealed and turned up (its trigger runs)`, () => {
+  const col = card === 'Temur Charger' ? 'Craw Wurm' : 'Counterspell';
+  const H = mk({ me: [card, col, 'Hill Giant', 'Island x6'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const L = g.you.library;
+  const fc = H.put('me:' + card); g.putFaceDown(fc, 'morph'); fc.sick = false; H.settle();
+  for (const o of g.you.hand.slice()) g.move(o, 'library');
+  g.move(L.find(o => o.def.name === 'Hill Giant'), 'hand'); H.settle();
+  check('only a red card in hand: no option', !g.faceUpOptions().some(x => x.obj === fc), g.faceUpOptions().map(x => x.kind));
+  const cc = L.find(o => o.def.name === col); g.move(cc, 'hand'); H.settle();
+  const opt = g.faceUpOptions().find(x => x.obj === fc);
+  check('a ' + col + ' in hand: it can be turned up', !!opt);
+  if (!opt) return;
+  g.payFaceUp(opt); H.settle();
+  check('face up', !fc.faceDown && fc.def.name === card);
+  check(col + ' revealed and kept in hand', cc.zone === 'hand' && H.log(new RegExp('reveals ' + col)).length === 1, [cc.zone, H.log(/reveal/i, 4)]);
+  if (card === 'Temur Charger') check('a creature gained trample', H.log(/gains trample/).length === 1, H.log(/trample|Charger/, 4));
+  else check("looked at op's hand", H.log(/look/i).length >= 1, H.log(/Savants|look/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Kaima, the Fractured Calm: at my end step, goad each opposing creature enchanted by an Aura I control; a +1/+1 counter for each');
+row("Kaima: op's Hill Giant wearing my Pacifism is goaded, op's Craw Wurm is not; Kaima gets one counter", () => {
+  const H = mk({ me: ['Kaima, the Fractured Calm', 'Pacifism'], op: ['Hill Giant', 'Craw Wurm'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'); const km = H.put('me:Kaima, the Fractured Calm'); const hg = H.put('op:Hill Giant'); const cw = H.put('op:Craw Wurm'); const h2 = H.put('op2:Hill Giant');
+  const pc = H.put('me:Pacifism'); pc.attachedTo = hg; g.dirty(); H.settle();
+  H.turn('me', {});
+  check('Hill Giant goaded', !!hg.goad, hg.goad);
+  check('Craw Wurm and op2 Hill Giant not goaded', !cw.goad && !h2.goad, [cw.goad, h2.goad]);
+  check('Kaima has one +1/+1 counter', H.ctr('me:Kaima, the Fractured Calm') === 1, H.ctr('me:Kaima, the Fractured Calm'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Become Brutes: one or two target creatures gain haste; a Monster Role on each of them');
+row('Become Brutes on my two Hill Giants: both gain haste and each gets a Monster Role (4/4 trample)', () => {
+  const H = mk({ me: ['Become Brutes', 'Hill Giant', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const a = H.put('me:Hill Giant'); const b = H.put('me:Hill Giant');
+  H.cast('me:Become Brutes', { pool: 'RC' });
+  const roles = g.bf.filter(o => /Monster/.test(o.def.name) && o.attachedTo);
+  check('two Monster Roles, one on each Giant', roles.length === 2 && [a, b].every(x => roles.some(r => r.attachedTo === x)), [roles.map(r => r.attachedTo && r.attachedTo.def.name), g.bf.map(o => o.def.name)]);
+  check('each 4/4 with trample and haste', [a, b].every(x => g.chars(x).power === 4 && g.chars(x).toughness === 4 && g.hasKw(x, 'trample') && g.hasKw(x, 'haste')), [a, b].map(x => [g.chars(x).power, g.chars(x).toughness, [...g.chars(x).keywords]]));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Ruthless Ripper: Morph—Reveal a black card in your hand; turned face up, target player loses 2 life');
+row('Ruthless Ripper face down: no option without a black card in hand; with Doom Blade, revealed and turned up: op loses 2', () => {
+  const H = mk({ me: ['Ruthless Ripper', 'Doom Blade', 'Hill Giant', 'Island x6'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const L = g.you.library;
+  const rr = H.put('me:Ruthless Ripper'); g.putFaceDown(rr, 'morph'); rr.sick = false; H.settle();
+  for (const o of g.you.hand.slice()) g.move(o, 'library');
+  g.move(L.find(o => o.def.name === 'Hill Giant'), 'hand'); H.settle();
+  check('only a red card in hand: no option', !g.faceUpOptions().some(x => x.obj === rr));
+  const db = L.find(o => o.def.name === 'Doom Blade'); g.move(db, 'hand'); H.settle();
+  const opt = g.faceUpOptions().find(x => x.obj === rr);
+  check('Doom Blade in hand: it can be turned up', !!opt);
+  if (!opt) return;
+  H.aim(g, 'player:op'); const l0 = op.you.life;
+  g.payFaceUp(opt); H.settle();
+  check('face up, Doom Blade revealed and kept', !rr.faceDown && db.zone === 'hand' && H.log(/reveals Doom Blade/).length === 1, [rr.faceDown, db.zone, H.log(/reveal/i, 3)]);
+  check('op lost 2', op.you.life === l0 - 2, op.you.life - l0);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -574,6 +574,7 @@ function roleSentence(s) {
   // the creatures you control of that kind, counted as it resolves (read/repeat_for_each.js roles_each; effects.js runList)
   { const fe = /(?:^|\.["”]? |, )(?:then )?for each ([a-z]+) you control, $/.exec(before); if (fe && to === 'that ' + fe[1]) return { kind, host: 'each', noun: fe[1] }; }
   if (/(?:^|\.["”]? |, )(?:then )?for each creature your opponents control, $/.test(before) && to === 'that creature') return { kind, host: 'each', noun: 'creature', whose: 'opp' };   // e2 (Asinine Antics)
+  if (/(?:^|\.["”]? |, )for each of those creatures, $/.test(before) && to === 'it') return { kind, host: 'each', noun: 'creature', aims: true };   // T326 (Become Brutes: read/repeat_for_each.js roles_aims)
   if (/\bfor each\b/.test(before)) return { kind, unread: 'one Role for each: ' + s.slice(0, 110) };
   const t = ROLE_TARGET.exec(to);
   if (t) { const r = { kind, host: 'target', upTo: !!t[1], other: !!t[2], whose: !t[4] ? 'any' : t[4] === ' you control' ? 'you' : 'opp' }; if (t[3]) r.attacking = true; return r; }
@@ -1712,6 +1713,13 @@ for (const name of FACE_KW) {
   SPECIAL[name] = (def, lines) => {
     for (const l of lines) for (const it of keywordItems(l) || [l.toLowerCase()]) {
       if (!it.startsWith(name)) continue;
+      // T326 (Fugitive Codebreaker): "Disguise {5}{R}. This cost is reduced by {1} for each instant and sorcery card in your
+      // graveyard." The second sentence is the line's cost_reduction effect (read/cost.js by 'face_up'; Game#faceUpCost)
+      const cutS = /^(.+?)\. this cost is reduced by \{\d+\} for each [a-z ]+ card in your graveyard\.?$/.exec(it);
+      if (cutS && (def.abilities || []).some(a => (a.effects || []).some(e => e && e.op === 'cost_reduction' && (() => { try { const r = require('./cost').read(e, a, def); return r && r.by === 'face_up'; } catch (_) { return false; } })()))) {
+        const mc = new RegExp('^' + name + ' ((?:\\{[^}x]+\\})+)$').exec(cutS[1]);
+        if (mc) return { param: null, restriction: null, cost: mc[1].toUpperCase(), kind: name, n: 1 };
+      }
       const m = new RegExp('^' + name + ' ((?:\\{[^}x]+\\})+)$').exec(it);
       if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), kind: name, n: 1 };
       // T326 (Fathom Seer: "Morph—Return two Islands you control to their owner's hand"): a cost of parts other than mana (cards.js
@@ -1952,6 +1960,9 @@ SPECIAL.regenerate = (def) => {
     const a = rec && (rec.a || rec); if (!a) continue;
     const t = String(a.text || '').replace(/\([^)]*\)/g, ' ');
     if (!REGEN_WORD.test(t)) continue;
+    // T326 (Spiny Starfish): "if this creature regenerated this turn … for each time it regenerated this turn" only counts it (read/branch.js
+    // self_regen, read/amount.js self_regen_n): no regeneration of its own
+    if (!REGEN_WORD.test(t.replace(/\b(?:it|this creature) regenerated this turn\b/gi, ' '))) continue;
     if (a.rdRep && a.rdRep.form === 'regen_auto') { n++; continue; }
     const vs = regenEffects(a.effects, []).map(e => regenRead(e, a, def)).filter(Boolean);
     if (vs.includes('no') || !vs.includes('yes')) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };

@@ -859,6 +859,7 @@ function announce(g, list, ctx) {
           if (rd.form === 'by' && rd.first) { ctx.announced.add(e); walk([].concat(e.modes.options[0]), depth + 1); continue; }
           // T198: "target opponent faces a villainous choice" (Great Intelligence's Plan): that opponent is the spell's target, chosen
           // now (601.2c); the options are chosen by them as it resolves, "they" in them being that player
+          if (rd.form === 'damnation') { chosenPlayer(g, e, ctx); ctx.announced.add(e); continue; }   // T326 (Choice of Damnations): the target opponent, now; the rest as it resolves
           if (rd.form === 'villain' && rd.faces === 'target') { const pk = chosenPlayer(g, e, ctx); for (const o of e.modes.options) for (const x of [].concat(o)) if (x && x.target && /^target_(?:opponent|player)$/.test(x.target.who || '')) { (ctx.tpPick = ctx.tpPick || new Map()).set(x, pk); ctx.announced.add(x); } ctx.announced.add(e); continue; }
           if (rd.form === 'villain' && (rd.faces === 'owner' || rd.lostMin)) { ctx.announced.add(e); continue; }   // (who faces it is known only as it resolves)   // T3: not modes (Dina's Guidance: one search)
           // A choice made as it resolves (608.2d: "Create your choice of a Blood, Clue or Food token", "Choose first strike,
@@ -3966,7 +3967,7 @@ const OPS = {
     if (rd.form === 'sac_unless_discard') {                           // e2 (The Long Reach of Night: read/sacrifice_forced.js)
       if (ctx.announcing) return false;
       let any = false;
-      for (const p of apnap(g, g.livingOpps())) {
+      for (const p of apnap(g, rd.who === 'each_player' ? [g].concat(g.livingOpps()) : g.livingOpps())) {   // (T326 each_player: Possessed Portal)
         const h = p && (p.game || p); if (!h || h.eliminated) continue;
         const fit = o => o.zone === 'battlefield' && !o.phasedOut && (rd.kind === 'creature' ? h.isCreature(o) : rd.kind === 'permanent' ? true : rd.kind === 'nonland permanent' ? !o.def.isLand : o.def.types.has(rd.kind));
         const cs = h.bf.filter(fit);
@@ -4284,6 +4285,7 @@ const OPS = {
     }
     players = players.filter(Boolean);
     if (rd.lostLife) players = players.filter(h => h.lostThisTurn() > 0);
+    if (rd.landMana) { const tk = g.table ? g.table.turnId() : g.turnKey; players = players.filter(h => h.landManaKey === tk); }   // T326 (Desolation)
     if (rd.coinTails && !ctx.announcing) players = players.filter(h => { const c = F.flipCoins(h, ctx, ctx.src, { until: false }); g.note(`    ${h.name} flips a coin: ${c.lost ? 'tails' : 'heads'}`); return c.lost; });   // T326 (Goblin Assassin)   // T65: "each opponent who lost life this turn" (Papalymo Totolymo)
     const candsOf = h => {
       let cs = h.bf.filter(o => F.matches(h, Object.assign({}, rd.f, { controller: null }, rd.gm ? { text: null } : {}), o, ctx.src));
@@ -6424,7 +6426,7 @@ const OPS = {
       if (ctx.announcing) return false;
       if (rd.from === 'granter') {  const gr = ctx.granter; objs = gr && gr.zone === 'battlefield' ? [gr] : []; }   // T326: Heliod's Punishment
       else if (rd.from === 'self') objs = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : (ctx.src && rd.kind === 'time' && ctx.src.zone === 'exile' ? [ctx.src] : []);
-      else if (rd.from === 'each') { const tf = (e.target && e.target.object) || {}; const T = g.table; const all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf; objs = all.filter(o => (tf.controller !== 'you' || (o.home || g) === g) && F.matches(o.home || g, Object.assign({}, tf, { controller: null, all: null, types: tf.types && tf.types.length ? tf.types : null }), o, ctx.src)); }
+      else if (rd.from === 'each') { const tf = (e.target && e.target.object) || {}; const T = g.table; const all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf; objs = all.filter(o => (tf.controller !== 'you' || (o.home || g) === g) && F.matches(o.home || g, Object.assign({}, tf, { controller: null, all: null, types: tf.types && tf.types.length ? tf.types : null }, rd.them ? { text: null } : {}), o, ctx.src)); }   // (T326 rd.them: the data's text is the counters' words, not a filter)
       else if (rd.from === 'own_one') {   // T218 (Sanctuary Warden): one of its controller's permanents of rd.types with a counter, chosen
         const typeOk = o => rd.types.some(t => t === 'permanent' || o.def.types.has(t) || (t === 'creature' && g.isCreature(o)));
         const cands = g.bf.filter(o => (o.home || g) === g && !o.phasedOut && typeOk(o) && Object.values(o.counters || {}).some(k => k > 0));
@@ -6862,6 +6864,7 @@ const OPS = {
       if (rd.find && rd.find.notNamesOn === 'ench_player') { const ep = ctx.src && ctx.src.enchantsPlayer; const all = g.table ? g.table.games.flatMap(h => h.bf) : g.bf; env.notNames = new Set(all.filter(o => ep && o.enchantsPlayer === ep && F.hasSub(o.home || g, o, 'curse')).map(o => o.def.name)); }   // e2 (Curse of Misfortunes)
       else if (rd.find && rd.find.notNamesOf) env.notNames = new Set(who.bf.filter(o => F.hasSub(who, o, rd.find.notNamesOf) || o.def.types.has(rd.find.notNamesOf)).map(o => o.def.name));
       if (rd.per === 'searchers' && !ctx.searchers) continue;                // no opponent searched: nothing to search for
+      if (rd.n === 'land_gap_most' && !landGapMost(g, who)) continue;   // T326 (Scholarship Sponsor): a player with as many lands as the most does not search
       if (rd.may && !(ctx.mayAsked === e && who === g)) {   // T226: runList already asked this "you may search" (OPT.askedByRun): not again
         const ask = (lib === who && RSL.askOf(e.text)) || 'search ' + (lib === who ? 'your' : lib.name + "'s") + ' library';
         // no chooser: a seat already rich in lands lets a land go by (the tempting offer's restraint)
@@ -6893,7 +6896,7 @@ const OPS = {
       if (rd.find && rd.find.enchantSrc && ctx.src && ctx.src.zone === 'battlefield') { const host = ctx.src, hh = host.home || g; cands = cands.filter(o => o.def.isAura && hh.enchantOk(Object.assign({}, o, { home: g, attachedTo: null, zone: 'stack' }), host, { untargeted: true }) === true); }
       // e2 (Sovereigns of Lost Alara, find.enchantEvt): an Aura the trigger's creature could wear; it gone, none
       if (rd.find && rd.find.enchantEvt) { const host = ctx.evt && ctx.evt.obj, hh = host && (host.home || g); cands = host && host.zone === 'battlefield' ? cands.filter(o => o.def.isAura && hh.enchantOk(Object.assign({}, o, { home: g, attachedTo: null, zone: 'stack' }), host, { untargeted: true }) === true) : []; }
-      let n = rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n === 'amt' ? F.quantity(g, rd.nAmt, ctx, null) : rd.n;
+      let n = rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n === 'amt' ? F.quantity(g, rd.nAmt, ctx, null) : rd.n === 'land_gap_most' ? landGapMost(g, who) : rd.n;
       if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'search: how many'); continue; }
       if (rd.find.diffNames) { const seen = new Set(); cands = cands.filter(o => !seen.has(o.def.name) && seen.add(o.def.name)); }
       if (rd.find.diffPowers) { const seen = new Set(); cands = cands.filter(o => { const p = o.def.basePower; return p != null && !seen.has(p) && !!seen.add(p); }); }   // T326 (Threats Undetected)
@@ -8955,6 +8958,27 @@ const OPS = {
       }
       return true;
     }
+    if (rd.form === 'damnation') {   // T326 (Choice of Damnations, read/modal.js)
+      if (ctx.announcing) return false;
+      const tpk = ctx.tpPick && ctx.tpPick.get(e), p = tpk && tpk.opp, h = p && p.game;
+      if (!h || h.eliminated || p.dead) return false;
+      const perms = h.bf.filter(o => (o.home || h) === h && !o.phasedOut), P = perms.length, L = h.you.life;
+      // the AI names the number that leaves the caster the least: losing that much life, or every permanent past it (one ~ 3 life)
+      const cost = k => (k >= L ? Infinity : Math.max(k, 3 * (P - k)));
+      let N = 0;
+      if (h.isHuman && h.pilot.chooseNumber) N = h.pilot.chooseNumber(h, ctx.src, 0, Math.max(P, L));   // (live/human.js: the person is asked)
+      else for (let k = 0; k <= P; k++) if (cost(k) < cost(N)) N = k;
+      N = Math.max(0, Math.floor(+N || 0));
+      g.note(`    ${h.name} chooses ${N}`);
+      const lose = g.isHuman && g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, `have ${h.name} lose ${N} life (if not, they sacrifice all but ${N} permanents)`) !== false : (N >= L || N >= 3 * (P - N));
+      if (lose) { if (N > 0) h.loseLife(N); g.note(`    ${h.name} loses ${N} life`); return true; }
+      const k = Math.max(0, P - N);
+      if (k) { const picks = ((h.pilot.chooseSacrifice ? h.pilot.chooseSacrifice(h, perms.slice(), k, null) : null) || []).filter(o => perms.includes(o));
+        for (const o of perms) if (picks.length < k && !picks.includes(o)) picks.push(o);
+        for (const o of picks.slice(0, k)) if (o.zone === 'battlefield') h.sacrifice(o);
+        g.note(`    ${h.name} sacrifices all but ${N} permanents`); }
+      return true;
+    }
     if (rd.form === 'pay_or_top') {
       if (ctx.announcing) return false;
       const now = g.table ? g.table.turnId() : g.turnKey, cands = g.you.hand.filter(o => o.drawnTid === now);
@@ -10309,7 +10333,7 @@ const OPS = {
       }
       else if (rd.form === 'all') {
         const who = rd.whose === 'that_player' ? thatP() : rd.whose === 'target_player' ? (g.thatOpp && g.thatOpp.game) || thatP() : null;
-        hit = all().filter(o => (o.home || g) !== g && whoseOk(o, who) && (!rd.suspected || o.suspected));
+        hit = all().filter(o => (o.home || g) !== g && whoseOk(o, who) && (!rd.suspected || o.suspected) && (!rd.encYourAura || all().concat(g.bf).some(x => x.attachedTo === o && x.def.isAura && (x.home || g) === g)));   // (T326 encYourAura: Kaima)
       }
       hit = hit.filter((o, i, a) => a.indexOf(o) === i);
     }
@@ -12723,6 +12747,12 @@ function removal(g, e, ctx, act) {
  * into your hand" are chosen (pilot.chooseSearch; none when "you may" / "up to"); "the rest on the bottom of your library in
  * a random order / in any order" go there (any order: the player chooses it, pilot.chooseOrder).
  */
+/** T326 (Scholarship Sponsor): how many lands `h` trails the player with the most lands by (every living player's). */
+function landGapMost(g, h) {
+  const nl = x => x.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || x) === x && (o.def.isLand || o.def.types.has('land'))).length;
+  const all = g.table ? g.table.games.filter(x => !x.eliminated) : [g];
+  return Math.max(0, Math.max(...all.map(nl)) - nl(h));
+}
 function pickLooked(g, e, rd, ctx) {
   const looked = (ctx.revealed || (ctx.last && ctx.last.length && ctx.last.every(o => o.zone === 'library') ? ctx.last : null) || []).filter(o => o.zone === 'library' && g.you.library.includes(o));
   let picks = [];
@@ -16098,6 +16128,7 @@ function dmgAmount0(g, e, rd, ctx, src, pl) {
     return (ctx.energyPaid = k);
   }
   if (rd.amount === 'hand') { const h = rd.handOf === 'you' ? g : pl ? gameOf(g, pl) : null; if (h && h.you) return h.you.hand.length; }
+  if (rd.amount === 'land_diff') { const h = pl ? gameOf(g, pl) : null; if (!h) return null; const nl = x => x.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.def.isLand || o.def.types.has('land'))).length; return Math.max(0, nl(h) - nl(g)); }   // T326 (Spiteful Repossession)
   if (rd.amount === 'minus_disc') { const h = pl ? gameOf(g, pl) : null; if (!h || !ctx.discardedBy) return null; return Math.max(0, rd.minusOf - (ctx.discardedBy.get(h) || []).length); }   // T326 (Mind Bomb)   // (no game for that player: the formula, below)
   if (rd.amount === 'twice' || rd.amount === 'count') { const c3 = Object.create(ctx); if (src && src !== ctx.src) c3.src = src; if (pl !== undefined) c3.tpNow = pl; const v = F.quantity(g, { kind: 'count', of: rd.count }, c3, null); return v == null ? null : (rd.amount === 'twice' ? 2 : 1) * v; }
   if (rd.amount === 'stat') {
@@ -16459,6 +16490,8 @@ function dealDamage(g, e, ctx) {
       if (ea.players === 'opps_but_evt') { const ex = ctx.evt && (ctx.evt.opp || (ctx.evt.victim && g.opps.find(p => p.game === ctx.evt.victim))); for (const p of g.livingOpps()) if (p !== ex) to.push({ pick: { opp: p } }); }   // Kediss: "each other opponent"
       // T16: "each opponent who discarded their hand this way" (Snort): the discard before it recorded who (ctx.discardedBy)
       if (ea.players === 'bid_high') { const B = ctx.bids; if (!B) return skip(g, ctx, 'damage: the highest number: no numbers revealed'); for (const [h, n] of B.by) if (n === B.high && !h.eliminated) to.push({ pick: h === g ? { self: true } : { opp: g.opps.find(p => p.game === h) } }); }   // T344
+      if (ea.players === 'sac_sub') { const sb = ctx.sacrificedBy; if (sb) for (const [h, os] of sb) if ((os || []).some(o => (o.def.subLc || [...(o.def.subtypes || [])].map(x => String(x).toLowerCase())).includes(ea.sub))) to.push({ pick: h === g ? { self: true } : { opp: g.livingOpps().find(p => p.game === h) } }); to = to.filter(r => r.pick.self || r.pick.opp); }   // T326 (Desolation)
+      if (ea.players === 'opps_more_lands') { const nl = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.def.isLand || o.def.types.has('land'))).length, mine = nl(g); for (const p of g.livingOpps()) if (nl(p.game) > mine) to.push({ pick: { opp: p } }); }   // T326 (Spiteful Repossession)
       if (ea.players === 'not_max_speed') { if (!((g.speed || 0) >= 4)) to.push({ pick: { self: true } }); for (const p of g.livingOpps()) if (!((p.game.speed || 0) >= 4)) to.push({ pick: { opp: p } }); }   // Outpace Oblivion
       if (ea.players === 'opps_chose') { const by = ctx.votes && ctx.votes.byVoter; if (!by) return skip(g, ctx, 'damage: who chose ' + ea.opt + ': no choices made'); for (const p of g.livingOpps()) if (by.some(x => x.voter === p.game && x.vote === ea.opt)) to.push({ pick: { opp: p } }); }   // T344
       if (ea.players === 'opps_discarded') { if (!ctx.discardedBy) return skip(g, ctx, 'damage: who discarded this way: nothing recorded'); for (const p of g.livingOpps()) if ((ctx.discardedBy.get(p.game) || []).length) to.push({ pick: { opp: p } }); }
@@ -16506,7 +16539,7 @@ function dealDamage(g, e, ctx) {
     to = to.filter(x => { const h = x.pick && (x.pick.self ? g : x.pick.opp && !x.pick.opp.dead && x.pick.opp.game); return !(h && n0 > 0 && T.punishInstead(g, h, n0, p, ctx)); });
     if (!to.length) { ctx.prevDid = false; return false; }
   }
-  if (!to.length) return false;
+  if (!to.length) { if (rd.amount === 'land_diff') ctx.amount = 0; return false; }   // (T326: no opponent with more lands: nothing dealt, 'the damage dealt this way' is 0)
   // e2 (Requiem Monolith, read/damage.js mayCtl): "That creature's controller may have this artifact deal 1 damage to it": that
   // creature's controller is asked (the person: yes / no; the AI takes it when the damage would not kill the creature)
   if (rd.mayCtl && !ctx.announcing) {
@@ -16518,7 +16551,7 @@ function dealDamage(g, e, ctx) {
     if (!yes) { ctx.prevDid = false; return false; }
   }
   // the amounts: once per source; per player when the amount counts "they" ("…equal to the number of creatures they control")
-  const perPlayer = rd.handOf === 'pl' || rd.amount === 'minus_disc' || e.n && (/\bthey control\b|\bthat player\b|\btheir hand\b|\bthey exiled\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || '')) || !!(e.n.rda && e.n.rda.perPlayer && e.n.rda.t47));   // (T79: a wordless count read from the effect's words, read/amount.js parse: Mjölnir)
+  const perPlayer = rd.handOf === 'pl' || rd.amount === 'minus_disc' || rd.amount === 'land_diff' || e.n && (/\bthey control\b|\bthat player\b|\btheir hand\b|\bthey exiled\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || '')) || !!(e.n.rda && e.n.rda.perPlayer && e.n.rda.t47));   // (T79: a wordless count read from the effect's words, read/amount.js parse: Mjölnir)
   ctx.dmgFrom = srcs;
   let total = 0, any = false;
   ctx.damaged = []; ctx.dealtTo = []; ctx.excessDealt = 0; ctx.dealtCapN = 0; ctx.excessCr = 0;
@@ -18209,6 +18242,18 @@ function runList0(g, list, ctx) {
       const rdr = rfeOf(e, ctx), RO = require('./roles'), hosts = (e.n.of.controller === 'opp'   // (e2 Asinine Antics: every opponent's creature, each seat's own battlefield)
         ? (g.table ? g.table.games : [g]).filter(h => h !== g && !h.eliminated).flatMap(h => F.select(h, Object.assign({}, e.n.of, { controller: 'you' }), ctx.src, null).filter(o => o.zone === 'battlefield' && (o.home || h) === h && h.isCreature(o)))
         : F.select(g, e.n.of, ctx.src, null).filter(o => o.zone === 'battlefield' && g.isCreature(o)));
+      let made = false; const fr = COV.COV.on ? COV.enter(g, e.sub[0], ctx) : null;
+      try { made = hosts.length ? !!RO.make(g, hosts, rdr.kind, ctx) : false; ctx.prevDid = made; } finally { if (fr) COV.leave(fr, ctx); }
+      for (const x of e.sub.slice(1)) { const f2 = COV.COV.on ? COV.enter(g, x, ctx) : null; ctx.prevDid = made; if (f2) COV.leave(f2, ctx); }
+      if (!hosts.length) g.note('    no creature to attach a Role to');
+      ctx.prevDid = made; any = any || made; continue;
+    }
+    // T326 (read/repeat_for_each.js 'roles_aims', Become Brutes): one Role of that kind on each creature the targeted effect before it chose
+    if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'roles_aims') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const rdr = rfeOf(e, ctx), RO = require('./roles'), L = list || [];
+      const pt = L.slice(0, L.indexOf(e)).reverse().find(x => x && x.target && x.target.n_targets && ctx.picked && ctx.picked.get(x));
+      const hosts = ((pt && ctx.picked.get(pt)) || []).filter(o => o && !o.kind && o.zone === 'battlefield' && (o.home || g).isCreature(o));
       let made = false; const fr = COV.COV.on ? COV.enter(g, e.sub[0], ctx) : null;
       try { made = hosts.length ? !!RO.make(g, hosts, rdr.kind, ctx) : false; ctx.prevDid = made; } finally { if (fr) COV.leave(fr, ctx); }
       for (const x of e.sub.slice(1)) { const f2 = COV.COV.on ? COV.enter(g, x, ctx) : null; ctx.prevDid = made; if (f2) COV.leave(f2, ctx); }

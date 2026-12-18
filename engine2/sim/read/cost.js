@@ -390,6 +390,10 @@ function readAlt(a, def) {
   // T326: a keyword's alternative cost with no cost and no words whose keyword the card's text never names (Decree of Savagery:
   // the data's "cleave" on a card with none): nothing to cast it by; no mode offers it (live/legal.js ALT_LISTED, Game#castable)
   if (name && /^[a-z]+$/.test(name) && !a.cost && !t && def && def.text && !new RegExp('\\b' + name + '\\b', 'i').test(def.text)) return { kind: 'not_on_card' };
+  // T326 (Temur Charger: "Morph—Reveal a green card in your hand"): the data files the morph's own cost of parts as an alternative cost;
+  // it is the keyword's (read/keyword.js faceUpKw parts; Game#faceUpOptions pays it), never a way to cast the card
+  if (name === 'other' && !a.cost && lt && def && def.keywords) { let fk = null; try { fk = require('./keyword').faceUpKw(def); } catch (_) { fk = null; }
+    if (fk && fk.parts && fk.parts.length && lc(def.text || '').replace(/\s*[—–-]\s*/g, '—').includes(fk.kind + '—' + lt.replace(/\.$/, ''))) return { kind: 'face_up_cost' }; }
   // T326: "You may cast this creature from your graveyard by paying {B}{B} and sacrificing two creatures rather than paying its
   // mana cost." (Scourge of Nel Toth): castSelf's line (mode 'gyextra' with def.castSelfMana), never a cost from the hand
   if (a.zone_cast_from === 'graveyard' && /^you may cast this (?:card|creature) from your graveyard by paying /i.test(t)) { const cs = castSelf(def); if (cs && cs.instead) return { kind: 'cast_self', extra: true }; }
@@ -677,6 +681,10 @@ function turnCutWords(e, text) {
 function readReduction(e, a, def) {
   const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
   if (a.kind === 'static') { const df = defilerOf(at); if (df) return df; }
+  // T326 (Fugitive Codebreaker): "Disguise {5}{R}. This cost is reduced by {1} for each instant and sorcery card in your graveyard."
+  // (the keyword's line): the turn-face-up cost, generic mana off for each such card (Game#faceUpCost, 702.168)
+  { const fu = a.kind === 'static' && /^(?:disguise|morph|megamorph) (?:\{[^}]+\})+\. this cost is reduced by \{(\d+)\} for each (instant and sorcery|instant or sorcery|creature|land|artifact|enchantment) cards? in your graveyard\.?$/i.exec(trim(at.replace(/\s*\([^)]*\)/g, '')));
+    if (fu) return { scope: 'by', by: 'face_up', n: +fu[1], gyTypes: /instant/i.test(fu[2]) ? ['instant', 'sorcery'] : [lc(fu[2])] }; }
   // T200: "Unlock costs you pay cost {1} less." (Inquisitive Glimmer): a cut on unlocking a Room's door (709.5), not on a spell.
   // Game#unlockOptions takes it off the locked door's generic mana.
   { const ul = a.kind === 'static' && /^unlock costs you pay cost \{(\d+)\} less\.?$/i.exec(trim(text)); if (ul) return { scope: 'unlock', generic: +ul[1] }; }

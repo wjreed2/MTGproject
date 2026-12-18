@@ -2261,6 +2261,15 @@ class Game {
           return 'skip';
         }
         // T215: Out of the Tombs (only with an empty library): a creature card from the graveyard onto the battlefield, else the game is lost
+        if (d.effect === 'look_pick') {   // T326 (Tomorrow, Azami's Familiar): look at the top N instead; one into the hand, the rest on the bottom
+          const top = this.you.library.slice(0, d.n);
+          this.note(`    ${o.def.name}: ${this.name} looks at the top ${top.length} instead of drawing`);
+          if (!top.length) return 'skip';
+          const pick = ((this.pilot.chooseCards ? this.pilot.chooseCards(this, top, 1, 'hand', `${o.def.name}: put one of those cards into your hand`) : null) || []).find(c => top.includes(c)) || top[0];
+          this.move(pick, 'hand');
+          const L = this.you.library; for (const c of top) if (c !== pick && L.includes(c)) { L.splice(L.indexOf(c), 1); L.push(c); }
+          return 'skip';
+        }
         if (d.effect === 'regrow_or_lose') {   // T326 (Forbidden Crypt)
           const cands = this.you.graveyard.slice();
           if (!cands.length) { this.note(`    ${o.def.name}: no card to return — ${this.name} loses the game`); this.lose('could not return a card (' + o.def.name + ')'); return 'skip'; }
@@ -2297,6 +2306,7 @@ class Game {
     if (shield) obj.regen.n--;
     obj.tapped = true; obj.damage = 0; obj.deathtouched = false; obj.attacking = false; obj.blocking = null; this.dirty();
     this.note(`    ${obj.def.name} regenerates`);
+    { const k = this.table ? this.table.turnId() : this.turnKey; obj.regenLog = obj.regenLog && obj.regenLog.key === k ? { key: k, n: obj.regenLog.n + 1 } : { key: k, n: 1 }; }   // T326 (Spiny Starfish: "for each time it regenerated this turn")
     if (thenCtl && !thenCtl.eliminated && (obj.home || this) !== thenCtl && obj.zone === 'battlefield') thenCtl.takeControl(obj, {});
     return true;
   }
@@ -4517,6 +4527,7 @@ class Game {
     // prevention shields and redirection (prevent.js: fields read by read/prevent_damage.js); unpreventable damage is still redirected
     n = PV.apply(this, n, src, { obj: o }, info || (info = {}));
     if (!(n > 0)) return 0;
+    if (this.dmgSacNow(o, n)) return 0;   // T326 (Dralnu, Lich Lord)
     // T326 (Sekki, Seasons' Guide; read/replacement.js def.rdReps.dmgSpirits): the damage is prevented, that many +1/+1 counters come
     // off it (as many as it has) and its controller creates that many 1/1 colorless Spirits (615: a prevention, so not unpreventable damage)
     if (o.def.rdReps && o.def.rdReps.dmgSpirits && !o.neutered && !(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, !!(info && info.combat), src))) {
@@ -4547,9 +4558,23 @@ class Game {
    * the creature is destroyed at the next state-based check (704.5h) whatever the amount. how.by: the Game of the source's
    * controller (the counters are put by them); default `this`, the Game this is called on.
    */
+  /** T326 (Dralnu, Lich Lord; read/replacement.js def.rdReps.dmgSac): "If damage would be dealt to ~, sacrifice that many permanents
+   *  instead" (614.1a): no damage; its controller sacrifices n permanents of their choice (as many as they have). true when replaced. */
+  dmgSacNow(o, n) {
+    if (!(n > 0) || !o || !o.def.rdReps || !o.def.rdReps.dmgSac || o.neutered || o.zone !== 'battlefield') return false;
+    const h = o.home || this, cands = h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut);
+    const k = Math.min(n, cands.length);
+    const picks = k ? [].concat((h.pilot.chooseSacrifice ? h.pilot.chooseSacrifice(h, cands.slice(), k, o) : null) || []).filter(x => cands.includes(x)).slice(0, k) : [];
+    for (const x of cands) { if (picks.length >= k) break; if (!picks.includes(x)) picks.push(x); }
+    h.note(`    ${o.def.name}: ${n} damage would be dealt to it; its controller sacrifices ${k} permanent${k === 1 ? '' : 's'} instead`);
+    for (const x of picks) h.sacrifice(x);
+    h.dirty();
+    return true;
+  }
   markDamage(o, n, how) {
     if (!(n > 0) || !o || o.zone !== 'battlefield') return;
     const h = o.home || this;
+    if (!(how && how.noReplace) && h.dmgSacNow(o, n)) return;   // T326 (Dralnu, Lich Lord): combat damage too
     if (o.def.rdReps && o.def.rdReps.dmgHeal && !o.neutered && (o.damage || o.deathtouched)) { o.damage = 0; o.deathtouched = false; h.note(`    ${o.def.name}: the damage already dealt to it is healed`); }   // T326 (Wolverine, Fierce Fighter)
     if (how && how.counters) h.addCounter(o, '-1/-1', n, { by: how.by || this }); else   // 122.6a: the source's controller puts them (Nest of Scarabs)
     o.damage = (o.damage || 0) + n;
@@ -6332,6 +6357,7 @@ class Game {
     // a trigger that adds no mana is an ordinary triggered ability (605.1b), on the stack when a player next gets priority.
     // (Those that add mana are the source's manaBonus, cards.js; an unread one is flagged by Game#audit.)
     if (s.obj) this.noteActTypes(s.obj, true, s.input || 0);   // T37: a mana ability activated (Tezzeret's first ability each turn)
+    if (s.obj && (s.obj.def.isLand || s.obj.def.types.has('land'))) this.landManaKey = this.table ? this.table.turnId() : this.turnKey;   // T326 (Desolation): "each player who tapped a land for mana this turn"
     if (s.obj && this.listens('tapped_for_mana')) this.emit('tapped_for_mana', { obj: s.obj, controller: 'you' });
     // a mana ability the permanent gained itself (Urza's Saga's "{T}: Add {C}") produced this mana: coverage sees its effect run
     if (COV.COV.on && s.gainedRec) for (const e of s.gainedRec.a.effects || []) COV.paid(e, this);
@@ -7205,6 +7231,7 @@ class Game {
       if (p.kind === 'exile_gy' && this.you.graveyard.filter(o => o !== obj).length < n) return false;
       if (p.kind === 'opp_life' && !(this.table ? this.livingOpps().length : (this.opps || []).length)) return false;
       if (p.kind === 'behold' && this.beholdCands(p.sub, obj).length < n) return false;
+      if (p.kind === 'reveal' && this.you.hand.filter(o => o !== obj && (o.def.colors || []).includes(p.what.colors[0])).length < n) return false;   // T326 (Temur Charger)
     }
     return true;
   }
@@ -7290,6 +7317,13 @@ class Game {
         while (picks.length < p.n && c.length) { const left = c.filter(o => !picks.includes(o)); if (!left.length) break; const o = this.pilot.chooseBehold(this, left, obj, { sub: p.sub }) || left[0]; picks.push(left.includes(o) ? o : left[0]); }
         this.note(`    ${label}: beholds ${picks.map(o => o.def.name).join(', ')}`);
         const shown = picks.filter(o => o.zone === 'hand'); if (shown.length) this.revealed(shown, 'hand');
+      }
+      else if (p.kind === 'reveal') {   // T326 (Temur Charger: "Reveal a green card in your hand"): shown, kept
+        const c = this.you.hand.filter(o => o !== obj && (o.def.colors || []).includes(p.what.colors[0]));
+        let picks = c.length > p.n && this.isHuman && this.pilot.chooseCards ? ((this.pilot.chooseCards(this, c.slice(), p.n, 'reveal', `${label}: reveal ${p.n === 1 ? 'a card' : p.n + ' cards'}`) || []).filter(o => c.includes(o))) : [];
+        for (const o of c) if (picks.length < p.n && !picks.includes(o)) picks.push(o);
+        picks = picks.slice(0, p.n);
+        this.note(`    ${label}: reveals ${picks.map(o => o.def.name).join(', ')}`); if (picks.length) this.revealed(picks, 'hand');
       }
       else if (p.kind === 'opp_life') {
         const opps = this.table ? this.livingOpps() : [];
@@ -10565,7 +10599,9 @@ class Game {
     if (!fd || obj.zone !== 'battlefield') return null;
     if (this.faceUpBanned(obj)) return null;
     const m = morphOf(fd.def);
-    if (m) return m;
+    // T326 (Fugitive Codebreaker; read/cost.js by 'face_up'): "This cost is reduced by {1} for each instant and sorcery card in your graveyard"
+    if (m) { const cut = faceUpCutOf(fd.def); if (!cut) return m; const k = cut.n * this.you.graveyard.filter(o => cut.gyTypes.some(t => o.def.types.has(t))).length;
+      return k > 0 ? Object.assign({}, m, { cost: Object.assign({}, m.cost, { generic: Math.max(0, (m.cost.generic || 0) - k), pips: (m.cost.pips || []).slice() }) }) : m; }
     // A manifested or cloaked creature card: for its mana cost.
     if ((fd.how === 'manifest' || fd.how === 'cloak') && fd.def.isCreature && !fd.def.noCost) {
       const cost = fd.def.cost.x ? Object.assign({}, fd.def.cost, { x: 0 }) : fd.def.cost; // 107.3g: X is zero off the stack.
@@ -11758,6 +11794,9 @@ function restatedCond(rec) {
   { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'state_trigger' && ST.read(rec, { name: '' }) && ST.condRead(rec)) return (rec._restated = true); }
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim().toLowerCase().replace(/[.,]$/, '');
   const head = String(rec.a.text || '').trim().toLowerCase().replace(/^(?:whenever|when) /, '');
+  // T326 (Desolation): the data files an effect's own player qualifier ("each player who tapped a land for mana this turn") as the
+  // trigger's condition: no intervening "if"; the effect whose words begin with it reads it (its rd.condRead)
+  if (t && !/^(?:if|as long as|while|unless|only)\b/.test(t) && (rec.a.effects || []).some(e => e && e.rd && e.rd.condRead && !e.rd.unread && String(e.text || '').trim().toLowerCase().startsWith(t + ' '))) return (rec._restated = true);
   // T326 (Sigarda's Splendor): "At the beginning of your upkeep, draw a card if <condition>. Then …": the data files the draw's own
   // "if" as the trigger's condition too; it is no intervening "if" (603.4), the draw checks it (its effect condition) and the rest runs
   if (t && !head.includes(', if ' + t) && (rec.a.effects || []).some(e => e && e.condition && String(e.condition.text || '').trim().toLowerCase().replace(/[.,]$/, '') === 'if ' + t) && head.includes(' if ' + t + '. then ')) return (rec._restated = true);
@@ -11852,6 +11891,15 @@ function faceDownForestDef() {
   return FD_FOREST;
 }
 // Morph / megamorph / disguise: { kind, cost } of turning it face up, from the keyword or the card's own costs.
+/** T326: a face-down card's own cut on its turn-face-up cost (read/cost.js by 'face_up'), or null. */
+function faceUpCutOf(def) {
+  if (!def) return null;
+  if (def._fuCut !== undefined) return def._fuCut;
+  let out = null;
+  for (const a of def.abilities || []) for (const e of (a && a.effects) || []) if (e && e.op === 'cost_reduction') { const r = require('./read/cost').read(e, a, def); if (r && r.by === 'face_up') out = r; }
+  try { Object.defineProperty(def, '_fuCut', { value: out, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
+  return out;
+}
 function morphOf(def) {
   if (!def || def._morph !== undefined) return def ? def._morph : null;
   // P47: the cost is read/keyword.js's (rdKw.morph / megamorph / disguise); an unread cost is never offered
