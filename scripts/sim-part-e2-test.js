@@ -3669,6 +3669,19 @@ for (const times of [2, 0]) row('Spectral Adversary, pays ' + times, () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Keeper of Progenitus: whenever a player taps a Mountain, Forest, or Plains for mana, that player adds one more of that type');
+row('Keeper of Progenitus', () => {
+  const H = mk({ me: ['Keeper of Progenitus', 'Mountain', 'Island', 'Plains'], op: ['Forest', 'Swamp'], op2: [] }, { ai: true, cards });
+  H.put('me:Keeper of Progenitus'); for (const n of ['Mountain', 'Island', 'Plains']) H.put('me:' + n); for (const n of ['Forest', 'Swamp']) H.put('op:' + n);
+  const units = (seat, n) => JSON.stringify((H.G(seat).sources().find(x => x.obj.def.name === n) || {}).units);
+  check('my Mountain: two red', units('me', 'Mountain') === '["R","R"]', units('me', 'Mountain'));
+  check('my Plains: two white', units('me', 'Plains') === '["W","W"]', units('me', 'Plains'));
+  check('my Island: one', units('me', 'Island') === '["U"]', units('me', 'Island'));
+  check("an opponent's Forest: two green for them", units('op', 'Forest') === '["G","G"]', units('op', 'Forest'));
+  check("an opponent's Swamp: one", units('op', 'Swamp') === '["B"]', units('op', 'Swamp'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
