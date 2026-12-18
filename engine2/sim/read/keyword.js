@@ -1582,7 +1582,7 @@ function kwCost(def, lines, name, opts) {
     return { param: null, restriction: null, cost: mana, parts: [], n: 1, line: ls[0] };
   }
   if (!o.parts) return { unread: ls[0] };
-  const pc = require('../cards').parseOptCost(words);
+  const pc = require('../cards').parseOptCost(words, { x: !!o.x });
   if (!pc) return { unread: ls[0] };
   const ms = words.split(/,\s*/).filter(s => /^(?:\{[^}]+\})+$/.test(s.trim())).join('');
   return { param: null, restriction: null, cost: ms ? ms.toUpperCase() : '{0}', parts: pc.parts, n: 1, line: ls[0] };

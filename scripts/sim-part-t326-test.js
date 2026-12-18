@@ -21203,5 +21203,43 @@ row('Doubling Chant, a person: two Ogres out, two in the library: asked, gets at
   check('three or four Gray Ogres', n >= 3 && n <= 4, [n, H.asked.slice(-2)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Conflagrate / Firecat Blitz: flashback with an X cost part (discard X cards, sacrifice X Mountains)');
+row('Conflagrate flashback, AI with three cards in hand: discards them, 3 damage', () => {
+  const H = mk({ me: ['Conflagrate', 'Opt', 'Shock', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Conflagrate', 'graveyard'); for (const n of ['Opt', 'Shock', 'Gray Ogre']) H.put('me:' + n, 'hand'); H.settle();
+  const h0 = g.you.hand.length, life = H.G('op').you.life + H.G('op2').you.life;
+  const r = H.cast('me:Conflagrate', { from: 'graveyard', mode: 'flashback', pool: ['R', 'R'], aim: 'player:op' }); H.settle();
+  check('cast by flashback', !!r, H.log(/Conflagrate|discard/i, 6));
+  check('the hand discarded (' + h0 + ' cards)', g.you.hand.length === 0, [g.you.hand.map(o => o.def.name)]);
+  check('that much damage dealt to opponents', life - (H.G('op').you.life + H.G('op2').you.life) === h0, [H.G('op').you.life, H.G('op2').you.life, H.log(/damage/i, 4)]);
+  check('Conflagrate exiled', H.find('me:Conflagrate', ['exile']), H.z('me', 'graveyard'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Conflagrate flashback, a person: X 1 of three cards', () => {
+  const H = mk({ me: ['Conflagrate', 'Opt', 'Shock', 'Gray Ogre'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Conflagrate', 'graveyard'); for (const n of ['Opt', 'Shock', 'Gray Ogre']) H.put('me:' + n, 'hand'); H.settle();
+  H.ans.cost_x = 1; const life = H.G('op').you.life;
+  const r = H.cast('me:Conflagrate', { from: 'graveyard', mode: 'flashback', pool: ['R', 'R'], aim: 'player:op' }); H.settle();
+  check('one card discarded, two kept', !!r && g.you.hand.length === 2, [g.you.hand.length, H.log(/Conflagrate|discard/i, 6)]);
+  check('asked to divide 1 damage (X 1)', H.asked.some(q => /^damage_targets: .*"amount":1,/.test(String(q))), H.asked);
+  check('asked how many to discard', H.asked.some(q => /discard how many/i.test(JSON.stringify(q))), H.asked);
+});
+row('Firecat Blitz flashback, AI with four Mountains: sacrifices two, two hasty Cats exiled at the end step', () => {
+  const H = mk({ me: ['Firecat Blitz', 'Mountain x4'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Firecat Blitz', 'graveyard'); for (let i = 0; i < 4; i++) H.put('me:Mountain'); H.settle();
+  const r = H.cast('me:Firecat Blitz', { from: 'graveyard', mode: 'flashback', pool: ['R', 'R'] }); H.settle();
+  const cats = () => g.bf.filter(o => o.isToken && /Elemental Cat/.test(o.def.name + ' ' + (o.def.subtypes || []).join(' ')));
+  check('two Mountains left', g.bf.filter(o => o.def.name === 'Mountain').length === 2, [g.bf.map(o => o.def.name), H.log(/Firecat|sacrific/i, 6)]);
+  check('two Cat tokens with haste', !!r && cats().length === 2 && cats().every(o => g.chars(o).keywords.has('haste')), [cats().length, g.bf.map(o => o.def.name)]);
+  H.turn('me'); 
+  check('the Cats are gone after the end step', cats().length === 0, g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Firecat Blitz: no Mountain: X 0 (no flashback worth casting for the AI, but legal)', () => {
+  const H = mk({ me: ['Firecat Blitz'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Firecat Blitz', 'graveyard'); H.settle();
+  H.cast('me:Firecat Blitz', { from: 'graveyard', mode: 'flashback', pool: ['R', 'R'] }); H.settle();
+  check('no Cats', !g.bf.some(o => o.isToken), g.bf.map(o => o.def.name));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

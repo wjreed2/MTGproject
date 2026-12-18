@@ -756,7 +756,8 @@ const COLOUR_LETTER = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' 
  * part (parseCost), `parts` the rest: { kind: 'life'|'energy'|'sacrifice'|'discard'|'tap', n, what?, random? }. null when
  * any part is not read (the card stays flagged).
  */
-function parseOptCost(raw) {
+function parseOptCost(raw, opts) {
+  const xOk = !!(opts && opts.x);   // (T326: an X part, "Exile X cards …", "Discard X cards": only where the caller chooses X, kwCost's flashback)
   const text = String(raw || '').replace(/\s*\(.*$/, '').replace(/^[—–-]\s*/, '').replace(/\.$/, '').trim();
   if (!text) return null;
   const out = { mana: parseCost(''), parts: [], text };
@@ -785,10 +786,14 @@ function parseOptCost(raw) {
     if ((m = /^exile (a|an|one|two|three) (creature|artifact|land|enchantment|permanent)s? you control$/i.exec(p))) { const w = lc(m[2]); out.parts.push({ kind: 'exile_perm', n: NUMW[lc(m[1])], what: w === 'permanent' ? { controller: 'you' } : { types: [w], controller: 'you' } }); continue; }
     if ((m = /^exile (a|one|two|three|four|five|six) cards? from your graveyard$/i.exec(p))) { out.parts.push({ kind: 'exile_gy', n: NUMW[lc(m[1])] }); continue; }
     // T326 (Summons of Saruman: "Flashback—{3}{U}{R}, Exile X cards from your graveyard"): X chosen as it is cast (601.2b), paid with that many (Game#cast)
-    if (/^exile x cards from your graveyard$/i.test(p)) { out.parts.push({ kind: 'exile_gy', n: 0, x: true }); continue; }
+    if (xOk && /^exile x cards from your graveyard$/i.test(p)) { out.parts.push({ kind: 'exile_gy', n: 0, x: true }); continue; }
     // T326 (Light Up the Night: "Flashback—{3}{R}, Remove X loyalty counters from among planeswalkers you control"): X chosen as it is
     // cast (601.2b), that many loyalty counters taken from the caster's planeswalkers (Game#cast, #payOptParts)
-    if (/^remove x loyalty counters from among planeswalkers you control$/i.test(p)) { out.parts.push({ kind: 'remove_loyalty', n: 0, x: true }); continue; }
+    if (xOk && /^remove x loyalty counters from among planeswalkers you control$/i.test(p)) { out.parts.push({ kind: 'remove_loyalty', n: 0, x: true }); continue; }
+    // T326 (Conflagrate: "Flashback—{R}{R}, Discard X cards"; Firecat Blitz: "Flashback—{R}{R}, Sacrifice X Mountains"): X chosen as it
+    // is cast, that many paid (Game#cast)
+    if (xOk && /^discard x cards$/i.test(p)) { out.parts.push({ kind: 'discard', n: 0, x: true }); continue; }
+    if (xOk && (m = /^sacrifice x (plains|islands|swamps|mountains|forests|lands|creatures|artifacts)$/i.exec(p))) { const w = lc(m[1]).replace(/s$/, ''), basic = { plain: 'Plains', island: 'Island', swamp: 'Swamp', mountain: 'Mountain', forest: 'Forest' }[w]; out.parts.push({ kind: 'sacrifice', n: 0, x: true, what: basic ? { sub: [basic], controller: 'you' } : { types: [w], controller: 'you' } }); continue; }
     // T326 (Kindle the Inner Flame: "Flashback—{1}{R}, Behold three Elementals"): N different <type> permanents you control and
     // <type> cards in your hand chosen and revealed (701.66a); nothing moves (Game#optPartsOk / #payOptParts)
     if ((m = /^behold (a|an|one|two|three|four) ([a-z]+)$/i.exec(p))) { const k = NUMW[lc(m[1])], w = lc(m[2]), sub = k > 1 ? w.replace(/ves$/, 'f').replace(/s$/, '') : w; if (k > 1 && sub === w) return null; out.parts.push({ kind: 'behold', n: k, sub }); continue; }
