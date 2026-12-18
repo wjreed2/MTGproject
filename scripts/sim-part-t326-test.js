@@ -18120,5 +18120,18 @@ for (const two of [false, true]) row('Harness by Force: ' + (two ? 'paid for two
   check('untapped, with haste', mine.every(x => !x.tapped && g.hasKw(x, 'haste')), mine.map(x => [x.def.name, x.tapped, g.hasKw(x, 'haste')]));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Fists of the Demigod: "As long as enchanted creature is black, it gets +1/+1 and has wither. / As long as enchanted creature is
+// red, it gets +1/+1 and has first strike." (cards.js hostColourSubject: the host, its colour each effect's condition))
+console.log('Fists of the Demigod: on Gray Ogre (red): 3/2 first strike, no wither; on Brood of Cockroaches (black): 2/2 wither; the other creature untouched');
+for (const red of [true, false]) row('Fists of the Demigod: on a ' + (red ? 'red' : 'black') + ' creature', () => {
+  const H = mk({ me: ['Fists of the Demigod', 'Brood of Cockroaches', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const b = H.put('me:Brood of Cockroaches'), og = H.put('me:Gray Ogre'); H.settle();
+  const host = red ? og : b, other = red ? b : og, p0 = g.chars(host).power, o0 = g.chars(other).power;
+  const fi = H.put('me:Fists of the Demigod'); fi.attachedTo = host; g.dirty(); H.settle();
+  check('+1/+1', g.chars(host).power === p0 + 1, [p0, g.chars(host)]);
+  check(red ? 'first strike, no wither' : 'wither, no first strike', red ? g.hasKw(host, 'first strike') && !g.hasKw(host, 'wither') : g.hasKw(host, 'wither') && !g.hasKw(host, 'first strike'));
+  check('the other creature untouched', g.chars(other).power === o0 && !g.hasKw(other, 'wither') && !g.hasKw(other, 'first strike'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

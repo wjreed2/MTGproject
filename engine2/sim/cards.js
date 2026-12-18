@@ -1045,6 +1045,17 @@ function condCopiedTarget(def) {
     if (m && c.toLowerCase() === ('as long as ' + f.text).toLowerCase()) e.target = Object.assign({}, e.target, { object: Object.assign({}, f, { text: m[1].toLowerCase() }) });
   }
 }
+// T326 batch K: "As long as enchanted creature is black, it gets +1/+1 and has wither." (Fists of the Demigod) filed with the
+// condition's words as the static's subject ("enchanted creature is black", colors B) and no condition: the subject is the host;
+// the colour is each effect's condition (read/branch.js 'is', host)
+function hostColourSubject(def) {
+  for (const a of def.abilities || []) {
+    const f = a && a.kind === 'static' && a.applies_to, m = f && /^((?:equipped|enchanted) creature) is (white|blue|black|red|green)$/i.exec(String(f.text || '').trim());
+    if (!m || !new RegExp('^as long as ' + m[0] + ', ', 'i').test(String(a.text || '').trim()) || !Array.isArray(a.effects) || a.effects.some(e => e && e.condition)) continue;
+    const g = Object.assign({}, f, { text: m[1].toLowerCase() }); delete g.colors; a.applies_to = g;
+    a.effects = a.effects.map(e => (e ? Object.assign({}, e, { condition: { text: 'as long as ' + m[0].toLowerCase() } }) : e));
+  }
+}
 // T194: "Attacking tokens you control have flying." (Starry-Eyed Skyrider) filed with the whole subject as the grant's condition
 // ("attacking tokens you control", which filter.condition cannot answer): the condition is the object's state "Attacking", as
 // Elderfang Venom's data has it (Game#_chars asks it of each object; the subject's other words are the static's filter)
@@ -1064,6 +1075,7 @@ function castOptions(def, entry) {
   payWhenBranch(def);
   shareHostAll(def);
   condCopiedTarget(def);
+  hostColourSubject(def);
   for (const a of def.abilities || []) if (a && Array.isArray(a.effects)) a.effects = splitCtlDamage(a.effects);
   // T187: "As an additional cost to cast this spell, you may sacrifice one or more creatures. When you do, copy this spell for each
   // creature sacrificed this way." (Plumb the Forbidden): the copies are the cost line's own (read/cost.js sac_any copyEach,
