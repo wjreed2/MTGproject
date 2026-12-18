@@ -9005,6 +9005,27 @@ const OPS = {
       }
       return did;
     }
+    if (rd.form === 'opp_unless_sac') {                                           // e2 (Acererak the Archlich: read/repeat_for_each.js)
+      if (ctx.announcing) return false;
+      const ct = (e.sub || []).find(x => x && x.op === 'create_token'); if (!ct) return false;
+      const tok = Object.assign({}, ct, { condition: null }); if (ct.rd) Object.defineProperty(tok, 'rd', { value: ct.rd, enumerable: false, writable: true, configurable: true }); COV.alias(tok, ct);
+      const opps = (g.livingOpps ? g.livingOpps() : []).map(p => p.game).filter(h => h && !h.eliminated);
+      const kind = rd.what === 'permanent' ? null : rd.what;
+      let did = false;
+      for (const h of opps) {
+        const own = h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || h) === h && (!kind || (kind === 'creature' ? h.isCreature(o) : o.def.types.has(kind))));
+        // (that player chooses; the AI gives up its least creature when it is worth no more than the token it would hand over)
+        const worth = o => { const c = (o.home || h).chars(o); return (c.power || 0) + (c.toughness || 0) + (o.def.mv || 0); };
+        const least = own.slice().sort((x, y) => worth(x) - worth(y))[0] || null;
+        let paid = false;
+        if (least && h.pilot.chooseUnless) paid = !!h.pilot.chooseUnless(h, ctx, { discard: 0, mana: null, life: 0, sacrifice: own, sacKind: rd.what, text: 'unless you sacrifice a ' + rd.what + ', ' + g.name + ' creates the token' });
+        else if (least && worth(least) <= 5) { h.sacrifice(least); g.note(`    ${h.name} sacrifices ${least.def.name}`); paid = true; }
+        if (paid) { did = true; continue; }
+        g.note(`    ${h.name} sacrifices nothing`);
+        did = run(g, [tok], Object.create(ctx)) || did;
+      }
+      return did;
+    }
     if (rd.form === 'ctl_per_creature') {                                         // T326 (Fade Away: read/repeat_for_each.js)
       if (ctx.announcing) return false;
       const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];

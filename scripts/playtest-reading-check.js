@@ -289,6 +289,10 @@ function wholeRead(a) {
   // the opponent is chosen as it would enter, the person asked; no target). Proven: scripts/sim-part-t344-test.js (three seats).
   try { if (a.kind === 'replacement') { const rd = RREP.read({ a: JSON.parse(JSON.stringify(a)) }, null); return !!rd && ((rd.form === 'draw' && rd.draw && rd.draw.effect === 'share') || rd.form === 'enter_under_opp'); } } catch (_) { return false; }
   try { const b = JSON.parse(JSON.stringify(a)), x = (b.effects || [])[0];
+    // (e2, 17 Dec: "for each opponent, you create a 2/2 black Zombie creature token unless that player sacrifices a creature of
+    // their choice", Acererak the Archlich: read/repeat_for_each.js form 'opp_unless_sac', effects.js: each opponent in turn
+    // chooses, no target; scripts/sim-part-e2-test.js, three seats, one sacrifices and one does not)
+    if (x && x.op === 'repeat_for_each') { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'repeat_for_each')).read(x, b, {}); return !!rd && rd.form === 'opp_unless_sac'; }
     if (!x || x.op !== 'sacrifice_forced') return false; const rd = RSF.read(x, b, {}); return !!rd && rd.form === 'braids'; } catch (_) { return false; }
 }
 const RDRAW = require(path.join(ROOT, 'engine2', 'sim', 'read', 'draw'));

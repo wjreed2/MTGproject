@@ -3977,6 +3977,22 @@ for (const may of [true, false]) row('Dire Blunderbuss' + (may ? '' : ', decline
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Acererak the Archlich: attacks; for each opponent, you create a 2/2 Zombie unless that player sacrifices a creature of their choice');
+for (const person of [false, true]) row('Acererak the Archlich' + (person ? ', a person sacrifices' : ', the AI'), () => {
+  const H = mk({ me: ['Acererak the Archlich'], op: ['Llanowar Elves'], op2: ['Hill Giant'] }, { ai: true, cards });
+  H.G('me').dungeonsCompleted = ['Tomb of Annihilation']; H.G('me').dungeonsDone = 1;   // (so it stays: "if you haven't completed Tomb of Annihilation")
+  H.put('me:Acererak the Archlich'); H.put('op:Llanowar Elves'); H.put('op2:Hill Giant');
+  let asked = null;
+  if (person) H.G('op2').pilot.chooseUnless = (h, ctx, w) => { asked = w; const o = w.sacrifice[0]; h.sacrifice(o); return true; };
+  const zs = () => H.G('me').bf.filter(o => o.def.name === 'Zombie').length;
+  H.turn('me', { attack: [['me:Acererak the Archlich', 'op']] });
+  const elf = H.G('op').bf.some(o => o.def.name === 'Llanowar Elves'), giant = H.G('op2').bf.some(o => o.def.name === 'Hill Giant');
+  check('the AI gives up its 1/1 elf rather than hand over a 2/2', !elf, H.log(/Acererak|sacrifices|Zombie|attack/i, 12));
+  check(person ? 'the person is asked (a sacrifice, no target) and gives up the giant' : 'the AI keeps its 3/3 giant', person ? !giant && asked && asked.sacKind === 'creature' : giant, [asked && asked.text, H.log(/sacrifices|Zombie/, 6)]);
+  check(person ? 'no Zombie' : 'one Zombie, for the second opponent', zs() === (person ? 0 : 1), [zs(), H.log(/Zombie/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

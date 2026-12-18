@@ -510,6 +510,14 @@ function readWords(s, e, a, kind, def) {
   // did not, nor one a replacement exiled); each was that player's, so each controller makes the sub's number of tokens
   if (/^for each creature that died this way, that player creates\b/.test(s) && sub.length === 1 && sub0.op === 'create_token' && sub0.n && sub0.n.kind === 'fixed'
     && /\b(?:destroy|sacrifices?) all creatures (?:target|that) player controls\b/.test(lc(a && a.text))) return { form: 'removed_ctl_token', died: true, n: sub0.n.value };
+  // e2 (Acererak the Archlich): "for each opponent, you create a 2/2 black Zombie creature token unless that player sacrifices a
+  // creature of their choice": each opponent in turn chooses whether to sacrifice one (a choice, no target); if not, you create
+  // the token (effects.js 'opp_unless_sac'); the sacrifice and the token under it are this reading's
+  { const um = /^for each opponent, you create (?:a|an|one|two|\d+) [^,]+? tokens? unless that player sacrifices an? ([a-z]+) of their choice$/.exec(s);
+    const ct = sub.find(x => x && x.op === 'create_token'), sc = sub.find(x => x && x.op === 'sacrifice_forced');
+    if (um && ct && sc && sub.length === 2) {
+      for (const x of [sc]) Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+      return { form: 'opp_unless_sac', what: um[1] }; } }
   // T39: "Then for each blight counter on it, each opponent loses 4 life unless that player sacrifices a nonland permanent of
   // their choice or discards a card" (Rottenmouth Viper): the counters on the source (as for Eumidian Hatchery, below), each
   // time a whole "each opponent … unless that player …" step: "that player" is the opponent of that step, asked each time
