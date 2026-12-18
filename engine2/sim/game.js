@@ -783,6 +783,7 @@ class Game {
         if (e.op === 'pump' && e.condition && PUMP.of(e, rec.a.text).crewBonus) continue;
         if (e.op === 'goad' && e.rd && e.rd.form === 'less_power' && d.goadsLessPower) continue;   // T326: Game#sameNameGoader (Baeloth Barrityl)   // T326 (Cloudspire Captain): the crew bonus is Game#crewPower's, its condition those words
         if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'spell_kw' && e.rd.condRead) continue;
+        if (e.op === 'cost_reduction' && e.condition && RC.read(e, rec.a, d).firstSpell) continue;   // picard (Momo): the condition is the reduction's firstSpell (read/cost.js), Game#spellCost
         // T326 batch E (Xenosquirrels): the die adjust's counter cost and its "if you do" are effects.js adjustDie's (def.diceAdjust)
         if (d.diceAdjust && ((e.op === 'remove_counter' && (require('./read/remove_counter').read(e, rec.a, d) || {}).by === 'roll_die') || (e.op === 'branch' && (e.sub || []).length && e.sub.every(x => x && x.op === 'roll_die')))) continue;   // e2 (Shadow the Hedgehog): the condition is the spell filter's (Game#spellFits artifactMana)
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
@@ -4896,6 +4897,8 @@ class Game {
     if (sp.all && !sp.all.every(t => d.types.has(t))) return false;
     if ((sp.type && !ty(sp.type)) || (sp.non && ty(sp.non)) || (sp.from && z !== sp.from) || (sp.notFrom && z === sp.notFrom)) return false;
     if (sp.sub && !(d.subLc || []).includes(sp.sub)) return false;
+    if (sp.nonSub && (d.subLc || []).includes(sp.nonSub)) return false;   // picard (Momo): "non-Lemur"
+    if (sp.kw && !(d.keywords && d.keywords.has(sp.kw))) return false;   // picard (Momo): "… spell with flying"
     if (sp.commander && !obj.isCommander) return false;
     if (sp.multi && !((d.colors || []).length > 1)) return false;
     if (sp.colorless && (d.colors || []).length) return false;
@@ -6435,6 +6438,7 @@ class Game {
       if (rd.unread) { if (/^(?:cost reduction|coloured|first|reduction by)/.test(rd.unread)) this.skip(src.def.name, rd.unread); continue; }
       if (rd.cond) { ctx.src = src; const r = F.condition(this, rd.cond, ctx); if (r !== true) { if (r === null) this.skip(src.def.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
       if (rd.nth && (this.you.spellsThisTurn || 0) !== rd.nth - 1) continue;   // "the second spell you cast each turn" (read/cost.js nth)
+      if (rd.firstSpell && !this.spellFits(obj, rd.firstSpell, obj.zone)) continue;   // picard (Momo): the first spell of that description this turn (read/cost.js firstSpell)
       if (rd.firstX && (!(d.cost && d.cost.x) || (this.you.castLog || []).some(c => c.obj !== obj && c.def && c.def.cost && c.def.cost.x))) continue;   // T326 (Zimone): the first spell with {X} each turn
       if (rd.hadEnter && !this.bf.some(o => o !== src && o.enteredTurn === this.turn && (!this.table || this.table.active === this) && this.isCreature(o) && F.hasSub(this, o, rd.hadEnter))) continue;
       if (!F.matches(this, rd.filter, obj, src)) continue;

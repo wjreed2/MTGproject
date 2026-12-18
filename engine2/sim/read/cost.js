@@ -916,6 +916,13 @@ function readReduction(e, a, def) {
   if (!filter) { const sc = scopeFromText(text || at); if (sc) filter = sc.filter; }
   if (!filter) return { unread: 'cost reduction with no readable scope: ' + (text || at).slice(0, 160) };
   const out = { scope: 'spells', filter };
+  // picard (Momo, Friendly Flier): "The first non-Lemur creature spell with flying you cast during each of your turns costs {1}
+  // less": the first spell this turn that fits the whole description (not of the subtype, with the keyword; Game#spellFits
+  // firstKind), on your own turn when it says so. Only these wider wordings: "the first creature spell you cast each turn" is below.
+  { const fm = /\bthe first (?:non-?([a-z]+) )?(creature|artifact|enchantment|instant|sorcery|planeswalker) spell (?:with (flying|haste|trample|vigilance|lifelink|deathtouch|reach|menace|first strike|defender) )?you cast (each turn|during each of your turns)\b/i.exec(String((e.condition && e.condition.text) || '') + ' ' + text + ' ' + at);
+    if (fm && (fm[1] || fm[3] || /your turns/i.test(fm[4])) && (!fm[1] || subOk(lc(fm[1])))) {
+      out.filter = {}; out.firstSpell = { type: lc(fm[2]), nonSub: fm[1] ? lc(fm[1]) : null, kw: fm[3] ? lc(fm[3]) : null, yourTurn: /your turns/i.test(fm[4]) || undefined, firstKind: true };
+      const cs0 = cutSymbols(e, at); if (cs0) out.cut = cs0; return out; } }   // (a generic amount is the effect's n, as for every reduction)
   // "The second spell you cast each turn costs {1} less" (Uthros Psionicist): Game#spellCost asks you.spellsThisTurn
   // T100: the same words as the scope itself, no condition (Alisaie Leveilleur: applies_to "the second spell you cast each turn")
   const NTH = /^the second spell you cast each turn\.?$/i;

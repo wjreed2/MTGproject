@@ -908,6 +908,7 @@ function controlClause(g, clause, src, not) {
         else if (w === 'nontoken') preds.push(o => !o.isToken);
         else if (w === 'attacking') preds.push(o => !!o.attacking);
         else if (w === 'untapped') preds.push(o => !o.tapped);
+        else if (w === 'tapped') preds.push(o => !!o.tapped);   // picard: "if you control two or more tapped creatures" (Dawnstrike Vanguard)
         // T249: "five or more modified creatures" (Remnant of the Rising Star): a counter on it, or an Equipment / Aura its
         // controller controls attached to it (700.9), as the filter words' "modified" above
         else if (w === 'modified') preds.push(o => (!!o.counters && Object.values(o.counters).some(v => v > 0)) || (o.home || g).bf.some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura)));
@@ -1102,8 +1103,9 @@ function amount274(g, r, ctx) {
       // (T308: a changeling is every creature type, 702.73a, more types than any spell has generic mana: changelingAll is set only
       // on a cost reduction's "{1} less … for each creature type among creatures you control" (Valiant Changeling: its generic
       // part all off, its printed cap {5} being all of it); any other use of the count with a changeling present is a gap)
-      if (me.bf.some(o => o.def.changeling && me.isCreature(o))) return r.changelingAll ? Number.MAX_SAFE_INTEGER : null;
-      for (const o of me.bf) { if (!me.isCreature(o)) continue; const ss = subsOf(me, o); if (r.except && ss.includes(r.except)) continue; for (const t of ss) ts.add(t); } return ts.size; }
+      // picard (Starfleet Academy, "among non-Borg creatures you control"): a changeling has the excepted type too, so it is not among them
+      if (!r.except && me.bf.some(o => o.def.changeling && me.isCreature(o))) return r.changelingAll ? Number.MAX_SAFE_INTEGER : null;
+      for (const o of me.bf) { if (!me.isCreature(o)) continue; if (r.except && o.def.changeling) continue; const ss = subsOf(me, o); if (r.except && ss.includes(r.except)) continue; for (const t of ss) ts.add(t); } return ts.size; }
     case 'lowLife': return opps.filter(h => h.you.life * 2 < 40).length;
     case 'transformed': return me.bf.filter(o => ppFits(me, o, r.nn, src) && !!o.frontDef && o.def === o.frontDef.backDef).length;
     case 'oppPctr': return opps.reduce((k, h) => k + playerCounters(h, r.kind), 0);
@@ -3198,7 +3200,7 @@ function condition(g, cond, ctx) {
   { const pm = src && W(12);
     // (a non-creature's "its" — Tribute to the World Tree — is the creature its trigger is about: that one's power, below)
     const evo = ctx && (ctx.obj || (ctx.evt && ctx.evt.obj)), itsOther = pm && pm[1] === 'its' && !src.def.isCreature && evo && evo !== src;
-    if (pm && num(pm[2]) != null && !itsOther) { const who = pm[1], nm = lc(src.def.name); if (who === 'its' || who === 'this creature' || who === '~' || nm === who || nm.split(',')[0] === who) { const p = (src.home || g).chars(src).power; return pm[3] === 'greater' ? p >= num(pm[2]) : p <= num(pm[2]); } } }
+    if (pm && num(pm[2]) != null && !itsOther) { const who = pm[1], nm = lc(src.def.name); if (who === 'its' || who === 'this creature' || who === '~' || nm === who || nm.split(',')[0] === who || (/^(?:her|his|their)$/.test(who) && src.def.isCreature)) { const p = (src.home || g).chars(src).power; return pm[3] === 'greater' ? p >= num(pm[2]) : p <= num(pm[2]); } } }
   {
     const about0 = (ctx && ctx.obj) || (ctx && ctx.evt && ctx.evt.obj) || null;
     const last0 = (ctx && ctx.last && ctx.last[0]) || null;

@@ -466,6 +466,8 @@ function classify(e, rd, w, at, def, a) {
     { const fv = !upTo && /^(?:you may )?put an? [a-z ]+? card from your hand onto the battlefield (?:tapped )?(for each [a-z][a-z' -]*? votes?)$/.exec(w); if (fv) { rd.kWords = fv[1]; rd.upTo = true; } }
     // T165: "... onto the battlefield tapped and attacking [that opponent]" (Kaalia of the Vast): it joins the combat (508.4)
     if (/\bonto the battlefield tapped and attacking\b/.test(w)) rd.attacking = 'src';
+    // picard (Nick Fury, Spymaster): "… from your hand onto the battlefield. It enters tapped and attacking": the same (508.4)
+    else if (/\bfrom your hand onto the battlefield\. it enters tapped and attacking\b/.test(w)) { rd.attacking = 'src'; rd.tapped = true; }
     // T326: "… put a creature card from your hand onto the battlefield. If that card is an enchantment card, it enters tapped and
     // attacking." (Summoner's Grimoire): only a card of that type joins the combat (the restriction's words are this put's)
     { const ai = !rd.attacking && /\bif that card is an? (artifact|creature|enchantment|land|legendary) card, it enters tapped and attacking\b/.exec(at); if (ai) rd.attackIf = ai[1]; }
