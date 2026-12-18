@@ -1213,6 +1213,10 @@ function parse(def) {
   // difference." (Hit the Mother Lode): N minus the discovered card's mana value (effects.js discover: ctx.discovered)
   { const dm = /\bdiscover (\d+)\. if the discovered card'?s mana value is less than (\d+), [^.]*\bequal to the difference\b/.exec(t);
     if (dm && dm[1] === dm[2]) each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && /^(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'diff', of: 'discoverGap', n: +dm[1], words: e.n.formula, lock: r.lock }; }); }
+  // T326 (Drizzt Do'Urden): "if it had power greater than Drizzt's power, put a number of +1/+1 counters on Drizzt equal to the
+  // difference": the dying creature's power minus this one's (filter.js evtPowGap)
+  if (/\bif it had power greater than [a-z0-9' .-]+?'s power, [^.]*\bequal to the difference\b/.test(t))
+    each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && /^(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'diff', of: 'evtPowGap', words: e.n.formula, lock: r.lock }; });
   // T326 (Waking the Trolls): "If they control fewer lands than you, you create a number of … equal to the difference": the gap that
   // condition measured (filter.js ctx.condDiff, set as the condition is checked)
   if (/\bif they control fewer lands than you, [^.]*\bequal to the difference\b/.test(t))

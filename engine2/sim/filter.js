@@ -1301,6 +1301,7 @@ function ownAmount(g, r, ctx) {
   }
   // T6: the spell's mana value minus the mana spent to cast it (Ancient Cellarspawn; never below 0)
   // T180: N minus the targeted player's counters of that kind ("fewer than nine poison counters … equal to the difference")
+  if (r.what === 'diff' && r.of === 'evtPowGap') { const d = evtPowGap(g, ctx, ctx && ctx.src); return d == null ? null : Math.max(0, d); }   // T326 (Drizzt Do'Urden)
   if (r.what === 'diff' && r.of === 'tpCounters') { const p = g.targetOpp(); return p ? Math.max(0, r.n - playerCounters(p, r.kind)) : null; }
   if (r.what === 'diff' && r.of === 'discoverGap') { const o = ctx && ctx.discovered; if (!o || !o.def) return null; return Math.max(0, (r.n || 0) - (o.def.mv || 0)); }   // T175: Hit the Mother Lode
   if (r.what === 'diff' && r.of === 'spentMv') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; return Math.max(0, (o.def.mv || 0) - (o.manaSpent || 0)); }
@@ -2164,6 +2165,12 @@ const STARTING_LIFE = 40;
  * A condition read by the branch reader (read/branch.js): its fields, never its words. Returns true / false, or undefined
  * when the fields cannot settle it here (no spell, no X …): the caller goes on as for words not read.
  */
+/** T326 (Drizzt Do'Urden): the trigger's dying creature's last known power minus the source's power (null when either is unknown). */
+function evtPowGap(g, ctx, src) {
+  const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !src || src.zone !== 'battlefield') return null;
+  const p = o.lki && o.lki.power != null ? o.lki.power : o.zone === 'battlefield' ? (o.home || g).chars(o).power : null;
+  return p == null ? null : p - (src.home || g).chars(src).power;
+}
 function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
   switch (rd.k) {
@@ -2265,6 +2272,7 @@ function evalRd(g, rd, ctx, src) {
     // e2 (the Cases, 719): "Solved" (the Case's own designation: Game#caseSolve), and three solve conditions
     case 'case_solved': return src ? !!src.solved : null;
     case 'self_commander': return src ? !!src.isCommander : null;   // T326 (Clara Oswald)
+    case 'evt_pow_gt_self': { const d = evtPowGap(g, ctx, src); return d == null ? null : d > 0; }   // T326 (Drizzt Do'Urden)
     case 'total_power': return g.bf.filter(o => g.isCreature(o) && !o.phasedOut).reduce((n, o) => n + Math.max(0, g.chars(o).power), 0) >= rd.n;
     case 'colors_among': { const cs = new Set(); for (const o of g.bf) if (!o.phasedOut) for (const c of (g.chars(o).colors || o.def.colors || [])) cs.add(c); return cs.size >= rd.n; }
     case 'n_attacked': { const T = g.table, hs = T ? T.games : [g]; return hs.reduce((n, h) => n + h.turnLog('attackedWith').length, 0) >= rd.n; }

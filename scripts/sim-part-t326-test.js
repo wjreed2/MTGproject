@@ -18955,5 +18955,21 @@ row('Savior of Ollenbock attacking alone: no training, nothing exiled', () => {
   H.turn('me', { attack: [['me:Savior of Ollenbock', 'op2']] });
   check('no counter, Hill Giant stays', !((sv.counters || {})['+1/+1']) && hg.zone === 'battlefield', [sv.counters, hg.zone]);
 });
+// (Drizzt Do'Urden: "Whenever a creature dies, if it had power greater than Drizzt's power, put a number of +1/+1 counters on Drizzt
+// equal to the difference." (read/branch.js evt_pow_gt_self; read/amount.js / filter.js evtPowGap))
+console.log("Drizzt (3/2): op's Craw Wurm (6/6) dies: 3 counters; Memnite dies: none; then Hill Giant (3) dies against a 6-power Drizzt: none");
+row("Drizzt Do'Urden: counters for the power gap", () => {
+  const H = mk({ me: ["Drizzt Do'Urden"], op: ['Craw Wurm', 'Memnite', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const dz = H.put("me:Drizzt Do'Urden"); H.settle();
+  const ctr = () => (dz.counters || {})['+1/+1'] || 0;
+  check('Drizzt 3/2 and Guenhwyvar made', g.chars(dz).power === 3 && g.bf.some(x => x.isToken && /Guenhwyvar/.test(x.def.name)), [g.chars(dz).power, H.bf('me')]);
+  const cw = H.put('op:Craw Wurm'); H.settle(); o.move(cw, 'graveyard'); H.settle();
+  check('Craw Wurm died: 3 counters (6 - 3)', ctr() === 3, [ctr(), H.log(/Drizzt|counter/i, 4)]);
+  const mm = H.put('op:Memnite'); H.settle(); o.move(mm, 'graveyard'); H.settle();
+  check('Memnite died: still 3', ctr() === 3, ctr());
+  const hg = H.put('op:Hill Giant'); H.settle(); o.move(hg, 'graveyard'); H.settle();
+  check('Hill Giant (3) died against a 6-power Drizzt: still 3', ctr() === 3, ctr());
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
