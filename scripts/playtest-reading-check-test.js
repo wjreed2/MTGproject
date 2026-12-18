@@ -453,5 +453,16 @@ console.log('T46: "Then sacrifice it if … When you do, return target …" insi
   check('…a step before it that is not the action named: still reflexive_lost', codes(no, BS).split(',').includes('reflexive_lost'), codes(no, BS));
 }
 
+console.log('T47: each player names a card and reveals the top card; named to hand (effect_type)');
+{
+  const CS = "Whenever this creature attacks, each player chooses a card name. Then each player reveals the top card of their library. If the card a player revealed has the name they chose, that player puts it into their hand. If it doesn't, that player puts it on the bottom of their library.";
+  const rv = { op: 'reveal', target: { who: 'each_player' }, text: 'each player chooses a card name. Then each player reveals the top card of their library.' };
+  const dr = { op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'each_player' } };
+  const tk = { op: 'tuck', target: { who: 'each_player' } };
+  const cs = withRv => [ab(CS, (withRv ? [rv] : []).concat([{ op: 'branch', condition: { text: 'If the card a player revealed has the name they chose' }, sub: [dr], text: 'that player puts it into their hand.' }, { op: 'branch', condition: { text: "If it doesn't" }, sub: [tk], text: 'that player puts it on the bottom of their library.' }]), 'triggered', { trigger: { event: 'attack' } })];
+  check('Conundrum Sphinx: read/reveal.js name_top_each reads the hand step: not effect_type', !codes(cs(true), CS).split(',').includes('effect_type'), codes(cs(true), CS));
+  check('…no reveal reading it: still effect_type', codes(cs(false), CS).split(',').includes('effect_type'), codes(cs(false), CS));
+}
+
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

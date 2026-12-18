@@ -217,10 +217,12 @@ function freeFromCondition(e, a, face, oracle) {
 function drawMoves(e, a, face, oracle) {
   try { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'draw')).read(JSON.parse(JSON.stringify(e)), a && JSON.parse(JSON.stringify(a)), { name: face && face.face_name, text: oracle || '' });
     const w = String(e.text || (a && a.text) || '').toLowerCase();   // into YOUR hand: drawToHand moves to the controller's hand
+    // (T326, 18 Dec: Conundrum Sphinx "each player chooses a card name. Then each player reveals the top card … that player puts it
+    // into their hand … on the bottom": read/reveal.js name_top_each reads all of it, the branches after it 'by' reveal)
     // e2 (Duskmantle Seer): "each player reveals the top card of their library, loses life equal to that card's mana value, then puts
     // it into their hand": the reveal before it reads all of it (read/reveal.js top_each_lose_hand; scripts/sim-part-e2-test.js)
     if (a && (a.effects || []).some(x => x && x.op === 'reveal')) { try { const b = JSON.parse(JSON.stringify(a)), rv = b.effects.find(x => x && x.op === 'reveal');
-      const r2 = require(path.join(ROOT, 'engine2', 'sim', 'read', 'reveal')).read(rv, b, { name: face && face.face_name, text: oracle || '' }); if (r2 && r2.form === 'top_each_lose_hand') return true; } catch (_) { /* flagged */ } }
+      const r2 = require(path.join(ROOT, 'engine2', 'sim', 'read', 'reveal')).read(rv, b, { name: face && face.face_name, text: oracle || '' }); if (r2 && (r2.form === 'top_each_lose_hand' || (r2.form === 'name_top_each' && !r2.unread))) return true; } catch (_) { /* flagged */ } }
     if (rd && !rd.unread && rd.form === 'by' && rd.by === 'reveal') return true;   // T175: the reveal that holds it puts them into the hand, not a draw (read/reveal.js each_top_pick)
     // T326 (Goblin Guide: "defending player reveals the top card … that player puts it into their hand"): the card into its owner's
     // hand (toOwner), the revealing player's (scripts/sim-part-t326-test.js)
