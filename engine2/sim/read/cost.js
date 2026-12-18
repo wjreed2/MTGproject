@@ -24,8 +24,8 @@ let RB = null; const condRead = c => { if (!c || !c.text) return true; RB = RB |
 const ADD_HEAD = /^(?:as an additional cost to cast this spell,\s*)/i;
 /** "reveal a Dinosaur card from your hand [or pay {1}]" (Game#castable revealCost). */
 const REVEAL = /^(?:as an additional cost to cast this spell, )?(?:you may )?reveal (?:a|an) ([a-z ]+?) card from your hand(?: or pay \{(\d+)\})?\.?$/i;
-/** "behold a Dragon [and exile it]" (Game#castable beholdCost). */
-const BEHOLD = /^(?:as an additional cost to cast this spell, )?(?:(?:you may )?behold (?:a|an) ([a-z]+)( and exile it)?|you may choose a creature type and behold two creatures of that type|choose a creature you control or reveal a creature card from your hand)\.?$/i;   // (T326: Monstrous Emergence, behold a creature in its older words)   // (T326: the chosen-type pair, Celestial Reunion: Game beholdCost typeChoice)
+/** "behold a Dragon [and exile it]" (Game#castable beholdCost); T326 (Kinsbaile Aspirant): "behold a Kithkin or pay {2}" (orPay). */
+const BEHOLD = /^(?:as an additional cost to cast this spell, )?(?:(?:you may )?behold (?:a|an) ([a-z]+)( and exile it)?(?: or pay \{\d+\})?|you may choose a creature type and behold two creatures of that type|choose a creature you control or reveal a creature card from your hand)\.?$/i;   // (T326: Monstrous Emergence, behold a creature in its older words)   // (T326: the chosen-type pair, Celestial Reunion: Game beholdCost typeChoice)
 /** "pay 5 life or pay {2}" (Redirect Lightning): a choice of the two (Game addlGroups). */
 const LIFE_OR_MANA = [/^(?:as an additional cost to cast this spell, )?pay (\d+) life or pay ((?:\{[^}]+\})+)\.?$/i, /^(?:as an additional cost to cast this spell, )?pay ((?:\{[^}]+\})+) or pay (\d+) life\.?$/i];
 const STRIVE = /^(?:strive\b.*|this spell )costs? ((?:\{[^}]+\})+) more to cast for each target beyond the first/i;   // P53c: the data drops "Strive —" (Kiora's Dismissal)

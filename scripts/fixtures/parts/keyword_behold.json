@@ -16,5 +16,5 @@
 {"card":"Elven Passage","variation":"'You may behold an Elf. If you do, untap that land': an Elf I control, the land untapped","steps":[{"put":"me:Elven Passage"},{"put":"me:Llanowar Elves"},{"activate":"me:Elven Passage"},{"expect":{"untapped":"untapped:me:Forest"}}]},
 {"card":"Elven Passage","variation":"no Elf: the land stays tapped (it untapped before: a silent fault)","steps":[{"put":"me:Elven Passage"},{"activate":"me:Elven Passage"},{"expect":{"tapped":"tappedc:me:Forest"}}]},
 {"card":"Elven Passage","variation":"WHO: an opponent's Elf does not count (3 seats)","seats":3,"steps":[{"put":"me:Elven Passage"},{"put":"op:Llanowar Elves"},{"put":"op2:Fyndhorn Elves"},{"activate":"me:Elven Passage"},{"expect":{"tapped":"tappedc:me:Forest"}}]},
-{"card":"Kinsbaile Aspirant","variation":"TAIL: 'behold a Kithkin or pay {2}': unread","steps":[{"expect":{"unread":"kw:Kinsbaile Aspirant:behold:unread"}}]}
+{"card":"Kinsbaile Aspirant","variation":"'behold a Kithkin or pay {2}': read (Game beholdCost orPay: {2} more when there is nothing to behold)","steps":[{"expect":{"read":"kw:Kinsbaile Aspirant:behold:read"}}]}
 ]}

@@ -17629,5 +17629,34 @@ row("Vivien's Stampede: a card for each player dealt combat damage, drawn in the
   check('two cards drawn at the postcombat main', h0 != null && h1 === h0 + 2, [h0, h1, H.log(/Stampede|draw|main phase/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Kinsbaile Aspirant, Lys Alana Dignitary, Mudbutton Cursetosser: "As an additional cost to cast this spell, behold a <type> or pay
+// {2}." (read/cost.js BEHOLD orPay; Game#castable beholdWay: the behold when there is one, else {2} more))
+console.log('behold a <type> or pay {2}: beholds a card in hand / a permanent; with neither, {2} more');
+row('Kinsbaile Aspirant: a Kithkin card in hand beheld (revealed), cast for {W}', () => {
+  const H = mk({ me: ['Kinsbaile Aspirant', 'Goldmeadow Harrier'], op: [] }, { ai: true, cards });
+  H.put('me:Goldmeadow Harrier', 'hand');
+  H.cast('me:Kinsbaile Aspirant', { pool: ['W'] });
+  check('beholds Goldmeadow Harrier', H.log(/beholds Goldmeadow Harrier/).length === 1, H.log(/./, 8));
+  check('on the battlefield', H.G('me').bf.some(o => o.def.name === 'Kinsbaile Aspirant'), H.log(/./, 6));
+  check('Goldmeadow Harrier still in hand', H.G('me').you.hand.some(o => o.def.name === 'Goldmeadow Harrier'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Mudbutton Cursetosser: a Goblin on the battlefield beheld, cast for {B}', () => {
+  const H = mk({ me: ['Mudbutton Cursetosser', 'Goblin Piker'], op: [] }, { ai: true, cards });
+  H.put('me:Goblin Piker'); H.settle();
+  H.cast('me:Mudbutton Cursetosser', { pool: ['B'] });
+  check('beholds Goblin Piker', H.log(/beholds Goblin Piker/).length === 1, H.log(/./, 8));
+  check('on the battlefield', H.G('me').bf.some(o => o.def.name === 'Mudbutton Cursetosser'), H.log(/./, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Lys Alana Dignitary: no Elf to behold: {2} more, {3}{G} paid', () => {
+  const H = mk({ me: ['Lys Alana Dignitary', 'Grizzly Bears'], op: [] }, { ai: true, cards });
+  const g = H.G('me');
+  check('not cast with {1}{G} alone', H.cast('me:Lys Alana Dignitary', { pool: ['G', 'C'] }) === null && H.G('me').you.hand.some(o => o.def.name === 'Lys Alana Dignitary'));
+  H.cast('me:Lys Alana Dignitary', { pool: ['G', 'C', 'C', 'C'] });
+  check('pays {2} instead of beholding', H.log(/pays \{2\} instead of beholding an elf/).length === 1, H.log(/./, 8));
+  check('on the battlefield', H.G('me').bf.some(o => o.def.name === 'Lys Alana Dignitary'), H.log(/./, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
