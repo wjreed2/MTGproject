@@ -18906,5 +18906,17 @@ row('Blazing Salvo: one of the two damages', () => {
     check('no gaps', H.skips().length === 0, H.skips());
   }
 });
+// (Izzet Staticaster: "{T}: This creature deals 1 damage to target creature and each other creature with the same name as that
+// creature." (read/repeat_for_each.js same_name_dmg))
+console.log("Izzet Staticaster at op's Llanowar Elves: both of op's Elves and mine die; op's Memnite takes nothing");
+row('Izzet Staticaster: the target and every other creature with its name', () => {
+  const H = mk({ me: ['Izzet Staticaster', 'Llanowar Elves'], op: ['Llanowar Elves', 'Llanowar Elves', 'Memnite'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const is = H.put('me:Izzet Staticaster'), mine = H.put('me:Llanowar Elves'), e1 = H.put('op:Llanowar Elves'), e2 = H.put('op:Llanowar Elves'), mm = H.put('op:Memnite'); H.settle();
+  H.activate('me:Izzet Staticaster', 0, { aim: e1 }); H.settle();
+  check('all three Elves died', [mine, e1, e2].every(x => x.zone === 'graveyard'), [mine.zone, e1.zone, e2.zone, H.log(/Staticaster|damage/i, 4)]);
+  check('Memnite and the Staticaster untouched', mm.zone === 'battlefield' && !(mm.damage) && is.zone === 'battlefield' && !(is.damage), [mm.zone, mm.damage, is.damage]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

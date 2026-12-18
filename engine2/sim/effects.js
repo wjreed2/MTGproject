@@ -8780,7 +8780,16 @@ const OPS = {
     // the forms runList acts on itself (shares_type, colour_counter, removed_ctl_token) never reach here
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
     const sub0 = (e.sub || [])[0];
-    if (rd.form === 'sub_repeats') return OPS[sub0.op](g, sub0, ctx);   // T326 (Hypergenesis): the put repeats itself (rd.repeat)
+    if (rd.form === 'sub_repeats') return OPS[sub0.op](g, sub0, ctx);
+    if (rd.form === 'same_name_dmg') {   // T326 (Izzet Staticaster: read/repeat_for_each.js): each other creature named as the damage's target
+      if (ctx.announcing) return false;
+      const prev = ctx.picked ? [...ctx.picked.keys()].find(k => k && k.op === 'damage' && k.target && k.target.n_targets === 1) : null;   // (the damage before it: its target)
+      const t = prev ? (ctx.picked.get(prev) || [])[0] : null; if (!t || !t.def) return false;
+      const nm = t.def.name, src = ctx.src; let k = 0;
+      for (const h of g.table ? g.table.games : [g]) for (const o of h.bf.slice()) if (o !== t && o.zone === 'battlefield' && h.isCreature(o) && o.def.name === nm) { (o.home || h).damageCreature(o, rd.n, src); k++; }
+      if (k) g.note(`    ${rd.n} damage to each other ${nm} (${k})`);
+      return k > 0;
+    }   // T326 (Hypergenesis): the put repeats itself (rd.repeat)
     if (rd.form === 'oversimplify') {                                             // e2 (Oversimplify: read/repeat_for_each.js)
       if (ctx.announcing) return false;
       const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
