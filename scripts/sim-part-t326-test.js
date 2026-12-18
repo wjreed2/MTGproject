@@ -18198,5 +18198,19 @@ row('Gelatinous Cube: Dissolve puts the engulfed card of mana value X into its o
   check('the Cube leaves: Hill Giant stays in the graveyard', hg.zone === 'graveyard');
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Delaying Shield: "If damage would be dealt to you, put that many delay counters on this enchantment instead. / At the beginning of
+// your upkeep, remove all delay counters from this enchantment. For each delay counter removed this way, you lose 1 life unless you
+// pay {1}{W}." (read/repeat_for_each.js removedWay))
+console.log("Delaying Shield: op's Hill Giant hits me: no life lost, 3 delay counters; my upkeep: counters removed, 3 life lost (no mana to pay)");
+row('Delaying Shield: damage becomes delay counters, paid for in the upkeep', () => {
+  const H = mk({ me: ['Delaying Shield'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const ds = H.put('me:Delaying Shield'); H.put('op:Hill Giant'); H.settle();
+  const l0 = g.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('no life lost, 3 delay counters', g.you.life === l0 && ((ds.counters || {}).delay || 0) === 3, [l0, g.you.life, ds.counters, H.log(/Delaying|damage|delay/i, 8)]);
+  H.turn('me', { main1: () => {} });
+  check('counters removed, 3 life lost', !((ds.counters || {}).delay > 0) && g.you.life === l0 - 3, [ds.counters, l0, g.you.life, H.log(/Delaying|life|delay/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -4532,6 +4532,9 @@ class Game {
   /** T326 (Nefarious Lich; read/replacement.js def.rdReps.dmgExileGy): damage to this player is replaced: exile that many cards from
    *  their graveyard, or lose the game when they can't. True when it applied (no damage is dealt). */
   dmgExileGyInstead(n) {
+    // T326 (Delaying Shield; def.rdReps.dmgCounters): "…put that many K counters on this enchantment instead"
+    const ds = this.bf.find(o => o.def.rdReps && o.def.rdReps.dmgCounters && !o.neutered && !o.phasedOut);
+    if (ds) { const k = ds.def.rdReps.dmgCounters; this.putCounters(ds, { [k]: n }, { by: this }); this.note(`    ${ds.def.name}: ${n} ${k} counter${n === 1 ? '' : 's'} instead of ${n} damage to ${this.name}`); return true; }
     const nl = this.bf.find(o => o.def.rdReps && o.def.rdReps.dmgExileGy && !o.neutered && !o.phasedOut);
     if (!nl) return false;
     if (this.you.graveyard.length >= n) { for (const c of this.you.graveyard.slice(0, n)) this.move(c, 'exile'); this.note(`    ${nl.def.name}: ${this.name} exiles ${n} card${n === 1 ? '' : 's'} from their graveyard instead of being dealt ${n} damage`); }

@@ -9268,8 +9268,9 @@ const OPS = {
       return did;
     }
     // Tempting offer: "For each opponent who searches a library this way, …" — those who took the offer (search_library).
-    let n = rd.form === 'tempted' ? (ctx.tempted || 0) : rd.among ? null : rd.drawnWay ? null : F.quantity(g, e.n, ctx, 1);
+    let n = rd.form === 'tempted' ? (ctx.tempted || 0) : rd.among ? null : rd.drawnWay || rd.removedWay ? null : F.quantity(g, e.n, ctx, 1);
     if (rd.drawnWay) { if (ctx.announcing) return false; n = ctx.drawnWay || 0; }   // T309: the cards the draw before it drew (Read the Runes)
+    if (rd.removedWay) { if (ctx.announcing) return false; n = ctx.removedCounters || 0; }   // T326 batch K: the counters the removal before it removed (Delaying Shield)
     if (rd.among) {
       // (T55: 'exiled': what the exile just before it exiled; its graveyard path keeps them in ctx.last, its library path in
       // ctx.exiled; only the cards still in exile count; kept for the later counts of the same exile: ctx.rfeWay)
