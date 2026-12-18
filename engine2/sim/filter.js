@@ -447,6 +447,9 @@ function interpretText(text) {
   // T82: "target nontoken creature that's attacking that player" (Echoing Assault): attacking the one player the ability is
   // about (g.thatBound: the trigger's attacked player); with no player bound, none (never any attacker)
   eat(/\b(?:that'?s )?attacking that player\b/g, (g, o) => { const b = g.thatBound, h = o.home || g; const p = o.attacking && h.attackPlan && h.attackPlan.get(o); return !!(b && !b.dead && b.game && p && p.game === b.game && !(h.walkerPlan && h.walkerPlan.get && h.walkerPlan.get(o))); });
+  // T326 (Triarch Stalker): "creatures attacking the last chosen player": an attacker sent at that player (not a planeswalker), the
+  // player its source chose last (obj.chosenPlayer, read/choose.js player keep)
+  eat(/\battacking the last chosen player\b/g, (g, o, src) => { const P = src && src.chosenPlayer, pg = P && (P.game || P); const h = o.home || g; const p = o.attacking && h.attackPlan && h.attackPlan.get(o); return !!pg && !!p && (p.game || p) === pg && !(h.walkerPlan && h.walkerPlan.get(o)); });
   eat(/\b(?:that'?s )?attacking you(?: or a planeswalker you control)?\b/g, (g, o) => { const h = o.home || g; const p = o.attacking && h.attackPlan && h.attackPlan.get(o); return !!p && (p.game === g); });
   // T2: "creatures attacking this combat" (Rabble Rousing): attacking (an attacker is attacking only in this combat, 506.4)
   eat(/\battacking this combat\b/g, (g, o) => !!o.attacking);

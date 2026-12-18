@@ -19144,5 +19144,20 @@ for (const promise of [true, false]) row(`Wear Down cast with Jolly Gerbils out,
   else check('no gift, no draw', og.you.hand.length === o0 && g.you.hand.length === h0 - 1, [og.you.hand.length - o0, g.you.hand.length - h0]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Triarch Stalker: at the beginning of combat on your turn, choose an opponent; creatures attacking the last chosen player have menace');
+row('op chosen: Hill Giant attacking op has menace (op\'s lone Gray Ogre cannot block); Craw Wurm attacking op2 does not', () => {
+  const H = mk({ me: ['Triarch Stalker', 'Hill Giant', 'Craw Wurm'], op: ['Gray Ogre'], op2: ['Llanowar Elves'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Triarch Stalker'); const hg = H.put('me:Hill Giant'), cw = H.put('me:Craw Wurm'); hg.sick = false; cw.sick = false;
+  H.put('op:Gray Ogre'); H.put('op2:Llanowar Elves'); H.settle();
+  g.pilot.chooseDamagedPlayer = (gg, seats) => seats.find(p => p.game === og) || seats[0];
+  let kw = null, kw2 = null;
+  const ob = og.pilot.chooseBlocks; og.pilot.chooseBlocks = function () { kw = [...g.chars(hg).keywords]; kw2 = [...g.chars(cw).keywords]; return ob.apply(this, arguments); };
+  H.turn('me', { attack: [['me:Hill Giant', 'op'], ['me:Craw Wurm', 'op2']] });
+  check('op chosen at the beginning of combat', H.log(/chooses|op/i, 20).length > 0 && g.bf.find(o => o.def.name === 'Triarch Stalker').chosenPlayer, H.log(/choose/i, 4));
+  check('Hill Giant (attacking op) has menace; Craw Wurm (attacking op2) does not', kw && kw.includes('menace') && kw2 && !kw2.includes('menace'), [kw, kw2]);
+  check('the Giant unblocked: op took 3', og.you.life === 37, [og.you.life, H.log(/block/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

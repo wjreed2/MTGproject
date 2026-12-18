@@ -314,6 +314,9 @@ function readWords(w, e, a, def) {
   }
   if (/\bthe ring tempts you\b/.test(t + ' ' + at) && /ring-bearer|ring tempts you/.test(t)) return { form: 'ring' };
   // "Choose a color. …" / "you may choose a color" / "Choose a creature type other than Wall." (resolution)
+  // T326 (Triarch Stalker): "Targeting Relay — At the beginning of combat on your turn, choose an opponent." with "… attacking the last
+  // chosen player …": kept on the permanent, each choice replacing the last (obj.chosenPlayer, filter.js)
+  if (/^(?:[a-z' ]+ — )?at the beginning of combat on your turn, choose an opponent$/.test(t) && a && a.kind === 'triggered' && ((def && def.abilities) || []).some(b => b && b !== a && /\bthe last chosen player\b/i.test(String(b.text || '')))) return { form: 'player', kind: 'opponent', keep: true, secret: false };
   { const s = /^(?:then )?(?:you may )?(secretly )?choose (.+)$/.exec(t); const r = s ? phrase(s[2]) : null;
     // T344: "When this creature enters, secretly choose an opponent." (Stalking Leonin): the permanent keeps the player for its
     // other abilities ("the chosen player", "Reveal the player you chose"), chosen as the trigger resolves (608.2d, not a target)
