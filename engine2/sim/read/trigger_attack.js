@@ -97,7 +97,7 @@ const AT = [
   [/^a planeswalker$/, 'pw'], [/^the monarch$/, 'monarch'], [/^the player with the most life or tied for (?:the )?most life$/, 'mostLife'],
   [/^enchanted player$/, 'enchanted'], [/^one of your opponents$/, 'yourOpp'], [/^one of your opponents or a planeswalker (?:they control|an opponent controls)$/, 'yourOpp'],
   [/^you or one or more planeswalkers you control$/, 'youOrPw'],
-  [/^one or more planeswalkers you control$/, 'pwYou'],   // T326 (Mila, Crafty Companion): a planeswalker of yours, not you
+  [/^(?:one or more planeswalkers|a planeswalker) you control$/, 'pwYou'],   // T326 (Mila, Crafty Companion; batch K Oath of Kaya: "an opponent attacks a planeswalker you control"): a planeswalker of yours, not you
   [/^one or more players$/, 'player'], [/^the player who has the initiative$/, 'initiative'],
   [/^a player who has more life than you$/, 'moreLife'],   // T326 batch 11 (Namor, Atlantean King)
   [/^one or more of your opponents$/, 'yourOpp'], [/^another one of your opponents$/, 'yourOpp'],   // K5 (Jolene, Karazikar)

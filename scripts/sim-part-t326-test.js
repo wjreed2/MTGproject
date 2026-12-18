@@ -17980,5 +17980,17 @@ for (const withCtr of [true, false]) row('Metropolis Angel: ' + (withCtr ? 'an a
   check(withCtr ? 'drew a card' : 'no card drawn', h2 - h1 === (withCtr ? 1 : 0), [h1, h2, H.log(/Metropolis|draw/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Oath of Kaya: "Whenever an opponent attacks a planeswalker you control with one or more creatures, Oath of Kaya deals 2 damage to
+// that player and you gain 2 life." (read/trigger_attack.js at 'pwYou'))
+console.log('Oath of Kaya: op attacks my Ajani Goldmane: op takes 2, I gain 2; op attacks me: nothing');
+for (const atPw of [true, false]) row('Oath of Kaya: ' + (atPw ? 'my planeswalker attacked: 2 damage to op, gain 2' : 'I am attacked: no trigger'), () => {
+  const H = mk({ me: ['Oath of Kaya', 'Ajani Goldmane'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Oath of Kaya'); H.put('me:Ajani Goldmane'); H.put('op:Hill Giant'); H.settle(); H.settle();
+  const ol = o.you.life, ml = g.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', atPw ? 'me:Ajani Goldmane' : 'me']] });
+  if (atPw) check('op took 2, I gained 2', o.you.life === ol - 2 && g.you.life === ml + 2, [ol, o.you.life, ml, g.you.life, H.log(/Oath|damage|life/i, 8)]);
+  else check('no attack trigger', !H.log(/Oath of Kaya triggers \((?!etb)/, 20).length, H.log(/Oath/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
