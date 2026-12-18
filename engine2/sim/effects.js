@@ -6726,6 +6726,18 @@ const OPS = {
       if (rd.to === 'choice' && picks.length) { const z = who.pilot.chooseZone ? who.pilot.chooseZone(who, picks[0], rd.choices, ctx.src) : rd.choices[0]; to = rd.choices.includes(z) ? z : rd.choices[0]; g.note(`    ${picks[0].def.name} → ${to}`);
         // (the data's other option of this one search, filed as a mode with that zone, Dina's Guidance's "or graveyard": it is what happened)
         for (const o of ctx.byOptions || []) { const x = [].concat(o)[0]; if (x && x !== e && x.op === 'search_library' && x.zone_to === to) COV.paid(x, g); } }
+      // e2 (Verdant Mastery: read/search_library.js oppGive): one found card first onto the battlefield under an opponent's control,
+      // the searcher's choice of card and of opponent (not a target), when the named alternative cost was paid
+      if (rd.oppGive && picks.length && ctx.src && String(ctx.src.altPaid || '').toLowerCase() === rd.oppGive.ifAlt.toLowerCase()) {
+        const opps = g.livingOpps ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+        const op = opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, cardName(ctx) + ": the opponent who gets a land") || opps[0] : opps[0];
+        const T = op && op.game;
+        if (T) {
+          const c = (g.isHuman && g.pilot.chooseCards ? ((g.pilot.chooseCards(g, picks.slice(), 1, null, `${cardName(ctx)}: the card ${T.name} gets`) || []).filter(o => picks.includes(o)))[0] : null) || picks[picks.length - 1];
+          picks.splice(picks.indexOf(c), 1);
+          const pz = T.borrow(lib, c, 'quiet'); if (pz) { T.move(pz, 'battlefield', { tapped: rd.oppGive.tapped }); g.note(`    ${c.def.name} enters under ${T.name}'s control`); if (T.flush) T.flush(); }
+        }
+      }
       // T27: "Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand." (read/search_library.js byType)
       if (rd.to === 'byType') { for (const o of picks) put(o, o.def.types.has(rd.byType.type) ? 'battlefield' : 'hand', !!rd.byType.tapped); for (const x of ctx.byTypeClaimed || []) if (COV.COV.on) COV.paid(x, g); }
       else if (rd.to === 'split') { picks.slice(0, rd.split.n).forEach(o => put(o, rd.split.to, rd.split.tapped)); picks.slice(rd.split.n).forEach(o => put(o, rd.split.rest, rd.split.restTapped)); }

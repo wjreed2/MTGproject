@@ -375,6 +375,10 @@ function notATarget(e, a) {
     // e2 (17 Dec): a static ability of an Aura with "Enchant player" about "creatures enchanted player controls" (Curse of the
     // Nightly Hunt): filter.js reads the words as the permanents of the player the Aura enchants (src.enchantsPlayer), chosen as
     // it was attached, never a target. Proven: scripts/sim-part-e2-test.js (three seats: only that player's creature must attack).
+    // e2 (17 Dec): "Put one of them onto the battlefield tapped under an opponent's control if the {3}{G} cost was paid" (Verdant
+    // Mastery): read with the search before it (read/search_library.js oppGive, effects.js: the searcher chooses the opponent as
+    // it resolves), never a target. Proven: scripts/sim-part-e2-test.js (three seats, the alternative cost paid and not).
+    if (e.op === 'search_library' && /\bunder an opponent'?s control\b/i.test(String(e.text || '')) && !/\btarget\b/i.test(String(a.text || ''))) { const s0 = (b.effects || []).find(y => y && y.op === 'search_library'); const rd = s0 && require(path.join(ROOT, 'engine2', 'sim', 'read', 'search_library')).read(s0, b, {}); return !!rd && !rd.unread && !!rd.oppGive; }
     // e2 (17 Dec): "Clash with an opponent." (Research the Deep): read/reveal.js form 'clash', Game#clash chooses the opponent
     // as it resolves (701.30, the person asked: chooseNamedOpp), never a target. Proven: scripts/sim-part-e2-test.js (three seats).
     if (e.op === 'reveal' && /\bclash with an opponent\b/i.test(String(e.text || ''))) { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'reveal')).read(x, b, {}); return !!rd && !rd.unread && rd.form === 'clash'; }

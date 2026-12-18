@@ -301,6 +301,10 @@ function actions(r, rd, form) {
   // T226: "… reveal it, then shuffle. Put that card into your hand if you control an Assassin. Otherwise, put that card on top of
   // your library." (Loyal Inventor): where it goes by what you control (the data's branch after it is claimed: rdBy)
   if ((m = eat(new RegExp('\\bputs? ' + OBJ + ' into your hand if you control an? ([a-z]+)[.,]? otherwise,? puts? ' + OBJ + ' on top of your library')))) { rd.to = 'byCtl'; rd.byCtl = { sub: m[1] }; rd.toWhose = 'owner'; }
+  // e2 (Verdant Mastery): "Put one of them onto the battlefield tapped under an opponent's control if the {3}{G} cost was paid.":
+  // before the split after it, one found card goes to an opponent the searcher chooses (not a target) when that alternative cost
+  // was paid (effects.js rd.oppGive; the data's branch "if the {3}{G} cost was paid" holding these words is this reading's: 'part')
+  if ((m = eat(/\bputs? one of them onto the battlefield( tapped)? under an opponent'?s control if the ((?:\{[^}]+\})+) cost was paid\b/))) rd.oppGive = { n: 1, tapped: !!m[1], ifAlt: m[2] };
   // T101: "put one onto the battlefield tapped and the rest into your hand" whose two halves the data also filed as ops of their
   // own (Nissa's Pilgrimage: play_from_zone + draw 'the rest'): the split is read here first; walk claims those ops (rdBy)
   if ((m = eat(new RegExp('\\b(?:and )?puts? (one|two|three) (?:of (?:them|those cards) )?' + ZONE + ' and the (?:other|others|rest) ' + ZONE)))) {

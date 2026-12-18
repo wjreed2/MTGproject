@@ -4020,6 +4020,24 @@ for (const pick of ['op', 'op2']) row('Research the Deep, clash with ' + pick, (
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Verdant Mastery: up to four basic lands; one to an opponent (your choice, not a target) if {3}{G} was paid; two onto the battlefield tapped, the rest to hand');
+for (const alt of [true, false]) row('Verdant Mastery, ' + (alt ? 'the {3}{G} cost' : 'its mana cost'), () => {
+  const LG = require('../engine2/live/legal');
+  const H = mk({ me: ['Verdant Mastery'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.put('me:Verdant Mastery', 'hand'); let offered = null;
+  g.pilot.chooseNamedOpp = (h, opps) => { offered = opps.map(p => p.game.name); return opps.find(p => p.game === H.G('op2')); };
+  const lands = x => H.G(x).bf.filter(q => q.def.isLand && q.def.supertypes && q.def.supertypes.has ? q.def.supertypes.has('basic') : q.def.isLand);
+  const n0 = ['me', 'op', 'op2'].map(x => H.G(x).bf.filter(q => q.def.isLand).length), h0 = g.you.hand.length;
+  if (alt) { for (const c of 'GGGG') g.you.pool.push(c); const info = LG.altInfo(g, o, 'alt'); check('castable for {3}{G}', !!info, info); const was = H.t.active; H.t.active = g; g.cast(o, info); g.you.pool.length = 0; H.settle(); H.t.active = was; }
+  else check('cast for {5}{G}', !!H.cast('me:Verdant Mastery', { pool: ['G', 'G', 'G', 'G', 'G', 'G'] }), H.log(/Mastery/, 4));
+  const n1 = ['me', 'op', 'op2'].map(x => H.G(x).bf.filter(q => q.def.isLand).length);
+  const theirs = H.G('op2').bf.filter(q => q.def.isLand && q.owner !== H.G('op2') && (q.home || H.G('op2')) === H.G('op2'));
+  check('two lands onto my battlefield, tapped', n1[0] === n0[0] + 2 && g.bf.filter(q => q.def.isLand).slice(-2).every(q => q.tapped), [n0, n1, H.log(/Mastery|→|enters/, 6)]);
+  check(alt ? 'one tapped land to the chosen opponent (op2), op gets none' : 'no land to an opponent', alt ? n1[2] === n0[2] + 1 && n1[1] === n0[1] && !!offered && offered.length === 2 : n1[1] === n0[1] && n1[2] === n0[2], [n0, n1, offered, H.log(/enters under|→/, 6)]);
+  check(alt ? 'the fourth to hand' : 'the other two to hand', g.you.hand.length === h0 - 1 + (alt ? 1 : 2), [h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
