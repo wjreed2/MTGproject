@@ -20875,5 +20875,24 @@ row("Pacifism (mv 2) on op's Hill Giant (mv 4): no control", () => {
   check("Hill Giant stays op's", og.bf.includes(hg) && !g.bf.includes(hg), [g.bf.map(o => o.def.name), H.log(/Eriette|control/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Portal Manipulator: flash; enters during the declare attackers step: choose target player and any number of target attacking creatures their opponents control; those creatures now attack that player");
+const pmFlash = (H, seat) => { let used = false; H.resp[seat] = (gg, v) => { if (used || v.top || v.step !== 'attackers' || v.active === gg) return null; used = true; const ob = H.find(seat + ':Portal Manipulator', ['hand']) || (gg.move(H.find(seat + ':Portal Manipulator'), 'hand'), H.find(seat + ':Portal Manipulator', ['hand'])); for (const m of ['U', 'U', 'U', 'U']) gg.you.pool.push(m); const info = gg.castable(ob, 'hand'); return info ? { obj: ob, info } : null; }; };
+for (const ai of [true, false]) row(`op attacks me with Hill Giant; I flash Portal Manipulator: the Giant now attacks op2, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Portal Manipulator'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o2 = H.G('op2'), hg = H.put('op:Hill Giant'); hg.sick = false; H.settle();
+  if (!ai) { H.ans.target_player = 'op2'; H.ans.creatures = ['Hill Giant']; H.ans.targets = ['Hill Giant']; }
+  pmFlash(H, 'me');
+  const l0 = g.you.life, l2 = o2.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('Portal Manipulator cast', g.bf.some(o => o.def.name === 'Portal Manipulator'), [H.log(/Portal|now attacks|Hill Giant/i, 10), H.asked]);
+  check('the Hill Giant hit op2, not me', g.you.life === l0 && o2.you.life === l2 - 3, [l0 - g.you.life, l2 - o2.you.life, H.log(/Portal|now attacks|damage/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Portal Manipulator cast in my main phase: no trigger (not during the declare attackers step)', () => {
+  const H = mk({ me: ['Portal Manipulator'], op: [], op2: [] }, { ai: true, cards });
+  H.cast('me:Portal Manipulator', { pool: ['U', 'C', 'C'] }); H.settle();
+  check('no "now attacks"', H.log(/now attacks/, 5).length === 0, H.log(/Portal/, 5));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

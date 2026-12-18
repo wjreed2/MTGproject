@@ -982,6 +982,9 @@ function read(e, a, def, where) {
   // T326 (Mizzium Meddler): "you may change a target of target spell or ability to this creature" (115.7: one target of that item
   // moves to this creature, if it could take it): effects.js restriction retargetSelf
   if (/^you may change a target of target spell or ability to (?:this creature|~)\.?$/.test(lc(e.text).trim())) { rd.form = 'retarget_self'; return (e.rd = rd); }
+  // T326 (Portal Manipulator): "choose target player and any number of target attacking creatures their opponents control. Those
+  // creatures are now attacking that player." (506.4: reselected, not declared again): effects.js restriction nowAttacking
+  if (/^those creatures are now attacking that player\.?$/.test(lc(e.text).trim()) && /\bchoose target player and any number of target attacking creatures their opponents control\. those creatures are now attacking that player\b/.test(lc(at))) { rd.form = 'now_attacking'; return (e.rd = rd); }
   // T326 (Divine Intervention): "the game is a draw" (104.4a: effects.js Table#drawGame)
   if (/^the game is a draw\.?$/.test(lc(e.text).trim())) { rd.form = 'draw_game'; return (e.rd = rd); }
   // P54b: "Tap target permanent. Its activated abilities can't be activated" / "detain target creature" (two effects, one

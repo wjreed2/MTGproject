@@ -843,6 +843,14 @@ function announce(g, list, ctx) {
         { const nx = es[es.indexOf(e) + 1], one = nx && nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0] : null;
           if (one && e.target && one.target && one.op === e.op && !(one.rd && one.rd.samePick) && /\btarget\b/i.test(String(one.text || nx.text || '')) && nx.condition && RB.insteadOf(nx) && !RB.isOtherwise(nx.condition)
             && /\bkicked\b|additional cost|\bwas paid\b|\bbargained\b|gift was promised|cast using\b/i.test(String(nx.condition.text || '')) && F.condition(g, nx.condition, ctx) === true) { ctx.announced.add(e); continue; } }
+        // T326 (Portal Manipulator): "choose target player and any number of target attacking creatures their opponents control.
+        // Those creatures are now attacking that player.": the AI names an opponent other than one attacking it, so the creatures
+        // attacking it go there (the person is asked, chosenPlayer)
+        if (e && e.op === 'choose' && es[es.indexOf(e) + 1] && es[es.indexOf(e) + 1].op === 'restriction' && (RS.of(es[es.indexOf(e) + 1], { text: ctx.abilityText }, 'triggered') || {}).form === 'now_attacking' && !(ctx.tpPick && ctx.tpPick.has(e))) {
+          chosenPlayer(g, e, ctx, () => { const T = g.table, ats = T ? T.games.filter(h => !h.eliminated && h.combat && h.combat.attackers.some(o => o.attacking && h.attackPlan && h.attackPlan.get(o) && h.attackPlan.get(o).game === g)) : [];
+            const o = g.livingOpps().filter(p => p.game && !ats.includes(p.game) && !p.game.playerHexproof(g)).sort((x, y) => x.game.you.life - y.game.you.life)[0];
+            return o ? { opp: o } : null; });
+        }
         if (e && e.rdCond === 'next_draw') continue;   // T55: the replacement's targets are chosen as it applies, at the draw
         if (e && e.rdCond === 'turn_when') {   // T16: the delayed trigger's own targets are chosen as it triggers (603.7c, 603.3d)
           // …but "Choose target opponent. Whenever … to that player this turn" targets the opponent now, as the spell is cast
@@ -9752,6 +9760,27 @@ const OPS = {
     // T326 (Mizzium Meddler, read/restriction.js retarget_self): "you may change a target of target spell or ability to this
     // creature": the item is the trigger's target, one whose targets this creature could take (retargetAims: the item's own
     // filter, hexproof, 115.7); on resolution the controller may move one of them here (pilot.chooseRetargetSelf; the person is asked)
+    // T326 (Portal Manipulator, read/restriction.js now_attacking): the targets are attacking creatures whose controller is an
+    // opponent of the chosen player (ctx.tpLast); each still attacking keeps attacking, now that player (506.4: no new attack,
+    // no costs, no triggers). The AI aims those attacking it; the person chooses.
+    if (rd.form === 'now_attacking') {
+      const T = g.table; if (!T) return false;
+      const tp = ctx.tpLast, who = tp ? (tp.self ? g : tp.opp && !tp.opp.dead ? tp.opp.game : null) : null;
+      const atk = () => T.games.filter(h => !h.eliminated && h !== who).flatMap(h => h.bf.filter(o => o.attacking && !o.phasedOut && h.isCreature(o)));
+      const objs = chosen(g, e, ctx, () => { if (!who) return []; const c = atk().filter(o => legalTarget(g, o, ctx));
+        if (g.isHuman && g.pilot.chooseCreatures) return (g.pilot.chooseCreatures(g, c, c.length, 'reattack', ctx, 'reattack', { min: 0 }) || []).filter(o => c.includes(o));
+        return c.filter(o => { const ag = o.home || g, at = ag.attackPlan && ag.attackPlan.get(o); return at && at.game === g; }); });
+      if (ctx.announcing) return false;
+      if (!who || who.eliminated) return false;
+      let did = false;
+      for (const o of objs || []) {
+        const ag = o.home || g; if (!o.attacking || o.zone !== 'battlefield' || ag === who || !ag.attackPlan) continue;
+        const p = ag.livingOpps().find(x => x.game === who); if (!p) continue;
+        ag.attackPlan.set(o, p); if (ag.walkerPlan) ag.walkerPlan.delete(o); if (ag.noteDefending) ag.noteDefending(o);
+        g.note(`    ${o.def.name} now attacks ${who.name}`); did = true;
+      }
+      return did;
+    }
     if (rd.form === 'retarget_self') {
       const T = g.table, me = ctx.src; if (!T || !me) return false;
       const optsOf = it => { const as = retargetAims(g, it).filter(a => a.was !== me && a.cands.includes(me)).map(a => Object.assign({}, a, { cands: [me] })); return as.length ? { it, aims: as } : null; };
