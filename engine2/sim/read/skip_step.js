@@ -69,6 +69,9 @@ function read(e, a, def, clause) {
   if (e.rd && e.rd.key === key) return e.rd;
   const isPerm = !!(def && def.isPermanent);
   let rd = (s && readWords(s, kind === 'static' && isPerm ? 'static' : kind, e)) || { unread: s || lc(a && a.text) || '(no words)' };
+  // T326 (Possessed Portal): "If a player would draw a card, that player skips that draw instead": the replacement's own (read/
+  // replacement.js effect 'skip', Game#drawReplaced)
+  if (rd.unread && kind === 'replacement' && /^(?:if (?:a player|you) would draw a card, )?(?:that player skips|you may skip) that draw instead$/.test(s) && /^if (?:a player|you) would draw a card, (?:that player skips|you may skip) that draw instead\.?$/.test(lc(a && a.text).trim())) rd = { form: 'by', by: 'replacement' };
   // T326 batch K (Elfhame Sanctuary): "At the beginning of your upkeep, … If you do, you skip your draw step this turn": made in
   // your upkeep, this turn's draw step is your next one
   if (rd.unread && /^(?:if you do, )?(?:you )?skip your draw step this turn$/.test(s) && /^at the beginning of your upkeep, /.test(lc(a && a.text))) rd = { form: 'next', who: 'you', step: 'draw', n: 1 };

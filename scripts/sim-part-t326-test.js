@@ -20462,5 +20462,20 @@ row("Duelist's Flame X=2 on a blocked Hill Giant, then it hits op for 5: looks a
   check('the four Forests are on the bottom', L.slice(-4).every(o => o.def.name === 'Forest'), L.slice(-5).map(o => o.def.name));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Possessed Portal: players skip draws; each end step each player sacrifices a permanent unless they discard a card');
+row("Possessed Portal: op skips its draw; at op's end step op (only a Forest) sacrifices it, op2 (a Craw Wurm, a card in hand) discards", () => {
+  const H = mk({ me: ['Possessed Portal', 'Island x6'], op: ['Forest x6'], op2: ['Craw Wurm', 'Island x6'] }, { ai: true, cards });
+  H.put('me:Possessed Portal'); const fo = H.put('op:Forest'); const cw = H.put('op2:Craw Wurm');
+  const op = H.G('op'), op2 = H.G('op2'), me = H.G('me');
+  op.move(op.you.library[0], 'hand'); op2.move(op2.you.library[0], 'hand'); me.move(me.you.library[0], 'hand');
+  const h0 = op.you.hand.length, lib0 = op.you.library.length;
+  H.turn('op', {});
+  check('op drew nothing in its draw step', op.you.library.length === lib0 && H.log(/skips a draw/).length >= 1, [lib0, op.you.library.length, H.log(/skips a draw/, 4)]);
+  check('op sacrificed a land (worth less than a card)', op.bf.filter(o => o.def.isLand).length === op.bf.filter(o => o.def.isLand && o !== fo).length + (fo.zone === 'battlefield' ? 1 : 0) && op.you.graveyard.some(o => o.def.isLand), [fo.zone, op.you.graveyard.map(o => o.def.name)]);
+  check('op2 kept its Craw Wurm and discarded', cw.zone === 'battlefield' && op2.you.graveyard.length === 1, [cw.zone, op2.you.graveyard.map(o => o.def.name)]);
+  check('Portal stays (I discarded)', me.bf.some(o => o.def.name === 'Possessed Portal') && me.you.graveyard.length === 1, [me.bf.map(o => o.def.name), me.you.graveyard.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

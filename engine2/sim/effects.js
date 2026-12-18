@@ -3949,7 +3949,7 @@ const OPS = {
     if (rd.form === 'sac_unless_discard') {                           // e2 (The Long Reach of Night: read/sacrifice_forced.js)
       if (ctx.announcing) return false;
       let any = false;
-      for (const p of apnap(g, g.livingOpps())) {
+      for (const p of apnap(g, rd.who === 'each_player' ? [g].concat(g.livingOpps()) : g.livingOpps())) {   // (T326 each_player: Possessed Portal)
         const h = p && (p.game || p); if (!h || h.eliminated) continue;
         const fit = o => o.zone === 'battlefield' && !o.phasedOut && (rd.kind === 'creature' ? h.isCreature(o) : rd.kind === 'permanent' ? true : rd.kind === 'nonland permanent' ? !o.def.isLand : o.def.types.has(rd.kind));
         const cs = h.bf.filter(fit);

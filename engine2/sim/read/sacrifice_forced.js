@@ -146,6 +146,11 @@ function read(e, a, def, cl) {
   if (/(?:^|— )each opponent sacrifices an? (creature|artifact|enchantment|nonland permanent|permanent) of their choice unless they discard a card\.?$/.test(at.trim()) && e.target && e.target.who === 'each_opponent') {
     const k = /each opponent sacrifices an? ([a-z ]+?) of their choice unless/.exec(at)[1];
     e.rd = { key, own, words: own, form: 'sac_unless_discard', who: 'each_opponent', kind: k }; return e.rd; }
+  // T326 (Possessed Portal): "At the beginning of each end step, each player sacrifices a permanent of their choice unless they
+  // discard a card.": every player, the same choice (rd.who 'each_player')
+  if (/^at the beginning of each end step, each player sacrifices an? (creature|artifact|enchantment|nonland permanent|permanent) of their choice unless they discard a card\.?$/.test(at.trim()) && e.target && e.target.who === 'each_player') {
+    const k = /each player sacrifices an? ([a-z ]+?) of their choice unless/.exec(at)[1];
+    e.rd = { key, own, words: own, form: 'sac_unless_discard', who: 'each_player', kind: k, condRead: true }; return e.rd; }
   // e2 (Malik, Grim Manipulator): "you and target opponent each secretly choose a creature that player controls. Then those choices
   // are revealed, and that player sacrifices those creatures.": the data splits it into a 'you' part and a 'target_opponent' part;
   // the target opponent's part does both choices (effects.js 'secret_pair'), the other is its words ('by')
