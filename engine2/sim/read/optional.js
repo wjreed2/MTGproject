@@ -200,6 +200,13 @@ function lostMay(a) {
   if (one && e0.op === 'branch' && e0.condition && /^you may flip a coin$/.test(sents[0].replace(/\.$/, '')) && sents.slice(1).every(x => /^if you (?:win|lose) the flip\b/.test(x)) && a.effects.every(x => x && x.op === 'branch' && x.condition && /^if you (?:win|lose) the flip$/i.test(String(x.condition.text || '').trim()))) {
     Object.defineProperty(e0, 'rdMay', { value: { who: 'you', gates: 'effect', words: 'you may flip a coin', verb: 'flip', ifDo: false, span: 'all' }, enumerable: false, configurable: true, writable: true });
     return; }
+  // T326 (Reyhan, Last of the Abzan: "Whenever …, if it had one or more +1/+1 counters on it, you may put that many …"): the data's
+  // branch holds the intervening if (603.4) and the one effect under it; the choice is that effect's
+  if (one && a.kind === 'triggered' && sents.length === 1 && e0.op === 'branch' && e0.condition && a.effects.length === 1 && [].concat(e0.sub || []).length === 1) {
+    const iff = /^(?:whenever|when)\b[^,]*,\s*(if [^,]*),\s*you may\b/.exec(at.replace(/^[^—.:]{1,40}\s—\s*/, '')), s0 = [].concat(e0.sub)[0];
+    if (iff && lc(e0.condition.text).replace(/[.,]+$/, '').trim() === iff[1].trim() && s0 && typeof s0 === 'object' && s0.op !== 'branch') {
+      Object.defineProperty(s0, 'rdMay', { value: { who: 'you', gates: 'effect', words: sents[0].replace(/\.$/, ''), verb: (/^you may ((?:have )?[a-z']+)/.exec(head) || [])[1] || '', ifDo: false }, enumerable: false, configurable: true, writable: true });
+      return; } }
   const m = one && !(e0.op === 'branch' && e0.condition) ? { who: 'you', gates: 'effect', words: sents[0].replace(/\.$/, ''), verb: (/^you may ((?:have )?[a-z']+)/.exec(head) || [])[1] || '', ifDo: sents.length > 1 && /^(?:if|when) (?:you|they) do\b/.test(sents[1]), ifDont: false, span: 'all' }
     : { unread: 'may not placed on an effect: ' + head.slice(0, 100), words: head };
   Object.defineProperty(e0, 'rdMay', { value: m, enumerable: false, configurable: true, writable: true });

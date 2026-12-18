@@ -145,9 +145,15 @@ function readHead1(text, def, ev) {
   // e2 (Havengul Mystery): "When the creature put onto the battlefield with ~ leaves the battlefield": the one its own return put
   // there (effects.js reanimate marks it putWith; fits() asks it is this source's, from this time on the battlefield)
   { const lm = /^when(?:ever)? the creature put onto the battlefield with (.+?) leaves the battlefield\b/.exec(l); if (lm && (/^(?:~|this [a-z]+)$/.test(lm[1]) || names(def).includes(lm[1]) || lc(String((def && def.name) || '')).split(' // ').includes(lm[1]))) return { hear: ['ltb'], linked: true, n: 1, adj: {} }; }
+  // T326 (Reyhan, Last of the Abzan): "whenever a creature you control dies or is put into the command zone": the dying, and the
+  // leaving for the command zone that was no dying (a commander's 903.9a replacement from exile / hand / library: ltb evt.to
+  // 'command', evt.died false; one from a graveyard is heard as it dies, Game#move)
+  let orCommand = false;
+  l = l.replace(/^(whenever a creature you control) dies or is put into the command zone(?=,)/, (m0, x) => { orCommand = true; return x + ' dies'; });
   // T326 (Diabolic Servitude): "When the creature put onto the battlefield with this enchantment dies": the same link, heard as it dies
   { const lm = /^when(?:ever)? the creature put onto the battlefield with (.+?) dies\b/.exec(l); if (lm && (/^(?:~|this [a-z]+)$/.test(lm[1]) || names(def).includes(lm[1]))) return { hear: ['dies'], linked: true, n: 1, adj: {} }; }
   const rd = { n: 1, adj: {} };
+  if (orCommand) rd.orCommand = true;
   // "When you cycle this card and when this creature dies", "When this artifact enters and when you sacrifice it"
   // (T326 day C: "Whenever an opponent casts a spell during your turn and when this creature dies", Voice of Resurgence: the cast
   // half is read/trigger_cast_spell.js's record)
@@ -428,6 +434,7 @@ function fits(g, rd, evt, src, F, event) {
   const o = evt.obj; if (!o) return false;
   if (rd.anyOf) return rd.anyOf.some(x => fits(g, x, evt, src, F, event));   // T253: either alternative (readOr)
   if (rd.linked) return (!rd.hear || rd.hear.includes(event)) && !!o.putWith && o.putWith.src === src && o.putWith.entry === ((src && src.bfEntries) || 0);   // e2 (Havengul Mystery)
+  if (rd.orCommand && event === 'ltb') { if (evt.to !== 'command' || evt.died) return false; return fits(g, Object.assign({}, rd, { orCommand: false, hear: ['ltb'] }), evt, src, F, event); }   // T326 (Reyhan)
   if (!rd.hear || !rd.hear.includes(event)) return false;
   if (rd.srcToken) return !!o.isToken && !!src && o.madeBySrc === src && o.madeBySrcMoves === (src.moves || 0);   // T326 (Dance of Many)
   // put into a graveyard: a token reaches it from the battlefield (704.5d) and is heard as 'dies'; a card as 'to_graveyard'

@@ -17807,5 +17807,41 @@ row('Diabolic Servitude: the enchantment leaves: the creature it returned exiled
   check('Gray Ogre stays', g.bf.some(o => o.def.name === 'Gray Ogre'));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Reyhan, Last of the Abzan: "Whenever a creature you control dies or is put into the command zone, if it had one or more +1/+1
+// counters on it, you may put that many +1/+1 counters on target creature." (read/trigger_leave.js orCommand; read/optional.js
+// the may on the one effect under the intervening if))
+console.log('Reyhan: Hill Giant with two +1/+1 counters dies: two counters on a creature; Gray Ogre with none: nothing');
+row('Reyhan, Last of the Abzan: that many +1/+1 counters moved on as a creature with counters dies', () => {
+  const H = mk({ me: ['Reyhan, Last of the Abzan', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ry = H.put('me:Reyhan, Last of the Abzan'); const hg = H.put('me:Hill Giant'); const go = H.put('me:Gray Ogre'); H.settle();
+  const tot = () => g.bf.reduce((n, o) => n + ((o.counters || {})['+1/+1'] || 0), 0);
+  g.addCounter(hg, '+1/+1', 2); H.settle();
+  const t0 = tot();
+  g.destroy(go); H.settle();
+  check('Gray Ogre (no counters) dies: nothing', tot() === t0, [t0, tot()]);
+  g.destroy(hg); H.settle();
+  check('Hill Giant (two counters) dies: two +1/+1 counters put on a creature', tot() === t0 - 2 + 2, [t0, tot(), H.log(/./, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Reyhan, Last of the Abzan: a commander with counters exiled goes to the command zone: that many counters moved on', () => {
+  const H = mk({ me: ['Reyhan, Last of the Abzan', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Reyhan, Last of the Abzan'); const hg = H.put('me:Hill Giant'); H.settle();
+  hg.isCommander = true; g.addCounter(hg, '+1/+1', 2); H.settle();
+  const tot = () => g.bf.reduce((n, o) => n + ((o.counters || {})['+1/+1'] || 0), 0), t0 = tot();
+  g.move(hg, 'exile'); g.flush(); H.settle();
+  check('Hill Giant in the command zone', hg.zone === 'command', hg.zone);
+  check('its two counters moved on', tot() === t0, [t0, tot(), H.log(/./, 8)]);
+  check('one trigger, not two', H.log(/Reyhan, Last of the Abzan triggers/, 20).length === 1, H.log(/triggers/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Reyhan, Last of the Abzan: a commander with counters destroyed (to the command zone instead): one trigger', () => {
+  const H = mk({ me: ['Reyhan, Last of the Abzan', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Reyhan, Last of the Abzan'); const hg = H.put('me:Hill Giant'); H.settle();
+  hg.isCommander = true; g.addCounter(hg, '+1/+1', 2); H.settle();
+  const tot = () => g.bf.reduce((n, o) => n + ((o.counters || {})['+1/+1'] || 0), 0), t0 = tot();
+  g.destroy(hg); H.settle();
+  check('its two counters moved on', tot() === t0, [t0, tot(), hg.zone, H.log(/./, 8)]);
+  check('one trigger, not two', H.log(/Reyhan, Last of the Abzan triggers/, 20).length === 1, H.log(/triggers/, 6));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
