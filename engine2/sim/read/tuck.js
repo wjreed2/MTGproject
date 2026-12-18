@@ -116,6 +116,9 @@ function classify(e, rd, w0, at, a, def) {
   // (Descendants' Path): the data gave no words; the one card seen, if it is still in the library (form 'rest')
   { const m = /\bif you don'?t (?:cast|play) (?:it|that card), put (?:it|that card) on (?:the )?(bottom|top) of your library\b/.exec(at);
     if (!own0(e) && m && /\b(?:reveal|look at) the top card of your library\b/.test(at) && sibling(a, e, 'reveal')) return set('rest', { pos: m[1], n: 1, order: null, words: m[0] }); }
+  // e2 (Bucolic Ranch; cards.js): "If you don't put it into your hand, you may put it on the bottom of your library" after "look at
+  // the top card of your library": the card looked at, if it is still in the library (the hand took it: nothing), you choose
+  if (/^if you don'?t put it into your hand, you may put it on the bottom of your library$/.test(own0(e)) && /\blook at the top card of your library\b/.test(lc(at))) return set('rest', { pos: 'bottom', n: 1, order: null, may: true, words: 'put it on the bottom of your library' });
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '');
   if (/^if [^,]+, (?:instead )?(?:you may )?(?:put|shuffle)\b/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }

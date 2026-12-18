@@ -3773,6 +3773,19 @@ row('Fatal Fissure', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Bucolic Ranch: {3}, {T}: look at the top card; a Mount may go to your hand; if it doesn't, you may put it on the bottom");
+for (const [top, may, want] of [['Fortune, Loyal Steed', true, 'hand'], ['Mountain', true, 'bottom'], ['Mountain', false, 'top']]) row('Bucolic Ranch, ' + top + (may ? '' : ', declined'), () => {
+  const H = mk({ me: ['Bucolic Ranch', top, 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Bucolic Ranch');
+  const t = g.you.library.find(o => o.def.name === top); g.you.library.splice(g.you.library.indexOf(t), 1); g.you.library.unshift(t);
+  if (!may) g.pilot.chooseMay = () => false;
+  const k = H.def('Bucolic Ranch').activated.findIndex(r => /look at the top card/i.test((r.a && r.a.text) || r.text || ''));
+  check('{3}, {T} activates', H.activate('me:Bucolic Ranch', k, { pool: ['C', 'C', 'C'] }) === true, H.log(/Ranch|bottom|hand/i, 6));
+  const L = g.you.library, where = t.zone === 'hand' ? 'hand' : L[0] === t ? 'top' : L[L.length - 1] === t ? 'bottom' : t.zone;
+  check(top + ': ' + want, where === want, [where, H.log(/Ranch|bottom|hand|reveal/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
