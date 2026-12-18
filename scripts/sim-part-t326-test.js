@@ -17843,5 +17843,21 @@ row('Reyhan, Last of the Abzan: a commander with counters destroyed (to the comm
   check('its two counters moved on', tot() === t0, [t0, tot(), hg.zone, H.log(/./, 8)]);
   check('one trigger, not two', H.log(/Reyhan, Last of the Abzan triggers/, 20).length === 1, H.log(/triggers/, 6));
 });
+// (Seal of the Guildpact: "As this artifact enters, choose two colors. Each spell you cast costs {1} less to cast for each of the
+// chosen colors it is." (cards.js chooseColorsBranch; read/amount.js chosenColoursOf, the spell being cast: Game#spellCost ctx.spell))
+console.log('Seal of the Guildpact: two colors chosen as it enters; Serra Angel (white) {1} less with white chosen, Craw Wurm (green) not');
+row('Seal of the Guildpact: {1} less for each chosen color the spell is', () => {
+  const H = mk({ me: ['Seal of the Guildpact', 'Serra Angel', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Seal of the Guildpact', { pool: ['C', 'C', 'C', 'C', 'C'] });
+  const sl = g.bf.find(o => o.def.name === 'Seal of the Guildpact');
+  check('two colors chosen as it entered', !!sl && Array.isArray(sl.chosenColors) && sl.chosenColors.length === 2, sl && sl.chosenColors);
+  if (!sl) return;
+  sl.chosenColors = ['W', 'U'];
+  const gen = n => { const o = H.put('me:' + n, 'hand'); for (const m of 'WWWWWGGGGGGCCCCCC') g.you.pool.push(m); const r = g.castable(o, 'hand'); g.you.pool.length = 0; return r && r.cost.generic; };
+  check('Serra Angel ({3}{W}{W}): {2}{W}{W}', gen('Serra Angel') === 2, gen('Serra Angel'));
+  check('Craw Wurm ({4}{G}{G}): unchanged', gen('Craw Wurm') === 4, gen('Craw Wurm'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
