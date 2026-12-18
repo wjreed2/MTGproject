@@ -6859,6 +6859,20 @@ const OPS = {
       g.note(`    ${g.name} chose ${a1}, ${h.name} chose ${b1}: ${ctx.secretMatch ? 'they match' : "they don't match"}`);
       return true;
     }
+    if (e.rd && e.rd.form === 'top_each_lose_hand') {   // e2 (Duskmantle Seer, read/reveal.js)
+      if (ctx.announcing) return false;
+      // each player, in turn order from you, reveals their top card, loses life equal to its mana value, and puts it into their hand
+      const seats = apnap(g, [g].concat(g.livingOpps())).map(s => seatGame(g, s) || g).filter(h => h && !h.eliminated && h.you);
+      let any = false;
+      for (const h of seats) {
+        const c = h.you.library[0]; if (!c) continue;
+        h.revealed([c], 'library'); any = true;
+        const n = c.def.mv || 0; g.note(`    ${h.name} reveals ${c.def.name}, loses ${n} life, puts it into their hand`);
+        if (n > 0) h.loseLife(n);
+        h.move(c, 'hand');
+      }
+      return any;
+    }
     if (e.rd && e.rd.form === 'name_top_each') {   // T326 (Conundrum Sphinx, read/reveal.js)
       if (ctx.announcing) return false;
       // each player names a card (a person is asked; the AI: the name most of its library has, the likeliest top card), then each

@@ -4038,6 +4038,20 @@ for (const alt of [true, false]) row('Verdant Mastery, ' + (alt ? 'the {3}{G} co
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Duskmantle Seer: your upkeep, each player reveals their top card, loses life equal to its mana value, then puts it into their hand');
+row('Duskmantle Seer', () => {
+  const H = mk({ me: ['Duskmantle Seer', 'Craw Wurm'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Duskmantle Seer');
+  const top = (s, n) => { const L = H.G(s).you.library, c = L.find(o => o.def.name === n); L.splice(L.indexOf(c), 1); L.unshift(c); return c; };
+  const w = top('me', 'Craw Wurm'), gi = top('op', 'Hill Giant'), l2 = H.G('op2').you.library[0];
+  const L = s => H.G(s).you.life, l0 = ['me', 'op', 'op2'].map(L), h0 = ['me', 'op', 'op2'].map(s => H.G(s).you.hand.length);
+  H.turn('me');
+  check('I lose 6 (Craw Wurm) and it is in my hand', L('me') === l0[0] - 6 && w.zone === 'hand', [l0, L('me'), w.zone, H.log(/Seer|reveal|loses|hand/i, 10)]);
+  check('op loses 4 (Hill Giant), into op\'s hand', L('op') === l0[1] - 4 && gi.zone === 'hand' && H.G('op').you.hand.includes(gi), [L('op'), gi.zone]);
+  check('op2 loses its card\'s mana value, into op2\'s hand', L('op2') === l0[2] - (l2.def.mv || 0) && H.G('op2').you.hand.includes(l2), [L('op2'), l2.def.name, l2.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
