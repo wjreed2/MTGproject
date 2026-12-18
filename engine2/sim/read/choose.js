@@ -361,6 +361,8 @@ function read(e, a, def) {
   // piles. Only creatures in the pile of their choice can attack this turn.": effects.js choose 'pile_attack' does both sentences (the
   // restriction after it is read 'by' it)
   if (/^separate all creatures that player controls into two piles\.?$/.test(w) && PILE_ATTACK.test(lc(a && a.text))) { e.rd = { key, form: 'pile_attack' }; return e.rd; }
+  // T326 (Do or Die): the destroy after it does the piles (read/destroy.js 'pile_destroy')
+  if (/^separate all creatures target player controls into two piles\.?$/.test(w) && require('./destroy').PILE_DESTROY && require('./destroy').PILE_DESTROY.test(lc(a && a.text))) { e.rd = { key, form: 'by', by: 'destroy' }; return e.rd; }
   // T326 (Prismatic Strands): "Prevent all damage that sources of the color of your choice would deal this turn.": the colour is the
   // prevention's own, chosen as its shield is made (read/prevent_damage.js from colourNow; effects.js sh.colour)
   if (/^prevent all damage that sources of the colou?r of your choice would deal this turn\.?$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage')) { e.rd = { key, form: 'by', by: 'prevent_damage' }; return e.rd; }

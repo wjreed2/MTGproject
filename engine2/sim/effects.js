@@ -2739,6 +2739,26 @@ const OPS = {
     const rd = rdDestroy(e, ctx);
     if (rd.form === 'unread') return skip(g, ctx, 'destroy not read: ' + rd.unread);
     if (rd.form === 'by') return false;                                     // totem armor's own words: Game#umbraSave does it
+    if (rd.form === 'pile_destroy') {   // T326 (Do or Die; read/destroy.js): you split the target player's creatures into two piles; that player chooses the pile destroyed
+      if (ctx.announcing) return false;
+      const pk = ctx.tpPick && ctx.tpPick.get(e), h = pk ? (pk.self ? g : pk.opp && !pk.opp.dead ? seatGame(g, pk.opp) : null) : null;
+      if (!h || h.eliminated) return false;
+      const cs = h.bf.filter(o => h.isCreature(o));
+      if (!cs.length) { g.note(`    ${h.name} controls no creatures`); return false; }
+      // you separate (the AI: piles as even as can be for that player, so the one it gives up is worth the most; past 14 the strongest alternate)
+      const greedy = () => { const v = o => Math.max(0.1, (h.pilot.cardValue ? h.pilot.cardValue(h, o) : 1) || 0.1); return cs.slice().sort((x, y) => v(y) - v(x)).filter((_, k) => k % 2 === 0); };
+      const sp = (g.isHuman && g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cs.slice(), h, ctx.src) : null) || (cs.length > 14 ? greedy() : pileSplit(h, cs));
+      const a0 = (sp || []).filter(o => cs.includes(o)), b0 = cs.filter(o => !a0.includes(o));
+      // that player chooses the pile destroyed: the one worth less to it (pilot.choosePile 'sacrifice'; the person is asked)
+      const pick = h.pilot.choosePile ? h.pilot.choosePile(h, a0, b0, ctx.src, 'sacrifice') : (pileValue(h, b0) > pileValue(h, a0) ? 0 : 1);
+      const kill = pick === 1 ? b0 : a0;
+      g.note(`    piles: ${a0.map(o => o.def.name).join(', ') || '(none)'} / ${b0.map(o => o.def.name).join(', ') || '(none)'}; ${h.name} chooses ${kill.map(o => o.def.name).join(', ') || 'the empty pile'} to be destroyed`);
+      { const T = g.table, LB = T || g, own = !LB.lookBack; if (own) LB.lookBack = [];   // destroyed at the same time
+        try { for (const o of kill) if (o.zone === 'battlefield') h.destroy(o, Object.assign({ src: ctx.src }, rd.noRegen ? { noRegen: true } : {})); } finally { if (own) LB.lookBack = null; } }
+      ctx.removedAll = (ctx.removedAll || []).concat(kill.filter(o => o.zone !== 'battlefield'));
+      g.sba(); if (g.table) g.table.settle();
+      return kill.length > 0;
+    }
     if (rd.form === 'bend_piles') {   // T326 (Bend or Break; read/destroy.js): each player's own two piles, an opponent of theirs picks the one destroyed, the other tapped
       if (ctx.announcing) return false;
       const games = (g.table ? g.table.games : [g]).filter(h => h && !h.eliminated && !h.over), i = Math.max(0, games.indexOf(g)), order = games.slice(i).concat(games.slice(0, i));

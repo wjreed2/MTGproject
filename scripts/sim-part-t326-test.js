@@ -19057,5 +19057,15 @@ row('a person opponent is asked for each kind', () => {
   H.cast('me:Guided Passage', { pool: ['G', 'U', 'R'] });
   check('the person\'s three picks', ['Hill Giant', 'Island', 'Lightning Bolt'].every(n => H.z('me', 'hand').includes(n)) && qs.length === 3, [H.z('me', 'hand'), qs]);
 });
+console.log("Do or Die: separate all creatures target player controls into two piles; destroy all creatures in the pile of that player's choice; they can't be regenerated");
+for (const ai of [true, false]) row(`op has Hill Giant, Gray Ogre, Llanowar Elves, Grizzly Bears: one pile destroyed (${ai ? 'AI' : 'person'} caster)`, () => {
+  const H = mk({ me: ['Do or Die', 'Swamp'], op: ['Hill Giant', 'Gray Ogre', 'Llanowar Elves', 'Serra Angel'], op2: [] }, { ai, cards });
+  if (!ai) { H.ans.target_player = 'op'; H.ans.piles = null; }
+  const os = ['Hill Giant', 'Gray Ogre', 'Llanowar Elves', 'Serra Angel'].map(n => H.put('op:' + n)); H.settle();
+  H.cast('me:Do or Die', { pool: ['B', 'C'] });
+  const gone = os.filter(o => o.zone === 'graveyard');
+  check('a pile destroyed, the other kept', gone.length >= 1 && gone.length < 4 && H.log(/piles: .* chooses/, 1).length === 1, [H.log(/piles|destroy/i, 4), os.map(o => o.def.name + ':' + o.zone)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
