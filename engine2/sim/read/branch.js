@@ -182,6 +182,8 @@ const READ = [
   // Capenna) with the sacrifice only in the branch's condition: asked, the permanent chosen and sacrificed (kwaction.js 'sac'),
   // then the reflexive trigger (603.12); nothing when declined or there is nothing to sacrifice
   [/^you may sacrifice (an?|another) ((?:artifact|creature|enchantment|land|planeswalker)(?:(?:,| or|, or) (?:an? )?(?:artifact|creature|enchantment|land|planeswalker))*)\. (when) you do$/, m => ({ k: 'kwact', act: 'sac', types: m[2].split(/,? or |, /).map(x => x.replace(/^an? /, '').trim()), other: m[1] === 'another', when: m[3] === 'when', words: 'you may sacrifice ' + m[1] + ' ' + m[2] })],
+  // T326 (Lamplight Phoenix): "you may exile it and collect evidence 4. If you do": the dead card exiled with the evidence (kwaction.js exileIt)
+  [/^you may exile it and collect evidence (\d+)\. if you do$/, m => ({ k: 'kwact', act: 'evidence', n: +m[1], exileIt: true, when: false, words: 'you may exile it and collect evidence ' + m[1] })],
   [/^you may (forage|collect evidence (\d+))(?:\. (if|when) you do)?$/, m => ({ k: 'kwact', act: m[1] === 'forage' ? 'forage' : 'evidence', n: m[2] ? +m[2] : null, when: m[3] === 'when', words: 'you may ' + m[1] })],
   // T69: "If time gets more votes", "If knowledge gets more votes or the vote is tied" (701.38: the ability's own vote, ctx.votes)
   [/^if ([a-z][a-z' -]*?) gets more votes( or the vote is tied)?$/, m => ({ k: 'votes', opt: m[1], tie: !!m[2] })],
@@ -930,6 +932,8 @@ const READ_TAIL = [
   [/^if (that creature|it) has (flying|infect|wither|toxic|trample|deathtouch|lifelink|haste|vigilance|reach|menace|first strike|double strike|indestructible|hexproof|unearth)$/, m => ({ k: 'has_kw', who: 'it', kw: m[2] })],
   // T220: "If that creature is attacking" (Battlefield Improvisation): the object the effect before it handled ('it')
   // (T326 The Incredible Hulk: "If he's attacking": the card itself, by its pronoun)
+  // T326 (Warchanter Skald): "if it's enchanted or equipped": an Aura or an Equipment is attached to it
+  [/^(?:if|as long as) (it'?s|it is|this creature is) enchanted or equipped$/, m => ({ k: 'state', who: /^it/.test(m[1]) ? 'it' : 'self', what: 'ench_or_equip' })],
   [/^(?:if|as long as) (it'?s|it is|this creature is|equipped creature is|that creature is|he'?s|she'?s|[a-z]+ is) (tapped|blocking|attacking|equipped|enchanted|suspected)$/, (m, t, raw) => {
     const s = m[1]; if (/^(?:he|she)'?s$/.test(s)) return { k: 'state', who: 'self', what: m[2] }; if (/^[a-z]+ is$/.test(s) && !/^(it|this|equipped)\b/.test(s) && !nameWord(s.split(' ')[0], raw)) return null;   // "if Rayne is enchanted": the card's own name
     return { k: 'state', who: /^(?:it|that)/.test(s) ? 'it' : /^equipped/.test(s) ? 'host' : 'self', what: m[2] };
@@ -1260,6 +1264,9 @@ const READ_TAIL = [
   [/^for each different (power|toughness|mana value) among creatures on the battlefield$/, m => ({ k: 'each_stat_choose', stat: m[1] })],
   // T326 (Call to the Void): the secret choice is the destroy's own reading (read/destroy.js each_chooses pair): the branch runs it
   [/^each player secretly chooses (?:a|an) [a-z ]+ they control and (?:a|an) [a-z ]+ they don'?t control\. then those choices are revealed\.?$/, () => ({ k: 'by_sub' })],
+  // T326 (Vivien's Stampede): "At the beginning of the next main phase this turn, draw …": a delayed trigger made as it resolves, the
+  // effect then (effects.js runList next_main_turn: Game#atMain, run at this turn's postcombat main)
+  [/^at the beginning of the next main phase this turn$/, () => ({ k: 'next_main_turn' })],
   // T326 (Pia's Revolution): "return that card to your hand unless target opponent has this enchantment deal 3 damage to them":
   // the branch (its sub the damage) before the return it stops (effects.js runList unless_tp_dmg)
   [/^unless target opponent has this (?:enchantment|creature|artifact|permanent) deal (\d+|one|two|three|four|five|six|seven) damage to them$/, m => (num(m[1]) ? { k: 'unless_tp_dmg', n: num(m[1]) } : null)],
@@ -1766,13 +1773,15 @@ function thoseTargets(e, prev) {
 const DUR_RE = [
   [/^for as long as you control (?:this (?:creature|artifact|enchantment|permanent|saga|land|equipment|vehicle)|~|[a-z][a-z' ,-]*)$/, 'control_src'],
   [/^for as long as (?:this (?:creature|artifact|enchantment|permanent|land)|~|[a-z][a-z' ,-]*?) remains tapped$/, 'src_tapped'],
-  [/^for as long as (?:this (?:creature|artifact|enchantment|permanent|land|equipment)|~|[a-z][a-z' ,-]*?) remains on the battlefield$/, 'src_bf'],
+  [/^for as long as (?:this (?:creature|artifact|enchantment|permanent|land|equipment|saga)|~|[a-z][a-z' ,-]*?) remains on the battlefield$/, 'src_bf'],   // (T326: a Saga, Old Fat Spider Can't See Me)
 ];
 const durOf = cond => { const t = norm(cond && cond.text); for (const [re, k] of DUR_RE) if (re.test(t)) return k; return null; };
 const DUR_OPS = new Set(['pump', 'grant_keyword', 'restriction', 'grant_ability']);   // grant_ability: a granted activated ability only (effects.js case 'activated', Game#grantedAbilities)
 /** Mark each duration condition on a DUR_OPS effect: e.rdDur (the kind), e.rdCond (the op owns its condition). */
 function durations(def) {
   const walk = effs => { for (const e of effs || []) { if (!e || typeof e !== 'object') continue;
+    // T326 (Vivien's Stampede): "At the beginning of the next main phase this turn, <effect>": runList delays the effect (next_main_turn)
+    if (e.condition && e.op !== 'branch' && /^at the beginning of the next main phase this turn$/i.test(String(e.condition.text || '').trim())) { try { Object.defineProperty(e, 'rdCond', { value: true, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } }
     if (e.condition && DUR_OPS.has(e.op) && e.duration === 'while_condition' && (e.op !== 'grant_ability' || (e.granted && e.granted.kind === 'activated'))) { const k = durOf(e.condition); if (k) { try { Object.defineProperty(e, 'rdDur', { value: k, enumerable: false, configurable: true, writable: true }); Object.defineProperty(e, 'rdCond', { value: true, enumerable: false, configurable: true, writable: true }); } catch (_) {} } }
     if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk(Array.isArray(o) ? o : [o]);
     for (const k of ['sub', 'subs', 'then', 'else']) if (Array.isArray(e[k])) walk(e[k]); } };

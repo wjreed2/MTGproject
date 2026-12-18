@@ -558,6 +558,9 @@ function classify(e, rd, w, at, def, a) {
   // in the target's words and "Put those cards onto the battlefield …" as the effect's: the two sentences, as Ghouls' Night Out has them
   { const ot = lc(e.target && e.target.object && e.target.object.text).trim(); if (/^put those cards onto the battlefield\b/.test(w) && /^for each player, choose an? [a-z]+(?: or [a-z]+)? card in that player's graveyard$/.test(ot)) { w = ot + '. ' + w; rd.ownQual = true; } }
   if (/^return the other (?:to your hand|to the battlefield\b)/.test(w) && a && /\ban opponent chooses one of them\. return that card\b/.test(lc(a.text))) { rd.splitOther = true; w = w.replace(/^return the other /, 'return the chosen card '); }   // T326 (Wake to Slaughter: grammar's oppSplit)
+  // T326 (Coin of Fate): "An opponent chooses one of the exiled cards. You put that card on the bottom of your library and return the
+  // other to the battlefield tapped.": of the two cards the cost exiled (ctx.costGyExiled), the opponent's pick to the bottom, the other back
+  if (/^return the other to the battlefield tapped$/.test(w) && a && /\ban opponent chooses one of the exiled cards\. you put that card on the bottom of your library and return the other to the battlefield tapped\b/.test(lc(a.text))) { rd.coinSplit = true; w = 'return the chosen card to the battlefield tapped'; }
   let why = grammar(rd, w);
   // e2 (Lae'zel's Acrobatics): "Return those cards to the battlefield …, then exile them again.": the data files the exile as the
   // effect after it (an exile of "them", the cards this returned); the return itself is the words before it
@@ -689,6 +692,7 @@ function classify(e, rd, w, at, def, a) {
   if (rd.obj === 'aura') { rd.form = 'aura'; rd.from = 'any'; return; }
   if (rd.obj === 'top') { rd.form = 'top'; return; }
   if (rd.splitOther) { rd.form = 'split_other'; rd.targeted = false; rd.n = null; return; }
+  if (rd.coinSplit) { rd.form = 'coin_split'; rd.targeted = false; rd.n = null; return; }
   if (rd.obj === 'chosen') { if (f.types || f.sub || e.target && e.target.n_targets) { rd.form = 'pick'; rd.targeted = true; rd.n = (e.target && e.target.n_targets) || null; } else rd.form = 'chosen'; return; }
   if (rd.obj === 'whole_gy') { rd.form = 'shuffle_gy'; rd.to = 'shuffle'; rd.who = rd.who || 'you'; return; }
   if (rd.obj === 'commander') { rd.form = 'commander_hand'; rd.to = 'hand'; rd.gy = false; return; }   // T326 (effects.js gyReturn)

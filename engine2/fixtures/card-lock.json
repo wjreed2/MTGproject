@@ -781,11 +781,6 @@
      "the deck check never saw this work: II — Each player gains control of all permanents they own.",
      "the deck check never saw this work: When this creature dies, draw a card."
     ],
-    "Triumph of Gerrard": [
-     "the deck check never saw this work: I, II — Put a +1/+1 counter on target creature you control with the greatest power.",
-     "the deck check never saw this work: III — Target creature you control with the greatest power gains flying, first strike, and lifelink until end of turn.",
-     "the engine can't yet do: I, II — Put a +1/+1 counter on target creature you control with the greatest power."
-    ],
     "Yenna, Redtooth Regent": [
      "the deck check never saw this work: If the token is an Aura, untap Yenna, then scry 2."
     ]
@@ -1935,9 +1930,7 @@
    "problems": {
     "Coin of Fate": [
      "the deck check never saw this work: You put that card on the bottom of your library and return the other to the battlefield tapped.",
-     "the deck check never saw this work: {3}{W}, {T}, Exile two creature cards from your graveyard, Sacrifice this artifact: An opponent chooses one of the exiled cards.",
-     "the engine can't yet do: You put that card on the bottom of your library and return the other to the battlefield tapped.",
-     "the engine can't yet do: {3}{W}, {T}, Exile two creature cards from your graveyard, Sacrifice this artifact: An opponent chooses one of the exiled cards."
+     "the deck check never saw this work: {3}{W}, {T}, Exile two creature cards from your graveyard, Sacrifice this artifact: An opponent chooses one of the exiled cards."
     ],
     "Combustible Gearhulk": [
      "the deck check never saw this work: When this creature enters, target opponent may have you draw three cards."

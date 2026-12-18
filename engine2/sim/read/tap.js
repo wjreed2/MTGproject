@@ -61,6 +61,9 @@ function classify(e, rd, w0, at, a, def) {
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // T326 (Fell Beast's Shriek): "Each opponent chooses a creature they control. Tap and goad the chosen creatures.": each opponent's
+  // choice made here, those tapped (effects.js tap 'opp_choice'; the goad beside it reads them as ctx.last)
+  if (/^tap and goad the chosen creatures$/.test(w) && /\beach opponent chooses a creature they control\. tap and goad the chosen creatures\b/.test(at)) return set('opp_choice', { type: 'creature' });
   // read elsewhere: "enters tapped" (a replacement Game#_entersTapped reads, 614.1c) and a bare "tapped" the data split off
   // T326: "When you lose control of the creature, tap it" beside "gain control of … until end of turn" (Ray of Command): the
   // control effect's (read/gain_control.js tapOnLose)
@@ -139,6 +142,10 @@ function classify(e, rd, w0, at, a, def) {
   // really hit (effects.js ctx.dealtTo), as restriction.js's dealtWay; not a filter
   if (f.all && /^dealt damage this way$/.test(lc(f.text).trim()) && (f.types || []).join() === 'creature' && a && Array.isArray(a.effects) && a.effects.slice(0, Math.max(0, a.effects.indexOf(e))).some(p => p && p.op === 'damage')) return set('dealt_way');
   { const q = /\b(?:defending player|that player|enchanted|equipped|attacking|blocking) /.test(lc(f.text)) && !/\bwith|without|that\b/.test(lc(f.text)) ? null : qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
+  // T326 (Regna's Sanction): "Each opponent chooses one untapped creature they control, then taps the rest.": each of those players
+  // keeps one of their untapped creatures and taps the others (effects.js tap 'keep_one')
+  { const m = /^each (opponent|player) chooses (?:one|an?) untapped (creature|land|artifact|permanent) they control,? then taps the rest$/.exec(w);
+    if (m) return set('keep_one', { whose: m[1] === 'opponent' ? 'opp' : 'any', type: m[2] }); }
   // every permanent of a kind
   if (f.all || /^(?:you may )?tap all\b|^(?:you may )?tap each\b/.test(w)) {
     const whose = /\byour opponents control\b|\ban opponent controls\b|\beach opponent controls\b|\bdefending player controls\b/.test(w) || f.controller === 'opp' ? 'opp'

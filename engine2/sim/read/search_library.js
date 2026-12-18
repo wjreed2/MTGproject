@@ -548,6 +548,12 @@ function read(e, a, def, done) {
   }
   if (i < 0 && !own) return Object.assign(rd, { unread: 'no words' });
   let s = i >= 0 ? strip(ss[i]) : own;
+  // T326 (Thunderous Debut): "put the revealed cards onto the battlefield / into your hand" after its reveal (read/reveal.js pick_reveal):
+  // those picks to that zone, then the library shuffled (effects.js revealed_to)
+  if (/^put the revealed cards (onto the battlefield|into your hand)$/.test(lc(own || '').trim()) && a && /\blook at the top (\w+) cards of your library\. you may reveal up to (one|two|three) (creature|artifact|land) cards from among them\. if this spell was bargained, put the revealed cards onto the battlefield\. otherwise, put the revealed cards into your hand\. then shuffle\b/.test(lc(a.text || ''))) { rd.form = 'revealed_to'; rd.to = /battlefield/.test(own) ? 'battlefield' : 'hand'; return rd; }
+  // T326 (Ellie and Alan, Paleontologists): "{T}, Exile a creature card from your graveyard: Discover X, where X is the mana value of the
+  // exiled card.": X is the card the cost exiled (Game#activate ctx.costGyExiled; effects.js discover nOf 'cost_exiled_mv')
+  if (/^discover x, where x is the mana value of the exiled card$/.test(s) && a && a.kind === 'activated' && /^[^:]*\bexile an? (?:[a-z]+ )?card from your graveyard\b[^:]*:/i.test(String(a.text || ''))) { rd.form = 'discover'; rd.n = 'x'; rd.nOf = 'cost_exiled_mv'; return rd; }
   // T326 (Head Games): "Search that player's library for that many cards. The player puts those cards into their hand, then
   // shuffles.": the next sentence is what the search does with them (into that player's hand: the owner's)
   if (i >= 0 && /^search that player's library for that many cards$/.test(s) && /^the player puts those cards into their hand, then shuffles$/.test(strip(ss[i + 1] || ''))) s += ', put those cards into their hand, then shuffle';

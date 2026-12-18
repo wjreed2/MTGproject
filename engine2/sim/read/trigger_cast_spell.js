@@ -278,6 +278,9 @@ function readHead(text, def) {
   if (/^whenever you play a (?:card|land) from exile$/.test(head)) return { alias: 'play_from_exile', adj: {} };
   // "whenever you play a card with two or more card types" (Rendmaw, Creaking Nest): a spell cast with two or more card types,
   // or a land played that has them (Game#playLand emits 'play_card'; rd.playCard, rd.minTypes)
+  // T326 (Recycle, Null Profusion): "Whenever you play a card" filed twice, as a cast trigger and a landfall one (read/trigger_landfall.js
+  // reads the land played): this half is any spell you cast
+  if (/^whenever you play a card$/.test(head)) { const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts }); Object.assign(rd.adj, f.adj); return rd; }
   if (/^whenever you play a card with two or more card types$/.test(head)) { const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts, playCard: true, minTypes: 2 }); Object.assign(rd.adj, f.adj); return rd; }
   if (/^whenever you roll one or more dice$/.test(head)) return { alias: 'die_roll', adj: {} };
   // "Whenever you expend 4": as you spend your fourth total mana to cast spells during a turn (Game#cast evt.expend)
