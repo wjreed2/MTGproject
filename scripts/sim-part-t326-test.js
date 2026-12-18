@@ -17992,5 +17992,28 @@ for (const atPw of [true, false]) row('Oath of Kaya: ' + (atPw ? 'my planeswalke
   else check('no attack trigger', !H.log(/Oath of Kaya triggers \((?!etb)/, 20).length, H.log(/Oath/, 6));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Mine Layer: "{1}{R}, {T}: Put a mine counter on target land. / Whenever a land with a mine counter on it becomes tapped, destroy it.
+// / When this creature leaves the battlefield, remove all mine counters from all lands." (read/trigger_tap.js perm.counter))
+console.log("Mine Layer: a mine counter on op's Forest; op taps the Forest: destroyed; an unmined Forest tapped: stays; Mine Layer leaves: counters gone");
+row('Mine Layer: a mined land that becomes tapped is destroyed', () => {
+  const H = mk({ me: ['Mine Layer'], op: ['Forest', 'Plains'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const ml = H.put('me:Mine Layer'); ml.sick = false; const f = H.put('op:Forest'), pl = H.put('op:Plains'); H.settle();
+  H.activate('me:Mine Layer', 0, { pool: ['R', 'C'], aim: 'op:Forest' });
+  check('a mine counter on the Forest', (f.counters.mine || 0) === 1, [f.counters, H.log(/Mine Layer|mine/i, 6)]);
+  pl.tapped = true; o.tappedNow(pl); H.settle();
+  check('the Plains (no mine counter) stays', pl.zone === 'battlefield');
+  f.tapped = true; o.tappedNow(f); H.settle();
+  check('the mined Forest destroyed', f.zone === 'graveyard', [f.zone, H.log(/Mine Layer|destroy/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Mine Layer: leaves the battlefield: all mine counters removed', () => {
+  const H = mk({ me: ['Mine Layer'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const ml = H.put('me:Mine Layer'); const f = H.put('op:Forest'); o.addCounter(f, 'mine', 1); H.settle();
+  g.destroy(ml); H.settle();
+  check('no mine counter on the Forest', !(f.counters.mine > 0), f.counters);
+  f.tapped = true; o.tappedNow(f); H.settle();
+  check('tapped later: it stays', f.zone === 'battlefield');
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
