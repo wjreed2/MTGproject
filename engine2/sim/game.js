@@ -507,6 +507,8 @@ class Game {
     if (obj.setT != null) ch.toughness = obj.setT;
     if (obj.setP != null) ch.power = obj.setP;           // Evra, Halcyon Witness: its power exchanged with a life total
     { const yc = obj.zone === 'battlefield' && F.yourTurnCreature(d); if (yc && this.isCreature(obj)) { ch.power = yc.p; ch.toughness = yc.t; } }   // Kaito: a 3/4 during your turn
+    // T326 (Ms. Marvel, Kamala Khan: effects.js base_power_q): a base power counted as it is asked, until end of turn (613.4b)
+    if (obj.basePQ && obj.zone === 'battlefield' && obj.basePQ.until === (this.table ? this.table.turnId() : this.turnKey)) { c.chars.set(obj.id, ch); const v = F.quantity(this, obj.basePQ.q, { src: obj, obj }, null); c.chars.delete(obj.id); if (v != null && Number.isFinite(v)) ch.power = v; }
     if (obj.basePT && obj.basePT.until === (this.table ? this.table.turnId() : this.turnKey)) { ch.power = obj.basePT.p; ch.toughness = obj.basePT.t; }   // Restless Vinestalk                       // an exchanged toughness (Tree of Redemption)
     if (obj.animated && (!d.isCreature || obj.animated.awaken) && this.landAnimated(obj)) { ch.power = obj.animated.p; ch.toughness = obj.animated.t; for (const k of obj.animated.kw) ch.keywords.add(k); }   // a land that became a creature      // an earthbent land: a 0/0 with haste, plus its counters
     if (obj.neutered) { ch.keywords = new Set(); if (obj.neutered.p != null) { ch.power = obj.neutered.p; ch.toughness = obj.neutered.t; } }

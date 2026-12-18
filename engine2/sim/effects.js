@@ -7264,6 +7264,13 @@ const OPS = {
         g.note(`    ${o.def.name} can't be blocked${rd.lasting ? '' : ' this turn'}`);
         return true;
       }
+      case 'base_power_q': {
+        // T326 (Ms. Marvel, Kamala Khan; read/grant_ability.js): this permanent's base power is the amount until end of turn (Game#_chars)
+        if (ctx.announcing) return false;
+        const o = ctx.src; if (!o || o.zone !== 'battlefield') return false;
+        const T = g.table; o.basePQ = { q: rd.q, until: T ? T.turnId() : g.turnKey }; (o.home || g).dirty();
+        g.note(`    ${o.def.name}'s base power is ${rd.q.formula || 'that amount'} until end of turn`); return true;
+      }
       case 'static_now': {
         let did = false;
         const T = g.table || g, was = T._curYourTurn;

@@ -18550,5 +18550,24 @@ row('Vislor Turlough: declined, it stays mine and is not goaded', () => {
   check('mine, not goaded', !!v && !v.goad && !g.mustAttackNow(v), [v && v.goad]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Ms. Marvel, Kamala Khan: "Embiggen Fist — Whenever you cast a spell that targets a creature you control, draw a card. Until end of
+// turn, Ms. Marvel gains "Ms. Marvel's base power is equal to the number of cards in your hand."" (read/grant_ability.js base_power_q;
+// Game#_chars basePQ))
+console.log('Ms. Marvel: Giant Growth on her: draw a card; her base power is my hand size (+3 from Growth), counted again as the hand changes; back to her own after the turn');
+row('Ms. Marvel: base power equal to the cards in hand until end of turn', () => {
+  const H = mk({ me: ['Ms. Marvel, Kamala Khan', 'Giant Growth', 'Lightning Bolt', 'Ornithopter', 'Memnite', 'Forest', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mm = H.put('me:Ms. Marvel, Kamala Khan'); mm.sick = false;
+  const base = g.chars(mm).power;
+  ['Lightning Bolt', 'Ornithopter', 'Memnite', 'Forest'].forEach(n => H.put('me:' + n, 'hand'));
+  const hand0 = g.you.hand.length;
+  H.cast('me:Giant Growth', { pool: ['G'], aim: mm }); H.settle();
+  check('drew a card', g.you.hand.length === hand0 + 1, [hand0, g.you.hand.length, H.log(/draw|Marvel/i, 6)]);
+  check('her power is her hand size plus 3', g.chars(mm).power === g.you.hand.length + 3, [g.chars(mm).power, g.you.hand.length, base]);
+  const bolt = g.you.hand.find(o => o.def.name === 'Ornithopter'); g.move(bolt, 'graveyard'); g.dirty();
+  check('one card fewer in hand: one less power', g.chars(mm).power === g.you.hand.length + 3, [g.chars(mm).power, g.you.hand.length]);
+  H.turn('op', {});
+  check('after the turn she has her own power again', g.chars(mm).power === base, [g.chars(mm).power, base]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
