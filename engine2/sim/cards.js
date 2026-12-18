@@ -1540,6 +1540,9 @@ function finishDef(def) {
     // T149: "Whenever one or more <type> cards leave your graveyard ..." filed as ltb (Thran Vigil, Dredger's Insight): a card
     // leaving a graveyard is the leaves_graveyard event (read/trigger_leaves_graveyard.js), not a permanent leaving the battlefield
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'ltb' && /^whenever (?:one or more|an?) [a-z/ ]*cards? leaves? (?:your|an opponent's) graveyard\b/i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'leaves_graveyard', subject: null });
+    // T326 (Dutiful Knowledge Seeker): "Whenever one or more cards are put into a library from anywhere, …" filed as searches_library
+    // with its own words as the condition: Wan Shi Tong's mill-filed trigger (read/trigger_mill.js 'to_library')
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'searches_library' && /^whenever one or more cards are put into a library from anywhere, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'mill', subject: { all: true }, condition: null });
     // T344: "Whenever players finish voting, …" (701.38; Erestor of the Council, Model of Unity, Grudge Keeper) filed with no trigger:
     // the votes_finished event every seat hears when a vote ends (effects.js voteAt)
     // (Grudge Keeper, Model of Unity: filed as gains_ability_word_bonus)

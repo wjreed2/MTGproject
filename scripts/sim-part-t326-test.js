@@ -21118,5 +21118,35 @@ row('Foraging Wickermaw, a person pays {1}{G} through it: it becomes green', () 
   check('Wickermaw is green', JSON.stringify(fwCol(g, fw)) === '["G"]', fwCol(g, fw));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Dutiful Knowledge Seeker: a +1/+1 counter whenever one or more cards are put into a library from anywhere');
+const dkc = o => ((o.counters || {})['+1/+1'] || 0);
+row('Dutiful Knowledge Seeker: its {3} tucks a card from an opponent\'s graveyard: one counter', () => {
+  const H = mk({ me: ['Dutiful Knowledge Seeker'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const dk = H.put('me:Dutiful Knowledge Seeker'), lb = H.put('op:Lightning Bolt', 'graveyard'); H.settle();
+  const r = H.activate('me:Dutiful Knowledge Seeker', 0, { pool: ['C', 'C', 'C'], aim: lb }); H.settle();
+  check('Lightning Bolt on the bottom of op\'s library', !!r && lb.zone === 'library' && H.G('op').you.library[H.G('op').you.library.length - 1] === lb, [r, lb.zone]);
+  check('one +1/+1 counter', dkc(dk) === 1, [dk.counters, H.log(/Dutiful|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Dutiful Knowledge Seeker: an opponent\'s Brainstorm (two cards back in one resolution): one counter', () => {
+  const H = mk({ me: ['Dutiful Knowledge Seeker'], op: ['Brainstorm'], op2: [] }, { ai: true, cards });
+  const dk = H.put('me:Dutiful Knowledge Seeker'); H.settle();
+  H.cast('op:Brainstorm', { pool: ['U'], keepTurn: true }); H.settle();
+  check('one +1/+1 counter', dkc(dk) === 1, [dk.counters, H.log(/Brainstorm|Dutiful|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Dutiful Knowledge Seeker: two separate Brainstorms: two counters', () => {
+  const H = mk({ me: ['Dutiful Knowledge Seeker', 'Brainstorm'], op: [], op2: [] }, { ai: true, cards });
+  const dk = H.put('me:Dutiful Knowledge Seeker'); H.settle();
+  H.cast('me:Brainstorm', { pool: ['U'] }); H.settle();
+  H.put('me:Brainstorm', 'hand'); H.cast('me:Brainstorm', { pool: ['U'] }); H.settle();
+  check('two +1/+1 counters', dkc(dk) === 2, [dk.counters, H.log(/Brainstorm|Dutiful|counter/i, 8)]);
+});
+row('Dutiful Knowledge Seeker: Opt (a scry within the library, a draw) is no trigger', () => {
+  const H = mk({ me: ['Dutiful Knowledge Seeker', 'Opt'], op: [], op2: [] }, { ai: true, cards });
+  const dk = H.put('me:Dutiful Knowledge Seeker'); H.settle();
+  H.cast('me:Opt', { pool: ['U'] }); H.settle();
+  check('no counter from Opt\'s scry and draw', dkc(dk) === 0, [dk.counters, H.log(/Opt|scry|Dutiful/i, 6)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
