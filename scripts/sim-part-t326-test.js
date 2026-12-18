@@ -18640,5 +18640,20 @@ for (const how of ['untap', 'control']) row(`Coffin Queen: the returned creature
   }
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Mesmeric Sliver: "All Slivers have "When this permanent enters, you may fateseal 1."" (read/keyword.js SPECIAL.fateseal; read/reveal.js
+// look at the top card of target opponent's library; read/tuck.js that card to the bottom of that library))
+console.log("Mesmeric Sliver: enters: fateseal 1: op's top card (Craw Wurm) looked at and put on the bottom of op's library");
+row('Mesmeric Sliver: fateseal 1 as it enters', () => {
+  const H = mk({ me: ['Mesmeric Sliver'], op: ['Craw Wurm', 'Island'], op2: ['Island'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); g.pilot.chooseMay = () => true;
+  const L = o.you.library; const cw = H.put('op:Craw Wurm', 'library'); L.splice(L.indexOf(cw), 1); L.unshift(cw);
+  const n0 = L.length;
+  H.cast('me:Mesmeric Sliver', { pool: ['U', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  const tgt = /op2's library/.test(H.log(/bottom of/, 3).join(' ')) ? H.G('op2') : o;
+  check('op was the opponent chosen', tgt === o, H.log(/bottom of/, 3));
+  check('looked at one card and put it on the bottom of that library', H.log(/looks at 1 card/, 3).length === 1 && H.log(/puts the card on the bottom of op2?'s library/, 3).length === 1, H.log(/./, 6));
+  if (tgt === o) check('Craw Wurm is now the bottom card of op\'s library', L.indexOf(cw) === L.length - 1 && L.length === n0, [L.indexOf(cw), L.length, n0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

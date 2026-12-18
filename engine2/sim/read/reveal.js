@@ -163,7 +163,10 @@ function classify(e, rd, w0, at, a, def) {
   // finds (read/search_library.js reads the keyword's reminder)
   if (!w && /^transmute\b/.test(lc(at)) && listOf(a && a.effects, []).some(x => x !== e && x.op === 'search_library')) { const k = require('./keyword').kw(def, 'transmute'); if (k && !k.unread) return set('by', { by: 'search' }); }
   if (!w) return unread('(no words)');
-  w = w.replace(/^(?:then|and|if you do),? /, '').replace(/^then /, '').replace(/^you (?=look at the top )/, '');   // (T326: "You look at the top four cards …", Witness the Future)
+  w = w.replace(/^(?:then|and|if you do),? /, '').replace(/^then /, '').replace(/^you (?=look at the top )/, '');
+  // T326 (Mesmeric Sliver): "fateseal N" (701.29a: look at the top N cards of an opponent's library, any number to the bottom, the rest on
+  // top): the look at the target opponent's library the data files (read/tuck.js "put that card on the bottom of that library")
+  if (e.op === 'look_at' && e.target && e.target.who === 'target_opponent') w = w.replace(/^fateseal (?:1|one): look at the top card of an opponent's library$/, "look at the top card of target opponent's library");   // (T326: "You look at the top four cards …", Witness the Future)
   // T326 (Omnath, Locus of All): "If you don't reveal it, put it into your hand." filed as "put it into your hand, whether or not you
   // reveal it": the looked-at card (ctx.last) to its owner's hand (effects.js reveal 'last_to_hand')
   // T326 (Chancellor of the Spires): "You may reveal this card from your opening hand. If you do, at the beginning of the first

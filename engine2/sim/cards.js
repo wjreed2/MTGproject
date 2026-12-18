@@ -45,6 +45,7 @@ const KEYWORDS_MOOT = new Set([
   'adapt', 'amass', 'populate', 'conjure', 'venture into the dungeon', 'support', 'bolster', 'connive', 'incubate', 'discover',
   'learn', 'seek', 'role token', 'the ring tempts you', 'time travel', 'suspect', 'collect evidence', 'forage', 'endure',
   'behold', 'blight', 'double', 'triple', 'heal', 'recruit',   // (K8b: recruit, read/draw.js form 'recruit')
+  'fateseal',   // T326 (Mesmeric Sliver: read/keyword.js SPECIAL.fateseal, the look read/reveal.js reads)
   // ability words: the ability is in the card data on its own
   'landfall', 'magecraft', 'raid', 'morbid', 'threshold', 'delirium', 'metalcraft', 'constellation', 'heroic', 'battalion',
   'pack tactics', 'lieutenant', 'revolt', 'ferocious', 'formidable', 'hellbent', 'spell mastery', 'converge', 'domain', 'coven',
