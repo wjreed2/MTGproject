@@ -289,6 +289,13 @@ function classify(e, rd, w, at, def, a) {
   // are the next exile's (whose each_player, whole); this one is the permanent itself
   { const m5 = /^exile this (?:artifact|creature|enchantment|permanent) and all cards from all graveyards$/.exec(w), L = m5 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
     if (m5 && !lc(e.text) && f.or_self && nx && nx.op === 'exile' && nx.target && nx.target.who === 'each_player' && nx.target.object && nx.target.object.all && nx.target.object.zone === 'graveyard') return set('it', { it: 'self', alsoBattlefield: true }); }
+  // T326 (Diabolic Servitude: "When this enchantment leaves the battlefield, exile the creature put onto the battlefield with this
+  // enchantment."): the one its own return put there this time on the battlefield (effects.js reanimate putWith; read/trigger_leave.js linked)
+  if (/^exile the creature put onto the battlefield with (?:this (?:enchantment|artifact|creature|permanent)|~)$/.test(w) && a && a.trigger && /^(?:leaves_battlefield|ltb|leave_battlefield)$/.test(String(a.trigger.event || ''))) return set('put_with', {});
+  // T326 (Diabolic Servitude: "… dies, exile it and return this enchantment to its owner's hand"): the return is the bounce filed
+  // beside this exile (read/bounce.js self); this step is the exile of the card that died
+  { const L = a ? listOf(a.effects, []) : [];
+    if (/^exile it and return this (?:enchantment|artifact|creature|permanent) to its owner'?s hand$/.test(w) && a && a.trigger && /^(?:dies|leaves_battlefield|ltb)$/.test(String(a.trigger.event || '')) && L.some(x => x !== e && x.op === 'bounce')) w = 'exile it'; }
   if (/^(?:you may )?exile (?:it|that card|that creature)(?: from (?:your|its owner'?s|their) graveyard)?$/.test(w) && from !== 'library' && from !== 'hand' && from !== 'stack') {
     if (f.or_self) return set('it', { it: 'self', alsoBattlefield: true });
     // T189: a trigger about this permanent alone ("When this permanent is put into a graveyard from the battlefield, exile it"):

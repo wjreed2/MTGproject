@@ -145,6 +145,8 @@ function readHead1(text, def, ev) {
   // e2 (Havengul Mystery): "When the creature put onto the battlefield with ~ leaves the battlefield": the one its own return put
   // there (effects.js reanimate marks it putWith; fits() asks it is this source's, from this time on the battlefield)
   { const lm = /^when(?:ever)? the creature put onto the battlefield with (.+?) leaves the battlefield\b/.exec(l); if (lm && (/^(?:~|this [a-z]+)$/.test(lm[1]) || names(def).includes(lm[1]) || lc(String((def && def.name) || '')).split(' // ').includes(lm[1]))) return { hear: ['ltb'], linked: true, n: 1, adj: {} }; }
+  // T326 (Diabolic Servitude): "When the creature put onto the battlefield with this enchantment dies": the same link, heard as it dies
+  { const lm = /^when(?:ever)? the creature put onto the battlefield with (.+?) dies\b/.exec(l); if (lm && (/^(?:~|this [a-z]+)$/.test(lm[1]) || names(def).includes(lm[1]))) return { hear: ['dies'], linked: true, n: 1, adj: {} }; }
   const rd = { n: 1, adj: {} };
   // "When you cycle this card and when this creature dies", "When this artifact enters and when you sacrifice it"
   // (T326 day C: "Whenever an opponent casts a spell during your turn and when this creature dies", Voice of Resurgence: the cast

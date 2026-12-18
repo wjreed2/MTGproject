@@ -17629,5 +17629,183 @@ row("Vivien's Stampede: a card for each player dealt combat damage, drawn in the
   check('two cards drawn at the postcombat main', h0 != null && h1 === h0 + 2, [h0, h1, H.log(/Stampede|draw|main phase/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Kinsbaile Aspirant, Lys Alana Dignitary, Mudbutton Cursetosser: "As an additional cost to cast this spell, behold a <type> or pay
+// {2}." (read/cost.js BEHOLD orPay; Game#castable beholdWay: the behold when there is one, else {2} more))
+console.log('behold a <type> or pay {2}: beholds a card in hand / a permanent; with neither, {2} more');
+row('Kinsbaile Aspirant: a Kithkin card in hand beheld (revealed), cast for {W}', () => {
+  const H = mk({ me: ['Kinsbaile Aspirant', 'Goldmeadow Harrier'], op: [] }, { ai: true, cards });
+  H.put('me:Goldmeadow Harrier', 'hand');
+  H.cast('me:Kinsbaile Aspirant', { pool: ['W'] });
+  check('beholds Goldmeadow Harrier', H.log(/beholds Goldmeadow Harrier/).length === 1, H.log(/./, 8));
+  check('on the battlefield', H.G('me').bf.some(o => o.def.name === 'Kinsbaile Aspirant'), H.log(/./, 6));
+  check('Goldmeadow Harrier still in hand', H.G('me').you.hand.some(o => o.def.name === 'Goldmeadow Harrier'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Mudbutton Cursetosser: a Goblin on the battlefield beheld, cast for {B}', () => {
+  const H = mk({ me: ['Mudbutton Cursetosser', 'Goblin Piker'], op: [] }, { ai: true, cards });
+  H.put('me:Goblin Piker'); H.settle();
+  H.cast('me:Mudbutton Cursetosser', { pool: ['B'] });
+  check('beholds Goblin Piker', H.log(/beholds Goblin Piker/).length === 1, H.log(/./, 8));
+  check('on the battlefield', H.G('me').bf.some(o => o.def.name === 'Mudbutton Cursetosser'), H.log(/./, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Lys Alana Dignitary: no Elf to behold: {2} more, {3}{G} paid', () => {
+  const H = mk({ me: ['Lys Alana Dignitary', 'Grizzly Bears'], op: [] }, { ai: true, cards });
+  const g = H.G('me');
+  check('not cast with {1}{G} alone', H.cast('me:Lys Alana Dignitary', { pool: ['G', 'C'] }) === null && H.G('me').you.hand.some(o => o.def.name === 'Lys Alana Dignitary'));
+  H.cast('me:Lys Alana Dignitary', { pool: ['G', 'C', 'C', 'C'] });
+  check('pays {2} instead of beholding', H.log(/pays \{2\} instead of beholding an elf/).length === 1, H.log(/./, 8));
+  check('on the battlefield', H.G('me').bf.some(o => o.def.name === 'Lys Alana Dignitary'), H.log(/./, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Kindle the Inner Flame: "Flashback—{1}{R}, Behold three Elementals." (cards.js parseOptCost kind 'behold'; Game#optPartsOk /
+// #payOptParts: three different Elementals, hand cards revealed, nothing moves))
+console.log('Kindle the Inner Flame: flashback with three Elementals beheld; two are not enough');
+row('Kindle the Inner Flame: flashback {1}{R} and behold three Elementals (two in hand, one on the battlefield)', () => {
+  const H = mk({ me: ['Kindle the Inner Flame', 'Air Elemental', 'Fire Elemental', 'Earth Elemental', 'Hill Giant'], op: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Hill Giant'); H.put('me:Earth Elemental'); H.put('me:Air Elemental', 'hand'); H.put('me:Fire Elemental', 'hand'); H.put('me:Kindle the Inner Flame', 'graveyard'); H.settle();
+  const r = H.cast('me:Kindle the Inner Flame', { from: 'graveyard', mode: 'flashback', pool: ['R', 'C'] });
+  check('cast from the graveyard', !!r, H.skips());
+  check('beholds the three Elementals', H.log(/beholds (Air|Fire|Earth) Elemental, (Air|Fire|Earth) Elemental, (Air|Fire|Earth) Elemental/).length === 1, H.log(/./, 10));
+  const tg = (/targeting (.+)$/.exec(H.log(/targeting /, 1)[0] || '') || [])[1], tk = g.bf.find(o => o.isToken && o.def.name === tg);
+  check('a hasty token copy of the target', !!tk && g.hasKw(tk, 'haste'), H.log(/./, 10));
+  check('the Elementals stay where they were', g.you.hand.filter(o => /Elemental$/.test(o.def.name)).length === 2 && g.bf.some(o => o.def.name === 'Earth Elemental'));
+  check('Kindle exiled', g.you.exile.some(o => o.def.name === 'Kindle the Inner Flame'), H.log(/./, 10));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Kindle the Inner Flame: only two Elementals: no flashback', () => {
+  const H = mk({ me: ['Kindle the Inner Flame', 'Air Elemental', 'Fire Elemental', 'Hill Giant'], op: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Hill Giant'); H.put('me:Air Elemental', 'hand'); H.put('me:Fire Elemental', 'hand'); H.put('me:Kindle the Inner Flame', 'graveyard'); H.settle();
+  check('not cast', H.cast('me:Kindle the Inner Flame', { from: 'graveyard', mode: 'flashback', pool: ['R', 'C'] }) === null && g.you.graveyard.some(o => o.def.name === 'Kindle the Inner Flame'));
+});
+// (The Wondrous Wasp: "Wasp's Sting — When ~ enters, tap up to one target creature. It loses all abilities for as long as ~ remains
+// on the battlefield." (read/ability_word.js lineUnread: the loss's own duration, read/restriction.js loses_abilities))
+console.log("The Wondrous Wasp: Serra Angel tapped and without flying or vigilance while the Wasp remains");
+row("The Wondrous Wasp: the target tapped, its abilities gone until the Wasp leaves", () => {
+  const H = mk({ me: ['The Wondrous Wasp'], op: ['Serra Angel'] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op'); const sa = H.put('op:Serra Angel'); H.settle();
+  H.cast('me:The Wondrous Wasp', { pool: ['U', 'U', 'U', 'U', 'U'], aim: sa });
+  check('Serra Angel tapped', sa.tapped === true, H.log(/./, 6));
+  check('no flying, no vigilance', !h.hasKw(sa, 'flying') && !h.hasKw(sa, 'vigilance'), H.log(/./, 6));
+  const w = g.bf.find(o => o.def.name === 'The Wondrous Wasp'); g.move(w, 'graveyard'); g.flush(); H.settle();
+  check('the Wasp gone: flying back', h.hasKw(sa, 'flying') && h.hasKw(sa, 'vigilance'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Futurist Operative: "As long as this creature is tapped, it's a Human Citizen with base power and toughness 1/1 and can't be
+// blocked." (read/change_type.js: the "can't be blocked" the restriction filed beside it))
+console.log('Futurist Operative: its own size untapped; tapped (attacking), a 1/1 Human Citizen that cannot be blocked');
+row('Futurist Operative: tapped, a 1/1 Human Citizen that cannot be blocked; untapped, its own size', () => {
+  const H = mk({ me: ['Futurist Operative'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op'); const fo = H.put('me:Futurist Operative'); fo.sick = false; const gb = H.put('op:Grizzly Bears'); H.settle();
+  const base = fo.def.basePower;
+  check('untapped: its own power, not a Citizen', g.chars(fo).power === base && !require('../engine2/sim/filter').hasSub(g, fo, 'citizen'), [g.chars(fo).power]);
+  fo.tapped = true; g.dirty(); H.settle();
+  check('tapped: 1/1 Human Citizen', g.chars(fo).power === 1 && g.chars(fo).toughness === 1 && require('../engine2/sim/filter').hasSub(g, fo, 'citizen') && require('../engine2/sim/filter').hasSub(g, fo, 'human'), [g.chars(fo).power]);
+  fo.tapped = false; g.dirty(); H.settle();
+  const l0 = h.you.life;
+  H.turn('me', { attack: [['me:Futurist Operative', 'op']] }, { op: { blocks: { 'op:Grizzly Bears': 'me:Futurist Operative' } } });
+  check('attacking (tapped): not blocked, 1 damage', h.you.life === l0 - 1, [l0, h.you.life, H.log(/Futurist|block/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Lo and Li, Royal Advisors: "Whenever an opponent discards a card or mills one or more cards, put a +1/+1 counter on each Advisor
+// you control." (the data's two records: read/trigger_discard.js and read/trigger_mill.js, the mill half once per batch))
+console.log('Lo and Li: an opponent mills four (one counter), discards a card (one more)');
+row('Lo and Li, Royal Advisors: a counter for an opponent\'s mill and for a discard', () => {
+  const H = mk({ me: ['Lo and Li, Royal Advisors'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op'); const ll = H.put('me:Lo and Li, Royal Advisors'); ll.sick = false; H.settle();
+  const cnt = () => (ll.counters && ll.counters['+1/+1']) || 0;
+  const r = H.activate('me:Lo and Li, Royal Advisors', 0, { pool: ['U', 'C', 'C'], aim: 'player:op' });
+  const opMilled = h.you.graveyard.length >= 4;
+  check('op milled four: one counter', !!r && opMilled && cnt() === 1, [r, h.you.graveyard.length, cnt(), H.log(/./, 6)]);
+  const c = h.you.hand[0] || h.you.library[0]; if (c.zone !== 'hand') { h.move(c, 'hand'); h.flush(); }
+  h.discard(c); H.settle();
+  check('op discards a card: one more', cnt() === 2, [cnt(), H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Tetsuo, Imperial Champion: "Whenever Tetsuo attacks, if it's equipped, choose one — • Tetsuo deals damage equal to the greatest
+// mana value among Equipment attached to it to any target. • You may cast an instant or sorcery spell from your hand with mana
+// value less than or equal to the greatest mana value among Equipment attached to Tetsuo without paying its mana cost."
+// (read/amount.js equipMaxMv; read/play_from_zone.js mvAmt))
+console.log('Tetsuo with Loxodon Warhammer (mana value 3): 3 damage; or Divination (3) cast free');
+for (const mode of [0, 1]) row(`Tetsuo, Imperial Champion: equipped with a mana value 3 Equipment, mode ${mode + 1}`, () => {
+  const H = mk({ me: ['Tetsuo, Imperial Champion', 'Loxodon Warhammer', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op'); const te = H.put('me:Tetsuo, Imperial Champion'); te.sick = false; const wh = H.put('me:Loxodon Warhammer'); wh.attachedTo = te; g.dirty();
+  H.put('me:Divination', 'hand'); H.settle();
+  g.pilot.chooseModes = () => [mode];
+  const hand0 = g.you.hand.length, l0 = h.you.life, pw = g.chars(te).power;
+  H.turn('me', { attack: [['me:Tetsuo, Imperial Champion', 'op']] }, { op: { blocks: {} } });
+  if (mode === 0) check('3 damage from the trigger to op (and the combat damage)', h.you.life === l0 - pw - 3, [l0, pw, h.you.life]);
+  else {
+    check('Divination cast without paying its mana cost', H.log(/cast Divination/, 30).length === 1 && g.you.graveyard.some(o => o.def.name === 'Divination'), H.log(/Divination|Tetsuo/, 10));
+    check('two cards drawn for it', g.you.hand.length >= hand0 - 1 + 2, [hand0, g.you.hand.length]);
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Telemin Performance: "Target opponent reveals cards from the top of their library until they reveal a creature card. That player
+// puts all noncreature cards revealed this way into their graveyard, then you put the creature card onto the battlefield under your
+// control." (read/reveal.js 'until' aim; read/mill.js 'rest_but_hit'; read/reanimate.js 'reveal_hit'))
+console.log("Telemin Performance: op's Shock and Island to the graveyard, op's Grizzly Bears onto my battlefield");
+row("Telemin Performance: the noncreature cards to op's graveyard, the creature under my control", () => {
+  const H = mk({ me: ['Telemin Performance'], op: ['Shock', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op');
+  const lib = h.you.library, take = n => { const o = H.find('op:' + n); if (o.zone !== 'library') { h.move(o, 'library'); h.flush(); } lib.splice(lib.indexOf(o), 1); return o; };
+  const sh = take('Shock'), gb = take('Grizzly Bears'), isl = lib.find(x => x.def.isLand); lib.splice(lib.indexOf(isl), 1);
+  lib.unshift(sh, isl, gb);
+  const gy0 = h.you.graveyard.length;
+  H.cast('me:Telemin Performance', { pool: ['U', 'U', 'U', 'C', 'C'], aim: 'player:op' });
+  check('Grizzly Bears on my battlefield', g.bf.some(o => o.def.name === 'Grizzly Bears'), H.log(/./, 10));
+  check("Shock and the land in op's graveyard", h.you.graveyard.length === gy0 + 2 && h.you.graveyard.some(o => o.def.name === 'Shock'), [gy0, h.you.graveyard.map(o => o.def.name)]);
+  check("op's library two cards shorter plus the Bears", !h.you.library.includes(gb) && !h.you.library.includes(sh));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Boneyard Mycodrax: "Scavenge {4}{B}" printed, no graveyard ability in the card data: cards.js scavengeRecord builds it)
+console.log("Boneyard Mycodrax: in the graveyard with three other creature cards: scavenge puts three +1/+1 counters");
+row('Boneyard Mycodrax: scavenge {4}{B} from the graveyard, counters equal to its power (other creature cards there)', () => {
+  const H = mk({ me: ['Boneyard Mycodrax', 'Grizzly Bears', 'Hill Giant', 'Gray Ogre', 'Memnite'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mm = H.put('me:Memnite');
+  for (const n of ['Grizzly Bears', 'Hill Giant', 'Gray Ogre']) H.put('me:' + n, 'graveyard');
+  const bm = H.put('me:Boneyard Mycodrax', 'graveyard'); H.settle();
+  const rec = (bm.def.gyAbilities || [])[0]; check('a scavenge ability in the graveyard', !!rec);
+  if (!rec) return;
+  const was = H.t.active; H.t.active = g; for (const m of 'BCCCC') g.you.pool.push(m);
+  H.ans.target = 'Memnite'; const info = g.graveyardActivatable(bm, rec); check('activatable', !!info);
+  if (info) { g.activateFromGraveyard(bm, rec, info); H.settle(); }
+  g.you.pool.length = 0; H.t.active = was;
+  check('Boneyard Mycodrax exiled', bm.zone === 'exile', bm.zone);
+  const n = g.bf.filter(o => (o.counters || {})['+1/+1']).map(o => o.counters['+1/+1']);
+  check('three +1/+1 counters went on a creature', n.includes(3), g.bf.filter(o => o.counters).map(o => o.def.name + ' ' + JSON.stringify(o.counters)));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Diabolic Servitude: "When the creature put onto the battlefield with this enchantment dies, exile it and return this enchantment
+// to its owner's hand." (read/trigger_leave.js linked, heard as it dies: effects.js reanimate putWith))
+console.log('Diabolic Servitude: Hill Giant returned; another creature dying does nothing; Hill Giant dying: exiled, Servitude to hand');
+row('Diabolic Servitude: the creature it returned dies: exiled, the enchantment back to hand', () => {
+  const H = mk({ me: ['Diabolic Servitude', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Hill Giant', 'graveyard'); const gb = H.put('me:Gray Ogre'); H.settle();
+  H.cast('me:Diabolic Servitude', { pool: ['B', 'C', 'C', 'C'] });
+  const hg = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('Hill Giant returned', !!hg, H.log(/./, 8));
+  g.destroy(gb); H.settle();
+  check('Gray Ogre dying: Servitude stays', g.bf.some(o => o.def.name === 'Diabolic Servitude') && g.you.graveyard.some(o => o.def.name === 'Gray Ogre'));
+  if (!hg) return;
+  g.destroy(hg); H.settle();
+  check('Hill Giant exiled', g.you.exile.some(o => o.def.name === 'Hill Giant'), H.log(/./, 8));
+  check('Diabolic Servitude back in hand', g.you.hand.some(o => o.def.name === 'Diabolic Servitude'), H.log(/./, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Diabolic Servitude: the enchantment leaves: the creature it returned exiled, another creature not', () => {
+  const H = mk({ me: ['Diabolic Servitude', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Hill Giant', 'graveyard'); H.put('me:Gray Ogre'); H.settle();
+  H.cast('me:Diabolic Servitude', { pool: ['B', 'C', 'C', 'C'] });
+  const ds = g.bf.find(o => o.def.name === 'Diabolic Servitude'); check('Hill Giant returned', g.bf.some(o => o.def.name === 'Hill Giant'));
+  g.destroy(ds); H.settle();
+  check('Hill Giant exiled', g.you.exile.some(o => o.def.name === 'Hill Giant'), H.log(/./, 8));
+  check('Gray Ogre stays', g.bf.some(o => o.def.name === 'Gray Ogre'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

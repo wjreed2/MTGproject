@@ -328,6 +328,8 @@ function family(s) {
   if (/^(?:for each )?suspended cards? you own and each (other )?permanent you control with a time counter on it$/.test(s)) return { what: 'suspTime', other: /\beach other permanent\b/.test(s) };
   // T99: 'the greatest mana value among cards in exile' (Ulamog, the Defiler): every player's exile, the largest (0 with none)
   if (/^the greatest mana value among cards in exile$/.test(s)) return { what: 'exileMaxMv' };
+  // T326: "the greatest mana value among Equipment attached to it" (Tetsuo, Imperial Champion): the source's Equipment, the largest (0 with none)
+  if (/^(?:equal to )?the greatest mana value among equipment attached to (?:it|~|this creature)$/.test(s)) return { what: 'equipMaxMv' };
   // T194: 'the greatest mana value of a commander you / they own on the battlefield or in the command zone' (Visions of Dominance,
   // Imposing Grandeur): that player's commanders now in either zone, the largest (0 with none); 'they' is the player the effect
   // is about (ctx.tpNow: effects.js drawCount sets it per seat for perPlayer amounts)
@@ -1022,6 +1024,7 @@ const OWN = [
   r => r.what === 'count' && (r.count === 'oppMax' || (r.count === 'step' && r.step === 'drawn') || r.count === 'attackingThem'),   // T6
   r => r.what === 'pow2',   // T6
   r => r.what === 'exileMaxMv',   // T99
+  r => r.what === 'equipMaxMv',   // T326 (Tetsuo, Imperial Champion: filter.js, the source's Equipment)
   r => r.what === 'suspTime',   // T326 (Rose Tyler)
   r => r.what === 'speed' || r.what === 'kicked',   // T139
   r => (r.what === 'count' && (r.count === 'pp' || r.count === 'named' || r.count === 'distinct')) || r.what === 'colours' || (r.what === 'sum' && !r.unread),   // T47 (filter.js ownAmount)
