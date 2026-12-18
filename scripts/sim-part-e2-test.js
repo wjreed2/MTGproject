@@ -4079,6 +4079,29 @@ row('Thunderbolts Conspiracy', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Warren Torchmaster: beginning of combat on your turn, you may blight 1; when you do, target creature gains haste until end of turn');
+for (const yes of [true, false]) row('Warren Torchmaster, ' + (yes ? 'blights' : 'declines'), () => {
+  const H = mk({ me: ['Warren Torchmaster', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Warren Torchmaster'); const gi = H.put('me:Hill Giant'); gi.sick = true;
+  g.pilot.chooseMay = () => yes;
+  H.turn('me');
+  const blighted = g.bf.filter(o => ((o.counters || {})['-1/-1'] || 0) > 0).length;
+  check(yes ? 'a -1/-1 counter on a creature I control' : 'no counter', blighted === (yes ? 1 : 0), [blighted, H.log(/Torchmaster|blight|-1\/-1/i, 6)]);
+  check(yes ? 'then a creature gains haste' : 'no haste', yes ? H.log(/haste/i, 20).length > 0 : H.log(/gains haste/i, 20).length === 0, H.log(/haste|Torchmaster/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Weapons Vendor: beginning of combat on your turn, if you control an Equipment, you may pay {1}; when you do, attach target Equipment you control to target creature you control');
+for (const yes of [true, false]) row('Weapons Vendor, ' + (yes ? 'pays' : 'declines'), () => {
+  const H = mk({ me: ['Weapons Vendor', 'Bonesplitter', 'Hill Giant', 'Wastes'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Weapons Vendor'); const b = H.put('me:Bonesplitter'); H.put('me:Hill Giant');
+  g.pilot.chooseMay = () => yes; g.pilot.chooseMayPay = () => yes;
+  H.put('me:Wastes');
+  H.turn('me');
+  check(yes ? 'Bonesplitter is attached to a creature I control' : 'Bonesplitter stays unattached', yes ? !!b.attachedTo && g.bf.includes(b.attachedTo) && g.isCreature(b.attachedTo) : !b.attachedTo, [b.attachedTo && b.attachedTo.def.name, H.log(/Vendor|Bonesplitter|attach|pays/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

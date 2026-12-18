@@ -856,7 +856,13 @@ function checkFace(face, oracle, kwNames) {
       // control"): read/reanimate.js whenFight; effects.js reanimate runs the data's fight sub only when a card came back, its
       // target picked as it resolves. Read on a JSON copy. Proven: scripts/sim-part-t326-test.js (removed in response: no fight).
       const rfxFight = all.some(x => { if (!x || x.op !== 'reanimate' || !(x.sub || []).some(y => y && y.op === 'fight')) return false; try { const b = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(x); if (i < 0) return false; const r = require(path.join(ROOT, 'engine2', 'sim', 'read', 'reanimate')).read(b.effects[i], b, {}); return !!r && !r.unread && r.whenFight === true; } catch (_) { return false; } });
-      if (rm && !rfx && !rfxFight && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
+      // e2 (17 Dec): two shapes cards.js / read/branch.js rebuild into the reflexive branch the engine plays (603.12): the one effect
+      // whose own words begin "you may pay {N}. When you do, …" (cards.js payWhenBranch: Weapons Vendor), and a branch whose
+      // condition is only the action ("you may blight 1") while the ability's words go on ". When you do," (read/branch.js
+      // actWhen: Warren Torchmaster). Read on JSON copies. Proven: scripts/sim-part-e2-test.js (the target chosen after the action).
+      const rfxBuilt = all.some(x => x && x.op !== 'branch' && !x.condition && /^you may pay ((?:\{[^}]+\})+)\. when you do, /i.test(String(x.text || '').trim()) && !/\{x\}/i.test(String(x.text || '').split('.')[0]))
+        || all.some(x => { if (!x || x.op !== 'branch') return false; try { const c = JSON.parse(JSON.stringify(x)); return RB.actWhen(c, a) && !!RB.reflexAct(c); } catch (_) { return false; } });
+      if (rm && !rfx && !rfxFight && !rfxBuilt && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
         W('reflexive_lost', `"when you do, ${rm[1].slice(0, 60)}" but the data has no "when you do" branch: its target is chosen as the ability goes on the stack, before the action (603.12)`); }
     // the trigger event
     const ev = a.trigger && a.trigger.event;
