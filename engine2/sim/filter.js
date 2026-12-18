@@ -3412,7 +3412,9 @@ function condition(g, cond, ctx) {
     // P27: "if it had …": a permanent that left is read as it last existed (its last known counters, 603.10a)
     const lastCs = o => (o.zone === 'battlefield' ? o.counters : (o.lastCounters || o.counters)) || {};
     if (!!W(119) && about) return !Object.values(lastCs(about)).some(v => v > 0);
-    { const hk = W(192); if (hk && about) { const n = lastCs(about)[hk[2]] || 0, need = { no: 0, a: 1, an: 1, 'one or more': 1, 'two or more': 2, 'three or more': 3 }[hk[1]]; return hk[1] === 'no' ? n === 0 : n >= need; } }
+    // (T326, Reyhan, Last of the Abzan: "if it had one or more +1/+1 counters on it, you may put that many …": the count it had is
+    // the "that many" of the steps under it, ctx.amount, carried)
+    { const hk = W(192); if (hk && about) { const n = lastCs(about)[hk[2]] || 0, need = { no: 0, a: 1, an: 1, 'one or more': 1, 'two or more': 2, 'three or more': 3 }[hk[1]]; const ok = hk[1] === 'no' ? n === 0 : n >= need; if (ok && hk[1] !== 'no' && ctx) ctx.amount = n; return ok; } }
     // "If it had counters on it" (The Ozolith, Scolding Administrator, Host of the Hereafter): the permanent that left, as it
     // last existed on the battlefield (its last known counters).
     if (!!W(120) && about) return Object.values((about.zone === 'battlefield' ? about.counters : about.lastCounters || about.counters) || {}).some(v => v > 0);
