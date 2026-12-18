@@ -4202,6 +4202,22 @@ row('Frodo, Determined Hero', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Crooked Scales: flip; win: destroy target creature an opponent controls; lose: destroy target creature you control unless you pay {3} and repeat');
+for (const k of ['win', 'lose_pay_win', 'lose_decline']) row('Crooked Scales, ' + k, () => {
+  const H = mk({ me: ['Crooked Scales', 'Craw Wurm'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Crooked Scales'); const cw = H.put('me:Craw Wurm'), hg = H.put('op:Hill Giant'); H.settle();
+  const seq = k === 'win' ? [0.1] : k === 'lose_pay_win' ? [0.9, 0.1] : [0.9]; let i = 0; const r0 = g.rng.bind(g); g.rng = () => (i < seq.length ? seq[i++] : r0());
+  if (k === 'lose_decline') { g.isHuman = true; g.pilot.chooseMayPay = () => false; }
+  g.pilot.chooseEnemyTargets = (gg, c) => c.filter(o => o === hg); 
+  const ok = H.activate('me:Crooked Scales', 0, { pool: ['C', 'C', 'C', 'C', 'C', 'C', 'C'] });
+  if (k === 'lose_decline') g.isHuman = false;
+  check('activated', !!ok, H.log(/Scales|target/i, 6));
+  if (k === 'win') check('won: the Hill Giant is destroyed, the Wurm stays', hg.zone === 'graveyard' && cw.zone === 'battlefield', [hg.zone, cw.zone, H.log(/flip|destroy|Giant|Wurm/i, 6)]);
+  if (k === 'lose_pay_win') check('lost, paid {3}, won: the Giant destroyed, the Wurm stays', hg.zone === 'graveyard' && cw.zone === 'battlefield' && H.log(/pays \{3\} and repeats/, 6).length === 1, [hg.zone, cw.zone, H.log(/flip|pays|destroy/i, 8)]);
+  if (k === 'lose_decline') check('lost, no payment: my Craw Wurm destroyed, the Giant stays', cw.zone === 'graveyard' && hg.zone === 'battlefield', [hg.zone, cw.zone, H.log(/flip|pays|destroy/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -136,6 +136,14 @@ function classify(e, rd, w0, at, def, a, own) {
     if (om && ty && (ty === om[1] || ty === om[2]) && (w === 'destroy all ' + om[1] + 's or all ' + om[2] + 's' || /^[a-z]+s destroyed this way can'?t be regenerated$/.test(w))) w = 'destroy all ' + ty + 's' + (ty === om[3] ? ". they can't be regenerated" : ''); }
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // e2 (Crooked Scales): the flip's own wordless "If you win the flip" destroy is the sentence that says so, not the last one
+  if (!own && cond === 'if you win the flip' && who === 'any' && f.controller === 'opp' && /\bflip a coin\. if you win the flip, destroy target creature an opponent controls\. if you lose the flip, destroy target creature you control unless you pay (?:\{\d+\})+ and repeat this process\.?$/.test(at || '')) { w = 'destroy target creature an opponent controls'; rd.words = w; }
+  // e2 (Crooked Scales): "If you lose the flip, destroy target creature you control unless you pay {3} and repeat this process.":
+  // the target is chosen with the ability's other one; paying flips again (effects.js destroy repeatPay: a win runs the flip's
+  // own "If you win the flip" destroy, a loss asks again)
+  { const rm = /^destroy target creature you control unless you pay ((?:\{\d+\})+) and repeat this process$/.exec(w);
+    if (rm && who === 'you' && /\bflip a coin\. if you win the flip, destroy target creature an opponent controls\. if you lose the flip, /.test(at || '') && (a && (a.effects || []).some(x => x && x.op === 'flip_coin')))
+      return set('permanent', { repeatPay: rm[1].toUpperCase(), may: false, upTo: false, noRegen: false, youOwn: false, theirs: false, targeted: true }); }
   // T326: a granted ability naming the permanent that grants it ("Enchanted creature … has '{T}: … destroy Heliod's
   // Punishment.'", the data's target "the granting Aura"): that permanent (Game#grantedAbilities rec.granter)
   if (/^the granting (?:aura|equipment|permanent)$/.test(lc(f.text)) && def && def.name && w.replace(/[."]+$/, '').replace(/^(?:then )?/, '').replace(e.condition && e.condition.text ? lc(e.condition.text) + ', ' : '\u0000', '') === 'destroy ' + lc(def.name)) return set('granter');

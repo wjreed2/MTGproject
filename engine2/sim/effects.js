@@ -2738,6 +2738,23 @@ const OPS = {
     // P13: every wording decision is read/destroy.js's (e.rd); this reads fields only.
     const rd = rdDestroy(e, ctx);
     if (rd.form === 'unread') return skip(g, ctx, 'destroy not read: ' + rd.unread);
+    // e2 (Crooked Scales: read/destroy.js repeatPay): "destroy target creature you control unless you pay {3} and repeat this process":
+    // each payment flips again; a win runs the flip's own "If you win the flip" destroy (its target, chosen with this one), a loss
+    // asks again; no payment, and this creature of yours is destroyed (the person is asked; the AI pays while its creature is
+    // worth more than the {3})
+    if (rd.repeatPay && !ctx.announcing) {
+      const effsOf = a => (a && a.effects) || [];
+      const flip = (effsOf(ctx.rec && ctx.rec.a).concat(...((ctx.src && ctx.src.def.abilities) || []).filter(a => effsOf(a).some(x => x && x.op === 'branch' && (x.sub || []).some(y => y && y.op === 'destroy' && /repeat this process/i.test(y.text || '')))).map(effsOf))).find(x => x && x.op === 'flip_coin');
+      const mine = [].concat((ctx.picked && ctx.picked.get(e)) || []).find(o => o && o.zone === 'battlefield');
+      for (let i = 0; i < 30 && flip && mine; i++) {
+        const plan = g.planPay(parseCost(rd.repeatPay));
+        const want = !!plan && (g.isHuman && g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: rd.repeatPay, life: 0 }) : (mine.def.mv || 0) > 3);
+        if (!want) break;
+        g.pay(plan); g.note(`    pays ${rd.repeatPay} and repeats the process`);
+        const c = F.flipCoins(g, ctx, ctx.src, {});
+        if (!c.lost) { run(g, flip.sub || [], ctx); return true; }
+      }
+    }
     if (rd.form === 'by') return false;                                     // totem armor's own words: Game#umbraSave does it
     if (rd.form === 'bend_piles') {   // T326 (Bend or Break; read/destroy.js): each player's own two piles, an opponent of theirs picks the one destroyed, the other tapped
       if (ctx.announcing) return false;
