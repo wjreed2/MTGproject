@@ -18586,5 +18586,20 @@ row("Lich's Mirror: a loss replaced once", () => {
   check('without the Mirror, the next loss is a loss', g.eliminated, [g.eliminated, g.bf.map(o => o.def.name)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Lucius the Eternal: "Armour of Shrieking Souls — When Lucius the Eternal dies, exile it and choose target creature an opponent
+// controls. When that creature leaves the battlefield, return this card from exile to the battlefield under its owner's control."
+// (read/reanimate.js exiled_self_ltb; read/choose.js by reanimate))
+console.log("Lucius the Eternal: dies: exiled, op's Hill Giant chosen; Hill Giant destroyed: Lucius returns to my battlefield");
+row('Lucius the Eternal: back when the chosen creature leaves', () => {
+  const H = mk({ me: ['Lucius the Eternal'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const lu = H.put('me:Lucius the Eternal'), hg = H.put('op:Hill Giant'); H.settle();
+  g.destroy(lu); g.flush(); H.settle();
+  const inEx = g.you.exile.some(x => x.def.name === 'Lucius the Eternal');
+  check('Lucius exiled as it dies', inEx, [lu.zone, H.log(/Lucius|exile|choose/i, 6)]);
+  check('not back yet', !g.bf.some(x => x.def.name === 'Lucius the Eternal'));
+  o.destroy(hg); o.flush(); H.settle();
+  check('Hill Giant left: Lucius returns to my battlefield', g.bf.some(x => x.def.name === 'Lucius the Eternal') && !g.you.exile.some(x => x.def.name === 'Lucius the Eternal'), [H.log(/Lucius|returns/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

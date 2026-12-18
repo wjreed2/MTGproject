@@ -144,6 +144,10 @@ function read(e, a, def, cl) {
   if (e.op === 'return_from_gy' && e.zone_from === 'graveyard' && /^each player shuffles their hand and graveyard into their library$/.test(lc(words)) && !(a && (a.effects || []).some(x => x && x !== e && x.op === 'tuck'))) { Object.assign(rd, { form: 'hand_gy_each', to: 'library' }); return rd; }
   // T326 (Death or Glory): "Separate all creature cards in your graveyard into two piles. Exile the pile of an opponent's choice and
   // return the other to the battlefield." (effects.js gyReturn 'gy_piles'; the exile is this one's: read/exile.js 'by')
+  // T326 (Lucius the Eternal): "When ~ dies, exile it and choose target creature an opponent controls. When that creature leaves the
+  // battlefield, return this card from exile to the battlefield under its owner's control.": a delayed trigger linked to the chosen
+  // creature (effects.js gyReturn 'exiled_self_ltb'; the choice is its target: read/choose.js by reanimate)
+  if (e.op === 'reanimate' && e.condition && /^when that creature leaves the battlefield$/i.test(String(e.condition.text || '').trim()) && /^return this card from exile to the battlefield under its owner'?s control$/.test(lc(words)) && /\bwhen [^.]* dies, exile it and choose target creature an opponent controls\. when that creature leaves the battlefield, return this card from exile to the battlefield under its owner'?s control\b/.test(lc(a && a.text))) { Object.assign(rd, { form: 'exiled_self_ltb', to: 'battlefield', condRead: true }); return rd; }
   if (e.op === 'reanimate' && /^return the other to the battlefield$/.test(lc(words)) && /^separate all creature cards in your graveyard into two piles\. exile the pile of an opponent'?s choice and return the other to the battlefield\.?$/.test(lc(a && a.text))) { Object.assign(rd, { form: 'gy_piles', to: 'battlefield' }); return rd; }
   // T326 (Skyship Weatherlight): "Choose a card at random that was exiled with <this>. Put that card into its owner's hand.": one of
   // the cards linked to this source (607.2a, obj.exiledWith: read/search_library.js rd.link), at random (effects.js gyReturn 'exiled_random')

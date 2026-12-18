@@ -10051,6 +10051,16 @@ const OPS = {
       g.note(`    piles: ${a0.map(o => o.def.name).join(', ') || '(none)'} / ${b0.map(o => o.def.name).join(', ') || '(none)'}; ${h.name} keeps ${keep.map(o => o.def.name).join(', ') || 'the empty pile'} able to attack`);
       return true;
     }
+    // T326 (Lucius the Eternal; read/choose.js 'link_target'): a target creature an opponent controls, chosen as the trigger goes on the
+    // stack; the delayed return after it watches that creature (gyReturn 'exiled_self_ltb')
+    if (rd.form === 'link_target') {
+      const t = chosen(g, e, ctx, () => { const c = (g.table ? g.table.games.filter(h => !h.eliminated && h !== g) : []).flatMap(h => h.bf.filter(o => h.isCreature(o) && legalTarget(g, o, ctx)));
+        return (g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, c, 1, 'exile', () => c) : c).slice(0, 1); }) || [];
+      if (ctx.announcing) return false;
+      const ok = t.filter(o => o && o.zone === 'battlefield');
+      if (ok.length) g.note(`    chooses ${ok[0].def.name}`);
+      return ok.length > 0;
+    }
     if (rd.form === 'one_of_two') {
       const two = chosen(g, e, ctx, () => {
         const c = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => h.isCreature(o) && (!rd.opp || h !== g) && legalTarget(g, o, ctx)));
@@ -13466,6 +13476,19 @@ function gyReturn(g, e, ctx) {
     const rng = (g.table && g.table.rng) || g.rng || Math.random, o = cs[Math.floor(rng() * cs.length)], h = o.home || g;
     h.move(o, 'hand'); g.note(`    ${o.def.name} (chosen at random) is put into its owner's hand`);
     ctx.last = [o]; return true;
+  }
+  // T326 (Lucius the Eternal; read/reanimate.js 'exiled_self_ltb'): when the creature the choice before it targeted leaves the battlefield,
+  // a delayed trigger returns this card from exile, if it is still there, to the battlefield under its owner's control
+  if (rd.form === 'exiled_self_ltb') {
+    if (ctx.announcing) return false;
+    const ce = [...((ctx.picked && ctx.picked.keys()) || [])].find(k => k && k.op === 'choose');
+    const t = ce && (ctx.picked.get(ce) || []).find(o => o && o.def && o.zone === 'battlefield'), card = ctx.src;
+    if (!t || !card || card.zone !== 'exile') return false;
+    const ex = card.exileSeq = (card.exileSeq || 0) + 1, src = card, text = 'When that creature leaves the battlefield, return this card from exile to the battlefield under its owner\'s control.';
+    (t.whenLeaves = t.whenLeaves || []).push({ fn: () => { if (g.eliminated || g.over) return; g.queueDelayed(src, text, { run: () => {
+      if (card.zone !== 'exile' || card.exileSeq !== ex) return false;
+      const ow = (card.ownerCard && card.ownerCard.h) || card.owner || card.home || g; ow.move(card, 'battlefield'); ow.note(`    ${card.def.name} returns from exile to the battlefield`); return true; } }); } });
+    g.note(`    when ${t.def.name} leaves the battlefield, ${card.def.name} returns`); ctx.last = [t]; return true;
   }
   // T326 (Custodi Squire; read/reanimate.js 'voted_gy'): each card the vote before it put on top (runVote ctx.votes.top), still in the graveyard, to the hand
   if (rd.form === 'voted_gy') {
