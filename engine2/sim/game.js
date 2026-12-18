@@ -5681,6 +5681,7 @@ class Game {
         if (sp.what === 'artifact_token' && !(obj.isToken && obj.def.types && obj.def.types.has('artifact'))) continue;
         if (sp.snow && !(obj.def.supertypes && obj.def.supertypes.has('snow'))) continue;
         if (sp.sub && !obj.def.subLc.includes(sp.sub)) continue;
+        if (sp.subs && !sp.subs.some(x => obj.def.subLc.includes(x))) continue;   // (e2 Keeper of Progenitus: a Mountain, Forest, or Plains)
         if (sp.basic && !basic) continue;
         if (sp.whose === 'you' ? home !== this : sp.whose === 'opp' ? home === this : false) continue;
       }

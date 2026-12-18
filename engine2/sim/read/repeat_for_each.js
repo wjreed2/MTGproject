@@ -254,6 +254,10 @@ function readWords(s, e, a, kind, def) {
   // discard before it (ctx.discardedBy: each player it made discard, an empty hand too), its steps once per such opponent
   if ((m = /^for each of those opponents who didn'?t discard a card with mana value (\d+) or greater, draw a card$/.exec(s)) && sub.length === 1 && sub0.op === 'draw')
     return { form: 'disc_not_mv', mv: +m[1] };
+  // e2 (Lim-Dûl's Hex): "for each player, this enchantment deals 1 damage to that player unless they pay {B} or {3}": each player in
+  // turn pays one of those costs or is dealt the damage (effects.js 'unless_each')
+  if ((m = /^for each player, (?:this (?:enchantment|artifact|creature|permanent)|~) deals (?:\w+) damage to that player unless they pay ((?:\{[^}]+\})+(?: or (?:\{[^}]+\})+)*)$/.exec(s)) && sub.length === 1 && sub0.op === 'damage')
+    return { form: 'unless_each', pays: m[1].split(' or ').map(x => x.toUpperCase()) };
   // T326 (Fade Away): "for each creature, its controller sacrifices a permanent of their choice unless they pay {1}": each player,
   // once per creature they control as it resolves, pays or sacrifices
   if ((m = /^for each creature, its controller sacrifices a permanent of their choice unless they pay (\{\d+\})$/.exec(s)) && sub.length === 1 && sub0.op === 'sacrifice_forced')

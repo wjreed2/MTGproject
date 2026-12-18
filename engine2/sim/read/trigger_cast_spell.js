@@ -159,6 +159,7 @@ function readSpellWords(s0) {
 // "their first noncreature spell each turn", "your second spell each turn", "your first spell during each opponent's turn"
 function readNth(s) {
   let m;
+  if ((m = /^the (first|second|third) ([a-z ]+?) spell of a turn$/.exec(s))) { const f = readSpellWords(m[2].trim()); if (f.unread) return { unread: s }; return { nth: { n: ORD[m[1]], f, table: true } }; }
   if ((m = /^(?:your|their) (first|second|third|fourth|fifth) (.*?)\s*(?:spells?)?( from your graveyard)? (?:each turn|in a turn)$/.exec(s))) {
     const f = readSpellWords((m[2] || '').trim() || 'spell');
     if (f.unread) return { unread: s };
@@ -303,6 +304,9 @@ function readHead(text, def) {
     if (tail.trim()) return { unread: head.slice(0, 120) };
     return rd;
   }
+  // e2 (Nullstone Gargoyle): "Whenever the first noncreature spell of a turn is cast": any player's, counted over every player's
+  // spells this turn (readNth table: nthOk)
+  if ((x = /^(when|whenever) the first ([a-z ]+?) spell of (?:a|each) turn is cast$/.exec(head))) head = x[1] + ' a player casts the first ' + x[2] + ' spell of a turn';
   // T222: the passive "whenever an instant or sorcery spell is cast during your turn" (Sentinel Tower): any player casts it
   if ((x = /^(when|whenever) (an? [a-z ,]+?spell) is cast( during [a-z' ]+)?$/.exec(head))) head = x[1] + ' a player casts ' + x[2] + (x[3] || '');
   const m = /^(when|whenever) (.+?) (cast or copy|casts or copies|casts?) (.+)$/.exec(head);
@@ -464,6 +468,14 @@ function sharesType(G, o, src) {
 function nthOk(G, rd, evt, src, F) {
   const nth = rd.nth; if (!nth) return true;
   // only this turn's spells: an entry from an earlier turn (a log not yet reset at this seat's turn boundary) is not counted
+  // e2 (Nullstone Gargoyle): "the first noncreature spell of a turn": every player's spells this turn (each castLog is reset as a
+  // turn begins, Table#seatTurn / Game#yourTurn), the one just cast among them
+  if (nth.table) { const T = G && G.table; if (!T || !evt.obj) return false;
+    const all = T.games.flatMap(h => h.you.castLog || []), me = all.find(e => e.obj === evt.obj); if (!me) return false;
+    const fitT = e => !!e.def && spellFits(G, nth.f, { def: e.def, kicked: e.kicked, castX: e.castX, stolen: e.stolen }, src, F);
+    if (!fitT(me)) return false;
+    const seq = e => e.seq != null ? e.seq : 0; const prior = all.filter(e => e !== me && fitT(e) && seq(e) < seq(me));
+    return prior.length + 1 === nth.n; }
   const L0 = Array.isArray(evt.castLog) ? evt.castLog : [], now = L0.length ? L0[L0.length - 1].turn : undefined;
   const log = now === undefined ? L0 : L0.filter(e => e.turn === undefined || e.turn === now);
   if (!log.length) return false;

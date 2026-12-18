@@ -1481,6 +1481,17 @@ function finishDef(def) {
     // T326 day D (Sengir, the Dark Baron): "Whenever another player loses the game, …" filed as a lifeloss trigger: the player_lost
     // event (Table#eliminate: each other seat hears it, so "another" always holds)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'lifeloss' && /^whenever another player loses the game, /i.test(String(a.text || '').trim())) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'any' };
+    // e2 (Zagoth Mamba): "Whenever this creature mutates, …" with no trigger in the data: the mutate event of the creature itself
+    // (the shape the data gives Archipelagore's; Game aliasOf hears 'mutates' for this object only)
+    if (a.kind === 'triggered' && !a.trigger && /^whenever this creature mutates, /i.test(String(a.text || '').trim())) a.trigger = { event: 'mutates', controller_scope: 'you', subject: { or_self: true } };
+    // e2 (Spectral Adversary): "… you may pay {1}{U} any number of times. When you pay this cost one or more times, put that many …,
+    // then …" filed with no branch and no condition (the whole head glued to the first effect's words): the first effect carries
+    // the reflexive condition (effects.js PAID_TIMES pays and queues the rest of the list), its own words after the head
+    if (a.kind === 'triggered' && Array.isArray(a.effects) && a.effects.length && /\byou may pay (?:\{[^}]+\})+ any number of times\. when you pay this cost one or more times, /i.test(String(a.text || ''))
+      && a.effects.every(x => x && x.op !== 'branch' && !x.condition)) {
+      const e0 = a.effects[0], t0 = String(e0.text || ''), cut = /^.*?\bwhen you pay this cost one or more times, /i.exec(t0);
+      a.effects[0] = Object.assign({}, e0, { condition: { text: 'When you pay this cost one or more times' }, text: cut ? t0.slice(cut[0].length).replace(/,\s*$/, '') : t0 });
+    }
     if (a.kind === 'triggered' && !a.trigger && /^whenever (a player|an opponent) loses the game, /i.test(String(a.text || '').trim())) {
       const who = /^whenever an opponent/i.test(String(a.text).trim()) ? 'opp' : 'any';
       a.trigger = { event: 'player_lost', controller_scope: who === 'opp' ? 'opponent' : 'any', condition: null, who };
@@ -1986,7 +1997,15 @@ function keywordTriggers(def) {
   // Prowess (702.108a): "Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn." A trigger on the
   // stack, once per noncreature spell cast (not a copy, 707.10); each instance triggers (702.108b; a granted one: Game#kwTrigRecs).
   if (kw.has('prowess')) {
-    add('cast_spell', null, 'Prowess', (g, ctx) => !!(ctx && ctx.evt && ctx.evt.obj && !ctx.evt.obj.def.isCreature && !ctx.evt.copy), (g, ctx) => {
+    // e2 (Thor Odinson: "Flying, vigilance, prowess, prowess"): one trigger per printed instance (702.108b); the data's copy glued to
+    // the keyword line ("Flying, vigilance, prowess, prowess (Whenever you cast … twice.)") goes
+    const kwLine = x => String((x && x.text) || '').replace(/\s*\([^)]*\)/g, '').trim();
+    let n = 1;
+    if (!def.kwStub) for (const x of def.abilities || []) { const t = kwLine(x); if (/^[a-z ,]+$/i.test(t)) n = Math.max(n, (t.match(/\bprowess\b/gi) || []).length); }
+    if (n > 1) { const glued = r => !r.keyword && /\bprowess\b/i.test(kwLine(r.a)) && /^[a-z ,]+$/i.test(kwLine(r.a)) && /\(whenever you cast a noncreature spell\b/i.test(String(r.a.text || ''));
+      def.triggers = def.triggers.filter(r => !glued(r));
+      (def.abilities || []).forEach((x, i) => { if (x && x.kind === 'triggered' && glued({ a: x })) (def.rdKwSwap || (def.rdKwSwap = new Map())).set(i, null); }); }
+    for (let i = 0; i < n; i++) add('cast_spell', null, 'Prowess', (g, ctx) => !!(ctx && ctx.evt && ctx.evt.obj && !ctx.evt.obj.def.isCreature && !ctx.evt.copy), (g, ctx) => {
       const s = ctx.src; if (!s || s.zone !== 'battlefield') return;
       g.addMod(s, { p: 1, t: 1, until: 'eot' }); g.note(`    prowess: ${s.def.name} gets +1/+1`);
     });
