@@ -420,5 +420,19 @@ console.log('T43: a player chosen as it resolves for a bounce they make (target_
   check('…a bounce no player is chosen for: still target_invented', codes(tr, TR).split(',').includes('target_invented'), codes(tr, TR));
 }
 
+console.log('T44: an opponent chosen as it resolves for a sacrifice and a reanimate (target_invented, who_chooses)');
+{
+  const IS = 'Choose an opponent. You and that player each sacrifice a creature.';
+  const is = [ab(IS, [{ op: 'sacrifice_forced', target: { who: 'you', object: { types: ['creature'], controller: 'you' } }, text: IS }, { op: 'sacrifice_forced', target: { who: 'target_opponent', object: { types: ['creature'], controller: 'opp' } }, text: 'You and that player each sacrifice a creature.' }])];
+  check('Infernal Offering sacrifice: read/sacrifice_forced.js you_and_chosen: not target_invented', !codes(is, IS).split(',').includes('target_invented'), codes(is, IS));
+  const IR = 'Choose an opponent. Return a creature card from your graveyard to the battlefield, then that player returns a creature card from their graveyard to the battlefield.';
+  const ir = [ab(IR, [{ op: 'reanimate', target: { who: 'you', object: { types: ['creature'], zone: 'graveyard' } }, text: 'Choose an opponent. Return a creature card from your graveyard to the battlefield' }, { op: 'reanimate', target: { who: 'target_opponent', object: { types: ['creature'], zone: 'graveyard' } }, text: 'then that player returns a creature card from their graveyard to the battlefield.' }])];
+  const c2 = codes(ir, IR).split(',');
+  check('Infernal Offering reanimate: read/reanimate.js opp_own: neither target_invented nor who_chooses', !c2.includes('target_invented') && !c2.includes('who_chooses'), c2);
+  const TR = 'That player returns a creature card from their graveyard to the battlefield.';
+  const tr = [ab(TR, [{ op: 'reanimate', target: { who: 'target_opponent', object: { types: ['creature'], zone: 'graveyard' } }, text: TR }])];
+  check('…no opponent chosen: still target_invented', codes(tr, TR).split(',').includes('target_invented'), codes(tr, TR));
+}
+
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

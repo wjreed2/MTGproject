@@ -374,6 +374,11 @@ function chosenPlayer(e, a) {
     // (T326, 18 Dec: Multiple Choice "you may choose a player. They return a creature they control to its owner's hand":
     // read/bounce.js chosenPl, effects.js bounce: named as it resolves, no target; scripts/sim-part-t326-test.js)
     if (e.op === 'bounce') { const rb = require(path.join(ROOT, 'engine2', 'sim', 'read', 'bounce')).read(x, b, null); if (rb && !rb.unread && rb.chosenPl) return true; }
+    // (T326, 18 Dec: Infernal Offering "Choose an opponent. You and that player each sacrifice a creature": read/sacrifice_forced.js
+    // who 'you_and_chosen', effects.js chooseOppNow: named as it resolves, no target; scripts/sim-part-t326-test.js)
+    if (e.op === 'sacrifice_forced') { const rs = RSF.read(x, b, null); if (rs && !rs.unread && rs.who === 'you_and_chosen') return true; }
+    // (the same card's "then that player returns a creature card from their graveyard": read/reanimate.js opp_own, chosen as it resolves)
+    if (e.op === 'reanimate') { const rr = require(path.join(ROOT, 'engine2', 'sim', 'read', 'reanimate')).readIn(x, b, null); if (rr && !rr.unread && rr.form === 'opp_own') return true; }
     return chosenOpp(e, a, b, x); } catch (_) { return false; }
 }
 // t34 (12 Dec), target_invented: "Choose an opponent. You and that player each create an X/X green Treefolk creature token."
@@ -742,6 +747,11 @@ function whoChooses(e, a, leaves) {
       if (rx && ((rx.chooser === 'owner' && (rx.form === 'graveyard' || rx.form === 'hand')) || rx.form === 'edict')) return null; }
     // RF3: "choose an opponent. That player returns a card from their graveyard" (read/reanimate.js form 'opp_own': the
     // controller chooses the opponent, that player picks the card, effects.js gyReturn)
+    // (T326, 18 Dec: Infernal Offering "Choose an opponent. Return a creature card from your graveyard to the battlefield, then
+    // that player returns a creature card from their graveyard to the battlefield": the same opp_own read on a reanimate, the
+    // chosen opponent picks theirs; scripts/sim-part-t326-test.js, AI and person, under the opponent's own control)
+    if (w && e.op === 'reanimate') { const rx = (() => { try { return require('../engine2/sim/read/reanimate').readIn(JSON.parse(JSON.stringify(e)), a, null); } catch (_) { return null; } })();
+      if (rx && !rx.unread && rx.form === 'opp_own') return null; }
     if (w && e.op === 'return_from_gy') { const rx = (() => { try { return require('../engine2/sim/read/reanimate').readIn(JSON.parse(JSON.stringify(e)), a, null); } catch (_) { return null; } })();
       if (rx && rx.form === 'opp_own') return null;
       // T126: "target player returns a creature card from their graveyard to their hand" (read/reanimate.js form 'pick', from 'that',
