@@ -614,6 +614,12 @@ function interpretText(text) {
   // the qualifier is every type's)
   const TL = /\b(creature|artifact|enchantment|planeswalker|land|battle)s?(?:,? (?:or|and\/or)|,) (?=(?:creature|artifact|enchantment|planeswalker|land|battle)s?\b)/g;
   if (!/\b(?:or|and\/or)\b|, an? /.test(key.replace(/\b(?:one|two|three|four|five|\d+) or (?:more|less|greater|fewer)\b/g, '').replace(TL, '$1 '))) {
+  // T326 (Invasion of Ravnica): "that isn't exactly two colors" / "that's exactly two colors" (105.2): its colours now
+  { const NC = { one: 1, two: 2, three: 3, four: 4, five: 5 }, cols = (g, o) => ((o.zone === 'battlefield' ? ((o.home || g).chars(o).colors || o.def.colors) : o.def.colors) || []).filter(c => 'WUBRG'.includes(c)).length;
+    for (const [w, n] of Object.entries(NC)) {
+      eat(new RegExp("\\b(?:that )?(?:isn'?t|is not) exactly " + w + ' colou?rs?\\b', 'g'), (g, o) => cols(g, o) !== n);
+      eat(new RegExp("\\b(?:that'?s|that is) exactly " + w + ' colou?rs?\\b', 'g'), (g, o) => cols(g, o) === n);
+    } }
   eat(/\bmonocolou?red\b/g, (g, o) => (o.def.colors || []).length === 1);                                   // 105.2b: exactly one colour
   eat(/\bnon-?snow\b/g, (g, o) => !(o.def.supertypes && o.def.supertypes.has('snow')));
   eat(/\bsnow\b/g, (g, o) => !!(o.def.supertypes && o.def.supertypes.has('snow')));                            // 205.4a supertype

@@ -114,7 +114,8 @@ function qualOf(q, find) {
   // (Pyre of Heroes): "that creature" is the sacrificed one (find.shareSac; the handler's env.sacTypes, 702.73a changelings)
   // T326 (Auratouched Mage): "an Aura card that could enchant it": one this ability's source could legally wear (effects.js find.enchantSrc)
   if (eat(/\s+that could enchant it$/)) find.enchantSrc = true;
-  if (eat(/\s+with no abilities$/)) find.noAbil = true;   // T326 (Fang-Druid Summoner): filter.js hasAbilities (effects.js find.noAbil)
+  if (eat(/\s+with no abilities$/)) find.noAbil = true;
+  if ((m = eat(/\s+that'?s exactly (two|three|four|five) colou?rs$/))) find.nColors = ({ two: 2, three: 3, four: 4, five: 5 })[m[1]];   // T326 (Guildpact Paragon): fits nColors   // T326 (Fang-Druid Summoner): filter.js hasAbilities (effects.js find.noAbil)
   // T326 (Evolving Door): "count the colors of the sacrificed creature, then search your library for a creature card that's exactly
   // that many colors plus one": its color count, the sacrificed one's plus N (effects.js find.sacColorsPlus)
   if ((m = eat(/\s+that'?s exactly that many colou?rs plus (one|two|\d+)$/))) find.sacColorsPlus = m[1] === 'one' ? 1 : m[1] === 'two' ? 2 : +m[1];
@@ -397,7 +398,7 @@ function pickWords(s, rd) {
   const pm = /^(?:then )?(you may )?(reveal |put )(.*)$/.exec(s.replace(/^and (up to (?:one|two|three|\w+) )/, 'put $1'));
   if (pm) {
     const body2 = pm[3];
-    const f = new RegExp('^' + COUNT + ' (?:(.*?) )??(cards?)((?: (?:that|with) [^,]*?)?)( from among them| from among (?:those cards|the revealed cards)| revealed this way)(.*)$').exec(body2);
+    const f = new RegExp('^' + COUNT + ' (?:(.*?) )??(cards?)((?: (?:that|that\'s|with) [^,]*?)?)( from among them| from among (?:those cards|the revealed cards)| revealed this way)(.*)$').exec(body2);   // (T326 Guildpact Paragon: "that's exactly two colors")
     if (f) {
       rd.form = 'among'; rd.may = !!pm[1]; rd.reveal = pm[2] === 'reveal ';
       rd.upTo = !!f[1] || f[2] === 'any number of'; rd.n = f[2] === 'any number of' || f[2] === 'all' ? 'all' : numOf(f[2]);
@@ -825,6 +826,7 @@ function parse(def) {
 // ---------------------------------------------------------------------------------------------------- matching (for the handler)
 /** Does card definition `d` fit `find`? env: { mv (the number a ref / X resolved to), selfName, notNames: Set }. */
 function fits(find, d, env) {
+  if (find && find.nColors != null && (d.colors || []).filter(c => 'WUBRG'.includes(c)).length !== find.nColors) return false;   // T326 (Guildpact Paragon): "a card that's exactly two colors" (105.2)
   if (!find || find.any) return true;
   const hasKw = k => { const [n, p] = k.split(':'); const kws = d.keywords || new Map(); return p ? kws.has(n) && lc(kws.get(n)) === p : kws.has(n); };
   if (find.alts && !find.alts.some(a => altFits(a, d)) && !(find.orKw && find.orKw.some(hasKw))) return false;

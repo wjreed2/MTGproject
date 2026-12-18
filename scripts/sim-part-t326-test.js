@@ -19204,5 +19204,31 @@ row('0: 3 damage to Gray Ogre (2/2); the Ogre deals 2 to Garruk (3 -> 1): he tra
   check('transformed into Garruk, the Veil-Cursed', now && now.def.name === 'Garruk, the Veil-Cursed', [now && now.def.name, H.log(/transform/i, 3)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Invasion of Ravnica: when it enters, exile target nonland permanent an opponent controls that isn't exactly two colors; Guildpact Paragon: whenever you cast a spell that's exactly two colors, look at the top six, you may reveal a card that's exactly two colors and put it into your hand");
+row("op has Combine Guildmage (two colors) and Gray Ogre: the Ogre is exiled; the Guildmage can't be the target", () => {
+  const H = mk({ me: ['Invasion of Ravnica // Guildpact Paragon'], op: ['Combine Guildmage', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const cg = H.put('op:Combine Guildmage'), go = H.put('op:Gray Ogre'); H.settle();
+  H.cast('me:Invasion of Ravnica // Guildpact Paragon', { pool: ['W', 'U', 'B', 'R', 'G', 'C'] }); H.settle();
+  check('Gray Ogre exiled, Combine Guildmage stays', go.zone === 'exile' && cg.zone === 'battlefield', [go.zone, cg.zone, H.log(/exile|Invasion/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only Combine Guildmage: no legal target, nothing exiled', () => {
+  const H = mk({ me: ['Invasion of Ravnica // Guildpact Paragon'], op: ['Combine Guildmage'], op2: [] }, { ai: true, cards });
+  const cg = H.put('op:Combine Guildmage'); H.settle();
+  H.cast('me:Invasion of Ravnica // Guildpact Paragon', { pool: ['W', 'U', 'B', 'R', 'G', 'C'] }); H.settle();
+  check('the Guildmage stays', cg.zone === 'battlefield', [cg.zone, H.log(/exile|Invasion/i, 4)]);
+});
+row('Guildpact Paragon: cast Combine Guildmage (two colors); top six hold Ral, Izzet Viceroy (two colors) and mono cards: Ral to hand, the rest to the bottom', () => {
+  const H = mk({ me: ['Invasion of Ravnica // Guildpact Paragon', 'Combine Guildmage', 'Ral, Izzet Viceroy', 'Gray Ogre', 'Hill Giant', 'Lightning Bolt', 'Forest', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const p = H.put('me:Invasion of Ravnica // Guildpact Paragon'); H.settle(); g.transform(p); H.settle();
+  for (const n of ['Island', 'Forest', 'Lightning Bolt', 'Hill Giant', 'Ral, Izzet Viceroy', 'Gray Ogre']) top(H, 'me:' + n);
+  H.put('me:Combine Guildmage', 'hand');
+  H.cast('me:Combine Guildmage', { pool: ['G', 'U'] }); H.settle();
+  check('Paragon face up', g.bf.some(o => o.def.name === 'Guildpact Paragon'), H.bf('me'));
+  check('Ral, Izzet Viceroy into the hand', H.z('me', 'hand').includes('Ral, Izzet Viceroy'), [H.z('me', 'hand'), H.log(/Paragon|reveal|look/i, 6)]);
+  check('no mono card taken', !['Gray Ogre', 'Hill Giant', 'Lightning Bolt'].some(n => H.z('me', 'hand').includes(n)), H.z('me', 'hand'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
