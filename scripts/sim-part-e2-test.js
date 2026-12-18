@@ -3815,6 +3815,19 @@ row('Wild Endeavor', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Lazav, the Multifarious: {X}: becomes a copy of a creature card in your graveyard with mana value X, keeping its name, legendary, and this ability");
+row('Lazav, the Multifarious', () => {
+  const H = mk({ me: ['Lazav, the Multifarious', 'Hill Giant', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), lz = H.put('me:Lazav, the Multifarious'); H.put('me:Hill Giant', 'graveyard'); H.put('me:Serra Angel', 'graveyard');
+  check('{X}=4 activates', H.activate('me:Lazav, the Multifarious', 0, { x: 4, pool: ['C', 'C', 'C', 'C'] }) === true, H.log(/Lazav|copy/i, 6));
+  const c = g.chars(lz);
+  check('a copy of Hill Giant (mana value 4): 3/3', c.power === 3 && c.toughness === 3, [c.power, c.toughness, H.log(/Lazav|copy/i, 6)]);
+  const nm = (lz.def && lz.def.name) || '', sup = [...((c.supertypes || (lz.def && lz.def.supertypes)) || [])];
+  check('named Lazav, the Multifarious and legendary', nm === 'Lazav, the Multifarious' && sup.includes('legendary'), [nm, sup]);
+  check('it still has the {X} ability', ((lz.def && lz.def.activated) || []).some(r => /becomes a copy/i.test((r.a && r.a.text) || r.text || '')), (lz.def.activated || []).map(r => (r.a && r.a.text) || r.text));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
