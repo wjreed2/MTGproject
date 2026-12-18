@@ -3859,6 +3859,29 @@ for (const decline of [false, true]) row('Sanar, Innovative First-Year' + (decli
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Rowan Kenrith −8: target player gets an emblem "Whenever you activate an ability that isn\'t a mana ability, copy it"');
+for (const ai of [true, false]) row(`Rowan Kenrith cast from hand: partner with Will Kenrith, searched into the hand once, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Rowan Kenrith', 'Will Kenrith'], op: [], op2: [] }, { ai, cards });
+  if (!ai) { H.ans.may = true; H.ans.target_player = 'me'; }
+  H.cast('me:Rowan Kenrith', { pool: ['R', 'R', 'C', 'C', 'C', 'C'] });
+  check('Rowan on the battlefield', H.z('me', 'battlefield').includes('Rowan Kenrith'), H.z('me', 'battlefield'));
+  check('Will into the hand', H.z('me', 'hand').includes('Will Kenrith'), [H.z('me', 'hand'), H.log(/Will|partner/i, 6)]);
+  check('one partner trigger', H.log(/triggers/i, 20).filter(l => /Rowan Kenrith triggers/.test(l)).length === 1, H.log(/triggers/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Rowan Kenrith −8', () => {
+  const H = mk({ me: ['Rowan Kenrith', 'Prodigal Pyromancer', 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), rk = H.put('me:Rowan Kenrith'); rk.counters = Object.assign({}, rk.counters, { loyalty: 9 });
+  const pp = H.put('me:Prodigal Pyromancer'); pp.sick = false; pp.enteredTurn = -1; H.put('me:Sol Ring');
+  const r = H.activate('me:Rowan Kenrith', 2, { loyalty: true, aim: 'player:me' });
+  check('−8 activated: I get the emblem', r === true && (g.emblems || []).length === 1, [r, rk.counters, (g.emblems || []).length, H.log(/Rowan|emblem/i, 6)]);
+  const op = H.G('op'), l0 = op.you.life;
+  const k = H.def('Prodigal Pyromancer').activated.findIndex(x => /damage/i.test((x.a && x.a.text) || x.text || ''));
+  check('Prodigal Pyromancer pings', H.activate('me:Prodigal Pyromancer', k, { aim: 'player:op' }) === true, H.log(/Pyromancer|copy/i, 6));
+  check('copied: the opponent takes 2', op.you.life === l0 - 2, [l0, op.you.life, H.log(/Pyromancer|cop(y|ies)|Emblem/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

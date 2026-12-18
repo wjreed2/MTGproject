@@ -237,6 +237,8 @@ const VERIFIED = new Set([
   "Chakram Retriever",
   // T326: partner with Evie Frye, cast from hand (its controller searches Evie into the hand): scripts/sim-part-t326-test.js (person and AI)
   "Jacob Frye",
+  // e2: partner with Will Kenrith, a planeswalker cast from hand (its controller searches Will into the hand): scripts/sim-part-e2-test.js (person and AI)
+  "Rowan Kenrith",
   // T326: squad paid once (the data files its reminder as a kicker, read/cost.js), miracle, flying, vigilance: scripts/sim-part-t326-test.js (person and AI)
   "Zephyrim",
 ]);
