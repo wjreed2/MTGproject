@@ -1212,6 +1212,8 @@ function selfStaticRead(text, def) {
   if (!t || /[.;]/.test(t)) return false;
   // the same sentence filed as a card-level restriction (def.restrictions): that entry's own part reads it (words:restriction:<kind> if not)
   if ((def && def.restrictions || []).some(r => r && lc(r.text).trim() === lc(text).trim())) return true;
+  // e2 (Jeska, Thrice Reborn: "Jeska, Thrice Reborn can be your commander." with no effects): a deck-building rule (DECK_RULE), nothing in play
+  if (DECK_RULE.test(t)) return true;
   if (/^(?:~|this creature) can'?t be blocked$/.test(t)) return !!rdr(def).unblockableSelf;
   if (/^(?:this spell|~) can'?t be countered$/.test(t)) return !!rdr(def).uncounterable;
   // T326 day A (Shimmerdrift Vale): "As this land enters, choose a color." on a line of its own: cards.js drops the line and

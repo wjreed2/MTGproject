@@ -5054,6 +5054,25 @@ row('The Aesir Escape Valhalla', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Jeska, Thrice Reborn: 0 triples a creature\'s combat damage to opponents until your next turn; −X X damage to up to three targets; "can be your commander" a deck rule');
+row('Jeska, Thrice Reborn', () => {
+  const H = mk({ me: ['Jeska, Thrice Reborn', 'Hill Giant'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const j = H.put('me:Jeska, Thrice Reborn'); j.counters = { loyalty: 3 };
+  const hg = H.put('me:Hill Giant');
+  let l0 = op.you.life;
+  H.turn('me', { main1: () => H.activate('me:Jeska, Thrice Reborn', 0, { loyalty: true, aim: hg }), attack: [['me:Hill Giant', 'op']] });
+  check('0: the Giant deals triple (9) to op', l0 - op.you.life === 9, l0 - op.you.life);
+  H.turn('op', {}); H.turn('op2', {});
+  l0 = op.you.life;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('my next turn: over (3)', l0 - op.you.life === 3, l0 - op.you.life);
+  const gb = H.put('op:Grizzly Bears'); j.counters.loyalty = 3;
+  g.pilot.chooseLoyaltyX = () => 2;
+  check('−2: 2 damage to the Bears (dies), loyalty 1', H.activate('me:Jeska, Thrice Reborn', 1, { loyalty: true, aim: gb }) === true && gb.zone !== 'battlefield' && j.counters.loyalty === 1, [gb.zone, j.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
