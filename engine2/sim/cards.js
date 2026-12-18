@@ -682,6 +682,13 @@ function buildDef(entry) {
   // reader says so (form 'self' from the graveyard); a trigger for the card dying or leaving is not one of these.
   for (const rec of def.triggers || []) {
     const a = rec.a, ev = a && a.trigger && a.trigger.event;
+    // T326: recover (702.59a): the keyword's trigger works from the graveyard; effects.js recoverRun runs it whole (the data's own
+    // effects for it, the reminder cut up, are that: rdBy) when read/keyword.js reads its cost
+    if (ev && /^\s*recover\b/i.test(String(a.text || '')) && def.keywords && def.keywords.has('recover') && require('./read/keyword').kw(def, 'recover')) {
+      rec.gy = true; def.hasGyTrigger = true;
+      const mark = es => { for (const e of es || []) if (e && typeof e === 'object') { e.rdBy = 'keyword:recover'; mark(e.sub); mark(e.then); mark(e.else); } };
+      mark(a.effects); continue;
+    }
     if (rec.gy || !ev) continue;
     // P31j (D14): the trigger's own intervening "if this card is in your graveyard" (read/branch.js k 'self_in_gy': Master
     // of Death, Genesis, Pyre Zombie, Bridge from Below) says it works from the graveyard only, whatever its event or effect.

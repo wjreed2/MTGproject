@@ -95,6 +95,9 @@ function read(e, a, def, where) {
   // T30: "Whenever a nonland permanent an opponent owns enters the battlefield under your control, they lose life …" (Brainstealer
   // Dragon): "they" is that permanent's owner, not the trigger's controller
   if (rd.who === 'that' && /^(?:they|he or she)\b/.test(w) && a && a.trigger && /\ban opponent owns\b/i.test(String((a.trigger.subject && a.trigger.subject.text) || ''))) rd.who = 'owner';
+  // T326 (Oft-Nabbed Goat: "… its owner draws that many cards and each other player loses that much life"): "other" than the
+  // owner the sentence named, not than the trigger's controller (a stolen Goat's controller loses too; lifeSeats 'opps_of_owner')
+  if (rd.who === 'opps' && /^(?:and )?each other player loses?\b/.test(String(w).trim()) && /\bits owner [a-z ]+ and each other player loses?\b/.test(lc(at))) rd.who = 'opps_of_owner';
   // T118: "At the beginning of each opponent's upkeep, if that player has one or fewer cards in hand, they lose 2 life" (Bandit's
   // Talent): "they" is the player whose turn / event fired it (603.2), not every opponent (the data's each_opponent: both lost)
   if (rd.who === 'opps' && !e.text && /^(?:then )?(?:they|that player|he or she) loses?\b/.test(String(w).trim()) && a && a.trigger && /^(?:opponent|each_opponent|any)$/.test(String(a.trigger.controller_scope || ''))) rd.who = 'that';

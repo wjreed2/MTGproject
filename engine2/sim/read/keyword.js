@@ -10,7 +10,7 @@
 // soulshift 4": two). A number that is not a plain digit ("soulshift X, where X is …") is unread. The code that runs them
 // (cards.js keywordTriggers, Game#_entered) reads rd.param / rd.n only.
 
-const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'phasing', 'soulshift', 'renown', 'fading', 'exploit',
+const DONE = ['recover', 'flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'phasing', 'soulshift', 'renown', 'fading', 'exploit',
   // P40
   'compleated', 'riot', 'ravenous', 'fabricate', 'backup', 'mobilize', 'squad', 'offspring', 'outlast', 'partner with', 'plot', 'station',
   // P38b: the evergreen and combat keywords (plain; hexproof from <qualities>)
@@ -2091,6 +2091,19 @@ DONE.push('power-up');
 // K4: prepared (722.3a): "~ enters prepared" (cards.js def.entersPrepared; read/replacement.js 'by'), "~ becomes prepared" read by
 // read/grant_keyword.js form 'prepared' on the card itself (effects.js: only a card with a prepare spell, not already
 // prepared). Unread: "target creature becomes [un]prepared" (another creature's designation) and any other line.
+// T326: recover (702.59): "Recover—<cost>" (Garza's Assassin, Grim Harvest): rd.recover { mana, life, half } the cost read; the
+// data's trigger (cards.js: a 'dies' trigger that works from the graveyard) is run whole by effects.js recoverRun: pay the cost,
+// the card to its owner's hand, else exiled. A cost other than mana and / or life is unread.
+SPECIAL.recover = (def, lines) => {
+  const ls = lines.map(l => l.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()).filter((l, i, a) => /^recover\b/i.test(l) && a.indexOf(l) === i);
+  if (ls.length !== 1) return { unread: ls[0] || '(no printed line)' };
+  const c = ls[0].replace(/^recover\s*[\u2014—-]\s*|^recover\s+(?=\{)/i, '').replace(/\.$/, '').trim().toLowerCase();
+  let m, rc = null;
+  if ((m = /^((?:\{[0-9wubrgcx]+\})+)$/.exec(c)) && !/\{x\}/.test(c)) rc = { mana: m[1].toUpperCase() };
+  else if (/^pay half your life, rounded up$/.test(c)) rc = { half: true };
+  else if ((m = /^pay (\d+) life$/.exec(c))) rc = { life: +m[1] };
+  return rc ? { param: null, restriction: null, cost: c, recover: rc, n: 1 } : { unread: ls[0] };
+};
 SPECIAL.prepared = (def, lines) => {
   const ls0 = lines.map(l => l.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()).filter((l, i, a) => /\bprepared\b/i.test(l) && a.indexOf(l) === i);
   // T8: a line that is two printed lines run together (Stensian Sanguinist's data) is not a second "becomes prepared"

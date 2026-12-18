@@ -4591,11 +4591,13 @@ const OPS = {
         }
         if (ctx.announcing) return false;
         // P25b: "equipped creature" (the creature this Equipment is attached to), "it" (what the ability acted on)
-        const o = rd.of === 'evt' ? ctx.evt && ctx.evt.obj : rd.of === 'equipped' ? src && src.zone === 'battlefield' && src.attachedTo && src.attachedTo.zone === 'battlefield' ? src.attachedTo : null : rd.of === 'last' ? (ctx.last || [])[0] : src;
+        const o = rd.of === 'evt' ? ctx.evt && ctx.evt.obj : (rd.of === 'equipped' || rd.of === 'enchanted') ? src && src.zone === 'battlefield' && src.attachedTo && src.attachedTo.zone === 'battlefield' ? src.attachedTo : null : rd.of === 'last' ? (ctx.last || [])[0] : src;
         if (!o || o.zone !== 'battlefield') return false;
         const from = o.home || g;
         let to = null;
-        if (rd.to === 'aimer') to = ctx.evt && ctx.evt.caster ? (ctx.evt.caster.game || ctx.evt.caster) : null;   // (Game#becameTargets: the Game whose spell or ability it was)
+        if (rd.to === 'you') to = g;
+        else if (rd.to === 'clash_opp') { const p = ctx.clash && ctx.clash.opp; to = p && !p.dead ? p.game : null; }   // T326 (Captivating Glance)   // T326 (Oft-Nabbed Goat: an opponent activates "gain control of this creature": the ability's controller)
+        else if (rd.to === 'aimer') to = ctx.evt && ctx.evt.caster ? (ctx.evt.caster.game || ctx.evt.caster) : null;   // (Game#becameTargets: the Game whose spell or ability it was)
         else if (rd.to === 'that') { const p = thatSeat(g, e, ctx, {}); to = p === g ? g : p && !p.dead ? p.game : null; }   // P25b: the player the ability names (the event's)
         else if (rd.to === 'evt_obj_ctl' || rd.to === 'evt_src_ctl') to = givePlayerOfEvt(g, ctx, rd);   // P25c
         else if (rd.to === 'attacking') { const ag = g.table ? g.table.active : null; to = ag && ag.combat && !ag.eliminated ? ag : null; }   // T326 (Contested Game Ball): the attacking player
@@ -15162,6 +15164,7 @@ function lifeSeats(g, e, ctx, rd, aimDefault) {
     case 'that': { const t = thatSeat(g, e, ctx, rd); return t ? [t] : []; }
     case 'controller': if (ctx.phantom && !ctx.removed && !ctx.thatController) return []; { const t = controllerSeat(g, ctx); return t ? [t] : []; }
     case 'owner': if (ctx.phantom && !ctx.removed && !ctx.thatController) return []; { const t = ownerSeat(g, ctx); return t ? [t] : []; }
+    case 'opps_of_owner': { const t = ownerSeat(g, ctx); return t ? [g].concat(g.livingOpps()).filter(s => s !== t && !s.dead && !s.eliminated) : []; }   // T326 (Oft-Nabbed Goat)
     case 'opps_of_ctl': { const t = controllerSeat(g, ctx); return t ? [g].concat(g.livingOpps()).filter(s => s !== t) : []; }   // T79 (Bounty Board)
     default: return [];
   }
@@ -15543,6 +15546,27 @@ function afterMayPay(e, ctx) {
 // Winter, Cynical Opportunist: exile cards with four or more card types among them from the graveyard, and put a
 // permanent card from among them onto the battlefield (with a finality counter).
 const WINTER = /exile any number of cards from your graveyard with four or more card types among them/i;
+// T326: recover (702.59a): "When another creature is put into your graveyard from the battlefield, you may pay [cost]. If you do,
+// return this card from your graveyard to your hand. Otherwise, exile this card." (read/keyword.js SPECIAL.recover: rd.recover
+// the cost). The data's trigger works from the graveyard (cards.js self_in_gy); it is run whole here. The person is asked
+// (chooseMayPay); the AI pays mana it has, and half its life only while it keeps 10 or more.
+const RECOVER = /^\s*recover\b/i;
+function recoverRun(g, ctx) {
+  const o = ctx.src; if (!o || o.zone !== 'graveyard' || !g.you.graveyard.includes(o)) return false;
+  const r = require('./read/keyword').kw(o.def, 'recover'), rc = r && !r.unread && r.recover;
+  if (!rc) return skip(g, ctx, 'recover: its cost');
+  const cost = rc.mana ? parseCost(rc.mana) : null, life = rc.half ? Math.ceil(g.you.life / 2) : rc.life || 0;
+  const plan = cost ? g.planPay(cost) : null;
+  let pay = !(cost && !plan) && !(life && (g.lifeFrozen() || (rc.life && g.you.life < life)));
+  if (pay) pay = g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: rc.mana || null, life }) : !(life && g.you.life - life < 10);
+  if (pay) {
+    if (plan) g.pay(g.livePlan && g.pilot.chooseMayPay ? g.livePlan(cost, plan) : plan);
+    if (life) g.loseLife(life, { pay: true });
+    g.note(`    ${o.def.name}: recover — pays ${rc.mana || ''}${rc.mana && life ? ' and ' : ''}${life ? life + ' life' : ''}; into the hand`);
+    g.move(o, 'hand');
+  } else { g.note(`    ${o.def.name}: recover not paid — exiled`); g.move(o, 'exile'); }
+  g.dirty(); return true;
+}
 function winterReturn(g) {
   const gy = g.you.graveyard, best = gy.filter(o => o.def.isPermanent && !o.def.isLand).sort((x, y) => y.def.mv - x.def.mv)[0];
   if (!best || best.def.mv < 3) return false;
@@ -16405,6 +16429,7 @@ function thatAllBound(g, list, e, ctx) {
 function runList0(g, list, ctx) {
   if (ctx.trigger && !ctx.announcing && list && list.length && list[0].op === 'sacrifice_forced' && list[0].rd && list[0].rd.form === 'braids') return braidsEnd(g, ctx, list);
   if (ctx.trigger && !ctx.announcing && list && list.length && WINTER.test(ctx.abilityText || '') && list[0].op === 'exile') return winterReturn(g);
+  if (ctx.trigger && RECOVER.test(ctx.abilityText || '') && ctx.src && ctx.src.def.keywords && ctx.src.def.keywords.has('recover')) return ctx.announcing ? false : recoverRun(g, ctx);   // T326
   let any = false;
   if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);
   const wantThose = (list || []).some(function has(x) { return isThose(x) || (x && x.op === 'untap' && x.rd && x.rd.form === 'those' && x.rd.of === 'last' && (list || []).some(y => y !== x && /\beach\b/i.test(String((y && y.text) || '')))) || (x && x.sub && x.sub.some(has)); });   // (T117: read/untap.js "then untap them" after an "each" effect: Lulu, Loyal Hollyphant; not "creatures target player controls get … untap them", T299)
