@@ -222,6 +222,9 @@ function walkAbility(effs, text, a, def, where) {
     if (rd && rd.form === 'deal' && !c && rd.to === 'self' && rd.from === 'self' && prev && prev.rd && /^(?:aim_own|aim)$/.test(prev.rd.from) && /^and (?:\d+|x) damage to itself\b/.test(lc(e.text))) {
       rd.from = 'prev'; rd.ownQual = true; if (rd.unread === 'qualifier: itself') delete rd.unread;
     }
+    // T326 batch K (Psionic Sliver: "This creature deals 2 damage to any target and 3 damage to itself"): the source dealt the first
+    // half too, so "itself" is the source (from 'self'); the second half the data keeps without words
+    if (rd && rd.form === 'deal' && !c && !e.text && rd.to === 'self' && rd.from === 'self' && rd.unread === 'qualifier: itself' && prev && prev.rd && prev.rd.from === 'self' && prev.rd.to === 'aim' && /\bdeals? (?:\d+|x) damage to any target and (?:\d+|x) damage to itself\b/.test(lc(bodyText))) { rd.ownQual = true; delete rd.unread; }
     // T324: "Sacrifice a creature. ~ deals damage equal to that creature's power to any target." (Grab the Reins): the step just
     // before it in its own list is the sacrifice, so "that creature" is the one sacrificed (as it last existed, 608.2h)
     if (rd && rd.amount === 'stat' && rd.statOf === 'evt' && h && h[2] > 0 && h[1][h[2] - 1] && h[1][h[2] - 1].op === 'sacrifice_forced') rd.statOf = 'sac';

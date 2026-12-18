@@ -17934,5 +17934,22 @@ row("Withercrown: at 1 life, the creature is sacrificed instead", () => {
   check('Hill Giant sacrificed, op still at 1', hg.zone === 'graveyard' && o.you.life === 1, [hg.zone, o.you.life, H.log(/Withercrown|life|sacrific/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Psionic Sliver: "All Sliver creatures have "{T}: This creature deals 2 damage to any target and 3 damage to itself."" (read/damage.js:
+// "itself" is the source that dealt the first half))
+console.log('Psionic Sliver: {T}: 2 damage to op, 3 damage to itself (a 2/2: it dies)');
+row('Psionic Sliver: 2 damage to the target, 3 to itself', () => {
+  const H = mk({ me: ['Psionic Sliver'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const ps = H.put('me:Psionic Sliver'); ps.sick = false; H.settle();
+  const l0 = o.you.life;
+  const rec = g.grantedAbilities(ps).find(r => /3 damage to itself/i.test((r.a && r.a.text) || ''));
+  check('the Sliver has the ability', !!rec);
+  H.aim(g, 'player:op'); H.t.active = g;
+  const info = rec && g.activatable(ps, rec);
+  if (info) { g.activate(ps, rec, info); H.settle(); }
+  H.aim(g, null);
+  check('op took 2', o.you.life === l0 - 2, [l0, o.you.life, H.log(/Psionic|damage/i, 6)]);
+  check('the Sliver took 3 and died', ps.zone === 'graveyard', [ps.zone, ps.damage]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
