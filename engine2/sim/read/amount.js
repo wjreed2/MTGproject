@@ -457,7 +457,8 @@ function family(s) {
   if ((m = /^(?:for each|each|the number of) ([a-z][a-z' -]*?) votes?$/.exec(s)) && !/\b(?:an?|the|that|those|this)\b/.test(m[1])) return { what: 'votes', opt: m[1] };
   // T326 day B (Tablet of the Guilds): "1 life for each of the chosen colors it is": how many of the source's two chosen colors
   // (obj.chosenColors) the cast spell (the trigger's event object) is (filter.js quantity)
-  if (/^(?:1 life )?for each of the chosen colou?rs it is$/.test(s)) return { what: 'chosenColoursOf' };
+  // (T326, Seal of the Guildpact: "costs {1} less to cast for each of the chosen colors it is": the spell being cast, Game#spellCost ctx.spell)
+  if (/^(?:1 life |\{1\} less (?:to cast )?)?for each of the chosen colou?rs it is$/.test(s)) return { what: 'chosenColoursOf' };
   { const t = turnTally(s); if (t) return t; }   // P35d: '<x> this turn' (the turn's own record, Game#lostThisTurn / drawnThisTurn / turnLog)
   if ((m = /^(?:\d+ (?:life |damage )?)?(?:for each|the number of|the amount of) (.+)$/.exec(s))) {
     const w = m[1];

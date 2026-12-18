@@ -904,6 +904,16 @@ function scavengeRecord(def) {
     effects: [{ op: 'put_counter', n: { kind: 'variable', formula: "this card's power" }, target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, counter_kind: '+1/+1', text: "Put a number of +1/+1 counters equal to this card's power on target creature." }],
     text: 'Scavenge ' + m[1].toUpperCase() });
 }
+// T326 (Seal of the Guildpact): "As this artifact enters, choose two colors." filed as one branch with no condition and nothing under
+// it: built as the choose effect the data files the same line with elsewhere (Tablet of the Guilds: choose color n 2; Game#_entered)
+function chooseColorsBranch(def) {
+  for (const a of def.abilities || []) {
+    if (!a || a.kind !== 'replacement' || !a.replaces || a.replaces.event !== 'etb' || (a.effects || []).length !== 1) continue;
+    const e = a.effects[0];
+    if (!e || e.op !== 'branch' || e.condition || (e.sub && [].concat(e.sub).length) || !/^as this (?:artifact|enchantment|creature|land|permanent) enters, choose two colou?rs\.?$/i.test(String(a.text || '').trim()) || !/^choose two colou?rs$/i.test(String(e.text || '').trim())) continue;
+    a.effects = [{ op: 'choose', choice: 'color', n: { kind: 'fixed', value: 2 } }];
+  }
+}
 function flashPermStatic(def) {
   if (!def || !Array.isArray(def.restrictions) || !def.types || !PERMANENT_TYPES.some(t => def.types.has(t))) return;
   for (const r of def.restrictions) {
@@ -1364,6 +1374,7 @@ function finishDef(def) {
   flashPermStatic(def);                         // e2 (Hypersonic Dragon): a cast permission filed only as a restriction record
   auraLockStatic(def);                          // T326 (Prison Sentence): an Aura's attack/block/activate lock filed only as restriction records
   scavengeRecord(def);                          // T326 (Boneyard Mycodrax): a printed "Scavenge {cost}" with no graveyard ability in the data
+  chooseColorsBranch(def);                      // T326 (Seal of the Guildpact): "As this enters, choose two colors." filed as a bare branch
   enchantLineAlone(def);                        // e2 (Temporal Isolation): "Flash\nEnchant creature" filed as one static
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
   def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; def.ninjutsu = null;
