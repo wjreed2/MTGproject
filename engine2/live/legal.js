@@ -40,10 +40,10 @@ function sorceryTiming(g) {
   return !!T && T.active === g && (g.phase === 'main1' || g.phase === 'main2') && T.stack.length === 0 && !g.combat;
 }
 /** Instant speed for this spell: an instant, flash, or a permanent of theirs granting flash. */
-function instantSpell(g, def, obj) {
+function instantSpell(g, def, obj, how) {
   if (!def) return false;
   if (def.types.has('instant') || require('../sim/read/keyword').hasFlash(def)) return true;   // printed flash, read once (P38b)
-  return !!(g.flashOk && g.flashOk(def, obj));                // the card's own, a permanent's, or a permission for this turn (Game#flashOk)
+  return !!(g.flashOk && g.flashOk(def, obj, false, how));                // the card's own, a permanent's, or a permission for this turn (Game#flashOk)
 }
 
 /** Run engine reads that might log "not modelled" without logging (the human seat collects them instead). */
@@ -506,7 +506,7 @@ function legalActions(g, opts) {
     // Face down it is a 2/2 creature spell (sorcery speed); foretelling is a special action any time you have priority on your turn.
     const special = c.mode === 'foretell_exile' || c.mode === 'plot_exile', fd = c.mode === 'facedown';
     if (split && !special) continue;
-    const inst = c.mode === 'plot_exile' || c.mode === 'plot' ? false : special ? T.active === g : fd ? false : instantSpell(g, c.def, c.obj);   // plot: only as a sorcery (702.170a, d)
+    const inst = c.mode === 'plot_exile' || c.mode === 'plot' ? false : special ? T.active === g : fd ? false : instantSpell(g, c.def, c.obj, c.mode);   // plot: only as a sorcery (702.170a, d)
     if (!inst && !sorcery) continue;
     const info = quietly(g, () => { try { return castInfo(g, c.obj, c.mode); } catch (_) { return null; } });
     if (!info) continue;

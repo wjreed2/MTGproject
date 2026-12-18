@@ -492,7 +492,11 @@ function kwsFor(e, a) {
     // P54c lures (509.1c): "All creatures able to block target creature this turn do so" (Roar of Challenge, Bloodscent: either
     // kind) and "<it> must be blocked [this turn] if able" (Irresistible Prey, Enlarge) on what they name: the pseudo-keywords
     // lure_all / lure_one Table#lures reads.
-    case 'must_be_blocked': return lureKw(t);
+    case 'must_be_blocked': if (lureKw(t)) return lureKw(t);
+      // T326 (Glorfindel, Dauntless Rescuer): a mode of the card itself with no words of its own in the data ("• Glorfindel must
+      // be blocked this turn if able."): the bullet line naming it, on the source (or_self)
+      if (!lc(e.text).trim() && e.target && e.target.object && e.target.object.or_self && /(?:^|\n)\s*•\s*[a-z0-9 ,'-]+ must be blocked this turn if able\.?\s*(?:\n|$)/.test(t)) return ['lure_one'];
+      return null;
     // The IR keeps only the tail of "Equipped creature can't be blocked except by Walls." (Prowler's Helm): the ability text.
     case 'loses_abilities': { const l = loseKws(t, LOSE_ST); return l && !/\buntil\b|\bthis turn\b/.test(t) ? l.map(x => 'lose:' + x) : null; }
     case 'blocked_only_by': { const b = blockLimit(t) || (a && a.text && !/"[^"]*can'?t be blocked/i.test(a.text) ? blockLimit(a.text) : null); return b ? [b] : null; }
@@ -2284,7 +2288,7 @@ function parse(def) {
   // Every block requirement the card has is a must_block read here (the rest stay a recorded gap).
   if (def.rdr.blockReq) {
     let all = true, any = false;
-    const look = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'restriction' && /if able|do so|must be blocked/i.test((e.text || '') + ' ' + ((e.rd && e.rd.key) || ''))) { any = true; if (!(e.rd && e.rd.form === 'block_req' && !e.rd.unread) && !(e.rd && e.rd.kws && e.rd.kws.some(k => /^lure_/.test(k))) && !(e.rd && e.rd.kws && e.rd.kws.includes('must_block') && !/\bblocks? (it|that|this creature)\b|do so|must be blocked/i.test(e.rd.key))) all = false; } look(e.sub); look([].concat(e.then || [])); look([].concat(e.else || [])); if (e.modes && e.modes.options) for (const o of e.modes.options) look([].concat(o)); } };   // (T306: a mode's requirement too, You've Been Caught Stealing)
+    const look = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'restriction' && /if able|do so|must be blocked/i.test((e.text || '') + ' ' + ((e.rd && e.rd.key) || '')) && !(e.rd && !e.rd.unread && e.rd.kws && e.rd.kws.length && e.rd.kws.every(k => /^blim:/.test(k)) && !/if able|do so|must be blocked/i.test(e.text || ''))) {   /* (T326 Glorfindel: a block limit beside a lure mode, the key holding the ability's words, is no requirement) */ any = true; if (!(e.rd && e.rd.form === 'block_req' && !e.rd.unread) && !(e.rd && e.rd.kws && e.rd.kws.some(k => /^lure_/.test(k))) && !(e.rd && e.rd.kws && e.rd.kws.includes('must_block') && !/\bblocks? (it|that|this creature)\b|do so|must be blocked/i.test(e.rd.key))) all = false; } look(e.sub); look([].concat(e.then || [])); look([].concat(e.else || [])); if (e.modes && e.modes.options) for (const o of e.modes.options) look([].concat(o)); } };   // (T306: a mode's requirement too, You've Been Caught Stealing)
     for (const a of def.abilities || []) look(a && a.effects);
     def.rdr.blockReqRead = any && all;
     // P44d: the card's own block requirement / lure, read from its card-level entry (rd.mblk / rd.must.block; Table#declareBlocks)

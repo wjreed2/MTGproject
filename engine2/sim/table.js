@@ -1040,7 +1040,7 @@ class Table {
           // 307.1 / 304.1 / 702.8a: a priority response is a cast at instant speed; a sorcery-speed spell (not an instant,
           // no flash, no permission like Vedalken Orrery) only in its controller's own main phase with an empty stack. (The
           // person's choices come checked by live/legal.js, as info.liveAct: cycling a sorcery card is not a cast.)
-          if (!act.rec && !(act.info && act.info.liveAct) && act.obj && act.obj.def && !(act.obj.def.types.has('instant') || RKW.hasFlash(act.obj.def) || (v.flashOk && v.flashOk(act.obj.def, act.obj)) || v.sorceryOk())) {
+          if (!act.rec && !(act.info && act.info.liveAct) && act.obj && act.obj.def && !(act.obj.def.types.has('instant') || RKW.hasFlash(act.obj.def) || (v.flashOk && v.flashOk(act.obj.def, act.obj, false, act.info && act.info.mode)) || v.sorceryOk())) {
             continue;
           }
           actions++;

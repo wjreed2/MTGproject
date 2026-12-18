@@ -318,7 +318,10 @@ function read(e, a, def) {
       if (cond && !/^(?:as long as|if)\s/i.test(cond.trim())) cond = null;                 // (the data sometimes repeats the sentence as its "condition")
       rd.form = 'self_flash'; rd.cond = cond ? cond.trim().replace(/^(?:as long as|if)\s+/i, 'if ').replace(/[.,]\s*$/, '').toLowerCase() : null; rd.sacLate = /any time a sorcery couldn.?t have been cast/.test((def && def.text ? String(def.text) : at).toLowerCase());
       // conditions that turn on things the game does not track (a crime is tracked: Game crimeKey, filter turn crime): a cost paid as it is cast, teamwork, being attacked
-      if (rd.cond && /\bif you pay\b|teamwork|is attacking you/.test(rd.cond)) rd.unread = 'granted flash: its condition is not tracked: ' + rd.cond;
+      if (rd.cond && (/\bif you pay\b|teamwork/.test(rd.cond) || (/is attacking you/.test(rd.cond) && !require('./branch').isRead({ text: rd.cond })))) rd.unread = 'granted flash: its condition is not tracked: ' + rd.cond;   // (T326 Qasali Ambusher: "a creature is attacking you" is read: filter attacked_you)
+      // "you may cast this creature without paying its mana cost and as though it had flash": the flash only with that free
+      // cast (Game#flashOk `how`; the free cast is the card's free_condition alternative)
+      if (/without paying its mana cost and as though it had flash/.test(la)) rd.freeOnly = true;
       return (e.rd = rd);
     }
     // "The next sorcery spell you cast this turn can be cast as though it had flash" (Quicken, Savage Summoning, Scout's

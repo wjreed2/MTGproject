@@ -21364,5 +21364,70 @@ row('Runed Halo: the AI names a card as it enters', () => {
   check('a name chosen', !!o && !!o.chosenName, [o && o.chosenName, H.log(/Halo|name/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Qasali Ambusher: if a creature is attacking you and you control a Forest and a Plains, cast it without paying its mana cost and as though it had flash');
+const qaFlash = (H, seat, log) => { let used = false; H.resp[seat] = (gg, v) => { if (used || v.top || v.step !== 'attackers' || v.active === gg) return null; used = true; const ob = H.find(seat + ':Qasali Ambusher', ['hand']); const info = gg.castable(ob, 'free_condition'); log.push(!!info, !!gg.flashOk(ob.def, ob), !!gg.flashOk(ob.def, ob, false, 'free_condition')); return info ? { obj: ob, info } : null; }; };
+for (const ai of [true, false]) row(`op attacks me with Hill Giant; Forest and Plains: Qasali Ambusher cast free at instant speed and blocks, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Qasali Ambusher', 'Forest', 'Plains'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Forest'); H.put('me:Plains'); const hg = H.put('op:Hill Giant'); hg.sick = false; H.settle();
+  const amb = H.find('me:Qasali Ambusher', ['library']); g.move(amb, 'hand');
+  check('no attacker: not castable free', !g.castable(amb, 'free_condition'), H.skips());
+  const seen = []; qaFlash(H, 'me', seen);
+  if (!ai) H.ans.blocks = { 'op:Hill Giant': 'me:Qasali Ambusher' };
+  for (const t of H.t.games) if (t === g) t.pilot.chooseBlocks = (gg, atts) => new Map([[atts.find(o => o.def.name === 'Hill Giant'), [gg.bf.find(o => o.def.name === 'Qasali Ambusher')]]]);
+  const l0 = g.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'op:Hill Giant': 'me:Qasali Ambusher' } } });
+  check('free cast offered while attacked; flash only for that free cast', seen[0] === true && seen[1] === false && seen[2] === true, seen);
+  check('cast with no mana (both lands untapped); the 2/3 blocked the 3/3 and died', amb.zone === 'graveyard' && H.log(/cast Qasali Ambusher/, 10).length === 1 && g.bf.filter(o => /^(Forest|Plains)$/.test(o.def.name)).every(o => !o.tapped), [g.bf.map(o => o.def.name + (o.tapped ? '(T)' : '')), H.log(/Qasali|Hill Giant/i, 10)]);
+  check('blocked: no damage to me', g.you.life === l0, [l0 - g.you.life, H.log(/block|damage/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Qasali Ambusher without a Plains: no free cast when attacked', () => {
+  const H = mk({ me: ['Qasali Ambusher', 'Forest'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Forest'); const hg = H.put('op:Hill Giant'); hg.sick = false; H.settle();
+  const amb = H.find('me:Qasali Ambusher', ['library']); g.move(amb, 'hand');
+  const seen = []; qaFlash(H, 'me', seen);
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('not offered, still in hand', seen[0] === false && amb.zone === 'hand', [seen, amb.zone]);
+});
+row('Qasali Ambusher in my own main phase: cast for its mana cost as a creature, not free', () => {
+  const H = mk({ me: ['Qasali Ambusher'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Forest'); H.put('me:Plains'); H.settle();
+  const amb = H.find('me:Qasali Ambusher', ['library']); g.move(amb, 'hand');
+  check('no free cast with nothing attacking', !g.castable(amb, 'free_condition'));
+  check('flash not granted by itself', !g.flashOk(amb.def, amb));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Glorfindel, Dauntless Rescuer: whenever you scry, choose one and Glorfindel gets +1/+1 until end of turn: must be blocked if able / can\'t be blocked by more than one creature');
+for (const [mode, kw] of [[0, 'lure_one'], [1, 'blim:max_n:1']]) row(`Opt scries: mode ${mode} chosen, Glorfindel +1/+1 and ${kw} this turn, person`, () => {
+  const H = mk({ me: ['Glorfindel, Dauntless Rescuer', 'Opt'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), gf = H.put('me:Glorfindel, Dauntless Rescuer'); H.settle();
+  const p0 = g.chars(gf).power, t0 = g.chars(gf).toughness;
+  H.ans.modes = [mode];
+  H.cast('me:Opt', { pool: ['U'], keepTurn: true }); H.settle();
+  const ch = g.chars(gf), ks = [...ch.keywords].map(String);
+  check('Glorfindel +1/+1', ch.power === p0 + 1 && ch.toughness === t0 + 1, [p0, t0, ch.power, ch.toughness, H.log(/Glorfindel|scry/i, 8)]);
+  check(`has ${kw}, not the other`, ks.includes(kw) && !ks.includes(mode ? 'lure_one' : 'blim:max_n:1'), ks);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Opt scries: the AI chooses one mode and Glorfindel gets +1/+1', () => {
+  const H = mk({ me: ['Glorfindel, Dauntless Rescuer', 'Opt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), gf = H.put('me:Glorfindel, Dauntless Rescuer'); H.settle();
+  const p0 = g.chars(gf).power;
+  H.cast('me:Opt', { pool: ['U'], keepTurn: true }); H.settle();
+  const ks = [...g.chars(gf).keywords].map(String), n = ['lure_one', 'blim:max_n:1'].filter(k => ks.includes(k)).length;
+  check('+1/+1 and exactly one mode', g.chars(gf).power === p0 + 1 && n === 1, [p0, g.chars(gf).power, ks]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('lure mode: Glorfindel attacks op; op\'s untapped Grizzly Bears must block it', () => {
+  const H = mk({ me: ['Glorfindel, Dauntless Rescuer', 'Opt'], op: ['Hill Giant'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), gf = H.put('me:Glorfindel, Dauntless Rescuer'); gf.sick = false; const hg = H.put('op:Hill Giant'); H.settle();
+  H.ans.modes = [0];
+  H.cast('me:Opt', { pool: ['U'], keepTurn: true }); H.settle();
+  for (const t of H.t.games) if (t !== g) t.pilot.chooseBlocks = () => new Map();
+  H.turn('me', { attack: [['me:Glorfindel, Dauntless Rescuer', 'op']] });
+  check('the Hill Giant blocked Glorfindel', H.log(/block Glorfindel|blocks? .*Glorfindel/i, 20).length >= 1, H.log(/block|Glorfindel|Hill Giant/i, 12));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

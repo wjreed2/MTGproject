@@ -4988,7 +4988,7 @@ class Game {
    */
   /** T326 (Tegwyll's Scouring): the untapped creatures this player controls with that keyword (read/restriction.js flashTap). */
   flashTapCands(ft) { return this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && !o.tapped && this.isCreature(o) && this.hasKw(o, ft.kw)); }
-  flashOk(def, obj, noMore) {
+  flashOk(def, obj, noMore, how) {
     if (!def) return false;
     if (!noMore && RC.flashMore(def) && (!obj || obj.zone === 'hand' || obj.zone === 'command')) return true;   // T214: "as though it had flash if you pay {2} more" (Game#spellCost adds it)
     const t = f => !f.type || (f.type === 'creature' ? def.isCreature : f.type === 'noncreature' ? !def.isCreature : def.types.has(f.type) || (def.subLc || []).includes(f.type));
@@ -5007,6 +5007,7 @@ class Game {
     for (const r of def.statics || []) for (const e of (r.a && r.a.effects) || []) {
       const rd = e.op === 'grant_keyword' && e.rd && e.rd.form === 'self_flash' ? e.rd : null;
       if (!rd) continue;
+      if (rd.freeOnly && how !== 'free_condition' && how !== 'free') continue;   // T326 (Qasali Ambusher): flash only for its free cast
       if (!rd.cond) return true;
       let ok = null; try { ok = F.condition(this, { text: rd.cond }, { src: obj || null }); } catch (_) { ok = null; }
       if (ok === true) return true;
