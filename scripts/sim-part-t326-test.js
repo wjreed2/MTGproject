@@ -19906,5 +19906,33 @@ row('Fateful Handoff', () => {
   check('an opponent controls Craw Wurm', !me.bf.some(o => o.def.name === 'Craw Wurm') && (H.bf('op').includes('Craw Wurm') || H.bf('op2').includes('Craw Wurm')), [H.bf('me'), H.bf('op'), H.bf('op2')]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Neera, Wild Mage / Treasure Keeper: reveal until a nonland card, cast it free, the rest on the bottom in a random order');
+row('Neera, Wild Mage', () => {
+  const H = mk({ me: ['Neera, Wild Mage', 'Divination', 'Lightning Bolt', 'Craw Wurm', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('me:Neera, Wild Mage'); H.settle();
+  const L = me.you.library, top = n => { const o = L.find(x => x.def.name === n); L.splice(L.indexOf(o), 1); L.unshift(o); return o; };
+  const wurm = top('Craw Wurm'); top('Forest'); const f2 = top('Forest');
+  H.cast('me:Divination', { pool: ['U', 'C', 'C'] }); H.settle();
+  check('the cast spell went to the bottom of the library (never resolved: no draw)', L[L.length - 1].def.name === 'Divination' || L.slice(-3).some(o => o.def.name === 'Divination'), L.slice(-4).map(o => o.def.name));
+  check('the nonland card revealed was cast free', wurm.zone === 'battlefield', wurm.zone);
+  check('the revealed lands went to the bottom', L.indexOf(f2) >= L.length - 3, [L.indexOf(f2), L.length]);
+  const n0 = me.bf.length;
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'op' }); H.settle();
+  check('triggers only once each turn: the second spell resolves', H.G('op').you.life === 37, H.G('op').you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+  void n0;
+});
+row('Treasure Keeper', () => {
+  const H = mk({ me: ['Treasure Keeper', 'Lightning Bolt', 'Divination', 'Craw Wurm', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('me:Treasure Keeper'); H.settle();
+  const L = me.you.library, top = n => { const o = L.find(x => x.def.name === n); L.splice(L.indexOf(o), 1); L.unshift(o); return o; };
+  const div = top('Divination'); const wurm = top('Craw Wurm'); const f = top('Forest');
+  const h0 = me.you.hand.length;
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'me:Treasure Keeper' }); H.settle();
+  check('Treasure Keeper died', me.you.graveyard.some(o => o.def.name === 'Treasure Keeper'), me.you.graveyard.map(o => o.def.name));
+  check('the first nonland card with mana value 3 or less was cast free (Divination drew two)', div.zone === 'graveyard' && me.you.hand.length === h0 + 2, [div.zone, h0, me.you.hand.length]);
+  check('the passed-over cards went to the bottom', L.indexOf(wurm) >= L.length - 2 && L.indexOf(f) >= L.length - 2, [L.indexOf(wurm), L.indexOf(f), L.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

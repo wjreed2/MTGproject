@@ -132,6 +132,14 @@ function classify(e, rd, w0, at, a, def) {
   // tuck's words without their lead, which the ability's own sentence has (the branch above it holds the condition)
   else if (/^(?:you may )?(?:put|shuffle)\b.* instead$/.test(w) && at.includes(', ' + w) && new RegExp('(?:^|\\. )if [^,.]+, ' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(at)) rd.branchLead = true;
   rd.may = /^you may (?:put|shuffle)\b/.test(w);
+  // T326 (Neera, Wild Mage): "Whenever you cast a spell, you may put it on the bottom of its owner's library": the spell the trigger is
+  // about, if it is still on the stack (effects.js tuck 'evt_spell'; not countered: it just leaves the stack)
+  if (/^you may put it on the bottom of its owner'?s library$/.test(w) && /^whenever you cast a spell, you may put it on the bottom of its owner'?s library\b/.test(lc(at))) return set('evt_spell', { pos: 'bottom' });
+  // T326 (Neera, Treasure Keeper): "(Then) put all revealed cards not cast this way on the bottom of your library in a random order"
+  // after "reveal cards from the top of your library until you reveal …" and a cast of that card: every card it revealed still in
+  // the library (form 'rest', lib 'revealed'; the one cast has left it)
+  if (/^put all revealed cards not cast this way on the bottom of your library in a random order$/.test(w) && sibling(a, e, 'reveal') && sibling(a, e, 'play_from_zone') && /\breveal cards from the top of your library until you reveal an? [^.]+\. you may cast that card without paying its mana cost\b/.test(lc(at)))
+    return set('rest', { pos: 'bottom', order: 'random', lib: 'revealed' });
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of target\b/.test(w);
   rd.targeted = /\btarget\b/.test(w);
   rd.order = /\bin a random order\b/.test(w) ? 'random' : /\bin any order\b/.test(w) ? 'any' : null;
