@@ -1364,8 +1364,7 @@
      "the deck check never saw this work: {2}{W}, Remove four hoofprint counters from this enchantment: Create a 4/4 white Elemental creature token with flying."
     ],
     "Jolly Gerbils": [
-     "the deck check never saw this work: Whenever you give a gift, draw a card.",
-     "the engine can't yet do: Whenever you give a gift, draw a card."
+     "the deck check never saw this work: Whenever you give a gift, draw a card."
     ],
     "Steelburr Champion": [
      "the engine can't yet do: Offspring {1}{W} (You may pay an additional {1}{W} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of it.) Vigilance Whenever an opponent casts a noncreature spell, put a +1/+1 counter on this creature."
@@ -1515,10 +1514,7 @@
      "the deck check never saw this work: Whenever you cast an instant or sorcery spell from your library, copy it."
     ],
     "Nascent Metamorph": [
-     "the deck check never saw this work: Then that player puts all cards revealed this way on the bottom of their library in a random order.",
-     "the deck check never saw this work: This creature becomes a copy of that card until end of turn.",
-     "the engine can't yet do: This creature becomes a copy of that card until end of turn.",
-     "the engine can't yet do: Whenever this creature attacks or blocks, target opponent reveals cards from the top of their library until they reveal a creature card."
+     "the deck check never saw this work: Whenever this creature attacks or blocks, target opponent reveals cards from the top of their library until they reveal a creature card."
     ],
     "Ravenous Gigantotherium": [
      "the deck check never saw this work: Each of those creatures deals damage equal to its power to this creature.",
@@ -1578,11 +1574,6 @@
     ],
     "Salt Road Ambushers": [
      "the deck check never saw this work: Whenever another permanent you control is turned face up, if it's a creature, put two +1/+1 counters on it."
-    ],
-    "Showstopping Surprise": [
-     "the deck check never saw this work: Choose target creature you control.",
-     "the deck check never saw this work: Then it deals damage equal to its power to each other creature.",
-     "the engine can't yet do: Turn it face up if it's face down."
     ],
     "Sidar Kondo of Jamuraa": [
      "the engine can't yet do: Flanking (Whenever a creature without flanking blocks this creature, the blocking creature gets -1/-1 until end of turn.) Creatures your opponents control without flying or reach can't block creatures with power 2 or less. Partner (You can have two commanders if both have partner.)"
@@ -1894,12 +1885,6 @@
     ],
     "Triarch Praetorian": [
      "the deck check never saw this work: Dynastic Codes — When this creature enters from a graveyard, you draw two cards and you lose 2 life."
-    ],
-    "Triarch Stalker": [
-     "the deck check never saw this work: Creatures attacking the last chosen player have menace.",
-     "the deck check never saw this work: Targeting Relay — At the beginning of combat on your turn, choose an opponent.",
-     "the engine can't yet do: Creatures attacking the last chosen player have menace.",
-     "the engine can't yet do: Targeting Relay — At the beginning of combat on your turn, choose an opponent."
     ]
    }
   },
