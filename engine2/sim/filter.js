@@ -864,6 +864,11 @@ function controlClause(g, clause, src, not) {
       const kind = m[1].replace(/s$/, ''), names = m[2].split(/, (?:and )?/).map(x => x.trim()).filter(Boolean);
       const fits = o => (kind === 'equipment' ? !!o.def.isEquipment : kind === 'permanent' ? true : kind === 'creature' ? g.isCreature(o) : o.def.types.has(kind));
       if (!names.every(nm => g.bf.some(o => fits(o) && lc(o.def.name) === nm && (o.home || g) === g))) return false; continue; }
+    // e2 (Galactus: "unless you control a creature named Silver Surfer, Galactus's Herald"): one name, its comma part of it
+    if ((m = /^(creature|permanent|artifact|enchantment|land|planeswalker) named ([a-z0-9' -]+, [a-z0-9' -]+)$/.exec(t)) && !/\b(?:and|or)\b/.test(m[2])) {
+      const kind = m[1], name = m[2].trim();
+      const k = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && lc(o.def.name) === name && (kind === 'permanent' || (kind === 'creature' ? g.isCreature(o) : o.def.types.has(kind)))).length;
+      if (!cmp(k, { op, n })) return false; continue; }
     let other = false, distinct = false, pw = null, kw = null;
     if (/^other /.test(t)) { other = true; t = t.slice(6); }
     // T99: "a blue permanent other than Ral" (Ral, Leyline Prodigy): other than the source, named by its (short) name, ~ or "this <type>"

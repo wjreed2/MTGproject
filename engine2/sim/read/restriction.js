@@ -1006,6 +1006,9 @@ function read(e, a, def, where) {
   // T115: "If you cast a spell this way, that <kind> enters tapped" (Edgar): the graveyard permission's rider (read/play_from_zone.js
   // st.entersTapped), read there only when the card's permission holds it
   if (!rd.form && /^if you cast a spell this way, that [a-z]+ enters(?: the battlefield)? tapped\.?$/.test(lc(at).trim()) && def && (def.abilities || []).some(x => x && x.kind !== 'replacement' && (x.effects || []).some(y => y && y.op === 'play_from_zone' && ((y.rd && y.rd.st) || ((require('./play_from_zone').read(y, x, def) || {}).st) || {}).entersTapped))) { rd.form = 'by'; rd.by = 'play_from_zone'; }
+  // e2 (The Phasing of Zhalfir): "It can't phase in for as long as you control this Saga." after "Another target … phases out": the
+  // phasing's own duration (read/phase_out.js until 'source_held')
+  if (!rd.form && /^(?:it|that permanent) can'?t phase in for as long as you control (?:this (?:saga|enchantment|artifact|creature)|~)\.?$/.test(lc(e.text).trim()) && sibOf(a, x => x.op === 'phase_out' && (require('./phase_out').read(x, a, def) || {}).until === 'source_held')) { rd.form = 'by'; rd.by = 'phase_out'; delete rd.unread; }
   // T326: "All creatures attack enchanted creature's controller each combat if able" (Public Enemy, an Aura's static): every
   // other player's creatures must attack that player if able (508.1d); Game#attackAtNow finds the Aura (def.attackHostCtl)
   if (e.restriction_kind === 'must_attack' && def && def.isAura && /^all creatures attack enchanted creature'?s controller each combat if able\.?$/.test(lc(at).trim())) { rd.form = 'by'; rd.by = 'attack_host_ctl'; def.attackHostCtl = true; }
@@ -1838,6 +1841,12 @@ function mustCard(r, def) {
   const body = t.replace(new RegExp('^' + SUBJ + ' '), '');
   if (/^attacks each combat if able$/.test(body)) return { form: 'each', must: { who: 'self' } };
   if (/^attacks or blocks each combat if able$/.test(body)) return { form: 'or_block', must: { who: 'self', block: true } };
+  // e2 (Galactus, Devourer of Worlds): "~ attacks an opponent with the most life among your opponents each combat if able unless
+  // you control a creature named …": it attacks each combat if able, and only one of those opponents (Game#forceGoaded must.atMost)
+  if ((m = /^attacks an opponent with the most life among your opponents each combat if able(?: unless (.+))?$/.exec(body))) {
+    const c = m[1] ? condOf(m[1], false) : null;
+    return c && c.unread ? { unread: r.text } : { form: 'each_most', must: Object.assign({ who: 'self', atMost: 'life' }, c ? { when: c } : {}) };
+  }
   if ((m = /^attacks each combat if able unless (.+)$/.exec(body))) {
     if (/\bnamed\b/.test(m[1])) return { unread: r.text };
     const c = condOf(m[1], false);

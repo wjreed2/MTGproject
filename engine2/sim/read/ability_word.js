@@ -144,6 +144,9 @@ function lineUnread(def, word, line) {
     // T326 (Biophagus: "Genomic Enhancement — {T}: Add one mana of any color. If this mana is spent to cast a creature spell, …"):
     // a condition another reader took as its own (e.rdBy: read/add_mana.js's rider on the mana's spell), not a branch's
     if (condOwned(def, t)) continue;
+    // e2 (Galactus: "Insatiable Hunger — ~ attacks … each combat if able unless you control a creature named …"): the line is a
+    // card-level rule read/restriction.js reads whole, its "unless" with it (cardRead's when): not a branch's condition
+    if (/^if able unless /i.test(t) && (def.restrictions || []).some(r => r && normKey(String(r.text || '').replace(new RegExp('^' + esc(word) + ' — ', 'i'), '')) === normKey(body) && (() => { const rd = require('./restriction').cardRead(r, def); return !!(rd && !rd.unread && rd.must && rd.must.when); })())) continue;
     if (!RB.isRead({ text: t })) return t;
   }
   // K8b: "… instead <step>, then <step>" (Precognitive Perception's "instead scry 3, then draw three cards"): the data's branch

@@ -4723,6 +4723,65 @@ row('Kairi dies, mill mode: mill six, up to two instants/sorceries back to hand'
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('The Phasing of Zhalfir: chapters I, II: another target nonland permanent phases out; it can\'t phase in for as long as you control this Saga');
+row('The Phasing of Zhalfir', () => {
+  const H = mk({ me: ['The Phasing of Zhalfir', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant'); H.settle();
+  const pz = H.put('me:The Phasing of Zhalfir'); H.settle();
+  check('chapter I: the Hill Giant phases out', hg.zone === 'phased', [hg.zone, H.log(/./, 5)]);
+  H.turn('op');
+  check("its controller's untap step: it stays phased out (the Saga is still mine)", hg.zone === 'phased', [hg.zone, H.log(/./, 5)]);
+  H.turn('me'); H.turn('op');
+  check('another untap step: still phased out', hg.zone === 'phased', hg.zone);
+  H.put('me:Gray Ogre'); H.settle();
+  H.turn('me');
+  check('chapter III: all creatures destroyed (the Ogre: a Phyrexian for me), the Saga sacrificed; the phased-out Giant is untouched and does not phase in yet', pz.zone === 'graveyard' && hg.zone === 'phased' && g.bf.some(x => x.def.name === 'Phyrexian') && !o.bf.some(x => x.def.name === 'Phyrexian'), [pz.zone, hg.zone, g.bf.map(x => x.def.name), o.bf.map(x => x.def.name)]);
+  H.turn('op');
+  check("the Saga gone: the Giant phases in at its controller's next untap step", hg.zone === 'battlefield' && H.log(/Hill Giant phases in/).length === 1, [hg.zone, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Galactus, Devourer of Worlds: it attacks an opponent with the most life among your opponents each combat if able, unless you control a creature named Silver Surfer, Galactus\'s Herald');
+row('Galactus, Devourer of Worlds', () => {
+  const H = mk({ me: ['Galactus, Devourer of Worlds', "Silver Surfer, Galactus's Herald"], op: ['Hill Giant'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const hg = H.put('op:Hill Giant'); H.settle();
+  const ga = H.put('me:Galactus, Devourer of Worlds'); H.settle(); ga.sick = false;
+  check('it enters: exile target permanent (the Hill Giant)', hg.zone === 'exile', [hg.zone, H.log(/./, 4)]);
+  o.you.life = 30; o2.you.life = 35;
+  H.turn('me', { attack: [] });
+  check('no attack declared: it attacks anyway, at op2 (35 life, the most)', o2.you.life === 35 - g.chars(ga).power && o.you.life === 30 && H.log(/forced: 1 creature must attack/).length === 1, [o.you.life, o2.you.life, H.log(/./, 6)]);
+  H.turn('op'); H.turn('op2'); ga.tapped = false;
+  o.you.life = 40; o2.you.life = 20;
+  const ca = g.pilot.chooseAttackers; g.pilot.chooseAttackers = gg => { gg.attackPlan = new Map([[ga, gg.livingOpps().find(p => p.game === o2)]]); return [ga]; };
+  H.turn('me'); g.pilot.chooseAttackers = ca;
+  check('it would attack op2: it attacks op instead (40 life, the most)', o.you.life === 40 - g.chars(ga).power && o2.you.life === 20, [o.you.life, o2.you.life, H.log(/./, 6)]);
+  H.turn('op'); H.turn('op2'); ga.tapped = false;
+  H.put("me:Silver Surfer, Galactus's Herald"); H.settle();
+  const l1 = o.you.life, l2 = o2.you.life;
+  H.turn('me', { attack: [] });
+  check('with Silver Surfer, Galactus\'s Herald: no requirement; nothing attacks', o.you.life === l1 && o2.you.life === l2 && !g.mustAttackNow(ga), [o.you.life, o2.you.life, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Sovereigns of Lost Alara: whenever a creature you control attacks alone, you may search your library for an Aura card that could enchant that creature, put it onto the battlefield attached to that creature, then shuffle');
+row('Sovereigns of Lost Alara', () => {
+  const H = mk({ me: ['Sovereigns of Lost Alara', 'Gray Ogre', 'Wild Growth', 'Rancor', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  H.put('me:Sovereigns of Lost Alara'); const go = H.put('me:Gray Ogre'); H.settle(); go.sick = false;
+  const ra = g.you.library.find(x => x.def.name === 'Rancor'), wg = g.you.library.find(x => x.def.name === 'Wild Growth');
+  const l0 = o.you.life + o2.you.life;
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  check('the Ogre attacks alone: Rancor (it could enchant the Ogre) enters attached to it; Wild Growth (Enchant land) is not found', ra.zone === 'battlefield' && ra.attachedTo === go && wg.zone === 'library' && H.log(/put Rancor onto the battlefield attached to Gray Ogre/).length === 1, [ra.zone, wg.zone, H.log(/./, 8)]);
+  check('it hits for 2 +1 (exalted) +2 (Rancor) = 5', l0 - (o.you.life + o2.you.life) === 5, l0 - (o.you.life + o2.you.life));
+  const H2 = mk({ me: ['Sovereigns of Lost Alara', 'Gray Ogre', 'Wild Growth', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me'); H2.put('me:Sovereigns of Lost Alara'); const go2 = H2.put('me:Gray Ogre'); H2.settle(); go2.sick = false;
+  const wg2 = g2.you.library.find(x => x.def.name === 'Wild Growth');
+  H2.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  check('only Wild Growth in the library: no Aura that could enchant the Ogre; nothing enters', wg2.zone === 'library' && !g2.bf.some(x => x.def.isAura), [wg2.zone, H2.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

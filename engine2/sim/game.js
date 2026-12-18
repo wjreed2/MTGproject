@@ -664,6 +664,7 @@ class Game {
       // Meld: moot without the other half in the deck (Mishra, Claimed by Gix without Phyrexian Dragon Engine).
       if (k === 'meld') { const pm = /a creature named ([^,.]+?) (?:are|is) attacking|and (?:a creature named )?([^,.]+?), and you both own and control them/i.exec(d.text || ''); const partner = pm && (pm[1] || pm[2]); if (partner && !['library', 'hand', 'graveyard', 'exile', 'command'].some(z => (this.you[z] || []).some(o => o.def.name === partner)) && !this.bf.some(o => o.def.name === partner)) continue; }
       if ((d.abilities || []).some(ab => String(ab.text || '').toLowerCase().startsWith(k + ' —'))) continue;   // an ability word: the ability itself is in the data
+      if ((d.restrictions || []).some(r => String((r && r.text) || '').toLowerCase().startsWith(k + ' —')) && (() => { const l = require('./read/ability_word').labelOf(d, k); return !!l && !l.unread; })()) continue;   // e2 (Galactus): a card-level rule under it
       if (require('./read/ability_word').WORDS.includes(k) && !require('./read/ability_word').unreadLines(d, k)) continue;   // K8: an ability word whose every line is read (read/ability_word.js), wherever the data put it (a spell's branch: Foolish Fate)
       if (new RegExp('(?:^|\\n)\\s*•\\s*' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' —', 'i').test(d.text || '')) continue;   // a mode's name ("• Pray for Protection — …"): the mode is in the data
       this.skip(name, 'keyword: ' + k);
@@ -5383,6 +5384,16 @@ class Game {
     for (const o of goaded) {
       { const at = this.attackAtNow(o); if (at) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, at); if (this.walkerPlan) this.walkerPlan.delete(o); continue; } }   // P54g: that player
       { const wr = this.walkerReqNow(o); if (wr && this.mayAttackAt(o, wr.p, wr.walker)) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, wr.p); this.walkerPlan = this.walkerPlan || new Map(); this.walkerPlan.set(o, wr.walker); continue; } }   // T326: Gideon Jura
+      // e2 (Galactus): "attacks an opponent with the most life among your opponents each combat if able" (read/restriction.js
+      // mustCard must.atMost): one of those it may attack; none of them, and it need not attack
+      if (!o.goad && this.cardMust(o).some(x => x.atMost === 'life')) {
+        const living = this.livingOpps(), top = Math.max(...living.map(p => p.life)), most = living.filter(p => p.life === top && this.mayAttackAt(o, p));
+        if (!most.length) { const i = out.indexOf(o); if (i >= 0 && !attackers.includes(o)) out.splice(i, 1); continue; }
+        const cur = this.attackPlan.get(o);
+        const pick = cur && most.includes(cur) ? cur : most.length > 1 && this.pilot.chooseForcedDefender ? this.pilot.chooseForcedDefender(this, o, most, most[0]) || most[0] : most[0];
+        if (!out.includes(o)) out.push(o);
+        this.attackPlan.set(o, most.includes(pick) ? pick : most[0]); if (this.walkerPlan) this.walkerPlan.delete(o); continue;
+      }
       const gb = this.gambitNow(o), eq = (T && T.games.find(h => h !== this && h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped'))) || this.sameNameGoader(o);   // (T326: or a same-name goad)
       const gd = o.goad ? o.goad : eq ? { by: eq } : null, by = gb ? gb.by : gd ? gd.by : null;
       const living = this.livingOpps(), others = living.filter(p => p.game !== by);
@@ -9539,7 +9550,8 @@ class Game {
    * that (Game#phaseInLeft). Control that ended while it was phased out (702.26f) gives it back as it phases in.
    */
   untapPhasing(phasing) {
-    const waits = o => (o.phasedWith && o.phasedWith !== this) || (o.phaseUntil && o.phaseUntil.src && o.phaseUntil.src.zone === 'battlefield') || (o.attachedTo && o.attachedTo.zone === 'phased');
+    // (e2: phaseUntil.held, "can't phase in for as long as you control this Saga": only while it is still that player's)
+    const waits = o => (o.phasedWith && o.phasedWith !== this) || (o.phaseUntil && o.phaseUntil.src && o.phaseUntil.src.zone === 'battlefield' && (!o.phaseUntil.held || (o.phaseUntil.src.home || o.phaseUntil.held) === o.phaseUntil.held)) || (o.attachedTo && o.attachedTo.zone === 'phased');
     for (const o of (this.phased || []).slice()) if (o.zone === 'phased' && !waits(o)) this.phaseIn(o);
     if (phasing.length) this.phaseOutWith(phasing);
   }
@@ -9561,7 +9573,7 @@ class Game {
   /** "Phases out until <source> leaves the battlefield" (Oubliette, The Moment): it phases in as the source leaves (a state check). */
   phaseInLeft() {
     let any = false;
-    for (const o of (this.phased || []).slice()) if (o.zone === 'phased' && o.phaseUntil && o.phaseUntil.src && o.phaseUntil.src.zone !== 'battlefield') any = this.phaseIn(o) || any;
+    for (const o of (this.phased || []).slice()) if (o.zone === 'phased' && o.phaseUntil && !o.phaseUntil.held && o.phaseUntil.src && o.phaseUntil.src.zone !== 'battlefield') any = this.phaseIn(o) || any;
     return any;
   }
   /** One permanent phases out: treated as though it does not exist until this player's next untap step. No leaves- or enters-triggers. */

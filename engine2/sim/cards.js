@@ -935,6 +935,17 @@ function chooseColorsBranch(def) {
     a.effects = [{ op: 'choose', choice: 'color', n: { kind: 'fixed', value: 2 } }];
   }
 }
+// e2 (Galactus, Devourer of Worlds): "~ attacks an opponent with the most life among your opponents each combat if able unless …"
+// filed as a static restriction effect: built as the printed attack requirement record (read/restriction.js mustCard must.atMost,
+// Game#cardMust / forceGoaded), the static taken off
+function mustMostStatic(def) {
+  const RE = /^(?:[a-z0-9' ]+ — )?[a-z0-9' ,-]+ attacks an opponent with the most life among your opponents each combat if able\b/i;
+  for (const a of (def.abilities || []).slice()) {
+    if (!a || a.kind !== 'static' || (a.effects || []).length !== 1 || a.effects[0].op !== 'restriction' || a.effects[0].restriction_kind !== 'must_attack' || !RE.test(String(a.text || '').trim())) continue;
+    def.restrictions = (def.restrictions || []).concat({ kind: 'must_attack', text: String(a.text).trim() });
+    def.abilities = def.abilities.filter(x => x !== a);
+  }
+}
 function flashPermStatic(def) {
   if (!def || !Array.isArray(def.restrictions) || !def.types || !PERMANENT_TYPES.some(t => def.types.has(t))) return;
   for (const r of def.restrictions) {
@@ -1411,6 +1422,7 @@ function finishDef(def) {
   phasesInTrigger(def);                         // e2 (King of the Oathbreakers): a phase-in trigger filed as an enters trigger
   conniveFromCounter(def);                      // e2 (Scorpion, Seething Striker): a connive filed as its counter
   mayMissingSac(def);                           // e2 (Pippin's Bravery): the may's sacrifice the data left out
+  mustMostStatic(def);                          // e2 (Galactus): an attack requirement filed as a static
   flashPermStatic(def);                         // e2 (Hypersonic Dragon): a cast permission filed only as a restriction record
   auraLockStatic(def);                          // T326 (Prison Sentence): an Aura's attack/block/activate lock filed only as restriction records
   scavengeRecord(def);                          // T326 (Boneyard Mycodrax): a printed "Scavenge {cost}" with no graveyard ability in the data
