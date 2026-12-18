@@ -4266,7 +4266,7 @@ const OPS = {
     const rd = fightOf(e, ctx);
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'fight: ' + rd.unread); }
     if (rd.form === 'by') return false;   // T175: done by the effect that holds it (repeat_for_each 'token_fight_each')
-    const pw = o => Math.max(0, (o.home || g).chars(o).power);
+    const pw = o => Math.max(0, (o.home || g).chars(o)[rd.stat === 'toughness' ? 'toughness' : 'power']);   // (T326 batch K: "damage equal to its toughness", Grim Contest)
     const isCr = o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o);
     const own = g.bf.filter(o => g.isCreature(o));
     const all = () => own.concat(g.foreignBf().filter(isCr));

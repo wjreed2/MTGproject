@@ -18154,5 +18154,16 @@ row('Phylactery Lich: no artifact as it enters: no counter, sacrificed at once',
   check('the Lich sacrificed', !g.bf.some(o => o.def.name === 'Phylactery Lich') && g.you.graveyard.some(o => o.def.name === 'Phylactery Lich'), [g.bf.map(o => o.def.name), H.log(/Lich|sacrific/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Grim Contest: "Choose target creature you control and target creature an opponent controls. Each of those creatures deals damage
+// equal to its toughness to the other." (read/fight.js stat 'toughness'))
+console.log("Grim Contest: my Ornithopter (0/2) and op's Gray Ogre (2/2): each deals 2 (its toughness, not power): both die");
+row('Grim Contest: each deals damage equal to its toughness to the other', () => {
+  const H = mk({ me: ['Grim Contest', 'Ornithopter'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const orn = H.put('me:Ornithopter'), og = H.put('op:Gray Ogre'); H.settle();
+  H.cast('me:Grim Contest', { pool: ['B', 'G', 'C'] }); H.settle();
+  check('Gray Ogre died (dealt 2 by a 0-power Ornithopter)', og.zone === 'graveyard', [og.zone, H.log(/Grim|damage/i, 6)]);
+  check('Ornithopter died', orn.zone === 'graveyard', [orn.zone, orn.damage]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
