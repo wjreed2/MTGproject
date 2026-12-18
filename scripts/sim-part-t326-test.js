@@ -18429,5 +18429,20 @@ row('Atomwheel Acrobats: counters equal the rolls of 1 and 2', () => {
   check('+1/+1 counters = the sum of the 1s and 2s', ((aa.counters || {})['+1/+1'] || 0) === want, [rolls, aa.counters, H.log(/Atomwheel|counter|roll/i, 10)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (The War Games: "I — Each player creates three tapped 1/1 white Warrior creature tokens. The tokens are goaded for as long as this Saga
+// remains on the battlefield." (read/goad.js tokens whileSrc))
+console.log("The War Games: chapter I: three tapped Warriors each, all goaded; the Saga leaves: no longer goaded");
+row('The War Games: Warriors goaded while the Saga stays', () => {
+  const H = mk({ me: ['The War Games'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.cast('me:The War Games', { pool: ['W', 'W', 'C', 'C'] }); H.settle();
+  const saga = g.bf.find(x => x.def.name === 'The War Games');
+  const ws = H.t.games.flatMap(h => h.bf.filter(x => x.isToken && /Warrior/.test(x.def.name)));
+  check('nine tapped Warriors', ws.length === 9 && ws.every(x => x.tapped), [ws.length, H.log(/War Games|Warrior|goad/i, 6)]);
+  check('all goaded', ws.every(x => (x.home || g).mustAttackNow(x)), ws.map(x => !!x.goad));
+  if (saga) g.move(saga, 'graveyard'); g.dirty();
+  check('the Saga gone: none must attack', ws.every(x => !(x.home || g).mustAttackNow(x)), ws.map(x => (x.home || g).mustAttackNow(x)));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

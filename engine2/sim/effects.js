@@ -9893,7 +9893,7 @@ const OPS = {
       else if (rd.form === 'tokens') {
         // "the tokens": every token the ability just made, at every seat (made this turn, of the kind the data names)
         const f = Object.assign({}, (e.target && e.target.object) || {}, { controller: null, text: null, all: null });
-        hit = [].concat(ctx.last || []).concat(all().filter(o => o.isToken && o.enteredTurn === g.turn && !o.goad && F.matches(g, f, o, ctx.src))).filter(o => isCr(o) && o.isToken && g.isForeign(o));
+        hit = [].concat(ctx.last || []).concat(all().filter(o => o.isToken && o.enteredTurn === g.turn && !o.goad && F.matches(g, f, o, ctx.src))).filter(o => isCr(o) && o.isToken && (rd.whileSrc || g.isForeign(o)));   // (T326 The War Games: each player's tokens)
       }
       else if (rd.form === 'named') {
         // (the name is the choose step's before it, ctx.chosenName: read/choose.js card_name; asked here only when none was)
@@ -9910,6 +9910,7 @@ const OPS = {
     }
     // goading your own creature: it is goaded by you, which asks nothing of it in this engine (Game#mustAttackNow)
     for (const o of hit) (o.home || g).goad(o, g, rd.forever);
+    if (rd.whileSrc && ctx.src) for (const o of hit) if (o.goad) o.goad.aura = ctx.src;   // T326 (The War Games): for as long as the Saga remains
     ctx.goadedAll = (ctx.goadedAll || []).concat(hit);   // "the total power of creatures goaded this way" (Havoc Eater: filter.js)
     if (hit.length) g.note(`    goads ${hit.length > 1 ? hit.length + ' creatures' : (hit[0].home || g).name + "'s " + hit[0].def.name}`);
     return hit.length > 0;
