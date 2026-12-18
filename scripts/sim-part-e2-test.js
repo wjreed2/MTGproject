@@ -4662,6 +4662,67 @@ for (const [q, X, want] of [[[0.4, 0.2], 5, ['Hill Giant', 'Lightning Bolt']], [
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Silverquill, the Disputant: each instant and sorcery spell I cast has casualty 1 (every one, not only the first)');
+row('Silverquill: two Divinations, each copied for a sacrificed creature; my Hill Giant spell has none; op has none', () => {
+  const H = mk({ me: ['Silverquill, the Disputant', 'Divination', 'Divination', 'Gray Ogre', 'Llanowar Elves', 'Hill Giant'], op: ['Divination'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Silverquill, the Disputant'); const go = H.put('me:Gray Ogre'), le = H.put('me:Llanowar Elves');
+  const d1 = H.put('me:Divination', 'hand'), d2 = H.put('me:Divination', 'hand'), hg = H.put('me:Hill Giant', 'hand'), od = H.put('op:Divination', 'hand');
+  check('Divination: casualty 1; Hill Giant (a creature spell): none; op\'s Divination: none', (g.casualtyOf(d1) || {}).n === 1 && !g.casualtyOf(hg) && !o.casualtyOf(od), [g.casualtyOf(d1), g.casualtyOf(hg), o.casualtyOf(od)]);
+  const sacs = [go, le]; g.pilot.chooseCasualty = (h, ob, cands) => cands.find(x => x === sacs[0]) || null;
+  const h0 = g.you.hand.length;
+  H.cast('me:Divination', { keepTurn: true }); sacs.shift();
+  check('first: Gray Ogre sacrificed, Divination and its copy: four cards', go.zone === 'graveyard' && g.you.hand.length === h0 - 1 + 4, [go.zone, g.you.hand.length - h0, H.log(/casualty|cop|sacrific/i, 6)]);
+  const h1 = g.you.hand.length;
+  H.cast('me:Divination', { keepTurn: true });
+  check('second (the same turn): Llanowar Elves sacrificed, four more', le.zone === 'graveyard' && g.you.hand.length === h1 - 1 + 4, [le.zone, g.you.hand.length - h1]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Sanctum of All: with six or more Shrines, another Shrine's triggered ability triggers an additional time");
+for (const six of [true, false]) row(`Sanctum of All with ${six ? 'six' : 'five'} Shrines: Honden of Cleansing Fire's upkeep trigger ${six ? 'twice' : 'once'}`, () => {
+  const shr = ['Honden of Cleansing Fire', 'Honden of Seeing Winds', "Honden of Night's Reach", 'Honden of Infinite Rage'].concat(six ? ["Honden of Life's Web"] : []);
+  const H = mk({ me: ['Sanctum of All'].concat(shr), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Sanctum of All'); for (const n of shr) H.put('me:' + n);
+  g.pilot.chooseMay = () => false;   // Sanctum's own search: none
+  const l0 = g.you.life, n = shr.length + 1;
+  H.turn('me');
+  const k = H.log(/Honden of Cleansing Fire triggers/, 30).length;
+  check(`${n} Shrines: Cleansing Fire triggers ${six ? 2 : 1} time${six ? 's' : ''}`, k === (six ? 2 : 1), [k, H.log(/triggers/, 30)]);
+  check(`I gain ${2 * n} life each time`, g.you.life >= l0 + 2 * n * k, [g.you.life, l0]);
+  check("Sanctum of All's own trigger is not doubled (not another Shrine)", H.log(/Sanctum of All triggers/, 30).length === 1, H.log(/Sanctum of All triggers/, 30));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Kairi, the Swirling Sky: dies: return any number of target nonland permanents with total mana value 6 or less, or mill six and return up to two instants/sorceries");
+row('Kairi dies, AI on the bounce mode: the targets it keeps total 6 or less (op and op2 permanents)', () => {
+  const H = mk({ me: ['Kairi, the Swirling Sky'], op: ['Shivan Dragon', 'Hill Giant', 'Gray Ogre'], op2: ['Craw Wurm', 'Memnite'] }, { ai: true, cards });
+  const g = H.G('me'); const k = H.put('me:Kairi, the Swirling Sky'); const ps = ['op:Shivan Dragon', 'op:Hill Giant', 'op:Gray Ogre', 'op2:Craw Wurm', 'op2:Memnite'].map(s => H.put(s));
+  g.pilot.chooseModes = () => [0];
+  g.destroy(k); H.settle();
+  const back = ps.filter(o => o.zone === 'hand'), tot = back.reduce((a, o) => a + o.def.mv, 0);
+  check('one or more returned, total mana value 6 or less, and nothing left that still fits', back.length >= 1 && tot <= 6 && ps.filter(o => o.zone === 'battlefield').every(o => o.def.mv > 6 - tot), [back.map(o => o.def.name), tot, H.log(/bounce|total|targeting/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Kairi dies, person picks Hill Giant and Gray Ogre and Memnite (7): kept while they fit (Hill Giant, Memnite: 4)', () => {
+  const H = mk({ me: ['Kairi, the Swirling Sky'], op: ['Shivan Dragon', 'Hill Giant', 'Gray Ogre'], op2: ['Memnite'] }, { ai: false, cards });
+  const g = H.G('me'); const k = H.put('me:Kairi, the Swirling Sky'); const [sd, hg, go, mn] = ['op:Shivan Dragon', 'op:Hill Giant', 'op:Gray Ogre', 'op2:Memnite'].map(s => H.put(s));
+  H.ans.modes = [0]; H.ans.targets = ['Hill Giant', 'Gray Ogre', 'Memnite'];
+  g.destroy(k); H.settle();
+  check('asked for the targets', H.asked.some(q => /^targets: Kairi/.test(q)), H.asked);
+  const tot = [sd, hg, go, mn].filter(o => o.zone === 'hand').reduce((a, o) => a + o.def.mv, 0);
+  check('Hill Giant and Memnite returned (Gray Ogre would make 7); Shivan Dragon stays', hg.zone === 'hand' && mn.zone === 'hand' && go.zone === 'battlefield' && sd.zone === 'battlefield' && tot <= 6, [sd.zone, hg.zone, go.zone, mn.zone, H.log(/bounce|total/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Kairi dies, mill mode: mill six, up to two instants/sorceries back to hand', () => {
+  const H = mk({ me: ['Kairi, the Swirling Sky', 'Lightning Bolt', 'Divination', 'Hill Giant', 'Gray Ogre', 'Memnite', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const k = H.put('me:Kairi, the Swirling Sky');
+  const top = ['Lightning Bolt', 'Divination', 'Hill Giant', 'Gray Ogre', 'Memnite', 'Ornithopter'].map(n => H.find('me:' + n)); const L = g.you.library; for (const o of top) { L.splice(L.indexOf(o), 1); L.unshift(o); }
+  g.pilot.chooseModes = () => [1];
+  g.destroy(k); H.settle();
+  check('Lightning Bolt and Divination in hand; the four others in the graveyard', top[0].zone === 'hand' && top[1].zone === 'hand' && top.slice(2).every(o => o.zone === 'graveyard'), [top.map(o => o.def.name + ':' + o.zone), H.log(/mill|return/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -77,16 +77,22 @@ function readWords(a, e, def) {
   { const cm = /^as long as ([^,]+), (if a triggered ability of .+)$/.exec(t);
     if (cm) { const raw = String(a.text || '').replace(/\s+/g, ' ').trim(), cut = raw.indexOf(','); condition = { text: raw.slice(0, cut) };
       const rd = require('./branch').read(condition); if (!rd || rd.k === 'text' || rd.unread) return { unread: why }; t = cm[2]; } }
+  // e2 (Sanctum of All): "If a triggered ability of another Shrine you control triggers while you control six or more Shrines, that
+  // ability triggers an additional time.": the "while" is the rule's condition (read/branch.js 'control', Game#rules k.condition)
+  let whileCond = false;
+  { const wm = /^(if a triggered ability of .+?) triggers while (you control (?:one|two|three|four|five|six|seven|eight|\d+) or more [a-z]+), ((?:that ability|it) triggers an additional time\.?)$/.exec(t);
+    if (wm && !condition) { const raw = String(a.text || '').replace(/\s+/g, ' ').trim(), i = raw.toLowerCase().indexOf(wm[2]); condition = { text: i >= 0 ? raw.slice(i, i + wm[2].length) : wm[2] };
+      const rd = require('./branch').read(condition); if (!rd || rd.k === 'text' || rd.unread) return { unread: why }; t = wm[1] + ' triggers, ' + wm[3]; whileCond = true; } }
   m = SRC_RE.exec(t);
   if (m) {
     // "Cloud or an Equipment attached to it": the source itself or an Aura / Equipment attached to it
     const so = /^(.+?) or an? (equipment|aura) attached to (?:it|him|her|them)$/.exec(m[1]);
     if (so && (so[1] === '~' || so[1] === 'this creature' || (def && lc(def.name).split(',')[0] === so[1]))) return { st: Object.assign({ kind: 'src_trigger_extra', attached: false, selfOr: so[2], f: null, another: [] }, condition ? { condition } : {}) };
-    if (condition) return { unread: why };
+    if (condition && !whileCond) return { unread: why };
     const sj = subjectOf(m[1]);
     if (!sj) return { unread: why };
-    if (sj.attached) return { st: { kind: 'src_trigger_extra', attached: true, f: null, another: [] } };
-    return { st: { kind: 'src_trigger_extra', attached: false, f: { alts: sj.f.alts, adj: sj.f.adj }, whose: sj.f.whose || 'any', another: sj.another } };
+    if (sj.attached) return whileCond ? { unread: why } : { st: { kind: 'src_trigger_extra', attached: true, f: null, another: [] } };
+    return { st: Object.assign({ kind: 'src_trigger_extra', attached: false, f: { alts: sj.f.alts, adj: sj.f.adj }, whose: sj.f.whose || 'any', another: sj.another }, whileCond ? { condition } : {}) };
   }
   if (/^if an? .+? entering(?: the battlefield)?(?: under your control)?(?: or leaving the battlefield)? causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/.test(t)) {
     const x = TE.extraOf(t); return x && !x.unread ? { st: x } : { unread: why };

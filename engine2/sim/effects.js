@@ -12353,6 +12353,14 @@ function exilePermanents(g, e, ctx, rd, f) {
 /** T303: "… Then create that many …" right after a step that moved a group (Vengeful Regrowth's return, Day of the Dragons'
  *  exile all): the next step's "that many" is how many this step moved (ctx.amount); only when the next step says so. */
 function thatManyNext(ctx, n) { if (ctx && ctx.next && ((ctx.next.n && /^(?:up to )?that many$/i.test(String(ctx.next.n.formula || '').trim())) || (ctx.next.rd && ctx.next.rd.wantWords === 'that many'))) ctx.amount = n; }   // (T326: a reveal until that many, Mass Polymorph)
+/** e2 (Kairi, the Swirling Sky): "any number of target … with total mana value N or less" (read/bounce.js rd.totalMv): the chosen
+ *  ones kept in the order chosen while they fit (the person's picks, the AI's most wanted first). */
+function mvCap(g, xr, got) {
+  if (!xr || xr.totalMv == null || !Array.isArray(got) || !got.length) return got;
+  let left = xr.totalMv; const keep = got.filter(o => { const v = (o && o.def && o.def.mv) || 0; if (v > left) return false; left -= v; return true; });
+  if (keep.length < got.length) g.note(`    (total mana value ${xr.totalMv} or less: ${keep.map(o => o.def.name).join(', ') || 'none'})`);
+  return keep;
+}
 function removal(g, e, ctx, act) {
   let f = e.target && e.target.object;
   if (e.zone_from && e.zone_from !== 'battlefield') return false;
@@ -12516,7 +12524,7 @@ function removal(g, e, ctx, act) {
   if (xr && xr.mvLe) { const k = F.quantity(g, { kind: 'variable', formula: xr.mvLe }, ctx, null); f = Object.assign({}, f, { pred: (gg, o) => k != null && (o.def.mv || 0) <= k }); }
   const T = g.table, theirsOnly = f.controller === 'opp' || (xr ? !!xr.theirs : /opponent|you don'?t control/i.test(f.text || ''));
   if (theirsOnly && !T) return false;
-  const anyone = Object.assign({}, f, { controller: null }, xr && xr.eachOpp && f.text ? { text: String(f.text).replace(/^for each opponent, up to one target /i, '').replace(/ that player controls$/i, '') } : {});   // (T326: the per-opponent words, read/exile.js eachOpp)
+  const anyone = Object.assign({}, f, { controller: null }, xr && xr.totalMv != null ? { text: xr.tmText || null } : {}, xr && xr.eachOpp && f.text ? { text: String(f.text).replace(/^for each opponent, up to one target /i, '').replace(/ that player controls$/i, '') } : {});   // (T326: the per-opponent words, read/exile.js eachOpp)
   if (f.all && (e.op === 'destroy' ? xr.form === 'power_floor' : !xr && /^with power greater than target creature'?s power$/i.test(String(f.text || '').trim()))) {
     // Fell the Mighty: one creature is aimed at; every creature with greater power is destroyed (yours too).
     if (ctx.announcing) return false;
@@ -12566,15 +12574,15 @@ function removal(g, e, ctx, act) {
   const youOwn = !f.all && (xr ? !!xr.youOwn : /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b/i.test(e.text || ''));
   if (!f.all && e.target.who === 'any' && !f.controller && !youOwn && (f.types || []).includes('permanent')) {   // T41: "target permanent you own" is the youOwn branch below (an opponent's permanent was offered)
     // An unrestricted "target permanent" can be controlled by either player. Keep both sides in the legal target set.
-    const cands = g.bf.concat(T ? g.foreignBf() : []).filter(o => F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src, ctx.evt && ctx.evt.obj)
+    const cands = g.bf.concat(T ? g.foreignBf() : []).filter(o => F.matches(o.home || g, Object.assign({}, f, { controller: null }, xr && xr.totalMv != null ? { text: xr.tmText || null } : {}), o, ctx.src, ctx.evt && ctx.evt.obj)
       && !(g.isForeign(o) && (hexBars(g, o) || (o.home || g).hasKw(o, 'shroud'))));
-    const n = (e.target && e.target.n_targets) || 1;
+    const n = (e.target && e.target.n_targets) || (xr && xr.anyNumber && xr.totalMv != null ? cands.length : 1);   // (e2 Kairi: any number, the total capped below)
     const optional = !!(e.target && e.target.up_to) || (xr ? !!(xr.upTo || xr.may) : /\b(you may|up to)\b/i.test(e.text || ''));
-    const picks = chosen(g, e, ctx, () => {
+    const picks = chosen(g, e, ctx, () => mvCap(g, xr, (() => {
       const opposing = cands.filter(o => g.isForeign(o));
       if (!g.isHuman && opposing.length) return g.pilot.chooseEnemyTargets(g, opposing, Math.min(n, opposing.length), e.op);
       return g.pilot.chooseCreatures(g, cands, n, optional ? 'permanent_optional' : 'permanent', ctx, e.op);
-    });
+    })()));
     // "Its controller creates a 3/3 Beast" (Beast Within): runList / side() follow the removed permanent's controller
     for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g); act(o, g.isForeign(o) ? o.home : undefined); }
     return picks.length > 0;
@@ -12622,6 +12630,9 @@ function removal(g, e, ctx, act) {
     const got = g.pilot.chooseEnemyTargets(g, cands, nT, e.op, legal, (exact || striveN) && g.isHuman, opt && !striveN);   // "any number of target …": as many as the chooser likes
     // T326 (V.A.T.S.): "any number of target creatures with equal toughness": the AI keeps its largest group (then the most power);
     // a person's picks keep the toughness of the first one chosen
+    // e2 (Kairi, the Swirling Sky): "any number of target … with total mana value N or less": the chosen ones kept in the order chosen
+    // while they fit (the person's picks, the AI's most wanted first)
+    if (xr && xr.totalMv != null) return mvCap(g, xr, got);
     if (xr && xr.sameTough && got.length > 1) {
       const tf = o => (o.home || g).chars(o).toughness, pw = l => l.reduce((k, o) => k + (o.home || g).chars(o).power, 0), by = new Map();
       for (const o of got) by.set(tf(o), (by.get(tf(o)) || []).concat(o));

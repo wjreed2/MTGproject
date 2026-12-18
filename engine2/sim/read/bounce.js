@@ -267,7 +267,12 @@ function classify(e, rd, w0, at, a, def) {
   if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bwhere x is\b|\bwith the (?:least|greatest|highest|lowest)\b|\bthe rest\b|\bthe other\b|\bexcept\b|\bshares? \b/.test(w)) return unread(w);
   const anaphor = /^(?:then )?(?:you may )?return (?:that creature|that land|that artifact|that enchantment|that permanent|that token)\b/.test(w) ? 'that'
     : /^(?:then )?(?:you may )?return (?:it|them)\b/.test(w) ? 'it' : null;
-  { const q = qualifierUnread(rd.sharesType ? Object.assign({}, f, { text: lc(f.text).replace(/^that shares a (?:permanent|card) type with it$/, '') || undefined }) : f); if (q) return unread('qualifier: ' + q); }
+  // e2 (Kairi, the Swirling Sky): "Return any number of target nonland permanents with total mana value 6 or less …": the cap is
+  // the pick's rule (effects.js removal rd.totalMv: the chosen set kept within it), not a quality of each target
+  { const tm = rd.anyNumber && /\s*\bwith total mana value (\d+) or less$/.exec(lc(f.text));
+    if (tm && new RegExp('\\bany number of target [a-z ]+ with total mana value ' + tm[1] + ' or less\\b').test(w)) { rd.totalMv = +tm[1]; rd.tmText = lc(f.text).slice(0, tm.index).trim(); } }
+  { const f2 = rd.totalMv != null ? Object.assign({}, f, { text: rd.tmText || undefined }) : f;
+    const q = qualifierUnread(rd.sharesType ? Object.assign({}, f2, { text: lc(f2.text).replace(/^that shares a (?:permanent|card) type with it$/, '') || undefined }) : f2); if (q) return unread('qualifier: ' + q); }
   // T326: "{U}{B}, Pay 1 life: Return Wydwen to its owner's hand." (Wydwen, the Biting Gale): this permanent by its own name
   { const m = /^(?:then )?(?:you may )?return ([a-z][a-z' -]*?) to its owner'?s hand$/.exec(w), nm = lc(def && def.name);
     if (m && nm && def.isPermanent && !(e.target && e.target.n_targets) && (m[1] === nm || m[1] === nm.split(',')[0].trim() || m[1] === nm.split(' // ')[0])) return set('permanent', { anaphor: null, self: true });
