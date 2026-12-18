@@ -4141,6 +4141,23 @@ row('Tolarian Contempt', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Blizzard Specter: combat damage to a player: that player returns a permanent they control to its owner\'s hand, or discards a card');
+for (const mode of [0, 1]) row('Blizzard Specter, ' + (mode ? 'discard' : 'bounce'), () => {
+  const H = mk({ me: ['Blizzard Specter'], op: ['Gray Ogre', 'Hill Giant'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me'); const sp = H.put('me:Blizzard Specter'); sp.sick = false;
+  const og = H.put('op:Gray Ogre'), cw = H.put('op2:Craw Wurm'); H.settle();
+  const giant = H.G('op').you.library.find(o => o.def.name === 'Hill Giant'); H.G('op').you.library.splice(H.G('op').you.library.indexOf(giant), 1); H.G('op').you.hand.push(giant); giant.zone = 'hand';
+  g.pilot.chooseModes = () => [mode];
+  let asked = null; H.G('op').pilot.chooseCards = (h, cs, n, x, why) => { asked = cs.map(o => o.def.name); return [cs.find(o => o.def.name === 'Gray Ogre') || cs[0]]; };
+  const h0 = H.G('op').you.hand.length;
+  H.turn('me', { attack: [['me:Blizzard Specter', 'op']] });
+  if (!mode) {
+    check('op returned its own permanent (the Ogre) to hand', og.zone === 'hand' && H.G('op').you.hand.includes(og), [og.zone, asked, H.log(/Specter|return|Ogre|hand/i, 8)]);
+    check('op2\'s Craw Wurm untouched', cw.zone === 'battlefield', cw.zone);
+  } else check('op discarded a card', H.G('op').you.graveyard.length === 1 && H.G('op').you.hand.length === h0 - 1 + 0, [H.z('op', 'graveyard'), h0, H.G('op').you.hand.length, H.log(/discard/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

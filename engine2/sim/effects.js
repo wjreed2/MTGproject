@@ -12119,10 +12119,14 @@ function removal(g, e, ctx, act) {
     return ctx.returnedWay.length > 0;
   }
   if (f.or_self && !f.types && !f.sub) { if (ctx.announcing) return false; if (ctx.src && ctx.src.zone === 'battlefield') { act(ctx.src); return true; } return false; }
-  if (e.target.who === 'controller' && ctx.trigger && ctx.evt && (xr ? !!xr.thatPlayer : /\bthat player (returns|sacrifices|exiles)\b/i.test(e.text || ''))) {
+  // e2 (Blizzard Specter: "Whenever this creature deals combat damage to a player, … That player returns a permanent they control to
+  // its owner's hand"): the data's target_player is the damaged player (thatOppOf), never a target (read/bounce.js thatPlayer)
+  const dmgThat = e.target.who === 'target_player' && ctx.trigger && ctx.evt && xr && xr.thatPlayer && !xr.targets && /^(?:deal_combat_damage|deals_damage)$/.test(String((ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.trigger && ctx.triggerRec.a.trigger.event) || ''));
+  if ((e.target.who === 'controller' || dmgThat) && ctx.trigger && ctx.evt && (xr ? !!xr.thatPlayer : /\bthat player (returns|sacrifices|exiles)\b/i.test(e.text || ''))) {
     // "Whenever a player casts a spell, that player returns a land they control" (Mana Breach): whoever cast it, from their own side.
     if (ctx.announcing) return false;
-    const og = ctx.evt.controller === 'opp' && ctx.evt.opp ? ctx.evt.opp.game : g;
+    const og = dmgThat ? ((thatOppOf(g, ctx) || {}).game || null) : ctx.evt.controller === 'opp' && ctx.evt.opp ? ctx.evt.opp.game : g;
+    if (!og || og.eliminated) return false;
     const any0 = Object.assign({}, f, { controller: null });
     const cands = og.bf.filter(o => F.matches(og, any0, o, null)).sort((x, y) => (y.tapped ? 1 : 0) - (x.tapped ? 1 : 0) || x.def.mv - y.def.mv);
     // that player chooses (the person is asked; an AI gives up its least: tapped first, then the cheapest)
