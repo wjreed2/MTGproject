@@ -38,6 +38,8 @@ function readWords(s, xOk) {
   // "goad each creature that had a double strike counter / counters put on it this way": the creatures the counter effect
   // before it acted on (its target, or each player's choice)
   if (/^(?:.*?,? then )?goad each creature that had (?:an? [a-z0-9+/ -]+ counter|counters) put on it this way$/.test(s)) return { form: 'it', whose: 'any', may, forever };
+  // T326 (Fell Beast's Shriek): "Tap and goad the chosen creatures." the tap's picks (read/tap.js 'opp_choice', ctx.last)
+  if (/^tap and goad the chosen creatures$/.test(s)) return { form: 'it', whose: 'any', may, forever };
   // T326: "Other creatures with the same name as this creature are goaded" (Mocking Doppelganger's copy exception, 707.9a):
   // while it is on the battlefield, by its controller (Game#sameNameGoader; set on the copy by Game#_entered, def.goadsSameName)
   if (/^other creatures with the same name as this creature are goaded$/.test(s)) return { form: 'same_name', whose: 'any', forever: false };

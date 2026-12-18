@@ -17446,5 +17446,37 @@ row("Old Fat Spider Can't See Me: hexproof and Hill Giant's damage prevented whi
   check('Hill Giant deals 3 after the Saga is gone', g.you.life === life1 - 3, [life1, g.you.life, H.log(/Giant|prevent/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Regna's Sanction, Zndrsplt's Judgment: "For each player, choose friend or foe." filed as a modal: you the friend, each opponent a
+// foe (cards.js, as Pir's Whim); Zndrsplt's copy "of a creature you control" chosen as it resolves (read/copy_permanent.js))
+console.log("Regna's Sanction: Gray Ogre gets a counter; the opponent keeps one of Hill Giant / Craw Wurm untapped, the other taps");
+row("Regna's Sanction: friend's counters, foe taps all but one", () => {
+  const H = mk({ me: ["Regna's Sanction", 'Gray Ogre'], op: ['Hill Giant', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const go = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant'), cw = H.put('op:Craw Wurm'); H.settle();
+  H.cast("me:Regna's Sanction", { keepTurn: true, pool: ['W', 'C', 'C', 'C'] });
+  check('Gray Ogre has a +1/+1 counter', ((go.counters || {})['+1/+1'] || 0) === 1, [go.counters, H.log(/Regna|counter/i, 6)]);
+  check('one of the two tapped, one untapped', [hg, cw].filter(c => c.tapped).length === 1, [hg.tapped, cw.tapped, H.log(/Regna|tap/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Zndrsplt's Judgment: a token copy of Gray Ogre for you; the opponent returns Hill Giant to hand");
+row("Zndrsplt's Judgment: friend copies, foe bounces", () => {
+  const H = mk({ me: ["Zndrsplt's Judgment", 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Gray Ogre'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast("me:Zndrsplt's Judgment", { keepTurn: true, pool: ['U', 'C', 'C', 'C', 'C'] });
+  const ogres = g.bf.filter(c => c.def.name === 'Gray Ogre');
+  check('two Gray Ogres, one a token', ogres.length === 2 && ogres.filter(c => c.isToken).length === 1, [ogres.length, H.log(/Zndrsplt|copy|token/i, 6)]);
+  check('Hill Giant in its owner\'s hand', hg.zone === 'hand' || o.you.hand.some(c => c.def.name === 'Hill Giant'), [hg.zone, H.log(/Giant|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Fell Beast's Shriek: "Each opponent chooses a creature they control. Tap and goad the chosen creatures." (read/tap.js opp_choice;
+// choose.js by tap; goad.js 'it' on the tapped picks))
+console.log("Fell Beast's Shriek: op picks Hill Giant (its weakest), op2 its Gray Ogre; both tapped and goaded, Craw Wurm untouched");
+row("Fell Beast's Shriek: each opponent's choice tapped and goaded", () => {
+  const H = mk({ me: ["Fell Beast's Shriek"], op: ['Hill Giant', 'Craw Wurm'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'), cw = H.put('op:Craw Wurm'), go = H.put('op2:Gray Ogre'); H.settle();
+  H.cast("me:Fell Beast's Shriek", { keepTurn: true, pool: ['U', 'R'] });
+  check('Hill Giant and Gray Ogre tapped, Craw Wurm not', hg.tapped && go.tapped && !cw.tapped, [hg.tapped, go.tapped, cw.tapped, H.log(/Shriek|chooses|tap/i, 6)]);
+  check('both goaded', H.G('op').mustAttackNow(hg) && H.G('op2').mustAttackNow(go) && !H.G('op').mustAttackNow(cw), [H.G('op').mustAttackNow(hg), H.G('op2').mustAttackNow(go), H.G('op').mustAttackNow(cw)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

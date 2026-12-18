@@ -1538,6 +1538,23 @@ function finishDef(def) {
         e.target = Object.assign({}, e.target, { who: 'you' }); e.condition = null; }
       if (c === 'each foe' && /^each foe sacrifices /i.test(String(e.text || '').trim())) { e.text = String(e.text).trim().replace(/^each foe/i, 'Each opponent'); e.target = Object.assign({}, e.target, { who: 'each_opponent' }); e.condition = null; }
     }
+    // T326 (Regna's Sanction, Zndrsplt's Judgment): the same friend-or-foe line filed as a modal (under a repeat_for_each or not)
+    // whose two modes are "Each friend …" and "Each foe …": the friend's mode as yours ("Put …/Create … you control"), the foe's
+    // as each opponent's ("Each opponent …"), in that order
+    if (/^for each player, choose friend or foe\. each friend [^.]+\. each foe [^.]+\.?$/i.test(String(a.text || '').trim())) {
+      let es = a.effects || [];
+      if (es.length === 1 && es[0] && es[0].op === 'repeat_for_each' && (es[0].sub || []).length === 1) es = es[0].sub;
+      const md = es.length === 1 && es[0] && es[0].op === 'modal' && es[0].modes && es[0].modes.options;
+      const fr = md && md.length === 2 && md.map(o => [].concat(o)).find(o => o.length === 1 && /^each friend /i.test(String(o[0].text || '')));
+      const fo = md && md.length === 2 && md.map(o => [].concat(o)).find(o => o.length === 1 && /^each foe /i.test(String(o[0].text || '')));
+      const VB = { puts: 'Put', creates: 'Create', draws: 'Draw', gains: 'Gain', returns: 'Return', untaps: 'Untap' };
+      const fm = fr && /^each friend (puts|creates|draws|gains|returns|untaps) (.+)$/i.exec(String(fr[0].text).trim());
+      if (fm && fo) {
+        const f1 = Object.assign({}, fr[0], { text: VB[fm[1].toLowerCase()] + ' ' + fm[2].replace(/\bthey control\b/g, 'you control').replace(/\btheir\b/g, 'your'), target: Object.assign({}, fr[0].target, { who: 'you' }) });
+        const f2 = Object.assign({}, fo[0], { text: String(fo[0].text).trim().replace(/^each foe/i, 'Each opponent'), target: Object.assign({}, fo[0].target, { who: 'each_opponent' }) });
+        a.effects = [f1, f2];
+      }
+    }
     // T326 (Wheel of Potential): the data files "Each player may exile their hand and draw … paid this way." as a branch whose
     // condition is that whole sentence: no condition; its steps run (read/exile.js 'wheel_e')
     (function flat(L) { for (let i = 0; i < (L || []).length; i++) { const e = L[i]; if (e && e.op === 'branch' && e.condition && /^each player may exile their hand and draw a number of cards equal to the amount of \{e\} paid this way\.?$/i.test(String(e.condition.text || '').trim()) && (e.sub || []).length) { L.splice(i, 1, ...e.sub); i += e.sub.length - 1; } } })(a.effects);

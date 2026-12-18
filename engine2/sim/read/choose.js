@@ -231,6 +231,9 @@ function readWords(w, e, a, def) {
   // T215: "… gains your choice of vigilance, lifelink, or indestructible …" (Gideon Blackblade): the grant_keyword beside it reads
   // the choice (read/grant_keyword.js form 'choice': effects.js asks the pilot or the person); this restates it
   if ((m0 => m0 && a && Array.isArray(a.effects) && a.effects.some(x => x && x.op === 'grant_keyword' && (x.rd || require('./grant_keyword').read(x, a, def)) && x.rd.form === 'choice' && !x.rd.unread && x.rd.choice.length === m0[1].split(/,? or |, /).length && m0[1].split(/,? or |, /).every(k => x.rd.choice.some(c => c.kw === k.trim()))))(/^your choice of ([a-z, ]+?)\.?$/.exec(t))) return { form: 'by', by: 'grant_keyword' };
+  // T326 (Fell Beast's Shriek): "Each opponent chooses a creature they control. Tap and goad the chosen creatures.": the tap's
+  // own reading makes the choices (read/tap.js 'opp_choice'; the goad acts on what it tapped)
+  if (/^each opponent chooses a creature they control$/.test(t) && /\beach opponent chooses a creature they control\. tap and goad the chosen creatures\b/.test(at)) return { form: 'by', by: 'tap' };
   // T72: "You may choose new targets for it." after "Gain control of target … spell." (Commandeer): the gain_control's own
   // reading asks it (read/gain_control.js form 'spell', newTargets 'may'; effects.js stealSpell)
   if (/^you may choose new targets for it$/.test(t) && a && Array.isArray(a.effects) && /\bgain control of target (?:[a-z]+ )?spell\b/.test(at)) {

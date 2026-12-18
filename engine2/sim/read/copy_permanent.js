@@ -336,6 +336,10 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    resolves, not a target ──
   { const c = /^(?:\{[^}]+\}(?:\{[^}]+\})* — )?choose an? ((?:[a-z]+(?:, | or ))*[a-z]+) you control\. create a token that'?s a copy of it$/.exec(t);
     if (c) { rd.form = 'token'; rd.choose = { types: c[1].split(/, | or /) }; rd.copy = { of: 'chosen', except: null }; rd.tapped = false; rd.attacking = null; return rd; } }
+  // T326 (Zndrsplt's Judgment, the friend's half): "create a token that's a copy of a creature you control": one chosen as it resolves,
+  // not a target (the Season of Weaving form)
+  { const c = /^create a token that'?s a copy of an? (creature|artifact|enchantment|permanent) you control$/.exec(t);
+    if (c) { rd.form = 'token'; rd.choose = { types: [c[1]] }; rd.copy = { of: 'chosen', except: null }; rd.tapped = false; rd.attacking = null; return rd; } }
   // ── "choose up to N target creatures you don't control. for each of those creatures, create a token that's a copy of that
   //    creature. exile those tokens at the beginning of the next end step" (Hate Mirage): one copy of each target ──
   { const h = /^choose up to (one|two|three|\d+) target ([a-z' ]+?)\. for each of (?:those creatures|them), create a token that'?s a copy of (?:that creature|it)(?:\. exile (?:those tokens|them) at the beginning of the next end step)?$/.exec(t);

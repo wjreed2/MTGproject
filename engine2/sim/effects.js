@@ -4813,6 +4813,38 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'by') { if (rd.by === 'add_mana' && ctx.announcing && playerWho(e)) { const p = chosenPlayer(g, e, ctx); if (p) { ctx.tpPick = ctx.tpPick || new Map(); ctx.tpPick.set(e, p); ctx.drainPl = e; } } else if (rd.by === 'add_mana' && !ctx.announcing) ctx.drainPl = e; return false; }   // T326 (Drain Power): its player is chosen as it goes on the stack, for the add_mana after it
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'tap: ' + rd.unread); }
+    if (rd.form === 'opp_choice') {   // T326 (Fell Beast's Shriek): each opponent chooses a creature they control (the AI: its weakest), each tapped
+      if (ctx.announcing) return false;
+      const picks = [];
+      for (const h of (g.table ? g.table.games.filter(x => x !== g && !x.eliminated) : [])) {
+        const cs = h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o));
+        if (!cs.length) continue;
+        const p = (h.isHuman && h.pilot.chooseCards ? (h.pilot.chooseCards(h, cs, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a creature you control`) || [])[0] : null)
+          || cs.slice().sort((x, y) => (h.chars(x).power || 0) - (h.chars(y).power || 0))[0];
+        picks.push(p); g.note(`    ${h.name} chooses ${p.def.name}`);
+      }
+      const now = picks.filter(o => !o.tapped);
+      for (const o of now) { o.tapped = true; (o.home || g).dirty(); }
+      for (const h of new Set(now.map(o => o.home || g))) h.tappedNow(now.filter(o => (o.home || g) === h));
+      ctx.last = picks;
+      return picks.length > 0;
+    }
+    if (rd.form === 'keep_one') {   // T326 (Regna's Sanction): each such player keeps one untapped (their strongest, the AI's pick), the rest tap
+      if (ctx.announcing) return false;
+      const seats = g.table ? g.table.games.filter(h => !h.eliminated && (rd.whose === 'any' || h !== g)) : [g];
+      const tapped = [];
+      for (const h of seats) {
+        const cs = h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && !o.tapped && (rd.type === 'permanent' || (rd.type === 'creature' ? h.isCreature(o) : F.matches(h, { types: [rd.type] }, o, null))));
+        if (!cs.length) continue;
+        const keep = (h.pilot.chooseCards && h.isHuman ? (h.pilot.chooseCards(h, cs, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose one untapped ${rd.type} to keep untapped`) || [])[0] : null)
+          || cs.slice().sort((x, y) => (h.chars(y).power || 0) - (h.chars(x).power || 0))[0];
+        const rest = cs.filter(o => o !== keep);
+        for (const o of rest) o.tapped = true;
+        if (rest.length) { h.dirty(); h.tappedNow(rest); tapped.push(...rest); g.note(`    ${h.name} keeps ${keep.def.name} untapped and taps ${rest.map(o => o.def.name).join(', ')}`); }
+      }
+      ctx.last = tapped;
+      return tapped.length > 0;
+    }
     const picks = tapPicks(g, e, ctx, rd, 'tap');
     if (ctx.announcing || !picks) return false;
     return tapUntap(g, e, ctx, rd, picks, 'tap');
