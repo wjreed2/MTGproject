@@ -17873,5 +17873,29 @@ row('Brood of Cockroaches: the loss and the return wait for the next end step', 
   check('lost 1 life', g.you.life === l0 - 1, [l0, g.you.life, H.log(/./, 14)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Cellar Door: "{3}, {T}: Target player puts the bottom card of their library into their graveyard. If it's a creature card, you
+// create a 2/2 black Zombie creature token." (read/mill.js bottom, that player's))
+console.log("Cellar Door: op's bottom card Hill Giant: to op's graveyard, a Zombie; bottom card Sol Ring: to the graveyard, no Zombie");
+row("Cellar Door: the bottom card of target player's library, a Zombie if it's a creature", () => {
+  const H = mk({ me: ['Cellar Door'], op: ['Hill Giant', 'Sol Ring'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Cellar Door');
+  const L = o.you.library, bot = n => { const c = H.find('op:' + n); if (c.zone !== 'library') o.move(c, 'library'); L.splice(L.indexOf(c), 1); L.push(c); return c; };
+  const hg = bot('Hill Giant'); H.settle();
+  const top = L[0];
+  H.activate('me:Cellar Door', 0, { pool: ['C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  check("Hill Giant in op's graveyard", hg.zone === 'graveyard' && o.you.graveyard.includes(hg), [hg.zone, H.log(/Cellar|bottom/i, 6)]);
+  check('the top card stays', top.zone === 'library' && L[0] === top);
+  check('a Zombie token', g.bf.filter(x => x.def.name === 'Zombie').length === 1, g.bf.map(x => x.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Cellar Door: a noncreature bottom card: no Zombie", () => {
+  const H = mk({ me: ['Cellar Door'], op: ['Sol Ring'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Cellar Door');
+  const L = o.you.library, c = H.find('op:Sol Ring'); if (c.zone !== 'library') o.move(c, 'library'); L.splice(L.indexOf(c), 1); L.push(c); H.settle();
+  H.activate('me:Cellar Door', 0, { pool: ['C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  check("Sol Ring in op's graveyard", c.zone === 'graveyard', c.zone);
+  check('no Zombie', !g.bf.some(x => x.def.name === 'Zombie'), g.bf.map(x => x.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -109,6 +109,9 @@ function classify(e, rd, w0, a, def) {
   // e2 (Grenzo, Dungeon Warden): "Put the bottom card of your library into your graveyard." (not a mill, 701.17: the top): the
   // bottom card moved (effects.js millOp rd.bottom; ctx.milled / ctx.last the card, "it" after it)
   if (/^put the bottom card of your library into your graveyard$/.test(w)) return set('mill', { who: 'you', n: 1, may: false, bottom: true });
+  // T326 batch K (Cellar Door): "Target player puts the bottom card of their library into their graveyard": the same, that player's
+  { const m = /^(target player|target opponent|each opponent|each player) puts? the bottom card of their library into their graveyard$/.exec(w);
+    if (m && whoOf(m[1])) return set('mill', { who: whoOf(m[1]), n: 1, may: false, bottom: true }); }
   // a replacement of opponents' mills (Bruvac the Grandiloquent, The Water Crystal): Game#mill reads def.rdMillRep
   if (/^if an opponent would mill one or more cards, they mill twice that many cards instead$/.test(w)) return set('replace', { mult: 2 });
   if ((m0 = /^if an opponent would mill one or more cards, they mill that many cards plus (\w+) instead$/.exec(w)) && num(m0[1]) != null) return set('replace', { plus: num(m0[1]) });
