@@ -3840,6 +3840,25 @@ row('Shaun & Rebecca, Agents', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Sanar, Innovative First-Year: first main phase, reveal until X nonland cards (X = colors among your permanents); for each of those colors, you may exile a card of it; cast them this turn');
+for (const decline of [false, true]) row('Sanar, Innovative First-Year' + (decline ? ', declined' : ''), () => {
+  const H = mk({ me: ['Sanar, Innovative First-Year', 'Grizzly Bears', 'Island', 'Serra Angel', 'Forest', 'Hill Giant', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Sanar, Innovative First-Year'); H.put('me:Grizzly Bears');
+  const top = ['Island', 'Serra Angel', 'Forest', 'Hill Giant', 'Craw Wurm'].map(n => g.you.library.find(o => o.def.name === n));
+  for (const o of top) g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(...top);
+  if (decline) g.pilot.chooseMay = () => false;
+  const [, sa, , hg, cw] = top;
+  H.turn('me');
+  const ex = g.you.exile.map(o => o.def.name);
+  if (!decline) {
+    check('blue, red, green among my permanents: the red and the green card exiled', hg.zone === 'exile' && cw.zone === 'exile', [ex, H.log(/Sanar|reveal|exile/i, 8)]);
+    check('the white one not', sa.zone !== 'exile', sa.zone);
+    check('and they may be cast this turn', H.log(/may cast Hill Giant, Craw Wurm this turn/, 30).length > 0, H.log(/Sanar|exile|cast/i, 8));
+  } else check('declined: nothing exiled', !ex.length, ex);
+  check('the rest shuffled back (none left aside)', [sa].every(o => o.zone === 'library' || o.zone === 'hand' || o.zone === 'battlefield' || o.zone === 'stack' || o.zone === 'graveyard'), sa.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

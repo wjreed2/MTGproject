@@ -8720,6 +8720,24 @@ const OPS = {
       for (const [h, o] of tails) if (o.zone === 'battlefield') (o.home || h).destroy(o, { src: ctx.src });
       return true;
     }
+    if (rd.form === 'color_exile') {   // e2 (Sanar, Innovative First-Year: read/repeat_for_each.js)
+      if (ctx.announcing) return false;
+      const colsOf = o => [].concat((o.zone === 'battlefield' ? (o.home || g).chars(o).colors : null) || o.def.colors || []);
+      const have = new Set(g.bf.filter(o => !o.phasedOut).flatMap(colsOf));
+      const L = g.you.library, rev = (ctx.revealed || []).filter(o => o.zone === 'library' && L.includes(o)), took = [];
+      const NAME = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+      for (const c of 'WUBRG') {
+        if (!have.has(c)) continue;
+        const cands = rev.filter(o => !took.includes(o) && colsOf(o).includes(c)); if (!cands.length) continue;
+        if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `exile a ${NAME[c]} card from among the revealed cards`)) continue;
+        const o = (g.isHuman && g.pilot.chooseCards ? ((g.pilot.chooseCards(g, cands.slice(), 1, null, `${cardName(ctx)}: a ${NAME[c]} card to exile`) || []).filter(x => cands.includes(x)))[0] : null)
+          || cands.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
+        g.move(o, 'exile'); if (o.zone === 'exile') { took.push(o); g.note(`    exiles ${o.def.name} (${NAME[c]})`); }
+      }
+      g.shuffle(L); g.dirty(); ctx.revealed = null;
+      ctx.exiled = (ctx.exiled || []).concat(took); ctx.last = took.slice();
+      return took.length > 0;
+    }
     if (rd.form === 'coin_prevent') {   // T326 (Fighting Chance: read/repeat_for_each.js): a flip per blocking creature, the prevention for each won
       if (ctx.announcing) return false;
       const pe = []; (function walk(L) { for (const x of L || []) { if (!x) continue; if (x.op === 'prevent_damage') pe.push(x); walk(x.sub); walk(x.then); walk(x.else); } })(sub0 && sub0.sub);
