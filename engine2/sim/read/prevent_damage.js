@@ -383,6 +383,9 @@ function read(e, a, def) {
   let rd = null;
   if (pick) { const rest = ss.slice(pick.i + 1).join(' '); rd = readSentence(pick.x, rest); if (!rd && own && VERB.test(own) && !/\bprevented this way\b|\bis prevented\b/.test(rest)) rd = readSentence(own, ''); }
   else if (own && VERB.test(own)) rd = readSentence(own, '');
+  // e2 (Blinding Powder): a granted activated ability's sentence carries its cost ("unattach ~: prevent all combat damage that
+  // would be dealt to ~ this turn"): the prevention is the words after the cost
+  if (!rd && pick && a && a.kind === 'activated') { const cm = /^[^:.]{1,80}: (prevent .+)$/.exec(pick.x); if (cm) rd = readSentence(cm[1], ss.slice(pick.i + 1).join(' ')); }
   // T93: "If this spell was cast from exile, prevent all damage ..." (Ultimate Magic: Holy): the leading condition is the
   // branch's own (the data files the prevention under a branch with that condition text): read the rest of the sentence
   if (!rd && pick) { const cm = /^(?:[a-z' ]+ — )?(if [^,]+), (?:instead (?=prevent\b))?(.+)$/.exec(pick.x)   /* T215: an ability word's label; "…, instead prevent …" (Winds of Qal Sisma: the branch's instead, effects.js run) */, conds = []; (function walk(l) { for (const x of l || []) { if (!x) continue; if (x.op === 'branch' && x.condition && x.condition.text && (x.sub || []).includes(e)) conds.push(lc(x.condition.text).trim()); walk(x.sub); } })((a && a.effects) || []);

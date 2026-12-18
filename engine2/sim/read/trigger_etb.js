@@ -252,6 +252,9 @@ function read(rec, def) {
   // card's "exile … until ~ leaves the battlefield": Game#move queues it for each card that comes back onto its controller's own
   // battlefield as the source leaves (the source is gone by then: 603.10a looks back); never an ordinary enters trigger
   else if (/^when an exiled card enters under your control this way, /i.test(String(rec.a.text || '').trim()) && def && (def.triggers || []).some(r => r !== rec && r.a && (r.a.effects || []).some(e => e && e.op === 'exile' && /\buntil (?:~|this creature|[a-z' ,-]+?) leaves the battlefield$/i.test(String(e.text || '').trim())))) rd = { exiledBack: true };
+  // e2 (Urborg Lhurgoyf): "As this creature enters, mill three cards for each time it was kicked." — done as it enters (614.12,
+  // Game#_enter runs it with the entering counters), never a trigger
+  else if (/^as (?:this [a-z]+|~) enters, mill (?:a|one|two|three|four|five|\d+) cards?(?: for each time it was kicked)?\.?$/i.test(String(rec.a.text || '').trim()) && (rec.a.effects || []).length === 1 && rec.a.effects[0] && rec.a.effects[0].op === 'mill' && !tr.condition) rd = { asEnters: 'run', self: true, n: 1, adj: {} };
   else if (/^as (?:this [a-z]+|~) enters\b/i.test(String(rec.a.text || '').trim())) rd = { unread: 'as this enters (a replacement, 614.12)' };
   // T326 (Theoretical Duplication): a spell's "Whenever <a creature …> enters this turn, …": a delayed trigger the spell makes as it
   // resolves (603.7c; Game#armLater kind 'etb', rd.later 'turn'); the data's condition "this turn" is that

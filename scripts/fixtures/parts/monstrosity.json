@@ -367,17 +367,15 @@
   },
   {
    "card": "Grim Giganotosaurus",
-   "variation": "tail (unread): its own cost reduction / an amount from a die roll in the cost",
+   "variation": "e2: its own cost reduction, read with the ability's cost (read/activated.js cutOf; read/monstrosity.js rd.cut); play row in sim-part-e2-test.js",
    "text": "\u2026",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Nemesis of Mortals",
-   "variation": "tail (unread): its own cost reduction / an amount from a die roll in the cost",
+   "variation": "e2: its own cost reduction, read with the ability's cost (read/activated.js cutOf; read/monstrosity.js rd.cut); play row in sim-part-e2-test.js",
    "text": "\u2026",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Clay Golem",

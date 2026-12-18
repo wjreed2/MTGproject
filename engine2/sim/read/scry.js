@@ -24,6 +24,8 @@ function readWords(w, op, e, a) {
   // the whole sentence (the clause split below would cut it at "and")
   { const vm = new RegExp('^you and each opponent who voted for a choice you (?:didn\'?t vote|voted) for (may )?' + verb + ' (\\d+|one|two|three|four|five)$').exec(String(w || '').trim().replace(/\.$/, ''));
     if (vm) return { form: op, who: 'you_and_voted', voted: require('./vote').votedWords(w), n: 'data', may: !!vm[1] }; }
+  // e2 (Boing!): "scry a number of cards equal to the result": the die just rolled (filter.js the result, ctx.dice)
+  if (op === 'scry' && /^scry a number of cards equal to the result$/.test(String(w || '').trim().replace(/\.$/, ''))) return { form: op, who: 'you', n: 'data', may: false };
   let s = require('./mill').clauseOf(w, new RegExp('\\b' + verb + '\\b'), e, a);
   if (s == null) return null;
   s = s.replace(/,$/, '');
@@ -59,6 +61,10 @@ function read(e, a, def) {
   // T326 (Candlestick: 'Equipped creature gets +1/+1 and has "Whenever this creature attacks, surveil 2."'): the effect under the
   // static's grant is the quoted ability's; with the verb only inside the quotes, its words are that ability's, past its trigger head
   { const q = /"([^"]*)"/.exec(words); if (q && vre.test(q[1]) && !vre.test(words.replace(/"[^"]*"/g, ' '))) { let w2 = q[1].replace(/\.$/, ''); const h = /^when(?:ever)? [^,]+, (.+)$/.exec(w2); if (h) w2 = h[1]; words = w2; } }
+  // e2 (Boing!): the scry under a branch whose condition leads its words ("if the result is 3 or less, scry a number of cards equal
+  // to the result"): the branch checks the condition (runList), the scry is the rest
+  if (a && Array.isArray(a.effects)) { const par = listOf(a.effects, []).find(x => x && x.op === 'branch' && Array.isArray(x.sub) && x.sub.includes(e) && x.condition);
+    const ct = par && lc(par.condition.text).replace(/\.$/, '').trim(); if (ct && /^if /.test(ct) && words.startsWith(ct + ', ') && vre.test(words.slice(ct.length + 2).split(/[ ,]/).slice(0, 2).join(' '))) words = words.slice(ct.length + 2); }
   const rd = { key, words, form: null };
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   let r = words ? readWords(words, op, e, a) : null;

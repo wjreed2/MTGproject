@@ -366,6 +366,9 @@ function interpretText(text) {
   eat(/\byou control but don'?t own\b/g, (g, o) => o.zone === 'battlefield' && (g.bf || []).includes(o) && !!o.stolen);   // (Game#takeControl: the taken permanent's stand-in, o.stolen)
   eat(/\b(an opponent controls|you don'?t control|your opponents control)\b/g, (g, o) => (g.isForeign ? g.isForeign(o) : !!o.oppOwned));
   eat(/\b(?:an? |another )?(?:creature|artifact) or vehicles?\b/g, null);   // RF3: the type gate in matches() reads it (creature, or a Vehicle)
+  // e2 (Quag Feast): "Choose target creature, planeswalker, or Vehicle. … destroy the chosen permanent": the data's words for the
+  // one target ("the chosen permanent (creature, planeswalker, or Vehicle)"): the type gate in matches() reads the kinds
+  eat(/^\s*the chosen permanent \((?:creature|artifact)(?:, planeswalker)?,? or vehicle\)\s*$/g, null);
   eat(/\bnon-?legendary\b/g, (g, o) => !legendNow(o));
   eat(/\blegendary\b/g, (g, o) => legendNow(o));
   eat(/\bnon-?land\b/g, (g, o) => !o.def.isLand);
@@ -768,7 +771,7 @@ function matches(g, f, obj, src, ref, opts) {
     // A keyword there ("a creature with flying" as sub: ["Flying"], Soulcatcher) is a keyword it must have.
     // T291: "target creature or Vehicle you control" (Tales of Master Seshiro) arrives as types ['creature'] + sub ['Vehicle']: the
     // Vehicle is the other half of the type gate above (RF3), not a subtype every creature must have
-    const orVeh = types.length && /\b(?:creature|artifact)s? or vehicles?\b/i.test(String(f.text || ''));
+    const orVeh = types.length && /\b(?:creature|artifact)s?(?:, planeswalkers?,)? or vehicles?\b/i.test(String(f.text || ''));   // (e2 Quag Feast: "creature, planeswalker, or Vehicle")
     const all = f.sub.map(lc), sup = all.filter(s => SUPERTYPES.has(s)), kws = all.filter(s => KW_SUB.has(s)), want = all.filter(s => !SUPERTYPES.has(s) && !KW_SUB.has(s) && !(orVeh && s === 'vehicle'));
     if (sup.some(s => !(d.supertypes && d.supertypes.has(s)))) return false;
     if (kws.some(k => !kwOf(g, obj, k, ref))) return false;
@@ -1950,6 +1953,8 @@ function quantity0(g, n, ctx, dflt) {
     const ft = f.trim().replace(/\.$/, '');
     const evt = ctx && ctx.evt;
     let q;
+    // e2 (Urborg Lhurgoyf): "mill three cards for each time it was kicked": the number times its kicks (702.33)
+    if ((q = /^(a|one|two|three|four|five|\d+) cards? for each time it was kicked$/.exec(ft))) return ({ a: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }[q[1]] || +q[1]) * ((src && src.kicked) || 0);
     // Devotion: mana symbols of that colour among the costs of your permanents ("that color": your best one).
     if ((q = /your devotion to (white|blue|black|red|green|that colou?r)/.exec(ft) || /^devotion to (white|blue|black|red|green)$/.exec(ft))) {   // T18: the data's bare 'devotion to green' (Renata)
       const dev = c => devotionOf(g, [c]);

@@ -3490,6 +3490,125 @@ row('Diregraf Horde', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Blinding Powder: equipped creature has "Unattach this: prevent all combat damage that would be dealt to it this turn"');
+row('Blinding Powder', () => {
+  const H = mk({ me: ['Blinding Powder', 'Grizzly Bears'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), gb = H.put('me:Grizzly Bears'), bp = H.put('me:Blinding Powder'); bp.attachedTo = gb; g.dirty();
+  const hg = H.put('op:Hill Giant'); hg.sick = false;
+  check('the creature has the ability', g.grantedAbilities(gb).some(r => r.a && (r.a.effects || []).some(x => x.op === 'prevent_damage')), g.grantedAbilities(gb).map(r => r.a && r.a.text));
+  { const rec = g.grantedAbilities(gb).find(r => r.a && (r.a.effects || []).some(x => x.op === 'prevent_damage')); H.t.active = g; const info = rec && g.activatable(gb, rec); if (info) { g.activate(gb, rec, info); H.settle(); } }
+  check('the Powder is unattached', !bp.attachedTo && bp.zone === 'battlefield', [bp.attachedTo && bp.attachedTo.def.name, H.log(/Powder|unattach/i, 4)]);
+  H.turn('me', {}, {});
+  const before = gb.damage || 0;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Grizzly Bears': 'op:Hill Giant' } } });
+  check('next turn: no shield, the Bears die blocking the Giant', gb.zone !== 'battlefield', [gb.zone, H.log(/Bears|prevent/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+  const H2 = mk({ me: ['Blinding Powder', 'Grizzly Bears'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me'), gb2 = H2.put('me:Grizzly Bears'), bp2 = H2.put('me:Blinding Powder'); bp2.attachedTo = gb2; g2.dirty();
+  const hg2 = H2.put('op:Hill Giant'); hg2.sick = false;
+  H2.resp.me = (gg, v) => { if (bp2.attachedTo === gb2 && H2.G('op').bf.some(o => o.attacking)) { const rec = g2.grantedAbilities(gb2).find(r => r.a && (r.a.effects || []).some(x => x.op === 'prevent_damage')); const info = rec && g2.activatable(gb2, rec); if (info) g2.activate(gb2, rec, info); } };
+  H2.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Grizzly Bears': 'op:Hill Giant' } } });
+  check('unattached in combat: the blocking Bears take no combat damage and live', gb2.zone === 'battlefield' && !bp2.attachedTo, [gb2.zone, gb2.damage, H2.log(/prevent|Powder|Bears/i, 6)]);
+  check('no gaps', H2.skips().length === 0, H2.skips());
+});
+
+console.log('Grim Giganotosaurus: {10}{B}{G}: Monstrosity 10, {1} less for each opposing creature with power 4 or greater; monstrous, destroy all other artifacts and creatures');
+row('Grim Giganotosaurus', () => {
+  const C8 = n => Array(n).fill('C');
+  const H = mk({ me: ['Grim Giganotosaurus', 'Grizzly Bears'], op: ['Craw Wurm', 'Serra Angel', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const gg = H.put('me:Grim Giganotosaurus'); gg.sick = false; H.put('me:Grizzly Bears');
+  H.put('op:Craw Wurm'); H.put('op:Serra Angel'); H.put('op:Hill Giant');
+  check('two power-4 opposing creatures: 9 generic is not enough', H.activate('me:Grim Giganotosaurus', 0, { pool: C8(7).concat(['B', 'G']) }) === null && !gg.monstrous, [gg.monstrous]);
+  check('{8}{B}{G} activates it', H.activate('me:Grim Giganotosaurus', 0, { pool: C8(8).concat(['B', 'G']) }) === true, H.log(/Giganotosaurus|monstr/i, 4));
+  check('ten +1/+1 counters, monstrous', H.ctr('me:Grim Giganotosaurus') === 10 && !!gg.monstrous, [H.ctr('me:Grim Giganotosaurus'), gg.monstrous]);
+  check('every other creature destroyed, it stays', H.G('op').bf.filter(o => o.def.isCreature).length === 0 && H.G('me').bf.filter(o => o.def.isCreature).map(o => o.def.name).join() === 'Grim Giganotosaurus', [H.G('op').bf.map(o => o.def.name), H.G('me').bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Hurkyl's Final Meditation: {3} more on turns other than yours; return all nonland permanents, end the turn");
+row("Hurkyl's Final Meditation", () => {
+  const P = n => Array(n).fill('C').concat(['U', 'U', 'U']);
+  { const H = mk({ me: ["Hurkyl's Final Meditation", 'Grizzly Bears'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    H.put('me:Grizzly Bears'); H.put('op:Hill Giant');
+    check('my turn: {4}{U}{U}{U} casts it', !!H.cast("me:Hurkyl's Final Meditation", { pool: P(4) }), H.log(/Hurkyl/i, 3));
+    check('all nonland permanents returned (the Bears, this seat\'s commander, to the command zone)', !H.G('me').bf.some(o => !o.def.isLand) && !H.G('op').bf.some(o => !o.def.isLand) && (H.z('me', 'hand').concat(H.z('me', 'command'))).includes('Grizzly Bears') && H.z('op', 'hand').includes('Hill Giant'), [H.z('me', 'hand'), H.z('me', 'command'), H.z('op', 'hand')]);
+    check('the turn ends: the stack is exiled, this card too', H.z('me', 'exile').includes("Hurkyl's Final Meditation") && H.log(/the turn ends/, 4).length > 0, H.log(/turn/i, 3));
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ["Hurkyl's Final Meditation", 'Grizzly Bears'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    H.put('me:Grizzly Bears'); H.put('op:Hill Giant'); H.t.active = H.G('op');
+    check("another player's turn: {4}{U}{U}{U} is not enough", H.cast("me:Hurkyl's Final Meditation", { pool: P(4), keepTurn: true }) === null);
+    H.t.active = H.G('op');
+    check("another player's turn: {7}{U}{U}{U} casts it", !!H.cast("me:Hurkyl's Final Meditation", { pool: P(7), keepTurn: true }) && H.z('op', 'hand').includes('Hill Giant'), H.log(/Hurkyl|return/i, 4));
+    check('no gaps', H.skips().length === 0, H.skips()); }
+});
+
+console.log('Nemesis of Mortals: {1} less to cast and to activate its Monstrosity 5 for each creature card in your graveyard');
+row('Nemesis of Mortals', () => {
+  const P = n => Array(n).fill('C').concat(['G', 'G']);
+  const H = mk({ me: ['Nemesis of Mortals', 'Grizzly Bears', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  for (const n of ['Grizzly Bears', 'Hill Giant', 'Gray Ogre']) H.put('me:' + n, 'graveyard');
+  const nm = H.cast('me:Nemesis of Mortals', { pool: P(1) });
+  check('three creature cards: cast for {1}{G}{G}', !!nm && nm.zone === 'battlefield', H.log(/Nemesis/, 3));
+  nm.sick = false;
+  check('{3}{G}{G} is not enough for the monstrosity', H.activate('me:Nemesis of Mortals', 0, { pool: P(3) }) === null && !nm.monstrous);
+  check('{4}{G}{G} makes it monstrous with five counters', H.activate('me:Nemesis of Mortals', 0, { pool: P(4) }) === true && !!nm.monstrous && H.ctr('me:Nemesis of Mortals') === 5, [nm.monstrous, H.ctr('me:Nemesis of Mortals'), H.log(/Nemesis|monstr/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Urborg Lhurgoyf: kicker {U} and/or {B}; as it enters, mill three for each time it was kicked (a replacement, not a trigger)');
+for (const [pool, kicks] of [['CG', 0], ['CGU', 1], ['CGUB', 2]]) row('Urborg Lhurgoyf, kicked ' + kicks, () => {
+  const H = mk({ me: ['Urborg Lhurgoyf', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Grizzly Bears', 'graveyard'); const gy0 = g.you.graveyard.length;
+  const ul = H.cast('me:Urborg Lhurgoyf', { pool: pool.split('') });
+  check('kicked ' + kicks, !!ul && (ul.kicked || 0) === kicks, ul && [ul.kicked, ul.kickedWith]);
+  check('milled ' + 3 * kicks, g.you.graveyard.length - gy0 === 3 * kicks, [gy0, g.you.graveyard.length, H.log(/mill/i, 3)]);
+  check('no enters trigger on the stack for it', !H.log(/Lhurgoyf triggers/, 4).length, H.log(/Lhurgoyf/, 4));
+  const cr = g.you.graveyard.filter(o => o.def.isCreature).length;
+  check('its P/T: creature cards in the graveyard (and +1)', H.pt('me:Urborg Lhurgoyf') === cr + '/' + (cr + 1), [H.pt('me:Urborg Lhurgoyf'), cr]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Obeka, Brute Chronologist: {T}: the player whose turn it is may end the turn (that player chooses)');
+row('Obeka, Brute Chronologist', () => {
+  { const H = mk({ me: ['Obeka, Brute Chronologist'], op: [], op2: [] }, { ai: true, cards });
+    const ob = H.put('me:Obeka, Brute Chronologist'); ob.sick = false;
+    H.activate('me:Obeka, Brute Chronologist', 0);
+    check('my turn: I end it', H.log(/the turn ends \(me\)/, 4).length > 0, H.log(/turn|Obeka/i, 4));
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  for (const yes of [false, true]) {
+    const H = mk({ me: ['Obeka, Brute Chronologist'], op: [], op2: [] }, { ai: true, cards });
+    const ob = H.put('me:Obeka, Brute Chronologist'); ob.sick = false; const o = H.G('op');
+    let asked = null; o.pilot.chooseMay = (gg, c, w) => { asked = w; return yes; };
+    H.t.active = o; H.activate('me:Obeka, Brute Chronologist', 0, { keepTurn: true });
+    check("the opponent's turn: the opponent is asked", asked === 'end the turn', asked);
+    check(yes ? 'they end it' : 'they decline: the turn goes on', yes ? H.log(/the turn ends/, 4).length > 0 : !H.log(/the turn ends/, 4).length && H.log(/declines to end the turn/, 4).length > 0, H.log(/turn|Obeka/i, 4));
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log('Boing!: return target creature, then roll a d6; 3 or less, scry that many');
+for (const [r, n] of [[0.1, 1], [0.45, 3], [0.9, 0]]) row('Boing!, roll ' + (Math.floor(r * 6) + 1), () => {
+  const H = mk({ me: ['Boing!'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Hill Giant'); g.rng = () => r;
+  H.cast('me:Boing!', { aim: 'op:Hill Giant' });
+  check('the Giant is returned', H.z('op', 'hand').includes('Hill Giant'), H.log(/Boing|return|bounce/i, 4));
+  const sc = H.log(/\bscr(?:y|ies)\b/i, 6);
+  check(n ? 'scry ' + n : 'no scry (rolled 4+)', n ? sc.some(l => new RegExp('scr(?:y|ies) ' + n + '\\b').test(l)) : !sc.length, [sc, H.log(/roll|die/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Quag Feast: choose target creature, planeswalker, or Vehicle; mill two, then destroy it if its mana value <= cards in your graveyard');
+for (const [tgt, pre, dies] of [['Hill Giant', 2, true], ['Craw Wurm', 0, false], ["Smuggler's Copter", 0, true]]) row('Quag Feast on ' + tgt + ', ' + pre + ' in the graveyard first', () => {
+  const H = mk({ me: ['Quag Feast', 'Grizzly Bears', 'Gray Ogre'], op: [tgt], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const t = H.put('op:' + tgt);
+  for (const n of ['Grizzly Bears', 'Gray Ogre'].slice(0, pre)) H.put('me:' + n, 'graveyard');
+  const gy0 = g.you.graveyard.length;
+  H.cast('me:Quag Feast', { aim: 'op:' + tgt });
+  check('milled two (and the spell itself)', g.you.graveyard.length === gy0 + 3, [gy0, g.you.graveyard.length]);
+  check(dies ? 'destroyed (mana value ' + t.def.mv + ' <= ' + (pre + 2) + ')' : 'stays (mana value ' + t.def.mv + ' > ' + (pre + 2) + ')', dies ? t.zone !== 'battlefield' : t.zone === 'battlefield', [t.zone, H.log(/Quag|destroy/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

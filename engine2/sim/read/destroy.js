@@ -163,6 +163,9 @@ function classify(e, rd, w0, at, def, a, own) {
   // them at random." (Capricious Efreet): the targets, then one of those still legal at random (effects.js destroy rand_of)
   { const m = /^choose target (nonland )?permanent you control and up to (\w+) target (nonland )?permanents you don'?t control; one of them at random$/.exec(lc(f.text || '').trim());
     if (m && w === 'destroy one of them at random' && num(m[2])) return set('rand_of', { targets: true, randOf: { mineNonland: !!m[1], n: num(m[2]), theirsNonland: !!m[3] } }); }
+  // e2 (Quag Feast): "Choose target creature, planeswalker, or Vehicle. Mill two cards, then destroy the chosen permanent if …":
+  // the chosen permanent is the spell's one target (the data's object: those kinds), checked again as it resolves
+  if (w === 'destroy the chosen permanent' && /^choose target [a-z]+(?:, [a-z]+)*,? or [a-z]+\. /i.test(String((a && a.text) || '').trim()) && e.target && e.target.n_targets === 1 && /^the chosen permanent\b/.test(lc(f.text || ''))) w = 'destroy target permanent';   // (the target's own words stay: filter.js reads them)
   // T326: "Choose any number of target creatures with equal toughness. Destroy the chosen creatures." (V.A.T.S.): every target
   // has the same toughness (rd.sameTough, effects.js destroy)
   if (/^choose any number of target creatures with equal toughness\. destroy the chosen creatures$/.test(w)) { rd.anyNumber = true; rd.sameTough = true; if (/^with equal toughness$/.test(lc(f.text || '').trim())) rd.dropText = true; w = 'destroy any number of target creatures'; }
