@@ -7216,6 +7216,7 @@ class Game {
       if (p.kind === 'exile_gy' && this.you.graveyard.filter(o => o !== obj).length < n) return false;
       if (p.kind === 'opp_life' && !(this.table ? this.livingOpps().length : (this.opps || []).length)) return false;
       if (p.kind === 'behold' && this.beholdCands(p.sub, obj).length < n) return false;
+      if (p.kind === 'reveal' && this.you.hand.filter(o => o !== obj && (o.def.colors || []).includes(p.what.colors[0])).length < n) return false;   // T326 (Temur Charger)
     }
     return true;
   }
@@ -7301,6 +7302,13 @@ class Game {
         while (picks.length < p.n && c.length) { const left = c.filter(o => !picks.includes(o)); if (!left.length) break; const o = this.pilot.chooseBehold(this, left, obj, { sub: p.sub }) || left[0]; picks.push(left.includes(o) ? o : left[0]); }
         this.note(`    ${label}: beholds ${picks.map(o => o.def.name).join(', ')}`);
         const shown = picks.filter(o => o.zone === 'hand'); if (shown.length) this.revealed(shown, 'hand');
+      }
+      else if (p.kind === 'reveal') {   // T326 (Temur Charger: "Reveal a green card in your hand"): shown, kept
+        const c = this.you.hand.filter(o => o !== obj && (o.def.colors || []).includes(p.what.colors[0]));
+        let picks = c.length > p.n && this.isHuman && this.pilot.chooseCards ? ((this.pilot.chooseCards(this, c.slice(), p.n, 'reveal', `${label}: reveal ${p.n === 1 ? 'a card' : p.n + ' cards'}`) || []).filter(o => c.includes(o))) : [];
+        for (const o of c) if (picks.length < p.n && !picks.includes(o)) picks.push(o);
+        picks = picks.slice(0, p.n);
+        this.note(`    ${label}: reveals ${picks.map(o => o.def.name).join(', ')}`); if (picks.length) this.revealed(picks, 'hand');
       }
       else if (p.kind === 'opp_life') {
         const opps = this.table ? this.livingOpps() : [];

@@ -390,6 +390,10 @@ function readAlt(a, def) {
   // T326: a keyword's alternative cost with no cost and no words whose keyword the card's text never names (Decree of Savagery:
   // the data's "cleave" on a card with none): nothing to cast it by; no mode offers it (live/legal.js ALT_LISTED, Game#castable)
   if (name && /^[a-z]+$/.test(name) && !a.cost && !t && def && def.text && !new RegExp('\\b' + name + '\\b', 'i').test(def.text)) return { kind: 'not_on_card' };
+  // T326 (Temur Charger: "Morph—Reveal a green card in your hand"): the data files the morph's own cost of parts as an alternative cost;
+  // it is the keyword's (read/keyword.js faceUpKw parts; Game#faceUpOptions pays it), never a way to cast the card
+  if (name === 'other' && !a.cost && lt && def && def.keywords) { let fk = null; try { fk = require('./keyword').faceUpKw(def); } catch (_) { fk = null; }
+    if (fk && fk.parts && fk.parts.length && lc(def.text || '').replace(/\s*[—–-]\s*/g, '—').includes(fk.kind + '—' + lt.replace(/\.$/, ''))) return { kind: 'face_up_cost' }; }
   // T326: "You may cast this creature from your graveyard by paying {B}{B} and sacrificing two creatures rather than paying its
   // mana cost." (Scourge of Nel Toth): castSelf's line (mode 'gyextra' with def.castSelfMana), never a cost from the hand
   if (a.zone_cast_from === 'graveyard' && /^you may cast this (?:card|creature) from your graveyard by paying /i.test(t)) { const cs = castSelf(def); if (cs && cs.instead) return { kind: 'cast_self', extra: true }; }

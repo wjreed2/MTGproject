@@ -20546,5 +20546,26 @@ row("Tomorrow with two draws: each replaced (six cards seen, two kept)", () => {
   check('two looks', H.log(/looks at the top 3 instead of drawing/).length === 2);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log("Temur Charger / Dragon's Eye Savants: Morph—Reveal a green / blue card in your hand");
+for (const card of ['Temur Charger', "Dragon's Eye Savants"]) row(`${card} face down: no face-up option without a card of its colour in hand; with one, revealed and turned up (its trigger runs)`, () => {
+  const col = card === 'Temur Charger' ? 'Craw Wurm' : 'Counterspell';
+  const H = mk({ me: [card, col, 'Hill Giant', 'Island x6'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const L = g.you.library;
+  const fc = H.put('me:' + card); g.putFaceDown(fc, 'morph'); fc.sick = false; H.settle();
+  for (const o of g.you.hand.slice()) g.move(o, 'library');
+  g.move(L.find(o => o.def.name === 'Hill Giant'), 'hand'); H.settle();
+  check('only a red card in hand: no option', !g.faceUpOptions().some(x => x.obj === fc), g.faceUpOptions().map(x => x.kind));
+  const cc = L.find(o => o.def.name === col); g.move(cc, 'hand'); H.settle();
+  const opt = g.faceUpOptions().find(x => x.obj === fc);
+  check('a ' + col + ' in hand: it can be turned up', !!opt);
+  if (!opt) return;
+  g.payFaceUp(opt); H.settle();
+  check('face up', !fc.faceDown && fc.def.name === card);
+  check(col + ' revealed and kept in hand', cc.zone === 'hand' && H.log(new RegExp('reveals ' + col)).length === 1, [cc.zone, H.log(/reveal/i, 4)]);
+  if (card === 'Temur Charger') check('a creature gained trample', H.log(/gains trample/).length === 1, H.log(/trample|Charger/, 4));
+  else check("looked at op's hand", H.log(/look/i).length >= 1, H.log(/Savants|look/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
