@@ -29,6 +29,7 @@ const NTH = { second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7 };
 
 function read(e, a, def, cl) {
   if (!e || e.op !== 'tuck') return null;
+  { const ga = require('./clauses').grantedAbility(e, a); if (ga) { a = ga; cl = undefined; } }   // T326 (Duelist's Flame): a granted quoted ability's own
   const own = lc(e.text).replace(/\.$/, '');
   const f = (e.target && e.target.object) || {};
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (f.text || '') + '|' + (e.zone_from || '') + '|' + (e.library_position || '') + '|' + lc(e.condition && e.condition.text) + '|' + (e.rdBy || '');
@@ -155,6 +156,9 @@ function classify(e, rd, w0, at, a, def) {
   if (a && a.kind === 'replacement' && !/^hideaway \d+ \(/.test(at)) return unread('replacement: ' + w);
   if (/\binstead\b/.test(w) && !(e.condition || rd.branchLead)) return unread(w);
   w = w.replace(/^instead /, '').replace(/ instead$/, '');
+  // T326 (Duelist's Flame): "exile up to one nonland card from among them and put the rest on the bottom …": the exile is the
+  // sibling exile's own; this is the rest
+  if (/^exile up to one [a-z ]+? from among them and put the rest on the bottom of your library in a random order$/.test(w) && sibling(a, e, 'exile')) w = w.replace(/^exile up to one [a-z ]+? from among them and /, '');
   rd.words = w;
   // "… into its owner's library just beneath the top X cards of that library, where X is the result" (Underdark Rift): X + 1
   // from the top, X the effect's number (F.quantity: the die's result)

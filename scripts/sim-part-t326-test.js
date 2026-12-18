@@ -20439,5 +20439,28 @@ for (const land of ['Plains', 'Forest']) row(`op taps its ${land} to cast Savann
   check("my Island and op2's Forest stay", mi.zone === 'battlefield' && f2.zone === 'battlefield', [mi.zone, f2.zone]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log("Duelist's Flame: target blocked creature gets +X/+0, trample and \"whenever it deals combat damage to a player, look at that many cards, exile up to one nonland card, rest on the bottom, cast it free\"");
+row("Duelist's Flame X=2 on a blocked Hill Giant, then it hits op for 5: looks at 5, exiles Lightning Bolt (not a Forest) and casts it free; the other 4 go to the bottom", () => {
+  const H = mk({ me: ["Duelist's Flame", 'Hill Giant', 'Lightning Bolt', 'Forest x4', 'Island x10'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const hg = H.put('me:Hill Giant'); hg.sick = false; H.settle();
+  const L = g.you.library; const lb = L.find(o => o.def.name === 'Lightning Bolt'); const fs = L.filter(o => o.def.name === 'Forest').slice(0, 4);
+  let fl = null;
+  const isl = L.find(o => o.def.name === 'Island');
+  for (const o of [lb].concat(fs, [isl])) { L.splice(L.indexOf(o), 1); L.unshift(o); }   // top: an Island (the draw), 4 Forests, then the Bolt
+  const l0 = op.you.life, l20 = H.G('op2').you.life;
+  H.turn('me', { main1: () => {
+    if (fl) return;
+    hg.attacking = true; const was = g.combat; g.combat = { blocked: new Set([hg]) };
+    fl = H.cast("me:Duelist's Flame", { pool: 'RRCC', x: 2, aim: hg, keepTurn: true });
+    hg.attacking = false; g.combat = was;
+  }, attack: [['me:Hill Giant', 'op']] });
+  check('cast', !!fl);
+  check('op took 5 combat damage', op.you.life === l0 - 5, [op.you.life - l0, H.log(/Duelist|Bolt|look|exile/i, 10)]);
+  check('the Bolt was cast free and dealt 3', H.log(/cast Lightning Bolt without paying its mana cost/).length === 1 && H.log(/^\[1\]\s+3 damage to /).length >= 1, H.log(/Bolt|3 damage/, 6));
+  check('Bolt cast from exile into the graveyard', lb.zone === 'graveyard', lb.zone);
+  check('the four Forests are on the bottom', L.slice(-4).every(o => o.def.name === 'Forest'), L.slice(-5).map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
