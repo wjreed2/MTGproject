@@ -329,6 +329,9 @@ function readWords(w, e, a, def) {
   if (/^choose another target player$/.test(t) && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'cast_spell' && e.target && e.target.who === 'target_player') return { form: 'player', kind: 'player', target: true, another: 'evt_player' };
   // no words of its own: the ability's "Choose a color. …" sentence (the data gave the effect only e.choice)
   if (!lc(e.text).trim()) {
+    // T326 (Goblin Festival: "If you lose the flip, choose one of your opponents. That player gains control of this enchantment."):
+    // an opponent chosen as it resolves (not a target), for the gain_control after it ("that player")
+    if (e.choice === 'opponent' && /\bchoose one of your opponents\. that player gains control of (?:this [a-z]+|~)\b/.test(at)) return { form: 'player', kind: 'opponent' };
     const lead = /(?:^|[.:,]\s*|\n)(?:you may )?choose (a colou?r|a creature type(?: other than [a-z-]+)?|a (?:nonland |creature |land |nonbasic land )?card name|a card type|a number between \d+ and \d+)(?:\.|,| and\b)/.exec(at);
     const r = lead ? phrase(lead[1]) : null;
     if (r && (r.kind === e.choice || (e.choice === 'card_name' && r.kind === 'card_name'))) return Object.assign({ form: 'value' }, r);

@@ -18875,5 +18875,36 @@ row('Kratos: experience from a God attacking and a God dying', () => {
   check('attacked with Grizzly Bears (not a God): still 2', xp() === 2, [xp(), H.bf('me'), H.log(/Kratos|experience|attack|dies/i, 10)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Goblin Festival: "{2}: This enchantment deals 1 damage to any target. Flip a coin. If you lose the flip, choose one of your
+// opponents. That player gains control of this enchantment." (read/choose.js: an opponent chosen as it resolves))
+console.log('Goblin Festival: 1 damage to op; flip won: I keep it; flip lost: an opponent gains control of it');
+row('Goblin Festival: lose the flip, an opponent takes it', () => {
+  for (const win of [true, false]) {
+    const H = mk({ me: ['Goblin Festival'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); const gf = H.put('me:Goblin Festival'); H.settle();
+    const r0 = g.rng; let k = 0; g.rng = () => (k++ === 0 ? (win ? 0.1 : 0.9) : r0());
+    const ol = o.you.life;
+    H.activate('me:Goblin Festival', 0, { pool: ['C', 'C'], aim: 'player:op' }); H.settle();
+    check('1 damage to op', o.you.life === ol - 1, [ol, o.you.life]);
+    const who = [g, o, o2].find(h => h.bf.some(x => x.def.name === 'Goblin Festival'));
+    if (win) check('flip won: I keep it', who === g, [who && who.name, H.log(/coin|flip|control/i, 4)]);
+    else check('flip lost: an opponent controls it', who && who !== g, [who && who.name, H.log(/coin|flip|control|chooses/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+// (Blazing Salvo: "Blazing Salvo deals 3 damage to target creature unless that creature's controller has Blazing Salvo deal 5
+// damage to them." (read/damage.js rdUnless: the card's own name in the punisher))
+console.log("Blazing Salvo at op's creature: op's choice: 3 to the creature or 5 to op, never both");
+row('Blazing Salvo: one of the two damages', () => {
+  for (const tgt of ['Craw Wurm', 'Gray Ogre']) {
+    const H = mk({ me: ['Blazing Salvo'], op: [tgt], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), o = H.G('op'); const c = H.put('op:' + tgt); H.settle();
+    const ol = o.you.life;
+    H.cast('me:Blazing Salvo', { pool: ['R'], aim: c }); H.settle();
+    const hurt = c.zone !== 'battlefield' || (c.damage || 0) === 3, paid = o.you.life === ol - 5;
+    check(`${tgt}: exactly one (creature 3: ${hurt}, op 5: ${paid})`, hurt !== paid && (paid ? (c.damage || 0) === 0 && c.zone === 'battlefield' : o.you.life === ol), [c.zone, c.damage, ol - o.you.life, H.log(/Salvo|damage/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

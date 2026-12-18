@@ -138,7 +138,7 @@ function parse(def) {
   // "…deals 1 damage to target creature unless that creature's controller has this creature deal 2 damage to them" (Dwarven
   // Scorcher), filed as two modes: not modes; the second is the damage that player may take instead (effects.js rdUnless)
   for (const k of Object.keys(W)) for (const r of def[k] || []) { const a = r && (r.a || r); for (const e of (a && a.effects) || []) {
-    const m = e && e.op === 'modal' && e.modes && (e.modes.options || []).length === 2 && /^unless that creature's controller has (?:this creature|it|~) deal (\d+) damage to them\.?$/.exec(lc(e.text || ''));
+    const m = e && e.op === 'modal' && e.modes && (e.modes.options || []).length === 2 && /^unless that creature's controller has (?:this creature|it|~) deal (\d+) damage to them\.?$/.exec(lc(e.text || '').split(lc(def.name)).join('~'));   // (T326, Blazing Salvo: its name)
     const [o0, o1] = m ? e.modes.options : [];
     if (m && o0.length === 1 && o0[0].op === 'damage' && o1.length === 1 && o1[0].op === 'damage') { e.rdUnless = { n: +m[1] }; o1[0].rd = { key: 'unless|' + m[0], form: 'part', of: 'unless' }; o1[0].rdBy = 'damage'; }
   } }
