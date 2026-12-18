@@ -20856,5 +20856,24 @@ for (const ai of [true, false]) row(`op's Prodigal Sorcerer pings my Llanowar El
   check('Reroute drew a card', g.you.graveyard.some(o => o.def.name === 'Reroute') && g.you.hand.length >= h0, [g.you.hand.length, h0]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Eriette, the Beguiler: an Aura of mine attached to an opponent's nonland permanent of no greater mana value: I control it while the Aura stays on it");
+row("Pacifism (mv 2) on op's Llanowar Elves (mv 1): mine while Pacifism is on it; back to op when Pacifism leaves", () => {
+  const H = mk({ me: ['Eriette, the Beguiler', 'Pacifism'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); H.put('me:Eriette, the Beguiler'); const le = H.put('op:Llanowar Elves'); H.settle();
+  H.cast('me:Pacifism', { aim: 'op:Llanowar Elves', pool: ['W', 'C'] }); H.settle();
+  const pa = g.bf.find(o => o.def.name === 'Pacifism');
+  check('Pacifism on the Elves', !!pa && !!pa.attachedTo && pa.attachedTo.def.name === 'Llanowar Elves', [pa && pa.attachedTo && pa.attachedTo.def.name, H.log(/Pacifism|Eriette|control/i, 8)]);
+  check('I control Llanowar Elves', g.bf.some(o => o.def.name === 'Llanowar Elves') && !og.bf.some(o => o.def.name === 'Llanowar Elves'), [g.bf.map(o => o.def.name), og.bf.map(o => o.def.name), H.log(/Eriette|control|gain/i, 8)]);
+  g.move(pa, 'graveyard'); H.settle(); H.turn('op', {});
+  check('Pacifism gone: Llanowar Elves back to op', og.bf.some(o => o.def.name === 'Llanowar Elves') && !g.bf.some(o => o.def.name === 'Llanowar Elves'), [g.bf.map(o => o.def.name), og.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Pacifism (mv 2) on op's Hill Giant (mv 4): no control", () => {
+  const H = mk({ me: ['Eriette, the Beguiler', 'Pacifism'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); H.put('me:Eriette, the Beguiler'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Pacifism', { aim: 'op:Hill Giant', pool: ['W', 'C'] }); H.settle();
+  check("Hill Giant stays op's", og.bf.includes(hg) && !g.bf.includes(hg), [g.bf.map(o => o.def.name), H.log(/Eriette|control/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

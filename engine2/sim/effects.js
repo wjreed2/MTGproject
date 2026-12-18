@@ -4588,6 +4588,7 @@ const OPS = {
     const whileOf = () => {
       if (SRC_DUR[rd.dur]) { const ws = SRC_DUR[rd.dur].map(k => F.whileFn(g, k, src)); return () => ws.every(w => w()); }
       if (rd.dur === 'tgt_enchanted') return n => !!n && (T ? T.games : [g]).some(h => h.bf.some(x => x.attachedTo === n && x.def.isAura));
+      if (rd.dur === 'att_attached') { const att = ctx.evt && ctx.evt.att; return n => !!n && !!att && att.zone === 'battlefield' && att.attachedTo === n; }   // T326 (Eriette)
       if (rd.dur === 'tgt_counter') return n => !!n && !!n.counters && n.counters[rd.ctr] > 0;   // T320: "for as long as it has a shield counter on it
       if (rd.dur === 'your_next') {
         // "until the end of your next turn": holds through the controller's next turn, ends when another turn begins

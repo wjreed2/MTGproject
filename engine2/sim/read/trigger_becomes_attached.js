@@ -19,6 +19,10 @@ function headOf(text, def) {
 }
 const HEAD = /^(?:whenever|when) [^,.]*\bbecomes? attached to\b/;
 function readHead(h) {
+  // T326 (Eriette, the Beguiler): "… to a nonland permanent an opponent controls with mana value less than or equal to that
+  // Aura's mana value": host 'nonland', hostWhose 'opp', mvLeAtt
+  { const e = /^whenever an aura you control becomes attached to a nonland permanent an opponent controls with mana value less than or equal to that aura'?s mana value$/.exec(h);
+    if (e) return { att: 'aura', attWhose: 'you', host: 'nonland', hostWhose: 'opp', mvLeAtt: true }; }
   const m = /^whenever (an aura(?: you control)?|this equipment|~) becomes attached to (a creature(?: you control)?|this creature|~)$/.exec(h);
   if (!m) return { unread: h };
   const rd = { att: /aura/.test(m[1]) ? 'aura' : 'self', attWhose: /you control/.test(m[1]) ? 'you' : null, host: /^a creature/.test(m[2]) ? 'creature' : 'self', hostWhose: /you control/.test(m[2]) ? 'you' : null };
@@ -58,6 +62,7 @@ function fits(G, rd, evt, src) {
   if (rd.att === 'self' ? att !== src : !att.def.isAura) return false;
   if (rd.attWhose === 'you' && evt.attBy !== G) return false;
   if (rd.host === 'self') return host === src;
+  if (rd.host === 'nonland') return !host.def.types.has('land') && (host.home || G) !== G && (!rd.mvLeAtt || (host.def.mv || 0) <= (att.def.mv || 0));
   if (!(host.home || G).isCreature(host)) return false;
   if (rd.hostWhose === 'you' && evt.controller === 'opp') return false;
   return true;
