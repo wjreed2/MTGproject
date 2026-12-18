@@ -18107,5 +18107,18 @@ for (const has of [true, false]) row('Courier of Comestibles: ' + (has ? 'a Food
   else check('a Food token', food === 1, [food, g.bf.map(o => o.def.name), H.log(/Courier|search|Food/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Harness by Force: "Strive — This spell costs {2}{R} more to cast for each target beyond the first. / Gain control of any number of
+// target creatures until end of turn. Untap those creatures. They gain haste until end of turn." (effects.js gain_control: the
+// targets paid for, src.striveTargets))
+console.log("Harness by Force: {1}{R}{R}: one of op's creatures; {3}{R}{R}{R} paid: both, untapped, with haste");
+for (const two of [false, true]) row('Harness by Force: ' + (two ? 'paid for two targets: both taken' : 'base cost: one taken'), () => {
+  const H = mk({ me: ['Harness by Force'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant'), og = H.put('op:Gray Ogre'); hg.tapped = true; H.settle();
+  H.cast('me:Harness by Force', { pool: two ? ['R', 'R', 'R', 'C', 'C', 'C'] : ['R', 'R', 'C'] });
+  const mine = g.bf.filter(x => x.def.name === 'Hill Giant' || x.def.name === 'Gray Ogre');
+  check(two ? 'both mine' : 'one mine', mine.length === (two ? 2 : 1), [mine.map(x => x.def.name), H.log(/Harness|control|strive/i, 8)]);
+  check('untapped, with haste', mine.every(x => !x.tapped && g.hasKw(x, 'haste')), mine.map(x => [x.def.name, x.tapped, g.hasKw(x, 'haste')]));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

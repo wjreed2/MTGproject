@@ -4814,7 +4814,8 @@ const OPS = {
           : rd.whose === 'that' ? ((ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp.game) || (g.thatOpp && !g.thatOpp.dead && g.thatOpp.game) || null) : null;
         const cands = pool.filter(o => o.zone === 'battlefield' && (!rd.other || o !== src) && (rd.whose !== 'defending' && rd.whose !== 'that' || (!!dfd && (o.home || g) === dfd)) && nounOk(o) && legalTo(o));
         // how many: a number, X as paid, any number of
-        const N = rd.n === 'x' ? Math.max(0, +(ctx.x != null ? ctx.x : g._runX != null ? g._runX : (src && src.xPaid) || 0) || 0) : rd.n === Infinity || rd.n == null && rd.ftext ? cands.length : rd.n || 1;
+        // (T326 batch K, Harness by Force: strive, "any number of target creatures": the targets paid for, Game#castable strive)
+        const N = rd.n === 'x' ? Math.max(0, +(ctx.x != null ? ctx.x : g._runX != null ? g._runX : (src && src.xPaid) || 0) || 0) : (rd.n == null || rd.n === Infinity) && src && src.striveTargets && !(e.target && e.target.n_targets) ? Math.min(src.striveTargets, cands.length) : rd.n === Infinity || rd.n == null && rd.ftext ? cands.length : rd.n || 1;
         const picks = chosen(g, e, ctx, () => {
           if (rd.whose === 'each_opp') {
             // "for each opponent, … target … that player controls": up to one of each opponent's (each its own choice)
