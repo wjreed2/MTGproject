@@ -372,14 +372,13 @@
   },
   {
    "card": "Ral Zarek",
-   "variation": "tail: unread",
+   "variation": "read: five coins, one extra turn per heads (play rows in sim-part-e2)",
    "text": "",
    "steps": [
     {
      "put": "me:Ral Zarek"
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Obeka, Splitter of Seconds",

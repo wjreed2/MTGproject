@@ -1634,6 +1634,7 @@ function makeDriver(c, port, hs) {
       if (k.creatures || k.walkers || k.battles) for (const h of D.T.games) if (!h.eliminated) for (const o of h.bf) {
         const ok = (k.creatures && h.isCreature(o)) || (k.walkers && o.def.types.has('planeswalker')) || (k.battles && o.def.types.has('battle'));
         if (!ok || (theirs && h === g) || (mine && h !== g) || !fit(o) || (w.exclude && o === w.exclude)) continue;   // T106: "any other target": not the source
+        if (w.cands && !w.cands.includes(o)) continue;   // e2: the engine's legal list (Mutiny: that player's other creatures only)
         if (w.creatureSub && !o.def.types.has('planeswalker') && !F.hasSub(h, o, w.creatureSub)) continue;   // T326: "or Sliver creature" (Cautery Sliver): a creature of that subtype only
         if (h !== g && ((h.hasKw(o, 'hexproof') && !(g.table && g.table.hexOk(g, o))) || h.hasKw(o, 'shroud') || h.hasKw(o, 'protection'))) continue;
         if (h === g && h.hasKw(o, 'shroud')) continue;
@@ -1652,7 +1653,7 @@ function makeDriver(c, port, hs) {
       if (all.length === 1) return all[0]._;
       const strip = x => { const o = Object.assign({}, x); delete o._; return o; };
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'damage', min: 1, max: 1, source: ctx && ctx.src ? D.ref(ctx.src) : null, options: all.map(strip), default: { choose: [dflt] },
-        text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}${w.n} damage to ${k.desc}?` }, a => {
+        text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}${w.n != null ? w.n + ' damage' : 'damage'} to ${k.desc}?` }, a => {   // (e2: Mutiny's amount is the source's power, not a number yet)
         const key = a && [].concat(a.choose || [])[0];
         const x = all.find(y => y.key === key || (typeof key === 'number' && y.key === 'player:' + key) || (typeof key === 'string' && y.name.toLowerCase() === key.toLowerCase())) || all.find(y => y.key === dflt) || all[0];
         return x._;

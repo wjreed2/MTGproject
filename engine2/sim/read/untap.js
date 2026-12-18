@@ -108,6 +108,9 @@ function classify(e, rd, w0, at, a, def) {
   // "At the beginning of each combat this turn, untap all creatures that attacked this turn" (Full Throttle): the time is the
   // effect's condition (a delayed trigger, done by its own code); the words after it are the untap
   if (cond && w.startsWith(cond + ', ')) w = w.slice(cond.length + 2);
+  // e2 (Ral Zarek): "Tap target permanent, then untap another target permanent": the tap is the data's own tap effect beside this
+  // one (read/tap.js); this one untaps the second target
+  { const tu = /^tap target [a-z ]+?, then (untap another target [a-z ]+)$/.exec(w); if (tu && a && (a.effects || []).some(x => x && x !== e && x.op === 'tap')) w = tu[1]; }
   rd.may = /^you may (?:tap or )?untap\b/.test(w);
   rd.toggle = /\btap or untap\b/.test(w);
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?(?:target )?\b/.test(w) || /\bany number of\b/.test(w);
