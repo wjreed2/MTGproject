@@ -18340,5 +18340,19 @@ row('Synthetic Destiny: exile now, the reveal at the next end step', () => {
   check('at the end step: Ornithopter and Hill Giant onto the battlefield, the Forest shuffled back', names.join() === "Hill Giant,Ornithopter" && g.you.library.some(o => o.def.name === "Forest"), [names, H.log(/./, 30).filter(l => !/^.[0-9]. *(?:──|draw|untap)/.test(l))]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Diminishing Returns: "Each player shuffles their hand and graveyard into their library. You exile the top ten cards of your library.
+// Then each player draws up to seven cards." (read/reanimate.js 'hand_gy_each'))
+console.log("Diminishing Returns: both players' hands and graveyards into their libraries, ten of mine exiled, each draws up to seven");
+row('Diminishing Returns: hand and graveyard shuffled in, ten exiled, draw up to seven', () => {
+  const H = mk({ me: ['Diminishing Returns', 'Hill Giant', 'Gray Ogre', 'Memnite', 'Ornithopter'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const mh = H.put('me:Hill Giant', 'hand'), mg = H.put('me:Gray Ogre', 'graveyard'), oh = H.put('op:Hill Giant', 'hand'), og = H.put('op:Gray Ogre', 'graveyard'); H.settle();
+  const ex0 = g.you.exile.length;
+  H.cast('me:Diminishing Returns', { pool: ['U', 'U', 'C', 'C'] }); H.settle();
+  check("my graveyard holds only Diminishing Returns; op's is empty", g.you.graveyard.map(x => x.def.name).join() === 'Diminishing Returns' && o.you.graveyard.length === 0, [g.you.graveyard.map(x => x.def.name), o.you.graveyard.map(x => x.def.name)]);
+  check('ten cards of mine exiled', g.you.exile.length - ex0 === 10, g.you.exile.length - ex0);
+  check('each drew some, at most seven', g.you.hand.length > 0 && g.you.hand.length <= 7 && o.you.hand.length > 0 && o.you.hand.length <= 7, [g.you.hand.length, o.you.hand.length, H.log(/Diminishing|shuffles|exile|draw/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -13390,6 +13390,21 @@ function gyReturn(g, e, ctx) {
     if (picks.length) g.note(`    returns ${picks.map(o => o.def.name).join(', ')} to the battlefield`);
     return ctx.last.length > 0;
   }
+  // T326 (Diminishing Returns; read/reanimate.js 'hand_gy_each'): each player (APNAP) shuffles their hand and graveyard into their library
+  if (rd.form === 'hand_gy_each') {
+    if (ctx.announcing) return false;
+    const seats = g.table ? apnap(g, [g].concat(g.livingOpps ? g.livingOpps() : [])) : [g];
+    let any = false;
+    for (const seat of seats) {
+      const h = seat === g ? g : seatGame(g, seat); if (!h || h.eliminated) continue;
+      const cs = h.you.hand.slice().concat(h.you.graveyard.slice());
+      for (const o of cs) h.move(o, 'library');
+      h.shuffle(h.you.library); any = any || cs.length > 0;
+      h.note(`    ${h.name} shuffles ${cs.length} card${cs.length === 1 ? '' : 's'} from hand and graveyard into the library`);
+    }
+    ctx.handGyDone = true;
+    return any;
+  }
   // T326 (Death or Glory; read/reanimate.js 'gy_piles'): this player's creature cards in two piles (the AI evens them, the person is
   // asked); an opponent (the person names one) picks the pile exiled (the one worth more to this player); the other returns
   if (rd.form === 'gy_piles') {

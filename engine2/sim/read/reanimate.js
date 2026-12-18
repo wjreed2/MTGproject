@@ -139,6 +139,9 @@ function read(e, a, def, cl) {
   // gyReturn notThisWay); the data's condition is these words
   if (/\bthat weren'?t put there this way\b/.test(lc(words))) { rd.notThisWay = true; if (e.condition && /^that weren'?t put there this way\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }
   e.rd = rd;
+  // T326 (Diminishing Returns): "Each player shuffles their hand and graveyard into their library." filed as one graveyard
+  // return (the hand with no piece of its own): both zones, each player (effects.js gyReturn 'hand_gy_each'; as Timetwister's tuck)
+  if (e.op === 'return_from_gy' && e.zone_from === 'graveyard' && /^each player shuffles their hand and graveyard into their library$/.test(lc(words)) && !(a && (a.effects || []).some(x => x && x !== e && x.op === 'tuck'))) { Object.assign(rd, { form: 'hand_gy_each', to: 'library' }); return rd; }
   // T326 (Death or Glory): "Separate all creature cards in your graveyard into two piles. Exile the pile of an opponent's choice and
   // return the other to the battlefield." (effects.js gyReturn 'gy_piles'; the exile is this one's: read/exile.js 'by')
   if (e.op === 'reanimate' && /^return the other to the battlefield$/.test(lc(words)) && /^separate all creature cards in your graveyard into two piles\. exile the pile of an opponent'?s choice and return the other to the battlefield\.?$/.test(lc(a && a.text))) { Object.assign(rd, { form: 'gy_piles', to: 'battlefield' }); return rd; }
