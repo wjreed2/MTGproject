@@ -32,6 +32,9 @@ function readState(rec, def) {
     return { unread: 'condition: ' + cond, foreign: true };
   }
   if (AWB.unlocksRoom(rec)) return { form: 'room', hear: 'room_unlocked', condRead: true };
+  // T326 (Thought Lash: "When a player doesn't pay this enchantment's cumulative upkeep, that player exiles all cards from their
+  // library."): its controller, the one who pays; cards.js (cumulative upkeep) puts it on the stack as the upkeep goes unpaid
+  if (/^when a player doesn'?t pay (?:this (?:enchantment|artifact|creature|permanent)|~)'s cumulative upkeep, /.test(t) && def && def.keywords && def.keywords.has('cumulative upkeep')) return { form: 'cu_unpaid', hear: null, condRead: true };
   const ev = readEvent(t.replace(/^[a-z' ,-]+ — /, ''), cond, def);   // P31i: other events filed here (ability word dropped)
   if (ev) return ev;
   return { unread: t.split(',')[0].slice(0, 120), foreign: true };

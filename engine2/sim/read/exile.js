@@ -452,7 +452,7 @@ function classify(e, rd, w, at, def, a) {
     if (/\beach of those opponents'? libraries\b/.test(w) && /\bdeals? (?:combat )?damage to (?:your opponents|one or more (?:of your )?opponents)\b/.test(at)) whose = 'damaged';
     const look = /exile one of them/.test(w) ? (num((/\bthe top (\w+) cards\b/.exec(at) || [])[1]) || 4) : null;
     // (T2: "Exile all cards from target player's library", Jace, the Mind Sculptor's -12: every card, not one)
-    const all = /^(?:then )?(?:you may )?exile all (?:the )?cards from (?:your|their|target (?:player|opponent)'?s|that player'?s|each (?:player|opponent)'?s) library$/.test(w) || undefined;
+    const all = /^(?:then )?(?:you may )?exile all (?:the )?cards from (?:your|their|target (?:player|opponent)'?s|that player'?s|each (?:player|opponent)'?s) library$/.test(w) || /^that player exiles all cards from their library$/.test(w) || undefined;   // (T326, Thought Lash)
     // T6: "… until that player has exiled cards with total mana value 20 or greater" (Tasha's Hideous Laughter): `untilMv`, per player
     // (T23: "until you exile cards with total mana value 4 or greater", Improvisation Capstone: the same, the data files it as the condition)
     // (T56: "until they have exiled cards with total mana value 5 or greater this way", Dream Harvest: the same, said of each opponent)

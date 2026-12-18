@@ -160,6 +160,8 @@ function readHead1(text, def, ev) {
   // "When you cycle this card and when this creature dies", "When this artifact enters and when you sacrifice it"
   // (T326 day C: "Whenever an opponent casts a spell during your turn and when this creature dies", Voice of Resurgence: the cast
   // half is read/trigger_cast_spell.js's record)
+  // (T326, Kratos, Stoic Father: "Whenever you attack with one or more Gods and whenever a God dies": the attack half is its own record)
+  { const km = /^whenever you attack with [a-z ]+? and (whenever (?:a|an|another) [a-z]+ dies(?:,.*)?)$/.exec(l); if (km) { rd.pair = 'attack'; l = km[1]; } }
   { const pm = /^(when(?:ever)?) (?:you cycle (?:this card|~)|you cast (?:this spell|~)|this [a-z]+ enters|~ enters|an opponent casts a spell during your turn) and when(?:ever)? (.*)$/.exec(l); if (pm) { rd.pair = /cycle/.test(l.slice(0, 30)) ? 'cycle' : /an opponent casts/.test(l.slice(0, 30)) ? 'opp_cast' : /cast/.test(l.slice(0, 30)) ? 'cast' : 'etb'; l = pm[1] + ' ' + pm[2]; } }
   // the head ends at the first comma after its verb ("whenever another Goblin, Orc, or Army you control dies, …")
   let head; { const ps = l.split(/,\s/); let i = 0; head = ps[0]; while (!LEAVE_VERB.test(head) && i + 1 < ps.length) head += ', ' + ps[++i]; if (!LEAVE_VERB.test(head)) head = ps[0]; }

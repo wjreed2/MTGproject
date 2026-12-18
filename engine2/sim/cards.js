@@ -2304,6 +2304,8 @@ function keywordTriggers(def) {
     // the stack once the upkeep is paid, i.e. the permanent is still there after it (not paying sacrifices it)
     add('upkeep', null, 'Cumulative upkeep', (g, ctx) => ctx.src.zone === 'battlefield', (g, ctx) => {
       const s0 = ctx.src, was = s0.zone === 'battlefield'; cuPay(g, ctx);
+      // T326 (Thought Lash, read/trigger_state_trigger.js cu_unpaid): "When a player doesn't pay this enchantment's cumulative upkeep, …"
+      if (was && s0.zone !== 'battlefield') for (const r of s0.def.triggers || []) { const st = r.a && r.a.trigger && r.a.trigger.event === 'state_trigger' ? require('./read/trigger_state_trigger').read(r, s0.def) : null; if (st && st.form === 'cu_unpaid') g.queueDelayed(s0, r.a.text, { effects: r.a.effects || [], evt: { obj: s0, controller: 'you' } }); }   // ("that player": the one who didn't pay, its controller)
       if (!was || s0.zone !== 'battlefield') return;
       for (const r of s0.def.triggers || []) { const st = r.a && r.a.trigger && r.a.trigger.event === 'upkeep' && !r.keyword ? require('./read/trigger_upkeep').read(r, s0.def) : null; if (st && st.cuPaid) g.queueDelayed(s0, r.a.text, { effects: r.a.effects || [] }); }
     });

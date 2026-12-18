@@ -18840,5 +18840,40 @@ row('Barbed Sextant: colour fixing now, a card at the next upkeep', () => {
   check("op's upkeep: I drew a card", g.you.hand.length === h0 + 1, [h0, g.you.hand.length, H.log(/draw|Sextant/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Thought Lash: "Cumulative upkeep—Exile the top card of your library. / When a player doesn't pay this enchantment's cumulative
+// upkeep, that player exiles all cards from their library." (read/trigger_state_trigger.js cu_unpaid; cards.js cumulative upkeep))
+console.log('Thought Lash: paid (1 age counter): the top card exiled, it stays; unpaid (4): sacrificed and my whole library exiled');
+row('Thought Lash: not paying exiles the library', () => {
+  for (const age of [0, 3]) {
+    const H = mk({ me: ['Thought Lash'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const tl = H.put('me:Thought Lash'); H.settle();
+    while (g.you.library.length < 16) H.put('me:Memnite', 'library');
+    if (age) tl.counters = Object.assign(tl.counters || {}, { age });
+    const n0 = g.you.library.length, x0 = g.you.exile.length;
+    H.turn('me', {});
+    if (!age) check('paid: one card exiled, Thought Lash stays', tl.zone === 'battlefield' && g.you.exile.length === x0 + 1, [tl.zone, g.you.exile.length - x0, H.log(/Thought Lash|cumulative/i, 4)]);
+    else check('unpaid: sacrificed, the library exiled', tl.zone === 'graveyard' && g.you.library.length === 0 && g.you.exile.length >= x0 + n0 - 1, [tl.zone, g.you.library.length, g.you.exile.length - x0, n0, H.log(/Thought Lash|cumulative|exile/i, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+// (Kratos, Stoic Father: "Whenever you attack with one or more Gods and whenever a God dies, you get an experience counter. / At the
+// beginning of your end step, put a number of +1/+1 counters on target creature equal to the number of experience counters you
+// have." (read/trigger_attack.js / trigger_leave.js: the two halves, each its own record))
+console.log('Kratos: I attack with Ilharg (a God): 1 experience; end step: 1 counter on a creature; Ilharg dies: 2 experience; Grizzly Bears (not a God) attacking: none');
+row('Kratos: experience from a God attacking and a God dying', () => {
+  const H = mk({ me: ['Kratos, Stoic Father', 'Ilharg, the Raze-Boar', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const kr = H.put('me:Kratos, Stoic Father'), il = H.put('me:Ilharg, the Raze-Boar'); kr.sick = il.sick = false; H.settle();
+  const xp = () => (g.you.pcounters || {}).experience || 0;
+  H.turn('me', { attack: [['me:Ilharg, the Raze-Boar', 'op']] });
+  check('attacked with Ilharg: 1 experience', xp() === 1, [xp(), H.log(/Kratos|experience/i, 4)]);
+  const cs = g.bf.filter(o => g.isCreature(o)).reduce((n, o) => n + ((o.counters || {})['+1/+1'] || 0), 0);
+  check('end step: one +1/+1 counter on a creature', cs === 1, [cs, H.log(/Kratos|counter/i, 4)]);
+  g.destroy ? g.destroy(il) : g.move(il, 'graveyard'); H.settle();
+  check('Ilharg died: 2 experience', xp() === 2, [xp(), il.zone, H.log(/Kratos|experience|dies/i, 4)]);
+  const gb = H.put('me:Grizzly Bears'); gb.sick = false; H.settle();
+  H.turn('me', { attack: [['me:Grizzly Bears', 'op']] });
+  check('attacked with Grizzly Bears (not a God): still 2', xp() === 2, [xp(), H.bf('me'), H.log(/Kratos|experience|attack|dies/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

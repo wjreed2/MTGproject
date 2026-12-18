@@ -142,6 +142,8 @@ function readHead(text, def, ev, keyword) {
   if ((m = /^when (?:this [a-z]+|~) enters and whenever (?:it|this [a-z]+|~) attacks(.*)$/.exec(l))) { rd.pair = 'etb'; l = 'whenever ~ attacks' + m[1]; }
   // T218: "When this enchantment enters and whenever an Army you control attacks" (March from the Black Gate): any attack head after it
   else if ((m = /^when (?:this [a-z]+|~) enters and (whenever .*\battacks?\b.*)$/.exec(l))) { rd.pair = 'etb'; l = m[1]; }
+  // T326 (Kratos, Stoic Father: "Whenever you attack with one or more Gods and whenever a God dies, …"): the dies half is its own record
+  if ((m = /^(whenever you attack with .+?) and whenever (?:a|an|another) [a-z]+ dies(,.*)$/.exec(l))) { rd.pair = 'dies'; l = m[1] + m[2]; }
   // T218: a plural name ("Whenever Aang and Katara enter or attack", 201.5: the name is one object): its attack half
   if ((m = /^whenever ~ enter or attack(,.*)$/.exec(l))) { rd.pair = 'etb'; l = 'whenever ~ attacks' + m[1]; }
   if ((m = /^whenever ~ attack(,.*)$/.exec(l))) l = 'whenever ~ attacks' + m[1];   // T326 (The Neutrinos: a plural name, one object)
