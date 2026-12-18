@@ -19131,5 +19131,18 @@ row('a face-up creature: it stays as it is and deals its damage', () => {
   check('Elves dies to 2', le.zone === 'graveyard' && og.zone === 'battlefield', [le.zone, og.zone]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Jolly Gerbils: whenever you give a gift, draw a card');
+for (const promise of [true, false]) row(`Wear Down cast with Jolly Gerbils out, gift ${promise ? 'promised to op: op draws, then I draw' : 'not promised: no draw'}`, () => {
+  const H = mk({ me: ['Jolly Gerbils', 'Wear Down', 'Island', 'Forest'], op: ['Sol Ring'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Jolly Gerbils'); H.put('op:Sol Ring'); H.settle();
+  g.pilot.chooseGift = () => promise; g.pilot.chooseGiftOpp = (h, opps) => opps.find(p => p.game === og) || opps[0];
+  H.put('me:Wear Down', 'hand');
+  const h0 = g.you.hand.length, o0 = og.you.hand.length;
+  H.cast('me:Wear Down', { pool: ['G', 'C'], aim: ['op:Sol Ring'] }); H.settle();
+  if (promise) check('op drew the gift card; the Gerbils drew me one', og.you.hand.length === o0 + 1 && g.you.hand.length === h0, [og.you.hand.length - o0, g.you.hand.length - h0, H.log(/gift|draw|Gerbils/i, 6)]);
+  else check('no gift, no draw', og.you.hand.length === o0 && g.you.hand.length === h0 - 1, [og.you.hand.length - o0, g.you.hand.length - h0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

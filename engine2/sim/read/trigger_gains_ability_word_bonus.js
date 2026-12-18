@@ -31,6 +31,7 @@ function read(rec) {
   let rd;
   const h = lc(t).replace(/^(?:[a-z' ]+ — )/, '');
   if (/^whenever you roll a die,/.test(h)) rd = { hear: 'die_roll' };
+  else if (/^whenever you give a gift,/.test(h)) rd = { hear: 'gives_gift' };   // T326 (Jolly Gerbils): gift.js give emits it as the promised opponent gets the gift (702.174)
   else if (unlocksRoom(rec)) rd = { hear: 'room_unlocked' };
   // (T326 batch 12, Ghost Ark: "Repair Barge — Whenever this Vehicle becomes crewed, …": P51 read/keyword.js crewedTriggers files it on
   // 'becomes_crewed', which Game#crew emits)
