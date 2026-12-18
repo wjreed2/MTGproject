@@ -104,6 +104,9 @@ function protQuality(words) {
   if (/^(?:from )?creatures of the chosen type$/.test(w)) return { protChosenCreatureType: true };
   // T326 (Haktos the Unscarred): "from each mana value other than the chosen number" (the number chosen as it entered, obj.chosenNumber; table.js protHits)
   if (/^(?:from )?each mana value other than the chosen number$/.test(w)) return { prot: 'from each mana value other than the chosen number' };
+  // T326 (Council Guardian): "from each color with the most votes or tied for most votes": the colours the vote just taken chose
+  // (effects.js runVote ctx.votes.counts), read as the ability resolves
+  if (/^(?:from )?each colou?r with the most votes or tied for (?:the )?most votes$/.test(w)) return { protVotes: true };
   const t = /^from /.test(w) ? w : 'from ' + w;
   // creature types are capitalised in the printed words ("from Wizards", "from Elves"): table.protHits reads them as subtypes
   const capital = new Set(raw.split(/[^A-Za-z-]+/).filter(x => /^[A-Z][a-z-]+s$/.test(x)).map(x => x.toLowerCase()));
@@ -264,6 +267,8 @@ function read(e, a, def) {
     // data gives two protection grants with neither: the printed line holds "protection from black and from green")
     let words = param;
     if (!words) { const m = /protection ((?:from [^,.;]+?)(?:,? (?:and )?from [^,.;]+?)*)(?: until end of turn)?(?:[.;]|$| and | as long as)/i.exec(text || at); words = m ? m[1] : ''; }
+    // (T326 Council Guardian: the data's parameter stops at "the most votes"; the printed words go on "or tied for most votes")
+    if (/^from each colou?r with the most votes$/i.test(String(words).trim()) && /\bwith the most votes or tied for most votes\b/i.test(text || at || '')) words = String(words).trim() + ' or tied for most votes';
     const q = protQuality(words);
     if (!q) { rd.unread = 'protection quality not read: ' + (words || text || at || '(none)'); return (e.rd = rd); }
     Object.assign(rd, q); return (e.rd = rd);

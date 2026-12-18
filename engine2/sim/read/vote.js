@@ -54,7 +54,8 @@ function of(text) {
         // (T344 (Expropriate): "For each money vote, choose a permanent owned by the voter …": the voter of that vote, OPS.branch vote_each)
         rest = rest.replace(new RegExp('(\\bfor each ' + O + ' vote, [^.]*?)\\bowned by the voter\\b', 'g'), '$1 ')
           .replace(new RegExp('\\b(?:for each|the number of|twice the number of) ' + O + ' votes?\\b', 'g'), ' ')
-          .replace(new RegExp('\\bif ' + O + ' gets more votes(?: or the vote is tied)?\\b', 'g'), ' ');
+          .replace(new RegExp('\\bif ' + O + ' gets more votes(?: or the vote is tied)?\\b', 'g'), ' ')
+          .replace(/\beach colou?r with the most votes or tied for (?:the )?most votes\b/g, ' ');   // T326 (Council Guardian: grant_keyword protVotes)
       } else rest = rest.replace(/\bfor each (?:creature|permanent) with one or more votes, put that many [a-z]+ counters on it\b/g, ' ').replace(/\bwith the most votes or tied for most votes\b/g, ' ').replace(/\bif no (?:creature|permanent) got votes\b/g, ' ');   // (T326 Vault 11: read/branch.js no_votes)
       const left = /\bvot(?:e|es|ed|ing|er)\b[^.]*/.exec(rest);
       if (left) out.unread = 'votes: ' + left[0].slice(0, 80);

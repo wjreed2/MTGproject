@@ -18475,5 +18475,23 @@ row('Divine Intervention: the game is a draw at the second upkeep', () => {
   check('second upkeep: the game is a draw', H.t.over && !H.t.winner && /draw/.test(String(H.t.reason)), [H.t.over, H.t.winner && H.t.winner.name, H.t.reason, H.log(/Divine|intervention|draw/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Council Guardian: "Will of the council — When this creature enters, starting with you, each player votes for blue, black, red, or
+// green. This creature gains protection from each color with the most votes or tied for most votes." (read/grant_keyword.js protVotes;
+// effects.js the vote's counts))
+console.log('Council Guardian: each player votes a colour as it enters; protection from each colour with the most votes or tied, and from no other');
+row('Council Guardian: protection from the colours the vote chose', () => {
+  const TB = require('../engine2/sim/table');
+  const H = mk({ me: ['Council Guardian'], op: ['Merfolk of the Pearl Trident', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const blue = H.put('op:Merfolk of the Pearl Trident'), red = H.put('op:Gray Ogre');
+  H.cast('me:Council Guardian', { pool: ['W', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const cg = g.bf.find(o => o.def.name === 'Council Guardian');
+  const votes = H.log(/votes for/i, 6);
+  const n = c => votes.filter(l => new RegExp('votes for ' + c, 'i').test(l)).length;
+  const best = Math.max(n('blue'), n('red'), n('black'), n('green'));
+  check('three votes cast', votes.length === 3, votes);
+  check('protected from blue exactly when blue had the most votes or tied', !!cg && TB.protectedFrom(g, cg, blue) === (n('blue') === best), [votes, H.log(/protection/i, 3)]);
+  check('protected from red exactly when red had the most votes or tied', !!cg && TB.protectedFrom(g, cg, red) === (n('red') === best), [votes, H.log(/protection/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

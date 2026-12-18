@@ -5573,6 +5573,14 @@ const OPS = {
         if (!cols.length) { g.note(`    ${ref.def.name} is colourless: no protection`); return false; }
         prot = 'from ' + cols.map(c => COLOUR_WORD[c]).join(' and from ');
       }
+      // T326 (Council Guardian): "protection from each color with the most votes or tied for most votes": the vote this ability took
+      if (rd.protVotes) {
+        const cnt = ctx.votes && ctx.votes.counts, best = cnt ? Math.max(0, ...Object.values(cnt)) : 0;
+        const won = best ? Object.keys(cnt).filter(k => cnt[k] === best && COLOUR_OF[k]) : [];
+        if (!cnt) { skip(g, ctx, 'grant_keyword: protection from the voted colours with no vote taken'); return false; }
+        if (!won.length) { g.note('    no colour got a vote: no protection'); return false; }
+        prot = 'from ' + won.join(' and from ');
+      }
       if (rd.protChoose === 'colour' && rd.protAlso && targets.length) {
         // a choice among a fixed quality and a colour (pilot.chooseProtection; the person is asked: human.js)
         const q = g.pilot.chooseProtectionQuality ? g.pilot.chooseProtectionQuality(g, ctx.src, [rd.protAlso, 'W', 'U', 'B', 'R', 'G'], targets) : 'W';
