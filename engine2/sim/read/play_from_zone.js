@@ -1174,6 +1174,9 @@ function readCore(e, a, def, nested) {
   // e2 (Kellan Joins Up): "you may exile a nonland card with mana value 3 or less from your hand. If you do, it becomes plotted": the
   // card just exiled is plotted (Game#plot, 702.170), as read/grant_keyword.js 'plotted' (effects.js)
   if (/^it becomes plotted$/.test(own) && /\byou may exile an? (?:nonland )?card (?:with mana value \d+ or less )?from your hand\. if you do, it becomes plotted\b/.test(at)) { rd.form = 'plotted'; return rd; }
+  // e2 (Pyxis of Pandemonium): "… then puts all permanent cards among them onto the battlefield": each player's own cards this
+  // permanent exiled (exiledWith), the permanent ones onto the battlefield under their owners' control (effects.js)
+  if (/^then puts all permanent cards among them onto the battlefield$/.test(own) && /\beach player turns face up all cards they own exiled with this (?:artifact|enchantment|creature|permanent), then puts all permanent cards among them onto the battlefield\b/.test(at)) { rd.form = 'exiled_with_perms'; return rd; }
   const isStatic = a && a.kind === 'static' && !nested;
   // T28: "You may cast creature spells from your graveyard using their sneak abilities" (Ninja Teen, level 3; the sneak itself is
   // granted by the sentence before it, cards.js def.gySneak): the graveyard sneak cast is Game#ninjutsuOptions' (702.190a, cast

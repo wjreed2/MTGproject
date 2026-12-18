@@ -103,6 +103,7 @@ function readFrom(s) {
   if ((m = /^(up to one )?target (.+?)$/.exec(s))) { const tw = tgtWords(m[2]); if (tw && (tw.noun === 'creature' || tw.noun === 'permanent')) return Object.assign({ target: true, what: tw.noun, adj: tw.adj }, m[1] ? { upTo: true } : {}); return undefined; }
   if (s === 'that creature') return { that: true };
   if (s === 'creature of your choice') return { chosen: true, creature: true };
+  if (s === 'unblocked creature of your choice') return { chosen: true, creature: true, unblocked: true };   // e2 (Forcefield): chosen among the unblocked attackers (effects.js fitsS)
   if (s === 'creature' || s === 'creatures') return { creature: true };
   if (s === 'creatures your opponents control' || s === 'creature an opponent controls') return { creature: true, ctl: 'opp' };
   if ((m = /^(attacking|blocking|unblocked) creatures?$/.exec(s))) return { creature: true, [m[1]]: true };

@@ -436,7 +436,7 @@ function readWith(a, line, selfName) {
         }
         // T190: "Sacrifice Mount Doom and a legendary artifact" filed in the words (no data sacrifice): this permanent, and one other
         // permanent of that kind (602.2b: two different permanents; the same pieces FIX5 builds from a data sacrifice)
-        { const sm2 = !c.sacrifice && /^sacrifice this permanent and (?:an?|another) ([a-z ]+)$/.exec(p), f2 = sm2 && filterWords(sm2[1]);
+        { const sm2 = !c.sacrifice && /^sacrifice this (?:permanent|land|artifact|creature|enchantment) and (?:an?|another) ([a-z ]+)$/.exec(p), f2 = sm2 && filterWords(sm2[1].replace(/ you control$/, ''));   // (e2: "this land and a creature you control", Great Hall of Starnheim: a sacrifice is always your own)
           if (f2 && !f2.kw && (f2.types.length || f2.subs.length)) { f2.other = true; rd.parts.push({ k: 'sac_self', paidHere: true }, { k: 'sac_n', n: 1, f: f2 }); continue; } }
         // e2 (Mechtitan Core): "Exile this Vehicle and four other artifact creatures and/or Vehicles you control": this permanent and
         // N others of those kinds (exile_self + exile_own; "A and/or B": either, f.alts)
