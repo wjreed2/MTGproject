@@ -412,6 +412,9 @@ function classify(e, rd, w, at, def, a) {
     // (the target's own words, when the filter reads them whole once "a …" and "… from among them" are off: rd.ffText)
     const ffText = ot.replace(/^(?:a|an|one) /, '').replace(/ from among them$/, '').trim();
     const ffOk = !ot || (xLook && /^with mana value x or less$/.test(ot)) || (!xLook && !require('./filter').qualifierUnread(Object.assign({}, e.target.object, { text: ffText, zone: null })));
+    // e2 (Clone Shell): "look at the top four cards of your library, exile one face down, then put the rest on the bottom": one of
+    // the cards looked at (any), face down (the imprint's: marks)
+    if (pvTop && /^exile one(?: of them)? face down$/.test(w)) return set('among', { n: 1, pickMay: false, whose: 'you', ffText: null, faceDown: true });
     if (m && pvTop && e.target && e.target.object && ffOk && (!xLook || (pv.n && pv.n.kind !== 'fixed'))) {
       const n = /two/.test(m[2]) ? 2 : 1;
       const out = set('among', { n, pickMay: !!m[1] || /up to/.test(m[2]), whose: 'you', ffText: xLook ? ot : ffText || null });   // (rd.may stays the may-gate's own record)

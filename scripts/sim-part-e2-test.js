@@ -3908,6 +3908,33 @@ row('The Rise of Sozin, chapter II', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Summoner's Egg / Clone Shell: imprint a card face down; when it dies, turn it face up, a creature card onto the battlefield");
+for (const imp of ['Craw Wurm', 'Lightning Bolt']) row("Summoner's Egg imprints " + imp, () => {
+  const H = mk({ me: ["Summoner's Egg", imp, 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const c = H.put('me:' + imp, 'hand');
+  g.pilot.chooseMay = () => true;
+  const egg = H.cast("me:Summoner's Egg", { pool: ['C', 'C', 'C', 'C', 'C', 'C', 'C', 'C'] });
+  check('the card exiled face down with the Egg', c.zone === 'exile' && c.exiledWith === egg && !!c.exiledFaceDown, [c.zone, !!c.exiledFaceDown, H.log(/Egg|exile/i, 6)]);
+  g.destroy(egg); H.settle();
+  const cr = imp === 'Craw Wurm';
+  check(cr ? 'it dies: Craw Wurm turned face up, onto the battlefield' : 'it dies: Lightning Bolt turned face up, stays in exile', cr ? c.zone === 'battlefield' : (c.zone === 'exile' && !c.exiledFaceDown), [c.zone, !!c.exiledFaceDown, H.log(/Egg|face up|battlefield/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Clone Shell', () => {
+  const H = mk({ me: ['Clone Shell', 'Craw Wurm', 'Island', 'Plains', 'Swamp'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const top = ['Craw Wurm', 'Island', 'Plains', 'Swamp'].map(n => g.you.library.find(o => o.def.name === n));
+  for (const o of top) g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(...top);
+  const cs = H.cast('me:Clone Shell', { pool: ['C', 'C', 'C', 'C', 'C'] });
+  const ex = g.you.exile.filter(o => o.exiledWith === cs);
+  check('one of the four exiled face down with it, the rest on the bottom', ex.length === 1 && !!ex[0].exiledFaceDown && g.you.library.slice(-3).every(o => top.includes(o)), [ex.map(o => o.def.name), g.you.library.slice(-3).map(o => o.def.name), H.log(/Clone Shell|exile/i, 6)]);
+  g.destroy(cs); H.settle();
+  const o = ex[0];
+  check('the AI imprints the creature card (Craw Wurm)', o && o.def.name === 'Craw Wurm', o && o.def.name);
+  check('it dies: Craw Wurm turned face up, onto the battlefield under my control', o && o.zone === 'battlefield' && g.bf.includes(o), [o && o.zone, H.log(/Clone Shell|face up|battlefield/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
