@@ -120,6 +120,10 @@ function lineUnread(def, word, line) {
     // e2 (Springheart Nantuko): "you may pay {1}{G} if this permanent is attached to a creature you control. If you do, …": the
     // may-pay's own gate (effects.js MAY_PAY m[3]; read/copy_permanent.js 'enchanted'), not a branch's condition
     if (kind === 'if' && /^this permanent is attached to a creature you control$/i.test(words) && /\bmay pay (?:\{[^}]+\})+ if this permanent is attached to a creature you control\. if you do\b/i.test(body)) continue;
+    // T326 (Vislor Turlough: "If you do, it's goaded for as long as they control it"): the goad's own duration (read/goad.js
+    // whileCtl), not a condition of the line
+    if (kind === 'as long as' && /^they control it$/i.test(words) && /\bit'?s goaded for as long as they control it\b/i.test(body)
+      && [def].concat(def.backDef || []).some(d => (d.triggers || []).concat(d.statics || [], d.activated || []).some(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'goad' && e.rd && !e.rd.unread && e.rd.whileCtl)))) continue;
     // T97: "You may play that card for as long as it remains exiled" (Valakut Exploration): a play permission's duration, read by
     // read/play_from_zone.js (rd.dur 'exiled'), not a condition
     if (kind === 'as long as' && /^(?:it|they|that card|those cards) remains? exiled$/i.test(words) && /\b(?:play|cast) (?:it|them|that card|those cards) for as long as\b/i.test(body)) continue;
