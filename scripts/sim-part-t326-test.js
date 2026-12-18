@@ -18212,5 +18212,21 @@ row('Delaying Shield: damage becomes delay counters, paid for in the upkeep', ()
   check('counters removed, 3 life lost', !((ds.counters || {}).delay > 0) && g.you.life === l0 - 3, [ds.counters, l0, g.you.life, H.log(/Delaying|life|delay/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Chancellor of the Tangle: "You may reveal this card from your opening hand. If you do, at the beginning of your first main phase
+// of the game, add {G}." (read/trigger_main_phase.js rd.opening; Game#openingHandActions, g.atMain))
+console.log('Chancellor of the Tangle: revealed from the opening hand, {G} at my first main phase only');
+for (const ai of [true, false]) row(`Chancellor of the Tangle revealed: {G} in the first main phase only, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Chancellor of the Tangle'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Chancellor of the Tangle', 'hand'); H.settle();
+  if (!ai) H.ans.may = true;
+  g.openingHandActions(true);
+  const greens = () => g.you.pool.filter(u => /G/.test(typeof u === 'string' ? u : (u && (u.c || u.color || u.mana)) || '')).length;
+  let first = -1, second = -1;
+  H.turn('me', { main1: () => { first = greens(); } });
+  check('one {G} in the first main phase', first === 1, [first, g.you.pool, H.log(/Chancellor|reveal|add/i, 6)]);
+  H.turn('op', {}); H.turn('me', { main1: () => { second = greens(); } });
+  check('none a turn later', second === 0, [second, g.you.pool]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

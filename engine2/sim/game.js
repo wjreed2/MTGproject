@@ -10561,6 +10561,16 @@ class Game {
       const g = this, effs = r.a.effects || [], text = r.a.text, f = () => { if (!g.eliminated && !g.over) g.queueDelayed(o, text, { effects: effs }); };
       (this.table ? this.table.nextUpkeep : (this.atUpkeep = this.atUpkeep || [])).push(f);
     }
+    // T326 (Chancellor of the Tangle): "…at the beginning of your first main phase of the game, …" (read/trigger_main_phase.js
+    // rd.opening): the trigger made for this player's first precombat main phase (g.atMain, key null: due at the first one)
+    for (const o of this.you.hand.slice()) for (const r of o.def.triggers || []) {
+      const rd = r.a && r.a.trigger && TMAIN.EVENTS.has(r.a.trigger.event) && !r.keyword ? TMAIN.read(r, o.def) : null;
+      if (!rd || !rd.opening) continue;
+      if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: o }, `Reveal ${o.def.name} from your opening hand`)) continue;
+      this.note(`${o.def.name} is revealed from the opening hand`);
+      const g = this, effs = r.a.effects || [], text = r.a.text;
+      (this.atMain = this.atMain || []).push({ key: null, f: () => { if (!g.eliminated && !g.over) g.queueDelayed(o, text, { effects: effs }); } });
+    }
     for (const o of this.you.hand.slice()) {
       const oh = o.def.rdReps && o.def.rdReps.openingHand;   // read/replacement.js 'opening_hand'
       if (!oh || o.zone !== 'hand') continue;
