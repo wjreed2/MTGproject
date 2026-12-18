@@ -18165,5 +18165,18 @@ row('Grim Contest: each deals damage equal to its toughness to the other', () =>
   check('Ornithopter died', orn.zone === 'graveyard', [orn.zone, orn.damage]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Prismabasher: "Vivid — When this creature enters, up to X target creatures you control get +X/+X until end of turn, where X is the
+// number of colors among permanents you control." (read/pump.js nX: X targets and +X/+X, the same X))
+console.log('Prismabasher: green and red among my permanents (X = 2): two of my three creatures get +2/+2');
+row('Prismabasher: up to X targets, +X/+X each', () => {
+  const H = mk({ me: ['Prismabasher', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const og = H.put('me:Gray Ogre'), hg = H.put('me:Hill Giant'); H.settle();
+  H.cast('me:Prismabasher', { pool: ['G', 'G', 'C', 'C', 'C', 'C'] }); H.settle();
+  const pb = g.bf.find(o => o.def.name === 'Prismabasher');
+  const up = [[og, 2], [hg, 3], [pb, pb ? pb.def.basePower : 0]].filter(([o, p]) => o && g.chars(o).power === p + 2);
+  check('two creatures got +2/+2', up.length === 2, [[og, hg, pb].map(o => o && [o.def.name, g.chars(o).power]), H.log(/Prismabasher|\+2/i, 6)]);
+  check('no other bonus', [[og, 2], [hg, 3], [pb, pb ? pb.def.basePower : 0]].every(([o, p]) => !o || g.chars(o).power === p || g.chars(o).power === p + 2));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
