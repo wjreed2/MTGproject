@@ -3210,6 +3210,13 @@ const OPS = {
       for (const [h, o] of toks) { h.note(`    exiles ${o.def.name} (made by ${s.def.name})`); h.move(o, 'exile'); }
       ctx.last = toks.map(([, o]) => o); return toks.length > 0;
     }
+    if (rd.form === 'put_with') {   // T326 (Diabolic Servitude; read/exile.js): the creature this source's own return put onto the battlefield
+      if (ctx.announcing) return false;
+      const s = ctx.src; if (!s) return false;
+      const xs = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.putWith && o.putWith.src === s && o.putWith.entry === (s.bfEntries || 0)).map(o => [h, o]));
+      for (const [h, o] of xs) { h.note(`    exiles ${o.def.name} (put onto the battlefield with ${s.def.name})`); h.move(o, 'exile'); }
+      ctx.last = xs.map(([, o]) => o); return xs.length > 0;
+    }
     if (rd.form === 'allure') {   // T326 (Allure of the Unknown; read/exile.js): an opponent (you choose; the person is asked) exiles a nonland card of the revealed
       if (ctx.announcing) return false;
       const cs = (ctx.revealed || []).filter(o => o && o.zone === 'library' && g.you.library.includes(o) && !o.def.isLand);

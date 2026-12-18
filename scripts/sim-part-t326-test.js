@@ -17778,5 +17778,34 @@ row('Boneyard Mycodrax: scavenge {4}{B} from the graveyard, counters equal to it
   check('three +1/+1 counters went on a creature', n.includes(3), g.bf.filter(o => o.counters).map(o => o.def.name + ' ' + JSON.stringify(o.counters)));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Diabolic Servitude: "When the creature put onto the battlefield with this enchantment dies, exile it and return this enchantment
+// to its owner's hand." (read/trigger_leave.js linked, heard as it dies: effects.js reanimate putWith))
+console.log('Diabolic Servitude: Hill Giant returned; another creature dying does nothing; Hill Giant dying: exiled, Servitude to hand');
+row('Diabolic Servitude: the creature it returned dies: exiled, the enchantment back to hand', () => {
+  const H = mk({ me: ['Diabolic Servitude', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Hill Giant', 'graveyard'); const gb = H.put('me:Gray Ogre'); H.settle();
+  H.cast('me:Diabolic Servitude', { pool: ['B', 'C', 'C', 'C'] });
+  const hg = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('Hill Giant returned', !!hg, H.log(/./, 8));
+  g.destroy(gb); H.settle();
+  check('Gray Ogre dying: Servitude stays', g.bf.some(o => o.def.name === 'Diabolic Servitude') && g.you.graveyard.some(o => o.def.name === 'Gray Ogre'));
+  if (!hg) return;
+  g.destroy(hg); H.settle();
+  check('Hill Giant exiled', g.you.exile.some(o => o.def.name === 'Hill Giant'), H.log(/./, 8));
+  check('Diabolic Servitude back in hand', g.you.hand.some(o => o.def.name === 'Diabolic Servitude'), H.log(/./, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Diabolic Servitude: the enchantment leaves: the creature it returned exiled, another creature not', () => {
+  const H = mk({ me: ['Diabolic Servitude', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Hill Giant', 'graveyard'); H.put('me:Gray Ogre'); H.settle();
+  H.cast('me:Diabolic Servitude', { pool: ['B', 'C', 'C', 'C'] });
+  const ds = g.bf.find(o => o.def.name === 'Diabolic Servitude'); check('Hill Giant returned', g.bf.some(o => o.def.name === 'Hill Giant'));
+  g.destroy(ds); H.settle();
+  check('Hill Giant exiled', g.you.exile.some(o => o.def.name === 'Hill Giant'), H.log(/./, 8));
+  check('Gray Ogre stays', g.bf.some(o => o.def.name === 'Gray Ogre'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
