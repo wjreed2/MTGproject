@@ -16037,6 +16037,7 @@ function dmgAmount0(g, e, rd, ctx, src, pl) {
     return (ctx.energyPaid = k);
   }
   if (rd.amount === 'hand') { const h = rd.handOf === 'you' ? g : pl ? gameOf(g, pl) : null; if (h && h.you) return h.you.hand.length; }
+  if (rd.amount === 'land_diff') { const h = pl ? gameOf(g, pl) : null; if (!h) return null; const nl = x => x.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.def.isLand || o.def.types.has('land'))).length; return Math.max(0, nl(h) - nl(g)); }   // T326 (Spiteful Repossession)
   if (rd.amount === 'minus_disc') { const h = pl ? gameOf(g, pl) : null; if (!h || !ctx.discardedBy) return null; return Math.max(0, rd.minusOf - (ctx.discardedBy.get(h) || []).length); }   // T326 (Mind Bomb)   // (no game for that player: the formula, below)
   if (rd.amount === 'twice' || rd.amount === 'count') { const c3 = Object.create(ctx); if (src && src !== ctx.src) c3.src = src; if (pl !== undefined) c3.tpNow = pl; const v = F.quantity(g, { kind: 'count', of: rd.count }, c3, null); return v == null ? null : (rd.amount === 'twice' ? 2 : 1) * v; }
   if (rd.amount === 'stat') {
@@ -16396,6 +16397,7 @@ function dealDamage(g, e, ctx) {
       if (ea.players === 'opps_but_evt') { const ex = ctx.evt && (ctx.evt.opp || (ctx.evt.victim && g.opps.find(p => p.game === ctx.evt.victim))); for (const p of g.livingOpps()) if (p !== ex) to.push({ pick: { opp: p } }); }   // Kediss: "each other opponent"
       // T16: "each opponent who discarded their hand this way" (Snort): the discard before it recorded who (ctx.discardedBy)
       if (ea.players === 'bid_high') { const B = ctx.bids; if (!B) return skip(g, ctx, 'damage: the highest number: no numbers revealed'); for (const [h, n] of B.by) if (n === B.high && !h.eliminated) to.push({ pick: h === g ? { self: true } : { opp: g.opps.find(p => p.game === h) } }); }   // T344
+      if (ea.players === 'opps_more_lands') { const nl = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.def.isLand || o.def.types.has('land'))).length, mine = nl(g); for (const p of g.livingOpps()) if (nl(p.game) > mine) to.push({ pick: { opp: p } }); }   // T326 (Spiteful Repossession)
       if (ea.players === 'not_max_speed') { if (!((g.speed || 0) >= 4)) to.push({ pick: { self: true } }); for (const p of g.livingOpps()) if (!((p.game.speed || 0) >= 4)) to.push({ pick: { opp: p } }); }   // Outpace Oblivion
       if (ea.players === 'opps_chose') { const by = ctx.votes && ctx.votes.byVoter; if (!by) return skip(g, ctx, 'damage: who chose ' + ea.opt + ': no choices made'); for (const p of g.livingOpps()) if (by.some(x => x.voter === p.game && x.vote === ea.opt)) to.push({ pick: { opp: p } }); }   // T344
       if (ea.players === 'opps_discarded') { if (!ctx.discardedBy) return skip(g, ctx, 'damage: who discarded this way: nothing recorded'); for (const p of g.livingOpps()) if ((ctx.discardedBy.get(p.game) || []).length) to.push({ pick: { opp: p } }); }
@@ -16443,7 +16445,7 @@ function dealDamage(g, e, ctx) {
     to = to.filter(x => { const h = x.pick && (x.pick.self ? g : x.pick.opp && !x.pick.opp.dead && x.pick.opp.game); return !(h && n0 > 0 && T.punishInstead(g, h, n0, p, ctx)); });
     if (!to.length) { ctx.prevDid = false; return false; }
   }
-  if (!to.length) return false;
+  if (!to.length) { if (rd.amount === 'land_diff') ctx.amount = 0; return false; }   // (T326: no opponent with more lands: nothing dealt, 'the damage dealt this way' is 0)
   // e2 (Requiem Monolith, read/damage.js mayCtl): "That creature's controller may have this artifact deal 1 damage to it": that
   // creature's controller is asked (the person: yes / no; the AI takes it when the damage would not kill the creature)
   if (rd.mayCtl && !ctx.announcing) {
@@ -16455,7 +16457,7 @@ function dealDamage(g, e, ctx) {
     if (!yes) { ctx.prevDid = false; return false; }
   }
   // the amounts: once per source; per player when the amount counts "they" ("…equal to the number of creatures they control")
-  const perPlayer = rd.handOf === 'pl' || rd.amount === 'minus_disc' || e.n && (/\bthey control\b|\bthat player\b|\btheir hand\b|\bthey exiled\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || '')) || !!(e.n.rda && e.n.rda.perPlayer && e.n.rda.t47));   // (T79: a wordless count read from the effect's words, read/amount.js parse: Mjölnir)
+  const perPlayer = rd.handOf === 'pl' || rd.amount === 'minus_disc' || rd.amount === 'land_diff' || e.n && (/\bthey control\b|\bthat player\b|\btheir hand\b|\bthey exiled\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || '')) || !!(e.n.rda && e.n.rda.perPlayer && e.n.rda.t47));   // (T79: a wordless count read from the effect's words, read/amount.js parse: Mjölnir)
   ctx.dmgFrom = srcs;
   let total = 0, any = false;
   ctx.damaged = []; ctx.dealtTo = []; ctx.excessDealt = 0; ctx.dealtCapN = 0; ctx.excessCr = 0;

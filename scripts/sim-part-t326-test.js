@@ -20402,5 +20402,26 @@ for (const extra of [false, true]) row(`Quicksilver Fountain: op floods its Fore
   else check('counter removed: Forest is a Forest again', !((fo.counters || {}).flood) && !/island/i.test(require('../engine2/sim/filter').subsOf(opg, fo).join(',')), [fo.counters, require('../engine2/sim/filter').subsOf(opg, fo)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Spiteful Repossession: damage to each opponent with more lands than me equal to the difference; then that many Treasures');
+row('me 2 lands, op 5, op2 1: op takes 3, op2 none, and I create 3 Treasures', () => {
+  const H = mk({ me: ['Spiteful Repossession'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Mountain'); H.put('me:Mountain'); for (let i = 0; i < 5; i++) H.put('op:Forest'); H.put('op2:Island'); H.settle();
+  const op = H.G('op'), op2 = H.G('op2'), g = H.G('me'), l1 = op.you.life, l2 = op2.you.life;
+  H.cast('me:Spiteful Repossession', { pool: 'RCCCC' }); H.settle();
+  check('op lost 3', op.you.life === l1 - 3, op.you.life - l1);
+  check('op2 untouched', op2.you.life === l2, op2.you.life - l2);
+  check('3 Treasures', g.bf.filter(o => o.def.name === 'Treasure').length === 3, g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no opponent has more lands: no damage, no Treasures', () => {
+  const H = mk({ me: ['Spiteful Repossession'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Mountain'); H.put('me:Mountain'); H.put('op:Forest'); H.put('op:Forest'); H.settle();
+  const op = H.G('op'), g = H.G('me'), l1 = op.you.life;
+  H.cast('me:Spiteful Repossession', { pool: 'RCCCC' }); H.settle();
+  check('op untouched', op.you.life === l1, op.you.life - l1);
+  check('no Treasures', !g.bf.some(o => o.def.name === 'Treasure'), g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
