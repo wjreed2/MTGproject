@@ -1959,6 +1959,9 @@ SPECIAL.regenerate = (def) => {
     const a = rec && (rec.a || rec); if (!a) continue;
     const t = String(a.text || '').replace(/\([^)]*\)/g, ' ');
     if (!REGEN_WORD.test(t)) continue;
+    // T326 (Spiny Starfish): "if this creature regenerated this turn … for each time it regenerated this turn" only counts it (read/branch.js
+    // self_regen, read/amount.js self_regen_n): no regeneration of its own
+    if (!REGEN_WORD.test(t.replace(/\b(?:it|this creature) regenerated this turn\b/gi, ' '))) continue;
     if (a.rdRep && a.rdRep.form === 'regen_auto') { n++; continue; }
     const vs = regenEffects(a.effects, []).map(e => regenRead(e, a, def)).filter(Boolean);
     if (vs.includes('no') || !vs.includes('yes')) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };

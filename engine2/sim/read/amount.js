@@ -652,6 +652,7 @@ function readOf(n) {
   if (!words) return n.kind === 'x' ? { what: 'x', from: 'paid' } : { what: 'special', unread: '(no words)' };
   const s = core(words);
   if (/^the difference between the number of lands the chosen opponent controls and the number of lands you control$/.test(s)) return { what: 'land_gap' };
+  if (/^(?:for each time|the number of times) (?:it|this creature) regenerated this turn$/.test(s)) return { what: 'self_regen_n', words };   // T326 (Spiny Starfish: Game#regenerate obj.regenLog)
   if (/^(?:equal to )?the number (?:they|that player) guessed$/.test(s)) return { what: 'guessed_num', words };   // T326 (The Toymaker's Trap: effects.js choose 'guess_num', ctx.guessedNum)   // T326 (Boreas Charger: read/search_library.js landGap)
   // T47: '<count> plus <count>' (Ajani, Strength of the Pride; Hobbit's Sting; War Report): the sum; read only when each part is
   // read by a family of its own (the older branches read 'the number of creatures you control' out of the whole and dropped

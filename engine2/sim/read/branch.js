@@ -1162,6 +1162,7 @@ const READ_TAIL = [
   [/^if (?!(?:a|an|that|target|another|no|it)\b)([a-z][a-z ,'-]*?) is still on the battlefield$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) ? { k: 'self_zone', name: m[1], zones: ['battlefield'] } : null)],   // Shirei
   [/^if (?!(?:a|an|that|target|another|no)\b)([a-z][a-z ,'-]*?) is in the command zone$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) ? { k: 'self_zone', name: m[1], zones: ['command'] } : null)],   // Oloro
   [/^if (?:it|this creature) dealt combat damage to a player this turn$/, () => ({ k: 'self_cdmg' })],
+  [/^if (?:it|this creature) regenerated this turn$/, () => ({ k: 'self_regen' })],   // T326 (Spiny Starfish: Game#regenerate obj.regenLog)
   // e2 (Marchesa, Resolute Monarch): at your upkeep, no combat damage to you since your last turn (Game#noteDealt cdmgSeq)
   [/^if you haven'?t been dealt combat damage since your last turn$/, () => ({ k: 'no_cdmg_since_turn' })],   // Wave of Rats (Game cdmgTo)
   [/^if you'?ve cast a spell with mana value (\w+) or greater this turn$/, m => (num(m[1]) == null ? null : { k: 'mv_cast', n: num(m[1]) })],   // Rhino, Barreling Brute

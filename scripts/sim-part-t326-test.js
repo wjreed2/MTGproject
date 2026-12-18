@@ -20514,5 +20514,16 @@ row('me 1 land, op 4, op2 2: I fetch 3 tapped basics, op2 fetches 2, op does not
   check('op: still 4, no search', lands(op).length === 4 && !H.log(/\bop searches/).length, [lands(op).length, H.log(/search/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Spiny Starfish: {U}: regenerate; at each end step, a 0/1 Starfish token for each time it regenerated this turn');
+for (const k of [0, 2]) row(`Spiny Starfish regenerated ${k} time(s) this turn: ${k} Starfish token(s) at the end step`, () => {
+  const H = mk({ me: ['Spiny Starfish'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sf = H.put('me:Spiny Starfish');
+  H.turn('me', { main1: () => { for (let i = 0; i < k; i++) { H.activate('me:Spiny Starfish', 0, { pool: ['U'], keepTurn: true }); g.destroy(sf); H.settle(); } } });
+  const toks = g.bf.filter(o => o.isToken && /Starfish/.test(o.def.name));
+  check('Spiny Starfish survived', sf.zone === 'battlefield', sf.zone);
+  check(k + ' tokens, 0/1', toks.length === k && toks.every(o => g.chars(o).power === 0 && g.chars(o).toughness === 1), [toks.length, H.log(/regenerat|Starfish/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

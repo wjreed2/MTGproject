@@ -1227,6 +1227,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'speed') return g.speed || 0;   // T139: 'your speed' (Momentum Breaker)
   if (r.what === 'guessed_num') return ctx && typeof ctx.guessedNum === 'number' ? ctx.guessedNum : null;   // T326 (The Toymaker's Trap)
   if (r.what === 'cond_diff') return ctx && typeof ctx.condDiff === 'number' ? ctx.condDiff : null;   // T326 (Waking the Trolls)
+  if (r.what === 'self_regen_n') { const o = src || (ctx && ctx.src); if (!o) return null; const k = g.table ? g.table.turnId() : g.turnKey; return o.regenLog && o.regenLog.key === k ? o.regenLog.n : 0; }   // T326 (Spiny Starfish)
   if (r.what === 'land_gap') { const lands = h => (h.landCount ? h.landCount() : h.bf.filter(x => x.def.isLand).length), mine = lands(g); return Math.max(0, ...(g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).map(h => lands(h) - mine)); }   // T326 (Boreas Charger): the opponent chosen is the one who leads by the most
   if (r.what === 'kicked') return (src && src.kicked) || 0;   // T139: 'for each time <its name> was kicked' (Spell Contortion)
   // T139: the base of a wrapped player count ('1 life for each player': Benediction of Moons): the players still in the game
@@ -2235,6 +2236,7 @@ function evalRd(g, rd, ctx, src) {
     case 'cycled': { const tk = g.table ? g.table.turnId() : g.turnKey; return ((g.dTurn && g.dTurn.key === tk) ? g.dTurn.cycles : 0) >= rd.n; }
     case 'nth_creature_spell': { const tk = g.table ? g.table.turnId() : g.turnKey; return (g.you.castLog || []).filter(e => e.def && e.def.isCreature && e.turn === tk).length === rd.n; }
     case 'share_type': { const cs = g.bf.filter(o => g.isCreature(o)), subs = new Set(cs.flatMap(o => subsOf(g, o))); return [...subs].some(s => cs.filter(o => hasSub(g, o, s)).length >= rd.n); }   // (a changeling shares every type: subsOf)
+    case 'self_regen': { if (!src) return undefined; const k = g.table ? g.table.turnId() : g.turnKey; return !!(src.regenLog && src.regenLog.key === k && src.regenLog.n > 0); }   // T326 (Spiny Starfish)
     case 'self_idle': return src ? !src.attacking && !src.blocking : undefined;
     case 'lib_any': return (g.table ? g.table.games.filter(h => !h.dead) : [g]).some(h => h.you.library.length <= rd.n);
     case 'gy_any': return (g.table ? g.table.games : [g]).some(h => h.you.graveyard.length >= rd.n);
