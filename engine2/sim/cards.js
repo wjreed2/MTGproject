@@ -2711,6 +2711,7 @@ function tokenDef(spec) {
       if (!ab && !/\n/.test(rem)) { const kwFree = selfName(rem.replace(/^["“]|["”]\.?$/g, '').trim(), spec.name), cg = require('./rules').compileGranted(kwFree);
         if (cg && cg.trigger) ab = [{ kind: 'triggered', trigger: Object.assign({}, cg.trigger, cg.holder ? {} : { subject: { or_self: true } }), effects: cg.effects, text: kwFree }];
         else if (cg && cg.cost) ab = [{ kind: 'activated', cost: cg.cost, effects: cg.effects, text: kwFree }]; }
+      if (!ab) ab = oppCastUncreature(rem);   // (T326, Blink's Alien Angel)
       if (ab) tokAbs = ab; else kwUnbuilt = rem;
     }
   }
@@ -2752,6 +2753,15 @@ function tokenDef(spec) {
   if (def.unmodelledText && /^(?:hexproof\.\s*)?whenever you cast a creature spell, note one of its creature types that hasn'?t been noted for [^.]+\.$/i.test(String(def.unmodelledText).trim())) def.unmodelledText = null;
   tokenCache.set(key, def);
   return def;
+}
+
+// T326 (Blink's Alien Angel): a token's "Whenever an opponent casts a creature spell, this token isn't a creature until end of
+// turn.": the trigger and the type change as the card data files them on a card (read/change_type.js loseTypes, eot)
+function oppCastUncreature(text) {
+  const t = String(text || '').replace(/^["“]|["”]\.?$/g, '').trim();
+  if (!/^whenever an opponent casts a creature spell, this (?:token|creature) isn'?t a creature until end of turn\.?$/i.test(t)) return null;
+  return [{ kind: 'triggered', trigger: { event: 'cast_spell', subject: { types: ['creature', 'spell'], controller: 'opp' }, controller_scope: 'opponent', condition: null },
+    effects: [{ op: 'change_type', target: { who: 'you', object: { or_self: true } }, duration: 'eot', text: "this creature isn't a creature until end of turn" }], text: t }];
 }
 
 // T326 cleave (702.148): the spell cast for its cleave cost, "remove the words in square brackets": the same card with its

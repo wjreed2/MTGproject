@@ -18295,5 +18295,22 @@ row('Skyship Weatherlight: linked exile, then a random linked card to hand', () 
   check('one of them in my hand, the other still exiled with it', inHand.length === 1 && g.you.hand.length === h0 + 1 && g.you.exile.filter(o => o.exiledWith === sw).length === 1, [inHand.map(o => o.def.name), H.log(/Skyship|random|hand/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Blink: "I, III — Choose target creature. Its owner shuffles it into their library, then investigates. / II, IV — Create a 2/2 black
+// Alien Angel artifact creature token with first strike, vigilance, and "Whenever an opponent casts a creature spell, this token isn't
+// a creature until end of turn."" (cards.js oppCastUncreature))
+console.log("Blink: I: op's Hill Giant shuffled into op's library, op investigates; II: an Alien Angel that stops being a creature when op casts a creature spell");
+row("Blink: chapter I tucks and the owner investigates; chapter II's Alien Angel", () => {
+  const H = mk({ me: ['Blink'], op: ['Hill Giant', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Blink', { pool: ['U', 'B', 'C', 'C'], aim: 'op:Hill Giant' }); H.settle();
+  check("Hill Giant in op's library, op has a Clue", hg.zone === 'library' && o.bf.some(x => x.isToken && x.def.name === 'Clue'), [hg.zone, o.bf.map(x => x.def.name), H.log(/Blink|Hill Giant|Clue|investig/i, 6)]);
+  const saga = g.bf.find(x => x.def.name === 'Blink'); saga.loreTid = 'an earlier turn'; g._lore(saga); H.settle();
+  const ang = g.bf.find(x => x.isToken && x.def.name === 'Alien Angel');
+  check('an Alien Angel 2/2 creature with first strike', !!ang && g.isCreature(ang) && g.hasKw(ang, 'first strike') && g.chars(ang).power === 2, [!!ang, H.log(/Blink|Alien|Angel/i, 6)]);
+  H.put('op:Grizzly Bears', 'hand'); let during = null;
+  H.turn('op', { main1: () => { H.cast('op:Grizzly Bears', { pool: ['G', 'C'] }); during = ang && g.isCreature(ang); } });
+  check('not a creature after op casts Grizzly Bears (op\'s turn), a creature again after it', during === false && ang.zone === 'battlefield' && g.isCreature(ang), [during, ang && g.isCreature(ang), H.log(/Alien|Angel|Grizzly/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
