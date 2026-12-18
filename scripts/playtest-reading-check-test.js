@@ -383,5 +383,13 @@ console.log('T39: "you add the mana lost this way" after "that player loses all 
   check('…"that player adds" with the data\'s who you: still who_other', codes(ot, OT).split(',').includes('who_other'), codes(ot, OT));
 }
 
+console.log('T40: "whenever this creature trains" on a card with training (trigger_unread)');
+{
+  const SO = 'Whenever this creature trains, exile up to one other target creature until this creature leaves the battlefield.';
+  const so = [ab(SO, [{ op: 'exile', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1, up_to: true } }], 'triggered', { trigger: { event: 'attack', subject: { or_self: true }, condition: { text: 'whenever this creature trains' } } })];
+  check('Savior of Ollenbock (training): read/trigger_attack.js trains: not trigger_unread', !codes(so, 'Training\n' + SO, { keywords: [{ name: 'Training' }] }).split(',').includes('trigger_unread'), codes(so, 'Training\n' + SO, { keywords: [{ name: 'Training' }] }));
+  check('…without training: still trigger_unread', codes(so, SO).split(',').includes('trigger_unread'), codes(so, SO));
+}
+
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

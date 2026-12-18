@@ -737,7 +737,8 @@ function checkFace(face, oracle, kwNames) {
     const atext = String(a.text || '');
     // RF3: an attack trigger the engine's reader (read/trigger_attack.js) leaves unread never triggers in play (Game#_emit skips
     // it): the card is not verified while its trigger is not read (a head naming two events is trigger_half's)
-    if (a.kind === 'triggered' && a.trigger && TATK.EVENTS.has(a.trigger.event)) { let rd = null; try { rd = TATK.read({ a: JSON.parse(JSON.stringify(a)) }, { name: face.face_name || face.name || '' }); } catch (_) {}
+    // (T326 Savior of Ollenbock: "whenever this creature trains" needs the card's keywords: read/trigger_attack.js trains)
+    if (a.kind === 'triggered' && a.trigger && TATK.EVENTS.has(a.trigger.event)) { let rd = null; try { rd = TATK.read({ a: JSON.parse(JSON.stringify(a)) }, { name: face.face_name || face.name || '', keywords: new Set((kwNames || []).concat((face.keywords || []).map(k => k && k.name)).filter(Boolean).map(k => String(k).toLowerCase())) }); } catch (_) {}
       if (rd && !rd.kw && !rd.legacy && rd.unread && !/\battacks? or (?:becomes|blocks|is)\b/.test(rd.unread)) W('trigger_unread', `attack trigger not read: ${String(rd.unread).slice(0, 120)}`); }
     const textUses = new Map(); for (const e of all) if (e.text) textUses.set(e.text, (textUses.get(e.text) || 0) + 1);
 
