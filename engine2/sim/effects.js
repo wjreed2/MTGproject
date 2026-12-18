@@ -10202,8 +10202,8 @@ const OPS = {
       // the AI: the direction in which the player who would have to attack it (the one on its other side) is the weaker
       let dir = g.pilot.chooseLeftRight ? g.pilot.chooseLeftRight(g, ctx.src, 'attack') : null;
       if (dir !== 'left' && dir !== 'right') dir = n < 3 ? 'left' : (power(toward(-1)) <= power(toward(1)) ? 'left' : 'right');
-      T.attackDir = { dir, by: g, seq: g.turnSeq || 0 };
-      g.note(`    ${g.name} chooses ${dir}: until their next turn each player may attack only the nearest opponent to the ${dir}`);
+      T.attackDir = rd.static && ctx.src ? { dir, by: g, src: ctx.src, seq: g.turnSeq || 0 } : { dir, by: g, seq: g.turnSeq || 0 };   // (T326 Mystic Barrier: while its source is on the battlefield)
+      g.note(`    ${g.name} chooses ${dir}: ${rd.static ? 'while ' + cardName(ctx) + ' remains' : 'until their next turn'} each player may attack only the nearest opponent to the ${dir}`);
       return true;
     }
     if (rd.form === 'guess_num') {   // T326 (The Toymaker's Trap; read/choose.js)

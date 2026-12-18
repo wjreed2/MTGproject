@@ -353,6 +353,8 @@ function read(e, a, def) {
   // e2 (Teyo, Geometric Tactician): "Choose left or right. Until your next turn, each player may attack only the nearest opponent
   // in the last chosen direction …": the direction, kept on the table until this player's next turn (Game#mayAttackAt)
   if (/^choose left or right\.?$/.test(w) && /\bchoose left or right\. until your next turn, each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent\.?$/.test(lc(a && a.text).replace(/^[^:]*:\s*/, ''))) { e.rd = { key, form: 'attack_dir' }; return e.rd; }
+  // T326 (Mystic Barrier): "When this enchantment enters and at the beginning of your upkeep, choose left or right." + the static: the direction, for as long as it is on the battlefield
+  if (/^choose left or right\.?$/.test(w) && /^when this enchantment enters and at the beginning of your upkeep, choose left or right\.?$/.test(lc(a && a.text).trim()) && require('./restriction').MB_DIR.test(lc(def && def.text))) { e.rd = { key, form: 'attack_dir', static: true }; return e.rd; }
   // T326 (Trial of Agony): "Choose two target creatures controlled by the same opponent. That player chooses one of those
   // creatures. ~ deals N damage to that creature, and the other can't block this turn.": effects.js choose 'one_of_two' does the
   // whole sentence (the damage and the restriction after it are read 'by' it)

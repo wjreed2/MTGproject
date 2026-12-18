@@ -5106,7 +5106,7 @@ class Game {
     if (p && p.game && p.game.bf.some(x => x.attachedTo === o && x.def.isAura && !x.neutered && RS.rdr(x.def).vow)) return false;
     if (p && p.game && p.game.bf.some(x => x.attachedTo === o && !x.def.isAura && !x.neutered && !x.phased && RS.rdr(x.def).vowEquip)) return false;   // T33: Assault Suit
     // e2 (Teyo, Geometric Tactician −2; effects.js choose attack_dir): only the nearest opponent in the last chosen direction
-    { const ad = this.table && this.table.attackDir; if (p && ad && !ad.by.eliminated && (ad.by.turnSeq || 0) === ad.seq) {
+    { const ad = this.table && this.table.attackDir; if (p && ad && (ad.src ? ad.src.zone === 'battlefield' && !ad.src.phased && !ad.src.neutered : !ad.by.eliminated && (ad.by.turnSeq || 0) === ad.seq)) {   // (T326 Mystic Barrier: ad.src, while it is on the battlefield)
       const live = this.table.games.filter(h => h && !h.eliminated && !h.over), n = live.length, i = live.indexOf(this);
       const near = i < 0 || n < 2 ? null : live[(i + (ad.dir === 'left' ? 1 : -1) + n) % n];
       if (near && (p.game || p) !== near) return false; } }

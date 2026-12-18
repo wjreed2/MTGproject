@@ -19067,5 +19067,23 @@ for (const ai of [true, false]) row(`op has Hill Giant, Gray Ogre, Llanowar Elve
   check('a pile destroyed, the other kept', gone.length >= 1 && gone.length < 4 && H.log(/piles: .* chooses/, 1).length === 1, [H.log(/piles|destroy/i, 4), os.map(o => o.def.name + ':' + o.zone)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Mystic Barrier: when it enters and at the beginning of your upkeep, choose left or right; each player may attack only the nearest opponent in the last chosen direction');
+row('Mystic Barrier enters (the AI chooses), then right is chosen at my upkeep; it leaves: anyone again', () => {
+  const H = mk({ me: ['Mystic Barrier', 'Plains'], op: ['Gray Ogre'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'), b = H.G('op2');
+  const og = H.put('op:Gray Ogre'), hg = H.put('op2:Hill Giant');
+  H.cast('me:Mystic Barrier', { pool: ['W', 'C', 'C', 'C', 'C'] });
+  const P = (h, x) => h.opps.find(p => p.game === x);
+  check('a direction chosen as it enters', H.log(/me chooses (left|right): while Mystic Barrier remains/, 6).length === 1, H.log(/chooses/, 4));
+  g.pilot.chooseLeftRight = () => 'right';
+  H.turn('op'); H.turn('op2'); H.turn('me');
+  check('upkeep: right chosen', H.log(/me chooses right: while Mystic Barrier remains/, 40).length >= 1, H.log(/chooses/, 4));
+  check('right: op may attack only me; op2 only op', a.mayAttackAt(og, P(a, g)) && !a.mayAttackAt(og, P(a, b)) && b.mayAttackAt(hg, P(b, a)) && !b.mayAttackAt(hg, P(b, g)), [a.mayAttackAt(og, P(a, g)), a.mayAttackAt(og, P(a, b)), b.mayAttackAt(hg, P(b, a)), b.mayAttackAt(hg, P(b, g))]);
+  H.turn('op'); H.turn('op2');
+  check('still on past my next turn (a static, not "until your next turn")', !a.mayAttackAt(og, P(a, b)), a.mayAttackAt(og, P(a, b)));
+  const mb = g.bf.find(o => o.def.name === 'Mystic Barrier'); g.destroy(mb); H.settle();
+  check('gone: anyone again', a.mayAttackAt(og, P(a, b)) && b.mayAttackAt(hg, P(b, g)), [a.mayAttackAt(og, P(a, b)), b.mayAttackAt(hg, P(b, g))]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
