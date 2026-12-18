@@ -13322,6 +13322,21 @@ function gyReturn(g, e, ctx) {
       return !!p;
     }
     case 'keyword': return false;   // a keyword's reminder text: the keyword does it (Game: unearth)
+    case 'coin_split': {   // T326 (Coin of Fate, read/reanimate.js): of the cards the cost exiled, an opponent's pick to the bottom of your library, the other back
+      if (ctx.announcing) return false;
+      const two = (ctx.costGyExiled || []).filter(o => o.zone === 'exile');
+      if (!two.length) return false;
+      const opp = g.table ? g.table.games.filter(h => h !== g && !h.eliminated).sort((x, y) => y.you.life - x.you.life)[0] : null;
+      const val = o => (o.def.mv || 0) * 10 + (o.def.basePower || 0);
+      const pick = (opp && opp.isHuman && opp.pilot.chooseCards ? (opp.pilot.chooseCards(opp, two, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the card that goes to the bottom of the library`) || [])[0] : null)
+        || two.slice().sort((x, y) => val(y) - val(x))[0];
+      g.note(`    ${opp ? opp.name : 'an opponent'} chooses ${pick.def.name}: to the bottom of the library`);
+      g.move(pick, 'library'); { const L = g.you.library, i = L.indexOf(pick); if (i >= 0) { L.splice(i, 1); L.push(pick); } }
+      ctx.last = [];
+      for (const o of two.filter(x => x !== pick)) { const q = putBack(g, o, g, Object.assign({}, rd, { control: 'you' }), ctx); if (q) ctx.last.push(q); }
+      if (ctx.last.length) g.note(`    return ${ctx.last.map(o => o.def.name).join(', ')} → ${rd.to}`);
+      return ctx.last.length > 0;
+    }
     case 'split_other': {   // T326 (Wake to Slaughter): "return the other …": the target the opponent did not choose (ctx.splitOther)
       if (ctx.announcing) return false;
       ctx.last = [];

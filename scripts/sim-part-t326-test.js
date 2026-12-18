@@ -17549,5 +17549,19 @@ row('Ellie and Alan: discover X by the exiled card\'s mana value', () => {
   check('discover 4: Gray Ogre cast or taken, Craw Wurm to the bottom', !!go && g.you.library[g.you.library.length - 1].def.name === 'Craw Wurm', [!!go, g.you.library.slice(-1).map(o => o.def.name), H.log(/discover|Ellie|exile/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Coin of Fate: "{3}{W}, {T}, Exile two creature cards from your graveyard, Sacrifice this artifact: An opponent chooses one of the
+// exiled cards. You put that card on the bottom of your library and return the other to the battlefield tapped. You become the
+// monarch." (read/reanimate.js coin_split over ctx.costGyExiled))
+console.log("Coin of Fate: exiles Craw Wurm and Gray Ogre; the opponent sends Craw Wurm to the bottom, Gray Ogre returns tapped; monarch");
+row('Coin of Fate: the opponent splits the two exiled cards', () => {
+  const H = mk({ me: ['Coin of Fate', 'Craw Wurm', 'Gray Ogre', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Coin of Fate'); H.put('me:Craw Wurm', 'graveyard'); H.put('me:Gray Ogre', 'graveyard'); H.settle();
+  H.activate('me:Coin of Fate', 0, { keepTurn: true, pool: ['W', 'C', 'C', 'C'] });
+  const go = g.bf.find(c => c.def.name === 'Gray Ogre'), L = g.you.library;
+  check('Gray Ogre back tapped', !!go && go.tapped, [!!go, H.log(/Coin|chooses|return|exile/i, 8)]);
+  check('Craw Wurm on the bottom of the library', L.length && L[L.length - 1].def.name === 'Craw Wurm', L.slice(-2).map(o => o.def.name));
+  check('Coin of Fate sacrificed, you the monarch', !g.bf.some(c => c.def.name === 'Coin of Fate') && !!g.you.monarch, [g.you.monarch]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
