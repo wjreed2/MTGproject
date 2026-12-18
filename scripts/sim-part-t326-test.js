@@ -17658,5 +17658,27 @@ row('Lys Alana Dignitary: no Elf to behold: {2} more, {3}{G} paid', () => {
   check('on the battlefield', H.G('me').bf.some(o => o.def.name === 'Lys Alana Dignitary'), H.log(/./, 6));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Kindle the Inner Flame: "Flashback—{1}{R}, Behold three Elementals." (cards.js parseOptCost kind 'behold'; Game#optPartsOk /
+// #payOptParts: three different Elementals, hand cards revealed, nothing moves))
+console.log('Kindle the Inner Flame: flashback with three Elementals beheld; two are not enough');
+row('Kindle the Inner Flame: flashback {1}{R} and behold three Elementals (two in hand, one on the battlefield)', () => {
+  const H = mk({ me: ['Kindle the Inner Flame', 'Air Elemental', 'Fire Elemental', 'Earth Elemental', 'Hill Giant'], op: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Hill Giant'); H.put('me:Earth Elemental'); H.put('me:Air Elemental', 'hand'); H.put('me:Fire Elemental', 'hand'); H.put('me:Kindle the Inner Flame', 'graveyard'); H.settle();
+  const r = H.cast('me:Kindle the Inner Flame', { from: 'graveyard', mode: 'flashback', pool: ['R', 'C'] });
+  check('cast from the graveyard', !!r, H.skips());
+  check('beholds the three Elementals', H.log(/beholds (Air|Fire|Earth) Elemental, (Air|Fire|Earth) Elemental, (Air|Fire|Earth) Elemental/).length === 1, H.log(/./, 10));
+  const tg = (/targeting (.+)$/.exec(H.log(/targeting /, 1)[0] || '') || [])[1], tk = g.bf.find(o => o.isToken && o.def.name === tg);
+  check('a hasty token copy of the target', !!tk && g.hasKw(tk, 'haste'), H.log(/./, 10));
+  check('the Elementals stay where they were', g.you.hand.filter(o => /Elemental$/.test(o.def.name)).length === 2 && g.bf.some(o => o.def.name === 'Earth Elemental'));
+  check('Kindle exiled', g.you.exile.some(o => o.def.name === 'Kindle the Inner Flame'), H.log(/./, 10));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Kindle the Inner Flame: only two Elementals: no flashback', () => {
+  const H = mk({ me: ['Kindle the Inner Flame', 'Air Elemental', 'Fire Elemental', 'Hill Giant'], op: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Hill Giant'); H.put('me:Air Elemental', 'hand'); H.put('me:Fire Elemental', 'hand'); H.put('me:Kindle the Inner Flame', 'graveyard'); H.settle();
+  check('not cast', H.cast('me:Kindle the Inner Flame', { from: 'graveyard', mode: 'flashback', pool: ['R', 'C'] }) === null && g.you.graveyard.some(o => o.def.name === 'Kindle the Inner Flame'));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

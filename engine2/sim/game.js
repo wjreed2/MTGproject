@@ -5533,6 +5533,8 @@ class Game {
     return null;
   }
   /** Behold: from hand the least useful matching card; on the battlefield (when it must be exiled) only a token or a spare one. */
+  /** T326: the <sub> cards in hand, then the <sub> permanents controlled, that can be beheld (701.66a), obj itself not. */
+  beholdCands(sub, obj) { const is = o => o !== obj && (F.hasSub(this, o, sub) || o.def.types.has(sub)); return this.you.hand.filter(is).concat(this.bf.filter(is)); }
   beholdPick(bc, obj, pay) {
     const is = o => o !== obj && (F.hasSub(this, o, bc.sub) || o.def.types.has(bc.sub));
     // POOLA: the person chooses among every way (701.66a: a <quality> permanent they control, or a <quality> card from their hand);
@@ -7097,6 +7099,7 @@ class Game {
       if (p.kind === 'exile_perm' && F.select(this, p.what, obj).filter(o => o !== obj && o.zone === 'battlefield').length < n) return false;
       if (p.kind === 'exile_gy' && this.you.graveyard.filter(o => o !== obj).length < n) return false;
       if (p.kind === 'opp_life' && !(this.table ? this.livingOpps().length : (this.opps || []).length)) return false;
+      if (p.kind === 'behold' && this.beholdCands(p.sub, obj).length < n) return false;
     }
     return true;
   }
@@ -7175,6 +7178,13 @@ class Game {
         for (const o of cands) { if (picks.length >= p.n) break; if (!picks.includes(o)) picks.push(o); }
         this.note(`    ${label}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard`);
         for (const o of picks) this.move(o, 'exile');
+      }
+      else if (p.kind === 'behold') {   // T326 (Kindle the Inner Flame): N different ones, the person's choice / the AI's (hand cards first)
+        const c = this.beholdCands(p.sub, obj);
+        const picks = this.isHuman && this.pilot.chooseBehold && c.length > p.n ? [] : c.slice(0, p.n);
+        while (picks.length < p.n && c.length) { const left = c.filter(o => !picks.includes(o)); if (!left.length) break; const o = this.pilot.chooseBehold(this, left, obj, { sub: p.sub }) || left[0]; picks.push(left.includes(o) ? o : left[0]); }
+        this.note(`    ${label}: beholds ${picks.map(o => o.def.name).join(', ')}`);
+        const shown = picks.filter(o => o.zone === 'hand'); if (shown.length) this.revealed(shown, 'hand');
       }
       else if (p.kind === 'opp_life') {
         const opps = this.table ? this.livingOpps() : [];
