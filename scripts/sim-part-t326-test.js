@@ -20699,5 +20699,23 @@ row("Hill Giant with Fishing Pole: pay {1}, tap both: a bait counter on the Pole
   check('untapped with no bait counter: still one Fish', fish() === 1, [fish()]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Farsight Ritual: look at the top four (bargained: eight instead); two into hand, the rest on the bottom in a random order');
+for (const bg of [true, false]) row(`Farsight Ritual ${bg ? 'bargained with a Treasure: eight looked at, six to the bottom' : 'not bargained: four looked at, two to the bottom'}`, () => {
+  const H = mk({ me: ['Farsight Ritual', 'Craw Wurm', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  if (bg) g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }));
+  for (let i = 0; i < 6; i++) { const f = g.you.library.find(o => o.def.name === 'Forest'); if (f) g.move(f, 'battlefield'); }   // (lands out: the AI wants spells)
+  { const fr = H.find('me:Farsight Ritual'); if (fr.zone !== 'hand') g.move(fr, 'hand'); }
+  for (const [n, i] of [['Craw Wurm', 5], ['Hill Giant', 6]]) { const o = H.find('me:' + n); if (o.zone !== 'library') g.move(o, 'library'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.splice(i, 0, o); }
+  H.settle();
+  const top = g.you.library.slice(0, 8), h0 = g.you.hand.length, L0 = g.you.library.length;
+  H.cast('me:Farsight Ritual', { keepTurn: true, pool: ['U', 'U', 'C', 'C'] });
+  const k = bg ? 8 : 4, seen = top.slice(0, k), L = g.you.library;
+  const got = seen.filter(o => g.you.hand.includes(o)), bottom = L.slice(L.length - (k - 2));
+  check(`two of the top ${k} into hand${bg ? ': Craw Wurm and Hill Giant (cards 6 and 7)' : ''}`, got.length === 2 && g.you.hand.length - h0 === 1 && (!bg || ['Craw Wurm', 'Hill Giant'].every(n => got.some(o => o.def.name === n))), [got.map(o => o.def.name), g.you.hand.length - h0]);
+  check(`the other ${k - 2} on the bottom`, seen.filter(o => !got.includes(o)).every(o => bottom.includes(o)) && L.length === L0 - 2, [bottom.map(o => o.def.name), H.log(/Farsight|look|bargain/i, 6)]);
+  if (!bg) check('cards 5 to 8 now on top', top.slice(4, 8).every((o, i) => L[i] === o));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
