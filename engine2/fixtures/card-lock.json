@@ -1946,10 +1946,6 @@
   "precon-ulalek-eldrazi": {
    "hash": "a7134b86456c407778ebfcfd064276748022b389",
    "problems": {
-    "Angelic Aberration": [
-     "the deck check never saw this work: Create that many 4/4 colorless Eldrazi Angel creature tokens with flying and vigilance.",
-     "the deck check never saw this work: When this creature enters, sacrifice any number of creatures each with base power or toughness 1 or less."
-    ],
     "Hideous Taskmaster": [
      "the deck check never saw this work: Untap those creatures."
     ],

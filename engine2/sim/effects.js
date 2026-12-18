@@ -4303,7 +4303,8 @@ const OPS = {
         if (pick && cs.includes(pick)) plans.push([h, [pick]]);
         continue;
       }
-      if (rd.any) { const ps = h.pilot.chooseSacAny ? h.pilot.chooseSacAny(h, cs, ctx.src, rd.upTo || undefined) : []; plans.push([h, (ps || []).filter(o => cs.includes(o)).slice(0, rd.upTo || Infinity)]); continue; }   // (T217 rd.upTo: up to N)
+      // "… Create that many 4/4 … tokens" next (Angelic Aberration): each one sacrificed pays back a token, which the AI weighs
+      if (rd.any) { const nx = ctx.next, back = nx && nx.op === 'create_token' && nx.n && /^that many$/i.test(String(nx.n.formula || '').trim()) && nx.token && /^(\d+)\/(\d+)$/.exec(String(nx.token.pt || '')); const ps = h.pilot.chooseSacAny ? h.pilot.chooseSacAny(h, cs, ctx.src, rd.upTo || undefined, back ? { power: +back[1], toughness: +back[2] } : null) : []; plans.push([h, (ps || []).filter(o => cs.includes(o)).slice(0, rd.upTo || Infinity)]); continue; }   // (T217 rd.upTo: up to N)
       if (rd.whole && (amount(h) || 0) > cs.length) continue;   // T217: "you may sacrifice two" with fewer: not done (if you do: no)
       const k = Math.min(amount(h) || 0, cs.length);
       if (k <= 0) continue;

@@ -1,6 +1,15 @@
 {
   "about": "Cards whose \"the deck check never saw this work\" in the card lock is answered by a table test that plays the card by name (scripts/playtest-card-lock.js). An entry counts only while its test (and fixture, if named) is in the npm test chain.",
   "cards": {
+    "Angelic Aberration": { "test": "scripts/sim-part-picard-test.js", "why": "picard: played by name (enters: sacrifices the 1/1 and the 0/0, keeps the 3/3; two 4/4 flying vigilance Eldrazi Angels)" },
+    "Conquest Mission": { "test": "scripts/sim-part-picard-test.js", "why": "picard: played by name (a nontoken artifact enters: quest counter and a Borg; at six counters two; a token entering adds nothing)" },
+    "Decree of Justice": { "test": "scripts/sim-part-picard-test.js", "why": "picard: played by name (cast for X=2: two 4/4 flying Angels; cycled, then {X} paid: 1/1 Soldiers)" },
+    "Discerning Financier": { "test": "scripts/sim-part-picard-test.js", "why": "picard: played by name (upkeep Treasure when behind on lands, none when level; {2}{W}: the Treasure to another player, draw)" },
+    "Inspiring Leader": { "test": "scripts/sim-part-picard-test.js", "why": "picard: played by name (Officer tokens 1/1 without the commander out, 3/3 with it)" },
+    "Loyal Warhound": { "test": "scripts/sim-part-picard-test.js", "why": "picard: played by name (behind on lands: a tapped Plains from the library; level: none)" },
+    "Nick Fury, Spymaster": { "test": "scripts/sim-part-picard-test.js", "why": "picard: played by name (attacks alone: draw, Gray Ogre put in tapped and attacking with indestructible, the MV 4 card stays)" },
+    "Sunstar Expansionist": { "test": "scripts/sim-part-picard-test.js", "why": "picard: played by name (behind on lands: a Lander token; landfall +1/+0)" },
+    "We Ride at Dawn": { "test": "scripts/sim-part-picard-test.js", "why": "picard: played by name (the commander attacks: a Mercenary; Picard convoked for {W}; a nonlegendary creature has no convoke)" },
     "Marauding Raptor": {"test": "scripts/sim-part-house5-test.js", "why": "house5: played by name (each other creature you control that enters takes 2 damage, and the Raptor gets +2/+0 when that hits a Dinosaur)"},
     "Thassa's Oracle": {"test": "scripts/sim-part-house5-test.js", "why": "house5: played by name; it wins with devotion at least the library size and only looks otherwise"},
     "Temur Sabertooth": {"test": "scripts/sim-part-house5-test.js", "why": "house5: played by name; paying {1}{G} returns another creature you control and the Sabertooth gains indestructible"},
