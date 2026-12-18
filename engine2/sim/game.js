@@ -11639,6 +11639,7 @@ function etbCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && t
 function restatedCond(rec) {
   if (rec._restated !== undefined) return rec._restated;
   if (require('./read/trigger_gains_ability_word_bonus').unlocksRoom(rec)) return (rec._restated = true);   // P53c eerie: the condition is the head (heard as room_unlocked)
+  if (/^whenever you forage, /i.test(String(rec.a.text || '').trim()) && /^whenever you forage[.,]?$/i.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim())) return (rec._restated = true);   // T326 (Corpseberry Cultivator): heard as forages
   if (/^whenever you give a gift, /i.test(String(rec.a.text || '').trim()) && /^whenever you give a gift[.,]?$/i.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim())) return (rec._restated = true);   // T326 (Jolly Gerbils): heard as gives_gift (gift.js give)
   // A damage trigger's condition that only repeats its head ("combat damage", "deals damage to an opponent"): read by damage-events.js.
   { const ev = rec.a.trigger && rec.a.trigger.event; if (DMG_EVENTS.has(ev)) { const sp = DE.spec(rec, { name: '' }); if (sp && (DE.condRead(rec, sp) || (sp.later && sp.condRead) || sp.anyBy || (sp.onlyTarget && sp.condRead))) return (rec._restated = true); } }   // (T281 anyBy: "if any of that damage was dealt by …"; T194: a delayed head's own "this turn", read/trigger_damage.js sp.later)
@@ -11668,7 +11669,7 @@ function restatedCond(rec) {
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
 // Every event Game#emit / #_emit is called with (keep in step), plus those read another way: saga chapters
 // (Game#addCounter), "deals damage" / "is dealt damage" (Game#dispatchDamage, damage-events.js).
-const KERNEL_EVENTS = new Set(['gives_gift', 'trains', 'mentors', 'phases_in', 'becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
+const KERNEL_EVENTS = new Set(['forages', 'gives_gift', 'trains', 'mentors', 'phases_in', 'becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
   'combat_damage_to_you', 'counter_placed', 'countered_spell', 'creature_card_gy', 'creature_leaves_gy', 'daynight', 'deal_combat_damage',
   'connives', 'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
@@ -11699,7 +11700,8 @@ function aliasOf(rec) {
   else if (/^whenever you venture into the dungeon\b/i.test(String(rec.a.text || '').trim())) a = 'venture';
   else if (/^whenever one or more cards are put into exile from your hand\b/i.test(String(rec.a.text || '').trim())) a = 'exiled_from_hand';
   else if (/^whenever you foretell a card\b/i.test(String(rec.a.text || '').trim())) a = 'foretold';
-  else if (/^whenever you give a gift\b/i.test(String(rec.a.text || '').trim())) a = 'gives_gift';   // T326 (Jolly Gerbils; gift.js give)
+  else if (/^whenever you give a gift\b/i.test(String(rec.a.text || '').trim())) a = 'gives_gift';
+  else if (/^whenever you forage\b/i.test(String(rec.a.text || '').trim())) a = 'forages';   // T326 (Corpseberry Cultivator; kwaction.js)   // T326 (Jolly Gerbils; gift.js give)
   else if (/^when(?:ever)? the ring tempts you\b/i.test(String(rec.a.text || '').trim())) a = 'ring_tempts';   // (e2: Ringwraiths' graveyard "When …")
   else if (/^(?:[a-z ]+ — )?whenever you roll (a die|one or more dice|a \d+|dice|a natural)/i.test(String(rec.a.text || '').trim()) || /^whenever you roll\b/.test(t.trim())) a = 'die_roll';
   else if (/^whenever you attack\b/.test(t.trim()) || /^(?:[a-z ]+ — )?whenever you attack\b/i.test(String(rec.a.text || '').trim())) a = 'you_attack';

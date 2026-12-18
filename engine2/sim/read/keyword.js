@@ -2218,6 +2218,10 @@ function kwActLines(name) {
         if (optEv && /^as an additional cost to cast this spell, you may collect evidence \d+\.?$/.test(t)) continue;
         if (optEv && !/\bcollect evidence\b/.test(t.replace(/\bif evidence was collected\b/g, '')) && /\bif evidence was collected\b/.test(t)) continue;
       }
+      // T326 (Corpseberry Cultivator): "whenever you forage, …" (read/trigger_gains_ability_word_bonus.js hears 'forages') and a lone
+      // "<head>, you may forage." the data files as a modal (read/modal.js 'kwact')
+      if (name === 'forage' && /^whenever you forage, /.test(t)) continue;
+      if (name === 'forage' && /(?:^|, )you may forage\.?(?: \([^)]*\))?\.?$/.test(t)) { const ms = []; const w2 = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'modal' && /^you may forage\.?$/i.test(String(e.text || '').trim())) ms.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) w2([].concat(e[k])); } }; for (const r of def.triggers || []) w2(r.a && r.a.effects); if (ms.length) continue; }
       const m = new RegExp('\\byou may (?:exile it and )?(' + word + '(?: (\\d+))?)\\. (?:if|when) you do\\b').exec(t);   // (T326: Lamplight Phoenix's "exile it and")
       if (m && !/\bevidence was collected\b|\bwhenever you (?:forage|collect evidence)\b/.test(t)) {
         RB = RB || require('./branch');

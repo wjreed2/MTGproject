@@ -19159,5 +19159,23 @@ row('op chosen: Hill Giant attacking op has menace (op\'s lone Gray Ogre cannot 
   check('the Giant unblocked: op took 3', og.you.life === 37, [og.you.life, H.log(/block/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Corpseberry Cultivator: at the beginning of combat on your turn, you may forage; whenever you forage, put a +1/+1 counter on it');
+for (const ai of [true, false]) row(`three cards in the graveyard: forages (exiles them), gets a +1/+1 counter (${ai ? 'AI' : 'person'})`, () => {
+  const H = mk({ me: ['Corpseberry Cultivator', 'Hill Giant', 'Gray Ogre', 'Lightning Bolt'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me');
+  if (!ai) H.ans.may = true;
+  const cc = H.put('me:Corpseberry Cultivator'); for (const n of ['Hill Giant', 'Gray Ogre', 'Lightning Bolt']) H.put('me:' + n, 'graveyard'); H.settle();
+  H.turn('me');
+  check('foraged: the three exiled', ['Hill Giant', 'Gray Ogre', 'Lightning Bolt'].every(n => H.z('me', 'exile').includes(n)), [H.z('me', 'exile'), H.log(/forage/i, 4)]);
+  check('a +1/+1 counter', (cc.counters || {})['+1/+1'] === 1, [cc.counters, H.log(/counter|forage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('nothing to forage with: no counter', () => {
+  const H = mk({ me: ['Corpseberry Cultivator'], op: [], op2: [] }, { ai: true, cards });
+  const cc = H.put('me:Corpseberry Cultivator'); H.settle();
+  H.turn('me');
+  check('no counter', !(cc.counters || {})['+1/+1'], cc.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

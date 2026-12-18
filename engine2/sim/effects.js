@@ -8647,6 +8647,14 @@ const OPS = {
     // T190 (read/modal.js 'reveal_hand_or_top', Eladamri, Korvecdal): reveal a card from the hand or the top card of the library
     // (the controller's choice: pilot.chooseRevealHandTop -> a hand card, or null for the top card); a creature card goes onto the
     // battlefield
+    if (rd.form === 'kwact') {   // T326 (Corpseberry Cultivator; read/modal.js): "you may forage" alone: asked, performed (kwaction.js)
+      if (ctx.announcing) return false;
+      const KA = require('./kwaction'), ka = { k: 'kwact', act: rd.act, words: rd.words };
+      const yes = KA.can(g, ka, ctx.src) && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, ka.words) : true);
+      const did = yes && KA.perform(g, ka, ctx.src);
+      if (!did) g.note(`    ${g.name} does not ${ka.words.replace(/^you may /, '')}`);
+      ctx.prevDid = !!did; return !!did;
+    }
     if (rd.form === 'reveal_hand_or_top') {
       if (ctx.announcing) return false;
       const top = g.you.library[0] || null, hand = g.you.hand.slice();
