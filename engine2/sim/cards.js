@@ -877,14 +877,15 @@ function enchantLineAlone(def) {
 // (Arrest: cant_attack_or_block and cant_activate on the enchanted creature), the records it stands for taken off
 function auraLockStatic(def) {
   if (!def || !Array.isArray(def.restrictions) || !def.types || !def.types.has('enchantment')) return;
-  const RE = /^enchanted creature can'?t attack or block(, and its activated abilities can'?t be activated)?\.?$/i;
+  // only with the activated-abilities tail: the plain "can't attack or block" record is read (read/restriction cant_attack/cant_block)
+  const RE = /^enchanted creature can'?t attack or block(, and its activated abilities can'?t be activated)\.?$/i;
   const r0 = def.restrictions.find(r => r && RE.test(String(r.text || '').trim()));
   if (!r0) return;
   const t = String(r0.text).trim(), m = RE.exec(t);
   if ((def.abilities || []).some(a => a && String(a.text || '').trim() === t)) return;
   const obj = { types: ['creature'], text: 'enchanted creature' };
   const effects = [{ op: 'restriction', restriction_kind: 'cant_attack_or_block', target: { who: 'any', object: obj }, duration: 'while_condition' }];
-  if (m[1]) effects.push({ op: 'restriction', restriction_kind: 'cant_activate', target: { who: 'any', object: { types: ['creature'], text: "enchanted creature's activated abilities" } }, duration: 'while_condition' });
+  effects.push({ op: 'restriction', restriction_kind: 'cant_activate', target: { who: 'any', object: { types: ['creature'], text: "enchanted creature's activated abilities" } }, duration: 'while_condition' });
   (def.abilities = def.abilities || []).push({ kind: 'static', applies_to: obj, effects, text: t });
   def.restrictions = def.restrictions.filter(r => !r || String(r.text || '').trim() !== t);
 }
