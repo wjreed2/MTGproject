@@ -19040,5 +19040,22 @@ for (const ai of [true, false]) row(`top five: Forest, Hill Giant, Lightning Bol
   check('the other three on the bottom (last in the library)', g.you.library.slice(-3).every(o => ['Lightning Bolt', 'Gray Ogre', 'Island', 'Hill Giant', 'Forest'].includes(o.def.name)) && H.log(/3 on the bottom/, 1).length === 1, [g.you.library.map(o => o.def.name), H.log(/bottom/, 2)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Guided Passage: reveal your library; an opponent chooses a creature card, a land card and a noncreature, nonland card from it for your hand; then shuffle');
+for (const ai of [true, false]) row(`library: Hill Giant, Gray Ogre, Forest, Island, Sol Ring, Lightning Bolt (${ai ? 'AI' : 'person'} caster): op gives one of each kind`, () => {
+  const H = mk({ me: ['Guided Passage', 'Hill Giant', 'Gray Ogre', 'Forest', 'Island', 'Sol Ring', 'Lightning Bolt'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), asked = [];
+  const P = g.pilot, cc = P.chooseCards; P.chooseCards = function (gg, c, n, why, q) { if (q) asked.push(q); return cc.apply(this, arguments); };
+  H.cast('me:Guided Passage', { pool: ['G', 'U', 'R'] });
+  const hand = H.z('me', 'hand');
+  check('one creature, one land, one noncreature nonland card into the hand', hand.filter(n => /Hill Giant|Gray Ogre/.test(n)).length === 1 && hand.filter(n => /Forest|Island|Mountain|Plains|Swamp/.test(n)).length === 1 && hand.filter(n => /Sol Ring|Lightning Bolt/.test(n)).length === 1 && hand.length === 3, [hand, H.log(/chooses|reveal/i, 4)]);
+  check('the opponent chose (the caster was not asked)', H.log(/chooses .*shuffles/, 1).length === 1 && !asked.length, [H.log(/chooses/i, 2), asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a person opponent is asked for each kind', () => {
+  const H = mk({ me: ['Guided Passage', 'Hill Giant', 'Gray Ogre', 'Forest', 'Island', 'Sol Ring', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const og = H.G('op'), qs = []; og.isHuman = true; og.pilot.chooseCards = (gg, c, n, why, q) => { qs.push(q); return [c.find(o => /Hill Giant|Island|Lightning Bolt/.test(o.def.name))]; };
+  H.cast('me:Guided Passage', { pool: ['G', 'U', 'R'] });
+  check('the person\'s three picks', ['Hill Giant', 'Island', 'Lightning Bolt'].every(n => H.z('me', 'hand').includes(n)) && qs.length === 3, [H.z('me', 'hand'), qs]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

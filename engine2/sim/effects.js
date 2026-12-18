@@ -6829,6 +6829,25 @@ const OPS = {
   reveal(g, e, ctx) {
     if (e.rd && e.rd.form === 'by' && e.rd.by === 'tuck') return !ctx.announcing;   // e2 (Vendilion Clique: read/tuck.js hand_pick reveals the chosen card; the may's first step, so the steps after it run)
     if (e.rd && e.rd.form === 'bid') return bidOp(g, ctx);
+    if (e.rd && e.rd.form === 'opp_kinds') {   // T326 (Guided Passage; read/reveal.js): the library revealed; an opponent chooses a creature, a land and a noncreature nonland card from it for your hand; shuffle
+      if (ctx.announcing) return false;
+      const lib = g.you.library.slice(); g.revealed(lib, 'library');
+      const opps = g.table ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+      if (!opps.length) { g.shuffle(g.you.library); return skip(g, ctx, 'reveal: an opponent chooses, and there is none'); }
+      const h = ((opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, 'chooses the cards for your hand') : opps[0]) || opps[0]).game;
+      const kinds = [['a creature card', o => o.def.types.has('creature')], ['a land card', o => o.def.types.has('land')], ['a noncreature, nonland card', o => !o.def.types.has('creature') && !o.def.types.has('land')]];
+      const picked = [];
+      for (const [label, fits] of kinds) {
+        const cands = lib.filter(o => fits(o) && !picked.includes(o)); if (!cands.length) continue;
+        let p = h.isHuman ? (h.pilot.chooseCards(h, cands, 1, null, `${cardName(ctx)}: choose ${label} ${g.name} puts into their hand`) || []).filter(o => cands.includes(o))[0] : null;
+        if (!p) p = (g.pilot.ai || g.pilot).chooseCards(g, cands, cands.length, 'hand').slice().reverse()[0] || cands[0];   // an AI opponent gives the one worth least to you (a ranking, never a question)
+        picked.push(p);
+      }
+      for (const o of picked) g.move(o, 'hand');
+      g.shuffle(g.you.library);
+      g.note(`    ${h.name} chooses ${picked.map(o => o.def.name).join(', ') || 'nothing'}; ${g.name} shuffles`);
+      ctx.last = picked; return picked.length > 0;
+    }
     if (e.rd && e.rd.form === 'roll') return false;   // T326 (read/reveal.js: runList rolled it)
     if (e.rd && e.rd.form === 'by' && e.rd.by === 'opening') return false;   // T326 (Chancellor of the Spires: game.js openingHandActions revealed it)
     if (e.rd && e.rd.form === 'vote') return !ctx.announcing && !!ctx.votes;   // T326 (Vault 11: voteAt held the vote)

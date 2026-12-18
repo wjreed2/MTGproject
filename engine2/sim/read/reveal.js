@@ -185,6 +185,14 @@ function classify(e, rd, w0, at, a, def) {
     if (i >= 0) for (const x of L.slice(i + 1)) claim(x);
     return set('apple', { pub: false });
   }
+  // T326 (Guided Passage): "Reveal the cards in your library. An opponent chooses from among them a creature card, a land card, and a
+  // noncreature, nonland card. You put the chosen cards into your hand. Then shuffle.": all of it (effects.js reveal 'opp_kinds');
+  // the steps after it are its words (claimed)
+  if (e.op === 'reveal' && /^reveal the cards in your library$/.test(w) && /\breveal the cards in your library\. an opponent chooses from among them a creature card, a land card, and a noncreature, nonland card\. you put the chosen cards into your hand\. then shuffle\b/.test(lc(at || '').replace(/\s+/g, ' '))) {
+    const L = (a && a.effects) || [], i = L.indexOf(e);
+    if (i >= 0) for (const x of L.slice(i + 1)) claim(x);
+    return set('opp_kinds', { pub: true });
+  }
   // T326 (Zimone's Experiment): "Look at the top five cards of your library. You may reveal up to two creature and/or land cards from
   // among them, then put the rest on the bottom of your library in a random order. Put all land cards revealed this way onto the
   // battlefield tapped and put all creature cards revealed this way into your hand.": all of it (effects.js look_at 'top_split');
