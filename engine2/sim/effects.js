@@ -3575,6 +3575,18 @@ const OPS = {
     }
     if (ctx.announcing && rd.form !== 'permanent' && rd.form !== 'spell_or_permanent' && !(rd.form === 'graveyard' && rd.targeted)) return false;
     if (rd.may && !ctx.announcing && rd.form !== 'permanent' && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, rd.words || 'put it into a library')) return false;
+    // T326 (read/tuck.js: Neera, Wild Mage): the spell the cast trigger is about, still on the stack, onto the bottom of its owner's
+    // library (it leaves the stack; not countered)
+    if (rd.form === 'evt_spell') {
+      const T = g.table, it = T && csEventItem(T, ctx);
+      if (!it || it.kind !== 'spell' || T.stack.indexOf(it) < 0) return false;
+      T.stack.splice(T.stack.indexOf(it), 1);
+      const sp = it.obj, owner = it.g;
+      if (it.copy) { owner.note(`    the copy of ${sp.def.name} leaves the stack and ceases to exist`); return true; }
+      if (sp.frontDef) { sp.def = sp.frontDef; sp.frontDef = null; }
+      owner.move(sp, 'library', { bottom: true }); owner.note(`    ${sp.def.name} goes to the bottom of ${owner.name}'s library`);
+      return true;
+    }
     // the cards put into one library at the same time, top or bottom: the player who puts them there orders them (401.4); one
     // in a random order is shuffled first
     const place = (h, cards, pos, order, chooser) => {
@@ -4679,9 +4691,16 @@ const OPS = {
           if (o === ctx.src) ctx.src = n;
           ctx.last = [n]; T.settle(); return true;
         }
+        // T326 (Fateful Handoff): the spell's own target ("target artifact or creature you control"), chosen as it is cast; the draw
+        // before it counts its mana value (filter.js stat of 'target'), so this effect owns the choice
+        if (rd.of === 'picked' && ctx.announcing) {
+          const f = (e.target && e.target.object) || { types: ['creature'] };
+          chosen(g, e, ctx, () => g.bf.filter(o => o.zone === 'battlefield' && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx)).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0)).slice(0, 1));
+          return false;
+        }
         if (ctx.announcing) return false;
         // P25b: "equipped creature" (the creature this Equipment is attached to), "it" (what the ability acted on)
-        const o = rd.of === 'evt' ? ctx.evt && ctx.evt.obj : (rd.of === 'equipped' || rd.of === 'enchanted') ? src && src.zone === 'battlefield' && src.attachedTo && src.attachedTo.zone === 'battlefield' ? src.attachedTo : null : rd.of === 'last' ? (ctx.last || [])[0] : src;
+        const o = rd.of === 'evt' ? ctx.evt && ctx.evt.obj : (rd.of === 'equipped' || rd.of === 'enchanted') ? src && src.zone === 'battlefield' && src.attachedTo && src.attachedTo.zone === 'battlefield' ? src.attachedTo : null : rd.of === 'picked' ? [...((ctx.picked && ctx.picked.values()) || [])].flat().find(x => x && x.def && !x.kind) || null : rd.of === 'last' ? (ctx.last || [])[0] : src;
         if (!o || o.zone !== 'battlefield') return false;
         const from = o.home || g;
         let to = null;
@@ -14738,6 +14757,12 @@ function castNow(g, e, ctx, rd, ff) {
       if (!cs.length) return false;
       const pick = g.pilot.chooseAnyTarget && g.table ? (g.pilot.chooseCards(g, cs, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a card to cast (pay life)`) || [])[0] : cs.filter(o => g.pilot.priority(g, o) > 0).sort((a, b) => b.def.mv - a.def.mv)[0];
       return !!(pick && cs.includes(pick)) && altPayCast(g, rd, pick);
+    }
+    case 'reveal_hit': {
+      // T326 (read/play_from_zone.js: Neera, Treasure Keeper): the card a reveal-until stopped on, still in this player's library
+      const o = ctx.revealHit;
+      if (!o || o.zone !== 'library' || !g.you.library.includes(o) || o.def.isLand || !F.matches(g, ff, o, ctx.src)) return false;
+      return castFreeNow(g, [o], 1) > 0;
     }
     case 'discarded': {
       // T271: "you may cast the discarded card without paying its mana cost" (Malcolm): the card the discard before it took, still there

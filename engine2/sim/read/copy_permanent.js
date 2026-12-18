@@ -57,6 +57,14 @@ function enterOf(text, def) {
   // T178: "any land card in a graveyard" (Echoing Deeps): a CARD in a graveyard is copied (707.2: its copiable values); rd.gy
   // 'any' | 'you' names which graveyards Game#_entered offers
   { const g = / card in (a|your) graveyard$/.exec(wh); if (g) { rd.gy = g[1] === 'your' ? 'you' : 'any'; wh = wh.slice(0, g.index); } }
+  // T326 (Jwari Shapeshifter): "any Ally creature on the battlefield": a creature of that subtype
+  { const sm = /^(?:a|an|any|another) ([a-z]+) creature ?(on the battlefield|you control|an opponent controls)?$/.exec(wh);
+    if (sm && !rd.gy && !TYPES.has(sm[1]) && !/^non/.test(sm[1]) && require('./filter').isSub(sm[1])) {
+      rd.filter = { types: ['creature'], sub: [sm[1].charAt(0).toUpperCase() + sm[1].slice(1)] };
+      rd.whose = sm[2] === 'you control' ? 'you' : sm[2] === 'an opponent controls' ? 'opp' : 'any';
+      if (ex) { const e = exceptEnter(ex[2], def); if (e.unread) return Object.assign(rd, { unread: e.unread }); rd.except = e; }
+      return rd;
+    } }
   const w = /^(?:a|an|any|another) ((?:non[a-z]+ )*)((?:[a-z]+(?:, | or |, or ))*[a-z]+) ?(on the battlefield|you control|an opponent controls)?$/.exec(wh);
   if (rd.gy && w && w[3]) return Object.assign(rd, { unread: 'enter as a copy of: ' + what.slice(0, 80) });
   if (!w || !w[2].split(/, or |, | or /).every(x => TYPES.has(x))) return Object.assign(rd, { unread: 'enter as a copy of: ' + what.slice(0, 80) });

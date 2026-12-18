@@ -19880,5 +19880,93 @@ for (const ai of [true, false]) row(`Sphinx of Foresight: revealed, scry 3 at yo
   check('scried 3 at your first upkeep', H.log(/scr(?:y|ies) 3|scry 3/i, 8).length >= 1, H.log(/scr|Sphinx/i, 8));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Jwari Shapeshifter: you may have it enter as a copy of any Ally creature on the battlefield');
+row('Jwari Shapeshifter: copies an Ally, not a bigger non-Ally', () => {
+  const H = mk({ me: ['Jwari Shapeshifter'], op: ['Kazandu Blademaster', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('op:Kazandu Blademaster'); H.put('op:Craw Wurm'); H.settle();
+  H.cast('me:Jwari Shapeshifter', { pool: ['U', 'C'] }); H.settle();
+  const j = me.bf.find(o => /Kazandu Blademaster|Jwari/.test(o.def.name));
+  check('entered as a copy of Kazandu Blademaster', !!j && j.def.name === 'Kazandu Blademaster', [H.bf('me'), H.log(/copy|Jwari/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Jwari Shapeshifter: no Ally on the battlefield: itself, a 0/0, dies', () => {
+  const H = mk({ me: ['Jwari Shapeshifter'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('op:Craw Wurm'); H.settle();
+  H.cast('me:Jwari Shapeshifter', { pool: ['U', 'C'] }); H.settle();
+  check('not a Craw Wurm; the 0/0 died', !H.bf('me').includes('Craw Wurm') && H.z('me', 'graveyard').includes('Jwari Shapeshifter'), [H.bf('me'), H.z('me', 'graveyard')]);
+});
+console.log('Fateful Handoff: draw cards equal to the mana value of target artifact or creature you control; an opponent gains control of it');
+row('Fateful Handoff', () => {
+  const H = mk({ me: ['Fateful Handoff', 'Craw Wurm', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('me:Craw Wurm'); H.settle();
+  for (let i = 0; i < 8; i++) H.put('me:Hill Giant', 'library');
+  const l0 = me.you.library.length;
+  H.cast('me:Fateful Handoff', { pool: ['B', 'C', 'C', 'C'], aim: 'me:Craw Wurm' }); H.settle();
+  check('drew six (Craw Wurm\'s mana value; the Handoff itself also leaves the library to be cast)', l0 - me.you.library.length === 7, [l0, me.you.library.length]);
+  check('an opponent controls Craw Wurm', !me.bf.some(o => o.def.name === 'Craw Wurm') && (H.bf('op').includes('Craw Wurm') || H.bf('op2').includes('Craw Wurm')), [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Neera, Wild Mage / Treasure Keeper: reveal until a nonland card, cast it free, the rest on the bottom in a random order');
+row('Neera, Wild Mage', () => {
+  const H = mk({ me: ['Neera, Wild Mage', 'Divination', 'Lightning Bolt', 'Craw Wurm', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('me:Neera, Wild Mage'); H.settle();
+  const L = me.you.library, top = n => { const o = L.find(x => x.def.name === n); L.splice(L.indexOf(o), 1); L.unshift(o); return o; };
+  const wurm = top('Craw Wurm'); top('Forest'); const f2 = top('Forest');
+  H.cast('me:Divination', { pool: ['U', 'C', 'C'] }); H.settle();
+  check('the cast spell went to the bottom of the library (never resolved: no draw)', L[L.length - 1].def.name === 'Divination' || L.slice(-3).some(o => o.def.name === 'Divination'), L.slice(-4).map(o => o.def.name));
+  check('the nonland card revealed was cast free', wurm.zone === 'battlefield', wurm.zone);
+  check('the revealed lands went to the bottom', L.indexOf(f2) >= L.length - 3, [L.indexOf(f2), L.length]);
+  const n0 = me.bf.length;
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'op' }); H.settle();
+  check('triggers only once each turn: the second spell resolves', H.G('op').you.life === 37, H.G('op').you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+  void n0;
+});
+row('Treasure Keeper', () => {
+  const H = mk({ me: ['Treasure Keeper', 'Lightning Bolt', 'Divination', 'Craw Wurm', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('me:Treasure Keeper'); H.settle();
+  const L = me.you.library, top = n => { const o = L.find(x => x.def.name === n); L.splice(L.indexOf(o), 1); L.unshift(o); return o; };
+  const div = top('Divination'); const wurm = top('Craw Wurm'); const f = top('Forest');
+  const h0 = me.you.hand.length;
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'me:Treasure Keeper' }); H.settle();
+  check('Treasure Keeper died', me.you.graveyard.some(o => o.def.name === 'Treasure Keeper'), me.you.graveyard.map(o => o.def.name));
+  check('the first nonland card with mana value 3 or less was cast free (Divination drew two)', div.zone === 'graveyard' && me.you.hand.length === h0 + 2, [div.zone, h0, me.you.hand.length]);
+  check('the passed-over cards went to the bottom', L.indexOf(wurm) >= L.length - 2 && L.indexOf(f) >= L.length - 2, [L.indexOf(wurm), L.indexOf(f), L.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Bog Witch: "{B}, {T}, Discard a card: Add {B}{B}{B}." (Game#sources discardOne beside a {T} and a mana input))
+console.log('Bog Witch: {B}, {T}, discard a card: add {B}{B}{B}');
+for (const ai of [true, false]) row(`Sengir Vampire paid with {B}{C}{C}, the {B} turned into {B}{B}{B} by the Witch: Memnite discarded, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Bog Witch', 'Sengir Vampire', 'Memnite'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const bw = H.put('me:Bog Witch'); bw.sick = false; const mm = H.put('me:Memnite', 'hand'); H.put('me:Sengir Vampire', 'hand'); H.settle();
+  if (!ai) { H.ans.cards = ['Memnite']; H.ans.may = true; }
+  const r = H.cast('me:Sengir Vampire', { pool: ['B', 'C', 'C'] }); H.settle();
+  check('Sengir Vampire cast', !!r && g.bf.some(o => o.def.name === 'Sengir Vampire'), [r, H.log(/Witch|Sengir|discard/i, 6)]);
+  check('the Witch tapped, Memnite discarded', bw.tapped && mm.zone === 'graveyard', [bw.tapped, mm.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Bog Witch: a lone card in hand (the spell itself) is never discarded for mana', () => {
+  const H = mk({ me: ['Bog Witch', 'Sengir Vampire'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const bw = H.put('me:Bog Witch'); bw.sick = false; H.put('me:Sengir Vampire', 'hand'); H.settle();
+  const r = H.cast('me:Sengir Vampire', { pool: ['B', 'C', 'C'] }); H.settle();
+  check('not cast (no second card to discard)', !r && !g.bf.some(o => o.def.name === 'Sengir Vampire') && !bw.tapped, [r, bw.tapped]);
+});
+// (Sacred Ground: "Whenever a spell or ability an opponent controls causes a land to be put into your graveyard from the battlefield,
+// return that card to the battlefield." (read/trigger_leave.js causedByOpp; Game#_emit evt.causedBy))
+console.log('Sacred Ground: a land an opponent\'s spell or ability puts into your graveyard comes back');
+row('Sacred Ground: an opponent\'s Stone Rain on my Forest: the Forest returns', () => {
+  const H = mk({ me: ['Sacred Ground', 'Forest'], op: ['Stone Rain'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('me:Sacred Ground'); const f = H.put('me:Forest'); H.settle();
+  H.cast('op:Stone Rain', { pool: ['R', 'C', 'C'], aim: 'me:Forest' }); H.settle();
+  check('Forest back on the battlefield', me.bf.some(o => o.def.name === 'Forest' && o.zone === 'battlefield'), [f.zone, H.log(/Forest|Sacred|Stone/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Sacred Ground: my own Stone Rain on my Forest: no return (not an opponent\'s)', () => {
+  const H = mk({ me: ['Sacred Ground', 'Forest', 'Stone Rain'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('me:Sacred Ground'); const f = H.put('me:Forest'); H.settle();
+  H.cast('me:Stone Rain', { pool: ['R', 'C', 'C'], aim: 'me:Forest' }); H.settle();
+  check('Forest stays in the graveyard', f.zone === 'graveyard' && !me.bf.some(o => o.def.name === 'Forest'), [f.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

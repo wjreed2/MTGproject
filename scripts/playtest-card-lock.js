@@ -592,7 +592,9 @@ function manaCostGaps(def) {
     }
     let once = false; try { once = !!RA.read(rec.a, def).t.onceTurn; } catch (_) { once = false; }
     const onceNoTap = !cost.tap && !cost.discard && !cost.sacrifice && !cost.life && !cost.other && !cost.remove_counter && mc && !mc.x && !mc.life && mc.mv > 0 && once;
-    const discardOne = cost.discard === 1 && !cost.tap && !mc && !cost.life && !cost.sacrifice && !cost.other && !cost.remove_counter && !cost.untap_symbol;
+    // (T326, Game#sources discardOne beside a {T} and a mana input: "{B}, {T}, Discard a card: Add {B}{B}{B}", Bog Witch; played in
+    // scripts/sim-part-t326-test.js)
+    const discardOne = cost.discard === 1 && !cost.life && !cost.sacrifice && !cost.other && !cost.remove_counter && !cost.untap_symbol && (!mc || (cost.tap && !mc.x && !mc.life && mc.mv > 0));
     const plain = mc && !mc.x && !mc.life && !cost.discard && !cost.sacrifice && !cost.life && !cost.other && !cost.remove_counter;
     const manaOnly = plain && !cost.tap && !cost.untap_symbol && mc.mv > 0 && !onceNoTap;
     const untapQ = plain && !cost.tap && cost.untap_symbol;

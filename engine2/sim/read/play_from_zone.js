@@ -773,6 +773,9 @@ function classify(e, rd, w, at, def, a) {
   // Then that player shuffles." (Knowledge Exploitation): the card the search found, left in that library (ctx.last), cast now
   if (from === 'library' && rd.free && /^you may cast that card without paying its mana cost$/.test(w) && /\bsearch target (?:opponent|player)'s library for an? [a-z ]+ card\. you may cast that card without paying its mana cost\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.one = true; return; }
   // ── the cards just exiled (or revealed, or copied) ──
+  // T326 (Neera, Treasure Keeper): "Reveal cards from the top of your library until you reveal a nonland card [with …]. You may cast
+  // that card without paying its mana cost": the card the reveal stopped on, if it is still in the library (effects.js castNow 'reveal_hit')
+  if (from === 'library' && rd.free && /^you may cast that card without paying its mana cost$/.test(w) && /\breveal cards from the top of your library until you reveal an? [^.]+\. you may cast that card without paying its mana cost\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'reveal_hit'; rd.max = 1; rd.one = true; return; }
   if (from === 'exile' || from === 'library' && /\b(?:that card|it|them|those cards)\b/.test(w) && !rd.free) {
     // "Copy it. You may cast the copy [without paying its mana cost]" (Flawless Forgery, Mizzix's Mastery, Isochron Scepter):
     // the card is cast and stays in exile afterwards (rd.copyAfter)
