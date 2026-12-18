@@ -16088,7 +16088,7 @@ function dealDamage(g, e, ctx) {
     case 'it': {
       // house5 (read/damage.js 'dealt'): the permanent or player the event's damage was dealt to (Ghyrson Starn)
       if (rd.it === 'dealt') { const ev = ctx.evt || {}; if (ev.to) to = ev.to.zone === 'battlefield' ? [{ pick: { obj: ev.to } }] : []; else { const pk = ev.victim && !ev.victim.eliminated && !ev.victim.dead ? pickOf(g, ev.victim) : null; to = pk ? [{ pick: pk }] : []; } break; }
-      const objs = rd.it === 'picked' ? (ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(x => x && x.def))] : []).slice(0, 1) : rd.it === 'aim' ? ((rd.after && ctx.picked && ctx.picked.get(rd.after)) || []) : rd.it === 'host' ? [ctx.src && ctx.src.attachedTo] : rd.it === 'last' ? (ctx.last || []) : [ctx.evt && ctx.evt.obj];
+      const objs = rd.it === 'picked' ? (ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(x => x && x.def))] : []).slice(0, 1) : rd.it === 'aim' ? ((rd.after && ctx.picked && ctx.picked.get(rd.after)) || []) : rd.it === 'host' ? [ctx.src && ctx.src.attachedTo] : rd.it === 'src' ? [ctx.src] : rd.it === 'last' ? (ctx.last || []) : [ctx.evt && ctx.evt.obj];   // (T326 'src': the ability's own source, Garruk Relentless's "to him")
       to = objs.filter(o => o && o.def && o.zone === 'battlefield').map(o => ({ pick: { obj: o } }));
       break;
     }

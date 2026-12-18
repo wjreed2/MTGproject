@@ -255,6 +255,17 @@ function walkAbility(effs, text, a, def, where) {
         if (plural && rd.amount == null && /\bdeal damage equal to their (power|toughness)\b/.test(lc(e.text))) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
       } else if (plural && !rd.unread) rd.unread = 'source: ' + c.subj;
     }
+    // T326 (Garruk Relentless 0: "Garruk deals 3 damage to target creature. That creature deals damage equal to its power to him"): in
+    // an ability with no event (activated, a spell), "that creature" is the creature the step before it targeted (from 'aim_prev'),
+    // its power the amount (statOf 'src')
+    if (rd && rd.form === 'deal' && rd.from === 'evt' && c && /^(?:then )?that creature$/.test((c.subj || '').trim()) && a && a.kind !== 'triggered' && h && h[2] > 0) {
+      const pt = h[1][h[2] - 1];
+      if (pt && pt.op === 'damage' && pt.target && pt.target.n_targets === 1 && pt.target.object && (pt.target.object.types || []).includes('creature') && /^that creature deals damage equal to its power to [a-z~ ]+\.?$/.test(lc(e.text).trim())) {
+        rd.from = 'aim_prev'; Object.defineProperty(rd, 'srcEff', { value: pt, enumerable: false, configurable: true });
+        if (rd.amount == null) { rd.amount = 'stat'; rd.stat = 'power'; rd.statOf = 'src'; }
+        if (rd.to === 'self') { rd.to = 'it'; rd.it = 'src'; }   // ("to him": the ability's source, not the creature dealing it)
+      }
+    }
     // T326: "you may destroy target artifact. If that artifact is put into a graveyard this way, this creature deals damage to that
     // artifact's controller …" (Tuktuk Scrapper): in a branch right after the step that targeted it, "that <type>'s controller" is that
     // target's controller (as it last existed: effects.js aim_ctl), not the event's

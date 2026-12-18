@@ -36,6 +36,8 @@ function readState(rec, def) {
   if (!s) return null;
   // T8: the card's own name for "this permanent" ("When Dark Depths has no ice counters on it")
   { const nm = lc(def && (def.frontName || def.name)).split(' // ')[0].trim(); if (nm && s.startsWith(nm + ' ')) s = 'this permanent' + s.slice(nm.length); }
+  // (T326 Garruk Relentless: "When Garruk has two or fewer loyalty counters on him": the first word of its name, a planeswalker's)
+  { const fw = lc(def && (def.frontName || def.name)).split(' // ')[0].trim().split(/[ ,]/)[0]; if (fw && /^[a-z]+$/.test(fw) && def && def.types && def.types.has && def.types.has('planeswalker') && s.startsWith(fw + ' has ')) s = 'this permanent' + s.slice(fw.length); }
   const all = g => (g.table ? g.table.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf);
   let m;
   // e2 (Olivia, Crimson Bride's grant): "you don't control a legendary Vampire" is "you control no legendary Vampires"
@@ -64,6 +66,8 @@ function readState(rec, def) {
   if ((m = /^you have (\w+) or (less|more) life$/.exec(s))) { const n = num(m[1]); if (n == null) return null; return g => (m[2] === 'less' ? g.you.life <= n : g.you.life >= n); }
   // "this enchantment has no +1/+1 counters on it"
   if ((m = /^this (?:creature|artifact|enchantment|permanent|land) has no ([^ ]+) counters on it$/.exec(s))) { const k = m[1]; return (g, src) => !((src.counters || {})[k] > 0); }
+  // T326 (Garruk Relentless): "this permanent has two or fewer loyalty counters on him / her / it"
+  if ((m = /^this (?:creature|artifact|enchantment|permanent|land|planeswalker) has (\w+) or fewer ([^ ]+) counters on (?:it|him|her)$/.exec(s))) { const n = num(m[1]), k = m[2]; if (n == null) return null; return (g, src) => ((src.counters || {})[k] || 0) <= n; }
   // T8: "this artifact has twenty or more charge counters on it" (Darksteel Reactor)
   if ((m = /^this (?:creature|artifact|enchantment|permanent|land) has (\w+) or more ([^ ]+) counters on it$/.exec(s))) { const n = num(m[1]), k = m[2]; if (n == null) return null; return (g, src) => ((src.counters || {})[k] || 0) >= n; }
   // "there are nine or more incarnation counters on this enchantment"

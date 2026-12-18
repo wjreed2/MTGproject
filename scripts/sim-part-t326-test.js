@@ -19191,5 +19191,18 @@ for (const ai of [true, false]) row(`${ai ? 'AI: enchants itself (its own cards 
   check('the other player\'s to the graveyard', theirs.zone === 'graveyard', theirs.zone);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Garruk Relentless: when Garruk has two or fewer loyalty counters on him, transform him; 0: 3 damage to target creature, it deals damage equal to its power to him');
+row('0: 3 damage to Gray Ogre (2/2); the Ogre deals 2 to Garruk (3 -> 1): he transforms', () => {
+  const H = mk({ me: ['Garruk Relentless // Garruk, the Veil-Cursed'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const gk = H.put('me:Garruk Relentless // Garruk, the Veil-Cursed'); const go = H.put('op:Gray Ogre'); H.settle();
+  gk.counters = Object.assign({}, gk.counters, { loyalty: 3 }); g.dirty(); H.settle();
+  check('front face, no trigger at 3', !gk.flipped && gk.def.name !== 'Garruk, the Veil-Cursed' && gk.zone === 'battlefield', [gk.def.name, gk.counters]);
+  H.activate('me:Garruk Relentless // Garruk, the Veil-Cursed', 0, { loyalty: true, aim: ['op:Gray Ogre'] }); H.settle();
+  const now = g.bf.find(o => /Garruk/.test(o.def.name));
+  check('the Ogre died; Garruk took 2 (1 loyalty left)', go.zone === 'graveyard' && now && (now.counters || {}).loyalty === 1, [go.zone, now && now.counters, H.log(/Garruk|Ogre/i, 6)]);
+  check('transformed into Garruk, the Veil-Cursed', now && now.def.name === 'Garruk, the Veil-Cursed', [now && now.def.name, H.log(/transform/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
