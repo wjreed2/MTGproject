@@ -2011,6 +2011,9 @@ function otherCard(r, def) {
   // An activated ability with X in its cost: Game#activatable never takes X = 0 for a mana X or "sacrifice X" cost (the
   // person's offer starts at 1 too), so the line is the ability's own ('by' activated). Exile-X-from-graveyard costs, whose
   // X may be 0, and anything else stay unread.
+  // T326 (Light Up the Night): "If you cast this spell this way, X can't be 0." after a flashback cost with an X part ("Remove X
+  // loyalty counters …", "Exile X cards …"): the least X of that way (xAltMinOf; Game#optPartsOk, Game#cast)
+  if (/^if you cast this spell this way, x can'?t be 0$/.test(t) && /(?:^|\n)flashback\s*[—–-][^\n]*\b(?:remove|exile) x\b/i.test(String(def && (def.text || def.oracle_text) || ''))) return { form: 'x_min_alt', xMin: 1, mode: 'flashback' };
   if (/^x can'?t be 0$/.test(t)) {
     if (def && def.cost && def.cost.x) return { form: 'x_min', xMin: 1 };
     // "Suspend X—{X}…. X can't be 0." (Aeon Chronicler): the suspend keyword's own (read/keyword.js xMin; Game#castable takes X ≥ 1)
@@ -2067,6 +2070,8 @@ function noCopyOf(it) {
   const abText = it.kind === 'ability' && it.ctx && it.ctx.rec && it.ctx.rec.a ? lc(it.ctx.rec.a.text) : null;
   return (d.restrictions || []).some(r => r && (r.kind || 'other') === 'other' && (x => x.form === 'no_copy' && (x.what === 'spell' ? it.kind === 'spell' : it.kind === 'ability' && abText === x.abText))(cardRead(r, d)));
 }
+/** T326: the least X of an alternative way's X part ("If you cast this spell this way, X can't be 0", Light Up the Night), by mode. */
+function xAltMinOf(def, mode) { return (def && def.restrictions || []).some(r => r && (r.kind || 'other') === 'other' && (cardRead(r, def) || {}).form === 'x_min_alt' && cardRead(r, def).mode === mode) ? 1 : 0; }
 function xMinOf(def) { return (def && def.restrictions || []).some(r => r && (r.kind || 'other') === 'other' && cardRead(r, def).form === 'x_min') ? 1 : 0; }
 /** A static ability that is only a printed self-lure, "All creatures able to block this creature do so." (Nath's Elite): the data
  *  files it as a must_block restriction effect; cards.js moves it to the card's restrictions (mblkCard reads it). */
@@ -2299,4 +2304,4 @@ function notLegendTok(def) {
   const v = new RegExp('(?:^|\\n)(?:' + nm + '|this creature|~) isn\'?t legendary if it\'?s a token\\.?(?:\\n|$)', 'i').test(String(def.faceText || def.text || ''));
   Object.defineProperty(def, '_nlt', { value: v, writable: true, configurable: true, enumerable: false }); return v;
 }
-module.exports = { MB_DIR, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

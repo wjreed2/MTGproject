@@ -7230,6 +7230,9 @@ class Game {
   hasHarmonize(obj) { return !!obj.def.harmonize || (!!obj.harmG && obj.harmG === (this.table ? this.table.turnId() : this.turnKey) && obj.zone === 'graveyard' && !obj.def.noCost && !!obj.def.cost); }
   harmonizeCands(obj) { return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.tapped && this.isCreature(o)); }
   /** Can the parts of an optional cost other than mana be paid `times` times for `obj`? (Life: 119.4, a total at least the payment.) */
+  /** T326 (Light Up the Night): loyalty counters on the planeswalkers this player controls; spareLoyalty: all but one on each. */
+  loyaltyAmong(obj) { return this.bf.filter(o => o !== obj && o.def.isPlaneswalker).reduce((a, o) => a + ((o.counters || {}).loyalty || 0), 0); }
+  spareLoyalty(obj) { return this.bf.filter(o => o !== obj && o.def.isPlaneswalker).reduce((a, o) => a + Math.max(0, ((o.counters || {}).loyalty || 0) - 1), 0); }
   optPartsOk(spec, obj, times) {
     const k = times || 1;
     for (const p of spec.parts) {
@@ -7242,6 +7245,7 @@ class Game {
       if (p.kind === 'return' && F.select(this, p.what, obj).filter(o => o !== obj && o.zone === 'battlefield').length < n) return false;
       if (p.kind === 'exile_perm' && F.select(this, p.what, obj).filter(o => o !== obj && o.zone === 'battlefield').length < n) return false;
       if (p.kind === 'exile_gy' && this.you.graveyard.filter(o => o !== obj).length < n) return false;
+      if (p.kind === 'remove_loyalty' && this.loyaltyAmong(obj) < Math.max(n, p.x ? RS.xAltMinOf(obj.def, 'flashback') : 0)) return false;   // T326 (Light Up the Night)
       if (p.kind === 'opp_life' && !(this.table ? this.livingOpps().length : (this.opps || []).length)) return false;
       if (p.kind === 'behold' && this.beholdCands(p.sub, obj).length < n) return false;
       if (p.kind === 'reveal' && this.you.hand.filter(o => o !== obj && (o.def.colors || []).includes(p.what.colors[0])).length < n) return false;   // T326 (Temur Charger)
@@ -7323,6 +7327,12 @@ class Game {
         for (const o of cands) { if (picks.length >= p.n) break; if (!picks.includes(o)) picks.push(o); }
         this.note(`    ${label}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard`);
         for (const o of picks) this.move(o, 'exile');
+      }
+      else if (p.kind === 'remove_loyalty') {   // T326 (Light Up the Night): one at a time from the planeswalker with the most left
+        const pws = this.bf.filter(o => o !== obj && o.def.isPlaneswalker);
+        for (let k = 0; k < p.n; k++) { const w = pws.filter(o => ((o.counters || {}).loyalty || 0) > 0).sort((x, y) => y.counters.loyalty - x.counters.loyalty)[0]; if (!w) break; w.counters.loyalty--; w.removedFor = (w.removedFor || 0) + 1; }
+        for (const w of pws) if (w.removedFor) { this.note(`    ${label}: removes ${w.removedFor} loyalty counter${w.removedFor > 1 ? 's' : ''} from ${w.def.name}`); w.removedFor = 0; }
+        this.dirty();
       }
       else if (p.kind === 'behold') {   // T326 (Kindle the Inner Flame): N different ones, the person's choice / the AI's (hand cards first)
         const c = this.beholdCands(p.sub, obj);
@@ -7733,7 +7743,7 @@ class Game {
     }
     if (info.buyback && d.opt && d.opt.buyback) this.payOptParts(d.opt.buyback, obj, 1, `${d.name} (buyback)`);
     if (info.kicks && info.kickParts) this.payOptParts({ parts: info.kickParts }, obj, 1, `${d.name} (kicker)`);   // T326: a kicker that is not mana
-    { const ap = (info.mode === 'flashback' || info.mode === 'madness') && d.keywords.has(info.mode) && d.alternative.some(a => a.name === info.mode) ? RKW.altCost(d, info.mode) : K2_ALT.has(info.mode) && !obj.isCopy ? RKW.k2Cost(obj.frontDef || d, info.mode) : null; if (ap && ap.parts.length) { const xp = ap.parts.find(p => p.x && p.kind === 'exile_gy'); if (xp) { const max = this.you.graveyard.filter(o => o !== obj).length, c = this.pilot.chooseSpellCostX ? +this.pilot.chooseSpellCostX(this, obj, 'exile_gy', max, max) : max; info.x = Math.max(0, Math.min(max, Number.isFinite(c) ? c : max)); info.xChosen = true; } this.payOptParts({ parts: ap.parts.map(p => (p.x ? Object.assign({}, p, { n: info.x || 0 }) : p)) }, obj, 1, `${d.name} (${info.mode})`); } }   // P50 (T326: an X part, Summons of Saruman: X chosen here, that many paid)
+    { const ap = (info.mode === 'flashback' || info.mode === 'madness') && d.keywords.has(info.mode) && d.alternative.some(a => a.name === info.mode) ? RKW.altCost(d, info.mode) : K2_ALT.has(info.mode) && !obj.isCopy ? RKW.k2Cost(obj.frontDef || d, info.mode) : null; if (ap && ap.parts.length) { const xp = ap.parts.find(p => p.x && (p.kind === 'exile_gy' || p.kind === 'remove_loyalty')); if (xp) { const loy = xp.kind === 'remove_loyalty', max = loy ? this.loyaltyAmong(obj) : this.you.graveyard.filter(o => o !== obj).length, lo = Math.min(max, RS.xAltMinOf(d, info.mode)), dflt = loy ? Math.max(lo, this.spareLoyalty(obj)) : max, c = this.pilot.chooseSpellCostX ? +this.pilot.chooseSpellCostX(this, obj, xp.kind, max, dflt) : dflt; info.x = Math.max(lo, Math.min(max, Number.isFinite(c) ? c : dflt)); info.xChosen = true; } this.payOptParts({ parts: ap.parts.map(p => (p.x ? Object.assign({}, p, { n: info.x || 0 }) : p)) }, obj, 1, `${d.name} (${info.mode})`); } }   // P50 (T326: an X part, Summons of Saruman: X chosen here, that many paid)
     if (info.entwine && d.opt && d.opt.entwine) this.payOptParts(d.opt.entwine, obj, 1, `${d.name} (entwine)`);
     obj.escalated = info.escalate || 0;
     if (info.escalate && d.opt && d.opt.escalate) this.payOptParts(d.opt.escalate, obj, info.escalate, `${d.name} (escalate)`);

@@ -21017,5 +21017,63 @@ row('Oppressive Rays: not a ban (no pacify mark); Pacifism after it still bans',
   check('Pacifism on it too: pacified by Pacifism', !!hg.pacified && hg.pacified.def.name === 'Pacifism', hg.pacified && hg.pacified.def.name);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Light Up the Night: flashback by removing X loyalty counters from among your planeswalkers; X cannot be 0');
+const lunSetup = (ai, walkers) => {
+  const H = mk({ me: ['Light Up the Night', 'Jace Beleren', 'Liliana of the Veil'], op: ['Grizzly Bears'], op2: [] }, { ai, cards });
+  const ws = walkers.map(([n, l]) => { const w = H.put('me:' + n); w.counters = Object.assign({}, w.counters, { loyalty: l }); return w; });
+  const lun = H.put('me:Light Up the Night', 'graveyard'); H.settle();
+  return { H, ws, lun, g: H.G('me') };
+};
+row('Light Up the Night, AI flashback at a creature with walkers at 3 and 3: X 4 (each walker kept at 1), 5 damage', () => {
+  const { H, ws, lun } = lunSetup(true, [['Jace Beleren', 3], ['Liliana of the Veil', 3]]);
+  const gb = H.put('op:Grizzly Bears'); H.settle();
+  const r = H.cast('me:Light Up the Night', { from: 'graveyard', mode: 'flashback', pool: ['R', 'C', 'C', 'C'], aim: gb }); H.settle();
+  check('cast by flashback', !!r, H.log(/Light Up|remove/i, 6));
+  check('Jace and Liliana both left at 1 loyalty', ws.every(w => w.zone === 'battlefield' && w.counters.loyalty === 1), ws.map(w => [w.zone, w.counters.loyalty]));
+  check('Grizzly Bears dealt 5 and gone from the battlefield', !H.G('op').bf.some(o => o.def.name === 'Grizzly Bears') && H.log(/5 damage to op's Grizzly Bears/, 2).length > 0, [H.G('op').bf.map(o => o.def.name), H.log(/damage/i, 4)]);
+  check('Light Up the Night exiled', lun.zone === 'exile', lun.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Light Up the Night, AI flashback at a player: X damage, X the spare loyalty', () => {
+  const { H, ws, lun } = lunSetup(true, [['Jace Beleren', 4]]);
+  const life = H.G('op').you.life;
+  const r = H.cast('me:Light Up the Night', { from: 'graveyard', mode: 'flashback', pool: ['R', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  check('op loses 3 (X 3: Jace kept at 1)', !!r && H.G('op').you.life === life - 3, [H.G('op').you.life, ws[0].counters.loyalty, H.log(/Light Up|remove/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Light Up the Night: walkers with a single loyalty counter: X 1 (X cannot be 0), the walker goes', () => {
+  const { H, ws } = lunSetup(true, [['Jace Beleren', 1]]);
+  const life = H.G('op').you.life;
+  const r = H.cast('me:Light Up the Night', { from: 'graveyard', mode: 'flashback', pool: ['R', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  check('op loses 1', !!r && H.G('op').you.life === life - 1, [H.G('op').you.life, H.log(/Light Up|remove/i, 6)]);
+  check('Jace Beleren put into the graveyard (no loyalty)', ws[0].zone === 'graveyard', ws[0].zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Light Up the Night: no planeswalker: no flashback', () => {
+  const { H, lun } = lunSetup(true, []);
+  const r = H.cast('me:Light Up the Night', { from: 'graveyard', mode: 'flashback', pool: ['R', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  check('not castable by flashback', !r && lun.zone === 'graveyard', [r && r.zone, lun.zone]);
+});
+row('Light Up the Night, a person: chooses X 2 from walkers at 3 and 2', () => {
+  const { H, ws } = lunSetup(false, [['Jace Beleren', 3], ['Liliana of the Veil', 2]]);
+  H.ans.cost_x = 2; const life = H.G('op').you.life;
+  const r = H.cast('me:Light Up the Night', { from: 'graveyard', mode: 'flashback', pool: ['R', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  check('op loses 2', !!r && H.G('op').you.life === life - 2, [H.G('op').you.life, H.log(/Light Up|remove/i, 6)]);
+  check('two loyalty counters removed in all', ws.reduce((a, w) => a + w.counters.loyalty, 0) === 3, ws.map(w => w.counters.loyalty));
+  check('asked for X', H.asked.some(q => /loyalty counters/i.test(JSON.stringify(q))), H.asked);
+});
+row('Light Up the Night, a person: X 0 asked is taken as 1', () => {
+  const { H, ws } = lunSetup(false, [['Jace Beleren', 3]]);
+  H.ans.cost_x = 0; const life = H.G('op').you.life;
+  H.cast('me:Light Up the Night', { from: 'graveyard', mode: 'flashback', pool: ['R', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  check('op loses 1, Jace at 2', H.G('op').you.life === life - 1 && ws[0].counters.loyalty === 2, [H.G('op').you.life, ws[0].counters.loyalty]);
+});
+row('Light Up the Night from hand: X from mana, the walkers untouched', () => {
+  const { H, ws } = lunSetup(true, [['Jace Beleren', 3]]);
+  H.put('me:Light Up the Night', 'hand'); const life = H.G('op').you.life;
+  const r = H.cast('me:Light Up the Night', { from: 'hand', pool: ['R', 'C', 'C'], aim: 'player:op' }); H.settle();
+  check('op loses 2, Jace at 3', !!r && H.G('op').you.life === life - 2 && ws[0].counters.loyalty === 3, [H.G('op').you.life, ws[0].counters.loyalty]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -786,6 +786,9 @@ function parseOptCost(raw) {
     if ((m = /^exile (a|one|two|three|four|five|six) cards? from your graveyard$/i.exec(p))) { out.parts.push({ kind: 'exile_gy', n: NUMW[lc(m[1])] }); continue; }
     // T326 (Summons of Saruman: "Flashback—{3}{U}{R}, Exile X cards from your graveyard"): X chosen as it is cast (601.2b), paid with that many (Game#cast)
     if (/^exile x cards from your graveyard$/i.test(p)) { out.parts.push({ kind: 'exile_gy', n: 0, x: true }); continue; }
+    // T326 (Light Up the Night: "Flashback—{3}{R}, Remove X loyalty counters from among planeswalkers you control"): X chosen as it is
+    // cast (601.2b), that many loyalty counters taken from the caster's planeswalkers (Game#cast, #payOptParts)
+    if (/^remove x loyalty counters from among planeswalkers you control$/i.test(p)) { out.parts.push({ kind: 'remove_loyalty', n: 0, x: true }); continue; }
     // T326 (Kindle the Inner Flame: "Flashback—{1}{R}, Behold three Elementals"): N different <type> permanents you control and
     // <type> cards in your hand chosen and revealed (701.66a); nothing moves (Game#optPartsOk / #payOptParts)
     if ((m = /^behold (a|an|one|two|three|four) ([a-z]+)$/i.exec(p))) { const k = NUMW[lc(m[1])], w = lc(m[2]), sub = k > 1 ? w.replace(/ves$/, 'f').replace(/s$/, '') : w; if (k > 1 && sub === w) return null; out.parts.push({ kind: 'behold', n: k, sub }); continue; }

@@ -1571,7 +1571,10 @@ function kwCost(def, lines, name, opts) {
   const m = re.exec(ls[0]);
   if (!m) return { unread: ls[0] };
   // the line goes on after its cost ("Flashback {3}{R}. This spell costs {X} less to cast this way, …")
-  const words = m[1].trim();
+  let words = m[1].trim();
+  // T326 (Light Up the Night): "…, Remove X loyalty counters from among planeswalkers you control. If you cast this spell this
+  // way, X can't be 0": the second sentence is the card's restriction (read/restriction.js x_min_alt, xAltMinOf)
+  if (o.parts && /\b(?:remove|exile) x\b[^.]*\.\s+if you cast this spell this way, x can'?t be 0$/i.test(words)) words = words.replace(/\.\s+if you cast this spell this way, x can'?t be 0$/i, '');
   if (/\.\s+\S/.test(words)) return { unread: ls[0] };
   const mana = manaWords(words);
   if (mana) {
