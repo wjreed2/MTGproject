@@ -6384,6 +6384,23 @@ const OPS = {
     const rd = e.rd || RSL.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'search: ' + rd.unread);
     if (rd.form === 'part') return !ctx.announcing && !!ctx.searchDid;
+    // e2 (Druid of the Emerald Grove; read/search_library.js 'held'): a die result's step with the cards the search found (still in
+    // the library): all of them to one zone, or one of them there and the other elsewhere (a person chooses which); then shuffle
+    if (rd.form === 'held') {
+      if (ctx.announcing) return false;
+      const L = g.you.library, picks = (ctx.revealed || []).filter(o => o && o.zone === 'library' && L.includes(o));
+      let first = picks, rest = [];
+      if (rd.split && picks.length > 1) {
+        const c = g.isHuman && g.pilot.chooseCards ? ((g.pilot.chooseCards(g, picks.slice(), 1, null, `${cardName(ctx)}: the card to put ${rd.split.to === 'battlefield' ? 'onto the battlefield' : 'into your ' + rd.split.to}`) || []).filter(o => picks.includes(o)))[0] : null;
+        first = [c || picks[0]]; rest = picks.filter(o => o !== first[0]);
+      }
+      const z1 = rd.split ? rd.split.to : rd.to, t1 = rd.split ? rd.split.tapped : rd.tapped;
+      for (const o of first) g.move(o, z1, { tapped: !!t1 });
+      for (const o of rest) g.move(o, rd.split.rest, { tapped: !!rd.split.restTapped });
+      if (picks.length) g.note(`    ${first.map(o => o.def.name).join(', ')} → ${z1}${rest.length ? '; ' + rest.map(o => o.def.name).join(', ') + ' → ' + rd.split.rest : ''}`);
+      g.shuffle(L); g.dirty(); ctx.revealed = null; ctx.last = picks.slice(); ctx.searchDid = picks.length > 0;
+      return picks.length > 0;
+    }
     if (rd.form === 'collision') {   // T326 (Collision of Realms; read/search_library.js): each owner of a nontoken creature the tuck took
       if (ctx.announcing) return false;
       const games = (g.table ? g.table.games : [g]).filter(h => h && !h.eliminated && !h.over), i = Math.max(0, games.indexOf(g)), order = games.slice(i).concat(games.slice(0, i));

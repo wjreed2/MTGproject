@@ -3786,6 +3786,20 @@ for (const [top, may, want] of [['Fortune, Loyal Steed', true, 'hand'], ['Mounta
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Druid of the Emerald Grove: enters, search for up to two basic lands and reveal them, then roll a d20: 1-9 both to hand; 10-19 one tapped onto the battlefield, the other to hand; 20 both tapped onto the battlefield');
+for (const [r, hand, bf] of [[0.1, 2, 0], [0.6, 1, 1], [0.99, 0, 2]]) row('Druid of the Emerald Grove, d20 ' + (Math.floor(r * 20) + 1), () => {
+  const H = mk({ me: ['Druid of the Emerald Grove', 'Forest', 'Plains', 'Hill Giant', 'Grizzly Bears', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Druid of the Emerald Grove', 'hand');
+  for (const h of H.t.games) h.rng = () => r;
+  const lands = () => g.you.library.filter(o => o.def.types.has('land')).length, l0 = lands(), h0 = g.you.hand.length;
+  H.cast('me:Druid of the Emerald Grove', { pool: ['G', 'C', 'C', 'C'] });
+  const inHand = g.you.hand.filter(o => o.def.types.has('land')).length, onBf = g.bf.filter(o => o.def.types.has('land'));
+  check('two basic lands found', lands() === l0 - 2, [l0, lands(), H.log(/Druid|roll|→|search/i, 6)]);
+  check(hand + ' to hand, ' + bf + ' onto the battlefield', inHand === hand && onBf.length === bf, [inHand, onBf.map(o => o.def.name), H.log(/Druid|roll|→/i, 6)]);
+  check('those on the battlefield enter tapped', onBf.every(o => o.tapped), onBf.map(o => o.tapped));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
