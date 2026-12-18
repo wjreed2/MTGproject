@@ -12153,6 +12153,32 @@ function peek(g, e, ctx) {
   if (rd.form === 'exile_until') return ctx.announcing ? false : exileUntilTheirs(g, e, rd, ctx);   // T177: Tibalt's Trickery
   if (rd.form === 'duel') return duelReveal(g, e, rd, ctx);   // T217: Keen Duelist, Parker Luck
   if (rd.form === 'pick') return ctx.announcing ? false : pickLooked(g, e, Object.assign({}, rd, { form: rd.pick, may: rd.pickMay }), ctx);
+  if (rd.form === 'convoke_pick') {   // T326 (Knight-Errant of Eos; read/reveal.js): of the cards the look saw, up to k of the type with mana value <= the convoke count, to hand; shuffle
+    if (ctx.announcing) return false;
+    const X = ctx.src && Array.isArray(ctx.src.convokedWith) ? ctx.src.convokedWith.length : 0;
+    const seen = g.you.library.slice(0, rd.n);
+    const cands = seen.filter(o => o.def.types.has(rd.type) && (o.def.mv || 0) <= X).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0));
+    const picks = (g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, cands, rd.k, null, `Reveal up to ${rd.k} ${rd.type} cards with mana value ${X} or less`) || []).filter(o => cands.includes(o)) : cands).slice(0, rd.k);
+    if (picks.length) { g.revealed(picks, 'library'); for (const o of picks) g.move(o, 'hand'); }
+    g.note(`    ${picks.length ? 'reveals ' + picks.map(o => o.def.name).join(', ') + ' (mana value ' + X + ' or less) and puts them into hand' : 'reveals nothing (mana value ' + X + ' or less)'}; shuffles`);
+    g.shuffle(g.you.library); g.dirty();
+    ctx.revealed = picks; ctx.last = picks;
+    return true;
+  }
+  if (rd.form === 'keep_top') {   // T326 (Munda, Ambush Leader; read/reveal.js): look at the top N if wanted; the cards of the kind on top, the rest on the bottom
+    if (ctx.announcing) return false;
+    const top = g.you.library.slice(0, rd.n); if (!top.length) return false;
+    if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `look at the top ${rd.n} cards of your library`)) { ctx.prevDid = false; return false; }
+    g.looked(top, 'library', g);
+    const fits = o => (o.def.subLc || []).includes(rd.sub) || o.def.types.has(rd.sub);
+    const keep = top.filter(fits), rest = top.filter(o => !fits(o));
+    if (keep.length) g.revealed(keep, 'library');
+    const lib = g.you.library.filter(o => !top.includes(o));
+    g.you.library.length = 0; g.you.library.push(...keep, ...lib, ...rest); g.dirty();
+    g.note(`    looks at ${top.length}: ${keep.length ? 'reveals ' + keep.map(o => o.def.name).join(', ') + ' and keeps them on top, ' : ''}${rest.length} to the bottom`);
+    ctx.revealed = keep; ctx.prevDid = true;
+    return true;
+  }
   // T175 (Explore the Vastlands): each player, in turn order from the active player, looks at the top N of their library, may
   // reveal up to one card of each kind, puts those into their hand and the rest on the bottom in a random order
   if (rd.form === 'each_top_perms') {   // T326 batch E (Over the Top; read/reveal.js)

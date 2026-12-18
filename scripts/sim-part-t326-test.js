@@ -17478,5 +17478,34 @@ row("Fell Beast's Shriek: each opponent's choice tapped and goaded", () => {
   check('both goaded', H.G('op').mustAttackNow(hg) && H.G('op2').mustAttackNow(go) && !H.G('op').mustAttackNow(cw), [H.G('op').mustAttackNow(hg), H.G('op2').mustAttackNow(go), H.G('op').mustAttackNow(cw)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Munda, Ambush Leader: Rally "you may look at the top four cards … reveal any number of Ally cards from among them, then put those
+// cards on top … and the rest on the bottom" (read/reveal.js keep_top; effects.js peek))
+console.log("Munda, Ambush Leader enters: of Craw Wurm, Gray Ogre, Tuktuk Scrapper, Hill Giant on top, Tuktuk stays on top, the other three go to the bottom");
+row('Munda, Ambush Leader: the Ally kept on top, the rest to the bottom', () => {
+  const H = mk({ me: ['Munda, Ambush Leader', 'Tuktuk Scrapper', 'Hill Giant', 'Gray Ogre', 'Craw Wurm', 'Forest', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const four = ['Hill Giant', 'Tuktuk Scrapper', 'Gray Ogre', 'Craw Wurm'].map(n => H.find('me:' + n));
+  for (const o of four) { g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); }
+  H.put('me:Munda, Ambush Leader'); H.settle();
+  const lib = g.you.library, n = lib.length;
+  check('Tuktuk Scrapper on top', lib[0] && lib[0].def.name === 'Tuktuk Scrapper', [lib.slice(0, 2).map(o => o.def.name), H.log(/Munda|looks|reveal/i, 6)]);
+  check('the other three at the bottom', ['Hill Giant', 'Gray Ogre', 'Craw Wurm'].every(nm => lib.slice(n - 3).some(o => o.def.name === nm)), lib.slice(n - 3).map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Knight-Errant of Eos: convoked by three creatures, "reveal up to two creature cards with mana value X or less … where X is the
+// number of creatures that convoked this creature" (read/reveal.js convoke_pick; obj.convokedWith))
+console.log("Knight-Errant of Eos: convoked by three: Llanowar Elves and Elvish Mystic to hand, not Serra Angel (5)");
+row('Knight-Errant of Eos convoked by three: two cheap creatures to hand', () => {
+  const H = mk({ me: ['Knight-Errant of Eos', 'Gray Ogre', 'Hill Giant', 'Craw Wurm', 'Llanowar Elves', 'Serra Angel', 'Elvish Mystic', 'Forest', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (const n of ['Gray Ogre', 'Hill Giant', 'Craw Wurm']) H.put('me:' + n);
+  for (const n of ['Serra Angel', 'Llanowar Elves', 'Elvish Mystic']) { const o = H.find('me:' + n); if (o.zone !== 'library') g.move(o, 'library'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); }
+  H.settle(); g.phase = 'main2';   // (the AI convokes with its attackers after combat)
+  H.cast('me:Knight-Errant of Eos', { keepTurn: true, pool: ['W', 'C'] });
+  const ke = g.bf.find(c => c.def.name === 'Knight-Errant of Eos');
+  check('cast with three creatures tapped', !!ke && (ke.convokedWith || []).length === 3, [!!ke, ke && (ke.convokedWith || []).length, H.log(/Knight|convoke/i, 6)]);
+  const hand = g.you.hand.map(o => o.def.name);
+  check('Llanowar Elves and Elvish Mystic in hand, Serra Angel not', hand.includes('Llanowar Elves') && hand.includes('Elvish Mystic') && !hand.includes('Serra Angel'), [hand, H.log(/reveals|Knight/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
