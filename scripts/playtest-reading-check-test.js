@@ -399,5 +399,15 @@ console.log('T41: "An opponent chooses one of the exiled cards" read whole by re
   check('…without the coin_split reanimate: still target_invented', codes([ab(CF, effs(false), 'activated')], CF).split(',').includes('target_invented'), codes([ab(CF, effs(false), 'activated')], CF));
 }
 
+console.log('T42: an opponent chosen, not targeted, by a reader that reads the sentence whole (target_invented)');
+{
+  const AL = 'Reveal the top six cards of your library. An opponent exiles a nonland card from among them, then you put the rest into your hand. That opponent may cast the exiled card without paying its mana cost.';
+  const al = [ab(AL, [{ op: 'reveal', n: { kind: 'fixed', value: 6 }, target: { who: 'you' }, text: 'Reveal the top six cards of your library.' }, { op: 'exile', target: { who: 'target_opponent' }, text: 'An opponent exiles a nonland card from among them' }, { op: 'draw', n: { kind: 'variable', formula: 'the rest' }, target: { who: 'you' }, text: 'then you put the rest into your hand' }, { op: 'play_from_zone', zone_from: 'exile', target: { who: 'target_opponent' }, text: 'That opponent may cast the exiled card without paying its mana cost.' }])];
+  check('Allure of the Unknown: read/exile.js allure, read/play_from_zone.js allure_cast: not target_invented', !codes(al, AL).split(',').includes('target_invented'), codes(al, AL));
+  const OT = 'An opponent exiles a creature card from your graveyard.';
+  const ot = [ab(OT, [{ op: 'exile', target: { who: 'target_opponent' }, zone_from: 'graveyard', text: 'An opponent exiles a creature card from your graveyard.' }])];
+  check('…an exile no reader reads that way: still target_invented', codes(ot, OT).split(',').includes('target_invented'), codes(ot, OT));
+}
+
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
