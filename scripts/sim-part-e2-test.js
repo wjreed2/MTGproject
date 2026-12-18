@@ -4431,6 +4431,53 @@ row('Archnemesis on op: I attack op (drain 2, draw 1); op2 attacks me: it moves 
   check('Archnemesis now enchants op2', ar.enchantsPlayer === o2, [ar.enchantsPlayer && ar.enchantsPlayer.name, H.log(/Archnemesis/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Curse of Silence: "Enchant player / As this Aura enters, choose a card name. / Spells with the chosen name enchanted player casts cost {2}
+// more to cast. / Whenever enchanted player casts a spell with the chosen name, you may sacrifice this Aura. If you do, draw a card."
+// (read/restriction.js spell_tax enchanted; read/trigger_cast_spell.js chosenName))
+console.log('Curse of Silence: the enchanted player pays {2} more for the named spell; when they cast it I may sacrifice the curse and draw');
+row('Curse of Silence on op naming Divination: op cannot cast it with 3 mana, can with 5; I sacrifice the curse and draw; op2 pays no tax', () => {
+  const H = mk({ me: ['Curse of Silence'], op: ['Divination'], op2: ['Divination'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); const cs = H.put('me:Curse of Silence'); cs.enchantsPlayer = o; cs.chosenName = 'Divination'; H.settle();
+  const dv = H.put('op:Divination', 'hand'), dv2 = H.put('op2:Divination', 'hand');
+  o.you.pool.push('U', 'C', 'C'); const no = o.castable(dv, 'hand'); o.you.pool.length = 0;
+  check('op cannot cast Divination for 3', !no, !!no);
+  o2.you.pool.push('U', 'C', 'C'); const yes2 = o2.castable(dv2, 'hand'); o2.you.pool.length = 0;
+  check('op2 can cast Divination for 3', !!yes2, !!yes2);
+  const n0 = g.you.library.length;
+  H.cast('op:Divination', { keepTurn: true, pool: ['U', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('op cast it for 5', dv.zone === 'graveyard', [dv.zone, H.log(/Divination|Curse/i, 6)]);
+  check('Curse of Silence sacrificed, I drew a card', cs.zone === 'graveyard' && n0 - g.you.library.length === 1, [cs.zone, n0 - g.you.library.length, H.log(/Curse|sacrific|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Elemental Teachings: "Search your library for up to four land cards with different names and reveal them. An opponent chooses two of those
+// cards. Put the chosen cards into your graveyard and the rest onto the battlefield tapped, then shuffle." (read/search_library.js
+// oppSplit, rest 'battlefield_tapped'))
+console.log('Elemental Teachings: four lands with different names; an opponent chooses two for my graveyard, the rest enter tapped');
+row('Elemental Teachings (Island, Mountain, Swamp, Plains in library): two to the graveyard, two onto the battlefield tapped', () => {
+  const H = mk({ me: ['Elemental Teachings', 'Island', 'Mountain', 'Swamp', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ls = ['Island', 'Mountain', 'Swamp', 'Plains'].map(n => H.put('me:' + n, 'library')); H.settle();
+  H.cast('me:Elemental Teachings', { keepTurn: true, pool: ['G', 'C', 'C', 'C', 'C'] }); H.settle();
+  const gy = ls.filter(o => o.zone === 'graveyard'), bf = ls.filter(o => o.zone === 'battlefield');
+  check('two in the graveyard, two on the battlefield tapped', gy.length === 2 && bf.length === 2 && bf.every(o => o.tapped), [gy.map(o => o.def.name), bf.map(o => o.def.name + (o.tapped ? ' (T)' : '')), H.log(/Teachings|chooses/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Deadly Cover-Up: "As an additional cost to cast this spell, you may collect evidence 6. / Destroy all creatures. If evidence was
+// collected, exile a card from an opponent's graveyard. Then search its owner's graveyard, hand, and library for any number of cards with
+// that name and exile them. That player shuffles, then draws a card for each card exiled from their hand this way." (read/search_library.js
+// sameRef / whose 'exiledNow', drawHand))
+console.log('Deadly Cover-Up: evidence collected; a card exiled from an opponent\'s graveyard, every copy of it in their zones exiled; they draw for each from hand');
+row('Deadly Cover-Up (Craw Wurm in my graveyard for evidence): op\'s Shock exiled from graveyard; the copies in hand and library too; op draws 1', () => {
+  const H = mk({ me: ['Deadly Cover-Up', 'Craw Wurm', 'Hill Giant'], op: ['Shock', 'Shock', 'Shock'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Craw Wurm', 'graveyard'); const hg = H.put('me:Hill Giant');
+  const s1 = H.put('op:Shock', 'graveyard'), s2 = H.put('op:Shock', 'hand'), s3 = o.you.library.find(x => x.def.name === 'Shock'); H.settle();
+  const shocks = [s1, s2, s3], h0 = o.you.hand.length;
+  H.cast('me:Deadly Cover-Up', { keepTurn: true, pool: ['B', 'B', 'C', 'C', 'C'] }); H.settle();
+  check('all creatures destroyed', hg.zone === 'graveyard', hg.zone);
+  check('three Shocks exiled', shocks.every(x => x.zone === 'exile'), [shocks.map(x => x.zone), H.log(/Cover-Up|exile|Shock/i, 8)]);
+  check('op drew 1 for the one exiled from hand', o.you.hand.length === h0, [o.you.hand.length, h0, H.log(/draws/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

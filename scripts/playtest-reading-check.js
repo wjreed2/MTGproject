@@ -387,10 +387,22 @@ function notATarget(e, a) {
     // Mastery): read with the search before it (read/search_library.js oppGive, effects.js: the searcher chooses the opponent as
     // it resolves), never a target. Proven: scripts/sim-part-e2-test.js (three seats, the alternative cost paid and not).
     if (e.op === 'search_library' && /\bunder an opponent'?s control\b/i.test(String(e.text || '')) && !/\btarget\b/i.test(String(a.text || ''))) { const s0 = (b.effects || []).find(y => y && y.op === 'search_library'); const rd = s0 && require(path.join(ROOT, 'engine2', 'sim', 'read', 'search_library')).read(s0, b, {}); return !!rd && !rd.unread && !!rd.oppGive; }
+    // e2 (18 Dec): "That player shuffles, then draws a card for each card exiled from their hand this way" (Deadly Cover-Up): the
+    // search before it draws for the player whose card it exiled (read/search_library.js drawHand, whose 'exiledNow'), never a
+    // target. Proven: scripts/sim-part-e2-test.js (three seats, a copy in hand: one card drawn).
+    if (e.op === 'draw' && /^that player shuffles, then draws a card for each card exiled from their hand this way\.?$/i.test(String(e.text || '').trim())) { const xs = []; const fl = ys => { for (const y of ys || []) if (y) { xs.push(y); fl(y.sub); } }; fl(b.effects); const s0 = xs.find(y => y.op === 'search_library'); const rd = s0 && require(path.join(ROOT, 'engine2', 'sim', 'read', 'search_library')).read(s0, b, {}); return !!rd && !rd.unread && !!rd.drawHand; }
+    // e2 (18 Dec): "An opponent chooses two of those cards. Put the chosen cards into your graveyard and the rest onto the battlefield
+    // tapped" (Elemental Teachings): read with the search before it (read/search_library.js oppSplit anyOpp: an opponent chosen as it
+    // resolves), never a target. Proven: scripts/sim-part-e2-test.js (three seats).
+    if (/\ban opponent chooses (?:one|two|three|four|five) of (?:them|those cards)\b/i.test(String(a.text || '')) && !/\btarget\b/i.test(String(a.text || ''))) { const s0 = (b.effects || []).find(y => y && y.op === 'search_library'); const rd = s0 && require(path.join(ROOT, 'engine2', 'sim', 'read', 'search_library')).read(s0, b, {}); return !!rd && !rd.unread && rd.to === 'oppSplit' && !!rd.oppSplit && !!rd.oppSplit.anyOpp; }
     // e2 (17 Dec): "Clash with an opponent." (Research the Deep): read/reveal.js form 'clash', Game#clash chooses the opponent
     // as it resolves (701.30, the person asked: chooseNamedOpp), never a target. Proven: scripts/sim-part-e2-test.js (three seats).
     if (e.op === 'reveal' && /\bclash with an opponent\b/i.test(String(e.text || ''))) { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'reveal')).read(x, b, {}); return !!rd && !rd.unread && rd.form === 'clash'; }
     if (a.kind === 'static' && /\b(?:creatures?|permanents?|lands?|artifacts?) enchanted player controls\b/i.test(String(a.text || '')) && !/\btarget\b/i.test(String(a.text || ''))) return true;
+    // e2 (18 Dec): the same for "Spells with the chosen name enchanted player casts cost {2} more to cast" (Curse of Silence): read/restriction.js
+    // spell_tax enchanted (Table#locksOn: the enchanted player only). Proven: scripts/sim-part-e2-test.js (three seats).
+    if (a.kind === 'static' && /\bspells with the chosen name enchanted player casts cost \{\d+\} more to cast\b/i.test(String(a.text || '')) && !/\btarget\b/i.test(String(a.text || ''))) return true;
+
     if (e.op === 'create_token' && a.kind === 'triggered' && /^whenever (?:this creature|~) attacks, for each opponent, you create [^.]*\btoken that'?s tapped and attacking that opponent\.?$/i.test(String(a.text || '').trim())) { const rd = RCT.read(x, b, {}); return !!rd && !rd.unread && !!rd.attacking; }
     if (e.op === 'create_token') { const rd = RCT.read(x, b, {}); return !!rd && !rd.unread && !!rd.copy && rd.copy.eachOpp === 'attacking' && /\bfor each opponent\b[^.]*\battacking that opponent\b/i.test(String(a.text || '')); }
     // T202: "choose an opponent at random. ~ deals damage … to that player or a planeswalker that player controls" (Vial Smasher):

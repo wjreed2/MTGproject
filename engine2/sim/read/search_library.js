@@ -690,7 +690,17 @@ function read(e, a, def, done) {
     // which card "that card" is: a dies trigger's creature (Remembrance: 'evt'); the card or spell an earlier step of the same
     // ability exiled, destroyed or countered (Splinter, Surgical Extraction, Counterbore: 'done'); each card it exiled (Reap
     // Intellect: 'all'). A card revealed from hand (Infernal Tutor) is not on record: unread.
-    if (!rd.unread && rd.find && rd.find.sameName) {
+    // e2 (Deadly Cover-Up): "… exile a card from an opponent's graveyard. Then search its owner's graveyard, hand, and library for any
+    // number of cards with that name and exile them. That player shuffles, then draws a card for each card exiled from their hand
+    // this way.": the name and the player are the exiled card's (effects.js sameRef / whose 'exiledNow'); the draw is this search's
+    if (!rd.unread && rd.find && rd.find.nameOf === 'chosen' && /\bexile a card from an opponent'?s graveyard\. then search its owner'?s graveyard, hand, and library for any number of cards with that name and exile them\b/.test(at)) {
+      delete rd.find.nameOf; rd.find.sameName = true; rd.sameRef = 'exiledNow'; rd.whose = 'exiledNow'; rd.to = 'exile'; rd.toWhose = 'owner'; rd.shuffle = true;
+      if (/\bthat player shuffles, then draws a card for each card exiled from their hand this way\b/.test(at)) {
+        rd.drawHand = true;
+        for (const x of all) if (x && x.op === 'draw' && /^that player shuffles, then draws a card for each card exiled from their hand this way\.?$/i.test(String(x.text || '').trim())) { Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' }; }
+      }
+    }
+    if (!rd.unread && rd.find && rd.find.sameName && rd.sameRef !== 'exiledNow') {
       const before = all.slice(0, all.indexOf(e));
       if (rd.find.sameName === 'target') rd.sameRef = 'target';
       else if (/^whenever [^,]*\bcreature\b[^,]*\bdies\b/.test(at)) rd.sameRef = 'evt';
@@ -743,7 +753,9 @@ function read(e, a, def, done) {
       // and the rest into your hand. Then shuffle.": an opponent the controller picks as it resolves (oppSplit.anyOpp), as above
       // (T326 Threats Undetected: "… Shuffle the chosen cards into your library and put the rest into your hand.": chosen 'library')
       const os3 = !rd.unread && rd.to == null && rd.reveal && i >= 0 && (/^an opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))\. put the chosen cards? into your (hand|graveyard) and the rest into your (hand|graveyard)\.(?: then shuffle\.?)?$/.exec(lj)
-        || (m => m && [m[0], m[1], 'library', 'hand'])(/^an opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))\. shuffle the chosen cards? into your library and put the rest into your hand\.?$/.exec(lj)));
+        || (m => m && [m[0], m[1], 'library', 'hand'])(/^an opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))\. shuffle the chosen cards? into your library and put the rest into your hand\.?$/.exec(lj))
+        // e2 (Elemental Teachings): "… Put the chosen cards into your graveyard and the rest onto the battlefield tapped, then shuffle."
+        || (m => m && [m[0], m[1], 'graveyard', 'battlefield_tapped'])(/^an opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))\. put the chosen cards? into your graveyard and the rest onto the battlefield tapped, then shuffle\.?$/.exec(lj)));
       if (os3 && os3[2] !== os3[3]) { rd.to = 'oppSplit'; rd.oppSplit = { n: numOf(os3[1]), chosen: os3[2], rest: os3[3], anyOpp: true }; rd.shuffle = true;
         const xs = []; const fl = ys => { for (const y of ys || []) if (y) { xs.push(y); fl(y.sub); } }; fl(a && a.effects);
         for (const x of xs) if (x !== e && x.op !== 'reveal' && x.op !== 'branch') { Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' }; }

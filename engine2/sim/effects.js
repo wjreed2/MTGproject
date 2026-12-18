@@ -747,6 +747,8 @@ function selfOnlyGood(it) {
   const effs = it && it.obj && it.obj.def ? (it.obj.def.statics || []).flatMap(r => r.a.effects || []) : [];
   return effs.length > 0 && effs.every(e => e && SELF_GOOD.has(e.op) && !(e.target && e.target.n_targets) && (!e.target || !e.target.who || e.target.who === 'you'));
 }
+/** e2 (Deadly Cover-Up): the card the step before exiled (ctx.exiled, else the exiled one of ctx.last). */
+const exiledNowOf = ctx => (ctx.exiled || []).slice(-1)[0] || (ctx.last || []).filter(o => o && o.def && o.zone === 'exile').slice(-1)[0] || null;
 function thatCopyWorth(h, it) {
   if (!it || !it.obj || !h.table) return null;
   const effs = (it.obj.def.statics || []).flatMap(r => r.a.effects || []);
@@ -6671,6 +6673,9 @@ const OPS = {
       // drawSeats 'controller' does; before, the destroyed land's controller never searched)
       if ((ctx.phantom && !ctx.removed && !ctx.thatController) || !h) return false;
       libs = h.eliminated ? [] : [h];
+    } else if (rd.whose === 'exiledNow') {   // e2 (Deadly Cover-Up): the owner of the card the step before exiled
+      const o = exiledNowOf(ctx), h = o && T ? T.games.find(x => x.you.exile.includes(o)) : null;
+      libs = h && !h.eliminated ? [h] : [];
     } else if (rd.whose === 'that') {
       const h = ctx.thatController || (ctx.removed && ctx.removed.home) || (ctx.tpNow && (ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game)) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.thatOpp && g.thatOpp.game)
         || (ctx.trigger && ctx.evt && ctx.evt.controller !== 'opp' ? g : null);   // "that player" of a trigger on this player's own event (Maralen: their draw step)
@@ -6678,7 +6683,8 @@ const OPS = {
     } else return skip(g, ctx, 'search: whose library');
     // "that card" of a same-name search (read/search_library.js rd.sameRef), taken before this search's own ctx.last
     const prior = (ctx.last || []).slice();
-    const sameRef = rd.sameRef === 'target' ? ctx.sameTarget : rd.sameRef === 'evt' ? ctx.evt && ctx.evt.obj : rd.sameRef === 'done' ? ctx.removed || (ctx.countered && ctx.countered.obj) || prior[0] : null;
+    const sameRef = rd.sameRef === 'exiledNow' ? exiledNowOf(ctx) : rd.sameRef === 'target' ? ctx.sameTarget : rd.sameRef === 'evt' ? ctx.evt && ctx.evt.obj : rd.sameRef === 'done' ? ctx.removed || (ctx.countered && ctx.countered.obj) || prior[0] : null;
+    const hand0 = rd.drawHand ? new Map(libs.map(h => [h, h.you.hand.slice()])) : null;   // (e2 Deadly Cover-Up: the cards in hand before)
     ctx.last = []; let did = false, searchers = 0;
     for (const lib of libs) {
       const who = rd.searcher === 'you' ? g : lib;
@@ -6861,7 +6867,7 @@ const OPS = {
           pickd = [...new Set(pickd)].filter(o => picks.includes(o)).slice(0, k);
           for (const o of picks) if (pickd.length < k && !pickd.includes(o)) pickd.push(o);
           if (picks.length) g.note(`    ${ch.name} chooses ${pickd.map(o => o.def.name).join(', ') || 'nothing'} (to ${rd.oppSplit.chosen}); the rest to ${rd.oppSplit.rest}`);
-          for (const o of picks) put(o, pickd.includes(o) ? rd.oppSplit.chosen : rd.oppSplit.rest, false);
+          for (const o of picks) { const w = pickd.includes(o) ? rd.oppSplit.chosen : rd.oppSplit.rest; put(o, w === 'battlefield_tapped' ? 'battlefield' : w, w === 'battlefield_tapped'); }   // (e2 Elemental Teachings: the rest onto the battlefield tapped)
         }
       }
       else if (rd.to === 'randDiff') {
@@ -6887,6 +6893,8 @@ const OPS = {
       ctx.searchDid = ctx.searchDid || picks.length > 0;
       lib.flush && lib !== g && lib.flush();
     }
+    // e2 (Deadly Cover-Up): "That player shuffles, then draws a card for each card exiled from their hand this way"
+    if (hand0) for (const [h, hs] of hand0) { const n = hs.filter(o => o.zone === 'exile').length; if (n > 0 && !h.eliminated) { h.note(`    ${h.name} draws ${n}`); h.draw(n); } }
     if (rd.whose === 'opps' || rd.whose === 'each') ctx.searchers = ctx.tempted = searchers;
     thatManyNext(ctx, ctx.last.length);   // (T326: "search … exile them, then create that many …" (Myr Incubator): the cards found)
     return did;
