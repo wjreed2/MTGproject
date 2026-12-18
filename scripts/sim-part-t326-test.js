@@ -18387,5 +18387,22 @@ row('Tocasia: a creature taps to surveil 1', () => {
   check('Gray Ogre tapped; the top card looked at (surveil)', og.tapped && /surveil/i.test(H.log(/surveil/i, 3).join(' ')), [og.tapped, fo.zone, H.log(/Gray Ogre|surveil|Forest/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Reason // Believe: Believe (aftermath) "Look at the top card of your library. You may put it onto the battlefield if it's a creature card.
+// If you don't, put it into your hand." (read/draw.js: the wordless draw is that card to the hand, not a draw))
+console.log('Reason // Believe: Believe from the graveyard: a creature on top enters; a land on top goes to the hand (no card drawn)');
+for (const top of ['Hill Giant', 'Forest']) row(`Believe with ${top} on top`, () => {
+  const H = mk({ me: ['Reason // Believe', 'Hill Giant', 'Forest', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const rb = H.put('me:Reason // Believe', 'graveyard');
+  const tc = H.put('me:' + top, 'library'); const L = g.you.library; L.splice(L.indexOf(tc), 1); L.unshift(tc);
+  const next = L[1]; H.settle(); H.t.active = g;
+  for (const m of ['G', 'C', 'C', 'C', 'C']) g.you.pool.push(m);
+  const info = g.castable(rb, 'back');
+  check('Believe castable from the graveyard', !!info);
+  if (info) { g.cast(rb, Object.assign({ mode: 'back' }, info)); g.you.pool.length = 0; H.settle(); }
+  if (top === 'Hill Giant') check('Hill Giant onto the battlefield', tc.zone === 'battlefield' || g.bf.some(o => o.def.name === 'Hill Giant'), [tc.zone, H.log(/Believe|Hill Giant|hand/i, 6)]);
+  else check('the Forest into my hand; the next card still on top (no draw)', tc.zone === 'hand' && g.you.library[0] === next, [tc.zone, g.you.library[0] === next, H.log(/Believe|Forest|hand|draw/i, 6)]);
+  check('Believe exiled', rb.zone === 'exile', rb.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
