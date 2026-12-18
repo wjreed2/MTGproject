@@ -19434,5 +19434,21 @@ for (const [ai, pay] of [[true, true], [false, true], [false, false]]) row(`Kata
   check('hand: one card drawn (the discard, when not paid, took it back)', g.you.hand.length - h0 === (pay ? 1 : 0), [h0, g.you.hand.length]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('First Day of Class: whenever a creature you control enters this turn, put a +1/+1 counter on it and it gains haste until end of turn; learn');
+for (const ai of [true, false]) row(`First Day of Class (${ai ? 'AI' : 'person'})`, () => {
+  const H = mk({ me: ['First Day of Class', 'Hill Giant', 'Llanowar Elves'], op: ['Grizzly Bears'], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.settle();
+  H.cast('me:First Day of Class', { pool: ['R', 'C'] });
+  const hg = H.put('me:Hill Giant'); H.settle();
+  check('Hill Giant entered: a +1/+1 counter and haste', (hg.counters || {})['+1/+1'] === 1 && g.hasKw(hg, 'haste'), [hg.counters, g.hasKw(hg, 'haste'), H.log(/First Day|counter|haste/i, 6)]);
+  const ob = H.put('op:Grizzly Bears'); H.settle();
+  check("an opponent's creature entering: nothing", !((ob.counters || {})['+1/+1'] > 0));
+  H.turn('op', {});
+  check('next turn: haste gone, the counter stays', !g.hasKw(hg, 'haste') && (hg.counters || {})['+1/+1'] === 1);
+  const le = H.put('me:Llanowar Elves'); H.settle();
+  check('a creature entering on a later turn: no counter', !((le.counters || {})['+1/+1'] > 0));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

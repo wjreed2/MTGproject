@@ -589,7 +589,7 @@ function buildDef(entry) {
   { const W = /^(whenever (?:a|an|another) [a-z ]+? this turn), (.+)$/i;
     const fix = es => { for (let i = 0; i < (es || []).length; i++) { const e = es[i]; if (!e) continue;
       for (const k of ['sub', 'then', 'else']) if (Array.isArray(e[k])) fix(e[k]);
-      const m = !e.condition && e.op !== 'branch' && e.op !== 'modal' && W.exec(String(e.text || '').trim());
+      const m = !e.condition && !['branch', 'modal', 'grant_ability', 'repeat_for_each'].includes(e.op) && !(e.sub || []).length && W.exec(String(e.text || '').trim());   // (a grant of a turn trigger reads its own head: read/grant_ability.js turn_trigger)
       if (m && require('./read/branch').read({ text: m[1] }).k === 'turn_when') es[i] = Object.assign({}, e, { condition: { text: m[1].charAt(0).toUpperCase() + m[1].slice(1) }, text: m[2].charAt(0).toUpperCase() + m[2].slice(1) }); } };
     for (const a of def.abilities || []) if (a && a.kind !== 'triggered' && Array.isArray(a.effects) && /\bwhenever (?:a|an|another) [a-z ]+? this turn, /i.test(String(a.text || ''))) fix(a.effects); }
   // T326 (The Cloning of Shredder): a Saga's reminder "(As this Saga enters and after your draw step, add a lore counter. Sacrifice
