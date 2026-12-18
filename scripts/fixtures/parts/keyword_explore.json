@@ -373,13 +373,13 @@
   },
   {
    "card": "Deadeye Tracker",
-   "variation": "keyword:explore tail: an 'explores' wording no reader reads is unread and the lock keeps the card out of verified",
+   "variation": "keyword:explore: '<an activated effect>. This creature explores.' is read (T326 batch K: the effects before it stay; played in scripts/sim-part-t326-test.js)",
    "text": "",
    "steps": [
     {
      "expect": {
-      "keyword:explore unread": "kw:Deadeye Tracker:explore:unread",
-      "words:keyword:explore": "part:Deadeye Tracker:explore:has"
+      "keyword:explore read": "kw:Deadeye Tracker:explore:read",
+      "no words:keyword:explore": "part:Deadeye Tracker:explore:not"
      }
     }
    ]
