@@ -1475,6 +1475,9 @@ function makeHumanPilot(D) {
       const i = D.pickOne({ what: 'life_order', card: null, text: 'Your life changes: which replacement first?', options: opts, dflt: Math.max(0, outs.indexOf(best)) });
       return outs[i] || best;
     },
+    chooseShapePick(g, src, labels, targets, dflt) {
+      return D.pickOne({ card: src, text: `${src ? src.def.name : 'It'}: ${(targets || []).map(o => o.def.name).join(', ')} becomes which?`, options: labels.slice(), dflt });
+    },
     chooseKeyword(g, src, opts, targets) {
       const dflt = ai.chooseKeyword(g, src, opts, targets);
       const i = D.pickOne({ card: src, text: `${src.def.name}: which keyword for ${(targets || []).map(o => o.def.name).join(', ')}?`, options: opts.slice(), dflt: Math.max(0, opts.indexOf(dflt)) });

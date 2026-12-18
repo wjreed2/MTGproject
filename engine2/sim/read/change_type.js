@@ -599,6 +599,24 @@ function loseShape(e, a, def) {
     if (m && (!m[1] || KWS.includes(m[1]))) return { scope: { k: 'host' }, dur: { k: 'static' }, sp: { loseAbilities: true, kws: m[1] ? [m[1]] : null, harm: true } };
   }
   if (!s) return null;
+  // T326 (Mercurial Transformation): "Until end of turn, target <permanent> loses all abilities and becomes your choice of a <A> or a
+  // <B>": one shape, the loss and either description (sp.pickOf, chosen as it resolves: effects.js shapeOp, pilot.chooseShapePick);
+  // the data's modal of the two descriptions is this reading's (rdBy)
+  { const m = /^(until end of turn, target [a-z ]+? loses all abilities and becomes) your choice of (an? [a-z0-9 \/]+?) or (an? [a-z0-9 \/]+?)\.?$/.exec(lc(s).trim());
+    const md = m && (a.effects || []).find(x => x && x.op === 'modal' && x.modes && (x.modes.options || []).length === 2);
+    if (m && md) {
+      let ra = null, rb = null;
+      try { ra = readClause(m[1] + ' ' + m[2], quotes, Object.assign({}, e, { becomes: null }), a, def, m[1] + ' ' + m[2]); rb = readClause(m[1] + ' ' + m[3], quotes, Object.assign({}, e, { becomes: null }), a, def, m[1] + ' ' + m[3]); } catch (_) { ra = rb = null; }
+      const ok = r => r && r.sp && r.sp.loseAbilities && r.scope && r.scope.k === 'target' && r.dur && r.dur.k === 'eot' && (r.sp.types || r.sp.subs) && r.sp.pt;
+      if (ok(ra) && ok(rb)) {
+        try { Object.defineProperty(md, 'rdBy', { value: 'change_type', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+        for (const o of md.modes.options) for (const x of [].concat(o)) if (x && OPS.has(x.op)) put(x, { form: 'by', by: 'choice_of', _t: (a.text || '').length });
+        const desc = x => x.replace(/^an? /, '');
+        const ptOf = (r, w) => { const q = /\bbase power and toughness (\d+)\/(\d+)$/.exec(w); return q ? Object.assign({}, r.sp, { pt: { p: +q[1], t: +q[2] } }) : null; };   // (each its own size: the data's first set_pt is not the second's)
+        const sa = ptOf(ra, m[2]), sb = ptOf(rb, m[3]);
+        if (sa && sb) return { scope: ra.scope, dur: ra.dur, sp: Object.assign({}, sa, { harm: true, pickOf: [Object.assign({}, sa, { label: desc(m[2]) }), Object.assign({}, sb, { label: desc(m[3]) })] }) };
+      }
+    } }
   readAbility(a, def);
   const sib = []; walk(a.effects, x => { if (x !== e && OPS.has(x.op) && x.rd && x.rd.form === 'shape' && x.rd.sp.loseAbilities) sib.push(x); });
   if (sib.length) return { part: true };

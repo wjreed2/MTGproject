@@ -21273,5 +21273,35 @@ row("Skyseer's Chariot: the AI names something as it enters", () => {
   check('a nonland name chosen', !!ch && !!ch.chosenName, [ch && ch.chosenName, H.log(/Chariot|name/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Mercurial Transformation: until end of turn, loses all abilities and becomes a 1/1 Frog or a 4/4 Octopus, chosen on resolution');
+const mtCh = (H, o) => { const h = o.home || H.G('me'); h.dirty(); const c = h.chars(o); return { pt: c.power + '/' + c.toughness, subs: (o.def.subtypes || []).join(','), cols: (c.colors || o.def.colors || []).join(''), kws: [...c.keywords] }; };
+row("Mercurial Transformation, AI, on an opponent's Serra Angel: a blue 1/1 Frog with no flying until end of turn", () => {
+  const H = mk({ me: ['Mercurial Transformation'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const sa = H.put('op:Serra Angel'); H.settle();
+  const r = H.cast('me:Mercurial Transformation', { pool: ['U', 'U'], aim: sa }); H.settle();
+  const c = mtCh(H, sa);
+  check('cast', !!r, H.log(/Mercurial|chooses/i, 4));
+  check('1/1 Frog, blue, no flying or vigilance', c.pt === '1/1' && /Frog/.test(c.subs) && c.cols === 'U' && !c.kws.includes('flying') && !c.kws.includes('vigilance'), c);
+  H.turn('op');
+  const c2 = mtCh(H, sa);
+  check('back to a 4/4 flying Angel next turn', c2.pt === '4/4' && c2.kws.includes('flying'), c2);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Mercurial Transformation on a noncreature (Sol Ring): becomes a creature and loses its mana ability', () => {
+  const H = mk({ me: ['Mercurial Transformation'], op: ['Sol Ring'], op2: [] }, { ai: true, cards });
+  const sr = H.put('op:Sol Ring'), go = H.G('op'); H.settle();
+  H.cast('me:Mercurial Transformation', { pool: ['U', 'U'], aim: sr }); H.settle();
+  check('Sol Ring is a 1/1 creature', go.isCreature(sr) && mtCh(H, sr).pt === '1/1', mtCh(H, sr));
+  check('no mana from Sol Ring', !go.sources().some(s => s.obj === sr && (s.units || []).length), go.sources().filter(s => s.obj === sr).map(s => s.units));
+});
+row('Mercurial Transformation, a person: chooses Octopus for an opponent\'s Serra Angel', () => {
+  const H = mk({ me: ['Mercurial Transformation'], op: ['Serra Angel'], op2: [] }, { ai: false, cards });
+  const sa = H.put('op:Serra Angel'); H.settle();
+  H.ans.word = 1;
+  H.cast('me:Mercurial Transformation', { pool: ['U', 'U'], aim: sa }); H.settle();
+  const c = mtCh(H, sa);
+  check('asked which', H.asked.some(q => /becomes which/.test(String(q))), H.asked);
+  check('a 4/4 Octopus', c.pt === '4/4' && /Octopus/.test(c.subs), c);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

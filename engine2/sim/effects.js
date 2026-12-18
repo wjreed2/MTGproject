@@ -11416,6 +11416,16 @@ function shapeOp(g, e, ctx, rdOver) {
     return NaN;
   };
   let one = sp;
+  // T326 (Mercurial Transformation; read/change_type.js loseShape sp.pickOf): "your choice of A or B", chosen as it resolves (608.2d):
+  // the AI shrinks another player's permanent (the smaller) and grows its own (the larger); a person is asked
+  if (sp.pickOf) {
+    const size = x => (x.pt ? (+x.pt.p || 0) + (+x.pt.t || 0) : 0), foreign = objs.some(o => g.isForeign(o));
+    const dflt = sp.pickOf.map((x, i) => [x, i]).sort((p, q) => (foreign ? size(p[0]) - size(q[0]) : size(q[0]) - size(p[0])))[0][1];
+    const k = g.pilot.chooseShapePick ? g.pilot.chooseShapePick(g, src, sp.pickOf.map(x => x.label), objs, dflt) : dflt;
+    const pick = sp.pickOf[sp.pickOf[k] ? k : dflt];
+    one = Object.assign({}, pick); delete one.label;
+    g.note(`    ${cardName(ctx)}: chooses ${pick.label}`);
+  }
   if (sp.chosenLand) { const ty = ctx.chosenLandType; if (!ty) return false; one = Object.assign({}, sp, { subs: { set: [ty], kind: 'land' } }); }   // the type chosen as it resolves
   // P23b: the choice the change names (read/change_type.js): the source's as it entered ('src'), the one this ability made
   // just before ('that': ctx), or one made now as it resolves ('pick', 608.2d; the person is asked through human.js)
@@ -11441,7 +11451,7 @@ function shapeOp(g, e, ctx, rdOver) {
     }
     one = Object.assign({}, one, { chosen: null, chosenC: null, chosenL: null });
   }
-  if (sp.pt) { const p = lock(sp.pt.p), t = lock(sp.pt.t); if (Number.isNaN(p) || Number.isNaN(t)) return skip(g, ctx, e.op + ': amount not read: ' + JSON.stringify(sp.pt)); one = Object.assign({}, one, { pt: { p, t } }); }
+  if (one.pt) { const p = lock(one.pt.p), t = lock(one.pt.t); if (Number.isNaN(p) || Number.isNaN(t)) return skip(g, ctx, e.op + ': amount not read: ' + JSON.stringify(one.pt)); one = Object.assign({}, one, { pt: { p, t } }); }   // (T326: one, the description picked, sp.pickOf)
   const d = rd.dur;
   const until = d.k === 'eot' ? 'eot' : d.k === 'next_turn' ? 'next_turn' : d.k === 'while_src' ? { k: 'while_src', src, entry: (src && src.bfEntries) || 0, home: (src && src.home) || g } : d.k === 'while_counter' ? { k: 'while_counter', kind: d.kind } : d.k === 'while_tapped' ? { k: 'while_tapped', src, entry: (src && src.bfEntries) || 0 } : 'perm';
   if (until.k === 'while_src' && !(src && src.zone === 'battlefield')) return false;
