@@ -6417,6 +6417,15 @@ const OPS = {
     const rd = e.rd || RSL.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'search: ' + rd.unread);
     if (rd.form === 'part') return !ctx.announcing && !!ctx.searchDid;
+    if (rd.form === 'revealed_to') {   // T326 (Thunderous Debut; read/search_library.js): the cards its reveal picked to that zone, then shuffle
+      if (ctx.announcing) return false;
+      const ps = (ctx.revealPicks || []).filter(o => o.zone === 'library' && g.you.library.includes(o));
+      for (const o of ps) g.move(o, rd.to);
+      if (ps.length) g.note(`    puts ${ps.map(o => o.def.name).join(', ')} ${rd.to === 'battlefield' ? 'onto the battlefield' : 'into hand'}`);
+      ctx.last = ps; ctx.revealPicks = [];
+      g.shuffle(g.you.library); g.dirty();
+      return ps.length > 0;
+    }
     if (rd.form === 'collision') {   // T326 (Collision of Realms; read/search_library.js): each owner of a nontoken creature the tuck took
       if (ctx.announcing) return false;
       const games = (g.table ? g.table.games : [g]).filter(h => h && !h.eliminated && !h.over), i = Math.max(0, games.indexOf(g)), order = games.slice(i).concat(games.slice(0, i));
@@ -12178,6 +12187,16 @@ function peek(g, e, ctx) {
   if (rd.form === 'exile_until') return ctx.announcing ? false : exileUntilTheirs(g, e, rd, ctx);   // T177: Tibalt's Trickery
   if (rd.form === 'duel') return duelReveal(g, e, rd, ctx);   // T217: Keen Duelist, Parker Luck
   if (rd.form === 'pick') return ctx.announcing ? false : pickLooked(g, e, Object.assign({}, rd, { form: rd.pick, may: rd.pickMay }), ctx);
+  if (rd.form === 'pick_reveal') {   // T326 (Thunderous Debut; read/reveal.js): up to k of the type among the top n, revealed; the put after it moves them
+    if (ctx.announcing) return false;
+    const seen = g.you.library.slice(0, rd.n); g.looked(seen, 'library', g);
+    const cands = seen.filter(o => o.def.types.has(rd.type)).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0));
+    const picks = (g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, cands, rd.k, null, `Reveal up to ${rd.k} ${rd.type} cards`) || []).filter(o => cands.includes(o)) : cands).slice(0, rd.k);
+    if (picks.length) g.revealed(picks, 'library');
+    g.note(`    looks at ${seen.length}${picks.length ? ', reveals ' + picks.map(o => o.def.name).join(', ') : ', reveals nothing'}`);
+    ctx.revealPicks = picks; ctx.revealed = picks;
+    return true;
+  }
   if (rd.form === 'convoke_pick') {   // T326 (Knight-Errant of Eos; read/reveal.js): of the cards the look saw, up to k of the type with mana value <= the convoke count, to hand; shuffle
     if (ctx.announcing) return false;
     const X = ctx.src && Array.isArray(ctx.src.convokedWith) ? ctx.src.convokedWith.length : 0;

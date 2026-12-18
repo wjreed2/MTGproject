@@ -17575,5 +17575,19 @@ for (const hi of [true, false]) row(`Dwarven Driller: opponent at ${hi ? 40 : 5}
   else check('Forest destroyed, no damage', fo.zone === 'graveyard' && o.you.life === 5, [fo.zone, o.you.life, H.log(/Driller|damage|destroy/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Thunderous Debut: bargain; "Look at the top twenty cards … reveal up to two creature cards … If this spell was bargained, put the
+// revealed cards onto the battlefield. Otherwise, … into your hand. Then shuffle." (read/reveal.js pick_reveal; search_library revealed_to))
+console.log("Thunderous Debut: bargained with a Treasure: Craw Wurm and Hill Giant onto the battlefield; unbargained: into hand");
+for (const bg of [true, false]) row(`Thunderous Debut ${bg ? 'bargained: the two creatures onto the battlefield' : 'not bargained: the two creatures into hand'}`, () => {
+  const H = mk({ me: ['Thunderous Debut', 'Craw Wurm', 'Hill Giant', 'Forest', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const n of ['Craw Wurm', 'Hill Giant']) { const o = H.find('me:' + n); if (o.zone !== 'library') g.move(o, 'library'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.splice(5, 0, o); }
+  if (bg) g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }));
+  H.settle();
+  H.cast('me:Thunderous Debut', { keepTurn: true, pool: ['G', 'G', 'C', 'C', 'C', 'C', 'C', 'C'] });
+  const zone = bg ? g.bf : g.you.hand, got = ['Craw Wurm', 'Hill Giant'].filter(n => zone.some(o => o.def.name === n));
+  check(bg ? 'both onto the battlefield, the Treasure gone' : 'both into hand', got.length === 2 && (!bg || !g.bf.some(o => o.def.name === 'Treasure')), [got, H.log(/Debut|bargain|reveals|puts/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -130,6 +130,12 @@ function classify(e, rd, w0, at, a, def) {
   const untilOwn = e.condition && /^until (?:you reveal an? [a-z ]+? card|(?:x|two|three|four|five) land cards are revealed)$/i.test(String(e.condition.text || '').trim().replace(/\.$/, '')) && lc(e.text || w0 || "").includes(lc(e.condition.text).trim().replace(/\.$/, ""));
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); if ((form === 'until' || (form === 'by' && rd.by === 'mill')) && untilOwn) rd.condRead = true; return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // T326 (Thunderous Debut): "Look at the top twenty cards … You may reveal up to two creature cards from among them. If this spell was
+  // bargained, put the revealed cards onto the battlefield. Otherwise, put the revealed cards into your hand. Then shuffle.": the
+  // picks kept for the put after it (effects.js peek 'pick_reveal', ctx.revealPicks; read/search_library.js revealed_to)
+  { const dm = /\blook at the top (\w+) cards of your library\. you may reveal up to (one|two|three) (creature|artifact|land) cards from among them\. if this spell was bargained, put the revealed cards onto the battlefield\. otherwise, put the revealed cards into your hand\. then shuffle\b/.exec(lc(at || ''));
+    const N = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, ten: 10, twenty: 20 };
+    if (dm && N[dm[1]] && /^(?:you may )?reveal up to (?:one|two|three) [a-z]+ cards from among them$/.test(lc(w0 || '').replace(/\.$/, '').trim())) return set('pick_reveal', { n: N[dm[1]], k: N[dm[2]], type: dm[3] }); }
   // T326 (Knight-Errant of Eos): "You may reveal up to two creature cards with mana value X or less from among them, where X is the
   // number of creatures that convoked this creature. Put the revealed cards into your hand, then shuffle." after "look at the top N":
   // the picks to hand, the library shuffled (effects.js peek 'convoke_pick'; obj.convokedWith from Game#cast)
