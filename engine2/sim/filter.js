@@ -1227,6 +1227,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'speed') return g.speed || 0;   // T139: 'your speed' (Momentum Breaker)
   if (r.what === 'guessed_num') return ctx && typeof ctx.guessedNum === 'number' ? ctx.guessedNum : null;   // T326 (The Toymaker's Trap)
   if (r.what === 'cond_diff') return ctx && typeof ctx.condDiff === 'number' ? ctx.condDiff : null;   // T326 (Waking the Trolls)
+  if (r.what === 'goaded_n') return ctx && ctx.goadedAll ? new Set(ctx.goadedAll).size : 0;   // T326 (Kaima)
   if (r.what === 'self_regen_n') { const o = src || (ctx && ctx.src); if (!o) return null; const k = g.table ? g.table.turnId() : g.turnKey; return o.regenLog && o.regenLog.key === k ? o.regenLog.n : 0; }   // T326 (Spiny Starfish)
   if (r.what === 'land_gap') { const lands = h => (h.landCount ? h.landCount() : h.bf.filter(x => x.def.isLand).length), mine = lands(g); return Math.max(0, ...(g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).map(h => lands(h) - mine)); }   // T326 (Boreas Charger): the opponent chosen is the one who leads by the most
   if (r.what === 'kicked') return (src && src.kicked) || 0;   // T139: 'for each time <its name> was kicked' (Spell Contortion)

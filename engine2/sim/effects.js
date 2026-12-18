@@ -10297,7 +10297,7 @@ const OPS = {
       }
       else if (rd.form === 'all') {
         const who = rd.whose === 'that_player' ? thatP() : rd.whose === 'target_player' ? (g.thatOpp && g.thatOpp.game) || thatP() : null;
-        hit = all().filter(o => (o.home || g) !== g && whoseOk(o, who) && (!rd.suspected || o.suspected));
+        hit = all().filter(o => (o.home || g) !== g && whoseOk(o, who) && (!rd.suspected || o.suspected) && (!rd.encYourAura || all().concat(g.bf).some(x => x.attachedTo === o && x.def.isAura && (x.home || g) === g)));   // (T326 encYourAura: Kaima)
       }
       hit = hit.filter((o, i, a) => a.indexOf(o) === i);
     }

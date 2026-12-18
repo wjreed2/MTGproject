@@ -20567,5 +20567,17 @@ for (const card of ['Temur Charger', "Dragon's Eye Savants"]) row(`${card} face 
   else check("looked at op's hand", H.log(/look/i).length >= 1, H.log(/Savants|look/i, 4));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Kaima, the Fractured Calm: at my end step, goad each opposing creature enchanted by an Aura I control; a +1/+1 counter for each');
+row("Kaima: op's Hill Giant wearing my Pacifism is goaded, op's Craw Wurm is not; Kaima gets one counter", () => {
+  const H = mk({ me: ['Kaima, the Fractured Calm', 'Pacifism'], op: ['Hill Giant', 'Craw Wurm'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'); const km = H.put('me:Kaima, the Fractured Calm'); const hg = H.put('op:Hill Giant'); const cw = H.put('op:Craw Wurm'); const h2 = H.put('op2:Hill Giant');
+  const pc = H.put('me:Pacifism'); pc.attachedTo = hg; g.dirty(); H.settle();
+  H.turn('me', {});
+  check('Hill Giant goaded', !!hg.goad, hg.goad);
+  check('Craw Wurm and op2 Hill Giant not goaded', !cw.goad && !h2.goad, [cw.goad, h2.goad]);
+  check('Kaima has one +1/+1 counter', H.ctr('me:Kaima, the Fractured Calm') === 1, H.ctr('me:Kaima, the Fractured Calm'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

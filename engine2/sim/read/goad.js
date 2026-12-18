@@ -72,6 +72,8 @@ function readWords(s, xOk) {
   if (/^goad (?:it|them|that creature|those creatures)$/.test(s) || /^(?:tap|untap|put a \+1\/\+1 counter on) (?:(?:up to one )?target creature(?: [a-z' ]+)?|that creature) and goad (?:it|them)$/.test(s)
     || /^untap and goad (?:that creature|it)$/.test(s) || /^untap all attacking creatures and goad them$/.test(s)) return { form: 'it', whose: 'any', may, forever };
   // "Then goad all suspected creatures" (701.60): each suspected creature at resolution, whoever controls it (Nelly Borca)
+  // T326 (Kaima, the Fractured Calm): "goad each creature your opponents control that's enchanted by an Aura you control"
+  if (/^goad (?:all|each) creatures? your opponents control that'?s enchanted by an aura you control$/.test(s)) return { form: 'all', whose: 'opp', encYourAura: true, ownQual: true, may, forever };
   if (/^goad (?:all|each) suspected creatures?$/.test(s)) return { form: 'all', whose: 'any', suspected: true, ownQual: true, may, forever };
   if ((m = /^goad (?:all|each) creatures?(?: (.+))?$/.exec(s))) {
     const whose = whoseOf(m[1] || ''); if (!whose || whose === 'defending') return null;
