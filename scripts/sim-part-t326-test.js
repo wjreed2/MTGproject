@@ -20525,5 +20525,26 @@ for (const k of [0, 2]) row(`Spiny Starfish regenerated ${k} time(s) this turn: 
   check(k + ' tokens, 0/1', toks.length === k && toks.every(o => g.chars(o).power === 0 && g.chars(o).toughness === 1), [toks.length, H.log(/regenerat|Starfish/, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log("Tomorrow, Azami's Familiar: if I would draw, look at the top three instead; one into my hand, the rest on the bottom");
+row("Tomorrow: a draw becomes look at three, keep one, two on the bottom; library down by one", () => {
+  const H = mk({ me: ["Tomorrow, Azami's Familiar", 'Hill Giant', 'Lightning Bolt', 'Island x8'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put("me:Tomorrow, Azami's Familiar"); const L = g.you.library;
+  const t3 = L.slice(0, 3), h0 = g.you.hand.length, n0 = L.length;
+  g.draw(1); H.settle();
+  const got = g.you.hand.filter(o => t3.includes(o));
+  check('one of the top three into my hand', g.you.hand.length === h0 + 1 && got.length === 1, [g.you.hand.length - h0, got.map(o => o.def.name)]);
+  check('the other two on the bottom', L.length === n0 - 1 && t3.filter(o => o !== got[0]).every(o => L.indexOf(o) >= L.length - 2), t3.map(o => L.indexOf(o)));
+  check('looked, not drawn', H.log(/looks at the top 3 instead of drawing/).length === 1, H.log(/Tomorrow/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Tomorrow with two draws: each replaced (six cards seen, two kept)", () => {
+  const H = mk({ me: ["Tomorrow, Azami's Familiar", 'Island x12'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put("me:Tomorrow, Azami's Familiar"); const h0 = g.you.hand.length, n0 = g.you.library.length;
+  g.draw(2); H.settle();
+  check('hand +2, library -2', g.you.hand.length === h0 + 2 && g.you.library.length === n0 - 2, [g.you.hand.length - h0, n0 - g.you.library.length]);
+  check('two looks', H.log(/looks at the top 3 instead of drawing/).length === 2);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -2260,6 +2260,15 @@ class Game {
           return 'skip';
         }
         // T215: Out of the Tombs (only with an empty library): a creature card from the graveyard onto the battlefield, else the game is lost
+        if (d.effect === 'look_pick') {   // T326 (Tomorrow, Azami's Familiar): look at the top N instead; one into the hand, the rest on the bottom
+          const top = this.you.library.slice(0, d.n);
+          this.note(`    ${o.def.name}: ${this.name} looks at the top ${top.length} instead of drawing`);
+          if (!top.length) return 'skip';
+          const pick = ((this.pilot.chooseCards ? this.pilot.chooseCards(this, top, 1, 'hand', `${o.def.name}: put one of those cards into your hand`) : null) || []).find(c => top.includes(c)) || top[0];
+          this.move(pick, 'hand');
+          const L = this.you.library; for (const c of top) if (c !== pick && L.includes(c)) { L.splice(L.indexOf(c), 1); L.push(c); }
+          return 'skip';
+        }
         if (d.effect === 'regrow_or_lose') {   // T326 (Forbidden Crypt)
           const cands = this.you.graveyard.slice();
           if (!cands.length) { this.note(`    ${o.def.name}: no card to return — ${this.name} loses the game`); this.lose('could not return a card (' + o.def.name + ')'); return 'skip'; }

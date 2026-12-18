@@ -204,7 +204,12 @@ const GY = [
 // rider's words; the token may carry quoted words with their own periods)
 const RIDER = /^if (a|another) (nontoken )?(creature|permanent)( an opponent controls| you control)? would die, (?:instead exile (?:it|that card) and (create [^.]+|you gain \w+ life|put a number of [+-]\d+\/[+-]\d+ counters equal to that creature's power on ~)|exile it instead\. when you do, (?:you may pay ((?:\{\d+\})+)\. if you do, )?(create (?:[^."]|"[^"]*")+|you gain \w+ life))$/;
 const EACH_PLAY = /\beach player may play lands and cast spells from among cards they exiled with this (?:artifact|permanent) this turn\b/;
+// T326 (Tomorrow, Azami's Familiar): "If you would draw a card, look at the top three cards of your library instead. Put one of those
+// cards into your hand and the rest on the bottom of your library in any order." (Game#drawReplaced 'look_pick'; its look_at and
+// tuck are this replacement's: read/reveal.js, read/tuck.js)
+const LOOK_DRAW = /^if you would draw a card, look at the top (two|three|four|five) cards of your library instead\. put one of (?:those cards|them) into your hand and the rest on the bottom of your library in any order\.?$/;
 const DRAW = [
+  [LOOK_DRAW, m => ({ who: 'you', cond: null, may: false, effect: 'look_pick', n: ({ two: 2, three: 3, four: 4, five: 5 })[m[1]] })],
   // T215: "If you would draw a card, exile the top card of your library face down instead" (Asmodeus: the cards are exiled with it),
   // "… exile the top two cards of your library instead. You may play those cards this turn." (Eruth): Game#drawReplaced
   [/^(?:[a-z' ]+ — )?if you would draw a card, exile the top (card|two cards|three cards) of your library( face down)? instead(\. you may play (?:those cards|them|that card|it) this turn)?$/, m => ({ who: 'you', cond: null, may: false, effect: 'exile_top', n: m[1] === 'card' ? 1 : m[1] === 'two cards' ? 2 : 3, faceDown: !!m[2], play: !!m[3] })],
@@ -588,4 +593,4 @@ function readRow(row) {
   return read({ a }, def);
 }
 
-module.exports = { EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING };
+module.exports = { EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW };
