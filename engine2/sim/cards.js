@@ -1654,6 +1654,9 @@ function finishDef(def) {
     // die_roll trigger (Game aliasOf reads its head, as for Vexing Puzzlebox), the branch kept (filter.js reads "whenever you roll a N or higher" against the roll, ctx.evt)
     if (a.kind === 'static' && !a.trigger && /^whenever you roll an? \d+(?: or higher)?, /i.test(String(a.text || '').trim()) && (a.effects || []).length === 1 && a.effects[0].op === 'branch' && /^whenever you roll an? \d+(?: or higher)?$/i.test(String((a.effects[0].condition && a.effects[0].condition.text) || '').trim())) {
       a.kind = 'triggered'; a.trigger = { event: 'state_trigger', subject: { or_self: true }, controller_scope: 'you', condition: null }; }   // (filed as the data files Vexing Puzzlebox's: aliasOf reads the head)
+    // T326 (Atomwheel Acrobats): "Whenever you roll a 1 or 2, …" filed as gains_ability_word_bonus with the head as its condition: the
+    // die_roll state trigger (read/trigger_state_trigger.js oneOf)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'gains_ability_word_bonus' && /^whenever you roll an? \d+ or \d+, /i.test(String(a.text || '').trim()) && /^whenever you roll an? \d+ or \d+$/i.test(String((a.trigger.condition && a.trigger.condition.text) || '').trim())) a.trigger = { event: 'state_trigger', subject: { or_self: true }, controller_scope: 'you', condition: null };
     if (a.kind === 'triggered' && a.trigger && /\b(return|put|exile) this card from your graveyard\b/i.test(a.text || '')) { rec.gy = true; def.hasGyTrigger = true; }   // T93: exile too (Council's Deliberation, Kozilek's Return, Ugin's Binding)
     // "Enchantment creatures" is both types at once, not either.
     // (a modal ability's modes too: "target artifact creature you control" in Mirage Mockery's first mode)

@@ -18415,5 +18415,19 @@ for (const attack of [true, false]) row(`Shrewd Storyteller ${attack ? 'attacked
   check(attack ? 'one +1/+1 counter' : 'no counter', n === (attack ? 1 : 0), [n, ss.tapped, H.log(/Storyteller|counter|main/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Atomwheel Acrobats: "Whenever you roll a 1 or 2, put that many +1/+1 counters on this creature. / {2}{G}: Roll a six-sided die." filed as
+// gains_ability_word_bonus (cards.js: the die_roll state trigger, read/trigger_state_trigger.js oneOf))
+console.log('Atomwheel Acrobats: rolls until a 1 or 2 shows; each 1 or 2 puts that many +1/+1 counters on it, 3-6 none');
+row('Atomwheel Acrobats: counters equal the rolls of 1 and 2', () => {
+  const H = mk({ me: ['Atomwheel Acrobats'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const aa = H.put('me:Atomwheel Acrobats'); H.settle();
+  const rolls = [];
+  const seen = () => { rolls.length = 0; for (const l of H.log(/rolled \d/, 60)) { const m = /rolled (\d+)/.exec(l); if (m) rolls.push(+m[1]); } };
+  for (let i = 0; i < 40; i++) { H.activate('me:Atomwheel Acrobats', 0, { pool: ['G', 'C', 'C'] }); H.settle(); seen(); if (rolls.length >= 6 && rolls.some(r => r <= 2) && rolls.some(r => r > 2)) break; }
+  const want = rolls.filter(r => r <= 2).reduce((a, b) => a + b, 0);
+  check('rolls made, a 1 or 2 among them and a 3+', rolls.length >= 6 && rolls.some(r => r <= 2) && rolls.some(r => r > 2), [rolls, H.log(/./, 12)]);
+  check('+1/+1 counters = the sum of the 1s and 2s', ((aa.counters || {})['+1/+1'] || 0) === want, [rolls, aa.counters, H.log(/Atomwheel|counter|roll/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -67,6 +67,7 @@ function readEvent(t, cond, def) {
   if (/^whenever you choose a creature as your ring-bearer, /.test(t)) return { form: 'ring', hear: 'ring_tempts', bearer: true, other: false, condRead: true };
   if (/^whenever you roll one or more dice, /.test(t)) return { form: 'dice', hear: 'die_roll', some: true, condRead: true };
   if (/^whenever you roll a die's highest natural result, /.test(t)) return { form: 'dice', hear: 'die_roll', highest: true, condRead: true };
+  if ((m = /^whenever you roll an? (\d+) or (\d+), /.exec(t))) return { form: 'dice', hear: 'die_roll', oneOf: [+m[1], +m[2]], condRead: true };   // T326 (Atomwheel Acrobats: that roll, either result; fits)
   if ((m = /^whenever you roll an? (\d+) or higher, /.exec(t))) return { form: 'dice', hear: 'die_roll', min: +m[1], condRead: true };   // T326 (Monoxa, Midway Manager: the branch on these words checks the roll, filter.js)
   if ((m = /^whenever you roll an? (\d+), /.exec(t))) return { form: 'dice', hear: 'die_roll', exact: +m[1], condRead: true };   // T326 (Night Shift of the Living Dead: the branch on these words checks the roll, filter.js)
   if ((m = /^when(?:ever)? you roll a natural (\d+), /.exec(t))) return { form: 'dice', hear: 'die_roll', natural: +m[1], condRead: true };   // T326 (Critical Hit)
@@ -126,7 +127,8 @@ function fits(g, rd, evt, src) {
   if (rd.form === 'dice') {
     if (evt.controller === 'opp') return false;
     if (rd.highest) return evt.amount != null && !!evt.sides && evt.amount === evt.sides;   // a natural result (adjustments come later)
-    if (rd.natural) return evt.amount === rd.natural && !evt.planar;   // "a natural 20": the die's own face (effects.js emits the roll before any adjustment)
+    if (rd.natural) return evt.amount === rd.natural && !evt.planar;
+    if (rd.oneOf) return evt.amount != null && rd.oneOf.includes(evt.amount);   // T326 (Atomwheel Acrobats): each die with one of those results   // "a natural 20": the die's own face (effects.js emits the roll before any adjustment)
     const b = evt.batch; if (!b) return true;                                                // one or more dice: once per roll (706.2)
     b.heard = b.heard || []; if (b.heard.some(([s, r]) => s === src && r === rd)) return false; b.heard.push([src, rd]); return true;
   }
