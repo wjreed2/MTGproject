@@ -524,7 +524,11 @@ class Game {
     c.chars.set(obj.id, ch);                                   // set early: guards recursion from count-based statics
     if (obj.zone !== 'battlefield') return ch;
     // A token whose size is "the number of Spirits you control".
-    if (d.starPT) { const k = F.quantity(this, { kind: 'variable', formula: d.starPT }, { src: obj }, null); if (k != null && Number.isFinite(k)) { ch.power = ch.toughness = k; if (d.starTPlus) ch.toughness += d.starTPlus; } }   // (T216: "that number plus N")
+    // T326 batch K (Saproling Burst's token: "… each equal to the number of fade counters on Saproling Burst"): a token naming the
+    // permanent that made it (createToken madeBySrc) counts that permanent's counters, as it last existed once it has left
+    const mbm = d.starPT && obj.isToken && obj.madeBySrc && obj.madeBy && /^the number of ([a-z+/0-9-]+) counters on (.+)$/i.exec(String(d.starPT).trim());
+    if (mbm && mbm[2].toLowerCase() === String(obj.madeBy).toLowerCase() && mbm[2].toLowerCase() !== String(d.name || '').toLowerCase()) { const s = obj.madeBySrc, cs = s.zone !== 'battlefield' && s.lastCounters ? s.lastCounters : s.counters; ch.power = ch.toughness = (cs || {})[mbm[1].toLowerCase()] || 0; }
+    else if (d.starPT) { const k = F.quantity(this, { kind: 'variable', formula: d.starPT }, { src: obj }, null); if (k != null && Number.isFinite(k)) { ch.power = ch.toughness = k; if (d.starTPlus) ch.toughness += d.starTPlus; } }   // (T216: "that number plus N")
     if (obj.counters) for (const k in obj.counters) if (obj.counters[k] > 0 && KEYWORD_COUNTERS.has(k) && !(blk && blk.ctrs.has(k))) ch.keywords.add(k);   // flying counter, trample counter…
     // P/T counters (122.1a): +1/+1, -1/-1, and the older +2/+2, +1/+0, -0/-1… each kind adds its own numbers.
     let plusP = 0, plusT = 0;

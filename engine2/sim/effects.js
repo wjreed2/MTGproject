@@ -2771,6 +2771,15 @@ const OPS = {
     // T326 (read/destroy.js 'exiled_to_gy', Pull from Eternity): a target face-up card in any exile, to its owner's graveyard. The
     // AI takes an opponent's card that could still come back or be played (exiled with a permanent, playable, suspended, on an
     // adventure, plotted), the costliest; with none it does not cast it
+    // T326 batch K (read/destroy.js 'src_tokens', Saproling Burst): the tokens this source made during the stint that just ended
+    if (rd.form === 'src_tokens') {
+      if (ctx.announcing) return false;
+      const s = ctx.src, was = s && s.lki ? s.lki.moves - 1 : null;
+      if (was == null) return false;
+      const toks = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.isToken && o.madeBySrc === s && o.madeBySrcMoves === was).map(o => [h, o]));
+      let n = 0; for (const [h, o] of toks) if (h.destroy(o, rd.noRegen ? { noRegen: true } : undefined)) { n++; (ctx.died = ctx.died || []).push(o); }
+      return n > 0;
+    }
     if (rd.form === 'exiled_to_gy') {
       const games = (g.table ? g.table.games : [g]).filter(h => !h.eliminated);
       const fits = o => o.zone === 'exile' && !o.faceDown && !o.foretold;

@@ -17951,5 +17951,23 @@ row('Psionic Sliver: 2 damage to the target, 3 to itself', () => {
   check('the Sliver took 3 and died', ps.zone === 'graveyard', [ps.zone, ps.damage]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Saproling Burst: "Fading 7 / Remove a fade counter from this enchantment: Create a green Saproling creature token. It has "This
+// token's power and toughness are each equal to the number of fade counters on Saproling Burst." / When this enchantment leaves the
+// battlefield, destroy all tokens created with this enchantment. They can't be regenerated." (read/destroy.js 'src_tokens'))
+console.log('Saproling Burst: 7 fade counters; two Saprolings made (5/5 each); the enchantment destroyed: both Saprolings destroyed');
+row('Saproling Burst: its Saprolings, sized by its fade counters, die with it', () => {
+  const H = mk({ me: ['Saproling Burst'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Saproling Burst', { pool: ['G', 'C', 'C', 'C', 'C'] });
+  const sb = g.bf.find(o => o.def.name === 'Saproling Burst');
+  check('seven fade counters', !!sb && (sb.counters.fade || 0) === 7, sb && sb.counters);
+  if (!sb) return;
+  H.activate('me:Saproling Burst', 0); H.activate('me:Saproling Burst', 0);
+  const saps = g.bf.filter(o => o.isToken && o.def.name === 'Saproling');
+  check('two Saprolings, 5/5', saps.length === 2 && saps.every(o => g.chars(o).power === 5 && g.chars(o).toughness === 5), [saps.map(o => g.chars(o)), g.bf.map(o => o.def.name), sb.counters, H.log(/./, 8)]);
+  g.destroy(sb); H.settle();
+  check('both Saprolings destroyed', !g.bf.some(o => o.def.name === 'Saproling'), [g.bf.map(o => o.def.name), H.log(/Saproling/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
