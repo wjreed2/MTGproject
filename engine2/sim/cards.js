@@ -1446,6 +1446,14 @@ function finishDef(def) {
     // e2 (Zagoth Mamba): "Whenever this creature mutates, …" with no trigger in the data: the mutate event of the creature itself
     // (the shape the data gives Archipelagore's; Game aliasOf hears 'mutates' for this object only)
     if (a.kind === 'triggered' && !a.trigger && /^whenever this creature mutates, /i.test(String(a.text || '').trim())) a.trigger = { event: 'mutates', controller_scope: 'you', subject: { or_self: true } };
+    // e2 (Spectral Adversary): "… you may pay {1}{U} any number of times. When you pay this cost one or more times, put that many …,
+    // then …" filed with no branch and no condition (the whole head glued to the first effect's words): the first effect carries
+    // the reflexive condition (effects.js PAID_TIMES pays and queues the rest of the list), its own words after the head
+    if (a.kind === 'triggered' && Array.isArray(a.effects) && a.effects.length && /\byou may pay (?:\{[^}]+\})+ any number of times\. when you pay this cost one or more times, /i.test(String(a.text || ''))
+      && a.effects.every(x => x && x.op !== 'branch' && !x.condition)) {
+      const e0 = a.effects[0], t0 = String(e0.text || ''), cut = /^.*?\bwhen you pay this cost one or more times, /i.exec(t0);
+      a.effects[0] = Object.assign({}, e0, { condition: { text: 'When you pay this cost one or more times' }, text: cut ? t0.slice(cut[0].length).replace(/,\s*$/, '') : t0 });
+    }
     if (a.kind === 'triggered' && !a.trigger && /^whenever (a player|an opponent) loses the game, /i.test(String(a.text || '').trim())) {
       const who = /^whenever an opponent/i.test(String(a.text).trim()) ? 'opp' : 'any';
       a.trigger = { event: 'player_lost', controller_scope: who === 'opp' ? 'opponent' : 'any', condition: null, who };

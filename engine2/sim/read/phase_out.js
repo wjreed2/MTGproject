@@ -56,6 +56,11 @@ function readWords(e, s, def, a) {
   // e2 (Teferi's Veil): "Whenever a creature you control attacks, it phases out at end of combat.": that attacking creature, at the
   // end of this combat (effects.js: a delayed phasing, the same object still)
   if (/^it phases out at end of combat$/.test(body) && a && a.trigger && a.trigger.event === 'attack') return { what: 'evt', later: 'combat' };
+  // e2 (Spectral Adversary): "When you pay this cost one or more times, put that many +1/+1 counters on this creature, then up to
+  // that many other target artifacts, creatures, and/or enchantments phase out": that many is the times paid (ctx.amount, the
+  // branch read/branch.js paid_times; effects.js phase_out n 'amount')
+  { const pm = /^up to that many (other )?target ((?:artifacts|creatures|enchantments|lands|planeswalkers)(?:,? (?:and\/or )?(?:artifacts|creatures|enchantments|lands|planeswalkers))*) phase out$/.exec(body);
+    if (pm && /\bwhen you pay this cost one or more times\b/.test(at) && !/ until\b/.test(body.replace(/^.*? phases? out/, ''))) return { what: 'target', n: 'amount', upTo: true, other: !!pm[1] }; }
   for (const re of UNREAD) if (re.test(body)) return { unread: s };
   if (/\bcan'?t phase in\b/.test(at)) return { unread: s + " (can't phase in)" };
   const tail = body.replace(/^.*? phases? out/, '');

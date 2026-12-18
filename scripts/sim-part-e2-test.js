@@ -3657,6 +3657,18 @@ row('Nullstone Gargoyle', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Spectral Adversary: enters, pay {1}{U} any number of times; that many +1/+1 counters, then up to that many other target artifacts, creatures, and/or enchantments phase out');
+for (const times of [2, 0]) row('Spectral Adversary, pays ' + times, () => {
+  const H = mk({ me: ['Spectral Adversary', 'Gray Ogre'], op: ['Hill Giant', 'Grizzly Bears', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.choosePayTimes = (gg, s, c, max) => Math.min(times, max);
+  H.put('me:Gray Ogre'); const ops = ['Hill Giant', 'Grizzly Bears', 'Craw Wurm'].map(n => H.put('op:' + n));
+  const sa = H.cast('me:Spectral Adversary', { pool: ['U', 'C', 'U', 'C', 'U', 'C', 'U', 'C'], keepPool: true });
+  check(times + ' +1/+1 counters', H.ctr('me:Spectral Adversary') === times, [H.ctr('me:Spectral Adversary'), H.log(/Adversary|pays|counter/i, 6)]);
+  const out = ops.filter(o => o.phasedOut || H.log(new RegExp(o.def.name + ' phases out'), 8).length);
+  check('up to ' + times + ' other permanents phased out (never itself)', out.length === times && !out.includes(sa) && (sa && !sa.phasedOut), [out.map(o => o.def.name), H.log(/phase/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

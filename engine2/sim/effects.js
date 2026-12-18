@@ -3691,7 +3691,7 @@ const OPS = {
     };
     let hit = [];
     if (rd.what === 'target' || rd.what === 'self_and') {
-      const n = rd.n === 'x' ? Math.max(0, ctx.x || 0) : rd.n === 'any' ? 99 : rd.n || 1;
+      const n = rd.n === 'x' ? Math.max(0, ctx.x || 0) : rd.n === 'any' ? 99 : rd.n === 'amount' ? Math.max(0, ctx.amount | 0) : rd.n || 1;   // (e2 'amount': the times paid, Spectral Adversary)
       const ctl = f.controller;
       const ok = o => F.matches(o.home || g, Object.assign({}, f, { controller: null, other: null }), o, ctx.src) && (!(rd.other || f.other) || o !== ctx.src)
         && (ctl === 'you' ? (o.home || g) === g : ctl === 'opp' ? (o.home || g) !== g : true);
