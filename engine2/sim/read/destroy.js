@@ -98,6 +98,7 @@ function nounFilter(n) {
   return null;
 }
 
+const PILE_DESTROY = /\bseparate all creatures target player controls into two piles\. destroy all creatures in the pile of that player'?s choice\b/;
 const BEND = /^each player separates all nontoken lands they control into two piles\. for each player, one of their piles is chosen by one of their opponents of their choice\. destroy all lands in the chosen piles$/;
 const BEND_ALL = /^each player separates all nontoken lands they control into two piles\. for each player, one of their piles is chosen by one of their opponents of their choice\. destroy all lands in the chosen piles\. tap all lands in the other piles\.?$/;
 function read(e, a, def, cl) {
@@ -243,6 +244,10 @@ function classify(e, rd, w0, at, def, a, own) {
   // chosen by one of their opponents of their choice. Destroy all lands in the chosen piles. Tap all lands in the other piles.": the
   // whole spell (effects.js destroy 'bend_piles'; the tap after it is read 'by' it, read/tap.js)
   if (BEND.test(w) && BEND_ALL.test(lc(at || ''))) return set('bend_piles');
+  // T326 (Do or Die): "Separate all creatures target player controls into two piles. Destroy all creatures in the pile of that
+  // player's choice. They can't be regenerated.": the piles and the destroy (effects.js destroy 'pile_destroy'; the separate before
+  // it is read 'by' it, read/choose.js)
+  if (/^destroy all creatures in the pile of that player'?s choice(?:\. they can'?t be regenerated)?$/.test(w) && PILE_DESTROY.test(lc(at || ''))) return set('pile_destroy', { noRegen: /can'?t be regenerated/.test(lc(at || '')) });
   // "… Destroy all creatures except creatures chosen this way" (the choose op sets ctx.spared)
   if (/\bexcept creatures chosen this way\b/.test(w + ' ' + lc(f.text))) return set('except_chosen');
   // T326 (Valiant Endeavor): "Roll two d6 and choose one result. Destroy each creature with power greater than or equal to that result":
@@ -513,4 +518,4 @@ function parse(def) {
   for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walkAbility(a, def); }
 }
 
-module.exports = { BEND_ALL, parse, read, clausesOf, NO_REGEN, RIDER_ONLY, riderAbility };
+module.exports = { PILE_DESTROY, BEND_ALL, parse, read, clausesOf, NO_REGEN, RIDER_ONLY, riderAbility };

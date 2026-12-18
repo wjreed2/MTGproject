@@ -92,6 +92,7 @@ function cardFacts(def) {
     marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bleaves the battlefield, each player returns to (?:the battlefield|their hand) all cards they own exiled with it\b|\b(?:all|each) (?:(?:permanent|creature|artifact|enchantment|land|instant|sorcery) )?cards? exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b|\bif (?:a card is|there are (?:[a-z0-9]+ or more )?cards) exiled with it\b|\bput an? (?:[a-z]+ )?card exiled with it into its owner'?s graveyard\b|\bas long as a card exiled with it has [a-z ]+\b|\bleaves the battlefield, the exiled card'?s owner may cast that card\b|\b(?:dies|leaves the battlefield), put the cards exiled with it into their owners?'?s?'? hands?\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
     // (T291: "…return the exiled card to its owner's hand" (Mesmeric Fiend, Angel of Serenity): the same link, to the hand)
     link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to (?:the battlefield under (?:its|their) owner'?s'? control|(?:its|their) owners?'?s?'? hands?)\b/.test(dt)
+      || /\bwhen this [a-z]+ leaves the battlefield, put the exiled cards? onto the battlefield under (?:its|their) owner'?s'? control\b/.test(dt)   // (T326, Savior of Ollenbock)
       || /\breturn that card to the battlefield under its owner'?s control when this [a-z]+ leaves the battlefield\b/.test(dt) ? 'return'   // (T326 batch 11: Portcullis, the head after the words)
       : /\bwhen this [a-z]+ leaves the battlefield, the exiled card'?s owner (?:creates|manifests dread)\b/.test(dt) ? 'owner_creates' : null,   // (T202: "manifests dread", Unidentified Hovership)
   };
@@ -382,7 +383,7 @@ function classify(e, rd, w, at, def, a) {
       const n = rd.n || (nm ? num(nm[1]) : nn ? num(nn[1]) : 1);
       // T323: "target creatures from the battlefield and/or creature cards from graveyards" (Angel of Serenity): each target is
       // a creature on the battlefield or a creature card in a graveyard (rd.bfToo; before, only graveyards were looked at)
-      return set('gy_target', Object.assign({ gy, n: n || 1, nX: !!(nm && nm[1] === 'x') || !!(nn && nn[1] === 'x'), anyNumber: /\bany number of target\b/.test(w) }, /\btarget [a-z ]*creatures? from the battlefield and\/or creature cards? from graveyards\b/.test(w) ? { bfToo: true } : {}));
+      return set('gy_target', Object.assign({ gy, n: n || 1, nX: !!(nm && nm[1] === 'x') || !!(nn && nn[1] === 'x'), anyNumber: /\bany number of target\b/.test(w) }, (/\btarget [a-z ]*creatures? from the battlefield and\/or creature cards? from graveyards\b/.test(w) || /\btarget creature from the battlefield or creature card from a graveyard\b/.test(w)) ? { bfToo: true } : {}));
     } }
 
   // cascade's and discover's own reminder text (702.85a, 701.57a): the keyword does the exiling and the casting itself

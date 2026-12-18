@@ -122,6 +122,11 @@ function readHead(head, n) {
     if (/^create an? [a-z ]+ creature token with those characteristics$/.test(s)) continue;
     // "Each mode must target a different player." (Balor, Shadrix Silverquill): announce keeps each mode's player apart
     if (/^each mode must target a different player$/.test(s)) { out.diffPlayer = true; continue; }                                    // the activated reader's (read/activated.js)
+    // T326 (Typhoid Mary, Fractured): "Choose one at random. If you discarded a card this turn, you choose one instead." the random
+    // choice is the controller's while the condition holds (effects.js modes: rd.youIf, read by read/branch.js)
+    if (out.chooser === 'random' && (m = /^if (.+?), you choose one instead$/.exec(s))) {
+      if (!require('./branch').isRead({ text: 'if ' + m[1] })) return { unread: head, part: 'condition (P33): ' + m[1] };
+      out.youIf = 'if ' + m[1]; continue; }
     if ((m = MORE.exec(s))) {
       // (T326 Wail of the Forgotten: "If there are eight or more permanent cards in your graveyard as you cast this spell": the modes
       // are chosen as it is cast (601.2b), so the condition is checked then anyway)
@@ -435,6 +440,12 @@ function readAll(e, text, def) {
     const words = et || text;
     const ch = readChoice(e, words);
     if (ch) return Object.assign({ modes: null, at: 'resolve', chooser: 'you', diffNames }, ch);
+    // T326 (Corpseberry Cultivator): a lone "you may forage" (701.61a) filed as two modes (exile three / sacrifice a Food): the keyword
+    // action, asked and performed (effects.js modal 'kwact', engine2/sim/kwaction.js); its two ways are the action's (rdBy)
+    if (/^you may forage\.?$/.test(lc(words || '').trim()) && n === 2) {
+      for (const o of e.modes.options) for (const x of [].concat(o)) if (x) try { Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); } catch (_) {}
+      return { form: 'kwact', act: 'forage', words: 'you may forage', modes: null, at: 'resolve', chooser: 'you' };
+    }
     const part = otherPart(words);
     // modal wordings of its own the engine would play wrong (Seasons' pawprints, "modes that total N"): a gap, not a guess
     return { form: 'unread', modes: null, unread: words || '(no words)', part, parked: !/^modal: /.test(part) };

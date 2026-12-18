@@ -583,6 +583,19 @@ function buildDef(entry) {
     def.entersPrepared = /enters prepared/i.test(def.text || '');
     def.replacements = def.replacements.filter(r => !/enters prepared/i.test(r.a.text || ''));
   }
+  // T326 (Ruinous Waterbending): "If this spell's additional cost was paid, whenever a creature dies this turn, you gain 1 life." the
+  // data files the delayed trigger's head inside the step's words ("whenever a creature dies this turn, you gain 1 life"): the head
+  // becomes the step's condition (read/branch.js turn_when; effects.js turnWhen makes the delayed trigger, 603.7c)
+  { const W = /^(whenever (?:a|an|another) [a-z ]+? this turn), (.+)$/i;
+    const fix = es => { for (let i = 0; i < (es || []).length; i++) { const e = es[i]; if (!e) continue;
+      for (const k of ['sub', 'then', 'else']) if (Array.isArray(e[k])) fix(e[k]);
+      const m = !e.condition && !['branch', 'modal', 'grant_ability', 'repeat_for_each'].includes(e.op) && !(e.sub || []).length && W.exec(String(e.text || '').trim());   // (a grant of a turn trigger reads its own head: read/grant_ability.js turn_trigger)
+      if (m && require('./read/branch').read({ text: m[1] }).k === 'turn_when') es[i] = Object.assign({}, e, { condition: { text: m[1].charAt(0).toUpperCase() + m[1].slice(1) }, text: m[2].charAt(0).toUpperCase() + m[2].slice(1) }); } };
+    for (const a of def.abilities || []) if (a && a.kind !== 'triggered' && Array.isArray(a.effects) && /\bwhenever (?:a|an|another) [a-z ]+? this turn, /i.test(String(a.text || ''))) fix(a.effects); }
+  // T326 (The Cloning of Shredder): a Saga's reminder "(As this Saga enters and after your draw step, add a lore counter. Sacrifice
+  // after III.)" filed as a chapter ability of its own: the Saga's rules (714.3, 714.4: Game#_lore and the state-based check), not an ability
+  if (def.subLc && def.subLc.includes('saga')) { const rem = a => !!a && a.trigger && a.trigger.event === 'saga_chapter' && /^\(as this saga enters and after your draw step, add a lore counter\. sacrifice after [ivx]+\.\)$/i.test(String(a.text || '').trim());
+    if ((def.triggers || []).some(r => rem(r && r.a))) { def.triggers = def.triggers.filter(r => !rem(r && r.a)); if (Array.isArray(def.abilities)) def.abilities = def.abilities.filter(a => !rem(a)); } }
   // T259: a Saga's chapter "II, III — Whenever a creature you control enters this turn, <effect>" (Thunder of Unity) filed as a
   // standing trigger of that event with the condition "during chapters II and III": the chapter ability (714.2) makes a
   // delayed trigger for the rest of the turn (603.7c; read/branch.js turn_when, effects.js turnWhen). Refiled as the chapter
@@ -669,6 +682,13 @@ function buildDef(entry) {
   // reader says so (form 'self' from the graveyard); a trigger for the card dying or leaving is not one of these.
   for (const rec of def.triggers || []) {
     const a = rec.a, ev = a && a.trigger && a.trigger.event;
+    // T326: recover (702.59a): the keyword's trigger works from the graveyard; effects.js recoverRun runs it whole (the data's own
+    // effects for it, the reminder cut up, are that: rdBy) when read/keyword.js reads its cost
+    if (ev && /^\s*recover\b/i.test(String(a.text || '')) && def.keywords && def.keywords.has('recover') && require('./read/keyword').kw(def, 'recover')) {
+      rec.gy = true; def.hasGyTrigger = true;
+      const mark = es => { for (const e of es || []) if (e && typeof e === 'object') { e.rdBy = 'keyword:recover'; mark(e.sub); mark(e.then); mark(e.else); } };
+      mark(a.effects); continue;
+    }
     if (rec.gy || !ev) continue;
     // P31j (D14): the trigger's own intervening "if this card is in your graveyard" (read/branch.js k 'self_in_gy': Master
     // of Death, Genesis, Pyre Zombie, Bridge from Below) says it works from the graveyard only, whatever its event or effect.

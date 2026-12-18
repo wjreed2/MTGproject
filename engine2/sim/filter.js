@@ -447,6 +447,9 @@ function interpretText(text) {
   // T82: "target nontoken creature that's attacking that player" (Echoing Assault): attacking the one player the ability is
   // about (g.thatBound: the trigger's attacked player); with no player bound, none (never any attacker)
   eat(/\b(?:that'?s )?attacking that player\b/g, (g, o) => { const b = g.thatBound, h = o.home || g; const p = o.attacking && h.attackPlan && h.attackPlan.get(o); return !!(b && !b.dead && b.game && p && p.game === b.game && !(h.walkerPlan && h.walkerPlan.get && h.walkerPlan.get(o))); });
+  // T326 (Triarch Stalker): "creatures attacking the last chosen player": an attacker sent at that player (not a planeswalker), the
+  // player its source chose last (obj.chosenPlayer, read/choose.js player keep)
+  eat(/\battacking the last chosen player\b/g, (g, o, src) => { const P = src && src.chosenPlayer, pg = P && (P.game || P); const h = o.home || g; const p = o.attacking && h.attackPlan && h.attackPlan.get(o); return !!pg && !!p && (p.game || p) === pg && !(h.walkerPlan && h.walkerPlan.get(o)); });
   eat(/\b(?:that'?s )?attacking you(?: or a planeswalker you control)?\b/g, (g, o) => { const h = o.home || g; const p = o.attacking && h.attackPlan && h.attackPlan.get(o); return !!p && (p.game === g); });
   // T2: "creatures attacking this combat" (Rabble Rousing): attacking (an attacker is attacking only in this combat, 506.4)
   eat(/\battacking this combat\b/g, (g, o) => !!o.attacking);
@@ -613,6 +616,12 @@ function interpretText(text) {
   // the qualifier is every type's)
   const TL = /\b(creature|artifact|enchantment|planeswalker|land|battle)s?(?:,? (?:or|and\/or)|,) (?=(?:creature|artifact|enchantment|planeswalker|land|battle)s?\b)/g;
   if (!/\b(?:or|and\/or)\b|, an? /.test(key.replace(/\b(?:one|two|three|four|five|\d+) or (?:more|less|greater|fewer)\b/g, '').replace(TL, '$1 '))) {
+  // T326 (Invasion of Ravnica): "that isn't exactly two colors" / "that's exactly two colors" (105.2): its colours now
+  { const NC = { one: 1, two: 2, three: 3, four: 4, five: 5 }, cols = (g, o) => ((o.zone === 'battlefield' ? ((o.home || g).chars(o).colors || o.def.colors) : o.def.colors) || []).filter(c => 'WUBRG'.includes(c)).length;
+    for (const [w, n] of Object.entries(NC)) {
+      eat(new RegExp("\\b(?:that )?(?:isn'?t|is not) exactly " + w + ' colou?rs?\\b', 'g'), (g, o) => cols(g, o) !== n);
+      eat(new RegExp("\\b(?:that'?s|that is) exactly " + w + ' colou?rs?\\b', 'g'), (g, o) => cols(g, o) === n);
+    } }
   eat(/\bmonocolou?red\b/g, (g, o) => (o.def.colors || []).length === 1);                                   // 105.2b: exactly one colour
   eat(/\bnon-?snow\b/g, (g, o) => !(o.def.supertypes && o.def.supertypes.has('snow')));
   eat(/\bsnow\b/g, (g, o) => !!(o.def.supertypes && o.def.supertypes.has('snow')));                            // 205.4a supertype
@@ -1303,6 +1312,7 @@ function ownAmount(g, r, ctx) {
   }
   // T6: the spell's mana value minus the mana spent to cast it (Ancient Cellarspawn; never below 0)
   // T180: N minus the targeted player's counters of that kind ("fewer than nine poison counters … equal to the difference")
+  if (r.what === 'diff' && r.of === 'evtPowGap') { const d = evtPowGap(g, ctx, ctx && ctx.src); return d == null ? null : Math.max(0, d); }   // T326 (Drizzt Do'Urden)
   if (r.what === 'diff' && r.of === 'tpCounters') { const p = g.targetOpp(); return p ? Math.max(0, r.n - playerCounters(p, r.kind)) : null; }
   if (r.what === 'diff' && r.of === 'discoverGap') { const o = ctx && ctx.discovered; if (!o || !o.def) return null; return Math.max(0, (r.n || 0) - (o.def.mv || 0)); }   // T175: Hit the Mother Lode
   if (r.what === 'diff' && r.of === 'spentMv') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; return Math.max(0, (o.def.mv || 0) - (o.manaSpent || 0)); }
@@ -2166,6 +2176,12 @@ const STARTING_LIFE = 40;
  * A condition read by the branch reader (read/branch.js): its fields, never its words. Returns true / false, or undefined
  * when the fields cannot settle it here (no spell, no X …): the caller goes on as for words not read.
  */
+/** T326 (Drizzt Do'Urden): the trigger's dying creature's last known power minus the source's power (null when either is unknown). */
+function evtPowGap(g, ctx, src) {
+  const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !src || src.zone !== 'battlefield') return null;
+  const p = o.lki && o.lki.power != null ? o.lki.power : o.zone === 'battlefield' ? (o.home || g).chars(o).power : null;
+  return p == null ? null : p - (src.home || g).chars(src).power;
+}
 function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
   switch (rd.k) {
@@ -2267,6 +2283,7 @@ function evalRd(g, rd, ctx, src) {
     // e2 (the Cases, 719): "Solved" (the Case's own designation: Game#caseSolve), and three solve conditions
     case 'case_solved': return src ? !!src.solved : null;
     case 'self_commander': return src ? !!src.isCommander : null;   // T326 (Clara Oswald)
+    case 'evt_pow_gt_self': { const d = evtPowGap(g, ctx, src); return d == null ? null : d > 0; }   // T326 (Drizzt Do'Urden)
     case 'total_power': return g.bf.filter(o => g.isCreature(o) && !o.phasedOut).reduce((n, o) => n + Math.max(0, g.chars(o).power), 0) >= rd.n;
     case 'colors_among': { const cs = new Set(); for (const o of g.bf) if (!o.phasedOut) for (const c of (g.chars(o).colors || o.def.colors || [])) cs.add(c); return cs.size >= rd.n; }
     case 'n_attacked': { const T = g.table, hs = T ? T.games : [g]; return hs.reduce((n, h) => n + h.turnLog('attackedWith').length, 0) >= rd.n; }
@@ -2549,7 +2566,7 @@ function evalRd(g, rd, ctx, src) {
         case 'gift': { const p = !!(ctx && ctx.src && ctx.src.gift); return rd.neg ? !p : p; }
         case 'madness': { const o = (ctx && ctx.src) || about0; return !!(o && o.castMode === 'madness'); }
         case 'offspring': return !!(src && src.kicked > 0);
-        case 'additional': return !!(src && src.addPaid);   // T246
+        case 'additional': { const p = !!(src && src.addPaid); return rd.neg ? !p : p; }   // T246 (T326: neg, "unless her additional cost was paid")
         case 'foretold': return !!src && src.castMode === 'foretell';
         case 'beheld': return !!(src && src.beheldPick);   // e2 (Dispelling Exhale)
         case 'buyback': return !!(src && src.buyback);   // T326

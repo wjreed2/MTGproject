@@ -58,6 +58,14 @@ function readWords(s, e, a, kind, def) {
   // e2 (Topography Tracker): "instead it explores, then it explores again": the explore replacement (read/explore.js TWICE;
   // effects.js explore doubles each explore)
   if (require('./explore').TWICE.test(String((a && a.text) || '').trim())) return { form: 'by', by: 'explore' };
+  // T326 (Izzet Staticaster: "{T}: This creature deals 1 damage to target creature and each other creature with the same name as that
+  // creature."): the damage again to each other creature named as the target of the damage before it (effects.js same_name_dmg)
+  if (sub.length === 1 && sub0.op === 'damage' && sub0.n && sub0.n.kind === 'fixed' && !sub0.target && /^and each other creature with the same name as that creature$/.test(s) && a && Array.isArray(a.effects)) {
+    const prev = a.effects[a.effects.indexOf(e) - 1];
+    if (prev && prev.op === 'damage' && prev.target && prev.target.n_targets === 1 && prev.target.object && (prev.target.object.types || []).join() === 'creature') {
+      try { Object.defineProperty(sub0, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+      return { form: 'same_name_dmg', n: sub0.n.value };
+    } }
   // T326 (Hypergenesis): "… each player may put … from their hand onto the battlefield. Repeat this process until no one puts a card onto
   // the battlefield.": the put does its own rounds (read/play_from_zone.js rd.repeat); this runs it once (effects.js sub_repeats)
   if (sub.length === 1 && sub0.op === 'play_from_zone' && /^repeat this process until no one puts a card onto the battlefield$/.test(s)) return { form: 'sub_repeats' };

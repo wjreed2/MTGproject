@@ -1421,6 +1421,8 @@ class Table {
           const take = b => { for (const [k, v] of blocks) if (k !== a && v.includes(b)) blocks.set(k, v.filter(y => y !== b)); if (!(blocks.get(a) || []).includes(b)) blocks.set(a, (blocks.get(a) || []).concat(b)); used.add(b); };
           if (x.lure === 'all') { for (const b of able) if (!(blocks.get(a) || []).includes(b) && !this.lures([...blocks].filter(([, v]) => v.includes(b)).map(([k]) => k)[0] || null).length) { take(b); dg.note(`  ${b.def.name} must block ${a.def.name}`); } }
           else if (x.lure === 'one' && !(blocks.get(a) || []).length && able.length) { const b = able.find(y => !used.has(y)) || able[0]; take(b); dg.note(`  ${a.def.name} must be blocked: ${b.def.name} blocks it`); }
+          // T326 (Gorm the Great): "must be blocked by two or more creatures if able": more blockers up to x.n, idle ones first
+          if (x.lure === 'one' && x.n) while ((blocks.get(a) || []).length < x.n) { const on = blocks.get(a) || [], b = able.find(y => !on.includes(y) && !used.has(y)) || able.find(y => !on.includes(y)); if (!b) break; take(b); dg.note(`  ${a.def.name} must be blocked by ${x.n} or more: ${b.def.name} blocks it`); }
         } }
       const nBlocked = new Map(), plan = [];                        // attackers each creature blocks (Table#blockCap)
       for (const b of dg.bf) if (b.blockingAtts) b.blockingAtts = null;

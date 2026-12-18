@@ -62,6 +62,7 @@ function give(g, obj) {
   else if (kind === 'turn') { if (!g.table) return false; h.you.extraTurns++; (g.table.extraOrder = g.table.extraOrder || []).push(h); }
   else return false;
   h.dirty(); h.flush && h.flush();
+  g.emit('gives_gift', { controller: 'you', to: h, obj });   // T326 (Jolly Gerbils: "whenever you give a gift")
   return true;
 }
 

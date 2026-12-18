@@ -61,6 +61,12 @@ function readWords0(s0, at, def) {
   s = s.replace(/^(?:\{[^}]+\}, )+(?:discard|sacrifice|exile|pay) [a-z0-9 ]+: /, '');   // (T326, Chamber of Manipulation: "{T}, Discard a card: …")
   s = s.replace(/^\+ (?:\{[^}]+\})+ [—-] /, '');            // T201: a spree mode's own cost line ("+ {2} — Exchange control of …", Shifting Grift)
   s = s.replace(/^(?:then|and) /, '').replace(/^if you do, /, '');
+  // T326 (Captivating Glance: "clash with an opponent. If you win, gain control of enchanted creature. Otherwise, that player gains
+  // control of enchanted creature."): the branch before it gates the win; "that player" is the clashed opponent (Game#clash ctx.clash)
+  if (/\bclash with an opponent\b/.test(lc(at))) {
+    s = s.replace(/^if you win(?: the clash)?, /, '');
+    if (/^otherwise, that player gains control of enchanted (?:creature|permanent)$/.test(s)) return { form: 'give', to: 'clash_opp', of: 'enchanted', dur: 'perm' };
+  }
   // T326 (Yasova Dragonclaw): "… until end of turn, untap that creature, and it gains haste until end of turn" in one sentence: the
   // untap and the haste are the ability's (untap / haste below, its untap and grant_keyword by this reading)
   s = s.replace(/^(gain control of target creature [a-z' ,~-]+) until end of turn, untap that creature,? and it gains haste until end of turn$/, '$1 until end of turn');   // (not "that creature … untap it": Jet's Brainwashing, its own form below)
@@ -156,6 +162,12 @@ function readWords0(s0, at, def) {
   if (/^target opponent gains control of this creature unless you sacrifice a land$/.test(s)) return { form: 'give', to: 'target_opp', dur: 'perm' };
   // (T326 Vislor Turlough: "you may have an opponent gain control of it": the same, "you may" read above)
   if ((m = /^(?:have (?=an opponent gain ))?(an opponent|target opponent|an opponent of your choice) gains? control of (?:it|this (?:creature|permanent|artifact|enchantment|equipment)|~)$/.exec(s))) return { form: 'give', to: m[1] === 'target opponent' ? 'target_opp' : 'chosen_opp', dur: 'perm' };
+  // T326 (Oft-Nabbed Goat: "{1}: Draw a card. Gain control of this creature and put a -1/-1 counter on it. Only your opponents may
+  // activate this ability …"): the opponent who activated it takes it (the counter is its own put_counter effect)
+  if (/^gain control of (?:this creature|~)(?: and put an? [a-z0-9+\/-]+ counter on it)?$/.test(s) && /\bonly your opponents may activate this ability\b/.test(String(at || ''))) return { form: 'give', to: 'you', of: 'self', dur: 'perm' };
+  // T326 (Goblin Festival: "If you lose the flip, choose one of your opponents. That player gains control of this enchantment."):
+  // the opponent chosen as it resolves (read/choose.js player; effects.js chooseOppNow)
+  if (/^that player gains control of (?:this (?:creature|permanent|artifact|enchantment)|~)$/.test(s) && /\bchoose one of your opponents\. that player gains control of\b/.test(String(at || ''))) return { form: 'give', to: 'chosen_opp', of: 'self', dur: 'perm' };
   // P25b: "that player gains control of this creature" (Drooling Ogre), "they gain control of this artifact" (Pumpkin Bombs),
   // "you may have that player gain control of ~ / equipped creature until end of turn" (Slicer, Assault Suit), "that player
   // untaps ~ and gains control of it" (Karona): to the player the ability names (its trigger's player, else the one chosen)

@@ -190,6 +190,9 @@ function classify(e, rd, w0, at, def, a) {
   // T326 (Blood Spatter Analysis): "… put a bloodstain counter on this enchantment. Then sacrifice it if it has five or more
   // bloodstain counters on it.": a branch's lone step, the words with its condition; "it" is this permanent (the branch gates it)
   if (who0 === 'you' && /^(?:then )?sacrifice it if it has (?:two|three|four|five|six|seven|\d+) or more [a-z]+ counters on it$/.test(w) && /\bput an? [a-z]+ counter on this (?:enchantment|artifact|creature)\. then sacrifice it if it has\b/.test(at)) return set('self', { who: 'you' });
+  // T326 (Journey to the Lost City): "Put all permanent cards exiled with this enchantment onto the battlefield, then sacrifice it":
+  // "it" is this permanent (the put's cards are "them")
+  if (who0 === 'you' && /^(?:then )?sacrifice it$/.test(w) && /\bput all permanent cards exiled with this (enchantment|artifact|creature) onto the battlefield, then sacrifice it\b/.test(at)) return set('self', { who: 'you' });
   // T326 (Doom Foretold): "If that player can't, they discard a card, …, then you sacrifice this enchantment": the list's last part
   if (/^if that player can'?t, they discard a card, [^.]*, then you sacrifice this enchantment$/.test(w)) return set('self', { who: 'you' });
   // Braids, Arisen Nightmare (effects.js braidsEnd reads the whole ability)
