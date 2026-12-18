@@ -180,6 +180,9 @@ function classify(e, rd, w0, at, def, a) {
   // T326 (Goblin Assassin): "each player flips a coin. each player whose coin comes up tails sacrifices a creature of their choice":
   // every player flips (F.flipCoins, their own), those who lose sacrifice (effects.js rd.coinTails)
   if (/\beach player flips a coin\. each player whose coin comes up tails sacrifices a creature of their choice$/.test(w)) return set('choose', { who: 'each_player', n: 1, any: false, half: null, f: { types: ['creature'], controller: null }, coinTails: true, condRead: true });
+  // T326 (Desolation): "each player who tapped a land for mana this turn sacrifices a land of their choice": only those players
+  // (effects.js rd.landMana: Game#manaTapped landManaKey)
+  if (/^each player who tapped a land for mana this turn sacrifices a land of their choice$/.test(w)) return set('choose', { who: 'each_player', n: 1, any: false, half: null, f: { types: ['land'], controller: null }, landMana: true, condRead: true });
   // T326 (Greed's Gambit): "… you discard a card, lose 2 life, and sacrifice a creature" / "you discard three cards, lose 6
   // life, and sacrifice three creatures": the sacrifice is the list's last part (the discard and the life loss are their own effects)
   { const gm = who0 === 'you' && /\byou discard (?:a card|[a-z]+ cards), lose \d+ life, and sacrifice (a creature|(two|three|four|five) creatures)$/.exec(w);

@@ -4267,6 +4267,7 @@ const OPS = {
     }
     players = players.filter(Boolean);
     if (rd.lostLife) players = players.filter(h => h.lostThisTurn() > 0);
+    if (rd.landMana) { const tk = g.table ? g.table.turnId() : g.turnKey; players = players.filter(h => h.landManaKey === tk); }   // T326 (Desolation)
     if (rd.coinTails && !ctx.announcing) players = players.filter(h => { const c = F.flipCoins(h, ctx, ctx.src, { until: false }); g.note(`    ${h.name} flips a coin: ${c.lost ? 'tails' : 'heads'}`); return c.lost; });   // T326 (Goblin Assassin)   // T65: "each opponent who lost life this turn" (Papalymo Totolymo)
     const candsOf = h => {
       let cs = h.bf.filter(o => F.matches(h, Object.assign({}, rd.f, { controller: null }, rd.gm ? { text: null } : {}), o, ctx.src));
@@ -16397,6 +16398,7 @@ function dealDamage(g, e, ctx) {
       if (ea.players === 'opps_but_evt') { const ex = ctx.evt && (ctx.evt.opp || (ctx.evt.victim && g.opps.find(p => p.game === ctx.evt.victim))); for (const p of g.livingOpps()) if (p !== ex) to.push({ pick: { opp: p } }); }   // Kediss: "each other opponent"
       // T16: "each opponent who discarded their hand this way" (Snort): the discard before it recorded who (ctx.discardedBy)
       if (ea.players === 'bid_high') { const B = ctx.bids; if (!B) return skip(g, ctx, 'damage: the highest number: no numbers revealed'); for (const [h, n] of B.by) if (n === B.high && !h.eliminated) to.push({ pick: h === g ? { self: true } : { opp: g.opps.find(p => p.game === h) } }); }   // T344
+      if (ea.players === 'sac_sub') { const sb = ctx.sacrificedBy; if (sb) for (const [h, os] of sb) if ((os || []).some(o => (o.def.subLc || [...(o.def.subtypes || [])].map(x => String(x).toLowerCase())).includes(ea.sub))) to.push({ pick: h === g ? { self: true } : { opp: g.livingOpps().find(p => p.game === h) } }); to = to.filter(r => r.pick.self || r.pick.opp); }   // T326 (Desolation)
       if (ea.players === 'opps_more_lands') { const nl = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.def.isLand || o.def.types.has('land'))).length, mine = nl(g); for (const p of g.livingOpps()) if (nl(p.game) > mine) to.push({ pick: { opp: p } }); }   // T326 (Spiteful Repossession)
       if (ea.players === 'not_max_speed') { if (!((g.speed || 0) >= 4)) to.push({ pick: { self: true } }); for (const p of g.livingOpps()) if (!((p.game.speed || 0) >= 4)) to.push({ pick: { opp: p } }); }   // Outpace Oblivion
       if (ea.players === 'opps_chose') { const by = ctx.votes && ctx.votes.byVoter; if (!by) return skip(g, ctx, 'damage: who chose ' + ea.opt + ': no choices made'); for (const p of g.livingOpps()) if (by.some(x => x.voter === p.game && x.vote === ea.opt)) to.push({ pick: { opp: p } }); }   // T344

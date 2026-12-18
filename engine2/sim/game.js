@@ -6332,6 +6332,7 @@ class Game {
     // a trigger that adds no mana is an ordinary triggered ability (605.1b), on the stack when a player next gets priority.
     // (Those that add mana are the source's manaBonus, cards.js; an unread one is flagged by Game#audit.)
     if (s.obj) this.noteActTypes(s.obj, true, s.input || 0);   // T37: a mana ability activated (Tezzeret's first ability each turn)
+    if (s.obj && (s.obj.def.isLand || s.obj.def.types.has('land'))) this.landManaKey = this.table ? this.table.turnId() : this.turnKey;   // T326 (Desolation): "each player who tapped a land for mana this turn"
     if (s.obj && this.listens('tapped_for_mana')) this.emit('tapped_for_mana', { obj: s.obj, controller: 'you' });
     // a mana ability the permanent gained itself (Urza's Saga's "{T}: Add {C}") produced this mana: coverage sees its effect run
     if (COV.COV.on && s.gainedRec) for (const e of s.gainedRec.a.effects || []) COV.paid(e, this);
@@ -11759,6 +11760,9 @@ function restatedCond(rec) {
   { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'state_trigger' && ST.read(rec, { name: '' }) && ST.condRead(rec)) return (rec._restated = true); }
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim().toLowerCase().replace(/[.,]$/, '');
   const head = String(rec.a.text || '').trim().toLowerCase().replace(/^(?:whenever|when) /, '');
+  // T326 (Desolation): the data files an effect's own player qualifier ("each player who tapped a land for mana this turn") as the
+  // trigger's condition: no intervening "if"; the effect whose words begin with it reads it (its rd.condRead)
+  if (t && !/^(?:if|as long as|while|unless|only)\b/.test(t) && (rec.a.effects || []).some(e => e && e.rd && e.rd.condRead && !e.rd.unread && String(e.text || '').trim().toLowerCase().startsWith(t + ' '))) return (rec._restated = true);
   // T326 (Sigarda's Splendor): "At the beginning of your upkeep, draw a card if <condition>. Then …": the data files the draw's own
   // "if" as the trigger's condition too; it is no intervening "if" (603.4), the draw checks it (its effect condition) and the rest runs
   if (t && !head.includes(', if ' + t) && (rec.a.effects || []).some(e => e && e.condition && String(e.condition.text || '').trim().toLowerCase().replace(/[.,]$/, '') === 'if ' + t) && head.includes(' if ' + t + '. then ')) return (rec._restated = true);

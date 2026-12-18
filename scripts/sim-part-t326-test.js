@@ -20423,5 +20423,21 @@ row('no opponent has more lands: no damage, no Treasures', () => {
   check('no Treasures', !g.bf.some(o => o.def.name === 'Treasure'), g.bf.map(o => o.def.name));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Desolation: each end step, each player who tapped a land for mana this turn sacrifices a land; 2 damage to each who sacrificed a Plains');
+for (const land of ['Plains', 'Forest']) row(`op taps its ${land} to cast Savannah Lions: at the end step op sacrifices it${land === 'Plains' ? ' and takes 2' : ', no damage'}; untapped players keep their lands`, () => {
+  const H = mk({ me: ['Desolation'], op: ['Savannah Lions'], op2: [] }, { ai: true, cards });
+  H.put('me:Desolation'); const mi = H.put('me:Island'); const ln = H.put('op:' + land); const f2 = H.put('op2:Forest');
+  const op = H.G('op'); if (land === 'Forest') H.put('op:Plains');
+  const sl = op.you.library.find(o => o.def.name === 'Savannah Lions'); op.move(sl, 'hand');
+  const l0 = op.you.life;
+  H.turn('op', { main1: () => { if (sl.zone === 'hand') H.cast('op:Savannah Lions', { noMana: true, keepTurn: true }); } });
+  const lands = op.bf.filter(o => o.def.isLand);
+  check('Savannah Lions cast', op.bf.some(o => o.def.name === 'Savannah Lions'), [H.log(/Lions|Desolation|sacrific/i, 8)]);
+  check('op sacrificed one land', lands.length === (land === 'Forest' ? 1 : 0), lands.map(o => o.def.name));
+  check(land === 'Plains' ? 'op took 2' : 'op took nothing', op.you.life === l0 - (land === 'Plains' ? 2 : 0), op.you.life - l0);
+  check("my Island and op2's Forest stay", mi.zone === 'battlefield' && f2.zone === 'battlefield', [mi.zone, f2.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
