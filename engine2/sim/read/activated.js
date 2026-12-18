@@ -241,6 +241,9 @@ function elsewhereOf(a, other) {
   const o = other.toLowerCase(), t = String(a.text || '').trim();
   if (/^crew \d+$/.test(o)) return 'crew';
   if (/face[- ]?down .* face up|turn (this )?face[- ]?(up|down)|^turn face up|^morph\b|special action/.test(o)) return 'face_up';
+  // T326 (Ruthless Ripper: "Morph—Reveal a black card in your hand." filed as an activated ability with that cost): the keyword's own
+  // face-up cost (read/keyword.js faceUpKw parts; Game#faceUpOptions), turned face up as a special action
+  if (/^(?:mega)?morph\s*[—–-]|^disguise\s*[—–-]/i.test(t) && (a.effects || []).some(e => e && e.op === 'transform_flip')) return 'face_up';
   if (/^level \d+$/.test(o)) return 'level';
   if (/^[+\-−–]?\s*(\d+|x)$/.test(o)) return 'loyalty';
   if (o === 'discard this card' || o === 'discard this card (from hand)') return 'hand';

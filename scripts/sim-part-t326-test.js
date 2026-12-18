@@ -20590,5 +20590,24 @@ row('Become Brutes on my two Hill Giants: both gain haste and each gets a Monste
   check('each 4/4 with trample and haste', [a, b].every(x => g.chars(x).power === 4 && g.chars(x).toughness === 4 && g.hasKw(x, 'trample') && g.hasKw(x, 'haste')), [a, b].map(x => [g.chars(x).power, g.chars(x).toughness, [...g.chars(x).keywords]]));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Ruthless Ripper: Morph—Reveal a black card in your hand; turned face up, target player loses 2 life');
+row('Ruthless Ripper face down: no option without a black card in hand; with Doom Blade, revealed and turned up: op loses 2', () => {
+  const H = mk({ me: ['Ruthless Ripper', 'Doom Blade', 'Hill Giant', 'Island x6'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const L = g.you.library;
+  const rr = H.put('me:Ruthless Ripper'); g.putFaceDown(rr, 'morph'); rr.sick = false; H.settle();
+  for (const o of g.you.hand.slice()) g.move(o, 'library');
+  g.move(L.find(o => o.def.name === 'Hill Giant'), 'hand'); H.settle();
+  check('only a red card in hand: no option', !g.faceUpOptions().some(x => x.obj === rr));
+  const db = L.find(o => o.def.name === 'Doom Blade'); g.move(db, 'hand'); H.settle();
+  const opt = g.faceUpOptions().find(x => x.obj === rr);
+  check('Doom Blade in hand: it can be turned up', !!opt);
+  if (!opt) return;
+  H.aim(g, 'player:op'); const l0 = op.you.life;
+  g.payFaceUp(opt); H.settle();
+  check('face up, Doom Blade revealed and kept', !rr.faceDown && db.zone === 'hand' && H.log(/reveals Doom Blade/).length === 1, [rr.faceDown, db.zone, H.log(/reveal/i, 3)]);
+  check('op lost 2', op.you.life === l0 - 2, op.you.life - l0);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
