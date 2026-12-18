@@ -1201,6 +1201,7 @@ class Game {
       for (const k of list) {
         if (k.what === 'self') continue;
         if (k.what === 'card') { if ((k.whose === 'you' && h !== this) || (k.whose === 'opp' && h === this) || (obj.isToken && !k.tokens)) continue;
+          if (k.whose === 'enchanted' && !(o.enchantsPlayer && (o.enchantsPlayer.game || o.enchantsPlayer) === this)) continue;   // T326 (Wheel of Sun and Moon): the enchanted player's graveyard
           if (k.notCtl && (obj.ctlWas || ctl) === h) continue;
           if (k.types && !k.types.some(t => (t === 'creature' && from === 'battlefield' ? wasCreature : obj.def.types && obj.def.types.has(t)))) continue;   // T326 (Dryad Militant, Anafenza)
           if (k.colors && !(obj.def.colors || []).some(c => k.colors.includes(c))) continue; }   // T326 (Sanctifier en-Vec)   // T283: "a card you didn't control" (its last controller; a card in a hidden zone is its owner's, 108.4a)
@@ -1215,6 +1216,7 @@ class Game {
     }
     if (!cands.length) return null;
     const kinds = [...new Set(cands.map(c => c.k.to))];
+    if (!dry && kinds.length < 2) for (const c of cands.slice(0, 1)) if (c.k && c.k.reveal) { if (from === 'hand' || from === 'library') this.revealed([obj], from); this.note(`    ${c.by.def.name}: ${obj.def.name} is revealed and put on the bottom of the library`); }   // T326 (Wheel of Sun and Moon)
     if (kinds.length < 2 || dry || !this.pilot.chooseReplacement) return cands[0];
     const first = kinds.map(t => cands.find(c => c.k.to === t));
     const i = this.pilot.chooseReplacement(this, { what: 'zone', src: obj, text: `${obj.def.name} would be put into a graveyard: which applies?` }, first.map(c => `${c.by.def.name}: ${c.to === 'exile' ? 'exile it' : c.to === 'hand' ? 'return it to hand' : c.where === 'shuffle' ? 'shuffle it into the library' : 'put it on the ' + c.where + ' of the library'}`));

@@ -19177,5 +19177,19 @@ row('nothing to forage with: no counter', () => {
   check('no counter', !(cc.counters || {})['+1/+1'], cc.counters);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Wheel of Sun and Moon: enchant player; a card that would go to that player's graveyard from anywhere is revealed and put on the bottom of their library instead");
+for (const ai of [true, false]) row(`${ai ? 'AI: enchants itself (its own cards come back)' : 'person: enchants op'}; the enchanted player's destroyed creature goes to the bottom of their library, the other's to the graveyard`, () => {
+  const H = mk({ me: ['Wheel of Sun and Moon', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai, cards });
+  const g = H.G('me'), og = H.G('op');
+  if (!ai) g.pilot.choosePlayerForAura = () => og;   // (the person's pick of the player)
+  H.cast('me:Wheel of Sun and Moon', { pool: ['G', 'W'] });
+  const wh = g.bf.find(o => o.def.name === 'Wheel of Sun and Moon'), en = ai ? g : og, other = ai ? og : g;
+  check('enchants ' + en.name, wh && wh.enchantsPlayer && (wh.enchantsPlayer.game || wh.enchantsPlayer) === en, wh && wh.enchantsPlayer && wh.enchantsPlayer.name);
+  const mine = H.put(ai ? 'me:Hill Giant' : 'op:Gray Ogre'), theirs = H.put(ai ? 'op:Gray Ogre' : 'me:Hill Giant');
+  en.destroy(mine); other.destroy(theirs); H.settle();
+  check('the enchanted player\'s creature on the bottom of their library', en.you.library[en.you.library.length - 1] === mine && mine.zone === 'library', [mine.zone, H.log(/Wheel|revealed/i, 3)]);
+  check('the other player\'s to the graveyard', theirs.zone === 'graveyard', theirs.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
