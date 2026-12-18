@@ -20501,5 +20501,18 @@ row('Choice of Damnations with op a person: op is asked the number (says 1); I (
   check('op keeps one Forest', op.bf.filter(o => o.def.name === 'Forest').length === 1 && op.you.life === l0, [op.bf.map(o => o.def.name), op.you.life - l0]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Scholarship Sponsor: each player with fewer lands than the most searches for up to the difference in basic lands, onto the battlefield tapped');
+row('me 1 land, op 4, op2 2: I fetch 3 tapped basics, op2 fetches 2, op does not search', () => {
+  const H = mk({ me: ['Scholarship Sponsor', 'Forest x8'], op: ['Island x8'], op2: ['Swamp x8'] }, { ai: true, cards });
+  H.put('me:Forest'); for (let i = 0; i < 4; i++) H.put('op:Island'); H.put('op2:Swamp'); H.put('op2:Swamp');
+  const me = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  H.cast('me:Scholarship Sponsor', { pool: 'WCCC' });
+  const lands = h => h.bf.filter(o => o.def.isLand);
+  check('me: 4 lands, 3 new tapped', lands(me).length === 4 && lands(me).filter(o => o.tapped).length === 3, lands(me).map(o => o.def.name + (o.tapped ? '(T)' : '')));
+  check('op2: 4 lands', lands(op2).length === 4, lands(op2).map(o => o.def.name));
+  check('op: still 4, no search', lands(op).length === 4 && !H.log(/\bop searches/).length, [lands(op).length, H.log(/search/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

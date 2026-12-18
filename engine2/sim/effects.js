@@ -6845,6 +6845,7 @@ const OPS = {
       if (rd.find && rd.find.notNamesOn === 'ench_player') { const ep = ctx.src && ctx.src.enchantsPlayer; const all = g.table ? g.table.games.flatMap(h => h.bf) : g.bf; env.notNames = new Set(all.filter(o => ep && o.enchantsPlayer === ep && F.hasSub(o.home || g, o, 'curse')).map(o => o.def.name)); }   // e2 (Curse of Misfortunes)
       else if (rd.find && rd.find.notNamesOf) env.notNames = new Set(who.bf.filter(o => F.hasSub(who, o, rd.find.notNamesOf) || o.def.types.has(rd.find.notNamesOf)).map(o => o.def.name));
       if (rd.per === 'searchers' && !ctx.searchers) continue;                // no opponent searched: nothing to search for
+      if (rd.n === 'land_gap_most' && !landGapMost(g, who)) continue;   // T326 (Scholarship Sponsor): a player with as many lands as the most does not search
       if (rd.may && !(ctx.mayAsked === e && who === g)) {   // T226: runList already asked this "you may search" (OPT.askedByRun): not again
         const ask = (lib === who && RSL.askOf(e.text)) || 'search ' + (lib === who ? 'your' : lib.name + "'s") + ' library';
         // no chooser: a seat already rich in lands lets a land go by (the tempting offer's restraint)
@@ -6874,7 +6875,7 @@ const OPS = {
         const nc = o => new Set((((o.home || g).chars ? (o.home || g).chars(o).colors : null) || o.def.colors || [])).size, want = nc(so) + rd.find.sacColorsPlus; cands = cands.filter(o => nc(o) === want); } }
       // T326 (Auratouched Mage, find.enchantSrc): an Aura the source could wear (303.4; it gone, any Aura card of the kind)
       if (rd.find && rd.find.enchantSrc && ctx.src && ctx.src.zone === 'battlefield') { const host = ctx.src, hh = host.home || g; cands = cands.filter(o => o.def.isAura && hh.enchantOk(Object.assign({}, o, { home: g, attachedTo: null, zone: 'stack' }), host, { untargeted: true }) === true); }
-      let n = rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n === 'amt' ? F.quantity(g, rd.nAmt, ctx, null) : rd.n;
+      let n = rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n === 'amt' ? F.quantity(g, rd.nAmt, ctx, null) : rd.n === 'land_gap_most' ? landGapMost(g, who) : rd.n;
       if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'search: how many'); continue; }
       if (rd.find.diffNames) { const seen = new Set(); cands = cands.filter(o => !seen.has(o.def.name) && seen.add(o.def.name)); }
       if (rd.find.diffPowers) { const seen = new Set(); cands = cands.filter(o => { const p = o.def.basePower; return p != null && !seen.has(p) && !!seen.add(p); }); }   // T326 (Threats Undetected)
@@ -12696,6 +12697,12 @@ function removal(g, e, ctx, act) {
  * into your hand" are chosen (pilot.chooseSearch; none when "you may" / "up to"); "the rest on the bottom of your library in
  * a random order / in any order" go there (any order: the player chooses it, pilot.chooseOrder).
  */
+/** T326 (Scholarship Sponsor): how many lands `h` trails the player with the most lands by (every living player's). */
+function landGapMost(g, h) {
+  const nl = x => x.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || x) === x && (o.def.isLand || o.def.types.has('land'))).length;
+  const all = g.table ? g.table.games.filter(x => !x.eliminated) : [g];
+  return Math.max(0, Math.max(...all.map(nl)) - nl(h));
+}
 function pickLooked(g, e, rd, ctx) {
   const looked = (ctx.revealed || (ctx.last && ctx.last.length && ctx.last.every(o => o.zone === 'library') ? ctx.last : null) || []).filter(o => o.zone === 'library' && g.you.library.includes(o));
   let picks = [];

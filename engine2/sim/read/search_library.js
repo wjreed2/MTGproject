@@ -263,6 +263,7 @@ function searchWords(s, rd, e) {
   rd.n = f[2] === 'any number of' || f[2] === 'all' ? 'all' : f[2] === 'that many' ? 'data' : numOf(f[2]);
   if (dieN) rd.n = 'data';
   if (rd.perVote && rd.n === 1) { rd.n = 'amt'; rd.nAmt = { kind: 'variable', formula: rd.perVote }; }
+  if (rd.landGapMost) rd.n = 'land_gap_most';
   if (rd.landGap) { rd.n = 'amt'; rd.nAmt = { kind: 'variable', formula: 'the difference between the number of lands the chosen opponent controls and the number of lands you control' }; }   // T326 (Boreas Charger)
   const desc = descOf(f[3] || '');
   if (!desc) { rd.unread = 'search for: ' + (f[3] || '') + ' card'; return rd; }
@@ -491,6 +492,11 @@ function read(e, a, def, done) {
   // T326: "choose an opponent who controls more lands than you. Search your library for a number of Plains cards equal to the
   // difference" (Boreas Charger): the count is that land difference (read/amount.js 'land_gap': the most an opponent leads by)
   { const lg = /^choose an opponent who controls more lands than you\. (?=search your library for a number of [a-z]+ cards equal to the difference\b)/.exec(own); if (lg) { own = own.slice(lg[0].length); rd.landGap = true; } }
+  // T326 (Scholarship Sponsor): "each player who controls fewer lands than the player who controls the most lands searches their library
+  // for a number of basic land cards less than or equal to the difference": each such player, up to the lands they trail the most by
+  // (effects.js rd.n 'land_gap_most': a player who trails by none does not search)
+  { const lm = /^each player who controls fewer lands than the player who controls the most lands searches their library for a number of ([a-z ]+?) cards less than or equal to the difference\b/.exec(own);
+    if (lm) { own = 'each player searches their library for up to two ' + lm[1] + ' cards' + own.slice(lm[0].length); rd.landGapMost = true; rd.condRead = true; } }
   // Aven Mindcensor: a replacement of every search an opponent makes (701.23f)
   { const mm = /\bif an opponent would search a library, that player searches the top (\w+) cards of that library instead\b/.exec(at);
     if (mm) { rd.form = 'replace'; rd.top = numOf(mm[1]); rd.scope = 'opps'; if (rd.top == null) rd.unread = 'searches the top: ' + mm[1]; return rd; } }
