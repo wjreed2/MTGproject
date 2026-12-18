@@ -1107,6 +1107,10 @@ function read(e, a, def, where) {
   // (Awesome Presence): a cost to block that one creature (509.1d), per blocker; not unblockable (Table#payBlockedTax)
   if (where === 'static' && rd.k === 'cant_be_blocked') { const m = /^(enchanted creature|equipped creature|~|this creature) can'?t be blocked unless defending player pays \{(\d+)\} for each creature they control that'?s blocking it\.?$/.exec(lc(at).trim());
     if (m) { delete rd.unread; rd.form = 'blocked_tax'; rd.n = +m[2]; rd.who = /^enchanted/.test(m[1]) ? 'enchanted' : /^equipped/.test(m[1]) ? 'equipped' : 'self'; rd.kws = null; rd.st = null; rd.condRead = true; } }
+  // T326 (Oppressive Rays): "Enchanted creature can't attack or block unless its controller pays {3}": a cost to attack (508.1d)
+  // or block (509.1d) with that creature, not a ban: rd.hostTax, charged by Table#hostTaxOf at Table#payAttackTax / payBlockSelfTax
+  if (where === 'static' && /^cant_(?:attack|block|attack_or_block)$/.test(rd.k || '')) { const m = /^enchanted creature can'?t (attack or block|attack|block) unless its controller pays \{(\d+)\}\.?$/.exec(lc(at).trim());
+    if (m) { delete rd.unread; rd.form = 'host_tax'; rd.hostTax = { n: +m[2], atk: /attack/.test(m[1]), blk: /block/.test(m[1]) }; rd.kws = null; rd.st = null; rd.condRead = true; } }
   if (!rd.form && /\bgain control of all creatures target opponent controls until end of turn\b/i.test(at)) {
     const w = lc(e.text).trim().replace(/\.$/, '');
     if (w === "you can't attack that player this turn") { delete rd.unread; rd.form = 'no_attack_that'; }

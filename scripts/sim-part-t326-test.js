@@ -20960,5 +20960,62 @@ row('Bayou Groff, a person with five mana and a Gray Ogre: chooses to pay {3}, k
   check('asked which additional cost', asked0(), H.asked);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Oppressive Rays: {3} to attack or block with the enchanted creature; its activated abilities cost {3} more');
+const orOn = (H, seat, victim) => { const v = H.put(victim); H.settle(); H.cast(seat + ':Oppressive Rays', { pool: ['W'], aim: v }); H.settle(); return v; };
+const orPool = (g, ms) => { g.you.pool.length = 0; for (const m of ms) g.you.pool.push(m); };
+row('Oppressive Rays on an opponent\'s Hill Giant: it attacks only if its controller pays {3}', () => {
+  const H = mk({ me: ['Oppressive Rays'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const hg = orOn(H, 'me', 'op:Hill Giant'), og = H.put('op:Gray Ogre'), go = H.G('op');
+  const rays = H.G('me').bf.find(o => o.def.name === 'Oppressive Rays');
+  check('Oppressive Rays is on Hill Giant', rays && rays.attachedTo === hg, rays && rays.attachedTo && rays.attachedTo.def.name);
+  check('Hill Giant has no cant_attack keyword', !go.chars(hg).keywords.has('cant_attack') && !go.chars(hg).keywords.has('cant_block'), [...go.chars(hg).keywords]);
+  H.t.active = go; go.phase = 'combat';
+  const atk = o => { go.attackPlan = new Map([[o, go.opps.find(p => p.game === H.G('me'))]]); go.walkerPlan = new Map(); return H.t.payAttackTax(go, [o]); };
+  orPool(go, ['R', 'R']);
+  check('{2} only: Hill Giant stays home', atk(hg).length === 0 && go.you.pool.length === 2, go.you.pool);
+  orPool(go, ['R', 'R', 'R', 'R']);
+  check('{3} paid: Hill Giant attacks, three mana spent', atk(hg).includes(hg) && go.you.pool.length === 1, go.you.pool);
+  orPool(go, []);
+  check('Gray Ogre (not enchanted) attacks for free', atk(og).includes(og));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Oppressive Rays: the enchanted creature blocks only if its controller pays {3}', () => {
+  const H = mk({ me: ['Oppressive Rays', 'Craw Wurm'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const hg = orOn(H, 'me', 'op:Hill Giant'), w = H.put('me:Craw Wurm'), go = H.G('op');
+  orPool(go, ['R', 'R']);
+  check('{2} only: Hill Giant does not block', H.t.payBlockSelfTax(go, H.G('me'), [[w, [hg]]]).length === 0);
+  orPool(go, ['R', 'R', 'R']);
+  const kept = H.t.payBlockSelfTax(go, H.G('me'), [[w, [hg]]]);
+  check('{3} paid: Hill Giant blocks', kept.length === 1 && kept[0][1].includes(hg) && go.you.pool.length === 0, [kept.length, go.you.pool]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Oppressive Rays on Prodigal Sorcerer: its {T} ability costs {3}', () => {
+  const H = mk({ me: ['Oppressive Rays'], op: ['Prodigal Sorcerer'], op2: [] }, { ai: true, cards });
+  const ps = orOn(H, 'me', 'op:Prodigal Sorcerer'), go = H.G('op'), life = H.G('me').you.life;
+  check('with {2}: not activatable', H.activate('op:Prodigal Sorcerer', 0, { pool: ['U', 'U'], aim: 'player:me', keepPool: true }) === null);
+  orPool(go, []);
+  check('with {3}: activated, 1 damage to me', H.activate('op:Prodigal Sorcerer', 0, { pool: ['U', 'U', 'U'], aim: 'player:me' }) === true && H.G('me').you.life === life - 1, [H.G('me').you.life, H.log(/Sorcerer|pay/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Oppressive Rays on Llanowar Elves: its mana ability costs {3} more, so it nets no mana', () => {
+  const H = mk({ me: ['Oppressive Rays'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const le = H.put('op:Llanowar Elves'), go = H.G('op'); H.settle();
+  const before = go.sourcesFor(null).filter(s => s.obj === le);
+  check('before: Llanowar Elves is a free source of {G}', before.length && before.every(s => !s.input), before.map(s => [s.units, s.input]));
+  H.cast('me:Oppressive Rays', { pool: ['W'], aim: le }); H.settle();
+  const after = go.sourcesFor(null).filter(s => s.obj === le);
+  const fil = after.flatMap(s => [s].concat(s.alts || []));
+  check('after: no free {G} from Llanowar Elves', !after.some(s => !s.input && (s.units || []).length), after.map(s => [s.units, s.input]));
+  check('after: the ability puts in {3}', fil.some(s => s.input === 3), fil.map(s => [s.units, s.input]));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Oppressive Rays: not a ban (no pacify mark); Pacifism after it still bans', () => {
+  const H = mk({ me: ['Oppressive Rays', 'Pacifism'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const hg = orOn(H, 'me', 'op:Hill Giant');
+  check('Oppressive Rays alone: Hill Giant is not pacified', !hg.pacified, !!hg.pacified);
+  H.cast('me:Pacifism', { pool: ['W', 'W'], aim: hg }); H.settle();
+  check('Pacifism on it too: pacified by Pacifism', !!hg.pacified && hg.pacified.def.name === 'Pacifism', hg.pacified && hg.pacified.def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

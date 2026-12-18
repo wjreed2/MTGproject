@@ -815,11 +815,11 @@ class Table {
    * one, else whenever it can) or the creature does not block; what that leaves illegal is taken out too. The plan kept.
    */
   payBlockSelfTax(dg, ag, plan) {
-    const all = [...new Set([].concat(...plan.map(p => p[1])))].filter(b => RS.selfTaxOf(b.def, 'blk', b) > 0);
+    const all = [...new Set([].concat(...plan.map(p => p[1])))].filter(b => RS.selfTaxOf(b.def, 'blk', b) + this.hostTaxOf(b, 'blk') > 0);
     if (!all.length) return plan;
     const drop = new Set();
     for (const b of all) {
-      const n = RS.selfTaxOf(b.def, 'blk', b), pp = planPayment({ generic: n, pips: [] }, dg.you.pool, dg.sourcesFor(null).filter(x => x.obj !== b));
+      const n = RS.selfTaxOf(b.def, 'blk', b) + this.hostTaxOf(b, 'blk'), pp = planPayment({ generic: n, pips: [] }, dg.you.pool, dg.sourcesFor(null).filter(x => x.obj !== b));
       const want = pp && (dg.pilot.payBlockSelfTax ? dg.pilot.payBlockSelfTax(dg, b, n) !== false : true);
       if (!want) { drop.add(b); dg.note(`  ${b.def.name} does not block: {${n}} not paid (its own rule)`); continue; }
       dg.pay(pp); dg.dirty(); dg.note(`  pay {${n}} to block with ${b.def.name} (its own rule)`);
@@ -830,6 +830,21 @@ class Table {
       out = out.map(([a, bl]) => [a, bl.filter(b => b !== x.b)]).filter(([a, bl]) => bl.length && !this.blockSetWhy(ag, a, bl));
     }
     return out;
+  }
+  /** T326 (Oppressive Rays; read/restriction.js 'host_tax'): what an Aura on creature `a` makes its controller pay to attack
+   *  (`what` 'atk') or block ('blk') with it, 0 for none. */
+  hostTaxOf(a, what) {
+    let n = 0;
+    for (const s of this.games) if (!s.eliminated) for (const o of s.bf) if (o.attachedTo === a && !o.neutered && !o.phasedOut)
+      for (const ab of (o.def.abilities || [])) if (ab && ab.kind === 'static') for (const e of ab.effects || []) if (e && e.op === 'restriction') { const rd = RS.of(e, ab, 'static'); if (rd && rd.form === 'host_tax' && rd.hostTax[what]) n += rd.hostTax.n; }
+    return n;
+  }
+  /** T326 (Oppressive Rays; read/cost.js scope 'enchanted_act'): generic mana more to activate any ability of `obj`, mana ones too. */
+  hostActTax(obj) {
+    let n = 0;
+    for (const s of this.games) if (!s.eliminated) for (const o of s.bf) if (o.attachedTo === obj && !o.neutered && !o.phasedOut)
+      for (const ab of (o.def.abilities || [])) if (ab && ab.kind === 'static') for (const e of ab.effects || []) if (e && e.op === 'cost_increase' && e.rd && e.rd.scope === 'enchanted_act') n += e.rd.n;
+    return n;
   }
   /** e2 (Awesome Presence; read/restriction.js 'blocked_tax'): the mana per blocker to block attacker `a`, and what asks it. */
   blockedTaxOf(a) {
@@ -899,7 +914,7 @@ class Table {
       // T113: a creature attacking a battle is not attacking its protector (a tax on attacking a player does not apply)
       const w = g.walkerPlan && g.walkerPlan.get(a), p = g.attackPlan && g.attackPlan.get(a), n = p && !(w && w.def.types.has('battle')) ? this.attackTax(g, p.game) : 0;
       // T155: the creature's own "can't attack unless you pay {N} [for each +1/+1 counter on it]" (read/restriction.js selfTaxOf)
-      const self = p ? RS.selfTaxOf(a.def, 'atk', a) : 0;
+      const self = p ? RS.selfTaxOf(a.def, 'atk', a) + this.hostTaxOf(a, 'atk') : 0;   // (T326: an Aura's on it too, Oppressive Rays)
       if (!n && !self) { out.push(a); continue; }
       const srcs = g.sourcesFor(null).filter(x => x.obj !== a), withSelf = c => c && self ? Object.assign({}, c, { generic: (c.generic || 0) + self }) : c;
       const cost = withSelf(n ? g.phyChoice(this.attackTaxCost(g, p.game), a, c => planPayment(withSelf(c), g.you.pool, srcs)) : { generic: 0, pips: [] });

@@ -1010,6 +1010,10 @@ function readIncrease(e, a, def) {
   // may not target what it names (Game#activate obj.abTargetAvoid, filter.js matches)
   { const q = a.kind === 'static' && ABILITY_TAX.exec(trim(at || text)), aim = q && aimOf(q[1], def);
     if (aim) return { scope: 'target', who: 'opp', aim, n: +q[2], life: 0, kind: null, ability: true }; }
+  // T326 (Oppressive Rays): "Activated abilities of enchanted creature cost {3} more to activate", mana abilities too (no "unless
+  // they're mana abilities"): Table#hostActTax, charged by Game#activatable and as mana put in by Game#sources
+  { const q = a.kind === 'static' && /^activated abilities of enchanted creature cost \{(\d+)\} more to activate\.?$/i.exec(trim(at || text));
+    if (q) return { scope: 'enchanted_act', n: +q[1] }; }
   // T238: an ability tax in the same words is read only as a lock (act_tax, Table#actTax): Tithe Taker's second half
   if (/\babilities\b[^.]*\bmore to activate\b/i.test(at || text) && !locks.some(l => l.kind === 'act_tax')) return { unread: 'ability cost increase: ' + (at || text).slice(0, 160) };
   if (locks.some(l => l.kind === 'spell_tax' || l.kind === 'act_tax' || l.kind === 'spell_floor')) return { scope: 'tax', by: 'restriction' };   // Thalia, Thorn of Amethyst: Table#spellTax (T238: Suppression Field Table#actTax, Trinisphere Table#spellFloor)
