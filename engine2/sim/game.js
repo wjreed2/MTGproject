@@ -6072,7 +6072,8 @@ class Game {
         }
       }
       if (!options.length) continue;
-      { const ht = this.table ? this.table.hostActTax(obj) : 0;   // T326 (Oppressive Rays): "Activated abilities of enchanted creature cost {3} more", mana abilities too: generic mana put in
+      { const ht = this.table ? this.table.hostActTax(obj) + this.table.manaActTax(this, obj) : 0;   // (T326 Skyseer's Chariot: a chosen-name tax that reaches mana abilities)
+          // T326 (Oppressive Rays): "Activated abilities of enchanted creature cost {3} more", mana abilities too: generic mana put in
         if (ht) for (const o of options) { o.input = (o.input || 0) + ht; o.filter = o.units.length <= o.input + (o.inputPips || []).length; } }
       { const ml = manaLifeOf(d);   // T45: "Mana abilities of this land cost an additional 1 life to activate" (Thran Portal)
         if (ml) { if (this.you.life <= 12 + ml || (this.table && this.table.costBanWhy(this, 'life', true))) continue; for (const o of options) o.life = (o.life || 0) + ml; } }

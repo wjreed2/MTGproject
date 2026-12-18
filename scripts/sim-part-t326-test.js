@@ -21241,5 +21241,37 @@ row('Firecat Blitz: no Mountain: X 0 (no flashback worth casting for the AI, but
   H.cast('me:Firecat Blitz', { from: 'graveyard', mode: 'flashback', pool: ['R', 'R'] }); H.settle();
   check('no Cats', !g.bf.some(o => o.isToken), g.bf.map(o => o.def.name));
 });
+console.log("Skyseer's Chariot: activated abilities of sources with the chosen name cost {2} more, mana abilities too");
+const scOn = (H, name) => { const ch = H.put("me:Skyseer's Chariot"); ch.chosenName = name; H.settle(); return ch; };
+row("Skyseer's Chariot naming Prodigal Sorcerer: an opponent's Sorcerer pays {2} to ping", () => {
+  const H = mk({ me: ["Skyseer's Chariot"], op: ['Prodigal Sorcerer'], op2: [] }, { ai: true, cards });
+  H.put('op:Prodigal Sorcerer'); scOn(H, 'Prodigal Sorcerer'); const life = H.G('me').you.life;
+  check('with {1}: not activatable', H.activate('op:Prodigal Sorcerer', 0, { pool: ['U'], aim: 'player:me' }) === null);
+  check('with {2}: activated', H.activate('op:Prodigal Sorcerer', 0, { pool: ['U', 'U'], aim: 'player:me' }) === true && H.G('me').you.life === life - 1, [H.G('me').you.life, H.log(/Sorcerer|pay/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Skyseer's Chariot naming Llanowar Elves: the Elves' mana ability needs {2} put in (no free {G})", () => {
+  const H = mk({ me: ["Skyseer's Chariot"], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const le = H.put('op:Llanowar Elves'), go = H.G('op'); H.settle();
+  const free0 = go.sourcesFor(null).filter(s => s.obj === le && !s.input && (s.units || []).length).length;
+  scOn(H, 'Llanowar Elves');
+  const after = go.sourcesFor(null).filter(s => s.obj === le), all = after.flatMap(s => [s].concat(s.alts || []));
+  check('before: a free {G}', free0 === 1, free0);
+  check('after: no free {G}; the ability takes {2}', !after.some(s => !s.input && (s.units || []).length) && all.some(s => s.input === 2), all.map(s => [s.units, s.input]));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Skyseer's Chariot naming Llanowar Elves: another card's abilities are untouched", () => {
+  const H = mk({ me: ["Skyseer's Chariot"], op: ['Prodigal Sorcerer'], op2: [] }, { ai: true, cards });
+  H.put('op:Prodigal Sorcerer'); scOn(H, 'Llanowar Elves'); const life = H.G('me').you.life;
+  check('Prodigal Sorcerer pings for free', H.activate('op:Prodigal Sorcerer', 0, { aim: 'player:me', pool: [] }) === true && H.G('me').you.life === life - 1, H.log(/Sorcerer/i, 3));
+});
+row("Skyseer's Chariot: the AI names something as it enters", () => {
+  const H = mk({ me: ["Skyseer's Chariot"], op: ['Prodigal Sorcerer'], op2: [] }, { ai: true, cards });
+  H.put('op:Prodigal Sorcerer');
+  const r = H.cast("me:Skyseer's Chariot", { pool: ['W', 'C'] }); H.settle();
+  const ch = H.G('me').bf.find(o => o.def.name === "Skyseer's Chariot");
+  check('a nonland name chosen', !!ch && !!ch.chosenName, [ch && ch.chosenName, H.log(/Chariot|name/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

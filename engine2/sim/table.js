@@ -732,9 +732,10 @@ class Table {
   /** T238: generic mana seat `g` pays more to activate ability `a` (read/restriction.js act_tax: Suppression Field, Tithe Taker
    *  during its controller's turn). Every form read spares mana abilities (605.1a). */
   actTax(g, a, obj) {
-    if (!a || require('./cards').isManaAbility(a)) return 0;
+    if (!a) return 0;
+    const mana = require('./cards').isManaAbility(a);
     let n = 0;
-    for (const { l, s, o } of this.locksOn(g)) { if (l.kind !== 'act_tax' || (l.onTurn === 'lock' && this.active !== s)) continue;
+    for (const { l, s, o } of this.locksOn(g)) { if (l.kind !== 'act_tax' || (l.onTurn === 'lock' && this.active !== s) || (mana && !l.mana)) continue;   // (T326 Skyseer's Chariot: l.mana reaches mana abilities)
       if (l.chosenName && !(obj && o && o.chosenName && obj.def.name === o.chosenName)) continue;   // T326 (Anointed Peacekeeper): sources with the chosen name only
       n += l.n; }
     return n;
@@ -837,6 +838,14 @@ class Table {
     let n = 0;
     for (const s of this.games) if (!s.eliminated) for (const o of s.bf) if (o.attachedTo === a && !o.neutered && !o.phasedOut)
       for (const ab of (o.def.abilities || [])) if (ab && ab.kind === 'static') for (const e of ab.effects || []) if (e && e.op === 'restriction') { const rd = RS.of(e, ab, 'static'); if (rd && rd.form === 'host_tax' && rd.hostTax[what]) n += rd.hostTax.n; }
+    return n;
+  }
+  /** T326 (Skyseer's Chariot): the tax on `obj`'s mana abilities seat `g` pays (act_tax locks that reach mana abilities, l.mana). */
+  manaActTax(g, obj) {
+    let n = 0;
+    for (const { l, s, o } of this.locksOn(g)) { if (l.kind !== 'act_tax' || !l.mana || (l.onTurn === 'lock' && this.active !== s)) continue;
+      if (l.chosenName && !(obj && o && o.chosenName && obj.def.name === o.chosenName)) continue;
+      n += l.n; }
     return n;
   }
   /** T326 (Oppressive Rays; read/cost.js scope 'enchanted_act'): generic mana more to activate any ability of `obj`, mana ones too. */
