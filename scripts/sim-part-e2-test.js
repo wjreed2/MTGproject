@@ -3735,6 +3735,18 @@ row('Whims of the Fates', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Storage Matrix: while untapped, each player chooses artifact, creature, or land in their untap step; only that type untaps');
+for (const [pick, mTapped] of [[null, false], ['creature', false], [null, true]]) row('Storage Matrix, ' + (mTapped ? 'tapped' : pick ? 'chooses ' + pick : 'the AI chooses'), () => {
+  const H = mk({ me: ['Storage Matrix', 'Grizzly Bears', 'Forest', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sm = H.put('me:Storage Matrix'); const gb = H.put('me:Grizzly Bears'), fo = H.put('me:Forest'), mo = H.put('me:Mountain');
+  for (const o of [gb, fo, mo]) o.tapped = true; sm.tapped = mTapped;
+  if (pick) g.pilot.chooseUntapType = (gg, ks) => pick;
+  H.turn('me', { attack: [] });
+  const want = mTapped ? [true, true, true] : pick === 'creature' ? [true, false, false] : [false, true, true];
+  check(mTapped ? 'the Matrix tapped: everything untaps' : 'only ' + (pick || 'land') + 's untapped', [gb, fo, mo].every((o, k) => !o.tapped === want[k] || (k === 0 && o.attacking)), [[gb, fo, mo].map(o => o.def.name + (o.tapped ? ' T' : ' U')), H.log(/Matrix|chooses/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

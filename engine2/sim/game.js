@@ -9357,6 +9357,14 @@ class Game {
       for (const c of RS.rdr(src.def).untapCaps || []) {
         if (c.whileUntapped && src.tapped) continue;
         if (c.who === 'opps' ? h === this : c.who === 'you' ? h !== this : false) continue;
+        // e2 (Storage Matrix): this player chooses one of the kinds; only permanents of it untap (the AI: the kind with the most
+        // tapped of its permanents about to untap, lands first on a tie)
+        if (c.choose) { const has = (o, k) => k === 'creature' ? this.isCreature(o) : k === 'land' ? (o.def.isLand || (this.isLandObj && this.isLandObj(o))) : o.def.types.has(k);
+          const cnt = k => cands.filter(o => !out.has(o) && has(o, k)).length;
+          let k = this.pilot && this.pilot.chooseUntapType ? this.pilot.chooseUntapType(this, c.choose.slice(), src) : null;
+          if (!c.choose.includes(k)) k = c.choose.slice().sort((x, y) => cnt(y) - cnt(x) || (y === 'land') - (x === 'land'))[0];
+          for (const o of cands) if (!has(o, k)) out.add(o);
+          this.note(`    ${src.def.name}: ${this.name} chooses ${k}; only ${k}s untap`); continue; }
         const fit = cands.filter(o => !out.has(o) && (c.kind === 'permanent' || (c.kind === 'creature' ? this.isCreature(o) : c.kind === 'land' ? (o.def.isLand || (this.isLandObj && this.isLandObj(o))) : o.def.types.has(c.kind))) && !(c.nonbasic && o.def.supertypes && o.def.supertypes.has('basic')));
         if (fit.length <= c.n) continue;
         const pick = new Set(((this.pilot && this.pilot.chooseUntapCapped && this.pilot.chooseUntapCapped(this, fit, c.n, src)) || fit.slice(0, c.n)).filter(o => fit.includes(o)).slice(0, c.n));
