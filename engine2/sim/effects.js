@@ -859,6 +859,7 @@ function announce(g, list, ctx) {
           if (rd.form === 'by' && rd.first) { ctx.announced.add(e); walk([].concat(e.modes.options[0]), depth + 1); continue; }
           // T198: "target opponent faces a villainous choice" (Great Intelligence's Plan): that opponent is the spell's target, chosen
           // now (601.2c); the options are chosen by them as it resolves, "they" in them being that player
+          if (rd.form === 'kw_counter_on_it') { ctx.announced.add(e); continue; }   // e2 (Elspeth Resplendent): no modes, no target of its own (the kind is chosen as it resolves)
           if (rd.form === 'damnation') { chosenPlayer(g, e, ctx); ctx.announced.add(e); continue; }   // T326 (Choice of Damnations): the target opponent, now; the rest as it resolves
           if (rd.form === 'villain' && rd.faces === 'target') { const pk = chosenPlayer(g, e, ctx); for (const o of e.modes.options) for (const x of [].concat(o)) if (x && x.target && /^target_(?:opponent|player)$/.test(x.target.who || '')) { (ctx.tpPick = ctx.tpPick || new Map()).set(x, pk); ctx.announced.add(x); } ctx.announced.add(e); continue; }
           if (rd.form === 'villain' && (rd.faces === 'owner' || rd.lostMin)) { ctx.announced.add(e); continue; }   // (who faces it is known only as it resolves)   // T3: not modes (Dina's Guidance: one search)
@@ -8907,6 +8908,15 @@ const OPS = {
       if (c.def.isCreature) { g.move(c, 'battlefield', { from: c.zone }); g.note(`    ${c.def.name} is put onto the battlefield`); }
       return true;
     }
+    if (rd.form === 'kw_counter_on_it') {   // e2 (Elspeth Resplendent, read/modal.js): one keyword counter, chosen now, on the creature the step before chose
+      if (ctx.announcing) return false;
+      const o = ctx.picked ? [...ctx.picked.values()].flat().find(x => x && x.def && x.zone === 'battlefield') : null, h = o && (o.home || g);
+      if (!o || !h || !h.isCreature(o)) return false;
+      const k = g.pilot.chooseCounterKind ? g.pilot.chooseCounterKind(g, ctx.src, rd.kinds.slice(), 'choice') : rd.kinds[0];
+      const kind = rd.kinds.includes(k) ? k : rd.kinds[0];
+      h.addCounter(o, kind, 1); g.note(`    a ${kind} counter on ${o.def.name}`);
+      return true;
+    }
     if (rd.form === 'faceup_or_counter') {   // e2 (Staff Room, read/modal.js): the creature that dealt the damage: face up, or a +1/+1 counter
       if (ctx.announcing) return false;
       const o = ctx.evt && ctx.evt.obj, h = o && (o.home || g);
@@ -10259,7 +10269,7 @@ const OPS = {
       if (!ctx.announcing) { if (!o) return false; sh.redirectObj = o; }
     } else if (rd.redirect === 'chosen' && rd.chooseOwn) {   // e2 (Gideon's Sacrifice; read/damage.js): a creature / planeswalker of yours, chosen as it resolves (not a target)
       if (!ctx.announcing) {
-        const cands = g.bf.filter(o => !o.phasedOut && rd.chooseOwn.some(t => t === 'creature' ? g.isCreature(o) : g.chars(o).types.has(t)));
+        const cands = g.bf.filter(o => !o.phasedOut && rd.chooseOwn.some(t => t === 'creature' ? g.isCreature(o) : !!(o.def.types && o.def.types.has(t))));
         if (!cands.length) return false;
         const best = cands.slice().sort((x, y) => (g.isCreature(y) ? g.chars(y).toughness : (y.counters || {}).loyalty || 0) - (g.isCreature(x) ? g.chars(x).toughness : (x.counters || {}).loyalty || 0))[0];
         const pk = g.isHuman && g.pilot.chooseCreatures ? (g.pilot.chooseCreatures(g, cands, 1, 'protect', ctx) || [])[0] : best;
@@ -15298,7 +15308,7 @@ function putOf(g, e, ctx, rd, f) {
     // "You may reveal a creature card … from among them and put it onto the battlefield" (Loot): one of them, chosen.
     if (picks.length > 1 && rd.oneAmong) picks = g.pilot.chooseCards(g, picks, 1, 'battlefield');
     if (picks.length && rd.anyNum) picks = ((g.pilot.chooseUpTo || g.pilot.chooseCards).call(g.pilot, g, picks, picks.length, 'battlefield') || []).filter(o => picks.includes(o));   // T217: any number of them (Aurora Awakener)
-    for (const o of picks) g.move(o, 'battlefield', { tapped });
+    for (const o of picks) g.move(o, 'battlefield', Object.assign({ tapped }, rd.withCounters ? { withCounters: rd.withCounters } : {}));   // (e2 Elspeth Resplendent: "with a shield counter on it")
     ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
     if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
     return picks.length > 0;

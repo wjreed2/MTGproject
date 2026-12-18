@@ -4908,6 +4908,7 @@ console.log("Gideon's Sacrifice: choose a creature or planeswalker you control; 
 row("Gideon's Sacrifice", () => {
   const H = mk({ me: ["Gideon's Sacrifice", 'Craw Wurm', 'Savannah Lions', 'Plains'], op: ['Shock', 'Hill Giant'], op2: [] }, { ai: true, cards });
   const g = H.G('me'), o = H.G('op');
+  H.put('me:Plains');   // (a land among the candidates' permanents: only creatures and planeswalkers are offered)
   const cw = H.put('me:Craw Wurm'), sl = H.put('me:Savannah Lions'); const hg = H.put('op:Hill Giant'); H.settle();
   H.cast("me:Gideon's Sacrifice", { keepTurn: true }); H.settle();
   check('it resolves: I choose the Craw Wurm (not a target)', H.log(/chooses Craw Wurm/).length === 1 && !H.log(/targeting/).length, H.log(/./, 4));
@@ -4980,6 +4981,25 @@ row('Season of the Bold', () => {
   n0 = T();
   H.turn('me', { main1: () => H.cast('me:Giant Growth', { aim: 'me:Memnite', keepTurn: true }) });
   check('the turn after that: gone', T() === n0, H.log(/Season/, 3));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Elspeth Resplendent: +1 a +1/+1 counter and one keyword counter (chosen as it resolves) on the same creature; −3 a permanent with mana value 3 or less from the top seven, with a shield counter');
+row('Elspeth Resplendent', () => {
+  const H = mk({ me: ['Elspeth Resplendent', 'Grizzly Bears', 'Llanowar Elves', 'Hill Giant'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const el = H.put('me:Elspeth Resplendent'); el.counters = { loyalty: 5 };
+  const gb = H.put('me:Grizzly Bears'); H.put('op:Hill Giant');
+  let asked = null; const was = g.pilot.chooseCounterKind; g.pilot.chooseCounterKind = (gg, src, kinds, why) => { asked = kinds.slice(); return kinds.includes('lifelink') ? 'lifelink' : was.call(g.pilot, gg, src, kinds, why); };
+  check('+1 activated', H.activate('me:Elspeth Resplendent', 0, { loyalty: true, aim: gb }) === true, H.log(/Elspeth/, 3));
+  check('the four kinds offered', JSON.stringify(asked) === JSON.stringify(['flying', 'first strike', 'lifelink', 'vigilance']), asked);
+  check('the Bears: a +1/+1 counter and a lifelink counter (3/3 lifelink)', gb.counters['+1/+1'] === 1 && gb.counters.lifelink === 1 && H.pt('me:Grizzly Bears') === '3/3' && g.hasKw(gb, 'lifelink'), [gb.counters, H.pt('me:Grizzly Bears')]);
+  g.pilot.chooseCounterKind = was;
+  el.counters.loyalty = 5;
+  const le = H.find('me:Llanowar Elves'), hg = H.find('me:Hill Giant');
+  for (const c of [hg, le]) { const z = g.you[c.zone]; z.splice(z.indexOf(c), 1); g.you.library.unshift(c); }
+  check('−3 activated', H.activate('me:Elspeth Resplendent', 1, { loyalty: true }) === true, H.log(/Elspeth/, 3));
+  check('Llanowar Elves (mana value 1) onto the battlefield with a shield counter; Hill Giant (4) to the bottom', le.zone === 'battlefield' && (le.counters || {}).shield === 1 && hg.zone === 'library' && g.you.library[g.you.library.length - 1] !== undefined, [le.zone, le.counters, hg.zone]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
