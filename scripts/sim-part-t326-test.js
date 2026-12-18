@@ -20918,5 +20918,22 @@ for (const yes of [true, false]) row(`Saheeli's Lattice enters, a person ${yes ?
   check(yes ? 'Gray Ogre discarded, two drawn (hand +0 after the Lattice left it)' : 'hand only lost the Lattice', yes ? go.zone === 'graveyard' && g.you.hand.length === h0 - 1 - 1 + 2 : go.zone === 'hand' && g.you.hand.length === h0 - 1, [go.zone, h0, g.you.hand.length, H.log(/Lattice|discard|draw/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Test of Talents: counter target instant or sorcery spell; exile any number of cards with its name from its controller's graveyard, hand and library; that player draws one per card exiled from their hand");
+for (const ai of [true, false]) row(`op's Lightning Bolt countered; the Bolts in op's hand and graveyard exiled; op draws one, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Test of Talents', 'Hill Giant'], op: ['Lightning Bolt', 'Lightning Bolt', 'Lightning Bolt', 'Gray Ogre'], op2: [] }, { ai, cards });
+  const g = H.G('me'), og = H.G('op');
+  const bolts = og.you.library.concat(og.you.hand, og.you.graveyard).filter(o => o.def.name === 'Lightning Bolt');
+  og.move(bolts[0], 'hand'); og.move(bolts[1], 'hand'); og.move(bolts[2], 'graveyard');
+  const go = H.find('op:Gray Ogre'); if (go.zone !== 'library') og.move(go, 'library');
+  if (!ai) { H.ans.cards = ['Lightning Bolt', 'Lightning Bolt']; H.ans.choose = ['Lightning Bolt', 'Lightning Bolt']; H.ans.search = ['Lightning Bolt', 'Lightning Bolt']; }
+  H.respondWith('me', 'Test of Talents');
+  const hg = H.put('me:Hill Giant'); H.settle();
+  const oh0 = og.you.hand.length;
+  H.cast('op:Lightning Bolt', { aim: 'me:Hill Giant', pool: ['R'] }); H.settle();
+  check('Hill Giant survives (the Bolt countered)', hg.zone === 'battlefield' && hg.damage !== 3, [hg.zone, hg.damage, H.log(/Test of Talents|counter|exile|draws/i, 10)]);
+  check('every Lightning Bolt exiled', bolts.every(o => o.zone === 'exile'), [bolts.map(o => o.zone), H.asked.map(q => JSON.stringify(q).slice(0, 120))]);
+  check('op drew one for the Bolt from its hand', og.you.hand.length === oh0 - 2 + 1, [oh0, og.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

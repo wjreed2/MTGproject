@@ -132,6 +132,17 @@ const SPENT_BOTH = /^when you spend this mana to cast (a spell) or activate an a
 // it, that creature becomes a copy of …" filed as a static with that head as its condition: the trigger it is (becomes_attached;
 // read/copy_permanent.js 'become_attached' reads the copy and its duration)
 const ATTACH_HEAD = /^whenever this equipment becomes attached to a creature, for as long as this equipment remains attached to it$/i;
+// T326 (Test of Talents): "Search its controller's graveyard, hand, and library for any number of cards with the same name as that
+// spell and exile them." filed as an exile with no search: the search it is (read/search_library.js reads the sentence whole:
+// the countered spell's name, to exile, its owner's; the draw after it is this search's drawHand)
+const SEARCH_EXILE = /^search its controller's graveyard, hand, and library for any number of cards with the same name as that spell and exile them\.?$/i;
+function searchExileRefile(abilities) {
+  return (abilities || []).map(a => {
+    const effs = (a && a.effects) || [];
+    if (!effs.some(e => e && e.op === 'exile' && !e.condition && SEARCH_EXILE.test(String(e.text || '').trim()))) return a;
+    return Object.assign({}, a, { effects: effs.map(e => (e && e.op === 'exile' && !e.condition && SEARCH_EXILE.test(String(e.text || '').trim()) ? { op: 'search_library', target: e.target, text: e.text } : e)) });
+  });
+}
 function attachTriggerRefile(abilities) {
   return (abilities || []).map(a => {
     const effs = (a && a.kind === 'static' && a.effects) || [];
@@ -508,7 +519,7 @@ function buildDef(entry) {
       }
     }
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
-    def.abilities = spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(attachTriggerRefile(splitSpentRider(face.abilities || [])))))), face);   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
+    def.abilities = spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(attachTriggerRefile(searchExileRefile(splitSpentRider(face.abilities || []))))))), face);   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
     def.abilities = def.abilities.map(a => emblemWrap(a) || a).map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
