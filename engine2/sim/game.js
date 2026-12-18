@@ -4927,6 +4927,8 @@ class Game {
    * though they had flash" (Alchemist's Refuge), "Until your next turn, you may cast sorcery spells …" (Teferi): g.flashTurn
    * (read/grant_keyword.js 'flash_turn'). A static's permission is read by live/legal.js instantSpell.
    */
+  /** T326 (Tegwyll's Scouring): the untapped creatures this player controls with that keyword (read/restriction.js flashTap). */
+  flashTapCands(ft) { return this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && !o.tapped && this.isCreature(o) && this.hasKw(o, ft.kw)); }
   flashOk(def, obj, noMore) {
     if (!def) return false;
     if (!noMore && RC.flashMore(def) && (!obj || obj.zone === 'hand' || obj.zone === 'command')) return true;   // T214: "as though it had flash if you pay {2} more" (Game#spellCost adds it)
@@ -4938,6 +4940,7 @@ class Game {
       if (rd.flashTarget === 'commander') { if (obj && this.enchantHosts(obj).some(o => o.isCommander)) return true; continue; }   // T175 (Timely Ward)
       if (rd.flashTarget === 'yours') { if (this.bf.some(o => !this.hasKw(o, 'shroud'))) return true; continue; }   // e2 (Flash Photography)
       if (rd.flashBehold) { if (this.beholdCands(rd.flashBehold, obj).length) return true; continue; }   // T326 (Molten Exhale)
+      if (rd.flashTap) { if (this.flashTapCands(rd.flashTap).length >= rd.flashTap.n) return true; continue; }   // T326 (Tegwyll's Scouring)
       if (rd.flashX != null) return true;   // T221 (Silver Scrutiny): X is capped as it is cast (Game#castable)
       let ok = null; try { ok = F.condition(this, { text: rd.flashCond }, { src: obj || null }); } catch (_) { ok = null; }
       if (ok === true) return true; if (ok === null) this.skip(def.name, 'flash condition: ' + rd.flashCond); }
@@ -7816,6 +7819,13 @@ class Game {
     // not be, it beholds one (read/restriction.js flashBehold; Game#flashOk let it be cast only with one to behold)
     if (!d.types.has('instant') && !RKW.hasFlash(d) && !this.sorceryTime()) for (const r of d.restrictions || []) { if (r.kind !== 'cast_timing') continue; const rd = RS.cardRead(r, d);
       if (!rd || !rd.flashBehold) continue; const pick = this.beholdPick({ sub: rd.flashBehold, exile: false }, obj, true); if (pick) { this.note(`    beholds ${pick.def.name}`); obj.revealed = pick; obj.beheldPick = pick; } }
+    // T326 (Tegwyll's Scouring): "as though it had flash by tapping three untapped creatures you control with flying": cast at a time a
+    // sorcery could not be, it taps them (read/restriction.js flashTap; Game#flashOk let it be cast only with that many)
+    if (!d.types.has('instant') && !RKW.hasFlash(d) && !this.sorceryTime()) for (const r of d.restrictions || []) { if (r.kind !== 'cast_timing') continue; const rd = RS.cardRead(r, d);
+      if (!rd || !rd.flashTap) continue; const cs = this.flashTapCands(rd.flashTap);
+      let pick = this.isHuman && this.pilot.chooseCards ? (this.pilot.chooseCards(this, cs, rd.flashTap.n, null, `${d.name}: tap ${rd.flashTap.n} creatures with ${rd.flashTap.kw}`) || []).filter(o => cs.includes(o)).slice(0, rd.flashTap.n) : [];
+      for (const o of cs.slice().sort((a, b) => this.chars(a).power - this.chars(b).power)) if (pick.length < rd.flashTap.n && !pick.includes(o)) pick.push(o);
+      for (const o of pick) o.tapped = true; if (pick.length) { this.dirty(); this.note(`    taps ${pick.map(o => o.def.name).join(', ')} to cast it as though it had flash`); } }
     obj.spreePicks = info.spree ? info.spree.picks : null;
     obj.striveTargets = striveCost(d) ? 1 + (info.strive || 0) : null;
     if (info.mode === 'retrace') { const land = this.pilot.chooseDiscard(this, 1, obj, { only: o => o.def.isLand }); for (const o of land) this.discard(o); }

@@ -20043,5 +20043,45 @@ row('The Creation of Avacyn III: a person declines to put Craw Wurm onto the bat
   H.turn('me', {}); H.settle();
   check('Craw Wurm into my hand', c.zone === 'hand', [c.zone, H.log(/Avacyn|Craw/i, 6)]);
 });
+// (Tegwyll's Scouring: "You may cast this spell as though it had flash by tapping three untapped creatures you control with flying in
+// addition to paying its other costs. / Destroy all creatures. Create three 1/1 black Faerie Rogue creature tokens with flying."
+// (read/restriction.js flashTap; Game#flashOk, Game#cast))
+console.log("Tegwyll's Scouring: flash by tapping three untapped flyers you control");
+row("Tegwyll's Scouring on an opponent's turn with 3 untapped Wind Drakes: cast, they tap", () => {
+  const H = mk({ me: ["Tegwyll's Scouring", 'Wind Drake', 'Wind Drake', 'Wind Drake'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); const ds = []; for (let i = 0; i < 3; i++) { const o = H.put('me:Wind Drake'); o.sick = false; ds.push(o); } H.put('op:Hill Giant'); H.settle();
+  const sc = me.you.library.find(o => /Tegwyll/.test(o.def.name));
+  let r = null, ok = null;
+  H.turn('op', { main1: () => { ok = me.flashOk(sc.def, Object.assign({}, sc, { zone: 'hand' })); r = H.cast("me:Tegwyll's Scouring", { pool: ['B', 'B', 'C', 'C', 'C', 'C'] }); H.settle(); } });
+  check('Game#flashOk: yes', ok === true, ok);
+  check('cast; the drakes and Hill Giant destroyed', !!r && ds.every(o => o.zone === 'graveyard') && !H.G('op').bf.some(o => o.def.name === 'Hill Giant'), [ds.map(o => o.zone), H.log(/Scouring|taps|Faerie/i, 6)]);
+  check('the three drakes were tapped for it', H.log(/taps Wind Drake, Wind Drake, Wind Drake to cast it as though it had flash/, 40).length === 1, H.log(/taps|Scouring/, 10));
+  check('three Faerie Rogue tokens', me.bf.filter(o => o.isToken && /Faerie/.test(o.def.name)).length === 3, me.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Tegwyll's Scouring on an opponent's turn with 2 untapped Wind Drakes (and one tapped): no flash", () => {
+  const H = mk({ me: ["Tegwyll's Scouring", 'Wind Drake', 'Wind Drake', 'Wind Drake'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); const ds = []; for (let i = 0; i < 3; i++) { const o = H.put('me:Wind Drake'); o.sick = false; ds.push(o); } ds[2].tapped = true; H.settle();
+  const sc = me.you.library.find(o => /Tegwyll/.test(o.def.name));
+  let ok = null; H.turn('op', { main1: () => { ok = me.flashOk(sc.def, Object.assign({}, sc, { zone: 'hand' })); } });
+  check('Game#flashOk: no', ok === false, ok);
+});
+row("Tegwyll's Scouring on my own turn: no flyers are tapped (the tap is only for flash)", () => {
+  const H = mk({ me: ["Tegwyll's Scouring", 'Wind Drake', 'Wind Drake', 'Wind Drake'], op: [], op2: [] }, { ai: true, cards });
+  const ds = []; for (let i = 0; i < 3; i++) { const o = H.put('me:Wind Drake'); o.sick = false; ds.push(o); } H.settle();
+  const r = H.cast("me:Tegwyll's Scouring", { pool: ['B', 'B', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('cast; no tap for it', !!r && !H.log(/taps/, 40).some(t => /to cast it as though it had flash/.test(t)) && ds.every(o => o.zone === 'graveyard'), [r, H.log(/taps|Scouring/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Dragon's Prey: "This spell costs {2} more to cast if it targets a Dragon. / Destroy target creature." (read/cost.js self_target_tax,
+// its own line of a two-line static; Game#spellCost targetIf / targetIfCut))
+console.log("Dragon's Prey: with {2}{B} only Hill Giant can be its target; with {4}{B} it pays the tax and destroys Shivan Dragon");
+for (const rich of [false, true]) row(`Dragon's Prey with ${rich ? 'five mana: destroys Shivan Dragon' : 'three mana: destroys Hill Giant, not Shivan Dragon'}`, () => {
+  const H = mk({ me: ["Dragon's Prey"], op: ['Shivan Dragon', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const sd = H.put('op:Shivan Dragon'), hg = H.put('op:Hill Giant'); H.settle();
+  H.cast("me:Dragon's Prey", { keepTurn: true, pool: rich ? ['B', 'C', 'C', 'C', 'C'] : ['B', 'C', 'C'] });
+  check(rich ? 'Shivan Dragon destroyed' : 'Hill Giant destroyed, Shivan Dragon stays', rich ? sd.zone === 'graveyard' : (hg.zone === 'graveyard' && sd.zone === 'battlefield'), [sd.zone, hg.zone, H.log(/Prey|destroy/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

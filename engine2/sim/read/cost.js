@@ -124,6 +124,9 @@ function readAdd(ac, t, def) {
   const lt = lc(t);
   for (const re of LIFE_OR_MANA) if (re.test(t)) return { kind: 'life_or_mana' };
   if (ac.alt && ac.kind === 'forage' && /^forage$/i.test(t.trim())) return { kind: 'forage', n: 1 };   // T326 day A: one way of an "or" line (Game#addlPayable, #cast)
+  // T326 (Tegwyll's Scouring): "tapping three untapped creatures you control with flying" of "You may cast this spell as though it had
+  // flash by tapping …": paid only when it is cast at a time a sorcery could not be (read/restriction.js flashTap; Game#cast taps them)
+  if (ac.kind === 'tap_untapped' && def && /\bas though it had flash by tapping (?:two|three|four|five|\d+) untapped creatures you control with [a-z]+ in addition to paying its other costs\b/i.test(String(def.text || ''))) return { kind: 'flash_tap' };
   if (/^gift\b/i.test(t)) return { kind: 'gift' };                                              // promised or not as it is cast
   if (/^spree\b/i.test(t)) return { kind: 'spree' };                                            // each mode's own cost (P43)
   if (/^\+?\s*(?:\{[^}]+\})+\s*(?:[\u2014-]|$)/.test(t.trim()) && def && def.keywords && def.keywords.has && def.keywords.has('spree')) return { kind: 'spree' };   // K8b: a spree mode's "+ {2}{B} — …" / "{1} — …" / "+ {1}" line the data files as a cost (or kicker) of its own (Unfortunate Accident: never cast)
@@ -1017,7 +1020,8 @@ function readIncrease(e, a, def) {
   if (/^if you pay \{1\} more to cast it for each other creature card in your graveyard\.?$/i.test(trim(text))) { const cs = castSelf(def); if (cs && cs.more) return { scope: 'by', by: 'cast_self' }; }
   // T326 (Vanish into Eternity): "This spell costs {3} more to cast if it targets a creature.": the tax is not charged and the
   // spell may not target one unless its controller pays it (Game#spellCost targetIf / targetIfCut, the full-cost choice, 601.2f)
-  { const q = a.kind === 'static' && /^this spell costs \{(\d+)\} more to cast if it targets (an? [a-z ]+?)\.?$/i.exec(trim(at || text)), aim = q && aimOf(q[2], def);
+  // (T326, Dragon's Prey: the static's text also holds the spell's next line; the tax is its own line)
+  { const q = a.kind === 'static' && (/^this spell costs \{(\d+)\} more to cast if it targets (an? [a-z ]+?)\.?$/i.exec(trim(at || text)) || /^this spell costs \{(\d+)\} more to cast if it targets (an? [a-z ]+?)\.?$/i.exec(trim(String(at || '').split('\n')[0]))), aim = q && aimOf(q[2], def);
     if (aim && !aim.self && !aim.host) return { scope: 'self_target_tax', aim, n: +q[1], condRead: true }; }
   if (a.kind === 'static' && SELF_MORE.test(trim(text || at)) && selfMore(def)) return { scope: 'by', by: 'self_more' };   // e2: Game#spellCost
   return { unread: 'cost increase: ' + (text || at).slice(0, 160) };

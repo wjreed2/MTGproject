@@ -1491,6 +1491,10 @@ function timingCard(r, def) {
     // T326 (Molten Exhale): "… as though it had flash if you behold a Dragon as an additional cost to cast it": Game#flashOk asks
     // whether there is one to behold (Game#beholdCands), Game#cast beholds it when the spell is cast at a time a sorcery could not be
     { const bm = m && /^you behold an? ([a-z]+) as an additional cost to cast it$/.exec(m[1]); if (bm) return { form: 'flash_if', timing: null, flashBehold: bm[1] }; }
+    // T326 (Tegwyll's Scouring): "… as though it had flash by tapping three untapped creatures you control with flying in addition to
+    // paying its other costs": Game#flashOk asks for that many, Game#cast taps them when it is cast at a time a sorcery could not be
+    { const tm = /^you may cast this spell as though it had flash by tapping (two|three|four|five|\d+) untapped creatures you control with ([a-z]+) in addition to paying its other costs$/.exec(w);
+      const tn = tm ? (WORD_N[tm[1]] != null ? WORD_N[tm[1]] : +tm[1]) : null; if (tm && tn > 0) return { form: 'flash_if', timing: null, flashTap: { n: tn, kw: tm[2] } }; }
     // T221: "… as though it had flash if X is 3 or less" (Silver Scrutiny): at instant speed X is capped (Game#castable flashXOf)
     { const xm = m && /^x is (\w+) or less$/.exec(m[1]), n = xm && WORD_N[xm[1]] != null ? WORD_N[xm[1]] : xm && /^\d+$/.test(xm[1]) ? +xm[1] : null; if (n != null) return { form: 'flash_if', timing: null, flashX: n }; }
     // T214: "… as though it had flash if you pay {2} more to cast it" is the card's alternative line (read/cost.js flashMore)
