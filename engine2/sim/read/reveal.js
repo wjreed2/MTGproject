@@ -186,6 +186,9 @@ function classify(e, rd, w0, at, a, def) {
   // battlefield, then puts the rest into their graveyard. You do the same with the top three cards of your library. If two creatures
   // are put onto the battlefield this way, those creatures fight each other.": all of it (effects.js reveal 'feud'); the steps after
   // this one are its words (claimed)
+  // e2 (Clone Shell, Summoner's Egg): "turn the exiled card face up" (an imprint's card, exiled face down with this object:
+  // obj.exiledWith; 607.2a): it is shown, and "it" for the rest of the ability (effects.js reveal 'face_up')
+  if (/^turn the exiled card face up$/.test(w)) return set('face_up', { pub: true });
   if (/^target opponent reveals the top (two|three|four|five|\d+) cards of their library$/.test(w) && /\btarget opponent reveals the top \w+ cards of their library, may put a creature card from among them onto the battlefield, then puts the rest into their graveyard\. you do the same with the top \w+ cards of your library\. if two creatures are put onto the battlefield this way, those creatures fight each other\.?$/.test(at || '')) {
     const L = (a && a.effects) || [], i = L.indexOf(e);
     if (i >= 0) for (const x of L.slice(i + 1)) claim(x);

@@ -4168,6 +4168,7 @@ const OPS = {
       if (rd.anyOf) cs = cs.filter(o => rd.anyOf.some(x => F.matches(h, Object.assign({ types: ['permanent'] }, x), o, ctx.src)));   // "a Plains or a white permanent" (Omen of Fire)
       if (rd.other && ctx.src) cs = cs.filter(o => o !== ctx.src);
       if (rd.notHost && ctx.src) cs = cs.filter(o => o !== ctx.src.attachedTo);
+      if (rd.notGrantor && ctx.grantor) cs = cs.filter(o => o !== ctx.grantor);   // e2 (Dire Blunderbuss: read/sacrifice_forced.js)
       if (rd.notOwn) cs = cs.filter(o => o.owner && o.owner !== h);
       if (rd.blockingEvt) { const at = ctx.evt && ctx.evt.obj; const bl = at ? (at.home || g).blockersOf(at) : []; cs = cs.filter(o => bl.includes(o)); }   // T326 (Labyrinth Raptor)
       if (rd.sharesWith) { const it = rd.sharesWith === 'sac' ? (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || null) : rd.sharesWith === 'chosen' ? ([].concat(ctx.aimed || [], ...[...(ctx.picked ? ctx.picked.values() : [])]).find(o => o && o.def && o.zone === 'graveyard') || null) : ctx.evt && ctx.evt.obj; const ts = it ? [...it.def.types].filter(t => ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'kindred'].includes(t)) : []; cs = cs.filter(o => ts.some(t => t === 'creature' ? h.isCreature(o) : o.def.types.has(t))); }
@@ -6822,6 +6823,15 @@ const OPS = {
     if (e.rd && e.rd.form === 'roll') return false;   // T326 (read/reveal.js: runList rolled it)
     if (e.rd && e.rd.form === 'by' && e.rd.by === 'opening') return false;   // T326 (Chancellor of the Spires: game.js openingHandActions revealed it)
     if (e.rd && e.rd.form === 'vote') return !ctx.announcing && !!ctx.votes;   // T326 (Vault 11: voteAt held the vote)
+    if (e.rd && e.rd.form === 'face_up') {   // e2 (Clone Shell, Summoner's Egg; read/reveal.js)
+      if (ctx.announcing) return false;
+      const src = ctx.src, cs = src ? (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === src || src.imprinted === o)) : [];
+      if (!cs.length) { ctx.cardIt = false; return false; }
+      for (const o of cs) { o.exiledFaceDown = false; o.faceDown = false; }
+      g.note(`    turns ${cs.map(o => o.def.name).join(', ')} face up`);
+      ctx.last = cs.slice(); ctx.cardIt = cs[0]; ctx.exiled = cs.slice();
+      return true;
+    }
     if (e.rd && e.rd.form === 'feud') {   // T326 (Guild Feud, read/reveal.js)
       const p = chosenPlayer(g, e, ctx);
       if (ctx.announcing) return false;
@@ -11660,7 +11670,11 @@ function exileBy(g, e, ctx, rd) {
       const xw = g._runX; if (rd.xLook) { const X = F.quantity(g, rd.xLook, ctx, null); if (X == null) return skip(g, ctx, 'exile from among them: the X of the look'); g._runX = X; }
       let cands; try { cands = looked.filter(o => F.matches(g, ff, o, ctx.src)); } finally { g._runX = xw; }
       const k = Math.min(rd.n || 1, cands.length);
-      let picks = k ? (g.pilot.chooseSearch(g, cands, k, { to: 'exile', must: rd.pickMay ? 0 : k, src: ctx.src, looked: true }) || []) : [];
+      // (e2 Clone Shell: a face-down imprint whose card a later "turn the exiled card face up. If it's a creature card, put it onto
+      // the battlefield" brings back: the AI imprints the creature card of most mana value)
+      const faceUpLater = rd.faceDown && !g.isHuman && ctx.src && /\bturn the exiled card face up\. if it'?s a creature card, put it onto the battlefield\b/i.test(String(ctx.src.def.text || (ctx.src.def.abilities || []).map(x => x && x.text).join(' ') || ''));
+      let picks = faceUpLater && k ? cands.filter(o => o.def.types.has('creature')).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0)).slice(0, k) : [];
+      if (!picks.length) picks = k ? (g.pilot.chooseSearch(g, cands, k, { to: 'exile', must: rd.pickMay ? 0 : k, src: ctx.src, looked: true }) || []) : [];
       picks = [...new Set(picks)].filter(o => cands.includes(o)).slice(0, k);
       if (!rd.pickMay) for (const o of cands) if (picks.length < k && !picks.includes(o)) picks.push(o);
       ctx.last = [];

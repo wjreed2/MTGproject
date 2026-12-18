@@ -143,6 +143,8 @@ const VERIFIED = new Set([
   'Unstable Glyphbridge', 'Unstable Glyphbridge // Sandswirl Wanderglyph',
   // e2: scripts/sim-part-e2-test.js (the Golem, the craft, the back face's Golem and its condition, three seats)
   "Master's Guide-Mural", "Master's Guide-Mural // Master's Manufactory",
+  // e2: scripts/sim-part-e2-test.js (the craft with an artifact card from the graveyard, the back face's granted attack trigger)
+  'Dire Flail', 'Dire Flail // Dire Blunderbuss',
 ]);
 function audit(def) {
   const out = (def.k7dUnread || []).slice();

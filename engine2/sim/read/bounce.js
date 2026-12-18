@@ -128,6 +128,8 @@ function classify(e, rd, w0, at, a, def) {
   // result." (Bag of Devouring): up to the die's result of them (effects.js ctx.dieResult), its controller choosing which
   if (/^return up to x cards from among cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~) to their owners'? hands, where x is the result$/.test(w) && /\broll a d\d+\. return up to x cards\b/.test(at)) return set('exiled_with', { upToDie: true });
   if (/\ball cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~)(?!\w)/.test(w + ' ' + lc(f.text))) return set('exiled_with');
+  // e2 (Toluz, Clever Conductor): "When ~ dies, put the cards exiled with it into their owner's hand" (its own exiles, 607.2a)
+  if (/^put the cards exiled with it into their owners?'?s?'? hands?$/.test(w) && /^when [^,.]+ (?:dies|leaves the battlefield), put the cards exiled with it\b/.test(at)) return set('exiled_with');
   // T219: "you may put the exiled card into its owner's hand" where another ability of the card searched for it and exiled it
   // (Hoarding Dragon, 607.2a: linked): the card exiled with this source (read/search_library.js link)
   if (e.zone_from === 'exile' && /^(?:you may )?put the exiled card into its owner'?s hand$/.test(w) && /\bsearch your library for [^.]*?, exile it\b/.test(lc(def && def.text))) return set('exiled_with', { linkMay: /^you may /.test(w) });
