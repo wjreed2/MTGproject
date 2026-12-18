@@ -21,6 +21,9 @@ function read(e, a, def, where) {
     // "As this enters, pay any amount of life" (Minion of the Wastes), "… you lose life equal to your life total" (Lich),
     // "damage that would reduce your life total to less than 7 reduces it to 7 instead" (Elderscale Wurm): replacements of
     // another part (614.12 entering, damage), not a life effect that runs on its own
+    // T326 (Phyrexian Processor): "As this artifact enters, pay any amount of life.": its controller names it as it enters (614.12),
+    // effects.js any_amount keeps it on the permanent (obj.enterLifePaid, read/amount.js enterLifePaid); read/replacement.js runs it
+    if (/^as (?:this (?:artifact|creature|permanent)|~) enters, pay any amount of life\.?$/.test(lc(at).trim())) { rd.form = 'any_amount'; rd.entering = true; return rd; }
     // T60: "As this land enters, you may pay N life. If you don't, it enters tapped" (the pay-life MDFC lands): Game#_entersTapped
     // asks and pays it (read/restriction.js entersTappedForm 'pay_life'); read/replacement.js files the record as enters_tapped
     { const pm = /^as (?:this land|~) enters, you may pay (\d+) life\. if you don'?t, it enters tapped\.?$/.exec(lc(at).trim());

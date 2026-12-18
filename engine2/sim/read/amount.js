@@ -451,6 +451,7 @@ function family(s) {
   // T326 day D (Sengir, the Dark Baron): "that player's life total as the turn began": the player who lost the game (the player_lost
   // event's player), their life as this turn began (Table#_beginTurn lifeTurnStart)
   if (/^that player'?s life total as the turn began$/.test(s)) return { what: 'lostLifeStart' };
+  if (/^the life paid as (?:this (?:artifact|creature|permanent)|~) entered$/.test(s)) return { what: 'enterLifePaid' };   // T326 (Phyrexian Processor: the source's obj.enterLifePaid)
   { const pm = /^(?:the )?number of (white|blue|black|red|green) mana symbols in (?:its|that spell'?s) mana cost$/.exec(s); if (pm) return { what: 'evtPips', col: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[pm[1]] }; }
   // T69: "for each strength vote", "the number of profit votes", "each death vote" (701.38: the votes of the ability's own vote,
   // effects.js runVote ctx.votes; read/vote.js)
@@ -1011,6 +1012,7 @@ const OWN = [
   r => r.what === 'votes',
   r => r.what === 'evtPips',
   r => r.what === 'lostLifeStart',
+  r => r.what === 'enterLifePaid',
   r => r.what === 'chosenColoursOf',
   r => r.what === 'roll',
   r => /^(?:x is )?the number of (?:non-?land )?cards milled this way$/.test(r.base || core(r.words || '')),   // a mill trigger's own card (filter.js quantity0, one event per card)

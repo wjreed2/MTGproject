@@ -166,6 +166,11 @@ function readWords(s, e, a, kind, def) {
   if ((m = /^as many times as you choose, you may pay (\w+) life, put those cards on the bottom of your library in any order, then look at the top (\w+) cards of your library$/.exec(s)) && a && (a.effects || []).some(x => x && x.op === 'look_at' && x !== e)) {
     const N = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }, life = N[m[1]] || +m[1], n = N[m[2]] || +m[2];
     if (life > 0 && n > 0) return { form: 'pay_look', life, n }; }
+  // T326 (Quarantine Field): "When this enchantment enters, for each isolation counter on it, exile up to one target nonland permanent
+  // an opponent controls until this enchantment leaves the battlefield": the sub once per counter on the source as it goes on the
+  // stack, each its own target, no permanent chosen twice (effects.js 'per_counter'); the sub's own reader reads the rest
+  if ((m = /^for each ([a-z0-9+\/-]+) counter on (?:it|this [a-z]+|~), (?:exile|destroy|tap) up to one target [a-z ,-]+$|^for each ([a-z0-9+\/-]+) counter on (?:it|this [a-z]+|~), exile up to one target [a-z ,-]+ until (?:this [a-z]+|~) leaves the battlefield$/.exec(s))
+    && sub.length === 1 && ['exile', 'destroy', 'tap'].includes(sub0.op) && sub0.target && sub0.target.object && sub0.target.up_to && (sub0.target.n_targets || 1) === 1) return { form: 'per_counter', kind: m[1] || m[2] };
   // T29 (Demonic Junker): "for each player, destroy up to one target creature that player controls": one destroy with a target
   // per player, all chosen as it goes on the stack (read/destroy.js form per_player, Dismantling Wave's), run once
   if (/^for each (?:player|opponent), destroy up to one target [a-z ]+? that player controls$/.test(s) && sub.length === 1 && sub0.op === 'destroy' && !sub0.text && sub0.target && sub0.target.up_to && sub0.target.n_targets === 1) return { form: 'once' };

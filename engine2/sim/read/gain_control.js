@@ -94,6 +94,15 @@ function readWords0(s0, at, def) {
   // e2 (Aminatou, the Fateshifter −6): "Choose left or right. Each player gains control of all nonland permanents other than ~
   // controlled by the next player in the chosen direction": every seat at once, each list fixed before any changes hands
   if (/^choose left or right\. each player gains control of all nonland permanents other than (?:~|this planeswalker) controlled by the next player in the chosen direction$/.test(s)) return { form: 'rotate', dur: 'perm' };
+  // T326 (Desertion): "If an artifact or creature spell is countered this way, put that card onto the battlefield under your control
+  // instead of into its owner's graveyard": the counter's destination (read/counter_spell.js dest 'bf_you', Table#counter)
+  if (/^put that card onto the battlefield under your control instead of into its owner'?s graveyard$/.test(s) && /\bspell is countered this way, put that card onto the battlefield under your control instead\b/.test(lc(at))) return { form: 'by', by: 'counter_spell' };
+  // T326: one permanent each, passed around the table: "each player gains control of a nonland permanent of your choice controlled by
+  // the player to their right" (Inniaz, the Gale Force: you choose them all), "Choose left or right. Starting with you and proceeding in
+  // the chosen direction, each player chooses a creature controlled by the next player in that direction. Each player gains control of
+  // the creature they chose." (Order of Succession: each chooses their own); every choice made before any changes hands (effects.js rotate one)
+  if (/^each player gains control of a nonland permanent of your choice controlled by the player to their right$/.test(s)) return { form: 'rotate', dur: 'perm', one: 'nonland', dir: 'right', chooser: 'you', ownQual: true };
+  if (/^choose left or right\. starting with you and proceeding in the chosen direction, each player chooses a creature controlled by the next player in that direction\. each player gains control of the creature they chose$/.test(s)) return { form: 'rotate', dur: 'perm', one: 'creature', dir: 'choose', chooser: 'each', ownQual: true };
   // T344 (Opposition Agent): the rule of the whole card (searchAgent; effects.js search_library)
   if (/^you control your opponents while they'?re searching their libraries$/.test(s) && searchAgent(def)) return { form: 'by', by: 'search_agent' };
   // T344 (Tevesh Szat, Doom of Fools −10): "Gain control of all commanders": every commander on the battlefield (903.3), for good

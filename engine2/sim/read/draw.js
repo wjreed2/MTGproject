@@ -247,6 +247,9 @@ function read(e, a, def, where, cl, bw, effs) {
     // keeps those cards out of "verified"
     // "You draw cards from the bottom of your library rather than the top" (River Song): Game#draw takes the bottom card
     if (/^(?:[^—]+ — )?you draw cards from the bottom of your library rather than the top\.?$/.test(lc(at).trim())) { rd.bottom = true; return rd; }
+    // T326 (Leader, Super-Genius): "If a creature you control would connive, instead you draw a card, then that creature connives.":
+    // effects.js connive draws one for each such permanent its controller has first (connivePre)
+    if (CONNIVE_PRE.test(lc(at).trim())) { rd.form = 'by'; rd.by = 'connive'; return rd; }
     if (a && !require('../rules').classifyReplacement({ a })) rd.unread = 'draw replacement not modelled (M1): ' + lc(at).slice(0, 80);
     return rd;
   }
@@ -558,4 +561,11 @@ function markAttacker(def) {
   }
 }
 const parse0 = parse;
-module.exports = { parse: def => { const r = parse0(def); markAttacker(def); return r; }, read, clauses, body, whoOf };
+const CONNIVE_PRE = /^if a creature you control would connive, instead you draw a card, then that creature connives\.?$/;
+/** T326: how many "If a creature you control would connive, instead you draw a card, then …" a permanent has (0 or 1). */
+function connivePre(def) {
+  if (!def) return 0;
+  if (def._connivePre === undefined) { let n = 0; for (const r of def.replacements || []) if (r && r.a && CONNIVE_PRE.test(lc(r.a.text).trim())) n++; try { Object.defineProperty(def, '_connivePre', { value: n, enumerable: false }); } catch (_) { return n; } }
+  return def._connivePre;
+}
+module.exports = { parse: def => { const r = parse0(def); markAttacker(def); return r; }, read, clauses, body, whoOf, connivePre };
