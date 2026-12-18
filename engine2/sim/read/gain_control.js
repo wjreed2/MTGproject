@@ -63,7 +63,7 @@ function readWords0(s0, at, def) {
   s = s.replace(/^(?:then|and) /, '').replace(/^if you do, /, '');
   // T326 (Yasova Dragonclaw): "… until end of turn, untap that creature, and it gains haste until end of turn" in one sentence: the
   // untap and the haste are the ability's (untap / haste below, its untap and grant_keyword by this reading)
-  s = s.replace(/ until end of turn, untap (?:that creature|it),? and it gains haste until end of turn$/, ' until end of turn');
+  s = s.replace(/^(gain control of target creature [a-z' ,~-]+) until end of turn, untap that creature,? and it gains haste until end of turn$/, '$1 until end of turn');   // (not "that creature … untap it": Jet's Brainwashing, its own form below)
   // T180: "that player draws three cards and gains control of this artifact" (Coveted Jewel): the draw is its own effect
   s = s.replace(/^(that player|they|that opponent) draws? (?:a|an|one|two|three|four|five|\d+) cards? and (?=gains? control of )/, '$1 ');
   // a trigger's own words filed in the clause ("whenever this creature blocks …, "), a reflexive "when you do, "
