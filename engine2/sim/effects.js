@@ -10698,7 +10698,7 @@ const OPS = {
           if (!pick || !pick.to) return false;
           setRetarget(g, pick); return true;
         }
-        const items = T.stack.filter(it => stackObj(it) && it.obj !== ctx.src && (it.kind === 'spell' || kind === 'spell or ability') && (kind !== 'instant or sorcery spell' || (it.kind === 'spell' && (it.obj.def.types.has('instant') || it.obj.def.types.has('sorcery')))) && (() => {
+        const items = T.stack.filter(it => stackObj(it) && it.obj !== ctx.src && (kind === 'activated ability' ? it.kind === 'ability' && !!(it.ctx && it.ctx.activated) : (it.kind === 'spell' || kind === 'spell or ability')) && (kind !== 'instant or sorcery spell' || (it.kind === 'spell' && (it.obj.def.types.has('instant') || it.obj.def.types.has('sorcery')))) && (() => {
           const xs = aims(it); if (!xs.length) return false;
           if (single && targetCount(it) !== 1) return false;               // "with a single target" (115.7a): exactly one target, a player counted
           if (rd.toSelf) return xs.some(a => a.cands.includes(ctx.src));   // T11 (Spellskite): only a target this could become

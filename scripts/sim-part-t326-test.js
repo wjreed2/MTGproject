@@ -20843,5 +20843,18 @@ row("op's Murder at my Llanowar Elves (worth less than the Meddler): the AI keep
   check('Llanowar Elves dies, the Meddler stays', le.zone === 'graveyard' && mm.zone === 'battlefield', [le.zone, mm.zone, H.log(/Meddler|Murder|targets|keeps/i, 10)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Reroute: change the target of target activated ability with a single target; draw a card');
+for (const ai of [true, false]) row(`op's Prodigal Sorcerer pings my Llanowar Elves; Reroute moves it to op's Gray Ogre, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Reroute', 'Llanowar Elves'], op: ['Prodigal Sorcerer', 'Gray Ogre'], op2: [] }, { ai, cards });
+  const g = H.G('me'), le = H.put('me:Llanowar Elves'), ps = H.put('op:Prodigal Sorcerer'), go = H.put('op:Gray Ogre'); ps.sick = false; H.settle();
+  if (!ai) { H.ans.may = true; H.ans.yesno = true; H.ans.target = 'op:Gray Ogre'; H.ans.targets = 'op:Gray Ogre'; }
+  H.respondWith('me', 'Reroute');
+  const h0 = g.you.hand.length;
+  H.activate('op:Prodigal Sorcerer', 0, { aim: 'me:Llanowar Elves' }); H.settle();
+  check('my Llanowar Elves survives', le.zone === 'battlefield', [le.zone, H.log(/Reroute|Sorcerer|target|damage/i, 10), H.asked.map(q => JSON.stringify(q).slice(0, 120))]);
+  check("the ping moved to op's Gray Ogre", (go.damage || 0) === 1, [go.damage, go.zone]);
+  check('Reroute drew a card', g.you.graveyard.some(o => o.def.name === 'Reroute') && g.you.hand.length >= h0, [g.you.hand.length, h0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
