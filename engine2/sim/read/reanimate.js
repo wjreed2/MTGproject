@@ -258,8 +258,7 @@ function fromOf(s, e) {
 function objectOf(rd, o) {
   let m;
   if ((m = /^(?:this card|this creature|this permanent|this artifact|this enchantment|this land|this aura|this vehicle|this saga|~)$/.exec(o))) { rd.obj = 'self'; return true; }
-  if (/^the first card$/.test(o)) { rd.obj = 'that'; return true; }
-  if ((m = /^the (creature|artifact|enchantment|land|planeswalker|instant|sorcery) card$/.exec(o))) { rd.obj = 'that'; rd.theKind = m[1]; return true; }   // T326 (Telemin Performance): read only after its reveal-until (below, 'reveal_hit')   // T326 batch 11 (Lifeline): "the first card" is the creature that died, the event's card
+  if (/^the first card$/.test(o)) { rd.obj = 'that'; return true; }   // T326 batch 11 (Lifeline): "the first card" is the creature that died, the event's card
   if (/^(?:it|them|the card|each of them|her|him)$/.test(o) || !/^that many /.test(o) && /^(?:that|those) (?:[a-z-]+ )*(?:card|cards|creature|creatures|permanent|permanents|land|lands|artifact|artifacts|aura|enchantment|vampire|spirit)$/.test(o)) { rd.obj = 'that'; return true; }
   if (/^(?:one|two) of (?:them|those cards)(?: with mana value \d+ or less)?$/.test(o)) { rd.obj = 'pick'; rd.n = num(o.split(' ')[0]); rd.milled = true; return fil(rd, o.replace(/^\w+ of (?:them|those cards) ?/, '')); }
   if (/^(?:the exiled card|the exiled cards|the exiled permanent|that exiled card|each card exiled with (?:it|this [a-z]+)|all cards exiled with (?:it|this [a-z]+)|the card exiled with (?:it|this [a-z]+)|each other card exiled with this [a-z]+|all (?:other )?cards exiled with [a-z ,'-]+)$/.test(o)) { rd.obj = 'exiled'; return true; }
@@ -290,6 +289,8 @@ function objectOf(rd, o) {
     if (m[2] === 'any number of') { rd.any = true; rd.n = null; } else rd.n = m[2] === 'x' || m[2] === 'that many' ? null : num(m[2]);
     return fil(rd, m[3]);
   }
+  // T326 (Telemin Performance): "the <type> card" no reading above takes: read only after its reveal-until (read(): 'reveal_hit')
+  if ((m = /^the (creature|artifact|enchantment|land|planeswalker|instant|sorcery) card$/.exec(o))) { rd.obj = 'that'; rd.theKind = m[1]; return true; }
   return false;
 }
 // The filter words: what the engine's filter can hold (the data's target.object), plus the qualifiers this reader names.
