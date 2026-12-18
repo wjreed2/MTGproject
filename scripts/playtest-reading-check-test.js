@@ -361,5 +361,17 @@ console.log('T37: a permission read as free from a conditional sentence (free_co
   check('Ignite the Future: the permission is no longer read free (read/play_from_zone.js), the conditional half is read/cost.js by play_free: not free_conditional', !codes([IG], IG.text).split(',').includes('free_conditional'), codes([IG], IG.text));
 }
 
+console.log('T38: a delayed bounce set up by a tap for mana is a trigger without "when" (trigger_event)');
+{
+  const UP = "{T}: Add one mana of any color. During your next untap step, as you untap your permanents, return this land to its owner's hand.";
+  const mana = ab('{T}: Add one mana of any color.', [{ op: 'add_mana', text: 'Add one mana of any color' }], 'mana');
+  const bounce = t => ab(t, [{ op: 'bounce', target: { who: 'you', object: { self: true } }, text: "return this land to its owner's hand" }], 'triggered', { trigger: { event: 'becomes_untapped' } });
+  const up = [mana, bounce("During your next untap step, as you untap your permanents, return this land to its owner's hand.")];
+  check('Undiscovered Paradise: read/trigger_tap.js reads it as bounceUntap: not trigger_event', !codes(up, UP).split(',').includes('trigger_event'), codes(up, UP));
+  const OT = "{T}: Add one mana of any color. During your next untap step, as you untap your permanents, sacrifice this land.";
+  const ot = [mana, ab('During your next untap step, as you untap your permanents, sacrifice this land.', [{ op: 'sacrifice_forced', target: { who: 'you', object: { self: true } } }], 'triggered', { trigger: { event: 'becomes_untapped' } })];
+  check('…another delayed action the reader does not set up: still trigger_event', codes(ot, OT).split(',').includes('trigger_event'), codes(ot, OT));
+}
+
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
