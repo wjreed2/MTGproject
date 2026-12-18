@@ -583,6 +583,10 @@ function buildDef(entry) {
     def.entersPrepared = /enters prepared/i.test(def.text || '');
     def.replacements = def.replacements.filter(r => !/enters prepared/i.test(r.a.text || ''));
   }
+  // T326 (The Cloning of Shredder): a Saga's reminder "(As this Saga enters and after your draw step, add a lore counter. Sacrifice
+  // after III.)" filed as a chapter ability of its own: the Saga's rules (714.3, 714.4: Game#_lore and the state-based check), not an ability
+  if (def.subLc && def.subLc.includes('saga')) { const rem = a => !!a && a.trigger && a.trigger.event === 'saga_chapter' && /^\(as this saga enters and after your draw step, add a lore counter\. sacrifice after [ivx]+\.\)$/i.test(String(a.text || '').trim());
+    if ((def.triggers || []).some(r => rem(r && r.a))) { def.triggers = def.triggers.filter(r => !rem(r && r.a)); if (Array.isArray(def.abilities)) def.abilities = def.abilities.filter(a => !rem(a)); } }
   // T259: a Saga's chapter "II, III — Whenever a creature you control enters this turn, <effect>" (Thunder of Unity) filed as a
   // standing trigger of that event with the condition "during chapters II and III": the chapter ability (714.2) makes a
   // delayed trigger for the rest of the turn (603.7c; read/branch.js turn_when, effects.js turnWhen). Refiled as the chapter

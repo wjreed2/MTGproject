@@ -4916,6 +4916,7 @@ class Game {
     for (const r of def.restrictions || []) { if (r.kind !== 'cast_timing') continue; const rd = RS.cardRead(r, def); if (!rd || rd.form !== 'flash_if') continue;
       if (rd.flashTarget === 'commander') { if (obj && this.enchantHosts(obj).some(o => o.isCommander)) return true; continue; }   // T175 (Timely Ward)
       if (rd.flashTarget === 'yours') { if (this.bf.some(o => !this.hasKw(o, 'shroud'))) return true; continue; }   // e2 (Flash Photography)
+      if (rd.flashBehold) { if (this.beholdCands(rd.flashBehold, obj).length) return true; continue; }   // T326 (Molten Exhale)
       if (rd.flashX != null) return true;   // T221 (Silver Scrutiny): X is capped as it is cast (Game#castable)
       let ok = null; try { ok = F.condition(this, { text: rd.flashCond }, { src: obj || null }); } catch (_) { ok = null; }
       if (ok === true) return true; if (ok === null) this.skip(def.name, 'flash condition: ' + rd.flashCond); }
@@ -7769,6 +7770,10 @@ class Game {
         if (pick) { this.note(`    beholds ${pick.def.name}${bc.exile ? ' and exiles it' : ''}`); obj.beheldPick = pick; obj.beheldPower = pick.zone === 'battlefield' && this.isCreature(pick) ? this.chars(pick).power : (pick.def.basePower != null ? pick.def.basePower : +pick.def.power || 0); if (bc.exile) { this.move(pick, 'exile'); obj.beheld = pick; } else obj.revealed = pick; }   // (T326 beheldPower: Monstrous Emergence)
       }
     }
+    // T326 (Molten Exhale): "as though it had flash if you behold a Dragon as an additional cost": cast at a time a sorcery could
+    // not be, it beholds one (read/restriction.js flashBehold; Game#flashOk let it be cast only with one to behold)
+    if (!d.types.has('instant') && !RKW.hasFlash(d) && !this.sorceryTime()) for (const r of d.restrictions || []) { if (r.kind !== 'cast_timing') continue; const rd = RS.cardRead(r, d);
+      if (!rd || !rd.flashBehold) continue; const pick = this.beholdPick({ sub: rd.flashBehold, exile: false }, obj, true); if (pick) { this.note(`    beholds ${pick.def.name}`); obj.revealed = pick; obj.beheldPick = pick; } }
     obj.spreePicks = info.spree ? info.spree.picks : null;
     obj.striveTargets = striveCost(d) ? 1 + (info.strive || 0) : null;
     if (info.mode === 'retrace') { const land = this.pilot.chooseDiscard(this, 1, obj, { only: o => o.def.isLand }); for (const o of land) this.discard(o); }

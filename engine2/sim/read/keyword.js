@@ -874,6 +874,8 @@ SPECIAL.behold = (def, lines) => {
     if (/\byou may behold (?:a|an) [a-z]+\. if you do\b/i.test(l) && !/\bbeh[oe]ld\b[^.]*\bbeh[oe]ld\b/i.test(l.replace(/you may behold/i, '')) && hasBeholdMay(def)) continue;
     // e2 (Dispelling Exhale): a line that only asks whether one was beheld ("If a Dragon was beheld, …": read/branch.js, the effect's own reading)
     if (/\bif an? [a-z]+ was beheld\b/i.test(l) && !/\bbehold\b/i.test(l)) continue;
+    // T326 (Molten Exhale): flash for beholding (read/restriction.js timingCard flashBehold, the cast_timing entry's own reading)
+    if (/^you may cast this spell as though it had flash if you behold an? [a-z]+ as an additional cost to cast it\b/i.test(l) && (def.restrictions || []).some(r => r.kind === 'cast_timing' && (require('./restriction').cardRead(r, def) || {}).flashBehold)) continue;
     if (/^flashback\b/i.test(l)) { const fb = require('../cards').parseOptCost(l.replace(/^flashback\s*[—–-]?\s*/i, '')); if (fb && fb.parts.some(p => p.kind === 'behold')) continue; return { unread: l }; }
     if (!RC.BEHOLD.test(l)) return { unread: l };
     if (!(def.additional || []).some(ac => RC.BEHOLD.test(String(ac.text || '').trim()))) return { unread: l };

@@ -19240,5 +19240,43 @@ for (const life of [true]) row(`cast ${life ? 'paying 2 life for {R/G/P}: enters
   check(life ? 'paid 2 life; loyalty printed - 2' : 'no life paid; printed loyalty', lk && (life ? g.you.life === l0 - 2 && lk.counters.loyalty === base - 2 : g.you.life === l0 && lk.counters.loyalty === base), [g.you.life - l0, lk && lk.counters, base, H.log(/compleated|Lukka/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Molten Exhale: you may cast it as though it had flash if you behold a Dragon as an additional cost');
+for (const where of ['hand', 'battlefield', 'none']) row('Molten Exhale ' + where, () => {
+  const H = mk({ me: ['Molten Exhale', 'Shivan Dragon', 'Grizzly Bears'], op: ['Hill Giant'], op2: [] }, { cards }), g = H.G('me');
+  const me = H.put('me:Molten Exhale', 'hand'); H.put('op:Hill Giant');
+  if (where !== 'none') H.put('me:Shivan Dragon', where);
+  H.put('me:Grizzly Bears', 'hand');
+  g.phase = 'upkeep';
+  const fl = !!g.flashOk(me.def, me);
+  check(`${where}: may be cast as though it had flash = ${where !== 'none'}`, fl === (where !== 'none'), fl);
+  if (where === 'none') { const gb = H.find('me:Grizzly Bears', ['hand']); check('none: Grizzly Bears (not a Dragon) does not count', !g.beholdCands('dragon', me).includes(gb)); return; }
+  g.phase = 'upkeep';
+  H.cast('me:Molten Exhale', { pool: ['R', 'C'], aim: 'op:Hill Giant' });
+  check(`${where}: beholds Shivan Dragon`, H.log(/beholds Shivan Dragon/).length > 0, H.log(/behold/, 5));
+  check(`${where}: Hill Giant dies`, H.z('op', 'graveyard').includes('Hill Giant'));
+  check(`${where}: the Dragon stays where it was`, H.z('me', where).includes('Shivan Dragon'));
+});
+
+console.log('The Cloning of Shredder: I exile a creature card from your graveyard, a nonlegendary Mutant token copy; II, III another copy; sacrificed after III');
+for (const ai of [true, false]) row(`The Cloning of Shredder ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['The Cloning of Shredder', 'Thalia, Guardian of Thraben'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), th = H.put('me:Thalia, Guardian of Thraben', 'graveyard'); H.settle();
+  if (!ai) H.ans.cards = ['Thalia, Guardian of Thraben'];
+  H.cast('me:The Cloning of Shredder', { pool: ['B', 'B', 'C', 'C', 'C', 'C'], aim: 'me:Thalia, Guardian of Thraben' });
+  check('chapter I: Thalia exiled', th.zone === 'exile', th.zone);
+  const toks = () => g.bf.filter(x => x.isToken && x.def.name === 'Thalia, Guardian of Thraben');
+  const t1 = toks()[0];
+  check('chapter I: a token copy of Thalia', toks().length === 1, g.bf.map(x => x.def.name));
+  check('the copy is not legendary and is a Mutant (and still a Human Soldier)', t1 && ![...(t1.def.supertypes || [])].some(x => /legendary/i.test(x)) && (t1.def.subLc || []).includes('mutant') && (t1.def.subLc || []).includes('human'), t1 && [[...(t1.def.supertypes || [])], t1.def.subLc]);
+  check('(the card Thalia is legendary)', [...(th.def.supertypes || [])].some(x => /legendary/i.test(x)), [...(th.def.supertypes || [])]);
+  const s = g.bf.find(x => x.def.name === 'The Cloning of Shredder');
+  g.addCounter(s, 'lore', 1); H.settle();
+  check('chapter II: a second copy (no legend rule)', toks().length === 2, g.bf.map(x => x.def.name));
+  g.addCounter(s, 'lore', 1); H.settle();
+  check('chapter III: a third copy', toks().length === 3, g.bf.map(x => x.def.name));
+  check('the Saga is sacrificed after III', !g.bf.some(x => x.def.name === 'The Cloning of Shredder'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

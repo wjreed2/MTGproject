@@ -1488,6 +1488,9 @@ function timingCard(r, def) {
     // e2 (Flash Photography): "… as though it had flash if it targets a permanent you control" (a spell with one target): Game#flashOk
     // asks whether you control a permanent; cast at instant speed only so, its target is one of yours (Game#cast pre.flashYours, legalTarget)
     if (m && /^it targets a permanent you control$/.test(m[1]) && def && !def.isPermanent) return { form: 'flash_if', timing: null, flashTarget: 'yours' };
+    // T326 (Molten Exhale): "… as though it had flash if you behold a Dragon as an additional cost to cast it": Game#flashOk asks
+    // whether there is one to behold (Game#beholdCands), Game#cast beholds it when the spell is cast at a time a sorcery could not be
+    { const bm = m && /^you behold an? ([a-z]+) as an additional cost to cast it$/.exec(m[1]); if (bm) return { form: 'flash_if', timing: null, flashBehold: bm[1] }; }
     // T221: "… as though it had flash if X is 3 or less" (Silver Scrutiny): at instant speed X is capped (Game#castable flashXOf)
     { const xm = m && /^x is (\w+) or less$/.exec(m[1]), n = xm && WORD_N[xm[1]] != null ? WORD_N[xm[1]] : xm && /^\d+$/.test(xm[1]) ? +xm[1] : null; if (n != null) return { form: 'flash_if', timing: null, flashX: n }; }
     // T214: "… as though it had flash if you pay {2} more to cast it" is the card's alternative line (read/cost.js flashMore)
