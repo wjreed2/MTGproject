@@ -3136,6 +3136,8 @@ function makePilot(options) {
      *  value), another seat avoids its own permanents and votes for the caster's or another player's. */
     chooseVote(g, src, v) {
       const me = g === v.caster;
+      // T326 (Custodi Squire): a card in the caster's graveyard: the caster votes for the best, an opponent for the least
+      if (v.kind === 'object' && v.cands.length && v.cands.every(o => o.zone === 'graveyard')) { const by = v.cands.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)); return me ? by[0] : by[by.length - 1]; }
       if (v.kind === 'object') {
         const pool = v.cands.filter(o => (o.home || g) !== g), list = pool.length ? pool : v.cands;
         const notCaster = me ? list : (list.filter(o => (o.home || g) === v.caster).length ? list.filter(o => (o.home || g) === v.caster) : list);

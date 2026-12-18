@@ -3619,5 +3619,5 @@ function countable(q) {
   try { const v = quantity(any(), q, { src: any(), obj: any() }, null); return v != null; } catch (_) { return true; }
 }
 /** Is `o` goaded now (701.15): its own goad, an Equipment's "equipped creature is goaded", or a static goad (Game#sameNameGoader). */
-function isGoaded(g, o) { return (!!o.goad && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
+function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
 module.exports = { isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };

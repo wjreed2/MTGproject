@@ -285,6 +285,9 @@ function classify(e, rd, w, at, def, a) {
   // the return is the next effect's (read/reanimate.js); this is "exile it"
   { const m3 = / and return [^.]*$/.exec(w), L = m3 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
     if (m3 && nx && (nx.op === 'reanimate' || nx.op === 'return_from_gy') && /^exile (?:it|this creature) and return\b/.test(w)) w = w.slice(0, m3.index); }
+  // T326 (Lucius the Eternal): "exile it and choose target creature an opponent controls": the choice is the next effect's (read/choose.js)
+  { const L = a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
+    if (/^exile it and choose target creature an opponent controls$/.test(w) && nx && nx.op === 'choose') w = 'exile it'; }
   // T326: "exile all creatures and graveyards" (Ultimate Nullification) with no words of its own: the graveyards are the next
   // exile's (whose each_player, whole); this one is "exile all creatures"
   { const m4 = /^(exile all [a-z ]+?) and (?:all )?graveyards$/.exec(w), L = m4 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;

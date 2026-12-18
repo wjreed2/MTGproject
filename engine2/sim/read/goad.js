@@ -52,6 +52,12 @@ function readWords(s, xOk) {
   // the Aura's or Equipment's host
   if ((m = /^(enchanted|equipped) creature\b(?:[^.]*?,)?(?:[^.]*? and)? is goaded$/.exec(s))) return { form: 'host', attach: m[1], whose: 'any', forever: false };
   if (/^the tokens? (?:are|is) goaded for the rest of the game$/.test(s)) return { form: 'tokens', whose: 'any', forever: true };
+  // T326 (The War Games): "The tokens are goaded for as long as this Saga remains on the battlefield.": every token the chapter made, each
+  // player's (701.15b: yours too), while the Saga stays (effects.js: goad.aura = the Saga, as an Aura's goad: Game#mustAttackNow)
+  if (/^the tokens? (?:are|is) goaded for as long as (?:this (?:saga|enchantment|permanent)|~) remains on the battlefield$/.test(s)) return { form: 'tokens', whose: 'any', forever: false, whileSrc: true, condRead: true };
+  // T326 (Vislor Turlough): "you may have an opponent gain control of it. If you do, it's goaded for as long as they control it": what the
+  // give before it moved (ctx.last), goaded by you while that player controls it (goad.whileCtl: Game#mustAttackNow, table.js)
+  if (/^(?:if you do, )?it'?s goaded for as long as they control it$/.test(s)) return { form: 'it', whose: 'any', forever: false, whileCtl: true, condRead: true };
   if ((m = /^for each opponent, goad (up to one )?target creature that (?:player|opponent) controls$/.exec(s))) return { form: 'per_opp', whose: 'that_player', upTo: !!m[1], n: 1, may, forever };
   if ((m = /^goad (?:(up to) (one|two|three|four|five|x|\d+) )?target creatures?(?: (.+))?$/.exec(s))) {
     const whose = whoseOf(m[3] || ''); if (!whose || whose === 'target_player') return null;

@@ -68,6 +68,10 @@ function classify(e, rd, w0, at, a, def) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   // T326 (Coin of Fate): "You put that card on the bottom of your library and return the other …": the reanimate's (read/reanimate.js coin_split)
   if (/^you put that card on the bottom of your library$/.test(w) && /\ban opponent chooses one of the exiled cards\. you put that card on the bottom of your library and return the other to the battlefield tapped\b/.test(lc(at || ''))) return set('by', { by: 'reanimate' });
+  // T326 (Memories Returning): "Then choose an opponent. They put one on the bottom of your library. … Then they put one on the bottom
+  // of your library.": the chosen opponent (not a target, chosen once: ctx.chosenOpp) puts one of the cards revealed still there on the
+  // bottom (effects.js tuck 'opp_revealed_bottom')
+  if (/^(?:then )?(?:choose an opponent\. )?they put one on the bottom of your library$/.test(w) && /\breveal the top [a-z]+ cards of your library\. put one of them into your hand\. then choose an opponent\. they put one on the bottom of your library\b/.test(lc(at || ''))) return set('opp_revealed_bottom', { pos: 'bottom', targeted: false });
   // T326 (Ancestral Knowledge): "shuffle your library" on its own: nothing put into it, the library shuffled
   if (/^shuffle your library$/.test(w)) return set('shuffle_lib', { pos: 'shuffle' });
   // T326 (The Three Seasons): "Choose three cards in each graveyard. Their owners shuffle those cards into their libraries.": not
@@ -196,6 +200,11 @@ function classify(e, rd, w0, at, a, def) {
   // cards revealed from THAT player's library still there (form 'rest', `lib` 'revealed': the library that holds them)
   if (/^(?:then )?that player puts the rest on the bottom of their library in a random order$/.test(w) && a && Array.isArray(a.effects)
       && a.effects.some(x => x && x !== e && x.op === 'reveal' && (() => { try { const r = require('./reveal').read(x, a, def); return r && r.form === 'top' && (r.whose === 'aim' || r.whose === 'that'); } catch (_) { return false; } })()))
+    return set('rest', { pos: 'bottom', order: 'random', lib: 'revealed' });
+  // T326 (Nascent Metamorph): "Then that player puts all cards revealed this way on the bottom of their library in a random order"
+  // after "target opponent reveals cards … until they reveal …": every card that reveal showed still in that library (the found one too)
+  if (/^(?:then )?(?:that player )?puts all cards revealed this way on the bottom of their library in a random order$/.test(w) && a && Array.isArray(a.effects)
+      && a.effects.some(x => x && x !== e && x.op === 'reveal' && (() => { try { const r = require('./reveal').read(x, a, def); return r && r.form === 'until' && (r.whose === 'aim' || r.whose === 'that'); } catch (_) { return false; } })()))
     return set('rest', { pos: 'bottom', order: 'random', lib: 'revealed' });
   // T326 (Jace, Architect of Thought): "Put one pile into your hand and the other on the bottom of your library in any order" after
   // the piles (read/draw.js piles puts the chosen one in hand): the revealed cards still in the library, in the order you choose

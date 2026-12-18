@@ -60,6 +60,7 @@ function phrase(p) {
   if (/^a player$/.test(p)) return { kind: 'player' };
   if (/^two players$/.test(p)) return { kind: 'player', two: true };   // T326 (Bitter Feud: Game#_entered, def.choosePlayer 'two')
   if (/^a number$/.test(p)) return { kind: 'number', lo: 0, hi: null };
+  if ((m = /^(\d+), (\d+),? or (\d+) at random$/.exec(p))) return { kind: 'number', lo: Math.min(+m[1], +m[2], +m[3]), hi: Math.max(+m[1], +m[2], +m[3]), opts: [+m[1], +m[2], +m[3]], random: true };   // T326 (Haktos the Unscarred: Game#_entered picks at random)
   if ((m = /^a number between (\d+) and (\d+)$/.exec(p))) return { kind: 'number', lo: +m[1], hi: +m[2] };
   if (/^a card type$/.test(p)) return { kind: 'card_type', opts: CARD_TYPES.slice() };
   if (/^a basic land type$/.test(p)) return { kind: 'basic_land_type' };
@@ -233,6 +234,7 @@ function readWords(w, e, a, def) {
   // the choice (read/grant_keyword.js form 'choice': effects.js asks the pilot or the person); this restates it
   if ((m0 => m0 && a && Array.isArray(a.effects) && a.effects.some(x => x && x.op === 'grant_keyword' && (x.rd || require('./grant_keyword').read(x, a, def)) && x.rd.form === 'choice' && !x.rd.unread && x.rd.choice.length === m0[1].split(/,? or |, /).length && m0[1].split(/,? or |, /).every(k => x.rd.choice.some(c => c.kw === k.trim()))))(/^your choice of ([a-z, ]+?)\.?$/.exec(t))) return { form: 'by', by: 'grant_keyword' };
   // T326 (Coin of Fate): "An opponent chooses one of the exiled cards." the reanimate's choice (read/reanimate.js coin_split)
+  if (/^choose target creature an opponent controls$/.test(t) && /\bwhen [^.]* dies, exile it and choose target creature an opponent controls\. when that creature leaves the battlefield, return this card from exile to the battlefield under its owner'?s control\b/.test(at)) return { form: 'link_target' };   // T326 (Lucius the Eternal: its target is the delayed trigger's link, effects.js choose)
   if (/^an opponent chooses one of the exiled cards$/.test(t) && /\ban opponent chooses one of the exiled cards\. you put that card on the bottom of your library and return the other to the battlefield tapped\b/.test(at)) return { form: 'by', by: 'reanimate' };
   // T326 (Fell Beast's Shriek): "Each opponent chooses a creature they control. Tap and goad the chosen creatures.": the tap's
   // own reading makes the choices (read/tap.js 'opp_choice'; the goad acts on what it tapped)

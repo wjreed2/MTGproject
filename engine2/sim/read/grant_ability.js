@@ -961,6 +961,15 @@ function read(e, a, def, where) {
     if (m) { const rd = { key, standing: false, st: null, form: 'gy_cast_now', kind: m[1], unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
       for (const x of [].concat(e.sub || [])) if (x && x.op === 'play_from_zone') { try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
       return rd; } }
+  // T326 (Ms. Marvel, Kamala Khan): 'Until end of turn, ~ gains "~'s base power is equal to <amount>."': this permanent's base power is
+  // that amount, counted again each time its power is asked, until end of turn (613.4b layer 7b; effects.js base_power_q, Game#_chars)
+  { const nm = def && def.name ? lc(def.name.split(' // ')[0]) : null, sh = nm ? nm.split(', ')[0] : null;
+    const at = sh ? lc(a.text).split(nm).join('~').split(sh).join('~') : '';
+    const bm = /(?:^|\. )until end of turn, ~ gains "~'s base power is equal to ([^".]+)\.?"$/.exec(at.trim());
+    const sp = bm && (e.sub || []).find(x => x && x.op === 'set_pt');
+    if (bm && sp && e.target && e.target.object && e.target.object.or_self && e.duration === 'eot' && require('../filter').countable(sp.n || { kind: 'variable', formula: bm[1] })) {
+      const rd = { key, standing: false, st: null, form: 'base_power_q', q: sp.n || { kind: 'variable', formula: bm[1] }, unread: null };
+      Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
   if (e.inShape) { const rd = { key, standing: false, st: null, form: 'in_shape', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // A static ability of a permanent stands while the permanent does; everything else resolves (a spell's effects are
   // filed as a static ability of the card too).

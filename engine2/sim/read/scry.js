@@ -61,6 +61,9 @@ function read(e, a, def) {
   // T326 (Candlestick: 'Equipped creature gets +1/+1 and has "Whenever this creature attacks, surveil 2."'): the effect under the
   // static's grant is the quoted ability's; with the verb only inside the quotes, its words are that ability's, past its trigger head
   { const q = /"([^"]*)"/.exec(words); if (q && vre.test(q[1]) && !vre.test(words.replace(/"[^"]*"/g, ' '))) { let w2 = q[1].replace(/\.$/, ''); const h = /^when(?:ever)? [^,]+, (.+)$/.exec(w2); if (h) w2 = h[1]; words = w2; } }
+  // T326 (Tocasia, Dig Site Mentor: 'Creatures you control have … "{T}: Surveil 1."'): the effect under a granted activated
+  // ability: its words past the granted ability's cost (the cost is the grant's, read/grant_ability.js)
+  if (a && Array.isArray(a.effects) && listOf(a.effects, []).some(x => x && x.op === 'grant_ability' && x.granted && x.granted.kind === 'activated' && (x.sub || []).includes(e))) words = words.replace(/^(?:\{[^}]+\}(?:, )?)+: /, '');
   // e2 (Boing!): the scry under a branch whose condition leads its words ("if the result is 3 or less, scry a number of cards equal
   // to the result"): the branch checks the condition (runList), the scry is the rest
   if (a && Array.isArray(a.effects)) { const par = listOf(a.effects, []).find(x => x && x.op === 'branch' && Array.isArray(x.sub) && x.sub.includes(e) && x.condition);

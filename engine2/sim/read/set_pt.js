@@ -36,6 +36,8 @@ function early(e, a, def) {
   const PUMP = require('./pump');
   if (PUMP.doubling && PUMP.doubling(e)) { put(e, { form: 'by', by: 'pump', _t: t }); return true; }
   const own = lc(e.text || ''), whole = lc(a.text || '');
+  // T326 (Ms. Marvel, Kamala Khan): the granted "~'s base power is equal to …" is the grant's own (read/grant_ability.js base_power_q)
+  if (/^base power is equal to /.test(own) && /\bgains "[^"]*'s base power is equal to [^"]*"$/.test(whole.trim())) { put(e, { form: 'by', by: 'grant_ability', _t: t }); return true; }
   if (/\bsticker\b/.test(own) || /^(\{[^}]+\})+ — \d+\/\d+$/.test(whole.trim())) { put(e, { form: 'by', by: 'sticker', _t: t }); return true; }
   // T326 (Evra, Halcyon Witness): "Exchange your life total with ~'s power" is the gain_life beside it (read/gain_life.js
   // exchange_stat sets the power too)

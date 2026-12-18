@@ -31,6 +31,9 @@ function objOf(w) {
   // T326 (Vault 11: Voter's Dilemma): "up to one creature": any creature, and a voter may vote for none (f.upTo; effects.js voteAt)
   const u = /^up to one (nonland permanent|creature|permanent)$/.exec(w);
   if (u) return { types: [u[1] === 'creature' ? 'creature' : 'permanent'], nonland: /^nonland/.test(u[1]), notYours: false, upTo: true };
+  // T326 (Custodi Squire): "an artifact, creature, or enchantment card in your graveyard": a card in the caster's graveyard (f.gy)
+  const gy = /^an? ([a-z]+(?:, [a-z]+)*,? (?:or [a-z]+)?) card in your graveyard$/.exec(w);
+  if (gy) return { types: gy[1].replace(/,? or /, ', ').split(/, /).map(x => x.trim()).filter(Boolean), gy: true, notYours: false };
   const m = /^an? (nonland permanent|creature|permanent) you don'?t control$/.exec(w);
   return m ? { types: [m[1] === 'creature' ? 'creature' : 'permanent'], nonland: /^nonland/.test(m[1]), notYours: true } : null;
 }
@@ -54,7 +57,8 @@ function of(text) {
         // (T344 (Expropriate): "For each money vote, choose a permanent owned by the voter …": the voter of that vote, OPS.branch vote_each)
         rest = rest.replace(new RegExp('(\\bfor each ' + O + ' vote, [^.]*?)\\bowned by the voter\\b', 'g'), '$1 ')
           .replace(new RegExp('\\b(?:for each|the number of|twice the number of) ' + O + ' votes?\\b', 'g'), ' ')
-          .replace(new RegExp('\\bif ' + O + ' gets more votes(?: or the vote is tied)?\\b', 'g'), ' ');
+          .replace(new RegExp('\\bif ' + O + ' gets more votes(?: or the vote is tied)?\\b', 'g'), ' ')
+          .replace(/\beach colou?r with the most votes or tied for (?:the )?most votes\b/g, ' ');   // T326 (Council Guardian: grant_keyword protVotes)
       } else rest = rest.replace(/\bfor each (?:creature|permanent) with one or more votes, put that many [a-z]+ counters on it\b/g, ' ').replace(/\bwith the most votes or tied for most votes\b/g, ' ').replace(/\bif no (?:creature|permanent) got votes\b/g, ' ');   // (T326 Vault 11: read/branch.js no_votes)
       const left = /\bvot(?:e|es|ed|ing|er)\b[^.]*/.exec(rest);
       if (left) out.unread = 'votes: ' + left[0].slice(0, 80);

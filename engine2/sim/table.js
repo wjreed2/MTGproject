@@ -90,6 +90,7 @@ function protHits(g, w, from, fc, obj) {
   if (/^its colou?rs$/.test(w)) return !!obj && colourNow(obj).some(c => fc.includes(c));
   if (/^the colou?rs of permanents you control$/.test(w)) return !!obj && ctl(obj).bf.some(o => colourNow(o).some(c => fc.includes(c)));
   { const m = /^(odd|even) mana values$/.exec(w); if (m) return ((from.def.mv || 0) % 2 === 1) === (m[1] === 'odd'); }
+  if (/^each mana value other than the chosen number$/.test(w)) return !!obj && obj.chosenNumber != null && (from.def.mv || 0) !== obj.chosenNumber;   // T326 (Haktos the Unscarred)
   if (/^each mana value among artifacts you control$/.test(w)) return !!obj && ctl(obj).bf.some(o => o.def.types.has('artifact') && (o.def.mv || 0) === (from.def.mv || 0));
   // P52: "from legendary creatures" (Tsabo Tavoc), "from God creatures" (Sigrid): a creature with that supertype / subtype
   if (/^legendary creatures$/.test(w)) return !!from.def.isCreature && !!(from.def.supertypes && from.def.supertypes.has('legendary'));
@@ -235,6 +236,17 @@ class Table {
     // T215: "If you would lose the game, instead exile The Golden Throne and your life total becomes 1" (read/replacement.js
     // loseInstead): a permanent its controller controls; a concession is not replaced (104.3a)
     if (!/conced/i.test(String(reason || ''))) { const th = g.bf.find(o => o.def.rdReps && o.def.rdReps.loseInstead && !o.neutered && !o.phasedOut);
+      // T326 (Lich's Mirror): its owner's hand, graveyard and every permanent they own (wherever controlled) into their library, shuffled,
+      // then seven cards drawn and the life total 20 (119.5)
+      if (th && th.def.rdReps.loseInstead.mirror) {
+        const li = th.def.rdReps.loseInstead; this.note(`  ${g.name} would lose the game (${reason}): ${th.def.name} instead`);
+        const owned = [].concat(...this.games.map(h => h.bf.filter(o => (h === g && !(o.stolen && o.stolen.from && o.stolen.from !== g)) || (h !== g && o.stolen && o.stolen.from === g))));
+        for (const o of owned) (o.home || g).move(o, 'library');
+        for (const o of g.you.hand.slice().concat(g.you.graveyard.slice())) g.move(o, 'library');
+        g.shuffle(g.you.library); g.flush && g.flush();
+        g.draw(li.draw); const dl = li.life - g.you.life; if (dl > 0) g.gainLife(dl); else if (dl < 0) g.loseLife(-dl);
+        g.dirty(); return;
+      }
       if (th) { this.note(`  ${g.name} would lose the game (${reason}): ${th.def.name} is exiled instead and their life total becomes ${th.def.rdReps.loseInstead.life}`); g.move(th, 'exile'); const dl = th.def.rdReps.loseInstead.life - g.you.life; if (dl > 0) g.gainLife(dl); else if (dl < 0) g.loseLife(-dl); g.dirty(); return; } }   // (119.5: the difference is gained or lost)
     g.eliminated = true; g.over = true; g.won = false; g.winReason = reason; g.outTurn = this.round;
     this.stack = this.stack.filter(x => x.g !== g); g.queue.length = 0;       // their spells and abilities leave with them
@@ -1593,7 +1605,7 @@ class Table {
   _beginTurn(g, extra) {
     this.dayNightStep(this.active);
     { const was = this._turnIdNow; for (const v of this.games) { v.lostLastTurn = was && v.lossKey === was ? v.lossTurn : 0; v.crEnteredLast = was && v._tl && v._tl.k === was ? v._tl.entered.map(x => x.obj) : []; } }   // (+ Ephara: creatures that entered under each player's control last turn, Game#turnLog)   // P33d: "if you lost life last turn" (Game#markLoss)
-    for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura) o.goad = null;
+    for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura && !o.goad.whileCtl) o.goad = null;
     this.active = g; this.turnX = extra ? (this.turnX || 0) + 1 : 0; this._turnIdNow = this.turnId();
     this.monarchAtTurn = this.games.find(v => !v.eliminated && v.you.monarch) || null;
     for (const v of this.games) v.lifeTurnStart = v.you.life;   // T326 day D (Sengir, the Dark Baron: "that player's life total as the turn began", filter.js)   // P31i: "if you were the monarch as the turn began" (Knights of the Black Rose)

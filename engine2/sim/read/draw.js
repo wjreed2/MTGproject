@@ -303,6 +303,9 @@ function read(e, a, def, where, cl, bw, effs) {
   // T19: a wordless draw after "look at the top card of your library. If it's a <kind> card, you may reveal it and put it into
   // your hand" (Sarinth Steelseeker): that card, put into the hand, not drawn
   if (!t && e.n && e.n.kind === 'fixed' && e.n.value === 1 && /\blook at the top card of your library\. if it'?s an? [a-z ]+? card, you may reveal it and put it into your hand\b/.test(lc(at))) { rd.form = 'to_hand'; rd.who = 'you'; rd.zone = 'library'; rd.anaphor = 'it'; rd.afterReveal = true; return rd; }
+  // T326 (Believe): a wordless draw after "Look at the top card of your library. You may put it onto the battlefield if it's a <kind>
+  // card. If you don't, put it into your hand.": that card (still on top: the look's ctx.revealed), put into the hand, not drawn
+  if (!t && e.n && e.n.kind === 'fixed' && e.n.value === 1 && /\blook at the top card of your library\. you may put it onto the battlefield if it'?s an? [a-z ]+? card\. if you don'?t, put it into your hand\b/.test(lc(at))) { rd.form = 'to_hand'; rd.who = 'you'; rd.zone = 'library'; return rd; }
   // T326 (Manifold Insights): "Starting with the next opponent in turn order, each opponent chooses a different nonland card from
   // among them. Put the chosen cards into your hand and the rest on the bottom of your library in a random order." (effects.js
   // drawToHand eachOppPick: one card each, opponents in turn order; the rest to the bottom, shuffled)

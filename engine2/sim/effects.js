@@ -3445,6 +3445,21 @@ const OPS = {
     // ("… and graveyard into their library": the hand clause before it moved the graveyards, so coverage credits this part too)
     if (rd.form === 'by') { if (rd.by === 'hand_gy' && ctx.handGyDone && !ctx.announcing) COV.paid(e, g); return false; }
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'tuck: ' + rd.unread); }
+    if (rd.form === 'opp_revealed_bottom') {   // T326 (Memories Returning; read/tuck.js): the chosen opponent picks one revealed card for the bottom
+      if (ctx.announcing) return false;
+      const cs = (ctx.revealed || []).filter(o => o.zone === 'library' && g.you.library.includes(o));
+      if (!cs.length) return false;
+      if (!ctx.chosenOpp) { const os = g.livingOpps ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : []; if (!os.length) return false;
+        ctx.chosenOpp = (os.length > 1 && g.isHuman && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, os, 'puts cards on the bottom of your library') : null) || os[0]; g.note(`    chooses ${ctx.chosenOpp.game.name}`); }
+      const h = ctx.chosenOpp.game;
+      // the opponent's pick: the card worth most to this player (the person is asked)
+      const pk = (h.isHuman && h.pilot.chooseCards ? (h.pilot.chooseCards(h, cs, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a card to put on the bottom of ${g.name}'s library`) || []).find(o => cs.includes(o)) : null)
+        || ((g.pilot.ai || g.pilot).chooseCards(g, cs, 1, 'hand') || []).find(o => cs.includes(o)) || cs[0];
+      const L = g.you.library; L.splice(L.indexOf(pk), 1); L.push(pk); g.dirty();
+      g.note(`    ${h.name} puts ${pk.def.name} on the bottom of ${g.name}'s library`);
+      ctx.revealed = ctx.revealed.filter(o => o !== pk); ctx.last = [pk];
+      return true;
+    }
     if (rd.form === 'shuffle_lib') { if (ctx.announcing) return false; g.shuffle(g.you.library); g.note('    shuffles their library'); return true; }   // T326 (Ancestral Knowledge; read/tuck.js)
     if (rd.form === 'pile_rest') {   // T326 (Boneyard Parley; read/tuck.js)
       if (ctx.announcing) return false;
@@ -5559,6 +5574,14 @@ const OPS = {
         if (!cols.length) { g.note(`    ${ref.def.name} is colourless: no protection`); return false; }
         prot = 'from ' + cols.map(c => COLOUR_WORD[c]).join(' and from ');
       }
+      // T326 (Council Guardian): "protection from each color with the most votes or tied for most votes": the vote this ability took
+      if (rd.protVotes) {
+        const cnt = ctx.votes && ctx.votes.counts, best = cnt ? Math.max(0, ...Object.values(cnt)) : 0;
+        const won = best ? Object.keys(cnt).filter(k => cnt[k] === best && COLOUR_OF[k]) : [];
+        if (!cnt) { skip(g, ctx, 'grant_keyword: protection from the voted colours with no vote taken'); return false; }
+        if (!won.length) { g.note('    no colour got a vote: no protection'); return false; }
+        prot = 'from ' + won.join(' and from ');
+      }
       if (rd.protChoose === 'colour' && rd.protAlso && targets.length) {
         // a choice among a fixed quality and a colour (pilot.chooseProtection; the person is asked: human.js)
         const q = g.pilot.chooseProtectionQuality ? g.pilot.chooseProtectionQuality(g, ctx.src, [rd.protAlso, 'W', 'U', 'B', 'R', 'G'], targets) : 'W';
@@ -7276,6 +7299,13 @@ const OPS = {
         (o.home || g).addMod(o, { kw: rd.kws[0], until: rd.lasting ? 'permanent' : 'eot' });
         g.note(`    ${o.def.name} can't be blocked${rd.lasting ? '' : ' this turn'}`);
         return true;
+      }
+      case 'base_power_q': {
+        // T326 (Ms. Marvel, Kamala Khan; read/grant_ability.js): this permanent's base power is the amount until end of turn (Game#_chars)
+        if (ctx.announcing) return false;
+        const o = ctx.src; if (!o || o.zone !== 'battlefield') return false;
+        const T = g.table; o.basePQ = { q: rd.q, until: T ? T.turnId() : g.turnKey }; (o.home || g).dirty();
+        g.note(`    ${o.def.name}'s base power is ${rd.q.formula || 'that amount'} until end of turn`); return true;
       }
       case 'static_now': {
         let did = false;
@@ -9362,6 +9392,7 @@ const OPS = {
     const rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
     // "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): read/prevent_damage.js readUnprev, prevent.js
     // Call for Aid (read/restriction.js): "You can't attack that player this turn" / "You can't sacrifice those creatures this turn"
+    if (rd.form === 'draw_game') { if (ctx.announcing) return false; if (g.table) g.table.drawGame((ctx.src ? ctx.src.def.name : 'an effect') + ': the game is a draw'); return true; }   // T326 (Divine Intervention; read/restriction.js)
     if (rd.form === 'attack_tax_turn') {   // e2 (War Tax, Sivitri; read/restriction.js rd.tax): a cost to attack, this turn or until your next turn
       if (ctx.announcing) return false;
       const T = g.table, tx = rd.tax || {}, n = tx.x ? Math.max(0, ctx.x || 0) : 0; if (!T) return false;
@@ -9935,7 +9966,7 @@ const OPS = {
       else if (rd.form === 'tokens') {
         // "the tokens": every token the ability just made, at every seat (made this turn, of the kind the data names)
         const f = Object.assign({}, (e.target && e.target.object) || {}, { controller: null, text: null, all: null });
-        hit = [].concat(ctx.last || []).concat(all().filter(o => o.isToken && o.enteredTurn === g.turn && !o.goad && F.matches(g, f, o, ctx.src))).filter(o => isCr(o) && o.isToken && g.isForeign(o));
+        hit = [].concat(ctx.last || []).concat(all().filter(o => o.isToken && o.enteredTurn === g.turn && !o.goad && F.matches(g, f, o, ctx.src))).filter(o => isCr(o) && o.isToken && (rd.whileSrc || g.isForeign(o)));   // (T326 The War Games: each player's tokens)
       }
       else if (rd.form === 'named') {
         // (the name is the choose step's before it, ctx.chosenName: read/choose.js card_name; asked here only when none was)
@@ -9952,6 +9983,8 @@ const OPS = {
     }
     // goading your own creature: it is goaded by you, which asks nothing of it in this engine (Game#mustAttackNow)
     for (const o of hit) (o.home || g).goad(o, g, rd.forever);
+    if (rd.whileSrc && ctx.src) for (const o of hit) if (o.goad) o.goad.aura = ctx.src;
+    if (rd.whileCtl) for (const o of hit) if (o.goad) o.goad.whileCtl = o.home || g;   // T326 (Vislor Turlough): while its controller now controls it   // T326 (The War Games): for as long as the Saga remains
     ctx.goadedAll = (ctx.goadedAll || []).concat(hit);   // "the total power of creatures goaded this way" (Havoc Eater: filter.js)
     if (hit.length) g.note(`    goads ${hit.length > 1 ? hit.length + ' creatures' : (hit[0].home || g).name + "'s " + hit[0].def.name}`);
     return hit.length > 0;
@@ -10074,6 +10107,16 @@ const OPS = {
       if (g.table) g.table.crossDirty = true;
       g.note(`    piles: ${a0.map(o => o.def.name).join(', ') || '(none)'} / ${b0.map(o => o.def.name).join(', ') || '(none)'}; ${h.name} keeps ${keep.map(o => o.def.name).join(', ') || 'the empty pile'} able to attack`);
       return true;
+    }
+    // T326 (Lucius the Eternal; read/choose.js 'link_target'): a target creature an opponent controls, chosen as the trigger goes on the
+    // stack; the delayed return after it watches that creature (gyReturn 'exiled_self_ltb')
+    if (rd.form === 'link_target') {
+      const t = chosen(g, e, ctx, () => { const c = (g.table ? g.table.games.filter(h => !h.eliminated && h !== g) : []).flatMap(h => h.bf.filter(o => h.isCreature(o) && legalTarget(g, o, ctx)));
+        return (g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, c, 1, 'exile', () => c) : c).slice(0, 1); }) || [];
+      if (ctx.announcing) return false;
+      const ok = t.filter(o => o && o.zone === 'battlefield');
+      if (ok.length) g.note(`    chooses ${ok[0].def.name}`);
+      return ok.length > 0;
     }
     if (rd.form === 'one_of_two') {
       const two = chosen(g, e, ctx, () => {
@@ -13241,7 +13284,7 @@ function copyPermanent(g, e, ctx) {
     // (e2 rd.of 'gyList': one card of the leaves-your-graveyard batch (Spirit of Resilience), of rd.gyTypes, chosen as it resolves)
     const gyl = () => { if (ctx.announcing) return []; const c = [].concat((ctx.evt && ctx.evt.gyList) || []).filter(o => o && o.def && o !== self && gyFits(o)); if (!c.length) return []; return (g.pilot.chooseCards(g, c, 1, 'copy', ctx) || []).filter(o => c.includes(o)).slice(0, 1); };
     const revd = () => ctx.announcing ? [] : [].concat(ctx.last || [], ctx.revealed || []).filter(o => o && o.def && o.zone === 'library' && g.you.library[0] === o && (!rd.revType || (rd.revType === 'creature' ? !!o.def.isCreature : o.def.types.has(rd.revType)))).slice(0, 1);
-    const picks = rd.of === 'sacrificed' ? (ctx.announcing ? [] : [].concat(ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || []).filter(o => o && o.def).slice(0, 1)) : rd.of === 'exiledWay' ? (ctx.announcing ? [] : [].concat(ctx.exiledWay || []).filter(o => o && o.def).slice(0, 1)) : rd.of === 'own_other' ? own2() : rd.of === 'gyList' ? gyl() : rd.of === 'revealed' ? revd() : rd.of === 'evt' ? [ctx.evt && ctx.evt.obj].filter(Boolean) : rd.of === 'moved' ? (ctx.announcing ? [] : [].concat(ctx.last || []).filter(o => o && o.def && o.zone !== 'battlefield' && o.zone !== 'library').slice(-1)) /* T240: the card the effect before it put into a graveyard or exile */ : rd.of === 'prev' ? (ctx.announcing ? [] : [lastPick(ctx)].filter(o => o && o.zone === 'battlefield' && legalTarget(g, o, ctx))) : chosen(g, e, ctx, () => { const cands = rd.gy ? g.you.graveyard.filter(o => gyFits(o)) : g.bf.concat(g.foreignBf()).filter(o => o !== self && !o.phasedOut && (f.controller !== 'you' || !g.isForeign(o)) && (f.controller !== 'opp' || g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { other: false, controller: null }), o, self) && (!rd.mvX || (o.def.mv || 0) === xNow()) && legalTarget(g, o, ctx)); if (!cands.length) return []; ctx.copyTarget = !rd.may; try { return ((rd.gy ? (g.pilot.chooseGraveyardTargets ? g.pilot.chooseGraveyardTargets(g, cands, 1, ctx.src) : g.pilot.chooseCards(g, cands, 1, 'copy', ctx)) : g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx)) || []).filter(o => cands.includes(o)).slice(0, 1); } finally { ctx.copyTarget = false; } });
+    const picks = rd.of === 'sacrificed' ? (ctx.announcing ? [] : [].concat(ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || []).filter(o => o && o.def).slice(0, 1)) : rd.of === 'exiledWay' ? (ctx.announcing ? [] : [].concat(ctx.exiledWay || []).filter(o => o && o.def).slice(0, 1)) : rd.of === 'own_other' ? own2() : rd.of === 'gyList' ? gyl() : rd.of === 'revealed' ? revd() : rd.of === 'revealHit' ? (ctx.announcing ? [] : [ctx.revealHit].filter(o => o && o.def && o.zone === 'library' && !!o.def.isCreature)) : rd.of === 'evt' ? [ctx.evt && ctx.evt.obj].filter(Boolean) : rd.of === 'moved' ? (ctx.announcing ? [] : [].concat(ctx.last || []).filter(o => o && o.def && o.zone !== 'battlefield' && o.zone !== 'library').slice(-1)) /* T240: the card the effect before it put into a graveyard or exile */ : rd.of === 'prev' ? (ctx.announcing ? [] : [lastPick(ctx)].filter(o => o && o.zone === 'battlefield' && legalTarget(g, o, ctx))) : chosen(g, e, ctx, () => { const cands = rd.gy ? g.you.graveyard.filter(o => gyFits(o)) : g.bf.concat(g.foreignBf()).filter(o => o !== self && !o.phasedOut && (f.controller !== 'you' || !g.isForeign(o)) && (f.controller !== 'opp' || g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { other: false, controller: null }), o, self) && (!rd.mvX || (o.def.mv || 0) === xNow()) && legalTarget(g, o, ctx)); if (!cands.length) return []; ctx.copyTarget = !rd.may; try { return ((rd.gy ? (g.pilot.chooseGraveyardTargets ? g.pilot.chooseGraveyardTargets(g, cands, 1, ctx.src) : g.pilot.chooseCards(g, cands, 1, 'copy', ctx)) : g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx)) || []).filter(o => cands.includes(o)).slice(0, 1); } finally { ctx.copyTarget = false; } });
     if (ctx.announcing) return false;
     const orig = picks[0];
     if (!orig || !self || self.zone !== 'battlefield' || orig === self) return false;
@@ -13455,6 +13498,21 @@ function gyReturn(g, e, ctx) {
     if (picks.length) g.note(`    returns ${picks.map(o => o.def.name).join(', ')} to the battlefield`);
     return ctx.last.length > 0;
   }
+  // T326 (Diminishing Returns; read/reanimate.js 'hand_gy_each'): each player (APNAP) shuffles their hand and graveyard into their library
+  if (rd.form === 'hand_gy_each') {
+    if (ctx.announcing) return false;
+    const seats = g.table ? apnap(g, [g].concat(g.livingOpps ? g.livingOpps() : [])) : [g];
+    let any = false;
+    for (const seat of seats) {
+      const h = seat === g ? g : seatGame(g, seat); if (!h || h.eliminated) continue;
+      const cs = h.you.hand.slice().concat(h.you.graveyard.slice());
+      for (const o of cs) h.move(o, 'library');
+      h.shuffle(h.you.library); any = any || cs.length > 0;
+      h.note(`    ${h.name} shuffles ${cs.length} card${cs.length === 1 ? '' : 's'} from hand and graveyard into the library`);
+    }
+    ctx.handGyDone = true;
+    return any;
+  }
   // T326 (Death or Glory; read/reanimate.js 'gy_piles'): this player's creature cards in two piles (the AI evens them, the person is
   // asked); an opponent (the person names one) picks the pile exiled (the one worth more to this player); the other returns
   if (rd.form === 'gy_piles') {
@@ -13483,6 +13541,27 @@ function gyReturn(g, e, ctx) {
     const rng = (g.table && g.table.rng) || g.rng || Math.random, o = cs[Math.floor(rng() * cs.length)], h = o.home || g;
     h.move(o, 'hand'); g.note(`    ${o.def.name} (chosen at random) is put into its owner's hand`);
     ctx.last = [o]; return true;
+  }
+  // T326 (Lucius the Eternal; read/reanimate.js 'exiled_self_ltb'): when the creature the choice before it targeted leaves the battlefield,
+  // a delayed trigger returns this card from exile, if it is still there, to the battlefield under its owner's control
+  if (rd.form === 'exiled_self_ltb') {
+    if (ctx.announcing) return false;
+    const ce = [...((ctx.picked && ctx.picked.keys()) || [])].find(k => k && k.op === 'choose');
+    const t = ce && (ctx.picked.get(ce) || []).find(o => o && o.def && o.zone === 'battlefield'), card = ctx.src;
+    if (!t || !card || card.zone !== 'exile') return false;
+    const ex = card.exileSeq = (card.exileSeq || 0) + 1, src = card, text = 'When that creature leaves the battlefield, return this card from exile to the battlefield under its owner\'s control.';
+    (t.whenLeaves = t.whenLeaves || []).push({ fn: () => { if (g.eliminated || g.over) return; g.queueDelayed(src, text, { run: () => {
+      if (card.zone !== 'exile' || card.exileSeq !== ex) return false;
+      const ow = (card.ownerCard && card.ownerCard.h) || card.owner || card.home || g; ow.move(card, 'battlefield'); ow.note(`    ${card.def.name} returns from exile to the battlefield`); return true; } }); } });
+    g.note(`    when ${t.def.name} leaves the battlefield, ${card.def.name} returns`); ctx.last = [t]; return true;
+  }
+  // T326 (Custodi Squire; read/reanimate.js 'voted_gy'): each card the vote before it put on top (runVote ctx.votes.top), still in the graveyard, to the hand
+  if (rd.form === 'voted_gy') {
+    if (ctx.announcing) return false;
+    const cs = ((ctx.votes && ctx.votes.top) || []).filter(o => o.zone === 'graveyard');
+    for (const o of cs) (o.home || g).move(o, 'hand');
+    if (cs.length) g.note(`    returns ${cs.map(o => o.def.name).join(', ')} to hand`);
+    ctx.last = cs; return cs.length > 0;
   }
   // T326 batch E (Deliver Unto Evil; read/reanimate.js opp_keeps): the cards the return before it targeted; an opponent chooses n of
   // them to stay in the graveyard (as Gifts Ungiven's chooser: pilot.chooseForOther), the rest still there go to the hand
@@ -16024,7 +16103,8 @@ function voteAt(g, ctx) {
   const games = g.table ? g.table.games : [g], i = Math.max(0, games.indexOf(V.round && g.table && g.table.active && !g.table.active.eliminated ? g.table.active : g));   // (T344: choices start with the active player, 101.4; votes with the caster, 701.38a)
   const order = games.slice(i).concat(games.slice(0, i)).filter(h => h && !h.eliminated && !h.over && (V.voters === 'each_player' || h !== g));
   let cands = null;
-  if (V.kind === 'object') {
+  if (V.kind === 'object' && V.f.gy) cands = g.you.graveyard.filter(o => V.f.types.some(t => o.def.types.has(t)));   // T326 (Custodi Squire)
+  else if (V.kind === 'object') {
     const all = [...new Set(games.filter(h => h && !h.eliminated).flatMap(h => h.bf))];
     cands = all.filter(o => (V.f.notYours === false || (o.home || g) !== g) && (!V.f.nonland || !o.def.isLand) && (V.f.types[0] !== 'creature' || (o.home || g).isCreature(o)));
   }
