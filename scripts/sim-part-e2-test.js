@@ -3609,6 +3609,170 @@ for (const [tgt, pre, dies] of [['Hill Giant', 2, true], ['Craw Wurm', 0, false]
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Zagoth Mamba: whenever this creature mutates, target creature an opponent controls gets -2/-2 until end of turn');
+row('Zagoth Mamba', () => {
+  const H = mk({ me: ['Zagoth Mamba', 'Gemrazer'], op: ['Grizzly Bears', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const zm = H.put('me:Zagoth Mamba'); const gb = H.put('op:Grizzly Bears'); const hg = H.put('op:Hill Giant'); H.settle();
+  check('no trigger as it merely sits there', gb.zone === 'battlefield' && hg.zone === 'battlefield');
+  const r = H.cast('me:Gemrazer', { mode: 'mutate', aim: ['me:Zagoth Mamba', 'op:Grizzly Bears'] });
+  check('mutated: the Bears get -2/-2 and die', !!r && gb.zone !== 'battlefield', [!!r, gb.zone, H.log(/mutate|Mamba|-2\/-2|dies/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Convenient Target: enchant creature; enters, suspect enchanted creature; +1/+1; {2}{R}: return it from the graveyard to hand');
+row('Convenient Target', () => {
+  const H = mk({ me: ['Convenient Target', 'Gray Ogre'], op: ['Grizzly Bears', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const go = H.put('me:Gray Ogre'); const gb = H.put('op:Grizzly Bears'); const hg = H.put('op:Hill Giant');
+  g.pilot.chooseAuraHost = () => gb;
+  const ct = H.cast('me:Convenient Target', { aim: 'op:Grizzly Bears' });
+  check('on the Bears', !!ct && ct.attachedTo === gb, [ct && ct.attachedTo && ct.attachedTo.def.name]);
+  check('the enchanted creature is suspected (menace, can\'t block), nothing else', !!gb.suspected && !hg.suspected && !go.suspected && H.G('op').hasKw(gb, 'menace'), [gb.suspected, hg.suspected, go.suspected, H.log(/suspect/i, 3)]);
+  check('+1/+1', H.pt('op:Grizzly Bears') === '3/3', H.pt('op:Grizzly Bears'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Thor Odinson: prowess, prowess — two triggers for each noncreature spell (702.108b), none for a creature spell');
+row('Thor Odinson', () => {
+  const H = mk({ me: ['Thor Odinson', 'Divination', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const th = H.put('me:Thor Odinson'); const base = g.chars(th);
+  H.cast('me:Grizzly Bears');
+  check('a creature spell: no prowess', g.chars(th).power === base.power, [base.power, g.chars(th).power]);
+  H.cast('me:Divination');
+  check('a noncreature spell: +2/+2 from two triggers', g.chars(th).power === base.power + 2 && g.chars(th).toughness === base.toughness + 2 && H.log(/prowess: Thor/, 6).length === 2, [base, g.chars(th), H.log(/prowess/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Nullstone Gargoyle: whenever the first noncreature spell of a turn is cast (any player's), counter that spell");
+row('Nullstone Gargoyle', () => {
+  const H = mk({ me: ['Nullstone Gargoyle', 'Grizzly Bears', 'Divination', 'Opt'], op: ['Preordain', 'Shock'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Nullstone Gargoyle');
+  H.cast('me:Grizzly Bears');
+  check('a creature spell first: not countered', H.G('me').bf.some(x => x.def.name === 'Grizzly Bears'), H.log(/Bears|counter/i, 3));
+  H.cast('me:Divination');
+  check('the first noncreature spell of the turn: countered', g.you.graveyard.some(x => x.def.name === 'Divination') && H.log(/counter/i, 4).length > 0 && !H.log(/draws? (?:two|2)/i, 4).length, H.log(/Divination|counter|draw/i, 5));
+  H.cast('op:Preordain', { keepTurn: true }); H.t.active = g;
+  check("the opponent's spell later this turn: the second, not countered", !H.log(/counter.*Preordain|Preordain.*counter/i, 6).length, H.log(/Preordain|counter|scry/i, 5));
+  H.cast('me:Opt');
+  check('my next noncreature spell: not countered', !H.log(/counter.*Opt\b|Opt\b.*counter/i, 6).length, H.log(/\bOpt\b|counter/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Spectral Adversary: enters, pay {1}{U} any number of times; that many +1/+1 counters, then up to that many other target artifacts, creatures, and/or enchantments phase out');
+for (const times of [2, 0]) row('Spectral Adversary, pays ' + times, () => {
+  const H = mk({ me: ['Spectral Adversary', 'Gray Ogre'], op: ['Hill Giant', 'Grizzly Bears', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.choosePayTimes = (gg, s, c, max) => Math.min(times, max);
+  H.put('me:Gray Ogre'); const ops = ['Hill Giant', 'Grizzly Bears', 'Craw Wurm'].map(n => H.put('op:' + n));
+  const sa = H.cast('me:Spectral Adversary', { pool: ['U', 'C', 'U', 'C', 'U', 'C', 'U', 'C'], keepPool: true });
+  check(times + ' +1/+1 counters', H.ctr('me:Spectral Adversary') === times, [H.ctr('me:Spectral Adversary'), H.log(/Adversary|pays|counter/i, 6)]);
+  const out = ops.filter(o => o.phasedOut || H.log(new RegExp(o.def.name + ' phases out'), 8).length);
+  check('up to ' + times + ' other permanents phased out (never itself)', out.length === times && !out.includes(sa) && (sa && !sa.phasedOut), [out.map(o => o.def.name), H.log(/phase/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Keeper of Progenitus: whenever a player taps a Mountain, Forest, or Plains for mana, that player adds one more of that type');
+row('Keeper of Progenitus', () => {
+  const H = mk({ me: ['Keeper of Progenitus', 'Mountain', 'Island', 'Plains'], op: ['Forest', 'Swamp'], op2: [] }, { ai: true, cards });
+  H.put('me:Keeper of Progenitus'); for (const n of ['Mountain', 'Island', 'Plains']) H.put('me:' + n); for (const n of ['Forest', 'Swamp']) H.put('op:' + n);
+  const units = (seat, n) => JSON.stringify((H.G(seat).sources().find(x => x.obj.def.name === n) || {}).units);
+  check('my Mountain: two red', units('me', 'Mountain') === '["R","R"]', units('me', 'Mountain'));
+  check('my Plains: two white', units('me', 'Plains') === '["W","W"]', units('me', 'Plains'));
+  check('my Island: one', units('me', 'Island') === '["U"]', units('me', 'Island'));
+  check("an opponent's Forest: two green for them", units('op', 'Forest') === '["G","G"]', units('op', 'Forest'));
+  check("an opponent's Swamp: one", units('op', 'Swamp') === '["B"]', units('op', 'Swamp'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Lim-Dûl's Hex: your upkeep, for each player, 1 damage to that player unless they pay {B} or {3}");
+for (const decline of [false, true]) row("Lim-Dûl's Hex" + (decline ? ', the opponent declines' : ''), () => {
+  const H = mk({ me: ["Lim-Dûl's Hex"], op: ['Swamp'], op2: ['Island', 'Island', 'Island'] }, { ai: true, cards });
+  H.put("me:Lim-Dûl's Hex"); H.put('op:Swamp'); for (let i = 0; i < 3; i++) H.put('op2:Island');
+  if (decline) H.G('op').pilot.chooseUnless = () => false;
+  const L = s => H.G(s).you.life, l0 = ['me', 'op', 'op2'].map(L);
+  H.turn('me');
+  check('I cannot pay: 1 damage', L('me') === l0[0] - 1, [l0[0], L('me'), H.log(/Hex|pays|damage/i, 6)]);
+  check(decline ? 'the opponent declines: 1 damage' : 'the opponent pays {B}: no damage', decline ? L('op') === l0[1] - 1 : L('op') === l0[1] && H.log(/op pays \{B\}/, 6).length > 0, [l0[1], L('op'), H.log(/pays/, 4)]);
+  check('the third player pays {3}: no damage', L('op2') === l0[2] && H.log(/op2 pays \{3\}/, 6).length > 0, [l0[2], L('op2'), H.log(/pays/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Curator of Destinies: enters, look at the top five, a face-down and a face-up pile; an opponent chooses the pile for your hand, the other to your graveyard');
+for (const k of [0, 1]) row('Curator of Destinies, the opponent gives the ' + (k ? 'face-up' : 'face-down') + ' pile', () => {
+  const H = mk({ me: ['Curator of Destinies'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); let asked = null;
+  H.G('op').pilot.choosePile = (h, a, b, src, why) => { asked = why; return k; };
+  H.G('op2').pilot.choosePile = H.G('op').pilot.choosePile;
+  const top5 = g.you.library.slice(0, 5), h0 = g.you.hand.length, gy0 = g.you.graveyard.length;
+  H.cast('me:Curator of Destinies');
+  const inHand = top5.filter(o => o.zone === 'hand'), inGy = top5.filter(o => o.zone === 'graveyard');
+  check('an opponent chose (not seeing the face-down cards)', asked === 'other_hand_facedown', asked);
+  check('the five split between hand and graveyard', inHand.length + inGy.length === 5, [inHand.length, inGy.length, H.log(/separates|pile/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Truth or Tale: reveal five, two piles; an opponent chooses one; a card from it to your hand, the other four to the bottom');
+row('Truth or Tale', () => {
+  const H = mk({ me: ['Truth or Tale'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Truth or Tale', 'hand'); const L0 = g.you.library.length, top5 = g.you.library.slice(0, 5);
+  H.cast('me:Truth or Tale');
+  const inHand = top5.filter(o => o.zone === 'hand'), lib = g.you.library;
+  check('one of the five to hand', inHand.length === 1, [inHand.map(o => o.def.name), H.log(/separates|gives|puts/i, 4)]);
+  check('the other four on the bottom of the library', top5.filter(o => o !== inHand[0]).every(o => o.zone === 'library' && lib.indexOf(o) >= lib.length - 4) && lib.length === L0 - 1, [lib.length, L0, top5.map(o => lib.indexOf(o))]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Whims of the Fates: starting with you, each player makes three piles of their permanents, then sacrifices one pile at random');
+row('Whims of the Fates', () => {
+  const H = mk({ me: ['Whims of the Fates', 'Grizzly Bears', 'Hill Giant', 'Gray Ogre'], op: ['Craw Wurm', 'Serra Angel', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  for (const n of ['Grizzly Bears', 'Hill Giant', 'Gray Ogre']) H.put('me:' + n);
+  const opp = ['Craw Wurm', 'Serra Angel', 'Grizzly Bears'].map(n => H.put('op:' + n));
+  o.pilot.chooseThreePiles = (h, ps) => [[], ps.slice(), []];   // the opponent puts everything in pile 2
+  g.rng = () => 0;                                              // pile 1 for everyone
+  const mine0 = g.bf.filter(x => !x.def.isLand).length;
+  H.cast('me:Whims of the Fates');
+  check('mine: three piles of one, one sacrificed', g.bf.filter(x => !x.def.isLand).length === mine0 - 1, [mine0, g.bf.map(x => x.def.name), H.log(/separates|sacrific/i, 6)]);
+  check("the opponent's pile 1 was empty: nothing lost", opp.every(x => x.zone === 'battlefield'), opp.map(x => x.zone));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Storage Matrix: while untapped, each player chooses artifact, creature, or land in their untap step; only that type untaps');
+for (const [pick, mTapped] of [[null, false], ['creature', false], [null, true]]) row('Storage Matrix, ' + (mTapped ? 'tapped' : pick ? 'chooses ' + pick : 'the AI chooses'), () => {
+  const H = mk({ me: ['Storage Matrix', 'Grizzly Bears', 'Forest', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sm = H.put('me:Storage Matrix'); const gb = H.put('me:Grizzly Bears'), fo = H.put('me:Forest'), mo = H.put('me:Mountain');
+  for (const o of [gb, fo, mo]) o.tapped = true; sm.tapped = mTapped;
+  if (pick) g.pilot.chooseUntapType = (gg, ks) => pick;
+  H.turn('me', { attack: [] });
+  const want = mTapped ? [true, true, true] : pick === 'creature' ? [true, false, false] : [false, true, true];
+  check(mTapped ? 'the Matrix tapped: everything untaps' : 'only ' + (pick || 'land') + 's untapped', [gb, fo, mo].every((o, k) => !o.tapped === want[k] || (k === 0 && o.attacking)), [[gb, fo, mo].map(o => o.def.name + (o.tapped ? ' T' : ' U')), H.log(/Matrix|chooses/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Murdock's Crusade: teamwork 4; choose one (exile a creature with toughness 4+ / an enchantment with mana value 4+), both if cast using teamwork");
+for (const team of [false, true]) row("Murdock's Crusade" + (team ? ', teamwork' : ', no teamwork'), () => {
+  const H = mk({ me: ["Murdock's Crusade", 'Hill Giant', 'Grizzly Bears'], op: ['Craw Wurm', 'Gibbering Descent', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  if (team) { H.put('me:Hill Giant'); H.put('me:Grizzly Bears'); }
+  const cw = H.put('op:Craw Wurm'), gd = H.put('op:Gibbering Descent'), go = H.put('op:Gray Ogre');
+  H.cast("me:Murdock's Crusade", { pool: ['W', 'C'] });
+  const gone = [cw, gd].filter(o => o.zone === 'exile');
+  check(team ? 'teamwork paid' : 'no teamwork', team ? H.log(/for teamwork/, 8).length > 0 : !H.log(/for teamwork/, 8).length, H.log(/teamwork|Crusade/i, 4));
+  check(team ? 'both modes: the Wurm and the Descent exiled' : 'one mode: one of them exiled', gone.length === (team ? 2 : 1) && go.zone === 'battlefield', [gone.map(o => o.def.name), H.log(/exile/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Fatal Fissure: choose target creature; when that creature dies this turn, you earthbend 4');
+row('Fatal Fissure', () => {
+  const H = mk({ me: ['Fatal Fissure', 'Lightning Bolt', 'Forest'], op: ['Grizzly Bears', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const fo = H.put('me:Forest'); const gb = H.put('op:Grizzly Bears'), hg = H.put('op:Hill Giant');
+  g.pilot.chooseDelayedDies = (gg, all) => gb;
+  H.cast('me:Fatal Fissure', { aim: 'op:Grizzly Bears', pool: ['B', 'C'] });
+  check('nothing yet', !g.isCreature(fo), H.log(/Fissure|earthbend/i, 3));
+  H.cast('me:Lightning Bolt', { aim: 'op:Hill Giant' });
+  check('another creature dying: nothing', hg.zone !== 'battlefield' && !g.isCreature(fo), [hg.zone, H.log(/earthbend/i, 3)]);
+  H.cast('me:Lightning Bolt', { aim: 'op:Grizzly Bears', from: 'graveyard' });
+  check('the chosen creature dies: earthbend 4 (the Forest a 4/4 land creature with haste)', gb.zone !== 'battlefield' && g.isCreature(fo) && g.chars(fo).power === 4 && g.hasKw(fo, 'haste'), [gb.zone, g.isCreature(fo), g.chars(fo).power, H.log(/earthbend|Bears/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

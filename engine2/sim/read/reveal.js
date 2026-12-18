@@ -91,7 +91,7 @@ function read(e, a, def, cl) {
   // an opponent you choose picks the pile for your hand not seeing the face-down one's cards (effects.js downPiles 'opp_picks'); the
   // hand and graveyard steps after it are its words (claimed)
   { const pm = e.op === 'look_at' && /^look at the top (one|two|three|four|five|six|seven|\d+) cards? of your library and separate them into a face-down pile and a face-up pile$/.exec(words);
-    if (pm && /\bseparate them into a face-down pile and a face-up pile\. an opponent chooses one of the piles\. put that pile into your hand and the other into your graveyard\.?$/.test(lc(a && a.text) + ' ' + lc(def && def.text).replace(/\s+/g, ' '))) {
+    if (pm && /\bseparate them into a face-down pile and a face-up pile\. an opponent chooses one of (?:the|those) piles\. put that pile into your hand and the other into your graveyard\.?$/.test(lc(a && a.text) + ' ' + lc(def && def.text).replace(/\s+/g, ' '))) {
       const effs = (a && a.effects) || [], i = effs.indexOf(e), rest = effs.slice(i + 1);
       if (rest.length && rest.every(x => x && (x.op === 'draw' || x.op === 'mill'))) { for (const x of rest) claim(x);
         rd.form = 'piles_down'; rd.who = 'opp_picks'; rd.n = ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 })[pm[1]] || +pm[1]; return rd; } } }
@@ -123,7 +123,7 @@ function clean(t, def) {
 }
 
 const VASTLANDS = /\beach player looks at the top five cards of their library and may reveal a land card and\/or an instant or sorcery card from among them\. each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order\b/;
-const SA_PILES = /\breveal the top (?:[a-z]+|\d+|x plus one) cards of your library and separate them into two piles\. an opponent chooses one of those piles\. put that pile into your hand and the other into your graveyard\b/;
+const SA_PILES = /\breveal the top (?:[a-z]+|\d+|x plus one) cards of your library and separate them into two piles\. an opponent chooses one of those piles\. put (?:that pile into your hand and the other into your graveyard|a card from the chosen pile into your hand, then put all other cards revealed this way on the bottom of your library in any order)\b/;   // (e2 Truth or Tale: one card of the chosen pile, the rest to the bottom: read/draw.js 'opp_picks_one')
 function classify(e, rd, w0, at, a, def) {
   let w = w0, m0;
   // (T326, Tezzeret, Master of Metal: the data's condition "until you reveal an artifact card" only restates the reveal's own words)

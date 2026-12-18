@@ -343,6 +343,9 @@ const spendSentence = text => { const m = /(spend this mana only[^.]*|this mana 
 //   forC   "for {C}" (Forsaken Monument): only a tap that made colorless mana;  ofChosen / landAbility / sameName as before
 const BASIC_SUB = '(?:forest|plains|island|swamp|mountain)';
 function bonusHead(t) {
+  // e2 (Keeper of Progenitus): "Whenever a player taps a Mountain, Forest, or Plains for mana": any of those basic land types
+  { const lm = new RegExp('^whenever (you|a player|an opponent) taps? an? (' + BASIC_SUB + '(?:, ' + BASIC_SUB + ')*,? or ' + BASIC_SUB + ') for mana,').exec(lc(t).trim());
+    if (lm) return { whose: lm[1] === 'you' ? 'you' : lm[1] === 'an opponent' ? 'opp' : 'any', what: 'land', subs: lm[2].split(/,? or |, /).map(x => x.trim()) }; }
   const h = lc(t).trim().split(/,\s*/)[0].replace(/^whenever /, '');
   const nounOf = (w, out) => {
     let m;
@@ -380,8 +383,9 @@ function bonus(def, a) {
   const sp = { text: t, attached: /\benchanted (land|forest|plains|island|swamp|mountain)\b/i.test(t) || /^enchanted /i.test(sub.text || ''),
     sub: null, basic: /\bbasic land\b/i.test(t), permanent: /\btaps? a permanent\b|\bpermanent is tapped\b/i.test(t), whose: 'any', n: 1, units: null, kind: null,
     ofChosen: /(tapped for|add one or more) mana of the chosen colou?r/i.test(t), sameName: /same name as the exiled card/i.test(t) };
-  const sm = /\b(?:a|an|enchanted) (forest|plains|island|swamp|mountain)\b/i.exec(t);
+  const sm = !hd.subs && /\b(?:a|an|enchanted) (forest|plains|island|swamp|mountain)\b/i.exec(t);
   if (sm) sp.sub = lc(sm[1]);
+  if (hd.subs) sp.subs = hd.subs;   // (e2: any of these, Game#manaBonusFor)
   if (/^whenever you tap\b|^whenever a land'?s ability causes you\b/i.test(t) || a.trigger.controller_scope === 'you' && !sp.attached) sp.whose = 'you';
   else if (/^whenever an opponent taps\b/i.test(t) || a.trigger.controller_scope === 'opponent') sp.whose = 'opp';
   const effs = a.effects || [];

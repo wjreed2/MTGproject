@@ -295,6 +295,10 @@ function read(e, a, def, where, cl, bw, effs) {
     // T326: "… separate them into two piles. An opponent chooses one of those piles. Put that pile into your hand and the other
     // into your graveyard" (Steam Augury): you separate, an opponent picks the pile for your hand (rd.shape 'opp_picks')
     if (/\bseparate them into two piles\. an opponent chooses one of those piles\. put that pile into your hand and the other into your graveyard\b/.test(lc(at))) rd.shape = 'opp_picks';
+    // e2 (Truth or Tale): "… An opponent chooses one of those piles. Put a card from the chosen pile into your hand, then put all other
+    // cards revealed this way on the bottom of your library in any order.": one card of that pile (you choose); the rest stay revealed
+    // for the tuck after it
+    if (/\bseparate them into two piles\. an opponent chooses one of those piles\. put a card from the chosen pile into your hand, then put all other cards revealed this way on the bottom of your library\b/.test(lc(at))) rd.shape = 'opp_picks_one';
     return rd; }
   // T19: a wordless draw after "look at the top card of your library. If it's a <kind> card, you may reveal it and put it into
   // your hand" (Sarinth Steelseeker): that card, put into the hand, not drawn

@@ -128,6 +128,10 @@ function read(e, a, def, cl) {
   if (e.rd && (e.rd.key === key || (e.rd.form && e.rd.own === own && own))) return e.rd;
   // T82: words another part's reader plays (read/copy_permanent.js: the quoted ability of a token copy's exception, Electroduplicate)
   if (e.rdBy) { e.rd = { key, own, words: own, form: 'by', by: e.rdBy }; return e.rd; }
+  // e2 (Whims of the Fates): "Starting with you, each player separates all permanents they control into three piles. Then each player
+  // chooses one of their piles at random and sacrifices those permanents.": effects.js 'three_piles'
+  if (/\bstarting with you, each player separates all permanents they control into three piles\. then each player chooses one of their piles at random and sacrifices those permanents\b/.test(lc(a && a.text)) && e.target && e.target.who === 'each_player') {
+    e.rd = { key, own, words: own, form: 'three_piles' }; return e.rd; }
   // e2 (Tyrant of Discord): "target opponent chooses a permanent they control at random and sacrifices it. If a nonland permanent
   // is sacrificed this way, repeat this process.": one random permanent of theirs at a time, again while each was a nonland one
   // (effects.js 'random_repeat': the last one sacrificed is ctx.sacrificedAll); the branch after it is this loop's own words (its sub rdBy)

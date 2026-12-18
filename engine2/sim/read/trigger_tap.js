@@ -48,7 +48,7 @@ function readPerm(s) {
   const p = { types: [], subs: [], whose: m[3] ? (/you/.test(m[3]) ? 'you' : 'opp') : 'any' };
   if (/another/.test(m[1])) p.other = true;
   let or = false;
-  for (const w of m[2].split(/\s+/)) {
+  for (const w of m[2].replace(/,/g, ' ').trim().split(/\s+/)) {   // (e2 Keeper of Progenitus: "a Mountain, Forest, or Plains": any of them)
     if (w === 'or') { or = true; continue; }
     if (w === 'nonbasic') { p.nonbasic = true; continue; }
     if (w === 'nontoken') { p.nontoken = true; continue; }   // T178 (Deeproot Pilgrimage)

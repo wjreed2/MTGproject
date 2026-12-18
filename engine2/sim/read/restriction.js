@@ -867,6 +867,7 @@ function onceOf(e, a, at, t, def) {
   switch (k) {
     // T123: "can't untap more than <N> <kind>" is a cap the untap step reads from the printed rules (rdr.untapCaps), never a
     // freeze of everything the effect names; a wording the printed reader missed stays unread.
+    case 'cant_untap': if (/\bcan untap only permanents of the chosen type this step\b/i.test(t + ' ' + at) && def && (rdr(def).untapCaps || []).some(c => c.choose)) return { form: 'by', by: 'untapCaps' };   // e2 (Storage Matrix)
     case 'cant_untap': if (/\buntap more than\b/i.test(t + ' ' + at)) return (def && (rdr(def).untapCaps || []).length) || (def && untapCapsOf(at) && lc(def.text).includes('you get an emblem with "' + lc(at).trim())) ? { form: 'by', by: 'untapCaps' } : null;   // (T326: an emblem's, Dovin Baan: read/grant_ability.js how 'untap')
       return {
       form: 'untap',
@@ -1558,6 +1559,10 @@ function untapCapsOf(text) {
   const out = [];
   const re = /(?:^|\n|\. )(as long as (?:this [a-z]+|~) is untapped, )?(players|your opponents|you) can'?t untap more than (one|two|three|four|five) (nonbasic )?(permanent|land|creature|artifact)s? during (?:their|your) untap steps?\.?(?=\n|$)/gi;
   let m; while ((m = re.exec(text))) out.push({ whileUntapped: !!m[1], who: { players: 'all', 'your opponents': 'opps', you: 'you' }[m[2].toLowerCase()], n: CAP_N[m[3].toLowerCase()], nonbasic: !!m[4], kind: m[5].toLowerCase() });
+  // e2 (Storage Matrix): "As long as this artifact is untapped, each player chooses artifact, creature, or land during their untap
+  // step. That player can untap only permanents of the chosen type this step." (Game#_untapCapHeld: the type chosen, the rest held)
+  { const cm = /(?:^|\n|\. )(as long as (?:this [a-z]+|~) is untapped, )?each player chooses ((?:artifact|creature|land|enchantment)(?:, (?:artifact|creature|land|enchantment))*,? or (?:artifact|creature|land|enchantment)) during their untap step\. that player can untap only permanents of the chosen type this step\.?(?=\n|$)/i.exec(text);
+    if (cm) out.push({ whileUntapped: !!cm[1], who: 'all', choose: cm[2].toLowerCase().split(/,? or |, /).map(x => x.trim()) }); }
   return out.length ? out : undefined;
 }
 function untapCard(r, def) {

@@ -1341,6 +1341,9 @@ function isTargeted(e) {
   const t = e && e.target;
   if (!t) return false;
   if (e.rd && e.rd.gy && e.rd.form) return !!e.rd.targeted;      // P19: graveyard returns read once (read/reanimate.js)
+  // e2 (Convenient Target: "When this Aura enters, suspect enchanted creature"): the source's host is no target (115.1), whatever
+  // the data's n_targets; filter.js reads "enchanted creature" as the permanent the source is attached to
+  if (/^(?:enchanted|equipped|fortified) (?:creature|permanent|land|artifact)$/i.test(String((t.object && t.object.text) || '').trim()) && !/\btargets?\b/i.test(e.text || '')) return false;
   const words = (e.text || '') + ' ' + ((t.object && t.object.text) || '');
   if (/\btargets?\b/i.test(words)) return true;
   // "Mill four cards, then put up to two land cards from among them into your hand" (Silvan Rally): chosen on resolution
@@ -2262,7 +2265,7 @@ function drawPiles(g, e, ctx, rd) {
     const k = g.pilot.choosePile ? g.pilot.choosePile(g, pa, pb, ctx.src) : 0;
     picked = k === 1 ? pb : pa;
     g.note(`    ${h.name} separates: ${pa.map(o => o.def.name).join(', ') || 'nothing'} | ${pb.map(o => o.def.name).join(', ') || 'nothing'}; ${g.name} takes ${picked.map(o => o.def.name).join(', ') || 'nothing'}`);
-  } else if (rd.shape === 'opp_picks') {
+  } else if (rd.shape === 'opp_picks' || rd.shape === 'opp_picks_one') {
     // T326 (Steam Augury): you separate them (pilot.chooseSeparatePiles; the person is asked), then an opponent you choose picks
     // the pile for your hand: an AI opponent the pile worth less to you, a person opponent is asked
     const os = g.table ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
@@ -2274,6 +2277,9 @@ function drawPiles(g, e, ctx, rd) {
     const k = h.isHuman && h.pilot.choosePile ? h.pilot.choosePile(h, pa, pb, ctx.src, 'other_hand', g) : (pileValue(g, pb) < pileValue(g, pa) ? 1 : 0);
     picked = k === 1 ? pb : pa;
     g.note(`    ${g.name} separates: ${pa.map(o => o.def.name).join(', ') || 'nothing'} | ${pb.map(o => o.def.name).join(', ') || 'nothing'}; ${h.name} gives ${g.name} ${picked.map(o => o.def.name).join(', ') || 'nothing'}`);
+    // e2 (Truth or Tale): one card of the chosen pile (yours to pick: the person is asked; the AI its best), the rest stay revealed
+    if (rd.shape === 'opp_picks_one' && picked.length) { const one = g.pilot.chooseFromPile ? g.pilot.chooseFromPile(g, picked, ctx.src) : picked.slice().sort((x, y) => pileValue(g, [y]) - pileValue(g, [x]))[0];
+      picked = [picked.includes(one) ? one : picked[0]]; g.note(`    ${g.name} puts ${picked[0].def.name} from that pile into their hand`); }
   } else picked = factOrFiction(g, cands);
   for (const o of picked) g.move(o, 'hand');
   ctx.last = picked; ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
@@ -3770,7 +3776,7 @@ const OPS = {
     };
     let hit = [];
     if (rd.what === 'target' || rd.what === 'self_and') {
-      const n = rd.n === 'x' ? Math.max(0, ctx.x || 0) : rd.n === 'any' ? 99 : rd.n || 1;
+      const n = rd.n === 'x' ? Math.max(0, ctx.x || 0) : rd.n === 'any' ? 99 : rd.n === 'amount' ? Math.max(0, ctx.amount | 0) : rd.n || 1;   // (e2 'amount': the times paid, Spectral Adversary)
       const ctl = f.controller;
       const ok = o => F.matches(o.home || g, Object.assign({}, f, { controller: null, other: null }), o, ctx.src) && (!(rd.other || f.other) || o !== ctx.src)
         && (ctl === 'you' ? (o.home || g) === g : ctl === 'opp' ? (o.home || g) !== g : true);
@@ -3827,6 +3833,22 @@ const OPS = {
     // e2 (Winnowing, read/sacrifice_forced.js 'winnow'): you choose one creature of each player's; then each player sacrifices
     // the others that share no creature type with that one (a creature with no creature type shares none). The AI keeps the most
     // of its own and the fewest of an opponent's.
+    if (rd.form === 'three_piles') {                                  // e2 (Whims of the Fates: read/sacrifice_forced.js)
+      if (ctx.announcing) return false;
+      const T = g.table, all = T ? T.games.filter(h => h && !h.eliminated) : [g], i0 = Math.max(0, all.indexOf(g));
+      const seats = all.slice(i0).concat(all.slice(0, i0));   // starting with you
+      const own = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || h) === h);
+      // each player separates theirs (a person is asked when the pilot can; the AI spreads them by worth, round-robin)
+      const piles = seats.map(h => { const ps = own(h); let p3 = h.pilot.chooseThreePiles ? h.pilot.chooseThreePiles(h, ps, ctx.src) : null;
+        if (!Array.isArray(p3) || p3.length !== 3) { p3 = [[], [], []]; ps.slice().sort((x, y) => pileValue(h, [y]) - pileValue(h, [x])).forEach((o, k) => p3[k % 3].push(o)); }
+        return p3.map(l => l.filter(o => ps.includes(o))); });
+      let any = false;
+      seats.forEach((h, k) => { const pick = randomPick(g, [0, 1, 2], 1)[0], gone = piles[k][pick].filter(o => o.zone === 'battlefield');
+        g.note(`    ${h.name} separates: ${piles[k].map(l => l.map(o => o.def.name).join(', ') || 'nothing').join(' | ')}; pile ${pick + 1} at random`);
+        for (const o of gone) if ((o.home || h).sacrifice(o)) any = true;
+        if (h !== g && h.flush) h.flush(); });
+      return any;
+    }
     if (rd.form === 'random_repeat') {                                // e2 (Tyrant of Discord: read/sacrifice_forced.js)
       const tp = chosenPlayer(g, e, ctx);
       if (ctx.announcing) return false;
@@ -8922,6 +8944,21 @@ const OPS = {
       return run(g, e.sub || [], Object.assign(Object.create(ctx), { onlySeats: only }));
     }
     if (rd.form === 'as_is') return run(g, e.sub || [], ctx);
+    if (rd.form === 'unless_each') {                                              // e2 (Lim-Dûl's Hex: read/repeat_for_each.js)
+      if (ctx.announcing) return false;
+      const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
+      const sub = (e.sub || []).map(x => { const c = Object.assign({}, x, { condition: null }); if (x.rd) Object.defineProperty(c, 'rd', { value: x.rd, enumerable: false, writable: true, configurable: true }); COV.alias(c, x); return c; });
+      let did = false;
+      for (const h of seats) {
+        let paid = null;
+        // (each player decides; the AI pays whenever it can)
+        if (h.pilot.chooseUnless ? h.pilot.chooseUnless(h, ctx, { life: 0, mana: rd.pays[0], discard: 0, text: 'unless they pay ' + rd.pays.join(' or ') }) : true)
+          for (const c of rd.pays) { const plan = h.planPay(parseCost(c)); if (plan) { h.pay(plan); paid = c; break; } }
+        if (paid) { g.note(`    ${h.name} pays ${paid}`); continue; }
+        did = run(g, sub, Object.assign(Object.create(ctx), { onlySeats: [h] })) || did;
+      }
+      return did;
+    }
     if (rd.form === 'ctl_per_creature') {                                         // T326 (Fade Away: read/repeat_for_each.js)
       if (ctx.announcing) return false;
       const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
@@ -15682,8 +15719,9 @@ function dealDamage(g, e, ctx) {
           for (const o of h.bf) if (damageable(g, o) && !(ea.other && dealt.has(o)) && F.matches(g, f, o, ctx.src)) to.push({ pick: { obj: o } });
         }
       }
-      if (ea.players === 'all' || ea.players === 'you') to.push({ pick: { self: true } });
-      if (ea.players === 'all' || ea.players === 'opps' || ea.players === 'others') for (const p of g.livingOpps()) to.push({ pick: { opp: p } });
+      // (e2 onlySeats: Lim-Dûl's Hex's one player at a time, read/repeat_for_each.js unless_each)
+      if ((ea.players === 'all' || ea.players === 'you') && (!ctx.onlySeats || ctx.onlySeats.includes(g))) to.push({ pick: { self: true } });
+      if (ea.players === 'all' || ea.players === 'opps' || ea.players === 'others') for (const p of g.livingOpps()) if (!ctx.onlySeats || ctx.onlySeats.includes(p.game)) to.push({ pick: { opp: p } });
       if (ea.players === 'opps_but_evt') { const ex = ctx.evt && (ctx.evt.opp || (ctx.evt.victim && g.opps.find(p => p.game === ctx.evt.victim))); for (const p of g.livingOpps()) if (p !== ex) to.push({ pick: { opp: p } }); }   // Kediss: "each other opponent"
       // T16: "each opponent who discarded their hand this way" (Snort): the discard before it recorded who (ctx.discardedBy)
       if (ea.players === 'bid_high') { const B = ctx.bids; if (!B) return skip(g, ctx, 'damage: the highest number: no numbers revealed'); for (const [h, n] of B.by) if (n === B.high && !h.eliminated) to.push({ pick: h === g ? { self: true } : { opp: g.opps.find(p => p.game === h) } }); }   // T344
@@ -16528,7 +16566,7 @@ function runList0(g, list, ctx) {
     // (T326, We Say Thee Nay!: "Counter that spell unless its controller pays {4} instead if …" is a branch holding a counter: the
     // counter's own rd.unless is its tax, not the branch's words)
     const csSub = e.op === 'branch' && [].concat(e.sub || []).some(x => x && x.op === 'counter_spell');
-    const tax = e.op === 'counter_spell' ? counterTax(g, e, ctx) : otax && otax.k === 'opp_tax' ? { n: null, per: otax.per } : !(e.rd && e.rd.condRead) && !csSub && oppTax(g, e, ctx);     // (a condition a part's reader owns is not a tax: Flay, read/discard.js)   // (a counter's tax is read/counter_spell.js's rd.unless)
+    const tax = e.op === 'counter_spell' ? counterTax(g, e, ctx) : otax && otax.k === 'opp_tax' ? { n: null, per: otax.per } : !(e.rd && e.rd.condRead) && !csSub && !(e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'unless_each') && oppTax(g, e, ctx);   // (e2: Lim-Dûl's Hex's each player pays or not, its own form)     // (a condition a part's reader owns is not a tax: Flay, read/discard.js)   // (a counter's tax is read/counter_spell.js's rd.unless)
     if (tax) {
       // "Counter target spell unless its controller pays {3}": the player whose spell it is.
       const aimed = e.op === 'counter_spell' && (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0] || (g.table && csEventItem(g.table, ctx)));
