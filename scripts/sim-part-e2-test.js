@@ -3682,6 +3682,19 @@ row('Keeper of Progenitus', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Lim-Dûl's Hex: your upkeep, for each player, 1 damage to that player unless they pay {B} or {3}");
+for (const decline of [false, true]) row("Lim-Dûl's Hex" + (decline ? ', the opponent declines' : ''), () => {
+  const H = mk({ me: ["Lim-Dûl's Hex"], op: ['Swamp'], op2: ['Island', 'Island', 'Island'] }, { ai: true, cards });
+  H.put("me:Lim-Dûl's Hex"); H.put('op:Swamp'); for (let i = 0; i < 3; i++) H.put('op2:Island');
+  if (decline) H.G('op').pilot.chooseUnless = () => false;
+  const L = s => H.G(s).you.life, l0 = ['me', 'op', 'op2'].map(L);
+  H.turn('me');
+  check('I cannot pay: 1 damage', L('me') === l0[0] - 1, [l0[0], L('me'), H.log(/Hex|pays|damage/i, 6)]);
+  check(decline ? 'the opponent declines: 1 damage' : 'the opponent pays {B}: no damage', decline ? L('op') === l0[1] - 1 : L('op') === l0[1] && H.log(/op pays \{B\}/, 6).length > 0, [l0[1], L('op'), H.log(/pays/, 4)]);
+  check('the third player pays {3}: no damage', L('op2') === l0[2] && H.log(/op2 pays \{3\}/, 6).length > 0, [l0[2], L('op2'), H.log(/pays/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
