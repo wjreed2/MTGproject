@@ -398,6 +398,11 @@ function read(e, a, def) {
   // the effect before it (a put_counter of the same ability); the prevention is the rest
   if (!rd && pick && a) { const m = /^put an? [+\-0-9\/a-z ]+ counter on ~ and (prevent .+)$/.exec(pick.x), sib = listOf(a.effects || [], []);
     if (m && sib.indexOf(e) > 0 && sib[sib.indexOf(e) - 1].op === 'put_counter') { rd = readSentence(m[1].replace(/\bdealt to it\b/, 'dealt to ~'), ss.slice(pick.i + 1).join(' ')); if (rd && !rd.form) rd.form = rd.dur === 'turn' || rd.dur === 'next' || a.kind === 'activated' || a.kind === 'triggered' ? 'shield' : 'static'; } }
+  // T326 (Fighting Chance): "For each blocking creature, flip a coin. If you win the flip, prevent all combat damage that would be
+  // dealt by that creature this turn.": the prevention for one creature whose flip was won (read/repeat_for_each.js coin_prevent
+  // runs it with that creature as ctx.last)
+  if (!rd && pick && a && /^for each blocking creature, flip a coin\./.test(lc(a.text))) { const m = /^if you win the flip, (prevent all combat damage that would be dealt by that creature this turn)\.?$/.exec(pick.x);
+    if (m) rd = readSentence(m[1], ''); }
   if (!rd) rd = { form: 'unread', unread: (pick && pick.x) || own || lc(a && a.text) || '(no words)' };
   else if (!rd.form) rd.form = rd.dur === 'turn' || rd.dur === 'next' || (a && (a.kind === 'activated' || a.kind === 'triggered' || (def && def.isPermanent === false))) ? 'shield' : 'static';
   // (e2 Dark Sphere: the data's condition is the shield's own "The next time … would deal damage …" head, read with the shield)

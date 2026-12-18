@@ -382,6 +382,12 @@ function one(rec, def) {
   // read/transform_flip.js face_down 'each')
   if (/^as (?:~|this creature) enters, turn all other nontoken creatures face down$/.test(t) && effs.length === 1 && effs[0].op === 'transform_flip')
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  // T326 (Anointed Peacekeeper): "As this creature enters, look at an opponent's hand, then choose any card name": the choice and the
+  // look are read/choose.js's (lookOpp; Game#_entered)
+  if (/^as (?:~|this creature) enters, look at an opponent'?s hand, then choose (?:a|any) [a-z ,]*?card name$/.test(t) && def && effs.length && effs.every(x => x && (x.op === 'choose' || x.op === 'look_at'))) {
+    let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
+    if (RCH && RCH.enterChoices && (RCH.enterChoices(def) || []).some(c => c && c.kind === 'card_name' && c.lookOpp)) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
+  }
   // T2: wordings another reader already plays; the data's replacement record is that reader's copy
   // "As this creature enters, choose a player" (Stuffy Doll): read/choose.js def.rdChoose, made as it enters (614.12)
   // T316: with "~ has protection from the chosen player" on the same line (True-Name Nemesis): read/grant_keyword.js protChosenPlayer plays it

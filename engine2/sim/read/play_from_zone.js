@@ -398,6 +398,7 @@ function classify(e, rd, w, at, def, a) {
   // e2 (Zoyowa's Justice): "The owner of target … shuffles it into their library. Then that player discovers X, where X is its mana
   // value": the owner discovers (effects.js runList discover in that player's game), X the shuffled card's mana value
   if (/^then that player discovers x, where x is its mana value$/.test(w) && a && (a.effects || []).some(x => x && x.op === 'tuck' && /^the owner of target [^.]+ shuffles it into their library$/i.test(String(x.text || '').trim().replace(/\.$/, '')))) { rd.form = 'by'; rd.by = 'discover'; rd.n = 'x'; rd.nOf = 'tucked_mv'; rd.who = 'tucked_owner'; return; }
+  if (/^that opponent may cast the exiled card without paying its mana cost$/.test(w) && a && require('./exile').ALLURE.test(String(a.text || '').toLowerCase().replace(/\s+/g, ' ').trim())) { rd.form = 'allure_cast'; rd.free = true; return; }   // T326 (Allure of the Unknown: read/exile.js 'allure')
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }

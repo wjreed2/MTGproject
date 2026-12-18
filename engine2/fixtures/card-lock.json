@@ -1132,8 +1132,7 @@
     "Chandra, Legacy of Fire": [
      "the deck check never saw this work: 0: Remove a loyalty counter from each of any number of permanents you control.",
      "the deck check never saw this work: Exile that many cards from the top of your library.",
-     "the deck check never saw this work: You may play them this turn.",
-     "the engine can't yet do: Exile that many cards from the top of your library."
+     "the deck check never saw this work: You may play them this turn."
     ],
     "Chandra, Torch of Defiance": [
      "the deck check never saw this work: +1: Exile the top card of your library.",
@@ -1501,10 +1500,6 @@
   "precon-kalamax-copy": {
    "hash": "5f2279d5d3cf2c68069d2e1576ebd82515ac66a6",
    "problems": {
-    "Decoy Gambit": [
-     "the deck check never saw this work: For each opponent, choose up to one target creature that player controls, then return that creature to its owner's hand unless its controller has you draw a card.",
-     "the engine can't yet do: For each opponent, choose up to one target creature that player controls, then return that creature to its owner's hand unless its controller has you draw a card."
-    ],
     "Goblin Dark-Dwellers": [
      "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead.",
      "the deck check never saw this work: When this creature enters, you may cast target instant or sorcery card with mana value 3 or less from your graveyard without paying its mana cost."

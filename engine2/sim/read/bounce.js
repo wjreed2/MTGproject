@@ -257,6 +257,11 @@ function classify(e, rd, w0, at, a, def) {
   // target's controller (you too, for your own creature) may pay as it resolves; paid, it stays (effects.js bounce rd.ctlTax)
   { const ut = /^((?:you may )?return target [a-z ]+? to its owner'?s hand) unless its controller pays ((?:\{\d+\})+)$/.exec(w);
     if (ut && (!cond || /^unless its controller pays (?:\{\d+\})+$/.test(cond))) { rd.ctlTax = (ut[2].match(/\d+/g) || []).reduce((x, y) => x + +y, 0); rd.condRead = true; w = ut[1]; } }
+  // T326 (Decoy Gambit): "choose up to one target creature that player controls, then return that creature to its owner's hand unless
+  // its controller has you draw a card" (read/repeat_for_each.js per_opp): the target's controller may let you draw a card instead
+  // (effects.js bounce rd.ctlDraw)
+  { const dg = /^choose up to one target ([a-z]+) that player controls, then return that \1 to its owner'?s hand unless its controller has you draw a card$/.exec(w);
+    if (dg && e.target && e.target.up_to && (e.target.n_targets || 1) === 1) { rd.ctlDraw = 1; rd.condRead = true; w = 'return up to one target ' + dg[1] + " to its owner's hand"; } }
   if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bwhere x is\b|\bwith the (?:least|greatest|highest|lowest)\b|\bthe rest\b|\bthe other\b|\bexcept\b|\bshares? \b/.test(w)) return unread(w);
   const anaphor = /^(?:then )?(?:you may )?return (?:that creature|that land|that artifact|that enchantment|that permanent|that token)\b/.test(w) ? 'that'
     : /^(?:then )?(?:you may )?return (?:it|them)\b/.test(w) ? 'it' : null;

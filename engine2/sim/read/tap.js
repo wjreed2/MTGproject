@@ -67,6 +67,10 @@ function classify(e, rd, w0, at, a, def) {
   if (/^when you lose control of (?:the|that) creature, tap it$/.test(w) && a && (a.effects || []).some(x => x && x.op === 'gain_control' && (require('./gain_control').read(x, a, def) || {}).tapOnLose)) return set('by', { by: 'gain_control', condRead: true });
   if (/\benters? (?:the battlefield )?tapped\b|^tapped$|\benters? (?:the battlefield )?(?:tapped and )?attacking\b/.test(w) || (a && a.kind === 'replacement' && /\btapped\b/.test(w))) return set('by', { by: 'enters_tapped' });
   if (!w && /\benters? (?:the battlefield )?tapped\b/.test(at)) return set('by', { by: 'enters_tapped' });
+  if (/^tap all lands in the other piles$/.test(w) && a && require('./destroy').BEND_ALL.test(lc(a.text || '').trim())) return set('by', { by: 'destroy' });   // T326 (Bend or Break: destroy 'bend_piles')
+  // T326 (Drain Power): "Target player activates a mana ability of each land they control": the add_mana after it does it (its
+  // 'drain_lands', read/add_mana.js)
+  if (/^target player activates a mana ability of each land they control$/.test(w) && a && /\bthen that player loses all unspent mana and you add the mana lost this way\b/.test(lc(a.text || ''))) return set('by', { by: 'add_mana' });
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '').replace(/^if [^,]+, (?=(?:you may )?tap\b)/, '');
   rd.may = /\byou may tap\b/.test(w);

@@ -81,6 +81,13 @@ function readWords(s, e, a, kind, def) {
       const by = x => Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
       const ds = ((a && a.effects) || []).filter(x => x && x.op === 'destroy');
       if (ds.length === 1) { by(sub0); by(ds[0]); return { form: 'coin_destroy', not: mm[1].split(/,? or |, /).map(w => w.replace(/^an? /, '').trim()).filter(Boolean) }; } } }
+  // T326 (Fighting Chance): "For each blocking creature, flip a coin. If you win the flip, prevent all combat damage that would be dealt
+  // by that creature this turn.": one flip per blocking creature (705), the prevention under the flip for each one won, with that
+  // creature as ctx.last (effects.js 'coin_prevent'); the flip and the prevention are this reading's (rdBy)
+  if (/^for each blocking creature, flip a coin\. if you win the flip, prevent all combat damage that would be dealt by that creature this turn\.?$/.test(lc(a && a.text).trim()) && sub.length === 1 && sub0.op === 'flip_coin') {
+    const ps = []; (function walk(L) { for (const x of L || []) { if (!x) continue; if (x.op === 'prevent_damage') ps.push(x); walk(x.sub); walk(x.then); walk(x.else); } })(sub0.sub);
+    if (ps.length === 1) { for (const x of [sub0, ps[0]]) Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+      return { form: 'coin_prevent' }; } }
   // T326 (Hamlet Vanguard): "This creature enters with two +1/+1 counters on it for each other nontoken Human you control": the
   // enters-with counters (its put_counter) once per such permanent as it enters (effects.js 'enters_each'; read/replacement.js simple)
   if ((m = /^(?:this creature|~) enters with (?:a|one|two|three) \+1\/\+1 counters? on it for each other (nontoken )?([a-z]+) you control$/.exec(s)) && sub.length === 1 && sub0.op === 'put_counter') return { form: 'enters_each', nontoken: !!m[1], sub: m[2] };
@@ -325,8 +332,10 @@ function readWords(s, e, a, kind, def) {
   // General), "you create a token that's a copy of up to one target creature that player controls" (Elminster's Simulacrum)
   { const nm = lc(def && def.name), nm1 = nm.split(',')[0];
     const s2 = s.split(nm && nm.length > 2 ? nm : '\u0000').join('~').split(nm1 && nm1.length > 2 ? nm1 : '\u0000').join('~').replace(/^for each opponent, this [a-z]+ deals/, 'for each opponent, ~ deals');
-    const m3 = /^for each opponent, (~ deals \d+ damage to|goad|you create a token that's a copy of) up to one target creature that player controls$/.exec(s2);
-    const OPF = { '~': 'damage', g: 'goad', y: 'clone' };
+    const m3 = /^for each opponent, (~ deals \d+ damage to|goad|you create a token that's a copy of) up to one target creature that player controls$/.exec(s2)
+      // (T326, Decoy Gambit: "choose up to one target creature that player controls, then return that creature …": read/bounce.js ctlDraw)
+      || /^for each opponent, (choose) up to one target creature that player controls, then return that creature to its owner'?s hand unless its controller has you draw a card$/.exec(s2);
+    const OPF = { '~': 'damage', g: 'goad', y: 'clone', c: 'bounce' };
     if (m3 && sub.length === 1 && sub0.op === OPF[m3[1][0]] && sub0.target && sub0.target.up_to && sub0.target.object && (sub0.target.n_targets || 1) === 1
       && (sub0.op !== 'clone' || (() => { const c = Object.assign({}, sub0, { text: s.replace(/^for each opponent, /, '') }); delete c.rd; let r = null; try { r = require('./copy_permanent').read(c, a, def); } catch (_) {} return !!(r && !r.unread && r.form === 'token' && r.copy && r.copy.of === 'target' && !r.copy.except); })()))
       return { form: 'per_opp', subText: s.replace(/^for each opponent, /, '') }; }
@@ -479,6 +488,11 @@ function readWords(s, e, a, kind, def) {
       && /^those players put the exiled cards onto the battlefield, then shuffle\.?$/.test(lc(sub[2].text || '').trim())) {
       for (const x of sub) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, configurable: true, writable: true }); } catch (_) {} }
       return { form: 'removed_ctl_reveal', rest: 'shuffle', kinds: ['artifact', 'creature'], exileFirst: true, destroyed: true }; } }
+  // T326 (Kamahl's Summons): "Then each player creates a 2/2 … token for each card they revealed this way": one token per card, by the
+  // player who revealed it (the reveal before it read whose 'each': effects.js ctx.revealedEach)
+  { const L = (a && a.effects) || [], i = L.indexOf(e);
+    if (/^(?:then )?each player creates an? [^,]+? token for each card they revealed this way$/.test(s) && sub.length === 1 && sub0 && sub0.op === 'create_token' && i > 0 && L[i - 1] && L[i - 1].op === 'reveal'
+      && /^each player (?:may )?reveals? any number of [a-z ,]+ cards? from their hand\.?$/.test(lc(L[i - 1].text || '').trim())) return { form: 'removed_ctl_token', revealed: true }; }
   if (/^for each (?:creature|permanent) (?:exiled|destroyed|put into a graveyard|that died) this way, its controller creates\b/.test(s) && sub0 && sub0.op === 'create_token') return { form: 'removed_ctl_token' };
   // T326 (From the Ashes): "For each land destroyed this way, its controller may search their library for a basic land card and put it
   // onto the battlefield. Then each player who searched their library this way shuffles": one search per land, by the player who

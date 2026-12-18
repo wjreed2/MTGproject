@@ -1828,6 +1828,9 @@ function keywordTriggers(def) {
   for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
     // T326: a cleave card's bracketed "with <keyword>" the data dropped from what it counts or aims at (Winged Portent: "for each
     // creature you control [with flying]" filed as every creature): the printed spell's words keep it (cleaveDef removes it)
+    // (T326, Fierce Retribution: the data's filter words "attacking (unless cast for its cleave cost)": the note is cleave's own, the
+    // bracketed word stays for the normal cast; cleaveDef drops it for the cleave cast)
+    if (e && z === 'statics' && (def.alternative || []).some(x => x && x.name === 'cleave')) for (const ob of [e.target && e.target.object, e.n && e.n.of]) if (ob && typeof ob.text === 'string' && /\s*\(unless cast for its cleave cost\)$/i.test(ob.text)) ob.text = ob.text.replace(/\s*\(unless cast for its cleave cost\)$/i, '').trim();
     if (e && z === 'statics' && (def.alternative || []).some(x => x && x.name === 'cleave')) for (const ob of [e.target && e.target.object, e.n && e.n.of]) {
       const B = [...String(r.a.text || '').matchAll(/\[(with [a-z]+)\]/gi)].map(m => m[1].toLowerCase());
       if (ob && !ob.text && !ob.mv_cmp && B.length === 1 && !/^with mana\b/.test(B[0])) ob.text = B[0];
@@ -1843,6 +1846,13 @@ function keywordTriggers(def) {
       e.target = Object.assign({}, e.target, { object: { types: ['creature'], text: 'of the chosen type', all: true } });
       if (e.n && /^creature type of your choice$/i.test(String(e.n.formula || '').trim())) delete e.n;
       Object.defineProperty(e, 'typeChoice', { value: true, enumerable: false, configurable: true, writable: true });
+    }
+    // T326 (Curse of the Pierced Heart): "this Aura deals 1 damage to that player or a planeswalker that player controls" filed as a
+    // modal of two damages (the player, a planeswalker): one damage to that player, its controller may pick one of that player's
+    // planeswalkers instead (read/damage.js orWalker), not a mode chosen as it goes on the stack
+    if (e && e.op === 'modal' && /^(?:this (?:aura|enchantment|creature|artifact)|~) deals (\d+) damage to that player or a planeswalker that player controls\.?$/i.test(String(e.text || '').trim()) && e.modes && Array.isArray(e.modes.options) && e.modes.options.length === 2 && e.modes.options.every(o => [].concat(o).length === 1 && [].concat(o)[0].op === 'damage')) {
+      const d0 = [].concat(e.modes.options[0])[0];
+      r.a.effects[r.a.effects.indexOf(e)] = { op: 'damage', n: d0.n, target: { who: 'that_player' }, text: e.text };
     }
     // T326 (Okiba Reckoner Raid): "Exile this Saga" filed with no target: this permanent, as the data files Fable of the Mirror-Breaker's
     if (e && e.op === 'exile' && !e.target && /^exile this (?:saga|creature|permanent|enchantment|artifact|land)\.?$/i.test(String(e.text || '').trim())) e.target = { who: 'you', object: { or_self: true } };

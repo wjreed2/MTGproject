@@ -47,6 +47,9 @@ const KINDS = [
   // T342: "Double the amount of each type of unspent mana you have" (Doubling Cube; 701.10f): one more of each unit in the pool
   // (Game#sources reads the pool; the amount is the pool's, not a number)
   [/\bdouble the amount of each type of unspent mana you have\b/, () => ({ colours: 'double_pool' })],
+  // T326 (Drain Power): "Target player activates a mana ability of each land they control. Then that player loses all unspent mana
+  // and you add the mana lost this way": that player's lands tapped for mana, their whole pool moved to yours (effects.js)
+  [/\bthen that player loses all unspent mana and you add the mana lost this way\b/, () => ({ colours: 'drain_lands' })],
   [/commander'?s?'? colou?r identity/, () => ({ colours: 'identity' })],
   [/either of the circled colou?rs/, () => ({ colours: 'circled' })],   // Cryptic Spires (Game#manaEnv: two of the deck's colours)
   [/exiled cards?'?s? colou?rs|colou?rs of the exiled card/, () => ({ colours: 'imprinted' })],

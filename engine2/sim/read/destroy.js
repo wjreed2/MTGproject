@@ -98,6 +98,8 @@ function nounFilter(n) {
   return null;
 }
 
+const BEND = /^each player separates all nontoken lands they control into two piles\. for each player, one of their piles is chosen by one of their opponents of their choice\. destroy all lands in the chosen piles$/;
+const BEND_ALL = /^each player separates all nontoken lands they control into two piles\. for each player, one of their piles is chosen by one of their opponents of their choice\. destroy all lands in the chosen piles\. tap all lands in the other piles\.?$/;
 function read(e, a, def, cl) {
   if (!e || e.op !== 'destroy') return null;
   const own = lc(e.text).replace(/\.$/, '');
@@ -226,8 +228,16 @@ function classify(e, rd, w0, at, def, a, own) {
   // as it resolves (the controller: pilot chooseCardType, how.wipe), then every permanent of it, anyone's (form 'chosen_kind')
   { const ck = /^choose ((?:artifact|enchantment|creature|land|planeswalker|battle)(?:(?:, | or |, or )(?:artifact|enchantment|creature|land|planeswalker|battle))+)\. destroy all permanents of the chosen type$/.exec(w);
     if (ck && f.all) return set('chosen_kind', { kinds: ck[1].split(/, or |, | or /), targets: false }); }
+  // T326 (Bend or Break): "Each player separates all nontoken lands they control into two piles. For each player, one of their piles is
+  // chosen by one of their opponents of their choice. Destroy all lands in the chosen piles. Tap all lands in the other piles.": the
+  // whole spell (effects.js destroy 'bend_piles'; the tap after it is read 'by' it, read/tap.js)
+  if (BEND.test(w) && BEND_ALL.test(lc(at || ''))) return set('bend_piles');
   // "… Destroy all creatures except creatures chosen this way" (the choose op sets ctx.spared)
   if (/\bexcept creatures chosen this way\b/.test(w + ' ' + lc(f.text))) return set('except_chosen');
+  // T326 (Valiant Endeavor): "Roll two d6 and choose one result. Destroy each creature with power greater than or equal to that result":
+  // the chosen roll is the floor (read/amount.js endeavor: rolled once as it resolves, effects.js removal powGeRoll)
+  { const r = /^roll two d(\d+) and choose one result\. destroy each creature with power greater than or equal to that result$/.exec(w);
+    if (r && f.all && !f.text) return set('permanent', { powGeRoll: +r[1] }); }
   // Fell the Mighty
   if (f.all && /^with power greater than target creature'?s power$/.test(lc(f.text))) return set('power_floor');
   // T16: "Choose target creature you control. Destroy all creatures with power less than that creature's power." (Mandate of
@@ -486,4 +496,4 @@ function parse(def) {
   for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walkAbility(a, def); }
 }
 
-module.exports = { parse, read, clausesOf, NO_REGEN, RIDER_ONLY, riderAbility };
+module.exports = { BEND_ALL, parse, read, clausesOf, NO_REGEN, RIDER_ONLY, riderAbility };

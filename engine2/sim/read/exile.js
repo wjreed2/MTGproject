@@ -1,4 +1,5 @@
 'use strict';
+const ALLURE = /\ban opponent exiles a nonland card from among them, then you put the rest into your hand\. that opponent may cast the exiled card without paying its mana cost\.?$/;
 // Reader for the part exile (P10, 9 Dec): every wording decision about an exile effect is made here, once, when the card is
 // loaded. The handler (effects.js OPS.exile, its wrapper, removal() for an exile, and the exile cases of runList) reads only
 // the fields written under `e.rd`:
@@ -410,6 +411,10 @@ function classify(e, rd, w, at, def, a) {
       if (xLook) Object.defineProperty(out, 'xLook', { value: pv.n, enumerable: false, configurable: true });
       return out;
     }
+    // T326 (Allure of the Unknown): "Reveal the top six cards of your library. An opponent exiles a nonland card from among them, then
+    // you put the rest into your hand. That opponent may cast the exiled card without paying its mana cost.": the opponent's pick
+    // (effects.js 'allure'; read/play_from_zone.js 'allure_cast' is the cast)
+    if (/^an opponent exiles a nonland card from among them$/.test(w) && pvTop && ALLURE.test(at)) return set('allure', { dropText: true });
     if (/\bfrom among them$/.test(w) && !/^exile the top\b/.test(w)) { rd.unread = 'exile from among the cards looked at: ' + w; return set('unread'); } }
   // the top of a library
   if (from === 'library' || /\b(?:the )?top (?:\w+ )?(?:cards?|half) of (?:your|their|his or her|its owner's|that player's|target player's|target opponent's|each player's|each opponent's|an opponent's) library\b|\bcards from the top of (?:your|their|each player's) library\b/.test(w)) {
@@ -503,6 +508,13 @@ function classify(e, rd, w, at, def, a) {
       if (br && r) Object.defineProperty(r, 'permitBr', { value: br, configurable: true, writable: true, enumerable: false });
       return r;
       }
+    // T326 (Magus of the Jar): "Each player exiles all cards from their hand face down and draws seven cards. At the beginning of the
+    // next end step, each player discards their hand and returns to their hand each card they exiled this way.": the whole ability
+    // (effects.js 'jar'); the data's draw, discard and return are this one's (rdBy)
+    if (/^each player exiles all cards from their hand face down$/.test(w) && /\beach player exiles all cards from their hand face down and draws seven cards\. at the beginning of the next end step, each player discards their hand and returns to their hand each card they exiled this way\.?$/.test(at)) {
+      const L = ((a && a.effects) || []).filter(y => y && y !== e), dr = L.find(y => y.op === 'draw'), dc = L.find(y => y.op === 'discard'), rt = L.find(y => y.op === 'return_from_gy');
+      if (dr && dc && rt && L.length === 3) { for (const y of L) Object.defineProperty(y, 'rdBy', { value: 'exile', configurable: true, writable: true, enumerable: false });
+        return set('jar', { dropText: true, faceDown: true, n: 7 }); } }
     if (whose === 'you' && /^(?!you\b)[a-z' ]+? exiles?\b[^.]*\btheir hand\b/.test(w)) { rd.form = 'unread'; rd.unread = 'who exiles from their hand: ' + w; return rd; }
     if (/\bat random\b/.test(w)) { rd.form = 'unread'; rd.unread = 'exile from a hand at random: ' + w; return rd; }
     // T326 (Taster of Wares): "target opponent reveals X cards from their hand … You choose one of those cards. That player exiles
@@ -679,4 +691,4 @@ function untilTypeOf(w) {
   if (!any.length && !legendary && count === 1 && mvMax == null && !lessMv) return null;   // ("a nonland card": untilNonland)
   return Object.assign({ any: any.length ? any : null, legendary, nonland }, count !== 1 ? { count } : {}, mvMax != null ? { mvMax } : {}, lessMv ? { lessMv } : {});
 }
-module.exports = { convokeShare, parse, read, cardFacts, clausesOf, untilUnread };
+module.exports = { ALLURE, convokeShare, parse, read, cardFacts, clausesOf, untilUnread };

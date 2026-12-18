@@ -115,6 +115,9 @@ function enterChoices(def) {
     // T344: "secretly choose an opponent" (Guardian Archon, Emissary of Grudges): the same choice, kept hidden from the other
     // players until a "Reveal the player you chose" cost shows it (Game#_entered obj.secret; read/activated.js reveal_choice)
     if (r && /\bsecretly choose\b/.test(l)) r.secret = true;
+    // T326 (Anointed Peacekeeper): "As this creature enters, look at an opponent's hand, then choose any card name": the name is chosen
+    // having seen that hand (Game#_entered lookOpp; pilot.chooseCardName ctx.seenHand)
+    if (r && r.kind === 'card_name' && /, look at an opponent'?s hand, then choose\b/.test(l)) r.lookOpp = true;
     out.push(r || { unread: l });
   }
   def.rdChoose = out.length ? out : null;
@@ -321,6 +324,7 @@ function readWords(w, e, a, def) {
 }
 
 /** e.rd for one choose effect. */
+const PILE_ATTACK = /^at the beginning of combat on each opponent'?s turn, separate all creatures that player controls into two piles\. only creatures in the pile of their choice can attack this turn\.?$/;
 function read(e, a, def) {
   if (!e || e.op !== 'choose') return null;
   const w = words(e, a), key = w + '|' + lc(a && a.text) + '|' + (e.choice || '') + '|' + ((a && a.kind) || '');
@@ -337,6 +341,10 @@ function read(e, a, def) {
   // creatures. ~ deals N damage to that creature, and the other can't block this turn.": effects.js choose 'one_of_two' does the
   // whole sentence (the damage and the restriction after it are read 'by' it)
   { const o2 = oneOfTwo(a, def); if (o2) { e.rd = Object.assign({ key, form: 'one_of_two' }, o2); return e.rd; } }
+  // T326 (Fight or Flight): "At the beginning of combat on each opponent's turn, separate all creatures that player controls into two
+  // piles. Only creatures in the pile of their choice can attack this turn.": effects.js choose 'pile_attack' does both sentences (the
+  // restriction after it is read 'by' it)
+  if (/^separate all creatures that player controls into two piles\.?$/.test(w) && PILE_ATTACK.test(lc(a && a.text))) { e.rd = { key, form: 'pile_attack' }; return e.rd; }
   const rd = Object.assign(readWords(w, e, a, def), { key });
   // what the choice is for: an effect after it that harms what has the chosen quality (Sudden Demise, Kindred Dominance's
   // "aren't of": no) — the AI then names the opponents' colour or type (pilot.chooseColor / chooseCreatureType)
@@ -416,4 +424,4 @@ function oneOfTwo(a, def) {
   const m = /^choose two target creatures controlled by the same (opponent|player)\. that player chooses one of those creatures\. (?:~|this spell) deals (\d+|[a-z]+) damage to that creature, and the other can'?t block this turn\.?$/.exec(t.trim());
   if (!m) return null; const n = /^\d+$/.test(m[2]) ? +m[2] : NUMW[m[2]]; return n ? { dmg: n, opp: m[1] === 'opponent' } : null;
 }
-module.exports = { oneOfTwo, read, parse, afterShape, phrase, namedModes, enterChoices, cardParts, spellChoice, nameFits, CARD_TYPES, COLOUR };
+module.exports = { PILE_ATTACK, oneOfTwo, read, parse, afterShape, phrase, namedModes, enterChoices, cardParts, spellChoice, nameFits, CARD_TYPES, COLOUR };

@@ -458,6 +458,16 @@ function read(e, a, def, done) {
   if (e.rd && e.rd.key === key) return e.rd;
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }   // P45b: read/reveal.js read these words as the reveal's
   if (e.rdBy === 'search_library') { e.rd = { key, form: 'part' }; return e.rd; }       // T172: an earlier search read these words (oppSplit)
+  // T326 (Collision of Realms): "Each player who shuffled a nontoken creature into their library this way reveals cards from the top of
+  // their library until they reveal a creature card, then puts that card onto the battlefield and the rest on the bottom of their library
+  // in a random order.": each such player (the tuck before it: ctx.removedAll), effects.js 'collision'; the condition is this reading's
+  // and the tuck of the rest after it too (rdBy)
+  if (/^reveals cards from the top of their library until they reveal a creature card, then puts that card onto the battlefield$/.test(own) && e.condition
+    && /^each player who shuffled a nontoken creature into their library this way$/i.test(String(e.condition.text || '').trim()) && a) {
+    const L = a.effects || [], i = L.indexOf(e), nx = i >= 0 ? L[i + 1] : null, pv = i > 0 ? L[i - 1] : null;
+    if (nx && nx.op === 'tuck' && /^and the rest on the bottom of their library in a random order\.?$/i.test(String(nx.text || '').trim()) && pv && pv.op === 'tuck' && /^each player shuffles all creatures they own into their library\.?$/i.test(String(pv.text || '').trim())) {
+      try { Object.defineProperty(nx, 'rdBy', { value: 'search_library', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+      e.rd = { key, form: 'collision', condRead: true }; return e.rd; } }
   // T288: "Then if <condition>, repeat this process once." filed as a search of its own (Claim Jumper): the ability's search
   // again, as it was read (before: the sentence counted as part of the first search, and the repeat searched nothing)
   if (/^(?:then )?repeat this process once$/.test(own) && a) {
@@ -661,6 +671,8 @@ function read(e, a, def, done) {
         const rv = before.filter(x => x.op === 'reveal').pop(), rw = rv ? String(rv.text || at).toLowerCase() : '';
         const hp = rv && rv.rd && rv.rd.form === 'hand' && rv.rd.rider === 'search_library' && /\byou choose (a|an) (nonland card|card other than a basic land card|card) from it\b/.exec(rw);
         if (hp) { rd.sameRef = 'handPick'; rd.handPick = { nonland: hp[2] === 'nonland card', notBasicLand: hp[2] === 'card other than a basic land card' }; }
+        // T326 (Infernal Tutor): "Reveal a card from your hand." just before: the searcher picks and reveals one of their own hand
+        else if (rv && /^reveal a card from your hand\.?$/i.test(String(rv.text || '').trim())) rd.sameRef = 'ownReveal';
         else rd.unread = 'search qualifier: with the same name as that card (no record of that card)';
       }
     }

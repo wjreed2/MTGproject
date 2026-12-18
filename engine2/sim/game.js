@@ -1569,6 +1569,11 @@ class Game {
         obj.chosenColors = ks; this.note(`    ${obj.def.name}: chooses ${ks.map(k => ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[k]).join(' and ')}`);
       }
       else if (c.kind === 'color') { const k = this.pilot.chooseColor ? this.pilot.chooseColor(this, obj, { choice: c }) : null; obj.chosenColor = /^[WUBRG]$/.test(k || '') && k !== c.not ? k : 'WUBRG'.split('').find(x => x !== c.not); this.note(`    ${obj.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[obj.chosenColor]}`); }
+      else if (c.kind === 'card_name' && c.lookOpp) {   // T326 (Anointed Peacekeeper; read/choose.js lookOpp): an opponent's hand looked at, then the name
+        const os = this.livingOpps ? this.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+        const p = os.length > 1 && this.pilot.chooseNamedOpp ? this.pilot.chooseNamedOpp(this, os, "look at that player's hand") || os[0] : os[0], h = p && p.game;
+        if (h) { this.looked(h.you.hand.slice(), 'hand', this); this.note(`    ${obj.def.name}: looks at ${h.name}'s hand (${h.you.hand.length})`); }
+        obj.chosenName = this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c, h ? { nameFrom: h, seenHand: h.you.hand.slice() } : undefined) : null; if (obj.chosenName) this.note(`    ${obj.def.name}: chooses the name ${obj.chosenName}`); }
       else if (c.kind === 'card_name') { obj.chosenName = this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c) : null; if (obj.chosenName) this.note(`    ${obj.def.name}: chooses the name ${obj.chosenName}`); }
       else if (c.kind === 'basic_land_type') { const t = this.pilot.chooseBasicLandType ? this.pilot.chooseBasicLandType(this, c.whose === 'enchanted' ? obj.attachedTo || null : obj, { src: obj, own: c.whose !== 'enchanted' }) : null; obj.chosenLandType = t ? String(t).toLowerCase() : null; if (obj.chosenLandType) this.note(`    ${obj.def.name}: chooses ${obj.chosenLandType}`); else this.skip(obj.def.name, 'basic land type as it enters: none chosen'); }   // read by change_type (sp.chosenL 'src')
       // T326 day C (Dauntless Bodyguard): "As this creature enters, choose another creature you control": that object, kept with the
@@ -5006,6 +5011,9 @@ class Game {
         o.enlistedKey = this.turnKey + ':' + (this.combat ? this.combat.index : 0);   // (Aradesh: "if it enlisted a creature this combat")
         this.note(`    ${o.def.name} enlists ${c.def.name} (tapped)`);
         this.queue.push({ src: o, rec: ENLIST_REC, evt: { obj: o, controller: 'you', event: 'attack', enlisted: c } });
+        // T326 (Guardian of New Benalia, read/trigger_attack.js enlistsSelf): "Whenever this creature enlists a creature, …"
+        for (const rec of o.def.triggers || []) if (!rec.keyword && rec.a.trigger && require('./read/trigger_attack').read(rec, o.def).enlistsSelf)
+          this.queueDelayed(o, `${o.def.name} — ${String(rec.a.text || '').replace(/^whenever (?:this creature|~) enlists a creature,\s*/i, '')}`, { effects: rec.a.effects, evt: { obj: o, controller: 'you', enlisted: c } });
       }
     }
   }
@@ -8863,7 +8871,7 @@ class Game {
         X({ abTax: { n: tt.n, fits: tt.fits, paid: !free, free } }); } }
     // T238: "Activated abilities cost {2} more to activate unless they're mana abilities" (Suppression Field), Tithe Taker's
     // during its controller's turn (Table#actTax; 601.2f via 602.2b)
-    { const at = this.table ? this.table.actTax(this, a) : 0; if (at) { cost = cloneCost(cost); cost.generic += at; X({ actTax: at }); } }
+    { const at = this.table ? this.table.actTax(this, a, obj) : 0; if (at) { cost = cloneCost(cost); cost.generic += at; X({ actTax: at }); } }
     // "You may spend mana as though it were mana of any color [to activate abilities of creatures you control]" (read/spend_any.js)
     { const sa = this.spendAnyFor('activate', obj.def, obj, rec); if (sa) cost = SA.widen(cost, sa.anyType); }
     // Tapping the source for its own ability removes it as a mana source.
@@ -9652,7 +9660,7 @@ class Game {
     const out = [];
     // T238: a tax on activated abilities (Table#actTax: Tithe Taker, Suppression Field) is mana a loyalty ability costs too (606.4,
     // 601.2f): only one the mana pays is offered; Game#activateLoyalty pays it
-    const lt = this.table ? this.table.actTax(this, all[0].a) : 0;
+    const lt = this.table ? this.table.actTax(this, all[0].a, obj) : 0;
     if (lt && !this.planPay(parseCost('{' + lt + '}'), obj)) return [];
     for (const rec of all) {
       // T21: "−X": any X from 0 to its loyalty (606.4: a cost of removing more counters than it has can't be paid); "+X" is none printed
@@ -9755,7 +9763,7 @@ class Game {
     let xLoy = null;
     if (rec.loyaltyX === -1) { const have = Math.max(0, (obj.counters || {}).loyalty || 0); let n = opts && opts.x != null ? +opts.x : this.pilot.chooseLoyaltyX ? +this.pilot.chooseLoyaltyX(this, obj, rec, have) : have; n = Math.max(0, Math.min(have, Number.isFinite(n) ? Math.floor(n) : 0)); xLoy = n; rec = Object.assign({}, rec, { loyalty: -n }); }
     // T238: the tax on activated abilities (Table#actTax), paid with the loyalty cost (Game#loyaltyOptions offered only what it pays)
-    { const lt = this.table ? this.table.actTax(this, rec.a) : 0;
+    { const lt = this.table ? this.table.actTax(this, rec.a, obj) : 0;
       if (lt) { const pl = this.planPay(parseCost('{' + lt + '}'), obj); if (!pl) { this.skip(obj.def.name, 'loyalty ability tax of {' + lt + '} not payable'); return; } this.pay(pl); this.note(`    pays {${lt}} more to activate (a tax on activated abilities)`); } }
     const lk = this.loyKey();
     obj.used = obj.used || {}; if (obj.used.pw === lk) obj.used.pw2 = lk; obj.used.pw = lk; this.loyaltyKey = this.turnKey;

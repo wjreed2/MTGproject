@@ -2467,6 +2467,7 @@ function makePilot(options) {
       if (ban || !(ctx && ctx.spell) || opps.length) {
         const seen = [];
         for (const h of opps) for (const o of h.bf.concat(h.you.command, h.you.graveyard, h.you.exile || [])) if (fits(o) && !mine.has(o.def.name)) seen.push(o);
+        for (const o of (ctx && ctx.seenHand) || []) if (fits(o) && !mine.has(o.def.name) && !o.def.isLand) seen.push(o);   // T326 (Anointed Peacekeeper): the hand it looked at
         const stops = o => !ban || ban.kind === 'no_cast_named' ? true : (o.def.activated || []).concat(o.def.loyaltyAbilities || []).length > 0 || (!ban.nonmana && (o.def.manaAbilities || []).length > 0);
         const pool = seen.filter(stops);
         if (ban && pool.length) return pool.sort((a, b) => worth(b) - worth(a))[0].def.name;
@@ -2917,7 +2918,15 @@ function makePilot(options) {
      * creatures each order kills (the opponents' worth 3 each, yours -3 each, by power + toughness when it is close) plus the Treasures.
      */
     chooseEndeavor(g, ctx, a, b) {
-      if (!/\bdeals damage equal to that result to each creature\b/i.test(String((ctx && (ctx.abilityText || (ctx.src && ctx.src.def && ctx.src.def.text))) || ''))) return a >= b;   // (Grave Endeavor: the greater is the counters)
+      const atx = String((ctx && (ctx.abilityText || (ctx.src && ctx.src.def && ctx.src.def.text))) || '');
+      // T326 (Valiant Endeavor): "Destroy each creature with power greater than or equal to that result … Knight tokens equal to the
+      // other result": the creatures each floor kills (as below) plus the Knights
+      if (/\bdestroy each creature with power greater than or equal to that result\b/i.test(atx)) {
+        const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => h.isCreature(o)).map(o => [h, o]));
+        const worth = (d, k) => all.reduce((s, [h, o]) => { const ch = h.chars(o); if (ch.power < d || h.hasKw(o, 'indestructible')) return s; return s + (h === g ? -1 : 1) * (3 + (ch.power + ch.toughness) / 10); }, 0) + 1.5 * k;
+        return worth(a, b) >= worth(b, a);
+      }
+      if (!/\bdeals damage equal to that result to each creature\b/i.test(atx)) return a >= b;   // (Grave Endeavor: the greater is the counters)
       const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => h.isCreature(o)).map(o => [h, o]));
       const worth = (d, k) => all.reduce((s, [h, o]) => { const ch = h.chars(o); if (ch.toughness - (o.damage || 0) > d || h.hasKw(o, 'indestructible')) return s; return s + (h === g ? -1 : 1) * (3 + (ch.power + ch.toughness) / 10); }, 0) + k;
       return worth(a, b) >= worth(b, a);
