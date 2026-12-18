@@ -17969,5 +17969,16 @@ row('Saproling Burst: its Saprolings, sized by its fade counters, die with it', 
   check('both Saprolings destroyed', !g.bf.some(o => o.def.name === 'Saproling'), [g.bf.map(o => o.def.name), H.log(/Saproling/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Metropolis Angel: "Whenever you attack with one or more creatures with counters on them, draw a card." (read/trigger_attack.js
+// you_attack with adj.counter))
+console.log('Metropolis Angel: Hill Giant with a +1/+1 counter attacks: draw a card; Gray Ogre (no counters) attacks alone: no draw');
+for (const withCtr of [true, false]) row('Metropolis Angel: ' + (withCtr ? 'an attacker with a counter: draw' : 'no attacker with a counter: no draw'), () => {
+  const H = mk({ me: ['Metropolis Angel', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Metropolis Angel'); const hg = H.put('me:Hill Giant'), og = H.put('me:Gray Ogre'); g.addCounter(hg, '+1/+1', 1); H.settle();
+  let h1 = null, h2 = null;
+  H.turn('me', { main1: () => { h1 = g.you.hand.length; }, attack: [[withCtr ? 'me:Hill Giant' : 'me:Gray Ogre', 'op']], main2: () => { h2 = g.you.hand.length; } });
+  check(withCtr ? 'drew a card' : 'no card drawn', h2 - h1 === (withCtr ? 1 : 0), [h1, h2, H.log(/Metropolis|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

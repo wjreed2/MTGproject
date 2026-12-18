@@ -170,8 +170,12 @@ function readHead(text, def, ev, keyword) {
     if (!rest) { rd.hear = ['you_attack']; return rd; }
     let x;
     if ((x = /^with (?:(\w+) or more|at least (\w+)|exactly (\w+)) (.+?)$/.exec(rest)) && num(x[1] || x[2] || x[3])) {
-      const f = TE.readFilter(x[4].replace(/^creatures that have (.+)$/, 'creatures with $1'));
+      // T326 batch K (Metropolis Angel): "with one or more creatures with counters on them": attackers with any counter (objOk adj.counter)
+      let fw = x[4].replace(/^creatures that have (.+)$/, 'creatures with $1'), ctr = null;
+      { const cm = /^(.+?) with (?:(?:a|an|one or more) )?(?:([+-]\d\/[+-]\d) )?counters? on (?:it|them)$/.exec(fw); if (cm) { ctr = cm[2] || 'any'; fw = cm[1]; } }
+      const f = TE.readFilter(fw);
       if (f.unread || f.whose) return { unread: head };
+      if (ctr) rd.adj.counter = ctr;
       rd.hear = ['you_attack']; rd.n = num(x[1] || x[2] || x[3]); if (x[3]) rd.exact = true; rd.alts = f.alts; Object.assign(rd.adj, f.adj); return rd;
     }
     let r2 = rest; for (const n of names(def)) r2 = r2.replace(new RegExp('^with ' + esc(n) + '(?![a-z])'), 'with ~');
