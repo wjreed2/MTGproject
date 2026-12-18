@@ -131,6 +131,9 @@ function classify(e, rd, w0, at, a, def) {
   // T326: "Roll a d10. Return up to X cards from among cards exiled with this artifact to their owners' hands, where X is the
   // result." (Bag of Devouring): up to the die's result of them (effects.js ctx.dieResult), its controller choosing which
   if (/^return up to x cards from among cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~) to their owners'? hands, where x is the result$/.test(w) && /\broll a d\d+\. return up to x cards\b/.test(at)) return set('exiled_with', { upToDie: true });
+  // e2 (The Aesir Escape Valhalla): "III — Return this Saga and the exiled card to their owner's hand." split in two: this half is the
+  // card chapter I exiled, linked to the Saga (read/exile.js marks): the cards exiled with it, to their owners' hands
+  if (/^return this saga and the exiled card to their owner'?s'? hands?$/.test(w) && !(f.or_self) && def && require('./exile').cardFacts && require('./exile').cardFacts(def).marks) return set('exiled_with');
   if (/\ball cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~)(?!\w)/.test(w + ' ' + lc(f.text))) return set('exiled_with');
   // e2 (Toluz, Clever Conductor): "When ~ dies, put the cards exiled with it into their owner's hand" (its own exiles, 607.2a)
   if (/^put the cards exiled with it into their owners?'?s?'? hands?$/.test(w) && /^when [^,.]+ (?:dies|leaves the battlefield), put the cards exiled with it\b/.test(at)) return set('exiled_with');

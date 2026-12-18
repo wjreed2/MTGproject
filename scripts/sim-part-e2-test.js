@@ -5038,6 +5038,22 @@ row("Fang, Roku's Companion", () => {
   void rc;
 });
 
+console.log('The Aesir Escape Valhalla: I exiles a permanent card from your graveyard (life = its mana value); II counters equal to it; III returns the Saga and that card to hand');
+row('The Aesir Escape Valhalla', () => {
+  const H = mk({ me: ['The Aesir Escape Valhalla', 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const hg = H.find('me:Hill Giant'); g.move(hg, 'graveyard');
+  const gb = H.put('me:Grizzly Bears');
+  const l0 = g.you.life;
+  const sg = H.put('me:The Aesir Escape Valhalla'); H.settle();
+  check('I: Hill Giant exiled, linked to the Saga; 4 life', hg.zone === 'exile' && hg.exiledWith === sg && g.you.life === l0 + 4, [hg.zone, hg.exiledWith === sg, g.you.life - l0]);
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('II: four +1/+1 counters (the exiled card\'s mana value) on my creature', (gb.counters || {})['+1/+1'] === 4, gb.counters);
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('III: the Saga and the Hill Giant back in my hand', sg.zone === 'hand' && hg.zone === 'hand', [sg.zone, hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
