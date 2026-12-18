@@ -20786,5 +20786,21 @@ row('Blood Spatter Analysis at four counters, a token dies: the creature card mi
   check('the return is its own reflexive trigger, targeted after the sacrifice', H.log(/./, 12).join('\n').search(/sacrifice Blood Spatter[\s\S]*targeting Gray Ogre[\s\S]*triggers \(delayed\)/) >= 0, H.log(/./, 12));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Odric, Blood-Cursed: enters: a Blood token per ability from the list found among creatures you control (each counted once)');
+row('Odric with Serra Angel and Giant Spider (op has a Colossal Dreadmaw): flying, vigilance, reach: three Blood tokens', () => {
+  const H = mk({ me: ['Odric, Blood-Cursed', 'Serra Angel', 'Giant Spider'], op: ['Colossal Dreadmaw'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Serra Angel'); H.put('me:Giant Spider'); H.put('op:Colossal Dreadmaw'); H.settle();
+  H.cast('me:Odric, Blood-Cursed', { pool: ['R', 'W', 'C'] }); H.settle();
+  const bl = g.bf.filter(o => o.isToken && /Blood/.test(o.def.name));
+  check('three Blood tokens (trample is the opponent\'s, not counted)', bl.length === 3, [bl.length, H.log(/Odric|Blood|create/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Odric alone: no keyword among my creatures: no Blood token', () => {
+  const H = mk({ me: ['Odric, Blood-Cursed'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Odric, Blood-Cursed', { pool: ['R', 'W', 'C'] }); H.settle();
+  check('no Blood token', !g.bf.some(o => o.isToken && /Blood/.test(o.def.name)), g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
