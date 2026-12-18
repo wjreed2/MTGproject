@@ -188,6 +188,9 @@ function walkAbility(effs, text, a, def, where) {
     // "and each player" right after "deals 1 damage to each creature without flying": the rest of that clause, not a later one
     // that says the same words (Breath of Darigaaz's kicked sentence)
     if (/^and /.test(own) && !/\bdeals?\b/.test(own) && lastCl && lastCl.words.includes(own.slice(4))) continue;
+    // (T326, Searing Blaze: "… and 1 damage to target creature that player or that planeswalker's controller controls" kept as
+    // "1 damage to target creature …": the rest of the clause before it too, never the landfall sentence's "deals 3 damage …")
+    if (/^(?:\d+|x) damage to /.test(own) && lastCl && lastCl.words.includes('and ' + own)) { Object.defineProperty(e, '_restOf', { value: true, configurable: true, enumerable: false }); continue; }
     // (a clause its words say in full first: Illuminate's "it deals X damage to that creature's controller" is not the
     // earlier "deals X damage to target creature", though both begin "deals x damage to ")
     // (but not when the loose match is itself said in full: Kamahl's Sledge's first effect's words run on into the threshold
@@ -203,7 +206,7 @@ function walkAbility(effs, text, a, def, where) {
     lastCl = i >= 0 ? cl[i] : null;
   }
   let k = 0;
-  for (const e of list) if (!e._cl && (!lc(e.text) || !/\bdeals?\b/.test(lc(e.text)) && !/^(?:and|to) /.test(lc(e.text)))) {   // no words, or words that are not its clause (Combust's "The damage can't be prevented.")
+  for (const e of list) if (!e._cl && !e._restOf && (!lc(e.text) || !/\bdeals?\b/.test(lc(e.text)) && !/^(?:and|to) /.test(lc(e.text)))) {   // no words, or words that are not its clause (Combust's "The damage can't be prevented.")
  while (k < cl.length && used.has(k)) k++; if (k < cl.length) { used.add(k); e._cl = cl[k++]; } }
   // "If that creature would die this turn, exile it instead" right after it (Lava Coil): the damage marks what it hits; the
   // exile clause does nothing on its own (rdBy)
@@ -290,6 +293,14 @@ function walkAbility(effs, text, a, def, where) {
     // T326 (Captain Rex Nebula's Crash Land): "Whenever this Vehicle deals damage, … sacrifice this Vehicle, then it deals that much
     // damage": the damage it dealt (the trigger's event), not the one permanent the step before sacrificed
     if (rd && rd.amount === 'that_much' && rd.muchFrom === 'last' && h && h[2] > 0 && h[1][h[2] - 1] && h[1][h[2] - 1].op === 'sacrifice_forced' && /\bwhenever this [a-z]+ deals damage, [^"]*\bsacrifice this [a-z]+, then it deals that much damage\b/.test(lc(String(text || '')))) rd.muchFrom = 'evt';
+    // T326 (Searing Blaze, Chandra, Pyromaster: "… to target player or planeswalker and 1 damage to [up to one] target creature that
+    // player or that planeswalker's controller controls"): the creature is one the first target's player controls (aim.prevCtl;
+    // effects.js dmgAims, the step before's pick)
+    if (rd && rd.form === 'deal' && rd.to === 'aim' && rd.aim && rd.aim.creature && !rd.aim.player && prev && prev.rd && prev.rd.to === 'aim' && prev.rd.aim && prev.rd.aim.player === 'all' && prev.rd.aim.planeswalker
+      && /\btarget player or planeswalker and (?:\d+|x) damage to (?:up to one )?target creature that player or that planeswalker's controller controls\b/.test(lc(bodyText))
+      && /^(?:(?:and )?(?:\d+|x) damage to (?:up to one )?target creature that player or that planeswalker's controller controls)?$/.test(lc(e.text).replace(/\.$/, '').trim())) {
+      rd.aim.prevCtl = true; Object.defineProperty(rd, 'prevE', { value: prev, configurable: true, enumerable: false, writable: true });
+    }
     prev = e;
   }
 }

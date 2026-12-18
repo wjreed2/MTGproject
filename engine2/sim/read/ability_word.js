@@ -340,6 +340,14 @@ const LABEL_RULES = new Set(['solved', 'to solve', 'visit', 'companion']);   // 
 const kwSets = () => { const C = require('../cards'), K = require('./keyword'); return [new Set(K.DONE), C.KEYWORDS_MODELLED, C.KEYWORDS_SPELLED, C.KEYWORDS_UNREAD]; };
 const REC_KINDS = ['triggers', 'activated', 'statics', 'manaAbilities', 'replacements', 'handAbilities', 'gyAbilities', 'loyaltyAbilities'];
 const normKey = s => lc(s).replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 40);
+// T326 (Searing Blaze): a k-step "instead" (k >= 2) the engine replaces step for step (effects.js insteadSteps: each step of the
+// branch the op of the step k before it, which has a target; no new target in the branch's words)
+function manySteps(es, i) {
+  const b = es[i], k = [].concat(b.sub || []).length;
+  if (k < 2 || i < k || /\btarget\b/.test(lc(b.text).replace(lc(b.condition && b.condition.text), ''))) return false;
+  for (let j = 0; j < k; j++) { const x = es[i - k + j], y = b.sub[j]; if (!x || !y || x.op !== y.op || x.condition || x.op === 'branch' || !x.target || !x.target.n_targets || !y.target) return false; }
+  return true;
+}
 /** Is keyword k of this card a label word? false (not one: its own part), or { unread: null | '<words>' }. Cached on def.rdLabel. */
 function labelOf(def, k) {
   if (!def) return false;
@@ -395,8 +403,8 @@ function labelOf(def, k) {
       // T326 (Groundswell, Rest for the Weary, Searing Blaze: "Landfall — If you had a land enter … this turn, … instead."): the
       // spell's one record holds the line after its first one, as a step of its own with the line's words (a branch: read/branch.js)
       // (after a newline or a sentence's end: Groundswell's record is one line; an "instead" of more than one step is not one the
-      // engine replaces whole (effects.js runList: one step for one step; Searing Blaze's two damages): not read)
-      for (const a2 of d.abilities || []) { const at2 = String((a2 && a2.text) || ''); if ((a2 && a2.effects || []).some(e => e && e.op === 'branch' && e.text && !(/\binstead\.?$/i.test(String(e.text)) && [].concat(e.sub || []).length !== 1) && normKey(String(e.text).replace(head, '')) === key && at2.length > String(e.text).length && new RegExp('(?:\\n|[.!] )' + esc(String(e.text)) + '$').test(at2))) hit = true; }
+      // engine replaces whole (effects.js runList: one step for one step): not read, unless each step replaces its own (manySteps))
+      for (const a2 of d.abilities || []) { const at2 = String((a2 && a2.text) || ''); if ((a2 && a2.effects || []).some((e, i, es) => e && e.op === 'branch' && e.text && !(/\binstead\.?$/i.test(String(e.text)) && [].concat(e.sub || []).length !== 1 && !manySteps(es, i)) && normKey(String(e.text).replace(head, '')) === key && at2.length > String(e.text).length && new RegExp('(?:\\n|[.!] )' + esc(String(e.text)) + '$').test(at2))) hit = true; }
       // T326 (Nothic: "Weird Insight — When this creature dies, roll a d20." over its result rows): the record holds the line
       // and the die rows under it (read/roll_die.js reads them)
       for (const kind of REC_KINDS) for (const r of d[kind] || []) { const ls = String((r && r.a && r.a.text) || '').split('\n'); if (ls.length > 1 && normKey(ls[0].replace(head, '')) === key && /\broll a d\d+\.?$/i.test(ls[0].trim()) && ls.slice(1).every(x => require('./roll_die').rangeOf(x))) hit = true; }

@@ -7806,7 +7806,7 @@ for (const [r, n] of [[0, 1], [0.5, 2], [0.99, 7]]) row(`dies, rolls ${r === 0 ?
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
-console.log('Landfall — If you had a land enter the battlefield under your control this turn, … instead (Groundswell, Rest for the Weary; Searing Blaze stays unread: two steps replaced)');
+console.log('Landfall — If you had a land enter the battlefield under your control this turn, … instead (Groundswell, Rest for the Weary; Searing Blaze: two steps replaced step for step, below)');
 for (const lf of [false, true]) {
   row(`Groundswell on my Craw Wurm, ${lf ? 'a Forest entered this turn: +4/+4' : 'no land this turn: +2/+2'}`, () => {
     const H = mk({ me: ['Groundswell', 'Craw Wurm', 'Forest'], op: [], op2: [] }, { ai: true, cards });
@@ -20608,6 +20608,27 @@ row('Ruthless Ripper face down: no option without a black card in hand; with Doo
   check('face up, Doom Blade revealed and kept', !rr.faceDown && db.zone === 'hand' && H.log(/reveals Doom Blade/).length === 1, [rr.faceDown, db.zone, H.log(/reveal/i, 3)]);
   check('op lost 2', op.you.life === l0 - 2, op.you.life - l0);
   check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Searing Blaze: 1 damage to target player or planeswalker and 1 to target creature that player (or that planeswalker's controller) controls; landfall: 3 and 3 to them instead");
+for (const lf of [false, true]) {
+  row(`Searing Blaze at op and op's Hill Giant${lf ? ', a Mountain entered this turn: 3 and 3' : ': 1 and 1'}; op2's Craw Wurm is not that player's`, () => {
+    const H = mk({ me: ['Searing Blaze', 'Mountain'], op: ['Hill Giant'], op2: ['Craw Wurm'] }, { ai: true, cards });
+    const g = H.G('me'), og = H.G('op'), o2 = H.G('op2'), hg = H.put('op:Hill Giant', 'battlefield'), cw = H.put('op2:Craw Wurm', 'battlefield'); H.settle();
+    if (lf) { H.put('me:Mountain', 'battlefield'); H.settle(); }
+    const l0 = og.you.life, l2 = o2.you.life;
+    H.cast('me:Searing Blaze', { pool: 'RR', aim: 'player:op' }); H.settle();
+    check(`op lost ${lf ? 3 : 1}`, l0 - og.you.life === (lf ? 3 : 1) && o2.you.life === l2, [l0 - og.you.life, l2 - o2.you.life, H.log(/Searing|damage/i, 6)]);
+    check(lf ? 'Hill Giant died' : 'Hill Giant has 1 damage', lf ? hg.zone === 'graveyard' : (hg.zone === 'battlefield' && hg.damage === 1), [hg.zone, hg.damage]);
+    check('Craw Wurm untouched', cw.zone === 'battlefield' && !cw.damage, [cw.zone, cw.damage]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+row("Searing Blaze at op, who has no creature: op2's Craw Wurm is not a legal second target", () => {
+  const H = mk({ me: ['Searing Blaze'], op: [], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const og = H.G('op'), cw = H.put('op2:Craw Wurm', 'battlefield'); H.settle();
+  const l0 = og.you.life;
+  H.cast('me:Searing Blaze', { pool: 'RR', aim: 'player:op' }); H.settle();
+  check('Craw Wurm untouched', cw.zone === 'battlefield' && !cw.damage, [cw.damage, H.log(/Searing|damage/i, 6)]);
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

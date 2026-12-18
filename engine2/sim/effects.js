@@ -456,7 +456,7 @@ function later(g, ctx, when, fn) {
 const RL = require('./read/gain_life');   // P14: life wordings read once (e.rd)
 const RB = require('./read/branch');   // P7: conditions read once (cond.rd): "otherwise", "instead", "if you do", reflexive "when you do"
 const RSF = require('./read/sacrifice_forced');   // P16: who sacrifices what, when (e.rd)
-const NOT_CARRIED = new Set(['mayYesFor', 'mayYesSeat', 'mayPre', 'tpNow', 'picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick', 'triggerRec']);
+const NOT_CARRIED = new Set(['mayYesFor', 'mayYesSeat', 'mayPre', 'tpNow', 'picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'insteadSkip', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick', 'triggerRec']);
 /** RF3: an effect (not a branch) whose own condition is a reflexive "when you do" (603.12). */
 /** T10: is a 'kwact' choice followed by "When you do" (a reflexive trigger)? The data sometimes keeps only "you may forage". */
 const kwactWhen = (ka, ctx) => !!(ka.when || new RegExp('\\b' + ka.words + '\\. when you do\\b', 'i').test(String((ctx && ctx.abilityText) || '')));
@@ -916,6 +916,7 @@ function announce(g, list, ctx) {
         // it and the rest of the ability are the reflexive trigger, chosen for later (runList queues them, reflexLeaf)
         if (reflexLeaf(e)) break;
         if (e.op === 'branch' && e.sub && (reflexPayOf(e) || RB.reflexAct(e))) continue;
+        if (e.op === 'branch' && e.sub && e.condition && insteadSteps(es, es.indexOf(e))) continue;   // (T326 Searing Blaze: the steps before it chose its targets)
         if (e.op === 'branch' && e.sub && e.condition) {
           const ct = String(e.condition.text || '');
           // T211: "If target opponent controls more lands than you, …" (Tithe): the branch's own target player is chosen now (601.2c)
@@ -15960,6 +15961,19 @@ const dmgRead = (e, ctx) => (e.rd && e.rd.form ? e.rd : RDMG.read(e, ctx && ctx.
 // One key per target of an effect with several (slot 0 is the effect itself: Redirect Lightning, the stack display and
 // fizzles read it); a key per effect for the creature that deals the damage when that is a target of its own (Ram Through).
 const DMG_SLOTS = new WeakMap(), DMG_SRC = new WeakMap();
+/** T326 (Searing Blaze: "~ deals 1 damage to target player or planeswalker and 1 damage to target creature that player … controls.
+ *  Landfall — If …, ~ deals 3 damage to that player or planeswalker and 3 damage to that creature instead."): an "instead"
+ *  branch of k >= 2 steps, each the op of the step k before it with a target of its own, and no target in the branch's words:
+ *  step j of the branch replaces step j before it, on the same targets. k (or 0) for the branch at index i of es. */
+function insteadSteps(es, i) {
+  const b = es && es[i];
+  if (!b || b.op !== 'branch' || !b.condition || b.rdBy || !Array.isArray(b.sub) || b.sub.length < 2 || i < b.sub.length) return 0;
+  if (!RB.insteadOf(b) || RB.isOtherwise(b.condition) || !/\binstead\.?$/i.test(String(b.text || '').trim())) return 0;
+  const k = b.sub.length, words = String(b.text || '').toLowerCase().replace(String(b.condition.text || '').toLowerCase(), '');
+  if (/\btarget\b/.test(words)) return 0;
+  for (let j = 0; j < k; j++) { const x = es[i - k + j], y = b.sub[j]; if (!x || !y || x.op !== y.op || x.condition || x.op === 'branch' || !x.target || !x.target.n_targets || !y.target) return 0; }
+  return k;
+}
 function dmgSlot(e, i) { if (!i) return e; let a = DMG_SLOTS.get(e); if (!a) DMG_SLOTS.set(e, a = []); return a[i] || (a[i] = Object.create(e)); }
 /** T134: what the ability's OTHER damage effects already target ("2 damage to another target, and 3 damage to a third target":
  *  Cone of Flame; 115.3: "another target" is not one chosen for an earlier "target" of the same ability): objects, and the
@@ -16124,7 +16138,11 @@ function dmgAims(g, e, rd, ctx, srcs) {
   // opponent, ~ deals 3 damage to up to one target creature that player controls"): only that player's
   const tp = e.target && e.target.object && e.target.object.pred, predOk0 = o => !tp || !!tp(g, o, ctx.src);
   // T326 (read/damage.js srcCtl, Mutiny): "another target creature that player controls": the source creature's controller's
-  const predOk = o => predOk0(o) && (!a.srcCtl || (!!src && src.def && (o.home || g) === (src.home || g)));
+  // T326 (read/damage.js prevCtl, Searing Blaze): "target creature that player or that planeswalker's controller controls": the
+  // first target's player (the planeswalker's controller); none chosen yet, none
+  const prevG = !a.prevCtl ? null : (() => { const pe = rd.prevE; if (!pe) return null; const pp = (ctx.anyPick && ctx.anyPick.get(pe)) || (ctx.tpPick && ctx.tpPick.get(pe)), po = ctx.picked && ctx.picked.get(pe);
+    if (pp && pp.self) return g; if (pp && pp.opp) return pp.opp.game || false; const ob = (pp && pp.obj) || (po && po[0]); return ob ? (ob.home || g) : false; })();
+  const predOk = o => predOk0(o) && (!a.srcCtl || (!!src && src.def && (o.home || g) === (src.home || g))) && (prevG === null || (prevG !== false && (o.home || g) === prevG));
   const taken0 = a.another ? otherDmgPicks(g, e, ctx) : null;   // T134: "another target" is none an earlier part chose
   const permCands = () => (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(o => !(taken0 && taken0.objs.has(o))).filter(o => predOk(o) && (o !== src && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx) || (o === src && a.creature && !a.another && rd.to === 'aim' && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx))));
   const playerCands = () => (a.player === 'opps' ? g.livingOpps().map(p => ({ opp: p })) : [{ self: true }].concat(g.livingOpps().map(p => ({ opp: p })))).filter(p => !T || playerLegal(g, p, ctx.src));   // a goldfish opponent has no game to ask
@@ -17223,6 +17241,20 @@ function runList0(g, list, ctx) {
     // T326 (Wreck Hunter, handCountKey): the amount's own target player is "that player" in its count
     if (!ctx.announcing && ctx.tpNow === undefined && e.n && e.n.target && ctx.tpPick && ctx.tpPick.has(e.n) && /\bthat player'?s?\b/i.test(String((e.n.of && e.n.of.text) || ''))) { const p = ctx.tpPick.get(e.n); if (p && !playerLegal(g, p)) { ctx.prevDid = false; continue; } ctx.tpNow = p; }
     // ("Exile target … until this <permanent> leaves the battlefield": OPS.exile reads rd.until, read/exile.js)
+    // T326 (Searing Blaze; insteadSteps): the k steps before a k-step "instead" branch whose condition holds are replaced by its
+    // steps, each on the targets the step it replaces chose (its own amount): those steps do nothing, the branch does them
+    if (ctx.insteadSkip && ctx.insteadSkip.has(e)) { ctx.prevDid = false; continue; }
+    if (!ctx.announcing && list && e && e.op !== 'branch') { const i0 = list.indexOf(e);
+      for (let m = 2; m <= 4 && i0 >= 0; m++) { const b = list[i0 + m]; if (insteadSteps(list, i0 + m) !== m || F.condition(g, b.condition, ctx) !== true) continue;
+        const subs = b.sub.map((y, j) => { const x = list[i0 + j], c = Object.assign({}, x, { n: y.n }), keep = (M, to) => { if (M && M.has(x)) M.set(to, M.get(x)); };
+          ctx.picked = ctx.picked || new Map(); ctx.announced = ctx.announced || new Set();
+          keep(ctx.picked, c); keep(ctx.anyPick, c); keep(ctx.tpPick, c); keep(ctx.dmgSplit, c); if (ctx.announced.has(x)) ctx.announced.add(c);
+          if (COV.COV.on) COV.alias(c, y);
+          return c; });
+        ctx.replaceNext = { from: b, to: Object.assign({}, b, { sub: subs }) };
+        ctx.insteadSkip = new Set(list.slice(i0 + 1, i0 + m));
+        ctx.prevDid = false; e = null; break; }
+      if (e === null) continue; }
     // "…create a 1/1 Insect. If you control six or more lands, create a copy instead": the second replaces the first.
     // ("…you may choose both instead" only widens the choice of the modes before it: moreModes, not a replacement.)
     // (damage dealt as one clause split in two effects, "…to each creature without flying" + "and each player" (Breath of
