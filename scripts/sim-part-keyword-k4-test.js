@@ -483,12 +483,13 @@ for (const [name, n, how] of [['Earthbending Lesson', 4, 'cast'], ['Badgermole C
   void t;
 }
 // e2: now read (sim-part-e2-test.js plays them): Kyoshi's "That land becomes an Island", Toph's "mana spent to cast her",
-// Rockalanche's spell (no ability record in the data: cards.js makes one from the printed line)
-for (const name of ['The Legend of Kyoshi // Avatar Kyoshi', 'Toph, Greatest Earthbender', 'Rockalanche']) {
+// Rockalanche's spell (no ability record in the data: cards.js makes one from the printed line), Fatal Fissure's earthbend in
+// its "when that creature dies this turn" trigger (read/earthbend.js: the branch's own effects)
+for (const name of ['The Legend of Kyoshi // Avatar Kyoshi', 'Toph, Greatest Earthbender', 'Rockalanche', 'Fatal Fissure']) {
   let v = null; try { v = defOf(name).rdKw.earthbend; } catch (_) { v = { unread: 'not in fixture' }; }
   check(`${name}: read (e2)`, !!(v && !v.unread && v.n === 1), v);
 }
-for (const [name, why] of [['Earthshape', "that land's power"], ['Fatal Fissure', 'an earthbend in a delayed trigger']]) {
+for (const [name, why] of [['Earthshape', "that land's power"]]) {
   let v = null; try { v = defOf(name).rdKw.earthbend; } catch (_) { v = { unread: 'not in fixture' }; }
   check(`${name}: ${why}: unread (parked)`, !!(v && v.unread), v);
 }

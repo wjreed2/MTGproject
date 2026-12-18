@@ -90,6 +90,11 @@ function ofDef(def) {
       if (found < lines.filter(l => EB_TEXT.test(l)).length) out.push({ unread: strip(a.text).slice(0, 120) });
       continue;
     }
+    // e2 (Fatal Fissure): "Choose target creature. When that creature dies this turn, you earthbend 4.": the earthbend is the delayed
+    // trigger's (a branch on that condition, effects.js whenDies: its target land chosen as that trigger is put on the stack)
+    { const br = es.length === 1 && es[0] && es[0].op === 'branch' && es[0].condition && /^when that creature dies this turn$/i.test(String(es[0].condition.text || '').trim()) && Array.isArray(es[0].sub) ? es[0] : null;
+      const cm = br && /^choose target creature\. when that creature dies this turn, (you earthbend (?:\d+|x)\.?)$/i.exec(strip(a.text).trim());
+      if (cm) { const r2 = readList(br.sub, cm[1]); out.push(...(r2.length ? r2 : [{ unread: strip(a.text).slice(0, 120) }])); continue; } }
     const r1 = readList(es, a.text);
     out.push(...(r1.length ? r1 : [{ unread: strip(a.text).slice(0, 120) }]));
   }

@@ -3759,6 +3759,20 @@ for (const team of [false, true]) row("Murdock's Crusade" + (team ? ', teamwork'
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Fatal Fissure: choose target creature; when that creature dies this turn, you earthbend 4');
+row('Fatal Fissure', () => {
+  const H = mk({ me: ['Fatal Fissure', 'Lightning Bolt', 'Forest'], op: ['Grizzly Bears', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const fo = H.put('me:Forest'); const gb = H.put('op:Grizzly Bears'), hg = H.put('op:Hill Giant');
+  g.pilot.chooseDelayedDies = (gg, all) => gb;
+  H.cast('me:Fatal Fissure', { aim: 'op:Grizzly Bears', pool: ['B', 'C'] });
+  check('nothing yet', !g.isCreature(fo), H.log(/Fissure|earthbend/i, 3));
+  H.cast('me:Lightning Bolt', { aim: 'op:Hill Giant' });
+  check('another creature dying: nothing', hg.zone !== 'battlefield' && !g.isCreature(fo), [hg.zone, H.log(/earthbend/i, 3)]);
+  H.cast('me:Lightning Bolt', { aim: 'op:Grizzly Bears', from: 'graveyard' });
+  check('the chosen creature dies: earthbend 4 (the Forest a 4/4 land creature with haste)', gb.zone !== 'battlefield' && g.isCreature(fo) && g.chars(fo).power === 4 && g.hasKw(fo, 'haste'), [gb.zone, g.isCreature(fo), g.chars(fo).power, H.log(/earthbend|Bears/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
