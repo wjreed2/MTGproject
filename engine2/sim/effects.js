@@ -13147,6 +13147,16 @@ function copyPermanent(g, e, ctx) {
     if (them.length) g.note(`    ${them.length} ${rd.scope.token ? 'tokens' : 'permanents'} become copies of ${orig.def.name}${untilWords(rd.until)}`);
     return them.length > 0;
   }
+  if (rd.form === 'others_enter_host') return false;   // T326 (Infinite Reflection): a replacement Game#_entered applies
+  if (rd.form === 'others_into_host') {
+    // T326 (Infinite Reflection): each other nontoken creature you control becomes a copy of the creature this Aura is attached to (707.2)
+    if (ctx.announcing) return false;
+    const host = ctx.src && ctx.src.attachedTo;
+    if (!host || host.zone !== 'battlefield') return false;
+    const them = g.bf.filter(o => o !== host && o !== ctx.src && !o.isToken && !o.phasedOut && g.isCreature(o));
+    for (const o of them) { const was = o.def.name; becomeCopy(g, o, host, rd, ctx); g.note(`    ${was} becomes a copy of ${host.def.name}`); }
+    return them.length > 0;
+  }
   if (rd.form === 'into_this') {
     // T326: another creature becomes a copy of this one (707.2, for good): the creature the trigger's damage was dealt to
     // (Permeating Mass), or what the effect before it chose (The Flood of Mars). Its copiable values as it is now, or as it last

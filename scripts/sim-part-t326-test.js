@@ -18655,5 +18655,22 @@ row('Mesmeric Sliver: fateseal 1 as it enters', () => {
   if (tgt === o) check('Craw Wurm is now the bottom card of op\'s library', L.indexOf(cw) === L.length - 1 && L.length === n0, [L.indexOf(cw), L.length, n0]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Infinite Reflection: "Enchant creature / When this Aura enters attached to a creature, each other nontoken creature you control becomes
+// a copy of that creature. / Nontoken creatures you control enter as a copy of enchanted creature." (read/copy_permanent.js
+// others_into_host / others_enter_host; Game#_entered))
+console.log('Infinite Reflection on my Slippery Bogle: Memnite and Ornithopter become Bogles; a Gray Ogre cast later enters as a Bogle; the Bogle itself stays itself');
+row('Infinite Reflection: my nontoken creatures are copies of the enchanted one', () => {
+  const H = mk({ me: ['Infinite Reflection', 'Slippery Bogle', 'Memnite', 'Ornithopter', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sb = H.put('me:Slippery Bogle'), mm = H.put('me:Memnite'), orn = H.put('me:Ornithopter');
+  H.cast('me:Infinite Reflection', { pool: ['U', 'C', 'C', 'C', 'C', 'C'], aim: sb }); H.settle();
+  const ir = g.bf.find(o => o.def.name === 'Infinite Reflection');
+  check('the Aura is on the Bogle', !!ir && ir.attachedTo === sb, [ir && ir.attachedTo && ir.attachedTo.def.name]);
+  check('Memnite and Ornithopter are now copies of Slippery Bogle', mm.def.name === 'Slippery Bogle' && orn.def.name === 'Slippery Bogle', [mm.def.name, orn.def.name, H.log(/copy/i, 4)]);
+  check('the Bogle is still itself', sb.def.name === 'Slippery Bogle' && !sb.cloneOf);
+  H.cast('me:Gray Ogre', { pool: ['R', 'C', 'C'] }); H.settle();
+  const og = g.bf.find(o => o.frontDef && o.frontDef.name === 'Gray Ogre');
+  check('Gray Ogre enters as a copy of Slippery Bogle', !!og && og.def.name === 'Slippery Bogle', [g.bf.map(o => o.def.name), H.log(/enters as a copy/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

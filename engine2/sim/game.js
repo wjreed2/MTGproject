@@ -1624,6 +1624,12 @@ class Game {
         obj.frontDef = obj.def; obj.cloneOf = base; obj.def = base;
         this.note(`    ${obj.frontDef.name} enters as a copy of ${base.name}`);
       } }
+    // T326 (Infinite Reflection, read/copy_permanent.js othersEnterHost): "Nontoken creatures you control enter as a copy of enchanted
+    // creature" (614.1c): the creature that Aura of this player's is attached to, as it is now
+    if (!obj.frontDef && !obj.isToken && obj.def.isCreature) { const RCP = require('./read/copy_permanent');
+      const ir = this.bf.find(x => x !== obj && x.attachedTo && x.attachedTo !== obj && x.attachedTo.zone === 'battlefield' && !x.neutered && !x.phasedOut && RCP.othersEnterHost(x.def));
+      if (ir) { const o2 = ir.attachedTo, base = copyFace(o2.blank && o2.blank.def0 ? o2.blank.def0 : o2.frontDef && !o2.def.isBack && !o2.cloneOf ? o2.frontDef : LAY.own(o2));
+        obj.frontDef = obj.def; obj.cloneOf = base; obj.def = base; this.note(`    ${obj.frontDef.name} enters as a copy of ${base.name} (${ir.def.name})`); } }
     if (!obj.frontDef && !obj.isToken) for (const rec of obj.def.replacements) {
       const k = R.classifyReplacement(rec);
       if (!k || k.kind !== 'clone') continue;
