@@ -16586,6 +16586,14 @@ function runList0(g, list, ctx) {
       later(g, ctx, 'end', () => { ctx.prevDid = undefined; run(g, [now].concat(rest), ctx); });
       ctx.prevDid = true; any = true; break;
     }
+    // T326 (Synthetic Destiny): "<effects>. At the beginning of the next end step, <the rest>" on a spell: the rest (this effect on)
+    // is one delayed trigger (603.7) run then with this ctx (the count the effects before it took: ctx.amount)
+    if (!ctx.announcing && !ctx.laterNext && list.indexOf(e) > 0 && /^at the beginning of the next end step, /i.test(String(e.text || '')) && /\. at the beginning of the next end step, [^.]*\.?$/i.test(String(ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || (ctx.spell && ctx.src && ctx.src.def && ctx.src.def.text) || ''))) {   // (the rest of the ability is that one sentence)
+      const now = e, rest = list.slice(list.indexOf(e) + 1);   // (its reading keeps the timing words: read/reveal.js)
+      g.note('    at the beginning of the next end step: ' + String(e.text).replace(/^at the beginning of the next end step, /i, '').slice(0, 80));
+      later(g, ctx, 'end', () => { ctx.prevDid = undefined; ctx.laterNext = true; run(g, [now].concat(rest), ctx); });
+      ctx.prevDid = true; any = true; break;
+    }
     if (ctx.skipNext) { ctx.skipNext = false; continue; }      // already applied as part of the effect before it
     ctx.next = list[list.indexOf(e) + 1] || null; ctx.prevEff = list[list.indexOf(e) - 1] || null;
     // "Target player …": the player chosen as it went on the stack (chosenPlayer); gone from the game, it is not affected.
@@ -17138,7 +17146,7 @@ function runList0(g, list, ctx) {
     // made here would lose its reading and exile nothing — Puppeteer Clique, Coalstoke Gearhulk)
     const exLater = e.op === 'exile' && (RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}).form === 'later';
     { const dl = exLater ? null : ((e.condition && !(e.op === 'destroy' && rdDestroy(e, ctx).form === 'later') && !(e.op === 'bounce' && rdP20(e, ctx).form === 'later') && !(e.op === 'discard' && e.rd && e.rd.condRead) && RB.flow(e.condition, 30))
-        || (!e.condition && e.op !== 'branch' && e.op !== 'modal' && !(e.op === 'bounce' && rdP20(e, ctx).form === 'later') && !(e.rd && e.rd.gy) && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep), /i.exec(String(e.text || '').trim()))
+        || (!e.condition && !ctx.laterNext && e.op !== 'branch' && e.op !== 'modal' && !(e.op === 'bounce' && rdP20(e, ctx).form === 'later') && !(e.rd && e.rd.gy) && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep), /i.exec(String(e.text || '').trim()))
         || ((e.op === 'reanimate' || e.op === 'return_from_gy') && !e.condition && /^(?:end|yourEnd)$/.test(rdGy(e, ctx).delay || '') && rdGy(e, ctx).form !== 'blink' ? ['', rdGy(e, ctx).delay === 'yourEnd' ? 'your' : 'the', 'end step'] : null)
         || ((e.op === 'reanimate' || e.op === 'return_from_gy') && !e.condition && /upkeep/i.test(rdGy(e, ctx).delay || '') && rdGy(e, ctx).form !== 'blink' ? ['', rdGy(e, ctx).delay === 'yourUpkeep' ? 'your' : rdGy(e, ctx).delay === 'ownerUpkeep' ? 'owner' : rdGy(e, ctx).delay === 'tpUpkeep' ? 'tp' : 'the', 'upkeep'] : null)   // P19: "at the beginning of your next upkeep" (Breathkeeper Seraph)   // P19: read/reanimate.js
         || (e.op === 'draw' && e.rd && e.rd.delay ? ['', e.rd.delay.whose, e.rd.delay.when] : null));   // "…draw up to two cards at the beginning of the next turn's upkeep" (Arcane Denial: read/draw.js)

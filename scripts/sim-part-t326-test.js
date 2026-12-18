@@ -18323,5 +18323,22 @@ row('Death or Glory: piles, one exiled, the other returned', () => {
   check('every creature card exiled or returned, both piles non-empty, the Forest stays', bf + ex === 4 && bf > 0 && ex > 0 && fo.zone === 'graveyard', [bf, ex, fo.zone, H.log(/Death or Glory|piles|returns|exile/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Synthetic Destiny: "Exile all creatures you control. At the beginning of the next end step, reveal cards from the top of your library
+// until you reveal that many creature cards, put all creature cards revealed this way onto the battlefield, then shuffle the rest of the
+// revealed cards into your library." (read/reveal.js; effects.js runList 'next end step'))
+console.log('Synthetic Destiny: my Gray Ogre and Memnite exiled; at the end step two creature cards from the library onto the battlefield');
+row('Synthetic Destiny: exile now, the reveal at the next end step', () => {
+  const H = mk({ me: ['Synthetic Destiny', 'Gray Ogre', 'Memnite', 'Hill Giant', 'Ornithopter', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const go = H.put('me:Gray Ogre'), mm = H.put('me:Memnite');
+  const put = ['Hill Giant', 'Forest', 'Ornithopter', 'Forest'].map(n => H.put('me:' + n, 'library'));   // (the last Forest: the draw step's)
+  const lib = g.you.library; for (const o of put) { lib.splice(lib.indexOf(o), 1); lib.unshift(o); }
+  H.settle();
+  let mid = null;
+  H.turn('me', { main1: () => { H.cast('me:Synthetic Destiny', { pool: ['U', 'U', 'C', 'C', 'C', 'C'] }); mid = [go.zone, mm.zone, g.bf.filter(o => g.isCreature(o)).length]; } });
+  check('both exiled at once, nothing back before the end step', mid && mid[0] === 'exile' && mid[1] === 'exile' && mid[2] === 0, mid);
+  const names = g.bf.filter(o => g.isCreature(o)).map(o => o.def.name).sort();
+  check('at the end step: Ornithopter and Hill Giant onto the battlefield, the Forest shuffled back', names.join() === "Hill Giant,Ornithopter" && g.you.library.some(o => o.def.name === "Forest"), [names, H.log(/./, 30).filter(l => !/^.[0-9]. *(?:──|draw|untap)/.test(l))]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
