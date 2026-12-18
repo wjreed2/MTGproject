@@ -19113,5 +19113,23 @@ for (const [r, lbl] of [[0.1, '1-9'], [0.6, '10-19'], [0.99, '20']]) row(`roll $
   if (lbl === '20') check('Forest, Hill Giant, Gray Ogre onto the battlefield; Bolt stays; Journey sacrificed', ['Forest', 'Hill Giant', 'Gray Ogre'].every(n => H.bf('me').some(x => x.startsWith(n))) && ex.includes('Lightning Bolt') && jl.zone === 'graveyard', [H.bf('me'), ex, jl.zone, H.log(/roll|put onto|sacrific/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Showstopping Surprise: choose target creature you control; turn it face up if it's face down; then it deals damage equal to its power to each other creature");
+for (const ai of [true, false]) row(`a face-down Hill Giant: turned face up, 3 damage to each other creature (${ai ? 'AI' : 'person'})`, () => {
+  const H = mk({ me: ['Showstopping Surprise', 'Hill Giant', 'Llanowar Elves'], op: ['Gray Ogre', 'Serra Angel'], op2: [] }, { ai, cards });
+  const g = H.G('me');
+  const hg = H.put('me:Hill Giant'); g.putFaceDown(hg, 'turned'); const le = H.put('me:Llanowar Elves');
+  const go = H.put('op:Gray Ogre'), sa = H.put('op:Serra Angel'); H.settle();
+  H.cast('me:Showstopping Surprise', { pool: ['R', 'R', 'C', 'C', 'C'], aim: ['me:Hill Giant'] });
+  check('Hill Giant face up', !hg.faceDown && hg.zone === 'battlefield', [hg.faceDown, hg.zone, H.log(/face up|Showstopping/i, 4)]);
+  check('3 damage: Gray Ogre and Llanowar Elves die, Serra Angel lives', go.zone === 'graveyard' && le.zone === 'graveyard' && sa.zone === 'battlefield' && sa.damage === 3, [go.zone, le.zone, sa.zone, sa.damage]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a face-up creature: it stays as it is and deals its damage', () => {
+  const H = mk({ me: ['Showstopping Surprise', 'Gray Ogre'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const og = H.put('me:Gray Ogre'), le = H.put('op:Llanowar Elves'); H.settle();
+  H.cast('me:Showstopping Surprise', { pool: ['R', 'R', 'C', 'C', 'C'], aim: ['me:Gray Ogre'] });
+  check('Elves dies to 2', le.zone === 'graveyard' && og.zone === 'battlefield', [le.zone, og.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
