@@ -8766,6 +8766,7 @@ const OPS = {
     // the forms runList acts on itself (shares_type, colour_counter, removed_ctl_token) never reach here
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
     const sub0 = (e.sub || [])[0];
+    if (rd.form === 'sub_repeats') return OPS[sub0.op](g, sub0, ctx);   // T326 (Hypergenesis): the put repeats itself (rd.repeat)
     if (rd.form === 'oversimplify') {                                             // e2 (Oversimplify: read/repeat_for_each.js)
       if (ctx.announcing) return false;
       const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
@@ -14818,7 +14819,7 @@ function putOf(g, e, ctx, rd, f) {
       for (let round = 0; round < 60; round++) {
         let put = 0;
         for (const h of order) {
-          const cands = h.you.hand.filter(o => o.def.isPermanent);
+          const cands = h.you.hand.filter(o => o.def.isPermanent && (!rd.types || rd.types.includes('permanent') || rd.types.some(t => o.def.types.has(t))));   // (T326 Hypergenesis: its types)
           if (!cands.length) continue;
           const one = ((h.pilot.chooseUpTo ? h.pilot.chooseUpTo(h, cands, 1, 'battlefield') : h.pilot.chooseCards(h, cands, 1, 'battlefield')) || []).find(o => cands.includes(o));
           if (!one) continue;

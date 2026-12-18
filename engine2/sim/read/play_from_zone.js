@@ -388,6 +388,12 @@ function classify(e, rd, w, at, def, a) {
   // until no one puts a card onto the battlefield": Show and Tell's put (pool 'each_hand'), one card each in turn order from you,
   // each entering as it is put, round after round until a whole round puts none (rd.repeat)
   if (from === 'hand' && to === 'battlefield' && /^starting with you, each player may put a permanent card from their hand onto the battlefield\. repeat this process until no one puts a card onto the battlefield$/.test(w)) { rd.form = 'put'; rd.pool = 'each_hand'; rd.types = ['permanent']; rd.others = false; rd.anyNum = false; rd.legendary = false; rd.repeat = true; return; }
+  // T326 (Hypergenesis): the same with a list of card types, the data filing the "Repeat this process …" sentence as a repeat around it
+  // (read/repeat_for_each.js sub_repeats runs this once; the rounds are this put's, rd.repeat)
+  { const hm = /^starting with you, each player may put an? ((?:[a-z]+, )+(?:or )?[a-z]+|[a-z]+) card from their hand onto the battlefield$/.exec(w);
+    const ts = hm ? hm[1].replace(/,? or /, ', ').split(', ').map(x => x.trim()) : null;
+    if (from === 'hand' && to === 'battlefield' && ts && ts.every(x => ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'].includes(x)) && lc(at).replace(/\.$/, '').trim() === w + '. repeat this process until no one puts a card onto the battlefield') {
+      rd.form = 'put'; rd.pool = 'each_hand'; rd.types = ts; rd.others = false; rd.anyNum = false; rd.legendary = false; rd.repeat = true; return; } }
   // e2 (Rocco, Street Chef): "each player exiles the top card of their library. Until your next end step, each player may play the
   // card they exiled this way": each card's permission is its owner's (rd.owner: effects.js grants it in the owner's game)
   if (from === 'exile' && who === 'each_player' && /^until your next end step, each player may play the card they exiled this way$/.test(w) && /\beach player exiles the top card of their library\. until your next end step, each player may play the card they exiled this way\b/.test(at)) { rd.form = 'permit'; rd.owner = true; rd.verb = 'play'; rd.dur = 'next_end_step'; return; }

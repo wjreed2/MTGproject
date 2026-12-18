@@ -18601,5 +18601,22 @@ row('Lucius the Eternal: back when the chosen creature leaves', () => {
   check('Hill Giant left: Lucius returns to my battlefield', g.bf.some(x => x.def.name === 'Lucius the Eternal') && !g.you.exile.some(x => x.def.name === 'Lucius the Eternal'), [H.log(/Lucius|returns/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Hypergenesis: "Suspend 3—{1}{G}{G} / Starting with you, each player may put an artifact, creature, enchantment, or land card from
+// their hand onto the battlefield. Repeat this process until no one puts a card onto the battlefield." (read/play_from_zone.js each_hand
+// repeat with types; read/repeat_for_each.js sub_repeats))
+console.log('Hypergenesis: the last time counter comes off: in rounds from me, Hill Giant, Forest (mine), Gray Ogre (op), Ornithopter (op2) enter; Lightning Bolt stays in hand');
+row('Hypergenesis: rounds of puts until no one puts', () => {
+  const H = mk({ me: ['Hypergenesis', 'Hill Giant', 'Forest', 'Lightning Bolt', 'Memnite'], op: ['Gray Ogre'], op2: ['Ornithopter'] }, { ai: true, cards });
+  const g = H.G('me'); const hy = H.put('me:Hypergenesis', 'exile'); hy.counters = Object.assign({}, hy.counters, { time: 1 });
+  const L = g.you.library; const buf = H.put('me:Memnite', 'library'); L.splice(L.indexOf(buf), 1); L.unshift(buf);
+  const mine = ['Hill Giant', 'Forest'].map(n => H.put('me:' + n, 'hand')), bolt = H.put('me:Lightning Bolt', 'hand');
+  const og = H.put('op:Gray Ogre', 'hand'), orn = H.put('op2:Ornithopter', 'hand');
+  H.turn('me', {});
+  check('Hypergenesis cast from suspend', H.log(/Hypergenesis/, 10).length > 0 && hy.zone !== 'exile', [hy.zone, H.log(/Hypergenesis|suspend|time counter/i, 6)]);
+  check('my creature and land entered', mine.every(o => o.zone === 'battlefield'), mine.map(o => o.def.name + ':' + o.zone));
+  check("each opponent's card entered", og.zone === 'battlefield' && orn.zone === 'battlefield', [og.zone, orn.zone, H.log(/puts/, 8)]);
+  check('the instant stays in hand', bolt.zone === 'hand', bolt.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
