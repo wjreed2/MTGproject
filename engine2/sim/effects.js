@@ -17093,7 +17093,7 @@ function runList0(g, list, ctx) {
       // (e2 Craig Boone: an effect the data split off as reflexive (rdReflex) keeps a condition of its own that is not the "when you do":
       // read/branch.js unless_ctl_much)
       const ownCond = x => !!(x.rdReflex && x.condition && RB.kindOf(x.condition) === 'unless_ctl_much');
-      const effs = leaf ? list.slice(list.indexOf(e)).map(x => { if (!reflexLeaf(x)) return x; const c = Object.assign({}, x, { condition: ownCond(x) ? x.condition : null }); COV.alias(c, x); return c; }) : e.sub;
+      const effs = leaf ? list.slice(list.indexOf(e)).map(x => { if (!reflexLeaf(x)) return x; const c = Object.assign({}, x, { condition: ownCond(x) ? x.condition : null }); if (x.rd) Object.defineProperty(c, 'rd', { value: x.rd, enumerable: false, writable: true, configurable: true }); COV.alias(c, x); return c; }) : e.sub;
       const what = String(ctx.abilityText || e.text || '').replace(/^.*?\bwhen (?:you|they|that player) do(?:es)?,\s*/i, '');
       g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${what || 'its reflexive trigger'}`, { effects: effs, carry: Object.assign(carryOf(ctx), { reflexRun: true }), evt: ctx.evt });
       ctx.prevDid = true; any = true; if (leaf) break; continue;

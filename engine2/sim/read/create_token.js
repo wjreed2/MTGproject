@@ -327,7 +327,8 @@ function read(e, a, def, where, ptext, prev, effs) {
   // investigated this way")
   if ((e.target && e.target.who) === 'each_opponent' && /^each opponent may investigate\.?$/i.test(String(e.text || '').trim())) rd.eachMay = 'investigate';
   // ── tapped / tapped and attacking ──
-  const sentence = String(own || pw).replace(/^choose target (?:player|opponent)\. /, '').replace(/^when(?:ever)? [^,]+, (?=(?:you )?creates? )/, '');   // (e2 King of the Oathbreakers: the ability's sentence with its trigger head)   // (T326: Wreck Hunter's folded "choose target player.", effects.js handCountKey)
+  // (e2 Season of the Bold: "{P} — Create a tapped Treasure token.": a Season's pawprint mode, its words after the dash)
+  const sentence = String(own || pw).replace(/^(?:\{p\})+ — /, '').replace(/^choose target (?:player|opponent)\. /, '').replace(/^when(?:ever)? [^,]+, (?=(?:you )?creates? )/, '');   // (e2 King of the Oathbreakers: the ability's sentence with its trigger head)   // (T326: Wreck Hunter's folded "choose target player.", effects.js handCountKey)
   if (/\btapped and attacking\b/.test(sentence + ' ' + ab)) { rd.tapped = true; rd.attacking = /\bfor each opponent\b/.test(sentence) ? 'each_opp' : 'src'; }
   else if (/^(?:then )?(?:you )?creates? (?:an? |\w+ |a number of |that many |x )?tapped\b|\btokens? (?:that are|that'?s) tapped\b/.test(sentence) || /^(?:then )?(?:target opponent|each opponent|each player|its controller|that player|they) creates? (?:an? |\w+ )?tapped\b/.test(sentence)) rd.tapped = true;
   else if (tok && tok.tapped) rd.tapped = true;

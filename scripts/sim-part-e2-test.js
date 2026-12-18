@@ -4921,6 +4921,68 @@ row("Gideon's Sacrifice", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Invasion of New Phyrexia // Teferi Akosa of Zhalfir: −2 emblem (Knights +1/+0 and ward {1}); −3 taps any number, then shuffles a nonland permanent with mana value up to that many");
+row('Teferi Akosa of Zhalfir', () => {
+  const N = 'Invasion of New Phyrexia // Teferi Akosa of Zhalfir';
+  { const H = mk({ me: [N, 'Grizzly Bears', 'Hill Giant'], op: ['Hill Giant', 'Sol Ring'], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    const f = H.put('me:' + N); g.transform(f); f.counters = { loyalty: 4 }; H.settle();
+    H.put('me:Grizzly Bears'); H.put('me:Hill Giant');
+    const hg = H.put('op:Hill Giant'), sr = H.put('op:Sol Ring');
+    check('−3 activated', H.activate('me:Teferi Akosa of Zhalfir', 2, { loyalty: true }) === true, H.log(/Teferi/, 4));
+    check('both creatures tapped', g.bf.filter(o => g.isCreature(o)).every(o => o.tapped), g.bf.map(o => o.def.name + (o.tapped ? '(T)' : '')));
+    check('two tapped: Sol Ring (mana value 1) shuffled away, Hill Giant (4) stays', sr.zone === 'library' && hg.zone === 'battlefield', [sr.zone, hg.zone]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: [N], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), op = H.G('op');
+    const f = H.put('me:' + N); g.transform(f); f.counters = { loyalty: 4 }; H.settle();
+    check('−2 activated: an emblem', H.activate('me:Teferi Akosa of Zhalfir', 1, { loyalty: true }) === true && (g.emblems || []).length === 1, (g.emblems || []).length);
+    const k = g.createToken(require('../engine2/sim').cards.tokenDef({ name: 'Knight', types: 'Creature — Knight', pt: '2/2', colors: ['W', 'U'], abilities_text: 'vigilance' })); H.settle();
+    check('the Knight is 3/2', g.chars(k).power === 3 && g.chars(k).toughness === 2, [g.chars(k).power, g.chars(k).toughness]);
+    H.cast('op:Lightning Bolt', { aim: k, keepTurn: true });
+    check("ward {1} from the emblem: the Bolt's caster pays {1} for the Knight's ward", H.log(/pays \{1\} for Knight's ward/).length === 1, H.log(/ward|Bolt/i, 4));
+    check('no gaps', H.skips().length === 0, H.skips()); }
+});
+
+console.log('Furnace Reins: gain control until end of turn, untap, haste and a granted "deals combat damage: create a Treasure" for the turn');
+row('Furnace Reins', () => {
+  const H = mk({ me: ['Furnace Reins'], op: ['Hill Giant', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  const hg = H.put('op:Hill Giant'); hg.tapped = true; H.put('op:Grizzly Bears');
+  const l0 = op2.you.life;
+  H.turn('me', { main1: () => H.cast('me:Furnace Reins', { aim: hg, keepTurn: true }), attack: [['me:Hill Giant', 'op2']] });
+  check('the borrowed Giant (untapped, hasty) hits op2 for 3', op2.you.life === l0 - 3, [l0, op2.you.life]);
+  check('its granted trigger makes me a Treasure', g.bf.filter(o => o.def.name === 'Treasure').length === 1, H.log(/Treasure|Hill Giant/, 6));
+  check('the Giant goes back to op at end of turn', op.bf.some(o => o.def.name === 'Hill Giant'), op.bf.map(o => o.def.name));
+  const m0 = g.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check("op's own attack later: the grant is gone (no Treasure for op)", g.you.life === m0 - 3 && !op.bf.some(o => o.def.name === 'Treasure'), [m0, g.you.life, op.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Season of the Bold: {P}{P}{P} "until the end of your next turn, whenever you cast a spell, 2 damage to up to one target creature" and {P} tapped Treasures');
+row('Season of the Bold', () => {
+  const H = mk({ me: ['Season of the Bold', 'Memnite', 'Ornithopter', 'Giant Growth'], op: ['Hill Giant', 'Grizzly Bears', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('op:Hill Giant'); const gb = H.put('op:Grizzly Bears'), le = H.put('op:Llanowar Elves');
+  const was = g.pilot.chooseModes; g.pilot.chooseModes = (gg, e, ctx) => { const L = e.modes.legal; if (/Season/.test((ctx && ctx.src && ctx.src.def.name) || '')) return [L.includes(2) ? 2 : 0]; return was.call(g.pilot, gg, e, ctx); };
+  H.cast('me:Season of the Bold');
+  const tr = g.bf.filter(o => o.def.name === 'Treasure');
+  check('{P}{P}{P} + {P} + {P}: two Treasures, both tapped', tr.length === 2 && tr.every(o => o.tapped), tr.map(o => o.tapped));
+  H.cast('me:Memnite');
+  check('a spell this turn: 2 damage kills a 2-toughness creature', gb.zone !== 'battlefield' || le.zone !== 'battlefield', [gb.zone, le.zone]);
+  const T = () => H.log(/Emblem \(Season of the Bold\) triggers/).length;
+  H.turn('op', {}); H.turn('op2', {});
+  let n0 = T();
+  H.turn('me', { main1: () => H.cast('me:Ornithopter', { keepTurn: true }) });
+  check('my next turn: still triggers', T() === n0 + 1, H.log(/Season/, 3));
+  H.turn('op', {}); H.turn('op2', {});
+  n0 = T();
+  H.turn('me', { main1: () => H.cast('me:Giant Growth', { aim: 'me:Memnite', keepTurn: true }) });
+  check('the turn after that: gone', T() === n0, H.log(/Season/, 3));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

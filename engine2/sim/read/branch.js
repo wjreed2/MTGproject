@@ -1826,7 +1826,7 @@ const REFLEX_VERB = {
   draw: /\bdraws?\b/, create_token: /\bcreates?\b/, tap: /\btap\b/, discard: /\bdiscard/, surveil: /\bsurveil/, destroy: /\bdestroy/,
   damage: /\bdeals?\b[^.]*\bdamage\b/, reanimate: /\breturn\b|\bput\b[^.]*\bonto the battlefield\b/, play_from_zone: /\bcast\b|\bplay\b/, return_from_gy: /\breturn\b/, bounce: /\breturn\b/, pump: /\bgets?\b/,
   restriction: /\bcan(?:'|no)t (?:be blocked|block)\b/, grant_keyword: /\bgains?\b/, lose_life: /\bloses?\b/, gain_life: /\bgains?\b[^.]*\blife\b/, remove_counter: /\bremove/, search_library: /\bsearch/,
-  reveal: /\breveals?\b/,
+  reveal: /\breveals?\b/, tuck: /\bshuffle\b[^.]*\binto\b[^.]*\blibrar/,   // e2 (Teferi Akosa of Zhalfir: "Tap … When you do, shuffle target … into its owner's library")
   grant_ability: /\bearthbend (?:\d+|x)\b|\bgains? flashback\b/, fight: /\bfights?\b/,   // T326 day A (Earth Rumble): "Earthbend 2. When you do, … fights …"   // T202: "When you do, that player reveals their hand and you choose …" (Biting-Palm Ninja)
 };
 const WHEN_DO = /\bwhen (?:you|they|that player) do(?:es)?,/;

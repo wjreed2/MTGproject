@@ -38,6 +38,9 @@ function interpretText(text) {
       textCache.set(key, out); return out; } }
   // e2: "noncreature; up to one per opponent" (Welcome to . . .): the count is the effect's scope (up_to, each_opponent), not a quality
   eat(/;\s*up to one (?:per|for each) (?:opponent|player)$/);
+  // e2 (Teferi Akosa of Zhalfir): "mana value X or less, where X is the number of creatures tapped this way": the X (an amount the
+  // effect's reader counts, rd.xAmt) is no quality of the object; eaten before "tapped" below reads it as one
+  if (/\bmana value x or less\b/.test(rest)) eat(/,? where x is the number of [a-z]+ tapped this way$/g, () => true);
   // P35: "with mana value less than or equal to the number of cards in your hand", "power less than or equal to the number of
   // creatures you control" (read first, whole: the words of the count are the amount's, not
   // qualifiers of this filter): the count is an amount read/amount.js reads, counted for the source's controller as it is checked

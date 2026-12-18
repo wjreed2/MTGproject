@@ -979,6 +979,8 @@ class Game {
     // T265: "until your next turn": until this player's next turn begins (its own turns are counted by turnSeq; turnKey also
     // changes on each opponent's turn, so a check made only then saw the emblem alive again after that turn had passed)
     if (em.until === 'next_turn' && em.s0 != null) return (this.turnSeq || 0) === em.s0;
+    // e2 (Season of the Bold): "until the end of your next turn": this turn, the others' turns after it, and the whole of this player's next one
+    if (em.until === 'next_turn_end' && em.s0 != null) return (this.turnSeq || 0) === em.s0 || ((this.turnSeq || 0) === em.s0 + 1 && (T ? T.active === this : true));
     return !(now !== em.t0 && (T ? T.active === this : true) && this.turnKey !== em.k0);
   }
   addEmblem(em, statics) {
