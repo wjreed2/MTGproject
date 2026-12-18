@@ -18093,5 +18093,19 @@ row("Deadeye Tracker: two cards from op's graveyard exiled, then it explores", (
   check('explored: the Forest to hand', f.zone === 'hand', [f.zone, H.log(/explore|reveal/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Courier of Comestibles: "When this creature enters, you may search your library for a Food card, reveal it, put it into your hand,
+// then shuffle. If you don't put a card into your hand this way, create a Food token." (read/keyword.js food 'search'))
+console.log('Courier of Comestibles: Heaped Harvest (a Food card) in the library: to hand, no token; none: a Food token');
+for (const has of [true, false]) row('Courier of Comestibles: ' + (has ? 'a Food card found: to hand' : 'no Food card: a Food token'), () => {
+  const H = mk({ me: ['Courier of Comestibles'].concat(has ? ['Heaped Harvest'] : []), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); let hh = null;
+  if (has) { hh = H.find('me:Heaped Harvest'); if (hh.zone !== 'library') g.move(hh, 'library'); }
+  H.settle();
+  H.cast('me:Courier of Comestibles', { pool: ['G', 'C', 'C', 'C', 'C'] }); H.settle();
+  const food = g.bf.filter(o => o.isToken && o.def.name === 'Food').length;
+  if (has) check('Heaped Harvest to hand, no Food token', hh.zone === 'hand' && food === 0, [hh.zone, food, H.log(/Courier|search|Food/i, 8)]);
+  else check('a Food token', food === 1, [food, g.bf.map(o => o.def.name), H.log(/Courier|search|Food/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

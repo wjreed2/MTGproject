@@ -1337,6 +1337,9 @@ function tokenForms(name, s, def) {
   if (new RegExp('\\bsacrific(?:e|es|ed|ing) ' + NUMWORD + '?\\s?(?:untapped |tapped )?(?:[a-z]+ )?' + N + '\\b').test(s)) out.push('sacrifice');
   // e2 (Skullport Merchant): "Sacrifice another creature or a Treasure": the cost's filter takes either (filter.js interpretText)
   else if (new RegExp('\\bsacrific(?:e|es|ed|ing) (?:another |an? )?(?:creature|artifact|enchantment|land|planeswalker) or an? ' + N + '\\b').test(s)) out.push('sacrifice');
+  // T326 batch K (Courier of Comestibles): "you may search your library for a Food card, reveal it, put it into your hand": a card
+  // with that subtype (search_library's own filter), not a token
+  if (new RegExp('\\bsearch(?:es)? (?:your|their) library for an? ' + noun + ' card\\b').test(s) && tokenAbilityHas(def, a => (a.effects || []).some(e => e && e.op === 'search_library'))) out.push('search');
   if (new RegExp('\\b(?:for each|number of|the number of) (?:[a-z]+ )?' + N + '\\b').test(s)) out.push('count');
   if (new RegExp('\\bif you sacrificed (?:one|two|three|four|five|\\d+) or more ' + N + ' this turn\\b').test(s)) out.push('count');   // e2 (Havengul Laboratory): the trigger's condition (read/branch.js) counts them
   if (new RegExp('\\bif you control (?:\\w+ or more|at least \\w+) ' + N + '\\b').test(s)) out.push('count');
