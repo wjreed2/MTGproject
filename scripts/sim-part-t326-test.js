@@ -17680,5 +17680,18 @@ row('Kindle the Inner Flame: only two Elementals: no flashback', () => {
   H.put('me:Hill Giant'); H.put('me:Air Elemental', 'hand'); H.put('me:Fire Elemental', 'hand'); H.put('me:Kindle the Inner Flame', 'graveyard'); H.settle();
   check('not cast', H.cast('me:Kindle the Inner Flame', { from: 'graveyard', mode: 'flashback', pool: ['R', 'C'] }) === null && g.you.graveyard.some(o => o.def.name === 'Kindle the Inner Flame'));
 });
+// (The Wondrous Wasp: "Wasp's Sting — When ~ enters, tap up to one target creature. It loses all abilities for as long as ~ remains
+// on the battlefield." (read/ability_word.js lineUnread: the loss's own duration, read/restriction.js loses_abilities))
+console.log("The Wondrous Wasp: Serra Angel tapped and without flying or vigilance while the Wasp remains");
+row("The Wondrous Wasp: the target tapped, its abilities gone until the Wasp leaves", () => {
+  const H = mk({ me: ['The Wondrous Wasp'], op: ['Serra Angel'] }, { ai: true, cards });
+  const g = H.G('me'), h = H.G('op'); const sa = H.put('op:Serra Angel'); H.settle();
+  H.cast('me:The Wondrous Wasp', { pool: ['U', 'U', 'U', 'U', 'U'], aim: sa });
+  check('Serra Angel tapped', sa.tapped === true, H.log(/./, 6));
+  check('no flying, no vigilance', !h.hasKw(sa, 'flying') && !h.hasKw(sa, 'vigilance'), H.log(/./, 6));
+  const w = g.bf.find(o => o.def.name === 'The Wondrous Wasp'); g.move(w, 'graveyard'); g.flush(); H.settle();
+  check('the Wasp gone: flying back', h.hasKw(sa, 'flying') && h.hasKw(sa, 'vigilance'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

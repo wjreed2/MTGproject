@@ -123,6 +123,13 @@ function lineUnread(def, word, line) {
     // T97: "You may play that card for as long as it remains exiled" (Valakut Exploration): a play permission's duration, read by
     // read/play_from_zone.js (rd.dur 'exiled'), not a condition
     if (kind === 'as long as' && /^(?:it|they|that card|those cards) remains? exiled$/i.test(words) && /\b(?:play|cast) (?:it|them|that card|those cards) for as long as\b/i.test(body)) continue;
+    // T326 (The Wondrous Wasp: "Wasp's Sting — When ~ enters, tap up to one target creature. It loses all abilities for as long as ~
+    // remains on the battlefield."): the loss's own duration, read with it (read/restriction.js loses_abilities), not a condition
+    if (kind === 'as long as' && /\bloses all abilities for as long as\b/i.test(body) && (/^this creature remains on the battlefield$/i.test(words) || (nameRe && new RegExp('^' + esc(nm) + ' remains on the battlefield$', 'i').test(words)))) {
+      const own = []; const walk = es => { for (const e of es || []) { if (!e) continue; if (e.op === 'restriction' && e.restriction_kind === 'loses_abilities' && /\bfor as long as\b/i.test(String(e.text || ''))) own.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); } };
+      for (const a of def.abilities || []) walk(a && a.effects);
+      if (own.length && own.every(e => e.rd && !e.rd.unread)) continue;
+    }
     let t = (kind === 'activate only if' ? 'if' : kind) + ' ' + words.replace(/ and only (?:once\b.*|as a sorcery|during your turn)$/i, '');
     if (nameRe) t = t.replace(nameRe, 'this creature');
     // T326 (Biophagus: "Genomic Enhancement — {T}: Add one mana of any color. If this mana is spent to cast a creature spell, …"):
