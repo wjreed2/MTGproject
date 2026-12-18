@@ -565,6 +565,9 @@ function whoClauses(t) {
 function whoOther(e, a, leaves) {
   const who = e.target && e.target.who;
   if (!who || !(who === 'controller' || who === 'you' || who === 'owner')) return null;
+  // T326 (Drain Power: "Then that player loses all unspent mana and you add the mana lost this way"): read/add_mana.js drain_lands,
+  // that player's lands tapped and the mana yours ("you add"): the data's own who
+  if (e.op === 'add_mana' && who === 'you') { try { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'add_mana')).read(JSON.parse(JSON.stringify(e)), String(a.text || e.text || '')); if (rd && !rd.unread && rd.colours === 'drain_lands') return null; } catch (_) { /* flagged as before */ } }
   const n = leaves.length;
   const words = e.text && n > 1 ? [String(e.text).toLowerCase()] : whoClauses(n === 1 ? (a.text || e.text) : e.text);
   const V = WHO_VERB[e.op];

@@ -373,5 +373,15 @@ console.log('T38: a delayed bounce set up by a tap for mana is a trigger without
   check('…another delayed action the reader does not set up: still trigger_event', codes(ot, OT).split(',').includes('trigger_event'), codes(ot, OT));
 }
 
+console.log('T39: "you add the mana lost this way" after "that player loses all unspent mana" (who_other)');
+{
+  const DP = 'Target player activates a mana ability of each land they control. Then that player loses all unspent mana and you add the mana lost this way.';
+  const dp = [ab(DP, [{ op: 'tap', target: { who: 'target_player', object: { types: ['land'] } }, text: 'Target player activates a mana ability of each land they control.' }, { op: 'add_mana', target: { who: 'you' }, text: 'Then that player loses all unspent mana and you add the mana lost this way.' }])];
+  check('Drain Power: read/add_mana.js drain_lands, the mana is yours: not who_other', !codes(dp, DP).split(',').includes('who_other'), codes(dp, DP));
+  const OT = 'Target player taps their lands. Then that player adds {G}.';
+  const ot = [ab(OT, [{ op: 'add_mana', target: { who: 'you' }, text: 'Then that player adds {G}.' }])];
+  check('…"that player adds" with the data\'s who you: still who_other', codes(ot, OT).split(',').includes('who_other'), codes(ot, OT));
+}
+
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
