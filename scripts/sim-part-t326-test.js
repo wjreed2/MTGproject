@@ -17897,5 +17897,20 @@ row("Cellar Door: a noncreature bottom card: no Zombie", () => {
   check('no Zombie', !g.bf.some(x => x.def.name === 'Zombie'), g.bf.map(x => x.def.name));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Elfhame Sanctuary: "At the beginning of your upkeep, you may search your library for a basic land card, reveal that card, put
+// it into your hand, then shuffle. If you do, you skip your draw step this turn." (read/skip_step.js: this turn's draw step))
+console.log('Elfhame Sanctuary: upkeep: a Forest from the library to hand, and no draw this turn');
+row('Elfhame Sanctuary: searched in the upkeep: the draw step skipped', () => {
+  const H = mk({ me: ['Elfhame Sanctuary', 'Forest', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Elfhame Sanctuary');
+  const f = H.find('me:Forest'); if (f.zone !== 'library') g.move(f, 'library');
+  H.settle();
+  const lib0 = g.you.library.length;
+  let seen = null;
+  H.turn('me', { main1: () => { seen = { lib: g.you.library.length, forest: f.zone }; } });
+  check('the Forest left the library for hand', !!seen && seen.forest !== 'library', [seen, H.log(/Elfhame|search|skip/i, 8)]);
+  check('no card drawn: the library is one card smaller (the Forest)', !!seen && seen.lib === lib0 - 1, [lib0, seen]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
