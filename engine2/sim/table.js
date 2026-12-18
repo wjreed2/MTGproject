@@ -236,6 +236,17 @@ class Table {
     // T215: "If you would lose the game, instead exile The Golden Throne and your life total becomes 1" (read/replacement.js
     // loseInstead): a permanent its controller controls; a concession is not replaced (104.3a)
     if (!/conced/i.test(String(reason || ''))) { const th = g.bf.find(o => o.def.rdReps && o.def.rdReps.loseInstead && !o.neutered && !o.phasedOut);
+      // T326 (Lich's Mirror): its owner's hand, graveyard and every permanent they own (wherever controlled) into their library, shuffled,
+      // then seven cards drawn and the life total 20 (119.5)
+      if (th && th.def.rdReps.loseInstead.mirror) {
+        const li = th.def.rdReps.loseInstead; this.note(`  ${g.name} would lose the game (${reason}): ${th.def.name} instead`);
+        const owned = [].concat(...this.games.map(h => h.bf.filter(o => (h === g && !(o.stolen && o.stolen.from && o.stolen.from !== g)) || (h !== g && o.stolen && o.stolen.from === g))));
+        for (const o of owned) (o.home || g).move(o, 'library');
+        for (const o of g.you.hand.slice().concat(g.you.graveyard.slice())) g.move(o, 'library');
+        g.shuffle(g.you.library); g.flush && g.flush();
+        g.draw(li.draw); const dl = li.life - g.you.life; if (dl > 0) g.gainLife(dl); else if (dl < 0) g.loseLife(-dl);
+        g.dirty(); return;
+      }
       if (th) { this.note(`  ${g.name} would lose the game (${reason}): ${th.def.name} is exiled instead and their life total becomes ${th.def.rdReps.loseInstead.life}`); g.move(th, 'exile'); const dl = th.def.rdReps.loseInstead.life - g.you.life; if (dl > 0) g.gainLife(dl); else if (dl < 0) g.loseLife(-dl); g.dirty(); return; } }   // (119.5: the difference is gained or lost)
     g.eliminated = true; g.over = true; g.won = false; g.winReason = reason; g.outTurn = this.round;
     this.stack = this.stack.filter(x => x.g !== g); g.queue.length = 0;       // their spells and abilities leave with them

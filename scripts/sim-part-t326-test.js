@@ -18569,5 +18569,22 @@ row('Ms. Marvel: base power equal to the cards in hand until end of turn', () =>
   check('after the turn she has her own power again', g.chars(mm).power === base, [g.chars(mm).power, base]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Lich's Mirror: "If you would lose the game, instead shuffle your hand, your graveyard, and all permanents you own into your library,
+// then draw seven cards and your life total becomes 20." (read/replacement.js lose_instead_mirror; Table#eliminate))
+console.log("Lich's Mirror: at 0 life I don't lose: hand, graveyard and my permanents (the Mirror too) into my library, seven drawn, life 20; the next loss is a loss");
+row("Lich's Mirror: a loss replaced once", () => {
+  const H = mk({ me: ["Lich's Mirror", 'Hill Giant', 'Ornithopter', 'Memnite', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const lm = H.put("me:Lich's Mirror"), hg = H.put('me:Hill Giant'), fo = H.put('me:Forest');
+  const or = H.put('me:Ornithopter', 'hand'), me = H.put('me:Memnite', 'graveyard'); H.settle();
+  const total = g.you.library.length + g.you.hand.length + g.you.graveyard.length + g.bf.filter(o => !o.isToken).length;
+  g.loseLife(g.you.life); H.settle();
+  check('still in the game, life 20', !g.eliminated && g.you.life === 20, [g.eliminated, g.you.life, H.log(/Mirror|lose/i, 4)]);
+  check('seven cards in hand, nothing on the battlefield or in the graveyard', g.you.hand.length === 7 && g.bf.length === 0 && g.you.graveyard.length === 0, [g.you.hand.length, g.bf.map(o => o.def.name), g.you.graveyard.length]);
+  check('every card is in library or hand', g.you.library.length + g.you.hand.length === total, [total, g.you.library.length]);
+  check('the Mirror went with them', lm.zone === 'library' || lm.zone === 'hand' || g.you.library.concat(g.you.hand).some(o => o.def.name === "Lich's Mirror"));
+  g.loseLife(g.you.life); H.settle();
+  check('without the Mirror, the next loss is a loss', g.eliminated, [g.eliminated, g.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
