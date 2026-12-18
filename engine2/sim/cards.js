@@ -1856,14 +1856,15 @@ function keywordTriggers(def) {
     if (!def.kwStub) (def.abilities || []).forEach((a, i) => { if (a && a.kind === 'triggered' && own.test(String(a.text || '').trim())) (def.rdKwSwap || (def.rdKwSwap = new Map())).set(i, null); });
     def.triggers.push({ a: { kind: 'triggered', trigger: { event, subject, controller_scope: 'you' }, effects: [], text }, idx: idx++, check, run, keyword: true });
   };
-  const payOrSacrifice = (g, src, cost, what, kind) => {
+  const payOrSacrifice = (g, src, cost, what, kind, life) => {
     if (src.zone !== 'battlefield') return;
     // T342: what the mana pays for ({ upkeepOf, kind }: "Spend this mana only to pay cumulative upkeep costs", Game spendOnly)
     const on = kind ? { upkeepOf: src, kind } : null;
     let plan = cost ? (g.livePlan ? g.livePlan(cost, null, on) : g.planPay(cost, on)) : null;
     // Live play: the person decides whether to pay (only a live pilot has chooseMayPay).
     if (plan && g.pilot.chooseMayPay && !g.pilot.chooseMayPay(g, { src }, { mana: (cost.generic ? '{' + cost.generic + '}' : '') + cost.pips.map(p => '{' + p + '}').join('') + ' (' + what + ')' })) plan = null;
-    if (plan) { g.pay(plan); g.note(`    pay ${what} for ${src.def.name}`); } else { g.note(`    ${what} not paid`); g.sacrifice(src); }
+    if (plan && life && g.you.life < life) plan = null;   // (T326 batch K: mana and life together, Infernal Darkness: 119.4)
+    if (plan) { g.pay(plan); if (life) g.loseLife(life, { pay: true }); g.note(`    pay ${what}${life ? ' and ' + life + ' life' : ''} for ${src.def.name}`); } else { g.note(`    ${what} not paid`); g.sacrifice(src); }
   };
   // Exalted (702.83): Game#combatPhase puts one trigger per instance on the stack (granted ones too); the card data's own
   // "Exalted" trigger (which pumped the exalted permanent) is dropped.
@@ -2376,7 +2377,8 @@ function keywordTriggers(def) {
       const total = { generic: each.generic * c.age, pips: [], mv: each.mv * c.age };
       for (let i = 0; i < c.age; i++) total.pips.push(...each.pips);
       // Kept while it is cheap: up to two mana a turn.
-      payOrSacrifice(g, s, each.mv > 0 && (g.isHuman || g.pilot.chooseMayPay || total.generic + total.pips.length <= 2) ? total : null, `cumulative upkeep (${total.generic + total.pips.length})`, 'cumulative');
+      const life = rc && rc.lifeEach ? rc.lifeEach * c.age : 0;   // (T326 batch K: "Pay {B} and 1 life", the AI keeps more than 10 life)
+      payOrSacrifice(g, s, each.mv > 0 && (g.isHuman || g.pilot.chooseMayPay || (total.generic + total.pips.length <= 2 && (!life || g.you.life - life > 10))) ? total : null, `cumulative upkeep (${total.generic + total.pips.length})`, 'cumulative', life);
     });
   }
 }

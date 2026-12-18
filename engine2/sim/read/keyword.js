@@ -2273,6 +2273,9 @@ SPECIAL['cumulative upkeep'] = (def, lines) => {
     // of the two, a hybrid pip (mana.js parseCost '{W/U}')
     m = /^cumulative upkeep\s*\{([wubrg])\} or \{([wubrg])\}\.?$/i.exec(t);
     if (m) return { param: null, restriction: null, cost: '{' + m[1].toUpperCase() + '/' + m[2].toUpperCase() + '}', n: 1 };
+    // T326 batch K (Infernal Darkness): "Cumulative upkeep—Pay {B} and 1 life.": both, once for each age counter (cards.js lifeEach)
+    m = /^cumulative upkeep\s*[—–-]\s*pay ((?:\{[wubrgc0-9]\})+) and (\d+) life\.?$/i.exec(t);
+    if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), lifeEach: +m[2], n: 1 };
     m = /^cumulative upkeep\s*[—–-]\s*pay (\d+) life\.?$/i.exec(t);
     if (m) return { param: null, restriction: null, cost: null, life: +m[1], n: 1 };
     // T192: a payment that is an action, once for each age counter (702.24a; cards.js keywordTriggers pays it): act 'sac'

@@ -18046,5 +18046,26 @@ row('Invader Parasite: a land with the exiled land\'s name enters: 2 damage to i
   check('a Forest: op took 2', o.you.life === l0 - 2, [l0, o.you.life, H.log(/Parasite|damage/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Infernal Darkness: "Cumulative upkeep—Pay {B} and 1 life. / If a land is tapped for mana, it produces {B} instead of any other
+// type." (read/keyword.js cumulative upkeep lifeEach; cards.js payOrSacrifice with life))
+console.log('Infernal Darkness: my upkeep: an age counter, {B} and 1 life paid (a Forest taps for {B}); at 1 life: sacrificed');
+row('Infernal Darkness: pays {B} and 1 life for its one age counter', () => {
+  const H = mk({ me: ['Infernal Darkness', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const id = H.put('me:Infernal Darkness'); const f = H.put('me:Forest'); H.settle();
+  const l0 = g.you.life;
+  H.turn('me', { main1: () => {} });
+  check('one age counter, still on the battlefield', id.zone === 'battlefield' && (id.counters.age || 0) === 1, [id.zone, id.counters, H.log(/Infernal|upkeep|age/i, 8)]);
+  check('paid 1 life', g.you.life === l0 - 1, [l0, g.you.life]);
+  check('the Forest paid it ({B} instead of {G})', f.tapped || H.log(/pay cumulative upkeep/i, 30).length > 0, H.log(/pay/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Infernal Darkness: at 1 life it cannot be paid: sacrificed', () => {
+  const H = mk({ me: ['Infernal Darkness', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const id = H.put('me:Infernal Darkness'); H.put('me:Forest'); H.settle();
+  g.you.life = 1;
+  H.turn('me', { main1: () => {} });
+  check('sacrificed, life unchanged', id.zone === 'graveyard' && g.you.life === 1, [id.zone, g.you.life, H.log(/Infernal|upkeep/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
