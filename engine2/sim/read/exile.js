@@ -270,6 +270,10 @@ function classify(e, rd, w, at, def, a) {
     // T288: no put_counter of its own follows (Karn, Scion of Urza's "exile the other with a silver counter on it"): the exile
     // op puts the counter on the cards it exiled (effects.js exile, rd.withCtr)
     else if (ct && !(nx && nx.op === 'put_counter')) rd.withCtr = ct[1]; }
+  // e2 (Rex, Cyber-Hound): "Choose target creature card in a graveyard. Exile it [with a brain counter on it].": "it" is that target,
+  // read as the targeted exile it is
+  { const cm = /(?:^|: )choose target ([a-z]+) card in a graveyard\. exile it\b/.exec(lc(at));
+    if (cm && w === 'exile it' && e.target && e.target.n_targets === 1 && e.target.object && e.target.object.zone === 'graveyard') w = 'exile target ' + cm[1] + ' card from a graveyard'; }
   // T291 detector, narrowed (T298): T288's rd.withCtr reads "exile it with an? X counter on it", but not (a) "on them" and
   // (b) "Its controller may exile it with …" (Livio): the target's CONTROLLER chooses, and the exile op would exile it with no
   // choice (an opponent's creature too). Both stay a gap, never a plain/forced exile.

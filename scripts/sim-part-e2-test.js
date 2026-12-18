@@ -4885,6 +4885,42 @@ row('Nacatl War-Pride', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Rex, Cyber-Hound: pay {E}{E}: exile target creature card in a graveyard with a brain counter on it; Rex has all activated abilities of all cards in exile with brain counters on them');
+row('Rex, Cyber-Hound', () => {
+  const H = mk({ me: ['Rex, Cyber-Hound', 'Plains'], op: ['Prodigal Sorcerer', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const rex = H.put('me:Rex, Cyber-Hound'); const ps = H.put('op:Prodigal Sorcerer'); const hg = H.put('op:Hill Giant'); H.settle(); rex.sick = false;
+  o.move(ps, 'graveyard');
+  check('nothing in exile with a brain counter: no borrowed ability', g.grantedAbilities(rex).length === 0, g.grantedAbilities(rex).length);
+  g.you.pcounters = { energy: 2 };
+  H.activate('me:Rex, Cyber-Hound', 0, { aim: 'op:Prodigal Sorcerer' });
+  check("{E}{E} paid: the Sorcerer (op's graveyard) is exiled with a brain counter", ps.zone === 'exile' && (ps.counters || {}).brain === 1 && (g.you.pcounters.energy || 0) === 0, [ps.zone, ps.counters, H.log(/./, 5)]);
+  const gr = g.grantedAbilities(rex);
+  check('Rex has its activated ability ({T}: 1 damage to any target)', gr.length === 1 && /deals 1 damage to any target/.test(gr[0].a.text), gr.map(r => r.a.text));
+  H.turn('op'); H.turn('me', {}); rex.tapped = false;
+  H.t.active = g; const info = g.activatable(rex, gr[0]);
+  if (info) { g.activate(rex, gr[0], info); H.settle(); }
+  check('activated: Rex taps and deals 1 damage', !!info && rex.tapped && H.log(/1 damage to/).length >= 1, [!!info, rex.tapped, H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Gideon's Sacrifice: choose a creature or planeswalker you control; all damage this turn to you and your permanents is dealt to it instead (if it's still on the battlefield)");
+row("Gideon's Sacrifice", () => {
+  const H = mk({ me: ["Gideon's Sacrifice", 'Craw Wurm', 'Savannah Lions', 'Plains'], op: ['Shock', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const cw = H.put('me:Craw Wurm'), sl = H.put('me:Savannah Lions'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast("me:Gideon's Sacrifice", { keepTurn: true }); H.settle();
+  check('it resolves: I choose the Craw Wurm (not a target)', H.log(/chooses Craw Wurm/).length === 1 && !H.log(/targeting/).length, H.log(/./, 4));
+  const l0 = g.you.life, me = o.opps.find(p => p.game === g);
+  o.damageOpp(me, 3, { src: hg, damage: true }); H.settle();
+  check('3 damage to me: dealt to the Craw Wurm instead', g.you.life === l0 && cw.damage === 3, [g.you.life, l0, cw.damage, H.log(/./, 3)]);
+  H.cast('op:Shock', { aim: 'me:Savannah Lions', keepTurn: true }); H.settle();
+  check('Shock at the Lions: dealt to the Craw Wurm instead (5 in all: it dies); the Lions live', sl.zone === 'battlefield' && cw.zone === 'graveyard', [sl.zone, cw.zone, H.log(/./, 4)]);
+  o.damageOpp(me, 2, { src: hg, damage: true }); H.settle();
+  check('the Wurm gone: damage to me is dealt to me', g.you.life === l0 - 2, [g.you.life, l0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

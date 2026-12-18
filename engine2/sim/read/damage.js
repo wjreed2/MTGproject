@@ -545,7 +545,12 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     const PD = require('./prevent_damage'), sh = PD.readLine(a.text || '', def);
     // (T326: or all of one target source's damage this turn: "All combat damage that would be dealt to you this turn by target
     // unblocked creature is dealt to its controller instead", Mirror Strike)
-    if (sh && sh.redirect && (sh.once || sh.pool || (sh.from && sh.from.target)) && sh.dur === 'turn') {
+    // (e2: or every damage to a group this turn, to a permanent of yours chosen as it resolves: "Choose a creature or planeswalker
+    // you control. All damage that would be dealt this turn to you and permanents you control is dealt to the chosen permanent
+    // instead (if it's still on the battlefield)." (Gideon's Sacrifice): sh.chooseOwn, effects.js; prevent.js redirectTo: none once it is gone)
+    const co = sh && sh.redirect === 'chosen' && !sh.once && !sh.pool && /^choose an? (creature or planeswalker|creature|planeswalker) you control\. all damage that would be dealt this turn to [^.]+ is dealt to the chosen permanent instead(?: \(if it'?s still on the battlefield\))?\.?$/.exec(lc(a.text || '').trim());
+    if (co) { sh.chooseOwn = co[1].split(' or '); if (e.condition && /^if it'?s still on the battlefield$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }
+    if (sh && sh.redirect && (sh.once || sh.pool || (sh.from && sh.from.target) || co) && sh.dur === 'turn') {
       const sib = [];
       (function walk(l) { for (const x of l || []) { if (!x) continue; if (x.op === 'prevent_damage') sib.push(x); walk(x.sub); walk(x.then); walk(x.else); } })(a.effects);
       const pv = sib.map(x => PD.read(x, a, def)).find(r => r && r.form === 'shield' && r.redirect === sh.redirect);

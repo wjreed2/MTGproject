@@ -10239,6 +10239,14 @@ const OPS = {
     if (rd.redirect === 'target') {
       const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(x => (x.home || g).isCreature(x) && legalTarget(g, x, ctx) && (!rd.redirectYou || (x.home || g) === g)), own = all.filter(x => (x.home || g) === g); return g.isHuman ? g.pilot.chooseCreatures(g, all, 1, 'damage', ctx).slice(0, 1) : own.sort((x, y) => g.chars(y).toughness - g.chars(x).toughness).slice(0, 1); });
       if (!ctx.announcing) { if (!o) return false; sh.redirectObj = o; }
+    } else if (rd.redirect === 'chosen' && rd.chooseOwn) {   // e2 (Gideon's Sacrifice; read/damage.js): a creature / planeswalker of yours, chosen as it resolves (not a target)
+      if (!ctx.announcing) {
+        const cands = g.bf.filter(o => !o.phasedOut && rd.chooseOwn.some(t => t === 'creature' ? g.isCreature(o) : g.chars(o).types.has(t)));
+        if (!cands.length) return false;
+        const best = cands.slice().sort((x, y) => (g.isCreature(y) ? g.chars(y).toughness : (y.counters || {}).loyalty || 0) - (g.isCreature(x) ? g.chars(x).toughness : (x.counters || {}).loyalty || 0))[0];
+        const pk = g.isHuman && g.pilot.chooseCreatures ? (g.pilot.chooseCreatures(g, cands, 1, 'protect', ctx) || [])[0] : best;
+        sh.redirectObj = cands.includes(pk) ? pk : best; g.note(`    chooses ${sh.redirectObj.def.name}`);
+      }
     } else if (rd.redirect === 'chosen') { if (!ctx.announcing) { sh.redirectObj = that(); if (!sh.redirectObj) return false; } }
     // T326 (Acolyte's Reward; read/prevent_damage.js then 'damage_aim'): the damage's own target ("any target"), chosen as the
     // spell is cast; dealt that much by prevent.js rider when damage is prevented

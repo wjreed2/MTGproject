@@ -301,6 +301,8 @@ function inheritOf(at, def) {
   if ((x = /^all ([a-z]+) cards in (your graveyard|all graveyards)$/.exec(src)) && words(x[1])) return { zone: 'graveyard', what: x[1], whats: [x[1]], all: x[2] === 'all graveyards' };
   if ((x = /^all (?:([a-z]+) )?cards exiled with (?:it|this (?:creature|artifact|permanent)|~)$/.exec(src)) && (!x[1] || words(x[1]))) return { zone: 'exile', whats: x[1] ? [x[1]] : null };
   if (src === 'the exiled card') return { zone: 'exile', whats: null };
+  // e2 (Rex, Cyber-Hound): "all cards in exile with brain counters on them": any player's exiled card with that counter, however it got there
+  if ((x = /^all cards in exile with ([a-z]+) counters on them$/.exec(src))) return { zone: 'exile', whats: null, counter: x[1] };
   if (src === "creatures you control that don't have the same name as this creature") return { zone: 'battlefield', whats: ['creature'], whose: 'you', notSameName: true };
   if (src === 'each other creature with a +1/+1 counter on it') return { zone: 'battlefield', whats: ['creature'], whose: 'any', other: true, counter: '+1/+1' };
   if (src === 'all creatures your opponents control') return { zone: 'battlefield', whats: ['creature'], whose: 'opp' };   // T190: Drana and Linvala (Game#inheritFrom: the opponents' creatures)
