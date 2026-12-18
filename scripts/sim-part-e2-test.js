@@ -3720,6 +3720,21 @@ row('Truth or Tale', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Whims of the Fates: starting with you, each player makes three piles of their permanents, then sacrifices one pile at random');
+row('Whims of the Fates', () => {
+  const H = mk({ me: ['Whims of the Fates', 'Grizzly Bears', 'Hill Giant', 'Gray Ogre'], op: ['Craw Wurm', 'Serra Angel', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  for (const n of ['Grizzly Bears', 'Hill Giant', 'Gray Ogre']) H.put('me:' + n);
+  const opp = ['Craw Wurm', 'Serra Angel', 'Grizzly Bears'].map(n => H.put('op:' + n));
+  o.pilot.chooseThreePiles = (h, ps) => [[], ps.slice(), []];   // the opponent puts everything in pile 2
+  g.rng = () => 0;                                              // pile 1 for everyone
+  const mine0 = g.bf.filter(x => !x.def.isLand).length;
+  H.cast('me:Whims of the Fates');
+  check('mine: three piles of one, one sacrificed', g.bf.filter(x => !x.def.isLand).length === mine0 - 1, [mine0, g.bf.map(x => x.def.name), H.log(/separates|sacrific/i, 6)]);
+  check("the opponent's pile 1 was empty: nothing lost", opp.every(x => x.zone === 'battlefield'), opp.map(x => x.zone));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

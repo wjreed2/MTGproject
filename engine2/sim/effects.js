@@ -3765,6 +3765,22 @@ const OPS = {
     // e2 (Winnowing, read/sacrifice_forced.js 'winnow'): you choose one creature of each player's; then each player sacrifices
     // the others that share no creature type with that one (a creature with no creature type shares none). The AI keeps the most
     // of its own and the fewest of an opponent's.
+    if (rd.form === 'three_piles') {                                  // e2 (Whims of the Fates: read/sacrifice_forced.js)
+      if (ctx.announcing) return false;
+      const T = g.table, all = T ? T.games.filter(h => h && !h.eliminated) : [g], i0 = Math.max(0, all.indexOf(g));
+      const seats = all.slice(i0).concat(all.slice(0, i0));   // starting with you
+      const own = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || h) === h);
+      // each player separates theirs (a person is asked when the pilot can; the AI spreads them by worth, round-robin)
+      const piles = seats.map(h => { const ps = own(h); let p3 = h.pilot.chooseThreePiles ? h.pilot.chooseThreePiles(h, ps, ctx.src) : null;
+        if (!Array.isArray(p3) || p3.length !== 3) { p3 = [[], [], []]; ps.slice().sort((x, y) => pileValue(h, [y]) - pileValue(h, [x])).forEach((o, k) => p3[k % 3].push(o)); }
+        return p3.map(l => l.filter(o => ps.includes(o))); });
+      let any = false;
+      seats.forEach((h, k) => { const pick = randomPick(g, [0, 1, 2], 1)[0], gone = piles[k][pick].filter(o => o.zone === 'battlefield');
+        g.note(`    ${h.name} separates: ${piles[k].map(l => l.map(o => o.def.name).join(', ') || 'nothing').join(' | ')}; pile ${pick + 1} at random`);
+        for (const o of gone) if ((o.home || h).sacrifice(o)) any = true;
+        if (h !== g && h.flush) h.flush(); });
+      return any;
+    }
     if (rd.form === 'random_repeat') {                                // e2 (Tyrant of Discord: read/sacrifice_forced.js)
       const tp = chosenPlayer(g, e, ctx);
       if (ctx.announcing) return false;
