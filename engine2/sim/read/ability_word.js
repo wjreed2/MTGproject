@@ -130,6 +130,15 @@ function lineUnread(def, word, line) {
       for (const a of def.abilities || []) walk(a && a.effects);
       if (own.length && own.every(e => e.rd && !e.rd.unread)) continue;
     }
+    // T326 (Zygon Infiltrator: "Body-print — … This creature becomes a copy of that creature for as long as that creature remains
+    // tapped."): the copy's own duration (read/copy_permanent.js until 'tapped'), not a condition
+    if (kind === 'as long as' && /^that creature remains tapped$/i.test(words) && /\bbecomes a copy of that creature for as long as that creature remains tapped\b/i.test(body)) {
+      const own = []; for (const a of def.abilities || []) for (const e of (a && a.effects) || []) if (e && e.op === 'clone' && /\bfor as long as that creature remains tapped\b/i.test(String(e.text || ''))) own.push([e, a]);
+      if (own.length && own.every(([e]) => { if (!e.rd) require('./copy_permanent').parse(def); const rd = e.rd; return rd && !rd.unread && rd.until === 'tapped'; })) continue;
+    }
+    // T326 (Clara Oswald: "Impossible Girl — If ~ is your commander, choose a color before the game begins. ~ is the chosen color."):
+    // the pregame choice's own gate (read/choose.js pregame_colour: only a commander is offered it, Game#openingHandActions)
+    if (kind === 'if' && nameRe && new RegExp('^' + esc(nm) + ' is your commander$', 'i').test(words) && (def.statics || []).some(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'choose' && (e.rd || require('./choose').read(e, r.a, def) || {}).form === 'pregame_colour'))) continue;
     let t = (kind === 'activate only if' ? 'if' : kind) + ' ' + words.replace(/ and only (?:once\b.*|as a sorcery|during your turn)$/i, '');
     if (nameRe) t = t.replace(nameRe, 'this creature');
     // T326 (Biophagus: "Genomic Enhancement — {T}: Add one mana of any color. If this mana is spent to cast a creature spell, …"):
@@ -148,6 +157,8 @@ function lineUnread(def, word, line) {
     const searchShuffle = e => { const s = [].concat(e.sub || []); return s.length === 1 && s[0] && s[0].op === 'search_library' && s[0].rd && s[0].rd.shuffle === true && !s[0].rd.unread; };
     if (br.length && /\binstead\b[^.]*,? then shuffle\.?$/i.test(body.trim()) && !/\binstead\b[^.]*,? then (?!shuffle\.?$)/i.test(body.trim()) && br.every(searchShuffle)) { /* one step */ }
     // (T326: a restated first step, read/branch.js insteadOf false: the effect before the branch is that step, Cleansing Meditation)
+    // (T326: the one step's reader runs the effect before the branch after it, read/scry.js thenPrev: Precognitive Perception)
+    else if (br.length && br.every(e => { const s = [].concat(e.sub || []); if (s.length !== 1 || !s[0] || (s[0].op !== 'scry' && s[0].op !== 'surveil')) return false; const ab = (def.abilities || []).find(a => a && (a.effects || []).includes(e)); let r = s[0].rd; if (!r && ab) { try { r = require('./scry').read(s[0], ab, def); } catch (_) { r = null; } } return !!(r && r.thenPrev); })) { /* both steps */ }
     else if (br.length && br.every(e => [].concat(e.sub || []).length < 2) && !br.every(e => RB.insteadOf(e) === false)) return 'instead … then: a step missing in the data: ' + body.slice(0, 80);
   }
   // heroic: "Whenever you cast a spell that targets ~": the cast trigger's (or the becomes-target trigger's) head reader
@@ -343,7 +354,11 @@ function labelOf(def, k) {
   const head = new RegExp('^(?:[\u2022*] *)?' + esc(w) + ' \u2014 ', 'i');
   const named = new RegExp('(?:^|[^a-z])' + esc(w) + '(?![a-z])', 'i');
   const all = linesOf(def);
-  const ls = all.filter(l => named.test(l));
+  // (T326, Typhoid Mary, Fractured: "• Mary — …", "• Typhoid Mary — …", "• Bloody Mary — …": another mode's label holding the
+  // word, and the card's own name in a line ("Whenever Typhoid Mary attacks"), are not this label's)
+  const cn = lc(def.name || '').split(/,| \/\/ /)[0].trim();
+  const elsewhere = l => { const hm = /^(?:[\u2022*] *)?([^\u2014]+?) \u2014 /.exec(l); let r = hm && lc(hm[1]) !== w && /^[\u2022*]/.test(l) ? l.slice(hm[0].length) : l; if (cn && cn.includes(w)) r = lc(r).split(cn).join(' '); return named.test(r); };
+  const ls = all.filter(l => head.test(l) || elsewhere(l));
   if (!ls.length || !ls.every(l => head.test(l))) return no();
   let unread = null;
   const fullKey = s => lc(s).replace(/[^a-z0-9]+/g, ' ').trim();
@@ -354,7 +369,8 @@ function labelOf(def, k) {
       // as it enters, its options static abilities) is not a mode
       // (e2 Murdock's Crusade: "Choose one. If this spell was cast using teamwork, choose both instead." with the modes after it)
       if (!/\bchoose (?:one|two|three|one or more|one or both|any number|up to (?:one|two|three))(?: of them| that hasn't been chosen(?: this turn)?)?(?: at random)? ?—/i.test(String(a.text || ''))
-        && !/\bchoose one\. if this spell was cast using [a-z]+, choose (?:both|two) instead\.?/i.test(String(a.text || ''))) continue;
+        && !/\bchoose one\. if this spell was cast using [a-z]+, choose (?:both|two) instead\.?/i.test(String(a.text || ''))
+        && !/\bchoose one at random\. if [^.]+, you choose one instead\.?/i.test(String(a.text || ''))) continue;   // (T326 Typhoid Mary)
       if (fullKey(a.text).includes(fullKey(w) + ' ' + k)) return true;
     }
     return false; };

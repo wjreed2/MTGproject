@@ -102,12 +102,14 @@ function readWords(s, def, a) {
   // T65: "target Aura or Equipment attached to a creature you control" (Halvar, God of Battle): a wearer of anyone's, on a
   // creature of yours (wOn 'your_creature')
   // T220: the target creature may be named by its creature type ("to target Rebel you control": Barret): hostSub
+  // e2 (Frodo, Determined Hero): "target Equipment you control with mana value 2 or 3": wMv, the wearer's mana values
+  let wMv = null; { const mv = / with mana value (\d+) or (\d+)(?= to )/.exec(s); if (mv && /^attach (?:up to one |any number of )?target (?:equipment|aura|aura or equipment) you control with mana value/.test(s)) { wMv = [+mv[1], +mv[2]]; s = s.replace(mv[0], ''); } }
   if ((m = /^attach (up to one |any number of )?target (equipment|aura|aura or equipment)( you control| attached to a creature you control)? to (?:(up to one )?target (attacking )?([a-z]+)( you control)?|(it|that creature|~|this creature|him|her))$/.exec(s))) {
     const hostSub = m[6] && m[6] !== 'creature' ? m[6] : null;
     if (hostSub && !require('./filter').isSub(hostSub)) return null;
     const host = m[8] ? (m[8] === 'that creature' ? 'that' : m[8] === 'it' ? 'it' : 'self') : 'target';
     const on = m[3] === ' attached to a creature you control';
-    return Object.assign({ form: 'equip_to', wKinds: m[2].split(' or '), wWhose: m[3] && !on ? 'you' : 'any', wOn: on ? 'your_creature' : null, wN: m[1] === 'any number of ' ? Infinity : 1, upToW: !!m[1], host, upTo: !!m[4], whose: m[7] ? 'you' : 'any', hq: m[5] ? 'attacking' : null, may, gen: true }, hostSub ? { hostSub } : {});
+    return Object.assign({ form: 'equip_to', wKinds: m[2].split(' or '), wWhose: m[3] && !on ? 'you' : 'any', wOn: on ? 'your_creature' : null, wN: m[1] === 'any number of ' ? Infinity : 1, upToW: !!m[1], host, upTo: !!m[4], whose: m[7] ? 'you' : 'any', hq: m[5] ? 'attacking' : null, may, gen: true }, hostSub ? { hostSub } : {}, wMv ? { wMv } : {});
   }
   // "you may attach an Equipment you control to it" (Nahiri, the Lithomancer; Goldwardens' Gambit): no target; the creature
   // the ability made or named (form 'eq_to_host')
@@ -119,6 +121,8 @@ function readWords(s, def, a) {
   if (/^for each of those (?:creature )?tokens, (?:you may )?attach an equipment you control to it$/.test(s) && a && (a.effects || []).some(x => x && x.op === 'create_token')) return { form: 'eq_each', may: true };
   // T220: "then you may attach an Equipment you control to ~" (Yuffie): onto the card itself
   if (/^attach an equipment you control to (?:~|this creature)$/.test(s)) return { form: 'eq_to_host', host: 'self', may };
+  // T326: "As this permanent transforms into Curse of Leeches, attach it to a player." (read/replacement.js as_transform)
+  if (/^(?:as (?:this permanent|~) transforms into ~, )?attach it to a player\.?$/.test(s) && a && a.kind === 'replacement' && /^as (?:this permanent|.+?) transforms into [^,]+, attach it to a player\.?$/i.test(String(a.text || ''))) return { form: 'player_choose', wearer: 'self', may: false };
   // a curse that moves on: "attach this Aura to another one of your opponents chosen at random" (Maddening Hex)
   if (/^attach this aura to another one of your opponents chosen at random$/.test(s)) return { form: 'player_random', wearer: 'self', may };
   // "attach [it / this Equipment] to target creature [you control]"

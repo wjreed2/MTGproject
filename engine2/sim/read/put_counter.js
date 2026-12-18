@@ -174,7 +174,8 @@ function walk(effs, a, def, where, ptext, before) {
     if (!e) continue;
     // K8 (Constrictor Sage): "Tap target creature an opponent controls and put a stun counter on it": the data's counter effect
     // has no words and no target count, so nothing was put; it is the same one target as the effect before it
-    if (e.op === 'put_counter' && !e.text && prev && prev.target && prev.target.n_targets === 1 && !prev.target.up_to && e.target && e.target.who === 'any' && !e.target.n_targets
+    // (T326, Zygon Infiltrator: the same with the words "and put a stun counter on it.")
+    if (e.op === 'put_counter' && (!e.text || /^and put an? [^.]*?counters? on it\.?$/i.test(String(e.text).trim())) && prev && prev.target && prev.target.n_targets === 1 && !prev.target.up_to && e.target && e.target.who === 'any' && !e.target.n_targets
       && JSON.stringify(e.target.object || null) === JSON.stringify(prev.target.object || null) && /\band put an? [^.]*?counters? on it\b/i.test(String((a && a.text) || ''))) e.target.n_targets = 1;
     if (e.op === 'put_counter') read(e, a, def, where, ptext, prev);
     const before = prev; prev = e;
@@ -201,6 +202,9 @@ function read(e, a, def, where, ptext, prev) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = e.rd = { key, form: 'put', kind: null };
   const t0 = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
+  // T326 (Aegis of the Legion: "Whenever equipped creature mentors a creature, put a shield counter on that creature."): the
+  // mentored creature (the 'mentors' event's object), not a target (effects.js put_counter evt_obj)
+  if (a && a.kind === 'triggered' && /^whenever equipped creature mentors a creature, put an? [a-z0-9+\/-]+ counter on that creature\.?$/.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim())) { rd.form = 'evt_obj'; rd.kind = lc(e.counter_kind); return rd; }
   // T326 (Centaur of Attention): "roll five six-sided dice and store those results on it" (o.storedDice, no counter) and "you may reroll
   // any number of this creature's stored results" (effects.js put_counter store_dice / reroll_stored; read/amount.js storedMode)
   { const m = /^roll (one|two|three|four|five|six|\d+) six-sided dice and store those results on it$/.exec(t0);

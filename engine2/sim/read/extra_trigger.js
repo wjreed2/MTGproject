@@ -100,6 +100,13 @@ function readWords(a, e, def) {
 /** e.rd for one extra_trigger effect: { st } or { unread }. */
 function read(e, a, def) {
   if (e.rd && e.rd.part === 'extra_trigger') return e.rd;
+  // T326 (Lwaxana Troi, Charming Guest): "{2}, {T}: Choose another target creature you control. For as long as ~ remains tapped, if a
+  // triggered ability of that creature triggers, that ability triggers an additional time.": the target's triggers, while this source stays
+  // tapped (effects.js extra_trigger 'tapped_target': obj.trigExtraWhile; Game#tapLinkExtra); the condition is that duration (condRead)
+  { const nm = def && def.name ? lc(def.name).split(' // ')[0] : '', sh = nm.split(', ')[0];
+    const at = nm ? lc(a && a.text).split(nm).join('~').split(sh).join('~') : '';
+    if (a && a.kind === 'activated' && e.target && e.target.n_targets === 1 && /:\s*choose another target creature you control\. for as long as ~ remains tapped, if a triggered ability of that creature triggers, that ability triggers an additional time\.?$/.test(at)) {
+      e.rd = { part: 'extra_trigger', form: 'tapped_target', condRead: true }; return e.rd; } }
   const r = readWords(a, e, def);
   e.rd = Object.assign({ part: 'extra_trigger' }, r);
   return e.rd;

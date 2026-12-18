@@ -92,6 +92,7 @@ function cardFacts(def) {
     marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bleaves the battlefield, each player returns to (?:the battlefield|their hand) all cards they own exiled with it\b|\b(?:all|each) (?:(?:permanent|creature|artifact|enchantment|land|instant|sorcery) )?cards? exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b|\bif (?:a card is|there are (?:[a-z0-9]+ or more )?cards) exiled with it\b|\bput an? (?:[a-z]+ )?card exiled with it into its owner'?s graveyard\b|\bas long as a card exiled with it has [a-z ]+\b|\bleaves the battlefield, the exiled card'?s owner may cast that card\b|\b(?:dies|leaves the battlefield), put the cards exiled with it into their owners?'?s?'? hands?\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
     // (T291: "…return the exiled card to its owner's hand" (Mesmeric Fiend, Angel of Serenity): the same link, to the hand)
     link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to (?:the battlefield under (?:its|their) owner'?s'? control|(?:its|their) owners?'?s?'? hands?)\b/.test(dt)
+      || /\bwhen this [a-z]+ leaves the battlefield, put the exiled cards? onto the battlefield under (?:its|their) owner'?s'? control\b/.test(dt)   // (T326, Savior of Ollenbock)
       || /\breturn that card to the battlefield under its owner'?s control when this [a-z]+ leaves the battlefield\b/.test(dt) ? 'return'   // (T326 batch 11: Portcullis, the head after the words)
       : /\bwhen this [a-z]+ leaves the battlefield, the exiled card'?s owner (?:creates|manifests dread)\b/.test(dt) ? 'owner_creates' : null,   // (T202: "manifests dread", Unidentified Hovership)
   };
@@ -298,6 +299,9 @@ function classify(e, rd, w, at, def, a) {
     if (m5 && !lc(e.text) && f.or_self && nx && nx.op === 'exile' && nx.target && nx.target.who === 'each_player' && nx.target.object && nx.target.object.all && nx.target.object.zone === 'graveyard') return set('it', { it: 'self', alsoBattlefield: true }); }
   // T326 (Diabolic Servitude: "When this enchantment leaves the battlefield, exile the creature put onto the battlefield with this
   // enchantment."): the one its own return put there this time on the battlefield (effects.js reanimate putWith; read/trigger_leave.js linked)
+  // T326 (Coffin Queen): "When this creature becomes untapped or you lose control of this creature, exile that creature.": the creature its
+  // own activated return put onto the battlefield (the data's "that creature (put onto the battlefield with this ability)")
+  if (/^exile that creature$/.test(w) && f && /^that creature \(put onto the battlefield with this ability\)$/.test(lc(f.text || '')) && a && a.trigger && /^(?:becomes_untapped|state_trigger)$/.test(String(a.trigger.event || ''))) return set('put_with', {});
   if (/^exile the creature put onto the battlefield with (?:this (?:enchantment|artifact|creature|permanent)|~)$/.test(w) && a && a.trigger && /^(?:leaves_battlefield|ltb|leave_battlefield)$/.test(String(a.trigger.event || ''))) return set('put_with', {});
   // T326 (Diabolic Servitude: "… dies, exile it and return this enchantment to its owner's hand"): the return is the bounce filed
   // beside this exile (read/bounce.js self); this step is the exile of the card that died
@@ -379,7 +383,7 @@ function classify(e, rd, w, at, def, a) {
       const n = rd.n || (nm ? num(nm[1]) : nn ? num(nn[1]) : 1);
       // T323: "target creatures from the battlefield and/or creature cards from graveyards" (Angel of Serenity): each target is
       // a creature on the battlefield or a creature card in a graveyard (rd.bfToo; before, only graveyards were looked at)
-      return set('gy_target', Object.assign({ gy, n: n || 1, nX: !!(nm && nm[1] === 'x') || !!(nn && nn[1] === 'x'), anyNumber: /\bany number of target\b/.test(w) }, /\btarget [a-z ]*creatures? from the battlefield and\/or creature cards? from graveyards\b/.test(w) ? { bfToo: true } : {}));
+      return set('gy_target', Object.assign({ gy, n: n || 1, nX: !!(nm && nm[1] === 'x') || !!(nn && nn[1] === 'x'), anyNumber: /\bany number of target\b/.test(w) }, (/\btarget [a-z ]*creatures? from the battlefield and\/or creature cards? from graveyards\b/.test(w) || /\btarget creature from the battlefield or creature card from a graveyard\b/.test(w)) ? { bfToo: true } : {}));
     } }
 
   // cascade's and discover's own reminder text (702.85a, 701.57a): the keyword does the exiling and the casting itself
@@ -396,6 +400,9 @@ function classify(e, rd, w, at, def, a) {
         return set('by', { by: 'discover', runs: true, n: +dm[1] });
       }
     } }
+  // T326 (Hurl into History: "Counter target artifact or creature spell. Discover X, where X is that spell's mana value."): the
+  // keyword filed as an exile from the library; this exile runs the discover (effects.js rd.runs) with X the countered spell's
+  if (/^discover x, where x is that spell'?s mana value$/.test(w.trim()) && a && Array.isArray(a.effects) && a.effects.indexOf(e) > 0 && a.effects[a.effects.indexOf(e) - 1].op === 'counter_spell' && e.n && e.n.kind === 'variable') return set('by', { by: 'discover', runs: true, n: 'x' });
   if (/\buntil you exile a nonland card (?:that costs less|with (?:lesser )?mana value)\b/.test(w)) return set('by', { by: /costs less/.test(w) ? 'cascade' : 'discover' });
 
   // T322 (silent-fault class): "Exile that card [with three time counters on it] [and put the rest on the bottom of your library in
@@ -446,7 +453,7 @@ function classify(e, rd, w, at, def, a) {
     if (/\beach of those opponents'? libraries\b/.test(w) && /\bdeals? (?:combat )?damage to (?:your opponents|one or more (?:of your )?opponents)\b/.test(at)) whose = 'damaged';
     const look = /exile one of them/.test(w) ? (num((/\bthe top (\w+) cards\b/.exec(at) || [])[1]) || 4) : null;
     // (T2: "Exile all cards from target player's library", Jace, the Mind Sculptor's -12: every card, not one)
-    const all = /^(?:then )?(?:you may )?exile all (?:the )?cards from (?:your|their|target (?:player|opponent)'?s|that player'?s|each (?:player|opponent)'?s) library$/.test(w) || undefined;
+    const all = /^(?:then )?(?:you may )?exile all (?:the )?cards from (?:your|their|target (?:player|opponent)'?s|that player'?s|each (?:player|opponent)'?s) library$/.test(w) || /^that player exiles all cards from their library$/.test(w) || undefined;   // (T326, Thought Lash)
     // T6: "… until that player has exiled cards with total mana value 20 or greater" (Tasha's Hideous Laughter): `untilMv`, per player
     // (T23: "until you exile cards with total mana value 4 or greater", Improvisation Capstone: the same, the data files it as the condition)
     // (T56: "until they have exiled cards with total mana value 5 or greater this way", Dream Harvest: the same, said of each opponent)

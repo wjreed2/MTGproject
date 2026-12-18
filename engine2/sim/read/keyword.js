@@ -10,7 +10,7 @@
 // soulshift 4": two). A number that is not a plain digit ("soulshift X, where X is …") is unread. The code that runs them
 // (cards.js keywordTriggers, Game#_entered) reads rd.param / rd.n only.
 
-const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'phasing', 'soulshift', 'renown', 'fading', 'exploit',
+const DONE = ['recover', 'flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'phasing', 'soulshift', 'renown', 'fading', 'exploit',
   // P40
   'compleated', 'riot', 'ravenous', 'fabricate', 'backup', 'mobilize', 'squad', 'offspring', 'outlast', 'partner with', 'plot', 'station',
   // P38b: the evergreen and combat keywords (plain; hexproof from <qualities>)
@@ -23,7 +23,7 @@ const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'ph
   // P40b
   'role token', 'craft',
   // P46: the keyword actions (SPECIAL actionKw)
-  'mill', 'scry', 'surveil',
+  'mill', 'scry', 'surveil', 'fateseal',
   // P55: toxic N (702.164; NUMBERED)
   'toxic',
   // P55e: exalted (702.83), shroud (702.18), storm (702.40), exert (701.43)
@@ -818,6 +818,9 @@ SPECIAL.waterbend = (def, lines) => {
     }
     if (/^ward—waterbend \{\d+\}\.?$/i.test(l)) { forms.push('ward'); continue; }
     if (/\bunless you waterbend \{\d+\}\.?$/i.test(l)) { forms.push('unless'); continue; }
+    // T326 (Ruinous Waterbending): "As an additional cost to cast this spell, you may waterbend {N}." (read/cost.js opt_kw waterbend:
+    // Game#cast pays it with Game#payWaterbend as the spell is cast, 601.2h)
+    if (/^as an additional cost to cast this spell, you may waterbend \{\d+\}\.?$/i.test(l) && (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'opt_kw' && r.act === 'waterbend'; })) { forms.push('opt_cost'); continue; }
     return { unread: l };
   }
   return { param: null, restriction: null, cost: null, n: 1, forms };
@@ -874,6 +877,8 @@ SPECIAL.behold = (def, lines) => {
     if (/\byou may behold (?:a|an) [a-z]+\. if you do\b/i.test(l) && !/\bbeh[oe]ld\b[^.]*\bbeh[oe]ld\b/i.test(l.replace(/you may behold/i, '')) && hasBeholdMay(def)) continue;
     // e2 (Dispelling Exhale): a line that only asks whether one was beheld ("If a Dragon was beheld, …": read/branch.js, the effect's own reading)
     if (/\bif an? [a-z]+ was beheld\b/i.test(l) && !/\bbehold\b/i.test(l)) continue;
+    // T326 (Molten Exhale): flash for beholding (read/restriction.js timingCard flashBehold, the cast_timing entry's own reading)
+    if (/^you may cast this spell as though it had flash if you behold an? [a-z]+ as an additional cost to cast it\b/i.test(l) && (def.restrictions || []).some(r => r.kind === 'cast_timing' && (require('./restriction').cardRead(r, def) || {}).flashBehold)) continue;
     if (/^flashback\b/i.test(l)) { const fb = require('../cards').parseOptCost(l.replace(/^flashback\s*[—–-]?\s*/i, '')); if (fb && fb.parts.some(p => p.kind === 'behold')) continue; return { unread: l }; }
     if (!RC.BEHOLD.test(l)) return { unread: l };
     if (!(def.additional || []).some(ac => RC.BEHOLD.test(String(ac.text || '').trim()))) return { unread: l };
@@ -1124,6 +1129,17 @@ SPECIAL.bargain = (def, lines) => {
   return Object.assign(r, { cut });
 };
 SPECIAL.mill = actionKw('mill'); SPECIAL.scry = actionKw('scry'); SPECIAL.surveil = actionKw('surveil');
+// T326 (Mesmeric Sliver): the keyword action fateseal (701.29): read when every look the data files under it ("fateseal N: look at the
+// top … of an opponent's library", in a granted ability too) is read (read/reveal.js), and the tuck beside it
+SPECIAL.fateseal = (def) => {
+  const { listOf } = require('./clauses'); let n = 0;
+  const walk = (a, effs) => { for (const e of listOf(effs, [])) { if (!e) continue;
+    if (e.op === 'look_at' && /^fateseal /i.test(String(e.text || ''))) { const rd = e.rd || require('./look_at').read(e, a, def); if (!rd || rd.unread) return { unread: String(e.text) }; n++; }
+    if (e.sub) { const r = walk(a, e.sub); if (r) return r; } } return null; };
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec); if (!a) continue; const r = walk(a, a.effects); if (r) return r; }
+  return n ? { param: null, restriction: null, cost: null, n } : { unread: 'fateseal with no look in the data' };
+};
 SPECIAL['role token'] = (def, lines) => {
   const roles = [];
   for (const l of lines) for (const s of l.split(/(?<=[.!])\s+/)) {
@@ -1183,6 +1199,9 @@ function ownRecord(def, a) {
   // K3: the data's own spelled-out copy of a read extort / myriad / mentor / living weapon (the rules' record runs instead:
   // cards.js keywordTriggers, Game#combatPhase, Game#_entered)
   if (def && def.keywords && def.keywords.has && a && a.kind === 'triggered') for (const k of ['extort', 'myriad', 'mentor', 'living weapon']) if (def.keywords.has(k) && new RegExp('^' + k + '\\b', 'i').test(String(a.text || '').trim()) && kw(def, k)) return true;
+  // T326 (Lukka, Bound to Ruin): the data's spelled-out compleated replacement ("Compleated" + "If life was paid, this planeswalker
+  // enters with two fewer loyalty counters"): Game#_entered runs the keyword's (obj.phyLife, 702.150a)
+  if (def && a && a.kind === 'replacement' && /^compleated\b/i.test(String(a.text || '').trim()) && kw(def, 'compleated') && (a.effects || []).every(x => x && x.op === 'remove_counter')) return true;
   // T326 (Arcane Heist): the data's spelled-out cipher trigger ("Cipher (Then you may exile this spell card encoded on a creature you
   // control. Whenever that creature deals combat damage …)"): cards.js spliceCipherCasualty drops it and def.cipher runs the keyword's own
   if (def && def.cipher && a && a.kind === 'triggered' && /^cipher\b/i.test(String(a.text || '').trim())) return true;
@@ -2072,6 +2091,19 @@ DONE.push('power-up');
 // K4: prepared (722.3a): "~ enters prepared" (cards.js def.entersPrepared; read/replacement.js 'by'), "~ becomes prepared" read by
 // read/grant_keyword.js form 'prepared' on the card itself (effects.js: only a card with a prepare spell, not already
 // prepared). Unread: "target creature becomes [un]prepared" (another creature's designation) and any other line.
+// T326: recover (702.59): "Recover—<cost>" (Garza's Assassin, Grim Harvest): rd.recover { mana, life, half } the cost read; the
+// data's trigger (cards.js: a 'dies' trigger that works from the graveyard) is run whole by effects.js recoverRun: pay the cost,
+// the card to its owner's hand, else exiled. A cost other than mana and / or life is unread.
+SPECIAL.recover = (def, lines) => {
+  const ls = lines.map(l => l.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()).filter((l, i, a) => /^recover\b/i.test(l) && a.indexOf(l) === i);
+  if (ls.length !== 1) return { unread: ls[0] || '(no printed line)' };
+  const c = ls[0].replace(/^recover\s*[\u2014—-]\s*|^recover\s+(?=\{)/i, '').replace(/\.$/, '').trim().toLowerCase();
+  let m, rc = null;
+  if ((m = /^((?:\{[0-9wubrgcx]+\})+)$/.exec(c)) && !/\{x\}/.test(c)) rc = { mana: m[1].toUpperCase() };
+  else if (/^pay half your life, rounded up$/.test(c)) rc = { half: true };
+  else if ((m = /^pay (\d+) life$/.exec(c))) rc = { life: +m[1] };
+  return rc ? { param: null, restriction: null, cost: c, recover: rc, n: 1 } : { unread: ls[0] };
+};
 SPECIAL.prepared = (def, lines) => {
   const ls0 = lines.map(l => l.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()).filter((l, i, a) => /\bprepared\b/i.test(l) && a.indexOf(l) === i);
   // T8: a line that is two printed lines run together (Stensian Sanguinist's data) is not a second "becomes prepared"
@@ -2091,7 +2123,8 @@ SPECIAL.prepared = (def, lines) => {
     else if (e.op === 'transform_flip' && def.prepDef && /^(?:it|this creature|~) becomes prepared(?:\.?$|\. while it'?s prepared, you may cast a copy of its spell\. doing so unprepares it\.?$| \(while prepared, you may cast a copy of its spell; doing so unprepares it\)\.?$)/i.test(String(e.text || '').trim())) { e.rdPrep = true; self++; }
   }
   let need = 0;
-  for (const l of ls) {
+  for (const l0 of ls) {
+    const l = l0.replace(/\. activate only as a sorcery\.?$/i, '.');   // (T326 Lluwen: the activated ability's timing is read/activated.js's)
     // T39: "Target creature becomes prepared." read by read/grant_keyword.js (rd.target; effects.js prepares the target)
     if (/^(?:\{[^}]+\}(?:, )?)+: target creature becomes prepared\.?$/i.test(l) && recs.some(r => ((r.a || r).effects || []).some(e => e && e.op === 'grant_keyword' && (() => { try { const x = e.rd || require('./grant_keyword').read(e, r.a || r, def); return x && x.form === 'prepared' && x.target; } catch (_) { return false; } })()))) continue;
     if (/\btarget creature becomes (?:un)?prepared\b|\bunprepared\b/i.test(l)) return { unread: l };
@@ -2206,7 +2239,14 @@ function kwActLines(name) {
         const optEv = (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'opt_kw' && r.act === 'evidence'; });
         if (optEv && /^as an additional cost to cast this spell, you may collect evidence \d+\.?$/.test(t)) continue;
         if (optEv && !/\bcollect evidence\b/.test(t.replace(/\bif evidence was collected\b/g, '')) && /\bif evidence was collected\b/.test(t)) continue;
+        // T326 (Conspiracy Unraveler): "You may collect evidence N rather than pay the mana cost for spells you cast." (read/cost.js
+        // by 'granted' evidence: Game#grantedAlts)
+        if (/^you may collect evidence \d+ rather than pay the mana cost for spells you cast\b/.test(t) && (def.statics || []).some(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'cost_reduction' && (require('./cost').read(e, r.a, def) || {}).evidence))) continue;
       }
+      // T326 (Corpseberry Cultivator): "whenever you forage, …" (read/trigger_gains_ability_word_bonus.js hears 'forages') and a lone
+      // "<head>, you may forage." the data files as a modal (read/modal.js 'kwact')
+      if (name === 'forage' && /^whenever you forage, /.test(t)) continue;
+      if (name === 'forage' && /(?:^|, )you may forage\.?(?: \([^)]*\))?\.?$/.test(t)) { const ms = []; const w2 = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'modal' && /^you may forage\.?$/i.test(String(e.text || '').trim())) ms.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) w2([].concat(e[k])); } }; for (const r of def.triggers || []) w2(r.a && r.a.effects); if (ms.length) continue; }
       const m = new RegExp('\\byou may (?:exile it and )?(' + word + '(?: (\\d+))?)\\. (?:if|when) you do\\b').exec(t);   // (T326: Lamplight Phoenix's "exile it and")
       if (m && !/\bevidence was collected\b|\bwhenever you (?:forage|collect evidence)\b/.test(t)) {
         RB = RB || require('./branch');

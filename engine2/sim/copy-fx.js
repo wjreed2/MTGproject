@@ -77,4 +77,6 @@ function endStep(g) {
 
 /** e2 (Assimilation Aegis): "for as long as this Equipment remains attached to it": ends once it is not (left, or moved on). */
 const endUnattached = g => sweep(g, x => !!(x.until && x.until.attachedBy) && (x.until.attachedBy.zone !== 'battlefield' || (x.until.attachedBy.bfEntries || 0) !== x.until.entry || x.until.attachedBy.attachedTo !== x.until.host));
-module.exports = { apply, end, sweep, endTurn, endNextTurn, endStep, endUnattached };
+/** T326 (Zygon Infiltrator): "for as long as that creature remains tapped": ends once it untaps or leaves the battlefield. */
+const endUntapped = g => sweep(g, x => !!(x.until && x.until.tappedOf) && (x.until.tappedOf.zone !== 'battlefield' || (x.until.tappedOf.bfEntries || 0) !== x.until.entry || !x.until.tappedOf.tapped));
+module.exports = { apply, end, sweep, endTurn, endNextTurn, endStep, endUnattached, endUntapped };

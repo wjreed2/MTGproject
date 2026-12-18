@@ -562,7 +562,8 @@ function readWith(a, line, selfName) {
   rd.sacN = rd.parts.some(p => p.k === 'sac_n');
   // Timing the engine has no step for (there is no end-of-combat step and no combat-damage boundary in Table): unread.
   // (T326: the end of combat step is one: Game#combatPhase opens its priority when a seat has such an ability, Game#actTimingWhy)
-  if (rd.t.beforeDamage || rd.t.beforeEndCombat) bad.push('activate only ' + (rd.t.beforeDamage ? 'before the combat damage step' : 'before the end of combat step'));
+  // (T326: "before the combat damage step" (Angus Mackenzie) is read: Game#actTimingWhy refuses it from the combat damage step on)
+  if (rd.t.beforeEndCombat) bad.push('activate only before the end of combat step');
   // (P11b) "Tap X untapped …" on a mana ability (Hazel of the Rootbloom) is not a plain mana source; an X that must match a target's
   // mana value (Resonance Technician: "…spell you control with mana value X") is not chosen to fit it: both unread.
   // (T342: a mana ability that adds X mana, "Tap X untapped tokens you control: Add X mana …" (Hazel), is one Game#sources option per X

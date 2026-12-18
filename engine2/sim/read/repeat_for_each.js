@@ -58,6 +58,17 @@ function readWords(s, e, a, kind, def) {
   // e2 (Topography Tracker): "instead it explores, then it explores again": the explore replacement (read/explore.js TWICE;
   // effects.js explore doubles each explore)
   if (require('./explore').TWICE.test(String((a && a.text) || '').trim())) return { form: 'by', by: 'explore' };
+  // T326 (Izzet Staticaster: "{T}: This creature deals 1 damage to target creature and each other creature with the same name as that
+  // creature."): the damage again to each other creature named as the target of the damage before it (effects.js same_name_dmg)
+  if (sub.length === 1 && sub0.op === 'damage' && sub0.n && sub0.n.kind === 'fixed' && !sub0.target && /^and each other creature with the same name as that creature$/.test(s) && a && Array.isArray(a.effects)) {
+    const prev = a.effects[a.effects.indexOf(e) - 1];
+    if (prev && prev.op === 'damage' && prev.target && prev.target.n_targets === 1 && prev.target.object && (prev.target.object.types || []).join() === 'creature') {
+      try { Object.defineProperty(sub0, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+      return { form: 'same_name_dmg', n: sub0.n.value };
+    } }
+  // T326 (Hypergenesis): "… each player may put … from their hand onto the battlefield. Repeat this process until no one puts a card onto
+  // the battlefield.": the put does its own rounds (read/play_from_zone.js rd.repeat); this runs it once (effects.js sub_repeats)
+  if (sub.length === 1 && sub0.op === 'play_from_zone' && /^repeat this process until no one puts a card onto the battlefield$/.test(s)) return { form: 'sub_repeats' };
   // e2 (Oversimplify): "Exile all creatures. Each player creates a 0/0 green and blue Fractal creature token and puts a number of
   // +1/+1 counters on it equal to the total power of creatures they controlled that were exiled this way.": one reading of both
   // sentences (effects.js 'oversimplify': each player's total, last known power as they left, 608.2h); the exile before it and
@@ -155,6 +166,11 @@ function readWords(s, e, a, kind, def) {
   if ((m = /^as many times as you choose, you may pay (\w+) life, put those cards on the bottom of your library in any order, then look at the top (\w+) cards of your library$/.exec(s)) && a && (a.effects || []).some(x => x && x.op === 'look_at' && x !== e)) {
     const N = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }, life = N[m[1]] || +m[1], n = N[m[2]] || +m[2];
     if (life > 0 && n > 0) return { form: 'pay_look', life, n }; }
+  // T326 (Quarantine Field): "When this enchantment enters, for each isolation counter on it, exile up to one target nonland permanent
+  // an opponent controls until this enchantment leaves the battlefield": the sub once per counter on the source as it goes on the
+  // stack, each its own target, no permanent chosen twice (effects.js 'per_counter'); the sub's own reader reads the rest
+  if ((m = /^for each ([a-z0-9+\/-]+) counter on (?:it|this [a-z]+|~), (?:exile|destroy|tap) up to one target [a-z ,-]+$|^for each ([a-z0-9+\/-]+) counter on (?:it|this [a-z]+|~), exile up to one target [a-z ,-]+ until (?:this [a-z]+|~) leaves the battlefield$/.exec(s))
+    && sub.length === 1 && ['exile', 'destroy', 'tap'].includes(sub0.op) && sub0.target && sub0.target.object && sub0.target.up_to && (sub0.target.n_targets || 1) === 1) return { form: 'per_counter', kind: m[1] || m[2] };
   // T29 (Demonic Junker): "for each player, destroy up to one target creature that player controls": one destroy with a target
   // per player, all chosen as it goes on the stack (read/destroy.js form per_player, Dismantling Wave's), run once
   if (/^for each (?:player|opponent), destroy up to one target [a-z ]+? that player controls$/.test(s) && sub.length === 1 && sub0.op === 'destroy' && !sub0.text && sub0.target && sub0.target.up_to && sub0.target.n_targets === 1) return { form: 'once' };
@@ -346,6 +362,12 @@ function readWords(s, e, a, kind, def) {
     if (m3 && sub.length === 1 && sub0.op === OPF[m3[1][0]] && sub0.target && sub0.target.up_to && sub0.target.object && (sub0.target.n_targets || 1) === 1
       && (sub0.op !== 'clone' || (() => { const c = Object.assign({}, sub0, { text: s.replace(/^for each opponent, /, '') }); delete c.rd; let r = null; try { r = require('./copy_permanent').read(c, a, def); } catch (_) {} return !!(r && !r.unread && r.form === 'token' && r.copy && r.copy.of === 'target' && !r.copy.except); })()))
       return { form: 'per_opp', subText: s.replace(/^for each opponent, /, '') }; }
+  // e2 (Tolarian Contempt): "for each opponent, choose up to one target creature they control with a rejection counter on it. That
+  // creature's owner puts it on their choice of the top or bottom of their library": one target per opponent among that player's
+  // (perOppSubs), the tuck's own words read by read/tuck.js (pos 'choice', chooser 'owner')
+  if (/^for each opponent, choose up to one target creature (?:they|that player) controls? with an? [a-z0-9+\/-]+ counter on it\. that creature'?s owner puts it on their choice of the top or bottom of their library$/.test(s)
+    && sub.length === 1 && sub0.op === 'tuck' && sub0.text && sub0.target && sub0.target.up_to && sub0.target.object && (sub0.target.n_targets || 1) === 1)
+    return { form: 'per_opp', subText: s.replace(/^for each opponent, /, '') };
   // T144: "For each nontoken creature you control, create a token that's a copy of that creature, except it isn't legendary"
   // (Multiversal Incursion), "For each other nonland permanent you control, create a token that's a copy of that permanent"
   // (Oko, the Ringleader), "for each attacking modified creature you control, create a tapped and attacking token that's a copy
@@ -510,6 +532,14 @@ function readWords(s, e, a, kind, def) {
   // did not, nor one a replacement exiled); each was that player's, so each controller makes the sub's number of tokens
   if (/^for each creature that died this way, that player creates\b/.test(s) && sub.length === 1 && sub0.op === 'create_token' && sub0.n && sub0.n.kind === 'fixed'
     && /\b(?:destroy|sacrifices?) all creatures (?:target|that) player controls\b/.test(lc(a && a.text))) return { form: 'removed_ctl_token', died: true, n: sub0.n.value };
+  // e2 (Acererak the Archlich): "for each opponent, you create a 2/2 black Zombie creature token unless that player sacrifices a
+  // creature of their choice": each opponent in turn chooses whether to sacrifice one (a choice, no target); if not, you create
+  // the token (effects.js 'opp_unless_sac'); the sacrifice and the token under it are this reading's
+  { const um = /^for each opponent, you create (?:a|an|one|two|\d+) [^,]+? tokens? unless that player sacrifices an? ([a-z]+) of their choice$/.exec(s);
+    const ct = sub.find(x => x && x.op === 'create_token'), sc = sub.find(x => x && x.op === 'sacrifice_forced');
+    if (um && ct && sc && sub.length === 2) {
+      for (const x of [sc]) Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+      return { form: 'opp_unless_sac', what: um[1] }; } }
   // T39: "Then for each blight counter on it, each opponent loses 4 life unless that player sacrifices a nonland permanent of
   // their choice or discards a card" (Rottenmouth Viper): the counters on the source (as for Eumidian Hatchery, below), each
   // time a whole "each opponent … unless that player …" step: "that player" is the opponent of that step, asked each time

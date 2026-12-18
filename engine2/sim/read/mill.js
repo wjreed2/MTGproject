@@ -130,6 +130,9 @@ function classify(e, rd, w0, a, def) {
   if (/^put it into your graveyard and repeat this process$/.test(w) && /reveal the top card of your library\. if it'?s a land card, put it into your graveyard and repeat this process/.test(lc(a && a.text))) return set('repeat_land');
   // "you may put a card an opponent owns from exile into that player's graveyard" (Ruin Processor, Blight Herder's kin)
   if ((m0 = /^(you may )?put a card an opponent owns from exile into that player's graveyard$/.exec(w))) return set('exiled_opp', { n: 1, may: !!m0[1] });
+  // T326 (Binding Negotiation: "Target opponent reveals their hand. … Otherwise, you may put a face-up exiled card they own into
+  // their graveyard."): that opponent's cards in exile, face up only (effects.js millOp exiled_opp whoThat)
+  if ((m0 = /^(?:otherwise, )?(you may )?put a face-up exiled card they own into their graveyard$/.exec(w)) && e.target && e.target.who === 'target_opponent') return set('exiled_opp', { n: 1, may: !!m0[1], whoThat: 'target_opponent', faceUp: true });
   // T326 (Blight Herder): "you may put two cards your opponents own from exile into their owners' graveyards. If you do, …": that
   // many or none (effects.js exiled_opp n: fewer there, nothing is put and "if you do" fails)
   if ((m0 = /^(you may )?put (two|three|four) cards your opponents own from exile into their owners' graveyards$/.exec(w))) return set('exiled_opp', { n: num(m0[2]), may: !!m0[1] });
@@ -224,9 +227,11 @@ function read(e, a, def, cl) {
     const cs = require('./clauses').clausesOf(a.text, /\bmills?\b/);
     cl = cs.length === 1 ? cs[0] : null;
   }
-  const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
+  const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\.$/, '').replace(/,$/, '');   // (T326, Flotsam // Jetsam: the data cut the sentence at its comma)
   const rd = { key, words, form: null };
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
+  // (T326, Binding Negotiation: a copy of the effect with no words of its own (runList clones the branch's sub): its sentence in the ability's text)
+  if (!own && !(cl && VERB.test(cl)) && e.zone_from === 'exile' && a && a.text) { const fm = /\b(?:otherwise, )?you may put a face-up exiled card they own into their graveyard\b/.exec(lc(a.text)); if (fm) { rd.words = fm[0]; classify(e, rd, fm[0], a, def); return rd; } }
   if (!own && !(cl && VERB.test(cl))) {
     // no words at all: the data's fields only (an older IR effect): a plain mill of the data's amount by the data's player
     const who = { you: 'you', target_player: 'target_player', target_opponent: 'target_opponent', each_player: 'each_player', each_opponent: 'each_opponent' }[(e.target && e.target.who) || 'you'];

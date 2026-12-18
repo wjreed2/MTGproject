@@ -53,6 +53,7 @@ function perform(g, act, src) {
       g.note(`    forages: sacrifices ${food.def.name}`);
       g.sacrifice(food);
     }
+    g.emit('forages', { controller: 'you' });   // T326 (Corpseberry Cultivator: "whenever you forage")
     return true;
   }
   if (act.act === 'evidence') {

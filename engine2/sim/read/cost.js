@@ -143,6 +143,8 @@ function readAdd(ac, t, def) {
   // T326: the squad reminder's "you may pay {2} any number of times" filed as a kicker (Zephyrim): the squad cost def.opt.squad
   // holds (cards.js castOptions), when it is that cost
   { const sq = /^you may pay ((?:\{[^}]+\})+) any number of times\.?$/i.exec(t.trim()); if (sq && def && def.opt && def.opt.squad && lc(def.opt.squad.text) === lc(sq[1])) return { kind: 'squad' }; }
+  // T326 (Ruinous Waterbending: "you may waterbend {4}": Game#payWaterbend, artifacts and creatures tapped to help; obj.addPaid; filed as a kicker)
+  { const wb = /^(?:as an additional cost to cast this spell, )?you may waterbend \{(\d+)\}\.?(?: \([^)]*\))?$/i.exec(t.trim()); if (wb) return { kind: 'opt_kw', act: 'waterbend', n: +wb[1] }; }
   if (ac.kind === 'kicker') {
     if (/^multikicker\b/i.test(t) && !(def && def.keywords && def.keywords.has && def.keywords.has('multikicker'))) return { unread: 'multikicker cost not on the keyword: ' + t };
     if (KICK_MANA.test(t) || /^kicker$/i.test(t)) return { kind: /^multikicker/i.test(t) ? 'multikicker' : 'kicker' };
@@ -875,6 +877,9 @@ function readReduction(e, a, def) {
     // spell's mana value": generic mana equal to its mana value, rk.mana 'mv')
     const q1 = /^you may pay ((?:\{[wubrgc0-9]\})+|\{x\}) rather than pay the mana cost for (?:([a-z ]+?) )?spells you cast(?:, where x is that spell'?s mana value)?\.?$/i.exec(t0);
     if (q1 && (/^\{x\}$/i.test(q1[1]) !== /where x is/i.test(t0))) return { unread: 'another way to cast: ' + t0.slice(0, 160) };
+    // (T326 Conspiracy Unraveler: "You may collect evidence 10 rather than pay the mana cost for spells you cast": rk.evidence,
+    // Game#grantedAlts offers it while the graveyard holds enough, kwaction.js collects it as the spell is cast)
+    { const q3 = !q1 && /^you may collect evidence (\d+) rather than pay the mana cost for spells you cast\.?(?: \([^)]*\))?$/i.exec(t0); if (q3) return { scope: 'by', by: 'granted', evidence: +q3[1] }; }
     const q2 = !q1 && /^once during each of your turns, you may cast (?:a spell from your hand|an? ([a-z ]+?) spell) by paying life equal to its mana value rather than paying its mana cost\.?$/i.exec(t0);
     const kw = q1 ? q1[2] : q2 ? q2[1] : null, ws = kw ? lc(kw).split(/\s+/) : [];
     if ((q1 || q2) && ws.every(w => SPELL_TYPES.includes(w) || subOk(w))) return Object.assign({ scope: 'by', by: 'granted' }, q1 ? { mana: /^\{x\}$/i.test(q1[1]) ? 'mv' : q1[1].toUpperCase() } : Object.assign({ life: 'mv', once: 'your_turn' }, /a spell from your hand/i.test(t0) ? { handOnly: true } : {}), ws.length ? { kinds: { types: ws.filter(w => SPELL_TYPES.includes(w)), subs: ws.filter(w => !SPELL_TYPES.includes(w)) } } : {});

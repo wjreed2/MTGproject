@@ -110,6 +110,9 @@ function readHead(text, def, ev) {
     // a pair head of the source itself: "this creature enters or becomes tapped", "this artifact leaves the battlefield or becomes untapped"
     if ((x = new RegExp('^(this [a-z]+|~) (enters|leaves the battlefield) or become?s? ' + word + '$').exec(r))) { rd.self = true; pair(rd, x[2] === 'enters' ? 'etb' : 'ltb', text, def); }
     else if ((x = new RegExp('^(this [a-z]+|~) become?s? ' + word + ' or leaves the battlefield$').exec(r))) { rd.self = true; pair(rd, 'ltb', text, def); }
+    // T326 (Coffin Queen): "When this creature becomes untapped or you lose control of this creature": the control half is the data's
+    // state_trigger record (read/trigger_state_trigger.js lost_control)
+    else if (ev === 'becomes_untapped' && /^(this creature|~) becomes untapped or you lose control of (this creature|~)$/.test(r)) rd.self = true;
     // T178: "one or more nontoken Merfolk you control become tapped" (Deeproot Pilgrimage): once for each batch of them (603.2c)
     else if ((x = new RegExp('^one or more (.+?) become ' + word + '$').exec(r))) { const p = readPerm('a ' + x[1]); if (!p) return { unread: h }; rd.perm = p; rd.some = true; }
     else if ((x = new RegExp('^(.+?) become?s? ' + word + '(?: or is dealt damage)?$').exec(r))) { if (!readSubj(x[1], rd, def)) return { unread: h }; }   // Cryoshatter: its dealt-damage half is its own trigger (read/trigger_damage.js)
@@ -131,6 +134,15 @@ function read(rec, def) {
   if (!tr) return { unread: '(no trigger)' };
   const key = String(rec.a.text || '') + '\u0001' + ((tr.condition && tr.condition.text) || '');
   if (tr.rdTap && tr.rdTap.key === key) return tr.rdTap;
+  // T326 (Undiscovered Paradise: "{T}: Add one mana of any color. During your next untap step, as you untap your permanents, return
+  // this land to its owner's hand."): set up as it is tapped for mana (Game#manaTapped obj.bounceUntap), done by Game#untapStep;
+  // the data's split-off record hears nothing
+  if (tr.event === 'becomes_untapped' && /^during your next untap step, as you untap your permanents, return (?:this land|~) to its owner'?s hand\.?$/i.test(String(rec.a.text || '').trim()) && def && (def.manaAbilities || []).length === 1 && /^\{t\}: add [^.\n]+\. during your next untap step, as you untap your permanents, return (?:this land|~) to its owner'?s hand\.?$/im.test(String(def.text || ''))) {
+    const rd0 = { ev: 'becomes_untapped', hear: [], bounceUntap: true, condRead: true };
+    Object.defineProperty(rd0, 'key', { value: key, enumerable: false, configurable: true });
+    Object.defineProperty(tr, 'rdTap', { value: rd0, enumerable: false, configurable: true, writable: true });
+    return rd0;
+  }
   const rd = readHead(rec.a.text, def, tr.event);
   // an intervening "if" (603.4) stays the trigger's condition: Game#_triggerCtx / _resolveTrigger check it on trigger and resolution
   if (!rd.unread && tr.condition && tr.condition.text && /^if\b/.test(lc(tr.condition.text).trim()) && !require('./branch').isRead(tr.condition)) rd.unread = 'condition: ' + lc(tr.condition.text);

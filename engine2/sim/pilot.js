@@ -1831,7 +1831,12 @@ function makePilot(options) {
     },
     chooseKeepTapped(g, obj) {
       const holds = n => { if (!n.stolen || !n.stolen.while) return false; const was = obj.tapped; obj.tapped = false; let r; try { r = n.stolen.while(); } finally { obj.tapped = was; } return !r; };
-      return g.bf.some(holds);
+      if (g.bf.some(holds)) return true;
+      // T326 (Coffin Queen): its untap would exile the creature its return put onto the battlefield (putWith)
+      const T = g.table ? g.table.games : [g];
+      if (T.some(h => h.bf.some(o => o.putWith && o.putWith.src === obj && o.putWith.entry === (obj.bfEntries || 0)))) return true;
+      // T326 (Lwaxana Troi): a creature's triggers doubled while it stays tapped (effects.js extra_trigger tapped_target)
+      return g.bf.some(o => (o.trigExtraWhile || []).some(l => l.by === obj && l.untaps === (obj.untaps || 0)));
     },
     /** Dredge instead of drawing? When the card is one we would cast again: an Aura needs a host, a land-recursion spell needs lands to return. */
     wantsDredge(g, obj) {
@@ -1848,6 +1853,8 @@ function makePilot(options) {
     chooseBottom(g, n) { return g.you.hand.slice().sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n); },
     /** "Pay any amount of life. If you do, draw that many cards" (Necrodominance): fill the hand to its maximum, keeping 15 life and half of it. */
     chooseLifeToPay(g, ctx) {
+      // T326: "As this artifact enters, pay any amount of life" (Phyrexian Processor: the token's size): down to 20 life, at most 10
+      if (ctx && ctx.entering) return Math.max(0, Math.min(10, g.you.life - 20));
       const want = Math.max(0, (g.maxHandSize ? g.maxHandSize() : 7) - g.you.hand.length);
       const spare = Math.max(0, Math.min(g.you.life - 15, Math.floor(g.you.life / 2)));
       return Math.min(want, spare, Math.max(0, g.you.library.length - 3));

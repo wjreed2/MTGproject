@@ -78,6 +78,7 @@ function readSubject(s, rd) {
   if (/^(?:your commander|commanders? you control|your commanders)$/.test(s)) { rd.alts = [{ noun: 'creature', all: [] }]; rd.adj.commander = true; rd.whose = 'you'; return true; }
   // qualifiers read/trigger_etb.js readFilter does not know: "equipped", "with a +1/+1 counter on it", "without flying"
   if ((x = /^equipped (.+)$/.exec(s))) { rd.adj.equipped = true; s = x[1]; }
+  if ((x = /^enchanted (creature.*)$/.exec(s))) { rd.adj.enchanted = true; s = x[1]; }   // e2 (Mazzy, Truesword Paladin): an Aura (anyone's) is attached to it
   if ((x = /^(.+) with (?:a|an|one or more) (?:([+-]\d\/[+-]\d) )?counters? on (?:it|them)( you control)?$/.exec(s))) { rd.adj.counter = x[2] || 'any'; s = x[1] + (x[3] || ''); }
   if ((x = /^(.+) without (flying|trample|haste|reach|vigilance|deathtouch|lifelink|menace|defender)( you control)?$/.exec(s))) { rd.adj.notKws = [x[2]]; s = x[1] + (x[3] || ''); }
   if (/\bmodified\b|\bsuspected\b|\bgoaded\b|\bthat\b|\bwith (?:a|an|one or more) .*counter/.test(s)) return false;
@@ -127,6 +128,12 @@ function readHead(text, def, ev, keyword) {
   //              you control" (Tenuous Truce): player_attacked between you and the enchanted player only
   //   'mangara'  "Whenever an opponent attacks with creatures" with the data's condition "if two or more of those creatures
   //              are attacking you and/or planeswalkers you control" (read/branch.js 89, filter.js: once, on the first)
+  // T326 (Aegis of the Legion: "Whenever equipped creature mentors a creature, put a shield counter on that creature."): the mentor
+  // trigger of the creature this Equipment is on resolving with its counter (effects.js mentor emits 'mentors': obj the mentored one)
+  if (/^whenever equipped creature mentors a creature, /.test(l)) return { hear: ['mentors'], n: 1, adj: {}, mentorsHost: true, condRead: true };
+  // T326 (Savior of Ollenbock: "Whenever this creature trains, …"): its own training trigger resolving with the counter put on it
+  // (702.149c; Game TRAINING_REC emits 'trains')
+  if (/^whenever (?:this creature|~) trains, /.test(l) && def && def.keywords && def.keywords.has('training')) return { hear: ['trains'], n: 1, adj: {}, trains: true, condRead: true };
   if (/^when you attack enchanted opponent or a planeswalker they control or when they attack you or a planeswalker you control$/.test(l.split(/,\s/)[0])) return { legacy: true, form: 'truce', n: 1, adj: {} };
   if (/^whenever an opponent attacks with creatures, if two or more of those creatures are attacking you(?: and\/or planeswalkers you control)?,/.test(l)) return { legacy: true, form: 'mangara', n: 1, adj: {} };
   if (/^when you attack enchanted opponent or a planeswalker they control or when they attack you\b|^whenever an opponent attacks with creatures\b|^if .* (?:are|is) attacking\b/.test(l))
@@ -142,6 +149,8 @@ function readHead(text, def, ev, keyword) {
   if ((m = /^when (?:this [a-z]+|~) enters and whenever (?:it|this [a-z]+|~) attacks(.*)$/.exec(l))) { rd.pair = 'etb'; l = 'whenever ~ attacks' + m[1]; }
   // T218: "When this enchantment enters and whenever an Army you control attacks" (March from the Black Gate): any attack head after it
   else if ((m = /^when (?:this [a-z]+|~) enters and (whenever .*\battacks?\b.*)$/.exec(l))) { rd.pair = 'etb'; l = m[1]; }
+  // T326 (Kratos, Stoic Father: "Whenever you attack with one or more Gods and whenever a God dies, …"): the dies half is its own record
+  if ((m = /^(whenever you attack with .+?) and whenever (?:a|an|another) [a-z]+ dies(,.*)$/.exec(l))) { rd.pair = 'dies'; l = m[1] + m[2]; }
   // T218: a plural name ("Whenever Aang and Katara enter or attack", 201.5: the name is one object): its attack half
   if ((m = /^whenever ~ enter or attack(,.*)$/.exec(l))) { rd.pair = 'etb'; l = 'whenever ~ attacks' + m[1]; }
   if ((m = /^whenever ~ attack(,.*)$/.exec(l))) l = 'whenever ~ attacks' + m[1];   // T326 (The Neutrinos: a plural name, one object)
@@ -295,6 +304,7 @@ function objOk(G, rd, o, src, F) {
   if (rd.other && o === src) return false;
   const a = rd.adj || {};
   if (a.equipped && !(G.bf || []).some(x => x.attachedTo === o && x.def.isEquipment)) return false;
+  if (a.enchanted && !(G.table ? G.table.games.flatMap(h => h.bf) : G.bf || []).some(x => x.attachedTo === o && x.def.isAura)) return false;   // e2
   if (a.goaded && !(o.goad && o.goad.by !== G && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) return false;   // K5
   if (a.modified && !((o.counters && Object.values(o.counters).some(v => v > 0)) || (G.bf || []).some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura)))) return false;   // 700.9
   if (a.enchOrEquip && !(G.table ? G.table.games.flatMap(h => h.bf) : G.bf || []).some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura))) return false;
@@ -312,6 +322,8 @@ function objOk(G, rd, o, src, F) {
  */
 function fits(g, rd, evt, src, F, event) {
   if (!rd.hear || !rd.hear.includes(event)) return false;
+  if (rd.trains) return !!evt.obj && evt.obj === src;
+  if (rd.mentorsHost) return !!evt.by && !!src.attachedTo && evt.by === src.attachedTo;   // T326 (Aegis of the Legion)   // T326 (Savior of Ollenbock): this creature trained
   if (rd.whileCond && F && F.condition(g, { text: rd.whileCond }, { src }) !== true) return false;   // K5: "… attacks while <condition>"
   const mine = evt.controller !== 'opp';
   const ag = mine ? g : ((evt.opp && evt.opp.game) || null);         // the attacking player

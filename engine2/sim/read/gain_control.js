@@ -61,6 +61,12 @@ function readWords0(s0, at, def) {
   s = s.replace(/^(?:\{[^}]+\}, )+(?:discard|sacrifice|exile|pay) [a-z0-9 ]+: /, '');   // (T326, Chamber of Manipulation: "{T}, Discard a card: …")
   s = s.replace(/^\+ (?:\{[^}]+\})+ [—-] /, '');            // T201: a spree mode's own cost line ("+ {2} — Exchange control of …", Shifting Grift)
   s = s.replace(/^(?:then|and) /, '').replace(/^if you do, /, '');
+  // T326 (Captivating Glance: "clash with an opponent. If you win, gain control of enchanted creature. Otherwise, that player gains
+  // control of enchanted creature."): the branch before it gates the win; "that player" is the clashed opponent (Game#clash ctx.clash)
+  if (/\bclash with an opponent\b/.test(lc(at))) {
+    s = s.replace(/^if you win(?: the clash)?, /, '');
+    if (/^otherwise, that player gains control of enchanted (?:creature|permanent)$/.test(s)) return { form: 'give', to: 'clash_opp', of: 'enchanted', dur: 'perm' };
+  }
   // T326 (Yasova Dragonclaw): "… until end of turn, untap that creature, and it gains haste until end of turn" in one sentence: the
   // untap and the haste are the ability's (untap / haste below, its untap and grant_keyword by this reading)
   s = s.replace(/^(gain control of target creature [a-z' ,~-]+) until end of turn, untap that creature,? and it gains haste until end of turn$/, '$1 until end of turn');   // (not "that creature … untap it": Jet's Brainwashing, its own form below)
@@ -88,6 +94,15 @@ function readWords0(s0, at, def) {
   // e2 (Aminatou, the Fateshifter −6): "Choose left or right. Each player gains control of all nonland permanents other than ~
   // controlled by the next player in the chosen direction": every seat at once, each list fixed before any changes hands
   if (/^choose left or right\. each player gains control of all nonland permanents other than (?:~|this planeswalker) controlled by the next player in the chosen direction$/.test(s)) return { form: 'rotate', dur: 'perm' };
+  // T326 (Desertion): "If an artifact or creature spell is countered this way, put that card onto the battlefield under your control
+  // instead of into its owner's graveyard": the counter's destination (read/counter_spell.js dest 'bf_you', Table#counter)
+  if (/^put that card onto the battlefield under your control instead of into its owner'?s graveyard$/.test(s) && /\bspell is countered this way, put that card onto the battlefield under your control instead\b/.test(lc(at))) return { form: 'by', by: 'counter_spell' };
+  // T326: one permanent each, passed around the table: "each player gains control of a nonland permanent of your choice controlled by
+  // the player to their right" (Inniaz, the Gale Force: you choose them all), "Choose left or right. Starting with you and proceeding in
+  // the chosen direction, each player chooses a creature controlled by the next player in that direction. Each player gains control of
+  // the creature they chose." (Order of Succession: each chooses their own); every choice made before any changes hands (effects.js rotate one)
+  if (/^each player gains control of a nonland permanent of your choice controlled by the player to their right$/.test(s)) return { form: 'rotate', dur: 'perm', one: 'nonland', dir: 'right', chooser: 'you', ownQual: true };
+  if (/^choose left or right\. starting with you and proceeding in the chosen direction, each player chooses a creature controlled by the next player in that direction\. each player gains control of the creature they chose$/.test(s)) return { form: 'rotate', dur: 'perm', one: 'creature', dir: 'choose', chooser: 'each', ownQual: true };
   // T344 (Opposition Agent): the rule of the whole card (searchAgent; effects.js search_library)
   if (/^you control your opponents while they'?re searching their libraries$/.test(s) && searchAgent(def)) return { form: 'by', by: 'search_agent' };
   // T344 (Tevesh Szat, Doom of Fools −10): "Gain control of all commanders": every commander on the battlefield (903.3), for good
@@ -156,6 +171,12 @@ function readWords0(s0, at, def) {
   if (/^target opponent gains control of this creature unless you sacrifice a land$/.test(s)) return { form: 'give', to: 'target_opp', dur: 'perm' };
   // (T326 Vislor Turlough: "you may have an opponent gain control of it": the same, "you may" read above)
   if ((m = /^(?:have (?=an opponent gain ))?(an opponent|target opponent|an opponent of your choice) gains? control of (?:it|this (?:creature|permanent|artifact|enchantment|equipment)|~)$/.exec(s))) return { form: 'give', to: m[1] === 'target opponent' ? 'target_opp' : 'chosen_opp', dur: 'perm' };
+  // T326 (Oft-Nabbed Goat: "{1}: Draw a card. Gain control of this creature and put a -1/-1 counter on it. Only your opponents may
+  // activate this ability …"): the opponent who activated it takes it (the counter is its own put_counter effect)
+  if (/^gain control of (?:this creature|~)(?: and put an? [a-z0-9+\/-]+ counter on it)?$/.test(s) && /\bonly your opponents may activate this ability\b/.test(String(at || ''))) return { form: 'give', to: 'you', of: 'self', dur: 'perm' };
+  // T326 (Goblin Festival: "If you lose the flip, choose one of your opponents. That player gains control of this enchantment."):
+  // the opponent chosen as it resolves (read/choose.js player; effects.js chooseOppNow)
+  if (/^that player gains control of (?:this (?:creature|permanent|artifact|enchantment)|~)$/.test(s) && /\bchoose one of your opponents\. that player gains control of\b/.test(String(at || ''))) return { form: 'give', to: 'chosen_opp', of: 'self', dur: 'perm' };
   // P25b: "that player gains control of this creature" (Drooling Ogre), "they gain control of this artifact" (Pumpkin Bombs),
   // "you may have that player gain control of ~ / equipped creature until end of turn" (Slicer, Assault Suit), "that player
   // untaps ~ and gains control of it" (Karona): to the player the ability names (its trigger's player, else the one chosen)

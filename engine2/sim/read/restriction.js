@@ -504,6 +504,8 @@ function permitKw(t) { t = lc(t).trim(); return PERMIT_DEF.test(t) ? 'defender_o
 // P54c: a lure's words (one sentence of them), or null. "All creatures able to block <it> [this turn] do so" -> lure_all; "<it>
 // must be blocked [each combat] [this turn] if able" -> lure_one. "... by a Dalek", "this creature or enchanted creature", "all
 // Walls able to block" are other wordings (unread).
+// T326 (Mystic Barrier): a permanent's own trigger chooses the direction its static uses
+const MB_DIR = /\bchoose left or right\.\s*\n?\s*each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent\.?$/;
 const LURE_SUBJ = '(?:target creature|enchanted creature|equipped creature|this creature|that creature|it|~)';
 // (T326: "All creatures your opponents control able to block that creature this turn do so" (You Look Upon the Tarrasque): only
 // opponents' creatures block it anyway)
@@ -1104,6 +1106,9 @@ function read(e, a, def, where) {
   // e2 (Teyo, Geometric Tactician −2): "Until your next turn, each player may attack only the nearest opponent in the last chosen
   // direction and planeswalkers controlled by that opponent": the "choose left or right" before it sets it (read/choose.js attack_dir)
   if (rd.unread && /^(?:until your next turn, )?each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent\.?$/.test(lc(e.text || '').trim()) && /\bchoose left or right\./.test(lc(at))) { delete rd.unread; rd.form = 'by'; rd.by = 'choose'; }
+  // T326 (Mystic Barrier): the same words as a static ability, the direction chosen by its own enters / upkeep trigger (read/choose.js
+  // attack_dir static; Game#mayAttackAt, while it is on the battlefield)
+  if (rd.unread && /^(?:each player )?may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent\.?$/.test(lc(e.text || '').trim()) && /^each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent\.?$/.test(lc(at).trim()) && MB_DIR.test(lc(def && def.text))) { delete rd.unread; rd.form = 'by'; rd.by = 'choose'; }
   // "This artifact can't be sacrificed" / "Spells and abilities your opponents control can't cause you to sacrifice
   // permanents": read by read/sacrifice_forced.js (def.rdSac, Game#sacProtected)
   if (rd.unread && e.restriction_kind === 'cant_be_sacrificed' && (require('./sacrifice_forced').protectLine(e.text || at, def) || (at && require('./sacrifice_forced').protectLine(at, def)))) { delete rd.unread; rd.form = 'by'; rd.by = 'sacrifice_forced'; }   // T36: the data's paraphrase ('these tokens'), then the printed line
@@ -1483,6 +1488,9 @@ function timingCard(r, def) {
     // e2 (Flash Photography): "… as though it had flash if it targets a permanent you control" (a spell with one target): Game#flashOk
     // asks whether you control a permanent; cast at instant speed only so, its target is one of yours (Game#cast pre.flashYours, legalTarget)
     if (m && /^it targets a permanent you control$/.test(m[1]) && def && !def.isPermanent) return { form: 'flash_if', timing: null, flashTarget: 'yours' };
+    // T326 (Molten Exhale): "… as though it had flash if you behold a Dragon as an additional cost to cast it": Game#flashOk asks
+    // whether there is one to behold (Game#beholdCands), Game#cast beholds it when the spell is cast at a time a sorcery could not be
+    { const bm = m && /^you behold an? ([a-z]+) as an additional cost to cast it$/.exec(m[1]); if (bm) return { form: 'flash_if', timing: null, flashBehold: bm[1] }; }
     // T221: "… as though it had flash if X is 3 or less" (Silver Scrutiny): at instant speed X is capped (Game#castable flashXOf)
     { const xm = m && /^x is (\w+) or less$/.exec(m[1]), n = xm && WORD_N[xm[1]] != null ? WORD_N[xm[1]] : xm && /^\d+$/.test(xm[1]) ? +xm[1] : null; if (n != null) return { form: 'flash_if', timing: null, flashX: n }; }
     // T214: "… as though it had flash if you pay {2} more to cast it" is the card's alternative line (read/cost.js flashMore)
@@ -1688,6 +1696,8 @@ function cleanBlk(r, def) {
   const t = lc(r.text).replace(/\s*\([^)]*\)/g, '').replace(/^[a-z0-9' ]+ — /, '').trim().replace(/\.$/, '');
   const first = lc(String((def && def.name) || '').split(' // ')[0]).split(/[ ,]/)[0];
   const s = selfWords(t, def);
+  // (T326 Gorm the Great: "Gorm must be blocked if able, and Gorm must be blocked by two or more creatures if able")
+  if (first && /^[a-z]+$/.test(first) && new RegExp('^' + first + ' must be blocked\\b').test(s)) return s.replace(new RegExp('(^|, and )' + first + ' must\\b', 'g'), '$1~ must');
   return first && s.indexOf(first + ' can') === 0 ? '~' + s.slice(first.length) : s;
 }
 function blkCard(r, def) {
@@ -1840,6 +1850,9 @@ function mblkCard(r, def) {
   const body = t.replace(new RegExp('^' + SUBJ + ' '), '');
   if (/^blocks each combat if able$/.test(body)) return { form: 'each', mblk: { who: 'self' } };
   if (/^must be blocked if able$/.test(body)) return { form: 'one', mblk: { lure: 'one' } };
+  // T326: "<it> must be blocked if able, and <it> must be blocked by two or more creatures if able" (Gorm the Great): n blockers
+  // if able, one if only one is able (Table#declareBlocks)
+  if ((m = /^must be blocked if able, and (?:~|this creature|it) must be blocked by (two|three) or more creatures if able$/.exec(body))) return { form: 'one_n', mblk: { lure: 'one', n: m[1] === 'two' ? 2 : 3 } };
   // Iron Golem: its must_attack entry holds the rule (must.block); this half is the same sentence.
   if (/^attacks or blocks each combat if able$/.test(body)) return { form: 'by', by: 'must_attack' };
   return { unread: r.text };
@@ -1993,7 +2006,7 @@ function otherCard(r, def) {
   if (/^you can'?t activate this ability during combat$/.test(t.replace(/\.$/, ''))) { const RA = require('./activated'), w = t.replace(/\.$/, '');
     const abil = [].concat(def && def.abilities || []).map(a => a && (a.a || a)).filter(a => a && (a.kind === 'activated' || a.cost));
     return abil.some(a => lc(a.text).includes(w) && !(RA.read(a, def) || {}).unread && ((RA.read(a, def) || {}).t || {}).notCombat) ? { form: 'by', by: 'activated' } : { unread: text }; }
-  if (/^only your opponents may activate this ability$/.test(t)) { const x = require('./any_activate').ofDef(def); return x && x.oppsOnly ? { form: 'by', by: 'any_activate' } : { unread: text }; }   // T162 (Soul Ransom)
+  if (/^only your opponents may activate this ability(?: and only as a sorcery)?$/.test(t)) { const x = require('./any_activate').ofDef(def); return x && x.oppsOnly ? { form: 'by', by: 'any_activate' } : { unread: text }; }   // T162 (Soul Ransom)
   if (ACT_TIMING.test(t) || /^(?:activate (?:no more than|this ability only)|any player may activate)\b/.test(t)) {
     const RA = require('./activated');
     const abil = [].concat(def && def.abilities || [], def && def.gyAbilities || [], def && def.handAbilities || []).map(a => a && (a.a || a)).filter(a => a && (a.kind === 'activated' || a.kind === 'mana' || a.cost));
@@ -2264,4 +2277,4 @@ function notLegendTok(def) {
   const v = new RegExp('(?:^|\\n)(?:' + nm + '|this creature|~) isn\'?t legendary if it\'?s a token\\.?(?:\\n|$)', 'i').test(String(def.faceText || def.text || ''));
   Object.defineProperty(def, '_nlt', { value: v, writable: true, configurable: true, enumerable: false }); return v;
 }
-module.exports = { flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { MB_DIR, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

@@ -451,6 +451,7 @@ function family(s) {
   // T326 day D (Sengir, the Dark Baron): "that player's life total as the turn began": the player who lost the game (the player_lost
   // event's player), their life as this turn began (Table#_beginTurn lifeTurnStart)
   if (/^that player'?s life total as the turn began$/.test(s)) return { what: 'lostLifeStart' };
+  if (/^the life paid as (?:this (?:artifact|creature|permanent)|~) entered$/.test(s)) return { what: 'enterLifePaid' };   // T326 (Phyrexian Processor: the source's obj.enterLifePaid)
   { const pm = /^(?:the )?number of (white|blue|black|red|green) mana symbols in (?:its|that spell'?s) mana cost$/.exec(s); if (pm) return { what: 'evtPips', col: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[pm[1]] }; }
   // T69: "for each strength vote", "the number of profit votes", "each death vote" (701.38: the votes of the ability's own vote,
   // effects.js runVote ctx.votes; read/vote.js)
@@ -523,6 +524,9 @@ function readOf(n) {
   // as it entered (obj.chosenPlayer), counted by filter.js quantity
   // T326: the data's count of "the chosen player's hand" (Nyxathid: zone hand, controller opp; the sum of every opponent's
   // hand, unless read so): the one player its source chose
+  // T326 (Journey to the Lost City): "for each creature card among those cards" after "exile the top four cards of your library": the
+  // cards that exile put there (ctx.exiledWay, filter.js step 'exiled')
+  if (n.kind === 'count' && n.of && /^among those cards$/i.test(String(n.of.text || '').trim()) && String(n.of.zone || '').toLowerCase() === 'exile' && Array.isArray(n.of.types) && n.of.types.length === 1 && STEP_NOUN(n.of.types[0] + ' cards', 'exiled')) return { what: 'count', count: 'step', step: 'exiled', noun: n.of.types[0] + ' cards', kindF: STEP_NOUN(n.of.types[0] + ' cards', 'exiled'), words: 'for each ' + n.of.types[0] + ' card among those cards' };
   if (n.kind === 'count' && n.of && !n.of.types && /^the chosen (?:player|opponent)'s (graveyard|hand|library)$/i.test(String(n.of.text || '').trim()) && String(n.of.zone || '').toLowerCase() === /'s (\w+)$/.exec(String(n.of.text).trim().toLowerCase())[1])
     return { what: 'count', count: 'chosenCards', zone: String(n.of.zone).toLowerCase(), cardType: null, words: n.of.text };
   // (T326: "for each card in the chosen player's hand" (Nyxathid): the same count)
@@ -981,7 +985,10 @@ function moreRead(n) {
     const of = n.of || {}, txt = lc(of.text).trim(); if (!txt) return null;
     const ty = (of.types || []).map(lc).filter(t => T274_CT[t]), noun = ty.length === 1 ? ty[0] : null;
     const ctl = of.controller === 'you' ? ' you control' : of.controller === 'opp' ? ' your opponents control' : '';
-    if (noun && /^(?:with |on the battlefield |that |entered )/.test(txt)) words = 'for each ' + noun + (/^entered /.test(txt) ? ' ' + txt : ctl + ' ' + txt);
+    // e2 (Sailors' Bane): "for each card you own in exile and in your graveyard that's an instant card, a sorcery card, or a card
+    // that has an Adventure" filed as graveyard instants and sorceries with the rest as words: Candlekeep Inspiration's count
+    if (of.zone === 'graveyard' && String((of.types || []).map(lc)) === 'instant,sorcery' && /^and cards you own in exile that are instant, sorcery, or have an adventure$/.test(txt)) { const r = readOf({ kind: 'variable', formula: 'the number of cards you own in exile and in your graveyard that are instant cards, are sorcery cards, and/or have an adventure' }); return r && !r.unread ? r : null; }
+    else if (noun && /^(?:with |on the battlefield |that |entered )/.test(txt)) words = 'for each ' + noun + (/^entered /.test(txt) ? ' ' + txt : ctl + ' ' + txt);
     else if (noun && /^[a-z]+$/.test(txt)) words = 'for each ' + txt + ' ' + noun + ctl;
     else if (!ty.length && of.controller === 'opp' && /^[a-z]+ counters?$/.test(txt)) words = 'for each ' + txt + ' your opponents have';
     else if (!ty.length && of.controller === 'opp' && /^whose /.test(txt)) words = 'for each opponent ' + txt;
@@ -1005,6 +1012,7 @@ const OWN = [
   r => r.what === 'votes',
   r => r.what === 'evtPips',
   r => r.what === 'lostLifeStart',
+  r => r.what === 'enterLifePaid',
   r => r.what === 'chosenColoursOf',
   r => r.what === 'roll',
   r => /^(?:x is )?the number of (?:non-?land )?cards milled this way$/.test(r.base || core(r.words || '')),   // a mill trigger's own card (filter.js quantity0, one event per card)
@@ -1213,6 +1221,10 @@ function parse(def) {
   // difference." (Hit the Mother Lode): N minus the discovered card's mana value (effects.js discover: ctx.discovered)
   { const dm = /\bdiscover (\d+)\. if the discovered card'?s mana value is less than (\d+), [^.]*\bequal to the difference\b/.exec(t);
     if (dm && dm[1] === dm[2]) each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && /^(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'diff', of: 'discoverGap', n: +dm[1], words: e.n.formula, lock: r.lock }; }); }
+  // T326 (Drizzt Do'Urden): "if it had power greater than Drizzt's power, put a number of +1/+1 counters on Drizzt equal to the
+  // difference": the dying creature's power minus this one's (filter.js evtPowGap)
+  if (/\bif it had power greater than [a-z0-9' .-]+?'s power, [^.]*\bequal to the difference\b/.test(t))
+    each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && /^(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'diff', of: 'evtPowGap', words: e.n.formula, lock: r.lock }; });
   // T326 (Waking the Trolls): "If they control fewer lands than you, you create a number of … equal to the difference": the gap that
   // condition measured (filter.js ctx.condDiff, set as the condition is checked)
   if (/\bif they control fewer lands than you, [^.]*\bequal to the difference\b/.test(t))

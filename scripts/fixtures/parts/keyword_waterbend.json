@@ -426,11 +426,12 @@
 },
 {
 "card": "Katara, Seeking Revenge",
-"variation": "PARKED: an additional-cost / alternative-cost / X waterbend is unread",
+"variation": "read (T326 batch N: 'you may waterbend {2}' as an additional cost, read/cost.js opt_kw waterbend paid in Game#cast; 'unless her additional cost was paid' read/branch.js paid neg; played in scripts/sim-part-t326-test.js)",
 "steps": [
 {
 "expect": {
-"unread": "kw:Katara, Seeking Revenge:waterbend:unread"
+"read": "kw:Katara, Seeking Revenge:waterbend:read",
+"no words part": "part:Katara, Seeking Revenge:waterbend:not"
 }
 }
 ]

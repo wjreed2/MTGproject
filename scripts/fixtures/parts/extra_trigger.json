@@ -1181,15 +1181,14 @@
   },
   {
    "card": "Lwaxana Troi, Charming Guest",
-   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "variation": "read (T326: read/extra_trigger.js tapped_target; played in scripts/sim-part-t326-test.js)",
    "steps": [
     {
      "expect": {
-      "words:extra_trigger": "wpart:Lwaxana Troi, Charming Guest:extra_trigger:has"
+      "no words": "wpart:Lwaxana Troi, Charming Guest:extra_trigger:not"
      }
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "The Masamune",

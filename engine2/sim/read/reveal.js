@@ -58,6 +58,8 @@ function read(e, a, def, cl) {
   if (e.rdBy && e.rdBy !== 'reveal' && e.rd && e.rd.form === 'by') return e.rd;   // T222: another reader's effect does this clause (read/repeat_for_each.js removed_ctl_reveal)
   const own = lc(e.text).replace(/\.$/, '');
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_to || '');
+  // T326 (Metamorphic Alteration): "As this Aura enters, choose a creature." filed as a reveal: read/choose.js any_creature's choice
+  if (/^choose a creature$/.test(own) && a && a.kind === 'replacement' && /^as (?:this aura|~) enters, choose a creature\.?$/.test(lc(a.text).split(lc(def && def.name || '\u0000')).join('~').trim()) && require('./choose').enterChoices(def).some(c => c && c.kind === 'any_creature')) return (e.rd = { key, form: 'by', by: 'choose' });
   // e2 (Vendilion Clique): "that player reveals the chosen card, puts it on the bottom of their library": read/tuck.js hand_pick shows it
   if (/^that player reveals the chosen card$/.test(own) && /\byou may choose a nonland card from it\. if you do, that player reveals the chosen card, puts it on the bottom of their library\b/.test(lc((a && a.text) || '') + ' ' + lc((def && def.text) || '').replace(/\s+/g, ' '))) { const r = { key, own, form: 'by', by: 'tuck' }; Object.defineProperty(e, 'rd', { value: r, enumerable: false, configurable: true, writable: true }); return r; }
   if (e.rd && e.rd.key === key) return e.rd;
@@ -163,7 +165,10 @@ function classify(e, rd, w0, at, a, def) {
   // finds (read/search_library.js reads the keyword's reminder)
   if (!w && /^transmute\b/.test(lc(at)) && listOf(a && a.effects, []).some(x => x !== e && x.op === 'search_library')) { const k = require('./keyword').kw(def, 'transmute'); if (k && !k.unread) return set('by', { by: 'search' }); }
   if (!w) return unread('(no words)');
-  w = w.replace(/^(?:then|and|if you do),? /, '').replace(/^then /, '').replace(/^you (?=look at the top )/, '');   // (T326: "You look at the top four cards …", Witness the Future)
+  w = w.replace(/^(?:then|and|if you do),? /, '').replace(/^then /, '').replace(/^you (?=look at the top )/, '');
+  // T326 (Mesmeric Sliver): "fateseal N" (701.29a: look at the top N cards of an opponent's library, any number to the bottom, the rest on
+  // top): the look at the target opponent's library the data files (read/tuck.js "put that card on the bottom of that library")
+  if (e.op === 'look_at' && e.target && e.target.who === 'target_opponent') w = w.replace(/^fateseal (?:1|one): look at the top card of an opponent's library$/, "look at the top card of target opponent's library");   // (T326: "You look at the top four cards …", Witness the Future)
   // T326 (Omnath, Locus of All): "If you don't reveal it, put it into your hand." filed as "put it into your hand, whether or not you
   // reveal it": the looked-at card (ctx.last) to its owner's hand (effects.js reveal 'last_to_hand')
   // T326 (Chancellor of the Spires): "You may reveal this card from your opening hand. If you do, at the beginning of the first
@@ -181,6 +186,28 @@ function classify(e, rd, w0, at, a, def) {
     const L = (a && a.effects) || [], i = L.indexOf(e);
     if (i >= 0) for (const x of L.slice(i + 1)) claim(x);
     return set('apple', { pub: false });
+  }
+  // T326 (Guided Passage): "Reveal the cards in your library. An opponent chooses from among them a creature card, a land card, and a
+  // noncreature, nonland card. You put the chosen cards into your hand. Then shuffle.": all of it (effects.js reveal 'opp_kinds');
+  // the steps after it are its words (claimed)
+  if (e.op === 'reveal' && /^reveal the cards in your library$/.test(w) && /\breveal the cards in your library\. an opponent chooses from among them a creature card, a land card, and a noncreature, nonland card\. you put the chosen cards into your hand\. then shuffle\b/.test(lc(at || '').replace(/\s+/g, ' '))) {
+    const L = (a && a.effects) || [], i = L.indexOf(e);
+    if (i >= 0) for (const x of L.slice(i + 1)) claim(x);
+    return set('opp_kinds', { pub: true });
+  }
+  // T326 (Zimone's Experiment): "Look at the top five cards of your library. You may reveal up to two creature and/or land cards from
+  // among them, then put the rest on the bottom of your library in a random order. Put all land cards revealed this way onto the
+  // battlefield tapped and put all creature cards revealed this way into your hand.": all of it (effects.js look_at 'top_split');
+  // the steps after the look are its words (claimed)
+  { const zm = TOP_SPLIT.exec(lc(at || '').replace(/\s+/g, ' '));
+    if (zm && e.op === 'look_at' && /^look at the top \w+ cards of your library$/.test(w)) {
+      const N = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }, L = (a && a.effects) || [], i = L.indexOf(e);
+      if (N[zm[1]] && N[zm[2]] && [zm[3], zm[4]].includes(zm[5]) && [zm[3], zm[4]].includes(zm[6]) && zm[5] !== zm[6]) {
+        if (i >= 0) for (const x of L.slice(i + 1)) claim(x);
+        return set('top_split', { pub: false, n: N[zm[1]], k: N[zm[2]], kinds: [zm[3], zm[4]], bf: zm[5], hand: zm[6] });
+      }
+    }
+    if (zm && e.op === 'reveal' && e.rdBy === 'reveal') return set('by', { by: 'reveal' });
   }
   // T326 (Guild Feud): "target opponent reveals the top three cards of their library, may put a creature card from among them onto the
   // battlefield, then puts the rest into their graveyard. You do the same with the top three cards of your library. If two creatures
@@ -256,7 +283,8 @@ function classify(e, rd, w0, at, a, def) {
   if (/^(?:you may )?look at the top card of your library (?:at )?any time$/.test(w)) return set('static', { what: 'top_any_time', pub: false });
   // T326 (Lens of Clarity): "… and at face-down creatures you don't control any time": information only (the pilot never reasons
   // about another player's face-down identities, so nothing in play changes)
-  if (/^(?:you may )?look at face-down creatures you don'?t control (?:at )?any time$/.test(w)) return set('static', { what: 'face_down_any_time', pub: false });
+  // (T326, Found Footage: "… face-down creatures your opponents control any time")
+  if (/^(?:you may )?look at face-down creatures (?:you don'?t control|your opponents control) (?:at )?any time$/.test(w)) return set('static', { what: 'face_down_any_time', pub: false });
   if (/^(?:you |players )?play with the top card of (?:your|their) librar(?:y|ies) revealed$/.test(w)) return set('static', { what: 'top_revealed', pub: true });
   if (/^(?:players|your opponents|each player|each opponent) plays? with (?:their|his or her) hands? revealed$/.test(w)) return set('static', { what: 'hands_revealed', pub: true });
   if (/^(?:you may )?look at (?:the )?cards? exiled with (?:this [a-z]+|~)$|^you may look at (?:it|that card|those cards|them) for as long as (?:it|they) remains? exiled$/.test(w)) return set('static', { what: 'exiled', pub: false });
@@ -280,6 +308,14 @@ function classify(e, rd, w0, at, a, def) {
   // condition game.js reads (read/restriction.js entersTapped 'reveal')
   if (/^as (?:this [a-z]+|~) enters(?: the battlefield)?, (?:you may )?reveal\b/.test(w)) return set('by', { by: 'cost' });
   // no subject in the words: the data's player ("… then reveals the top card of their library", Chaos Warp)
+  // e2 (Duskmantle Seer): "each player reveals the top card of their library, loses life equal to that card's mana value, then
+  // puts it into their hand": each player in turn, with their own card (effects.js reveal 'top_each_lose_hand'); the lose_life and
+  // the "puts it into their hand" filed after it are its words (claimed)
+  if (/^each player reveals the top card of their library$/.test(w) && /\beach player reveals the top card of their library, loses life equal to that card'?s mana value, then puts it into their hand\.?$/.test(at || '')) {
+    const L = (a && a.effects) || [], i = L.indexOf(e);
+    if (i >= 0) for (const x of L.slice(i + 1, i + 3)) if (x && (x.op === 'lose_life' || x.op === 'draw')) claim(x);
+    return set('top_each_lose_hand', { pub: true });
+  }
   if (/^reveals\b/.test(w)) { const who = e.target && e.target.who; const sj = { owner: 'its owner', controller: 'its controller', target_player: 'target player', target_opponent: 'target opponent', each_player: 'each player', each_opponent: 'each opponent' }[who]; if (!sj) return unread(w); w = sj + ' ' + w; }
   rd.may = /^you may\b/.test(w);
   w = w.replace(/^you may /, '');
@@ -689,6 +725,8 @@ function classify(e, rd, w0, at, a, def) {
 // P45b: an effect whose words this reader read as part of the reveal (its destination, the rest of the revealed cards, the
 // clash's other sentences): marked `rdBy = 'reveal'` (runList passes over it) and given a 'by' reading (the lock reads it)
 // T217: the duel's first sentence (read/draw.js asks it too: the 'put into hand' after it is this reveal's)
+// T326 (Zimone's Experiment): look_at 'top_split'
+const TOP_SPLIT = /\blook at the top (\w+) cards of your library\. you may reveal up to (\w+) (creature|land|artifact) and\/or (creature|land|artifact) cards from among them, then put the rest on the bottom of your library in a random order\. put all (creature|land|artifact) cards revealed this way onto the battlefield tapped and put all (creature|land|artifact) cards revealed this way into your hand\b/;
 const DUEL_W = /^(you and target opponent|two target players) each reveal the top card of (?:your|their) library$/;
 const DUEL = /\b(?:you and target opponent|two target players) each reveal the top card of (?:your|their) library\. (?:you|they) each lose life equal to the mana value of the card revealed by the other player\b/;
 function claim(x) {

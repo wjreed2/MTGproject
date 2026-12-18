@@ -82,6 +82,7 @@ function classify(rec) {
   if (require('./discard').oppDiscardLine(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
   if (require('./discard').LENG.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };
   if (require('./discard').NEPH.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };   // e2 (Nephalia Academy): read/discard.js nephOf, Game#discard   // e2 (Library of Leng): read/discard.js lengOf, Game#discard
+  if (/^if a creature you control would connive, instead you draw a card, then that creature connives\.?$/.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };   // T326 (Leader, Super-Genius): effects.js connive, read/draw.js connivePre
   if (/if you would copy a spell one or more times, instead copy it that many times plus an additional time/.test(text)) return { kind: 'read_elsewhere' };
   if (/if you would gain life, you gain twice that much life instead/.test(text)) return { kind: 'read_elsewhere' };
   if (require('./explore').TWICE.test(String(a.text || '').trim())) return { kind: 'read_elsewhere' };   // e2 (Topography Tracker): effects.js explore
@@ -124,6 +125,7 @@ function classify(rec) {
   if (raidBr) { const r0 = classify({ a: Object.assign({}, a, { effects: [raidBr] }) }); return r0 && r0.kind === 'clone' ? Object.assign(r0, { raid: true }) : null; }
   if ((ev === 'etb' || (ev === 'enters the battlefield' && /\benter as a copy of\b/.test(lc(a.text)))) && (e.op === 'clone' || e.op === 'copy_permanent')) {   // (T326 Quicksilver Gargantuan, Protean Raider: the data's event words)
     const rd = require('./copy_permanent').read(e, a, null);
+    if (rd && rd.form === 'others_enter_host') return { kind: 'read_elsewhere' };   // T326 (Infinite Reflection): Game#_entered othersEnterHost
     if (rd && rd.form === 'enter') {
       if (rd.unread) return null;
       const ex = rd.except || {};
@@ -180,6 +182,9 @@ const GY = [
   // T283: "If a card you didn't control would be put into an opponent's graveyard from anywhere, exile it instead" (Valgavoth): not a
   // card its controller controlled last (a stolen permanent, a spell it cast from an opponent's exile); Game#gyReplace notCtl
   [new RegExp("^if a card you didn'?t control would be put into (a|an opponent's) graveyard from anywhere, " + DEST + ' instead$'), m => ({ what: 'card', tokens: false, notCtl: true, whose: m[1] === 'a' ? 'any' : 'opp', from: 'anywhere', to: dest(m[2]) })],
+  // T326 (Wheel of Sun and Moon): "If a card would be put into enchanted player's graveyard from anywhere, instead that card is revealed
+  // and put on the bottom of that player's library": the player this Aura enchants (Game#gyReplace whose 'enchanted'), shown
+  [/^if a card would be put into enchanted player'?s graveyard from anywhere, instead that card is revealed and put on the bottom of that player'?s library$/, () => ({ what: 'card', tokens: false, whose: 'enchanted', from: 'anywhere', to: 'bottom', reveal: true })],
   // T326 (Dryad Militant): "If an instant or sorcery card would be put into a graveyard from anywhere, exile it instead": those types
   [/^if an instant or sorcery card would be put into a graveyard from anywhere, exile it instead$/, () => ({ what: 'card', tokens: false, whose: 'any', from: 'anywhere', to: 'exile', types: ['instant', 'sorcery'] })],
   // T326 (Sanctifier en-Vec): "If a black or red permanent, spell, or card not on the battlefield would be put into a graveyard,
@@ -279,6 +284,9 @@ function one(rec, def) {
   // riders (choose an opponent, attach, become a copy) stay unread.
   if (/^as ~ transforms into ~, you get an emblem with "[^"]+"$/.test(t) && effs.length && effs.every(e => { if (!e || e.op !== 'grant_ability') return false; let r = null; try { r = require('./grant_ability').read(e, a, def); } catch (_) { r = null; } return !!r && r.form === 'emblem' && !r.unread; }))
     return { form: 'as_transform', cls: { kind: 'read_elsewhere' } };
+  // T326: "As this permanent transforms into Curse of Leeches, attach it to a player." (a daybound Curse): Game#transform runs the
+  // attach (read/attach.js player_choose) as the Aura face turns up; the player is chosen like a cast curse's (not targeted)
+  if ((m => m && (m[1] === '~' || m[1] === String(def && def.name || '').split(' // ')[0].toLowerCase()))(/^as (?:this permanent|~) transforms into ([^,]+), attach it to a player$/.exec(t)) && effs.length === 1 && effs[0] && effs[0].op === 'attach' && def && def.isAura) return { form: 'as_transform', cls: { kind: 'read_elsewhere' } };
   // T326: "As this Equipment becomes attached to a creature, choose a color. Equipped creature gets +2/+0 and has protection from
   // the last chosen color." (Sanctuary Blade): the choice is made as it becomes attached (Game#attachCheck o.chosenColor); the
   // sentences after it are a static ability (parse moves the record to def.statics; read/grant_keyword.js protChoose)
@@ -346,6 +354,8 @@ function one(rec, def) {
   if (/\bas (?:~|it) is turned face up\b/.test(t)) return { form: 'face_up', cls: { kind: 'read_elsewhere' } };
   // run as it enters: the hideaway exile, "enters with N counters", "enters tapped"
   if (/^hideaway \d+\b/.test(t) && effs.some(e => e.op === 'exile')) return { form: 'hideaway', simple: true, cls: { kind: 'read_elsewhere' } };
+  // T326 (Phyrexian Processor): "As ~ enters, pay any amount of life." (read/lose_life.js any_amount entering), run as it enters
+  if (/^as ~ enters, pay any amount of life\.?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life') return { form: 'enters_pay_life', simple: true, cls: { kind: 'read_elsewhere' } };
   if (effs.length > 0 && (/etb|enter/.test(ev) || effs.some(e => e.op === 'put_counter' || (e.op === 'branch' && (e.sub || []).some(x => x && x.op === 'put_counter')))) && effs.every(e => (e.op === 'put_counter' && /^enters_(?:with|on)$/.test(RPC.read(e, a, null, 'replacement').form)) || e.op === 'tap'
     // P53 (raid, revolt, morbid): "enters with … counters on it if <condition>" filed as a branch around the enters-with; the branch part reads the condition
     || (e.op === 'branch' && e.condition && RB.isRead(e.condition) && (e.sub || []).length && e.sub.every(x => x && x.op === 'put_counter' && RPC.read(x, a, null, 'replacement').form === 'enters_with'))
@@ -354,6 +364,10 @@ function one(rec, def) {
     // T326 (Hamlet Vanguard): "~ enters with two +1/+1 counters on it for each other nontoken Human you control" (read/repeat_for_each.js enters_each)
     || (e.op === 'repeat_for_each' && /^~ enters with (?:a|one|two|three) \+1\/\+1 counters? on it for each other (?:nontoken )?[a-z]+ you control$/.test(t) && (e.sub || []).length === 1 && e.sub[0].op === 'put_counter')
     || (e.op === 'reveal' && /^as ~ enters, you may reveal an? ([a-z]+) card from your hand\. if you do or if you control an? \1, ~ enters with /.test(t))
+    // T326 (Ulamog's Despoiler): "As ~ enters, you may put two cards your opponents own from exile into their owners' graveyards. If
+    // you do, ~ enters with four +1/+1 counters on it.": the may branch around the process (read/mill.js exiled_opp), its counters 'did'
+    || (e.op === 'branch' && e.condition && RB.isRead(e.condition) && (e.sub || []).length === 1 && e.sub[0].op === 'mill' && (require('./mill').read(e.sub[0], a, null) || {}).form === 'exiled_opp'
+      && /^as ~ enters, you may put (?:two|three|four) cards your opponents own from exile into their owners' graveyards\. if you do, ~ enters with /.test(t))
     // P22b: kicker's "it enters with N +1/+1 counters on it and with haste" (Pouncing Wurm, Faerie Squadron): the keyword
     // granted as it enters, under the same read condition as the counters (read/grant_keyword.js plain form)
     || (e.op === 'grant_keyword' && selfTgt(e) && e.condition && RB.isRead(e.condition) && effs.some(x => x.op === 'put_counter' && x.condition && x.condition.text === e.condition.text))
@@ -389,6 +403,12 @@ function one(rec, def) {
   if (/^as (?:~|this creature) enters, look at an opponent'?s hand, then choose (?:a|any) [a-z ,]*?card name$/.test(t) && def && effs.length && effs.every(x => x && (x.op === 'choose' || x.op === 'look_at'))) {
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
     if (RCH && RCH.enterChoices && (RCH.enterChoices(def) || []).some(c => c && c.kind === 'card_name' && c.lookOpp)) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
+  }
+  // T326 (Metamorphic Alteration): "As this Aura enters, choose a creature." the data files the choice as a reveal step: read/choose.js
+  // any_creature (Game#_entered obj.chosenCopyBase)
+  if (/^as (?:~|this aura) enters, choose a creature$/.test(t) && def && effs.length && effs.every(x => x && (x.op === 'choose' || x.op === 'reveal') && /^choose a creature\.?$/i.test(String(x.text || '').trim()))) {
+    let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
+    if (RCH && (RCH.enterChoices(def) || []).some(c => c && c.kind === 'any_creature')) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }
   // T2: wordings another reader already plays; the data's replacement record is that reader's copy
   // "As this creature enters, choose a player" (Stuffy Doll): read/choose.js def.rdChoose, made as it enters (614.12)

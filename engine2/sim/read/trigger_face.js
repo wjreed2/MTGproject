@@ -50,9 +50,24 @@ function parseHead(t, names) {
     if (!subject(subj, rd)) return null;
     return rest(m[2]);
   }
+  // T326 (Cryptid Inspector): "Whenever a face-down permanent you control enters and whenever this creature or another permanent you
+  // control is turned face up, …": the face-up half here; the data's own etb record of the same words is the entering half
+  // (read/trigger_etb.js: a face-down permanent of yours)
+  if ((m = /^whenever a face-down permanent you control enters and whenever (.+?) is turned face up, (.*)$/.exec(h))) {
+    rd.hear = ['turned_face_up'];
+    if (!subject(m[1], rd)) return null;
+    return rest(m[2]);
+  }
   if ((m = /^whenever you turn a permanent face up, (.*)$/.exec(h))) { Object.assign(rd, { hear: ['turned_face_up'], who: 'any', ctrl: 'you' }); return rest(m[1]); }
   if ((m = /^when(?:ever)? (.+?) (enters or )?is turned face up, (.*)$/.exec(h))) {
     rd.hear = m[2] ? ['etb', 'turned_face_up'] : ['turned_face_up'];
+    if (!subject(m[1], rd)) return null;
+    return rest(m[3]);
+  }
+  // T326 (Corruption of Towashi): "Whenever a permanent you control transforms or a permanent you control enters transformed, …":
+  // both events, the etb only for a permanent that entered with its back face up (rd.entersTf: Game checks evt.obj.frontDef)
+  if ((m = /^whenever (.+?) transforms or (.+?) enters transformed, (.*)$/.exec(h)) && m[1] === m[2] && !SELF.test(m[1])) {
+    rd.hear = ['transforms', 'etb']; rd.entersTf = true;
     if (!subject(m[1], rd)) return null;
     return rest(m[3]);
   }

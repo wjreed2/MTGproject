@@ -138,7 +138,7 @@ function parse(def) {
   // "…deals 1 damage to target creature unless that creature's controller has this creature deal 2 damage to them" (Dwarven
   // Scorcher), filed as two modes: not modes; the second is the damage that player may take instead (effects.js rdUnless)
   for (const k of Object.keys(W)) for (const r of def[k] || []) { const a = r && (r.a || r); for (const e of (a && a.effects) || []) {
-    const m = e && e.op === 'modal' && e.modes && (e.modes.options || []).length === 2 && /^unless that creature's controller has (?:this creature|it|~) deal (\d+) damage to them\.?$/.exec(lc(e.text || ''));
+    const m = e && e.op === 'modal' && e.modes && (e.modes.options || []).length === 2 && /^unless that creature's controller has (?:this creature|it|~) deal (\d+) damage to them\.?$/.exec(lc(e.text || '').split(lc(def.name)).join('~'));   // (T326, Blazing Salvo: its name)
     const [o0, o1] = m ? e.modes.options : [];
     if (m && o0.length === 1 && o0[0].op === 'damage' && o1.length === 1 && o1[0].op === 'damage') { e.rdUnless = { n: +m[1] }; o1[0].rd = { key: 'unless|' + m[0], form: 'part', of: 'unless' }; o1[0].rdBy = 'damage'; }
   } }
@@ -254,6 +254,17 @@ function walkAbility(effs, text, a, def, where) {
         Object.defineProperty(rd, 'srcEff', { value: pt, enumerable: false, configurable: true });
         if (plural && rd.amount == null && /\bdeal damage equal to their (power|toughness)\b/.test(lc(e.text))) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
       } else if (plural && !rd.unread) rd.unread = 'source: ' + c.subj;
+    }
+    // T326 (Garruk Relentless 0: "Garruk deals 3 damage to target creature. That creature deals damage equal to its power to him"): in
+    // an ability with no event (activated, a spell), "that creature" is the creature the step before it targeted (from 'aim_prev'),
+    // its power the amount (statOf 'src')
+    if (rd && rd.form === 'deal' && rd.from === 'evt' && c && /^(?:then )?that creature$/.test((c.subj || '').trim()) && a && a.kind !== 'triggered' && h && h[2] > 0) {
+      const pt = h[1][h[2] - 1];
+      if (pt && pt.op === 'damage' && pt.target && pt.target.n_targets === 1 && pt.target.object && (pt.target.object.types || []).includes('creature') && /^that creature deals damage equal to its power to [a-z~ ]+\.?$/.test(lc(e.text).trim())) {
+        rd.from = 'aim_prev'; Object.defineProperty(rd, 'srcEff', { value: pt, enumerable: false, configurable: true });
+        if (rd.amount == null) { rd.amount = 'stat'; rd.stat = 'power'; rd.statOf = 'src'; }
+        if (rd.to === 'self') { rd.to = 'it'; rd.it = 'src'; }   // ("to him": the ability's source, not the creature dealing it)
+      }
     }
     // T326: "you may destroy target artifact. If that artifact is put into a graveyard this way, this creature deals damage to that
     // artifact's controller …" (Tuktuk Scrapper): in a branch right after the step that targeted it, "that <type>'s controller" is that
@@ -747,8 +758,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
       if (/\banother target\b|\bother target\b|\ba third target\b/.test(toW)) aim.another = true;   // (T134: Cone of Flame's "a third target")
       // T326 (Mutiny: "Target creature an opponent controls deals damage equal to its power to another target creature that player
       // controls"): the data's two targets count the source's; this one is one, among the source's controller's (effects.js dmgAims srcCtl)
-      if (rd.from === 'aim' && rd.fromAim && aim.another && t && t.n_targets === 2 && aim.n === 2 && /^(?:[a-z' ]+ )?to another target creature that player controls$/.test(toW.trim())) {
-        aim.n = 1; aim.min = 1; if (rd.fromAim.theirs) aim.srcCtl = true; }
+      if (rd.from === 'aim' && rd.fromAim && aim.another && ((t && t.n_targets === 2 && aim.n === 2) || aim.n === 1) && /^(?:[a-z' ]+ )?to another target creature that player controls$/.test(toW.trim())) {
+        aim.n = 1; aim.min = 1; if (rd.fromAim.theirs) aim.srcCtl = true; }   // (e2: Breaking of the Fellowship's data counts this one alone: n 1)
       rd.aim = aim;
     } else if (who === 'any' && !Object.keys(o).length && t.n_targets === 1 && !W.trim()) {
       rd.to = 'aim'; rd.aim = { player: 'all', creature: true, planeswalker: true, battle: true, n: 1, min: 1 };
