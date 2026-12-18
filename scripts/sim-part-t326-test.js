@@ -19004,5 +19004,29 @@ row('Aegis of the Legion: a shield counter on the mentored creature', () => {
   check('Hill Giant: no shield counter', !((hg.counters || {}).shield), hg.counters);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Gorm the Great: must be blocked if able, and must be blocked by two or more creatures if able');
+row('Gorm attacks; op has untapped Hill Giant and Gray Ogre: both block it', () => {
+  const H = mk({ me: ['Gorm the Great', 'Virtus the Veiled', 'Forest'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'), go = H.put('op:Gray Ogre');
+  const gm = H.put('me:Gorm the Great'); gm.sick = false; H.settle();
+  H.turn('me', { attack: [['me:Gorm the Great', 'op']] });
+  check('two blockers', H.log(/must be blocked/i, 4).length === 2, H.log(/block|attack|Gorm|Virtus/i, 12));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only Hill Giant can block: it blocks alone', () => {
+  const H = mk({ me: ['Gorm the Great', 'Virtus the Veiled', 'Forest'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('op:Hill Giant');
+  const gm = H.put('me:Gorm the Great'); gm.sick = false; H.settle();
+  H.turn('me', { attack: [['me:Gorm the Great', 'op']] });
+  check('one blocker', H.log(/must be blocked/i, 4).length === 1, H.log(/block|attack|Gorm|Virtus/i, 12));
+});
+for (const ai of [true, false]) row(`partner with Virtus the Veiled: cast Gorm from hand, the target player (me) searches Virtus into the hand, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Gorm the Great', 'Virtus the Veiled'], op: [], op2: [] }, { ai, cards });
+  if (!ai) { H.ans.may = true; H.ans.target_player = 'me'; }
+  H.cast('me:Gorm the Great', { pool: ['G', 'C', 'C', 'C'] });
+  check('Gorm on the battlefield', H.bf('me').includes('Gorm the Great'), H.bf('me'));
+  check('Virtus into the hand', H.z('me', 'hand').includes('Virtus the Veiled'), [H.z('me', 'hand'), H.log(/Virtus|partner/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

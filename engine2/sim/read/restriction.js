@@ -1688,6 +1688,8 @@ function cleanBlk(r, def) {
   const t = lc(r.text).replace(/\s*\([^)]*\)/g, '').replace(/^[a-z0-9' ]+ — /, '').trim().replace(/\.$/, '');
   const first = lc(String((def && def.name) || '').split(' // ')[0]).split(/[ ,]/)[0];
   const s = selfWords(t, def);
+  // (T326 Gorm the Great: "Gorm must be blocked if able, and Gorm must be blocked by two or more creatures if able")
+  if (first && /^[a-z]+$/.test(first) && new RegExp('^' + first + ' must be blocked\\b').test(s)) return s.replace(new RegExp('(^|, and )' + first + ' must\\b', 'g'), '$1~ must');
   return first && s.indexOf(first + ' can') === 0 ? '~' + s.slice(first.length) : s;
 }
 function blkCard(r, def) {
@@ -1840,6 +1842,9 @@ function mblkCard(r, def) {
   const body = t.replace(new RegExp('^' + SUBJ + ' '), '');
   if (/^blocks each combat if able$/.test(body)) return { form: 'each', mblk: { who: 'self' } };
   if (/^must be blocked if able$/.test(body)) return { form: 'one', mblk: { lure: 'one' } };
+  // T326: "<it> must be blocked if able, and <it> must be blocked by two or more creatures if able" (Gorm the Great): n blockers
+  // if able, one if only one is able (Table#declareBlocks)
+  if ((m = /^must be blocked if able, and (?:~|this creature|it) must be blocked by (two|three) or more creatures if able$/.exec(body))) return { form: 'one_n', mblk: { lure: 'one', n: m[1] === 'two' ? 2 : 3 } };
   // Iron Golem: its must_attack entry holds the rule (must.block); this half is the same sentence.
   if (/^attacks or blocks each combat if able$/.test(body)) return { form: 'by', by: 'must_attack' };
   return { unread: r.text };
