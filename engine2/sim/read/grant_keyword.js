@@ -61,6 +61,7 @@ const GRANT_READ = new Set([
   'provoke',     // T133: granted provoke (Hunter Sliver: Game#kwTrigRecs builds the same trigger cards.js makes for a printed one)
   'bloodthirst', // T114: granted bloodthirst N (Twins of Discord): its number in kwParam, read as the creature enters
   'fabricate',   // T37: granted fabricate N (Cayth: k7c.js entered, one trigger per granted instance, its N from kwParam)
+  'absorb',      // T326 (Lymph Sliver): granted absorb N, its N in kwParam (Game#damageCreature prevents N of each damage event)
   'islandwalk', 'swampwalk', 'forestwalk', 'mountainwalk', 'plainswalk', 'landwalk', 'desertwalk', 'nonbasic landwalk', 'snow landwalk', 'legendary landwalk',
 ]);
 const ALIAS = { "can't be blocked": 'unblockable', 'cant be blocked': 'unblockable' };
@@ -733,7 +734,7 @@ function read(e, a, def) {
     if (!c) { rd.unread = 'outlast cost not read: ' + (param || at); return (e.rd = rd); }
     rd.n = c[1].toUpperCase().replace(/\s+/g, '');
   }
-  if (rd.kw === 'afterlife' || rd.kw === 'bloodthirst' || rd.kw === 'fabricate' || rd.kw === 'afflict' ||rd.kw === 'crew' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'renown' || rd.kw === 'frenzy') { const n = parseInt(param, 10);
+  if (rd.kw === 'afterlife' || rd.kw === 'bloodthirst' || rd.kw === 'fabricate' || rd.kw === 'afflict' ||rd.kw === 'crew' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'renown' || rd.kw === 'frenzy' || rd.kw === 'absorb') { const n = parseInt(param, 10);
     // P1b: "Ulamog has annihilator X, where X is the number of +1/+1 counters on it", "Fumiko has bushido X, where X is the number
     // of attacking creatures": `nX` ('counters' | 'attacking'), counted by Game#kwParams as the instance triggers
     const wx = /^x$/i.test(String(param || '').trim()) || /\b(?:has|gains?) [a-z]+ X\b/.test(at) ? /\bwhere X is the number of (\+1\/\+1 counters on (?:it|him|her|this creature|~)|attacking creatures)(?!\w)/i.exec(at + ' ' + text) : null;

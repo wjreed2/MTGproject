@@ -4519,6 +4519,11 @@ class Game {
       h.note(`    ${o.def.name}: ${n} damage prevented, ${off} +1/+1 counter${off === 1 ? '' : 's'} removed, ${n} Spirit${n === 1 ? '' : 's'} created`);
       return 0;
     }
+    // T326 (Lymph Sliver; 702.64): absorb N prevents N of the damage each time a source would deal damage to it (each instance its own)
+    if (this.hasKw(o, 'absorb') && !(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, !!(info && info.combat), src))) {
+      const ab = this.kwParams(o, 'absorb').reduce((t, v) => t + (v > 0 ? v : 0), 0);
+      if (ab > 0) { const cut = Math.min(ab, n); n -= cut; this.note(`    ${o.def.name}: absorb prevents ${cut} damage`); if (!(n > 0)) return 0; }
+    }
     if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, !!(info && info.combat), src)) && this.shieldCounter(o, 'damage')) return 0;   // a shield counter (122.1c)
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);

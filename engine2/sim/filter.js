@@ -3142,6 +3142,9 @@ function condition(g, cond, ctx) {
   if (mm && !(RB.read(cond) && (RB.read(cond).k === 'poison' || RB.read(cond).k === 'that_pl' || RB.read(cond).k === 'any_gy' || RB.read(cond).k === 'zone_any' || RB.read(cond).k === 'room_door_names'))) {   // (T117 zone_any: "if a graveyard has twenty or more cards in it" is any player's)   // (T79: the metric counts the caster's own hand / life; 'that player has …' is another player's (Davriel, Misers' Cage))
     const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   { const rd = RB.read(cond); if (rd && rd.k !== 'text') { const r = evalRd(g, rd, ctx, src); if (r !== undefined) return r; } }
+  // T326 (Moonshadow): a trigger's "while this creature has a -1/-1 counter on it" (read/trigger_leave.js): the same test as its "if"
+  { const wc = /^while ((?:this creature|~) has an? [+-]\d\/[+-]\d counter on it)$/.exec(lc(String(cond.text || '').trim()).replace(/\.$/, ''));
+    if (wc) return condition(g, { text: 'if ' + wc[1] }, ctx); }
   // T326: "Whenever you cast an instant or sorcery spell, if it targets one or more other permanents you control" (Orvar, the
   // All-Form): the cast spell's targets, other permanents you control (spellOwnTargets)
   if (/^if it targets one or more other permanents you control$/.test(lc(String(cond.text || '').trim()).replace(/\.$/, ''))) return spellOwnTargets(g, ctx, src).length > 0;

@@ -143,6 +143,9 @@ function readHead1(text, def, ev) {
   // T326 day C (Boneyard Scourge): "whenever a Dragon you control dies while this card is in your graveyard": the "while" is the
   // trigger's condition (read/branch.js self_in_gy: cards.js makes it a graveyard trigger), not part of the head's subject
   l = l.replace(/^((?:when|whenever) [^,]+? dies) while this card is in your graveyard(?=,)/, '$1');
+  // T326 (Moonshadow): "whenever one or more permanent cards are put into your graveyard from anywhere while this creature has a -1/-1
+  // counter on it": the "while" is the trigger's condition (the data's, read/branch.js; cards.js checks it as the event happens)
+  l = l.replace(/^((?:when|whenever) [^,]+? (?:is|are) put into your graveyard from anywhere) while (?:this creature|~) has an? [+-]\d\/[+-]\d counter on it(?=,)/, '$1');
   // T326 day D (Mysterio, Master of Illusion): "Exile those tokens when Mysterio leaves the battlefield.": the head at the end
   for (const n of ['this [a-z]+', '~'].concat(names(def).filter(x => x.length > 3).map(esc))) l = l.replace(new RegExp('^(exile (?:those|the) tokens) (when ' + n + ' leaves the battlefield)\\.?$'), (m, a, b) => b.replace(/^when \S.*? leaves/, 'when ~ leaves') + ', ' + a + '.');
   // e2 (Havengul Mystery): "When the creature put onto the battlefield with ~ leaves the battlefield": the one its own return put

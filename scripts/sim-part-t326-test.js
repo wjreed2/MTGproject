@@ -19968,5 +19968,80 @@ row('Sacred Ground: my own Stone Rain on my Forest: no return (not an opponent\'
   check('Forest stays in the graveyard', f.zone === 'graveyard' && !me.bf.some(o => o.def.name === 'Forest'), [f.zone]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Lymph Sliver: "All Sliver creatures have absorb 1." (read/grant_keyword.js 'absorb' with its N; Game#damageCreature: 702.64))
+console.log('Lymph Sliver: all Slivers have absorb 1 (prevent 1 of each damage event dealt to them)');
+row('Lymph Sliver: Shock on it deals 1; Shock on a Hill Giant deals 2', () => {
+  const H = mk({ me: ['Lymph Sliver', 'Hill Giant'], op: ['Shock'], op2: [] }, { ai: true, cards });
+  const ls = H.put('me:Lymph Sliver'); const hg = H.put('me:Hill Giant'); H.settle();
+  H.cast('op:Shock', { pool: ['R'], aim: 'me:Lymph Sliver' }); H.settle();
+  check('Lymph Sliver has 1 damage', ls.zone === 'battlefield' && (ls.damage || 0) === 1, [ls.zone, ls.damage, H.log(/absorb|Shock/i, 4)]);
+  const H2 = H; void H2;
+  check('no gaps', H.skips().length === 0, H.skips());
+  void hg;
+});
+row('Lymph Sliver: a non-Sliver gets no absorb', () => {
+  const H = mk({ me: ['Lymph Sliver', 'Hill Giant'], op: ['Shock'], op2: [] }, { ai: true, cards });
+  H.put('me:Lymph Sliver'); const hg = H.put('me:Hill Giant'); H.settle();
+  H.cast('op:Shock', { pool: ['R'], aim: 'me:Hill Giant' }); H.settle();
+  check('Hill Giant has 2 damage', (hg.damage || 0) === 2, [hg.damage]);
+});
+// (Moonshadow: "This creature enters with six -1/-1 counters on it. / Whenever one or more permanent cards are put into your graveyard
+// from anywhere while this creature has a -1/-1 counter on it, remove a -1/-1 counter from this creature." (read/trigger_leave.js: the
+// "while" is the trigger's condition))
+console.log('Moonshadow: one or more permanent cards into your graveyard: remove a -1/-1 counter from it');
+row('Moonshadow: enters with six -1/-1 counters; my Hill Giant dies: five', () => {
+  const H = mk({ me: ['Moonshadow', 'Hill Giant'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const ms = H.put('me:Moonshadow'); H.put('me:Hill Giant'); H.settle();
+  check('six -1/-1 counters as it enters', (ms.counters || {})['-1/-1'] === 6, ms.counters);
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'me:Hill Giant' }); H.settle();
+  check('one removed', (ms.counters || {})['-1/-1'] === 5, [ms.counters, H.log(/Moonshadow|Hill Giant/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Moonshadow: Stitcher\'s Supplier mills Hill Giant, Gray Ogre and Shock together: one counter (one or more)', () => {
+  const H = mk({ me: ['Moonshadow', 'Hill Giant', 'Gray Ogre', 'Shock', "Stitcher's Supplier"], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); const ms = H.put('me:Moonshadow'); H.settle();
+  const L = me.you.library, top = n => { const o = L.find(x => x.def.name === n); L.splice(L.indexOf(o), 1); L.unshift(o); return o; };
+  top('Hill Giant'); top('Shock'); top('Gray Ogre');
+  H.cast("me:Stitcher's Supplier", { pool: ['B'] }); H.settle();
+  check('one removed for the batch', (ms.counters || {})['-1/-1'] === 5, [ms.counters, H.log(/Moonshadow|mill|Supplier/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Moonshadow: an instant card alone into my graveyard: no counter removed', () => {
+  const H = mk({ me: ['Moonshadow', 'Shock'], op: [], op2: [] }, { ai: true, cards });
+  const ms = H.put('me:Moonshadow'); H.settle();
+  H.cast('me:Shock', { pool: ['R'], aim: 'op' }); H.settle();
+  check('still six', (ms.counters || {})['-1/-1'] === 6, ms.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (The Creation of Avacyn: "I — Search your library for a card, exile it face down, then shuffle. / II — Turn the exiled card face up. If
+// it's a creature card, you lose life equal to its mana value. / III — You may put the exiled card onto the battlefield if it's a creature
+// card. If you don't put it onto the battlefield, put it into its owner's hand." (read/play_from_zone.js; effects.js put 'exiled_with' elseHand))
+console.log('The Creation of Avacyn: I exile a card face down; II face up, lose its mana value if a creature; III a creature onto the battlefield, else to hand');
+for (const [nm, creature] of [['Craw Wurm', true], ['Divination', false]]) row(`The Creation of Avacyn: the only card in the library is ${nm}`, () => {
+  const H = mk({ me: ['The Creation of Avacyn', nm], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me');
+  const keep = me.you.library.filter(o => o.def.name === nm || o.def.name === 'The Creation of Avacyn'), rest = me.you.library.filter(o => !keep.includes(o));
+  me.you.library.splice(0, me.you.library.length, ...keep);
+  const c = me.you.library.find(o => o.def.name === nm);
+  H.put('me:The Creation of Avacyn'); H.settle();
+  check('chapter I: exiled face down', c.zone === 'exile' && !!c.exiledFaceDown, [c.zone, c.exiledFaceDown, H.log(/Avacyn|exile/i, 6)]);
+  me.you.library.push(...rest);   // (the draw steps to come)
+  const l0 = me.you.life;
+  H.turn('me', {}); H.settle();
+  check('chapter II: face up; life lost only for a creature', !c.exiledFaceDown && me.you.life === l0 - (creature ? 6 : 0), [c.exiledFaceDown, l0, me.you.life]);
+  H.turn('me', {}); H.settle();
+  check(creature ? 'chapter III: Craw Wurm onto the battlefield' : 'chapter III: Divination into my hand', creature ? c.zone === 'battlefield' : c.zone === 'hand', [c.zone, H.log(/Avacyn|Craw|Divination/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('The Creation of Avacyn III: a person declines to put Craw Wurm onto the battlefield: it goes into their hand', () => {
+  const H = mk({ me: ['The Creation of Avacyn', 'Craw Wurm'], op: [], op2: [] }, { ai: false, cards });
+  const me = H.G('me');
+  const c = me.you.library.find(o => o.def.name === 'Craw Wurm');
+  H.put('me:The Creation of Avacyn'); H.settle();
+  me.move(c, 'exile'); c.exiledWith = H.find('me:The Creation of Avacyn', ['battlefield']);
+  const sg = c.exiledWith; sg.counters.lore = 2; H.ans.may = false;
+  H.turn('me', {}); H.settle();
+  check('Craw Wurm into my hand', c.zone === 'hand', [c.zone, H.log(/Avacyn|Craw/i, 6)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

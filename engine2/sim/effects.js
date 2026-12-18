@@ -15020,6 +15020,21 @@ function putOf(g, e, ctx, rd, f) {
     if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
     return picks.length > 0;
   }
+  if (rd.pool === 'exiled_with' && rd.elseHand) {
+    // T326 (read/play_from_zone.js: The Creation of Avacyn III): each card exiled with the source: a creature card onto the battlefield
+    // if its controller chooses (the AI does), else into its owner's hand
+    if (ctx.announcing) return false;
+    const cs = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src).map(o => [h, o]));
+    let n = 0;
+    for (const [h, o] of cs) {
+      if (o.def.isCreature && (!g.pilot.chooseMay || g.pilot.chooseMay(g, ctx, 'put ' + o.def.name + ' onto the battlefield'))) {
+        const it = h === g ? o : g.borrow(h, o, 'quiet');
+        if (it) { g.note(`    put ${o.def.name} onto the battlefield`); g.move(it, 'battlefield'); if (it.zone === 'battlefield') { n++; continue; } }
+      }
+      if (o.zone === 'exile') { h.move(o, 'hand'); h.note(`    ${o.def.name} goes into ${h.name}'s hand`); n++; }
+    }
+    return n > 0;
+  }
   if (rd.pool === 'exiled_with') {
     // P15c: a card exiled with the source, from any player's exile, onto the battlefield under this player's control (another
     // player's card through a stand-in, Game#borrow): the target (announced), a random one, one with mana value X, or one chosen

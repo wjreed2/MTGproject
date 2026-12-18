@@ -668,6 +668,13 @@ function classify(e, rd, w, at, def, a) {
   // exiled with Ashiok …" (mvX), "Put a creature card exiled with Sisters of Stone Death …" (one, chosen), "choose a card at
   // random exiled with this enchantment and put it onto the battlefield tapped" (Omenpath Journey: random). From any
   // player's exile (pool 'exiled_with'); `types` the card types it must have.
+  // T326 (The Creation of Avacyn III): "You may put the exiled card onto the battlefield if it's a creature card. If you don't put it onto
+  // the battlefield, put it into its owner's hand.": the card exiled with this permanent, done by the second sentence (effects.js put
+  // 'exiled_with' elseHand; the first, under its branch "if it's a creature card", is that one's: form 'by')
+  { const AV = /(?:^|[—.] )you may put the exiled card onto the battlefield if it'?s a creature card\. if you don'?t put it onto the battlefield, put it into its owner'?s hand\.?$/;
+    if (AV.test(lc(String(at || '')).trim())) {
+      if (/^(?:if you don'?t put it onto the battlefield, )?put it into its owner'?s hand$/.test(w)) { rd.form = 'put'; rd.pool = 'exiled_with'; rd.types = ['creature']; rd.elseHand = true; rd.targeted = false; rd.random = false; rd.mvX = false; rd.tapped = false; return; }
+      if (from === 'exile' && to === 'battlefield') { rd.form = 'by'; rd.by = 'play_from_zone'; return; } } }
   if (from === 'exile' && to === 'battlefield') {
     const short = nm ? nm.split(',')[0] : null;
     let w2 = w; if (nm) w2 = w2.split(nm).join('~'); if (short) w2 = w2.split(short).join('~');
