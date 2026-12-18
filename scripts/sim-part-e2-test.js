@@ -3882,6 +3882,19 @@ row('Rowan Kenrith −8', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Grenzo, Dungeon Warden: {2}: the bottom card of your library into your graveyard; a creature card with power up to Grenzo's onto the battlefield");
+for (const [bot, back] of [['Runeclaw Bear', true], ['Craw Wurm', false], ['Island', false]]) row('Grenzo, Dungeon Warden, bottom card ' + bot, () => {
+  const H = mk({ me: ['Grenzo, Dungeon Warden', 'Runeclaw Bear', 'Craw Wurm', 'Island', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), gz = H.put('me:Grenzo, Dungeon Warden');
+  const b = g.you.library.find(o => o.def.name === bot); g.you.library.splice(g.you.library.indexOf(b), 1); g.you.library.push(b);
+  const top = g.you.library[0];
+  const k = H.def('Grenzo, Dungeon Warden').activated.findIndex(x => /bottom card/i.test((x.a && x.a.text) || x.text || ''));
+  check('{2} activates', H.activate('me:Grenzo, Dungeon Warden', k, { pool: ['C', 'C'] }) === true, H.log(/Grenzo|bottom/i, 6));
+  check('Grenzo is ' + g.chars(gz).power + ' power; ' + bot + (back ? ' onto the battlefield' : ' stays in the graveyard'), b.zone === (back ? 'battlefield' : 'graveyard'), [b.zone, g.chars(gz).power, H.log(/Grenzo|bottom|battlefield/i, 6)]);
+  check('the top card untouched', top.zone === 'library' && g.you.library[0] === top, top.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

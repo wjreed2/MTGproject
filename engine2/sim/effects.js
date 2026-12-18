@@ -2602,7 +2602,8 @@ function millOp(g, e, ctx) {
       if (rd.may && !ask(rd.chooser === 'self' ? g : (h || g), rd.words)) { by.set(s, []); continue; }
       if (!h) { s.library = Math.max(0, (s.library || 0) - n); g.checkOpp(s); continue; }
       let got;
-      if (rd.untilType) { got = []; for (let i = 0; i < n && h.you.library.length; i++) { const c = h.mill(1); got.push(...c); if (c.some(o => o.def.types.has(rd.untilType))) break; } }   // T326 (Helm of Obedience)
+      if (rd.bottom) { const L = h.you.library, c = L[L.length - 1]; got = []; if (c) { h.move(c, 'graveyard'); if (c.zone === 'graveyard') { got.push(c); g.note(`    puts ${c.def.name} (the bottom card) into the graveyard`); } } ctx.last = got.slice(); }   // e2 (Grenzo; read/mill.js)
+      else if (rd.untilType) { got = []; for (let i = 0; i < n && h.you.library.length; i++) { const c = h.mill(1); got.push(...c); if (c.some(o => o.def.types.has(rd.untilType))) break; } }   // T326 (Helm of Obedience)
       else got = h.mill(n);
       if (h !== g || seats.length > 1) g.note(`    ${h.name} mills ${got.length}`);
       by.set(s, got); all.push(...got);
