@@ -4052,6 +4052,33 @@ row('Duskmantle Seer', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Invasion Submersible: Exhaust, waterbend {3}: this Vehicle becomes an artifact creature (for good) with three +1/+1 counters');
+row('Invasion Submersible', () => {
+  const H = mk({ me: ['Invasion Submersible'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), v = H.put('me:Invasion Submersible');
+  check('not a creature before', !g.isCreature(v));
+  const k = v.def.activated.findIndex(r => /becomes an artifact creature/i.test((r.a && r.a.text) || ''));
+  check('activated', !!H.activate('me:Invasion Submersible', k, { pool: ['C', 'C', 'C'] }), [k, H.log(/Submersible/, 4)]);
+  check('an artifact creature with three +1/+1 counters', g.isCreature(v) && (v.counters['+1/+1'] || 0) === 3, [g.isCreature(v), v.counters, H.log(/Submersible|becomes|counter/i, 6)]);
+  H.turn('op'); H.turn('op2');
+  check('still a creature on later turns (no duration)', g.isCreature(v), g.chars(v).types);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Thunderbolts Conspiracy: a Villain you control dies: it returns with a finality counter and is a Hero as well');
+row('Thunderbolts Conspiracy', () => {
+  const H = mk({ me: ['Thunderbolts Conspiracy', 'Raging Goblinoids'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Thunderbolts Conspiracy'); const v = H.put('me:Raging Goblinoids');
+  g.destroy(v); H.settle();
+  const back = g.bf.find(o => o.def.name === 'Raging Goblinoids');
+  check('it returned', !!back, [H.log(/Goblinoids|Conspiracy|returns/i, 6)]);
+  const F = require('../engine2/sim/filter'), sub = back ? ['hero', 'villain'].filter(x => F.hasSub(g, back, x)) : [];
+  check('with a finality counter, a Hero and still a Villain', !!back && (back.counters.finality || 0) === 1 && sub.length === 2, [back && back.counters, sub, H.log(/Hero|Goblinoids/, 6)]);
+  if (back) { g.destroy(back); H.settle(); }
+  check('dies again: exiled (finality), not back', !g.bf.some(o => o.def.name === 'Raging Goblinoids') && g.you.exile.some(o => o.def.name === 'Raging Goblinoids'), [H.z('me', 'exile'), H.z('me', 'graveyard')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
