@@ -249,12 +249,17 @@ function searchWords(s, rd, e) {
   // "up to two basic land cards and/or Gate cards" (Circuitous Route, Map the Frontier): either kind, any mix
   rest = rest.replace(/^(for (?:up to )?(?:two|three) [a-z ]*?)cards and\/or ([a-z]+) cards\b/, '$1or $2 cards');
   if (rd.landGap) rest = rest.replace(/^for a number of ([a-z]+) cards equal to the difference\b/, 'for x $1 cards');
+  // e2 (Wild Endeavor): "for a number of basic land cards equal to the other result" (two dice, one result chosen): the data's
+  // amount, read/amount.js 'endeavor' (the result not chosen)
+  let dieN = false;
+  rest = rest.replace(/^for a number of ([a-z ]+?) cards equal to (?:that|the other) result\b/, (m0, w) => { if (!(e.n && /^(?:that|the other) result$/.test(lc(e.n.formula || '').trim()))) return m0; dieN = true; return 'for x ' + w + ' cards'; });
   // T326 (Burning-Rune Demon): "for exactly two cards …": that many (not "up to"; the search finds as many as it can)
   rest = rest.replace(/^for exactly (two|three|four) (?=[a-z ]*cards\b)/, (m0, w) => { rd.exactly = true; return 'for ' + w + ' '; });
   const f = FIND_RE.exec(rest);
   if (!f) { rd.unread = 'search for: ' + rest.slice(0, 60); return rd; }
   rd.upTo = !!f[1] || f[2] === 'any number of';
   rd.n = f[2] === 'any number of' || f[2] === 'all' ? 'all' : f[2] === 'that many' ? 'data' : numOf(f[2]);
+  if (dieN) rd.n = 'data';
   if (rd.perVote && rd.n === 1) { rd.n = 'amt'; rd.nAmt = { kind: 'variable', formula: rd.perVote }; }
   if (rd.landGap) { rd.n = 'amt'; rd.nAmt = { kind: 'variable', formula: 'the difference between the number of lands the chosen opponent controls and the number of lands you control' }; }   // T326 (Boreas Charger)
   const desc = descOf(f[3] || '');
@@ -561,6 +566,20 @@ function read(e, a, def, done) {
   // (T326: "Put a card you own from outside the game into your hand" (Mastermind's Acquisition's other mode): a Commander game has
   // no cards outside the game (no sideboard: read/draw.js lesson), so there is never one to get
   if (/^put an? (?:[a-z]+ )?card you own from outside the game into your hand$/.test(own || s)) { rd.form = 'outside'; return rd; }
+  // e2 (Druid of the Emerald Grove): "search your library for … and reveal them, then roll a d20. 9 or less | Put those cards into
+  // your hand, then shuffle. 10-19 | Put one of those cards onto the battlefield tapped and the other into your hand, then shuffle."
+  // each result's step does it with the cards the search found (form 'held': ctx.revealed, still in the library); the data's
+  // second op of a split result ("the other into your hand, then shuffle") is that step's ('part')
+  if (/\bsearch your library for [^.]* and reveal them, then roll a d\d+\b/.test(lc(at))) {
+    const ZH = '(into your hand|onto the battlefield(?: tapped)?)';
+    const h = new RegExp('^put (those cards|one of those cards) ' + ZH + '(?: and the other ' + ZH + ')?, then shuffle$').exec(own || '');
+    if (h && (h[1] === 'those cards') === !h[3]) {
+      const z1 = zoneOf(h[2]); Object.assign(rd, { form: 'held', to: z1.to, tapped: !!z1.tapped, shuffle: true });
+      if (h[3]) { const z2 = zoneOf(h[3]); rd.split = { n: 1, to: z1.to, tapped: !!z1.tapped, rest: z2.to, restTapped: !!z2.tapped }; rd.to = 'split'; }
+      return rd;
+    }
+    if (/^the other into your hand, then shuffle$/.test(own || '')) { rd.form = 'part'; return rd; }
+  }
   // (T326: "… each player may search their library for a card … Then each player who searched their library this way shuffles."
   // (Noble Benefactor): the shuffle is each search's own (rd.shuffle on the search before: the searchers shuffle, no one else)
   if (/^then each player who searched (?:a|their) library this way shuffles$/.test(s) && (a && a.effects || []).some(x => x && x !== e && x.op === 'search_library' && /\beach player may search\b/.test(strip(clean(x.text || '', def))))) { rd.form = 'part'; return rd; }
@@ -615,6 +634,8 @@ function read(e, a, def, done) {
     // this way": The End): the draw op's
     if (all.some(x => x.op === 'draw' && !x.text && x.n && /\bexiled from their hand\b/.test(x.n.formula || ''))) rd._sib.push('then draws a card for each card exiled from their hand this way');
     // "…, then shuffle and you gain 1 life" (the Courtyards): the data's gain_life holds no words; it is that step
+    // e2 (Druid of the Emerald Grove): "…, then roll a d20": the data's roll_die (no words), whose results go on with the found cards
+    for (const x of all) if (x.op === 'roll_die' && !x.text && x.sides) rd._sib.push('then roll a d' + x.sides);
     for (const x of all) if (x.op === 'gain_life' && !x.text && x.n && x.n.kind === 'fixed' && (!x.target || x.target.who === 'you')) rd._sib.push('you gain ' + x.n.value + ' life');
     searchWords(s.replace(/^then /, ''), rd, e);
     delete rd._sib; delete rd._sibPre;

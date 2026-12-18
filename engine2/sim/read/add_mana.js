@@ -590,6 +590,9 @@ function extras(a, rd) {
     // as the mana is made (read/grant_keyword.js next_gains; effects.js pushes it onto g.delayedCast)
     if (e.op === 'grant_keyword' && !e.condition) { let gr = null; try { gr = require('./grant_keyword').read(e, a, null); } catch (_) { gr = null; } if (gr && !gr.unread && gr.form === 'next_gains') { riders.push(e); continue; } }
     if (rd.rider) continue;                                  // "when you spend this mana": read by branch.js W(72)/W(73), not a rider
+    // e2 (Shaun & Rebecca, Agents): "{T}: Add {C}. When you do, mill two cards.": a reflexive trigger the mana ability makes (603.12;
+    // not a mana ability itself: Game#manaRiders puts it on the queue, it goes on the stack)
+    if (RIDER_OPS.has(e.op) && /^when you do, /i.test(String(e.text || '').trim()) && !e.condition && !DELAYED.test(String(e.text || '').trim().replace(/^when you do, /i, ''))) { riders.push(e); continue; }
     if (e.op === 'branch' && condOk(e.condition) && (e.sub || []).length && e.sub.every(plain)) { riders.push(e); continue; }
     if (plain(e)) { riders.push(e); continue; }
     unreadRider = unreadRider || (e.op + ': ' + String(e.text || a.text || '').slice(0, 120));

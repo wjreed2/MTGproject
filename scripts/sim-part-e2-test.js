@@ -3773,6 +3773,73 @@ row('Fatal Fissure', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Bucolic Ranch: {3}, {T}: look at the top card; a Mount may go to your hand; if it doesn't, you may put it on the bottom");
+for (const [top, may, want] of [['Fortune, Loyal Steed', true, 'hand'], ['Mountain', true, 'bottom'], ['Mountain', false, 'top']]) row('Bucolic Ranch, ' + top + (may ? '' : ', declined'), () => {
+  const H = mk({ me: ['Bucolic Ranch', top, 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Bucolic Ranch');
+  const t = g.you.library.find(o => o.def.name === top); g.you.library.splice(g.you.library.indexOf(t), 1); g.you.library.unshift(t);
+  if (!may) g.pilot.chooseMay = () => false;
+  const k = H.def('Bucolic Ranch').activated.findIndex(r => /look at the top card/i.test((r.a && r.a.text) || r.text || ''));
+  check('{3}, {T} activates', H.activate('me:Bucolic Ranch', k, { pool: ['C', 'C', 'C'] }) === true, H.log(/Ranch|bottom|hand/i, 6));
+  const L = g.you.library, where = t.zone === 'hand' ? 'hand' : L[0] === t ? 'top' : L[L.length - 1] === t ? 'bottom' : t.zone;
+  check(top + ': ' + want, where === want, [where, H.log(/Ranch|bottom|hand|reveal/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Druid of the Emerald Grove: enters, search for up to two basic lands and reveal them, then roll a d20: 1-9 both to hand; 10-19 one tapped onto the battlefield, the other to hand; 20 both tapped onto the battlefield');
+for (const [r, hand, bf] of [[0.1, 2, 0], [0.6, 1, 1], [0.99, 0, 2]]) row('Druid of the Emerald Grove, d20 ' + (Math.floor(r * 20) + 1), () => {
+  const H = mk({ me: ['Druid of the Emerald Grove', 'Forest', 'Plains', 'Hill Giant', 'Grizzly Bears', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Druid of the Emerald Grove', 'hand');
+  for (const h of H.t.games) h.rng = () => r;
+  const lands = () => g.you.library.filter(o => o.def.types.has('land')).length, l0 = lands(), h0 = g.you.hand.length;
+  H.cast('me:Druid of the Emerald Grove', { pool: ['G', 'C', 'C', 'C'] });
+  const inHand = g.you.hand.filter(o => o.def.types.has('land')).length, onBf = g.bf.filter(o => o.def.types.has('land'));
+  check('two basic lands found', lands() === l0 - 2, [l0, lands(), H.log(/Druid|roll|→|search/i, 6)]);
+  check(hand + ' to hand, ' + bf + ' onto the battlefield', inHand === hand && onBf.length === bf, [inHand, onBf.map(o => o.def.name), H.log(/Druid|roll|→/i, 6)]);
+  check('those on the battlefield enter tapped', onBf.every(o => o.tapped), onBf.map(o => o.tapped));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Wild Endeavor: roll two d4 and choose one; that many 3/3 Beasts, then search for the other result in basic lands, onto the battlefield tapped');
+row('Wild Endeavor', () => {
+  const H = mk({ me: ['Wild Endeavor', 'Forest', 'Plains', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Wild Endeavor', 'hand');
+  const seq = [0.1, 0.6]; g.rng = () => (seq.length ? seq.shift() : 0.5);   // a 1 and a 3
+  const lands = () => g.bf.filter(o => o.def.types.has('land')), l0 = lands().length;
+  H.cast('me:Wild Endeavor', { pool: ['G', 'G', 'C', 'C', 'C', 'C'] }); H.settle();
+  const m = (H.log(/rolled \d+ and \d+/, 4).join(' ').match(/chose (\d+), the other is (\d+)/) || []);
+  const ch = +m[1], ot = +m[2], beasts = g.bf.filter(o => o.isToken && /Beast/.test(o.def.name)), nl = lands().slice(l0);
+  check('rolled two d4, one chosen', m.length === 3 && ch + ot === 4, [m, H.log(/Endeavor|rolled/i, 6)]);
+  check('that many 3/3 Beasts', beasts.length === ch && beasts.every(o => g.chars(o).power === 3 && g.chars(o).toughness === 3), [beasts.length, ch]);
+  check('the other result in basic lands, tapped', nl.length === ot && nl.every(o => o.tapped && o.def.supertypes && [...o.def.supertypes].includes('basic')), [nl.map(o => [o.def.name, o.tapped]), ot, H.log(/search|Endeavor/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Lazav, the Multifarious: {X}: becomes a copy of a creature card in your graveyard with mana value X, keeping its name, legendary, and this ability");
+row('Lazav, the Multifarious', () => {
+  const H = mk({ me: ['Lazav, the Multifarious', 'Hill Giant', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), lz = H.put('me:Lazav, the Multifarious'); H.put('me:Hill Giant', 'graveyard'); H.put('me:Serra Angel', 'graveyard');
+  check('{X}=4 activates', H.activate('me:Lazav, the Multifarious', 0, { x: 4, pool: ['C', 'C', 'C', 'C'] }) === true, H.log(/Lazav|copy/i, 6));
+  const c = g.chars(lz);
+  check('a copy of Hill Giant (mana value 4): 3/3', c.power === 3 && c.toughness === 3, [c.power, c.toughness, H.log(/Lazav|copy/i, 6)]);
+  const nm = (lz.def && lz.def.name) || '', sup = [...((c.supertypes || (lz.def && lz.def.supertypes)) || [])];
+  check('named Lazav, the Multifarious and legendary', nm === 'Lazav, the Multifarious' && sup.includes('legendary'), [nm, sup]);
+  check('it still has the {X} ability', ((lz.def && lz.def.activated) || []).some(r => /becomes a copy/i.test((r.a && r.a.text) || r.text || '')), (lz.def.activated || []).map(r => (r.a && r.a.text) || r.text));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Shaun & Rebecca, Agents: {T}: Add {C}. When you do, mill two cards (a reflexive trigger, not with the mana)');
+row('Shaun & Rebecca, Agents', () => {
+  const H = mk({ me: ['Shaun & Rebecca, Agents', 'Sol Ring', 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), sr = H.put('me:Shaun & Rebecca, Agents'); H.put('me:Sol Ring', 'hand');
+  const gy0 = g.you.graveyard.length, lib0 = g.you.library.length;
+  const ring = H.cast('me:Sol Ring', { noMana: true });
+  check('Sol Ring cast with its {C}', ring && ring.zone === 'battlefield' && sr.tapped, [ring && ring.zone, sr.tapped, H.log(/Shaun|Sol Ring/, 6)]);
+  check('then two cards milled', g.you.graveyard.length === gy0 + 2 && g.you.library.length === lib0 - 2, [gy0, g.you.graveyard.length, lib0, g.you.library.length, H.log(/Shaun|mill/i, 6)]);
+  check('as a trigger of its own', H.log(/reflexive trigger/, 8).length > 0, H.log(/Shaun/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
