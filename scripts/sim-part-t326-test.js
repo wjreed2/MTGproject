@@ -18256,5 +18256,27 @@ row("Hibernation's End: not paid (no mana): sacrificed, no search", () => {
   H.turn('me', {});
   check('sacrificed, Grizzly Bears still in the library', he.zone !== 'battlefield' && !g.bf.some(o => o.def.name === 'Grizzly Bears'), [he.zone, H.log(/Hibernation|cumulative|search/i, 6)]);
 });
+// (Tamiyo's Compleation: "When this Aura enters, tap enchanted permanent. If it's an Equipment, unattach it. / Enchanted permanent
+// loses all abilities and doesn't untap during its controller's untap step." (read/attach.js 'unattach_host'))
+console.log("Tamiyo's Compleation: on op's Bonesplitter (on Slippery Bogle): tapped and unattached; on op's Hill Giant: tapped, stays tapped");
+row("Tamiyo's Compleation on an attached Equipment: tapped, unattached", () => {
+  const H = mk({ me: ["Tamiyo's Compleation"], op: ['Bonesplitter', 'Slippery Bogle'], op2: [] }, { ai: true, cards });
+  const o = H.G('op'); const ogre = H.put('op:Slippery Bogle'), bs = H.put('op:Bonesplitter'); bs.attachedTo = ogre; o.dirty(); H.settle();
+  check('Bonesplitter starts on Slippery Bogle (hexproof: the only target is the Equipment)', bs.attachedTo === ogre, bs.attachedTo && bs.attachedTo.def.name);
+  H.cast("me:Tamiyo's Compleation", { pool: ['U', 'C', 'C', 'C'], aim: 'op:Bonesplitter' }); H.settle();
+  const tc = H.G('me').bf.find(x => x.def.name === "Tamiyo's Compleation");
+  check('the Aura is on Bonesplitter', !!tc && tc.attachedTo === bs, tc && tc.attachedTo && tc.attachedTo.def.name);
+  check('Bonesplitter tapped and unattached', bs.tapped && !bs.attachedTo, [bs.tapped, bs.attachedTo && bs.attachedTo.def.name, H.log(/Tamiyo|Bonesplitter|unattach|tap/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Tamiyo's Compleation on a creature: tapped, doesn't untap", () => {
+  const H = mk({ me: ["Tamiyo's Compleation"], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast("me:Tamiyo's Compleation", { pool: ['U', 'C', 'C', 'C'], aim: 'op:Hill Giant' }); H.settle();
+  check('Hill Giant tapped', hg.tapped, hg.tapped);
+  H.turn('op', {});
+  check('still tapped after its untap step', hg.tapped, [hg.tapped, H.log(/Hill Giant|untap/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

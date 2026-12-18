@@ -49,6 +49,9 @@ function readWords(s, def, a) {
   if (/^equip\b/.test(s) || (a && a.rd && a.rd.equip)) return { form: 'equip', may };
   // K8b: reconfigure's other half, "unattach from a creature" (702.151a; cards.js reconfigureAbilities)
   if (/^reconfigure: unattach$/.test(s)) return { form: 'unattach_self' };
+  // T326 (Tamiyo's Compleation): "When this Aura enters, tap enchanted permanent. If it's an Equipment, unattach it.": the enchanted
+  // permanent (an Equipment) becomes unattached from what it equips (effects.js attach 'unattach_host')
+  if (/^unattach it$/.test(s) && a && /\benchanted permanent\. if it'?s an equipment, unattach it\.?$/.test(String(a.text || '').toLowerCase())) return { form: 'unattach_host' };
   // T26: "You may unattach an Equipment from a creature you control. If you do, tap that creature …" (Akiri): an Equipment
   // of yours attached to a creature of yours, chosen as it resolves (not a target); that creature is "that creature" (ctx.last)
   if (/^unattach an equipment from a creature you control$/.test(s)) return { form: 'unattach_choose', may };

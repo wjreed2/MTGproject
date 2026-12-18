@@ -7465,6 +7465,15 @@ const OPS = {
       if (!host || !cands.includes(host)) { if (host) g.note(`    ${src.def.name}: ${host.def.name} is no longer there to equip`); return false; }
       return put(src, host);
     }
+    // T326 (Tamiyo's Compleation; read/attach.js 'unattach_host'): the Aura's enchanted Equipment becomes unattached
+    if (rd.form === 'unattach_host') {
+      const w = ctx.src && ctx.src.attachedTo;
+      if (ctx.announcing) return false;
+      if (!w || w.zone !== 'battlefield' || !w.attachedTo || !w.def.isEquipment) return false;
+      g.note(`    ${w.def.name} becomes unattached from ${w.attachedTo.def.name}`);
+      w.attachedTo = null; w.ts = require('./blank').stamp(g); g.dirty();
+      return true;
+    }
     // K8b reconfigure (702.151a): "unattach from a creature": the permanent with the ability, if attached
     if (rd.form === 'unattach_self') {
       const w = ctx.src;
@@ -11331,6 +11340,8 @@ function tapUntap(g, e, ctx, rd, picks, verb) {
   // T160: "Untap all attacking creatures and goad them" (Take the Bait): "them" is every creature the clause named, tapped
   // or not (the goad found no ctx.last and goaded nothing)   (T162: also "then", "those creatures")
   if (!rd.removeCombat && /\b(?:and|then) [a-z]+ (?:them|it|those creatures)\b/.test(String(rd.words || ''))) ctx.last = picks.filter(o => o && o.zone === 'battlefield');
+  // T326 (Tamiyo's Compleation): "tap enchanted permanent. If it's an Equipment, …": "it" is the enchanted permanent (filter.js card_type)
+  if (verb === 'tap' && rd.form === 'attached' && /^tap enchanted permanent$/.test(String(rd.words || ''))) ctx.last = picks.filter(o => o && o.zone === 'battlefield');
   // T165: "Untap target creature. It gets +1/+0 and gains indestructible until end of turn" (Moment of Valor): the next
   // sentence's "it" is the creature this one targeted (ctx.aimed, as an anaphor reads it; the pump did nothing)
   else if (!rd.removeCombat && isTargeted(e) && /^it\b/i.test(String((ctx.next && ctx.next.text) || '').trim()) && !(ctx.aimed && ctx.aimed.length)) ctx.aimed = picks.filter(o => o && o.zone === 'battlefield');
