@@ -19934,5 +19934,39 @@ row('Treasure Keeper', () => {
   check('the passed-over cards went to the bottom', L.indexOf(wurm) >= L.length - 2 && L.indexOf(f) >= L.length - 2, [L.indexOf(wurm), L.indexOf(f), L.length]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Bog Witch: "{B}, {T}, Discard a card: Add {B}{B}{B}." (Game#sources discardOne beside a {T} and a mana input))
+console.log('Bog Witch: {B}, {T}, discard a card: add {B}{B}{B}');
+for (const ai of [true, false]) row(`Sengir Vampire paid with {B}{C}{C}, the {B} turned into {B}{B}{B} by the Witch: Memnite discarded, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Bog Witch', 'Sengir Vampire', 'Memnite'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const bw = H.put('me:Bog Witch'); bw.sick = false; const mm = H.put('me:Memnite', 'hand'); H.put('me:Sengir Vampire', 'hand'); H.settle();
+  if (!ai) { H.ans.cards = ['Memnite']; H.ans.may = true; }
+  const r = H.cast('me:Sengir Vampire', { pool: ['B', 'C', 'C'] }); H.settle();
+  check('Sengir Vampire cast', !!r && g.bf.some(o => o.def.name === 'Sengir Vampire'), [r, H.log(/Witch|Sengir|discard/i, 6)]);
+  check('the Witch tapped, Memnite discarded', bw.tapped && mm.zone === 'graveyard', [bw.tapped, mm.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Bog Witch: a lone card in hand (the spell itself) is never discarded for mana', () => {
+  const H = mk({ me: ['Bog Witch', 'Sengir Vampire'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const bw = H.put('me:Bog Witch'); bw.sick = false; H.put('me:Sengir Vampire', 'hand'); H.settle();
+  const r = H.cast('me:Sengir Vampire', { pool: ['B', 'C', 'C'] }); H.settle();
+  check('not cast (no second card to discard)', !r && !g.bf.some(o => o.def.name === 'Sengir Vampire') && !bw.tapped, [r, bw.tapped]);
+});
+// (Sacred Ground: "Whenever a spell or ability an opponent controls causes a land to be put into your graveyard from the battlefield,
+// return that card to the battlefield." (read/trigger_leave.js causedByOpp; Game#_emit evt.causedBy))
+console.log('Sacred Ground: a land an opponent\'s spell or ability puts into your graveyard comes back');
+row('Sacred Ground: an opponent\'s Stone Rain on my Forest: the Forest returns', () => {
+  const H = mk({ me: ['Sacred Ground', 'Forest'], op: ['Stone Rain'], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('me:Sacred Ground'); const f = H.put('me:Forest'); H.settle();
+  H.cast('op:Stone Rain', { pool: ['R', 'C', 'C'], aim: 'me:Forest' }); H.settle();
+  check('Forest back on the battlefield', me.bf.some(o => o.def.name === 'Forest' && o.zone === 'battlefield'), [f.zone, H.log(/Forest|Sacred|Stone/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Sacred Ground: my own Stone Rain on my Forest: no return (not an opponent\'s)', () => {
+  const H = mk({ me: ['Sacred Ground', 'Forest', 'Stone Rain'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'); H.put('me:Sacred Ground'); const f = H.put('me:Forest'); H.settle();
+  H.cast('me:Stone Rain', { pool: ['R', 'C', 'C'], aim: 'me:Forest' }); H.settle();
+  check('Forest stays in the graveyard', f.zone === 'graveyard' && !me.bf.some(o => o.def.name === 'Forest'), [f.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

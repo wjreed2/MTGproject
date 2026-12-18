@@ -3506,6 +3506,9 @@ class Game {
       for (const w of this.oppAttackWatch) if (h && h !== this && evt.obj.zone === 'battlefield') { h.addMod(evt.obj, { p: w.p, t: w.t, until: 'eot', by: this }); this.note(`    ${w.from}: ${evt.obj.def.name} gets ${w.p}/${w.t >= 0 ? '+' + w.t : w.t} until end of turn`); }
     }
     if ((event === 'ltb' || event === 'dies') && evt.obj && evt.obj.destroyedByNow && evt.destroyedBy == null) evt.destroyedBy = evt.obj.destroyedByNow;
+    // T326 (Sacred Ground; read/trigger_leave.js causedByOpp): the player whose spell or ability is resolving as it leaves (none: a cost, a
+    // state-based action between resolutions)
+    if ((event === 'ltb' || event === 'dies') && evt.causedBy === undefined) evt.causedBy = (this.table && this.table.resolving && this.table.resolving.g) || null;
     if ((event === 'ltb' || event === 'dies') && evt.obj && evt.obj.destroyingNow && evt.destroyed == null) evt.destroyed = true;   // T326 day C (Jaws: "is sacrificed or destroyed")   // T72 (Game#destroy)
     // P27: things leaving at the same time (603.10a; Table/Game lookBack): one batch, for "one or more" / "two or more" heads
     if (LEAVE_EVTS.has(event) && evt.obj && evt.objMoves == null) evt.objMoves = evt.obj.moves;   // P27: "return it" finds this object only (400.7)
@@ -5847,7 +5850,9 @@ class Game {
         const onceNoTap = !cost.tap && !cost.discard && !cost.sacrifice && !cost.life && !cost.other && !cost.remove_counter && mc && !mc.x && !mc.life && mc.mv > 0 && RA.read(rec.a, d).t.onceTurn;
         // T104: "Discard a card: Add {B}." (Skirge Familiar): one card from hand, chosen as the mana is used (pilot.chooseDiscard; the
         // person is asked). Planned only with a second card in hand (the spell being paid for may still be there as costs are planned).
-        const discardOne = cost.discard === 1 && !cost.tap && !mc && !cost.life && !cost.sacrifice && !cost.other && !cost.remove_counter && !cost.untap_symbol;
+        // T326 (Bog Witch): "{B}, {T}, Discard a card: Add {B}{B}{B}": the same discard beside a {T} and a mana input (the input paid as a
+        // Signet's)
+        const discardOne = cost.discard === 1 && !cost.life && !cost.sacrifice && !cost.other && !cost.remove_counter && !cost.untap_symbol && (!mc || (cost.tap && !mc.x && !mc.life && mc.mv > 0));
         // T326 batch E (Overeager Apprentice): "Discard a card, Sacrifice this creature: Add {B}{B}{B}.": the discard as for Skirge
         // Familiar, the source itself sacrificed as the mana is used (as Lotus Petal's, Game#pay)
         const discardSac = cost.discard === 1 && !cost.tap && !mc && !cost.life && !cost.other && !cost.remove_counter && !cost.untap_symbol && !!cost.sacrifice && !(cost.sacrifice.types || cost.sacrifice.sub) && (/^(?:this|~)\b/i.test(cost.sacrifice.text || '') || /\bsacrifice (?:this|~)\b/i.test(rec.a.text || ''));

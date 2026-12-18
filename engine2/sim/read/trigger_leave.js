@@ -341,6 +341,10 @@ const LKI_ADJ = new Set(['greatestPow', 'token', 'card', 'legendary', 'snow', 'b
 // own (readHead1); rd.anyOf holds both and fits() asks either. Only when the whole head does not read, and only halves that read
 // plainly (no batch count, keyword, pair, delayed or armed form), so nothing that reads today changes.
 function readHead(text, def, ev) {
+  // T326 (Sacred Ground): "Whenever a spell or ability an opponent controls causes a land to be put into your graveyard from the
+  // battlefield": the plain head, heard only while an opponent's spell or ability resolves (Game#_emit evt.causedBy; rd.causedByOpp)
+  { const cm = /^whenever a spell or ability an opponent controls causes (an? [a-z ]+?) to be put into your graveyard from the battlefield(?=,)/.exec(lc(String(text || '').trim()));
+    if (cm) { const r0 = readHead1('Whenever ' + cm[1] + ' is put into your graveyard from the battlefield' + String(text).trim().slice(cm[0].length), def, ev); if (!r0.unread) { r0.causedByOpp = true; return r0; } } }
   const r = readHead1(text, def, ev);
   if (!r.unread) return r;
   const alt = readOr(text, def, ev);
@@ -453,6 +457,7 @@ function fits(g, rd, evt, src, F, event) {
   if (rd.withoutDying && evt.to === 'graveyard') return false;
   if (rd.sacOrDestroy && event === 'ltb' && !evt.destroyed) return false;   // T326 day C: the leaving heard is a destruction only
   if (rd.byOpp && !(mine && evt.destroyedBy && evt.destroyedBy !== g)) return false;   // T72: destroyed by an opponent's spell or ability
+  if (rd.causedByOpp && !(evt.causedBy && evt.causedBy !== g && evt.causedBy !== (o.home || g))) return false;   // T326 (Sacred Ground): an opponent's spell or ability resolving
   if (rd.toHand && evt.to !== 'hand') return false;
   if (event === 'to_command' ? !rd.toCommand : (rd.toCommand && evt.to !== 'command')) return false;   // to_command (a commander moved from the graveyard / exile) only for this form
   if (rd.self || (rd.orSelf && o === src)) {
