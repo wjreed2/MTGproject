@@ -859,6 +859,7 @@ function announce(g, list, ctx) {
           if (rd.form === 'by' && rd.first) { ctx.announced.add(e); walk([].concat(e.modes.options[0]), depth + 1); continue; }
           // T198: "target opponent faces a villainous choice" (Great Intelligence's Plan): that opponent is the spell's target, chosen
           // now (601.2c); the options are chosen by them as it resolves, "they" in them being that player
+          if (rd.form === 'damnation') { chosenPlayer(g, e, ctx); ctx.announced.add(e); continue; }   // T326 (Choice of Damnations): the target opponent, now; the rest as it resolves
           if (rd.form === 'villain' && rd.faces === 'target') { const pk = chosenPlayer(g, e, ctx); for (const o of e.modes.options) for (const x of [].concat(o)) if (x && x.target && /^target_(?:opponent|player)$/.test(x.target.who || '')) { (ctx.tpPick = ctx.tpPick || new Map()).set(x, pk); ctx.announced.add(x); } ctx.announced.add(e); continue; }
           if (rd.form === 'villain' && (rd.faces === 'owner' || rd.lostMin)) { ctx.announced.add(e); continue; }   // (who faces it is known only as it resolves)   // T3: not modes (Dina's Guidance: one search)
           // A choice made as it resolves (608.2d: "Create your choice of a Blood, Clue or Food token", "Choose first strike,
@@ -8926,6 +8927,27 @@ const OPS = {
         if (pick === 'sacrifice' && sacPool(h).length) { const pool = sacPool(h); const c = (h.pilot.chooseSacrifice(h, pool.slice(), 1, null) || []).find(x => pool.includes(x)) || pool[0]; if (c && h.sacrifice(c)) { g.note(`    ${h.name} sacrifices ${c.def.name}`); continue; } }
         g.note(`    ${h.name} didn't: ${dmg} damage`); if (dmg > 0) g.damageOpp(p, dmg, { damage: true, src: ctx.src });
       }
+      return true;
+    }
+    if (rd.form === 'damnation') {   // T326 (Choice of Damnations, read/modal.js)
+      if (ctx.announcing) return false;
+      const tpk = ctx.tpPick && ctx.tpPick.get(e), p = tpk && tpk.opp, h = p && p.game;
+      if (!h || h.eliminated || p.dead) return false;
+      const perms = h.bf.filter(o => (o.home || h) === h && !o.phasedOut), P = perms.length, L = h.you.life;
+      // the AI names the number that leaves the caster the least: losing that much life, or every permanent past it (one ~ 3 life)
+      const cost = k => (k >= L ? Infinity : Math.max(k, 3 * (P - k)));
+      let N = 0;
+      if (h.isHuman && h.pilot.chooseNumber) N = h.pilot.chooseNumber(h, ctx.src, 0, Math.max(P, L));   // (live/human.js: the person is asked)
+      else for (let k = 0; k <= P; k++) if (cost(k) < cost(N)) N = k;
+      N = Math.max(0, Math.floor(+N || 0));
+      g.note(`    ${h.name} chooses ${N}`);
+      const lose = g.isHuman && g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, `have ${h.name} lose ${N} life (if not, they sacrifice all but ${N} permanents)`) !== false : (N >= L || N >= 3 * (P - N));
+      if (lose) { if (N > 0) h.loseLife(N); g.note(`    ${h.name} loses ${N} life`); return true; }
+      const k = Math.max(0, P - N);
+      if (k) { const picks = ((h.pilot.chooseSacrifice ? h.pilot.chooseSacrifice(h, perms.slice(), k, null) : null) || []).filter(o => perms.includes(o));
+        for (const o of perms) if (picks.length < k && !picks.includes(o)) picks.push(o);
+        for (const o of picks.slice(0, k)) if (o.zone === 'battlefield') h.sacrifice(o);
+        g.note(`    ${h.name} sacrifices all but ${N} permanents`); }
       return true;
     }
     if (rd.form === 'pay_or_top') {

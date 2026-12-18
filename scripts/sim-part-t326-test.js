@@ -20477,5 +20477,29 @@ row("Possessed Portal: op skips its draw; at op's end step op (only a Forest) sa
   check('Portal stays (I discarded)', me.bf.some(o => o.def.name === 'Possessed Portal') && me.you.graveyard.length === 1, [me.bf.map(o => o.def.name), me.you.graveyard.map(o => o.def.name)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Choice of Damnations: target opponent chooses a number; that player loses that much life, or sacrifices all but that many permanents');
+for (const nF of [3, 10]) row(`Choice of Damnations at op with ${nF} Forests: op names ${nF === 3 ? 2 : 8}; I have it ${nF === 3 ? 'sacrifice all but 2' : 'lose 8 life'}`, () => {
+  const H = mk({ me: ['Choice of Damnations'], op: ['Forest x12'], op2: [] }, { ai: true, cards });
+  for (let i = 0; i < nF; i++) H.put('op:Forest');
+  const op = H.G('op'), op2 = H.G('op2'), l0 = op.you.life, l2 = op2.you.life;
+  H.cast('me:Choice of Damnations', { pool: 'BCCCCC', aim: 'op' });
+  const fs = op.bf.filter(o => o.def.name === 'Forest').length;
+  check('op chose ' + (nF === 3 ? 2 : 8), H.log(new RegExp('chooses ' + (nF === 3 ? 2 : 8) + '$')).length === 1, H.log(/chooses|loses|sacrific/, 6));
+  if (nF === 3) check('op sacrificed one Forest, life kept', fs === 2 && op.you.life === l0, [fs, op.you.life - l0]);
+  else check('op lost 8 life, Forests kept', fs === 10 && op.you.life === l0 - 8, [fs, op.you.life - l0]);
+  check('op2 untouched', op2.you.life === l2);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Choice of Damnations with op a person: op is asked the number (says 1); I (AI) have it sacrifice all but 1', () => {
+  const H = mk({ me: ['Choice of Damnations'], op: ['Forest x12'], op2: [] }, { ai: true, cards });
+  for (let i = 0; i < 4; i++) H.put('op:Forest');
+  const op = H.G('op'); op.isHuman = true; let asked = null; op.pilot.chooseNumber = (h, src, lo, hi) => { asked = [lo, hi]; return 1; };
+  const l0 = op.you.life;
+  H.cast('me:Choice of Damnations', { pool: 'BCCCCC', aim: 'op' });
+  check('op asked for a number 0..', !!asked && asked[0] === 0, asked);
+  check('op keeps one Forest', op.bf.filter(o => o.def.name === 'Forest').length === 1 && op.you.life === l0, [op.bf.map(o => o.def.name), op.you.life - l0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
