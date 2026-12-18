@@ -346,6 +346,12 @@ function readWords(s, e, a, kind, def) {
     if (m3 && sub.length === 1 && sub0.op === OPF[m3[1][0]] && sub0.target && sub0.target.up_to && sub0.target.object && (sub0.target.n_targets || 1) === 1
       && (sub0.op !== 'clone' || (() => { const c = Object.assign({}, sub0, { text: s.replace(/^for each opponent, /, '') }); delete c.rd; let r = null; try { r = require('./copy_permanent').read(c, a, def); } catch (_) {} return !!(r && !r.unread && r.form === 'token' && r.copy && r.copy.of === 'target' && !r.copy.except); })()))
       return { form: 'per_opp', subText: s.replace(/^for each opponent, /, '') }; }
+  // e2 (Tolarian Contempt): "for each opponent, choose up to one target creature they control with a rejection counter on it. That
+  // creature's owner puts it on their choice of the top or bottom of their library": one target per opponent among that player's
+  // (perOppSubs), the tuck's own words read by read/tuck.js (pos 'choice', chooser 'owner')
+  if (/^for each opponent, choose up to one target creature (?:they|that player) controls? with an? [a-z0-9+\/-]+ counter on it\. that creature'?s owner puts it on their choice of the top or bottom of their library$/.test(s)
+    && sub.length === 1 && sub0.op === 'tuck' && sub0.text && sub0.target && sub0.target.up_to && sub0.target.object && (sub0.target.n_targets || 1) === 1)
+    return { form: 'per_opp', subText: s.replace(/^for each opponent, /, '') };
   // T144: "For each nontoken creature you control, create a token that's a copy of that creature, except it isn't legendary"
   // (Multiversal Incursion), "For each other nonland permanent you control, create a token that's a copy of that permanent"
   // (Oko, the Ringleader), "for each attacking modified creature you control, create a tapped and attacking token that's a copy

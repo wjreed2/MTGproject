@@ -596,8 +596,10 @@ const CHOOSER_OPS = new Set(['exile', 'reanimate', 'return_from_gy', 'bounce', '
 // scripts/fixtures/parts/who-t19.json (three seats: one of op's two, op2's one; person asked per opponent; AI seat).
 const RRFE = require(path.join(ROOT, 'engine2', 'sim', 'read', 'repeat_for_each'));
 function perOppAny(a) {
-  try { const b = JSON.parse(JSON.stringify(a)); return (b.effects || []).some(x => { if (x.op !== 'repeat_for_each') return false; const rd = RRFE.read(x, b, {}); return !!rd && rd.form === 'per_opp' && rd.anyOpps; }); } catch (_) { return false; }
+  try { const b = JSON.parse(JSON.stringify(a)); return (b.effects || []).some(x => { if (x.op !== 'repeat_for_each') return false; const rd = RRFE.read(x, b, {}); return !!rd && !rd.unread && rd.form === 'per_opp' && (rd.anyOpps || /^choose up to one target [a-z ]+ they control\b/i.test(String(rd.subText || ''))); }); } catch (_) { return false; }
 }
+// (e2, 17 Dec: "for each opponent, choose up to one target creature they control with a rejection counter on it. …" (Tolarian
+// Contempt): per_opp, each opponent's own creature (effects.js perOppSubs pred). Proven: scripts/sim-part-e2-test.js, three seats)
 // T126: read/filter.js walk marks "that player controls" (thatBound) in every nested list of the ability (a branch's sub:
 // "you may sacrifice it. If you do, destroy target creature that player controls", Blind Zealot), not only the top one.
 function thatHitsDeep(a) {

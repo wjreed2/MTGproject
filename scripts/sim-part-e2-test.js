@@ -4128,6 +4128,19 @@ for (const ai of [true]) row(`Breaking of the Fellowship, ${ai ? 'AI' : 'person'
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Tolarian Contempt: enters, a rejection counter on each opponent creature; your end step, for each opponent, up to one of their creatures with one: its owner puts it on the top or bottom of their library');
+row('Tolarian Contempt', () => {
+  const H = mk({ me: ['Tolarian Contempt', 'Runeclaw Bear'], op: ['Hill Giant', 'Gray Ogre'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'), cw = H.put('op2:Craw Wurm'), rb = H.put('me:Runeclaw Bear'); H.settle();
+  H.put('me:Tolarian Contempt'); H.settle();
+  const og = H.put('op:Gray Ogre'); H.settle();
+  check('rejection counters on the opponents\' creatures only', (hg.counters || {}).rejection === 1 && (cw.counters || {}).rejection === 1 && !(rb.counters || {}).rejection && !(og.counters || {}).rejection, [hg.counters, cw.counters, rb.counters, og.counters]);
+  H.turn('me');
+  check('Hill Giant and Craw Wurm went to their owners\' libraries', hg.zone === 'library' && H.G('op').you.library.includes(hg) && cw.zone === 'library' && H.G('op2').you.library.includes(cw), [hg.zone, cw.zone, H.log(/Contempt|library|top|bottom/i, 8)]);
+  check('Gray Ogre (no counter) and my Bear stay', og.zone === 'battlefield' && rb.zone === 'battlefield', [og.zone, rb.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
