@@ -505,6 +505,11 @@ function classify(e, rd, w, at, def, a) {
       }
     if (whose === 'you' && /^(?!you\b)[a-z' ]+? exiles?\b[^.]*\btheir hand\b/.test(w)) { rd.form = 'unread'; rd.unread = 'who exiles from their hand: ' + w; return rd; }
     if (/\bat random\b/.test(w)) { rd.form = 'unread'; rd.unread = 'exile from a hand at random: ' + w; return rd; }
+    // T326 (Taster of Wares): "target opponent reveals X cards from their hand … You choose one of those cards. That player exiles
+    // it.": that player reveals (they pick which when they have more), you choose one of the revealed (effects.js rd.revealN,
+    // as the discard's Blackmail wording); the reveal before it is this one's (read/reveal.js by 'exile')
+    { const rv = /^you choose one of those cards\. that player exiles it$/.test(w) && whose !== 'you' && /\breveals (a|one|two|three|four|x|a number of) cards? from their hand\b/.exec(at);
+      if (rv) return set('hand', { dropText: true, whose, chooser: 'you', n: 1, revealN: rv[1] === 'x' || rv[1] === 'a number of' ? null : num(rv[1]) }); }
     const chooser = whose === 'you' ? 'owner' : /\byou choose\b|^you may exile a\b/.test(w) || /\byou choose\b|\blook at target opponent's hand\b/.test(at) ? 'you' : 'owner';
     const nm = /\bexiles? (\w+) cards?\b/.exec(w);
     const until = rd.until || (/\buntil (?:this|~)(?!\w)[a-z ]*? leaves the battlefield\b/.test(at) && /\bexile\b[^.]*\buntil\b/.test(at) ? 'leaves' : null);

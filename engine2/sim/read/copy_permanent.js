@@ -296,6 +296,10 @@ function read(e, a, def, where, ptext, prev, effs) {
   // ── other "becomes a copy of" wordings: not read yet (a tail) ──
   if (/\b(?:becomes?|become) (?:a )?cop(?:y|ies) of\b|\bis a copy of\b/.test(t || aw)) return unread('becomes a copy: ' + (t || aw));
   // ── a spell copy is copy_spell's ──
+  // T326 (Nashi, Moon's Legacy): "exile up to one target … card from your graveyard and copy it. You may cast the copy.": the copy is
+  // the one the next clause casts (read/play_from_zone.js copyAfter: the card is cast as a copy and stays in exile)
+  if (/^(?:and )?copy it$/.test(t) && /\bexile [^.]*\bcard from your graveyard and copy it\. you may cast the copy\b/.test(aw)
+    && require('./clauses').listOf((a && a.effects) || [], []).some(x => x && x !== e && x.op === 'play_from_zone' && /\bcast the copy\b/i.test(String(x.text || '')))) { rd.form = 'by'; rd.by = 'cast_copy'; return rd; }
   if (/^copy target [a-z ]*spell\b|^(?:and )?copy it$/.test(t)) return unread('copies a spell: ' + t);
   // ── Saheeli's ultimate: "For each artifact you control, create a token that's a copy of it. Those tokens gain haste. Exile
   //    those tokens at the beginning of the next end step." / Parallel Evolution: "For each creature token on the battlefield, its

@@ -2059,7 +2059,9 @@ function makePilot(options) {
       } else {
         // a blink also sets off your own "whenever a creature is exiled" (Soulherder's counter)
         const fed = o => (info.op === 'exile' ? g.bf.reduce((n, s) => n + s.def.triggers.filter(r => r.a.trigger.event === 'exiled' && (!r.a.trigger.subject || F.matches(g, r.a.trigger.subject, o, s, o))).length, 0) : 0);
-        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : etbValue(g, o) + fed(o) - (o === info.src ? 0.25 : 0));
+        // (T326: returned tapped and attacking (The Neutrinos): a creature not attacking yet adds its power to the attack)
+        const joins = o => (info.attackBack && g.isCreature(o) && !o.attacking && !o.tapped && o !== info.src ? Math.max(0, g.chars(o).power) : 0);
+        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : etbValue(g, o) + fed(o) + joins(o) - (o === info.src ? 0.25 : 0));
         const good = fresh.filter(o => worth(o) > 0).sort((a, b) => worth(b) - worth(a));
         picks = good.slice(0, max);
         if (!picks.length && !info.optional && cands.length) {

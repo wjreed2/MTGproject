@@ -3498,6 +3498,20 @@ const OPS = {
       return any;
     }
     // "Shuffle Blue Sun's Zenith into its owner's library": the spell itself, as it finishes resolving (cast, ctx.selfTuck)
+    if (rd.form === 'gy_each') {   // T326 (The Three Seasons, read/tuck.js): N cards in each graveyard, the controller's choice
+      if (ctx.announcing) return false;
+      let any = false;
+      for (const h of (g.table ? g.table.games.filter(x => !x.eliminated) : [g])) {
+        const cands = h.you.graveyard.slice(); if (!cands.length) continue;
+        const k = Math.min(rd.n, cands.length);
+        // the AI: its own best cards back into its library; an opponent's: the ones worth most to them (keepValue as theirs)
+        const picks = k === cands.length ? cands : g.isHuman || h === g ? (g.pilot.chooseCards(g, cands, k, 'library', `${cardName(ctx)}: choose ${k} card${k === 1 ? '' : 's'} in ${h === g ? 'your' : h.name + "'s"} graveyard`) || []).filter(o => cands.includes(o)).slice(0, k)
+          : (h.pilot.chooseCards ? h.pilot.chooseCards(h, cands, k, 'library') || [] : cands.slice(0, k)).filter(o => cands.includes(o)).slice(0, k);
+        for (const o of picks) h.move(o, 'library');
+        if (picks.length) { h.shuffle(h.you.library); any = true; g.note(`    ${h.name} shuffles ${picks.map(o => o.def.name).join(', ')} into their library`); }
+      }
+      return any;
+    }
     if (rd.form === 'mirror') {   // T326 (Mirror of Fate): up to seven of your face-up exiled cards (not the library just exiled) on top
       if (ctx.announcing) return false;
       const fresh = new Set(ctx.exiled || []);
@@ -6424,6 +6438,7 @@ const OPS = {
       if (rd.zones.includes('graveyard')) pool = pool.concat(lib.you.graveyard);
       if (rd.zones.includes('hand')) pool = pool.concat(lib.you.hand);
       let cands = pool.filter(o => RSL.fits(rd.find, defNow(g, o), env));
+      if (rd.find && rd.find.noAbil) cands = cands.filter(o => !F.hasAbilities(o.home || g, o));   // T326 (Fang-Druid Summoner)
       // T326 (Evolving Door, find.sacColorsPlus): exactly the sacrificed creature's number of colors (as it is now: in the graveyard) plus N
       if (rd.find && rd.find.sacColorsPlus != null) { const so = ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor); if (!so || !so.def) { g.skip(cardName(ctx), 'search: no sacrificed creature on record'); cands = []; } else {
         const nc = o => new Set((((o.home || g).chars ? (o.home || g).chars(o).colors : null) || o.def.colors || [])).size, want = nc(so) + rd.find.sacColorsPlus; cands = cands.filter(o => nc(o) === want); } }
@@ -11420,7 +11435,14 @@ function exileBy(g, e, ctx, rd) {
       if (!hs.length && rd.whose !== 'you' && g.table) { const p = g.targetOpp && g.targetOpp(); if (p) hs.push(p.game); }
       ctx.last = [];
       for (const h of hs) {
-        const cands = h.you.hand.filter(o => F.matches(h, ff, o, ctx.src) && (!rd.nonland || !o.def.isLand));
+        let cands = h.you.hand.filter(o => F.matches(h, ff, o, ctx.src) && (!rd.nonland || !o.def.isLand));
+        if (rd.revealN !== undefined) {   // T326 (Taster of Wares): that player reveals that many (their pick), you choose among those
+          const rn = rd.revealN != null ? rd.revealN : Math.max(0, F.quantity(g, (ctx.prevEff && ctx.prevEff.n) || { kind: 'fixed', value: 1 }, ctx, 1) || 0);
+          const hand = h.you.hand.slice();
+          const shown = hand.length <= rn ? hand : (h.pilot.chooseReveal ? h.pilot.chooseReveal(h, rn, ctx.src) : hand.slice(0, rn)) || [];
+          h.revealed(shown, 'hand'); h.note(`    ${h.name} reveals ${shown.map(o => o.def.name).join(', ') || 'nothing'}`);
+          cands = cands.filter(o => shown.includes(o));
+        }
         if (!cands.length) continue;
         const n = rd.downTo != null ? Math.max(0, h.you.hand.length - rd.downTo) : rd.anyNumber || rd.all ? cands.length : Math.min(cands.length, F.quantity(g, e.n, ctx, rd.n || 1) || rd.n || 1);
         let picks;
@@ -11807,7 +11829,9 @@ function removal(g, e, ctx, act) {
     const cands = cands0;
     const optional = !!(e.target && e.target.up_to) || (xr ? !!(xr.upTo || xr.may) : /\b(you may|up to)\b/i.test(e.text || ''));
     const max = e.target && e.target.n_targets ? e.target.n_targets : (ctx.src && ctx.src.striveTargets) ? Math.min(ctx.src.striveTargets, cands.length) : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);   // P53c strive: as many targets as were paid for
-    const picks = chosen(g, e, ctx, () => g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src, exact: !(e.target && e.target.n_targets) && !!(ctx.src && ctx.src.striveTargets) }));   // T280: strive: exactly as many as paid for
+    // (T326, The Neutrinos: "… then return it to the battlefield under your control tapped and attacking": the pick joins the attack)
+    const attackBack = e.op === 'exile' && !!(ctx.next && /\breturn (?:it|that card|them) to the battlefield [^.]*\btapped and attacking\b/i.test(String(ctx.next.text || '')));
+    const picks = chosen(g, e, ctx, () => g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src, attackBack, exact: !(e.target && e.target.n_targets) && !!(ctx.src && ctx.src.striveTargets) }));   // T280: strive: exactly as many as paid for
     // "Its controller creates a 3/3 Beast" (Beast Within): runList / side() follow the removed permanent's controller
     for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g); act(o, g.isForeign(o) ? o.home : undefined); }
     return picks.length > 0;
@@ -12533,6 +12557,7 @@ function copyPermanent(g, e, ctx) {
   const rd = require('./read/copy_permanent').of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, ctx.src && ctx.src.def) || {};
   if (rd.unread) return ctx.announcing ? false : skip(g, ctx, e.op + ' not read: ' + String(rd.unread).slice(0, 100));
   if (rd.form === 'enter') return false;                                   // a replacement: Game#_entered makes it a copy as it enters
+  if (rd.form === 'by') return false;                                      // another clause's (the cast of the copy)
   if (rd.form === 'populate') { if (ctx.announcing) return false; let did = false; const times = rd.n === 'x' ? F.quantity(g, { kind: 'x' }, ctx, 0) : rd.n; for (let i = 0; i < times; i++) did = populate(g, ctx) || did; return did; }
   if (rd.form === 'each') {
     // "For each artifact you control, create a token that's a copy of it" (Saheeli, the Gifted): each one copied once (707.2)
