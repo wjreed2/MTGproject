@@ -15940,9 +15940,20 @@ function voteAt(g, ctx) {
 }
 /** The card discarded for this ability ("the discarded card"): its cost's or the step before's, or the discard event it triggered on. */
 function discardedOf(ctx) { return (ctx && ctx.discarded && ctx.discarded[ctx.discarded.length - 1]) || (ctx && ctx.evt && ctx.evt.event === 'discard' && ctx.evt.obj) || null; }
+// T326 batch K (Brood of Cockroaches): "When/Whenever <event>, at the beginning of the next end step, <effects>": the whole
+// effect is a delayed trigger made as this one resolves (603.7), at the next end step whoever's turn it is
+const LATER_NEXT = /^(?:when|whenever) [^.]*?, at the beginning of the next end step, /i;
 function run(g, list, ctx) {
   voteAt(g, ctx);
   if (ctx.trigger && !ctx.carried && !ctx.announcing && LATER_CHOSEN.test(String(ctx.abilityText || ''))) return laterChosen(g, list, ctx);
+  if (ctx.trigger && !ctx.carried && !ctx.announcing && !ctx.laterNext && LATER_NEXT.test(String(ctx.abilityText || ''))) {
+    const text = String(ctx.abilityText || ''), carry = Object.assign(carryOf(ctx), { laterNext: true }), src = ctx.src;
+    g.note('    at the beginning of the next end step: ' + text.replace(LATER_NEXT, '').slice(0, 80));
+    // (the first effect keeps the timing words in its own text: not delayed a second time then)
+    const now = list.map(e => e && /^at the beginning of the next end step, /i.test(String(e.text || '')) ? Object.assign({}, e, { text: String(e.text).replace(/^at the beginning of the next end step, /i, ''), rd: undefined }) : e);
+    ((g.table && g.table.active) || g).endStep.push(() => { if (!g.eliminated && !g.over && src) g.queueDelayed(src, text, { effects: now, carry }); });
+    return true;
+  }
   const was = g._runX, holder = g.table || g, srcWas = holder.runSrc, defWas = g._runDef, ctxWas = holder.runCtx;
   const discWas = (g.table || g)._runDiscard; (g.table || g)._runDiscard = discardedOf(ctx);   // T326 day C (as announce's)
   holder.runCtx = ctx;                                              // P13b: "… and all permanents attached to creatures" sees what this resolution destroyed (filter.js)
@@ -18029,4 +18040,4 @@ for (const op of Object.keys(OPS)) {
     return true;
   };
 }
-module.exports = { handCountKey, targetCount, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
+module.exports = { handCountKey, targetCount, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };

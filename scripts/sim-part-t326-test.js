@@ -17859,5 +17859,19 @@ row('Seal of the Guildpact: {1} less for each chosen color the spell is', () => 
   check('Craw Wurm ({4}{G}{G}): unchanged', gen('Craw Wurm') === 4, gen('Craw Wurm'));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Brood of Cockroaches: "When this creature is put into your graveyard from the battlefield, at the beginning of the next end
+// step, you lose 1 life and return this card to your hand." (effects.js run LATER_NEXT: the whole ability waits for that end step))
+console.log('Brood of Cockroaches: dies; nothing yet; at the next end step you lose 1 life and it returns to hand');
+row('Brood of Cockroaches: the loss and the return wait for the next end step', () => {
+  const H = mk({ me: ['Brood of Cockroaches'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const b = H.put('me:Brood of Cockroaches'); H.settle();
+  const l0 = g.you.life;
+  g.destroy(b); H.settle();
+  check('in the graveyard, no loss yet', g.you.graveyard.includes(b) && g.you.life === l0, [b.zone, g.you.life, H.log(/./, 6)]);
+  H.turn('me', { main1: () => {} });
+  check('back in hand', g.you.hand.some(o => o.def.name === 'Brood of Cockroaches'), [b.zone, H.log(/Brood|end step/i, 8)]);
+  check('lost 1 life', g.you.life === l0 - 1, [l0, g.you.life, H.log(/./, 14)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

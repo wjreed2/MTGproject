@@ -149,6 +149,9 @@ function read(e, a, def, where) {
     // "each opponent with no cards in hand loses 10 life" is a condition the data holds (Tinybones): not these
     rd.unread = 'which players: ' + w.slice(0, 60);
   }
+  // T326 batch K (Brood of Cockroaches): "When …, at the beginning of the next end step, you lose 1 life and …": the whole
+  // ability waits for that end step (effects.js run LATER_NEXT), the loss with it
+  if (/^(?:when|whenever) [^.]*?, at the beginning of the next end step, /.test(lc(at)) && /^(?:at the beginning of the next end step, )?you lose \w+ life$/.test(w.trim().replace(/\.$/, ''))) return rd;
   if (/\bat the beginning of (?:the|their|your|its controller's) next\b/.test(w) && !rd.unread) rd.unread = 'delayed loss: ' + w.slice(0, 60);
   return rd;
 }
