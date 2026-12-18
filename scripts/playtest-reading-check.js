@@ -258,6 +258,14 @@ function untapStep(a) {
 // T326 (Undiscovered Paradise): "during your next untap step, as you untap your permanents, return this land" is a delayed
 // trigger the tap for mana sets up; trigger_tap reads it as bounceUntap (Game#manaTapped / Game#untapStep do it)
 const RTTAP = require(path.join(ROOT, 'engine2', 'sim', 'read', 'trigger_tap'));
+// T326 (Coin of Fate: "An opponent chooses one of the exiled cards. You put that card on the bottom of your library and return the
+// other to the battlefield tapped."): read/reanimate.js coin_split does the whole sentence, the opponent chosen, not targeted
+// (effects.js coin_split); the data's target_opponent on the "chooses" step is its words only
+function coinSplitChoose(e, a) {
+  if (!e || e.op !== 'choose' || !/^an opponent chooses one of the exiled cards\.?$/i.test(String(e.text || '').trim())) return false;
+  try { const b = JSON.parse(JSON.stringify(a)), RR = require(path.join(ROOT, 'engine2', 'sim', 'read', 'reanimate'));
+    return (b.effects || []).some(x => x && x.op === 'reanimate' && (() => { const rd = RR.read(x, b, {}); return !!rd && !rd.unread && rd.form === 'coin_split'; })()); } catch (_) { return false; }
+}
 function bounceUntap(a, face, oracle) {
   try { if (!a.trigger || a.trigger.event !== 'becomes_untapped') return false; const ab = Array.isArray(face && face.abilities) ? face.abilities : [], def = { text: oracle || '', manaAbilities: ab.filter(x => x && (x.kind === 'mana' || /^\s*\{t\}: add\b/i.test(String(x.text || '')))) }; const rd = RTTAP.read({ a: JSON.parse(JSON.stringify(a)) }, def); return !!rd && !rd.unread && rd.bounceUntap === true; } catch (_) { return false; }
 }
@@ -916,7 +924,7 @@ function checkFace(face, oracle, kwNames) {
     if (a.kind === 'triggered' && ev === 'draw' && /\bconnives?\b/.test(al) && !/\bdraws?\b/.test(al) && !conniveHeard(a, face)) W('trigger_event', `draw, but the words say "connives": ${at.trim().slice(0, 90)}`);
     if (a.kind === 'triggered' && ev && !['saga_chapter'].includes(ev) && !kwLine && !/^\s*to solve\b/.test(al) && !/\b(?:when|whenever|at the beginning|at end|at the end|after)\b/.test(al) && !untapStep(a) && !bounceUntap(a, face, oracle) && !curseRider(a) && !/^\s*this [a-z]+ escapes with "/i.test(String(a.text || ""))) W('trigger_event', `a triggered ability (${ev}), but the words have no "when", "whenever" or "at": ${at.trim().slice(0, 90)}`);
     // a target the words never name
-    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !eventPlayer(a, e) && !grantedLoseLife(e, a) && !eventFollow(a, e, all) && !giveChosen(e, a) && !chosenPlayer(e, a) && !wholeRead(a) && !damageMod(e, a) && !damageChosen(e, a, face, oracle) && !damageAttacked(e, a, face) && !notATarget(e, a) && !grantedEventPlayer(e, a) && !villainFace(e, a) && !dmgToCounters(a, face))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
+    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !eventPlayer(a, e) && !coinSplitChoose(e, a) && !grantedLoseLife(e, a) && !eventFollow(a, e, all) && !giveChosen(e, a) && !chosenPlayer(e, a) && !wholeRead(a) && !damageMod(e, a) && !damageChosen(e, a, face, oracle) && !damageAttacked(e, a, face) && !notATarget(e, a) && !grantedEventPlayer(e, a) && !villainFace(e, a) && !dmgToCounters(a, face))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
     // half a trigger: "whenever ~ attacks or becomes the target of a spell" filed as one event, with no second ability
     const two = /^(?:[^—]*—\s*)?(?:when|whenever) [^,]*?\b(attacks|blocks|enters|dies|becomes blocked|becomes tapped) or (becomes the target|attacks|blocks|dies|enters|is put into)/.exec(al.trim());
     const headOf = x => String((x && x.text) || '').toLowerCase().replace(/^[^—]*—\s*(?=when)/, '').split(',')[0];

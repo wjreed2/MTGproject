@@ -391,5 +391,13 @@ console.log('T40: "whenever this creature trains" on a card with training (trigg
   check('…without training: still trigger_unread', codes(so, SO).split(',').includes('trigger_unread'), codes(so, SO));
 }
 
+console.log('T41: "An opponent chooses one of the exiled cards" read whole by reanimate coin_split (target_invented)');
+{
+  const CF = '{3}{W}, {T}, Exile two creature cards from your graveyard, Sacrifice this artifact: An opponent chooses one of the exiled cards. You put that card on the bottom of your library and return the other to the battlefield tapped. You become the monarch.';
+  const effs = rean => [{ op: 'choose', choice: 'other', target: { who: 'target_opponent' }, text: 'An opponent chooses one of the exiled cards.' }, { op: 'tuck', library_position: 'bottom', zone_from: 'exile', zone_to: 'library', text: 'You put that card on the bottom of your library' }].concat(rean ? [{ op: 'reanimate', zone_from: 'exile', zone_to: 'battlefield', target: { who: 'you', object: { types: ['creature'], zone: 'exile', text: 'the other exiled card' } }, text: 'return the other to the battlefield tapped' }] : []);
+  check('Coin of Fate: not target_invented', !codes([ab(CF, effs(true), 'activated')], CF).split(',').includes('target_invented'), codes([ab(CF, effs(true), 'activated')], CF));
+  check('…without the coin_split reanimate: still target_invented', codes([ab(CF, effs(false), 'activated')], CF).split(',').includes('target_invented'), codes([ab(CF, effs(false), 'activated')], CF));
+}
+
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
