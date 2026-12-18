@@ -1194,6 +1194,9 @@ function ownRecord(def, a) {
   // K3: the data's own spelled-out copy of a read extort / myriad / mentor / living weapon (the rules' record runs instead:
   // cards.js keywordTriggers, Game#combatPhase, Game#_entered)
   if (def && def.keywords && def.keywords.has && a && a.kind === 'triggered') for (const k of ['extort', 'myriad', 'mentor', 'living weapon']) if (def.keywords.has(k) && new RegExp('^' + k + '\\b', 'i').test(String(a.text || '').trim()) && kw(def, k)) return true;
+  // T326 (Lukka, Bound to Ruin): the data's spelled-out compleated replacement ("Compleated" + "If life was paid, this planeswalker
+  // enters with two fewer loyalty counters"): Game#_entered runs the keyword's (obj.phyLife, 702.150a)
+  if (def && a && a.kind === 'replacement' && /^compleated\b/i.test(String(a.text || '').trim()) && kw(def, 'compleated') && (a.effects || []).every(x => x && x.op === 'remove_counter')) return true;
   // T326 (Arcane Heist): the data's spelled-out cipher trigger ("Cipher (Then you may exile this spell card encoded on a creature you
   // control. Whenever that creature deals combat damage …)"): cards.js spliceCipherCasualty drops it and def.cipher runs the keyword's own
   if (def && def.cipher && a && a.kind === 'triggered' && /^cipher\b/i.test(String(a.text || '').trim())) return true;

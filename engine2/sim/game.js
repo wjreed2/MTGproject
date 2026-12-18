@@ -688,7 +688,7 @@ class Game {
     if (d.ptFallback || (d.backDef && d.backDef.ptFallback)) this.skip(name, 'power/toughness from the hand-kept fallback (engine2/sim/face-pt.json): the catalog row has no face stats — run scripts/backfill-face-stats.js');
     // (T326: a Vehicle printed with no crew ability at all, Weatherlight Compleated, is never crewed by rule: no gap)
     if (d.isVehicle && !d.crew && /\bcrew\b/i.test(String(d.text || '').replace(/\([^)]*\)/g, ''))) this.skip(name, 'vehicle with no readable crew cost (never crewed)');
-    for (const rec of d.replacements) { const rr = RR.read(rec, d); if (rr.unread) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80)); }   // read/replacement.js: unread = not modelled
+    for (const rec of d.replacements) { if (require('./read/keyword').ownRecord(d, rec.a)) continue; const rr = RR.read(rec, d); if (rr.unread) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80)); }   // (T326 Lukka: a keyword's own spelled-out copy is the keyword's)   // read/replacement.js: unread = not modelled
     for (const r of d.restrictions) if (r.kind === 'cast_only_if' && RS.cardRead(r, d).unread) this.skip(d.name, 'cast restriction: ' + r.text);   // P44c: read/restriction.js onlyIfCard
     // Block requirements ("must be blocked if able", "blocks it if able", "all creatures able to block it do so", provoke):
     // the kernel's blockers never read them.

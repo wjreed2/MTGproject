@@ -19230,5 +19230,15 @@ row('Guildpact Paragon: cast Combine Guildmage (two colors); top six hold Ral, I
   check('no mono card taken', !['Gray Ogre', 'Hill Giant', 'Lightning Bolt'].some(n => H.z('me', 'hand').includes(n)), H.z('me', 'hand'));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Lukka, Bound to Ruin: compleated (the data spells the replacement out: the keyword runs it); +1 mana; -1 a 3/3 Beast with toxic 1');
+for (const life of [true]) row(`cast ${life ? 'paying 2 life for {R/G/P}: enters with two fewer loyalty' : 'with mana only: full loyalty'}`, () => {
+  const H = mk({ me: ['Lukka, Bound to Ruin'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const l0 = g.you.life;
+  H.put('me:Lukka, Bound to Ruin', 'hand');
+  H.cast('me:Lukka, Bound to Ruin', { pool: life ? ['R', 'G', 'C', 'C'] : ['R', 'G', 'R', 'C', 'C'] }); H.settle();
+  const lk = g.bf.find(o => o.def.name === 'Lukka, Bound to Ruin'), base = +lk.def.loyalty || 5;
+  check(life ? 'paid 2 life; loyalty printed - 2' : 'no life paid; printed loyalty', lk && (life ? g.you.life === l0 - 2 && lk.counters.loyalty === base - 2 : g.you.life === l0 && lk.counters.loyalty === base), [g.you.life - l0, lk && lk.counters, base, H.log(/compleated|Lukka/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
