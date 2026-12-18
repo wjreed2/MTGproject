@@ -20894,5 +20894,29 @@ row('Portal Manipulator cast in my main phase: no trigger (not during the declar
   check('no "now attacks"', H.log(/now attacks/, 5).length === 0, H.log(/Portal/, 5));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Saheeli's Lattice // Mastercraft Raptor: crafted with Dinosaurs; the Raptor's power is the total power of the exiled cards used to craft it");
+for (const ai of [true, false]) row(`craft with Colossal Dreadmaw (6) and Kalamax (4): power ${ai ? 'the exiled total' : '10'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ["Saheeli's Lattice", 'Colossal Dreadmaw', 'Kalamax, the Stormsire'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); for (let i = 0; i < 5; i++) H.put('me:Mountain');
+  const sl = H.put("me:Saheeli's Lattice"), cd = H.put('me:Colossal Dreadmaw'), km = H.put('me:Kalamax, the Stormsire', 'graveyard'); H.settle();
+  if (!ai) { H.ans.craft = ['Colossal Dreadmaw', 'Kalamax, the Stormsire']; H.ans.cards = ['Colossal Dreadmaw', 'Kalamax, the Stormsire']; H.ans.choose = ['Colossal Dreadmaw', 'Kalamax, the Stormsire']; }
+  const r = sl.def.activated.find(q => q.craft), i = g.activatable(sl, r);
+  check('craft activatable', !!i, [H.asked]);
+  if (i) { g.activate(sl, r, i); g.flush(); H.settle(); }
+  const ex = [cd, km].filter(o => o.zone === 'exile'), want = ex.reduce((t, o) => t + (+o.def.basePower || 0), 0);
+  check('Mastercraft Raptor on the battlefield', sl.def.name === 'Mastercraft Raptor' && sl.zone === 'battlefield', [sl.def.name, sl.zone, H.log(/craft|exile|Raptor/i, 8)]);
+  check(ai ? 'power = the exiled Dinosaurs\' total' : 'both exiled: power 10', ex.length >= 1 && g.chars(sl).power === want && (ai || want === 10), [g.chars(sl).power, want, ex.map(o => o.def.name), H.asked.map(q => JSON.stringify(q).slice(0, 120))]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const yes of [true, false]) row(`Saheeli's Lattice enters, a person ${yes ? 'discards a card: draws two' : 'declines: no draw'}`, () => {
+  const H = mk({ me: ["Saheeli's Lattice", 'Gray Ogre'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), go = H.find('me:Gray Ogre'); if (go.zone !== 'hand') g.move(go, 'hand');
+  const sl = H.find("me:Saheeli's Lattice"); if (sl.zone !== 'hand') g.move(sl, 'hand');
+  H.ans.may = yes; H.ans.may_discard = yes; H.ans.discard = 'Gray Ogre'; H.ans.cards = 'Gray Ogre';
+  const h0 = g.you.hand.length;
+  H.cast("me:Saheeli's Lattice", { pool: ['R', 'C'] }); H.settle();
+  check(yes ? 'Gray Ogre discarded, two drawn (hand +0 after the Lattice left it)' : 'hand only lost the Lattice', yes ? go.zone === 'graveyard' && g.you.hand.length === h0 - 1 - 1 + 2 : go.zone === 'hand' && g.you.hand.length === h0 - 1, [go.zone, h0, g.you.hand.length, H.log(/Lattice|discard|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
