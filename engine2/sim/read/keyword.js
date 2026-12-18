@@ -574,6 +574,7 @@ function roleSentence(s) {
   // the creatures you control of that kind, counted as it resolves (read/repeat_for_each.js roles_each; effects.js runList)
   { const fe = /(?:^|\.["”]? |, )(?:then )?for each ([a-z]+) you control, $/.exec(before); if (fe && to === 'that ' + fe[1]) return { kind, host: 'each', noun: fe[1] }; }
   if (/(?:^|\.["”]? |, )(?:then )?for each creature your opponents control, $/.test(before) && to === 'that creature') return { kind, host: 'each', noun: 'creature', whose: 'opp' };   // e2 (Asinine Antics)
+  if (/(?:^|\.["”]? |, )for each of those creatures, $/.test(before) && to === 'it') return { kind, host: 'each', noun: 'creature', aims: true };   // T326 (Become Brutes: read/repeat_for_each.js roles_aims)
   if (/\bfor each\b/.test(before)) return { kind, unread: 'one Role for each: ' + s.slice(0, 110) };
   const t = ROLE_TARGET.exec(to);
   if (t) { const r = { kind, host: 'target', upTo: !!t[1], other: !!t[2], whose: !t[4] ? 'any' : t[4] === ' you control' ? 'you' : 'opp' }; if (t[3]) r.attacking = true; return r; }

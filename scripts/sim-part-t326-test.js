@@ -20579,5 +20579,16 @@ row("Kaima: op's Hill Giant wearing my Pacifism is goaded, op's Craw Wurm is not
   check('Kaima has one +1/+1 counter', H.ctr('me:Kaima, the Fractured Calm') === 1, H.ctr('me:Kaima, the Fractured Calm'));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Become Brutes: one or two target creatures gain haste; a Monster Role on each of them');
+row('Become Brutes on my two Hill Giants: both gain haste and each gets a Monster Role (4/4 trample)', () => {
+  const H = mk({ me: ['Become Brutes', 'Hill Giant', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const a = H.put('me:Hill Giant'); const b = H.put('me:Hill Giant');
+  H.cast('me:Become Brutes', { pool: 'RC' });
+  const roles = g.bf.filter(o => /Monster/.test(o.def.name) && o.attachedTo);
+  check('two Monster Roles, one on each Giant', roles.length === 2 && [a, b].every(x => roles.some(r => r.attachedTo === x)), [roles.map(r => r.attachedTo && r.attachedTo.def.name), g.bf.map(o => o.def.name)]);
+  check('each 4/4 with trample and haste', [a, b].every(x => g.chars(x).power === 4 && g.chars(x).toughness === 4 && g.hasKw(x, 'trample') && g.hasKw(x, 'haste')), [a, b].map(x => [g.chars(x).power, g.chars(x).toughness, [...g.chars(x).keywords]]));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

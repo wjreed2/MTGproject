@@ -18154,6 +18154,18 @@ function runList0(g, list, ctx) {
       if (!hosts.length) g.note('    no creature to attach a Role to');
       ctx.prevDid = made; any = any || made; continue;
     }
+    // T326 (read/repeat_for_each.js 'roles_aims', Become Brutes): one Role of that kind on each creature the targeted effect before it chose
+    if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'roles_aims') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const rdr = rfeOf(e, ctx), RO = require('./roles'), L = list || [];
+      const pt = L.slice(0, L.indexOf(e)).reverse().find(x => x && x.target && x.target.n_targets && ctx.picked && ctx.picked.get(x));
+      const hosts = ((pt && ctx.picked.get(pt)) || []).filter(o => o && !o.kind && o.zone === 'battlefield' && (o.home || g).isCreature(o));
+      let made = false; const fr = COV.COV.on ? COV.enter(g, e.sub[0], ctx) : null;
+      try { made = hosts.length ? !!RO.make(g, hosts, rdr.kind, ctx) : false; ctx.prevDid = made; } finally { if (fr) COV.leave(fr, ctx); }
+      for (const x of e.sub.slice(1)) { const f2 = COV.COV.on ? COV.enter(g, x, ctx) : null; ctx.prevDid = made; if (f2) COV.leave(f2, ctx); }
+      if (!hosts.length) g.note('    no creature to attach a Role to');
+      ctx.prevDid = made; any = any || made; continue;
+    }
     // T222 (read/repeat_for_each.js 'removed_ctl_reveal', Divergent Transformations / Chaos Mutation): for the controller of each
     // creature the exile removed, in that order: reveal from the top of their library until a creature card, that card onto their
     // battlefield, the rest shuffled in or on the bottom in a random order
