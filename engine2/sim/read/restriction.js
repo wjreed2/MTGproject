@@ -991,6 +991,11 @@ function read(e, a, def, where) {
   // T100: "Each creature dealt damage this way attacks this turn if able" (Aggravate): the creatures the damage before it in the
   // same ability really damaged (effects.js dealOne ctx.dealtTo), not a filter (rd.dealtWay; effects.js restrictOnce)
   if (/^(?:each|a|the) creatures? dealt damage this way$/.test(lc(ot).trim()) && a && Array.isArray(a.effects) && a.effects.slice(0, Math.max(0, a.effects.indexOf(e))).some(p => p && p.op === 'damage')) rd.dealtWay = true;
+  // e2 (Trickbind): "Counter target activated or triggered ability. If a permanent's ability is countered this way, activated
+  // abilities of that permanent can't be activated this turn.": the ban falls on the countered ability's source, a permanent on
+  // the battlefield (effects.js counterItem ctx.counteredAb; restrictOnce rd.counteredWay), never a target; none when the
+  // ability came from a card elsewhere
+  if (rd.k === 'cant_activate' && !rd.form && /\bif a permanent'?s ability is countered this way, activated abilities of that permanent can'?t be activated this turn\b/.test(lc(at)) && sibOf(a, x => x.op === 'counter_spell')) { rd.form = 'kw'; rd.kws = ['no_activate']; rd.harm = true; rd.counteredWay = true; return (e.rd = rd); }
   // P22b: "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): the prevention part's reading (prevent.js
   // unprevForTurn); "The damage can't be prevented" is the damage effect's own (read/damage.js noPrevent)
   // T24: "If X is 5 or more, this spell can't be countered and the damage can't be prevented" (Banefire): the damage effect's

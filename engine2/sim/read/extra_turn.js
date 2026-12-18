@@ -32,6 +32,9 @@ function readWords(s, e) {
   if (/^after that turn, that player takes an extra turn$/.test(s)) return { form: 'after_control', who: 'that', n: 1 };
   // T224: "For each five counters removed this way, take an extra turn after this one" (Sage of Hours): the counters the
   // ability's remove-counter cost really removed (ctx.removedCounters), one turn per whole five
+  // e2 (Ral Zarek): "Flip five coins. Take an extra turn after this one for each coin that comes up heads." filed as the one
+  // extra_turn effect: the flips are this effect's (effects.js extra_turn n 'flips': no call, one turn per heads)
+  if ((m = /^flip (two|three|four|five|six|seven) coins\. take an extra turn after this one for each coin that comes up heads$/.exec(s))) return { form: 'turn', who: 'you', n: 'flips', flips: num(m[1]) };
   if ((m = /^for each (two|three|four|five|six|ten) counters removed this way, take an extra turn after this one$/.exec(s))) return { form: 'turn', who: 'you', n: 'removedPer', per: num(m[1]) };
   if ((m = /^(?:(you|target player|target opponent) )?takes? (an|one|two|three|four|five|\d+) extra turns? after this one(?: for each .+)?$/.exec(s))) {
     const who = !m[1] || m[1] === 'you' ? 'you' : m[1] === 'target player' ? 'target_player' : 'target_opponent';
