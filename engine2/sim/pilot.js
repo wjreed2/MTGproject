@@ -1812,7 +1812,9 @@ function makePilot(options) {
       if (g.bf.some(holds)) return true;
       // T326 (Coffin Queen): its untap would exile the creature its return put onto the battlefield (putWith)
       const T = g.table ? g.table.games : [g];
-      return T.some(h => h.bf.some(o => o.putWith && o.putWith.src === obj && o.putWith.entry === (obj.bfEntries || 0)));
+      if (T.some(h => h.bf.some(o => o.putWith && o.putWith.src === obj && o.putWith.entry === (obj.bfEntries || 0)))) return true;
+      // T326 (Lwaxana Troi): a creature's triggers doubled while it stays tapped (effects.js extra_trigger tapped_target)
+      return g.bf.some(o => (o.trigExtraWhile || []).some(l => l.by === obj && l.untaps === (obj.untaps || 0)));
     },
     /** Dredge instead of drawing? When the card is one we would cast again: an Aura needs a host, a land-recursion spell needs lands to return. */
     wantsDredge(g, obj) {

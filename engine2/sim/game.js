@@ -3278,6 +3278,12 @@ class Game {
     this.note(`    ${o.def.name}: a shield counter is removed instead${why === 'damage' ? ' (the damage is prevented)' : ' (not destroyed)'}`);
     return true;
   }
+  /** T326 (Lwaxana Troi): how many "while <source> remains tapped" doublers hold for this permanent's triggers (effects.js extra_trigger). */
+  tapLinkExtra(src) {
+    if (!src || !src.trigExtraWhile || !src.trigExtraWhile.length) return 0;
+    src.trigExtraWhile = src.trigExtraWhile.filter(l => l.by.zone === 'battlefield' && l.by.tapped && (l.by.bfEntries || 0) === l.entry && (l.by.untaps || 0) === l.untaps);
+    return src.trigExtraWhile.length;
+  }
   untappedNow(list, extra) {
     // A stun counter (122.1d): "If a permanent with a stun counter on it would become untapped, instead remove a stun counter
     // from it." Every untap calls this right after untapping, so the permanent stays tapped and nothing triggers.
@@ -3289,6 +3295,7 @@ class Game {
       o.tapped = true; if (!keep) o.counters.stun--; ctl.dirty(); this.note(`    ${o.def.name} stays tapped: ${keep ? 'its stun counter can\'t be removed' : 'a stun counter is removed'}`);
       return false;
     });
+    for (const o of list) if (o && o.zone === 'battlefield' && !o.tapped) o.untaps = (o.untaps || 0) + 1;   // T326 (Lwaxana Troi): "for as long as it remains tapped" ends here (Game#tapLinkExtra)
     if (!this.listens('becomes_untapped')) return;
     for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && !o.tapped) (o.home && o.home.you ? o.home : this).emit('becomes_untapped', Object.assign({ obj: o, controller: 'you' }, extra || {}));
   }
@@ -3968,6 +3975,7 @@ class Game {
         // Veyran: an instant or sorcery you cast makes your permanents' triggers happen again.
         if (event === 'cast_spell' && onBf && CS.extraFits(this, evt)) for (let i = this.rules().spellTrigExtra || 0; i > 0; i--) this.queue.push({ src, rec, evt });
         // Harmonic Prodigy, Wizard's Staff, Delney: this source's triggers happen again.
+        if (onBf) for (let i = this.tapLinkExtra(src); i > 0; i--) this.queue.push({ src, rec, evt });   // T326 (Lwaxana Troi)
         if ((onBf || src.zone === 'stack') && this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {   // (P55d: a spell's own triggers, Echoes of Eternity; XT.srcFits)
           if (x.f || x.attached || x.selfOr) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
           if (!onBf || (x.another && x.src === src)) continue;
@@ -4668,6 +4676,7 @@ class Game {
             const mine = evt.records.some(r => r.combat && !r.to && r.pl && r.srcCtl === this && r.src && this.isCreature(r.src));
             for (let i = (mine ? this.rules().cdmgTrigExtra || 0 : 0) + (this.rules().cdmgTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });
           }
+          for (let i = this.tapLinkExtra(src); i > 0; i--) this.queue.push({ src, rec, evt });   // T326 (Lwaxana Troi)
           // Harmonic Prodigy, Wizard's Staff, Delney: this source's triggers happen again.
           if (this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {
             if (x.f || x.attached || x.selfOr) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
@@ -4733,6 +4742,7 @@ class Game {
         for (const evt of BE.instances(this, src, rec, info)) {
           evt.event = ev;
           this.queue.push({ src, rec, evt });
+          for (let i = this.tapLinkExtra(src); i > 0; i--) this.queue.push({ src, rec, evt });   // T326 (Lwaxana Troi)
           if (this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {
             if (x.f || x.attached || x.selfOr) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
             if (x.another && x.src === src) continue;

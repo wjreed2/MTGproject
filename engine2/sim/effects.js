@@ -10033,7 +10033,20 @@ const OPS = {
     if (list.length) g.note(`    regeneration shield on ${list.map(o => o.def.name).join(', ')}`);
     return list.length > 0;
   },
-  extra_trigger(g, e, ctx) { return skip(g, ctx, 'extra trigger on resolution not modelled: ' + (e.text || ctx.abilityText || '').slice(0, 80)); },
+  extra_trigger(g, e, ctx) {
+    // T326 (Lwaxana Troi, Charming Guest; read/extra_trigger.js 'tapped_target'): another target creature you control; while this source
+    // stays tapped (the same untap count, Game#untappedNow), that creature's triggered abilities trigger an additional time
+    const rd = e.rd || require('./read/extra_trigger').read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText }, ctx.src && ctx.src.def);
+    if (rd && rd.form === 'tapped_target') {
+      const t = chosen(g, e, ctx, () => { const c = g.bf.filter(o => o !== ctx.src && g.isCreature(o) && legalTarget(g, o, ctx)); const best = c.slice().sort((a, b) => (b.def.triggers || []).length - (a.def.triggers || []).length || (b.def.mv || 0) - (a.def.mv || 0)); return best.slice(0, 1); }) || [];
+      if (ctx.announcing) return false;
+      const o = t.find(x => x && x.zone === 'battlefield' && g.bf.includes(x)), by = ctx.src;
+      if (!o || !by) return false;
+      (o.trigExtraWhile = o.trigExtraWhile || []).push({ by, entry: by.bfEntries || 0, untaps: by.untaps || 0 });
+      g.note(`    while ${by.def.name} stays tapped, ${o.def.name}'s triggered abilities trigger an additional time`); return true;
+    }
+    return skip(g, ctx, 'extra trigger on resolution not modelled: ' + (e.text || ctx.abilityText || '').slice(0, 80));
+  },
   choose(g, e, ctx) {
     // P48: the reader's form (read/choose.js e.rd); no words are read here.
     const rd = e.rd || RCH.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};

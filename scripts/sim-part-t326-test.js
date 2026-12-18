@@ -18696,5 +18696,26 @@ row('Clara Oswald: not a commander: no colour chosen', () => {
   check('no colour chosen; colourless', cl.chosenColor == null && TB.colourNow(cl).length === 0, [cl.chosenColor, TB.colourNow(cl)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Lwaxana Troi, Charming Guest: "You may choose not to untap Lwaxana Troi during your untap step. / {2}, {T}: Choose another target creature
+// you control. For as long as Lwaxana Troi remains tapped, if a triggered ability of that creature triggers, that ability triggers an
+// additional time." (read/extra_trigger.js tapped_target; Game#tapLinkExtra; pilot chooseKeepTapped))
+console.log('Lwaxana Troi on Soul Warden: a creature enters: 2 life (twice); the AI keeps her tapped through my untap step: still twice; she untaps: once');
+row('Lwaxana Troi: the chosen creature triggers twice while she stays tapped', () => {
+  const H = mk({ me: ['Lwaxana Troi, Charming Guest', 'Soul Warden', 'Memnite', 'Ornithopter', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const lw = H.put('me:Lwaxana Troi, Charming Guest'); lw.sick = false; const sw = H.put('me:Soul Warden');
+  H.activate('me:Lwaxana Troi, Charming Guest', 0, { pool: ['C', 'C'], aim: sw }); H.settle();
+  check('Lwaxana tapped, Soul Warden linked', lw.tapped && (sw.trigExtraWhile || []).length === 1, [lw.tapped, H.log(/Lwaxana|additional/i, 4)]);
+  let l0 = g.you.life; H.put('me:Memnite'); H.settle();
+  check('Memnite enters: 2 life', g.you.life === l0 + 2, [l0, g.you.life]);
+  H.turn('me', {});
+  check('the AI kept Lwaxana tapped', lw.tapped);
+  l0 = g.you.life; H.put('me:Ornithopter'); H.settle();
+  check('Ornithopter enters: still 2 life', g.you.life === l0 + 2, [l0, g.you.life]);
+  g.pilot.chooseKeepTapped = () => false; H.turn('me', {});
+  check('Lwaxana untapped', !lw.tapped);
+  l0 = g.you.life; H.put('me:Hill Giant'); H.settle();
+  check('Hill Giant enters: 1 life', g.you.life === l0 + 1, [l0, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
