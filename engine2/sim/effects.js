@@ -10796,7 +10796,9 @@ const OPS = {
       return !!ctx.chosenType;
     }
     if (rd.kind === 'card_name') {
-      keep('chosenName', g.pilot.chooseCardName ? g.pilot.chooseCardName(g, src, rd, ctx) : null);
+      // (T326, Cheering Fanatic: a name for a cost cut, read/cost.js chosenName: one of our own spells)
+      const rec0 = ctx.rec || ctx.triggerRec, forCut = (rec0 && rec0.a && rec0.a.effects || []).some(x => x && x.op === 'cost_reduction' && (() => { try { const r = require('./read/cost').read(x, rec0.a, src && src.def); return !!r && r.chosenName; } catch (_) { return false; } })());
+      keep('chosenName', g.pilot.chooseCardName ? g.pilot.chooseCardName(g, src, forCut ? Object.assign({}, rd, { help: true }) : rd, ctx) : null);
       if (ctx.chosenName) g.note(`    ${cardName(ctx)}: chooses the name ${ctx.chosenName}`);
       return !!ctx.chosenName;
     }
@@ -10932,6 +10934,14 @@ const OPS = {
         if (rd.amount) { n = F.quantity(g, e.n, ctx, null); if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'turn cost cut amount: ' + String(e.text || '').slice(0, 120)); return false; } }
         // (T201, 107.3: "cost {X} less …, where X is …" fixes X for the rest of the ability: "Exile the top X cards", Commander Liara Portyr)
         if (rd.amount && /\{x\}/i.test(String(e.text || '')) && ctx.x == null) ctx.x = n;
+        // T326 (Cheering Fanatic, read/cost.js chosenName): spells with the name the choose step before chose, every player's
+        if (rd.chosenName) {
+          const nm = ctx.chosenName; if (!nm) return false;
+          const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+          for (const h of gs) (h.turnCuts = h.turnCuts || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, next: false, kind: null, words: null, fromExile: false, n, free: false, name: nm, from: cardName(ctx) });
+          g.note(`    spells named ${nm} cost {${n}} less to cast this turn`);
+          return true;
+        }
         (g.turnCuts = g.turnCuts || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, next: rd.next, kind: rd.kind, words: rd.spellWords || null, fromExile: !!rd.fromExile, fromHand: !!rd.fromHand || undefined, lifeMv: !!rd.lifeMv || undefined, n, free: !!rd.free, from: cardName(ctx) });
         g.note(`    ${rd.next ? 'the next ' : ''}${rd.spellWords || rd.kind ? (rd.spellWords || rd.kind) + ' ' : ''}spell${rd.next ? '' : 's'}${rd.fromExile ? ' cast from exile' : ''} cast this turn: ${rd.free ? 'without paying its mana cost' : '{' + n + '} less'}`);
         return true;

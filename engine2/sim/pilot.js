@@ -2500,6 +2500,8 @@ function makePilot(options) {
       const harm = !!(ctx && ctx.nameFrom && ctx.nameFrom !== g) || !!(rd && rd.against);   // a name for searching an opponent's zones (read/search_library.js): their card
       const mine = new Set(g.bf.concat(g.you.hand, g.you.command).map(o => o.def.name));
       const worth = o => (o.isCommander ? 20 : 0) + (o.def.mv || 0) + threat(g, o);
+      // T326 (Cheering Fanatic): a name our own spells gain by (a cost cut): the costliest nonland card in hand, then in the library
+      if (rd && rd.help) { const own = g.you.hand.filter(o => fits(o) && !o.def.isLand).concat(g.you.library.filter(o => fits(o) && !o.def.isLand)); if (own.length) return own.slice().sort((a, b) => (g.you.hand.includes(b) - g.you.hand.includes(a)) || ((b.def.mv || 0) - (a.def.mv || 0)))[0].def.name; }
       if (ban || !(ctx && ctx.spell) || opps.length) {
         const seen = [];
         for (const h of opps) for (const o of h.bf.concat(h.you.command, h.you.graveyard, h.you.exile || [])) if (fits(o) && !mine.has(o.def.name)) seen.push(o);

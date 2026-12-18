@@ -20664,5 +20664,20 @@ row("my Hold for Ransom on op's Hill Giant; op pays {7} on op's turn: the Aura g
   check('Hill Giant stays', hg.zone === 'battlefield');
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Cheering Fanatic: whenever this creature attacks, choose a card name; spells with the chosen name cost {1} less to cast this turn (every player\'s)');
+row("attacks with Craw Wurm in my hand: the AI names Craw Wurm; it (and op's) cost {1} less in main 2; next turn full price", () => {
+  const H = mk({ me: ['Cheering Fanatic', 'Craw Wurm'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), cf = H.put('me:Cheering Fanatic', 'battlefield'); cf.sick = false;
+  g.you.hand.length = 0; const cw = H.find('me:Craw Wurm'); g.move(cw, 'hand'); const ocw = H.find('op:Craw Wurm'); og.move(ocw, 'hand'); H.settle();
+  const costOf = (h, o) => { const c = h.spellCost ? h.spellCost(o, 'hand') : null; return c ? c.generic + c.pips.length : null; };
+  const before = costOf(g, cw);
+  let mine = null, theirs = null;
+  H.turn('me', { attack: [['me:Cheering Fanatic', 'op']], main2: () => { mine = costOf(g, cw); theirs = costOf(og, ocw); } });
+  check('Craw Wurm named', /names? Craw Wurm|name Craw Wurm/.test(H.log(/name/i, 6).join(' ')), H.log(/name|less/i, 6));
+  check('mine 6 -> 5, op\'s 5 too', before === 6 && mine === 5 && theirs === 5, [before, mine, theirs]);
+  H.turn('op', {});
+  check('next turn: 6 again', costOf(g, cw) === 6, [costOf(g, cw)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
