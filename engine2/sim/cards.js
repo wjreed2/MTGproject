@@ -746,6 +746,9 @@ function parseOptCost(raw) {
     if ((m = /^exile (a|one|two|three|four|five|six) cards? from your graveyard$/i.exec(p))) { out.parts.push({ kind: 'exile_gy', n: NUMW[lc(m[1])] }); continue; }
     // T326 (Summons of Saruman: "Flashback—{3}{U}{R}, Exile X cards from your graveyard"): X chosen as it is cast (601.2b), paid with that many (Game#cast)
     if (/^exile x cards from your graveyard$/i.test(p)) { out.parts.push({ kind: 'exile_gy', n: 0, x: true }); continue; }
+    // T326 (Kindle the Inner Flame: "Flashback—{1}{R}, Behold three Elementals"): N different <type> permanents you control and
+    // <type> cards in your hand chosen and revealed (701.66a); nothing moves (Game#optPartsOk / #payOptParts)
+    if ((m = /^behold (a|an|one|two|three|four) ([a-z]+)$/i.exec(p))) { const k = NUMW[lc(m[1])], w = lc(m[2]), sub = k > 1 ? w.replace(/ves$/, 'f').replace(/s$/, '') : w; if (k > 1 && sub === w) return null; out.parts.push({ kind: 'behold', n: k, sub }); continue; }
     if ((m = /^an opponent gains (\d+) life$/i.exec(p))) { out.parts.push({ kind: 'opp_life', n: +m[1] }); continue; }
     if ((m = /^tap (an|one|two|three|four|five) untapped (white|blue|black|red|green) creatures? you control$/i.exec(p))) { m = [m[0], m[2], m[1]]; out.parts.push({ kind: 'tap', n: NUMW[lc(m[2])], what: { types: ['creature'], colors: [COLOUR_LETTER[lc(m[1])]], controller: 'you' } }); continue; }
     if ((m = /^tap (an|one|two|three|four|five) untapped ([A-Za-z]+) you control$/i.exec(p))) {   // (T213: "Tap three untapped creatures you control", Group Project)
@@ -888,6 +891,18 @@ function auraLockStatic(def) {
   effects.push({ op: 'restriction', restriction_kind: 'cant_activate', target: { who: 'any', object: { types: ['creature'], text: "enchanted creature's activated abilities" } }, duration: 'while_condition' });
   (def.abilities = def.abilities || []).push({ kind: 'static', applies_to: obj, effects, text: t });
   def.restrictions = def.restrictions.filter(r => !r || String(r.text || '').trim() !== t);
+}
+// T326 (Boneyard Mycodrax): "Scavenge {4}{B}" printed, the keyword in the data, and no graveyard ability for it: built as the record
+// the data files for every other scavenge card (Deadbridge Goliath: {cost}, exile this card from your graveyard, sorcery speed, a
+// number of +1/+1 counters equal to this card's power on target creature, 702.97a); the power read as Game#move keeps it (lastPower)
+function scavengeRecord(def) {
+  if (!def || !def.keywords || !def.keywords.has || !def.keywords.has('scavenge') || !def.isCreature) return;
+  if ((def.abilities || []).some(a => a && /^scavenge\b/i.test(String(a.text || '').trim()))) return;
+  const m = /(?:^|\n)scavenge ((?:\{[0-9WUBRGC]\})+)(?: \(|\s*$|\n)/i.exec(String(def.text || ''));
+  if (!m) return;
+  (def.abilities = def.abilities || []).push({ kind: 'activated', cost: { mana: m[1].toUpperCase(), other: 'Exile this card from your graveyard' }, activation_limit: 'sorcery_only',
+    effects: [{ op: 'put_counter', n: { kind: 'variable', formula: "this card's power" }, target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, counter_kind: '+1/+1', text: "Put a number of +1/+1 counters equal to this card's power on target creature." }],
+    text: 'Scavenge ' + m[1].toUpperCase() });
 }
 function flashPermStatic(def) {
   if (!def || !Array.isArray(def.restrictions) || !def.types || !PERMANENT_TYPES.some(t => def.types.has(t))) return;
@@ -1348,6 +1363,7 @@ function finishDef(def) {
   mayMissingSac(def);                           // e2 (Pippin's Bravery): the may's sacrifice the data left out
   flashPermStatic(def);                         // e2 (Hypersonic Dragon): a cast permission filed only as a restriction record
   auraLockStatic(def);                          // T326 (Prison Sentence): an Aura's attack/block/activate lock filed only as restriction records
+  scavengeRecord(def);                          // T326 (Boneyard Mycodrax): a printed "Scavenge {cost}" with no graveyard ability in the data
   enchantLineAlone(def);                        // e2 (Temporal Isolation): "Flash\nEnchant creature" filed as one static
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
   def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; def.ninjutsu = null;

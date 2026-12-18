@@ -5533,6 +5533,8 @@ class Game {
     return null;
   }
   /** Behold: from hand the least useful matching card; on the battlefield (when it must be exiled) only a token or a spare one. */
+  /** T326: the <sub> cards in hand, then the <sub> permanents controlled, that can be beheld (701.66a), obj itself not. */
+  beholdCands(sub, obj) { const is = o => o !== obj && (F.hasSub(this, o, sub) || o.def.types.has(sub)); return this.you.hand.filter(is).concat(this.bf.filter(is)); }
   beholdPick(bc, obj, pay) {
     const is = o => o !== obj && (F.hasSub(this, o, bc.sub) || o.def.types.has(bc.sub));
     // POOLA: the person chooses among every way (701.66a: a <quality> permanent they control, or a <quality> card from their hand);
@@ -6763,7 +6765,11 @@ class Game {
         const rc = revealCost(ac);
         if (!rc.may && !this.you.hand.some(o => o !== obj && rc.ok(o))) { if (rc.orPay == null) return null; cost.generic += rc.orPay; }
       }
-      else if (ard.pay === 'behold') { const bc = beholdCost(ac); if (!bc.may && !this.beholdPick(bc, obj)) return null; }       // "behold an Elf [and exile it]"
+      else if (ard.pay === 'behold') {                                                              // "behold an Elf [and exile it] [or pay {2}]"
+        const bc = beholdCost(ac);
+        if (!bc.may && !this.beholdPick(bc, obj)) { if (bc.orPay == null) return null; if (mode !== 'free') cost.generic += bc.orPay; obj.beholdWay = 'pay'; }
+        else if (bc.orPay != null) obj.beholdWay = 'behold';
+      }
       else { this.skip(d.name, 'additional cost not modelled (never cast): ' + (ard.unread || ac.text || ac.kind)); return null; }
     }
     // Buyback (702.27), entwine (702.42), replicate (702.56): optional costs paid as it is cast (K2). The pilot decides
@@ -7100,6 +7106,7 @@ class Game {
       if (p.kind === 'exile_perm' && F.select(this, p.what, obj).filter(o => o !== obj && o.zone === 'battlefield').length < n) return false;
       if (p.kind === 'exile_gy' && this.you.graveyard.filter(o => o !== obj).length < n) return false;
       if (p.kind === 'opp_life' && !(this.table ? this.livingOpps().length : (this.opps || []).length)) return false;
+      if (p.kind === 'behold' && this.beholdCands(p.sub, obj).length < n) return false;
     }
     return true;
   }
@@ -7178,6 +7185,13 @@ class Game {
         for (const o of cands) { if (picks.length >= p.n) break; if (!picks.includes(o)) picks.push(o); }
         this.note(`    ${label}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard`);
         for (const o of picks) this.move(o, 'exile');
+      }
+      else if (p.kind === 'behold') {   // T326 (Kindle the Inner Flame): N different ones, the person's choice / the AI's (hand cards first)
+        const c = this.beholdCands(p.sub, obj);
+        const picks = this.isHuman && this.pilot.chooseBehold && c.length > p.n ? [] : c.slice(0, p.n);
+        while (picks.length < p.n && c.length) { const left = c.filter(o => !picks.includes(o)); if (!left.length) break; const o = this.pilot.chooseBehold(this, left, obj, { sub: p.sub }) || left[0]; picks.push(left.includes(o) ? o : left[0]); }
+        this.note(`    ${label}: beholds ${picks.map(o => o.def.name).join(', ')}`);
+        const shown = picks.filter(o => o.zone === 'hand'); if (shown.length) this.revealed(shown, 'hand');
       }
       else if (p.kind === 'opp_life') {
         const opps = this.table ? this.livingOpps() : [];
@@ -7717,6 +7731,7 @@ class Game {
           if (t && opts.includes(t)) { obj.chosenType = t; obj.addlPaid = true; this.note(`    chooses ${t} and beholds two of them`); }
           continue;
         }
+        if (bc.orPay != null && obj.beholdWay === 'pay') { this.note(`    ${d.name}: pays {${bc.orPay}} instead of beholding ${/^[aeiou]/.test(bc.sub) ? 'an' : 'a'} ${bc.sub}`); continue; }
         const pick = this.beholdPick(bc, obj, true);
         if (pick) { this.note(`    beholds ${pick.def.name}${bc.exile ? ' and exiles it' : ''}`); obj.beheldPick = pick; obj.beheldPower = pick.zone === 'battlefield' && this.isCreature(pick) ? this.chars(pick).power : (pick.def.basePower != null ? pick.def.basePower : +pick.def.power || 0); if (bc.exile) { this.move(pick, 'exile'); obj.beheld = pick; } else obj.revealed = pick; }   // (T326 beheldPower: Monstrous Emergence)
       }
@@ -11193,7 +11208,7 @@ const COLOUR_WORD = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 // "Behold a/an <type> [and exile it]": choose a <type> you control or reveal a <type> card from your hand.
 function beholdCost(ac) {
   if (ac._behold !== undefined) return ac._behold;
-  const m = /^(?:as an additional cost to cast this spell, )?(you may )?behold (?:a|an) ([a-z]+)( and exile it)?\.?$/i.exec(String(ac.text || '').trim());
+  const m = /^(?:as an additional cost to cast this spell, )?(you may )?behold (?:a|an) ([a-z]+)( and exile it)?(?: or pay \{(\d+)\})?\.?$/i.exec(String(ac.text || '').trim());
   // T326: "As an additional cost to cast this spell, you may reveal a Dragon card from your hand or choose a Dragon you control"
   // (Dragon's Fire; behold's older words, 701.66a): optional, and the one with the most power is worth it (its damage)
   const mm = !m && /^(?:as an additional cost to cast this spell, )?you may reveal (?:a|an) ([a-z]+) card from your hand or choose (?:a|an) ([a-z]+) you control\.?$/i.exec(String(ac.text || '').trim());
@@ -11204,7 +11219,8 @@ function beholdCost(ac) {
   // T326: "choose a creature you control or reveal a creature card from your hand" (Monstrous Emergence): behold a creature, the
   // one chosen kept for "the power of the creature you chose or the card you revealed" (obj.beheldPick, filter.js)
   if (/^(?:as an additional cost to cast this spell, )?choose a creature you control or reveal a creature card from your hand\.?$/i.test(String(ac.text || '').trim())) return (ac._behold = { sub: 'creature', exile: false });
-  return (ac._behold = m ? Object.assign({ sub: m[2].toLowerCase(), exile: !!m[3] }, m[1] ? { may: true } : {}) : null);   // (e2, Dispelling Exhale: "you may behold a Dragon")
+  // (T326, Kinsbaile Aspirant: "behold a Kithkin or pay {2}": orPay, paid in generic mana when there is nothing to behold)
+  return (ac._behold = m ? Object.assign({ sub: m[2].toLowerCase(), exile: !!m[3] }, m[1] ? { may: true } : {}, m[4] != null ? { orPay: +m[4] } : {}) : null);   // (e2, Dispelling Exhale: "you may behold a Dragon")
 }
 /** Additional costs in groups: entries that share one "X or Y" text are a choice of one (Bone Shards), the rest stand alone. */
 /** The statics of a card that are a read "spend mana as though it were mana of any color" rule: [{ rec, sp }] (read/spend_any.js). */

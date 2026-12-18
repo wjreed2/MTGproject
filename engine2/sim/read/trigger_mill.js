@@ -48,6 +48,9 @@ function read(rec) {
   // T326: "whenever one or more cards are put into a library from anywhere" (Wan Shi Tong, All-Knowing): any player's library, any
   // zone (Game#move emits 'to_library', forwarded to every seat; a token is no card), once for the cards one resolution puts there
   else if (/^whenever one or more cards are put into a library from anywhere$/.test(head)) rd = { hear: 'to_library', whose: 'any', kind: null, some: true, from: 'any' };
+  // T326 (Lo and Li, Royal Advisors: "Whenever an opponent discards a card or mills one or more cards, …"): the data files the line
+  // twice, a discard trigger (read/trigger_discard.js, the "or mills" taken off) and this one: the mill half, once per batch
+  else if ((m = /^whenever (an opponent|a player|you) discards? a card or mills? one or more cards$/.exec(head))) rd = { hear: 'mill', whose: WHOSE[m[1]], kind: null, some: true, from: 'library' };
   if (!rd) rd = { unread: head.slice(0, 120) };
   Object.defineProperty(rd, 'key', { value: key, enumerable: false });
   Object.defineProperty(tr, 'rdMillT', { value: rd, enumerable: false, configurable: true, writable: true });

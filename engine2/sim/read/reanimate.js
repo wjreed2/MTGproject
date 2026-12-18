@@ -289,6 +289,8 @@ function objectOf(rd, o) {
     if (m[2] === 'any number of') { rd.any = true; rd.n = null; } else rd.n = m[2] === 'x' || m[2] === 'that many' ? null : num(m[2]);
     return fil(rd, m[3]);
   }
+  // T326 (Telemin Performance): "the <type> card" no reading above takes: read only after its reveal-until (read(): 'reveal_hit')
+  if ((m = /^the (creature|artifact|enchantment|land|planeswalker|instant|sorcery) card$/.exec(o))) { rd.obj = 'that'; rd.theKind = m[1]; return true; }
   return false;
 }
 // The filter words: what the engine's filter can hold (the data's target.object), plus the qualifiers this reader names.
@@ -682,6 +684,13 @@ function classify(e, rd, w, at, def, a) {
 
   // ── which form ──
   const anaph = rd.obj === 'that';
+  // T326 (Telemin Performance): "then you put the creature card onto the battlefield under your control" after the reveal-until a
+  // creature card and the graveyard step for the others (read/reveal.js 'until'): the card found
+  { const tm = /^then you put the ([a-z]+) card onto the battlefield under your control$/.exec(w);
+    if (tm) { const L = listOf(a && a.effects, []), i = L.indexOf(e), p = i > 1 ? L[i - 2] : null, q = i > 0 ? L[i - 1] : null;
+      if (rd.theKind === tm[1] && p && p.op === 'reveal' && q && q.op === 'mill' && new RegExp('^(?:target opponent|target player|that player) reveals cards from the top of their library until they reveal an? ' + tm[1] + ' card\\.?$').test(lc(p.text).trim())) { rd.form = 'reveal_hit'; rd.control = 'you'; return; } }
+    // ("the <type> card" read nowhere else: no other card's step to stand for)
+    if (rd.theKind) { rd.form = 'unread'; rd.unread = 'object: the ' + rd.theKind + ' card'; return; } }
   if (rd.obj === 'self' || (f.or_self && !f.types && !f.sub && !f.text && rd.obj !== 'that')) {
     rd.form = 'self';
     // T89: "exile this creature. Return this creature to the battlefield … at the beginning of the next end step" (Saltskitter):

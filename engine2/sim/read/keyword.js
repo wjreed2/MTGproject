@@ -606,7 +606,8 @@ function actionKw(name) {
       if (k === 'triggers' && a.trigger && (a.trigger.event === 'mill' ? name === 'mill' : a.trigger.event === 'scry_or_surveil' && name !== 'mill')) {
         const head = String(a.text || '').split(',')[0];
         if (!verb.test(head) && !/from (?:your|their|a) library/i.test(head)) continue;   // the data's event label for another head ("from anywhere")
-        const t = R.trigger(rec, def); if (!t || t.unread) return { unread: head };
+        // (T326, Lo and Li: a mill head the trigger reader reads beyond P46's forms, read/trigger_mill.js: "discards a card or mills one or more cards")
+        const t = R.trigger(rec, def); if ((!t || t.unread) && !(name === 'mill' && (() => { const tm = require('./trigger_mill').read(rec); return tm && !tm.unread; })())) return { unread: head };
         n++;
       }
     }
@@ -849,8 +850,9 @@ SPECIAL.impending = (def, lines) => def.impending ? { param: def.impending.n, re
 // POOLA behold (701.66a): "As an additional cost to cast this spell, behold a <quality> [and exile it]" (read/cost.js BEHOLD;
 // Game#beholdPick pays it: the AI's pick, the person's choice among the permanents they control and the cards in their hand;
 // the exiled card is obj.beheld, which "return the exiled card" returns: read/bounce.js 'beheld'). Read when every printed
-// line that beholds is that cost and the data holds it as an additional cost; any other behold ("behold … or pay {2}", "you
-// may behold", an effect's "You may behold an Elf. If you do") is unread.
+// line that beholds is that cost and the data holds it as an additional cost; any other behold ("you may behold", an effect's
+// "You may behold an Elf. If you do") is unread. (T326: "behold a Kithkin or pay {2}" is that cost, Game beholdCost orPay; a
+// "Flashback—{1}{R}, Behold three Elementals" line is the flashback's own cost, cards.js parseOptCost kind 'behold')
 // An effect's "You may behold a <quality>. If you do, …" (Sarkhan, Dragon Ascendant; Elven Passage): the data files it as a may
 // condition on the effect (or on a branch). beholdMay(e) -> { sub } (effects.js runList: no such permanent / card, nothing; the
 // AI's pick or the person's choice, then the effect) | null.
@@ -872,6 +874,7 @@ SPECIAL.behold = (def, lines) => {
     if (/\byou may behold (?:a|an) [a-z]+\. if you do\b/i.test(l) && !/\bbeh[oe]ld\b[^.]*\bbeh[oe]ld\b/i.test(l.replace(/you may behold/i, '')) && hasBeholdMay(def)) continue;
     // e2 (Dispelling Exhale): a line that only asks whether one was beheld ("If a Dragon was beheld, …": read/branch.js, the effect's own reading)
     if (/\bif an? [a-z]+ was beheld\b/i.test(l) && !/\bbehold\b/i.test(l)) continue;
+    if (/^flashback\b/i.test(l)) { const fb = require('../cards').parseOptCost(l.replace(/^flashback\s*[—–-]?\s*/i, '')); if (fb && fb.parts.some(p => p.kind === 'behold')) continue; return { unread: l }; }
     if (!RC.BEHOLD.test(l)) return { unread: l };
     if (!(def.additional || []).some(ac => RC.BEHOLD.test(String(ac.text || '').trim()))) return { unread: l };
   }

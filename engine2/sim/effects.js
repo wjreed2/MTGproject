@@ -2632,6 +2632,7 @@ function millOp(g, e, ctx) {
     const looked = (ctx.revealed || []).filter(o => o.zone === 'library');
     let cards = looked;
     if (rd.which === 'it') cards = ctx.revealHit && looked.includes(ctx.revealHit) ? [ctx.revealHit] : looked.length === 1 ? looked : [];
+    if (rd.which === 'rest_but_hit') cards = looked.filter(o => o !== ctx.revealHit);   // T326 (Telemin Performance)
     if (rd.which === 'hits') { if (!ctx.revealHits) return skip(g, ctx, 'mill: no reveal-until hits on record'); cards = ctx.revealHits.filter(o => looked.includes(o)); }   // T74 (Old Stickfingers)
     if (rd.which === 'pick') {
       const n = Math.min(rd.n, looked.length), h = looked.length ? libGame(g, looked[0]) || g : g;
@@ -3214,6 +3215,13 @@ const OPS = {
       const toks = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.isToken && o.madeBySrc === s && o.madeBySrcMoves === was).map(o => [h, o]));
       for (const [h, o] of toks) { h.note(`    exiles ${o.def.name} (made by ${s.def.name})`); h.move(o, 'exile'); }
       ctx.last = toks.map(([, o]) => o); return toks.length > 0;
+    }
+    if (rd.form === 'put_with') {   // T326 (Diabolic Servitude; read/exile.js): the creature this source's own return put onto the battlefield
+      if (ctx.announcing) return false;
+      const s = ctx.src; if (!s) return false;
+      const xs = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.putWith && o.putWith.src === s && o.putWith.entry === (s.bfEntries || 0)).map(o => [h, o]));
+      for (const [h, o] of xs) { h.note(`    exiles ${o.def.name} (put onto the battlefield with ${s.def.name})`); h.move(o, 'exile'); }
+      ctx.last = xs.map(([, o]) => o); return xs.length > 0;
     }
     if (rd.form === 'allure') {   // T326 (Allure of the Unknown; read/exile.js): an opponent (you choose; the person is asked) exiles a nonland card of the revealed
       if (ctx.announcing) return false;

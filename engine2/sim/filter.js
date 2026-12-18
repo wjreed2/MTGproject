@@ -1354,6 +1354,7 @@ function ownAmount(g, r, ctx) {
     return Math.max(0, ...[h.commander, h.commander2].filter(o => o && (o.zone === 'battlefield' || o.zone === 'command')).map(o => { const d = o.frontDef || (o.shape ? o.shape.def0 : o.def); return (d && d.mv) || 0; }));
   }
   if (r.what === 'suspTime') { const src = ctx && ctx.src, h = (src && src.home) || g; return h.you.exile.filter(o => h.suspendedNow(o)).length + h.bf.filter(o => o.zone === 'battlefield' && (o.home || h) === h && !(r.other && o === src) && ((o.counters || {}).time || 0) > 0).length; }   // T326 (read/amount.js)
+  if (r.what === 'equipMaxMv') { const src = ctx && ctx.src; return src ? Math.max(0, ...(src.home || g).bf.filter(o => o.attachedTo === src && o.def.isEquipment).map(o => o.def.mv || 0)) : 0; }   // T326 (Tetsuo, Imperial Champion)
   if (r.what === 'exileMaxMv') return Math.max(0, ...(g.table ? g.table.games : [g]).flatMap(h => h.you.exile.map(o => { const d = o.frontDef || o.def; return o.faceDown ? 0 : (d && d.mv) || 0; })));   // T99 (Ulamog, the Defiler; a face-down card's mana value is 0, 708.2)
   if (r.what === 'pow2') { const x = ctx && ctx.x != null ? ctx.x : src && src.paidX != null ? src.paidX : null; return x == null ? null : Math.pow(2, Math.max(0, x)); }
   // T6: the player the effect is about (ctx.tpNow; effects.js lifeAmount sets it per seat for 'perPlayer' amounts)

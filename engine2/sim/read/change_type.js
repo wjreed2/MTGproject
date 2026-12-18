@@ -317,6 +317,10 @@ function readClause(c0, quotes, e, a, def, whole) {
   if (!touched) return null;
   // "with haste", "with trample and haste", "with Q0"
   rest = rest.replace(/\bin addition to (?:its|their|his|her) other (?:colors and |creature |land |card )?types\b/g, ' ').replace(/\b(?:until end of turn|until your next turn|for as long as [^,.]+)\b/g, ' ').replace(/\s+/g, ' ').replace(/[ ,.]+$/, '');
+  // T326 (Futurist Operative: "… it's a Human Citizen with base power and toughness 1/1 and can't be blocked"): the "can't be
+  // blocked" is the restriction the data files beside this effect (read/restriction.js), not a word of the shape
+  // (the size already taken out of the sentence: what is left is "with can't be blocked")
+  if (/\bwith (?:and )?can'?t be blocked[ .]*$/.test(rest) && a && (a.effects || []).some(x => x && x !== e && x.op === 'restriction' && x.restriction_kind === 'cant_be_blocked')) rest = rest.replace(/\s*\bwith (?:and )?can'?t be blocked[ .]*$/, '');
   // everything after "with" is the list: a word in it that is no plain keyword ("ward {1}", "protection from red") is not read
   const wm = /\bwith (.+)$/.exec(rest);
   if (wm) {
