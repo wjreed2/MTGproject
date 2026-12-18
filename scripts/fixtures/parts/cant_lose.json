@@ -642,10 +642,9 @@
   },
   {
    "card": "Lich's Mirror",
-   "variation": "tail (unread)",
+   "variation": "read (T326: read/replacement.js lose_instead_mirror; played in scripts/sim-part-t326-test.js)",
    "text": "\u2026",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   }
  ]
 }

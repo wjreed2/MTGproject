@@ -352,8 +352,11 @@ console.log('deck cards');
   const n0 = lib.length;
   op.pilot._blocks = (dg, atts) => new Map(atts.map(a => [a, [mm]]));
   attackWith(t, me, [[nm, op]]);
-  // NOT verified: "becomes a copy of that card until end of turn" is not modelled; the card stays blocking with that reason.
-  check('Nascent Metamorph: its trigger is heard on attack, and the copy it cannot make is recorded (the card stays blocking)', SK(me, 'Nascent Metamorph').some(r => /clone not (?:modelled|read)/.test(r)), SK(me, 'Nascent Metamorph'));
+  // T326: read (read/reveal.js until + read/copy_permanent.js of 'revealHit' + read/tuck.js all revealed to the bottom)
+  const was = t.log.map(l => l.text).filter(x => /becomes a copy of Engulfing Slagwurm until end of turn/.test(x)).length;
+  check('Nascent Metamorph: on attack it becomes a copy of the Slagwurm the opponent revealed', was === 1, t.log.map(l => l.text).filter(x => /Metamorph|Slagwurm|reveal/.test(x)).slice(-6));
+  check('Nascent Metamorph: the three revealed cards go to the bottom of that library', lib.length === n0 && isl.concat(sw).every(o => o.zone === 'library' && lib.indexOf(o) >= n0 - 3), isl.concat(sw).map(o => lib.indexOf(o)));
+  check('Nascent Metamorph: no gaps', SK(me, 'Nascent Metamorph').length === 0, SK(me, 'Nascent Metamorph'));
 }
 
 {
