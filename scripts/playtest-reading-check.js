@@ -985,7 +985,11 @@ function checkFace(face, oracle, kwNames) {
       // actWhen: Warren Torchmaster). Read on JSON copies. Proven: scripts/sim-part-e2-test.js (the target chosen after the action).
       const rfxBuilt = all.some(x => x && x.op !== 'branch' && !x.condition && /^you may pay ((?:\{[^}]+\})+)\. when you do, /i.test(String(x.text || '').trim()) && !/\{x\}/i.test(String(x.text || '').split('.')[0]))
         || all.some(x => { if (!x || x.op !== 'branch') return false; try { const c = JSON.parse(JSON.stringify(x)); return RB.actWhen(c, a) && !!RB.reflexAct(c); } catch (_) { return false; } });
-      if (rm && !rfx && !rfxFight && !rfxBuilt && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
+      // T326 (18 Dec, Blood Spatter Analysis "Then sacrifice it if it has five or more bloodstain counters on it. When you do, return
+      // target creature card …"): read/branch.js subReflex marks the branch's "When you do," step the action's reflexive trigger
+      // (effects.js runList queues it after the sacrifice, its target chosen then). Read on a JSON copy. Proven: sim-part-t326-test.js
+      const rfxSub = (() => { try { return RB.subReflex(JSON.parse(JSON.stringify(a.effects || []))) > 0; } catch (_) { return false; } })();
+      if (rm && !rfx && !rfxFight && !rfxBuilt && !rfxSub && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
         W('reflexive_lost', `"when you do, ${rm[1].slice(0, 60)}" but the data has no "when you do" branch: its target is chosen as the ability goes on the stack, before the action (603.12)`); }
     // the trigger event
     const ev = a.trigger && a.trigger.event;

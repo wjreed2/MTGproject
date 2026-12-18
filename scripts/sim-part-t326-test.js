@@ -20773,5 +20773,18 @@ row("Multiple Choice X=2 with no opposing creature: no player chosen, my Gray Og
   check('Gray Ogre stays', go.zone === 'battlefield', [go.zone, H.log(/chooses|return/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Blood Spatter Analysis: "When you do, return target creature card": a reflexive trigger, its target chosen after the mill and the sacrifice (603.12)');
+row('Blood Spatter Analysis at four counters, a token dies: the creature card milled now is the one returned', () => {
+  const H = mk({ me: ['Blood Spatter Analysis', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const bs = H.put('me:Blood Spatter Analysis'); bs.counters = Object.assign(bs.counters || {}, { bloodstain: 4 });
+  const go = H.find('me:Gray Ogre'); if (go.zone !== 'library') g.move(go, 'library'); g.you.library.splice(g.you.library.indexOf(go), 1); g.you.library.unshift(go);
+  const tk = g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Soldier', types: 'Creature', pt: '1/1' })); H.settle();
+  g.destroy ? g.destroy(tk) : g.move(tk, 'graveyard'); H.settle();
+  check('sacrificed at the fifth counter', bs.zone === 'graveyard', [bs.zone, bs.counters]);
+  check('Gray Ogre, milled by this trigger, returned to the hand', go.zone === 'hand', [go.zone, H.log(/Blood Spatter|when you do|mill|return/i, 8)]);
+  check('the return is its own reflexive trigger, targeted after the sacrifice', H.log(/./, 12).join('\n').search(/sacrifice Blood Spatter[\s\S]*targeting Gray Ogre[\s\S]*triggers \(delayed\)/) >= 0, H.log(/./, 12));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

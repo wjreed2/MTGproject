@@ -442,5 +442,16 @@ console.log("T45: each player's upkeep, that player returns a permanent they con
   check('…the same words on an end-step trigger: still who_chooses', codes(bc('end_step'), BC).split(',').includes('who_chooses'), codes(bc('end_step'), BC));
 }
 
+console.log('T46: "Then sacrifice it if … When you do, return target …" inside a branch (reflexive_lost)');
+{
+  const BS = 'Whenever one or more creatures die, mill a card and put a bloodstain counter on this enchantment. Then sacrifice it if it has five or more bloodstain counters on it. When you do, return target creature card from your graveyard to your hand.';
+  const rt = { op: 'return_from_gy', target: { who: 'you', object: { types: ['creature'], zone: 'graveyard' }, n_targets: 1 }, zone_to: 'hand', text: 'When you do, return target creature card from your graveyard to your hand.' };
+  const br = first => [ab(BS, [{ op: 'mill', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'mill a card' }, { op: 'branch', condition: { text: 'if it has five or more bloodstain counters on it' }, sub: [first, rt], text: 'Then sacrifice it if it has five or more bloodstain counters on it.' }], 'triggered', { trigger: { event: 'dies' } })];
+  const ok = br({ op: 'sacrifice_forced', target: { who: 'you' }, text: '' });
+  check('Blood Spatter Analysis: read/branch.js subReflex: not reflexive_lost', !codes(ok, BS).split(',').includes('reflexive_lost'), codes(ok, BS));
+  const no = br({ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: '' });
+  check('…a step before it that is not the action named: still reflexive_lost', codes(no, BS).split(',').includes('reflexive_lost'), codes(no, BS));
+}
+
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
