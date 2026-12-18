@@ -283,6 +283,31 @@ const RSF = require(path.join(ROOT, 'engine2', 'sim', 'read', 'sacrifice_forced'
 // scripts/fixtures/parts/t97.json) and "attacks or blocks" (block-events.js missingBlockHalf: Sapphire Dragon, scripts/sim-part-t126-test.js).
 // Proven: scripts/fixtures/parts/who-t19.json (Kefka, Court Mage attacks: each player discards, you draw).
 const TETB = require(path.join(ROOT, 'engine2', 'sim', 'read', 'trigger_etb'));
+// e2 (18 Dec): "When a player casts a spell or a creature attacks, exile Norin. Return it ..." filed as the whole ability under the
+// first event and a headless fragment ("a creature attacks, exile Norin.") under the second: cards.js gives each event its own
+// ability with the head word and the whole effect (603.2), the same split here. Returns the head-worded text, or null.
+// Proven: scripts/sim-part-e2-test.js (Norin the Wary: a cast and an attack each exile it).
+// e2 (18 Dec): "As this creature enters, choose two players." filed as an enters trigger of its own (Sower of Discord): read/
+// trigger_etb.js asEnters 'choose_player', the choice made as it enters (Game#_entered, 614.12), never a trigger. Proven:
+// scripts/sim-part-e2-test.js (two players chosen; damage to one makes the other lose life).
+function asEntersChoice(a) {
+  if (!a || a.kind !== 'triggered') return false;
+  try { const rd = TETB.read({ a: JSON.parse(JSON.stringify(a)) }, {}); return !!rd && rd.asEnters === 'choose_player'; } catch (_) { return false; }
+}
+function headlessHalf(a, abilities) {
+  const tb = String((a && a.text) || '').trim(), k = tb.indexOf(', ');
+  if (!a || a.kind !== 'triggered' || !a.trigger || /^when(?:ever)?\b/i.test(tb) || k < 0) return null;
+  const c2 = tb.slice(0, k).toLowerCase();
+  for (const b of abilities || []) {
+    const ta = String((b && b.text) || '').trim(), mw = /^(when(?:ever)?) /i.exec(ta);
+    if (!b || b === a || b.kind !== 'triggered' || !mw || !b.trigger || b.trigger.event === a.trigger.event) continue;
+    const at = ta.toLowerCase().indexOf(' or ' + c2 + ', ');
+    if (at < 0) continue;
+    const rest = ta.slice(at + 4 + c2.length + 2);
+    if (rest.toLowerCase().startsWith(tb.slice(k + 2).replace(/\.$/, '').toLowerCase())) return mw[1] + ' ' + tb.slice(0, k) + ', ' + rest;
+  }
+  return null;
+}
 function curseRider(a) {
   if (!/^each opponent attacking that player does the same\.?$/i.test(String(a.text || '').trim())) return false;
   try { const b = JSON.parse(JSON.stringify(a)); return (b.effects || []).length > 0 && b.effects.every(x => { const rd = x.op === 'create_token' ? RCT.read(x, b, {}) : null; return !!rd && !rd.unread && rd.sameForAttackers; }); } catch (_) { return false; }
@@ -398,6 +423,22 @@ function notATarget(e, a) {
     // Mastery): read with the search before it (read/search_library.js oppGive, effects.js: the searcher chooses the opponent as
     // it resolves), never a target. Proven: scripts/sim-part-e2-test.js (three seats, the alternative cost paid and not).
     if (e.op === 'search_library' && /\bunder an opponent'?s control\b/i.test(String(e.text || '')) && !/\btarget\b/i.test(String(a.text || ''))) { const s0 = (b.effects || []).find(y => y && y.op === 'search_library'); const rd = s0 && require(path.join(ROOT, 'engine2', 'sim', 'read', 'search_library')).read(s0, b, {}); return !!rd && !rd.unread && !!rd.oppGive; }
+    // e2 (18 Dec): "Whenever damage is dealt to one of the chosen players, the other chosen player also loses that much life" with
+    // "As this creature enters, choose two players" (Sower of Discord): read/gain_life.js thatIs 'chosen_other' (of the two its
+    // source chose as it entered, Game#_entered), never a target. Proven: scripts/sim-part-e2-test.js (Shock at one: the other loses 2).
+    if (e.op === 'lose_life' && /\bthe other chosen player\b/i.test(String(e.text || a.text || ''))) { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'gain_life')).read(x, b, {}); if (rd && !rd.unread && rd.who === 'that' && rd.thatIs === 'chosen_other') return true; }
+    // e2 (18 Dec): "{T}: The player whose turn it is may end the turn." (Obeka, Brute Chronologist): read/skip_step.js end_turn
+    // activeMay, the active player asked as it resolves (effects.js), never a target. Proven: scripts/sim-part-e2-test.js (my turn:
+    // I end it; an opponent's turn: that opponent is asked, both answers).
+    if (e.op === 'skip_step' && /^the player whose turn it is may end the turn\.?$/i.test(String(e.text || '').trim())) { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'skip_step')).read(x, b); if (rd && !rd.unread && rd.activeMay) return true; }
+    // e2 (18 Dec): "Whenever one or more Devils you control attack one or more players, you and those players each draw a card, then
+    // discard a card at random" (Zurzoth, Chaos Rider): the players attacked (read/trigger_attack.js; read/discard.js who 'those'),
+    // never a target. Proven: scripts/sim-part-t326-test.js (op attacked: me and op draw and discard; op2 nothing; AI and person).
+    if (['draw', 'discard'].includes(e.op) && a.kind === 'triggered' && /^whenever one or more [a-z]+ you control attack one or more players, you and those players each draw a card, then discard a card at random\.?$/i.test(String(a.text || '').trim())) return true;
+    // e2 (18 Dec): "If a Zombie you control would deal combat damage to a player, instead that player mills that many cards" (Undead
+    // Alchemist): read/replacement.js 'dmg_mill_sub', the player the damage would be dealt to (Game's combat damage step), never a
+    // target. Proven: scripts/sim-part-e2-test.js (three seats).
+    if (e.op === 'mill' && a.kind === 'replacement' && /^if an? [a-z]+ you control would deal combat damage to a player, instead that player mills that many cards\.?$/i.test(String(a.text || '').trim())) return true;
     // e2 (18 Dec): "That player shuffles, then draws a card for each card exiled from their hand this way" (Deadly Cover-Up): the
     // search before it draws for the player whose card it exiled (read/search_library.js drawHand, whose 'exiledNow'), never a
     // target. Proven: scripts/sim-part-e2-test.js (three seats, a copy in hand: one card drawn).
@@ -728,7 +769,7 @@ function checkFace(face, oracle, kwNames) {
     const atext = String(a.text || '');
     // RF3: an attack trigger the engine's reader (read/trigger_attack.js) leaves unread never triggers in play (Game#_emit skips
     // it): the card is not verified while its trigger is not read (a head naming two events is trigger_half's)
-    if (a.kind === 'triggered' && a.trigger && TATK.EVENTS.has(a.trigger.event)) { let rd = null; try { rd = TATK.read({ a: JSON.parse(JSON.stringify(a)) }, { name: face.face_name || face.name || '' }); } catch (_) {}
+    if (a.kind === 'triggered' && a.trigger && TATK.EVENTS.has(a.trigger.event)) { let rd = null; try { const hh = headlessHalf(a, abilities); rd = TATK.read({ a: Object.assign(JSON.parse(JSON.stringify(a)), hh ? { text: hh } : {}) }, { name: face.face_name || face.name || '' }); } catch (_) {}
       if (rd && !rd.kw && !rd.legacy && rd.unread && !/\battacks? or (?:becomes|blocks|is)\b/.test(rd.unread)) W('trigger_unread', `attack trigger not read: ${String(rd.unread).slice(0, 120)}`); }
     const textUses = new Map(); for (const e of all) if (e.text) textUses.set(e.text, (textUses.get(e.text) || 0) + 1);
 
@@ -870,7 +911,7 @@ function checkFace(face, oracle, kwNames) {
       if (e.op === 'draw' && !kwLine && !/\bdraws?\b|\bdrawn\b|\bconniv|\bcycl/.test(al) && /\binto (?:your|their|its owner's) hand\b/.test(al) && !drawMoves(e, a, face, oracle)) W('effect_type', `draw, but the words put cards into a hand without drawing: ${at.trim().slice(0, 90)}`);
       if (e.op === 'play_from_zone' && freeFromCondition(e, a, face, oracle)) W('free_conditional', `a permission read as free (without paying its mana cost) whose own words do not say so; the ability's "without paying" is conditional: ${at.trim().slice(0, 90)}`);
       // (T326 day B: "Put target face-up exiled card into its owner's graveyard" read by read/destroy.js as 'exiled_to_gy': Pull from Eternity)
-      const exToGy = e.op === 'destroy' && (() => { try { const r = require('../engine2/sim/read/destroy').read(JSON.parse(JSON.stringify(e)), a, null); return !!r && r.form === 'exiled_to_gy'; } catch (_) { return false; } })();
+      const exToGy = e.op === 'destroy' && (() => { try { const r = require('../engine2/sim/read/destroy').read(JSON.parse(JSON.stringify(e)), a, null); return !!r && !r.unread && (r.form === 'exiled_to_gy' || r.form === 'linked_to_gy'); } catch (_) { return false; } })();   // (e2 18 Dec: 'linked_to_gy', "target card with mana value X exiled with this creature": Bronzebeak Foragers, proven in scripts/sim-part-t326-test.js)
       if (e.op === 'destroy' && !exToGy && !/\bdestroy/.test(al) && !grantedSays(e, a, /\bdestroy/) && !kwLine) W('effect_type', `destroy, but the words never destroy: ${at.trim().slice(0, 90)}`);
       if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && a.kind === 'activated' && /\bthis ability costs\b/.test(al) && !(e.op === 'cost_reduction' && RA.cutOf(a.text)) && !(e.op === 'cost_increase' && RA.moreOf(a.text) && !RA.moreOf(a.text).unread)) W('effect_type', `${e.op} as an effect of the ability whose own cost it changes: ${at.trim().slice(0, 90)}`);
       // (T326 day C, The Dominion Bracelet: a granted ability's own "This ability costs {X} less to activate" inside the quotes this
@@ -904,7 +945,7 @@ function checkFace(face, oracle, kwNames) {
     const ev = a.trigger && a.trigger.event;
     if (a.kind === 'triggered' && ev === 'landfall' && /\bplays? a land\b/.test(al) && !landPlayed(a)) W('trigger_event', `landfall (a land entering), but the words say "plays a land": ${at.trim().slice(0, 90)}`);
     if (a.kind === 'triggered' && ev === 'draw' && /\bconnives?\b/.test(al) && !/\bdraws?\b/.test(al) && !conniveHeard(a, face)) W('trigger_event', `draw, but the words say "connives": ${at.trim().slice(0, 90)}`);
-    if (a.kind === 'triggered' && ev && !['saga_chapter'].includes(ev) && !kwLine && !/^\s*to solve\b/.test(al) && !/\b(?:when|whenever|at the beginning|at end|at the end|after)\b/.test(al) && !untapStep(a) && !curseRider(a) && !/^\s*this [a-z]+ escapes with "/i.test(String(a.text || ""))) W('trigger_event', `a triggered ability (${ev}), but the words have no "when", "whenever" or "at": ${at.trim().slice(0, 90)}`);
+    if (a.kind === 'triggered' && ev && !['saga_chapter'].includes(ev) && !kwLine && !/^\s*to solve\b/.test(al) && !/\b(?:when|whenever|at the beginning|at end|at the end|after)\b/.test(al) && !untapStep(a) && !curseRider(a) && !headlessHalf(a, abilities) && !asEntersChoice(a) && !/^\s*this [a-z]+ escapes with "/i.test(String(a.text || ""))) W('trigger_event', `a triggered ability (${ev}), but the words have no "when", "whenever" or "at": ${at.trim().slice(0, 90)}`);
     // a target the words never name
     if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !eventPlayer(a, e) && !grantedLoseLife(e, a) && !eventFollow(a, e, all) && !giveChosen(e, a) && !chosenPlayer(e, a) && !wholeRead(a) && !damageMod(e, a) && !damageChosen(e, a, face, oracle) && !damageAttacked(e, a, face) && !notATarget(e, a) && !grantedEventPlayer(e, a) && !villainFace(e, a) && !dmgToCounters(a, face))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
     // half a trigger: "whenever ~ attacks or becomes the target of a spell" filed as one event, with no second ability

@@ -4117,14 +4117,15 @@ for (const yes of [true, false]) row('The Fugitive Doctor, ' + (yes ? 'sacrifice
 });
 
 console.log('Breaking of the Fellowship: an opponent\'s creature deals damage equal to its power to another creature that player controls; the Ring tempts you');
-for (const ai of [true]) row(`Breaking of the Fellowship, ${ai ? 'AI' : 'person'}: op's Hill Giant hits op's Gray Ogre; op2's Craw Wurm untouched`, () => {
+for (const ai of [true, false]) row(`Breaking of the Fellowship, ${ai ? 'AI' : 'person'}: op's Hill Giant hits op's Gray Ogre; op2's Craw Wurm untouched`, () => {
   const H = mk({ me: ['Breaking of the Fellowship'], op: ['Hill Giant', 'Gray Ogre'], op2: ['Craw Wurm'] }, { ai, cards });
   const hg = H.put('op:Hill Giant'), og = H.put('op:Gray Ogre'), cw = H.put('op2:Craw Wurm'); H.settle();
-  if (!ai) H.ans.targets = ['Hill Giant', 'Gray Ogre'];
+  if (!ai) { H.ans.targets = ['Hill Giant']; H.ans.any_target = 'Gray Ogre'; }
   H.cast('me:Breaking of the Fellowship', { pool: ['R', 'C'] }); H.settle();
   check('Gray Ogre died', og.zone === 'graveyard', [og.zone, og.damage, H.log(/Breaking|damage|Ogre|Giant|Wurm/i, 6)]);
   check('Hill Giant and Craw Wurm unhurt', hg.zone === 'battlefield' && !hg.damage && cw.zone === 'battlefield' && !cw.damage, [hg.damage, cw.damage]);
   check('the Ring tempted me', H.log(/Ring tempts|ring-bearer|Ring/i, 10).length > 0, H.log(/Ring/i, 4));
+  if (!ai) { const q = H.asked.find(x => /^any_target:/.test(x)) || ''; check('the person was offered only Gray Ogre (not Hill Giant itself, not op2\'s Craw Wurm)', /\[Gray Ogre\]$/.test(q), q); }
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
@@ -4478,6 +4479,82 @@ row('Deadly Cover-Up (Craw Wurm in my graveyard for evidence): op\'s Shock exile
   check('op drew 1 for the one exiled from hand', o.you.hand.length === h0, [o.you.hand.length, h0, H.log(/draws/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Mutiny, the person casting it: "Target creature an opponent controls deals damage equal to its power to another target creature that player
+// controls." The second target is offered from the engine's legal list only (effects.js w.cands; live/driver.js chooseAnyTarget))
+console.log('Mutiny, person: the second target is one of the first target\'s controller\'s other creatures only');
+row("Mutiny, person: op's Hill Giant hits op's Gray Ogre; only Gray Ogre was offered", () => {
+  const H = mk({ me: ['Mutiny'], op: ['Hill Giant', 'Gray Ogre'], op2: ['Craw Wurm'] }, { ai: false, cards });
+  const hg = H.put('op:Hill Giant'), og = H.put('op:Gray Ogre'), cw = H.put('op2:Craw Wurm'); H.settle();
+  H.ans.targets = ['Hill Giant']; H.ans.any_target = 'Gray Ogre';
+  H.cast('me:Mutiny', { pool: ['R', 'C'] }); H.settle();
+  check('Gray Ogre died; Hill Giant and Craw Wurm unhurt', og.zone === 'graveyard' && hg.zone === 'battlefield' && !hg.damage && cw.zone === 'battlefield' && !cw.damage, [og.zone, hg.damage, cw.damage, H.log(/Mutiny|damage/i, 6)]);
+  const q = H.asked.find(x => /^any_target:/.test(x)) || '';
+  check('only Gray Ogre offered', /\[Gray Ogre\]$/.test(q), q);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Blood Celebrant: "{B}, Pay 1 life: Add one mana of any color." (Game#manaExtra life))
+console.log('Blood Celebrant: {B} and 1 life become one mana of any color');
+row('Blood Celebrant turns a Swamp\'s {B} into {R} for Shock (1 life paid)', () => {
+  const H = mk({ me: ['Blood Celebrant', 'Swamp', 'Shock'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Blood Celebrant'); H.put('me:Swamp'); const sh = H.put('me:Shock', 'hand'); const go = H.put('op:Gray Ogre'); H.settle();
+  for (const o of g.bf.filter(o => o.def.isLand && o.def.name !== 'Swamp')) g.move(o, 'graveyard');
+  const l0 = g.you.life;
+  const info = g.castable(sh, 'hand');
+  check('Shock castable with only a Swamp and Blood Celebrant', !!info, !!info);
+  H.cast('me:Shock', { keepTurn: true, aim: 'op:Gray Ogre', noMana: true }); H.settle();
+  check('Shock resolved, I paid 1 life', sh.zone === 'graveyard' && go.zone === 'graveyard' && l0 - g.you.life === 1, [sh.zone, go.zone, l0 - g.you.life, H.log(/Celebrant|Shock|life/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Trickbind: counter target activated or triggered ability; a permanent's countered ability: its activated abilities can't be activated this turn");
+for (const ai of [true, false]) row(`Trickbind counters Shivan Dragon's firebreathing: no more pumps this turn, its controller's other permanents untouched, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Trickbind'], op: ['Shivan Dragon', 'Shivan Dragon'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); const sd = H.put('op:Shivan Dragon'), sd2 = H.put('op:Shivan Dragon'); let used = false;
+  H.resp.me = (gg, v) => { if (used || gg !== g || !v.top || v.top.g === g || v.top.kind === 'spell') return null; used = true; const t = H.put('me:Trickbind', 'hand'); g.you.pool.push('U', 'C'); const info = g.castable(t, 'hand'); return info ? { obj: t, info } : null; };
+  H.t.active = o; const p0 = o.chars(sd).power;
+  H.activate('op:Shivan Dragon', 0, { pool: 'R', keepTurn: true });
+  check("the pump is countered: Shivan Dragon's power unchanged", used && o.chars(sd).power === p0 && H.log(/ability is countered/, 6).length === 1, [used, p0, o.chars(sd).power, H.log(/./, 8)]);
+  const again = H.activate('op:Shivan Dragon', 0, { pool: 'R', keepTurn: true });
+  check("its activated abilities can't be activated this turn", again === null && o.chars(sd).power === p0, [again, o.chars(sd).power]);
+  check('the other Shivan Dragon still can', o.table.cantActivateWhy(o, sd2, sd2.def.activated[0].a) === null, o.table.cantActivateWhy(o, sd2, sd2.def.activated[0].a));
+  H.turn('op'); H.turn('op2');
+  check('next turn it can again', o.table.cantActivateWhy(o, sd, sd.def.activated[0].a) === null, o.table.cantActivateWhy(o, sd, sd.def.activated[0].a));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Trickbind counters a triggered ability (Blood Artist's): the creature's activated abilities are banned only if it is a permanent", () => {
+  const H = mk({ me: ['Trickbind'], op: ['Blood Artist', 'Savannah Lions', 'Murder'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('op:Blood Artist'); H.put('op:Savannah Lions'); let used = false;
+  H.resp.me = (gg, v) => { if (used || gg !== g || !v.top || v.top.g === g || v.top.kind === 'spell') return null; used = true; const t = H.put('me:Trickbind', 'hand'); g.you.pool.push('U', 'C'); const info = g.castable(t, 'hand'); return info ? { obj: t, info } : null; };
+  const l0 = [g, o, H.G('op2')].map(x => x.you.life);
+  H.cast('op:Murder', { pool: 'BBC', aim: 'op:Savannah Lions' });
+  check("Blood Artist's trigger countered: nobody's life changed", used && [g, o, H.G('op2')].every((x, i) => x.you.life === l0[i]) && H.log(/Blood Artist's ability is countered/, 8).length === 1, [l0, [g, o, H.G('op2')].map(x => x.you.life), H.log(/./, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Ral Zarek: +1 tap target permanent, then untap another target permanent; -7 flip five coins, an extra turn for each heads");
+row('Ral Zarek +1, person: taps the Hill Giant, untaps my Gray Ogre', () => {
+  const H = mk({ me: ['Ral Zarek', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), o = H.G('op'); const rz = H.put('me:Ral Zarek'), go = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant'); go.tapped = true;
+  H.ans.targets = { seq: [['Hill Giant'], ['Gray Ogre']] };
+  H.activate('me:Ral Zarek', 0, { loyalty: true });
+  check('Hill Giant tapped, Gray Ogre untapped', hg.tapped && !go.tapped, [hg.tapped, go.tapped, H.asked.slice(-4), H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Ral Zarek +1, AI: taps one permanent and untaps another', () => {
+  const H = mk({ me: ['Ral Zarek', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const rz = H.put('me:Ral Zarek'), go = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant'); go.tapped = true;
+  H.activate('me:Ral Zarek', 0, { loyalty: true });
+  check('one tapped, one untapped', H.log(/^\[1\]     (?:tap|untap) /, 6).length === 2 && hg.tapped && !go.tapped, [hg.tapped, go.tapped, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const [seq, n] of [[[0.1, 0.9, 0.1, 0.9, 0.9], 2], [[0.9, 0.9, 0.9, 0.9, 0.9], 0]]) row(`Ral Zarek -7: five coins, ${n} heads: ${n} extra turns`, () => {
+  const H = mk({ me: ['Ral Zarek'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const rz = H.put('me:Ral Zarek'); rz.counters = Object.assign({}, rz.counters, { loyalty: 8 });
+  const q = seq.slice(); g.rng = () => (q.length ? q.shift() : 0.9); const e0 = g.you.extraTurns || 0;
+  H.activate('me:Ral Zarek', 2, { loyalty: true });
+  check(`five flips, ${n} extra turns`, H.log(/flips 5 coins: (\d) heads/, 4).length === 1 && (g.you.extraTurns || 0) - e0 === n, [g.you.extraTurns, e0, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

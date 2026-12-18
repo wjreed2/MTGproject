@@ -5921,7 +5921,11 @@ class Game {
         // T326 (Vessel of Volatility): "{1}{R}, Sacrifice this enchantment: Add {R}{R}{R}{R}": no {T}, a mana input, the source
         // itself sacrificed (as Lotus Petal's sacrifice, a Signet's input): used once, like a Treasure
         const sacSelfIn = !!mc && !mc.x && !mc.life && mc.mv > 0 && !cost.tap && !cost.untap_symbol && !cost.discard && !cost.life && !cost.other && !cost.remove_counter && !extra && !!cost.sacrifice && (/^(?:this|~)\b/i.test(cost.sacrifice.text || '') || /\bsacrifice (?:this|~)\b/i.test(rec.a.text || ''));
-        if ((cost.discard && !discardOne && !discardSac) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ && !vary && !sacSelfIn)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
+        // e2 (Blood Celebrant): "{B}, Pay 1 life: Add one mana of any color.": no {T}, a mana input (paid as a Signet's) and the life
+        // (cost.life, paid by Game#pay), used once a payment
+        const lifeIn = !extra && !!mc && !mc.x && !mc.life && mc.mv > 0 && !cost.tap && !cost.untap_symbol && !cost.discard && !cost.sacrifice && !cost.remove_counter && !cost.other && cost.life > 0;
+        if (lifeIn) extra = () => this.note(`    ${d.name}: pays ${cost.mana} and ${cost.life} life for mana`);   // (the life: Game#pay, as Treasonous Ogre's)
+        if ((cost.discard && !discardOne && !discardSac) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ && !vary && !sacSelfIn && !lifeIn)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
         const input = mc ? mc.generic : 0, inputPips = mc ? mc.pips : [];
         if (cost.life && (this.you.life <= 12 + cost.life || (this.table && this.table.costBanWhy(this, 'life', true)))) continue;
         let sac = cost.sacrifice;
