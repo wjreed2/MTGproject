@@ -1098,8 +1098,22 @@ function onceTurnCond(e, r) {
   const rd = { k: 'your_turn' };
   try { Object.defineProperty(rd, '_key', { value: String(c.text), enumerable: false }); c.rd = rd; } catch (_) { /* frozen */ }
 }
+// T326 (Bayou Groff): "As an additional cost to cast this spell, sacrifice a creature or pay {3}." with only its pieces in the
+// additional costs ("sacrifice a creature", "pay {3}") and the whole line among the restrictions: the pieces are that one "or" line
+// (the first takes the line's words; mergeOr then makes one entry per alternative)
+function orFromLine(def) {
+  const list = def.additional || []; if (list.length < 2 || list.some(x => x.alt || x.kind === 'kicker')) return;
+  const norm = x => trim(x).replace(/\.$/, '').toLowerCase();
+  for (const r of def.restrictions || []) {
+    const t = norm(r && r.text); if (!ADD_HEAD.test(t)) continue;
+    const tail = t.replace(ADD_HEAD, '');
+    if (list.map(x => norm(x.text)).join(' or ') !== tail || !orAlts(r.text)) continue;
+    list[0].text = r.text; list[1].text = 'or ' + list[1].text; return;
+  }
+}
 function parse(def) {
   if (!def) return;
+  orFromLine(def);
   mergeOr(def);
   for (const ac of def.additional || []) additional(ac, def);
   for (const al of def.alternative || []) alternative(al, def);

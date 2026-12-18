@@ -20935,5 +20935,30 @@ for (const ai of [true, false]) row(`op's Lightning Bolt countered; the Bolts in
   check('op drew one for the Bolt from its hand', og.you.hand.length === oh0 - 2 + 1, [oh0, og.you.hand.length]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Bayou Groff: as an additional cost, sacrifice a creature or pay {3}');
+row('Bayou Groff, AI with {1}{G} and a Gray Ogre: sacrifices the Ogre', () => {
+  const H = mk({ me: ['Bayou Groff', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.put('me:Gray Ogre'); H.settle();
+  H.cast('me:Bayou Groff', { pool: ['G', 'C'] }); H.settle();
+  check('Bayou Groff on the battlefield, Gray Ogre sacrificed', g.bf.some(o => o.def.name === 'Bayou Groff') && go.zone === 'graveyard', [go.zone, H.log(/Groff|sacrific|pay/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Bayou Groff, AI with five mana and no creature: pays {3}', () => {
+  const H = mk({ me: ['Bayou Groff'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const r = H.cast('me:Bayou Groff', { pool: ['G', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('Bayou Groff on the battlefield, all five mana spent', g.bf.some(o => o.def.name === 'Bayou Groff') && g.you.pool.length === 0, [g.you.pool, H.log(/Groff|pay/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Bayou Groff, a person with five mana and a Gray Ogre: chooses to pay {3}, keeps the Ogre', () => {
+  const H = mk({ me: ['Bayou Groff', 'Gray Ogre'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), go = H.put('me:Gray Ogre'); H.settle();
+  H.ans.additional_cost = 1;
+  const asked0 = () => H.asked.some(q => /additional/i.test(JSON.stringify(q)));
+  H.cast('me:Bayou Groff', { pool: ['G', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('Bayou Groff on the battlefield, Gray Ogre stays, mana spent', g.bf.some(o => o.def.name === 'Bayou Groff') && go.zone === 'battlefield' && g.you.pool.length === 0, [go.zone, g.you.pool, H.asked]);
+  check('asked which additional cost', asked0(), H.asked);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

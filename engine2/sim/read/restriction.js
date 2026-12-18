@@ -1543,7 +1543,8 @@ function addlCopy(text, def) {
   const norm = x => lc(x).trim().replace(/\.$/, '').trim();
   const whole = norm(text), tail = whole.replace(/^as an additional cost to cast this spell,\s*/, '');
   const acs = (def && def.additional || []).map(ac => norm(ac.text));
-  return acs.some(a => a === whole || (!!a && a === tail)) || (acs.length > 1 && acs.join(' and ') === tail);   // Ruthless Disposal: "discard a card and sacrifice a creature", two entries
+  return acs.some(a => a === whole || (!!a && a === tail)) || (acs.length > 1 && acs.join(' and ') === tail)   // Ruthless Disposal: "discard a card and sacrifice a creature", two entries
+    || (acs.length > 1 && acs.join(' or ') === tail);   // T326 (Bayou Groff): "sacrifice a creature or pay {3}", its pieces (read/cost.js orFromLine)
 }
 function onlyIfCard(r, def) {
   const text = String(r.text || '');
