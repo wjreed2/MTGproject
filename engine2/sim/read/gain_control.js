@@ -54,6 +54,7 @@ function readWords(s0, at, def) {
   if (rd && rd.dur === 'tgt_counter' && !rd.ctr) { const m = / for as long as (?:it|that creature|that permanent) has an? ([a-z][a-z0-9+/-]*) counter on it\.?$/.exec(lc(s0)); if (m) rd.ctr = m[1]; else return null; }
   return rd;
 }
+const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 function readWords0(s0, at, def) {
   let m;
   // T326 (Debt of Loyalty): "You gain control of that creature if it regenerates this way.": the regeneration shield's (read/regenerate.js
@@ -100,6 +101,11 @@ function readWords0(s0, at, def) {
   // T326 (Fateful Handoff): "Draw cards equal to the mana value of target artifact or creature you control. An opponent gains control
   // of that permanent.": the spell's target, to an opponent chosen as it resolves (not a target)
   if (/^an opponent gains control of that permanent$/.test(s) && /^draw cards equal to the mana value of target [a-z ]+ you control\. an opponent gains control of that permanent\.?$/.test(lc(at).trim())) return { form: 'give', to: 'chosen_opp', of: 'picked', dur: 'perm', ownQual: true };
+  // T326 (Prince of Thralls): "Whenever a permanent an opponent controls is put into a graveyard, put that card onto the battlefield
+  // under your control unless that opponent pays 3 life": the event's card, from that graveyard (effects.js 'gy_evt_put'; that
+  // opponent may pay the life instead: the AI while it keeps 10 or more, a person is asked)
+  { const pm = /^put that card onto the battlefield under your control unless that opponent pays (\w+) life$/.exec(s);
+    const n = NUMW[pm && pm[1]] || +(pm && pm[1]); if (pm && n > 0 && /^whenever a permanent an opponent controls is put into a graveyard, /.test(lc(at).trim())) return { form: 'gy_evt_put', unlessLife: n, condRead: true }; }
   // T326 (Desertion): "If an artifact or creature spell is countered this way, put that card onto the battlefield under your control
   // instead of into its owner's graveyard": the counter's destination (read/counter_spell.js dest 'bf_you', Table#counter)
   if (/^put that card onto the battlefield under your control instead of into its owner'?s graveyard$/.test(s) && /\bspell is countered this way, put that card onto the battlefield under your control instead\b/.test(lc(at))) return { form: 'by', by: 'counter_spell' };

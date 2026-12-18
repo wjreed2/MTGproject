@@ -313,6 +313,12 @@ function curseRider(a) {
   try { const b = JSON.parse(JSON.stringify(a)); return (b.effects || []).length > 0 && b.effects.every(x => { const rd = x.op === 'create_token' ? RCT.read(x, b, {}) : null; return !!rd && !rd.unread && rd.sameForAttackers; }); } catch (_) { return false; }
 }
 const RREP = require(path.join(ROOT, 'engine2', 'sim', 'read', 'replacement'));
+// T326 (18 Dec): "If ~ would deal combat damage to a player, instead put that many +1/+1 counters on ~ and that player mills that
+// many cards" (Szadek, Lord of Secrets): read/replacement.js dmg_to_counters (Game's combat damage step: "that player" is the one
+// it would have damaged, no target). Proven: scripts/sim-part-t326-test.js (unblocked: no life lost, counters, mill).
+function dmgToCounters(a, face) {
+  try { if (a.kind !== 'replacement') return false; const rd = RREP.read({ a: JSON.parse(JSON.stringify(a)) }, { name: (face && (face.face_name || face.name)) || '', isPermanent: true }); return !!rd && rd.form === 'dmg_to_counters'; } catch (_) { return false; }
+}
 function wholeRead(a) {
   // T344 (14 Dec): "Xantcha enters under the control of an opponent of your choice": read/replacement.js enter_under_opp (Game#move:
   // the opponent is chosen as it would enter, the person asked; no target). Proven: scripts/sim-part-t344-test.js (three seats).
@@ -405,6 +411,11 @@ const RXT = require(path.join(ROOT, 'engine2', 'sim', 'read', 'extra_turn'));
 const RMANA = require(path.join(ROOT, 'engine2', 'sim', 'read', 'add_mana'));
 function notATarget(e, a) {
   try { const b = JSON.parse(JSON.stringify(a)), x = JSON.parse(JSON.stringify(e));
+    // T326 (18 Dec): "As this artifact enters, look at an opponent's hand, then choose any card name" (Sorcerous Spyglass): an
+    // opponent chosen as it enters (a replacement: nothing goes on the stack, nothing is targeted); Game's enters replacement
+    // looks at that hand and names a card (o.chosenName). Proven: scripts/sim-part-t326-test.js (three seats; the named card's
+    // ability can't be activated, a mana ability still can).
+    if (e.op === 'look_at' && a.kind === 'replacement' && /^as (?:this [a-z]+|~) enters(?: the battlefield)?, look at an opponent's hand, then choose any card name\.?$/i.test(String(a.text || '').trim())) return true;
     // e2 (17 Dec): a static ability of an Aura with "Enchant player" about "creatures enchanted player controls" (Curse of the
     // Nightly Hunt): filter.js reads the words as the permanents of the player the Aura enchants (src.enchantsPlayer), chosen as
     // it was attached, never a target. Proven: scripts/sim-part-e2-test.js (three seats: only that player's creature must attack).
@@ -704,6 +715,11 @@ function whoChooses(e, a, leaves) {
       // who 'target_player', the card not targeted): effects.js gives the choice to that player. Proven: scripts/sim-part-t126-test.js
       // (Obscura Confluence, Donnie & April: three seats, the targeted person is asked, an AI target picks its own card)
       if (rx && rx.form === 'pick' && rx.from === 'that' && rx.who === 'target_player' && !rx.targeted && /^target (?:player|opponent) returns\b/.test(rx.words || '')) return null; }
+    // T326 (18 Dec): "Target opponent puts a creature card of their choice from their graveyard onto the battlefield under your
+    // control" (Visions of Dread): read/reanimate.js form 'opp_choose', oppChoose 'target'; effects.js asks that player (chooseCards
+    // 'gift'). Proven: scripts/sim-part-t326-test.js (three seats, two creature cards: the target opponent gives the weaker one).
+    if (w && e.op === 'reanimate') { const rx = (() => { try { return require('../engine2/sim/read/reanimate').readIn(JSON.parse(JSON.stringify(e)), JSON.parse(JSON.stringify(a)), null); } catch (_) { return null; } })();
+      if (rx && rx.form === 'opp_choose' && rx.oppChoose === 'target') return null; }
     // RF3: "target opponent puts a card from their hand on top of their library" (read/tuck.js who 'target': that player's
     // hand, that player picks, effects.js tuck)
     // RF3: "that player returns a land they control" on a trigger about a player (read/bounce.js thatPlayer, no target):
@@ -931,7 +947,7 @@ function checkFace(face, oracle, kwNames) {
     if (a.kind === 'triggered' && ev === 'draw' && /\bconnives?\b/.test(al) && !/\bdraws?\b/.test(al) && !conniveHeard(a, face)) W('trigger_event', `draw, but the words say "connives": ${at.trim().slice(0, 90)}`);
     if (a.kind === 'triggered' && ev && !['saga_chapter'].includes(ev) && !kwLine && !/^\s*to solve\b/.test(al) && !/\b(?:when|whenever|at the beginning|at end|at the end|after)\b/.test(al) && !untapStep(a) && !curseRider(a) && !headlessHalf(a, abilities) && !asEntersChoice(a) && !/^\s*this [a-z]+ escapes with "/i.test(String(a.text || ""))) W('trigger_event', `a triggered ability (${ev}), but the words have no "when", "whenever" or "at": ${at.trim().slice(0, 90)}`);
     // a target the words never name
-    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !eventPlayer(a, e) && !grantedLoseLife(e, a) && !eventFollow(a, e, all) && !giveChosen(e, a) && !chosenPlayer(e, a) && !wholeRead(a) && !damageMod(e, a) && !damageChosen(e, a, face, oracle) && !damageAttacked(e, a, face) && !notATarget(e, a) && !grantedEventPlayer(e, a) && !villainFace(e, a))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
+    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !eventPlayer(a, e) && !grantedLoseLife(e, a) && !eventFollow(a, e, all) && !giveChosen(e, a) && !chosenPlayer(e, a) && !wholeRead(a) && !damageMod(e, a) && !damageChosen(e, a, face, oracle) && !damageAttacked(e, a, face) && !notATarget(e, a) && !grantedEventPlayer(e, a) && !villainFace(e, a) && !dmgToCounters(a, face))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
     // half a trigger: "whenever ~ attacks or becomes the target of a spell" filed as one event, with no second ability
     const two = /^(?:[^—]*—\s*)?(?:when|whenever) [^,]*?\b(attacks|blocks|enters|dies|becomes blocked|becomes tapped) or (becomes the target|attacks|blocks|dies|enters|is put into)/.exec(al.trim());
     const headOf = x => String((x && x.text) || '').toLowerCase().replace(/^[^—]*—\s*(?=when)/, '').split(',')[0];

@@ -1932,6 +1932,8 @@ function makePilot(options) {
         const ok = types.filter(t => id.includes(col[t]));
         return (ok.length ? ok : types).slice().sort((a, b) => n(a) - n(b))[0];
       }
+      // T326 (Traveler's Cloak, "landwalk of the chosen type"): the type the opponents' lands have most
+      if (ctx && ctx.walk) { const opps = g.table ? g.table.games.filter(h => h !== g && !h.eliminated) : []; const n = t => opps.reduce((s, h) => s + h.bf.filter(o => h.isLandObj(o) && F.hasSub(h, o, t)).length, 0); return types.slice().sort((a, b) => n(b) - n(a))[0]; }
       if (!land) return types[0];
       const h = land.home || g, cur = F.subsOf(h, land)[0];
       const count = t => h.bf.filter(o => o !== land && h.isLandObj(o) && F.hasSub(h, o, t)).length;

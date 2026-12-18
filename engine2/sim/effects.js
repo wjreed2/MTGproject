@@ -2540,8 +2540,12 @@ function discardNow(g, e, ctx, rd) {
  *  it made (OPS.discard; T326 day C: an "unless you discard a card" payment, Argentum Masticore), "it" the card discarded (evt.obj). */
 function discardThisWay(g, ctx, mineD) {
   if (mineD.length && ctx.src && !ctx.announcing) for (const rec of ctx.src.def.triggers || []) {
-    if (!(rec.a.trigger && rec.a.trigger.event === 'discard' && TDISC.read(rec, ctx.src.def).thisWay)) continue;
-    g.queueDelayed(ctx.src, `${ctx.src.def.name} — ${String(rec.a.text || '').replace(/^when you discard a card this way,\s*/i, '')}`, { effects: rec.a.effects, carry: carryOf(ctx), evt: { event: 'discard', obj: mineD[0], controller: 'you' } });
+    const td = rec.a.trigger && rec.a.trigger.event === 'discard' ? TDISC.read(rec, ctx.src.def) : null;
+    if (!(td && td.thisWay)) continue;
+    // (T326, Seven of Nine: "When you discard a nonland card this way": a land discarded triggers nothing)
+    const hit = td.nonland ? mineD.find(o => !(o.def.types && o.def.types.has('land'))) : mineD[0];
+    if (!hit) continue;
+    g.queueDelayed(ctx.src, `${ctx.src.def.name} — ${String(rec.a.text || '').replace(/^.*?when you discard a (?:nonland )?card this way,\s*/i, '')}`, { effects: rec.a.effects, carry: carryOf(ctx), evt: { event: 'discard', obj: hit, controller: 'you' } });
   }
 }
 
@@ -4831,6 +4835,25 @@ const OPS = {
         const nA = hb.takeControl(A, {}), nB = ha.takeControl(B, {});
         if (!nA || !nB) return false;
         ctx.last = [nA, nB]; T.settle(); return true;
+      }
+      case 'gy_evt_put': {
+        // T326 (Prince of Thralls): the card the event put into a graveyard, onto the battlefield under this player's control unless
+        // that opponent (its controller as it went) pays the life (119.4: only with that much)
+        if (ctx.announcing) return false;
+        const o = ctx.evt && ctx.evt.obj;
+        const h = o && !o.isToken && o.zone === 'graveyard' ? (T ? T.games : [g]).find(x => x.you.graveyard.includes(o)) : null;
+        if (!h) return false;
+        const opp = (ctx.evt.opp && ctx.evt.opp.game) || h, n = rd.unlessLife;
+        if (opp && opp !== g && !opp.eliminated && opp.you.life >= n && !(opp.lifeFrozen && opp.lifeFrozen())) {
+          const yes = opp.isHuman && opp.pilot.chooseMay ? !!opp.pilot.chooseMay(opp, ctx, `pay ${n} life so ${g.name} does not put ${o.def.name} onto the battlefield`) : opp.you.life - n >= 10;
+          if (yes) { opp.loseLife(n, { pay: true }); g.note(`    ${opp.name} pays ${n} life: ${o.def.name} stays in the graveyard`); return false; }
+        }
+        const q = h === g ? o : g.borrow(h, o, 'quiet');
+        if (!q) return false;
+        g.move(q, 'battlefield');
+        if (q.zone !== 'battlefield') return false;
+        g.note(`    ${q.def.name} → battlefield under ${g.name}'s control`); ctx.last = [q]; T.settle();
+        return true;
       }
       case 'put_exiled': {
         // T26: cards the exile before it exiled (ctx.last: the cards, or this player's stand-ins for another player's), put onto
@@ -12362,6 +12385,14 @@ function removal(g, e, ctx, act) {
         if (og === g) g.damageYou(n, src); else { const opp = (g.opps || []).find(p => p.game === og); if (opp) g.damageOpp(opp, n, { src, damage: true }); }
         return false; }
       return act0(o, h); }; }
+  // T326 (Blood Clock, rd.unlessLife): "… unless they pay N life": the object's controller may pay the life instead (119.4: only
+  // with that much life); the AI pays while it keeps 10 or more life, a person is asked
+  if (xr && xr.unlessLife && !ctx.announcing) { const act0 = act, n = xr.unlessLife;
+    act = (o, h) => { const og = (o && o.home) || h || g;
+      const can = og.you.life >= n && !(og.lifeFrozen && og.lifeFrozen());
+      const yes = can && (og.isHuman && og.pilot.chooseMay ? !!og.pilot.chooseMay(og, ctx, `pay ${n} life rather than return ${o ? o.def.name : 'it'}`) : og.you.life - n >= 10);
+      if (yes) { og.loseLife(n, { pay: true }); g.note(`    ${og.name} pays ${n} life`); return false; }
+      return act0(o, h); }; }
   // T326 (Capricious Efreet, read/destroy.js rand_of): one target permanent you control and up to N an opponent controls; as it
   // resolves, one of those still legal is destroyed at random
   if (xr && xr.form === 'rand_of') {
@@ -12476,12 +12507,16 @@ function removal(g, e, ctx, act) {
   // e2 (Blizzard Specter: "Whenever this creature deals combat damage to a player, … That player returns a permanent they control to
   // its owner's hand"): the data's target_player is the damaged player (thatOppOf), never a target (read/bounce.js thatPlayer)
   const dmgThat = e.target.who === 'target_player' && ctx.trigger && ctx.evt && xr && xr.thatPlayer && !xr.targets && /^(?:deal_combat_damage|deals_damage)$/.test(String((ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.trigger && ctx.triggerRec.a.trigger.event) || ''));
-  if ((e.target.who === 'controller' || dmgThat) && ctx.trigger && ctx.evt && (xr ? !!xr.thatPlayer : /\bthat player (returns|sacrifices|exiles)\b/i.test(e.text || ''))) {
+  // T326 (Blood Clock: "At the beginning of each player's upkeep, that player returns a permanent they control …"): the data's
+  // each_player is the player whose upkeep it is (the event's), from their own side, never a target
+  const upkThat = e.target.who === 'each_player' && ctx.trigger && xr && xr.thatPlayer && !xr.targets && String((ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.trigger && ctx.triggerRec.a.trigger.event) || '') === 'upkeep';
+  if ((e.target.who === 'controller' || dmgThat || upkThat) && ctx.trigger && (ctx.evt || upkThat) && (xr ? !!xr.thatPlayer : /\bthat player (returns|sacrifices|exiles)\b/i.test(e.text || ''))) {
     // "Whenever a player casts a spell, that player returns a land they control" (Mana Breach): whoever cast it, from their own side.
     if (ctx.announcing) return false;
-    const og = dmgThat ? ((thatOppOf(g, ctx) || {}).game || null) : ctx.evt.controller === 'opp' && ctx.evt.opp ? ctx.evt.opp.game : g;
+    const og = dmgThat ? ((thatOppOf(g, ctx) || {}).game || null) : ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp ? ctx.evt.opp.game : g;   // (an upkeep of your own: no event fields, you)
     if (!og || og.eliminated) return false;
-    const any0 = Object.assign({}, f, { controller: null });
+    // ("a permanent they control": every permanent of that player's, whose side this already is; T326 Blood Clock on its own controller's upkeep)
+    const any0 = Object.assign({}, f, { controller: null }, /^an? permanent they control$/i.test(String(f.text || '').trim()) && !(f.types || []).length ? { text: null } : {});
     const cands = og.bf.filter(o => F.matches(og, any0, o, null)).sort((x, y) => (y.tapped ? 1 : 0) - (x.tapped ? 1 : 0) || x.def.mv - y.def.mv);
     // that player chooses (the person is asked; an AI gives up its least: tapped first, then the cheapest)
     const c = cands.length > 1 && og.isHuman && og.pilot.chooseOwnTargets ? (og.pilot.chooseOwnTargets(og, cands, 1, { op: e.op, optional: false, src: ctx.src }) || [])[0] || cands[0] : cands[0];
