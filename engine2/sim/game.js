@@ -3917,7 +3917,7 @@ class Game {
           sub = null;
         } else
         if (src.enchantsPlayer && /\b(whenever|when|at the beginning of) enchanted (?:player|opponent)'?s?\b|\battacking that player\b/i.test(rec.a.text || '')) {
-          const who = event === 'player_attacked' ? (evt.controller === 'you' ? evt.opp && evt.opp.game : evt.victim) : evt.controller === 'you' ? this : evt.opp && evt.opp.game;
+          const who = event === 'player_lost' ? evt.player : event === 'player_attacked' ? (evt.controller === 'you' ? evt.opp && evt.opp.game : evt.victim) : evt.controller === 'you' ? this : evt.opp && evt.opp.game;   // (e2 Curse of Vengeance: the player who lost)
           if (who !== src.enchantsPlayer) continue;
           if (sub && sub.text) sub = Object.assign({}, sub, { text: null });
           if (sub && !sub.types && !sub.sub && !sub.or_self) sub = null;
@@ -11133,6 +11133,10 @@ class Game {
           // infect, lifelink: Game#damageOpp reads them from the source; toxic only if damage was dealt (702.164c)
           // T326: "If ~ would deal combat damage to a player, instead put that many +1/+1 counters on ~ and that player mills that
           // many cards" (Szadek; read/replacement.js def.rdReps.dmgToCounters, 614.1a): no damage is dealt (no lifelink, no trigger)
+          // e2 (Undead Alchemist): "If a Zombie you control would deal combat damage to a player, instead that player mills that many
+          // cards" (read/replacement.js def.rdReps.dmgMillSub): a permanent of ours with it, and this creature of that subtype
+          { const zm = opp.game && this.bf.find(p => p.zone === 'battlefield' && !p.neutered && !p.phasedOut && p.def.rdReps && p.def.rdReps.dmgMillSub && F.hasSub(this, o, p.def.rdReps.dmgMillSub));
+            if (zm) { this.note(`    ${zm.def.name}: instead of ${n0} combat damage from ${o.def.name}, ${opp.game.name} mills ${n0}`); opp.game.mill(n0); continue; } }
           { const dc = !o.neutered && o.def.rdReps && o.def.rdReps.dmgToCounters;
             if (dc && opp.game) { this.note(`    ${o.def.name}: instead of ${n0} combat damage, ${n0} ${dc.kind} counters and ${opp.game.name} mills ${n0}`); this.addCounter(o, dc.kind, n0); if (dc.mill) opp.game.mill(n0); continue; } }
           const n = this.damageOpp(opp, n0, { combat: true, damage: true, src: o, commander: o.isCommander, step });
