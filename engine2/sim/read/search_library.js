@@ -249,12 +249,17 @@ function searchWords(s, rd, e) {
   // "up to two basic land cards and/or Gate cards" (Circuitous Route, Map the Frontier): either kind, any mix
   rest = rest.replace(/^(for (?:up to )?(?:two|three) [a-z ]*?)cards and\/or ([a-z]+) cards\b/, '$1or $2 cards');
   if (rd.landGap) rest = rest.replace(/^for a number of ([a-z]+) cards equal to the difference\b/, 'for x $1 cards');
+  // e2 (Wild Endeavor): "for a number of basic land cards equal to the other result" (two dice, one result chosen): the data's
+  // amount, read/amount.js 'endeavor' (the result not chosen)
+  let dieN = false;
+  rest = rest.replace(/^for a number of ([a-z ]+?) cards equal to (?:that|the other) result\b/, (m0, w) => { if (!(e.n && /^(?:that|the other) result$/.test(lc(e.n.formula || '').trim()))) return m0; dieN = true; return 'for x ' + w + ' cards'; });
   // T326 (Burning-Rune Demon): "for exactly two cards …": that many (not "up to"; the search finds as many as it can)
   rest = rest.replace(/^for exactly (two|three|four) (?=[a-z ]*cards\b)/, (m0, w) => { rd.exactly = true; return 'for ' + w + ' '; });
   const f = FIND_RE.exec(rest);
   if (!f) { rd.unread = 'search for: ' + rest.slice(0, 60); return rd; }
   rd.upTo = !!f[1] || f[2] === 'any number of';
   rd.n = f[2] === 'any number of' || f[2] === 'all' ? 'all' : f[2] === 'that many' ? 'data' : numOf(f[2]);
+  if (dieN) rd.n = 'data';
   if (rd.perVote && rd.n === 1) { rd.n = 'amt'; rd.nAmt = { kind: 'variable', formula: rd.perVote }; }
   if (rd.landGap) { rd.n = 'amt'; rd.nAmt = { kind: 'variable', formula: 'the difference between the number of lands the chosen opponent controls and the number of lands you control' }; }   // T326 (Boreas Charger)
   const desc = descOf(f[3] || '');

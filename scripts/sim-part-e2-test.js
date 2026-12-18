@@ -3800,6 +3800,21 @@ for (const [r, hand, bf] of [[0.1, 2, 0], [0.6, 1, 1], [0.99, 0, 2]]) row('Druid
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Wild Endeavor: roll two d4 and choose one; that many 3/3 Beasts, then search for the other result in basic lands, onto the battlefield tapped');
+row('Wild Endeavor', () => {
+  const H = mk({ me: ['Wild Endeavor', 'Forest', 'Plains', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Wild Endeavor', 'hand');
+  const seq = [0.1, 0.6]; g.rng = () => (seq.length ? seq.shift() : 0.5);   // a 1 and a 3
+  const lands = () => g.bf.filter(o => o.def.types.has('land')), l0 = lands().length;
+  H.cast('me:Wild Endeavor', { pool: ['G', 'G', 'C', 'C', 'C', 'C'] }); H.settle();
+  const m = (H.log(/rolled \d+ and \d+/, 4).join(' ').match(/chose (\d+), the other is (\d+)/) || []);
+  const ch = +m[1], ot = +m[2], beasts = g.bf.filter(o => o.isToken && /Beast/.test(o.def.name)), nl = lands().slice(l0);
+  check('rolled two d4, one chosen', m.length === 3 && ch + ot === 4, [m, H.log(/Endeavor|rolled/i, 6)]);
+  check('that many 3/3 Beasts', beasts.length === ch && beasts.every(o => g.chars(o).power === 3 && g.chars(o).toughness === 3), [beasts.length, ch]);
+  check('the other result in basic lands, tapped', nl.length === ot && nl.every(o => o.tapped && o.def.supertypes && [...o.def.supertypes].includes('basic')), [nl.map(o => [o.def.name, o.tapped]), ot, H.log(/search|Endeavor/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
