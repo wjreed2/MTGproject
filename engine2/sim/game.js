@@ -5251,7 +5251,7 @@ class Game {
     if (T && (T.mustAttackRules || []).some(x => x.key === T.turnId() && x.seats.has(this.seat))) return true;
     // 701.15b: goaded, it attacks each combat if able, even goaded by its own controller (Besmirch); only whom it attacks
     // depends on the goading player (Game#forceGoaded)
-    if (o.goad && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) return true;
+    if (o.goad && (o.goad.whileCtl ? o.goad.whileCtl === (o.home || this) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) return true;   // (T326 whileCtl: Vislor Turlough)
     // "Equipped creature … is goaded" (read/goad.js host form): goaded by the Equipment's controller while it is attached
     if (T && T.games.some(h => h !== this && h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped'))) return true;
     if (this.sameNameGoader(o)) return true;                                   // T326 Mocking Doppelganger

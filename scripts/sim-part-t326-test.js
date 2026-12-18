@@ -18524,5 +18524,31 @@ row('Nascent Metamorph: a copy of the creature card revealed', () => {
   check('Metamorph is itself again after the turn', nm.zone === 'battlefield' && nm.def.name === 'Nascent Metamorph', [nm.def.name]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Vislor Turlough: "Deal with the Black Guardian — When Vislor Turlough enters, you may have an opponent gain control of it. If you
+// do, it's goaded for as long as they control it. / At the beginning of your end step, draw a card, then you lose life equal to the
+// number of cards in your hand." (read/gain_control.js give chosen_opp; read/goad.js whileCtl))
+console.log('Vislor Turlough: I give it to an opponent; goaded while they control it (it attacks on their turn, not me); at their end step they draw and lose life equal to their hand; declined: it stays mine, not goaded');
+row('Vislor Turlough: given away, goaded while they control it', () => {
+  const H = mk({ me: ['Vislor Turlough'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.chooseMay = () => true;
+  H.cast('me:Vislor Turlough', { pool: ['B', 'C', 'C', 'C'] }); H.settle();
+  const v = ['op', 'op2'].map(s => H.G(s).bf.find(o => o.def.name === 'Vislor Turlough')).find(Boolean), h = v && v.home;
+  check('an opponent controls Vislor', !!v && h !== g, H.log(/Vislor|control/i, 6));
+  check('Vislor is goaded (must attack) under them', !!v && h.mustAttackNow(v), [v && v.goad && Object.keys(v.goad)]);
+  const seat = h === H.G('op') ? 'op' : 'op2', life0 = h.you.life, other = H.G(seat === 'op' ? 'op2' : 'op'), me0 = g.you.life, ot0 = other.you.life;
+  v.sick = false;
+  H.turn(seat, { main1: () => {} });
+  check('it attacked the other opponent on their turn, not me', g.you.life === me0 && other.you.life < ot0, [me0, g.you.life, other.you.life, H.log(/attack/i, 6)]);
+  check('at their end step they drew and lost life equal to their hand', h.you.life === life0 - h.you.hand.length && h.you.hand.length >= 1, [life0, h.you.life, h.you.hand.length, H.log(/draw|loses?/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Vislor Turlough: declined, it stays mine and is not goaded', () => {
+  const H = mk({ me: ['Vislor Turlough'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.chooseMay = () => false;
+  H.cast('me:Vislor Turlough', { pool: ['B', 'C', 'C', 'C'] }); H.settle();
+  const v = g.bf.find(o => o.def.name === 'Vislor Turlough');
+  check('mine, not goaded', !!v && !v.goad && !g.mustAttackNow(v), [v && v.goad]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
