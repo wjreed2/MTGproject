@@ -18934,5 +18934,26 @@ row('Undiscovered Paradise: returns after it is tapped for mana', () => {
   check('my next untap step: back in my hand', H.z('me', 'hand').includes('Undiscovered Paradise') && !g.bf.some(o => o.def.name === 'Undiscovered Paradise'), [H.z('me', 'hand'), H.log(/Paradise/i, 3)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Savior of Ollenbock: "Training / Whenever this creature trains, exile up to one other target creature from the battlefield or
+// creature card from a graveyard. / When this creature leaves the battlefield, put the exiled cards onto the battlefield under
+// their owners' control." (read/trigger_attack.js trains; Game TRAINING_REC emits 'trains'))
+console.log("Savior of Ollenbock attacks with Craw Wurm: trains (+1/+1), exiles op's Hill Giant; Savior leaves: Hill Giant back under op's control; attacking alone: no training, no exile");
+row('Savior of Ollenbock: trains, exiles; leaves, returns', () => {
+  const H = mk({ me: ['Savior of Ollenbock', 'Craw Wurm'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const sv = H.put('me:Savior of Ollenbock'), cw = H.put('me:Craw Wurm'), hg = H.put('op:Hill Giant'); sv.sick = cw.sick = false; H.settle();
+  H.turn('me', { attack: [['me:Savior of Ollenbock', 'op2'], ['me:Craw Wurm', 'op2']] });
+  check('trained: a +1/+1 counter', ((sv.counters || {})['+1/+1'] || 0) === 1, [sv.counters, H.log(/training|Savior/i, 4)]);
+  check("op's Hill Giant exiled", hg.zone === 'exile', [hg.zone, H.log(/./, 12), H.skips()]);
+  g.move(sv, 'graveyard'); H.settle();
+  check("Savior left: Hill Giant back under op's control", o.bf.some(x => x.def.name === 'Hill Giant'), [H.bf('op'), H.log(/Hill Giant|Savior/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Savior of Ollenbock attacking alone: no training, nothing exiled', () => {
+  const H = mk({ me: ['Savior of Ollenbock'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const sv = H.put('me:Savior of Ollenbock'), hg = H.put('op:Hill Giant'); sv.sick = false; H.settle();
+  H.turn('me', { attack: [['me:Savior of Ollenbock', 'op2']] });
+  check('no counter, Hill Giant stays', !((sv.counters || {})['+1/+1']) && hg.zone === 'battlefield', [sv.counters, hg.zone]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -127,6 +127,9 @@ function readHead(text, def, ev, keyword) {
   //              you control" (Tenuous Truce): player_attacked between you and the enchanted player only
   //   'mangara'  "Whenever an opponent attacks with creatures" with the data's condition "if two or more of those creatures
   //              are attacking you and/or planeswalkers you control" (read/branch.js 89, filter.js: once, on the first)
+  // T326 (Savior of Ollenbock: "Whenever this creature trains, …"): its own training trigger resolving with the counter put on it
+  // (702.149c; Game TRAINING_REC emits 'trains')
+  if (/^whenever (?:this creature|~) trains, /.test(l) && def && def.keywords && def.keywords.has('training')) return { hear: ['trains'], n: 1, adj: {}, trains: true, condRead: true };
   if (/^when you attack enchanted opponent or a planeswalker they control or when they attack you or a planeswalker you control$/.test(l.split(/,\s/)[0])) return { legacy: true, form: 'truce', n: 1, adj: {} };
   if (/^whenever an opponent attacks with creatures, if two or more of those creatures are attacking you(?: and\/or planeswalkers you control)?,/.test(l)) return { legacy: true, form: 'mangara', n: 1, adj: {} };
   if (/^when you attack enchanted opponent or a planeswalker they control or when they attack you\b|^whenever an opponent attacks with creatures\b|^if .* (?:are|is) attacking\b/.test(l))
@@ -314,6 +317,7 @@ function objOk(G, rd, o, src, F) {
  */
 function fits(g, rd, evt, src, F, event) {
   if (!rd.hear || !rd.hear.includes(event)) return false;
+  if (rd.trains) return !!evt.obj && evt.obj === src;   // T326 (Savior of Ollenbock): this creature trained
   if (rd.whileCond && F && F.condition(g, { text: rd.whileCond }, { src }) !== true) return false;   // K5: "… attacks while <condition>"
   const mine = evt.controller !== 'opp';
   const ag = mine ? g : ((evt.opp && evt.opp.game) || null);         // the attacking player
