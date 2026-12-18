@@ -20802,5 +20802,25 @@ row('Odric alone: no keyword among my creatures: no Blood token', () => {
   check('no Blood token', !g.bf.some(o => o.isToken && /Blood/.test(o.def.name)), g.bf.map(o => o.def.name));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Torrent of Souls: {B} spent: return up to one creature card from your graveyard; {R} spent: creatures target player controls get +2/+0 and haste (both if both)');
+for (const [pool, b, r] of [[['B', 'R', 'C', 'C', 'C'], true, true], [['R', 'C', 'C', 'C', 'C'], false, true], [['B', 'C', 'C', 'C', 'C'], true, false]]) row(`Torrent of Souls paid ${pool.join('')}: ${b ? 'Gray Ogre returns' : 'no return'}; ${r ? 'my creatures +2/+0 and haste' : 'no pump'}`, () => {
+  const H = mk({ me: ['Torrent of Souls', 'Gray Ogre', 'Hill Giant'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.put('me:Gray Ogre', 'graveyard'), hg = H.put('me:Hill Giant'), cw = H.put('op:Craw Wurm'); H.settle();
+  hg.sick = true;
+  H.cast('me:Torrent of Souls', { pool }); H.settle();
+  check(b ? 'Gray Ogre back on the battlefield' : 'Gray Ogre stays in the graveyard', b ? go.zone === 'battlefield' : go.zone === 'graveyard', [go.zone, H.log(/Torrent|return|get|haste/i, 8)]);
+  check(r ? 'Hill Giant 5/3 with haste' : 'Hill Giant unchanged', r ? g.chars(hg).power === 5 && g.hasKw(hg, 'haste') : g.chars(hg).power === 3 && !g.hasKw(hg, 'haste'), [g.chars(hg).power, [...g.chars(hg).keywords]]);
+  check("op's Craw Wurm unchanged", cw.home.chars(cw).power === 6 && !cw.home.hasKw(cw, 'haste'), [cw.home.chars(cw).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Torrent of Souls, a person paid R: aims it at the opponent: op's Craw Wurm gets +2/+0 and haste, my Hill Giant not", () => {
+  const H = mk({ me: ['Torrent of Souls', 'Hill Giant'], op: ['Craw Wurm'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), hg = H.put('me:Hill Giant'), cw = H.put('op:Craw Wurm'); H.settle();
+  H.ans.target_player = 'op';
+  H.cast('me:Torrent of Souls', { pool: ['R', 'C', 'C', 'C', 'C'] }); H.settle();
+  check("op's Craw Wurm 8/4 with haste", cw.home.chars(cw).power === 8 && cw.home.hasKw(cw, 'haste'), [cw.home.chars(cw).power, H.asked.map(q => JSON.stringify(q).slice(0, 100))]);
+  check('my Hill Giant unchanged', g.chars(hg).power === 3 && !g.hasKw(hg, 'haste'), [g.chars(hg).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
