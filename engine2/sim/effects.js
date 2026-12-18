@@ -741,6 +741,12 @@ function copyGains(g, t, gains) {
  * has a card to discard (or the chain of copies between two empty-handed players never ends). Returns the copy's targets
  * (the copy keeps them), or null.
  */
+/** e2: a spell with no targets whose every effect only helps its controller (draw, tokens, life, mana, scry): a copy is good to have. */
+const SELF_GOOD = new Set(['draw', 'create_token', 'gain_life', 'add_mana', 'scry', 'surveil', 'search_library']);
+function selfOnlyGood(it) {
+  const effs = it && it.obj && it.obj.def ? (it.obj.def.statics || []).flatMap(r => r.a.effects || []) : [];
+  return effs.length > 0 && effs.every(e => e && SELF_GOOD.has(e.op) && !(e.target && e.target.n_targets) && (!e.target || !e.target.who || e.target.who === 'you'));
+}
 function thatCopyWorth(h, it) {
   if (!it || !it.obj || !h.table) return null;
   const effs = (it.obj.def.statics || []).flatMap(r => r.a.effects || []);
@@ -3895,6 +3901,22 @@ const OPS = {
         g.note(`    ${h.name} separates: ${piles[k].map(l => l.map(o => o.def.name).join(', ') || 'nothing').join(' | ')}; pile ${pick + 1} at random`);
         for (const o of gone) if ((o.home || h).sacrifice(o)) any = true;
         if (h !== g && h.flush) h.flush(); });
+      return any;
+    }
+    if (rd.form === 'secret_pair') {                                  // e2 (Malik, Grim Manipulator: read/sacrifice_forced.js)
+      const tp = chosenPlayer(g, e, ctx);
+      if (ctx.announcing) return false;
+      const h = tp && !tp.self && tp.opp && !tp.opp.dead ? tp.opp.game : null;
+      if (!h || h.eliminated) return false;
+      const cs = h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o)); if (!cs.length) return false;
+      const worth = o => { const c = h.chars(o); return (c.power || 0) + (c.toughness || 0) + (o.def.mv || 0); };
+      const byWorth = cs.slice().sort((x, y) => worth(y) - worth(x));
+      // each chooses one of that player's creatures: a person is asked; the AI chooser takes the best, the AI opponent its least
+      const ask = (who, dflt, q) => { const r = who.isHuman && who.pilot.chooseCards ? (who.pilot.chooseCards(who, cs, 1, 'battlefield', q) || [])[0] : null; return cs.includes(r) ? r : dflt; };
+      const mine = ask(g, byWorth[0], 'Secretly choose a creature ' + h.name + ' controls'), theirs = ask(h, byWorth[byWorth.length - 1], 'Secretly choose a creature you control');
+      g.note(`    choices revealed: ${g.name} chose ${mine.def.name}, ${h.name} chose ${theirs.def.name}`);
+      let any = false; for (const o of new Set([mine, theirs])) if (o.zone === 'battlefield' && h.sacrifice(o)) any = true;
+      if (h.flush) h.flush();
       return any;
     }
     if (rd.form === 'random_repeat') {                                // e2 (Tyrant of Discord: read/sacrifice_forced.js)
@@ -8507,12 +8529,15 @@ const OPS = {
     }
     // T66: a tempting offer's copy (Tempt with Mayhem): each opponent in turn order may copy the spell, the copy theirs (the AI
     // copies when it has a target that hurts only someone else: thatCopyWorth); ctx.tempted counts those who did
-    if (rd.copier === 'tempt') {
+    if (rd.copier === 'tempt' || rd.copier === 'each_other_may') {   // (e2 Curse of Echoes 'each_other_may': each player but the caster)
       const it = items[0]; ctx.temptItem = it; ctx.tempted = 0;
-      for (const p of g.livingOpps()) {
-        const h = p.game; if (!h || h.eliminated) continue;
+      const deciders = rd.copier === 'each_other_may' ? (T ? T.games.filter(h => h !== it.g && !h.eliminated) : []) : g.livingOpps().map(p => p.game);
+      for (const h of deciders) {
+        if (!h || h.eliminated) continue;
         const f = h.isHuman ? null : thatCopyWorth(h, it);
-        const yes = h.isHuman ? !!(h.pilot.chooseMay && h.pilot.chooseMay(h, ctx, 'copy ' + (it.obj ? it.obj.def.name : 'that spell'))) : !!f;
+        // (e2 Curse of Echoes: an untargeted spell that only helps its controller, Divination: the AI copies it for itself)
+        const selfGood = !h.isHuman && !f && rd.copier === 'each_other_may' && selfOnlyGood(it);
+        const yes = h.isHuman ? !!(h.pilot.chooseMay && h.pilot.chooseMay(h, ctx, 'copy ' + (it.obj ? it.obj.def.name : 'that spell'))) : !!f || selfGood;
         if (!yes) { h.note(`    ${h.name} does not copy ${it.obj ? it.obj.def.name : 'that spell'}`); continue; }
         ctx.tempted++;
         if (f) copyStackSpell(h, Object.assign({}, it, { g: h, ctx: Object.assign({}, it.ctx, { picked: f.picked, announced: f.announced, tpPick: f.tpPick, tpFollow: f.tpFollow || null, anyPick: f.anyPick, tpLast: undefined }) }), 1, null, { newTargets: 'keep' });
@@ -9122,6 +9147,22 @@ const OPS = {
         did = run(g, sub, Object.assign(Object.create(ctx), { onlySeats: [h] })) || did;
       }
       return did;
+    }
+    if (rd.form === 'type_pick_revealed') {                                       // e2 (Hurkyl, Master Wizard: read/repeat_for_each.js)
+      if (ctx.announcing) return false;
+      const CT = ['artifact', 'battle', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
+      const types = CT.filter(t => (g.you.castLog || []).some(c => !(c.types || []).includes('creature') && (c.types || []).includes(t)));
+      const left = () => (ctx.revealed || []).filter(o => o && o.zone === 'library' && g.you.library.includes(o));
+      const picked = [];
+      for (const t of types) {
+        const cs = left().filter(o => !picked.includes(o) && o.def.types.has(t)); if (!cs.length) continue;
+        const pk = g.isHuman && g.pilot.chooseCards ? ((g.pilot.chooseCards(g, cs, 1, null, `${cardName(ctx)}: you may put a ${t} card into your hand`, { min: 0 }) || []).find(o => cs.includes(o)) || null)
+          : cs.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
+        if (pk) { picked.push(pk); g.note(`    ${t}: ${pk.def.name}`); }
+      }
+      for (const o of picked) g.move(o, 'hand');
+      ctx.last = picked; ctx.toHandWay = picked.slice();
+      return picked.length > 0;
     }
     if (rd.form === 'opp_unless_sac') {                                           // e2 (Acererak the Archlich: read/repeat_for_each.js)
       if (ctx.announcing) return false;
@@ -9932,7 +9973,7 @@ const OPS = {
     // "a source of your choice": chosen as this resolves (not a target)
     if (f.chosen) {
       const T = g.table;
-      const fitsS = o => !!o && !!o.def && (!f.colours || f.colours.some(c => require('./table').colourNow(o).includes(c))) && (!f.creature || (o.zone === 'battlefield' ? (o.home || g).isCreature(o) : o.def.types.has('creature'))) && (!f.types || f.types.some(x => o.def.types.has(x))) && (!f.chosenColour || (ctx.src && ctx.src.chosenColor && require('./table').colourNow(o).includes(ctx.src.chosenColor)));
+      const fitsS = o => !!o && !!o.def && (!f.unblocked || (o.zone === 'battlefield' && o.attacking && !((o.home || g).combat && (o.home || g).combat.blocked && (o.home || g).combat.blocked.has(o)))) && (!f.colours || f.colours.some(c => require('./table').colourNow(o).includes(c))) && (!f.creature || (o.zone === 'battlefield' ? (o.home || g).isCreature(o) : o.def.types.has('creature'))) && (!f.types || f.types.some(x => o.def.types.has(x))) && (!f.chosenColour || (ctx.src && ctx.src.chosenColor && require('./table').colourNow(o).includes(ctx.src.chosenColor)));
       const cands = T.games.filter(h => !h.eliminated).flatMap(h => h.bf).concat(T.stack.map(it => it.obj || it.src).filter(Boolean)).filter((o, i, a) => a.indexOf(o) === i && fitsS(o));
       if (!cands.length) return false;
       sh.fromObj = g.pilot.chooseSource ? g.pilot.chooseSource(g, cands, ctx) : cands[0];

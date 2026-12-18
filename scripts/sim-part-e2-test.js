@@ -4218,6 +4218,108 @@ for (const k of ['win', 'lose_pay_win', 'lose_decline']) row('Crooked Scales, ' 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Great Hall of Starnheim: {W}{W}{B}, {T}, sacrifice this land and a creature you control: a 4/4 white Angel Warrior with flying and vigilance; as a sorcery');
+row('Great Hall of Starnheim', () => {
+  const H = mk({ me: ['Great Hall of Starnheim', 'Runeclaw Bear'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const gh = H.put('me:Great Hall of Starnheim'); gh.tapped = false; const rb = H.put('me:Runeclaw Bear'); H.settle();
+  const k = gh.def.activated.findIndex(r => /Angel Warrior/.test((r.a && r.a.text) || ''));
+  const ok = H.activate('me:Great Hall of Starnheim', k, { pool: ['W', 'W', 'B'] });
+  const ang = g.bf.find(o => o.isToken && /Angel Warrior/.test(o.def.name));
+  check('activated', !!ok, [k, H.log(/Great Hall|sacrific/i, 6)]);
+  check('the Hall and the Bear sacrificed', gh.zone === 'graveyard' && rb.zone === 'graveyard', [gh.zone, rb.zone]);
+  check('a 4/4 Angel Warrior with flying and vigilance', !!ang && g.chars(ang).power === 4 && g.chars(ang).toughness === 4 && g.hasKw(ang, 'flying') && g.hasKw(ang, 'vigilance'), ang && [ang.def.name, g.chars(ang).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Great Hall of Starnheim: no other creature, no activation', () => {
+  const H = mk({ me: ['Great Hall of Starnheim'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const gh = H.put('me:Great Hall of Starnheim'); gh.tapped = false; H.settle();
+  const k = gh.def.activated.findIndex(r => /Angel Warrior/.test((r.a && r.a.text) || ''));
+  check('cannot be activated', !H.activate('me:Great Hall of Starnheim', k, { pool: ['W', 'W', 'B'] }) && gh.zone === 'battlefield', [gh.zone, H.log(/Great Hall/, 4)]);
+});
+
+console.log('Hurkyl, Master Wizard: your end step, if you cast a noncreature spell, reveal five; for each card type among noncreature spells cast, a card of that type to hand; the rest to the bottom');
+row('Hurkyl, Master Wizard', () => {
+  const H = mk({ me: ['Hurkyl, Master Wizard', 'Lightning Bolt', 'Opt', 'Divination', 'Mind Stone', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Hurkyl, Master Wizard');
+  const L = g.you.library, five = ['Lightning Bolt', 'Divination', 'Mind Stone', 'Hill Giant', 'Opt'].map(n => L.find(o => o.def.name === n));
+  for (const o of five) L.splice(L.indexOf(o), 1); L.unshift(...five);
+  { const fo = L.find((o, i) => i > 5 && o.def.isLand); L.splice(L.indexOf(fo), 1); L.unshift(fo); }   // (the draw step's card)
+  // (this turn's cast log, as Game#cast keeps it: an instant, an artifact and a creature spell; the turn's reset is kept out)
+  const ent = d => ({ name: d.name, types: [...d.types], def: d });
+  const log = [ent(H.def('Lightning Bolt')), ent(H.def('Mind Stone')), ent(H.def('Hill Giant')), ent(H.def('Opt'))];
+  Object.defineProperty(g.you, 'castLog', { get: () => log, set: () => {}, configurable: true });
+  const h0 = g.you.hand.length;
+  H.turn('me');
+  const hand = g.you.hand.map(o => o.def.name);
+  check('an instant (Lightning Bolt or Opt) and Mind Stone to hand, one card for each type', five.filter(o => o.zone === 'hand').length === 2 && hand.includes('Mind Stone') && (hand.includes('Lightning Bolt') !== hand.includes('Opt')), [hand, H.log(/Hurkyl|instant|artifact|bottom/i, 8)]);
+  check('no sorcery (none cast): Divination and the Giant to the bottom', five.filter(o => o.zone === 'library').length === 3 && L.slice(-3).every(o => five.includes(o)) && L.slice(-3).some(o => o.def.name === 'Divination'), L.slice(-3).map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+// (Avacyn, Guardian Angel: "{1}{W}: Prevent all damage that would be dealt to another target creature this turn by sources of the color
+// of your choice." (read/choose.js: the colour-now shield of read/prevent_damage.js))
+console.log('Avacyn, Guardian Angel: a colour is chosen; damage from that colour to the target creature is prevented this turn');
+row('Avacyn shields Gray Ogre; op has Hill Giant (red): red chosen; that turn Lightning Bolt does nothing to it', () => {
+  const H = mk({ me: ['Avacyn, Guardian Angel', 'Gray Ogre'], op: ['Hill Giant', 'Lightning Bolt', 'Shock'], op2: [] }, { ai: true, cards });
+  const av = H.put('me:Avacyn, Guardian Angel'), go = H.put('me:Gray Ogre'); H.put('op:Hill Giant'); H.settle();
+  H.activate('me:Avacyn, Guardian Angel', 0, { aim: 'me:Gray Ogre', pool: ['W', 'C'] }); H.settle();
+  check('red chosen', H.log(/chooses red/i, 20).length > 0, H.log(/Avacyn|chooses/i, 6));
+  H.cast('op:Lightning Bolt', { aim: 'me:Gray Ogre', pool: ['R'], keepTurn: true }); H.settle();
+  check('Gray Ogre survives the Bolt with no damage', go.zone === 'battlefield' && !(go.damage > 0), [go.zone, go.damage, H.log(/Bolt|prevent/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Malik, Grim Manipulator: "When Malik enters, you and target opponent each secretly choose a creature that player controls. Then
+// those choices are revealed, and that player sacrifices those creatures. / Whenever an opponent sacrifices a creature, you create a
+// Treasure token." (read/sacrifice_forced.js 'secret_pair'))
+console.log('Malik, Grim Manipulator: both choose one of the target opponent\'s creatures; they sacrifice both; a Treasure for each');
+row('Malik enters: I choose Craw Wurm, op chooses Llanowar Elves; both sacrificed, Hill Giant stays; two Treasures', () => {
+  const H = mk({ me: ['Malik, Grim Manipulator'], op: ['Craw Wurm', 'Llanowar Elves', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cw = H.put('op:Craw Wurm'), le = H.put('op:Llanowar Elves'), hg = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Malik, Grim Manipulator', { keepTurn: true, pool: ['R', 'W', 'B', 'C', 'C'], aim: 'player:op' }); H.settle();
+  check('Craw Wurm and Llanowar Elves sacrificed, Hill Giant stays', cw.zone === 'graveyard' && le.zone === 'graveyard' && hg.zone === 'battlefield', [cw.zone, le.zone, hg.zone, H.log(/Malik|chose|sacrific/i, 6)]);
+  check('two Treasures', g.bf.filter(o => o.def.name === 'Treasure').length === 2, g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Malik, I am asked: I choose the Elves too; only the Elves are sacrificed', () => {
+  const H = mk({ me: ['Malik, Grim Manipulator'], op: ['Craw Wurm', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cw = H.put('op:Craw Wurm'), le = H.put('op:Llanowar Elves'); H.settle();
+  g.isHuman = true; g.pilot.chooseCards = (gg, pool) => [pool.find(o => o.def.name === 'Llanowar Elves')];
+  H.cast('me:Malik, Grim Manipulator', { keepTurn: true, pool: ['R', 'W', 'B', 'C', 'C'], aim: 'player:op' }); H.settle();
+  check('only Llanowar Elves sacrificed', cw.zone === 'battlefield' && le.zone === 'graveyard', [cw.zone, le.zone, H.log(/Malik|chose|sacrific/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Forcefield: "{1}: The next time an unblocked creature of your choice would deal combat damage to you this turn, prevent all but 1
+// of that damage." (read/prevent_damage.js "unblocked creature of your choice": chosen among the unblocked attackers))
+console.log('Forcefield: activated after blocks, an unblocked attacker is chosen; it deals only 1 of its combat damage to me');
+row("Forcefield during op's attack (Craw Wurm 6, Hill Giant 3, both unblocked): Craw Wurm chosen; I take 1 + 3", () => {
+  const H = mk({ me: ['Forcefield'], op: ['Craw Wurm', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ff = H.put('me:Forcefield');
+  for (const n of ['op:Craw Wurm', 'op:Hill Giant']) { const x = H.put(n); x.sick = false; } H.settle();
+  let used = false;
+  g.pilot.chooseSource = (gg, cands) => cands.find(o => o.def.name === 'Craw Wurm') || cands[0];
+  H.resp.me = (gg, v) => { if (used || v.step !== 'blockers' || v.top) return null; used = true; gg.you.pool.push('C'); const rec = ff.def.activated[0]; const info = gg.activatable(ff, rec); return info ? { obj: ff, rec, info } : null; };
+  const l0 = g.you.life;
+  H.turn('op', { attack: [['op:Craw Wurm', 'me'], ['op:Hill Giant', 'me']] }, { me: { blocks: {} } });
+  check('Forcefield activated', used && H.log(/Forcefield/i, 30).length > 0, H.log(/Forcefield|prevent/i, 6));
+  check('I took 4 (1 of Craw Wurm, 3 of Hill Giant)', l0 - g.you.life === 4, [l0 - g.you.life, H.log(/Forcefield|prevent|damage/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Curse of Echoes: "Enchant player / Whenever enchanted player casts an instant or sorcery spell, each other player may copy that spell
+// and may choose new targets for the copy they control." (read/copy_spell.js 'each_other_may'))
+console.log('Curse of Echoes: the enchanted player casts a sorcery; each other player may copy it, the copy theirs');
+row('Curse of Echoes on op: op casts Divination; I and op2 each copy it and draw 2; I can decline', () => {
+  for (const decline of [false, true]) {
+    const H = mk({ me: ['Curse of Echoes'], op: ['Divination'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), o2 = H.G('op2'); H.put('me:Curse of Echoes').enchantsPlayer = H.G('op'); H.settle();
+    if (decline) { g.isHuman = true; g.pilot.chooseMay = () => false; }
+    const h0 = g.you.hand.length, h2 = o2.you.hand.length, l0 = g.you.library.length;
+    H.cast('op:Divination', { keepTurn: true, pool: ['U', 'C', 'C'] }); H.settle();
+    if (!decline) check('I drew 2 from my copy', g.you.hand.length - h0 === 2, [g.you.hand.length - h0, H.log(/Divination|cop/i, 8)]);
+    else check('declined: I drew nothing', g.you.library.length === l0, [l0 - g.you.library.length, H.log(/Divination|cop/i, 8)]);
+    check('op2 drew 2 from its copy', o2.you.hand.length - h2 === 2, [o2.you.hand.length - h2, H.log(/Divination|cop/i, 8)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -349,6 +349,12 @@ function readWords(s, e, a, kind, def) {
     if (m3 && sub.length === 1 && sub0.op === OPF[m3[1][0]] && sub0.target && sub0.target.up_to && sub0.target.object && (sub0.target.n_targets || 1) === 1
       && (sub0.op !== 'clone' || (() => { const c = Object.assign({}, sub0, { text: s.replace(/^for each opponent, /, '') }); delete c.rd; let r = null; try { r = require('./copy_permanent').read(c, a, def); } catch (_) {} return !!(r && !r.unread && r.form === 'token' && r.copy && r.copy.of === 'target' && !r.copy.except); })()))
       return { form: 'per_opp', subText: s.replace(/^for each opponent, /, '') }; }
+  // e2 (Hurkyl, Master Wizard): "For each card type among noncreature spells you've cast this turn, you may put a card of that type
+  // from among the revealed cards into your hand": the card types of this turn's cast log (Game#cast castLog), one revealed card
+  // of each, never the same card twice (effects.js 'type_pick_revealed'; the reveal before it, the tuck after it)
+  if (/^for each card type among noncreature spells you'?ve cast this turn, you may put a card of that type from among the revealed cards into your hand$/.test(s)
+    && sub.length === 1 && sub0.op === 'draw' && a && (a.effects || []).some(x => x && x.op === 'reveal'))
+    return { form: 'type_pick_revealed' };
   // e2 (Tolarian Contempt): "for each opponent, choose up to one target creature they control with a rejection counter on it. That
   // creature's owner puts it on their choice of the top or bottom of their library": one target per opponent among that player's
   // (perOppSubs), the tuck's own words read by read/tuck.js (pos 'choice', chooser 'owner')

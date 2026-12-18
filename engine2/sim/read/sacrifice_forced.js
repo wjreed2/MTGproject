@@ -140,6 +140,11 @@ function read(e, a, def, cl) {
     if (br) { try { Object.defineProperty(br.sub[0], 'rdBy', { value: 'sacrifice_forced', enumerable: false, configurable: true, writable: true }); } catch (_) {}
       e.rd = { key, own, words: own, form: 'random_repeat', who: 'target_opponent' }; return e.rd; }
   }
+  // e2 (Malik, Grim Manipulator): "you and target opponent each secretly choose a creature that player controls. Then those choices
+  // are revealed, and that player sacrifices those creatures.": the data splits it into a 'you' part and a 'target_opponent' part;
+  // the target opponent's part does both choices (effects.js 'secret_pair'), the other is its words ('by')
+  if (/\byou and target opponent each secretly choose a creature that player controls\. then those choices are revealed, and that player sacrifices those creatures\b/.test(at) && e.target && (e.target.who === 'you' || e.target.who === 'target_opponent')) {
+    e.rd = e.target.who === 'you' ? { key, own, words: own, form: 'by', by: 'sacrifice_forced' } : { key, own, words: own, form: 'secret_pair', who: 'target_opponent' }; return e.rd; }
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
