@@ -377,6 +377,17 @@ function altOf(def, mode, g, obj) {
       if (F.matches(g, f, obj, src)) return { name: 'warp', cost: rd.cost, text: 'Warp ' + rd.cost, granted: src };
     }
   }
+  // e2 (Herigast): emerge granted to creature spells, its cost the card's own mana cost (read/grant_keyword.js card_grant cost 'mana_cost')
+  if (mode === 'emerge' && g && obj && obj.zone === 'hand' && def && def.types && def.types.has('creature') && !(def.alternative || []).some(a => a.name === 'emerge')) {
+    const RD = require('../sim/read/grant_keyword');
+    for (const src of g.bf) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue;
+      const rd = RD.read(e, rec.a, src.def);
+      if (rd.form !== 'card_grant' || rd.kw !== 'emerge' || rd.cost !== 'mana_cost' || src.neutered || !g.active(src, rec)) continue;
+      const mc = String(def.manaCost || (def.cost && def.cost.raw) || '');
+      if (/\{/.test(mc)) return { name: 'emerge', cost: mc, text: 'Emerge ' + mc, granted: src };
+    }
+  }
   for (const a of (def && def.alternative) || []) {
     const cost = String(a.cost || '');
     if (mode === 'emerge' && a.name === 'emerge' && /\{/.test(cost)) return a;
@@ -398,7 +409,9 @@ function altCost(a) {
 /** Which turn it is at the table (warp's "on a later turn"). */
 const turnMark = g => (g.table ? g.table.round + ':' + (g.table.active ? g.table.active.seat + ':' + (g.table.active.turnSeq || 0) : '-') : String(g.turnSeq || 0));
 /** The creatures the person could sacrifice to emerge. */
-const emergeCands = g => g.bf.filter(o => g.isCreature(o) && o.zone === 'battlefield');
+/** e2 (Crabomination): "Emerge from artifact {cost}" (702.119, read/keyword.js emerge from): an artifact is sacrificed instead. */
+const emergeFrom = obj => { const a = obj && ((obj.def && obj.def.alternative) || []).find(x => x.name === 'emerge'); const m = a && /^emerge from (artifact)\b/i.exec(String(a.text || '').trim()); return m ? m[1].toLowerCase() : null; };
+const emergeCands = (g, obj) => { const from = emergeFrom(obj); return g.bf.filter(o => (from ? o.def.types.has(from) : g.isCreature(o)) && o.zone === 'battlefield'); };
 /**
  * g.castable for an alternative cost the sim does not cast itself: the card is costed as if its mana cost were the
  * alternative one (everything else — taxes, reductions, additional costs, payment — is the engine's own), then cast as
@@ -423,9 +436,9 @@ function altInfo(g, obj, mode, sac) {
     return r ? Object.assign(r, { mode: 'hand', liveMode: mode, sac: s || null }, mode === 'alt' ? { altCost: String(a.cost || '').trim() } : {}) : null;   // (T174: altCost: which cost was paid, Game#cast obj.altPaid)
   };
   if (mode !== 'emerge') return one(null);
-  if (sac) return emergeCands(g).includes(sac) ? one(sac) : null;
+  if (sac) return emergeCands(g, obj).includes(sac) ? one(sac) : null;
   let best = null;
-  for (const s of emergeCands(g).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))) { const r = quietly(g, () => one(s)); if (r && (!best || r.cost.generic + r.cost.pips.length < best.cost.generic + best.cost.pips.length)) best = r; }
+  for (const s of emergeCands(g, obj).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))) { const r = quietly(g, () => one(s)); if (r && (!best || r.cost.generic + r.cost.pips.length < best.cost.generic + best.cost.pips.length)) best = r; }
   return best;
 }
 
@@ -713,10 +726,10 @@ function whyNotCast(g, obj, mode) {
     if (!a) return `${name} has no ${MODE_WORD[mode]}`;
     if (obj.zone !== 'hand' && !(mode === 'warp' && obj.zone === 'graveyard' && obj.def.castSelfVia === 'warp')) return `${name}: ${mode === 'alt' ? 'that cost' : mode} is only from your hand`;
     if (mode === 'alt' && !altReady(g, obj, a)) return `${name}: ${String((a.condition || {}).text || 'its condition').replace(/\.$/, '')} — not now`;
-    if (mode === 'emerge' && !emergeCands(g).length) return `${name}: emerge needs a creature of yours to sacrifice`;
+    if (mode === 'emerge' && !emergeCands(g, obj).length) return `${name}: emerge needs ${emergeFrom(obj) ? 'an artifact' : 'a creature'} of yours to sacrifice`;
     if (!instantSpell(g, def, obj) && !sorceryTiming(g)) return `${name} is a sorcery-speed spell: only in your own main phase with an empty stack`;
     const best = quietly(g, () => altInfo(g, obj, mode));
-    if (!best) return `${name} (${MODE_WORD[mode]}) ${manaReason(g, mode === 'emerge' ? Object.assign(altCost(a), { generic: Math.max(0, altCost(a).generic - Math.max(0, ...emergeCands(g).map(o => o.def.mv || 0))) }) : altCost(a), obj)}`;
+    if (!best) return `${name} (${MODE_WORD[mode]}) ${manaReason(g, mode === 'emerge' ? Object.assign(altCost(a), { generic: Math.max(0, altCost(a).generic - Math.max(0, ...emergeCands(g, obj).map(o => o.def.mv || 0))) }) : altCost(a), obj)}`;
     return null;
   }
   if (!instantSpell(g, def, obj) && !sorceryTiming(g)) {

@@ -4207,6 +4207,7 @@ class Game {
             if (tr.your_turn && this.table && this.table.active !== this) continue;
             if (tr.once_each_turn) { const u = h.used || (h.used = {}), key = 'gt:' + k.rec.idx, now = this.table ? this.table.turnId() : this.turnKey; if (u[key] === now) continue; u[key] = now; }
           }
+          if (event === 'draw') { const rdD = TDR.read(k.rec, h.def); if (rdD && !rdD.unread && !TDR.fits(this, rdD, evt, h)) continue; }   // e2 (Astrologian's Planisphere): a granted draw trigger's own head ("your third card each turn": nth)
           this.queue.push({ src: h, rec: k.rec, evt, grantor: k.src });
         }
       }

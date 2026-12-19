@@ -47,8 +47,8 @@ function of(text) {
   if (m) {
     const w = m[4].trim(), opts = optsOf(w), f = opts ? null : objOf(w);
     // e2 (Círdan the Shipwright): "votes for a player": any living player, the voter too (effects.js voteAt ctx.votes.perSeat)
-    const pl = !opts && /^a player$/.test(w);
-    out = { kind: opts ? 'choice' : f ? 'object' : pl ? 'player' : null, opts, f, voters: m[2] === 'player' ? 'each_player' : 'each_opponent', secret: !!m[3], unread: null };
+    const pl = !opts && /^(?:a|another) player$/.test(w), another = pl && /^another/.test(w);   // (e2 Mob Verdict: "another player": never the voter)
+    out = { kind: opts ? 'choice' : f ? 'object' : pl ? 'player' : null, another, opts, f, voters: m[2] === 'player' ? 'each_player' : 'each_opponent', secret: !!m[3], unread: null };
     if (!out.kind) out.unread = 'voting for ' + w;
     else if (!m[1] && !m[3]) out.unread = 'votes without "starting with you": ' + w;
     else {
@@ -61,7 +61,7 @@ function of(text) {
           .replace(new RegExp('\\b(?:for each|the number of|twice the number of) ' + O + ' votes?\\b', 'g'), ' ')
           .replace(new RegExp('\\bif ' + O + ' gets more votes(?: or the vote is tied)?\\b', 'g'), ' ')
           .replace(/\beach colou?r with the most votes or tied for (?:the )?most votes\b/g, ' ');   // T326 (Council Guardian: grant_keyword protVotes)
-      } else if (pl) rest = rest.replace(/\bfor each vote (?:they|it|that player) received\b/g, ' ').replace(/\beach player who received no votes\b/g, ' ');
+      } else if (pl) rest = rest.replace(/\bfor each vote (?:they|it|that player|an opponent|you) received\b/g, ' ').replace(/\beach player who received no votes\b/g, ' ');
       else rest = rest.replace(/\bfor each (?:creature|permanent) with one or more votes, put that many [a-z]+ counters on it\b/g, ' ').replace(/\bwith the most votes or tied for most votes\b/g, ' ').replace(/\bif no (?:creature|permanent) got votes\b/g, ' ');   // (T326 Vault 11: read/branch.js no_votes)
       const left = /\bvot(?:e|es|ed|ing|er)\b[^.]*/.exec(rest);
       if (left) out.unread = 'votes: ' + left[0].slice(0, 80);

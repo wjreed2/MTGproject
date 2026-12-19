@@ -2529,7 +2529,7 @@ function makePilot(options) {
     emergeWanted(g, obj, sac) {
       if (!ex('emerge') || !sac || sac.isCommander || priority(g, obj) <= 0) return false;
       if (handCast(g, obj)) return false;
-      const worth = sac.isToken ? 0 : (sac.def.mv || 0) + Math.max(0, g.chars(sac).power) / 2 + (sac.def.triggers.some(r => r.a.trigger && r.a.trigger.event === 'dies') ? -1 : 0);
+      const worth = sac.isToken ? 0 : (sac.def.mv || 0) + Math.max(0, g.chars(sac).power || 0) / 2 + (sac.def.triggers.some(r => r.a.trigger && r.a.trigger.event === 'dies') ? -1 : 0);
       return worth < (obj.def.mv || 0) - 2;
     },
     /**

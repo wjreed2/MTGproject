@@ -199,7 +199,8 @@ function structured(a, e, f, def) {
     // T52: "Whenever you draw a card, this creature gets +1/+1 and gains flying until end of turn" (Diviner's Wand): each card
     // its holder's controller draws, heard by every permanent that has it (the plain head only: no "your second card", no
     // "an opponent draws")
-    if (gr.event === 'draw' && /^whenever you draw a card, /.test(qt)) return { kind: 'grant_trigger', filter, attached, event: 'draw', holder: true, condition: cond, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: { event: 'draw', controller_scope: 'you' }, effects: sub, text: quoted(e.text || a.text) } } };
+    if (gr.event === 'draw' && /^whenever you draw (?:a card|your (?:first|second|third|fourth|fifth) card each turn), /.test(qt))   // (e2 Astrologian's Planisphere: "your third card each turn": read/trigger_draw.js nth)
+      return { kind: 'grant_trigger', filter, attached, event: 'draw', holder: true, condition: cond, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: { event: 'draw', controller_scope: 'you' }, effects: sub, text: quoted(e.text || a.text) } } };
     if (PLAYER_EVENTS.has(gr.event)) return { kind: 'grant_trigger', filter, attached, event: gr.event, holder: true, condition: cond, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: { event: gr.event, controller_scope: 'you' }, effects: sub, text: quoted(e.text || a.text) } } };
     return null;
   }

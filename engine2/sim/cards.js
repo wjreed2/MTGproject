@@ -1974,6 +1974,16 @@ function finishDef(def) {
     if (!m || !rec.a.trigger || rec.a.trigger.event !== 'sacrifice') continue;
     def.triggers.push(Object.assign({}, rec, { a: Object.assign({}, rec.a, { text: 'Whenever ' + m[2] + ', ' + m[3], trigger: { event: 'mill', controller_scope: 'you' } }), idx: rec.idx + ':gy' }));
     const ai = (def.abilities || []).indexOf(rec.a); rec.a = Object.assign({}, rec.a, { text: 'Whenever you sacrifice ' + m[1] + ', ' + m[3] }); if (ai >= 0) def.abilities[ai] = rec.a; }   // (the record the data filed, and its ability: the sacrifice half)
+  // e2 (Astrologian's Planisphere): a granted 'Whenever A and whenever B, <effect>' filed as two grants, each holding the effect under
+  // its own half as a condition: each grant is the one trigger 'Whenever A, <effect>' / 'Whenever B, <effect>' (read/grant_ability.js)
+  for (const ab of def.abilities || []) for (const e of (ab && ab.effects) || []) {
+    if (!e || e.op !== 'grant_ability' || !e.granted || e.granted.kind !== 'triggered' || (e.sub || []).length !== 1) continue;
+    const m = /^Whenever (.+?) and whenever (.+?), (.+)$/i.exec(String(e.text || '').trim()), c = e.sub[0].condition && String(e.sub[0].condition.text || '').trim();
+    if (!m || !c) continue;
+    const half = [m[1], m[2]].find(h => c.toLowerCase() === 'whenever ' + h.toLowerCase());
+    if (!half) continue;
+    e.text = 'Whenever ' + half + ', ' + m[3]; e.sub = [Object.assign({}, e.sub[0])]; delete e.sub[0].condition; delete e.rd;
+  }
   for (const rec of def.triggers.slice()) { const h = require('./read/trigger_becomes_target').missingTargetHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':target' })); }   // T97 (Tectonic Giant)
   for (const rec of def.triggers.slice()) { const h = require('./block-events').missingBlockHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':block' })); }   // T126 (Sapphire Dragon)
   // e2 (Norin the Wary): "When a player casts a spell or a creature attacks, exile Norin. Return it …" filed as the whole ability

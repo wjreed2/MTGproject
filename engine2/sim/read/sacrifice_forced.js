@@ -392,6 +392,9 @@ function classify(e, rd, w0, at, def, a) {
   ];
   let who = null, rest = null;
   for (const [re, k] of WHO) { const m = re.exec(w); if (m) { who = k; rd.may = !!m[1]; rest = w.slice(m[0].length); break; } }
+  // e2 (Canoptek Wraith): "you may pay {3} and sacrifice it" on the creature's own trigger: the mana is paid, then it is sacrificed
+  // (effects.js sacrifice_forced 'self' payFirst); "if you do" after it holds only when both were done
+  { const pm = /^(?:you may )?pay ((?:\{[0-9wubrgc]\})+) and sacrifice (?:it|this creature)$/.exec(w); if (pm && a && a.trigger && /\byou may pay /.test(lc(a.text))) return set('self', { who: 'you', may: true, payFirst: pm[1].toUpperCase() }); }
   // T217: "you may sacrifice two Blood tokens. If you do, …" (Strefan): an optional sacrifice of more than one is done whole or not
   // at all (with one Blood token you can't choose to sacrifice two, so "if you do" is false): rd.whole
   { const wm = /^you may sacrifice (two|three|four|five|six|seven) /.exec(w) || (who === 'you' && /^sacrifice (two|three|four|five|six|seven) /.test(w) && new RegExp('\\byou may ' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(lc(a && a.text)) ? [] : null);

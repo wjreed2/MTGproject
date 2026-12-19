@@ -2428,7 +2428,7 @@ DONE.push('devoid', 'changeling', 'crew', 'echo', 'cumulative upkeep');
 // P51 (2): bestow (702.103), prototype (702.160), emerge (702.119), evoke (702.74): the printed line, read once.
 //   bestow: { cost: '{2}{W}{W}' }                   ("Bestow—{1}{R}, Collect evidence 6." is unread)
 //   prototype: { cost: '{1}{W}{W}', power: 3, toughness: 3 }   (cards.js formDefs builds protoDef from these)
-//   emerge: { cost: '{5}{U}{U}' }                   ("Emerge from artifact {5}{B}{B}" is unread)
+//   emerge: { cost: '{5}{U}{U}' } | { cost, from: 'artifact' } ("Emerge from artifact {5}{B}{B}")
 //   evoke: { cost: '{2}{U}' } | { pitch: 'G', words } ("Evoke—Exile a green card from your hand.": read/cost.js pays it)
 // The cost itself is paid by the cast code from the card's alternative cost (read/cost.js); these vouch for the line.
 const COLOUR_W = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
@@ -2445,7 +2445,7 @@ const costKw = (name, extra) => (def, lines) => {
   return { unread: lines.find(l => new RegExp('^' + name + '\\b', 'i').test(l.trim())) || '(no printed line)' };
 };
 SPECIAL.bestow = costKw('bestow');
-SPECIAL.emerge = costKw('emerge');
+SPECIAL.emerge = costKw('emerge', t => { const m = /^emerge from (artifact)\s*((?:\{[^}]+\})+)\.?$/i.exec(t); return m ? { param: null, restriction: null, cost: m[2].toUpperCase(), n: 1, from: m[1].toLowerCase() } : null; });   // (e2 Crabomination: live/legal.js emergeFrom sacrifices an artifact)
 SPECIAL.evoke = costKw('evoke', t => {
   const m = /^evoke\s*[—–-]\s*exile an? (white|blue|black|red|green) card from your hand\.?$/i.exec(t);
   return m ? { param: null, restriction: null, cost: null, pitch: COLOUR_W[m[1].toLowerCase()], words: t.replace(/^evoke\s*[—–-]\s*/i, ''), n: 1 } : null;
