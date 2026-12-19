@@ -373,6 +373,15 @@ function thisWayFight(list, face) {
     return done ? Object.assign({}, a, { effects }) : a; });
   return done ? out.filter((a, i) => i !== k) : list;
 }
+/** T326 (Blood of the Martyr): an instant's "Until end of turn, if damage would be dealt to any creature, you may have that damage dealt
+ *  to you instead." filed as a replacement ability with a damage op: the spell's effect is that turn's redirection shield (a
+ *  prevent_damage op, as Fog's: read/prevent_damage.js, prevent.js rd.may). */
+function spellRedirectShield(a, isSpell) {
+  if (!isSpell || !a || a.kind !== 'replacement' || (a.effects || []).length !== 1 || a.effects[0].op !== 'damage') return null;
+  const t = String(a.text || '').trim();
+  if (!/^until end of turn, if damage would be dealt to (?:any creature|a creature you control), you may have that damage dealt to you instead\.?$/i.test(t)) return null;
+  return Object.assign({}, a, { kind: 'static', effects: [{ op: 'prevent_damage', duration: 'eot', text: t }] });
+}
 /** T326 (Rainbow Vale): "{T}: Add one mana of any color. An opponent gains control of this land at the beginning of the next end
  *  step." — the delay said last: filed with it first ("At the beginning of the next end step, …"), as effects.js runList delays it */
 function manaDelayTail(a) {
@@ -588,7 +597,7 @@ function buildDef(entry) {
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
     def.abilities = thisWayFight(spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(attachTriggerRefile(searchExileRefile(splitSpentRider(face.abilities || []))))))), face), { name: def.name || (face && face.name) });   // (T326: Hans Eriksson: thisWayFight)   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
-    def.abilities = def.abilities.map(a => emblemWrap(a) || a).map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => topXExile(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a).map(a => lookKeepRefile(a) || a).map(a => manaDelayTail(a) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
+    def.abilities = def.abilities.map(a => emblemWrap(a) || a).map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => topXExile(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a).map(a => lookKeepRefile(a) || a).map(a => manaDelayTail(a) || a).map(a => spellRedirectShield(a, !!(tl && (tl.types.has('instant') || tl.types.has('sorcery')))) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];

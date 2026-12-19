@@ -22040,5 +22040,32 @@ row('Lurking Predators: op casts Opt with Grizzly Bears on my library top: Bears
   check('Bears on my battlefield', H.bf('me').some(n => /^Grizzly Bears/.test(n)), [H.bf('me'), H.log(/Lurking|reveal|Bears/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Blood of the Martyr: until end of turn, damage that would be dealt to any creature may be dealt to its caster instead');
+row('Blood of the Martyr (AI): op\'s Lightning Bolt at my Grizzly Bears is dealt to me (37), the Bears live; op\'s Bolt at op2\'s Bears is not redirected', () => {
+  const H = mk({ me: ['Blood of the Martyr', 'Grizzly Bears'], op: ['Lightning Bolt', 'Lightning Bolt'], op2: ['Grizzly Bears'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Grizzly Bears'); H.put('op2:Grizzly Bears');
+  H.cast('me:Blood of the Martyr', { pool: ['W', 'W', 'W'] }); H.settle();
+  H.cast('op:Lightning Bolt', { aim: 'me:Grizzly Bears', keepTurn: true }); H.settle();
+  check('my Bears alive, me at 37', H.bf('me').some(n => /^Grizzly Bears/.test(n)) && g.you.life === 37, [H.bf('me'), g.you.life, H.log(/Martyr|instead|Bolt/i, 6)]);
+  H.cast('op:Lightning Bolt', { aim: 'op2:Grizzly Bears', keepTurn: true }); H.settle();
+  check('op2 Bears died, me still 37', !H.bf('op2').some(n => /^Grizzly Bears/.test(n)) && g.you.life === 37, [H.bf('op2'), g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Blood of the Martyr, a person who declines: the Bolt kills my Bears, my life stays 40', () => {
+  const H = mk({ me: ['Blood of the Martyr', 'Grizzly Bears'], op: ['Lightning Bolt'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Grizzly Bears'); H.ans.may = false;
+  H.cast('me:Blood of the Martyr', { pool: ['W', 'W', 'W'] }); H.settle();
+  H.cast('op:Lightning Bolt', { aim: 'me:Grizzly Bears', keepTurn: true }); H.settle();
+  check('Bears dead, me 40, asked', !H.bf('me').some(n => /^Grizzly Bears/.test(n)) && g.you.life === 40 && H.asked.some(q => /dealt to you instead/.test(q)), [H.bf('me'), g.you.life, H.asked]);
+});
+row('Blood of the Martyr, a person who accepts: Bears live, me 37; the next turn the shield is gone', () => {
+  const H = mk({ me: ['Blood of the Martyr', 'Grizzly Bears'], op: ['Lightning Bolt', 'Lightning Bolt'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Grizzly Bears'); H.ans.may = true;
+  H.cast('me:Blood of the Martyr', { pool: ['W', 'W', 'W'] }); H.settle();
+  H.cast('op:Lightning Bolt', { aim: 'me:Grizzly Bears', keepTurn: true }); H.settle();
+  check('Bears alive, me 37', H.bf('me').some(n => /^Grizzly Bears/.test(n)) && g.you.life === 37, [H.bf('me'), g.you.life]);
+  H.turn('op', { main1: () => {} }); H.cast('op:Lightning Bolt', { aim: 'me:Grizzly Bears', keepTurn: true }); H.settle();
+  check('next turn: Bears die, me 37', !H.bf('me').some(n => /^Grizzly Bears/.test(n)) && g.you.life === 37, [H.bf('me'), g.you.life]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -283,6 +283,13 @@ function readSentence(s0, rest) {
     if (out.redirect === 'host_ctl' && m[4] === 'its controller' && out.from && out.from.target) out.redirect = 'source_ctl';
     return noTail() ? out : null;
   }
+  // T326 (Blood of the Martyr): "if damage would be dealt to any creature, you may have that damage dealt to you instead" (the shield's
+  // maker chooses for each damage event: prevent.js rd.may on a redirect)
+  if ((m = /^if damage would be dealt to (any creature|a creature you control), you may have that damage dealt to (you) instead$/.exec(s))) {
+    out.redirect = 'you'; out.may = true;
+    if (!setTo(m[1] === 'any creature' ? 'creatures' : 'creatures you control')) return fail();
+    return noTail() ? out : null;
+  }
   if ((m = /^the next (\w+) damage that would be dealt to (.+?) is dealt to (.+?) instead$/.exec(s))) {
     out.pool = true; out.amount = num(m[1]) != null ? num(m[1]) : m[1] === 'x' ? 'x' : undefined; out.redirect = readRedirect(m[3]); if (/ you control$/.test(m[3])) out.redirectYou = true;
     if (out.amount === undefined || !out.redirect || !setTo(m[2])) return fail();

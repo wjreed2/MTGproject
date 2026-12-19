@@ -281,6 +281,12 @@ function apply(g, n, src, rec, info) {
     if (rd.redirect) {
       const to = redirectTo(g, sh, src, rec);
       if (!to || !(take > 0) || (to.obj && to.obj === rec.obj) || (to.pl && to.pl === rec.pl)) continue;
+      // T326 (Blood of the Martyr: "you may have that damage dealt to you instead"): the shield's maker chooses; the AI takes it only to
+      // save a creature of its own the damage would kill, with life to spare (a person is asked)
+      if (rd.may) { const ctl = sh.h, o = rec.obj, oh = o && (o.home || g), left = o && oh && oh.chars(o) ? oh.chars(o).toughness - (o.damage || 0) : 0;
+        const ai = !!ctl && !!o && oh === ctl && take >= left && ctl.you.life - take >= 10;
+        const yes = peek ? ai : ctl && ctl.isHuman && ctl.pilot && ctl.pilot.chooseMay ? !!ctl.pilot.chooseMay(ctl, {}, `have the ${take} damage to ${nameOf(g, rec)} dealt to you instead${sh.obj && sh.obj.def ? ' (' + sh.obj.def.name + ')' : ''}`) : ai;
+        if (!yes) continue; }
       if (peek) { n -= take; continue; }
       used(sh, take);
       g.note(`    ${take} damage to ${nameOf(g, rec)} is dealt to ${nameOf(g, to)} instead${sh.obj && sh.obj.def ? ' (' + sh.obj.def.name + ')' : ''}`);
