@@ -5544,6 +5544,24 @@ row("Omo, Queen of Vesuva: enters: my Plains and Gray Ogre get everything counte
   check('the Ogre is every creature type', ['ogre', 'zombie', 'elf'].every(t => F_sub(g, go, t)), ['ogre', 'zombie', 'elf'].map(t => F_sub(g, go, t)));
   check('no gaps', !H.skips().length, H.skips());
 });
+console.log("Hogaak, Arisen Necropolis: you can't spend mana to cast it; convoke, delve; you may cast it from your graveyard");
+row("Hogaak, Arisen Necropolis: seven mana alone can't cast it; five graveyard cards delved and a black and a green creature convoked cast it from the graveyard", () => {
+  const H = mk({ me: ['Hogaak, Arisen Necropolis', 'Lightning Bolt', 'Lightning Bolt', 'Lightning Bolt', 'Lightning Bolt', 'Lightning Bolt', 'Vampire Nighthawk', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const hk = H.put('me:Hogaak, Arisen Necropolis', 'graveyard');
+  H.t.active = g; g.phase = 'main1';
+  g.you.pool.length = 0; g.you.pool.push('B', 'G', 'C', 'C', 'C', 'C', 'C');
+  const opt = () => g.castFromOptions().find(x => x.obj === hk);
+  check('mana alone: not offered', !opt(), !!opt());
+  g.you.pool.length = 0;
+  const bolts = [0, 1, 2, 3, 4].map(() => H.put('me:Lightning Bolt', 'graveyard'));
+  const vn = H.put('me:Vampire Nighthawk'), le = H.put('me:Llanowar Elves');
+  const o1 = opt();
+  check('five cards to delve and a black and a green creature: offered', !!o1, !!o1);
+  if (o1) { if (o1.mark) o1.mark(); g.cast(hk, o1.info); } H.settle();
+  check('Hogaak on the battlefield; the Bolts exiled; both creatures tapped', hk.zone === 'battlefield' && bolts.every(b => b.zone === 'exile') && vn.tapped && le.tapped, [hk.zone, bolts.map(b => b.zone), vn.tapped, le.tapped, H.log(/Hogaak|delve|convoke/i, 8)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

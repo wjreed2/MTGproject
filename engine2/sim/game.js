@@ -7216,6 +7216,16 @@ class Game {
     // e2 (Water Whip): a waterbend additional cost: idle artifacts and creatures (Game#waterHelpers) each pay {1} of its share,
     // tapped with the cost (kept apart from convoke, like improvise's)
     if (wbN > 0 && cost.generic > 0) { const avail = this.waterHelpers(obj).filter(o => !convoke.includes(o)), t = avail.slice(0, Math.min(wbN, cost.generic)); convoke = convoke.concat(t); improvised = improvised.concat(t); cost.generic -= t.length; }
+    // e2 (read/restriction.js 'no_mana', Hogaak): no mana may pay: convoke (any untapped creature, a coloured symbol by one of that
+    // colour) and delve must pay the whole cost, else it can't be cast
+    if ((d.restrictions || []).some(r => { const rd = RS.cardRead(r, d); return rd && rd.form === 'no_mana'; })) {
+      if (payKw.convoke) {
+        const more = this.bf.filter(o => this.isCreature(o) && !o.tapped && !convoke.includes(o)).sort((a, b) => (b.sick ? 1 : 0) - (a.sick ? 1 : 0));
+        for (let i = cost.pips.length - 1; i >= 0; i--) { const c = more.find(o => !convoke.includes(o) && String(cost.pips[i]).split('').some(ch => (o.def.colors || []).includes(ch))); if (c) { convoke.push(c); convokePips.push(cost.pips.splice(i, 1)[0]); } }
+        while (cost.generic > 0) { const c = more.find(o => !convoke.includes(o)); if (!c) break; convoke.push(c); cost.generic--; }
+      }
+      if (cost.generic > 0 || cost.pips.length || (cost.phy && cost.phy.length) || (cost.two && cost.two.length)) return null;
+    }
     this.lifePips(cost);   // T105 (K'rrik)
     if (cost.phy && cost.phy.length) { const c2 = this.phyChoice(cost, obj, c => this.planPay(c, obj)); if (!c2) return null; Object.assign(cost, c2); }
     let plan = this.planPay(cost, obj);

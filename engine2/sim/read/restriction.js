@@ -2159,6 +2159,9 @@ function cardRead(r, def) {
   // T214: "You may cast this card from your graveyard, but not from anywhere else." (Haakon): the graveyard cast is read/cost.js
   // castSelf's; this entry forbids every other zone (Game#castable 'only_from')
   if (/^you may cast this card from your graveyard, but not from anywhere else\.?$/i.test(String(r.text || '').trim())) { const rd = { key, k, form: 'only_from', zones: ['graveyard'] }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
+  // e2 (Hogaak, Arisen Necropolis): "You can't spend mana to cast this spell.": only what convoke, delve and the like pay may pay its
+  // cost (Game#castable noMana)
+  if (/^you can'?t spend mana to cast this spell\.?$/i.test(String(r.text || '').trim())) { const rd = { key, k, form: 'no_mana' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
   // T248: "Activate only once each turn." filed as an entry beside "Crew N. Activate only once each turn." (Luxurious Locomotive):
   // the crew keyword's own reading holds it (read/keyword.js crew once; Game#crew crewActKey)
   if (k === 'other' && /^activate only once each turn\.?$/i.test(String(r.text || '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has('crew')) { let ck = null; try { ck = require('./keyword').kw1(def, 'crew'); } catch (_) { ck = null; } if (ck && ck.once && !ck.unread) { const rd = { key, k, form: 'by', by: 'keyword:crew' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; } }
