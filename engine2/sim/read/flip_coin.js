@@ -57,7 +57,7 @@ function read(e, a, def) {
 function parse(def) {
   if (!def) return def;
   const { listOf } = require('./clauses');
-  def.coinThumb = false; def.coinFirstHeads = false;
+  def.coinThumb = false; if (def.coinFirstHeads) def.coinFirstHeads = false;   // (no new key on every card: the lock's reading signatures)
   for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
     for (const e of listOf(a.effects, [])) if (e.op === 'flip_coin') { const rd = read(e, a, def); if (rd && rd.form === 'thumb') def.coinThumb = true; if (rd && rd.form === 'first_heads') def.coinFirstHeads = true; }
