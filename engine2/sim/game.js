@@ -8797,7 +8797,8 @@ class Game {
       // permanents of yours that have such counters (rd.counter.from); "a" / "another" takes them all from one, "among" from any.
       const ok = k => rc.kinds ? rc.kinds.includes(k) : rc.kind === 'any' || k === rc.kind;
       const per = o => Object.entries(o.counters || {}).filter(([k, n]) => n > 0 && ok(k)).reduce((s, [, n]) => s + n, 0);
-      const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (!rc.from.another || o !== obj) && RA.fits(this, F, rc.from.f, o) && per(o) > 0);
+      const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (!rc.from.another || o !== obj) && RA.fits(this, F, rc.from.f, o) && per(o) > 0)
+        .concat(rc.from.suspended ? this.you.exile.filter(o => this.suspendedNow(o) && !(o.home && o.home !== this) && per(o) > 0) : []);   // T326 (Rift Elemental): "or suspended card you own"
       const most = rc.from.among ? cands.reduce((s, o) => s + per(o), 0) : Math.max(0, ...cands.map(per));
       const n = rc.x || rc.oneOrMore ? (x > 0 ? x : most) : rc.n;   // T324: "one or more": the AI all of them; the person picks (activate)
       if (!(n >= 1) || n > most) return null;
@@ -9384,10 +9385,12 @@ class Game {
         // and "Remove X counters from an artifact or creature you control" (Moxite Refinery): X chosen as it is paid, the X of the effect
         if ((rc.oneOrMore || rc.xFrom) && this.isHuman && rc.most > 1 && this.pilot.chooseNumber) { const k = +this.pilot.chooseNumber(this, obj, 1, rc.most); if (Number.isFinite(k) && k >= 1 && k <= rc.most) { rc.n = k; if (rc.xFrom) info.x = k; } }
         let plan = (this.pilot.chooseCostCounters ? this.pilot.chooseCostCounters(this, rc, obj) : null) || [];
-        plan = plan.filter(([o, k, m]) => rc.cands.includes(o) && o.zone === 'battlefield' && ok(k) && m > 0 && ((o.counters || {})[k] || 0) >= m);
+        plan = plan.filter(([o, k, m]) => rc.cands.includes(o) && (o.zone === 'battlefield' || (rc.from.suspended && o.zone === 'exile')) && ok(k) && m > 0 && ((o.counters || {})[k] || 0) >= m);
         const got = plan.reduce((s, p) => s + p[2], 0);
         if (got !== rc.n || (!rc.from.among && new Set(plan.map(p => p[0])).size > 1)) plan = RA.counterPlan(rc);   // (a pick that does not pay it: the default)
-        for (const [o, k, m] of plan) { o.counters[k] -= m; this.note(`    removes ${m} ${k} counter${m === 1 ? '' : 's'} from ${o.def.name}`); }
+        for (const [o, k, m] of plan) { o.counters[k] -= m; this.note(`    removes ${m} ${k} counter${m === 1 ? '' : 's'} from ${o.def.name}${o.zone === 'exile' ? ' (suspended)' : ''}`);
+          // (T326 Rift Elemental: a suspended card's last time counter: suspend's cast trigger, 702.62a)
+          if (o.zone === 'exile' && k === 'time' && o.counters.time === 0 && this.hasSuspend(o)) this.queueDelayed(o, `${o.def.name} (suspend): the last time counter is removed`, { run: () => this.suspendCast(o) }); }
         if (plan.length) this.dirty();
       }
       else {

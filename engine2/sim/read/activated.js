@@ -321,6 +321,9 @@ function counterCost(spec, selfName) {
     if (!(w === 'it' || w === '~' || w === 'this' || /^this [a-z]+$/.test(w) || (nm && (w === nm || w === first || w === short)))) {
       // (P11b) "from a creature you control", "from among creatures you control", "from another permanent you control": the
       // counters are removed from other permanents of yours (rd.counter.from { f, another, among }); the rest of the words as below.
+      // T326 (Rift Elemental): "from a permanent you control or suspended card you own": also a suspended card of yours in exile (Game#counterPay)
+      { const sm = /^an? ([a-z ]+?) you control or suspended card you own$/.exec(w); const sf = sm && filterWords(sm[1]);
+        if (sm && sf && !sf.kw) { const r = counterCost(s.slice(0, from.index), selfName); if (!r.unread && !r.energy && !r.all) return Object.assign(r, { from: { f: sf, another: false, among: false, suspended: true } }); } }
       const o = /^(?:(an?|another) |among (other )?)(.+?) you control$/.exec(w);
       const f = o && filterWords(o[3].replace(/,\s*and\s+/g, ', ').replace(/^other /, ''));
       if (!o || !f || f.kw) return { unread: 'remove counters from ' + w };

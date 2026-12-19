@@ -22856,5 +22856,23 @@ row("Darigaaz dies: exiled with 3 egg counters; my upkeeps take them off (op's d
   check('the third: Darigaaz is back on the battlefield', g.bf.some(x => x.def.name === 'Darigaaz Reincarnated'), [dg.zone, H.bf('me'), H.log(/Darigaaz/, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Rift Elemental: "{1}{R}, Remove a time counter from a permanent you control or suspended card you own: This creature gets +2/+0 until
+// end of turn." (read/activated.js counter from.suspended; Game#counterPay; the last time counter off a suspended card casts it, 702.62a))
+console.log("Rift Elemental: pays with the last time counter of a suspended Lotus Bloom: +2/+0, and Lotus Bloom comes off suspend");
+row("Rift Elemental: Lotus Bloom suspended with 1 time counter: activate: Rift Elemental 3/1, Lotus Bloom cast onto the battlefield", () => {
+  const H = mk({ me: ['Rift Elemental', 'Lotus Bloom'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const re = H.put('me:Rift Elemental'); const lb = H.put('me:Lotus Bloom', 'exile'); lb.counters = { time: 1 }; H.settle();
+  check('Lotus Bloom is suspended', g.suspendedNow(lb), [lb.zone, lb.counters]);
+  H.activate('me:Rift Elemental', 0, { keepTurn: true, pool: ['R', 'C'] }); H.settle();
+  check('Rift Elemental 3/1', H.pt('me:Rift Elemental') === '3/1', [H.pt('me:Rift Elemental'), H.log(/Rift|Lotus/, 8)]);
+  check('Lotus Bloom came off suspend onto the battlefield', g.bf.some(x => x.def.name === 'Lotus Bloom'), [lb.zone, H.bf('me'), H.log(/Lotus/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Rift Elemental: no time counters anywhere: the ability can't be activated", () => {
+  const H = mk({ me: ['Rift Elemental'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const re = H.put('me:Rift Elemental'); H.settle();
+  const rec = re.def.activated[0];
+  check('not payable', !g.counterPay(re, require('../engine2/sim/read/activated').read(rec.a, re.def).counter), [require('../engine2/sim/read/activated').read(rec.a, re.def).counter]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
