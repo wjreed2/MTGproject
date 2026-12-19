@@ -5516,6 +5516,21 @@ row("Unexplained Absence: op's Hill Giant and op2's Craw Wurm exiled; op and op2
   check('the cloaked card is a 2/2 with ward', !!c && o.chars(c).power === 2 && o.chars(c).toughness === 2 && o.hasKw(c, 'ward'), c && [o.chars(c).power, o.chars(c).toughness, o.hasKw(c, 'ward')]);
   check('no gaps', !H.skips().length, H.skips());
 });
+console.log("Grimoire of the Dead: {T}, remove three study counters and sacrifice it: put all creature cards from all graveyards onto the battlefield under my control; they're black Zombies");
+row("Grimoire of the Dead: three counters: my Gray Ogre, op's Hill Giant and op2's Craw Wurm return under my control as black Zombies; Lightning Bolt stays", () => {
+  const H = mk({ me: ['Grimoire of the Dead', 'Gray Ogre', 'Lightning Bolt'], op: ['Hill Giant'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const gr = H.put('me:Grimoire of the Dead'); gr.sick = false; gr.counters = Object.assign({}, gr.counters, { study: 3 });
+  const go = H.put('me:Gray Ogre', 'graveyard'), lb = H.put('me:Lightning Bolt', 'graveyard'), hg = H.put('op:Hill Giant', 'graveyard'), cw = H.put('op2:Craw Wurm', 'graveyard');
+  H.t.active = g; g.phase = 'main1';
+  H.activate('me:Grimoire of the Dead', 1); H.settle();
+  check('Grimoire sacrificed', gr.zone === 'graveyard', [gr.zone, H.log(/Grimoire|onto the battlefield|return/i, 8)]);
+  const back = ['Gray Ogre', 'Hill Giant', 'Craw Wurm'].map(n => g.bf.find(x => x.def.name === n));   // (op's and op2's cards are mine now: borrowed objects)
+  check('all three creatures on my battlefield; the Bolt stays', back.every(Boolean) && lb.zone === 'graveyard' && !o.you.graveyard.length && !o2.you.graveyard.length, [g.bf.map(x => x.def.name), lb.zone, o.you.graveyard.length, o2.you.graveyard.length]);
+  const z = x => !!x && (x.def.colors || []).includes('B') && F_sub(g, x, 'zombie');
+  check('each is a black Zombie', back.every(z), back.map(x => x && [x.def.colors, F_sub(g, x, 'zombie')]));
+  check('no gaps', !H.skips().length, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

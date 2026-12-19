@@ -407,6 +407,9 @@ function readAbility(a, def) {
     // e2 (Fang, Roku's Companion): "… return this card to the battlefield under your control. He's a Spirit in addition to his other
     // types.": the returned card's added subtype is the reanimate's (read/reanimate.js addSub)
     if (/\breturn this card to the battlefield under your control\. (?:he|she)'?s an? [a-z]+ in addition to (?:his|her) other types\.?$/.test(lc(a.text || '').trim()) && (a.effects || []).some(x => x && x.op === 'reanimate')) { put(e, { form: 'by', by: 'reanimate', _t: (a.text || '').length }); continue; }
+    // e2 (Grimoire of the Dead): "… onto the battlefield under your control. They're black Zombies in addition to their other colors and
+    // types.": the returned cards' added colour and subtype are the reanimate's (read/reanimate.js addColour/addSub)
+    if (/\.\s*they'?re (?:white|blue|black|red|green) [a-z]+s in addition to their other colou?rs and types\.?$/.test(lc(a.text || '').trim()) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; let r = null; try { r = require('./reanimate').read(x, a, def); } catch (_) {} return !!(r && r.addColour && r.addSub); })) { put(e, { form: 'by', by: 'reanimate', _t: (a.text || '').length }); continue; }
     // e2 (Displaced Dinosaurs): "As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its
     // other types": a replacement on the entering permanent (Game#move enteringBecomes, module enteringBecomes below)
     if (enteringBecomes(a.text)) { put(e, { form: 'by', by: 'entering_becomes', _t: (a.text || '').length }); continue; }
