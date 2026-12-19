@@ -254,6 +254,7 @@ function modeCount(g, e, ctx) {
   if (rd.diffPlayer) { const ps = diffPlayers(g, e, ctx).length; max = Math.min(max, ps); if (min > max) min = max; }
   if (rd.may) min = 0;   // "you may choose two": none, or the count (pickModes fills one alone up to it)
   // T326 day B: "Choose X." (read/modal.js xExact): exactly X, X as the spell was cast (107.3m); a mode once each without repeat
+  if (rd.maxPaid) max = Math.min(n, Math.max(0, (ctx && ctx.amount) | 0));   // e2 (Tranquil Frillback): up to the times paid
   if (rd.xExact) { const x = Math.max(0, (ctx && (ctx.x ?? (ctx.src && ctx.src.xPaid))) || 0); min = max = rd.repeat ? x : Math.min(n, x); }
   return { min: Math.min(min, max), max, free };
 }
@@ -867,6 +868,7 @@ function announce(g, list, ctx) {
           if (rd.form === 'by' && rd.first) { ctx.announced.add(e); walk([].concat(e.modes.options[0]), depth + 1); continue; }
           // T198: "target opponent faces a villainous choice" (Great Intelligence's Plan): that opponent is the spell's target, chosen
           // now (601.2c); the options are chosen by them as it resolves, "they" in them being that player
+          if (rd.maxPaid && !(ctx.amount > 0)) continue;   // e2 (Tranquil Frillback): chosen by the reflexive step, once the times paid are known
           if (rd.form === 'kw_counter_on_it') { ctx.announced.add(e); continue; }   // e2 (Elspeth Resplendent): no modes, no target of its own (the kind is chosen as it resolves)
           if (rd.form === 'damnation') { chosenPlayer(g, e, ctx); ctx.announced.add(e); continue; }   // T326 (Choice of Damnations): the target opponent, now; the rest as it resolves
           if (rd.form === 'villain' && rd.faces === 'target') { const pk = chosenPlayer(g, e, ctx); for (const o of e.modes.options) for (const x of [].concat(o)) if (x && x.target && /^target_(?:opponent|player)$/.test(x.target.who || '')) { (ctx.tpPick = ctx.tpPick || new Map()).set(x, pk); ctx.announced.add(x); } ctx.announced.add(e); continue; }
@@ -1595,6 +1597,15 @@ function moveFrom(g, e, ctx) {
   ctx.moved = { bundle, from };
   return true;
 }
+/** A time counter added to ('add') or removed from ('remove') a suspended card or a permanent; the last one off a suspended card
+ *  casts it (702.62a). Time travel (701.55a) and Jhoira's Timebug (read/put_counter.js 'time_one'). */
+function timeStep(g, o, c) {
+  if (c === 'add') { if (o.zone === 'exile') o.counters.time++; else g.addCounter(o, 'time', 1, { by: g }); g.note(`    ${o.def.name}: a time counter is added`); return true; }
+  if (c !== 'remove') return false;
+  if (o.zone === 'exile') { o.counters.time--; g.note(`    ${o.def.name}: a time counter is removed (${o.counters.time} left)`); if (o.counters.time === 0) g.queueDelayed(o, `${o.def.name} (suspend): the last time counter is removed`, { run: () => g.suspendCast(o) }); }
+  else { g.addCounter(o, 'time', -1, { by: g }); g.note(`    ${o.def.name}: a time counter is removed`); }
+  return true;
+}
 /** rd.form 'another_kind': a counter of a kind already on the permanent (or player) — see read/put_counter.js. */
 function anotherKind(g, e, ctx, rd, by) {
   const f = (e.target && e.target.object) || { types: ['permanent'] };
@@ -1776,6 +1787,8 @@ function ownTargets(g, e, ctx, opts) {
   if (f && /\b(equipped|enchanted) (creature|permanent)\b/i.test(f.text || '')) return untargeted(ctx.src && ctx.src.attachedTo ? [ctx.src.attachedTo] : []);
   // T326: the data's note "that creature (the blocker)" in a becomes-blocked trigger (Extraction Integrant's grant): the creature
   // blocking it (block-events.js instances: evt.other), not the trigger's own creature
+  // e2 (Mirror Shield's grant): "that creature (the other creature)" in a block-pair trigger: the other creature of the pair (evt.other)
+  if (f && /^that creature \(the other creature\)$/i.test(String(f.text || '').trim()) && ctx.evt && /^(?:block|becomes_blocked)$/.test(ctx.evt.event || '')) return untargeted(ctx.evt.other && ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : []);
   if (f && /^that creature \(the blocker\)$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.event === 'becomes_blocked') return untargeted(ctx.evt.other && ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : []);
   // "…on the creature that entered" (Tribute to the World Tree): the trigger's own creature, not a target.
   if (f && /^the (creature|permanent|artifact|land) that entered$/i.test(String(f.text || '').trim())) return untargeted(ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? [ctx.evt.obj] : []);
@@ -1805,6 +1818,9 @@ function ownTargets(g, e, ctx, opts) {
     const n = Math.min(e.target.n_targets, cands.length);
     return (g.pilot.chooseCreatures(g, cands, n, e.op === 'put_counter' ? 'counters' : 'pump', ctx) || []).filter(o => cands.includes(o)).slice(0, n);
   }
+  // e2 (Earthshape): an untargeted group whose words name what an earlier step of this resolution made ("each creature you control
+  // with power less than or equal to that land's power", ctx.earthLand): decided as this step resolves, not on announcement
+  if (f && !isTargeted(e) && /\bthat land'?s power\b/i.test(String(f.text || ''))) { if (ctx.announcing) return []; return pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj)); }
   return chosen(g, e, ctx, () => {
     // "Put … counters on target creature" with no controller named (opts.anyController): any creature on the table is a legal
     // target (115.1); the person is offered all of them. The AI still picks among its own.
@@ -3077,6 +3093,14 @@ const OPS = {
       if (ctx.announcing) return false;
       (g.nextCastReturn = (g.nextCastReturn || []).filter(w => w.key === g.turnKey)).push({ key: g.turnKey, types: rd.types, fromHand: rd.fromHand, src: (ctx.src && ctx.src.def.name) || '' });
       g.note(`    the next time ${g.name} casts ${rd.types.join(' or ')} spell${rd.fromHand ? ' from hand' : ''} this turn, it returns to hand as it resolves`); return true;
+    }
+    if (rd.form === 'dmg_one') {   // e2 (read/bounce.js, Kaito, Dancing Shadow): one of the creatures that dealt that combat damage, if you like
+      if (ctx.announcing) return false;
+      const cs = [...new Set(((ctx.evt && ctx.evt.records) || []).map(r => r.src))].filter(o => o && o.zone === 'battlefield' && g.bf.includes(o) && g.isCreature(o));
+      if (!cs.length) return false;
+      const pick = ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cs, 1, 'bounce') : g.pilot.chooseCards(g, cs, 1, 'bounce')) || []).find(o => cs.includes(o));
+      if (!pick) return false;
+      g.note(`    returns ${pick.def.name} to its owner's hand`); g.move(pick, 'hand'); return true;
     }
     if (rd.form === 'self_spell') { if (ctx.announcing) return false; if (ctx.spell && ctx.src && ctx.src.zone === 'stack') { ctx.selfHand = true; return true; } return false; }   // T326 (Research the Deep): Game#resolve
     // T326 (read/bounce.js eachKeeps, Consuming Tide): each player, in turn order, keeps one of their own of the kind, their own
@@ -6148,6 +6172,15 @@ const OPS = {
     // "Another counter of that kind" — a kind already there (Dathon, Maulfist Revolutionary, Animation Module, Quarry Hauler,
     // Clockspinning, Aven Courier, Contractual Safeguard, Exotic Pets).
     if (rd.form === 'another_kind') return anotherKind(g, e, ctx, rd, by);
+    // e2 (Jhoira's Timebug): "Choose target permanent you control or suspended card you own. If that permanent or card has a time
+    // counter on it, you may remove a time counter from it or put another time counter on it." (timeStep; pilot.chooseTimeTravel)
+    if (rd.form === 'time_one') {
+      const items = () => g.you.exile.filter(o => g.suspendedNow(o)).concat(g.bf.filter(o => (o.home || g) === g && o.zone === 'battlefield' && (o.counters || {}).time > 0 && legalTarget(g, o, ctx)));
+      const o = chosen(g, e, ctx, () => { const c = items(); return c.length ? ((g.pilot.chooseCards ? g.pilot.chooseCards(g, c, 1, 'time') : null) || []).filter(x => c.includes(x)).slice(0, 1).concat(c).slice(0, 1) : []; })[0];
+      if (ctx.announcing) return false;
+      if (!o || !(o.zone === 'exile' ? g.suspendedNow(o) : o.zone === 'battlefield' && (o.counters || {}).time > 0)) return false;
+      const ok = timeStep(g, o, g.pilot.chooseTimeTravel ? g.pilot.chooseTimeTravel(g, o, ctx.src) : null); if (ok) g.dirty(); return ok;
+    }
     // T39: "with one fewer <kind> counter on it" (read/put_counter.js fewer): the return before this put them on as it entered
     // (withCountersOf); with no return, there is nothing to put them on
     if (rd.fewer) { if (ctx.announcing) return false; const ew = ctx.enteredWith && ctx.enteredWith.e === e ? ctx.enteredWith : null; if (ew) ctx.enteredWith = null; return !!ew && ew.objs.some(o => o.zone === 'battlefield' && ((o.counters || {})[ew.kind] || 0) > 0); }
@@ -6604,15 +6637,7 @@ const OPS = {
       if (ctx.announcing) return false;
       const items = g.you.exile.filter(o => g.suspendedNow(o)).concat(g.bf.filter(o => (o.home || g) === g && o.zone === 'battlefield' && (o.counters || {}).time > 0));
       let any = false;
-      for (const o of items) {
-        const c = g.pilot.chooseTimeTravel ? g.pilot.chooseTimeTravel(g, o, ctx.src) : null;
-        if (c === 'add') { if (o.zone === 'exile') o.counters.time++; else g.addCounter(o, 'time', 1, { by: g }); g.note(`    ${o.def.name}: a time counter is added`); any = true; }
-        else if (c === 'remove') {
-          if (o.zone === 'exile') { o.counters.time--; g.note(`    ${o.def.name}: a time counter is removed (${o.counters.time} left)`); if (o.counters.time === 0) g.queueDelayed(o, `${o.def.name} (suspend): the last time counter is removed`, { run: () => g.suspendCast(o) }); }
-          else { g.addCounter(o, 'time', -1, { by: g }); g.note(`    ${o.def.name}: a time counter is removed`); }
-          any = true;
-        }
-      }
+      for (const o of items) any = timeStep(g, o, g.pilot.chooseTimeTravel ? g.pilot.chooseTimeTravel(g, o, ctx.src) : null) || any;
       if (any) g.dirty();
       return any;
     }
@@ -7312,6 +7337,15 @@ const OPS = {
     if (rd.form === 'solve') { if (ctx.announcing) return false; if (!src || src.zone !== 'battlefield' || src.solved) return false; src.solved = true; g.dirty(); g.note(`    ${src.def.name} is solved`); return true; }   // e2 (the Cases, 719.3b)
     if (rd.form === 'ct') return shapeOp(g, e, ctx, rd.ct);       // P23c: a type change filed as transform_flip (read/transform_flip.js)
     if (e.rdPrep) return ctx.announcing ? false : prepareSelf(g, ctx);   // T8: "this creature becomes prepared" filed as transform_flip (read/keyword.js SPECIAL.prepared)
+    // e2 (Ghostly Dancers): "unlock a locked door of a Room you control": one of your Rooms with a locked door, unlocked without paying (709.5; Game#unlock free)
+    if (rd.form === 'by' && rd.by === 'rooms' && /^unlock a locked door of a room you control\.?$/i.test(String(e.text || '').trim())) {
+      if (ctx.announcing) return false;
+      const rs = g.bf.filter(o => o.def.isRoom && !o.unlocked && !(o.frontDef && !o.frontDef.isRoom) && (o.frontDef || o.def.backDef));
+      if (!rs.length) return false;
+      const o = ((g.pilot.chooseCards ? g.pilot.chooseCards(g, rs, 1, 'unlock') : null) || []).find(x => rs.includes(x)) || rs[0];
+      g.unlock({ obj: o, locked: o.frontDef ? o.frontDef : o.def.backDef, free: true });
+      return true;
+    }
     if (rd.form === 'by') return ctx.announcing ? false : (rd.by === 'daynight' || rd.by === 'keyword' || rd.by === 'rooms' || rd.by === 'reanimate') ? false : skip(g, ctx, 'transform_flip (' + rd.by + ') not modelled');   // (T326 'reanimate': the return before it puts it back transformed, Vengeful Strangler)
     if (rd.form === 'daynight') { if (ctx.announcing || !g.table) return false; g.table.setDayNight(rd.day ? 'day' : 'night'); return true; }
     const sc = rd.scope || {};
@@ -10041,7 +10075,10 @@ const OPS = {
       const tp = rd.attackAt === 'tgt_opp' ? chosenPlayer(g, e, ctx, () => { const ob = o || [].concat((ctx.picked && ctx.picked.get(e)) || [])[0], c = ob && (ob.home || g); const p = g.livingOpps().filter(q => q.game !== c && !q.game.playerHexproof(g)).sort((a, b) => a.life - b.life)[0]; return p ? { opp: p } : null; }) : null;
       if (ctx.announcing || !o || o.zone !== 'battlefield') return false;
       const h = o.home || g, opps = h.livingOpps();
-      const at = rd.attackAt === 'you' ? g : rd.attackAt === 'tgt_opp' ? (tp && tp.opp && !tp.opp.dead ? tp.opp.game : null) : rd.attackAt === 'that' ? ((thatOppOf(g, ctx) || {}).game || null) : (randomPick(g, opps, 1)[0] || {}).game;
+      // e2 (Territorial Hellkite, rd.notLast): not a player it attacked during its controller's last combat (Game#combatPhase o.lastAtk)
+      const pool = rd.notLast ? opps.filter(q => !(o.lastAtk && o.lastAtk.n === (h.combatsBegun || 0) - 1 && o.lastAtk.games.includes(q.game || q))) : opps;
+      if (rd.notLast && !pool.length) { g.note(`    ${o.def.name}: no opponent it didn't attack during the last combat`); return false; }
+      const at = rd.attackAt === 'you' ? g : rd.attackAt === 'tgt_opp' ? (tp && tp.opp && !tp.opp.dead ? tp.opp.game : null) : rd.attackAt === 'that' ? ((thatOppOf(g, ctx) || {}).game || null) : (randomPick(g, pool, 1)[0] || {}).game;
       if (!at || at === h) { g.note(`    ${o.def.name} cannot attack ${at ? 'its own controller' : 'that player'}: no requirement`); return !!at; }
       // "until the end of your next turn" (rd.untilNext): every combat until g's next turn ends (Game#attackAtNow: a.endSeq)
       o.attackAt = rd.untilNext ? { game: at, by: ctx.src ? ctx.src.def.name : '', until: g, endSeq: (g.turnSeq || 0) + 1 } : { game: at, key: g.table.turnId(), combat: rd.attackCombat ? (h.combatsBegun || 0) : null, by: ctx.src ? ctx.src.def.name : '' };
@@ -10306,6 +10343,8 @@ const OPS = {
     if (rd.form === 'kw' && rd.unread && /^must attack a player other than you: /.test(rd.unread)) return ctx.announcing ? false : skip(g, ctx, 'restriction (' + rd.k + ') not read: ' + String(rd.unread).slice(0, 70));   // T288 (read/restriction.js: "… attacks a player other than you if able")
     if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban', 'loss_ban', 'land_ban', 'act_ban', 'cast_cap', 'search_ban'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
     if (rd.form === 'pw_twice') { if (ctx.announcing) return false; g.pwTwiceKey = g.loyKey(); g.note('    loyalty abilities may be activated twice this turn'); return true; }   // T18 (Game#loyaltyOptions)
+    // e2 (Kaito, Dancing Shadow): "you may activate loyalty abilities of Kaito twice this turn rather than only once": this planeswalker only (Game#loyaltyOptions obj.used.pwMore)
+    if (rd.form === 'pw_twice_self') { if (ctx.announcing) return false; const o = ctx.src; if (!o || o.zone !== 'battlefield' || !o.def.isPlaneswalker) return false; const lk = g.loyKey(); o.used = o.used || {}; if (!(o.used.pwMore && o.used.pwMore.key === lk && o.used.pwMore.n >= 1)) o.used.pwMore = { key: lk, n: 1 }; g.note(`    ${o.def.name}'s loyalty abilities may be activated twice this turn`); return true; }
     // A form that needs what the ability did before (a vow counter, a countered ability, removed attackers) and found none.
     if (rd.form) return false;
     if (rd.unread && !ctx.announcing) return skip(g, ctx, 'restriction (' + rd.k + ') not read: ' + String(rd.unread).slice(0, 70));
@@ -10527,6 +10566,18 @@ const OPS = {
         if (!yes) { act.note(`    ${act.name} declines to end the turn`); return false; } }
       g.table.endTurnReq = { by: g }; ctx.selfExile = true;
       g.note('    ends the turn');
+      return true;
+    }
+    // e2 (Fatespinner): that player chooses one of the steps or phases; they skip each instance of it this turn (Game#skipThis). The
+    // AI gives up what costs it least: combat with nothing ready to attack, else the draw step, else combat
+    if (rd.form === 'chosen') {
+      if (ctx.announcing) return false;
+      const p = thatOppOf(g, ctx), h = p && !p.dead && p.game; if (!h) return false;
+      let pick = h.pilot && h.pilot.chooseSkipStep ? h.pilot.chooseSkipStep(h, rd.steps.slice(), ctx) : null;
+      if (!rd.steps.includes(pick)) { const ready = h.bf.some(o => h.isCreature(o) && !o.tapped && (!o.sick || (h.hasKw && h.hasKw(o, 'haste'))));
+        pick = !ready && rd.steps.includes('combat') ? 'combat' : rd.steps.includes('draw') ? 'draw' : rd.steps.includes('combat') ? 'combat' : rd.steps[0]; }
+      h.skipThis = { k: h.turnKey, step: pick };
+      g.note(`    ${h.name} chooses the ${pick === 'main' ? 'main phase' : pick === 'combat' ? 'combat phase' : pick + ' step'}: skipped this turn`);
       return true;
     }
     if (rd.form !== 'next') return false;                    // a permanent's rule (Game#skipsStep) or Paradox Haze (runList)
@@ -11749,7 +11800,7 @@ function earthbendRead(g, e, ctx) {
   if (n > 0) g.addCounter(land, '+1/+1', n);
   g.dirty();
   g.note(`    earthbend ${n}: ${land.def.name} is a ${g.chars(land).power}/${g.chars(land).toughness} land creature with haste`);
-  ctx.last = [land];
+  ctx.last = [land]; ctx.earthLand = land;   // (e2 Earthshape: "that land's power", filter.js)
   g.bend('earth');
   return true;
 }
@@ -17237,6 +17288,19 @@ function runList0(g, list, ctx) {
       g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you pay this cost one or more times`, { effects: e.sub, carry: Object.assign(carryOf(ctx), { amount: k, reflexRun: true }), evt: ctx.evt });
       ctx.prevDid = true; any = true; continue;
     }
+    // e2 (Tranquil Frillback): "you may pay {G} up to three times. When you pay this cost one or more times, choose up to that
+    // many —": the data's branch on the payment holds the reflexive step; paid as it resolves (at most the cap), then that step
+    // (603.12) with "that many" = the times paid (read/modal.js maxPaid)
+    { const um = e.op === 'branch' && e.sub && e.sub.length && e.condition && !ctx.announcing && /^you may pay ((?:\{[^}]+\})+) up to (two|three|four|five) times$/i.exec(String(e.condition.text || '').trim());
+      if (um && e.sub.every(x => /^when you pay this cost one or more times,/i.test(String(x.text || '')))) {
+        const cap = { two: 2, three: 3, four: 4, five: 5 }[um[2].toLowerCase()];
+        let max = 0; while (max < cap && g.planPay(parseCost(um[1].repeat(max + 1)))) max++;
+        const k = max && g.pilot.choosePayTimes ? Math.max(0, Math.min(max, g.pilot.choosePayTimes(g, ctx.src, um[1], max) | 0)) : 0;
+        if (!k) { ctx.prevDid = false; continue; }
+        { const c = parseCost(um[1].repeat(k)), pl = g.planPay(c); g.pay(g.livePlan ? g.livePlan(c, pl) : pl); g.note(`    pays ${um[1]} × ${k}`); }
+        g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you pay this cost one or more times`, { effects: e.sub, carry: Object.assign(carryOf(ctx), { amount: k, reflexRun: true }), evt: ctx.evt });
+        ctx.prevDid = true; any = true; continue;
+      } }
     if (e.op !== 'branch' && e.condition && PAID_TIMES.test(String(e.condition.text || '').trim()) && !ctx.announcing && list.indexOf(e) >= 0) {
       const pm = /\byou may pay ((?:\{[^}]+\})+) any number of times\b/i.exec(String(ctx.abilityText || '') + ' ' + String(e.text || ''));
       if (!pm) { skip(g, ctx, 'condition: ' + e.condition.text); ctx.prevDid = false; break; }

@@ -215,6 +215,9 @@ function read(e, a, def, clause) {
   // T326: 'Noncreature, non-Equipment artifacts you control are Equipment in addition to their other types and have "Equipped
   // creature gets +1/+0" and equip {1}.' (Dan Lewis): the data's granted equip ability has no words of its own; the static's are these
   if (!s && a && a.kind === 'static' && /^[a-z ,-]+ you control are equipment in addition to their other types and have "[^"]+" and equip \{\d+\}\.?$/.test(lc(a.text).trim())) s = 'equip';
+  // e2 (Gemcutter Buccaneer: 'Treasures you control are Equipment … and have "Equipped creature gets +2/+0," equip Pirate {1}, and
+  // equip {3}.'): each granted equip line the data split out, with no words on its attach (its qualifier the grant's own words)
+  if (!s && a && a.kind === 'static' && (a.effects || []).some(x => x && x.op === 'grant_ability' && (x.sub || []).includes(e) && /^equip(?: [a-z]+)? \{\d+\}$/i.test(String(x.text || '').trim()))) s = 'equip';
   // e2 (Syr Gwyn, Hero of Ashvale): "Equipment you control have equip Knight {0}.": the granted equip ability (its qualifier the
   // granted line's own: read/keyword.js equipQualOf)
   if (!s && a && a.kind === 'static' && /^equipment you control have equip(?: [a-z]+)? \{\d+\}\.?$/.test(lc(a.text).trim())) s = 'equip';

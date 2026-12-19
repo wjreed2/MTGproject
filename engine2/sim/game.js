@@ -184,6 +184,11 @@ function grantStatic(ch, rd, src, g) {
   // the number of a granted annihilator / crew / mobilize instance (Game#kwParamList)
   if (rd.n != null || rd.mobilize != null) { const kp = ch.kwParam || (ch.kwParam = {}); (kp[rd.kw] = kp[rd.kw] || []).push(rd.mobilize != null ? rd.mobilize : rd.n); }
 }
+/** e2: the loyalty a permanent adds to its controller's loyalty costs (read/cost.js scope 'loyalty_more': Carth the Lion). */
+function loyMoreOf(d) {
+  let n = 0; for (const r of d.statics || []) for (const e of ((r.a || r).effects || [])) if (e && e.op === 'cost_increase' && e.rd && e.rd.scope === 'loyalty_more') n += e.rd.n || 0;
+  return n;
+}
 /** T45: life every mana ability of this permanent costs on top of its own cost (read/cost.js scope 'self_mana'). */
 function manaLifeOf(d) {
   if (d._manaLife !== undefined) return d._manaLife;
@@ -876,7 +881,7 @@ class Game {
           else if (k.kind === 'grant_cantlose') r.grantCantLose.push(Object.assign({ src: obj }, k));   // T213: Table#_cantStatic (Cloudsteel Kirin)
           else if (k.kind === 'grant_nomax') r.grantNoMax.push(Object.assign({ src: obj }, k));   // T18: Game#noMaxHand (Nerd Rage)
           else if (k.kind === 'grant_activated') { if (e.shapeCond && F.condition(this, e.shapeCond, { src: obj }) !== true) continue; r.grantActivated.push(Object.assign({ src: obj, idx: 'g' + obj.id + ':' + rec.idx }, k)) }
-          else if (k.kind === 'grant_loyalty') r.grantLoyalty.push(Object.assign({ src: obj, idx: 'gl' + obj.id + ':' + rec.idx }, k));   // T133: Game#loyaltyAbilitiesOf
+          else if (k.kind === 'grant_loyalty') r.grantLoyalty.push(Object.assign({ src: obj, idx: 'gl' + obj.id + ':' + rec.idx + (k.yours ? ':' + k.loyalty : '') }, k));   // T133: Game#loyaltyAbilitiesOf
         }
       }
     }
@@ -1709,7 +1714,7 @@ class Game {
       // if it's a creature / planeswalker" (Spark Double); "enter tapped as a copy" (Callidus Assassin)
       if (k.addTypes) { const d0 = obj.def, key = '_plusT' + k.addTypes.join('_'); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { types: new Set([...d0.types, ...k.addTypes]), isCreature: d0.types.has('creature') || k.addTypes.includes('creature'), isArtifact: d0.types.has('artifact') || k.addTypes.includes('artifact'), isPermanent: true })); }
       if (k.kw && k.kw.some(w => w !== 'haste' && !obj.def.keywords.has(w))) { const d0 = obj.def, key = '_kw' + k.kw.join('_'); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { keywords: new Map([...d0.keywords, ...k.kw.map(w => [w, null])]) }, k.kw.includes('changeling') ? { changeling: true, subLc: require('./cards').everyType(d0.subLc || []) } : {})); }   // T230: "except it has changeling" (702.73a)
-      if (k.counters) for (const c of k.counters) if (c.when === 'yours' ? !this.isForeign(orig) : c.when === 'creature' ? obj.def.types.has('creature') : obj.def.types.has(c.when)) { opts = Object.assign({}, opts, { putCounters: Object.assign({}, opts.putCounters || {}, { [c.kind]: ((opts.putCounters || {})[c.kind] || 0) + 1 }) }); }   // (e2: 'yours', Undercover Operative)
+      if (k.counters) for (const c of k.counters) if (c.when === 'yours' ? !this.isForeign(orig) : c.when === 'creature' ? obj.def.types.has('creature') : obj.def.types.has(c.when)) { opts = Object.assign({}, opts, { putCounters: Object.assign({}, opts.putCounters || {}, { [c.kind]: ((opts.putCounters || {})[c.kind] || 0) + (c.n || 1) }) }); }   // (e2: 'yours', Undercover Operative; c.n, Moritte)
       if (k.tapped) opts = Object.assign({}, opts, { tapped: true });
       // T178: "except it has vanishing 3 if that creature doesn't have vanishing" (Flesh Duplicate): the keyword, its triggers
       // (cards.js keywordTriggerRecs) and its N time counters as it enters (702.63a), only when the copy lacks vanishing
@@ -1740,10 +1745,13 @@ class Game {
         nd.text = [d0.text].concat(k.abilities).filter(Boolean).join('\n'); return nd; })()); }
       // T2 (707.9b): its name (Chameleon, Sakashima), legendary (Sakashima), card types that replace its own (Machine God's
       // Effigy "it's an artifact": not a creature), and X counters as it enters (Altered Ego)
-      if (k.name || k.legendary || k.setTypes) { const d0 = obj.def, key = '_ex' + [k.name, k.legendary, (k.setTypes || []).join('_')].join('|'); obj.def = d0[key] || (d0[key] = (() => {
+      const chg = k.changelingIfCreature && obj.def.types.has('creature') && !obj.def.changeling;   // e2 (Moritte): changeling if it's a creature
+      if (k.name || k.legendary || k.setTypes || k.snow || chg) { const d0 = obj.def, key = '_ex' + [k.name, k.legendary, (k.setTypes || []).join('_'), k.snow, chg].join('|'); obj.def = d0[key] || (d0[key] = (() => {
         const nd = Object.create(d0);
         if (k.name) { const own = (obj.frontDef || d0).name || ""; nd.name = own.toLowerCase() === String(k.name).toLowerCase() ? own : k.name; }
         if (k.legendary) { nd.isLegendary = true; nd.supertypes = new Set([...(d0.supertypes || []), 'legendary']); }
+        if (k.snow) { nd.supertypes = new Set([...(nd.supertypes || d0.supertypes || []), 'snow']); nd.isSnow = true; }
+        if (chg) nd.changeling = true;
         if (k.setTypes) { nd.types = new Set(k.setTypes); nd.isCreature = k.setTypes.includes('creature'); nd.isArtifact = k.setTypes.includes('artifact'); nd.isPermanent = true; if (!nd.isCreature) { nd.subtypes = []; nd.subLc = []; nd.hasPT = false; } }   // (205.1a: no creature types once it isn't a creature)
         return nd; })()); }
       if (k.xCounters && (obj.paidX || 0) > 0) opts = Object.assign({}, opts, { putCounters: Object.assign({}, opts.putCounters || {}, { [k.xCounters]: ((opts.putCounters || {})[k.xCounters] || 0) + obj.paidX }) });
@@ -4160,6 +4168,7 @@ class Game {
         if (k.holder || k.watch || k.event !== event || k.src.neutered) continue;   // (watch: Game#watchGrantRecs)
         if (DMG_EVENTS.has(k.event)) continue;   // P30: Game#_damageTriggers
         if (k.tgt && !TBT.fits(this, k.tgt, evt, evt.obj, F)) continue;   // P24b: a granted "becomes the target of a spell …" head (by what, whose)
+        if (k.tgt && k.tgt.first && !TBT.firstFits(this, k.tgt, evt)) continue;   // e2 (Kira, Great Glass-Spinner): "for the first time each turn", per holder
         // a granted counter trigger ("Whenever one or more counters are put on this creature for the first time each turn",
         // Danny Pink): its head is read/trigger_counter_placed.js's, the holder as the source
         if (TCTR.EVENTS.has(k.event)) { const rc = TCTR.read(k.rec, evt.obj.def); if (rc.unread || rc.foreign || !TCTR.fits(this, rc, evt, evt.obj, F, event)) continue; }
@@ -9857,7 +9866,7 @@ class Game {
   unlock(o) {
     const { obj, locked } = o, front = obj.frontDef || obj.def;
     this.note(`unlock ${locked.name} (${front.name})`);
-    const cost = o.cost || locked.cost; this.pay(o.plan); this.turnMana += cost.generic + cost.pips.length;
+    const cost = o.cost || locked.cost; if (!o.free) { this.pay(o.plan); this.turnMana += cost.generic + cost.pips.length; }   // (e2 o.free: an effect unlocks it, Ghostly Dancers)
     obj.frontDef = front; obj.def = front.bothDef; obj.unlocked = true; this.dirty();
     this.emit('room_unlocked', { obj, controller: 'you' });   // P53c: "whenever you fully unlock a Room" (eerie; 709.5: its last door)
     // "When you unlock this door": the newly opened half's own enters-triggers.
@@ -9938,13 +9947,15 @@ class Game {
   loyaltyAbilitiesOf(obj) {
     const d = obj.def, extra = [];
     if (obj.zone === 'battlefield' && (this.grants('grantLoyalty') || []).length) for (const k of this.grants('grantLoyalty')) {
-      if (k.src.attachedTo !== obj || this.lostSince(obj, k.src.ts)) continue;
+      if (k.yours ? !(obj.def.isPlaneswalker && this.bf.includes(obj) && this.bf.includes(k.src)) : (k.src.attachedTo !== obj || this.lostSince(obj, k.src.ts))) continue;   // (e2 yours: Ichormoon Gauntlet, each planeswalker you control)
       const cache = k.src._glRecs || (k.src._glRecs = new Map());
       if (!cache.has(k.idx)) cache.set(k.idx, { a: k.a, loyalty: k.loyalty, idx: k.idx, granted: true, granter: k.src });
       extra.push(cache.get(k.idx));
     }
     return extra.length ? d.loyaltyAbilities.concat(extra) : d.loyaltyAbilities;
   }
+  /** e2: what every loyalty cost of yours goes up by (Carth the Lion: read/cost.js 'loyalty_more'). */
+  loyMore() { let n = 0; for (const o of this.bf) if (!o.neutered && !o.phasedOut) n += loyMoreOf(o.def); return n; }
   loyaltyOptions(obj) {
     const d = obj.def, all = this.loyaltyAbilitiesOf(obj);
     if (!all.length || obj.zone !== 'battlefield' || (this.table && this.table.splitSecond())) return [];
@@ -9969,7 +9980,7 @@ class Game {
       if (!Number.isFinite(rec.loyalty)) { if (rec.loyaltyX !== -1) { this.skip(d.frontName || d.name, 'loyalty ability with an X cost'); continue; } if (rec.a.cost && rec.a.cost.sacrifice && !this.loyaltyFodder(obj, rec)) continue; out.push(rec); continue; }
       // "−2: Sacrifice an artifact. If you do, …": needs something to sacrifice that is worth less than what comes back.
       if (rec.a.cost && rec.a.cost.sacrifice && !this.loyaltyFodder(obj, rec)) continue;
-      if (have + rec.loyalty >= 0) out.push(rec);
+      if (have + rec.loyalty + this.loyMore() >= 0) out.push(rec);
     }
     return out;
   }
@@ -10073,7 +10084,11 @@ class Game {
     const c = obj.counters = obj.counters || {};
     // a +N cost puts loyalty counters as a cost (counter replacements that say "an effect" do not apply: Doubling Season);
     // a -N cost removes them
-    if (rec.loyalty > 0) this.putCounters(obj, { loyalty: rec.loyalty }, { cost: true, by: this }); else c.loyalty = (c.loyalty || 0) + rec.loyalty;
+    // e2 (Carth the Lion): "cost an additional [+1]": the cost paid is the printed one plus that (Game#loyMore)
+    { const more = Number.isFinite(rec.loyalty) || xLoy != null ? this.loyMore() : 0, cost = (Number.isFinite(rec.loyalty) ? rec.loyalty : 0) + more;
+      if (more) this.note(`    loyalty cost ${cost >= 0 ? '+' : ''}${cost} (an additional +${more})`);
+      if (!more) { if (rec.loyalty > 0) this.putCounters(obj, { loyalty: rec.loyalty }, { cost: true, by: this }); else c.loyalty = (c.loyalty || 0) + rec.loyalty; }
+      else if (cost > 0) this.putCounters(obj, { loyalty: cost }, { cost: true, by: this }); else c.loyalty = (c.loyalty || 0) + cost; }
     this.dirty();
     this.note(`${obj.def.name} (loyalty ${c.loyalty}): ${(rec.a.text || '').slice(0, 90)}`);
     // "Whenever you activate a loyalty ability" (Ajani Unrelenting): it triggers as the ability is activated
@@ -10979,20 +10994,23 @@ class Game {
     if (this.over) return;
     this.phaseQ = ['combat', 'main2'];                                           // the phases after main 1 (500.8); extra ones go in as main 1 makes them
     this._phase('main1');
-    this.runAtMain(false);                                                       // "…at the beginning of your next main phase" (Mana Drain)
-    this.radStep();
-    this._mainNth = 1; this.emit('precombat_main'); this.flush();
-    for (const o of this.bf.filter(x => x.def.subtypes.includes('Saga'))) this._lore(o);
-    // Paradigm (702.192a, T4): a delayed trigger at the beginning of each of your precombat main phases after the first time a
-    // spell with that name resolved: create a copy of it in exile; you may CAST the copy without paying its mana cost (a spell
-    // on the stack: targets chosen as it is cast, can be countered, "whenever you cast" hears it; Game#castParadigm).
-    if (this.paradigms) for (const [name, p] of this.paradigms) {
-      if (p.from === this.turnSeq || this.over) continue;
-      this.queueDelayed(p.obj, `Paradigm (${name}): at the beginning of your precombat main phase, create a copy of ${name} in exile; you may cast it without paying its mana cost`, { run: () => this.castParadigm(p) });
+    if (this.skipsStep('main')) this.note('main phase skipped');   // e2 (Fatespinner: Game#skipThis)
+    else {
+      this.runAtMain(false);                                                       // "…at the beginning of your next main phase" (Mana Drain)
+      this.radStep();
+      this._mainNth = 1; this.emit('precombat_main'); this.flush();
+      for (const o of this.bf.filter(x => x.def.subtypes.includes('Saga'))) this._lore(o);
+      // Paradigm (702.192a, T4): a delayed trigger at the beginning of each of your precombat main phases after the first time a
+      // spell with that name resolved: create a copy of it in exile; you may CAST the copy without paying its mana cost (a spell
+      // on the stack: targets chosen as it is cast, can be countered, "whenever you cast" hears it; Game#castParadigm).
+      if (this.paradigms) for (const [name, p] of this.paradigms) {
+        if (p.from === this.turnSeq || this.over) continue;
+        this.queueDelayed(p.obj, `Paradigm (${name}): at the beginning of your precombat main phase, create a copy of ${name} in exile; you may cast it without paying its mana cost`, { run: () => this.castParadigm(p) });
+      }
+      if (this.paradigms) this.flush();
+      this.pilot.mainPhase(this); this.flush();
+      if (this.pilot.saddle && !this.over) { this.pilot.saddle(this); this.flush(); }   // P28: Saddle, as a sorcery, before combat
     }
-    if (this.paradigms) this.flush();
-    this.pilot.mainPhase(this); this.flush();
-    if (this.pilot.saddle && !this.over) { this.pilot.saddle(this); this.flush(); }   // P28: Saddle, as a sorcery, before combat
     if (this.skipNext && this.skipNext.all_combat > 0 && this.skipNext.allCombatNot !== this.turnKey) { this.skipNext.all_combat--; this.noCombatKey = this.turnKey; }
     // The phases after the first main phase (500.8): additional phases go in right after the phase that made them
     // (Game#addPhases), the most recently made first; an additional main phase is a postcombat main phase (505.1a).
@@ -11002,7 +11020,7 @@ class Game {
       if (ph === 'combat') { if (ci >= 8) continue; if (this.skipsCombat()) { this.note('combat phase skipped'); continue; } try { this.combatPhase(ci++); } catch (err) { if (!err || !err.endCombat) throw err; this._endTheCombat(err); } }
       else if (ph === 'beginning') this.beginningPhase();                         // T15: Sphinx of the Second Sun (500.8)
       else if (ph === 'upkeep') { this._phase('upkeep'); this.note('additional upkeep step'); this.emit('upkeep'); this._upkeepTriggers(); this.flush(); }   // Obeka (500.8)
-      else { this._phase('main2'); if (ph === 'main2') this.runAtMain(true); this.emit('postcombat_main', { mainNth: (this._mainNth = (this._mainNth || 1) + 1) }); this.flush(); this.pilot.mainPhase(this); this.flush(); }
+      else { this._phase('main2'); if (this.skipsStep('main')) { this.note('main phase skipped'); continue; } if (ph === 'main2') this.runAtMain(true); this.emit('postcombat_main', { mainNth: (this._mainNth = (this._mainNth || 1) + 1) }); this.flush(); this.pilot.mainPhase(this); this.flush(); }
     }
     this.phaseQ = null;
     if (!this.over) {
@@ -11064,6 +11082,7 @@ class Game {
    * first such step; a permanent's "skip your draw step" / "players skip their untap steps" (def.skipStatic) skips every one.
    */
   skipsStep(step) {
+    if (this.skipThis && this.skipThis.k === this.turnKey && this.skipThis.step === step) return true;   // e2 (Fatespinner): each instance this turn
     if (this.skipNext && this.skipNext[step] > 0) { this.skipNext[step]--; return true; }
     for (const h of this.table ? this.table.games : [this]) for (const o of h.bf) for (const r of (!o.neutered && o.def.skipStatic) || []) if (r.step === step && (r.who === 'all' || h === this) && !(r.emptyHand && h.you.hand.length)) return true;
     return false;
@@ -11071,6 +11090,7 @@ class Game {
   /** Is this combat phase skipped? (the next one, the next one this turn, or every one of this turn) */
   skipsCombat() {
     if (this.noCombatKey === this.turnKey) return true;
+    if (this.skipThis && this.skipThis.k === this.turnKey && this.skipThis.step === 'combat') return true;   // e2 (Fatespinner)
     const k = this.table ? this.table.turnId() : this.turnKey;
     if (this.skipNext && this.skipNext.combat_now === k) { this.skipNext.combat_now = null; return true; }
     if (this.skipNext && this.skipNext.combat > 0) { this.skipNext.combat--; return true; }
@@ -11182,6 +11202,8 @@ class Game {
       // 508.4: only the creatures declared as attackers "attack" (not myriad's tokens, put onto the battlefield attacking)
       // T326: the players each creature attacked this turn ("each player this creature attacked this turn": Angel of Destiny, read/lose_game.js)
       for (const o of this.combat.declared) { const p = this.attackPlan && this.attackPlan.get(o); if (o.atkOppsKey !== this.turnKey) { o.atkOppsKey = this.turnKey; o.atkOpps = []; } if (p && p.game && !o.atkOpps.includes(p.game)) o.atkOpps.push(p.game); }
+      // e2 (Territorial Hellkite): the players each creature attacked in this combat ("during your last combat")
+      for (const o of this.combat.declared) { const p = this.attackPlan && this.attackPlan.get(o); if (!o.lastAtk || o.lastAtk.n !== (this.combatsBegun || 0)) o.lastAtk = { n: this.combatsBegun || 0, games: [] }; if (p && p.game && !o.lastAtk.games.includes(p.game)) o.lastAtk.games.push(p.game); }
       for (const o of this.combat.declared) if (o.zone === 'battlefield') this.emit('attack', { obj: o, opp: (this.attackPlan && this.attackPlan.get(o)) || undefined });
       // Exalted (702.83a/b): "Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn",
       // once for each instance of exalted among the permanents you control.

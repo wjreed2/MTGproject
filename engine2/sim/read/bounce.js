@@ -63,6 +63,9 @@ function classify(e, rd, w0, at, a, def) {
     if (nc && /^put that card into your hand instead of into your graveyard as it resolves$/.test(w)) return set('next_cast_return', { types: nc[1].split(' or '), fromHand: !!nc[2], condRead: true }); }
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '');
+  // e2 (Kaito, Dancing Shadow): "Whenever one or more creatures you control deal combat damage to a player, you may return one of
+  // them to its owner's hand": one of the creatures that dealt that damage (effects.js dmg_one: ctx.evt.records)
+  if (/^you may return one of them to its owner'?s hand$/.test(w) && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'deal_combat_damage' && /^whenever one or more creatures you control deal combat damage to a player, /i.test(String(a.text || ''))) return set('dmg_one', { may: true });
   // T326 (The Eagles Are Coming!): "Choose target creature you own. [If this spell was kicked, instead choose any number of target
   // creatures you own.] Return each chosen creature to your hand.": the choice is the return's target
   { const cm = /^choose (target [a-z ]+? you own)\. return each chosen creature to your hand$/.exec(w);

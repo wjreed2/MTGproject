@@ -107,6 +107,9 @@ function aboutHolder(qt, def) {
   // T326: "Whenever a creature blocks this creature, …" (Extraction Integrant): the holder's becomes-blocked head
   if (/^when(?:ever)? (?:a|an|one or more) (?:[a-z]+ )?creatures? blocks? this creature\b/.test(qt)) return true;
   const nm = lc(def && def.name).split(/[ ,]/)[0];
+  // e2: "Whenever a creature deals combat damage to Vraska, destroy that creature." (Vraska the Unseen's +1): about the holder
+  // as the damage's recipient (damage-events.js reads the recipient as self)
+  if (nm && nm.length > 2 && new RegExp('^whenever (?:a|an) [a-z]+ deals (?:combat )?damage to (?:this (?:creature|planeswalker|permanent)|' + nm + ')\\b').test(qt)) return true;
   return !!nm && nm.length > 2 && (qt.startsWith('whenever ' + nm + ' ') || qt.startsWith('when ' + nm + ' '));
 }
 /** A granted static's effect about the permanent that has it (no subject of its own, or "this creature"). */
@@ -171,7 +174,9 @@ function structured(a, e, f, def) {
     // "When this creature becomes the target of a spell [an opponent controls], …": its head is read/trigger_becomes_target.js's
     // (by what, whose); Game#_emit asks TBT.fits with the holder as the source
     let tgt = null;
-    if (ev === 'becomes_target') { tgt = require('./trigger_becomes_target').readHead(quoted(e.text || a.text), def); if (tgt.unread || !tgt.self || tgt.first || tgt.onlyIt) return null; }
+    if (ev === 'becomes_target') { tgt = require('./trigger_becomes_target').readHead(quoted(e.text || a.text), def); if (tgt.unread || !tgt.self || tgt.onlyIt) return null;
+      // e2 (Kira, Great Glass-Spinner): "… for the first time each turn, …": the head's (Game#_emit TBT.firstFits); the data's copy of it on the effect is not a condition of its own
+      if (tgt.first) for (const x of sub) if (x.condition && /^for the first time each turn\.?$/i.test(String(x.condition.text || '').trim())) x.condition = null; }
     if (ev) return { kind: 'grant_trigger', filter, attached, event: ev, condition: cond, watch, tgt, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: Object.assign({ event: ev, subject: { or_self: true }, controller_scope: 'you' }, once ? { once_each_turn: true } : {}, yourTurn ? { your_turn: true } : {}), effects: sub, text: quoted(e.text || a.text) } } };
     // "Whenever you cast a noncreature spell / a spell from exile / a spell that shares a creature type with this creature, …"
     // (Black Mage's Rod, Passionate Archaeologist, Folk Hero): the player's cast, heard by every permanent that has it; the head
@@ -202,6 +207,14 @@ function structured(a, e, f, def) {
     if (sub2.some(x => !x)) return null;
     const m = /^([+−-])(\d+)$/.exec(String(gr.cost_other).trim()), n = (m[1] === '+' ? 1 : -1) * +m[2];
     return { kind: 'grant_loyalty', attached: true, loyalty: n, a: { kind: 'activated', cost: {}, effects: sub2, text: quoted(e.text || a.text) } };
+  }
+  // e2 (Ichormoon Gauntlet): 'Planeswalkers you control have "[0]: Proliferate" and "[−12]: Take an extra turn after this one."':
+  // loyalty abilities (606) of each planeswalker its controller controls (Game#loyaltyAbilitiesOf, yours: no Aura)
+  if (gr.kind === 'activated' && /^planeswalkers you control have "\[[+−-]?\d+\]: /.test(lc(a.text || '').trim()) && /^[+−-]?\d+$/.test(String(gr.cost_other || '').trim()) && !gr.cost_mana && !gr.cost_tap
+    && /^\[[+−-]?\d+\]: /.test(String(e.text || '').trim()) && sub.length && sub.every(x => x && x.op !== 'grant_ability')) {
+    if (e.condition) return null;
+    const m = /^([+−-]?)(\d+)$/.exec(String(gr.cost_other).trim()), n = (m[1] === '−' || m[1] === '-' ? -1 : 1) * +m[2];
+    return { kind: 'grant_loyalty', yours: true, loyalty: n, a: { kind: 'activated', cost: {}, effects: sub, text: String(e.text).trim() } };
   }
   if (gr.kind === 'activated' || gr.kind === 'mana') {
     const other = lc(gr.cost_other).trim();

@@ -201,12 +201,6 @@
     "Aminatou's Augury": [
      "the deck check never saw this work: Until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost."
     ],
-    "Clockspinning": [
-     "the deck check never saw this work: Choose a counter on target permanent or suspended card.",
-     "the deck check never saw this work: Remove that counter from that permanent or card or put another of those counters on it.",
-     "the engine can't yet do: Choose a counter on target permanent or suspended card.",
-     "the engine can't yet do: Remove that counter from that permanent or card or put another of those counters on it."
-    ],
     "Deep-Sea Kraken": [
      "the deck check never saw this work: Whenever an opponent casts a spell, if this card is suspended, remove a time counter from it."
     ],
@@ -218,11 +212,6 @@
     ],
     "Jhoira of the Ghitu": [
      "the deck check never saw this work: {2}, Exile a nonland card from your hand: Put four time counters on the exiled card."
-    ],
-    "Jhoira's Timebug": [
-     "the deck check never saw this work: If that permanent or card has a time counter on it, you may remove a time counter from it or put another time counter on it.",
-     "the deck check never saw this work: {T}: Choose target permanent you control or suspended card you own.",
-     "the engine can't yet do: If that permanent or card has a time counter on it, you may remove a time counter from it or put another time counter on it."
     ],
     "Rift Elemental": [
      "the deck check never saw this work: {1}{R}, Remove a time counter from a permanent you control or suspended card you own: This creature gets +2/+0 until end of turn.",
@@ -475,11 +464,6 @@
     "Get Out": [
      "the deck check never saw this work: • Return one or two target creatures and/or enchantments you own to your hand."
     ],
-    "Ghostly Dancers": [
-     "the deck check never saw this work: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, create a 3/1 white Spirit creature token with flying.",
-     "the deck check never saw this work: When this creature enters, return an enchantment card from your graveyard to your hand or unlock a locked door of a Room you control.",
-     "the engine can't yet do: When this creature enters, return an enchantment card from your graveyard to your hand or unlock a locked door of a Room you control."
-    ],
     "Ghostly Keybearer": [
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, unlock a locked door of up to one target Room you control."
     ],
@@ -542,9 +526,6 @@
   "edhrec-mothman-rad": {
    "hash": "8fa82d0cfd9bcedbda0a7074750c976d293ba144",
    "problems": {
-    "Bloatfly Swarm": [
-     "the engine can't yet do: If damage would be dealt to this creature while it has a +1/+1 counter on it, prevent that damage, remove that many +1/+1 counters from it, then give each player a rad counter for each +1/+1 counter removed this way."
-    ],
     "Bloodchief Ascension": [
      "the deck check never saw this work: Whenever a card is put into an opponent's graveyard from anywhere, if this enchantment has three or more quest counters on it, you may have that player lose 2 life."
     ],
@@ -866,12 +847,6 @@
      "the deck check never saw this work: I — You may play an additional land this turn.",
      "the deck check never saw this work: Whenever this creature becomes blocked, untap up to three lands you control."
     ],
-    "Clockspinning": [
-     "the deck check never saw this work: Choose a counter on target permanent or suspended card.",
-     "the deck check never saw this work: Remove that counter from that permanent or card or put another of those counters on it.",
-     "the engine can't yet do: Choose a counter on target permanent or suspended card.",
-     "the engine can't yet do: Remove that counter from that permanent or card or put another of those counters on it."
-    ],
     "Historian's Boon": [
      "the deck check never saw this work: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance."
     ],
@@ -1143,9 +1118,7 @@
      "the engine can't yet do: For each player, choose target nonenchantment, nonland permanent that player controls."
     ],
     "Ichormoon Gauntlet": [
-     "the deck check never saw this work: Whenever you cast a noncreature spell, choose a counter on target permanent.",
-     "the engine can't yet do: Planeswalkers you control have \"[0]: Proliferate\" and \"[−12]: Take an extra turn after this one.\"",
-     "the engine can't yet do: Whenever you cast a noncreature spell, choose a counter on target permanent."
+     "the deck check never saw this work: Whenever you cast a noncreature spell, choose a counter on target permanent."
     ],
     "Jaya's Phoenix": [
      "the deck check never saw this work: Whenever you cast a planeswalker spell, you may return this card from your graveyard to the battlefield."

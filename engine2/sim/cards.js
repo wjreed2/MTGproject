@@ -1749,7 +1749,7 @@ function finishDef(def) {
       } }
     // T326 (Farideh, Devil's Chosen): "Dark One's Own Luck — Whenever you roll one or more dice, …" filed under the data's catch-all
     // event: the dice trigger it is (read/trigger_state_trigger.js dice some: once per roll, the ability word dropped)
-    if (a.kind === 'triggered' && (!a.trigger || a.trigger.event === 'gains_ability_word_bonus') && /^(?:[a-z' ,-]+ \u2014 )?whenever you roll one or more dice, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger || {}, { event: 'state_trigger', controller_scope: 'you', condition: null });   // (e2 Feywild Trickster: no trigger at all)
+    if (a.kind === 'triggered' && (!a.trigger || a.trigger.event === 'gains_ability_word_bonus' || (a.trigger.event === 'state_trigger' && a.trigger.condition && /^whenever you roll one or more dice,(?: you may)?$/i.test(String(a.trigger.condition.text || '').trim()))) && /^(?:[a-z' ,-]+ \u2014 )?whenever you roll one or more dice, /i.test(String(a.text || '').trim())) { a.trigger = Object.assign({}, a.trigger || {}, { event: 'state_trigger', controller_scope: 'you', condition: null }); for (const x of a.effects || []) if (x && x.condition && /^whenever you roll one or more dice,(?: you may)?$/i.test(String(x.condition.text || '').trim())) x.condition = null; }   // (e2 Feywild Trickster: no trigger at all; Vrondiss: the head filed as the effect's condition)
     // T326 (Night Shift of the Living Dead): "After you roll a die, you may pay 1 life. If you do, increase or decrease the result by
     // 1. Do this only once each turn." filed as a replacement whose branch has no effects: the roll's own adjustment (read/roll_die.js
     // 'adjust_life', def.diceLifeAdjust; effects.js rollDiceN)
@@ -2159,6 +2159,27 @@ function keywordTriggers(def) {
     if (e && e.op === 'grant_ability' && !e.granted && !(e.sub && e.sub.length) && e.token && e.token.name
       && new RegExp('^"?whenever this creature deals combat damage to a player(?: or (?:battle|planeswalker))?, create an? ' + String(e.token.name).toLowerCase() + ' token\\.?"?$', 'i').test(String(e.text || '').trim())) {
       e.granted = { kind: 'triggered', event: 'deal_combat_damage' }; e.sub = [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: e.token, text: 'create a ' + e.token.name + ' token' }]; delete e.rd; }
+    // e2 (Kira, Great Glass-Spinner): 'have "Whenever this creature becomes the target of a spell or ability for the first time each
+    // turn, counter …"': the data's copy of the head's "for the first time each turn" on the effect is the head's (grant_ability tgt.first)
+    if (e && e.op === 'grant_ability' && e.granted && e.granted.event === 'becomes_target' && /\bfor the first time each turn, /i.test(String(e.text || ''))) for (const x of e.sub || []) if (x && x.condition && /^for the first time each turn\.?$/i.test(String(x.condition.text || '').trim())) x.condition = null;
+    // e2 (Mirror Shield): '"Whenever a creature with deathtouch blocks or becomes blocked by this creature, destroy that creature."' filed
+    // as two grants (block / becomes_blocked) with garbled notes: the same trigger from the holder's side ("this creature blocks or
+    // becomes blocked by a creature with deathtouch", block-events.js), "that creature" the other creature of the pair (evt.other)
+    { const mm = e && e.op === 'grant_ability' && e.granted && /^(?:block|becomes_blocked)$/.test(e.granted.event || '') && /^"?whenever a creature (with [a-z ]+) blocks or becomes blocked by this creature, destroy that creature\.?"?$/i.exec(String(e.text || '').trim());
+      if (mm && (e.sub || []).length === 1 && e.sub[0].op === 'destroy') { e.text = 'Whenever this creature blocks or becomes blocked by a creature ' + mm[1].toLowerCase() + ', destroy that creature.'; e.sub = [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'], text: 'that creature (the other creature)' } } }]; } }
+    // e2 (Clockspinning): "Choose a counter on target permanent or suspended card. Remove that counter from that permanent or card or put
+    // another of those counters on it." filed as two modes: one step (read/put_counter.js another_kind orRemove; the kind and add or
+    // remove chosen as it resolves)
+    if (e && e.op === 'modal' && e.modes && (e.modes.options || []).length === 2 && /^choose a counter on target permanent(?: or suspended card)?\. remove that counter from that permanent(?: or card)? or put another of those counters on it\.?$/i.test(String(e.text || '').trim())) {
+      const t = e.text, tg = { who: 'any', object: { types: ['permanent'] }, n_targets: 1 }; for (const k of Object.keys(e)) delete e[k]; Object.assign(e, { op: 'put_counter', counter_kind: 'chosen', n: { kind: 'fixed', value: 1 }, target: tg, text: t }); }
+    // e2 (Jhoira's Timebug): "If that permanent or card has a time counter on it, you may remove a time counter from it or put another
+    // time counter on it." filed as a branch on a two-mode modal: one put_counter (read/put_counter.js 'time_one')
+    if (e && e.op === 'branch' && /^if that permanent or card has a time counter on it, you may remove a time counter from it or put another time counter on it\.?$/i.test(String(e.text || '').trim()) && (e.sub || []).length === 1 && e.sub[0].op === 'modal') {
+      const t = e.text, tg = { who: 'you', object: { controller: 'you' } }; for (const k of Object.keys(e)) delete e[k]; Object.assign(e, { op: 'put_counter', counter_kind: 'time', n: { kind: 'fixed', value: 1 }, target: tg, text: t }); }
+    // e2 (Fatespinner): "that player chooses draw step, main phase, or combat phase. The player skips each instance of the chosen
+    // step or phase this turn." filed as a modal of three skip_steps: one skip_step that player chooses (read/skip_step.js 'chosen')
+    if (e && e.op === 'modal' && /^that player chooses ((?:[a-z]+ (?:step|phase), )+or [a-z]+ (?:step|phase))\. the player skips each instance of the chosen step or phase this turn\.?$/i.test(String(e.text || '').trim())) {
+      const t = e.text; for (const k of Object.keys(e)) delete e[k]; Object.assign(e, { op: 'skip_step', text: t }); }
     if (e && e.op === 'grant_ability' && e.keyword === 'monarch' && !(e.sub && e.sub.length) && /\byou become the monarch\b/i.test(String(r.a.text || ''))) { e.op = 'become_monarch'; delete e.keyword; delete e.rd; if (!e.text) e.text = 'you become the monarch'; }
   }
   // an instant or sorcery whose printed "Time travel." line the data left without any effect (All of History, All at Once):
@@ -2636,6 +2657,9 @@ function tokenAbilities(text, name) {
     effects: [{ op: 'restriction', restriction_kind: 'cant_untap', target: { who: 'any', object: { types: ['creature'], text: 'that creature (the creature blocked)' } }, duration: 'while_condition', text: "doesn't untap during its controller's next untap step" }] }));
   // T326: "When this token becomes the target of a spell, sacrifice it." (Jace, Cunning Castaway's Illusion): the trigger the card
   // data files for Labyrinth Guardian's same words
+  // e2 (Vrondiss, Rage of Ancients' Dragon Spirit): "When this token deals damage, sacrifice it."
+  take(/when this (?:token|creature) deals damage, sacrifice it\.?/i, m => ({ kind: 'triggered', trigger: { event: 'deals_damage', subject: { or_self: true }, controller_scope: 'you' },
+    effects: [{ op: 'sacrifice_forced', target: { who: 'controller', object: { or_self: true } } }], text: m[0] }));
   take(/when this (?:token|creature) becomes the target of a spell, sacrifice it\.?/i, m => ({ kind: 'triggered',
     trigger: { event: 'becomes_target', subject: { or_self: true }, controller_scope: 'any', condition: { text: 'of a spell' } },
     effects: [{ op: 'sacrifice_forced', target: { who: 'controller', object: { or_self: true } } }], text: m[0] }));
@@ -2679,6 +2703,9 @@ function tokenAbilities(text, name) {
     text: "At the beginning of your upkeep, sacrifice another creature. If you can't, this token deals " + m[1] + ' damage to you.' }));
   // T326: "Whenever this token deals damage to a planeswalker, destroy that planeswalker." (Vraska, Swarm's Eminence's Assassin):
   // the card data's own shape (Hooded Blightfang's: read/trigger_damage.js reads the recipient from the words)
+  // e2: "Whenever this creature deals combat damage to a player, that player loses the game." (Vraska the Unseen's Assassins)
+  take(/whenever this (?:token|creature) deals combat damage to a player, that player loses the game\.?/i, m => ({ kind: 'triggered', trigger: { event: 'deal_combat_damage', subject: { or_self: true }, controller_scope: 'you' },
+    effects: [{ op: 'lose_game', target: { who: 'any', object: { text: 'that player' } }, text: 'that player loses the game' }], text: m[0].trim() }));
   take(/whenever this (?:token|creature) deals damage to a planeswalker, destroy that planeswalker\.?/i, m => ({ kind: 'triggered', trigger: { event: 'deals_damage', subject: { or_self: true }, controller_scope: 'you' },
     effects: [{ op: 'destroy', target: { who: 'any', object: { types: ['planeswalker'] }, n_targets: 1 }, text: 'destroy that planeswalker' }], text: 'Whenever this token deals damage to a planeswalker, destroy that planeswalker.' }));
   // T87: "When this token leaves the battlefield, it deals N damage to any target." (Weapons Manufacturing's Munitions)
@@ -2705,6 +2732,9 @@ function tokenAbilities(text, name) {
     if (inner) token.abilities_text = inner + '.';
     return { kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'create_token', n: { kind: 'fixed', value: NUM[m[1].toLowerCase()] }, token, text: m[0].replace(/^when this (?:token|creature) dies, /i, '') }] };
   });
+  // e2 (Kaito, Dancing Shadow's Drone): "When this token leaves the battlefield, each opponent loses 2 life and you gain 2 life."
+  take(/when this (?:token|creature) leaves the battlefield, each opponent loses (\d+) life and you gain (\d+) life\.?/i, m => ({ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' },
+    effects: [{ op: 'lose_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' } }, { op: 'gain_life', n: { kind: 'fixed', value: +m[2] }, target: { who: 'you' } }], text: m[0].trim() }));
   take(/when this (?:token|aura) is put into a graveyard, each opponent loses (\d+) life\.?/i, m => ({ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'lose_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' } }] }));
   // T199: an Equipment token's "Equipped creature gets +1/+1 and has vigilance, trample, and haste" (Mabel's Cragflame, Nahiri's
   // Stoneforged Blade, Dain's kin): the two statics an Equipment card's data holds (pump layer 7c, grant_keyword layer 6), and the
