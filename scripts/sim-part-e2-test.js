@@ -6314,6 +6314,27 @@ row("Kethis: after the exile, the graveyard's remaining legendary cards are play
   check('Kethis: each remaining legendary card playable, Hill Giant not', left.every(o => o.def.isLand ? lands.includes(o) : opts.includes(o)) && !opts.includes(hg), [left.map(o => o.def.name), opts.map(o => o.def.name), lands.map(o => o.def.name)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2: Eye of Duskmantle (play lands and cast spells from among cards in your graveyard you've surveilled this turn; spells for life equal to mana value)
+row("Eye of Duskmantle: the surveilled Hill Giant cast for 4 life, the surveilled Forest playable; an older graveyard card not", () => {
+  const H = mk({ me: ['Eye of Duskmantle', 'Consider', 'Consider', 'Hill Giant', 'Forest', 'Gray Ogre'].concat(Array(20).fill('Island')), op: ['Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Eye of Duskmantle'); H.t.active = g;
+  const og = H.put('me:Gray Ogre', 'graveyard');
+  const L = g.you.library; const top = n => { const i = L.findIndex(o => o.def.name === n); L.unshift(L.splice(i, 1)[0]); };
+  top('Forest'); top('Island'); top('Hill Giant');   // Hill Giant, Island, Forest on top
+  const ps = g.pilot.chooseScry; g.pilot.chooseScry = (h, cs) => ({ top: cs.filter(o => o.def.name === 'Island'), away: cs.filter(o => o.def.name !== 'Island') });
+  H.cast('me:Consider', { keepTurn: true, pool: ['U'] }); H.settle();
+  H.cast('me:Consider', { keepTurn: true, pool: ['U'] }); H.settle(); g.pilot.chooseScry = ps;
+  const hg = g.you.graveyard.find(o => o.def.name === 'Hill Giant'), fo = g.you.graveyard.find(o => o.def.name === 'Forest');
+  check('Eye: Hill Giant and the Forest surveilled into the graveyard', !!hg && !!fo, [g.you.graveyard.map(o => o.def.name), H.log(/surveil|Consider/i, 6)]);
+  g.you.pool.length = 0;
+  const opts = g.castFromOptions().filter(c => c.obj.zone === 'graveyard');
+  check('Eye: Hill Giant offered with no mana, the Gray Ogre (not surveilled) not', opts.some(c => c.obj === hg) && !opts.some(c => c.obj === og), opts.map(c => c.obj.def.name));
+  check('Eye: the surveilled Forest playable, by the land play', !!fo && [...g.gyLands()].includes(fo), [...g.gyLands()].map(o => o.def.name));
+  const life = g.you.life, o = opts.find(c => c.obj === hg);
+  if (o) { if (o.mark) o.mark(); g.cast(o.obj, o.info); H.settle(); }
+  check('Eye: Hill Giant cast for 4 life', hg.zone === 'battlefield' && g.you.life === life - 4, [hg.zone, life, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

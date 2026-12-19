@@ -1491,7 +1491,7 @@ class Game {
     // bestowed or prototyped (a disturb spell countered, a bestow Aura whose target is gone resolves as a creature: see _resolveSpell).
     if (from === 'stack' && to !== 'battlefield') { if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; } if (obj.def.formBase) obj.def = obj.def.formBase; }
     if (to === 'graveyard') obj.fromLibKey = from === 'library' ? this.turnKey : null;   // "put there from your library this turn" (Kagha)
-    if (to === 'graveyard') { obj.gyNonBfKey = from !== 'battlefield' ? this.turnKey : null; obj.milledKey = null; }   // T225: "put there from anywhere other than the battlefield this turn" (Banon); Game#mill sets milledKey after
+    if (to === 'graveyard') { obj.gyNonBfKey = from !== 'battlefield' ? this.turnKey : null; obj.milledKey = null; obj.surveilKey = null; }   // T225: "put there from anywhere other than the battlefield this turn" (Banon); Game#mill sets milledKey after
     if (to === 'graveyard') obj.fromLibTurn = from === 'library' ? (this.table ? this.table.turnId() : this.turnKey) : null;   // T20: the table's turn (Captain N'ghathrod: an opponent's card)
     if (from === 'battlefield') {
       if (this.table && crossDef(obj.def)) this.table.crossDirty = true;

@@ -1165,6 +1165,11 @@ function staticOf(w, at, dt, def) {
   if ((m = /^(once during each of your turns, )?you may cast an? (?:([a-z]+) )?spell from among cards in your graveyard that were (milled|put there from anywhere other than the battlefield) this turn\.?$/.exec(at.replace(/^[^—]*— /, '')))
     && (!m[2] || ['creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'permanent', 'noncreature'].includes(m[2])))
     return { kind: 'cast_from', zone: 'graveyard', once: !!m[1], yourTurn: !!m[1], words: m[2] ? [m[2]] : null, milled: m[3] === 'milled' ? 'mill' : 'nonbf' };
+  // e2: "You may play lands and cast spells from among cards in your graveyard you've surveilled this turn. If you cast a spell this
+  // way, you pay life equal to its mana value rather than paying its mana cost." (Eye of Duskmantle): the cards a surveil put there
+  // this turn (st.milled 'surveil': effects.js scryCards marks them), lands with the land play (landsOwn: its objTest), spells for life
+  if (/^you may play lands and cast spells from among cards in your graveyard you'?ve surveilled this turn\. if you cast a spell this way, you pay life equal to its mana value rather than paying its mana cost\.?$/.test(at.trim()))
+    return { kind: 'cast_from', zone: 'graveyard', lands: true, landsOwn: true, words: null, milled: 'surveil', life: true };
   if (/cast a permanent spell of each permanent type from your graveyard/.test(at + ' ' + t)) return { kind: 'cast_from', zone: 'graveyard', perType: true, yourTurn: true, lands: true, words: ['permanent'] };
   // "Once during each of your turns, you may cast an instant or sorcery spell from your graveyard" (Kess), "an Aura or
   // Equipment spell" (Danitha), "a permanent spell with mana value 2 or less" (Lurrus)

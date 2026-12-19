@@ -13713,7 +13713,7 @@ function scryCards(g, n, away) {
   for (const o of cards) lib.splice(lib.indexOf(o), 1);
   lib.unshift(...top, ...gone);
   const wasB = g._gyBatch; g._gyBatch = { events: [] };     // one event: "whenever one or more cards are put into your graveyard from your library" hears it once
-  try { for (const o of gone) { if (away === 'graveyard') g.move(o, 'graveyard'); else g.move(o, 'library', { bottom: true }); } } finally { g._gyBatch = wasB; }
+  try { for (const o of gone) { if (away === 'graveyard') { g.move(o, 'graveyard'); if (o.zone === 'graveyard') o.surveilKey = g.turnKey; } else g.move(o, 'library', { bottom: true }); } } finally { g._gyBatch = wasB; }   // (e2: surveilKey, "cards in your graveyard you've surveilled this turn", Eye of Duskmantle)
   if (g.opts.trace) g.note(`    ${away === 'graveyard' ? 'surveil' : 'scry'} ${cards.length}: ${top.length} on top${gone.length ? ', ' + gone.length + (away === 'graveyard' ? ' into the graveyard' : ' on the bottom') : ''}`);
   g.dirty();
   return { top, gone };

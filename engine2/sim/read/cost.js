@@ -1063,6 +1063,9 @@ function readIncrease(e, a, def) {
   // mana value rather than pay its mana cost." (Bolas's Citadel): the life is the permission's (read/play_from_zone.js
   // cast_from life; Game#castFromOptions pays it as the spell is cast)
   if (/^if you cast a spell this way, pay life equal to its mana value rather than pay(?:ing)? its mana cost\.?$/i.test(trim(text)) && /\bcast spells from the top of your library\b/i.test(at)) return { scope: 'by', by: 'play_from_zone' };
+  // e2 (Eye of Duskmantle): "you pay life equal to its mana value rather than paying its mana cost" on a spell cast from among cards
+  // in your graveyard you've surveilled this turn: the permission's own rider (read/play_from_zone.js staticOf life)
+  if (/^(?:if you cast a spell this way, )?you pay life equal to its mana value rather than paying its mana cost\.?$/i.test(trim(text)) && /\bcast spells from among cards in your graveyard you'?ve surveilled this turn\. if you cast a spell this way, you pay life equal to its mana value rather than paying its mana cost\b/i.test(at)) return { scope: 'by', by: 'play_from_zone' };
   // T326 batch E (Catalyst Stone): "Flashback costs your opponents pay cost {2} more.": generic mana on an opponent's spell cast
   // by flashback (601.2f; Game#spellCost mode 'flashback')
   { const fb = a.kind === 'static' && /^flashback costs your opponents pay cost \{(\d+)\} more\.?$/i.exec(trim(text)); if (fb) return { scope: 'kwcost', kw: 'flashback', who: 'opp', n: +fb[1] }; }
