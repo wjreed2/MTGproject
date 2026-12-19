@@ -23292,5 +23292,26 @@ row('not during an opponent\'s turn, and not once Hama has left the battlefield'
   g.move(hm, 'graveyard'); H.settle();
   check('not once Hama is gone', !!st && !g.exilePlayable(st));
 });
+
+console.log('Clockwork Beetle: enters with two +1/+1 counters; whenever it attacks or blocks, remove a +1/+1 counter from it at end of combat');
+for (const ai of [true, false]) row(`attacks: still 2/2 in combat, 1/1 after it, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Clockwork Beetle'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), b = H.put('me:Clockwork Beetle'); H.settle();
+  check('enters with two +1/+1 counters', (b.counters || {})['+1/+1'] === 2, b.counters);
+  b.sick = false;
+  H.turn('me', { attack: [['me:Clockwork Beetle', 'op']] });
+  check('one counter left after combat', (b.counters || {})['+1/+1'] === 1, b.counters);
+  check('op took 2', H.G('op').you.life === 38 || H.log(/2 damage|deals 2/).length >= 1, [H.G('op').you.life, H.log(/damage/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('blocks a 1/1: kills it; at end of combat its counter goes and, damaged 1 as a 1/1, it dies (704.5g)', () => {
+  const H = mk({ me: ['Clockwork Beetle'], op: ['Memnite'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), b = H.put('me:Clockwork Beetle'), go = H.put('op:Memnite'); H.settle(); go.sick = false;
+  H.turn('op', { attack: [['op:Memnite', 'me']] }, { me: { blocks: { 'me:Clockwork Beetle': 'op:Memnite' } } });
+  check('Memnite died in combat', H.find('op:Memnite', ['graveyard']) != null);
+  check('the counter was removed at end of combat', H.log(/removes 1 \+1\/\+1 counter from Clockwork Beetle/).length === 1, H.log(/Beetle/, 6));
+  check('then the Beetle, a damaged 1/1, died', b.zone === 'graveyard', [b.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

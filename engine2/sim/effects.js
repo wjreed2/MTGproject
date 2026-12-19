@@ -19653,4 +19653,14 @@ for (const op of Object.keys(OPS)) {
     return true;
   };
 }
+// T326 (Clockwork Beetle): a removal read as "… at end of combat" (read/remove_counter.js rd.later) is a delayed trigger made now
+{ const rc1 = OPS.remove_counter;
+  OPS.remove_counter = function (g, e, ctx) {
+    const rd = e && e.op === 'remove_counter' ? RRC.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) : null;
+    if (!rd || !rd.later || ctx.announcing || ctx.lateNow) return rc1.call(this, g, e, ctx);
+    const c2 = Object.assign({}, ctx, { lateNow: true });
+    later(g, ctx, rd.later, () => rc1.call(this, g, e, c2));
+    return true;
+  };
+}
 module.exports = { castFreeNow, copiableOf, handCountKey, targetCount, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
