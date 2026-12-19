@@ -21640,5 +21640,41 @@ row('only an instant and a creature in my graveyard: the creature returns, I los
   check('Hill Giant on the battlefield, Bolt still in the graveyard, 3 life lost', g.bf.some(o => o.def.name === 'Hill Giant') && g.you.graveyard.some(o => o.def.name === 'Lightning Bolt') && g.you.life === l0 - 3, [H.bf('me'), l0 - g.you.life]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Pain's Reward: each player may bid life, I open, in turn order each may top the high bid; the high bidder loses that much life and draws four");
+row('three AI players: the bids climb 1-2-3-4 and stop; I am the high bidder at 4: I lose 4 life and draw four cards, the others nothing', () => {
+  const H = mk({ me: ["Pain's Reward"], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), o2 = H.G('op2');
+  const l = [g, op, o2].map(h => h.you.life), hd = [g, op, o2].map(h => h.you.hand.length);
+  const pr = H.cast("me:Pain's Reward", { pool: ['B', 'C', 'C'] });
+  const hd1 = [g, op, o2].map(h => h.you.hand.length);
+  check('I lost 4, the opponents nothing', g.you.life === l[0] - 4 && op.you.life === l[1] && o2.you.life === l[2], [[g, op, o2].map((h, i) => l[i] - h.you.life), H.log(/bid/i, 4)]);
+  check('I drew four (the spell went from my hand to the graveyard), the opponents none', pr && pr.zone === 'graveyard' && hd1[0] === hd[0] + 4 && hd1[1] === hd[1] && hd1[2] === hd[2], [hd, hd1]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('op has 8 life (it bids only while left with 6 or more): op tops my 1 to 2, op2 tops to 3, I top to 4; op2 then passes on 5: I win at 4', () => {
+  const H = mk({ me: ["Pain's Reward"], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); op.you.life = 8;
+  const l0 = g.you.life;
+  H.cast("me:Pain's Reward", { pool: ['B', 'C', 'C'] });
+  check('op (8 life) and op2 bid, I am the high bidder at 4', g.you.life === l0 - 4 && op.you.life === 8, [l0 - g.you.life, op.you.life, H.log(/bid/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only op will bid (op2 at 6 life, I at 7): I open at 1, op tops to 2, op2 and I pass: op loses 2 and draws four', () => {
+  const H = mk({ me: ["Pain's Reward"], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), o2 = H.G('op2'); g.you.life = 7; o2.you.life = 6;
+  const h0 = op.you.hand.length;
+  H.cast("me:Pain's Reward", { pool: ['B', 'C', 'C'] });
+  check('op lost 2 and drew four; my life and op2\'s unchanged', op.you.life === 38 && op.you.hand.length === h0 + 4 && g.you.life === 7 && o2.you.life === 6, [op.you.life, op.you.hand.length - h0, g.you.life, o2.you.life, H.log(/bid/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a person who answers no to each bid: I open at 1 and never top it', () => {
+  const H = mk({ me: ["Pain's Reward"], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.ans.may = false;
+  const l = H.t.games.map(h => h.you.life);
+  H.cast("me:Pain's Reward", { pool: ['B', 'C', 'C'] });
+  const lost = H.t.games.map((h, i) => l[i] - h.you.life);
+  check('one player lost life, the bid at least 1; if the others are people answering no too, I lost exactly 1', lost.filter(x => x > 0).length === 1 && (H.t.games.some(h => h !== g && !h.isHuman) || lost[0] === 1), [lost, H.t.games.map(h => h.isHuman), H.log(/bid/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

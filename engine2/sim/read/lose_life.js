@@ -12,6 +12,9 @@ function read(e, a, def, where) {
   // T326 (Mages' Contest): "You and target spell's controller bid life. You start the bidding with a bid of 1. In turn order, each player
   // may top the high bid. The bidding ends if the high bid stands. The high bidder loses life equal to the high bid.": the bidding
   // (effects.js lifeOp 'bid_life': ctx.bidWon for read/branch.js 'bid_won'); the spell is the counter's target after it
+  // T326 (Pain's Reward): each player may bid, you open at any number, each in turn order may top it; the high bidder loses that
+  // much and draws (effects.js lifeOp 'bid_any': ctx.bidWinner, read/draw.js who 'bidder')
+  if (/^the high bidder loses life equal to the high bid$/.test(lc(e.text || '').trim().replace(/\.$/, '')) && /each player may bid life\. you start the bidding with a bid of any number\. in turn order, each player may top the high bid\. the bidding ends if the high bid stands\. the high bidder loses life equal to the high bid and draws (?:a card|\w+ cards)\.?/.test(lc(at).trim())) { rd.form = 'bid_any'; return rd; }
   if (/^you and target spell'?s controller bid life\. you start the bidding with a bid of 1\. in turn order, each player may top the high bid\. the bidding ends if the high bid stands\. the high bidder loses life equal to the high bid\.?$/.test(lc(e.text || '').trim())) { rd.form = 'bid_life'; return rd; }
   if (/^any player may pay half their life, rounded up\.?$/.test(lc(e.text).trim())) { rd.form = 'any_pay_half'; rd.who = 'any'; return rd; }
   const all = w + ' ' + f;

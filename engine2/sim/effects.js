@@ -1995,6 +1995,7 @@ function drawSeats(g, e, ctx, rd) {
     // T326 (Hold for Ransom, read/draw.js granter_ctl): the controller of the permanent granting this ability (as the sacrifice before saw it)
     case 'granter_ctl': { const gr = ctx.granter, h = ctx.granterCtl || (gr && (gr.home || g)); if (!h || h.eliminated) return []; return h === g ? [g] : one(g.opps.find(p => p.game === h)); }
     case 'you': return [g];
+    case 'bidder': return one(seatOfGame(g, ctx.bidWinner));   // T326 (read/draw.js, Pain's Reward: the high bidder)
     case 'target_player': case 'target_opponent':
       if (pick !== undefined) return fromPick(pick);
       if (rd.who === 'target_player' && (!g.table || aiSelf(e, ctx))) return [g];
@@ -15830,6 +15831,27 @@ function lifeOp(g, e, ctx) {
       if (yes) { h.loseLife(n, { pay: true }); h.note(`    ${h.name} pays ${n} life (half, rounded up)`); return true; }
     }
     return false;
+  }
+  if (rd.form === 'bid_any') {   // T326 (Pain's Reward; read/lose_life.js)
+    // You open with any bid (a person: asked for each next number, from 1; the AI: 1); then in turn order from you each player may
+    // top the high bid, until it stands a whole round. The high bidder loses that much life (ctx.bidWinner: read/draw.js 'bidder').
+    // The AI tops by one while the bid stays under 5 (four cards for it) and leaves it 6 or more life.
+    if (ctx.announcing) return false;
+    const seats = [g].concat(g.livingOpps().map(p => p.game)).filter(h => h && !h.eliminated);
+    const order = g.table ? g.table.games.filter(h => seats.includes(h)) : seats, i0 = Math.max(0, order.indexOf(g));
+    const turn = order.slice(i0).concat(order.slice(0, i0));
+    const wants = (x, n) => (x.isHuman && x.pilot.chooseMay ? !!x.pilot.chooseMay(x, ctx, `bid ${n} life`) : n <= 4 && x.you.life - n >= 6);
+    let high = 1, by = g;
+    if (g.isHuman && g.pilot.chooseMay) while (high < g.you.life && g.pilot.chooseMay(g, ctx, `open at ${high + 1} life`)) high++;
+    let stood = 0, k = 1;
+    for (let guard = 0; guard < 500 && stood < turn.length - 1; guard++, k++) {
+      const nx = turn[k % turn.length]; if (nx === by) continue;
+      if (wants(nx, high + 1)) { high++; by = nx; stood = 0; } else stood++;
+    }
+    g.note(`    the bidding ends at ${high}: ${by.name} is the high bidder and loses ${high} life`);
+    ctx.bidWinner = by;
+    by.loseLife(high);
+    return true;
   }
   if (rd.form === 'bid_life') {   // T326 (Mages' Contest; read/lose_life.js)
     const T = g.table;
