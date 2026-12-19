@@ -12402,7 +12402,7 @@ function exileBy(g, e, ctx, rd) {
       const n = rd.anyNumber ? 99 : rd.nX ? Math.max(0, xWhere != null ? xWhere : (ctx.x || 0)) : rd.n || 1, ff = Object.assign({}, f, { zone: null, controller: null, all: null });
       const games = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).filter(h => rd.gy === 'you' ? h === g : rd.gy === 'opp' ? h !== g : true);
       const picks = chosen(g, e, ctx, () => {
-        let cands = games.flatMap(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, ctx.src)));
+        let cands = games.flatMap(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, ctx.src, ctx.evt && ctx.evt.obj)));   // (T326 ref: the event's object, Saruman's "than that spell")
         // T323 rd.bfToo: creatures on the battlefield are targets too (legal ones: 702.11, 702.18); the AI takes opponents'
         // creatures first (biggest), then graveyard cards, never its own creatures
         if (rd.bfToo) {

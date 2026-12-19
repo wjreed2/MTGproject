@@ -450,6 +450,9 @@ function walkAbility(a, def) {
   // Arcanist): the card exiled with this permanent, copied and cast (form 'cast_copy'); the "if you do" clause is this one's
   // (rdDone: runList passes it by); "copy the exiled card" followed by anything else is left unread.
   const list = a.effects || [];
+  // (T326: the list that holds an effect, a branch's included)
+  const listOf = (l, x) => { if (!Array.isArray(l)) return null; if (l.includes(x)) return l; for (const y of l) { const r = y && (listOf(y.sub, x) || listOf(y.then, x) || listOf(y.else, x)); if (r) return r; } return null; };
+  let nx2 = null;
   for (const e of es) {
     if (!e.rd || e.rd.form !== 'by' || e.rd.by !== 'cast_copy') continue;
     const i = list.indexOf(e), nx = i >= 0 ? list[i + 1] : null;
@@ -468,6 +471,11 @@ function walkAbility(a, def) {
       // (Surge to Victory; 603.7c): the card the spell exiled, carried on the delayed trigger (Game#armLater carry.exiled)
       Object.assign(e.rd, { form: 'cast_copy', of: 'carried', free: true }); delete e.rd.by;
       Object.defineProperty(nx, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
+    } else if (/^copy the exiled card$/.test(w) && (sl => { const j = sl ? sl.indexOf(e) : -1, px = j > 0 ? sl[j - 1] : null, n2 = j >= 0 ? sl[j + 1] : null; return !!(px && px.op === 'exile' && n2 && n2.op === 'play_from_zone' && /^you may cast the copy without paying its mana cost\.?$/.test(lc(n2.text || '')) && /^exile target [^.]*\bcard\b[^.]* from (?:an opponent's|a|your|target player's) graveyard$/.test(lc(px.text || '').replace(/\.$/, '')) && (nx2 = n2)); })(listOf(a.effects, e))) {
+      // T326 (Saruman of Many Colors): "exile target … card … from an opponent's graveyard. Copy the exiled card. You may cast the copy
+      // without paying its mana cost.": the card the exile before it took (ctx.exiled), copied, the copy cast free
+      Object.assign(e.rd, { form: 'cast_copy', of: 'exiled', free: true }); delete e.rd.by;
+      Object.defineProperty(nx2, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
     } else if (/^(?:you may )?copy the exiled card$/.test(w)) { e.rd.form = 'unread'; e.rd.unread = 'cast a copy: ' + w + (said ? '; ' + said : ''); }
     // (other "copy it, and you may cast the copy" wordings: the cast is play_from_zone's, form 'by' as read)
   }

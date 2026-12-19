@@ -23107,5 +23107,35 @@ row("Manascape Refractor enters tapped", () => {
   const mr = H.put('me:Manascape Refractor'); H.settle();
   check('tapped', mr.tapped === true, [mr.tapped]);
 });
+// (Saruman of Many Colors: "Whenever you cast your second spell each turn, each opponent mills two cards. When one or more cards are milled
+// this way, exile target enchantment, instant, or sorcery card with equal or lesser mana value than that spell from an opponent's
+// graveyard. Copy the exiled card. You may cast the copy without paying its mana cost." (read/branch.js reflexive 'did'; filter.js
+// "with equal or lesser mana value than that spell"; read/copy_spell.js cast_copy of 'exiled'))
+const saruman = (second) => {
+  const H = mk({ me: ['Saruman of Many Colors', 'Gray Ogre', second], op: ['Divination', 'Lightning Bolt'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Saruman of Many Colors'); H.settle();
+  const dv = H.find('op:Divination'), lb = H.find('op:Lightning Bolt');
+  for (const c of [lb, dv]) { o.you.library.splice(o.you.library.indexOf(c), 1); o.you.library.unshift(c); }
+  H.cast('me:Gray Ogre'); const h0 = g.you.hand.length;
+  H.cast('me:' + second);
+  return { H, g, o, dv, lb, h0 };
+};
+console.log("Saruman of Many Colors: the second spell mills each opponent two; an instant or sorcery milled with mana value up to that spell's is exiled and its copy cast free");
+row("Saruman: second spell Hill Giant (MV 4) -> op mills Divination and Lightning Bolt; one is exiled and I cast its copy", () => {
+  const { H, g, dv, lb } = saruman('Hill Giant');
+  const ex = [dv, lb].filter(c => c.zone === 'exile');
+  check('one of them exiled', ex.length === 1, [dv.zone, lb.zone, H.log(/Saruman|mill|exile|Divination|Bolt/i, 12)]);
+  check('a copy of it cast', ex.length === 1 && H.log(new RegExp('casts a copy of ' + ex[0].def.name)).length === 1, H.log(/copy/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+  void g;
+});
+row("Saruman: second spell Hill Giant -> the opponent with no instant or sorcery milled (op2) gives nothing to exile from", () => {
+  const { H, o } = saruman('Hill Giant');
+  check('op milled two', o.you.graveyard.length + o.you.exile.length >= 2, [o.you.graveyard.map(c => c.def.name)]);
+});
+row("Saruman: second spell Grizzly Bears (MV 2) -> only Lightning Bolt (MV 1) can be exiled, Divination (MV 3) stays", () => {
+  const { H, dv, lb } = saruman('Grizzly Bears');
+  check('Lightning Bolt exiled, Divination in the graveyard', lb.zone === 'exile' && dv.zone === 'graveyard', [lb.zone, dv.zone, H.log(/exile|copy/i, 6)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
