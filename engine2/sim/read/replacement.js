@@ -430,6 +430,12 @@ function one(rec, def) {
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
     if (RCH && RCH.enterChoices && (RCH.enterChoices(def) || []).some(c => c && c.kind === 'card_name' && c.lookOpp)) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }
+  // T326 (Alhammarret, High Arbiter): "As ~ enters, each opponent reveals their hand. You choose the name of a nonland card revealed this
+  // way.": read/choose.js revealOpps (Game#_entered)
+  if (/^as [a-z0-9 ,'~-]+? enters, each opponent reveals their hand\. you choose the name of a nonland card revealed this way\.?$/.test(t) && def && effs.length && effs.every(x => x && (x.op === 'choose' || x.op === 'reveal'))) {
+    let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
+    if (RCH && (RCH.enterChoices(def) || []).some(c => c && c.revealOpps)) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
+  }
   // T326 (Metamorphic Alteration): "As this Aura enters, choose a creature." the data files the choice as a reveal step: read/choose.js
   // any_creature (Game#_entered obj.chosenCopyBase)
   if (/^as (?:~|this aura) enters, choose a creature$/.test(t) && def && effs.length && effs.every(x => x && (x.op === 'choose' || x.op === 'reveal') && /^choose a creature\.?$/i.test(String(x.text || '').trim()))) {

@@ -1614,6 +1614,13 @@ class Game {
         obj.chosenColors = ks; this.note(`    ${obj.def.name}: chooses ${ks.map(k => ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[k]).join(' and ')}`);
       }
       else if (c.kind === 'color') { const k = this.pilot.chooseColor ? this.pilot.chooseColor(this, obj, { choice: c }) : null; obj.chosenColor = /^[WUBRG]$/.test(k || '') && k !== c.not ? k : 'WUBRG'.split('').find(x => x !== c.not); this.note(`    ${obj.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[obj.chosenColor]}`); }
+      else if (c.kind === 'card_name' && c.revealOpps) {   // T326 (Alhammarret, read/choose.js revealOpps): each opponent reveals their hand; a nonland name among them
+        const seen = [];
+        for (const p of (this.livingOpps ? this.livingOpps() : []).filter(p => p.game && !p.game.eliminated)) { const h = p.game, hand = h.you.hand.slice(); for (const x of [this].concat(this.livingOpps().map(q => q.game).filter(Boolean))) h.looked(hand, 'hand', x); this.note(`    ${h.name} reveals their hand (${hand.length}): ${hand.map(o => o.def.name).join(', ') || 'nothing'}`); seen.push(...hand.filter(o => !o.def.isLand)); }
+        const names = [...new Set(seen.map(o => o.def.name))];
+        let nm = names.length && this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c, { seenHand: seen.slice(), onlyFrom: seen.slice() }) : null;
+        if (names.length && !names.includes(nm)) nm = names[0];
+        obj.chosenName = names.length ? nm : null; if (obj.chosenName) this.note(`    ${obj.def.name}: chooses the name ${obj.chosenName}`); else this.note(`    ${obj.def.name}: no nonland card revealed, no name chosen`); }
       else if (c.kind === 'card_name' && c.lookOpp) {   // T326 (Anointed Peacekeeper; read/choose.js lookOpp): an opponent's hand looked at, then the name
         const os = this.livingOpps ? this.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
         const p = os.length > 1 && this.pilot.chooseNamedOpp ? this.pilot.chooseNamedOpp(this, os, "look at that player's hand") || os[0] : os[0], h = p && p.game;

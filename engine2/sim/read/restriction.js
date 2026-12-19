@@ -327,6 +327,8 @@ const LOCKS = [
   // Spyglass ("… unless they're mana abilities"), Phyrexian Revoker; Nevermore ("Spells with the chosen name can't be cast").
   [/(?:^|\n|\. )activated abilities of sources with the chosen name can'?t be activated( unless they'?re mana abilities)?\./i, m => ({ kind: 'no_activate_named', all: true, nonmana: !!m[1] })],
   [/(?:^|\n|\. )spells with the chosen name can'?t be cast\./i, () => ({ kind: 'no_cast_named', all: true })],
+  // T326 (Alhammarret, High Arbiter): "Your opponents can't cast spells with the chosen name (as long as this creature is on the battlefield).": the opponents only
+  [/(?:^|\n|\. )your opponents can'?t cast spells with the chosen name(?: \(as long as this creature is on the battlefield\))?\./i, () => ({ kind: 'no_cast_named' })],
   // T215: "Noncreature spells with mana value equal to the chosen number can't be cast." (Sanctum Prelate; o.chosenNumber, Table#cantCastWhy)
   [/(?:^|\n|\. )(noncreature |creature )?spells with mana value equal to the chosen number can'?t be cast\./i, m => ({ kind: 'no_cast_chosen_mv', all: true, types: m[1] ? [m[1].trim().toLowerCase()] : [] })],
   // P48b: the card type chosen as it entered (obj.chosenCardType): Archon of Valor's Reach

@@ -2501,6 +2501,8 @@ function makePilot(options) {
       const mine = new Set(g.bf.concat(g.you.hand, g.you.command).map(o => o.def.name));
       const worth = o => (o.isCommander ? 20 : 0) + (o.def.mv || 0) + threat(g, o);
       // T326 (Cheering Fanatic): a name our own spells gain by (a cost cut): the costliest nonland card in hand, then in the library
+      // T326 (Alhammarret): a name only among the cards revealed (ctx.onlyFrom): the most threatening of them
+      if (ctx && ctx.onlyFrom) { const c = ctx.onlyFrom.filter(fits); return c.length ? c.slice().sort((a, b) => worth(b) - worth(a))[0].def.name : null; }
       if (rd && rd.help) { const own = g.you.hand.filter(o => fits(o) && !o.def.isLand).concat(g.you.library.filter(o => fits(o) && !o.def.isLand)); if (own.length) return own.slice().sort((a, b) => (g.you.hand.includes(b) - g.you.hand.includes(a)) || ((b.def.mv || 0) - (a.def.mv || 0)))[0].def.name; }
       if (ban || !(ctx && ctx.spell) || opps.length) {
         const seen = [];

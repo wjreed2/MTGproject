@@ -99,6 +99,9 @@ function enterChoices(def) {
   { const nm0 = lc(def.name || '');
     for (const line of String(def.text || '').split('\n')) { const l = lc(line).trim().split(nm0).join('~'); const em = /^as (?:this creature|~) enters, each player chooses ([a-z]+) or ([a-z]+)\.?$/.exec(l);
       if (em && [em[1], em[2]].every(w => new RegExp('\\bplayers who chose ' + w + '\\b').test(lc(def.text)))) out.push({ kind: 'each_word', opts: [em[1], em[2]] }); } }
+  // T326 (Alhammarret, High Arbiter): "As ~ enters, each opponent reveals their hand. You choose the name of a nonland card revealed
+  // this way.": a nonland name among the cards those hands showed (Game#_entered revealOpps)
+  for (const line of String(def.text || '').split('\n')) if (/^as [a-z0-9 ,'~-]+? enters, each opponent reveals their hand\. you choose the name of a nonland card revealed this way\.?$/.test(lc(line).trim())) out.push({ kind: 'card_name', nonland: true, revealOpps: true });
   for (const l of enterLines(def)) {
     const m = ENTERS.exec(l);
     const w = m ? m[1].split(/\. /)[0] : null;   // the choice ends its sentence ("… choose a creature type. This artifact enters with …": the rest is another effect's)

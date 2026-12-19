@@ -22346,5 +22346,48 @@ row('Nahiri 0 (loyalty 3): Gray Ogre (3) is not less than 3: nothing to exile', 
   H.activate('me:Nahiri, the Unforgiving', 2, { loyalty: true });
   check('Gray Ogre stays in the graveyard, no token', H.z('me', 'graveyard').includes('Gray Ogre') && !H.bf('me').includes('Gray Ogre'), [H.z('me', 'graveyard'), H.bf('me')]);
 });
+
+console.log('Alhammarret, High Arbiter: as it enters, each opponent reveals their hand; you choose the name of a nonland card revealed; your opponents can\'t cast spells with that name');
+const alhTable = (ai) => {
+  const H = mk({ me: ['Alhammarret, High Arbiter', 'Lightning Bolt'], op: ['Hill Giant', 'Forest'], op2: ['Lightning Bolt', 'Island'] }, { ai, cards });
+  H.put('op:Hill Giant', 'hand'); H.put('op:Forest', 'hand'); H.put('op2:Lightning Bolt', 'hand'); H.put('op2:Island', 'hand'); H.put('me:Lightning Bolt', 'hand');
+  return H;
+};
+row('Alhammarret (AI): the hands are revealed; it names one of the nonland cards; that opponent can\'t cast it, I still can', () => {
+  const H = alhTable(true);
+  H.put('me:Alhammarret, High Arbiter');
+  const o = H.ref('me:Alhammarret, High Arbiter').o;
+  check('a name chosen from the revealed nonland cards', ['Hill Giant', 'Lightning Bolt'].includes(o.chosenName), [o.chosenName, H.log(/Alhammarret|reveals/i, 6)]);
+  check('both hands revealed', H.log(/reveals their hand/, 10).length === 2, H.log(/reveals/, 6));
+  if (o.chosenName === 'Lightning Bolt') {
+    check('op2 cannot cast Lightning Bolt', H.cast('op2:Lightning Bolt', { aim: 'me' }) === null);
+    check('I still can (only opponents)', !!H.cast('me:Lightning Bolt', { aim: 'player:op' }), H.skips());
+  } else check('op cannot cast Hill Giant', H.cast('op:Hill Giant') === null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Alhammarret (person): names Lightning Bolt; op2 cannot cast it; I can; op can cast Hill Giant', () => {
+  const H = alhTable(false); H.ans.card_name = 'Lightning Bolt';
+  H.put('me:Alhammarret, High Arbiter');
+  const o = H.ref('me:Alhammarret, High Arbiter').o;
+  check('named Lightning Bolt', o.chosenName === 'Lightning Bolt', [o.chosenName, H.asked]);
+  check('the person was offered only the revealed nonland names', H.asked.some(q => /card_name/.test(q) && /Hill Giant/.test(q) && /Lightning Bolt/.test(q) && !/Forest|Island/.test(q)), H.asked);
+  check('op2 cannot cast Lightning Bolt', H.cast('op2:Lightning Bolt', { aim: 'me' }) === null);
+  check('op casts Hill Giant', !!H.cast('op:Hill Giant') && !!H.ref('op:Hill Giant').o, H.bf('op'));
+  check('I can cast my Lightning Bolt', !!H.cast('me:Lightning Bolt', { aim: 'player:op' }), H.skips());
+});
+row('Alhammarret: opponents with only lands in hand: no name, nothing banned', () => {
+  const H = mk({ me: ['Alhammarret, High Arbiter'], op: ['Forest', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('op:Forest', 'hand');
+  H.put('me:Alhammarret, High Arbiter');
+  check('no name chosen', !H.ref('me:Alhammarret, High Arbiter').o.chosenName, H.ref('me:Alhammarret, High Arbiter').o.chosenName);
+  check('op casts Hill Giant later', !!H.cast('op:Hill Giant'), H.skips());
+});
+row('Alhammarret leaves: the ban ends', () => {
+  const H = alhTable(false); H.ans.card_name = 'Hill Giant';
+  H.put('me:Alhammarret, High Arbiter');
+  check('op cannot cast Hill Giant', H.cast('op:Hill Giant') === null);
+  H.G('me').move(H.ref('me:Alhammarret, High Arbiter').o, 'graveyard'); H.settle();
+  check('after it left: op casts Hill Giant', !!H.cast('op:Hill Giant'), H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
