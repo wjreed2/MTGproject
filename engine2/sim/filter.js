@@ -2257,6 +2257,7 @@ function evtPowGap(g, ctx, src) {
 function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
   switch (rd.k) {
+    case 'atk_your_opp': { const o = (evo && evo.def && evo.attacking) ? evo : itOf(g, ctx, src); if (!o || !o.attacking) return undefined; const h = o.home || g, p = h.attackPlan && h.attackPlan.get(o); if (!p || !p.game) return undefined; return p.game !== g && !(h.walkerPlan && h.walkerPlan.get(o)); }   // e2 (Scriv's Contract)
     case 'lone_atk': { const o = (evo && evo.def && evo.attacking) ? evo : itOf(g, ctx, src); if (!o || !o.defending || !o.defending.game) return undefined; const c = (o.home || g).combat; if (!c) return undefined; return !(c.declared || c.attackers).some(x => x !== o && x.defending && x.defending.game === o.defending.game); }   // 'no other creatures are attacking that player'
     case 'hit_other': return src ? src.hitCrKey === (src.home || g).dmgKey() : undefined;   // 'dealt damage to another creature this turn' (Game#noteDamage)
     case 'host_col': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const hg = h.home || g, ch = hg.chars ? hg.chars(h) : null; return ((ch && ch.colors) || h.def.colors || []).includes(rd.c); }   // the Aura's creature is <colour>

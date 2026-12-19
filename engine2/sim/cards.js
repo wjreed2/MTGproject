@@ -2743,7 +2743,14 @@ function tokenAbilities(text, name) {
   // T326: an Aura token's own words (The Rani, Preston Garvey): "enchant creature;" is its keyword (tokenDef); "Enchanted creature
   // gets +2/+2 and is goaded." and "Enchanted land has '{T}: Add one mana of any color.'" are the statics a printed Aura's data
   // holds for those words (Shiny Impetus, Unbridled Growth); before the token's own mana ability, which the quoted one is not
-  take(/^enchant (?:creature|land)\s*[;.]/i, () => null);
+  take(/^enchant (?:creature|land)\s*(?:[;.]|\n)/i, () => null);   // (e2: or its own line, Scriv's Contract)
+  // e2 (Scriv, the Obligator's Contract): "Whenever enchanted creature attacks, it gets +2/+0 until end of turn if it's attacking one
+  // of your opponents. Otherwise, its controller loses 2 life.": the attack trigger the card data files for a printed Aura's
+  // "Whenever enchanted creature attacks" (event_player's rad-counter Aura), its pump and the other arm
+  take(/whenever enchanted creature attacks, it gets \+(\d+)\/\+(\d+) until end of turn if it'?s attacking one of your opponents\. otherwise, its controller loses (\d+) life\.?/i, m => ({ kind: 'triggered',
+    trigger: { event: 'attack', subject: { text: 'enchanted creature' }, controller_scope: 'any' },
+    effects: [{ op: 'branch', condition: { text: "if it's attacking one of your opponents" }, sub: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, target: { who: 'any', object: { text: 'enchanted creature' }, n_targets: 1 }, duration: 'eot', text: 'it gets +' + m[1] + '/+' + m[2] + ' until end of turn' }] },
+      { op: 'branch', condition: { text: 'Otherwise' }, sub: [{ op: 'lose_life', n: { kind: 'fixed', value: +m[3] }, target: { who: 'controller' }, text: 'its controller loses ' + m[3] + ' life' }] }] }));
   take(/enchanted creature gets \+(\d+)\/\+(\d+) and is goaded\.?(?=\s|$)/i, m => ({ kind: 'static', layer: { layer: 7, sublayer: 'c' }, applies_to: { types: ['creature'], text: 'enchanted creature' },
     effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'while_condition' }, { op: 'goad', target: { who: 'any', object: { types: ['creature'], text: 'enchanted creature' } }, duration: 'while_condition' }], text: 'Enchanted creature gets +' + m[1] + '/+' + m[2] + ' and is goaded.' }));
   take(/enchanted land has ['"‘“]\{t\}: add one mana of any color\.?['"’”]\.?(?=\s|$)/i, () => ({ kind: 'static', layer: { layer: 6 }, applies_to: { types: ['land'], text: 'enchanted land' },
@@ -3026,7 +3033,7 @@ function tokenDef(spec) {
   };
   // T326: an Aura token's "enchant creature / land" (The Rani's Mark of the Rani, Preston Garvey's Settlement): its enchant keyword
   // (702.5; read/keyword.js enchantOf, Game's 704.5m check)
-  { const en = /^\s*enchant (creature|land)\s*[;.]/i.exec(String(spec.abilities_text || '')); if (en && tl.subtypes.some(x => /^aura$/i.test(x))) def.keywords.set('enchant', en[1].toLowerCase()); }
+  { const en = /^\s*enchant (creature|land)\s*(?:[;.]|\n)/i.exec(String(spec.abilities_text || '')); if (en && tl.subtypes.some(x => /^aura$/i.test(x))) def.keywords.set('enchant', en[1].toLowerCase()); }
   // T192: crew N (702.122) as one of the token's keyword items ("flying, crew 3"; a Vehicle token "with crew 1"): Game#crew
   // runs it from def.crew (finishDef; read/keyword.js reads the item)
   { const cr = /(?:^|[,;]\s*|\band\s+)crew (\d+)\.?\s*(?=[,;]|$)/i.exec(String(spec.abilities_text || '').replace(/\([^)]*\)/g, '').trim()); if (cr && /\bvehicle\b/i.test(spec.types || '')) def.keywords.set('crew', cr[1]); }

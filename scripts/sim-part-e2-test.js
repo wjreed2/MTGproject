@@ -6640,6 +6640,22 @@ for (const lands of [1, 5]) row(`Power Sink X=3 on a Hill Giant; op has ${lands}
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Scriv, the Obligator: whenever it enters or attacks, a Contract Aura token on target creature an opponent controls: when that creature attacks, +2/+0 if it attacks one of your opponents; otherwise its controller loses 2 life");
+row('Scriv, the Obligator', () => {
+  const H = mk({ me: ['Scriv, the Obligator'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const hg = H.put('op:Hill Giant'); H.settle();
+  H.put('me:Scriv, the Obligator'); H.settle();
+  const ct = g.bf.find(x => x.def.name === 'Contract');
+  check('it enters: a Contract Aura token attached to the Hill Giant', !!ct && ct.attachedTo === hg && ct.def.keywords.get('enchant') === 'creature', [ct && ct.attachedTo && ct.attachedTo.def.name, H.log(/./, 5)]);
+  H.turn('op', { attack: [['op:Hill Giant', 'op2']] });
+  check('the Hill Giant attacks op2 (one of my opponents): 5 damage; op loses no life', o2.you.life === 35 && o.you.life === 40, [o.you.life, o2.you.life, H.log(/./, 8)]);
+  H.turn('op2'); H.turn('me', { attack: [] }); hg.tapped = false;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('the Hill Giant attacks me: no pump (3 damage); its controller (op) loses 2 life', g.you.life === 37 && o.you.life === 38, [g.you.life, o.you.life, H.log(/./, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

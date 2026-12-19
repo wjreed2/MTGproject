@@ -96,6 +96,12 @@ function read(e, a, def, where) {
     G.common(e, w, rd, at); if (rd.unread && !/^who: /.test(rd.unread)) return rd;
     delete rd.unread; rd.who = 'that'; rd.thatIs = 'attacker'; return rd;
   }
+  // e2 (Scriv, the Obligator's Contract): "Whenever enchanted creature attacks, … Otherwise, its controller loses 2 life": the
+  // attacking creature's controller (rd.thatIs 'attacker', as the attacking player above)
+  if (atkTrig && /^enchanted creature$/i.test(String((a.trigger.subject && a.trigger.subject.text) || '')) && /^(?:otherwise, )?its controller loses (?:\w+|x) life$/.test(w.replace(/\.$/, ''))) {
+    G.common(e, w, rd, at); if (rd.unread && !/^who: /.test(rd.unread)) return rd;
+    delete rd.unread; rd.who = 'that'; rd.thatIs = 'attacker'; return rd;
+  }
   // T326: "Whenever this creature is dealt combat damage, you gain that much life and attacking player loses that much life"
   // (Souls of the Faultless): the attacking player is the active player in combat (506.2; effects.js thatSeat 'combat_attacker'),
   // never a target, whoever the data names
