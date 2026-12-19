@@ -21524,5 +21524,33 @@ row('op attacks with Hill Giant: its untapped Gray Ogre dies; its Wall, tapped E
   check('my Gray Ogre is not that player\'s', mine.zone === 'battlefield', mine.zone);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("The Curse of Fenric: I destroy up to one target creature per player, a 3/3 deathtouch Mutant for each; II a nontoken creature becomes Fenric, 6/6, no abilities; III a Mutant fights Fenric");
+row('I: op loses Hill Giant and gets a Mutant; II: op\'s Serra Angel becomes a 6/6 Fenric without flying; III: the Mutant fights Fenric', () => {
+  const H = mk({ me: ['The Curse of Fenric'], op: ['Hill Giant', 'Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), hg = H.put('op:Hill Giant'), sa = H.put('op:Serra Angel'); H.settle();
+  H.cast('me:The Curse of Fenric', { pool: ['G', 'W', 'C', 'C'] }); H.settle();
+  const died = [hg, sa].filter(o => o.zone === 'graveyard');
+  const mu = () => H.t.games.flatMap(h => h.bf).filter(o => o.def.name === 'Mutant');
+  check('chapter I: one of op\'s creatures destroyed, op gets a 3/3 deathtouch Mutant', died.length === 1 && mu().length === 1 && mu()[0].home === op && op.chars(mu()[0]).power === 3 && op.chars(mu()[0]).keywords.has('deathtouch'), [died.map(o => o.def.name), mu().map(o => o.home.name), H.log(/destroy|Mutant|dies/i, 8)]);
+  const left = [hg, sa].find(o => o.zone === 'battlefield');
+  const s = g.bf.find(x => x.def.name === 'The Curse of Fenric');
+  g.addCounter(s, 'lore', 1); H.settle();
+  const fen = H.t.games.flatMap(h => h.bf).find(o => o.def.name === 'Fenric');
+  check('chapter II: a nontoken creature is now a 6/6 legendary Horror named Fenric with no abilities', !!fen && fen === left && op.chars(fen).power === 6 && op.chars(fen).toughness === 6 && !op.chars(fen).keywords.has('flying') && fen.def.subLc.includes('horror') && fen.def.isLegendary, [fen && fen.def.name, left && left.def.name, fen && op.chars(fen), H.log(/Fenric|becomes/i, 6)]);
+  g.addCounter(s, 'lore', 1); H.settle();
+  check('chapter III: the Mutant fights Fenric, both die (deathtouch, 6 damage)', fen.zone === 'graveyard' && mu().length === 0, [fen.zone, mu().length, H.log(/fights|dies|Fenric/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('with no creature named Fenric, chapter III fights nothing: the Mutant stays', () => {
+  const H = mk({ me: ['The Curse of Fenric'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), hg = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:The Curse of Fenric', { pool: ['G', 'W', 'C', 'C'] });
+  const mu = () => op.bf.filter(o => o.def.name === 'Mutant');
+  check('Hill Giant destroyed, op has a Mutant', hg.zone === 'graveyard' && mu().length === 1, [hg.zone, mu().length]);
+  const s = g.bf.find(x => x.def.name === 'The Curse of Fenric');
+  g.addCounter(s, 'lore', 1); H.settle(); g.addCounter(s, 'lore', 1); H.settle();
+  check('no Fenric (chapter II had no nontoken creature), the Mutant is unharmed', mu().length === 1 && !mu()[0].damage && !H.log(/fights/i, 20).length, [mu().length, H.log(/fights|Fenric/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

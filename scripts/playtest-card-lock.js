@@ -327,9 +327,11 @@ function filterWordGaps(def) {
   // own target, ownWords, and the second target, vs: Triangle of War)
   // (T326 day D: "for each opponent, goad target creature that player controls", Frenzied Gorespawn: read/goad.js form 'per_opp',
   // one target per opponent, each that player's; scripts/sim-part-t326-test.js, two opponents)
-  const OWN_READ = { tap: '../engine2/sim/read/tap', fight: '../engine2/sim/read/fight', goad: '../engine2/sim/read/goad' };
+  // (T326: "For each player, destroy up to one target creature that player controls" with the data's copy of the whole clause as
+  // the filter's text (The Curse of Fenric): read/destroy.js 'per_player' dropText, one target per player, effects.js drops the text)
+  const OWN_READ = { tap: '../engine2/sim/read/tap', fight: '../engine2/sim/read/fight', goad: '../engine2/sim/read/goad', destroy: '../engine2/sim/read/destroy' };
   const ownRead = (e, a) => { let r = e.rd || null; if (!r && OWN_READ[e.op]) { try { r = require(OWN_READ[e.op]).read(e, a, def); } catch (_) { r = null; } }
-    return !!r && !r.unread && (!!r.eachOpp || (e.op === 'fight' && !!r.mutual && !!r.vs) || (e.op === 'goad' && r.form === 'per_opp' && r.whose === 'that_player')); };
+    return !!r && !r.unread && (!!r.eachOpp || (e.op === 'fight' && !!r.mutual && !!r.vs) || (e.op === 'goad' && r.form === 'per_opp' && r.whose === 'that_player') || (e.op === 'destroy' && r.form === 'per_player' && r.dropText === true)); };
   const walk = (effs, a) => { for (const e of effs || []) { if (!e || !e.op) continue;
     if (e.target && e.target.object && !(e.rd && (e.rd.ownQual || e.rd.form === 'by')) && !e.rdBy && !ownRead(e, a)) ask(e.target.object);
     for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a);

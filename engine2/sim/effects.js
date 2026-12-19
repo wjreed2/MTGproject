@@ -2889,7 +2889,7 @@ const OPS = {
       const picks = (rd.targets ? (fn => chosen(g, e, ctx, fn)) : (fn => fn()))(() => seats.flatMap(h => { const cands = h.bf.filter(o => !o.phasedOut && F.matches(h, Object.assign({}, f, { controller: null }, rd.dropText ? { text: null } : {}), o, ctx.src) && (!rd.targets || legalTarget(g, o, ctx))); if (!cands.length) return []; if (!rd.targets && h === g) return g.isHuman && g.pilot.chooseUpTo ? (g.pilot.chooseUpTo(g, cands, 1, null) || []).filter(o => cands.includes(o)).slice(0, 1) : [];   /* (e2: no target: the person may pick one of their own, the AI spares its own) */ const p = h === g ? g.pilot.chooseOwnTargets ? g.pilot.chooseOwnTargets(g, cands, 1, 'destroy', ctx) : [] : g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, cands, 1, 'destroy') : cands.slice(0, 1); return (p || []).filter(o => cands.includes(o)).slice(0, 1); }));
       if (ctx.announcing) return false;
       let n = 0;
-      for (const o of picks) { if (o.zone !== 'battlefield') continue; const h = o.home || g; if (h.destroy(o, rd.noRegen ? { noRegen: true } : undefined)) { n++; (ctx.died = ctx.died || []).push(o); (ctx.diedCtl = ctx.diedCtl || new Map()).set(o, h); } }   // (T29: whose it was, Demonic Junker's "a creature you controlled")
+      for (const o of picks) { if (o.zone !== 'battlefield') continue; const h = o.home || g; if (h.destroy(o, rd.noRegen ? { noRegen: true } : undefined)) { n++; (ctx.died = ctx.died || []).push(o); (ctx.diedCtl = ctx.diedCtl || new Map()).set(o, h); (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(h); } }   // (T29: whose it was, Demonic Junker's "a creature you controlled")   // (T326: removedCtls, "for each creature destroyed this way, its controller creates …": The Curse of Fenric)
       g.sba(); if (g.table) g.table.settle();
       return n > 0;
     }
@@ -4482,7 +4482,8 @@ const OPS = {
       : rd.vs === 'other' ? all().filter(o => o !== ref) : all()).filter(canAim)
       .filter(o => !rd.sameMv || (!!ref && (o.def.mv || 0) === (ref.def.mv || 0)))   // T326 batch 11 (Boxing Ring): "with the same mana value"
       .filter(o => !rd.notSub || !F.subsOf(o.home || g, o).includes(rd.notSub))   // T326 (Ulrich: "target non-Werewolf creature …")
-      .filter(o => !rd.vsKw || (o.home || g).hasKw(o, rd.vsKw));   // T326 (read/fight.js vsKw, Kraul Harpooner: "with flying")
+      .filter(o => !rd.vsKw || (o.home || g).hasKw(o, rd.vsKw))   // T326 (read/fight.js vsKw, Kraul Harpooner: "with flying")
+      .filter(o => !rd.vsNamed || (o.home || g).chars(o) && String(o.def.name || '').toLowerCase() === rd.vsNamed);   // T326 (read/fight.js vsNamed, The Curse of Fenric)
     const lethal = o => !!ref && (ref.home || g).chars(ref).keywords.has('deathtouch') ? pw(ref) > 0 : !!ref && (o.home || g).chars(o).toughness - o.damage <= pw(ref);
     // T326 (read/fight.js 'random_player', Strax): a player chosen at random as it resolves, then the reflexive trigger's target:
     // another creature that player controls (one must be chosen when there is one)
