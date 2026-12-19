@@ -14,6 +14,10 @@ const HEAD = /^(you|players) (?:may|can) spend mana (as though it were mana of a
 const TYPES = new Set(['creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'land']);
 function read(text) {
   const t = lc(text);
+  // e2 (Quicksilver Elemental): "You may spend blue mana as though it were mana of any color to pay the activation costs of this
+  // creature's abilities": mana of that one colour may pay any coloured symbol (colour) of this permanent's own abilities (scope self)
+  { const cm = /^you may spend (white|blue|black|red|green) mana as though it were mana of any colou?r to pay the activation costs of (?:this creature|this permanent|~)'?s abilities$/.exec(t);
+    if (cm) return { who: 'you', anyType: false, colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cm[1]], scope: { kind: 'self_abilities' } }; }
   if (!/\bspend mana\b/.test(t)) return null;
   const m = HEAD.exec(t);
   if (!m) return /^(you|players) (?:may|can) spend mana (as though|of any type)/.test(t) ? { unread: String(text || '') } : null;
@@ -49,12 +53,16 @@ function fits(sp, how, def, obj, g, src, rec) {
   }
   if (sc.kind === 'not_own') return !!obj && !!obj.stolen && (how === 'cast' || (how === 'activate' && (obj.home || g) === g));
   if (sc.kind === 'inherited') return how === 'activate' && !!obj && obj === src && !!(rec && rec.granted && rec.from);
+  if (sc.kind === 'self_abilities') return how === 'activate' && !!obj && obj === src;
   if (sc.kind === 'abilities') return how === 'activate' && !!obj && (obj.home || g) === g && g.isCreature(obj);
   return false;
 }
 /** The cost with the pips any mana may pay turned into generic mana ({C} kept unless any type). */
-function widen(cost, anyType) {
+function widen(cost, anyType, colour) {
   const pips = cost.pips || [];
+  // (one colour as though any: each coloured symbol is also payable by that colour, as a hybrid symbol is: mana.js unitPays)
+  if (colour) { if (!pips.some(p => p !== 'C' && !String(p).includes(colour) && /^[WUBRG]+$/.test(String(p)))) return cost;
+    const o = Object.assign({}, cost, { pips: pips.map(p => p !== 'C' && /^[WUBRG]+$/.test(String(p)) && !String(p).includes(colour) ? String(p) + colour : p) }); if (o.two) o.two = []; return o; }
   const keep = pips.filter(p => p === 'C' && !anyType);
   const moved = pips.length - keep.length;
   if (!moved) return cost;

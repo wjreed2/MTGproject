@@ -849,6 +849,9 @@ function formOf(a, e, def) {
   if (gr && gr.kind === 'static' && sub.length && sub.every(x => x.op === 'grant_keyword' && x.keyword && x.condition && /^during your turn$/i.test(String(x.condition.text || '').trim())) && /^during your turn, (?:this creature|it) has [a-z ,]+\.?$/i.test(text.trim()) && untilOf(e) === 'eot' && !e.condition && obj && obj.or_self) return Object.assign({ form: 'static_now', yourTurn: true }, lastingOf(e, a));
   if (gr && gr.kind === 'static' && sub.length && sub.every(x => (x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword) || restrictionKeywords(x, { text })) && !sub.some(x => x.condition)) return untilOf(e) === 'eot' && !e.condition && !/ and each other /i.test(String((obj && obj.text) || '')) ? Object.assign({ form: 'static_now' }, lastingOf(e, a)) : null;   // for good, or "unless …": not read
   const until = untilOf(e);
+  // e2 (Quicksilver Elemental): "This creature gains all activated abilities of target creature until end of turn" (cards.js gives
+  // it its target): the source gains each activated and mana ability the target has as it resolves (effects.js copy_acts)
+  if (/^(?:this creature|~) gains all activated abilities of target creature until end of turn\.?$/i.test(text.trim()) && until === 'eot' && obj && (obj.types || []).includes('creature') && !obj.or_self) return { form: 'copy_acts', until };
   // e2 (Roar of the Fifth People): 'II — This Saga gains "Creatures you control have '{T}: Add {R}, {G}, or {W}.'"': the Saga itself
   // keeps that standing mana grant for as long as it stays (effects.js self_static: obj.gainedStatics, Game#rules reads them)
   if (sub.length === 1 && sub[0] && sub[0].op === 'grant_ability' && (until === 'permanent' || !e.duration) && /^(?:[ivx]+ — )?this saga gains "creatures you control have '\{t\}: add [^']+\.?'\.?"\.?$/i.test(String(at || '').trim())) {

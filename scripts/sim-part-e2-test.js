@@ -6505,6 +6505,23 @@ row('Ashiok, Nightmare Muse: +1 Nightmare attacks: each opponent exiles their to
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Quicksilver Elemental: {U}: gains all activated abilities of target creature until end of turn; blue mana pays any colour of its own abilities' costs");
+row('Quicksilver Elemental takes Shivan Dragon\'s firebreathing and pays {R} with {U}', () => {
+  const H = mk({ me: ['Quicksilver Elemental'], op: ['Shivan Dragon', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const q = H.put('me:Quicksilver Elemental'); q.sick = false; H.put('op:Shivan Dragon'); H.put('op:Grizzly Bears');
+  check('activated, aimed at Shivan Dragon', H.activate('me:Quicksilver Elemental', 0, { pool: ['U'], aim: 'op:Shivan Dragon' }) === true && H.log(/Quicksilver Elemental gains the activated abilities of Shivan Dragon \(1\) until end of turn/, 6).length === 1, H.log(/Quicksilver/, 6));
+  const rec = g.grantedAbilities(q).find(r => /^\{R\}: This creature gets \+1\/\+0/.test(r.a.text));
+  check('it has "{R}: This creature gets +1/+0 until end of turn."', !!rec, g.grantedAbilities(q).map(r => r.a.text));
+  const t = g.table; const was = t.active; t.active = g;
+  g.you.pool.push('B'); const noB = !g.activatable(q, rec); g.you.pool.length = 0;
+  g.you.pool.push('U'); const info = g.activatable(q, rec); const p0 = g.chars(q).power;
+  if (info) { g.activate(q, rec, info); H.settle(); } g.you.pool.length = 0; t.active = was;
+  check('{U} pays the {R} (black does not); +1/+0', noB && !!info && g.chars(q).power === p0 + 1, [noB, !!info, p0, g.chars(q).power]);
+  H.turn('op');
+  check('gone after the turn ends', !g.grantedAbilities(q).some(r => /^\{R\}: This creature gets/.test(r.a.text)), g.grantedAbilities(q).map(r => r.a.text));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

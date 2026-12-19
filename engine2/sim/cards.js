@@ -1798,6 +1798,10 @@ function finishDef(def) {
       const ge = km && a.kind === 'activated' && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'grant_ability' ? a.effects[0] : null;
       const pz = ge && (ge.sub || []).length === 1 && ge.sub[0] && ge.sub[0].op === 'play_from_zone' ? ge.sub[0] : null;
       if (pz) a.effects = [Object.assign({}, pz, { text: 'until end of turn, each ' + km[1].toLowerCase() + ' card in your graveyard gains "you may play this card from your graveyard."', zone_from: 'graveyard', duration: 'eot' })]; }
+    // e2 (Quicksilver Elemental): "{U}: This creature gains all activated abilities of target creature until end of turn." filed with
+    // the source as its object: the targeted creature is the one whose abilities it gains (read/grant_ability.js copy_acts)
+    for (const e of a.kind === 'activated' ? a.effects || [] : []) if (e && e.op === 'grant_ability' && /^(?:this creature|~) gains all activated abilities of target creature until end of turn\.?$/i.test(String(e.text || '').trim()) && e.target && e.target.object && e.target.object.or_self)
+      e.target = { who: 'any', object: { types: ['creature'], text: 'target creature' }, n_targets: 1 };
     // e2 (Whirlwind Denial): "For each spell and ability your opponents control, counter it unless its controller pays {4}." filed as a
     // for-each around a targeted counter with the tax as its condition: one counter of them all, each with its own tax (read/counter_spell.js)
     if (/^for each spell and ability your opponents control, counter it unless its controller pays \{\d+\}\.?$/i.test(String(a.text || '').trim()) && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'repeat_for_each' && (a.effects[0].sub || []).length === 1 && a.effects[0].sub[0] && a.effects[0].sub[0].op === 'counter_spell')
