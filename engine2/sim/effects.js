@@ -6789,6 +6789,23 @@ const OPS = {
     const rd = e.rd || RSL.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'search: ' + rd.unread);
     if (rd.form === 'part') return !ctx.announcing && !!ctx.searchDid;
+    // e2 (Doomsday, read/search_library.js 'doomsday'): five cards of the library and graveyard (the person picks; the AI its five best),
+    // the rest of both exiled, the five on top of the library (the AI's order: best on top)
+    if (rd.form === 'doomsday') {
+      if (ctx.announcing) return false;
+      const pool = g.you.library.concat(g.you.graveyard);
+      const val = o => (g.pilot.cardValue ? g.pilot.cardValue(g, o) : o.def.mv || 0) || 0;
+      let picks = g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, pool.slice(), Math.min(5, pool.length), null, `${cardName(ctx)}: the five cards to keep`) || []).filter(o => pool.includes(o)).slice(0, 5) : null;
+      if (!picks || picks.length < Math.min(5, pool.length)) picks = pool.slice().sort((x, y) => val(y) - val(x)).slice(0, 5);
+      const rest = pool.filter(o => !picks.includes(o));
+      for (const o of rest) g.move(o, 'exile');
+      const order = picks.slice().sort((x, y) => val(x) - val(y));   // the worst first: each goes on top in turn
+      for (const o of order) if (o.zone !== 'library') g.move(o, 'library');
+      { const L = g.you.library; for (const o of order) { const i = L.indexOf(o); if (i >= 0) L.splice(i, 1); L.unshift(o); } g.dirty(); }
+      g.note(`    keeps five (${order.slice().reverse().map(o => o.def.name).join(', ')}) on top; ${rest.length} card${rest.length === 1 ? '' : 's'} exiled`);
+      ctx.searchDid = true;
+      return true;
+    }
     // e2 (Druid of the Emerald Grove; read/search_library.js 'held'): a die result's step with the cards the search found (still in
     // the library): all of them to one zone, or one of them there and the other elsewhere (a person chooses which); then shuffle
     if (rd.form === 'held') {

@@ -5953,6 +5953,17 @@ row('Zidane: an opponent takes one of your creatures, you create a Treasure', ()
   check('Zidane: one Treasure for it', tre() === 1, [tre(), H.log(/Treasure|Zidane/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 25: Doomsday (five cards of library and graveyard on top, the rest exiled, lose half your life rounded up)
+row('Doomsday: five cards left in the library, the rest exiled, half the life lost', () => { const H = mk({ me: ['Doomsday', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.t.active = g;
+  H.put('me:Hill Giant', 'graveyard'); H.put('me:Gray Ogre', 'graveyard');
+  const n0 = g.you.library.length + g.you.graveyard.length; g.you.life = 19;
+  H.cast('me:Doomsday', { keepTurn: true }); H.settle();
+  check('Doomsday: five cards in the library', g.you.library.length === 5, [g.you.library.length, n0, H.log(/Doomsday|keeps|exiled/i, 6)]);
+  check('Doomsday: the rest exiled, the graveyard holds only Doomsday', g.you.graveyard.length === 1 && g.you.graveyard[0].def.name === 'Doomsday' && g.you.exile.length + g.you.library.length + g.you.graveyard.length >= n0 - 1 && g.you.exile.length > 0, [g.you.graveyard.map(o => o.def.name), g.you.exile.length]);
+  check('Doomsday: 10 life lost (half of 19, rounded up)', g.you.life === 9, g.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
