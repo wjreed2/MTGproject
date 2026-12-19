@@ -21735,5 +21735,18 @@ row('a person chooses peace: my creatures +0/+3; when the Archangel leaves, ever
   check('after it dies: Hill Giant 3/3, Grizzly Bears 2/2', H.pt('me:Hill Giant') === '3/3' && H.pt('op:Grizzly Bears') === '2/2', [H.pt('me:Hill Giant'), H.pt('op:Grizzly Bears')]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Tezzeret the Schemer: -7 emblem: at the beginning of combat on your turn, target artifact you control becomes an artifact creature with base power and toughness 5/5");
+row('-7: the emblem makes my Sol Ring a 5/5 artifact creature at my next beginning of combat, not on op\'s turn', () => {
+  const H = mk({ me: ['Tezzeret the Schemer', 'Sol Ring'], op: ['Sol Ring'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), tz = H.put('me:Tezzeret the Schemer'), sr = H.put('me:Sol Ring'), osr = H.put('op:Sol Ring');
+  tz.counters = Object.assign({}, tz.counters, { loyalty: 7 }); H.settle();
+  H.activate('me:Tezzeret the Schemer', 2, { loyalty: true });
+  check('I have the emblem', (g.you.emblems || []).length === 1 || (g.emblems || []).length === 1, [g.you.emblems, g.emblems, H.log(/emblem/i, 3)]);
+  H.turn('op', {});
+  check('op\'s Sol Ring is not a creature (not my turn, not mine)', !op.isCreature(osr) && !g.isCreature(sr));
+  H.turn('op2', {}); H.turn('me', {});
+  check('my Sol Ring is a 5/5 artifact creature', g.isCreature(sr) && H.pt('me:Sol Ring') === '5/5' && sr.def.types.has('artifact'), [g.isCreature(sr), H.pt('me:Sol Ring'), H.log(/Sol Ring|emblem|becomes/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
