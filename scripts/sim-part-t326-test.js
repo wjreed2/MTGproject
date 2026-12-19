@@ -22302,5 +22302,49 @@ row('Benevolent River Spirit: just {U}{U} plus 4 (6 of 7), no helpers: cannot be
   const r = H.cast('me:Benevolent River Spirit', { pool: ['U', 'U', 'C', 'C', 'C', 'C'] });
   check('not cast', r === null, r);
 });
+
+console.log('Nahiri, the Unforgiving: +1 up to one target creature attacks a player each combat until your next turn; +1 rummage; 0 a token copy of a creature or Equipment card from your graveyard with mana value less than her loyalty');
+row('Nahiri +1: op\'s Ornithopter (0/2) must attack on op\'s turn; after my next turn begins it need not', () => {
+  const H = mk({ me: ['Nahiri, the Unforgiving'], op: ['Ornithopter'], op2: [] }, { ai: true, cards });
+  H.put('me:Nahiri, the Unforgiving'); const orn = H.put('op:Ornithopter'); orn.sick = false; orn.summoningSick = false;
+  const r = H.activate('me:Nahiri, the Unforgiving', 0, { loyalty: true, aim: 'op:Ornithopter' });
+  check('activated, loyalty 6', r === true && H.ctr('me:Nahiri, the Unforgiving', 'loyalty') === 6, [r, H.ref('me:Nahiri, the Unforgiving').o.counters]);
+  H.turn('op', {});
+  check('Ornithopter attacked a player on op\'s turn', H.log(/Ornithopter/, 30).some(x => /attack/i.test(x)), H.log(/Ornithopter|attack/i, 10));
+  check('while it lasts: it must attack', H.G('op').mustAttackNow(H.ref('op:Ornithopter').o) === true || !!H.G('op').mustAttackNow(H.ref('op:Ornithopter').o));
+  H.turn('op2', {}); H.turn('me', {});
+  check('after my next turn began: no longer must attack', !H.G('op').mustAttackNow(H.ref('op:Ornithopter').o));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Nahiri +1: up to one: with no target chosen it still activates (loyalty 6)', () => {
+  const H = mk({ me: ['Nahiri, the Unforgiving'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Nahiri, the Unforgiving');
+  const r = H.activate('me:Nahiri, the Unforgiving', 0, { loyalty: true });
+  check('activated, loyalty 6', r === true && H.ctr('me:Nahiri, the Unforgiving', 'loyalty') === 6, [r, H.ref('me:Nahiri, the Unforgiving').o.counters]);
+});
+row('Nahiri +1: discard a card, then draw a card', () => {
+  const H = mk({ me: ['Nahiri, the Unforgiving', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Nahiri, the Unforgiving'); H.put('me:Gray Ogre', 'hand'); const h0 = H.z('me', 'hand').length;
+  H.activate('me:Nahiri, the Unforgiving', 1, { loyalty: true });
+  check('hand size kept, Gray Ogre discarded', H.z('me', 'hand').length === h0 && H.z('me', 'graveyard').includes('Gray Ogre'), [h0, H.z('me', 'hand'), H.z('me', 'graveyard')]);
+});
+row('Nahiri 0 (loyalty 4): Gray Ogre (3) copied as a token with haste, exiled at the end step; Hill Giant (4) not a legal choice', () => {
+  const H = mk({ me: ['Nahiri, the Unforgiving', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const n = H.put('me:Nahiri, the Unforgiving'); n.counters.loyalty = 4; H.put('me:Hill Giant', 'graveyard'); H.put('me:Gray Ogre', 'graveyard');
+  const r = H.activate('me:Nahiri, the Unforgiving', 2, { loyalty: true });
+  check('activated', r === true, [r, H.skips()]);
+  check('Gray Ogre exiled from the graveyard, Hill Giant stays', H.z('me', 'exile').includes('Gray Ogre') && H.z('me', 'graveyard').includes('Hill Giant'), [H.z('me', 'exile'), H.z('me', 'graveyard')]);
+  const tok = H.G('me').bf.find(o => o.def.name === 'Gray Ogre' && o.isToken);
+  check('a Gray Ogre token with haste', !!tok && H.kws('me:Gray Ogre').includes('haste'), [H.bf('me'), tok && H.kws('me:Gray Ogre')]);
+  H.turn('me', { main1: () => {} });
+  check('the token is exiled at the end step', !H.G('me').bf.some(o => o.def.name === 'Gray Ogre'), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Nahiri 0 (loyalty 3): Gray Ogre (3) is not less than 3: nothing to exile', () => {
+  const H = mk({ me: ['Nahiri, the Unforgiving', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const n = H.put('me:Nahiri, the Unforgiving'); n.counters.loyalty = 3; H.put('me:Gray Ogre', 'graveyard');
+  H.activate('me:Nahiri, the Unforgiving', 2, { loyalty: true });
+  check('Gray Ogre stays in the graveyard, no token', H.z('me', 'graveyard').includes('Gray Ogre') && !H.bf('me').includes('Gray Ogre'), [H.z('me', 'graveyard'), H.bf('me')]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

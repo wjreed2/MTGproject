@@ -212,6 +212,13 @@ function interpretText(text) {
     const t = m && (TY.includes(m[1]) ? m[1] : ALL_SUBS.has(m[1]) ? m[1] : ALL_SUBS.has(m[1].replace(/s$/, '')) ? m[1].replace(/s$/, '') : null);
     if (t) eat(/\blegendary or ([a-z]+) cards?\b/g, (g, o) => { const h = o.home || g;
       return !!o.def.isLegendary || (TY.includes(t) ? [...(h.chars(o).types || o.def.types || [])].includes(t) : hasSub(h, o, t)); }); }
+  // T326 (Nahiri, the Unforgiving): "creature or Equipment card": a card type or a subtype (at least one a subtype; two card types are
+  // the type list's own words)
+  { const TY = ['artifact', 'creature', 'enchantment', 'instant', 'land', 'planeswalker', 'sorcery', 'battle', 'kindred'];
+    const m = /\b([a-z]+) or ([a-z]+) cards?\b/.exec(rest), one = w => (TY.includes(w) ? { ty: w } : ALL_SUBS.has(w) ? { sub: w } : null);
+    const a = m && one(m[1]), b = m && one(m[2]);
+    if (a && b && (a.sub || b.sub)) eat(/\b([a-z]+) or ([a-z]+) cards?\b/g, (g, o) => { const h = o.home || g, ty = [...(h.chars(o).types || o.def.types || [])];
+      return [a, b].some(x => (x.ty ? ty.includes(x.ty) : hasSub(h, o, x.sub))); }); }
   // Tameshi: "noncreature permanents returned to hand" (an ltb event; the permanent is in a hand now).
   eat(/\b(?:are |is )?returned to (?:their owners?'? |its owner'?s |your |a )?hands?\b/g, (g, o) => o.zone === 'hand');
   eat(/\b(?:a player )?casts? their second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);   // Lotho: the spell is its caster's second this turn
@@ -582,6 +589,8 @@ function interpretText(text) {
     if (pq) { const pw = pq[1] === 'power', odd = pq[2] === 'odd';
       eat(/\b(?:with )?(?:mana value|power) (?:(?:is|that'?s) )?(?:odd|even)(?: \(zero is even\))?(?![a-z])/g, (g, o) => { const v = pw ? (o.zone === 'battlefield' && g.chars ? g.chars(o).power : (o.def.power || 0)) : (o.def.mv || 0); return (Math.abs(v) % 2 === 1) === odd; }); } }
   // (T301: or a pronoun for the source, Helmut Zemo's "his power")
+  // T326 (Nahiri, the Unforgiving): "…with mana value less than Nahiri's loyalty": the loyalty counters on the source now
+  eat(/\b(?:with )?mana value less than (?:[a-z' ,-]+?'s|his|her|its) loyalty\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && (o.def.mv || 0) < ((src.counters || {}).loyalty || 0));
   eat(/\b(?:with )?mana value less than or equal to (?:[a-z' ,-]+?'s|his|her|its) power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv <= g.chars(src).power);
   eat(/\bof (their|your|his or her|its controller'?s) choice\b/g, null);
   eat(/\bthe rest\b/g, null);
@@ -773,6 +782,9 @@ function matches(g, f, obj, src, ref, opts) {
   if (f.other && obj === src) return false;
   const d = obj.def;
   const types = (f.types || []).map(lc).filter(t => t !== 'spell' && t !== 'card');
+  // T326 (Nahiri, the Unforgiving: "creature or Equipment card" arrives as types ['creature'] + sub ['Equipment']): a subtype the words
+  // join to a card type with "or" is the other half of the type gate, as RF3's Vehicle below
+  const orSubs = types.length && f.sub && f.sub.length && f.text ? f.sub.map(lc).filter(x => x !== 'vehicle' && new RegExp('\\b(?:creature|artifact|enchantment|land|planeswalker)s? or ' + x.replace(/[^a-z]/g, '') + 's?\\b', 'i').test(String(f.text))) : [];
   if (types.length) {
     let ok = false;
     if (f.typesAll && !types.every(t => (t === 'creature' ? (obj.zone === 'battlefield' ? g.isCreature(obj) : d.isCreature || !!offBfCreature(d)) : d.types.has(t)))) return false;
@@ -790,6 +802,7 @@ function matches(g, f, obj, src, ref, opts) {
     // RF3: "a creature or Vehicle" (Gastal Blockbuster, Gas Guzzler): the data files the type as creature only; a Vehicle
     // that is not a creature right now fits the words too
     if (!ok && /\bor vehicles?\b/i.test(String(f.text || '')) && (d.subLc || []).includes('vehicle')) ok = true;
+    if (!ok && orSubs.some(x => (d.subLc || []).includes(x))) ok = true;
     if (!ok) return false;
   }
   if (f.sub && f.sub.length) {
@@ -799,7 +812,7 @@ function matches(g, f, obj, src, ref, opts) {
     // T291: "target creature or Vehicle you control" (Tales of Master Seshiro) arrives as types ['creature'] + sub ['Vehicle']: the
     // Vehicle is the other half of the type gate above (RF3), not a subtype every creature must have
     const orVeh = types.length && /\b(?:creature|artifact)s?(?:, planeswalkers?,)? or vehicles?\b/i.test(String(f.text || ''));   // (e2 Quag Feast: "creature, planeswalker, or Vehicle")
-    const all = f.sub.map(lc), sup = all.filter(s => SUPERTYPES.has(s)), kws = all.filter(s => KW_SUB.has(s)), want = all.filter(s => !SUPERTYPES.has(s) && !KW_SUB.has(s) && !(orVeh && s === 'vehicle'));
+    const all = f.sub.map(lc), sup = all.filter(s => SUPERTYPES.has(s)), kws = all.filter(s => KW_SUB.has(s)), want = all.filter(s => !SUPERTYPES.has(s) && !KW_SUB.has(s) && !(orVeh && s === 'vehicle') && !orSubs.includes(s));
     if (sup.some(s => !(d.supertypes && d.supertypes.has(s)))) return false;
     if (kws.some(k => !kwOf(g, obj, k, ref))) return false;
     if (want.length && !want.some(s => (d.subLc.includes(s) && !(obj.subSwap && obj.subSwap.from === s)) || d.types.has(s) || (s === 'coward' && obj.coward)) && !(extraSubs(g, obj).some(s => want.includes(s)))) return false;
