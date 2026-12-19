@@ -6601,6 +6601,28 @@ row('Idol of False Gods: 7 counters an artifact; 8 an 8/8 creature; it attacks: 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Onakke Oathkeeper: creatures can't attack planeswalkers you control unless their controller pays {1} for each creature they control that's attacking a planeswalker you control");
+row('Onakke Oathkeeper', () => {
+  const H = mk({ me: ['Hill Giant', 'Gray Ogre', 'Mountain'], op: ['Onakke Oathkeeper', 'Ajani Goldmane'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('op:Onakke Oathkeeper'); const aj = H.put('op:Ajani Goldmane'); H.settle();
+  const hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre'); H.settle(); hg.sick = false; go.sick = false;
+  const l0 = aj.counters.loyalty;
+  const at = list => { const ca = g.pilot.chooseAttackers; g.pilot.chooseAttackers = gg => { if (gg._onk) return []; gg._onk = true; gg.attackPlan = new Map(); gg.walkerPlan = new Map();
+    for (const [a, w] of list) { gg.attackPlan.set(a, gg.opps.find(p => p.game === o)); if (w) gg.walkerPlan.set(a, aj); } return list.map(x => x[0]); };
+    o.pilot.chooseBlocks = () => new Map(); H.turn('me', { attack: undefined }); g.pilot.chooseAttackers = ca; g._onk = false; hg.tapped = false; go.tapped = false; };
+  at([[hg, true]]);
+  check('no mana: the Hill Giant does not attack Ajani Goldmane (the {1} not paid)', aj.counters.loyalty === l0 && !hg.tapped && o.you.life === 40, [aj.counters.loyalty, o.you.life, H.log(/./, 6)]);
+  H.turn('op'); H.turn('op2');
+  at([[hg, false]]);
+  check('an attack on the player is not taxed: the Hill Giant deals 3', o.you.life === 37 && aj.counters.loyalty === l0, [aj.counters.loyalty, o.you.life, H.log(/./, 6)]);
+  H.turn('op'); H.turn('op2');
+  const mt = H.put('me:Mountain'); mt.tapped = false;
+  at([[hg, true], [go, true]]);
+  check('one Mountain: one creature pays {1} and attacks Ajani (3 loyalty off), the other stays home', aj.zone === 'battlefield' && aj.counters.loyalty === l0 - 3, [aj.counters.loyalty, aj.zone, H.log(/./, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

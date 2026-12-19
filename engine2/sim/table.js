@@ -764,7 +764,7 @@ class Table {
     return out;
   }
   /** Mana per creature seat `ag` must pay to attack seat `dg` (Propaganda, Ghostly Prison). */
-  attackTax(ag, dg) { let n = 0; for (const { l, s, o } of this.locksOn(ag)) if (l.kind === 'attack_tax' && s === dg) n += l.n + this.taxX(l, s, o) + (l.phy || []).length; for (const t of this.taxesTurn(dg)) n += t.n + (t.life ? 1 : 0); return n; }
+  attackTax(ag, dg, onWalker) { let n = 0; for (const { l, s, o } of this.locksOn(ag)) if (l.kind === 'attack_tax' && s === dg && (!l.pwOnly || onWalker)) n += l.n + this.taxX(l, s, o) + (l.phy || []).length; for (const t of this.taxesTurn(dg)) n += t.n + (t.life ? 1 : 0); return n; }
   /** e2 (War Tax, Sivitri; effects.js attack_tax_turn): the attack costs made by abilities still in force, on attacks against `dg`. */
   taxLive(t) { return t.turn ? t.turn === this.turnId() : !!t.vs && !t.vs.eliminated && (t.vs.turnSeq || 0) === t.seq; }
   taxesTurn(dg) { return (this.attackTaxTurn || []).filter(t => this.taxLive(t) && (!t.vs || t.vs === dg)); }
@@ -774,7 +774,7 @@ class Table {
   taxX(l, s, o) { if (l.xDomain) return ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => s.bf.some(b => s.isLandObj(b) && F.hasSub(s, b, t))).length;   // T215: domain (Collective Restraint)
     return l.xCount ? s.bf.filter(b => F.matches(s, { types: [l.xCount] }, b, o)).length : 0; }
   /** T34: the tax per attacker as a cost: generic {N}s and Phyrexian pips (Norn's Annex {W/P}: Game#phyChoice, {W} or 2 life). */
-  attackTaxCost(ag, dg) { let s = ''; for (const { l, s: o, o: x } of this.locksOn(ag)) if (l.kind === 'attack_tax' && o === dg) { const n = l.n + this.taxX(l, o, x); if (n) s += '{' + n + '}'; for (const c of l.phy || []) s += '{' + c + '/P}'; } for (const t of this.taxesTurn(dg)) if (t.n) s += '{' + t.n + '}'; return parseCost(s); }
+  attackTaxCost(ag, dg, onWalker) { let s = ''; for (const { l, s: o, o: x } of this.locksOn(ag)) if (l.kind === 'attack_tax' && o === dg && (!l.pwOnly || onWalker)) { const n = l.n + this.taxX(l, o, x); if (n) s += '{' + n + '}'; for (const c of l.phy || []) s += '{' + c + '/P}'; } for (const t of this.taxesTurn(dg)) if (t.n) s += '{' + t.n + '}'; return parseCost(s); }
   /**
    * T28: mana seat `dg` pays for each creature it blocks with (509.1d): Archangel of Tithes' "As long as this creature is
    * attacking, creatures can't block unless their controller pays {1} for each of those creatures" (lock block_tax, read/
@@ -932,12 +932,12 @@ class Table {
     const out = [];
     for (const a of attackers) {
       // T113: a creature attacking a battle is not attacking its protector (a tax on attacking a player does not apply)
-      const w = g.walkerPlan && g.walkerPlan.get(a), p = g.attackPlan && g.attackPlan.get(a), n = p && !(w && w.def.types.has('battle')) ? this.attackTax(g, p.game) : 0;
+      const w = g.walkerPlan && g.walkerPlan.get(a), p = g.attackPlan && g.attackPlan.get(a), n = p && !(w && w.def.types.has('battle')) ? this.attackTax(g, p.game, !!w) : 0;   // (e2: !!w, a planeswalker-only tax, Onakke Oathkeeper)
       // T155: the creature's own "can't attack unless you pay {N} [for each +1/+1 counter on it]" (read/restriction.js selfTaxOf)
       const self = p ? RS.selfTaxOf(a.def, 'atk', a) + this.hostTaxOf(a, 'atk') : 0;   // (T326: an Aura's on it too, Oppressive Rays)
       if (!n && !self) { out.push(a); continue; }
       const srcs = g.sourcesFor(null).filter(x => x.obj !== a), withSelf = c => c && self ? Object.assign({}, c, { generic: (c.generic || 0) + self }) : c;
-      const cost = withSelf(n ? g.phyChoice(this.attackTaxCost(g, p.game), a, c => planPayment(withSelf(c), g.you.pool, srcs)) : { generic: 0, pips: [] });
+      const cost = withSelf(n ? g.phyChoice(this.attackTaxCost(g, p.game, !!w), a, c => planPayment(withSelf(c), g.you.pool, srcs)) : { generic: 0, pips: [] });
       const lifeTax = n ? this.attackTaxLife(g, p.game) : 0;   // e2 (Sivitri): life, payable only with that much (119.4)
       if (lifeTax && cost) { cost.life = (cost.life || 0) + lifeTax; if (g.you.life < cost.life || g.lifeFrozen()) { g.note(`  ${a.def.name} does not attack: ${cost.life} life not paid`); g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; } }
       const plan = cost && planPayment(cost, g.you.pool, srcs);
