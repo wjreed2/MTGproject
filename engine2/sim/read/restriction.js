@@ -1033,6 +1033,8 @@ function read(e, a, def, where) {
   // T115: "If you cast a spell this way, that <kind> enters tapped" (Edgar): the graveyard permission's rider (read/play_from_zone.js
   // st.entersTapped), read there only when the card's permission holds it
   if (!rd.form && /^if you cast a spell this way, that [a-z]+ enters(?: the battlefield)? tapped\.?$/.test(lc(at).trim()) && def && (def.abilities || []).some(x => x && x.kind !== 'replacement' && (x.effects || []).some(y => y && y.op === 'play_from_zone' && ((y.rd && y.rd.st) || ((require('./play_from_zone').read(y, x, def) || {}).st) || {}).entersTapped))) { rd.form = 'by'; rd.by = 'play_from_zone'; }
+  // T326 (Airtight Alibi): "Enchanted creature … can't become suspected": effects.js suspectBanned (every suspect checks it)
+  if (!rd.form && /^can'?t become suspected\.?$/.test(lc(e.text).trim()) && def && def.isAura && /\benchanted creature\b[^.]*\bcan'?t become suspected\b/.test(lc(at))) { rd.form = 'by'; rd.by = 'suspect'; }
   // e2 (The Phasing of Zhalfir): "It can't phase in for as long as you control this Saga." after "Another target … phases out": the
   // phasing's own duration (read/phase_out.js until 'source_held')
   if (!rd.form && /^(?:it|that permanent) can'?t phase in for as long as you control (?:this (?:saga|enchantment|artifact|creature)|~)\.?$/.test(lc(e.text).trim()) && sibOf(a, x => x.op === 'phase_out' && (require('./phase_out').read(x, a, def) || {}).until === 'source_held')) { rd.form = 'by'; rd.by = 'phase_out'; delete rd.unread; }

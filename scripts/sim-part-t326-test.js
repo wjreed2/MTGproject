@@ -22389,5 +22389,42 @@ row('Alhammarret leaves: the ban ends', () => {
   H.G('me').move(H.ref('me:Alhammarret, High Arbiter').o, 'graveyard'); H.settle();
   check('after it left: op casts Hill Giant', !!H.cast('op:Hill Giant'), H.skips());
 });
+
+console.log('Airtight Alibi: flash Aura: on entering untap the creature, it gains hexproof until end of turn, and if it is suspected it no longer is; +2/+2 and it can\'t become suspected');
+row('Airtight Alibi on my suspected, tapped Gray Ogre: untapped, hexproof, not suspected, 4/4', () => {
+  const H = mk({ me: ['Airtight Alibi', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const og = H.put('me:Gray Ogre'); og.suspected = true; og.tapped = true; H.G('me').dirty();
+  check('suspected first: menace', H.kws('me:Gray Ogre').includes('menace'));
+  const r = H.cast('me:Airtight Alibi', { aim: 'me:Gray Ogre' });
+  check('cast, attached', !!r && H.ref('me:Airtight Alibi').o && H.ref('me:Airtight Alibi').o.attachedTo === og, [H.bf('me'), H.log(/Alibi|Ogre/i, 6)]);
+  check('untapped', !og.tapped);
+  check('no longer suspected (no menace)', !og.suspected && !H.kws('me:Gray Ogre').includes('menace'), [og.suspected, H.kws('me:Gray Ogre')]);
+  check('hexproof this turn, 4/4', H.kws('me:Gray Ogre').includes('hexproof') && H.pt('me:Gray Ogre') === '4/4', [H.kws('me:Gray Ogre'), H.pt('me:Gray Ogre')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Airtight Alibi: op\'s Nelly Borca attacks: the AI does not aim the suspect at my enchanted Gray Ogre, which stays unsuspected', () => {
+  const H = mk({ me: ['Airtight Alibi', 'Gray Ogre'], op: ['Nelly Borca, Impulsive Accuser'], op2: [] }, { ai: true, cards });
+  const og = H.put('me:Gray Ogre'); H.cast('me:Airtight Alibi', { aim: 'me:Gray Ogre' }); H.turn('me', {});
+  const nb = H.put('op:Nelly Borca, Impulsive Accuser'); nb.sick = false;
+  H.turn('op', { attack: [['op:Nelly Borca, Impulsive Accuser', 'me']] });
+  check('Gray Ogre not suspected', !og.suspected, [og.suspected, H.log(/suspect|Nelly/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Airtight Alibi (person): my Nelly Borca attacks and I aim the suspect at my enchanted Gray Ogre: it can\'t become suspected', () => {
+  const H = mk({ me: ['Airtight Alibi', 'Gray Ogre', 'Nelly Borca, Impulsive Accuser'], op: [], op2: [] }, { ai: false, cards });
+  const og = H.put('me:Gray Ogre'); H.cast('me:Airtight Alibi', { aim: 'me:Gray Ogre' }); H.turn('me', {}); H.turn('op', {}); H.turn('op2', {});
+  const nb = H.put('me:Nelly Borca, Impulsive Accuser'); nb.sick = false;
+  H.aim(H.G('me'), 'me:Gray Ogre');
+  H.turn('me', { attack: [['me:Nelly Borca, Impulsive Accuser', 'op']] });
+  const lg = H.log(/suspect|Nelly|targeting/i, 12);
+  check('the suspect aimed at Gray Ogre', lg.some(x => /targeting Gray Ogre|targeting me's Gray Ogre/.test(x)), lg);
+  check('Gray Ogre can\'t become suspected', !og.suspected && lg.some(x => /can't become suspected/.test(x)), [og.suspected, lg]);
+});
+row('Without the Aura: Nelly Borca suspects my Gray Ogre', () => {
+  const H = mk({ me: ['Gray Ogre'], op: ['Nelly Borca, Impulsive Accuser'], op2: [] }, { ai: true, cards });
+  const og = H.put('me:Gray Ogre'); const nb = H.put('op:Nelly Borca, Impulsive Accuser'); nb.sick = false;
+  H.turn('op', { attack: [['op:Nelly Borca, Impulsive Accuser', 'me']] });
+  check('Gray Ogre suspected', !!og.suspected, H.log(/suspect|Nelly/i, 8));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

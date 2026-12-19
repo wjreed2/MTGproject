@@ -5782,7 +5782,7 @@ const OPS = {
     // T288: "suspect target creature" (701.60, a drawback: it can't block; Nelly Borca then goads every suspected creature): the
     // AI aims at another player's best creature (ownTargets offers the AI only its own); none: its own as before
     const suspFoe = !made && rd.form === 'suspect' && !g.isHuman && g.table && isTargeted(e) && !(e.target.object && e.target.object.controller) && e.target.who !== 'you'
-      ? g.foreignBf().filter(o => (o.home || g).isCreature(o) && !o.suspected && legalTarget(g, o, { src: ctx.src })).sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power) : [];
+      ? g.foreignBf().filter(o => (o.home || g).isCreature(o) && !o.suspected && !suspectBanned(o) && legalTarget(g, o, { src: ctx.src })).sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power) : [];
     // T326: "Target creature an opponent controls … gains skulk until end of turn. Goad it." (The Master, Mesmerist): an opponent's
     // creature, the data's filter and qualifiers (ownTargets offers only the controller's own: it chose nothing, silently)
     const foeF = !made && !suspFoe.length && g.table && isTargeted(e) && e.target.object && e.target.object.controller === 'opp' ? Object.assign({}, e.target.object, { controller: null }) : null;
@@ -5805,7 +5805,7 @@ const OPS = {
     }
     // Suspect (701.60): the designation, on the same objects a plain grant would get (read/grant_keyword.js form 'suspect')
     if (rd.form === 'suspect') {
-      for (const o of targets) { o.suspected = true; (o.home || g).dirty(); g.note(`    suspect ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name}`); }
+      for (const o of targets) { if (suspectBanned(o)) { g.note(`    ${o.def.name} can't become suspected`); continue; } o.suspected = true; (o.home || g).dirty(); g.note(`    suspect ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name}`); }
       if (rd.passOn && targets.length && ctx.src && ctx.src.suspected) { ctx.src.suspected = false; g.dirty(); g.note(`    ${ctx.src.def.name} is no longer suspected`); }   // Frantic Scapegoat
       g.dirty(); return targets.length > 0;
     }
@@ -5926,7 +5926,7 @@ const OPS = {
       const nr = rollDiceN(g, idx.length, 6, ctx); idx.forEach((i, j) => { ds[i] = nr[j]; }); o.storedDice = ds;
       g.note(`    ${o.def.name} rerolls: stored ${ds.join(', ')}`); return true;
     }
-    if (rd.form === 'suspect_made') { if (ctx.announcing) return false; const os = (ctx.last || []).filter(o => o && o.isToken && o.zone === 'battlefield'); for (const o of os) { o.suspected = true; (o.home || g).dirty(); g.note(`    suspect ${o.def.name}`); } return os.length > 0; }   // e2 (Case of the Stashed Skeleton)
+    if (rd.form === 'suspect_made') { if (ctx.announcing) return false; const os = (ctx.last || []).filter(o => o && o.isToken && o.zone === 'battlefield'); for (const o of os) { if (suspectBanned(o)) continue; o.suspected = true; (o.home || g).dirty(); g.note(`    suspect ${o.def.name}`); } return os.length > 0; }   // e2 (Case of the Stashed Skeleton)
     if (e.kwAct && e.kwAct.unread) return ctx.announcing ? false : skip(g, ctx, e.kwAct.name + ' not read: ' + e.kwAct.unread);   // K3: support X (read/keyword.js actions)
     if (rd.form === 'votes_each') {   // T326 day A (Trap the Trespassers): that many counters on each permanent voted for
       if (ctx.announcing) return false;
@@ -7585,6 +7585,7 @@ const OPS = {
           o = cands.sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power)[0] || null;
         }
         if (!o || o.zone !== 'battlefield') return false;
+        if (suspectBanned(o)) { g.note(`    ${o.def.name} can't become suspected`); return false; }
         o.suspected = true; (o.home || g).dirty(); g.dirty();
         g.note(`    suspect ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name}`);
         return true;
@@ -10491,7 +10492,16 @@ const OPS = {
     return true;
   },
   // P23: what the sentence says is read once (read/change_type.js); this reads `rd` only. layers.js applies it.
-  change_type(g, e, ctx) { return shapeOp(g, e, ctx); },
+  change_type(g, e, ctx) {
+    // T326 (Airtight Alibi, read/change_type.js 'unsuspect'): the Aura's creature (else the one the step before acted on) stops being suspected
+    if (RD_SHAPE.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).form === 'unsuspect') {
+      if (ctx.announcing) return false;
+      const o = (ctx.src && ctx.src.def && ctx.src.def.isAura && ctx.src.attachedTo) || (ctx.last || []).find(x => x && x.def && x.zone === 'battlefield');
+      if (!o || !o.suspected) return false;
+      o.suspected = false; (o.home || g).dirty(); g.note(`    ${o.def.name} is no longer suspected`); return true;
+    }
+    return shapeOp(g, e, ctx);
+  },
   // Goad (701.15): the reader's form (read/goad.js e.rd). A goaded creature attacks each combat if able, and a player other
   // than the goading player if able, until that player's next turn (or for the rest of the game).
   goad(g, e, ctx) {
@@ -11484,6 +11494,11 @@ function exchangePower(g, e, ctx) {
   return true;
 }
 const RD_SHAPE = require('./read/change_type');
+/** T326 (Airtight Alibi): "Enchanted creature … can't become suspected": an Aura on it that says so (read/restriction.js form 'by' suspect). */
+function suspectBanned(o) {
+  const h = o && o.home, T = h && h.table, all = T ? T.games.flatMap(x => x.bf) : h ? h.bf : [];
+  return all.some(x => x.attachedTo === o && !x.neutered && !x.phasedOut && x.def && x.def.isAura && /\benchanted creature\b[^.]*\bcan'?t become suspected\b/i.test(String(x.def.text || '')));
+}
 const RD_TF = require('./read/transform_flip');
 const LAY = require('./layers');
 function shapeRead(e, ctx) {
