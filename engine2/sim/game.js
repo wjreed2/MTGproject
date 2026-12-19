@@ -875,6 +875,7 @@ class Game {
           else if (k.kind === 'grant_mana') r.grantMana.push(Object.assign({ src: obj }, k, k.attached && rec.a && rec.a.applies_to && /\bas long as it is\b/i.test(String(rec.a.applies_to.text || '')) ? { attWhile: { text: String(rec.a.applies_to.text).replace(/^.*?(,? as long as it is)/i, '$1').trim() } } : {}));   // T145: "as long as enchanted permanent is a creature, it has '{T}: …'" (Careful Cultivation)
           else if (k.kind === 'cast_from') { const cf = Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k); r.castFrom.push(cf); if (k.lands && k.zone === 'library') { if (k.when) (r.topLandWhen = r.topLandWhen || []).push(cf); else if (k.landTest) (r.topLandTests = r.topLandTests || []).push(k.landTest); else r.landsFromTop = true; } if (k.lands && k.zone === 'graveyard') { if (k.landsOwn) (r.gyLandPerms = r.gyLandPerms || []).push(cf); else r.landsFromGraveyard = true; } }
           else if (k.kind === 'grant_trigger') r.grantTriggers.push(Object.assign({ src: obj }, k));
+          else if (k.kind === 'gy_scavenge') (r.gyScav || (r.gyScav = [])).push(Object.assign({ src: obj }, k));   // T326 (Young Deathclaws): Game#graveyardKeywordOptions
           else if (k.kind === 'gy_encore') (r.gyEncore || (r.gyEncore = [])).push(Object.assign({ src: obj }, k));   // T305: Game#graveyardKeywordOptions
           else if (k.kind === 'gy_kw') (r.gyKws || (r.gyKws = [])).push(Object.assign({ src: obj }, k));   // T17: Game#gyKw
           else if (k.kind === 'gy_flash') (r.gyFlash || (r.gyFlash = [])).push(Object.assign({ src: obj }, k));   // T326: Game#gyFlashGrant (Iroh, Grand Lotus)
@@ -10518,6 +10519,14 @@ class Game {
       const cost = pc || parseCost(p), plan = cost.x ? null : this.planPay(cost);
       if (plan) out.push(Object.assign({ obj, kind, cost, plan }, parts && parts.length ? { parts } : {}, energy ? { energy } : {}));
     }
+    // T326 (Young Deathclaws, read/grant_ability.js gy_scavenge): scavenge granted to creature cards in your graveyard, its mana cost (702.97a:
+    // sorcery speed; a creature to target; the AI only with power to give)
+    if ((this.rules().gyScav || []).some(k => !(k.src && k.src.neutered)) && this.bf.some(o => this.isCreature(o)) && (!this.table || !this.table.stack.length)) for (const obj of this.you.graveyard) {
+      if (!obj.def.isCreature || obj.def.noCost || !obj.def.cost || obj.def.keywords.has('scavenge') || (this.table && this.table.zoneActBanWhy(this, obj))) continue;
+      if (!this.isHuman && !((obj.def.basePower != null ? obj.def.basePower : obj.def.power) > 0)) continue;
+      const cost = obj.def.cost, plan = cost.x ? null : this.planPay(cost);
+      if (plan) out.push({ obj, kind: 'scavenge', cost, plan });
+    }
     return out;
   }
   useGraveyardKeyword(o) {
@@ -10526,6 +10535,19 @@ class Game {
     if (o.energy) { const pc = this.you.pcounters = this.you.pcounters || {}; if ((pc.energy || 0) < o.energy) return false; pc.energy -= o.energy; this.note(`    pays ${o.energy} energy`); this.dirty(); }   // T326 (Salvation Colossus)
     this.pay(o.plan); this.turnMana += o.cost.generic + o.cost.pips.length;
     this.actEvent(obj, o.kind, null);   // P31f: unearth / encore / eternalize / embalm are activated abilities (702.84a, 702.128a, 702.141a)
+    if (o.kind === 'scavenge') {
+      // T326 (Young Deathclaws): scavenge (702.97a): exile it as the cost; +1/+1 counters equal to its power on target creature
+      const n = Math.max(0, +(d.basePower != null ? d.basePower : d.power) || 0);
+      this.move(obj, 'exile');
+      const cands = this.bf.concat(this.foreignBf()).filter(x => x.zone === 'battlefield' && (x.home || this).isCreature(x) && !x.phasedOut);
+      const own = cands.filter(x => !this.isForeign(x));
+      const t = (this.isHuman ? [].concat(this.pilot.chooseCreatures(this, cands, 1, 'scavenge') || []) : own.slice().sort((a, b) => (b.attacking ? 1 : 0) - (a.attacking ? 1 : 0) || this.chars(b).power - this.chars(a).power)).find(x => cands.includes(x));
+      this.note(`scavenge ${d.name}: ${n} +1/+1 counter${n === 1 ? '' : 's'} on ${t ? t.def.name : 'nothing'}`);
+      const put = () => { if (t && t.zone === 'battlefield' && n > 0) (t.home || this).addCounter(t, '+1/+1', n, { by: this, src: obj }); };
+      if (this.table) this.table.push({ kind: 'ability', g: this, src: obj, label: d.name + ' (scavenge)', effs: [], ctx: {}, resolve: put }); else put();
+      this.flush();
+      return true;
+    }
     if (o.kind === 'unearth') {
       // P50: unearth is an activated ability (702.84a): on the stack; as it resolves the card returns (if it is still in the
       // graveyard), gains haste, and is exiled at the beginning of the next end step or if it would leave the battlefield.

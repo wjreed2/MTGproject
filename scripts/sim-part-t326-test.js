@@ -22889,5 +22889,23 @@ row("Thermal Flux (no snow permanents: the first mode): Forest is snow this turn
   check('a card drawn at that upkeep', g.you.hand.length >= h0 + 1, [h0, g.you.hand.length, H.log(null, 30)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Young Deathclaws: "Each creature card in your graveyard has scavenge. The scavenge cost is equal to its mana cost." (read/grant_ability.js
+// gy_scavenge; Game#graveyardKeywordOptions / useGraveyardKeyword 'scavenge'))
+console.log("Young Deathclaws: Hill Giant in my graveyard scavenges for {3}{R}: three +1/+1 counters on the AI's strongest creature (Young Deathclaws 4/2)");
+row("Young Deathclaws: scavenge Hill Giant (its mana cost): exiled, Young Deathclaws (stronger than Centaur Courser) gets three +1/+1 counters", () => {
+  const H = mk({ me: ['Young Deathclaws', 'Hill Giant', 'Centaur Courser', 'Mountain', 'Mountain', 'Mountain', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const yd = H.put('me:Young Deathclaws'); const cc = H.put('me:Centaur Courser'); const hg = H.put('me:Hill Giant', 'graveyard'); for (let i = 0; i < 4; i++) H.put('me:Mountain'); H.settle();
+  const opt = g.graveyardKeywordOptions().find(o => o.kind === 'scavenge' && o.obj === hg);
+  check('Hill Giant can scavenge', !!opt, g.graveyardKeywordOptions().map(o => o.kind + ':' + o.obj.def.name));
+  if (opt) { g.useGraveyardKeyword(opt); H.settle(); }
+  check('Hill Giant exiled', hg.zone === 'exile', [hg.zone]);
+  check('Young Deathclaws has three +1/+1 counters', (yd.counters || {})['+1/+1'] === 3 && !(cc.counters || {})['+1/+1'], [yd.counters, H.log(/scavenge|Courser/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Young Deathclaws gone: no scavenge for Hill Giant", () => {
+  const H = mk({ me: ['Hill Giant', 'Centaur Courser', 'Mountain', 'Mountain', 'Mountain', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Centaur Courser'); H.put('me:Hill Giant', 'graveyard'); for (let i = 0; i < 4; i++) H.put('me:Mountain'); H.settle();
+  check('no scavenge option', !g.graveyardKeywordOptions().some(o => o.kind === 'scavenge'), g.graveyardKeywordOptions().map(o => o.kind));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
