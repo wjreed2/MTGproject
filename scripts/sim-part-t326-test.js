@@ -23313,5 +23313,24 @@ row('blocks a 1/1: kills it; at end of combat its counter goes and, damaged 1 as
   check('then the Beetle, a damaged 1/1, died', b.zone === 'graveyard', [b.zone]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Mistform Warchief: creature spells you cast that share a creature type with this creature cost {1} less');
+row('an Illusion spell costs {1} less, a Giant does not; after it becomes a Giant, the Giant does', () => {
+  const H = mk({ me: ['Mistform Warchief', 'Mistform Dreamer', 'Hill Giant'], op: ['Mistform Dreamer'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), w = H.put('me:Mistform Warchief'); H.settle();
+  const md = H.find('me:Mistform Dreamer', ['library', 'hand']), hg = H.find('me:Hill Giant', ['library', 'hand']);
+  g.move(md, 'hand'); g.move(hg, 'hand');
+  const gen = o => { const c = g.spellCost(o, 'hand'); return c ? c.generic : null; };
+  check('Mistform Dreamer {2}{U} costs {1}{U}', gen(md) === 1, gen(md));
+  check('Hill Giant {3}{R} costs {3}{R}', gen(hg) === 3, gen(hg));
+  const od = H.find('op:Mistform Dreamer', ['library', 'hand']); H.G('op').move(od, 'hand');
+  check('not the opponent’s Illusion', (H.G('op').spellCost(od, 'hand') || {}).generic === 2, H.G('op').spellCost(od, 'hand'));
+  g.pilot.chooseCreatureType = () => 'giant';
+  H.activate('me:Mistform Warchief', 0); H.settle();
+  check('Warchief is a Giant now', require('../engine2/sim/filter').hasSub(g, w, 'giant') || require('../engine2/sim/filter').hasSub(g, w, 'Giant'), H.log(/Giant|type/i, 4));
+  check('Hill Giant costs {2}{R} now', gen(hg) === 2, gen(hg));
+  check('Mistform Dreamer no longer cheaper', gen(md) === 2, gen(md));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

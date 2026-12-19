@@ -224,6 +224,16 @@ function interpretText(text) {
   eat(/\b(?:a player )?casts? their second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);   // Lotho: the spell is its caster's second this turn
   // Radagast, Volo: "that doesn't share a creature type with a creature you control [or a creature card in your graveyard]".
   eat(/\b(?:that )?doesn'?t share a creature type with a creature you control(?: or a creature card in your graveyard)?\b/g, (g, o) => !sharesType(g, o, /graveyard/.test(key)));
+  // T326 (Mistform Warchief: "Creature spells you cast that share a creature type with this creature cost {1} less"): the object
+  // and the source (src: the permanent whose static it is) have a creature type in common, the source's as it is now (its
+  // chosen type, changeling: every type)
+  eat(/\b(?:that )?shares? a creature type with (?:this creature|~)\b/g, (g, o, src) => {
+    if (!src || !o || o === src) return false;
+    const ct = (x, sub) => !!(x.def.isCreature || x.def.types.has('kindred') || x.def.types.has('tribal')) && (x.def.keywords && x.def.keywords.has('changeling') ? 'all' : sub);
+    const a = ct(o, o.zone === 'battlefield' ? subsOf(o.home || g, o) : (o.def.subLc || []).slice()), b = ct(src, src.zone === 'battlefield' ? subsOf(src.home || g, src) : (src.def.subLc || []).slice());
+    if (!a || !b) return false;
+    if (a === 'all') return b === 'all' || b.length > 0; if (b === 'all') return a.length > 0;
+    return a.some(x => b.includes(x)); });
   eat(/\bwith no abilities\b/g, (g, o) => !hasAbilities(g, o));   // T326 (Jasmine Boreal of the Seven)
   eat(/\bwith the same name as that creature\b/g, (g, o, src) => !!src && o.def.name === src.def.name);   // Mirror Box: src is the creature pumped
   // T278: "target creature with the same name as this creature" (the quoted ability of a clone's exception, Evil Twin, Callidus
