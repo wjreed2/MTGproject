@@ -6137,6 +6137,17 @@ row('The Fourth Doctor: Bonesplitter cast from the top makes a Food; once a turn
   check("The Fourth Doctor: Gaea's Cradle played, a Food made, no more top plays this turn", gc.zone === 'battlefield' && food() === f0 + 1 && !g.castFromOptions().some(c => c.obj === lw), [gc.zone, food() - f0]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 27: Khorvath's Fury (for each player, friend or foe: each friend wheels for that many plus one, each foe takes damage equal to their hand)
+row("Khorvath's Fury: I discard three and draw four; each opponent takes damage equal to their hand", () => { const H = mk({ me: ["Khorvath's Fury", 'Gray Ogre', 'Gray Ogre', 'Gray Ogre', 'Hill Giant', 'Hill Giant', 'Hill Giant', 'Hill Giant', 'Hill Giant', 'Hill Giant'], op: ['Gray Ogre', 'Gray Ogre', 'Gray Ogre'], op2: ['Gray Ogre', 'Gray Ogre', 'Gray Ogre', 'Gray Ogre', 'Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'), g2 = H.G('op2'); H.t.active = g;
+  for (const h of [g, go, g2]) h.you.hand.splice(0).forEach(o => h.you.library.push(o));
+  const mine = ['Gray Ogre', 'Gray Ogre', 'Gray Ogre'].map(n => H.put('me:' + n, 'hand')); H.put('op:Gray Ogre', 'hand'); H.put('op:Gray Ogre', 'hand'); for (let i = 0; i < 4; i++) H.put('op2:Gray Ogre', 'hand');
+  const l0 = [g.you.life, go.you.life, g2.you.life];
+  const cr = H.cast("me:Khorvath's Fury", { keepTurn: true, pool: ['R', 'C', 'C', 'C', 'C'] }); H.settle();
+  check("Khorvath's Fury: my three discarded, four drawn", !!cr && mine.every(o => o.zone === 'graveyard') && g.you.hand.length === 4, [!!cr, mine.map(o => o.zone), g.you.hand.length, H.log(/Khorvath|discard|draw/i, 6)]);
+  check("Khorvath's Fury: op takes 2, op2 takes 4, I take none", go.you.life === l0[1] - 2 && g2.you.life === l0[2] - 4 && g.you.life === l0[0], [l0, g.you.life, go.you.life, g2.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

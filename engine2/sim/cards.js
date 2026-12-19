@@ -1813,6 +1813,21 @@ function finishDef(def) {
         a.effects = [f1, f2];
       }
     }
+    // e2 (Khorvath's Fury): the same line whose friend mode is "Each friend discards all cards from their hand, then draws that many
+    // cards plus one" and whose foe mode is "<this> deals damage to each foe equal to the number of cards in their hand": yours, then
+    // each opponent's (the AI's choice as above)
+    if (/^for each player, choose friend or foe\. each friend discards all cards from their hand, then draws that many cards plus one\. [^.]+ deals damage to each foe equal to the number of cards in their hand\.?$/i.test(String(a.text || '').trim())) {
+      let es = a.effects || [];
+      if (es.length === 1 && es[0] && es[0].op === 'repeat_for_each' && (es[0].sub || []).length === 1) es = es[0].sub;
+      const md = es.length === 1 && es[0] && es[0].op === 'modal' && es[0].modes && es[0].modes.options;
+      const os = md && md.length === 2 ? md.map(o => [].concat(o)) : null;
+      const fr = os && os.find(o => o.length === 2 && o[0] && o[0].op === 'discard' && o[1] && o[1].op === 'draw');
+      const fo = os && os.find(o => o.length === 1 && o[0] && o[0].op === 'damage');
+      if (fr && fo) a.effects = [
+        Object.assign({}, fr[0], { text: 'Discard all cards from your hand', target: Object.assign({}, fr[0].target, { who: 'you' }) }),
+        Object.assign({}, fr[1], { text: 'then draw that many cards plus one', target: Object.assign({}, fr[1].target, { who: 'you' }) }),
+        Object.assign({}, fo[0], { text: String(fo[0].text).trim().replace(/\beach foe\b/i, 'each opponent'), target: Object.assign({}, fo[0].target, { who: 'each_opponent' }) })];
+    }
     // T326 (Wheel of Potential): the data files "Each player may exile their hand and draw … paid this way." as a branch whose
     // condition is that whole sentence: no condition; its steps run (read/exile.js 'wheel_e')
     (function flat(L) { for (let i = 0; i < (L || []).length; i++) { const e = L[i]; if (e && e.op === 'branch' && e.condition && /^each player may exile their hand and draw a number of cards equal to the amount of \{e\} paid this way\.?$/i.test(String(e.condition.text || '').trim()) && (e.sub || []).length) { L.splice(i, 1, ...e.sub); i += e.sub.length - 1; } } })(a.effects);
