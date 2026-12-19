@@ -5728,6 +5728,14 @@ const OPS = {
       g.note(`    ${o.def.name} gains flashback until end of turn`);
       return true;
     }
+    if (rd.form === 'embalm_target') {   // e2 (Cursecloth Wrappings; read/grant_keyword.js): the card chosen, embalm for its mana cost this turn
+      const cands = g.you.graveyard.filter(o => o !== ctx.src && o.def.isCreature && !o.def.noCost && !!o.def.cost && !o.def.keywords.has('embalm'));
+      const [o] = chosen(g, e, ctx, () => { if (!cands.length) return []; const x = g.pilot.chooseFlashbackGrant ? g.pilot.chooseFlashbackGrant(g, cands, ctx.src, 'embalm') : cands[0]; return x && cands.includes(x) ? [x] : []; });
+      if (ctx.announcing || !o || o.zone !== 'graveyard') return false;
+      o.embG = g.table ? g.table.turnId() : g.turnKey;
+      g.note(`    ${o.def.name} gains embalm until end of turn (its mana cost)`);
+      return true;
+    }
     if (rd.form === 'card_suspend') {
       if (ctx.announcing) return false;
       const cs = [...new Set([].concat(rd.way ? [] : ctx.last || [], rd.way && ctx.selfExiled ? [ctx.selfExiled] : [], ctx.exiled || []))].filter(o => o && o.zone === 'exile' && !(rd.way && (o.home || g).hasSuspend(o)));   // (T326 rd.way: each card this ability exiled that has no suspend)

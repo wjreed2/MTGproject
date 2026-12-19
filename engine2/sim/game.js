@@ -1435,7 +1435,7 @@ class Game {
     }
     if (from === 'battlefield') obj.exileIfDies = null;
     if (from === 'battlefield') { obj.monstrous = false; obj.renowned = false; obj.bargained = false; obj.hidden = null; }   // …nor can it play what the old one hid (hideaway, 400.7)                         // a new object is not monstrous (701.37c)
-    if (from === 'graveyard') { obj.fbGrant = null; obj.fbGrantCost = null; obj.gyKwGrant = null; obj.unearthG = null; obj.encG = null; obj.harmG = null; }   // (T326 batch 12: Ghost Ark, Araumi, Songcrafter Mage)
+    if (from === 'graveyard') { obj.fbGrant = null; obj.fbGrantCost = null; obj.gyKwGrant = null; obj.unearthG = null; obj.encG = null; obj.harmG = null; obj.embG = null; }   // (T326 batch 12: Ghost Ark, Araumi, Songcrafter Mage)
     if (wasCreature && to === 'exile' && this.table) this.table.noteExiled(this);
     // An earthbent land that dies or is exiled comes back tapped, a plain land again.
     const quake = from === 'battlefield' && obj.earthbent && !obj.isToken && (to === 'graveyard' || to === 'exile') ? (obj.earthbent === true ? this : obj.earthbent) : null;
@@ -10449,6 +10449,7 @@ class Game {
       if (!p && kind === 'unearth') p = this.unearthGrant(obj);
       let pc = null;
       if (!p && kind === 'encore' && grantEnc.length && obj.def.isCreature) { p = encFor(obj.def); if (p && typeof p === 'object') { pc = p; p = '{'; } }   // (its mana cost, already parsed)
+      if (!p && kind === 'embalm' && obj.def.isCreature && obj.embG === (this.table ? this.table.turnId() : this.turnKey) && !obj.def.noCost && obj.def.cost) { pc = obj.def.cost; p = '{'; }   // e2 (Cursecloth Wrappings): its mana cost, this turn
       if (!p && kind === 'encore' && obj.def.isCreature && obj.encG === (this.table ? this.table.turnId() : this.turnKey) && !obj.def.noCost && obj.def.cost) { pc = obj.def.cost; p = '{'; }   // T326 batch 12 (Araumi): its mana cost, this turn
       if (!p || !(obj.def.isCreature || (kind === 'unearth' && obj.def.isPermanent)) || !/\{/.test(p)) continue;   // (T133: unearth returns any permanent card, 702.84a)
       const cost = pc || parseCost(p), plan = cost.x ? null : this.planPay(cost);

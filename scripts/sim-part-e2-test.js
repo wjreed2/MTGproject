@@ -5812,6 +5812,20 @@ row('Sheltering Ancient', () => { const H = mk({ me: ['Sheltering Ancient'], op:
   check('Sheltering Ancient: no creature an opponent controls: not paid, sacrificed', sa.zone !== 'battlefield', [sa.zone, H.log(/./, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 22: Cursecloth Wrappings ({T}: target creature card in your graveyard gains embalm (its mana cost) until end of turn; Zombies +1/+1)
+row('Cursecloth Wrappings', () => { const H = mk({ me: ['Cursecloth Wrappings', 'Hill Giant', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const cw = H.put('me:Cursecloth Wrappings'); for (let i = 0; i < 4; i++) H.put('me:Mountain');
+  const hg = H.find('me:Hill Giant', ['library', 'hand']); g.move(hg, 'graveyard'); H.settle();
+  check('Cursecloth Wrappings: no embalm before', !g.graveyardKeywordOptions().some(o => o.obj === hg));
+  H.t.active = g; H.activate('me:Cursecloth Wrappings', 0); H.settle();
+  const opt = g.graveyardKeywordOptions().find(o => o.obj === hg && o.kind === 'embalm');
+  check('Cursecloth Wrappings: the Giant has embalm for its mana cost', !!opt && opt.cost.mv === 4, [opt && opt.cost, H.log(/./, 5)]);
+  if (opt) { g.useGraveyardKeyword(opt); H.settle(); }
+  const tk = g.bf.find(o => o.isToken && /Hill Giant/.test(o.def.name));
+  check('Cursecloth Wrappings: a white Zombie token copy, 4/4 with the Wrappings', !!tk && hg.zone === 'exile' && g.chars(tk).power === 4 && (tk.def.subLc || []).includes('zombie'), [!!tk, hg.zone, tk && g.chars(tk).power, tk && tk.def.subLc, H.log(/./, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
