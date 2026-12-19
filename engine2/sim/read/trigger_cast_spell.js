@@ -387,6 +387,8 @@ function read(rec, def) {
   if (!rd.unread && !rd.condRead && tr.condition && /^if it'?s at least one of the chosen colou?rs$/i.test(String(tr.condition.text || '').trim())) { rd.adj = Object.assign({}, rd.adj, { chosenColours: true }); rd.condRead = true; }
   // T326 (Gandalf the Grey): the data filed the modal head "choose one that hasn't been chosen" as the trigger's condition (read/modal.js unchosen)
   if (!rd.unread && !rd.condRead && tr.condition && /^choose one that hasn'?t been chosen(?: this turn)?$/i.test(String(tr.condition.text || '').trim()) && /, choose one that hasn'?t been chosen(?: this turn)? —/i.test(String(rec.a.text || ''))) rd.condRead = true;
+  // T326 (Ink-Treader Nephilim): "…, if that spell targets only this creature, …": the intervening if is the head's "that targets only ~"
+  if (!rd.unread && !rd.condRead && !rd.targets && tr.condition && /^if that spell targets only (?:this creature|~)$/i.test(String(tr.condition.text || '').trim())) { rd.targets = { k: 'self', only: true }; rd.condRead = true; }
   if (!rd.unread && rd.gyAct && tr.condition && /^you cast a spell from your graveyard or activate an ability of a card in your graveyard$/i.test(String(tr.condition.text || '').trim())) rd.condRead = true;
   if (rd.paidBySrc && tr.spentFrom) rd.spentText = tr.spentFrom;   // T342: that one of its mana abilities (cards.js splitSpentRider)
   Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });

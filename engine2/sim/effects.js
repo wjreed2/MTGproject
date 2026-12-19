@@ -707,6 +707,8 @@ function copyStackSpell(g, item, n, why, opts) {
         const newT = aim ? 'forced' : i >= n - twin && twin ? 'may' : (opts.newTargets || 'may');
         copyTargets(g, item, cctx, d.statics.flatMap(rec => rec.a.effects || []), newT, spread, isCounter);
         if (aim && cctx.picked) for (const [k, xs] of cctx.picked) if (xs.length === 1 && !xs[0].kind && xs[0] !== aim && legalTarget(g, aim, cctx)) { cctx.picked.set(k, [aim]); const ap = cctx.anyPick && cctx.anyPick.get(k); if (ap && ap.obj === xs[0]) cctx.anyPick.set(k, Object.assign({}, ap, { obj: aim })); }   // "each copy targets a different one of those creatures" (T225: an 'any target' pick too, Mirrorwing Dragon)
+        // (T326, Ink-Treader Nephilim: a copy whose creature pick is already the aim but whose 'any target' pick went to a player: the aim too)
+        if (aim && cctx.anyPick && cctx.picked) for (const [k, ap] of cctx.anyPick) { const xs = cctx.picked.get(k); if (xs && xs.length === 1 && xs[0] === aim && ap && ap.obj !== aim) cctx.anyPick.set(k, { obj: aim }); }
         for (const x of g.aimedBy(cctx)) spread.add(x);
         // the copy's own creature targets, as the original's were recorded ("… attached to it": roles.js)
         if (ic.aimed) cctx.aimed = g.aimedBy(cctx).filter(o => o && !isPlayerAim(o));
@@ -8932,7 +8934,9 @@ const OPS = {
       // one copy for each other creature you control the spell could target, each copy aimed at a different one (T225: the
       // copier's creatures: Mirrorwing Dragon's caster)
       const it = items[0];
-      aims = cp.bf.filter(o => o !== ctx.src && cp.isCreature(o) && legalTarget(cp, o, Object.assign({}, it.ctx || {}, { pickMoves: null }))).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
+      // (T326, Ink-Treader Nephilim rd.n.anyWho: each other creature on the battlefield, anyone's)
+      const pool = rd.n.anyWho ? (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : cp.bf) : cp.bf;
+      aims = pool.filter(o => o !== ctx.src && (o.home || cp).isCreature(o) && !o.phasedOut && legalTarget(cp, o, Object.assign({}, it.ctx || {}, { pickMoves: null }))).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
       n = aims.length;
     } else n = rd.n.of === 'x' ? Math.max(0, ctx.x || 0) : F.quantity(g, e.n, ctx, 1);
     // T321: "The copy targets that token" (Frontline Heroism, rd.aimLast): the token the step before made is the copy's target

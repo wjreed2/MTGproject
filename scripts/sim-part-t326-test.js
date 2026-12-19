@@ -22234,5 +22234,38 @@ row('Parnesse (person): I copy my Bolt, op2 is the target opponent: op2 copies i
   check('op untouched apart from Hill Giant', H.G('op').you.life === lo, H.G('op').you.life);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Ink-Treader Nephilim: a player casts an instant or sorcery that targets only it: copy it for each other creature it could target, each copy at a different one');
+const inkTable = () => {
+  const H = mk({ me: ['Ink-Treader Nephilim', 'Gray Ogre', 'Lightning Bolt', 'Giant Growth'], op: ['Hill Giant', 'Lightning Bolt', 'Giant Growth'], op2: ['Wind Drake'] }, { ai: true, cards });
+  H.put('me:Ink-Treader Nephilim'); H.put('me:Gray Ogre'); H.put('op:Hill Giant'); H.put('op2:Wind Drake');
+  return H;
+};
+row('Ink-Treader: op bolts it: copies kill Gray Ogre, Hill Giant and Wind Drake; the Nephilim (3/3) dies to the original', () => {
+  const H = inkTable();
+  H.cast('op:Lightning Bolt', { aim: 'me:Ink-Treader Nephilim' });
+  check('Gray Ogre, Hill Giant, Wind Drake died', !H.ref('me:Gray Ogre').o && !H.ref('op:Hill Giant').o && !H.ref('op2:Wind Drake').o, [H.bf('me'), H.bf('op'), H.bf('op2'), H.log(/Ink|copy|Bolt|damage/i, 12)]);
+  check('the Nephilim died to the original Bolt', !H.ref('me:Ink-Treader Nephilim').o, H.bf('me'));
+  check('three copies', H.log(/copy Lightning Bolt/, 20).join(' ').match(/×3/) || H.log(/copy Lightning Bolt/, 20).length === 3, H.log(/copy/, 10));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Ink-Treader: I cast Giant Growth on it: each other creature gets +3/+3 until end of turn', () => {
+  const H = inkTable();
+  H.cast('me:Giant Growth', { aim: 'me:Ink-Treader Nephilim' });
+  check('Nephilim 6/6, Gray Ogre 5/5, Hill Giant 6/6, Wind Drake 5/5', H.pt('me:Ink-Treader Nephilim') === '6/6' && H.pt('me:Gray Ogre') === '5/5' && H.pt('op:Hill Giant') === '6/6' && H.pt('op2:Wind Drake') === '5/5',
+    [H.pt('me:Ink-Treader Nephilim'), H.pt('me:Gray Ogre'), H.pt('op:Hill Giant'), H.pt('op2:Wind Drake'), H.log(/Ink|copy|Growth/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Ink-Treader: a Bolt at Gray Ogre (not the Nephilim): no copies', () => {
+  const H = inkTable();
+  H.cast('op:Lightning Bolt', { aim: 'me:Gray Ogre' });
+  check('only Gray Ogre died', !H.ref('me:Gray Ogre').o && !!H.ref('op:Hill Giant').o && !!H.ref('op2:Wind Drake').o, [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('no copy', !H.log(/copy Lightning Bolt/, 20).length, H.log(/copy/, 6));
+});
+row('Ink-Treader: my own Bolt at it also triggers (any player): the copies are mine', () => {
+  const H = inkTable();
+  H.cast('me:Lightning Bolt', { aim: 'me:Ink-Treader Nephilim' });
+  check('Gray Ogre, Hill Giant, Wind Drake died', !H.ref('me:Gray Ogre').o && !H.ref('op:Hill Giant').o && !H.ref('op2:Wind Drake').o, [H.bf('me'), H.bf('op'), H.bf('op2'), H.log(/Ink|copy|Bolt/i, 10)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

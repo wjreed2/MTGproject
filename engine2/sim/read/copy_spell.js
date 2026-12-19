@@ -161,6 +161,11 @@ function classify(e, rd, w0, a, def) {
   // (Mirrorwing Dragon): the caster copies it, one copy aimed at each of the caster's other creatures (effects.js per_creature)
   if (/^that player copies that spell for each other creature they control that the spell could target(?:\. each copy targets a different one of those creatures)?$/.test(w) && /^whenever a player casts an? (?:instant|sorcery)\b[^.]*, that player copies that spell for each other creature they control that the spell could target\. each copy targets a different one of those creatures\.?$/.test(at))
     return set('copy', { src: 'evt', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: 'caster', newTargets: 'forced', n: { k: 'per_creature' } });
+  // T326 (Ink-Treader Nephilim): "…, if that spell targets only this creature, copy the spell for each other creature that spell could
+  // target. Each copy targets a different one of those creatures.": this creature's controller copies it, one copy aimed at each
+  // other creature anyone controls (effects.js per_creature anyWho)
+  if (/^copy the spell for each other creature that spell could target(?:\. each copy targets a different one of those creatures)?$/.test(w) && /^whenever a player casts an instant or sorcery spell, if that spell targets only (?:this creature|~), copy the spell for each other creature that spell could target\. each copy targets a different one of those creatures\.?$/.test(at.trim()))
+    return set('copy', { src: 'evt', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: 'you', newTargets: 'forced', n: { k: 'per_creature', anyWho: true } });
   if (/^that player copies (?:it|that spell) and may choose new targets for the copy$/.test(w) && (!a || a.rdTurnWatch || /^whenever a player casts an? (?:instant|sorcery)\b/.test(at))) return set('copy', { src: 'evt', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: 'caster', newTargets: 'may', n: { k: 'fixed', n: 1 } });
   // T66: tempting offer copies (Tempt with Mayhem): "Choose target instant or sorcery spell. Each opponent may copy that spell
   // and may choose new targets for the copy they control." (copier 'tempt': each opponent decides, the copy theirs; ctx.tempted
