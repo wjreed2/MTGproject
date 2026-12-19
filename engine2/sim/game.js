@@ -5876,6 +5876,15 @@ class Game {
   beholdCands(sub, obj) { const is = o => o !== obj && (F.hasSub(this, o, sub) || o.def.types.has(sub)); return this.you.hand.filter(is).concat(this.bf.filter(is)); }
   beholdPick(bc, obj, pay) {
     const is = o => o !== obj && (F.hasSub(this, o, bc.sub) || o.def.types.has(bc.sub));
+    // T326 (Close Encounter): a creature you control or a warped creature card you own in exile; its power is the spell's damage:
+    // the person picks, the AI the one with the most power
+    if (bc.warped) {
+      const pw = o => (o.zone === 'battlefield' ? this.chars(o).power : o.def.basePower != null ? o.def.basePower : +o.def.power || 0);
+      const cands = this.bf.filter(o => o !== obj && this.isCreature(o)).concat(this.you.exile.filter(o => o.warpedAt != null && o.def.isCreature && (o.owner == null || o.owner === this)));
+      if (!cands.length) return null;
+      if (this.isHuman && this.pilot.chooseBehold && pay && cands.length > 1) return this.pilot.chooseBehold(this, cands, obj, bc) || cands[0];
+      return cands.slice().sort((a, b) => pw(b) - pw(a))[0];
+    }
     // POOLA: the person chooses among every way (701.66a: a <quality> permanent they control, or a <quality> card from their hand);
     // asked only as the cost is paid (pay), never while legality is checked
     if (this.isHuman && this.pilot.chooseBehold) {
@@ -11804,6 +11813,9 @@ function beholdCost(ac) {
   // T326: "choose a creature you control or reveal a creature card from your hand" (Monstrous Emergence): behold a creature, the
   // one chosen kept for "the power of the creature you chose or the card you revealed" (obj.beheldPick, filter.js)
   if (/^(?:as an additional cost to cast this spell, )?choose a creature you control or reveal a creature card from your hand\.?$/i.test(String(ac.text || '').trim())) return (ac._behold = { sub: 'creature', exile: false });
+  // T326 (Close Encounter): "choose a creature you control or a warped creature card you own in exile": the same, its other pool a
+  // creature card of yours warped into exile (702.185a, obj.warpedAt) in place of the hand
+  if (/^(?:as an additional cost to cast this spell, )?choose a creature you control or a warped creature card you own in exile\.?$/i.test(String(ac.text || '').trim())) return (ac._behold = { sub: 'creature', exile: false, warped: true });
   // (T326, Kinsbaile Aspirant: "behold a Kithkin or pay {2}": orPay, paid in generic mana when there is nothing to behold)
   // (T326, Hulk's Thunderclap: "you may behold a Gamma creature": the type, a creature of it)
   return (ac._behold = m ? Object.assign({ sub: m[2].toLowerCase(), exile: !!m[3] }, m[1] ? { may: true } : {}, m[4] != null ? { orPay: +m[4] } : {}) : null);   // (e2, Dispelling Exhale: "you may behold a Dragon")

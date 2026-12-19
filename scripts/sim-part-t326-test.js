@@ -23566,5 +23566,25 @@ row('fortify is sorcery speed: not on the opponent\'s turn; the Garrison stays w
   g.move(f, 'hand'); H.settle();
   check('the Garrison stays, unattached', dg.zone === 'battlefield' && (!dg.attachedTo || dg.attachedTo.zone !== 'battlefield'), [dg.zone, dg.attachedTo && dg.attachedTo.zone]);
 });
+
+console.log('Close Encounter: as an additional cost, choose a creature you control or a warped creature card you own in exile; damage equal to its power to target creature');
+for (const warped of [true, false]) for (const ai of [true, false]) row(`Gray Ogre out${warped ? ', Craw Wurm warped in exile: 6 damage, Hill Giant dies' : ' only: 2 damage, Hill Giant lives'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Close Encounter', 'Gray Ogre', 'Craw Wurm'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre'); const hg = H.put('op:Hill Giant'); H.settle();
+  const cw = H.find('me:Craw Wurm', ['library', 'hand']);
+  if (warped) { g.move(cw, 'exile'); cw.warpedAt = -1; }
+  if (!ai) H.ans.behold = warped ? 'Craw Wurm' : 'Gray Ogre';
+  const ce = H.cast('me:Close Encounter', { aim: 'op:Hill Giant', pool: ['G', 'C'] }); H.settle();
+  check(warped ? 'Hill Giant destroyed' : 'Hill Giant lives with 2 damage', warped ? hg.zone === 'graveyard' : hg.zone === 'battlefield' && hg.damage === 2, [hg.zone, hg.damage, H.asked.slice(-3), H.log(/behold|damage|Close/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no creature of mine and none warped: Close Encounter can\'t be cast', () => {
+  const H = mk({ me: ['Close Encounter'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Hill Giant'); H.settle();
+  const ce = H.find('me:Close Encounter', ['library', 'hand']);
+  if (ce.zone !== 'hand') g.move(ce, 'hand');
+  for (const m of ['G', 'C']) g.you.pool.push(m);
+  check('not castable', !g.castable(ce));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

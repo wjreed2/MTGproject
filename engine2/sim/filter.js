@@ -1914,7 +1914,7 @@ function quantity0(g, n, ctx, dflt) {
   // sac_any picks (Game#cast obj.sacAnyDone; read/amount.js gives the "2 plus 2 life" around it)
   // T326 (Monstrous Emergence): "the power of the creature you chose or the card you revealed": the creature its behold cost
   // took (Game#cast obj.beheldPower, as it was then); none chosen yet (a spell not cast): none
-  if (/^(?:x, where x is )?(?:the )?power of the creature you chose or the card you revealed$/.test(f.trim()) && src && src.def) return src.beheldPower != null ? Math.max(0, src.beheldPower) : 0;
+  if (/^(?:x, where x is )?(?:the )?power of (?:the creature you chose or the card you revealed|the chosen creature or card)$/.test(f.trim()) && src && src.def) return src.beheldPower != null ? Math.max(0, src.beheldPower) : 0;
   { const sacAnyLine = () => !!(src && src.def && (src.def.additional || []).some(x => require('./read/cost').additional(x, src.def).kind === 'sac_any'));   // (none recorded: none sacrificed)
     if (/^for each [a-z]+ sacrificed this way$/.test(f.trim()) && src && (src.sacAnyDone != null || sacAnyLine())) return src.sacAnyDone || 0;
     if (/^(?:x, where x is )?the total power of the sacrificed creatures$/.test(f.trim()) && src && (src.sacAnyPower != null || sacAnyLine())) return src.sacAnyPower || 0; }   // T326 (Corpse Cobble, Soulblast: Game#cast obj.sacAnyPower)
