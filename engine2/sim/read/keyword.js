@@ -828,6 +828,8 @@ SPECIAL.waterbend = (def, lines) => {
     }
     if (/^ward—waterbend \{\d+\}\.?$/i.test(l)) { forms.push('ward'); continue; }
     if (/\bunless you waterbend \{\d+\}\.?$/i.test(l)) { forms.push('unless'); continue; }
+    // e2 (Water Whip): "As an additional cost to cast this spell, waterbend {N}." (read/cost.js 'waterbend'; Game#castable / #cast)
+    if (/^as an additional cost to cast this spell, waterbend \{\d+\}\.?$/i.test(l) && (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'waterbend'; })) { forms.push('addl'); continue; }
     // T326 (Ruinous Waterbending): "As an additional cost to cast this spell, you may waterbend {N}." (read/cost.js opt_kw waterbend:
     // Game#cast pays it with Game#payWaterbend as the spell is cast, 601.2h)
     if (/^as an additional cost to cast this spell, you may waterbend \{\d+\}\.?$/i.test(l) && (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'opt_kw' && r.act === 'waterbend'; })) { forms.push('opt_cost'); continue; }
@@ -1804,7 +1806,7 @@ const MD_EFFECT = () => ({ op: 'play_from_zone', keyword: 'Manifest dread', text
 const M_EFFECT = text => ({ op: 'play_from_zone', keyword: null, text, zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' } });
 // an effect whose own words are a manifest (the data filed it as create_token, look_at, reanimate …), and the spelled-out
 // reminder steps of a manifest dread the data split off after it
-const M_HEAD = /^(?:then )?(?:you )?(manifest dread|manifest the top (?:card|two cards) of (?:your|that player's) library)\.?$/;
+const M_HEAD = /^(?:then )?(?:you )?(manifest dread|manifest the top (?:card|two cards) of (?:your|that player's) library|manifest those cards)\.?$/;   // (e2 Ghastly Conscription: 'manifest those cards', the cards exiled before it)
 const MD_TAIL = /^(?:put )?(?:one|it|them) onto the battlefield face down as a 2\/2 creature\.?$|^(?:put )?the other into your graveyard\.?$/;
 function manifestDreadEffects(def) {
   if (!def || !def.keywords || !def.keywords.has || !['manifest dread', 'manifest'].some(k => def.keywords.has(k))) return def;
@@ -2799,7 +2801,9 @@ function k2Read(name) {
  */
 function disturbFaceUnread(back) {
   if (!back) return null;
-  for (const rec of back.triggers || []) if (/\bloses the game\b/i.test(rec.a.text || '') && !(rec.a.effects || []).some(e => e.op === 'lose_game')) return 'disturb face not read (never cast with disturb): "' + rec.a.text + '"';
+  // (e2: a lose_game under a branch counts when read/lose_game.js reads it: Sinner's Judgment's "enchanted player loses the game")
+  const loseIn = (rec, es) => (es || []).some(e => e && ((e.op === 'lose_game' && (() => { const rd = require('./lose_game').read(e, rec.a, back, !!e.condition); return !!rd && !rd.unread; })()) || loseIn(rec, e.sub)));
+  for (const rec of back.triggers || []) if (/\bloses the game\b/i.test(rec.a.text || '') && !loseIn(rec, rec.a.effects)) return 'disturb face not read (never cast with disturb): "' + rec.a.text + '"';
   // (T191: unless the face's create_token is read as a copy of enchanted creature, read/create_token.js copy.of 'enchanted' with
   // an except it reads: Ghastly Mimicry, played on three seats in scripts/sim-part-t191-test.js)
   if (/token that'?s a copy of enchanted creature/i.test(back.faceText || back.text || '')) {

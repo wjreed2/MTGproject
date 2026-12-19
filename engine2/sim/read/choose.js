@@ -44,6 +44,7 @@ function phrase(p) {
   p = lc(p).trim().replace(/\.$/, '').replace(/^(?:you )?(?:secretly )?/, '');
   let m;
   if (/^a colou?r$/.test(p)) return { kind: 'color' };
+  if (/^left or right$/.test(p)) return { kind: 'direction' };   // e2 (Pramikon, Sky Rampart): obj.chosenDir (Game#attackBansOf)
   if ((m = /^a colou?r other than (white|blue|black|red|green)$/.exec(p))) return { kind: 'color', not: COLOUR[m[1]] };
   if (/^a creature type$/.test(p)) return { kind: 'creature_type' };
   if ((m = /^a creature type other than ([a-z-]+)$/.exec(p))) return { kind: 'creature_type', not: m[1] };

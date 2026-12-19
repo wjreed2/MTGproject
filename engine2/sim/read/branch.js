@@ -871,7 +871,7 @@ const READ_TAIL = [
   [/^as long as an opponent is poisoned$/, () => ({ k: 'opp_poison', n: 1 })],   // Viridian Betrayers
   [/^as long as (?:it|this creature) has (flying|defender|haste|trample|vigilance|reach|deathtouch|lifelink|menace|first strike)$/, m => ({ k: 'self_kw', kw: m[1] })],   // Manor Gargoyle
   [/^(?:activate only )?if this creature doesn'?t have (defender|flying|haste|trample|vigilance|reach|deathtouch|lifelink|menace|first strike)$/, m => ({ k: 'self_kw', kw: m[1], neg: true })],   // T326 batch 11 (Surge Engine)
-  [/^(?:as long as )?(?:it|this creature) has (\w+) or fewer ([a-z+\/0-9-]+) counters on it$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: m[2], cmp: '<=', n: num(m[1]) })],   // Evolved Spinoderm
+  [/^(?:as long as |if )?(?:it|this creature) has (\w+) or fewer ([a-z+\/0-9-]+) counters on it$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: m[2], cmp: '<=', n: num(m[1]) })],   // Evolved Spinoderm
   [/^as long as its controller has (\w+) or more cards in their graveyard$/, m => (num(m[1]) == null ? null : { k: 'host_gy', n: num(m[1]) })],   // So Tiny
   [/^as long as another aura is attached to enchanted creature$/, () => ({ k: 'host_auras', cmp: '>=', n: 2 })],   // Face of Divinity (this Aura and another)
   [/^(?:as long as )?this creature is enchanted by (exactly )?(\w+)(?: or more)? auras?$/, (m, t) => (num(m[2]) == null ? null : { k: 'self_auras', cmp: m[1] ? '=' : '>=', n: num(m[2]) })],   // Timber Paladin

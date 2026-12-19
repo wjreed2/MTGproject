@@ -101,7 +101,7 @@ function costX(k, body, ac, def) {
 const PAYS = new Set(['sacrifice', 'discard', 'pay_life', 'tap_untapped', 'exile_gy', 'return_hand', 'cost_x']);
 function payOf(ac, out, t) {
   if (out.kind === 'life_or_mana') return 'group';
-  if (out.kind === 'reveal' || out.kind === 'behold' || out.kind === 'blight' || out.kind === 'exile_bf' || out.kind === 'forage') return out.kind;
+  if (out.kind === 'reveal' || out.kind === 'behold' || out.kind === 'blight' || out.kind === 'exile_bf' || out.kind === 'forage' || out.kind === 'waterbend') return out.kind;   // (e2 'waterbend': Water Whip)
   if (PAYS.has(out.kind)) return out.kind;
   if (out.kind) return 'none';
   if (ac.kind === 'kicker' || /\byou may\b/i.test(t) || /^gift\b/i.test(t)) return 'none';
@@ -147,6 +147,9 @@ function readAdd(ac, t, def) {
   // holds (cards.js castOptions), when it is that cost
   { const sq = /^you may pay ((?:\{[^}]+\})+) any number of times\.?$/i.exec(t.trim()); if (sq && def && def.opt && def.opt.squad && lc(def.opt.squad.text) === lc(sq[1])) return { kind: 'squad' }; }
   // T326 (Ruinous Waterbending: "you may waterbend {4}": Game#payWaterbend, artifacts and creatures tapped to help; obj.addPaid; filed as a kicker)
+  // e2 (Water Whip): "As an additional cost to cast this spell, waterbend {5}.": a mandatory waterbend, paid with the spell's mana
+  // (Game#castable adds it, idle artifacts and creatures tapped for its share: Game#waterHelpers; Game#cast bends)
+  { const wb = /^(?:as an additional cost to cast this spell, )?waterbend \{(\d+)\}\.?(?: \([^)]*\))?$/i.exec(t.trim()); if (wb) return { kind: 'waterbend', n: +wb[1] }; }
   { const wb = /^(?:as an additional cost to cast this spell, )?you may waterbend \{(\d+)\}\.?(?: \([^)]*\))?$/i.exec(t.trim()); if (wb) return { kind: 'opt_kw', act: 'waterbend', n: +wb[1] }; }
   if (ac.kind === 'kicker') {
     if (/^multikicker\b/i.test(t) && !(def && def.keywords && def.keywords.has && def.keywords.has('multikicker'))) return { unread: 'multikicker cost not on the keyword: ' + t };
@@ -1050,6 +1053,8 @@ function readIncrease(e, a, def) {
   { const q = a.kind === 'static' && (/^this spell costs \{(\d+)\} more to cast if it targets (an? [a-z ]+?)\.?$/i.exec(trim(at || text)) || /^this spell costs \{(\d+)\} more to cast if it targets (an? [a-z ]+?)\.?$/i.exec(trim(String(at || '').split('\n')[0]))), aim = q && aimOf(q[2], def);
     if (aim && !aim.self && !aim.host) return { scope: 'self_target_tax', aim, n: +q[1], condRead: true }; }
   if (a.kind === 'static' && SELF_MORE.test(trim(text || at)) && selfMore(def)) return { scope: 'by', by: 'self_more' };   // e2: Game#spellCost
+  // e2 (Benevolent River Spirit): the waterbend additional cost's line, also filed as a static: the additional cost's ('waterbend', Game#castable)
+  if (a.kind === 'static' && /^as an additional cost to cast this spell, waterbend \{\d+\}\.?$/i.test(trim(at || '')) && ((def && def.additional) || []).some(ac => additional(ac, def).kind === 'waterbend')) return { scope: 'by', by: 'additional' };
   // e2 (Carth the Lion): "Planeswalkers' loyalty abilities you activate cost an additional [+1] to activate." (606.4, 118.8): a
   // loyalty cost N becomes N+k (Game#loyMore; loyaltyOptions and activateLoyalty)
   { const q = a.kind === 'static' && /^planeswalkers'? loyalty abilities you activate cost an additional \[\+(\d+)\] to activate\.?$/i.exec(trim(at || text)); if (q) return { scope: 'loyalty_more', n: +q[1] }; }

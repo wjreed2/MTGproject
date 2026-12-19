@@ -1621,6 +1621,10 @@ class Game {
         const pick = !cands.length ? null : this.isHuman && this.pilot.chooseCreatures ? ([].concat(this.pilot.chooseCreatures(this, cands, 1, 'copy', { src: obj, copyTarget: true }) || []).find(o => cands.includes(o)) || null) : cands.slice().sort((a, b) => val(b) - val(a))[0];
         obj.chosenPerm = pick ? { o: pick, moves: pick.moves || 0 } : null; obj.chosenCopyBase = pick ? effects.copiableOf(pick) : null; if (pick) (this.table || this).auraCopies = true;
         this.note(`    ${obj.def.name}: chooses ${pick ? pick.def.name : 'no creature'}`); }
+      else if (c.kind === 'direction') {   // e2 (Pramikon): 'left' (the next player in turn order) or 'right' (pilot.chooseDirection; the AI: toward the opponent it most wants to attack, the lowest life)
+        let k = this.pilot.chooseDirection ? this.pilot.chooseDirection(this, obj) : null;
+        if (k !== 'left' && k !== 'right') { const L = this.nearestOpp('left'), R = this.nearestOpp('right'); k = L && R && (R.you ? R.you.life : 99) < (L.you ? L.you.life : 99) ? 'right' : 'left'; }
+        obj.chosenDir = k; this.note(`    ${obj.def.name}: chooses ${k}`); }
       else if (c.kind === 'parity') { const k = this.pilot.chooseParity ? this.pilot.chooseParity(this, obj, c) : null; obj.chosenParity = k === 'odd' || k === 'even' ? k : 'even'; this.note(`    ${obj.def.name}: chooses ${obj.chosenParity}`); }   // P48c
       else if (c.kind === 'number' && c.random && c.opts) { const rng = (this.table && this.table.rng) || this.rng || Math.random; obj.chosenNumber = c.opts[Math.floor(rng() * c.opts.length)]; this.note(`    ${obj.def.name}: ${obj.chosenNumber} is chosen at random`); }   // T326 (Haktos the Unscarred)
       else if (c.kind === 'number') { const hi = c.hi == null ? 20 : c.hi; obj.chosenNumber = this.pilot.chooseNumber ? this.pilot.chooseNumber(this, obj, c.lo, hi, { choice: c }) : c.lo; this.note(`    ${obj.def.name}: chooses ${obj.chosenNumber}`); }
@@ -5317,7 +5321,26 @@ class Game {
   /** The players `o` can't attack this turn: its own ban (Chaos Dragon, o.attackBan) and its controller's (Call for Aid, g.attackBanTurn), or null. */
   attackBansOf(o) {
     const a = o.attackBan && o.attackBan.key === this.turnKey ? o.attackBan.games : [], b = this.attackBanTurn && this.attackBanTurn.key === this.turnKey ? this.attackBanTurn.games : [];
-    return a.length || b.length ? a.concat(b) : null;
+    const c = this.dirBans();
+    return a.length || b.length || c.length ? a.concat(b, c) : null;
+  }
+  /** e2 (Pramikon, Sky Rampart): "Each player may attack only the nearest opponent in the chosen direction and planeswalkers controlled
+   *  by that opponent." Every other living opponent, for each such permanent on any battlefield (read/restriction.js nearestDir). */
+  dirBans() {
+    if (!this.table) return [];
+    const out = [];
+    for (const h of this.table.games) if (!h.eliminated) for (const p of h.bf) if (!p.neutered && !p.phasedOut && p.chosenDir && RS.rdr(p.def).nearestDir) {
+      const near = this.nearestOpp(p.chosenDir);
+      for (const q of this.livingOpps()) { const qg = q.game || q; if (qg !== near && !out.includes(qg)) out.push(qg); }
+    }
+    return out;
+  }
+  /** The nearest living opponent to the left (the next player in turn order, 101.4) or to the right (the one before), or null. */
+  nearestOpp(dir) {
+    if (!this.table) return null;
+    const gs = this.table.games, n = gs.length, i = gs.indexOf(this);
+    for (let k = 1; k < n; k++) { const h = gs[((i + (dir === 'right' ? -k : k)) % n + n) % n]; if (h && h !== this && !h.eliminated) return h; }
+    return null;
   }
   /** The opponent an attacker attacks: the pilot's pick, unless that player is one it can't attack this combat (Chaos Dragon, o.attackBan). */
   defenderFor(o, dmg) {
@@ -6894,7 +6917,7 @@ class Game {
     if (cost.life - 2 * (cost.phy || []).length >= this.you.life && cost.life) return null;
     if (cost.life - 2 * (cost.phy || []).length > 0 && this.table && this.table.costBanWhy(this, 'life')) return null;   // P54b: Karn's Sylex
     if (cost.life - 2 * (cost.phy || []).length > 0 && this.lifeFrozen()) return null;        // 119.8     // Phyrexian pips: phyChoice below
-    let orMana = null;
+    let orMana = null, wbN = 0;
     for (const grp of addlGroups(d)) {
       // "Sacrifice a creature or discard a card" (Bone Shards): a choice of one, castable when either can be paid.
       if (grp.length > 1) {
@@ -6911,6 +6934,7 @@ class Game {
       const ac = grp[0], ard = RC.additional(ac, d);
       // (read/cost.js: what is paid here; kicker, gift, spree, buyback, strive and the optional ones are paid on their own paths)
       if (ard.pay === 'none' || ard.pay === 'group') continue;
+      if (ard.pay === 'waterbend') { cost.generic += ard.n; wbN += ard.n; continue; }   // e2 (Water Whip): helpers tapped below, after convoke
       const n = ard.half ? addlHalf(this, ard, obj) : ard.n || ac.n || 1;
       if (ard.pay === 'sacrifice' && ard.half) { if (n === 0) continue; }   // T214: nothing to sacrifice: half of none
       // T326 (read/cost.js 'blight'): blight a creature you control, or pay the mana instead (the AI pays when it has no creature
@@ -7185,6 +7209,9 @@ class Game {
         if (this.planPay(c2, obj)) { convoke = cv2; convokePips = cp2; cost.pips = c2.pips; cost.generic = c2.generic; }
       }
     }
+    // e2 (Water Whip): a waterbend additional cost: idle artifacts and creatures (Game#waterHelpers) each pay {1} of its share,
+    // tapped with the cost (kept apart from convoke, like improvise's)
+    if (wbN > 0 && cost.generic > 0) { const avail = this.waterHelpers(obj).filter(o => !convoke.includes(o)), t = avail.slice(0, Math.min(wbN, cost.generic)); convoke = convoke.concat(t); improvised = improvised.concat(t); cost.generic -= t.length; }
     this.lifePips(cost);   // T105 (K'rrik)
     if (cost.phy && cost.phy.length) { const c2 = this.phyChoice(cost, obj, c => this.planPay(c, obj)); if (!c2) return null; Object.assign(cost, c2); }
     let plan = this.planPay(cost, obj);
@@ -7848,6 +7875,7 @@ class Game {
         this.note(`    ${d.name}: pays ${String(ac.kind).replace(/_/g, ' ')} as its additional cost`);
       }
       const ard = RC.additional(ac, d);
+      if (ard.pay === 'waterbend') { this.bend('water'); this.note(`    ${d.name}: waterbends {${ard.n}} as its additional cost`); continue; }   // e2 (Water Whip): paid with the spell's cost (Game#castable)
       if (ard.kind === 'sac_any' && ard.exileHand) { const ps = (obj.sacAny || []).filter(o => o.zone === 'hand' && this.you.hand.includes(o)); for (const o of ps) this.move(o, 'exile'); if (ps.length) this.note(`    ${d.name}: exiles ${ps.map(o => o.def.name).join(', ')} from hand as its additional cost`); continue; }   // T187
       if (ard.kind === 'sac_any' && ard.removeAny) { let n = 0; for (const o of obj.sacAny || []) if (o.zone === 'battlefield' && ((o.counters || {})[ard.counter] || 0) > 0) { this.addCounter(o, ard.counter, -1); n++; } obj.sacAnyDone = n; if (n) this.note(`    ${d.name}: removes ${n} ${ard.counter} counter${n > 1 ? 's' : ''} as its additional cost`); continue; }   // T326 (Hierophant Bio-Titan)
       if (ard.kind === 'sac_any' && ard.tapAny) { const ps = (obj.sacAny || []).filter(o => o.zone === 'battlefield' && !o.tapped); for (const o of ps) o.tapped = true; obj.sacAnyDone = ps.length; obj.sacAnyTapped = ps.slice();   /* T326: "the number of creatures tapped this way" */ if (ps.length) { this.dirty(); this.tappedNow(ps); this.note(`    ${d.name}: taps ${ps.map(o => o.def.name).join(', ')} as its additional cost`); } continue; }   // T214

@@ -1204,6 +1204,7 @@ function readByPrinted(e, a, def) {
     if (r.keepsDamage && /^damage isn'?t removed from [^.]+ during cleanup steps\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.stunStays && /^stun counters can'?t be removed from permanents your opponents control\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.defAttackers && /attacked you during their last turn/.test(t)) return true;
+    if (r.nearestDir && /may attack only the nearest opponent in the chosen direction\b/.test(t)) return true;   // e2 (Pramikon): Game#dirBans
     if (r.exhaustAgain && /exhaust abilities as though/.test(t)) return true;
     if (def.isPermanent !== false && [e.text, a && a.text].some(x => { const u = require('./prevent_damage').readUnprev(x || '', def); return u && u.dur === 'static'; })) return true;   // def.rdUnprev (P22b)
     if (r.noAttackAttached && /can'?t be attacked/.test(t)) return true;
@@ -1447,6 +1448,9 @@ function printed(def) {
     stunStays: /(?:^|\n)stun counters can'?t be removed from permanents your opponents control\.?(?: \([^)]*\))?(?:$|\n)/i.test(text) || undefined,
     // Weathered Sentinels: "can attack players who attacked you during their last turn as though it didn't have defender" (Game#mayAttackAt)
     defAttackers: /can attack players who attacked you during their last turn as though it didn'?t have defender/i.test(text),
+    // e2 (Pramikon, Sky Rampart): "Each player may attack only the nearest opponent in the chosen direction and planeswalkers
+    // controlled by that opponent." (Game#dirBans; the direction chosen as it enters: read/choose.js 'direction')
+    nearestDir: /(?:^|\n)each player may attack only the nearest opponent in the chosen direction and planeswalkers controlled by that opponent\.?(?:$|\n)/i.test(text) || undefined,
     // Elvish Refueler: "During your turn, as long as you haven't activated an exhaust ability this turn, you may activate
     // exhaust abilities as though they haven't been activated." (Game#activatable)
     exhaustAgain: /during your turn, as long as you haven'?t activated an exhaust ability this turn, you may activate exhaust abilities as though they haven'?t been activated/i.test(text),
@@ -2161,6 +2165,8 @@ function cardRead(r, def) {
   // T326 batch 12: "You can't cast more than one spell this way each turn." beside "You may cast spells from among cards exiled with
   // this enchantment." (Hedonist's Trove): that permission's own limit (read/play_from_zone.js oncePerTurn, Game#exilePlayable)
   if (k === 'max_one_spell' && /^you can'?t cast more than one spell this way each turn\.?$/i.test(String(r.text || '').trim()) && /\byou may cast spells from among cards exiled with (?:this [a-z]+|~)\. you can'?t cast more than one spell this way each turn\b/i.test(String((def && def.text) || '').replace(/\s+/g, ' '))) { const rd = { key, k, form: 'by', by: 'play_from_zone' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
+  // e2 (Arcade Gannon): the once-per-turn graveyard cast permission's own sentence, filed again as an entry: the permission's (read/play_from_zone.js)
+  if (k === 'other' && /^once during each of your turns, you may cast an? [a-z]+(?: or [a-z]+)* spell from your graveyard with mana value less than or equal to [^.]+\.?$/i.test(String(r.text || '').trim()) && def && (def.statics || []).some(rec => ((rec.a && rec.a.effects) || []).some(e => { if (!e || e.op !== 'play_from_zone') return false; const x = require('./play_from_zone').read(e, rec.a, def); return !!x && x.form === 'static' && x.st && x.st.mvAmt; }))) { const rd = { key, k, form: 'by', by: 'play_from_zone' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
   let rd = Object.assign({ key, k }, (k === 'other' || k === 'cast_timing') && actDup(r, def) ? { form: 'by', by: 'activated', timing: null } : fn ? fn(r, def) : { unread: 'kind not read: ' + (r.text || '') });
   // T190: one sentence of rules about the permanent itself, filed once per kind ("Alexios attacks each combat if able, can't be
   // sacrificed, and can't attack its owner."): each entry reads its own clause, only when every clause is read by its kind

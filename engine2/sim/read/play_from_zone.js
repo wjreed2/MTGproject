@@ -427,6 +427,9 @@ function classify(e, rd, w, at, def, a) {
       // T326 day B (Etrata, Deadly Fugitive): "… deals combat damage to an opponent, cloak the top card of that player's library": the
       // damaged player's card (manifestOf rd.oppLib), cloaked under your control
       if (rd.cloak && /\bcloak the top card of that player'?s library\b/.test(at)) rd.oppLib = true;
+      // e2 (Ghastly Conscription): "Exile all creature cards from target player's graveyard in a face-down pile, shuffle that pile,
+      // then manifest those cards.": the cards the exile before it moved (effects.js manifestOf rd.those)
+      if (/^manifest those cards$/.test(w) && /\bexile all [a-z ]*cards from (?:target player'?s|your) graveyard in a face-down pile, shuffle that pile, then manifest those cards\b/.test(lc(at))) rd.those = true;
       return; } }
   // ── puts ──
   { const lm = /\b(?:you may )?put a land card from your (hand or graveyard|graveyard or hand|hand|graveyard) onto the battlefield( tapped)?\b/.exec(w);
@@ -1008,7 +1011,7 @@ function mvAmt(m, def) {
   return r && !r.unread && r.what !== 'special' && r.what !== 'probe' ? t : null;
 }
 // ── standing permissions (statics of permanents): rules.js classifyStatic reads rd.st ──
-function staticOf(w, at, dt) {
+function staticOf(w, at, dt, def) {
   // T214: "As long as ~ is on the battlefield, you may cast Knight spells from your graveyard" (Haakon): a static of the permanent
   // holds only while it is there; the clause adds nothing
   { const AL = /^as long as (?!(?:an?|another|one|two|each|no|any) )(?:~|this [a-z]+|[a-z ,'-]+?) is on the battlefield, (?=you may )/; if (AL.test(w || '') || (!w && AL.test(at || ''))) { w = (w || '').replace(AL, ''); at = (at || '').replace(AL, ''); } }
@@ -1020,6 +1023,11 @@ function staticOf(w, at, dt) {
   { const fx = /^you may cast spells from the top of your library by (.+) in addition to paying their other costs\.?$/.exec(String(at || '').trim());
     if (fx && (!w || w.replace(/\.$/, '') === fx[1] + ' in addition to paying their other costs')) { const extra = require('./cost').gyExtraParts(fx[1]); if (extra && !extra.unread) return { kind: 'cast_from', zone: 'library', lands: false, words: null, extra }; return null; } }
   { const of = onceFree(at); if (of) return of; }
+  // e2 (Arcade Gannon: "For Auld Lang Syne — Once during each of your turns, you may cast an artifact or Human spell from your graveyard
+  // with mana value less than or equal to the number of quest counters on ~."): once in each of your turns, its mana value capped by
+  // that amount as it is cast (rules.js classifyStatic st.mvAmt, counted from the source)
+  { const og = /^(?:[a-z' ]+ — )?once during each of your turns, you may cast (?:a|an) ([a-z]+(?: or [a-z]+)*) spell from your graveyard with mana value less than or equal to (.+?)\.?$/.exec(lc(at || ''));
+    if (og) { const am = mvAmt([null, og[2]], def); return am ? { kind: 'cast_from', zone: 'graveyard', once: true, yourTurn: true, lands: false, words: og[1].split(' or '), mvAmt: am } : null; } }
   // T225: "Once during each of your turns, you may cast a spell from your hand by paying life equal to its mana value rather than
   // paying its mana cost" (Access Maze): once in each of your turns, for life (Game#castFromOptions zone 'hand', st.life)
   if (/^once during each of your turns, you may cast a spell from your hand by paying life equal to its mana value rather than paying its mana cost\.?$/.test(String(at || '').trim()) && (!w || /^once during each of your turns, you may cast a spell from your hand by paying life equal to its mana value rather than paying its mana cost\.?$/.test(w)))
@@ -1230,7 +1238,7 @@ function readCore(e, a, def, nested) {
       if (st && st.kind === 'cast_from' && st.zone === 'library') { rd.form = 'static'; rd.st = Object.assign({}, st, { when: { text: e.condition && lc(e.condition.text).replace(/^level \d+; /, '') === cm[1] ? String(e.condition.text).replace(/^level \d+; /i, '') : cm[1] } }); rd.from = e.zone_from || null; if (e.condition && c.k !== 'text') rd.condRead = true; return rd; } } }
   // e2 (Uba Mask): the permission its draw replacement gives each card it exiles (read/replacement.js EACH_PLAY, Game#drawReplaced play 'while')
   if (isStatic && require('./replacement').EACH_PLAY.test(own || at) && /\bif a player would draw a card, that player exiles that card face up instead\b/.test(lc(def && def.text))) { rd.form = 'by'; rd.by = 'replacement'; return rd; }
-  if (isStatic) { const st = staticOf(own, at, lc(def && def.text)); if (st) { rd.form = 'static'; rd.st = st; rd.from = e.zone_from || null; return rd; } }
+  if (isStatic) { const st = staticOf(own, at, lc(def && def.text), def); if (st) { rd.form = 'static'; rd.st = st; rd.from = e.zone_from || null; return rd; } }
   if (isStatic && (/^you may play lands from the top of your library\.?$/.test(own || at) || /you may play lands from the top of your library\.?$/.test(at) && !own)) { rd.form = 'static'; rd.st = { kind: 'lands_from_top' }; return rd; }
   if (isStatic && /^you may play a land from your graveyard$/.test(own)) { rd.form = 'static'; rd.st = { kind: 'lands_from_graveyard', once: true }; return rd; }
   if (isStatic && !own && /you may play lands from your graveyard\.?$/.test(at)) { rd.form = 'static'; rd.st = { kind: 'lands_from_graveyard' }; return rd; }

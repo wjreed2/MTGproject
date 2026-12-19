@@ -782,6 +782,8 @@ function parseOptCost(raw, opts) {
     if ((m = /^pay (\d+) life$/i.exec(p))) { out.parts.push({ kind: 'life', n: +m[1] }); continue; }
     if ((m = /^discard (a|an|one|two|three|four) cards?( at random)?$/i.exec(p))) { out.parts.push({ kind: 'discard', n: NUMW[lc(m[1])], random: !!m[2] }); continue; }
     // T326: "Sacrifice an artifact or creature" (Vayne's Treachery's kicker): one permanent of either type
+    // e2 (Gift of Doom: "Morph—Sacrifice another creature."): one other than the permanent paying it (Game#optPartsOk / #payOptParts skip obj)
+    if ((m = /^sacrifice another (artifact|creature|enchantment|land|permanent)$/i.exec(p))) { const w = lc(m[1]); out.parts.push({ kind: 'sacrifice', n: 1, what: w === 'permanent' ? { controller: 'you' } : { types: [w], controller: 'you' } }); continue; }
     if ((m = /^sacrifice (a|an|one) (artifact|creature|enchantment|land) or (artifact|creature|enchantment|land)$/i.exec(p))) { out.parts.push({ kind: 'sacrifice', n: 1, what: { types: [lc(m[2]), lc(m[3])], controller: 'you' } }); continue; }
     if ((m = /^sacrifice (a|an|one|two|three|four) (lands?|creatures?|artifacts?|plains|islands?|swamps?|mountains?|forests?)$/i.exec(p))) {
       const w = lc(m[2]).replace(/s$/, ''), basic = { plain: 'Plains', island: 'Island', swamp: 'Swamp', mountain: 'Mountain', forest: 'Forest' }[w];
@@ -2101,6 +2103,10 @@ function keywordTriggers(def) {
     // remove chosen as it resolves)
     if (e && e.op === 'modal' && e.modes && (e.modes.options || []).length === 2 && /^choose a counter on target permanent(?: or suspended card)?\. remove that counter from that permanent(?: or card)? or put another of those counters on it\.?$/i.test(String(e.text || '').trim())) {
       const t = e.text, tg = { who: 'any', object: { types: ['permanent'] }, n_targets: 1 }; for (const k of Object.keys(e)) delete e[k]; Object.assign(e, { op: 'put_counter', counter_kind: 'chosen', n: { kind: 'fixed', value: 1 }, target: tg, text: t }); }
+    // e2 (Arcade Gannon): "Once during each of your turns, you may cast an artifact or Human spell from your graveyard with mana value
+    // less than or equal to …" filed as a modal of one permission per kind: the one standing permission (read/play_from_zone.js)
+    if (e && e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => [].concat(o).every(x => x && x.op === 'play_from_zone')) && /^(?:[a-z' ]+ — )?once during each of your turns, you may cast an? [a-z]+(?: or [a-z]+)+ spell from your graveyard with mana value less than or equal to [^.]+\.?$/i.test(String(r.a.text || '').trim())) {
+      for (const k of Object.keys(e)) delete e[k]; Object.assign(e, { op: 'play_from_zone', zone_from: 'graveyard', target: { who: 'you' }, text: String(r.a.text).trim() }); }
     // e2 (Jhoira's Timebug): "If that permanent or card has a time counter on it, you may remove a time counter from it or put another
     // time counter on it." filed as a branch on a two-mode modal: one put_counter (read/put_counter.js 'time_one')
     if (e && e.op === 'branch' && /^if that permanent or card has a time counter on it, you may remove a time counter from it or put another time counter on it\.?$/i.test(String(e.text || '').trim()) && (e.sub || []).length === 1 && e.sub[0].op === 'modal') {

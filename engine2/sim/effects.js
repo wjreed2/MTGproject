@@ -7999,6 +7999,16 @@ const OPS = {
       return put(w, host);
     }
     if (ctx.announcing) return false;
+    if (rd.form === 'face_up_aura') {
+      // e2 (Gift of Doom): the Aura just turned face up, attached to a creature it can enchant (chosen: pilot.chooseCreatures; the AI
+      // picks its own creatures first), or left to the state-based actions
+      const w = ctx.src; if (!w || w.zone !== 'battlefield' || !w.def.isAura) return false;
+      const all = g.bf.concat(g.foreignBf()).filter(o => o !== w && o.zone === 'battlefield' && (o.home || g).isCreature(o));
+      const mine = all.filter(o => (o.home || g) === g), pool = mine.length ? mine : all;
+      const host = pool.length ? ((g.pilot.chooseCreatures(g, pool, 1, 'attach', ctx) || []).find(o => pool.includes(o)) || null) : null;
+      if (!host) { g.note(`    ${w.def.name}: no creature to attach it to`); return false; }
+      return put(w, host);
+    }
     if (rd.form === 'player_choose') {
       // T326: "As this permanent transforms into Curse of Leeches, attach it to a player" (Game#transform): chosen, not targeted
       const w = ctx.src;
@@ -8595,6 +8605,7 @@ const OPS = {
     else if (rd.who === 'you') ps = [g];
     else if (rd.who === 'that') { const o = thatOppOf(g, ctx) || g.thatOpp; ps = o && !o.dead ? [o.game || o] : []; }
     else if (rd.who === 'opps') ps = g.livingOpps().map(o => o.game || o);
+    else if (rd.who === 'enchanted') { const ep = ctx.src && ctx.src.zone === 'battlefield' && ctx.src.enchantsPlayer; ps = ep && !ep.eliminated ? [ep] : []; }   // e2 (Sinner's Judgment)
     else if (rd.who === 'attacked_by_src') { const sr = ctx.src; ps = sr && sr.atkOppsKey === g.turnKey ? (sr.atkOpps || []).filter(h => h && !h.eliminated && h !== g) : []; }   // T326 (Angel of Destiny)
     else if (rd.who === 'all') ps = [g].concat(g.livingOpps().map(o => o.game || o));
     else return skip(g, ctx, 'lose the game: who');
@@ -15328,6 +15339,17 @@ function manifestOf(g, e, ctx, rd) {
       const o = pick && h.you.hand.includes(pick) ? h.manifest(pick, false) : null;
       if (o) made.push(o);
     }
+    ctx.manifestedWay = (ctx.manifestedWay || 0) + made.length;
+    if (made.length) ctx.last = made;
+    return made.length > 0;
+  }
+  if (rd.those) {
+    // e2 (Ghastly Conscription): the cards the exile before it moved, shuffled, each manifested under your control (another player's
+    // card borrowed: they keep owning it)
+    const cs = (ctx.last || []).filter(o => o && o.def && o.zone === 'exile');
+    for (let i = cs.length - 1; i > 0; i--) { const j = Math.floor(g.rng() * (i + 1)); [cs[i], cs[j]] = [cs[j], cs[i]]; }
+    const made = [];
+    for (const c of cs) { const h = (c.home || g); const p = h === g ? c : g.borrow(h, c, 'quiet'); const m = p && g.manifest(p, false); if (m) made.push(typeof m === 'object' ? m : p); }
     ctx.manifestedWay = (ctx.manifestedWay || 0) + made.length;
     if (made.length) ctx.last = made;
     return made.length > 0;

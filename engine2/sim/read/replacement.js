@@ -422,6 +422,11 @@ function one(rec, def) {
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
     if (RCH && (RCH.enterChoices(def) || []).some(c => c && c.kind === 'any_creature')) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }
+  // e2 (Pramikon, Sky Rampart): "As ~ enters, choose left or right.": read/choose.js 'direction' (Game#_entered obj.chosenDir)
+  if (/^as ~ enters, choose left or right$/.test(t) && def && effs.every(x => x && x.op === 'choose')) {
+    let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
+    if (RCH && (RCH.enterChoices(def) || []).some(c => c && c.kind === 'direction')) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
+  }
   // T2: wordings another reader already plays; the data's replacement record is that reader's copy
   // "As this creature enters, choose a player" (Stuffy Doll): read/choose.js def.rdChoose, made as it enters (614.12)
   // T316: with "~ has protection from the chosen player" on the same line (True-Name Nemesis): read/grant_keyword.js protChosenPlayer plays it

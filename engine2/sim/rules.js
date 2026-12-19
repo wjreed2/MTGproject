@@ -307,7 +307,10 @@ function classifyStatic(rec, e) {
     const objTest0 = st.milled === 'mill' ? (o, g) => o.milledKey === g.turnKey : st.milled === 'nonbf' ? (o, g) => o.gyNonBfKey === g.turnKey : st.milled ? (o, g) => o.fromLibKey === g.turnKey : st.landSub ? o => o.def.subLc.includes(st.landSub) : st.chosen ? (o, g, src) => { const t = src && src.chosenType; return !!t && (o.def.subLc.includes(String(t).toLowerCase()) || !!o.def.changeling); } : null;
     // (Cemetery Illuminator: it shares a card type with a card exiled with the source, st.sharesExiled)
     const CT = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
-    const objTest = !st.sharesExiled ? objTest0 : (o, g, src) => { if (objTest0 && !objTest0(o, g, src)) return false; if (!src) return false;
+    // e2 (Arcade Gannon): "with mana value less than or equal to <amount>", the amount counted from the source as it is cast (st.mvAmt)
+    const objTestA = !st.mvAmt ? objTest0 : (o, g, src) => { if (objTest0 && !objTest0(o, g, src)) return false; if (!src) return false;
+      const n = require('./filter').quantity(src.home || g, { kind: 'variable', formula: st.mvAmt }, { src, g: src.home || g }, null); return Number.isFinite(n) && (o.def.mv || 0) <= n; };
+    const objTest = !st.sharesExiled ? objTestA : (o, g, src) => { if (objTest0 && !objTest0(o, g, src)) return false; if (!src) return false;
       const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(c => c.exiledWith === src);
       return ex.some(c => CT.some(t => c.def.types.has(t) && o.def.types.has(t))); };
     const landTest = st.landWords ? d => st.landWords.every(w => w === 'historic' ? hist(d) : w === 'snow' ? !!(d.supertypes && d.supertypes.has('snow')) : d.subLc.includes(w)) : null;

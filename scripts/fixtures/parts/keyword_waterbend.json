@@ -404,11 +404,11 @@
 },
 {
 "card": "Benevolent River Spirit",
-"variation": "PARKED: an additional-cost / alternative-cost / X waterbend is unread",
+"variation": "additional waterbend {5} read (e2: read/cost.js 'waterbend', Game#castable; sim-part-e2-test plays it)",
 "steps": [
 {
 "expect": {
-"unread": "kw:Benevolent River Spirit:waterbend:unread"
+"read": "kw:Benevolent River Spirit:waterbend:read"
 }
 }
 ]
