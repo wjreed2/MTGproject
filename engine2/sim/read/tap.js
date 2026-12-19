@@ -63,6 +63,9 @@ function classify(e, rd, w0, at, a, def) {
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   // e2 (Wall of Stolen Identity): "tap the copied creature and it doesn't untap … for as long as you control this creature": the creature
   // the copier copied (the trigger's evt.copied, Game#_entered); the freeze is the restriction beside it
+  // e2 (Arena): "Tap target creature you control and target creature of an opponent's choice they control. Those creatures fight each
+  // other.": both taps are the fight's (read/fight.js readThose vs 'opp_choice', effects.js fight tapBoth)
+  if (/\btap target creature you control and target creature of an opponent's choice they control\. those creatures fight each other\b/.test(at)) return set('by', { by: 'fight' });
   if (/^tap the copied creature\b/.test(w) && /\bas a copy of\b/.test(lc((def && def.text) || ''))) return set('copied');
   // T326 (Fell Beast's Shriek): "Each opponent chooses a creature they control. Tap and goad the chosen creatures.": each opponent's
   // choice made here, those tapped (effects.js tap 'opp_choice'; the goad beside it reads them as ctx.last)
