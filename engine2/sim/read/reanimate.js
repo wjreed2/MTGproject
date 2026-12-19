@@ -94,6 +94,9 @@ function read(e, a, def, cl) {
     if (e.rd && e.rd.key === key) return e.rd;
   }
   const own = lc(e.text).replace(/\.$/, '');
+  // T326 (Revival Experiment): "For each permanent type, return up to one card of that type from your graveyard to the battlefield"
+  // (effects.js gyReturn 'per_type')
+  if (/^for each permanent type, return up to one card of that type from your graveyard to the battlefield$/.test(own)) { const r = { key, form: 'per_type', to: 'battlefield', from: 'you', gy: true }; e.rd = r; return r; }
   // T326 (Harness Infinity, Morality Shift): "Exchange your hand and graveyard." / "Exchange your graveyard and library. Then shuffle
   // your library.": every card of each zone goes to the other at once, nothing discarded or milled (effects.js gyReturn
   // 'exchange_zones'); the data's discard / mill of the same words is this one's
@@ -806,6 +809,19 @@ function walkAbility(a, def) {
     const own = lc(e.text).replace(/\.$/, '').trim(), xs = lc(x.text).replace(/\.$/, '').trim();
     if (/to the battlefield$/.test(own) && xs === 'attached to that creature' && lc(a.text).includes(own + ' ' + xs)) { e.rd.attached = true; e.rd.attachedTo = 'that creature'; }
   }
+  // T326 (Vengeful Strangler): "When this creature dies, return it to the battlefield transformed under your control attached to
+  // target creature or planeswalker an opponent controls.": the dead card's Aura face, on a target chosen as the trigger goes on
+  // the stack (rd.attachedTo 'target', rd.attachTgt; effects.js gyReturn 'evt', putBack0; Game#targetsAvailable)
+  { const at = dfcAttachTarget(a);
+    if (at) for (const e of list) if (OPS.has(e.op) && e.rd && e.rd.form === 'evt' && e.rd.transformed && e.rd.to === 'battlefield' && e.rd.control === 'you' && !e.rd.attached) { e.rd.attached = true; e.rd.attachedTo = 'target'; e.rd.attachTgt = at; }
+  }
+}
+/** "When this creature dies, return it to the battlefield transformed under your control attached to target <creature / planeswalker /
+ *  creature or planeswalker> an opponent controls": { types, opp }; else null. */
+function dfcAttachTarget(a) {
+  if (!a || a.kind !== 'triggered' || !a.trigger || a.trigger.event !== 'dies') return null;
+  const m = /^when this creature dies, return it to the battlefield transformed under your control attached to target (creature or planeswalker|creature|planeswalker) an opponent controls\.?$/.exec(lc(a.text).trim());
+  return m ? { types: m[1].split(' or '), opp: true } : null;
 }
 
 function parse(def) {
@@ -829,4 +845,4 @@ function auraTypes(def) {
   const T = '(?:creature|land|artifact|enchantment|planeswalker|permanent)';
   return new RegExp('^' + T + '(?:,? or ' + T + ')*$').test(en) ? en.split(/,? or /) : null;
 }
-module.exports = { parse, read, readIn, clausesOf, walkAbility, keyOf, auraTypes };
+module.exports = { dfcAttachTarget, parse, read, readIn, clausesOf, walkAbility, keyOf, auraTypes };

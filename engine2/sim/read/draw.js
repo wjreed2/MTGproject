@@ -236,6 +236,9 @@ function read(e, a, def, where, cl, bw, effs) {
   // T326 (Goliath Hatchery): "choose a creature you control, then draw cards equal to its total toxic value" (702.164b): the
   // controller chooses one as it resolves (pilot chooseCreatures 'stat_toxic'), the count its Game#toxicTotal (effects.js drawCount)
   if (t === 'choose a creature you control, then draw cards equal to its total toxic value') { rd.who = 'you'; rd.chooseToxic = true; return rd; }
+  // T326 (Pain's Reward): "… The high bidder loses life equal to the high bid and draws four cards.": the high bidder of the auction
+  // the lose_life before it ran (read/lose_life.js 'bid_any', effects.js ctx.bidWinner)
+  if (/^and draws (?:a card|\w+ cards)$/.test(t) && /each player may bid life\. you start the bidding with a bid of any number\. in turn order, each player may top the high bid\. the bidding ends if the high bid stands\. the high bidder loses life equal to the high bid and draws (?:a card|\w+ cards)\.?/.test(lc(at).trim())) { rd.who = 'bidder'; return rd; }
   const dataWho = (e.target && e.target.who) || 'you';
   const formula = lc(e.n && e.n.formula);
   bw = bw || '';

@@ -522,6 +522,7 @@ class Game {
     // a leveler's striation P/T box (711.2a, layer 7b): a static shape of its own (k7e.js def.rdShape), applied by LAY.basePT below
     if (obj.setT != null) ch.toughness = obj.setT;
     if (obj.setP != null) ch.power = obj.setP;           // Evra, Halcyon Witness: its power exchanged with a life total
+    if (obj.mods) for (const m of obj.mods) if (m.setPow != null) ch.power = m.setPow;   // T326 (effects.js exchangePower, Serene Master): a base power until end of combat (613.4b), in timestamp order
     { const yc = obj.zone === 'battlefield' && F.yourTurnCreature(d); if (yc && this.isCreature(obj)) { ch.power = yc.p; ch.toughness = yc.t; } }   // Kaito: a 3/4 during your turn
     // T326 (Ms. Marvel, Kamala Khan: effects.js base_power_q): a base power counted as it is asked, until end of turn (613.4b)
     if (obj.basePQ && obj.zone === 'battlefield' && obj.basePQ.until === (this.table ? this.table.turnId() : this.turnKey)) { c.chars.set(obj.id, ch); const v = F.quantity(this, obj.basePQ.q, { src: obj, obj }, null); c.chars.delete(obj.id); if (v != null && Number.isFinite(v)) ch.power = v; }
@@ -1509,6 +1510,9 @@ class Game {
     // "…or a creature card is put into a graveyard from anywhere other than the battlefield, or a creature card leaves your graveyard" (Syr Konrad).
     if (obj.def.isCreature && to === 'graveyard' && from !== 'battlefield') this.emit('creature_card_gy', { obj });
     if (obj.def.isCreature && from === 'graveyard' && to !== 'graveyard') this._emit('creature_leaves_gy', { obj });
+    // T326 (read/trigger_leaves_graveyard.js self: Golgari Brownscale): "When this card is put into your hand from your graveyard, …":
+    // the card's own trigger, from your hand (its owner's: the hand it went to)
+    if (from === 'graveyard' && to === 'hand' && !this.over) for (const rec of obj.def.triggers || []) { const tr = rec && rec.a && rec.a.trigger; if (!tr || tr.event !== 'leaves_graveyard' || rec.keyword) continue; const rd = TGYL.read(rec, obj.def); if (rd.unread || !rd.self) continue; this.queue.push({ src: obj, rec, evt: { obj, to: 'hand', event: 'leaves_gy', controller: 'you' } }); }
     // P31e: each card leaving a graveyard is heard (read/trigger_leaves_graveyard.js): the cards that leave between two settles are one batch (603.2c)
     // (e2 Amzu: every card of one batch on one list, shared by the batch's events: "among those cards")
     if (from === 'graveyard' && to !== 'graveyard') { const gk = (this.table ? this.table.settleSeq || 0 : 0) + ':' + (this.table ? this.table.turnId() : this.turnKey); if (!this._glBatch || this._glBatch.key !== gk) this._glBatch = { key: gk, list: [] }; this._glBatch.list.push(obj); this.emit('leaves_gy', { obj, to, gyBatch: gk, gyList: this._glBatch.list }); }
@@ -7445,6 +7449,12 @@ class Game {
       if (e.op === 'branch' && e.sub && !e.condition && !this.targetsAvailable(e.sub, obj, o2)) return false;
       // T326 day A (Gryff's Boon): "Return this card from your graveyard to the battlefield attached to target creature" (read/
       // reanimate.js rd.attachedTo): its target is a creature on the battlefield, not a card in a graveyard
+      // T326 (Vengeful Strangler, read/reanimate.js rd.attachTgt): "… attached to target creature or planeswalker an opponent controls"
+      if (e.op === 'reanimate' && e.rd && e.rd.form === 'evt' && e.rd.attachedTo === 'target' && e.rd.attachTgt) {
+        const ts = e.rd.attachTgt.types;
+        if (!this.foreignBf().some(x => x.zone === 'battlefield' && !x.phasedOut && ts.some(t => (t === 'creature' ? (x.home || this).isCreature(x) : x.def.types.has(t))) && effects.legalTarget(this, x, { src: obj }))) return false;
+        continue;
+      }
       if (e.op === 'return_from_gy' && e.rd && e.rd.form === 'self' && e.rd.attachedTo === 'target creature') {
         if (!(this.table ? this.table.games.filter(h => !h.eliminated) : [this]).some(h => h.bf.some(x => x !== obj && x.zone === 'battlefield' && h.isCreature(x) && effects.legalTarget(this, x, { src: obj })))) return false;
         continue;

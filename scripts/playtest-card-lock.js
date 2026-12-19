@@ -327,9 +327,11 @@ function filterWordGaps(def) {
   // own target, ownWords, and the second target, vs: Triangle of War)
   // (T326 day D: "for each opponent, goad target creature that player controls", Frenzied Gorespawn: read/goad.js form 'per_opp',
   // one target per opponent, each that player's; scripts/sim-part-t326-test.js, two opponents)
-  const OWN_READ = { tap: '../engine2/sim/read/tap', fight: '../engine2/sim/read/fight', goad: '../engine2/sim/read/goad' };
+  // (T326: "For each player, destroy up to one target creature that player controls" with the data's copy of the whole clause as
+  // the filter's text (The Curse of Fenric): read/destroy.js 'per_player' dropText, one target per player, effects.js drops the text)
+  const OWN_READ = { tap: '../engine2/sim/read/tap', fight: '../engine2/sim/read/fight', goad: '../engine2/sim/read/goad', destroy: '../engine2/sim/read/destroy' };
   const ownRead = (e, a) => { let r = e.rd || null; if (!r && OWN_READ[e.op]) { try { r = require(OWN_READ[e.op]).read(e, a, def); } catch (_) { r = null; } }
-    return !!r && !r.unread && (!!r.eachOpp || (e.op === 'fight' && !!r.mutual && !!r.vs) || (e.op === 'goad' && r.form === 'per_opp' && r.whose === 'that_player')); };
+    return !!r && !r.unread && (!!r.eachOpp || (e.op === 'fight' && !!r.mutual && !!r.vs) || (e.op === 'goad' && r.form === 'per_opp' && r.whose === 'that_player') || (e.op === 'destroy' && r.form === 'per_player' && r.dropText === true)); };
   const walk = (effs, a) => { for (const e of effs || []) { if (!e || !e.op) continue;
     if (e.target && e.target.object && !(e.rd && (e.rd.ownQual || e.rd.form === 'by')) && !e.rdBy && !ownRead(e, a)) ask(e.target.object);
     for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a);
@@ -787,7 +789,7 @@ function whoAmountGap(e, a, q, rda) {
 // or "put an artifact card revealed this way into your hand" (oneOf: Glint Raker): effects.js takes every revealed card still in
 // the library, or one of that type, never filter.quantity; rows in sim-part-t326-test.js)
 // (T326 day B: "for each color pair, choose a card that's exactly those colors" (colorPairs: Niv-Mizzet Reborn): one per pair)
-const Q_OP_OWN = { mill: new Set(['exiled']), discard: new Set(['rest']), gain_life: new Set(['exchange']), lose_life: new Set(['bid_life']), put_counter: new Set(['same_counters', 'enters_temp']), remove_counter: new Set(['undo_put']) };   // (T326 mill 'exiled': every card exiled with the source, its count the data's words for them, Pinnacle Starcage)   // (T326 remove_counter 'undo_put': one per counter the distribute before it put, effects.js ctx.putEach; Bounty of the Hunt row in sim-part-t326)   // (T326 lose_life 'bid_life': "the high bid" is the bidding's own, effects.js lifeOp, never filter.quantity; Mages' Contest row in sim-part-t326)   // (T326 put_counter 'enters_temp': read/put_counter.js extraOf, n from the words, never filter.quantity; Game#entersExtras, rows in sim-part-t326 (Arlinn, Combine Guildmage))   // (T326 put_counter 'same_counters': effects.js copies the event's counter bundle or the source's own counters, never filter.quantity; rows in sim-part-put_counter)   // (gain_life 'exchange': effects.js lifeOp exchanges the two totals, 119.5)
+const Q_OP_OWN = { mill: new Set(['exiled']), discard: new Set(['rest']), gain_life: new Set(['exchange']), lose_life: new Set(['bid_life', 'bid_any']), put_counter: new Set(['same_counters', 'enters_temp']), remove_counter: new Set(['undo_put']) };   // (T326 mill 'exiled': every card exiled with the source, its count the data's words for them, Pinnacle Starcage)   // (T326 remove_counter 'undo_put': one per counter the distribute before it put, effects.js ctx.putEach; Bounty of the Hunt row in sim-part-t326)   // (T326 lose_life 'bid_any': the same, Pain's Reward rows in sim-part-t326)   // (T326 lose_life 'bid_life': "the high bid" is the bidding's own, effects.js lifeOp, never filter.quantity; Mages' Contest row in sim-part-t326)   // (T326 put_counter 'enters_temp': read/put_counter.js extraOf, n from the words, never filter.quantity; Game#entersExtras, rows in sim-part-t326 (Arlinn, Combine Guildmage))   // (T326 put_counter 'same_counters': effects.js copies the event's counter bundle or the source's own counters, never filter.quantity; rows in sim-part-put_counter)   // (gain_life 'exchange': effects.js lifeOp exchanges the two totals, 119.5)
 function qtyGaps(def) {
   const out = [];
   if (!def || !(def.abilities || []).length) return out;

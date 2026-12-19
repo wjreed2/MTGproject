@@ -38,6 +38,9 @@ function early(e, a, def) {
   const own = lc(e.text || ''), whole = lc(a.text || '');
   // T326 (Ms. Marvel, Kamala Khan): the granted "~'s base power is equal to …" is the grant's own (read/grant_ability.js base_power_q)
   if (/^base power is equal to /.test(own) && /\bgains "[^"]*'s base power is equal to [^"]*"$/.test(whole.trim())) { put(e, { form: 'by', by: 'grant_ability', _t: t }); return true; }
+  // T326 (Serene Master): "Whenever this creature blocks, exchange its power and the power of target creature it's blocking until end
+  // of combat.": each gets the other's power as it resolves, a base power (613.4b) until end of combat (effects.js exchangePower)
+  if (/^exchange its power and the power of target creature it'?s blocking until end of combat\.?$/.test(own.trim()) && a.kind === 'triggered' && a.trigger && a.trigger.event === 'block') { put(e, { form: 'exchange_power', with: 'blocked_target', dur: 'combat', _t: t }); return true; }
   if (/\bsticker\b/.test(own) || /^(\{[^}]+\})+ — \d+\/\d+$/.test(whole.trim())) { put(e, { form: 'by', by: 'sticker', _t: t }); return true; }
   // T326 (Evra, Halcyon Witness): "Exchange your life total with ~'s power" is the gain_life beside it (read/gain_life.js
   // exchange_stat sets the power too)

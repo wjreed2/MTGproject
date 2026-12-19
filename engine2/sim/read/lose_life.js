@@ -12,6 +12,9 @@ function read(e, a, def, where) {
   // T326 (Mages' Contest): "You and target spell's controller bid life. You start the bidding with a bid of 1. In turn order, each player
   // may top the high bid. The bidding ends if the high bid stands. The high bidder loses life equal to the high bid.": the bidding
   // (effects.js lifeOp 'bid_life': ctx.bidWon for read/branch.js 'bid_won'); the spell is the counter's target after it
+  // T326 (Pain's Reward): each player may bid, you open at any number, each in turn order may top it; the high bidder loses that
+  // much and draws (effects.js lifeOp 'bid_any': ctx.bidWinner, read/draw.js who 'bidder')
+  if (/^the high bidder loses life equal to the high bid$/.test(lc(e.text || '').trim().replace(/\.$/, '')) && /each player may bid life\. you start the bidding with a bid of any number\. in turn order, each player may top the high bid\. the bidding ends if the high bid stands\. the high bidder loses life equal to the high bid and draws (?:a card|\w+ cards)\.?/.test(lc(at).trim())) { rd.form = 'bid_any'; return rd; }
   if (/^you and target spell'?s controller bid life\. you start the bidding with a bid of 1\. in turn order, each player may top the high bid\. the bidding ends if the high bid stands\. the high bidder loses life equal to the high bid\.?$/.test(lc(e.text || '').trim())) { rd.form = 'bid_life'; return rd; }
   if (/^any player may pay half their life, rounded up\.?$/.test(lc(e.text).trim())) { rd.form = 'any_pay_half'; rd.who = 'any'; return rd; }
   const all = w + ' ' + f;
@@ -95,6 +98,9 @@ function read(e, a, def, where) {
     && sibling(a, e, 'lose_life', x => /^(?:and |then )?the attacking player loses\b/.test(lc(x.text)))) { rd.who = 'you'; return rd; }
   G.common(e, w, rd, at);
   if (rd.unread) return rd;
+  // T326 (Strangling Grasp): "enchanted permanent's controller sacrifices a nonland permanent of their choice, then that player loses
+  // 1 life": that player is the enchanted permanent's controller (effects.js thatSeat 'host_ctl'), not the step's player
+  if (rd.who === 'that' && /^(?:then )?that player loses (?:\w+|x) life$/.test(w.replace(/\.$/, '')) && /\benchanted (?:permanent|creature)'s controller sacrifices [^,.]+, then that player loses (?:\w+|x) life\b/.test(lc(at))) rd.thatIs = 'host_ctl';
   // T30: "Whenever a nonland permanent an opponent owns enters the battlefield under your control, they lose life …" (Brainstealer
   // Dragon): "they" is that permanent's owner, not the trigger's controller
   if (rd.who === 'that' && /^(?:they|he or she)\b/.test(w) && a && a.trigger && /\ban opponent owns\b/i.test(String((a.trigger.subject && a.trigger.subject.text) || ''))) rd.who = 'owner';

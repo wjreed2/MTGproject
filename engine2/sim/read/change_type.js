@@ -229,7 +229,8 @@ function readClause(c0, quotes, e, a, def, whole) {
   // what the sentence does besides: pumps, keyword and ability grants, "can't …" are other effects of the same ability
   let m, touched = false, addition = false;
   // (the name first: "… creature with haste named Vitu-Ghazi" (Awakening of Vitu-Ghazi), not a keyword's words)
-  if ((m = /\bnamed ([^,.]+)$/.exec(rest))) { sp.named = c0.slice(c0.toLowerCase().lastIndexOf('named ') + 6).replace(/[.]+$/, '').replace(/,\s*it'?s still an? [a-z]+$/i, '').trim(); rest = rest.replace(m[0], ' '); }
+  // (T326: "… creature named Fenric and loses all abilities" (The Curse of Fenric): the name ends before that, read below)
+  if ((m = /\bnamed ([^,.]+?)(?= and loses all abilities$|$)/.exec(rest))) { sp.named = c0.slice(c0.toLowerCase().lastIndexOf('named ') + 6).replace(/[.]+$/, '').replace(/,\s*it'?s still an? [a-z]+$/i, '').replace(/ and loses all abilities$/i, '').trim(); rest = rest.replace(m[0], ' '); }
   if (/\bin addition to (?:its|their|his|her) other (?:colors and |creature |land |card )?types\b/.test(rest)) addition = true;
   // T326 (Tajuru Paragon: "~ is also a Cleric, Rogue, Warrior, and Wizard."): "is also" keeps its other types (205.1b), and the
   // comma list of single type words is one description
