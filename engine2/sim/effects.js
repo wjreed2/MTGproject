@@ -8453,7 +8453,9 @@ const OPS = {
           // "They may play those cards …" (Expedited Inheritance): another player's cards that this resolution exiled come back as
           // stand-ins in this player's exile (Game#borrow); the owner's permission is on the real card, so the stand-in goes
           pool = pool.map(o => { if (o.stolen && o.stolen.card && o.stolen.card.zone === 'exile') { const c = o.stolen.card; dropBorrow(g, o); return c; } return o; });
-          for (const o of pool) { const h = o.home || g; grant(h, o, rd, ctx); o.playMore = rd.costMore && (!rd.costMoreOpp || h !== g) ? rd.costMore : 0; }
+          for (const o of pool) { const h = o.home || g; grant(h, o, rd, ctx); o.playMore = rd.costMore && (!rd.costMoreOpp || h !== g) ? rd.costMore : 0;
+            // T326 (Memory Vessel, rd.yours): "until your next turn" is this player's next turn, also for another owner's card
+            if (rd.yours && h !== g) { o.playableUntil = Infinity; o.playTurn = null; o.playUntilOf = { game: g, seq: g.turnSeq || 0 }; } }
           g.note(`    ${pool.map(o => o.def.name).join(', ')}: its owner may ${rd.verb} it ${DUR_WORDS[rd.dur] || ''}`.trimEnd());
           return true;
         }
@@ -11333,7 +11335,7 @@ function restrictOnce(g, e, ctx, rd) {
       }
       // T326 (lock hole, Avatar's Wrath): "can't cast spells from anywhere other than their hands": the hand is still open
       const notFromHand = /^(?:spells )?from anywhere other than their hands?$/.test(String(f.text || '').toLowerCase().trim()) || undefined;
-      const ban = { types, notFromHand, by: g, round: T.round, opps: who !== 'each_player' && who !== 'you', only: who === 'you' ? g : who === 'target_opponent' || who === 'target_player' ? (playerPickOf(g, e, ctx) || null) : null, src: cardName(ctx) };
+      const ban = { types: rd.hand ? [] : types, notFromHand, hand: rd.hand || undefined, by: g, round: T.round, opps: who !== 'each_player' && who !== 'you', only: who === 'you' ? g : who === 'target_opponent' || who === 'target_player' ? (playerPickOf(g, e, ctx) || null) : null, src: cardName(ctx) };
       if (rd.theirNext) { T.castBans = T.castBans || [];   // T326 (Azor): one ban per opponent, live only during that opponent's next turn (Table#_beginTurn: nextOf / live)
         const hs = g.livingOpps().map(p => p.game).filter(h => h && !h.eliminated);
         for (const h of hs) T.castBans.push(Object.assign({}, ban, { opps: false, only: h, nextOf: h, live: false }));
@@ -11365,7 +11367,7 @@ function restrictOnce(g, e, ctx, rd) {
       }
       if ((who === 'target_opponent' || who === 'target_player') && !ban.only) return false;
       (T.castBans || (T.castBans = [])).push(ban);
-      g.note(`    ${ban.only ? (ban.only === g ? g.name : ban.only.name) : ban.opps ? 'opponents' : 'players'} can't cast ${types.length ? types.join(' or ') + ' ' : ''}spells${ban.name ? ' named ' + ban.name : ''}${ban.mv != null ? ' with mana value ' + ban.mv : ''}${notFromHand ? ' from anywhere other than their hands' : ''} ${ban.turn ? 'this turn' : 'until ' + g.name + "'s next turn"}`);
+      g.note(`    ${ban.only ? (ban.only === g ? g.name : ban.only.name) : ban.opps ? 'opponents' : 'players'} can't cast ${types.length ? types.join(' or ') + ' ' : ''}spells${ban.name ? ' named ' + ban.name : ''}${ban.mv != null ? ' with mana value ' + ban.mv : ''}${notFromHand ? ' from anywhere other than their hands' : ''}${ban.hand ? ' or play lands from their hands' : ''} ${ban.turn ? 'this turn' : 'until ' + g.name + "'s next turn"}`);
       return true;
     }
     // T215: "You can cast only one more spell this turn" (Irencrag Feat): T.castBans cap (Table#cantCastWhy) = casts so far + N

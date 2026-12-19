@@ -928,6 +928,9 @@ function onceOf(e, a, at, t, def) {
       // opponent, for their own next turn only (effects.js ban.nextOf, Table#_beginTurn); the data's condition is those words
       if (known && e.target && e.target.who === 'each_opponent' && e.condition && /^during (?:that player'?s|their) next turn\.?$/i.test(String(e.condition.text || '').trim()) && /\bduring (?:that player'?s|their) next turn\b/.test(lc(at)))
         return { form: 'cast_ban', theirNext: true, condRead: true };
+      // T326 (Memory Vessel): "… and they can't play cards from their hand" until your next turn: every player, spells and lands
+      // from hand (effects.js ban.hand; Table cast check, Game#handPlayBanWhy)
+      if (/^can'?t play cards from their hand$/.test(ot) && e.target && e.target.who === 'each_player' && e.duration === 'until_your_next_turn' && /\beach player exiles the top seven cards of their library\. until your next turn, players may play cards they exiled this way, and they can'?t play cards from their hand\b/.test(lc(at))) return { form: 'cast_ban', hand: true };
       return known ? { form: 'cast_ban' } : { form: 'cast_ban', unread: 'cast ban: ' + ot.slice(0, 80) };
     }
     case 'mana_persists': return { form: 'mana_persists', colors: ((at.match(/\{[WUBRG]\}/g) || []).map(x => x[1])) };

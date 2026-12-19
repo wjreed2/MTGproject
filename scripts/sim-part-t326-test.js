@@ -22489,5 +22489,30 @@ for (const ai of [true, false]) row(`The Brothers' War II picks op and op2: Hill
   check('my next turn: the requirement is over', !o.attackAtNow(hg) && !o2.attackAtNow(go), null);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Memory Vessel: "{T}, Exile this artifact: Each player exiles the top seven cards of their library. Until your next turn, players
+// may play cards they exiled this way, and they can't play cards from their hand." (read/play_from_zone.js owner permit rd.yours,
+// effects.js o.playUntilOf; read/restriction.js cast_ban hand, Table#cantCastWhy, Game#handPlayBanWhy))
+console.log("Memory Vessel: everyone plays their exiled seven, not their hand, until my next turn");
+row('Memory Vessel: exiled cards playable by their owners until my next turn; hands closed', () => {
+  const H = mk({ me: ['Memory Vessel', 'Centaur Courser', 'Island', 'Shock'], op: ['Mountain', 'Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), T = g.table; H.put('me:Memory Vessel'); H.settle();
+  const toHand = (h, s) => { const c = H.find(s, ['library']); h.you.library.splice(h.you.library.indexOf(c), 1); c.zone = 'hand'; h.you.hand.push(c); return c; };
+  const isl = toHand(g, 'me:Island'), shock = toHand(g, 'me:Shock'), ogre = toHand(o, 'op:Gray Ogre');
+  top(H, 'me:Centaur Courser'); top(H, 'op:Hill Giant'); top(H, 'op:Mountain');
+  H.activate('me:Memory Vessel', 0, {}); H.settle();
+  const myEx = g.you.exile.filter(c => c.def.name !== 'Memory Vessel'), opEx = o.you.exile;
+  check('each player exiled their library top (up to seven)', myEx.length === 7 && myEx.some(c => c.def.name === 'Centaur Courser') && opEx.some(c => c.def.name === 'Hill Giant'), [myEx.map(c => c.def.name), opEx.map(c => c.def.name)]);
+  check('my exiled Centaur Courser is playable by me', g.exilePlayable(myEx.find(c => c.def.name === 'Centaur Courser')), null);
+  check('Shock in my hand can\'t be cast', !!T.cantCastWhy(g, shock), T.cantCastWhy(g, shock));
+  check('no land plays from my hand', !!g.handPlayBanWhy(), g.handPlayBanWhy());
+  H.turn('op', {});
+  const hg = opEx.find(c => c.def.name === 'Hill Giant');
+  check('op on its turn: may play its exiled Hill Giant', o.exilePlayable(hg) || hg.zone === 'stack' || hg.zone === 'battlefield', [hg.zone]);
+  check('op on its turn: Gray Ogre in hand can\'t be cast, no land from hand', !!T.cantCastWhy(o, ogre) && !!o.handPlayBanWhy() && ogre.zone === 'hand', [T.cantCastWhy(o, ogre), ogre.zone]);
+  H.turn('op2', {}); H.turn('me', {});
+  check('my next turn: hand open again', !T.cantCastWhy(g, shock) && !g.handPlayBanWhy(), [T.cantCastWhy(g, shock), g.handPlayBanWhy()]);
+  check('my next turn: op\'s exiled cards no longer playable', hg.zone !== 'exile' || !o.exilePlayable(hg), [hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

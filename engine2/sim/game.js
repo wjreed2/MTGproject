@@ -1175,7 +1175,10 @@ class Game {
     return null;
   }
   /** T326 (Experimental Frenzy): why this player may not play a land from their hand, or null. */
-  handPlayBanWhy() { const T = this.table, lk = T && T.locked(this, 'no_hand_play'); return lk ? `${lk[0].o.def.name}: you can't play lands from your hand` : null; }
+  handPlayBanWhy() { const T = this.table, lk = T && T.locked(this, 'no_hand_play'); if (lk) return `${lk[0].o.def.name}: you can't play lands from your hand`;
+    // T326 (Memory Vessel, effects.js cast_ban hand): a ban on playing cards from hand for a while
+    const b = T && (T.castBans || []).find(x => x.hand && (!x.turn || x.turn === T.turnId()) && (x.only ? x.only === this : !(x.opps && x.by === this)));
+    return b ? `${b.src || 'an effect'}: you can't play lands from your hand` : null; }
   landPlays() {
     if (this.landBanWhy()) return 0;
     // "Each player may play an additional land on each of their turns" (Ghirapur Orrery, Rites of Flourishing): anyone's.
@@ -1307,7 +1310,7 @@ class Game {
     if (obj.storedDice && from === 'battlefield') obj.storedDice = null;   // T326 (Centaur of Attention): a new object   // a new object: it no longer "escaped"
     if (from === 'graveyard' && to !== 'graveyard') { const ow = [this].concat(this.table ? this.table.games : []).find(h => h.you.graveyard.includes(obj)); if (ow) ow.turnLog('leftGy').push({ def: obj.def }); obj.leftGyOf = ow || null; }   // P33b: "if a card left your graveyard this turn"
     if (from === 'graveyard' && to !== 'graveyard') { obj.gyCastUntil = 0; obj.gyAdvUntil = 0; }                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
-    if (from === 'exile' && to !== 'exile') { obj.warpedAt = null; obj.exiledWith = null; obj.foretold = null; obj.playableUntil = 0; obj.playMore = 0; obj.playLess = 0; obj.playUndaunted = false; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
+    if (from === 'exile' && to !== 'exile') { obj.warpedAt = null; obj.exiledWith = null; obj.foretold = null; obj.playableUntil = 0; obj.playUntilOf = null; obj.playMore = 0; obj.playLess = 0; obj.playUndaunted = false; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     if (obj.chosenEach && from === 'battlefield' && to !== 'battlefield') obj.chosenEach = null;   // T326 (Archangel of Strife)
     // A finality counter (122.1h): "If this permanent would be put into a graveyard from the battlefield, exile it instead."
@@ -2779,6 +2782,7 @@ class Game {
     if (o.warpedAt) return o.warpedAt !== this.turnMark();                              // K4: warped out (702.185a): castable from exile after that turn, for as long as it stays exiled
     if (o.playWhile && !(o.playWhile.src.zone === 'battlefield' && (o.playWhile.src.bfEntries || 0) === o.playWhile.entry)) return false;   // "for as long as you control this creature"
     if (o.playCombatEnd != null && this.turnSeq === o.playCombatEnd && this.table && this.table.active === this && (this.phase === 'main2' || this.phase === 'end')) return false;   // T326 (Brazen Cannonade): past that turn's combat
+    if (o.playUntilOf && o.playableUntil === Infinity) return !o.playUntilOf.game.eliminated && (o.playUntilOf.game.turnSeq || 0) === o.playUntilOf.seq;   // T326 (Memory Vessel): until that player's next turn
     return !!o.playableUntil && o.playableUntil >= this.turnSeq && (!o.playTurn || !this.table || o.playTurn === this.table.turnId());
   }
   targetOpp() {

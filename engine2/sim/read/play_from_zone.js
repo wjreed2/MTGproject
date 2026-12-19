@@ -397,6 +397,10 @@ function classify(e, rd, w, at, def, a) {
   // e2 (Rocco, Street Chef): "each player exiles the top card of their library. Until your next end step, each player may play the
   // card they exiled this way": each card's permission is its owner's (rd.owner: effects.js grants it in the owner's game)
   if (from === 'exile' && who === 'each_player' && /^until your next end step, each player may play the card they exiled this way$/.test(w) && /\beach player exiles the top card of their library\. until your next end step, each player may play the card they exiled this way\b/.test(at)) { rd.form = 'permit'; rd.owner = true; rd.verb = 'play'; rd.dur = 'next_end_step'; return; }
+  // T326 (Memory Vessel): "Each player exiles the top seven cards of their library. Until your next turn, players may play cards they
+  // exiled this way, and they can't play cards from their hand.": each card's owner may play it until the next turn of this
+  // ability's controller (effects.js owner permit, o.playUntilOf); the hand ban is the restriction's (read/restriction.js cast_ban hand)
+  if (from === 'exile' && who === 'each_player' && !w.trim() && /\beach player exiles the top seven cards of their library\. until your next turn, players may play cards they exiled this way, and they can'?t play cards from their hand\b/.test(lc(at))) { rd.form = 'permit'; rd.owner = true; rd.verb = 'play'; rd.dur = 'until_next_turn'; rd.yours = true; return; }
   // e2 (Curse of Hospitality): "Whenever a creature deals combat damage to enchanted player, that player exiles the top card of
   // their library. Until end of turn, that creature's controller may play that card and they may spend mana as though it were
   // mana of any color to cast that spell": the permission is the damaging creature's controller's (rd.holder 'evt_ctl':
