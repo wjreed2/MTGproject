@@ -15448,6 +15448,7 @@ function castFreeNow(g, cands, max, opts) {
   const order = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv);
   for (const o of order) {
     if (n >= max || g.over) break;
+    if (opts && opts.totalMv != null && (opts.mvSum || 0) + (o.def.mv || 0) > opts.totalMv) continue;   // T326 (Rod of Absorption): a total mana value cap
     // T70: "Copy it. You may cast the copy" of a PERMANENT card (Wondrous Crucible; 707.10f: the copy of a permanent spell becomes a
     // token): the copy is cast (Game#castCopyOf asks whether), the card itself stays where it is. (An instant or sorcery is
     // still cast itself and exiled after: the same outcome.)
@@ -15464,6 +15465,7 @@ function castFreeNow(g, cands, max, opts) {
     if (opts && opts.exileAfter) info.exileAfter = true;
     c.castFree = true;
     g.cast(c, info); n++;
+    if (opts && opts.totalMv != null) opts.mvSum = (opts.mvSum || 0) + (o.def.mv || 0);
     if (opts && opts.record) opts.record.push(o);   // T23: the spells cast this way (ctx.castWay)
     if (Array.isArray(g._castWayRec)) g._castWayRec.push(o);   // T326: the spells a cast-now cast (ctx.castWayObjs)
   }
@@ -15795,7 +15797,9 @@ function castNow(g, e, ctx, rd, ff) {
       // T252: "… spell from among cards exiled with <this> without paying its mana cost" (Jeleva, Forger's Foundry): free, up to rd.max
       if (rd.free) {
         const ps = cands.map(o => (o.home && o.home !== g ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
-        const k = castFreeNow(g, ps, rd.max || 1);
+        const tm = rd.totalMv ? mvCapOf({ mvCap: rd.totalMv }, ctx, g) : null;
+        if (rd.totalMv && tm == null) return skip(g, ctx, 'cast from exile: X not known');
+        const k = castFreeNow(g, ps, rd.max || 1, tm != null ? { totalMv: tm } : undefined);
         for (const p of ps) if (!cands.includes(p) && p.zone === 'exile' && g.you.exile.includes(p)) g.you.exile.splice(g.you.exile.indexOf(p), 1);
         return k > 0;
       }

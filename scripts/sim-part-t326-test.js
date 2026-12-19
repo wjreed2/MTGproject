@@ -23791,5 +23791,34 @@ for (const ai of [true, false]) row(`Curse of Opulence (on op) to my graveyard: 
   check('I drew two (plus the draw step)', g.you.hand.length - h0 === 3, [g.you.hand.length - h0]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Rod of Absorption: an instant or sorcery spell is exiled with it as it resolves; {X}, {T}, sacrifice: cast any number of them with total mana value X or less free');
+for (const ai of [false, true]) row(`Rod of Absorption (${ai ? 'AI' : 'person'})`, () => {
+  const H = mk({ me: ['Rod of Absorption', 'Divination', 'Opt', 'Lightning Bolt'], op: ['Lightning Bolt'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Rod of Absorption'); H.settle();
+  const dv = H.find('me:Divination'), op = H.find('me:Opt'), ob = H.find('op:Lightning Bolt');
+  H.cast('me:Divination', { pool: ['U', 'C', 'C'] }); H.settle();
+  check('Divination is exiled with Rod', dv.zone === 'exile' && dv.exiledWith === H.find('me:Rod of Absorption', ['battlefield']), [dv.zone, H.log(/exiled with/i, 2)]);
+  H.cast('me:Opt', { pool: ['U'] }); H.settle();
+  check('Opt is exiled with Rod', op.zone === 'exile' && !!op.exiledWith, op.zone);
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me' }); H.settle();
+  check('an opponent’s Bolt is exiled with Rod too', ob.zone === 'exile' && !!ob.exiledWith, ob.zone);
+  const hand0 = g.you.hand.length, life0 = o.you.life;
+  H.ans.may = true;
+  H.activate('me:Rod of Absorption', 0, { pool: ['C', 'C', 'C', 'C'], x: 4 });
+  H.settle();
+  check('X=4: total 4 cast (Divination 3 + Opt 1 or Bolt 1, not both)', dv.zone === 'graveyard' && [op, ob].filter(c => c.zone !== 'exile').length === 1, [dv.zone, op.zone, ob.zone, H.log(/cast|Rod/i, 6)]);
+  check('Rod is sacrificed', H.find('me:Rod of Absorption', ['graveyard']) != null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Rod of Absorption: a countered spell is not exiled (only as it resolves)', () => {
+  const H = mk({ me: ['Rod of Absorption', 'Counterspell'], op: ['Divination'], op2: [] }, { ai: false, cards });
+  H.put('me:Rod of Absorption'); H.settle();
+  const dv = H.find('op:Divination'), cs = H.find('me:Counterspell');
+  H.t.running = true; const sp = H.cast('op:Divination', { pool: ['U', 'C', 'C'], hold: true });
+  H.cast('me:Counterspell', { pool: ['U', 'U'], aim: sp, keepTurn: true, hold: true });
+  H.t.running = false; H.settle();
+  check('countered Divination to the graveyard', dv.zone === 'graveyard', [dv.zone, H.log(/counter/i, 3)]);
+  check('Counterspell itself is exiled with Rod', cs.zone === 'exile' && !!cs.exiledWith, cs.zone);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

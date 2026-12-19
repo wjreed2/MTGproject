@@ -626,14 +626,15 @@ function classify(e, rd, w, at, def, a) {
     // (T326: "… a spell with mana value X from among cards exiled with Kaho …" (Kaho, Minamo Historian: X paid for the ability,
     // rd.mvEq), and paid, "you may cast an Ally spell from among cards you own exiled with this creature" (Boiling Rock Rioter:
     // a subtype the data's filter holds, your own exile only, rd.ownOnly))
-    const fw = new RegExp('^you may cast (an?|any number of) (?:([a-z]+(?:, [a-z]+)*,? (?:or|and/or) [a-z]+|[a-z]+) )?spells?( with mana value x)? from among cards (you own )?exiled with ' + ref + '( without paying (?:its|their) mana costs?)?$').exec(w);
+    const fw = new RegExp('^you may cast (an?|any number of) (?:([a-z]+(?:, [a-z]+)*,? (?:or|and/or) [a-z]+|[a-z]+) )?spells?( with mana value x)? from among cards (you own )?exiled with ' + ref + '( with total mana value x or less)?( without paying (?:its|their) mana costs?)?$').exec(/^cast any number of spells from among cards exiled with .* with total mana value x or less /.test(w) && at.includes('you may ' + w) ? 'you may ' + w : w);   // (the data dropped Rod of Absorption's "You may")
     const TY = ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'];
     let tys = fw && fw[2] ? fw[2].split(/,? (?:or|and\/or) |, /) : null;
     const subOk = !!tys && tys.length === 1 && !TY.includes(tys[0]) && ((e.target && e.target.object && e.target.object.sub) || []).some(x => lc(x) === tys[0]);
     if (subOk) tys = null;
-    if (fw && (fw[5] || (fw[1] !== 'any number of' && !fw[3])) && from === 'exile' && !e.duration && !/\b(?:until end of turn|this turn)\b[^.]*\bfrom among cards exiled with\b/.test(at) && (subOk || !tys || tys.every(x => TY.includes(x)))) {
-      rd.form = 'cast_now'; rd.pool = 'exiled_with'; rd.free = !!fw[5]; rd.max = fw[1] === 'any number of' ? Infinity : 1; rd.types = tys;
+    if (fw && (fw[6] || (fw[1] !== 'any number of' && !fw[3] && !fw[5])) && from === 'exile' && !e.duration && !/\b(?:until end of turn|this turn)\b[^.]*\bfrom among cards exiled with\b/.test(at) && (subOk || !tys || tys.every(x => TY.includes(x)))) {
+      rd.form = 'cast_now'; rd.pool = 'exiled_with'; rd.free = !!fw[6]; rd.max = fw[1] === 'any number of' ? Infinity : 1; rd.types = tys;
       if (fw[3]) rd.mvEq = 'x';
+      if (fw[5]) rd.totalMv = 'x';   // T326 (Rod of Absorption): "… with total mana value X or less": X paid, the spells' sum (effects.js castFreeNow totalMv)
       if (fw[4]) rd.ownOnly = true;
       return; } }
   // T257 (T252's flagged class): play permissions over cards no earlier effect of the ability named, read by which cards they mean

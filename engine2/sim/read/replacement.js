@@ -516,6 +516,9 @@ function one(rec, def) {
   if (/^if you cast a spell this way, that [a-z]+ enters(?: the battlefield)? tapped$/.test(t) && def && (def.abilities || []).some(x => x && x.kind !== 'replacement' && (x.effects || []).some(y => y && y.op === 'play_from_zone' && y.rd && y.rd.st && y.rd.st.entersTapped))) return { form: 'by', by: 'play_from_zone', cls: { kind: 'read_elsewhere' } };
   // "If a card would be put into your graveyard from anywhere this turn, exile that card instead" (Yawgmoth's Will, Gaea's Will):
   // a spell's, made as it resolves, for the rest of the turn (Game#cast gyTurnKey; Game#gyReplace)
+  // T326 (Rod of Absorption): "Whenever a player casts an instant or sorcery spell, exile it instead of putting it into a graveyard as
+  // it resolves": a permanent's, any player's spell of those kinds, exiled with it (Game#cast resolveExile)
+  if (/^whenever a player casts an instant or sorcery spell, exile it instead of putting it into a graveyard as it resolves$/.test(t) && def && def.isPermanent !== false) return { form: 'resolve_exile', cls: { kind: 'read_elsewhere' } };
   if (/^if a card would be put into your graveyard from anywhere this turn, exile (?:that card|it) instead$/.test(t) && def && def.isPermanent === false) return { form: 'gy_turn', cls: { kind: 'read_elsewhere' } };
   // "If a nontoken creature would enter and it wasn't cast, exile it instead" (Containment Priest): a permanent's (Game#move)
   // T326 (Primeval Spawn): "If this creature would enter and it wasn't cast or no mana was spent to cast it, exile it instead" (Game#move: itself)
@@ -598,6 +601,10 @@ function parse(def) {
       if (rd.form === 'gy_turn') out.gyTurn = true; else out.enterExile = rd.enterExile;
       for (const e of rec.a.effects || []) if (e && e.op === 'exile') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
     }
+    else if (rd.form === 'resolve_exile') {   // T326 (Rod of Absorption; Game#cast)
+      out.resolveExile = { types: ['instant', 'sorcery'] };
+      for (const e of rec.a.effects || []) if (e && e.op === 'exile') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
+    }
     else if (rd.form === 'opening_hand') out.openingHand = rd.openingHand;
     else if (rd.form === 'enter_under_opp') {   // T344 (Game#move): the data's gain_control under it is this replacement's
       out.enterUnderOpp = true;
@@ -657,7 +664,7 @@ function parse(def) {
     }
   }
   if (out.toStatics) { for (const rec of out.toStatics) { def.replacements.splice(def.replacements.indexOf(rec), 1); (def.statics = def.statics || []).push(rec); } delete out.toStatics; }
-  def.rdReps = out.counterExilePlay || out.enterGatherTurn || out.enterShuffleTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
+  def.rdReps = out.resolveExile || out.counterExilePlay || out.enterGatherTurn || out.enterShuffleTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
   return def;
 }
 /** The unread replacement abilities of a card (the lock: words:replacement). */
