@@ -6263,6 +6263,19 @@ row('Skyguard: op attacks only me (op2 spared): no combat damage to me; op attac
   check('Skyguard: both opponents attacked: the damage is dealt', me.you.life < l1 && op2.you.life < m1, [l1, me.you.life, m1, op2.you.life, H.log(/Skyguard|prevent|damage/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2: Steward of the Harvest (exiles up to three land cards from your graveyard; creatures you control have all activated abilities of those cards)
+row("Steward: exiles the graveyard's lands; Hill Giant taps for the exiled Island's blue", () => {
+  const H = mk({ me: ['Steward of the Harvest', 'Island', 'Hill Giant'].concat(Array(20).fill('Mountain')), op: ['Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); hg.sick = false; H.t.active = g;
+  const isl = H.put('me:Island', 'graveyard');
+  const before = g.manaRecs(hg).length;
+  H.cast('me:Steward of the Harvest', { keepTurn: true, pool: ['G', 'C', 'C', 'C'] }); H.settle();
+  const st = g.bf.find(o => o.def.name === 'Steward of the Harvest');
+  check('Steward: the Island exiled with it', isl.zone === 'exile' && !!st && isl.exiledWith === st, [isl.zone, H.log(/Steward|exile/i, 5)]);
+  const recs = g.manaRecs(hg);
+  check("Steward: Hill Giant has the Island's mana ability", before === 0 && recs.some(r => r.from === 'Island'), [before, recs.map(r => r.from || 'own')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

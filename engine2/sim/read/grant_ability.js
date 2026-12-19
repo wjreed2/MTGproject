@@ -293,8 +293,10 @@ function inheritOf(at, def) {
   { const w = first.split(' ')[0]; if (w.length > 3) t = t.replace(new RegExp('\\b' + w.replace(/[^a-z]/g, '') + '\\b', 'g'), '~'); }   // a short name ("Trazyn")
   // T18: "Creatures you control with +1/+1 counters on them have all activated abilities of all creature cards exiled with ~"
   // (Agatha's Soul Cauldron): the holders are those creatures, not the source (Game#inheritSources)
-  { const hm = /^creatures you control with \+1\/\+1 counters on them have all activated abilities of all creature cards exiled with ~$/.exec(t);
-    if (hm) return { zone: 'exile', whats: ['creature'], holders: { whose: 'you', types: ['creature'], counter: '+1/+1' } }; }
+  // (e2, Steward of the Harvest: "Creatures you control have all activated abilities of all land cards exiled with this creature":
+  // every creature you control, the land cards')
+  { const hm = /^creatures you control( with \+1\/\+1 counters on them)? have all activated abilities of all (creature|land) cards exiled with (?:~|this creature)$/.exec(t);
+    if (hm) return { zone: 'exile', whats: [hm[2]], holders: Object.assign({ whose: 'you', types: ['creature'] }, hm[1] ? { counter: '+1/+1' } : {}) }; }
   // T190: "Foods you control have all activated abilities of all creature cards exiled with this creature" (Hazel's Brewmaster): the
   // holders are the permanents of that subtype you control (Game#inheritSources h.sub)
   { const hs = /^([a-z]+)s you control have all activated abilities of all creature cards exiled with (?:~|this creature)$/.exec(t);
