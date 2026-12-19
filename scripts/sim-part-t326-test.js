@@ -21589,5 +21589,34 @@ row('op has two creatures: the upkeep sacrifice costs op one of them and 1 life;
   check('exactly one of op\'s creatures sacrificed, op lost 1 life, I lost none', [hg, og].filter(o => o.zone === 'graveyard').length === 1 && op.you.life === l0 - 1 && g.you.life === m0, [hg.zone, og.zone, l0 - op.you.life, m0 - g.you.life]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Golgari Brownscale: when this card is put into your hand from your graveyard, you gain 2 life (dredge 2)");
+row('dredge 2 in place of a draw: Brownscale returns to my hand and I gain 2 life', () => {
+  const H = mk({ me: ['Golgari Brownscale'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), gb = H.find('me:Golgari Brownscale', ['library']); g.move(gb, 'graveyard'); H.settle();
+  g.pilot.wantsDredge = () => true;
+  const l0 = g.you.life, gy0 = g.you.graveyard.length;
+  g.draw(1); H.settle();
+  check('Brownscale in my hand, two cards milled, 2 life gained', gb.zone === 'hand' && g.you.life === l0 + 2 && g.you.graveyard.length === gy0 - 1 + 2, [gb.zone, g.you.life - l0, g.you.graveyard.length - gy0, H.log(/dredge|Brownscale|gain/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Gravedigger returns it from my graveyard to my hand: I gain 2 life', () => {
+  const H = mk({ me: ['Golgari Brownscale', 'Gravedigger'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), gb = H.find('me:Golgari Brownscale', ['library']); g.move(gb, 'graveyard'); H.settle();
+  const l0 = g.you.life;
+  H.cast('me:Gravedigger', { pool: ['B', 'C', 'C', 'C'] }); H.settle();
+  check('Brownscale back in hand, +2 life', gb.zone === 'hand' && g.you.life === l0 + 2, [gb.zone, g.you.life - l0, H.log(/Gravedigger|Brownscale|gain|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('drawn from the library (not from the graveyard): no life; an opponent\'s Brownscale returning to their hand: I gain none', () => {
+  const H = mk({ me: ['Golgari Brownscale'], op: ['Golgari Brownscale'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), gb = H.find('me:Golgari Brownscale', ['library']);
+  g.you.library.splice(g.you.library.indexOf(gb), 1); g.you.library.unshift(gb);
+  const l0 = g.you.life, o0 = op.you.life;
+  g.draw(1); H.settle();
+  check('drawn into hand, no life gained', gb.zone === 'hand' && g.you.life === l0, [gb.zone, g.you.life - l0]);
+  const ob = H.find('op:Golgari Brownscale', ['library']); op.move(ob, 'graveyard'); op.move(ob, 'hand'); H.settle();
+  check('op gains 2, I gain none', op.you.life === o0 + 2 && g.you.life === l0, [op.you.life - o0, g.you.life - l0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

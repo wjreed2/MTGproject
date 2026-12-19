@@ -1573,6 +1573,14 @@ function finishDef(def) {
     // T149: "Whenever one or more <type> cards leave your graveyard ..." filed as ltb (Thran Vigil, Dredger's Insight): a card
     // leaving a graveyard is the leaves_graveyard event (read/trigger_leaves_graveyard.js), not a permanent leaving the battlefield
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'ltb' && /^whenever (?:one or more|an?) [a-z/ ]*cards? leaves? (?:your|an opponent's) graveyard\b/i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'leaves_graveyard', subject: null });
+    // T326 (Golgari Brownscale): "When this card is put into your hand from your graveyard, …" filed with no event and its head as the
+    // condition: the card leaving your graveyard for your hand (read/trigger_leaves_graveyard.js self, to 'hand'; Game#move queues it
+    // with the card itself, now in your hand, as its source)
+    if (a.kind === 'triggered' && !(a.trigger && a.trigger.event) && /^when this card is put into your hand from your graveyard, /i.test(String(a.text || '').trim())) {
+      a.trigger = Object.assign({}, a.trigger || {}, { event: 'leaves_graveyard', subject: null });
+      // (the data's copy of the head as the effect's condition: the trigger's own event)
+      if (Array.isArray(a.effects)) a.effects = a.effects.map(x => (x && x.condition && /^when this card is put into your hand from your graveyard$/i.test(String(x.condition.text || '').trim()) ? Object.assign({}, x, { condition: undefined }) : x));
+    }
     // T326 (Dutiful Knowledge Seeker): "Whenever one or more cards are put into a library from anywhere, …" filed as searches_library
     // with its own words as the condition: Wan Shi Tong's mill-filed trigger (read/trigger_mill.js 'to_library')
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'searches_library' && /^whenever one or more cards are put into a library from anywhere, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'mill', subject: { all: true }, condition: null });

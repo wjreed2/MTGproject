@@ -1504,6 +1504,9 @@ class Game {
     // "…or a creature card is put into a graveyard from anywhere other than the battlefield, or a creature card leaves your graveyard" (Syr Konrad).
     if (obj.def.isCreature && to === 'graveyard' && from !== 'battlefield') this.emit('creature_card_gy', { obj });
     if (obj.def.isCreature && from === 'graveyard' && to !== 'graveyard') this._emit('creature_leaves_gy', { obj });
+    // T326 (read/trigger_leaves_graveyard.js self: Golgari Brownscale): "When this card is put into your hand from your graveyard, …":
+    // the card's own trigger, from your hand (its owner's: the hand it went to)
+    if (from === 'graveyard' && to === 'hand' && !this.over) for (const rec of obj.def.triggers || []) { const tr = rec && rec.a && rec.a.trigger; if (!tr || tr.event !== 'leaves_graveyard' || rec.keyword) continue; const rd = TGYL.read(rec, obj.def); if (rd.unread || !rd.self) continue; this.queue.push({ src: obj, rec, evt: { obj, to: 'hand', event: 'leaves_gy', controller: 'you' } }); }
     // P31e: each card leaving a graveyard is heard (read/trigger_leaves_graveyard.js): the cards that leave between two settles are one batch (603.2c)
     // (e2 Amzu: every card of one batch on one list, shared by the batch's events: "among those cards")
     if (from === 'graveyard' && to !== 'graveyard') { const gk = (this.table ? this.table.settleSeq || 0 : 0) + ':' + (this.table ? this.table.turnId() : this.turnKey); if (!this._glBatch || this._glBatch.key !== gk) this._glBatch = { key: gk, list: [] }; this._glBatch.list.push(obj); this.emit('leaves_gy', { obj, to, gyBatch: gk, gyList: this._glBatch.list }); }
