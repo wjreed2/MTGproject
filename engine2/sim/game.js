@@ -889,6 +889,7 @@ class Game {
           else if (k.kind === 'grant_cantlose') r.grantCantLose.push(Object.assign({ src: obj }, k));   // T213: Table#_cantStatic (Cloudsteel Kirin)
           else if (k.kind === 'grant_nomax') r.grantNoMax.push(Object.assign({ src: obj }, k));   // T18: Game#noMaxHand (Nerd Rage)
           else if (k.kind === 'grant_activated') { if (e.shapeCond && F.condition(this, e.shapeCond, { src: obj }) !== true) continue; r.grantActivated.push(Object.assign({ src: obj, idx: 'g' + obj.id + ':' + rec.idx }, k)) }
+          else if (k.kind === 'grant_loyalty' && k.ofSrc) (obj.def.loyaltyAbilities || []).forEach((lr, j) => r.grantLoyalty.push(Object.assign({ src: obj, idx: 'gl' + obj.id + ':' + rec.idx + ':src' + j }, k, { a: lr.a, loyalty: lr.loyalty })));   // T326 (Kasmina, Enigma Sage): each of its own
           else if (k.kind === 'grant_loyalty') r.grantLoyalty.push(Object.assign({ src: obj, idx: 'gl' + obj.id + ':' + rec.idx + (k.yours ? ':' + k.loyalty : '') }, k));   // T133: Game#loyaltyAbilitiesOf
         }
       }
@@ -10220,7 +10221,8 @@ class Game {
   loyaltyAbilitiesOf(obj) {
     const d = obj.def, extra = [];
     if (obj.zone === 'battlefield' && (this.grants('grantLoyalty') || []).length) for (const k of this.grants('grantLoyalty')) {
-      if (k.yours ? !(obj.def.isPlaneswalker && this.bf.includes(obj) && this.bf.includes(k.src)) : (k.src.attachedTo !== obj || this.lostSince(obj, k.src.ts))) continue;   // (e2 yours: Ichormoon Gauntlet, each planeswalker you control)
+      if (k.yours ? !(obj.def.isPlaneswalker && this.bf.includes(obj) && this.bf.includes(k.src)) : (k.src.attachedTo !== obj || this.lostSince(obj, k.src.ts))) continue;
+      if (k.other && obj === k.src) continue;   // (T326 Kasmina: "each other planeswalker")   // (e2 yours: Ichormoon Gauntlet, each planeswalker you control)
       const cache = k.src._glRecs || (k.src._glRecs = new Map());
       if (!cache.has(k.idx)) cache.set(k.idx, { a: k.a, loyalty: k.loyalty, idx: k.idx, granted: true, granter: k.src });
       extra.push(cache.get(k.idx));

@@ -151,6 +151,7 @@ function qualOf(q, find) {
   if (eat(/\s+not named ~/)) find.notSelf = true;
   if (eat(/\s+that each have different names/)) find.diffNames = true;
   if ((m = eat(/\s+that shares? a colou?r with an? (legendary )?creature you control/))) find.shareColour = { legendary: !!m[1] };
+  else if ((m = eat(/\s+that shares? a colou?r with (?:this planeswalker|this creature|this permanent|~)/))) find.shareColour = { self: true };   // T326 (Kasmina, Enigma Sage: the planeswalker whose ability it is)
   if ((m = eat(/\s+named ~/))) find.name = 'self';
   else if ((m = eat(/\s+named ([a-z0-9][a-z0-9 ,'-]*?)(?=$| with )/))) find.name = m[1].trim();
   if (eat(/\s+(?:with|that have) different names/)) find.diffNames = true;

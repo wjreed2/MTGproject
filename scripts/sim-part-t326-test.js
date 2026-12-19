@@ -23724,5 +23724,31 @@ for (const ai of [true, false]) row(`me: 2 in hand + Hill Giant + Forest; op: 1 
   check('The Great Aurora exiled', ga.zone === 'exile', ga.zone);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Kasmina, Enigma Sage: each other planeswalker you control has its loyalty abilities; −8: an instant or sorcery card that shares a color with this planeswalker, cast free');
+row('Chandra, Chill of Compliance has Kasmina\'s three loyalty abilities; its +2 (scry 1) from Chandra: Chandra +2', () => {
+  const H = mk({ me: ['Kasmina, Enigma Sage', 'Chandra, Chill of Compliance'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), k = H.put('me:Kasmina, Enigma Sage'), c = H.put('me:Chandra, Chill of Compliance'); H.settle();
+  const all = g.loyaltyAbilitiesOf(c), kAll = g.loyaltyAbilitiesOf(k);
+  check('Chandra: its own and Kasmina\'s three', all.length === c.def.loyaltyAbilities.length + 3, all.map(r => r.a.text));
+  check('Kasmina: only its own', kAll.length === k.def.loyaltyAbilities.length, kAll.length);
+  const plus2 = all.find(r => r.granted && /^\+2: Scry 1/.test(r.a.text));
+  const l0 = c.counters.loyalty;
+  const r = g.activateLoyalty(c, plus2); H.settle();
+  check('activated from Chandra: +2 loyalty', r !== false && c.counters.loyalty === l0 + 2, [r, l0, c.counters.loyalty, H.log(/scry|Kasmina|Chandra/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const ai of [true, false]) row(`Kasmina −8: Opt (blue) found and cast free, not Lightning Bolt (red), ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Kasmina, Enigma Sage', 'Opt', 'Lightning Bolt'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), k = H.put('me:Kasmina, Enigma Sage'); H.settle(); k.counters.loyalty = 9;
+  for (const n of ['Opt', 'Lightning Bolt']) { const o = H.find('me:' + n, ['hand', 'library']); if (o.zone !== 'library') g.move(o, 'library'); }
+  H.ans.search = 'Opt'; H.ans.may = true;
+  const m8 = k.def.loyaltyAbilities.find(r => /^−8/.test(r.a.text));
+  g.activateLoyalty(k, m8); H.settle();
+  const opt = [...g.you.graveyard, ...g.you.library, ...g.you.hand, ...g.you.exile].find(o => o.def.name === 'Opt'), lb = [...g.you.library, ...g.you.hand].find(o => o.def.name === 'Lightning Bolt');
+  check('Opt cast (in the graveyard)', opt && opt.zone === 'graveyard', [opt && opt.zone, H.asked.slice(-3), H.log(/search|Opt|cast/i, 6)]);
+  check('Lightning Bolt not taken (library, or drawn by Opt)', !!lb);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
