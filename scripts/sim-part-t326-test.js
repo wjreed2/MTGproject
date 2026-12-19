@@ -22803,5 +22803,22 @@ row("Titania's Song: Mind Stone 2/2 and op's Sol Ring 1/1; the Song destroyed: s
   check('nor Sol Ring', !o.isCreature(sr), [o.isCreature(sr)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Stolen Uniform: "Choose target creature you control and target Equipment. Gain control of that Equipment until end of turn. Attach it
+// to the chosen creature. When you lose control of that Equipment this turn, if it's attached to a creature you control, unattach it."
+// (read/gain_control.js unattachOnLose; read/attach.js target 'made'; Game#takeControl))
+console.log("Stolen Uniform: take op's Bonesplitter onto my Centaur Courser this turn; it goes back unattached");
+row("Stolen Uniform: Courser 5/3 with op's Bonesplitter; next turn Bonesplitter is op's again and unattached; Courser 3/3", () => {
+  const H = mk({ me: ['Stolen Uniform', 'Centaur Courser'], op: ['Bonesplitter'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const cc = H.put('me:Centaur Courser'); const bs = H.put('op:Bonesplitter'); H.put('me:Stolen Uniform', 'hand'); H.settle();
+  let on = false, pt = null;
+  H.turn('me', { main1: () => { H.cast('me:Stolen Uniform', { pool: ['U', 'C'], keepTurn: true }); const m = g.bf.find(x => x.def.name === 'Bonesplitter'); on = !!m && m.attachedTo === cc; pt = H.pt('me:Centaur Courser'); } });
+  check('during the turn: Bonesplitter is mine, on the Courser', on, [H.log(/Uniform|Bonesplitter/, 8)]);
+  check('Courser 5/3 then', pt === '5/3', pt);
+  const back = o.bf.find(x => x.def.name === 'Bonesplitter');
+  check("Bonesplitter is op's again, unattached", !!back && !back.attachedTo && !g.bf.some(x => x.def.name === 'Bonesplitter'), [o.bf.map(x => x.def.name), back && back.attachedTo && back.attachedTo.def.name, H.log(/Bonesplitter/, 8)]);
+  check('Courser 3/3', H.pt('me:Centaur Courser') === '3/3', H.pt('me:Centaur Courser'));
+  check('unattached by the Uniform', H.log(/Bonesplitter is unattached from Centaur Courser/).length === 1, H.log(/Bonesplitter/, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

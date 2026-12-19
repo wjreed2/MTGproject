@@ -9881,6 +9881,8 @@ class Game {
     if (o.goad) n.goad = o.goad;   // 701.15: a goad is on the permanent; a change of control keeps it
     n.enteredBy = o.enteredBy != null ? o.enteredBy : h.seat;   // T310: it entered under its earlier controller (a change of control is no entering)
     if (opts.haste) n.mods = (n.mods || []).concat({ kw: 'haste', until: 'eot' });
+    // (T326, Stolen Uniform: an Aura or Equipment that changes control stays attached where it is: 301.5c, 303.4e)
+    if (o.attachedTo && o.attachedTo.zone === 'battlefield' && (o.def.isEquipment || o.def.isAura)) n.attachedTo = o.attachedTo;
     n.zone = 'battlefield'; this.you.battlefield.push(n); this.dirty();
     reattach(o, n);
     // the same permanent under another controller: cards encoded on it stay encoded (cipher, 702.99)
@@ -9897,11 +9899,14 @@ class Game {
       if (n.zone !== 'battlefield' || !n.stolen) return;
       if (n.encoded && !h.eliminated) { o.zone = 'battlefield'; recode(n, o); o.zone = 'limbo'; }
       this._remove(n); n.zone = 'gone'; n.stolen = null; this.dirty();
-      if (!h.eliminated) { if (n.whenLeaves) { o.whenLeaves = n.whenLeaves; n.whenLeaves = null; } if (n.whenDies) { o.whenDies = n.whenDies; n.whenDies = null; } o.zone = 'battlefield'; o.tapped = n.tapped; o.damage = n.damage || 0; o.counters = n.counters; o.goad = n.goad || null; o.sick = true; o.enteredTurn = h.turn; h.you.battlefield.push(o); h.dirty(); reattach(n, o); this.note(`${o.def.name} goes back to ${h.name}`); }
+      if (!h.eliminated) { if (n.whenLeaves) { o.whenLeaves = n.whenLeaves; n.whenLeaves = null; } if (n.whenDies) { o.whenDies = n.whenDies; n.whenDies = null; } o.zone = 'battlefield'; o.tapped = n.tapped; o.damage = n.damage || 0; o.counters = n.counters; o.goad = n.goad || null; o.sick = true; o.enteredTurn = h.turn; o.attachedTo = n.attachedTo && n.attachedTo.zone === 'battlefield' && (o.def.isEquipment || o.def.isAura) ? n.attachedTo : null; h.you.battlefield.push(o); h.dirty(); reattach(n, o); this.note(`${o.def.name} goes back to ${h.name}`); }
       else for (const hh of this.table ? this.table.games : [this]) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; hh.dirty(); }
       if (this.table) this.table.crossDirty = true;
     };
     // T326: "When you lose control of the creature, tap it" (Ray of Command, read/gain_control.js tapOnLose): as it goes back
+    // T326 (Stolen Uniform, read/gain_control.js unattachOnLose): "… if it's attached to a creature you control, unattach it" as it goes back
+    if (opts.unattachOnLose) { const back1 = n.stolen.back; n.stolen.back = () => { const held = n.zone === 'battlefield' && !!n.stolen; back1(); const w = o.zone === 'battlefield' ? o : n.zone === 'battlefield' ? n : null;
+      if (held && w && w.attachedTo && w.attachedTo.zone === 'battlefield' && (w.attachedTo.home || this) === this && (w.home || h) !== this) { this.note(`    ${w.def.name} is unattached from ${w.attachedTo.def.name} as ${this.name} loses control of it`); w.attachedTo = null; h.dirty(); this.dirty(); } }; }
     if (opts.tapOnLose) { const back0 = n.stolen.back; n.stolen.back = () => { const held = n.zone === 'battlefield' && !!n.stolen; back0(); if (held && !n.stolen && o.zone === 'battlefield' && !o.tapped) { o.tapped = true; h.dirty(); this.note(`    ${o.def.name} is tapped as ${this.name} loses control of it`); } }; }
     // the end of this turn, whoever's it is: in the cleanup step (514.2), after the end step's triggers have resolved (T326:
     // Angrath, the Flame-Chained's "sacrifice it at the beginning of the next end step" sees it still under this player)
