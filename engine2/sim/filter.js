@@ -2538,6 +2538,7 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'same_name_perm': { const o = ctx && [].concat(ctx.last || [])[0]; if (!o || !o.def) return ctx && ctx.revealedWay ? false : undefined; return (g.table ? g.table.games : [g]).some(h => h.bf.some(x => x !== o && !x.phasedOut && x.def.name === o.def.name)); }   // T326 (Retraced Image)
     case 'excess_reflex': return !!(ctx && ctx.excessDealt > 0);   // T326 (Unleash the Inferno)
+    case 'by_kw_mirror': return false;   // T326 (Super-Adaptoid: effects.js repeat_for_each kw_mirror)
     case 'by_prevent': return false;   // T326 (Acolyte's Reward: the prevention's rider does it, prevent.js)
     case 'disc_each': return true;   // T326 (Borderland Explorer: effects.js runList, once per player)
     case 'by_flip': return false;   // T326 (Mana Clash: read/flip_coin.js clash)

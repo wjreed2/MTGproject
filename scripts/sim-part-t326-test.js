@@ -22728,5 +22728,28 @@ row("Uvilda: exile Divination (3 refine); two upkeeps leave 1; the third casts i
   check('cast for {U} (4 less)', H.log(/Divination is cast from exile \(4 less\)/).length === 1, H.log(/Divination/, 10));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Super-Adaptoid: "Whenever Super-Adaptoid enters or attacks, choose another target creature. If that creature has haste and
+// Super-Adaptoid doesn't, put a haste counter on Super-Adaptoid. Do the same for flying, first strike, …, and vigilance."
+// (read/repeat_for_each.js kw_mirror; read/branch.js by_kw_mirror; effects.js: one counter event))
+console.log("Super-Adaptoid: enters and copies a keyword counter of each keyword its target has; attacking again adds only what it lacks");
+row("Super-Adaptoid enters: the AI aims at Vampire Nighthawk (3 keywords, over Serra Angel's 2): flying, deathtouch, lifelink counters", () => {
+  const H = mk({ me: ['Super-Adaptoid', 'Serra Angel'], op: ['Vampire Nighthawk'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Serra Angel'); H.put('op:Vampire Nighthawk'); H.settle();
+  const sa = H.put('me:Super-Adaptoid'); H.settle();
+  const c = sa.counters || {};
+  check('flying, deathtouch, lifelink counters', c.flying === 1 && c.deathtouch === 1 && c.lifelink === 1 && !c.vigilance, [c, H.log(/Super-Adaptoid/, 6)]);
+  check('it has those keywords', ['flying', 'deathtouch', 'lifelink'].every(k => H.kws('me:Super-Adaptoid').includes(k)), H.kws('me:Super-Adaptoid'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Super-Adaptoid: with Serra Angel the only other creature: flying and vigilance; then no new counter for flying again", () => {
+  const H = mk({ me: ['Super-Adaptoid', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Serra Angel'); H.settle();
+  const sa = H.put('me:Super-Adaptoid'); H.settle();
+  check('flying and vigilance counters', (sa.counters || {}).flying === 1 && sa.counters.vigilance === 1, [sa.counters]);
+  sa.sick = false; H.turn('me', { attack: [['me:Super-Adaptoid', 'op']] });
+  check('attack trigger: nothing new (it has both)', sa.counters.flying === 1 && sa.counters.vigilance === 1, [sa.counters, H.log(/Super-Adaptoid/, 8)]);
+  check('the attack trigger resolved', H.log(/Serra Angel has nothing Super-Adaptoid lacks/).length === 1, H.log(/Super-Adaptoid/, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

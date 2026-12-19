@@ -9316,6 +9316,20 @@ const OPS = {
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
     const sub0 = (e.sub || [])[0];
     if (rd.form === 'sub_repeats') return OPS[sub0.op](g, sub0, ctx);
+    if (rd.form === 'kw_mirror') {   // T326 (Super-Adaptoid: read/repeat_for_each.js): a counter of each listed keyword the target has and the source lacks
+      const src = ctx.src, kwOf = o => new Set([...((o.home || g).chars(o).keywords || [])].map(k => String(k).toLowerCase()));
+      const cands = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => o !== src && o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o, ctx));
+      const gain = o => { if (!src || src.zone !== 'battlefield') return 0; const have = kwOf(src), its = kwOf(o); return rd.kws.filter(k => its.has(k) && !have.has(k)).length; };
+      const [t] = chosen(g, e, ctx, () => { if (!cands.length) return []; if (g.isHuman && g.pilot.chooseCreatures) return [].concat(g.pilot.chooseCreatures(g, cands, 1, 'kw_mirror', ctx) || []).slice(0, 1); return [cands.slice().sort((x, y) => gain(y) - gain(x))[0]]; });
+      if (ctx.announcing) return false;
+      if (!t || t.zone !== 'battlefield' || !src || src.zone !== 'battlefield') return false;
+      const have = kwOf(src), its = kwOf(t), add = rd.kws.filter(k => its.has(k) && !have.has(k));
+      if (!add.length) { g.note(`    ${t.def.name} has nothing ${src.def.name} lacks`); return false; }
+      const b = {}; for (const k of add) b[k] = 1;
+      (src.home || g).putCounters(src, b, { by: g, src });   // (one event: 122.6)
+      g.note(`    ${src.def.name} gets ${add.map(k => 'a ' + k + ' counter').join(', ')} (from ${t.def.name})`);
+      return true;
+    }
     if (rd.form === 'same_name_dmg') {   // T326 (Izzet Staticaster: read/repeat_for_each.js): each other creature named as the damage's target
       if (ctx.announcing) return false;
       const prev = ctx.picked ? [...ctx.picked.keys()].find(k => k && k.op === 'damage' && k.target && k.target.n_targets === 1) : null;   // (the damage before it: its target)
