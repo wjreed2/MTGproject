@@ -1292,6 +1292,12 @@ class Game {
       const pr = (ext && ext.src) || this.table.games.filter(h => !h.eliminated).flatMap(h => h.bf).find(o => o !== obj && !o.neutered && !o.phasedOut && o.def.rdReps && o.def.rdReps.enterExile && !o.def.rdReps.enterExile.self && !(o.def.rdReps.enterExile.nontoken && obj.isToken));
       if (pr) { this.note(`    ${obj.def.name} is exiled instead of entering (${pr.def.name})`); return this.move(obj, 'exile', {}); }
     }
+    // T326 (Don't Blink, Table#enterShuffleTurn): a creature entering from exile, or as a spell cast from exile, is shuffled into its
+    // owner's library instead (this turn)
+    { const T = this.table, es = T && T.enterShuffleTurn;
+      if (es && es.key === T.turnId() && to === 'battlefield' && obj.def && obj.def.types && obj.def.types.has('creature') && !obj.isToken && (from === 'exile' || (from === 'stack' && obj.castFrom === 'exile'))) {
+        const ow = this.ownerOf(obj); this.note(`    ${obj.def.name} is shuffled into its owner's library instead of entering (${es.src ? es.src.def.name : 'a replacement'})`);
+        const r = this.move(obj, 'library', {}); const h = T.games.find(x => x.you.library.includes(obj)) || ow; h.shuffle(h.you.library); return r; } }
     // T326 (Primeval Spawn): itself, when it wasn't cast (from anywhere but the stack) or no mana was spent to cast it
     if (to === 'battlefield' && from !== 'battlefield' && obj.def && obj.def.rdReps && obj.def.rdReps.enterExile && obj.def.rdReps.enterExile.self && (from !== 'stack' || !(obj.manaSpent > 0))) { this.note(`    ${obj.def.name} is exiled instead of entering (${from === 'stack' ? 'no mana was spent to cast it' : "it wasn't cast"})`); return this.move(obj, 'exile', {}); }
     // last known information (608.2h): its power and toughness as it last existed on the battlefield (Fling: "the sacrificed creature's power")
@@ -8407,6 +8413,7 @@ class Game {
         if (w.who === 'all') { const key = this.dmgKey(); for (const h of this.table ? this.table.games.filter(x => !x.eliminated && !(w.opp && x === this)) : [this]) (h.exileInstead = h.exileInstead || []).push({ key, what: 'creature', caught: [] }); this.note(`    this turn, creatures${w.opp ? " this player's opponents control" : ''} that would die are exiled instead`); }
         else ctx.dieExile = true;
       }
+      if (!fizzled && d.rdReps && d.rdReps.enterShuffleTurn && this.table) { this.table.enterShuffleTurn = { key: this.table.turnId(), src: obj }; this.note('    this turn, creatures that would enter from exile or after being cast from exile are shuffled into their libraries instead'); }   // T326 (Don't Blink)
       if (!fizzled && d.rdReps && d.rdReps.enterExileTurn && this.table) { this.table.enterExileTurn = { key: this.table.turnId(), nontoken: d.rdReps.enterExileTurn.nontoken, src: obj }; this.note('    this turn, creatures that would enter without being cast are exiled instead'); }   // T92 (Hallowed Moonlight)
       if (!fizzled && d.rdReps && d.rdReps.loseNext && this.table) { this.loseNext = Object.assign({ key: this.table.turnId(), by: obj }, d.rdReps.loseNext); this.note(`    the next time ${this.name} would lose the game this turn, they draw ${d.rdReps.loseNext.draw} cards and their life total becomes ${d.rdReps.loseNext.life} instead`); }   // e2 (Stunning Reversal: read/replacement.js lose_next_turn)
       if (!fizzled && d.rdReps && d.rdReps.gyTurn) { this.gyTurnKey = this.table ? this.table.turnId() : this.turnKey; this.gyTurnBy = obj; this.note(`    this turn, cards that would go to ${this.name}'s graveyard are exiled instead`); }   // T2 (read/replacement.js gy_turn)

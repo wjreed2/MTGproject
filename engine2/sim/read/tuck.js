@@ -43,7 +43,8 @@ function read(e, a, def, cl) {
   e.rd = rd;
   if (a && a.kind === 'replacement' && /^if (?:~|this creature) would deal combat damage to a creature, prevent that damage and that creature'?s owner shuffles it into their library\.?$/.test(lc(a.text).replace(lc(def && def.name || '~'), '~').trim())) { rd.form = 'by'; rd.by = 'prevent_damage'; return rd; }   // e2 (Weeping Angel): read/prevent_damage.js then 'shuffle_that' (prevent.js)
   if (a && a.kind === 'replacement' && require('./discard').NEPH.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return rd; }   
-  if (a && a.kind === 'replacement' && require('./replacement').LOOK_DRAW.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return rd; }   // T326 (Tomorrow, Azami's Familiar): Game#drawReplaced 'look_pick'   // e2 (Nephalia Academy): Game#discard (nephOf)
+  if (a && a.kind === 'replacement' && require('./replacement').LOOK_DRAW.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return rd; }
+  if (a && a.kind === 'replacement' && require('./replacement').DONT_BLINK.test(lc(a.text).trim().replace(/\s+/g, ' '))) { rd.form = 'by'; rd.by = 'replacement'; return rd; }   // T326 (Don't Blink): Game#move enterShuffleTurn   // T326 (Tomorrow, Azami's Familiar): Game#drawReplaced 'look_pick'   // e2 (Nephalia Academy): Game#discard (nephOf)
   classify(e, rd, words, lc(a && a.text), a, def);
   return rd;
 }

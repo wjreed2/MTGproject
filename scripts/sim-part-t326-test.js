@@ -22067,5 +22067,22 @@ row('Blood of the Martyr, a person who accepts: Bears live, me 37; the next turn
   H.turn('op', { main1: () => {} }); H.cast('op:Lightning Bolt', { aim: 'me:Grizzly Bears', keepTurn: true }); H.settle();
   check('next turn: Bears die, me 37', !H.bf('me').some(n => /^Grizzly Bears/.test(n)) && g.you.life === 37, [H.bf('me'), g.you.life]);
 });
+console.log("Don't Blink: until end of turn, creatures that would enter from exile (or as spells cast from exile) are shuffled into their owners' libraries instead");
+row("Don't Blink, then Cloudshift on my Gray Ogre: the Ogre are shuffled into my library instead of returning", () => {
+  const H = mk({ me: ["Don't Blink", 'Cloudshift', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre'); const n0 = g.you.library.length;
+  H.cast("me:Don't Blink", { pool: ['U', 'C'] }); H.settle();
+  H.cast('me:Cloudshift', { aim: 'me:Gray Ogre', pool: ['W'] }); H.settle();
+  check('Ogre not on the battlefield nor in exile; in my library', !H.bf('me').some(n => /^Gray Ogre/.test(n)) && !H.z('me', 'exile').includes('Gray Ogre') && g.you.library.some(o => o.def.name === 'Gray Ogre'), [H.bf('me'), H.z('me', 'exile'), H.log(/Blink|Cloudshift|shuffled|Bears/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("without Don't Blink (or the turn after it), Cloudshift returns the Ogre", () => {
+  const H = mk({ me: ["Don't Blink", 'Cloudshift', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre');
+  H.cast("me:Don't Blink", { pool: ['U', 'C'] }); H.settle();
+  H.turn('op', { main1: () => {} });
+  H.cast('me:Cloudshift', { aim: 'me:Gray Ogre', pool: ['W'], keepTurn: true }); H.settle();
+  check('Ogre back on the battlefield', H.bf('me').some(n => /^Gray Ogre/.test(n)), [H.bf('me'), H.log(/Cloudshift|Bears/i, 6)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
