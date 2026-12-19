@@ -7924,6 +7924,16 @@ const OPS = {
         g.dirty();
         return true;
       }
+      // e2 (Roar of the Fifth People): "This Saga gains "Creatures you control have '{T}: …'"": the Saga keeps the standing grant
+      // while it stays on the battlefield (obj.gainedStatics, this entry only: Game#rules)
+      case 'self_static': {
+        if (!ctx.src || ctx.src.zone !== 'battlefield') break;
+        if (ctx.announcing) return false;
+        const o = ctx.src, rec = { a: { kind: 'static', effects: e.sub, text }, idx: 'gained:static:' + text, granted: true, entry: o.bfEntries || 0 };
+        o.gainedStatics = (o.gainedStatics || []).filter(r => r.entry === (o.bfEntries || 0) && r.idx !== rec.idx).concat([rec]);
+        g.dirty(); g.note(`    ${o.def.name} gains "${String(text).slice(0, 70)}"`);
+        return true;
+      }
       // "This Saga gains '{T}: Add {C}.'" / "…gains '{2}, {T}: Create …'" (Urza's Saga): the permanent itself keeps the ability
       // for as long as it stays on the battlefield.
       case 'self_ability': {

@@ -6350,6 +6350,23 @@ row("Sanwell: attacks beside Myr Superion, blocked by Hill Giant: no damage; the
   check('Sanwell: the other five on the bottom of the library (one card drawn first; Hill Giant not cast: not a Vehicle or artifact creature)', L.length === n0 - 2 && hgm.zone === 'library' && L.indexOf(hgm) >= L.length - 5, [L.length, n0, hgm.zone, L.indexOf(hgm)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2: Huatli, Poet of Unity // Roar of the Fifth People (II — This Saga gains "Creatures you control have '{T}: Add {R}, {G}, or {W}.'")
+row("Roar of the Fifth People: chapter I's two Dinosaurs; after chapter II the creatures you control have the mana grant", () => {
+  const H = mk({ me: ['Huatli, Poet of Unity // Roar of the Fifth People', 'Hill Giant'].concat(Array(25).fill('Mountain')), op: Array(20).fill('Forest'), op2: Array(20).fill('Forest') }, { ai: true, cards });
+  const g = H.G('me'); const hu = H.put('me:Huatli, Poet of Unity // Roar of the Fifth People'); hu.sick = false; H.t.active = g;
+  const hg = H.put('me:Hill Giant'); hg.sick = false;
+  const r = H.activate('me:Huatli, Poet of Unity // Roar of the Fifth People', 0, { pool: ['R', 'W', 'C', 'C', 'C'] }); H.settle();
+  const roar = g.bf.find(o => /Roar of the Fifth People|Huatli/.test(o.def.name) && o.zone === 'battlefield');
+  check('Roar: Huatli returned transformed, two Dinosaurs made', r === true && g.bf.filter(o => o.def.name === 'Dinosaur').length === 2, [r, H.bf('me'), H.log(/Huatli|Roar|Dinosaur/i, 6)]);
+  const grants = () => g.rules().grantMana.filter(k => k.src && /Roar|Huatli/.test(k.src.def.name));
+  check('Roar: no mana grant before chapter II', grants().length === 0, grants().length);
+  let mid = null;
+  H.turn('op', {}); H.turn('op2', {});
+  let src = null;
+  H.turn('me', { main1: () => { H.settle(); mid = grants().length; src = g.sources().filter(x => x.obj === hg).map(x => JSON.stringify(x.units || x.options || '')); } });
+  check("Roar: after chapter II, the Saga's grant to creatures you control (Hill Giant taps for R, G or W)", mid === 1 && src.length > 0 && src.some(u => /R/.test(u) && /G/.test(u) && /W/.test(u)), [mid, src, H.log(/Roar|gains/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
