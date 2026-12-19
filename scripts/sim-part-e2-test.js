@@ -6828,6 +6828,109 @@ for (const win of [true, false]) row(`Mogg Assassin, ${win ? 'won: the Shivan Dr
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Canoptek Wraith: combat damage to a player: you may pay {3} and sacrifice it; if you do, choose a land you control, search for up to two basic lands with its name, onto the battlefield tapped");
+row('Canoptek Wraith', () => {
+  const H = mk({ me: ['Canoptek Wraith', 'Island', 'Mountain', 'Plains', 'Plains', 'Plains', 'Island', 'Island', 'Mountain'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  for (const n of ['Island', 'Mountain', 'Plains', 'Plains', 'Plains']) H.put('me:' + n);
+  const cw = H.put('me:Canoptek Wraith'); H.put('op:Hill Giant'); H.settle(); cw.sick = false;
+  const life = o.you.life;
+  H.turn('me', { attack: [['me:Canoptek Wraith', 'op']] });
+  const isl = g.bf.filter(x => x.def.name === 'Island');
+  check('it dealt its damage, then was sacrificed', o.you.life < life && cw.zone === 'graveyard', [o.you.life, life, cw.zone, H.log(/Wraith|pays|chooses|sacrific/i, 8)]);
+  check('chose Island: two more Islands came in tapped (three in all); no Mountain fetched', isl.length === 3 && isl.filter(x => x.tapped).length >= 2 && g.bf.filter(x => x.def.name === 'Mountain').length === 1, [isl.length, isl.map(x => x.tapped), H.log(/chooses|search|Island/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Crabomination: emerge from artifact {5}{B}{B}; enters: target opponent exiles their top card, a card at random from their graveyard and one from their hand; you may cast a spell from among them free");
+row('Crabomination', () => {
+  const L = require('../engine2/live/legal');
+  const H = mk({ me: ['Crabomination', 'Mind Stone', 'Hill Giant', 'Swamp', 'Swamp', 'Swamp', 'Swamp', 'Swamp'], op: ['Shivan Dragon', 'Divination', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  for (let i = 0; i < 5; i++) H.put('me:Swamp');
+  const ms = H.put('me:Mind Stone'), hg = H.put('me:Hill Giant'); H.settle();
+  const cr = H.find('me:Crabomination', ['library']); g.move(cr, 'hand');
+  const sd = H.find('op:Shivan Dragon', ['library']); const OL = o.you.library; OL.splice(OL.indexOf(sd), 1); OL.unshift(sd);
+  const dv = H.find('op:Divination', ['library']); o.move(dv, 'hand'); const lb = H.find('op:Lightning Bolt', ['library']); o.move(lb, 'graveyard');
+  check('emerge only from an artifact: the Hill Giant may not be sacrificed', !L.altInfo(g, cr, 'emerge', hg) && L.emergeCands(g, cr).includes(ms) && !L.emergeCands(g, cr).includes(hg), L.emergeCands(g, cr).map(x => x.def.name));
+  const info = L.altInfo(g, cr, 'emerge', ms);
+  check('sacrificing Mind Stone (mana value 2): {3}{B}{B}', !!info && info.cost.generic === 3, info && info.cost);
+  g.sacrifice(ms); cr.emergePending = ms; g.cast(cr, Object.assign({}, info, { sac: undefined })); H.settle();
+  check('Crabomination is on the battlefield, Mind Stone sacrificed', cr.zone === 'battlefield' && ms.zone === 'graveyard', [cr.zone, ms.zone]);
+  check("op's top card, its graveyard card and its hand card were exiled", [sd, dv, lb].every(x => x.zone === 'exile' || (x.zone === 'battlefield' || x.zone === 'graveyard') && x !== lb) && dv.zone !== 'hand' && !o.you.graveyard.includes(lb), [sd.zone, dv.zone, lb.zone, H.log(/exile|Crabomination|cast/i, 10)]);
+  check('a spell from among them was cast without paying its mana cost', H.log(/cast (?:Shivan Dragon|Divination|Lightning Bolt) without paying its mana cost/, 10).length === 1, [H.log(/Shivan|cast/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Herigast, Erupting Nullkite: each creature spell you cast has emerge, the emerge cost equal to its mana cost");
+row('Herigast, Erupting Nullkite', () => {
+  const L = require('../engine2/live/legal');
+  const H = mk({ me: ['Herigast, Erupting Nullkite', 'Craw Wurm', 'Hill Giant', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Forest'); H.put('me:Forest');
+  const hg = H.put('me:Hill Giant'); H.settle();
+  const cw = H.find('me:Craw Wurm', ['library']); g.move(cw, 'hand');
+  check('no emerge for the Craw Wurm without Herigast', !L.altOf(cw.def, 'emerge', g, cw), null);
+  H.put('me:Herigast, Erupting Nullkite'); H.settle();
+  const info = L.altInfo(g, cw, 'emerge', hg);
+  check('with Herigast: emerge {4}{G}{G} less the Hill Giant (4): {G}{G}', !!info && info.cost.generic === 0 && info.cost.pips.length === 2, info && info.cost);
+  g.sacrifice(hg); cw.emergePending = hg; g.cast(cw, Object.assign({}, info, { sac: undefined })); H.settle();
+  check('emerged: the Craw Wurm is on the battlefield, the Hill Giant sacrificed', cw.zone === 'battlefield' && hg.zone === 'graveyard' && cw.emerged === true, [cw.zone, hg.zone, cw.emerged]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Mob Verdict: secret council: each player votes for another player; per vote an opponent got, 2 damage to them and each creature they control; per vote you got, draw a card");
+for (const k of ['ai', 'op_votes_me']) row(`Mob Verdict, ${k === 'ai' ? 'the AI votes: op gets 2 (me, op2), op2 gets 1 (op)' : 'op votes for me: I draw a card'}`, () => {
+  const H = mk({ me: ['Mob Verdict', 'Island', 'Island', 'Island'], op: ['Grizzly Bears', 'Hill Giant'], op2: ['Memnite'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const gb = H.put('op:Grizzly Bears'), hg = H.put('op:Hill Giant'), mm = H.put('op2:Memnite'); H.settle();
+  if (k === 'op_votes_me') o.pilot.chooseVotePlayer = () => g;
+  const l1 = o.you.life, l2 = o2.you.life, hand = g.you.hand.length;
+  check('cast', H.cast('me:Mob Verdict', { pool: ['R', 'R', 'C', 'C'] }) !== false, H.log(/Mob Verdict|votes/i, 6));
+  H.settle();
+  if (k === 'ai') {
+    check('op: 2 votes: 4 damage to op; the Bears and the Hill Giant (2+2) die (the Bears, the commander, to the command zone)', l1 - o.you.life === 4 && gb.zone !== 'battlefield' && hg.zone === 'graveyard', [l1 - o.you.life, gb.zone, hg.zone, H.log(/votes for|damage/i, 12)]);
+    check('op2: 1 vote: 2 damage to op2 and to the Memnite', l2 - o2.you.life === 2 && mm.zone === 'graveyard', [l2 - o2.you.life, mm.zone]);
+    check('no one voted for me: no card drawn', g.you.hand.length === hand, [g.you.hand.length, hand]);
+  } else {
+    check('op voted for me: one card drawn', g.you.hand.length === hand + 1, [g.you.hand.length, hand, H.log(/votes for|draw/i, 8)]);
+    check('op2 voted for op, I voted for op: op took 4', l1 - o.you.life === 4, [l1 - o.you.life]);
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Green Sun's Twilight: reveal the top X plus one; choose a creature card and/or a land card, into your hand (X 5 or more: onto the battlefield); the rest on the bottom");
+for (const X of [2, 5]) row(`Green Sun's Twilight, X=${X}: ${X + 1} revealed; the Hill Giant and the Forest ${X >= 5 ? 'onto the battlefield' : 'into the hand'}`, () => {
+  const H = mk({ me: ["Green Sun's Twilight", 'Hill Giant', 'Forest', 'Lightning Bolt', 'Divination', 'Mind Stone', 'Memnite', 'Island', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), L = g.you.library;
+  const top = ['Lightning Bolt', 'Hill Giant', 'Forest', 'Divination', 'Mind Stone', 'Memnite'].map(n => H.find('me:' + n, ['library']));
+  for (const o of top.slice().reverse()) { L.splice(L.indexOf(o), 1); L.unshift(o); }
+  const [lb, hg, fo] = top;
+  check('cast', H.cast("me:Green Sun's Twilight", { x: X, pool: ['G'].concat(Array(X).fill('C')) }) !== false, H.log(/Twilight|reveal/i, 6));
+  H.settle();
+  const where = X >= 5 ? 'battlefield' : 'hand';
+  check(`the Hill Giant and the Forest: ${where}`, hg.zone === where && fo.zone === where, [hg.zone, fo.zone, H.log(/Hill Giant|Forest|reveal|put/i, 8)]);
+  check('the Lightning Bolt went to the bottom of the library', lb.zone === 'library' && L.indexOf(lb) >= L.length - X, [lb.zone, L.indexOf(lb), L.length, H.log(/reveal|bottom|rest|put/i, 10)]);
+  if (X < 5) check('only X plus one revealed: the Mind Stone (sixth) stays on top', L.indexOf(top[4]) <= 1, [L.indexOf(top[4])]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Astrologian's Planisphere: job select; equipped creature is a Wizard and has 'Whenever you cast a noncreature spell and whenever you draw your third card each turn, put a +1/+1 counter on this creature'");
+row("Astrologian's Planisphere", () => {
+  const H = mk({ me: ["Astrologian's Planisphere", 'Divination', 'Divination', 'Island', 'Island', 'Island', 'Island', 'Island', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  check('cast', H.cast("me:Astrologian's Planisphere", { pool: ['U', 'C'], keepTurn: true }) !== false, H.log(/Planisphere|Hero/i, 6));
+  H.settle();
+  const hero = g.bf.find(o => o.isToken && o.def.name === 'Hero'), eq = g.bf.find(o => o.def.name === "Astrologian's Planisphere");
+  check('a Hero token wears it and is a Wizard', !!hero && eq && eq.attachedTo === hero && require('../engine2/sim/filter').subsOf(g, hero).map(x => String(x).toLowerCase()).includes('wizard'), [!!hero, eq && eq.attachedTo && eq.attachedTo.def.name]);
+  const ctr = () => (hero.counters || {})['+1/+1'] || 0, d0 = g.drawsThisTurn || 0;
+  H.cast('me:Divination', { pool: ['U', 'C', 'C'], keepTurn: true }); H.settle();
+  const c1 = ctr();
+  H.cast('me:Divination', { pool: ['U', 'C', 'C'], keepTurn: true }); H.settle();
+  check('two noncreature spells (+1 each) and the third card drawn this turn (+1): three counters', ctr() === 3 && c1 >= 1, [c1, ctr(), d0, H.log(/counter|draws?/i, 12)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

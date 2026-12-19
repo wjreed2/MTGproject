@@ -551,7 +551,7 @@ console.log('reading check');
     ['cumulative upkeep', { name: 'Test Grunt', keywords: new Map([['cumulative upkeep', "Return a land you control to its owner's hand"]]), text: "Cumulative upkeep\u2014Return a land you control to its owner's hand.", abilities: [] }, { name: 'Test Remora', keywords: new Map([['cumulative upkeep', '{1}']]), text: 'Cumulative upkeep {1}', abilities: [] }],
     ['crew', { name: 'Test Barge', keywords: new Map([['crew', '3']]), text: 'Crew 3 for each opponent.', abilities: [] }, { name: 'Test Copter', keywords: new Map([['crew', '1']]), text: 'Flying\nCrew 1', abilities: [] }],
     ['bestow', { name: 'Test Phoenix', keywords: new Map([['bestow', '{1}{R}']]), text: 'Bestow\u2014{1}{R}, Collect evidence 6.', abilities: [] }, { name: 'Test Nantuko', keywords: new Map([['bestow', '{1}{G}']]), text: 'Bestow {1}{G}', abilities: [] }],
-    ['emerge', { name: 'Test Crab', keywords: new Map([['emerge', '{5}{B}{B}']]), text: 'Emerge from artifact {5}{B}{B}', abilities: [] }, { name: 'Test Fiend', keywords: new Map([['emerge', '{5}{U}{U}']]), text: 'Emerge {5}{U}{U}', abilities: [] }],
+    // (e2: "Emerge from artifact {cost}" is read now: read/keyword.js emerge from, live/legal.js emergeFrom; played in sim-part-e2-test.js, Crabomination)
   ];
   // T192: "Sacrifice a creature" (the old odd case) is read now (act 'sac'; played in sim-part-t192-test.js): a plain keyword
   // T194: "Flip a coin" (the odd case before) is read now (act 'coin'; played in sim-part-t194-test.js), as are "Draw a card",

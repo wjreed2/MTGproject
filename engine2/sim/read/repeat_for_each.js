@@ -320,6 +320,12 @@ function readWords(s, e, a, kind, def) {
     return { form: 'as_is' }; }
   if (e.n && e.n.kind === 'count' && e.n.of && sub.length === 1 && sub0.op === 'damage' && sub0.n && /^(?:equal to )?its power$/i.test(sub0.n.formula || '') && /\beach\b[^.]*\bdeals? damage equal to its power\b/.test(s)) return { form: 'power_sum', plain: /^its power$/i.test(sub0.n.formula || '') };
   if (sub.length === 1 && (sub0.op === 'create_token' || sub0.op === 'copy_permanent') && (m = /^for each (creature |artifact )?token you control, create a token that'?s a copy of that (?:permanent|creature|artifact)$/.exec(s))) return { form: 'copy_tokens', type: m[1] ? m[1].trim() : null };
+  // e2 (Mob Verdict, after "each player secretly votes for another player": read/vote.js): "For each vote an opponent received, ~
+  // deals N damage to that player and each creature that player controls" (effects.js 'votes_opp_damage': N each time, per vote);
+  // "For each vote you received, draw a card" ('votes_you': the step once per vote)
+  { const vd = /^for each vote an opponent received, [a-z0-9 ,'~-]+? deals (\d+) damage to that player and each creature that player controls$/.exec(s);
+    if (vd && sub.length && sub.every(x => x && x.op === 'damage')) return { form: 'votes_opp_damage', n: +vd[1] }; }
+  if (/^for each vote you received, draw (?:a|one) card$/.test(s) && sub.length === 1 && sub0.op === 'draw') return { form: 'votes_you' };
   // e2 (Sivriss, Nightmare Speaker): "For each opponent, you mill a card, then return that card from your graveyard to your hand unless
   // that player pays 3 life": one mill per opponent, that opponent's choice for that card (effects.js 'opp_mill_return'; the return step: read/reanimate.js)
   { const sv = /^for each opponent, you mill a card, then return that card from your graveyard to your hand unless that player pays (\d+) life$/.exec(s);

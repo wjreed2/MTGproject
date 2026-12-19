@@ -393,6 +393,9 @@ function read(e, a, def) {
   // you win the flip, destroy the creature you chose. If you lose the flip, destroy the creature your opponent chose.": the two targets,
   // chosen as it is put on the stack (effects.js choose 'pick_pair'; ctx.pairPick for read/destroy.js 'pair_pick'); the second
   // choose is the first's
+  // e2 (Canoptek Wraith): "choose a land you control. Then search your library for … which have the same name as the chosen land":
+  // its name is the name the search finds (effects.js choose 'land_name' sets ctx.chosenName)
+  if (/^choose a land you control$/.test(w) && /\bchoose a land you control\. then search your library for [^.]* (?:which|that) (?:have|has) the same name as the chosen land\b/.test(lc(a && a.text))) { e.rd = { key, form: 'land_name' }; return e.rd; }
   if (PICK_PAIR.test(lc(a && a.text).replace(/^\{[^:]*: /, ''))) {
     if (/^you choose target creature an opponent controls$/.test(w)) { e.rd = { key, form: 'pick_pair' }; return e.rd; }
     if (/^that opponent chooses target creature$/.test(w)) { e.rd = { key, form: 'by', by: 'pick_pair' }; return e.rd; }

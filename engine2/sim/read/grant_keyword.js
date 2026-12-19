@@ -419,6 +419,9 @@ function read(e, a, def) {
   // Granted to cards, not permanents, and read where that card is cast: "Creature cards in your graveyard have sneak {3}{B}"
   // (Ninja Teen: cards.js def.gySneak, Game#ninjutsu), "Artifact cards and red creature cards in your hand have warp {2}{R}"
   // (Tannuk: live/legal.js altOf, `cost`).
+  // e2 (Herigast, Erupting Nullkite): "Each creature spell you cast has emerge. The emerge cost is equal to its mana cost.": granted to
+  // creature cards cast from hand, the cost their own mana cost (live/legal.js altOf: rd.cost 'mana_cost')
+  if (rd.kw === 'emerge' && kind === 'static' && /^each creature spell you cast has emerge\. the emerge cost is equal to its mana cost\.?$/i.test(String(at || '').trim())) { rd.form = 'card_grant'; rd.zone = 'hand'; rd.cost = 'mana_cost'; rd.cardType = 'creature'; return (e.rd = rd); }
   if (rd.kw === 'sneak' && kind === 'static' && /\bcreature cards in your graveyard have sneak\b/i.test(at)) { rd.form = 'card_grant'; rd.zone = 'graveyard'; rd.cost = param || null; return (e.rd = rd); }
   // Flashback granted to graveyard cards, its cost their mana cost (702.34): a static "Each instant and sorcery card in your
   // graveyard has flashback" (Lier): 'card_grant' (Game#hasFlashback); "… gains flashback until end of turn" (Past in Flames,

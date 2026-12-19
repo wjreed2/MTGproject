@@ -169,6 +169,7 @@ function qualOf(q, find) {
   if (find.mv) eat(/\s+and(?=\s+with a different name than each [a-z]+ you control)/);   // e2 (Light-Paws): "with mana value … and with a different name than each Aura you control"
   // "with that name" / "with the chosen name": the card name chosen before it (Memoricide; the handler's env.chosenName)
   if (eat(/\s+with (?:that|the chosen) name(?=$| )/)) find.nameOf = 'chosen';
+  if (eat(/\s+(?:which|that) (?:have|has) the same name as the chosen land(?=$| )/)) find.nameOf = 'chosen';   // e2 (Canoptek Wraith): read/choose.js 'land_name' sets the name
   // "with flash" (Mystical Teachings), "with deathtouch, hexproof, reach, or trample" (Mwonvuli Beast Tracker), "with
   // flashback or disturb" (Phantom Carriage), "with enchant creature" (Tallowisp): any one of the printed keywords
   { const s0 = s;   // (e2: words that are not keywords stay where they were: "with a different name than each Aura you control")
@@ -379,6 +380,17 @@ function pickWords(s, rd) {
     rd.form = 'among'; rd.may = true; rd.upTo = true; rd.n = ts.length; rd.find = { any: true, each: ts.map(t => descOf(t).alts) };
     const z = zoneOf(m[1]); rd.to = z.to; rd.tapped = !!z.tapped; rd.rest = null; return rd;
   }
+  // e2 (Green Sun's Twilight): "Choose a creature card and/or a land card from among them. Put those cards into your hand": the pick
+  // of one of each (find.each), into the hand; "If X is 5 or more, instead put the chosen cards onto the battlefield or into your
+  // hand and the rest …": this pick goes onto the battlefield then (rd.insteadXBf, read below), the branch only moves the rest; the AI never
+  // keeps a chosen creature or land in hand instead, so "or into your hand" is not offered)
+  { const cm = /^choose an? ([a-z]+) card and\/or an? ([a-z]+) card from among (?:them|those cards|the revealed cards)\. put those cards (into your hand|onto the battlefield(?: tapped)?)$/.exec(s);
+    const d1 = cm && descOf(cm[1]), d2 = cm && descOf(cm[2]);
+    if (d1 && d2 && !d1.any && !d2.any) { rd.form = 'among'; rd.may = false; rd.upTo = true; rd.n = 2; rd.find = { any: true, each: [d1.alts, d2.alts] }; const z = zoneOf(cm[3]); rd.to = z.to; rd.tapped = !!z.tapped; rd.rest = null; return rd; } }
+  { const im = /^instead put the chosen cards onto the battlefield or into your hand and the rest on the bottom of your library in (a random|any) order$/.exec(s);
+    // (the chosen cards are moved by the pick before, insteadXBf; this branch replaces the data's "the rest …" step before it, so it
+    // puts the rest on the bottom itself: form 'rest')
+    if (im && rd.chosenEach) { rd.form = 'rest'; rd.rest = im[1] === 'a random' ? 'bottom_random' : 'bottom_any'; return rd; } }
   if (/^(?:you may )?shuffle your library$/.test(s)) { rd.form = 'shuffle'; return rd; }
   if (/^target player shuffles(?: their library)?$/.test(s)) { rd.form = 'shuffle'; rd.tp = true; return rd; }   // T201: Lantern of Insight (that player's own library)
   if (/^if you search your library this way, shuffle$/.test(s)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
@@ -740,7 +752,7 @@ function read(e, a, def, done) {
       }
     }
     // "Choose a nonland card name. Search …" with no choose step of its own in the data (Memoricide): the search chooses it
-    if (!rd.unread && rd.find && rd.find.nameOf === 'chosen' && !all.some(x => x.op === 'choose' && x.choice === 'card_name')) {
+    if (!rd.unread && rd.find && rd.find.nameOf === 'chosen' && !all.some(x => x.op === 'choose' && x.choice === 'card_name') && !all.some(x => x.op === 'choose' && /^choose a land you control$/i.test(String(x.text || '').trim()) && /\bsame name as the chosen land\b/.test(at))) {   // (e2 Canoptek Wraith: choose 'land_name' names it)
       const cm = /\bchoose (an? [a-z, ]*?card name)\. (?:then )?search\b/.exec(at);
       const ph = cm && require('./choose').phrase(cm[1]);
       if (ph && ph.kind === 'card_name') rd.chooseName = ph; else rd.unread = 'search qualifier: with that name (no name chosen)';
@@ -821,7 +833,13 @@ function read(e, a, def, done) {
     return dataSane(rd, e);
   }
   if (done && done.has(i) && i >= 0) { rd.form = 'part'; return rd; }
-  return pickWords(own || s, rd);
+  // e2 (Green Sun's Twilight): the pick of one of each kind knows its own "If X is N or more, instead put the chosen cards onto the
+  // battlefield or into your hand …" (rd.insteadXBf: effects.js pickLooked); that branch's step puts the rest on the bottom ('rest', chosenEach)
+  const gst = /\bchoose an? ([a-z]+) card and\/or an? ([a-z]+) card from among them\.[^]*?\bif x is (\d+) or more, instead put the chosen cards onto the battlefield or into your hand\b/.exec(lc(at));
+  if (gst && /^instead put the chosen cards\b/.test(own || s)) Object.defineProperty(rd, 'chosenEach', { value: true, enumerable: false, configurable: true, writable: true });
+  const r0 = pickWords(own || s, rd);
+  if (gst && r0 && r0.form === 'among' && r0.find && r0.find.each && /^choose an? /.test(own || s)) r0.insteadXBf = +gst[3];
+  return r0;
 }
 /** The data's n where the words gave a variable amount ("X") or none; the data's zone when it disagrees is not taken. */
 function dataSane(rd, e) {

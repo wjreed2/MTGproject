@@ -515,6 +515,8 @@ function modOf(e, a, W, def) {
   return mod;
 }
 
+// e2 (Mob Verdict): "For each vote an opponent received, ~ deals N damage to that player and each creature that player controls."
+const VOTES_OPP_DMG = /\bfor each vote an opponent received, [a-z0-9 ,'~-]+? deals (\d+) damage to that player and each creature that player controls\b/;
 function read(e, a, def, where, cl, bw, prev, hd) {
   const own = lc(e.text), words = cl ? (cl.subj + ' ' + cl.words).trim() : own, key = own + '|' + (cl ? cl.words : '') + '|' + (cl ? cl.subj : '');
   if (e.rd && e.rd.key === key) return e.rd;
@@ -525,6 +527,7 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   // T326 (Molten Influence): "Counter target … spell unless its controller has <this spell> deal 4 damage to them": the counter's choice
   // (read/counter_spell.js unless act 'damage'; Table#unlessAct deals it)
   if (/^(?:[a-z',-]+ ){0,4}deals? (\d+) damage to them\.?$/.test(own.trim()) && /^counter target [a-z ]*spell unless its controller has [a-z',-]+(?: [a-z',-]+){0,4} deal \d+ damage to them\.?$/.test(at.trim())) { rd.form = 'by'; rd.by = 'counter_spell'; return rd; }
+  if (VOTES_OPP_DMG.test(at)) { rd.form = 'by'; rd.by = 'repeat_for_each'; return rd; }   // e2 (Mob Verdict: repeat_for_each 'votes_opp_damage' deals it)
   if (a && require('./choose').oneOfTwo(a, def)) { rd.form = 'by'; rd.by = 'choose'; return rd; }   // T326 (Trial of Agony: choose 'one_of_two' deals it)   // T326 (Mana Clash: read/flip_coin.js clash deals it)
   // e2 (Impulsive Maneuvers): "[If you win the flip,] the next time that creature would deal combat damage this turn, it deals
   // double that damage instead": a one-shot replacement (614.1a) of the trigger's creature, used up by the next damage event it applies to
@@ -835,4 +838,4 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   return rd;
 }
 
-module.exports = { DIE_EXILE, dieExileNext, isDieExile, parse, read, clauses, body, sourceOf, playerRef, aimKindsOf, countOf };
+module.exports = { VOTES_OPP_DMG, DIE_EXILE, dieExileNext, isDieExile, parse, read, clauses, body, sourceOf, playerRef, aimKindsOf, countOf };

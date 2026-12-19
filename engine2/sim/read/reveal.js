@@ -262,7 +262,7 @@ function classify(e, rd, w0, at, a, def) {
   // 'opp_picks', effects.js drawPiles); this reveals
   if (SA_PILES.test(lc(at)) && / and separate them into two piles$/.test(w)) w = w.replace(/ and separate them into two piles$/, '');
   // T326 batch E (Epiphany at the Drownyard): "the top X plus one cards": the effect's own amount ("X plus one", read/amount.js)
-  if (SA_PILES.test(lc(at)) && /^reveal the top x plus one cards of your library$/.test(w) && e.n && /^x plus one$/i.test(String(e.n.formula || '').trim())) w = 'reveal the top x cards of your library';
+  if ((SA_PILES.test(lc(at)) || /\breveal the top x plus one cards of your library\. choose an? [a-z]+ card and\/or an? [a-z]+ card from among them\./.test(lc(at))) && /^reveal the top x plus one cards of your library$/.test(w) && e.n && /^x plus one$/i.test(String(e.n.formula || '').trim())) w = 'reveal the top x cards of your library';
   // T326: cascade's reminder (702.85a) filed as a reveal (Ardent Plea): Game#cascade plays it as the spell is cast, as for the
   // exile filing (read/exile.js 'by' cascade)
   if (/^exile cards from the top of your library until you exile a nonland card that costs less$/.test(w) && /^cascade\b/.test(lc(at))) return set('by', { by: 'cascade' });

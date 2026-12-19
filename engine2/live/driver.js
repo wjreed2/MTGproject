@@ -417,7 +417,7 @@ function makeDriver(c, port, hs) {
       // Emerge: which creature is sacrificed (the cost is reduced by its mana value). Only those that leave it payable are offered.
       let sac = null;
       if (a.mode === 'emerge') {
-        const fits = L.emergeCands(g).filter(o => L.quietly(g, () => L.altInfo(g, obj, 'emerge', o)));
+        const fits = L.emergeCands(g, obj).filter(o => L.quietly(g, () => L.altInfo(g, obj, 'emerge', o)));
         if (!fits.length) { D.refuse(L.whyNotCast(g, obj, 'emerge') || `${def.name}: no creature to sacrifice for emerge`, ev); return null; }
         const named = ev.sacrifice ? fits.find(o => D.refMatches(o, ev.sacrifice)) : null;
         sac = named || (fits.length === 1 ? fits[0] : D.choose({ what: 'sacrifice', purpose: 'emerge', text: `Emerge ${def.name}: sacrifice which creature? (the emerge cost ${L.costText(L.altCost(L.altOf(obj.def, 'emerge')))} is reduced by its mana value)`, cands: fits, min: 1, max: 1, dflt: base.sac && fits.includes(base.sac) ? [base.sac] : [fits[0]], source: obj })[0]) || fits[0];

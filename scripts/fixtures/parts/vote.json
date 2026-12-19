@@ -4,7 +4,7 @@
   { "v": "read choice", "card": "Selvala's Stampede", "how": "read", "want": { "kind": "choice", "opts": ["wild", "free"], "unread": null } },
   { "v": "read object", "card": "Council's Judgment", "how": "read", "want": { "kind": "object", "f": { "types": ["permanent"], "nonland": true, "notYours": true }, "unread": null } },
   { "v": "read choice", "card": "Expropriate", "how": "read", "note": "the voter's own permanent (T344: \"owned by the voter\", \"for each time / money vote\" once per vote)", "want": { "kind": "choice", "opts": ["time", "money"], "voters": "each_player", "unread": null } },
-  { "v": "read unread", "card": "Mob Verdict", "how": "read", "note": "a secret vote for another player", "want": { "unread": true } },
+  { "v": "read player", "card": "Mob Verdict", "how": "read", "note": "a secret vote for another player (e2: never the voter; its play in sim-part-e2-test.js)", "want": { "kind": "player", "another": true, "secret": true, "unread": null } },
   { "v": "more votes", "card": "Plea for Power", "how": "cast", "note": "the caster votes time, each opponent knowledge",
     "votes": ["me votes for time", "op votes for knowledge", "op2 votes for knowledge"], "want": { "me": { "hand": 3, "extra": 0 }, "op": { "hand": 0, "extra": 0 }, "op2": { "hand": 0, "extra": 0 } } },
   { "v": "more votes", "card": "Tyrant's Choice", "how": "cast", "note": "death wins: each opponent sacrifices, nobody loses life",

@@ -4347,6 +4347,11 @@ const OPS = {
       return timed(() => { if (o.zone !== 'battlefield' || (o.moves || 0) !== moves) return false; const h = o.home || g; if (!can(h, o)) return false;
         // (T326 Rotisserie Elemental: "Then you may sacrifice it. If you do, …": asked, as the 'that' form asks (rd.may))
         if (rd.may && !ctx.announcing && ctx.mayYesFor !== e && !(h.pilot.chooseMay ? h.pilot.chooseMay(h, ctx, rd.may.words || e.text || rd.words) : true)) { h.note(`    ${h.name} declines: ${rd.may.words || rd.words}`); return false; }
+        if (rd.payFirst) {   // e2 (Canoptek Wraith; read/sacrifice_forced.js): the mana first; unpaid, nothing is sacrificed
+          const plan = h.planPay(parseCost(rd.payFirst));
+          if (!plan) { h.note(`    ${h.name} can't pay ${rd.payFirst}`); return false; }
+          h.pay(plan); h.note(`    ${h.name} pays ${rd.payFirst}`);
+        }
         return doAll([[h, [o]]]).length > 0; });
     }
     // ---- an object an anaphor names ----
@@ -10146,6 +10151,23 @@ const OPS = {
     // creature, each attached to that creature as it enters (the attachments fixed before any copy is made)
     // e2 (Sivriss, read/repeat_for_each.js 'opp_mill_return'): for each opponent, mill one; that card back to hand unless that
     // opponent pays the life (the AI pays only for a card of mana value 3 or more, keeping 10 life; a person is asked)
+    // e2 (Mob Verdict; read/repeat_for_each.js): the votes each opponent received (ctx.votes.perSeat): per vote, N damage to that
+    // player and to each creature they control; 'votes_you': the step once per vote the caster received
+    if (rd.form === 'votes_opp_damage' || rd.form === 'votes_you') {
+      if (ctx.announcing) return false;
+      const per = ctx.votes && ctx.votes.perSeat; if (!per) return skip(g, ctx, 'for each vote: no votes were cast');
+      if (rd.form === 'votes_you') { const k = per.get(g) || 0; let did = false; for (let i = 0; i < k; i++) did = run(g, e.sub, ctx) || did; return did; }
+      let did = false;
+      for (const p of g.livingOpps()) {
+        const h = p.game, k = (h && per.get(h)) || 0;
+        for (let i = 0; i < k && h && !h.eliminated; i++) {
+          dealOne(g, ctx.src, { opp: p }, rd.n, {}, ctx);
+          for (const o of h.bf.filter(x => h.isCreature(x))) dealOne(g, ctx.src, { obj: o }, rd.n, {}, ctx);
+          did = true;
+        }
+      }
+      return did;
+    }
     if (rd.form === 'opp_mill_return') {
       if (ctx.announcing) return false;
       let did = false;
@@ -11219,6 +11241,15 @@ const OPS = {
     }
     // e2 (Mogg Assassin; read/choose.js 'pick_pair'): you choose a creature an opponent controls (the AI: its best), that opponent a
     // creature (the person is asked; the AI: the best one another player controls, else its own least); both targets (ctx.pairPick)
+    if (rd.form === 'land_name') {   // e2 (Canoptek Wraith; read/choose.js): a land you control, its name kept for the search (the AI: the name of the most basic land cards in its library)
+      if (ctx.announcing) return false;
+      const lands = g.bf.filter(o => o.def.types.has('land') && !o.phasedOut); if (!lands.length) return false;
+      const inLib = o => g.you.library.filter(c => c.def && c.def.name === o.def.name && c.def.supertypes && c.def.supertypes.has('basic')).length;
+      const one = g.isHuman && g.pilot.chooseCards ? [].concat(g.pilot.chooseCards(g, lands.slice(), 1, null, `${cardName(ctx)}: choose a land you control`) || []).find(x => lands.includes(x)) || lands[0]
+        : lands.slice().sort((x, y) => inLib(y) - inLib(x))[0];
+      ctx.chosenName = one.def.name; g.note(`    ${g.name} chooses ${one.def.name}`);
+      return true;
+    }
     if (rd.form === 'pick_pair') {
       const v = x => (x.def.mv || 0) + Math.max(0, (x.home || g).chars(x).power) / 10;
       const two = chosen(g, e, ctx, () => {
@@ -13124,7 +13155,8 @@ function exileBy(g, e, ctx, rd) {
         if (!cands.length) continue;
         const n = rd.downTo != null ? Math.max(0, h.you.hand.length - rd.downTo) : rd.anyNumber || rd.all ? cands.length : Math.min(cands.length, F.quantity(g, e.n, ctx, rd.n || 1) || rd.n || 1);
         let picks;
-        if (rd.all) picks = cands.slice();   // T6: "exile all cards from that player's hand" (read/exile.js rd.all)
+        if (rd.random) { const pool = cands.slice(); picks = []; while (picks.length < n && pool.length) picks.push(pool.splice(Math.floor(h.rng() * pool.length), 1)[0]); }   // e2 (Crabomination; read/exile.js): at random
+        else if (rd.all) picks = cands.slice();   // T6: "exile all cards from that player's hand" (read/exile.js rd.all)
         else if (rd.imprint && h === g) picks = (g.pilot.chooseImprintCard ? g.pilot.chooseImprintCard(g, cands, ctx.src) : [(cands.some(o => (o.def.colors || []).length) ? cands.filter(o => (o.def.colors || []).length) : cands).sort((a, b) => (g.pilot.keepValue ? g.pilot.keepValue(g, a) - g.pilot.keepValue(g, b) : a.def.mv - b.def.mv))[0]]).filter(Boolean);
         else if (rd.chooser === 'you' && h !== g) picks = g.pilot.chooseCards(g, cands, n, 'exile', `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a card' : n + ' cards'} from ${h.name}'s hand to exile`) || [];
         else picks = h.pilot.chooseExileFromHand ? h.pilot.chooseExileFromHand(h, cands, n, ctx.src) : cands.slice(0, n);
@@ -13634,6 +13666,7 @@ function landGapMost(g, h) {
   return Math.max(0, Math.max(...all.map(nl)) - nl(h));
 }
 function pickLooked(g, e, rd, ctx) {
+  if (rd.insteadXBf != null && (ctx.x || 0) >= rd.insteadXBf) rd = Object.assign({}, rd, { to: 'battlefield', tapped: false });   // e2 (Green Sun's Twilight; read/search_library.js): X N or more: onto the battlefield instead
   const looked = (ctx.revealed || (ctx.last && ctx.last.length && ctx.last.every(o => o.zone === 'library') ? ctx.last : null) || []).filter(o => o.zone === 'library' && g.you.library.includes(o));
   let picks = [];
   if (rd.form === 'that' && rd.hits) picks = (ctx.revealHits || []).filter(o => looked.includes(o));   // T138: "put those land cards …": every card the reveal-until found
@@ -17751,9 +17784,15 @@ function voteAt(g, ctx) {
     if (!V.round) for (const o of h.bf) { const x = RVOTE.extraOf(o.def); if (x && (!x.may || !h.pilot.chooseVoteExtra || h.pilot.chooseVoteExtra(h, o, V2) !== false)) n += x.n; }
     for (let k = 0; k < n; k++) {
       if (V.kind === 'player') {   // e2 (Círdan the Shipwright): a living player; the AI votes for itself (what the votes give is good)
-        const seats = games.filter(x => x && !x.eliminated && !x.over), vh = boss || h;
-        let c = vh.pilot.chooseVotePlayer ? vh.pilot.chooseVotePlayer(vh, ctx.src, Object.assign({}, V2, { seats, forVoter: h })) : (boss ? boss : h);
-        if (!seats.includes(c)) c = h;
+        const seats = games.filter(x => x && !x.eliminated && !x.over && (!V.another || x !== h)), vh = boss || h;
+        // e2 (Mob Verdict; read/vote.js another): never the voter. The AI: the caster votes for the opponent it hurts most (most
+        // creatures, then least life); another voter for a player other than the caster when there is one, else the caster
+        const pickOther = () => { const val = x => x.bf.filter(o => x.isCreature(o)).length * 10 - x.you.life / 10;
+          if (h === g) return seats.slice().sort((x, y) => val(y) - val(x))[0];
+          return seats.filter(x => x !== g).sort((x, y) => val(y) - val(x))[0] || seats[0]; };
+        if (!seats.length) continue;
+        let c = vh.pilot.chooseVotePlayer ? vh.pilot.chooseVotePlayer(vh, ctx.src, Object.assign({}, V2, { seats, forVoter: h })) : V.another ? pickOther() : (boss ? boss : h);
+        if (!seats.includes(c)) c = V.another ? pickOther() : h;
         perSeat.set(c, (perSeat.get(c) || 0) + 1); byVoter.push({ voter: h, vote: c }); say(`    ${h.name} votes for ${c.name}`);
       } else if (V.kind === 'choice') {
         const vh = boss || h;

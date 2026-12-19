@@ -564,6 +564,8 @@ function classify(e, rd, w, at, def, a) {
       if (dr && dc && rt && L.length === 3) { for (const y of L) Object.defineProperty(y, 'rdBy', { value: 'exile', configurable: true, writable: true, enumerable: false });
         return set('jar', { dropText: true, faceDown: true, n: 7 }); } }
     if (whose === 'you' && /^(?!you\b)[a-z' ]+? exiles?\b[^.]*\btheir hand\b/.test(w)) { rd.form = 'unread'; rd.unread = 'who exiles from their hand: ' + w; return rd; }
+    // e2 (Crabomination): "target opponent exiles …, and a card at random from their hand": one card of that hand at random (effects.js exile 'hand' rd.random)
+    if (whose !== 'you' && /^(?:(?:target opponent|that player|each opponent) exiles? )?(?:and )?a card at random from their hand$/.test(w)) return set('hand', { dropText: true, whose, chooser: 'owner', n: 1, random: true });
     if (/\bat random\b/.test(w)) { rd.form = 'unread'; rd.unread = 'exile from a hand at random: ' + w; return rd; }
     // T326 (Taster of Wares): "target opponent reveals X cards from their hand … You choose one of those cards. That player exiles
     // it.": that player reveals (they pick which when they have more), you choose one of the revealed (effects.js rd.revealN,
