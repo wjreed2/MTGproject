@@ -6729,6 +6729,21 @@ row('Arna Kennerüd, Skycaptain', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Eater of Virtue: equipped creature dies: exile it; equipped creature has each of flying, first strike, … vigilance that a card exiled with it has");
+row('Eater of Virtue', () => {
+  const H = mk({ me: ['Eater of Virtue', 'Serra Angel', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const sa = H.put('me:Serra Angel'), hg = H.put('me:Hill Giant'); H.settle();
+  const ev = H.put('me:Eater of Virtue'); ev.attachedTo = hg; g.dirty(); H.settle();
+  check('on the Hill Giant, nothing exiled yet: +2/+0, no flying', g.chars(hg).power === 5 && !g.hasKw(hg, 'flying'), [g.chars(hg).power, [...g.chars(hg).keywords]]);
+  ev.attachedTo = sa; g.dirty(); H.settle();
+  g.move(sa, 'graveyard'); H.settle();
+  check('the equipped Serra Angel dies: exiled with Eater of Virtue', sa.zone === 'exile' || g.you.exile.some(c => c.def.name === 'Serra Angel' && c.exiledWith === ev), [sa.zone, g.you.exile.map(c => c.def.name + ':' + !!c.exiledWith), H.log(/Eater|exile/i, 5)]);
+  ev.attachedTo = hg; g.dirty(); H.settle();
+  check('re-equipped to the Hill Giant: flying and vigilance (the exiled Serra Angel has them), no first strike', g.hasKw(hg, 'flying') && g.hasKw(hg, 'vigilance') && !g.hasKw(hg, 'first strike') && g.chars(hg).power === 5, [[...g.chars(hg).keywords], g.chars(hg).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

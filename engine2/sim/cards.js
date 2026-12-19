@@ -1813,6 +1813,13 @@ function finishDef(def) {
         a.effects = [{ op: 'change_type', becomes: { types: ['creature'], in_addition: true }, duration: 'while_condition', condition: cond },
           { op: 'set_pt', pump: { p: +im[4], t: +im[5] }, duration: 'while_condition', condition: cond },
           { op: 'grant_keyword', keyword: im[6].toLowerCase(), keyword_param: im[7], duration: 'while_condition', condition: cond, target: self }]; } }
+    // e2 (Eater of Virtue): "As long as a card exiled with Eater of Virtue has flying, equipped creature has flying. The same is true for
+    // first strike, …, and vigilance." filed as a for-each around a keywordless grant: one grant per keyword, as the data files Cairn
+    // Wanderer's graveyard mirror (read/grant_keyword.js ex_mirror; Game#gyMirror over the cards exiled with it)
+    { const xm = a.kind === 'static' && /^as long as a card exiled with [^,]+? has ([a-z ]+?), equipped creature has \1\. the same is true for ([a-z ,]+?)\.?$/i.exec(String(a.text || '').trim());
+      if (xm && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'repeat_for_each') {
+        const list = [xm[1]].concat(xm[2].split(/,\s*(?:and\s+)?|\s+and\s+/)).map(x => x.trim().toLowerCase()).filter(Boolean);
+        a.effects = list.map(k => ({ op: 'grant_keyword', keyword: k, duration: 'while_condition', text: 'equipped creature has ' + k })); } }
     // e2 (Quicksilver Elemental): "{U}: This creature gains all activated abilities of target creature until end of turn." filed with
     // the source as its object: the targeted creature is the one whose abilities it gains (read/grant_ability.js copy_acts)
     for (const e of a.kind === 'activated' ? a.effects || [] : []) if (e && e.op === 'grant_ability' && /^(?:this creature|~) gains all activated abilities of target creature until end of turn\.?$/i.test(String(e.text || '').trim()) && e.target && e.target.object && e.target.object.or_self)
