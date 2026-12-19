@@ -6744,6 +6744,21 @@ row('Eater of Virtue', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Demonlord Belzenlok: enters: exile from the top until a nonland card, put it into your hand; again while its mana value is 4 or more; 1 damage to you per card");
+row('Demonlord Belzenlok', () => {
+  const H = mk({ me: ['Demonlord Belzenlok', 'Forest', 'Shivan Dragon', 'Mountain', 'Hill Giant', 'Gray Ogre', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const order = ['Forest', 'Shivan Dragon', 'Mountain', 'Hill Giant', 'Gray Ogre', 'Island'];
+  const lib = g.you.library, pick = n => lib.find(o => o.def.name === n);
+  const top = order.map(pick).filter(Boolean); for (const o of top) lib.splice(lib.indexOf(o), 1); lib.unshift(...top);
+  const hand0 = g.you.hand.length;
+  H.put('me:Demonlord Belzenlok'); H.settle();
+  const inHand = g.you.hand.slice(hand0).map(o => o.def.name).sort();
+  check('Shivan Dragon (6), Hill Giant (4), then Gray Ogre (3, stops) into my hand; the Forest and Mountain exiled', JSON.stringify(inHand) === JSON.stringify(['Gray Ogre', 'Hill Giant', 'Shivan Dragon']) && g.you.exile.filter(o => o.def.isLand).length === 2 && lib[0] && lib[0].def.name === 'Island', [inHand, g.you.exile.map(o => o.def.name), lib[0] && lib[0].def.name, H.log(/./, 8)]);
+  check('3 cards: 3 damage to me', g.you.life === 37, [g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -1813,6 +1813,11 @@ function finishDef(def) {
         a.effects = [{ op: 'change_type', becomes: { types: ['creature'], in_addition: true }, duration: 'while_condition', condition: cond },
           { op: 'set_pt', pump: { p: +im[4], t: +im[5] }, duration: 'while_condition', condition: cond },
           { op: 'grant_keyword', keyword: im[6].toLowerCase(), keyword_param: im[7], duration: 'while_condition', condition: cond, target: self }]; } }
+    // e2 (Demonlord Belzenlok): "exile cards from the top of your library until you exile a nonland card, then put that card into your
+    // hand. If the card's mana value is 4 or greater, repeat this process. ~ deals 1 damage to you for each card put into your hand this
+    // way." filed as three steps around an unread repeat: one procedure (read/reveal.js 'exile_until_repeat')
+    if (a.kind === 'triggered' && /^(?:when [^,]+ enters, )?exile cards from the top of your library until you exile a nonland card, then put that card into your hand\. if the card'?s mana value is (\d+) or greater, repeat this process\. [^.]+ deals 1 damage to you for each card put into your hand this way\.?$/i.test(String(a.text || '').trim()) && (a.effects || []).length === 3 && a.effects[0] && a.effects[0].op === 'reveal')
+      a.effects = [Object.assign({}, a.effects[0], { text: String(a.text).trim().replace(/^when [^,]+ enters, /i, '') })];
     // e2 (Eater of Virtue): "As long as a card exiled with Eater of Virtue has flying, equipped creature has flying. The same is true for
     // first strike, …, and vigilance." filed as a for-each around a keywordless grant: one grant per keyword, as the data files Cairn
     // Wanderer's graveyard mirror (read/grant_keyword.js ex_mirror; Game#gyMirror over the cards exiled with it)

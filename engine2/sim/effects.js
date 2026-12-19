@@ -7290,6 +7290,19 @@ const OPS = {
     if (e.rd && e.rd.shuffleFirst && !ctx.announcing) { g.shuffle(g.you.library); g.note('    shuffles their library'); }   // e2 (Unexpected Results; read/reveal.js)
     if (e.rd && e.rd.form === 'by' && e.rd.by === 'tuck') return !ctx.announcing;   // e2 (Vendilion Clique: read/tuck.js hand_pick reveals the chosen card; the may's first step, so the steps after it run)
     if (e.rd && e.rd.form === 'bid') return bidOp(g, ctx);
+    if (e.rd && e.rd.form === 'exile_until_repeat') {   // e2 (Demonlord Belzenlok; read/reveal.js): until a nonland card, to hand; again while its mana value is rd.mv+
+      if (ctx.announcing) return false;
+      let got = 0;
+      for (let guard = 0; guard < 200; guard++) {
+        let card = null;
+        while (g.you.library.length) { const c = g.you.library[0]; g.move(c, 'exile'); if (c.zone !== 'exile') break; if (!c.def.types.has('land')) { card = c; break; } }
+        if (!card) break;
+        g.move(card, 'hand'); if (card.zone === 'hand') { got++; g.note(`    ${card.def.name} (mana value ${card.def.mv || 0}) is put into ${g.name}'s hand`); }
+        if (!((card.def.mv || 0) >= e.rd.mv)) break;
+      }
+      if (got) dealOne(g, ctx.src, { self: true }, got, {}, ctx);
+      ctx.last = []; return got > 0;
+    }
     if (e.rd && e.rd.form === 'opp_kinds') {   // T326 (Guided Passage; read/reveal.js): the library revealed; an opponent chooses a creature, a land and a noncreature nonland card from it for your hand; shuffle
       if (ctx.announcing) return false;
       const lib = g.you.library.slice(); g.revealed(lib, 'library');
