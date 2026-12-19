@@ -6296,6 +6296,24 @@ row("Azula: the opponent's Hill Giant and Divination exiled; Hill Giant cast wit
   check("Azula: not on another player's turn", !!dv && !g.exilePlayable(dv), dv && g.exilePlayable(dv));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2: Kethis, the Hidden Hand (exile two legendary cards from your graveyard: until end of turn, each legendary card in your graveyard gains "You may play this card from your graveyard.")
+row("Kethis: after the exile, the graveyard's remaining legendary cards are playable (the Cradle as the land play), Hill Giant not", () => {
+  const leg = ['Azula, Cunning Usurper', 'Maralen, Fae Ascendant', 'Quintorius, Loremaster', 'Bilbo, Birthday Celebrant', "Gaea's Cradle"];
+  const H = mk({ me: ['Kethis, the Hidden Hand', 'Hill Giant'].concat(leg, Array(20).fill('Island')), op: ['Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Kethis, the Hidden Hand'); H.t.active = g;
+  const hg = H.put('me:Hill Giant', 'graveyard'); const ls = leg.filter(n => n !== "Gaea's Cradle").map(n => H.put('me:' + n, 'graveyard'));
+  check('Kethis: nothing playable from the graveyard before', !g.castFromOptions().some(c => c.obj.zone === 'graveyard') && !g.gyLands().length, g.gyLands().length);
+  ls.push(H.put("me:Gaea's Cradle", 'graveyard'));
+  const pk = g.pilot.chooseExileFromGraveyard; g.pilot.chooseExileFromGraveyard = (h, cs, n) => cs.filter(o => !o.def.isLand).slice(0, n);   // (the cost: two nonland legendary cards)
+  const r = H.activate('me:Kethis, the Hidden Hand', 0, {}); H.settle(); g.pilot.chooseExileFromGraveyard = pk;
+  const left = ls.filter(o => o.zone === 'graveyard');
+  check('Kethis: activated, two legendary cards exiled', r === true && left.length === 3 && hg.zone === 'graveyard', [r, left.map(o => o.def.name), H.log(/Kethis|exile|may play/i, 5)]);
+  g.you.pool.length = 0; g.you.pool.push('U', 'U', 'B', 'B', 'G', 'R', 'W', 'C', 'C', 'C');
+  const opts = g.castFromOptions().filter(c => c.obj.zone === 'graveyard').map(c => c.obj), lands = [...g.gyLands()];
+  check('Kethis: the Cradle still there (a land to play)', left.some(o => o.def.isLand), left.map(o => o.def.name));
+  check('Kethis: each remaining legendary card playable, Hill Giant not', left.every(o => o.def.isLand ? lands.includes(o) : opts.includes(o)) && !opts.includes(hg), [left.map(o => o.def.name), opts.map(o => o.def.name), lands.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

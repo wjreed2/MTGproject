@@ -761,6 +761,10 @@ function classify(e, rd, w, at, def, a) {
   // T301: "Landfall — Whenever a land you control enters, if this card is in your graveyard and it's your turn, you may cast it
   // from your graveyard this turn." (Skyclave Shade): the card itself, for its cost, this turn (gy_permit rd.self)
   if (from === 'graveyard' && !rd.free && a && a.kind === 'triggered' && /^you may cast it from your graveyard this turn$/.test(w) && /\bif this card is in your graveyard\b/.test(at)) { rd.form = 'gy_permit'; rd.verb = 'cast'; rd.dur = 'turn'; rd.self = true; return; }
+  // e2 (Kethis, the Hidden Hand; cards.js): "until end of turn, each legendary card in your graveyard gains "you may play this card
+  // from your graveyard."": the cards of that kind there as it resolves (611.2c), each playable this turn (gyKind)
+  { const gk = from === 'graveyard' && !rd.free && /^until end of turn, each ([a-z]+) card in your graveyard gains "you may play this card from your graveyard\.?"\.?$/.exec(w);
+    if (gk) { rd.form = 'gy_permit'; rd.verb = 'play'; rd.dur = 'turn'; rd.gyKind = gk[1]; return; } }
   if (from === 'graveyard' && !rd.free && /^you may (play|cast) (?:that card|it|those cards|them) this turn$/.test(w)) { rd.form = 'gy_permit'; rd.verb = /^you may play/.test(w) ? 'play' : 'cast'; rd.dur = 'turn'; return; }
   // "You may cast target instant or sorcery card with mana value 3 or less from your graveyard. If that spell would be put into
   // a graveyard, exile it instead." (Chandra, Acolyte of Flame): cast now, during resolution, paying its cost

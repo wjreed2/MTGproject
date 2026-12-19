@@ -1773,6 +1773,12 @@ function finishDef(def) {
     // spells." filed as a grant beside the permission: the permission's own words (read/play_from_zone.js staticOf flashRider)
     if (/^during your turn, you may cast cards exiled with [^.]+ and you may cast them as though they had flash\. mana of any type can be spent to cast those spells\.?$/i.test(String(a.text || '').trim()) && (a.effects || []).some(e => e && e.op === 'play_from_zone'))
       for (const e of a.effects || []) if (e && e.op === 'grant_ability' && /^you may cast them as though they had flash\. mana of any type can be spent to cast those spells\.?$/i.test(String(e.text || '').trim())) try { Object.defineProperty(e, 'rdBy', { value: 'play_from_zone', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+    // e2 (Kethis, the Hidden Hand): "Until end of turn, each legendary card in your graveyard gains "You may play this card from your
+    // graveyard."" filed as a grant around a permission: the permission on those cards, this turn (read/play_from_zone.js gy_permit gyKind)
+    { const km = /^until end of turn, each ([a-z]+) card in your graveyard gains ["“]you may play this card from your graveyard\.?["”]\.?$/i.exec(String(a.text || '').replace(/^[^:]*:\s*/, '').trim());
+      const ge = km && a.kind === 'activated' && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'grant_ability' ? a.effects[0] : null;
+      const pz = ge && (ge.sub || []).length === 1 && ge.sub[0] && ge.sub[0].op === 'play_from_zone' ? ge.sub[0] : null;
+      if (pz) a.effects = [Object.assign({}, pz, { text: 'until end of turn, each ' + km[1].toLowerCase() + ' card in your graveyard gains "you may play this card from your graveyard."', zone_from: 'graveyard', duration: 'eot' })]; }
     // T326 day C (Alacrian Armory): "… that permanent becomes saddled if it's a Mount and becomes an artifact creature if it's a Vehicle"
     // (the data's two branches) are the choose's own (read/choose.js mount_vehicle)
     if (a.kind === 'triggered' && /\bchoose up to one target mount or vehicle you control\. until end of turn, that permanent becomes saddled if it'?s a mount and becomes an artifact creature if it'?s a vehicle\b/i.test(String(a.text || '')))
