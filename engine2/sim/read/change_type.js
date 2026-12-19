@@ -261,7 +261,9 @@ function readClause(c0, quotes, e, a, def, whole) {
   if ((m = /\b(?:with|has|have|and) base power and (?:base )?toughness (\d+|x)\/(\d+|x)\b/.exec(rest)) || (m = /^(?:has|have) base power and (?:base )?toughness (\d+|x)\/(\d+|x)\b/.exec(rest))) { sp.pt = { p: ptv(m[1]), t: ptv(m[2]) }; touched = true;
     // (T326: "… Avatar with base power and toughness 7/8 and protection from …" (Figure of Fable): the keywords after it are still
     // the "with" list)
-    rest = /^with /.test(m[0]) && /^\s*and (?!it\b|has\b|have\b|is\b|loses?\b|gains?\b)/.test(rest.slice(rest.indexOf(m[0]) + m[0].length)) ? rest.replace(m[0] + ' and ', ' with ') : rest.replace(m[0], ' '); }
+    // (T326 Goddric, Cloaked Reveler: "… with base power and toughness 4/4, flying, and "…"": the same list after a comma)
+    rest = /^with /.test(m[0]) && /^\s*and (?!it\b|has\b|have\b|is\b|loses?\b|gains?\b)/.test(rest.slice(rest.indexOf(m[0]) + m[0].length)) ? rest.replace(m[0] + ' and ', ' with ')
+      : /^with /.test(m[0]) && /^, (?!it\b|has\b|have\b|is\b|loses?\b|gains?\b|and\b)[a-z][^,]*,? and /.test(rest.slice(rest.indexOf(m[0]) + m[0].length)) ? rest.replace(m[0] + ', ', ' with ') : rest.replace(m[0], ' '); }
   else if ((m = /\b(?:with|has|have|and) (?:base )?power and (?:base )?toughness each equal to (its mana value|the number of [^,.]+?|x plus \d+)(?= until| in addition|,| and (?:has|have|gains?|loses?|is|it)\b|$)/.exec(rest))) { sp.pt = { p: { q: m[1] }, t: { q: m[1] } }; touched = true; rest = rest.replace(m[0], ' '); }
   // (T326: "… a Treefolk creature with haste and base power and toughness equal to this creature's power and toughness" (Woodcaller
   // Automaton): the source's size as it resolves (608.2h))
@@ -343,7 +345,8 @@ function readClause(c0, quotes, e, a, def, whole) {
   if (sp.kwUnread) return null;
   if (sp.pt && (sp.pt.p === 'x' || sp.pt.t === 'x') && whereX) { const q = { q: whereX }; if (sp.pt.p === 'x') sp.pt.p = q; if (sp.pt.t === 'x') sp.pt.t = q; }
   else if (whereX) return null;
-  const dur = durationOf(c + (lead ? ' ' + lead : ''), lc(whole || ''), a, def, e);
+  // (T326 Goddric, Cloaked Reveler: an "as long as" lead is the condition, its "this turn" no duration of the change)
+  const dur = durationOf(c + (lead && !/^as long as\b/.test(lead) ? ' ' + lead : ''), lc(whole || ''), a, def, e);
   if (!dur) return null;
   if (lead && /^(as long as|during)/.test(lead) && dur.k !== 'static') return null;
   // harm: what an opponent's permanent would rather not have (the AI's aim)
@@ -529,6 +532,9 @@ function readAbility(a, def) {
         r.sp.pt = { p: { q: lc(qm[1]), cda: true }, t: { q: lc(qm[1]), cda: true } }; r.sp.quoted = r.sp.quoted.filter(x => x !== q); if (!r.sp.quoted.length) r.sp.quoted = null;
         if (gx) Object.defineProperty(gx, 'inShape', { value: true, enumerable: false, writable: true, configurable: true }); }
       if (r.sp.quoted && !sibs.some(x => x.op === 'grant_ability')) { put(e, { unread: 'gives an ability in quotes: ' + c.slice(0, 90), _t: T }); done = true; break; }   // grant_ability's (P24)
+      // (T326 Goddric, Cloaked Reveler: "As long as …, ~ is a Dragon with …, flying, and "{R}: …"": the quoted ability, the
+      // grant_ability beside this change, holds only while the change's condition does (Game#rules grantActivated, e.shapeCond))
+      if (r.sp.quoted && e.condition && r.dur.k === 'static' && r.scope.k === 'self') for (const q of r.sp.quoted) { const gx = sibs.find(x => x.op === 'grant_ability' && !x.condition && lc(x.text || '').replace(/[.]+$/, '').trim() === lc(q).replace(/[.]+$/, '').trim()); if (gx) Object.defineProperty(gx, 'shapeCond', { value: e.condition, enumerable: false, writable: true, configurable: true }); }
       r.sp.quoted = null;
       // the keywords of "… creature with haste" are part of the change (its duration, its timestamp): the grant_keyword effects
       // the card data lists beside it for the same words are this effect's
@@ -543,7 +549,9 @@ function readAbility(a, def) {
       // "Vehicle creatures you control": a crewed Vehicle is a creature by Game#crew (crewedKey), not by a type change layers.js sees
       // (T326: not "target creature or Vehicle" (Suit Up): filter.js reads that "or" (RF3), a Vehicle that is no creature included)
       if (r.scope.filter && (r.scope.filter.sub || []).some(x => /^vehicle$/i.test(x)) && (r.scope.filter.types || []).includes('creature') && !/\b(?:creature|artifact)s? or vehicles?\b/i.test(String(r.scope.filter.text || ''))) { firstWords = firstWords || c; used.delete(idx); continue; }
-      if ((r.sp.chosen === 'that' || r.sp.chosenC === 'that') && !sibs.some(x => x.op === 'choose')) { firstWords = firstWords || c; used.delete(idx); continue; }
+      // (T326 Foraging Wickermaw: "{1}: Add one mana of any color. This creature becomes that color until end of turn.": in a mana
+      // ability, the colour the one mana was made in; Game#pay / #tapForMana give it to the rider as ctx.chosenColor, manaColourOf)
+      if ((r.sp.chosen === 'that' || r.sp.chosenC === 'that') && !sibs.some(x => x.op === 'choose') && !(r.sp.chosenC === 'that' && !r.sp.chosen && r.scope.k === 'self' && r.dur.k === 'eot' && manaColourOf(a))) { firstWords = firstWords || c; used.delete(idx); continue; }
       // P23c: "As long as enchanted permanent is a Vehicle, it's a creature …" (Siege Modification): in a static, the "it" of a
       // condition about the host is the host (the condition is the effect's own, evaluated by layers.js as it applies)
       if (r.dur.k === 'static' && r.scope.k === 'it' && e.condition && /^as long as (?:enchanted|equipped) (?:creature|permanent|artifact|land|vehicle) (?:is|has)\b(?! not)[^,]*, (?:it's|it is|it has)\b/i.test(c.trim())) r.scope = { k: 'host' };
@@ -600,6 +608,24 @@ function loseShape(e, a, def) {
     if (m && (!m[1] || KWS.includes(m[1]))) return { scope: { k: 'host' }, dur: { k: 'static' }, sp: { loseAbilities: true, kws: m[1] ? [m[1]] : null, harm: true } };
   }
   if (!s) return null;
+  // T326 (Mercurial Transformation): "Until end of turn, target <permanent> loses all abilities and becomes your choice of a <A> or a
+  // <B>": one shape, the loss and either description (sp.pickOf, chosen as it resolves: effects.js shapeOp, pilot.chooseShapePick);
+  // the data's modal of the two descriptions is this reading's (rdBy)
+  { const m = /^(until end of turn, target [a-z ]+? loses all abilities and becomes) your choice of (an? [a-z0-9 \/]+?) or (an? [a-z0-9 \/]+?)\.?$/.exec(lc(s).trim());
+    const md = m && (a.effects || []).find(x => x && x.op === 'modal' && x.modes && (x.modes.options || []).length === 2);
+    if (m && md) {
+      let ra = null, rb = null;
+      try { ra = readClause(m[1] + ' ' + m[2], quotes, Object.assign({}, e, { becomes: null }), a, def, m[1] + ' ' + m[2]); rb = readClause(m[1] + ' ' + m[3], quotes, Object.assign({}, e, { becomes: null }), a, def, m[1] + ' ' + m[3]); } catch (_) { ra = rb = null; }
+      const ok = r => r && r.sp && r.sp.loseAbilities && r.scope && r.scope.k === 'target' && r.dur && r.dur.k === 'eot' && (r.sp.types || r.sp.subs) && r.sp.pt;
+      if (ok(ra) && ok(rb)) {
+        try { Object.defineProperty(md, 'rdBy', { value: 'change_type', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+        for (const o of md.modes.options) for (const x of [].concat(o)) if (x && OPS.has(x.op)) put(x, { form: 'by', by: 'choice_of', _t: (a.text || '').length });
+        const desc = x => x.replace(/^an? /, '');
+        const ptOf = (r, w) => { const q = /\bbase power and toughness (\d+)\/(\d+)$/.exec(w); return q ? Object.assign({}, r.sp, { pt: { p: +q[1], t: +q[2] } }) : null; };   // (each its own size: the data's first set_pt is not the second's)
+        const sa = ptOf(ra, m[2]), sb = ptOf(rb, m[3]);
+        if (sa && sb) return { scope: ra.scope, dur: ra.dur, sp: Object.assign({}, sa, { harm: true, pickOf: [Object.assign({}, sa, { label: desc(m[2]) }), Object.assign({}, sb, { label: desc(m[3]) })] }) };
+      }
+    } }
   readAbility(a, def);
   const sib = []; walk(a.effects, x => { if (x !== e && OPS.has(x.op) && x.rd && x.rd.form === 'shape' && x.rd.sp.loseAbilities) sib.push(x); });
   if (sib.length) return { part: true };
@@ -682,4 +708,10 @@ function lostAddition(a) {
   delete e.rd;   // read again with the card (its duration: a permanent's static)
   return b;
 }
-module.exports = { enteringBecomes, lostAddition, loseShape, parse, read, of, readClause, sentences, describe, subKind, BASIC, LAND_SUBS, ART_SUBS, ENCH_SUBS, KWS };
+/** T326 (Foraging Wickermaw): a mana ability whose only mana is "Add one mana of any color." followed by "becomes that color". */
+function manaColourOf(a) {
+  if (!a || a.kind !== 'mana') return false;
+  const adds = (a.effects || []).filter(x => x && x.op === 'add_mana');
+  return adds.length === 1 && /\badd one mana of any colou?r\. this (?:creature|artifact|permanent) becomes that colou?r until end of turn\b/i.test(String(a.text || ''));
+}
+module.exports = { manaColourOf, enteringBecomes, lostAddition, loseShape, parse, read, of, readClause, sentences, describe, subKind, BASIC, LAND_SUBS, ART_SUBS, ENCH_SUBS, KWS };

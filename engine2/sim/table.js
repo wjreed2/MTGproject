@@ -738,9 +738,10 @@ class Table {
   /** T238: generic mana seat `g` pays more to activate ability `a` (read/restriction.js act_tax: Suppression Field, Tithe Taker
    *  during its controller's turn). Every form read spares mana abilities (605.1a). */
   actTax(g, a, obj) {
-    if (!a || require('./cards').isManaAbility(a)) return 0;
+    if (!a) return 0;
+    const mana = require('./cards').isManaAbility(a);
     let n = 0;
-    for (const { l, s, o } of this.locksOn(g)) { if (l.kind !== 'act_tax' || (l.onTurn === 'lock' && this.active !== s)) continue;
+    for (const { l, s, o } of this.locksOn(g)) { if (l.kind !== 'act_tax' || (l.onTurn === 'lock' && this.active !== s) || (mana && !l.mana)) continue;   // (T326 Skyseer's Chariot: l.mana reaches mana abilities)
       if (l.chosenName && !(obj && o && o.chosenName && obj.def.name === o.chosenName)) continue;   // T326 (Anointed Peacekeeper): sources with the chosen name only
       n += l.n; }
     return n;
@@ -821,11 +822,11 @@ class Table {
    * one, else whenever it can) or the creature does not block; what that leaves illegal is taken out too. The plan kept.
    */
   payBlockSelfTax(dg, ag, plan) {
-    const all = [...new Set([].concat(...plan.map(p => p[1])))].filter(b => RS.selfTaxOf(b.def, 'blk', b) > 0);
+    const all = [...new Set([].concat(...plan.map(p => p[1])))].filter(b => RS.selfTaxOf(b.def, 'blk', b) + this.hostTaxOf(b, 'blk') > 0);
     if (!all.length) return plan;
     const drop = new Set();
     for (const b of all) {
-      const n = RS.selfTaxOf(b.def, 'blk', b), pp = planPayment({ generic: n, pips: [] }, dg.you.pool, dg.sourcesFor(null).filter(x => x.obj !== b));
+      const n = RS.selfTaxOf(b.def, 'blk', b) + this.hostTaxOf(b, 'blk'), pp = planPayment({ generic: n, pips: [] }, dg.you.pool, dg.sourcesFor(null).filter(x => x.obj !== b));
       const want = pp && (dg.pilot.payBlockSelfTax ? dg.pilot.payBlockSelfTax(dg, b, n) !== false : true);
       if (!want) { drop.add(b); dg.note(`  ${b.def.name} does not block: {${n}} not paid (its own rule)`); continue; }
       dg.pay(pp); dg.dirty(); dg.note(`  pay {${n}} to block with ${b.def.name} (its own rule)`);
@@ -836,6 +837,29 @@ class Table {
       out = out.map(([a, bl]) => [a, bl.filter(b => b !== x.b)]).filter(([a, bl]) => bl.length && !this.blockSetWhy(ag, a, bl));
     }
     return out;
+  }
+  /** T326 (Oppressive Rays; read/restriction.js 'host_tax'): what an Aura on creature `a` makes its controller pay to attack
+   *  (`what` 'atk') or block ('blk') with it, 0 for none. */
+  hostTaxOf(a, what) {
+    let n = 0;
+    for (const s of this.games) if (!s.eliminated) for (const o of s.bf) if (o.attachedTo === a && !o.neutered && !o.phasedOut)
+      for (const ab of (o.def.abilities || [])) if (ab && ab.kind === 'static') for (const e of ab.effects || []) if (e && e.op === 'restriction') { const rd = RS.of(e, ab, 'static'); if (rd && rd.form === 'host_tax' && rd.hostTax[what]) n += rd.hostTax.n; }
+    return n;
+  }
+  /** T326 (Skyseer's Chariot): the tax on `obj`'s mana abilities seat `g` pays (act_tax locks that reach mana abilities, l.mana). */
+  manaActTax(g, obj) {
+    let n = 0;
+    for (const { l, s, o } of this.locksOn(g)) { if (l.kind !== 'act_tax' || !l.mana || (l.onTurn === 'lock' && this.active !== s)) continue;
+      if (l.chosenName && !(obj && o && o.chosenName && obj.def.name === o.chosenName)) continue;
+      n += l.n; }
+    return n;
+  }
+  /** T326 (Oppressive Rays; read/cost.js scope 'enchanted_act'): generic mana more to activate any ability of `obj`, mana ones too. */
+  hostActTax(obj) {
+    let n = 0;
+    for (const s of this.games) if (!s.eliminated) for (const o of s.bf) if (o.attachedTo === obj && !o.neutered && !o.phasedOut)
+      for (const ab of (o.def.abilities || [])) if (ab && ab.kind === 'static') for (const e of ab.effects || []) if (e && e.op === 'cost_increase' && e.rd && e.rd.scope === 'enchanted_act') n += e.rd.n;
+    return n;
   }
   /** e2 (Awesome Presence; read/restriction.js 'blocked_tax'): the mana per blocker to block attacker `a`, and what asks it. */
   blockedTaxOf(a) {
@@ -905,7 +929,7 @@ class Table {
       // T113: a creature attacking a battle is not attacking its protector (a tax on attacking a player does not apply)
       const w = g.walkerPlan && g.walkerPlan.get(a), p = g.attackPlan && g.attackPlan.get(a), n = p && !(w && w.def.types.has('battle')) ? this.attackTax(g, p.game) : 0;
       // T155: the creature's own "can't attack unless you pay {N} [for each +1/+1 counter on it]" (read/restriction.js selfTaxOf)
-      const self = p ? RS.selfTaxOf(a.def, 'atk', a) : 0;
+      const self = p ? RS.selfTaxOf(a.def, 'atk', a) + this.hostTaxOf(a, 'atk') : 0;   // (T326: an Aura's on it too, Oppressive Rays)
       if (!n && !self) { out.push(a); continue; }
       const srcs = g.sourcesFor(null).filter(x => x.obj !== a), withSelf = c => c && self ? Object.assign({}, c, { generic: (c.generic || 0) + self }) : c;
       const cost = withSelf(n ? g.phyChoice(this.attackTaxCost(g, p.game), a, c => planPayment(withSelf(c), g.you.pool, srcs)) : { generic: 0, pips: [] });
@@ -1022,7 +1046,7 @@ class Table {
           // 307.1 / 304.1 / 702.8a: a priority response is a cast at instant speed; a sorcery-speed spell (not an instant,
           // no flash, no permission like Vedalken Orrery) only in its controller's own main phase with an empty stack. (The
           // person's choices come checked by live/legal.js, as info.liveAct: cycling a sorcery card is not a cast.)
-          if (!act.rec && !(act.info && act.info.liveAct) && act.obj && act.obj.def && !(act.obj.def.types.has('instant') || RKW.hasFlash(act.obj.def) || (v.flashOk && v.flashOk(act.obj.def, act.obj)) || v.sorceryOk())) {
+          if (!act.rec && !(act.info && act.info.liveAct) && act.obj && act.obj.def && !(act.obj.def.types.has('instant') || RKW.hasFlash(act.obj.def) || (v.flashOk && v.flashOk(act.obj.def, act.obj, false, act.info && act.info.mode)) || v.sorceryOk())) {
             continue;
           }
           actions++;
@@ -1471,7 +1495,7 @@ class Table {
       // T155: a blocker's own "can't block unless you pay {N} [for each +1/+1 counter on it]" (Qal Sisma Behemoth, Myr Prototype)
       { const kept = this.payBlockSelfTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
       { const kept = this.payBlockedTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
-      for (const [att, legal] of plan) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; b.foughtTurn = this.turnId(); (b.blockingAtts = b.blockingAtts || []).push(att); b.blockSplit = null; } dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
+      for (const [att, legal] of plan) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; b.foughtTurn = this.turnId(); (b.blockingAtts = b.blockingAtts || []).push(att); { const tid = this.turnId(); if (!b.blockedThisTurn || b.blockedThisTurn.turn !== tid) b.blockedThisTurn = { turn: tid, atts: [] }; b.blockedThisTurn.atts.push(att); } b.blockSplit = null; }   /* (T326 Triton Tactics: what it blocked this turn, kept past combat) */ dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
     }
     return out;
   }

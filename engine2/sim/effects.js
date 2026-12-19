@@ -844,6 +844,14 @@ function announce(g, list, ctx) {
         { const nx = es[es.indexOf(e) + 1], one = nx && nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0] : null;
           if (one && e.target && one.target && one.op === e.op && !(one.rd && one.rd.samePick) && /\btarget\b/i.test(String(one.text || nx.text || '')) && nx.condition && RB.insteadOf(nx) && !RB.isOtherwise(nx.condition)
             && /\bkicked\b|additional cost|\bwas paid\b|\bbargained\b|gift was promised|cast using\b/i.test(String(nx.condition.text || '')) && F.condition(g, nx.condition, ctx) === true) { ctx.announced.add(e); continue; } }
+        // T326 (Portal Manipulator): "choose target player and any number of target attacking creatures their opponents control.
+        // Those creatures are now attacking that player.": the AI names an opponent other than one attacking it, so the creatures
+        // attacking it go there (the person is asked, chosenPlayer)
+        if (e && e.op === 'choose' && es[es.indexOf(e) + 1] && es[es.indexOf(e) + 1].op === 'restriction' && (RS.of(es[es.indexOf(e) + 1], { text: ctx.abilityText }, 'triggered') || {}).form === 'now_attacking' && !(ctx.tpPick && ctx.tpPick.has(e))) {
+          chosenPlayer(g, e, ctx, () => { const T = g.table, ats = T ? T.games.filter(h => !h.eliminated && h.combat && h.combat.attackers.some(o => o.attacking && h.attackPlan && h.attackPlan.get(o) && h.attackPlan.get(o).game === g)) : [];
+            const o = g.livingOpps().filter(p => p.game && !ats.includes(p.game) && !p.game.playerHexproof(g)).sort((x, y) => x.game.you.life - y.game.you.life)[0];
+            return o ? { opp: o } : null; });
+        }
         if (e && e.rdCond === 'next_draw') continue;   // T55: the replacement's targets are chosen as it applies, at the draw
         if (e && e.rdCond === 'turn_when') {   // T16: the delayed trigger's own targets are chosen as it triggers (603.7c, 603.3d)
           // …but "Choose target opponent. Whenever … to that player this turn" targets the opponent now, as the spell is cast
@@ -4213,7 +4221,10 @@ const OPS = {
       // T162: "This Aura's controller sacrifices it, then draws two cards" (Soul Ransom): that controller stays "its controller"
       // for the rest of the ability once the source has left (controllerSeat reads ctx.thatController)
       if (rd.who === 'controller' && !ctx.thatController) ctx.thatController = o.home || g;
-      return timed(() => { if (o.zone !== 'battlefield' || (o.moves || 0) !== moves) return false; const h = o.home || g; return can(h, o) && doAll([[h, [o]]]).length > 0; });
+      return timed(() => { if (o.zone !== 'battlefield' || (o.moves || 0) !== moves) return false; const h = o.home || g; if (!can(h, o)) return false;
+        // (T326 Rotisserie Elemental: "Then you may sacrifice it. If you do, …": asked, as the 'that' form asks (rd.may))
+        if (rd.may && !ctx.announcing && ctx.mayYesFor !== e && !(h.pilot.chooseMay ? h.pilot.chooseMay(h, ctx, rd.may.words || e.text || rd.words) : true)) { h.note(`    ${h.name} declines: ${rd.may.words || rd.words}`); return false; }
+        return doAll([[h, [o]]]).length > 0; });
     }
     // ---- an object an anaphor names ----
     if (rd.form === 'that') {
@@ -5108,6 +5119,17 @@ const OPS = {
       for (const h of new Set(now.map(o => o.home || g))) h.tappedNow(now.filter(o => (o.home || g) === h));
       ctx.last = picks;
       return picks.length > 0;
+    }
+    if (rd.form === 'blocked_by_those') {   // T326 (Triton Tactics, read/tap.js): at this turn's next end of combat, the attackers those creatures blocked this turn
+      if (ctx.announcing) return false;
+      const those = ((ctx.aimed && ctx.aimed.length) ? ctx.aimed : g.aimedBy(ctx)).slice(), tid = g.table ? g.table.turnId() : g.turnKey;
+      later(g, ctx, 'combat', () => {
+        const hit = [...new Set(those.flatMap(b => (b.blockedThisTurn && b.blockedThisTurn.turn === tid ? b.blockedThisTurn.atts : [])))].filter(o => o && o.zone === 'battlefield');
+        if (!hit.length) { g.note(`    ${cardName(ctx)}: no creature was blocked by those creatures this turn`); return; }
+        tapUntap(g, e, ctx, rd, hit, 'tap');
+      });
+      if (rd.freeze) ctx.tapFroze = true;   // ("and it doesn't untap …": the delayed tap's own, not the targets' now)
+      return true;
     }
     if (rd.form === 'keep_one') {   // T326 (Regna's Sanction): each such player keeps one untapped (their strongest, the AI's pick), the rest tap
       if (ctx.announcing) return false;
@@ -6893,6 +6915,10 @@ const OPS = {
             : (g.pilot.chooseCards ? g.pilot.chooseCards(g, pool.filter(inLib).length ? pool.filter(inLib) : pool, 1, 'hand') || [] : pool)[0];
           if (!pk) { g.note('    no card in hand to reveal: nothing to search for'); continue; }
           g.revealed([pk], 'hand'); g.note(`    reveals ${pk.def.name} from hand`); env.sameName = nm(pk);
+        } else if (rd.sameRef === 'mine') {   // T326 (Doubling Chant): the names of the searcher's creatures, as many of each as it has
+          env.sameNames = new Set(); env.sameQuota = new Map();
+          for (const o of who.bf) if (o.zone === 'battlefield' && !o.phasedOut && who.isCreature(o)) { const nm = (o.frontDef || o.def).name; env.sameNames.add(nm); env.sameQuota.set(nm, (env.sameQuota.get(nm) || 0) + 1); }
+          if (!env.sameNames.size) { g.note(`    ${who.name} controls no creature: nothing to search for`); continue; }
         } else if (rd.sameRef === 'all') { env.sameNames = new Set(prior.filter(o => o && o.def).map(o => (o.frontDef || o.def).name)); if (!env.sameNames.size) { g.note('    nothing was exiled: nothing to search for'); continue; } }
         else {
           if (!sameRef || !sameRef.def) { g.skip(cardName(ctx), 'search: no "that card" on record for the same name'); continue; }
@@ -6947,7 +6973,8 @@ const OPS = {
       if (rd.find && rd.find.enchantSrc && ctx.src && ctx.src.zone === 'battlefield') { const host = ctx.src, hh = host.home || g; cands = cands.filter(o => o.def.isAura && hh.enchantOk(Object.assign({}, o, { home: g, attachedTo: null, zone: 'stack' }), host, { untargeted: true }) === true); }
       // e2 (Sovereigns of Lost Alara, find.enchantEvt): an Aura the trigger's creature could wear; it gone, none
       if (rd.find && rd.find.enchantEvt) { const host = ctx.evt && ctx.evt.obj, hh = host && (host.home || g); cands = host && host.zone === 'battlefield' ? cands.filter(o => o.def.isAura && hh.enchantOk(Object.assign({}, o, { home: g, attachedTo: null, zone: 'stack' }), host, { untargeted: true }) === true) : []; }
-      let n = rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n === 'amt' ? F.quantity(g, rd.nAmt, ctx, null) : rd.n === 'land_gap_most' ? landGapMost(g, who) : rd.n;
+      if (env.sameQuota) { const left = new Map(env.sameQuota); cands = cands.filter(o => { const k = o.def.name, q = left.get(k) || 0; if (q <= 0) return false; left.set(k, q - 1); return true; }); }   // (T326 Doubling Chant: one per creature of that name)
+      let n = rd.n === 'mine' ? cands.length : rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n === 'amt' ? F.quantity(g, rd.nAmt, ctx, null) : rd.n === 'land_gap_most' ? landGapMost(g, who) : rd.n;
       if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'search: how many'); continue; }
       if (rd.find.diffNames) { const seen = new Set(); cands = cands.filter(o => !seen.has(o.def.name) && seen.add(o.def.name)); }
       if (rd.find.diffPowers) { const seen = new Set(); cands = cands.filter(o => { const p = o.def.basePower; return p != null && !seen.has(p) && !!seen.add(p); }); }   // T326 (Threats Undetected)
@@ -9826,6 +9853,27 @@ const OPS = {
     // T326 (Mizzium Meddler, read/restriction.js retarget_self): "you may change a target of target spell or ability to this
     // creature": the item is the trigger's target, one whose targets this creature could take (retargetAims: the item's own
     // filter, hexproof, 115.7); on resolution the controller may move one of them here (pilot.chooseRetargetSelf; the person is asked)
+    // T326 (Portal Manipulator, read/restriction.js now_attacking): the targets are attacking creatures whose controller is an
+    // opponent of the chosen player (ctx.tpLast); each still attacking keeps attacking, now that player (506.4: no new attack,
+    // no costs, no triggers). The AI aims those attacking it; the person chooses.
+    if (rd.form === 'now_attacking') {
+      const T = g.table; if (!T) return false;
+      const tp = ctx.tpLast, who = tp ? (tp.self ? g : tp.opp && !tp.opp.dead ? tp.opp.game : null) : null;
+      const atk = () => T.games.filter(h => !h.eliminated && h !== who).flatMap(h => h.bf.filter(o => o.attacking && !o.phasedOut && h.isCreature(o)));
+      const objs = chosen(g, e, ctx, () => { if (!who) return []; const c = atk().filter(o => legalTarget(g, o, ctx));
+        if (g.isHuman && g.pilot.chooseCreatures) return (g.pilot.chooseCreatures(g, c, c.length, 'reattack', ctx, 'reattack', { min: 0 }) || []).filter(o => c.includes(o));
+        return c.filter(o => { const ag = o.home || g, at = ag.attackPlan && ag.attackPlan.get(o); return at && at.game === g; }); });
+      if (ctx.announcing) return false;
+      if (!who || who.eliminated) return false;
+      let did = false;
+      for (const o of objs || []) {
+        const ag = o.home || g; if (!o.attacking || o.zone !== 'battlefield' || ag === who || !ag.attackPlan) continue;
+        const p = ag.livingOpps().find(x => x.game === who); if (!p) continue;
+        ag.attackPlan.set(o, p); if (ag.walkerPlan) ag.walkerPlan.delete(o); if (ag.noteDefending) ag.noteDefending(o);
+        g.note(`    ${o.def.name} now attacks ${who.name}`); did = true;
+      }
+      return did;
+    }
     if (rd.form === 'retarget_self') {
       const T = g.table, me = ctx.src; if (!T || !me) return false;
       const optsOf = it => { const as = retargetAims(g, it).filter(a => a.was !== me && a.cands.includes(me)).map(a => Object.assign({}, a, { cands: [me] })); return as.length ? { it, aims: as } : null; };
@@ -11478,6 +11526,16 @@ function shapeOp(g, e, ctx, rdOver) {
     return NaN;
   };
   let one = sp;
+  // T326 (Mercurial Transformation; read/change_type.js loseShape sp.pickOf): "your choice of A or B", chosen as it resolves (608.2d):
+  // the AI shrinks another player's permanent (the smaller) and grows its own (the larger); a person is asked
+  if (sp.pickOf) {
+    const size = x => (x.pt ? (+x.pt.p || 0) + (+x.pt.t || 0) : 0), foreign = objs.some(o => g.isForeign(o));
+    const dflt = sp.pickOf.map((x, i) => [x, i]).sort((p, q) => (foreign ? size(p[0]) - size(q[0]) : size(q[0]) - size(p[0])))[0][1];
+    const k = g.pilot.chooseShapePick ? g.pilot.chooseShapePick(g, src, sp.pickOf.map(x => x.label), objs, dflt) : dflt;
+    const pick = sp.pickOf[sp.pickOf[k] ? k : dflt];
+    one = Object.assign({}, pick); delete one.label;
+    g.note(`    ${cardName(ctx)}: chooses ${pick.label}`);
+  }
   if (sp.chosenLand) { const ty = ctx.chosenLandType; if (!ty) return false; one = Object.assign({}, sp, { subs: { set: [ty], kind: 'land' } }); }   // the type chosen as it resolves
   // P23b: the choice the change names (read/change_type.js): the source's as it entered ('src'), the one this ability made
   // just before ('that': ctx), or one made now as it resolves ('pick', 608.2d; the person is asked through human.js)
@@ -11503,7 +11561,7 @@ function shapeOp(g, e, ctx, rdOver) {
     }
     one = Object.assign({}, one, { chosen: null, chosenC: null, chosenL: null });
   }
-  if (sp.pt) { const p = lock(sp.pt.p), t = lock(sp.pt.t); if (Number.isNaN(p) || Number.isNaN(t)) return skip(g, ctx, e.op + ': amount not read: ' + JSON.stringify(sp.pt)); one = Object.assign({}, one, { pt: { p, t } }); }
+  if (one.pt) { const p = lock(one.pt.p), t = lock(one.pt.t); if (Number.isNaN(p) || Number.isNaN(t)) return skip(g, ctx, e.op + ': amount not read: ' + JSON.stringify(one.pt)); one = Object.assign({}, one, { pt: { p, t } }); }   // (T326: one, the description picked, sp.pickOf)
   const d = rd.dur;
   const until = d.k === 'eot' ? 'eot' : d.k === 'next_turn' ? 'next_turn' : d.k === 'while_src' ? { k: 'while_src', src, entry: (src && src.bfEntries) || 0, home: (src && src.home) || g } : d.k === 'while_counter' ? { k: 'while_counter', kind: d.kind } : d.k === 'while_tapped' ? { k: 'while_tapped', src, entry: (src && src.bfEntries) || 0 } : 'perm';
   if (until.k === 'while_src' && !(src && src.zone === 'battlefield')) return false;

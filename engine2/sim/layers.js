@@ -209,6 +209,11 @@ function defFor(base, st) {
     });
     if (st.named) d.name = st.named;
     if (st.kws.length) { const km = new Map(base.keywords); for (const k of st.kws) if (!km.has(k)) km.set(k, true); Object.defineProperty(d, 'keywords', { value: km, writable: true, enumerable: true, configurable: true }); }
+    // (T326 Goddric, Cloaked Reveler: a keyword the data lists but the card names only in the sentence of this change
+    // (read/keyword.js notPrinted) is the change's own while it applies: Game#chars keeps it)
+    if (st.kws.length && base.rdKw && st.kws.some(k => base.rdKw[k] && base.rdKw[k].notPrinted)) {
+      const rk = Object.assign({}, base.rdKw); for (const k of st.kws) if (rk[k] && rk[k].notPrinted) rk[k] = { param: null, restriction: null, cost: null, n: 1 };
+      Object.defineProperty(d, 'rdKw', { value: rk, writable: true, enumerable: true, configurable: true }); }
   }
   base._shapes.set(st.key, d);
   return d;

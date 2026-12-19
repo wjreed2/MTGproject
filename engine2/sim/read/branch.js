@@ -121,6 +121,9 @@ function turnWhen(once, h, raw) {
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage', 'bounce', 'discard']);   // T55
 const READ = [
+  // T326 (Ashiok, Wicked Manipulator's Nightmares): "if a card was put into exile this turn", the same turn memory as "if one or
+  // more cards were put into exile this turn" (READ_TAIL; Game#move exiledN). Here: a WORDS pattern names "a card … put into".
+  [/^if a card was put into exile this turn$/, () => ({ k: 'turn', what: 'exiled', n: 1 })],
   // e2 (the Cases, 719.3c): "Solved — …": works only while the Case is solved (Game#caseSolve, filter.js case_solved)
   [/^(?:if (?:this case is )?)?solved$/, () => ({ k: 'case_solved' })],
   // T326 (Clara Oswald): "If ~ is your commander": this card is its owner's commander (its object: Game#commander / commander2)

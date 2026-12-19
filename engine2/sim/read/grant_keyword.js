@@ -227,6 +227,8 @@ function read(e, a, def) {
   if ((rd.kw === 'landwalk' || rd.kw === 'protection') && !param && e.condition && new RegExp('^(?:if a creature you control has|the same is true for) ' + rd.kw + '\\.?$', 'i').test(norm(e.condition.text))) { rd.form = 'family'; return (e.rd = rd); }
   // T326 (Traveler's Cloak): "Enchanted creature has landwalk of the chosen type": the land type its source chose as it entered
   // (read/choose.js whose 'walk', obj.chosenLandType; Game grantStatic adds that walk)
+  // T326 (Magnigoth Treefolk): "For each basic land type among lands you control, this creature has landwalk of that type" (Game grantStatic)
+  if (rd.kw === 'landwalk' && kind === 'static' && /^(?:domain — )?for each basic land type among lands you control, (?:this creature|~) has landwalk of that type\.?$/i.test(String(at).trim())) { rd.walkAmong = true; return (e.rd = rd); }
   if (rd.kw === 'landwalk' && (!param || /^(?:the )?chosen type$/i.test(param)) && kind === 'static' && /\bhas landwalk of the chosen type\b/i.test(at)) { rd.walkChosen = true; return (e.rd = rd); }
   if (rd.kw === 'goad') { rd.form = 'goad'; return (e.rd = rd); }
   if (rd.kw === 'regenerate') { rd.form = 'regenerate'; rd.anyPermanent = !!(f && (f.types || []).length && !f.types.some(x => /^creature$/i.test(x))); return (e.rd = rd); }
@@ -249,6 +251,8 @@ function read(e, a, def) {
   }
   // "You … have protection from the chosen card type" (Serra's Emissary): the player (Game#playerProtFrom), a static
   if (rd.kw === 'protection' && kind === 'static' && who === 'you' && !f && /^you\b/i.test(text || at)) {
+    // T326 (Runed Halo): "You have protection from the chosen card name": the name its source chose as it entered (Game#playerProtFrom)
+    if (/^you have protection from the chosen (?:card )?name\.?$/i.test(String(text || at).trim()) && def && /\bas [^,]+ enters, choose a card name\b/i.test(def.text || '')) { rd.form = 'player_prot'; rd.protChosenName = true; return (e.rd = rd); }
     const q = protQuality(param || (/protection (from [^.;]+)/i.exec(text || at) || [])[1] || '');
     if (!q || q.protChoose) { rd.unread = 'player protection quality not read: ' + (param || text || at); return (e.rd = rd); }
     rd.form = 'player_prot'; Object.assign(rd, q); return (e.rd = rd);
@@ -317,7 +321,10 @@ function read(e, a, def) {
       if (cond && !/^(?:as long as|if)\s/i.test(cond.trim())) cond = null;                 // (the data sometimes repeats the sentence as its "condition")
       rd.form = 'self_flash'; rd.cond = cond ? cond.trim().replace(/^(?:as long as|if)\s+/i, 'if ').replace(/[.,]\s*$/, '').toLowerCase() : null; rd.sacLate = /any time a sorcery couldn.?t have been cast/.test((def && def.text ? String(def.text) : at).toLowerCase());
       // conditions that turn on things the game does not track (a crime is tracked: Game crimeKey, filter turn crime): a cost paid as it is cast, teamwork, being attacked
-      if (rd.cond && /\bif you pay\b|teamwork|is attacking you/.test(rd.cond)) rd.unread = 'granted flash: its condition is not tracked: ' + rd.cond;
+      if (rd.cond && (/\bif you pay\b|teamwork/.test(rd.cond) || (/is attacking you/.test(rd.cond) && !require('./branch').isRead({ text: rd.cond })))) rd.unread = 'granted flash: its condition is not tracked: ' + rd.cond;   // (T326 Qasali Ambusher: "a creature is attacking you" is read: filter attacked_you)
+      // "you may cast this creature without paying its mana cost and as though it had flash": the flash only with that free
+      // cast (Game#flashOk `how`; the free cast is the card's free_condition alternative)
+      if (/without paying its mana cost and as though it had flash/.test(la)) rd.freeOnly = true;
       return (e.rd = rd);
     }
     // "The next sorcery spell you cast this turn can be cast as though it had flash" (Quicken, Savage Summoning, Scout's

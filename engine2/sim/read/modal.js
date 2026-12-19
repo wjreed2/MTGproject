@@ -108,7 +108,11 @@ function readHead(head, n) {
   if (m) { if (m[1] !== 'an') return { unread: head, part: 'modal: ' + m[1] + ' opponent chooses' }; out.chooser = 'opponent'; h = 'choose ' + m[2]; }
   // sentences after the count: "You may choose the same mode more than once." / "If …, choose both instead." / "Activate only …"
   const ss = h.replace(/^choose\s+/, '').split(/\.\s+/).map(s => s.trim()).filter(Boolean);
-  const c = count((ss[0] || '').replace(/\s*[—–]$/, ''), n);
+  // T326 (Glorfindel, Dauntless Rescuer): "choose one and Glorfindel gets +1/+1 until end of turn": the pump is the data's own
+  // effect beside the modal (read/pump.js); the count is the words before it
+  let c0 = (ss[0] || '').replace(/\s*[—–]$/, '');
+  { const am = /^(.+?) and [a-z0-9 ,'-]+ gets [+-]\d+\/[+-]\d+ until end of turn$/.exec(c0); if (am && count(am[1], n)) { c0 = am[1]; out.andPump = true; } }
+  const c = count(c0, n);
   if (!c) return { unread: head };
   Object.assign(out, c);
   for (const s of ss.slice(1)) {

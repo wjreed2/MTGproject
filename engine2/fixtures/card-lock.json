@@ -1853,8 +1853,7 @@
      "the deck check never saw this work: Neurotraumal Rod — Whenever a creature attacks you, it gets -1/-0 until end of turn."
     ],
     "Hierophant Bio-Titan": [
-     "the engine can't yet do: Frenzied Metabolism — As an additional cost to cast this spell, you may remove any number of +1/+1 counters from among creatures you control.",
-     "the engine can't yet do: Titanic — This creature can't be blocked by creatures with power 2 or less."
+     "the engine can't yet do: Frenzied Metabolism — As an additional cost to cast this spell, you may remove any number of +1/+1 counters from among creatures you control."
     ],
     "Lictor": [
      "the deck check never saw this work: Pheromone Trail — When this creature enters, if a creature entered the battlefield under an opponent's control this turn, create a 3/3 green Tyranid Warrior creature token with trample."
@@ -2144,9 +2143,6 @@
     "Firion, Wild Rose Warrior": [
      "the engine can't yet do: Whenever a nontoken Equipment you control enters, create a token that's a copy of it, except it has \"This Equipment's equip abilities cost {2} less to activate.\" Sacrifice that token at the beginning of the next upkeep."
     ],
-    "Foraging Wickermaw": [
-     "the engine can't yet do: {1}: Add one mana of any color."
-    ],
     "Gornog, the Red Reaper": [
      "the deck check never saw this work: Whenever one or more Warriors you control attack a player, target creature that player controls becomes a Coward.",
      "the engine can't yet do: Whenever one or more Warriors you control attack a player, target creature that player controls becomes a Coward."
@@ -2210,9 +2206,6 @@
     ],
     "Dauthi Voidwalker": [
      "the deck check never saw this work: {T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it."
-    ],
-    "Foraging Wickermaw": [
-     "the engine can't yet do: {1}: Add one mana of any color."
     ],
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."

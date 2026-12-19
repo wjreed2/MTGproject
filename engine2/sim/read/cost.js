@@ -1010,6 +1010,10 @@ function readIncrease(e, a, def) {
   // may not target what it names (Game#activate obj.abTargetAvoid, filter.js matches)
   { const q = a.kind === 'static' && ABILITY_TAX.exec(trim(at || text)), aim = q && aimOf(q[1], def);
     if (aim) return { scope: 'target', who: 'opp', aim, n: +q[2], life: 0, kind: null, ability: true }; }
+  // T326 (Oppressive Rays): "Activated abilities of enchanted creature cost {3} more to activate", mana abilities too (no "unless
+  // they're mana abilities"): Table#hostActTax, charged by Game#activatable and as mana put in by Game#sources
+  { const q = a.kind === 'static' && /^activated abilities of enchanted creature cost \{(\d+)\} more to activate\.?$/i.exec(trim(at || text));
+    if (q) return { scope: 'enchanted_act', n: +q[1] }; }
   // T238: an ability tax in the same words is read only as a lock (act_tax, Table#actTax): Tithe Taker's second half
   if (/\babilities\b[^.]*\bmore to activate\b/i.test(at || text) && !locks.some(l => l.kind === 'act_tax')) return { unread: 'ability cost increase: ' + (at || text).slice(0, 160) };
   if (locks.some(l => l.kind === 'spell_tax' || l.kind === 'act_tax' || l.kind === 'spell_floor')) return { scope: 'tax', by: 'restriction' };   // Thalia, Thorn of Amethyst: Table#spellTax (T238: Suppression Field Table#actTax, Trinisphere Table#spellFloor)
@@ -1101,8 +1105,22 @@ function onceTurnCond(e, r) {
   const rd = { k: 'your_turn' };
   try { Object.defineProperty(rd, '_key', { value: String(c.text), enumerable: false }); c.rd = rd; } catch (_) { /* frozen */ }
 }
+// T326 (Bayou Groff): "As an additional cost to cast this spell, sacrifice a creature or pay {3}." with only its pieces in the
+// additional costs ("sacrifice a creature", "pay {3}") and the whole line among the restrictions: the pieces are that one "or" line
+// (the first takes the line's words; mergeOr then makes one entry per alternative)
+function orFromLine(def) {
+  const list = def.additional || []; if (list.length < 2 || list.some(x => x.alt || x.kind === 'kicker')) return;
+  const norm = x => trim(x).replace(/\.$/, '').toLowerCase();
+  for (const r of def.restrictions || []) {
+    const t = norm(r && r.text); if (!ADD_HEAD.test(t)) continue;
+    const tail = t.replace(ADD_HEAD, '');
+    if (list.map(x => norm(x.text)).join(' or ') !== tail || !orAlts(r.text)) continue;
+    list[0].text = r.text; list[1].text = 'or ' + list[1].text; return;
+  }
+}
 function parse(def) {
   if (!def) return;
+  orFromLine(def);
   mergeOr(def);
   for (const ac of def.additional || []) additional(ac, def);
   for (const al of def.alternative || []) alternative(al, def);

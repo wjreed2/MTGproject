@@ -2584,6 +2584,8 @@ function makePilot(options) {
     /** One keyword of a choice ("your choice of vigilance, lifelink, or indestructible"): the first of a fixed preference. */
     /** 616.1 (P14): the order of the life replacements that apply to this player; `outs` the different results ({ on, n, path }), `best` the one best for its life total. */
     chooseLifeOrder(g, outs, best) { return best; },
+    /** T326 (Mercurial Transformation): which of a shape's descriptions ("your choice of a blue Frog … or a blue Octopus …"): the default. */
+    chooseShapePick(g, src, labels, targets, dflt) { return dflt; },
     chooseKeyword(g, src, opts, targets) {
       const PREF = ['indestructible', 'double strike', 'protection', 'hexproof', 'first strike', 'deathtouch', 'flying', 'menace', 'trample', 'shadow', 'lifelink', 'haste', 'vigilance', 'reach'];
       const rank = o => { const i = PREF.findIndex(k => o === k || o.startsWith(k + ' ')); return i < 0 ? 99 : i; };

@@ -1183,6 +1183,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'unspent') return (g.you.pool || []).length;   // T326 batch 11 (Glissa Sunseeker)
   if (r.what === 't274') return amount274(g, r, ctx);
   if (r.what === 'ownExGy' && r.kinds) return g.you.graveyard.concat(g.you.exile.filter(o => !o.stolen)).filter(o => { const d = o.frontDef || o.def; return r.kinds.some(k => d.types.has(k)) || (r.adventure && (o.def.layout === 'adventure' || d.layout === 'adventure')); }).length;   // T326 (Candlekeep Inspiration)
+  if (r.what === 'ownExGy' && r.exMv) return g.you.exile.filter(o => !o.stolen && !(o.home && o.home !== g)).reduce((n, o) => n + (o.exiledFaceDown ? 0 : (o.def.mv || 0)), 0);   // T326 (Ashiok, Wicked Manipulator)
   if (r.what === 'ownExGy' && r.foretold) return g.you.exile.filter(o => !o.stolen && !!o.foretold).length;   // T326 (Niko Defies Destiny)
   if (r.what === 'ownExGy') return g.you.graveyard.concat(g.you.exile.filter(o => !o.stolen)).filter(o => { const d = o.frontDef || o.def; if (r.type) return d.types.has(r.type); return (r.sub && (d.subLc || []).includes(r.sub)) || (r.name && String(d.name).toLowerCase() === r.name); }).length;   // T212
   if (r.what === 'lastIn') return ((ctx && ctx.last) || []).filter(o => o && o.zone === r.zone).length;   // T212 (Elixir)
@@ -1207,6 +1208,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'coinWins') return ctx && ctx.coinWins != null ? ctx.coinWins : null;   // T326 (Goblin Traprunner: effects.js create_token)
   if (r.what === 'ownExGy') { const mine = o => !o.stolen && !(o.home && o.home !== g); return g.you.exile.concat(g.you.graveyard).filter(o => mine(o) && r.kinds.some(k => o.def.types.has(k))).length; }   // T326 (Beacon Bolt)
   if (r.what === 'cursesOnEnch') { const pl = src && src.enchantsPlayer; if (!pl) return 0; const all = g.table ? g.table.games.flatMap(v => v.bf) : g.bf; return all.filter(o => o.enchantsPlayer === pl && (o.def.subLc || []).includes('curse')).length; }   // T326 (Curse of Surveillance)
+  if (r.what === 'craftPow') { const o = ctx && ctx.src; return o ? (o.craftedWith || []).filter(c => c && c.zone === 'exile').reduce((t, c) => t + (+c.def.basePower || 0), 0) : 0; }   // T326 (Mastercraft Raptor)
   if (r.what === 'kwAmong') return r.kws.filter(k => g.bf.some(o => o.zone === 'battlefield' && g.isCreature(o) && g.hasKw(o, k))).length;   // T326 (Odric, Blood-Cursed)
   if (r.what === 'colourPairs') { const ps = new Set(); for (const o of g.bf) { const cs = [...new Set(g.chars(o).colors || o.def.colors || [])]; if (cs.length === 2) ps.add(cs.sort().join('')); } return ps.size; }   // T326 (Niv-Mizzet, Guildpact)
   if (r.what === 'madeByYes') { if (!ctx || !ctx.madeBy) return null; let k = 0; for (const v of ctx.madeBy.values()) if (v) k++; return k; }   // e2 (Wernog)

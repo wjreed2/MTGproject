@@ -151,6 +151,8 @@ const LOCKS = [
   // e2 (Curse of Silence): "Spells with the chosen name enchanted player casts cost {2} more to cast.": the enchanted player only (Table#locksOn enchanted)
   [/(?:^|\n)spells with the chosen name enchanted player casts cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], chosenName: true, enchanted: true })],
   [/(?:^|\n)activated abilities of sources with the chosen name cost \{(\d+)\} more to activate unless they'?re mana abilities\.?(?:$|\n)/i, m => ({ kind: 'act_tax', n: +m[1], nonmana: true, all: true, chosenName: true })],
+  // T326 (Skyseer's Chariot): the same with no "unless they're mana abilities": mana abilities too (Table#actTax / #manaActTax)
+  [/(?:^|\n)activated abilities of sources with the chosen name cost \{(\d+)\} more to activate\.?(?:$|\n)/i, m => ({ kind: 'act_tax', n: +m[1], mana: true, all: true, chosenName: true })],
   [/(?:^|\n)((?:[a-z]+(?:,? and [a-z]+)? )?)spells your opponents cast cost \{(\d+)\} more/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]) })],
   // T215: "Spells with the chosen name cost {N} more to cast" (Disruptor Flute): every player's, the name its permanent chose
   // as it entered (o.chosenName, read/choose.js; Table#spellTax)
@@ -490,7 +492,11 @@ function kwsFor(e, a) {
     // P54c lures (509.1c): "All creatures able to block target creature this turn do so" (Roar of Challenge, Bloodscent: either
     // kind) and "<it> must be blocked [this turn] if able" (Irresistible Prey, Enlarge) on what they name: the pseudo-keywords
     // lure_all / lure_one Table#lures reads.
-    case 'must_be_blocked': return lureKw(t);
+    case 'must_be_blocked': if (lureKw(t)) return lureKw(t);
+      // T326 (Glorfindel, Dauntless Rescuer): a mode of the card itself with no words of its own in the data ("• Glorfindel must
+      // be blocked this turn if able."): the bullet line naming it, on the source (or_self)
+      if (!lc(e.text).trim() && e.target && e.target.object && e.target.object.or_self && /(?:^|\n)\s*•\s*[a-z0-9 ,'-]+ must be blocked this turn if able\.?\s*(?:\n|$)/.test(t)) return ['lure_one'];
+      return null;
     // The IR keeps only the tail of "Equipped creature can't be blocked except by Walls." (Prowler's Helm): the ability text.
     case 'loses_abilities': { const l = loseKws(t, LOSE_ST); return l && !/\buntil\b|\bthis turn\b/.test(t) ? l.map(x => 'lose:' + x) : null; }
     case 'blocked_only_by': { const b = blockLimit(t) || (a && a.text && !/"[^"]*can'?t be blocked/i.test(a.text) ? blockLimit(a.text) : null); return b ? [b] : null; }
@@ -988,6 +994,9 @@ function read(e, a, def, where) {
   // T326 (Mizzium Meddler): "you may change a target of target spell or ability to this creature" (115.7: one target of that item
   // moves to this creature, if it could take it): effects.js restriction retargetSelf
   if (/^you may change a target of target spell or ability to (?:this creature|~)\.?$/.test(lc(e.text).trim())) { rd.form = 'retarget_self'; return (e.rd = rd); }
+  // T326 (Portal Manipulator): "choose target player and any number of target attacking creatures their opponents control. Those
+  // creatures are now attacking that player." (506.4: reselected, not declared again): effects.js restriction nowAttacking
+  if (/^those creatures are now attacking that player\.?$/.test(lc(e.text).trim()) && /\bchoose target player and any number of target attacking creatures their opponents control\. those creatures are now attacking that player\b/.test(lc(at))) { rd.form = 'now_attacking'; return (e.rd = rd); }
   // T326 (Divine Intervention): "the game is a draw" (104.4a: effects.js Table#drawGame)
   if (/^the game is a draw\.?$/.test(lc(e.text).trim())) { rd.form = 'draw_game'; return (e.rd = rd); }
   // P54b: "Tap target permanent. Its activated abilities can't be activated" / "detain target creature" (two effects, one
@@ -1113,6 +1122,10 @@ function read(e, a, def, where) {
   // (Awesome Presence): a cost to block that one creature (509.1d), per blocker; not unblockable (Table#payBlockedTax)
   if (where === 'static' && rd.k === 'cant_be_blocked') { const m = /^(enchanted creature|equipped creature|~|this creature) can'?t be blocked unless defending player pays \{(\d+)\} for each creature they control that'?s blocking it\.?$/.exec(lc(at).trim());
     if (m) { delete rd.unread; rd.form = 'blocked_tax'; rd.n = +m[2]; rd.who = /^enchanted/.test(m[1]) ? 'enchanted' : /^equipped/.test(m[1]) ? 'equipped' : 'self'; rd.kws = null; rd.st = null; rd.condRead = true; } }
+  // T326 (Oppressive Rays): "Enchanted creature can't attack or block unless its controller pays {3}": a cost to attack (508.1d)
+  // or block (509.1d) with that creature, not a ban: rd.hostTax, charged by Table#hostTaxOf at Table#payAttackTax / payBlockSelfTax
+  if (where === 'static' && /^cant_(?:attack|block|attack_or_block)$/.test(rd.k || '')) { const m = /^enchanted creature can'?t (attack or block|attack|block) unless its controller pays \{(\d+)\}\.?$/.exec(lc(at).trim());
+    if (m) { delete rd.unread; rd.form = 'host_tax'; rd.hostTax = { n: +m[2], atk: /attack/.test(m[1]), blk: /block/.test(m[1]) }; rd.kws = null; rd.st = null; rd.condRead = true; } }
   if (!rd.form && /\bgain control of all creatures target opponent controls until end of turn\b/i.test(at)) {
     const w = lc(e.text).trim().replace(/\.$/, '');
     if (w === "you can't attack that player this turn") { delete rd.unread; rd.form = 'no_attack_that'; }
@@ -1551,7 +1564,8 @@ function addlCopy(text, def) {
   const norm = x => lc(x).trim().replace(/\.$/, '').trim();
   const whole = norm(text), tail = whole.replace(/^as an additional cost to cast this spell,\s*/, '');
   const acs = (def && def.additional || []).map(ac => norm(ac.text));
-  return acs.some(a => a === whole || (!!a && a === tail)) || (acs.length > 1 && acs.join(' and ') === tail);   // Ruthless Disposal: "discard a card and sacrifice a creature", two entries
+  return acs.some(a => a === whole || (!!a && a === tail)) || (acs.length > 1 && acs.join(' and ') === tail)   // Ruthless Disposal: "discard a card and sacrifice a creature", two entries
+    || (acs.length > 1 && acs.join(' or ') === tail);   // T326 (Bayou Groff): "sacrifice a creature or pay {3}", its pieces (read/cost.js orFromLine)
 }
 function onlyIfCard(r, def) {
   const text = String(r.text || '');
@@ -2022,6 +2036,9 @@ function otherCard(r, def) {
   // An activated ability with X in its cost: Game#activatable never takes X = 0 for a mana X or "sacrifice X" cost (the
   // person's offer starts at 1 too), so the line is the ability's own ('by' activated). Exile-X-from-graveyard costs, whose
   // X may be 0, and anything else stay unread.
+  // T326 (Light Up the Night): "If you cast this spell this way, X can't be 0." after a flashback cost with an X part ("Remove X
+  // loyalty counters …", "Exile X cards …"): the least X of that way (xAltMinOf; Game#optPartsOk, Game#cast)
+  if (/^if you cast this spell this way, x can'?t be 0$/.test(t) && /(?:^|\n)flashback\s*[—–-][^\n]*\b(?:remove|exile) x\b/i.test(String(def && (def.text || def.oracle_text) || ''))) return { form: 'x_min_alt', xMin: 1, mode: 'flashback' };
   if (/^x can'?t be 0$/.test(t)) {
     if (def && def.cost && def.cost.x) return { form: 'x_min', xMin: 1 };
     // "Suspend X—{X}…. X can't be 0." (Aeon Chronicler): the suspend keyword's own (read/keyword.js xMin; Game#castable takes X ≥ 1)
@@ -2078,6 +2095,8 @@ function noCopyOf(it) {
   const abText = it.kind === 'ability' && it.ctx && it.ctx.rec && it.ctx.rec.a ? lc(it.ctx.rec.a.text) : null;
   return (d.restrictions || []).some(r => r && (r.kind || 'other') === 'other' && (x => x.form === 'no_copy' && (x.what === 'spell' ? it.kind === 'spell' : it.kind === 'ability' && abText === x.abText))(cardRead(r, d)));
 }
+/** T326: the least X of an alternative way's X part ("If you cast this spell this way, X can't be 0", Light Up the Night), by mode. */
+function xAltMinOf(def, mode) { return (def && def.restrictions || []).some(r => r && (r.kind || 'other') === 'other' && (cardRead(r, def) || {}).form === 'x_min_alt' && cardRead(r, def).mode === mode) ? 1 : 0; }
 function xMinOf(def) { return (def && def.restrictions || []).some(r => r && (r.kind || 'other') === 'other' && cardRead(r, def).form === 'x_min') ? 1 : 0; }
 /** A static ability that is only a printed self-lure, "All creatures able to block this creature do so." (Nath's Elite): the data
  *  files it as a must_block restriction effect; cards.js moves it to the card's restrictions (mblkCard reads it). */
@@ -2288,7 +2307,7 @@ function parse(def) {
   // Every block requirement the card has is a must_block read here (the rest stay a recorded gap).
   if (def.rdr.blockReq) {
     let all = true, any = false;
-    const look = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'restriction' && /if able|do so|must be blocked/i.test((e.text || '') + ' ' + ((e.rd && e.rd.key) || ''))) { any = true; if (!(e.rd && e.rd.form === 'block_req' && !e.rd.unread) && !(e.rd && e.rd.kws && e.rd.kws.some(k => /^lure_/.test(k))) && !(e.rd && e.rd.kws && e.rd.kws.includes('must_block') && !/\bblocks? (it|that|this creature)\b|do so|must be blocked/i.test(e.rd.key))) all = false; } look(e.sub); look([].concat(e.then || [])); look([].concat(e.else || [])); if (e.modes && e.modes.options) for (const o of e.modes.options) look([].concat(o)); } };   // (T306: a mode's requirement too, You've Been Caught Stealing)
+    const look = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'restriction' && /if able|do so|must be blocked/i.test((e.text || '') + ' ' + ((e.rd && e.rd.key) || '')) && !(e.rd && !e.rd.unread && e.rd.kws && e.rd.kws.length && e.rd.kws.every(k => /^blim:/.test(k)) && !/if able|do so|must be blocked/i.test(e.text || ''))) {   /* (T326 Glorfindel: a block limit beside a lure mode, the key holding the ability's words, is no requirement) */ any = true; if (!(e.rd && e.rd.form === 'block_req' && !e.rd.unread) && !(e.rd && e.rd.kws && e.rd.kws.some(k => /^lure_/.test(k))) && !(e.rd && e.rd.kws && e.rd.kws.includes('must_block') && !/\bblocks? (it|that|this creature)\b|do so|must be blocked/i.test(e.rd.key))) all = false; } look(e.sub); look([].concat(e.then || [])); look([].concat(e.else || [])); if (e.modes && e.modes.options) for (const o of e.modes.options) look([].concat(o)); } };   // (T306: a mode's requirement too, You've Been Caught Stealing)
     for (const a of def.abilities || []) look(a && a.effects);
     def.rdr.blockReqRead = any && all;
     // P44d: the card's own block requirement / lure, read from its card-level entry (rd.mblk / rd.must.block; Table#declareBlocks)
@@ -2310,4 +2329,4 @@ function notLegendTok(def) {
   const v = new RegExp('(?:^|\\n)(?:' + nm + '|this creature|~) isn\'?t legendary if it\'?s a token\\.?(?:\\n|$)', 'i').test(String(def.faceText || def.text || ''));
   Object.defineProperty(def, '_nlt', { value: v, writable: true, configurable: true, enumerable: false }); return v;
 }
-module.exports = { MB_DIR, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

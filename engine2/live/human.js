@@ -799,7 +799,7 @@ function makeHumanPilot(D) {
     chooseDamageAmount(g, ctx, w) { return D.askNumber({ what: 'damage_amount', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': h' : 'H'}ow much damage${w && w.targets && w.targets[0] ? ' (to you and ' + w.targets[0].def.name + ')' : ''}?`, min: 0, max: Math.max(0, 999), dflt: ai.chooseDamageAmount(g, ctx, w) }); },
     chooseLoyaltyX(g, obj, rec, max) { return D.askNumber({ what: 'loyalty_x', card: obj, text: `${obj.def.name}: remove how many loyalty counters (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, ai.chooseLoyaltyX ? ai.chooseLoyaltyX(g, obj, rec, max) : 0) }); },   // T21: "−X"
     chooseEnergyX(g, obj, max, dflt) { return D.askNumber({ what: 'energy_x', card: obj, text: `${obj.def.name}: pay how much energy (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, dflt) }); },
-    chooseSpellCostX(g, obj, verb, max, dflt) { const w = { discard: 'discard how many cards', exile_gy: 'exile how many cards from your graveyard', return: 'return how many to hand', sacrifice: 'sacrifice how many' }[verb] || 'X'; return D.askNumber({ what: 'cost_x', card: obj, text: `${obj.def.name}: ${w} (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, dflt) }); },
+    chooseSpellCostX(g, obj, verb, max, dflt) { const w = { discard: 'discard how many cards', exile_gy: 'exile how many cards from your graveyard', return: 'return how many to hand', sacrifice: 'sacrifice how many', remove_loyalty: 'remove how many loyalty counters from among your planeswalkers' }[verb] || 'X'; return D.askNumber({ what: 'cost_x', card: obj, text: `${obj.def.name}: ${w} (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, dflt) }); },
     chooseDiscardX(g, obj, max, dflt) { return D.askNumber({ what: 'discard_x', card: obj, text: `${obj.def.name}: discard how many cards (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, dflt) }); },
     chooseRevealX(g, obj, max, dflt) { return D.askNumber({ what: 'reveal_x', card: obj, text: `${obj.def.name}: reveal how many cards from your hand (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, dflt) }); },
     chooseDiscardMvX(g, obj, mvs, dflt) { const v = D.askNumber({ what: 'discard_mv_x', card: obj, text: `${obj.def.name}: X (the mana value of the card you discard: ${mvs.slice().sort((p, q) => p - q).join(', ')})?`, min: Math.min(...mvs), max: Math.max(...mvs), dflt }); return mvs.includes(v) ? v : dflt; },
@@ -1474,6 +1474,9 @@ function makeHumanPilot(D) {
       const opts = outs.map(o => `${o.path.join(', then ')}: ${o.on === 'gain' ? 'gain' : 'lose'} ${o.n} life`);
       const i = D.pickOne({ what: 'life_order', card: null, text: 'Your life changes: which replacement first?', options: opts, dflt: Math.max(0, outs.indexOf(best)) });
       return outs[i] || best;
+    },
+    chooseShapePick(g, src, labels, targets, dflt) {
+      return D.pickOne({ card: src, text: `${src ? src.def.name : 'It'}: ${(targets || []).map(o => o.def.name).join(', ')} becomes which?`, options: labels.slice(), dflt });
     },
     chooseKeyword(g, src, opts, targets) {
       const dflt = ai.chooseKeyword(g, src, opts, targets);
