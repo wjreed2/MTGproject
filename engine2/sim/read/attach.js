@@ -49,6 +49,10 @@ function readWords(s, def, a) {
   if (/^equip\b/.test(s) || (a && a.rd && a.rd.equip)) return { form: 'equip', may };
   // K8b: reconfigure's other half, "unattach from a creature" (702.151a; cards.js reconfigureAbilities)
   if (/^reconfigure: unattach$/.test(s)) return { form: 'unattach_self' };
+  // T326 (Stolen Uniform): "Attach it to the chosen creature." the Equipment the control change took (ctx.last) onto this effect's own
+  // target, chosen with it; "When you lose control of that Equipment this turn, … unattach it." the control change's (read/gain_control.js)
+  if (/^attach it to the chosen creature$/.test(s) && a && /^choose target creature you control and target (?:equipment|aura)\. gain control of that (?:equipment|aura) until end of turn\./.test(String(a.text || '').toLowerCase())) return { form: 'target', wearer: 'made', whose: 'you', kind: 'creature', quals: [], upTo: false, may };
+  if (/^when you lose control of that (?:equipment|aura) this turn, if it'?s attached to a creature you control, unattach it$/.test(s) && a && (a.effects || []).some(x => x && x.op === 'gain_control') && require('./gain_control').LOSE_UNATTACH.test(String(a.text || '').toLowerCase())) return { form: 'by', by: 'gain_control' };
   // T326 (Tamiyo's Compleation): "When this Aura enters, tap enchanted permanent. If it's an Equipment, unattach it.": the enchanted
   // permanent (an Equipment) becomes unattached from what it equips (effects.js attach 'unattach_host')
   if (/^unattach it$/.test(s) && a && /\benchanted permanent\. if it'?s an equipment, unattach it\.?$/.test(String(a.text || '').toLowerCase())) return { form: 'unattach_host' };

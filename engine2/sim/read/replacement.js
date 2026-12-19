@@ -137,7 +137,7 @@ function classify(rec) {
       const ex = rd.except || {};
       return { kind: 'clone', filter: Object.assign({}, rd.filter || (e.target && e.target.object) || { types: ['creature'] }), non: rd.non || null, whose: rd.whose, tapped: !!rd.tapped, untilEot: !!rd.untilEot,
         vehicleCrew: ex.vehicleCrew || null, notLegendary: !!ex.notLegendary, haste: (ex.kw || []).includes('haste'), kw: ex.kw || null, addSubs: ex.addSubs || null, addTypes: ex.addTypes || null, counters: ex.counters || null, abilities: ex.abilities || null, pt: ex.pt || null, keepOwn: !!ex.keepOwn, thisTurn: !!rd.thisTurn,
-        name: ex.name || null, legendary: !!ex.legendary, setTypes: ex.types || null, xCounters: ex.xCounters || null, powerMin: rd.powerMin != null ? rd.powerMin : null, mvSpent: !!rd.mvSpent, gy: rd.gy || null, kwIfNot: ex.kwIfNot || null, snow: !!ex.snow, changelingIfCreature: !!ex.changelingIfCreature };   // T2; T178 gy (a card in a graveyard)
+        name: ex.name || null, legendary: !!ex.legendary, setTypes: ex.types || null, xCounters: ex.xCounters || null, powerMin: rd.powerMin != null ? rd.powerMin : null, mvSpent: !!rd.mvSpent, gy: rd.gy || null, exCtr: rd.exCtr || null, kwIfNot: ex.kwIfNot || null, snow: !!ex.snow, changelingIfCreature: !!ex.changelingIfCreature };   // T2; T178 gy (a card in a graveyard)
     }
   }
   if (/^if you would gain life, you gain that much life plus (\d+|one|two) instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#gainLife
@@ -215,6 +215,7 @@ const EACH_PLAY = /\beach player may play lands and cast spells from among cards
 // T326 (Tomorrow, Azami's Familiar): "If you would draw a card, look at the top three cards of your library instead. Put one of those
 // cards into your hand and the rest on the bottom of your library in any order." (Game#drawReplaced 'look_pick'; its look_at and
 // tuck are this replacement's: read/reveal.js, read/tuck.js)
+const GATHER = /^(?:until end of turn, )?if a creature would enter(?: the battlefield)? under an opponent'?s control this turn, it enters under your control instead\.?$/;   // T326 (Gather Specimens)
 const DONT_BLINK = /^until end of turn, if one or more creatures would enter from exile or after being cast from exile, their owners shuffle them into their libraries instead\.?$/;   // T326 (Don't Blink)
 const LOOK_DRAW = /^if you would draw a card, look at the top (two|three|four|five) cards of your library instead\. put one of (?:those cards|them) into your hand and the rest on the bottom of your library in any order\.?$/;
 // T326 (Enduring Renewal): "If you would draw a card, reveal the top card of your library instead. If it's a creature card, put it
@@ -263,6 +264,7 @@ function read(rec, def) {
   const a = rec && rec.a;
   if (!a) return { form: 'unread', unread: '(no ability)' };
   const key = lc(a.text).length + '|' + ((def && def.name) || '');
+  if (def && def.isPermanent === false && GATHER.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { form: 'enter_gather_turn', cls: { kind: 'read_elsewhere' } };   // T326 (Gather Specimens): Game#cast enterGatherTurn
   if (def && def.isPermanent === false && DONT_BLINK.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { form: 'enter_shuffle_turn', cls: { kind: 'read_elsewhere' } };   // T326 (Don't Blink): Game#cast enterShuffleTurn
   if (a.rdRep && (a.rdRep.repKey === key || !def)) return a.rdRep;
   const rd = one(rec, def);
@@ -364,6 +366,12 @@ function one(rec, def) {
       || (x.op === 'put_counter' && /^put a number of /.test(m[5] || '') && (selfTgt(x) || (x.target && /^(?:you|any)$/.test(x.target.who) && x.target.object && x.target.object.or_self && Object.keys(x.target.object).length === 1)) && x.n && x.n.kind === 'variable' && /^equal to that creature's power$/i.test(String(x.n.formula || '').trim())));
     if (ok && effs.some(x => x && x.op === 'exile')) return { form: 'gy', gy: Object.assign({ what: m[3], other: m[1] === 'another', nontoken: !!m[2], ctl: !m[4] ? 'any' : / you /.test(m[4]) ? 'you' : 'opp', from: 'battlefield', to: 'exile', rider: m[5] ? 'now' : 'reflexive' }, m[6] ? { pay: m[6].toUpperCase() } : {}), cls: { kind: 'read_elsewhere' } };
   }
+  // T326 (Darigaaz Reincarnated): "If ~ would die, instead exile it with three egg counters on it." (Game#move gzCounter, n of them)
+  // (its first name for the card, "Darigaaz")
+  if ((m = /^if (~|[a-z'-]+) would die, instead exile it with (a|an|one|two|three|four|five|six|\d+) ([a-z]+) counters? on it$/.exec(t)) && (m[1] === '~' || m[1] === lc(String((def && def.name) || '').split(/[ ,]/)[0])) && effs.some(x => x && x.op === 'exile') && (m = [m[0], m[2], m[3]])) {
+    const n = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }[m[1]] || +m[1];
+    if (n > 0) return { form: 'gy', gy: { what: 'self', from: 'battlefield', to: 'exile', counter: m[2], counterN: n, dies: true }, cls: { kind: 'read_elsewhere' } };
+  }
   // T221: the same rider on the permanent itself: "If ~ would be put into a graveyard from the battlefield, instead exile it and take
   // an extra turn after this one" (Ugin's Nexus; 614.1a, done by its controller as the replacement)
   if ((m = /^if ~ would (?:die|be put into a graveyard from the battlefield), instead exile it and (create [^.]+|you gain \w+ life|take an extra turn after this one)$/.exec(t))) {
@@ -464,7 +472,7 @@ function one(rec, def) {
   // T316: with "~ has protection from the chosen player" on the same line (True-Name Nemesis): read/grant_keyword.js protChosenPlayer plays it
   // T344: "As this creature enters, secretly choose an opponent." (Guardian Archon): the same choice, kept hidden (choose.js secret)
   // (T326 day C: "choose another creature you control", Dauntless Bodyguard: choose.js own_creature)
-  if (/^as ~ enters, (?:secretly )?choose (?:(?:a|an) (?:[a-z ]+|number between \d+ and \d+)|another creature you control|\d+, \d+,? or \d+ at random)(?:\.\s*~ has protection from the chosen player)?$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else) || (x.op === 'grant_keyword' && /protection from the chosen player/.test(t) && x.rd && x.rd.protChosenPlayer)))) {
+  if (/^as ~ enters, (?:secretly )?choose (?:(?:a|an) (?:[a-z ]+|number between \d+ and \d+)|odd or even|another creature you control|\d+, \d+,? or \d+ at random)(?:\.\s*~ has protection from the chosen player)?$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else) || (x.op === 'grant_keyword' && /protection from the chosen player/.test(t) && x.rd && x.rd.protChosenPlayer)))) {
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
     if (RCH && (def.rdChoose || []).length && !RCH.cardParts(def).some(p => /^words:/.test(p))) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }
@@ -612,6 +620,9 @@ function parse(def) {
   // their owners shuffle them into their libraries instead.": made as the spell resolves, for the turn (Game#cast enterShuffleTurn;
   // Game#move); its tuck is this reading's (read/tuck.js)
   if (def.isPermanent === false) for (const rec of def.replacements || []) if (rec && rec.a && DONT_BLINK.test(lc(rec.a.text).trim().replace(/\s+/g, ' '))) out.enterShuffleTurn = true;
+  // T326 (Gather Specimens): "If a creature would enter the battlefield under an opponent's control this turn, it enters under your control
+  // instead.": made as the spell resolves, for the turn (Game#cast Table#enterGather; Game#move, Game#createToken)
+  if (def.isPermanent === false) for (const rec of def.replacements || []) if (rec && rec.a && GATHER.test(lc(rec.a.text).trim().replace(/\s+/g, ' '))) out.enterGatherTurn = true;
   // T92: a spell's "Until end of turn, if a creature would enter and it wasn't cast, exile it instead" (Hallowed Moonlight), filed as a
   // branch around an exile: made as the spell resolves, for the turn (Game#cast enterExileTurn; Game#move). It was a play-only gap.
   if (def.isPermanent === false) for (const a of def.abilities || []) for (const e of (a && a.effects) || []) {
@@ -622,7 +633,7 @@ function parse(def) {
     }
   }
   if (out.toStatics) { for (const rec of out.toStatics) { def.replacements.splice(def.replacements.indexOf(rec), 1); (def.statics = def.statics || []).push(rec); } delete out.toStatics; }
-  def.rdReps = out.enterShuffleTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
+  def.rdReps = out.enterGatherTurn || out.enterShuffleTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
   return def;
 }
 /** The unread replacement abilities of a card (the lock: words:replacement). */
@@ -639,4 +650,4 @@ function readRow(row) {
   return read({ a }, def);
 }
 
-module.exports = { EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK };
+module.exports = { GATHER, EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK };

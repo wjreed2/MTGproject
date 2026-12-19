@@ -727,6 +727,9 @@ function read(e, a, def) {
   // T326 (Dragon's Eye Savants: "Morph—Reveal a blue card in your hand."): the data files the card's own morph line as a static
   // grant to itself: the keyword's (read/keyword.js faceUpKw), not a grant
   if (/^(?:morph|megamorph|disguise)$/.test(rd.kw) && kind === 'static' && new RegExp('^' + rd.kw + '\\s*[—–-]').test(String(at || '').trim().toLowerCase())) { let fk = null; try { fk = require('./keyword').faceUpKw(def); } catch (_) { fk = null; } if (fk && fk.kind === rd.kw) { rd.form = 'read_elsewhere'; rd.where = 'keyword'; return (e.rd = rd); } }
+  // T326 (Thermal Flux): "Target nonsnow permanent becomes snow until end of turn." / "Target snow permanent isn't snow until end of turn.":
+  // the supertype for the turn (effects.js snow_shape: a layers.js shape, 205.4a)
+  if ((rd.kw === 'snow' || rd.kw === 'not snow') && rd.until === 'eot' && e.target && e.target.n_targets === 1 && /^target (?:non)?snow permanent (?:becomes snow|isn'?t snow) until end of turn\.?$/i.test(String(e.text || '').trim())) { rd.form = 'snow_shape'; rd.add = rd.kw === 'snow'; return (e.rd = rd); }
   if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|lure_one_by:[a-z]+$|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }

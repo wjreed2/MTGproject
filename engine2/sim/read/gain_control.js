@@ -354,6 +354,7 @@ function readTarget(s, dur, perOpp) {
 }
 
 const LOSE_TAP = /\bwhen you lose control of (?:the|that) creature, tap it\b/;
+const LOSE_UNATTACH = /\bwhen you lose control of that (?:equipment|aura) this turn, if it'?s attached to a creature you control, unattach it\.?$/;
 function read(e, a, def, clause) {
   if (!e || e.op !== 'gain_control') return null;
   const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();
@@ -366,6 +367,11 @@ function read(e, a, def, clause) {
   s = sub(s);
   const key = s + '|' + ((def && def.name) || '') + '|' + at.length;
   if (e.rd && e.rd.key === key) return e.rd;
+  // T326 (Gather Specimens): the spell's replacement, filed as a control change: read/replacement.js enterGatherTurn plays it
+  if (a && a.kind === 'replacement' && require('./replacement').GATHER.test(at.trim().replace(/\s+/g, ' '))) { const r = { form: 'by', by: 'replacement', key }; Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r; }
+  // T326 (Stolen Uniform): "Choose target creature you control and target Equipment. Gain control of that Equipment until end of turn.": the
+  // Equipment is this effect's target; the creature is the attach's after it (read/attach.js "attach it to the chosen creature")
+  s = s.replace(/^choose target creature you control and target (equipment|aura)\. gain control of that \1 until end of turn\.?$/, 'gain control of target $1 until end of turn');
   // the data's own text can be shorter than the clause: prefer whichever reads
   let rd = s ? readWords(s, sub(at), def) : null;
   if (!rd && e.text && clause != null) { const own = sub(lc(e.text)); if (own !== s) rd = readWords(own, sub(at), def); }
@@ -392,6 +398,9 @@ function read(e, a, def, clause) {
   // T326: "… gain control of it until end of turn … When you lose control of the creature, tap it." (Ray of Command): a delayed
   // trigger of the control effect (Game#takeControl tapOnLose)
   if (rd && !rd.unread && rd.dur === 'eot' && LOSE_TAP.test(sub(at))) rd = Object.assign({}, rd, { tapOnLose: true });
+  // T326 (Stolen Uniform): "When you lose control of that Equipment this turn, if it's attached to a creature you control, unattach it."
+  // (Game#takeControl unattachOnLose; read/attach.js reads that sentence as this one's)
+  if (rd && !rd.unread && rd.dur === 'eot' && LOSE_UNATTACH.test(at)) rd = Object.assign({}, rd, { unattachOnLose: true });
   rd = rd || { unread: s || at || '(no words)' };
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
@@ -446,4 +455,4 @@ function of(e, ctx) {
  */
 const AGENT = /\byou control your opponents while they'?re searching their libraries\.\s*while an opponent is searching their library, they exile each card they find\. you may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any colou?r to cast them\b/;
 function searchAgent(def) { if (!def) return false; if (def._searchAgent === undefined) { const t = lc(def.text || '').replace(/\s+/g, ' '); try { Object.defineProperty(def, '_searchAgent', { value: AGENT.test(t), enumerable: false, configurable: true, writable: true }); } catch (_) { return AGENT.test(t); } } return def._searchAgent; }
-module.exports = { read, parse, readWords, readAbility, of, searchAgent };
+module.exports = { LOSE_UNATTACH, read, parse, readWords, readAbility, of, searchAgent };
