@@ -872,7 +872,7 @@ class Game {
           else if (k.kind === 'grant_prowl') r.grantProwl.push(Object.assign({ src: obj }, k));   // T18: Game#prowlCost
           else if (k.kind === 'grant_cantlose') r.grantCantLose.push(Object.assign({ src: obj }, k));   // T213: Table#_cantStatic (Cloudsteel Kirin)
           else if (k.kind === 'grant_nomax') r.grantNoMax.push(Object.assign({ src: obj }, k));   // T18: Game#noMaxHand (Nerd Rage)
-          else if (k.kind === 'grant_activated') r.grantActivated.push(Object.assign({ src: obj, idx: 'g' + obj.id + ':' + rec.idx }, k));
+          else if (k.kind === 'grant_activated') { if (e.shapeCond && F.condition(this, e.shapeCond, { src: obj }) !== true) continue; r.grantActivated.push(Object.assign({ src: obj, idx: 'g' + obj.id + ':' + rec.idx }, k)) }
           else if (k.kind === 'grant_loyalty') r.grantLoyalty.push(Object.assign({ src: obj, idx: 'gl' + obj.id + ':' + rec.idx }, k));   // T133: Game#loyaltyAbilitiesOf
         }
       }

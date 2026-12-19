@@ -7,7 +7,7 @@
   { "keyword": "reach", "card": "Six" },
   { "keyword": "reach", "card": "Kodama of the West Tree" },
   { "keyword": "reach", "card": "Ancient Greenwarden" },
-  { "keyword": "flying", "card": "Goddric, Cloaked Reveler", "unread": true }
+  { "keyword": "flying", "card": "Goddric, Cloaked Reveler", "notPrinted": true }
  ],
  "blocks": [
   { "attacker": "Birds of Paradise", "blocker": "Llanowar Elves", "legal": false, "why": " (it has flying)" },

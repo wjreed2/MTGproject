@@ -255,6 +255,19 @@ function theyReturnOwn(a) {
  * control, where X is the number of +1/+1 counters on this creature."): the data files it as X repeats of one counter; it is one
  * distribution of X counters (601.2d), X as the creature last existed (608.2h: read/amount.js lki). Refiled as that put_counter.
  */
+function topXExile(a) {
+  // T326 (Rotisserie Elemental: "If you do, exile the top X cards of your library, where X is the number of skewer counters on
+  // this creature. You may play those cards this turn."): the data files it as X repeats of the exile and the permission; it is
+  // one exile of X cards (X as the source last existed: read/amount.js lki), then the permission. Refiled as those steps.
+  if (!a || !Array.isArray(a.effects)) return null;
+  const i = a.effects.findIndex(e => e && e.op === 'repeat_for_each' && e.n && e.n.kind === 'variable' && Array.isArray(e.sub) && e.sub[0] && e.sub[0].op === 'exile' && /^exile the top x cards of your library\.?$/i.test(String(e.sub[0].text || '').trim())
+    && e.sub.slice(1).every(s => s && s.op === 'play_from_zone')
+    && (m => !!m && m[1].trim().toLowerCase() === String(e.n.formula || '').trim().toLowerCase())(/\bexile the top x cards of your library, where x is ([^.]+)\./i.exec(String(e.text || ''))));
+  if (i < 0) return null;
+  const e = a.effects[i], ifDo = /^if you do, /i.test(String(e.text || '').trim()) && !e.sub[0].condition;
+  const steps = [Object.assign({}, e.sub[0], { n: e.n }, ifDo ? { condition: { text: 'If you do' } } : {})].concat(e.sub.slice(1));   // ("If you do": read/branch.js 'did')
+  return Object.assign({}, a, { effects: a.effects.slice(0, i).concat(steps, a.effects.slice(i + 1)) });
+}
 function distributeX(a) {
   if (!a || !Array.isArray(a.effects) || a.effects.length !== 1) return null;
   const e = a.effects[0], s = e && Array.isArray(e.sub) && e.sub.length === 1 ? e.sub[0] : null;
@@ -521,7 +534,7 @@ function buildDef(entry) {
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
     def.abilities = spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(attachTriggerRefile(searchExileRefile(splitSpentRider(face.abilities || []))))))), face);   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
-    def.abilities = def.abilities.map(a => emblemWrap(a) || a).map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
+    def.abilities = def.abilities.map(a => emblemWrap(a) || a).map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => topXExile(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];

@@ -4176,7 +4176,10 @@ const OPS = {
       // T162: "This Aura's controller sacrifices it, then draws two cards" (Soul Ransom): that controller stays "its controller"
       // for the rest of the ability once the source has left (controllerSeat reads ctx.thatController)
       if (rd.who === 'controller' && !ctx.thatController) ctx.thatController = o.home || g;
-      return timed(() => { if (o.zone !== 'battlefield' || (o.moves || 0) !== moves) return false; const h = o.home || g; return can(h, o) && doAll([[h, [o]]]).length > 0; });
+      return timed(() => { if (o.zone !== 'battlefield' || (o.moves || 0) !== moves) return false; const h = o.home || g; if (!can(h, o)) return false;
+        // (T326 Rotisserie Elemental: "Then you may sacrifice it. If you do, …": asked, as the 'that' form asks (rd.may))
+        if (rd.may && !ctx.announcing && ctx.mayYesFor !== e && !(h.pilot.chooseMay ? h.pilot.chooseMay(h, ctx, rd.may.words || e.text || rd.words) : true)) { h.note(`    ${h.name} declines: ${rd.may.words || rd.words}`); return false; }
+        return doAll([[h, [o]]]).length > 0; });
     }
     // ---- an object an anaphor names ----
     if (rd.form === 'that') {

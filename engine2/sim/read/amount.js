@@ -258,6 +258,9 @@ function family(s) {
   if ((m = /^(?:x is )?the number of cards you own in exile and in your graveyard that (are (?:instant|sorcery|creature|artifact|enchantment|land) cards(?:, (?:and\/or |or )?are (?:instant|sorcery|creature|artifact|enchantment|land) cards)*)(?:,? and\/or have an adventure)?$/.exec(s))) return { what: 'ownExGy', kinds: m[1].match(/(instant|sorcery|creature|artifact|enchantment|land)/g), adventure: /have an adventure$/.test(s), t22: true };
   // T326: "for each foretold card you own in exile" (Niko Defies Destiny): your exile's cards foretold (Game#foretell obj.foretold)
   if (/^for each foretold card you own in exile$/.test(s)) return { what: 'ownExGy', foretold: true, t22: true };
+  // T326 (Ashiok, Wicked Manipulator: "the top X cards of their library, where X is the total mana value of cards you own in
+  // exile"): your exile's cards (not those you only hold there), a face-down one's mana value 0 (708.2)
+  if (/^(?:x is )?the total mana value of cards you own in exile$/.test(s)) return { what: 'ownExGy', exMv: true, t22: true };
   // T222: the turn's cast log (Game#cast castLog: from, turn, seq): "the number of spells you've cast from anywhere other than your
   // hand this turn" (Impending Flux, Surge of Brilliance: paradox), "the number of instant and sorcery spells cast before that spell
   // this turn" (Sentinel Tower: every player's, before the cast event's spell), "X plus an additional card for each time they've cast a

@@ -21429,5 +21429,84 @@ row('lure mode: Glorfindel attacks op; op\'s untapped Grizzly Bears must block i
   H.turn('me', { attack: [['me:Glorfindel, Dauntless Rescuer', 'op']] });
   check('the Hill Giant blocked Glorfindel', H.log(/block Glorfindel|blocks? .*Glorfindel/i, 20).length >= 1, H.log(/block|Glorfindel|Hill Giant/i, 12));
 });
+
+console.log('Goddric, Cloaked Reveler: celebration (two nonland permanents entered this turn): a 4/4 Dragon with flying and "{R}: Dragons you control get +1/+0"');
+row('Goddric: plain at rest; after two permanents enter, a 4/4 flying Dragon with the {R} pump', () => {
+  const H = mk({ me: ['Goddric, Cloaked Reveler', 'Memnite x2'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), gd = H.put('me:Goddric, Cloaked Reveler'); H.settle();
+  H.turn('op', {}); H.turn('op2', {});
+  const c0 = g.chars(gd);
+  check('at rest: no flying, not a Dragon, printed size', !c0.keywords.has('flying') && !require('../engine2/sim/filter').hasSub(g, gd, 'dragon') && c0.power !== 4, [c0.power, c0.toughness, [...c0.keywords]]);
+  check('at rest: no granted {R} ability', g.grants('grantActivated').length === 0, g.grants('grantActivated').length);
+  H.put('me:Memnite'); H.settle();
+  const c1 = g.chars(gd);
+  check('one entered: still not', !c1.keywords.has('flying'), [...c1.keywords]);
+  H.put('me:Memnite'); H.settle();
+  const c2 = g.chars(gd);
+  check('two entered: 4/4 Dragon with flying', c2.keywords.has('flying') && c2.power === 4 && c2.toughness === 4 && require('../engine2/sim/filter').hasSub(g, gd, 'dragon'), [c2.power, c2.toughness, [...c2.keywords]]);
+  check('no gaps', H.skips().length === 0, H.skips());
+
+});
+
+console.log('Rotisserie Elemental: combat damage to a player: a skewer counter; then you may sacrifice it; if you do, exile the top X (its skewer counters) and play them this turn');
+for (const sac of [true, false]) row(`Rotisserie (2 skewer counters) hits op: ${sac ? 'sacrificed, top 3 exiled and playable' : 'kept, nothing exiled'}, person`, () => {
+  const H = mk({ me: ['Rotisserie Elemental', 'Island x6'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), ro = H.put('me:Rotisserie Elemental'); ro.sick = false; ro.counters = Object.assign({}, ro.counters, { skewer: 2 }); H.settle();
+  for (const t of H.t.games) if (t !== g) t.pilot.chooseBlocks = () => new Map();
+  H.ans.may = sac;
+  const lib0 = g.you.library.length, ex0 = g.you.exile.length;
+  H.turn('me', { attack: [['me:Rotisserie Elemental', 'op']] });
+  if (sac) {
+    check('sacrificed', ro.zone === 'graveyard', [ro.zone, H.log(/Rotisserie|skewer|sacrific/i, 10)]);
+    check('three cards exiled from the top (X = its 3 skewer counters as it last existed)', g.you.exile.length - ex0 === 3 && lib0 - g.you.library.length >= 3, [g.you.exile.length - ex0, lib0 - g.you.library.length, H.log(/exile/i, 6)]);
+  } else {
+    check('kept with 3 skewer counters, nothing exiled', ro.zone === 'battlefield' && (ro.counters || {}).skewer === 3 && g.you.exile.length === ex0, [ro.zone, ro.counters, g.you.exile.length - ex0]);
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Rotisserie: an exiled Island can be played this turn (the permission)', () => {
+  const H = mk({ me: ['Rotisserie Elemental', 'Island x6'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), ro = H.put('me:Rotisserie Elemental'); ro.sick = false; H.settle();
+  for (const t of H.t.games) if (t !== g) t.pilot.chooseBlocks = () => new Map();
+  const isl = H.find('me:Island', ['library']); const lib = g.you.library; lib.splice(lib.indexOf(isl), 1); lib.splice(1, 0, isl);   // (the draw step takes the top card)
+  H.ans.may = true;
+  H.turn('me', { attack: [['me:Rotisserie Elemental', 'op']] });
+  check('the Island exiled', isl.zone === 'exile', [isl.zone, H.log(/exile|Rotisserie/i, 8)]);
+  check('playable from exile that turn', H.log(/may play Island this turn/, 12).length === 1, H.log(/may play|exile/i, 8));
+});
+
+console.log('Ashiok, Wicked Manipulator: paying life exiles that many from the library instead; -2 Nightmares grow at combat after an exile; -7 exiles by your exile\'s total mana value');
+row('Ashiok -2: two Nightmares; at my next combat a counter on each only if a card was exiled that turn', () => {
+  const H = mk({ me: ['Ashiok, Wicked Manipulator'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ak = H.put('me:Ashiok, Wicked Manipulator'); H.settle();
+  H.activate('me:Ashiok, Wicked Manipulator', 1, { loyalty: true }); H.settle();
+  const nm = () => g.bf.filter(o => o.isToken && o.def.name === 'Nightmare');
+  check('two Nightmares', nm().length === 2, H.bf('me'));
+  for (const t of H.t.games) t.pilot.chooseAttackers = () => [];
+  H.turn('op', {}); H.turn('op2', {});
+  H.turn('me', {});
+  check('nothing exiled on my turn: no counters', nm().every(o => !((o.counters || {})['+1/+1'])), [nm().map(o => o.counters), H.log(/Nightmare|exile/i, 8)]);
+  H.turn('op', {}); H.turn('op2', {});
+  H.turn('me', { main1: () => { H.activate('me:Ashiok, Wicked Manipulator', 0, { loyalty: true, keepTurn: true }); } });
+  check('a card exiled by the +1 that turn: a counter on each Nightmare', nm().every(o => (o.counters || {})['+1/+1'] === 1), [nm().map(o => o.counters), H.log(/Nightmare|Ashiok|exile/i, 12)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Ashiok -7: op exiles the top X cards, X the total mana value of cards I own in exile', () => {
+  const H = mk({ me: ['Ashiok, Wicked Manipulator', 'Craw Wurm', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), ak = H.put('me:Ashiok, Wicked Manipulator'); ak.counters = Object.assign({}, ak.counters, { loyalty: 8 }); H.settle();
+  g.move(H.find('me:Craw Wurm', ['library']), 'exile'); g.move(H.find('me:Hill Giant', ['library']), 'exile');
+  const x = 6 + 4, lib0 = op.you.library.length, ex0 = op.you.exile.length;
+  H.activate('me:Ashiok, Wicked Manipulator', 2, { loyalty: true, aim: 'op' }); H.settle();
+  check(`op exiled ${x} (Craw Wurm 6 + Hill Giant 4)`, op.you.exile.length - ex0 === x && lib0 - op.you.library.length === x, [op.you.exile.length - ex0, H.log(/exile/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Ashiok: paying 2 life for Gitaxian Probe\'s Phyrexian mana exiles the top two cards of my library instead', () => {
+  const H = mk({ me: ['Ashiok, Wicked Manipulator', 'Gitaxian Probe'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Ashiok, Wicked Manipulator'); H.settle();
+  const l0 = g.you.life, ex0 = g.you.exile.length;
+  H.cast('me:Gitaxian Probe', { noMana: true, pool: [], aim: 'op' }); H.settle();
+  check('life unchanged, two cards exiled from my library', g.you.life === l0 && g.you.exile.length - ex0 === 2, [l0 - g.you.life, g.you.exile.length - ex0, H.log(/Probe|exile|life/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

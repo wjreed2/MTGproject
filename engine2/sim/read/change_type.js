@@ -261,7 +261,9 @@ function readClause(c0, quotes, e, a, def, whole) {
   if ((m = /\b(?:with|has|have|and) base power and (?:base )?toughness (\d+|x)\/(\d+|x)\b/.exec(rest)) || (m = /^(?:has|have) base power and (?:base )?toughness (\d+|x)\/(\d+|x)\b/.exec(rest))) { sp.pt = { p: ptv(m[1]), t: ptv(m[2]) }; touched = true;
     // (T326: "… Avatar with base power and toughness 7/8 and protection from …" (Figure of Fable): the keywords after it are still
     // the "with" list)
-    rest = /^with /.test(m[0]) && /^\s*and (?!it\b|has\b|have\b|is\b|loses?\b|gains?\b)/.test(rest.slice(rest.indexOf(m[0]) + m[0].length)) ? rest.replace(m[0] + ' and ', ' with ') : rest.replace(m[0], ' '); }
+    // (T326 Goddric, Cloaked Reveler: "… with base power and toughness 4/4, flying, and "…"": the same list after a comma)
+    rest = /^with /.test(m[0]) && /^\s*and (?!it\b|has\b|have\b|is\b|loses?\b|gains?\b)/.test(rest.slice(rest.indexOf(m[0]) + m[0].length)) ? rest.replace(m[0] + ' and ', ' with ')
+      : /^with /.test(m[0]) && /^, (?!it\b|has\b|have\b|is\b|loses?\b|gains?\b|and\b)[a-z][^,]*,? and /.test(rest.slice(rest.indexOf(m[0]) + m[0].length)) ? rest.replace(m[0] + ', ', ' with ') : rest.replace(m[0], ' '); }
   else if ((m = /\b(?:with|has|have|and) (?:base )?power and (?:base )?toughness each equal to (its mana value|the number of [^,.]+?|x plus \d+)(?= until| in addition|,| and (?:has|have|gains?|loses?|is|it)\b|$)/.exec(rest))) { sp.pt = { p: { q: m[1] }, t: { q: m[1] } }; touched = true; rest = rest.replace(m[0], ' '); }
   // (T326: "… a Treefolk creature with haste and base power and toughness equal to this creature's power and toughness" (Woodcaller
   // Automaton): the source's size as it resolves (608.2h))
@@ -343,7 +345,8 @@ function readClause(c0, quotes, e, a, def, whole) {
   if (sp.kwUnread) return null;
   if (sp.pt && (sp.pt.p === 'x' || sp.pt.t === 'x') && whereX) { const q = { q: whereX }; if (sp.pt.p === 'x') sp.pt.p = q; if (sp.pt.t === 'x') sp.pt.t = q; }
   else if (whereX) return null;
-  const dur = durationOf(c + (lead ? ' ' + lead : ''), lc(whole || ''), a, def, e);
+  // (T326 Goddric, Cloaked Reveler: an "as long as" lead is the condition, its "this turn" no duration of the change)
+  const dur = durationOf(c + (lead && !/^as long as\b/.test(lead) ? ' ' + lead : ''), lc(whole || ''), a, def, e);
   if (!dur) return null;
   if (lead && /^(as long as|during)/.test(lead) && dur.k !== 'static') return null;
   // harm: what an opponent's permanent would rather not have (the AI's aim)
@@ -526,6 +529,9 @@ function readAbility(a, def) {
         r.sp.pt = { p: { q: lc(qm[1]), cda: true }, t: { q: lc(qm[1]), cda: true } }; r.sp.quoted = r.sp.quoted.filter(x => x !== q); if (!r.sp.quoted.length) r.sp.quoted = null;
         if (gx) Object.defineProperty(gx, 'inShape', { value: true, enumerable: false, writable: true, configurable: true }); }
       if (r.sp.quoted && !sibs.some(x => x.op === 'grant_ability')) { put(e, { unread: 'gives an ability in quotes: ' + c.slice(0, 90), _t: T }); done = true; break; }   // grant_ability's (P24)
+      // (T326 Goddric, Cloaked Reveler: "As long as …, ~ is a Dragon with …, flying, and "{R}: …"": the quoted ability, the
+      // grant_ability beside this change, holds only while the change's condition does (Game#rules grantActivated, e.shapeCond))
+      if (r.sp.quoted && e.condition && r.dur.k === 'static' && r.scope.k === 'self') for (const q of r.sp.quoted) { const gx = sibs.find(x => x.op === 'grant_ability' && !x.condition && lc(x.text || '').replace(/[.]+$/, '').trim() === lc(q).replace(/[.]+$/, '').trim()); if (gx) Object.defineProperty(gx, 'shapeCond', { value: e.condition, enumerable: false, writable: true, configurable: true }); }
       r.sp.quoted = null;
       // the keywords of "… creature with haste" are part of the change (its duration, its timestamp): the grant_keyword effects
       // the card data lists beside it for the same words are this effect's
