@@ -1795,6 +1795,10 @@ function finishDef(def) {
       const ge = km && a.kind === 'activated' && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'grant_ability' ? a.effects[0] : null;
       const pz = ge && (ge.sub || []).length === 1 && ge.sub[0] && ge.sub[0].op === 'play_from_zone' ? ge.sub[0] : null;
       if (pz) a.effects = [Object.assign({}, pz, { text: 'until end of turn, each ' + km[1].toLowerCase() + ' card in your graveyard gains "you may play this card from your graveyard."', zone_from: 'graveyard', duration: 'eot' })]; }
+    // e2 (Whirlwind Denial): "For each spell and ability your opponents control, counter it unless its controller pays {4}." filed as a
+    // for-each around a targeted counter with the tax as its condition: one counter of them all, each with its own tax (read/counter_spell.js)
+    if (/^for each spell and ability your opponents control, counter it unless its controller pays \{\d+\}\.?$/i.test(String(a.text || '').trim()) && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'repeat_for_each' && (a.effects[0].sub || []).length === 1 && a.effects[0].sub[0] && a.effects[0].sub[0].op === 'counter_spell')
+      a.effects = [Object.assign({}, a.effects[0].sub[0], { text: String(a.text).trim().replace(/\.$/, ''), condition: undefined, target: undefined })];
     // T326 day C (Alacrian Armory): "… that permanent becomes saddled if it's a Mount and becomes an artifact creature if it's a Vehicle"
     // (the data's two branches) are the choose's own (read/choose.js mount_vehicle)
     if (a.kind === 'triggered' && /\bchoose up to one target mount or vehicle you control\. until end of turn, that permanent becomes saddled if it'?s a mount and becomes an artifact creature if it'?s a vehicle\b/i.test(String(a.text || '')))

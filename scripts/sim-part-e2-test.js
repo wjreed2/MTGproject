@@ -6401,6 +6401,21 @@ row("Extract Brain, X=2: op chooses two of Mountain, Gray Ogre, Serra Angel; I c
   check('Extract Brain: the Mountain stays in op hand', mt.zone === 'hand', mt.zone);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2: Whirlwind Denial (for each spell and ability your opponents control, counter it unless its controller pays {4})
+for (const pays of [false, true]) row('Whirlwind Denial: in answer to op\'s Divination; op ' + (pays ? 'has four more lands and pays: it resolves' : 'cannot pay {4}: countered'), () => {
+  const H = mk({ me: ['Whirlwind Denial'].concat(Array(20).fill('Island')), op: ['Divination'].concat(Array(20).fill('Island')), op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  for (let i = 0; i < 3; i++) H.put('me:Island');
+  if (pays) for (let i = 0; i < 4; i++) H.put('op:Island');
+  op.you.hand.splice(0); H.put('op:Divination', 'hand'); g.you.hand.splice(0); H.put('me:Whirlwind Denial', 'hand');
+  H.respondWith('me', 'Whirlwind Denial');
+  const lib = op.you.library.length; H.t.active = op; op.phase = 'main1';
+  H.cast('op:Divination', { pool: ['U', 'C', 'C'] }); H.settle();
+  check('Whirlwind Denial: cast in answer', H.log(/cast Whirlwind Denial/).length === 1, H.log(/Whirlwind|Divination|pays|counter/i, 8));
+  if (pays) check('Whirlwind Denial: op paid {4} and drew two', op.you.library.length === lib - 2 && H.log(/pays \{4\}|pays 4/).length >= 1, [lib, op.you.library.length, H.log(/pays|counter|Divination/i, 6)]);
+  else check('Whirlwind Denial: Divination countered (op drew nothing)', op.you.library.length === lib && op.you.graveyard.some(o => o.def.name === 'Divination'), [lib, op.you.library.length, H.log(/pays|counter|Divination/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

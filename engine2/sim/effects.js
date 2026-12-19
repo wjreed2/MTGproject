@@ -4471,7 +4471,11 @@ const OPS = {
     if (rd.form === 'all') {
       if (ctx.announcing) return false;
       let any = false;
-      for (const it of T.stack.slice().reverse()) if (fits(it) && T.stack.includes(it)) any = counterItem(g, T, it, rd, ctx) || any;
+      for (const it of T.stack.slice().reverse()) if (fits(it) && T.stack.includes(it)) {
+        // e2 (Whirlwind Denial): "counter it unless its controller pays {4}": each controller asked for each of theirs
+        if (rd.eachTax) { const opp = g.opps.find(p => p.game === it.g); if (opp && g.oppPays(opp, rd.eachTax, { kind: 'counter', src: ctx.src, spell: it.obj, effect: e, by: g })) continue; }
+        any = counterItem(g, T, it, rd, ctx) || any;
+      }
       return any;
     }
     // "Counter that spell" (Boromir, Decree of Silence, Reality Smasher): the object of the event, not a target.
