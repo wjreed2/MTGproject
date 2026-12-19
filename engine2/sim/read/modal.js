@@ -146,6 +146,9 @@ function readHead(head, n) {
   }
   // e2 (Tranquil Frillback): "When you pay this cost one or more times, choose up to that many": the times paid (effects.js modeCount)
   if (out.maxX && /(?:^|[.] )when you pay this cost one or more times, choose up to that many\s*[—–]?\s*$/i.test(String(head || "").trim())) { delete out.maxX; out.maxPaid = true; }
+  // T326 (Hawkeye, Master Marksman): "you may pay {1} up to three times. When you do, choose up to that many —": the same count,
+  // the payment read as it resolves (effects.js: the modal's own payment, then the reflexive step)
+  if (out.maxX && /\byou may pay (?:\{[^}]+\})+ up to (?:two|three|four|five) times\. when you do, choose up to that many\s*[—–]?\s*$/i.test(String(head || "").trim())) { delete out.maxX; out.maxPaid = true; out.paysOwn = true; }
   if (out.maxX) return { unread: head, part: 'amounts (P35): choose up to X' };
   return out;
 }

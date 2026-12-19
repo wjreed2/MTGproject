@@ -327,6 +327,8 @@ const LOCKS = [
   // Spyglass ("… unless they're mana abilities"), Phyrexian Revoker; Nevermore ("Spells with the chosen name can't be cast").
   [/(?:^|\n|\. )activated abilities of sources with the chosen name can'?t be activated( unless they'?re mana abilities)?\./i, m => ({ kind: 'no_activate_named', all: true, nonmana: !!m[1] })],
   [/(?:^|\n|\. )spells with the chosen name can'?t be cast\./i, () => ({ kind: 'no_cast_named', all: true })],
+  // T326 (Alhammarret, High Arbiter): "Your opponents can't cast spells with the chosen name (as long as this creature is on the battlefield).": the opponents only
+  [/(?:^|\n|\. )your opponents can'?t cast spells with the chosen name(?: \(as long as this creature is on the battlefield\))?\./i, () => ({ kind: 'no_cast_named' })],
   // T215: "Noncreature spells with mana value equal to the chosen number can't be cast." (Sanctum Prelate; o.chosenNumber, Table#cantCastWhy)
   [/(?:^|\n|\. )(noncreature |creature )?spells with mana value equal to the chosen number can'?t be cast\./i, m => ({ kind: 'no_cast_chosen_mv', all: true, types: m[1] ? [m[1].trim().toLowerCase()] : [] })],
   // P48b: the card type chosen as it entered (obj.chosenCardType): Archon of Valor's Reach
@@ -777,6 +779,10 @@ function onResolution(e, at, ot) {
   if (k === 'must_attack' && /^target creature attacks target opponent this turn if able\.?$/i.test(t) && e.target && e.target.n_targets === 1 && e.target.object && !e.target.object.controller) return { form: 'attack_at', attackAt: 'tgt_opp' };
   if (k === 'must_attack' && /^until the end of your next turn, target creature attacks that player each combat if able\.?$/i.test(t) && /^whenever (?:this creature|~|[a-z][a-z' ,-]*?) deals combat damage to a player, /i.test(at) && e.target && e.target.n_targets === 1 && e.target.object && !e.target.object.controller) return { form: 'attack_at', attackAt: 'that', untilNext: true };
   if (k === 'must_attack' && /^(?:target creature an opponent controls )?attacks you this turn if able\.?$/i.test(t) && e.target && e.target.n_targets === 1 && e.target.object && e.target.object.controller === 'opp') return { form: 'attack_at', attackAt: 'you' };
+  // T326 (The Brothers' War II): "Choose two target players. Until your next turn, each creature they control attacks the other
+  // chosen player each combat if able.": the two players chosen as it goes on the stack; a requirement of each player's creatures
+  // (508.1d, every creature they control in that time: not a set of objects, 611.2c), Game#attackAtNow attackPair
+  if (k === 'must_attack' && (!lc(t).trim() || /^until your next turn, each creature they control attacks the other chosen player each combat if able\.?$/.test(lc(t).trim())) && /(?:^|— )choose two target players\. until your next turn, each creature they control attacks the other chosen player each combat if able\.?$/.test(lc(at).trim())) return { form: 'attack_pair' };
   if ((k === 'must_attack' || !k) && /\bcreatures your opponents control attack this turn if able\b/i.test(t + ' ' + at)) return { form: 'opps_attack_turn' };
   if ((k === 'must_attack' || k === 'cant_attack') && /that combat/i.test(t)) return { form: 'gambit' };   // Illusionist's Gambit (before attack_bar: the same words)
   if (k === 'cant_attack' && /\bthey can'?t attack you or planeswalkers you control\b/i.test(ot + ' ' + t + ' ' + at)) return { form: 'attack_bar' };
@@ -922,6 +928,9 @@ function onceOf(e, a, at, t, def) {
       // opponent, for their own next turn only (effects.js ban.nextOf, Table#_beginTurn); the data's condition is those words
       if (known && e.target && e.target.who === 'each_opponent' && e.condition && /^during (?:that player'?s|their) next turn\.?$/i.test(String(e.condition.text || '').trim()) && /\bduring (?:that player'?s|their) next turn\b/.test(lc(at)))
         return { form: 'cast_ban', theirNext: true, condRead: true };
+      // T326 (Memory Vessel): "… and they can't play cards from their hand" until your next turn: every player, spells and lands
+      // from hand (effects.js ban.hand; Table cast check, Game#handPlayBanWhy)
+      if (/^can'?t play cards from their hand$/.test(ot) && e.target && e.target.who === 'each_player' && e.duration === 'until_your_next_turn' && /\beach player exiles the top seven cards of their library\. until your next turn, players may play cards they exiled this way, and they can'?t play cards from their hand\b/.test(lc(at))) return { form: 'cast_ban', hand: true };
       return known ? { form: 'cast_ban' } : { form: 'cast_ban', unread: 'cast ban: ' + ot.slice(0, 80) };
     }
     case 'mana_persists': return { form: 'mana_persists', colors: ((at.match(/\{[WUBRG]\}/g) || []).map(x => x[1])) };
@@ -1031,6 +1040,11 @@ function read(e, a, def, where) {
   // T115: "If you cast a spell this way, that <kind> enters tapped" (Edgar): the graveyard permission's rider (read/play_from_zone.js
   // st.entersTapped), read there only when the card's permission holds it
   if (!rd.form && /^if you cast a spell this way, that [a-z]+ enters(?: the battlefield)? tapped\.?$/.test(lc(at).trim()) && def && (def.abilities || []).some(x => x && x.kind !== 'replacement' && (x.effects || []).some(y => y && y.op === 'play_from_zone' && ((y.rd && y.rd.st) || ((require('./play_from_zone').read(y, x, def) || {}).st) || {}).entersTapped))) { rd.form = 'by'; rd.by = 'play_from_zone'; }
+  // T326 (Scheming Fence): "Activated abilities of the chosen permanent can't be activated." the permanent chosen as it entered
+  // (read/choose.js nonland_perm, obj.chosenPerm): Table#actBanWhy, mana abilities too (605.1a)
+  if (!rd.form && rd.k === 'cant_activate' && where === 'static' && CHOSEN_LOCK.test(lc(at).trim()) && lockChosenOf(def)) { rd.form = 'by'; rd.by = 'chosen_perm'; delete rd.unread; }
+  // T326 (Airtight Alibi): "Enchanted creature … can't become suspected": effects.js suspectBanned (every suspect checks it)
+  if (!rd.form && /^can'?t become suspected\.?$/.test(lc(e.text).trim()) && def && def.isAura && /\benchanted creature\b[^.]*\bcan'?t become suspected\b/.test(lc(at))) { rd.form = 'by'; rd.by = 'suspect'; }
   // e2 (The Phasing of Zhalfir): "It can't phase in for as long as you control this Saga." after "Another target … phases out": the
   // phasing's own duration (read/phase_out.js until 'source_held')
   if (!rd.form && /^(?:it|that permanent) can'?t phase in for as long as you control (?:this (?:saga|enchantment|artifact|creature)|~)\.?$/.test(lc(e.text).trim()) && sibOf(a, x => x.op === 'phase_out' && (require('./phase_out').read(x, a, def) || {}).until === 'source_held')) { rd.form = 'by'; rd.by = 'phase_out'; delete rd.unread; }
@@ -2337,6 +2351,15 @@ function parse(def) {
   }
 }
 /** A card's printed rules, read now if the def was built without the reader (a def made at runtime). */
+// T326 (Scheming Fence): a static "Activated abilities of the chosen permanent can't be activated." on a card whose entering choice
+// is a nonland permanent (read/choose.js nonland_perm): Table#actBanWhy asks this of each permanent with a chosenPerm
+const CHOSEN_LOCK = /^activated abilities of the chosen permanent can'?t be activated\.?$/;
+function lockChosenOf(def) {
+  if (!def) return false; if ('_lockChosen' in def) return def._lockChosen;
+  const v = (def.statics || []).some(r => r && r.a && CHOSEN_LOCK.test(lc(r.a.text).trim()) && (r.a.effects || []).some(e => e && e.op === 'restriction' && e.restriction_kind === 'cant_activate'))
+    && (require('./choose').enterChoices(def) || []).some(c => c && c.kind === 'nonland_perm');
+  Object.defineProperty(def, '_lockChosen', { value: v, writable: true, configurable: true, enumerable: false }); return v;
+}
 function rdr(def) { return def ? (def.rdr || (def.rdr = printed(def))) : null; }
 /** e.rd, read now if the effect was built after the card was loaded (a granted or runtime effect). */
 function of(e, a, where) { return (e.rd && (!a || !a.text || e.rd.key.indexOf('|' + String(a.text || '') + '|') >= 0)) ? e.rd : read(e, a || {}, null, where || 'spell'); }
@@ -2348,4 +2371,4 @@ function notLegendTok(def) {
   const v = new RegExp('(?:^|\\n)(?:' + nm + '|this creature|~) isn\'?t legendary if it\'?s a token\\.?(?:\\n|$)', 'i').test(String(def.faceText || def.text || ''));
   Object.defineProperty(def, '_nlt', { value: v, writable: true, configurable: true, enumerable: false }); return v;
 }
-module.exports = { MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

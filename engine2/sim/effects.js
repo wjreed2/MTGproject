@@ -855,6 +855,7 @@ function announce(g, list, ctx) {
             const o = g.livingOpps().filter(p => p.game && !ats.includes(p.game) && !p.game.playerHexproof(g)).sort((x, y) => x.game.you.life - y.game.you.life)[0];
             return o ? { opp: o } : null; });
         }
+        if (e && e.op === 'restriction' && !(ctx.tpMulti && ctx.tpMulti.has(e)) && (RS.of(e, { text: ctx.abilityText }, 'triggered') || {}).form === 'attack_pair') { pairPlayers(g, e, ctx); continue; }   // T326 (The Brothers' War II)
         if (e && e.rdCond === 'next_draw') continue;   // T55: the replacement's targets are chosen as it applies, at the draw
         if (e && e.rdCond === 'turn_when') {   // T16: the delayed trigger's own targets are chosen as it triggers (603.7c, 603.3d)
           // …but "Choose target opponent. Whenever … to that player this turn" targets the opponent now, as the spell is cast
@@ -2046,6 +2047,14 @@ function announceTargetPlayers(g, e, ctx, rd) {
   const picks = g.pilot.chooseTargetPlayers ? g.pilot.chooseTargetPlayers(g, legal, min, max, ctx, e) : legal.slice(0, max);
   (ctx.tpMulti = ctx.tpMulti || new Map()).set(e, picks || []);
   if (ctx.announced) ctx.announced.add(e);
+}
+// T326 (The Brothers' War II, restriction attack_pair): "Choose two target players": the person asked; an AI seat two opponents, else
+// an opponent and itself
+function pairPlayers(g, e, ctx) {
+  if (ctx.tpMulti && ctx.tpMulti.has(e)) return;
+  if (g.isHuman) return announceTargetPlayers(g, e, ctx, { count: { n: 2 } });
+  const legal = g.livingOpps().map(o => ({ opp: o })).concat([{ self: true }]).filter(p => playerLegal(g, p, ctx.src));
+  (ctx.tpMulti = ctx.tpMulti || new Map()).set(e, legal.slice(0, 2)); if (ctx.announced) ctx.announced.add(e);
 }
 /** How many cards one seat draws. null when the number cannot be known (a gap). */
 const perPlayerAmt = q => { if (!q || typeof q !== 'object' || q.kind === 'fixed') return false; let r = null; try { r = require('./read/amount').read(q); } catch (_) { r = null; } return !!(r && (r.what === 'cmdMv' || r.what === 'votesGot') && r.perPlayer); };   // (e2 votesGot: Círdan)
@@ -5799,7 +5808,7 @@ const OPS = {
     // T288: "suspect target creature" (701.60, a drawback: it can't block; Nelly Borca then goads every suspected creature): the
     // AI aims at another player's best creature (ownTargets offers the AI only its own); none: its own as before
     const suspFoe = !made && rd.form === 'suspect' && !g.isHuman && g.table && isTargeted(e) && !(e.target.object && e.target.object.controller) && e.target.who !== 'you'
-      ? g.foreignBf().filter(o => (o.home || g).isCreature(o) && !o.suspected && legalTarget(g, o, { src: ctx.src })).sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power) : [];
+      ? g.foreignBf().filter(o => (o.home || g).isCreature(o) && !o.suspected && !suspectBanned(o) && legalTarget(g, o, { src: ctx.src })).sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power) : [];
     // T326: "Target creature an opponent controls … gains skulk until end of turn. Goad it." (The Master, Mesmerist): an opponent's
     // creature, the data's filter and qualifiers (ownTargets offers only the controller's own: it chose nothing, silently)
     const foeF = !made && !suspFoe.length && g.table && isTargeted(e) && e.target.object && e.target.object.controller === 'opp' ? Object.assign({}, e.target.object, { controller: null }) : null;
@@ -5822,7 +5831,7 @@ const OPS = {
     }
     // Suspect (701.60): the designation, on the same objects a plain grant would get (read/grant_keyword.js form 'suspect')
     if (rd.form === 'suspect') {
-      for (const o of targets) { o.suspected = true; (o.home || g).dirty(); g.note(`    suspect ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name}`); }
+      for (const o of targets) { if (suspectBanned(o)) { g.note(`    ${o.def.name} can't become suspected`); continue; } o.suspected = true; (o.home || g).dirty(); g.note(`    suspect ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name}`); }
       if (rd.passOn && targets.length && ctx.src && ctx.src.suspected) { ctx.src.suspected = false; g.dirty(); g.note(`    ${ctx.src.def.name} is no longer suspected`); }   // Frantic Scapegoat
       g.dirty(); return targets.length > 0;
     }
@@ -5943,7 +5952,7 @@ const OPS = {
       const nr = rollDiceN(g, idx.length, 6, ctx); idx.forEach((i, j) => { ds[i] = nr[j]; }); o.storedDice = ds;
       g.note(`    ${o.def.name} rerolls: stored ${ds.join(', ')}`); return true;
     }
-    if (rd.form === 'suspect_made') { if (ctx.announcing) return false; const os = (ctx.last || []).filter(o => o && o.isToken && o.zone === 'battlefield'); for (const o of os) { o.suspected = true; (o.home || g).dirty(); g.note(`    suspect ${o.def.name}`); } return os.length > 0; }   // e2 (Case of the Stashed Skeleton)
+    if (rd.form === 'suspect_made') { if (ctx.announcing) return false; const os = (ctx.last || []).filter(o => o && o.isToken && o.zone === 'battlefield'); for (const o of os) { if (suspectBanned(o)) continue; o.suspected = true; (o.home || g).dirty(); g.note(`    suspect ${o.def.name}`); } return os.length > 0; }   // e2 (Case of the Stashed Skeleton)
     if (e.kwAct && e.kwAct.unread) return ctx.announcing ? false : skip(g, ctx, e.kwAct.name + ' not read: ' + e.kwAct.unread);   // K3: support X (read/keyword.js actions)
     if (rd.form === 'votes_each') {   // T326 day A (Trap the Trespassers): that many counters on each permanent voted for
       if (ctx.announcing) return false;
@@ -7603,6 +7612,7 @@ const OPS = {
           o = cands.sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power)[0] || null;
         }
         if (!o || o.zone !== 'battlefield') return false;
+        if (suspectBanned(o)) { g.note(`    ${o.def.name} can't become suspected`); return false; }
         o.suspected = true; (o.home || g).dirty(); g.dirty();
         g.note(`    suspect ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name}`);
         return true;
@@ -8155,6 +8165,26 @@ const OPS = {
       g.note(`    put ${o.def.name} onto the battlefield attached to ${t.def.name}`);
       return o.attachedTo === t;
     }
+    if (rd.form === 'aura_swap') {
+      // T326 (Arcanum Wings): aura swap (702.65b): this Aura returns to its owner's hand and an Aura card from that hand is put onto
+      // the battlefield attached to what this one enchanted (not cast: 303.4f). An exchange where either half can't happen does
+      // nothing (701.12b): the Aura gone or unattached, or no Aura card in hand that could enchant that object. "You may": the
+      // person picks one or none; the AI the Aura its pilot would put there, if any.
+      if (ctx.announcing) return false;
+      const w = ctx.src, t = w && w.attachedTo;
+      if (!w || w.zone !== 'battlefield' || !t || t.zone !== 'battlefield') return false;
+      const cands = g.you.hand.filter(o => o.def.isAura && g.enchantOk(o, t, { untargeted: true }) === true);
+      if (!cands.length) { g.note(`    ${w.def.name}: no Aura card in hand to exchange`); return false; }
+      const o = g.isHuman ? ((g.pilot.chooseCards(g, cands, 1, 'battlefield') || []).filter(x => cands.includes(x)))[0]
+        : (t.home || g) === g && g.pilot.chooseOwnAura ? g.pilot.chooseOwnAura(g, cands, t) : null;
+      if (!o) return false;
+      g.move(w, 'hand');
+      if (w.zone !== 'hand') return false;
+      g.move(o, 'battlefield'); if (o.zone !== 'battlefield') return false;
+      g._auraLand(o, { auraPick: { host: t } }); g.dirty();
+      g.note(`    exchange ${w.def.name} with ${o.def.name}: ${o.def.name} enchants ${t.def.name}`);
+      return o.attachedTo === t;
+    }
     if (rd.form === 'aura_any_self') {
       // e2 (Bruna): any number of Aura cards from hand and/or graveyard that could enchant the source, onto the battlefield attached
       // to it (not cast: 303.4f). The person picks any number; the AI each one its pilot would put on its own creature.
@@ -8466,7 +8496,9 @@ const OPS = {
           // "They may play those cards …" (Expedited Inheritance): another player's cards that this resolution exiled come back as
           // stand-ins in this player's exile (Game#borrow); the owner's permission is on the real card, so the stand-in goes
           pool = pool.map(o => { if (o.stolen && o.stolen.card && o.stolen.card.zone === 'exile') { const c = o.stolen.card; dropBorrow(g, o); return c; } return o; });
-          for (const o of pool) { const h = o.home || g; grant(h, o, rd, ctx); o.playMore = rd.costMore && (!rd.costMoreOpp || h !== g) ? rd.costMore : 0; }
+          for (const o of pool) { const h = o.home || g; grant(h, o, rd, ctx); o.playMore = rd.costMore && (!rd.costMoreOpp || h !== g) ? rd.costMore : 0;
+            // T326 (Memory Vessel, rd.yours): "until your next turn" is this player's next turn, also for another owner's card
+            if (rd.yours && h !== g) { o.playableUntil = Infinity; o.playTurn = null; o.playUntilOf = { game: g, seq: g.turnSeq || 0 }; } }
           g.note(`    ${pool.map(o => o.def.name).join(', ')}: its owner may ${rd.verb} it ${DUR_WORDS[rd.dur] || ''}`.trimEnd());
           return true;
         }
@@ -10154,6 +10186,18 @@ const OPS = {
       g.note(`    ${o.def.name} attacks ${at.name} ${rd.untilNext ? 'each combat until the end of your next turn' : rd.attackCombat ? 'this combat' : 'this turn'} if able`);
       return true;
     }
+    // T326 (The Brothers' War II): two target players chosen on announcement (the person asked; an AI seat: two opponents, else
+    // an opponent and itself); as it resolves, until g's next turn each creature either player controls attacks the other each
+    // combat if able (h.attackPair, Game#attackAtNow). A player no longer legal: no requirement for either.
+    if (rd.form === 'attack_pair' && g.table) {
+      if (ctx.announcing) { pairPlayers(g, e, ctx); return false; }
+      const ps = ((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null)).filter(Boolean);
+      if (ps.length !== 2 || ps[0] === ps[1]) { g.note('    the two chosen players are not both there: no requirement'); return false; }
+      const [x, y] = ps;
+      for (const [h, other] of [[x, y], [y, x]]) { (h.attackPair = h.attackPair || []).push({ game: other, until: g, seq: g.turnSeq || 0, by: ctx.src ? ctx.src.def.name : '' }); h.dirty(); }
+      g.note(`    until ${g.name}'s next turn, each creature ${x.name} controls attacks ${y.name} and each creature ${y.name} controls attacks ${x.name} each combat if able`);
+      return true;
+    }
     // Trench Behemoth: "Landfall — target creature an opponent controls attacks during its controller's next combat phase if able."
     // Chosen as the trigger goes on the stack; from then on it must attack in the first combat phase its controller begins (Game#forceGoaded).
     // T326 Gideon Jura +2: during the target opponent's next turn, their creatures attack this planeswalker if able (Game#walkerReqNow)
@@ -10541,7 +10585,16 @@ const OPS = {
     return true;
   },
   // P23: what the sentence says is read once (read/change_type.js); this reads `rd` only. layers.js applies it.
-  change_type(g, e, ctx) { return shapeOp(g, e, ctx); },
+  change_type(g, e, ctx) {
+    // T326 (Airtight Alibi, read/change_type.js 'unsuspect'): the Aura's creature (else the one the step before acted on) stops being suspected
+    if (RD_SHAPE.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).form === 'unsuspect') {
+      if (ctx.announcing) return false;
+      const o = (ctx.src && ctx.src.def && ctx.src.def.isAura && ctx.src.attachedTo) || (ctx.last || []).find(x => x && x.def && x.zone === 'battlefield');
+      if (!o || !o.suspected) return false;
+      o.suspected = false; (o.home || g).dirty(); g.note(`    ${o.def.name} is no longer suspected`); return true;
+    }
+    return shapeOp(g, e, ctx);
+  },
   // Goad (701.15): the reader's form (read/goad.js e.rd). A goaded creature attacks each combat if able, and a player other
   // than the goading player if able, until that player's next turn (or for the rest of the game).
   goad(g, e, ctx) {
@@ -11344,7 +11397,7 @@ function restrictOnce(g, e, ctx, rd) {
       }
       // T326 (lock hole, Avatar's Wrath): "can't cast spells from anywhere other than their hands": the hand is still open
       const notFromHand = /^(?:spells )?from anywhere other than their hands?$/.test(String(f.text || '').toLowerCase().trim()) || undefined;
-      const ban = { types, notFromHand, by: g, round: T.round, opps: who !== 'each_player' && who !== 'you', only: who === 'you' ? g : who === 'target_opponent' || who === 'target_player' ? (playerPickOf(g, e, ctx) || null) : null, src: cardName(ctx) };
+      const ban = { types: rd.hand ? [] : types, notFromHand, hand: rd.hand || undefined, by: g, round: T.round, opps: who !== 'each_player' && who !== 'you', only: who === 'you' ? g : who === 'target_opponent' || who === 'target_player' ? (playerPickOf(g, e, ctx) || null) : null, src: cardName(ctx) };
       if (rd.theirNext) { T.castBans = T.castBans || [];   // T326 (Azor): one ban per opponent, live only during that opponent's next turn (Table#_beginTurn: nextOf / live)
         const hs = g.livingOpps().map(p => p.game).filter(h => h && !h.eliminated);
         for (const h of hs) T.castBans.push(Object.assign({}, ban, { opps: false, only: h, nextOf: h, live: false }));
@@ -11376,7 +11429,7 @@ function restrictOnce(g, e, ctx, rd) {
       }
       if ((who === 'target_opponent' || who === 'target_player') && !ban.only) return false;
       (T.castBans || (T.castBans = [])).push(ban);
-      g.note(`    ${ban.only ? (ban.only === g ? g.name : ban.only.name) : ban.opps ? 'opponents' : 'players'} can't cast ${types.length ? types.join(' or ') + ' ' : ''}spells${ban.name ? ' named ' + ban.name : ''}${ban.mv != null ? ' with mana value ' + ban.mv : ''}${notFromHand ? ' from anywhere other than their hands' : ''} ${ban.turn ? 'this turn' : 'until ' + g.name + "'s next turn"}`);
+      g.note(`    ${ban.only ? (ban.only === g ? g.name : ban.only.name) : ban.opps ? 'opponents' : 'players'} can't cast ${types.length ? types.join(' or ') + ' ' : ''}spells${ban.name ? ' named ' + ban.name : ''}${ban.mv != null ? ' with mana value ' + ban.mv : ''}${notFromHand ? ' from anywhere other than their hands' : ''}${ban.hand ? ' or play lands from their hands' : ''} ${ban.turn ? 'this turn' : 'until ' + g.name + "'s next turn"}`);
       return true;
     }
     // T215: "You can cast only one more spell this turn" (Irencrag Feat): T.castBans cap (Table#cantCastWhy) = casts so far + N
@@ -11546,6 +11599,11 @@ function exchangePower(g, e, ctx) {
   return true;
 }
 const RD_SHAPE = require('./read/change_type');
+/** T326 (Airtight Alibi): "Enchanted creature … can't become suspected": an Aura on it that says so (read/restriction.js form 'by' suspect). */
+function suspectBanned(o) {
+  const h = o && o.home, T = h && h.table, all = T ? T.games.flatMap(x => x.bf) : h ? h.bf : [];
+  return all.some(x => x.attachedTo === o && !x.neutered && !x.phasedOut && x.def && x.def.isAura && /\benchanted creature\b[^.]*\bcan'?t become suspected\b/i.test(String(x.def.text || '')));
+}
 const RD_TF = require('./read/transform_flip');
 const LAY = require('./layers');
 function shapeRead(e, ctx) {
@@ -17469,6 +17527,19 @@ function runList0(g, list, ctx) {
         if (!k) { ctx.prevDid = false; continue; }
         { const c = parseCost(um[1].repeat(k)), pl = g.planPay(c); g.pay(g.livePlan ? g.livePlan(c, pl) : pl); g.note(`    pays ${um[1]} × ${k}`); }
         g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you pay this cost one or more times`, { effects: e.sub, carry: Object.assign(carryOf(ctx), { amount: k, reflexRun: true }), evt: ctx.evt });
+        ctx.prevDid = true; any = true; continue;
+      } }
+    // T326 (Hawkeye, Master Marksman): the modal's own head "you may pay {1} up to three times. When you do, choose up to that many —"
+    // (read/modal.js paysOwn): paid as it resolves (at most the cap), then the reflexive step (603.12) with the modes, up to the times paid
+    { const pm = e.op === 'modal' && e.modes && !ctx.announcing && !ctx.reflexRun && /\byou may pay ((?:\{[^}]+\})+) up to (two|three|four|five) times\. when you do, choose up to that many/i.exec(String(e.text || ''));
+      const prd = pm && RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def);
+      if (prd && prd.paysOwn) {
+        const cap = { two: 2, three: 3, four: 4, five: 5 }[pm[2].toLowerCase()];
+        let max = 0; while (max < cap && g.planPay(parseCost(pm[1].repeat(max + 1)))) max++;
+        const k = max && g.pilot.choosePayTimes ? Math.max(0, Math.min(max, g.pilot.choosePayTimes(g, ctx.src, pm[1], max) | 0)) : 0;
+        if (!k) { ctx.prevDid = false; continue; }
+        { const c = parseCost(pm[1].repeat(k)), pl = g.planPay(c); g.pay(g.livePlan ? g.livePlan(c, pl) : pl); g.note(`    pays ${pm[1]} × ${k}`); }
+        g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do`, { effects: [e], carry: Object.assign(carryOf(ctx), { amount: k, reflexRun: true }), evt: ctx.evt });
         ctx.prevDid = true; any = true; continue;
       } }
     if (e.op !== 'branch' && e.condition && PAID_TIMES.test(String(e.condition.text || '').trim()) && !ctx.announcing && list.indexOf(e) >= 0) {

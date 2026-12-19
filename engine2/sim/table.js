@@ -621,6 +621,7 @@ class Table {
       if (b.tax) continue;                                                          // T185: a tax for a while (Table#spellTax)
       if (b.seats ? !b.seats.has(g.seat) : b.only ? b.only !== g : (b.opps && b.by === g)) continue;   // (seats: Aurelia's Fury, the players dealt damage)
       if (b.notFromHand && obj.zone === 'hand') continue;   // T326: Avatar's Wrath
+      if (b.hand && obj.zone !== 'hand') continue;   // T326: Memory Vessel (from their hand only)
       if (b.name && d.name !== b.name) continue;   // T326: Reflector Mage (that name only)
       if (b.mv != null && (d.mv || 0) !== b.mv) continue;   // T326: Living Breakthrough (that mana value only)
       if (b.cap != null) { if (g.castsThisTurn() >= b.cap) return `${b.src || 'a spell'}: you can't cast more spells this turn`; continue; }   // T215 (Irencrag Feat)
@@ -672,6 +673,8 @@ class Table {
    */
   actBanWhy(g, obj, a) {
     if (!obj || !obj.def || obj.zone !== 'battlefield') return null;
+    // T326 (Scheming Fence, read/restriction.js chosen_perm): "Activated abilities of the chosen permanent can't be activated."
+    for (const s of this.games) for (const x of s.bf) if (x.chosenPerm && x !== obj && RS.lockChosenOf(x.def) && !x.neutered && !x.phasedOut && x.chosenPerm && x.chosenPerm.o === obj && (obj.moves || 0) === x.chosenPerm.moves) return `${x.def.name}: ${obj.def.name}'s activated abilities can't be activated`;
     const h = obj.home || g, kw = h.chars(obj).keywords;
     const all = kw.has('no_activate'), nm = kw.has('no_activate_nonmana');
     if (!all && !(nm && a && !require('./cards').isManaAbility(a))) return null;

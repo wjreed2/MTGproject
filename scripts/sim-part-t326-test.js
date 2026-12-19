@@ -22346,5 +22346,206 @@ row('Nahiri 0 (loyalty 3): Gray Ogre (3) is not less than 3: nothing to exile', 
   H.activate('me:Nahiri, the Unforgiving', 2, { loyalty: true });
   check('Gray Ogre stays in the graveyard, no token', H.z('me', 'graveyard').includes('Gray Ogre') && !H.bf('me').includes('Gray Ogre'), [H.z('me', 'graveyard'), H.bf('me')]);
 });
+
+console.log('Alhammarret, High Arbiter: as it enters, each opponent reveals their hand; you choose the name of a nonland card revealed; your opponents can\'t cast spells with that name');
+const alhTable = (ai) => {
+  const H = mk({ me: ['Alhammarret, High Arbiter', 'Lightning Bolt'], op: ['Hill Giant', 'Forest'], op2: ['Lightning Bolt', 'Island'] }, { ai, cards });
+  H.put('op:Hill Giant', 'hand'); H.put('op:Forest', 'hand'); H.put('op2:Lightning Bolt', 'hand'); H.put('op2:Island', 'hand'); H.put('me:Lightning Bolt', 'hand');
+  return H;
+};
+row('Alhammarret (AI): the hands are revealed; it names one of the nonland cards; that opponent can\'t cast it, I still can', () => {
+  const H = alhTable(true);
+  H.put('me:Alhammarret, High Arbiter');
+  const o = H.ref('me:Alhammarret, High Arbiter').o;
+  check('a name chosen from the revealed nonland cards', ['Hill Giant', 'Lightning Bolt'].includes(o.chosenName), [o.chosenName, H.log(/Alhammarret|reveals/i, 6)]);
+  check('both hands revealed', H.log(/reveals their hand/, 10).length === 2, H.log(/reveals/, 6));
+  if (o.chosenName === 'Lightning Bolt') {
+    check('op2 cannot cast Lightning Bolt', H.cast('op2:Lightning Bolt', { aim: 'me' }) === null);
+    check('I still can (only opponents)', !!H.cast('me:Lightning Bolt', { aim: 'player:op' }), H.skips());
+  } else check('op cannot cast Hill Giant', H.cast('op:Hill Giant') === null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Alhammarret (person): names Lightning Bolt; op2 cannot cast it; I can; op can cast Hill Giant', () => {
+  const H = alhTable(false); H.ans.card_name = 'Lightning Bolt';
+  H.put('me:Alhammarret, High Arbiter');
+  const o = H.ref('me:Alhammarret, High Arbiter').o;
+  check('named Lightning Bolt', o.chosenName === 'Lightning Bolt', [o.chosenName, H.asked]);
+  check('the person was offered only the revealed nonland names', H.asked.some(q => /card_name/.test(q) && /Hill Giant/.test(q) && /Lightning Bolt/.test(q) && !/Forest|Island/.test(q)), H.asked);
+  check('op2 cannot cast Lightning Bolt', H.cast('op2:Lightning Bolt', { aim: 'me' }) === null);
+  check('op casts Hill Giant', !!H.cast('op:Hill Giant') && !!H.ref('op:Hill Giant').o, H.bf('op'));
+  check('I can cast my Lightning Bolt', !!H.cast('me:Lightning Bolt', { aim: 'player:op' }), H.skips());
+});
+row('Alhammarret: opponents with only lands in hand: no name, nothing banned', () => {
+  const H = mk({ me: ['Alhammarret, High Arbiter'], op: ['Forest', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('op:Forest', 'hand');
+  H.put('me:Alhammarret, High Arbiter');
+  check('no name chosen', !H.ref('me:Alhammarret, High Arbiter').o.chosenName, H.ref('me:Alhammarret, High Arbiter').o.chosenName);
+  check('op casts Hill Giant later', !!H.cast('op:Hill Giant'), H.skips());
+});
+row('Alhammarret leaves: the ban ends', () => {
+  const H = alhTable(false); H.ans.card_name = 'Hill Giant';
+  H.put('me:Alhammarret, High Arbiter');
+  check('op cannot cast Hill Giant', H.cast('op:Hill Giant') === null);
+  H.G('me').move(H.ref('me:Alhammarret, High Arbiter').o, 'graveyard'); H.settle();
+  check('after it left: op casts Hill Giant', !!H.cast('op:Hill Giant'), H.skips());
+});
+
+console.log('Airtight Alibi: flash Aura: on entering untap the creature, it gains hexproof until end of turn, and if it is suspected it no longer is; +2/+2 and it can\'t become suspected');
+row('Airtight Alibi on my suspected, tapped Gray Ogre: untapped, hexproof, not suspected, 4/4', () => {
+  const H = mk({ me: ['Airtight Alibi', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const og = H.put('me:Gray Ogre'); og.suspected = true; og.tapped = true; H.G('me').dirty();
+  check('suspected first: menace', H.kws('me:Gray Ogre').includes('menace'));
+  const r = H.cast('me:Airtight Alibi', { aim: 'me:Gray Ogre' });
+  check('cast, attached', !!r && H.ref('me:Airtight Alibi').o && H.ref('me:Airtight Alibi').o.attachedTo === og, [H.bf('me'), H.log(/Alibi|Ogre/i, 6)]);
+  check('untapped', !og.tapped);
+  check('no longer suspected (no menace)', !og.suspected && !H.kws('me:Gray Ogre').includes('menace'), [og.suspected, H.kws('me:Gray Ogre')]);
+  check('hexproof this turn, 4/4', H.kws('me:Gray Ogre').includes('hexproof') && H.pt('me:Gray Ogre') === '4/4', [H.kws('me:Gray Ogre'), H.pt('me:Gray Ogre')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Airtight Alibi: op\'s Nelly Borca attacks: the AI does not aim the suspect at my enchanted Gray Ogre, which stays unsuspected', () => {
+  const H = mk({ me: ['Airtight Alibi', 'Gray Ogre'], op: ['Nelly Borca, Impulsive Accuser'], op2: [] }, { ai: true, cards });
+  const og = H.put('me:Gray Ogre'); H.cast('me:Airtight Alibi', { aim: 'me:Gray Ogre' }); H.turn('me', {});
+  const nb = H.put('op:Nelly Borca, Impulsive Accuser'); nb.sick = false;
+  H.turn('op', { attack: [['op:Nelly Borca, Impulsive Accuser', 'me']] });
+  check('Gray Ogre not suspected', !og.suspected, [og.suspected, H.log(/suspect|Nelly/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Airtight Alibi (person): my Nelly Borca attacks and I aim the suspect at my enchanted Gray Ogre: it can\'t become suspected', () => {
+  const H = mk({ me: ['Airtight Alibi', 'Gray Ogre', 'Nelly Borca, Impulsive Accuser'], op: [], op2: [] }, { ai: false, cards });
+  const og = H.put('me:Gray Ogre'); H.cast('me:Airtight Alibi', { aim: 'me:Gray Ogre' }); H.turn('me', {}); H.turn('op', {}); H.turn('op2', {});
+  const nb = H.put('me:Nelly Borca, Impulsive Accuser'); nb.sick = false;
+  H.aim(H.G('me'), 'me:Gray Ogre');
+  H.turn('me', { attack: [['me:Nelly Borca, Impulsive Accuser', 'op']] });
+  const lg = H.log(/suspect|Nelly|targeting/i, 12);
+  check('the suspect aimed at Gray Ogre', lg.some(x => /targeting Gray Ogre|targeting me's Gray Ogre/.test(x)), lg);
+  check('Gray Ogre can\'t become suspected', !og.suspected && lg.some(x => /can't become suspected/.test(x)), [og.suspected, lg]);
+});
+row('Without the Aura: Nelly Borca suspects my Gray Ogre', () => {
+  const H = mk({ me: ['Gray Ogre'], op: ['Nelly Borca, Impulsive Accuser'], op2: [] }, { ai: true, cards });
+  const og = H.put('me:Gray Ogre'); const nb = H.put('op:Nelly Borca, Impulsive Accuser'); nb.sick = false;
+  H.turn('op', { attack: [['op:Nelly Borca, Impulsive Accuser', 'me']] });
+  check('Gray Ogre suspected', !!og.suspected, H.log(/suspect|Nelly/i, 8));
+});
+// (Hawkeye, Master Marksman: "Whenever Hawkeye becomes tapped, you may pay {1} up to three times. When you do, choose up to that
+// many —" (read/modal.js paysOwn; effects.js: the modal's own payment, then the reflexive step with up to that many modes))
+console.log("Hawkeye, Master Marksman: tapped by attacking, pays {1} up to three times, then that many modes");
+for (const k of [2, 0]) row(`Hawkeye attacks, ${k ? 'pays {1} twice: Explosive and Boomerang' : 'pays nothing: no modes'}`, () => {
+  const H = mk({ me: ['Hawkeye, Master Marksman', 'Hill Giant', 'Gray Ogre'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hk = H.put('me:Hawkeye, Master Marksman'); hk.sick = false; lands(H, 'me', 3);
+  H.put('op:Grizzly Bears'); H.settle();
+  let asked = null; g.pilot.choosePayTimes = (gg, src, cost, max) => { asked = max; return k; };
+  let offered = null; g.pilot.chooseModes = (gg, e, ctx) => { offered = ctx.amount; return [1, 2].slice(0, ctx.amount | 0); };
+  const hand = g.you.hand.length, life = o.you.life, l2 = H.G('op2').you.life;
+  H.turn('me', { attack: [['me:Hawkeye, Master Marksman', 'op']] }, { op: { blocks: {} } });
+  check('offered three payments (the cap, three lands)', asked === 3, [asked, H.log(/Hawkeye|pays/i, 6)]);
+  check(k ? 'paid {1} twice' : 'nothing paid', H.log(/pays \{1\} × 2/).length === (k ? 1 : 0), H.log(/pays/, 3));
+  check(k ? 'up to two modes offered' : 'no modes', k ? offered === 2 : offered === null, offered);
+  check(k ? 'Explosive: 2 damage to them beside the 2 combat damage' : 'only the 2 combat damage', life - o.you.life === (k ? 4 : 2) && H.G('op2').you.life === l2, [life, o.you.life, H.G('op2').you.life]);
+  check(k ? 'Boomerang: discarded then drew' : 'no loot', H.log(/discards/i, 9).length === (k ? 1 : 0), H.log(/discard|draw/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Arcanum Wings: "Aura swap {2}{U} ({2}{U}: Exchange this Aura with an Aura card in your hand.)" (702.65; read/keyword.js
+// SPECIAL['aura swap'], read/attach.js aura_swap, effects.js: Wings to hand, the Aura card onto the battlefield on the same creature))
+console.log("Arcanum Wings: aura swap with Holy Strength in hand; with nothing that can enchant a creature, no exchange");
+for (const hand of ['Holy Strength', 'Wild Growth', null]) row(`Arcanum Wings aura swap, ${hand ? hand + ' in hand' : 'empty hand'}`, () => {
+  const H = mk({ me: ['Arcanum Wings', 'Grizzly Bears'].concat(hand ? [hand] : []), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const gb = H.put('me:Grizzly Bears'); const w = H.put('me:Arcanum Wings'); w.attachedTo = gb; H.settle();
+  if (hand) { const c = H.find('me:' + hand, ['library']); g.you.library.splice(g.you.library.indexOf(c), 1); c.zone = 'hand'; g.you.hand.push(c); }
+  check('Bears flies with Wings on', g.chars(gb).keywords.has('flying'), [...g.chars(gb).keywords]);
+  const swap = hand === 'Holy Strength';
+  if (swap) H.ans.cards = ['Holy Strength'];
+  H.activate('me:Arcanum Wings', 0, { pool: ['U', 'C', 'C'] }); H.settle();
+  const hs = g.bf.find(c => c.def.name === 'Holy Strength');
+  check(swap ? 'Wings back in hand' : 'Wings stays on Bears', swap ? w.zone === 'hand' : (w.zone === 'battlefield' && w.attachedTo === gb), [w.zone, H.log(/Wings|exchange|Holy/i, 6)]);
+  check(swap ? 'Holy Strength enchants Bears: 3/4, no flying' : 'Bears still flies', swap ? (hs && hs.attachedTo === gb && g.chars(gb).power === 3 && g.chars(gb).toughness === 4 && !g.chars(gb).keywords.has('flying')) : g.chars(gb).keywords.has('flying'), [hs && hs.attachedTo && hs.attachedTo.def.name, g.chars(gb).power, g.chars(gb).toughness]);
+  if (hand === 'Wild Growth') check('Wild Growth stays in hand (enchant land)', g.you.hand.some(c => c.def.name === 'Wild Growth'), g.you.hand.map(c => c.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Arcanum Wings aura swap from an AI seat: its pilot puts Holy Strength on its own Bears', () => {
+  const H = mk({ me: [], op: ['Arcanum Wings', 'Grizzly Bears', 'Holy Strength'], op2: [] }, { ai: true, cards });
+  const o = H.G('op'); const gb = H.put('op:Grizzly Bears'); const w = H.put('op:Arcanum Wings'); w.attachedTo = gb; H.settle();
+  const c = H.find('op:Holy Strength', ['library']); o.you.library.splice(o.you.library.indexOf(c), 1); c.zone = 'hand'; o.you.hand.push(c);
+  H.activate('op:Arcanum Wings', 0, { pool: ['U', 'C', 'C'] }); H.settle();
+  check('Wings to its hand, Holy Strength on its Bears', w.zone === 'hand' && c.zone === 'battlefield' && c.attachedTo === gb, [w.zone, c.zone, H.log(/Wings|exchange|Holy/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (The Brothers' War II: "Choose two target players. Until your next turn, each creature they control attacks the other chosen player
+// each combat if able." (read/restriction.js attack_pair, read/choose.js by restriction; effects.js h.attackPair; Game#attackAtNow))
+console.log("The Brothers' War: chapter II makes op's and op2's creatures attack each other until my next turn");
+for (const ai of [true, false]) row(`The Brothers' War II picks op and op2: Hill Giant attacks op2, Gray Ogre attacks op, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ["The Brothers' War"], op: ['Hill Giant'], op2: ['Gray Ogre'] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); const hg = H.put('op:Hill Giant'), go = H.put('op2:Gray Ogre'); hg.sick = false; go.sick = false; H.settle();
+  if (!ai) H.ans.targets = ['player:' + H.G('op').seat, 'player:' + H.G('op2').seat];
+  H.cast("me:The Brothers' War", { pool: ['R', 'C', 'C', 'C'] });
+  const s = g.bf.find(x => x.def.name === "The Brothers' War");
+  check('chapter I: two Powerstones', g.bf.filter(x => x.def.name === 'Powerstone').length === 2, g.bf.map(x => x.def.name));
+  g.addCounter(s, 'lore', 1); H.settle();
+  check('op\'s Hill Giant must attack op2', o.attackAtNow(hg) && o.attackAtNow(hg).game === o2, [H.log(/Brothers|attacks/i, 6)]);
+  check('op2\'s Gray Ogre must attack op', o2.attackAtNow(go) && o2.attackAtNow(go).game === o, null);
+  const me0 = g.you.life, l2 = o2.you.life;
+  H.turn('op', {}, { op2: { blocks: {} } });
+  check('Hill Giant hit op2 for 3, not me', o2.you.life === l2 - 3 && g.you.life === me0, [me0, g.you.life, l2, o2.you.life, H.log(/attack/i, 6)]);
+  H.turn('me', {});
+  check('my next turn: the requirement is over', !o.attackAtNow(hg) && !o2.attackAtNow(go), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Memory Vessel: "{T}, Exile this artifact: Each player exiles the top seven cards of their library. Until your next turn, players
+// may play cards they exiled this way, and they can't play cards from their hand." (read/play_from_zone.js owner permit rd.yours,
+// effects.js o.playUntilOf; read/restriction.js cast_ban hand, Table#cantCastWhy, Game#handPlayBanWhy))
+console.log("Memory Vessel: everyone plays their exiled seven, not their hand, until my next turn");
+row('Memory Vessel: exiled cards playable by their owners until my next turn; hands closed', () => {
+  const H = mk({ me: ['Memory Vessel', 'Centaur Courser', 'Island', 'Shock'], op: ['Mountain', 'Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), T = g.table; H.put('me:Memory Vessel'); H.settle();
+  const toHand = (h, s) => { const c = H.find(s, ['library']); h.you.library.splice(h.you.library.indexOf(c), 1); c.zone = 'hand'; h.you.hand.push(c); return c; };
+  const isl = toHand(g, 'me:Island'), shock = toHand(g, 'me:Shock'), ogre = toHand(o, 'op:Gray Ogre');
+  top(H, 'me:Centaur Courser'); top(H, 'op:Hill Giant'); top(H, 'op:Mountain');
+  H.activate('me:Memory Vessel', 0, {}); H.settle();
+  const myEx = g.you.exile.filter(c => c.def.name !== 'Memory Vessel'), opEx = o.you.exile;
+  check('each player exiled their library top (up to seven)', myEx.length === 7 && myEx.some(c => c.def.name === 'Centaur Courser') && opEx.some(c => c.def.name === 'Hill Giant'), [myEx.map(c => c.def.name), opEx.map(c => c.def.name)]);
+  check('my exiled Centaur Courser is playable by me', g.exilePlayable(myEx.find(c => c.def.name === 'Centaur Courser')), null);
+  check('Shock in my hand can\'t be cast', !!T.cantCastWhy(g, shock), T.cantCastWhy(g, shock));
+  check('no land plays from my hand', !!g.handPlayBanWhy(), g.handPlayBanWhy());
+  H.turn('op', {});
+  const hg = opEx.find(c => c.def.name === 'Hill Giant');
+  check('op on its turn: may play its exiled Hill Giant', o.exilePlayable(hg) || hg.zone === 'stack' || hg.zone === 'battlefield', [hg.zone]);
+  check('op on its turn: Gray Ogre in hand can\'t be cast, no land from hand', !!T.cantCastWhy(o, ogre) && !!o.handPlayBanWhy() && ogre.zone === 'hand', [T.cantCastWhy(o, ogre), ogre.zone]);
+  H.turn('op2', {}); H.turn('me', {});
+  check('my next turn: hand open again', !T.cantCastWhy(g, shock) && !g.handPlayBanWhy(), [T.cantCastWhy(g, shock), g.handPlayBanWhy()]);
+  check('my next turn: op\'s exiled cards no longer playable', hg.zone !== 'exile' || !o.exilePlayable(hg), [hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Scheming Fence: "As this creature enters, you may choose a nonland permanent. / Activated abilities of the chosen permanent can't be
+// activated. / This creature has all activated abilities of the chosen permanent except for loyalty abilities. You may spend mana
+// as though it were mana of any color to activate those abilities." (read/choose.js nonland_perm, Game#_entered obj.chosenPerm;
+// read/restriction.js chosen_perm, Table#actBanWhy; read/grant_ability.js inherit zone 'chosen'; read/spend_any.js inherited))
+console.log("Scheming Fence: chooses op's Pestilence: op can't use it, Fence can, paying {B} with white mana");
+for (const ai of [true, false]) row(`Scheming Fence takes Pestilence's ability, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Scheming Fence'], op: ['Pestilence', 'Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), T = g.table; const pest = H.put('op:Pestilence'); const hg = H.put('op:Hill Giant'); H.settle();
+  if (!ai) H.ans.cards = ['Pestilence'];
+  const f = H.put('me:Scheming Fence'); H.settle();
+  check('Fence chose Pestilence', f.chosenPerm && f.chosenPerm.o === pest, [f.chosenPerm && f.chosenPerm.o.def.name, H.log(/Fence/, 4)]);
+  const prec = pest.def.activated[0];
+  check('op can\'t activate Pestilence', !!T.cantActivateWhy(o, pest, prec.a), T.cantActivateWhy(o, pest, prec.a));
+  const recs = g.grantedAbilities(f).filter(r => r.from === 'Pestilence');
+  check('Fence has Pestilence\'s ability', recs.length === 1, g.grantedAbilities(f).map(r => r.a && r.a.text));
+  if (recs.length) {
+    g.you.pool.push('W'); const info = g.activatable(f, recs[0]);
+    check('payable with white mana (spend as any color)', !!info, null);
+    const l0 = o.you.life, d0 = hg.damage | 0;
+    if (info) { T.active = g; g.activate(f, recs[0], info); H.settle(); }
+    check('Pestilence\'s ability ran: 1 damage to op and to Hill Giant', o.you.life === l0 - 1 && (hg.damage | 0) === d0 + 1, [l0, o.you.life, hg.damage, H.log(/Pestilence|Fence|damage/i, 6)]);
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Scheming Fence (person) chooses nothing: no lock, no ability', () => {
+  const H = mk({ me: ['Scheming Fence'], op: ['Pestilence'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), o = H.G('op'), T = g.table; const pest = H.put('op:Pestilence'); H.settle();
+  H.ans.may = false;
+  const f = H.put('me:Scheming Fence'); H.settle();
+  check('no permanent chosen', !f.chosenPerm, f.chosenPerm && f.chosenPerm.o.def.name);
+  check('op may still activate Pestilence', !T.cantActivateWhy(o, pest, pest.def.activated[0].a), T.cantActivateWhy(o, pest, pest.def.activated[0].a));
+  check('Fence has no granted ability', g.grantedAbilities(f).filter(r => r.from).length === 0, null);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

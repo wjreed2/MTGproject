@@ -385,7 +385,7 @@ function labelOf(def, k) {
       // the modes of a "Choose one / two / one or more / any number —" (700.2); a Siege's "choose Mardu or Jeskai" (a choice
       // as it enters, its options static abilities) is not a mode
       // (e2 Murdock's Crusade: "Choose one. If this spell was cast using teamwork, choose both instead." with the modes after it)
-      if (!/\bchoose (?:one|two|three|one or more|one or both|any number|up to (?:one|two|three))(?: of them| that hasn't been chosen(?: this turn)?)?(?: at random)? ?—/i.test(String(a.text || ''))
+      if (!/\bchoose (?:one|two|three|one or more|one or both|any number|up to (?:one|two|three|that many))(?: of them| that hasn't been chosen(?: this turn)?)?(?: at random)? ?—/i.test(String(a.text || ''))
         && !/\bchoose one\. if this spell was cast using [a-z]+, choose (?:both|two) instead\.?/i.test(String(a.text || ''))
         && !/\bchoose one at random\. if [^.]+, you choose one instead\.?/i.test(String(a.text || ''))) continue;   // (T326 Typhoid Mary)
       if (fullKey(a.text).includes(fullKey(w) + ' ' + k)) return true;
