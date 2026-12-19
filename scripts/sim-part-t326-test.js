@@ -22992,5 +22992,32 @@ row("Eye of the Storm: a creature spell is not exiled", () => {
   H.cast('me:Hill Giant');
   check('Hill Giant resolves', hg.zone === 'battlefield', [hg.zone]);
 });
+// (The Beamtown Bullies: "{T}: Target opponent whose turn it is puts target nonlegendary creature card from your graveyard onto the
+// battlefield under their control. It gains haste. Goad it. At the beginning of the next end step, exile it." (read/reanimate.js
+// activeOpp: the active player when an opponent, rd.control 'tp'; effects.js chosenPlayer))
+console.log("The Beamtown Bullies: on the opponent's turn, my Hill Giant from my graveyard enters under that opponent's control with haste, goaded, exiled at the end step; not on my own turn");
+row("The Beamtown Bullies: activated on op's turn -> Hill Giant enters under op's control, hasty and goaded, exiled at the end step", () => {
+  const H = mk({ me: ['The Beamtown Bullies', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:The Beamtown Bullies'); const hg = H.put('me:Hill Giant', 'graveyard'); H.settle();
+  let r = null, onOp = null, hasty = null, goaded = null;
+  H.turn('op', { main1: () => {
+    r = H.activate('me:The Beamtown Bullies', 0, { keepTurn: true, aim: 'me:Hill Giant' });
+    const p = o.bf.find(x => x.def.name === 'Hill Giant');
+    onOp = !!p; hasty = !!(p && o.hasKw(p, 'haste')); goaded = !!(p && p.goadedBy && (p.goadedBy.size || p.goadedBy.length || Object.keys(p.goadedBy).length));
+  } });
+  check('activated', r === true, [r, H.log(/Beamtown|Hill Giant/, 8)]);
+  check('Hill Giant entered under op\'s control', onOp === true && !g.bf.some(x => x.def.name === 'Hill Giant'), [onOp, H.log(/Hill Giant/, 8)]);
+  check('it has haste', hasty === true, [hasty]); check('the log names op', H.log(/under op's control/, 30).length > 0, H.log(/Hill Giant/, 6));
+  check('it is goaded', goaded === true || H.log(/goad/i, 20).length > 0, [goaded, H.log(/goad/i, 5)]);
+  check('exiled at the end step (my card, in my exile)', hg.zone === 'exile' || g.you.exile.some(x => x.def.name === 'Hill Giant'), [hg.zone, H.log(/Hill Giant|exile/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("The Beamtown Bullies: on my own turn there is no opponent whose turn it is -> cannot be activated", () => {
+  const H = mk({ me: ['The Beamtown Bullies', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:The Beamtown Bullies'); const hg = H.put('me:Hill Giant', 'graveyard'); H.settle();
+  let r = null;
+  H.turn('me', { main1: () => { r = H.activate('me:The Beamtown Bullies', 0, { keepTurn: true, aim: 'me:Hill Giant' }); } });
+  check('Hill Giant still in my graveyard', hg.zone === 'graveyard', [r, hg.zone, H.log(/Beamtown|Hill Giant/, 8)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

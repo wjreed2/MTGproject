@@ -623,6 +623,12 @@ function classify(e, rd, w, at, def, a) {
   // died), under the chosen opponent's control (rd.control 'tp', as Plague Reaver's; effects.js runList hands it the opponent)
   if (rd.fromEvtOwner && rd.obj === 'self' && rd.who === 'that_player' && rd.controlUnread && why === 'after: under their control' && e.target && e.target.who === 'target_opponent' && /^that player puts this card from its owner'?s graveyard onto the battlefield under their control\b/.test(w)) {
     rd.control = 'tp'; rd.controlUnread = false; rd.fromEvtOwner = false; why = null; }
+  // T326 (The Beamtown Bullies): "Target opponent whose turn it is puts target nonlegendary creature card from your graveyard onto the
+  // battlefield under their control": the data files "Target opponent whose turn it is" as the condition; the player is the active
+  // player when an opponent (effects.js chosenPlayer rd.activeOpp: none on your own turn, so no activation), the card comes under
+  // that player's control (rd.control 'tp')
+  if (rd.controlUnread && why === 'after: under their control' && e.target && e.target.who === 'target_opponent' && /^target opponent whose turn it is$/i.test(String((e.condition && e.condition.text) || '').trim()) && /^puts target [a-z ]+ card from your graveyard onto the battlefield under their control$/.test(w)) {
+    rd.control = 'tp'; rd.controlUnread = false; rd.activeOpp = true; rd.condRead = true; why = null; }
   if (rd.fromEvtOwner) { if (rd.control === 'evtOwner' && !why) rd.from = 'evtOwner'; else { rd.form = 'unread'; rd.unread = "from its owner's graveyard: " + w.slice(0, 100); return; } }
   else if (rd.control === 'evtOwner' && !why) { rd.form = 'unread'; rd.unread = "under the control of that creature's owner: " + w.slice(0, 100); return; }
   if ((rd.who === 'each_player' || rd.who === 'each_opponent') && /\btheir graveyard\b/.test(w)) rd.from = 'own';

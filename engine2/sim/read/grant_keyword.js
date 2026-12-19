@@ -192,6 +192,10 @@ function read(e, a, def) {
   // says "it" / "that creature": the object an earlier clause targeted (was: the source, silently). Also behind a condition on
   // that object: "If it's an artifact creature, it gains trample" (Built to Smash), "If it's legendary, it also gains trample" (Gimli's Fury), "If that creature was cast for its warp cost, it also gains trample and haste" (T326 Full Bore)
   if (!text && !f && raw && /^[a-z ]+$/.test(raw) && /\btarget\b/i.test(at) && new RegExp('(?:^|[.:]\\s+)(?:until end of turn, )?(?:if it\'s [a-z ]+, |if that creature was cast for its [a-z]+ cost, )?(?:it|that creature) (?:also )?gains (?:[a-z ]+(?:, | and ))*' + raw + '\\b', 'i').test(at)) { rd.anaphor = true; rd.lastRef = true; }
+  // T326 (The Beamtown Bullies: "… puts target … card from your graveyard onto the battlefield under their control. It gains haste.", the
+  // grant filed with no words on "that creature"): the permanent the step before put there (ctx.last: another player's stand-in for the
+  // targeted card), never the source
+  if (!text && raw && /^[a-z ]+$/.test(raw) && f && /^that creature$/i.test(String(f.text || '').trim()) && new RegExp('\\bfrom your graveyard onto the battlefield under their control\\. it gains ' + raw + '\\b', 'i').test(at)) rd.lastRef = true;
   // T344 (Seize the Spotlight: "gain control of a creature that player controls … Untap those creatures and they gain haste until
   // end of turn", the grant filed with no words): "they" are those creatures, what the step before acted on (ctx.last)
   if (!text && raw && /^[a-z ]+$/.test(raw) && new RegExp('\\buntap those creatures and they gain (?:[a-z ]+(?:, | and ))*' + raw + '\\b', 'i').test(at)) rd.lastRef = true;

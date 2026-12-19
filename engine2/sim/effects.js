@@ -1281,6 +1281,13 @@ const TC_STAND = new WeakMap();   // T42: gain_control 'turn' with the data's wh
 function chosenPlayer(g, e, ctx, ai) {
   if (ctx.tpPick && ctx.tpPick.has(e)) return ctx.tpPick.get(e);
   if (!g.table || !ctx.announcing) return undefined;
+  // T326 (The Beamtown Bullies, read/reanimate.js activeOpp): "target opponent whose turn it is": the active player, when an opponent
+  if (e.op === 'reanimate' && rdGy(e, ctx).activeOpp) {
+    const act = g.table.active, o = act && act !== g ? g.livingOpps().find(p => p.game === act) : null;
+    const pk = o && playerLegal(g, { opp: o }, ctx && ctx.src) ? { opp: o } : null;
+    (ctx.tpPick = ctx.tpPick || new Map()).set(e, pk);
+    return pk;
+  }
   const who = playerWho(e) || 'target_opponent';
   let pick = null;
   const was = g.thatOpp, wasT = g.tpTargeting, wasX = g.tpExclude;
@@ -14199,8 +14206,10 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   const opts = Object.assign({}, extra || {});
   if (rd.tapped) opts.tapped = true;
   if (rd.creatureCounters && o.def.isCreature) opts.putCounters = Object.assign({}, opts.putCounters || {}, rd.creatureCounters);   // T5 (Teferi's Time Twist)
-  const ctl = rd.control === 'tp' && rd.ctlG ? rd.ctlG : owner !== g && rd.control !== 'owner' ? g : owner;   // (T326 day A: 'tp', the chosen opponent: Plague Reaver)
-  if (rd.control === 'tp' && (!rd.ctlG || rd.ctlG.eliminated)) return null;
+  // (T326 rd.activeOpp, The Beamtown Bullies: the opponent targeted as it was activated, ctx.tpNow)
+  const tpG = rd.control === 'tp' ? rd.ctlG || (rd.activeOpp && ctx && ctx.tpNow && ctx.tpNow.opp && ctx.tpNow.opp.game) || null : null;
+  const ctl = rd.control === 'tp' && tpG ? tpG : owner !== g && rd.control !== 'owner' ? g : owner;   // (T326 day A: 'tp', the chosen opponent: Plague Reaver)
+  if (rd.control === 'tp' && (!tpG || tpG.eliminated)) return null;
   // Grafdigger's Cage / Soulless Jailer (def.gyEnterLock): a card in a graveyard of the type it names can't enter the battlefield
   if (o.zone === 'graveyard') {
     const lock = g.bf.concat(g.foreignBf()).find(x => x.def.gyEnterLock && (x.def.gyEnterLock === 'permanent' ? o.def.isPermanent : x.def.gyEnterLock === 'creature' ? !!o.def.isCreature : o.def.types.has(x.def.gyEnterLock)));
@@ -14987,7 +14996,7 @@ function gyReturn(g, e, ctx) {
   if (rd.to === 'battlefield') for (const o of ctx.last) if (o && ctx.src) o.raisedBy = ctx.src;   // "that creature" of the Aura that raised it (Necromancy)
   // T303 (Vengeful Regrowth: "Return up to three target land cards … Create that many …"): the step after counts the cards returned
   thatManyNext(ctx, ctx.last.length);
-  if (ctx.last.length) g.note(`    return ${ctx.last.map(o => o.def.name).join(', ')} → ${where}${rd.tapped ? ' tapped' : ''}${rd.to === 'battlefield' && rd.control !== 'owner' && ctx.last.some(o => o.borrowed || o.stolen) ? ' under ' + g.name + "'s control" : ''}`);
+  if (ctx.last.length) g.note(`    return ${ctx.last.map(o => o.def.name).join(', ')} → ${where}${rd.tapped ? ' tapped' : ''}${rd.to === 'battlefield' && rd.control !== 'owner' && ctx.last.some(o => o.borrowed || o.stolen) ? ' under ' + ((g.table ? g.table.games : [g]).find(h => h.bf.includes(ctx.last.find(o => o.borrowed || o.stolen))) || g).name + "'s control" : ''}`);
   return ctx.last.length > 0;
 }
 
