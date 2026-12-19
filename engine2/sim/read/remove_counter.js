@@ -71,7 +71,7 @@ function readWords(s, e) {
   // T326: "Remove two time counters from each permanent and each suspended card" (Dust of Moments): every player's
   if ((m = new RegExp('^remove ' + NW + ' time counters? from each permanent and each suspended card$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'time_each', kind: 'time', n: num(m[1]) };
   // T326: "Remove two time counters from target permanent or suspended card" (Shivan Sand-Mage, Fury Charm): effects.js timeTarget
-  if ((m = new RegExp('^remove ' + NW + ' time counters? from target permanent or suspended card$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'time_target', kind: 'time', n: num(m[1]), ownQual: true };
+  if ((m = new RegExp('^remove ' + NW + ' time counters? from target permanent or suspended card$').exec(s)) && (num(m[1]) != null || m[1] === 'x')) return { form: 'kind', from: 'time_target', kind: 'time', n: m[1] === 'x' ? 'x' : num(m[1]), ownQual: true };   // (T326 x: Timecrafting, X as paid)
   // e2 (Vault 112: Sadistic Simulation): "Pay any amount of {E}.": as many of their energy counters as the player chooses (107.14;
   // effects.js 'energy_any': ctx.energyPaid / ctx.amount, "if you paid one or more {E} this way", "that many")
   if (/^pay any amount of \{e\}$/.test(s) && e && lc(e.counter_kind) === 'energy') return { form: 'energy_any', anyNumber: true };

@@ -9004,6 +9004,20 @@ const OPS = {
     // T190 (read/modal.js 'reveal_hand_or_top', Eladamri, Korvecdal): reveal a card from the hand or the top card of the library
     // (the controller's choice: pilot.chooseRevealHandTop -> a hand card, or null for the top card); a creature card goes onto the
     // battlefield
+    if (rd.form === 'look_keep') {   // T326 (The Biblioplex; read/modal.js): the card looked at goes to the hand (when it is the kind, and asked) or maybe the graveyard
+      if (ctx.announcing) return false;
+      const top = (ctx.revealed || []).filter(o => o.zone === 'library')[0];
+      if (!top) { g.note('    no card looked at'); return false; }
+      const h = libGame(g, top) || g, ok = F.condition(g, { text: rd.cond }, Object.assign({}, ctx, { revealed: [top], last: [top] }));
+      if (ok === null) return skip(g, ctx, 'look_keep: condition not read: ' + rd.cond);
+      const may = (text, ai) => (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, text) : ai);
+      let kept = false;
+      if (ok && may(`reveal ${top.def.name} and put it into your hand`, true)) { h.move(top, 'hand'); g.note(`    reveals ${top.def.name} and puts it into their hand`); kept = true; }
+      // (the AI digs: a card it did not keep goes to the graveyard, as the may-mill of the looked card always played)
+      if (!kept && top.zone === 'library' && may(`put ${top.def.name} into your graveyard`, true)) { h.move(top, 'graveyard'); g.note(`    puts ${top.def.name} into their graveyard`); }
+      else if (!kept) g.note(`    leaves ${top.def.name} on top`);
+      ctx.revealed = null; ctx.prevDid = kept; return true;
+    }
     if (rd.form === 'kwact') {   // T326 (Corpseberry Cultivator; read/modal.js): "you may forage" alone: asked, performed (kwaction.js)
       if (ctx.announcing) return false;
       const KA = require('./kwaction'), ka = { k: 'kwact', act: rd.act, words: rd.words };
@@ -15032,6 +15046,7 @@ function timeEach(g, ctx, n, sign) {
  *  put) or a suspended card in any player's exile, chosen as the spell or ability is put on the stack. The AI takes counters
  *  off its own suspended card with the fewest, and puts them on an opponent's suspended card with the fewest. */
 function timeTarget(g, e, ctx, n, sign) {
+  if (n === 'x') n = Math.max(0, +(ctx.x != null ? ctx.x : g._runX != null ? g._runX : (ctx.src && ctx.src.xPaid) || 0) || 0);   // T326 (Timecrafting): X as paid
   const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
   const homeOf = o => gs.find(h => h.bf.includes(o) || h.you.exile.includes(o)) || null;
   const cands = () => gs.flatMap(h => h.bf.filter(x => (x.home || h) === h && (sign < 0 || ((x.counters || {}).time || 0) > 0)).concat(h.you.exile.filter(x => h.suspendedNow(x))));
@@ -15981,6 +15996,25 @@ function lifeOp(g, e, ctx) {
     }
     return false;
   }
+  if (rd.form === 'items_hide') {   // T326 (Goblin Game; read/lose_life.js)
+    // Each player secretly names how many items they hide (1 or more; a person is asked, the AI hides 1 plus a quarter of its life, at most
+    // its life less 1, so it is seldom the fewest without paying much); all are revealed at once; each loses that much (ctx.items)
+    if (ctx.announcing) return false;
+    const seats = (g.table ? g.table.games : [g]).filter(h => h && !h.eliminated), items = new Map();
+    for (const h of seats) { const hi = Math.max(1, Math.min(99, h.you.life)); const ai = Math.max(1, Math.min(hi, 1 + Math.floor(Math.max(0, h.you.life) / 4)));
+      const n = h.isHuman && h.pilot.chooseNumber ? h.pilot.chooseNumber(h, ctx.src, 1, hi, { what: 'items', text: 'how many items to hide' }) : ai; items.set(h, Math.max(1, Math.min(99, Math.floor(+n) || 1))); }
+    g.note('    items revealed: ' + seats.map(h => `${h.name} ${items.get(h)}`).join(', '));
+    ctx.items = items;
+    for (const h of seats) h.loseLife(items.get(h));
+    return true;
+  }
+  if (rd.form === 'items_fewest') {   // T326 (Goblin Game): the player(s) who revealed the fewest lose half their life, rounded up
+    if (ctx.announcing) return false;
+    const items = ctx.items; if (!items || !items.size) return skip(g, ctx, 'lose_life: no items were revealed');
+    const live = [...items.keys()].filter(h => !h.eliminated), lo = Math.min(...live.map(h => items.get(h)));
+    for (const h of live.filter(h => items.get(h) === lo)) { const n = Math.ceil(Math.max(0, h.you.life) / 2); g.note(`    ${h.name} revealed the fewest (${lo}): loses ${n} life`); if (n > 0) h.loseLife(n); }
+    return true;
+  }
   if (rd.form === 'bid_any') {   // T326 (Pain's Reward; read/lose_life.js)
     // You open with any bid (a person: asked for each next number, from 1; the AI: 1); then in turn order from you each player may
     // top the high bid, until it stands a whole round. The high bidder loses that much life (ctx.bidWinner: read/draw.js 'bidder').
@@ -16130,6 +16164,13 @@ function lifeOp(g, e, ctx) {
       // T85: "you may pay X life, where X is that spell's mana value. If you do, … put X +1/+1 counters" (G'raha Tia, Tymna):
       // the X that follows is the X paid
       { const ra = e.n && e.n.rda; if (ctx.x == null && ((ra && ra.x && ra.from === 'words') || /\bpay X life, where X is\b/i.test(ctx.abilityText || ''))) ctx.x = n; }
+      return true;
+    }
+    case 'lose_all': {
+      // T326 (Lich): "you lose life equal to your life total": all of it; a total of 0 or less loses nothing (107.1b)
+      const k = g.you.life;
+      if (!(k > 0)) { g.note('    loses no life'); return false; }
+      g.loseLife(k); g.note(`    loses ${k} life`); ctx.amount = k;
       return true;
     }
     case 'any_amount': {

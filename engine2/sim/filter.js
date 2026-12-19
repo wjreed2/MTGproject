@@ -141,6 +141,10 @@ function interpretText(text) {
     eat(/\b(?:that |which )?blocked or (?:was|were) blocked this turn\b/g, (g, o) => paired(g, o).length > 0);
     // e2 (Wall of Nets): "all creatures blocked by this creature" (at end of combat): the attackers it blocked this combat
     eat(/\b(?:that (?:are|were) )?blocked by (?:this creature|~)$/g, (g, o, src) => !!src && paired(g, o).includes(src) && !!o.attacking);
+    // T326 (Archangel of Strife): "controlled by players who chose war": its controller's word as the source entered (Game#_entered
+    // obj.chosenEach, read/choose.js 'each_word')
+    { const cw = /\bcontrolled by players who chose ([a-z]+)\b/.exec(rest);
+      if (cw) { const w = cw[1]; eat(/\bcontrolled by players who chose [a-z]+\b/g, (g, o, src) => { const ce = src && src.chosenEach; return !!ce && ce.get(o.home || g) === w; }); } }
     // "target creature it's blocking" (Wall of Vipers), "creature this creature is blocking" (Wall of Corpses): an attacker the source blocks now
     eat(/\b(?:that )?(?:it'?s|it is|this creature is) blocking\b/g, (g, o, src) => !!src && !!o.attacking && paired(g, o).includes(src) && inCombat(g, src));
     // "; it can't be regenerated" folded into a filter's words (Molder, Toxin Sliver): the destroy's rider (read/destroy.js noRegen)
@@ -3633,6 +3637,8 @@ function condition(g, cond, ctx) {
   // Greenhilt Trainee: "Activate only if this creature's power is 4 or greater" (its power now, after every effect).
   { const pm = W(179);
     if (pm && src && src.zone === 'battlefield') { const n = WORD_NUM[pm[2]] != null ? WORD_NUM[pm[2]] : parseInt(pm[2], 10); if (Number.isFinite(n)) { const ch = (src.home || g).chars(src), v = pm[1] === 'power' ? ch.power : ch.toughness; return pm[3] === 'greater' ? v >= n : v <= n; } } }
+  // T326 (The Biblioplex): "Activate only if you have exactly zero or seven cards in hand"
+  { const em = W(193); if (em) { const N = x => ({ zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 })[x] != null ? ({ zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 })[x] : parseInt(x, 10); const k = g.you.hand.length; return k === N(em[1]) || k === N(em[2]); } }
   // Temple of the Dead: "Activate only if a player has one or fewer cards in hand" (any player in the game).
   if (!!W(180)) return (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).some(h => h.you.hand.length <= 1);
   // Temple of Power: "Activate only if red sources you controlled dealt 4 or more noncombat damage this turn" (Game#noteDealt counts it).

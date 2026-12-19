@@ -95,6 +95,11 @@ function enterChoices(def) {
   // picks (Game#_entered byOpp)
   { const nm0 = lc(def.name || '');
     for (const line of String(def.text || '').split('\n')) { const l = lc(line).trim().split(nm0).join('~'); if (/^as (?:this creature|~) enters, an opponent chooses a creature type\.?$/.test(l)) out.push({ kind: 'creature_type', byOpp: true }); } }
+  // T326 (Archangel of Strife): "As this creature enters, each player chooses war or peace." with "… controlled by players who chose
+  // war / peace" lines: each player's own word, kept on the object (Game#_entered obj.chosenEach; filter.js "players who chose X")
+  { const nm0 = lc(def.name || '');
+    for (const line of String(def.text || '').split('\n')) { const l = lc(line).trim().split(nm0).join('~'); const em = /^as (?:this creature|~) enters, each player chooses ([a-z]+) or ([a-z]+)\.?$/.exec(l);
+      if (em && [em[1], em[2]].every(w => new RegExp('\\bplayers who chose ' + w + '\\b').test(lc(def.text)))) out.push({ kind: 'each_word', opts: [em[1], em[2]] }); } }
   for (const l of enterLines(def)) {
     const m = ENTERS.exec(l);
     const w = m ? m[1].split(/\. /)[0] : null;   // the choice ends its sentence ("… choose a creature type. This artifact enters with …": the rest is another effect's)
