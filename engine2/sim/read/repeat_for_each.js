@@ -589,6 +589,10 @@ function readWords(s, e, a, kind, def) {
   { const L = (a && a.effects) || [], i = L.indexOf(e);
     if (/^(?:then )?each player creates an? [^,]+? token for each card they revealed this way$/.test(s) && sub.length === 1 && sub0 && sub0.op === 'create_token' && i > 0 && L[i - 1] && L[i - 1].op === 'reveal'
       && /^each player (?:may )?reveals? any number of [a-z ,]+ cards? from their hand\.?$/.test(lc(L[i - 1].text || '').trim())) return { form: 'removed_ctl_token', revealed: true }; }
+  // T326 (Wave of Vitriol): "For each land sacrificed this way, its controller may search their library for a basic land card and put
+  // it onto the battlefield tapped. Then each player who searched their library this way shuffles.": per land each player
+  // sacrificed (ctx.sacrificedBy), that player's search (effects.js runList sac_ctl_search)
+  if (/^for each land sacrificed this way, its controller may search their library for a basic land card and put it onto the battlefield tapped\. then each player who searched their library this way shuffles$/.test(s) && sub.length === 1 && sub0.op === 'search_library') return { form: 'sac_ctl_search', kind: 'land' };
   if (/^for each (?:creature|permanent) (?:exiled|destroyed|put into a graveyard|that died) this way, its controller creates\b/.test(s) && sub0 && sub0.op === 'create_token') return { form: 'removed_ctl_token' };
   // T326 (From the Ashes): "For each land destroyed this way, its controller may search their library for a basic land card and put it
   // onto the battlefield. Then each player who searched their library this way shuffles": one search per land, by the player who

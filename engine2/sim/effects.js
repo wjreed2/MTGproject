@@ -19170,6 +19170,18 @@ function runList0(g, list, ctx) {
       for (const h of order) for (const x of ctls.filter(c => c === h)) { void x; if (!h.eliminated && OPS.search_library(h, Object.assign({}, S), { src: ctx.src, quiet: true, abilityText: S.text })) did = true; }
       ctx.prevDid = did; any = any || did; continue;
     }
+    // T326 (Wave of Vitriol, read/repeat_for_each.js 'sac_ctl_search'): for each land a player sacrificed this way, that player's search
+    if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'sac_ctl_search') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const rdr = rfeOf(e, ctx); let did = false;
+      const S = { op: 'search_library', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you', object: { types: ['land'], supertypes: ['basic'], zone: 'library' } }, text: 'You may search your library for a basic land card, put it onto the battlefield tapped, then shuffle.' };
+      for (const [h, os] of ctx.sacrificedBy || new Map()) {
+        if (!h || h.eliminated) continue;
+        const k = (os || []).filter(o => o && o.def && o.def.types && o.def.types.has(rdr.kind)).length;
+        for (let i = 0; i < k && !h.over; i++) if (OPS.search_library(h, Object.assign({}, S), { src: ctx.src, quiet: true, abilityText: S.text })) did = true;
+      }
+      ctx.prevDid = did; any = any || did; continue;
+    }
     if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'removed_ctl_token') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const made = new Map();

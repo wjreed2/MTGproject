@@ -23690,5 +23690,20 @@ row('transfigure only as a sorcery: not on op\'s turn', () => {
   H.t.active = H.G('op');
   check('not activatable', !g.activatable(fw, fw.def.activated[0]));
 });
+
+console.log('Wave of Vitriol: each player sacrifices all artifacts, enchantments, and nonbasic lands; for each land sacrificed, its controller may search for a basic land, tapped');
+for (const ai of [true, false]) row(`Bonesplitter and Command Tower go, my Forest stays; I and op each fetch a tapped basic, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Wave of Vitriol', 'Bonesplitter', 'Command Tower', 'Forest'], op: ['Command Tower'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op');
+  const bs = H.put('me:Bonesplitter'), ct = H.put('me:Command Tower'), fo = H.put('me:Forest'), oct = H.put('op:Command Tower'); H.settle();
+  H.ans.may = true;
+  const lands = h => h.bf.filter(x => x.def.isLand);
+  const l0 = lands(g).length, lo = lands(o).length;
+  H.cast('me:Wave of Vitriol', { pool: ['G', 'G', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('Bonesplitter and both Command Towers sacrificed; my Forest stays', bs.zone === 'graveyard' && ct.zone === 'graveyard' && oct.zone === 'graveyard' && fo.zone === 'battlefield', [bs.zone, ct.zone, oct.zone, fo.zone]);
+  const gotMe = lands(g).filter(x => x !== fo), gotOp = lands(o);
+  check('each fetched one basic land, tapped', gotMe.length === 1 && gotOp.length === 1 && gotMe[0].tapped && gotOp[0].tapped && gotMe[0].def.isBasic !== false, [gotMe.map(x => [x.def.name, x.tapped]), gotOp.map(x => [x.def.name, x.tapped]), H.log(/search|sacrific/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
