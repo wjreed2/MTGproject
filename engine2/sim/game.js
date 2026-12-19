@@ -4511,15 +4511,25 @@ class Game {
     const d = obj && obj.def;
     if (!d || d.isLand || (obj.zone !== 'hand' && obj.zone !== 'command')) return [];
     const out = [];
-    for (const o of this.bf) for (const r of o.def.statics || []) {
+    // (T326 Dream Halls, rk.anyone: a permanent anyone controls gives every player's spells the cost)
+    const srcs = this.table ? this.table.games.filter(h => !h.eliminated).flatMap(h => h === this ? h.bf : h.bf.map(o => ({ o, other: true }))) : this.bf;
+    for (const s0 of srcs) { const o = s0.o || s0, other = !!s0.other; for (const r of o.def.statics || []) {
       for (const e of (r.a && r.a.effects) || []) {
+        if (other && !(e && e.op === 'cost_reduction' && (RC.read(e, r.a, o.def) || {}).anyone)) continue;
         // T326: "You may pay eight {E} rather than pay the mana cost for permanent spells you cast" (Nissa, Worldsoul Speaker)
         if (e && e.op === 'play_from_zone') { const ea = RC.energyAlt(r.a && r.a.text); if (!ea || !this.active(o, r) || (ea.perm && !d.isPermanent) || ((this.you.pcounters || {}).energy || 0) < ea.energy) continue;
           const cost = Object.assign(parseCost(''), { energy: ea.energy, raw: ea.energy + ' energy' }); if (obj.zone === 'command') { const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts; cost.generic += 2 * n; }
           out.push({ src: o, cost, once: false }); continue; }
         if (!e || e.op !== 'cost_reduction') continue;
         const rk = RC.read(e, r.a, o.def);
-        if (!rk || rk.by !== 'granted' || !this.active(o, r)) continue;
+        if (!rk || rk.by !== 'granted' || !(o.home || this).active(o, r)) continue;
+        if (rk.discardShare) {   // T326 (Dream Halls): a card in hand sharing a color with the spell
+          const cols = d.colors || [];
+          if (!cols.length || !this.you.hand.some(x => x !== obj && (x.def.colors || []).some(c => cols.includes(c)))) continue;
+          const cost = Object.assign(parseCost(''), { discardShare: true, raw: 'discarding a card that shares a color with it' });
+          if (obj.zone === 'command') { const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts; cost.generic += 2 * n; }
+          out.push({ src: o, cost, once: false }); continue;
+        }
         if (rk.kinds && !(rk.kinds.types.every(t => d.types.has(t)) && rk.kinds.subs.every(x => (d.subLc || []).includes(x) || (d.subLc || []).includes(x.replace(/s$/, '')) || !!d.changeling))) continue;
         if (rk.handOnly && obj.zone !== 'hand') continue;
         if (rk.once && (o.grantKey === this.turnKey || (this.table && this.table.active !== this))) continue;
@@ -4528,7 +4538,7 @@ class Game {
         if (obj.zone === 'command') { const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts, tl = RC.taxLife(d); if (tl != null) cost.life = (cost.life || 0) + tl * n; else cost.generic += 2 * n; }   // (T214: Liesa)
         out.push({ src: o, cost, once: !!rk.once });
       }
-    }
+    } }
     return out;
   }
   freeOnceSrc(obj) {
@@ -7887,6 +7897,11 @@ class Game {
     }
     const castFrom = foreignGy ? 'graveyard' : obj.zone;   // hand, graveyard, library, exile, command — "whenever you cast a spell from your graveyard" cares
     if (info.mode === 'granted' && info.grant && info.grant.cost.evidence && !require('./kwaction').perform(this, { act: 'evidence', n: info.grant.cost.evidence }, obj)) this.skip(obj.def.name, 'cost not paid: collect evidence ' + info.grant.cost.evidence);   // T326 (Conspiracy Unraveler)
+    if (info.mode === 'granted' && info.grant && info.grant.cost.discardShare) {   // T326 (Dream Halls): the discard, a card sharing a color with it
+      const cols = obj.def.colors || [], is = x => x !== obj && (x.def.colors || []).some(c => cols.includes(c));
+      const pick = (this.pilot.chooseDiscard(this, 1, obj, { only: is }) || []).find(is) || this.you.hand.find(is);
+      if (pick) this.discard(pick, { cost: true }); else this.skip(obj.def.name, 'cost not paid: discard a card that shares a color');
+    }
     if (info.mode === 'granted' && info.grant && info.grant.cost.energy) { const pc = this.you.pcounters = this.you.pcounters || {}; pc.energy = Math.max(0, (pc.energy || 0) - info.grant.cost.energy); }   // T326 (Nissa, Worldsoul Speaker)
     if (info.mode === 'granted' && info.grant) { if (info.grant.once) info.grant.src.grantKey = this.turnKey; this.note(`    ${info.grant.src.def.name}: ${obj.def.name} cast for ${info.grant.cost.life ? info.grant.cost.life + ' life' : info.grant.cost.raw || 'its other cost'} rather than its mana cost`); }
     const realName = obj.def.name;

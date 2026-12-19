@@ -23655,5 +23655,20 @@ for (const charger of [true, false]) row(`${charger ? 'Charger out: foretell Sta
   }
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Dream Halls: rather than pay the mana cost for a spell, its controller may discard a card that shares a color with it (every player\'s spells)');
+for (const whose of ['me', 'op']) for (const ai of [true, false]) row(`Dream Halls (${whose === 'me' ? 'mine' : 'op\'s'}): Craw Wurm cast by discarding Close Encounter; Hill Giant (red) can't be, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Craw Wurm', 'Close Encounter', 'Hill Giant'].concat(whose === 'me' ? ['Dream Halls'] : []), op: whose === 'op' ? ['Dream Halls'] : [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put(whose === 'me' ? 'me:Dream Halls' : 'op:Dream Halls'); H.settle();
+  for (const n of ['Craw Wurm', 'Close Encounter', 'Hill Giant']) { const o = H.find('me:' + n, ['library', 'hand']); if (o.zone !== 'hand') g.move(o, 'hand'); }
+  H.t.active = g;
+  const cw = H.find('me:Craw Wurm', ['hand']), hgc = H.find('me:Hill Giant', ['hand']), ce = H.find('me:Close Encounter', ['hand']);
+  check('Hill Giant: no red card to discard', !g.castable(hgc, 'granted'));
+  const ci = g.castable(cw, 'granted'); check('Craw Wurm castable by the discard', !!ci); if (!ci) return;
+  H.ans.discard = 'Close Encounter';
+  g.cast(cw, ci); H.settle();
+  check('Craw Wurm on the battlefield, Close Encounter discarded', cw.zone === 'battlefield' && ce.zone === 'graveyard', [cw.zone, ce.zone, H.log(/Dream|discard|Craw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

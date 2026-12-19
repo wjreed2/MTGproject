@@ -932,6 +932,9 @@ function readReduction(e, a, def) {
     // (T326 Conspiracy Unraveler: "You may collect evidence 10 rather than pay the mana cost for spells you cast": rk.evidence,
     // Game#grantedAlts offers it while the graveyard holds enough, kwaction.js collects it as the spell is cast)
     { const q3 = !q1 && /^you may collect evidence (\d+) rather than pay the mana cost for spells you cast\.?(?: \([^)]*\))?$/i.exec(t0); if (q3) return { scope: 'by', by: 'granted', evidence: +q3[1] }; }
+    // (T326 Dream Halls: "Rather than pay the mana cost for a spell, its controller may discard a card that shares a color with that
+    // spell.": every player's spells (rk.anyone), a card of the same color discarded from the hand (Game#grantedAlts / #cast)
+    if (!q1 && /^rather than pay the mana cost for a spell, its controller may discard a card that shares a colou?r with that spell\.?$/i.test(t0)) return { scope: 'by', by: 'granted', discardShare: true, anyone: true };
     const q2 = !q1 && /^once during each of your turns, you may cast (?:a spell from your hand|an? ([a-z ]+?) spell) by paying life equal to its mana value rather than paying its mana cost\.?$/i.exec(t0);
     const kw = q1 ? q1[2] : q2 ? q2[1] : null, ws = kw ? lc(kw).split(/\s+/) : [];
     if ((q1 || q2) && ws.every(w => SPELL_TYPES.includes(w) || subOk(w))) return Object.assign({ scope: 'by', by: 'granted' }, q1 ? { mana: /^\{x\}$/i.test(q1[1]) ? 'mv' : q1[1].toUpperCase() } : Object.assign({ life: 'mv', once: 'your_turn' }, /a spell from your hand/i.test(t0) ? { handOnly: true } : {}), ws.length ? { kinds: { types: ws.filter(w => SPELL_TYPES.includes(w)), subs: ws.filter(w => !SPELL_TYPES.includes(w)) } } : {});
