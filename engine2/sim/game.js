@@ -9842,7 +9842,7 @@ class Game {
     }
     if (!h || h === this || o.zone !== 'battlefield' || o.stolen) return null;
     this.note(`    gain control of ${h.name}'s ${o.def.name}${opts.temp ? ' until end of turn' : ''}`);
-    h.emit('lost_control', { controller: 'you', obj: o });   // T326 (Coffin Queen: "when you lose control of this creature", read/trigger_state_trigger.js)
+    h.emit('lost_control', { controller: 'you', obj: o, taker: this });   // T326 (Coffin Queen: "when you lose control of this creature", read/trigger_state_trigger.js)
     h._remove(o); o.zone = 'limbo';
     h.dirty();
     const n = this.newObj(o.def, 'gone');

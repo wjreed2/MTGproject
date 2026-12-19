@@ -5944,6 +5944,15 @@ row('Crashing Wave: waterbend {2} with two idle artifacts, both foes tapped and 
   check('Crashing Wave: both opposing creatures tapped, three stun counters among them', hg.tapped && go.tapped && st(hg) + st(go) === 3, [hg.tapped, go.tapped, st(hg), st(go)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 25: Zidane, Tantalus Thief (whenever an opponent gains control of a permanent from you, you create a Treasure token)
+row('Zidane: an opponent takes one of your creatures, you create a Treasure', () => { const H = mk({ me: ['Zidane, Tantalus Thief', 'Hill Giant'], op: ['Act of Treason'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'); H.put('me:Zidane, Tantalus Thief'); const hg = H.put('me:Hill Giant');
+  const tre = () => g.bf.filter(o => o.isToken && o.def.name === 'Treasure').length;
+  H.t.active = go; H.cast('op:Act of Treason', { keepTurn: true }); H.settle();
+  check('Zidane: a creature of mine was taken', go.bf.some(o => o.def.name === 'Hill Giant' || o.def.name === 'Zidane, Tantalus Thief'), H.log(/Treason|control/i, 6));
+  check('Zidane: one Treasure for it', tre() === 1, [tre(), H.log(/Treasure|Zidane/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
