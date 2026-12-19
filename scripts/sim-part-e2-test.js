@@ -6215,6 +6215,22 @@ row('Quintorius: sacrifices the Spirit, casts the exiled Divination free; it goe
   check('Quintorius: two cards drawn; Divination on the bottom of the library', g.you.hand.length === h0 + 2 && dv.zone === 'library' && L[L.length - 1] === dv, [g.you.hand.length - h0, dv.zone, L.indexOf(dv), L.length]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2: Maralen, Fae Ascendant (exiles the top two of an opponent's library as an Elf or Faerie enters; once each turn, cast one of them free this turn if its mana value is at most your Elves and Faeries)
+row('Maralen: exiles two; casts the one-mana card free, not the four-mana one, once a turn, this turn only', () => { const lib = ['Llanowar Elves', 'Hill Giant', 'Llanowar Elves'].concat(Array(20).fill('Swamp'));
+  const H = mk({ me: ['Maralen, Fae Ascendant', 'Llanowar Elves'].concat(Array(20).fill('Island')), op: lib, op2: lib }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Llanowar Elves'); H.t.active = g;
+  for (const s of ['op', 'op2']) { const L = H.G(s).you.library; for (const n of ['Hill Giant', 'Llanowar Elves']) { const i = L.findIndex(o => o.def.name === n); if (i >= 0) L.unshift(L.splice(i, 1)[0]); } }
+  H.cast('me:Maralen, Fae Ascendant', { keepTurn: true, pool: ['B', 'G', 'U', 'C', 'C'] }); H.settle();
+  const ex = g.you.exile.slice();
+  check('Maralen: two cards exiled from an opponent', ex.length === 2, [ex.map(o => o.def.name), H.log(/Maralen|exile/i, 6)]);
+  const elf = ex.find(o => o.def.name === 'Llanowar Elves'), hg = ex.find(o => o.def.name === 'Hill Giant');
+  check('Maralen: the Elf (1) castable, the Hill Giant (4 > 2 Elves and Faeries) not', !!elf && g.exilePlayable(elf) && !!hg && !g.exilePlayable(hg), [ex.map(o => o.def.name), elf && g.exilePlayable(elf), hg && g.exilePlayable(hg)]);
+  const info = elf && g.castable(elf, 'exile');
+  check('Maralen: the Elf cast for nothing', !!info, info);
+  if (info) { g.cast(elf, info); H.settle(); }
+  check('Maralen: the Elf on my battlefield', g.bf.some(o => o.def.name === 'Llanowar Elves' && o !== H.find && o.zone === 'battlefield' && ex.includes(o) || (elf && elf.stolen && elf.stolen.card.zone === 'battlefield')), [elf && elf.zone, elf && elf.stolen && elf.stolen.card.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

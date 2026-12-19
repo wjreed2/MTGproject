@@ -2792,6 +2792,11 @@ class Game {
       if (k.landsOnly && !o.def.isLand) continue;   // T326 batch 12 (Hedonist's Trove): lands only
       if (k.oncePerTurn && !o.def.isLand && k.src.used && k.src.used.xwSpell === this.turnKey) continue;   // …and one spell this way each turn
       if (k.ownOnly && o.stolen) continue;   // T225: "cards you own exiled with this creature" (Intrepid Paleontologist)
+      // e2 (Maralen, Fae Ascendant): "from among cards exiled with ~ this turn" (effects exile marks: exiledWithTurn), "with mana
+      // value less than or equal to <amount>" (rules.js objTest), "without paying its mana cost" (playFree)
+      if (k.thisTurn && (o.stolen ? o.stolen.card : o).exiledWithTurn !== (this.table ? this.table.turnId() : this.turnKey)) continue;
+      if (k.objTest && !k.objTest(o.stolen ? o.stolen.card : o, this, k.src)) continue;
+      if (k.free && !o.def.isLand) o.playFree = true;
       if (k.extra && !this.gyExtraOk(o, k.extra)) continue;   // e2: "by removing three counters … in addition to paying their other costs" (Dawnhand Dissident): payable now
       o.gyExtraGrant = k.extra ? { parts: k.extra, src: k.src } : null;   // (paid by Game#cast)
       if (k.castCounters && (!k.castCountersType || o.def.types.has(k.castCountersType))) o.castCounters = { key: this.turnKey, c: k.castCounters, src: k.src.def.name };   // its rider: "that creature enters with a finality counter on it"

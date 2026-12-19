@@ -1194,6 +1194,14 @@ function staticOf(w, at, dt, def) {
     if (!extra || extra.unread) return null;
     return { kind: 'cast_from', zone: 'exile_with', yourTurn: !!m[1], lands: false, words: [m[2]], ownOnly: true, anyMana: false, life: false, extra };
   }
+  // e2: "Once each turn, you may cast a spell with mana value less than or equal to <amount> from among cards exiled with ~ this
+  // turn without paying its mana cost" (Maralen, Fae Ascendant): one spell a turn (oncePerTurn), the amount counted as it is cast
+  // (st.mvAmt, rules.js objTest), only cards it exiled this turn (thisTurn), free (Game#exilePlayable)
+  if ((m = /^once each turn, you may cast a spell with mana value less than or equal to (.+?) from among cards exiled with (?:this [a-z]+|~|[^.,]+?) this turn without paying its mana cost\.?$/.exec(at2.trim())) && (!t || /^(?:once each turn, )?you may cast a spell with mana value/.test(t))) {
+    const am = mvAmt([null, m[1]], def);
+    if (!am) return null;
+    return { kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: false, words: null, anyMana: false, life: false, oncePerTurn: true, mvAmt: am, thisTurn: true, free: true };
+  }
   if ((m = /^(during your turn, )?(?:(if|as long as) ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards|play lands from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
     && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(m[3] ? at2.replace(m[2] + ' ' + m[3] + ',', '') : at2)) {
     let when = null;
