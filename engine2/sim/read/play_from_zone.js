@@ -773,6 +773,12 @@ function classify(e, rd, w, at, def, a) {
   if (from === 'graveyard' && !rd.free && /^you may cast target [a-z ]*card(?: with mana value \d+ or less)? from your graveyard$/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'gy'; rd.max = 1; rd.exileAfter = /exile it instead|exile that card instead/.test(at); return;
   }
+  // e2 (Quistis Trepe): "When ~ enters, you may cast target instant or sorcery card from a graveyard, and mana of any type can be spent
+  // to cast that spell. If that spell would be put into a graveyard, exile it instead.": any player's graveyard (anyGy), any mana
+  // (the data's cost_reduction for that clause is this reading's: read/cost.js), cast now for its cost
+  if (from === 'graveyard' && !rd.free && /^you may cast target (?:instant or sorcery|instant|sorcery) card from a graveyard$/.test(w) && /\byou may cast target (?:instant or sorcery|instant|sorcery) card from a graveyard, and mana of any type can be spent to cast that spell\b/.test(at)) {
+    rd.form = 'cast_now'; rd.pool = 'gy'; rd.max = 1; rd.targeted = true; rd.anyGy = true; rd.anyMana = true; rd.exileAfter = /exile it instead|exile that card instead/.test(at); return;
+  }
   // T301: "... target instant or sorcery card with mana value less than or equal to his power from your graveyard" (Helmut Zemo):
   // the same, capped by the source's power as it resolves (pwCap)
   if (from === 'graveyard' && !rd.free && /^you may cast target [a-z ]*card with mana value less than or equal to (?:his|her|its|this creature'?s) power from your graveyard$/.test(w)) {

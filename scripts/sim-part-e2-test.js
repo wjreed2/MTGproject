@@ -6193,6 +6193,14 @@ row('Bilbo: attacks, casts Divination from the graveyard for {1} less; it is exi
   check('Bilbo: Divination cast from the graveyard, two cards drawn, then exiled', dv.zone === 'exile' && g.you.hand.length >= h0 + 2, [dv.zone, g.you.hand.length - h0, H.log(/Bilbo|Divination|exile|draw/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 27: Quistis Trepe (enters: you may cast target instant or sorcery card from a graveyard, mana of any type; exiled after)
+row("Quistis Trepe: casts Divination from an opponent's graveyard with red mana; exiled after", () => { const H = mk({ me: ['Quistis Trepe'].concat(Array(20).fill('Island')), op: ['Divination', 'Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'); H.t.active = g; const dv = H.put('op:Divination', 'graveyard');
+  const h0 = g.you.hand.length;
+  const cr = H.cast('me:Quistis Trepe', { keepTurn: true, pool: ['U', 'C', 'C', 'R', 'R', 'R'] }); H.settle();
+  check("Quistis Trepe: the opponent's Divination cast (paid with red), two drawn, then exiled", !!cr && dv.zone === 'exile' && g.you.hand.length >= h0 + 2 - 1, [!!cr, dv.zone, g.you.hand.length - h0, H.log(/Quistis|Divination|exile|draw/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

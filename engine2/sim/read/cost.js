@@ -770,6 +770,9 @@ function readReduction(e, a, def) {
   if (a.kind === 'activated' && /^for each mana in this ability'?s activation cost, you may tap an untapped creature you control rather than pay that mana\.?$/i.test(text.trim())) return { scope: 'ability', by: 'activated' };
   // T326 (Uvilda): "It costs {N} less to cast this way." inside a granted "When the last … counter is removed …" (read/grant_ability.js exile_tick_cast)
   if (/^it costs \{\d+\} less to cast this way\.?$/i.test(trim(text)) && (a.effects || []).some(x => x && x.op === 'grant_ability' && (x.sub || []).includes(e) && require('./grant_ability').TICK_CAST.test(lc(x.text).replace(/^"|"$/g, '').trim()))) return { scope: 'by', by: 'grant_ability' };
+  // e2 (Quistis Trepe): "…, and mana of any type can be spent to cast that spell." beside a cast-now from a graveyard: that permission's
+  // own any-mana (read/play_from_zone.js rd.anyMana)
+  if (a.kind === 'triggered' && /^and mana of any type can be spent to cast that spell\.?$/i.test(trim(text)) && (a.effects || []).some(x => x && x.op === 'play_from_zone' && (z => z && z.form === 'cast_now' && z.anyMana)(require('./play_from_zone').read(x, a, def)))) return { scope: 'by', by: 'play_from_zone' };
   if (a.kind === 'activated' || a.kind === 'mana') return /this ability costs/i.test(both) || !text ? { scope: 'ability', by: 'activated' } : { unread: 'reduction in an activated ability: ' + (text || at).slice(0, 160) };
   if (a.kind !== 'static') return { unread: 'reduction made by a ' + (a.kind || 'one-shot') + ' ability: ' + (text || at).slice(0, 160) };
   // Omniscience: spells from your hand for nothing (Game#spellCost); Darksteel Monolith's {0} once each turn (Game#monolithPick);
