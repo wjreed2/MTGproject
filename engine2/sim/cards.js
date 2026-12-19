@@ -2053,6 +2053,16 @@ function keywordTriggers(def) {
     // e2 (Kira, Great Glass-Spinner): 'have "Whenever this creature becomes the target of a spell or ability for the first time each
     // turn, counter …"': the data's copy of the head's "for the first time each turn" on the effect is the head's (grant_ability tgt.first)
     if (e && e.op === 'grant_ability' && e.granted && e.granted.event === 'becomes_target' && /\bfor the first time each turn, /i.test(String(e.text || ''))) for (const x of e.sub || []) if (x && x.condition && /^for the first time each turn\.?$/i.test(String(x.condition.text || '').trim())) x.condition = null;
+    // e2 (Mirror Shield): '"Whenever a creature with deathtouch blocks or becomes blocked by this creature, destroy that creature."' filed
+    // as two grants (block / becomes_blocked) with garbled notes: the same trigger from the holder's side ("this creature blocks or
+    // becomes blocked by a creature with deathtouch", block-events.js), "that creature" the other creature of the pair (evt.other)
+    { const mm = e && e.op === 'grant_ability' && e.granted && /^(?:block|becomes_blocked)$/.test(e.granted.event || '') && /^"?whenever a creature (with [a-z ]+) blocks or becomes blocked by this creature, destroy that creature\.?"?$/i.exec(String(e.text || '').trim());
+      if (mm && (e.sub || []).length === 1 && e.sub[0].op === 'destroy') { e.text = 'Whenever this creature blocks or becomes blocked by a creature ' + mm[1].toLowerCase() + ', destroy that creature.'; e.sub = [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'], text: 'that creature (the other creature)' } } }]; } }
+    // e2 (Clockspinning): "Choose a counter on target permanent or suspended card. Remove that counter from that permanent or card or put
+    // another of those counters on it." filed as two modes: one step (read/put_counter.js another_kind orRemove; the kind and add or
+    // remove chosen as it resolves)
+    if (e && e.op === 'modal' && e.modes && (e.modes.options || []).length === 2 && /^choose a counter on target permanent(?: or suspended card)?\. remove that counter from that permanent(?: or card)? or put another of those counters on it\.?$/i.test(String(e.text || '').trim())) {
+      const t = e.text, tg = { who: 'any', object: { types: ['permanent'] }, n_targets: 1 }; for (const k of Object.keys(e)) delete e[k]; Object.assign(e, { op: 'put_counter', counter_kind: 'chosen', n: { kind: 'fixed', value: 1 }, target: tg, text: t }); }
     if (e && e.op === 'grant_ability' && e.keyword === 'monarch' && !(e.sub && e.sub.length) && /\byou become the monarch\b/i.test(String(r.a.text || ''))) { e.op = 'become_monarch'; delete e.keyword; delete e.rd; if (!e.text) e.text = 'you become the monarch'; }
   }
   // an instant or sorcery whose printed "Time travel." line the data left without any effect (All of History, All at Once):

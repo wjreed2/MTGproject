@@ -5228,6 +5228,60 @@ row('Earthshape', () => {
   check('the Wurm (power 6) did not', !g.hasKw(cw, 'hexproof') && !g.hasKw(cw, 'indestructible'), [g.hasKw(cw, 'hexproof'), g.hasKw(cw, 'indestructible')]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Mirror Shield: a deathtouch creature that blocks or is blocked by the equipped creature is destroyed");
+for (const side of ['blocked', 'blocks']) row('Mirror Shield: the equipped creature ' + (side === 'blocked' ? 'is blocked by' : 'blocks') + ' a deathtouch creature', () => {
+  const H = mk({ me: ['Mirror Shield', 'Hill Giant'], op: ['Typhoid Rats'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('me:Hill Giant'); hg.sick = false; const ms = H.put('me:Mirror Shield'); ms.attachedTo = hg; g.dirty();
+  const tr = H.put('op:Typhoid Rats'); tr.sick = false; H.settle();
+  check('the Giant is 3/5 with hexproof', g.chars(hg).toughness === 5 && g.hasKw(hg, 'hexproof'), [g.chars(hg).toughness, g.hasKw(hg, 'hexproof')]);
+  if (side === 'blocked') H.turn('me', { attack: [['me:Hill Giant', 'op']], blocks: { 'op:Typhoid Rats': 'me:Hill Giant' } });
+  else H.turn('op', { attack: [['op:Typhoid Rats', 'me']], blocks: { 'me:Hill Giant': 'op:Typhoid Rats' } });
+  check('the Rats were destroyed as the block was declared; the Giant lives', tr.zone === 'graveyard' && hg.zone === 'battlefield', [tr.zone, hg.zone, H.log(/Mirror|Rats|destroy|block/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Bloatfly Swarm: damage to it is prevented while it has +1/+1 counters; it loses that many and each player gets a rad counter per counter lost");
+row('Bloatfly Swarm', () => {
+  const H = mk({ me: ['Bloatfly Swarm'], op: ['Lightning Bolt', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  H.cast('me:Bloatfly Swarm'); H.settle();
+  const b = g.bf.find(x => x.def.name === 'Bloatfly Swarm');
+  check('enters with five +1/+1 counters', !!b && (b.counters || {})['+1/+1'] === 5, b && b.counters);
+  const rad = h => ((h.you.pcounters || {}).rad || 0);
+  H.t.active = o; o.phase = 'main1';
+  H.cast('op:Lightning Bolt', { aim: 'me:Bloatfly Swarm' }); H.settle();
+  check('Bolt: 3 prevented, three counters gone, each player 3 rad', b.zone === 'battlefield' && (b.damage | 0) === 0 && b.counters['+1/+1'] === 2 && [g, o, o2].every(h => rad(h) === 3), [b.zone, b.damage, b.counters, [g, o, o2].map(rad), H.log(/Bloatfly|rad|prevent/i, 6)]);
+  H.cast('op:Lightning Bolt', { aim: 'me:Bloatfly Swarm' }); H.settle();
+  check('second Bolt: prevented, the last two counters gone (2 rad each), and the 0/0 dies', b.zone === 'graveyard' && [g, o, o2].every(h => rad(h) === 5), [b.zone, b.counters, [g, o, o2].map(rad)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Clockspinning: choose a counter on target permanent; remove it or add another of that kind");
+for (const how of ['add', 'remove']) row('Clockspinning: ' + how, () => {
+  const H = mk({ me: ['Clockspinning', 'Vraska the Unseen'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const v = H.put('me:Vraska the Unseen'); v.counters = { loyalty: 5 }; H.settle();
+  g.pilot.chooseCounterTarget = (gg, ps) => ps.find(x => x === v) || ps[0];
+  g.pilot.chooseAddOrRemove = () => how;
+  H.cast('me:Clockspinning'); H.settle();
+  check(how === 'add' ? 'Vraska 5 -> 6' : 'Vraska 5 -> 4', v.counters.loyalty === (how === 'add' ? 6 : 4), [v.counters, H.log(/Clockspinning|counter/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Ghostly Dancers: when this enters, return an enchantment card from your graveyard to your hand or unlock a locked door of a Room you control");
+row('Ghostly Dancers: no Room, so Glorious Anthem comes back from the graveyard', () => {
+  const H = mk({ me: ['Ghostly Dancers', 'Glorious Anthem'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ga = H.put('me:Glorious Anthem', 'graveyard');
+  H.cast('me:Ghostly Dancers'); H.settle();
+  check('Glorious Anthem is in hand', g.you.hand.includes(ga), [H.log(/Ghostly|Anthem|return/i, 8)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Ghostly Dancers: a Room with a locked door is unlocked without paying', () => {
+  const N = 'Experimental Lab // Staff Room';
+  const H = mk({ me: ['Ghostly Dancers', N], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const rm = H.put('me:' + N); H.settle();
+  g.pilot.chooseModes = () => [1];
+  const before = !!rm.unlocked;
+  H.cast('me:Ghostly Dancers'); H.settle();
+  check('the Room is unlocked', !before && !!rm.unlocked && /Staff Room/.test(rm.def.name), [rm.def.name, H.log(/Ghostly|unlock/i, 8)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -1770,6 +1770,8 @@ function ownTargets(g, e, ctx, opts) {
   if (f && /\b(equipped|enchanted) (creature|permanent)\b/i.test(f.text || '')) return untargeted(ctx.src && ctx.src.attachedTo ? [ctx.src.attachedTo] : []);
   // T326: the data's note "that creature (the blocker)" in a becomes-blocked trigger (Extraction Integrant's grant): the creature
   // blocking it (block-events.js instances: evt.other), not the trigger's own creature
+  // e2 (Mirror Shield's grant): "that creature (the other creature)" in a block-pair trigger: the other creature of the pair (evt.other)
+  if (f && /^that creature \(the other creature\)$/i.test(String(f.text || '').trim()) && ctx.evt && /^(?:block|becomes_blocked)$/.test(ctx.evt.event || '')) return untargeted(ctx.evt.other && ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : []);
   if (f && /^that creature \(the blocker\)$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.event === 'becomes_blocked') return untargeted(ctx.evt.other && ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : []);
   // "…on the creature that entered" (Tribute to the World Tree): the trigger's own creature, not a target.
   if (f && /^the (creature|permanent|artifact|land) that entered$/i.test(String(f.text || '').trim())) return untargeted(ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? [ctx.evt.obj] : []);
@@ -7282,6 +7284,15 @@ const OPS = {
     if (rd.form === 'solve') { if (ctx.announcing) return false; if (!src || src.zone !== 'battlefield' || src.solved) return false; src.solved = true; g.dirty(); g.note(`    ${src.def.name} is solved`); return true; }   // e2 (the Cases, 719.3b)
     if (rd.form === 'ct') return shapeOp(g, e, ctx, rd.ct);       // P23c: a type change filed as transform_flip (read/transform_flip.js)
     if (e.rdPrep) return ctx.announcing ? false : prepareSelf(g, ctx);   // T8: "this creature becomes prepared" filed as transform_flip (read/keyword.js SPECIAL.prepared)
+    // e2 (Ghostly Dancers): "unlock a locked door of a Room you control": one of your Rooms with a locked door, unlocked without paying (709.5; Game#unlock free)
+    if (rd.form === 'by' && rd.by === 'rooms' && /^unlock a locked door of a room you control\.?$/i.test(String(e.text || '').trim())) {
+      if (ctx.announcing) return false;
+      const rs = g.bf.filter(o => o.def.isRoom && !o.unlocked && !(o.frontDef && !o.frontDef.isRoom) && (o.frontDef || o.def.backDef));
+      if (!rs.length) return false;
+      const o = ((g.pilot.chooseCards ? g.pilot.chooseCards(g, rs, 1, 'unlock') : null) || []).find(x => rs.includes(x)) || rs[0];
+      g.unlock({ obj: o, locked: o.frontDef ? o.frontDef : o.def.backDef, free: true });
+      return true;
+    }
     if (rd.form === 'by') return ctx.announcing ? false : (rd.by === 'daynight' || rd.by === 'keyword' || rd.by === 'rooms') ? false : skip(g, ctx, 'transform_flip (' + rd.by + ') not modelled');
     if (rd.form === 'daynight') { if (ctx.announcing || !g.table) return false; g.table.setDayNight(rd.day ? 'day' : 'night'); return true; }
     const sc = rd.scope || {};

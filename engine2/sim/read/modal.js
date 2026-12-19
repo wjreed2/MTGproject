@@ -158,6 +158,8 @@ function readChoice(e, words) {
   { const TY = '(?:artifact|battle|creature|enchantment|land|planeswalker)', m = new RegExp('^choose (' + TY + '(?:, ' + TY + ')*),? or (' + TY + ')\\.?$').exec(w);
     if (m && opts.length === 2 && opts.every(o => [].concat(o).some(x => x && /\b(?:of the chosen type|of that type)\b/i.test(String(x.text || ''))))) return { form: 'choice', chooseType: m[1].split(/,\s*/).concat([m[2]]) }; }
   if (/\byour choice of\b/.test(w) && !/\bchooses?\b/.test(w)) return { form: 'choice' };
+  // e2 (Ghostly Dancers): "return an enchantment card from your graveyard to your hand or unlock a locked door of a Room you control"
+  if (opts.length === 2 && /\breturn an? [a-z]+ card from your graveyard to your hand or unlock a locked door of a room you control\.?$/.test(w) && [].concat(opts[0])[0] && [].concat(opts[0])[0].op === 'return_from_gy' && [].concat(opts[1])[0] && [].concat(opts[1])[0].op === 'transform_flip') return { form: 'choice' };
   if (opts.length === 2 && /\bgets? [+-](?:\d+|x)\/[+-](?:\d+|x) or [+-](?:\d+|x)\/[+-](?:\d+|x)\b/.test(w)) return { form: 'choice' };
   if (opts.length === 2 && /\bput an? [a-z+\/0-9-]+ counter on [a-z ]+ or remove (?:one|an? [a-z+\/0-9-]+ counter) from it\b/.test(w)) return { form: 'choice' };
   if (opts.length === 2 && /\bput an? (?:[+\-0-9\/]+|loyalty) counter or an? (?:[+\-0-9\/]+|loyalty) counter on\b/.test(w)) return { form: 'choice' };   // (T185: "a +1/+1 counter or a loyalty counter on it", Elspeth Conquers Death)

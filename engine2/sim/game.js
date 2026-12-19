@@ -9788,7 +9788,7 @@ class Game {
   unlock(o) {
     const { obj, locked } = o, front = obj.frontDef || obj.def;
     this.note(`unlock ${locked.name} (${front.name})`);
-    const cost = o.cost || locked.cost; this.pay(o.plan); this.turnMana += cost.generic + cost.pips.length;
+    const cost = o.cost || locked.cost; if (!o.free) { this.pay(o.plan); this.turnMana += cost.generic + cost.pips.length; }   // (e2 o.free: an effect unlocks it, Ghostly Dancers)
     obj.frontDef = front; obj.def = front.bothDef; obj.unlocked = true; this.dirty();
     this.emit('room_unlocked', { obj, controller: 'you' });   // P53c: "whenever you fully unlock a Room" (eerie; 709.5: its last door)
     // "When you unlock this door": the newly opened half's own enters-triggers.
