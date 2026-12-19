@@ -12,7 +12,7 @@
 //  (c) "the exiled card" / "one of them" / "choose one of them at random" in an ability that named nothing before, on a card whose
 //      exiles are linked to it (Smirking Spelljacker, Smuggler's Buggy, Evercoat Ursine: a land is played; River Song's Diary).
 //  (d) Cosmium Catalyst: the cards its craft exiled (craftedWith), one at random. (e) Ashiok's −7: face-up cards opponents own.
-//  The T252 detector (lastPoolGaps) no longer flags these; Quintorius, Loremaster (its put-on-the-bottom rider) still is.
+//  The T252 detector (lastPoolGaps) no longer flags these, nor Quintorius, Loremaster since e2 batch 27 read its put-on-the-bottom rider.
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
 const E = require('../engine2/sim/effects');
@@ -163,11 +163,11 @@ row("Ashiok, Nightmare Muse: −7: up to three spells from face-up cards opponen
   check(L0 + ": face-down Opt and " + a + "'s own Lightning Bolt stay", H.z(e, 'exile').includes('Opt') && H.z(a, 'exile').includes('Lightning Bolt'), [H.z(e, 'exile'), H.z(a, 'exile')]);
   noGap(H, L0);
 });
-row('the reading check: these are no longer flagged; Quintorius (its put-on-the-bottom rider is not read) still is', (H, a, d, e, L0) => {
+row('the reading check: these are no longer flagged, Quintorius too (its put-on-the-bottom rider read: e2 batch 27)', (H, a, d, e, L0) => {
   const gap = n => L.useGaps(H.def(n)).some(x => x.part === 'words:play_from_zone' && /no earlier effect/.test(x.reason));
   for (const n of ["Kayla's Music Box", 'Raphael, Most Attitude', 'Lobelia, Defender of Bag End', 'Idol of Endurance', 'Muse Vessel', 'Krang & Shredder', 'Goliath Daydreamer', 'Tasha, the Witch Queen', "River Song's Diary", 'Smirking Spelljacker', "Smuggler's Buggy", 'Evercoat Ursine', 'Ashiok, Nightmare Muse'])
     check(L0 + ': ' + n + ' not flagged', !gap(n), null);
-  check(L0 + ': Quintorius, Loremaster flagged', gap('Quintorius, Loremaster'), null);
+  check(L0 + ': Quintorius, Loremaster not flagged', !gap('Quintorius, Loremaster'), null);
 });
 
 console.log(`sim-part-t257: ${passed} passed, ${failed} failed`);
