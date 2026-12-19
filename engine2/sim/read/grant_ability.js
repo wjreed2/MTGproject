@@ -971,6 +971,9 @@ function read(e, a, def, where) {
   a = a || {};
   const key = String(e.text || '') + '|' + String(a.text || '').length + '|' + (where || '') + '|' + ((def && def.name) || '');
   if (e.rd && (e.rd.key === key || !where || e.rd.by === 'copy_spell' || e.rd.by === 'play_from_zone')) return e.rd;   // (a copy's own words: read/copy_spell.js; T326 a cast-now's: read/play_from_zone.js castWayBranch)
+  // T326 (Wonder Man, Hollywood Hero): "Each power-up ability of permanents you control can be activated an additional time.": how
+  // often a power-up ability may be activated (read/activated.js powerUpMore, Game#activatable), no ability granted
+  if (/^each power-up ability of permanents you control can be activated an additional time\.?$/i.test(String(e.text || a.text || '').trim())) { const rd = { key, standing: false, st: null, form: 'by', by: 'activated', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // T190: words that are part of what a permanent becomes (read/change_type.js marks it inShape: a quoted characteristic-defining
   // P/T, layers.js applies it as the shape's size)
   // T244: the emblem inside a granted loyalty ability (Teferi's Talent): the outer grant's reading holds it (staticOf grant_loyalty,

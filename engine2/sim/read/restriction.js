@@ -991,6 +991,9 @@ function read(e, a, def, where) {
   rd.st = staticOf(e, a);
   // T326 (Jared Carthalion, True Heir): "You can't become the monarch this turn." (effects.js: Game#becomeMonarch refuses until the turn ends)
   if (/^you can'?t become the monarch this turn\.?$/.test(lc(e.text).trim())) { rd.form = 'no_monarch_turn'; return (e.rd = rd); }
+  // T326 (Kang the Conqueror): "Take an extra turn after this one. During that turn, power-up abilities can't be activated.": that
+  // extra turn's ban (effects.js powerup_ban_extra; Table#seatTurn sets it as the turn begins, Game#activatable)
+  if (/^during that turn, power-up abilities can'?t be activated\.?$/.test(lc(e.text).trim()) && a && (a.effects || []).some(x => x && x.op === 'extra_turn')) { rd.form = 'powerup_ban_extra'; return (e.rd = rd); }
   // T326 (Mizzium Meddler): "you may change a target of target spell or ability to this creature" (115.7: one target of that item
   // moves to this creature, if it could take it): effects.js restriction retargetSelf
   if (/^you may change a target of target spell or ability to (?:this creature|~)\.?$/.test(lc(e.text).trim())) { rd.form = 'retarget_self'; return (e.rd = rd); }
@@ -2170,6 +2173,9 @@ function cardRead(r, def) {
   if (k === 'max_one_spell' && /^you can'?t cast more than one spell this way each turn\.?$/i.test(String(r.text || '').trim()) && /\byou may cast spells from among cards exiled with (?:this [a-z]+|~)\. you can'?t cast more than one spell this way each turn\b/i.test(String((def && def.text) || '').replace(/\s+/g, ' '))) { const rd = { key, k, form: 'by', by: 'play_from_zone' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
   // e2 (Arcade Gannon): the once-per-turn graveyard cast permission's own sentence, filed again as an entry: the permission's (read/play_from_zone.js)
   if (k === 'other' && /^once during each of your turns, you may cast an? [a-z]+(?: or [a-z]+)* spell from your graveyard with mana value less than or equal to [^.]+\.?$/i.test(String(r.text || '').trim()) && def && (def.statics || []).some(rec => ((rec.a && rec.a.effects) || []).some(e => { if (!e || e.op !== 'play_from_zone') return false; const x = require('./play_from_zone').read(e, rec.a, def); return !!x && x.form === 'static' && x.st && x.st.mvAmt; }))) { const rd = { key, k, form: 'by', by: 'play_from_zone' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
+  // T326 (Enduring Renewal): "Play with your hand revealed." (as read/reveal.js hands_revealed: public information, nothing the engine
+  // plays differently)
+  if (k === 'other' && /^play with your hand revealed\.?$/i.test(String(r.text || '').trim())) { const rd = { key, k, form: 'hand_revealed' }; Object.defineProperty(r, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   let rd = Object.assign({ key, k }, (k === 'other' || k === 'cast_timing') && actDup(r, def) ? { form: 'by', by: 'activated', timing: null } : fn ? fn(r, def) : { unread: 'kind not read: ' + (r.text || '') });
   // T190: one sentence of rules about the permanent itself, filed once per kind ("Alexios attacks each combat if able, can't be
   // sacrificed, and can't attack its owner."): each entry reads its own clause, only when every clause is read by its kind

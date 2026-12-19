@@ -187,7 +187,7 @@ function readWords0(s0, at, def) {
   // "unless" is the effect's condition (paid by the generic unless-cost step)
   if (/^target opponent gains control of this creature unless you sacrifice a land$/.test(s)) return { form: 'give', to: 'target_opp', dur: 'perm' };
   // (T326 Vislor Turlough: "you may have an opponent gain control of it": the same, "you may" read above)
-  if ((m = /^(?:have (?=an opponent gain ))?(an opponent|target opponent|an opponent of your choice) gains? control of (?:it|this (?:creature|permanent|artifact|enchantment|equipment)|~)$/.exec(s))) return { form: 'give', to: m[1] === 'target opponent' ? 'target_opp' : 'chosen_opp', dur: 'perm' };
+  if ((m = /^(?:have (?=an opponent gain ))?(an opponent|target opponent|an opponent of your choice) gains? control of (?:it|this (?:creature|permanent|artifact|enchantment|equipment|land)|~)$/.exec(s))) return { form: 'give', to: m[1] === 'target opponent' ? 'target_opp' : 'chosen_opp', dur: 'perm' };
   // T326 (Oft-Nabbed Goat: "{1}: Draw a card. Gain control of this creature and put a -1/-1 counter on it. Only your opponents may
   // activate this ability …"): the opponent who activated it takes it (the counter is its own put_counter effect)
   if (/^gain control of (?:this creature|~)(?: and put an? [a-z0-9+\/-]+ counter on it)?$/.test(s) && /\bonly your opponents may activate this ability\b/.test(String(at || ''))) return { form: 'give', to: 'you', of: 'self', dur: 'perm' };

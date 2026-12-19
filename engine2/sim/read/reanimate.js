@@ -190,6 +190,8 @@ function read(e, a, def, cl) {
 // ── the sentence grammar ──────────────────────────────────────────────────────────────────────────────────────────────
 // Modifiers after the destination, in any order: they become fields; anything left over is unread.
 const MODS = [
+  // T326 (Hans Eriksson): "tapped and attacking defending player or a planeswalker they control": attacking as the source does (attackAs)
+  [/^tapped and attacking defending player or a planeswalker they control\b/, rd => { rd.tapped = true; rd.attacking = true; }],
   [/^tapped and attacking\b/, rd => { rd.tapped = true; rd.attacking = true; }],
   [/^tapped and transformed\b/, rd => { rd.tapped = true; rd.transformed = true; }],
   [/^tapped\b/, rd => { rd.tapped = true; }],

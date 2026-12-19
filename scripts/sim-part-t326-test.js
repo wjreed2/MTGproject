@@ -21889,5 +21889,200 @@ row('Territory Culler: landfall, Walking Corpse (a creature) on top: into my han
   check('my land: Corpse in hand', H.z('me', 'hand').includes('Walking Corpse'), [H.z('me', 'hand'), H.log(/Culler|Corpse|look/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Enduring Renewal: a draw reveals the top card instead; a creature goes to the graveyard, anything else is drawn; a creature put into my graveyard from the battlefield returns to my hand');
+row('Enduring Renewal: draw step with Walking Corpse on top: Corpse into the graveyard, no card drawn; then Opt on top for a later draw: Opt drawn', () => {
+  const H = mk({ me: ['Enduring Renewal', 'Walking Corpse', 'Opt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Enduring Renewal'); lkTop(H, 'me:Opt'); lkTop(H, 'me:Walking Corpse');
+  const h0 = g.you.hand.length; g.draw(1); H.settle();
+  check('Corpse in graveyard, hand unchanged', H.z('me', 'graveyard').includes('Walking Corpse') && g.you.hand.length === h0, [H.z('me', 'graveyard'), g.you.hand.length - h0, H.log(/Renewal|reveal|Corpse/i, 6)]);
+  g.draw(1); H.settle();
+  check('Opt drawn', H.z('me', 'hand').includes('Opt') && g.you.hand.length === h0 + 1, [H.z('me', 'hand'), H.log(/Renewal|reveal|Opt/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Enduring Renewal: draw two with Walking Corpse then Opt on top: Corpse to the graveyard (that draw replaced), Opt revealed and drawn', () => {
+  const H = mk({ me: ['Enduring Renewal', 'Walking Corpse', 'Opt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Enduring Renewal'); lkTop(H, 'me:Opt'); lkTop(H, 'me:Walking Corpse');
+  const h0 = g.you.hand.length; g.draw(2); H.settle();
+  check('one card drawn (Opt), Corpse in graveyard', g.you.hand.length === h0 + 1 && H.z('me', 'hand').includes('Opt') && H.z('me', 'graveyard').includes('Walking Corpse'), [g.you.hand.length - h0, H.z('me', 'graveyard')]);
+});
+row('Enduring Renewal: my Gray Ogre dies to Lightning Bolt: it returns to my hand; op\'s creature dying does not', () => {
+  const H = mk({ me: ['Enduring Renewal', 'Gray Ogre'], op: ['Lightning Bolt', 'Lightning Bolt', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  H.put('me:Enduring Renewal'); H.put('me:Gray Ogre'); H.put('op:Gray Ogre');
+  H.cast('op:Lightning Bolt', { aim: 'me:Gray Ogre' }); H.settle();
+  check('my Gray Ogre back in hand', H.z('me', 'hand').includes('Gray Ogre') && !H.z('me', 'graveyard').includes('Gray Ogre'), [H.z('me', 'hand'), H.z('me', 'graveyard'), H.log(/Ogre|Renewal/i, 6)]);
+  H.cast('op:Lightning Bolt', { aim: 'op:Gray Ogre', keepTurn: true }); H.settle();
+  check('op Gray Ogre stays in op graveyard', H.z('op', 'graveyard').includes('Gray Ogre'), [H.z('op', 'graveyard')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Zur's Weirding: a draw is revealed instead; another player may pay 2 life to put it into its owner's graveyard; otherwise it is drawn");
+row("Zur's Weirding (mine), all AI at 40: op draws with Opt on top: op2 (next in turn order) pays 2, Opt into op's graveyard; with Forest on top nobody pays and op draws it", () => {
+  const H = mk({ me: ["Zur's Weirding"], op: ['Opt', 'Forest'], op2: [] }, { ai: true, cards });
+  H.put("me:Zur's Weirding"); const op = H.G('op');
+  lkTop(H, 'op:Opt'); const h0 = op.you.hand.length; op.draw(1); H.settle();
+  check('Opt in op graveyard, op hand unchanged, op2 at 38, me at 40', H.z('op', 'graveyard').includes('Opt') && op.you.hand.length === h0 && H.G('op2').you.life === 38 && H.G('me').you.life === 40, [H.life(), H.z('op', 'graveyard'), H.log(/Weirding|pays|reveal/i, 6)]);
+  lkTop(H, 'op:Forest'); op.draw(1); H.settle();
+  check('Forest drawn, nobody else paid', H.z('op', 'hand').includes('Forest') && op.you.hand.length === h0 + 1 && H.G('op2').you.life === 38 && H.G('me').you.life === 40, [H.life(), H.z('op', 'hand')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Zur's Weirding, a person: op draws Opt; op2 (AI) at 10 declines; I am asked and pay 2: Opt into op's graveyard, me at 38", () => {
+  const H = mk({ me: ["Zur's Weirding"], op: ['Opt'], op2: [] }, { ai: false, cards });
+  H.put("me:Zur's Weirding"); const op = H.G('op'); H.G('op2').you.life = 10; H.ans.may = true;
+  lkTop(H, 'op:Opt'); op.draw(1); H.settle();
+  check('Opt in op graveyard, me 38, op2 10', H.z('op', 'graveyard').includes('Opt') && H.G('me').you.life === 38 && H.G('op2').you.life === 10, [H.life(), H.asked, H.log(/Weirding|pays|reveal/i, 6)]);
+});
+row("Zur's Weirding, a person declines: op draws Opt; op2 at 10 declines, I decline: op draws Opt", () => {
+  const H = mk({ me: ["Zur's Weirding"], op: ['Opt'], op2: [] }, { ai: false, cards });
+  H.put("me:Zur's Weirding"); const op = H.G('op'); H.G('op2').you.life = 10; H.ans.may = false;
+  lkTop(H, 'op:Opt'); op.draw(1); H.settle();
+  check('Opt in op hand, lives unchanged', H.z('op', 'hand').includes('Opt') && H.G('me').you.life === 40, [H.life(), H.asked]);
+});
+row("Zur's Weirding, my own draw (AI): op (next) pays 2 for my Opt; I am never asked about my own draw", () => {
+  const H = mk({ me: ["Zur's Weirding", 'Opt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put("me:Zur's Weirding"); lkTop(H, 'me:Opt'); g.draw(1); H.settle();
+  check('Opt in my graveyard, op 38, me 40', H.z('me', 'graveyard').includes('Opt') && H.G('op').you.life === 38 && g.you.life === 40, [H.life(), H.log(/Weirding|pays/i, 4)]);
+});
+console.log('power-up add-ons: Hulk cuts other creatures\' power-up costs by {3}; Wonder Man lets each power-up ability be activated an additional time; Kang\'s extra turn bans power-up abilities');
+const puRec = o => o.def.activated.find(r => /^power-up/i.test(String(r.a.text || '')));
+const puPool = n => Array(n).fill('C').concat(['U', 'U', 'U', 'R', 'R', 'G']);
+row('Hulk, Gamma Goliath with Serpent Specialist (neither entered this turn): Specialist\'s power-up costs 3 less; Hulk\'s own does not', () => {
+  const H = mk({ me: ['Hulk, Gamma Goliath', 'Serpent Specialist'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const s = H.put('me:Serpent Specialist'); s.enteredTid = 'earlier';
+  g.you.pool = puPool(12); const c0 = g.activatable(s, puRec(s)).cost, t0 = c0.generic + c0.pips.length;
+  const hk = H.put('me:Hulk, Gamma Goliath'); hk.enteredTid = 'earlier';
+  g.you.pool = puPool(12); const c1 = g.activatable(s, puRec(s)).cost, t1 = c1.generic + c1.pips.length;
+  check('Specialist: 3 less with Hulk', t1 === t0 - 3, [c0, c1]);
+  g.you.pool = puPool(12); const ch = g.activatable(hk, puRec(hk)).cost;
+  check('Hulk\'s own power-up: the full {6}{R}{G}', ch.generic === 6 && ch.pips.length === 2, ch);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Hulk on an opponent\'s side: my Serpent Specialist\'s power-up is not cut', () => {
+  const H = mk({ me: ['Serpent Specialist'], op: ['Hulk, Gamma Goliath'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const s = H.put('me:Serpent Specialist'); s.enteredTid = 'earlier';
+  g.you.pool = puPool(12); const c0 = g.activatable(s, puRec(s)).cost;
+  H.put('op:Hulk, Gamma Goliath');
+  g.you.pool = puPool(12); const c1 = g.activatable(s, puRec(s)).cost;
+  check('same cost', c0.generic === c1.generic && c0.pips.length === c1.pips.length, [c0, c1]);
+});
+row('Wonder Man, Hollywood Hero: its power-up activated twice (two +1/+1 counters each: four), a third time refused', () => {
+  const H = mk({ me: ['Wonder Man, Hollywood Hero'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const w = H.put('me:Wonder Man, Hollywood Hero'); w.enteredTid = 'earlier'; const r = puRec(w), i = w.def.activated.indexOf(r);
+  H.activate('me:Wonder Man, Hollywood Hero', i, { pool: ['R', 'R', 'C', 'C', 'C', 'C', 'C'] });
+  H.activate('me:Wonder Man, Hollywood Hero', i, { pool: ['R', 'R', 'C', 'C', 'C', 'C', 'C'] });
+  check('four counters', ((w.counters || {})['+1/+1'] || 0) === 4, [w.counters, H.log(/Wonder|power/i, 6)]);
+  g.you.pool = ['R', 'R', 'C', 'C', 'C', 'C', 'C'];
+  check('a third activation refused', !g.activatable(w, r));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('without Wonder Man, Serpent Specialist\'s power-up once only; with Wonder Man in play, Specialist powers up a second time', () => {
+  const H = mk({ me: ['Serpent Specialist', 'Wonder Man, Hollywood Hero'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const s = H.put('me:Serpent Specialist'); s.enteredTid = 'earlier'; const r = puRec(s), i = s.def.activated.indexOf(r);
+  H.activate('me:Serpent Specialist', i, { pool: puPool(8) });
+  g.you.pool = puPool(8); check('second refused alone', !g.activatable(s, r));
+  H.put('me:Wonder Man, Hollywood Hero');
+  g.you.pool = puPool(8); check('allowed again with Wonder Man', !!g.activatable(s, r));
+});
+row('Kang the Conqueror: power-up puts a +1/+1 counter and makes an extra turn; in that extra turn Serpent Specialist\'s power-up can\'t be activated', () => {
+  const H = mk({ me: ['Kang the Conqueror', 'Serpent Specialist'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const k = H.put('me:Kang the Conqueror'); k.enteredTid = 'earlier'; const s = H.put('me:Serpent Specialist'); s.enteredTid = 'earlier';
+  g.you.pool = puPool(8); check('Specialist activatable before', !!g.activatable(s, puRec(s))); g.you.pool = [];
+  H.activate('me:Kang the Conqueror', k.def.activated.indexOf(puRec(k)), { pool: ['U', 'U', 'U', 'C', 'C', 'C', 'C', 'C'] });
+  check('a counter on Kang, one extra turn made', ((k.counters || {})['+1/+1'] || 0) === 1 && g.you.extraTurns === 1, [k.counters, g.you.extraTurns]);
+  H.turn('me');
+  check('the extra turn was taken with the ban', H.log(/Turn 2 \(extra turn\)/).length > 0 && H.t.noPowerUpTid === H.t.turnId(), H.log(/power-up|Turn/i, 6));
+  g.you.pool = puPool(8);
+  check('Specialist refused in the extra turn', !g.activatable(s, puRec(s)));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Rainbow Vale: {T}: add one mana of any color; an opponent gains control of it at the beginning of the next end step');
+row('Rainbow Vale tapped for {U}: at the next end step an opponent (op or op2) controls it; I no longer do', () => {
+  const H = mk({ me: ['Rainbow Vale'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Rainbow Vale'); g.you.pool = [];
+  const plan = g.planPay({ generic: 0, pips: ['U'] }); g.pay(plan); H.settle();
+  check('{U} made', plan && g.you.pool.length === 0);
+  check('still mine before the end step', H.bf('me').some(n => /^Rainbow Vale/.test(n)));
+  H.turn('me', { main1: () => {} });
+  const n = ['op', 'op2'].filter(s => H.bf(s).some(x => /^Rainbow Vale/.test(x))).length;
+  check('an opponent controls it now, I do not', n === 1 && !H.bf('me').some(x => /^Rainbow Vale/.test(x)), [H.bf('me'), H.bf('op'), H.bf('op2'), H.log(/Vale|control/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Rainbow Vale beside an Island: paying {U} taps the Island; the Vale stays untapped and mine after the end step', () => {
+  const H = mk({ me: ['Rainbow Vale', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Rainbow Vale'); H.put('me:Island'); g.you.pool = [];
+  g.pay(g.planPay({ generic: 0, pips: ['U'] })); H.settle();
+  check('Island tapped, Vale untapped', H.bf('me').includes('Island(T)') && H.bf('me').includes('Rainbow Vale'), H.bf('me'));
+  H.turn('me', { main1: () => {} });
+  check('Vale still mine', H.bf('me').some(x => /^Rainbow Vale/.test(x)), [H.bf('me'), H.bf('op')]);
+});
+console.log('Hans Eriksson: attacks: reveal the top card; a creature card enters tapped and attacking, then (when you do) it fights Hans; otherwise the card goes to the hand');
+row('Hans Eriksson attacks op with Grizzly Bears on top: Bears enter tapped and attacking op, then Bears and Hans fight (each dealt the other\'s power)', () => {
+  const H = mk({ me: ['Hans Eriksson', 'Grizzly Bears', 'Opt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hans = H.put('me:Hans Eriksson'); for (const o of g.you.hand.slice()) g.move(o, 'library'); lkTop(H, 'me:Grizzly Bears'); lkTop(H, 'me:Opt');
+  const hp = g.chars(hans).power, ht = g.chars(hans).toughness;
+  H.turn('me', { attack: [['me:Hans Eriksson', 'op']] });
+  const bears = g.bf.find(o => o.def.name === 'Grizzly Bears') || g.you.graveyard.find(o => o.def.name === 'Grizzly Bears');
+  check('Bears put onto the battlefield (fought: on the battlefield or in the graveyard), not in hand', !!bears && !H.z('me', 'hand').includes('Grizzly Bears'), [H.bf('me'), H.z('me', 'graveyard'), H.log(/Hans|Bears|fight|attack/i, 10)]);
+  check('the fight is logged', H.log(/Grizzly Bears fights .*Hans Eriksson|Hans Eriksson fights .*Grizzly Bears/).length > 0, H.log(/fight/i, 4));
+  check('Hans was dealt 2 (Bears\' power) or died of it', hans.zone !== 'battlefield' ? ht <= 2 : hans.damage === 2 || ht > 2, [hans.zone, hans.damage, hp, ht]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Hans Eriksson attacks with Opt on top: Opt goes to my hand, no fight', () => {
+  const H = mk({ me: ['Hans Eriksson', 'Opt', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Hans Eriksson'); for (const o of g.you.hand.slice()) g.move(o, 'library'); lkTop(H, 'me:Opt'); lkTop(H, 'me:Grizzly Bears');
+  H.turn('me', { attack: [['me:Hans Eriksson', 'op']] });
+  check('Opt in hand, no fight', H.z('me', 'hand').includes('Opt') && H.log(/fights/).length === 0, [H.z('me', 'hand'), H.log(/Hans|Opt|fight/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Lurking Predators: an opponent casts a spell: reveal the top card; a creature card goes onto the battlefield (the reveal from the library, effects.js gyReturn fromLib)');
+row('Lurking Predators: op casts Opt with Grizzly Bears on my library top: Bears onto my battlefield', () => {
+  const H = mk({ me: ['Lurking Predators', 'Grizzly Bears'], op: ['Opt'], op2: [] }, { ai: true, cards });
+  H.put('me:Lurking Predators'); lkTop(H, 'me:Grizzly Bears');
+  H.cast('op:Opt', { pool: ['U'] }); H.settle();
+  check('Bears on my battlefield', H.bf('me').some(n => /^Grizzly Bears/.test(n)), [H.bf('me'), H.log(/Lurking|reveal|Bears/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Blood of the Martyr: until end of turn, damage that would be dealt to any creature may be dealt to its caster instead');
+row('Blood of the Martyr (AI): op\'s Lightning Bolt at my Grizzly Bears is dealt to me (37), the Bears live; op\'s Bolt at op2\'s Bears is not redirected', () => {
+  const H = mk({ me: ['Blood of the Martyr', 'Grizzly Bears'], op: ['Lightning Bolt', 'Lightning Bolt'], op2: ['Grizzly Bears'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Grizzly Bears'); H.put('op2:Grizzly Bears');
+  H.cast('me:Blood of the Martyr', { pool: ['W', 'W', 'W'] }); H.settle();
+  H.cast('op:Lightning Bolt', { aim: 'me:Grizzly Bears', keepTurn: true }); H.settle();
+  check('my Bears alive, me at 37', H.bf('me').some(n => /^Grizzly Bears/.test(n)) && g.you.life === 37, [H.bf('me'), g.you.life, H.log(/Martyr|instead|Bolt/i, 6)]);
+  H.cast('op:Lightning Bolt', { aim: 'op2:Grizzly Bears', keepTurn: true }); H.settle();
+  check('op2 Bears died, me still 37', !H.bf('op2').some(n => /^Grizzly Bears/.test(n)) && g.you.life === 37, [H.bf('op2'), g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Blood of the Martyr, a person who declines: the Bolt kills my Bears, my life stays 40', () => {
+  const H = mk({ me: ['Blood of the Martyr', 'Grizzly Bears'], op: ['Lightning Bolt'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Grizzly Bears'); H.ans.may = false;
+  H.cast('me:Blood of the Martyr', { pool: ['W', 'W', 'W'] }); H.settle();
+  H.cast('op:Lightning Bolt', { aim: 'me:Grizzly Bears', keepTurn: true }); H.settle();
+  check('Bears dead, me 40, asked', !H.bf('me').some(n => /^Grizzly Bears/.test(n)) && g.you.life === 40 && H.asked.some(q => /dealt to you instead/.test(q)), [H.bf('me'), g.you.life, H.asked]);
+});
+row('Blood of the Martyr, a person who accepts: Bears live, me 37; the next turn the shield is gone', () => {
+  const H = mk({ me: ['Blood of the Martyr', 'Grizzly Bears'], op: ['Lightning Bolt', 'Lightning Bolt'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Grizzly Bears'); H.ans.may = true;
+  H.cast('me:Blood of the Martyr', { pool: ['W', 'W', 'W'] }); H.settle();
+  H.cast('op:Lightning Bolt', { aim: 'me:Grizzly Bears', keepTurn: true }); H.settle();
+  check('Bears alive, me 37', H.bf('me').some(n => /^Grizzly Bears/.test(n)) && g.you.life === 37, [H.bf('me'), g.you.life]);
+  H.turn('op', { main1: () => {} }); H.cast('op:Lightning Bolt', { aim: 'me:Grizzly Bears', keepTurn: true }); H.settle();
+  check('next turn: Bears die, me 37', !H.bf('me').some(n => /^Grizzly Bears/.test(n)) && g.you.life === 37, [H.bf('me'), g.you.life]);
+});
+console.log("Don't Blink: until end of turn, creatures that would enter from exile (or as spells cast from exile) are shuffled into their owners' libraries instead");
+row("Don't Blink, then Cloudshift on my Gray Ogre: the Ogre are shuffled into my library instead of returning", () => {
+  const H = mk({ me: ["Don't Blink", 'Cloudshift', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre'); const n0 = g.you.library.length;
+  H.cast("me:Don't Blink", { pool: ['U', 'C'] }); H.settle();
+  H.cast('me:Cloudshift', { aim: 'me:Gray Ogre', pool: ['W'] }); H.settle();
+  check('Ogre not on the battlefield nor in exile; in my library', !H.bf('me').some(n => /^Gray Ogre/.test(n)) && !H.z('me', 'exile').includes('Gray Ogre') && g.you.library.some(o => o.def.name === 'Gray Ogre'), [H.bf('me'), H.z('me', 'exile'), H.log(/Blink|Cloudshift|shuffled|Bears/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("without Don't Blink (or the turn after it), Cloudshift returns the Ogre", () => {
+  const H = mk({ me: ["Don't Blink", 'Cloudshift', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre');
+  H.cast("me:Don't Blink", { pool: ['U', 'C'] }); H.settle();
+  H.turn('op', { main1: () => {} });
+  H.cast('me:Cloudshift', { aim: 'me:Gray Ogre', pool: ['W'], keepTurn: true }); H.settle();
+  check('Ogre back on the battlefield', H.bf('me').some(n => /^Gray Ogre/.test(n)), [H.bf('me'), H.log(/Cloudshift|Bears/i, 6)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

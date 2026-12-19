@@ -4527,7 +4527,7 @@ const OPS = {
       rp = c.length ? (g.pilot.chooseEnemyTargets(g, c, 1, 'damage', () => c) || []).filter(o => c.includes(o)).slice(0, 1) : [];
       if (!rp.length && c.length) rp = [c.slice().sort((x, y) => (P === g ? pw(x) - pw(y) : pw(y) - pw(x)))[0]];
     }
-    const picks = rp || chosen(g, e, ctx, () => {
+    const picks = rd.vs === 'self' ? (ctx.announcing || !ctx.src || ctx.src.zone !== 'battlefield' ? [] : [ctx.src]) : rp || chosen(g, e, ctx, () => {   // (T326 vs 'self', Hans Eriksson: this creature, no target)
       const c = cands(), foe = c.filter(o => (o.home || g) !== g);
       let p = (g.pilot.chooseEnemyTargets(g, (g.isHuman ? c : foe.filter(lethal)), 1, 'damage', () => (g.isHuman ? c : foe.length ? foe : c)) || []).filter(o => c.includes(o)).slice(0, 1);
       if (!p.length && !rd.upTo && !rd.may && c.length && !g.isHuman) p = [(foe.length ? foe : c).slice().sort((a, b) => pw(a) - pw(b))[0]];
@@ -9989,6 +9989,7 @@ const OPS = {
       if (objs.length) g.note(`    ${objs.length} of them can't be sacrificed this turn`);
       return objs.length > 0;
     }
+    if (rd.form === 'powerup_ban_extra') { if (ctx.announcing) return false; g.you.noPowerUpQ = (g.you.noPowerUpQ || 0) + 1; return true; }   // T326 (Kang the Conqueror): the extra turn just made (taken first: 500.7)
     if (rd.form === 'no_monarch_turn') { if (ctx.announcing) return false; g.noMonarchKey = g.table ? g.table.turnId() : g.turnKey; g.note("    you can't become the monarch this turn"); return true; }   // T326 (Jared Carthalion)
     if (rd.form === 'unprev') { if (ctx.announcing) return false; PV.unprevForTurn(g); g.note("    damage can't be prevented this turn"); return true; }
     if (rd.form === 'by' && (rd.by === 'damage' || rd.by === 'reanimate' || rd.by === 'phase_out')) return false;   // another part plays these words (read/damage.js noPrevent; T24: read/reanimate.js leaveExile)
@@ -14725,14 +14726,18 @@ function gyReturn(g, e, ctx) {
       // into a graveyard (a borrowed creature's own card, in its owner's graveyard)
       const sacd = !ctx.chosen && ctx.prevEff && ctx.prevEff.op === 'sacrifice_forced' && (ctx.sacrificedAll || []).length ? ctx.sacrificedAll.map(o => (o.zone === 'gone' && o.ownerCard ? o.ownerCard.card : o)) : null;
       let its = ctx.chosen ? [ctx.chosen] : sacd ? sacd : ctx.evt && ctx.evt.obj && ctx.evt.obj.zone !== 'gone' ? [ctx.evt.obj] : ctx.evt && ctx.evt.obj && ctx.evt.obj.ownerCard ? [ctx.evt.obj.ownerCard.card] : rd.form === 'chosen' ? [] : lp && lp.zone === 'graveyard' ? [lp] : [].concat(ctx.milled || ctx.last || []);
-      its = its.filter(o => o && o.zone === 'graveyard' && !o.isToken);
+      // T326 (Hans Eriksson, Lurking Predators): "reveal the top card of your library. If it's a creature card, put it onto the
+      // battlefield" (zone_from library): the card revealed, still on top of the library, not the event's
+      const fromLib = e.zone_from === 'library' && !ctx.chosen;
+      if (fromLib) { const rv = (ctx.revealed || []).filter(o => o && o.zone === 'library'); its = rv.length === 1 ? rv : lp && lp.zone === 'library' ? [lp] : []; }
+      its = its.filter(o => o && (fromLib ? o.zone === 'library' : o.zone === 'graveyard') && !o.isToken);
       // P27: the card that died is found only while it is the same object (400.7): it may have left the graveyard and come back
       its = its.filter(o => !(ctx.evt && o === ctx.evt.obj && ctx.evt.objMoves != null && o.moves !== ctx.evt.objMoves));
       if (!its.length) return false;
       const withK = rd.to === 'battlefield' ? withCountersOf(g, ctx, rd) : null;
       ctx.last = [];
       for (const it of its) {
-        const owner = holderOf(g, it);
+        const owner = holderOf(g, it, fromLib ? 'library' : undefined);
         if (!owner) continue;
         // with no controller named, a card put onto the battlefield from another player's graveyard is under the control of the
         // player who put it there (110.2) — the card data says "under its owner's control" where the card does

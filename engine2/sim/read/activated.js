@@ -640,6 +640,8 @@ function fits(g, F, f, o) {
 const aimsAtAbility = e => /activated or triggered ability|target (?:activated|triggered) ability/i.test(String((e.target && e.target.object && e.target.object.text) || e.text || ''));
 /** The effect's own words name a target (an effect the data gave a target object without the word is not targeted). */
 const saysTarget = e => /\btarget\b/i.test(String(e.text || ''));
+/** T326 (Wonder Man, Hollywood Hero): "Each power-up ability of permanents you control can be activated an additional time." */
+const powerUpMore = d => d._puMore !== undefined ? d._puMore : (d._puMore = /(?:^|\n)\s*each power-up ability of permanents you control can be activated an additional time\.?\s*(?:\n|$)/i.test(d.text || ''));
 /** Birgi, God of Storytelling: "Creatures you control can boast twice during each of your turns rather than once." */
 const boastTwice = d => d._boast2 !== undefined ? d._boast2 : (d._boast2 = /creatures you control can boast twice during each of your turns/i.test(d.text || ''));
 /** Forge Anew: "pay {0} rather than pay the equip cost of the first equip ability you activate during each of your turns". */
@@ -661,6 +663,9 @@ function othersCuts(d) {
     // permanent the data's count names (e.n, filter.js quantity; Game#abilityCut)
     const mp = /^(boast|exhaust) abilities you activate cost \{(\d+)\} less to activate for each [a-z]+ you control\.?$/i.exec(String(e.text || rec.a.text || '').trim());
     if (mp && e.n && e.n.kind === 'count' && e.n.of && e.n.of.controller === 'you') out.push({ kind: mp[1].toLowerCase(), n: +mp[2], per: e.n });
+    // T326 (Hulk, Gamma Goliath): "Power-up abilities of other creatures you control cost {3} less to activate."
+    const mh = /^power-up abilities of other creatures you control cost \{(\d+)\} less to activate\.?$/i.exec(String(e.text || rec.a.text || '').trim());
+    if (mh) out.push({ kind: 'power-up', n: +mh[1], other: true, creature: true });
   }
   return (d._actCuts = out);
 }
@@ -696,4 +701,4 @@ function fwords(f, n) {
   const nouns = f.subs.concat(f.types).map(pl);
   return [f.nontoken ? 'nontoken' : '', f.legendary ? 'legendary' : '', f.colours.join(' or ')].concat(nouns.length ? [nouns.join(f.anyOf ? ' or ' : ' ')] : [pl('permanent')]).filter(Boolean).join(' ');
 }
-module.exports = { counterPlan, fwords, othersCuts, aimsAtAbility, saysTarget, boastTwice, cardWordsOk, read, parse, readRow, timing, counterCost, costPart, cutOf, moreOf, filterWords, fits, printedLine };
+module.exports = { counterPlan, fwords, othersCuts, aimsAtAbility, saysTarget, boastTwice, powerUpMore, cardWordsOk, read, parse, readRow, timing, counterCost, costPart, cutOf, moreOf, filterWords, fits, printedLine };

@@ -136,6 +136,9 @@ function read(e, a, def) {
   // T326 batch K (Grim Contest): "Choose target creature you control and target creature an opponent controls. Each of those creatures
   // deals damage equal to its toughness to the other.": the fight's two damage events with toughness (effects.js fight rd.stat; not
   // a fight by name, 701.14: nothing that hears a fight hears it)
+  // T326 (Hans Eriksson; cards.js thisWayFight): "When you do, it fights ~": the creature just put onto the battlefield fights this one
+  // (no target: effects.js fight vs 'self')
+  if (/^it fights ~$/.test(lc(s || '').trim()) && e.condition && /^when you do$/i.test(String(e.condition.text || '').trim())) { const rd = { who: 'it', vs: 'self', mutual: 'fight', may: false, key }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   const gc = /^choose target creature you control and (target creature (?:you don'?t control|an opponent controls))\. each of those creatures deals damage equal to its (toughness|power) to the other\.?$/.exec(lc(s || '').trim());
   const gcA = !e.text && /^choose target creature you control and target creature (?:you don'?t control|an opponent controls)\. each of those creatures deals damage equal to its (?:toughness|power) to the other\.?$/.test(lc(a && a.text).trim());
   const rd = gcA ? { form: 'by', by: 'fight' } : gc && vsOf(gc[1]) ? Object.assign({ who: 'target_own', mutual: 'mutual', may: false, stat: gc[2] }, vsOf(gc[1])) : /^each of those tokens fights a different one of those creatures$/.test(s || '') ? { form: 'by', by: 'repeat_for_each' } : (s && (readWords(s) || readThose(s, a))) || { unread: s || lc(a && a.text) || '(no words)' };

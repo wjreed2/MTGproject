@@ -754,6 +754,7 @@ class Game {
         // P24: a granted ability is read once (read/grant_ability.js): given where its fields say, or logged.
         if (e.op === 'grant_ability') {
           if (GA.of(e, rec.a, d).st) continue;
+          if (RA.powerUpMore(d) && (GA.of(e, rec.a, d) || {}).by === 'activated') continue;   // T326 (Wonder Man): Game#activatable
           if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
           this.skip(d.name, 'static grant_ability: ' + (e.text || rec.a.text || '').slice(0, 80));
           continue;
@@ -1294,6 +1295,12 @@ class Game {
       const pr = (ext && ext.src) || this.table.games.filter(h => !h.eliminated).flatMap(h => h.bf).find(o => o !== obj && !o.neutered && !o.phasedOut && o.def.rdReps && o.def.rdReps.enterExile && !o.def.rdReps.enterExile.self && !(o.def.rdReps.enterExile.nontoken && obj.isToken));
       if (pr) { this.note(`    ${obj.def.name} is exiled instead of entering (${pr.def.name})`); return this.move(obj, 'exile', {}); }
     }
+    // T326 (Don't Blink, Table#enterShuffleTurn): a creature entering from exile, or as a spell cast from exile, is shuffled into its
+    // owner's library instead (this turn)
+    { const T = this.table, es = T && T.enterShuffleTurn;
+      if (es && es.key === T.turnId() && to === 'battlefield' && obj.def && obj.def.types && obj.def.types.has('creature') && !obj.isToken && (from === 'exile' || (from === 'stack' && obj.castFrom === 'exile'))) {
+        const ow = this.ownerOf(obj); this.note(`    ${obj.def.name} is shuffled into its owner's library instead of entering (${es.src ? es.src.def.name : 'a replacement'})`);
+        const r = this.move(obj, 'library', {}); const h = T.games.find(x => x.you.library.includes(obj)) || ow; h.shuffle(h.you.library); return r; } }
     // T326 (Primeval Spawn): itself, when it wasn't cast (from anywhere but the stack) or no mana was spent to cast it
     if (to === 'battlefield' && from !== 'battlefield' && obj.def && obj.def.rdReps && obj.def.rdReps.enterExile && obj.def.rdReps.enterExile.self && (from !== 'stack' || !(obj.manaSpent > 0))) { this.note(`    ${obj.def.name} is exiled instead of entering (${from === 'stack' ? 'no mana was spent to cast it' : "it wasn't cast"})`); return this.move(obj, 'exile', {}); }
     // last known information (608.2h): its power and toughness as it last existed on the battlefield (Fling: "the sacrificed creature's power")
@@ -2304,6 +2311,32 @@ class Game {
           return 'skip';
         }
         // T215: Out of the Tombs (only with an empty library): a creature card from the graveyard onto the battlefield, else the game is lost
+        if (d.effect === 'pay_mill') {   // T326 (Zur's Weirding): revealed instead; each other player in turn order may pay the life (119.4: only with that much); one does: into the graveyard
+          const top = this.you.library[0];
+          if (!top) return { n: 1, lose: 0 };
+          this.note(`    ${o.def.name}: ${this.name} reveals ${top.def.name} instead of drawing`);
+          const T = this.table, games = T ? T.games.filter(x => !x.eliminated) : [this], i0 = games.indexOf(this);
+          const order = games.slice(i0 + 1).concat(games.slice(0, i0)).filter(x => x !== this);
+          let payer = null;
+          for (const p of order) {
+            if (p.lifeFrozen && p.lifeFrozen()) continue;
+            if (p.you.life < d.life) continue;
+            // the AI pays to deny an opponent a spell while it has life to spare (never its own draws: it is not asked for those)
+            const ai = p.you.life >= Math.max(15, d.life + 10) && !(top.def.types && top.def.types.has('land'));
+            const yes = p.isHuman && p.pilot.chooseMay ? !!p.pilot.chooseMay(p, { src: o }, `pay ${d.life} life to put ${this.name}'s ${top.def.name} into their graveyard`) : ai;
+            if (yes) { payer = p; break; }
+          }
+          if (payer) { payer.loseLife(d.life, { pay: true }); this.note(`    ${payer.name} pays ${d.life} life: ${top.def.name} into the graveyard`); this.move(top, 'graveyard'); return 'skip'; }
+          return { n: 1, lose: 0 };
+        }
+        if (d.effect === 'reveal_gy') {   // T326 (Enduring Renewal): reveal the top card instead; of the kind, into the graveyard; otherwise the card is drawn
+          const top = this.you.library[0];
+          if (!top) return { n: 1, lose: 0 };   // (nothing revealed: "otherwise, draw a card", from an empty library)
+          const t = d.type, fit = /^non/.test(t) ? !top.def.types.has(t.slice(3)) : top.def.types.has(t);
+          this.note(`    ${o.def.name}: ${this.name} reveals ${top.def.name} instead of drawing`);
+          if (fit) { this.move(top, 'graveyard'); this.note(`    ${top.def.name} into the graveyard`); return 'skip'; }
+          return { n: 1, lose: 0 };
+        }
         if (d.effect === 'look_pick') {   // T326 (Tomorrow, Azami's Familiar): look at the top N instead; one into the hand, the rest on the bottom
           const top = this.you.library.slice(0, d.n);
           this.note(`    ${o.def.name}: ${this.name} looks at the top ${top.length} instead of drawing`);
@@ -8422,6 +8455,7 @@ class Game {
         if (w.who === 'all') { const key = this.dmgKey(); for (const h of this.table ? this.table.games.filter(x => !x.eliminated && !(w.opp && x === this)) : [this]) (h.exileInstead = h.exileInstead || []).push({ key, what: 'creature', caught: [] }); this.note(`    this turn, creatures${w.opp ? " this player's opponents control" : ''} that would die are exiled instead`); }
         else ctx.dieExile = true;
       }
+      if (!fizzled && d.rdReps && d.rdReps.enterShuffleTurn && this.table) { this.table.enterShuffleTurn = { key: this.table.turnId(), src: obj }; this.note('    this turn, creatures that would enter from exile or after being cast from exile are shuffled into their libraries instead'); }   // T326 (Don't Blink)
       if (!fizzled && d.rdReps && d.rdReps.enterExileTurn && this.table) { this.table.enterExileTurn = { key: this.table.turnId(), nontoken: d.rdReps.enterExileTurn.nontoken, src: obj }; this.note('    this turn, creatures that would enter without being cast are exiled instead'); }   // T92 (Hallowed Moonlight)
       if (!fizzled && d.rdReps && d.rdReps.loseNext && this.table) { this.loseNext = Object.assign({ key: this.table.turnId(), by: obj }, d.rdReps.loseNext); this.note(`    the next time ${this.name} would lose the game this turn, they draw ${d.rdReps.loseNext.draw} cards and their life total becomes ${d.rdReps.loseNext.life} instead`); }   // e2 (Stunning Reversal: read/replacement.js lose_next_turn)
       if (!fizzled && d.rdReps && d.rdReps.gyTurn) { this.gyTurnKey = this.table ? this.table.turnId() : this.turnKey; this.gyTurnBy = obj; this.note(`    this turn, cards that would go to ${this.name}'s graveyard are exiled instead`); }   // T2 (read/replacement.js gy_turn)
@@ -8698,7 +8732,9 @@ class Game {
       if (twice ? (obj.used['n' + rec.idx + ':' + this.turnKey] || 0) >= 2 : obj.used['a' + rec.idx] === this.turnKey) return `${name}'s ability can be activated only once each turn`;
     }
     if (rd.exhaust && obj.exhausted && obj.exhausted[rec.idx] === (obj.moves || 0) && !this.exhaustAgainNow()) return `${name}'s exhaust ability has been activated already`;
-    if (rd.powerup && obj.poweredUp && obj.poweredUp[rec.idx] === (obj.moves || 0)) return `${name}'s power-up ability has been activated already`;   // K4: once per object (400.7)
+    // K4: once per object (400.7); T326 (Wonder Man): one more time for each "can be activated an additional time" you control
+    if (rd.powerup && this.table && this.table.noPowerUpTid && this.table.noPowerUpTid === this.table.turnId()) return `power-up abilities can't be activated this turn`;   // T326 (Kang the Conqueror)
+    if (rd.powerup && obj.poweredUp && obj.poweredUp[rec.idx] === (obj.moves || 0) && ((obj.poweredUpN || {})[rec.idx] || 1) >= 1 + this.bf.filter(o => !o.neutered && RA.powerUpMore(o.def)).length) return `${name}'s power-up ability has been activated already`;
     return null;
   }
   /** A remove-counter cost (rd.counter) against this permanent: { kind, n } to remove, { energy } , or null when it can't be paid. */
@@ -9104,6 +9140,7 @@ class Game {
     }
     // T312: "Boast / Exhaust abilities you activate cost {1} less" (read/activated.js othersCuts) were read and never taken off
     if (rd.boast || rd.exhaust) cost.generic = Math.max(0, cost.generic - this.abilityCut(rd.boast ? 'boast' : 'exhaust', obj));
+    if (rd.powerup) cost.generic = Math.max(0, cost.generic - this.abilityCut('power-up', obj));   // T326 (Hulk, Gamma Goliath)
     // K4 power-up: "Reduce the cost by its mana cost if it entered this turn": its generic part off the generic, each coloured
     // or hybrid symbol off one equal symbol (a symbol the cost lacks reduces nothing, 118.7c)
     if (rd.powerup && obj.zone === 'battlefield' && obj.enteredTid === (this.table ? this.table.turnId() : this.turnKey)) {
@@ -9327,7 +9364,7 @@ class Game {
         this.move(land, 'hand');
       }
     }
-    if (rd.powerup) (obj.poweredUp = obj.poweredUp || {})[rec.idx] = obj.moves || 0;   // K4
+    if (rd.powerup) { const pu = (obj.poweredUp = obj.poweredUp || {}), pn = (obj.poweredUpN = obj.poweredUpN || {}), mv = obj.moves || 0; pn[rec.idx] = pu[rec.idx] === mv ? (pn[rec.idx] || 1) + 1 : 1; pu[rec.idx] = mv; }   // K4 (T326: how many times, Wonder Man)
     if (rd.exhaust) { (obj.exhausted = obj.exhausted || {})[rec.idx] = obj.moves || 0;   /* K4: per object (400.7) */ this.exhaustKey = this.turnKey; }
     const ex = info.extra;
     if (ex && ex.forge) this.note(`    equip for {0} (${ex.forge})`);
@@ -10249,7 +10286,7 @@ class Game {
   }
   abilityCut(kind, obj) {
     let n = 0;
-    for (const o of this.bf) if (!o.neutered) for (const k of RA.othersCuts(o.def)) if (k.kind === kind && !(k.other && o === obj)) n += k.per ? k.n * (F.quantity(this, k.per, { src: o, g: this }, 0) || 0) : k.n;   // (T201 k.other: "of other Equipment"; T312 k.per: for each permanent counted)
+    for (const o of this.bf) if (!o.neutered) for (const k of RA.othersCuts(o.def)) if (k.kind === kind && !(k.other && o === obj) && !(k.creature && !this.isCreature(obj))) n += k.per ? k.n * (F.quantity(this, k.per, { src: o, g: this }, 0) || 0) : k.n;   // (T201 k.other: "of other Equipment"; T312 k.per: for each permanent counted)
     return n;
   }
   handActivatable(obj, rec) {

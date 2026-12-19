@@ -461,6 +461,12 @@ function readAll(e, text, def) {
   // T326 (The Biblioplex; cards.js lookKeepRefile): "you may reveal it and put it into your hand. If you don't put the card into
   // your hand, you may put it into your graveyard." after a look at the top card, the kind its own condition (e.keepIf): not modal;
   // effects.js look_keep asks for the hand when the card is that kind, then for the graveyard when it stayed; the two ways are its own
+  // T326 (Zur's Weirding): the draw replacement's "If a player does, put that card into its owner's graveyard. Otherwise, that player
+  // draws a card." filed as two modes: Game#drawReplaced 'pay_mill' (read/replacement.js PAY_MILL_DRAW); the two ways are its own
+  if (!ws && n === 2 && require('./replacement').PAY_MILL_DRAW.test(lc(text || '').trim().replace(/\s+/g, ' '))) {
+    for (const o of e.modes.options) for (const x of [].concat(o)) if (x) try { Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); } catch (_) {}
+    return { form: 'by', by: 'replacement', modes: null };
+  }
   if (!ws && n === 2 && e.keepIf) {
     for (const o of e.modes.options) for (const x of [].concat(o)) if (x) try { Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); } catch (_) {}
     return { form: 'look_keep', cond: e.keepIf, modes: null, at: 'resolve', chooser: 'you' };

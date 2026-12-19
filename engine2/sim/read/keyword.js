@@ -2117,7 +2117,11 @@ SPECIAL['power-up'] = (def) => {
   const ls = String((def.faceText || '') + '\n' + (def.text || '')).split('\n').map(l => l.trim()).filter(l => /\bpower-up\b/i.test(l.replace(/\([^)]*\)/g, ' ')));
   const RA = require('./activated');
   const printed = ls.filter(l => /^power-up\s*[\u2014-]/i.test(l));
-  const other = ls.find(l => !/^power-up\s*[\u2014-]/i.test(l) || /power-up abilit/i.test(l.replace(/\([^)]*\)/g, ' ')));
+  // T326: the lines about power-up abilities the engine plays: Hulk's cut (read/activated.js othersCuts 'power-up', Game#abilityCut),
+  // Wonder Man's extra activation (read/activated.js powerUpMore, Game#activatable), Kang's ban in its extra turn (read/restriction.js
+  // powerup_ban_extra, Table#seatTurn)
+  const PU_READ = [/^power-up abilities of other creatures you control cost \{\d+\} less to activate\.?$/i, /^each power-up ability of permanents you control can be activated an additional time\.?$/i, /^power-up\s*[\u2014-][^:]*:.*\bduring that turn, power-up abilities can'?t be activated\.?$/i];
+  const other = ls.map(l => l.replace(/\s*\([^)]*\)/g, '').trim()).find(l => !PU_READ.some(re => re.test(l)) && (!/^power-up\s*[\u2014-]/i.test(l) || /power-up abilit/i.test(l)));
   if (other) return { unread: other.replace(/\s*\([^)]*\)/g, '').slice(0, 160) };
   const recs = (def.abilities || []).filter(a => a && a.kind === 'activated' && RA.read(a, def).powerup);
   if (printed.length && recs.length >= printed.length) return { param: null, restriction: null, cost: null, n: printed.length };
