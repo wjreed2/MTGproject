@@ -5801,6 +5801,17 @@ row('Toggo, Goblin Weaponsmith', () => { const H = mk({ me: ['Toggo, Goblin Weap
   check('Toggo: Rock sacrificed, the Giant tapped, 2 damage dealt (the opponent or the Bears)', rock.zone !== 'battlefield' && hg.tapped && (go.you.life === l0 - 2 || !go.bf.some(o => o.def.name === 'Grizzly Bears')), [rock.zone, hg.tapped, go.bf.map(o => o.def.name), go.you.life, H.G('op2').you.life, H.log(/./, 12)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 22: Sheltering Ancient (cumulative upkeep: put a +1/+1 counter on a creature an opponent controls)
+row('Sheltering Ancient', () => { const H = mk({ me: ['Sheltering Ancient'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op');
+  const sa = H.put('me:Sheltering Ancient'); const gb = H.put('op:Grizzly Bears');
+  H.turn('me', {});
+  check('Sheltering Ancient: paid: one age counter, a +1/+1 counter on the Bears, still here', sa.zone === 'battlefield' && (sa.counters || {}).age === 1 && ((gb.counters || {})['+1/+1'] || 0) === 1, [sa.zone, sa.counters, gb.counters, H.log(/./, 5)]);
+  go.move(gb, 'graveyard'); H.settle();
+  H.turn('me', {});
+  check('Sheltering Ancient: no creature an opponent controls: not paid, sacrificed', sa.zone !== 'battlefield', [sa.zone, H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

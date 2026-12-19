@@ -2385,6 +2385,8 @@ SPECIAL['cumulative upkeep'] = (def, lines) => {
     if ((m = /^have an opponent create an? (\d+)\/(\d+) (white|blue|black|red|green|colorless) ([a-z]+) creature token$/i.exec(pay))) { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: null }[m[3].toLowerCase()], nm = m[4][0].toUpperCase() + m[4].slice(1).toLowerCase(); return { param: null, restriction: null, cost: null, act: 'opp_token', token: { name: nm, types: 'Creature — ' + nm, pt: m[1] + '/' + m[2], colors: C ? [C] : [] }, n: 1 }; }
     // e2 (Herald of Leshrac): "Gain control of a land you don't control": 'steal_land', each payment one land another player
     // controls, yours for good (cards.js keywordTriggers)
+    // e2 (Sheltering Ancient): "Put a +1/+1 counter on a creature an opponent controls": 'opp_p1', each payment one such creature
+    if (/^put a \+1\/\+1 counter on a creature an opponent controls$/i.test(pay)) return { param: null, restriction: null, cost: null, act: 'opp_p1', n: 1 };
     if (/^gain control of a land you don'?t control$/i.test(pay)) return { param: null, restriction: null, cost: null, act: 'steal_land', n: 1 };
     if (/^put a -1\/-1 counter on (?:this creature|this permanent|it)$/i.test(pay)) return { param: null, restriction: null, cost: null, act: 'self_m1', n: 1 };
     // T194: 'draw' (Psychic Vortex), 'add' (Braid of Fire: one fixed mana symbol, into its controller's pool), 'exile_top'

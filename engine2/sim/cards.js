@@ -2591,6 +2591,19 @@ function keywordTriggers(def) {
           }
           return;
         }
+        if (rc.act === 'opp_p1') {   // e2 (Sheltering Ancient): each payment, a +1/+1 counter on a creature an opponent controls
+          const cr = () => g.foreignBf().filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g).isCreature(o));
+          if (!cr().length) return unpaid();
+          const yes = P ? P.chooseUnless(g, ctx1, { words: `put ${n} +1/+1 counter${n > 1 ? 's' : ''} on creatures your opponents control`, text: '' }) : n <= 3;   // the AI: while cheap
+          if (!yes) return unpaid();
+          for (let i = 0; i < n; i++) {
+            const c0 = cr(); if (!c0.length) break;
+            const pk = (P && P.chooseCreatures ? (P.chooseCreatures(g, c0, 1, 'put a +1/+1 counter on') || [])[0] : null);
+            const o = c0.includes(pk) ? pk : c0.slice().sort((x, y) => ((x.home || g).chars(x).power || 0) - ((y.home || g).chars(y).power || 0))[0];   // the AI: the smallest
+            (o.home || g).addCounter(o, '+1/+1', 1); g.note(`    a +1/+1 counter on ${o.def.name} (cumulative upkeep)`);
+          }
+          return;
+        }
         if (rc.act === 'steal_land') {   // e2 (Herald of Leshrac): each payment, gain control of a land you don't control (for good)
           const lands = () => g.foreignBf().filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand);
           if (lands().length < n) return unpaid();
