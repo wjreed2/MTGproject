@@ -10029,6 +10029,22 @@ const OPS = {
     if (rd.form === 'copy_each') return run(g, e.sub, ctx);              // read/copy_permanent.js form 'each' makes every copy (P25b)
     // e2 (Arna Kennerüd, read/repeat_for_each.js 'copy_attached'): a copy of each nontoken permanent attached to the trigger's
     // creature, each attached to that creature as it enters (the attachments fixed before any copy is made)
+    // e2 (Sivriss, read/repeat_for_each.js 'opp_mill_return'): for each opponent, mill one; that card back to hand unless that
+    // opponent pays the life (the AI pays only for a card of mana value 3 or more, keeping 10 life; a person is asked)
+    if (rd.form === 'opp_mill_return') {
+      if (ctx.announcing) return false;
+      let did = false;
+      for (const p of g.livingOpps()) {
+        const opp = p.game; if (!opp || opp.eliminated || !g.you.library.length) continue;
+        const c = g.you.library[0]; g.mill(1); did = true;
+        if (c.zone !== 'graveyard' || !g.you.graveyard.includes(c)) continue;
+        const n = rd.life, can = opp.you.life >= n && !(opp.lifeFrozen && opp.lifeFrozen());
+        const yes = can && (opp.isHuman && opp.pilot.chooseMay ? !!opp.pilot.chooseMay(opp, ctx, `pay ${n} life so ${g.name} does not return ${c.def.name} to their hand`) : (c.def.mv || 0) >= 3 && opp.you.life - n >= 10);
+        if (yes) { opp.loseLife(n, { pay: true }); g.note(`    ${opp.name} pays ${n} life: ${c.def.name} stays in the graveyard`); continue; }
+        g.move(c, 'hand'); if (c.zone === 'hand') g.note(`    ${c.def.name} returns to ${g.name}'s hand`);
+      }
+      return did;
+    }
     if (rd.form === 'copy_attached') {
       if (ctx.announcing) return false;
       const host = ctx.evt && ctx.evt.obj;

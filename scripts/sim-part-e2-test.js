@@ -6759,6 +6759,22 @@ row('Demonlord Belzenlok', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Sivriss, Nightmare Speaker: {T}, sacrifice another creature or an artifact: for each opponent, mill a card, then return it to your hand unless that player pays 3 life");
+row('Sivriss, Nightmare Speaker', () => {
+  const H = mk({ me: ['Sivriss, Nightmare Speaker', 'Gray Ogre', 'Shivan Dragon', 'Memnite', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const sv = H.put('me:Sivriss, Nightmare Speaker'); H.put('me:Gray Ogre'); H.settle(); sv.sick = false;
+  const lib = g.you.library, sd = lib.find(x => x.def.name === 'Shivan Dragon'), mm = lib.find(x => x.def.name === 'Memnite');
+  for (const x of [mm, sd]) { lib.splice(lib.indexOf(x), 1); lib.unshift(x); }   // top: Shivan Dragon, then Memnite
+  o2.you.life = 12;
+  const hand0 = g.you.hand.length;
+  H.activate('me:Sivriss, Nightmare Speaker', 0, { pool: [] }); H.settle();
+  check('op pays 3 life to keep the Shivan Dragon (mana value 6) in my graveyard', o.you.life === 37 && sd.zone === 'graveyard', [o.you.life, sd.zone, H.log(/pays|returns|Sivriss/, 6)]);
+  check('op2 (12 life) does not pay for the Memnite: it returns to my hand', o2.you.life === 12 && mm.zone === 'hand' && g.you.hand.length === hand0 + 1, [o2.you.life, mm.zone, H.log(/pays|returns/, 6)]);
+  check('the Gray Ogre was sacrificed for the cost', g.you.graveyard.some(x => x.def.name === 'Gray Ogre'), [g.you.graveyard.map(x => x.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
