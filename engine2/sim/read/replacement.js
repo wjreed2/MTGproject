@@ -66,6 +66,12 @@ function classify(rec) {
   // T169: "the first time you would create one or more tokens each turn, you may instead create … copies of equipped creature /
   // enchanted permanent" (read/copy_permanent.js form 'first_tokens'): Game#rules tokenCopyFirst, effects.js makeTokens
   if (effs.length === 1 && e.op === 'copy_permanent') { let r = null; try { r = require('./copy_permanent').read(e, a, null); } catch (_) { r = null; } if (r && r.form === 'first_tokens' && !r.unread) return { kind: 'token_copy_first', hostCreature: r.hostCreature }; }
+  // e2 (Jinnie Fay, Jetmir's Second): "If you would create one or more tokens, you may instead create that many <A> or that many <B>"
+  // (two modes, read/modal.js): each creation of yours may become that many of either (Game#rules tokenChoose, effects.js makeTokens)
+  if (effs.length === 1 && effs[0].op === 'modal' && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length === 2 && /^if you would create one or more tokens, you may instead create that many .+ or that many .+\.?$/.test(lc(a.text).trim())) {
+    const ts = effs[0].modes.options.map(o => [].concat(o)[0]).map(x => x && x.op === 'create_token' ? x.token : null);
+    if (ts.every(Boolean)) return { kind: 'token_choose', tokens: ts, may: true };
+  }
   // Token replacements (Doubling Season, Ojer Taq, Chatterfang, Academy Manufactor, Draconic Visitor …) are read by
   // read/create_token.js (rd.form 'modify', rd.mod); Game#rules collects them, effects.js makeTokens applies them.
   if (e.op === 'create_token' || (!effs.length && /\btokens? would be created\b|\bwould create\b[^,]*\btokens?\b/.test(text))) {

@@ -5718,6 +5718,23 @@ row("Assimilate the Wounded: op's Craw Wurm and op2's Gray Ogre died this turn: 
   check("op2's Hill Giant (an earlier turn) stays in its graveyard", hg.zone === 'graveyard', hg.zone);
   check('no gaps', !H.skips().length, H.skips());
 });
+console.log("Jinnie Fay, Jetmir's Second: if you would create one or more tokens, you may instead create that many 2/2 green Cat creature tokens with haste or that many 3/1 green Dog creature tokens with vigilance");
+row("Jinnie Fay: Raise the Alarm's two 1/1 Soldiers become two 2/2 Cats with haste; op's Raise the Alarm still makes Soldiers", () => {
+  const H = mk({ me: ["Jinnie Fay, Jetmir's Second", 'Raise the Alarm'], op: ['Raise the Alarm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put("me:Jinnie Fay, Jetmir's Second"); H.settle();
+  const ra = H.find('me:Raise the Alarm') || H.put('me:Raise the Alarm', 'hand'); if (ra.zone !== 'hand') g.move(ra, 'hand');
+  H.t.active = g; g.phase = 'main1';
+  g.you.pool.length = 0; g.you.pool.push('W', 'C');
+  const info = g.castable(ra); if (info) g.cast(ra, info); H.settle();
+  const toks = g.bf.filter(x => x.isToken);
+  check('two Cat tokens, 2/2, haste; no Soldiers', toks.length === 2 && toks.every(x => x.def.name === 'Cat' && g.hasKw(x, 'haste') && g.chars(x).power === 2), [!!info, toks.map(x => x.def.name), H.log(/Raise|Cat|Soldier|instead/i, 6)]);
+  const ro = H.find('op:Raise the Alarm') || H.put('op:Raise the Alarm', 'hand'); if (ro.zone !== 'hand') o.move(ro, 'hand');
+  H.t.active = o; o.phase = 'main1'; o.you.pool.length = 0; o.you.pool.push('W', 'C');
+  const i2 = o.castable(ro); if (i2) o.cast(ro, i2); H.settle();
+  check("op's tokens are Soldiers", o.bf.filter(x => x.isToken).length === 2 && o.bf.filter(x => x.isToken).every(x => x.def.name === 'Soldier'), o.bf.filter(x => x.isToken).map(x => x.def.name));
+  check('no gaps', !H.skips().length, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -836,6 +836,7 @@ class Game {
         if (k.kind === 'token_mult') { if (k.scope === 'any') (r.tokenMultAny = r.tokenMultAny || []).push(k); else if (k.creatures) r.creatureTokenMult *= k.k; else r.tokenMult *= k.k; }
         else if (k.kind === 'token_extra') r.tokenExtra.push(k);
         else if (k.kind === 'token_replace') r.tokenReplace.push(k);
+        else if (k.kind === 'token_choose') (r.tokenChoose = r.tokenChoose || []).push(k);   // e2 (Jinnie Fay)
         else if (k.kind === 'token_copy_first') (r.tokenCopyFirst = r.tokenCopyFirst || []).push({ obj, hostCreature: k.hostCreature });   // T169 (effects.js makeTokens)
         else if (k.kind === 'counter_rd') { for (const e of rec.a.effects || []) if (e.rd && e.rd.form === 'modify') r.counterMods.push({ obj, mod: e.rd.mod, rec }); else if (e.rd && e.rd.form === 'enters_extra' && e.rd.extra.zone !== 'graveyard') r.entersExtra.push({ obj, x: e.rd.extra, e, rec }); }
         else if (k.kind === 'damage_mod') { if ((!k.maxSpeed || (this.speed || 0) >= 4) && !k.turn) r.damageMods.push(Object.assign({ obj }, k)); }

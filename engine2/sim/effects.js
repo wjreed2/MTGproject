@@ -13570,6 +13570,15 @@ function makeTokens(g, def, n, rd, ctx, base) {
     if (!x) break; seen.add(x);
     g.note(`    ${def.name} token${n > 1 ? 's' : ''} become${n > 1 ? '' : 's'} ${x.token.name}`); def = tokenDef(x.token);
   }
+  // e2 (Jinnie Fay, read/replacement.js token_choose): "you may instead create that many <A> or that many <B>": the AI takes the
+  // bigger creature when it beats what was to be made (a creature token smaller, or a token with no power at all is kept); a person is asked
+  for (const tc of rules.tokenChoose || []) {
+    const opts = tc.tokens.map(t => tokenDef(t)), sz = d => d && d.hasPT ? (d.basePower || 0) + (d.baseToughness || 0) : -1;
+    let pick = null;
+    if (g.isHuman && g.pilot.pickOne) { const v = g.pilot.pickOne({ what: 'token_choose', text: `create ${def.name} or instead`, options: ['keep ' + def.name].concat(opts.map(d => d.name)), dflt: 0 }); pick = typeof v === 'number' && v > 0 ? opts[v - 1] : null; }
+    else { const best = opts.slice().sort((x, y) => sz(y) - sz(x))[0]; if (def.types.has('creature') && sz(best) > sz(def)) pick = best; }
+    if (pick) { g.note(`    ${def.name} token${n > 1 ? 's' : ''}: ${n > 1 ? n + ' ' : 'a '}${pick.name} instead`); def = pick; break; }
+  }
   // T169 (614.1a): "the first time you would create one or more tokens each turn, you may instead create that many tokens that are
   // copies of equipped creature / enchanted permanent" (Game#rules tokenCopyFirst): only the turn's first creation is offered
   if (n > 0 && (rules.tokenCopyFirst || []).length && g.tokFirstKey !== g.turnKey) {
