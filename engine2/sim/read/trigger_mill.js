@@ -51,6 +51,9 @@ function read(rec) {
   // T326 (Lo and Li, Royal Advisors: "Whenever an opponent discards a card or mills one or more cards, …"): the data files the line
   // twice, a discard trigger (read/trigger_discard.js, the "or mills" taken off) and this one: the mill half, once per batch
   else if ((m = /^whenever (an opponent|a player|you) discards? a card or mills? one or more cards$/.exec(head))) rd = { hear: 'mill', whose: WHOSE[m[1]], kind: null, some: true, from: 'library' };
+  // e2 (Desert Warfare: "… and whenever a Desert card is put into your graveyard from your hand or library, …", cards.js splits the
+  // line): one card at a time from either zone (from 'hand_library'); a card type is the kind, any other word the card's subtype
+  else if ((m = /^whenever an? ([a-z]+) card is put into (your|an opponent's) graveyard from your hand or library$/.exec(head))) rd = Object.assign({ hear: 'to_graveyard', whose: WHOSE[m[2]], kind: null, some: false, from: 'hand_library' }, new RegExp('^' + KIND + '$').test(m[1]) ? { kind: m[1] } : { sub: m[1] });
   if (!rd) rd = { unread: head.slice(0, 120) };
   Object.defineProperty(rd, 'key', { value: key, enumerable: false });
   Object.defineProperty(tr, 'rdMillT', { value: rd, enumerable: false, configurable: true, writable: true });

@@ -1756,14 +1756,8 @@
   "precon-sefris-venture": {
    "hash": "681c6a305e6a0089949465ae3f45fe6fe55f22b0",
    "problems": {
-    "Arcane Endeavor": [
-     "the deck check never saw this work: Then you may cast an instant or sorcery spell with mana value less than or equal to the other result from your hand without paying its mana cost.",
-     "the engine can't yet do: Then you may cast an instant or sorcery spell with mana value less than or equal to the other result from your hand without paying its mana cost."
-    ],
     "Extract Brain": [
-     "the deck check never saw this work: You may cast a spell from among them without paying its mana cost.",
-     "the engine can't yet do: Target opponent chooses X cards from their hand.",
-     "the engine can't yet do: You may cast a spell from among them without paying its mana cost."
+     "the deck check never saw this work: You may cast a spell from among them without paying its mana cost."
     ],
     "Nihiloor": [
      "the deck check never saw this work: When Nihiloor enters, for each opponent, tap up to one untapped creature you control.",

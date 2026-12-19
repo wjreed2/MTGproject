@@ -6335,6 +6335,155 @@ row("Eye of Duskmantle: the surveilled Hill Giant cast for 4 life, the surveille
   check('Eye: Hill Giant cast for 4 life', hg.zone === 'battlefield' && g.you.life === life - 4, [hg.zone, life, g.you.life]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2: Sanwell, Avenger Ace (no damage to it while an artifact creature of yours attacks; becomes tapped: exile the top six, you may cast a Vehicle or artifact creature spell from among them, the rest to the bottom)
+row("Sanwell: attacks beside Myr Superion, blocked by Hill Giant: no damage; the tap exiles six, Smuggler's Copter cast for its cost, the rest to the bottom", () => {
+  const H = mk({ me: ['Sanwell, Avenger Ace', 'Myr Superion', "Smuggler's Copter", 'Hill Giant'].concat(Array(25).fill('Island')), op: ['Hill Giant'].concat(Array(20).fill('Mountain')), op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); const sw = H.put('me:Sanwell, Avenger Ace'); sw.sick = false; const ms = H.put('me:Myr Superion'); ms.sick = false;
+  for (let i = 0; i < 2; i++) H.put('me:Island');
+  H.put('op:Hill Giant');
+  const L = g.you.library, cp = L.find(o => o.def.name === "Smuggler's Copter"), hgm = L.find(o => o.def.name === 'Hill Giant');
+  L.splice(L.indexOf(cp), 1); L.splice(L.indexOf(hgm), 1); L.splice(2, 0, cp, hgm);   // the Copter and a Hill Giant among the top six
+  const n0 = L.length;
+  H.turn('me', { attack: [['me:Sanwell, Avenger Ace', 'op'], ['me:Myr Superion', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Sanwell, Avenger Ace' } } });
+  check('Sanwell: blocked by Hill Giant, no damage marked on it, alive', sw.zone === 'battlefield' && !(sw.damage > 0), [sw.zone, sw.damage, H.log(/Sanwell|prevent|Hill Giant/i, 8)]);
+  check("Sanwell: Smuggler's Copter cast from among the six", cp.zone === 'battlefield', [cp.zone, H.log(/Copter|Sanwell|exile/i, 8)]);
+  check('Sanwell: the other five on the bottom of the library (one card drawn first; Hill Giant not cast: not a Vehicle or artifact creature)', L.length === n0 - 2 && hgm.zone === 'library' && L.indexOf(hgm) >= L.length - 5, [L.length, n0, hgm.zone, L.indexOf(hgm)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// e2: Huatli, Poet of Unity // Roar of the Fifth People (II — This Saga gains "Creatures you control have '{T}: Add {R}, {G}, or {W}.'")
+row("Roar of the Fifth People: chapter I's two Dinosaurs; after chapter II the creatures you control have the mana grant", () => {
+  const H = mk({ me: ['Huatli, Poet of Unity // Roar of the Fifth People', 'Hill Giant'].concat(Array(25).fill('Mountain')), op: Array(20).fill('Forest'), op2: Array(20).fill('Forest') }, { ai: true, cards });
+  const g = H.G('me'); const hu = H.put('me:Huatli, Poet of Unity // Roar of the Fifth People'); hu.sick = false; H.t.active = g;
+  const hg = H.put('me:Hill Giant'); hg.sick = false;
+  const r = H.activate('me:Huatli, Poet of Unity // Roar of the Fifth People', 0, { pool: ['R', 'W', 'C', 'C', 'C'] }); H.settle();
+  const roar = g.bf.find(o => /Roar of the Fifth People|Huatli/.test(o.def.name) && o.zone === 'battlefield');
+  check('Roar: Huatli returned transformed, two Dinosaurs made', r === true && g.bf.filter(o => o.def.name === 'Dinosaur').length === 2, [r, H.bf('me'), H.log(/Huatli|Roar|Dinosaur/i, 6)]);
+  const grants = () => g.rules().grantMana.filter(k => k.src && /Roar|Huatli/.test(k.src.def.name));
+  check('Roar: no mana grant before chapter II', grants().length === 0, grants().length);
+  let mid = null;
+  H.turn('op', {}); H.turn('op2', {});
+  let src = null;
+  H.turn('me', { main1: () => { H.settle(); mid = grants().length; src = g.sources().filter(x => x.obj === hg).map(x => JSON.stringify(x.units || x.options || '')); } });
+  check("Roar: after chapter II, the Saga's grant to creatures you control (Hill Giant taps for R, G or W)", mid === 1 && src.length > 0 && src.some(u => /R/.test(u) && /G/.test(u) && /W/.test(u)), [mid, src, H.log(/Roar|gains/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// e2: Lightstall Inquisitor (each opponent exiles a card from their hand and may play it while it stays exiled; spells cast this way cost {1} more; lands enter tapped)
+row("Lightstall Inquisitor: op's exiled Hill Giant costs five; op2's exiled Mountain enters tapped", () => {
+  const H = mk({ me: ['Lightstall Inquisitor'].concat(Array(20).fill('Plains')), op: ['Hill Giant'].concat(Array(20).fill('Mountain')), op2: ['Mountain'].concat(Array(20).fill('Forest')) }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); H.t.active = g;
+  for (const h of [op, op2]) h.you.hand.splice(0);
+  const hg = H.put('op:Hill Giant', 'hand'), mt = H.put('op2:Mountain', 'hand');
+  H.cast('me:Lightstall Inquisitor', { keepTurn: true, pool: ['W', 'C'] }); H.settle();
+  check('Lightstall: each opponent exiled the card in their hand', hg.zone === 'exile' && mt.zone === 'exile', [hg.zone, mt.zone, H.log(/Lightstall|exile/i, 6)]);
+  H.t.active = op; op.phase = 'main1';
+  check("Lightstall: op may play its Hill Giant (in op's own exile)", op.exilePlayable(hg) && op.you.exile.includes(hg) && !g.you.exile.includes(hg), [op.exilePlayable(hg), g.you.exile.map(o => o.def.name)]);
+  op.you.pool.length = 0; op.you.pool.push('R', 'C', 'C', 'C');
+  check('Lightstall: four mana is not enough (it costs {1} more)', !op.castable(hg, 'exile'), op.castable(hg, 'exile'));
+  op.you.pool.push('C');
+  const info = op.castable(hg, 'exile');
+  check('Lightstall: five mana casts it', !!info, info);
+  if (info) { op.cast(hg, info); H.settle(); }
+  check('Lightstall: Hill Giant on op battlefield', hg.zone === 'battlefield', hg.zone);
+  H.t.active = op2; op2.phase = 'main1'; op2.you.landsPlayed = 0;
+  check('Lightstall: op2 may play its Mountain', op2.exilePlayable(mt), op2.exilePlayable(mt));
+  op2.playLand(mt);
+  check('Lightstall: the Mountain entered tapped', mt.zone === 'battlefield' && mt.tapped === true, [mt.zone, mt.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// e2: Extract Brain (target opponent chooses X cards from their hand; look at those cards; you may cast a spell from among them free)
+row("Extract Brain, X=2: op chooses two of Mountain, Gray Ogre, Serra Angel; I cast the spell among them free (Serra Angel never offered)", () => {
+  const H = mk({ me: ['Extract Brain'].concat(Array(20).fill('Island')), op: ['Mountain', 'Gray Ogre', 'Serra Angel'].concat(Array(20).fill('Plains')), op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.t.active = g;
+  op.you.hand.splice(0); const mt = H.put('op:Mountain', 'hand'), go = H.put('op:Gray Ogre', 'hand'), sa = H.put('op:Serra Angel', 'hand');
+  H.cast('me:Extract Brain', { aim: 'op', x: 2, pool: ['U', 'B', 'C', 'C'] }); H.settle();
+  check('Extract Brain: op chose two cards (the AI gives the ones worth least to me: not the Serra Angel)', /op chooses 2 cards/.test(H.log(/chooses/i, 3).join(' ')) && sa.zone === 'hand', [H.log(/Extract|chooses|looks/i, 6), sa.zone]);
+  check('Extract Brain: Gray Ogre cast for nothing onto my battlefield', g.bf.some(o => o.def.name === 'Gray Ogre') && go.zone !== 'hand', [H.bf('me'), go.zone, H.log(/Gray Ogre|cast/i, 5)]);
+  check('Extract Brain: the Mountain stays in op hand', mt.zone === 'hand', mt.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// e2: Whirlwind Denial (for each spell and ability your opponents control, counter it unless its controller pays {4})
+for (const pays of [false, true]) row('Whirlwind Denial: in answer to op\'s Divination; op ' + (pays ? 'has four more lands and pays: it resolves' : 'cannot pay {4}: countered'), () => {
+  const H = mk({ me: ['Whirlwind Denial'].concat(Array(20).fill('Island')), op: ['Divination'].concat(Array(20).fill('Island')), op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  for (let i = 0; i < 3; i++) H.put('me:Island');
+  if (pays) for (let i = 0; i < 4; i++) H.put('op:Island');
+  op.you.hand.splice(0); H.put('op:Divination', 'hand'); g.you.hand.splice(0); H.put('me:Whirlwind Denial', 'hand');
+  H.respondWith('me', 'Whirlwind Denial');
+  const lib = op.you.library.length; H.t.active = op; op.phase = 'main1';
+  H.cast('op:Divination', { pool: ['U', 'C', 'C'] }); H.settle();
+  check('Whirlwind Denial: cast in answer', H.log(/cast Whirlwind Denial/).length === 1, H.log(/Whirlwind|Divination|pays|counter/i, 8));
+  if (pays) check('Whirlwind Denial: op paid {4} and drew two', op.you.library.length === lib - 2 && H.log(/pays \{4\}|pays 4/).length >= 1, [lib, op.you.library.length, H.log(/pays|counter|Divination/i, 6)]);
+  else check('Whirlwind Denial: Divination countered (op drew nothing)', op.you.library.length === lib && op.you.graveyard.some(o => o.def.name === 'Divination'), [lib, op.you.library.length, H.log(/pays|counter|Divination/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Arcane Endeavor: roll two d8 and choose one; draw that many, then cast an instant or sorcery with mana value up to the other result from your hand free");
+for (const big of [false, true]) row(`Arcane Endeavor: ${big ? 'Divination cast free only when the other result is at least 3' : 'Opt cast free with the other result'}`, () => {
+  const H = mk({ me: ['Arcane Endeavor', 'Opt', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sp = H.put(big ? 'me:Divination' : 'me:Opt', 'hand');
+  const hand0 = g.you.hand.length;
+  H.cast('me:Arcane Endeavor', { pool: ['U', 'U', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const m = (H.log(/rolled \d+ and \d+/, 4).join(' ').match(/chose (\d+), the other is (\d+)/) || []);
+  const ch = +m[1], ot = +m[2];
+  check('rolled two d8: one chosen', m.length === 3 && ch >= 1 && ch <= 8 && ot >= 1 && ot <= 8, [m, H.log(/Endeavor|rolled/i, 6)]);
+  const cast = sp.zone !== 'hand';
+  const want = !big || ot >= 3;
+  check(`${sp.def.name} cast free exactly when its mana value is within the other result`, cast === want && (!cast || sp.zone === 'graveyard'), [ot, sp.zone, H.log(/cast|free/i, 8)]);
+  const drew = g.you.hand.length - hand0 + (cast ? 1 : 0) - (cast ? (big ? 2 : 1) : 0);   // (the cast spell left the hand; Opt draws one, Divination two)
+  check('drew the chosen result', drew === ch, [ch, hand0, g.you.hand.length, cast]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Grinning Ignus: {R}, return this creature to its owner's hand: add {C}{C}{R}; activate only as a sorcery");
+row('Grinning Ignus pays for Divination from {U}{R} and goes back to the hand', () => {
+  const H = mk({ me: ['Grinning Ignus', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ig = H.put('me:Grinning Ignus'); const dv = H.put('me:Divination', 'hand');
+  H.cast('me:Divination', { pool: ['U', 'R'] }); H.settle();
+  check('Divination resolved', dv.zone === 'graveyard', [dv.zone, H.log(/Divination|Ignus/, 8)]);
+  check('Grinning Ignus returned to its owner\'s hand for the mana', ig.zone === 'hand' && H.log(/Grinning Ignus: returns to its owner's hand for mana/, 20).length === 1, [ig.zone, H.log(/Ignus/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Grinning Ignus: no {R} for its input, no mana; it stays', () => {
+  const H = mk({ me: ['Grinning Ignus', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ig = H.put('me:Grinning Ignus'); const dv = H.put('me:Divination', 'hand');
+  try { H.cast('me:Divination', { pool: ['U', 'U'] }); H.settle(); } catch (_) {}
+  check('Divination not cast, Ignus on the battlefield', dv.zone === 'hand' && ig.zone === 'battlefield', [dv.zone, ig.zone, H.log(/./, 30), g.bf.map(o => o.def.name)]);
+});
+
+console.log("Ertha Jo, Frontier Mentor: whenever you activate an ability that targets a creature or player, copy that ability (new targets may be chosen)");
+row('Ertha Jo copies a Prodigal Pyromancer ping; not Mind Stone\'s draw', () => {
+  const H = mk({ me: ['Ertha Jo, Frontier Mentor', 'Prodigal Pyromancer', 'Mind Stone'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Ertha Jo, Frontier Mentor'); const p = H.put('me:Prodigal Pyromancer'); p.sick = false; H.put('me:Mind Stone'); H.put('op:Grizzly Bears');
+  const life = [H.G('op').you.life, H.G('op2').you.life];
+  H.activate('me:Prodigal Pyromancer', 0, {}); H.settle();
+  check('Ertha Jo triggered and copied the ability', H.log(/Ertha Jo, Frontier Mentor triggers \(activates_ability\)/, 10).length === 1 && H.log(/copy Prodigal Pyromancer's ability/, 10).length === 1, H.log(/Ertha|copy/, 10));
+  check('two pings dealt in all (the ability and its copy)', (life[0] - H.G('op').you.life) + (life[1] - H.G('op2').you.life) + (H.find('op:Grizzly Bears', ['graveyard']) ? 2 : 0) >= 2, [life, H.G('op').you.life, H.G('op2').you.life, H.log(/damage/, 6)]);
+  const n0 = H.log(/Ertha Jo, Frontier Mentor triggers \(activates_ability\)/, 40).length;
+  H.activate('me:Mind Stone', 0, { pool: ['C'] }); H.settle();
+  check('an ability with no target: no copy', H.log(/Ertha Jo, Frontier Mentor triggers \(activates_ability\)/, 40).length === n0, H.log(/Ertha|Mind Stone/, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Desert Warfare: whenever you sacrifice a Desert and whenever a Desert card is put into your graveyard from your hand or library, it returns at the beginning of your next end step");
+row('Desert Warfare: a sacrificed Desert and a discarded Desert return at the end step; a milled one too; a sacrificed Forest does not', () => {
+  const H = mk({ me: ['Desert Warfare', 'Desert', 'Desert', 'Desert of the Fervent', 'Aggressive Mining', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Desert Warfare'); const d = H.put('me:Desert'); H.put('me:Aggressive Mining'); const f = H.put('me:Desert of the Fervent', 'hand');
+  g.pilot.chooseSacrifice = (gg, cs, n) => cs.filter(o => o === d).concat(cs.filter(o => o !== d)).slice(0, n);
+  let mid = null;
+  H.turn('me', { main1: () => { H.activate('me:Aggressive Mining', 0, {}); g.discard(f); H.settle(); mid = [d.zone, f.zone]; } });
+  check('both Deserts in the graveyard after the sacrifice and the discard', mid && mid[0] === 'graveyard' && mid[1] === 'graveyard', mid);
+  check('Desert Warfare heard both (sacrifice, from the hand)', H.log(/Desert Warfare triggers \(sacrifice\)/, 30).length === 1 && H.log(/Desert Warfare triggers \(mill\)/, 30).length === 1, H.log(/Desert Warfare/, 10));
+  check('both back on the battlefield under my control at my end step', d.zone === 'battlefield' && f.zone === 'battlefield' && g.bf.includes(d) && g.bf.includes(f), [d.zone, f.zone, H.log(/return/, 6)]);
+  const fo = H.put('me:Forest'); g.pilot.chooseSacrifice = (gg, cs, n) => cs.filter(o => o === fo).slice(0, n);
+  const n0 = H.log(/Desert Warfare triggers/, 60).length;
+  H.turn('me', { main1: () => { H.activate('me:Aggressive Mining', 0, {}); } });
+  check('a sacrificed Forest: no trigger, it stays in the graveyard', fo.zone === 'graveyard' && H.log(/Desert Warfare triggers/, 60).length === n0, [fo.zone, H.log(/Desert Warfare/, 10)]);
+  const d2 = H.put('me:Desert', 'library');
+  let mid2 = null;
+  H.turn('me', { main1: () => { if (d2.zone !== 'library') g.move(d2, 'library'); g.you.library.splice(g.you.library.indexOf(d2), 1); g.you.library.unshift(d2); g.mill(1); H.settle(); mid2 = d2.zone; } });   // (after the turn's draw)
+  check('a Desert milled from the library: in the graveyard, then back at the end step', mid2 === 'graveyard' && d2.zone === 'battlefield', [mid2, d2.zone, H.log(/Desert Warfare|return/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

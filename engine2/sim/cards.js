@@ -1768,6 +1768,9 @@ function finishDef(def) {
     // T29: "Whenever you activate an ability, if it isn't a mana ability, …" / "Whenever an ability of equipped creature is
     // activated, …" filed as a static (Rings of Brighthearth, Illusionist's Bracers, Battlemage's Bracers): an activates_ability
     // trigger (read/trigger_activates_ability.js), not a static (a static never does it; it only recorded a gap when tried)
+    // e2 (Ertha Jo, Frontier Mentor): "Whenever you activate an ability that targets a creature or player, copy that ability." filed
+    // as a becomes_target trigger: an activates_ability trigger (read/trigger_activates_ability.js "that targets")
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'becomes_target' && /^whenever you activate an ability that targets (?:a |an )?[a-z ]+?,/i.test(String(a.text || '').trim())) a.trigger = null;
     if ((a.kind === 'static' || a.kind === 'triggered') && !a.trigger && /^whenever (?:(?:you|an opponent|a player) activates? an? |an ability of (?:equipped|enchanted) creature is activated\b)/i.test(String(a.text || '').trim())) {
       a.kind = 'triggered'; a.trigger = { event: 'activates_ability', controller_scope: 'you', condition: /^[^,]+, if it isn'?t a mana ability,/i.test(String(a.text || '').trim()) ? { text: "if it isn't a mana ability" } : null };
       if (/\bthis ability triggers only once each turn\.?$/i.test(String(a.text || '').trim())) a.trigger.once_each_turn = true;   // e2 (Elrond, Moon-Reader: filed as a trigger with none)
@@ -1801,6 +1804,10 @@ function finishDef(def) {
       const ge = km && a.kind === 'activated' && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'grant_ability' ? a.effects[0] : null;
       const pz = ge && (ge.sub || []).length === 1 && ge.sub[0] && ge.sub[0].op === 'play_from_zone' ? ge.sub[0] : null;
       if (pz) a.effects = [Object.assign({}, pz, { text: 'until end of turn, each ' + km[1].toLowerCase() + ' card in your graveyard gains "you may play this card from your graveyard."', zone_from: 'graveyard', duration: 'eot' })]; }
+    // e2 (Whirlwind Denial): "For each spell and ability your opponents control, counter it unless its controller pays {4}." filed as a
+    // for-each around a targeted counter with the tax as its condition: one counter of them all, each with its own tax (read/counter_spell.js)
+    if (/^for each spell and ability your opponents control, counter it unless its controller pays \{\d+\}\.?$/i.test(String(a.text || '').trim()) && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'repeat_for_each' && (a.effects[0].sub || []).length === 1 && a.effects[0].sub[0] && a.effects[0].sub[0].op === 'counter_spell')
+      a.effects = [Object.assign({}, a.effects[0].sub[0], { text: String(a.text).trim().replace(/\.$/, ''), condition: undefined, target: undefined })];
     // T326 day C (Alacrian Armory): "… that permanent becomes saddled if it's a Mount and becomes an artifact creature if it's a Vehicle"
     // (the data's two branches) are the choose's own (read/choose.js mount_vehicle)
     if (a.kind === 'triggered' && /\bchoose up to one target mount or vehicle you control\. until end of turn, that permanent becomes saddled if it'?s a mount and becomes an artifact creature if it'?s a vehicle\b/i.test(String(a.text || '')))
@@ -1935,6 +1942,12 @@ function finishDef(def) {
   });
   // T19: the missing attack half of "whenever ~ enters or attacks" (read/trigger_etb.js missingAttackHalf)
   for (const rec of def.triggers.slice()) { const h = require('./read/trigger_etb').missingAttackHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':attack' })); }
+  // e2 (Desert Warfare): "Whenever you sacrifice a Desert and whenever a Desert card is put into your graveyard from your hand or library,
+  // <effect>": two triggers with the one effect, the sacrifice (read/trigger_sacrifice.js) and the zone change (read/trigger_mill.js)
+  for (const rec of def.triggers.slice()) { const tx = String((rec.a && rec.a.text) || '').trim(), m = /^Whenever you sacrifice (an? [A-Za-z]+) and whenever (an? [A-Za-z]+ card is put into your graveyard from your hand or library), (.+)$/.exec(tx);
+    if (!m || !rec.a.trigger || rec.a.trigger.event !== 'sacrifice') continue;
+    def.triggers.push(Object.assign({}, rec, { a: Object.assign({}, rec.a, { text: 'Whenever ' + m[2] + ', ' + m[3], trigger: { event: 'mill', controller_scope: 'you' } }), idx: rec.idx + ':gy' }));
+    const ai = (def.abilities || []).indexOf(rec.a); rec.a = Object.assign({}, rec.a, { text: 'Whenever you sacrifice ' + m[1] + ', ' + m[3] }); if (ai >= 0) def.abilities[ai] = rec.a; }   // (the record the data filed, and its ability: the sacrifice half)
   for (const rec of def.triggers.slice()) { const h = require('./read/trigger_becomes_target').missingTargetHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':target' })); }   // T97 (Tectonic Giant)
   for (const rec of def.triggers.slice()) { const h = require('./block-events').missingBlockHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':block' })); }   // T126 (Sapphire Dragon)
   // e2 (Norin the Wary): "When a player casts a spell or a creature attacks, exile Norin. Return it …" filed as the whole ability

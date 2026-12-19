@@ -4494,7 +4494,11 @@ const OPS = {
     if (rd.form === 'all') {
       if (ctx.announcing) return false;
       let any = false;
-      for (const it of T.stack.slice().reverse()) if (fits(it) && T.stack.includes(it)) any = counterItem(g, T, it, rd, ctx) || any;
+      for (const it of T.stack.slice().reverse()) if (fits(it) && T.stack.includes(it)) {
+        // e2 (Whirlwind Denial): "counter it unless its controller pays {4}": each controller asked for each of theirs
+        if (rd.eachTax) { const opp = g.opps.find(p => p.game === it.g); if (opp && g.oppPays(opp, rd.eachTax, { kind: 'counter', src: ctx.src, spell: it.obj, effect: e, by: g })) continue; }
+        any = counterItem(g, T, it, rd, ctx) || any;
+      }
       return any;
     }
     // "Counter that spell" (Boromir, Decree of Silence, Reality Smasher): the object of the event, not a target.
@@ -7286,6 +7290,23 @@ const OPS = {
       g.note(`    ${h.name} chooses ${picked.map(o => o.def.name).join(', ') || 'nothing'}; ${g.name} shuffles`);
       ctx.last = picked; return picked.length > 0;
     }
+    if (e.rd && e.rd.form === 'opp_choose_x') {   // e2 (Extract Brain; read/reveal.js): that opponent chooses X cards from their hand; you look; you may cast one free
+      const p = chosenPlayer(g, e, ctx);
+      if (ctx.announcing) return false;
+      const h = p && p.opp && !p.opp.dead ? p.opp.game : null;
+      if (!h) return false;
+      const X = ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : 0, hand = h.you.hand.slice(), n = Math.min(X || 0, hand.length);
+      if (!n) { g.note(`    ${h.name} chooses no cards`); return false; }
+      let picks = h.isHuman ? (h.pilot.chooseCards(h, hand, n, null, `${cardName(ctx)}: choose ${n} card${n > 1 ? 's' : ''} from your hand for ${g.name} to look at`) || []).filter(o => hand.includes(o)).slice(0, n) : [];
+      if (picks.length < n) picks = picks.concat(hand.filter(o => !picks.includes(o)).sort((x, y) => (x.def.isLand ? 0 : 1) - (y.def.isLand ? 0 : 1) || (x.def.mv || 0) - (y.def.mv || 0))).slice(0, n);   // an AI opponent gives the ones worth least to a free cast: lands, then the cheapest spells
+      g.note(`    ${h.name} chooses ${n} card${n > 1 ? 's' : ''}; ${g.name} looks at ${picks.map(o => o.def.name).join(', ')}`);
+      const best = picks.filter(c => !c.def.isLand && g.pilot.priority(g, c) > 0).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
+      if (!best) return true;
+      const b = g.borrow(h, best, 'quiet');
+      if (!b) return true;
+      if (!(castFreeNow(g, [b], 1) > 0)) unborrow(g, b);
+      return true;
+    }
     if (e.rd && e.rd.form === 'roll') return false;   // T326 (read/reveal.js: runList rolled it)
     if (e.rd && e.rd.form === 'by' && e.rd.by === 'opening') return false;   // T326 (Chancellor of the Spires: game.js openingHandActions revealed it)
     if (e.rd && e.rd.form === 'vote') return !ctx.announcing && !!ctx.votes;   // T326 (Vault 11: voteAt held the vote)
@@ -7947,6 +7968,16 @@ const OPS = {
           g.note(`    ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name} gains "${text.slice(0, 70)}"${cx ? ' until ' + cx.def.name + ' is cast from exile' : until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
         }
         g.dirty();
+        return true;
+      }
+      // e2 (Roar of the Fifth People): "This Saga gains "Creatures you control have '{T}: …'"": the Saga keeps the standing grant
+      // while it stays on the battlefield (obj.gainedStatics, this entry only: Game#rules)
+      case 'self_static': {
+        if (!ctx.src || ctx.src.zone !== 'battlefield') break;
+        if (ctx.announcing) return false;
+        const o = ctx.src, rec = { a: { kind: 'static', effects: e.sub, text }, idx: 'gained:static:' + text, granted: true, entry: o.bfEntries || 0 };
+        o.gainedStatics = (o.gainedStatics || []).filter(r => r.entry === (o.bfEntries || 0) && r.idx !== rec.idx).concat([rec]);
+        g.dirty(); g.note(`    ${o.def.name} gains "${String(text).slice(0, 70)}"`);
         return true;
       }
       // "This Saga gains '{T}: Add {C}.'" / "…gains '{2}, {T}: Create …'" (Urza's Saga): the permanent itself keeps the ability
@@ -8637,7 +8668,7 @@ const OPS = {
           // "They may play those cards …" (Expedited Inheritance): another player's cards that this resolution exiled come back as
           // stand-ins in this player's exile (Game#borrow); the owner's permission is on the real card, so the stand-in goes
           pool = pool.map(o => { if (o.stolen && o.stolen.card && o.stolen.card.zone === 'exile') { const c = o.stolen.card; dropBorrow(g, o); return c; } return o; });
-          for (const o of pool) { const h = o.home || g; grant(h, o, rd, ctx); o.playMore = rd.costMore && (!rd.costMoreOpp || h !== g) ? rd.costMore : 0;
+          for (const o of pool) { const h = o.home || g; grant(h, o, rd, ctx); o.playMore = rd.costMore && (!rd.costMoreOpp || h !== g) ? rd.costMore : 0; o.playLandTapped = !!rd.landTapped;   // (e2 Lightstall Inquisitor: "each land played this way enters tapped", Game#playLand)
             // T326 (Memory Vessel, rd.yours): "until your next turn" is this player's next turn, also for another owner's card
             if (rd.yours && h !== g) { o.playableUntil = Infinity; o.playTurn = null; o.playUntilOf = { game: g, seq: g.turnSeq || 0 }; } }
           g.note(`    ${pool.map(o => o.def.name).join(', ')}: its owner may ${rd.verb} it ${DUR_WORDS[rd.dur] || ''}`.trimEnd());
@@ -15461,6 +15492,7 @@ function castPaidNow(g, o, rd, ctx) {
 function mvCapOf(rd, ctx, g) {
   if (rd.mvCap === 'fixed') return rd.mvMax;
   if (rd.mvCap === 'src_power') { const o = ctx.src; return !o ? null : o.zone === 'battlefield' ? (o.home || g).chars(o).power : o.lastPower != null ? o.lastPower : null; }   // T326 batch 11 (Ryan Sinclair; 608.2h)
+  if (rd.mvCap === 'endeavor') { const n = g ? F.quantity(g, { kind: 'variable', formula: 'the other result', rda: { what: 'endeavor', which: 'other', sides: rd.mvSides, words: 'the other result' } }, ctx, null) : null; return n == null || !Number.isFinite(n) ? null : n; }   // e2 (Arcane Endeavor)
   if (rd.mvCap === 'amt') { const n = g ? F.quantity(g, { kind: 'variable', formula: rd.mvAmt }, ctx, null) : null; return n == null || !Number.isFinite(n) ? null : n; }   // T214: "less than or equal to <amount>" (read/amount.js)   // T39: "if that spell's mana value is 4 or less" (Beseech the Mirror)
   if (rd.mvCap === 'x') return ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : null;
   if (rd.mvCap === 'damage') return ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : null;
@@ -15559,7 +15591,7 @@ function castNow(g, e, ctx, rd, ff) {
     case 'hand':
       // "You may cast a noncreature spell from your hand without paying its mana cost" (Yue); "… with mana value 5 or less"
     { // P15b: a cap read as an amount: X of this spell (Electrodominance) or the damage the trigger's event dealt (Buster Sword)
-      const cap = rd.mvCap === 'x' ? (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid) : rd.mvCap === 'damage' ? ctx.evt && ctx.evt.amount : rd.mvCap === 'amt' || rd.mvCap === 'last_mv' ? mvCapOf(rd, ctx, g) : rd.mvMax;
+      const cap = rd.mvCap === 'x' ? (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid) : rd.mvCap === 'damage' ? ctx.evt && ctx.evt.amount : rd.mvCap === 'amt' || rd.mvCap === 'last_mv' || rd.mvCap === 'endeavor' ? mvCapOf(rd, ctx, g) : rd.mvMax;
       if (rd.mvCap === 'evt_lt') {   // T288 (Baral and Kari Zev): lesser mana value than the cast spell, sharing a card type with it
         const sp = ctx.evt && (ctx.evt.spell || ctx.evt.obj); if (!sp || !sp.def) return skip(g, ctx, 'free cast: no spell to compare');
         const mv0 = (sp.def.mv || 0) + (sp.xPaid || 0) * ((sp.def.cost && sp.def.cost.x) || 0), CT = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
@@ -15627,6 +15659,13 @@ function castNow(g, e, ctx, rd, ff) {
     case 'seen': {
       // "… you may cast an instant or sorcery spell with mana value less than or equal to Velomachus Lorehold's power from among them"
       const seen = (ctx.revealed || ctx.last || []).filter(o => o.zone === 'library' || o.zone === 'exile');
+      // e2 (Sanwell, Avenger Ace): one of them of those kinds now, paying its costs (rd.paid, rd.paidKinds)
+      if (rd.paid) {
+        const fit = o => (rd.paidKinds || []).some(ws => ws.every(w => o.def.types.has(w) || (o.def.subLc || []).includes(w)));
+        const cs = seen.filter(o => !o.def.isLand && fit(o) && g.castable(o, 'hand'));
+        const pick = cs.filter(o => g.pilot.priority(g, o) > 0).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
+        return pick ? castPaidNow(g, pick, rd, ctx) : false;
+      }
       const pw = rd.pwCap && ctx.src ? g.chars(ctx.src).power : null;
       const cap = rd.mvCap ? mvCapOf(rd, ctx, g) : null;
       if (rd.mvCap && cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')');
