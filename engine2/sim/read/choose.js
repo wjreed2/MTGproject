@@ -57,6 +57,7 @@ function phrase(p) {
   if (/^a nonbasic land card name$/.test(p)) return { kind: 'card_name', land: true, nonbasic: true };
   if (/^a card name other than a basic land card name$/.test(p)) return { kind: 'card_name', notBasicLand: true };
   if (/^another creature you control$/.test(p)) return { kind: 'own_creature' };
+  if (/^a nonland permanent$/.test(p)) return { kind: 'nonland_perm' };   // T326 (Scheming Fence): Game#_entered obj.chosenPerm (enterChoices keeps it only with the lock and inherit lines)
   if (/^a creature$/.test(p)) return { kind: 'any_creature' };   // T326 (Metamorphic Alteration): Game#_entered obj.chosenPerm, obj.chosenCopyBase (enterChoices keeps it only for a copy of the chosen creature)   // T326 day C (Dauntless Bodyguard): Game#_entered obj.chosenPerm
   if (/^an opponent$/.test(p)) return { kind: 'opponent' };
   if (/^a player$/.test(p)) return { kind: 'player' };
@@ -77,7 +78,7 @@ function phrase(p) {
 }
 
 // "As this enters, [look at …, then] choose …" on a printed line: the choice words.
-const ENTERS = /^as (?:this|it|~|[a-z0-9 ,'-]+?) enters(?: the battlefield)?(?: or is turned face up)?, (?:[^.]*?, then )?(?:you )?(?:secretly )?choose (.+?)\.?$/;
+const ENTERS = /^as (?:this|it|~|[a-z0-9 ,'-]+?) enters(?: the battlefield)?(?: or is turned face up)?, (?:[^.]*?, then )?(?:you )?(?:may )?(?:secretly )?choose (.+?)\.?$/;
 function enterLines(def) {
   const nm = lc(def && def.name), out = [];
   for (const line of String((def && def.text) || '').split('\n')) {
@@ -100,6 +101,9 @@ function enterChoices(def) {
   { const nm0 = lc(def.name || '');
     for (const line of String(def.text || '').split('\n')) { const l = lc(line).trim().split(nm0).join('~'); const em = /^as (?:this creature|~) enters, each player chooses ([a-z]+) or ([a-z]+)\.?$/.exec(l);
       if (em && [em[1], em[2]].every(w => new RegExp('\\bplayers who chose ' + w + '\\b').test(lc(def.text)))) out.push({ kind: 'each_word', opts: [em[1], em[2]] }); } }
+  // T326 (Alhammarret, High Arbiter): "As ~ enters, each opponent reveals their hand. You choose the name of a nonland card revealed
+  // this way.": a nonland name among the cards those hands showed (Game#_entered revealOpps)
+  for (const line of String(def.text || '').split('\n')) if (/^as [a-z0-9 ,'~-]+? enters, each opponent reveals their hand\. you choose the name of a nonland card revealed this way\.?$/.test(lc(line).trim())) out.push({ kind: 'card_name', nonland: true, revealOpps: true });
   for (const l of enterLines(def)) {
     const m = ENTERS.exec(l);
     const w = m ? m[1].split(/\. /)[0] : null;   // the choice ends its sentence ("… choose a creature type. This artifact enters with …": the rest is another effect's)
@@ -127,6 +131,9 @@ function enterChoices(def) {
     // T344: "secretly choose an opponent" (Guardian Archon, Emissary of Grudges): the same choice, kept hidden from the other
     // players until a "Reveal the player you chose" cost shows it (Game#_entered obj.secret; read/activated.js reveal_choice)
     if (r && /\bsecretly choose\b/.test(l)) r.secret = true;
+    // "you may choose": none is a choice too; read only where the card says so (T326 Scheming Fence), else the line stays unread
+    if (r && r.kind === 'nonland_perm' && !(/\bactivated abilities of the chosen permanent can'?t be activated\b/.test(lc(def.text)) && /\bhas all activated abilities of the chosen permanent except for loyalty abilities\b/.test(lc(def.text)))) r = null;
+    if (/\byou may (?:secretly )?choose\b/.test(l)) { if (!r || r.kind !== 'nonland_perm') continue; r.may = true; }   // (other "you may choose" lines: not this reader's, as before)
     // T326 (Anointed Peacekeeper): "As this creature enters, look at an opponent's hand, then choose any card name": the name is chosen
     // having seen that hand (Game#_entered lookOpp; pilot.chooseCardName ctx.seenHand)
     if (r && r.kind === 'card_name' && /, look at an opponent'?s hand, then choose\b/.test(l)) r.lookOpp = true;
@@ -273,6 +280,8 @@ function readWords(w, e, a, def) {
   if (/^(?:then )?planeswalk$|^(?:then )?chaos ensues$/.test(t)) return { form: 'planechase' };
   // T315: "target opponent" filed on its own beside "Target creature attacks target opponent this turn if able" (Dulcet
   // Sirens, Ravener): the restriction's own reading (attack_at 'tgt_opp') chooses that player as its second target
+  // T326 (The Brothers' War II): "Choose two target players." the restriction after it chooses them (read/restriction.js attack_pair)
+  if (/^choose two target players\.?$/.test(t) && a && Array.isArray(a.effects) && a.effects.some(x => x && x !== e && x.op === 'restriction' && (() => { const r = require('./restriction').of(x, a); return r && !r.unread && r.form === 'attack_pair'; })())) return { form: 'by', by: 'restriction' };
   if (/^target opponent$/.test(t) && a && Array.isArray(a.effects) && a.effects.some(x => x && x !== e && x.op === 'restriction' && (() => { const r = require('./restriction').of(x, a); return r && !r.unread && r.form === 'attack_at' && r.attackAt === 'tgt_opp'; })())) return { form: 'by', by: 'restriction' };
   // T315: "you may reselect which player or permanent <an attacking creature> is attacking" (Portal Mage, Misleading Signpost,
   // Tuvok, Windshaper Planetar; 506.4, the attack is not declared again): who 'target' (n targets, upTo) or 'each' attacking creature

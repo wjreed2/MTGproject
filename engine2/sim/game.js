@@ -671,7 +671,8 @@ class Game {
       // (and unleash, Game#_entered + Table#canBlock 702.98; tribute, Game#_entered 702.104 with obj.tributePaid for its branch)
       // (T326: teamwork, Game#cast's opt_kw 'teamwork', 702.xxx)
       // (T326: recover, effects.js recoverRun from the data's graveyard trigger, 702.59a)
-      if (['transmute', 'graft', 'mayhem', 'afterlife', 'unleash', 'tribute', 'teamwork', 'recover'].includes(k) && (() => { const r = require('./read/keyword').kw(d, k); return !!r && !r.unread; })()) continue;
+      // (T326: aura swap, the data's own activated ability, read/attach.js aura_swap, 702.65)
+      if (['transmute', 'graft', 'mayhem', 'afterlife', 'unleash', 'tribute', 'teamwork', 'recover', 'aura swap'].includes(k) && (() => { const r = require('./read/keyword').kw(d, k); return !!r && !r.unread; })()) continue;
       // T215: detain (701.35) is a keyword action the card's own restriction effects spell out ("Detain target creature …",
       // read/restriction.js DETAIN): the keyword is those effects, wherever the data put them (a mode: Tax Collector's Arrest)
       if (k === 'detain' && (() => { const has = effs => (effs || []).some(e => e && ((e.op === 'restriction' && /\bdetain\b/i.test(e.text || '')) || has(e.sub ? [].concat(e.sub) : []) || has(e.then ? [].concat(e.then) : []) || has(e.else ? [].concat(e.else) : []) || (e.modes && Array.isArray(e.modes.options) && e.modes.options.some(o => has([].concat(o)))))); return (d.abilities || []).some(ab => has(ab.effects) || (/\bdetain\b/i.test(ab.text || '') && (ab.effects || []).some(e => e && e.op === 'restriction'))); })()) continue;   // (T326: the data may leave the effects' text empty, Azorius Arrester: read/restriction.js reads the ability's words, DETAIN)
@@ -1144,6 +1145,7 @@ class Game {
     // (read/grant_ability.js inheritOf: which cards, in which zone; fields only)
     const fits = c => !inh.whats || inh.whats.some(w => w === 'historic' ? false : (c.def.subLc || []).includes(w) || c.def.types.has(w));
     if (inh.zone === 'top') { const c = this.you.library[0]; return c && fits(c) ? [c] : []; }
+    if (inh.zone === 'chosen') { const cp = obj.chosenPerm, c = cp && cp.o; return c && c !== obj && c.zone === 'battlefield' && (c.moves || 0) === cp.moves && !c.phasedOut ? [c] : []; }   // T326 (Scheming Fence)
     if (inh.zone === 'exile') return (this.table ? this.table.games : [this]).flatMap(h => h.you.exile).filter(c => (inh.counter ? ((c.counters || {})[inh.counter] || 0) > 0 : (c.exiledWith === obj || obj.imprinted === c)) && fits(c));   // (e2 Rex: inh.counter, any card in exile with that counter)
     if (inh.zone === 'battlefield') {
       const all = this.bf.map(o => [o, true]).concat((inh.whose === 'any' || inh.whose === 'opp') && this.table ? this.foreignBf().map(o => [o, false]) : []).filter(([o, mine]) => inh.whose !== 'opp' || !mine);
@@ -1177,7 +1179,10 @@ class Game {
     return null;
   }
   /** T326 (Experimental Frenzy): why this player may not play a land from their hand, or null. */
-  handPlayBanWhy() { const T = this.table, lk = T && T.locked(this, 'no_hand_play'); return lk ? `${lk[0].o.def.name}: you can't play lands from your hand` : null; }
+  handPlayBanWhy() { const T = this.table, lk = T && T.locked(this, 'no_hand_play'); if (lk) return `${lk[0].o.def.name}: you can't play lands from your hand`;
+    // T326 (Memory Vessel, effects.js cast_ban hand): a ban on playing cards from hand for a while
+    const b = T && (T.castBans || []).find(x => x.hand && (!x.turn || x.turn === T.turnId()) && (x.only ? x.only === this : !(x.opps && x.by === this)));
+    return b ? `${b.src || 'an effect'}: you can't play lands from your hand` : null; }
   landPlays() {
     if (this.landBanWhy()) return 0;
     // "Each player may play an additional land on each of their turns" (Ghirapur Orrery, Rites of Flourishing): anyone's.
@@ -1309,7 +1314,7 @@ class Game {
     if (obj.storedDice && from === 'battlefield') obj.storedDice = null;   // T326 (Centaur of Attention): a new object   // a new object: it no longer "escaped"
     if (from === 'graveyard' && to !== 'graveyard') { const ow = [this].concat(this.table ? this.table.games : []).find(h => h.you.graveyard.includes(obj)); if (ow) ow.turnLog('leftGy').push({ def: obj.def }); obj.leftGyOf = ow || null; }   // P33b: "if a card left your graveyard this turn"
     if (from === 'graveyard' && to !== 'graveyard') { obj.gyCastUntil = 0; obj.gyAdvUntil = 0; }                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
-    if (from === 'exile' && to !== 'exile') { obj.warpedAt = null; obj.exiledWith = null; obj.foretold = null; obj.foretoldCut = null; obj.playableUntil = 0; obj.playMore = 0; obj.playLess = 0; obj.playUndaunted = false; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
+    if (from === 'exile' && to !== 'exile') { obj.warpedAt = null; obj.exiledWith = null; obj.foretold = null; obj.foretoldCut = null; obj.playableUntil = 0; obj.playUntilOf = null; obj.playMore = 0; obj.playLess = 0; obj.playUndaunted = false; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     if (obj.chosenEach && from === 'battlefield' && to !== 'battlefield') obj.chosenEach = null;   // T326 (Archangel of Strife)
     // A finality counter (122.1h): "If this permanent would be put into a graveyard from the battlefield, exile it instead."
@@ -1617,6 +1622,13 @@ class Game {
         obj.chosenColors = ks; this.note(`    ${obj.def.name}: chooses ${ks.map(k => ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[k]).join(' and ')}`);
       }
       else if (c.kind === 'color') { const k = this.pilot.chooseColor ? this.pilot.chooseColor(this, obj, { choice: c }) : null; obj.chosenColor = /^[WUBRG]$/.test(k || '') && k !== c.not ? k : 'WUBRG'.split('').find(x => x !== c.not); this.note(`    ${obj.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[obj.chosenColor]}`); }
+      else if (c.kind === 'card_name' && c.revealOpps) {   // T326 (Alhammarret, read/choose.js revealOpps): each opponent reveals their hand; a nonland name among them
+        const seen = [];
+        for (const p of (this.livingOpps ? this.livingOpps() : []).filter(p => p.game && !p.game.eliminated)) { const h = p.game, hand = h.you.hand.slice(); for (const x of [this].concat(this.livingOpps().map(q => q.game).filter(Boolean))) h.looked(hand, 'hand', x); this.note(`    ${h.name} reveals their hand (${hand.length}): ${hand.map(o => o.def.name).join(', ') || 'nothing'}`); seen.push(...hand.filter(o => !o.def.isLand)); }
+        const names = [...new Set(seen.map(o => o.def.name))];
+        let nm = names.length && this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c, { seenHand: seen.slice(), onlyFrom: seen.slice() }) : null;
+        if (names.length && !names.includes(nm)) nm = names[0];
+        obj.chosenName = names.length ? nm : null; if (obj.chosenName) this.note(`    ${obj.def.name}: chooses the name ${obj.chosenName}`); else this.note(`    ${obj.def.name}: no nonland card revealed, no name chosen`); }
       else if (c.kind === 'card_name' && c.lookOpp) {   // T326 (Anointed Peacekeeper; read/choose.js lookOpp): an opponent's hand looked at, then the name
         const os = this.livingOpps ? this.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
         const p = os.length > 1 && this.pilot.chooseNamedOpp ? this.pilot.chooseNamedOpp(this, os, "look at that player's hand") || os[0] : os[0], h = p && p.game;
@@ -1631,6 +1643,14 @@ class Game {
         obj.chosenPerm = pick && cands.includes(pick) ? { o: pick, moves: pick.moves || 0 } : null; this.note(`    ${obj.def.name}: chooses ${obj.chosenPerm ? pick.def.name : 'no creature'}`); }
       // T326 (Metamorphic Alteration): "As this Aura enters, choose a creature": any creature on the battlefield; its copiable values
       // as chosen are kept (obj.chosenCopyBase) for "Enchanted creature is a copy of the chosen creature" (Game#auraCopies)
+      // T326 (Scheming Fence): "As this creature enters, you may choose a nonland permanent": any player's other than itself (the
+      // person picks one or none; the AI an opponent's with the most activated abilities, highest mana value first, else none)
+      else if (c.kind === 'nonland_perm') { const cands = this.bf.concat(this.table ? this.foreignBf() : []).filter(o => o !== obj && !o.phasedOut && !(o.home || this).isLandObj(o));
+        const acts = o => (o.def.activated || []).length + (o.def.manaAbilities || []).length;
+        const pick = !cands.length ? null : this.isHuman ? (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: obj }, 'choose a nonland permanent') ? null : [].concat(this.pilot.chooseCards(this, cands, 1, 'choose', `${obj.def.name}: choose a nonland permanent`) || []).find(o => cands.includes(o)) || null)
+          : cands.filter(o => (o.home || this) !== this && acts(o) > 0).sort((a, b) => acts(b) - acts(a) || (b.def.mv || 0) - (a.def.mv || 0))[0] || null;
+        obj.chosenPerm = pick ? { o: pick, moves: pick.moves || 0 } : null;
+        this.note(`    ${obj.def.name}: chooses ${pick ? pick.def.name : 'no permanent'}`); }
       else if (c.kind === 'any_creature') { const cands = this.bf.concat(this.table ? this.foreignBf() : []).filter(o => o !== obj && !o.phasedOut && (o.home || this).isCreature(o));
         const val = o => (o.def.mv || 0) + (o.home || this).chars(o).power + (o.home || this).chars(o).toughness;
         const pick = !cands.length ? null : this.isHuman && this.pilot.chooseCreatures ? ([].concat(this.pilot.chooseCreatures(this, cands, 1, 'copy', { src: obj, copyTarget: true }) || []).find(o => cands.includes(o)) || null) : cands.slice().sort((a, b) => val(b) - val(a))[0];
@@ -2779,6 +2799,7 @@ class Game {
     if (o.warpedAt) return o.warpedAt !== this.turnMark();                              // K4: warped out (702.185a): castable from exile after that turn, for as long as it stays exiled
     if (o.playWhile && !(o.playWhile.src.zone === 'battlefield' && (o.playWhile.src.bfEntries || 0) === o.playWhile.entry)) return false;   // "for as long as you control this creature"
     if (o.playCombatEnd != null && this.turnSeq === o.playCombatEnd && this.table && this.table.active === this && (this.phase === 'main2' || this.phase === 'end')) return false;   // T326 (Brazen Cannonade): past that turn's combat
+    if (o.playUntilOf && o.playableUntil === Infinity) return !o.playUntilOf.game.eliminated && (o.playUntilOf.game.turnSeq || 0) === o.playUntilOf.seq;   // T326 (Memory Vessel): until that player's next turn
     return !!o.playableUntil && o.playableUntil >= this.turnSeq && (!o.playTurn || !this.table || o.playTurn === this.table.turnId());
   }
   targetOpp() {
@@ -5426,6 +5447,12 @@ class Game {
       if (!x.def.attackHostCtl || x.neutered || x.phasedOut || !x.attachedTo || x.attachedTo.zone !== 'battlefield') continue;
       const hg = x.attachedTo.home || T.games.find(q => q.bf.includes(x.attachedTo)), p = hg && hg !== this ? this.livingOpps().find(q => q.game === hg) : null;
       if (p && this.mayAttackAt(o, p)) return p;
+    }
+    // T326 (The Brothers' War II, effects.js attack_pair): each creature this player controls attacks the other chosen player, until
+    // the next turn of the Saga's controller begins
+    if (T && o && this.attackPair && this.attackPair.length && this.isCreature(o)) {
+      this.attackPair = this.attackPair.filter(x => !x.until.dead && (x.until.turnSeq || 0) === x.seq);
+      for (const x of this.attackPair) { const p = this.livingOpps().find(q => q.game === x.game); if (p && this.mayAttackAt(o, p)) return p; }
     }
     if (!a || !T) return null;
     if (a.until) { const u = a.until, n = u.turnSeq || 0; if (u.dead || n > a.endSeq || (n === a.endSeq && T.active !== u)) return null; }   // T302: until the end of u's next turn
@@ -11656,7 +11683,10 @@ function spendAnyRecs(d) {
   const out = [];
   for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
     if (!e || !['grant_ability', 'restriction', 'cost_reduction', 'add_mana'].includes(e.op)) continue;   // (T326 add_mana: Nathan Drake)
-    const sp = SA.read(e.text || rec.a.text);
+    let sp = SA.read(e.text || rec.a.text);
+    // T326 (Scheming Fence): the data's grant holds only "all activated abilities of …"; the sentence after it in the line is the
+    // spend rule for those inherited abilities
+    if (!sp && e.op === 'grant_ability' && e.text) { const sp2 = SA.read(String(rec.a.text || '').trim().split(/\.\s+/).pop()); if (sp2 && !sp2.unread && sp2.scope && sp2.scope.kind === 'inherited') sp = sp2; }
     if (sp && !sp.unread) { out.push({ rec, sp }); break; }
   }
   return out;

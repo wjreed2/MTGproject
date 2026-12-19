@@ -1535,7 +1535,8 @@ function makeHumanPilot(D) {
       const dflt = ai.chooseCardName(g, src, rd, ctx), CH = require('../sim/read/choose');
       const names = [];
       const seats = g.table ? g.table.games : [g];
-      for (const h of seats) for (const o of h.bf.concat(h.you.hand, h.you.library, h.you.graveyard, h.you.command, h.you.exile || [])) if (o && o.def && !o.isToken && CH.nameFits(rd || {}, o.def) && !names.includes(o.def.name)) names.push(o.def.name);
+      const pool = ctx && ctx.onlyFrom ? [ctx.onlyFrom] : null;   // T326 (Alhammarret): only the names of the cards revealed
+      for (const cs of pool || seats.map(h => h.bf.concat(h.you.hand, h.you.library, h.you.graveyard, h.you.command, h.you.exile || []))) for (const o of cs) if (o && o.def && !o.isToken && CH.nameFits(rd || {}, o.def) && !names.includes(o.def.name)) names.push(o.def.name);
       names.sort();
       if (dflt) { const i = names.indexOf(dflt); if (i >= 0) names.splice(i, 1); names.unshift(dflt); }
       if (!names.length) return dflt;

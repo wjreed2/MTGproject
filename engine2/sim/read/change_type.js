@@ -392,6 +392,8 @@ function readAbility(a, def) {
     if (e.rd && e.rd.form && e.rd._t === (a.text || '').length) continue;
     const own = lc(e.text || '').replace(/[.]+$/, '').trim();
     if (e.op === 'set_pt' && require('./set_pt').early(e, a, def)) continue;
+    // T326 (Airtight Alibi): "If it's suspected, it's no longer suspected." (effects.js change_type 'unsuspect')
+    if (e.op === 'change_type' && /^(?:if it'?s suspected, )?it'?s no longer suspected$/.test(own)) { put(e, { form: 'unsuspect', condRead: true, _t: (a.text || '').length }); continue; }
     // T326 (Sparkshaper Visionary): "choose any number of target planeswalkers you control. Until end of turn, they become 3/3 …": the
     // pick step (its targets the shape after it acts on: effects.js 'pick_targets' ctx.last)
     if (e.op === 'change_type' && /^choose any number of target planeswalkers you control$/.test(own) && e.target && e.target.object && e.target.object.controller === 'you' && list.some(x => x !== e && x.op === 'set_pt')) { put(e, { form: 'pick_targets', kind: 'planeswalker', whose: 'you', _t: (a.text || '').length }); continue; }

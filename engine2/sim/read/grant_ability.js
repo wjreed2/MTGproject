@@ -319,6 +319,9 @@ function inheritOf(at, def) {
   if ((x = /^all cards in exile with ([a-z]+) counters on them$/.exec(src))) return { zone: 'exile', whats: null, counter: x[1] };
   if (src === "creatures you control that don't have the same name as this creature") return { zone: 'battlefield', whats: ['creature'], whose: 'you', notSameName: true };
   if (src === 'each other creature with a +1/+1 counter on it') return { zone: 'battlefield', whats: ['creature'], whose: 'any', other: true, counter: '+1/+1' };
+  // T326 (Scheming Fence): "the chosen permanent except for loyalty abilities": the one chosen as it entered (obj.chosenPerm; loyalty
+  // abilities are not among def.activated)
+  if (src === 'the chosen permanent except for loyalty abilities' && def && (require('./choose').enterChoices(def) || []).some(c => c && c.kind === 'nonland_perm')) return { zone: 'chosen', whats: null };
   if (src === 'all creatures your opponents control') return { zone: 'battlefield', whats: ['creature'], whose: 'opp' };   // T190: Drana and Linvala (Game#inheritFrom: the opponents' creatures)
   if (src === 'all legendary creatures you control') return { zone: 'battlefield', whats: ['creature'], whose: 'you', legendary: true, other: true };
   return null;

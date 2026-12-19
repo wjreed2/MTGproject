@@ -437,6 +437,12 @@ function one(rec, def) {
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
     if (RCH && RCH.enterChoices && (RCH.enterChoices(def) || []).some(c => c && c.kind === 'card_name' && c.lookOpp)) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }
+  // T326 (Alhammarret, High Arbiter): "As ~ enters, each opponent reveals their hand. You choose the name of a nonland card revealed this
+  // way.": read/choose.js revealOpps (Game#_entered)
+  if (/^as [a-z0-9 ,'~-]+? enters, each opponent reveals their hand\. you choose the name of a nonland card revealed this way\.?$/.test(t) && def && effs.length && effs.every(x => x && (x.op === 'choose' || x.op === 'reveal'))) {
+    let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
+    if (RCH && (RCH.enterChoices(def) || []).some(c => c && c.revealOpps)) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
+  }
   // T326 (Metamorphic Alteration): "As this Aura enters, choose a creature." the data files the choice as a reveal step: read/choose.js
   // any_creature (Game#_entered obj.chosenCopyBase)
   if (/^as (?:~|this aura) enters, choose a creature$/.test(t) && def && effs.length && effs.every(x => x && (x.op === 'choose' || x.op === 'reveal') && /^choose a creature\.?$/i.test(String(x.text || '').trim()))) {
@@ -447,6 +453,11 @@ function one(rec, def) {
   if (/^as ~ enters, choose left or right$/.test(t) && def && effs.every(x => x && x.op === 'choose')) {
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
     if (RCH && (RCH.enterChoices(def) || []).some(c => c && c.kind === 'direction')) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
+  }
+  // T326 (Scheming Fence): "As this creature enters, you may choose a nonland permanent.": read/choose.js nonland_perm (Game#_entered)
+  if (/^as (?:~|this creature) enters, you may choose a nonland permanent$/.test(t) && def && effs.length && effs.every(x => x && x.op === 'choose')) {
+    let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
+    if (RCH && (RCH.enterChoices(def) || []).some(c => c && c.kind === 'nonland_perm')) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }
   // T2: wordings another reader already plays; the data's replacement record is that reader's copy
   // "As this creature enters, choose a player" (Stuffy Doll): read/choose.js def.rdChoose, made as it enters (614.12)
