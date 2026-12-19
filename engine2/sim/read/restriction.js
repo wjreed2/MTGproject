@@ -1173,7 +1173,8 @@ function read(e, a, def, where) {
   if (rd.unread && e.restriction_kind === 'cant_be_sacrificed' && (require('./sacrifice_forced').protectLine(e.text || at, def) || (at && require('./sacrifice_forced').protectLine(at, def)))) { delete rd.unread; rd.form = 'by'; rd.by = 'sacrifice_forced'; }   // T36: the data's paraphrase ('these tokens'), then the printed line
   // "Players may spend mana as though it were mana of any color" (Mycosynth Lattice), "You can spend mana of any type to cast
   // creature spells" (Vizier of the Menagerie): read/spend_any.js, Game#spendAnyFor
-  if (rd.unread && where === 'static') { const sp = require('./spend_any').read(e.text || at); if (sp && !sp.unread) { delete rd.unread; rd.form = 'spend_any'; Object.defineProperty(rd, 'spend', { value: sp, enumerable: false, writable: true, configurable: true }); } }
+  if (rd.unread && where === 'static') { let sp = require('./spend_any').read(e.text || at); if ((!sp || sp.unread) && at && e.text) sp = require('./spend_any').read(at);   // (T326 Manascape Refractor: the data's words drop "you", the ability's keep it)
+    if (sp && !sp.unread) { delete rd.unread; rd.form = 'spend_any'; Object.defineProperty(rd, 'spend', { value: sp, enumerable: false, writable: true, configurable: true }); } }
   if (rd.unread === '') rd.unread = '(no words)';
   // T5 (Promise of Loyalty): "for as long as it has a vow counter on it" is the vow form's own (effects.js restriction: FLOW 5
   // sets vowAgainst, Game#mayAttackAt reads the counter as attacks are declared); never asked as a condition

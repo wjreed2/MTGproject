@@ -23080,5 +23080,32 @@ row("Transforming Flourish: no demonstrate copy -> op's Hill Giant destroyed, op
   check('no stand-ins left in my exile', g.you.exile.length === 0, g.you.exile.map(x => x.def.name));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Manascape Refractor: "This artifact has all activated abilities of all lands on the battlefield." (read/grant_ability.js inheritOf
+// zone battlefield, lands, any player's) / "You may spend mana as though it were mana of any color to pay the activation costs of this
+// artifact's abilities." (read/spend_any.js own_abilities))
+console.log("Manascape Refractor: has the opponent's Forest's mana ability and my Kessig Wolf Run's ability, paid with blue mana");
+row("Manascape Refractor: the opponent's Forest gives it {T}: Add {G}; Kessig Wolf Run's {X}{R}{G} paid with {U}{U}{U}", () => {
+  const H = mk({ me: ['Manascape Refractor', 'Kessig Wolf Run', 'Hill Giant'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mr = H.put('me:Manascape Refractor'); H.put('me:Kessig Wolf Run'); const hg = H.put('me:Hill Giant'); H.put('op:Forest'); mr.tapped = false; g.dirty(); H.settle();
+  const mana = g.manaRecs(mr).filter(r => r.from === 'Forest');
+  check('it has the Forest\'s mana ability', mana.length >= 1, g.manaRecs(mr).map(r => r.from + ':' + (r.a && r.a.text)));
+  const recs = g.grantedAbilities(mr).filter(r => r.from === 'Kessig Wolf Run');
+  check('it has Kessig Wolf Run\'s ability', recs.length === 1, g.grantedAbilities(mr).map(r => r.from + ':' + (r.a && r.a.text)));
+  if (recs.length) {
+    g.table.active = g; g.you.pool.push('U', 'U', 'U');
+    const info = g.activatable(mr, recs[0], 1);
+    check('activatable with {U}{U}{U} for X = 1', !!info, g.activationWhy ? g.activationWhy(mr, recs[0]) : null);
+    const kw = g.bf.find(o => o.def.name === 'Kessig Wolf Run'); kw.tapped = false;
+    check('Kessig Wolf Run itself is not payable with {U}{U}{U}', !g.activatable(kw, kw.def.activated[0], 1), null);
+    g.you.pool.length = 0;
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+  void hg;
+});
+row("Manascape Refractor enters tapped", () => {
+  const H = mk({ me: ['Manascape Refractor'], op: [], op2: [] }, { ai: true, cards });
+  const mr = H.put('me:Manascape Refractor'); H.settle();
+  check('tapped', mr.tapped === true, [mr.tapped]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

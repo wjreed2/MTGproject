@@ -11708,6 +11708,7 @@ function spendAnyRecs(d) {
   for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
     if (!e || !['grant_ability', 'restriction', 'cost_reduction', 'add_mana'].includes(e.op)) continue;   // (T326 add_mana: Nathan Drake)
     let sp = SA.read(e.text || rec.a.text);
+    if (!sp && e.op === 'restriction' && e.text) sp = SA.read(rec.a.text);   // (T326 Manascape Refractor: the data's words drop "you", the ability's keep it)
     // T326 (Scheming Fence): the data's grant holds only "all activated abilities of …"; the sentence after it in the line is the
     // spend rule for those inherited abilities
     if (!sp && e.op === 'grant_ability' && e.text) { const sp2 = SA.read(String(rec.a.text || '').trim().split(/\.\s+/).pop()); if (sp2 && !sp2.unread && sp2.scope && sp2.scope.kind === 'inherited') sp = sp2; }
