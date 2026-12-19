@@ -15574,6 +15574,13 @@ function castNow(g, e, ctx, rd, ff) {
     case 'seen': {
       // "… you may cast an instant or sorcery spell with mana value less than or equal to Velomachus Lorehold's power from among them"
       const seen = (ctx.revealed || ctx.last || []).filter(o => o.zone === 'library' || o.zone === 'exile');
+      // e2 (Sanwell, Avenger Ace): one of them of those kinds now, paying its costs (rd.paid, rd.paidKinds)
+      if (rd.paid) {
+        const fit = o => (rd.paidKinds || []).some(ws => ws.every(w => o.def.types.has(w) || (o.def.subLc || []).includes(w)));
+        const cs = seen.filter(o => !o.def.isLand && fit(o) && g.castable(o, 'hand'));
+        const pick = cs.filter(o => g.pilot.priority(g, o) > 0).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
+        return pick ? castPaidNow(g, pick, rd, ctx) : false;
+      }
       const pw = rd.pwCap && ctx.src ? g.chars(ctx.src).power : null;
       const cap = rd.mvCap ? mvCapOf(rd, ctx, g) : null;
       if (rd.mvCap && cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')');

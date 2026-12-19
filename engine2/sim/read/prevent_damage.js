@@ -261,9 +261,9 @@ function readSentence(s0, rest) {
   // of that subtype, count 'sub:cleric'; "you may": the shield's controller chooses each time, rd.may)
   { const xm = /^(if .+?, (?:you may )?prevent x of that damage), where x is the number of (creatures|[a-z]+s) you control$/.exec(s); if (xm) { xCount = xm[2] === 'creatures' ? 'creature' : 'sub:' + xm[2].replace(/s$/, ''); s = xm[1]; } }
   if (/^if [^,]+ would deal damage to a player, you may prevent x of that damage$/.test(s) && xCount) { out.may = true; s = s.replace(', you may prevent ', ', prevent '); }
-  const cm = /^as long as ~ is untapped, /.exec(s) || /^as long as you'?re the monarch, /.exec(s) || /^as long as you have a full party, /.exec(s) || /^during your turn, /.exec(s) || new RegExp('^as long as ~ has an? ' + KIND + ' counter on it, ').exec(s) || /^as long as you control a permanent of each color, /.exec(s);
+  const cm = /^as long as ~ is untapped, /.exec(s) || /^as long as you'?re the monarch, /.exec(s) || /^as long as you have a full party, /.exec(s) || /^during your turn, /.exec(s) || new RegExp('^as long as ~ has an? ' + KIND + ' counter on it, ').exec(s) || /^as long as you control a permanent of each color, /.exec(s) || /^as long as an artifact creature you control is attacking, /.exec(s);
   // (T326, Spirit of Resistance: "as long as you control a permanent of each color": prevent.js condOk 'each_colour')
-  if (cm) { out.cond = /each color/.test(cm[0]) ? 'each_colour' : /untapped/.test(cm[0]) ? 'untapped' : /monarch/.test(cm[0]) ? 'monarch' : /full party/.test(cm[0]) ? 'party' : /^during your turn/.test(cm[0]) ? 'your_turn' : 'counter:' + cm[1]; s = s.slice(cm[0].length); }
+  if (cm) { out.cond = /each color/.test(cm[0]) ? 'each_colour' : /artifact creature you control is attacking/.test(cm[0]) ? 'artcre_attacking' : /untapped/.test(cm[0]) ? 'untapped' : /monarch/.test(cm[0]) ? 'monarch' : /full party/.test(cm[0]) ? 'party' : /^during your turn/.test(cm[0]) ? 'your_turn' : 'counter:' + cm[1]; s = s.slice(cm[0].length); }
   else if (/ during your turn$/.test(s)) { out.cond = 'your_turn'; s = s.replace(/ during your turn$/, ''); }   // T215: the same at the end (Gideon Blackblade)
   const comb = w => (w ? (/noncombat/.test(w) ? false : true) : null);
   const fail = () => null;
@@ -445,6 +445,7 @@ function read(e, a, def) {
   // an effect of a spell or of an ability that resolves is for the turn only when its words say so
   // (the duration the data also filed as the effect's condition is this reading's: "for as long as this Saga remains on the battlefield")
   if (rd.dur === 'src_bf' && e.condition && /^for as long as (?:this [a-z]+|~) remains on the battlefield\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+  if (rd.cond === 'artcre_attacking' && e.condition && /^as long as an artifact creature you control is attacking\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;   // e2 (Sanwell, Avenger Ace)
   if (rd.form === 'shield' && rd.dur !== 'turn' && rd.dur !== 'next' && rd.dur !== 'src_bf' && !rd.pool && !rd.once) { rd.unread = (pick && pick.x) || own; rd.form = 'unread'; }
   // the data's free words on the target ("attacking creature; damage dealt by it"): the part after ';' is this reader's
   if (!rd.unread && e.target && e.target.object && typeof e.target.object.text === 'string' && e.target.object.text.includes(';')) e.target.object.text = e.target.object.text.split(';')[0].trim();

@@ -591,6 +591,13 @@ function classify(e, rd, w, at, def, a) {
     if (br && br.condition && /^if there are two or more instant and\/or sorcery cards in your graveyard$/i.test(String(br.condition.text || '').trim())) {
       try { Object.defineProperty(br, 'rdBy', { value: 'play_from_zone', enumerable: false, configurable: true, writable: true }); } catch (_) {}
       rd.form = 'by'; return; } }
+  // e2 (Sanwell, Avenger Ace): "Exile the top six cards of your library. You may cast a Vehicle or artifact creature spell from among
+  // them. Then put the rest on the bottom …": one of those cards now, paying its costs (rd.paid; rd.paidKinds, each kind's words all hold)
+  { const pm = !rd.free && (from === 'exile' || from === 'library') && /^you may cast an? ([a-z]+(?: [a-z]+)?)(?: or ([a-z]+(?: [a-z]+)?))? spell from among them$/.exec(w);
+    const l = pm && a ? listOf(a.effects, []) : [], i = l.indexOf(e);
+    const kinds = pm ? [pm[1], pm[2]].filter(Boolean).map(k => k.split(' ')) : null, TY = ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'];
+    if (pm && i > 0 && l.slice(0, i).some(x => x && x.op === 'exile') && /\bexile the top \w+ cards of your library\. you may cast an? [a-z ]+ spell from among them\./.test(at) && kinds.every(ws => ws.every(x => TY.includes(x) || require('../subtypes.json').some(y => String(y).toLowerCase() === x)))) {
+      rd.form = 'cast_now'; rd.pool = 'seen'; rd.max = 1; rd.paid = true; rd.paidKinds = kinds; return; } }
   if (from === 'library' && rd.free && /from among them/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'seen'; rd.max = /\bany number of\b/.test(w) ? Infinity : 1;
     if (/^you may cast an instant or sorcery spell from among them without paying its mana cost$/.test(w) && /\bspell mastery — if there are two or more instant and\/or sorcery cards in your graveyard, you may cast up to two instant and\/or sorcery spells from among the revealed cards instead of one\b/.test(lc(def && def.text || ''))) { rd.moreIf = 'if there are two or more instant and/or sorcery cards in your graveyard'; rd.moreN = 2; }

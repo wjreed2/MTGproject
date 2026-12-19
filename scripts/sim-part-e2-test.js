@@ -6335,6 +6335,21 @@ row("Eye of Duskmantle: the surveilled Hill Giant cast for 4 life, the surveille
   check('Eye: Hill Giant cast for 4 life', hg.zone === 'battlefield' && g.you.life === life - 4, [hg.zone, life, g.you.life]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2: Sanwell, Avenger Ace (no damage to it while an artifact creature of yours attacks; becomes tapped: exile the top six, you may cast a Vehicle or artifact creature spell from among them, the rest to the bottom)
+row("Sanwell: attacks beside Myr Superion, blocked by Hill Giant: no damage; the tap exiles six, Smuggler's Copter cast for its cost, the rest to the bottom", () => {
+  const H = mk({ me: ['Sanwell, Avenger Ace', 'Myr Superion', "Smuggler's Copter", 'Hill Giant'].concat(Array(25).fill('Island')), op: ['Hill Giant'].concat(Array(20).fill('Mountain')), op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); const sw = H.put('me:Sanwell, Avenger Ace'); sw.sick = false; const ms = H.put('me:Myr Superion'); ms.sick = false;
+  for (let i = 0; i < 2; i++) H.put('me:Island');
+  H.put('op:Hill Giant');
+  const L = g.you.library, cp = L.find(o => o.def.name === "Smuggler's Copter"), hgm = L.find(o => o.def.name === 'Hill Giant');
+  L.splice(L.indexOf(cp), 1); L.splice(L.indexOf(hgm), 1); L.splice(2, 0, cp, hgm);   // the Copter and a Hill Giant among the top six
+  const n0 = L.length;
+  H.turn('me', { attack: [['me:Sanwell, Avenger Ace', 'op'], ['me:Myr Superion', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Sanwell, Avenger Ace' } } });
+  check('Sanwell: blocked by Hill Giant, no damage marked on it, alive', sw.zone === 'battlefield' && !(sw.damage > 0), [sw.zone, sw.damage, H.log(/Sanwell|prevent|Hill Giant/i, 8)]);
+  check("Sanwell: Smuggler's Copter cast from among the six", cp.zone === 'battlefield', [cp.zone, H.log(/Copter|Sanwell|exile/i, 8)]);
+  check('Sanwell: the other five on the bottom of the library (one card drawn first; Hill Giant not cast: not a Vehicle or artifact creature)', L.length === n0 - 2 && hgm.zone === 'library' && L.indexOf(hgm) >= L.length - 5, [L.length, n0, hgm.zone, L.indexOf(hgm)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
