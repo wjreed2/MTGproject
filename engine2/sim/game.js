@@ -748,6 +748,7 @@ class Game {
         // P24: a granted ability is read once (read/grant_ability.js): given where its fields say, or logged.
         if (e.op === 'grant_ability') {
           if (GA.of(e, rec.a, d).st) continue;
+          if (RA.powerUpMore(d) && (GA.of(e, rec.a, d) || {}).by === 'activated') continue;   // T326 (Wonder Man): Game#activatable
           if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
           this.skip(d.name, 'static grant_ability: ' + (e.text || rec.a.text || '').slice(0, 80));
           continue;
@@ -8672,7 +8673,9 @@ class Game {
       if (twice ? (obj.used['n' + rec.idx + ':' + this.turnKey] || 0) >= 2 : obj.used['a' + rec.idx] === this.turnKey) return `${name}'s ability can be activated only once each turn`;
     }
     if (rd.exhaust && obj.exhausted && obj.exhausted[rec.idx] === (obj.moves || 0) && !this.exhaustAgainNow()) return `${name}'s exhaust ability has been activated already`;
-    if (rd.powerup && obj.poweredUp && obj.poweredUp[rec.idx] === (obj.moves || 0)) return `${name}'s power-up ability has been activated already`;   // K4: once per object (400.7)
+    // K4: once per object (400.7); T326 (Wonder Man): one more time for each "can be activated an additional time" you control
+    if (rd.powerup && this.table && this.table.noPowerUpTid && this.table.noPowerUpTid === this.table.turnId()) return `power-up abilities can't be activated this turn`;   // T326 (Kang the Conqueror)
+    if (rd.powerup && obj.poweredUp && obj.poweredUp[rec.idx] === (obj.moves || 0) && ((obj.poweredUpN || {})[rec.idx] || 1) >= 1 + this.bf.filter(o => !o.neutered && RA.powerUpMore(o.def)).length) return `${name}'s power-up ability has been activated already`;
     return null;
   }
   /** A remove-counter cost (rd.counter) against this permanent: { kind, n } to remove, { energy } , or null when it can't be paid. */
@@ -9078,6 +9081,7 @@ class Game {
     }
     // T312: "Boast / Exhaust abilities you activate cost {1} less" (read/activated.js othersCuts) were read and never taken off
     if (rd.boast || rd.exhaust) cost.generic = Math.max(0, cost.generic - this.abilityCut(rd.boast ? 'boast' : 'exhaust', obj));
+    if (rd.powerup) cost.generic = Math.max(0, cost.generic - this.abilityCut('power-up', obj));   // T326 (Hulk, Gamma Goliath)
     // K4 power-up: "Reduce the cost by its mana cost if it entered this turn": its generic part off the generic, each coloured
     // or hybrid symbol off one equal symbol (a symbol the cost lacks reduces nothing, 118.7c)
     if (rd.powerup && obj.zone === 'battlefield' && obj.enteredTid === (this.table ? this.table.turnId() : this.turnKey)) {
@@ -9301,7 +9305,7 @@ class Game {
         this.move(land, 'hand');
       }
     }
-    if (rd.powerup) (obj.poweredUp = obj.poweredUp || {})[rec.idx] = obj.moves || 0;   // K4
+    if (rd.powerup) { const pu = (obj.poweredUp = obj.poweredUp || {}), pn = (obj.poweredUpN = obj.poweredUpN || {}), mv = obj.moves || 0; pn[rec.idx] = pu[rec.idx] === mv ? (pn[rec.idx] || 1) + 1 : 1; pu[rec.idx] = mv; }   // K4 (T326: how many times, Wonder Man)
     if (rd.exhaust) { (obj.exhausted = obj.exhausted || {})[rec.idx] = obj.moves || 0;   /* K4: per object (400.7) */ this.exhaustKey = this.turnKey; }
     const ex = info.extra;
     if (ex && ex.forge) this.note(`    equip for {0} (${ex.forge})`);
@@ -10217,7 +10221,7 @@ class Game {
   }
   abilityCut(kind, obj) {
     let n = 0;
-    for (const o of this.bf) if (!o.neutered) for (const k of RA.othersCuts(o.def)) if (k.kind === kind && !(k.other && o === obj)) n += k.per ? k.n * (F.quantity(this, k.per, { src: o, g: this }, 0) || 0) : k.n;   // (T201 k.other: "of other Equipment"; T312 k.per: for each permanent counted)
+    for (const o of this.bf) if (!o.neutered) for (const k of RA.othersCuts(o.def)) if (k.kind === kind && !(k.other && o === obj) && !(k.creature && !this.isCreature(obj))) n += k.per ? k.n * (F.quantity(this, k.per, { src: o, g: this }, 0) || 0) : k.n;   // (T201 k.other: "of other Equipment"; T312 k.per: for each permanent counted)
     return n;
   }
   handActivatable(obj, rec) {

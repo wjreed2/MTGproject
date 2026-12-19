@@ -371,7 +371,8 @@ for (const [name, cost, mc, n] of [['Serpent Specialist', 4, 1, 2], ['Loki Laufe
 }
 for (const name of ['Hulk, Gamma Goliath', 'Wonder Man, Hollywood Hero', 'Kang the Conqueror']) {
   const v = defOf(name).rdKw['power-up'];
-  check(`${name}: a line about power-up abilities the engine does not play is unread (parked)`, !!(v && v.unread), v);
+  // (T326: Hulk's cut, Wonder Man's extra time and Kang's extra-turn ban are played now: rows in sim-part-t326-test.js)
+  check(`${name}: its line about power-up abilities is read`, !!(v && !v.unread && v.n === 1), v);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────

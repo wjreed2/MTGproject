@@ -9914,6 +9914,7 @@ const OPS = {
       if (objs.length) g.note(`    ${objs.length} of them can't be sacrificed this turn`);
       return objs.length > 0;
     }
+    if (rd.form === 'powerup_ban_extra') { if (ctx.announcing) return false; g.you.noPowerUpQ = (g.you.noPowerUpQ || 0) + 1; return true; }   // T326 (Kang the Conqueror): the extra turn just made (taken first: 500.7)
     if (rd.form === 'no_monarch_turn') { if (ctx.announcing) return false; g.noMonarchKey = g.table ? g.table.turnId() : g.turnKey; g.note("    you can't become the monarch this turn"); return true; }   // T326 (Jared Carthalion)
     if (rd.form === 'unprev') { if (ctx.announcing) return false; PV.unprevForTurn(g); g.note("    damage can't be prevented this turn"); return true; }
     if (rd.form === 'by' && (rd.by === 'damage' || rd.by === 'reanimate' || rd.by === 'phase_out')) return false;   // another part plays these words (read/damage.js noPrevent; T24: read/reanimate.js leaveExile)

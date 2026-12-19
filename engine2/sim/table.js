@@ -1609,6 +1609,7 @@ class Table {
       h.you.extraTurns--;
       // (T123: an own extra turn too: the cleanup is everyone's (514.3a), and "until your next turn" / "this turn" end as it begins)
       this.cleanup(); this._endCtl(); this._beginTurn(h, true);
+      if (h.you.noPowerUpQ > 0) { h.you.noPowerUpQ--; this.noPowerUpTid = this.turnId(); h.note("power-up abilities can't be activated this turn"); }   // T326 (Kang the Conqueror: read/restriction.js powerup_ban_extra)
       // "If an opponent would begin an extra turn, that player skips that turn instead" (Stranglehold, Ugin's Nexus: 614.10)
       const stop = this.games.find(x => !x.eliminated && x.bf.some(o => !o.neutered && (o.def.skipStatic || []).some(r => r.step === 'extra_turn' && (r.who === 'all' || x !== h))));
       if (stop) { h.note(`extra turn skipped (${stop.bf.find(o => (o.def.skipStatic || []).some(r => r.step === 'extra_turn')).def.name})`); continue; }

@@ -21941,5 +21941,57 @@ row("Zur's Weirding, my own draw (AI): op (next) pays 2 for my Opt; I am never a
   const g = H.G('me'); H.put("me:Zur's Weirding"); lkTop(H, 'me:Opt'); g.draw(1); H.settle();
   check('Opt in my graveyard, op 38, me 40', H.z('me', 'graveyard').includes('Opt') && H.G('op').you.life === 38 && g.you.life === 40, [H.life(), H.log(/Weirding|pays/i, 4)]);
 });
+console.log('power-up add-ons: Hulk cuts other creatures\' power-up costs by {3}; Wonder Man lets each power-up ability be activated an additional time; Kang\'s extra turn bans power-up abilities');
+const puRec = o => o.def.activated.find(r => /^power-up/i.test(String(r.a.text || '')));
+const puPool = n => Array(n).fill('C').concat(['U', 'U', 'U', 'R', 'R', 'G']);
+row('Hulk, Gamma Goliath with Serpent Specialist (neither entered this turn): Specialist\'s power-up costs 3 less; Hulk\'s own does not', () => {
+  const H = mk({ me: ['Hulk, Gamma Goliath', 'Serpent Specialist'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const s = H.put('me:Serpent Specialist'); s.enteredTid = 'earlier';
+  g.you.pool = puPool(12); const c0 = g.activatable(s, puRec(s)).cost, t0 = c0.generic + c0.pips.length;
+  const hk = H.put('me:Hulk, Gamma Goliath'); hk.enteredTid = 'earlier';
+  g.you.pool = puPool(12); const c1 = g.activatable(s, puRec(s)).cost, t1 = c1.generic + c1.pips.length;
+  check('Specialist: 3 less with Hulk', t1 === t0 - 3, [c0, c1]);
+  g.you.pool = puPool(12); const ch = g.activatable(hk, puRec(hk)).cost;
+  check('Hulk\'s own power-up: the full {6}{R}{G}', ch.generic === 6 && ch.pips.length === 2, ch);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Hulk on an opponent\'s side: my Serpent Specialist\'s power-up is not cut', () => {
+  const H = mk({ me: ['Serpent Specialist'], op: ['Hulk, Gamma Goliath'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const s = H.put('me:Serpent Specialist'); s.enteredTid = 'earlier';
+  g.you.pool = puPool(12); const c0 = g.activatable(s, puRec(s)).cost;
+  H.put('op:Hulk, Gamma Goliath');
+  g.you.pool = puPool(12); const c1 = g.activatable(s, puRec(s)).cost;
+  check('same cost', c0.generic === c1.generic && c0.pips.length === c1.pips.length, [c0, c1]);
+});
+row('Wonder Man, Hollywood Hero: its power-up activated twice (two +1/+1 counters each: four), a third time refused', () => {
+  const H = mk({ me: ['Wonder Man, Hollywood Hero'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const w = H.put('me:Wonder Man, Hollywood Hero'); w.enteredTid = 'earlier'; const r = puRec(w), i = w.def.activated.indexOf(r);
+  H.activate('me:Wonder Man, Hollywood Hero', i, { pool: ['R', 'R', 'C', 'C', 'C', 'C', 'C'] });
+  H.activate('me:Wonder Man, Hollywood Hero', i, { pool: ['R', 'R', 'C', 'C', 'C', 'C', 'C'] });
+  check('four counters', ((w.counters || {})['+1/+1'] || 0) === 4, [w.counters, H.log(/Wonder|power/i, 6)]);
+  g.you.pool = ['R', 'R', 'C', 'C', 'C', 'C', 'C'];
+  check('a third activation refused', !g.activatable(w, r));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('without Wonder Man, Serpent Specialist\'s power-up once only; with Wonder Man in play, Specialist powers up a second time', () => {
+  const H = mk({ me: ['Serpent Specialist', 'Wonder Man, Hollywood Hero'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const s = H.put('me:Serpent Specialist'); s.enteredTid = 'earlier'; const r = puRec(s), i = s.def.activated.indexOf(r);
+  H.activate('me:Serpent Specialist', i, { pool: puPool(8) });
+  g.you.pool = puPool(8); check('second refused alone', !g.activatable(s, r));
+  H.put('me:Wonder Man, Hollywood Hero');
+  g.you.pool = puPool(8); check('allowed again with Wonder Man', !!g.activatable(s, r));
+});
+row('Kang the Conqueror: power-up puts a +1/+1 counter and makes an extra turn; in that extra turn Serpent Specialist\'s power-up can\'t be activated', () => {
+  const H = mk({ me: ['Kang the Conqueror', 'Serpent Specialist'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const k = H.put('me:Kang the Conqueror'); k.enteredTid = 'earlier'; const s = H.put('me:Serpent Specialist'); s.enteredTid = 'earlier';
+  g.you.pool = puPool(8); check('Specialist activatable before', !!g.activatable(s, puRec(s))); g.you.pool = [];
+  H.activate('me:Kang the Conqueror', k.def.activated.indexOf(puRec(k)), { pool: ['U', 'U', 'U', 'C', 'C', 'C', 'C', 'C'] });
+  check('a counter on Kang, one extra turn made', ((k.counters || {})['+1/+1'] || 0) === 1 && g.you.extraTurns === 1, [k.counters, g.you.extraTurns]);
+  H.turn('me');
+  check('the extra turn was taken with the ban', H.log(/Turn 2 \(extra turn\)/).length > 0 && H.t.noPowerUpTid === H.t.turnId(), H.log(/power-up|Turn/i, 6));
+  g.you.pool = puPool(8);
+  check('Specialist refused in the extra turn', !g.activatable(s, puRec(s)));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
