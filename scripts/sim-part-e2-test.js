@@ -6563,6 +6563,19 @@ row("Smoke Spirits' Aid X=2: Blessings on op's Hill Giant and Gray Ogre; Hill Gi
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("The Hunger Tide Rises: I-III an Insect; IV sacrifice any number of creatures, then a creature card with mana value up to that many from your library and/or graveyard onto the battlefield");
+row('The Hunger Tide Rises IV: three Insects sacrificed: Grizzly Bears (mana value 2) found, not Hill Giant (4)', () => {
+  const H = mk({ me: ['The Hunger Tide Rises', 'Grizzly Bears', 'Hill Giant', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const s = H.put('me:The Hunger Tide Rises'); H.settle();
+  for (let i = 0; i < 2; i++) { g.addCounter(s, 'lore', 1); H.settle(); }
+  check('three Insects', g.bf.filter(o => o.def.name === 'Insect').length === 3, g.bf.map(o => o.def.name));
+  const gb = H.put('me:Grizzly Bears', 'graveyard'), hg = H.put('me:Hill Giant', 'library'), sa = H.put('me:Serra Angel', 'graveyard');
+  g.addCounter(s, 'lore', 1); H.settle();
+  check('the Insects were sacrificed', g.bf.filter(o => o.def.name === 'Insect').length === 0 && H.log(/^\[1\] sacrifice Insect$/, 30).length === 3, H.log(/sacrifice/, 8));
+  check('Grizzly Bears onto the battlefield; Hill Giant and Serra Angel stay', gb.zone === 'battlefield' && hg.zone === 'library' && sa.zone === 'graveyard', [gb.zone, hg.zone, sa.zone, H.log(/search|Bears/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
