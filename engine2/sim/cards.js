@@ -1785,6 +1785,16 @@ function finishDef(def) {
     // T326 (Zoyowa Lava-Tongue): "~ deals 3 damage to each opponent who didn't" is the punisher modal's (read/modal.js opp_punish)
     if (a.kind === 'triggered' && /\beach opponent may discard a card or sacrifice a permanent of their choice\. [^.]+ deals \d+ damage to each opponent who didn'?t\./i.test(String(a.text || '')) && (a.effects || []).some(e => e && e.op === 'modal'))
       for (const e of a.effects || []) if (e && e.op === 'damage' && e.condition && /^each opponent who didn'?t$/i.test(String(e.condition.text || '').trim())) try { Object.defineProperty(e, 'rdBy', { value: 'modal', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+    // e2 (Azula, Cunning Usurper): "… and you may cast them as though they had flash. Mana of any type can be spent to cast those
+    // spells." filed as a grant beside the permission: the permission's own words (read/play_from_zone.js staticOf flashRider)
+    if (/^during your turn, you may cast cards exiled with [^.]+ and you may cast them as though they had flash\. mana of any type can be spent to cast those spells\.?$/i.test(String(a.text || '').trim()) && (a.effects || []).some(e => e && e.op === 'play_from_zone'))
+      for (const e of a.effects || []) if (e && e.op === 'grant_ability' && /^you may cast them as though they had flash\. mana of any type can be spent to cast those spells\.?$/i.test(String(e.text || '').trim())) try { Object.defineProperty(e, 'rdBy', { value: 'play_from_zone', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+    // e2 (Kethis, the Hidden Hand): "Until end of turn, each legendary card in your graveyard gains "You may play this card from your
+    // graveyard."" filed as a grant around a permission: the permission on those cards, this turn (read/play_from_zone.js gy_permit gyKind)
+    { const km = /^until end of turn, each ([a-z]+) card in your graveyard gains ["“]you may play this card from your graveyard\.?["”]\.?$/i.exec(String(a.text || '').replace(/^[^:]*:\s*/, '').trim());
+      const ge = km && a.kind === 'activated' && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'grant_ability' ? a.effects[0] : null;
+      const pz = ge && (ge.sub || []).length === 1 && ge.sub[0] && ge.sub[0].op === 'play_from_zone' ? ge.sub[0] : null;
+      if (pz) a.effects = [Object.assign({}, pz, { text: 'until end of turn, each ' + km[1].toLowerCase() + ' card in your graveyard gains "you may play this card from your graveyard."', zone_from: 'graveyard', duration: 'eot' })]; }
     // T326 day C (Alacrian Armory): "… that permanent becomes saddled if it's a Mount and becomes an artifact creature if it's a Vehicle"
     // (the data's two branches) are the choose's own (read/choose.js mount_vehicle)
     if (a.kind === 'triggered' && /\bchoose up to one target mount or vehicle you control\. until end of turn, that permanent becomes saddled if it'?s a mount and becomes an artifact creature if it'?s a vehicle\b/i.test(String(a.text || '')))
@@ -1828,6 +1838,21 @@ function finishDef(def) {
         const f2 = Object.assign({}, fo[0], { text: String(fo[0].text).trim().replace(/^each foe/i, 'Each opponent'), target: Object.assign({}, fo[0].target, { who: 'each_opponent' }) });
         a.effects = [f1, f2];
       }
+    }
+    // e2 (Khorvath's Fury): the same line whose friend mode is "Each friend discards all cards from their hand, then draws that many
+    // cards plus one" and whose foe mode is "<this> deals damage to each foe equal to the number of cards in their hand": yours, then
+    // each opponent's (the AI's choice as above)
+    if (/^for each player, choose friend or foe\. each friend discards all cards from their hand, then draws that many cards plus one\. [^.]+ deals damage to each foe equal to the number of cards in their hand\.?$/i.test(String(a.text || '').trim())) {
+      let es = a.effects || [];
+      if (es.length === 1 && es[0] && es[0].op === 'repeat_for_each' && (es[0].sub || []).length === 1) es = es[0].sub;
+      const md = es.length === 1 && es[0] && es[0].op === 'modal' && es[0].modes && es[0].modes.options;
+      const os = md && md.length === 2 ? md.map(o => [].concat(o)) : null;
+      const fr = os && os.find(o => o.length === 2 && o[0] && o[0].op === 'discard' && o[1] && o[1].op === 'draw');
+      const fo = os && os.find(o => o.length === 1 && o[0] && o[0].op === 'damage');
+      if (fr && fo) a.effects = [
+        Object.assign({}, fr[0], { text: 'Discard all cards from your hand', target: Object.assign({}, fr[0].target, { who: 'you' }) }),
+        Object.assign({}, fr[1], { text: 'then draw that many cards plus one', target: Object.assign({}, fr[1].target, { who: 'you' }) }),
+        Object.assign({}, fo[0], { text: String(fo[0].text).trim().replace(/\beach foe\b/i, 'each opponent'), target: Object.assign({}, fo[0].target, { who: 'each_opponent' }) })];
     }
     // T326 (Wheel of Potential): the data files "Each player may exile their hand and draw … paid this way." as a branch whose
     // condition is that whole sentence: no condition; its steps run (read/exile.js 'wheel_e')

@@ -241,6 +241,9 @@ function readAmount(s) {
  */
 function readSentence(s0, rest) {
   let s = s0.replace(/\.$/, '').trim();
+  // e2 (Suppressor Skyguard): "prevent all combat damage that would be dealt to you this combat" in an attack trigger: the turn's
+  // shield (this combat's damage is the turn's combat damage but for an extra combat, which is rare)
+  if (/^prevent all combat damage that would be dealt to you this combat$/.test(s)) s = s.replace(/ this combat$/, ' this turn');
   const out = { amount: 'all', pool: false, once: false, combat: null, to: { k: 'any' }, from: null, both: false, redirect: null, then: null, cond: null, dur: 'static' };
   let m;
   const turn = /\bthis turn\b/.test(s) || /^until end of turn, /.test(s);

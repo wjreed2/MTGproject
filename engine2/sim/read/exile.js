@@ -130,6 +130,9 @@ function read(e, a, def, cl) {
   const words = ux ? 'exile it' : own || lc(cl || '').replace(/\.$/, '');
   const rd = { key, words, form: null };
   e.rd = rd;
+  // e2 (Lich's Mastery): "exile a permanent you control or a card from your hand or graveyard": one of yours from any of those
+  // zones, your choice (effects.js 'own_any')
+  if (/^exile a permanent you control or a card from your hand or graveyard$/.test(words)) { rd.form = 'own_any'; return rd; }
   classify(e, rd, words, at, def, a);
   if (ux && rd.form === 'it') { rd.it = 'aim_prev'; delete rd.anaphor; }   // (T326 Meticulous Excavation: the return's target, effects.js)
   // T326 (Disorienting Choice): "For each opponent, choose up to one target … that player controls. For each permanent chosen this

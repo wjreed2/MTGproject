@@ -81,7 +81,11 @@ function read(e, a, def, cl) {
   // T326 day D (Alrund, God of the Cosmos: "choose a card type, then reveal the top two cards of your library"): the choice is the
   // data's choose effect before this one (read/choose.js card_type), the reveal its own words
   if (e.op === 'reveal' && /^choose a card type, then reveal the top /.test(words) && a && (a.effects || []).some(x => x && x.op === 'choose' && x.choice === 'card_type')) words = words.replace(/^choose a card type, then /, '');
+  // e2 (Unexpected Results): "Shuffle your library, then reveal the top card." the reveal after the shuffle (rd.shuffleFirst, effects.js)
+  let shuffleFirst = false;
+  if (e.op === 'reveal' && /^shuffle your library, then reveal the top card$/.test(words)) { words = 'reveal the top card of your library'; shuffleFirst = true; }
   const rd = { key, own, words, form: null, pub: e.op === 'reveal' };
+  if (shuffleFirst) rd.shuffleFirst = true;
   if (a && a.kind === 'replacement' && require('./discard').NEPH.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return (e.rd = rd); }   
   if (a && a.kind === 'replacement' && require('./replacement').LOOK_DRAW.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return (e.rd = rd); }   // T326 (Tomorrow, Azami's Familiar)
   if (a && a.kind === 'replacement' && require('./replacement').REVEAL_DRAW.test(lc(a.text).trim().replace(/\s+/g, ' '))) { rd.form = 'by'; rd.by = 'replacement'; return (e.rd = rd); }   // T326 (Enduring Renewal): Game#drawReplaced 'reveal_gy'

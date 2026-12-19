@@ -397,6 +397,15 @@ function one(rec, def) {
   // run as it enters: the hideaway exile, "enters with N counters", "enters tapped"
   if (/^hideaway \d+\b/.test(t) && effs.some(e => e.op === 'exile')) return { form: 'hideaway', simple: true, cls: { kind: 'read_elsewhere' } };
   // T326 (Phyrexian Processor): "As ~ enters, pay any amount of life." (read/lose_life.js any_amount entering), run as it enters
+  // e2 (Indominus Rex, Alpha): "As ~ enters, discard any number of creature cards. It enters with a flying counter on it if a card
+  // discarded this way has flying. The same is true for first strike, …": the discard and one counter of each listed keyword a
+  // discarded card has, as it enters (Game#entersDiscardKw); the data's discard and counter steps are this reading's
+  { const ik = /^as ~ enters, discard any number of creature cards\. it enters with an? ([a-z ]+?) counter on it if a card discarded this way has \1\. the same is true for (.+)$/.exec(t);
+    const KWC = ['flying', 'first strike', 'double strike', 'deathtouch', 'hexproof', 'haste', 'indestructible', 'lifelink', 'menace', 'reach', 'trample', 'vigilance'];
+    const kws = ik ? [ik[1]].concat(ik[2].split(/,? and |, /).map(x => x.trim()).filter(Boolean)) : null;
+    if (kws && kws.every(k => KWC.includes(k)) && effs.length && effs.every(x => x && (x.op === 'discard' || x.op === 'put_counter'))) {
+      for (const y of effs) Object.defineProperty(y, 'rdBy', { value: 'replacement', configurable: true, writable: true, enumerable: false });
+      return { form: 'enters_discard_kw', kws, simple: true, cls: { kind: 'read_elsewhere' } }; } }
   if (/^as ~ enters, pay any amount of life\.?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life') return { form: 'enters_pay_life', simple: true, cls: { kind: 'read_elsewhere' } };
   // T326 (Lich): "As ~ enters, you lose life equal to your life total." (read/lose_life.js lose_all), run as it enters
   if (/^as ~ enters, you lose life equal to your life total\.?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life') return { form: 'enters_lose_all', simple: true, cls: { kind: 'read_elsewhere' } };
@@ -493,6 +502,9 @@ function one(rec, def) {
   // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess, Dissident Mage): the permission's own
   // exile-after (read/play_from_zone.js st.exileAfter; Game#cast exiles it)
   if (/^if a spell cast this way would be put into your graveyard, exile it instead$/.test(t) && def && (def.abilities || []).some(x => x && x.kind !== 'replacement' && (x.effects || []).some(y => y && y.op === 'play_from_zone' && y.rd && y.rd.st && y.rd.st.exileAfter))) return { form: 'by', by: 'play_from_zone', cls: { kind: 'read_elsewhere' } };
+  // e2 (Bilbo, Thief in the Night): "If an instant or sorcery spell cast this way would be put into your graveyard, exile it instead"
+  // filed as its own record: the trigger's cast-now carries it (read/play_from_zone.js rd.paidPick exileAfter / exileKinds)
+  if (/^if an? [a-z]+(?: or [a-z]+)* spell cast this way would be put into your graveyard, exile it instead$/.test(t) && def && (def.abilities || []).some(x => x && x.kind === 'triggered' && (x.effects || []).some(y => y && y.op === 'play_from_zone' && (z => z && z.paidPick && z.exileAfter)(require('./play_from_zone').read(y, x, def))))) return { form: 'by', by: 'play_from_zone', cls: { kind: 'read_elsewhere' } };
   // T115: "If you cast a spell this way, that <kind> enters tapped" (Edgar, Master Machinist): the permission's own rider
   // (read/play_from_zone.js st.entersTapped; Game#_entered taps it)
   if (/^if you cast a spell this way, that [a-z]+ enters(?: the battlefield)? tapped$/.test(t) && def && (def.abilities || []).some(x => x && x.kind !== 'replacement' && (x.effects || []).some(y => y && y.op === 'play_from_zone' && y.rd && y.rd.st && y.rd.st.entersTapped))) return { form: 'by', by: 'play_from_zone', cls: { kind: 'read_elsewhere' } };

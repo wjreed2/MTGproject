@@ -1261,6 +1261,24 @@ class Game {
   /** (kept for callers) is a card going to this player's graveyard exiled instead? */
   gyExiled(obj) { const r = this.gyReplace(obj, obj.zone, obj.zone === 'battlefield' && this.isCreature(obj), true); return !!r && r.to === 'exile'; }
   /** A replacement run as the permanent enters ("enters with N counters", the hideaway exile): read/replacement.js. */
+  /** e2 (Indominus Rex, Alpha; read/replacement.js 'enters_discard_kw'): as it enters, discard any number of creature cards; a counter
+   *  of each listed keyword a discarded card has. The AI discards the creature cards that add a keyword not yet had, the cheapest
+   *  first, keeping the best card of its hand. Returns true when this record was it. */
+  entersDiscardKw(obj, rec, entAdd) {
+    const rr = RR.read(rec, obj.def); if (!rr || rr.form !== 'enters_discard_kw') return false;
+    const has = (o, k) => o.def.keywords && o.def.keywords.has && o.def.keywords.has(k);
+    const cands = this.you.hand.filter(o => o !== obj && o.def.types.has('creature'));
+    let picks = this.pilot.chooseEntersDiscard ? this.pilot.chooseEntersDiscard(this, obj, cands, rr.kws) : null;
+    if (!Array.isArray(picks)) {
+      picks = []; const got = new Set();
+      for (const o of cands.slice().sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0))) { const add = rr.kws.filter(k => has(o, k) && !got.has(k)); if (add.length) { picks.push(o); add.forEach(k => got.add(k)); } }
+    }
+    picks = picks.filter((o, i) => cands.includes(o) && picks.indexOf(o) === i);
+    this.note(`    ${obj.def.name}: discards ${picks.length ? picks.map(o => o.def.name).join(', ') : 'nothing'} as it enters`);
+    for (const o of picks) this.discard(o);
+    for (const k of rr.kws) if (picks.some(o => has(o, k))) entAdd(k, 1);
+    return true;
+  }
   _simpleReplacement(rec) { return !!RR.read(rec, null).simple; }
 
   // ── zones ─────────────────────────────────────────────────────────────────
@@ -1368,6 +1386,7 @@ class Game {
     }
     if (from === to && to !== 'library') return true;
     // Harmonize / flashback paid (Game#cast): exiled instead of going anywhere else as it leaves the stack (702.180a, 702.34a).
+    if (from === 'stack' && obj.stackGyBottom) { obj.stackGyBottom = false; if (to === 'graveyard' && !obj.castCopy) { this.note(`    ${obj.def.name} goes to the bottom of its owner's library instead (it was cast this way)`); to = 'library'; opts = Object.assign({}, opts, { bottom: true }); } }   // e2 (Quintorius)
     if (from === 'stack' && obj.stackGyExile) { obj.stackGyExile = false; if (to === 'graveyard' && !obj.castCopy) { this.note(`    ${obj.def.name} is exiled instead (it was cast this way: exile it instead of putting it into a graveyard)`); to = 'exile'; } }
     if (from === 'stack' && obj.stackExile) { obj.stackExile = false; if (to !== 'exile' && !obj.castCopy) { this.note(`    ${obj.def.name} is exiled instead (it was cast for its ${obj.castMode === 'harmonize' ? 'harmonize' : 'flashback'} cost)`); to = 'exile'; } }
     if (from === 'battlefield') obj.impending = false;                        // impending: only "this permanent's" cost was paid
@@ -1472,7 +1491,7 @@ class Game {
     // bestowed or prototyped (a disturb spell countered, a bestow Aura whose target is gone resolves as a creature: see _resolveSpell).
     if (from === 'stack' && to !== 'battlefield') { if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; } if (obj.def.formBase) obj.def = obj.def.formBase; }
     if (to === 'graveyard') obj.fromLibKey = from === 'library' ? this.turnKey : null;   // "put there from your library this turn" (Kagha)
-    if (to === 'graveyard') { obj.gyNonBfKey = from !== 'battlefield' ? this.turnKey : null; obj.milledKey = null; }   // T225: "put there from anywhere other than the battlefield this turn" (Banon); Game#mill sets milledKey after
+    if (to === 'graveyard') { obj.gyNonBfKey = from !== 'battlefield' ? this.turnKey : null; obj.milledKey = null; obj.surveilKey = null; }   // T225: "put there from anywhere other than the battlefield this turn" (Banon); Game#mill sets milledKey after
     if (to === 'graveyard') obj.fromLibTurn = from === 'library' ? (this.table ? this.table.turnId() : this.turnKey) : null;   // T20: the table's turn (Captain N'ghathrod: an opponent's card)
     if (from === 'battlefield') {
       if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
@@ -1912,7 +1931,7 @@ class Game {
     if (obj.def._named && !obj.chosenMode) { const pick = this.pilot.chooseNamedMode ? this.pilot.chooseNamedMode(this, obj, obj.def._named) : null; obj.chosenMode = obj.def._named.includes(pick) ? pick : obj.def._named[0]; this.note(`    ${obj.def.name}: ${obj.chosenMode[0].toUpperCase() + obj.chosenMode.slice(1)} is chosen`); }
     const d = obj.def;
     // T316: what an earlier "as ~ enters" record removed counts for a later one of the same entry ("for each counter removed this way")
-    { let rc; for (const rec of d.replacements) if (this._simpleReplacement(rec)) { const c = { src: obj, x: opts.x, entering: ent }; if (rc != null) c.removedCounters = rc; effects.run(this, rec.a.effects, c); if (c.removedCounters != null) rc = c.removedCounters; } }
+    { let rc; for (const rec of d.replacements) if (this._simpleReplacement(rec)) { if (this.entersDiscardKw(obj, rec, entAdd)) continue; const c = { src: obj, x: opts.x, entering: ent }; if (rc != null) c.removedCounters = rc; effects.run(this, rec.a.effects, c); if (c.removedCounters != null) rc = c.removedCounters; } }
     // a static the data filed for "This creature enters with X counters" (read/put_counter.js): the same replacement (614.1c)
     for (const rec of d.statics) if ((rec.a.effects || []).length && rec.a.effects.every(e => e.op === 'put_counter' && RPC.read(e, rec.a, d, 'static').form === 'enters_with')) effects.run(this, rec.a.effects, { src: obj, x: opts.x, entering: ent });
     // e2 (Urborg Lhurgoyf): "As this creature enters, mill three cards for each time it was kicked." the data files as an enters
@@ -2788,6 +2807,11 @@ class Game {
       if (k.landsOnly && !o.def.isLand) continue;   // T326 batch 12 (Hedonist's Trove): lands only
       if (k.oncePerTurn && !o.def.isLand && k.src.used && k.src.used.xwSpell === this.turnKey) continue;   // …and one spell this way each turn
       if (k.ownOnly && o.stolen) continue;   // T225: "cards you own exiled with this creature" (Intrepid Paleontologist)
+      // e2 (Maralen, Fae Ascendant): "from among cards exiled with ~ this turn" (effects exile marks: exiledWithTurn), "with mana
+      // value less than or equal to <amount>" (rules.js objTest), "without paying its mana cost" (playFree)
+      if (k.thisTurn && (o.stolen ? o.stolen.card : o).exiledWithTurn !== (this.table ? this.table.turnId() : this.turnKey)) continue;
+      if (k.objTest && !k.objTest(o.stolen ? o.stolen.card : o, this, k.src)) continue;
+      if (k.free && !o.def.isLand) o.playFree = true;
       if (k.extra && !this.gyExtraOk(o, k.extra)) continue;   // e2: "by removing three counters … in addition to paying their other costs" (Dawnhand Dissident): payable now
       o.gyExtraGrant = k.extra ? { parts: k.extra, src: k.src } : null;   // (paid by Game#cast)
       if (k.castCounters && (!k.castCountersType || o.def.types.has(k.castCountersType))) o.castCounters = { key: this.turnKey, c: k.castCounters, src: k.src.def.name };   // its rider: "that creature enters with a finality counter on it"
@@ -5161,6 +5185,9 @@ class Game {
     // T114: "If you cast a spell this way, you may cast it as though it had flash" (Elsha of the Infinite): the top card of the
     // library, cast by that standing permission (read/play_from_zone.js st.flashRider)
     if (obj && obj.zone === 'library' && this.you.library[0] === obj && this.rules().castFrom.some(k => k.zone === 'library' && k.flashRider && k.test(def) && (!k.objTest || k.objTest(obj, this, k.src)) && !(k.when && F.condition(this, k.when, { src: k.src }) !== true))) return true;
+    // e2 (Azula, Cunning Usurper): "you may cast cards exiled with ~ and you may cast them as though they had flash": a card exiled
+    // with a permanent whose standing permission carries the flash (read/play_from_zone.js st.flashRider)
+    if (obj && obj.zone === 'exile' && (obj.exiledWith || obj.viaExiledWith) && this.rules().castFrom.some(k => k.zone === 'exile_with' && k.flashRider && k.src === (obj.exiledWith || obj.viaExiledWith) && k.src.zone === 'battlefield' && (!k.yourTurn || !this.table || this.table.active === this))) return true;
     // a permanent's "You may cast [creature] spells as though they had flash" ('cast_flash'): ours, or anyone's for "any player"
     const perms = this.bf.map(o => [o, true]).concat(this.table ? this.foreignBf().map(o => [o, false]) : []);
     for (const [o, mine] of perms) for (const r of o.def.statics || []) for (const e of (r.a && r.a.effects) || []) {
@@ -7697,6 +7724,7 @@ class Game {
       else if (p.k === 'sac') { if (this.gyExtraSacCands(p, obj).length < p.n) return false; }
       else if (p.k === 'gy_exile') { exile += p.n; if (this.gyCostCands({ types: p.types }, obj).length < p.n) return false; }
       else if (p.k === 'counters') { if (!this.counterPay(obj, p.rc)) return false; }
+      else if (p.k === 'forage') { if (!require('./kwaction').can(this, { act: 'forage', not: obj }, obj)) return false; }   // e2 (Osteomancer Adept): not the spell's own card
       else { this.skip(obj.def.name, 'cast from the graveyard: cost not modelled: ' + p.k); return false; }
     }
     if (exile && this.you.graveyard.filter(o => o !== obj).length < exile) return false;
@@ -7721,6 +7749,7 @@ class Game {
         for (const o of cands) { if (picks.length >= p.n) break; if (!picks.includes(o)) picks.push(o); }
         this.note(`    ${d.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard to cast it`); for (const o of picks) this.move(o, 'exile'); obj.exiledFor = picks;
       }
+      else if (p.k === 'forage') require('./kwaction').perform(this, { act: 'forage', not: obj }, obj);   // e2 (Osteomancer Adept)
       else if (p.k === 'counters') {
         const rc = this.counterPay(obj, p.rc); if (!rc) continue;
         const ok = k => rc.kinds ? rc.kinds.includes(k) : rc.kind === 'any' || k === rc.kind;
@@ -8210,6 +8239,7 @@ class Game {
     }
     if (info.mode === 'exile' && obj.playLife) { obj.playLife = false; if (d.mv) { this.note(`    pay ${d.mv} life`); this.loseLife(d.mv, { pay: true }); } }   // Valgavoth: life rather than its mana cost
     if (info.mode === 'exile' && obj.playExileAfter) { info.exileAfter = true; obj.playExileAfter = false; }
+    if (info.mode === 'exile' && obj.playBottomAfter) { obj.stackGyBottom = true; obj.playBottomAfter = false; }   // e2 (Quintorius)
     if (info.mode === 'exile' && obj.playOwnerDraws) this.ownerDrawsPlayed(obj);   // T326 (Apple of Eden: effects.js appleOp)   // T194: the permission's own rider (effects.js grant)
     // T326 (lock hole, Scholar of the Lost Trove / Dreadhorde Arcanist): "If that spell would be put into your graveyard, exile it
     // instead" holds whenever it would go there from the stack: countered too, not only as it resolves (Game#move)
@@ -9757,7 +9787,8 @@ class Game {
         if (o.def.isLand || out.some(x => x.obj === o) || (p.objs ? !p.objs.includes(o) : p.kinds ? !p.kinds.some(w => o.def.types.has(w) || o.def.subLc.includes(w)) : !F.matches(this, p.f, o, p.src))) continue;
         const info = this.castable(o, 'hand');
         if (info && p.exileAfter) info.exileAfter = true;
-        if (info) out.push({ obj: o, info, mark: () => { if (!p.many) p.used = true; } });   // P15e: "Zombie spells" (many): any number
+        if (info && p.extra && !this.gyExtraOk(o, p.extra)) continue;   // e2 (Osteomancer Adept): "by foraging in addition to paying their other costs": payable now
+        if (info) out.push({ obj: o, info, extra: p.extra || null, mark: () => { if (!p.many) p.used = true; if (p.extra) o.gyExtraGrant = { parts: p.extra, src: p.src }; if (p.castCounters && (!p.castCountersType || o.def.types.has(p.castCountersType))) o.castCounters = { key: this.turnKey, c: p.castCounters, src: p.src.def.name }; } });   // P15e: "Zombie spells" (many): any number
       }
     }
     // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will): every spell there
