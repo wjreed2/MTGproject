@@ -252,6 +252,9 @@ function readWords0(s0, at, def) {
   // the permanents another player controls go back to their owners (each owner's own, or only yours)
   if ((m = /^(each player gains|gain|you gain) control of all (nontoken )?(creatures|permanents|nonland permanents) (they|you) own$/.exec(s)) && (m[4] === 'they') === /^each/.test(m[1]))
     return { form: 'home', who: m[4] === 'they' ? 'each' : 'you', noun: m[3].replace(/s$/, ''), nontoken: !!m[2], dur: 'perm' };
+  // e2 (Herald of Leshrac): "each player gains control of each land they own that you control": only the ones this ability's
+  // controller controls go back to their owners (form 'home' fromMe)
+  if (/^each player gains control of each land they own that you control$/.test(s)) return { form: 'home', who: 'each', noun: 'land', nontoken: false, fromMe: true, dur: 'perm' };
   // exchanges
   // T326: "… and target permanent an opponent controls that shares a card type with it" (Daring Thief), "… and another target
   // permanent that shares one of those types with it" (Legerdemain: artifact or creature): rd.pairShare, checked as a pair (601.2c)

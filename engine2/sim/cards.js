@@ -2591,6 +2591,20 @@ function keywordTriggers(def) {
           }
           return;
         }
+        if (rc.act === 'steal_land') {   // e2 (Herald of Leshrac): each payment, gain control of a land you don't control (for good)
+          const lands = () => g.foreignBf().filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand);
+          if (lands().length < n) return unpaid();
+          const yes = P ? P.chooseUnless(g, ctx1, { words: `gain control of ${n} land${n > 1 ? 's' : ''} you don't control`, text: '' }) : true;   // the AI: always (it only gains)
+          if (!yes) return unpaid();
+          for (let i = 0; i < n; i++) {
+            const c0 = lands(); if (!c0.length) break;
+            const pk = (P && P.chooseOwnTargets ? (P.chooseOwnTargets(g, c0, 1, { op: 'gain_control', src: s }) || [])[0] : null);
+            const o = c0.includes(pk) ? pk : c0.slice().sort((x, y) => (x.def.supertypes && x.def.supertypes.has('basic') ? 1 : 0) - (y.def.supertypes && y.def.supertypes.has('basic') ? 1 : 0))[0];   // the AI: a nonbasic first
+            const nw = g.takeControl(o, {}); if (nw) g.note(`    gains control of ${o.def.name} (cumulative upkeep)`);
+          }
+          if (g.table) g.table.settle();
+          return;
+        }
         if (rc.act === 'opp_life') {
           const opps = g.livingOpps();
           const yes = opps.length && (P ? P.chooseUnless(g, ctx1, { words: `have an opponent gain ${rc.num} life, ${n} time${n > 1 ? 's' : ''}`, text: '' }) : n * rc.num <= 4);

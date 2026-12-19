@@ -5770,6 +5770,19 @@ row('Illicit Auction', () => { const H = mk({ me: ['Illicit Auction', 'Mountain'
   check('Illicit Auction: the high bidder controls the Angel', !!w && w.bf.some(o => o.def.name === 'Serra Angel') && seats.filter(h => h.bf.some(o => o.def.name === 'Serra Angel')).length === 1, H.log(/./, 8));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 22: Herald of Leshrac (cumulative upkeep: gain control of a land you don't control; +1/+1 per land you control but don't own; leaves: lands go home)
+row('Herald of Leshrac', () => { const H = mk({ me: ['Herald of Leshrac', 'Swamp'], op: ['Forest', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op');
+  const hr = H.put('me:Herald of Leshrac'); H.put('op:Forest'); H.put('op:Island');
+  const p0 = g.chars(hr).power;
+  H.turn('me', {});
+  const stolen = g.bf.filter(o => o.def.isLand && o.stolen);
+  check('Herald of Leshrac: one age counter, one land of the opponent taken', (hr.counters && hr.counters.age) === 1 && stolen.length === 1 && go.bf.filter(o => o.def.isLand).length === 1, [hr.counters, stolen.map(o => o.def.name), H.log(/./, 6)]);
+  check('Herald of Leshrac: +1/+1 for the land it controls but does not own', g.chars(hr).power === p0 + 1, [p0, g.chars(hr).power]);
+  g.destroy(hr); H.settle();
+  check('Herald of Leshrac: it left; the land went back to its owner', !g.bf.some(o => o.def.isLand && o.stolen) && go.bf.filter(o => o.def.isLand).length === 2, [g.bf.map(o => o.def.name), go.bf.map(o => o.def.name), H.log(/./, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

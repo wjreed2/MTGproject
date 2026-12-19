@@ -4834,7 +4834,7 @@ const OPS = {
         if (ctx.announcing) return false;
         let n = 0;
         for (const h of (T ? T.games : [g])) for (const o of h.bf.slice()) {
-          if (!o.stolen || o.zone !== 'battlefield' || (rd.nontoken && o.isToken) || !nounOk(o)) continue;
+          if (!o.stolen || o.zone !== 'battlefield' || (rd.nontoken && o.isToken) || !nounOk(o) || (rd.fromMe && h !== g)) continue;
           const owner = o.stolen.from; if (!owner || owner.eliminated || (rd.who === 'you' && owner !== g)) continue;
           h._giveBack(o); if (!o.stolen) n++;
         }
