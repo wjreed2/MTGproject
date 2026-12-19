@@ -3340,6 +3340,20 @@ const OPS = {
     const rd = RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'replace' || rd.form === 'hideaway' || rd.form === 'stack_instead') return false;   // read and done elsewhere
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'exile: ' + rd.unread); }
+    if (rd.form === 'hand_gy_pick') {   // T326 (Mairsil, the Pretender; read/exile.js): one card of those types from your hand or graveyard
+      if (ctx.announcing) return false;
+      const cands = g.you.hand.concat(g.you.graveyard).filter(o => rd.types.some(t => o.def.types.has(t)));
+      if (!cands.length) { ctx.last = []; return false; }
+      const acts = o => (o.def.activated || []).length + (o.def.manaAbilities || []).length;
+      let pick = null;
+      if (g.isHuman) { if (!rd.may || !g.pilot.chooseMay || g.pilot.chooseMay(g, ctx, 'exile an ' + rd.types.join(' or ') + ' card from your hand or graveyard')) pick = [].concat(g.pilot.chooseCards(g, cands, 1, 'exile') || []).find(o => cands.includes(o)) || null; }
+      else pick = cands.filter(o => acts(o) > 0).sort((x, y) => acts(y) - acts(x) || (x.zone === 'graveyard' ? -1 : 1) - (y.zone === 'graveyard' ? -1 : 1) || (y.def.mv || 0) - (x.def.mv || 0))[0] || null;
+      if (!pick) { ctx.last = []; return false; }
+      const from = pick.zone; g.move(pick, 'exile');
+      if (pick.zone !== 'exile') { ctx.last = []; return false; }
+      g.note(`    exiles ${pick.def.name} from the ${from}`); ctx.last = [pick]; (ctx.exiled = ctx.exiled || []).push(pick);
+      return true;
+    }
     // T326 day D (read/exile.js 'src_tokens', Mysterio): the tokens this source made during the stint on the battlefield that
     // just ended (its last known information's moves, one before the move that took it away)
     if (rd.form === 'src_tokens') {

@@ -1119,7 +1119,7 @@ class Game {
     // abilities it gained itself ("I — This Saga gains '{2}, {T}: Create …'", Urza's Saga)
     if (obj.gainedActs) { const now = this.table ? this.table.turnId() : this.turnKey; for (const rec of obj.gainedActs) if (!(rec.ts && this.lostSince(obj, rec.ts)) && !(rec.while && !rec.while()) && (rec.until == null || ((rec.until === now || (rec.until.by && (rec.until.by.turnSeq || 0) === rec.until.seq)) && rec.entry === (obj.bfEntries || 0)))) out.push(rec); }   // backup's grants last until end of turn (K7c)
     const inh = obj.def.inherits;
-    if (inh && !inh.holders) for (const c of this.inheritFrom(obj)) for (const rec of c.def.activated) if (!rec.levelUp) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
+    if (inh && !inh.holders) for (const c of this.inheritFrom(obj)) for (const rec of c.def.activated) if (!rec.levelUp) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }, inh.once ? { idx: 'inh:' + c.def.name + ':' + rec.idx, inhOnce: true } : {}));   // (T326 Mairsil: each inherited ability once each turn, its own idx)
     for (const s of this.inheritSources(obj)) for (const c of this.inheritFrom(s)) for (const rec of c.def.activated) if (!rec.levelUp) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));   // T18 (Agatha's Soul Cauldron)
     return out;
   }
@@ -1143,7 +1143,7 @@ class Game {
     const fits = c => !inh.whats || inh.whats.some(w => w === 'historic' ? false : (c.def.subLc || []).includes(w) || c.def.types.has(w));
     if (inh.zone === 'top') { const c = this.you.library[0]; return c && fits(c) ? [c] : []; }
     if (inh.zone === 'chosen') { const cp = obj.chosenPerm, c = cp && cp.o; return c && c !== obj && c.zone === 'battlefield' && (c.moves || 0) === cp.moves && !c.phasedOut ? [c] : []; }   // T326 (Scheming Fence)
-    if (inh.zone === 'exile') return (this.table ? this.table.games : [this]).flatMap(h => h.you.exile).filter(c => (inh.counter ? ((c.counters || {})[inh.counter] || 0) > 0 : (c.exiledWith === obj || obj.imprinted === c)) && fits(c));   // (e2 Rex: inh.counter, any card in exile with that counter)
+    if (inh.zone === 'exile') return (this.table && !inh.own ? this.table.games : [this]).flatMap(h => h.you.exile).filter(c => (inh.counter ? ((c.counters || {})[inh.counter] || 0) > 0 : (c.exiledWith === obj || obj.imprinted === c)) && fits(c));   // (e2 Rex: inh.counter, any card in exile with that counter)
     if (inh.zone === 'battlefield') {
       const all = this.bf.map(o => [o, true]).concat((inh.whose === 'any' || inh.whose === 'opp') && this.table ? this.foreignBf().map(o => [o, false]) : []).filter(([o, mine]) => inh.whose !== 'opp' || !mine);
       return all.filter(([o]) => o !== obj && (!inh.whats || inh.whats.some(w => w === 'creature' ? (o.home || this).isCreature(o) : o.def.types.has(w) || F.hasSub(o.home || this, o, w)))
@@ -8728,6 +8728,7 @@ class Game {
     if (rd.boast && obj.attackedKey !== this.turnKey) return `${name}'s boast ability can be activated only if it attacked this turn`;
     obj.used = obj.used || {};
     if (t.once && obj.used['once' + rec.idx]) return `${name}'s ability can be activated only once`;
+    if (rec.inhOnce && obj.used['a' + rec.idx] === this.turnKey) return `${name}: each of those abilities can be activated only once each turn`;   // T326 (Mairsil, the Pretender)
     if (t.onceTurn) {
       // Birgi: "Creatures you control can boast twice during each of your turns rather than once."
       const twice = rd.boast && this.isCreature(obj) && this.bf.some(o => !o.neutered && RA.boastTwice(o.def));

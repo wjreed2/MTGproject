@@ -22636,5 +22636,35 @@ for (const ai of [true, false]) row(`Garland: op becomes the monarch, Hill Giant
   check('I become the monarch: Hill Giant goes back to op', o.bf.some(c => c.def.name === 'Hill Giant') && !g.bf.some(c => c.def.name === 'Hill Giant'), [o.bf.map(c => c.def.name), g.bf.map(c => c.def.name)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Mairsil, the Pretender: "When Mairsil enters, you may exile an artifact or creature card from your hand or graveyard and put a cage
+// counter on it. / Mairsil has all activated abilities of all cards you own in exile with cage counters on them. You may activate
+// each of those abilities only once each turn." (read/exile.js hand_gy_pick; read/grant_ability.js inheritOf own + once; Game#activationWhy))
+console.log("Mairsil, the Pretender: cages Shivan Dragon from the graveyard and uses its firebreathing once a turn");
+for (const ai of [true, false]) row(`Mairsil cages Shivan Dragon: {R}: +1/+0 once this turn, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Mairsil, the Pretender', 'Shivan Dragon'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const sd = H.find('me:Shivan Dragon', ['library']); g.you.library.splice(g.you.library.indexOf(sd), 1); sd.zone = 'graveyard'; g.you.graveyard.push(sd);
+  if (!ai) { H.ans.may = true; H.ans.cards = ['Shivan Dragon']; }
+  const m = H.put('me:Mairsil, the Pretender'); H.settle();
+  check('Shivan Dragon exiled with a cage counter', sd.zone === 'exile' && (sd.counters || {}).cage === 1, [sd.zone, sd.counters, H.log(/Mairsil|exile|cage/i, 6)]);
+  const recs = g.grantedAbilities(m).filter(r => r.from === 'Shivan Dragon');
+  check('Mairsil has its ability', recs.length === 1, g.grantedAbilities(m).map(r => r.a && r.a.text));
+  if (recs.length) {
+    const p0 = g.chars(m).power; g.table.active = g;
+    g.you.pool.push('R'); let info = g.activatable(m, recs[0]); if (info) { g.activate(m, recs[0], info); H.settle(); }
+    check('first activation: +1/+0', g.chars(m).power === p0 + 1, [p0, g.chars(m).power]);
+    g.you.pool.push('R'); const again = g.grantedAbilities(m).find(r => r.from === 'Shivan Dragon');
+    check('second activation this turn refused', !g.activatable(m, again), g.activationWhy ? g.activationWhy(m, again) : null);
+    g.you.pool.length = 0;
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Mairsil (person) declines: nothing exiled, no ability', () => {
+  const H = mk({ me: ['Mairsil, the Pretender', 'Shivan Dragon'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); const sd = H.find('me:Shivan Dragon', ['library']); g.you.library.splice(g.you.library.indexOf(sd), 1); sd.zone = 'hand'; g.you.hand.push(sd);
+  H.ans.may = false;
+  const m = H.put('me:Mairsil, the Pretender'); H.settle();
+  check('Shivan Dragon stays in hand', sd.zone === 'hand', sd.zone);
+  check('no inherited ability', g.grantedAbilities(m).filter(r => r.from).length === 0, null);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

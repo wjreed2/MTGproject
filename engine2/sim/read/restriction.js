@@ -1040,6 +1040,9 @@ function read(e, a, def, where) {
   // T115: "If you cast a spell this way, that <kind> enters tapped" (Edgar): the graveyard permission's rider (read/play_from_zone.js
   // st.entersTapped), read there only when the card's permission holds it
   if (!rd.form && /^if you cast a spell this way, that [a-z]+ enters(?: the battlefield)? tapped\.?$/.test(lc(at).trim()) && def && (def.abilities || []).some(x => x && x.kind !== 'replacement' && (x.effects || []).some(y => y && y.op === 'play_from_zone' && ((y.rd && y.rd.st) || ((require('./play_from_zone').read(y, x, def) || {}).st) || {}).entersTapped))) { rd.form = 'by'; rd.by = 'play_from_zone'; }
+  // T326 (Mairsil, the Pretender): "You may activate each of those abilities only once each turn." after "… has all activated abilities
+  // of all cards you own in exile with … counters on them": the inherit's own limit (read/grant_ability.js inheritOf once)
+  if (!rd.form && where === 'static' && /^you may activate each of those abilities only once each turn\.?$/.test(lc(e.text || '').trim()) && def && (require('./grant_ability').inheritOf(at, def) || {}).once) { rd.form = 'by'; rd.by = 'grant_ability'; delete rd.unread; }
   // T326 (Scheming Fence): "Activated abilities of the chosen permanent can't be activated." the permanent chosen as it entered
   // (read/choose.js nonland_perm, obj.chosenPerm): Table#actBanWhy, mana abilities too (605.1a)
   if (!rd.form && rd.k === 'cant_activate' && where === 'static' && CHOSEN_LOCK.test(lc(at).trim()) && lockChosenOf(def)) { rd.form = 'by'; rd.by = 'chosen_perm'; delete rd.unread; }

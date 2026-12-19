@@ -317,6 +317,9 @@ function inheritOf(at, def) {
   if (src === 'the exiled card') return { zone: 'exile', whats: null };
   // e2 (Rex, Cyber-Hound): "all cards in exile with brain counters on them": any player's exiled card with that counter, however it got there
   if ((x = /^all cards in exile with ([a-z]+) counters on them$/.exec(src))) return { zone: 'exile', whats: null, counter: x[1] };
+  // T326 (Mairsil, the Pretender): "all cards you own in exile with cage counters on them", with "You may activate each of those
+  // abilities only once each turn." after it (once: Game#activationWhy, each inherited ability its own idx)
+  if ((x = /^all cards you own in exile with ([a-z]+) counters on them(\. you may activate each of those abilities only once each turn)?$/.exec(src))) return Object.assign({ zone: 'exile', whats: null, counter: x[1], own: true }, x[2] ? { once: true } : {});
   if (src === "creatures you control that don't have the same name as this creature") return { zone: 'battlefield', whats: ['creature'], whose: 'you', notSameName: true };
   if (src === 'each other creature with a +1/+1 counter on it') return { zone: 'battlefield', whats: ['creature'], whose: 'any', other: true, counter: '+1/+1' };
   // T326 (Scheming Fence): "the chosen permanent except for loyalty abilities": the one chosen as it entered (obj.chosenPerm; loyalty
@@ -1108,4 +1111,4 @@ function readStandIn(def, recs) {
   for (const r of SUB_READERS) { try { require('./' + r).parse(mini); } catch (err) { if (process.env.GA_DEBUG) console.log('readStandIn', r, def.name, err.message); } }
   return recs;
 }
-module.exports = { instantLoyalty, read, of, parse, quoted, staticOf, formOf, abilityOf, grantedAbility, readStandIn, EMBLEMS_READ, DRAW_WATCH };
+module.exports = { inheritOf, instantLoyalty, read, of, parse, quoted, staticOf, formOf, abilityOf, grantedAbility, readStandIn, EMBLEMS_READ, DRAW_WATCH };
