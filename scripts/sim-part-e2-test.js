@@ -6550,6 +6550,19 @@ row('Spry and Mighty: Hill Giant and Llanowar Elves: draw 2, each +2/+2 and tram
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Smoke Spirits' Aid: for each of up to X target creatures, a Smoke Blessing Aura token attached to it: when that creature dies, 1 damage to its controller and you create a Treasure");
+row("Smoke Spirits' Aid X=2: Blessings on op's Hill Giant and Gray Ogre; Hill Giant dies: op takes 1, I get a Treasure", () => {
+  const H = mk({ me: ["Smoke Spirits' Aid"], op: ['Grizzly Bears', 'Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'); const hg = H.put('op:Hill Giant'), go = H.put('op:Gray Ogre');
+  H.cast("me:Smoke Spirits' Aid", { x: 2 }); H.settle();
+  const bl = g.bf.filter(o => o.def.name === 'Smoke Blessing');
+  check('two Smoke Blessings, one on each', bl.length === 2 && bl.some(o => o.attachedTo === hg) && bl.some(o => o.attachedTo === go), bl.map(o => o.attachedTo && o.attachedTo.def.name));
+  const l0 = a.you.life, t0 = g.bf.filter(o => o.def.name === 'Treasure').length;
+  a.destroy(hg); H.settle();
+  check('Hill Giant died: op lost 1 life, I created a Treasure', hg.zone === 'graveyard' && a.you.life === l0 - 1 && g.bf.filter(o => o.def.name === 'Treasure').length === t0 + 1, [hg.zone, l0, a.you.life, H.log(/Smoke|Treasure|damage/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

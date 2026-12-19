@@ -2760,6 +2760,13 @@ function tokenAbilities(text, name) {
     const tx = m[0].trim(), eff = () => [{ op: 'exile', target: { who: 'each_opponent' }, zone_from: 'library', zone_to: 'exile', n: { kind: 'fixed', value: NUM[m[1].toLowerCase()] }, text: 'each opponent exiles the top ' + m[1].toLowerCase() + ' cards of their library' }];
     out.push({ kind: 'triggered', trigger: { event: 'block', controller_scope: 'you', subject: { or_self: true } }, effects: eff(), text: tx });
     return { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you', subject: { or_self: true } }, effects: eff(), text: tx }; });
+  // e2 (Smoke Spirits' Aid's Smoke Blessing): "When enchanted creature dies, it deals 1 damage to its controller and you create a
+  // Treasure token.": the dies trigger the card data files for a printed Aura's "When enchanted creature dies" (Sticky Fingers), the
+  // damage as Gimli, Counter of Kills' "deals 1 damage to that creature's controller", the Treasure as Goldspan Dragon's
+  take(/when enchanted creature dies, it deals (\d+) damage to its controller and you create a treasure token\.?/i, m => ({ kind: 'triggered',
+    trigger: { event: 'dies', subject: { types: ['creature'], text: 'enchanted creature' }, controller_scope: 'any' },
+    effects: [{ op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'controller' }, text: 'it deals ' + m[1] + ' damage to its controller' },
+      { op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Treasure', types: 'Artifact — Treasure', predefined: true }, text: 'you create a Treasure token' }] }));
   // T326: "Whenever this token blocks a creature, that creature doesn't untap during its controller's next untap step."
   // (Mesmerizing Benthid's Illusions): the trigger the card data files for Wall of Frost's same words
   take(/whenever this (?:token|creature) blocks a creature, that creature doesn'?t untap during its controller'?s next untap step\.?/i, () => ({ kind: 'triggered',

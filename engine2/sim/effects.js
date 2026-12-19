@@ -19598,6 +19598,25 @@ for (const op of ['reanimate', 'return_from_gy', 'gain_control']) {
       if (ah) {
         const T = g.table, all = () => (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf);
         const fits = o => !!o && o.zone === 'battlefield' && !o.phasedOut && (ah.kind === 'creature' ? (o.home || g).isCreature(o) : (o.home || g).isLandObj(o)) && (!ah.other || o !== ctx.src) && (ah.whose !== 'you' || (o.home || g) === g) && (ah.whose !== 'opp' || (o.home || g) !== g) && legalTarget(g, o, ctx);
+        // e2 (Smoke Spirits' Aid, ah.each): up to the amount of targets, one token on each (the AI: other players' creatures first,
+        // whose deaths deal their controllers the damage; then its own)
+        if (ah.each) {
+          const n = Math.max(0, F.quantity(g, e.n, ctx, 0) || 0);
+          const hs = chosen(g, e, ctx, () => { const c = all().filter(fits); if (!c.length || !n) return [];
+            if (g.isHuman) return [].concat(g.pilot.chooseCreatures(g, c, n, 'permanent_optional', ctx) || []).slice(0, n);
+            const foe = c.filter(o => (o.home || g) !== g).sort((x, y) => ((y.home || g).chars(y).power || 0) - ((x.home || g).chars(x).power || 0)), mine = c.filter(o => (o.home || g) === g);
+            return foe.concat(mine).slice(0, n); });
+          if (ctx.announcing) return false;
+          const live = [].concat(hs || []).filter(fits).slice(0, n), nm = (e.token && e.token.name) || 'Aura';
+          if (!live.length) { g.note(`    no ${nm} token is created (no legal ${ah.kind} to attach it to)`); return false; }
+          let any = false;
+          for (const host of live) {
+            const before = new Set(g.bf); c0.call(this, g, Object.assign({}, e, { n: { kind: 'fixed', value: 1 } }), ctx);
+            for (const o of g.bf.filter(x => !before.has(x) && x.isToken && x.def.isAura)) { o.attachedTo = host; any = true; g.note(`    ${o.def.name} is attached to ${host.home && host.home !== g ? host.home.name + "'s " : ''}${host.def.name}`); }
+            if (host.home && host.home !== g) host.home.dirty();
+          }
+          g.dirty(); return any;
+        }
         const harm = /\bgoaded\b|can'?t (?:attack|block)|doesn'?t untap/i.test(String((e.token && e.token.abilities_text) || ''));
         const hosts = chosen(g, e, ctx, () => {
           const c = all().filter(fits); if (!c.length) return [];

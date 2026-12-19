@@ -257,6 +257,12 @@ function read(e, a, def, where, ptext, prev, effs) {
     const ty = hm && (e.target.object.types || []);
     if (hm && ty.length === 1 && ty[0] === hm[2] && !!hm[1] === !!(e.target.object.other || e.target.up_to) && (!hm[3] || e.target.object.controller === (hm[3] === ' you control' ? 'you' : 'opp'))) rd.auraHost = { kind: hm[2], other: hm[1] === 'another ', upTo: hm[1] === 'up to one ', whose: hm[3] === ' you control' ? 'you' : hm[3] ? 'opp' : null };
   }
+  // e2 (Smoke Spirits' Aid): "For each of up to X target creatures, create a red Aura enchantment token named Smoke Blessing attached to
+  // that creature.": one token on each target chosen as it goes on the stack, up to the amount (effects.js create_token auraHost each)
+  if (tok && /\baura\b/i.test(String(tok.types || '')) && !rd.auraHost && e.target && e.target.object && e.target.up_to && (e.target.object.types || []).length === 1) {
+    const em = /^for each of up to (x|one|two|three|four|five) target (creature|land)s?, create [^.]*?\battached to that (creature|land)\b/.exec(t + ' ' + aw) || /^for each of up to (x|one|two|three|four|five) target (creature|land)s?, create [^.]*?\battached to that (creature|land)\b/.exec(aw);
+    if (em && em[2] === e.target.object.types[0] && em[3] === em[2]) rd.auraHost = { kind: em[2], other: false, upTo: true, whose: null, each: true };
+  }
   // ── replacements that change what is created (616) ──
   if (where === 'replacement' || (a && a.kind === 'replacement')) {
     const mod = modOf(e, a, (effs || [e]).filter(x => x && x.op === 'create_token'));
