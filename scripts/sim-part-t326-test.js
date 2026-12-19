@@ -23019,5 +23019,29 @@ row("The Beamtown Bullies: on my own turn there is no opponent whose turn it is 
   H.turn('me', { main1: () => { r = H.activate('me:The Beamtown Bullies', 0, { keepTurn: true, aim: 'me:Hill Giant' }); } });
   check('Hill Giant still in my graveyard', hg.zone === 'graveyard', [r, hg.zone, H.log(/Beamtown|Hill Giant/, 8)]);
 });
+// (Twists and Turns // Mycoid Maze: "If a creature you control would explore, instead you scry 1, then that creature explores." (read/explore.js
+// SCRY_FIRST; effects.js explore scries first) / "When this enchantment enters, target creature you control explores." / "When a land you
+// control enters, if you control seven or more lands, transform this enchantment.")
+console.log("Twists and Turns: enters, Centaur Courser explores after a scry 1; the seventh land transforms it into Mycoid Maze");
+row("Twists and Turns: its enters explore is replaced by scry 1 then explore", () => {
+  const H = mk({ me: ['Twists and Turns', 'Centaur Courser', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cc = H.put('me:Centaur Courser'); H.settle();
+  const top = g.you.library[0];
+  let scried = 0; const was = g.pilot.chooseScry; g.pilot.chooseScry = function (gg, cs) { scried += cs.length; return was ? was.apply(this, arguments) : null; };
+  H.cast('me:Twists and Turns');
+  const L = H.log(null, 40), si = L.findIndex(l => /scr(y|ies)/i.test(l)), ei = L.findIndex(l => /explores/.test(l));
+  check('scry 1 first', scried === 1 && si >= 0, [scried, L.slice(-10)]);
+  check('then Centaur Courser explores', ei >= 0 && (si < 0 || si < ei), L.slice(-10));
+  check('no gaps', H.skips().length === 0, H.skips());
+  void top; void cc;
+});
+row("Twists and Turns: a seventh land entering transforms it into Mycoid Maze", () => {
+  const H = mk({ me: ['Twists and Turns', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const tt = H.put('me:Twists and Turns'); for (let i = 0; i < 6; i++) H.put('me:Forest'); H.settle();
+  check('not yet transformed', /Twists/.test(tt.def.name), [tt.def.name]);
+  H.put('me:Forest'); H.settle();
+  check('transformed into Mycoid Maze', /Mycoid Maze/.test(tt.def.name), [tt.def.name, H.log(/Twists|Mycoid|transform/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -5592,7 +5592,12 @@ const OPS = {
     // every explore of a creature still under that control (614.5: each applies once to each explore)
     let N = n;
     if (wasOn && (who.home || g) === h && (h.isCreature ? h.isCreature(who) : true)) for (const o of h.bf) if (!o.neutered && o.def && (o.def.replacements || []).some(r => r && r.a && RXP.TWICE.test(String(r.a.text || '').trim()))) N *= 2;
+    // T326 (Twists and Turns, read/explore.js SCRY_FIRST): "instead you scry 1, then that creature explores": each one its controller
+    // has, before each explore of a creature still under that control
+    const scryFirst = wasOn && (who.home || g) === h ? h.bf.filter(o => !o.neutered && !o.faceDown && o.def && (o.def.replacements || []).some(r => r && r.a && RXP.SCRY_FIRST.test(String(r.a.text || '').trim()))) : [];
     for (let i = 0; i < N && !h.over; i++) {
+      for (const o of scryFirst) { if (h.over) break; const m = RXP.SCRY_FIRST.exec(String(o.def.replacements.find(r => r && r.a && RXP.SCRY_FIRST.test(String(r.a.text || '').trim())).a.text).trim()); const k = /^\d+$/.test(m[1]) ? +m[1] : m[1] === 'two' ? 2 : 1;
+        scryLike(h, { op: 'scry', n: { kind: 'fixed', value: k }, target: { who: 'you' }, rd: { form: 'scry', who: 'you', n: 'data', may: false } }, { src: o, abilityText: '' }, 'library'); }
       const still = wasOn && who.zone === 'battlefield' && (who.bfEntries || 0) === at && (who.home || g) === h;
       const card = h.you.library[0] || null, land = !!(card && card.def.isLand);
       if (!card) { h.note(`    ${who.def.name} explores: the library is empty`); if (still) h.addCounter(who, '+1/+1', 1); }   // no land revealed: 'otherwise'
@@ -13594,6 +13599,7 @@ function scryLike(g, e, ctx, away) {
   const rd = e.rd || RSC.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
   if (!rd) return false;
   if (rd.unread) return skip(g, ctx, e.op + ' not read: ' + rd.unread);
+  if (rd.form === 'by') return false;   // (T326: another rule's, read/scry.js)
   if (rd.form === 'look' && rd.lookE) return peek(g, rd.lookE, ctx);
   if (rd.form === 'keep_one') {                                        // T326 (read/scry.js): Cream of the Crop
     if (ctx.announcing) return false;
