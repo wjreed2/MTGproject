@@ -6315,6 +6315,7 @@ class Game {
   sourcesFor(spendOn) {
     let all = this.sources();
     if (this._reserve) all = all.filter(s => !this._reserve.has(s.obj));     // kept for a cost of the spell (bargain's sacrifice)
+    if (spendOn && spendOn.def && !spendOn.abilityOf && RS.creatureManaOf(spendOn.def)) all = all.filter(s => s.obj && this.isCreature(s.obj));   // e2 (Myr Superion): only creatures' mana
     if (!all.some(s => s.limited)) return all;
     const out = [];
     for (const s of all) {
@@ -6328,7 +6329,7 @@ class Game {
    *  restriction only where it allows (106.6); null spendOn (a tax, "unless … pays", any other cost): never. */
   poolOk(spendOn) { return u => !!(spendOn && u && u.only && u.only(this, spendOn)); }
   spendOnly(sp, src) { return spendOnly(sp, src); }
-  poolFor(spendOn) { const ok = this.poolOk(spendOn); return this.you.pool.filter(u => !(u && u.only) || ok(u)); }
+  poolFor(spendOn) { const ok = this.poolOk(spendOn), cr = !!(spendOn && spendOn.def && !spendOn.abilityOf && RS.creatureManaOf(spendOn.def)); return this.you.pool.filter(u => (!(u && u.only) || ok(u)) && (!cr || !!(u && u.from && this.isCreature(u.from)))); }   // (e2 Myr Superion: creatures' mana only)
   available(spendOn) { let n = this.poolFor(spendOn || null).length; for (const s of this.sourcesFor(spendOn || null)) n += Math.max(s.units.length - (s.input || 0) - (s.inputPips || []).length, s.varyMax || 0); return n; }   // (T263 varyMax: the most a varying ability's choices make)
   /**
    * Phyrexian mana (107.4f, 601.2h): each Phyrexian pip is paid with one mana of its colour or with 2 life, the payer's

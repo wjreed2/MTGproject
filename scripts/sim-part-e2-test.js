@@ -6084,6 +6084,17 @@ row('Soul Immolation: Craw Wurm blights 3, 3 damage to each opponent and their c
   check("Soul Immolation: the opponent's creatures die, mine live", hg.zone === 'graveyard' && oo.zone === 'graveyard' && mo.zone === 'battlefield', [hg.zone, oo.zone, mo.zone]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 26: Myr Superion (spend only mana produced by creatures to cast this spell)
+row('Myr Superion: two Forests do not cast it, two Llanowar Elves do', () => { const H = mk({ me: ['Myr Superion', 'Llanowar Elves', 'Llanowar Elves', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ms = H.put('me:Myr Superion', 'hand'); const fs = [H.put('me:Forest'), H.put('me:Forest')]; fs.forEach(l => { l.tapped = false; }); H.t.active = g;
+  check('Myr Superion: lands only, not castable', !g.castable(ms), g.castable(ms) && g.castable(ms).cost);
+  const es = [H.put('me:Llanowar Elves'), H.put('me:Llanowar Elves')]; es.forEach(o => { o.sick = false; o.tapped = false; });
+  const info = g.castable(ms);
+  check('Myr Superion: with two Elves, castable', !!info, info);
+  if (info) { g.cast(ms, info); H.settle(); }
+  check('Myr Superion: cast with the Elves, the Forests untouched', ms.zone === 'battlefield' && es.every(o => o.tapped) && fs.every(l => !l.tapped), [ms.zone, es.map(o => o.tapped), fs.map(l => l.tapped)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

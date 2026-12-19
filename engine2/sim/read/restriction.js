@@ -2240,6 +2240,7 @@ const COLX = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 function genCard(r, def) {
   const t = lc(r && r.text).trim().replace(/\.$/, ''); let m;
   if (require('./skip_step').restrictionSkip(r)) return { form: 'skip_static' };   // T326 (Taigam, Sidisi's Hand): read/skip_step.js def.skipStatic
+  if (/^spend only mana produced by creatures to cast this spell$/.test(t) && def && !def.isLand) return { form: 'creature_mana' };   // e2 (Myr Superion): Game#sourcesFor / #poolFor
   if ((m = /^spend only (white|blue|black|red|green) mana on x$/.exec(t)) && def && def.cost && def.cost.x && !def.isPermanent) return { form: 'x_colour', xColour: COLX[m[1]] };
   if ((m = /^(?:this creature|~) can'?t (attack or block|attack|block) unless you pay \{(\d+)\}( for each \+1\/\+1 counter on it)?$/.exec(selfName(def, t))) && def && def.types && def.types.has && def.types.has('creature'))
     return { form: 'self_tax', selfTax: { n: +m[2], per: m[3] ? '+1/+1' : null, atk: /attack/.test(m[1]), blk: /block/.test(m[1]) } };
@@ -2263,6 +2264,8 @@ function xMaxOf(def, g) {
     if (rd && rd.form === 'x_max' && rd.xMax === 'greatest_tough') return g ? g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o)).reduce((m, o) => Math.max(m, g.chars(o).toughness), 0) : 0; }
   return Infinity;
 }
+/** e2 (Myr Superion): "Spend only mana produced by creatures to cast this spell." */
+function creatureManaOf(def) { for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'creature_mana') return true; } return false; }
 /** T155: the colour X must be paid with ("Spend only black mana on X"), or null. */
 function xColourOf(def) { for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'x_colour') return rd.xColour; } return null; }
 /** T155: the creature's own tax to attack (`what` 'atk') or block ('blk') on permanent `o` of game `g`: mana N, or 0. */
@@ -2374,4 +2377,4 @@ function notLegendTok(def) {
   const v = new RegExp('(?:^|\\n)(?:' + nm + '|this creature|~) isn\'?t legendary if it\'?s a token\\.?(?:\\n|$)', 'i').test(String(def.faceText || def.text || ''));
   Object.defineProperty(def, '_nlt', { value: v, writable: true, configurable: true, enumerable: false }); return v;
 }
-module.exports = { lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { creatureManaOf, lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
