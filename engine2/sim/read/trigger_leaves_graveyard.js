@@ -33,6 +33,9 @@ function readHead(text) {
     if (/are put into exile/.test(h) && !rd.some) return { unread: h };
     return Object.defineProperty(rd, 'head', { value: h, enumerable: false });
   }
+  // T326 (Golgari Brownscale): "When this card is put into your hand from your graveyard": this card only, to its owner's hand
+  // (Game#move queues it: the card is the source from its new zone)
+  if (/^this card is put into your hand from your graveyard$/.test(h) && /^when /.test(l)) return Object.defineProperty({ whose: 'you', types: null, some: false, self: true, to: 'hand' }, 'head', { value: h, enumerable: false });
   return { unread: h };
 }
 function read(rec, def) {
@@ -59,6 +62,7 @@ function fits(G, rd, evt, src) {
   if (rd.whose === 'you' ? evt.controller === 'opp' : evt.controller !== 'opp') return false;
   if (rd.types && !rd.types.some(t => o.def.types.has(t))) return false;
   if (rd.to && evt.to !== rd.to) return false;
+  if (rd.self && o !== src) return false;   // (T326: this card only)
   if (rd.during === 'your_turn' && G.table && G.table.active !== G) return false;
   return true;
 }
@@ -66,6 +70,7 @@ function fits(G, rd, evt, src) {
 function synth(g, src, rec) {
   const rd = read(rec, src.def);
   if (rd.unread) return null;
+  if (rd.self) return null;   // (T326: the card's own move to its hand; Game#move queues that one itself)
   const h = rd.whose === 'opp' ? ((g.opps.find(p => p.game && !p.game.eliminated) || {}).game || null) : g;
   if (!h) return null;
   const pool = h.you.graveyard.concat(h.you.library);

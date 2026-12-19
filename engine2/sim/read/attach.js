@@ -148,6 +148,9 @@ function readWords(s, def, a) {
   // T326 day A (Gryff's Boon): "… attached to target creature": the return's own target (read/reanimate.js rd.attachedTo; chosen by
   // effects.js gyReturn 'self' as the ability is put on the stack)
   if (/^(?:return this card from your graveyard to the battlefield )?attached to target creature\.?$/.test(s) && a && (a.effects || []).some(x => { if (!x || x.op !== 'return_from_gy') return false; const r = require('./reanimate').readIn(x, a, def); return !!r && r.attachedTo === 'target creature' && r.form === 'self'; })) return { form: 'role', may: false };
+  // T326 (Vengeful Strangler): "… transformed under your control attached to target creature or planeswalker an opponent controls":
+  // the return's own target (read/reanimate.js rd.attachedTo 'target'; chosen by effects.js gyReturn 'evt' as the trigger goes on the stack)
+  if (/^attached to target (?:creature or planeswalker|creature|planeswalker) an opponent controls$/.test(s) && a && require('./reanimate').dfcAttachTarget(a) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; const r = require('./reanimate').readIn(x, a, def); return !!r && r.attachedTo === 'target'; })) return { form: 'role', may: false };
   // T220: "… attached to a creature you control" split off a return that reads it (read/reanimate.js rd.attachedTo; One Last Job)
   if (/^attached to a creature you control$/.test(s) && a && reRider(a, 'a creature you control', def)) return { form: 'role', may: false };
   if (/^attached to that creature$/.test(s) && a && /\bto the battlefield attached to that creature\b/.test(lc(a.text)) && (a.effects || []).some(x => x && x.op === 'reanimate' && /attached to that creature/i.test(x.text || ''))) return { form: 'role', may: false };

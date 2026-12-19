@@ -253,6 +253,12 @@ function classify(e, rd, w0, at, def, a, own) {
   // player's choice. They can't be regenerated.": the piles and the destroy (effects.js destroy 'pile_destroy'; the separate before
   // it is read 'by' it, read/choose.js)
   if (/^destroy all creatures in the pile of that player'?s choice(?:\. they can'?t be regenerated)?$/.test(w) && PILE_DESTROY.test(lc(at || ''))) return set('pile_destroy', { noRegen: /can'?t be regenerated/.test(lc(at || '')) });
+  // T326 (Total War): "Whenever a player attacks with one or more creatures, destroy all untapped non-Wall creatures that player
+  // controls that didn't attack, except for creatures the player hasn't controlled continuously since the beginning of the turn":
+  // the attacking player's (the active player's) untapped creatures not attacking, not of that subtype, under their control since
+  // their turn began (not summoning sick) (effects.js destroy 'non_attackers')
+  { const tw = /^destroy all untapped non-([a-z]+) creatures that player controls that didn'?t attack, except for creatures the player hasn'?t controlled continuously since the beginning of the turn$/.exec(w);
+    if (tw && a && a.trigger && a.trigger.event === 'attack' && /^whenever a player attacks with one or more creatures, /.test(at) && subs().has(tw[1])) return set('non_attackers', { exceptSub: tw[1], targets: false }); }
   // "… Destroy all creatures except creatures chosen this way" (the choose op sets ctx.spared)
   if (/\bexcept creatures chosen this way\b/.test(w + ' ' + lc(f.text))) return set('except_chosen');
   // T326 (Valiant Endeavor): "Roll two d6 and choose one result. Destroy each creature with power greater than or equal to that result":

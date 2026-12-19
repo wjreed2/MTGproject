@@ -40,6 +40,8 @@ function vsOf(w) {
   let up = false, same = false;
   w = w.replace(/ with the same mana value$/, () => { same = true; return ''; });   // T326 batch 11 (Boxing Ring): the fighter's mana value (effects.js fight)
   if (same) { const v = vsOf(w); return v ? Object.assign(v, { sameMv: true }) : null; }
+  // T326 (The Curse of Fenric): "another target creature named Fenric": only a creature with that name now (effects.js fight)
+  { const nm = /^((?:up to one )?(?:another|other) target creature) named ([a-z][a-z' -]*)$/.exec(w); if (nm) { const v = vsOf(nm[1]); return v ? Object.assign(v, { vsNamed: nm[2] }) : null; } }
   // T326 (Ulrich, Uncontested Alpha): "target non-Werewolf creature you don't control": that creature type excluded (effects.js fight)
   { const nm = /^(up to one )?target non-([a-z]+) creature\b(.*)$/.exec(w); if (nm && !/^(?:token|legendary|artifact|enchantment|land)$/.test(nm[2])) { const v = vsOf((nm[1] || '') + 'target creature' + nm[3]); return v ? Object.assign(v, { notSub: nm[2] }) : null; } }
   w = w.replace(/^up to one /, () => { up = true; return ''; }).replace(/^(?:up to one )?other target/, 'other target');
@@ -101,6 +103,8 @@ function readWords(s) {
   // T326 (Tovolar's Packleader): "Another target Wolf or Werewolf you control fights target creature you don't control": not the source
   else if ((m = /^another target ((?:[a-z]+ )*?)(?:creature )?you control$/.exec(head))) { who = 'target_own'; ownWords = m[1].trim() || null; return Object.assign({ who, mutual: 'fight', may, otherOwn: true }, ownWords ? { ownWords } : {}, v); }
   else if (/^target creature$/.test(head) && v.vs === 'other') { who = 'target_any'; }
+  // T326 (The Curse of Fenric): "target Mutant fights another target creature …": a creature of that type, anyone's
+  else if ((m = /^target ([a-z]+)$/.exec(head)) && v.vs === 'other' && new Set(require('../subtypes.json')).has(m[1])) { who = 'target_any'; ownWords = m[1]; }
   if (!who) return null;
   return Object.assign({ who, mutual: 'fight', may }, ownWords ? { ownWords } : {}, v);
 }
