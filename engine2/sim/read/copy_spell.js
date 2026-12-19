@@ -115,6 +115,11 @@ function classify(e, rd, w0, a, def) {
   // targets for the copy.": one delayed trigger for the rest of the turn, used once (603.7c; effects.js form 'next_kind')
   { const nk = /^when you next activate an? (exhaust|boast|loyalty) ability( that isn't a mana ability)? this turn, copy it\. you may choose new targets for the copy$/.exec(w);
     if (nk) return set('next_kind', { kind: nk[1], noMana: !!nk[2], newTargets: 'may' }); }
+  // T326 (Dynaheir, Invoker Adept): "{T}: When you next activate an ability that isn't a mana ability this turn by spending four or
+  // more mana to activate it, copy that ability. You may choose new targets for the copy.": the same delayed trigger, any kind, heard
+  // only when that much mana paid for it (read/trigger_activates_ability.js minSpent); the data's condition is its head
+  { const ns = /(?:^|: )when you next activate an ability that isn't a mana ability this turn by spending (one|two|three|four|five|six|seven|eight) or more mana to activate it, copy that ability\. you may choose new targets for the copy\.?$/.exec(at.trim());
+    if (ns && (/^copy that ability\b/.test(w) || /^when you next activate\b/.test(w))) return set('next_kind', { kind: null, noMana: true, minSpent: ns[1], newTargets: 'may', condRead: !!e.condition }); }
   // T326 (Dig Up the Body): the data filed the Casualty line, reminder and all, as a branch of the spell's own ability with a
   // wordless copy under it: casualty's (def.casualty: Game#castable / cast copy the spell), never a copy of this ability's own
   if (!w && !lc(e.text).trim() && def && def.casualty && /^casualty (?:\d+|x)\b/.test(lc(a && a.text).trim())) return set('by', { by: 'casualty' });

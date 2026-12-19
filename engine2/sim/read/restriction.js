@@ -863,6 +863,9 @@ function onceOf(e, a, at, t, def) {
   if (k === 'cant_activate' && e.target && e.target.who === 'target_player' && /\b(?:target|that) player can'?t activate abilities that aren'?t mana abilities\b/.test(lc(at))
     && (e.duration === 'eot' || /\buntil end of turn\b|\bthis turn\b/.test(lc(at))) && !/\buntil (?:your|their) next turn\b/.test(lc(at))) return { form: 'act_ban', nonmana: true };
   // P54f: a combat permission until end of turn (or for as long as the effect says): defender_ok / by_toughness on what it names.
+  // T326 (Dynaheir, Invoker Adept): "You may activate abilities of other creatures you control as though those creatures had haste."
+  // (Game#_hasteActs: a permission, not a restriction; "other": never this creature's own)
+  if ((k === 'other' || !k) && /^you may activate abilities of (?:other )?creatures you control as though those creatures had haste\.?$/.test(lc(at).trim())) return { form: 'by', by: 'haste_abilities' };
   // Backup's own line is the backup keyword's (read/keyword.js grants it), not a second grant.
   // (T326: "… can't be blocked this turn except by Vehicles or by creatures with haste" (Fast // Furious): blim:only, the same help)
   if ((k === 'other' || !k) && kwsFor(e, { text: at }) && kwsFor(e, { text: at }).every(x => /^blim:(?:max_n|only):/.test(x))) return { form: 'kw', harm: false };

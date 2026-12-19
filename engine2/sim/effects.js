@@ -8844,11 +8844,13 @@ const OPS = {
     // turn, copy it": a delayed trigger for the rest of the turn, used once (603.7c), heard on its controller's activations of that kind
     if (rd.form === 'next_kind') {
       if (ctx.announcing) return false;
-      const text = `Whenever you activate ${/^[aeiou]/.test(rd.kind) ? 'an' : 'a'} ${rd.kind} ability${rd.noMana ? " that isn't a mana ability" : ''}, copy that ability. You may choose new targets for the copy.`;
+      // (T326 Dynaheir: kind null, rd.minSpent: "an ability that isn't a mana ability by spending four or more mana to activate it")
+      const kindW = rd.kind ? `${/^[aeiou]/.test(rd.kind) ? 'an' : 'a'} ${rd.kind} ability` : 'an ability';
+      const text = `Whenever you activate ${kindW}${rd.noMana ? " that isn't a mana ability" : ''}${rd.minSpent ? ` by spending ${rd.minSpent} or more mana to activate it` : ''}, copy that ability. You may choose new targets for the copy.`;
       const eff = { op: 'copy_spell', target: { who: 'you' }, text: 'Copy that ability. You may choose new targets for the copy.' };
-      const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot', trigger: { a: { kind: 'triggered', trigger: { event: 'activates_ability', subject: { text: rd.kind + ' ability' }, controller_scope: 'you' }, effects: [eff], text } } }, null);
+      const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot', trigger: { a: { kind: 'triggered', trigger: { event: 'activates_ability', subject: { text: rd.kind ? rd.kind + ' ability' : 'ability' }, controller_scope: 'you' }, effects: [eff], text } } }, null);
       em.obj.def.triggers[0].once = true;
-      g.note(`    the next ${rd.kind} ability activated this turn is copied`);
+      g.note(`    the next ${rd.kind ? rd.kind + ' ' : ''}ability activated this turn${rd.minSpent ? ' with ' + rd.minSpent + ' or more mana' : ''} is copied`);
       return true;
     }
     // T321: "copy the next loyalty ability you activate this turn when you activate it" (Jaya's Phoenix, form 'next_loyalty'): a

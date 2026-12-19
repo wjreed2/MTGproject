@@ -765,7 +765,7 @@ class Game {
         if (/^start your engines!?$/i.test(String(rec.a.text || '').trim())) continue;
         if (/each player may play an additional land (?:on|during) each of their turns/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // Game#landPlays   // speed: Game#move (as it enters) and #damageOpp
         if (/creature cards in your graveyard have sneak|cast creature spells from your graveyard using their sneak abilities/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // Ninja Teen: Game#ninjutsuOptions
-        if (/^you may activate abilities of creatures you control as though those creatures had haste\.?$/i.test(String(e.text || rec.a.text || '').trim())) continue;   // canTapForCost
+        if (/^you may activate abilities of (?:other )?creatures you control as though those creatures had haste\.?$/i.test(String(e.text || rec.a.text || '').trim())) continue;   // canTapForCost
         if (/assigns combat damage equal to its toughness rather than its power|can attack as though they didn'?t have defender/i.test(String(e.text || rec.a.text || ''))) continue;   // combatPower, defenderMayAttack
         if (/^\s*start your engines!?\s*(start your engines!?\s*)?$|has all activated abilities of all [a-z]+ cards in (your graveyard|all graveyards)|if (?:this card|[^.]*?) is in your opening hand[^.]*you may begin the game with|enchanted permanent is a colou?rless land with|^\{t\}: add \{c\}$|as you cascade, you may put a land card|nonland permanent cards in your graveyard have retrace|nonartifact spells you cast have improvise|choose a background|^partner with\b/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // pilot castOptions / castable; deck-building
         if (/^(choose a background|partner with [^.]+|partner)\.?$/i.test(String(e.text || rec.a.text || '').replace(/\s*\(.*$/, '').trim())) continue;   // deck-building, nothing in play
@@ -5804,7 +5804,7 @@ class Game {
   // A land on the battlefield, counting nontoken creatures under Ashaya's "are Forest lands" static.
   isLandObj(o) { return o.def.isLand || (!o.isToken && o.def.isCreature && o.zone === 'battlefield' && !!this.rules().creatureForests); }
   landCount() { return this.bf.filter(o => this.isLandObj(o)).length; }
-  canTapForCost(obj) { return !obj.tapped && (!obj.def.isCreature || !obj.sick || this.hasKw(obj, 'haste') || this._hasteActs()); }
+  canTapForCost(obj) { return !obj.tapped && (!obj.def.isCreature || !obj.sick || this.hasKw(obj, 'haste') || this._hasteActs(obj)); }
   /** The combat damage a creature assigns: its power, or its toughness under "Each creature you control assigns combat damage equal to its toughness rather than its power" (Felothar, Doran). */
   combatPower(o) {
     if (o.noCombatDmg && o.noCombatDmg === this.dmgKey()) return 0;               // "assigns no combat damage this turn"
@@ -5832,7 +5832,12 @@ class Game {
   noMaxHand() { return this._rdFlag('noMaxHand') || this.grants('grantNoMax').some(k => k.src.attachedTo && !k.src.neutered && this.bf.includes(k.src.attachedTo)) || !!this.noMaxGame || (this.noMaxUntil != null && (this.turnSeq || 0) <= this.noMaxUntil) || (this.emblems || []).some(em => RS.emblemNoMax(em.text)) || (this.table ? this.table.games.filter(h => !h.eliminated) : [this]).some(h => h._rdFlag('noMaxHandAll')); }   // "Players have no maximum hand size": any player's permanent
   _rulesText(key, re, own) { const c = this._refresh(); if (c[key] == null) c[key] = this.bf.some(o => { const d = o.def; d._rt = d._rt || {}; if (d._rt[key] == null) d._rt[key] = re.test(own ? String(d.text || '').replace(/["“][^"”]*["”]/g, '') : (d.text || '')); return d._rt[key]; }); return c[key]; }
   /** "You may activate abilities of creatures you control as though those creatures had haste" (Shang-Chi, Tyvar). */
-  _hasteActs() { const c = this._refresh(); if (c.hasteActs == null) c.hasteActs = this.bf.some(o => (o.def._hasteAct != null ? o.def._hasteAct : (o.def._hasteAct = /you may activate abilities of creatures you control as though those creatures had haste/i.test(o.def.text || '')))); return c.hasteActs; }
+  //  T326 (Dynaheir, Invoker Adept): "… of other creatures you control …": every creature but that source.
+  _hasteActs(obj) {
+    const c = this._refresh();
+    if (c.hasteActs == null) c.hasteActs = this.bf.filter(o => { if (o.def._hasteAct == null) { const m = /you may activate abilities of (other )?creatures you control as though those creatures had haste/i.exec(o.def.text || ''); o.def._hasteAct = m ? (m[1] ? 'other' : 'all') : false; } return !!o.def._hasteAct; });
+    return c.hasteActs.some(o => o.def._hasteAct === 'all' || o !== obj);
+  }
   /**
    * Mana rules on every seat's permanents (cards.js manaBonus: Utopia Sprawl, Mirari's Wake, Mana Flare, Crypt Ghast, Vorinclex),
    * as [{ src, home, sp }], with a signature so a seat's mana sources are worked out again when one of them changes.
@@ -6045,7 +6050,7 @@ class Game {
         // creature waits out summoning sickness (302.6), as Game#activate's untap_self
         const untapQ = plain && !cost.tap && cost.untap_symbol;
         if (untapQ) {
-          if (!obj.tapped || (this.isCreature(obj) && obj.sick && !this.hasKw(obj, 'haste') && !this._hasteActs())) continue;
+          if (!obj.tapped || (this.isCreature(obj) && obj.sick && !this.hasKw(obj, 'haste') && !this._hasteActs(obj))) continue;
           extra = () => { obj.tapped = false; this.dirty(); this.untappedNow([obj]); this.note(`    ${d.name}: untaps ({Q}) for mana`); };
         }
         // T326 (Vessel of Volatility): "{1}{R}, Sacrifice this enchantment: Add {R}{R}{R}{R}": no {T}, a mana input, the source
@@ -9084,7 +9089,7 @@ class Game {
       }
       case 'untap_self':
         // {Q} (107.6): untap this permanent as a cost. It must be tapped; a creature's {Q} waits out summoning sickness like {T} (302.6).
-        if (!obj.tapped || (this.isCreature(obj) && obj.sick && !this.hasKw(obj, 'haste') && !this._hasteActs())) return null;
+        if (!obj.tapped || (this.isCreature(obj) && obj.sick && !this.hasKw(obj, 'haste') && !this._hasteActs(obj))) return null;
         X({ untapSelf: true });
         break;
       default: this.skip(obj.def.name, 'ability cost not modelled: ' + p.k); return null;
@@ -9535,7 +9540,7 @@ class Game {
       this.flush();
       return;
     }
-    this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a, info.plan && info.plan.paidAbil);   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
+    this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a, info.plan && info.plan.paidAbil, spent);   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
     const avoidNow = ex && ex.abTax && !ex.abTax.paid ? ex.abTax.fits : null;   // T188 (Kopala): not paid, those may not be targeted
     if (avoidNow) obj.abTargetAvoid = avoidNow;
     try {
@@ -10057,7 +10062,7 @@ class Game {
   }
   /** P31f: an ability was activated (read/trigger_activates_ability.js): its source, its kind, a mana ability, {T} in its cost;
    *  T342: paidAbil, the mana abilities whose mana paid for it (Game#pay plan.paidAbil). */
-  actEvent(obj, kind, a, paidAbil) {
+  actEvent(obj, kind, a, paidAbil, spent) {
     const effs = (a && a.effects) || [];
     // T326 (Neerdiv, Devious Diver): "whenever you … activate an ability of a card in your graveyard" (read/trigger_cast_spell.js gyAct)
     if (obj && (obj.zone === 'graveyard' || this._actGy === obj)) for (const o of this.bf) if (o.zone === 'battlefield' && !o.phasedOut) for (const rec of o.def.triggers || []) {
@@ -10066,7 +10071,7 @@ class Game {
       if (r && r.gyAct && !r.unread) this.queue.push({ src: o, rec, evt: { obj, controller: 'you', event: 'activates_ability' } });
     }
     this._actGy = null;
-    this.emit('activates_ability', { obj, kind: kind || null, mana: effs.length > 0 && effs.every(e => e.op === 'add_mana'), tap: !!(a && a.cost && a.cost.tap), xCost: !!(a && a.cost && /\{X\}/i.test(String(a.cost.mana || ''))), controller: 'you', paidAbil: paidAbil || [] });
+    this.emit('activates_ability', { obj, kind: kind || null, mana: effs.length > 0 && effs.every(e => e.op === 'add_mana'), tap: !!(a && a.cost && a.cost.tap), xCost: !!(a && a.cost && /\{X\}/i.test(String(a.cost.mana || ''))), controller: 'you', paidAbil: paidAbil || [], spent: spent || 0 });   // (T326 spent: the mana paid to activate it, Dynaheir)
   }
   /**
    * T342: a mana ability whose mana sets off a trigger as it is spent ("{1}{U}, {T}, Exile seven cards from your graveyard: Add

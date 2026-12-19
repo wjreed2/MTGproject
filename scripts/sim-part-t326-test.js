@@ -22681,5 +22681,31 @@ row("Judgment of Alexander: Gray Ogre and Hill Giant deal me combat damage: no d
   check('Hill Giant was dealt 2', hg.zone === 'graveyard' || (hg.damage | 0) === 2 || H.log(/Grizzly Bears deals 2 damage to Hill Giant/, 12).length === 1, [hg.zone, hg.damage]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Dynaheir, Invoker Adept: "You may activate abilities of other creatures you control as though those creatures had haste. {T}: When
+// you next activate an ability that isn't a mana ability this turn by spending four or more mana to activate it, copy that ability."
+// (read/restriction.js by haste_abilities, Game#_hasteActs other; read/copy_spell.js next_kind minSpent, Game#actEvent evt.spent))
+console.log("Dynaheir, Invoker Adept: other creatures tap as though they had haste; the next 4-mana ability is copied, a 3-mana one is not");
+row("Dynaheir: a Prodigal Sorcerer that just came in can tap for its ability; without Dynaheir it cannot", () => {
+  const H = mk({ me: ['Dynaheir, Invoker Adept', 'Prodigal Sorcerer'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ps = H.put('me:Prodigal Sorcerer'); ps.sick = true; H.settle();
+  check('sick Sorcerer cannot tap alone', g.canTapForCost(ps) === false, [ps.sick]);
+  const dy = H.put('me:Dynaheir, Invoker Adept'); dy.sick = true; H.settle();
+  check('with Dynaheir it can', g.canTapForCost(ps) === true, [ps.sick]);
+  check('not Dynaheir by its own line (its haste is its keyword)', g._hasteActs(dy) === false);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Dynaheir: tap it, then Rod of Ruin (3 mana) is not copied; Jayemdae Tome (4 mana) is: two cards drawn", () => {
+  const H = mk({ me: ['Dynaheir, Invoker Adept', 'Rod of Ruin', 'Jayemdae Tome', 'Island', 'Island', 'Island', 'Island', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const dy = H.put('me:Dynaheir, Invoker Adept'); const rod = H.put('me:Rod of Ruin'); const tome = H.put('me:Jayemdae Tome'); H.settle();
+  H.activate('me:Dynaheir, Invoker Adept', 0, { keepTurn: true }); H.settle();
+  check('Dynaheir tapped', dy.tapped === true);
+  const l0 = o.you.life;
+  H.activate('me:Rod of Ruin', 0, { keepTurn: true, pool: ['C', 'C', 'C'], aim: 'player:' + o.seat }); H.settle();
+  check('Rod dealt 1, not copied', o.you.life === l0 - 1, [l0, o.you.life, H.log(/Rod|cop/i, 8)]);
+  const h0 = g.you.hand.length;
+  H.activate('me:Jayemdae Tome', 0, { keepTurn: true, pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  check('Tome copied: two cards drawn', g.you.hand.length === h0 + 2, [h0, g.you.hand.length, H.log(/Tome|cop/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
