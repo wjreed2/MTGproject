@@ -4836,6 +4836,26 @@ const OPS = {
         }
         // T326 (Domineering Will): target player gains control of up to N target creatures until end of turn. The AI gives them
         // to itself (an opponent's best nonattacking creatures: blockers in its opponent's combat, attackers in its own)
+        // e2 (Coveted Falcon): "target opponent gains control of any number of target permanents you control": the AI hands over its
+        // noncreature tokens (a Treasure, a Clue: a card each for the draw after it, ctx.givenWay); the person picks
+        if (rd.of === 'targets' && rd.to === 'target_opp' && rd.mine) {
+          const fit = o => o.zone === 'battlefield' && (o.home || g) === g && legalTo(o);
+          if (ctx.announcing) chosenPlayer(g, e, ctx, () => (g.targetOpp() ? { opp: g.targetOpp() } : null));
+          const pk0 = ctx.tpPick && ctx.tpPick.get(e), to = pk0 && pk0.opp && !pk0.opp.dead ? pk0.opp.game : null;
+          const picks = chosen(g, e, ctx, () => { const all = g.bf.filter(fit);
+            if (g.isHuman && g.pilot.chooseOwnTargets) return (g.pilot.chooseOwnTargets(g, all, all.length, { op: 'give', optional: true, src }) || []).filter(o => all.includes(o));
+            return all.filter(o => o.isToken && !g.isCreature(o) && o !== src); });
+          if (ctx.announcing) return false;
+          ctx.givenWay = 0;
+          if (!to || to.eliminated || !pk0 || !playerLegal(g, pk0, src)) return false;
+          ctx.last = [];
+          for (const o of picks) {
+            if (!fit(o)) { g.note(`    ${o.def.name} is no longer a legal target`); continue; }   // 608.2b
+            const n = to.takeControl(o, {}); if (n) { ctx.last.push(n); ctx.givenWay++; }
+          }
+          if (ctx.last.length) T.settle();
+          return ctx.last.length > 0;
+        }
         if (rd.of === 'targets' && rd.to === 'target_player') {
           const fit = o => o.zone === 'battlefield' && nounOk(o) && legalTo(o) && !(rd.nonAttacking && o.attacking);
           if (ctx.announcing) chosenPlayer(g, e, ctx, () => ({ self: true }));
@@ -5163,7 +5183,7 @@ const OPS = {
         // P25b: "that player controls": the player the ability names (the trigger's player, else the one chosen before)
         const dfd = rd.whose === 'defending' ? ((ctx.evt && ctx.evt.obj && ctx.evt.obj.defending && ctx.evt.obj.defending.game) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || null)
           : rd.whose === 'that' ? ((ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp.game) || (g.thatOpp && !g.thatOpp.dead && g.thatOpp.game) || null) : null;
-        const cands = pool.filter(o => o.zone === 'battlefield' && (!rd.other || o !== src) && (rd.whose !== 'defending' && rd.whose !== 'that' || (!!dfd && (o.home || g) === dfd)) && nounOk(o) && legalTo(o));
+        const cands = pool.filter(o => o.zone === 'battlefield' && (!rd.other || o !== src) && (!rd.ownNot || (!!o.stolen && o.stolen.from === g)) && (rd.whose !== 'defending' && rd.whose !== 'that' || (!!dfd && (o.home || g) === dfd)) && nounOk(o) && legalTo(o));
         // how many: a number, X as paid, any number of
         // (T326 batch K, Harness by Force: strive, "any number of target creatures": the targets paid for, Game#castable strive)
         const N = rd.n === 'x' ? Math.max(0, +(ctx.x != null ? ctx.x : g._runX != null ? g._runX : (src && src.xPaid) || 0) || 0) : (rd.n == null || rd.n === Infinity) && src && src.striveTargets && !(e.target && e.target.n_targets) ? Math.min(src.striveTargets, cands.length) : rd.n === Infinity || rd.n == null && rd.ftext ? cands.length : rd.n || 1;

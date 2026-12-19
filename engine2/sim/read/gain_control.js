@@ -235,6 +235,9 @@ function readWords0(s0, at, def) {
   // T217: "Target player other than this artifact's owner gains control of it" (Crown of Doom): any player but its owner (you
   // too, when you control it and don't own it), chosen as it goes on the stack
   if (/^target player other than (?:this (?:artifact|creature|permanent)'s|~'s|its) owner gains control of (?:it|~|this (?:artifact|creature|permanent))$/.test(s)) return { form: 'give', to: 'target_nonowner', of: 'self', dur: 'perm' };
+  // e2 (Coveted Falcon): "target opponent gains control of any number of target permanents you control" (then "Draw a card for each
+  // one they gained control of this way": ctx.givenWay)
+  if (/^target opponent gains control of any number of target permanents you control$/.test(s)) return { form: 'give', to: 'target_opp', of: 'targets', n: Infinity, upTo: true, noun: 'permanent', mine: true, ownQual: true, dur: 'perm' };
   // T326: "Target player gains control of up to three target nonattacking creatures until end of turn" (Domineering Will): any
   // player (you too) and up to N creatures, both chosen as it goes on the stack (effects.js gain_control give 'targets')
   if ((m = /^target player gains control of up to (one|two|three|four|five) target (nonattacking )?creatures? until end of turn$/.exec(s))) return { form: 'give', to: 'target_player', of: 'targets', n: num(m[1]), upTo: true, noun: 'creature', nonAttacking: !!m[2], ownQual: true, dur: 'eot' };   // (ownQual: the handler reads "nonattacking" itself)
@@ -305,8 +308,10 @@ function readWords0(s0, at, def) {
   // T326 (The Super Hero Civil War): "up to two target creatures with total mana value 6 or less": the targets' sum (effects.js)
   let totalMv = null;
   if (/^gain control of up to (?:two|three) target /.test(s)) s = s.replace(/ with total mana value (\d+) or less$/, (w, n) => { totalMv = +n; return ''; });
-  if ((m = /^gain control of (?:(up to) )?(one|two|three|x|\d+ )?\s*(?:another )?target ([a-z ]+?)(?: (an opponent controls|you don't control|target opponent controls|that player controls|defending player controls))?$/.exec(s))) {
+  if ((m = /^gain control of (?:(up to) )?(one|two|three|x|\d+ )?\s*(?:another )?target ([a-z ]+?)(?: (an opponent controls|you don't control|target opponent controls|that player controls|defending player controls|you own but don't control))?$/.exec(s))) {
     const noun = m[3].replace(/s$/, '');
+    // e2 (Coveted Falcon): "target permanent you own but don't control": one taken from you (effects.js ownNot, Game#ownerSeat)
+    if (m[4] === "you own but don't control") return { form: 'target', dur: d.dur, whose: 'opp', n: 1, upTo: false, untap, haste, may, noun, other: false, ownNot: true };
     const whose = !m[4] ? 'any' : m[4] === 'target opponent controls' ? 'target_opp' : m[4] === 'defending player controls' ? 'defending' : m[4] === 'that player controls' ? null : 'opp';
     if (whose && !(m[2] && m[2].trim() === 'x') && new RegExp('^(?:non(?:land|creature|token) |tapped |untapped |legendary |nonlegendary )*' + PERM + '$').test(noun))
       return Object.assign({ form: 'target', dur: d.dur, whose, n: m[2] ? num(m[2].trim()) : 1, upTo: !!m[1], untap, haste, may, noun, other: /another target/.test(s) }, qual ? { qual } : {}, totalMv != null ? { totalMv } : {});

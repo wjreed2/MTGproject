@@ -6687,6 +6687,33 @@ row('Yurlok of Scorch Thrash', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Coveted Falcon: attacks: gain control of target permanent you own but don't control; turned face up: target opponent gains control of any number of target permanents you control, draw a card for each");
+row('Coveted Falcon', () => {
+  const H = mk({ me: ['Coveted Falcon', 'Coveted Falcon', 'Hill Giant', 'Gray Ogre', 'Island', 'Island', 'Island', 'Island', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const hg = H.put('me:Hill Giant'); H.settle();
+  const st = o.takeControl(hg, {}); H.settle();
+  check('op has taken my Hill Giant', !!st && st.zone === 'battlefield' && o.bf.includes(st), [!!st, st && st.zone]);
+  const cf = H.put('me:Coveted Falcon'); H.settle(); cf.sick = false;
+  H.turn('me', { attack: [['me:Coveted Falcon', 'op']] });
+  const back = g.bf.find(x => x.def.name === 'Hill Giant');
+  check('the Falcon attacks: I gain control of the Hill Giant again (I own it, op controlled it)', !!back && !o.bf.some(x => x.def.name === 'Hill Giant'), [g.bf.map(x => x.def.name), o.bf.map(x => x.def.name), H.log(/control|Falcon/, 6)]);
+  H.turn('op'); H.turn('op2');
+  const go = H.put('me:Gray Ogre'); H.settle();
+  const cf2 = H.find('me:Coveted Falcon', ['library', 'hand']); g.move(cf2, 'hand');
+  const fdc = H.cast('me:Coveted Falcon', { mode: 'facedown', pool: ['C', 'C', 'C'] }); H.settle();
+  const fd = g.bf.find(x => x.faceDown && x.faceDown.def && x.faceDown.def.name === 'Coveted Falcon');
+  check('cast face down for its disguise', !!fd, [!!fdc, g.bf.map(x => x.def.name), H.log(/./, 4)]);
+  g.pilot.chooseOwnTargets = (gg, cands, n, opt) => (opt && opt.op === 'give') ? cands.filter(x => x === go) : cands.slice(0, n);
+  g.isHuman = true;
+  const hand0 = g.you.hand.length;
+  if (fd) { g.turnFaceUp(fd, 'disguise'); H.settle(); }
+  g.isHuman = false;
+  const opGo = o.bf.find(x => x.def.name === 'Gray Ogre') || H.G('op2').bf.find(x => x.def.name === 'Gray Ogre');
+  check('turned face up: an opponent gains control of the Gray Ogre I picked; I draw one card', !!opGo && !g.bf.some(x => x.def.name === 'Gray Ogre') && g.you.hand.length === hand0 + 1, [!!opGo, g.you.hand.length - hand0, H.log(/control|draw|Falcon/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -384,7 +384,9 @@ function family(s) {
   // ("other attacking creatures": T22's reading below, other than the source)
   if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness) among ()attacking creatures$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: 'attacking creatures', attacking: true };
   // T6: 'for each card drawn this way' (Struggle for Project Purity, Ancient Excavation): the cards the draw before it drew (ctx.drawnWay)
-  if (/^(?:for )?each cards? drawn this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };   // (T326: "each card drawn this way", Messenger Jays' discard)
+  if (/^(?:for )?each cards? drawn this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };
+  // e2 (Coveted Falcon): "for each one they gained control of this way": the permanents the give before it handed over (ctx.givenWay)
+  if (/^(?:for )?each one they gained control of this way$/.test(s)) return { what: 'count', count: 'step', step: 'given' };   // (T326: "each card drawn this way", Messenger Jays' discard)
   // T26: 'the number of cards in your library' (Enter the Infinite, Thassa's Oracle): counted as the effect resolves
   if (/^the number of cards in your library$/.test(s)) return { what: 'count', count: 'libYou', t26: true };
   // T26: 'for each {S} spent to cast this spell' (Search for Glory, Tundra Fumarole): the mana from snow sources spent on it

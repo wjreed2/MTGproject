@@ -87,6 +87,9 @@ function interpretText(text) {
     // cards: effects.js play_from_zone pool 'revealed'), not a qualifier of each card
     eat(/\bfrom among (?:them|those cards)$/g, () => true);
     eat(/\byou (?:both )?own and control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) === me && !o.stolen; });
+    // e2 (Coveted Falcon): "target permanent you own but don't control": another player controls it, taken from the source's
+    // controller (Game#takeControl marks o.stolen.from; Game#ownerSeat)
+    eat(/\byou own but don'?t control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) !== me && !!o.stolen && o.stolen.from === me; });
     // T194: "creatures enchanted player controls" (Curse of Death's Hold, Overwhelming Splendor): controlled by the player the
     // source Aura enchants (Game obj.enchantsPlayer, 303.4); an Aura enchanting no player matches nothing
     eat(/\benchanted player controls\b/g, (g, o, src) => !!(src && src.enchantsPlayer) && (o.home || g) === src.enchantsPlayer);
@@ -1597,6 +1600,7 @@ function ownAmount(g, r, ctx) {
   }
   // T6: 'for each card drawn this way': what the draw before it drew (effects.js drawOp ctx.drawnWay); no draw ran: none
   if (r.what === 'count' && r.count === 'step' && r.step === 'drawn') return ctx && ctx.drawnWay != null ? ctx.drawnWay : 0;
+  if (r.what === 'count' && r.count === 'step' && r.step === 'given') return ctx && ctx.givenWay != null ? ctx.givenWay : 0;   // e2 (Coveted Falcon)
   if (r.what === 'count' && r.count === 'step' && r.step === 'phased') return ctx && ctx.phasedWay ? ctx.phasedWay.length : 0;   // e2 (Out of Time)
   // T326 (Glamdring: "cost {X} less, where X is equipped creature's power"): the source's host as it is (as it last existed if
   // it has left, 608.2h); an Equipment / Aura attached to nothing: 0
