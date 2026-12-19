@@ -2635,6 +2635,19 @@ function millOp(g, e, ctx) {
   if (rd.unread) return skip(g, ctx, 'mill not read: ' + rd.unread);
   if (rd.who === 'target_players' && ctx.announcing) { announceTargetPlayers(g, e, ctx, rd); return false; }
   if (ctx.announcing || rd.form === 'replace' || rd.form === 'by') return false;     // (a replacement: Game#mill applies def.rdMillRep; dredge: Game#draw)
+  // T326 (The Tale of Tamiyo, read/mill.js repeatShare): mill two; while the two milled share a card type, draw a card and again
+  if (rd.repeatShare) {
+    const one = Object.assign({}, rd); delete one.repeatShare;
+    const e1 = Object.assign({}, e); Object.defineProperty(e1, 'rd', { value: one, enumerable: false, configurable: true, writable: true });
+    let any = false;
+    for (let k = 0; k < 200 && !g.over; k++) {
+      ctx.milled = null; any = millOp(g, e1, ctx) || any;
+      const ms = ctx.milled || [];
+      if (!(ms.length === 2 && [...ms[0].def.types].some(t => ms[1].def.types.has(t)))) break;
+      g.note('    the two milled cards share a card type: draws a card and repeats'); g.draw(1, { src: ctx.src });
+    }
+    return any;
+  }
   if (rd.kicked && !!(ctx.src && ctx.src.kicked > 0) !== (rd.kicked === 'only')) return false;   // Maddening Cacophony
   if (rd.form === 'repeat_land') {
     // reveal the top card; while it is a land, into the graveyard and again (Countryside Crusher)
@@ -3235,6 +3248,15 @@ const OPS = {
       const c = ctx.untilHit;
       if (!c) return skip(g, ctx, 'bounce: no card exiled to put into the hand: ' + (rd.words || ''));
       if (c.zone !== 'exile' || !g.you.exile.includes(c)) return false;
+      g.move(c, 'hand'); g.note(`    into the hand: ${c.def.name}`); ctx.last = [c];
+      return true;
+    }
+    // T326 (Invasion of Alara, read/bounce.js until_hits_one): one of the cards the exile-until stopped on, still in exile, chosen
+    if (rd.form === 'until_hits_one') {
+      if (ctx.announcing) return false;
+      const cs = (ctx.untilHits || (ctx.untilHit ? [ctx.untilHit] : [])).filter(c => c && c.zone === 'exile' && g.you.exile.includes(c));
+      if (!cs.length) return false;
+      const c = cs.length > 1 ? ((g.pilot.chooseCards ? g.pilot.chooseCards(g, cs.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)), 1, 'hand', 'Put one of them into your hand') : null) || []).find(x => cs.includes(x)) || cs[0] : cs[0];
       g.move(c, 'hand'); g.note(`    into the hand: ${c.def.name}`); ctx.last = [c];
       return true;
     }
@@ -8958,6 +8980,16 @@ const OPS = {
       const ex = rd.of === 'exiled' ? (ctx.exiled || []).filter(o => o && o.zone === 'exile' && !done.has(o)) : rd.of === 'carried' ? (ctx.carried ? (ctx.exiled || []).filter(o => o && o.zone === 'exile') : []) : rd.of === 'last' ? (ctx.last || []).filter(o => o && o.zone === 'exile' && !done.has(o)) : (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || ctx.src.imprinted === o);
       // (T326 rd.byEvt, Eye of the Storm: "that player copies …": the player whose cast the trigger is about casts the copies)
       const cg = rd.byEvt ? (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || g : g;
+      // T326 (The Tale of Tamiyo): rd.paid with rd.all: "copy them. You may cast any number of the copies": each one a copy,
+      // cast paying its costs (707.12), the cards staying in exile
+      if (rd.all && rd.paid) { let any = false;
+        for (const c of ex) { if (g.over) break; done.add(c);
+          if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'You may cast a copy of ' + c.def.name)) continue;
+          const cp = g.newObj(require('./cards').copyFace(c.def), 'exile'); cp.isCopy = false; cp.castCopy = true; cp.copyOf = c;
+          const ci = g.castable(cp, 'hand');
+          if (!ci) { g._remove(cp); cp.zone = 'gone'; g.note(`    can't cast a copy of ${c.def.name} now`); continue; }
+          g.note(`    casts a copy of ${c.def.name}`); g.cast(cp, ci); any = true; }
+        if (!ex.length) g.note('    no exiled card: nothing to copy'); return any; }
       if (rd.all) { let any = false; for (const c of ex) { if (cg.over) break; done.add(c); any = cg.castCopyOf(c, ctx.src.def.name, { must: !!rd.must }) || any; } if (!ex.length) g.note('    no exiled card: nothing to copy'); return any; }   // T26 (Arcane Bombardment): each one, each copy cast or not
       const card = ex.length > 1 ? (g.pilot.chooseCards(g, ex, 1, 'copy') || [])[0] || ex[0] : ex[0];
       if (!card) { g.note('    no exiled card: nothing to copy'); return false; }
@@ -12596,10 +12628,10 @@ function exileBy(g, e, ctx, rd) {
       if (!f) return false;
       // (T326 batch E, Zethi: "up to X …, where X is the number of times Zethi was kicked": the effect's own counted X, not a spell's paid X)
       const xWhere = rd.nX && e.n && e.n.kind === 'variable' && !/^x$/i.test(String(e.n.formula || '').trim()) ? F.quantity(g, e.n, ctx, null) : null;
-      const n = rd.anyNumber ? 99 : rd.nX ? Math.max(0, xWhere != null ? xWhere : (ctx.x || 0)) : rd.n || 1, ff = Object.assign({}, f, { zone: null, controller: null, all: null });
+      const n = rd.anyNumber ? 99 : rd.nX ? Math.max(0, xWhere != null ? xWhere : (ctx.x || 0)) : rd.n || 1, ff = Object.assign({}, f, { zone: null, controller: null, all: null }, rd.lastSub ? { rdLastSub: rd.lastSub } : {});   // (T326 rd.lastSub: Tamiyo planeswalker, filter.js)
       const games = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).filter(h => rd.gy === 'you' ? h === g : rd.gy === 'opp' ? h !== g : true);
       const picks = chosen(g, e, ctx, () => {
-        let cands = games.flatMap(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, ctx.src)));
+        let cands = games.flatMap(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, ctx.src, ctx.evt && ctx.evt.obj)));   // (T326 ref: the event's object, Saruman's "than that spell")
         // T323 rd.bfToo: creatures on the battlefield are targets too (legal ones: 702.11, 702.18); the AI takes opponents'
         // creatures first (biggest), then graveyard cards, never its own creatures
         if (rd.bfToo) {
@@ -15646,6 +15678,8 @@ function castNow(g, e, ctx, rd, ff) {
       // else "last"; the card is what this ability exiled)
       if (!cands.length && rd.verb === 'cast' && /\bthe exiled card\b/.test(String(rd.words || rd.own || ''))) cands = (ctx.exiledBorrowed || []).concat(ctx.exiled || []).filter(o => o && o.zone === 'exile').slice(-1);
       if (!cands.length) return false;
+      // T326 (Invasion of Alara, read/play_from_zone.js fromHits): "one of those two cards": the cards the exile-until stopped on
+      if (rd.fromHits) cands = (ctx.untilHits || []).filter(o => o && o.zone === 'exile');
       // T326 (Transforming Flourish, read/play_from_zone.js byOwner): "then they may cast that card": its owner, who exiled it, casts it
       if (rd.byOwner) {
         // (the exile left this player stand-ins for another player's cards, Game#borrow: those go, the card stays in its owner's exile)

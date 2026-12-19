@@ -279,6 +279,8 @@ function interpretText(text) {
     if (d === 'many') { if (src) g.skip(src.def.frontName || src.def.name, 'filter: defending player controls (several defending players: the choice of one is not modelled)'); return false; }
     return !!d && !d.eliminated && (o.home || g) === d;
   });
+  // T326 (Saruman of Many Colors): "… card with equal or lesser mana value than that spell": the spell the trigger is about
+  eat(/\bwith equal or lesser mana value than that spell\b/g, (g, o, src, ref) => !!ref && !!ref.def && (o.def.mv || 0) <= (ref.def.mv || 0));
   // Jackdaw Savior: "…another target creature card with lesser mana value [than the creature that died]": the event's creature.
   eat(/\b(?:with )?(?:a )?lesser mana value(?: than (?:the creature that died|that creature|it))?\b/g, (g, o, src, ref) => !!ref && o !== ref && o.def.mv < ref.def.mv);
   // 506.5: a creature attacks alone if it is the only creature declared as an attacker.
@@ -789,11 +791,15 @@ function matches(g, f, obj, src, ref, opts) {
   // T326 (Nahiri, the Unforgiving: "creature or Equipment card" arrives as types ['creature'] + sub ['Equipment']): a subtype the words
   // join to a card type with "or" is the other half of the type gate, as RF3's Vehicle below
   const orSubs = types.length && f.sub && f.sub.length && f.text ? f.sub.map(lc).filter(x => x !== 'vehicle' && new RegExp('\\b(?:creature|artifact|enchantment|land|planeswalker)s? or ' + x.replace(/[^a-z]/g, '') + 's?\\b', 'i').test(String(f.text))) : [];
+  // T326 (The Tale of Tamiyo: "instant, sorcery, and/or Tamiyo planeswalker cards" arrives as types [instant, sorcery,
+  // planeswalker] + sub ['Tamiyo']): a subtype written before the last card type of an "or" list is that type's only
+  const lastSub = f.rdLastSub || (types.length > 1 && f.sub && f.sub.length === 1 && f.text ? (m => m && types.includes(m[2]) && lc(m[1]) === lc(f.sub[0]) ? { sub: lc(f.sub[0]), type: m[2] } : null)(/\b(?:and\/or|or) ([a-z][a-z'-]*) (creature|artifact|enchantment|planeswalker|land|instant|sorcery)s? cards?\b/i.exec(String(f.text))) : null);
   if (types.length) {
     let ok = false;
     if (f.typesAll && !types.every(t => (t === 'creature' ? (obj.zone === 'battlefield' ? g.isCreature(obj) : d.isCreature || !!offBfCreature(d)) : d.types.has(t)))) return false;
     for (const t of types) {
-      if (t === 'permanent') ok = ok || d.isPermanent;
+      if (lastSub && t === lastSub.type) ok = ok || (d.types.has(t) && (d.subLc || []).includes(lastSub.sub));
+      else if (t === 'permanent') ok = ok || d.isPermanent;
       else if (t === 'token') ok = ok || !!obj.isToken;
       else if (t.startsWith('non')) { if (d.types.has(t.replace(/^non-?/, ''))) return false; ok = true; }
       else if (t === 'creature') ok = ok || (obj.zone === 'battlefield' ? g.isCreature(obj) : d.isCreature || !!offBfCreature(d));
@@ -809,7 +815,7 @@ function matches(g, f, obj, src, ref, opts) {
     if (!ok && orSubs.some(x => (d.subLc || []).includes(x))) ok = true;
     if (!ok) return false;
   }
-  if (f.sub && f.sub.length) {
+  if (f.sub && f.sub.length && !lastSub) {
     // Supertypes sometimes arrive in the subtype list ("basic land" as sub: ["Basic"]): each one is required,
     // and the real subtypes are any-of.
     // A keyword there ("a creature with flying" as sub: ["Flying"], Soulcatcher) is a keyword it must have.

@@ -334,6 +334,7 @@ function inheritOf(at, def) {
   // T326 (Scheming Fence): "the chosen permanent except for loyalty abilities": the one chosen as it entered (obj.chosenPerm; loyalty
   // abilities are not among def.activated)
   if (src === 'the chosen permanent except for loyalty abilities' && def && (require('./choose').enterChoices(def) || []).some(c => c && c.kind === 'nonland_perm')) return { zone: 'chosen', whats: null };
+  if (src === 'all lands on the battlefield') return { zone: 'battlefield', whats: ['land'], whose: 'any' };   // T326 (Manascape Refractor): every player's lands (Game#inheritFrom)
   if (src === 'all creatures your opponents control') return { zone: 'battlefield', whats: ['creature'], whose: 'opp' };   // T190: Drana and Linvala (Game#inheritFrom: the opponents' creatures)
   if (src === 'all legendary creatures you control') return { zone: 'battlefield', whats: ['creature'], whose: 'you', legendary: true, other: true };
   return null;

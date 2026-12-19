@@ -229,6 +229,8 @@ const READ = [
   [/^if the player does$/, () => ({ k: 'did', when: false, who: 'that' })],
   // T326: "When it connives this way" (Obscura Interceptor): the reflexive trigger of the connive before it (603.12), as "when you do"
   [/^when (?:it|~|this creature|that creature) connives this way$/, () => ({ k: 'did', when: true, who: 'you' })],
+  // T326 (Saruman of Many Colors): "When one or more cards are milled this way": the reflexive trigger of the mill before it (603.12)
+  [/^when one or more cards are milled this way$/, () => ({ k: 'did', when: true, who: 'you' })],
   [/^if (they|that player|he or she|the player) (?:don'?t|doesn'?t)\b/, m => ({ k: 'did', neg: true, who: m[1] === 'the player' ? 'that' : m[1] })],
   [/^if you can'?t$/, () => ({ k: 'did', neg: true, who: 'you', cant: true })],
   // e2 (Territorial Hellkite): "If you can't choose an opponent this way": the random pick before it found none (effects.js attack_at notLast)
@@ -1797,7 +1799,7 @@ function actWhen(e, a) {
   e.condition = Object.assign({}, e.condition, { text: String(e.condition.text).replace(/[.,\s]+$/, '') + '. When you do' }); if (e.condition.rd) delete e.condition.rd;
   return true;
 }
-const isReflexive = cond => { const rd = read(cond); return !!rd && rd.k === 'did' && rd.when && !rd.neg && ['you', 'they', 'that'].includes(rd.who) && /^when (?:you do|they do|that player does)(?:$|, )/.test(norm(cond.text)); };   // (T326: the data may keep the whole sentence, "When you do, destroy …" (Dimension X Pizzasaur))
+const isReflexive = cond => { const rd = read(cond); return !!rd && rd.k === 'did' && rd.when && !rd.neg && ['you', 'they', 'that'].includes(rd.who) && (/^when (?:you do|they do|that player does)(?:$|, )/.test(norm(cond.text)) || /^when one or more cards are milled this way(?:$|, )/.test(norm(cond.text))); };   // (T326 Saruman of Many Colors: the mill's reflexive trigger, its target chosen once the cards are there)   // (T326: the data may keep the whole sentence, "When you do, destroy …" (Dimension X Pizzasaur))
 
 /**
  * A branch's own words name what its effects act on when the data gave them none: "If …, put a +1/+1 counter on each of

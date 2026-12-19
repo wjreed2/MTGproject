@@ -36,6 +36,8 @@ function read(text) {
   // T326 (Nathan Drake, Treasure Hunter): "to cast spells you don't own or to activate abilities of permanents you control but don't
   // own": a spell or a permanent that is another player's card (a stand-in or a stolen permanent: obj.stolen)
   if (/^cast spells you don'?t own or to activate abilities of permanents you control but don'?t own$/.test(rest)) return Object.assign(out, { scope: { kind: 'not_own' } });
+  // T326 (Manascape Refractor): "to pay the activation costs of this artifact's abilities": its own abilities, the inherited ones too
+  if (/^pay the activation costs of (?:this (?:artifact|creature|permanent)|~)'s abilities$/.test(rest)) return Object.assign(out, { scope: { kind: 'own_abilities' } });
   if (/^activate abilities of creatures you control$/.test(rest)) return Object.assign(out, { scope: { kind: 'abilities', of: 'creatures_you_control' } });
   return { unread: String(text || '') };
 }
@@ -52,6 +54,7 @@ function fits(sp, how, def, obj, g, src, rec) {
     return false;
   }
   if (sc.kind === 'not_own') return !!obj && !!obj.stolen && (how === 'cast' || (how === 'activate' && (obj.home || g) === g));
+  if (sc.kind === 'own_abilities') return how === 'activate' && !!obj && obj === src;
   if (sc.kind === 'inherited') return how === 'activate' && !!obj && obj === src && !!(rec && rec.granted && rec.from);
   if (sc.kind === 'self_abilities') return how === 'activate' && !!obj && obj === src;
   if (sc.kind === 'abilities') return how === 'activate' && !!obj && (obj.home || g) === g && g.isCreature(obj);

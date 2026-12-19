@@ -23080,5 +23080,120 @@ row("Transforming Flourish: no demonstrate copy -> op's Hill Giant destroyed, op
   check('no stand-ins left in my exile', g.you.exile.length === 0, g.you.exile.map(x => x.def.name));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Manascape Refractor: "This artifact has all activated abilities of all lands on the battlefield." (read/grant_ability.js inheritOf
+// zone battlefield, lands, any player's) / "You may spend mana as though it were mana of any color to pay the activation costs of this
+// artifact's abilities." (read/spend_any.js own_abilities))
+console.log("Manascape Refractor: has the opponent's Forest's mana ability and my Kessig Wolf Run's ability, paid with blue mana");
+row("Manascape Refractor: the opponent's Forest gives it {T}: Add {G}; Kessig Wolf Run's {X}{R}{G} paid with {U}{U}{U}", () => {
+  const H = mk({ me: ['Manascape Refractor', 'Kessig Wolf Run', 'Hill Giant'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mr = H.put('me:Manascape Refractor'); H.put('me:Kessig Wolf Run'); const hg = H.put('me:Hill Giant'); H.put('op:Forest'); mr.tapped = false; g.dirty(); H.settle();
+  const mana = g.manaRecs(mr).filter(r => r.from === 'Forest');
+  check('it has the Forest\'s mana ability', mana.length >= 1, g.manaRecs(mr).map(r => r.from + ':' + (r.a && r.a.text)));
+  const recs = g.grantedAbilities(mr).filter(r => r.from === 'Kessig Wolf Run');
+  check('it has Kessig Wolf Run\'s ability', recs.length === 1, g.grantedAbilities(mr).map(r => r.from + ':' + (r.a && r.a.text)));
+  if (recs.length) {
+    g.table.active = g; g.you.pool.push('U', 'U', 'U');
+    const info = g.activatable(mr, recs[0], 1);
+    check('activatable with {U}{U}{U} for X = 1', !!info, g.activationWhy ? g.activationWhy(mr, recs[0]) : null);
+    const kw = g.bf.find(o => o.def.name === 'Kessig Wolf Run'); kw.tapped = false;
+    check('Kessig Wolf Run itself is not payable with {U}{U}{U}', !g.activatable(kw, kw.def.activated[0], 1), null);
+    g.you.pool.length = 0;
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+  void hg;
+});
+row("Manascape Refractor enters tapped", () => {
+  const H = mk({ me: ['Manascape Refractor'], op: [], op2: [] }, { ai: true, cards });
+  const mr = H.put('me:Manascape Refractor'); H.settle();
+  check('tapped', mr.tapped === true, [mr.tapped]);
+});
+// (Saruman of Many Colors: "Whenever you cast your second spell each turn, each opponent mills two cards. When one or more cards are milled
+// this way, exile target enchantment, instant, or sorcery card with equal or lesser mana value than that spell from an opponent's
+// graveyard. Copy the exiled card. You may cast the copy without paying its mana cost." (read/branch.js reflexive 'did'; filter.js
+// "with equal or lesser mana value than that spell"; read/copy_spell.js cast_copy of 'exiled'))
+const saruman = (second) => {
+  const H = mk({ me: ['Saruman of Many Colors', 'Gray Ogre', second], op: ['Divination', 'Lightning Bolt'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Saruman of Many Colors'); H.settle();
+  const dv = H.find('op:Divination'), lb = H.find('op:Lightning Bolt');
+  for (const c of [lb, dv]) { o.you.library.splice(o.you.library.indexOf(c), 1); o.you.library.unshift(c); }
+  H.cast('me:Gray Ogre'); const h0 = g.you.hand.length;
+  H.cast('me:' + second);
+  return { H, g, o, dv, lb, h0 };
+};
+console.log("Saruman of Many Colors: the second spell mills each opponent two; an instant or sorcery milled with mana value up to that spell's is exiled and its copy cast free");
+row("Saruman: second spell Hill Giant (MV 4) -> op mills Divination and Lightning Bolt; one is exiled and I cast its copy", () => {
+  const { H, g, dv, lb } = saruman('Hill Giant');
+  const ex = [dv, lb].filter(c => c.zone === 'exile');
+  check('one of them exiled', ex.length === 1, [dv.zone, lb.zone, H.log(/Saruman|mill|exile|Divination|Bolt/i, 12)]);
+  check('a copy of it cast', ex.length === 1 && H.log(new RegExp('casts a copy of ' + ex[0].def.name)).length === 1, H.log(/copy/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+  void g;
+});
+row("Saruman: second spell Hill Giant -> the opponent with no instant or sorcery milled (op2) gives nothing to exile from", () => {
+  const { H, o } = saruman('Hill Giant');
+  check('op milled two', o.you.graveyard.length + o.you.exile.length >= 2, [o.you.graveyard.map(c => c.def.name)]);
+});
+row("Saruman: second spell Grizzly Bears (MV 2) -> only Lightning Bolt (MV 1) can be exiled, Divination (MV 3) stays", () => {
+  const { H, dv, lb } = saruman('Grizzly Bears');
+  check('Lightning Bolt exiled, Divination in the graveyard', lb.zone === 'exile' && dv.zone === 'graveyard', [lb.zone, dv.zone, H.log(/exile|copy/i, 6)]);
+});
+// (Invasion of Alara: "When this Siege enters, exile cards from the top of your library until you exile two nonland cards with mana value 4
+// or less. You may cast one of those two cards without paying its mana cost. Put one of them into your hand. Then put the other cards
+// exiled this way on the bottom of your library in a random order." (read/play_from_zone.js fromHits; read/bounce.js until_hits_one))
+console.log("Invasion of Alara: exiles Forest, Shivan Dragon, Gray Ogre, Divination; casts one of Gray Ogre / Divination free, the other to hand; Forest and Shivan Dragon to the bottom");
+row("Invasion of Alara: the two hits are Gray Ogre and Divination; one is cast free, the other goes to hand; the rest to the bottom", () => {
+  const H = mk({ me: ['Invasion of Alara', 'Forest', 'Shivan Dragon', 'Gray Ogre', 'Divination', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const fo = H.find('me:Forest'), sd = H.find('me:Shivan Dragon'), go = H.find('me:Gray Ogre'), dv = H.find('me:Divination'), hg = H.find('me:Hill Giant');
+  for (const c of [hg, dv, go, sd, fo]) { g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(c); }
+  const h0 = g.you.hand.length;
+  H.cast('me:Invasion of Alara');
+  const cast = [go, dv].filter(c => c.zone === 'battlefield' || c.zone === 'graveyard'), hand = [go, dv].filter(c => c.zone === 'hand');
+  check('one of the two cast', cast.length === 1, [go.zone, dv.zone, H.log(/Invasion|exile|cast|hand/i, 12)]);
+  check('the other into my hand', hand.length === 1, [go.zone, dv.zone]);
+  check('Forest and Shivan Dragon on the bottom of my library', fo.zone === 'library' && sd.zone === 'library' && g.you.library.indexOf(fo) >= g.you.library.length - 2 && g.you.library.indexOf(sd) >= g.you.library.length - 2, [fo.zone, sd.zone]);
+  check('Hill Giant not exiled (it stopped at the second hit)', hg.zone === 'library', [hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+  void h0;
+});
+
+console.log('The Tale of Tamiyo: I-III mill two, draw and repeat while they share a card type; IV exile instants/sorceries from your graveyard, cast copies paying');
+for (const ai of [true, false]) row(`chapter I: two creatures milled, draws and mills again, then a land and an instant stop it, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['The Tale of Tamiyo', 'Hill Giant', 'Gray Ogre', 'Shock', 'Forest', 'Opt', 'Craw Wurm'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me');
+  for (const n of ['Craw Wurm', 'Opt', 'Forest', 'Shock', 'Gray Ogre', 'Hill Giant']) top(H, 'me:' + n);
+  H.cast('me:The Tale of Tamiyo', { pool: ['U', 'U', 'C'] }); H.settle();
+  const gy = g.you.graveyard.map(o => o.def.name);
+  check('Hill Giant, Gray Ogre, Forest and Opt milled', ['Hill Giant', 'Gray Ogre', 'Forest', 'Opt'].every(n => gy.includes(n)) && gy.length === 4, gy);
+  check('Shock drawn', g.you.hand.some(o => o.def.name === 'Shock'), g.you.hand.map(o => o.def.name));
+  check('Craw Wurm still on top', g.you.library[0] && g.you.library[0].def.name === 'Craw Wurm', g.you.library.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('chapter I: two milled cards with no shared type: no draw, no repeat', () => {
+  const H = mk({ me: ['The Tale of Tamiyo', 'Hill Giant', 'Forest', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const n of ['Gray Ogre', 'Forest', 'Hill Giant']) top(H, 'me:' + n);
+  const h0 = g.you.hand.length;
+  H.cast('me:The Tale of Tamiyo', { pool: ['U', 'U', 'C'] }); H.settle();
+  check('two milled', g.you.graveyard.length === 2, g.you.graveyard.map(o => o.def.name));
+  check('no card drawn', g.you.hand.length === h0 - 1 || g.you.hand.length === h0, g.you.hand.map(o => o.def.name));
+  check('Gray Ogre still in the library', g.you.library.some(o => o.def.name === 'Gray Ogre'));
+});
+for (const ai of [true, false]) row(`chapter IV: Divination and Opt exiled from the graveyard, copies cast paying, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['The Tale of Tamiyo', 'Divination', 'Opt', 'Shock', 'Island', 'Island', 'Island', 'Island', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me');
+  for (let i = 0; i < 4; i++) H.put('me:Island');
+  for (const n of ['Forest', 'Hill Giant']) top(H, 'me:' + n);
+  const dv = H.put('me:Divination', 'graveyard'), op = H.put('me:Opt', 'graveyard'), sk = H.put('me:Shock', 'graveyard');
+  const s = H.put('me:The Tale of Tamiyo'); s.counters = { lore: 3 }; H.settle();
+  const h0 = g.you.hand.length;
+  if (!ai) H.ans.gy_targets = ["Divination", "Opt"];
+  g.addCounter(s, 'lore', 1); H.settle();
+  check('Divination and Opt in exile', dv.zone === 'exile' && op.zone === 'exile', [dv.zone, op.zone]);
+  check('copies cast', H.log(/casts a copy of Divination/).length === 1 && H.log(/casts a copy of Opt/).length === 1, H.log(/cop/i, 8));
+  check('three cards drawn', g.you.hand.length === h0 + 3, [h0, g.you.hand.map(o => o.def.name)]);
+  check('lands tapped to pay', g.bf.filter(x => x.def.name === 'Island' && x.tapped).length === 4, g.bf.map(x => x.def.name + (x.tapped ? '*' : '')));
+  check('the Saga is gone', !g.bf.some(x => x.def.name === 'The Tale of Tamiyo'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
