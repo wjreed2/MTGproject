@@ -15,6 +15,10 @@ function read(e, a, def, where) {
   // T326 (Pain's Reward): each player may bid, you open at any number, each in turn order may top it; the high bidder loses that
   // much and draws (effects.js lifeOp 'bid_any': ctx.bidWinner, read/draw.js who 'bidder')
   if (/^the high bidder loses life equal to the high bid$/.test(lc(e.text || '').trim().replace(/\.$/, '')) && /each player may bid life\. you start the bidding with a bid of any number\. in turn order, each player may top the high bid\. the bidding ends if the high bid stands\. the high bidder loses life equal to the high bid and draws (?:a card|\w+ cards)\.?/.test(lc(at).trim())) { rd.form = 'bid_any'; return rd; }
+  // e2 (Illicit Auction): "Each player may bid life for control of target creature. You start the bidding with a bid of 0. … The high
+  // bidder loses life equal to the high bid and gains control of the creature.": the same auction opened at 0 (effects.js 'bid_any'
+  // rd.open; the creature goes to ctx.bidWinner, read/gain_control.js to 'bidder')
+  if (/^each player may bid life for control of target creature\. you start the bidding with a bid of 0\. in turn order, each player may top the high bid\. the bidding ends if the high bid stands\. the high bidder loses life equal to the high bid\.?$/.test(lc(e.text || '').trim()) && /\bthe high bidder loses life equal to the high bid and gains control of the creature\b/.test(lc(at))) { rd.form = 'bid_any'; rd.open = 0; rd.forCtl = true; return rd; }
   // T326 (Goblin Game): "Each player hides at least one item, then all players reveal them simultaneously. Each player loses life equal
   // to the number of items they revealed." (each player names a number, 1 or more, secretly: effects.js lifeOp 'items_hide', ctx.items)
   // and "The player who revealed the fewest items then loses half their life, rounded up. If two or more players are tied for fewest,

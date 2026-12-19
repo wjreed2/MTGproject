@@ -4789,7 +4789,9 @@ const OPS = {
         // before it counts its mana value (filter.js stat of 'target'), so this effect owns the choice
         if (rd.of === 'picked' && ctx.announcing) {
           const f = (e.target && e.target.object) || { types: ['creature'] };
-          chosen(g, e, ctx, () => g.bf.filter(o => o.zone === 'battlefield' && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx)).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0)).slice(0, 1));
+          // (e2 Illicit Auction, rd.pickAny: anyone's creature; the AI: an opponent's biggest, else its own)
+          const pool = rd.pickAny ? g.bf.concat(g.foreignBf()) : g.bf;
+          chosen(g, e, ctx, () => { const c = pool.filter(o => o.zone === 'battlefield' && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx)).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0)); const th = rd.pickAny ? c.filter(o => g.isForeign(o)) : []; return (th.length ? th : c).slice(0, 1); });
           return false;
         }
         if (ctx.announcing) return false;
@@ -4810,6 +4812,7 @@ const OPS = {
           const p = randomPick(g, opps, 1)[0]; to = p && !p.dead ? p.game : null;
           if (to) g.note(`    ${cardName(ctx)}: chooses ${to.name} at random`);
         }
+        else if (rd.to === 'bidder') to = ctx.bidWinner && !ctx.bidWinner.eliminated ? ctx.bidWinner : null;   // e2 (Illicit Auction): the auction's high bidder
         else if (rd.to === 'removed_ctl') { const cs = ctx.removedCtls || []; to = cs.length ? cs[cs.length - 1] : null; }   // T320: the exiled permanent's controller
         else if (rd.to === 'chosen_opp' && g.table) {   // t14: "an opponent gains control of it": the controller chooses the opponent as it resolves (not a target, 115.1)
           const opps = g.livingOpps();
@@ -16059,9 +16062,11 @@ function lifeOp(g, e, ctx) {
     const seats = [g].concat(g.livingOpps().map(p => p.game)).filter(h => h && !h.eliminated);
     const order = g.table ? g.table.games.filter(h => seats.includes(h)) : seats, i0 = Math.max(0, order.indexOf(g));
     const turn = order.slice(i0).concat(order.slice(0, i0));
-    const wants = (x, n) => (x.isHuman && x.pilot.chooseMay ? !!x.pilot.chooseMay(x, ctx, `bid ${n} life`) : n <= 4 && x.you.life - n >= 6);
-    let high = 1, by = g;
-    if (g.isHuman && g.pilot.chooseMay) while (high < g.you.life && g.pilot.chooseMay(g, ctx, `open at ${high + 1} life`)) high++;
+    // (e2 Illicit Auction, rd.forCtl: the creature the spell targets; the AI tops while the bid is at most its mana value, at least 2)
+    const lot = rd.forCtl ? [...((ctx.picked && ctx.picked.values()) || [])].flat().find(x => x && x.def && !x.kind) : null, cap = lot ? Math.max(2, lot.def.mv || 0) : 4;
+    const wants = (x, n) => (x.isHuman && x.pilot.chooseMay ? !!x.pilot.chooseMay(x, ctx, `bid ${n} life${lot ? ' for ' + lot.def.name : ''}`) : n <= cap && x.you.life - n >= 6);
+    let high = rd.open != null ? rd.open : 1, by = g;
+    if (rd.open == null && g.isHuman && g.pilot.chooseMay) while (high < g.you.life && g.pilot.chooseMay(g, ctx, `open at ${high + 1} life`)) high++;
     let stood = 0, k = 1;
     for (let guard = 0; guard < 500 && stood < turn.length - 1; guard++, k++) {
       const nx = turn[k % turn.length]; if (nx === by) continue;
@@ -16069,7 +16074,7 @@ function lifeOp(g, e, ctx) {
     }
     g.note(`    the bidding ends at ${high}: ${by.name} is the high bidder and loses ${high} life`);
     ctx.bidWinner = by;
-    by.loseLife(high);
+    if (high > 0) by.loseLife(high);
     return true;
   }
   if (rd.form === 'bid_life') {   // T326 (Mages' Contest; read/lose_life.js)

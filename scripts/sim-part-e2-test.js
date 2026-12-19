@@ -5757,6 +5757,19 @@ row('Construct a Cosmic Cube', () => { const H = mk({ me: ['Construct a Cosmic C
   check('Construct a Cosmic Cube: you will control an opponent during their next turn', H.log(/you will control .* during their next turn/, 4).length === 1, H.log(/./, 6));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 22: Illicit Auction (each player may bid life for control of target creature, opened at 0)
+row('Illicit Auction', () => { const H = mk({ me: ['Illicit Auction', 'Mountain'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), seats = ['me', 'op', 'op2'].map(n => H.G(n));
+  for (let i = 0; i < 5; i++) H.put('me:Mountain');
+  H.put('op:Serra Angel');
+  const l0 = seats.map(h => h.you.life);
+  H.cast('me:Illicit Auction'); H.settle();
+  const m = /the bidding ends at (\d+): (\w+) is the high bidder/.exec(H.log(/the bidding ends at/, 6).join(' ')) || [];
+  const w = seats.find(h => h.name === m[2]), bid = +m[1];
+  check('Illicit Auction: the high bidder lost the high bid', !!w && w.you.life === l0[seats.indexOf(w)] - bid && seats.every((h, i) => h === w || h.you.life === l0[i]), [m.slice(1), seats.map(h => h.you.life), H.log(/./, 8)]);
+  check('Illicit Auction: the high bidder controls the Angel', !!w && w.bf.some(o => o.def.name === 'Serra Angel') && seats.filter(h => h.bf.some(o => o.def.name === 'Serra Angel')).length === 1, H.log(/./, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
