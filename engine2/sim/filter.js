@@ -738,7 +738,11 @@ function flipCoins(g, ctx, src, opts) {
   const until = opts ? !!opts.until : /flip a coin until you lose a flip/i.test(ctx.abilityText || (src && src.def.text) || '');
   let w = 0, lost = false;
   const max = opts && opts.max != null ? Math.min(60, opts.max) : 60;   // e2 (Squee's Revenge): "that many times or until you lose a flip"
-  if (max > 0) do { if (g.rng() < p) w++; else { lost = true; break; } } while (until && w < max);   // "until you lose a flip": every win counts (705)
+  // e2 (Edgar, King of Figaro, read/flip_coin.js first_heads): this player's first flip this turn comes up heads and is won
+  const tk = g.table ? g.table.turnId() : g.turnKey;
+  let heads = g.coinFirstTurn !== tk && g.bf.some(o => !o.neutered && !o.phasedOut && o.def.coinFirstHeads);
+  if (max > 0) g.coinFirstTurn = tk;
+  if (max > 0) do { if (heads || g.rng() < p) { w++; heads = false; } else { lost = true; break; } } while (until && w < max);   // "until you lose a flip": every win counts (705)
   ctx.coin = { w, lost };
   if (g.emit) { for (let i = 0; i < w; i++) g.emit('coin_flip', { won: true, controller: 'you' }); if (lost) g.emit('coin_flip', { won: false, controller: 'you' }); }   // P31i: "whenever you / a player win(s) a coin flip" (each flip)
   g.note(`    coin flip: ${lost ? (w ? w + ' won, then lost' : 'lost') : 'won' + (w > 1 ? ' ' + w : '')}`);

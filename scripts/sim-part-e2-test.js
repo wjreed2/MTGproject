@@ -5890,6 +5890,20 @@ row('Pox', () => { const H = mk({ me: ['Pox', 'Swamp', 'Hill Giant', 'Grizzly Be
   check('Pox: each player loses a third of each, rounded up', JSON.stringify(after) === JSON.stringify(want), [before, after, want, H.log(/./, 12)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 23: Edgar, King of Figaro (enters: draw a card for each artifact you control; your first coin flip each turn comes up heads)
+row('Edgar, King of Figaro', () => { const H = mk({ me: ['Edgar, King of Figaro', 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), FL = require('../engine2/sim/filter');
+  H.put('me:Sol Ring'); H.settle(); const h0 = g.you.hand.length;
+  H.put('me:Edgar, King of Figaro'); H.settle();
+  check('Edgar: entered: drew one card (one artifact)', g.you.hand.length === h0 + 1, [h0, g.you.hand.length, H.log(/./, 4)]);
+  g.rng = () => 0.999;   // every flip of chance is lost
+  const c1 = FL.flipCoins(g, {}, null), c2 = FL.flipCoins(g, {}, null);
+  check('Edgar: the first flip this turn is won, the second is left to chance (lost)', c1.w === 1 && !c1.lost && c2.w === 0 && c2.lost, [c1, c2]);
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  const c3 = FL.flipCoins(g, {}, null);
+  check('Edgar: a new turn: the first flip is won again', c3.w === 1 && !c3.lost, c3);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
