@@ -1033,6 +1033,21 @@ function scavengeRecord(def) {
     effects: [{ op: 'put_counter', n: { kind: 'variable', formula: "this card's power" }, target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, counter_kind: '+1/+1', text: "Put a number of +1/+1 counters equal to this card's power on target creature." }],
     text: 'Scavenge ' + m[1].toUpperCase() });
 }
+// T326 (Aragorn, Company Leader): "Whenever the Ring tempts you, [if you chose a creature other than ~ as your Ring-bearer,] …" filed
+// with no trigger at all, its "if" as a branch around the effect: built as Galadriel of Lothlorien's record (state_trigger, the condition
+// on the trigger; read/trigger_state_trigger.js 'ring' head)
+function ringTemptsHead(def) {
+  for (const a of def.abilities || []) {
+    if (!a || a.kind !== 'triggered' || a.trigger) continue;
+    const m = /^whenever the ring tempts you(?:, (if you chose a creature other than [^,]+? as your ring-bearer))?, /i.exec(String(a.text || '').trim());
+    if (!m) continue;
+    const effs = a.effects || [], b = effs.length === 1 && effs[0] && effs[0].op === 'branch' ? effs[0] : null;
+    const cond = m[1] && b && b.condition && String(b.condition.text || '').trim().toLowerCase().replace(/[.,]$/, '') === m[1].toLowerCase() ? b.condition : null;
+    if (m[1] && !cond) continue;
+    a.trigger = { event: 'state_trigger', subject: { text: 'the Ring' }, controller_scope: 'you', condition: cond ? { text: cond.text } : null, once_each_turn: false };
+    if (cond) a.effects = [].concat(b.sub || []);
+  }
+}
 // T326 (Seal of the Guildpact): "As this artifact enters, choose two colors." filed as one branch with no condition and nothing under
 // it: built as the choose effect the data files the same line with elsewhere (Tablet of the Guilds: choose color n 2; Game#_entered)
 function chooseColorsBranch(def) {
@@ -1545,6 +1560,7 @@ function finishDef(def) {
   flashPermStatic(def);                         // e2 (Hypersonic Dragon): a cast permission filed only as a restriction record
   auraLockStatic(def);                          // T326 (Prison Sentence): an Aura's attack/block/activate lock filed only as restriction records
   scavengeRecord(def);                          // T326 (Boneyard Mycodrax): a printed "Scavenge {cost}" with no graveyard ability in the data
+  ringTemptsHead(def);                          // T326 (Aragorn, Company Leader): a Ring-tempts trigger filed with no trigger
   chooseColorsBranch(def);                      // T326 (Seal of the Guildpact): "As this enters, choose two colors." filed as a bare branch
   enchantLineAlone(def);                        // e2 (Temporal Isolation): "Flash\nEnchant creature" filed as one static
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
@@ -2116,6 +2132,7 @@ function keywordTriggers(def) {
   // Ripple N (POOLA, 702.60a): Game#cast (Game#ripple); the data's own 'Ripple N' cast trigger goes.
   if (kw.has('ripple')) kwOwnCopies(def, /^ripple\b/i);
   if (kw.has('haunt')) kwOwnCopies(def, /^haunt\b/i);
+  if (kw.has('demonstrate')) kwOwnCopies(def, /^demonstrate\b/i);   // T326 (Transforming Flourish): Game#cast runs the rule's trigger (702.144a); the data's own copy goes
   if (kw.has('paradigm')) kwOwnCopies(def, /^paradigm\b/i);   // T4: the data's own 'Paradigm (…)' static (Restoration Seminar: exile + copy_spell): Game#castParadigm runs the rule
   if (kw.has('epic')) kwOwnCopies(def, /^epic\b/i);
   if (kw.has('gravestorm')) kwOwnCopies(def, /^gravestorm\b/i);   // T10: Game#cast runs the rule's trigger (702.69a)

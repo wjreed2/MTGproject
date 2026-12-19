@@ -1281,6 +1281,13 @@ const TC_STAND = new WeakMap();   // T42: gain_control 'turn' with the data's wh
 function chosenPlayer(g, e, ctx, ai) {
   if (ctx.tpPick && ctx.tpPick.has(e)) return ctx.tpPick.get(e);
   if (!g.table || !ctx.announcing) return undefined;
+  // T326 (The Beamtown Bullies, read/reanimate.js activeOpp): "target opponent whose turn it is": the active player, when an opponent
+  if (e.op === 'reanimate' && rdGy(e, ctx).activeOpp) {
+    const act = g.table.active, o = act && act !== g ? g.livingOpps().find(p => p.game === act) : null;
+    const pk = o && playerLegal(g, { opp: o }, ctx && ctx.src) ? { opp: o } : null;
+    (ctx.tpPick = ctx.tpPick || new Map()).set(e, pk);
+    return pk;
+  }
   const who = playerWho(e) || 'target_opponent';
   let pick = null;
   const was = g.thatOpp, wasT = g.tpTargeting, wasX = g.tpExclude;
@@ -5624,7 +5631,12 @@ const OPS = {
     // every explore of a creature still under that control (614.5: each applies once to each explore)
     let N = n;
     if (wasOn && (who.home || g) === h && (h.isCreature ? h.isCreature(who) : true)) for (const o of h.bf) if (!o.neutered && o.def && (o.def.replacements || []).some(r => r && r.a && RXP.TWICE.test(String(r.a.text || '').trim()))) N *= 2;
+    // T326 (Twists and Turns, read/explore.js SCRY_FIRST): "instead you scry 1, then that creature explores": each one its controller
+    // has, before each explore of a creature still under that control
+    const scryFirst = wasOn && (who.home || g) === h ? h.bf.filter(o => !o.neutered && !o.faceDown && o.def && (o.def.replacements || []).some(r => r && r.a && RXP.SCRY_FIRST.test(String(r.a.text || '').trim()))) : [];
     for (let i = 0; i < N && !h.over; i++) {
+      for (const o of scryFirst) { if (h.over) break; const m = RXP.SCRY_FIRST.exec(String(o.def.replacements.find(r => r && r.a && RXP.SCRY_FIRST.test(String(r.a.text || '').trim())).a.text).trim()); const k = /^\d+$/.test(m[1]) ? +m[1] : m[1] === 'two' ? 2 : 1;
+        scryLike(h, { op: 'scry', n: { kind: 'fixed', value: k }, target: { who: 'you' }, rd: { form: 'scry', who: 'you', n: 'data', may: false } }, { src: o, abilityText: '' }, 'library'); }
       const still = wasOn && who.zone === 'battlefield' && (who.bfEntries || 0) === at && (who.home || g) === h;
       const card = h.you.library[0] || null, land = !!(card && card.def.isLand);
       if (!card) { h.note(`    ${who.def.name} explores: the library is empty`); if (still) h.addCounter(who, '+1/+1', 1); }   // no land revealed: 'otherwise'
@@ -6019,7 +6031,8 @@ const OPS = {
       if (rd.tapAfter) { const tp = hit.filter(o => o.zone === 'battlefield' && !o.tapped); for (const o of tp) o.tapped = true; if (tp.length) { g.dirty(); if (g.tappedNow) g.tappedNow(tp); } }
       ctx.last = hit; return hit.length > 0;
     }
-    const kind = rd.kind || '+1/+1';
+    // T326 (Aragorn, Company Leader; read/put_counter.js choiceKinds): "your choice of a counter from among …", picked as it resolves
+    const kind = rd.form === 'put' && rd.choiceKinds && rd.choiceKinds.length ? (!ctx.announcing && g.pilot.chooseCounterKind ? g.pilot.chooseCounterKind(g, ctx.src, rd.choiceKinds) : rd.choiceKinds[0]) : rd.kind || '+1/+1';
     const by = { by: g };
     if (rd.form === 'time_each') return ctx.announcing ? false : timeEach(g, ctx, rd.n, 1);   // T326: Dust of Moments
     // e2 (Elrond): one counter on each of up to X targets, X counted now (the scry event): the same effect with that many targets
@@ -8891,7 +8904,9 @@ const OPS = {
       // of 'exiled_with': the card exiled with this permanent; of 'last': one the earlier clause exiled, each cast once
       const done = ctx.castCopied || (ctx.castCopied = new Set());
       const ex = rd.of === 'exiled' ? (ctx.exiled || []).filter(o => o && o.zone === 'exile' && !done.has(o)) : rd.of === 'carried' ? (ctx.carried ? (ctx.exiled || []).filter(o => o && o.zone === 'exile') : []) : rd.of === 'last' ? (ctx.last || []).filter(o => o && o.zone === 'exile' && !done.has(o)) : (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || ctx.src.imprinted === o);
-      if (rd.all) { let any = false; for (const c of ex) { if (g.over) break; done.add(c); any = g.castCopyOf(c, ctx.src.def.name, { must: !!rd.must }) || any; } if (!ex.length) g.note('    no exiled card: nothing to copy'); return any; }   // T26 (Arcane Bombardment): each one, each copy cast or not
+      // (T326 rd.byEvt, Eye of the Storm: "that player copies …": the player whose cast the trigger is about casts the copies)
+      const cg = rd.byEvt ? (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || g : g;
+      if (rd.all) { let any = false; for (const c of ex) { if (cg.over) break; done.add(c); any = cg.castCopyOf(c, ctx.src.def.name, { must: !!rd.must }) || any; } if (!ex.length) g.note('    no exiled card: nothing to copy'); return any; }   // T26 (Arcane Bombardment): each one, each copy cast or not
       const card = ex.length > 1 ? (g.pilot.chooseCards(g, ex, 1, 'copy') || [])[0] || ex[0] : ex[0];
       if (!card) { g.note('    no exiled card: nothing to copy'); return false; }
       done.add(card);
@@ -13738,6 +13753,7 @@ function scryLike(g, e, ctx, away) {
   const rd = e.rd || RSC.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
   if (!rd) return false;
   if (rd.unread) return skip(g, ctx, e.op + ' not read: ' + rd.unread);
+  if (rd.form === 'by') return false;   // (T326: another rule's, read/scry.js)
   if (rd.form === 'look' && rd.lookE) return peek(g, rd.lookE, ctx);
   if (rd.form === 'keep_one') {                                        // T326 (read/scry.js): Cream of the Crop
     if (ctx.announcing) return false;
@@ -14363,8 +14379,10 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   const opts = Object.assign({}, extra || {});
   if (rd.tapped) opts.tapped = true;
   if (rd.creatureCounters && o.def.isCreature) opts.putCounters = Object.assign({}, opts.putCounters || {}, rd.creatureCounters);   // T5 (Teferi's Time Twist)
-  const ctl = rd.control === 'tp' && rd.ctlG ? rd.ctlG : owner !== g && rd.control !== 'owner' ? g : owner;   // (T326 day A: 'tp', the chosen opponent: Plague Reaver)
-  if (rd.control === 'tp' && (!rd.ctlG || rd.ctlG.eliminated)) return null;
+  // (T326 rd.activeOpp, The Beamtown Bullies: the opponent targeted as it was activated, ctx.tpNow)
+  const tpG = rd.control === 'tp' ? rd.ctlG || (rd.activeOpp && ctx && ctx.tpNow && ctx.tpNow.opp && ctx.tpNow.opp.game) || null : null;
+  const ctl = rd.control === 'tp' && tpG ? tpG : owner !== g && rd.control !== 'owner' ? g : owner;   // (T326 day A: 'tp', the chosen opponent: Plague Reaver)
+  if (rd.control === 'tp' && (!tpG || tpG.eliminated)) return null;
   // Grafdigger's Cage / Soulless Jailer (def.gyEnterLock): a card in a graveyard of the type it names can't enter the battlefield
   if (o.zone === 'graveyard') {
     const lock = g.bf.concat(g.foreignBf()).find(x => x.def.gyEnterLock && (x.def.gyEnterLock === 'permanent' ? o.def.isPermanent : x.def.gyEnterLock === 'creature' ? !!o.def.isCreature : o.def.types.has(x.def.gyEnterLock)));
@@ -15177,7 +15195,7 @@ function gyReturn(g, e, ctx) {
   if (rd.to === 'battlefield') for (const o of ctx.last) if (o && ctx.src) o.raisedBy = ctx.src;   // "that creature" of the Aura that raised it (Necromancy)
   // T303 (Vengeful Regrowth: "Return up to three target land cards … Create that many …"): the step after counts the cards returned
   thatManyNext(ctx, ctx.last.length);
-  if (ctx.last.length) g.note(`    return ${ctx.last.map(o => o.def.name).join(', ')} → ${where}${rd.tapped ? ' tapped' : ''}${rd.to === 'battlefield' && rd.control !== 'owner' && ctx.last.some(o => o.borrowed || o.stolen) ? ' under ' + g.name + "'s control" : ''}`);
+  if (ctx.last.length) g.note(`    return ${ctx.last.map(o => o.def.name).join(', ')} → ${where}${rd.tapped ? ' tapped' : ''}${rd.to === 'battlefield' && rd.control !== 'owner' && ctx.last.some(o => o.borrowed || o.stolen) ? ' under ' + ((g.table ? g.table.games : [g]).find(h => h.bf.includes(ctx.last.find(o => o.borrowed || o.stolen))) || g).name + "'s control" : ''}`);
   return ctx.last.length > 0;
 }
 
@@ -15568,6 +15586,15 @@ function castNow(g, e, ctx, rd, ff) {
       // else "last"; the card is what this ability exiled)
       if (!cands.length && rd.verb === 'cast' && /\bthe exiled card\b/.test(String(rd.words || rd.own || ''))) cands = (ctx.exiledBorrowed || []).concat(ctx.exiled || []).filter(o => o && o.zone === 'exile').slice(-1);
       if (!cands.length) return false;
+      // T326 (Transforming Flourish, read/play_from_zone.js byOwner): "then they may cast that card": its owner, who exiled it, casts it
+      if (rd.byOwner) {
+        // (the exile left this player stand-ins for another player's cards, Game#borrow: those go, the card stays in its owner's exile)
+        const real = cands.map(x => (x.stolen && x.stolen.card ? x.stolen.card : x)), c = real.find(x => !x.def.isLand && x.zone === 'exile');
+        for (const x of cands) if (x.stolen) dropBorrow(g, x);
+        if (!c) return false;
+        const h = (g.table ? g.table.games : [g]).find(x => x.you.exile.includes(c)) || g;
+        return castFreeNow(h, [c], 1) > 0;
+      }
       // another player's card ("that player exiles cards from the top of their library …": Bismuth Mindrender): cast through a stand-in
       // T326 (Nathan Drake): paying for it, the first of them (most mana value first) that can be cast now; another player's card is
       // borrowed only for the cast it gets (before: every card was borrowed, and only the first nonland card was tried)
@@ -19615,4 +19642,4 @@ for (const op of Object.keys(OPS)) {
     return true;
   };
 }
-module.exports = { copiableOf, handCountKey, targetCount, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
+module.exports = { castFreeNow, copiableOf, handCountKey, targetCount, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };

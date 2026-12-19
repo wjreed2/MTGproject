@@ -21,6 +21,7 @@ function readBody(def, list, r) {
   let body = t;
   if (list === 'triggers') { const h = /^(?:[^—,]+ — )?(?:when|whenever|at)\b[^,]*, (.*)$/.exec(t); if (h) body = h[1]; }
   else if (list === 'activated') { const i = t.indexOf(': '); if (i > 0) body = t.slice(i + 2); body = body.replace(/\s*activate only as a sorcery\.$/, ''); }
+  if (list === 'statics') body = body.replace(QUOTED_SELF, '""');   // (T326: grant_ability's)
   if (!/\bexplores?\b/.test(body)) return null;
   // "each Merfolk creature you control explores" (Hakbal of the Surging Soul): each one that fits explores, one at a time (701.44)
   { const em = /^each (?:([a-z][a-z'-]*) )?creature you control explores\.$/.exec(body);
@@ -111,9 +112,14 @@ function scan(def) {
 // each explore of a creature its controller controls becomes two; each such replacement applies once per explore (614.5), so
 // two of them make four. TWICE is the line; Game's explore (effects.js) counts them on the explorer's controller's battlefield.
 const TWICE = /^if a creature you control would explore, instead it explores, then it explores again\.?$/i;
+// T326 (Twists and Turns): "If a creature you control would explore, instead you scry 1, then that creature explores.": effects.js explore
+// scries first for each one its controller has (614.5: each applies once to each explore)
+// T326 (Glowcap Lantern): a quoted granted "Whenever this creature attacks, it explores." is read/grant_ability.js's (the granted trigger)
+const QUOTED_SELF = /"whenever this creature [a-z ]+, it explores\."/g;
+const SCRY_FIRST = /^if a creature you control would explore, instead you scry (\d+|one|two), then that creature explores\.?$/i;
 function keywordOf(def) {
   const lines = String((def.faceText || '') + '\n' + (def.text || '')).replace(/\([^)]*\)/g, ' ').split('\n')
-    .map(l => lc(l.trim())).filter(l => /\bexplores?\b/.test(l) && !HEAD_ONLY.test(l) && !TWICE.test(l));   // TWICE: effects.js explore
+    .map(l => lc(l.trim()).replace(QUOTED_SELF, '""')).filter(l => /\bexplores?\b/.test(l) && !HEAD_ONLY.test(l) && !TWICE.test(l) && !SCRY_FIRST.test(l));   // TWICE: effects.js explore
   const { un, seen } = def.exploreUnread ? { un: def.exploreUnread, seen: null } : scan(def);
   if (un.length) return { unread: un[0] };
   const n = seen ? seen.length : [].concat(...['triggers', 'activated', 'statics'].map(k => def[k] || [])).filter(r => r && r.a && [].concat(r.a.effects || []).some(e => (e && e.op === 'explore' && e.rd && !e.rd.unread) || (e && e.op === 'modal' && e.modes && Array.isArray(e.modes.options) && e.modes.options.some(o => [].concat(o).some(x => x && x.op === 'explore' && x.rd && !x.rd.unread))))).length;   // (T222: a mode's explore too)
@@ -121,4 +127,4 @@ function keywordOf(def) {
   return { param: null, restriction: null, cost: null, n };
 }
 function read(e) { if (!e || e.op !== 'explore') return null; if (e.rd) return e.rd; return e.who ? { who: e.who, times: e.times && e.times.kind === 'fixed' ? e.times.value : 'x' } : { unread: lc(e.text) || '(no words)' }; }
-module.exports = { parse, read, keywordOf, TWICE };
+module.exports = { parse, read, keywordOf, TWICE, SCRY_FIRST };

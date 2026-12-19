@@ -411,6 +411,10 @@ function classify(e, rd, w, at, def, a) {
   // value": the owner discovers (effects.js runList discover in that player's game), X the shuffled card's mana value
   if (/^then that player discovers x, where x is its mana value$/.test(w) && a && (a.effects || []).some(x => x && x.op === 'tuck' && /^the owner of target [^.]+ shuffles it into their library$/i.test(String(x.text || '').trim().replace(/\.$/, '')))) { rd.form = 'by'; rd.by = 'discover'; rd.n = 'x'; rd.nOf = 'tucked_mv'; rd.who = 'tucked_owner'; return; }
   if (/^that opponent may cast the exiled card without paying its mana cost$/.test(w) && a && require('./exile').ALLURE.test(String(a.text || '').toLowerCase().replace(/\s+/g, ' ').trim())) { rd.form = 'allure_cast'; rd.free = true; return; }   // T326 (Allure of the Unknown: read/exile.js 'allure')
+  // T326 (Transforming Flourish): "… its controller exiles cards from the top of their library until they exile a nonland card, then they
+  // may cast that card without paying its mana cost": the player who exiled it casts it (rd.byOwner: effects.js castNow, the card's owner)
+  if (who === 'controller' && from === 'exile' && /^then they may cast that card without paying its mana cost$/.test(w) && /\bits controller exiles cards from the top of their library until they exile a nonland card, then they may cast that card without paying its mana cost\b/.test(lc(at))) {
+    rd.form = 'cast_now'; rd.pool = 'last'; rd.free = true; rd.verb = 'cast'; rd.one = true; rd.byOwner = true; return; }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }

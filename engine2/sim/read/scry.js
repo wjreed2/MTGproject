@@ -120,6 +120,8 @@ function read(e, a, def) {
   // T326: "If that spell targets a commander you control, instead counter that spell, scry 2, then draw a card" (Bane's Contingency):
   // the branch's words, the scry its middle clause (the counter is the one before; read/branch.js insteadOf)
   if (!r && op === 'scry' && !own && /^if [^,]+, instead counter that spell, scry (?:\d+|one|two|three), then draw (?:a card|two cards)$/.test(words)) r = { form: op, who: 'you', n: 'data', may: false };
+  // T326 (Twists and Turns): the scry of an explore replacement (read/explore.js SCRY_FIRST): effects.js explore scries
+  if (!r && op === 'scry' && a && a.kind === 'replacement' && require('./explore').SCRY_FIRST.test(String(a.text || '').trim())) r = { form: 'by', by: 'explore' };
   Object.assign(rd, r || { form: 'unread', unread: words || '(no words)' });
   return rd;
 }

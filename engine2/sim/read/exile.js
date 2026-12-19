@@ -361,8 +361,10 @@ function classify(e, rd, w, at, def, a) {
   // trigger's own spell, from the stack (form 'evt_spell'); the counters are the data's put_counter after this effect
   if (/^(?:then )?exile the spell you cast$/.test(w) && a && a.trigger && a.trigger.event === 'cast_spell') return set('evt_spell');
   // "Whenever you cast your first instant, sorcery, or Villain spell each turn, exile it, then …" (Lady Loki): "it" is the spell
-  // the trigger is about, still on the stack (not this permanent: from 'stack' read it as the source's own spell, which it is not)
-  if (w === 'exile it' && a && a.trigger && a.trigger.event === 'cast_spell' && !isSpellCard && /^whenever you cast [^.]*?\bspells?\b[^.]*?, exile it(?:, then\b|\.)/.test(lc(a.text || '').replace(/^[^—]*—\s*/, ''))) return set('evt_spell');
+  // the trigger is about, still on the stack (not this permanent: from 'stack' read it as the source's own spell, which it is not);
+  // T326 (Eye of the Storm): "Whenever a player casts an instant or sorcery card, exile it.", any player's spell
+  if (w === 'exile it' && a && a.trigger && a.trigger.event === 'cast_spell' && !isSpellCard && /^whenever (?:you cast [^.]*?\bspells?\b|a player casts an? [^.]*?\b(?:spell|card)\b)[^.]*?, exile it(?:, then\b|\.)/.test(lc(a.text || '').replace(/^[^—]*—\s*/, ''))) return set('evt_spell');
+  if (!isSpellCard && a && a.trigger && a.trigger.event === 'cast_spell' && /^whenever a player casts an? [^,.]*?\b(?:spell|card), exile it$/.test(w)) return set('evt_spell');   // (T326 Eye of the Storm: the words carry the head)
   // T326: "When you cast this spell from anywhere other than exile, exile it with three time counters on it. It gains suspend."
   // (Rory Williams): its own cast trigger exiles the spell from the stack with that many time counters (evt_spell, rd.time)
   { const tm = a && a.trigger && a.trigger.event === 'cast_spell' && /^when you cast this spell\b/.test(lc(a.text || '').replace(/^[^—]*—\s*/, '')) && /^exile it with (an?|one|two|three|four|five|six|\d+) time counters? on it$/.exec(w);

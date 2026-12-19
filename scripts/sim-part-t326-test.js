@@ -22907,5 +22907,178 @@ row("Young Deathclaws gone: no scavenge for Hill Giant", () => {
   const g = H.G('me'); H.put('me:Centaur Courser'); H.put('me:Hill Giant', 'graveyard'); for (let i = 0; i < 4; i++) H.put('me:Mountain'); H.settle();
   check('no scavenge option', !g.graveyardKeywordOptions().some(o => o.kind === 'scavenge'), g.graveyardKeywordOptions().map(o => o.kind));
 });
+// (Aragorn, Company Leader: "Whenever the Ring tempts you, if you chose a creature other than Aragorn as your Ring-bearer, put your choice
+// of a counter from among first strike, vigilance, deathtouch, and lifelink on Aragorn." (the data files no event: read/trigger_state_trigger.js
+// 'ring' head, moved to state_trigger as Galadriel's) and "Whenever you put one or more counters on Aragorn, put one of each of those kinds
+// of counters on up to one other target creature." (read/put_counter.js same_counters evt_kinds))
+console.log("Aragorn, Company Leader: tempted with Hill Giant as Ring-bearer: a keyword counter on Aragorn, then one of that kind on Hill Giant; Aragorn as bearer: nothing");
+row("Aragorn: the Ring tempts me, Hill Giant chosen -> a first strike/vigilance/deathtouch/lifelink counter on Aragorn and the same kind on Hill Giant", () => {
+  const H = mk({ me: ['Aragorn, Company Leader', 'Hill Giant', 'Call of the Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ar = H.put('me:Aragorn, Company Leader'); const hg = H.put('me:Hill Giant'); H.put('me:Call of the Ring'); H.settle();
+  g.pilot.chooseRingBearer = (gg, cands) => cands.find(o => o.def.name === 'Hill Giant') || cands[0];
+  H.turn('me', {});
+  const KW = ['first strike', 'vigilance', 'deathtouch', 'lifelink'];
+  const ak = Object.keys(ar.counters || {}).filter(k => KW.includes(k) && ar.counters[k] > 0);
+  check('one keyword counter on Aragorn', ak.length === 1 && ar.counters[ak[0]] === 1, [ar.counters, H.log(/Aragorn|Ring|counter/i, 10)]);
+  check('the same kind on Hill Giant', ak.length === 1 && (hg.counters || {})[ak[0]] === 1, [hg.counters, ar.counters]);
+  const kws = o => { const k = g.chars(o).keywords; return k && k.has ? k : new Set(k || []); };
+  check('Hill Giant has that keyword', ak.length === 1 && kws(hg).has(ak[0]), [ak, [...kws(hg)]]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Aragorn: the Ring tempts me, Aragorn chosen as Ring-bearer -> no counter", () => {
+  const H = mk({ me: ['Aragorn, Company Leader', 'Hill Giant', 'Call of the Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ar = H.put('me:Aragorn, Company Leader'); const hg = H.put('me:Hill Giant'); H.put('me:Call of the Ring'); H.settle();
+  g.pilot.chooseRingBearer = (gg, cands) => cands.find(o => o === ar) || cands[0];
+  H.turn('me', {});
+  check('no counters on Aragorn or Hill Giant', !Object.keys(ar.counters || {}).some(k => ar.counters[k] > 0) && !Object.keys(hg.counters || {}).some(k => hg.counters[k] > 0), [ar.counters, hg.counters, H.log(/Aragorn|Ring/i, 8)]);
+});
+row("Aragorn: an opponent is tempted -> nothing for Aragorn", () => {
+  const H = mk({ me: ['Aragorn, Company Leader', 'Hill Giant'], op: ['Call of the Ring', 'Centaur Courser'], op2: [] }, { ai: true, cards });
+  const ar = H.put('me:Aragorn, Company Leader'); H.put('me:Hill Giant'); H.put('op:Call of the Ring'); H.put('op:Centaur Courser'); H.settle();
+  H.turn('op', {});
+  check('no counters on Aragorn', !Object.keys(ar.counters || {}).some(k => ar.counters[k] > 0), [ar.counters]);
+});
+// (Guile: "If a spell or ability you control would counter a spell, instead exile that spell and you may play that card without paying its
+// mana cost." (read/replacement.js counterExilePlay; Table#counter: the counter's controller's permanent))
+console.log("Guile: my Counterspell on the opponent's Hill Giant exiles it instead and I cast it free (it enters under my control); without Guile it is countered");
+row("Guile: I counter the opponent's Hill Giant -> exiled instead, cast by me free, enters under my control", () => {
+  const H = mk({ me: ['Guile', 'Counterspell'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Guile'); H.put('me:Counterspell', 'hand'); H.settle();
+  H.respondWith('me', 'Counterspell', { aim: 'op:Hill Giant' });
+  H.cast('op:Hill Giant');
+  check('not countered', H.log(/Hill Giant is countered/).length === 0, H.log(/Hill Giant|Counterspell|Guile/, 10));
+  const hg = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('Hill Giant on my battlefield', !!hg, [g.bf.map(o => o.def.name), H.log(/Hill Giant|Guile|exile/i, 10)]);
+  check('not on the opponent\'s battlefield', !H.G('op').bf.some(o => o.def.name === 'Hill Giant'), H.G('op').bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Guile: the opponent counters my Hill Giant -> countered as usual (Guile is not theirs)", () => {
+  const H = mk({ me: ['Guile', 'Hill Giant'], op: ['Counterspell'], op2: [] }, { ai: true, cards });
+  H.put('me:Guile'); const c = H.put('me:Hill Giant', 'hand'); H.put('op:Counterspell', 'hand'); H.settle();
+  H.respondWith('op', 'Counterspell', { aim: 'me:Hill Giant' });
+  H.cast('me:Hill Giant');
+  check('countered into my graveyard', H.log(/Hill Giant is countered/).length > 0 && c.zone === 'graveyard', [c.zone, H.log(/Hill Giant|Counterspell/, 8)]);
+});
+row("no Guile: my Counterspell counters Hill Giant into its owner's graveyard", () => {
+  const H = mk({ me: ['Counterspell'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Counterspell', 'hand'); H.settle();
+  H.respondWith('me', 'Counterspell', { aim: 'op:Hill Giant' });
+  H.cast('op:Hill Giant');
+  check('countered', H.log(/Hill Giant is countered/).length > 0 && H.G('op').you.graveyard.some(o => o.def.name === 'Hill Giant'), H.log(/Hill Giant|Counterspell/, 8));
+});
+// (Eye of the Storm: "Whenever a player casts an instant or sorcery card, exile it. Then that player copies each instant or sorcery card
+// exiled with this enchantment. For each copy, the player may cast the copy without paying its mana cost." (read/exile.js evt_spell, any
+// player's; read/copy_spell.js cast_copy exiled_with byEvt: the caster casts the copies))
+console.log("Eye of the Storm: the opponent's Lightning Bolt is exiled and the opponent casts a copy; my Divination then is exiled and I cast copies of both");
+row("Eye of the Storm: op casts Lightning Bolt -> exiled with Eye, op casts a copy; I cast Divination -> exiled, I cast copies of Bolt and Divination", () => {
+  const H = mk({ me: ['Eye of the Storm', 'Divination'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const eye = H.put('me:Eye of the Storm'); const lb = H.put('op:Lightning Bolt', 'hand'); const dv = H.put('me:Divination', 'hand'); H.settle();
+  const l0 = H.G('me').you.life;
+  H.cast('op:Lightning Bolt', { aim: 'player:me' });
+  check('Lightning Bolt exiled with Eye', lb.zone === 'exile' && lb.exiledWith === eye, [lb.zone, !!lb.exiledWith, H.log(/Bolt|Eye/, 10)]);
+  check('op cast a copy of Lightning Bolt', H.log(/casts a copy of Lightning Bolt/).length === 1, H.log(/Bolt|copy/, 10));
+  check('the card itself did not resolve twice', !o.you.graveyard.some(x => x.def.name === 'Lightning Bolt'), o.you.graveyard.map(x => x.def.name));
+  const h0 = g.you.hand.length;
+  H.cast('me:Divination');
+  check('Divination exiled with Eye', dv.zone === 'exile' && dv.exiledWith === eye, [dv.zone, H.log(/Divination|Eye/, 10)]);
+  check('I cast copies of both', H.log(/casts a copy of Lightning Bolt/).length === 2 && H.log(/casts a copy of Divination/).length === 1, H.log(/copy/, 12));
+  check('two cards drawn (the Divination copy)', g.you.hand.length === h0 - 1 + 2, [h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+  void l0;
+});
+row("Eye of the Storm: a creature spell is not exiled", () => {
+  const H = mk({ me: ['Eye of the Storm', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Eye of the Storm'); const hg = H.put('me:Hill Giant', 'hand'); H.settle();
+  H.cast('me:Hill Giant');
+  check('Hill Giant resolves', hg.zone === 'battlefield', [hg.zone]);
+});
+// (The Beamtown Bullies: "{T}: Target opponent whose turn it is puts target nonlegendary creature card from your graveyard onto the
+// battlefield under their control. It gains haste. Goad it. At the beginning of the next end step, exile it." (read/reanimate.js
+// activeOpp: the active player when an opponent, rd.control 'tp'; effects.js chosenPlayer))
+console.log("The Beamtown Bullies: on the opponent's turn, my Hill Giant from my graveyard enters under that opponent's control with haste, goaded, exiled at the end step; not on my own turn");
+row("The Beamtown Bullies: activated on op's turn -> Hill Giant enters under op's control, hasty and goaded, exiled at the end step", () => {
+  const H = mk({ me: ['The Beamtown Bullies', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:The Beamtown Bullies'); const hg = H.put('me:Hill Giant', 'graveyard'); H.settle();
+  let r = null, onOp = null, hasty = null, goaded = null;
+  H.turn('op', { main1: () => {
+    r = H.activate('me:The Beamtown Bullies', 0, { keepTurn: true, aim: 'me:Hill Giant' });
+    const p = o.bf.find(x => x.def.name === 'Hill Giant');
+    onOp = !!p; hasty = !!(p && o.hasKw(p, 'haste')); goaded = !!(p && p.goadedBy && (p.goadedBy.size || p.goadedBy.length || Object.keys(p.goadedBy).length));
+  } });
+  check('activated', r === true, [r, H.log(/Beamtown|Hill Giant/, 8)]);
+  check('Hill Giant entered under op\'s control', onOp === true && !g.bf.some(x => x.def.name === 'Hill Giant'), [onOp, H.log(/Hill Giant/, 8)]);
+  check('it has haste', hasty === true, [hasty]); check('the log names op', H.log(/under op's control/, 30).length > 0, H.log(/Hill Giant/, 6));
+  check('it is goaded', goaded === true || H.log(/goad/i, 20).length > 0, [goaded, H.log(/goad/i, 5)]);
+  check('exiled at the end step (my card, in my exile)', hg.zone === 'exile' || g.you.exile.some(x => x.def.name === 'Hill Giant'), [hg.zone, H.log(/Hill Giant|exile/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("The Beamtown Bullies: on my own turn there is no opponent whose turn it is -> cannot be activated", () => {
+  const H = mk({ me: ['The Beamtown Bullies', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:The Beamtown Bullies'); const hg = H.put('me:Hill Giant', 'graveyard'); H.settle();
+  let r = null;
+  H.turn('me', { main1: () => { r = H.activate('me:The Beamtown Bullies', 0, { keepTurn: true, aim: 'me:Hill Giant' }); } });
+  check('Hill Giant still in my graveyard', hg.zone === 'graveyard', [r, hg.zone, H.log(/Beamtown|Hill Giant/, 8)]);
+});
+// (Twists and Turns // Mycoid Maze: "If a creature you control would explore, instead you scry 1, then that creature explores." (read/explore.js
+// SCRY_FIRST; effects.js explore scries first) / "When this enchantment enters, target creature you control explores." / "When a land you
+// control enters, if you control seven or more lands, transform this enchantment.")
+console.log("Twists and Turns: enters, Centaur Courser explores after a scry 1; the seventh land transforms it into Mycoid Maze");
+row("Twists and Turns: its enters explore is replaced by scry 1 then explore", () => {
+  const H = mk({ me: ['Twists and Turns', 'Centaur Courser', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cc = H.put('me:Centaur Courser'); H.settle();
+  const top = g.you.library[0];
+  let scried = 0; const was = g.pilot.chooseScry; g.pilot.chooseScry = function (gg, cs) { scried += cs.length; return was ? was.apply(this, arguments) : null; };
+  H.cast('me:Twists and Turns');
+  const L = H.log(null, 40), si = L.findIndex(l => /scr(y|ies)/i.test(l)), ei = L.findIndex(l => /explores/.test(l));
+  check('scry 1 first', scried === 1 && si >= 0, [scried, L.slice(-10)]);
+  check('then Centaur Courser explores', ei >= 0 && (si < 0 || si < ei), L.slice(-10));
+  check('no gaps', H.skips().length === 0, H.skips());
+  void top; void cc;
+});
+row("Twists and Turns: a seventh land entering transforms it into Mycoid Maze", () => {
+  const H = mk({ me: ['Twists and Turns', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const tt = H.put('me:Twists and Turns'); for (let i = 0; i < 6; i++) H.put('me:Forest'); H.settle();
+  check('not yet transformed', /Twists/.test(tt.def.name), [tt.def.name]);
+  H.put('me:Forest'); H.settle();
+  check('transformed into Mycoid Maze', /Mycoid Maze/.test(tt.def.name), [tt.def.name, H.log(/Twists|Mycoid|transform/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Glowcap Lantern: 'Equipped creature has "You may look at the top card of your library any time" and "Whenever this creature attacks,
+// it explores."' (read/grant_ability.js grant_info: information only; the granted trigger is the explore, read/explore.js))
+console.log("Glowcap Lantern: the equipped Centaur Courser explores as it attacks (a nonland on top: a +1/+1 counter)");
+row("Glowcap Lantern: equipped Centaur Courser attacks -> it explores; a land on top goes to hand, a nonland gives it a +1/+1 counter", () => {
+  const H = mk({ me: ['Glowcap Lantern', 'Centaur Courser', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const gl = H.put('me:Glowcap Lantern'); const cc = H.put('me:Centaur Courser');
+  gl.attachedTo = cc; g.dirty(); H.settle();
+  let topName = null;
+  H.turn('me', { main1: () => { topName = g.you.library[0] && g.you.library[0].def.name; }, attack: [['me:Centaur Courser', 'op']] });
+  check('Centaur Courser explored', H.log(/Centaur Courser explores/).length === 1, [topName, H.log(/explore|Glowcap/i, 8)]);
+  check('a nonland revealed: one +1/+1 counter', topName === 'Forest' || (cc.counters || {})['+1/+1'] === 1, [topName, cc.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Glowcap Lantern unattached: Centaur Courser attacks without exploring", () => {
+  const H = mk({ me: ['Glowcap Lantern', 'Centaur Courser'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Glowcap Lantern'); H.put('me:Centaur Courser'); H.settle();
+  H.turn('me', { attack: [['me:Centaur Courser', 'op']] });
+  check('no explore', H.log(/explores/).length === 0, H.log(/explore/i, 5));
+});
+// (Transforming Flourish: "Demonstrate" (the rule's trigger, Game#cast; the data's own copy dropped, cards.js kwOwnCopies) / "Destroy target
+// artifact or creature you don't control. If that permanent is destroyed this way, its controller exiles cards from the top of their library
+// until they exile a nonland card, then they may cast that card without paying its mana cost." (read/play_from_zone.js byOwner))
+console.log("Transforming Flourish: destroys op's Hill Giant; op exiles Forest then Gray Ogre and casts Gray Ogre free; demonstrate asks once");
+row("Transforming Flourish: no demonstrate copy -> op's Hill Giant destroyed, op exiles until Gray Ogre and casts it free", () => {
+  const H = mk({ me: ['Transforming Flourish'], op: ['Hill Giant', 'Gray Ogre', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant'); H.settle();
+  const og = H.find('op:Gray Ogre'), fo = H.find('op:Forest');
+  o.you.library.splice(o.you.library.indexOf(og), 1); o.you.library.unshift(og); o.you.library.splice(o.you.library.indexOf(fo), 1); o.you.library.unshift(fo);
+  let asked = 0; g.pilot.chooseMay = (gg, c, why) => { if (/demonstrate/.test(why || '')) { asked++; return false; } return true; };
+  H.cast('me:Transforming Flourish', { aim: 'op:Hill Giant' });
+  check('demonstrate asked once (no double trigger)', asked === 1, [asked, H.log(/emonstrate/, 6)]);
+  check('Hill Giant destroyed', hg.zone === 'graveyard', [hg.zone]);
+  check('Forest exiled', fo.zone === 'exile', [fo.zone]);
+  check('Gray Ogre cast by op, on op\'s battlefield', og.zone === 'battlefield' && o.bf.includes(og), [og.zone, H.log(/Gray Ogre|exile/i, 8)]);
+  check('no stand-ins left in my exile', g.you.exile.length === 0, g.you.exile.map(x => x.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
