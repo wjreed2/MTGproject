@@ -23586,5 +23586,26 @@ row('no creature of mine and none warped: Close Encounter can\'t be cast', () =>
   for (const m of ['G', 'C']) g.you.pool.push(m);
   check('not castable', !g.castable(ce));
 });
+
+console.log('Precursor Golem: enters with two 3/3 Golem tokens; a spell that targets only a single Golem is copied by its caster for each other Golem it could target');
+const golems = H => ['me', 'op', 'op2'].flatMap(s => H.G(s).bf.filter(o => (o.def.subLc || []).includes('golem')));
+for (const ai of [true, false]) row(`op Bolts one Golem token: two copies, each of the three Golems dies, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Precursor Golem'], op: ['Lightning Bolt'], op2: [] }, { ai, cards });
+  const g = H.G('me'), pg = H.put('me:Precursor Golem'); H.settle();
+  check('three Golems', golems(H).length === 3, golems(H).map(o => o.def.name));
+  const tok = g.bf.find(o => o.isToken);
+  H.cast('op:Lightning Bolt', { aim: tok }); H.settle();
+  check('two copies made', H.log(/copy Lightning Bolt/).length >= 1 && golems(H).length === 0, [golems(H).length, H.log(/copy|Bolt|dies/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a Bolt at a player or a non-Golem: no copies', () => {
+  const H = mk({ me: ['Precursor Golem', 'Hill Giant'], op: ['Lightning Bolt', 'Shock'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Precursor Golem'); const hg = H.put('me:Hill Giant'); H.settle();
+  const l0 = g.you.life;
+  H.cast('op:Lightning Bolt', { aim: 'player:me' }); H.settle();
+  H.cast('op:Shock', { aim: 'me:Hill Giant' }); H.settle();
+  check('no copies; Golems untouched', H.log(/copy (Lightning Bolt|Shock)/).length === 0 && golems(H).every(o => !o.damage) && g.you.life === l0 - 3, [H.log(/copy/, 4), g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

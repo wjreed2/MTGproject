@@ -171,6 +171,12 @@ function classify(e, rd, w0, a, def) {
   // other creature anyone controls (effects.js per_creature anyWho)
   if (/^copy the spell for each other creature that spell could target(?:\. each copy targets a different one of those creatures)?$/.test(w) && /^whenever a player casts an instant or sorcery spell, if that spell targets only (?:this creature|~), copy the spell for each other creature that spell could target\. each copy targets a different one of those creatures\.?$/.test(at.trim()))
     return set('copy', { src: 'evt', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: 'you', newTargets: 'forced', n: { k: 'per_creature', anyWho: true } });
+  // T326 (Precursor Golem): "Whenever a player casts an instant or sorcery spell that targets only a single Golem, that player copies
+  // that spell for each other Golem that spell could target. Each copy targets a different one of those Golems.": the caster copies
+  // it, one copy aimed at each other Golem on the battlefield (effects.js per_creature sub, notAimed)
+  { const gm = /^that player copies that spell for each other ([a-z]+) that spell could target(?:\. each copy targets a different one of those [a-z]+)?$/.exec(w);
+    if (gm && new RegExp('^whenever a player casts an instant or sorcery spell that targets only a single ' + gm[1] + ', ').test(lc(at).trim()))
+      return set('copy', { src: 'evt', what: 'spell', spells: [{ types: ['instant', 'sorcery'], notTypes: [], colours: [] }], copier: 'caster', newTargets: 'forced', n: { k: 'per_creature', anyWho: true, sub: gm[1], notAimed: true } }); }
   if (/^that player copies (?:it|that spell) and may choose new targets for the copy$/.test(w) && (!a || a.rdTurnWatch || /^whenever a player casts an? (?:instant|sorcery)\b/.test(at))) return set('copy', { src: 'evt', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: 'caster', newTargets: 'may', n: { k: 'fixed', n: 1 } });
   // T326 (Psychic Rebuttal): "you may copy the spell countered this way" after this spell's counter (effects.js ctx.counteredIt)
   if (/^(?:you may )?copy the spell countered this way$/.test(w)) return set('copy', { src: 'countered', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], abilities: null, copier: 'you', newTargets: NEW_T.test(at) || / you may choose new targets for the copy/.test(String(e.text || '').toLowerCase()) ? 'may' : 'keep', n: { k: 'fixed', n: 1 }, except: null, once: false });

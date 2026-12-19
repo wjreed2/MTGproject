@@ -9169,7 +9169,9 @@ const OPS = {
       const it = items[0];
       // (T326, Ink-Treader Nephilim rd.n.anyWho: each other creature on the battlefield, anyone's)
       const pool = rd.n.anyWho ? (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : cp.bf) : cp.bf;
-      aims = pool.filter(o => o !== ctx.src && (o.home || cp).isCreature(o) && !o.phasedOut && legalTarget(cp, o, Object.assign({}, it.ctx || {}, { pickMoves: null }))).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
+      // (T326, Precursor Golem: rd.n.sub, each other Golem; rd.n.notAimed, not the one the spell already targets, the source may be one)
+      const aimedNow = rd.n.notAimed && it && it.ctx ? new Set(cp.aimedBy(it.ctx)) : null;
+      aims = pool.filter(o => (rd.n.notAimed ? !aimedNow.has(o) : o !== ctx.src) && (!rd.n.sub || F.hasSub(o.home || cp, o, rd.n.sub)) && (o.home || cp).isCreature(o) && !o.phasedOut && legalTarget(cp, o, Object.assign({}, it.ctx || {}, { pickMoves: null }))).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
       n = aims.length;
     } else n = rd.n.of === 'x' ? Math.max(0, ctx.x || 0) : F.quantity(g, e.n, ctx, 1);
     // T321: "The copy targets that token" (Frontline Heroism, rd.aimLast): the token the step before made is the copy's target

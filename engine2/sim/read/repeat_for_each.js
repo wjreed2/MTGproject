@@ -204,6 +204,10 @@ function readWords(s, e, a, kind, def) {
   // T326 day B (Doomsday Confluence): "Choose X. You may choose the same mode more than once." the modal's own count (read/modal.js
   // xExact, effects.js modeCount): the modal runs once and picks X modes
   if (/^choose x\. you may choose the same mode more than once$/.test(s) && sub.length === 1 && sub0.op === 'modal' && (require('./modal').read(sub0, a, def) || {}).xExact) return { form: 'once' };
+  // T326 (Precursor Golem): "that player copies that spell for each other Golem that spell could target. Each copy targets a
+  // different one of those Golems.": the copy makes one per such Golem itself (read/copy_spell.js n per_creature sub): run once
+  { const pm = /^that player copies that spell for each other ([a-z]+) that spell could target\. each copy targets a different one of those ([a-z]+)$/.exec(s);
+    if (pm && (pm[2] === pm[1] + 's' || pm[2] === pm[1]) && sub.length === 1 && sub0.op === 'copy_spell') return { form: 'once' }; }
   // T29 (Mardu Siegebreaker): "for each opponent, create a tapped token that's a copy of the exiled card attacking that
   // opponent": the copy makes one per opponent itself (read/create_token.js copy.eachOpp 'attacking'): run once
   if (/^for each opponent, create a tapped token that'?s a copy of [^.]+? attacking that (?:opponent|player)$/.test(s) && sub.length === 1 && sub0.op === 'create_token') {
