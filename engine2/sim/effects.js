@@ -11531,6 +11531,17 @@ function shapeOp(g, e, ctx, rdOver) {
     return done;
   }
   if (rd.form === 'by') return ctx.announcing ? false : shapeBy(g, e, ctx, rd);
+  if (rd.form === 'veh_target') {   // e2 (Mobilizer Mech; read/change_type.js): up to one other target Vehicle you control is an artifact creature this turn, as crewed
+    const isVeh = o => o.def.isVehicle || (o.def.subtypes || []).includes('Vehicle');
+    const legal = () => g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o !== ctx.src && isVeh(o) && !g.isForeign(o) && legalTarget(g, o, ctx));
+    const objs = chosen(g, e, ctx, () => { const c = legal(); if (g.isHuman && g.pilot.chooseOwnTargets) return (g.pilot.chooseOwnTargets(g, c, 1, { op: 'change_type', src: ctx.src }) || []).filter(o => c.includes(o)).slice(0, 1);
+      return c.filter(o => !g.isCreature(o)).sort((x, y) => (g.chars(y).power || 0) - (g.chars(x).power || 0)).slice(0, 1); });   // the AI: its biggest Vehicle not yet a creature
+    if (ctx.announcing) return false;
+    const done = (objs || []).filter(o => o && o.zone === 'battlefield' && isVeh(o));
+    for (const v of done) { v.crewedKey = (v.home || g).turnKey; g.note(`    ${v.def.name} becomes an artifact creature until end of turn`); }
+    if (done.length) g.dirty();
+    ctx.last = done; return done.length > 0;
+  }
   if (rd.form === 'cda') return false;
   if (rd.form === 'pick_targets') {   // T326 (Sparkshaper Visionary; read/change_type.js): any number of target planeswalkers you control
     const legal = () => g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && [...(g.chars(o).types || o.def.types || [])].includes(rd.kind) && legalTarget(g, o, ctx));

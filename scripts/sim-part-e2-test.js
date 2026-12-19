@@ -5735,6 +5735,17 @@ row("Jinnie Fay: Raise the Alarm's two 1/1 Soldiers become two 2/2 Cats with has
   check("op's tokens are Soldiers", o.bf.filter(x => x.isToken).length === 2 && o.bf.filter(x => x.isToken).every(x => x.def.name === 'Soldier'), o.bf.filter(x => x.isToken).map(x => x.def.name));
   check('no gaps', !H.skips().length, H.skips());
 });
+// e2 batch 22: Mobilizer Mech (becomes crewed: up to one other target Vehicle you control becomes an artifact creature)
+row('Mobilizer Mech', () => { const H = mk({ me: ['Mobilizer Mech', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const m = H.put('me:Mobilizer Mech'), cop = H.put("me:Smuggler's Copter"), c = H.put('me:Hill Giant'); c.sick = false;
+  check('Mobilizer Mech: Copter not a creature before', !g.isCreature(cop), g.isCreature(cop));
+  g.crew(m, [c]); H.settle();
+  check('Mobilizer Mech: crewed, it is a creature', g.isCreature(m), H.log(/./, 5));
+  check('Mobilizer Mech: the other Vehicle became an artifact creature', g.isCreature(cop), H.log(/./, 6));
+  check('Mobilizer Mech: one trigger only', H.log(/Smuggler's Copter becomes an artifact creature/, 10).length === 1, H.log(/becomes an artifact/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

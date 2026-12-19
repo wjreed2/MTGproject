@@ -451,6 +451,8 @@ function readAbility(a, def) {
       if (def && (def.isVehicle || (def.subtypes || []).includes('Vehicle'))) {
         const vm = /^(?:[^:]+: )?this vehicle becomes an artifact creature( until end of turn)?(?:\.\s|\.?$)/i.exec(at.trim());
         if (vm && a.kind === 'activated' && (!own || /^this vehicle becomes an artifact creature( until end of turn)?$/.test(own))) { put(e, { form: 'by', by: 'veh_creature', eot: !!vm[1], _t: (a.text || '').length }); continue; }
+        // e2 (Mobilizer Mech): "… up to one other target Vehicle you control becomes an artifact creature until end of turn" (as crewed)
+        if (/^(?:[^,:]+[,:] )?up to one other target vehicle you control becomes an artifact creature until end of turn\.?$/i.test(at.trim()) && e.target && e.target.object) { put(e, { form: 'veh_target', _t: (a.text || '').length }); continue; }
         if (/^during turns other than yours, this vehicle is an artifact creature\.?$/i.test(at.trim()) && a.kind === 'static') { put(e, { form: 'by', by: 'veh_off_turn', condRead: true, _t: (a.text || '').length }); continue; } }
       if ((/^\d+\+ \|/.test(at) || /^station$/i.test(at)) && !own && def && def.keywords && def.keywords.has('station') && bt.includes('creature') && e.becomes.in_addition)   // T22: or filed under the bare keyword line (the reminder's "It's an artifact creature at N+")
       { put(e, { form: 'by', by: 'station', _t: (a.text || '').length }); continue; } }

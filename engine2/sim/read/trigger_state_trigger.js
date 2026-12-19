@@ -32,6 +32,8 @@ function readState(rec, def) {
     return { unread: 'condition: ' + cond, foreign: true };
   }
   if (AWB.unlocksRoom(rec)) return { form: 'room', hear: 'room_unlocked', condRead: true };
+  // e2 (Mobilizer Mech): "whenever this Vehicle becomes crewed" filed here: Game#crew emits becomes_crewed (read/keyword.js BECOMES_CREWED)
+  if (require('./keyword').BECOMES_CREWED.test(t)) return { form: 'crewed', hear: 'becomes_crewed', condRead: true };
   // T326 (Thought Lash: "When a player doesn't pay this enchantment's cumulative upkeep, that player exiles all cards from their
   // library."): its controller, the one who pays; cards.js (cumulative upkeep) puts it on the stack as the upkeep goes unpaid
   if (/^when a player doesn'?t pay (?:this (?:enchantment|artifact|creature|permanent)|~)'s cumulative upkeep, /.test(t) && def && def.keywords && def.keywords.has('cumulative upkeep')) return { form: 'cu_unpaid', hear: null, condRead: true };
@@ -123,6 +125,7 @@ function fits(g, rd, evt, src) {
   if (rd.form === 'eoc') return EOC.fought(rd, evt, src);
   if (rd.form === 'daynight') return !rd.to || (evt && evt.to === rd.to);
   if (rd.form === 'room') return !!evt && evt.controller !== 'opp';
+  if (rd.form === 'crewed') return !!evt && evt.obj === src;
   if (!evt) return false;
   if (rd.form === 'monarch') {
     if (rd.who === 'you' ? evt.controller === 'opp' : rd.who === 'opp' ? evt.controller !== 'opp' : false) return false;
