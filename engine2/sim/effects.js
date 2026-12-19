@@ -862,7 +862,7 @@ function announce(g, list, ctx) {
           if (RB.read(e.condition).thatPlayer && /^choose target opponent\. /i.test(String(e.text || '').trim()) && !(ctx.tpPick && ctx.tpPick.has(e))) { const o = g.targetOpp(); (ctx.tpPick = ctx.tpPick || new Map()).set(e, o ? { opp: o } : null); if (o) g.note(`    targeting ${o.game ? o.game.name : 'an opponent'}`); }
           continue;
         }
-        if (e.op === 'modal' && e.modes && ['pay_or_top', 'reveal_hand_or_top'].includes((RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def) || {}).form)) { ctx.announced.add(e); continue; }   // T115 / T190: chosen as it resolves, no modes
+        if (e.op === 'modal' && e.modes && ['pay_or_top', 'reveal_hand_or_top', 'top_play_or_hand'].includes((RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def) || {}).form)) { ctx.announced.add(e); continue; }   // T115 / T190: chosen as it resolves, no modes
         if (e.op === 'modal' && e.rdUnless) { ctx.announced.add(e); walk(e.modes.options[0], depth + 1); continue; }   // Dwarven Scorcher: not modes (read/damage.js)
         if (e.op === 'modal' && e.rdOnly != null && e.modes && e.modes.options && e.modes.options[e.rdOnly]) { ctx.announced.add(e); walk(e.modes.options[e.rdOnly], depth + 1); continue; }   // Bandit's Talent: not modes (read/discard.js)
         if (e.op === 'modal' && e.modes && e.modes.options) {
@@ -9228,6 +9228,22 @@ const OPS = {
     // T190 (read/modal.js 'reveal_hand_or_top', Eladamri, Korvecdal): reveal a card from the hand or the top card of the library
     // (the controller's choice: pilot.chooseRevealHandTop -> a hand card, or null for the top card); a creature card goes onto the
     // battlefield
+    // T326 (Ziatora's Envoy, read/modal.js 'top_play_or_hand'): the top card: a land, played if a land play is left; a spell with mana
+    // value up to the damage dealt, cast free; either only if its controller wants (asked); otherwise it goes to the hand
+    if (rd.form === 'top_play_or_hand') {
+      if (ctx.announcing) return false;
+      const top = g.you.library[0]; if (!top) return false;
+      const dmg = ctx.evt && Number.isFinite(ctx.evt.amount) ? ctx.evt.amount : 0;
+      const ask = what => !g.pilot.chooseMay || g.pilot.chooseMay(g, ctx, what) !== false;
+      let done = false;
+      if (top.def.isLand) {
+        if (g.you.landsPlayed < g.landPlays() && ask(`play ${top.def.name} from the top of your library`)) { g.playLand(top); done = top.zone === 'battlefield'; }
+      } else if ((top.def.mv || 0) <= dmg && ask(`cast ${top.def.name} from the top of your library without paying its mana cost`)) {
+        done = castFreeNow(g, [top], 1, { force: true }) > 0;
+      }
+      if (!done && top.zone === 'library' && g.you.library[0] === top) { g.move(top, 'hand'); g.note(`    ${top.def.name} goes to ${g.name}'s hand`); }
+      return true;
+    }
     if (rd.form === 'look_keep') {   // T326 (The Biblioplex; read/modal.js): the card looked at goes to the hand (when it is the kind, and asked) or maybe the graveyard
       if (ctx.announcing) return false;
       const top = (ctx.revealed || []).filter(o => o.zone === 'library')[0];

@@ -23750,5 +23750,25 @@ for (const ai of [true, false]) row(`Kasmina −8: Opt (blue) found and cast fre
   check('Lightning Bolt not taken (library, or drawn by Opt)', !!lb);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Ziatora\'s Envoy: combat damage to a player: the top card: play it if a land, cast it free if its mana value is at most the damage; otherwise to hand');
+for (const [card, want, note] of [['Forest', 'battlefield', 'a land: played'], ['Gray Ogre', 'battlefield', 'MV 3, 3 damage: cast free'], ['Craw Wurm', 'hand', 'MV 6: to hand']]) for (const ai of [true, false]) row(`top ${card}: ${note}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Ziatora\'s Envoy', card], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), z = H.put('me:Ziatora\'s Envoy'); H.settle(); z.sick = false;
+  H.ans.may = true;
+  const t = top(H, 'me:' + card);
+  { const lib = g.you.library, f = lib.find(o => o !== t && o.def.isLand); lib.splice(lib.indexOf(f), 1); lib.unshift(f); }   // (the draw step takes this one)
+  H.turn('me', { attack: [['me:Ziatora\'s Envoy', 'op']] });
+  check(`${card}: ${want}`, t.zone === want, [t.zone, H.log(/Envoy|Forest|Ogre|Wurm|hand|cast|play/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a land on top after this turn\'s land play: it goes to the hand', () => {
+  const H = mk({ me: ['Ziatora\'s Envoy', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), z = H.put('me:Ziatora\'s Envoy'); H.settle(); z.sick = false;
+  const t = top(H, 'me:Forest');
+  { const lib = g.you.library, f = lib.find(o => o !== t && o.def.isLand); lib.splice(lib.indexOf(f), 1); lib.unshift(f); }
+  H.turn('me', { main1: () => { g.you.landsPlayed = g.landPlays(); }, attack: [['me:Ziatora\'s Envoy', 'op']] });
+  check('Forest in hand', t.zone === 'hand', [t.zone, H.log(/Forest|hand/i, 5)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
