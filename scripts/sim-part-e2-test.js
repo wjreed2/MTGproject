@@ -6671,6 +6671,22 @@ row('Saving Grace', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Yurlok of Scorch Thrash: a player losing unspent mana causes that player to lose that much life");
+row('Yurlok of Scorch Thrash', () => {
+  const H = mk({ me: ['Yurlok of Scorch Thrash'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  o.you.pool.push('B', 'R'); o.emptyPool();
+  check('before Yurlok: op loses its {B}{R} and no life', o.you.life === 40 && o.you.pool.length === 0, [o.you.life, o.you.pool]);
+  H.put('me:Yurlok of Scorch Thrash'); H.settle();
+  o.you.pool.push('B', 'R'); o.emptyPool();
+  check('with Yurlok: op loses 2 unspent mana and 2 life', o.you.life === 38, [o.you.life, H.log(/Yurlok/, 3)]);
+  g.you.pool.push('G'); g._phase('main2');
+  check('my own {G} lost as the phase ends: 1 life', g.you.life === 39, [g.you.life, H.log(/Yurlok/, 3)]);
+  o2._phase('main2');
+  check('an empty pool: nothing lost, no life', o2.you.life === 40, [o2.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

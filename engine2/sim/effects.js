@@ -18335,7 +18335,7 @@ function runList0(g, list, ctx) {
       if (e.op === 'counter_spell' && opp.game) { const rdc = RD_CS.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def);
         if (rdc && rdc.unpaid === 'lands_mana') { const h = opp.game, ls = h.bf.filter(o => !o.tapped && h.isLandObj(o) && (o.def.manaAbilities.length || o.def.tokenMana));
           for (const o of ls) o.tapped = true;
-          const lost = h.you.pool.length; h.you.pool.length = 0; if (h.you.floatSrc) h.you.floatSrc = [];
+          const lost = h.you.pool.length; h.you.pool.length = 0; if (h.you.floatSrc) h.you.floatSrc = []; h.manaLost(lost);
           g.note(`    ${h.you.name || 'that player'} taps ${ls.length} land(s) with mana abilities and loses ${lost} unspent mana`); h.dirty && h.dirty(); } }
     }
     if (e.rdUnpaid) continue;   // e2 (Power Sink): done by the counter as its tax went unpaid (read/counter_spell.js rd.unpaid)

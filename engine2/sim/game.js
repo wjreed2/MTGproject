@@ -807,6 +807,7 @@ class Game {
         // T326 batch E (Xenosquirrels): the die adjust's counter cost and its "if you do" are effects.js adjustDie's (def.diceAdjust)
         if (d.diceAdjust && ((e.op === 'remove_counter' && (require('./read/remove_counter').read(e, rec.a, d) || {}).by === 'roll_die') || (e.op === 'branch' && (e.sub || []).length && e.sub.every(x => x && x.op === 'roll_die')))) continue;   // e2 (Shadow the Hedgehog): the condition is the spell filter's (Game#spellFits artifactMana)
         if (e.op === 'play_from_zone' && (RPZ_S().read(e, rec.a, d) || {}).by === 'search_cast') continue;
+        if (e.op === 'lose_life' && (require('./read/lose_life').read(e, rec.a, d) || {}).form === 'mana_loss') continue;   // e2 (Yurlok): the condition is the rule's own event, Game#manaLost
         if (e.op === 'create_token' && e.condition && /^when you do$/i.test(String(e.condition.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && (z => z && z.st && z.st.whenToken)(RPZ_S().read(x, rec.a, d)))) continue;   // e2 (The Fourth Doctor): the permission's use makes it (Game#castFromToken)   // e2 (Panglacial Wurm): its "while you're searching" is effects.js searchCast's
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
@@ -6649,6 +6650,19 @@ class Game {
     }
     return false;
   }
+  /**
+   * e2 (Yurlok of Scorch Thrash, read/lose_life.js 'mana_loss'): "A player losing unspent mana causes that player to lose that much
+   * life": `n` mana this player just lost; each such permanent in play makes them lose that much.
+   */
+  manaLost(n) {
+    if (!(n > 0)) return;
+    const LL = require('./read/lose_life');
+    for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) {
+      if (o.neutered || o.phasedOut || o.faceDown) continue;
+      for (const r of o.def.statics || []) for (const e of (r.a && r.a.effects) || []) if (e.op === 'lose_life' && (LL.read(e, r.a, o.def) || {}).form === 'mana_loss') {
+        this.note(`  ${o.def.name}: ${this.name} loses ${n} life (${n} unspent mana lost)`); this.loseLife(n); }
+    }
+  }
   emptyPool() {
     if (!this.you.pool.length) { if (this.you.floatSrc && this.you.floatSrc.length) this.you.floatSrc = []; return; }
     // "You don't lose unspent green mana as steps and phases end" (Fangorn, Omnath), and THIS mana kept until end of turn
@@ -6666,6 +6680,7 @@ class Game {
     }
     if (R0.manaInto) for (const u of lost) kept.push(R0.manaInto);
     this.you.pool = kept; this.dirty();
+    if (!R0.manaInto && lost.length) this.manaLost(lost.length);
     if (this.you.floatSrc) { const left = kept.slice(); this.you.floatSrc = this.you.floatSrc.filter(f => { const k = left.indexOf(f.u); if (k < 0) return false; left.splice(k, 1); return true; }); }
   }
 
