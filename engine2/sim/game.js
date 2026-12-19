@@ -804,7 +804,8 @@ class Game {
         if (e.op === 'cost_reduction' && e.condition && RC.read(e, rec.a, d).firstSpell) continue;   // picard (Momo): the condition is the reduction's firstSpell (read/cost.js), Game#spellCost
         // T326 batch E (Xenosquirrels): the die adjust's counter cost and its "if you do" are effects.js adjustDie's (def.diceAdjust)
         if (d.diceAdjust && ((e.op === 'remove_counter' && (require('./read/remove_counter').read(e, rec.a, d) || {}).by === 'roll_die') || (e.op === 'branch' && (e.sub || []).length && e.sub.every(x => x && x.op === 'roll_die')))) continue;   // e2 (Shadow the Hedgehog): the condition is the spell filter's (Game#spellFits artifactMana)
-        if (e.op === 'play_from_zone' && (RPZ_S().read(e, rec.a, d) || {}).by === 'search_cast') continue;   // e2 (Panglacial Wurm): its "while you're searching" is effects.js searchCast's
+        if (e.op === 'play_from_zone' && (RPZ_S().read(e, rec.a, d) || {}).by === 'search_cast') continue;
+        if (e.op === 'create_token' && e.condition && /^when you do$/i.test(String(e.condition.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && (z => z && z.st && z.st.whenToken)(RPZ_S().read(x, rec.a, d)))) continue;   // e2 (The Fourth Doctor): the permission's use makes it (Game#castFromToken)   // e2 (Panglacial Wurm): its "while you're searching" is effects.js searchCast's
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
         if (e.op === 'prevent_damage') { const pr = PD.read(e, rec.a, d); if (pr.unread) this.skip(d.name, 'damage prevention not read: ' + String(pr.unread).slice(0, 80)); continue; }   // prevent.js applies the fields
@@ -875,7 +876,7 @@ class Game {
           else if (k.kind === 'creature_forests') r.creatureForests = true;
           else if (k.kind === 'mana_persists') { if (k.into) r.manaInto = k.into; else r.manaPersists = r.manaPersists === 'all' || !k.colors ? 'all' : (r.manaPersists || '') + k.colors.join(''); }
           else if (k.kind === 'grant_mana') r.grantMana.push(Object.assign({ src: obj }, k, k.attached && rec.a && rec.a.applies_to && /\bas long as it is\b/i.test(String(rec.a.applies_to.text || '')) ? { attWhile: { text: String(rec.a.applies_to.text).replace(/^.*?(,? as long as it is)/i, '$1').trim() } } : {}));   // T145: "as long as enchanted permanent is a creature, it has '{T}: …'" (Careful Cultivation)
-          else if (k.kind === 'cast_from') { const cf = Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k); r.castFrom.push(cf); if (k.lands && k.zone === 'library') { if (k.when) (r.topLandWhen = r.topLandWhen || []).push(cf); else if (k.landTest) (r.topLandTests = r.topLandTests || []).push(k.landTest); else r.landsFromTop = true; } if (k.lands && k.zone === 'graveyard') { if (k.landsOwn) (r.gyLandPerms = r.gyLandPerms || []).push(cf); else r.landsFromGraveyard = true; } }
+          else if (k.kind === 'cast_from') { const cf = Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k); r.castFrom.push(cf); if (k.lands && k.zone === 'library') { if (k.once && !k.when) (r.topLandOnce = r.topLandOnce || []).push(cf); else if (k.when) (r.topLandWhen = r.topLandWhen || []).push(cf); else if (k.landTest) (r.topLandTests = r.topLandTests || []).push(k.landTest); else r.landsFromTop = true; } if (k.lands && k.zone === 'graveyard') { if (k.landsOwn) (r.gyLandPerms = r.gyLandPerms || []).push(cf); else r.landsFromGraveyard = true; } }
           else if (k.kind === 'grant_trigger') r.grantTriggers.push(Object.assign({ src: obj }, k));
           else if (k.kind === 'gy_encore') (r.gyEncore || (r.gyEncore = [])).push(Object.assign({ src: obj }, k));   // T305: Game#graveyardKeywordOptions
           else if (k.kind === 'gy_kw') (r.gyKws || (r.gyKws = [])).push(Object.assign({ src: obj }, k));   // T17: Game#gyKw
@@ -8704,10 +8705,12 @@ class Game {
    */
   /** P15b: the top card of the library when a standing permission lets this player play it as a land ("you may play lands
    * from the top of your library"; "historic lands" only those: Crystal Skull), else null. */
+  /** e2 (The Fourth Doctor): "When you do, create a Food token": the reflexive token of a standing permission's use (st.whenToken). */
+  castFromToken(k) { const td = tokenDef({ name: k.whenToken, types: 'Artifact — ' + k.whenToken }); this.note(`    ${k.src.def.name}: create a ${k.whenToken} token`); this.createToken(td, { tapped: false }); }
   topLand() {
     const r = this.rules(), top = this.you.library[0];
     if (!top || !top.def.isLand) return null;
-    return r.landsFromTop || (r.topLandTests || []).some(f => f(top.def)) || (r.topLandWhen || []).some(k => (!k.landTest || k.landTest(top.def)) && F.condition(this, k.when, { src: k.src }) === true) ? top : null;   // T20: "as long as …" (st.when)
+    return r.landsFromTop || (r.topLandTests || []).some(f => f(top.def)) || (r.topLandOnce || []).some(k => (k.src.used || {})['cf' + k.id] !== this.turnKey && (!k.landTest || k.landTest(top.def))) || (r.topLandWhen || []).some(k => (!k.landTest || k.landTest(top.def)) && F.condition(this, k.when, { src: k.src }) === true) ? top : null;   // T20: "as long as …" (st.when)
   }
   gyLands() {
     if (this.table && this.table.locked(this, 'no_gy_land')) return [];   // Tomik: "Your opponents can't play land cards from graveyards"
@@ -8738,6 +8741,10 @@ class Game {
     this.note(`play ${obj.def.name}${obj.zone !== 'hand' ? ' from ' + obj.zone : ''}`);
     this.notePlayFrom(obj.zone);
     if (obj.zone === 'graveyard' && obj.gyPlayLand && obj.gyCastUntil >= this.turnSeq) obj.gyCastUntil = 0;   // its own permission (Tablet of Discovery): no standing one used
+    else if (obj.zone === 'library') {   // e2 (The Fourth Doctor): a once-a-turn permission's use (rules topLandOnce), unless an open one allows it
+      const r = this.rules();
+      if (!(r.landsFromTop || (r.topLandTests || []).some(f => f(obj.def)))) { const k = (r.topLandOnce || []).find(x => (x.src.used || {})['cf' + x.id] !== this.turnKey && (!x.landTest || x.landTest(obj.def))); if (k) { k.src.used = k.src.used || {}; k.src.used['cf' + k.id] = this.turnKey; if (k.whenToken) this.castFromToken(k); } }
+    }
     else if (obj.zone === 'graveyard') {
       const r = this.rules();
       if (r.landsFromGraveyard && (r.gyLandFree || this.gyLandKey !== this.turnKey)) this.gyLandKey = this.turnKey;
@@ -9669,7 +9676,7 @@ class Game {
         if (k.exileAfter) info.exileAfter = true;                          // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess)
         if (k.life && (this.isHuman ? this.you.life < (o.def.mv || 0) : this.you.life <= o.def.mv + 8)) continue;   // (T29: the person may pay down to 0, 119.4; the AI keeps a margin)
         if (k.extra && !this.gyExtraOk(o, k.extra)) continue;              // T112: "by <costs> in addition to paying its other costs": payable now
-        out.push({ obj: o, info, extra: k.extra || null, mark: () => { if (k.extra) o.gyExtraGrant = { parts: k.extra, src: k.src }; if (key) src.used[key] = this.turnKey; if (k.hasteEot && o.def.isCreature) o.castHasteKey = this.turnKey; if (k.entersTapped) o.castTappedKey = this.turnKey; if (k.gainRec && (!k.gainSub || (o.def.subLc || []).includes(k.gainSub))) o.castGain = { key: this.turnKey, rec: k.gainRec, src: src.def.name }; if (k.castCounters && (!k.castCountersType || o.def.types.has(k.castCountersType))) o.castCounters = { key: this.turnKey, c: k.castCounters, src: src.def.name }; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } } });
+        out.push({ obj: o, info, extra: k.extra || null, mark: () => { if (k.extra) o.gyExtraGrant = { parts: k.extra, src: k.src }; if (key) src.used[key] = this.turnKey; if (k.hasteEot && o.def.isCreature) o.castHasteKey = this.turnKey; if (k.entersTapped) o.castTappedKey = this.turnKey; if (k.gainRec && (!k.gainSub || (o.def.subLc || []).includes(k.gainSub))) o.castGain = { key: this.turnKey, rec: k.gainRec, src: src.def.name }; if (k.castCounters && (!k.castCountersType || o.def.types.has(k.castCountersType))) o.castCounters = { key: this.turnKey, c: k.castCounters, src: src.def.name }; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } if (k.whenToken) this.castFromToken(k); } });
       }
     }
     // "You may cast target Zombie creature card from your graveyard this turn" (Zul Ashur): that card, this turn, for its cost.

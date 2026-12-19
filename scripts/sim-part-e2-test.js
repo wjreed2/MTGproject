@@ -6113,6 +6113,30 @@ row('Robber of the Rich: the defender has fewer cards in hand, nothing exiled', 
   check('Robber of the Rich: no card exiled', go.you.exile.length === 0 && !g.you.exile.some(o => o.home === go), [go.you.exile.map(o => o.def.name), H.log(/Robber|exile/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 26: The Fourth Doctor (once each turn, play a historic land or cast a historic spell from the top of your library; when you do, create a Food)
+row('The Fourth Doctor: Bonesplitter cast from the top makes a Food; once a turn; then Gaea\'s Cradle from the top, not Bojuka Bog', () => { const H = mk({ me: ['The Fourth Doctor', 'Bonesplitter', 'Loxodon Warhammer', "Gaea's Cradle", 'Bojuka Bog', 'Gray Ogre', 'Gray Ogre', 'Gray Ogre'], op: ['Gray Ogre', 'Gray Ogre'], op2: ['Gray Ogre', 'Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:The Fourth Doctor'); H.t.active = g;
+  const L = g.you.library, top = n => { const o = H.find('me:' + n, ['library']); L.splice(L.indexOf(o), 1); L.unshift(o); return o; };
+  const food = () => g.bf.filter(o => o.isToken && o.def.name === 'Food').length;
+  const bs = top('Bonesplitter'); g.you.pool.push('C', 'C', 'C', 'C', 'C', 'C');
+  const opt = g.castFromOptions().find(c => c.obj === bs);
+  check('The Fourth Doctor: Bonesplitter offered from the top', !!opt, g.castFromOptions().map(c => c.obj.def.name));
+  if (opt) { opt.mark(); g.cast(bs, opt.info); H.settle(); }
+  check('The Fourth Doctor: Bonesplitter cast, a Food made', bs.zone === 'battlefield' && food() === 1, [bs.zone, food(), H.log(/Fourth|Food|Bonesplitter/i, 5)]);
+  const lw = top('Loxodon Warhammer');
+  check('The Fourth Doctor: a second historic spell this turn, not offered', !g.castFromOptions().some(c => c.obj === lw), g.castFromOptions().map(c => c.obj.def.name));
+  top("Gaea's Cradle");
+  check('The Fourth Doctor: and no land from the top this turn either (one use)', g.topLand() === null, g.topLand() && g.topLand().def.name);
+  H.turn('op', {}); H.turn('op2', {});
+  H.t.active = g; g.turnKey = (g.turnKey || 0) + 1000; g.you.landsPlayed = 0;
+  const bb = top('Bojuka Bog');
+  check('The Fourth Doctor: Bojuka Bog (not historic) is not playable from the top', g.topLand() === null, g.topLand() && g.topLand().def.name);
+  const gc = top("Gaea's Cradle");
+  check("The Fourth Doctor: Gaea's Cradle (legendary) is", g.topLand() === gc, g.topLand() && g.topLand().def.name);
+  const f0 = food(); g.playLand(gc); H.settle();
+  check("The Fourth Doctor: Gaea's Cradle played, a Food made, no more top plays this turn", gc.zone === 'battlefield' && food() === f0 + 1 && !g.castFromOptions().some(c => c.obj === lw), [gc.zone, food() - f0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

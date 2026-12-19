@@ -944,6 +944,18 @@ function topQualified(t, at) {
   // creature" (Cemetery Illuminator): st.sharesExiled (rules.js objTest: the cards exiled with the source, 607.2a)
   const SH = / if it shares a card type with a card exiled with (?:this creature|this permanent|~)$/;
   if (SH.test(s)) { const st0 = topQualified(s.replace(SH, ''), at); return st0 && !st0.unread && st0.kind === 'cast_from' && !st0.lands ? Object.assign(st0, { sharesExiled: true }) : st0 && st0.unread ? st0 : null; }
+  // e2 (The Fourth Doctor): "Once each turn, you may play a historic land or cast a historic spell from the top of your library.
+  // When you do, create a Food token.": one use a turn, land or spell (Game#topLand / #playLand, castFromOptions), and the
+  // reflexive token on that use (st.whenToken)
+  { const ol = /^(?:[a-z' .?]+ — )?once each turn, you may play an? (historic |snow )?land or cast an? ([a-z]+) spell from the top of your library$/.exec(s.replace(/\s*\([^)]*\)\s*$/, '').replace(/\. when you do, create an? (?:food|treasure|clue) token\.?$/, '').replace(/\.$/, ''));
+    if (ol && (!ol[1] || ol[1].trim() === ol[2])) {
+      const wt = /(?:^|\. )when you do, create an? (food|treasure|clue) token\.?$/.exec(String(at || '').replace(/\s*\([^)]*\)\s*$/, '').trim());
+      const rest = String(at || '').replace(/\s*\([^)]*\)\s*$/, '').replace(/^(?:[a-z' .?]+ — )?once each turn, you may play an? (?:historic |snow )?land or cast an? [a-z]+ spell from the top of your library\.?\s*/, '').replace(/^when you do, create an? (?:food|treasure|clue) token\.?$/, '').trim();
+      if (rest) return { unread: 'rider' };
+      const st = { kind: 'cast_from', zone: 'library', lands: true, once: true, words: [ol[2]] };
+      if (ol[1]) st.landWords = [ol[1].trim()];
+      if (wt) st.whenToken = wt[1].charAt(0).toUpperCase() + wt[1].slice(1);
+      return st; } }
   const m = /^(once each turn, )?you may (play (historic |snow )?lands and )?cast (?:an? )?([a-z, /]*?)\s*spells?((?: with [a-z0-9 ]+?| of the chosen type)?) from the top of your library$/.exec(s);
   if (!m) return null;
   // T8: "If you cast a creature spell this way, it gains haste until end of turn" (Thundermane Dragon): st.hasteEot (Game#castFromOptions)
